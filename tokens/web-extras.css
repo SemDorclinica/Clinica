@@ -12,7 +12,7 @@
    A ação é o azul de ação da SemDor (#1E62AC, regra do dono), não o acento da suíte; os verdes são os do WhatsApp, aceitos pela
    familiaridade que o dono pediu: o balão da clínica, o botão redondo (ícone branco 3,03:1, mínimo de ícone) e o verde escuro
    do texto e do número de não lidas (4,89:1 no branco). Contraste medido: cinza 5,37–6,06:1, nota 5,12:1, ação 5,42–6,18:1. */
---wa-acao:#1E62AC;--wa-acao-hover:#174F8A;--wa-acao-suave:#E8F1FB;--wa-acao-tint:#CFE0F5;
+--wa-acao:var(--acao-600);--wa-acao-hover:var(--acao-700);--wa-acao-suave:var(--acao-50);--wa-acao-tint:var(--acao-100);
 --wa-balao-enviado:#D9FDD3;--wa-verde:#00A884;--wa-verde-escuro:#008069;
 --wa-papel:#F4F1EC;--wa-cinza:#54656F;--wa-linha:#E9EDEF;--wa-faixa:#F0F2F5;
 --wa-nota:#FFF6D6;--wa-nota-texto:#8A6100;

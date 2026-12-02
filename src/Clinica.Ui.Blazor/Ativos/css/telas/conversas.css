@@ -32,7 +32,7 @@
 
 /* ---------- Avatares: um tom por pessoa, estável ---------- */
 .wa .avatar{position:relative;flex:none;font-weight:700}
-.wa .avatar.tom-azul{background:var(--azul-100);color:var(--azul-700)}
+.wa .avatar.tom-azul{background:var(--azul-100);color:var(--acento-hover)}
 .wa .avatar.tom-teal{background:var(--teal-50);color:var(--teal-600)}
 /* Sem violeta (regra do dono, nov/2026): o tom "violeta" da Application desenha no azul de ação suave. */
 .wa .avatar.tom-violeta{background:var(--wa-acao-suave);color:var(--wa-acao)}

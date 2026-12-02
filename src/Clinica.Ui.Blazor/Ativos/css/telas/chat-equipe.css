@@ -80,7 +80,7 @@ body:has(.modal-rodape){--chat-piso:calc(var(--space-16) + var(--space-6))}
   display:grid;place-items:center;font-size:var(--text-small-size);font-weight:700}
 .chat-av.grande{width:34px;height:34px}
 .chat-av.enf{background:var(--teal-50);color:var(--teal-600)}
-.chat-av.paciente{background:var(--azul-50);color:var(--azul-700)}
+.chat-av.paciente{background:var(--azul-50);color:var(--acento-hover)}
 .chat-pres{display:inline-block;width:9px;height:9px;border-radius:var(--radius-pilula);background:var(--cinza-300);border:2px solid var(--superficie)}
 .chat-av .chat-pres{position:absolute;right:-2px;bottom:-2px}
 .chat-pres.online{background:var(--sucesso)}

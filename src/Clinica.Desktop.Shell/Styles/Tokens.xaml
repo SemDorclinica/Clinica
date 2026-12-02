@@ -19,6 +19,13 @@
     <Color x:Key="Cor.Azul.700">#0A2E86</Color>
     <Color x:Key="Cor.Azul.900">#071F5C</Color>
 
+    <!-- Ação SemDor (dez/2026, regra do dono: nada de azul-marinho em tela). O Azul acima
+         fica para a MARCA (logo, PDF); botão, aba, foco de seleção e link usam a Ação. -->
+    <Color x:Key="Cor.Acao.50">#E8F1FB</Color>
+    <Color x:Key="Cor.Acao.100">#CFE0F5</Color>
+    <Color x:Key="Cor.Acao.600">#1E62AC</Color>
+    <Color x:Key="Cor.Acao.700">#174F8A</Color>
+
     <!-- Acentos claros da marca (a "gota" azul-claro e o azul-médio do símbolo) -->
     <Color x:Key="Cor.Marca.Claro">#B0D3F3</Color>
     <Color x:Key="Cor.Marca.Medio">#5E87D9</Color>
@@ -64,10 +71,10 @@
 
     <!-- ============ Brushes semânticos ============ -->
     <!-- Acento (primária) -->
-    <SolidColorBrush x:Key="Brush.Acento" Color="{StaticResource Cor.Azul.600}" />
-    <SolidColorBrush x:Key="Brush.Acento.Hover" Color="{StaticResource Cor.Azul.700}" />
-    <SolidColorBrush x:Key="Brush.Acento.Suave" Color="{StaticResource Cor.Azul.50}" />
-    <SolidColorBrush x:Key="Brush.Acento.Tint" Color="{StaticResource Cor.Azul.100}" />
+    <SolidColorBrush x:Key="Brush.Acento" Color="{StaticResource Cor.Acao.600}" />
+    <SolidColorBrush x:Key="Brush.Acento.Hover" Color="{StaticResource Cor.Acao.700}" />
+    <SolidColorBrush x:Key="Brush.Acento.Suave" Color="{StaticResource Cor.Acao.50}" />
+    <SolidColorBrush x:Key="Brush.Acento.Tint" Color="{StaticResource Cor.Acao.100}" />
     <SolidColorBrush x:Key="Brush.Foco" Color="{StaticResource Cor.Azul.500}" />
 
     <!-- Acentos da marca SemDor (símbolo/decorativo) -->
@@ -128,10 +135,10 @@
 
     <!-- Sidebar clara (estilo Linear) -->
     <SolidColorBrush x:Key="Brush.Sidebar.Fundo" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Brush.Sidebar.ItemAtivo" Color="{StaticResource Cor.Azul.50}" />
+    <SolidColorBrush x:Key="Brush.Sidebar.ItemAtivo" Color="{StaticResource Cor.Acao.50}" />
     <SolidColorBrush x:Key="Brush.Sidebar.ItemHover" Color="{StaticResource Cor.Cinza.100}" />
     <SolidColorBrush x:Key="Brush.Sidebar.Texto" Color="{StaticResource Cor.Cinza.700}" />
-    <SolidColorBrush x:Key="Brush.Sidebar.TextoAtivo" Color="{StaticResource Cor.Azul.600}" />
+    <SolidColorBrush x:Key="Brush.Sidebar.TextoAtivo" Color="{StaticResource Cor.Acao.600}" />
 
     <!-- Snackbar (fundo escuro exige tons claros dos estados) -->
     <SolidColorBrush x:Key="Brush.Snackbar.Sucesso" Color="#4ADE80" />
