@@ -184,6 +184,8 @@ textarea.campo.fat-texto{font:inherit}
   /* Larguras fixas para as colunas de número: o nome da operadora quebra em vez de alargar a tela. */
   .fat-pendencias .fila-tabela{table-layout:fixed}
   .fat-pendencias .fila-tabela thead .fila-col{width:var(--space-10)}
+  /* O Total leva o recuo direito do cartão (o mesmo da primeira célula): sem isto o número encosta na borda. */
+  .fat-pendencias .fila-tabela thead .fila-col:last-child{width:calc(var(--space-10) + var(--space-4))}
   .fat-pendencias .fila-tabela th,.fat-pendencias .fila-tabela td{padding:var(--space-2) var(--space-1)}
   .fat-pendencias .fila-tabela .fila-nome{padding-left:var(--space-4);overflow-wrap:anywhere}
   .fat-pendencias .fila-tabela > * > tr > :last-child{padding-right:var(--space-4)}
