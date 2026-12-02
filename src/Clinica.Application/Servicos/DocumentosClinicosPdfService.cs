@@ -268,7 +268,7 @@ public sealed class DocumentosClinicosPdfService
                     {
                         if (documento.EmitidoPor is EmissorDocumento.MaterYang)
                             col.Item().PaddingBottom(8).Height(MarcaSemDor.AlturaDaFaixa)
-                                .TranslateY(-MarcaSemDor.SubidaMaterYang).Unconstrained()
+                                .OffsetY(-MarcaSemDor.SubidaMaterYang).Unconstrained()
                                 .Width(MarcaSemDor.LarguraMaterYang).Height(MarcaSemDor.AlturaMaterYang)
                                 .Image(logo).FitArea();
                         else
