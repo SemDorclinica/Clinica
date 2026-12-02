@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Clinica.Infrastructure.Migrations
 {
     [DbContext(typeof(ClinicaDbContext))]
-    [Migration("20261202114322_ConferenciaDeGrd")]
+    [Migration("20261202150000_ConferenciaDeGrd")]
     partial class ConferenciaDeGrd
     {
         /// <inheritdoc />
