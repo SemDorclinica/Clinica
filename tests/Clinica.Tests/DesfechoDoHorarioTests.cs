@@ -142,6 +142,30 @@ public class DesfechoDoHorarioTests : IDisposable
         ConciliacaoAgendaNaTela.RecusaDaRemarcacao(era, era.AddDays(2)).Should().BeNull();
     }
 
+    [Fact]
+    public void A_conferencia_do_profissional_usa_o_periodo_da_trava_e_so_os_horarios_dele()
+    {
+        var hoje = new DateOnly(2026, 12, 10);
+        var dezembro = new FiltroDaConferencia(7, "Dra. Exemplo", new DateOnly(2026, 12, 1));
+        // Trava de dezembro: de 01/12 até ontem (09/12), fim exclusivo HOJE — carência 0 e janela de 9 dias.
+        ConciliacaoAgendaNaTela.CarenciaDoFiltro(dezembro, hoje).Should().Be(0);
+        ConciliacaoAgendaNaTela.JanelaDoFiltro(dezembro, hoje).Should().Be(9);
+        // Competência fechada (outubro): de 01/10 a 31/10 inteiro.
+        var outubro = dezembro with { Competencia = new DateOnly(2026, 10, 1) };
+        hoje.AddDays(-ConciliacaoAgendaNaTela.JanelaDoFiltro(outubro, hoje)).Should().Be(new DateOnly(2026, 10, 1));
+        hoje.AddDays(-ConciliacaoAgendaNaTela.CarenciaDoFiltro(outubro, hoje)).Should().Be(new DateOnly(2026, 11, 1), "fim exclusivo");
+
+        HorarioParado Linha(int id, int? prof) => new(id, 1, "Paciente Exemplo", Vencido, false, "x", 3, [], prof);
+        var c = new ConciliacaoDaAgenda([Linha(1, 7), Linha(2, 8), Linha(3, null)],
+            [new HorarioOrfao(9, "Órfão Exemplo", Vencido, "x", 3)], hoje, hoje);
+        var so = ConciliacaoAgendaNaTela.DoProfissional(c, dezembro);
+        so.Parados.Select(p => p.AgendamentoId).Should().Equal(1);
+        so.Orfaos.Should().BeEmpty("realizado sem atendimento não trava o repasse");
+        ConciliacaoAgendaNaTela.SubtituloDoProfissional(dezembro).Should().StartWith("Horários de Dra. Exemplo sem desfecho em 12/2026");
+        Clinica.Application.Modelos.TravaDoRepasse.VerOsHorarios(1).Should().Be("Ver o horário");
+        Clinica.Application.Modelos.TravaDoRepasse.VerOsHorarios(4).Should().Be("Ver os 4 horários");
+    }
+
     // ------------------------------------------------------------ Veio, e a sessão foi lançada por fora
 
     private ConclusaoAutomaticaService Conclusao => new(_db, _repo, new(_repo, new(_repo)), new(_repo));

@@ -1,4 +1,5 @@
 @namespace Clinica.Ui.Blazor.Formularios
+@using Clinica.Application.Modelos
 @inherits TelaBase
 @*
   CONFERIR ATENDIMENTOS — a conciliação da agenda (parcela 93; out/2026, migrado da
@@ -34,7 +35,7 @@
 }
 else
 {
-<Modal Titulo="@ConciliacaoAgendaNaTela.Titulo" Subtitulo="@ConciliacaoAgendaNaTela.Subtitulo" Largura="largo" AoFechar="FecharAsync">
+<Modal Titulo="@ConciliacaoAgendaNaTela.Titulo" Subtitulo="@(Filtro is { } f ? ConciliacaoAgendaNaTela.SubtituloDoProfissional(f) : ConciliacaoAgendaNaTela.Subtitulo)" Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
         <div class="rec-conc-barra">
             <button type="button" class="botao" disabled="@(_carregando || _ocupado)" @onclick="CarregarAsync">
@@ -119,7 +120,7 @@ else
                                             @onclick="() => MarcarFaltaAsync(l)">
                                         <Icone Nome="x" />Foi falta
                                     </button>
-                                    <button type="button" class="botao" aria-haspopup="menu"
+                                    <button type="button" class="botao" aria-haspopup="menu" data-outro-desfecho="@h.AgendamentoId"
                                             disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeRemarcarOuCancelar(l.Resolvida))"
                                             title="Remarcou ou cancelou"
                                             @onclick="e => AbrirOutroDesfecho(l, e)">
@@ -152,6 +153,7 @@ else
             }
         }
         <MenuDeContexto TAcao="OutroDesfecho" Itens="_menuOutro" X="_menuX" Y="_menuY" Rotulo="Outro desfecho"
+                        Ancora="@(_linhaDoMenu is { } lm ? $"[data-outro-desfecho=\"{lm.Horario.AgendamentoId}\"]" : null)"
                         AoEscolher="EscolherOutroDesfechoAsync" AoFechar="() => _menuOutro = null" />
     </ChildContent>
     <Rodape>
@@ -173,6 +175,13 @@ else
     /// verdadeiro quando a ficha passou a ter convênio. Nulo = a tela diz que a escolha é na ficha.
     /// </summary>
     [Parameter] public Func<int, Task<bool>>? EscolherConvenio { get; set; }
+
+    /// <summary>
+    /// Só os horários sem desfecho de UM profissional numa competência (dez/2026: o link "N horários sem desfecho" do
+    /// Repasses e o "Ver os N horários" do fechamento). O período é o MESMO da trava do repasse
+    /// (<see cref="TravaDoRepasse.Periodo"/>), então a lista mostra exatamente os N que travam. Sem os órfãos.
+    /// </summary>
+    [Parameter] public FiltroDaConferencia? Filtro { get; set; }
 
     private sealed class Linha(HorarioParado horario)
     {
@@ -206,8 +215,14 @@ else
         {
             ConciliacaoDaAgenda c;
             using (var escopo = Escopo())
-                c = await escopo.ServiceProvider.GetRequiredService<ConciliacaoAgendaService>()
-                    .LevantarAsync(DateOnly.FromDateTime(DateTime.Today));
+            {
+                var hoje = DateOnly.FromDateTime(DateTime.Today);
+                var servico = escopo.ServiceProvider.GetRequiredService<ConciliacaoAgendaService>();
+                c = Filtro is { } f
+                    ? ConciliacaoAgendaNaTela.DoProfissional(await servico.LevantarAsync(hoje,
+                        ConciliacaoAgendaNaTela.CarenciaDoFiltro(f, hoje), ConciliacaoAgendaNaTela.JanelaDoFiltro(f, hoje)), f)
+                    : await servico.LevantarAsync(hoje);
+            }
             if (g != _geracao || Descartada) return;
 
             // Monta fora e publica de uma vez, depois do último await.

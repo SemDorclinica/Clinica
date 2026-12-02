@@ -128,6 +128,15 @@ ou lançar), **Faltou**, **Remarcou**, **Cancelou pelo paciente** ou **Cancelou 
   desfecho" na situação, "N horários sem desfecho" no detalhe). O **Gerente** libera com justificativa
   (mínimo de 10 letras, com o contador "Mínimo 10 letras · 4/10" sob o campo) no próprio formulário de fechamento; a liberação vai para a auditoria
   (`RepasseLiberadoSemDesfecho`) no mesmo SaveChanges do fechamento. Regra e frases: `TravaDoRepasse`.
+- **Retoques do Design (PR empilhado sobre o #7)**:
+  - o menu "Outro desfecho ▾" nasce sob o botão, com a borda direita alinhada à dele
+    (`MenuDeContexto.Ancora`);
+  - a recusa "Escolha a nova data ou hora" põe o foco na Data, que rola para a vista;
+  - no Repasses, "N horários sem desfecho" é um link, e o aviso do fechamento ganha "Ver os N horários".
+    Os dois abrem a conferência **só daquele profissional** (`FiltroDaConferencia`), no MESMO período da
+    trava (`TravaDoRepasse.Periodo`: a competência até ontem). A lista mostra exatamente os N que travam,
+    sem os órfãos (realizado sem atendimento não trava o repasse). Ao fechar, o Repasses relê se algo mudou;
+  - a frase do período da conferência termina no último dia INCLUÍDO (antes dizia o dia exclusivo).
 - **Migration** `DesfechoDoHorario`, só aditiva: três colunas anuláveis em `Agendamentos`
   (`RemarcadoParaId` com FK SetNull, `CanceladoPor`, `MotivoCancelamento`).
 
@@ -173,9 +182,6 @@ ou lançar), **Faltou**, **Remarcou**, **Cancelou pelo paciente** ou **Cancelou 
 - **Conclusão automática com atendimento já lançado por fora**: o horário passa a falhar (com log) em
   vez de gerar a segunda guia. Ele aparece no aviso de dias anteriores e se resolve na conciliação.
 - **O aviso não fecha horário sozinho**: é leitura. Quem conclui, marca falta ou concilia é a recepção.
-- **Sugestões do Design que não bloqueiam e ficaram para depois**: o "N horários sem desfecho" do
-  Repasses virar link para a conferência filtrada pelo profissional, e o "Ver os N horários" no aviso
-  do fechamento. Os dois pedem a navegação de uma tela para um formulário de outra.
 - **Postgres local**: a migration `DesfechoDoHorario` e as quatro consultas novas estão na rede de
   tradução (`TraducaoNoNpgsqlTests`), mas a suíte contra o Postgres de verdade não rodou.
 - **Prazo padrão da clínica para a conclusão automática**: não foi criado. A Jade ligou a regra em

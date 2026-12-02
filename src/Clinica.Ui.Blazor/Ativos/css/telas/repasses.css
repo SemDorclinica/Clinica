@@ -47,6 +47,8 @@ table.lista tr.repasse-bloqueado td{color:var(--texto-secundario)}
 .repasse-conferente{font-weight:500}
 .repasse-fechamentos .botoes-linha{justify-content:flex-end;flex-wrap:nowrap}
 .repasse-fechar-pares{margin-bottom:var(--space-4)}
+/* "Ver os N horários" (dez/2026): a linha logo abaixo do aviso da trava, que abre a conferência do profissional. */
+.repasse-ver-horarios{margin:var(--space-2) 0 var(--space-3)}
 /* ===== Repasse médico — a tabela de regras (nov/2026) ===== */
 .tabela-repasse .tabrep-faixa{margin-bottom:var(--space-4)}
 .tabrep-sem-regra{margin-bottom:var(--space-4)}

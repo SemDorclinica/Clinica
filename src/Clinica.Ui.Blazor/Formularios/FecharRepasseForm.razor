@@ -24,6 +24,10 @@
         {
             <div data-trava-desfecho>
                 <Aviso Tom="atencao" Texto="@TravaDoRepasse.Aviso(Previa.HorariosSemDesfecho)" />
+                @if (AoVerHorarios.HasDelegate)
+                {
+                    <p class="repasse-ver-horarios"><button type="button" class="link" @onclick="AoVerHorarios">@TravaDoRepasse.VerOsHorarios(Previa.HorariosSemDesfecho)</button></p>
+                }
                 @if (PodeLiberar)
                 {
                     <Campo Rotulo="Justificativa da liberação (vai para a auditoria)">
@@ -58,6 +62,8 @@
 </Modal>
 
 @code {
+    /// <summary>"Ver os N horários" (dez/2026): quem abre o formulário mostra a conferência só deste profissional.</summary>
+    [Parameter] public EventCallback AoVerHorarios { get; set; }
     [Parameter, EditorRequired] public PreviaRepasseProfissional Previa { get; set; } = default!;
     [Parameter, EditorRequired] public DateOnly Competencia { get; set; }
     /// <summary>Devolve o fechamento gravado (para a tela oferecer o demonstrativo).</summary>

@@ -63,7 +63,7 @@ public class ConciliacaoAgendaNaTelaTests
     {
         var vazia = new ConciliacaoDaAgenda([], [], new DateOnly(2026, 5, 13), new DateOnly(2026, 9, 8));
         ConciliacaoAgendaNaTela.SelosDoResumo(vazia).Should().BeEmpty();
-        ConciliacaoAgendaNaTela.Periodo(vazia).Should().Be("De 13/05/2026 a 08/09/2026.");
+        ConciliacaoAgendaNaTela.Periodo(vazia).Should().Be("De 13/05/2026 a 07/09/2026.", "o Ate é exclusivo");
 
         var c = new ConciliacaoDaAgenda([Parado(), Parado(Sessao("1"))],
             [new HorarioOrfao(3, "Ana", Quando, null, 4)], vazia.Desde, vazia.Ate);

@@ -51,7 +51,11 @@ public static class ConciliacaoAgendaNaTela
 
     public const string Vazio = "Nada pendurado entre a agenda e os atendimentos.";
 
-    public static string Periodo(ConciliacaoDaAgenda c) => $"De {Data(c.Desde)} a {Data(c.Ate)}.";
+    /// <summary>
+    /// O período em dias INCLUÍDOS: <see cref="ConciliacaoDaAgenda.Ate"/> é exclusivo (o dia-limite ainda está na
+    /// carência), então a frase termina na véspera dele (dez/2026; antes dizia o dia que não entra).
+    /// </summary>
+    public static string Periodo(ConciliacaoDaAgenda c) => $"De {Data(c.Desde)} a {Data(c.Ate.AddDays(-1))}.";
 
     /// <summary>O resumo em selos (dez/2026, no lugar da frase longa): só os que têm o que contar.</summary>
     public static IReadOnlyList<string> SelosDoResumo(ConciliacaoDaAgenda c)
@@ -194,6 +198,26 @@ public static class ConciliacaoAgendaNaTela
     public static string? RecusaDaRemarcacao(DateTime era, DateTime nova)
         => era == nova ? "Escolha a nova data ou hora." : null;
 
+    // ---------- A conferência de UM profissional (o link do Repasses, dez/2026) ----------
+
+    public static string SubtituloDoProfissional(FiltroDaConferencia f)
+        => $"Horários de {f.Profissional} sem desfecho em {f.Competencia.ToString("MM/yyyy", PtBr)}. Um clique resolve cada um.";
+
+    /// <summary>A carência que faz a conferência terminar onde a trava termina (ontem, ou o fim da competência).</summary>
+    public static int CarenciaDoFiltro(FiltroDaConferencia f, DateOnly hoje)
+        => Math.Max(0, hoje.DayNumber - DateOnly.FromDateTime(Periodo(f, hoje).Fim).DayNumber);
+
+    /// <summary>A janela que faz a conferência começar onde a trava começa (o dia 1 da competência).</summary>
+    public static int JanelaDoFiltro(FiltroDaConferencia f, DateOnly hoje)
+        => Math.Max(1, hoje.DayNumber - DateOnly.FromDateTime(Periodo(f, hoje).Inicio).DayNumber);
+
+    /// <summary>Só os horários do profissional; os órfãos (realizados sem atendimento) não travam o repasse e saem.</summary>
+    public static ConciliacaoDaAgenda DoProfissional(ConciliacaoDaAgenda c, FiltroDaConferencia f)
+        => c with { Parados = c.Parados.Where(p => p.ProfissionalId == f.ProfissionalId).ToList(), Orfaos = [] };
+
+    private static (DateTime Inicio, DateTime Fim) Periodo(FiltroDaConferencia f, DateOnly hoje)
+        => Modelos.TravaDoRepasse.Periodo(f.Competencia, f.Competencia.AddMonths(1).AddDays(-1), hoje.ToDateTime(TimeOnly.MinValue));
+
     /// <summary>O título do formulário de remarcação aberto a partir da conferência.</summary>
     public static string TituloDaRemarcacao(HorarioParado h) => $"Remarcar o horário de {DataHora(h.DataHora)}";
 
@@ -238,3 +262,6 @@ public static class ConciliacaoAgendaNaTela
 
 /// <summary>Os desfechos do menu "Outro desfecho ▾" da conferência.</summary>
 public enum OutroDesfecho { Remarcou, Cancelou }
+
+/// <summary>A conferência de um profissional numa competência (o 1º dia do mês).</summary>
+public sealed record FiltroDaConferencia(int ProfissionalId, string Profissional, DateOnly Competencia);
