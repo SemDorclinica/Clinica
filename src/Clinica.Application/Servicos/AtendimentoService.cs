@@ -254,6 +254,26 @@ public sealed class AtendimentoService
         return new AtendimentoMontado(atendimento, resultado.Avisos);
     }
 
+    /// <summary>
+    /// O que a REGRA geraria para um atendimento JÁ GRAVADO (dez/2026, conferência dos lançados por fora
+    /// do motor): a mesma montagem do lançamento, com os códigos dele fora do histórico para não contar a
+    /// sessão duas vezes. Roda sobre uma CÓPIA do atendimento e não grava nem muda nada (nem a ficha).
+    /// </summary>
+    public async Task<ResultadoFaturamento> PreverParaExistenteAsync(Atendimento atendimento, CancellationToken ct = default)
+    {
+        var paciente = await _repo.ObterPacienteAsync(atendimento.PacienteId, ct)
+            ?? throw new InvalidOperationException($"Paciente {atendimento.PacienteId} não encontrado.");
+        var copia = new Atendimento
+        {
+            Id = atendimento.Id, PacienteId = atendimento.PacienteId, Data = atendimento.Data,
+            Modalidade = atendimento.Modalidade, ModalidadeCodigo = atendimento.ModalidadeCodigo,
+            EspecialidadeConsulta = atendimento.EspecialidadeConsulta,
+            EspecialidadeConsultaCodigo = atendimento.EspecialidadeConsultaCodigo,
+            ColetaPreventivo = atendimento.ColetaPreventivo, Particular = atendimento.Particular
+        };
+        return await GerarPelaRegraAsync(paciente, copia, null, ct);
+    }
+
     /// <summary>Recupera somente um conjunto inteiramente ausente; nunca substitui códigos existentes.</summary>
     public async Task<int> RecuperarGuiasAusentesAsync(Agendamento ag, string operador, CancellationToken ct = default)
     {

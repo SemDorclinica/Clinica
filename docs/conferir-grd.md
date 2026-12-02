@@ -64,6 +64,32 @@ e de onde veio, categoria, as guias que a regra geraria (tipo, 1º/2º código, 
 recebe a baixa — ou o motivo da recusa. `--aplicar` refaz a análise dentro da transação de cada linha
 e grava com o operador **"Servidor (GRD)"**. Saída 0 = todas passaram; 1 = alguma recusada; 2 = uso errado.
 
+## Corrigir os atendimentos lançados por fora do motor (`grd-corrigir-lancados`)
+
+Em 02/12/2026 a conferência das GRDs lançou atendimentos por SQL direto (trilha
+`AtendimentoLancadoPelaGrd`): um código baixado, a categoria da ficha e o horário 12:00, sem o motor.
+`CorrecaoLancadosGrdService` refaz cada um pela regra (`AtendimentoService.PreverParaExistenteAsync`,
+a mesma montagem do lançamento, com os códigos dele fora do histórico) e corrige:
+
+- categoria do atendimento (e a da ficha, quando ele é o atendimento mais recente do paciente);
+- códigos: o baixado recebe ordem, prevista, forma, descrição e especialidade da regra — **baixa e
+  senha ficam**; o que a regra pede e não existe nasce como a regra manda; o que não tem par fica e avisa;
+- `RealizadoEm`: o horário ligado; senão um horário livre do dia na mesma modalidade (que passa a ser
+  deste atendimento, Agendado → Realizado); senão a hora em que a evolução do dia foi escrita; senão o
+  horário Cancelado/Falta do dia (avisa); senão fica 12:00 (avisa);
+- evoluções soltas do dia: ligam quando este é o único atendimento do paciente no dia (senão avisa).
+
+```bash
+# (o mesmo systemd-run do roteiro acima, com outro subcomando)
+sudo systemd-run --quiet --pipe --wait --collect --uid=clinica-gestao --gid=clinica-gestao \
+  -p EnvironmentFile=/etc/clinica-gestao/gestao.env -p WorkingDirectory=/opt/clinica-gestao/current/app \
+  /opt/clinica-gestao/current/app/Clinica.Gestao.Web grd-corrigir-lancados --simular
+# --aplicar só depois do OK da direção; --atendimento <id> limita a um
+```
+
+Uma transação por atendimento, com a análise refeita lá dentro e a trilha `AtendimentoCorrigidoPeloMotor`;
+rodar de novo não muda nada. Testes: `CorrecaoLancadosGrdTests`.
+
 ## UX · DX · CX
 
 - 🧑‍💻 **UX** — quem regulariza vê, antes de gravar, exatamente o que vai nascer e por quê; uma linha

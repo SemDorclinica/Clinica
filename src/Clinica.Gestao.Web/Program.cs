@@ -30,6 +30,8 @@ if (string.IsNullOrWhiteSpace(conexao)) throw new InvalidOperationException("Con
 // e sai, sem abrir porta — o serviço no ar não é tocado. Roteiro: docs/conferir-grd.md.
 if (args.Length > 0 && args[0] == Clinica.Gestao.Web.Administracao.ComandoRegularizacaoGrd.Nome)
     return await Clinica.Gestao.Web.Administracao.ComandoRegularizacaoGrd.ExecutarAsync(args[1..], conexao, Console.Out);
+if (args.Length > 0 && args[0] == Clinica.Gestao.Web.Administracao.ComandoCorrecaoLancadosGrd.Nome)
+    return await Clinica.Gestao.Web.Administracao.ComandoCorrecaoLancadosGrd.ExecutarAsync(args[1..], conexao, Console.Out);
 var chaves = cfg["Gestao:DiretorioChaves"];
 if (string.IsNullOrWhiteSpace(chaves)) throw new InvalidOperationException("Configure Gestao:DiretorioChaves (o MESMO anel de chaves da API do portal, em leitura).");
 // A origem pública do portal (https://…): o WebSocket do Blazor só é aceito vindo dela.
