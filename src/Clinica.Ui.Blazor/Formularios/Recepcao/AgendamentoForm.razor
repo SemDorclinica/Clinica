@@ -140,7 +140,7 @@
 
                 @* ============ Quando ============ *@
                 <div class="campos tres">
-                    <Campo Rotulo="Data">
+                    <Campo Rotulo="Data" Erro="@_erroData">
                         <input id="agf-data" @ref="_campoData" type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="TrocarData" />
                     </Campo>
                     <Campo Rotulo="Hora">
@@ -331,6 +331,7 @@
     private string? _falha, _mensagem, _observacoes, _avisoJaLancado;
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
     private ElementReference _campoData;
+    private string? _erroData;
     private string _hora = "09:00", _duracao = string.Empty;
 
     private Paciente? _paciente;
@@ -667,6 +668,7 @@
     {
         if (!DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d)) return;
         _data = d;
+        _erroData = null;
         Disparar(ConferirConflitosAsync);
         Disparar(ConferirJaLancadoAsync);
         Disparar(ConferirElegibilidadeAsync);
@@ -676,6 +678,7 @@
     private void TrocarHora(string? hora)
     {
         _hora = hora ?? string.Empty;
+        _erroData = null;
         Disparar(ConferirConflitosAsync);
     }
 
@@ -886,6 +889,8 @@
             // A recusa da mesma data aparece embaixo: o foco vai para a Data, que rola para a vista (QA do Design, dez/2026).
             if (mesmaData)
             {
+                // Repetida sob a Data: o aviso de baixo fica fora da vista quando o foco rola até o campo.
+                _erroData = recusa;
                 try { await _campoData.FocusAsync(); }
                 catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or InvalidOperationException) { }
             }
