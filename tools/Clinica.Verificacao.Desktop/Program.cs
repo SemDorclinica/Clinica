@@ -117,7 +117,7 @@ internal static partial class Program
                 Conferir(shell.TituloTela == "Faturamento de guias" && shell.TelaAtual is Clinica.Desktop.Shell.Componentes.TelaComAbas,
                     $"{nome}: abertura direta no faturamento");
                 var composta = (Clinica.Desktop.Shell.Componentes.TelaComAbas)shell.TelaAtual!;
-                var esperadas = new[] { "Resumo", "Pendências e baixas", "Consultar guias", "Faturados", "Glosas e recursos", "Não conformidades", "Lotes e XML TISS" };
+                var esperadas = new[] { "Resumo", "Pendências e baixas", "Conferir GRD", "Consultar guias", "Faturados", "Glosas e recursos", "Não conformidades", "Lotes e XML TISS" };
                 // Tendências (out/2026) é aba do Faturamento para quem vê guias; Relatórios e Regras
                 // continuam só para quem tem os bits deles. A ordem é a dos destinos do módulo.
                 esperadas = perfil == PerfilAcesso.Gerente
