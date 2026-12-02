@@ -1356,6 +1356,11 @@ public class ClinicaDbContext : DbContext
                 .HasConversion(new ConversorEnumTolerante<TipoDocumentoClinico>(
                     TipoDocumentoClinico.Desconhecido))
                 .HasMaxLength(30);
+            // A logo do papel (dez/2026). Nulo = SemDor. Tolerante pela razão do Tipo: uma
+            // marca nova gravada por um app atualizado não pode derrubar a leitura dos outros.
+            e.Property(x => x.EmitidoPor)
+                .HasConversion(new ConversorEnumTolerante<EmissorDocumento>(EmissorDocumento.Desconhecido))
+                .HasMaxLength(20);
             e.Property(x => x.Titulo).HasMaxLength(200);
             // Sem teto (set/2026): o corpo é COPIADO do ModeloDocumento na emissão, e o texto
             // aprovado do TCLE do BSV passa de 4.000 caracteres — a rede de CI contra o

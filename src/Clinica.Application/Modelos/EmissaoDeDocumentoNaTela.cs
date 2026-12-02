@@ -370,6 +370,8 @@ public sealed class RascunhoDeDocumento
             ObservacoesFormatadas = versaoDe.ObservacoesFormatadas;
             _cid = versaoDe.Cid;
             CidAutorizado = versaoDe.CidAutorizado;
+            // A nova versão sai com a logo da que ela substitui; a pessoa pode trocar.
+            EmitidoPor = EmissorDocumentoInfo.NoSeletor(versaoDe.EmitidoPor);
         }
 
         AplicarHeranca();
@@ -421,6 +423,32 @@ public sealed class RascunhoDeDocumento
             : [];
 
     public DateOnly Data { get; set; }
+
+    /// <summary>
+    /// "Emitido por" (dez/2026): a logo do cabeçalho. Abre SemDor; a tela pode trocar pela
+    /// última escolha de quem assina (<see cref="LembrarEmissor"/>).
+    /// </summary>
+    public EmissorDocumento EmitidoPor { get; set; } = EmissorDocumento.SemDor;
+
+    /// <summary>
+    /// O padrão lembra a última escolha de quem assina — só na emissão comum (a nova versão
+    /// herda a do papel que substitui) e só enquanto a pessoa não escolheu nesta folha.
+    /// </summary>
+    public void LembrarEmissor(EmissorDocumento? ultimo)
+    {
+        if (VersaoDe is not null || _emissorEscolhido) return;
+        EmitidoPor = EmissorDocumentoInfo.NoSeletor(ultimo);
+    }
+
+    /// <summary>A escolha feita no seletor — vence o padrão lembrado que chegar depois.</summary>
+    public void EscolherEmissor(EmissorDocumento emissor)
+    {
+        _emissorEscolhido = true;
+        EmitidoPor = EmissorDocumentoInfo.NoSeletor(emissor);
+    }
+
+    private bool _emissorEscolhido;
+
     public string? Titulo { get; set; }
 
     public string? Corpo
@@ -800,6 +828,7 @@ public sealed class RascunhoDeDocumento
             EvolucaoId = Heranca?.EvolucaoId,
 
             Data = Data,
+            EmitidoPor = EmissorDocumentoInfo.ParaGravar(EmitidoPor),
             Titulo = Titulo,
             Corpo = Corpo, CorpoFormatado = CorpoFormatado,
             Observacoes = Observacoes, ObservacoesFormatadas = ObservacoesFormatadas

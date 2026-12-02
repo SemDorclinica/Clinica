@@ -63,6 +63,19 @@
                 {
                     <span class="df-falta-assinante">@r.FaltaAssinante</span>
                 }
+                @* EMITIDO POR (dez/2026, pedido da cliente): a LOGO do papel — SemDor ou Mater Yang. Só a logo muda; o
+                   fluxo, a assinatura e a publicação são os mesmos. A escolha fica gravada no documento. *@
+                <div class="df-marca" role="group" aria-label="Emitido por">
+                    <span class="df-emitente-rotulo">Emitido por</span>
+                    <div class="segmentado df-marca-opcoes">
+                        @foreach (var m in EmissorDocumentoInfo.Todos)
+                        {
+                            <button type="button" aria-pressed="@Bool(m == r.EmitidoPor)" disabled="@(!PodeEditar)"
+                                    aria-label="@($"Emitido por {EmissorDocumentoInfo.Rotular(m)}")"
+                                    @onclick="() => r.EscolherEmissor(m)">@EmissorDocumentoInfo.Rotular(m)</button>
+                        }
+                    </div>
+                </div>
                 @if (r.Profissional is { } emitente && EmitenteDoDocumento.FaltaNoCadastro(r.Tipo, emitente) is { } falta)
                 {
                     <span class="df-emitente-falta">@falta</span>
@@ -593,6 +606,7 @@
                 r.DefinirAssinante(_profissionais, SessaoUsuario.Atual.ProfissionalId);
                 r.Paciente = await sp.GetRequiredService<PacienteService>().ObterComHistoricoAsync(r.PacienteId);
             }
+            await LembrarEmissorAsync();
             await LerMeiosDoEmitenteAsync();
             if (Descartada) return;
             await CarregarModelosAsync();
@@ -682,6 +696,25 @@
             ? _profissionais.FirstOrDefault(p => p.Id == id)
             : null;
         await LerMeiosDoEmitenteAsync();
+        await LembrarEmissorAsync();
+    }
+
+    /// <summary>
+    /// "Emitido por" abre com a última escolha de quem emite (dez/2026). Uma falha aqui não
+    /// impede a folha: ela fica em SemDor, que é o padrão, e o motivo vai para o log.
+    /// </summary>
+    private async Task LembrarEmissorAsync()
+    {
+        if (_r is not { } r || r.Profissional is not { } quem) return;
+        try
+        {
+            using var escopo = Escopo();
+            r.LembrarEmissor(await escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>().UltimoEmissorAsync(quem.Id));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Documento clínico — a última escolha de \"Emitido por\" não pôde ser lida", ex);
+        }
     }
 
     // ===================== quem emite, quem assina e com o quê (nov/2026) =====================

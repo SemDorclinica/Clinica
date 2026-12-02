@@ -35,6 +35,14 @@ namespace Clinica.Tests;
 /// </summary>
 public class TraducaoNoNpgsqlTests
 {
+    [Fact]
+    public void A_ultima_escolha_de_Emitido_por_traduz_a_marca_e_os_tipos_escritos()
+    {
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaUltimoEmissorDoProfissional(3).ToQueryString()
+            .Should().Contain("EmitidoPor").And.Contain("'ReceituarioControleEspecial'").And.Contain("ORDER BY");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

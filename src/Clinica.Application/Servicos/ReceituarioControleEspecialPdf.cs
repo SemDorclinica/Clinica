@@ -133,7 +133,9 @@ public static class ReceituarioControleEspecialPdf
         Linha(g, 44, 222, "TELEFONE:", (prestador?.Telefone ?? prof?.Telefone)?.Trim(), 200);
         Linha(g, 260, 222, "DATA:", d.Data.ToString("dd/MM/yyyy"), 114);
         g.DrawRectangle(new XPen(XColor.FromArgb(179, 179, 179), 0.5), 392, 124, 160, 58);
-        if (MarcaSemDor.Logo is { } logo)
+        // A logo de quem emite (dez/2026): cabe na MESMA caixa do modelo ITI, pela proporção —
+        // a da Mater Yang, quase redonda, sai com a altura da caixa; o retângulo não muda.
+        if (MarcaSemDor.LogoDe(d.EmitidoPor) is { } logo)
         {
             using var img = XImage.FromStream(new MemoryStream(logo));
             var escala = Math.Min(144 / img.PointWidth, 46 / img.PointHeight);
