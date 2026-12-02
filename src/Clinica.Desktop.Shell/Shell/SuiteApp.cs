@@ -73,10 +73,9 @@ public static class SuiteApp
             args.Handled = true;
         };
 
-        // Atualização na abertura: havendo versão nova, o app reinicia já atualizado
-        // (antes de tocar no banco). O limite evita travar a abertura com rede lenta.
-        if (await AtualizadorSuite.AtualizarNaAberturaAsync(TimeSpan.FromSeconds(30)))
-            return null; // o Velopack encerra este processo e reabre o app atualizado
+        // Atualização na abertura (dez/2026): procura e baixa em SEGUNDO PLANO, sem esperar e
+        // sem reiniciar; havendo versão nova, ela instala quando o app fechar.
+        _ = AtualizadorSuite.AtualizarEmSegundoPlano();
 
         // Fechar a janela de setup não pode encerrar o app antes de a janela principal
         // existir — sem isto, o WPF derruba tudo ao fechar a última janela aberta.

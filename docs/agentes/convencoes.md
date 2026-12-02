@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (215 tópicos, na ordem do arquivo)
+## Índice (216 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -224,6 +224,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Tela Blazor no CELULAR: abaixo de 640 px, número em uma coluna, tabela vira cartão, filtro na largura toda
 - A foto da prévia (`/tela/X`) não prova que a tela está no MENU: confira a composição com `OrganizacaoNavegacao`
 - Componente filho que avisa o pai só quando MUDA prende o pai quando o filho nasce de novo (a trava do Marcar horário, nov/2026)
+- Atualização só ao fechar, nunca com reinício: o Velopack REABRE o app antigo quando a instalação falha
 ---
 
 
@@ -5391,3 +5392,16 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
      PRIMEIRA pendência no rótulo e o clique leva até o campo (`AtendimentoDoBalcaoNaTela.OQueFalta`,
      com teste da ordem). Diálogo que aplica a resposta e pede "confirme de novo" parece, para quem
      usa, que o sistema não marcou. Teste: `MarcarHorarioOQueFaltaTests` (a box falha no código antigo).
+
+- **Atualização só ao fechar, nunca com reinício: o Velopack REABRE o app antigo quando a instalação falha**
+  (out/2026 diagnosticado, dez/2026 corrigido na `main`). Uma máquina mostrava a tela de atualização a cada
+  abertura: o `Update.exe apply` falhava ao trocar a pasta (`os error 32`), relançava a versão ANTIGA (por
+  causa do `ApplyUpdatesAndRestart`), e ela achava a mesma novidade e reiniciava de novo — sem memória entre
+  aberturas; o `VelopackApp.Build().Run()` padrão ainda reaplicava o pacote baixado em toda partida. A
+  correção de out/2026 ficou numa branch e não entrou. Regras: (1) **nenhum caminho automático reinicia** —
+  abertura e ciclo passam por `AtualizacaoAoFechar` e `WaitExitThenApplyUpdates(..., restart: false)`; só
+  o botão "Atualizar" do faturamento reinicia; (2) **`SetAutoApplyOnStartup(false)`** nos cinco
+  `Program.cs`; (3) **toda instalação passa pela `TravaDeAtualizacao`** (só versão maior, uma tentativa por
+  versão por dia, falha suspende 24 h e vai ao log). `TravaDeAtualizacaoTests` lê o código dos cinco apps e
+  reprova se algum desses três voltar. "Atualização presa" se diagnostica pelo `velopack_<app>.log` antes de
+  qualquer hipótese de feed.

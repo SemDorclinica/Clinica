@@ -37,6 +37,9 @@
     <Compile Include="../../tools/PreviaBlazor/CrmDeMentira.cs" Link="PreviaBlazor/CrmDeMentira.cs" />
     <!-- E a mídia de exemplo que ele serve (a foto, a nota de voz e os PDFs das conversas). -->
     <Compile Include="../../tools/PreviaBlazor/MidiaDeExemplo.cs" Link="PreviaBlazor/MidiaDeExemplo.cs" />
+    <!-- A trava contra o laço de atualização e o fluxo "instala ao fechar" (TravaDeAtualizacaoTests). -->
+    <Compile Include="../../src/Clinica.Desktop.Shell/Atualizacao/TravaDeAtualizacao.cs" Link="Atualizacao/TravaDeAtualizacao.cs" />
+    <Compile Include="../../src/Clinica.Desktop.Shell/Atualizacao/AtualizacaoAoFechar.cs" Link="Atualizacao/AtualizacaoAoFechar.cs" />
     <ProjectReference Include="..\..\src\Clinica.Domain\Clinica.Domain.csproj" />
     <ProjectReference Include="..\..\src\Clinica.Application\Clinica.Application.csproj" />
     <ProjectReference Include="..\..\src\Clinica.Infrastructure\Clinica.Infrastructure.csproj" />
