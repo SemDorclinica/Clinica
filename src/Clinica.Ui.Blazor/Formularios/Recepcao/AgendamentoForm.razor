@@ -930,6 +930,7 @@
 
             var avisos = new List<string>();
             using var escopo = Escopo();
+            using var repeticao = _repeticaoConfirmada ? RepeticaoDoAtendimento.Confirmar() : null;
             var sp = escopo.ServiceProvider;
             int horarioId;
             if (AgendamentoId is { } id)
@@ -1005,8 +1006,12 @@
     }
 
     /// <summary>"Já tem atendimento neste dia — marcar de novo?" Falha da conferência não trava o balcão.</summary>
+    /// <summary>A pessoa viu o atendimento do dia e confirmou marcar de novo — vale só para esta gravação.</summary>
+    private bool _repeticaoConfirmada;
+
     private async Task<bool> ConfirmarSeJaLancadoAsync(Paciente paciente)
     {
+        _repeticaoConfirmada = false;
         IReadOnlyList<CapaDoDia> capas;
         try
         {
@@ -1019,7 +1024,9 @@
             return true;
         }
         if (capas.Count == 0) return true;
-        return await Dialogos.ConfirmarAsync("Atendimento repetido?",
+        // O "sim" é a repetição CONFIRMADA que o serviço aceita (dez/2026); sem ele, a marcação
+        // com guia na marcação ligada recusa o segundo atendimento igual do dia.
+        return _repeticaoConfirmada = await Dialogos.ConfirmarAsync("Atendimento repetido?",
             AtendimentoDoBalcaoNaTela.PerguntaDeRepetido(paciente.Nome, capas, _data, marcar: true), perigoso: true);
     }
 }

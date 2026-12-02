@@ -1579,6 +1579,7 @@
             StateHasChanged();
 
             using var escopo = Escopo();
+            using var repeticao = _repeticaoConfirmada ? RepeticaoDoAtendimento.Confirmar() : null;
             var agenda = escopo.ServiceProvider.GetRequiredService<AgendaService>();
             var horarioUsado = UsarHorarioDoDia ? _horarioDoDia : null;
             var especialidade = EhConsulta ? _especialidade?.Codigo : null;
@@ -1711,6 +1712,7 @@
 
             var dataHora = _data.ToDateTime(hora);
             using var escopo = Escopo();
+            using var repeticao = _repeticaoConfirmada ? RepeticaoDoAtendimento.Confirmar() : null;
             var ag = await escopo.ServiceProvider.GetRequiredService<AgendaService>().AgendarAsync(
                 paciente.Id, dataHora, modalidade.Base, _observacoes,
                 modalidadeCodigo: modalidade.Codigo,
@@ -1775,18 +1777,24 @@
         }
     }
 
+    /// <summary>A pessoa viu o atendimento do dia e confirmou o segundo — vale só para o lançamento seguinte.</summary>
+    private bool _repeticaoConfirmada;
+
     /// <summary>
     /// A pergunta INFORMADA antes de lançar (ou marcar) de novo quem já tem atendimento no dia.
     /// Falha da conferência não trava o balcão, mas fica no log.
     /// </summary>
     private async Task<bool> ConfirmarSeJaLancadoAsync(Paciente paciente)
     {
+        _repeticaoConfirmada = false;
         try
         {
             using var escopo = Escopo();
             var capas = await escopo.ServiceProvider.GetRequiredService<AtendimentoService>().CapasDoDiaAsync(paciente.Id, _data);
             if (capas.Count == 0) return true;
-            return await Dialogos.ConfirmarAsync("Atendimento repetido?",
+            // O "sim" desta pergunta é o que o serviço aceita como repetição CONFIRMADA (dez/2026):
+            // sem ele, o segundo atendimento igual do dia é recusado na montagem.
+            return _repeticaoConfirmada = await Dialogos.ConfirmarAsync("Atendimento repetido?",
                 AtendimentoDoBalcaoNaTela.PerguntaDeRepetido(paciente.Nome, capas, _data, Marcar,
                     AtendimentoDoBalcaoNaTela.NasceAtendimento(Marcar, _guiaNaMarcacao)), perigoso: true);
         }

@@ -158,7 +158,8 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
         }
         else
         {
-            var avisoDesde = agora.AddDays(-ConclusaoPorProfissional.DiasDoAvisoSemChegada);
+            // Sem corte de 30 dias (dez/2026, decisão do dono): a mesma janela da conferência da agenda.
+            var avisoDesde = agora.Date.AddDays(-ConclusaoPorProfissional.DiasMaximoRetroativo);
             abertos = abertos.Where(a => a.ChegadaEm == null && a.DataHora >= avisoDesde);
         }
         return abertos.OrderBy(a => a.Id).Take(500);
@@ -204,21 +205,74 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
 
     /// <summary>
     /// Os horários SEM chegada que passaram do prazo, por profissional — o aviso do sino da recepção
-    /// ("3 horários sem chegada na agenda de Dra. Ana: confirme falta ou presença"). Dos últimos
-    /// <see cref="ConclusaoPorProfissional.DiasDoAvisoSemChegada"/> dias.
+    /// ("3 horários sem chegada na agenda de Dra. Ana: confirme falta ou presença"). Até
+    /// <see cref="ConclusaoPorProfissional.DiasMaximoRetroativo"/> dias, a janela da conferência da agenda.
+    /// </summary>
+    ///
+    /// E, na MESMA leitura do sino (dez/2026, sem relógio novo), os horários de DIAS ANTERIORES ainda em
+    /// "Agendado" que a regra do profissional não alcança — profissional sem a conclusão automática, ou
+    /// horário anterior à data dela. É o caso de 14/09/2026: a sessão foi cobrada da operadora e o horário
+    /// ficou "Agendado", sem atendimento e sem guia. Leitura só: quem resolve é a recepção.
     /// </summary>
     public async Task<IReadOnlyList<HorariosSemChegada>> SemChegadaAsync(DateTime agora, CancellationToken ct = default)
-        => (await VencidosPorProfissionalAsync(agora, comChegada: false, 0, ct))
+    {
+        // SEQUENCIAL: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var vencidos = await VencidosPorProfissionalAsync(agora, comChegada: false, 0, ct);
+        var paradosAnteriores = await ConsultaDeDiasAnterioresForaDaRegra(agora).ToListAsync(ct);
+
+        // Os que já têm evolução vigente (dez/2026): o paciente veio e a guia só espera o "Veio".
+        var ids = vencidos.Select(l => l.Horario.Id).Concat(paradosAnteriores.Select(a => a.Id)).ToList();
+        var comEvolucao = ids.Count == 0 ? new HashSet<int>() : (await db.Evolucoes.AsNoTracking()
+                .Where(e => e.AgendamentoId != null && ids.Contains(e.AgendamentoId.Value) && e.CanceladaEm == null)
+                .Select(e => e.AgendamentoId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
+
+        var semChegada = vencidos
             .GroupBy(l => l.Profissional.Id)
             .Select(g =>
             {
                 var p = g.First().Profissional;
                 var nome = string.IsNullOrWhiteSpace(p.NomeCurto) ? p.Nome : p.NomeCurto!;
                 return new HorariosSemChegada(p.Id, nome, g.Count(), g.Min(l => l.Horario.DataHora),
-                    ConclusaoPorProfissional.ChaveSemChegada(p.Id, g.Max(l => l.Horario.Id), g.Count()));
-            })
-            .OrderBy(h => h.MaisAntigo)
-            .ToList();
+                    ConclusaoPorProfissional.ChaveSemChegada(p.Id, g.Max(l => l.Horario.Id), g.Count()),
+                    ComEvolucao: g.Count(l => comEvolucao.Contains(l.Horario.Id)));
+            });
+
+        var anteriores = paradosAnteriores
+            .GroupBy(a => a.ProfissionalId ?? 0)
+            .Select(g =>
+            {
+                var p = g.First().Profissional;
+                var nome = p is null ? ConclusaoPorProfissional.SemProfissional
+                    : string.IsNullOrWhiteSpace(p.NomeCurto) ? p.Nome : p.NomeCurto!;
+                return new HorariosSemChegada(g.Key, nome, g.Count(), g.Min(a => a.DataHora),
+                    ConclusaoPorProfissional.ChaveDeDiasAnteriores(g.Key, g.Max(a => a.Id), g.Count()), DeDiasAnteriores: true,
+                    ComEvolucao: g.Count(a => comEvolucao.Contains(a.Id)));
+            });
+
+        return semChegada.Concat(anteriores).OrderBy(h => h.MaisAntigo).ToList();
+    }
+
+    /// <summary>
+    /// Os horários "Agendado" de DIAS ANTERIORES (até <see cref="ConclusaoPorProfissional.DiasMaximoRetroativo"/>
+    /// dias, a janela da conferência da agenda) que a conclusão por profissional NÃO alcança — a outra metade do sino, sem sobreposição: o que a
+    /// regra alcança já é concluído (com chegada) ou já é avisado como "sem chegada". Público para a rede de tradução.
+    /// </summary>
+    public IQueryable<Agendamento> ConsultaDeDiasAnterioresForaDaRegra(DateTime agora)
+    {
+        var hoje = agora.Date;
+        var desde = hoje.AddDays(-ConclusaoPorProfissional.DiasMaximoRetroativo);
+        return db.Agendamentos.AsNoTracking().Include(a => a.Profissional)
+            .Where(a => a.Status == StatusAgendamento.Agendado && a.DataHora < hoje && a.DataHora >= desde
+                // O "!= null" explícito: sem ele, NULL > 0 é NULL no SQL, o NOT de NULL é NULL e o
+                // profissional SEM a regra (horas nulas) sumia do aviso.
+                && !(a.Profissional != null
+                     && a.Profissional.ConcluirAutomaticamenteHoras != null
+                     && a.Profissional.ConcluirAutomaticamenteHoras > 0
+                     && a.Profissional.ConcluirAutomaticamenteHoras <= Profissional.ConcluirAutomaticamenteHorasMaximo
+                     && a.Profissional.ConcluirAutomaticamenteDesde != null
+                     && a.DataHora >= a.Profissional.ConcluirAutomaticamenteDesde))
+            .OrderBy(a => a.Id).Take(500);
+    }
 
     /// <summary>Os rascunhos abertos cuja última alteração passou do prazo (depois de ativar a regra).</summary>
     public async Task<int[]> RascunhosVencidosAsync(DateTime agora, int depois = 0, CancellationToken ct = default)

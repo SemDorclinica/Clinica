@@ -59,6 +59,13 @@ public interface IClinicaRepositorio
     Task<CodigoFaturamento?> ObterCodigoAsync(int codigoId, CancellationToken ct = default);
 
     /// <summary>
+    /// As guias baixadas com EXATAMENTE este número, fora as do <paramref name="ignorar"/> (dez/2026).
+    /// Lidas sem rastrear; o estorno limpa o número, então guia estornada não aparece.
+    /// </summary>
+    Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
+        IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default);
+
+    /// <summary>
     /// A guia de consulta ANS mais recente conferida para este profissional executante (pelo nome
     /// gravado na guia) — de onde a baixa seguinte propõe conselho, número, UF e CBO, enquanto o
     /// cadastro da equipe não tem esses campos separados. Sem rastreio: é só leitura.

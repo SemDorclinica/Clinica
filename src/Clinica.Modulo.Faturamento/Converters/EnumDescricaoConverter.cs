@@ -39,6 +39,8 @@ public sealed class EnumDescricaoConverter : IValueConverter
         {
             FormatoNumeroGuia.SomenteNumeros => "Somente números",
             FormatoNumeroGuia.Alfanumerico => "Letras e números",
+            FormatoNumeroGuia.SenhaAmil => "Senha Amil (CO/TR + 13 números)",
+            FormatoNumeroGuia.SulAmerica => "SulAmérica (senha 50 + 8 números)",
             _ => "Sem validação"
         },
         null => string.Empty,

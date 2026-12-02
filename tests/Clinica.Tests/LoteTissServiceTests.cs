@@ -75,8 +75,8 @@ public class LoteTissServiceTests : IDisposable
         // operadoras num XML endereçado a UMA — e as demais nunca mais entravam em lote,
         // porque a guarda de duplicidade as via como já exportadas.
         await CriarCodigoBaixadoAsync("9001", Convenio.UnimedIntercambio);
-        await CriarCodigoBaixadoAsync("A123", Convenio.Amil);
-        await CriarCodigoBaixadoAsync("S777", Convenio.Personalizado, convenioCodigo: "SulAmerica");
+        await CriarCodigoBaixadoAsync("CO1234567890123", Convenio.Amil);
+        await CriarCodigoBaixadoAsync("5000000777", Convenio.Personalizado, convenioCodigo: "SulAmerica");
 
         var inicio = new DateOnly(2026, 7, 1);
         var fim = new DateOnly(2026, 7, 31);

@@ -438,6 +438,21 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(c => c.GuiaAns)
             .FirstOrDefaultAsync(c => c.Id == codigoId, ct);
 
+    public async Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
+        IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default)
+    {
+        if (numeros.Count == 0) return [];
+        var lista = numeros.Distinct().ToList();
+        var fora = ignorar.ToList();
+        // Projeção: quatro colunas, nunca a guia inteira com o atendimento.
+        return await _db.Codigos.AsNoTracking()
+            .Where(c => c.NumeroGuiaReal != null && lista.Contains(c.NumeroGuiaReal) && !fora.Contains(c.Id))
+            .OrderBy(c => c.Atendimento!.Data).ThenBy(c => c.Id)
+            .Select(c => new UsoDoNumeroDaGuia(c.Id, c.NumeroGuiaReal!, c.Atendimento!.Paciente!.Nome, c.Atendimento.Data, c.Tipo,
+                c.Atendimento.PacienteId, c.AtendimentoId))
+            .ToListAsync(ct);
+    }
+
     public Task<GuiaTissConsulta?> UltimaGuiaAnsDoProfissionalAsync(string nomeProfissional, CancellationToken ct = default)
         => _db.GuiasTissConsulta.AsNoTracking()
             .Where(g => g.NomeProfissional == nomeProfissional)

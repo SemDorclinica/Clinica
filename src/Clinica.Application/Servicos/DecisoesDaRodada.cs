@@ -13,6 +13,9 @@ public sealed class LinhaDaRodada
     public required string Situacao { get; init; }
     public FormatoNumeroGuia Formato { get; init; } = FormatoNumeroGuia.SemValidacao;
 
+    /// <summary>O tipo da guia: na SulAmérica decide se o número é a senha (acupuntura) ou o da guia (consulta).</summary>
+    public TipoCodigo? Tipo { get; init; }
+
     /// <summary>Preenchido = dar baixa com este número.</summary>
     public string? NumeroGuia { get; set; }
 
@@ -52,7 +55,16 @@ public sealed class LinhaDaRodada
     public bool BaixaForaDoFormulario => PedeGuiaAns && !string.IsNullOrWhiteSpace(NumeroGuia);
 
     /// <summary>A crítica do número contra o formato DESTE convênio (nula = serve).</summary>
-    public string? CriticaDoNumero => RegraNumeroGuia.Criticar(NumeroGuia, Formato);
+    public string? CriticaDoNumero => RegraNumeroGuia.Criticar(NumeroGuia, Formato, Tipo);
+
+    /// <summary>O aviso que não impede (C0 corrigido, prefixo da Amil trocado); nulo = nada a dizer.</summary>
+    public string? AvisoDoNumero => RegraNumeroGuia.Avisar(NumeroGuia, Formato, Tipo);
+
+    /// <summary>O número como a baixa vai gravá-lo (nulo = em branco).</summary>
+    public string? NumeroNormalizado => RegraNumeroGuia.Normalizar(NumeroGuia, Formato).Valor;
+
+    /// <summary>A linha vai virar baixa com este número (nem recusada, nem já baixada, nem da guia ANS).</summary>
+    internal bool VaiBaixar => !BaixadaNoFormulario && !PedeGuiaAns && NumeroNormalizado is not null && CriticaDoNumero is null;
 }
 
 /// <summary>
@@ -79,6 +91,7 @@ public static class DecisoesDaRodada
             // Rótulo central, nunca o enum cru (parcela 41).
             Descricao = $"{i.PacienteNome} — {RotulosEnum.De(i.Tipo)} ({RotulosEnum.De(i.Ordem)})",
             Formato = CatalogoConvenios.FormatoDoNumeroDaGuia(i.ConvenioCodigo ?? i.Convenio.ToString()),
+            Tipo = i.Tipo,
             PedeGuiaAns = GuiaAnsNaBaixa.Exige(i.Tipo, i.ConvenioCodigo, i.Convenio),
             // A justificativa já anotada volta preenchida: a rodada bloqueante relista a guia a cada
             // abertura enquanto a baixa não for dada, e ninguém deve redigitar o mesmo motivo todo dia.
@@ -110,6 +123,48 @@ public static class DecisoesDaRodada
               + "baixadas por aqui. Apague o número dessas linhas e dê baixa em cada uma pelo botão \"Dar baixa\" do "
               + $"painel de pendências — {verbo}.\n\n"
               + string.Join("\n", fora.Select(l => $"• {l.Descricao}"));
+    }
+
+    /// <summary>
+    /// Os avisos que NÃO impedem, ditos antes de gravar (nulo = nada a dizer), dez/2026: o número
+    /// corrigido ou com o prefixo trocado, e o MESMO número em duas linhas do lote — a senha colada
+    /// duas vezes, que a conferência das GRDs achou. Puro: serve também à janela bloqueante WPF.
+    /// </summary>
+    public static string? AvisosDasLinhas(IReadOnlyList<LinhaDaRodada> linhas)
+    {
+        var baixam = linhas.Where(l => l.VaiBaixar).ToList();
+        var frases = baixam.Where(l => l.AvisoDoNumero is not null)
+            .Select(l => $"• {l.Descricao}: {l.AvisoDoNumero}")
+            .ToList();
+        frases.AddRange(baixam.GroupBy(l => l.NumeroNormalizado!, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .Select(g => $"• O número {g.Key} está em {g.Count()} linhas: {string.Join(", ", g.Select(l => l.Descricao))}."));
+        return frases.Count == 0 ? null : string.Join("\n", frases);
+    }
+
+    /// <summary>
+    /// <see cref="AvisosDasLinhas"/> mais o número que JÁ foi usado na baixa de outra guia, lido do
+    /// banco numa consulta só. Para as telas Blazor do lote e da rodada, que perguntam antes de gravar.
+    /// </summary>
+    public static async Task<string?> AvisosAntesDeAplicarAsync(
+        IReadOnlyList<LinhaDaRodada> linhas, FaturamentoService faturamento, CancellationToken ct = default)
+    {
+        var frases = new List<string>();
+        if (AvisosDasLinhas(linhas) is { } locais) frases.Add(locais);
+
+        var baixam = linhas.Where(l => l.VaiBaixar).ToList();
+        if (baixam.Count > 0)
+        {
+            var usos = await faturamento.UsosDoNumeroDaGuiaAsync(
+                baixam.Select(l => l.NumeroNormalizado!).ToList(), baixam.Select(l => l.CodigoId).ToList(), ct);
+            foreach (var l in baixam)
+                if (FaturamentoService.FraseDoNumeroRepetido(l.NumeroNormalizado!,
+                        usos.Where(u => u.Numero == l.NumeroNormalizado).ToList()) is { } repetido)
+                    frases.Add($"• {l.Descricao}: {repetido}");
+        }
+        return frases.Count == 0
+            ? null
+            : "Confira antes de gravar — nada impede a baixa, mas vale olhar no portal:\n\n" + string.Join("\n", frases);
     }
 
     public static string Resumo(int quantidade, RodadaPendenciasStatus status, bool bloqueante)

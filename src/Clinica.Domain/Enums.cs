@@ -167,6 +167,26 @@ public enum FormatoNumeroGuia
     /// <summary>Só dígitos (Unimed).</summary>
     SomenteNumeros,
 
-    /// <summary>Letras e dígitos, misturados (Petrobras, Amil, Sul América).</summary>
-    Alfanumerico
+    /// <summary>Letras e dígitos, misturados (Petrobras e quem não tem formato próprio).</summary>
+    Alfanumerico,
+
+    // ⛔ Os dois abaixo são DERIVADOS (dez/2026) e NUNCA vão ao banco: a coluna é texto lido
+    // por HasConversion<string>(), e o app de versão anterior que achasse "SenhaAmil" lá
+    // derrubaria a leitura do catálogo inteiro na abertura (a lição do ConversorEnumTolerante).
+    // Quem os produz é RegraNumeroGuia.FormatoEfetivo; quem grava é barrado pelo ParaGravar.
+
+    /// <summary>
+    /// A SENHA da Amil (dez/2026): CO (consulta) ou TR (terapia) seguido de 13 dígitos. Nasceu da
+    /// conferência das GRDs com o banco, que achou senha com zero no lugar do O ("C0…"), com um
+    /// dígito a menos e com um a mais — todas passavam pelo <see cref="Alfanumerico"/>.
+    /// Vale para o convênio da família Amil cadastrado como <see cref="Alfanumerico"/>.
+    /// </summary>
+    SenhaAmil,
+
+    /// <summary>
+    /// SulAmérica (dez/2026): na acupuntura, a senha de 10 dígitos começando com 50; na consulta,
+    /// o número da guia (sem senha). Os demais tipos só recusam pontuação. Vale para o convênio
+    /// cujo nome ou código é SulAmérica, cadastrado sem validação ou como letras e números.
+    /// </summary>
+    SulAmerica
 }

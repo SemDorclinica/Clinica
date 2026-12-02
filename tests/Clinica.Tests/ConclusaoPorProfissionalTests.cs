@@ -148,7 +148,11 @@ public sealed class ConclusaoPorProfissionalTests : IDisposable
         var (_, h) = await CenarioAsync(horas: horas);
         Assert.Empty(await Servico.CandidatosPorProfissionalAsync(DezHorasDepois.AddDays(2)));
         Assert.False(await Servico.ConcluirPorProfissionalAsync(h.Id, DezHorasDepois.AddDays(2)));
-        Assert.Empty(await Servico.SemChegadaAsync(DezHorasDepois.AddDays(2)));
+        // Sem a regra, o horário que passou do dia em "Agendado" vira o aviso de DIAS ANTERIORES (dez/2026).
+        var aviso = Assert.Single(await Servico.SemChegadaAsync(DezHorasDepois.AddDays(2)));
+        Assert.True(aviso.DeDiasAnteriores);
+        Assert.Equal("1 horário de dia anterior ainda como Agendado na agenda de Dra. Fictícia: lance o atendimento, "
+                     + "marque a falta ou confira em \"Conferir atendimentos (horários parados)\".", aviso.Frase);
         Assert.Equal(StatusAgendamento.Agendado, (await RelerAsync(h.Id)).Status);
     }
 
@@ -169,14 +173,18 @@ public sealed class ConclusaoPorProfissionalTests : IDisposable
         Assert.Equal(StatusAgendamento.Agendado, (await RelerAsync(antes.Id)).Status);
         Assert.Null((await RelerAsync(antes.Id)).ConcluidoAutomaticamenteEm);
         Assert.Equal(StatusAgendamento.Realizado, (await RelerAsync(depois.Id)).Status);
-        Assert.Empty(await Servico.SemChegadaAsync(gravadaEm)); // 31/10 sem chegada: antes da data, sem aviso
+        // 30/10 e 31/10, antes da data: a regra não os alcança (nem conclui nem avisa "sem chegada") —
+        // e é por isso que entram no aviso de DIAS ANTERIORES (dez/2026), com ou sem chegada.
+        var aviso = Assert.Single(await Servico.SemChegadaAsync(gravadaEm));
+        Assert.True(aviso.DeDiasAnteriores);
+        Assert.Equal(2, aviso.Quantos);
         Assert.Equal(StatusAgendamento.Agendado, (await RelerAsync(semChegadaAntes.Id)).Status);
     }
 
     [Fact]
     public async Task Data_em_outubro_gravada_em_novembro_conclui_desde_a_data_e_nada_antes()
     {
-        // Mais velho que os 30 dias do sino: a conclusão vai até a data "a partir de" (teto de 120 dias).
+        // Mais de um mês antes: a conclusão vai até a data "a partir de" (teto de 120 dias).
         var hoje = new DateTime(2026, 11, 18, 10, 0, 0);
         var medica = new Profissional { Nome = "Dra. Fictícia da Silva", NomeCurto = "Dra. Fictícia", Ativo = true,
             ConcluirAutomaticamenteHoras = 10, ConcluirAutomaticamenteDesde = new DateTime(2026, 10, 1) };
@@ -220,6 +228,44 @@ public sealed class ConclusaoPorProfissionalTests : IDisposable
         var (_, h) = await CenarioAsync(horario: new DateTime(2026, 11, 1, 9, 0, 0));
         Assert.False(await Servico.ConcluirPorProfissionalAsync(h.Id, new DateTime(2026, 11, 1, 18, 59, 0)));
         Assert.True(await Servico.ConcluirPorProfissionalAsync(h.Id, new DateTime(2026, 11, 1, 19, 0, 0)));
+    }
+
+    [Fact]
+    public async Task Dias_anteriores_avisa_so_o_que_passou_do_dia_sem_corte_de_30_dias_e_por_profissional()
+    {
+        var hoje = new DateTime(2026, 9, 15, 10, 0, 0);
+        var semRegra = new Profissional { Nome = "Dr. Exemplo Sem Regra", NomeCurto = "Dr. Exemplo", Ativo = true };
+        _db.Profissionais.Add(semRegra);
+        await _db.SaveChangesAsync();
+        var ontem = await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 9, 14, 9, 0, 0), chegou: false);
+        await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 9, 14, 11, 0, 0));                 // com chegada também
+        await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 9, 15, 8, 0, 0), chegou: false);   // hoje: ainda é o dia
+        // Sem o corte de 30 dias (dez/2026): 36 dias atrás ainda aparece; o teto é o da conferência (120).
+        var maisDeUmMes = await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 8, 10, 9, 0, 0), chegou: false);
+        await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 5, 10, 9, 0, 0), chegou: false);   // mais de 120 dias
+        await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 9, 14, 15, 0, 0), status: StatusAgendamento.Faltou);
+        await NovoHorarioAsync(semRegra.Id, new DateTime(2026, 9, 14, 16, 0, 0), status: StatusAgendamento.Realizado);
+        // Sem profissional no horário (agenda importada): também é cobrado, com rótulo próprio.
+        _db.Agendamentos.Add(new Agendamento
+        {
+            Paciente = new Paciente { Nome = "Paciente Exemplo", Convenio = Convenio.Amil },
+            DataHora = new DateTime(2026, 9, 12, 9, 0, 0), ModalidadePrevista = ModalidadeAtendimento.Consulta
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var avisos = await Servico.SemChegadaAsync(hoje);
+
+        Assert.All(avisos, a => Assert.True(a.DeDiasAnteriores));
+        Assert.Equal(2, avisos.Count);
+        var doMedico = Assert.Single(avisos, a => a.ProfissionalId == semRegra.Id);
+        Assert.Equal(3, doMedico.Quantos);
+        Assert.Equal(maisDeUmMes.DataHora, doMedico.MaisAntigo);
+        Assert.StartsWith("DA:", doMedico.Chave);
+        var semProfissional = Assert.Single(avisos, a => a.ProfissionalId == 0);
+        Assert.Contains("SEM PROFISSIONAL", semProfissional.Frase);
+        Assert.Contains("escolha o profissional", semProfissional.Frase);
+        Assert.Equal(StatusAgendamento.Agendado, (await RelerAsync(ontem.Id)).Status); // leitura só
     }
 
     [Fact]

@@ -1650,6 +1650,20 @@ public sealed class AgendaService
             especialidadeConsultaCodigo, ct))
             especialidadeConsultaCodigo = "Psicologia";
 
+        // ===== O HORÁRIO DO DIA SE LIGA SOZINHO (dez/2026) =====
+        // O diagnóstico de 02/12 achou 17 horários "Agendado" com o atendimento do paciente lançado
+        // no mesmo dia por fora — o encaixe nasceu ao lado e o horário ficou parado. Se o paciente
+        // tem horário EM ABERTO no dia com a mesma modalidade, o lançamento vai PARA ELE (o mesmo
+        // LancarNoHorarioAsync do botão "usar o horário do dia"): liga, carimba e conclui.
+        if (HorarioParaLigar(await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, DateOnly.FromDateTime(dataHora), ct),
+                dataHora, modalidadeCodigo ?? modalidade.ToString(),
+                modalidade == ModalidadeAtendimento.Consulta ? especialidadeConsultaCodigo : null) is { } doDia)
+            return await LancarNoHorarioAsync(doDia.Id, observacoes, ct,
+                modalidadeCodigo: modalidadeCodigo ?? modalidade.ToString(),
+                especialidadeConsultaCodigo: especialidadeConsultaCodigo, primeiroCodigo: primeiroCodigo,
+                profissionalId: profissionalId, operador: operador, salaId: salaId,
+                concluirSessao: concluirSessao, coletaPreventivo: coletaPreventivo, particular: particular);
+
         // O encaixe avulso também é marcação NOVA pelo convênio: a cobertura e a trava valem (nov/2026).
         await GarantirCoberturaDoConvenioAsync(pacienteId, dataHora, modalidade, modalidadeCodigo,
             especialidadeConsultaCodigo, particular, null, soIntervalo: false, ct);
@@ -1691,9 +1705,37 @@ public sealed class AgendaService
         await AuditarFilaAsync(ag, operador ?? "?", "FilaChegada",
             $"Check-in às {agora:HH:mm} — encaixe avulso de {ag.DataHora:dd/MM/yyyy HH:mm}", ct);
 
-        var lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao);
+        ResultadoLancamento lancamento;
+        try
+        {
+            lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao);
+        }
+        catch (AtendimentoRepetidoException)
+        {
+            // O encaixe já foi posto no escopo: recusado o atendimento, ele não pode ir junto na
+            // próxima gravação de quem reusar este escopo (dez/2026).
+            _repo.DescartarAlteracoesPendentes();
+            throw;
+        }
         return (ag, lancamento);
     }
+
+    /// <summary>
+    /// O horário do dia a que o lançamento avulso se liga sozinho (nulo = nenhum; nasce o encaixe).
+    /// Só o EM ABERTO ("Agendado") da MESMA modalidade do catálogo — e, na consulta, da mesma
+    /// especialidade ou sem especialidade marcada. Modalidade diferente não se liga: o paciente pode
+    /// ter vindo à consulta de manhã e ter a acupuntura marcada à tarde. Entre vários, o mais perto da hora.
+    /// Horário que JÁ tem atendimento (regime "guia no agendamento") não se liga: ali a montagem recusa o
+    /// segundo atendimento igual, e quem confirma a repetição resolve pela substituição.
+    /// </summary>
+    public static Agendamento? HorarioParaLigar(
+        IEnumerable<Agendamento> doDia, DateTime quando, string modalidadeCodigo, string? especialidadeConsultaCodigo)
+        => doDia.Where(a => a.Status == StatusAgendamento.Agendado && a.AtendimentoId == null
+                            && string.Equals(a.ModalidadeCodigo ?? a.ModalidadePrevista.ToString(), modalidadeCodigo, StringComparison.Ordinal)
+                            && (especialidadeConsultaCodigo is null || a.EspecialidadeConsultaCodigo is null
+                                || string.Equals(a.EspecialidadeConsultaCodigo, especialidadeConsultaCodigo, StringComparison.Ordinal)))
+            .OrderBy(a => Math.Abs((a.DataHora - quando).Ticks)).ThenBy(a => a.Id)
+            .FirstOrDefault();
 
     /// <summary>
     /// Os horários que o paciente ainda tem EM ABERTO num dia (set/2026 — a semana em que

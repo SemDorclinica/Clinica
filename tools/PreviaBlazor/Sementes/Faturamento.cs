@@ -47,10 +47,12 @@ public sealed class SementeFaturamento : ISemente
         db.SaveChanges();
 
         var lancados = new List<CodigoFaturamento>();
+        var convenioDe = new Dictionary<int, Convenio>();
         void Lancar(Paciente p, int diasAtras, ModalidadeAtendimento m)
         {
             var r = atendimentos.LancarAsync(p.Id, hoje.AddDays(-diasAtras), m, operador: "Prévia").GetAwaiter().GetResult();
             lancados.AddRange(r.Atendimento.Codigos);
+            foreach (var c in r.Atendimento.Codigos) convenioDe[c.Id] = p.Convenio;
         }
 
         // Pendências em todos os estados de urgência (atrasada, vence hoje, no prazo).
@@ -68,7 +70,7 @@ public sealed class SementeFaturamento : ISemente
         var antigos = lancados.Where(c => c.DataPrevistaFaturamento <= hoje.AddDays(-20)).ToList();
         var n = 900_100;
         foreach (var c in antigos)
-            faturamento.DarBaixaAsync(c.Id, c.DataPrevistaFaturamento.AddDays(1), (n++).ToString(), "Prévia", "baixa da prévia").GetAwaiter().GetResult();
+            faturamento.DarBaixaAsync(c.Id, c.DataPrevistaFaturamento.AddDays(1), NumeroDaPrevia.Para(convenioDe[c.Id], c.Tipo, n++), "Prévia", "baixa da prévia").GetAwaiter().GetResult();
         db.ChangeTracker.Clear();
 
         // Uma glosa ainda no prazo de recurso e outra com o prazo vencido.

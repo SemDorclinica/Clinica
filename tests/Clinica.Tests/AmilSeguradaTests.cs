@@ -94,14 +94,14 @@ public sealed class AmilSeguradaTests : IDisposable
         proposta.AlertaDePrazo.Should().BeNull();
 
         var faturamento = new FaturamentoService(new ClinicaRepositorio(_b.NovoContexto()));
-        await faturamento.DarBaixaAsync(primeira, DateOnly.FromDateTime(_b.Agora), "AMX778899", "secretaria", null);
+        await faturamento.DarBaixaAsync(primeira, DateOnly.FromDateTime(_b.Agora), "CO7788990000000", "secretaria", null);
         await new FaturamentoService(new ClinicaRepositorio(_b.NovoContexto()))
-            .DarBaixaAsync(repetida, DateOnly.FromDateTime(_b.Agora), "AMX778900", "secretaria", null);
+            .DarBaixaAsync(repetida, DateOnly.FromDateTime(_b.Agora), "CO7789000000000", "secretaria", null);
 
         await using var db = _b.NovoContexto();
         var baixadas = await db.Codigos.AsNoTracking().Include(c => c.GuiaAns).Where(c => c.Id == primeira || c.Id == repetida).ToListAsync();
         baixadas.Should().OnlyContain(c => c.Status == StatusCodigo.Baixado && c.GuiaAns == null);
-        baixadas.Select(c => c.NumeroGuiaReal).Should().BeEquivalentTo(["AMX778899", "AMX778900"]);
+        baixadas.Select(c => c.NumeroGuiaReal).Should().BeEquivalentTo(["CO7788990000000", "CO7789000000000"]);
         (await db.GuiasTissConsulta.CountAsync()).Should().Be(0, "a baixa manual não cria guia ANS");
         (await db.TransacoesTiss.CountAsync()).Should().Be(0);
         (await db.Auditoria.AsNoTracking().Where(a => a.CodigoId == primeira).Select(a => a.Acao).ToListAsync()).Should().Equal("BaixaGuia");
@@ -239,7 +239,7 @@ public sealed class AmilSeguradaNasTelasTests : IClassFixture<BancoDasTelas>, ID
         Assert.DoesNotContain("Token", tela.Markup);
         Assert.DoesNotContain("90 dias", tela.Markup);
 
-        tela.Find("input.numero-guia").Input("AMX445566");
+        tela.Find("input.numero-guia").Input("TR4455660000000");
         Assentar(tela);
         Clicar(tela, tela.FindAll(".modal-rodape button.primario").Last());
         ConfirmarDialogos(tela);
@@ -248,7 +248,7 @@ public sealed class AmilSeguradaNasTelasTests : IClassFixture<BancoDasTelas>, ID
         using var db = Db();
         var codigo = db.Codigos.AsNoTracking().Include(c => c.GuiaAns).Single(c => c.Id == codigoId);
         Assert.Equal(StatusCodigo.Baixado, codigo.Status);
-        Assert.Equal("AMX445566", codigo.NumeroGuiaReal);
+        Assert.Equal("TR4455660000000", codigo.NumeroGuiaReal);
         Assert.Null(codigo.GuiaAns);
     }
 
