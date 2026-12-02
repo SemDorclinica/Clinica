@@ -10,8 +10,8 @@ gestão, **a cada 15 min** (para pegar o merge do `clinica-site`) e à mão (Run
 republica mesmo sem mudança).
 
 1. **Há o que publicar?** Compara a `main` do `clinica-site` e o último commit do Clinica que toca
-   o portal com o par já implantado. Par igual → para em segundos. Sem os secrets `VPS_DEPLOY` e
-   `SITE_READ_TOKEN`, não publica nada.
+   o portal com o par já implantado. Par igual → para em segundos. Sem o secret `VPS_DEPLOY`, não
+   publica nada. O `clinica-site` lido é o do MESMO dono do repositório (`github.repository_owner`).
 2. **Conferir:** testes da API do portal, do tablet e da gestão web, o atualizador e o catálogo.
 3. **Publicar:** empacota (o portal sem migration), entra pelo túnel da Cloudflare (Access, sem
    porta 22 aberta) e roda `sudo clinica-deploy portal|gestao`. Na VPS: confere o SHA-256, faz
@@ -53,6 +53,21 @@ deploy a pula.
    settings → *Fine-grained tokens* → *Generate new token*, com o repositório `clinica-site` e a
    permissão **Contents: Read-only**, sem vencimento ou com vencimento longo. Salve no Clinica como
    o secret `SITE_READ_TOKEN`. Na próxima janela de 15 min, o deploy roda.
+
+### Na organização `SemDorclinica` (dez/2026)
+
+Os repositórios estão migrando de `lucaszaous-creator` para a organização `SemDorclinica`. O
+workflow funciona nas duas contas sem edição: lê o `clinica-site` do mesmo dono e usa
+`secrets.SITE_READ_TOKEN || github.token`. Secrets que o `Clinica` da organização precisa:
+
+- `VPS_DEPLOY` (o mesmo do passo 4) — obrigatório para este deploy;
+- `ATUALIZACOES_TOKEN` — obrigatório para o release dos apps, que continua publicando em
+  `lucaszaous-creator/Clinica` e `lucaszaous-creator/clinica-atualizacoes` (destinos fixos de
+  propósito: as máquinas antigas leem de lá);
+- `SITE_READ_TOKEN` — opcional: lá o `clinica-site` é público e o token do próprio Actions basta.
+
+Na conta pessoal o `clinica-site` é privado: sem o `SITE_READ_TOKEN`, o passo 1 falha com
+"main do clinica-site não encontrada".
 
 Pré-requisito do portal: `/opt/clinica-tablet/current` apontando para o release no ar. Em set/2026
 ele não foi encontrado (`docs/retomada-publicacao-portal.md`). Sem isso, o deploy falha sem mexer

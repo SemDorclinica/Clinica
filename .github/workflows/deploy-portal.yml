@@ -61,23 +61,25 @@ jobs:
       janela: ${{ steps.versoes.outputs.janela }}
     steps:
       - uses: actions/checkout@v5
-        # Sem guardar a credencial do Actions no git: ela passaria na frente do SITE_READ_TOKEN no
-        # ls-remote abaixo, e o GITHUB_TOKEN não enxerga o clinica-site ("Repository not found").
+        # Sem guardar a credencial do Actions no git: ela passaria na frente do SITE_TOKEN no
+        # ls-remote abaixo (na conta pessoal o GITHUB_TOKEN não enxerga o clinica-site privado).
         with: {fetch-depth: 0, persist-credentials: false}
       - name: Versões da main
         id: versoes
         env:
-          SITE_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+          SITE_TOKEN: ${{ secrets.SITE_READ_TOKEN || github.token }}
         run: |
           set -euo pipefail
           # O último commit que muda o que vai para a VPS (os mesmos caminhos do gatilho de push).
           clinica=$(git log -1 --format=%H -- src/Clinica.Assinaturas.Api src/Clinica.Gestao.Web src/Clinica.Ui.Blazor \
             src/Clinica.Infrastructure src/Clinica.Application src/Clinica.Domain deploy/tablet deploy/ponte-crm deploy/gestao \
             tools/empacotar-continuidade-tablet.ps1 tools/empacotar-gestao-web.sh)
-          # O clinica-site é PRIVADO: lido com um token só de leitura (secret SITE_READ_TOKEN).
+          # O clinica-site é do MESMO dono do repositório (conta pessoal ou organização SemDorclinica).
+          # Na conta pessoal ele é PRIVADO e se lê com o secret SITE_READ_TOKEN (só leitura); na
+          # organização ele é público e, sem o secret, basta o token do próprio Actions.
           site=sem-token; publicado=nenhum
           if [ -n "$SITE_TOKEN" ]; then
-            refs=$(git ls-remote "https://x-access-token:${SITE_TOKEN}@github.com/lucaszaous-creator/clinica-site.git" refs/heads/main refs/heads/publicado)
+            refs=$(git ls-remote "https://x-access-token:${SITE_TOKEN}@github.com/${{ github.repository_owner }}/clinica-site.git" refs/heads/main refs/heads/publicado)
             site=$(awk '$2=="refs/heads/main"{print $1}' <<< "$refs")
             [[ "$site" =~ ^[a-f0-9]{40}$ ]] || { echo "main do clinica-site não encontrada (token sem acesso?)" >&2; exit 1; }
             # O site público: o último pacote que passou no portão do clinica-site.
@@ -138,7 +140,7 @@ jobs:
           fi
           if [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "### Deploy não configurado: faltam os secrets VPS_DEPLOY e/ou SITE_READ_TOKEN (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
+            echo "### Deploy não configurado: falta o secret VPS_DEPLOY ou o acesso ao clinica-site (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
             echo "Nada novo: este par de versões já está na VPS." >> "$GITHUB_STEP_SUMMARY"
@@ -186,18 +188,18 @@ jobs:
       - name: Telas do portal e atualizador do site (main do clinica-site)
         uses: actions/checkout@v5
         with:
-          repository: lucaszaous-creator/clinica-site
+          repository: ${{ github.repository_owner }}/clinica-site
           ref: ${{ needs.pronto.outputs.site }}
           path: clinica-site
-          token: ${{ secrets.SITE_READ_TOKEN }}
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
       - name: Site público (branch publicado do clinica-site)
         if: env.SITE_PUBLICO == 'true'
         uses: actions/checkout@v5
         with:
-          repository: lucaszaous-creator/clinica-site
+          repository: ${{ github.repository_owner }}/clinica-site
           ref: ${{ needs.pronto.outputs.publicado }}
           path: publicado
-          token: ${{ secrets.SITE_READ_TOKEN }}
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
       - uses: actions/setup-dotnet@v5
         if: env.PORTAL == 'true'
         with: {dotnet-version: '8.0.x'}
