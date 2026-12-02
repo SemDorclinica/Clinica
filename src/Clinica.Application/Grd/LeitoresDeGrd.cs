@@ -102,7 +102,7 @@ public static class LeitoresDeGrd
 /// <summary>
 /// Amil: CSV do portal, separado por ";", em Latin-1, com as colunas Número da guia; Número da
 /// carteirinha; Nome do beneficiário; Data de atendimento; Senha; Tipo; Qtd itens; Valor informado
-/// da guia. A senha diz o tipo: CO… é consulta, TR… é tratamento. Não traz número de lote.
+/// da guia. O tipo sai do valor (R$ 100 consulta, R$ 51 tratamento) ou, fora da tabela, da senha. Não traz lote.
 /// </summary>
 public sealed class LeitorGrdAmilCsv : ILeitorGrd
 {
@@ -138,6 +138,7 @@ public sealed class LeitorGrdAmilCsv : ILeitorGrd
             }
             if (c.Length <= new[] { guia, carteira, nome, data, senha, valor }.Max() || string.IsNullOrWhiteSpace(c[guia]) || string.IsNullOrWhiteSpace(c[data])) continue;
             var s = c[senha].Trim();
+            var v = LeitoresDeGrd.Dinheiro(c[valor]);
             grd.Guias.Add(new GuiaDaGrd
             {
                 NumeroGuia = LeitoresDeGrd.Cortar(c[guia], GuiaDaGrd.NumeroMaximo)!,
@@ -145,12 +146,27 @@ public sealed class LeitorGrdAmilCsv : ILeitorGrd
                 NomeBeneficiario = LeitoresDeGrd.Cortar(c[nome], GuiaDaGrd.NomeMaximo) ?? "",
                 DataAtendimento = LeitoresDeGrd.Data(c[data]),
                 Senha = LeitoresDeGrd.Cortar(s, GuiaDaGrd.NumeroMaximo),
-                Tipo = s.StartsWith("CO", StringComparison.OrdinalIgnoreCase) ? TipoGuiaGrd.Consulta : TipoGuiaGrd.Tratamento,
-                Valor = LeitoresDeGrd.Dinheiro(c[valor])
+                Tipo = Tipo(s, v),
+                Valor = v
             });
         }
         return grd;
     }
+
+    /// <summary>Valor da consulta e da sessão de tratamento na tabela da Amil (dez/2026).</summary>
+    public const decimal ValorConsulta = 100m, ValorTratamento = 51m;
+
+    /// <summary>
+    /// O tipo pelo VALOR quando ele é um dos dois da tabela; senão pela senha (CO… consulta, TR… tratamento).
+    /// O valor vence porque a Amil já mandou senha CO… numa sessão de acupuntura (R$ 51): nas GRDs de
+    /// set–out/2026, 2 das 75 senhas CO… vieram com o valor do tratamento — a lógica da direção já usava o valor.
+    /// </summary>
+    public static TipoGuiaGrd Tipo(string? senha, decimal valor) => valor switch
+    {
+        ValorConsulta => TipoGuiaGrd.Consulta,
+        ValorTratamento => TipoGuiaGrd.Tratamento,
+        _ => (senha ?? "").StartsWith("CO", StringComparison.OrdinalIgnoreCase) ? TipoGuiaGrd.Consulta : TipoGuiaGrd.Tratamento
+    };
 }
 
 /// <summary>

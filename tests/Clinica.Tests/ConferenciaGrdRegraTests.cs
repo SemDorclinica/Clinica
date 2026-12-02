@@ -85,7 +85,7 @@ public sealed class ConferenciaGrdRegraTests
     ];
 
     [Fact]
-    public void Amil_csv_le_guias_tipo_pela_senha_e_o_total_declarado()
+    public void Amil_csv_le_guias_tipo_e_o_total_declarado()
     {
         var (leitor, grd) = LeitoresDeGrd.Ler("SETEMBRO AMIL.csv", Encoding.Latin1.GetBytes(CsvAmil), new SemPdf());
         Assert.Equal("AmilCsv", leitor.Formato);
@@ -97,6 +97,14 @@ public sealed class ConferenciaGrdRegraTests
         Assert.Equal("CO1111111111111", grd.Guias[0].NumeroParaBaixa);
         Assert.Equal(64, grd.HashArquivo.Length);
     }
+
+    [Theory]
+    [InlineData("CO1", 51, TipoGuiaGrd.Tratamento)]
+    [InlineData("TR1", 100, TipoGuiaGrd.Consulta)]
+    [InlineData("CO1", 87, TipoGuiaGrd.Consulta)]
+    [InlineData("TR1", 87, TipoGuiaGrd.Tratamento)]
+    public void Amil_tipo_pelo_valor_da_tabela_e_pela_senha_fora_dela(string senha, int valor, TipoGuiaGrd esperado)
+        => Assert.Equal(esperado, LeitorGrdAmilCsv.Tipo(senha, valor));
 
     [Fact]
     public void Arquivo_desconhecido_e_recusado_com_frase()
