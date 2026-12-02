@@ -29,7 +29,8 @@
     <!-- Acentos claros da marca (a "gota" azul-claro e o azul-médio do símbolo) -->
     <Color x:Key="Cor.Marca.Claro">#B0D3F3</Color>
     <Color x:Key="Cor.Marca.Medio">#5E87D9</Color>
-    <Color x:Key="Cor.Marca.Navy">#07329A</Color>
+    <!-- Azul forte OFICIAL do símbolo (medido em Recursos/Marca/simbolo-cor.png). Só para o logo: telas usam Cor.Acao. -->
+    <Color x:Key="Cor.Marca.Navy">#153194</Color>
 
     <!-- Cinzas (neutros) -->
     <Color x:Key="Cor.Cinza.50">#F8FAFC</Color>

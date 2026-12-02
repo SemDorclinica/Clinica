@@ -139,7 +139,7 @@
 .rg-contexto{display:block;color:var(--texto-secundario);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rg-cartao.etapa-Chegou .rg-contexto{color:var(--teal-600);font-weight:600}
 .rg-cartao.etapa-EmAtendimento .rg-contexto{color:var(--acento);font-weight:600}
-.rg-cartao.etapa-Chamado .rg-contexto{color:var(--marca-navy);font-weight:600}
+.rg-cartao.etapa-Chamado .rg-contexto{color:var(--acento);font-weight:600}
 .rg-selos{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .rg-selo{padding:0 6px;border-radius:var(--radius-pequeno);border:1px solid var(--marca-medio);background:var(--acento-suave);
   color:var(--acento);white-space:nowrap}

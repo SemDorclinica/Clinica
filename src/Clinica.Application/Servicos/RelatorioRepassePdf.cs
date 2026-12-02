@@ -59,10 +59,10 @@ public static class RelatorioRepassePdf
                 {
                     col.Spacing(10);
 
-                    col.Item().Background(AzulEscuro).PaddingVertical(10).PaddingHorizontal(14).Column(c =>
+                    col.Item().Background(FundoSuave).BorderLeft(3).BorderColor(AzulEscuro).PaddingVertical(10).PaddingHorizontal(14).Column(c =>
                     {
-                        c.Item().Text("RELATÓRIO DE REPASSE MÉDICO").Bold().FontSize(15).FontColor(Colors.White);
-                        c.Item().Text(umMes ? $"Competência {periodo}" : periodo).FontSize(10.5f).FontColor(Colors.White);
+                        c.Item().Text("RELATÓRIO DE REPASSE MÉDICO").Bold().FontSize(15).FontColor(AzulEscuro);
+                        c.Item().Text(umMes ? $"Competência {periodo}" : periodo).FontSize(10.5f).FontColor(TextoSecundario);
                     });
 
                     // ===== Quadro =====
@@ -92,11 +92,11 @@ public static class RelatorioRepassePdf
                     col.Item().Row(row =>
                     {
                         void Caixa(string rotulo, decimal valor, bool destaque = false) =>
-                            row.RelativeItem().Background(destaque ? AzulEscuro : FundoSuave).Border(1).BorderColor(Borda)
+                            row.RelativeItem().Background(FundoSuave).Border(destaque ? 1.5f : 1).BorderColor(destaque ? AzulEscuro : Borda)
                                 .Padding(8).Column(c =>
                                 {
-                                    c.Item().Text(rotulo).FontSize(8).SemiBold().FontColor(destaque ? Colors.White : TextoSecundario);
-                                    c.Item().Text(Dinheiro(valor)).Bold().FontSize(13).FontColor(destaque ? Colors.White : AzulEscuro);
+                                    c.Item().Text(rotulo).FontSize(8).SemiBold().FontColor(TextoSecundario);
+                                    c.Item().Text(Dinheiro(valor)).Bold().FontSize(13).FontColor(AzulEscuro);
                                 });
                         row.Spacing(6);
                         Caixa("Pago", medico.Pago);

@@ -185,12 +185,13 @@ button.rec-oc-tempo-nome:hover:not(:disabled){background:var(--superficie-hover)
 
 /* ---------- Mês: calendário de calor (azul em cinco degraus; texto claro nos dois escuros) ---------- */
 .rec-ocupacao .rec-oc-celula.calor-0,.rec-ocupacao .rec-oc-amostra.calor-0{background:var(--superficie)}
-.rec-ocupacao .rec-oc-celula.calor-1,.rec-ocupacao .rec-oc-amostra.calor-1{background:var(--azul-50)}
-.rec-ocupacao .rec-oc-celula.calor-2,.rec-ocupacao .rec-oc-amostra.calor-2{background:var(--azul-100)}
-.rec-ocupacao .rec-oc-celula.calor-3,.rec-ocupacao .rec-oc-amostra.calor-3{background:var(--azul-500);border-color:var(--azul-500)}
-.rec-ocupacao .rec-oc-celula.calor-4,.rec-ocupacao .rec-oc-amostra.calor-4{background:var(--azul-600);border-color:var(--azul-600)}
+.rec-ocupacao .rec-oc-celula.calor-1,.rec-ocupacao .rec-oc-amostra.calor-1{background:var(--acao-50)}
+.rec-ocupacao .rec-oc-celula.calor-2,.rec-ocupacao .rec-oc-amostra.calor-2{background:var(--acao-100)}
+.rec-ocupacao .rec-oc-celula.calor-3,.rec-ocupacao .rec-oc-amostra.calor-3{background:var(--acao-600);border-color:var(--acao-600)}
+.rec-ocupacao .rec-oc-celula.calor-4,.rec-ocupacao .rec-oc-amostra.calor-4{background:var(--acao-700);border-color:var(--acao-700)}
 .rec-ocupacao .rec-oc-celula.calor-3 *,.rec-ocupacao .rec-oc-celula.calor-4 *{color:var(--texto-invertido) !important}
-.rec-ocupacao .rec-oc-celula.calor-3:hover:not(:disabled),.rec-ocupacao .rec-oc-celula.calor-4:hover:not(:disabled){background:var(--acento-hover)}
+.rec-ocupacao .rec-oc-celula.calor-3:hover:not(:disabled){background:var(--acento-hover)}
+.rec-ocupacao .rec-oc-celula.calor-4:hover:not(:disabled){background:var(--acento)}
 .rec-ocupacao .rec-oc-celula.calor-1:hover:not(:disabled),.rec-ocupacao .rec-oc-celula.calor-2:hover:not(:disabled){border-color:var(--acento)}
 .rec-ocupacao .rec-oc-celula{min-height:76px}
 /* Quem já CHEGOU (out/2026): verde-água — o mesmo do "No local" da Grade. */

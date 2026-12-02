@@ -6,7 +6,7 @@
   color:var(--texto-secundario);font-size:var(--text-small-size)}
 .legenda-familias > span{display:inline-flex;align-items:center;gap:6px}
 .lf-amostra{display:inline-block;width:10px;height:10px;border-radius:2px}
-.lf-encaixe{background:var(--marca-navy)}
+.lf-encaixe{background:var(--acento)}
 .lf-fechada{background:var(--cinza-200);box-shadow:inset 0 0 0 1px var(--borda)}
 .lf-confirmou{display:inline-flex;color:var(--acento)}
 .lf-confirmou svg.icone{width:12px;height:12px}
