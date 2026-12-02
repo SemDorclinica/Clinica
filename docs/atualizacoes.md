@@ -8,6 +8,67 @@ ninguém mais precisa baixar exe manualmente.
 > `lucaszaous-creator/clinica-atualizacoes`, sem código. Com o Clinica privado, o download direto das
 > releases dele pede login e os apps deixariam de se atualizar. A transição está logo abaixo.
 
+## Dez/2026 — o domínio da clínica (Cloudflare R2) é a fonte principal
+
+Decisão do dono: os apps buscam atualização na **conta nova**, sem deixar máquina para trás. A fonte
+principal virou o domínio próprio **`https://atualizacoes.clinicasemdormacae.com.br`**, um bucket
+R2 (`clinica-atualizacoes`) servido como site estático. O GitHub de antes fica como **reserva** até
+o corte da conta antiga.
+
+**Layout (o padrão do `vpk upload s3`, sem `--prefix`):** tudo na raiz do bucket.
+
+| Arquivo | Exemplo |
+|---|---|
+| índice do canal | `releases.recepcao.json`, `releases.gerente.json`, `releases.clinico.json`, `releases.financeiro.json`, `releases.win.json` (faturamento) |
+| pacote integral (e deltas, quando houver) | `Clinica.Recepcao-1.2.116-recepcao-full.nupkg`, `Clinica.Faturamento-1.2.61-full.nupkg` |
+| instalador | `Clinica.Recepcao-recepcao-Setup.exe`, `Clinica.Faturamento-win-Setup.exe` |
+| portátil | `Clinica.Recepcao-recepcao-Portable.zip` |
+
+Os nomes não colidem porque levam o PackId e o canal. O app lê
+`<domínio>/releases.<canal>.json?…` (o Velopack acrescenta `arch`, `os`, `localVersion` e `id` na
+consulta) e baixa `<domínio>/<FileName>` do índice.
+
+**Como o app escolhe (`FonteAtualizacao`, com teste em `FonteAtualizacaoDominioTests`):**
+
+1. lê o índice do canal no domínio;
+2. se o domínio falha (rede, DNS, 404) ou o índice não tem versão do app → lê do GitHub de antes
+   (`FonteAtualizacaoGithub`: `lucaszaous-creator/clinica-atualizacoes`, depois a ponte
+   `lucaszaous-creator/Clinica`);
+3. se o domínio listou o pacote mas o download falha → baixa o MESMO arquivo (nome e SHA-256) do
+   GitHub; se o GitHub não o tem, a atualização fica para a próxima tentativa.
+
+Com o domínio respondendo, o GitHub não é consultado (a API sem login dá 60 consultas por hora por
+endereço, e a clínica inteira sai por um só).
+
+**Publicar (`release.yml`):** o passo "Publicar no domínio da clínica (R2)" roda ANTES do GitHub,
+com `vpk upload s3 --endpoint https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com --keepMaxReleases 5`,
+e confere pelo domínio público que o índice lista a versão. Se falhar, a release para inteira, e o
+domínio nunca fica atrás do GitHub. Sem os secrets, pula com aviso enquanto o domínio não serve o
+canal, e FALHA se já serve. Depois seguem, como antes, o `clinica-atualizacoes` antigo e a ponte.
+
+**Secrets em `SemDorclinica/Clinica`:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+(chave com *Object Read & Write* só nesse bucket), `R2_BUCKET` = `clinica-atualizacoes`, e
+`ATUALIZACOES_TOKEN` (token da conta antiga com escrita em `lucaszaous-creator/clinica-atualizacoes`
+e `lucaszaous-creator/Clinica`: da organização, o token do Actions não alcança a conta antiga).
+
+**Semear (uma vez, e seguro de repetir):** Actions → "Semear o domínio de atualização" → Run
+workflow (`tools/semear-atualizacoes-r2.py`). Copia a última release de cada canal do
+`clinica-atualizacoes` antigo, confere o SHA-256 e sobe pacote, Setup e portátil antes do índice.
+Canal que o domínio já serve na mesma versão ou maior é pulado. A opção "simular" só confere.
+
+**Roteiro da troca:**
+1. merge, semear e publicar os apps: a versão nova sai no domínio, no GitHub antigo e na ponte;
+2. as máquinas antigas acham a versão nova no GitHub, atualizam e passam a ler do domínio;
+3. **conferir que todas atualizaram** (abaixo) antes de cortar a conta antiga. Máquina que ficar
+   para trás depois do corte se reinstala pelo Setup do domínio
+   (`https://atualizacoes.clinicasemdormacae.com.br/Clinica.<App>-<canal>-Setup.exe`).
+
+**Quem já está na versão nova:** não há registro de versão por máquina no banco. Os sinais são: a
+versão em Ajuda e suporte de cada app (e no rodapé do faturamento); e a contagem de downloads do
+pacote da versão nova nas releases do GitHub antigo e da ponte (`download_count` do
+`…-full.nupkg`). Cada máquina antiga baixa de lá uma vez para chegar à versão que conhece o domínio.
+Depois disso, a máquina baixa do domínio.
+
 ## O que o dono precisa criar (uma vez)
 
 1. **O repositório** `lucaszaous-creator/clinica-atualizacoes` — **público**, vazio (só um README dizendo
@@ -91,17 +152,70 @@ Como reduzir, do maior para o menor ganho:
    manter a máquina ligada e atualizada — e runner próprio em repositório privado é seguro, ao contrário do público.
 5. Os 2 jobs Windows (`conferencias`, `publicar`) são os que contam 2×; o que puder ir para Linux corta pela metade.
 
-## Como funciona no app
+## Como funciona no app (dez/2026: só em segundo plano, instala ao fechar)
 
-1. **Na abertura**: o sistema consulta as releases e, havendo versão nova, baixa e aplica (limite de tempo
-   para rede lenta/offline não travar a abertura). Ver o PR da "atualização antes do login" para a tela
-   "Atualizando…" e as versões obrigatórias.
-2. **Com o app aberto**: versões publicadas durante o expediente são baixadas em segundo plano e aplicadas ao
-   fechar; a próxima abertura já entra atualizada.
-3. **Botão "Atualizar para vX.Y.Z"** (faturamento, rodapé da sidebar): aplica na hora uma versão já baixada.
+Pedido do dono: a atualização nunca segura nem reinicia a abertura, e uma máquina não pode mais entrar
+em laço de atualização (abre → atualiza → reabre → atualiza…).
+
+1. **Na abertura**: o app abre na versão que tem, sem esperar rede. Em segundo plano, procura a versão
+   nova, baixa e **agenda a instalação para quando o app fechar** (`WaitExitThenApplyUpdates`, sem
+   reabrir o app depois). A próxima abertura, pela pessoa, já entra atualizada.
+2. **Com o app aberto**: a mesma verificação roda de tempos em tempos (30 min na suíte, 2 h no
+   faturamento) e também só agenda para o fechamento.
+3. **Botão "Atualizar para vX.Y.Z"** (faturamento, rodapé da sidebar): é o ÚNICO caminho que instala na
+   hora e reinicia — por escolha de quem usa.
 4. A versão em uso aparece no rodapé.
+5. O Velopack não instala nada sozinho na partida (`SetAutoApplyOnStartup(false)` nos cinco `Program.cs`).
 
-Falhas de rede/GitHub são silenciosas: o sistema continua funcionando na versão atual e tenta de novo depois.
+### A trava contra o laço (`TravaDeAtualizacao`)
+
+Um arquivo por app em `%LocalAppData%\ClinicaSemDor\atualizacao\<app>.json` guarda a versão agendada,
+de qual versão e quando. As regras (todas com teste em `TravaDeAtualizacaoTests`):
+
+- **Só versão maior que a instalada** é agendada: sem downgrade e sem reaplicar a mesma.
+- **Na abertura seguinte**, se a instalada ainda é a antiga, a instalação falhou: aquela versão fica
+  **suspensa por 24 h** a partir da tentativa, e o motivo vai para o log do app (com o caminho do log do
+  Velopack, `%LOCALAPPDATA%\velopack\velopack_<app>.log`, onde está o porquê).
+- **No máximo uma tentativa por versão por dia.** Uma versão MAIS nova que a suspensa pode ser agendada.
+- Arquivo ilegível ou sem permissão vale como "sem registro" — e, como nada reinicia sozinho, isso não
+  vira laço.
+
+**Desligar o computador com o app aberto** conta como tentativa que falhou (o Windows encerra também o
+instalador que esperava o app fechar): a versão volta a ser tentada no dia seguinte. É o preço de nunca
+repetir uma instalação que falha.
+
+### Por que havia laço (out/2026)
+
+Diagnosticado em 26/10/2026 pelo `velopack_<app>.log` da máquina (a correção ficou na branch
+`claude/atualizacao-sem-laco` e nunca entrou na `main`):
+
+1. O `Update.exe apply` falhava ao trocar a pasta do app (`os error 32`, arquivo em uso: outra janela do
+   app, antivírus, ou o `Failed to wait for process … Acesso negado. Continuing...`).
+2. Chamado com reinício (`ApplyUpdatesAndRestart`), ele **relançava a versão ANTIGA**.
+3. A versão antiga achava a mesma novidade no feed e chamava `ApplyUpdatesAndRestart` de novo — o código
+   não tinha memória entre aberturas.
+4. E o `VelopackApp.Build().Run()` padrão ainda reaplica, em toda partida, o pacote já baixado.
+
+O que fecha cada elo hoje: nenhuma instalação reinicia (1–2), a trava lembra a tentativa (3) e a
+instalação automática na partida está desligada (4).
+
+### 🧑‍💻 UX · 🛠️ DX · 🤝 CX
+
+- 🧑‍💻 **UX** — o app abre sempre na hora, sem a tela "atualizando" nem reinício; a versão nova chega na
+  abertura seguinte ao fechamento. Uma instalação que falha não prende ninguém.
+- 🛠️ **DX** — a regra mora em duas classes puras (`TravaDeAtualizacao`, `AtualizacaoAoFechar`), as mesmas
+  na suíte e no faturamento, testadas sem Velopack; o Velopack fica num adaptador (`AtualizadorVelopack`)
+  que não tem método de reinício.
+- 🤝 **CX** — fim do suporte por acesso remoto para destravar máquina; a contrapartida é a versão nova
+  chegar uma abertura depois (e, se o PC for desligado com o app aberto, um dia depois).
+
+### O que não foi feito
+
+- **Versão obrigatória antes do login** (branch `atualizacoes/atualizacao-antes-do-login`, nunca entrou na
+  `main`): contradiz "sem reinício na abertura". Se o dono quiser de volta para versões com migration, ela
+  precisa passar pela mesma trava.
+- **Aviso na tela da suíte** de que há versão pronta para o fechamento: a suíte só registra no log (o
+  faturamento já mostra o snackbar e o botão).
 
 ## Instalação correta (uma vez por máquina)
 
@@ -144,6 +258,7 @@ auto-update e **pararem de atualizar**.
 | De onde ler (repositório novo, com o Clinica de reserva na transição) | `src/Clinica.Desktop.Shell/Atualizacao/FonteAtualizacaoGithub.cs` |
 | Cliente de update do faturamento | `src/Clinica.Desktop/UpdateService.cs` |
 | Cliente de update dos apps da suíte | `src/Clinica.Desktop.Shell/Shell/AtualizadorSuite.cs` |
+| Fluxo "instala ao fechar" e trava contra o laço (suíte e faturamento) | `src/Clinica.Desktop.Shell/Atualizacao/AtualizacaoAoFechar.cs`, `TravaDeAtualizacao.cs`, `AtualizadorVelopack.cs` |
 | Publicação (os dois repositórios, a ponte, a marca de obrigatória) | `.github/workflows/release.yml` |
 | Canais visíveis para clientes antigos | `.github/workflows/sincronizar-atualizacoes.yml`, `tools/sincronizar-atualizacoes.py` |
 

@@ -174,9 +174,9 @@ foi empacotado — é o canal, não a release, que separa um app do outro. O
 (`max-parallel: 1`, pois os três escrevem na mesma release). Se o job da suíte
 falhar, a release do faturamento já saiu inteira.
 
-O cliente de update dos apps novos é o `AtualizadorSuite` (shell): checa na
-abertura, baixa e reinicia já atualizado, com limite de 30s para rede lenta nunca
-travar a abertura. O ciclo periódico de 2h com aviso no snackbar continua só no
+O cliente de update dos apps novos é o `AtualizadorSuite` (shell): desde dez/2026
+procura e baixa em segundo plano e instala só ao fechar, sem reiniciar na abertura,
+com a trava contra o laço de atualização (`docs/atualizacoes.md`). O ciclo periódico de 2h com aviso no snackbar continua só no
 faturamento, que tem onde mostrá-lo. Como a Fase 4 foi cancelada, seguem separados.
 
 ### Connection string única

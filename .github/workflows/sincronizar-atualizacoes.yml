@@ -29,7 +29,8 @@ jobs:
       - name: Publicar índices e pacotes para clientes antigos
         env:
           REPOSITORIO_ATUALIZACOES: ${{ matrix.repositorio }}
-          GH_TOKEN: ${{ matrix.repositorio == 'lucaszaous-creator/Clinica' && github.token || secrets.ATUALIZACOES_TOKEN }}
+          # Da organização SemDorclinica o token do Actions não alcança a conta antiga: lá vale o ATUALIZACOES_TOKEN.
+          GH_TOKEN: ${{ matrix.repositorio == github.repository && github.token || secrets.ATUALIZACOES_TOKEN }}
           PONTE: ${{ vars.ATUALIZACOES_PONTE }}
         run: |
           if [ "$REPOSITORIO_ATUALIZACOES" = "lucaszaous-creator/Clinica" ] && [ "$PONTE" = "desligada" ]; then

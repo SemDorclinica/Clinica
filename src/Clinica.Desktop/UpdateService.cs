@@ -5,18 +5,22 @@ using Velopack.Sources;
 namespace Clinica.Desktop;
 
 /// <summary>
-/// Atualização automática via GitHub Releases (Velopack): verifica se há versão nova,
-/// baixa em segundo plano e agenda a aplicação para o fechamento do app — na próxima
-/// abertura o sistema já está atualizado, sem baixar exe manualmente.
+/// Atualização automática via Velopack: verifica se há versão nova, baixa em segundo plano e
+/// agenda a instalação para o FECHAMENTO do app — a próxima abertura já entra atualizada, sem
+/// baixar exe manualmente. Desde dez/2026 (pedido do dono) nada reinicia o app na abertura; só o
+/// botão "Atualizar", por escolha de quem usa. O fluxo e a trava contra o laço de atualização são
+/// os mesmos dos apps da suíte (<see cref="Clinica.Atualizacao.AtualizacaoAoFechar"/>).
 /// Só funciona no app INSTALADO pelo Setup.exe das Releases; o exe portátil
 /// (publish-exe.bat / artefato do CI) não se atualiza.
 /// </summary>
 public static class UpdateService
 {
-    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacaoGithub (repositório público só de
-    // instaladores desde nov/2026, com o Clinica como reserva na transição — docs/atualizacoes.md).
+    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacao (o domínio da clínica no R2 desde
+    // dez/2026, com o GitHub de antes como reserva — docs/atualizacoes.md).
 
-    private static bool _atualizacaoAgendada;
+    private static readonly Clinica.Atualizacao.AtualizacaoAoFechar Fluxo = new(
+        new Clinica.Atualizacao.TravaDeAtualizacao(Clinica.Atualizacao.TravaDeAtualizacao.ArquivoPadrao("Clinica.Faturamento")),
+        Configuracao.LogErros.Registrar);
 
     // Atualização já baixada em segundo plano e agendada para o fechamento (WaitExitThenApplyUpdates).
     // Guardadas para que o botão "Atualizar" possa aplicá-la NA HORA (ApplyUpdatesAndRestart).
@@ -30,7 +34,7 @@ public static class UpdateService
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 return mgr.IsInstalled ? mgr.CurrentVersion?.ToString() : null;
             }
             catch (Exception ex)
@@ -42,84 +46,29 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Atualização na abertura: se houver versão nova, baixa e APLICA imediatamente,
-    /// reiniciando o app já atualizado. Retorna true quando o reinício foi disparado
-    /// (o chamador deve abortar a inicialização). O limite de tempo garante que uma
-    /// rede lenta/offline não trave a abertura — nesse caso o fluxo em segundo plano
-    /// (verificação periódica) assume.
-    /// </summary>
-    public static async Task<bool> AtualizarNaAberturaAsync(TimeSpan limite)
-    {
-        try
-        {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
-
-            if (!mgr.IsInstalled)
-                return false;
-
-            var baixar = ChecarEBaixarAsync(mgr);
-            var vencedor = await Task.WhenAny(baixar, Task.Delay(limite));
-            if (vencedor != baixar)
-                return false; // demorou demais: abre normalmente; o ciclo de 2h cuida depois
-
-            var novidade = await baixar;
-            if (novidade is null)
-                return false;
-
-            mgr.ApplyUpdatesAndRestart(novidade); // encerra este processo e reabre atualizado
-            return true;
-        }
-        catch (Exception ex)
-        {
-            // Qualquer falha: abre normalmente na versão atual — mas registrada, senão
-            // "por que não atualizou?" vira adivinhação.
-            Configuracao.LogErros.Registrar("Atualização — verificação na abertura falhou", ex);
-            return false;
-        }
-    }
-
-    private static async Task<UpdateInfo?> ChecarEBaixarAsync(UpdateManager mgr)
-    {
-        var novidade = await mgr.CheckForUpdatesAsync();
-        if (novidade is null)
-            return null;
-
-        await mgr.DownloadUpdatesAsync(novidade);
-        return novidade;
-    }
-
-    /// <summary>
     /// Verificação em segundo plano (ciclo periódico com o app aberto): baixa a próxima
     /// versão e retorna o número dela (para avisar o usuário), ou nulo se já está
     /// atualizado / portátil / offline. A aplicação acontece ao fechar o app.
     /// </summary>
     public static async Task<string?> VerificarEBaixarAsync()
     {
-        if (_atualizacaoAgendada)
+        if (Fluxo.Agendada is not null)
             return null; // já há uma versão baixada aguardando o próximo fechamento
 
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
+            var atualizador = new Clinica.Atualizacao.AtualizadorVelopack(mgr);
 
-            if (!mgr.IsInstalled)
+            // Procura, confere a trava, baixa e agenda para o fechamento (sem reabrir o app).
+            var versao = await Fluxo.VerificarAsync(atualizador);
+            if (versao is null)
                 return null;
-
-            var novidade = await mgr.CheckForUpdatesAsync();
-            if (novidade is null)
-                return null;
-
-            await mgr.DownloadUpdatesAsync(novidade);
-
-            // Aplica ao fechar o app; na próxima abertura já estará atualizado.
-            mgr.WaitExitThenApplyUpdates(novidade);
-            _atualizacaoAgendada = true;
 
             // Guarda o download pronto para o botão "Atualizar" poder aplicar na hora, se o usuário quiser.
             _mgrPreparado = mgr;
-            _updatePreparado = novidade;
-
-            return novidade.TargetFullRelease.Version.ToString();
+            _updatePreparado = atualizador.Achada;
+            return versao;
         }
         catch (Exception ex)
         {
