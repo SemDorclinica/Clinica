@@ -63,8 +63,18 @@ public static class ConferenciaGrdNaTela
         => l.Guia?.Tipo == Domain.Entities.TipoGuiaGrd.Consulta ? nameof(ModalidadeAtendimento.Consulta) : nameof(ModalidadeAtendimento.AcupunturaSimples);
 
     /// <summary>"3 guias · R$ 153,00".</summary>
-    public static string Resumo(int guias, decimal valor)
-        => $"{guias} {(guias == 1 ? "guia" : "guias")} · {valor.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}";
+    /// <summary>
+    /// "3 guias · R$ 450,00". Sem nenhum valor da GRD (o atendido e não cobrado, que a GRD não traz),
+    /// diz "sem valor na GRD": preço que não existe não se mostra como zero (QA do Design, dez/2026).
+    /// </summary>
+    public static string Resumo(IReadOnlyCollection<LinhaGrd> linhas)
+    {
+        var guias = $"{linhas.Count} {(linhas.Count == 1 ? "guia" : "guias")}";
+        var valores = linhas.Where(l => l.Valor is not null).Select(l => l.Valor!.Value).ToList();
+        return valores.Count == 0
+            ? $"{guias} · sem valor na GRD"
+            : $"{guias} · {valores.Sum().ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}";
+    }
 
     public static string ConfirmacaoDaCorrecao(LinhaGrd l)
         => $"A guia de {l.Paciente} ({l.Data:dd/MM/yyyy}) está baixada com {l.NumeroAtual ?? "(sem número)"}; a GRD traz {l.NumeroParaGravar}. "

@@ -22,9 +22,10 @@
             </Campo>
             @if (CatalogoModalidades.Base(_modalidade) == ModalidadeAtendimento.Consulta)
             {
-                <Campo Rotulo="Especialidade" Dica="Em branco: a de quem atendeu (horário ou autor da evolução).">
+                @* A ajuda "em branco: a de quem atendeu" só quando dá para deduzir; sem horário nem evolução, fica o Aviso (QA do Design). *@
+                <Campo Rotulo="Especialidade" Dica="@(SemEspecialidade ? null : "Em branco: a de quem atendeu (horário ou autor da evolução).")">
                     <select class="campo" value="@(_especialidade ?? "")" @onchange="e => MudarAsync(() => _especialidade = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
-                        <option value="">Deduzir de quem atendeu</option>
+                        <option value="">@(SemEspecialidade ? "Escolha…" : "Deduzir de quem atendeu")</option>
                         @foreach (var esp in CatalogoEspecialidades.Ativas)
                         {
                             <option value="@esp.Codigo">@esp.Nome</option>

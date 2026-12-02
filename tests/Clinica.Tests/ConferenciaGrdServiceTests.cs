@@ -81,6 +81,14 @@ public sealed class ConferenciaGrdServiceTests : IDisposable
     }
 
     [Fact]
+    public void O_resumo_da_secao_nao_mostra_zero_quando_a_GRD_nao_traz_valor()
+    {
+        LinhaGrd L(decimal? v) => new(GrupoGrd.NaoCobrada, null, 1, 1, "Paciente Ficticio", new DateOnly(2026, 9, 1), "Acupuntura", v, "", null, null);
+        Assert.Equal("1 guia · sem valor na GRD", ConferenciaGrdNaTela.Resumo(new[] { L(null) }));
+        Assert.Equal("2 guias · R$ 150,00", ConferenciaGrdNaTela.Resumo(new[] { L(150m), L(null) }));
+    }
+
+    [Fact]
     public async Task Importa_com_trilha_e_o_mesmo_arquivo_nao_entra_duas_vezes()
     {
         var previa = await svc.PreverAsync("SETEMBRO AMIL.csv", Csv());

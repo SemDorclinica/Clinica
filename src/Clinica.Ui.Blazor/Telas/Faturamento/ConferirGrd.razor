@@ -81,7 +81,7 @@
             <details class="cartao lista-cartao grd-secao tom-@secao.Tom" open="@(secao.AbertaPorPadrao)" @key="secao.Chave">
                 <summary class="cartao-titulo">
                     <div>
-                        <h2>@secao.Titulo <span class="grd-contagem">@ConferenciaGrdNaTela.Resumo(linhas.Count, linhas.Sum(l => l.Valor ?? 0m))</span></h2>
+                        <h2>@secao.Titulo <span class="grd-contagem">@ConferenciaGrdNaTela.Resumo(linhas)</span></h2>
                         <p>@secao.Descricao</p>
                     </div>
                     @if (secao.Chave == "prontas")
