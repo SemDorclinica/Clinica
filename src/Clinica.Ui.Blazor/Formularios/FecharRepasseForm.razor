@@ -20,6 +20,24 @@
             <dt>Total do repasse</dt><dd><strong class="repasse-valor">@Formato.Dinheiro(Previa.ValorAFechar)</strong></dd>
             <dt>Responsável pela conferência</dt><dd>@SessaoUsuario.Atual.Operador</dd>
         </dl>
+        @if (Previa.TravadoPorDesfecho)
+        {
+            <div data-trava-desfecho>
+                <Aviso Tom="atencao" Texto="@TravaDoRepasse.Aviso(Previa.HorariosSemDesfecho)" />
+                @if (PodeLiberar)
+                {
+                    <Campo Rotulo="Justificativa da liberação (vai para a auditoria)">
+                        <textarea class="campo" aria-label="Justificativa da liberação" rows="2"
+                                  maxlength="@TravaDoRepasse.MaximoDaJustificativa" @bind="_justificativa" @bind:event="oninput"></textarea>
+                    </Campo>
+                    <p class="campo-dica" aria-live="polite" data-contador-justificativa>@TravaDoRepasse.ContadorDaJustificativa(_justificativa)</p>
+                }
+                else
+                {
+                    <p class="campo-dica">Só o Gerente libera o fechamento com horários sem desfecho.</p>
+                }
+            </div>
+        }
         @if (Previa.Bloqueados.Any())
         {
             <Aviso Tom="atencao" Texto="@($"{Previa.Bloqueados.Count()} recebimento(s) bloqueado(s) NÃO entram neste fechamento — ficam para o próximo, depois de resolvidos.")" />
@@ -32,9 +50,9 @@
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
-        <button type="button" class="botao primario" @onclick="FecharAsync" disabled="@(_ocupado || !PodeEditar || !Previa.PodeFechar)"
+        <button type="button" class="botao primario" @onclick="FecharAsync" disabled="@(_ocupado || !PodeEditar || !Previa.PodeFechar || TravadoSemLiberacao)"
                 title="@RepasseNaTela.DicaDeFechar(Previa, PodeEditar)">
-            <Icone Nome="cadeado" />@(_ocupado ? "Fechando…" : "Confirmar fechamento")
+            <Icone Nome="cadeado" />@(_ocupado ? "Fechando…" : Previa.TravadoPorDesfecho ? "Liberar e fechar" : "Confirmar fechamento")
         </button>
     </Rodape>
 </Modal>
@@ -50,7 +68,14 @@
     private string? _mensagem;
     private bool _ocupado;
 
+    private string? _justificativa;
+
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private static bool PodeLiberar => TravaDoRepasse.PodeLiberar(SessaoUsuario.Atual);
+
+    /// <summary>Travado pelo desfecho e sem quem libere (ou sem justificativa): o botão espera.</summary>
+    private bool TravadoSemLiberacao => Previa.TravadoPorDesfecho
+        && (!PodeLiberar || (_justificativa?.Trim().Length ?? 0) < TravaDoRepasse.MinimoDaJustificativa);
 
     private async Task FecharAsync()
     {
@@ -64,7 +89,8 @@
             using (var escopo = Escopos.CreateScope())
                 fechamento = await escopo.ServiceProvider.GetRequiredService<FechamentoRepasseService>().FecharAsync(
                     Previa.ProfissionalId, Competencia, SessaoUsuario.Atual.Operador,
-                    string.IsNullOrWhiteSpace(_observacoes) ? null : _observacoes.Trim());
+                    string.IsNullOrWhiteSpace(_observacoes) ? null : _observacoes.Trim(),
+                    liberacaoSemDesfecho: Previa.TravadoPorDesfecho ? _justificativa : null);
             await AoConcluir.InvokeAsync(fechamento);
         }
         catch (Exception ex)

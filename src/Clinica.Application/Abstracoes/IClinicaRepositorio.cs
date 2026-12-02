@@ -66,6 +66,14 @@ public interface IClinicaRepositorio
         IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default);
 
     /// <summary>
+    /// Quantos horários SEM DESFECHO (ainda "Agendado") cada profissional tem com hora marcada em
+    /// [<paramref name="inicio"/>, <paramref name="fim"/>) — a trava do fechamento do repasse (dez/2026).
+    /// Chave 0 = horário sem profissional. Nulo em <paramref name="profissionalId"/> = todos.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, int>> HorariosSemDesfechoPorProfissionalAsync(
+        DateTime inicio, DateTime fim, int? profissionalId = null, CancellationToken ct = default);
+
+    /// <summary>
     /// A guia de consulta ANS mais recente conferida para este profissional executante (pelo nome
     /// gravado na guia) — de onde a baixa seguinte propõe conselho, número, UF e CBO, enquanto o
     /// cadastro da equipe não tem esses campos separados. Sem rastreio: é só leitura.

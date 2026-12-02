@@ -30,17 +30,19 @@ public static class ConciliacaoAgendaNaTela
 
     public const string Titulo = "Conferir atendimentos";
 
-    public const string Subtitulo =
-        "Horários cuja data já passou e que ninguém resolveu. Enquanto o check-in pela agenda não é usado, é o estado normal de quem foi atendido por fora — mas o horário parado infla a ocupação, põe no “Meu dia” do médico um paciente que não vem, e fica com a evolução da sessão de verdade.";
+    /// <summary>Curto (QA do Design, dez/2026): o porquê de resolver mora na documentação, não no topo da tela.</summary>
+    public const string Subtitulo = "Horários que passaram sem desfecho. Um clique resolve cada um.";
 
     public const string FalhaTitulo = "A conciliação não pôde ser lida";
 
     public const string FalhaDetalhe =
         "Não foi possível levantar a conciliação agora. A lista NÃO está vazia por não haver pendência — ela não pôde ser lida.";
 
-    /// <summary>A guarda escrita, e não só o botão apagado (parcela 41).</summary>
-    public const string TextoJaLancada =
-        "A sessão deste dia já está lançada — lançar de novo criaria um segundo jogo de guias. Use “Já foi lançada — encerrar”: o horário aponta para a sessão e sai da agenda sem contar como falta nem cancelamento.";
+    /// <summary>
+    /// O selo da linha com sessão no dia. Desde dez/2026 a linha mostra "Aconteceu — lançar" OU "Já foi lançada —
+    /// encerrar", nunca os dois (regra 6, sem botão para o que não cabe): o selo diz por que o botão é o de encerrar.
+    /// </summary>
+    public const string SeloJaLancada = "Sessão já lançada no dia";
 
     public const string TituloOrfaos = "Marcados como realizados, sem atendimento";
 
@@ -51,13 +53,15 @@ public static class ConciliacaoAgendaNaTela
 
     public static string Periodo(ConciliacaoDaAgenda c) => $"De {Data(c.Desde)} a {Data(c.Ate)}.";
 
-    public static string Resumo(ConciliacaoDaAgenda c) => c.Vazio
-        ? Vazio
-        : $"{c.Parados.Count} horário(s) parado(s) — {c.ComSessaoNoDia} com sessão já lançada no dia, "
-          + $"{c.SemSessaoNoDia} sem sessão nenhuma."
-          + (c.Orfaos.Count > 0
-              ? $" E {c.Orfaos.Count} horário(s) marcado(s) como realizados SEM atendimento."
-              : string.Empty);
+    /// <summary>O resumo em selos (dez/2026, no lugar da frase longa): só os que têm o que contar.</summary>
+    public static IReadOnlyList<string> SelosDoResumo(ConciliacaoDaAgenda c)
+    {
+        var selos = new List<string>();
+        if (c.Parados.Count > 0) selos.Add(c.Parados.Count == 1 ? "1 parado" : $"{c.Parados.Count} parados");
+        if (c.Orfaos.Count > 0)
+            selos.Add(c.Orfaos.Count == 1 ? "1 realizado sem atendimento" : $"{c.Orfaos.Count} realizados sem atendimento");
+        return selos;
+    }
 
     public static string Cabecalho(DateTime quando, string paciente) => $"{DataHora(quando)} · {paciente}";
 
@@ -161,6 +165,65 @@ public static class ConciliacaoAgendaNaTela
     public static string DesfechoSubstituicao(SessaoLancadaNoDia sessao, IReadOnlyList<string> avisos)
         => ComAvisos($"Horário encerrado pela sessão nº {sessao.Numero}.", avisos);
 
+    // ---------- Remarcou e Cancelou (dez/2026, "nenhum horário sem desfecho") ----------
+
+    /// <summary>Remarcar e cancelar são do balcão (o mesmo bit da falta).</summary>
+    public static bool PodeRemarcarOuCancelar(bool resolvida) => !resolvida;
+
+    /// <summary>
+    /// "Outro desfecho ▾" (QA do Design, dez/2026): a linha mostra os dois desfechos do dia a dia (lançar/encerrar e
+    /// falta) e o menu guarda os outros dois. Sem o bit, o item aparece desabilitado com o motivo.
+    /// </summary>
+    public static IReadOnlyList<ItemDeMenu<OutroDesfecho>> OutrosDesfechos(bool podeEditarAgenda)
+    {
+        var motivo = podeEditarAgenda ? null : "Seu acesso não permite mexer na agenda.";
+        return
+        [
+            new(OutroDesfecho.Remarcou, "Remarcou", "calendario", motivo),
+            new(OutroDesfecho.Cancelou, "Cancelou…", "cancelar", motivo)
+        ];
+    }
+
+    /// <summary>"Era 24/11 14:00": o quando antigo, sob o título do formulário de remarcação.</summary>
+    public static string EraQuando(DateTime era) => "Era " + era.ToString("dd/MM HH:mm", PtBr);
+
+    /// <summary>
+    /// A remarcação aberta pelo desfecho "Remarcou" recusa a MESMA data e hora: salvar sem mudar fecharia o desfecho
+    /// sem remarcar nada.
+    /// </summary>
+    public static string? RecusaDaRemarcacao(DateTime era, DateTime nova)
+        => era == nova ? "Escolha a nova data ou hora." : null;
+
+    /// <summary>O título do formulário de remarcação aberto a partir da conferência.</summary>
+    public static string TituloDaRemarcacao(HorarioParado h) => $"Remarcar o horário de {DataHora(h.DataHora)}";
+
+    public const string TituloCancelar = "Quem cancelou?";
+
+    /// <summary>As duas respostas, na ordem do <see cref="QuemDaOpcao"/>.</summary>
+    public static IReadOnlyList<string> OpcoesQuemCancelou { get; } = ["O paciente cancelou", "A clínica cancelou"];
+
+    public static string PerguntaQuemCancelou(HorarioParado h)
+        => $"O horário de {DataHora(h.DataHora)} de {h.Paciente} foi cancelado por quem?";
+
+    /// <summary>A opção escolhida vira o valor gravado (<see cref="QuemCancelou"/>); fora da lista, nulo.</summary>
+    public static string? QuemDaOpcao(int? opcao) => opcao switch
+    {
+        0 => QuemCancelou.Paciente,
+        1 => QuemCancelou.Clinica,
+        _ => null
+    };
+
+    public const string TituloMotivo = "Motivo do cancelamento";
+
+    public static string PerguntaMotivo(string quem)
+        => $"Cancelado {QuemCancelou.Rotulo(quem)}. Qual foi o motivo? (vai para o horário e para a trilha)";
+
+    public static string DesfechoCancelamento(string quem, string motivo, IReadOnlyList<string> avisos)
+        => ComAvisos($"Cancelado {QuemCancelou.Rotulo(quem)}: {motivo}.", avisos);
+
+    public static string DesfechoRemarcacao(IReadOnlyList<string> avisos)
+        => ComAvisos("Remarcado. O dia antigo guarda o rastro, ligado ao horário novo.", avisos);
+
     private static string ComAvisos(string frase, IReadOnlyList<string> avisos)
         => avisos.Count > 0 ? frase + " " + string.Join(" ", avisos) : frase;
 
@@ -172,3 +235,6 @@ public static class ConciliacaoAgendaNaTela
 
     private static string DataHora(DateTime d) => d.ToString("dd/MM/yyyy HH:mm", PtBr);
 }
+
+/// <summary>Os desfechos do menu "Outro desfecho ▾" da conferência.</summary>
+public enum OutroDesfecho { Remarcou, Cancelou }

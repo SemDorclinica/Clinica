@@ -362,11 +362,16 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync("Cancelar horário", $"Cancelar o horário de {c.Paciente} ({c.Faixa})?",
-                perigoso: true, confirmar: "Cancelar o horário")) return;
+        // O desfecho (dez/2026): quem cancelou e o motivo ficam no horário — a mesma pergunta da conferência.
+        var quem = ConciliacaoAgendaNaTela.QuemDaOpcao(await Dialogos.EscolherAsync("Cancelar horário",
+            $"O horário de {c.Paciente} ({c.Faixa}) foi cancelado por quem?", ConciliacaoAgendaNaTela.OpcoesQuemCancelou));
+        if (quem is null) return;
+        var motivo = await Dialogos.PerguntarTextoAsync(ConciliacaoAgendaNaTela.TituloMotivo, ConciliacaoAgendaNaTela.PerguntaMotivo(quem));
+        if (string.IsNullOrWhiteSpace(motivo)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(c.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>()
+                .CancelarComMotivoAsync(c.AgendamentoId, motivo.Trim(), Operador, quem: quem);
         // O horário acabou de vagar: a pergunta seguinte é sempre "quem eu chamo?".
         await VagouAsync(c);
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", avisos));

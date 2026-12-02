@@ -91,6 +91,46 @@ parados)" lista o caso, mas ninguém é chamado a abri-la.
   (telas de Fechamento do dia, Guias sem senha e conciliação por GRD), que chama esses mesmos
   métodos e não mexe nos serviços.
 
+## 5. Nenhum horário sem desfecho (pedido bb2d4e9a, com as duas correções do dono)
+
+Medido pela Jade no banco (01/10 a 01/12, não conferido por este PR): 151 horários do passado em
+"Agendado", 83 deles com chegada. O desfecho de todo horário vencido é um destes: **Veio** (concluir
+ou lançar), **Faltou**, **Remarcou**, **Cancelou pelo paciente** ou **Cancelou pela clínica**.
+
+- **Remarcou deixa rastro.** Remarcar um horário VENCIDO para outro dia (`AgendaService.RemarcarAsync`,
+  todas as portas: agenda, conferência, CRM) deixa no dia antigo uma linha **Cancelado** com
+  `RemarcadoParaId` apontando para o horário que seguiu. O horário que segue é o mesmo (Id, guias e
+  confirmação vão com ele). O rastro fica fora da ocupação e dos indicadores de falta e de
+  cancelamento (`Agendamento.Remarcado` / `ContaComoCancelamento`), e a grade o rotula "Remarcado".
+  Horário futuro só se move, como sempre. Não é valor novo de `StatusAgendamento`: o status é texto e
+  o app antigo derrubaria a consulta do dia lendo "Remarcado".
+- **Cancelou guarda quem e por quê.** `CancelarComMotivoAsync(..., quem)` grava `CanceladoPor`
+  (Paciente ou Clinica) e `MotivoCancelamento` no horário, além da trilha. O "Cancelar horário" da
+  agenda e o "Cancelou…" da conferência perguntam as duas coisas; desistir não cancela.
+- **A conferência da agenda dá os desfechos numa linha só** (QA do Design SemDor): à direita,
+  "Aconteceu — lançar" OU "Já foi lançada — encerrar" (nunca os dois; com sessão no dia, o selo
+  "Sessão já lançada no dia" diz por quê), "Foi falta" e o menu **Outro desfecho ▾** com **Remarcou**
+  (abre o formulário da agenda) e **Cancelou…**. O resumo virou selos ("3 parados", "2 realizados sem
+  atendimento"). O Remarcou mostra "Era 24/11 14:00" sob o título, o botão diz "Remarcar" e a mesma
+  data e hora é recusada ("Escolha a nova data ou hora"). Por decisão do dono
+  ela **não abre sozinha** e não há contador fixo no topo: os horários sem desfecho aparecem no sino e
+  na conferência, sem o corte de 30 dias. O Arquiteto promove esta conferência a "Fechamento do dia"
+  depois deste PR, reusando estes botões.
+- **Veio, e a sessão foi lançada por fora → encerra sozinho.** A etapa 4 do laço da conclusão
+  automática (o mesmo relógio de 1 min do servidor, sem sondagem nova) encerra o horário vencido, sem
+  chegada, cujo paciente tem UMA sessão do mesmo dia e modalidade que nenhum horário usa, pelo
+  `AgendaService.SubstituirPorSessaoAsync` da conferência. Nenhuma guia nasce. Dois horários para a
+  mesma sessão é ambíguo e fica para a recepção. O horário só com evolução continua pendência (a guia
+  nasce do "Chegou" ou do atendimento concluído, decisão do dono), e o sem sinal nenhum continua no
+  sino como "confirme falta ou presença": o sistema não marca falta sozinho.
+- **Trava do repasse.** `FechamentoRepasseService.FecharAsync` recusa o fechamento do profissional
+  que tem horário sem desfecho na competência (até ontem). A prévia mostra quantos ("Horários sem
+  desfecho" na situação, "N horários sem desfecho" no detalhe). O **Gerente** libera com justificativa
+  (mínimo de 10 letras, com o contador "Mínimo 10 letras · 4/10" sob o campo) no próprio formulário de fechamento; a liberação vai para a auditoria
+  (`RepasseLiberadoSemDesfecho`) no mesmo SaveChanges do fechamento. Regra e frases: `TravaDoRepasse`.
+- **Migration** `DesfechoDoHorario`, só aditiva: três colunas anuláveis em `Agendamentos`
+  (`RemarcadoParaId` com FK SetNull, `CanceladoPor`, `MotivoCancelamento`).
+
 ## UX · DX · CX
 
 - 🧑‍💻 **UX**:
@@ -101,6 +141,9 @@ parados)" lista o caso, mas ninguém é chamado a abri-la.
   - O atendimento duplicado continua com a pergunta de sempre. Quem diz "não" não grava; o duplo
     clique e a outra máquina recebem a recusa com o número do atendimento que já existe.
   - O sino ganha uma linha por profissional, não uma por horário.
+  - A conferência resolve cada horário em um clique (mais a pergunta de quem cancelou e o motivo).
+    Nada abre sozinho na Recepção. O repasse travado diz quantos horários faltam e onde resolver;
+    o Gerente libera no mesmo formulário, com o botão "Liberar e fechar".
 - 🛠️ **DX**:
   - Cada regra mora num lugar: `RegraNumeroGuia` (Domínio), `AtendimentoService.IguaisNoDia` e
     `MontarAsync`, e `ConclusaoAutomaticaService.ConsultaDeDiasAnterioresForaDaRegra`.
@@ -108,10 +151,14 @@ parados)" lista o caso, mas ninguém é chamado a abri-la.
   - Os testes são `SenhaDaGuiaAmilSulAmericaTests`, `AtendimentoRepetidoTests` e
     `ConclusaoPorProfissionalTests.Dias_anteriores_*`, mais duas consultas em `TraducaoNoNpgsqlTests`.
   - As sementes da prévia usam `NumeroDaPrevia` para dar número no formato de cada convênio.
+  - O desfecho: `DesfechoDoHorarioTests` (remarcar com rastro, cancelar com quem, encerramento pela
+    sessão lançada por fora) e `FechamentoRepasseTests` (a trava e a liberação do Gerente). A semente
+    `DesfechoDosHorarios` põe horários parados na conferência e a trava no Repasses da prévia.
 - 🤝 **CX**:
   - Menos glosa e menos retrabalho na conferência da GRD.
-  - Nenhuma migration e nada novo no banco: as versões anteriores dos apps continuam funcionando
-    lado a lado.
+  - Uma migration só aditiva (três colunas anuláveis). As versões anteriores dos apps continuam
+    funcionando lado a lado: elas leem o rastro como um cancelado comum.
+  - O repasse deixa de fechar sobre agenda sem desfecho, e a exceção do Gerente fica na auditoria.
   - A senha exata da Amil vale assim que o app novo abrir. Se a operadora mudar a numeração, a
     clínica desliga em Configurações sem esperar versão.
 
@@ -126,6 +173,18 @@ parados)" lista o caso, mas ninguém é chamado a abri-la.
 - **Conclusão automática com atendimento já lançado por fora**: o horário passa a falhar (com log) em
   vez de gerar a segunda guia. Ele aparece no aviso de dias anteriores e se resolve na conciliação.
 - **O aviso não fecha horário sozinho**: é leitura. Quem conclui, marca falta ou concilia é a recepção.
-- **Postgres local**: não houve migration nem coluna nova. As duas consultas novas estão na rede de
+- **Sugestões do Design que não bloqueiam e ficaram para depois**: o "N horários sem desfecho" do
+  Repasses virar link para a conferência filtrada pelo profissional, e o "Ver os N horários" no aviso
+  do fechamento. Os dois pedem a navegação de uma tela para um formulário de outra.
+- **Postgres local**: a migration `DesfechoDoHorario` e as quatro consultas novas estão na rede de
   tradução (`TraducaoNoNpgsqlTests`), mas a suíte contra o Postgres de verdade não rodou.
+- **Prazo padrão da clínica para a conclusão automática**: não foi criado. A Jade ligou a regra em
+  produção para todos os profissionais (10 h, desde 01/10), e ligar para quem não tem é decisão do
+  dono, por profissional, no cadastro. Um padrão da clínica ligaria a regra por fora dessa decisão.
+- **Profissional padrão para horário sem profissional**: não foi criado. O horário vira a linha "SEM
+  PROFISSIONAL" do sino, e a recepção escolhe.
+- **Abertura automática e contador fixo na Recepção**: retirados do pedido pelo dono. Não existem.
+- **Histórico**: as remarcações antigas (antes deste PR) não ganham rastro retroativo.
+- **Limpeza do atraso**: os 151 horários atuais não foram tocados por este PR (o banco de produção é
+  só leitura). A etapa 4 encerra sozinha os que têm sessão lançada no dia; o resto fica na conferência.
 - **Publicação**: nenhuma. A regra chega à clínica quando a direção mandar publicar os apps.

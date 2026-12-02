@@ -119,6 +119,10 @@ namespace Clinica.Infrastructure.Migrations
                     b.Property<int?>("AtendimentoSubstitutoId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CanceladoPor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTime?>("ChamadoEm")
                         .HasColumnType("timestamp without time zone");
 
@@ -187,6 +191,10 @@ namespace Clinica.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("MotivoCancelamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Observacoes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -207,6 +215,9 @@ namespace Clinica.Infrastructure.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.Property<int?>("ProfissionalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RemarcadoParaId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("SalaId")
@@ -239,6 +250,8 @@ namespace Clinica.Infrastructure.Migrations
                     b.HasIndex("DataHora");
 
                     b.HasIndex("PacienteId");
+
+                    b.HasIndex("RemarcadoParaId");
 
                     b.HasIndex("SalaId");
 
@@ -8070,6 +8083,11 @@ namespace Clinica.Infrastructure.Migrations
                     b.HasOne("Clinica.Domain.Entities.Profissional", "Profissional")
                         .WithMany()
                         .HasForeignKey("ProfissionalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Clinica.Domain.Entities.Agendamento", null)
+                        .WithMany()
+                        .HasForeignKey("RemarcadoParaId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Clinica.Domain.Entities.Sala", "Sala")

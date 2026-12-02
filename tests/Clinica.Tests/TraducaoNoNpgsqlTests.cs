@@ -58,6 +58,25 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Horarios_sem_desfecho_por_profissional_traduzem()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaHorariosSemDesfecho(
+            new DateTime(2026, 9, 1), new DateTime(2026, 10, 1), 7).ToQueryString();
+        sql.Should().Contain("GROUP BY").And.Contain("COALESCE");
+    }
+
+    [Fact]
+    public void Horarios_vencidos_sem_chegada_da_substituicao_traduzem()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
+            .ConsultaHorariosVencidosSemChegada(new DateTime(2026, 12, 2), new DateTime(2026, 8, 4), 0).ToQueryString();
+        sql.Should().Contain("ChegadaEm").And.Contain("LIMIT");
+    }
+
+    [Fact]
     public void Numero_da_guia_ja_usado_traduz()
     {
         using var db = Postgres();

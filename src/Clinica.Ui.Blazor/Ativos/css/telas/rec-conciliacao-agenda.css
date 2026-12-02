@@ -3,10 +3,10 @@
 
 .rec-conc-barra{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 .rec-conc-periodo{color:var(--texto-secundario);font-variant-numeric:tabular-nums}
-.rec-conc-resumo{margin:0;font-weight:600;color:var(--acento)}
+.rec-conc-resumo{margin:0}
 
 .rec-conc-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.rec-conc-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-4);
+.rec-conc-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-4);
   padding:var(--space-3) 0;border-bottom:1px solid var(--borda)}
 .rec-conc-linha:last-child{border-bottom:0}
 .rec-conc-linha.orfao{grid-template-columns:minmax(0,1fr)}
@@ -17,16 +17,14 @@
 .rec-conc-selos{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .rec-conc-selos .selo{margin-left:0}
 .rec-conc-situacao{margin:0;color:var(--texto-secundario);line-height:1.45}
-/* A guarda escrita: sem a frase, o botão cinza vira "o sistema travou" (parcela 41). */
-.rec-conc-guarda{margin:0;color:var(--erro-texto);line-height:1.45}
 .rec-conc-desfecho{margin:0;display:inline-flex;align-items:flex-start;gap:var(--space-2);
   font-weight:600;color:var(--sucesso-forte)}
 
-/* As três respostas empilhadas, da mesma largura: em 1024 elas não quebram o rótulo. */
-.rec-conc-acoes{display:flex;flex-direction:column;gap:var(--space-2);min-width:200px}
-.rec-conc-acoes .botao{justify-content:flex-start;white-space:nowrap}
+/* Dois botões e o menu "Outro desfecho ▾" em fila (QA do Design, dez/2026): uma linha por horário. */
+.rec-conc-acoes{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-2)}
+.rec-conc-acoes .botao{white-space:nowrap}
 
-@media (max-width:720px){
+@media (max-width:760px){
   .rec-conc-linha{grid-template-columns:minmax(0,1fr)}
-  .rec-conc-acoes{flex-direction:row;flex-wrap:wrap;min-width:0}
+  .rec-conc-acoes{flex-wrap:wrap}
 }

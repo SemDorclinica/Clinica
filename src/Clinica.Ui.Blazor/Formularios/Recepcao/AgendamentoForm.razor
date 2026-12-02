@@ -24,7 +24,7 @@
 @using Clinica.Domain.Regras
 @inherits TelaBase
 
-<Modal Titulo="@_titulo" Largura="grande" AoFechar="AoFechar">
+<Modal Titulo="@_titulo" Subtitulo="@(RemarcacaoDe is { } era ? ConciliacaoAgendaNaTela.EraQuando(era) : null)" Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
         {
@@ -275,7 +275,7 @@
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_salvando || _carregando || _falha is not null || !PodeSalvar || _travado)"
                 title="@(_travado ? TravaDeConsultaNaTela.SalvarTravado : PodeSalvar ? null : "Seu acesso não permite " + AgendamentoNaTela.AtoDoSalvar(Edicao, _chaveGuiaNoAgendamento) + ".")">
-            <Icone Nome="calendario" />@(_salvando ? "Gravando…" : "Salvar horário")
+            <Icone Nome="calendario" />@(_salvando ? "Gravando…" : RemarcacaoDe is null ? "Salvar horário" : "Remarcar")
         </button>
     </Rodape>
 </Modal>
@@ -313,6 +313,11 @@
     /// horário OCUPADO). Só pré-marca a caixinha: o choque continua aviso, e as recusas do AgendaService continuam valendo.
     /// </summary>
     [Parameter] public bool Encaixe { get; set; }
+    /// <summary>
+    /// O desfecho "Remarcou" da conferência (dez/2026): o quando ANTIGO do horário. Com ele o título diz "Era …", o botão
+    /// diz "Remarcar" e o Salvar recusa a mesma data e hora — senão o desfecho fecharia sem remarcar nada.
+    /// </summary>
+    [Parameter] public DateTime? RemarcacaoDe { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
     /// <summary>Gravou. Recebe os avisos das GUIAS do salvamento (regeradas na troca de modalidade).</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> AoConcluir { get; set; }
@@ -871,6 +876,8 @@
             temPaciente: _paciente is not null, temModalidade: _modalidade is not null, ehConsulta: EhConsulta,
             temEspecialidade: _especialidade is not null, data: _data, hora: _hora, duracao: _duracao,
             edicao: Edicao, encaixe: _encaixe, temProfissional: _profissional is not null);
+        recusa ??= RemarcacaoDe is { } era && AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var novo)
+            ? ConciliacaoAgendaNaTela.RecusaDaRemarcacao(era, novo) : null;
         if (recusa is not null)
         {
             _mensagem = recusa;

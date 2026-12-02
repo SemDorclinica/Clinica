@@ -62,14 +62,12 @@ public class ConciliacaoAgendaNaTelaTests
     public void O_resumo_conta_as_tres_perguntas()
     {
         var vazia = new ConciliacaoDaAgenda([], [], new DateOnly(2026, 5, 13), new DateOnly(2026, 9, 8));
-        ConciliacaoAgendaNaTela.Resumo(vazia).Should().Be("Nada pendurado entre a agenda e os atendimentos.");
+        ConciliacaoAgendaNaTela.SelosDoResumo(vazia).Should().BeEmpty();
         ConciliacaoAgendaNaTela.Periodo(vazia).Should().Be("De 13/05/2026 a 08/09/2026.");
 
         var c = new ConciliacaoDaAgenda([Parado(), Parado(Sessao("1"))],
             [new HorarioOrfao(3, "Ana", Quando, null, 4)], vazia.Desde, vazia.Ate);
-        ConciliacaoAgendaNaTela.Resumo(c).Should().Be(
-            "2 horário(s) parado(s) — 1 com sessão já lançada no dia, 1 sem sessão nenhuma."
-            + " E 1 horário(s) marcado(s) como realizados SEM atendimento.");
+        ConciliacaoAgendaNaTela.SelosDoResumo(c).Should().Equal("2 parados", "1 realizado sem atendimento");
     }
 
     [Fact]

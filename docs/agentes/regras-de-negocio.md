@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (200 tópicos, na ordem do arquivo)
+## Índice (201 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -210,6 +210,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
 - O SEGUNDO ATENDIMENTO IGUAL NO DIA É RECUSADO
 - HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO
+- NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
 
 ---
 
@@ -5157,3 +5158,23 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   sem profissional sai como "sem profissional". Sem sobreposição: o que a regra alcança continua sendo
   concluído ou avisado como "sem chegada". Leitura só; quem resolve é a recepção, na agenda.
   Testes: `ConclusaoPorProfissionalTests.Dias_anteriores_*`.
+- **NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse** (dez/2026,
+  pedido do dono via Jade, bb2d4e9a): horário vencido em "Agendado" atrapalha a guia, a baixa e o
+  REPASSE. Os desfechos são Veio, Faltou, Remarcou, Cancelou pelo paciente e Cancelou pela clínica.
+  (1) **Remarcou**: `AgendaService.RemarcarAsync` de um horário VENCIDO para outro dia deixa no dia
+  antigo uma linha Cancelado com `RemarcadoParaId` (o horário que segue é o MESMO Id — guias e
+  confirmação vão com ele). Não é valor novo do enum (status é texto; app antigo cairia lendo
+  "Remarcado"): `Agendamento.Remarcado` e `ContaComoCancelamento` decidem, e TODO contador de
+  cancelamento usa `ContaComoCancelamento` (indicadores, painel da recepção, relacionamento). Horário
+  reaberto limpa `RemarcadoParaId`, `CanceladoPor` e `MotivoCancelamento`. (2) **Cancelou**:
+  `CancelarComMotivoAsync(..., quem)` grava `CanceladoPor` (`QuemCancelou.Paciente`/`Clinica`) e o
+  motivo NO horário. (3) **Veio, sessão lançada por fora**: a etapa 4 do laço da conclusão automática
+  (`SubstituiveisAsync` + `SubstituirPelaSessaoDoDiaAsync`) encerra pelo `SubstituirPorSessaoAsync`
+  quando é inequívoco (uma sessão do dia, mesma modalidade, livre, um horário só). Evolução sozinha
+  NÃO conclui (decisão do dono: guia nasce do "Chegou" ou do atendimento concluído) e o sistema não
+  marca falta sozinho. (4) **Trava do repasse**: `FechamentoRepasseService.FecharAsync` recusa
+  quando o profissional tem horário "Agendado" na competência até ONTEM (`TravaDoRepasse.Periodo`);
+  só o perfil Gerente libera, com justificativa, auditada no mesmo SaveChanges
+  (`RepasseLiberadoSemDesfecho`). Decisões do dono que mudaram o pedido: a lista NÃO abre sozinha na
+  Recepção e não há contador fixo (sino e conferência da agenda, sem o corte de 30 dias). Testes:
+  `DesfechoDoHorarioTests`, `FechamentoRepasseTests` (trava).

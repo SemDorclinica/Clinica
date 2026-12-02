@@ -454,4 +454,56 @@ public class Agendamento
 
     /// <summary>Encerrado por uma sessão lançada por fora — ver <see cref="StatusAgendamento.Substituido"/>.</summary>
     public bool Substituido => Status == StatusAgendamento.Substituido;
+
+    // ---------- O desfecho do horário (dez/2026, "nenhum horário sem desfecho") ----------
+
+    /// <summary>
+    /// O horário NOVO para onde este foi remarcado. Preenchido só na linha de RASTRO que a remarcação
+    /// de um horário vencido deixa no dia antigo (<c>AgendaService.RemarcarAsync</c>): ela fica
+    /// <see cref="StatusAgendamento.Cancelado"/> e aponta para o horário que seguiu.
+    ///
+    /// ⚠️ Não é valor novo de <see cref="StatusAgendamento"/> de propósito: o status é gravado como
+    /// TEXTO, e um app de versão anterior lendo "Remarcado" derrubaria a consulta do dia inteiro. O
+    /// app antigo lê um Cancelado; o novo sabe, por esta coluna, que foi remarcação (<see cref="Remarcado"/>).
+    /// </summary>
+    public int? RemarcadoParaId { get; set; }
+
+    /// <summary>Quem cancelou (<see cref="QuemCancelou"/>): o paciente ou a clínica. Nulo = não informado (linhas antigas).</summary>
+    public string? CanceladoPor { get; set; }
+
+    /// <summary>O motivo do cancelamento, dito por quem cancelou. Nulo = não informado (linhas antigas).</summary>
+    public string? MotivoCancelamento { get; set; }
+
+    /// <summary>
+    /// O desfecho "Remarcou": a linha de rastro do horário antigo. Fora da ocupação (é Cancelado) e
+    /// FORA dos indicadores de falta e de cancelamento — o paciente não faltou nem desistiu, mudou o dia.
+    /// Em consulta traduzida, use as colunas (<c>Status == Cancelado &amp;&amp; RemarcadoParaId != null</c>).
+    /// </summary>
+    public bool Remarcado => Status == StatusAgendamento.Cancelado && RemarcadoParaId != null;
+
+    /// <summary>Cancelamento DE VERDADE para os indicadores: cancelado e não remarcado (<see cref="Remarcado"/>).</summary>
+    public bool ContaComoCancelamento => Status == StatusAgendamento.Cancelado && RemarcadoParaId == null;
+}
+
+/// <summary>Quem cancelou o horário — gravado como texto em <see cref="Agendamento.CanceladoPor"/>.</summary>
+public static class QuemCancelou
+{
+    public const string Paciente = "Paciente";
+    public const string Clinica = "Clinica";
+
+    /// <summary>Só os dois valores, ou nulo; outro texto é recusado.</summary>
+    public static string? Validar(string? quem) => quem switch
+    {
+        null => null,
+        Paciente or Clinica => quem,
+        _ => throw new InvalidOperationException("Diga se quem cancelou foi o paciente ou a clínica.")
+    };
+
+    /// <summary>A palavra da tela e da trilha.</summary>
+    public static string? Rotulo(string? quem) => quem switch
+    {
+        Paciente => "pelo paciente",
+        Clinica => "pela clínica",
+        _ => null
+    };
 }
