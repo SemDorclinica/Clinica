@@ -1,0 +1,82 @@
+@*
+  IMPORTAR GRD (dez/2026): o arquivo já foi LIDO (GrdPrevista) e nada foi gravado. A pessoa confere
+  lote, data, total e quantidade, e confirma o CONVÊNIO (pré-escolhido pelo leitor; a SulAmérica é um
+  convênio personalizado da clínica, então a escolha é dela). O mesmo arquivo não entra duas vezes: o
+  serviço devolve a GRD já importada, e o formulário avisa antes.
+*@
+@using Clinica.Application.Grd
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Importar GRD" Subtitulo="@($"{Previa.Descricao} · {Previa.NomeArquivo}")" AoFechar="AoFechar">
+    <ChildContent>
+        <dl class="grd-resumo-arquivo">
+            <div><dt>Lote</dt><dd>@(Previa.Lote ?? "— (o arquivo não traz)")</dd></div>
+            <div><dt>Fechamento</dt><dd>@(Previa.DataFechamento is { } d ? Formato.Data(d) : "—")</dd></div>
+            <div><dt>Guias</dt><dd>@Previa.Guias</dd></div>
+            <div><dt>Valor total</dt><dd class="numero">@Formato.Dinheiro(Previa.ValorTotal)</dd></div>
+        </dl>
+        @if (Previa.JaImportadaId is not null)
+        {
+            <Aviso Tom="info" Texto="@($"Este arquivo já foi importado ({Previa.JaImportadaQuando}). Importar de novo só abre a conferência dele.")" />
+        }
+        <Campo Rotulo="Convênio desta GRD" Obrigatorio="true" Erro="@_erroCampo">
+            <select class="campo" value="@(_convenio ?? "")" @onchange="e => _convenio = e.Value?.ToString()">
+                <option value="">Escolha o convênio…</option>
+                @foreach (var c in CatalogoConvenios.Ativos.Where(c => c.Codigo != Clinica.Domain.Entities.ConvenioCadastro.CodigoADefinir).OrderBy(c => c.Nome))
+                {
+                    <option value="@c.Codigo">@c.Nome</option>
+                }
+            </select>
+        </Campo>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="ImportarAsync" disabled="@(_ocupado || !PodeImportar)"
+                title="@(PodeImportar ? null : "Seu acesso não permite importar GRD.")">
+            <Icone Nome="check" />@(_ocupado ? "Importando…" : Previa.JaImportadaId is null ? "Importar e conferir" : "Abrir a conferência")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public GrdPrevista Previa { get; set; } = default!;
+    [Parameter, EditorRequired] public ArquivoEscolhido Arquivo { get; set; } = default!;
+    [Parameter] public EventCallback<int> AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string? _convenio;
+    private string? _erroCampo, _mensagem;
+    private bool _ocupado;
+
+    /// <summary>Importar é trabalho de quem baixa guia: é para dar baixa que a GRD entra.</summary>
+    public static bool PodeImportar => SessaoUsuario.Atual.Pode(Permissao.BaixarGuia);
+
+    protected override void OnInitialized() => _convenio = Previa.ConvenioSugerido;
+
+    private async Task ImportarAsync()
+    {
+        if (_ocupado) return;
+        _erroCampo = _mensagem = null;
+        if (string.IsNullOrWhiteSpace(_convenio))
+        {
+            _erroCampo = "Escolha o convênio: é contra as fichas dele que a GRD é conferida.";
+            return;
+        }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.BaixarGuia, "importar a GRD");
+            using var escopo = Escopos.CreateScope();
+            var id = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>()
+                .ImportarAsync(Arquivo.Nome, Arquivo.Conteudo, _convenio, SessaoUsuario.Atual.Operador);
+            await AoConcluir.InvokeAsync(id);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — GRD não pôde ser importada", ex);
+            _mensagem = $"Não foi possível importar: {ex.Message}";
+        }
+        finally { _ocupado = false; }
+    }
+}

@@ -3374,6 +3374,126 @@ namespace Clinica.Infrastructure.Migrations
                     b.ToTable("FechamentosCaixa");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.GrdImportada", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ConvenioCodigo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateOnly?>("DataFechamento")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Formato")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("HashArquivo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ImportadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ImportadaPor")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Lote")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("ValorTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HashArquivo")
+                        .IsUnique();
+
+                    b.HasIndex("ConvenioCodigo", "Lote");
+
+                    b.ToTable("GrdsImportadas", (string)null);
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.GuiaDaGrd", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Carteirinha")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("CodigoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("DataAtendimento")
+                        .HasColumnType("date");
+
+                    b.Property<int>("GrdImportadaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GuiaPrincipal")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("NomeBeneficiario")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("NumeroGuia")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Observacoes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Senha")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodigoId");
+
+                    b.HasIndex("GrdImportadaId");
+
+                    b.HasIndex("Senha");
+
+                    b.ToTable("GuiasDaGrd", (string)null);
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.GuiaTissConsulta", b =>
                 {
                     b.Property<int>("CodigoId")
@@ -8820,6 +8940,22 @@ namespace Clinica.Infrastructure.Migrations
                     b.Navigation("Modelo");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.GuiaDaGrd", b =>
+                {
+                    b.HasOne("Clinica.Domain.Entities.CodigoFaturamento", null)
+                        .WithMany()
+                        .HasForeignKey("CodigoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Clinica.Domain.Entities.GrdImportada", "Grd")
+                        .WithMany("Guias")
+                        .HasForeignKey("GrdImportadaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Grd");
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.GuiaTissConsulta", b =>
                 {
                     b.HasOne("Clinica.Domain.Entities.CodigoFaturamento", "Codigo")
@@ -9685,6 +9821,11 @@ namespace Clinica.Infrastructure.Migrations
                     b.Navigation("Cuidados");
 
                     b.Navigation("Diagnosticos");
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.GrdImportada", b =>
+                {
+                    b.Navigation("Guias");
                 });
 
             modelBuilder.Entity("Clinica.Domain.Entities.ItemEstoque", b =>

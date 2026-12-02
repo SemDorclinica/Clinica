@@ -163,6 +163,45 @@ public sealed class FaturamentoService
     }
 
     /// <summary>
+    /// CORRIGE o número de uma guia JÁ baixada (dez/2026, "Conferir GRD"): a baixa foi feita com
+    /// a senha digitada errado e a GRD da operadora traz a certa. Sem isto, a única saída era
+    /// estornar e baixar de novo — duas linhas na trilha e a data da baixa trocada por hoje.
+    ///
+    /// Passa pela MESMA crítica de formato da baixa. Não muda a data da baixa nem quem baixou; a
+    /// trilha (<c>CorrecaoNumeroGuia</c>) guarda o número anterior e o novo, no mesmo salvamento.
+    /// Se a guia já foi exportada num lote TISS, o lote não é refeito — a trilha diz qual era.
+    /// </summary>
+    public async Task CorrigirNumeroGuiaAsync(int codigoId, string numeroGuia, string? usuario, string? motivo, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(usuario))
+            throw new InvalidOperationException("A correção do número da guia leva quem corrigiu: faça login antes.");
+        var codigo = await _repo.ObterCodigoAsync(codigoId, ct)
+            ?? throw new InvalidOperationException($"Código {codigoId} não encontrado.");
+        if (!codigo.Baixado)
+            throw new InvalidOperationException("Só se corrige o número de uma guia já baixada; esta está sem baixa.");
+        var novo = numeroGuia?.Trim();
+        if (string.IsNullOrEmpty(novo))
+            throw new InvalidOperationException("Informe o número correto da guia.");
+        if (RegraNumeroGuia.Criticar(novo, FormatoDaGuia(codigo)) is { } critica)
+            throw new InvalidOperationException(critica);
+        var anterior = codigo.NumeroGuiaReal;
+        if (string.Equals(anterior?.Trim(), novo, StringComparison.OrdinalIgnoreCase)) return;
+
+        codigo.NumeroGuiaReal = novo;
+        await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+        {
+            Operador = usuario.Trim(),
+            Acao = "CorrecaoNumeroGuia",
+            Detalhe = $"Número da guia corrigido de {(string.IsNullOrWhiteSpace(anterior) ? "(vazio)" : anterior)} para {novo}" +
+                      (codigo.LoteTissId is { } lote ? $" (a guia já estava no lote TISS {lote})" : "") +
+                      (string.IsNullOrWhiteSpace(motivo) ? "" : $" — {motivo.Trim()}"),
+            CodigoId = codigo.Id,
+            PacienteId = codigo.Atendimento?.PacienteId
+        }, ct);
+        await _repo.SalvarAsync(ct);
+    }
+
+    /// <summary>
     /// Formato do número da guia que vale para ESTA guia — o do convênio do paciente.
     ///
     /// Sem paciente carregado devolve <see cref="FormatoNumeroGuia.SemValidacao"/>: não dá

@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (198 tópicos, na ordem do arquivo)
+## Índice (199 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -208,6 +208,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - INFERTILIDADE: A GUIA INTERNA DO HORÁRIO — classificação, nunca regra de guia
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
+- CONFERIR GRD — a operadora diz o que pagou, o sistema diz o que aconteceu
 
 ---
 
@@ -5114,3 +5115,17 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`SessoesEnfermagemNaTela.PendenciasDesde`, decisão do dono): o anterior não é apagado nem ganha
   evolução, só fica em "Todas no período". Os testes com o relógio de set/2026 passam o corte pelo
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
+- **CONFERIR GRD — a operadora diz o que pagou, o sistema diz o que aconteceu** (dez/2026, pedido do
+  dono): a GRD importada (Amil CSV, SulAmérica PDF; `LeitoresDeGrd`, ponto de extensão para Unimed e
+  Petrobras) fica guardada (`GrdImportada`/`GuiaDaGrd`, o mesmo arquivo não entra duas vezes pelo hash) e
+  é conferida de novo a cada abertura (`ConciliacaoGrd`, regra pura). Paciente por carteirinha ou nome;
+  tipo da Amil pelo VALOR (R$ 100 consulta, R$ 51 tratamento) antes do prefixo; consulta SulAmérica sem
+  senha usa o nº da guia 7700000…; a mesma senha em duas guias é "cobrada 2 vezes" e nada se baixa. A
+  tela (`ConferenciaGrdNaTela`, toda situação em UMA seção — teste) só tem três ações, todas por clique e
+  pelo caminho único: **Dar baixa nas prontas** (`DarBaixaAsync`, a conferência é refeita no serviço),
+  **Corrigir senha** linha a linha com confirmação (`CorrigirNumeroGuiaAsync`, trilha "de → para") e
+  **Lançar e dar baixa** a cobrada sem atendimento COM prova (evolução, horário ou portal declarado), pelo
+  `RegularizacaoGrdService` — o motor de regras, nunca INSERT. Duvidosa (duplicada, outro convênio,
+  estornada, não faturável) só lista. O convênio vem do CATÁLOGO (`ConvenioCatalogoService.ListarAsync`),
+  não da tabela: os embutidos existem sem linha. Testes: `ConferenciaGrdServiceTests`,
+  `ConferenciaGrdRegraTests`, `RegularizacaoGrdTests`. Doc: `docs/conferir-grd.md`.

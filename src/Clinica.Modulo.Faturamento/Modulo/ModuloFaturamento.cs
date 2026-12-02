@@ -20,6 +20,8 @@ public sealed class ModuloFaturamento : IModuloApp
     private static readonly (string Chave, string Rotulo, Type Tela, Permissao Permissao, GrupoSidebar Grupo)[] Destinos =
     [
         ("faturamento-pendencias", "Pendências e baixas", typeof(PendenciasFaturamento), Permissao.VerFaturamento, GrupoSidebar.Financeiro),
+        // Conferir GRD (dez/2026): logo depois das pendências — é a outra ponta da mesma baixa.
+        ("faturamento-grd", "Conferir GRD", typeof(ConferirGrd), Permissao.VerFaturamento, GrupoSidebar.Financeiro),
         ("faturamento-guias", "Consultar guias", typeof(ConsultaDeGuias), Permissao.VerFaturamento, GrupoSidebar.Financeiro),
         ("faturamento-faturados", "Faturados", typeof(GuiasFaturadas), Permissao.VerFaturamento, GrupoSidebar.Financeiro),
         ("faturamento-glosas", "Glosas e recursos", typeof(GlosasERecursos), Permissao.VerFaturamento, GrupoSidebar.Financeiro),
@@ -33,7 +35,7 @@ public sealed class ModuloFaturamento : IModuloApp
     ];
     public IReadOnlyList<ItemMenuModulo> Itens { get; } = new[] {
         new ItemMenuModulo { Chave = ChavesSuite.FaturamentoTiss, Rotulo = "Faturamento de guias", Glifo = "", Icone = "recibo", Grupo = GrupoSidebar.Financeiro,
-            Requer = Permissao.VerFaturamento, Abas = new[] { new AbaMenu("Resumo", "faturamento-resumo") }.Concat(Destinos.Take(6).Select(d => new AbaMenu(d.Rotulo,d.Chave))).ToArray() }
+            Requer = Permissao.VerFaturamento, Abas = new[] { new AbaMenu("Resumo", "faturamento-resumo") }.Concat(Destinos.Take(7).Select(d => new AbaMenu(d.Rotulo,d.Chave))).ToArray() }
     }.Concat(Destinos.Select(d => new ItemMenuModulo { Chave = d.Chave, Rotulo = d.Rotulo, Glifo = "", Icone = "recibo", Requer = d.Permissao,
         Grupo = d.Grupo })).ToArray();
 

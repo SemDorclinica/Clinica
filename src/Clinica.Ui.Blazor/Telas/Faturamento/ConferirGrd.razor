@@ -1,0 +1,324 @@
+@*
+  CONFERIR GRD (dez/2026, pedido do dono). A operadora devolve a GRD (SulAmérica em PDF, Amil em CSV;
+  Unimed e Petrobras entram como mais um leitor) com as guias que cobrou. A tela importa, cruza com o
+  sistema e mostra os GRUPOS — o que se resolve com um clique (prontas), o que pede a pessoa e o que
+  está certo — com a contagem e o valor de cada um.
+
+  Nada é baixado sozinho: "Dar baixa nas prontas" passa pelo caminho único da baixa; a senha divergente
+  se corrige linha a linha, confirmando; a guia cobrada sem atendimento só é LANÇADA com prova. Cobrada
+  2 vezes, convênio diferente, duplicado, não aplicável e estornado só listam. A regra é
+  ConciliacaoGrd (Application, pura, com teste); o que a tela afirma, ConferenciaGrdNaTela.
+*@
+@inherits TelaBase
+@using Clinica.Application.Grd
+
+<div class="pagina conferir-grd @(Carregando && _conferida is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Faturamento · Conferir GRD" Titulo="Conferir GRD"
+                     Subtitulo="Importe a GRD que a operadora devolveu (SulAmérica em PDF, Amil em CSV) e confira guia a guia contra o sistema.">
+        @if (_conferida is not null)
+        {
+            <button type="button" class="botao" @onclick="() => ConferirAsync(_grdId)" disabled="@Carregando" title="Conferir de novo com o sistema de agora"><Icone Nome="atualizar" />Atualizar</button>
+        }
+        <button type="button" class="botao primario" @onclick="EscolherArquivoAsync" disabled="@(_abrindo || !ImportarGrdForm.PodeImportar)"
+                title="@(ImportarGrdForm.PodeImportar ? "Escolher o PDF ou o CSV da GRD" : "Seu acesso não permite importar GRD.")"><Icone Nome="documento" />Importar GRD…</button>
+    </CabecalhoPagina>
+
+    @if (_lista.Count > 0)
+    {
+        <div class="grd-escolha">
+            <label for="grd-escolhida">GRD</label>
+            <select id="grd-escolhida" class="campo" value="@_grdId" @onchange="e => ConferirAsync(int.TryParse(e.Value?.ToString(), out var id) ? id : 0)">
+                @foreach (var g in _lista)
+                {
+                    <option value="@g.Id">@Rotulo(g)</option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (_falhaLista is not null)
+    {
+        <section class="cartao lista-cartao"><FalhaDeLeitura Titulo="Não foi possível ler as GRDs importadas" Detalhe="@_falhaLista" AoTentarDeNovo="CarregarAsync" /></section>
+    }
+    else if (_naoVerificado)
+    {
+        <section class="cartao lista-cartao"><FalhaDeLeitura Titulo="Não foi possível conferir a GRD" Detalhe="@_erroLeitura" AoTentarDeNovo="() => ConferirAsync(_grdId)" /></section>
+    }
+    else if (!_carregou || (Carregando && _conferida is null && _lista.Count > 0))
+    {
+        <section class="kpis">@for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }</section>
+        <section class="cartao lista-cartao"><div class="cartao-corpo"><Esqueleto Altura="240" /></div></section>
+    }
+    else if (_conferida is null)
+    {
+        <section class="cartao lista-cartao">
+            <EstadoVazio Icone="documento" Titulo="Nenhuma GRD importada"
+                         Descricao="Importe o PDF “Protocolo de Remessa de Contas” da SulAmérica ou o CSV do portal da Amil. O sistema lê as guias, cruza com os atendimentos e mostra o que baixar, o que corrigir e o que a operadora cobrou sem atendimento.">
+                <button type="button" class="botao primario" @onclick="EscolherArquivoAsync" disabled="@(_abrindo || !ImportarGrdForm.PodeImportar)"><Icone Nome="documento" />Importar GRD…</button>
+            </EstadoVazio>
+        </section>
+    }
+    else
+    {
+        var c = _conferida.Conferencia;
+        var semAtendimento = ConferenciaGrdNaTela.Secoes.First(s => s.Chave == "sem-atendimento");
+        <section class="kpis" aria-label="Resumo da GRD">
+            <Kpi Rotulo="Valor da GRD" Valor="@Formato.Dinheiro(_conferida.Grd.ValorTotal)" Icone="recibo" Tom="neutro"
+                 Nota="@($"{_conferida.Grd.Guias} guias · {_conferida.Grd.Convenio}")" />
+            <Kpi Rotulo="Prontas para baixa" Valor="@c.Prontas.ToString(Formato.PtBr)" Icone="check" Tom="@(c.Prontas > 0 ? "sucesso" : "neutro")"
+                 Nota="@Formato.Dinheiro(c.Valor(GrupoGrd.ProntaParaBaixa))" />
+            <Kpi Rotulo="Cobradas sem atendimento" Valor="@Contar(semAtendimento).ToString(Formato.PtBr)" Icone="alerta" Tom="@(Contar(semAtendimento) > 0 ? "perigo" : "neutro")"
+                 Nota="@Formato.Dinheiro(Somar(semAtendimento))" />
+            <Kpi Rotulo="OK" Valor="@c.Do(GrupoGrd.Ok).Count().ToString(Formato.PtBr)" Icone="check" Tom="neutro"
+                 Nota="@Formato.Dinheiro(c.Valor(GrupoGrd.Ok))" />
+        </section>
+
+        @foreach (var secao in ConferenciaGrdNaTela.Secoes)
+        {
+            var linhas = c.Linhas.Where(l => secao.Grupos.Contains(l.Grupo)).OrderBy(l => l.Data).ThenBy(l => l.Paciente).ToList();
+            if (linhas.Count == 0) continue;
+            var comAcoes = linhas.Any(ConferenciaGrdNaTela.TemAcao);
+            <details class="cartao lista-cartao grd-secao tom-@secao.Tom" open="@(secao.AbertaPorPadrao)" @key="secao.Chave">
+                <summary class="cartao-titulo">
+                    <div>
+                        <h2>@secao.Titulo <span class="grd-contagem">@ConferenciaGrdNaTela.Resumo(linhas)</span></h2>
+                        <p>@secao.Descricao</p>
+                    </div>
+                    @if (secao.Chave == "prontas")
+                    {
+                        <button type="button" class="botao primario" disabled="@(_ocupado || !Pode(Permissao.BaixarGuia))"
+                                title="@(Pode(Permissao.BaixarGuia) ? "Dá baixa em cada pronta com a senha da GRD" : "Seu acesso não permite dar baixa.")"
+                                @onclick="DarBaixaNasProntasAsync" @onclick:preventDefault="true" @onclick:stopPropagation="true"><Icone Nome="check" />Dar baixa @(linhas.Count == 1 ? "em 1 guia" : $"em {linhas.Count} guias")</button>
+                    }
+                </summary>
+                <div class="tabela-rolagem">
+                    @* A MESMA grade em todas as seções (QA do Design): o olho desce a página comparando a coluna. *@
+                    <table class="lista grd-tabela">
+                        <colgroup>
+                            <col class="c-paciente" /><col class="c-data" /><col class="c-tipo" /><col class="c-guia" /><col class="c-valor" /><col />
+                            @if (comAcoes) { <col class="c-acoes" /> }
+                        </colgroup>
+                        <thead>
+                            <tr><th>Paciente</th><th>Data</th><th class="c-tipo">Tipo</th><th>Guia / senha</th>
+                                <th class="direita">Valor</th><th>No sistema</th>@if (comAcoes) { <th class="direita">Ações</th> }</tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in linhas)
+                            {
+                                <tr @key="Chave(l)">
+                                    <td><span class="principal">@l.Paciente</span>
+                                        @if (l.Guia is { } g && !string.Equals(g.NomeBeneficiario, l.Paciente, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span class="secundario">na GRD: @g.NomeBeneficiario</span>
+                                        }
+                                    </td>
+                                    <td class="nao-quebra">@Formato.Data(l.Data)<span class="secundario grd-tipo-na-data">@l.Tipo</span></td>
+                                    <td class="c-tipo">@l.Tipo</td>
+                                    <td class="numero">@(l.NumeroParaGravar ?? "—")</td>
+                                    <td class="direita numero">@(l.Valor is { } v ? Formato.Dinheiro(v) : "—")</td>
+                                    <td>
+                                        <span class="grd-situacao"><Selo Tom="@secao.Tom">@ConferenciaGrdNaTela.Selo(l.Grupo)</Selo><span>@l.NoSistema</span></span>
+                                        @if (l.Guia is { } gp && _conferida.Provas.TryGetValue(gp.Id, out var prova))
+                                        {
+                                            <span class="secundario grd-prova-linha"><Icone Nome="check" />Prova: @prova.Texto</span>
+                                        }
+                                        @if (l.Guia?.Observacoes is { Length: > 0 } obs)
+                                        {
+                                            <span class="secundario grd-obs" title="@obs">Operadora: @obs.Split('\n')[0]</span>
+                                        }
+                                    </td>
+                                    @if (comAcoes)
+                                    {
+                                    <td class="direita">
+                                        <div class="botoes-linha">
+                                            @if (ConferenciaGrdNaTela.PodeLancar(l))
+                                            {
+                                                <button type="button" class="botao mini" disabled="@(_ocupado || !LancarPelaGrdForm.PodeGravar)"
+                                                        title="@(LancarPelaGrdForm.PodeGravar ? "Lançar o atendimento pela regra do convênio e dar baixa com a senha da GRD" : "Seu acesso não permite lançar e dar baixa.")"
+                                                        @onclick="() => _lancar = l"><Icone Nome="mais" />Lançar e dar baixa</button>
+                                            }
+                                            @if (ConferenciaGrdNaTela.PodeCorrigirSenha(l))
+                                            {
+                                                <button type="button" class="botao mini" disabled="@(_ocupado || !PodeCorrigir)"
+                                                        title="@(PodeCorrigir ? $"Gravar {l.NumeroParaGravar} no lugar de {l.NumeroAtual}" : "Seu acesso não permite corrigir a senha.")"
+                                                        @onclick="() => CorrigirAsync(l)"><Icone Nome="editar" />Corrigir senha</button>
+                                            }
+                                        </div>
+                                    </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    }
+</div>
+
+@if (_previa is not null && _arquivo is not null)
+{
+    @* Os formulários renderizam fora da página: a camada repete a troca do --acento (azul de ação SemDor). *@
+    <div class="grd-camada">
+        <ImportarGrdForm Previa="_previa" Arquivo="_arquivo" AoConcluir="ImportadaAsync" AoFechar="() => { _previa = null; _arquivo = null; }" />
+    </div>
+}
+@if (_lancar is not null && _conferida is not null)
+{
+    <div class="grd-camada">
+        <LancarPelaGrdForm GrdId="_grdId" Linha="_lancar" Prova="@(_conferida.Provas.TryGetValue(_lancar.Guia!.Id, out var p) ? p : null)"
+                           AoConcluir="LancadaAsync" AoFechar="() => _lancar = null" />
+    </div>
+}
+
+@code {
+    private List<GrdResumo> _lista = [];
+    private int _grdId;
+    private GrdConferida? _conferida;
+    private bool Carregando, _carregou, _abrindo, _ocupado, _naoVerificado;
+    private string? _erroLeitura, _falhaLista;
+    private int _geracao;
+    private GrdPrevista? _previa;
+    private ArquivoEscolhido? _arquivo;
+    private LinhaGrd? _lancar;
+
+    /// <summary>Corrigir a senha de uma guia baixada é mexer numa baixa: pede as duas permissões.</summary>
+    private static bool PodeCorrigir => Pode(Permissao.BaixarGuia) && Pode(Permissao.EstornarBaixa);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    protected override Task AoVoltarAsync() => _grdId > 0 ? ConferirAsync(_grdId) : CarregarAsync();
+
+    private static string Rotulo(GrdResumo g)
+        => $"{g.Convenio} · {(g.Lote is { } l ? "lote " + l : g.NomeArquivo)}"
+           + (g.DataFechamento is { } d ? $" · {Formato.Data(d)}" : "") + $" · {g.Guias} guias · {Formato.Dinheiro(g.ValorTotal)}";
+
+    private static string Chave(LinhaGrd l) => l.Guia is { } g ? "g" + g.Id : "c" + l.CodigoId;
+
+    private int Contar(SecaoDaGrd s) => _conferida!.Conferencia.Linhas.Count(l => s.Grupos.Contains(l.Grupo));
+    private decimal Somar(SecaoDaGrd s) => _conferida!.Conferencia.Linhas.Where(l => s.Grupos.Contains(l.Grupo)).Sum(l => l.Valor ?? 0m);
+
+    private async Task CarregarAsync()
+    {
+        var g = ++_geracao;
+        Carregando = true;
+        _falhaLista = null;
+        try
+        {
+            using var escopo = Escopo();
+            var lista = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>().ListarAsync();
+            if (g != _geracao || Descartada) return;
+            _lista = lista.ToList();
+            _carregou = true;
+            if (_lista.Count > 0) await ConferirAsync(_grdId > 0 && _lista.Any(x => x.Id == _grdId) ? _grdId : _lista[0].Id);
+        }
+        catch (Exception ex)
+        {
+            if (g != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — GRDs importadas não puderam ser lidas", ex);
+            _falhaLista = ex.Message;
+            _carregou = true;
+        }
+        finally { if (g == _geracao) Carregando = false; }
+    }
+
+    private async Task ConferirAsync(int grdId)
+    {
+        if (grdId <= 0) return;
+        var g = ++_geracao;
+        _grdId = grdId;
+        Carregando = true;
+        _naoVerificado = false;
+        try
+        {
+            using var escopo = Escopo();
+            var conferida = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>().ConferirAsync(grdId);
+            if (g != _geracao || Descartada) return;
+            _conferida = conferida;
+        }
+        catch (Exception ex)
+        {
+            if (g != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — GRD não pôde ser conferida", ex);
+            _naoVerificado = true;
+            _erroLeitura = ex.Message;
+            _conferida = null;
+        }
+        finally { if (g == _geracao) { Carregando = false; _carregou = true; } }
+    }
+
+    private async Task EscolherArquivoAsync()
+    {
+        if (_abrindo || !Exigir(Permissao.BaixarGuia, "importar a GRD")) return;
+        try
+        {
+            _abrindo = true;
+            var arquivo = await Host.EscolherArquivoAsync("GRD (*.pdf;*.csv)|*.pdf;*.csv|Todos os arquivos (*.*)|*.*", "GRD da operadora");
+            if (arquivo is null) return;
+            using var escopo = Escopo();
+            _previa = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>().PreverAsync(arquivo.Nome, arquivo.Conteudo);
+            _arquivo = arquivo;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — GRD não pôde ser lida", ex);
+            Notificacoes.Erro($"Não foi possível ler o arquivo: {ex.Message}");
+        }
+        finally { _abrindo = false; }
+    }
+
+    private async Task ImportadaAsync(int id)
+    {
+        _previa = null;
+        _arquivo = null;
+        _grdId = id;
+        Notificacoes.Sucesso("GRD importada. A conferência abaixo é a do sistema de agora.");
+        await CarregarAsync();
+    }
+
+    private async Task LancadaAsync(string mensagem)
+    {
+        _lancar = null;
+        Notificacoes.Sucesso(mensagem);
+        await ConferirAsync(_grdId);
+    }
+
+    private async Task DarBaixaNasProntasAsync()
+    {
+        if (_ocupado || _conferida is null || !Exigir(Permissao.BaixarGuia, "dar baixa nas prontas")) return;
+        var n = _conferida.Conferencia.Prontas;
+        if (!await Dialogos.ConfirmarAsync("Dar baixa nas prontas",
+                $"Dar baixa em {n} {(n == 1 ? "guia" : "guias")} com a senha que a GRD traz, com data de hoje? A conferência é refeita antes: o que mudou desde que a tela abriu não é baixado.",
+                confirmar: "Dar baixa")) return;
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopo();
+            var r = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>()
+                .DarBaixaNasProntasAsync(_grdId, Operador, DateOnly.FromDateTime(DateTime.Today));
+            if (r.Falhas.Count == 0) Notificacoes.Sucesso($"{r.Baixadas} {(r.Baixadas == 1 ? "guia baixada" : "guias baixadas")}.");
+            else Notificacoes.Erro($"{r.Baixadas} baixada(s); {r.Falhas.Count} recusada(s): {string.Join(" · ", r.Falhas.Take(3))}");
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — baixa das prontas da GRD falhou", ex);
+            Notificacoes.Erro($"Não foi possível dar baixa: {ex.Message}");
+        }
+        finally { _ocupado = false; }
+        await ConferirAsync(_grdId);
+    }
+
+    private async Task CorrigirAsync(LinhaGrd l)
+    {
+        if (_ocupado || !Exigir(Permissao.BaixarGuia, "corrigir a senha") || !Exigir(Permissao.EstornarBaixa, "corrigir a senha")) return;
+        if (!await Dialogos.ConfirmarAsync("Corrigir a senha", ConferenciaGrdNaTela.ConfirmacaoDaCorrecao(l), confirmar: "Corrigir")) return;
+        _ocupado = true;
+        var ok = await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>().CorrigirSenhaAsync(_grdId, l.Guia!.Id, Operador);
+            }, "Blazor — senha da guia não pôde ser corrigida", $"Senha de {l.Paciente} corrigida para {l.NumeroParaGravar}.");
+        _ocupado = false;
+        if (ok) await ConferirAsync(_grdId);
+    }
+}
