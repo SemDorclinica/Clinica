@@ -5,7 +5,8 @@ namespace Clinica.Desktop.Shell;
 
 /// <summary>
 /// Auto-update dos apps da suíte (Recepção, Financeiro, Gerente Geral) via
-/// Velopack + GitHub Releases, no mesmo repositório do faturamento.
+/// Velopack, da mesma fonte do faturamento (<see cref="Clinica.Atualizacao.FonteAtualizacao"/>: o
+/// domínio da clínica, com o GitHub de antes como reserva).
 ///
 /// Cada app tem seu próprio <b>canal</b> de release (definido no <c>vpk pack</c>), e é o
 /// canal que separa as versões dentro da mesma release do GitHub: o app instalado só
@@ -35,7 +36,7 @@ public static class AtualizadorSuite
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 return mgr.IsInstalled ? mgr.CurrentVersion?.ToString() : null;
             }
             catch (Exception ex)
@@ -56,7 +57,7 @@ public static class AtualizadorSuite
     {
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
             await Fluxo.VerificarAsync(new Clinica.Atualizacao.AtualizadorVelopack(mgr));
         }
         catch (Exception ex) { LogSuite.Registrar("Atualização — verificação em segundo plano falhou", ex); }

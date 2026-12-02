@@ -26,7 +26,11 @@ name: Release (instalador + auto-update)
 # releases.<canal>.json, e o GetReleaseFeed percorre as releases procurando o canal
 # do app instalado, em vez de olhar só a mais recente.
 #
-# ONDE PUBLICA (nov/2026 — o código vai para repositório privado; docs/atualizacoes.md):
+# ONDE PUBLICA (docs/atualizacoes.md):
+#   0. (dez/2026) no DOMÍNIO DA CLÍNICA — bucket R2 em atualizacoes.clinicasemdormacae.com.br, com os
+#      secrets R2_*; é de lá que as versões novas leem primeiro. Os passos 1 e 2 são a reserva e a
+#      ponte das máquinas antigas, até o corte da conta antiga.
+# (nov/2026 — o código vai para repositório privado):
 #   1. no repositório PÚBLICO só de instaladores (lucaszaous-creator/clinica-atualizacoes), com o
 #      secret ATUALIZACOES_TOKEN — é de lá que os apps leem (FonteAtualizacaoGithub);
 #   2. e, enquanto a variável ATUALIZACOES_PONTE não for "desligada", TAMBÉM aqui no Clinica —
@@ -66,6 +70,7 @@ jobs:
     runs-on: windows-latest
     env:
       REPO_ATUALIZACOES: lucaszaous-creator/clinica-atualizacoes
+      DOMINIO_ATUALIZACOES: https://atualizacoes.clinicasemdormacae.com.br
     steps:
       - uses: actions/checkout@v5
         with:
@@ -241,6 +246,56 @@ jobs:
           & vpk @args
           if ($LASTEXITCODE -ne 0) { throw "vpk pack falhou" }
 
+      # 0) O DOMÍNIO DA CLÍNICA (dez/2026): o bucket R2 servido em atualizacoes.clinicasemdormacae.com.br,
+      #    de onde as versões novas dos apps leem PRIMEIRO (FonteAtualizacao). Vai ANTES do GitHub: se o
+      #    envio falhar, a release para inteira, e o domínio nunca fica atrás do GitHub — com o domínio
+      #    respondendo, o app não consulta o GitHub e ficaria preso na versão anterior.
+      #    Layout: arquivos na raiz do bucket (o padrão do `vpk upload s3`, sem --prefix):
+      #    releases.<canal>.json + <PackId>-<versão>[-<canal>]-full.nupkg + <PackId>-<canal>-Setup.exe
+      #    + <PackId>-<canal>-Portable.zip. Guarda as 5 últimas versões de cada canal.
+      #    Sem os secrets R2: pula com aviso enquanto o domínio ainda não serve este canal; se já serve,
+      #    FALHA (pular deixaria as máquinas novas sem a versão).
+      - name: Publicar no domínio da clínica (R2)
+        shell: pwsh
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          $canal = "${{ steps.alvo.outputs.canal }}"
+          if (-not ($env:R2_ACCOUNT_ID -and $env:R2_ACCESS_KEY_ID -and $env:R2_SECRET_ACCESS_KEY -and $env:R2_BUCKET)) {
+            $emUso = $false
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing -Method Head "$env:DOMINIO_ATUALIZACOES/releases.$canal.json"
+              $emUso = $r.StatusCode -eq 200
+            } catch { }
+            if ($emUso) {
+              throw "Faltam os secrets R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET), " +
+                    "mas o domínio já serve o canal $canal: sem o envio, as máquinas novas não veriam esta versão."
+            }
+            Write-Host "::warning::Secrets R2 ausentes e o domínio ainda não serve o canal $canal: a versão sai só pelo GitHub. Ver docs/atualizacoes.md."
+            exit 0
+          }
+          $args = @(
+            "upload", "s3",
+            "--endpoint",    "https://$env:R2_ACCOUNT_ID.r2.cloudflarestorage.com",
+            "--bucket",      "$env:R2_BUCKET",
+            "--keyId",       "$env:R2_ACCESS_KEY_ID",
+            "--secret",      "$env:R2_SECRET_ACCESS_KEY",
+            "--keepMaxReleases", "5"
+          )
+          if ($canal -ne "win") { $args += @("--channel", $canal) }
+          & vpk @args
+          if ($LASTEXITCODE -ne 0) { throw "vpk upload (R2) falhou" }
+          # Confere pelo domínio público, como o app vai ler.
+          $feed = Invoke-RestMethod "$env:DOMINIO_ATUALIZACOES/releases.$canal.json?conferencia=${{ github.run_id }}"
+          $versao = "${{ steps.alvo.outputs.version }}"
+          if (-not ($feed.Assets | Where-Object { $_.Version -eq $versao -and $_.Type -eq "Full" })) {
+            throw "O domínio não lista a versão $versao no releases.$canal.json depois do envio."
+          }
+          Write-Host "Domínio: releases.$canal.json lista $versao."
+
       # 1) O repositório de atualizações (público, sem código): é de lá que os apps leem.
       - name: Publicar no repositório de atualizações
         shell: pwsh
@@ -266,22 +321,27 @@ jobs:
 
       # 2) A PONTE: as máquinas que ainda rodam a versão que lê do Clinica só acham a nova aqui.
       #    Desligar (variável ATUALIZACOES_PONTE = desligada) só depois de TODAS atualizarem.
+      #    Rodando na organização SemDorclinica (dez/2026), o token do Actions não alcança a conta
+      #    antiga: usa o ATUALIZACOES_TOKEN (escrita em lucaszaous-creator/Clinica e clinica-atualizacoes),
+      #    e a tag de lá nasce na main de lá — o commit do build não existe naquele repositório.
       - name: Publicar no Clinica (ponte da transição)
         if: vars.ATUALIZACOES_PONTE != 'desligada'
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PONTE_TOKEN: ${{ github.repository == 'lucaszaous-creator/Clinica' && secrets.GITHUB_TOKEN || secrets.ATUALIZACOES_TOKEN }}
+          MESMO_REPOSITORIO: ${{ github.repository == 'lucaszaous-creator/Clinica' }}
         run: |
           $canal = "${{ steps.alvo.outputs.canal }}"
+          if (-not $env:PONTE_TOKEN) { throw "Sem token para a ponte em lucaszaous-creator/Clinica (secret ATUALIZACOES_TOKEN)." }
           $args = @(
             "upload", "github",
             "--repoUrl",     "https://github.com/lucaszaous-creator/Clinica",
             "--publish",
             "--releaseName", "${{ steps.alvo.outputs.titulo }} ${{ steps.alvo.outputs.version }}",
             "--tag",         "${{ steps.alvo.outputs.tag }}",
-            "--targetCommitish", "${{ github.sha }}",
-            "--token",       "$env:GITHUB_TOKEN"
+            "--token",       "$env:PONTE_TOKEN"
           )
+          if ($env:MESMO_REPOSITORIO -eq "true") { $args += @("--targetCommitish", "${{ github.sha }}") }
           if ($canal -ne "win") { $args += @("--channel", $canal) }
           & vpk @args
           if ($LASTEXITCODE -ne 0) { throw "vpk upload (ponte no Clinica) falhou" }

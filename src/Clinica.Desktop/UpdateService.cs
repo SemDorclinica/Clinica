@@ -15,8 +15,8 @@ namespace Clinica.Desktop;
 /// </summary>
 public static class UpdateService
 {
-    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacaoGithub (repositório público só de
-    // instaladores desde nov/2026, com o Clinica como reserva na transição — docs/atualizacoes.md).
+    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacao (o domínio da clínica no R2 desde
+    // dez/2026, com o GitHub de antes como reserva — docs/atualizacoes.md).
 
     private static readonly Clinica.Atualizacao.AtualizacaoAoFechar Fluxo = new(
         new Clinica.Atualizacao.TravaDeAtualizacao(Clinica.Atualizacao.TravaDeAtualizacao.ArquivoPadrao("Clinica.Faturamento")),
@@ -34,7 +34,7 @@ public static class UpdateService
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 return mgr.IsInstalled ? mgr.CurrentVersion?.ToString() : null;
             }
             catch (Exception ex)
@@ -57,7 +57,7 @@ public static class UpdateService
 
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
             var atualizador = new Clinica.Atualizacao.AtualizadorVelopack(mgr);
 
             // Procura, confere a trava, baixa e agenda para o fechamento (sem reabrir o app).

@@ -8,6 +8,67 @@ ninguém mais precisa baixar exe manualmente.
 > `lucaszaous-creator/clinica-atualizacoes`, sem código. Com o Clinica privado, o download direto das
 > releases dele pede login e os apps deixariam de se atualizar. A transição está logo abaixo.
 
+## Dez/2026 — o domínio da clínica (Cloudflare R2) é a fonte principal
+
+Decisão do dono: os apps buscam atualização na **conta nova**, sem deixar máquina para trás. A fonte
+principal virou o domínio próprio **`https://atualizacoes.clinicasemdormacae.com.br`**, um bucket
+R2 (`clinica-atualizacoes`) servido como site estático. O GitHub de antes fica como **reserva** até
+o corte da conta antiga.
+
+**Layout (o padrão do `vpk upload s3`, sem `--prefix`):** tudo na raiz do bucket.
+
+| Arquivo | Exemplo |
+|---|---|
+| índice do canal | `releases.recepcao.json`, `releases.gerente.json`, `releases.clinico.json`, `releases.financeiro.json`, `releases.win.json` (faturamento) |
+| pacote integral (e deltas, quando houver) | `Clinica.Recepcao-1.2.116-recepcao-full.nupkg`, `Clinica.Faturamento-1.2.61-full.nupkg` |
+| instalador | `Clinica.Recepcao-recepcao-Setup.exe`, `Clinica.Faturamento-win-Setup.exe` |
+| portátil | `Clinica.Recepcao-recepcao-Portable.zip` |
+
+Os nomes não colidem porque levam o PackId e o canal. O app lê
+`<domínio>/releases.<canal>.json?…` (o Velopack acrescenta `arch`, `os`, `localVersion` e `id` na
+consulta) e baixa `<domínio>/<FileName>` do índice.
+
+**Como o app escolhe (`FonteAtualizacao`, com teste em `FonteAtualizacaoDominioTests`):**
+
+1. lê o índice do canal no domínio;
+2. se o domínio falha (rede, DNS, 404) ou o índice não tem versão do app → lê do GitHub de antes
+   (`FonteAtualizacaoGithub`: `lucaszaous-creator/clinica-atualizacoes`, depois a ponte
+   `lucaszaous-creator/Clinica`);
+3. se o domínio listou o pacote mas o download falha → baixa o MESMO arquivo (nome e SHA-256) do
+   GitHub; se o GitHub não o tem, a atualização fica para a próxima tentativa.
+
+Com o domínio respondendo, o GitHub não é consultado (a API sem login dá 60 consultas por hora por
+endereço, e a clínica inteira sai por um só).
+
+**Publicar (`release.yml`):** o passo "Publicar no domínio da clínica (R2)" roda ANTES do GitHub,
+com `vpk upload s3 --endpoint https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com --keepMaxReleases 5`,
+e confere pelo domínio público que o índice lista a versão. Se falhar, a release para inteira, e o
+domínio nunca fica atrás do GitHub. Sem os secrets, pula com aviso enquanto o domínio não serve o
+canal, e FALHA se já serve. Depois seguem, como antes, o `clinica-atualizacoes` antigo e a ponte.
+
+**Secrets em `SemDorclinica/Clinica`:** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+(chave com *Object Read & Write* só nesse bucket), `R2_BUCKET` = `clinica-atualizacoes`, e
+`ATUALIZACOES_TOKEN` (token da conta antiga com escrita em `lucaszaous-creator/clinica-atualizacoes`
+e `lucaszaous-creator/Clinica`: da organização, o token do Actions não alcança a conta antiga).
+
+**Semear (uma vez, e seguro de repetir):** Actions → "Semear o domínio de atualização" → Run
+workflow (`tools/semear-atualizacoes-r2.py`). Copia a última release de cada canal do
+`clinica-atualizacoes` antigo, confere o SHA-256 e sobe pacote, Setup e portátil antes do índice.
+Canal que o domínio já serve na mesma versão ou maior é pulado. A opção "simular" só confere.
+
+**Roteiro da troca:**
+1. merge, semear e publicar os apps: a versão nova sai no domínio, no GitHub antigo e na ponte;
+2. as máquinas antigas acham a versão nova no GitHub, atualizam e passam a ler do domínio;
+3. **conferir que todas atualizaram** (abaixo) antes de cortar a conta antiga. Máquina que ficar
+   para trás depois do corte se reinstala pelo Setup do domínio
+   (`https://atualizacoes.clinicasemdormacae.com.br/Clinica.<App>-<canal>-Setup.exe`).
+
+**Quem já está na versão nova:** não há registro de versão por máquina no banco. Os sinais são: a
+versão em Ajuda e suporte de cada app (e no rodapé do faturamento); e a contagem de downloads do
+pacote da versão nova nas releases do GitHub antigo e da ponte (`download_count` do
+`…-full.nupkg`). Cada máquina antiga baixa de lá uma vez para chegar à versão que conhece o domínio.
+Depois disso, a máquina baixa do domínio.
+
 ## O que o dono precisa criar (uma vez)
 
 1. **O repositório** `lucaszaous-creator/clinica-atualizacoes` — **público**, vazio (só um README dizendo
