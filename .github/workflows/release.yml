@@ -272,9 +272,9 @@ jobs:
             } catch { }
             if ($emUso) {
               throw "Faltam os secrets R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET), " +
-                    "mas o domínio já serve o canal $canal: sem o envio, as máquinas novas não veriam esta versão."
+                    "mas o domínio já serve o canal ${canal}: sem o envio, as máquinas novas não veriam esta versão."
             }
-            Write-Host "::warning::Secrets R2 ausentes e o domínio ainda não serve o canal $canal: a versão sai só pelo GitHub. Ver docs/atualizacoes.md."
+            Write-Host "::warning::Secrets R2 ausentes e o domínio ainda não serve o canal ${canal}: a versão sai só pelo GitHub. Ver docs/atualizacoes.md."
             exit 0
           }
           $args = @(
@@ -289,7 +289,9 @@ jobs:
           & vpk @args
           if ($LASTEXITCODE -ne 0) { throw "vpk upload (R2) falhou" }
           # Confere pelo domínio público, como o app vai ler.
-          $feed = Invoke-RestMethod "$env:DOMINIO_ATUALIZACOES/releases.$canal.json?conferencia=${{ github.run_id }}"
+          $resposta = Invoke-WebRequest -UseBasicParsing "$env:DOMINIO_ATUALIZACOES/releases.$canal.json?conferencia=${{ github.run_id }}"
+          $texto = if ($resposta.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resposta.Content) } else { $resposta.Content }
+          $feed = $texto | ConvertFrom-Json
           $versao = "${{ steps.alvo.outputs.version }}"
           if (-not ($feed.Assets | Where-Object { $_.Version -eq $versao -and $_.Type -eq "Full" })) {
             throw "O domínio não lista a versão $versao no releases.$canal.json depois do envio."
