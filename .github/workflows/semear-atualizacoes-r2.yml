@@ -1,0 +1,40 @@
+name: Semear o domínio de atualização
+# Dez/2026 (docs/atualizacoes.md): copia a versão ATUAL de cada canal do GitHub de antes
+# (lucaszaous-creator/clinica-atualizacoes) para o bucket R2 servido em
+# https://atualizacoes.clinicasemdormacae.com.br. Só à mão (Run workflow). Seguro de repetir:
+# canal que o domínio já serve na mesma versão ou maior é pulado.
+on:
+  workflow_dispatch:
+    inputs:
+      canais:
+        description: 'Canais (vírgula): win, recepcao, financeiro, gerente, clinico'
+        required: false
+        default: 'win,recepcao,financeiro,gerente,clinico'
+      simular:
+        description: 'Só conferir, sem gravar no bucket'
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: dominio-de-atualizacao
+  cancel-in-progress: false
+jobs:
+  semear:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Semear
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CANAIS: ${{ github.event.inputs.canais }}
+          SIMULAR: ${{ github.event.inputs.simular }}
+        run: |
+          if [ "$SIMULAR" = "true" ]; then extra=--simular; else extra=; fi
+          python3 tools/semear-atualizacoes-r2.py --canais "$CANAIS" $extra

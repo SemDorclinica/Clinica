@@ -7,7 +7,8 @@ using Velopack.Sources;
 namespace Clinica.Atualizacao;
 
 /// <summary>
-/// De onde os cinco apps se atualizam (Velopack + GitHub Releases).
+/// A RESERVA da atualização (dez/2026): o GitHub de antes, lido só quando o domínio da clínica falha
+/// ou não tem o canal (<see cref="FonteAtualizacao"/>). Some quando a conta antiga for cortada.
 ///
 /// <para><b>Nov/2026 — o código vai para um repositório privado.</b> As releases (instaladores, pacotes e
 /// <c>releases.&lt;canal&gt;.json</c>) passam a morar num repositório PÚBLICO só de instaladores,

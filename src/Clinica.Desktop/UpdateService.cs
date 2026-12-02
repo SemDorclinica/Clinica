@@ -13,8 +13,8 @@ namespace Clinica.Desktop;
 /// </summary>
 public static class UpdateService
 {
-    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacaoGithub (repositório público só de
-    // instaladores desde nov/2026, com o Clinica como reserva na transição — docs/atualizacoes.md).
+    // De onde vem a atualização: Clinica.Atualizacao.FonteAtualizacao (o domínio da clínica no R2 desde
+    // dez/2026, com o GitHub de antes como reserva — docs/atualizacoes.md).
 
     private static bool _atualizacaoAgendada;
 
@@ -30,7 +30,7 @@ public static class UpdateService
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 return mgr.IsInstalled ? mgr.CurrentVersion?.ToString() : null;
             }
             catch (Exception ex)
@@ -52,7 +52,7 @@ public static class UpdateService
     {
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
 
             if (!mgr.IsInstalled)
                 return false;
@@ -100,7 +100,7 @@ public static class UpdateService
 
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
 
             if (!mgr.IsInstalled)
                 return null;

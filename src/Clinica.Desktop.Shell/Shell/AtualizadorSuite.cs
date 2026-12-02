@@ -5,7 +5,8 @@ namespace Clinica.Desktop.Shell;
 
 /// <summary>
 /// Auto-update dos apps da suíte (Recepção, Financeiro, Gerente Geral) via
-/// Velopack + GitHub Releases, no mesmo repositório do faturamento.
+/// Velopack, da mesma fonte do faturamento (<see cref="Clinica.Atualizacao.FonteAtualizacao"/>: o
+/// domínio da clínica, com o GitHub de antes como reserva).
 ///
 /// Cada app tem seu próprio <b>canal</b> de release (definido no <c>vpk pack</c>), e é o
 /// canal que separa as versões dentro da mesma release do GitHub: o app instalado só
@@ -30,7 +31,7 @@ public static class AtualizadorSuite
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 return mgr.IsInstalled ? mgr.CurrentVersion?.ToString() : null;
             }
             catch (Exception ex)
@@ -50,7 +51,7 @@ public static class AtualizadorSuite
     {
         try
         {
-            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+            var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
 
             // Exe portátil (artefato do CI): o Velopack se considera não instalado.
             if (!mgr.IsInstalled)
@@ -107,7 +108,7 @@ public static class AtualizadorSuite
         {
             try
             {
-                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacaoGithub());
+                var mgr = new UpdateManager(new Clinica.Atualizacao.FonteAtualizacao());
                 if (!mgr.IsInstalled) return;
                 if (await ChecarEBaixarAsync(mgr) is { } pronta) Agendar(mgr, pronta);
             }
