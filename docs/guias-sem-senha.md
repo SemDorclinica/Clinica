@@ -7,8 +7,8 @@ convênio personalizado. Ninguém via a idade da pilha por operadora.
 
 Duas peças, sem tela nova (uma porta por pergunta):
 
-1. **Em Pendências**: a fila por operadora × há quanto tempo a guia espera, os chips de espera e o
-   "há N dias" em cada linha. A baixa continua onde estava: na linha e na baixa em lote.
+1. **Em Pendências**: a fila por operadora × há quanto tempo a guia espera e o "há N dias" em cada
+   linha. A baixa continua onde estava: na linha e na baixa em lote.
 2. **Na janela do horário**: o campo opcional "Senha da guia (se o paciente trouxe)".
 
 ## 1. A fila em Pendências
@@ -17,14 +17,20 @@ Duas peças, sem tela nova (uma porta por pergunta):
 - **Faixas**: até 3 dias · 4 a 7 (selo amarelo) · 8 a 30 · mais de 30 (vermelho). Os cortes de 3 e 7
   dias são o pedido da direção (`EsperaDaGuia.DiasAtencao` / `DiasAlerta`).
 - **O cartão "Guias sem senha, por convênio"**: uma linha por operadora (pelo código do catálogo), uma
-  coluna por faixa, a operadora com mais guias acima de 7 dias no topo. Clicar num número recorta a
-  lista abaixo (operadora + faixa); clicar no nome recorta só pela operadora. As contagens são sempre
-  sobre o total, antes do clique, como os outros chips.
-- **Chips de espera** ao lado dos de 1º/2º código e atrasadas, com a contagem.
+  coluna por faixa; a mais urgente no topo (mais de 30 dias, depois 8 a 30, depois o total). Clicar num
+  número recorta a lista abaixo (operadora + faixa); clicar no nome recorta só pela operadora; clicar no
+  cabeçalho da coluna recorta a faixa em todos os convênios. As contagens são sempre sobre o total,
+  antes do clique. O PARTICULAR fica fora (não tem senha). Em tela estreita o cabeçalho encurta
+  ("≤3 · 4–7 · 8–30 · 30+") e cada operadora continua numa linha.
+- Não há chips de espera: o cartão já é o recorte (QA do Design — a tela tinha filtros demais).
 - **O combo "Convênio"** passou a listar as operadoras com guia em aberto (com a contagem), pelo
   código do catálogo. O filtro pela família (`FiltroPendencias.Convenio`) continua no record para quem
   já o usava em teste, mas saiu da tela.
-- **Na linha**: abaixo da data do atendimento, "há 12 dias" em amarelo (4 a 7) ou vermelho (mais de 7).
+- **Na linha**: abaixo da data do atendimento, "há 12 dias", em cinza — o vermelho da linha continua
+  sendo o "atrasada" da prevista.
+- **Três vermelhos, três perguntas**: o banner da rodada (pendente há mais de 10 dias sem resolução), o
+  cartão "Urgentes" (a prevista já passou) e a fila (mais de 7 dias desde o atendimento). O cartão da fila
+  diz no subtítulo o que cada cor significa.
 - Guia sem data de atendimento conhecida não entra em faixa nenhuma (fica fora do recorte por espera e
   conta só no total da operadora): afirmar a idade sem a data seria pior que omiti-la.
 
@@ -35,7 +41,7 @@ concluído — nunca da evolução sozinha. A senha que o paciente traz não pod
 de alguém.
 
 - **Onde**: na janela do horário (a que a Agenda do dia, a Grade, o Início e a Visão geral abrem), logo
-  abaixo do "Chegou". O "Chegou" continua um clique: a senha é opcional e não está no caminho dele.
+  abaixo do "Chegou": o campo "Senha da guia" e o botão "Guardar", na mesma linha em qualquer largura. O "Chegou" continua um clique: a senha é opcional e não está no caminho dele.
 - **Com a guia já nascida** e o acesso de baixa (`BaixarGuia`): a baixa é na hora, pelo caminho único
   (`FaturamentoService.DarBaixaAsync`, com a crítica de formato e a trilha dele).
 - **Sem a guia** (ou sem o acesso de baixa): a senha fica no horário (`Agendamento.SenhaNaChegada`,

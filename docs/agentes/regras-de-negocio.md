@@ -5117,8 +5117,8 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
 - **GUIAS SEM SENHA — a fila por convênio × espera e a senha que o paciente traz na chegada** (dez/2026,
   diagnóstico de 02/12: 287 códigos em aberto, 210 com 8 a 30 dias). Em Pendências, a ESPERA conta do
-  ATENDIMENTO, não da prevista (`EsperaDaGuia`): até 3 dias, 4 a 7 (selo amarelo), 8 a 30 e mais de 30
-  (vermelho). A fila é por OPERADORA (`ConvenioCodigo` do catálogo, `EsperaDaGuia.ChaveDoConvenio`), nunca
+  ATENDIMENTO, não da prevista (`EsperaDaGuia`): até 3 dias, 4 a 7 (laranja), 8 a 30 e mais de 30
+  (vermelho); o particular fica fora da fila (não tem senha). A fila é por OPERADORA (`ConvenioCodigo` do catálogo, `EsperaDaGuia.ChaveDoConvenio`), nunca
   pela família `Convenio` — a família junta todos os personalizados (SulAmérica com qualquer outro). Guia sem
   data de atendimento não tem faixa e fica fora do recorte por espera, como no período. A SENHA DA CHEGADA
   (`SenhaNaChegadaService`, coluna `Agendamento.SenhaNaChegada`): com a guia já nascida e o acesso de baixa, a

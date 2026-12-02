@@ -188,6 +188,15 @@ public static class EsperaDaGuia
         _ => "mais de 30 dias"
     };
 
+    /// <summary>O cabeçalho curto da tela estreita: "≤3", "4–7", "8–30", "30+".</summary>
+    public static string RotuloCurto(FaixaDeEspera f) => f switch
+    {
+        FaixaDeEspera.AteTres => "≤3",
+        FaixaDeEspera.QuatroASete => "4–7",
+        FaixaDeEspera.OitoATrinta => "8–30",
+        _ => "30+"
+    };
+
     /// <summary>"atendida hoje" / "há 1 dia" / "há 12 dias"; nulo sem data de atendimento.</summary>
     public static string? Texto(int? dias) => dias switch
     {
@@ -197,35 +206,34 @@ public static class EsperaDaGuia
         _ => $"há {dias} dias"
     };
 
-    /// <summary>O tom do selo: nulo até 3 dias, "atencao" de 4 a 7, "perigo" acima de 7.</summary>
-    public static string? Tom(int? dias) => dias switch
-    {
-        > DiasAlerta => "perigo",
-        > DiasAtencao => "atencao",
-        _ => null
-    };
-
     /// <summary>A operadora da guia: o código do catálogo, ou a família quando a ficha não tem código.</summary>
     public static string ChaveDoConvenio(PendenciaCodigo p)
         => p.ConvenioCodigo is { Length: > 0 } c ? c : p.Convenio.ToString();
 
     /// <summary>
     /// A fila por convênio × faixa — SEMPRE sobre o total (a distribuição antes do clique), uma linha
-    /// por operadora, a com mais guias acima de 7 dias primeiro. Guia sem data de atendimento conta só
-    /// no total da linha.
+    /// por operadora, a mais urgente primeiro (mais de 30 dias, depois 8 a 30, depois o total). Guia sem
+    /// data de atendimento conta só no total da linha. O PARTICULAR fica fora: o cartão diz "por
+    /// convênio", e o particular não tem senha (QA do Design, dez/2026).
     /// </summary>
-    public static IReadOnlyList<FilaSemSenha> Fila(IEnumerable<PendenciaCodigo> todos, DateOnly hoje)
-        => todos.GroupBy(ChaveDoConvenio, StringComparer.OrdinalIgnoreCase)
+    /// <param name="geraGuia">Se a operadora gera guia (nulo = o catálogo, <see cref="CatalogoConvenios.GeraGuia"/>).</param>
+    public static IReadOnlyList<FilaSemSenha> Fila(IEnumerable<PendenciaCodigo> todos, DateOnly hoje, Func<string, bool>? geraGuia = null)
+    {
+        geraGuia ??= CatalogoConvenios.GeraGuia;
+        return todos.GroupBy(ChaveDoConvenio, StringComparer.OrdinalIgnoreCase)
+            .Where(g => geraGuia(g.Key))
             .Select(g =>
             {
                 var faixas = g.Select(p => Faixa(Dias(p, hoje))).ToList();
                 return new FilaSemSenha(g.Key, g.First().ConvenioNome,
                     Faixas.Select(f => faixas.Count(x => x == f)).ToArray(), g.Count());
             })
-            .OrderByDescending(l => l.AcimaDoAlerta)
+            .OrderByDescending(l => l.Na(FaixaDeEspera.MaisDeTrinta))
+            .ThenByDescending(l => l.Na(FaixaDeEspera.OitoATrinta))
             .ThenByDescending(l => l.Total)
             .ThenBy(l => l.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
             .ToList();
+    }
 }
 
 /// <summary>Uma operadora na fila das guias sem senha: a contagem por faixa (na ordem de <see cref="EsperaDaGuia.Faixas"/>).</summary>

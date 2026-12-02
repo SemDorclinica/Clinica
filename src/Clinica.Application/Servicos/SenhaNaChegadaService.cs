@@ -140,7 +140,7 @@ public sealed class SenhaNaChegadaService
             $"Senha {limpa} guardada no horário de {ag.DataHora:dd/MM/yyyy HH:mm}: vira baixa quando a guia nascer", ct);
         await _repo.SalvarAsync(ct);
         return new(DesfechoSenhaNaChegada.Guardada, 0,
-            "Senha guardada. A baixa é dada sozinha quando o atendimento for concluído.");
+            "Senha guardada. Ela entra na guia quando o atendimento for concluído.");
     }
 
     /// <summary>

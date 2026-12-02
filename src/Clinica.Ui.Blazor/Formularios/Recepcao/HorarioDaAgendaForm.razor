@@ -69,13 +69,13 @@
                            nascida (guia na marcação) a baixa é agora; senão ela fica no horário e vira baixa
                            quando o atendimento for concluído. A regra mora no SenhaNaChegadaService. *@
                         <div class="gh-senha">
-                            <Campo Rotulo="Senha da guia (se o paciente trouxe)"
-                                   Dica="@(_senhaGuardada is { } sg ? $"Guardada: {sg}. Vira baixa quando a guia nascer. Em branco retira." : "Opcional. Vira baixa quando a guia nascer.")">
-                                <input class="campo" maxlength="60" autocomplete="off" spellcheck="false" value="@_senha"
+                            <Campo Rotulo="Senha da guia"
+                                   Dica="@(_senhaGuardada is { } sg ? $"Guardada: {sg}. Entra na guia quando ela for criada. Apague para retirar." : "Opcional. Entra na guia quando ela for criada.")">
+                                <input class="campo" maxlength="60" autocomplete="off" spellcheck="false" value="@_senha" placeholder="se o paciente trouxe"
                                        @oninput="e => _senha = e.Value?.ToString()" aria-label="Senha da guia" />
                             </Campo>
                             <button type="button" class="botao" disabled="@(!PodeRegistrarChegada || _ocupado || !SenhaMudou)" @onclick="GuardarSenhaAsync"
-                                    title="@(PodeRegistrarChegada ? "Guardar a senha neste horário" : "Seu acesso não permite registrar a chegada nem a senha.")"><Icone Nome="check" />Guardar senha</button>
+                                    title="@(PodeRegistrarChegada ? "Guardar a senha neste horário" : "Seu acesso não permite registrar a chegada nem a senha.")"><Icone Nome="check" />Guardar</button>
                         </div>
                     }
                     <div class="gh-acoes">

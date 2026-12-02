@@ -175,20 +175,19 @@ public sealed class PainelPendenciasFaturamentoTests
         };
 
     [Theory]
-    [InlineData(0, FaixaDeEspera.AteTres, "atendida hoje", null)]
-    [InlineData(3, FaixaDeEspera.AteTres, "há 3 dias", null)]
-    [InlineData(4, FaixaDeEspera.QuatroASete, "há 4 dias", "atencao")]
-    [InlineData(7, FaixaDeEspera.QuatroASete, "há 7 dias", "atencao")]
-    [InlineData(8, FaixaDeEspera.OitoATrinta, "há 8 dias", "perigo")]
-    [InlineData(30, FaixaDeEspera.OitoATrinta, "há 30 dias", "perigo")]
-    [InlineData(31, FaixaDeEspera.MaisDeTrinta, "há 31 dias", "perigo")]
-    public void A_espera_conta_do_atendimento_com_os_cortes_de_3_e_7_dias(int dias, FaixaDeEspera faixa, string texto, string? tom)
+    [InlineData(0, FaixaDeEspera.AteTres, "atendida hoje")]
+    [InlineData(3, FaixaDeEspera.AteTres, "há 3 dias")]
+    [InlineData(4, FaixaDeEspera.QuatroASete, "há 4 dias")]
+    [InlineData(7, FaixaDeEspera.QuatroASete, "há 7 dias")]
+    [InlineData(8, FaixaDeEspera.OitoATrinta, "há 8 dias")]
+    [InlineData(30, FaixaDeEspera.OitoATrinta, "há 30 dias")]
+    [InlineData(31, FaixaDeEspera.MaisDeTrinta, "há 31 dias")]
+    public void A_espera_conta_do_atendimento_com_os_cortes_de_3_e_7_dias(int dias, FaixaDeEspera faixa, string texto)
     {
         var p = Atendida(1, dias, "SULAMERICA");
         Assert.Equal(dias, EsperaDaGuia.Dias(p, Hoje));
         Assert.Equal(faixa, EsperaDaGuia.Faixa(dias));
         Assert.Equal(texto, EsperaDaGuia.Texto(dias));
-        Assert.Equal(tom, EsperaDaGuia.Tom(dias));
     }
 
     [Fact]
@@ -223,7 +222,7 @@ public sealed class PainelPendenciasFaturamentoTests
     }
 
     [Fact]
-    public void A_fila_por_operadora_conta_por_faixa_sobre_o_total_e_poe_a_mais_atrasada_primeiro()
+    public void A_fila_por_operadora_conta_por_faixa_poe_a_mais_urgente_primeiro_e_deixa_o_particular_fora()
     {
         List<PendenciaCodigo> todos =
         [
@@ -232,13 +231,17 @@ public sealed class PainelPendenciasFaturamentoTests
             Atendida(3, 5, "SULAMERICA"),
             Atendida(4, 12, "PORTO"),
             Atendida(5, -1, "PORTO"),
+            Atendida(6, 40, "AMIL"),
+            Atendida(7, 50, "Particular"),
         ];
-        var fila = EsperaDaGuia.Fila(todos, Hoje);
-        Assert.Equal(["PORTO", "SULAMERICA"], fila.Select(l => l.Chave));
-        Assert.Equal([0, 0, 1, 0], fila[0].PorFaixa);
-        Assert.Equal(2, fila[0].Total); // a sem data conta só no total
-        Assert.Equal([2, 1, 0, 0], fila[1].PorFaixa);
-        Assert.Equal(1, fila[0].AcimaDoAlerta);
+        var fila = EsperaDaGuia.Fila(todos, Hoje, geraGuia: c => c != "Particular");
+        // Mais de 30 primeiro (AMIL), depois 8 a 30 (PORTO), depois o total (SULAMERICA).
+        Assert.Equal(["AMIL", "PORTO", "SULAMERICA"], fila.Select(l => l.Chave));
+        Assert.Equal([0, 0, 1, 0], fila[1].PorFaixa);
+        Assert.Equal(2, fila[1].Total); // a sem data conta só no total
+        Assert.Equal([2, 1, 0, 0], fila[2].PorFaixa);
+        Assert.Equal(1, fila[1].AcimaDoAlerta);
         Assert.Empty(EsperaDaGuia.Fila([], Hoje));
+        Assert.Equal(["≤3", "4–7", "8–30", "30+"], EsperaDaGuia.Faixas.Select(EsperaDaGuia.RotuloCurto));
     }
 }
