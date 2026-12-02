@@ -19,7 +19,7 @@ public sealed record SessaoLancadaNoDia(int AtendimentoId, string Numero, string
 public sealed record HorarioParado(
     int AgendamentoId, int PacienteId, string Paciente, DateTime DataHora,
     bool Importado, string? Profissional, int DiasParado,
-    IReadOnlyList<SessaoLancadaNoDia> SessoesDoDia)
+    IReadOnlyList<SessaoLancadaNoDia> SessoesDoDia, int? ProfissionalId = null)
 {
     /// <summary>
     /// O paciente TEM sessão lançada naquele dia — quase sempre um encaixe criado por
@@ -156,7 +156,7 @@ public sealed class ConciliacaoAgendaService
                 Importado: a.ChaveImportacao is not null,
                 a.Profissional?.Rotulo,
                 DiasParado: hoje.DayNumber - dia.DayNumber,
-                sessoes);
+                sessoes, a.ProfissionalId);
         }).ToList();
 
         var orfaosLinhas = orfaos.Select(a => new HorarioOrfao(

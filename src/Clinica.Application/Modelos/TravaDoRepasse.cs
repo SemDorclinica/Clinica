@@ -43,6 +43,9 @@ public static class TravaDoRepasse
         => $"{char.ToUpper(Quantos(quantos)[0])}{Quantos(quantos)[1..]} deste profissional na competência {(quantos == 1 ? "está" : "estão")} sem desfecho. "
            + "O repasse só fecha depois do desfecho de cada um, ou com a liberação do Gerente.";
 
+    /// <summary>O link do aviso do fechamento, que abre a conferência só deste profissional.</summary>
+    public static string VerOsHorarios(int quantos) => quantos == 1 ? "Ver o horário" : $"Ver os {quantos} horários";
+
     /// <summary>A parte da linha do profissional na lista ("3 horários sem desfecho").</summary>
     public static string Quantos(int quantos) => quantos == 1 ? "1 horário" : $"{quantos} horários";
 

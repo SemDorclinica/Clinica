@@ -1,4 +1,5 @@
 using Bunit;
+using Clinica.Application.Formatacao;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -232,6 +233,35 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
 
         using var leitura = Db();
         leitura.Agendamentos.Single(a => a.Id == agendamentoId).Status.Should().Be(StatusAgendamento.Faltou);
+    }
+
+    [Fact]
+    public async Task Conferencia_do_profissional_mostra_os_mesmos_horarios_que_travam_o_repasse()
+    {
+        // Ontem: dentro da trava (ela olha até ontem), mas ainda na carência da conferência geral (2 dias).
+        var ontem = DateTime.Today.AddDays(-1).AddHours(9);
+        var competencia = new DateOnly(ontem.Year, ontem.Month, 1);
+        var dela = await AgendarAsync(await PacienteAsync("Paciente Dela", Convenio.UnimedIntercambio, null), ontem);
+        int outroProfissional;
+        using (var db = Db())
+        {
+            var outro = new Profissional { Nome = "Dr. Outro Teste" };
+            db.Profissionais.Add(outro);
+            db.SaveChanges();
+            outroProfissional = outro.Id;
+        }
+        using (var escopo = _ctx.Services.CreateScope())
+            await escopo.ServiceProvider.GetRequiredService<AgendaService>().AgendarAsync(
+                await PacienteAsync("Paciente do Outro", Convenio.UnimedIntercambio, null), ontem,
+                ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: outroProfissional);
+
+        var form = _ctx.RenderComponent<ConciliacaoAgendaForm>(p => p
+            .Add(x => x.Filtro, new FiltroDaConferencia(_profissionalId, "Dra. Ana Teste", competencia)));
+
+        form.WaitForAssertion(() => form.Markup.Should().Contain("Paciente Dela"), Prazo);
+        form.Markup.Should().NotContain("Paciente do Outro", "só os horários do profissional do repasse");
+        form.Markup.Should().Contain($"Horários de Dra. Ana Teste sem desfecho em {competencia:MM/yyyy}");
+        form.Markup.Should().Contain("data-outro-desfecho=\"" + dela + "\"", "o menu se ancora no botão da linha");
     }
 
     // ==================== cenário ====================

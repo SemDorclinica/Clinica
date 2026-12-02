@@ -140,8 +140,8 @@
 
                 @* ============ Quando ============ *@
                 <div class="campos tres">
-                    <Campo Rotulo="Data">
-                        <input id="agf-data" type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="TrocarData" />
+                    <Campo Rotulo="Data" Erro="@_erroData">
+                        <input id="agf-data" @ref="_campoData" type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="TrocarData" />
                     </Campo>
                     <Campo Rotulo="Hora">
                         <input id="agf-hora" class="campo" maxlength="5" inputmode="numeric" placeholder="HH:mm"
@@ -330,6 +330,8 @@
     private bool _carregando = true, _salvando, _horarioCarregado, _pacienteTravado, _encaixe, _chaveGuiaNoAgendamento;
     private string? _falha, _mensagem, _observacoes, _avisoJaLancado;
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    private ElementReference _campoData;
+    private string? _erroData;
     private string _hora = "09:00", _duracao = string.Empty;
 
     private Paciente? _paciente;
@@ -666,6 +668,7 @@
     {
         if (!DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d)) return;
         _data = d;
+        _erroData = null;
         Disparar(ConferirConflitosAsync);
         Disparar(ConferirJaLancadoAsync);
         Disparar(ConferirElegibilidadeAsync);
@@ -675,6 +678,7 @@
     private void TrocarHora(string? hora)
     {
         _hora = hora ?? string.Empty;
+        _erroData = null;
         Disparar(ConferirConflitosAsync);
     }
 
@@ -876,11 +880,20 @@
             temPaciente: _paciente is not null, temModalidade: _modalidade is not null, ehConsulta: EhConsulta,
             temEspecialidade: _especialidade is not null, data: _data, hora: _hora, duracao: _duracao,
             edicao: Edicao, encaixe: _encaixe, temProfissional: _profissional is not null);
-        recusa ??= RemarcacaoDe is { } era && AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var novo)
-            ? ConciliacaoAgendaNaTela.RecusaDaRemarcacao(era, novo) : null;
+        var mesmaData = recusa is null && RemarcacaoDe is { } era && AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var novo)
+            && ConciliacaoAgendaNaTela.RecusaDaRemarcacao(era, novo) is not null;
+        if (mesmaData) recusa = ConciliacaoAgendaNaTela.RecusaDaRemarcacao(RemarcacaoDe!.Value, RemarcacaoDe.Value);
         if (recusa is not null)
         {
             _mensagem = recusa;
+            // A recusa da mesma data aparece embaixo: o foco vai para a Data, que rola para a vista (QA do Design, dez/2026).
+            if (mesmaData)
+            {
+                // Repetida sob a Data: o aviso de baixo fica fora da vista quando o foco rola até o campo.
+                _erroData = recusa;
+                try { await _campoData.FocusAsync(); }
+                catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or InvalidOperationException) { }
+            }
             return;
         }
         var paciente = _paciente!;

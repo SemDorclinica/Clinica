@@ -47,6 +47,14 @@ table.lista tr.repasse-bloqueado td{color:var(--texto-secundario)}
 .repasse-conferente{font-weight:500}
 .repasse-fechamentos .botoes-linha{justify-content:flex-end;flex-wrap:nowrap}
 .repasse-fechar-pares{margin-bottom:var(--space-4)}
+/* Celular (QA do Design, dez/2026): abaixo de ~480 px o rótulo vai em cima e o valor embaixo, à esquerda —
+   lado a lado, o nome do profissional quebrava em cinco linhas espremidas à direita. */
+@media (max-width:480px){
+  .pares.repasse-fechar-pares{grid-template-columns:minmax(0,1fr);row-gap:0}
+  .pares.repasse-fechar-pares dd{text-align:left;margin-bottom:var(--space-2)}
+}
+/* "Ver os N horários" (dez/2026): a linha logo abaixo do aviso da trava, que abre a conferência do profissional. */
+.repasse-ver-horarios{margin:var(--space-2) 0 var(--space-3)}
 /* ===== Repasse médico — a tabela de regras (nov/2026) ===== */
 .tabela-repasse .tabrep-faixa{margin-bottom:var(--space-4)}
 .tabrep-sem-regra{margin-bottom:var(--space-4)}

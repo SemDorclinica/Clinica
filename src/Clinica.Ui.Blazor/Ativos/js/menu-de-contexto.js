@@ -1,6 +1,6 @@
 // O MENU DE CONTEXTO (o botão direito, out/2026 — componente MenuDeContexto): o que o Blazor não alcança sozinho.
 //
-// 1) A posição: o menu nasce no ponto do clique e, se passar da borda da janela, é puxado para dentro (para a
+// 1) A posição: o menu nasce no ponto do clique (ou, com âncora, sob o botão, alinhado à direita dele) e, se passar da borda da janela, é puxado para dentro (para a
 //    esquerda e para cima) — perto da borda direita ou de baixo ele abriria cortado. Medir o menu só dá depois
 //    de desenhado, então é aqui, não no C#.
 // 2) O foco: o primeiro item habilitado recebe o foco, e as setas, Home e End andam entre os habilitados (o Enter
@@ -9,9 +9,16 @@
 
 const MARGEM = 8;
 
-export function posicionar(menu, x, y) {
+export function posicionar(menu, x, y, ancora) {
     if (!menu) return;
     const largura = menu.offsetWidth, altura = menu.offsetHeight;
+    // Menu de BOTÃO (dez/2026, "Outro desfecho ▾"): a borda direita do menu alinha com a do botão, logo abaixo dele.
+    const alvo = ancora ? document.querySelector(ancora) : null;
+    if (alvo) {
+        const r = alvo.getBoundingClientRect();
+        x = r.right - largura;
+        y = r.bottom + 4;
+    }
     const esquerda = Math.max(MARGEM, Math.min(x, window.innerWidth - largura - MARGEM));
     const topo = Math.max(MARGEM, Math.min(y, window.innerHeight - altura - MARGEM));
     menu.style.left = esquerda + 'px';

@@ -157,7 +157,11 @@
                                         <Icone Nome="@(aberto ? "abaixo" : "direita")" />
                                         <span class="principal">@p.Profissional</span>
                                     </button>
-                                    <span class="secundario">@(p.Registro is { } r ? $"{r} · " : "")@RepasseNaTela.Detalhe(p)</span>
+                                    <span class="secundario">@(p.Registro is { } r ? $"{r} · " : "")@RepasseNaTela.Detalhe(p, comDesfecho: false)@if (p.TravadoPorDesfecho)
+                                        {
+                                            @(" · ")<button type="button" class="link" title="Abre a conferência da agenda só com estes horários"
+                                                    @onclick="() => Conferir(p)">@($"{TravaDoRepasse.Quantos(p.HorariosSemDesfecho)} sem desfecho")</button>
+                                        }</span>
                                 </td>
                                 <td class="direita numero">@p.QuantidadeAFechar</td>
                                 <td class="direita numero"><span class="repasse-valor">@Formato.Dinheiro(p.ValorAFechar)</span></td>
@@ -262,7 +266,12 @@
 
 @if (_fechando is { } previa)
 {
-    <FecharRepasseForm Previa="previa" Competencia="_competencia" AoFechar="() => _fechando = null" AoConcluir="FechouAsync" />
+    <FecharRepasseForm Previa="previa" Competencia="_competencia" AoFechar="() => _fechando = null" AoConcluir="FechouAsync"
+                       AoVerHorarios="() => { _fechando = null; Conferir(previa); }" />
+}
+@if (_conferindo is { } filtro)
+{
+    <ConciliacaoAgendaForm Filtro="filtro" AoAlterou="() => _conferiuAlgo = true" AoFechar="FechouConferenciaAsync" />
 }
 @if (_pagando is { } pagando)
 {
@@ -408,6 +417,8 @@
     private bool _marcoLido, _editandoMarco, _gravandoMarco;
 
     private PreviaRepasseProfissional? _fechando;
+    private FiltroDaConferencia? _conferindo;
+    private bool _conferiuAlgo;
     private RepasseFechamento? _pagando;
     private ItemRepasseElegivel? _regraNova;
     private bool _relatorioAberto;
@@ -537,6 +548,19 @@
     {
         if (!Exigir(Permissao.EditarFinanceiro, "fechar repasses")) return;
         _fechando = p;
+    }
+
+    /// <summary>"N horários sem desfecho": a conferência da agenda só com os horários que travam este repasse.</summary>
+    private void Conferir(PreviaRepasseProfissional p)
+    {
+        _conferiuAlgo = false;
+        _conferindo = new FiltroDaConferencia(p.ProfissionalId, p.Profissional, _competencia);
+    }
+
+    private async Task FechouConferenciaAsync()
+    {
+        _conferindo = null;
+        if (_conferiuAlgo) await CarregarAsync();
     }
 
     private async Task FechouAsync(RepasseFechamento f)

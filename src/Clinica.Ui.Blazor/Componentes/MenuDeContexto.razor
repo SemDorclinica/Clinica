@@ -41,6 +41,12 @@
     /// <summary>O nome do menu para o leitor de tela ("Ações da conversa").</summary>
     [Parameter] public string Rotulo { get; set; } = "Ações";
 
+    /// <summary>
+    /// Seletor CSS do botão que abriu o menu (menu de botão, não de clique direito): o menu nasce logo abaixo dele, com a
+    /// borda direita alinhada à do botão. Nulo = no ponto do clique.
+    /// </summary>
+    [Parameter] public string? Ancora { get; set; }
+
     [Parameter] public EventCallback<TAcao> AoEscolher { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
@@ -58,7 +64,7 @@
         try
         {
             _js ??= await JS.InvokeAsync<IJSObjectReference>("import", Modulo);
-            await _js.InvokeVoidAsync("posicionar", _menu, X, Y);
+            await _js.InvokeVoidAsync("posicionar", _menu, X, Y, Ancora);
         }
         catch (JSException) { }
         catch (JSDisconnectedException) { }

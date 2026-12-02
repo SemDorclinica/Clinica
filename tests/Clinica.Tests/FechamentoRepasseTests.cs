@@ -769,6 +769,7 @@ public class FechamentoRepasseTests : IDisposable
         previa.HorariosSemDesfecho.Should().Be(1);
         RepasseNaTela.Situacao(previa).Texto.Should().Be("Horários sem desfecho");
         RepasseNaTela.Detalhe(previa).Should().Contain("1 horário sem desfecho");
+        RepasseNaTela.Detalhe(previa, comDesfecho: false).Should().NotContain("sem desfecho", "a tela desenha o link à parte");
 
         using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Financeiro)))
         {

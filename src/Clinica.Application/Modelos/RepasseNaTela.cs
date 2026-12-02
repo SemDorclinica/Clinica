@@ -158,7 +158,8 @@ public static class RepasseNaTela
     }
 
     /// <summary>A linha secundária do profissional na lista ("12 guias · 2 bloqueadas · 3 aguardando").</summary>
-    public static string Detalhe(PreviaRepasseProfissional p)
+    /// <param name="comDesfecho">Falso quando a tela desenha o "N horários sem desfecho" à parte, como link.</param>
+    public static string Detalhe(PreviaRepasseProfissional p, bool comDesfecho = true)
     {
         var partes = new List<string> { Plural(p.QuantidadeAFechar, "guia a fechar", "guias a fechar") };
         var bloqueados = p.Bloqueados.Count();
@@ -167,7 +168,7 @@ public static class RepasseNaTela
         if (estornos > 0) partes.Add(Plural(estornos, "estorno", "estornos"));
         if (p.Aguardando.Count > 0) partes.Add($"{p.Aguardando.Count} aguardando o convênio");
         if (p.JaFechados.Count > 0) partes.Add(Plural(p.JaFechados.Count, "fechamento já feito", "fechamentos já feitos"));
-        if (p.TravadoPorDesfecho) partes.Add($"{TravaDoRepasse.Quantos(p.HorariosSemDesfecho)} sem desfecho");
+        if (comDesfecho && p.TravadoPorDesfecho) partes.Add($"{TravaDoRepasse.Quantos(p.HorariosSemDesfecho)} sem desfecho");
         return string.Join(" · ", partes);
     }
 
