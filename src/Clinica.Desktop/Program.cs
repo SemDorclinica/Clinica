@@ -17,8 +17,10 @@ public static class Program
     public static void Main(string[] args)
     {
         // Processa hooks do Velopack (primeira instalação, update, desinstalação).
-        // Em execução normal, retorna e o app segue.
-        VelopackApp.Build().Run();
+        // Em execução normal, retorna e o app segue. Sem a instalação automática na partida
+        // (dez/2026): ela reaplicaria a cada abertura o pacote já baixado e reiniciaria o app —
+        // o laço de atualização. Quem instala é o UpdateService, só ao fechar e com a trava.
+        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
         FixarCulturaBrasileira();
 

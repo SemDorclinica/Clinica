@@ -50,11 +50,9 @@ public partial class App : System.Windows.Application
         // Evita que o app se encerre ao fechar a janela de setup antes da janela principal abrir.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // Atualização NA ABERTURA: havendo versão nova, baixa e reinicia já atualizado
-        // (antes mesmo da conexão com o banco). Limite de 30s para nunca travar a
-        // abertura com rede lenta — nesse caso o ciclo periódico assume depois.
-        if (await UpdateService.AtualizarNaAberturaAsync(TimeSpan.FromSeconds(30)))
-            return; // o Velopack encerra este processo e reabre o app atualizado
+        // Atualização (dez/2026): nada na abertura espera rede nem reinicia. A checagem em segundo
+        // plano (VerificarAtualizacaoAsync, logo depois da janela principal e a cada 2h) baixa e
+        // agenda a instalação para quando o app fechar.
 
         // Loop: obter conexão (1º acesso ou salva) → conectar/migrar. Se falhar, oferecer reconfigurar.
         var forcarSetup = false;
@@ -203,13 +201,13 @@ public partial class App : System.Windows.Application
 
         // Ciclo periódico (2h): pega versões publicadas DURANTE o expediente, com o app
         // aberto. Baixa em segundo plano, faz aparecer o botão "Atualizar" e aplica ao
-        // fechar — na próxima abertura o fluxo acima já reabre atualizado.
+        // fechar — a próxima abertura já entra atualizada.
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(2) };
         _updateTimer.Tick += async (_, _) => await VerificarAtualizacaoAsync();
         _updateTimer.Start();
 
-        // Checagem inicial: se a atualização da abertura não pegou (rede lenta) ou já há
-        // uma versão pronta, o botão "Atualizar" aparece logo, sem esperar o 1º ciclo de 2h.
+        // Checagem inicial: a da abertura. Havendo versão nova, ela baixa, agenda para o
+        // fechamento e faz o botão "Atualizar" aparecer, sem esperar o 1º ciclo de 2h.
         await VerificarAtualizacaoAsync();
     }
 
