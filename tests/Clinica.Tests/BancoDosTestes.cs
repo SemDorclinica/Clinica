@@ -73,7 +73,7 @@ public static class BancoDosTestes
     public static DbContextOptionsBuilder UseSqlite(this DbContextOptionsBuilder builder, SqliteConnection conexao)
     {
         if (CadeiaAdmin is null)
-            return SqliteDbContextOptionsBuilderExtensions.UseSqlite(builder, conexao);
+            return ConexaoSqliteDoTeste.Usar(SqliteDbContextOptionsBuilderExtensions.UseSqlite(builder, conexao));
         return builder.UseNpgsql(ComBanco(BancoDe(conexao)));
     }
 
@@ -81,7 +81,7 @@ public static class BancoDosTestes
         this DbContextOptionsBuilder<ClinicaDbContext> builder, SqliteConnection conexao)
     {
         if (CadeiaAdmin is null)
-            return SqliteDbContextOptionsBuilderExtensions.UseSqlite(builder, conexao);
+            return ConexaoSqliteDoTeste.Usar(SqliteDbContextOptionsBuilderExtensions.UseSqlite(builder, conexao));
         return builder.UseNpgsql(ComBanco(BancoDe(conexao)));
     }
 

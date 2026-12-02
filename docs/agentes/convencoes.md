@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (215 tópicos, na ordem do arquivo)
+## Índice (216 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -224,6 +224,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Tela Blazor no CELULAR: abaixo de 640 px, número em uma coluna, tabela vira cartão, filtro na largura toda
 - A foto da prévia (`/tela/X`) não prova que a tela está no MENU: confira a composição com `OrganizacaoNavegacao`
 - Componente filho que avisa o pai só quando MUDA prende o pai quando o filho nasce de novo (a trava do Marcar horário, nov/2026)
+- SQLite dos testes: o EF re-registra as funções na conexão compartilhada a cada contexto (o erro 5 "user-function"/"database is locked")
 ---
 
 
@@ -5391,3 +5392,15 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
      PRIMEIRA pendência no rótulo e o clique leva até o campo (`AtendimentoDoBalcaoNaTela.OQueFalta`,
      com teste da ordem). Diálogo que aplica a resposta e pede "confirme de novo" parece, para quem
      usa, que o sistema não marcou. Teste: `MarcarHorarioOQueFaltaTests` (a box falha no código antigo).
+
+- **SQLite dos testes: o EF re-registra as funções na conexão compartilhada a cada contexto (o erro 5 "user-function"/"database is locked")** (dez/2026). `BaixaQueEnviaBlazorTests` e `TelasBlazorAbremTests/AcessosDaClinica` reprovavam ao acaso
+  no CI com `SQLite Error 5: 'unable to delete/modify user-function due to active statements'` (ou
+  `'database is locked'`, o mesmo código 5) — seis commits "CI: nova rodada" só por isso. Causa: todo
+  `DbContext` do teste usa a MESMA `SqliteConnection` em memória, e o construtor do `SqliteRelationalConnection`
+  do EF chama `CreateFunction` (`regexp`, `ef_add`, `ef_mod`…) nela a cada contexto novo; o SQLite recusa
+  SUBSTITUIR função com um comando ativo na conexão. Na tela Blazor, um contexto nasce (o do teste
+  conferindo o banco, ou uma leitura em segundo plano) enquanto outro ainda lê — quem ganha a corrida decide.
+  Conserto na infraestrutura: `BancoDosTestes.UseSqlite` troca a conexão do provedor por
+  `ConexaoSqliteDoTeste`, que registra as funções UMA vez por conexão (o primeiro contexto, sem comando
+  ativo) e não toca mais nela. `ConexaoSqliteDoTesteTests` faz a corrida de propósito: com o EF puro dá o
+  erro 5; com a troca, passa. Não "trate" `database is locked` como "ainda não" em teste novo: era isto.
