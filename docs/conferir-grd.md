@@ -4,9 +4,27 @@ A operadora devolve a GRD (Amil em CSV, SulAmérica em PDF) com as guias que ela
 Às vezes a sessão aconteceu (há evolução, horário ou execução no portal), mas ninguém lançou o
 atendimento — então a guia não existe no sistema e a GRD aparece "cobrada sem atendimento".
 
-Esta parcela entrega a **regularização** dessas guias, sem escrever por fora do motor de regras.
-A tela "Conferir GRD" (importar, cruzar, grupos e ações em lote) vem no PR seguinte, com a tabela
-das GRDs importadas (migration — por isso separada: ela exige release dos apps antes de o portal subir).
+A **regularização** dessas guias (sem escrever por fora do motor de regras) veio primeiro, sem
+migration. A tela **Conferir GRD** (importar, cruzar, grupos e ações) vem com a tabela das GRDs
+importadas — migration, por isso separada: ela exige release dos apps antes de o portal subir.
+
+## A tela (Faturamento → Conferir GRD; também no Gerente)
+
+1. **Importar GRD…** lê o arquivo SEM gravar (lote, fechamento, guias, total, convênio sugerido) e
+   pede a confirmação do convênio. O mesmo arquivo de novo só abre a conferência dele.
+2. A conferência é refeita a cada abertura contra o sistema de agora, em seções com quantidade e valor:
+   **Prontas para baixa**, **Cobradas sem atendimento**, **Cobradas 2 vezes**, **Convênio da ficha
+   diferente**, **Pedem conferência** (baixada com outra senha, dois atendimentos no dia, não faturável,
+   estornado), **Atendidas e não cobradas** e **OK** (fechada).
+3. Ações — nada é baixado sem clique, e duvidosa não tem botão:
+   - **Dar baixa nas prontas (N)**, com confirmação: uma a uma por `DarBaixaAsync`; a que a crítica
+     recusar volta com o nome e não impede as outras. Pede `BaixarGuia`.
+   - **Corrigir senha**, por linha, com confirmação: `CorrigirNumeroGuiaAsync`, com a trilha "de → para".
+     Pede `BaixarGuia` e `EstornarBaixa`.
+   - **Lançar e dar baixa**, por linha sem atendimento com paciente identificado: formulário com a
+     modalidade, a especialidade (consulta) e a prova (a do sistema, ou "confirmei no portal"), e a
+     prévia das guias que a regra gera. Grava pela regularização abaixo e liga a guia da GRD ao código.
+     Pede `LancarAtendimento` e `BaixarGuia`.
 
 ## Regra
 
@@ -98,5 +116,12 @@ rodar de novo não muda nada. Testes: `CorrecaoLancadosGrdTests`.
   `RegularizacaoGrdTests`; o atendimento nasce no `MontarAsync` (sem segundo motor), a baixa no
   `DarBaixaAsync`. Quando a evolução sem atendimento ganhar o núcleo único da agenda (PR do Raio-X),
   a regularização passa a chamá-lo.
-- 🤝 **CX** — sem migration: sobe com o portal, sem release dos apps. Recebível conferido sem SQL à mão e
-  com trilha (quem, prova, horário e evoluções ligados, convênio definido).
+- 🤝 **CX** — a regularização não tem migration (sobe com o portal); a tela tem (`ConferenciaDeGrd`,
+  aditiva: duas tabelas novas) e pede release dos apps antes. Recebível conferido sem SQL à mão e com
+  trilha (quem, prova, horário e evoluções ligados, convênio definido, senha corrigida de → para).
+- 🧑‍💻 **UX da tela** — uma tela responde "o que a operadora pagou e o sistema não tem?": os grupos têm o
+  nome do pedido do dono, o valor de cada um e a ação na própria linha; o que pede decisão humana não tem
+  botão. Fotografada em 1024 e 1366 (tela e formulário).
+- 🛠️ **DX da tela** — a regra mora em `ConciliacaoGrd` e `ConferenciaGrdNaTela` (Application, com teste);
+  a tela chama `IConferenciaGrdService`; semente `tools/PreviaBlazor/Sementes/ConferirGrd.cs` (fictícia)
+  vale para a prévia e para o `TelasBlazorAbremTests`.

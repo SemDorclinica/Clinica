@@ -135,6 +135,7 @@ public static class DependencyInjection
         // Conferir GRD (dez/2026): o leitor de PDF é sem estado; o serviço segue o escopo da tela.
         services.AddSingleton<Clinica.Application.Grd.IExtratorTextoPdf, ExtratorTextoPdf>();
         services.AddScoped<ConferenciaGrdService>();
+        services.AddScoped<Clinica.Application.Grd.IConferenciaGrdService>(sp => sp.GetRequiredService<ConferenciaGrdService>());
         services.AddScoped<RegularizacaoGrdService>();
         services.AddScoped<CorrecaoLancadosGrdService>();
         services.AddScoped<CustoTransacaoService>();

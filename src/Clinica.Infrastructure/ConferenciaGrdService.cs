@@ -1,3 +1,4 @@
+using Clinica.Application.Abstracoes;
 using Clinica.Application.Grd;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
@@ -7,19 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Clinica.Infrastructure;
 
-/// <summary>O arquivo lido, antes de importar: o que a tela mostra para a pessoa confirmar o convênio.</summary>
-public sealed record GrdPrevista(string Formato, string Descricao, string NomeArquivo, string? Lote, DateOnly? DataFechamento,
-    decimal ValorTotal, int Guias, string? ConvenioSugerido, int? JaImportadaId, string? JaImportadaQuando);
-
-/// <summary>Uma GRD já importada, para a lista.</summary>
-public sealed record GrdResumo(int Id, string Convenio, string NomeArquivo, string? Lote, DateOnly? DataFechamento,
-    decimal ValorTotal, int Guias, DateTime ImportadaEm, string ImportadaPor);
-
-/// <summary>A GRD com a conferência feita agora.</summary>
-public sealed record GrdConferida(GrdResumo Grd, ConferenciaGrd Conferencia);
-
-public sealed record ResultadoBaixasGrd(int Baixadas, IReadOnlyList<string> Falhas);
-
 /// <summary>
 /// "Conferir GRD" (dez/2026, pedido do dono): importa a GRD que a operadora devolveu, confere
 /// contra o sistema (<see cref="ConciliacaoGrd"/>, a regra pura) e dá as baixas prontas — sempre
@@ -27,7 +15,8 @@ public sealed record ResultadoBaixasGrd(int Baixadas, IReadOnlyList<string> Falh
 /// número e a trilha). A conferência é refeita a cada abertura: o que foi resolvido noutra tela
 /// aparece resolvido. Nada é baixado sem o clique; o que é duvidoso só lista.
 /// </summary>
-public sealed class ConferenciaGrdService(ClinicaDbContext db, FaturamentoService faturamento, IExtratorTextoPdf pdf)
+public sealed class ConferenciaGrdService(ClinicaDbContext db, IClinicaRepositorio repo, FaturamentoService faturamento, IExtratorTextoPdf pdf,
+    RegularizacaoGrdService regularizacao) : IConferenciaGrdService
 {
     /// <summary>Lê o arquivo sem gravar nada: o formato, o lote, o total e o convênio sugerido.</summary>
     public async Task<GrdPrevista> PreverAsync(string nomeArquivo, byte[] conteudo, CancellationToken ct = default)
@@ -35,7 +24,8 @@ public sealed class ConferenciaGrdService(ClinicaDbContext db, FaturamentoServic
         var (leitor, grd) = LeitoresDeGrd.Ler(nomeArquivo, conteudo, pdf);
         var ja = await db.GrdsImportadas.AsNoTracking().Where(g => g.HashArquivo == grd.HashArquivo)
             .Select(g => new { g.Id, g.ImportadaEm, g.ImportadaPor }).FirstOrDefaultAsync(ct);
-        var convenios = await db.Convenios.AsNoTracking().Where(c => c.Ativo).Select(c => new { c.Codigo, c.Nome }).ToListAsync(ct);
+        // O catálogo completo: os embutidos (Amil…) existem mesmo sem linha na tabela.
+        var convenios = (await new ConvenioCatalogoService(repo).ListarAsync(ct)).Where(c => c.Ativo && c.Codigo != ConvenioCadastro.CodigoADefinir).ToList();
         var sugerido = convenios.FirstOrDefault(c => LeitoresDeGrd.Normalizar(c.Nome).Replace(" ", "")
             .Contains(leitor.ConvenioSugerido, StringComparison.Ordinal))?.Codigo;
         return new GrdPrevista(leitor.Formato, leitor.Descricao, grd.NomeArquivo, grd.Lote, grd.DataFechamento, grd.ValorTotal,
@@ -50,7 +40,8 @@ public sealed class ConferenciaGrdService(ClinicaDbContext db, FaturamentoServic
     {
         if (string.IsNullOrWhiteSpace(operador))
             throw new InvalidOperationException("A importação da GRD leva quem importou: faça login antes.");
-        if (string.IsNullOrWhiteSpace(convenioCodigo) || !await db.Convenios.AnyAsync(c => c.Codigo == convenioCodigo, ct))
+        if (string.IsNullOrWhiteSpace(convenioCodigo) || convenioCodigo == ConvenioCadastro.CodigoADefinir
+            || !(await new ConvenioCatalogoService(repo).ListarAsync(ct)).Any(c => c.Codigo == convenioCodigo))
             throw new InvalidOperationException("Escolha o convênio desta GRD.");
         var (_, grd) = LeitoresDeGrd.Ler(nomeArquivo, conteudo, pdf);
         if (await db.GrdsImportadas.Where(g => g.HashArquivo == grd.HashArquivo).Select(g => (int?)g.Id).FirstOrDefaultAsync(ct) is { } id)
@@ -85,7 +76,73 @@ public sealed class ConferenciaGrdService(ClinicaDbContext db, FaturamentoServic
     {
         var grd = await db.GrdsImportadas.AsNoTracking().Include(g => g.Guias).SingleOrDefaultAsync(g => g.Id == grdId, ct)
             ?? throw new InvalidOperationException("Esta GRD não existe mais.");
-        return new GrdConferida(Resumo(grd), ConciliacaoGrd.Conferir(grd, await DadosAsync(grd, ct)));
+        var conferencia = ConciliacaoGrd.Conferir(grd, await DadosAsync(grd, ct));
+        return new GrdConferida(Resumo(grd), conferencia, await ProvasAsync(conferencia, ct));
+    }
+
+    /// <summary>
+    /// A prova de cada guia "cobrada sem atendimento" que pode ser lançada: evolução do dia (não cancelada,
+    /// sem atendimento) ou horário do dia nem cancelado nem falta. Sem prova no sistema, a tela ainda deixa
+    /// lançar declarando a execução no portal — a regularização confere de novo na hora de gravar.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, ProvaNoSistema>> ProvasAsync(ConferenciaGrd c, CancellationToken ct)
+    {
+        var linhas = c.Linhas.Where(ConferenciaGrdNaTela.PodeLancar).ToList();
+        if (linhas.Count == 0) return new Dictionary<int, ProvaNoSistema>();
+        var ids = linhas.Select(l => l.PacienteId!.Value).Distinct().ToList();
+        var (de, ate) = (linhas.Min(l => l.Data), linhas.Max(l => l.Data));
+        var evolucoes = await db.Evolucoes.AsNoTracking()
+            .Where(e => ids.Contains(e.PacienteId) && e.Data >= de && e.Data <= ate && e.CanceladaEm == null && e.AtendimentoId == null)
+            .Select(e => new { e.Id, e.PacienteId, e.Data }).ToListAsync(ct);
+        var (inicio, fim) = (de.ToDateTime(TimeOnly.MinValue), ate.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var agenda = (await db.Agendamentos.AsNoTracking()
+                .Where(a => ids.Contains(a.PacienteId) && a.DataHora >= inicio && a.DataHora < fim
+                            && a.Status != StatusAgendamento.Cancelado && a.Status != StatusAgendamento.Faltou)
+                .Select(a => new { a.PacienteId, a.DataHora }).ToListAsync(ct))
+            .Select(a => (a.PacienteId, Data: DateOnly.FromDateTime(a.DataHora), a.DataHora)).ToList();
+        var provas = new Dictionary<int, ProvaNoSistema>();
+        foreach (var l in linhas)
+        {
+            if (evolucoes.FirstOrDefault(e => e.PacienteId == l.PacienteId && e.Data == l.Data) is { } e)
+                provas[l.Guia!.Id] = new ProvaNoSistema(ProvaGrd.Evolucao, $"Evolução #{e.Id} do dia");
+            else if (agenda.Where(a => a.PacienteId == l.PacienteId && a.Data == l.Data).Select(a => (DateTime?)a.DataHora).FirstOrDefault() is { } h)
+                provas[l.Guia!.Id] = new ProvaNoSistema(ProvaGrd.Agenda, $"Horário das {h:HH:mm} no dia");
+        }
+        return provas;
+    }
+
+    /// <summary>O pedido de regularização de UMA guia da GRD (a modalidade e a prova vêm da pessoa).</summary>
+    private async Task<(GrdImportada Grd, PedidoRegularizacaoGrd Pedido)> PedidoAsync(int grdId, int guiaDaGrdId, string modalidade,
+        string? especialidade, ProvaGrd prova, CancellationToken ct)
+    {
+        var (grd, conferencia) = await RefazerAsync(grdId, ct);
+        var linha = conferencia.Linhas.FirstOrDefault(l => l.Guia?.Id == guiaDaGrdId && ConferenciaGrdNaTela.PodeLancar(l))
+            ?? throw new InvalidOperationException("Esta guia não está mais como cobrada sem atendimento. Atualize a conferência.");
+        return (grd, new PedidoRegularizacaoGrd(0, grd.ConvenioCodigo, linha.PacienteId!.Value, linha.Data, modalidade, especialidade,
+            linha.Guia!.NumeroParaBaixa, prova));
+    }
+
+    /// <summary>O que "Lançar e dar baixa" faria com a guia — sem gravar.</summary>
+    public async Task<AnaliseRegularizacaoGrd> PreverLancamentoAsync(int grdId, int guiaDaGrdId, string modalidade, string? especialidade,
+        ProvaGrd prova, CancellationToken ct = default)
+        => await regularizacao.AnalisarAsync((await PedidoAsync(grdId, guiaDaGrdId, modalidade, especialidade, prova, ct)).Pedido, ct);
+
+    /// <summary>
+    /// "Lançar atendimento e dar baixa" (dez/2026): a regularização (motor de regras + baixa, uma transação) e,
+    /// na MESMA transação, o vínculo da guia da GRD com o código baixado.
+    /// </summary>
+    public async Task<ResultadoRegularizacaoGrd> LancarEDarBaixaAsync(int grdId, int guiaDaGrdId, string modalidade, string? especialidade,
+        ProvaGrd prova, string? operador, DateOnly dataBaixa, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(operador))
+            throw new InvalidOperationException("O lançamento leva quem lançou: faça login antes.");
+        var (_, pedido) = await PedidoAsync(grdId, guiaDaGrdId, modalidade, especialidade, prova, ct);
+        return await regularizacao.AplicarAsync(pedido, operador.Trim(), dataBaixa,
+            async (r, c) =>
+            {
+                if (r.CodigoId is { } id)
+                    await db.GuiasDaGrd.Where(g => g.Id == guiaDaGrdId).ExecuteUpdateAsync(x => x.SetProperty(g => g.CodigoId, id), c);
+            }, ct);
     }
 
     /// <summary>

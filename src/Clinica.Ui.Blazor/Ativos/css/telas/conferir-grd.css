@@ -1,0 +1,46 @@
+/* conferir-grd: estilo só da tela "Conferir GRD" e dos formulários dela (tokens apenas). */
+
+.conferir-grd .grd-escolha{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-4)}
+.conferir-grd .grd-escolha label{font-weight:600;color:var(--texto-secundario)}
+.conferir-grd .grd-escolha select{max-width:620px;flex:1}
+
+/* Cada seção é um cartão que abre e fecha; o OK nasce fechado. */
+.conferir-grd .grd-secao + .grd-secao{margin-top:var(--space-4)}
+.conferir-grd .grd-secao > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);
+  padding:var(--space-4) var(--space-6);margin-bottom:0}
+.conferir-grd .grd-secao > summary::-webkit-details-marker{display:none}
+.conferir-grd .grd-secao > summary h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2)}
+.conferir-grd .grd-secao > summary p{line-height:1.45;max-width:760px}
+.conferir-grd .grd-secao[open] > summary{border-bottom:1px solid var(--cinza-100)}
+.conferir-grd .grd-contagem{font-size:var(--text-table-size);font-weight:600;color:var(--texto-secundario)}
+.conferir-grd .grd-secao.tom-perigo > summary h2{color:var(--erro)}
+.conferir-grd .grd-secao.tom-aviso > summary h2{color:var(--aviso-texto)}
+.conferir-grd .grd-secao.tom-sucesso > summary h2{color:var(--sucesso)}
+.conferir-grd .grd-secao > summary .botao{flex:none}
+
+.conferir-grd .grd-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.conferir-grd .grd-situacao .selo{margin-left:0;white-space:nowrap}
+.conferir-grd td .botao{white-space:nowrap}
+.conferir-grd .grd-prova-linha{display:inline-flex;align-items:center;gap:4px;margin-top:4px;color:var(--sucesso)}
+.conferir-grd .grd-obs{display:block;margin-top:2px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Formulários */
+.grd-resumo-arquivo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3);margin:0 0 var(--space-4)}
+.grd-resumo-arquivo div{padding:var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-control)}
+.grd-resumo-arquivo dt{font-size:var(--text-table-size);color:var(--texto-secundario)}
+.grd-resumo-arquivo dd{margin:2px 0 0;font-weight:700}
+.grd-form-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.grd-provas{margin:var(--space-4) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--borda);border-radius:var(--radius-control)}
+.grd-provas legend{padding:0 var(--space-1);font-weight:600}
+.grd-prova{display:flex;align-items:flex-start;gap:var(--space-2);padding:6px 0;cursor:pointer;line-height:1.4}
+.grd-previa{display:flex;flex-direction:column;gap:var(--space-2)}
+.grd-previa p{margin:0}
+.grd-codigos{list-style:none;margin:0;padding:0;border:1px solid var(--borda);border-radius:var(--radius-control)}
+.grd-codigos li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3)}
+.grd-codigos li + li{border-top:1px solid var(--cinza-100)}
+.grd-codigos li.recebe{background:var(--sucesso-suave)}
+
+@media (max-width:1100px){
+  .grd-resumo-arquivo{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grd-form-grade{grid-template-columns:1fr}
+}

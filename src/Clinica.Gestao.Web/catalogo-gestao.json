@@ -857,6 +857,10 @@
       "chave": "faturamento-pendencias"
      },
      {
+      "rotulo": "Conferir GRD",
+      "chave": "faturamento-grd"
+     },
+     {
       "rotulo": "Consultar guias",
       "chave": "faturamento-guias"
      },
@@ -891,6 +895,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "GlosasERecursos"
+   },
+   {
+    "chave": "faturamento-grd",
+    "rotulo": "Conferir GRD",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConferirGrd"
    },
    {
     "chave": "faturamento-guias",

@@ -9,33 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Clinica.Infrastructure;
 
-/// <summary>Uma guia que o motor geraria, para a prévia (nada gravado).</summary>
-public sealed record CodigoPrevistoGrd(TipoCodigo Tipo, OrdemCodigo Ordem, StatusCodigo Status, DateOnly Prevista, bool RecebeABaixa);
-
-/// <summary>
-/// O que a regularização faria com UMA guia cobrada sem atendimento — ou por que não faz. Sai do
-/// <c>--simular</c> e é refeita, dentro da transação, pelo <c>--aplicar</c>.
-/// </summary>
-public sealed record AnaliseRegularizacaoGrd(
-    PedidoRegularizacaoGrd Pedido,
-    bool Pode,
-    string? Recusa,
-    string Paciente,
-    string ConvenioCodigo,
-    string ConvenioNome,
-    // A ficha está "A definir": o convênio da GRD é gravado nela antes de lançar.
-    bool DefineConvenio,
-    string Prova,
-    string ModalidadeCodigo,
-    string? Especialidade,
-    string? OrigemDaEspecialidade,
-    Categoria? Categoria,
-    IReadOnlyList<CodigoPrevistoGrd> Codigos,
-    IReadOnlyList<string> Avisos);
-
-public sealed record ResultadoRegularizacaoGrd(PedidoRegularizacaoGrd Pedido, bool Sucesso, string Mensagem,
-    string? Atendimento = null, int? CodigoId = null);
-
 /// <summary>
 /// REGULARIZAÇÃO de guia cobrada sem atendimento (dez/2026, pedido do dono): a operadora cobrou e
 /// pagou uma sessão que existiu (há PROVA: evolução do dia, horário do dia não cancelado ou execução
@@ -82,7 +55,8 @@ public sealed class RegularizacaoGrdService(
             string prova = "", string? esp = null, string? origem = null)
             => new(p, false, motivo, paciente, conv, convNome, define, prova, p.Modalidade, esp, origem, null, [], avisos);
 
-        var convenios = await db.Convenios.AsNoTracking().Select(c => new { c.Codigo, c.Nome, c.Ativo }).ToListAsync(ct);
+        // O catálogo completo (os embutidos existem mesmo sem linha no banco), não só a tabela.
+        var convenios = await new ConvenioCatalogoService(repo).ListarAsync(ct);
         var alvo = LeitoresDeGrd.Normalizar(p.Convenio).Replace(" ", "");
         var conv = convenios.FirstOrDefault(c => string.Equals(c.Codigo, p.Convenio.Trim(), StringComparison.OrdinalIgnoreCase))
                    ?? convenios.SingleOrDefault(c => LeitoresDeGrd.Normalizar(c.Nome).Replace(" ", "") == alvo);
@@ -178,7 +152,6 @@ public sealed class RegularizacaoGrdService(
                     if (prof?.EspecialidadeCodigo is { Length: > 0 } esp) { (especialidade, origem) = (esp, $"de {prof.Nome}, autor(a) da evolução #{e.Id}"); break; }
                 }
             }
-            if (especialidade is null) avisos.Add("Especialidade da consulta não deduzida: informe no CSV (consulta:Psiquiatria).");
         }
 
         // A REGRA, simulada com o convênio da GRD (a ficha "A definir" só muda em memória aqui).

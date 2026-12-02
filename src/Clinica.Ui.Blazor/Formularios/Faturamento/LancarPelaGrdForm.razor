@@ -1,0 +1,178 @@
+@*
+  LANÇAR ATENDIMENTO E DAR BAIXA pela GRD (dez/2026): a guia que a operadora cobrou e que não tem
+  atendimento no sistema. A pessoa escolhe a modalidade e a prova; a PRÉVIA (a mesma análise do modo
+  administrativo, RegularizacaoGrdService) mostra as guias que a regra do convênio gera e qual recebe a
+  senha — ou por que não pode. Gravar refaz tudo numa transação: atendimento pelo motor de regras,
+  convênio definido na ficha "A definir", evolução/horário do dia ligados e a baixa pelo caminho único.
+*@
+@using Clinica.Application.Grd
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@($"Lançar e dar baixa — {Linha.Paciente}")" Largura="largo"
+       Subtitulo="@($"{Formato.Data(Linha.Data)} · {Linha.Tipo} · guia {Linha.NumeroParaGravar}")" AoFechar="AoFechar">
+    <ChildContent>
+        <div class="grd-form-grade">
+            <Campo Rotulo="Modalidade">
+                <select class="campo" value="@_modalidade" @onchange="e => MudarAsync(() => _modalidade = e.Value?.ToString() ?? _modalidade)">
+                    @foreach (var m in CatalogoModalidades.Ativas)
+                    {
+                        <option value="@m.Codigo">@m.Nome</option>
+                    }
+                </select>
+            </Campo>
+            @if (CatalogoModalidades.Base(_modalidade) == ModalidadeAtendimento.Consulta)
+            {
+                <Campo Rotulo="Especialidade" Dica="Em branco: a de quem atendeu (horário ou autor da evolução).">
+                    <select class="campo" value="@(_especialidade ?? "")" @onchange="e => MudarAsync(() => _especialidade = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
+                        <option value="">Deduzir de quem atendeu</option>
+                        @foreach (var esp in CatalogoEspecialidades.Ativas)
+                        {
+                            <option value="@esp.Codigo">@esp.Nome</option>
+                        }
+                    </select>
+                </Campo>
+            }
+        </div>
+
+        <fieldset class="grd-provas">
+            <legend>Prova de que a sessão aconteceu</legend>
+            @if (Prova is { } p)
+            {
+                <label class="grd-prova"><input type="radio" name="prova" checked="@(_prova == p.Prova)" @onchange="() => MudarAsync(() => _prova = p.Prova)" />
+                    <span><strong>No sistema:</strong> @p.Texto</span></label>
+            }
+            <label class="grd-prova"><input type="radio" name="prova" checked="@(_prova == ProvaGrd.Portal)" @onchange="() => MudarAsync(() => _prova = ProvaGrd.Portal)" />
+                <span><strong>Confirmei no portal da operadora</strong> que a sessão foi executada (fica na trilha em seu nome)</span></label>
+        </fieldset>
+
+        @if (_analise is { } a)
+        {
+            <div class="grd-previa" aria-live="polite">
+                @if (a.DefineConvenio)
+                {
+                    <Aviso Tom="atencao" Texto="@($"A ficha está com o convênio A DEFINIR: passa a {a.ConvenioNome}.")" />
+                }
+                @if (a.Especialidade is { } esp && CatalogoModalidades.Base(_modalidade) == ModalidadeAtendimento.Consulta)
+                {
+                    <p class="texto-secundario pequeno">Especialidade: @CatalogoEspecialidades.Nome(esp) (@a.OrigemDaEspecialidade)</p>
+                }
+                @if (a.Codigos.Count > 0)
+                {
+                    <ul class="grd-codigos">
+                        @foreach (var c in a.Codigos)
+                        {
+                            <li class="@(c.RecebeABaixa ? "recebe" : null)">
+                                <span>@RotulosEnum.De(c.Tipo) · @RotulosEnum.De(c.Ordem)</span>
+                                <span class="texto-secundario">prevista @Formato.Data(c.Prevista)</span>
+                                @if (c.RecebeABaixa) { <Selo Tom="sucesso">baixa com @Linha.NumeroParaGravar</Selo> }
+                                else if (c.Status == StatusCodigo.NaoAplicavel) { <Selo Tom="neutro">não aplicável</Selo> }
+                            </li>
+                        }
+                    </ul>
+                }
+                @foreach (var aviso in a.Avisos)
+                {
+                    <p class="texto-secundario pequeno">@aviso</p>
+                }
+                @if (!a.Pode)
+                {
+                    <Aviso Tom="erro" Texto="@a.Recusa" />
+                }
+            </div>
+        }
+        else if (_analisando)
+        {
+            <Esqueleto Altura="90" />
+        }
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="GravarAsync" disabled="@(_ocupado || _analisando || _analise is not { Pode: true } || !PodeGravar)"
+                title="@(PodeGravar ? null : "Seu acesso não permite lançar atendimento e dar baixa.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Lançar e dar baixa")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public int GrdId { get; set; }
+    [Parameter, EditorRequired] public LinhaGrd Linha { get; set; } = default!;
+    [Parameter] public ProvaNoSistema? Prova { get; set; }
+    [Parameter] public EventCallback<string> AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string _modalidade = "";
+    private string? _especialidade;
+    private ProvaGrd _prova;
+    private AnaliseRegularizacaoGrd? _analise;
+    private bool _analisando, _ocupado;
+    private string? _mensagem;
+    private int _geracao;
+
+    public static bool PodeGravar => SessaoUsuario.Atual.Pode(Permissao.LancarAtendimento) && SessaoUsuario.Atual.Pode(Permissao.BaixarGuia);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _modalidade = ConferenciaGrdNaTela.ModalidadeSugerida(Linha);
+        _prova = Prova?.Prova ?? ProvaGrd.Portal;
+        await AnalisarAsync();
+    }
+
+    private async Task MudarAsync(Action mudar)
+    {
+        mudar();
+        await AnalisarAsync();
+    }
+
+    private async Task AnalisarAsync()
+    {
+        var g = ++_geracao;
+        _analisando = true;
+        _mensagem = null;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var a = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>()
+                .PreverLancamentoAsync(GrdId, Linha.Guia!.Id, _modalidade, _especialidade, _prova);
+            if (g != _geracao) return;
+            _analise = a;
+        }
+        catch (Exception ex)
+        {
+            if (g != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — prévia do lançamento pela GRD falhou", ex);
+            _analise = null;
+            _mensagem = $"Não foi possível conferir: {ex.Message}";
+        }
+        finally { if (g == _geracao) _analisando = false; }
+    }
+
+    private async Task GravarAsync()
+    {
+        if (_ocupado || _analise is not { Pode: true }) return;
+        try
+        {
+            _ocupado = true;
+            _mensagem = null;
+            SessaoUsuario.Atual.Exigir(Permissao.LancarAtendimento, "lançar o atendimento pela GRD");
+            SessaoUsuario.Atual.Exigir(Permissao.BaixarGuia, "dar baixa pela GRD");
+            using var escopo = Escopos.CreateScope();
+            var r = await escopo.ServiceProvider.GetRequiredService<IConferenciaGrdService>()
+                .LancarEDarBaixaAsync(GrdId, Linha.Guia!.Id, _modalidade, _especialidade, _prova,
+                    SessaoUsuario.Atual.Operador, DateOnly.FromDateTime(DateTime.Today));
+            if (!r.Sucesso)
+            {
+                _mensagem = r.Mensagem;
+                return;
+            }
+            await AoConcluir.InvokeAsync(r.Mensagem);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — lançamento pela GRD não pôde ser gravado", ex);
+            _mensagem = $"Não foi possível gravar: {ex.Message}";
+        }
+        finally { _ocupado = false; }
+    }
+}

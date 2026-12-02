@@ -28,6 +28,33 @@ public sealed record PedidoRegularizacaoGrd(
     int Linha, string Convenio, int PacienteId, DateOnly Data, string Modalidade, string? Especialidade,
     string Numero, ProvaGrd Prova);
 
+/// <summary>Uma guia que o motor geraria, para a prévia (nada gravado).</summary>
+public sealed record CodigoPrevistoGrd(TipoCodigo Tipo, OrdemCodigo Ordem, StatusCodigo Status, DateOnly Prevista, bool RecebeABaixa);
+
+/// <summary>
+/// O que a regularização faria com UMA guia cobrada sem atendimento — ou por que não faz. Sai do
+/// <c>--simular</c> e é refeita, dentro da transação, pelo <c>--aplicar</c>.
+/// </summary>
+public sealed record AnaliseRegularizacaoGrd(
+    PedidoRegularizacaoGrd Pedido,
+    bool Pode,
+    string? Recusa,
+    string Paciente,
+    string ConvenioCodigo,
+    string ConvenioNome,
+    // A ficha está "A definir": o convênio da GRD é gravado nela antes de lançar.
+    bool DefineConvenio,
+    string Prova,
+    string ModalidadeCodigo,
+    string? Especialidade,
+    string? OrigemDaEspecialidade,
+    Categoria? Categoria,
+    IReadOnlyList<CodigoPrevistoGrd> Codigos,
+    IReadOnlyList<string> Avisos);
+
+public sealed record ResultadoRegularizacaoGrd(PedidoRegularizacaoGrd Pedido, bool Sucesso, string Mensagem,
+    string? Atendimento = null, int? CodigoId = null);
+
 public sealed record LoteRegularizacaoGrd(IReadOnlyList<PedidoRegularizacaoGrd> Pedidos, IReadOnlyList<string> Erros);
 
 /// <summary>
