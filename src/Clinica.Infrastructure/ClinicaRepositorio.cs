@@ -2280,6 +2280,26 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(d => d.Profissional)
             .FirstOrDefaultAsync(d => d.CodigoVerificacao == codigo, ct);
 
+    public Task<EmissorDocumento?> UltimoEmissorDoProfissionalAsync(int profissionalId, CancellationToken ct = default)
+        => ConsultaUltimoEmissorDoProfissional(profissionalId).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Só os tipos ESCRITOS na folha de emissão: o termo do tablet e os montados do prontuário
+    /// nascem sem escolha (nulo) e apagariam a lembrança a cada termo colhido. Comparações
+    /// explícitas, e não <c>Contains</c>, pela conversão tolerante do <c>Tipo</c>.
+    /// </summary>
+    public IQueryable<EmissorDocumento?> ConsultaUltimoEmissorDoProfissional(int profissionalId)
+        => _db.DocumentosClinicos.AsNoTracking()
+            .Where(d => d.ProfissionalId == profissionalId
+                        && (d.Tipo == TipoDocumentoClinico.Receita
+                            || d.Tipo == TipoDocumentoClinico.ReceituarioControleEspecial
+                            || d.Tipo == TipoDocumentoClinico.Atestado
+                            || d.Tipo == TipoDocumentoClinico.LaudoMedico
+                            || d.Tipo == TipoDocumentoClinico.Comparecimento
+                            || d.Tipo == TipoDocumentoClinico.PedidoExame))
+            .OrderByDescending(d => d.Id)
+            .Select(d => d.EmitidoPor);
+
     // Sem os itens: a lista da ficha mostra número, tipo e data — o corpo só é lido
     // quando alguém abre ou reimprime um documento específico.
     // ---- Coleta remota do termo (parcela 81) ----

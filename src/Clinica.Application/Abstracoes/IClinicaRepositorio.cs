@@ -908,6 +908,13 @@ public interface IClinicaRepositorio
     /// <summary>Documento pelo código impresso no rodapé — a conferência da via em papel.</summary>
     Task<DocumentoClinico?> ObterDocumentoPorCodigoAsync(string codigo, CancellationToken ct = default);
 
+    /// <summary>
+    /// "Emitido por" do último documento ESCRITO (receita, atestado, laudo, declaração, pedido,
+    /// receituário) assinado por este profissional — o padrão que o seletor lembra (dez/2026).
+    /// Nulo = SemDor, ou nenhum documento ainda.
+    /// </summary>
+    Task<EmissorDocumento?> UltimoEmissorDoProfissionalAsync(int profissionalId, CancellationToken ct = default);
+
     /// <summary>Documentos do paciente, do mais recente para o mais antigo (sem os itens).</summary>
     /// <summary>
     /// Documentos com link no ar cuja janela de publicação já venceu (parcela 53). É o que
