@@ -148,6 +148,9 @@ public class ClinicaDbContext : DbContext
     public DbSet<BloqueioAgenda> BloqueiosAgenda => Set<BloqueioAgenda>();
     /// <summary>Reserva de horário sem ficha (nov/2026): ocupa a agenda, não é paciente. Ver ReservaDeHorario.</summary>
     public DbSet<ReservaDeHorario> ReservasDeHorario => Set<ReservaDeHorario>();
+    /// <summary>GRDs importadas no "Conferir GRD" (dez/2026) e as guias de cada uma.</summary>
+    public DbSet<GrdImportada> GrdsImportadas => Set<GrdImportada>();
+    public DbSet<GuiaDaGrd> GuiasDaGrd => Set<GuiaDaGrd>();
     public DbSet<MetaMensal> Metas => Set<MetaMensal>();
     public DbSet<OrcamentoCategoria> Orcamentos => Set<OrcamentoCategoria>();
     public DbSet<MensagemEquipe> MensagensEquipe => Set<MensagemEquipe>();
@@ -717,6 +720,43 @@ public class ClinicaDbContext : DbContext
 
         // Bloqueio de agenda: férias, feriado, folga. Profissional e sala anuláveis —
         // sem os dois, o bloqueio é da clínica inteira.
+        // GRD importada (dez/2026): o hash do arquivo é único — o mesmo arquivo não entra duas
+        // vezes; o lote (quando o arquivo traz) também, por convênio.
+        b.Entity<GrdImportada>(e =>
+        {
+            e.ToTable("GrdsImportadas");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ConvenioCodigo).IsRequired().HasMaxLength(60);
+            e.Property(x => x.Formato).IsRequired().HasMaxLength(30);
+            e.Property(x => x.NomeArquivo).IsRequired().HasMaxLength(GrdImportada.ArquivoMaximo);
+            e.Property(x => x.HashArquivo).IsRequired().HasMaxLength(64);
+            e.Property(x => x.Lote).HasMaxLength(GrdImportada.LoteMaximo);
+            e.Property(x => x.ValorTotal).HasPrecision(12, 2);
+            e.Property(x => x.ImportadaEm).HasColumnType("timestamp without time zone");
+            e.Property(x => x.ImportadaPor).IsRequired().HasMaxLength(80);
+            e.HasIndex(x => x.HashArquivo).IsUnique();
+            e.HasIndex(x => new { x.ConvenioCodigo, x.Lote });
+            e.HasMany(x => x.Guias).WithOne(g => g.Grd!).HasForeignKey(g => g.GrdImportadaId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<GuiaDaGrd>(e =>
+        {
+            e.ToTable("GuiasDaGrd");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.NumeroGuia).IsRequired().HasMaxLength(GuiaDaGrd.NumeroMaximo);
+            e.Property(x => x.Senha).HasMaxLength(GuiaDaGrd.NumeroMaximo);
+            e.Property(x => x.GuiaPrincipal).HasMaxLength(GuiaDaGrd.NumeroMaximo);
+            e.Property(x => x.Carteirinha).HasMaxLength(GuiaDaGrd.NumeroMaximo);
+            e.Property(x => x.NomeBeneficiario).IsRequired().HasMaxLength(GuiaDaGrd.NomeMaximo);
+            e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Valor).HasPrecision(12, 2);
+            e.Property(x => x.Observacoes).HasMaxLength(GuiaDaGrd.ObservacaoMaximo);
+            e.Ignore(x => x.NumeroParaBaixa);
+            e.HasIndex(x => x.Senha);
+            e.HasIndex(x => x.CodigoId);
+            // SetNull: a GRD não impede mexer no atendimento; o vínculo some, a guia da GRD fica.
+            e.HasOne<CodigoFaturamento>().WithMany().HasForeignKey(x => x.CodigoId).OnDelete(DeleteBehavior.SetNull);
+        });
+
         b.Entity<ReservaDeHorario>(e =>
         {
             e.ToTable("ReservasDeHorario");

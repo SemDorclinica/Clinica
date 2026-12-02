@@ -20,6 +20,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="8.0.1" />
 
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+    <!-- Texto das GRDs em PDF (SulAmérica, dez/2026): leitura só, sem gravar PDF. -->
+    <PackageReference Include="PdfPig" Version="0.1.11" />
   </ItemGroup>
 
   <PropertyGroup>
