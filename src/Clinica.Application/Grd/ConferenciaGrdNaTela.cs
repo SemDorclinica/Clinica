@@ -16,14 +16,14 @@ public static class ConferenciaGrdNaTela
     [
         new("prontas", "Prontas para baixa", "O código em aberto casa com a guia: a baixa grava a senha da GRD.", "sucesso", [GrupoGrd.ProntaParaBaixa]),
         new("sem-atendimento", "Cobradas sem atendimento",
-            "A operadora cobrou e o sistema não tem a sessão. Com prova (evolução, horário ou portal), lance o atendimento e dê a baixa; sem prova, só confira.",
+            "Cobrou sem sessão no sistema. Com prova, lance e dê baixa.",
             "perigo", [GrupoGrd.SemNadaNoDia, GrupoGrd.AgendadoSemAtendimento, GrupoGrd.AgendaCancelada, GrupoGrd.PacienteNaoCadastrado, GrupoGrd.AntesDoSistema]),
-        new("duas-vezes", "Cobradas 2 vezes", "A mesma senha em duas guias (nesta GRD ou noutra já importada). Nada é baixado: confira com a operadora.", "perigo", [GrupoGrd.CobradaDuasVezes]),
+        new("duas-vezes", "Cobradas 2 vezes", "A mesma senha em duas guias. Nada é baixado: confira com a operadora.", "perigo", [GrupoGrd.CobradaDuasVezes]),
         new("outro-convenio", "Convênio da ficha diferente", "O paciente está noutro convênio no sistema. Confira a ficha antes de qualquer baixa.", "aviso", [GrupoGrd.OutroConvenio]),
         new("conferir", "Pedem conferência",
-            "Baixada com outro número, dois atendimentos no dia, guia não aplicável/não conformidade ou atendimento estornado: quem decide é você.",
+            "Senha diferente, dois atendimentos ou estorno: você decide.",
             "aviso", [GrupoGrd.BaixadaComOutraSenha, GrupoGrd.AtendimentoDuplicado, GrupoGrd.NaoFaturavelNoSistema, GrupoGrd.AtendimentoEstornado]),
-        new("nao-cobradas", "Atendidas e não cobradas", "Guias do convênio no período desta GRD, em aberto, que ela não trouxe.", "info", [GrupoGrd.NaoCobrada]),
+        new("nao-cobradas", "Atendidas e não cobradas", "Guias do convênio no período, em aberto, que a GRD não trouxe.", "info", [GrupoGrd.NaoCobrada]),
         new("ok", "OK", "Baixadas com o número da GRD.", "neutro", [GrupoGrd.Ok], AbertaPorPadrao: false)
     ];
 
@@ -52,6 +52,9 @@ public static class ConferenciaGrdNaTela
     public static bool PodeLancar(LinhaGrd l)
         => l.Guia is not null && l.PacienteId is not null
            && l.Grupo is GrupoGrd.SemNadaNoDia or GrupoGrd.AgendadoSemAtendimento;
+
+    /// <summary>A linha tem botão? A coluna "Ações" só aparece quando alguma linha da seção tem (sem resquício).</summary>
+    public static bool TemAcao(LinhaGrd l) => PodeLancar(l) || PodeCorrigirSenha(l);
 
     public static bool PodeCorrigirSenha(LinhaGrd l) => l.Grupo == GrupoGrd.BaixadaComOutraSenha && l.Guia is not null && l.CodigoId is not null;
 

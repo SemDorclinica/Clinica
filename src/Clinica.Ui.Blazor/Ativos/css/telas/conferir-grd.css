@@ -1,5 +1,9 @@
 /* conferir-grd: estilo só da tela "Conferir GRD" e dos formulários dela (tokens apenas). */
 
+/* O azul de ação da SemDor no lugar do --acento global (azul-marinho), como a tela do WhatsApp. Os formulários
+   renderizam fora da página, por isso a .grd-camada repete a troca (QA do Design SemDor, dez/2026). */
+.conferir-grd,.grd-camada{--acento:var(--wa-acao);--acento-hover:var(--wa-acao-hover);--acento-suave:var(--wa-acao-suave);--acento-tint:var(--wa-acao-tint)}
+
 .conferir-grd .grd-escolha{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-4)}
 .conferir-grd .grd-escolha label{font-weight:600;color:var(--texto-secundario)}
 .conferir-grd .grd-escolha select{max-width:620px;flex:1}
@@ -13,12 +17,27 @@
 .conferir-grd .grd-secao > summary p{line-height:1.45;max-width:760px}
 .conferir-grd .grd-secao[open] > summary{border-bottom:1px solid var(--cinza-100)}
 .conferir-grd .grd-contagem{font-size:var(--text-table-size);font-weight:600;color:var(--texto-secundario)}
-.conferir-grd .grd-secao.tom-perigo > summary h2{color:var(--erro)}
-.conferir-grd .grd-secao.tom-aviso > summary h2{color:var(--aviso-texto)}
-.conferir-grd .grd-secao.tom-sucesso > summary h2{color:var(--sucesso)}
+/* Título neutro; a cor da situação fica no selo e num filete à esquerda do cartão. */
+.conferir-grd .grd-secao > summary h2{color:var(--texto-primario)}
+.conferir-grd .grd-secao.tom-perigo{border-left:3px solid var(--erro)}
+.conferir-grd .grd-secao.tom-aviso{border-left:3px solid var(--aviso)}
+.conferir-grd .grd-secao.tom-sucesso{border-left:3px solid var(--sucesso)}
+.conferir-grd .grd-secao.tom-info{border-left:3px solid var(--info)}
+.conferir-grd .grd-secao.tom-neutro{border-left:3px solid var(--cinza-300)}
+
+/* A mesma grade em todas as seções. "No sistema" é a coluna que absorve a sobra e a quebra. */
+.conferir-grd .grd-tabela{table-layout:fixed;width:100%}
+.conferir-grd .grd-tabela .c-paciente{width:220px}
+.conferir-grd .grd-tabela .c-data{width:104px}
+.conferir-grd .grd-tabela .c-tipo{width:104px}
+.conferir-grd .grd-tabela .c-guia{width:164px}
+.conferir-grd .grd-tabela .c-valor{width:104px}
+.conferir-grd .grd-tabela .c-acoes{width:204px}
+.conferir-grd .grd-tabela td{overflow-wrap:anywhere}
+.conferir-grd .grd-tipo-na-data{display:none}
 .conferir-grd .grd-secao > summary .botao{flex:none}
 
-.conferir-grd .grd-situacao{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.conferir-grd .grd-situacao{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .conferir-grd .grd-situacao .selo{margin-left:0;white-space:nowrap}
 .conferir-grd td .botao{white-space:nowrap}
 .conferir-grd .grd-prova-linha{display:inline-flex;align-items:center;gap:4px;margin-top:4px;color:var(--sucesso)}
@@ -39,8 +58,22 @@
 .grd-codigos li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3)}
 .grd-codigos li + li{border-top:1px solid var(--cinza-100)}
 .grd-codigos li.recebe{background:var(--sucesso-suave)}
+.grd-codigos .grd-recebe{font-weight:600;color:var(--sucesso-forte)}
 
 @media (max-width:1100px){
+  .conferir-grd .grd-tabela .c-paciente{width:180px}
+  .conferir-grd .grd-tabela .c-tipo{display:none}
+  .conferir-grd .grd-tipo-na-data{display:block}
   .grd-resumo-arquivo{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grd-form-grade{grid-template-columns:1fr}
+}
+
+/* Telefone (360–430): a tabela rola de lado dentro do cartão; o cabeçalho e as ações empilham. */
+@media (max-width:600px){
+  .conferir-grd .grd-secao > summary{flex-direction:column;align-items:stretch;padding:var(--space-3) var(--space-4)}
+  /* No telefone a lista da casa vira cartões: a grade fixa sai, e o texto quebra em vez de cortar. */
+  .conferir-grd .grd-tabela{table-layout:auto}
+  .conferir-grd .grd-tabela td,.conferir-grd .grd-situacao span{white-space:normal;overflow:visible;text-overflow:clip}
+  .conferir-grd .grd-escolha{flex-direction:column;align-items:stretch}
+  .grd-resumo-arquivo{grid-template-columns:1fr 1fr}
 }

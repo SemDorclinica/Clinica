@@ -77,6 +77,7 @@
         {
             var linhas = c.Linhas.Where(l => secao.Grupos.Contains(l.Grupo)).OrderBy(l => l.Data).ThenBy(l => l.Paciente).ToList();
             if (linhas.Count == 0) continue;
+            var comAcoes = linhas.Any(ConferenciaGrdNaTela.TemAcao);
             <details class="cartao lista-cartao grd-secao tom-@secao.Tom" open="@(secao.AbertaPorPadrao)" @key="secao.Chave">
                 <summary class="cartao-titulo">
                     <div>
@@ -87,14 +88,19 @@
                     {
                         <button type="button" class="botao primario" disabled="@(_ocupado || !Pode(Permissao.BaixarGuia))"
                                 title="@(Pode(Permissao.BaixarGuia) ? "Dá baixa em cada pronta com a senha da GRD" : "Seu acesso não permite dar baixa.")"
-                                @onclick="DarBaixaNasProntasAsync" @onclick:preventDefault="true" @onclick:stopPropagation="true"><Icone Nome="check" />Dar baixa nas prontas (@linhas.Count)</button>
+                                @onclick="DarBaixaNasProntasAsync" @onclick:preventDefault="true" @onclick:stopPropagation="true"><Icone Nome="check" />Dar baixa @(linhas.Count == 1 ? "em 1 guia" : $"em {linhas.Count} guias")</button>
                     }
                 </summary>
                 <div class="tabela-rolagem">
-                    <table class="lista">
+                    @* A MESMA grade em todas as seções (QA do Design): o olho desce a página comparando a coluna. *@
+                    <table class="lista grd-tabela">
+                        <colgroup>
+                            <col class="c-paciente" /><col class="c-data" /><col class="c-tipo" /><col class="c-guia" /><col class="c-valor" /><col />
+                            @if (comAcoes) { <col class="c-acoes" /> }
+                        </colgroup>
                         <thead>
-                            <tr><th>Paciente</th><th style="width:100px">Data</th><th style="width:110px">Tipo</th><th style="width:170px">Guia / senha</th>
-                                <th class="direita" style="width:110px">Valor</th><th>No sistema</th><th class="direita" style="width:170px">Ações</th></tr>
+                            <tr><th>Paciente</th><th>Data</th><th class="c-tipo">Tipo</th><th>Guia / senha</th>
+                                <th class="direita">Valor</th><th>No sistema</th>@if (comAcoes) { <th class="direita">Ações</th> }</tr>
                         </thead>
                         <tbody>
                             @foreach (var l in linhas)
@@ -106,8 +112,8 @@
                                             <span class="secundario">na GRD: @g.NomeBeneficiario</span>
                                         }
                                     </td>
-                                    <td class="nao-quebra">@Formato.Data(l.Data)</td>
-                                    <td>@l.Tipo</td>
+                                    <td class="nao-quebra">@Formato.Data(l.Data)<span class="secundario grd-tipo-na-data">@l.Tipo</span></td>
+                                    <td class="c-tipo">@l.Tipo</td>
                                     <td class="numero">@(l.NumeroParaGravar ?? "—")</td>
                                     <td class="direita numero">@(l.Valor is { } v ? Formato.Dinheiro(v) : "—")</td>
                                     <td>
@@ -121,6 +127,8 @@
                                             <span class="secundario grd-obs" title="@obs">Operadora: @obs.Split('\n')[0]</span>
                                         }
                                     </td>
+                                    @if (comAcoes)
+                                    {
                                     <td class="direita">
                                         <div class="botoes-linha">
                                             @if (ConferenciaGrdNaTela.PodeLancar(l))
@@ -137,6 +145,7 @@
                                             }
                                         </div>
                                     </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -149,12 +158,17 @@
 
 @if (_previa is not null && _arquivo is not null)
 {
-    <ImportarGrdForm Previa="_previa" Arquivo="_arquivo" AoConcluir="ImportadaAsync" AoFechar="() => { _previa = null; _arquivo = null; }" />
+    @* Os formulários renderizam fora da página: a camada repete a troca do --acento (azul de ação SemDor). *@
+    <div class="grd-camada">
+        <ImportarGrdForm Previa="_previa" Arquivo="_arquivo" AoConcluir="ImportadaAsync" AoFechar="() => { _previa = null; _arquivo = null; }" />
+    </div>
 }
 @if (_lancar is not null && _conferida is not null)
 {
-    <LancarPelaGrdForm GrdId="_grdId" Linha="_lancar" Prova="@(_conferida.Provas.TryGetValue(_lancar.Guia!.Id, out var p) ? p : null)"
-                       AoConcluir="LancadaAsync" AoFechar="() => _lancar = null" />
+    <div class="grd-camada">
+        <LancarPelaGrdForm GrdId="_grdId" Linha="_lancar" Prova="@(_conferida.Provas.TryGetValue(_lancar.Guia!.Id, out var p) ? p : null)"
+                           AoConcluir="LancadaAsync" AoFechar="() => _lancar = null" />
+    </div>
 }
 
 @code {

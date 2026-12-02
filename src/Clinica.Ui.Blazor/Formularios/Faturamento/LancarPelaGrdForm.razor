@@ -33,6 +33,10 @@
                 </Campo>
             }
         </div>
+        @if (SemEspecialidade)
+        {
+            <Aviso Tom="atencao" Texto="Escolha a especialidade: ela entra no relatório por especialidade." />
+        }
 
         <fieldset class="grd-provas">
             <legend>Prova de que a sessão aconteceu</legend>
@@ -52,7 +56,7 @@
                 {
                     <Aviso Tom="atencao" Texto="@($"A ficha está com o convênio A DEFINIR: passa a {a.ConvenioNome}.")" />
                 }
-                @if (a.Especialidade is { } esp && CatalogoModalidades.Base(_modalidade) == ModalidadeAtendimento.Consulta)
+                @if (a.Especialidade is { } esp && EhConsulta)
                 {
                     <p class="texto-secundario pequeno">Especialidade: @CatalogoEspecialidades.Nome(esp) (@a.OrigemDaEspecialidade)</p>
                 }
@@ -64,13 +68,13 @@
                             <li class="@(c.RecebeABaixa ? "recebe" : null)">
                                 <span>@RotulosEnum.De(c.Tipo) · @RotulosEnum.De(c.Ordem)</span>
                                 <span class="texto-secundario">prevista @Formato.Data(c.Prevista)</span>
-                                @if (c.RecebeABaixa) { <Selo Tom="sucesso">baixa com @Linha.NumeroParaGravar</Selo> }
+                                @if (c.RecebeABaixa) { <span class="grd-recebe">baixa com @Linha.NumeroParaGravar</span> }
                                 else if (c.Status == StatusCodigo.NaoAplicavel) { <Selo Tom="neutro">não aplicável</Selo> }
                             </li>
                         }
                     </ul>
                 }
-                @foreach (var aviso in a.Avisos)
+                @foreach (var aviso in a.Avisos.Where(x => x != Clinica.Domain.Regras.RegraConsultaAvulsa.AvisoSemEspecialidade))
                 {
                     <p class="texto-secundario pequeno">@aviso</p>
                 }
@@ -109,6 +113,11 @@
     private bool _analisando, _ocupado;
     private string? _mensagem;
     private int _geracao;
+
+    private bool EhConsulta => CatalogoModalidades.Base(_modalidade) == ModalidadeAtendimento.Consulta;
+
+    /// <summary>Consulta sem especialidade escolhida nem deduzida: o aviso fica junto do campo, não no rodapé.</summary>
+    private bool SemEspecialidade => EhConsulta && _especialidade is null && _analise is { Especialidade: null };
 
     public static bool PodeGravar => SessaoUsuario.Atual.Pode(Permissao.LancarAtendimento) && SessaoUsuario.Atual.Pode(Permissao.BaixarGuia);
 

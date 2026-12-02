@@ -9,6 +9,9 @@ namespace Clinica.Domain.Regras;
 /// </summary>
 public static class RegraConsultaAvulsa
 {
+    /// <summary>O aviso da consulta sem especialidade (a tela que tem o campo o troca pelo dela).</summary>
+    public const string AvisoSemEspecialidade = "Especialidade da consulta não informada — informe para constar no relatório por especialidade.";
+
     public static void Aplicar(ResultadoFaturamento r, Atendimento atendimento, Categoria categoria)
     {
         var codigoEspecialidade = atendimento.EspecialidadeConsultaCodigo
@@ -30,7 +33,7 @@ public static class RegraConsultaAvulsa
         });
 
         if (codigoEspecialidade is null)
-            r.Avisos.Add("Especialidade da consulta não informada — informe para constar no relatório por especialidade.");
+            r.Avisos.Add(AvisoSemEspecialidade);
 
         // COLETA DE PREVENTIVO (out/2026): o preventivo entra no atendimento da consulta,
         // mas a operadora o fatura numa guia PRÓPRIA — são duas guias, uma de consulta e
