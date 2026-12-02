@@ -78,6 +78,57 @@
                  Nota="Guias, consultas e glosas com prazo" Dica="Guias em aberto + consultas a renovar + glosas cujo prazo de recurso não está folgado" />
         </section>
 
+        @if (_fila.Count > 0)
+        {
+            @* GUIAS SEM SENHA (dez/2026): a fila por operadora × há quanto tempo a guia espera, contada do
+               atendimento. Cada número recorta a lista abaixo — a baixa continua na linha e no lote. *@
+            <section class="cartao fila-sem-senha" aria-label="Guias sem senha por convênio e espera">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Guias sem senha, por convênio</h2>
+                        <p>Há quanto tempo cada guia espera, contado do atendimento. Clique num número para ver as guias.</p>
+                    </div>
+                </div>
+                <div class="tabela-rolagem">
+                    <table class="lista fila-tabela">
+                        <thead>
+                            <tr>
+                                <th>Convênio</th>
+                                @foreach (var faixa in EsperaDaGuia.Faixas)
+                                {
+                                    <th class="direita faixa-@faixa">@EsperaDaGuia.Rotulo(faixa)</th>
+                                }
+                                <th class="direita">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _fila)
+                            {
+                                <tr @key="l.Chave" class="@(_filtro.ConvenioCodigo == l.Chave ? "marcada" : null)">
+                                    <th scope="row"><button type="button" class="link" @onclick="() => Recortar(_filtro with { ConvenioCodigo = l.Chave, Espera = null })"
+                                                            title="@($"Ver as guias de {l.Nome}")">@l.Nome</button></th>
+                                    @foreach (var faixa in EsperaDaGuia.Faixas)
+                                    {
+                                        var n = l.Na(faixa);
+                                        <td class="direita numero">
+                                            @if (n == 0) { <span class="texto-secundario">—</span> }
+                                            else
+                                            {
+                                                <button type="button" class="fila-numero faixa-@faixa" aria-pressed="@Bool(_filtro.ConvenioCodigo == l.Chave && _filtro.Espera == faixa)"
+                                                        @onclick="() => Recortar(_filtro with { ConvenioCodigo = l.Chave, Espera = faixa })"
+                                                        title="@($"{n} guia(s) de {l.Nome} esperando {EsperaDaGuia.Rotulo(faixa)}")">@n</button>
+                                            }
+                                        </td>
+                                    }
+                                    <td class="direita numero"><b>@l.Total</b></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
         <section class="cartao lista-cartao">
             <div class="cartao-titulo">
                 <div>
@@ -112,6 +163,14 @@
                     <button type="button" class="chip" aria-pressed="@Bool(_filtro.SoNoPrazo)" @onclick="() => Recortar(_filtro.AlternarNoPrazo())"
                             title="A data prevista ainda não chegou (semáforo amarelo)."><span class="semaforo amarelo"></span>No prazo · <b>@_contagens.NoPrazo</b></button>
                 </div>
+                <div class="chips" role="group" aria-label="Há quanto tempo a guia espera a senha">
+                    @foreach (var faixa in EsperaDaGuia.Faixas)
+                    {
+                        <button type="button" class="chip faixa-@faixa" aria-pressed="@Bool(_filtro.Espera == faixa)"
+                                @onclick="() => Recortar(_filtro with { Espera = _filtro.Espera == faixa ? null : faixa })"
+                                title="@($"Guias atendidas há {EsperaDaGuia.Rotulo(faixa)} e ainda sem senha")">@EsperaDaGuia.Rotulo(faixa) · <b>@_porFaixa[(int)faixa]</b></button>
+                    }
+                </div>
             </div>
             @* Os campos no MESMO padrão da Consulta de guias (nov/2026, pedido da gerência): paciente,
                período do atendimento, código, modalidade, especialidade, convênio — e como obter. *@
@@ -145,9 +204,11 @@
                     </select>
                 </Campo>
                 <Campo Rotulo="Convênio">
-                    <select class="campo" value="@(_filtro.Convenio?.ToString() ?? "")" @onchange="e => Recortar(_filtro with { Convenio = Enum.TryParse<Convenio>(e.Value?.ToString(), out var c) ? c : null })">
+                    @* Pela OPERADORA (o código do catálogo), não pela família de regra — a família junta todos os
+                       personalizados, SulAmérica incluída (dez/2026). Só as operadoras com guia em aberto. *@
+                    <select class="campo" value="@(_filtro.ConvenioCodigo ?? "")" @onchange="e => Recortar(_filtro with { ConvenioCodigo = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString() })">
                         <option value="">Todos</option>
-                        @foreach (var c in Enum.GetValues<Convenio>()) { <option value="@c">@CatalogoConvenios.Nome(c)</option> }
+                        @foreach (var l in _fila) { <option value="@l.Chave">@l.Nome · @l.Total</option> }
                     </select>
                 </Campo>
                 <Campo Rotulo="Como obter">
@@ -199,7 +260,13 @@
                                                @onchange="e => Marcar(p.CodigoId, e.Value is true)" />
                                     </td>
                                     <td class="nao-quebra col-atend">
-                                        @if (p.DataAtendimento is { } da) { @Copiavel(Formato.Data(da), "principal") } else { <span class="texto-secundario">—</span> }
+                                        @if (p.DataAtendimento is { } da)
+                                        {
+                                            @Copiavel(Formato.Data(da), "principal")
+                                            var dias = EsperaDaGuia.Dias(p, _hoje);
+                                            <span class="secundario espera @EsperaDaGuia.Tom(dias)" title="Há quanto tempo a guia espera a senha, contado do atendimento">@EsperaDaGuia.Texto(dias)</span>
+                                        }
+                                        else { <span class="texto-secundario">—</span> }
                                     </td>
                                     <td>
                                         @Copiavel(p.PacienteNome, "principal")
@@ -367,6 +434,9 @@
     private IReadOnlyList<PendenciaConsulta> _consultas = [];
     private IReadOnlyList<PendenciaRecursoGlosa> _recursos = [];
     private ContagensPendencias _contagens = ContagensPendencias.De([]);
+    private IReadOnlyList<FilaSemSenha> _fila = [];
+    private int[] _porFaixa = new int[EsperaDaGuia.Faixas.Count];
+    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
     private int _totalBadge;
     private FiltroPendencias _filtro = FiltroPendencias.Nenhum;
     private string _resumo = string.Empty;
@@ -523,8 +593,11 @@
 
     private void Refiltrar()
     {
-        _linhas = _filtro.Aplicar(_todos).ToList();
+        _hoje = DateOnly.FromDateTime(DateTime.Today);
+        _linhas = _filtro.Aplicar(_todos, _hoje).ToList();
         _contagens = ContagensPendencias.De(_todos);
+        _fila = EsperaDaGuia.Fila(_todos, _hoje);
+        _porFaixa = EsperaDaGuia.Faixas.Select(f => _fila.Sum(l => l.Na(f))).ToArray();
         // O critério é UM (PendenciaService.TotalParaBadge) — o mesmo do badge do topo.
         _totalBadge = PendenciaService.TotalParaBadge(_todos.Count, _consultas.Count, _recursos.Select(r => r.Urgencia));
         _resumo = PainelPendenciasFaturamento.ResumoDoRecorte(_todos.Count, _linhas.Count, _filtro);

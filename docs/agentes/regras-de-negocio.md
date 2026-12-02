@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (198 tópicos, na ordem do arquivo)
+## Índice (199 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -208,6 +208,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - INFERTILIDADE: A GUIA INTERNA DO HORÁRIO — classificação, nunca regra de guia
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
+- GUIAS SEM SENHA — a fila por convênio × espera e a senha que o paciente traz na chegada
 
 ---
 
@@ -5114,3 +5115,17 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`SessoesEnfermagemNaTela.PendenciasDesde`, decisão do dono): o anterior não é apagado nem ganha
   evolução, só fica em "Todas no período". Os testes com o relógio de set/2026 passam o corte pelo
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
+- **GUIAS SEM SENHA — a fila por convênio × espera e a senha que o paciente traz na chegada** (dez/2026,
+  diagnóstico de 02/12: 287 códigos em aberto, 210 com 8 a 30 dias). Em Pendências, a ESPERA conta do
+  ATENDIMENTO, não da prevista (`EsperaDaGuia`): até 3 dias, 4 a 7 (selo amarelo), 8 a 30 e mais de 30
+  (vermelho). A fila é por OPERADORA (`ConvenioCodigo` do catálogo, `EsperaDaGuia.ChaveDoConvenio`), nunca
+  pela família `Convenio` — a família junta todos os personalizados (SulAmérica com qualquer outro). Guia sem
+  data de atendimento não tem faixa e fica fora do recorte por espera, como no período. A SENHA DA CHEGADA
+  (`SenhaNaChegadaService`, coluna `Agendamento.SenhaNaChegada`): com a guia já nascida e o acesso de baixa, a
+  baixa é na hora; senão a senha fica no horário e `AgendaService.ConfirmarNucleoAsync` a aplica DEPOIS do
+  commit em que a guia nasce (todas as portas: Fila, Consultório, Novo atendimento, conclusão automática). Vai
+  para as guias do 1º código em aberto — o "faturado no ato" da Unimed também, porque ele espera a baixa com o
+  número; o 2º código não. Recusa da baixa (formato, a mesma senha em outra sessão do dia) NUNCA desfaz o
+  lançamento: vira aviso, a senha fica guardada e o motivo vai para a observação da pendência. O formato é
+  criticado também no balcão, pelo mesmo formato da baixa (código da ficha ou a família). Testes:
+  `PainelPendenciasFaturamentoTests` (espera e fila) e `SenhaNaChegadaTests`.

@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<AtendimentoService>();
         services.AddScoped<EstornoAtendimentoService>();
         services.AddScoped<FaturamentoService>();
+        services.AddScoped<SenhaNaChegadaService>();
         services.AddScoped<GuiaAnsNaBaixaService>();
         services.AddScoped<AutorizacaoTissService>();
         services.AddScoped<PendenciaService>();

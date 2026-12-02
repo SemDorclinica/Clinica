@@ -223,6 +223,22 @@ public class Agendamento
     public DateTime? ChegadaEm { get; set; }
 
     /// <summary>
+    /// A SENHA DA GUIA que o paciente trouxe ao chegar (dez/2026, "Guias sem senha"), guardada até a
+    /// guia nascer — a guia nasce no "Chegou" com a guia na marcação, ou quando o atendimento é
+    /// concluído. Ao nascer, <c>SenhaNaChegadaService.AplicarAsync</c> dá a baixa pelo caminho único
+    /// (<c>FaturamentoService.DarBaixaAsync</c>) e limpa este campo; se a baixa for recusada (formato,
+    /// a mesma senha em outra sessão do dia), a senha fica aqui e a recusa vai para a observação da
+    /// pendência. Nulo = nada guardado. Não é token do beneficiário: é o número que vai na guia.
+    /// </summary>
+    public string? SenhaNaChegada { get; set; }
+
+    /// <summary>Quem informou a <see cref="SenhaNaChegada"/> e quando (hora de parede).</summary>
+    public string? SenhaNaChegadaPor { get; set; }
+
+    /// <inheritdoc cref="SenhaNaChegadaPor"/>
+    public DateTime? SenhaNaChegadaEm { get; set; }
+
+    /// <summary>
     /// O PROFISSIONAL avisou que quer este paciente agora (parcela 38).
     ///
     /// É diferente de <see cref="InicioAtendimentoEm"/>, e a diferença é a clínica real:

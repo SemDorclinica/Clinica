@@ -150,3 +150,22 @@ textarea.campo.fat-texto{font:inherit}
 .fat-baixa-envio .botoes-linha{flex-wrap:wrap;justify-content:flex-start}
 .fat-baixa-envio .botoes-linha:empty{display:none}
 .fat-baixa-envio .botoes-linha .botao{white-space:nowrap}
+
+/* GUIAS SEM SENHA (dez/2026): a fila por convênio × espera e a idade de cada linha.
+   Azul de ação da SemDor (--wa-acao), não o --acento global (azul-marinho). */
+.fat-pendencias .fila-sem-senha{margin-bottom:var(--space-4)}
+.fat-pendencias .fila-sem-senha .cartao-titulo{padding:var(--space-4) var(--space-6) var(--space-2);margin-bottom:0}
+.fat-pendencias .fila-sem-senha .cartao-titulo p{font-weight:400}
+.fat-pendencias .fila-tabela th[scope="row"]{font-weight:600;text-align:left;background:none}
+.fat-pendencias .fila-tabela .link{color:var(--wa-acao);text-align:left}
+.fat-pendencias .fila-tabela tr.marcada{background:var(--wa-acao-suave)}
+.fat-pendencias .fila-numero{min-width:40px;height:28px;padding:0 var(--space-2);border:1px solid var(--borda);border-radius:var(--radius-pilula);
+  background:var(--superficie);color:var(--texto-primario);font:inherit;font-weight:600;cursor:pointer}
+.fat-pendencias .fila-numero:hover{border-color:var(--borda-hover);background:var(--superficie-hover)}
+.fat-pendencias .fila-numero:focus-visible,.fat-pendencias .fila-tabela .link:focus-visible{outline:2px solid var(--wa-acao);outline-offset:2px}
+.fat-pendencias .fila-numero.faixa-QuatroASete{border-color:var(--aviso);color:var(--aviso-texto);background:var(--aviso-suave)}
+.fat-pendencias .fila-numero.faixa-OitoATrinta,.fat-pendencias .fila-numero.faixa-MaisDeTrinta{border-color:var(--erro);color:var(--erro-texto);background:var(--erro-suave)}
+.fat-pendencias .fila-numero[aria-pressed="true"]{outline:2px solid var(--wa-acao);outline-offset:1px}
+.fat-pendencias .espera{display:block;font-weight:600}
+.fat-pendencias .espera.atencao{color:var(--aviso-texto)}
+.fat-pendencias .espera.perigo{color:var(--erro-texto)}

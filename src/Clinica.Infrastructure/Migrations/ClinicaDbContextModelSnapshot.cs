@@ -212,6 +212,17 @@ namespace Clinica.Infrastructure.Migrations
                     b.Property<int?>("SalaId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SenhaNaChegada")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("SenhaNaChegadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("SenhaNaChegadaPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("SerieId")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");

@@ -162,4 +162,83 @@ public sealed class PainelPendenciasFaturamentoTests
             Assert.DoesNotContain("Nao", PainelPendenciasFaturamento.ComoObter(f));
         Assert.Equal("pelo app do paciente", PainelPendenciasFaturamento.ComoObter(FormaObtencao.App));
     }
+
+    // ==================== Guias sem senha (dez/2026) ====================
+
+    private static readonly DateOnly Hoje = new(2026, 12, 2);
+
+    private static PendenciaCodigo Atendida(int id, int diasAtras, string? codigo, Convenio familia = Convenio.Personalizado)
+        => P(id, OrdemCodigo.Primeiro, NivelUrgencia.Vermelho, convenio: familia) with
+        {
+            ConvenioCodigo = codigo,
+            DataAtendimento = diasAtras < 0 ? null : Hoje.AddDays(-diasAtras)
+        };
+
+    [Theory]
+    [InlineData(0, FaixaDeEspera.AteTres, "atendida hoje", null)]
+    [InlineData(3, FaixaDeEspera.AteTres, "há 3 dias", null)]
+    [InlineData(4, FaixaDeEspera.QuatroASete, "há 4 dias", "atencao")]
+    [InlineData(7, FaixaDeEspera.QuatroASete, "há 7 dias", "atencao")]
+    [InlineData(8, FaixaDeEspera.OitoATrinta, "há 8 dias", "perigo")]
+    [InlineData(30, FaixaDeEspera.OitoATrinta, "há 30 dias", "perigo")]
+    [InlineData(31, FaixaDeEspera.MaisDeTrinta, "há 31 dias", "perigo")]
+    public void A_espera_conta_do_atendimento_com_os_cortes_de_3_e_7_dias(int dias, FaixaDeEspera faixa, string texto, string? tom)
+    {
+        var p = Atendida(1, dias, "SULAMERICA");
+        Assert.Equal(dias, EsperaDaGuia.Dias(p, Hoje));
+        Assert.Equal(faixa, EsperaDaGuia.Faixa(dias));
+        Assert.Equal(texto, EsperaDaGuia.Texto(dias));
+        Assert.Equal(tom, EsperaDaGuia.Tom(dias));
+    }
+
+    [Fact]
+    public void Sem_data_de_atendimento_nao_tem_faixa_e_fica_fora_do_recorte_por_espera()
+    {
+        var semData = Atendida(1, -1, "SULAMERICA");
+        Assert.Null(EsperaDaGuia.Dias(semData, Hoje));
+        Assert.Null(EsperaDaGuia.Faixa(null));
+        Assert.Empty((FiltroPendencias.Nenhum with { Espera = FaixaDeEspera.AteTres }).Aplicar([semData], Hoje));
+    }
+
+    [Fact]
+    public void O_recorte_por_operadora_separa_personalizados_que_a_familia_junta()
+    {
+        List<PendenciaCodigo> todos =
+        [
+            Atendida(1, 2, "SULAMERICA"),
+            Atendida(2, 10, "SULAMERICA"),
+            Atendida(3, 10, "PORTO"),
+            Atendida(4, 40, null, Convenio.Amil),
+        ];
+        // A família junta SulAmérica e Porto; o código separa.
+        Assert.Equal(3, (FiltroPendencias.Nenhum with { Convenio = Convenio.Personalizado }).Aplicar(todos).Count());
+        Assert.Equal([1, 2], (FiltroPendencias.Nenhum with { ConvenioCodigo = "sulamerica" }).Aplicar(todos).Select(p => p.CodigoId));
+        // Ficha sem código cai na família.
+        Assert.Equal([4], (FiltroPendencias.Nenhum with { ConvenioCodigo = "Amil" }).Aplicar(todos).Select(p => p.CodigoId));
+
+        var f = FiltroPendencias.Nenhum with { ConvenioCodigo = "SULAMERICA", Espera = FaixaDeEspera.OitoATrinta };
+        Assert.Equal([2], f.Aplicar(todos, Hoje).Select(p => p.CodigoId));
+        Assert.True(f.Ativo);
+        Assert.Contains("esperando 8 a 30 dias", f.Partes());
+    }
+
+    [Fact]
+    public void A_fila_por_operadora_conta_por_faixa_sobre_o_total_e_poe_a_mais_atrasada_primeiro()
+    {
+        List<PendenciaCodigo> todos =
+        [
+            Atendida(1, 1, "SULAMERICA"),
+            Atendida(2, 2, "SULAMERICA"),
+            Atendida(3, 5, "SULAMERICA"),
+            Atendida(4, 12, "PORTO"),
+            Atendida(5, -1, "PORTO"),
+        ];
+        var fila = EsperaDaGuia.Fila(todos, Hoje);
+        Assert.Equal(["PORTO", "SULAMERICA"], fila.Select(l => l.Chave));
+        Assert.Equal([0, 0, 1, 0], fila[0].PorFaixa);
+        Assert.Equal(2, fila[0].Total); // a sem data conta só no total
+        Assert.Equal([2, 1, 0, 0], fila[1].PorFaixa);
+        Assert.Equal(1, fila[0].AcimaDoAlerta);
+        Assert.Empty(EsperaDaGuia.Fila([], Hoje));
+    }
 }

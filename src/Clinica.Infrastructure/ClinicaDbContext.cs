@@ -599,6 +599,10 @@ public class ClinicaDbContext : DbContext
             e.Property(a => a.CriadoEm).HasColumnType("timestamp without time zone");
             e.Property(a => a.ChaveImportacao).HasMaxLength(160);
             e.HasIndex(a => a.ChaveImportacao).IsUnique();
+            // A senha da guia informada na chegada (dez/2026): o teto é o do número da guia no código.
+            e.Property(a => a.SenhaNaChegada).HasMaxLength(60);
+            e.Property(a => a.SenhaNaChegadaPor).HasMaxLength(80);
+            e.Property(a => a.SenhaNaChegadaEm).HasColumnType("timestamp without time zone");
             e.HasKey(a => a.Id);
             // Hora de parede (sem fuso). Evita o erro do Npgsql com DateTime local/unspecified.
             e.Property(a => a.DataHora).HasColumnType("timestamp without time zone");
