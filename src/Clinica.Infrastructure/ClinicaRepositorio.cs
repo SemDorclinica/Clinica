@@ -438,6 +438,34 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(c => c.GuiaAns)
             .FirstOrDefaultAsync(c => c.Id == codigoId, ct);
 
+    public async Task<IReadOnlyDictionary<int, int>> HorariosSemDesfechoPorProfissionalAsync(
+        DateTime inicio, DateTime fim, int? profissionalId = null, CancellationToken ct = default)
+        => await ConsultaHorariosSemDesfecho(inicio, fim, profissionalId)
+            .ToDictionaryAsync(x => x.ProfissionalId, x => x.Quantos, ct);
+
+    /// <summary>A contagem dos horários sem desfecho por profissional — pública para a rede de tradução.</summary>
+    public IQueryable<HorariosSemDesfechoDoProfissional> ConsultaHorariosSemDesfecho(DateTime inicio, DateTime fim, int? profissionalId)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(a => a.Status == StatusAgendamento.Agendado && a.DataHora >= inicio && a.DataHora < fim
+                && (profissionalId == null || a.ProfissionalId == profissionalId))
+            .GroupBy(a => a.ProfissionalId ?? 0)
+            .Select(g => new HorariosSemDesfechoDoProfissional(g.Key, g.Count()));
+
+    public async Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
+        IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default)
+    {
+        if (numeros.Count == 0) return [];
+        var lista = numeros.Distinct().ToList();
+        var fora = ignorar.ToList();
+        // Projeção: quatro colunas, nunca a guia inteira com o atendimento.
+        return await _db.Codigos.AsNoTracking()
+            .Where(c => c.NumeroGuiaReal != null && lista.Contains(c.NumeroGuiaReal) && !fora.Contains(c.Id))
+            .OrderBy(c => c.Atendimento!.Data).ThenBy(c => c.Id)
+            .Select(c => new UsoDoNumeroDaGuia(c.Id, c.NumeroGuiaReal!, c.Atendimento!.Paciente!.Nome, c.Atendimento.Data, c.Tipo,
+                c.Atendimento.PacienteId, c.AtendimentoId))
+            .ToListAsync(ct);
+    }
+
     public Task<GuiaTissConsulta?> UltimaGuiaAnsDoProfissionalAsync(string nomeProfissional, CancellationToken ct = default)
         => _db.GuiasTissConsulta.AsNoTracking()
             .Where(g => g.NomeProfissional == nomeProfissional)
@@ -4865,3 +4893,6 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         return $"Não foi possível gravar. O banco respondeu: {causa}";
     }
 }
+
+/// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>
+public sealed record HorariosSemDesfechoDoProfissional(int ProfissionalId, int Quantos);

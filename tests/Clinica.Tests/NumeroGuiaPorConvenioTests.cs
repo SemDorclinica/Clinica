@@ -121,16 +121,17 @@ public class NumeroGuiaPorConvenioTests : IDisposable
             [
                 new EntradaConvenio("UnimedPadrao", "Unimed", Convenio.UnimedPadrao, true,
                     FormatoNumeroGuia: FormatoNumeroGuia.SemValidacao),
-                new EntradaConvenio("SulAmerica", "Sul América", Convenio.Personalizado, true,
+                new EntradaConvenio("Bradesco", "Bradesco Saúde", Convenio.Personalizado, true,
                     FormatoNumeroGuia: FormatoNumeroGuia.Alfanumerico)
             ]);
 
             CatalogoConvenios.FormatoDoNumeroDaGuia("UnimedPadrao")
                 .Should().Be(FormatoNumeroGuia.SemValidacao);
 
-            // A Sul América não existe no enum Convenio: ela é do catálogo, e é por isso
-            // que o formato é dado e não código.
-            CatalogoConvenios.FormatoDoNumeroDaGuia("SulAmerica")
+            // O convênio personalizado não existe no enum Convenio: ele é do catálogo, e é por
+            // isso que o formato é dado e não código. (A SulAmérica, que nasceu aqui como exemplo,
+            // ganhou formato deduzido em dez/2026 — SenhaDaGuiaAmilSulAmericaTests.)
+            CatalogoConvenios.FormatoDoNumeroDaGuia("Bradesco")
                 .Should().Be(FormatoNumeroGuia.Alfanumerico);
         }
         finally
@@ -145,8 +146,11 @@ public class NumeroGuiaPorConvenioTests : IDisposable
     /// </summary>
     [Fact]
     public void Fora_do_catalogo_familia_embutida_usa_o_padrao()
-        => CatalogoConvenios.FormatoDoNumeroDaGuia("Amil")
-            .Should().Be(FormatoNumeroGuia.Alfanumerico);
+    {
+        CatalogoConvenios.FormatoDoNumeroDaGuia("Petrobras").Should().Be(FormatoNumeroGuia.Alfanumerico);
+        // A Amil: o padrão gravável é "letras e números", que a baixa lê como a senha (dez/2026).
+        CatalogoConvenios.FormatoDoNumeroDaGuia("Amil").Should().Be(FormatoNumeroGuia.SenhaAmil);
+    }
 
     /// <summary>
     /// Código DESCONHECIDO não valida nada. Aqui não se sabe de que operadora é a guia, e
@@ -197,14 +201,14 @@ public class NumeroGuiaPorConvenioTests : IDisposable
     }
 
     [Fact]
-    public async Task Baixa_de_guia_da_Amil_aceita_letra_e_numero()
+    public async Task Baixa_de_guia_da_Amil_aceita_a_senha_com_letra_e_numero()
     {
         var codigoId = await SemearGuiaAsync(Convenio.Amil);
 
         await new FaturamentoService(_repo).DarBaixaAsync(
-            codigoId, new DateOnly(2026, 8, 7), "AMI2026X41", "sec", null);
+            codigoId, new DateOnly(2026, 8, 7), "TR1111111111111", "sec", null);
 
-        (await _db.Codigos.FindAsync(codigoId))!.NumeroGuiaReal.Should().Be("AMI2026X41");
+        (await _db.Codigos.FindAsync(codigoId))!.NumeroGuiaReal.Should().Be("TR1111111111111");
     }
 
     [Fact]

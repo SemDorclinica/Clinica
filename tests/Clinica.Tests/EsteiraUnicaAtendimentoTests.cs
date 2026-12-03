@@ -187,7 +187,9 @@ public class EsteiraUnicaAtendimentoTests : IDisposable
         await VenderPacoteAsync(id);
 
         await PelaAgendaAsync(id, Quando);
-        await PeloAvulsoAsync(id, Quando.AddHours(1));
+        // Segunda sessão IGUAL no dia: desde dez/2026 só entra com a repetição confirmada pela tela.
+        using (RepeticaoDoAtendimento.Confirmar())
+            await PeloAvulsoAsync(id, Quando.AddHours(1));
 
         var saldos = await _pacotes.DoPacienteAsync(id);
         saldos.Single().SaldoSessoes.Should().Be(8, "duas sessões foram atendidas");
@@ -229,7 +231,9 @@ public class EsteiraUnicaAtendimentoTests : IDisposable
         var id = await PacienteAsync();
 
         await PelaAgendaAsync(id, Quando);
-        await PeloAvulsoAsync(id, Quando.AddHours(2));
+        // Segunda sessão IGUAL no dia: desde dez/2026 só entra com a repetição confirmada pela tela.
+        using (RepeticaoDoAtendimento.Confirmar())
+            await PeloAvulsoAsync(id, Quando.AddHours(2));
 
         (await _agenda.DoDiaAsync(DateOnly.FromDateTime(Quando))).Should().HaveCount(2);
         (await _db.Atendimentos.CountAsync()).Should().Be(2);

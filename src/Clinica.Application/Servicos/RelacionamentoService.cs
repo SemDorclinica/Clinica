@@ -156,7 +156,7 @@ public sealed class RelacionamentoService
         return new HistoricoFaltas(
             pacienteId,
             faltas.Count,
-            historico.Count(a => a.Status == StatusAgendamento.Cancelado),
+            historico.Count(a => a.ContaComoCancelamento),
             atendidos + faltas.Count,
             faltas.Count == 0
                 ? null

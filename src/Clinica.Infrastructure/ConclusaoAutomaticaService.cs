@@ -158,7 +158,8 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
         }
         else
         {
-            var avisoDesde = agora.AddDays(-ConclusaoPorProfissional.DiasDoAvisoSemChegada);
+            // Sem corte de 30 dias (dez/2026, decisão do dono): a mesma janela da conferência da agenda.
+            var avisoDesde = agora.Date.AddDays(-ConclusaoPorProfissional.DiasMaximoRetroativo);
             abertos = abertos.Where(a => a.ChegadaEm == null && a.DataHora >= avisoDesde);
         }
         return abertos.OrderBy(a => a.Id).Take(500);
@@ -204,21 +205,168 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
 
     /// <summary>
     /// Os horários SEM chegada que passaram do prazo, por profissional — o aviso do sino da recepção
-    /// ("3 horários sem chegada na agenda de Dra. Ana: confirme falta ou presença"). Dos últimos
-    /// <see cref="ConclusaoPorProfissional.DiasDoAvisoSemChegada"/> dias.
+    /// ("3 horários sem chegada na agenda de Dra. Ana: confirme falta ou presença"). Até
+    /// <see cref="ConclusaoPorProfissional.DiasMaximoRetroativo"/> dias, a janela da conferência da agenda.
+    /// </summary>
+    ///
+    /// E, na MESMA leitura do sino (dez/2026, sem relógio novo), os horários de DIAS ANTERIORES ainda em
+    /// "Agendado" que a regra do profissional não alcança — profissional sem a conclusão automática, ou
+    /// horário anterior à data dela. É o caso de 14/09/2026: a sessão foi cobrada da operadora e o horário
+    /// ficou "Agendado", sem atendimento e sem guia. Leitura só: quem resolve é a recepção.
     /// </summary>
     public async Task<IReadOnlyList<HorariosSemChegada>> SemChegadaAsync(DateTime agora, CancellationToken ct = default)
-        => (await VencidosPorProfissionalAsync(agora, comChegada: false, 0, ct))
+    {
+        // SEQUENCIAL: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var vencidos = await VencidosPorProfissionalAsync(agora, comChegada: false, 0, ct);
+        var paradosAnteriores = await ConsultaDeDiasAnterioresForaDaRegra(agora).ToListAsync(ct);
+
+        // Os que já têm evolução vigente (dez/2026): o paciente veio e a guia só espera o "Veio".
+        var ids = vencidos.Select(l => l.Horario.Id).Concat(paradosAnteriores.Select(a => a.Id)).ToList();
+        var comEvolucao = ids.Count == 0 ? new HashSet<int>() : (await db.Evolucoes.AsNoTracking()
+                .Where(e => e.AgendamentoId != null && ids.Contains(e.AgendamentoId.Value) && e.CanceladaEm == null)
+                .Select(e => e.AgendamentoId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
+
+        var semChegada = vencidos
             .GroupBy(l => l.Profissional.Id)
             .Select(g =>
             {
                 var p = g.First().Profissional;
                 var nome = string.IsNullOrWhiteSpace(p.NomeCurto) ? p.Nome : p.NomeCurto!;
                 return new HorariosSemChegada(p.Id, nome, g.Count(), g.Min(l => l.Horario.DataHora),
-                    ConclusaoPorProfissional.ChaveSemChegada(p.Id, g.Max(l => l.Horario.Id), g.Count()));
-            })
-            .OrderBy(h => h.MaisAntigo)
-            .ToList();
+                    ConclusaoPorProfissional.ChaveSemChegada(p.Id, g.Max(l => l.Horario.Id), g.Count()),
+                    ComEvolucao: g.Count(l => comEvolucao.Contains(l.Horario.Id)));
+            });
+
+        var anteriores = paradosAnteriores
+            .GroupBy(a => a.ProfissionalId ?? 0)
+            .Select(g =>
+            {
+                var p = g.First().Profissional;
+                var nome = p is null ? ConclusaoPorProfissional.SemProfissional
+                    : string.IsNullOrWhiteSpace(p.NomeCurto) ? p.Nome : p.NomeCurto!;
+                return new HorariosSemChegada(g.Key, nome, g.Count(), g.Min(a => a.DataHora),
+                    ConclusaoPorProfissional.ChaveDeDiasAnteriores(g.Key, g.Max(a => a.Id), g.Count()), DeDiasAnteriores: true,
+                    ComEvolucao: g.Count(a => comEvolucao.Contains(a.Id)));
+            });
+
+        return semChegada.Concat(anteriores).OrderBy(h => h.MaisAntigo).ToList();
+    }
+
+    /// <summary>
+    /// Os horários "Agendado" de DIAS ANTERIORES (até <see cref="ConclusaoPorProfissional.DiasMaximoRetroativo"/>
+    /// dias, a janela da conferência da agenda) que a conclusão por profissional NÃO alcança — a outra metade do sino, sem sobreposição: o que a
+    /// regra alcança já é concluído (com chegada) ou já é avisado como "sem chegada". Público para a rede de tradução.
+    /// </summary>
+    public IQueryable<Agendamento> ConsultaDeDiasAnterioresForaDaRegra(DateTime agora)
+    {
+        var hoje = agora.Date;
+        var desde = hoje.AddDays(-ConclusaoPorProfissional.DiasMaximoRetroativo);
+        return db.Agendamentos.AsNoTracking().Include(a => a.Profissional)
+            .Where(a => a.Status == StatusAgendamento.Agendado && a.DataHora < hoje && a.DataHora >= desde
+                // O "!= null" explícito: sem ele, NULL > 0 é NULL no SQL, o NOT de NULL é NULL e o
+                // profissional SEM a regra (horas nulas) sumia do aviso.
+                && !(a.Profissional != null
+                     && a.Profissional.ConcluirAutomaticamenteHoras != null
+                     && a.Profissional.ConcluirAutomaticamenteHoras > 0
+                     && a.Profissional.ConcluirAutomaticamenteHoras <= Profissional.ConcluirAutomaticamenteHorasMaximo
+                     && a.Profissional.ConcluirAutomaticamenteDesde != null
+                     && a.DataHora >= a.Profissional.ConcluirAutomaticamenteDesde))
+            .OrderBy(a => a.Id).Take(500);
+    }
+
+    // ==================== O horário cuja sessão foi lançada POR FORA (dez/2026) ====================
+    //
+    // "Nenhum horário sem desfecho": o horário vencido, sem chegada, cujo paciente TEM a sessão daquele dia
+    // lançada por fora (o Novo atendimento, sem passar pelo horário) — veio, e o atendimento já existe. O laço
+    // o encerra apontando para essa sessão pelo MESMO AgendaService.SubstituirPorSessaoAsync da conferência:
+    // nenhuma guia nasce (a sessão já tem as dela). Só quando é inequívoco: UMA sessão do dia, da mesma
+    // modalidade (na consulta, a mesma especialidade), que nenhum horário usa, e UM horário disputando-a.
+
+    /// <summary>Quem assina o encerramento automático na trilha.</summary>
+    public const string OperadorSubstituicao = "sistema:conclusao-automatica (sessão lançada por fora)";
+
+    /// <summary>Os pares (horário, sessão) que o laço encerra — inequívocos, até 120 dias para trás.</summary>
+    public async Task<(int HorarioId, int AtendimentoId)[]> SubstituiveisAsync(DateTime agora, int depois = 0, CancellationToken ct = default)
+    {
+        var hoje = agora.Date;
+        var desde = hoje.AddDays(-ConclusaoPorProfissional.DiasMaximoRetroativo);
+        // Página a página (200 horários) até achar par ou acabar: uma página inteira sem par não para a busca.
+        while (!ct.IsCancellationRequested)
+        {
+            var horarios = await ConsultaHorariosVencidosSemChegada(hoje, desde, depois).ToListAsync(ct);
+            if (horarios.Count == 0) return [];
+            var achados = await ParesDaPaginaAsync(horarios, ct);
+            if (achados.Length > 0 || horarios.Count < TamanhoDaPagina) return achados;
+            depois = horarios[^1].Id;
+        }
+        return [];
+    }
+
+    private const int TamanhoDaPagina = 200;
+
+    private async Task<(int HorarioId, int AtendimentoId)[]> ParesDaPaginaAsync(List<Agendamento> horarios, CancellationToken ct)
+    {
+
+        // SEQUENCIAL: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var pacientes = horarios.Select(h => h.PacienteId).Distinct().ToList();
+        var de = DateOnly.FromDateTime(horarios.Min(h => h.DataHora));
+        var ate = DateOnly.FromDateTime(horarios.Max(h => h.DataHora));
+        var sessoes = await db.Atendimentos.AsNoTracking().Include(a => a.Codigos)
+            .Where(a => pacientes.Contains(a.PacienteId) && a.Data >= de && a.Data <= ate && a.EstornadoEm == null)
+            .ToListAsync(ct);
+        if (sessoes.Count == 0) return [];
+        var idsDasSessoes = sessoes.Select(a => a.Id).ToList();
+        var usadas = (await db.Agendamentos.AsNoTracking()
+                .Where(a => (a.AtendimentoId != null && idsDasSessoes.Contains(a.AtendimentoId.Value))
+                    || (a.AtendimentoSubstitutoId != null && idsDasSessoes.Contains(a.AtendimentoSubstitutoId.Value)))
+                .Select(a => new { a.AtendimentoId, a.AtendimentoSubstitutoId })
+                .ToListAsync(ct))
+            .SelectMany(a => new[] { a.AtendimentoId, a.AtendimentoSubstitutoId })
+            .Where(id => id != null).Select(id => id!.Value).ToHashSet();
+
+        var pares = new List<(int HorarioId, int AtendimentoId)>();
+        foreach (var h in horarios)
+        {
+            var livres = sessoes.Where(a => a.PacienteId == h.PacienteId && a.Data == DateOnly.FromDateTime(h.DataHora)
+                && !usadas.Contains(a.Id));
+            var iguais = AtendimentoService.IguaisNoDia(livres, h.ModalidadeCodigo ?? h.ModalidadePrevista.ToString(),
+                h.ModalidadePrevista == Clinica.Domain.ModalidadeAtendimento.Consulta ? h.EspecialidadeConsultaCodigo : null);
+            if (iguais.Count == 1) pares.Add((h.Id, iguais[0].Id));
+        }
+        // Dois horários disputando a MESMA sessão: ambíguo — fica para a conferência.
+        return pares.GroupBy(p => p.AtendimentoId).Where(g => g.Count() == 1).Select(g => g.Single())
+            .OrderBy(p => p.HorarioId).ToArray();
+    }
+
+    /// <summary>O recorte do banco (vencido, em aberto, sem chegada, sem atendimento) — público para a rede de tradução.</summary>
+    public IQueryable<Agendamento> ConsultaHorariosVencidosSemChegada(DateTime hoje, DateTime desde, int depois)
+        => db.Agendamentos.AsNoTracking()
+            .Where(a => a.Id > depois && a.Status == StatusAgendamento.Agendado && a.ChegadaEm == null
+                && a.AtendimentoId == null && a.DataHora < hoje && a.DataHora >= desde)
+            .OrderBy(a => a.Id).Take(TamanhoDaPagina);
+
+    /// <summary>
+    /// Encerra UM horário pela sessão lançada por fora, se o par ainda vale. Mesma transação e mesmo
+    /// bloqueio sem espera dos outros laços: rodar duas vezes, ou em duas estações, encerra uma vez só.
+    /// </summary>
+    public Task<bool> SubstituirPelaSessaoDoDiaAsync(int horarioId, int atendimentoId, DateTime agora, CancellationToken ct = default)
+        => db.Database.CreateExecutionStrategy().ExecuteAsync(c => SubstituirNaTransacaoAsync(horarioId, atendimentoId, agora, c), ct);
+
+    private async Task<bool> SubstituirNaTransacaoAsync(int horarioId, int atendimentoId, DateTime agora, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (!await TentarBloquearAsync(20261202, horarioId, ct)) return false;
+        db.ChangeTracker.Clear();
+        // A releitura dentro da transação: o par ainda é inequívoco? (outra estação, a recepção ou a
+        // correção da GRD podem ter ligado o horário ou a sessão no meio-tempo.)
+        var aindaVale = (await SubstituiveisAsync(agora, horarioId - 1, ct))
+            .Any(p => p.HorarioId == horarioId && p.AtendimentoId == atendimentoId);
+        if (!aindaVale) return false;
+        db.ChangeTracker.Clear();
+        await agenda.SubstituirPorSessaoAsync(horarioId, atendimentoId, OperadorSubstituicao, ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
 
     /// <summary>Os rascunhos abertos cuja última alteração passou do prazo (depois de ativar a regra).</summary>
     public async Task<int[]> RascunhosVencidosAsync(DateTime agora, int depois = 0, CancellationToken ct = default)
@@ -426,6 +574,36 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 { Clinica.Application.Diagnostico.Registrar("Conclusão automática por profissional indisponível; as outras etapas seguem", ex); }
+
+                // 4) O horário vencido cuja sessão foi lançada por fora (dez/2026): encerrado apontando para ela.
+                // Em try próprio, como as outras: falhar aqui não para nada.
+                try
+                {
+                    int subDepois = 0, feitas = 0;
+                    while (!ct.IsCancellationRequested && feitas < ConclusaoPorProfissional.MaximoPorVolta)
+                    {
+                        (int HorarioId, int AtendimentoId)[] pares;
+                        using (var scope = scopes.CreateScope())
+                            pares = await scope.ServiceProvider.GetRequiredService<ConclusaoAutomaticaService>().SubstituiveisAsync(Agora, subDepois, ct);
+                        if (pares.Length == 0) break;
+                        foreach (var (horario, sessao) in pares.Take(ConclusaoPorProfissional.MaximoPorVolta - feitas))
+                        {
+                            feitas++;
+                            if (falhas.Esperando("substituicao", horario, Agora)) continue;
+                            try
+                            {
+                                using var scope = scopes.CreateScope();
+                                await scope.ServiceProvider.GetRequiredService<ConclusaoAutomaticaService>().SubstituirPelaSessaoDoDiaAsync(horario, sessao, Agora, ct);
+                            }
+                            catch (Exception ex) when (!ct.IsCancellationRequested)
+                            { falhas.Falhou("substituicao", horario, Agora); Clinica.Application.Diagnostico.Registrar($"Horário {horario} não pôde ser encerrado pela sessão lançada por fora; será reavaliado em {EsperaDepoisDaFalha.Intervalo.TotalMinutes:0} min", ex); }
+                        }
+                        subDepois = pares[^1].HorarioId;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                { Clinica.Application.Diagnostico.Registrar("Encerramento pela sessão lançada por fora indisponível; as outras etapas seguem", ex); }
 
                 if (avisar is not null)
                 {

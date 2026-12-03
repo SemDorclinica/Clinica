@@ -17,6 +17,7 @@
     só fechar, e a guia já baixada não fica pendurada na lista de trás.
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="Dar baixa em lote" Subtitulo="Informe o número da guia gerada no sistema do convênio para cada linha. Linhas sem número são ignoradas." Largura="largo" AoFechar="AoFechar">
     <ChildContent>
@@ -55,6 +56,7 @@
                                            aria-label="@($"Número da guia — {l.Descricao}")" autocomplete="off"
                                            @oninput="e => l.NumeroGuia = e.Value?.ToString()" />
                                     @if (l.CriticaDoNumero is { } critica) { <span class="campo-erro">@critica</span> }
+                                    else if (l.AvisoDoNumero is { } atencao) { <span class="campo-atencao">@atencao</span> }
                                     else if (Dica(l) is { } dica) { <span class="campo-dica">@dica</span> }
                                 }
                             </td>
@@ -124,7 +126,7 @@
         return AoBaixarPelaGuia.InvokeAsync();
     }
 
-    private static string? Dica(LinhaDaRodada l) => RegraNumeroGuia.Dica(l.Formato);
+    private static string? Dica(LinhaDaRodada l) => RegraNumeroGuia.Dica(l.Formato, l.Tipo);
 
     private async Task ConfirmarAsync()
     {
@@ -140,6 +142,13 @@
         try
         {
             using var escopo = Escopos.CreateScope();
+            // Senha repetida, corrigida ou com o prefixo trocado: pergunta ANTES de gravar (dez/2026).
+            if (await DecisoesDaRodada.AvisosAntesDeAplicarAsync(_linhas, escopo.ServiceProvider.GetRequiredService<FaturamentoService>()) is { } conferir
+                && !await Dialogos.ConfirmarAsync("Conferir os números", conferir, confirmar: "Dar baixa assim mesmo"))
+            {
+                _ocupado = false;
+                return;
+            }
             var (feitas, falhas) = await PainelPendenciasFaturamento.BaixarLoteAsync(
                 _linhas, _data, escopo.ServiceProvider.GetRequiredService<FaturamentoService>());
             aviso = PainelPendenciasFaturamento.AvisoDoLote(feitas, falhas);

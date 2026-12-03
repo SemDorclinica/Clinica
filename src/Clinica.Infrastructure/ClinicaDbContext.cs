@@ -1,3 +1,4 @@
+using Clinica.Domain.Regras;
 using Clinica.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -560,7 +561,13 @@ public class ClinicaDbContext : DbContext
             e.Property(c => c.FormaSegundoCodigo).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.CategoriaComApp).HasConversion<string>().HasMaxLength(20);
             e.Property(c => c.CategoriaSemApp).HasConversion<string>().HasMaxLength(20);
-            e.Property(c => c.FormatoNumeroGuia).HasConversion<string>().HasMaxLength(20);
+            // Os formatos derivados (SenhaAmil, SulAmerica — dez/2026) nunca vão ao banco: o app
+            // de versão anterior não os conhece e derrubaria a leitura do catálogo. ParaGravar os
+            // devolve ao "Letras e números" que os produz.
+            e.Property(c => c.FormatoNumeroGuia).HasConversion(
+                    v => RegraNumeroGuia.ParaGravar(v).ToString(),
+                    s => Enum.Parse<Clinica.Domain.FormatoNumeroGuia>(s))
+                .HasMaxLength(20);
             e.Property(c => c.RegistroAnsOperadora).HasMaxLength(20);
         });
 
@@ -623,6 +630,13 @@ public class ClinicaDbContext : DbContext
             e.HasOne(a => a.AtendimentoSubstituto).WithMany().HasForeignKey(a => a.AtendimentoSubstitutoId)
                 .OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(a => a.DataHora);
+            // O desfecho (dez/2026): a linha de rastro da remarcação aponta para o horário que seguiu.
+            // Sem navegação (ninguém precisa carregar o outro horário junto) e SetNull: o horário novo
+            // que sumir não apaga o rastro.
+            e.HasOne<Agendamento>().WithMany().HasForeignKey(a => a.RemarcadoParaId)
+                .OnDelete(DeleteBehavior.SetNull);
+            e.Property(a => a.CanceladoPor).HasMaxLength(20);
+            e.Property(a => a.MotivoCancelamento).HasMaxLength(500);
 
             // Fundação da recepção: recursos disputados e carimbos do kanban. Todos
             // opcionais — desligar um profissional não pode apagar a agenda dele.

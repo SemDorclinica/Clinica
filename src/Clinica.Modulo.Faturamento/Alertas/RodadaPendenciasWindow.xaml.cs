@@ -45,6 +45,12 @@ public partial class RodadaPendenciasWindow : Window
             MessageBox.Show(this, impedimento, "Rodar pendências", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        // Os avisos que não impedem (C0 corrigido, CO/TR trocado, mesmo número em duas linhas), dez/2026.
+        // A janela bloqueante não lê o banco: o número já usado noutra guia é avisado pelas telas Blazor.
+        if (DecisoesDaRodada.AvisosDasLinhas(Linhas) is { } avisos
+            && MessageBox.Show(this, "Confira antes de gravar — nada impede a baixa:\n\n" + avisos + "\n\nConcluir assim mesmo?",
+                "Rodar pendências", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
         _concluido = true;
         DialogResult = true;
     }

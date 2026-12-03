@@ -744,4 +744,69 @@ public class FechamentoRepasseTests : IDisposable
             .WithMessage(FechamentoRepasseService.MensagemSemMarco);
         (await _servico.FechamentosAsync()).Should().BeEmpty();
     }
+
+    // ==================== A trava do desfecho dos horários (dez/2026) ====================
+
+    private static SessaoUsuario Sessao(PerfilAcesso perfil)
+        => SessaoUsuario.Fotografar(new UsuarioSistema { Id = 9, Nome = "Pessoa Exemplo", Login = "exemplo", Perfil = perfil });
+
+    [Fact]
+    public async Task Horario_sem_desfecho_na_competencia_trava_o_fechamento_e_so_o_Gerente_libera_com_justificativa()
+    {
+        var medica = await ProfissionalAsync();
+        var outra = await ProfissionalAsync("Dra. Outra Exemplo");
+        await RegraAsync(medica, 65m, "Amil");
+        var p = await PacienteAsync("Paciente Exemplo", Convenio.Amil, "Amil");
+        await ReceberAsync(await GuiaAsync(p, medica, new DateOnly(2026, 9, 2)), p, 120m, new DateOnly(2026, 9, 20));
+        // Um horário da médica ainda "Agendado" em setembro; o falta e o da outra profissional não contam.
+        _db.Agendamentos.AddRange(
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 9, 10, 9, 0, 0) },
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 9, 11, 9, 0, 0), Status = StatusAgendamento.Faltou },
+            new Agendamento { PacienteId = p.Id, ProfissionalId = outra, DataHora = new DateTime(2026, 9, 12, 9, 0, 0) });
+        await _db.SaveChangesAsync();
+
+        var previa = await PreviaDeAsync(medica, Setembro);
+        previa.HorariosSemDesfecho.Should().Be(1);
+        RepasseNaTela.Situacao(previa).Texto.Should().Be("Horários sem desfecho");
+        RepasseNaTela.Detalhe(previa).Should().Contain("1 horário sem desfecho");
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Financeiro)))
+        {
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "financeiro"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*1 horário sem desfecho em 09/2026*");
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "financeiro",
+                    liberacaoSemDesfecho: "paciente avisou por telefone"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("Só o Gerente*");
+        }
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(0);
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Gerente)))
+        {
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "gerente", liberacaoSemDesfecho: "ok"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*justificativa*");
+            await _servico.FecharAsync(medica, Setembro, "gerente", liberacaoSemDesfecho: "horário da agenda importada, conferido à mão");
+        }
+
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(1);
+        var trilha = await _db.Auditoria.SingleAsync(e => e.Acao == "RepasseLiberadoSemDesfecho");
+        trilha.Operador.Should().Be("gerente");
+        trilha.Detalhe.Should().Contain("1 horário sem desfecho").And.Contain("conferido à mão");
+    }
+
+    [Fact]
+    public void A_trava_olha_a_competencia_so_ate_ontem_e_cobra_justificativa_de_verdade()
+    {
+        var (de, ate) = TravaDoRepasse.Periodo(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), new DateTime(2026, 12, 10, 15, 0, 0));
+        de.Should().Be(new DateTime(2026, 12, 1));
+        ate.Should().Be(new DateTime(2026, 12, 10), "o horário de hoje ainda pode acontecer");
+        TravaDoRepasse.Periodo(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), new DateTime(2026, 12, 10)).Fim
+            .Should().Be(new DateTime(2026, 10, 1));
+        FluentActions.Invoking(() => TravaDoRepasse.ValidarJustificativa("  curta ")).Should().Throw<InvalidOperationException>();
+        TravaDoRepasse.ValidarJustificativa("  conferido com a médica  ").Should().Be("conferido com a médica");
+        TravaDoRepasse.PodeLiberar(Sessao(PerfilAcesso.Gerente)).Should().BeTrue();
+        TravaDoRepasse.PodeLiberar(Sessao(PerfilAcesso.Financeiro)).Should().BeFalse();
+        TravaDoRepasse.ContadorDaJustificativa(null).Should().Be("Mínimo 10 letras · 0/10");
+        TravaDoRepasse.ContadorDaJustificativa("  curta ").Should().Be("Mínimo 10 letras · 5/10");
+        TravaDoRepasse.ContadorDaJustificativa("conferido com a médica").Should().Be("Mínimo 10 letras · 10/10");
+    }
 }

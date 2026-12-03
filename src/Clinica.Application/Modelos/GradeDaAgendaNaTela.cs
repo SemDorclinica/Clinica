@@ -335,7 +335,10 @@ public static class GradeDaAgendaNaTela
         ModalidadeFamilia = a.ModalidadePrevista,
         Sala = a.Sala?.Nome ?? string.Empty,
         Profissional = a.Profissional?.Rotulo ?? "sem profissional",
-        StatusRotulo = Rotular(a.Status),
+        // O desfecho (dez/2026): o rastro da remarcação diz "Remarcado", e o cancelamento diz por quem.
+        StatusRotulo = a.Remarcado ? "Remarcado"
+            : a.Status == StatusAgendamento.Cancelado && QuemCancelou.Rotulo(a.CanceladoPor) is { } por ? $"Cancelado {por}"
+            : Rotular(a.Status),
         Situacao = a.Status,
         Etapa = a.Etapa,
         EhEncaixe = a.Encaixe,

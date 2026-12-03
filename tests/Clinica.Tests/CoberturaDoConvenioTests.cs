@@ -212,7 +212,8 @@ public class CoberturaDoConvenioTests : IDisposable
         // Outro dia, mesma modalidade: a acupuntura que já existia continua remarcável.
         await _agenda.RemarcarAsync(antiga.Id, Segunda.AddDays(2), null, operador: "recepcao");
 
-        (await _db.Agendamentos.AsNoTracking().SingleAsync()).DataHora.Should().Be(Segunda.AddDays(2));
+        // (Segunda já passou: o dia antigo guarda o rastro da remarcação, dez/2026.)
+        (await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.RemarcadoParaId == null)).DataHora.Should().Be(Segunda.AddDays(2));
         // Mas uma acupuntura NOVA pelo plano já não entra.
         await FluentActions.Awaiting(() => AcupunturaAsync(p.Id, Segunda.AddDays(9)))
             .Should().ThrowAsync<CoberturaDoConvenioException>();
