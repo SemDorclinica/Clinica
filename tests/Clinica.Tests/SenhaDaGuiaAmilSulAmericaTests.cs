@@ -162,9 +162,12 @@ public class SenhaDaGuiaAmilSulAmericaTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        await using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "SELECT \"FormatoNumeroGuia\" FROM \"Convenios\" WHERE \"Codigo\" = 'AmilTeste'";
-        (await cmd.ExecuteScalarAsync()).Should().Be("Alfanumerico");
+        // Pelo contexto, não pela conexão SQLite: com CLINICA_TESTES_POSTGRES o banco é outro, e a leitura
+        // crua na conexão em memória respondia "no such table" justamente na rede que confere a gravação.
+        var gravado = await _db.Database
+            .SqlQueryRaw<string>("SELECT \"FormatoNumeroGuia\" AS \"Value\" FROM \"Convenios\" WHERE \"Codigo\" = 'AmilTeste'")
+            .SingleAsync();
+        gravado.Should().Be("Alfanumerico");
 
         RegraNumeroGuia.Gravavel(FormatoNumeroGuia.SenhaAmil).Should().BeFalse();
         RegraNumeroGuia.Gravavel(FormatoNumeroGuia.SulAmerica).Should().BeFalse();
