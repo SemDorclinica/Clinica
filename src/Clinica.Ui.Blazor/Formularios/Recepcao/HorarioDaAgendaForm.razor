@@ -63,6 +63,21 @@
                                     title="@(PodeRegistrarChegada ? "Registrar que o paciente chegou ao local" : "Seu acesso não permite registrar a chegada.")"><Icone Nome="check" />Chegou</button>
                         </div>
                     }
+                    @if (_aceitaSenha)
+                    {
+                        @* A SENHA OPCIONAL NA CHEGADA (dez/2026): o paciente trouxe a senha da guia. Com a guia já
+                           nascida (guia na marcação) a baixa é agora; senão ela fica no horário e vira baixa
+                           quando o atendimento for concluído. A regra mora no SenhaNaChegadaService. *@
+                        <div class="gh-senha">
+                            <Campo Rotulo="Senha da guia"
+                                   Dica="@(_senhaGuardada is { } sg ? $"Guardada: {sg}. Entra na guia quando ela for criada. Apague para retirar." : "Opcional. Entra na guia quando ela for criada.")">
+                                <input class="campo" maxlength="60" autocomplete="off" spellcheck="false" value="@_senha" placeholder="se o paciente trouxe"
+                                       @oninput="e => _senha = e.Value?.ToString()" aria-label="Senha da guia" />
+                            </Campo>
+                            <button type="button" class="botao" disabled="@(!PodeRegistrarChegada || _ocupado || !SenhaMudou)" @onclick="GuardarSenhaAsync"
+                                    title="@(PodeRegistrarChegada ? "Guardar a senha neste horário" : "Seu acesso não permite registrar a chegada nem a senha.")"><Icone Nome="check" />Guardar</button>
+                        </div>
+                    }
                     <div class="gh-acoes">
                         <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado)" @onclick="Remarcar"
                                 title="@(PodeEditar ? "Mover o horário — o registro e o histórico ficam" : "Seu acesso não permite mexer na agenda.")">Remarcar</button>
@@ -141,6 +156,11 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private string? _falha;
     private bool _ocupado;
     private bool _mudou;
+    private bool _aceitaSenha;
+    private string? _senha;
+    private string? _senhaGuardada;
+
+    private bool SenhaMudou => !string.Equals((_senha ?? "").Trim(), _senhaGuardada ?? "", StringComparison.Ordinal);
 
     private static bool PodeEditar => Pode(Permissao.EditarAgenda);
     /// <summary>Trocar convênio ↔ particular dispensa ou gera GUIAS: pede a agenda E o lançamento.</summary>
@@ -168,6 +188,25 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         await AoFechar.InvokeAsync();
     }, "registro da chegada");
 
+    /// <summary>
+    /// Guarda (ou retira, em branco) a senha da guia no horário. Com a guia já nascida e o acesso de
+    /// baixa, a baixa é agora; sem o acesso, a senha espera a conclusão — quem conclui dá a baixa.
+    /// </summary>
+    private Task GuardarSenhaAsync() => AgirAsync(async () =>
+    {
+        if (!ExigirAlgum(Permissao.EditarAgenda | Permissao.MovimentarFila, "informar a senha da guia")) return;
+        var c = _cartao!;
+        ResultadoSenhaNaChegada r;
+        using (var escopo = Escopo())
+            r = await escopo.ServiceProvider.GetRequiredService<SenhaNaChegadaService>()
+                .InformarAsync(c.AgendamentoId, _senha, Operador, baixarAgora: Pode(Permissao.BaixarGuia));
+        _senhaGuardada = r.Desfecho == DesfechoSenhaNaChegada.Guardada ? _senha?.Trim() : null;
+        _senha = _senhaGuardada;
+        _mudou = true;
+        Notificacoes.Sucesso(r.Frase);
+        await AoMudou.InvokeAsync();
+    }, "senha da guia na chegada");
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -192,6 +231,8 @@ else if (_modo == Modo.Espera && _cartao is { } e)
             }
             if (Descartada) return;
             _cartao = GradeDaAgendaNaTela.Cartao(a, new Dictionary<int, RespostaDeConfirmacao>(), consultas: consultas);
+            _aceitaSenha = SenhaNaChegadaService.Impedimento(a) is null;
+            _senha = _senhaGuardada = a.SenhaNaChegada;
         }
         catch (Exception ex)
         {

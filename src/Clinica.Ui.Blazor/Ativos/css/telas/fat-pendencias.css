@@ -150,3 +150,46 @@ textarea.campo.fat-texto{font:inherit}
 .fat-baixa-envio .botoes-linha{flex-wrap:wrap;justify-content:flex-start}
 .fat-baixa-envio .botoes-linha:empty{display:none}
 .fat-baixa-envio .botoes-linha .botao{white-space:nowrap}
+
+/* GUIAS SEM SENHA (dez/2026): a fila por convênio × espera e a idade de cada linha.
+   Azul de ação da SemDor (--wa-acao), não o --acento global (azul-marinho). Tabela PRÓPRIA (não a
+   .lista): a borda vai na linha inteira e, em tela estreita, cada operadora continua numa linha só. */
+.fat-pendencias .fila-sem-senha{margin-bottom:var(--space-4)}
+.fat-pendencias .fila-sem-senha .cartao-titulo{padding:var(--space-4) var(--space-6) var(--space-2);margin-bottom:0}
+.fat-pendencias .fila-sem-senha .cartao-titulo p{font-weight:400}
+.fat-pendencias .fila-tabela{width:100%;border-collapse:collapse;font-size:var(--text-table-size)}
+.fat-pendencias .fila-tabela th,.fat-pendencias .fila-tabela td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--borda);
+  text-align:right;vertical-align:middle;font-weight:400;background:none}
+.fat-pendencias .fila-tabela tbody tr:last-child > *{border-bottom:0}
+.fat-pendencias .fila-tabela thead th{color:var(--texto-secundario);font-weight:600;white-space:nowrap}
+.fat-pendencias .fila-tabela .fila-nome{text-align:left;padding-left:var(--space-6)}
+.fat-pendencias .fila-tabela > * > tr > :last-child{padding-right:var(--space-6)}
+.fat-pendencias .fila-tabela tbody .fila-nome{font-weight:600}
+.fat-pendencias .fila-tabela .link{color:var(--wa-acao);text-align:left;font:inherit;font-weight:600;white-space:normal}
+.fat-pendencias .fila-tabela tr.marcada > *{background:var(--wa-acao-suave)}
+.fat-pendencias .fila-cabeca{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.fat-pendencias .fila-cabeca:hover{color:var(--wa-acao)}
+.fat-pendencias .fila-cabeca[aria-pressed="true"]{color:var(--wa-acao);text-decoration:underline}
+.fat-pendencias .fila-cabeca .curto{display:none}
+.fat-pendencias .fila-numero{min-width:var(--space-10);height:var(--space-8);padding:0 var(--space-2);border:1px solid var(--borda);border-radius:var(--radius-pilula);
+  background:var(--superficie);color:var(--texto-primario);font:inherit;font-weight:600;cursor:pointer}
+.fat-pendencias .fila-numero:hover{border-color:var(--borda-hover);background:var(--superficie-hover)}
+.fat-pendencias .fila-numero:focus-visible,.fat-pendencias .fila-tabela .link:focus-visible,.fat-pendencias .fila-cabeca:focus-visible{outline:2px solid var(--wa-acao);outline-offset:2px}
+.fat-pendencias .fila-numero.faixa-QuatroASete{border-color:var(--aviso);color:var(--aviso-texto);background:var(--aviso-suave)}
+.fat-pendencias .fila-numero.faixa-OitoATrinta,.fat-pendencias .fila-numero.faixa-MaisDeTrinta{border-color:var(--erro);color:var(--erro-texto);background:var(--erro-suave)}
+.fat-pendencias .fila-numero[aria-pressed="true"]{outline:2px solid var(--wa-acao);outline-offset:1px}
+/* A idade na linha da guia: cinza — o vermelho da linha já é o "atrasada" da prevista. */
+.fat-pendencias .espera{display:block}
+@media (max-width:600px){
+  /* Larguras fixas para as colunas de número: o nome da operadora quebra em vez de alargar a tela. */
+  .fat-pendencias .fila-tabela{table-layout:fixed}
+  .fat-pendencias .fila-tabela thead .fila-col{width:var(--space-10)}
+  /* O Total leva o recuo direito do cartão (o mesmo da primeira célula): sem isto o número encosta na borda. */
+  .fat-pendencias .fila-tabela thead .fila-col:last-child{width:calc(var(--space-10) + var(--space-4))}
+  .fat-pendencias .fila-tabela th,.fat-pendencias .fila-tabela td{padding:var(--space-2) var(--space-1)}
+  .fat-pendencias .fila-tabela .fila-nome{padding-left:var(--space-4);overflow-wrap:anywhere}
+  .fat-pendencias .fila-tabela > * > tr > :last-child{padding-right:var(--space-4)}
+  .fat-pendencias .fila-cabeca .longo{display:none}
+  .fat-pendencias .fila-cabeca .curto{display:inline}
+  .fat-pendencias .fila-numero{min-width:var(--space-8);height:var(--space-6);padding:0 var(--space-1)}
+}

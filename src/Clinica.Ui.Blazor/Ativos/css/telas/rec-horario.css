@@ -29,3 +29,10 @@
 .botao.gh-chegou{background:var(--teal-600);border-color:var(--teal-600);color:var(--texto-invertido);
   padding-inline:var(--space-4);gap:var(--space-2)}
 .botao.gh-chegou:hover:not(:disabled){filter:brightness(1.08)}
+
+/* A senha da guia na chegada (dez/2026): o campo e o botão na mesma linha, em qualquer largura. */
+.gh-senha{display:flex;align-items:flex-start;gap:var(--space-3);margin:0 0 var(--space-3)}
+.gh-senha .campo-bloco{flex:1;min-width:0}
+/* O botão na altura do campo (o rótulo fica acima dele; a dica, abaixo). */
+.gh-senha > .botao{flex:none;margin-top:var(--space-6)}
+/* Em 390 o botão fica na MESMA linha (como o "Token / Guardar" da linha da agenda): só encolhe o campo. */

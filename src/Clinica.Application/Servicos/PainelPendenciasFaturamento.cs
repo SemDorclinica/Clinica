@@ -49,6 +49,16 @@ public sealed record FiltroPendencias
     /// </summary>
     public FormaObtencao? Forma { get; init; }
 
+    /// <summary>
+    /// A OPERADORA pelo código do catálogo (dez/2026, "Guias sem senha"). <see cref="Convenio"/> é a
+    /// FAMÍLIA de regra e junta todos os personalizados (SulAmérica com qualquer outro); este é o
+    /// recorte que separa uma operadora da outra. Chave de <see cref="EsperaDaGuia.ChaveDoConvenio"/>.
+    /// </summary>
+    public string? ConvenioCodigo { get; init; }
+
+    /// <summary>Há quanto tempo a guia espera a senha, contado do ATENDIMENTO (dez/2026).</summary>
+    public FaixaDeEspera? Espera { get; init; }
+
     /// <summary>A data final antes da inicial: nenhuma guia cabe — a tela avisa em vez de mostrar o vazio mudo.</summary>
     public bool PeriodoInvertido => Inicio is { } i && Fim is { } f && f < i;
 
@@ -59,9 +69,18 @@ public sealed record FiltroPendencias
     public FiltroPendencias AlternarAtrasadas() => this with { SoAtrasadas = !SoAtrasadas, SoNoPrazo = !SoAtrasadas ? false : SoNoPrazo };
     public FiltroPendencias AlternarNoPrazo() => this with { SoNoPrazo = !SoNoPrazo, SoAtrasadas = !SoNoPrazo ? false : SoAtrasadas };
 
-    public IEnumerable<PendenciaCodigo> Aplicar(IEnumerable<PendenciaCodigo> todos)
+    /// <param name="hoje">O dia de referência da faixa de espera (nulo = hoje).</param>
+    public IEnumerable<PendenciaCodigo> Aplicar(IEnumerable<PendenciaCodigo> todos, DateOnly? hoje = null)
     {
         var f = todos;
+        if (ConvenioCodigo is { Length: > 0 } chave)
+            f = f.Where(p => string.Equals(EsperaDaGuia.ChaveDoConvenio(p), chave, StringComparison.OrdinalIgnoreCase));
+        if (Espera is { } faixa)
+        {
+            var dia = hoje ?? DateOnly.FromDateTime(DateTime.Today);
+            // Guia sem data de atendimento fica FORA de uma faixa declarada: a mesma razão do período.
+            f = f.Where(p => EsperaDaGuia.Faixa(EsperaDaGuia.Dias(p, dia)) == faixa);
+        }
         if (Convenio is { } cv) f = f.Where(p => p.Convenio == cv);
         if (Tipo is { } tipo) f = f.Where(p => p.Tipo == tipo);
         if (Modalidade is { } mod) f = f.Where(p => p.Modalidade == mod);
@@ -91,6 +110,8 @@ public sealed record FiltroPendencias
         if (Modalidade is { } mod) partes.Add(ModalidadeInfo.NomeExibicao(mod));
         if (Especialidade is { } esp) partes.Add(EspecialidadeInfo.NomeExibicao(esp));
         if (Convenio is { } cv) partes.Add(CatalogoConvenios.Nome(cv));
+        if (ConvenioCodigo is { Length: > 0 } codigo) partes.Add(CatalogoConvenios.NomeOuCodigo(codigo));
+        if (Espera is { } espera) partes.Add($"esperando {EsperaDaGuia.Rotulo(espera)}");
         if (Forma is { } forma) partes.Add(PainelPendenciasFaturamento.ComoObter(forma));
         if (!string.IsNullOrWhiteSpace(Paciente)) partes.Add($"paciente “{Paciente.Trim()}”");
         if (RotuloPeriodo() is { } periodo) partes.Add(periodo);
@@ -119,6 +140,109 @@ public sealed record FiltroPendencias
     }
 
     public bool Ativo => Partes().Count > 0;
+}
+
+/// <summary>As faixas de espera da guia sem senha (dez/2026): o corte de 3 e 7 dias é o pedido da direção.</summary>
+public enum FaixaDeEspera
+{
+    AteTres,
+    QuatroASete,
+    OitoATrinta,
+    MaisDeTrinta
+}
+
+/// <summary>
+/// "GUIAS SEM SENHA" (dez/2026): há quanto tempo cada guia em aberto espera a senha, e a fila por
+/// convênio × faixa. O diagnóstico de 02/12 achou 287 códigos sem senha, 210 deles com 8 a 30 dias:
+/// a lista ordenada por prevista não mostrava a idade. A contagem é do ATENDIMENTO (o dia em que a
+/// sessão aconteceu), não da prevista — é a idade que a operadora olha no prazo de faturamento.
+/// </summary>
+public static class EsperaDaGuia
+{
+    /// <summary>A partir daqui a guia pede atenção (selo amarelo).</summary>
+    public const int DiasAtencao = 3;
+
+    /// <summary>A partir daqui a guia pede ação (selo vermelho).</summary>
+    public const int DiasAlerta = 7;
+
+    public static IReadOnlyList<FaixaDeEspera> Faixas { get; } = Enum.GetValues<FaixaDeEspera>();
+
+    /// <summary>Dias desde o atendimento (nulo = data do atendimento desconhecida). Nunca negativo.</summary>
+    public static int? Dias(PendenciaCodigo p, DateOnly hoje)
+        => p.DataAtendimento is { } d ? Math.Max(0, hoje.DayNumber - d.DayNumber) : null;
+
+    public static FaixaDeEspera? Faixa(int? dias) => dias switch
+    {
+        null => null,
+        <= DiasAtencao => FaixaDeEspera.AteTres,
+        <= DiasAlerta => FaixaDeEspera.QuatroASete,
+        <= 30 => FaixaDeEspera.OitoATrinta,
+        _ => FaixaDeEspera.MaisDeTrinta
+    };
+
+    public static string Rotulo(FaixaDeEspera f) => f switch
+    {
+        FaixaDeEspera.AteTres => "até 3 dias",
+        FaixaDeEspera.QuatroASete => "4 a 7 dias",
+        FaixaDeEspera.OitoATrinta => "8 a 30 dias",
+        _ => "mais de 30 dias"
+    };
+
+    /// <summary>O cabeçalho curto da tela estreita: "≤3", "4–7", "8–30", "30+".</summary>
+    public static string RotuloCurto(FaixaDeEspera f) => f switch
+    {
+        FaixaDeEspera.AteTres => "≤3",
+        FaixaDeEspera.QuatroASete => "4–7",
+        FaixaDeEspera.OitoATrinta => "8–30",
+        _ => "30+"
+    };
+
+    /// <summary>"atendida hoje" / "há 1 dia" / "há 12 dias"; nulo sem data de atendimento.</summary>
+    public static string? Texto(int? dias) => dias switch
+    {
+        null => null,
+        0 => "atendida hoje",
+        1 => "há 1 dia",
+        _ => $"há {dias} dias"
+    };
+
+    /// <summary>A operadora da guia: o código do catálogo, ou a família quando a ficha não tem código.</summary>
+    public static string ChaveDoConvenio(PendenciaCodigo p)
+        => p.ConvenioCodigo is { Length: > 0 } c ? c : p.Convenio.ToString();
+
+    /// <summary>
+    /// A fila por convênio × faixa — SEMPRE sobre o total (a distribuição antes do clique), uma linha
+    /// por operadora, a mais urgente primeiro (mais de 30 dias, depois 8 a 30, depois o total). Guia sem
+    /// data de atendimento conta só no total da linha. O PARTICULAR fica fora: o cartão diz "por
+    /// convênio", e o particular não tem senha (QA do Design, dez/2026).
+    /// </summary>
+    /// <param name="geraGuia">Se a operadora gera guia (nulo = o catálogo, <see cref="CatalogoConvenios.GeraGuia"/>).</param>
+    public static IReadOnlyList<FilaSemSenha> Fila(IEnumerable<PendenciaCodigo> todos, DateOnly hoje, Func<string, bool>? geraGuia = null)
+    {
+        geraGuia ??= CatalogoConvenios.GeraGuia;
+        return todos.GroupBy(ChaveDoConvenio, StringComparer.OrdinalIgnoreCase)
+            .Where(g => geraGuia(g.Key))
+            .Select(g =>
+            {
+                var faixas = g.Select(p => Faixa(Dias(p, hoje))).ToList();
+                return new FilaSemSenha(g.Key, g.First().ConvenioNome,
+                    Faixas.Select(f => faixas.Count(x => x == f)).ToArray(), g.Count());
+            })
+            .OrderByDescending(l => l.Na(FaixaDeEspera.MaisDeTrinta))
+            .ThenByDescending(l => l.Na(FaixaDeEspera.OitoATrinta))
+            .ThenByDescending(l => l.Total)
+            .ThenBy(l => l.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
+            .ToList();
+    }
+}
+
+/// <summary>Uma operadora na fila das guias sem senha: a contagem por faixa (na ordem de <see cref="EsperaDaGuia.Faixas"/>).</summary>
+public sealed record FilaSemSenha(string Chave, string Nome, IReadOnlyList<int> PorFaixa, int Total)
+{
+    public int Na(FaixaDeEspera f) => PorFaixa[(int)f];
+
+    /// <summary>As guias com mais de 7 dias (8 a 30 e mais de 30).</summary>
+    public int AcimaDoAlerta => Na(FaixaDeEspera.OitoATrinta) + Na(FaixaDeEspera.MaisDeTrinta);
 }
 
 /// <summary>Contagens do painel — SEMPRE sobre o total, nunca sobre o recorte (a distribuição antes do clique).</summary>

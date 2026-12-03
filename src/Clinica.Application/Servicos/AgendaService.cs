@@ -1621,6 +1621,23 @@ public sealed class AgendaService
             }
         }
 
+        // A SENHA QUE O PACIENTE TROUXE NA CHEGADA (dez/2026): a guia acabou de nascer, então a senha
+        // guardada no horário vira baixa — pelo caminho único da baixa, depois do commit. Gravação
+        // própria; recusa ou falha vira aviso e observação da pendência, nunca desfaz o lançamento.
+        if (ag.SenhaNaChegada is { Length: > 0 })
+        {
+            try
+            {
+                var aplicada = await new SenhaNaChegadaService(_repo, new FaturamentoService(_repo)).AplicarAsync(ag.Id, operador, ct);
+                if (aplicada.Aviso is { } aviso) avisos.Add(aviso);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Diagnostico.Registrar("Senha da chegada não pôde ser aplicada", ex);
+                avisos.Add("A senha informada na chegada não pôde ser aplicada agora: ela continua guardada no horário.");
+            }
+        }
+
         // Renovação da consulta: gravação própria, falha vira aviso (nunca desfaz).
         if (confirmarPresenca && reprocessarPresenca)
             avisos.AddRange(await _atendimentos.ConcluirPresencaAsync(atendimento, ct));
