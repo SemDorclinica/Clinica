@@ -170,6 +170,24 @@ public class TraducaoNoNpgsqlTests
         sql.Should().NotContain("FotoMiniatura");
     }
     [Fact]
+    public void Excecoes_da_agenda_traduzem_as_quatro_leituras_sem_texto_clinico()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var horarios = repo.ConsultaHorariosParaExcecoes(new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)).ToQueryString();
+        horarios.Should().Contain("ChegadaEm").And.Contain("InicioAtendimentoEm").And.NotContain("FotoMiniatura");
+
+        var eventos = repo.ConsultaEventosDaAgenda(["AgendamentoCancelado", "PresencaConfirmada"], new DateTime(2026, 11, 1)).ToQueryString();
+        eventos.Should().Contain("Acao").And.Contain("PacienteId");
+
+        var evolucoes = repo.ConsultaEvolucoesVivasDoPeriodo(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)).ToQueryString();
+        evolucoes.Should().Contain("CanceladaEm").And.NotContain("TextoEvolucao").And.NotContain("QueixaPrincipal");
+
+        var entradas = repo.ConsultaEntradasDosHorarios([1, 2], [7]).ToQueryString();
+        entradas.Should().Contain("AgendamentoId").And.Contain("AtendimentoId");
+    }
+
+    [Fact]
     public void Demonstrativo_do_mes_traduz_horarios_e_sessoes_sem_trazer_a_ficha()
     {
         using var db = Postgres();

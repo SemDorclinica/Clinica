@@ -6,9 +6,10 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (198 tópicos, na ordem do arquivo)
+## Índice (199 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
+- EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 - Faturamento ≠ recebíveis
 - A SUÍTE PASSOU A RODAR CONTRA UM POSTGRES DE VERDADE — e a primeira rodada achou TRÊS
@@ -5124,3 +5125,18 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`SessoesEnfermagemNaTela.PendenciasDesde`, decisão do dono): o anterior não é apagado nem ganha
   evolução, só fica em "Todas no período". Os testes com o relógio de set/2026 passam o corte pelo
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
+- **EXCEÇÕES DA AGENDA — leitura de padrão, não acusação** (`ExcecoesDaAgendaService`, dez/2026, aba da
+  tela Auditoria; decisão da direção: a má-fé que preocupa é "principalmente de dentro"). Cinco tipos,
+  todos tirados do que o sistema JÁ grava, sem coluna nova: chegou e não foi atendido (chegada
+  registrada + Cancelado/Faltou), realizado sem chegada, realizado sem evolução, desfecho trocado
+  depois do dia e particular sem entrada no caixa. Três armadilhas que não quebram build:
+  (a) **a trilha não tem `AgendamentoId`** — o ato se casa com o horário por paciente + os 16 primeiros
+  caracteres do `Detalhe` (`dd/MM/yyyy HH:mm`, que o `AgendaService` escreve em toda ação de agenda);
+  quem mudar o começo desse texto desliga o "quem fez" do relatório inteiro sem erro nenhum, e por
+  isso `ExcecoesDaAgendaTests` grava pela porta de verdade e lê de volta. (b) **O que não tem autor
+  aparece como "Sem registro de quem fez"**, nunca some nem é atribuído ao profissional do horário —
+  a única exceção é a evolução que falta, que é de quem atendeu. (c) **A tela não mostra texto clínico**:
+  a consulta de evoluções traz só paciente, dia e horário (`TraducaoNoNpgsqlTests` confere que o SQL
+  não projeta a coluna de texto). Quem vê é quem tem `VerAuditoria` — o enum `Permissao` está CHEIO
+  (bits até `1 << 30`), então não coube bit próprio; restringir à direção é ajuste na tela de Acessos.
+  O número que importa é a repetição por pessoa e por semana, e o aviso no topo da aba diz isso.

@@ -30,3 +30,19 @@
 .aud-vezes{white-space:nowrap;color:var(--texto-secundario);font-size:var(--text-small-size);font-variant-numeric:tabular-nums}
 .aud-barras .trilho > i{background:var(--acento)}
 .aud-sem-base{margin:0;color:var(--texto-secundario);font-size:var(--text-small-size)}
+
+/* A aba "Exceções da agenda" (dez/2026): cinco contadores, a lista e os dois recortes ao lado. */
+.kpis.exc-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1180px){.kpis.exc-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.kpis.exc-kpis{grid-template-columns:1fr}}
+.aud-contagens{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.aud-contagens li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3)}
+.aud-contagens li span{min-width:0}
+.exc-filtro{display:flex;flex-wrap:wrap;max-width:100%;min-width:0}
+.aud-duas>*{min-width:0}
+.exc-tabela{table-layout:fixed}
+.exc-tabela .exc-col-horario{width:152px}
+.exc-tabela .exc-col-paciente{width:20%}
+.exc-tabela .exc-col-tipo{width:200px}
+.exc-tabela .exc-col-quem{width:18%}
+.exc-tabela td.numero{white-space:nowrap}
