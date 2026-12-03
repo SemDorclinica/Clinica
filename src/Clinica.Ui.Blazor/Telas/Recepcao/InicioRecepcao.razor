@@ -98,6 +98,10 @@
                                     {
                                         <Selo Tom="@InicioRecepcaoTela.TomDaPilula(l.Situacao)">@l.Pilula</Selo>
                                     }
+                                    @if (l.GuiasDevidas > 0)
+                                    {
+                                        <Selo Tom="perigo" Dica="@GuiasAReceberNaTela.DicaDoSelo(l.GuiasDevidas)">@GuiasAReceberNaTela.Selo(l.GuiasDevidas)</Selo>
+                                    }
                                 </span>
                                 <span class="rec-acao">
                                     <button type="button" class="botao mini @(l.Situacao == SituacaoChegada.NoLocal ? null : "primario")"
@@ -151,40 +155,6 @@
 {
     <HorarioDaAgendaForm AgendamentoId="horario" AoFechar="() => _horarioAberto = null" AoMudou="() => CarregarAsync(silencioso: true)" />
 }
-@if (_guiasAbertas)
-{
-    <Modal Titulo="Guias do 2º código" Subtitulo="De quem vem hoje — cobre o documento com o paciente aqui." Largura="medio" AoFechar="() => _guiasAbertas = false">
-        <ChildContent>
-            @if (_guias is null)
-            {
-                <FalhaDeLeitura Titulo="As guias de hoje não puderam ser lidas" Detalhe="Elas não estão zeradas — tente de novo em instantes." />
-            }
-            else if (_guias.Count == 0)
-            {
-                <EstadoVazio Titulo="Nenhuma guia por cobrar" Descricao="Ninguém que vem hoje tem 2º código pendente." Icone="ok" />
-            }
-            else
-            {
-                <ul class="rec-lista-modal">
-                    @foreach (var g in _guias)
-                    {
-                        <li>
-                            <span class="rec-quem">
-                                <span class="principal">@g.Paciente</span>
-                                <span class="secundario">@g.Descricao · @g.Atraso</span>
-                            </span>
-                            <button type="button" class="botao mini" disabled="@(!g.TemTelefone)" @onclick="() => CobrarGuiaAsync(g)"
-                                    title="@(g.TemTelefone ? "Abre o WhatsApp para pedir o documento" : "Sem telefone no cadastro")">
-                                <Icone Nome="enviar" />Cobrar
-                            </button>
-                        </li>
-                    }
-                </ul>
-            }
-        </ChildContent>
-        <Rodape><button type="button" class="botao" @onclick="() => _guiasAbertas = false">Fechar</button></Rodape>
-    </Modal>
-}
 
 @if (_aniversariosAbertos)
 {
@@ -228,6 +198,7 @@
     private const string ChaveConfirmacoes = "agenda-confirmacoes";
     private const string ChaveRecall = "retorno-pacientes";
     private const string ChaveConsultas = "consultas";
+    private const string ChaveGuiasAReceber = "guias-a-receber";
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
     [Inject] private ILeituraParalela Paralela { get; set; } = default!;
@@ -252,10 +223,9 @@
     private string _resumoProximos = string.Empty;
     private IReadOnlyList<ProximoAChegar> _proximos = [];
     private IReadOnlyList<ItemDoBalcao> _balcao = [];
-    private IReadOnlyList<GuiaDoBalcao>? _guias = [];
     private IReadOnlyList<AniversarianteDoBalcao>? _aniversariantes = [];
     private string _rodapeAniversario = string.Empty;
-    private bool _guiasAbertas, _aniversariosAbertos;
+    private bool _aniversariosAbertos;
     private int? _horarioAberto;
 
     // O relógio do Início (o DispatcherTimer de 2 min do WPF): contagens do dia, e cada batida
@@ -278,7 +248,7 @@
     protected override Task AoVoltarAsync() => CarregarAsync(silencioso: true);
 
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
-        => atalho == AtalhoDeTela.Atualizar && !_guiasAbertas && !_aniversariosAbertos ? CarregarAsync() : Task.CompletedTask;
+        => atalho == AtalhoDeTela.Atualizar && !_aniversariosAbertos ? CarregarAsync() : Task.CompletedTask;
 
     private void IniciarRelogio()
     {
@@ -378,11 +348,14 @@
             if (geracao != _geracao || Descartada) return;
 
             // ===== O que resolver no balcão =====
-            _guias = pendencias is null ? null : InicioRecepcaoTela.GuiasDoSegundoCodigo(pendencias);
+            // O selo "Deve N guias" da lista e o contador saem da MESMA leitura das pendências de quem vem hoje.
+            var guiasPorPaciente = pendencias is null ? null : GuiasAReceberNaTela.PorPaciente(pendencias);
+            if (guiasPorPaciente is not null)
+                _proximos = _proximos.Select(l => l with { GuiasDevidas = guiasPorPaciente.GetValueOrDefault(l.PacienteId) }).ToList();
             var confirmar = amanha is null ? null
                 : InicioDoBalcao.ConfirmarAmanha(amanha.Select(c => RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario)).ToList());
             var recall = acompanhamento is null ? (int?)null : InicioRecepcaoTela.RecallDeHoje(acompanhamento, hoje);
-            _balcao = InicioRecepcaoTela.ItensDoBalcao(_guias?.Count, confirmar, recall,
+            _balcao = InicioRecepcaoTela.ItensDoBalcao(pendencias?.Count, confirmar, recall,
                     InicioRecepcaoTela.ConsultasARenovarHoje(consultas))
                 .Where(i => Destino(i.Chave) is not { } chave || Balcao.DestinoExiste(chave))
                 .ToList();
@@ -432,12 +405,13 @@
         return await Tentar(() => leitura(valor), oque, seFalhar);
     }
 
-    /// <summary>Para onde leva cada contador. As guias abrem a lista AQUI (nulo).</summary>
+    /// <summary>Para onde leva cada contador (as guias, desde dez/2026, à fila "Guias a receber").</summary>
     private static string? Destino(string chave) => chave switch
     {
         "confirmar" => ChaveConfirmacoes,
         "recall" => ChaveRecall,
         "consultas" => ChaveConsultas,
+        "guias" => ChaveGuiasAReceber,
         _ => null
     };
 
@@ -465,10 +439,10 @@
             Notificacoes.Info("A agenda do dia não está disponível para o seu acesso neste aplicativo.");
     }
 
-    /// <summary>Clique num contador: leva à tela dona; as guias abrem a lista aqui mesmo.</summary>
+    /// <summary>Clique num contador: leva à tela dona.</summary>
     private async Task AbrirItemAsync(ItemDoBalcao item)
     {
-        if (Destino(item.Chave) is not { } destino) { _guiasAbertas = true; return; }
+        if (Destino(item.Chave) is not { } destino) return;
         // As Consultas abrem já em "Precisa renovar": o número do contador é um recorte dela.
         if (item.Chave == "consultas")
             Servicos.GetService<PedidoDasConsultas>()?.Definir(ConsultasNaTela.SituacaoPrecisaRenovar);
@@ -517,9 +491,6 @@
         }
         finally { _ocupado = false; }
     }
-
-    private Task CobrarGuiaAsync(GuiaDoBalcao g)
-        => WhatsappAsync(g.Telefone, g.Paciente, InicioRecepcaoTela.CobrancaDeGuia(g.Paciente));
 
     private Task ParabenizarAsync(AniversarianteDoBalcao a)
         => WhatsappAsync(a.Telefone, a.Paciente, InicioRecepcaoTela.Parabens(a.Paciente));

@@ -70,6 +70,7 @@ public static class SelosDaFila
     /// <param name="sessoesContratadas">Sessões contratadas do pacote ativo; nulo sem pacote.</param>
     /// <param name="atrasoMinutos">Minutos além da hora marcada sem check-in; nulo sem atraso.</param>
     /// <param name="encerradoEm">A hora em que o profissional encerrou o atendimento; nulo se não encerrou.</param>
+    /// <param name="guiasPendentes">Quantas guias o paciente deve; zero = não contado (o selo fica sem número).</param>
     /// <param name="consulta">A consulta do convênio que ESTE horário cobra renovar (<c>ConsultaService.ARenovarNosHorariosAsync</c>); nulo quando não há o que renovar.</param>
     public static IReadOnlyList<SeloFila> Montar(
         EtapaFila etapa,
@@ -80,7 +81,8 @@ public static class SelosDaFila
         int? sessoesContratadas,
         int? atrasoMinutos,
         DateTime? encerradoEm,
-        StatusConsultaPaciente? consulta = null)
+        StatusConsultaPaciente? consulta = null,
+        int guiasPendentes = 0)
     {
         var selos = new List<SeloFila>(Maximo);
 
@@ -106,8 +108,11 @@ public static class SelosDaFila
 
         // 2º — cobra agora, com o paciente aqui.
         if (guiaPendente)
-            selos.Add(new SeloFila("Guia pendente", TomDoSelo.Erro,
-                "Guia de atendimento anterior por baixar — peça o documento enquanto ele está aqui"));
+            // Com a CONTAGEM (dez/2026) o selo diz quantas: "Deve 2 guias". Quem chama sem ela mantém o texto antigo.
+            selos.Add(guiasPendentes > 0
+                ? new SeloFila(GuiasAReceberNaTela.Selo(guiasPendentes), TomDoSelo.Erro, GuiasAReceberNaTela.DicaDoSelo(guiasPendentes))
+                : new SeloFila("Guia pendente", TomDoSelo.Erro,
+                    "Guia de atendimento anterior por baixar — peça o documento enquanto ele está aqui"));
 
         // A consulta do convênio (nov/2026): vencida, a sessão de hoje não fatura — VERMELHO;
         // a vencer dentro da janela, dá para renovar com a pessoa aqui — âmbar. Vem antes do

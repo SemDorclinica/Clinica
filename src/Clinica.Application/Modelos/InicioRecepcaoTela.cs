@@ -18,12 +18,6 @@ public sealed record ItemDoBalcao(string Chave, string Titulo, string Valor, str
     public bool NaoVerificado => Valor == "—";
 }
 
-/// <summary>Uma guia do 2º código de quem vem hoje, com as frases da lista.</summary>
-public sealed record GuiaDoBalcao(int PacienteId, string Paciente, string Descricao, string Atraso, string? Telefone)
-{
-    public bool TemTelefone => !string.IsNullOrWhiteSpace(Telefone);
-}
-
 /// <summary>Um aniversariante da semana, com a frase do detalhe.</summary>
 public sealed record AniversarianteDoBalcao(int PacienteId, string Paciente, string Detalhe, string? Telefone, bool VemHoje)
 {
@@ -39,8 +33,9 @@ public sealed record AniversarianteDoBalcao(int PacienteId, string Paciente, str
 /// Regras que não são só texto:
 /// - <b>Contador que não pôde ser lido mostra "—" e diz "não foi possível conferir"</b> —
 ///   zero por falha seria indistinguível de "nada a resolver".
-/// - <b>"Guias do 2º código" conta só o SEGUNDO código</b> dos pacientes que vêm hoje: é a
-///   guia que nasce +24 h e que o balcão cobra com o paciente presente.
+/// - <b>"Guias a receber" conta TODAS as guias pendentes</b> de quem vem hoje (1º e 2º código, o
+///   mesmo critério do <c>PendenciaService</c>): é o MESMO número do selo "Deve N guias" e da
+///   fila "Guias a receber" (dez/2026), para onde o contador leva.
 /// - <b>Recall de hoje</b> = pendentes com o próximo contato vencido ou de hoje.
 /// - <b>A pílula ganha o tom do que ela pede</b>: confirmou (sucesso), não confirmou
 ///   (aviso), NÃO VEM (perigo — ligar e liberar o horário), no local (info). "Marcado" não
@@ -91,17 +86,6 @@ public static class InicioRecepcaoTela
         _ => "neutro"
     };
 
-    /// <summary>As guias do 2º código dos pacientes de hoje, com descrição e atraso por extenso.</summary>
-    public static IReadOnlyList<GuiaDoBalcao> GuiasDoSegundoCodigo(IEnumerable<PendenciaCodigo> pendencias)
-        => pendencias.Where(x => x.Ordem == OrdemCodigo.Segundo)
-            .Select(x => new GuiaDoBalcao(
-                x.PacienteId,
-                x.PacienteNome,
-                x.Descricao ?? $"{RotulosEnum.De(x.Tipo)} ({RotulosEnum.De(x.Ordem)})",
-                x.DiasEmAtraso <= 0 ? "vence hoje" : $"{x.DiasEmAtraso} dia(s) em atraso",
-                x.PacienteTelefone))
-            .ToList();
-
     /// <summary>Recall de hoje: pendentes cujo próximo contato venceu ou é hoje.</summary>
     public static int RecallDeHoje(IEnumerable<LinhaAcompanhamento> fila, DateOnly hoje)
         => fila.Count(a => a.Pendente && a.ProximoContato <= hoje);
@@ -116,7 +100,9 @@ public static class InicioRecepcaoTela
         var confirmar = confirmarAmanha ?? new ContadorDoBalcao("Confirmar amanhã", null, "não foi possível conferir");
         return
         [
-            Item("guias", "Guias do 2º código", guias, "de pacientes que vêm hoje", "perigo"),
+            // dez/2026: TODAS as guias sem baixa de quem vem hoje (1º e 2º código) — o mesmo critério do selo
+            // "Deve N guias" e da fila "Guias a receber", que é para onde o contador leva.
+            Item("guias", "Guias a receber", guias, "de pacientes que vêm hoje", "perigo"),
             // nov/2026 — a consulta do convênio vencida ou a vencer de quem vem hoje: renovar
             // com a pessoa presente custa uma frase; depois, a sessão não fatura.
             Item("consultas", "Consultas a renovar", consultas, "de pacientes que vêm hoje pelo convênio", "aviso"),

@@ -31,6 +31,9 @@ public sealed record ProximoAChegar(
     SituacaoChegada Situacao,
     string Pilula)
 {
+    /// <summary>Quantas guias este paciente deve (dez/2026); zero = nenhuma ou não conferido.</summary>
+    public int GuiasDevidas { get; init; }
+
     /// <summary>
     /// O passo que a linha oferece. "No local" ABRE o horário (já chegou: o passo seguinte
     /// é de quem atende); o resto registra a CHEGADA. O termo do procedimento NÃO é colhido
@@ -106,7 +109,8 @@ public static class InicioDoBalcao
     public static IReadOnlyList<ProximoAChegar> Proximos(
         IEnumerable<Agendamento> doDia,
         IReadOnlyDictionary<int, RespostaDeConfirmacao> confirmacoes,
-        DateTime agora)
+        DateTime agora,
+        IReadOnlyDictionary<int, int>? guiasPorPaciente = null)
     {
         var lista = new List<ProximoAChegar>();
         foreach (var a in doDia
@@ -123,7 +127,10 @@ public static class InicioDoBalcao
 
             lista.Add(new ProximoAChegar(a.Id, a.PacienteId, a.DataHora,
                 paciente?.Nome ?? "(paciente removido)", contato, atendimento,
-                a.ModalidadePrevista, a.ProfissionalId, situacao, pilula));
+                a.ModalidadePrevista, a.ProfissionalId, situacao, pilula)
+            {
+                GuiasDevidas = guiasPorPaciente?.GetValueOrDefault(a.PacienteId) ?? 0
+            });
         }
         return lista;
     }

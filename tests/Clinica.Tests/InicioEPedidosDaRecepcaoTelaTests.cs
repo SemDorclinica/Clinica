@@ -43,25 +43,12 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     }
 
     [Fact]
-    public void Guias_do_balcao_contam_so_o_segundo_codigo_com_atraso_por_extenso()
+    public void O_contador_de_guias_do_Inicio_fala_de_todas_as_guias_a_receber()
     {
-        PendenciaCodigo P(OrdemCodigo ordem, int atraso, string? descricao = null) => new(
-            1, 7, "Maria Silva", Convenio.UnimedPadrao, TipoCodigo.Consulta, ordem, DateOnly.FromDateTime(DateTime.Today),
-            FormaObtencao.App, atraso, NivelUrgencia.Verde, descricao, "(21) 99999-0000");
+        var item = InicioRecepcaoTela.ItensDoBalcao(guias: 4, confirmarAmanha: null, recall: 0)[0];
 
-        var guias = InicioRecepcaoTela.GuiasDoSegundoCodigo(
-        [
-            P(OrdemCodigo.Primeiro, 0),
-            P(OrdemCodigo.Segundo, 0, "Eletroacupuntura"),
-            P(OrdemCodigo.Segundo, 3)
-        ]);
-
-        Assert.Equal(2, guias.Count);
-        Assert.Equal("Eletroacupuntura", guias[0].Descricao);
-        Assert.Equal("vence hoje", guias[0].Atraso);
-        Assert.Equal("3 dia(s) em atraso", guias[1].Atraso);
-        Assert.Contains("(", guias[1].Descricao); // sem descrição: "Tipo (Ordem)" pelos rótulos, nunca o enum cru
-        Assert.True(guias[1].TemTelefone);
+        Assert.Equal("Guias a receber", item.Titulo);
+        Assert.Equal("4", item.Valor);
     }
 
     [Theory]
