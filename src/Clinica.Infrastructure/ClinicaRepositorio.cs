@@ -5016,6 +5016,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     }
 }
 
-/// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>
 /// <summary>A que horário ou atendimento uma entrada do caixa está ligada.</summary>
 public sealed record EntradaDoHorario(int? AgendamentoId, int? AtendimentoId);
+
+/// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>
