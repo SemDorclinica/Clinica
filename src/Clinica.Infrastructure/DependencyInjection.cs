@@ -138,6 +138,8 @@ public static class DependencyInjection
         services.AddScoped<RentabilidadeConvenioService>();
         services.AddScoped<PrecoConvenioService>();
         services.AddScoped<AtendimentosPorProfissionalService>();
+        services.AddScoped<DemonstrativoDoMesService>();
+        services.AddScoped<ExcecoesDaAgendaService>();
         services.AddScoped<RelatorioDeAtendimentosService>();
         services.AddScoped<PrecoParticularService>();
         services.AddScoped<ReceitaDoParticularService>(); // o particular entra no caixa no lançamento (nov/2026)
