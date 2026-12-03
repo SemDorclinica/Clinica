@@ -5336,3 +5336,8 @@ Tabela de preços (convênio e particular) e Plano de contas são abas de **Admi
   porta por pergunta" nas áreas Gestão e Financeiro. Ela NÃO cobre a área Clínica, onde o catálogo tem "Agenda" e
   "Minha agenda" reivindicando a mesma tela (o app resolve em runtime pela `OrganizacaoNavegacao`, que o catálogo não aplica).
 - Tela nova de gestão entra como ABA de uma das cinco, nunca como linha nova; chave de tela não muda (endereço estável).
+
+**EXCEÇÕES × REGRA DO "CHEGOU" (dez/2026).** Quando o profissional inicia sem o "Chegou" do balcão, o sistema carimba
+a chegada (`Agendamento.ChegadaSemRecepcao`) para a fila andar. Esse carimbo NÃO apaga a exceção: "Realizado sem
+chegada" conta `ChegadaEm is null` **ou** `ChegadaSemRecepcao`. Sem isso a regra nova teria cegado o relatório justamente
+no caso que ele existe para mostrar. O CSV do Resultado do mês leva as três contas: caixa, competência e gerencial.

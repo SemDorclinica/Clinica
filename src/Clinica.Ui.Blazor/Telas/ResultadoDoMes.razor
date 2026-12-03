@@ -499,6 +499,16 @@
                 linhas.Add(["Competência", "Resultado", Formato.Dinheiro(c.Resultado)]);
                 linhas.Add(["Competência", "Margem", LeituraDoResultado.Margem(c.Margem)]);
             }
+            // O gerencial é a terceira coluna da tela: quem recebe o arquivo vê as três contas.
+            if (_gerencial is { } g)
+            {
+                linhas.Add(["Gerencial", "Receita da competência (sem convênios)", Formato.Dinheiro(g.ReceitaDaCompetencia - g.ConveniosNaCompetencia)]);
+                linhas.Add(["Gerencial", "Convênios: produzido menos a perda esperada", Formato.Dinheiro(g.ProvisaoDosConvenios)]);
+                linhas.Add(["Gerencial", "Deduções (taxa e imposto)", Formato.Dinheiro(g.Deducoes)]);
+                linhas.Add(["Gerencial", "Despesas", Formato.Dinheiro(g.Despesas)]);
+                linhas.Add(["Gerencial", "Resultado", Formato.Dinheiro(g.Resultado)]);
+                linhas.Add(["Gerencial", "Margem", LeituraDoResultado.Margem(g.Margem)]);
+            }
             var erro = await Host.ExportarCsvAsync(["Tipo", "Categoria", "Valor"], linhas, $"resultado-{Mes:yyyy-MM}.csv");
             if (erro is not null) Notificacoes.Erro(erro);
         }

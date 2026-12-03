@@ -3690,7 +3690,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Select(a => new Clinica.Application.Servicos.HorarioParaExcecoes(
                 a.Id, a.PacienteId, a.Paciente!.Nome, a.DataHora, a.Status, a.ChegadaEm, a.InicioAtendimentoEm,
                 a.Profissional != null ? a.Profissional.Nome : null,
-                a.Particular, a.Paciente.Convenio, a.Paciente.ConvenioCodigo, a.AtendimentoId));
+                a.Particular, a.Paciente.Convenio, a.Paciente.ConvenioCodigo, a.AtendimentoId, a.ChegadaSemRecepcao));
 
     public async Task<IReadOnlyList<Clinica.Application.Servicos.EventoDaAgenda>> EventosDaAgendaAsync(
         IReadOnlyCollection<string> acoes, DateTime desde, CancellationToken ct = default)

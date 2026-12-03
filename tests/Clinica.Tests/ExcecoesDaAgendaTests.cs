@@ -76,6 +76,20 @@ public class ExcecoesDaAgendaTests
     }
 
     [Fact]
+    public void Chegada_carimbada_pelo_sistema_continua_sendo_realizado_sem_chegada()
+    {
+        // O profissional iniciou sem o "Chegou" do balcão: o sistema carimba a chegada para a fila andar
+        // (RegraDaChegada), e este relatório NÃO pode deixar de ver que a recepção não registrou.
+        var carimbado = Horario(1, StatusAgendamento.Realizado, chegada: Dia.AddMinutes(6), inicio: Dia.AddMinutes(6))
+            with { ChegadaSemRecepcao = true };
+        var r = Montar([carimbado, Horario(2, StatusAgendamento.Realizado, Dia.AddHours(1), chegada: Dia.AddMinutes(55))], null, ComEvolucao);
+
+        r.PorTipo[TipoDeExcecao.RealizadoSemChegada].Should().Be(1);
+        r.Ocorrencias.Single(o => o.Tipo == TipoDeExcecao.RealizadoSemChegada).Detalhe
+            .Should().Be("O profissional iniciou o atendimento às 09:06; a recepção não registrou a chegada.");
+    }
+
+    [Fact]
     public void Realizado_sem_evolucao_conta_para_o_profissional_e_so_de_dia_anterior()
     {
         var hoje = Agora.Date.AddHours(8);

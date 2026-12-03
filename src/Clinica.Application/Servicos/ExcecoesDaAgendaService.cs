@@ -42,7 +42,10 @@ public enum TipoDeExcecao
 public sealed record HorarioParaExcecoes(
     int Id, int PacienteId, string Paciente, DateTime DataHora, StatusAgendamento Status,
     DateTime? ChegadaEm, DateTime? InicioAtendimentoEm, string? Profissional,
-    bool Particular, Convenio Convenio, string? ConvenioCodigo, int? AtendimentoId);
+    bool Particular, Convenio Convenio, string? ConvenioCodigo, int? AtendimentoId,
+    // A chegada foi carimbada pelo SISTEMA (o profissional iniciou sem o "Chegou" do balcão — RegraDaChegada).
+    // Para este relatório ela vale como chegada que a recepção NÃO registrou.
+    bool ChegadaSemRecepcao = false);
 
 /// <summary>Uma linha da trilha sobre um horário (o detalhe começa pela data e hora dele).</summary>
 public sealed record EventoDaAgenda(string Acao, string Operador, DateTime DataHora, string? Detalhe, int? PacienteId);
@@ -150,9 +153,11 @@ public sealed class ExcecoesDaAgendaService(IClinicaRepositorio repo)
                     $"Chegada registrada às {chegada.ToString("HH:mm", PtBr)}; o horário terminou como "
                     + (h.Status == StatusAgendamento.Cancelado ? "cancelado." : "falta."));
 
-            if (h.Status == StatusAgendamento.Realizado && h.ChegadaEm is null)
+            // A chegada carimbada pelo sistema NÃO apaga a exceção: o carimbo existe para a fila andar,
+            // e quem lê este relatório quer saber justamente quantas vezes o balcão não registrou.
+            if (h.Status == StatusAgendamento.Realizado && (h.ChegadaEm is null || h.ChegadaSemRecepcao))
                 Somar(TipoDeExcecao.RealizadoSemChegada, Ultimo(AcaoPresenca),
-                    h.InicioAtendimentoEm is { } entrou
+                    (h.InicioAtendimentoEm ?? (h.ChegadaSemRecepcao ? h.ChegadaEm : null)) is { } entrou
                         ? $"O profissional iniciou o atendimento às {entrou.ToString("HH:mm", PtBr)}; a recepção não registrou a chegada."
                         : "Dado como realizado sem chegada e sem início de atendimento registrados.");
 
@@ -216,7 +221,7 @@ public static class LeituraDasExcecoes
     public static string Explicacao(TipoDeExcecao tipo) => tipo switch
     {
         TipoDeExcecao.ChegouENaoFoiAtendido => "A recepção registrou a chegada e o horário terminou como cancelado ou falta: a sessão saiu da conta.",
-        TipoDeExcecao.RealizadoSemChegada => "O horário virou realizado sem ninguém ter registrado que o paciente chegou.",
+        TipoDeExcecao.RealizadoSemChegada => "O horário virou realizado sem a recepção ter registrado que o paciente chegou.",
         TipoDeExcecao.RealizadoSemEvolucao => "A sessão consta como realizada e o prontuário não tem evolução naquele dia.",
         TipoDeExcecao.DesfechoMudadoDepois => "Alguém trocou o desfecho (veio, faltou, cancelou) em dia posterior ao do horário.",
         _ => "A sessão particular aconteceu e não há entrada no caixa nem sessão de pacote ligada a ela."
