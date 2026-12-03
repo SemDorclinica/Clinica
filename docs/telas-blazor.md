@@ -23,6 +23,13 @@
 A prévia acha **sozinha** as telas (`/tela/<NomeDaClasse>`) e as sementes (por reflexão):
 nenhum arquivo comum precisa ser editado para acrescentar uma tela.
 
+⚠️ **Semente nova cria os PACIENTES dela** (dez/2026). As sementes dividem um banco só, e os testes de
+paridade das telas leem esse mesmo banco: horário, guia ou lançamento novo num paciente de OUTRA semente
+muda o que as outras telas dizem dele. A do Demonstrativo espalhou horários futuros em pacientes
+existentes, uma delas saiu da carteira de relacionamento e `RelacionamentoBlazorParidadeTests` reprovou no
+CI — numa tela que o PR não tocava. Ler dado das outras sementes (convênios, profissionais) pode; escrever
+em cima das pessoas delas, não.
+
 ## 2. O esqueleto de uma tela 🧱
 
 ```razor

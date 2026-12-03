@@ -19,9 +19,15 @@ public sealed class SementeExcecoesDaAgenda : ISemente
 
     public void Semear(ClinicaDbContext db)
     {
-        var pacientes = db.Set<Paciente>().OrderBy(p => p.Id).Select(p => p.Id).Take(8).ToList();
+        // ⚠️ PACIENTES PRÓPRIOS, nunca os que as outras sementes criaram: horário novo num paciente que já
+        // existe muda o que as OUTRAS telas dizem dele (a primeira versão tirou uma paciente da carteira de
+        // relacionamento, e o teste de paridade daquela tela reprovou no CI).
+        var novos = new[] { "Exceção Um (fictício)", "Exceção Dois (fictícia)", "Exceção Três (fictício)", "Exceção Quatro (fictícia)" }
+            .Select(nome => new Paciente { Nome = nome, Convenio = Convenio.UnimedPadrao, Sexo = Sexo.Feminino }).ToList();
+        db.AddRange(novos);
+        db.SaveChanges();
+        var pacientes = novos.Select(p => p.Id).ToList();
         var profissional = db.Set<Profissional>().OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefault();
-        if (pacientes.Count == 0) return;
 
         var agora = DateTime.Now;
         var inicioMes = new DateTime(agora.Year, agora.Month, 1);

@@ -41,6 +41,16 @@ public sealed class SementeDemonstrativoDoMes : ISemente
                 db.Add(new PrecoConvenio { ConvenioCodigo = convenios[i], Tipo = TipoCodigo.Eletroacupuntura, Valor = 54m + 4m * i, CriadoPor = "Prévia" });
         }
 
+        // ⚠️ Os HORÁRIOS vão em pacientes PRÓPRIOS: horário novo (ainda mais futuro) num paciente das outras
+        // sementes muda o que as outras telas dizem dele — a primeira versão tirou uma paciente da carteira
+        // de relacionamento e reprovou o teste de paridade daquela tela no CI.
+        var doDemonstrativo = pacientes.Take(4).Select((p, i) => new Paciente
+        {
+            Nome = $"Demonstrativo {i + 1} (fictício)", Convenio = p.Convenio, ConvenioCodigo = p.ConvenioCodigo, Sexo = Sexo.Feminino
+        }).ToList();
+        db.AddRange(doDemonstrativo);
+        db.SaveChanges();
+
         var agora = DateTime.Now;
         var inicioMes = new DateTime(agora.Year, agora.Month, 1);
         var fimMes = inicioMes.AddMonths(1);
@@ -51,7 +61,7 @@ public sealed class SementeDemonstrativoDoMes : ISemente
             if (quando < inicioMes || quando >= fimMes) return;
             db.Add(new Agendamento
             {
-                PacienteId = pacientes[rnd.Next(pacientes.Count)].Id, DataHora = quando,
+                PacienteId = doDemonstrativo[rnd.Next(doDemonstrativo.Count)].Id, DataHora = quando,
                 ModalidadePrevista = ModalidadeAtendimento.AcupunturaComEletro,
                 ModalidadeCodigo = nameof(ModalidadeAtendimento.AcupunturaComEletro),
                 Status = status, DuracaoMinutos = 50
