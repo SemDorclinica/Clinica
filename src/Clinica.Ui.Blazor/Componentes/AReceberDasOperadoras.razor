@@ -57,6 +57,8 @@ else
     @if (LeituraDaProvisao.AvisoSemPreco(t.GuiasSemPreco) is { } semPreco) { <Aviso Tom="atencao" Texto="@semPreco" /> }
     @if (t.Excedente > 0) { <Aviso Tom="info" Texto="@LeituraDaProvisao.NotaDoExcedente(t.Excedente)" /> }
 
+    @if (!_p.Vazia && t.AReceber > 0) { <FaixaDoAReceberCartao Faixa="_p.Faixa()" /> }
+
     @if (_p.Vazia)
     {
         <section class="cartao">

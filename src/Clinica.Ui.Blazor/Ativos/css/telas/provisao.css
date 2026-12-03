@@ -14,3 +14,8 @@
 .prov-tabela .numero,.prov-tabela .selo,.prov-tabela th{white-space:nowrap}
 .prov-abrir .principal{white-space:nowrap}
 .prov-situacao{color:var(--texto-secundario);font-size:var(--text-small-size);white-space:nowrap}
+.prov-faixa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+.prov-faixa>div{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3) var(--space-4);background:var(--superficie-hover);border-radius:var(--radius-control);min-width:0}
+.prov-faixa strong{font-size:var(--text-h3-size);font-weight:var(--text-h3-weight);white-space:nowrap}
+.prov-faixa-meio{outline:1px solid var(--acento)}
+@media (max-width:700px){.prov-faixa{grid-template-columns:1fr}}

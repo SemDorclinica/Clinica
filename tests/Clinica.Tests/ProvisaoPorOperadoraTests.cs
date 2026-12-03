@@ -107,6 +107,25 @@ public class ProvisaoPorOperadoraTests
     }
 
     [Fact]
+    public void A_faixa_vai_do_sem_o_dinheiro_velho_ate_a_tabela_cheia()
+    {
+        // Agosto (mais de 90 dias) e novembro, perda de 10%, e um depósito que quita metade de agosto.
+        var p = Montar([Sessao(Petro, 8), Sessao(Petro, 11)], new Dictionary<string, decimal> { [Petro] = 10m }, Entrada(Petro, 45m));
+
+        var f = p.Faixa();
+        f.Provavel.Should().Be(135m);    // 45 que faltam de agosto + 90 de novembro
+        f.Pessimista.Should().Be(90m);   // sem agosto, que passou de 90 dias
+        f.Otimista.Should().Be(155m);    // (100 − 45) + 100: as mesmas competências a tabela cheia
+    }
+
+    [Fact]
+    public void Sem_nada_a_receber_a_faixa_e_zero_nas_tres_pontas()
+    {
+        var f = Montar([Sessao(Petro, 11)], null, Entrada(Petro, 100m)).Faixa();
+        (f.Pessimista, f.Provavel, f.Otimista).Should().Be((0m, 0m, 0m));
+    }
+
+    [Fact]
     public void Particular_fica_de_fora_e_guia_sem_preco_e_contada()
     {
         var p = Montar([Sessao(Petro, 11, particular: true), Sessao(Amil, 11, tipo: TipoCodigo.Consulta), Sessao(Amil, 11),

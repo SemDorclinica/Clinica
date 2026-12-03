@@ -47,6 +47,9 @@ public sealed record LinhaDaProvisao(
     int GuiasSemPreco,
     IReadOnlyList<CompetenciaDaProvisao> Competencias);
 
+/// <summary>O a receber das operadoras em três cenários; ver <see cref="ProvisaoPorOperadora.Faixa"/>.</summary>
+public sealed record FaixaDoAReceber(decimal Pessimista, decimal Provavel, decimal Otimista);
+
 /// <summary>A provisão da clínica: uma linha por operadora (maior a receber primeiro), o total e os depósitos lidos.</summary>
 public sealed record ProvisaoPorOperadora(
     DateOnly Inicio,
@@ -56,6 +59,20 @@ public sealed record ProvisaoPorOperadora(
     IReadOnlyList<EntradaDeConvenio> Entradas)
 {
     public bool Vazia => Linhas.Count == 0;
+
+    /// <summary>
+    /// A PREVISÃO EM FAIXA do que as operadoras ainda devem. Três contas DECLARADAS, sem percentual inventado:
+    /// pessimista = o provável sem as competências com mais de 90 dias (dinheiro velho pode não vir);
+    /// provável = o a receber com a perda cadastrada; otimista = as mesmas competências a tabela cheia.
+    /// </summary>
+    public FaixaDoAReceber Faixa()
+    {
+        var abertas = Linhas.SelectMany(l => l.Competencias).Where(c => c.AReceber > 0m).ToList();
+        return new FaixaDoAReceber(
+            Total.AReceber - Total.Faixas[^1],
+            Total.AReceber,
+            abertas.Sum(c => c.Produzido - c.Recebido));
+    }
     public int SemPerdaCadastrada => Linhas.Count(l => l.PerdaPercentual is null && l.Produzido > 0m);
 }
 
@@ -289,6 +306,12 @@ public static class LeituraDaProvisao
 
     public static string NotaDoExcedente(decimal valor)
         => $"Entrou {valor.ToString("C", PtBr)} além do esperado: perda menor que a cadastrada, preço defasado ou pagamento de produção anterior ao início da conta.";
+
+    public const string NotaDoPessimista = "Sem as competências encerradas há mais de 90 dias";
+    public const string NotaDoProvavel = "Com a perda esperada cadastrada";
+    public const string NotaDoOtimista = "Se as operadoras pagarem a tabela cheia";
+    public const string SemDataDeOperadora =
+        "Não entra na linha do tempo: as operadoras não têm data de pagamento cadastrada. É quanto ainda deve entrar, não quando.";
 
     public const string RegimeGerencial =
         "Gerencial: a competência, com os convênios pelo que o mês PRODUZIU a preço de tabela menos a perda esperada, no lugar do que as operadoras pagaram no mês.";
