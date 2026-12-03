@@ -261,8 +261,19 @@ public sealed class DocumentosClinicosPdfService
 
                 page.Header().Column(col =>
                 {
-                    if (MarcaSemDor.Logo is { } logo)
-                        col.Item().PaddingBottom(8).Width(130).Image(logo);
+                    // A logo de quem emite (dez/2026). A da Mater Yang ocupa a MESMA faixa da SemDor
+                    // (o resto do papel não se mexe) e se desenha nela sem restrição: 72 de altura,
+                    // base em y 88, subindo para a margem de cima. Ver MarcaSemDor.
+                    if (MarcaSemDor.LogoDe(documento.EmitidoPor) is { } logo)
+                    {
+                        if (documento.EmitidoPor is EmissorDocumento.MaterYang)
+                            col.Item().PaddingBottom(8).Height(MarcaSemDor.AlturaDaFaixa)
+                                .OffsetY(-MarcaSemDor.SubidaMaterYang).Unconstrained()
+                                .Width(MarcaSemDor.LarguraMaterYang).Height(MarcaSemDor.AlturaMaterYang)
+                                .Image(logo).FitArea();
+                        else
+                            col.Item().PaddingBottom(8).Width(MarcaSemDor.LarguraSemDor).Image(logo);
+                    }
 
                     col.Item().Row(row =>
                     {

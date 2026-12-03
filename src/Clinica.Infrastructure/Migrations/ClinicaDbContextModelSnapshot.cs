@@ -2459,6 +2459,10 @@ namespace Clinica.Infrastructure.Migrations
                     b.Property<int?>("DiasAfastamento")
                         .HasColumnType("integer");
 
+                    b.Property<string>("EmitidoPor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int?>("EvolucaoId")
                         .HasColumnType("integer");
 

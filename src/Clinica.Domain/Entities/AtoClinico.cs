@@ -356,6 +356,44 @@ public static class TipoDocumentoInfo
 /// aqui em vez de ser remontado na hora de reimprimir: a segunda via tem de sair
 /// idêntica à que o paciente levou, mesmo que o prontuário tenha andado desde então.
 /// </summary>
+/// <summary>
+/// Em nome de qual marca da clínica o papel sai (dez/2026). É a LOGO do cabeçalho, e só
+/// ela: a Mater Yang é um setor da própria SemDor (mesmo CNPJ, mesmo endereço).
+/// </summary>
+public enum EmissorDocumento
+{
+    SemDor = 0,
+    MaterYang = 1,
+
+    /// <summary>
+    /// Sentinela da leitura tolerante: o banco trouxe uma marca que este build não conhece
+    /// (gravada por um app mais novo). Não entra no seletor e não se grava; o papel sai com a
+    /// logo da SemDor, que é a da clínica dona do CNPJ impresso.
+    /// </summary>
+    Desconhecido = 99
+}
+
+public static class EmissorDocumentoInfo
+{
+    /// <summary>As opções do seletor "Emitido por", na ordem da tela.</summary>
+    public static IReadOnlyList<EmissorDocumento> Todos { get; } = [EmissorDocumento.SemDor, EmissorDocumento.MaterYang];
+
+    /// <summary>O nome que a tela mostra. A logo diz "MATER YANG" (não "Master").</summary>
+    public static string Rotular(EmissorDocumento? emissor) => emissor switch
+    {
+        EmissorDocumento.MaterYang => "Mater Yang",
+        _ => "SemDor"
+    };
+
+    /// <summary>O que se GRAVA: SemDor vira nulo, que é o que o documento sempre foi.</summary>
+    public static EmissorDocumento? ParaGravar(EmissorDocumento? emissor)
+        => emissor is EmissorDocumento.MaterYang ? EmissorDocumento.MaterYang : null;
+
+    /// <summary>A opção que o seletor mostra marcada para um valor gravado (nulo e desconhecido = SemDor).</summary>
+    public static EmissorDocumento NoSeletor(EmissorDocumento? gravado)
+        => gravado is EmissorDocumento.MaterYang ? EmissorDocumento.MaterYang : EmissorDocumento.SemDor;
+}
+
 public class DocumentoClinico
 {
     // Evidência das novas coletas do portal. Registros anteriores mantêm o documento conferido.
@@ -432,6 +470,18 @@ public class DocumentoClinico
     /// </summary>
     public int? ModeloOrigemId { get; set; }
     public ModeloDocumento? ModeloOrigem { get; set; }
+
+    /// <summary>
+    /// Qual LOGO vai no cabeçalho do papel (dez/2026): a da SemDor ou a da Mater Yang, o setor
+    /// de gestante, acupuntura e fertilidade. Nulo = SemDor — é o que todo documento anterior
+    /// a esta coluna era, e o que as portas que não perguntam (tablet, chat, montados do
+    /// prontuário) continuam emitindo.
+    ///
+    /// Só a logo muda: o prestador, o CNPJ, o rodapé, o fluxo da assinatura e a publicação são
+    /// os mesmos. Fica GRAVADA no documento para a reimpressão e o PDF publicado saírem com
+    /// a mesma logo que o paciente levou.
+    /// </summary>
+    public EmissorDocumento? EmitidoPor { get; set; }
 
     public DateOnly Data { get; set; }
 

@@ -92,6 +92,10 @@ public sealed class DocumentoClinicoService
     /// pedido de exame, laudo). Numera, gera o código de conferência e grava auditoria no
     /// mesmo SaveChanges.
     /// </summary>
+    /// <summary>A última escolha de "Emitido por" deste profissional (nulo = SemDor) — o padrão do seletor.</summary>
+    public Task<EmissorDocumento?> UltimoEmissorAsync(int profissionalId, CancellationToken ct = default)
+        => _repo.UltimoEmissorDoProfissionalAsync(profissionalId, ct);
+
     public async Task<DocumentoClinico> EmitirAsync(
         DocumentoClinico dados, string? operador = null, CancellationToken ct = default)
     {
@@ -255,6 +259,9 @@ public sealed class DocumentoClinicoService
             // silêncio, e o termo nasceria sem a procedência que a tela acabou de pedir.
             AgendamentoId = dados.AgendamentoId,
             ModeloOrigemId = dados.ModeloOrigemId,
+            // A LOGO do papel (dez/2026): de fora desta lista, a Mater Yang escolhida na tela
+            // virava SemDor em silêncio — na emissão e na prévia.
+            EmitidoPor = EmissorDocumentoInfo.ParaGravar(dados.EmitidoPor),
             Data = data,
             Titulo = Limpar(dados.Titulo),
             Corpo = Limpar(dados.Corpo),
