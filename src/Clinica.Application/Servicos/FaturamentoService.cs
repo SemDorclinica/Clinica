@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -30,8 +31,30 @@ public sealed class FaturamentoService
         // do painel e a rodada de pendências — esta com duas telas, o formulário do painel e
         // a janela bloqueante da abertura do app. O Gerente dá baixa por essas mesmas telas.
         // Validar na tela cobriria uma; validar no caminho único cobre as quatro.
-        if (RegraNumeroGuia.Criticar(numeroGuia, FormatoDaGuia(codigo)) is { } critica)
+        // O número é NORMALIZADO antes da crítica e gravado normalizado: a senha da Amil com
+        // "C0" no lugar de "CO" é corrigida aqui (dez/2026), para as quatro portas ao mesmo tempo,
+        // e a correção fica na trilha da baixa.
+        var formato = FormatoDaGuia(codigo);
+        var normalizado = RegraNumeroGuia.Normalizar(numeroGuia, formato);
+        if (RegraNumeroGuia.Criticar(normalizado.Valor, formato, codigo.Tipo) is { } critica)
             throw new InvalidOperationException(critica);
+        numeroGuia = normalizado.Valor;
+
+        // ===== A MESMA SENHA NAS DUAS SESSÕES DO DIA É RECUSADA (dez/2026) =====
+        // A conferência das GRDs achou a senha colada no atendimento errado quando o paciente tinha
+        // duas sessões no mesmo dia: a operadora paga uma e glosa a outra. Outra guia do MESMO
+        // atendimento pode repetir o número (a eletro e a acupuntura da mesma sessão); outra SESSÃO
+        // do mesmo paciente no mesmo dia, não. Em outro dia é só aviso (AvisoDeNumeroRepetidoAsync).
+        if (numeroGuia is not null && codigo.Atendimento is { } sessao)
+        {
+            var outraSessao = (await _repo.UsosDoNumeroDaGuiaAsync([numeroGuia], [codigo.Id], ct))
+                .FirstOrDefault(u => u.PacienteId == sessao.PacienteId && u.DataAtendimento == sessao.Data
+                                     && u.AtendimentoId != sessao.Id);
+            if (outraSessao is not null)
+                throw new InvalidOperationException(
+                    $"O número {numeroGuia} já está na outra sessão de {outraSessao.Paciente} em {outraSessao.DataAtendimento:dd/MM/yyyy} "
+                    + $"({RotulosEnum.De(outraSessao.Tipo)}). Cada sessão tem a sua senha: confira no portal qual é a desta guia.");
+        }
 
         // A guia ANS (nov/2026) segue a mesma lógica: a exigência mora no caminho ÚNICO. A tela de
         // baixa traz a guia conferida; o lote e a rodada não têm formulário por guia, e a recusa
@@ -55,11 +78,46 @@ public sealed class FaturamentoService
             Acao = "BaixaGuia",
             Detalhe = $"Baixa em {dataBaixa:dd/MM/yyyy}" +
                       (string.IsNullOrWhiteSpace(numeroGuia) ? "" : $", guia {numeroGuia}") +
-                      (exigeGuiaAns ? ", guia ANS de consulta conferida" : ""),
+                      (exigeGuiaAns ? ", guia ANS de consulta conferida" : "") +
+                      (normalizado.Aviso is { } corrigida ? $". {corrigida}" : ""),
             CodigoId = codigo.Id,
             PacienteId = codigo.Atendimento?.PacienteId
         }, ct);
         await _repo.SalvarAsync(ct);
+    }
+
+    /// <summary>
+    /// O aviso de NÚMERO REPETIDO antes da baixa (nulo = número novo), dez/2026. Não recusa: há
+    /// senha que cobre mais de uma sessão, e quem sabe é a pessoa com o portal aberto. Mas a
+    /// conferência das GRDs achou a mesma senha da Amil em dois atendimentos de um paciente com
+    /// quatro semanas de distância — uma das duas guias foi cobrada com a senha da outra.
+    ///
+    /// Compara o número NORMALIZADO com o formato desta guia: o "C0…" digitado acha o "CO…" gravado.
+    /// </summary>
+    public async Task<string?> AvisoDeNumeroRepetidoAsync(int codigoId, string? numeroGuia, CancellationToken ct = default)
+    {
+        var codigo = await _repo.ObterCodigoAsync(codigoId, ct);
+        if (codigo is null) return null;
+        var numero = RegraNumeroGuia.Normalizar(numeroGuia, FormatoDaGuia(codigo)).Valor;
+        if (numero is null) return null;
+        var usos = await _repo.UsosDoNumeroDaGuiaAsync([numero], [codigoId], ct);
+        return FraseDoNumeroRepetido(numero, usos);
+    }
+
+    /// <summary>As guias já baixadas com estes números (fora as <paramref name="ignorar"/>), numa consulta só.</summary>
+    public Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
+        IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default)
+        => _repo.UsosDoNumeroDaGuiaAsync(numeros, ignorar, ct);
+
+    /// <summary>A frase do número já usado (nula = nenhum uso). Uma só, para a baixa e para o lote.</summary>
+    public static string? FraseDoNumeroRepetido(string numero, IReadOnlyList<UsoDoNumeroDaGuia> usos)
+    {
+        if (usos.Count == 0) return null;
+        var onde = string.Join("; ", usos.Take(3).Select(u =>
+            $"{u.Paciente}, {RotulosEnum.De(u.Tipo)} de {u.DataAtendimento:dd/MM/yyyy}"));
+        var mais = usos.Count > 3 ? $" e mais {usos.Count - 3}" : "";
+        return $"O número {numero} já foi usado na baixa de outra guia ({onde}{mais}). "
+               + "Confira no portal se esta guia tem senha própria antes de confirmar.";
     }
 
     /// <summary>

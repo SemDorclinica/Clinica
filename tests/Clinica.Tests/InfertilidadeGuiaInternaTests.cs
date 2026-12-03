@@ -169,7 +169,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
 
         await _agenda.RemarcarAsync(ag.Id, Segunda.AddDays(1), null, operador: "recepcao");
 
-        (await _db.Agendamentos.AsNoTracking().SingleAsync()).InfertilidadeGuiaDe.Should().Be("Psiquiatria");
+        (await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.RemarcadoParaId == null)).InfertilidadeGuiaDe.Should().Be("Psiquiatria");
     }
 
     [Fact]
@@ -181,11 +181,11 @@ public class InfertilidadeGuiaInternaTests : IDisposable
 
         await _agenda.RemarcarAsync(ag.Id, Segunda, null, operador: "ana", infertilidadeGuiaDe: "Psiquiatria");
         _db.ChangeTracker.Clear();
-        (await _db.Agendamentos.AsNoTracking().SingleAsync()).InfertilidadeGuiaDe.Should().Be("Psiquiatria");
+        (await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.RemarcadoParaId == null)).InfertilidadeGuiaDe.Should().Be("Psiquiatria");
 
         await _agenda.RemarcarAsync(ag.Id, Segunda, null, operador: "ana", infertilidadeGuiaDe: "");
         _db.ChangeTracker.Clear();
-        (await _db.Agendamentos.AsNoTracking().SingleAsync()).InfertilidadeGuiaDe.Should().BeNull();
+        (await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.RemarcadoParaId == null)).InfertilidadeGuiaDe.Should().BeNull();
 
         var trilha = await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "InfertilidadeGuiaInterna").ToListAsync();
         trilha.Should().HaveCount(2);

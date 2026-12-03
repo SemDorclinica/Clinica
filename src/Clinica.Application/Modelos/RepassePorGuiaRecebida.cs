@@ -85,8 +85,16 @@ public sealed record PreviaRepasseProfissional(
     IReadOnlyList<ItemRepasseElegivel> Itens,
     IReadOnlyList<GuiaAguardandoConvenio> Aguardando,
     /// <summary>Fechamentos vivos deste profissional nesta competência (já fechados).</summary>
-    IReadOnlyList<RepasseFechamento> JaFechados)
+    IReadOnlyList<RepasseFechamento> JaFechados,
+    /// <summary>
+    /// Horários do profissional na competência ainda SEM DESFECHO (dez/2026): enquanto houver, o
+    /// fechamento é recusado, salvo a liberação do Gerente com justificativa (<see cref="TravaDoRepasse"/>).
+    /// </summary>
+    int HorariosSemDesfecho = 0)
 {
+    /// <summary>A trava do desfecho está armada para este profissional.</summary>
+    public bool TravadoPorDesfecho => HorariosSemDesfecho > 0;
+
     public IEnumerable<ItemRepasseElegivel> Prontos => Itens.Where(i => i.Pronto);
     public IEnumerable<ItemRepasseElegivel> Bloqueados => Itens.Where(i => !i.Pronto);
     public decimal ValorAFechar => Prontos.Sum(i => i.Valor);

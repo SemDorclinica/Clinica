@@ -744,4 +744,138 @@ public class FechamentoRepasseTests : IDisposable
             .WithMessage(FechamentoRepasseService.MensagemSemMarco);
         (await _servico.FechamentosAsync()).Should().BeEmpty();
     }
+
+    // ==================== A trava do desfecho dos horários (dez/2026) ====================
+
+    private static SessaoUsuario Sessao(PerfilAcesso perfil)
+        => SessaoUsuario.Fotografar(new UsuarioSistema { Id = 9, Nome = "Pessoa Exemplo", Login = "exemplo", Perfil = perfil });
+
+    [Fact]
+    public async Task Horario_sem_desfecho_na_competencia_trava_o_fechamento_e_so_o_Gerente_libera_com_justificativa()
+    {
+        var medica = await ProfissionalAsync();
+        var outra = await ProfissionalAsync("Dra. Outra Exemplo");
+        await RegraAsync(medica, 65m, "Amil");
+        var p = await PacienteAsync("Paciente Exemplo", Convenio.Amil, "Amil");
+        await ReceberAsync(await GuiaAsync(p, medica, new DateOnly(2026, 9, 2)), p, 120m, new DateOnly(2026, 9, 20));
+        // Um horário da médica ainda "Agendado" em setembro; o falta e o da outra profissional não contam.
+        _db.Agendamentos.AddRange(
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 9, 10, 9, 0, 0) },
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 9, 11, 9, 0, 0), Status = StatusAgendamento.Faltou },
+            new Agendamento { PacienteId = p.Id, ProfissionalId = outra, DataHora = new DateTime(2026, 9, 12, 9, 0, 0) });
+        await _db.SaveChangesAsync();
+
+        var previa = await PreviaDeAsync(medica, Setembro);
+        previa.HorariosSemDesfecho.Should().Be(1);
+        RepasseNaTela.Situacao(previa).Texto.Should().Be("Horários sem desfecho");
+        RepasseNaTela.Detalhe(previa).Should().Contain("1 horário sem desfecho");
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Financeiro)))
+        {
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "financeiro"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*1 horário sem desfecho em 09/2026*");
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "financeiro",
+                    liberacaoSemDesfecho: "paciente avisou por telefone"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("Só o Gerente*");
+        }
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(0);
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Gerente)))
+        {
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "gerente", liberacaoSemDesfecho: "ok"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*justificativa*");
+            await _servico.FecharAsync(medica, Setembro, "gerente", liberacaoSemDesfecho: "horário da agenda importada, conferido à mão");
+        }
+
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(1);
+        var trilha = await _db.Auditoria.SingleAsync(e => e.Acao == "RepasseLiberadoSemDesfecho");
+        trilha.Operador.Should().Be("gerente");
+        trilha.Detalhe.Should().Contain("1 horário sem desfecho").And.Contain("conferido à mão");
+    }
+
+    /// <summary>
+    /// O fechamento paga o que foi recebido até o fim da competência, MESES ANTERIORES INCLUSIVE. A trava
+    /// olhava só o mês escolhido: o horário de agosto sem desfecho não segurava o repasse que pagava agosto.
+    /// </summary>
+    [Fact]
+    public async Task A_trava_alcanca_o_mes_do_atendimento_que_o_fechamento_paga_e_nao_so_a_competencia()
+    {
+        var medica = await ProfissionalAsync();
+        await RegraAsync(medica, 65m, "Amil");
+        var p = await PacienteAsync("Paciente Exemplo", Convenio.Amil, "Amil");
+        // Atendido em AGOSTO, pago pelo convênio em setembro: entra no fechamento de setembro.
+        await ReceberAsync(await GuiaAsync(p, medica, new DateOnly(2026, 8, 12)), p, 120m, new DateOnly(2026, 9, 20));
+        _db.Agendamentos.AddRange(
+            // Sem desfecho em agosto, DEPOIS do atendimento pago: é o que a trava precisa ver.
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 8, 20, 9, 0, 0) },
+            // Antes do atendimento mais antigo que se paga: fora do período.
+            new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 8, 5, 9, 0, 0) });
+        await _db.SaveChangesAsync();
+
+        (await PreviaDeAsync(medica, Setembro)).HorariosSemDesfecho.Should().Be(1);
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Financeiro)))
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, Setembro, "financeiro"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*1 horário sem desfecho desde 08/2026*");
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(0);
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Gerente)))
+            await _servico.FecharAsync(medica, Setembro, "gerente", liberacaoSemDesfecho: "conferido com a agenda de agosto");
+        (await _db.Auditoria.SingleAsync(e => e.Acao == "RepasseLiberadoSemDesfecho")).Detalhe
+            .Should().Contain("desde 12/08/2026");
+    }
+
+    /// <summary>Escolher um mês adiante era o atalho: a trava não tinha dia nenhum para olhar e o repasse fechava.</summary>
+    [Fact]
+    public async Task Competencia_que_ainda_nao_comecou_nao_fecha_nem_com_a_liberacao_do_Gerente()
+    {
+        var medica = await ProfissionalAsync();
+        await RegraAsync(medica, 65m, "Amil");
+        var p = await PacienteAsync("Paciente Exemplo", Convenio.Amil, "Amil");
+        await ReceberAsync(await GuiaAsync(p, medica, new DateOnly(2026, 9, 2)), p, 120m, new DateOnly(2026, 9, 20));
+        _db.Agendamentos.Add(new Agendamento { PacienteId = p.Id, ProfissionalId = medica, DataHora = new DateTime(2026, 9, 10, 9, 0, 0) });
+        await _db.SaveChangesAsync();
+        var futura = DateOnly.FromDateTime(HoraDaClinica.Agora()).AddMonths(2);
+
+        using (SessaoUsuario.UsarNesteFluxo(Sessao(PerfilAcesso.Gerente)))
+            await FluentActions.Awaiting(() => _servico.FecharAsync(medica, futura, "gerente",
+                    liberacaoSemDesfecho: "tentativa de fechar por um mês adiante"))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*ainda não começou*");
+        (await _db.RepassesFechamentos.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public void O_comeco_da_trava_e_o_atendimento_mais_antigo_que_se_paga()
+    {
+        var setembro = new DateOnly(2026, 9, 1);
+        TravaDoRepasse.Desde(setembro, []).Should().Be(setembro);
+        TravaDoRepasse.Desde(setembro, [new DateOnly(2026, 9, 14), new DateOnly(2026, 7, 30)]).Should().Be(new DateOnly(2026, 7, 30));
+        TravaDoRepasse.Desde(setembro, [new DateOnly(2026, 9, 14)]).Should().Be(setembro, "a competência inteira continua sendo olhada");
+        HorarioSemDesfecho[] horarios =
+        [
+            new(7, new DateTime(2026, 7, 29, 9, 0, 0)), new(7, new DateTime(2026, 7, 30, 8, 0, 0)),
+            new(7, new DateTime(2026, 9, 3, 8, 0, 0)), new(8, new DateTime(2026, 9, 3, 8, 0, 0))
+        ];
+        TravaDoRepasse.Contar(horarios, 7, new DateOnly(2026, 7, 30)).Should().Be(2);
+        TravaDoRepasse.CompetenciaFutura(new DateOnly(2027, 1, 1), new DateTime(2026, 12, 31, 23, 0, 0)).Should().BeTrue();
+        TravaDoRepasse.CompetenciaFutura(new DateOnly(2026, 12, 1), new DateTime(2026, 12, 1, 0, 5, 0)).Should().BeFalse();
+        TravaDoRepasse.Recusa("Dra. Exemplo", 2, setembro, new DateOnly(2026, 9, 4)).Should().Contain("2 horários sem desfecho em 09/2026");
+    }
+
+    [Fact]
+    public void A_trava_olha_a_competencia_so_ate_ontem_e_cobra_justificativa_de_verdade()
+    {
+        var (de, ate) = TravaDoRepasse.Periodo(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), new DateTime(2026, 12, 10, 15, 0, 0));
+        de.Should().Be(new DateTime(2026, 12, 1));
+        ate.Should().Be(new DateTime(2026, 12, 10), "o horário de hoje ainda pode acontecer");
+        TravaDoRepasse.Periodo(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30), new DateTime(2026, 12, 10)).Fim
+            .Should().Be(new DateTime(2026, 10, 1));
+        FluentActions.Invoking(() => TravaDoRepasse.ValidarJustificativa("  curta ")).Should().Throw<InvalidOperationException>();
+        TravaDoRepasse.ValidarJustificativa("  conferido com a médica  ").Should().Be("conferido com a médica");
+        TravaDoRepasse.PodeLiberar(Sessao(PerfilAcesso.Gerente)).Should().BeTrue();
+        TravaDoRepasse.PodeLiberar(Sessao(PerfilAcesso.Financeiro)).Should().BeFalse();
+        TravaDoRepasse.ContadorDaJustificativa(null).Should().Be("Mínimo 10 letras · 0/10");
+        TravaDoRepasse.ContadorDaJustificativa("  curta ").Should().Be("Mínimo 10 letras · 5/10");
+        TravaDoRepasse.ContadorDaJustificativa("conferido com a médica").Should().Be("Mínimo 10 letras · 10/10");
+    }
 }

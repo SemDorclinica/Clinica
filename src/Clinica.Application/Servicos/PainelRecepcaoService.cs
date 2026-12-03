@@ -46,7 +46,7 @@ public sealed class PainelRecepcaoService
             EmAtendimento: doDia.Count(a => a.Etapa == EtapaFila.EmAtendimento),
             Atendidos: doDia.Count(a => a.Status == StatusAgendamento.Realizado),
             Faltas: doDia.Count(a => a.Status == StatusAgendamento.Faltou),
-            Cancelados: doDia.Count(a => a.Status == StatusAgendamento.Cancelado),
+            Cancelados: doDia.Count(a => a.ContaComoCancelamento),
             Encaixes: doDia.Count(a => a.Encaixe && a.OcupaAgenda),
             EsperaMediaMinutos: esperaMedia,
             NaListaDeEspera: espera.Count,

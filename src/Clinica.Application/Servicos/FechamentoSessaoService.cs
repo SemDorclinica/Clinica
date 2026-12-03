@@ -334,7 +334,7 @@ public sealed class FechamentoSessaoService
             return (existente, [], true);
         }
 
-        var resultado = await _agenda.ConfirmarPresencaAsync(agendamentoId, ct, operador);
+        var resultado = await _agenda.ConfirmarPresencaAsync(agendamentoId, ct, operador, peloBalcao: true);
         return (resultado.Atendimento, resultado.Avisos, false);
     }
 

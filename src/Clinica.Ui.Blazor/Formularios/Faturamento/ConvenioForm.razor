@@ -48,11 +48,15 @@
                     <Campo Rotulo="Como é o número da guia aqui">
                         <select class="campo" value="@Convenio.FormatoNumeroGuia"
                                 @onchange="@(e => Mudar(() => { if (Enum.TryParse<FormatoNumeroGuia>(e.Value?.ToString(), out var g)) Convenio.FormatoNumeroGuia = g; }))">
-                            @foreach (var g in Enum.GetValues<FormatoNumeroGuia>())
+                            @foreach (var g in Enum.GetValues<FormatoNumeroGuia>().Where(Clinica.Domain.Regras.RegraNumeroGuia.Gravavel))
                             {
                                 <option value="@g">@ConfiguracoesFaturamentoNaTela.Formato(g)</option>
                             }
                         </select>
+                        @if (Clinica.Domain.Regras.RegraNumeroGuia.DicaDoCadastro(Convenio.FormatoNumeroGuia, Convenio.Familia, Convenio.Codigo, Convenio.Nome) is { } lidoNaBaixa)
+                        {
+                            <span class="campo-dica" data-formato-na-baixa>@lidoNaBaixa</span>
+                        }
                     </Campo>
                     <Campo Rotulo="Registro ANS desta operadora">
                         <input class="campo" maxlength="20" placeholder="Em branco = usa o da clínica"

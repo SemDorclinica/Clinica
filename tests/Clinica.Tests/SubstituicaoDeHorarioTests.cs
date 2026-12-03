@@ -274,9 +274,16 @@ public class SubstituicaoDeHorarioTests : IDisposable
             ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: prof.Id, operador: "flavia@");
         marcado.AtendimentoId.Should().NotBeNull();
 
-        // O balcão lançou a sessão por fora, como encaixe: um SEGUNDO jogo de guias.
-        var avulso = await _agenda.LancarAvulsoAsync(paciente, dia.ToDateTime(new TimeOnly(9, 12)),
-            ModalidadeAtendimento.AcupunturaComEletro, null, operador: "flavia@");
+        // O balcão lançou a sessão por fora, como encaixe: um SEGUNDO jogo de guias. Desde dez/2026 a
+        // montagem recusa isso sem a repetição confirmada; o dado de antes (e o confirmado) ainda existe,
+        // e é ele que a substituição resolve.
+        await FluentActions.Awaiting(() => _agenda.LancarAvulsoAsync(paciente, dia.ToDateTime(new TimeOnly(9, 12)),
+                ModalidadeAtendimento.AcupunturaComEletro, null, operador: "flavia@"))
+            .Should().ThrowAsync<AtendimentoRepetidoException>();
+        (Agendamento Agendamento, ResultadoLancamento Lancamento) avulso;
+        using (RepeticaoDoAtendimento.Confirmar())
+            avulso = await _agenda.LancarAvulsoAsync(paciente, dia.ToDateTime(new TimeOnly(9, 12)),
+                ModalidadeAtendimento.AcupunturaComEletro, null, operador: "flavia@");
 
         var avisos = await _agenda.SubstituirPorSessaoAsync(marcado.Id, avulso.Lancamento.Atendimento.Id, "flavia@");
 

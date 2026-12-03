@@ -438,6 +438,32 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(c => c.GuiaAns)
             .FirstOrDefaultAsync(c => c.Id == codigoId, ct);
 
+    public async Task<IReadOnlyList<HorarioSemDesfecho>> HorariosSemDesfechoAsync(
+        DateTime inicio, DateTime fim, int? profissionalId = null, CancellationToken ct = default)
+        => await ConsultaHorariosSemDesfecho(inicio, fim, profissionalId).ToListAsync(ct);
+
+    /// <summary>Os horários sem desfecho (profissional e hora, mais nada) — pública para a rede de tradução.</summary>
+    public IQueryable<HorarioSemDesfecho> ConsultaHorariosSemDesfecho(DateTime inicio, DateTime fim, int? profissionalId)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(a => a.Status == StatusAgendamento.Agendado && a.DataHora >= inicio && a.DataHora < fim
+                && (profissionalId == null || a.ProfissionalId == profissionalId))
+            .Select(a => new HorarioSemDesfecho(a.ProfissionalId ?? 0, a.DataHora));
+
+    public async Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
+        IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default)
+    {
+        if (numeros.Count == 0) return [];
+        var lista = numeros.Distinct().ToList();
+        var fora = ignorar.ToList();
+        // Projeção: quatro colunas, nunca a guia inteira com o atendimento.
+        return await _db.Codigos.AsNoTracking()
+            .Where(c => c.NumeroGuiaReal != null && lista.Contains(c.NumeroGuiaReal) && !fora.Contains(c.Id))
+            .OrderBy(c => c.Atendimento!.Data).ThenBy(c => c.Id)
+            .Select(c => new UsoDoNumeroDaGuia(c.Id, c.NumeroGuiaReal!, c.Atendimento!.Paciente!.Nome, c.Atendimento.Data, c.Tipo,
+                c.Atendimento.PacienteId, c.AtendimentoId))
+            .ToListAsync(ct);
+    }
+
     public Task<GuiaTissConsulta?> UltimaGuiaAnsDoProfissionalAsync(string nomeProfissional, CancellationToken ct = default)
         => _db.GuiasTissConsulta.AsNoTracking()
             .Where(g => g.NomeProfissional == nomeProfissional)
@@ -1436,7 +1462,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         var fim = f.Fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var situacoes = f.SituacoesEfetivas.ToList();
         var q = _db.Agendamentos.AsNoTracking()
-            .Where(a => a.DataHora >= inicio && a.DataHora < fim && situacoes.Contains(a.Status));
+            .Where(a => a.DataHora >= inicio && a.DataHora < fim && situacoes.Contains(a.Status)
+                // O rastro da remarcação (dez/2026) não é cancelamento nem atendimento: fica fora do relatório.
+                // Pelas COLUNAS — Agendamento.Remarcado é derivada e não traduz.
+                && !(a.Status == StatusAgendamento.Cancelado && a.RemarcadoParaId != null));
         if (f.ProfissionalId is { } prof) q = q.Where(a => a.ProfissionalId == prof);
         if (!string.IsNullOrWhiteSpace(f.Modalidade))
         {
@@ -3082,6 +3111,29 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                                                          && l.Tipo == TipoLancamento.Entrada
                                                          && l.Status == StatusLancamento.Realizado)))
             .OrderBy(i => i.Id);
+
+    public async Task<IReadOnlySet<int>> AtendimentosDeHorarioMarcadoAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+    {
+        if (atendimentoIds.Count == 0) return new HashSet<int>();
+        var ids = atendimentoIds.Distinct().ToList();
+        // Em FILA: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var marcados = await ConsultaAtendimentosDeHorarioMarcado(ids).ToListAsync(ct);
+        var substitutos = await _db.Agendamentos.AsNoTracking()
+            .Where(g => g.AtendimentoSubstitutoId != null && ids.Contains(g.AtendimentoSubstitutoId.Value))
+            .Select(g => g.AtendimentoSubstitutoId!.Value).ToListAsync(ct);
+        return marcados.Concat(substitutos).ToHashSet();
+    }
+
+    /// <summary>
+    /// Os atendimentos ligados a um horário que NÃO é o encaixe do avulso (o avulso nasce com
+    /// <c>Encaixe</c> e a chegada carimbada no mesmo instante da criação) — pública para a rede de tradução.
+    /// </summary>
+    public IQueryable<int> ConsultaAtendimentosDeHorarioMarcado(IReadOnlyCollection<int> ids)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(g => g.AtendimentoId != null && ids.Contains(g.AtendimentoId.Value)
+                && !(g.Encaixe && g.ChegadaEm != null && g.ChegadaEm == g.CriadoEm))
+            .Select(g => g.AtendimentoId!.Value);
 
     public async Task<IReadOnlyList<HorarioDoAtendimento>> HorariosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
@@ -4865,3 +4917,5 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         return $"Não foi possível gravar. O banco respondeu: {causa}";
     }
 }
+
+/// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>

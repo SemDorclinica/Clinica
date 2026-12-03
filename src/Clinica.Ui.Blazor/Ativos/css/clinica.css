@@ -343,6 +343,7 @@ input.campo.valor{text-align:right;font-variant-numeric:tabular-nums}
 .campo-rotulo .obrigatorio{color:var(--erro);font-weight:700}
 .campo-dica{font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1.4}
 .campo-erro{font-size:var(--text-small-size);color:var(--erro-texto);line-height:1.4}
+.campo-atencao{font-size:var(--text-small-size);color:var(--aviso-texto);line-height:1.4}
 .marcar{display:inline-flex;align-items:center;gap:var(--space-2);cursor:pointer;font-weight:500}
 .marcar input{width:16px;height:16px;accent-color:var(--acento);margin:0}
 

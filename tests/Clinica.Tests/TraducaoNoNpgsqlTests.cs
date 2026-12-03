@@ -56,6 +56,66 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Aviso_de_dias_anteriores_traduz_o_recorte_fora_da_regra()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
+            .ConsultaDeDiasAnterioresForaDaRegra(new DateTime(2026, 12, 2, 8, 0, 0)).ToQueryString();
+        sql.Should().Contain("ConcluirAutomaticamenteDesde").And.Contain("LIMIT");
+    }
+
+    [Fact]
+    public void Horarios_sem_desfecho_por_profissional_traduzem()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaHorariosSemDesfecho(
+            new DateTime(2026, 9, 1), new DateTime(2026, 10, 1), 7).ToQueryString();
+        sql.Should().Contain("COALESCE").And.Contain("DataHora").And.NotContain("FotoMiniatura");
+    }
+
+    [Fact]
+    public void Atendimentos_de_horario_marcado_traduzem_pelas_colunas()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaAtendimentosDeHorarioMarcado([3, 9]).ToQueryString();
+        sql.Should().Contain("Encaixe").And.Contain("ChegadaEm").And.Contain("CriadoEm");
+    }
+
+    [Fact]
+    public void Concorrentes_sem_chegada_da_substituicao_traduzem_sem_corte_por_Id()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
+            .ConsultaConcorrentesSemChegada([3, 9], new DateTime(2026, 11, 1), new DateTime(2026, 11, 3)).ToQueryString();
+        sql.Should().Contain("ChegadaEm").And.NotContain("LIMIT");
+    }
+
+    [Fact]
+    public void Horarios_vencidos_sem_chegada_da_substituicao_traduzem()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
+            .ConsultaHorariosVencidosSemChegada(new DateTime(2026, 12, 2), new DateTime(2026, 8, 4), 0).ToQueryString();
+        sql.Should().Contain("ChegadaEm").And.Contain("LIMIT");
+    }
+
+    [Fact]
+    public void Numero_da_guia_ja_usado_traduz()
+    {
+        using var db = Postgres();
+        var numeros = new List<string> { "TR1111111111111" };
+        var ignorar = new List<int> { 1 };
+        var sql = db.Codigos.AsNoTracking()
+            .Where(c => c.NumeroGuiaReal != null && numeros.Contains(c.NumeroGuiaReal) && !ignorar.Contains(c.Id))
+            .Select(c => new { c.Id, c.NumeroGuiaReal, c.Atendimento!.Paciente!.Nome, c.Atendimento.Data, c.Tipo })
+            .ToQueryString();
+        sql.Should().Contain("NumeroGuiaReal");
+    }
+
+    [Fact]
     public void Fila_da_enfermagem_traduz_a_remarcacao_por_horario_novo()
     {
         using var db = Postgres();

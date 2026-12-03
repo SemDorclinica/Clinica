@@ -18,6 +18,7 @@
   bloqueante NÃO tem o botão — ela segue pedindo só a justificativa.
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="Rodar pendências" Subtitulo="@_resumo" Largura="largo" AoFechar="AoFechar">
     <ChildContent>
@@ -71,6 +72,7 @@
                                                title="@(PodeBaixar ? "Informe o número da guia para dar baixa" : "Seu acesso não permite dar baixa.")"
                                                @oninput="e => l.NumeroGuia = e.Value?.ToString()" />
                                         @if (l.CriticaDoNumero is { } critica) { <span class="campo-erro">@critica</span> }
+                                        else if (l.AvisoDoNumero is { } atencao) { <span class="campo-atencao">@atencao</span> }
                                     }
                                 </td>
                                 <td>
@@ -197,6 +199,13 @@
         try
         {
             using var escopo = Escopos.CreateScope();
+            // Senha repetida, corrigida ou com o prefixo trocado: pergunta ANTES de gravar (dez/2026).
+            if (await DecisoesDaRodada.AvisosAntesDeAplicarAsync(_linhas, escopo.ServiceProvider.GetRequiredService<FaturamentoService>()) is { } conferir
+                && !await Dialogos.ConfirmarAsync("Conferir os números", conferir, confirmar: "Concluir assim mesmo"))
+            {
+                _ocupado = false;
+                return;
+            }
             var aplicadas = await DecisoesDaRodada.AplicarAsync(_linhas, _data,
                 escopo.ServiceProvider.GetRequiredService<FaturamentoService>(),
                 escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>());

@@ -223,6 +223,15 @@ public class Agendamento
     public DateTime? ChegadaEm { get; set; }
 
     /// <summary>
+    /// A chegada NÃO foi registrada pelo balcão (dez/2026, regra do "Chegou"): quem a carimbou foi o
+    /// sistema, na hora em que o profissional iniciou ou concluiu o atendimento. O profissional nunca é
+    /// barrado por um clique que faltou na recepção — mas o clique que faltou fica contado.
+    /// ⚠️ Chegada assim NÃO mede espera (<see cref="EsperaMinutos"/> devolve nulo): a hora é a da entrada
+    /// na sala, e medi-la daria "espera zero" — o número falso que o IniciarAtendimento deixou de inventar.
+    /// </summary>
+    public bool ChegadaSemRecepcao { get; set; }
+
+    /// <summary>
     /// O PROFISSIONAL avisou que quer este paciente agora (parcela 38).
     ///
     /// É diferente de <see cref="InicioAtendimentoEm"/>, e a diferença é a clínica real:
@@ -377,7 +386,7 @@ public class Agendamento
     /// </summary>
     public int? EsperaMinutos(DateTime agora)
     {
-        if (ChegadaEm is null) return null;
+        if (ChegadaEm is null || ChegadaSemRecepcao) return null;
 
         var fim = ChamadoEm ?? InicioAtendimentoEm;
         if (fim is null)
@@ -454,4 +463,56 @@ public class Agendamento
 
     /// <summary>Encerrado por uma sessão lançada por fora — ver <see cref="StatusAgendamento.Substituido"/>.</summary>
     public bool Substituido => Status == StatusAgendamento.Substituido;
+
+    // ---------- O desfecho do horário (dez/2026, "nenhum horário sem desfecho") ----------
+
+    /// <summary>
+    /// O horário NOVO para onde este foi remarcado. Preenchido só na linha de RASTRO que a remarcação
+    /// de um horário vencido deixa no dia antigo (<c>AgendaService.RemarcarAsync</c>): ela fica
+    /// <see cref="StatusAgendamento.Cancelado"/> e aponta para o horário que seguiu.
+    ///
+    /// ⚠️ Não é valor novo de <see cref="StatusAgendamento"/> de propósito: o status é gravado como
+    /// TEXTO, e um app de versão anterior lendo "Remarcado" derrubaria a consulta do dia inteiro. O
+    /// app antigo lê um Cancelado; o novo sabe, por esta coluna, que foi remarcação (<see cref="Remarcado"/>).
+    /// </summary>
+    public int? RemarcadoParaId { get; set; }
+
+    /// <summary>Quem cancelou (<see cref="QuemCancelou"/>): o paciente ou a clínica. Nulo = não informado (linhas antigas).</summary>
+    public string? CanceladoPor { get; set; }
+
+    /// <summary>O motivo do cancelamento, dito por quem cancelou. Nulo = não informado (linhas antigas).</summary>
+    public string? MotivoCancelamento { get; set; }
+
+    /// <summary>
+    /// O desfecho "Remarcou": a linha de rastro do horário antigo. Fora da ocupação (é Cancelado) e
+    /// FORA dos indicadores de falta e de cancelamento — o paciente não faltou nem desistiu, mudou o dia.
+    /// Em consulta traduzida, use as colunas (<c>Status == Cancelado &amp;&amp; RemarcadoParaId != null</c>).
+    /// </summary>
+    public bool Remarcado => Status == StatusAgendamento.Cancelado && RemarcadoParaId != null;
+
+    /// <summary>Cancelamento DE VERDADE para os indicadores: cancelado e não remarcado (<see cref="Remarcado"/>).</summary>
+    public bool ContaComoCancelamento => Status == StatusAgendamento.Cancelado && RemarcadoParaId == null;
+}
+
+/// <summary>Quem cancelou o horário — gravado como texto em <see cref="Agendamento.CanceladoPor"/>.</summary>
+public static class QuemCancelou
+{
+    public const string Paciente = "Paciente";
+    public const string Clinica = "Clinica";
+
+    /// <summary>Só os dois valores, ou nulo; outro texto é recusado.</summary>
+    public static string? Validar(string? quem) => quem switch
+    {
+        null => null,
+        Paciente or Clinica => quem,
+        _ => throw new InvalidOperationException("Diga se quem cancelou foi o paciente ou a clínica.")
+    };
+
+    /// <summary>A palavra da tela e da trilha.</summary>
+    public static string? Rotulo(string? quem) => quem switch
+    {
+        Paciente => "pelo paciente",
+        Clinica => "pela clínica",
+        _ => null
+    };
 }

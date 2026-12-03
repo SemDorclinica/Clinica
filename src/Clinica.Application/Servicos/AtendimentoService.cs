@@ -118,6 +118,87 @@ public sealed class ConvenioNaoDefinidoException : InvalidOperationException
 }
 
 /// <summary>
+/// A recusa do SEGUNDO atendimento igual no mesmo dia (dez/2026): mesmo paciente, mesmo dia, mesma
+/// modalidade (e, na consulta, mesma especialidade). A conferência das GRDs achou dois pacientes com
+/// dois atendimentos iguais no mesmo dia, de números seguidos — guia em dobro para a mesma sessão.
+///
+/// A tela já PERGUNTAVA ("Atendimento repetido?", <see cref="AtendimentoService.CapasDoDiaAsync"/>),
+/// mas pergunta não impede o duplo clique, a segunda máquina do balcão nem as portas sem tela (a
+/// marcação pelo CRM, o tablet, a conclusão automática). A recusa mora na MONTAGEM, por onde todas
+/// passam; a tela que perguntou e ouviu "sim" lança dentro de <see cref="RepeticaoDoAtendimento.Confirmar"/>.
+/// </summary>
+public sealed class AtendimentoRepetidoException : InvalidOperationException
+{
+    public AtendimentoRepetidoException(string pacienteNome, DateOnly dia, string modalidade, IReadOnlyList<string> numeros)
+        : base($"{pacienteNome} já tem {modalidade} lançado em {dia:dd/MM/yyyy} "
+               + $"(atendimento {string.Join(", ", numeros)}). Um segundo atendimento igual no mesmo dia gera guia em dobro. "
+               + "Se é a mesma sessão, use o atendimento que já existe (a Conciliação da agenda amarra o horário a ele); "
+               + "se é mesmo uma segunda sessão, lance pelo Novo atendimento e confirme a repetição.")
+    {
+        Numeros = numeros;
+    }
+
+    /// <summary>Os números dos atendimentos que já existem.</summary>
+    public IReadOnlyList<string> Numeros { get; }
+}
+
+/// <summary>
+/// "A pessoa viu que já havia atendimento no dia e confirmou o segundo" — o salvo-conduto da
+/// <see cref="AtendimentoRepetidoException"/>. Ambiente (como a <c>SessaoUsuario</c>) e não
+/// parâmetro, porque o lançamento desce por até quatro camadas (tela → agenda → presença →
+/// montagem) e o parâmetro teria de atravessar cada assinatura pública delas.
+///
+/// Vale só dentro do <c>using</c> e só no fluxo assíncrono de quem o abriu: outra aba, outra
+/// máquina e o serviço em segundo plano continuam recusando.
+/// </summary>
+public static class RepeticaoDoAtendimento
+{
+    private static readonly AsyncLocal<bool> ConfirmadaAqui = new();
+
+    public static bool Confirmada => ConfirmadaAqui.Value;
+
+    /// <summary>Abre o escopo em que o segundo atendimento igual do dia é aceito.</summary>
+    public static IDisposable Confirmar()
+    {
+        var antes = ConfirmadaAqui.Value;
+        ConfirmadaAqui.Value = true;
+        return new Volta(antes);
+    }
+
+    private sealed class Volta(bool antes) : IDisposable
+    {
+        public void Dispose() => ConfirmadaAqui.Value = antes;
+    }
+
+    // ===== O LANÇAMENTO QUE VEM DE UM HORÁRIO DA AGENDA (dez/2026) =====
+    //
+    // A recusa existe para a MESMA sessão lançada duas vezes (duplo clique, o avulso por cima do horário).
+    // Duas sessões de verdade no mesmo dia, cada uma com o SEU horário na agenda, não são isso — e só as
+    // duas telas que perguntam abriam o Confirmar(): a Fila, a Agenda do dia, a conclusão pelo médico e a
+    // conclusão automática recusavam a segunda para sempre (o horário ficava "Agendado" e armava a trava
+    // do repasse). Quando o lançamento vem de um horário JÁ MARCADO, o atendimento igual que é a sessão
+    // de OUTRO horário marcado não conta como repetição. O igual lançado por fora continua contando —
+    // inclusive o avulso do balcão, que cria o próprio encaixe: é o par "avulso + horário do dia" que a
+    // conferência das GRDs achou (IClinicaRepositorio.AtendimentosDeHorarioMarcadoAsync diz quem é quem).
+    private static readonly AsyncLocal<bool> DeUmHorarioAqui = new();
+
+    public static bool DeUmHorario => DeUmHorarioAqui.Value;
+
+    /// <summary>Abre o escopo do lançamento feito SOBRE um horário da agenda (só o <c>AgendaService</c> abre).</summary>
+    public static IDisposable SobreUmHorario()
+    {
+        var antes = DeUmHorarioAqui.Value;
+        DeUmHorarioAqui.Value = true;
+        return new VoltaDoHorario(antes);
+    }
+
+    private sealed class VoltaDoHorario(bool antes) : IDisposable
+    {
+        public void Dispose() => DeUmHorarioAqui.Value = antes;
+    }
+}
+
+/// <summary>
 /// Lança um atendimento e gera automaticamente os códigos de faturamento pela regra do convênio.
 /// É aqui que o 2º código nasce já com data prevista de +24h — para nunca ser esquecido.
 /// </summary>
@@ -151,13 +232,7 @@ public sealed class AtendimentoService
         return atendimentos.Select(a =>
         {
             var faturaveis = a.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
-
-            // A sessão que CAIU se reconhece pela marca da suspensão nas guias — é o que
-            // separa "cancelada" (guias suspensas com a marca) de "particular" (guias
-            // `NaoAplicavel` desde o nascimento, sem marca), sem outra ida ao banco.
-            var sessaoCaiu = faturaveis.Count == 0 && a.Codigos.Any(c =>
-                c.Status == StatusCodigo.NaoAplicavel
-                && c.ObservacaoPendencia?.StartsWith(MarcaSuspensao) == true);
+            var sessaoCaiu = SessaoCaiu(a);
 
             return new CapaDoDia(
                 a.Id,
@@ -175,6 +250,28 @@ public sealed class AtendimentoService
                 sessaoCaiu);
         }).ToList();
     }
+
+    /// <summary>
+    /// A sessão que CAIU se reconhece pela marca da suspensão nas guias — é o que separa
+    /// "cancelada" (guias suspensas com a marca) de "particular" (guias `NaoAplicavel` desde o
+    /// nascimento, sem marca), sem outra ida ao banco.
+    /// </summary>
+    private static bool SessaoCaiu(Atendimento a)
+        => a.Codigos.All(c => c.Status == StatusCodigo.NaoAplicavel)
+           && a.Codigos.Any(c => c.ObservacaoPendencia?.StartsWith(MarcaSuspensao) == true);
+
+    /// <summary>
+    /// Os atendimentos do dia que são "o mesmo" que o que se vai montar: mesma modalidade do
+    /// catálogo e, na consulta, mesma especialidade. Fica de fora o estornado e a sessão que caiu
+    /// (cancelada ou falta): remarcar para o mesmo dia é legítimo, e o jogo antigo está suspenso.
+    /// </summary>
+    public static IReadOnlyList<Atendimento> IguaisNoDia(
+        IEnumerable<Atendimento> doDia, string modalidadeCodigo, string? especialidadeConsultaCodigo)
+        => doDia.Where(a => a.EstornadoEm is null && !SessaoCaiu(a)
+                            && string.Equals(a.ModalidadeCodigo ?? a.Modalidade.ToString(), modalidadeCodigo, StringComparison.Ordinal)
+                            && (a.Modalidade != ModalidadeAtendimento.Consulta
+                                || string.Equals(a.EspecialidadeConsultaCodigo, especialidadeConsultaCodigo, StringComparison.Ordinal)))
+            .ToList();
 
     /// <summary>
     /// A metade da CRIAÇÃO (parcela 70): monta o atendimento com os códigos pelas regras
@@ -220,17 +317,38 @@ public sealed class AtendimentoService
         var especialidadeEnum = ehConsulta
             ? especialidadeConsulta ?? CatalogoEspecialidades.BaseEnum(especialidadeConsultaCodigo)
             : null;
+        var codigoDaModalidade = modalidadeCodigo ?? modalidade.ToString();
+        var codigoDaEspecialidade = ehConsulta ? especialidadeConsultaCodigo ?? especialidadeConsulta?.ToString() : null;
+
+        // ===== O SEGUNDO ATENDIMENTO IGUAL NO DIA É RECUSADO (dez/2026) =====
+        // Ver AtendimentoRepetidoException. Quem perguntou e ouviu "sim" abre o escopo do
+        // RepeticaoDoAtendimento; o resto (duplo clique, outra máquina, porta sem tela) para aqui.
+        if (!RepeticaoDoAtendimento.Confirmada)
+        {
+            var iguais = IguaisNoDia(await _repo.AtendimentosDoPacienteNoDiaAsync(pacienteId, data, ct),
+                codigoDaModalidade, codigoDaEspecialidade);
+            // Vindo de um horário marcado: o igual que já é a sessão de OUTRO horário marcado não é repetição.
+            if (iguais.Count > 0 && RepeticaoDoAtendimento.DeUmHorario)
+            {
+                var deOutroHorario = await _repo.AtendimentosDeHorarioMarcadoAsync(iguais.Select(a => a.Id).ToList(), ct);
+                iguais = iguais.Where(a => !deOutroHorario.Contains(a.Id)).ToList();
+            }
+            if (iguais.Count > 0)
+                throw new AtendimentoRepetidoException(paciente.Nome, data,
+                    codigoDaEspecialidade is not null
+                        ? $"{CatalogoModalidades.Nome(codigoDaModalidade)} ({CatalogoEspecialidades.Nome(codigoDaEspecialidade)})"
+                        : CatalogoModalidades.Nome(codigoDaModalidade),
+                    iguais.Select(a => a.Numero ?? $"#{a.Id}").ToList());
+        }
 
         var atendimento = new Atendimento
         {
             PacienteId = pacienteId,
             Data = data,
             Modalidade = modalidade,
-            ModalidadeCodigo = modalidadeCodigo ?? modalidade.ToString(),
+            ModalidadeCodigo = codigoDaModalidade,
             EspecialidadeConsulta = especialidadeEnum,
-            EspecialidadeConsultaCodigo = ehConsulta
-                ? especialidadeConsultaCodigo ?? especialidadeConsulta?.ToString()
-                : null,
+            EspecialidadeConsultaCodigo = codigoDaEspecialidade,
             // A coleta de preventivo só existe na consulta (é ela que gera a 2ª guia).
             ColetaPreventivo = ehConsulta && coletaPreventivo,
             // Particular POR ESCOLHA do horário (nov/2026): é o que o motor lê para dispensar

@@ -402,6 +402,7 @@
                                    Erro="@Critica" Dica="@_dica">
                                 <input class="campo numero-guia" value="@_numero" @oninput="e => _numero = e.Value?.ToString()" maxlength="40"
                                        placeholder="Copie do portal da operadora" autocomplete="off" aria-invalid="@(Critica is not null ? "true" : "false")" />
+                                @if (AvisoDoNumero is { } avisoDoNumero) { <span class="campo-atencao" data-aviso-numero>@avisoDoNumero</span> }
                             </Campo>
                         }
                         <Campo Rotulo="Data da baixa" Obrigatorio="true">
@@ -542,7 +543,10 @@
     private static bool PodeBaixar => SessaoUsuario.Atual.Pode(Permissao.BaixarGuia);
 
     /// <summary>A crítica do que está DIGITADO AGORA — nula enquanto o número serve. A MESMA regra do domínio.</summary>
-    private string? Critica => RegraNumeroGuia.Criticar(_numero, _formato);
+    private string? Critica => RegraNumeroGuia.Criticar(_numero, _formato, _codigo?.Tipo);
+
+    /// <summary>O que não impede mas merece o olho (o "C0" que a baixa corrige, o CO/TR trocado) — nulo enquanto há crítica.</summary>
+    private string? AvisoDoNumero => Critica is null ? RegraNumeroGuia.Avisar(_numero, _formato, _codigo?.Tipo) : null;
 
     /// <summary>Falso também com o campo VAZIO: a forma aceita o branco, a baixa não.</summary>
     private bool NumeroServe => !string.IsNullOrWhiteSpace(_numero) && Critica is null;
@@ -586,7 +590,7 @@
             _formato = paciente is null
                 ? FormatoNumeroGuia.SemValidacao
                 : CatalogoConvenios.FormatoDoNumeroDaGuia(paciente.ConvenioCodigo ?? paciente.Convenio.ToString());
-            _dica = RegraNumeroGuia.Dica(_formato);
+            _dica = RegraNumeroGuia.Dica(_formato, codigo.Tipo);
             _observacaoPendencia = codigo.ObservacaoPendencia is { } obs && codigo.ObservacaoPendenciaEm is { } quando
                 ? $"{obs} (anotado em {Formato.DataHora(quando)})"
                 : codigo.ObservacaoPendencia;
@@ -656,8 +660,23 @@
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
 
-        var numero = _numero.Trim();
-        if (!await Dialogos.ConfirmarAsync("Confirmar baixa", $"Confirmar a baixa da guia {numero} de {_paciente}?", confirmar: "Confirmar baixa"))
+        // O número como será GRAVADO (a senha da Amil com "C0" já corrigida): é ele que a pessoa confirma.
+        var numero = RegraNumeroGuia.Normalizar(_numero, _formato).Valor ?? _numero.Trim();
+        string? repetido = null;
+        try
+        {
+            using var leitura = Escopos.CreateScope();
+            repetido = await leitura.ServiceProvider.GetRequiredService<FaturamentoService>().AvisoDeNumeroRepetidoAsync(CodigoId, numero);
+        }
+        catch (Exception ex)
+        {
+            // A conferência do número repetido é aviso, não barreira: falhou a leitura, a baixa segue.
+            Clinica.Application.Diagnostico.Registrar("Blazor — conferência do número repetido", ex);
+        }
+        var avisos = string.Join("\n\n", new[] { AvisoDoNumero, repetido }.Where(a => a is not null));
+        if (!await Dialogos.ConfirmarAsync("Confirmar baixa",
+                $"Confirmar a baixa da guia {numero} de {_paciente}?" + (avisos.Length > 0 ? "\n\n⚠ " + avisos : ""),
+                confirmar: "Confirmar baixa"))
             return;
 
         var atendimentoId = _codigo.AtendimentoId;

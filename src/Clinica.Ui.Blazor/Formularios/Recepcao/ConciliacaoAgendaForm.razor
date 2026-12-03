@@ -6,12 +6,13 @@
   docs/conciliacao-da-agenda.md). A fila de "isto aqui ficou pendurado" entre o horário e a
   sessão.
 
-  A pergunta tem TRÊS respostas — e cada linha oferece as três, cada uma acesa só quando cabe:
+  Cada linha é UMA linha (QA do Design, dez/2026), com dois botões e um menu à direita:
+  - "Aconteceu — lançar" OU "Já foi lançada — encerrar" (EditarAgenda E LancarAtendimento), nunca
+    os dois: com sessão no dia aparece só o encerrar (lançar criaria um segundo jogo de guias) e
+    o selo "Sessão já lançada no dia" diz por quê; encerrar vira Substituído apontando para a
+    sessão e, com mais de uma no dia, pergunta qual;
   - "Foi falta" (EditarAgenda);
-  - "Aconteceu — lançar" (EditarAgenda E LancarAtendimento), APAGADO com a frase ao lado
-    quando já há sessão no dia — lançar ali criaria um segundo jogo de guias;
-  - "Já foi lançada — encerrar" (os mesmos dois bits), o horário vira Substituído apontando
-    para a sessão; com mais de uma no dia, pergunta qual.
+  - "Outro desfecho ▾" (EditarAgenda): Remarcou e Cancelou….
 
   NÃO fecha ao resolver uma linha: a recepcionista percorre a lista inteira de uma vez. Cada
   linha resolvida fica com o desfecho escrito e chama AoAlterou — a tela de trás relê.
@@ -21,6 +22,18 @@
   e sem ela a tela diz onde se escolhe.
 *@
 
+@if (_remarcando is { } emRemarcacao)
+{
+    @* Remarcou (dez/2026): o MESMO formulário da agenda. Remarcar um horário vencido para outro dia deixa o
+       rastro no dia antigo (AgendaService.RemarcarAsync); voltar devolve a conferência como estava. *@
+    <AgendamentoForm AgendamentoId="emRemarcacao.Horario.AgendamentoId"
+                     TituloDaEdicao="@ConciliacaoAgendaNaTela.TituloDaRemarcacao(emRemarcacao.Horario)"
+                     RemarcacaoDe="emRemarcacao.Horario.DataHora"
+                     AoFechar="() => _remarcando = null"
+                     AoConcluir="avisos => RemarcouAsync(emRemarcacao, avisos)" />
+}
+else
+{
 <Modal Titulo="@ConciliacaoAgendaNaTela.Titulo" Subtitulo="@ConciliacaoAgendaNaTela.Subtitulo" Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
         <div class="rec-conc-barra">
@@ -48,7 +61,12 @@
         }
         else
         {
-            <p class="rec-conc-resumo">@_resumo</p>
+            <div class="rec-conc-selos rec-conc-resumo">
+                @foreach (var selo in _resumo)
+                {
+                    <Selo Tom="aviso">@selo</Selo>
+                }
+            </div>
             <Aviso Tom="erro" Texto="@_mensagem" />
 
             @if (_parados.Count > 0)
@@ -64,37 +82,51 @@
                                     <Selo Tom="neutro">@ConciliacaoAgendaNaTela.Origem(h.Importado)</Selo>
                                     <Selo Tom="aviso">@ConciliacaoAgendaNaTela.Parado(h.DiasParado)</Selo>
                                     <Selo Tom="neutro">@ConciliacaoAgendaNaTela.Profissional(h.Profissional)</Selo>
+                                    @if (h.TemSessaoNoDia)
+                                    {
+                                        <Selo Tom="info" Dica="@h.Situacao">@ConciliacaoAgendaNaTela.SeloJaLancada</Selo>
+                                    }
                                 </div>
-                                <p class="rec-conc-situacao">@h.Situacao</p>
-                                @if (h.TemSessaoNoDia)
-                                {
-                                    <p class="rec-conc-guarda">@ConciliacaoAgendaNaTela.TextoJaLancada</p>
-                                }
                                 @if (l.Desfecho is not null)
                                 {
                                     <p class="rec-conc-desfecho"><Icone Nome="ok" />@l.Desfecho</p>
                                 }
                             </div>
-                            <div class="rec-conc-acoes">
-                                <button type="button" class="botao"
-                                        disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeMarcarFalta(l.Resolvida) || !PodeFalta)"
-                                        title="@(PodeFalta ? "O paciente não veio" : "Seu acesso não permite marcar falta.")"
-                                        @onclick="() => MarcarFaltaAsync(l)">
-                                    <Icone Nome="x" />Foi falta
-                                </button>
-                                <button type="button" class="botao primario"
-                                        disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeLancar(h, l.Resolvida) || !PodeLancarOuEncerrar)"
-                                        title="@(PodeLancarOuEncerrar ? "Lança o atendimento datado do dia do horário" : "Seu acesso não permite lançar o atendimento.")"
-                                        @onclick="() => LancarRetroativoAsync(l)">
-                                    <Icone Nome="documento" />Aconteceu — lançar
-                                </button>
-                                <button type="button" class="botao"
-                                        disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeSubstituir(h, l.Resolvida) || !PodeLancarOuEncerrar)"
-                                        title="@(PodeLancarOuEncerrar ? "Encerra o horário apontando para a sessão já lançada por fora" : "Seu acesso não permite encerrar o horário.")"
-                                        @onclick="() => SubstituirAsync(l)">
-                                    <Icone Nome="check" />Já foi lançada — encerrar
-                                </button>
-                            </div>
+                            @if (!l.Resolvida)
+                            {
+                                <div class="rec-conc-acoes">
+                                    @if (h.TemSessaoNoDia)
+                                    {
+                                        <button type="button" class="botao primario"
+                                                disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeSubstituir(h, l.Resolvida) || !PodeLancarOuEncerrar)"
+                                                title="@(PodeLancarOuEncerrar ? "Encerra o horário apontando para a sessão já lançada por fora" : "Seu acesso não permite encerrar o horário.")"
+                                                @onclick="() => SubstituirAsync(l)">
+                                            <Icone Nome="check" />Já foi lançada — encerrar
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="botao primario"
+                                                disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeLancar(h, l.Resolvida) || !PodeLancarOuEncerrar)"
+                                                title="@(PodeLancarOuEncerrar ? "Lança o atendimento datado do dia do horário" : "Seu acesso não permite lançar o atendimento.")"
+                                                @onclick="() => LancarRetroativoAsync(l)">
+                                            <Icone Nome="documento" />Aconteceu — lançar
+                                        </button>
+                                    }
+                                    <button type="button" class="botao"
+                                            disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeMarcarFalta(l.Resolvida) || !PodeFalta)"
+                                            title="@(PodeFalta ? "O paciente não veio" : "Seu acesso não permite marcar falta.")"
+                                            @onclick="() => MarcarFaltaAsync(l)">
+                                        <Icone Nome="x" />Foi falta
+                                    </button>
+                                    <button type="button" class="botao" aria-haspopup="menu"
+                                            disabled="@(_ocupado || !ConciliacaoAgendaNaTela.PodeRemarcarOuCancelar(l.Resolvida))"
+                                            title="Remarcou ou cancelou"
+                                            @onclick="e => AbrirOutroDesfecho(l, e)">
+                                        Outro desfecho<Icone Nome="abaixo" />
+                                    </button>
+                                </div>
+                            }
                         </li>
                     }
                 </ul>
@@ -119,11 +151,14 @@
                 </div>
             }
         }
+        <MenuDeContexto TAcao="OutroDesfecho" Itens="_menuOutro" X="_menuX" Y="_menuY" Rotulo="Outro desfecho"
+                        AoEscolher="EscolherOutroDesfechoAsync" AoFechar="() => _menuOutro = null" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" disabled="@_ocupado" @onclick="FecharAsync">Fechar</button>
     </Rodape>
 </Modal>
+}
 
 @code {
     /// <summary>Fechar (o ×, o Esc e o botão). A tela de trás relê se algo mudou.</summary>
@@ -148,7 +183,7 @@
 
     private List<Linha> _parados = [];
     private IReadOnlyList<HorarioOrfao> _orfaos = [];
-    private string? _resumo;
+    private IReadOnlyList<string> _resumo = [];
     private string? _periodo;
     private string? _mensagem;
     private bool _carregando;
@@ -179,7 +214,7 @@
             _parados = c.Parados.Select(p => new Linha(p)).ToList();
             _orfaos = c.Orfaos;
             _periodo = ConciliacaoAgendaNaTela.Periodo(c);
-            _resumo = ConciliacaoAgendaNaTela.Resumo(c);
+            _resumo = ConciliacaoAgendaNaTela.SelosDoResumo(c);
         }
         catch (Exception ex)
         {
@@ -187,7 +222,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — conciliação da agenda: levantamento falhou", ex);
             _parados = [];
             _orfaos = [];
-            _resumo = null;
+            _resumo = [];
             _naoVerificado = true;
         }
         finally
@@ -203,10 +238,12 @@
         if (!Exigir(ConciliacaoAgendaNaTela.BitFalta, "marcar falta")) return;
         var h = linha.Horario;
         if (!await Dialogos.ConfirmarAsync(ConciliacaoAgendaNaTela.TituloFalta, ConciliacaoAgendaNaTela.PerguntaFalta(h))) return;
+        var (seguir, motivo) = await ChegadaNaTela.MotivoAoDesmarcarAsync(Escopo, Dialogos, h.AgendamentoId, h.Paciente, falta: true);
+        if (!seguir) return;
 
         await ResolverAsync(linha, async servicos =>
         {
-            var avisos = await servicos.GetRequiredService<AgendaService>().MarcarFaltaAsync(h.AgendamentoId, Operador);
+            var avisos = await servicos.GetRequiredService<AgendaService>().MarcarFaltaAsync(h.AgendamentoId, Operador, motivo: motivo);
             return ConciliacaoAgendaNaTela.DesfechoFalta(avisos);
         });
     }
@@ -286,6 +323,70 @@
             var avisos = await servicos.GetRequiredService<AgendaService>()
                 .SubstituirPorSessaoAsync(h.AgendamentoId, sessao.AtendimentoId, Operador);
             return ConciliacaoAgendaNaTela.DesfechoSubstituicao(sessao, avisos);
+        });
+    }
+
+    private Linha? _remarcando;
+    private Linha? _linhaDoMenu;
+    private IReadOnlyList<ItemDeMenu<OutroDesfecho>>? _menuOutro;
+    private double _menuX, _menuY;
+
+    /// <summary>"Outro desfecho ▾": o menu nasce no ponto do clique (Remarcou e Cancelou…).</summary>
+    private void AbrirOutroDesfecho(Linha linha, MouseEventArgs e)
+    {
+        if (_ocupado || linha.Resolvida) return;
+        _linhaDoMenu = linha;
+        _menuX = e.ClientX;
+        _menuY = e.ClientY;
+        _menuOutro = ConciliacaoAgendaNaTela.OutrosDesfechos(PodeFalta);
+    }
+
+    private async Task EscolherOutroDesfechoAsync(OutroDesfecho acao)
+    {
+        _menuOutro = null;
+        if (_linhaDoMenu is not { } linha) return;
+        _linhaDoMenu = null;
+        if (acao == OutroDesfecho.Remarcou) Remarcar(linha);
+        else await CancelarAsync(linha);
+    }
+
+    /// <summary>Desfecho "Remarcou": abre o formulário da agenda para o horário (a conferência fica guardada).</summary>
+    private void Remarcar(Linha linha)
+    {
+        if (_ocupado || linha.Resolvida) return;
+        if (!Exigir(ConciliacaoAgendaNaTela.BitFalta, "remarcar")) return;
+        _mensagem = null;
+        _remarcando = linha;
+    }
+
+    private async Task RemarcouAsync(Linha linha, IReadOnlyList<string> avisos)
+    {
+        _remarcando = null;
+        linha.Desfecho = ConciliacaoAgendaNaTela.DesfechoRemarcacao(avisos);
+        linha.Resolvida = true;
+        Notificacoes.Sucesso(linha.Desfecho);
+        await AoAlterou.InvokeAsync();
+    }
+
+    /// <summary>Desfecho "Cancelou": quem cancelou (paciente ou clínica) e o motivo — os dois vão para o horário.</summary>
+    private async Task CancelarAsync(Linha linha)
+    {
+        if (_ocupado || linha.Resolvida) return;
+        if (!Exigir(ConciliacaoAgendaNaTela.BitFalta, "cancelar o horário")) return;
+        var h = linha.Horario;
+        var quem = ConciliacaoAgendaNaTela.QuemDaOpcao(await Dialogos.EscolherAsync(
+            ConciliacaoAgendaNaTela.TituloCancelar, ConciliacaoAgendaNaTela.PerguntaQuemCancelou(h),
+            ConciliacaoAgendaNaTela.OpcoesQuemCancelou));
+        if (quem is null) return;
+        // Cancelar a pergunta é null — desistir nunca grava (checagem 39).
+        var motivo = await Dialogos.PerguntarTextoAsync(ConciliacaoAgendaNaTela.TituloMotivo, ConciliacaoAgendaNaTela.PerguntaMotivo(quem));
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+
+        await ResolverAsync(linha, async servicos =>
+        {
+            var avisos = await servicos.GetRequiredService<AgendaService>()
+                .CancelarComMotivoAsync(h.AgendamentoId, motivo.Trim(), Operador, quem: quem);
+            return ConciliacaoAgendaNaTela.DesfechoCancelamento(quem, motivo.Trim(), avisos);
         });
     }
 

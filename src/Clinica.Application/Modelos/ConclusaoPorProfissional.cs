@@ -4,10 +4,23 @@ namespace Clinica.Application.Modelos;
 
 /// <summary>Os horários de um profissional que passaram do prazo SEM chegada — uma linha do sino.</summary>
 /// <param name="Chave">A chave do visto/lido no sino: muda quando entra horário novo ou sai algum.</param>
-public sealed record HorariosSemChegada(int ProfissionalId, string Profissional, int Quantos, DateTime MaisAntigo, string Chave)
+/// <param name="DeDiasAnteriores">
+/// A linha é do aviso de DIAS ANTERIORES (dez/2026): horários de profissional sem a conclusão automática
+/// (ou anteriores à data dela) que passaram do dia ainda em "Agendado", com ou sem chegada.
+/// </param>
+/// <param name="ComEvolucao">
+/// Quantos desses horários já têm EVOLUÇÃO vigente (dez/2026): o profissional escreveu a sessão, então o
+/// paciente veio — falta a recepção registrar o "Veio" (chegada) para a guia nascer. Decisão do dono:
+/// quem gera a guia é a chegada ou o atendimento concluído, nunca a evolução sozinha.
+/// </param>
+public sealed record HorariosSemChegada(int ProfissionalId, string Profissional, int Quantos, DateTime MaisAntigo, string Chave,
+    bool DeDiasAnteriores = false, int ComEvolucao = 0)
 {
     /// <summary>"3 horários sem chegada na agenda de Dra. Ana: confirme falta ou presença."</summary>
-    public string Frase => ConclusaoPorProfissional.FraseSemChegada(Profissional, Quantos);
+    public string Frase => (DeDiasAnteriores
+            ? ConclusaoPorProfissional.FraseDeDiasAnteriores(Profissional, Quantos)
+            : ConclusaoPorProfissional.FraseSemChegada(Profissional, Quantos))
+        + ConclusaoPorProfissional.FraseComEvolucao(ComEvolucao);
 }
 
 /// <summary>
@@ -65,6 +78,38 @@ public static class ConclusaoPorProfissional
             : $"{quantos} horários sem chegada na agenda de {profissional}: confirme falta ou presença.";
 
     /// <summary>
+    /// A frase do sino para os horários de DIAS ANTERIORES ainda em "Agendado" (dez/2026). Nasceu do
+    /// 14/09/2026: vários horários da Amil ficaram "Agendado" sem atendimento enquanto a sessão era
+    /// cobrada da operadora — a guia não nasceu aqui e o faturamento não a viu. Diz onde se resolve.
+    /// </summary>
+    public static string FraseDeDiasAnteriores(string profissional, int quantos)
+        => profissional == SemProfissional
+            // A conclusão automática é POR profissional e não alcança horário sem ele (decisão do dono,
+            // 02/12): a pendência é da recepção, e a frase diz o que destrava.
+            ? (quantos == 1 ? "1 horário SEM PROFISSIONAL de dia anterior ainda como Agendado"
+                            : $"{quantos} horários SEM PROFISSIONAL de dias anteriores ainda como Agendado")
+              + ": escolha o profissional (com a chegada registrada, a conclusão automática passa a alcançá-los), marque a falta ou lance o atendimento."
+            : (quantos == 1
+               ? $"1 horário de dia anterior ainda como Agendado na agenda de {profissional}"
+               : $"{quantos} horários de dias anteriores ainda como Agendado na agenda de {profissional}")
+           + ": lance o atendimento, marque a falta ou confira em \"Conferir atendimentos (horários parados)\".";
+
+    /// <summary>O complemento da frase quando há evolução sem atendimento ("" = nenhuma).</summary>
+    public static string FraseComEvolucao(int comEvolucao) => comEvolucao switch
+    {
+        <= 0 => "",
+        1 => " 1 deles já tem evolução: o paciente veio — registre a chegada para a guia nascer.",
+        _ => $" {comEvolucao} deles já têm evolução: o paciente veio — registre a chegada para a guia nascer."
+    };
+
+    /// <summary>O rótulo de quem não tem profissional no horário (agenda importada, marcação sem médico).</summary>
+    public const string SemProfissional = "sem profissional";
+
+    /// <summary>A chave do sino do aviso de dias anteriores — o prefixo a separa da de sem chegada.</summary>
+    public static string ChaveDeDiasAnteriores(int profissionalId, int ultimoAgendamentoId, int quantos)
+        => $"DA:{profissionalId}:{ultimoAgendamentoId}:{quantos}";
+
+    /// <summary>
     /// Quantos horários o relógio conclui por volta (1 por minuto): cada um é uma transação curta; 50 por
     /// minuto dão conta de um mês retroativo de uma agenda cheia em poucos minutos sem segurar o portal.
     /// </summary>
@@ -74,11 +119,9 @@ public static class ConclusaoPorProfissional
     /// Teto de segurança da conclusão retroativa: mesmo com a data "a partir de" mais antiga, o relógio não
     /// conclui horário com mais de 120 dias — a mesma janela da conferência de horários parados
     /// (<c>ConciliacaoAgendaService.JanelaPadraoDias</c>), onde o que ficou de fora continua visível.
+    /// É também a janela do sino (os horários sem desfecho): o corte de 30 dias saiu em dez/2026.
     /// </summary>
     public const int DiasMaximoRetroativo = 120;
-
-    /// <summary>Até quantos dias para trás o sino cobra: horário mais velho que isso já saiu do dia a dia da recepção.</summary>
-    public const int DiasDoAvisoSemChegada = 30;
 
     /// <summary>A chave do sino: o profissional, o horário mais novo e a quantidade — notícia nova muda a chave.</summary>
     public static string ChaveSemChegada(int profissionalId, int ultimoAgendamentoId, int quantos)

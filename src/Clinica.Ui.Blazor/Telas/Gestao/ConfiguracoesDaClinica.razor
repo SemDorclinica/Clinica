@@ -264,6 +264,12 @@
                     <Aviso Tom="atencao" Texto="ANTES DE LIGAR: marque em Acessos quais gerentes aprovam a liberação (e o celular do WhatsApp do sistema de cada um) — sem ninguém marcado, o pedido de liberação não tem a quem chegar. A trava vale em todas as portas de marcação, inclusive o CRM e o app do faturamento, que mostram a recusa mas não têm o botão de pedir liberação." />
                 </div>
                 <div class="cfg-grupo">
+                    <h3>Chegada obrigatória no balcão</h3>
+                    <label class="alternar"><input type="checkbox" @bind="_chegadaObrigatoria" @bind:after="MudouOperacao" /> A recepção só conclui a sessão de quem tem a chegada registrada</label>
+                    <span class="campo-dica">Ligada, ninguém pula de "Agendado" para "Realizado" pelo balcão: primeiro o "Chegou", com a hora do relógio. Horário de outro dia pede o motivo de a chegada entrar depois, e marcar falta ou cancelar quem já chegou também pede o motivo. O profissional nunca é barrado: se ele inicia sem a chegada, o sistema a registra no nome dele, marcada "sem registro da recepção" — isso vale mesmo com a chave desligada e aparece em Auditoria → Exceções da agenda.</span>
+                    <Aviso Tom="atencao" Texto="ANTES DE LIGAR: avise a recepção. A partir do clique, concluir uma sessão sem o Chegou é recusado no balcão. Desligar é este mesmo clique." />
+                </div>
+                <div class="cfg-grupo">
                     <h3>O que a clínica atende por convênio</h3>
                     <span class="campo-dica">Para o plano pelo qual a clínica só atende parte dos serviços (ex.: só consulta de algumas especialidades, uma por semana de cada). A marcação fora disso é recusada, sem pedido de liberação — a saída é marcar como particular. Quem já está na agenda fica como está.</span>
                     <button type="button" class="botao" disabled="@(!Pode(Permissao.GerenciarUsuarios))" @onclick="() => _coberturaAberta = true">Configurar por convênio…</button>
@@ -615,6 +621,7 @@
     private string? _jornada, _recall, _carimbadora;
     private bool _guiaNoAgendamento, _guiaGravada;
     private bool _travaDeConsulta, _travaGravada;
+    private bool _chegadaObrigatoria, _chegadaGravada;
     private bool _coberturaAberta;
     // Faturamento
     private string? _janela, _glosa, _rodada;
@@ -720,7 +727,7 @@
     // ============================ Leitura ============================
 
     private sealed record LidoClinica(DadosDaClinica Dados);
-    private sealed record LidoOperacao(int Jornada, int Recall, string? Carimbadora, bool Guia, bool Trava);
+    private sealed record LidoOperacao(int Jornada, int Recall, string? Carimbadora, bool Guia, bool Trava, bool Chegada);
     private sealed record LidoFaturamento(int Janela, int Glosa, int Rodada, bool Consultas, bool Carteirinhas);
     private sealed record LidoConclusao(List<OpcaoEnfermagem> Modalidades, bool Automatica, int Horas);
     private sealed record LidoPublicacao(string? Dominio, int Dias, bool VemDoAmbiente, string? Endpoint, string? Regiao,
@@ -732,7 +739,7 @@
     private static async Task<LidoOperacao> LerOperacaoAsync(ParametrosService p)
         => new(await p.ObterJornadaDiariaAsync(), await p.ObterDiasInatividadeRecallAsync(),
                (await p.ObterCarimbadoraDeTempoAsync())?.ToString(), await p.GuiaNoAgendamentoAsync(),
-               await p.TravaDeConsultaAsync());
+               await p.TravaDeConsultaAsync(), await p.ChegadaObrigatoriaAsync());
 
     private static async Task<LidoFaturamento> LerFaturamentoAsync(ParametrosService p)
         => new(await p.ObterJanelaAlertaConsultaAsync(), await p.ObterPrazoRecursoGlosaAsync(),
@@ -864,6 +871,7 @@
         _carimbadora = l.Carimbadora;
         _guiaNoAgendamento = _guiaGravada = l.Guia;
         _travaDeConsulta = _travaGravada = l.Trava;
+        _chegadaObrigatoria = _chegadaGravada = l.Chegada;
         _pendOperacao = false;
     }
 
@@ -1053,6 +1061,8 @@
             // Idem: a chave da trava só é regravada quando mudou.
             if (_travaDeConsulta != _travaGravada)
                 await p.DefinirTravaDeConsultaAsync(_travaDeConsulta);
+            if (_chegadaObrigatoria != _chegadaGravada)
+                await p.DefinirChegadaObrigatoriaAsync(_chegadaObrigatoria);
             PublicarOperacao(await LerOperacaoAsync(p));
             return "Operação e marketing salvos.";
         });

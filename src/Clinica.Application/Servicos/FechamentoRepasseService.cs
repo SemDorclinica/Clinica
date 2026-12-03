@@ -84,6 +84,13 @@ public sealed class FechamentoRepasseService
             .Where(f => f.CanceladoEm == null)
             .ToList();
         var profissionais = (await _repo.ProfissionaisAsync(ct)).ToDictionary(p => p.Id);
+        // A trava do desfecho (dez/2026): os horários ainda sem desfecho no período que o fechamento PAGA —
+        // do atendimento mais antigo entre os prontos de cada profissional até ontem. Uma leitura só, desde
+        // o mais antigo de todos; a conta por profissional é a MESMA do FecharAsync (TravaDoRepasse).
+        var prontosPorProfissional = itens.Where(i => i.Pronto).ToLookup(i => i.ProfissionalId, i => i.DataAtendimento);
+        var desdeGeral = TravaDoRepasse.Desde(inicio, itens.Where(i => i.Pronto).Select(i => i.DataAtendimento));
+        var (deTrava, ateTrava) = TravaDoRepasse.Periodo(desdeGeral, fim, HoraDaClinica.Agora());
+        var semDesfecho = await _repo.HorariosSemDesfechoAsync(deTrava, ateTrava, null, ct);
 
         var ids = itens.Select(i => i.ProfissionalId)
             .Concat(fechados.Select(f => f.ProfissionalId))
@@ -105,7 +112,8 @@ public sealed class FechamentoRepasseService
                     p?.RegistroConselho,
                     doProfissional,
                     aguardando.Where(a => a.ProfissionalId == id).Select(a => a.Guia).ToList(),
-                    fechados.Where(f => f.ProfissionalId == id).ToList());
+                    fechados.Where(f => f.ProfissionalId == id).ToList(),
+                    TravaDoRepasse.Contar(semDesfecho, id, TravaDoRepasse.Desde(inicio, prontosPorProfissional[id])));
             })
             // O "sem profissional" vai para o fim: é pendência de cadastro, não repasse.
             .OrderBy(p => p.ProfissionalId == 0)
@@ -123,7 +131,8 @@ public sealed class FechamentoRepasseService
     /// </summary>
     public async Task<RepasseFechamento> FecharAsync(
         int profissionalId, DateOnly competencia, string operador,
-        string? observacoes = null, int? categoriaId = null, CancellationToken ct = default)
+        string? observacoes = null, int? categoriaId = null, CancellationToken ct = default,
+        string? liberacaoSemDesfecho = null)
     {
         if (string.IsNullOrWhiteSpace(operador))
             throw new InvalidOperationException("Entre com o seu usuário para conferir o repasse.");
@@ -139,6 +148,10 @@ public sealed class FechamentoRepasseService
             throw new InvalidOperationException(MensagemSemMarco);
 
         var (inicio, fim) = Mes(competencia);
+        // Competência que ainda não começou: a trava do desfecho não teria um dia sequer para olhar, e o
+        // fechamento pagaria tudo o que ficou para trás sem conferência nenhuma.
+        if (TravaDoRepasse.CompetenciaFutura(inicio, HoraDaClinica.Agora()))
+            throw new InvalidOperationException(TravaDoRepasse.RecusaDeCompetenciaFutura(inicio));
         var obs = string.IsNullOrWhiteSpace(observacoes) ? null : observacoes.Trim();
         if (obs is { Length: > 1000 })
             throw new InvalidOperationException("A observação passa de 1000 caracteres.");
@@ -157,6 +170,32 @@ public sealed class FechamentoRepasseService
             if (prontos.Count == 0)
                 throw new InvalidOperationException(
                     $"Não há recebimento pronto para fechar de {profissional.Nome} até {fim:dd/MM/yyyy}.");
+
+            // ===== A TRAVA DO DESFECHO (dez/2026) =====
+            // Horário do profissional ainda "Agendado" depois do dia, NO PERÍODO QUE ESTE FECHAMENTO PAGA
+            // (do atendimento mais antigo entre os prontos até ontem): o repasse não fecha.
+            // Só o Gerente libera, com justificativa — que vai para a auditoria neste mesmo SaveChanges.
+            var desdeTrava = TravaDoRepasse.Desde(inicio, prontos.Select(i => i.DataAtendimento));
+            var (deTrava, ateTrava) = TravaDoRepasse.Periodo(desdeTrava, fim, HoraDaClinica.Agora());
+            var semDesfecho = TravaDoRepasse.Contar(
+                await _repo.HorariosSemDesfechoAsync(deTrava, ateTrava, profissionalId, ct), profissionalId, desdeTrava);
+            if (semDesfecho > 0)
+            {
+                if (string.IsNullOrWhiteSpace(liberacaoSemDesfecho))
+                    throw new InvalidOperationException(TravaDoRepasse.Recusa(profissional.Nome, semDesfecho, inicio, desdeTrava));
+                if (!TravaDoRepasse.PodeLiberar(SessaoUsuario.Atual))
+                    throw new InvalidOperationException(
+                        "Só o Gerente libera o repasse com horários sem desfecho. "
+                        + TravaDoRepasse.Recusa(profissional.Nome, semDesfecho, inicio, desdeTrava));
+                var justificativa = TravaDoRepasse.ValidarJustificativa(liberacaoSemDesfecho);
+                await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+                {
+                    Operador = operador.Trim(),
+                    Acao = "RepasseLiberadoSemDesfecho",
+                    Detalhe = $"{profissional.Nome} — competência {inicio:MM/yyyy} — "
+                              + $"{TravaDoRepasse.Quantos(semDesfecho)} sem desfecho desde {desdeTrava:dd/MM/yyyy} — justificativa: {justificativa}"
+                }, ct);
+            }
 
             var total = prontos.Sum(i => i.Valor);
             if (total <= 0)

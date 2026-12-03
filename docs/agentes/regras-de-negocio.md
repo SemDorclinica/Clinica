@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (198 tópicos, na ordem do arquivo)
+## Índice (202 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -208,6 +208,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - INFERTILIDADE: A GUIA INTERNA DO HORÁRIO — classificação, nunca regra de guia
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
+- O SEGUNDO ATENDIMENTO IGUAL NO DIA É RECUSADO
+- HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO
+- NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
+- A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
 
 ---
 
@@ -816,6 +820,23 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   degraus na resolução, e o terceiro é o que separa "não configurado" de "não sei quem é":
   catálogo → padrão da família → **sem validação** para código desconhecido.
   **Número em branco passa em qualquer formato**: quem valida FORMA não decide obrigatoriedade.
+  ⚠️ **Dez/2026 — a exceção confirmada pela GRD.** A conferência das GRDs da Amil e da SulAmérica com
+  o banco achou dez senhas erradas ("C0…" com zero, dígito faltando, dígito sobrando, CO onde cabia
+  TR) que tinham passado pelo "letras e números". Para essas duas operadoras o formato passou a ser
+  EXATO: Amil = `^(CO|TR)\d{13}$`; SulAmérica = 10 dígitos começando com 50 na acupuntura (com ou
+  sem eletro), e o número da guia sem pontuação na consulta. Só o "C0" + 13 dígitos é CORRIGIDO
+  (vira "CO", com aviso e na trilha da baixa); dígito a mais ou a menos é recusado com a conta ("Falta
+  1 número"), nunca adivinhado. O prefixo trocado (CO numa terapia) e o número já usado noutra guia
+  só AVISAM — na baixa, no lote e na rodada, antes de gravar. ⛔ **Os formatos `SenhaAmil` e
+  `SulAmerica` NUNCA vão ao banco**: são deduzidos por `RegraNumeroGuia.FormatoEfetivo` (Amil
+  gravada como "letras e números"; convênio cujo nome/código é SulAmérica, gravado como letras e
+  números), e o conversor do EF (`ParaGravar`) devolve "Alfanumerico" a quem tentar.
+  A razão é a do `ConversorEnumTolerante`: a coluna é lida com `HasConversion<string>()`, e o app de
+  versão anterior que achasse "SenhaAmil" derrubaria a leitura do catálogo na abertura. A válvula
+  é Configurações, e é a MESMA nas duas: "Sem validação" desliga a conferência (a SulAmérica nasceu
+  deduzindo também de "Sem validação", e aí não havia como desligar — o rótulo prometia o que o
+  código não fazia). Em produção a SulAmérica está gravada como "letras e números", então a
+  conferência dela segue ligada. Testes: `SenhaDaGuiaAmilSulAmericaTests`.
 - **Permissão granular no faturamento, e o login que a torna útil** (parcela 45): a cliente pediu
   "permissões granulares para a gerente auditar o que está sendo feito e liberar ou não". A metade
   das permissões não resolvia sozinha — **toda ação do faturamento gravava `Environment.UserName`
@@ -5114,3 +5135,89 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`SessoesEnfermagemNaTela.PendenciasDesde`, decisão do dono): o anterior não é apagado nem ganha
   evolução, só fica em "Todas no período". Os testes com o relógio de set/2026 passam o corte pelo
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
+- **O SEGUNDO ATENDIMENTO IGUAL NO DIA É RECUSADO** (dez/2026, `AtendimentoService.MontarAsync`,
+  `AtendimentoRepetidoException`, `RepeticaoDoAtendimento`): a conferência das GRDs achou pacientes com
+  dois atendimentos iguais no mesmo dia, de números seguidos (duplo clique ou duas máquinas) — guia em
+  dobro. A tela já PERGUNTAVA ("Atendimento repetido?"), e pergunta não impede corrida nem porta sem
+  tela. Agora a MONTAGEM, por onde passam o avulso, o horário do dia, a presença, a marcação com guia
+  na marcação, o CRM, o tablet e a conclusão automática, recusa quando já existe atendimento do mesmo
+  paciente, no mesmo dia, com a mesma modalidade do catálogo (e, na consulta, a mesma especialidade).
+  Ficam de fora o ESTORNADO e a sessão que CAIU (guias suspensas com a marca). O "sim" da pergunta da
+  tela é o salvo-conduto: quem confirma grava dentro de `using RepeticaoDoAtendimento.Confirmar()`
+  (AsyncLocal — vale só no fluxo de quem abriu). Ambiente e não parâmetro porque o lançamento desce
+  por quatro camadas públicas. Consequência a saber: a conclusão automática de um horário cujo
+  paciente já tem o atendimento igual lançado por fora passa a FALHAR (com log) em vez de criar a
+  segunda guia — esse horário aparece no aviso de dias anteriores e se resolve na conciliação.
+  Testes: `AtendimentoRepetidoTests`.
+  ⚠️ **Duas sessões marcadas no dia não são repetição** (dez/2026, revisão da PR #7): só as duas telas
+  que perguntam abriam o `Confirmar()`, e a Fila, a Agenda do dia, a conclusão pelo médico e a conclusão
+  automática recusavam para sempre a SEGUNDA sessão de verdade (o horário ficava "Agendado" e armava a
+  trava do repasse). Quando a presença é de um horário JÁ MARCADO (`ConfirmarNucleoAsync` abre
+  `RepeticaoDoAtendimento.SobreUmHorario()`), o atendimento igual que é a sessão de OUTRO horário
+  marcado não conta (`AtendimentosDeHorarioMarcadoAsync`: ligado a horário que não é o encaixe do
+  avulso, ou que substituiu um horário). O avulso do balcão NÃO abre o escopo e o encaixe dele não é
+  "horário marcado" — nasce com `Encaixe` e a chegada no mesmo instante da criação —, então o par
+  "avulso + horário do dia" que a GRD achou continua recusado, nas duas ordens.
+- **HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO** (dez/2026,
+  `ConclusaoAutomaticaService.ConsultaDeDiasAnterioresForaDaRegra`, `HorariosSemChegada.DeDiasAnteriores`):
+  em 14/09/2026 vários horários da Amil ficaram "Agendado" sem atendimento enquanto a sessão era
+  cobrada da operadora. A conclusão por profissional NÃO cobria: ela exige a regra ligada no
+  profissional, a data "a partir de" (a primeira é 01/12/2026) e a CHEGADA registrada; o aviso "sem
+  chegada" só existia para quem tem a regra; e a "Conferir atendimentos (horários parados)" é uma tela
+  que ninguém é chamado a abrir. Agora a MESMA leitura do sino (o relógio de 5 min que já existia — sem
+  sondagem nova) traz também, por profissional, os horários "Agendado" de DIAS ANTERIORES (até 120 dias, a janela da conferência da agenda; o corte de 30 dias saiu em dez/2026)
+  que a regra não alcança — sem a regra, ou anteriores à data dela —, com ou sem chegada; o horário
+  sem profissional sai como "sem profissional". Sem sobreposição: o que a regra alcança continua sendo
+  concluído ou avisado como "sem chegada". Leitura só; quem resolve é a recepção, na agenda.
+  Testes: `ConclusaoPorProfissionalTests.Dias_anteriores_*`.
+- **NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse** (dez/2026,
+  pedido do dono via Jade, bb2d4e9a): horário vencido em "Agendado" atrapalha a guia, a baixa e o
+  REPASSE. Os desfechos são Veio, Faltou, Remarcou, Cancelou pelo paciente e Cancelou pela clínica.
+  (1) **Remarcou**: `AgendaService.RemarcarAsync` de um horário VENCIDO para outro dia deixa no dia
+  antigo uma linha Cancelado com `RemarcadoParaId` (o horário que segue é o MESMO Id — guias e
+  confirmação vão com ele). Não é valor novo do enum (status é texto; app antigo cairia lendo
+  "Remarcado"): `Agendamento.Remarcado` e `ContaComoCancelamento` decidem, e TODO contador de
+  cancelamento usa `ContaComoCancelamento` (indicadores, painel da recepção, relacionamento). Horário
+  reaberto limpa `RemarcadoParaId`, `CanceladoPor` e `MotivoCancelamento`. (2) **Cancelou**:
+  `CancelarComMotivoAsync(..., quem)` grava `CanceladoPor` (`QuemCancelou.Paciente`/`Clinica`) e o
+  motivo NO horário. (3) **Veio, sessão lançada por fora**: a etapa 4 do laço da conclusão automática
+  (`SubstituiveisAsync` + `SubstituirPelaSessaoDoDiaAsync`) encerra pelo `SubstituirPorSessaoAsync`
+  quando é inequívoco (uma sessão do dia, mesma modalidade, livre, um horário só). Evolução sozinha
+  NÃO conclui (decisão do dono: guia nasce do "Chegou" ou do atendimento concluído) e o sistema não
+  marca falta sozinho. (4) **Trava do repasse**: `FechamentoRepasseService.FecharAsync` recusa
+  quando o profissional tem horário "Agendado" na competência até ONTEM (`TravaDoRepasse.Periodo`);
+  só o perfil Gerente libera, com justificativa, auditada no mesmo SaveChanges
+  (`RepasseLiberadoSemDesfecho`). Decisões do dono que mudaram o pedido: a lista NÃO abre sozinha na
+  Recepção e não há contador fixo (sino e conferência da agenda, sem o corte de 30 dias). Testes:
+  `DesfechoDoHorarioTests`, `FechamentoRepasseTests` (trava).
+  ⚠️ **Quatro lições da revisão (dez/2026), todas do tipo "não quebra, só deixa de fazer o que promete":**
+  (a) **a trava acompanha o que o fechamento PAGA** — ele leva os recebimentos até o fim da competência,
+  meses anteriores inclusive, então a trava começa no atendimento mais antigo entre os prontos
+  (`TravaDoRepasse.Desde`) e competência que ainda não começou não fecha (`CompetenciaFutura`); olhando
+  só o mês escolhido, bastava escolher um mês adiante para pagar sem conferência. (b) **ambiguidade se
+  mede contra o banco, não contra a página**: `ParesDaPaginaAsync` lê todos os horários em aberto do
+  paciente naqueles dias (`ConsultaConcorrentesSemChegada`), porque o corte por Id deixava o concorrente
+  na outra página (e a releitura dentro da transação começa NO horário). (c) **todo leitor de
+  `Cancelado` decide o que faz com o rastro**: use `ContaComoCancelamento` em memória e as colunas
+  (`Status == Cancelado && RemarcadoParaId != null`) em consulta — ficaram para trás a ocupação da Visão
+  geral (`OcupacaoAgendaService`, situação "Remarcado"), `AgendaService.CalcularOcupacao` e o Relatório
+  de atendimentos; e o rastro NÃO herda o `SerieId`. (d) **migration de PR antiga confere o carimbo
+  contra a `main` de HOJE**, não a de quando nasceu: a `DesfechoDoHorario` tinha ID menor que uma
+  migration que entrou depois.
+- **A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado** (dez/2026, decisão da direção;
+  `RegraDaChegada`, `AgendaService`, testes em `RegraDoChegouTests`). Quatro garantias, e onde cada uma mora:
+  (1) **o BALCÃO não conclui sem chegada** — a recusa está em `ConfirmarPresencaAsync(peloBalcao: true)`,
+  que só o `FechamentoSessaoService` chama; (2) **o PROFISSIONAL nunca é barrado** — `IniciarAtendimentoAsync`
+  e `ConcluirAtendimentoClinicoAsync` carimbam a chegada que faltou, assinada por ele, com
+  `Agendamento.ChegadaSemRecepcao = true` e a ação `FilaChegadaSemRecepcao` na trilha; (3) **a hora é a do
+  relógio** — chegada registrada em outro dia pede motivo, que vai para a trilha; (4) **quem já chegou não
+  vira falta nem cancelado sem motivo**. As recusas (1, 3 e 4) só valem com a chave
+  `ChegadaObrigatoriaNoBalcao` LIGADA em Configurações — nasce desligada, como a trava de consulta: muda
+  a rotina do balcão, e quem decide o dia é a direção. A marca (2) vale sempre.
+  ⚠️ **Chegada marcada NÃO mede espera** (`EsperaMinutos` devolve nulo): a hora é a da entrada na sala, e
+  medi-la devolveria o "espera média 0 min" que o `IniciarAtendimentoAsync` deixou de inventar em out/2026.
+  ⚠️ **Quem limpa `ChegadaEm` limpa a marca junto** (remarcar para outro dia, voltar etapa, estorno) —
+  marca órfã faria a próxima chegada do balcão parecer do sistema.
+  ⚠️ **Porta nova de falta ou cancelamento do balcão pergunta o motivo antes** (`ChegadaNaTela.
+  MotivoAoDesmarcarAsync`); as que não perguntam (ponte do CRM) recebem a recusa do serviço, e é o certo:
+  paciente que já está na clínica não cancela pelo WhatsApp.

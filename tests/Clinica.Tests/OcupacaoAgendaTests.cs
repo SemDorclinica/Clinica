@@ -41,6 +41,23 @@ public sealed class OcupacaoAgendaTests : IDisposable
         Assert.Equal(r.Resumo, Assert.Single(r.Dias).Resumo); Assert.Equal(r.Resumo, Assert.Single(r.Profissionais).Resumo);
     }
 
+    /// <summary>O rastro que a remarcação deixa no dia antigo não é cancelamento: a Visão geral o mostra como "Remarcado".</summary>
+    [Fact] public async Task Rastro_da_remarcacao_nao_conta_como_cancelado_na_ocupacao()
+    {
+        var seguiu = Horario(9, dias: 7);
+        db.Agendamentos.AddRange(seguiu, Horario(10, status: StatusAgendamento.Cancelado));
+        await db.SaveChangesAsync();
+        var rastro = Horario(9, status: StatusAgendamento.Cancelado); rastro.RemarcadoParaId = seguiu.Id;
+        db.Agendamentos.Add(rastro);
+        await db.SaveChangesAsync();
+        foreach (var r in new[] { await svc.ConsultarAsync(recepcao.Id, Segunda, Segunda), await svc.ConsultarMovimentoAsync(recepcao.Id, Segunda, Segunda) })
+        {
+            Assert.Equal(1, r.Resumo.Cancelados);
+            Assert.Equal(OcupacaoAgendaService.SituacaoRemarcado, r.Horarios.Single(h => h.Id == rastro.Id).Situacao);
+            Assert.False(r.Horarios.Single(h => h.Id == rastro.Id).Ocupa);
+        }
+    }
+
     [Fact] public async Task Movimento_preserva_contagens_filtros_e_autorizacao_sem_consultar_bloqueios()
     {
         db.Agendamentos.AddRange(Horario(8), Horario(9, status: StatusAgendamento.Cancelado), Horario(10, status: StatusAgendamento.Faltou));

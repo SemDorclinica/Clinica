@@ -89,7 +89,7 @@ public sealed class IndicadoresService
             Agendados: ocupam.Count,
             Atendidos: agendamentos.Count(a => a.Status == StatusAgendamento.Realizado),
             Faltas: agendamentos.Count(a => a.Status == StatusAgendamento.Faltou),
-            Cancelados: agendamentos.Count(a => a.Status == StatusAgendamento.Cancelado),
+            Cancelados: agendamentos.Count(a => a.ContaComoCancelamento),
             Encaixes: ocupam.Count(a => a.Encaixe),
             PacientesDistintos: ocupam.Select(a => a.PacienteId).Distinct().Count(),
             MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
@@ -176,7 +176,7 @@ public sealed class IndicadoresService
                     Agendados: ocupam.Count,
                     Atendidos: g.Count(a => a.Status == StatusAgendamento.Realizado),
                     Faltas: g.Count(a => a.Status == StatusAgendamento.Faltou),
-                    Cancelados: g.Count(a => a.Status == StatusAgendamento.Cancelado),
+                    Cancelados: g.Count(a => a.ContaComoCancelamento),
                     Encaixes: ocupam.Count(a => a.Encaixe),
                     PacientesDistintos: ocupam.Select(a => a.PacienteId).Distinct().Count(),
                     MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
@@ -211,7 +211,7 @@ public sealed class IndicadoresService
                     new DateTime(g.Key.Year, g.Key.Month, 1).ToString("MMM/yyyy", PtBr),
                     Atendidos: g.Count(a => a.Status == StatusAgendamento.Realizado),
                     Faltas: g.Count(a => a.Status == StatusAgendamento.Faltou),
-                    Cancelados: g.Count(a => a.Status == StatusAgendamento.Cancelado),
+                    Cancelados: g.Count(a => a.ContaComoCancelamento),
                     MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
                     MinutosDisponiveis: MinutosDisponiveis(g.ToList(), jornada, profissionais));
             })

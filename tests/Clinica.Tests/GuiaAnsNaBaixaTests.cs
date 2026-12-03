@@ -346,7 +346,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
     {
         var (_, codigo) = await LancarAsync(convenio, modalidade);
 
-        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), "7654321", "secretaria", null);
+        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), convenio == Convenio.Amil ? "CO7654321000000" : "7654321", "secretaria", null);
 
         _db.ChangeTracker.Clear();
         (await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == codigo.Id)).Status.Should().Be(StatusCodigo.Baixado);
@@ -358,7 +358,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
     {
         var (_, codigo) = await LancarAsync(Convenio.Amil);
 
-        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), "7654321", "secretaria", null, guiaAns: GuiaCompleta());
+        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), "CO7654321000000", "secretaria", null, guiaAns: GuiaCompleta());
 
         (await _db.GuiasTissConsulta.CountAsync()).Should().Be(0);
     }
@@ -391,7 +391,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
             Pendencia(1, Convenio.Petrobras, TipoCodigo.Consulta),
             Pendencia(3, Convenio.Amil, TipoCodigo.Consulta)
         ]);
-        linhas[1].NumeroGuia = "7654321";
+        linhas[1].NumeroGuia = "CO7654321000000";
 
         // A da Petrobras em branco trava, e a frase diz o que escrever e onde a baixa é dada.
         DecisoesDaRodada.ImpedimentoParaConcluir(linhas, bloqueante: true)
@@ -466,7 +466,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
             Pendencia(3, Convenio.Amil, TipoCodigo.Consulta)
         ]);
         linhas[0].NumeroGuia = "PB123";
-        linhas[1].NumeroGuia = "7654321";
+        linhas[1].NumeroGuia = "CO7654321000000";
 
         var rodada = DecisoesDaRodada.ImpedimentoParaConcluir(linhas, bloqueante);
         var lote = PainelPendenciasFaturamento.ImpedimentoDoLote(linhas);
@@ -483,7 +483,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
         var linhas = new List<LinhaDaRodada>
         {
             new() { CodigoId = petrobras.Id, Descricao = "petrobras", Situacao = "", NumeroGuia = "PB123" },
-            new() { CodigoId = amil.Id, Descricao = "amil", Situacao = "", NumeroGuia = "7654321" }
+            new() { CodigoId = amil.Id, Descricao = "amil", Situacao = "", NumeroGuia = "CO7654321000000" }
         };
 
         var (feitas, falhas) = await PainelPendenciasFaturamento.BaixarLoteAsync(linhas, Dia.AddDays(1), _faturamento);
@@ -812,7 +812,7 @@ public class GuiaAnsNaBaixaTests : IDisposable
     public async Task Guia_sem_conferencia_continua_saindo_como_sempre_saiu()
     {
         var (_, codigo) = await LancarAsync(Convenio.Amil);
-        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), "7654321", "secretaria", null);
+        await _faturamento.DarBaixaAsync(codigo.Id, Dia.AddDays(1), "CO7654321000000", "secretaria", null);
         _db.ChangeTracker.Clear();
         var salvo = await _repo.ObterCodigoAsync(codigo.Id);
 

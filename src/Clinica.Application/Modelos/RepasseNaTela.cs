@@ -147,6 +147,8 @@ public static class RepasseNaTela
     /// <summary>A situação do profissional na competência (texto, tom do selo).</summary>
     public static (string Texto, string Tom) Situacao(PreviaRepasseProfissional p)
     {
+        // A trava do desfecho (dez/2026) vem antes: há o que fechar, mas não fecha sem o desfecho dos horários.
+        if (p.PodeFechar && p.TravadoPorDesfecho) return ("Horários sem desfecho", "aviso");
         if (p.PodeFechar) return ("A fechar", "info");
         if (p.Prontos.Any()) return ("Saldo negativo", "perigo");
         if (p.Bloqueados.Any()) return ("Bloqueado", "aviso");
@@ -165,6 +167,7 @@ public static class RepasseNaTela
         if (estornos > 0) partes.Add(Plural(estornos, "estorno", "estornos"));
         if (p.Aguardando.Count > 0) partes.Add($"{p.Aguardando.Count} aguardando o convênio");
         if (p.JaFechados.Count > 0) partes.Add(Plural(p.JaFechados.Count, "fechamento já feito", "fechamentos já feitos"));
+        if (p.TravadoPorDesfecho) partes.Add($"{TravaDoRepasse.Quantos(p.HorariosSemDesfecho)} sem desfecho");
         return string.Join(" · ", partes);
     }
 
@@ -181,6 +184,8 @@ public static class RepasseNaTela
                 : "Nada pronto para fechar: nenhuma guia paga e conciliada desde o último fechamento.";
         if (!p.PodeFechar)
             return "Os estornos superam os créditos — o saldo fica para o próximo fechamento, quando houver guia paga.";
+        if (p.TravadoPorDesfecho)
+            return TravaDoRepasse.Aviso(p.HorariosSemDesfecho) + " Abra para ver ou, se for o Gerente, liberar.";
         var bloqueados = p.Bloqueados.Count();
         return $"Confere {Plural(p.QuantidadeAFechar, "guia", "guias")} ({Dinheiro(p.ValorAFechar)}) e cria a saída prevista no caixa."
                + (bloqueados > 0 ? $" {Plural(bloqueados, "item bloqueado fica", "itens bloqueados ficam")} para depois." : "");

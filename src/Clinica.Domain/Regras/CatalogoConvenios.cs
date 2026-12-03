@@ -143,10 +143,13 @@ public static class CatalogoConvenios
     /// </summary>
     public static FormatoNumeroGuia FormatoDoNumeroDaGuia(string? codigo)
     {
-        if (Buscar(codigo) is { } entrada) return entrada.FormatoNumeroGuia;
+        // O gravado passa pelo FormatoEfetivo (dez/2026): a Amil e a SulAmérica têm a senha
+        // conferida por inteiro sem que o valor novo precise ir ao banco.
+        if (Buscar(codigo) is { } entrada)
+            return RegraNumeroGuia.FormatoEfetivo(entrada.FormatoNumeroGuia, entrada.Familia, entrada.Codigo, entrada.Nome);
 
         return Enum.TryParse<Convenio>(codigo, out var familia)
-            ? RegraNumeroGuia.PadraoDaFamilia(familia)
+            ? RegraNumeroGuia.FormatoEfetivo(RegraNumeroGuia.PadraoDaFamilia(familia), familia, codigo, null)
             : FormatoNumeroGuia.SemValidacao;
     }
 

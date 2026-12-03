@@ -742,6 +742,10 @@
             return true;
         }
 
+        // Regra do "Chegou": o balcão não pula de Agendado para Realizado (só com a chave ligada).
+        if (!await ChegadaNaTela.GarantirAntesDeConcluirAsync(Escopo, Dialogos, Notificacoes, l.AgendamentoId, l.Paciente, Operador))
+            return false;
+
         RegistroAtendimento registro;
         using (var escopo = Escopo())
             registro = await escopo.ServiceProvider.GetRequiredService<FechamentoSessaoService>()
@@ -838,9 +842,11 @@
     private Task MarcarFaltaAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na fila do dia")) return false;
+        var (seguir, motivo) = await ChegadaNaTela.MotivoAoDesmarcarAsync(Escopo, Dialogos, l.AgendamentoId, l.Paciente, falta: true);
+        if (!seguir) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(l.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(l.AgendamentoId, Operador, motivo: motivo);
         // Aviso de GUIA é ação ("guia JÁ BAIXADA no portal"), nunca confirmação passageira.
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {l.Paciente}", string.Join("\n\n", avisos));
         Notificacoes.Info($"{l.Paciente} marcado como falta.");
@@ -869,9 +875,11 @@
             ? ("Aceitar cancelamento", $"{l.Paciente} pediu pelo WhatsApp para cancelar o horário das {l.Horario}. Cancelar e liberar a vaga?", "Aceitar cancelamento")
             : ("Cancelar horário", $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
         if (!await Dialogos.ConfirmarAsync(titulo, pergunta, perigoso: true, confirmar: confirmar)) return false;
+        var (seguir, motivo) = await ChegadaNaTela.MotivoAoDesmarcarAsync(Escopo, Dialogos, l.AgendamentoId, l.Paciente, falta: false);
+        if (!seguir) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(l.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(l.AgendamentoId, Operador, motivo: motivo);
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {l.Paciente}", string.Join("\n\n", avisos));
         Notificacoes.Info($"Agendamento de {l.Paciente} cancelado.");
         return true;

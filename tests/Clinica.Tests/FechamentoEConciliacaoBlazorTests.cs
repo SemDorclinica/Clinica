@@ -213,9 +213,11 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
             .Add(x => x.AoFechar, () => fechou = true));
 
         form.WaitForAssertion(() => form.Markup.Should().Contain("Severino Parado"), Prazo);
-        form.Markup.Should().Contain("Nenhuma sessão lançada neste dia para este paciente.");
+        form.Markup.Should().NotContain("Sessão já lançada no dia");
         Botao(form, "Aconteceu — lançar").HasAttribute("disabled").Should().BeFalse("sem sessão no dia, lançar é uma das respostas");
-        Botao(form, "Já foi lançada — encerrar").HasAttribute("disabled").Should().BeTrue("sem sessão no dia, não há o que apontar");
+        // Sem sessão no dia, o encerrar nem aparece (regra 6: sem botão para o que não cabe).
+        TemBotao(form, "Já foi lançada — encerrar").Should().BeFalse("sem sessão no dia, não há o que apontar");
+        TemBotao(form, "Outro desfecho").Should().BeTrue("Remarcou e Cancelou… moram no menu");
 
         Botao(form, "Foi falta").Click();
         var dialogos = _ctx.Services.GetRequiredService<Dialogos>();
@@ -226,7 +228,7 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
         form.WaitForAssertion(() => form.Markup.Should().Contain("Falta registrada."), Prazo);
         alterou.Should().Be(1);
         fechou.Should().BeFalse("a recepcionista percorre a lista inteira de uma vez");
-        Botao(form, "Foi falta").HasAttribute("disabled").Should().BeTrue("a linha resolvida não responde de novo");
+        TemBotao(form, "Foi falta").Should().BeFalse("a linha resolvida fica só com o desfecho escrito");
 
         using var leitura = Db();
         leitura.Agendamentos.Single(a => a.Id == agendamentoId).Status.Should().Be(StatusAgendamento.Faltou);
@@ -252,6 +254,9 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
             pacienteId, quando, ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profissionalId);
         return ag.Id;
     }
+
+    private static bool TemBotao<T>(IRenderedComponent<T> form, string rotulo) where T : Microsoft.AspNetCore.Components.IComponent
+        => form.FindAll("button").Any(b => b.TextContent.Contains(rotulo));
 
     private static AngleSharp.Dom.IElement Botao<T>(IRenderedComponent<T> form, string rotulo) where T : Microsoft.AspNetCore.Components.IComponent
         => form.FindAll("button").First(b => b.TextContent.Trim() == rotulo);

@@ -393,6 +393,8 @@ public sealed class AgendaService
         var statusAnterior = ag.Status;
         var modalidadeCodigoAnterior = ag.ModalidadeCodigo;
         var especialidadeCodigoAnterior = ag.EspecialidadeConsultaCodigo;
+        // O retrato do horário VENCIDO, para a linha de rastro do desfecho "Remarcou" (dez/2026).
+        var rastro = RastroDaRemarcacao(ag);
         // NULO = "o chamador não sabe" (o faturamento, o Empurrar): fica o que o horário tinha.
         var preventivoAnterior = ag.ColetaPreventivo;
         var novoPreventivo = (coletaPreventivo ?? ag.ColetaPreventivo) && ehConsulta;
@@ -529,6 +531,28 @@ public sealed class AgendaService
         ag.Status = StatusAgendamento.Agendado;
         ag.AtendimentoSubstitutoId = null;
         ag.AtendimentoSubstituto = null;
+        // O desfecho de antes vai junto: horário de volta à agenda não está mais cancelado nem remarcado.
+        ag.RemarcadoParaId = null;
+        ag.CanceladoPor = null;
+        ag.MotivoCancelamento = null;
+
+        // ===== O DESFECHO "REMARCOU" (dez/2026, "nenhum horário sem desfecho") =====
+        // O horário VENCIDO (dia anterior, ainda em aberto) que muda de dia deixa no dia antigo uma linha
+        // de rastro: Cancelado, apontando para este horário (RemarcadoParaId). Antes a remarcação só movia
+        // o horário, e o dia antigo ficava sem rastro nenhum de que o paciente estava marcado ali. O
+        // horário que segue é ESTE (o mesmo Id, as guias e a confirmação vão com ele); o rastro fica fora
+        // da ocupação e dos indicadores de falta e de cancelamento (Agendamento.Remarcado).
+        var deixouRastro = false;
+        if (statusAnterior == StatusAgendamento.Agendado && horarioAnterior.Date != dataHora.Date
+            && horarioAnterior < HoraDaClinica.Agora().Date)
+        {
+            rastro.RemarcadoParaId = ag.Id;
+            rastro.Observacoes = $"Remarcado para {dataHora:dd/MM/yyyy HH:mm}.";
+            rastro.CriadoPor = string.IsNullOrWhiteSpace(operador) ? null : operador;
+            rastro.CriadoEm = HoraDaClinica.Agora();
+            await _repo.AdicionarAgendamentoAsync(rastro, ct);
+            deixouRastro = true;
+        }
 
         // ⚠️ E os CARIMBOS DA FILA vão embora com o horário antigo.
         //
@@ -545,6 +569,7 @@ public sealed class AgendaService
         if (horarioAnterior.Date != dataHora.Date)
         {
             ag.ChegadaEm = null;
+            ag.ChegadaSemRecepcao = false;
             ag.ChamadoEm = null;
             ag.InicioAtendimentoEm = null;
             // ⚠️ O ENCERRAMENTO vai junto (parcela 74). Sem ele, o horário remarcado nasceria
@@ -607,7 +632,8 @@ public sealed class AgendaService
             Acao = "AgendamentoRemarcado",
             Detalhe = $"De {horarioAnterior:dd/MM/yyyy HH:mm} para {dataHora:dd/MM/yyyy HH:mm}"
                       + (novoParticular == particularAnterior ? string.Empty
-                          : novoParticular ? " · passou a PARTICULAR" : " · voltou a ser pelo convênio"),
+                          : novoParticular ? " · passou a PARTICULAR" : " · voltou a ser pelo convênio")
+                      + (deixouRastro ? " · horário vencido: o dia antigo guarda o rastro (Remarcado)" : string.Empty),
             PacienteId = ag.PacienteId
         }, ct);
 
@@ -1015,7 +1041,8 @@ public sealed class AgendaService
                 g.Count(a => a.Status == StatusAgendamento.Agendado),
                 g.Count(a => a.Status == StatusAgendamento.Realizado),
                 g.Count(a => a.Status == StatusAgendamento.Faltou),
-                g.Count(a => a.Status == StatusAgendamento.Cancelado),
+                // O rastro da remarcação não é cancelamento (dez/2026): o horário seguiu para outro dia.
+                g.Count(a => a.ContaComoCancelamento),
                 g.Where(a => a.OcupaAgenda).Sum(a => a.DuracaoEfetiva)))
             // Sem profissional por último: é resíduo da agenda antiga, não uma pessoa.
             .OrderBy(o => o.ProfissionalId is null)
@@ -1061,7 +1088,8 @@ public sealed class AgendaService
     /// trilha com duplicata a cada clique é trilha que ninguém consegue ler.
     /// </summary>
     public async Task<Agendamento> RegistrarChegadaAsync(
-        int agendamentoId, string operador, DateTime? quando = null, CancellationToken ct = default)
+        int agendamentoId, string operador, DateTime? quando = null, CancellationToken ct = default,
+        string? motivo = null)
     {
         var ag = await ObterParaFilaAsync(agendamentoId, ct);
 
@@ -1069,10 +1097,22 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 "Só um horário em aberto aceita check-in. Reabra o agendamento antes.");
 
+        var agora = quando ?? DateTime.Now;
+        // CHEGADA DE OUTRO DIA (dez/2026): a hora é sempre a do relógio — ninguém digita "chegou ontem às
+        // 14h". Registrar hoje a chegada de um horário de outro dia é acerto de fim de expediente, e
+        // acerto diz por quê: sem o motivo, a chave ligada recusa; com ele, o motivo vai para a trilha.
+        var foraDoDia = ag.ChegadaEm is null && ag.DataHora.Date != agora.Date;
+        if (foraDoDia && string.IsNullOrWhiteSpace(motivo) && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaForaDoDia(ag.DataHora));
+        if (motivo is { Length: > 300 })
+            throw new InvalidOperationException("O motivo da chegada registrada depois passa de 300 caracteres.");
+
         var mudou = ag.ChegadaEm is null;
-        ag.ChegadaEm ??= quando ?? DateTime.Now;
+        ag.ChegadaEm ??= agora;
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaChegada",
-            $"Check-in às {ag.ChegadaEm:HH:mm} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}", ct);
+            $"Check-in às {ag.ChegadaEm:HH:mm} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}"
+            + (foraDoDia ? $" · registrada em {agora:dd/MM/yyyy}" : "")
+            + (string.IsNullOrWhiteSpace(motivo) ? "" : $" · motivo: {motivo.Trim()}"), ct);
         await _repo.SalvarAsync(ct);
 
         // AUTORIZAÇÃO PELO SISTEMA (nov/2026): o paciente chegou → o pedido vai à fila do conector,
@@ -1182,6 +1222,9 @@ public sealed class AgendaService
                 "Este horário não está mais em aberto.");
 
         var agora = quando ?? DateTime.Now;
+        // O profissional nunca é barrado pela chegada que o balcão não registrou — ela é carimbada aqui,
+        // assinada por ele e MARCADA (não mede espera; conta nas Exceções da agenda).
+        await CarimbarChegadaSemRecepcaoAsync(ag, operador, agora, "na entrada na sala", ct);
         var mudou = ag.InicioAtendimentoEm is null;
         ag.InicioAtendimentoEm ??= agora;
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaEntrada",
@@ -1326,6 +1369,7 @@ public sealed class AgendaService
         {
             apagado = $"check-in ({ag.ChegadaEm:dd/MM/yyyy HH:mm})";
             ag.ChegadaEm = null;
+            ag.ChegadaSemRecepcao = false;
         }
         else throw new InvalidOperationException("O paciente ainda nem fez check-in.");
 
@@ -1339,6 +1383,42 @@ public sealed class AgendaService
     /// A linha de trilha dos movimentos da fila — no MESMO SaveChanges do carimbo, como
     /// toda auditoria do projeto: ação que possa acontecer sem a linha é ação sem trilha.
     /// </summary>
+    /// <summary>
+    /// O que falta para o BALCÃO poder concluir este horário — a mesma resposta que a recusa usa, para a
+    /// tela perguntar ANTES (o motivo, quando o horário é de outro dia) em vez de bater na recusa.
+    /// </summary>
+    public async Task<RegraDaChegada.Falta> ChegadaQueFaltaAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await ObterParaFilaAsync(agendamentoId, ct);
+        return RegraDaChegada.OQueFalta(await ChegadaObrigatoriaAsync(ct), ag.Status, ag.ChegadaEm,
+            ag.InicioAtendimentoEm, ag.DataHora, DateTime.Now);
+    }
+
+    /// <summary>Há chegada registrada num horário em aberto? É quando falta e cancelamento pedem o motivo.</summary>
+    public async Task<bool> MotivoObrigatorioAoDesmarcarAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await ObterParaFilaAsync(agendamentoId, ct);
+        return ag.ChegadaEm is not null && ag.Status == StatusAgendamento.Agendado && await ChegadaObrigatoriaAsync(ct);
+    }
+
+    /// <summary>A chave "chegada obrigatória no balcão" (Configurações). Sem parâmetros (testes antigos), desligada.</summary>
+    private async Task<bool> ChegadaObrigatoriaAsync(CancellationToken ct)
+        => _parametros is not null && await _parametros.ChegadaObrigatoriaAsync(ct);
+
+    /// <summary>
+    /// Carimba a chegada que o balcão não registrou (regra do "Chegou", dez/2026). Só em horário ABERTO e
+    /// sem chegada; não salva — entra no SaveChanges do ato que a chamou, com a linha da trilha junto.
+    /// </summary>
+    private async Task CarimbarChegadaSemRecepcaoAsync(
+        Agendamento ag, string? operador, DateTime agora, string onde, CancellationToken ct)
+    {
+        if (ag.ChegadaEm is not null || ag.Status != StatusAgendamento.Agendado) return;
+        ag.ChegadaEm = agora;
+        ag.ChegadaSemRecepcao = true;
+        await AuditarFilaAsync(ag, operador ?? "?", RegraDaChegada.AcaoSemRecepcao,
+            $"{ag.DataHora:dd/MM/yyyy HH:mm} — chegada sem registro da recepção, carimbada às {agora:HH:mm} {onde}", ct);
+    }
+
     private Task AuditarFilaAsync(
         Agendamento ag, string operador, string acao, string detalhe, CancellationToken ct)
         => _repo.RegistrarAuditoriaAsync(new EventoAuditoria
@@ -1376,7 +1456,7 @@ public sealed class AgendaService
     /// faltava lembrete — sobrava um, no lugar errado.
     /// </summary>
     public async Task<ResultadoLancamento> ConfirmarPresencaAsync(
-        int agendamentoId, CancellationToken ct = default, string? operador = null)
+        int agendamentoId, CancellationToken ct = default, string? operador = null, bool peloBalcao = false)
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
@@ -1399,6 +1479,11 @@ public sealed class AgendaService
                 "Este horário foi encerrado porque a sessão dele já está lançada por fora "
                 + "(conciliação da agenda). Concluir aqui criaria um segundo jogo de guias para a "
                 + "mesma sessão. Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
+
+        // REGRA DO "CHEGOU" (dez/2026): com a chave ligada, o BALCÃO não pula de Agendado para Realizado.
+        // Vale quem entrou na sala também: o profissional já deixou a chegada carimbada ao iniciar.
+        if (peloBalcao && ag.ChegadaEm is null && ag.InicioAtendimentoEm is null && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaDeConcluirSemChegada(ag.DataHora, DateTime.Now));
 
         return await ConfirmarNucleoAsync(ag, operador, ct);
     }
@@ -1455,6 +1540,8 @@ public sealed class AgendaService
 
         // Finalizar é a confirmação clínica explícita. A sessão pode ter sido escrita
         // sem usar o cronômetro; não inventar um horário de início para permitir o fim.
+        // A CHEGADA é outra coisa: se o balcão não a registrou, fica carimbada e marcada.
+        await CarimbarChegadaSemRecepcaoAsync(ag, operador, DateTime.Now, "na conclusão pelo profissional", ct);
 
         return await ConfirmarNucleoAsync(ag, operador, ct, encerrarClinico: true,
             reprocessarPresenca: reprocessarPresenca);
@@ -1497,7 +1584,8 @@ public sealed class AgendaService
 
     private async Task<ResultadoLancamento> ConfirmarNucleoAsync(
         Agendamento ag, string? operador, CancellationToken ct,
-        bool confirmarPresenca = true, bool encerrarClinico = false, bool reprocessarPresenca = true)
+        bool confirmarPresenca = true, bool encerrarClinico = false, bool reprocessarPresenca = true,
+        bool horarioJaMarcado = true)
     {
         List<string> avisos;
         Atendimento atendimento;
@@ -1513,6 +1601,10 @@ public sealed class AgendaService
         }
         else
         {
+            // Vem de um horário JÁ MARCADO (Fila, Agenda do dia, conclusão pelo médico, conclusão automática):
+            // a sessão igual que já é de OUTRO horário marcado do dia é outra sessão, e não repetição desta.
+            // O avulso do balcão NÃO abre o escopo: é ele que a recusa existe para segurar.
+            using var doHorario = horarioJaMarcado ? RepeticaoDoAtendimento.SobreUmHorario() : null;
             var montado = await _atendimentos.MontarAsync(
                 ag.PacienteId, DateOnly.FromDateTime(ag.DataHora), ag.ModalidadePrevista,
                 ag.Observacoes, ct,
@@ -1650,6 +1742,20 @@ public sealed class AgendaService
             especialidadeConsultaCodigo, ct))
             especialidadeConsultaCodigo = "Psicologia";
 
+        // ===== O HORÁRIO DO DIA SE LIGA SOZINHO (dez/2026) =====
+        // O diagnóstico de 02/12 achou 17 horários "Agendado" com o atendimento do paciente lançado
+        // no mesmo dia por fora — o encaixe nasceu ao lado e o horário ficou parado. Se o paciente
+        // tem horário EM ABERTO no dia com a mesma modalidade, o lançamento vai PARA ELE (o mesmo
+        // LancarNoHorarioAsync do botão "usar o horário do dia"): liga, carimba e conclui.
+        if (HorarioParaLigar(await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, DateOnly.FromDateTime(dataHora), ct),
+                dataHora, modalidadeCodigo ?? modalidade.ToString(),
+                modalidade == ModalidadeAtendimento.Consulta ? especialidadeConsultaCodigo : null) is { } doDia)
+            return await LancarNoHorarioAsync(doDia.Id, observacoes, ct,
+                modalidadeCodigo: modalidadeCodigo ?? modalidade.ToString(),
+                especialidadeConsultaCodigo: especialidadeConsultaCodigo, primeiroCodigo: primeiroCodigo,
+                profissionalId: profissionalId, operador: operador, salaId: salaId,
+                concluirSessao: concluirSessao, coletaPreventivo: coletaPreventivo, particular: particular);
+
         // O encaixe avulso também é marcação NOVA pelo convênio: a cobertura e a trava valem (nov/2026).
         await GarantirCoberturaDoConvenioAsync(pacienteId, dataHora, modalidade, modalidadeCodigo,
             especialidadeConsultaCodigo, particular, null, soIntervalo: false, ct);
@@ -1691,9 +1797,38 @@ public sealed class AgendaService
         await AuditarFilaAsync(ag, operador ?? "?", "FilaChegada",
             $"Check-in às {agora:HH:mm} — encaixe avulso de {ag.DataHora:dd/MM/yyyy HH:mm}", ct);
 
-        var lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao);
+        ResultadoLancamento lancamento;
+        try
+        {
+            lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao,
+                horarioJaMarcado: false);
+        }
+        catch (AtendimentoRepetidoException)
+        {
+            // O encaixe já foi posto no escopo: recusado o atendimento, ele não pode ir junto na
+            // próxima gravação de quem reusar este escopo (dez/2026).
+            _repo.DescartarAlteracoesPendentes();
+            throw;
+        }
         return (ag, lancamento);
     }
+
+    /// <summary>
+    /// O horário do dia a que o lançamento avulso se liga sozinho (nulo = nenhum; nasce o encaixe).
+    /// Só o EM ABERTO ("Agendado") da MESMA modalidade do catálogo — e, na consulta, da mesma
+    /// especialidade ou sem especialidade marcada. Modalidade diferente não se liga: o paciente pode
+    /// ter vindo à consulta de manhã e ter a acupuntura marcada à tarde. Entre vários, o mais perto da hora.
+    /// Horário que JÁ tem atendimento (regime "guia no agendamento") não se liga: ali a montagem recusa o
+    /// segundo atendimento igual, e quem confirma a repetição resolve pela substituição.
+    /// </summary>
+    public static Agendamento? HorarioParaLigar(
+        IEnumerable<Agendamento> doDia, DateTime quando, string modalidadeCodigo, string? especialidadeConsultaCodigo)
+        => doDia.Where(a => a.Status == StatusAgendamento.Agendado && a.AtendimentoId == null
+                            && string.Equals(a.ModalidadeCodigo ?? a.ModalidadePrevista.ToString(), modalidadeCodigo, StringComparison.Ordinal)
+                            && (especialidadeConsultaCodigo is null || a.EspecialidadeConsultaCodigo is null
+                                || string.Equals(a.EspecialidadeConsultaCodigo, especialidadeConsultaCodigo, StringComparison.Ordinal)))
+            .OrderBy(a => Math.Abs((a.DataHora - quando).Ticks)).ThenBy(a => a.Id)
+            .FirstOrDefault();
 
     /// <summary>
     /// Os horários que o paciente ainda tem EM ABERTO num dia (set/2026 — a semana em que
@@ -1888,8 +2023,8 @@ public sealed class AgendaService
     }
 
     public async Task<IReadOnlyList<string>> CancelarAsync(
-        int agendamentoId, string? operador = null, CancellationToken ct = default)
-        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct);
+        int agendamentoId, string? operador = null, CancellationToken ct = default, string? motivo = null)
+        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, RegraDaChegada.Motivo(motivo));
 
     /// <summary>
     /// O MESMO cancelamento (guias suspensas, trilha), com o MOTIVO na linha da auditoria
@@ -1897,25 +2032,69 @@ public sealed class AgendaService
     /// recusa — quem quer cancelar sem dizer usa o <see cref="CancelarAsync"/> da agenda.
     /// </summary>
     public async Task<IReadOnlyList<string>> CancelarComMotivoAsync(
-        int agendamentoId, string motivo, string? operador = null, CancellationToken ct = default)
+        int agendamentoId, string motivo, string? operador = null, CancellationToken ct = default,
+        string? quem = null)
     {
         if (string.IsNullOrWhiteSpace(motivo))
             throw new InvalidOperationException("Diga o motivo do cancelamento.");
-        return await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, motivo.Trim());
+        if (motivo.Trim().Length > 500)
+            throw new InvalidOperationException("O motivo do cancelamento passa de 500 caracteres.");
+        // Quem cancelou (dez/2026): o paciente ou a clínica — gravado no horário, não só na trilha.
+        return await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, motivo.Trim(),
+            QuemCancelou.Validar(quem));
     }
 
+    /// <summary>
+    /// A linha de rastro do horário vencido que foi remarcado (ver <see cref="RemarcarAsync"/>): o retrato
+    /// do horário ANTES da remarcação, já Cancelado. Quem a grava preenche o vínculo e a trilha.
+    /// </summary>
+    private static Agendamento RastroDaRemarcacao(Agendamento ag) => new()
+    {
+        PacienteId = ag.PacienteId,
+        DataHora = ag.DataHora,
+        ModalidadePrevista = ag.ModalidadePrevista,
+        ModalidadeCodigo = ag.ModalidadeCodigo,
+        EspecialidadeConsulta = ag.EspecialidadeConsulta,
+        EspecialidadeConsultaCodigo = ag.EspecialidadeConsultaCodigo,
+        ColetaPreventivo = ag.ColetaPreventivo,
+        Particular = ag.Particular,
+        InfertilidadeGuiaDe = ag.InfertilidadeGuiaDe,
+        ProfissionalId = ag.ProfissionalId,
+        SalaId = ag.SalaId,
+        DuracaoMinutos = ag.DuracaoMinutos,
+        Encaixe = ag.Encaixe,
+        // O rastro NÃO entra na série: quem segue nela é o horário remarcado (o mesmo Id). Copiar o
+        // SerieId punha o rastro em toda operação "da série" (cancelar os próximos, remarcar a série).
+        SerieId = null,
+        Origem = ag.Origem,
+        Status = StatusAgendamento.Cancelado
+    };
+
     public async Task<IReadOnlyList<string>> MarcarFaltaAsync(
-        int agendamentoId, string? operador = null, CancellationToken ct = default)
-        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct);
+        int agendamentoId, string? operador = null, CancellationToken ct = default, string? motivo = null)
+        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct, RegraDaChegada.Motivo(motivo));
 
     private async Task<IReadOnlyList<string>> AlterarStatusAsync(
-        int agendamentoId, StatusAgendamento status, string? operador, CancellationToken ct, string? motivo = null)
+        int agendamentoId, StatusAgendamento status, string? operador, CancellationToken ct, string? motivo = null,
+        string? quem = null)
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
 
+        // QUEM JÁ CHEGOU não vira falta nem cancelado sem motivo (regra do "Chegou", dez/2026): é o par
+        // "chegou e não foi atendido" das Exceções da agenda, e o motivo é o que separa o paciente que
+        // desistiu na sala de espera do horário apagado depois. Só com a chave ligada.
+        if (ag.ChegadaEm is { } chegada && ag.Status == StatusAgendamento.Agendado
+            && (status is StatusAgendamento.Cancelado or StatusAgendamento.Faltou)
+            && string.IsNullOrWhiteSpace(motivo) && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaSemMotivo(status, chegada));
+
         var anterior = ag.Status;
         ag.Status = status;
+        // O desfecho fica NO horário (dez/2026): quem cancelou e por quê. Falta não tem nem um nem outro.
+        ag.CanceladoPor = status == StatusAgendamento.Cancelado ? quem : null;
+        ag.MotivoCancelamento = status == StatusAgendamento.Cancelado ? motivo : null;
+        ag.RemarcadoParaId = null;
 
         // GUIA NO AGENDAMENTO (parcela 70): sessão que não aconteceu não fatura — as
         // guias abertas deste horário são SUSPENSAS no mesmo SaveChanges. Sem isto, o
@@ -1939,7 +2118,9 @@ public sealed class AgendaService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = status == StatusAgendamento.Cancelado ? "AgendamentoCancelado" : "AgendamentoFalta",
-            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — de {anterior} para {status}" + (motivo is null ? "" : $" · motivo: {motivo}"),
+            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — de {anterior} para {status}"
+                      + (QuemCancelou.Rotulo(quem) is { } por ? $" {por}" : "")
+                      + (motivo is null ? "" : $" · motivo: {motivo}"),
             PacienteId = ag.PacienteId
         }, ct);
 

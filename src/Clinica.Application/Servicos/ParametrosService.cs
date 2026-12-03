@@ -269,6 +269,27 @@ public sealed class ParametrosService
         await _repo.SalvarAsync(ct);
     }
 
+    // ---- Chegada obrigatória no balcão (dez/2026 — regra do "Chegou") ----
+
+    /// <summary>
+    /// A chegada é obrigatória antes de o BALCÃO concluir a sessão? DESLIGADA por padrão, e é decisão:
+    /// ligada, ela muda a rotina de quem atende no balcão (ninguém pula de "Agendado" para "Realizado", e
+    /// cancelar ou marcar falta de quem já chegou pede o motivo). A direção liga em Configurações depois
+    /// de avisar a recepção; desligar é o mesmo clique, sem release. O que NÃO depende da chave: o
+    /// profissional nunca é barrado, e a chegada que ele carimba ao iniciar fica marcada "sem registro
+    /// da recepção" — é ela que alimenta as Exceções da agenda.
+    /// </summary>
+    public const string ChaveChegadaObrigatoria = "ChegadaObrigatoriaNoBalcao";
+
+    public async Task<bool> ChegadaObrigatoriaAsync(CancellationToken ct = default)
+        => await _repo.ObterConfiguracaoAsync(ChaveChegadaObrigatoria, ct) == "1";
+
+    public async Task DefinirChegadaObrigatoriaAsync(bool ligada, CancellationToken ct = default)
+    {
+        await _repo.SalvarConfiguracaoAsync(ChaveChegadaObrigatoria, ligada ? "1" : "0", ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     // ---- O que a clínica atende por convênio (nov/2026, docs/cobertura-do-convenio.md) ----
 
     /// <summary>
