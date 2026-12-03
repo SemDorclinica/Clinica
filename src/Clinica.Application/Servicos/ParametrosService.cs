@@ -332,6 +332,52 @@ public sealed class ParametrosService
 
     private sealed record CoberturaGravada(string[]? Modalidades, string[]? Especialidades, int IntervaloDias);
 
+    // ---- Provisão por operadora (dez/2026) ----
+
+    /// <summary>
+    /// A PERDA ESPERADA por operadora, em % do produzido a preço de tabela (glosa, tabela defasada).
+    /// Quem cadastra é a gestora; operadora ausente do dicionário é "não cadastrada", NÃO zero.
+    /// </summary>
+    public const string ChavePerdaEsperadaPorConvenio = "PerdaEsperadaPorConvenioV1";
+
+    public async Task<IReadOnlyDictionary<string, decimal>> PerdaEsperadaPorConvenioAsync(CancellationToken ct = default)
+    {
+        var json = await _repo.ObterConfiguracaoAsync(ChavePerdaEsperadaPorConvenio, ct);
+        var lido = string.IsNullOrWhiteSpace(json) ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, decimal>>(json);
+        return new Dictionary<string, decimal>(lido ?? [], StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Grava a perda esperada de uma operadora; nulo REMOVE o cadastro (volta a "não cadastrada").</summary>
+    public async Task DefinirPerdaEsperadaAsync(string convenioCodigo, decimal? percentual, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(convenioCodigo)) throw new InvalidOperationException("Escolha a operadora.");
+        if (percentual is < 0m or > 100m) throw new InvalidOperationException("Informe um percentual entre 0 e 100.");
+        var todas = new Dictionary<string, decimal>(await PerdaEsperadaPorConvenioAsync(ct), StringComparer.OrdinalIgnoreCase);
+        if (percentual is { } p) todas[convenioCodigo.Trim()] = Math.Round(p, 2);
+        else todas.Remove(convenioCodigo.Trim());
+        await _repo.SalvarConfiguracaoAsync(ChavePerdaEsperadaPorConvenio, System.Text.Json.JsonSerializer.Serialize(todas), ct);
+        await _repo.SalvarAsync(ct);
+    }
+
+    /// <summary>O mês em que a conta da provisão COMEÇA (aaaa-MM). Sem cadastro: seis meses atrás.</summary>
+    public const string ChaveInicioDaProvisao = "InicioDaProvisao";
+
+    public async Task<DateOnly> InicioDaProvisaoAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var texto = await _repo.ObterConfiguracaoAsync(ChaveInicioDaProvisao, ct);
+        var padrao = new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(-6);
+        if (!DateOnly.TryParseExact(texto + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var inicio)) return padrao;
+        return inicio > hoje ? new DateOnly(hoje.Year, hoje.Month, 1) : inicio;
+    }
+
+    public async Task DefinirInicioDaProvisaoAsync(DateOnly mes, DateOnly hoje, CancellationToken ct = default)
+    {
+        if (mes > hoje) throw new InvalidOperationException("O início da conta não pode ser um mês futuro.");
+        await _repo.SalvarConfiguracaoAsync(ChaveInicioDaProvisao, mes.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     // ---- Tela que o PACIENTE vê: REMOVIDA em out/2026 (decisão da direção) ----
     // A chave "TelaDoPacienteDispositivo" pode continuar gravada nas bases que a usaram:
     // ninguém mais a lê nem a grava, e apagá-la exigiria migration por nada. A coleta da

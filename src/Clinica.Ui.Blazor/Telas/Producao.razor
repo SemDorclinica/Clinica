@@ -12,15 +12,18 @@
   produziu?"), agora também em dinheiro; por isso é aba daqui e não tela nova. A conta e as
   frases são do DemonstrativoDoMesService / LeituraDoDemonstrativo, com teste.
 
+  Aba "A receber das operadoras" (dez/2026): o produzido menos a perda esperada menos o que
+  entrou no caixa, por operadora e por idade. O conteúdo é o componente AReceberDasOperadoras.
+
   O gráfico empilha efetivados, pendentes e não conformidades para a barra somar o total
   da tabela; o eixo ANCORA NO ZERO (a regra do gráfico da casa).
 *@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina @((_aba == 1 ? _demoCarregando && _demo is not null : Carregando && _meses.Count > 0) ? "carregando" : null)">
+<div class="pagina @((_aba == 1 ? _demoCarregando && _demo is not null : _aba == 0 && Carregando && _meses.Count > 0) ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Produção" Titulo="Produção"
-                     Subtitulo="@(_aba == 0 ? "Códigos efetivados e pendentes por mês. Só contagens: nenhum número desta aba é dinheiro." : LeituraDoDemonstrativo.Subtitulo)">
+                     Subtitulo="@(_aba switch { 0 => "Códigos efetivados e pendentes por mês. Só contagens: nenhum número desta aba é dinheiro.", 1 => LeituraDoDemonstrativo.Subtitulo, _ => LeituraDaProvisao.Subtitulo })">
         @if (_aba == 0)
         {
             <div class="segmentado" role="group" aria-label="Período">
@@ -31,7 +34,7 @@
                 }
             </div>
         }
-        else
+        else if (_aba == 1)
         {
             <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         }
@@ -40,9 +43,14 @@
     <div class="abas" role="tablist">
         <button type="button" role="tab" aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => AbrirAbaAsync(0)">Códigos por mês</button>
         <button type="button" role="tab" aria-selected="@(_aba == 1 ? "true" : "false")" @onclick="() => AbrirAbaAsync(1)">Demonstrativo do mês</button>
+        <button type="button" role="tab" aria-selected="@(_aba == 2 ? "true" : "false")" @onclick="() => AbrirAbaAsync(2)">A receber das operadoras</button>
     </div>
 
-    @if (_aba == 1)
+    @if (_aba == 2)
+    {
+        <AReceberDasOperadoras @ref="_aReceber" />
+    }
+    else if (_aba == 1)
     {
         @if (_demoNaoVerificado)
         {
@@ -331,7 +339,14 @@
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 
-    protected override Task AoVoltarAsync() => _aba == 1 ? CarregarDemonstrativoAsync() : CarregarAsync();
+    private AReceberDasOperadoras? _aReceber;
+
+    protected override Task AoVoltarAsync() => _aba switch
+    {
+        1 => CarregarDemonstrativoAsync(),
+        2 => _aReceber?.RecarregarAsync() ?? Task.CompletedTask,
+        _ => CarregarAsync()
+    };
 
     /// <summary>A aba do demonstrativo só lê quando é aberta: quem veio ver os códigos não paga a leitura do mês.</summary>
     private Task AbrirAbaAsync(int aba)

@@ -1619,6 +1619,12 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<Servicos.SessaoDoDemonstrativo>> SessoesDoDemonstrativoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
+    /// <summary>
+    /// As entradas REALIZADAS de convênio (forma "Convênio", com operadora) recebidas de
+    /// <paramref name="desde"/> em diante: depósitos de operadora e receitas de guia. Para a provisão.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.EntradaDeConvenio>> EntradasDeConvenioAsync(DateOnly desde, CancellationToken ct = default);
+
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
 

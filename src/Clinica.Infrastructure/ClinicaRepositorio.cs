@@ -3774,6 +3774,19 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await ConsultaSessoesDoDemonstrativo(inicio, fim).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.EntradaDeConvenio>> EntradasDeConvenioAsync(DateOnly desde, CancellationToken ct = default)
+        => await ConsultaEntradasDeConvenio(desde).ToListAsync(ct);
+
+    /// <summary>A consulta das entradas de convênio, exposta para a rede de tradução.</summary>
+    internal IQueryable<Clinica.Application.Servicos.EntradaDeConvenio> ConsultaEntradasDeConvenio(DateOnly desde)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado)
+            .Where(l => l.FormaPagamento == FormaPagamento.Convenio && (l.ConvenioCodigo != null || l.Convenio != null))
+            .Where(l => l.DataPagamento != null && l.DataPagamento >= desde)
+            .OrderBy(l => l.DataPagamento).ThenBy(l => l.Id)
+            .Select(l => new Clinica.Application.Servicos.EntradaDeConvenio(l.Id, l.ConvenioCodigo, l.Convenio, l.DataPagamento!.Value, l.Valor,
+                l.CodigoFaturamentoId, l.DocumentoReferencia, l.Descricao, l.CriadoPor));
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
     {

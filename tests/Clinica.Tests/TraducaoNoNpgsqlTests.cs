@@ -261,6 +261,15 @@ public class TraducaoNoNpgsqlTests
         sessoes.Should().NotContain("FotoMiniatura").And.NotContain("Observacoes");
     }
     [Fact]
+    public void Provisao_traduz_as_entradas_de_convenio_sem_trazer_o_lancamento_inteiro()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaEntradasDeConvenio(new DateOnly(2026, 7, 1)).ToQueryString();
+        sql.Should().Contain("DataPagamento").And.Contain("ConvenioCodigo").And.Contain("DocumentoReferencia");
+        sql.Should().NotContain("DetalheImposto").And.NotContain("Observacoes");
+    }
+
+    [Fact]
     public void Ocupacao_traduz_duracao_e_filtro_no_Postgres()
     {
         using var db = Postgres();

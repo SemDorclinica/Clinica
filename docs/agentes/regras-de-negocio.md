@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (204 tópicos, na ordem do arquivo)
+## Índice (205 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -213,6 +213,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
 - A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
 - GUIAS A RECEBER — a fila da Recepção, o selo "Deve N guias" e a baixa por quem tem a permissão
+- PROVISÃO POR OPERADORA — o a receber dos convênios, a perda esperada e o depósito sem guia
 - EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 ---
@@ -5267,3 +5268,29 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   não projeta a coluna de texto). Quem vê é quem tem `VerAuditoria` — o enum `Permissao` está CHEIO
   (bits até `1 << 30`), então não coube bit próprio; restringir à direção é ajuste na tela de Acessos.
   O número que importa é a repetição por pessoa e por semana, e o aviso no topo da aba diz isso.
+
+- **PROVISÃO POR OPERADORA — o a receber dos convênios, a perda esperada e o depósito sem guia**
+  (dez/2026, decisão da direção: a receita de convênio nasce no ATENDIMENTO, a preço de tabela;
+  `ProvisaoPorOperadoraService`, `LeituraDaProvisao`, aba "A receber das operadoras" em Produção,
+  testes em `ProvisaoPorOperadoraTests`). A receber = produzido − perda esperada − o que entrou.
+  ⚠️ **O produzido é o MESMO do Demonstrativo do mês** (mesmas sessões, `PrecoConvenioService.Escolher`):
+  duas contas de "produzido" é uma tela desmentir a outra. Guia sem preço fica FORA e é contada.
+  ⚠️ **A perda esperada é cadastro da gestora, por operadora** (`ParametrosService.
+  PerdaEsperadaPorConvenioAsync`, JSON por código). Operadora AUSENTE é "não cadastrada", nunca 0%: a
+  conta usa zero e a tela avisa quantas estão assim. O sistema não inventa percentual.
+  ⚠️ **O depósito é uma ENTRADA REALIZADA DO CAIXA** (`FormaPagamento.Convenio`, com operadora e SEM
+  guia), criada pelo `FinanceiroService.LancarAsync` de sempre — sem tabela nova, aparece no Caixa e no
+  extrato, e cancela-se pelo cancelamento de lançamento (com motivo; nada se apaga). "O que entrou" soma
+  esses depósitos E as receitas de guia da Conciliação: uma verdade só. Lançar o MESMO dinheiro pelas
+  duas portas conta duas vezes — o formulário avisa, o sistema não tem como saber.
+  ⚠️ **O depósito abate a competência MAIS ANTIGA em aberto** da operadora. A clínica não sabe de qual
+  guia veio o dinheiro; pedir a competência no formulário seria afirmar o que ninguém conferiu. O que
+  passa do esperado aparece como "a mais" (perda menor que a cadastrada, preço defasado ou produção de
+  antes do início) — nunca some.
+  ⚠️ **A conta tem um MÊS DE INÍCIO** (`InicioDaProvisaoAsync`; sem cadastro, seis meses atrás): o que
+  veio antes não entra dos dois lados. Mudar o início muda todos os números — é ajuste da gestora, não filtro.
+  ⚠️ A idade do a receber conta do FIM do mês da competência; o mês corrente não venceu e fica fora das
+  faixas de atraso. Entrada de "convênio" que não fatura guia (particular, a definir) não é operadora.
+  ⚠️ **Razor**: variável de `for` usada dentro do conteúdo de um componente (`<Selo>@x[i]</Selo>`) é lida
+  DEPOIS do laço — copie para uma local (`var faixa = i;`). A primeira versão da aba caía no
+  `ErrorBoundary` ao abrir; quem pegou foi a foto da prévia.

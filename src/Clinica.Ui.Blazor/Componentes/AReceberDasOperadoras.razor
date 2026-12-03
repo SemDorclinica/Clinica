@@ -1,0 +1,277 @@
+@*
+  A RECEBER DAS OPERADORAS (dez/2026, decisão da direção) — o conteúdo da aba de mesmo nome em
+  Produção. Quanto cada operadora ainda deve e há quanto tempo: o produzido a preço de tabela, menos
+  a perda esperada que a gestora cadastra, menos o que entrou no caixa.
+
+  A conta e as frases são do ProvisaoPorOperadoraService / LeituraDaProvisao, com teste; aqui só se
+  desenha. O depósito é uma entrada do CAIXA (FinanceiroService), e cancelar é o cancelamento de
+  lançamento de sempre: nada se apaga, sai dos totais com motivo.
+
+  Barreiras: ver pede VerFinanceiro (é o menu da tela); lançar depósito, mudar a perda esperada e
+  cancelar pedem EditarFinanceiro — botão desabilitado com a razão, e o Exigir no clique.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
+@inject Notificacoes Notificacoes
+@implements IDisposable
+@using Clinica.Domain.Regras
+
+@if (_naoVerificado)
+{
+    <section class="cartao">
+        <FalhaDeLeitura Titulo="Não foi possível montar o a receber das operadoras"
+                        Detalhe="@($"Os números não estão zerados — eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+    </section>
+}
+else if (_p is null)
+{
+    <section class="kpis">
+        @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+    </section>
+    <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+}
+else
+{
+    var t = _p.Total;
+    <div class="prov-acoes">
+        <span class="secundario">@LeituraDaProvisao.Desde(_p.Inicio)</span>
+        <span class="prov-botoes">
+            <button type="button" class="botao" disabled="@(!PodeEditar)" title="@RazaoDoBloqueio" @onclick="AbrirAjustes"><Icone Nome="ajustes" />Perda esperada e início</button>
+            <button type="button" class="botao primario" disabled="@(!PodeEditar)" title="@RazaoDoBloqueio" @onclick="AbrirDeposito"><Icone Nome="mais" />Lançar depósito</button>
+        </span>
+    </div>
+
+    <section class="kpis" aria-label="Resumo do a receber">
+        <Kpi Rotulo="A receber" Valor="@Formato.Dinheiro(t.AReceber)" Icone="relogio" Tom="@(t.AReceber > 0 ? "aviso" : "neutro")"
+             Nota="Esperado ainda não coberto pelo que entrou" />
+        <Kpi Rotulo="Com mais de 90 dias" Valor="@Formato.Dinheiro(t.Faixas[4])" Icone="alerta" Tom="@(t.Faixas[4] > 0 ? "perigo" : "neutro")"
+             Nota="Competências encerradas há mais de 90 dias" />
+        <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(t.Recebido)" Icone="entrada" Tom="sucesso"
+             Nota="Depósitos e receitas de guia no caixa" />
+        <Kpi Rotulo="Produzido" Valor="@Formato.Dinheiro(t.Produzido)" Icone="documento"
+             Nota="@($"A preço de tabela · perda esperada {Formato.Dinheiro(t.PerdaEsperada)}")" />
+    </section>
+
+    @if (LeituraDaProvisao.AvisoSemPerda(_p.SemPerdaCadastrada) is { } semPerda) { <Aviso Tom="atencao" Texto="@semPerda" /> }
+    @if (LeituraDaProvisao.AvisoSemPreco(t.GuiasSemPreco) is { } semPreco) { <Aviso Tom="atencao" Texto="@semPreco" /> }
+    @if (t.Excedente > 0) { <Aviso Tom="info" Texto="@LeituraDaProvisao.NotaDoExcedente(t.Excedente)" /> }
+
+    @if (_p.Vazia)
+    {
+        <section class="cartao">
+            <EstadoVazio Icone="documento" Titulo="Nada a receber de operadora"
+                         Descricao="Não há sessão de convênio lançada nem depósito de operadora desde o início da conta." />
+        </section>
+    }
+    else
+    {
+        <section class="cartao lista-cartao">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Por operadora</h2>
+                    <p>O depósito abate a competência mais antiga em aberto. Clique numa operadora para ver mês a mês.</p>
+                </div>
+            </div>
+            <div class="tabela-rolagem">
+                <table class="lista prov-tabela">
+                    <thead>
+                        <tr>
+                            <th>Operadora</th>
+                            <th class="direita">Produzido</th>
+                            <th class="direita">Perda esperada</th>
+                            <th class="direita">Recebido</th>
+                            <th class="direita">A receber</th>
+                            @for (var i = 1; i < LeituraDaProvisao.Faixas.Count; i++) { <th class="direita">@LeituraDaProvisao.Faixas[i]</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in _p.Linhas)
+                        {
+                            var linha = l;
+                            var aberta = _aberta == l.Codigo;
+                            <tr @key="l.Codigo" class="prov-linha">
+                                <td>
+                                    <button type="button" class="prov-abrir" aria-expanded="@(aberta ? "true" : "false")" disabled="@(l.Competencias.Count == 0)"
+                                            @onclick="() => _aberta = aberta ? null : linha.Codigo">
+                                        <Icone Nome="@(aberta ? "abaixo" : "direita")" /><span class="principal">@l.Operadora</span>
+                                    </button>
+                                    @if (l.GuiasSemPreco > 0) {<Selo Tom="aviso">@l.GuiasSemPreco sem preço</Selo>}
+                                    @if (l.Excedente > 0) {<Selo Tom="info" Dica="@LeituraDaProvisao.NotaDoExcedente(l.Excedente)">@Formato.Dinheiro(l.Excedente) a mais</Selo>}
+                                </td>
+                                <td class="direita numero">@Formato.Dinheiro(l.Produzido)</td>
+                                <td class="direita numero">
+                                    @if (l.PerdaPercentual is null && l.Produzido > 0) { <Selo Tom="aviso">não cadastrada</Selo> }
+                                    else { <span>@Formato.Dinheiro(l.PerdaEsperada)</span><span class="secundario">@LeituraDaProvisao.Perda(l.PerdaPercentual)</span> }
+                                </td>
+                                <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
+                                <td class="direita numero"><strong>@Formato.Dinheiro(l.AReceber)</strong></td>
+                                @* A cópia da variável do laço é obrigatória: o conteúdo do Selo é desenhado DEPOIS do laço, quando o índice já passou do fim. *@
+                                @for (var i = 1; i < l.Faixas.Count; i++)
+                                {
+                                    var faixa = i;
+                                    var valor = l.Faixas[faixa];
+                                    <td class="direita numero">@if (valor > 0) {<Selo Tom="@LeituraDaProvisao.TomDaFaixa(faixa)">@Formato.Dinheiro(valor)</Selo>} else {<span class="secundario">—</span>}</td>
+                                }
+                            </tr>
+                            @if (aberta)
+                            {
+                                @foreach (var c in l.Competencias)
+                                {
+                                    <tr @key="@($"{l.Codigo}-{c.Mes:yyyyMM}")" class="prov-mes">
+                                        <td><span class="secundario">@LeituraDaProvisao.Mes(c.Mes)</span>@if (c.GuiasSemPreco > 0) {<Selo Tom="aviso">@c.GuiasSemPreco sem preço</Selo>}</td>
+                                        <td class="direita numero">@Formato.Dinheiro(c.Produzido)</td>
+                                        <td class="direita numero">@Formato.Dinheiro(c.Produzido - c.Esperado)</td>
+                                        <td class="direita numero">@Formato.Dinheiro(c.Recebido)</td>
+                                        <td class="direita numero">@Formato.Dinheiro(c.AReceber)</td>
+                                        <td colspan="@(LeituraDaProvisao.Faixas.Count - 1)" class="direita"><span class="prov-situacao">@(c.AReceber > 0 ? LeituraDaProvisao.Faixas[LeituraDaProvisao.FaixaDe(c.Mes, _p.Hoje)] : "quitada")</span></td>
+                                    </tr>
+                                }
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total</td>
+                            <td class="direita numero">@Formato.Dinheiro(t.Produzido)</td>
+                            <td class="direita numero">@Formato.Dinheiro(t.PerdaEsperada)</td>
+                            <td class="direita numero">@Formato.Dinheiro(t.Recebido)</td>
+                            <td class="direita numero">@Formato.Dinheiro(t.AReceber)</td>
+                            @for (var i = 1; i < t.Faixas.Count; i++) { <td class="direita numero">@Formato.Dinheiro(t.Faixas[i])</td> }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="rodape-lista">A coluna "A receber" inclui o mês corrente (@Formato.Dinheiro(t.Faixas[0])), que ainda não venceu.</div>
+        </section>
+
+        <section class="cartao lista-cartao">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>O que entrou</h2>
+                    <p>Entradas de convênio realizadas no caixa desde o início da conta: os depósitos lançados aqui e as receitas de guia da Conciliação.</p>
+                </div>
+            </div>
+            @if (_p.Entradas.Count == 0)
+            {
+                <EstadoVazio Icone="entrada" Titulo="Nenhum depósito lançado" Descricao="Quando a operadora pagar, lance o depósito: ele abate a competência mais antiga em aberto." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Recebido em</th><th>Operadora</th><th>Origem</th><th>Referência</th><th>Lançado por</th><th class="direita">Valor</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var e in _p.Entradas)
+                            {
+                                var entrada = e;
+                                <tr @key="e.Id">
+                                    <td class="nao-quebra">@Formato.Data(e.Recebido)</td>
+                                    <td><span class="principal">@CatalogoConvenios.Nome(e.ConvenioCodigo, e.Convenio ?? default)</span></td>
+                                    <td>@LeituraDaProvisao.OrigemDaEntrada(e)</td>
+                                    <td>@(e.Referencia ?? "—")</td>
+                                    <td>@(e.CriadoPor ?? "—")</td>
+                                    <td class="direita numero">@Formato.Dinheiro(e.Valor)</td>
+                                    <td class="direita">
+                                        @if (e.CodigoFaturamentoId is null)
+                                        {
+                                            <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeEditar)" title="@(PodeEditar ? "Cancelar este depósito (fica no histórico, com o motivo)" : RazaoDoBloqueio)"
+                                                    @onclick="() => CancelarAsync(entrada)">Cancelar</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+}
+
+@if (_deposito)
+{
+    <DepositoDeOperadoraForm AoFechar="() => _deposito = false" AoConcluir="ConcluirAsync" />
+}
+@if (_ajustes)
+{
+    <AjustesDaProvisaoForm AoFechar="() => _ajustes = false" AoConcluir="ConcluirAsync" />
+}
+
+@code {
+    private ProvisaoPorOperadora? _p;
+    private bool _naoVerificado, _deposito, _ajustes;
+    private string? _erro, _aberta;
+    private int _geracao;
+    private bool _descartado;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private static string? RazaoDoBloqueio => PodeEditar ? null : "Seu acesso permite ver. Lançar e ajustar pede a permissão de editar o financeiro.";
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    /// <summary>Relê em silêncio: quem chama é a tela de Produção ao voltar à aba.</summary>
+    public Task RecarregarAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        _naoVerificado = false;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var p = await escopo.ServiceProvider.GetRequiredService<ProvisaoPorOperadoraService>()
+                .GerarAsync(DateOnly.FromDateTime(DateTime.Today));
+            if (geracao != _geracao || _descartado) return;
+            _p = p;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — a receber das operadoras não pôde ser carregado", ex);
+            _naoVerificado = true;
+            _erro = ex.Message;
+            _p = null;
+        }
+    }
+
+    private bool Exigir(string acao)
+    {
+        if (PodeEditar) return true;
+        Notificacoes.Erro($"Seu acesso não permite {acao}. Fale com a direção da clínica.");
+        return false;
+    }
+
+    private void AbrirDeposito() { if (Exigir("lançar depósito de operadora")) _deposito = true; }
+    private void AbrirAjustes() { if (Exigir("mudar a perda esperada")) _ajustes = true; }
+
+    private async Task ConcluirAsync()
+    {
+        _deposito = _ajustes = false;
+        await CarregarAsync();
+    }
+
+    /// <summary>Cancela — nunca apaga: o depósito sai da conta e fica no histórico do caixa com o motivo.</summary>
+    private async Task CancelarAsync(EntradaDeConvenio e)
+    {
+        if (!Exigir("cancelar depósito")) return;
+        try
+        {
+            var motivo = await Dialogos.PerguntarTextoAsync("Cancelar depósito",
+                $"Por que o depósito de {Formato.Dinheiro(e.Valor)} de {Formato.Data(e.Recebido)} está sendo cancelado? Ele sai da conta e continua no histórico do caixa.");
+            if (string.IsNullOrWhiteSpace(motivo)) return;
+            using (var escopo = Escopos.CreateScope())
+                await escopo.ServiceProvider.GetRequiredService<FinanceiroService>()
+                    .CancelarAsync(e.Id, motivo, operador: SessaoUsuario.Atual.Operador);
+            Notificacoes.Sucesso("Depósito cancelado.");
+            await CarregarAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — depósito de operadora não pôde ser cancelado", ex);
+            Notificacoes.Erro($"Não foi possível cancelar: {ex.Message}");
+        }
+    }
+
+    public void Dispose() => _descartado = true;
+}
