@@ -9,7 +9,6 @@ continua no `CLAUDE.md`.
 ## Índice (199 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
-- EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 - Faturamento ≠ recebíveis
 - A SUÍTE PASSOU A RODAR CONTRA UM POSTGRES DE VERDADE — e a primeira rodada achou TRÊS
@@ -209,6 +208,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - INFERTILIDADE: A GUIA INTERNA DO HORÁRIO — classificação, nunca regra de guia
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
+- EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 ---
 
