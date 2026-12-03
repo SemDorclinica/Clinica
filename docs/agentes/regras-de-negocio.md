@@ -1113,6 +1113,16 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   tudo**; e o fechamento do período **não tem segunda via** — não é gravado, é conferência
   montada na hora, então a lista devolve vazio para ele de propósito. O rótulo segue o
   **mockup**, não o enum ("Receituário", não "Receita").
+- **Demonstrativo do mês** (`DemonstrativoDoMesService`, dez/2026, aba da tela Produção): a
+  direção decidiu que a receita NASCE NO ATENDIMENTO, a preço de tabela — o contrário do
+  "produção sem valor é contada, nunca somada" que valia até aqui, e por isso a tela diz por
+  extenso que produzido não é recebido. A PRODUÇÃO vem dos atendimentos (sessão lançada por
+  fora da agenda conta) e a PERDA vem da agenda; os dois blocos nunca se somam. Guia sem
+  preço fica FORA e é contada; o valor de cancelado/falta/sem desfecho é ESTIMATIVA (média das
+  sessões do mesmo convênio e procedimento no mês; sem sessão comparável, só a contagem); o
+  particular não tem valor de tabela. A regra foi conferida contra novembro/2026 em produção
+  (R$ 110.450,93 produzidos, R$ 63.417,99 sem guia, 25 guias sem preço). A escolha do preço
+  mora em `PrecoConvenioService.Escolher` (lista já lida) — não escreva uma segunda.
 - **Repasse** (`RepasseService`, parcela 4): quem atendeu vem do **agendamento**
   (`Agendamento.ProfissionalId` + `AtendimentoId`), porque `Atendimento` é do faturamento
   e não guarda profissional. O percentual incide sobre a **receita que entrou**

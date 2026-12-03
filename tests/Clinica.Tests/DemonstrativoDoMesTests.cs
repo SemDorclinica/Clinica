@@ -39,7 +39,7 @@ public class DemonstrativoDoMesTests
             guias.Select(g => new GuiaDoDemonstrativo(g.Tipo, null, g.Status)).ToList());
 
     private static HorarioDoDemonstrativo Horario(string convenio, StatusAgendamento status, int dia = 10,
-        ModalidadeAtendimento modalidade = ModalidadeAtendimento.Acupuntura, bool particular = false)
+        ModalidadeAtendimento modalidade = ModalidadeAtendimento.AcupunturaSimples, bool particular = false)
         => new(new DateTime(2026, 11, dia, 9, 0, 0), status, modalidade, null, particular,
             Enum.Parse<Convenio>(convenio), convenio);
 
@@ -52,9 +52,9 @@ public class DemonstrativoDoMesTests
     {
         var d = Montar([],
         [
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false,
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false,
                 (TipoCodigo.Consulta, StatusCodigo.Baixado), (TipoCodigo.Acupuntura, StatusCodigo.Aberto)),
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
         ]);
 
         var petro = d.Linhas.Single();
@@ -71,7 +71,7 @@ public class DemonstrativoDoMesTests
     {
         var d = Montar([],
         [
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false,
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false,
                 (TipoCodigo.Acupuntura, StatusCodigo.NaoAplicavel), (TipoCodigo.Consulta, StatusCodigo.NaoConformidade)),
         ]);
 
@@ -86,7 +86,7 @@ public class DemonstrativoDoMesTests
         var d = Montar([],
         [
             // A Amil não tem preço de consulta na tabela.
-            Sessao(Amil, ModalidadeAtendimento.Acupuntura, false,
+            Sessao(Amil, ModalidadeAtendimento.AcupunturaSimples, false,
                 (TipoCodigo.Acupuntura, StatusCodigo.Aberto), (TipoCodigo.Consulta, StatusCodigo.Aberto)),
         ]);
 
@@ -97,7 +97,7 @@ public class DemonstrativoDoMesTests
     [Fact]
     public void Sessao_particular_nao_ganha_valor_de_tabela_e_mostra_o_que_entrou()
     {
-        var particular = Sessao(Petro, ModalidadeAtendimento.Acupuntura, true, (TipoCodigo.Acupuntura, StatusCodigo.Aberto));
+        var particular = Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, true, (TipoCodigo.Acupuntura, StatusCodigo.Aberto));
         var d = Montar([], [particular], new Dictionary<int, decimal> { [particular.AtendimentoId] = 250m });
 
         var linha = d.Linhas.Single();
@@ -136,14 +136,14 @@ public class DemonstrativoDoMesTests
     {
         var d = Montar(
         [
-            Horario(Petro, StatusAgendamento.Cancelado, modalidade: ModalidadeAtendimento.Acupuntura),
-            Horario(Petro, StatusAgendamento.Faltou, modalidade: ModalidadeAtendimento.Acupuntura),
+            Horario(Petro, StatusAgendamento.Cancelado, modalidade: ModalidadeAtendimento.AcupunturaSimples),
+            Horario(Petro, StatusAgendamento.Faltou, modalidade: ModalidadeAtendimento.AcupunturaSimples),
             // Não há sessão de consulta da Petrobras no mês: cai na média do convênio.
             Horario(Petro, StatusAgendamento.Agendado, dia: 25, modalidade: ModalidadeAtendimento.Consulta),
         ],
         [
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false,
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false,
                 (TipoCodigo.Acupuntura, StatusCodigo.Aberto), (TipoCodigo.Consulta, StatusCodigo.Aberto)),
         ]);
 
@@ -161,7 +161,7 @@ public class DemonstrativoDoMesTests
             Horario(Amil, StatusAgendamento.Cancelado),
             Horario(Petro, StatusAgendamento.Faltou, particular: true),
         ],
-        [Sessao(Petro, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado))]);
+        [Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado))]);
 
         d.Total.Perdidos.Should().Be(2);
         d.Total.PerdaEstimada.Should().Be(0m);
@@ -174,9 +174,9 @@ public class DemonstrativoDoMesTests
     {
         var d = Montar([Horario(Amil, StatusAgendamento.Cancelado)],
         [
-            Sessao(Amil, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Aberto)),
+            Sessao(Amil, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Aberto)),
             // Incompleta: a consulta da Amil não tem preço. Vale 80 no produzido, mas fica fora da média.
-            Sessao(Amil, ModalidadeAtendimento.Acupuntura, false,
+            Sessao(Amil, ModalidadeAtendimento.AcupunturaSimples, false,
                 (TipoCodigo.Acupuntura, StatusCodigo.Aberto), (TipoCodigo.Consulta, StatusCodigo.Aberto)),
         ]);
 
@@ -187,12 +187,12 @@ public class DemonstrativoDoMesTests
     [Fact]
     public void Linhas_saem_pela_maior_producao_com_o_particular_por_ultimo_e_o_total_soma_tudo()
     {
-        var particular = Sessao(Petro, ModalidadeAtendimento.Acupuntura, true);
+        var particular = Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, true);
         var d = Montar([],
         [
             particular,
-            Sessao(Amil, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Aberto)),
-            Sessao(Petro, ModalidadeAtendimento.Acupuntura, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
+            Sessao(Amil, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Aberto)),
+            Sessao(Petro, ModalidadeAtendimento.AcupunturaSimples, false, (TipoCodigo.Acupuntura, StatusCodigo.Baixado)),
         ], new Dictionary<int, decimal> { [particular.AtendimentoId] = 200m });
 
         d.Linhas.Select(l => l.Produzido).Should().Equal(100m, 80m, 0m);
@@ -245,7 +245,7 @@ public class DemonstrativoDoMesTests
         {
             var a = new Atendimento
             {
-                PacienteId = paciente.Id, Data = data, Modalidade = ModalidadeAtendimento.Acupuntura, EstornadoEm = estornadoEm,
+                PacienteId = paciente.Id, Data = data, Modalidade = ModalidadeAtendimento.AcupunturaSimples, EstornadoEm = estornadoEm,
                 Codigos = { new CodigoFaturamento { Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, DataPrevistaFaturamento = data, Status = guia } }
             };
             db.Add(a);
@@ -260,7 +260,7 @@ public class DemonstrativoDoMesTests
 
         void Horario(DateTime quando, StatusAgendamento status) => db.Add(new Agendamento
         {
-            PacienteId = paciente.Id, DataHora = quando, ModalidadePrevista = ModalidadeAtendimento.Acupuntura, Status = status
+            PacienteId = paciente.Id, DataHora = quando, ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples, Status = status
         });
         Horario(new DateTime(2026, 11, 5, 9, 0, 0), StatusAgendamento.Realizado);
         Horario(new DateTime(2026, 11, 12, 9, 0, 0), StatusAgendamento.Cancelado);

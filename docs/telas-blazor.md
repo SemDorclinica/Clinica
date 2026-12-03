@@ -134,6 +134,10 @@ node tools/PreviaBlazor/foto.js http://127.0.0.1:5199/tela/Caixa /tmp/caixa-1024
 node tools/PreviaBlazor/foto.js http://127.0.0.1:5199/tela/Caixa /tmp/novo.png 1366 900 "texto=Novo lançamento"
 ```
 
+⚠️ `texto=` procura um BOTÃO pelo papel: aba (`role="tab"`) não é achada por ele e a foto
+estoura o tempo. Clique a aba por seletor — `".abas button:nth-child(2)"` (dez/2026, a aba
+do Demonstrativo na Produção).
+
 O `foto.js` imprime os erros do console: tela bonita com erro no console não está pronta.
 
 **Fotografe com o relógio fixo** quando a semente usa horários relativos (a do WhatsApp usa):
