@@ -3624,6 +3624,33 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .OrderBy(l => l.Id)
             .ToListAsync(ct);
 
+    /// <summary>A consulta de <see cref="HorariosDoDemonstrativoAsync"/>, exposta para a rede de tradução do Npgsql.</summary>
+    internal IQueryable<Clinica.Application.Servicos.HorarioDoDemonstrativo> ConsultaHorariosDoDemonstrativo(DateTime inicio, DateTime fimExclusivo)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(a => a.DataHora >= inicio && a.DataHora < fimExclusivo)
+            .Select(a => new Clinica.Application.Servicos.HorarioDoDemonstrativo(
+                a.DataHora, a.Status, a.ModalidadePrevista, a.ModalidadeCodigo, a.Particular,
+                a.Paciente!.Convenio, a.Paciente.ConvenioCodigo));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.HorarioDoDemonstrativo>> HorariosDoDemonstrativoAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default)
+        => await ConsultaHorariosDoDemonstrativo(inicio, fimExclusivo).ToListAsync(ct);
+
+    /// <summary>A consulta de <see cref="SessoesDoDemonstrativoAsync"/>, exposta para a rede de tradução do Npgsql.</summary>
+    internal IQueryable<Clinica.Application.Servicos.SessaoDoDemonstrativo> ConsultaSessoesDoDemonstrativo(DateOnly inicio, DateOnly fim)
+        => _db.Atendimentos.AsNoTracking()
+            // A COLUNA, não a propriedade derivada `Estornado` (o EF recusaria em runtime).
+            .Where(a => a.Data >= inicio && a.Data <= fim && a.EstornadoEm == null)
+            .OrderBy(a => a.Id)
+            .Select(a => new Clinica.Application.Servicos.SessaoDoDemonstrativo(
+                a.Id, a.Data, a.Modalidade, a.ModalidadeCodigo, a.Particular, a.EspecialidadeConsulta,
+                a.Paciente!.Convenio, a.Paciente.ConvenioCodigo,
+                a.Codigos.Select(c => new Clinica.Application.Servicos.GuiaDoDemonstrativo(c.Tipo, c.Especialidade, c.Status)).ToList()));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.SessaoDoDemonstrativo>> SessoesDoDemonstrativoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSessoesDoDemonstrativo(inicio, fim).ToListAsync(ct);
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
     {

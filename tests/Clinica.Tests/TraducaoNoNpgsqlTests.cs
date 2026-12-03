@@ -170,6 +170,19 @@ public class TraducaoNoNpgsqlTests
         sql.Should().NotContain("FotoMiniatura");
     }
     [Fact]
+    public void Demonstrativo_do_mes_traduz_horarios_e_sessoes_sem_trazer_a_ficha()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var horarios = repo.ConsultaHorariosDoDemonstrativo(new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)).ToQueryString();
+        horarios.Should().Contain("ConvenioCodigo").And.Contain("ModalidadePrevista");
+        horarios.Should().NotContain("FotoMiniatura").And.NotContain("\"Nome\"");
+
+        var sessoes = repo.ConsultaSessoesDoDemonstrativo(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)).ToQueryString();
+        sessoes.Should().Contain("EstornadoEm").And.Contain("Codigos").And.Contain("ConvenioCodigo");
+        sessoes.Should().NotContain("FotoMiniatura").And.NotContain("Observacoes");
+    }
+    [Fact]
     public void Ocupacao_traduz_duracao_e_filtro_no_Postgres()
     {
         using var db = Postgres();

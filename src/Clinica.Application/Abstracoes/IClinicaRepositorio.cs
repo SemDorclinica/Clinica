@@ -1557,6 +1557,21 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<LancamentoFinanceiro>> EntradasDoHorarioAsync(
         int agendamentoId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Os horários de [inicio, fimExclusivo) para o DEMONSTRATIVO DO MÊS (dez/2026): situação,
+    /// procedimento, a marca de particular e o convênio da ficha — nada mais. Sem rastreio e sem
+    /// a ficha (nem nome): a leitura cobre o mês inteiro da clínica.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.HorarioDoDemonstrativo>> HorariosDoDemonstrativoAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default);
+
+    /// <summary>
+    /// As sessões LANÇADAS (não estornadas) com data em [inicio, fim], cada uma com as guias
+    /// reduzidas a tipo, especialidade e situação, e o convênio da ficha. Para o demonstrativo do mês.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.SessaoDoDemonstrativo>> SessoesDoDemonstrativoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
 

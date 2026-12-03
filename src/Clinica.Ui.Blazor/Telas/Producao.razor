@@ -6,23 +6,169 @@
   faturamento e a matéria-prima do repasse. Só CONTAGENS — faturamento não é recebível, e
   nenhum número daqui vira dinheiro (RelatorioService.ComparativoMensalAsync).
 
+  Aba "Demonstrativo do mês" (dez/2026, decisão da direção): do agendado ao recebido, por
+  convênio — o que a agenda perdeu, quanto se PRODUZIU a preço de tabela, quanto disso tem
+  guia baixada e quanto entrou no caixa. É a mesma pergunta desta tela ("o que o período
+  produziu?"), agora também em dinheiro; por isso é aba daqui e não tela nova. A conta e as
+  frases são do DemonstrativoDoMesService / LeituraDoDemonstrativo, com teste.
+
   O gráfico empilha efetivados, pendentes e não conformidades para a barra somar o total
   da tabela; o eixo ANCORA NO ZERO (a regra do gráfico da casa).
 *@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina @(Carregando && _meses.Count > 0 ? "carregando" : null)">
+<div class="pagina @((_aba == 1 ? _demoCarregando && _demo is not null : Carregando && _meses.Count > 0) ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Produção" Titulo="Produção"
-                     Subtitulo="Códigos efetivados e pendentes por mês. Só contagens: faturamento não é recebível, e nenhum número daqui é dinheiro.">
-        <div class="segmentado" role="group" aria-label="Período">
-            @foreach (var j in Janelas)
-            {
-                var esta = j;
-                <button type="button" aria-pressed="@(esta == _janela ? "true" : "false")" @onclick="() => TrocarJanelaAsync(esta)">Últimos @esta meses</button>
-            }
-        </div>
+                     Subtitulo="@(_aba == 0 ? "Códigos efetivados e pendentes por mês. Só contagens: nenhum número desta aba é dinheiro." : LeituraDoDemonstrativo.Subtitulo)">
+        @if (_aba == 0)
+        {
+            <div class="segmentado" role="group" aria-label="Período">
+                @foreach (var j in Janelas)
+                {
+                    var esta = j;
+                    <button type="button" aria-pressed="@(esta == _janela ? "true" : "false")" @onclick="() => TrocarJanelaAsync(esta)">Últimos @esta meses</button>
+                }
+            </div>
+        }
+        else
+        {
+            <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        }
     </CabecalhoPagina>
+
+    <div class="abas" role="tablist">
+        <button type="button" role="tab" aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => AbrirAbaAsync(0)">Códigos por mês</button>
+        <button type="button" role="tab" aria-selected="@(_aba == 1 ? "true" : "false")" @onclick="() => AbrirAbaAsync(1)">Demonstrativo do mês</button>
+    </div>
+
+    @if (_aba == 1)
+    {
+        @if (_demoNaoVerificado)
+        {
+            <section class="cartao">
+                <FalhaDeLeitura Titulo="Não foi possível montar o demonstrativo"
+                                Detalhe="@($"Os números não estão zerados — eles não puderam ser lidos. {_demoErro}")" AoTentarDeNovo="CarregarDemonstrativoAsync" />
+            </section>
+        }
+        else if (_demo is null)
+        {
+            <section class="kpis">
+                @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+            </section>
+            <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+        }
+        else if (_demo.Vazio)
+        {
+            <section class="cartao">
+                <EstadoVazio Icone="documento" Titulo="@($"Nada em {Formato.Mes(_demo.Mes)}")"
+                             Descricao="Não há horário marcado nem sessão lançada neste mês." />
+            </section>
+        }
+        else
+        {
+            var t = _demo.Total;
+            <section class="kpis" aria-label="Resumo do mês">
+                <Kpi Rotulo="Produzido" Valor="@Formato.Dinheiro(t.Produzido)" Icone="documento"
+                     Nota="@LeituraDoDemonstrativo.NotaDoProduzido(t)" />
+                <Kpi Rotulo="Com guia baixada" Valor="@Formato.Dinheiro(t.ComGuia)" Icone="check" Tom="sucesso"
+                     Nota="@LeituraDoDemonstrativo.ParteDoProduzido(t.ComGuia, t.Produzido)" />
+                <Kpi Rotulo="Sem guia" Valor="@Formato.Dinheiro(t.SemGuia)" Icone="relogio" Tom="@(t.SemGuia > 0 ? "aviso" : "neutro")"
+                     Nota="@LeituraDoDemonstrativo.ParteDoProduzido(t.SemGuia, t.Produzido)" />
+                <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(t.Recebido)" Icone="entrada" Tom="neutro"
+                     Nota="Entradas no caixa ligadas a estas sessões" />
+            </section>
+
+            <section class="cartao lista-cartao">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Agenda do mês</h2>
+                        <p>O que foi marcado e o que aconteceu com cada horário. Os valores são estimativa: a média do que as sessões do mesmo convênio e procedimento valeram no mês.</p>
+                    </div>
+                </div>
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr><th>Situação do horário</th><th class="direita">Horários</th><th class="direita">Valor estimado</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><span class="principal">Aconteceram</span></td><td class="direita numero">@Numero(t.Aconteceram)</td><td class="direita numero secundario">ver Produzido</td></tr>
+                            <tr>
+                                <td><span class="principal">Cancelados e faltas</span><span class="secundario">@LeituraDoDemonstrativo.DetalheDosPerdidos(t)</span></td>
+                                <td class="direita numero">@Numero(t.Perdidos)</td>
+                                <td class="direita numero">@LeituraDoDemonstrativo.Estimativa(t.PerdaEstimada, t.Perdidos)</td>
+                            </tr>
+                            <tr>
+                                <td><span class="principal">Sem desfecho</span>@if (t.SemDesfecho > 0) {<Selo Tom="aviso">a resolver</Selo>}<span class="secundario">já passaram e continuam "Agendado"</span></td>
+                                <td class="direita numero">@Numero(t.SemDesfecho)</td>
+                                <td class="direita numero">@LeituraDoDemonstrativo.Estimativa(t.SemDesfechoEstimado, t.SemDesfecho)</td>
+                            </tr>
+                            <tr><td><span class="principal">Ainda por acontecer</span></td><td class="direita numero">@Numero(t.PorAcontecer)</td><td class="direita numero">@LeituraDoDemonstrativo.Estimativa(t.PrevistoEstimado, t.PorAcontecer)</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr><td>Marcados no mês</td><td class="direita numero">@Numero(t.Marcados)</td><td></td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+                @if (LeituraDoDemonstrativo.AvisoSemBase(t) is { } semBase)
+                {
+                    <div class="rodape-lista">@semBase</div>
+                }
+            </section>
+
+            <section class="cartao lista-cartao">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Por convênio</h2>
+                        <p>Sessões lançadas no mês. Guia dispensada ou justificada como não conformidade não entra no produzido.</p>
+                    </div>
+                </div>
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr>
+                                <th>Convênio</th>
+                                <th class="direita">Sessões</th>
+                                <th class="direita">Produzido</th>
+                                <th class="direita">Com guia</th>
+                                <th class="direita">Sem guia</th>
+                                <th class="direita">Recebido</th>
+                                <th class="direita">Cancelados e faltas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _demo.Linhas)
+                            {
+                                <tr @key="l.Grupo">
+                                    <td><span class="principal">@l.Grupo</span>@if (l.GuiasSemPreco > 0) {<Selo Tom="aviso">@l.GuiasSemPreco sem preço</Selo>}</td>
+                                    <td class="direita numero">@Numero(l.Sessoes)</td>
+                                    <td class="direita numero">@LeituraDoDemonstrativo.Tabela(l, l.Produzido)</td>
+                                    <td class="direita numero">@LeituraDoDemonstrativo.Tabela(l, l.ComGuia)</td>
+                                    <td class="direita numero">@LeituraDoDemonstrativo.Tabela(l, l.SemGuia)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
+                                    <td class="direita numero nao-quebra">@LeituraDoDemonstrativo.Perdidos(l)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td>Total</td>
+                                <td class="direita numero">@Numero(t.Sessoes)</td>
+                                <td class="direita numero">@Formato.Dinheiro(t.Produzido)</td>
+                                <td class="direita numero">@Formato.Dinheiro(t.ComGuia)</td>
+                                <td class="direita numero">@Formato.Dinheiro(t.SemGuia)</td>
+                                <td class="direita numero">@Formato.Dinheiro(t.Recebido)</td>
+                                <td class="direita numero nao-quebra">@LeituraDoDemonstrativo.Perdidos(t)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="rodape-lista">Produzido é a tabela de preços do convênio aplicada às guias de cada sessão — o que a operadora paga de fato só aparece em Recebido. Sessão particular não tem valor de tabela: vale o que entrou no caixa.</div>
+            </section>
+        }
+    }
+    else
+    {
 
     @if (_naoVerificado)
     {
@@ -153,6 +299,7 @@
             </section>
         }
     }
+    }
 </div>
 
 @code {
@@ -173,9 +320,61 @@
     private int? _ativo;
     private int _geracao;
 
+    // ---- Aba "Demonstrativo do mês" ----
+    private int _aba;
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DemonstrativoDoMes? _demo;
+    private bool _demoNaoVerificado;
+    private string? _demoErro;
+    private int _geracaoDemo;
+    private bool _demoCarregando;
+
     protected override Task OnInitializedAsync() => CarregarAsync();
 
-    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => _aba == 1 ? CarregarDemonstrativoAsync() : CarregarAsync();
+
+    /// <summary>A aba do demonstrativo só lê quando é aberta: quem veio ver os códigos não paga a leitura do mês.</summary>
+    private Task AbrirAbaAsync(int aba)
+    {
+        if (aba == _aba) return Task.CompletedTask;
+        _aba = aba;
+        return aba == 1 && _demo is null ? CarregarDemonstrativoAsync() : Task.CompletedTask;
+    }
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = mes;
+        return CarregarDemonstrativoAsync();
+    }
+
+    /// <summary>Contador de geração próprio: trocar de mês rápido deixaria um mês sob o seletor do outro.</summary>
+    private async Task CarregarDemonstrativoAsync()
+    {
+        var geracao = ++_geracaoDemo;
+        _demoCarregando = true;
+        _demoNaoVerificado = false;
+        try
+        {
+            var mes = _mes;
+            using var escopo = Escopo();
+            var demo = await escopo.ServiceProvider.GetRequiredService<DemonstrativoDoMesService>()
+                .GerarAsync(mes, DateTime.Now);
+            if (geracao != _geracaoDemo || Descartada) return;
+            _demo = demo;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracaoDemo) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — demonstrativo do mês não pôde ser carregado", ex);
+            _demoNaoVerificado = true;
+            _demoErro = ex.Message;
+            _demo = null;
+        }
+        finally
+        {
+            if (geracao == _geracaoDemo) _demoCarregando = false;
+        }
+    }
 
     private Task TrocarJanelaAsync(int meses)
     {
