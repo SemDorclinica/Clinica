@@ -4193,7 +4193,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             {
                 CategoriaId = l.CategoriaFinanceiraId,
                 ValorTaxa = l.ValorTaxa,
-                ValorImposto = l.ValorImposto
+                ValorImposto = l.ValorImposto,
+                DeOperadora = l.FormaPagamento == FormaPagamento.Convenio && (l.ConvenioCodigo != null || l.Convenio != null)
             })
             .ToListAsync(ct);
 

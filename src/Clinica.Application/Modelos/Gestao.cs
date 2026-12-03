@@ -273,4 +273,10 @@ public sealed record LancamentoDatado(
     public decimal? ValorTaxa { get; init; }
 
     public decimal? ValorImposto { get; init; }
+
+    /// <summary>
+    /// Entrada paga por OPERADORA (forma "Convênio", com convênio — dez/2026). O resultado GERENCIAL
+    /// troca essas entradas pela provisão do mês, e precisa saber quais são para não contar duas vezes.
+    /// </summary>
+    public bool DeOperadora { get; init; }
 }

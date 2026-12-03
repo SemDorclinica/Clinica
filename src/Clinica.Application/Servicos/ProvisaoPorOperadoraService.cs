@@ -191,6 +191,59 @@ public sealed class ProvisaoPorOperadoraService(
     }
 }
 
+/// <summary>
+/// O resultado GERENCIAL do mês (dez/2026): a competência, com os convênios pelo que o mês PRODUZIU
+/// (tabela menos a perda esperada) no lugar do que as operadoras pagaram nele.
+/// </summary>
+/// <param name="ProvisaoDosConvenios">Produzido do mês a preço de tabela, menos a perda esperada.</param>
+/// <param name="ConveniosNaCompetencia">Entradas de operadora com data no mês — saem, para não contar duas vezes.</param>
+public sealed record ResultadoGerencial(
+    decimal ReceitaDaCompetencia,
+    decimal ConveniosNaCompetencia,
+    decimal ProvisaoDosConvenios,
+    decimal Deducoes,
+    decimal Despesas,
+    int GuiasSemPreco,
+    int OperadorasSemPerda)
+{
+    public decimal Receita => ReceitaDaCompetencia - ConveniosNaCompetencia + ProvisaoDosConvenios;
+    public decimal Resultado => Receita - Deducoes - Despesas;
+    public bool Prejuizo => Resultado < 0m;
+    public double? Margem => Receita > 0m ? Math.Round((double)(Resultado / Receita) * 100.0, 1) : null;
+}
+
+/// <summary>
+/// Monta o resultado gerencial de um mês: a MESMA competência do <see cref="ResultadoMensalService"/> e a
+/// MESMA provisão da aba "A receber das operadoras" (só o mês pedido, sem abater depósito: aqui a pergunta
+/// é quanto o mês valeu, não quanto falta entrar). Só leitura, sequencial.
+/// </summary>
+public sealed class ResultadoGerencialService(IClinicaRepositorio repo, PrecoConvenioService precos, ParametrosService parametros)
+{
+    public async Task<ResultadoGerencial> DoMesAsync(int ano, int mes, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(ano, mes, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        var lancamentos = await repo.LancamentosDatadosNoPeriodoAsync(inicio, fim, ct);
+        var sessoes = await repo.SessoesDoDemonstrativoAsync(inicio, fim, ct);
+        var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
+        var perdas = await parametros.PerdaEsperadaPorConvenioAsync(ct);
+        var provisao = ProvisaoPorOperadoraService.Montar(inicio, fim, sessoes, tabela, perdas, []);
+        return Apurar(ano, mes, lancamentos, provisao);
+    }
+
+    /// <summary>A conta, pura.</summary>
+    public static ResultadoGerencial Apurar(int ano, int mes, IReadOnlyList<Modelos.LancamentoDatado> lancamentos, ProvisaoPorOperadora provisao)
+    {
+        var c = ResultadoMensalService.ApurarCompetencia(ano, mes, lancamentos, null, null);
+        var convenios = lancamentos
+            .Where(l => l.Status != StatusLancamento.Cancelado && l.Tipo == TipoLancamento.Entrada && l.DeOperadora)
+            .Where(l => l.Data.Year == ano && l.Data.Month == mes)
+            .Sum(l => l.Valor);
+        return new ResultadoGerencial(c.Receita, convenios, provisao.Total.Esperado, c.Deducoes, c.Despesas,
+            provisao.Total.GuiasSemPreco, provisao.SemPerdaCadastrada);
+    }
+}
+
 /// <summary>O que a aba "A receber das operadoras" AFIRMA: frases e faixas aqui, com teste; a tela só desenha.</summary>
 public static class LeituraDaProvisao
 {
@@ -236,6 +289,21 @@ public static class LeituraDaProvisao
 
     public static string NotaDoExcedente(decimal valor)
         => $"Entrou {valor.ToString("C", PtBr)} além do esperado: perda menor que a cadastrada, preço defasado ou pagamento de produção anterior ao início da conta.";
+
+    public const string RegimeGerencial =
+        "Gerencial: a competência, com os convênios pelo que o mês PRODUZIU a preço de tabela menos a perda esperada, no lugar do que as operadoras pagaram no mês.";
+
+    /// <summary>A frase sob a coluna gerencial: de onde vem a diferença para a competência.</summary>
+    public static string ResumoGerencial(ResultadoGerencial g)
+        => $"No gerencial entram {g.ProvisaoDosConvenios.ToString("C", PtBr)} de convênios produzidos no mês"
+           + (g.ConveniosNaCompetencia > 0m ? $" e saem {g.ConveniosNaCompetencia.ToString("C", PtBr)} que as operadoras pagaram nele (produção de outros meses)." : ".");
+
+    /// <summary>O que deixa o gerencial menos confiável; nulo quando nada.</summary>
+    public static string? RessalvaDoGerencial(ResultadoGerencial g)
+    {
+        var partes = new[] { AvisoSemPreco(g.GuiasSemPreco), AvisoSemPerda(g.OperadorasSemPerda) }.Where(p => p is not null).ToList();
+        return partes.Count == 0 ? null : string.Join(" ", partes);
+    }
 
     public static string DescricaoDoDeposito(string convenioCodigo) => $"Depósito de {CatalogoConvenios.NomeOuCodigo(convenioCodigo)}";
 

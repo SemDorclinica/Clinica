@@ -5294,3 +5294,9 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   ⚠️ **Razor**: variável de `for` usada dentro do conteúdo de um componente (`<Selo>@x[i]</Selo>`) é lida
   DEPOIS do laço — copie para uma local (`var faixa = i;`). A primeira versão da aba caía no
   `ErrorBoundary` ao abrir; quem pegou foi a foto da prévia.
+  ⚠️ **RESULTADO GERENCIAL** (terceira coluna do Resultado do mês, `ResultadoGerencialService`): é a
+  competência com os convênios pelo que o mês PRODUZIU (tabela − perda esperada) NO LUGAR das entradas de
+  operadora com data no mês (`LancamentoDatado.DeOperadora`) — somar a provisão sem tirar o depósito
+  contaria o mesmo convênio duas vezes, em meses diferentes. Aqui a provisão é só do mês e NÃO abate
+  depósito: a pergunta é quanto o mês valeu, não quanto falta entrar. Falha sozinha: sem ela a coluna
+  mostra "—" e caixa e competência continuam na tela. O CSV do resultado ainda não leva a coluna.

@@ -208,6 +208,35 @@ public class ProvisaoPorOperadoraTests
     }
 
     [Fact]
+    public void O_gerencial_troca_o_que_a_operadora_pagou_no_mes_pelo_que_o_mes_produziu()
+    {
+        Clinica.Application.Modelos.LancamentoDatado L(TipoLancamento tipo, decimal valor, bool operadora = false, int mes = 11,
+            StatusLancamento status = StatusLancamento.Realizado)
+            => new(new DateOnly(2026, mes, 15), null, new DateOnly(2026, mes, 15), tipo, status, valor, null) { DeOperadora = operadora };
+        var lancamentos = new[]
+        {
+            L(TipoLancamento.Entrada, 1000m),                       // particular do mês
+            L(TipoLancamento.Entrada, 400m, operadora: true),       // depósito que caiu no mês (produção antiga)
+            L(TipoLancamento.Entrada, 999m, operadora: true, status: StatusLancamento.Cancelado),
+            L(TipoLancamento.Entrada, 999m, operadora: true, mes: 10),
+            L(TipoLancamento.Saida, 300m),
+        };
+        var provisao = ProvisaoPorOperadoraService.Montar(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30),
+            [Sessao(Petro, 11), Sessao(Petro, 11)], Tabela, new Dictionary<string, decimal> { [Petro] = 10m }, []);
+
+        var g = ResultadoGerencialService.Apurar(2026, 11, lancamentos, provisao);
+
+        g.ReceitaDaCompetencia.Should().Be(1400m);
+        g.ConveniosNaCompetencia.Should().Be(400m);
+        g.ProvisaoDosConvenios.Should().Be(180m);
+        g.Receita.Should().Be(1180m);
+        g.Resultado.Should().Be(880m);
+        g.OperadorasSemPerda.Should().Be(0);
+        LeituraDaProvisao.ResumoGerencial(g).Should().Contain("saem").And.Contain("400");
+        LeituraDaProvisao.RessalvaDoGerencial(g).Should().BeNull();
+    }
+
+    [Fact]
     public async Task Deposito_futuro_sem_operadora_ou_sem_valor_e_recusado()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
