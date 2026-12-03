@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Clinica.Infrastructure.Migrations
 {
     [DbContext(typeof(ClinicaDbContext))]
-    [Migration("20261202125255_DesfechoDoHorario")]
+    [Migration("20261203181500_DesfechoDoHorario")]
     partial class DesfechoDoHorario
     {
         /// <inheritdoc />
@@ -2461,6 +2461,10 @@ namespace Clinica.Infrastructure.Migrations
 
                     b.Property<int?>("DiasAfastamento")
                         .HasColumnType("integer");
+
+                    b.Property<string>("EmitidoPor")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int?>("EvolucaoId")
                         .HasColumnType("integer");

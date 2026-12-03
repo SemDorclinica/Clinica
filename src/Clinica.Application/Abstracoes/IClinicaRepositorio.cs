@@ -66,11 +66,13 @@ public interface IClinicaRepositorio
         IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default);
 
     /// <summary>
-    /// Quantos horários SEM DESFECHO (ainda "Agendado") cada profissional tem com hora marcada em
+    /// Os horários SEM DESFECHO (ainda "Agendado") com hora marcada em
     /// [<paramref name="inicio"/>, <paramref name="fim"/>) — a trava do fechamento do repasse (dez/2026).
-    /// Chave 0 = horário sem profissional. Nulo em <paramref name="profissionalId"/> = todos.
+    /// Só o profissional e a hora: quem conta é o serviço, porque o começo do período muda por
+    /// profissional (o atendimento mais antigo que o fechamento DELE paga).
+    /// Profissional 0 = horário sem profissional. Nulo em <paramref name="profissionalId"/> = todos.
     /// </summary>
-    Task<IReadOnlyDictionary<int, int>> HorariosSemDesfechoPorProfissionalAsync(
+    Task<IReadOnlyList<Modelos.HorarioSemDesfecho>> HorariosSemDesfechoAsync(
         DateTime inicio, DateTime fim, int? profissionalId = null, CancellationToken ct = default);
 
     /// <summary>
@@ -1383,6 +1385,15 @@ public interface IClinicaRepositorio
     /// Vêm com o fechamento (para saber o profissional).
     /// </summary>
     Task<IReadOnlyList<ItemRepasse>> CreditosRepasseSemReceitaAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Dos atendimentos dados, os que são a sessão de um horário MARCADO na agenda (dez/2026): ligados a um
+    /// horário que não é o encaixe do próprio lançamento avulso, ou que SUBSTITUÍRAM um horário marcado.
+    /// O encaixe do avulso se reconhece pelo que só ele tem: nasce já com a chegada, no mesmo instante.
+    /// É o que separa "duas sessões marcadas no dia" de "a mesma sessão lançada duas vezes".
+    /// </summary>
+    Task<IReadOnlySet<int>> AtendimentosDeHorarioMarcadoAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
 
     /// <summary>Horários que apontam para os atendimentos (por AtendimentoId ou AtendimentoSubstitutoId).</summary>
     Task<IReadOnlyList<HorarioDoAtendimento>> HorariosDosAtendimentosAsync(

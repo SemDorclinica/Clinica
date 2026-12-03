@@ -77,6 +77,32 @@ public class DesfechoDoHorarioTests : IDisposable
             .Should().Contain("05/10/2026 09:00").And.Contain("guarda o rastro");
     }
 
+    /// <summary>
+    /// Os leitores que ainda contavam o rastro como cancelamento (dez/2026): a ocupação por profissional
+    /// da Agenda do dia e o Relatório de atendimentos. E o rastro não herda a série — quem segue nela é o
+    /// horário remarcado.
+    /// </summary>
+    [Fact]
+    public async Task Rastro_da_remarcacao_fica_fora_da_ocupacao_do_relatorio_de_atendimentos_e_da_serie()
+    {
+        var paciente = await PacienteAsync();
+        var horario = await MarcarAsync(paciente, Vencido);
+        horario.SerieId = "serie-exemplo";
+        await _db.SaveChangesAsync();
+        await _agenda.RemarcarAsync(horario.Id, HoraDaClinica.Agora().Date.AddDays(9).AddHours(10), null, operador: "recepcao");
+
+        _db.ChangeTracker.Clear();
+        var rastro = await _db.Agendamentos.SingleAsync(a => a.Id != horario.Id);
+        rastro.SerieId.Should().BeNull();
+        (await _agenda.DaSerieAsync("serie-exemplo")).Select(a => a.Id).Should().Equal(horario.Id);
+        AgendaService.CalcularOcupacao([rastro]).Single().Cancelados.Should().Be(0);
+
+        var dia = DateOnly.FromDateTime(Vencido);
+        var relatorio = await new RelatorioDeAtendimentosService(_repo).GerarAsync(
+            new(dia, dia, Situacoes: [StatusAgendamento.Cancelado]));
+        relatorio.Linhas.Should().BeEmpty("remarcar não é cancelar: o dia antigo não ganha um cancelamento no relatório");
+    }
+
     [Fact]
     public async Task Remarcar_horario_futuro_so_move_e_reabrir_um_cancelado_limpa_o_desfecho()
     {
@@ -191,6 +217,30 @@ public class DesfechoDoHorarioTests : IDisposable
         (await Conclusao.SubstituiveisAsync(Vencido.AddDays(2))).Should().BeEmpty();
         // O horário de HOJE ainda está no dia: não é vencido.
         (await Conclusao.SubstituiveisAsync(Vencido.AddHours(10))).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A disputa não pode depender de os dois horários caírem na mesma página (200, por Id). O laço avança
+    /// por Id, e a releitura dentro da transação começa NO horário: o concorrente de Id menor ficava
+    /// invisível, e o horário ambíguo era encerrado como se fosse o único.
+    /// </summary>
+    [Fact]
+    public async Task Ambiguo_continua_ambiguo_quando_o_concorrente_ficou_em_outra_pagina()
+    {
+        var paciente = await PacienteAsync();
+        var primeiro = await MarcarAsync(paciente, Vencido);
+        var segundo = await MarcarAsync(paciente, Vencido.AddHours(4));
+        var sessao = await new AtendimentoService(_repo).LancarAsync(paciente, DateOnly.FromDateTime(Vencido),
+            ModalidadeAtendimento.AcupunturaSimples);
+        var agora = Vencido.AddDays(2);
+
+        // A página que começa DEPOIS do primeiro só enxerga o segundo.
+        (await Conclusao.SubstituiveisAsync(agora, depois: primeiro.Id)).Should().BeEmpty();
+        // E a porta que encerra relê a partir do próprio horário: também recusa.
+        (await Conclusao.SubstituirPelaSessaoDoDiaAsync(segundo.Id, sessao.Atendimento.Id, agora)).Should().BeFalse();
+
+        _db.ChangeTracker.Clear();
+        (await _db.Agendamentos.CountAsync(a => a.Status == StatusAgendamento.Agendado)).Should().Be(2);
     }
 
     public void Dispose()

@@ -19,12 +19,12 @@ digitada errada** (dez casos), **atendimento duplicado** no mesmo dia e **agenda
   para a trilha da baixa. A senha repetida está em `FaturamentoService.AvisoDeNumeroRepetidoAsync`,
   e no lote e na rodada em `DecisoesDaRodada.AvisosAntesDeAplicarAsync`.
 - **De onde vem o formato**: nada novo vai ao banco. A Amil gravada como "Letras e números" é lida
-  como senha Amil. O convênio cujo nome ou código é SulAmérica, gravado como "Sem validação" ou
-  "Letras e números", é lido como SulAmérica. Os valores novos do enum não são gravados (o conversor
+  como senha Amil. O convênio cujo nome ou código é SulAmérica, gravado como "Letras e números",
+  é lido como SulAmérica. Os valores novos do enum não são gravados (o conversor
   do EF os devolve a "Alfanumerico") porque **o app de versão anterior não os conhece**: ele leria
   "SenhaAmil" e derrubaria a leitura do catálogo na abertura (a lição do `ConversorEnumTolerante`).
-- **Como desligar**: Amil em "Sem validação"; SulAmérica em "Somente números". O cadastro do
-  convênio diz isso ao lado do seletor.
+- **Como desligar**: "Sem validação", nas duas. (A SulAmérica nasceu sem essa saída — deduzia também
+  de "Sem validação" —, e foi corrigida na revisão.) O cadastro do convênio diz isso ao lado do seletor.
 
 ## 2. O segundo atendimento igual no dia
 

@@ -324,8 +324,17 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
             .SelectMany(a => new[] { a.AtendimentoId, a.AtendimentoSubstitutoId })
             .Where(id => id != null).Select(id => id!.Value).ToHashSet();
 
+        // ⚠️ A disputa se mede contra TODOS os horários em aberto do paciente naqueles dias, e não só contra
+        // os desta página (dez/2026). A página corta por Id: o concorrente de Id menor já ficou para trás (e
+        // a releitura dentro da transação começa NO horário, então nunca o via) e o de Id maior pode estar
+        // na página seguinte. Sozinho na página, o horário ambíguo parecia inequívoco e era encerrado.
+        var naPagina = horarios.Select(h => h.Id).ToHashSet();
+        var concorrentes = await ConsultaConcorrentesSemChegada(pacientes, de.ToDateTime(TimeOnly.MinValue),
+            ate.AddDays(1).ToDateTime(TimeOnly.MinValue)).ToListAsync(ct);
+        var disputantes = horarios.Concat(concorrentes.Where(c => !naPagina.Contains(c.Id))).ToList();
+
         var pares = new List<(int HorarioId, int AtendimentoId)>();
-        foreach (var h in horarios)
+        foreach (var h in disputantes)
         {
             var livres = sessoes.Where(a => a.PacienteId == h.PacienteId && a.Data == DateOnly.FromDateTime(h.DataHora)
                 && !usadas.Contains(a.Id));
@@ -334,9 +343,20 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
             if (iguais.Count == 1) pares.Add((h.Id, iguais[0].Id));
         }
         // Dois horários disputando a MESMA sessão: ambíguo — fica para a conferência.
+        // Só os pares DESTA página saem: o concorrente de fora entra na conta da disputa, não na resposta.
         return pares.GroupBy(p => p.AtendimentoId).Where(g => g.Count() == 1).Select(g => g.Single())
+            .Where(p => naPagina.Contains(p.HorarioId))
             .OrderBy(p => p.HorarioId).ToArray();
     }
+
+    /// <summary>
+    /// Todo horário em aberto, sem chegada e sem atendimento, destes pacientes no intervalo — sem o corte por
+    /// Id nem o teto da página: é contra eles que se decide se uma sessão é disputada. Pública para a rede de tradução.
+    /// </summary>
+    public IQueryable<Agendamento> ConsultaConcorrentesSemChegada(IReadOnlyCollection<int> pacientes, DateTime de, DateTime ateExclusivo)
+        => db.Agendamentos.AsNoTracking()
+            .Where(a => pacientes.Contains(a.PacienteId) && a.Status == StatusAgendamento.Agendado && a.ChegadaEm == null
+                && a.AtendimentoId == null && a.DataHora >= de && a.DataHora < ateExclusivo);
 
     /// <summary>O recorte do banco (vencido, em aberto, sem chegada, sem atendimento) — público para a rede de tradução.</summary>
     public IQueryable<Agendamento> ConsultaHorariosVencidosSemChegada(DateTime hoje, DateTime desde, int depois)

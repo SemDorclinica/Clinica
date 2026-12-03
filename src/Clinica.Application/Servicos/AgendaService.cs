@@ -1040,7 +1040,8 @@ public sealed class AgendaService
                 g.Count(a => a.Status == StatusAgendamento.Agendado),
                 g.Count(a => a.Status == StatusAgendamento.Realizado),
                 g.Count(a => a.Status == StatusAgendamento.Faltou),
-                g.Count(a => a.Status == StatusAgendamento.Cancelado),
+                // O rastro da remarcação não é cancelamento (dez/2026): o horário seguiu para outro dia.
+                g.Count(a => a.ContaComoCancelamento),
                 g.Where(a => a.OcupaAgenda).Sum(a => a.DuracaoEfetiva)))
             // Sem profissional por último: é resíduo da agenda antiga, não uma pessoa.
             .OrderBy(o => o.ProfissionalId is null)
@@ -1522,7 +1523,8 @@ public sealed class AgendaService
 
     private async Task<ResultadoLancamento> ConfirmarNucleoAsync(
         Agendamento ag, string? operador, CancellationToken ct,
-        bool confirmarPresenca = true, bool encerrarClinico = false, bool reprocessarPresenca = true)
+        bool confirmarPresenca = true, bool encerrarClinico = false, bool reprocessarPresenca = true,
+        bool horarioJaMarcado = true)
     {
         List<string> avisos;
         Atendimento atendimento;
@@ -1538,6 +1540,10 @@ public sealed class AgendaService
         }
         else
         {
+            // Vem de um horário JÁ MARCADO (Fila, Agenda do dia, conclusão pelo médico, conclusão automática):
+            // a sessão igual que já é de OUTRO horário marcado do dia é outra sessão, e não repetição desta.
+            // O avulso do balcão NÃO abre o escopo: é ele que a recusa existe para segurar.
+            using var doHorario = horarioJaMarcado ? RepeticaoDoAtendimento.SobreUmHorario() : null;
             var montado = await _atendimentos.MontarAsync(
                 ag.PacienteId, DateOnly.FromDateTime(ag.DataHora), ag.ModalidadePrevista,
                 ag.Observacoes, ct,
@@ -1733,7 +1739,8 @@ public sealed class AgendaService
         ResultadoLancamento lancamento;
         try
         {
-            lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao);
+            lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao,
+                horarioJaMarcado: false);
         }
         catch (AtendimentoRepetidoException)
         {
@@ -1995,7 +2002,9 @@ public sealed class AgendaService
         SalaId = ag.SalaId,
         DuracaoMinutos = ag.DuracaoMinutos,
         Encaixe = ag.Encaixe,
-        SerieId = ag.SerieId,
+        // O rastro NÃO entra na série: quem segue nela é o horário remarcado (o mesmo Id). Copiar o
+        // SerieId punha o rastro em toda operação "da série" (cancelar os próximos, remarcar a série).
+        SerieId = null,
         Origem = ag.Origem,
         Status = StatusAgendamento.Cancelado
     };

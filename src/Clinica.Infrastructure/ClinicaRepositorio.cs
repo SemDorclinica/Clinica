@@ -438,18 +438,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(c => c.GuiaAns)
             .FirstOrDefaultAsync(c => c.Id == codigoId, ct);
 
-    public async Task<IReadOnlyDictionary<int, int>> HorariosSemDesfechoPorProfissionalAsync(
+    public async Task<IReadOnlyList<HorarioSemDesfecho>> HorariosSemDesfechoAsync(
         DateTime inicio, DateTime fim, int? profissionalId = null, CancellationToken ct = default)
-        => await ConsultaHorariosSemDesfecho(inicio, fim, profissionalId)
-            .ToDictionaryAsync(x => x.ProfissionalId, x => x.Quantos, ct);
+        => await ConsultaHorariosSemDesfecho(inicio, fim, profissionalId).ToListAsync(ct);
 
-    /// <summary>A contagem dos horários sem desfecho por profissional — pública para a rede de tradução.</summary>
-    public IQueryable<HorariosSemDesfechoDoProfissional> ConsultaHorariosSemDesfecho(DateTime inicio, DateTime fim, int? profissionalId)
+    /// <summary>Os horários sem desfecho (profissional e hora, mais nada) — pública para a rede de tradução.</summary>
+    public IQueryable<HorarioSemDesfecho> ConsultaHorariosSemDesfecho(DateTime inicio, DateTime fim, int? profissionalId)
         => _db.Agendamentos.AsNoTracking()
             .Where(a => a.Status == StatusAgendamento.Agendado && a.DataHora >= inicio && a.DataHora < fim
                 && (profissionalId == null || a.ProfissionalId == profissionalId))
-            .GroupBy(a => a.ProfissionalId ?? 0)
-            .Select(g => new HorariosSemDesfechoDoProfissional(g.Key, g.Count()));
+            .Select(a => new HorarioSemDesfecho(a.ProfissionalId ?? 0, a.DataHora));
 
     public async Task<IReadOnlyList<UsoDoNumeroDaGuia>> UsosDoNumeroDaGuiaAsync(
         IReadOnlyCollection<string> numeros, IReadOnlyCollection<int> ignorar, CancellationToken ct = default)
@@ -1464,7 +1462,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         var fim = f.Fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var situacoes = f.SituacoesEfetivas.ToList();
         var q = _db.Agendamentos.AsNoTracking()
-            .Where(a => a.DataHora >= inicio && a.DataHora < fim && situacoes.Contains(a.Status));
+            .Where(a => a.DataHora >= inicio && a.DataHora < fim && situacoes.Contains(a.Status)
+                // O rastro da remarcação (dez/2026) não é cancelamento nem atendimento: fica fora do relatório.
+                // Pelas COLUNAS — Agendamento.Remarcado é derivada e não traduz.
+                && !(a.Status == StatusAgendamento.Cancelado && a.RemarcadoParaId != null));
         if (f.ProfissionalId is { } prof) q = q.Where(a => a.ProfissionalId == prof);
         if (!string.IsNullOrWhiteSpace(f.Modalidade))
         {
@@ -3110,6 +3111,29 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                                                          && l.Tipo == TipoLancamento.Entrada
                                                          && l.Status == StatusLancamento.Realizado)))
             .OrderBy(i => i.Id);
+
+    public async Task<IReadOnlySet<int>> AtendimentosDeHorarioMarcadoAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+    {
+        if (atendimentoIds.Count == 0) return new HashSet<int>();
+        var ids = atendimentoIds.Distinct().ToList();
+        // Em FILA: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var marcados = await ConsultaAtendimentosDeHorarioMarcado(ids).ToListAsync(ct);
+        var substitutos = await _db.Agendamentos.AsNoTracking()
+            .Where(g => g.AtendimentoSubstitutoId != null && ids.Contains(g.AtendimentoSubstitutoId.Value))
+            .Select(g => g.AtendimentoSubstitutoId!.Value).ToListAsync(ct);
+        return marcados.Concat(substitutos).ToHashSet();
+    }
+
+    /// <summary>
+    /// Os atendimentos ligados a um horário que NÃO é o encaixe do avulso (o avulso nasce com
+    /// <c>Encaixe</c> e a chegada carimbada no mesmo instante da criação) — pública para a rede de tradução.
+    /// </summary>
+    public IQueryable<int> ConsultaAtendimentosDeHorarioMarcado(IReadOnlyCollection<int> ids)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(g => g.AtendimentoId != null && ids.Contains(g.AtendimentoId.Value)
+                && !(g.Encaixe && g.ChegadaEm != null && g.ChegadaEm == g.CriadoEm))
+            .Select(g => g.AtendimentoId!.Value);
 
     public async Task<IReadOnlyList<HorarioDoAtendimento>> HorariosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
@@ -4895,4 +4919,3 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 }
 
 /// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>
-public sealed record HorariosSemDesfechoDoProfissional(int ProfissionalId, int Quantos);

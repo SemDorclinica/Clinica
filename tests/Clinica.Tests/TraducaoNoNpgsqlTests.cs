@@ -71,7 +71,25 @@ public class TraducaoNoNpgsqlTests
         using var db = Postgres();
         var sql = new ClinicaRepositorio(db).ConsultaHorariosSemDesfecho(
             new DateTime(2026, 9, 1), new DateTime(2026, 10, 1), 7).ToQueryString();
-        sql.Should().Contain("GROUP BY").And.Contain("COALESCE");
+        sql.Should().Contain("COALESCE").And.Contain("DataHora").And.NotContain("FotoMiniatura");
+    }
+
+    [Fact]
+    public void Atendimentos_de_horario_marcado_traduzem_pelas_colunas()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaAtendimentosDeHorarioMarcado([3, 9]).ToQueryString();
+        sql.Should().Contain("Encaixe").And.Contain("ChegadaEm").And.Contain("CriadoEm");
+    }
+
+    [Fact]
+    public void Concorrentes_sem_chegada_da_substituicao_traduzem_sem_corte_por_Id()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
+            .ConsultaConcorrentesSemChegada([3, 9], new DateTime(2026, 11, 1), new DateTime(2026, 11, 3)).ToQueryString();
+        sql.Should().Contain("ChegadaEm").And.NotContain("LIMIT");
     }
 
     [Fact]

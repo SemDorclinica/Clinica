@@ -828,12 +828,14 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   1 número"), nunca adivinhado. O prefixo trocado (CO numa terapia) e o número já usado noutra guia
   só AVISAM — na baixa, no lote e na rodada, antes de gravar. ⛔ **Os formatos `SenhaAmil` e
   `SulAmerica` NUNCA vão ao banco**: são deduzidos por `RegraNumeroGuia.FormatoEfetivo` (Amil
-  gravada como "letras e números"; convênio cujo nome/código é SulAmérica, gravado sem validação ou
-  como letras e números), e o conversor do EF (`ParaGravar`) devolve "Alfanumerico" a quem tentar.
+  gravada como "letras e números"; convênio cujo nome/código é SulAmérica, gravado como letras e
+  números), e o conversor do EF (`ParaGravar`) devolve "Alfanumerico" a quem tentar.
   A razão é a do `ConversorEnumTolerante`: a coluna é lida com `HasConversion<string>()`, e o app de
   versão anterior que achasse "SenhaAmil" derrubaria a leitura do catálogo na abertura. A válvula
-  continua sendo Configurações: Amil em "Sem validação" desliga a senha; SulAmérica em "Somente
-  números" vence a dedução. Testes: `SenhaDaGuiaAmilSulAmericaTests`.
+  é Configurações, e é a MESMA nas duas: "Sem validação" desliga a conferência (a SulAmérica nasceu
+  deduzindo também de "Sem validação", e aí não havia como desligar — o rótulo prometia o que o
+  código não fazia). Em produção a SulAmérica está gravada como "letras e números", então a
+  conferência dela segue ligada. Testes: `SenhaDaGuiaAmilSulAmericaTests`.
 - **Permissão granular no faturamento, e o login que a torna útil** (parcela 45): a cliente pediu
   "permissões granulares para a gerente auditar o que está sendo feito e liberar ou não". A metade
   das permissões não resolvia sozinha — **toda ação do faturamento gravava `Environment.UserName`
@@ -5146,6 +5148,15 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   paciente já tem o atendimento igual lançado por fora passa a FALHAR (com log) em vez de criar a
   segunda guia — esse horário aparece no aviso de dias anteriores e se resolve na conciliação.
   Testes: `AtendimentoRepetidoTests`.
+  ⚠️ **Duas sessões marcadas no dia não são repetição** (dez/2026, revisão da PR #7): só as duas telas
+  que perguntam abriam o `Confirmar()`, e a Fila, a Agenda do dia, a conclusão pelo médico e a conclusão
+  automática recusavam para sempre a SEGUNDA sessão de verdade (o horário ficava "Agendado" e armava a
+  trava do repasse). Quando a presença é de um horário JÁ MARCADO (`ConfirmarNucleoAsync` abre
+  `RepeticaoDoAtendimento.SobreUmHorario()`), o atendimento igual que é a sessão de OUTRO horário
+  marcado não conta (`AtendimentosDeHorarioMarcadoAsync`: ligado a horário que não é o encaixe do
+  avulso, ou que substituiu um horário). O avulso do balcão NÃO abre o escopo e o encaixe dele não é
+  "horário marcado" — nasce com `Encaixe` e a chegada no mesmo instante da criação —, então o par
+  "avulso + horário do dia" que a GRD achou continua recusado, nas duas ordens.
 - **HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO** (dez/2026,
   `ConclusaoAutomaticaService.ConsultaDeDiasAnterioresForaDaRegra`, `HorariosSemChegada.DeDiasAnteriores`):
   em 14/09/2026 vários horários da Amil ficaram "Agendado" sem atendimento enquanto a sessão era
@@ -5178,3 +5189,17 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`RepasseLiberadoSemDesfecho`). Decisões do dono que mudaram o pedido: a lista NÃO abre sozinha na
   Recepção e não há contador fixo (sino e conferência da agenda, sem o corte de 30 dias). Testes:
   `DesfechoDoHorarioTests`, `FechamentoRepasseTests` (trava).
+  ⚠️ **Quatro lições da revisão (dez/2026), todas do tipo "não quebra, só deixa de fazer o que promete":**
+  (a) **a trava acompanha o que o fechamento PAGA** — ele leva os recebimentos até o fim da competência,
+  meses anteriores inclusive, então a trava começa no atendimento mais antigo entre os prontos
+  (`TravaDoRepasse.Desde`) e competência que ainda não começou não fecha (`CompetenciaFutura`); olhando
+  só o mês escolhido, bastava escolher um mês adiante para pagar sem conferência. (b) **ambiguidade se
+  mede contra o banco, não contra a página**: `ParesDaPaginaAsync` lê todos os horários em aberto do
+  paciente naqueles dias (`ConsultaConcorrentesSemChegada`), porque o corte por Id deixava o concorrente
+  na outra página (e a releitura dentro da transação começa NO horário). (c) **todo leitor de
+  `Cancelado` decide o que faz com o rastro**: use `ContaComoCancelamento` em memória e as colunas
+  (`Status == Cancelado && RemarcadoParaId != null`) em consulta — ficaram para trás a ocupação da Visão
+  geral (`OcupacaoAgendaService`, situação "Remarcado"), `AgendaService.CalcularOcupacao` e o Relatório
+  de atendimentos; e o rastro NÃO herda o `SerieId`. (d) **migration de PR antiga confere o carimbo
+  contra a `main` de HOJE**, não a de quando nasceu: a `DesfechoDoHorario` tinha ID menor que uma
+  migration que entrou depois.

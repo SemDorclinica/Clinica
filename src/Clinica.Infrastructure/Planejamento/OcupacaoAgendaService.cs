@@ -29,7 +29,7 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
         // Projeção limitada ao calendário. Não carrega prontuário nem listas por paciente.
         var linhas = await ConsultaHorarios(de, ate, profissionalId)
             .OrderBy(a => a.DataHora).ThenBy(a => a.Id)
-            .Select(a => new { a.Id, a.DataHora, a.ProfissionalId, a.Status,
+            .Select(a => new { a.Id, a.DataHora, a.ProfissionalId, a.Status, a.RemarcadoParaId,
                 a.ChegadaEm, a.ChamadoEm, a.InicioAtendimentoEm, a.FimAtendimentoEm,
                 Duracao = a.DuracaoMinutos ?? (a.Profissional != null ? a.Profissional.DuracaoPadraoMinutos : null) ?? 30,
                 Profissional = a.Profissional != null ? a.Profissional.Nome : "Sem profissional",
@@ -51,7 +51,10 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
             var etapa = new Agendamento { Status = a.Status, ChegadaEm = a.ChegadaEm, ChamadoEm = a.ChamadoEm,
                 InicioAtendimentoEm = a.InicioAtendimentoEm, FimAtendimentoEm = a.FimAtendimentoEm }.Etapa;
             return new HorarioOcupacao(a.Id, a.DataHora, a.DataHora.AddMinutes(a.Duracao),
-                a.ProfissionalId, a.Profissional, a.Paciente, RotulosEnum.De(a.ModalidadePrevista), RotulosEnum.De(a.Status),
+                a.ProfissionalId, a.Profissional, a.Paciente, RotulosEnum.De(a.ModalidadePrevista),
+                // O rastro da remarcação (dez/2026) é "Remarcado", como na grade: o paciente não cancelou,
+                // e contá-lo aqui inflava os cancelamentos do dia que ele deixou.
+                a.Status == StatusAgendamento.Cancelado && a.RemarcadoParaId != null ? SituacaoRemarcado : RotulosEnum.De(a.Status),
                 a.Status is StatusAgendamento.Agendado or StatusAgendamento.Realizado)
             {
                 Familia = a.ModalidadePrevista, Etapa = etapa, ChegadaEm = a.ChegadaEm,
@@ -127,6 +130,9 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
             SemJornadaParaVagas = calcularJornadas && filtrado is not null && !filtrado.HorarioCompleto
         };
     }
+
+    /// <summary>A situação do rastro que a remarcação deixa no dia antigo — fora da conta de cancelados.</summary>
+    public const string SituacaoRemarcado = "Remarcado";
 
     internal IQueryable<Agendamento> ConsultaHorarios(DateTime de, DateTime ate, int? profissionalId)
         => db.Agendamentos.AsNoTracking().Where(a => a.DataHora < ate && a.DataHora.AddMinutes(a.DuracaoMinutos

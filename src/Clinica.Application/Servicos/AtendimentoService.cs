@@ -169,6 +169,33 @@ public static class RepeticaoDoAtendimento
     {
         public void Dispose() => ConfirmadaAqui.Value = antes;
     }
+
+    // ===== O LANÇAMENTO QUE VEM DE UM HORÁRIO DA AGENDA (dez/2026) =====
+    //
+    // A recusa existe para a MESMA sessão lançada duas vezes (duplo clique, o avulso por cima do horário).
+    // Duas sessões de verdade no mesmo dia, cada uma com o SEU horário na agenda, não são isso — e só as
+    // duas telas que perguntam abriam o Confirmar(): a Fila, a Agenda do dia, a conclusão pelo médico e a
+    // conclusão automática recusavam a segunda para sempre (o horário ficava "Agendado" e armava a trava
+    // do repasse). Quando o lançamento vem de um horário JÁ MARCADO, o atendimento igual que é a sessão
+    // de OUTRO horário marcado não conta como repetição. O igual lançado por fora continua contando —
+    // inclusive o avulso do balcão, que cria o próprio encaixe: é o par "avulso + horário do dia" que a
+    // conferência das GRDs achou (IClinicaRepositorio.AtendimentosDeHorarioMarcadoAsync diz quem é quem).
+    private static readonly AsyncLocal<bool> DeUmHorarioAqui = new();
+
+    public static bool DeUmHorario => DeUmHorarioAqui.Value;
+
+    /// <summary>Abre o escopo do lançamento feito SOBRE um horário da agenda (só o <c>AgendaService</c> abre).</summary>
+    public static IDisposable SobreUmHorario()
+    {
+        var antes = DeUmHorarioAqui.Value;
+        DeUmHorarioAqui.Value = true;
+        return new VoltaDoHorario(antes);
+    }
+
+    private sealed class VoltaDoHorario(bool antes) : IDisposable
+    {
+        public void Dispose() => DeUmHorarioAqui.Value = antes;
+    }
 }
 
 /// <summary>
@@ -300,6 +327,12 @@ public sealed class AtendimentoService
         {
             var iguais = IguaisNoDia(await _repo.AtendimentosDoPacienteNoDiaAsync(pacienteId, data, ct),
                 codigoDaModalidade, codigoDaEspecialidade);
+            // Vindo de um horário marcado: o igual que já é a sessão de OUTRO horário marcado não é repetição.
+            if (iguais.Count > 0 && RepeticaoDoAtendimento.DeUmHorario)
+            {
+                var deOutroHorario = await _repo.AtendimentosDeHorarioMarcadoAsync(iguais.Select(a => a.Id).ToList(), ct);
+                iguais = iguais.Where(a => !deOutroHorario.Contains(a.Id)).ToList();
+            }
             if (iguais.Count > 0)
                 throw new AtendimentoRepetidoException(paciente.Nome, data,
                     codigoDaEspecialidade is not null

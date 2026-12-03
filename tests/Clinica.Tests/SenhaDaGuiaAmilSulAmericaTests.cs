@@ -117,7 +117,8 @@ public class SenhaDaGuiaAmilSulAmericaTests : IDisposable
     [Theory]
     [InlineData(FormatoNumeroGuia.Alfanumerico, Convenio.Amil, "Amil", "Amil", FormatoNumeroGuia.SenhaAmil)]
     [InlineData(FormatoNumeroGuia.SemValidacao, Convenio.Amil, "Amil", "Amil", FormatoNumeroGuia.SemValidacao)] // a válvula
-    [InlineData(FormatoNumeroGuia.SemValidacao, Convenio.Personalizado, "SulAmerica", "Sul América", FormatoNumeroGuia.SulAmerica)]
+    // A mesma válvula na SulAmérica: "Sem validação" desliga (antes não havia como desligar).
+    [InlineData(FormatoNumeroGuia.SemValidacao, Convenio.Personalizado, "SulAmerica", "Sul América", FormatoNumeroGuia.SemValidacao)]
     [InlineData(FormatoNumeroGuia.Alfanumerico, Convenio.Personalizado, "conv7", "SULAMÉRICA SAÚDE", FormatoNumeroGuia.SulAmerica)]
     [InlineData(FormatoNumeroGuia.SomenteNumeros, Convenio.Personalizado, "SulAmerica", "Sul América", FormatoNumeroGuia.SomenteNumeros)]
     [InlineData(FormatoNumeroGuia.Alfanumerico, Convenio.Petrobras, "Petrobras", "Petrobras", FormatoNumeroGuia.Alfanumerico)]
@@ -134,10 +135,13 @@ public class SenhaDaGuiaAmilSulAmericaTests : IDisposable
             CatalogoConvenios.Atualizar(
             [
                 new EntradaConvenio("Amil", "Amil", Convenio.Amil, true, FormatoNumeroGuia: FormatoNumeroGuia.Alfanumerico),
-                new EntradaConvenio("SulAmerica", "Sul América", Convenio.Personalizado, true)
+                new EntradaConvenio("SulAmerica", "Sul América", Convenio.Personalizado, true, FormatoNumeroGuia: FormatoNumeroGuia.Alfanumerico),
+                new EntradaConvenio("SulSemConferir", "Sul América Saúde", Convenio.Personalizado, true)
             ]);
             CatalogoConvenios.FormatoDoNumeroDaGuia("Amil").Should().Be(FormatoNumeroGuia.SenhaAmil);
             CatalogoConvenios.FormatoDoNumeroDaGuia("SulAmerica").Should().Be(FormatoNumeroGuia.SulAmerica);
+            CatalogoConvenios.FormatoDoNumeroDaGuia("SulSemConferir").Should().Be(FormatoNumeroGuia.SemValidacao,
+                "\"Sem validação\" é a válvula: desliga a conferência também na SulAmérica");
         }
         finally
         {
@@ -174,6 +178,11 @@ public class SenhaDaGuiaAmilSulAmericaTests : IDisposable
         RegraNumeroGuia.DicaDoCadastro(FormatoNumeroGuia.Alfanumerico, Convenio.Amil, "Amil", "Amil")
             .Should().Contain("Sem validação");
         RegraNumeroGuia.DicaDoCadastro(FormatoNumeroGuia.Alfanumerico, Convenio.Petrobras, "Petrobras", "Petrobras")
+            .Should().BeNull();
+        // A SulAmérica diz a MESMA saída da Amil, e a saída existe: "Sem validação" não tem dica (vale o escrito).
+        RegraNumeroGuia.DicaDoCadastro(FormatoNumeroGuia.Alfanumerico, Convenio.Personalizado, "conv7", "Sul América")
+            .Should().Contain("Sem validação");
+        RegraNumeroGuia.DicaDoCadastro(FormatoNumeroGuia.SemValidacao, Convenio.Personalizado, "conv7", "Sul América")
             .Should().BeNull();
     }
 

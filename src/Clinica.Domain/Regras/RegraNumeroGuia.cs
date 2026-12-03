@@ -59,16 +59,17 @@ public static class RegraNumeroGuia
     /// O formato que VALE na baixa, a partir do que está gravado no cadastro (dez/2026).
     ///
     /// Os formatos exatos da Amil e da SulAmérica não são gravados (ver o aviso no enum): são
-    /// deduzidos daqui. A válvula continua sendo o cadastro — na Amil, "Sem validação" desliga a
-    /// conferência da senha; na SulAmérica, qualquer formato que não seja "Sem validação" ou
-    /// "Letras e números" (isto é, "Somente números") vence a dedução.
+    /// deduzidos daqui, e SÓ de "Letras e números". A válvula é o cadastro, e é a mesma nas duas:
+    /// "Sem validação" desliga a conferência — o rótulo promete isso, e a operadora pode mudar a
+    /// numeração sem pedir licença ao nosso release. (A SulAmérica nasceu deduzindo também de
+    /// "Sem validação", e aí não havia como desligar: a única saída era "Somente números", que
+    /// troca uma recusa por outra.) "Somente números" continua valendo como está escrito.
     /// </summary>
     public static FormatoNumeroGuia FormatoEfetivo(FormatoNumeroGuia gravado, Convenio familia, string? codigo, string? nome)
     {
         if (familia == Convenio.Amil)
             return gravado == FormatoNumeroGuia.Alfanumerico ? FormatoNumeroGuia.SenhaAmil : gravado;
-        if (gravado is FormatoNumeroGuia.SemValidacao or FormatoNumeroGuia.Alfanumerico
-            && (PareceSulAmerica(nome) || PareceSulAmerica(codigo)))
+        if (gravado == FormatoNumeroGuia.Alfanumerico && (PareceSulAmerica(nome) || PareceSulAmerica(codigo)))
             return FormatoNumeroGuia.SulAmerica;
         return gravado;
     }
@@ -98,7 +99,7 @@ public static class RegraNumeroGuia
             FormatoNumeroGuia.SenhaAmil =>
                 $"Na Amil, \"Letras e números\" confere a senha inteira: CO ou TR e {DigitosDaSenhaAmil} números. Para não conferir, escolha \"Sem validação\".",
             FormatoNumeroGuia.SulAmerica =>
-                $"Na SulAmérica a baixa confere a senha da acupuntura ({DigitosDaSenhaSulAmerica} números, começando com 50); na consulta, só a pontuação. Para conferir só dígitos, escolha \"Somente números\".",
+                $"Na SulAmérica a baixa confere a senha da acupuntura ({DigitosDaSenhaSulAmerica} números, começando com 50); na consulta, só a pontuação. Para não conferir, escolha \"Sem validação\".",
             _ => null
         };
 
