@@ -212,7 +212,7 @@ public sealed partial class ShellViewModel : ObservableObject
         // abriria uma régua de abas vazia, que se lê como tela quebrada. Este filtro roda
         // DEPOIS do laço acima porque só então `Itens` conhece todas as chaves.
         var compostos = Itens
-            .Where(i => !i.Oculto && !(i.Chave == "consultorio-agenda" && Itens.Any(x => x.Chave == "agenda" && !x.Oculto)) && i.Abas.Count > 0 && AbasDisponiveis(i).Count > 0)
+            .Where(i => !i.Oculto && !Cedeu(i) && !(i.Chave == "consultorio-agenda" && Itens.Any(x => x.Chave == "agenda" && !x.Oculto)) && i.Abas.Count > 0 && AbasDisponiveis(i).Count > 0)
             .ToList();
 
         // ⚠️ A TELA ÓRFÃ — a armadilha desta parcela, e ela é a nona ocorrência do defeito
@@ -236,6 +236,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
         Grupos = Itens
             .Where(i => !i.Oculto
+                        && !Cedeu(i)
                         && !(i.Chave == "consultorio-agenda" && Itens.Any(x => x.Chave == "agenda" && !x.Oculto))
                         && !reivindicadas.Contains(i.Chave)
                         && (i.Abas.Count == 0 || AbasDisponiveis(i).Count > 0))
@@ -339,6 +340,15 @@ public sealed partial class ShellViewModel : ObservableObject
     /// Consultório) ou quando quem está logado não tem a permissão da sub-tela — as duas
     /// coisas já estão respondidas por `Itens`, que é a lista do que esta pessoa alcança.
     /// </summary>
+    /// <summary>
+    /// O item CEDEU o lugar (<see cref="ItemMenuModulo.CedeA"/>): o composto a quem ele cede está
+    /// na navegação desta pessoa, visível e com alguma aba. Sem o outro, o item fica onde sempre esteve.
+    /// </summary>
+    private bool Cedeu(ItemMenuModulo item) =>
+        item.CedeA is { } chave
+        && Itens.FirstOrDefault(i => i.Chave == chave) is { Oculto: false } outro
+        && AbasDisponiveis(outro).Count > 0;
+
     private List<(AbaMenu Aba, ItemMenuModulo Item)> AbasDisponiveis(ItemMenuModulo item)
     {
         var achadas = new List<(AbaMenu, ItemMenuModulo)>();

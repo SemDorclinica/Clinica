@@ -243,6 +243,20 @@ public sealed partial class ItemMenuModulo : ObservableObject
     public bool Oculto { get; init; }
 
     /// <summary>
+    /// A chave do item COMPOSTO a quem este cede o lugar no menu, quando aquele existe (dez/2026).
+    ///
+    /// Existe para a consolidação da Gestão: no Gerente Geral, "Dinheiro" (da Direção) reúne as
+    /// abas dos três grupos do Financeiro (Caixa, Contas, Recebimentos). Sem isto os quatro
+    /// apareceriam juntos — duas portas para cada tela. É a mesma ideia da sub-tela escondida
+    /// pelo pai: quem esconde não é uma marca fixa, é a PRESENÇA do outro. No
+    /// <c>Clinica.Financeiro.exe</c>, que não carrega a Direção, os três grupos continuam lá.
+    ///
+    /// Só tira a linha do menu: a chave continua navegável, e a navegação por chave de uma
+    /// sub-tela abre o composto que FICOU, já na aba certa.
+    /// </summary>
+    public string? CedeA { get; init; }
+
+    /// <summary>
     /// As sub-abas deste item (parcela 55). Vazia = o item É uma tela.
     ///
     /// Por que isto existe

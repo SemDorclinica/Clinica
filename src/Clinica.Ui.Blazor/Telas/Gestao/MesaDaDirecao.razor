@@ -300,7 +300,7 @@
 
                 @* ===== METAS DO MÊS ===== *@
                 <section class="cartao" aria-label="Metas do mês">
-                    <header class="mesa-cab"><h2>Metas do mês</h2><span>em Desempenho</span><button type="button" class="link" @onclick='() => IrAsync("metas")'>Ver metas</button></header>
+                    <header class="mesa-cab"><h2>Metas do mês</h2><button type="button" class="link" @onclick='() => IrAsync("metas")'>Ver metas</button></header>
                     @if (p.Metas.Count == 0)
                     {
                         <p class="mesa-vazio">Nenhuma meta definida para @NomeDoMes. Sem alvo, a mesa compara só com o mês passado.</p>

@@ -26,8 +26,6 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveCusto = "custo-transacao";
     public const string ChaveRentabilidade = "rentabilidade-convenio";
     public const string ChavePrecos = "precos-convenio";
-    /// <summary>O item composto "Tabela de preço": Convênios (deste módulo) · Particular (shell, via Recepção).</summary>
-    public const string ChaveGrupoPrecos = "precos";
     public const string ChaveCampanhas = "campanhas";
     public const string ChaveAuditoria = "auditoria";
 
@@ -76,7 +74,10 @@ public sealed class ModuloGerente : IModuloApp
     // A Direção é quem publica os que ATRAVESSAM módulo, porque ela é o único app que
     // carrega todos — e porque, sem ela carregada, cada sub-tela volta a ser item de
     // menu no app dono (ver o comentário da tela órfã no ShellViewModel).
-    public const string ChaveGrupoDinheiro = "direcao-dinheiro";
+    public const string ChaveGrupoDinheiro = ChavesSuite.GrupoDinheiro;
+    public const string ChaveGrupoDemonstrativo = "direcao-demonstrativo";
+    public const string ChaveGrupoResultado = "direcao-resultado";
+    public const string ChaveGrupoRepasse = "direcao-repasse";
     public const string ChaveGrupoProducao = "direcao-producao";
     public const string ChaveGrupoPacientes = "direcao-pacientes";
     public const string ChaveGrupoConformidade = "conformidade";
@@ -98,23 +99,25 @@ public sealed class ModuloGerente : IModuloApp
 
     public IReadOnlyList<ItemMenuModulo> Itens { get; } =
     [
-        // ===== DIREÇÃO (reorganizada em out/2026) =====
-        // Sete entradas, uma pergunta cada, na ordem do uso da direção:
-        //   Mesa ............ como estamos e o que decidir hoje;
-        //   Dinheiro ........ quanto entra, sai e sobra — e quanto custa receber (todas as abas
-        //                     são do bit VerFinanceiro: o resultado, a projeção, a margem, a
-        //                     rentabilidade por convênio e o custo de taxas e impostos);
-        //   Desempenho ...... quanto a clínica produz e se bate o que combinou (indicadores,
-        //                     tendências, produção e metas — as metas medem sessões e ocupação
-        //                     além de faturamento, por isso saíram do Dinheiro) e como a equipe
-        //                     atende no WhatsApp (a auditoria do atendimento, 26/10);
-        //   Pacientes ....... de onde vêm, como trazê-los de volta e quanto isso custa;
-        //   Tabela de preços  o que a clínica cobra (convênio e particular);
-        //   Conformidade .... o que a auditoria pergunta: quem mexeu, o que saiu, o que está guardado;
-        //   Administração ... o que se mexe raramente: configurações, acessos e a importação.
-        // Nenhuma tela some e nenhuma CHAVE muda: cada tela é aba do item que responde a pergunta
-        // dela. Os compostos não têm `Requer`: aparecem quando a pessoa alcança ao menos uma aba,
-        // e cada aba confere o bit dela (o "bit mais frouxo" de cada grupo é a própria união).
+        // ===== DIREÇÃO — a Gestão em cinco telas (dez/2026, decisão da direção) =====
+        // A gestora usa UM app, sem pessoa de financeiro. As cinco primeiras entradas são a Gestão,
+        // uma pergunta cada, na ordem do mês:
+        //   Mesa da direção ...... como estamos e o que decidir hoje;
+        //   Demonstrativo do mês . o que a clínica produziu, por convênio, e o que as operadoras devem;
+        //   Dinheiro ............. o que entrou, saiu, vence e vai cair (caixa, contas, cartão, banco);
+        //   Resultado do mês ..... quanto sobrou — caixa, competência e gerencial —, a margem e o custo de receber;
+        //   Repasse .............. quanto pagar a cada profissional, e a tabela que explica o número.
+        // Depois vêm Desempenho, Pacientes e campanhas, Conformidade e Administração (que ganhou a
+        // tabela de preços e o plano de contas: configura-se raramente, usa-se sempre).
+        //
+        // SAÍRAM DO MENU, sem apagar código (primeira etapa; apaga-se depois de dois meses sem
+        // ninguém pedir de volta): Fechamento de caixa, Comissão de recuperação e a tela separada
+        // de Metas. As três continuam navegáveis por chave — "Definir a meta" na Mesa e no
+        // Resultado abre a tela de Metas —, só não ocupam linha nem aba.
+        //
+        // Nenhuma CHAVE de tela muda. "Dinheiro" reúne as abas dos três grupos do Financeiro, que
+        // CEDEM o lugar a ele (ItemMenuModulo.CedeA). Os compostos não têm `Requer`: aparecem
+        // quando a pessoa alcança ao menos uma aba, e cada aba confere o bit dela.
         new ItemMenuModulo
         {
             Chave = ChavePainel, Rotulo = "Mesa da direção", Glifo = "\uF246", Icone = "painel",
@@ -122,15 +125,51 @@ public sealed class ModuloGerente : IModuloApp
         },
         new ItemMenuModulo
         {
+            Chave = ChaveGrupoDemonstrativo, Rotulo = "Demonstrativo do mês", Glifo = "\uE9D2", Icone = "documento",
+            Grupo = GrupoSidebar.Direcao,
+            Abas =
+            [
+                new AbaMenu("Produção", ChavesSuite.Producao),
+                new AbaMenu("Por convênio", ChaveRentabilidade),
+                new AbaMenu("Tendências", ChavesSuite.Tendencias)
+            ]
+        },
+        new ItemMenuModulo
+        {
             Chave = ChaveGrupoDinheiro, Rotulo = "Dinheiro", Glifo = "\uE825", Icone = "cofre",
             Grupo = GrupoSidebar.Direcao,
             Abas =
             [
-                new AbaMenu("Resultado do mês", ChavesSuite.Resultado),
+                new AbaMenu("Caixa", ChavesSuite.Caixa),
+                new AbaMenu("Contas", ChavesSuite.Contas),
+                new AbaMenu("Quem me deve", ChavesSuite.Inadimplencia),
+                new AbaMenu("Cartão", ChavesSuite.Recebiveis),
+                new AbaMenu("Conciliação", ChavesSuite.Conciliacao),
+                new AbaMenu("Banco", ChavesSuite.ExtratoBanco),
+                new AbaMenu("Fluxo", ChavesSuite.FluxoCaixa),
                 new AbaMenu("Próximos 90 dias", ChaveProjecaoCaixa),
+                new AbaMenu("Taxas e impostos", ChavesSuite.Taxas)
+            ]
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveGrupoResultado, Rotulo = "Resultado do mês", Glifo = "\uE9D9", Icone = "grafico",
+            Grupo = GrupoSidebar.Direcao,
+            Abas =
+            [
+                new AbaMenu("Resultado", ChavesSuite.Resultado),
                 new AbaMenu("Margem por sessão", ChaveMargem),
-                new AbaMenu("Por convênio", ChaveRentabilidade),
                 new AbaMenu("Custo de receber", ChaveCusto)
+            ]
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveGrupoRepasse, Rotulo = "Repasse", Glifo = "\uE72D", Icone = "repasse",
+            Grupo = GrupoSidebar.Direcao,
+            Abas =
+            [
+                new AbaMenu("A pagar", ChavesSuite.Repasses),
+                new AbaMenu("Tabela de repasse", ChavesSuite.RepasseMedico)
             ]
         },
         new ItemMenuModulo
@@ -140,9 +179,6 @@ public sealed class ModuloGerente : IModuloApp
             Abas =
             [
                 new AbaMenu("Indicadores", ChaveIndicadores),
-                new AbaMenu("Tendências", ChavesSuite.Tendencias),
-                new AbaMenu("Produção", ChavesSuite.Producao),
-                new AbaMenu("Metas", ChaveMetas),
                 new AbaMenu("Atendimento", ChaveAuditoriaAtendimento)
             ]
         },
@@ -155,19 +191,7 @@ public sealed class ModuloGerente : IModuloApp
             Abas =
             [
                 new AbaMenu("De onde vêm", ChaveOrigens),
-                new AbaMenu("Campanhas", ChaveCampanhas),
-                new AbaMenu("Comissão de recuperação", ChaveComissaoRecuperacao)
-            ]
-        },
-        new ItemMenuModulo
-        {
-            Chave = ChaveGrupoPrecos, Rotulo = "Tabela de preços", Glifo = "\uE8EF", Icone = "etiqueta",
-            Grupo = GrupoSidebar.Direcao,
-            Abas =
-            [
-                new AbaMenu("Convênios", ChavePrecos),
-                new AbaMenu("Particular", ChavesSuite.PrecosParticular),
-                new AbaMenu("Repasse m\u00E9dico", ChavesSuite.RepasseMedico)
+                new AbaMenu("Campanhas", ChaveCampanhas)
             ]
         },
         // As perguntas de quem fiscaliza: quem MEXEU (auditoria), o que SAIU (documentos) e o
@@ -185,7 +209,9 @@ public sealed class ModuloGerente : IModuloApp
             ]
         },
         // Configurações (GerenciarUsuarios), Acessos (GerenciarUsuarios) e Importar pacientes
-        // (EditarPaciente — a direção pode delegar a migração sem entregar os acessos).
+        // (EditarPaciente — a direção pode delegar a migração sem entregar os acessos). Desde
+        // dez/2026 também as tabelas de preço e o plano de contas (VerFinanceiro): o composto
+        // "Tabela de preços" deixou de existir, e a chave dele ("precos") com ele.
         new ItemMenuModulo
         {
             Chave = ChaveGrupoAdministracao, Rotulo = "Administração", Glifo = "\uE713", Icone = "engr",
@@ -193,6 +219,9 @@ public sealed class ModuloGerente : IModuloApp
             Abas =
             [
                 new AbaMenu("Configurações", ChaveConfiguracoes),
+                new AbaMenu("Preços de convênio", ChavePrecos),
+                new AbaMenu("Preços do particular", ChavesSuite.PrecosParticular),
+                new AbaMenu("Plano de contas", ChavesSuite.PlanoContas),
                 new AbaMenu("Acessos", ChaveAcessos),
                 new AbaMenu("Importar pacientes", ChaveImportacao)
             ]
@@ -228,7 +257,7 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChavePrecos, Rotulo = "Tabela de pre\u00E7o por conv\u00EAnio", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
-        // A tela do shell, declarada também aqui e OCULTA: o composto acima a reivindica,
+        // A tela do shell, declarada também aqui e OCULTA: o composto "Administração" a reivindica,
         // e declarar garante a aba mesmo num executável que não carregue a Recepção. No
         // Gerente Geral a dedupe por chave mantém uma só.
         new ItemMenuModulo
@@ -237,7 +266,7 @@ public sealed class ModuloGerente : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         // Repasse médico (nov/2026): a mesma regra do item acima — tela do shell, declarada
-        // OCULTA, que o composto "Tabela de preços" reivindica. O Financeiro publica a MESMA
+        // OCULTA, que o composto "Repasse" reivindica. O Financeiro publica a MESMA
         // chave (destino do botão da tela de Repasses); no Gerente Geral a dedupe mantém uma.
         new ItemMenuModulo
         {
@@ -257,7 +286,7 @@ public sealed class ModuloGerente : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveMetas, Rotulo = "Metas", Glifo = "\uE7C1", Icone = "alvo",
-            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerIndicadores
+            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerIndicadores, Oculto = true
         },
         // A auditoria do atendimento: VerAuditoria, o bit da FISCALIZAÇÃO (só da direção nos perfis padrão). A
         // tela lê conversas de pacientes e julga a equipe — a mesma natureza da trilha de auditoria —, e os 31 bits
@@ -293,7 +322,7 @@ public sealed class ModuloGerente : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveComissaoRecuperacao, Rotulo = "Comiss\u00E3o de recupera\u00E7\u00E3o", Glifo = "\uE8C7", Icone = "recibo",
-            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerFinanceiro
+            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
         {

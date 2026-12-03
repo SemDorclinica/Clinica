@@ -300,8 +300,8 @@ public static class LeituraDaProvisao
     public static string? AvisoSemPreco(int guias) => guias switch
     {
         0 => null,
-        1 => "1 guia sem preço na tabela ficou fora do produzido. Cadastre o preço em Tabela de preços.",
-        _ => $"{guias} guias sem preço na tabela ficaram fora do produzido. Cadastre os preços em Tabela de preços."
+        1 => "1 guia sem preço na tabela ficou fora do produzido. Cadastre o preço em Administração › Preços de convênio.",
+        _ => $"{guias} guias sem preço na tabela ficaram fora do produzido. Cadastre os preços em Administração › Preços de convênio."
     };
 
     public static string NotaDoExcedente(decimal valor)

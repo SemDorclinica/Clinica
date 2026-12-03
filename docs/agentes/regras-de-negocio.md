@@ -5317,3 +5317,22 @@ segunda a frase fala de sexta e diz "Sexta-feira, 04/12", não "Ontem"; sem movi
 produzido usa a MESMA conta do Demonstrativo e da provisão (guia sem preço fica fora e é contada na frase); particular
 não ganha valor produzido, o que ele vale é o que entrou no caixa. O caixa é só o REALIZADO, pela data de pagamento.
 Na tela ela é lida em paralelo e falha sozinha: a mesa continua inteira, só sem a frase.
+
+**A GESTÃO EM CINCO TELAS (dez/2026, decisão da direção).** A gestora usa UM app (o Gerente Geral), sem pessoa de
+financeiro. O menu da Direção abre com: **Mesa da direção · Demonstrativo do mês** (Produção, Por convênio, Tendências)
+**· Dinheiro** (Caixa, Contas, Quem me deve, Cartão, Conciliação, Banco, Fluxo, Próximos 90 dias, Taxas e impostos)
+**· Resultado do mês** (Resultado, Margem por sessão, Custo de receber) **· Repasse** (A pagar, Tabela de repasse).
+Tabela de preços (convênio e particular) e Plano de contas são abas de **Administração**. Estoque e Pacotes ficam.
+- **Saíram do menu, sem apagar código** (primeira etapa; apaga-se depois de dois meses sem ninguém pedir de volta):
+  Fechamento de caixa, Comissão de recuperação e a tela separada de Metas. São itens `Oculto`: a rota por chave
+  continua — "Definir a meta" na Mesa e no Resultado abre a tela de Metas, e a pauta da Mesa ainda leva ao fechamento
+  quando há dia de caixa sem conferir. ⚠️ Esse alerta da pauta ficou de pé de propósito e está PENDENTE de decisão da
+  direção: conferir caixa é controle contra desvio interno; ou ele sai junto com a tela, ou a tela volta.
+- **Como o Financeiro cede o lugar:** os três grupos do módulo Financeiro (Caixa, Contas, Recebimentos) declaram
+  `CedeA = ChavesSuite.GrupoDinheiro`. Onde o "Dinheiro" da Direção existe (Gerente Geral e gestão web) eles somem do
+  menu; no `Clinica.Financeiro.exe`, que não carrega a Direção, continuam como eram. A regra mora no shell
+  (`ShellViewModel.Cedeu`) e é espelhada em `tools/gerar-catalogo-gestao-web.py` — mexeu numa, mexa na outra.
+- **Rede:** `MenuDaGestaoTests` lê o catálogo gerado e fixa as cinco telas, as abas do Dinheiro, o que saiu e "uma
+  porta por pergunta" nas áreas Gestão e Financeiro. Ela NÃO cobre a área Clínica, onde o catálogo tem "Agenda" e
+  "Minha agenda" reivindicando a mesma tela (o app resolve em runtime pela `OrganizacaoNavegacao`, que o catálogo não aplica).
+- Tela nova de gestão entra como ABA de uma das cinco, nunca como linha nova; chave de tela não muda (endereço estável).

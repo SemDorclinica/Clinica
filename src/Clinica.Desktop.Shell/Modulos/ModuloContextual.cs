@@ -9,7 +9,7 @@ public sealed class ModuloContextual(IModuloApp modulo, params string[] visiveis
     public IReadOnlyList<ItemMenuModulo> Itens { get; } = modulo.Itens.Select(i => new ItemMenuModulo
     {
         Chave = i.Chave, Rotulo = i.Rotulo, Grupo = i.Grupo, Glifo = i.Glifo, Icone = i.Icone, PreservarAoNavegar = i.PreservarAoNavegar,
-        Requer = i.Requer, RequerAlgum = i.RequerAlgum, PerfilExclusivo = i.PerfilExclusivo, Oculto = !visiveis.Contains(i.Chave), Abas = i.Abas
+        Requer = i.Requer, RequerAlgum = i.RequerAlgum, PerfilExclusivo = i.PerfilExclusivo, Oculto = !visiveis.Contains(i.Chave), Abas = i.Abas, CedeA = i.CedeA
     }).ToList();
     public void Registrar(IServiceCollection servicos) => modulo.Registrar(servicos);
     public object? CriarTela(string chave, IServiceProvider servicos) => modulo.CriarTela(chave, servicos);
