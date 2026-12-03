@@ -16,7 +16,7 @@ namespace Clinica.Crm.Bridge;
 // vira "Pediu para cancelar" e a recepção aceita na própria agenda (out/2026). Cancelar
 // sozinho só com CRM_CANCEL_ENABLED=true (decisão da clínica).
 public sealed record BridgeOptions(bool CancelEnabled=false);
-public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,BridgeOptions? options=null)
+public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,BridgeOptions? options=null,PendenciaService? pendencias=null)
 {
     static readonly TimeZoneInfo Zone=TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     static DateTime Now()=>TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,Zone).DateTime;
@@ -34,6 +34,13 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
         // As reservas sem ficha abertas, para o lembrete da véspera (decisão do dono, nov/2026) — ver ReservationsOf.
         var reservas=await db.ReservasDeHorario.AsNoTracking().Include(r=>r.Profissional)
             .Where(r=>r.Situacao==SituacaoDaReserva.Reservada&&r.DataHora>=now&&r.DataHora<until).OrderBy(r=>r.DataHora).Take(2000).ToListAsync(ct);
+        // Guias que cada paciente deve (dez/2026): a MESMA conta da fila "Guias a receber" da Recepção
+        // (PendenciaService), em fila no mesmo contexto. Se ela falhar, o lembrete não pode parar por causa
+        // de um acréscimo: vai ao log e o snapshot sai sem o pedido da guia.
+        var devendo=new Dictionary<int,int>();
+        if(pendencias is not null)
+            try{devendo=(await pendencias.CodigosPendentesAsync(DateOnly.FromDateTime(now),ct)).GroupBy(p=>p.PacienteId).ToDictionary(g=>g.Key,g=>g.Count());}
+            catch(Exception ex) when(ex is not OperationCanceledException){Clinica.Application.Diagnostico.Registrar("Ponte do CRM — guias pendentes não puderam ser lidas para o snapshot",ex);}
         return new(DateTimeOffset.UtcNow,catalog,appointments.Select(a=>{
             var code=a.EspecialidadeConsultaCodigo??a.EspecialidadeConsulta?.ToString()??"";
             var contact=contacts.FirstOrDefault(c=>c.AgendamentoId==a.Id);
@@ -41,7 +48,7 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
             // A resposta do paciente pela MESMA regra do balcão (RodadaDeConfirmacao.Classificar):
             // o CRM avisa a recepção de quem confirmou e de quem não vem.
             var answer=AnswerOf(contact);
-            return new ClinicAppointment(a.Id,a.PacienteId,a.Paciente?.Nome??"Paciente",Phone(a.Paciente?.Telefone),new DateTimeOffset(DateTime.SpecifyKind(a.DataHora,DateTimeKind.Unspecified),Zone.GetUtcOffset(a.DataHora)),code,catalog.FirstOrDefault(s=>s.Code==code)?.Name??code,a.Profissional?.Nome??"",a.Status==StatusAgendamento.Agendado?"scheduled":a.Status.ToString(),Revision(a),confirmation,answer,At(contact?.RespondidoEm),At(contact?.EnviadoEm),At(a.CriadoEm));
+            return new ClinicAppointment(a.Id,a.PacienteId,a.Paciente?.Nome??"Paciente",Phone(a.Paciente?.Telefone),new DateTimeOffset(DateTime.SpecifyKind(a.DataHora,DateTimeKind.Unspecified),Zone.GetUtcOffset(a.DataHora)),code,catalog.FirstOrDefault(s=>s.Code==code)?.Name??code,a.Profissional?.Nome??"",a.Status==StatusAgendamento.Agendado?"scheduled":a.Status.ToString(),Revision(a),confirmation,answer,At(contact?.RespondidoEm),At(contact?.EnviadoEm),At(a.CriadoEm),devendo.GetValueOrDefault(a.PacienteId));
         }).ToArray(),reservas.Select(r=>ReservationOf(r,catalog)).ToArray());
     }
     /// <summary>

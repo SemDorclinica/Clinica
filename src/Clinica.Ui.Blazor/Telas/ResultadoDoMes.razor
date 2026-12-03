@@ -87,7 +87,7 @@
             <section class="cartao cartao-corpo" aria-label="Caixa e competência">
                 <div class="cartao-titulo">
                     <div>
-                        <h2>Caixa e competência, lado a lado</h2>
+                        <h2>Caixa, competência e gerencial, lado a lado</h2>
                         <p>@DinheiroNaTela.RegimeDeCompetencia</p>
                     </div>
                 </div>
@@ -101,23 +101,33 @@
                     <div class="tabela-rolagem">
                         <table class="lista resultado-regimes">
                             <thead>
-                                <tr><th></th><th class="direita">Caixa</th><th class="direita">Competência</th><th>Na competência, ainda não se moveu</th></tr>
+                                <tr><th></th><th class="direita">Caixa</th><th class="direita">Competência</th><th class="direita">Gerencial</th><th>Na competência, ainda não se moveu</th></tr>
                             </thead>
                             <tbody>
-                                <tr><td>Receita bruta</td><td class="direita numero">@Formato.Dinheiro(r.Receita)</td><td class="direita numero">@Formato.Dinheiro(c.Receita)</td>
+                                <tr><td>Receita bruta</td><td class="direita numero">@Formato.Dinheiro(r.Receita)</td><td class="direita numero">@Formato.Dinheiro(c.Receita)</td><td class="direita numero">@(_gerencial is { } g1 ? Formato.Dinheiro(g1.Receita) : "—")</td>
                                     <td class="secundario">@(c.ReceitaAReceber > 0 ? $"{Formato.Dinheiro(c.ReceitaAReceber)} a receber" : "nada a receber")</td></tr>
-                                <tr><td>Deduções (taxa e imposto)</td><td class="direita numero">@Formato.Dinheiro(r.Deducoes)</td><td class="direita numero">@Formato.Dinheiro(c.Deducoes)</td><td></td></tr>
-                                <tr><td>Despesas</td><td class="direita numero">@Formato.Dinheiro(r.Despesas)</td><td class="direita numero">@Formato.Dinheiro(c.Despesas)</td>
+                                <tr><td>Deduções (taxa e imposto)</td><td class="direita numero">@Formato.Dinheiro(r.Deducoes)</td><td class="direita numero">@Formato.Dinheiro(c.Deducoes)</td><td class="direita numero">@(_gerencial is { } g2 ? Formato.Dinheiro(g2.Deducoes) : "—")</td><td></td></tr>
+                                <tr><td>Despesas</td><td class="direita numero">@Formato.Dinheiro(r.Despesas)</td><td class="direita numero">@Formato.Dinheiro(c.Despesas)</td><td class="direita numero">@(_gerencial is { } g3 ? Formato.Dinheiro(g3.Despesas) : "—")</td>
                                     <td class="secundario">@(c.DespesasAPagar > 0 ? $"{Formato.Dinheiro(c.DespesasAPagar)} a pagar" : "nada a pagar")</td></tr>
                                 <tr class="resultado-regimes-total"><td>Resultado</td>
                                     <td class="direita numero"><span class="@(r.Prejuizo ? "negativo" : null)">@Formato.Dinheiro(r.Resultado)</span></td>
-                                    <td class="direita numero"><span class="@(c.Prejuizo ? "negativo" : null)">@Formato.Dinheiro(c.Resultado)</span></td><td></td></tr>
-                                <tr><td>Margem</td><td class="direita numero">@LeituraDoResultado.Margem(r.Margem)</td><td class="direita numero">@LeituraDoResultado.Margem(c.Margem)</td><td></td></tr>
+                                    <td class="direita numero"><span class="@(c.Prejuizo ? "negativo" : null)">@Formato.Dinheiro(c.Resultado)</span></td>
+                                    <td class="direita numero">@if (_gerencial is { } g4) {<span class="@(g4.Prejuizo ? "negativo" : null)">@Formato.Dinheiro(g4.Resultado)</span>} else {<span>—</span>}</td><td></td></tr>
+                                <tr><td>Margem</td><td class="direita numero">@LeituraDoResultado.Margem(r.Margem)</td><td class="direita numero">@LeituraDoResultado.Margem(c.Margem)</td><td class="direita numero">@(_gerencial is { } g5 ? LeituraDoResultado.Margem(g5.Margem) : "—")</td><td></td></tr>
                             </tbody>
                         </table>
                     </div>
                     <p class="resultado-regimes-frase">@DinheiroNaTela.ResumoCompetencia(c) @DinheiroNaTela.DiferencaEntreRegimes(r, c)</p>
                     <Aviso Tom="atencao" Texto="@DinheiroNaTela.ProducaoSemValor(c)" />
+                    @if (_gerencial is { } g)
+                    {
+                        <p class="resultado-regimes-frase">@LeituraDaProvisao.RegimeGerencial @LeituraDaProvisao.ResumoGerencial(g)</p>
+                        <Aviso Tom="atencao" Texto="@LeituraDaProvisao.RessalvaDoGerencial(g)" />
+                    }
+                    else
+                    {
+                        <Aviso Tom="atencao" Texto="A coluna Gerencial não pôde ser apurada agora; caixa e competência continuam valendo." />
+                    }
                 }
                 else
                 {
@@ -271,6 +281,7 @@
     private string? _erroResultado;
 
     private ResultadoPorCompetencia? _competencia;
+    private ResultadoGerencial? _gerencial;
     private bool _competenciaNaoVerificada;
     private string? _erroCompetencia;
 
@@ -340,6 +351,19 @@
         }
         if (geracao != _geracao || Descartada) return;
 
+        // O gerencial falha SOZINHO: sem ele, caixa e competência continuam na tela e a coluna mostra "—".
+        ResultadoGerencial? gerencial = null;
+        try
+        {
+            using var escopo = Escopo();
+            gerencial = await escopo.ServiceProvider.GetRequiredService<ResultadoGerencialService>().DoMesAsync(ano, mes);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — resultado gerencial não pôde ser lido", ex);
+        }
+        if (geracao != _geracao || Descartada) return;
+
         IReadOnlyList<OrcamentoApurado>? tetos = null;
         string? erroOrcamento = null;
         try
@@ -384,6 +408,7 @@
         // Tudo publicado depois do último await (parcela 62).
         _resultado = resultado;
         _competencia = competencia;
+        _gerencial = gerencial;
         _competenciaNaoVerificada = competencia is null;
         _erroCompetencia = erroCompetencia;
         _metas = metas;
@@ -473,6 +498,16 @@
                 linhas.Add(["Competência", "Despesas a pagar", Formato.Dinheiro(c.DespesasAPagar)]);
                 linhas.Add(["Competência", "Resultado", Formato.Dinheiro(c.Resultado)]);
                 linhas.Add(["Competência", "Margem", LeituraDoResultado.Margem(c.Margem)]);
+            }
+            // O gerencial é a terceira coluna da tela: quem recebe o arquivo vê as três contas.
+            if (_gerencial is { } g)
+            {
+                linhas.Add(["Gerencial", "Receita da competência (sem convênios)", Formato.Dinheiro(g.ReceitaDaCompetencia - g.ConveniosNaCompetencia)]);
+                linhas.Add(["Gerencial", "Convênios: produzido menos a perda esperada", Formato.Dinheiro(g.ProvisaoDosConvenios)]);
+                linhas.Add(["Gerencial", "Deduções (taxa e imposto)", Formato.Dinheiro(g.Deducoes)]);
+                linhas.Add(["Gerencial", "Despesas", Formato.Dinheiro(g.Despesas)]);
+                linhas.Add(["Gerencial", "Resultado", Formato.Dinheiro(g.Resultado)]);
+                linhas.Add(["Gerencial", "Margem", LeituraDoResultado.Margem(g.Margem)]);
             }
             var erro = await Host.ExportarCsvAsync(["Tipo", "Categoria", "Valor"], linhas, $"resultado-{Mes:yyyy-MM}.csv");
             if (erro is not null) Notificacoes.Erro(erro);

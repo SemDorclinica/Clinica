@@ -104,9 +104,11 @@ def item(corpo, consts):
     perfil = re.search(r'PerfilExclusivo\s*=\s*PerfilAcesso\.(\w+)', corpo)
     abas = [{'rotulo': texto(a), 'chave': resolver(c, consts)}
             for a, c in re.findall(r'new\s+AbaMenu\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*([^)]+?)\s*\)', corpo)]
+    cede = re.search(r'\bCedeA\s*=\s*([^,}\n]+)', corpo)
     return {
         'chave': chave, 'rotulo': rotulo, 'descricao': texto(desc.group(1)) if desc else None,
         'oculto': bool(re.search(r'\bOculto\s*=\s*true', corpo)),
+        '_cedeA': resolver(cede.group(1), consts) if cede else None,
         'requer': permissoes(corpo, r'\bRequer'), 'requerAlgum': permissoes(corpo, r'\bRequerAlgum'),
         'perfilExclusivo': perfil.group(1) if perfil else None, 'abas': abas,
     }
@@ -185,6 +187,12 @@ def gerar():
                                      'requer': i['requer'], 'requerAlgum': i['requerAlgum'], 'perfilExclusivo': None,
                                      'abas': [], 'componente': componentes.get(a['chave'])}
                 area_de[a['chave']] = area_de[i['chave']]
+    # Como o shell do Gerente (ItemMenuModulo.CedeA): o composto que cede o lugar a outro que
+    # EXISTE e é visível sai do menu — as abas dele já moram no outro. A marca é só do gerador.
+    for i in itens.values():
+        alvo = itens.get(i.pop('_cedeA', None) or '')
+        if alvo is not None and not alvo['oculto'] and alvo['abas']:
+            i['oculto'] = True
     # Na barra: o item visível que não é aba de outro item visível (a aba já aparece dentro do pai).
     visiveis = [i for i in itens.values() if not i['oculto']]
     abas_de_visiveis = {a['chave'] for i in visiveis for a in i['abas'] if len(i['abas']) > 1}

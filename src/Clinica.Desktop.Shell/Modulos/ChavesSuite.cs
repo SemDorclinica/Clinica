@@ -94,6 +94,18 @@ public static class ChavesSuite
     public const string GrupoPacientes = "pacientes";
 
     /// <summary>
+    /// O composto "Dinheiro" da Direção (dez/2026). Mora aqui porque o Financeiro o cita sem
+    /// referenciar o módulo do Gerente: os grupos Caixa, Contas e Recebimentos CEDEM o lugar a ele.
+    /// </summary>
+    public const string GrupoDinheiro = "direcao-dinheiro";
+
+    // Telas do Financeiro que a Direção compõe em abas (dez/2026): a chave escrita num lugar só.
+    public const string FluxoCaixa = "fluxo-caixa";
+    public const string Taxas = "taxas";
+    public const string Repasses = "repasses";
+    public const string PlanoContas = "plano-contas";
+
+    /// <summary>
     /// "Prontuário" — o composto que Recepção e Consultório publicam (set/2026, o grupo
     /// ATENDIMENTO). A Recepção o publica com "Por paciente · Registros e pendências ·
     /// Exames"; o Consultório, sem a tela por paciente, com as duas últimas. A MESMA

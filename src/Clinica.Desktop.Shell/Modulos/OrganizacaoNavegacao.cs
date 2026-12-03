@@ -73,6 +73,6 @@ public static class OrganizacaoNavegacao
         return new ItemMenuModulo { Chave = item.Chave, Rotulo = rotulo, Grupo = grupo,
             Glifo = item.Glifo, Icone = item.Icone, Requer = requer, RequerAlgum = requerAlgum, PerfilExclusivo = item.PerfilExclusivo,
             Inicial = item.Inicial, Oculto = oculto, Abas = abas, PreservarAoNavegar = item.PreservarAoNavegar,
-            Principal = item.Principal };
+            Principal = item.Principal, CedeA = item.CedeA };
     }
 }

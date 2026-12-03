@@ -3676,6 +3676,117 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .OrderBy(l => l.Id)
             .ToListAsync(ct);
 
+    // ===== Exceções da agenda (dez/2026) =====
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.HorarioParaExcecoes>> HorariosParaExcecoesAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default)
+        => await ConsultaHorariosParaExcecoes(inicio, fimExclusivo).ToListAsync(ct);
+
+    /// <summary>Só colunas (nada da ficha além do nome) — exposta para a rede de tradução do Npgsql.</summary>
+    internal IQueryable<Clinica.Application.Servicos.HorarioParaExcecoes> ConsultaHorariosParaExcecoes(DateTime inicio, DateTime fimExclusivo)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(a => a.DataHora >= inicio && a.DataHora < fimExclusivo)
+            .OrderBy(a => a.Id)
+            .Select(a => new Clinica.Application.Servicos.HorarioParaExcecoes(
+                a.Id, a.PacienteId, a.Paciente!.Nome, a.DataHora, a.Status, a.ChegadaEm, a.InicioAtendimentoEm,
+                a.Profissional != null ? a.Profissional.Nome : null,
+                a.Particular, a.Paciente.Convenio, a.Paciente.ConvenioCodigo, a.AtendimentoId, a.ChegadaSemRecepcao));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.EventoDaAgenda>> EventosDaAgendaAsync(
+        IReadOnlyCollection<string> acoes, DateTime desde, CancellationToken ct = default)
+        => await ConsultaEventosDaAgenda(acoes, desde).ToListAsync(ct);
+
+    internal IQueryable<Clinica.Application.Servicos.EventoDaAgenda> ConsultaEventosDaAgenda(IReadOnlyCollection<string> acoes, DateTime desde)
+        => _db.Auditoria.AsNoTracking()
+            .Where(e => acoes.Contains(e.Acao) && e.DataHora >= desde && e.PacienteId != null)
+            .OrderBy(e => e.Id)
+            .Select(e => new Clinica.Application.Servicos.EventoDaAgenda(e.Acao, e.Operador, e.DataHora, e.Detalhe, e.PacienteId));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.EvolucaoDoDia>> EvolucoesVivasDoPeriodoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaEvolucoesVivasDoPeriodo(inicio, fim).ToListAsync(ct);
+
+    /// <summary>Paciente, dia e horário — NENHUM texto do prontuário sai daqui.</summary>
+    internal IQueryable<Clinica.Application.Servicos.EvolucaoDoDia> ConsultaEvolucoesVivasDoPeriodo(DateOnly inicio, DateOnly fim)
+        => _db.Evolucoes.AsNoTracking()
+            .Where(e => e.Data >= inicio && e.Data <= fim && e.CanceladaEm == null)
+            .Select(e => new Clinica.Application.Servicos.EvolucaoDoDia(e.PacienteId, e.Data, e.AgendamentoId));
+
+    public async Task<IReadOnlySet<int>> HorariosComEntradaOuPacoteAsync(
+        IReadOnlyCollection<int> agendamentoIds, IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+    {
+        if (agendamentoIds.Count == 0) return new HashSet<int>();
+        var horarios = agendamentoIds.Distinct().ToList();
+        var atendimentos = atendimentoIds.Distinct().ToList();
+        // Em FILA: o mesmo DbContext não aceita duas consultas ao mesmo tempo.
+        var entradas = await ConsultaEntradasDosHorarios(horarios, atendimentos).ToListAsync(ct);
+        var pacotes = await _db.ConsumosPacote.AsNoTracking()
+            .Where(c => (c.AgendamentoId != null && horarios.Contains(c.AgendamentoId.Value))
+                        || (c.AtendimentoId != null && atendimentos.Contains(c.AtendimentoId.Value)))
+            .Select(c => new { c.AgendamentoId, c.AtendimentoId }).ToListAsync(ct);
+        var porAtendimento = entradas.Where(e => e.AtendimentoId != null).Select(e => e.AtendimentoId!.Value)
+            .Concat(pacotes.Where(p => p.AtendimentoId != null).Select(p => p.AtendimentoId!.Value)).ToHashSet();
+        var pagos = entradas.Where(e => e.AgendamentoId != null).Select(e => e.AgendamentoId!.Value)
+            .Concat(pacotes.Where(p => p.AgendamentoId != null).Select(p => p.AgendamentoId!.Value)).ToHashSet();
+        if (porAtendimento.Count > 0)
+        {
+            var donos = await _db.Agendamentos.AsNoTracking()
+                .Where(a => horarios.Contains(a.Id) && a.AtendimentoId != null && porAtendimento.Contains(a.AtendimentoId.Value))
+                .Select(a => a.Id).ToListAsync(ct);
+            pagos.UnionWith(donos);
+        }
+        pagos.IntersectWith(horarios);
+        return pagos;
+    }
+
+    /// <summary>As entradas vivas ligadas a estes horários ou atendimentos — para a rede de tradução.</summary>
+    internal IQueryable<EntradaDoHorario> ConsultaEntradasDosHorarios(IReadOnlyCollection<int> horarios, IReadOnlyCollection<int> atendimentos)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado
+                && ((l.AgendamentoId != null && horarios.Contains(l.AgendamentoId.Value))
+                    || (l.AtendimentoId != null && atendimentos.Contains(l.AtendimentoId.Value))))
+            .Select(l => new EntradaDoHorario(l.AgendamentoId, l.AtendimentoId));
+
+    /// <summary>A consulta de <see cref="HorariosDoDemonstrativoAsync"/>, exposta para a rede de tradução do Npgsql.</summary>
+    internal IQueryable<Clinica.Application.Servicos.HorarioDoDemonstrativo> ConsultaHorariosDoDemonstrativo(DateTime inicio, DateTime fimExclusivo)
+        => _db.Agendamentos.AsNoTracking()
+            .Where(a => a.DataHora >= inicio && a.DataHora < fimExclusivo)
+            .Select(a => new Clinica.Application.Servicos.HorarioDoDemonstrativo(
+                a.DataHora, a.Status, a.ModalidadePrevista, a.ModalidadeCodigo, a.Particular,
+                a.Paciente!.Convenio, a.Paciente.ConvenioCodigo));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.HorarioDoDemonstrativo>> HorariosDoDemonstrativoAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default)
+        => await ConsultaHorariosDoDemonstrativo(inicio, fimExclusivo).ToListAsync(ct);
+
+    /// <summary>A consulta de <see cref="SessoesDoDemonstrativoAsync"/>, exposta para a rede de tradução do Npgsql.</summary>
+    internal IQueryable<Clinica.Application.Servicos.SessaoDoDemonstrativo> ConsultaSessoesDoDemonstrativo(DateOnly inicio, DateOnly fim)
+        => _db.Atendimentos.AsNoTracking()
+            // A COLUNA, não a propriedade derivada `Estornado` (o EF recusaria em runtime).
+            .Where(a => a.Data >= inicio && a.Data <= fim && a.EstornadoEm == null)
+            .OrderBy(a => a.Id)
+            .Select(a => new Clinica.Application.Servicos.SessaoDoDemonstrativo(
+                a.Id, a.Data, a.Modalidade, a.ModalidadeCodigo, a.Particular, a.EspecialidadeConsulta,
+                a.Paciente!.Convenio, a.Paciente.ConvenioCodigo,
+                a.Codigos.Select(c => new Clinica.Application.Servicos.GuiaDoDemonstrativo(c.Tipo, c.Especialidade, c.Status)).ToList()));
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.SessaoDoDemonstrativo>> SessoesDoDemonstrativoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSessoesDoDemonstrativo(inicio, fim).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Clinica.Application.Servicos.EntradaDeConvenio>> EntradasDeConvenioAsync(DateOnly desde, CancellationToken ct = default)
+        => await ConsultaEntradasDeConvenio(desde).ToListAsync(ct);
+
+    /// <summary>A consulta das entradas de convênio, exposta para a rede de tradução.</summary>
+    internal IQueryable<Clinica.Application.Servicos.EntradaDeConvenio> ConsultaEntradasDeConvenio(DateOnly desde)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado)
+            .Where(l => l.FormaPagamento == FormaPagamento.Convenio && (l.ConvenioCodigo != null || l.Convenio != null))
+            .Where(l => l.DataPagamento != null && l.DataPagamento >= desde)
+            .OrderBy(l => l.DataPagamento).ThenBy(l => l.Id)
+            .Select(l => new Clinica.Application.Servicos.EntradaDeConvenio(l.Id, l.ConvenioCodigo, l.Convenio, l.DataPagamento!.Value, l.Valor,
+                l.CodigoFaturamentoId, l.DocumentoReferencia, l.Descricao, l.CriadoPor));
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
     {
@@ -4082,7 +4193,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             {
                 CategoriaId = l.CategoriaFinanceiraId,
                 ValorTaxa = l.ValorTaxa,
-                ValorImposto = l.ValorImposto
+                ValorImposto = l.ValorImposto,
+                DeOperadora = l.FormaPagamento == FormaPagamento.Convenio && (l.ConvenioCodigo != null || l.Convenio != null)
             })
             .ToListAsync(ct);
 
@@ -4917,5 +5029,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         return $"Não foi possível gravar. O banco respondeu: {causa}";
     }
 }
+
+/// <summary>A que horário ou atendimento uma entrada do caixa está ligada.</summary>
+public sealed record EntradaDoHorario(int? AgendamentoId, int? AtendimentoId);
 
 /// <summary>Uma linha da contagem dos horários sem desfecho (0 = sem profissional).</summary>

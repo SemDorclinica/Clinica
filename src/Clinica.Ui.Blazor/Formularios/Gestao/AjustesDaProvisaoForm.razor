@@ -1,0 +1,123 @@
+@*
+  PERDA ESPERADA POR OPERADORA e o MÊS EM QUE A CONTA COMEÇA (dez/2026). Quem cadastra é a gestora:
+  o sistema não inventa percentual — operadora em branco fica "não cadastrada" e a aba avisa.
+  A tela só lê e grava (ParametrosService); quem usa os números é o ProvisaoPorOperadoraService.
+  Segunda barreira: EditarFinanceiro.
+*@
+@namespace Clinica.Ui.Blazor.Formularios
+@using Clinica.Domain.Regras
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Perda esperada e início da conta"
+       Subtitulo="Quanto do produzido a preço de tabela a clínica não espera receber de cada operadora (glosa, tabela defasada)."
+       AoFechar="AoFechar">
+    <ChildContent>
+        @if (_carregando)
+        {
+            <Esqueleto Altura="220" />
+        }
+        else if (_falhaAoAbrir is not null)
+        {
+            <Aviso Tom="erro" Texto="@_falhaAoAbrir" />
+        }
+        else
+        {
+            <Campo Rotulo="A conta começa em" Obrigatorio="true" Erro="@_erroInicio"
+                   Dica="Produção e depósitos anteriores a este mês não entram. Use o mês a partir do qual os depósitos estão lançados.">
+                <input type="month" class="campo" @bind="_inicio" max="@DateTime.Today.ToString("yyyy-MM")" />
+            </Campo>
+            <fieldset class="prov-perdas">
+                <legend>Perda esperada por operadora (%)</legend>
+                <span class="campo-dica">Em branco = não cadastrada (a conta usa 0% e avisa). 0 = a clínica espera receber a tabela cheia.</span>
+                @foreach (var o in _operadoras)
+                {
+                    var op = o;
+                    <label class="prov-perda">
+                        <span>@o.Nome</span>
+                        <input class="campo valor" value="@_perdas.GetValueOrDefault(o.Codigo)" maxlength="6" inputmode="decimal" placeholder="—"
+                               aria-label="Perda esperada de @o.Nome, em %" @oninput="ev => _perdas[op.Codigo] = ev.Value?.ToString()" />
+                    </label>
+                }
+            </fieldset>
+            <Aviso Tom="erro" Texto="@_mensagem" />
+        }
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync"
+                disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite editar o financeiro.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Gravar")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private sealed record Opcao(string Codigo, string Nome);
+
+    private bool _carregando = true, _ocupado;
+    private string? _falhaAoAbrir, _mensagem, _erroInicio;
+    private IReadOnlyList<Opcao> _operadoras = [];
+    private readonly Dictionary<string, string?> _perdas = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime? _inicio;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var parametros = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            _inicio = (await parametros.InicioDaProvisaoAsync(hoje)).ToDateTime(TimeOnly.MinValue);
+            var gravadas = await parametros.PerdaEsperadaPorConvenioAsync();
+            _operadoras = CatalogoConvenios.Ativos.Where(c => c.GeraGuia)
+                .Select(c => new Opcao(c.Codigo, c.Nome))
+                .OrderBy(c => c.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)).ToList();
+            foreach (var o in _operadoras)
+                _perdas[o.Codigo] = gravadas.TryGetValue(o.Codigo, out var p) ? p.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR")) : null;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ajustes da provisão não puderam ser abertos", ex);
+            _falhaAoAbrir = $"Não foi possível abrir o formulário: {ex.Message}";
+        }
+        finally { _carregando = false; }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = _erroInicio = null;
+        if (_inicio is null) { _erroInicio = "Informe o mês em que a conta começa."; return; }
+        var lidas = new Dictionary<string, decimal?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in _operadoras)
+        {
+            var texto = _perdas.GetValueOrDefault(o.Codigo);
+            if (string.IsNullOrWhiteSpace(texto)) { lidas[o.Codigo] = null; continue; }
+            if (LeituraDaProvisao.LerPercentual(texto) is not { } p) { _mensagem = $"A perda esperada de {o.Nome} precisa ser um percentual entre 0 e 100."; return; }
+            lidas[o.Codigo] = p;
+        }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "mudar a perda esperada");
+            using var escopo = Escopos.CreateScope();
+            var parametros = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            await parametros.DefinirInicioDaProvisaoAsync(new DateOnly(_inicio.Value.Year, _inicio.Value.Month, 1), hoje);
+            foreach (var (codigo, perda) in lidas) await parametros.DefinirPerdaEsperadaAsync(codigo, perda);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ajustes da provisão não puderam ser gravados", ex);
+            _mensagem = ex.Message;
+        }
+        finally { _ocupado = false; }
+    }
+}

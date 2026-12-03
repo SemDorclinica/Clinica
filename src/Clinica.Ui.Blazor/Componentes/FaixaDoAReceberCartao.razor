@@ -1,0 +1,23 @@
+@*
+  A PREVISÃO EM FAIXA do a receber das operadoras (dez/2026): pessimista, provável e otimista. Os três
+  números e as frases são do ProvisaoPorOperadora.Faixa / LeituraDaProvisao, com teste; aqui só se desenha.
+  Usado na aba "A receber das operadoras" (Produção) e no Caixa dos próximos dias — a mesma conta nas duas.
+*@
+<section class="cartao cartao-corpo" aria-label="Previsão em faixa do a receber das operadoras">
+    <div class="cartao-titulo">
+        <div>
+            <h2>@Titulo</h2>
+            <p>@LeituraDaProvisao.SemDataDeOperadora</p>
+        </div>
+    </div>
+    <div class="prov-faixa">
+        <div><span class="secundario">Pessimista</span><strong>@Formato.Dinheiro(Faixa.Pessimista)</strong><span class="secundario">@LeituraDaProvisao.NotaDoPessimista</span></div>
+        <div class="prov-faixa-meio"><span class="secundario">Provável</span><strong>@Formato.Dinheiro(Faixa.Provavel)</strong><span class="secundario">@LeituraDaProvisao.NotaDoProvavel</span></div>
+        <div><span class="secundario">Otimista</span><strong>@Formato.Dinheiro(Faixa.Otimista)</strong><span class="secundario">@LeituraDaProvisao.NotaDoOtimista</span></div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public FaixaDoAReceber Faixa { get; set; } = default!;
+    [Parameter] public string Titulo { get; set; } = "Previsão em faixa";
+}

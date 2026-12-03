@@ -1583,6 +1583,48 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<LancamentoFinanceiro>> EntradasDoHorarioAsync(
         int agendamentoId, CancellationToken ct = default);
 
+    // ===== Exceções da agenda (dez/2026): quatro leituras enxutas, só colunas =====
+
+    /// <summary>Os horários com hora marcada em [inicio, fimExclusivo), com o que o relatório de exceções lê.</summary>
+    Task<IReadOnlyList<Servicos.HorarioParaExcecoes>> HorariosParaExcecoesAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default);
+
+    /// <summary>As linhas da trilha destas ações gravadas de <paramref name="desde"/> em diante (sem fim: o ato pode vir depois).</summary>
+    Task<IReadOnlyList<Servicos.EventoDaAgenda>> EventosDaAgendaAsync(
+        IReadOnlyCollection<string> acoes, DateTime desde, CancellationToken ct = default);
+
+    /// <summary>As evoluções NÃO canceladas do período: paciente, dia e horário — nenhum texto clínico.</summary>
+    Task<IReadOnlyList<Servicos.EvolucaoDoDia>> EvolucoesVivasDoPeriodoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    /// <summary>
+    /// Dos horários dados, os que têm entrada viva no caixa ou sessão de pacote — pelo horário ou pelo
+    /// atendimento dele.
+    /// </summary>
+    Task<IReadOnlySet<int>> HorariosComEntradaOuPacoteAsync(
+        IReadOnlyCollection<int> agendamentoIds, IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Os horários de [inicio, fimExclusivo) para o DEMONSTRATIVO DO MÊS (dez/2026): situação,
+    /// procedimento, a marca de particular e o convênio da ficha — nada mais. Sem rastreio e sem
+    /// a ficha (nem nome): a leitura cobre o mês inteiro da clínica.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.HorarioDoDemonstrativo>> HorariosDoDemonstrativoAsync(
+        DateTime inicio, DateTime fimExclusivo, CancellationToken ct = default);
+
+    /// <summary>
+    /// As sessões LANÇADAS (não estornadas) com data em [inicio, fim], cada uma com as guias
+    /// reduzidas a tipo, especialidade e situação, e o convênio da ficha. Para o demonstrativo do mês.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.SessaoDoDemonstrativo>> SessoesDoDemonstrativoAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    /// <summary>
+    /// As entradas REALIZADAS de convênio (forma "Convênio", com operadora) recebidas de
+    /// <paramref name="desde"/> em diante: depósitos de operadora e receitas de guia. Para a provisão.
+    /// </summary>
+    Task<IReadOnlyList<Servicos.EntradaDeConvenio>> EntradasDeConvenioAsync(DateOnly desde, CancellationToken ct = default);
+
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
 

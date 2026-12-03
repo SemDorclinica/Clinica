@@ -1,0 +1,91 @@
+@*
+  DEPÓSITO DE OPERADORA (dez/2026). A operadora paga um valor só, sem dizer de qual guia: a gestora
+  lança o que caiu na conta e a provisão abate a competência mais antiga em aberto.
+
+  O depósito é uma ENTRADA REALIZADA do caixa (forma "Convênio"), pelo ProvisaoPorOperadoraService →
+  FinanceiroService: caixa do dia aberto e auditoria no mesmo commit. Segunda barreira: EditarFinanceiro.
+*@
+@namespace Clinica.Ui.Blazor.Formularios
+@using Clinica.Domain.Regras
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Lançar depósito de operadora" Subtitulo="O valor que caiu na conta. Ele abate a competência mais antiga em aberto desta operadora."
+       AoFechar="AoFechar">
+    <ChildContent>
+        <div class="campos">
+            <Campo Rotulo="Operadora" Obrigatorio="true" Erro="@_erroOperadora">
+                <select class="campo" @bind="_operadora">
+                    <option value="">Escolha…</option>
+                    @foreach (var c in _operadoras) { <option value="@c.Codigo">@c.Nome</option> }
+                </select>
+            </Campo>
+            <Campo Rotulo="Caiu na conta em" Obrigatorio="true" Erro="@_erroData">
+                <input type="date" class="campo" @bind="_data" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </Campo>
+            <Campo Rotulo="Valor (R$)" Obrigatorio="true" Erro="@_erroValor" Dica="O valor líquido do extrato.">
+                <input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="16" inputmode="decimal" placeholder="0,00" />
+            </Campo>
+            <Campo Rotulo="Referência" Dica="Número do demonstrativo, GRD ou lote, se houver.">
+                <input class="campo" @bind="_referencia" maxlength="100" />
+            </Campo>
+        </div>
+        <Campo Rotulo="Observação">
+            <textarea class="campo" rows="2" @bind="_observacao" maxlength="500"></textarea>
+        </Campo>
+        <Aviso Tom="atencao" Texto="Lance aqui OU guia a guia na Conciliação, nunca o mesmo dinheiro nos dois: a conta somaria duas vezes." />
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite lançar no financeiro.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Lançar depósito")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private sealed record Opcao(string Codigo, string Nome);
+
+    private readonly IReadOnlyList<Opcao> _operadoras = CatalogoConvenios.Ativos.Where(c => c.GeraGuia)
+        .Select(c => new Opcao(c.Codigo, c.Nome))
+        .OrderBy(c => c.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)).ToList();
+
+    private string _operadora = string.Empty;
+    private DateOnly? _data = DateOnly.FromDateTime(DateTime.Today);
+    private string? _valor, _referencia, _observacao, _mensagem, _erroOperadora, _erroData, _erroValor;
+    private bool _ocupado;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = _erroOperadora = _erroData = _erroValor = null;
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        if (string.IsNullOrWhiteSpace(_operadora)) _erroOperadora = "Escolha a operadora que pagou.";
+        if (_data is null) _erroData = "Informe o dia em que o dinheiro caiu.";
+        else if (_data > hoje) _erroData = "O depósito não pode ter data futura.";
+        if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor) || valor <= 0m || decimal.Round(valor, 2) != valor)
+            _erroValor = "Informe o valor em reais e centavos.";
+        if (_erroOperadora is not null || _erroData is not null || _erroValor is not null) return;
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "lançar depósito de operadora");
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<ProvisaoPorOperadoraService>()
+                .RegistrarDepositoAsync(_operadora, _data!.Value, valor, _referencia, _observacao, SessaoUsuario.Atual.Operador, hoje);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — depósito de operadora não pôde ser lançado", ex);
+            _mensagem = ex.Message;
+        }
+        finally { _ocupado = false; }
+    }
+}

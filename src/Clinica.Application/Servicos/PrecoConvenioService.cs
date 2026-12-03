@@ -130,10 +130,24 @@ public sealed class PrecoConvenioService
         DateOnly dia,
         Especialidade? especialidade = null,
         CancellationToken ct = default)
+        => Escolher(await AtivosAsync(ct), convenioCodigo, tipo, dia, especialidade);
+
+    /// <summary>
+    /// A mesma escolha de <see cref="ResolverAsync"/> sobre um catálogo JÁ LIDO — para quem
+    /// valoriza centenas de guias numa leitura só (o demonstrativo do mês) e não pode ir ao
+    /// catálogo a cada uma. A regra mora aqui; o método assíncrono só busca a lista.
+    /// </summary>
+    public static PrecoConvenio? Escolher(
+        IEnumerable<PrecoConvenio> ativos,
+        string? convenioCodigo,
+        TipoCodigo tipo,
+        DateOnly dia,
+        Especialidade? especialidade = null)
     {
         if (string.IsNullOrWhiteSpace(convenioCodigo)) return null;
 
-        var candidatos = (await AtivosAsync(ct))
+        var candidatos = ativos
+            .Where(p => p.Ativo)
             .Where(p => string.Equals(p.ConvenioCodigo, convenioCodigo, StringComparison.OrdinalIgnoreCase))
             .Where(p => p.Tipo == tipo)
             .Where(p => p.VigenteEm(dia))

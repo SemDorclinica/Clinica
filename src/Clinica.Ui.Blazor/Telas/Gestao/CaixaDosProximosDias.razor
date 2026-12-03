@@ -118,6 +118,8 @@
             </div>
         </section>
 
+        @if (_faixa is { Provavel: > 0 } faixa) { <FaixaDoAReceberCartao Faixa="faixa" Titulo="Convênios: o que as operadoras ainda devem" /> }
+
         @if (p.Atrasadas.Count > 0 || p.SemData.Count > 0)
         {
             <section class="duas-colunas">
@@ -157,6 +159,7 @@
 
 @code {
     private ProjecaoDeCaixa? _projecao;
+    private FaixaDoAReceber? _faixa;
     private readonly HashSet<DateOnly> _abertas = [];
     private const int ItensVisiveis = 8;
     private bool _todasAtrasadas, _todasSemData;
@@ -181,8 +184,21 @@
             var projecao = await escopo.ServiceProvider.GetRequiredService<ProjecaoDeCaixaService>().ProjetarAsync(hoje);
             if (geracao != _geracao || Descartada) return;
 
+            // A faixa das operadoras falha SOZINHA: sem ela a projeção continua inteira, só sem o cartão.
+            FaixaDoAReceber? faixa = null;
+            try
+            {
+                faixa = (await escopo.ServiceProvider.GetRequiredService<ProvisaoPorOperadoraService>().GerarAsync(hoje)).Faixa();
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — faixa do a receber das operadoras não pôde ser lida na projeção", ex);
+            }
+            if (geracao != _geracao || Descartada) return;
+
             // Tudo publicado depois do último await.
             _projecao = projecao;
+            _faixa = faixa;
             _escala = Math.Max(1m, projecao.Semanas.Select(s => Math.Abs(s.Acumulado)).DefaultIfEmpty(0m).Max());
             _naoVerificado = false;
             _erro = null;

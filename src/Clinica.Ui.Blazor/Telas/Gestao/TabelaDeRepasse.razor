@@ -5,7 +5,7 @@
 
   Quem negocia valor com o médico é a DIREÇÃO (o perfil Gerente tem todas as permissões); quem
   fecha e paga é o FINANCEIRO. Por isso a tela é UMA, publicada pela MESMA chave
-  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Repasse médico" da Tabela de preços, no
+  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Tabela de repasse" do Repasse, no
   Gerente, e destino do botão "Repasse médico" da tela de Repasses, no Financeiro. No Gerente
   Geral, que carrega os dois módulos, a dedupe por chave mantém uma só.
 
@@ -25,7 +25,7 @@
 @using Clinica.Application.Modelos
 
 <div class="pagina tabela-repasse @(Carregando && _lido ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Repasse médico"
+    <CabecalhoPagina Sobretitulo="Direção · Repasse" Titulo="Repasse médico"
                      Subtitulo="Quanto cada médico recebe por guia paga — por convênio, tipo de guia e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Nova()"

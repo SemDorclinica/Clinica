@@ -23,6 +23,13 @@
 A prévia acha **sozinha** as telas (`/tela/<NomeDaClasse>`) e as sementes (por reflexão):
 nenhum arquivo comum precisa ser editado para acrescentar uma tela.
 
+⚠️ **Semente nova cria os PACIENTES dela** (dez/2026). As sementes dividem um banco só, e os testes de
+paridade das telas leem esse mesmo banco: horário, guia ou lançamento novo num paciente de OUTRA semente
+muda o que as outras telas dizem dele. A do Demonstrativo espalhou horários futuros em pacientes
+existentes, uma delas saiu da carteira de relacionamento e `RelacionamentoBlazorParidadeTests` reprovou no
+CI — numa tela que o PR não tocava. Ler dado das outras sementes (convênios, profissionais) pode; escrever
+em cima das pessoas delas, não.
+
 ## 2. O esqueleto de uma tela 🧱
 
 ```razor
@@ -133,6 +140,10 @@ node tools/PreviaBlazor/foto.js http://127.0.0.1:5199/tela/Caixa /tmp/caixa-1024
 # um formulário: cliques em ordem — "texto=Rótulo do botão" ou um seletor CSS
 node tools/PreviaBlazor/foto.js http://127.0.0.1:5199/tela/Caixa /tmp/novo.png 1366 900 "texto=Novo lançamento"
 ```
+
+⚠️ `texto=` procura um BOTÃO pelo papel: aba (`role="tab"`) não é achada por ele e a foto
+estoura o tempo. Clique a aba por seletor — `".abas button:nth-child(2)"` (dez/2026, a aba
+do Demonstrativo na Produção).
 
 O `foto.js` imprime os erros do console: tela bonita com erro no console não está pronta.
 

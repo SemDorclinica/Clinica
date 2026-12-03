@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (203 tópicos, na ordem do arquivo)
+## Índice (205 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -213,6 +213,8 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
 - A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
 - GUIAS A RECEBER — a fila da Recepção, o selo "Deve N guias" e a baixa por quem tem a permissão
+- PROVISÃO POR OPERADORA — o a receber dos convênios, a perda esperada e o depósito sem guia
+- EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 ---
 
@@ -1135,6 +1137,16 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   tudo**; e o fechamento do período **não tem segunda via** — não é gravado, é conferência
   montada na hora, então a lista devolve vazio para ele de propósito. O rótulo segue o
   **mockup**, não o enum ("Receituário", não "Receita").
+- **Demonstrativo do mês** (`DemonstrativoDoMesService`, dez/2026, aba da tela Produção): a
+  direção decidiu que a receita NASCE NO ATENDIMENTO, a preço de tabela — o contrário do
+  "produção sem valor é contada, nunca somada" que valia até aqui, e por isso a tela diz por
+  extenso que produzido não é recebido. A PRODUÇÃO vem dos atendimentos (sessão lançada por
+  fora da agenda conta) e a PERDA vem da agenda; os dois blocos nunca se somam. Guia sem
+  preço fica FORA e é contada; o valor de cancelado/falta/sem desfecho é ESTIMATIVA (média das
+  sessões do mesmo convênio e procedimento no mês; sem sessão comparável, só a contagem); o
+  particular não tem valor de tabela. A regra foi conferida contra novembro/2026 em produção
+  (R$ 110.450,93 produzidos, R$ 63.417,99 sem guia, 25 guias sem preço). A escolha do preço
+  mora em `PrecoConvenioService.Escolher` (lista já lida) — não escreva uma segunda.
 - **Repasse** (`RepasseService`, parcela 4): quem atendeu vem do **agendamento**
   (`Agendamento.ProfissionalId` + `AtendimentoId`), porque `Atendimento` é do faturamento
   e não guarda profissional. O percentual incide sobre a **receita que entrou**
@@ -5241,3 +5253,101 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   CRM (`semdor-crm`) e ainda NÃO existe — a tela não promete que o paciente foi avisado.
   ⚠️ Quem vem hoje sobe ao topo (cobrar com o paciente na frente custa uma frase); o filtro abre em
   "Vêm hoje" e "Todas" mostra a clínica inteira, da guia mais velha para a mais nova.
+- **EXCEÇÕES DA AGENDA — leitura de padrão, não acusação** (`ExcecoesDaAgendaService`, dez/2026, aba da
+  tela Auditoria; decisão da direção: a má-fé que preocupa é "principalmente de dentro"). Cinco tipos,
+  todos tirados do que o sistema JÁ grava, sem coluna nova: chegou e não foi atendido (chegada
+  registrada + Cancelado/Faltou), realizado sem chegada, realizado sem evolução, desfecho trocado
+  depois do dia e particular sem entrada no caixa. Três armadilhas que não quebram build:
+  (a) **a trilha não tem `AgendamentoId`** — o ato se casa com o horário por paciente + os 16 primeiros
+  caracteres do `Detalhe` (`dd/MM/yyyy HH:mm`, que o `AgendaService` escreve em toda ação de agenda);
+  quem mudar o começo desse texto desliga o "quem fez" do relatório inteiro sem erro nenhum, e por
+  isso `ExcecoesDaAgendaTests` grava pela porta de verdade e lê de volta. (b) **O que não tem autor
+  aparece como "Sem registro de quem fez"**, nunca some nem é atribuído ao profissional do horário —
+  a única exceção é a evolução que falta, que é de quem atendeu. (c) **A tela não mostra texto clínico**:
+  a consulta de evoluções traz só paciente, dia e horário (`TraducaoNoNpgsqlTests` confere que o SQL
+  não projeta a coluna de texto). Quem vê é quem tem `VerAuditoria` — o enum `Permissao` está CHEIO
+  (bits até `1 << 30`), então não coube bit próprio; restringir à direção é ajuste na tela de Acessos.
+  O número que importa é a repetição por pessoa e por semana, e o aviso no topo da aba diz isso.
+
+- **PROVISÃO POR OPERADORA — o a receber dos convênios, a perda esperada e o depósito sem guia**
+  (dez/2026, decisão da direção: a receita de convênio nasce no ATENDIMENTO, a preço de tabela;
+  `ProvisaoPorOperadoraService`, `LeituraDaProvisao`, aba "A receber das operadoras" em Produção,
+  testes em `ProvisaoPorOperadoraTests`). A receber = produzido − perda esperada − o que entrou.
+  ⚠️ **O produzido é o MESMO do Demonstrativo do mês** (mesmas sessões, `PrecoConvenioService.Escolher`):
+  duas contas de "produzido" é uma tela desmentir a outra. Guia sem preço fica FORA e é contada.
+  ⚠️ **A perda esperada é cadastro da gestora, por operadora** (`ParametrosService.
+  PerdaEsperadaPorConvenioAsync`, JSON por código). Operadora AUSENTE é "não cadastrada", nunca 0%: a
+  conta usa zero e a tela avisa quantas estão assim. O sistema não inventa percentual.
+  ⚠️ **O depósito é uma ENTRADA REALIZADA DO CAIXA** (`FormaPagamento.Convenio`, com operadora e SEM
+  guia), criada pelo `FinanceiroService.LancarAsync` de sempre — sem tabela nova, aparece no Caixa e no
+  extrato, e cancela-se pelo cancelamento de lançamento (com motivo; nada se apaga). "O que entrou" soma
+  esses depósitos E as receitas de guia da Conciliação: uma verdade só. Lançar o MESMO dinheiro pelas
+  duas portas conta duas vezes — o formulário avisa, o sistema não tem como saber.
+  ⚠️ **O depósito abate a competência MAIS ANTIGA em aberto** da operadora. A clínica não sabe de qual
+  guia veio o dinheiro; pedir a competência no formulário seria afirmar o que ninguém conferiu. O que
+  passa do esperado aparece como "a mais" (perda menor que a cadastrada, preço defasado ou produção de
+  antes do início) — nunca some.
+  ⚠️ **A conta tem um MÊS DE INÍCIO** (`InicioDaProvisaoAsync`; sem cadastro, seis meses atrás): o que
+  veio antes não entra dos dois lados. Mudar o início muda todos os números — é ajuste da gestora, não filtro.
+  ⚠️ A idade do a receber conta do FIM do mês da competência; o mês corrente não venceu e fica fora das
+  faixas de atraso. Entrada de "convênio" que não fatura guia (particular, a definir) não é operadora.
+  ⚠️ **Razor**: variável de `for` usada dentro do conteúdo de um componente (`<Selo>@x[i]</Selo>`) é lida
+  DEPOIS do laço — copie para uma local (`var faixa = i;`). A primeira versão da aba caía no
+  `ErrorBoundary` ao abrir; quem pegou foi a foto da prévia.
+  ⚠️ **RESULTADO GERENCIAL** (terceira coluna do Resultado do mês, `ResultadoGerencialService`): é a
+  competência com os convênios pelo que o mês PRODUZIU (tabela − perda esperada) NO LUGAR das entradas de
+  operadora com data no mês (`LancamentoDatado.DeOperadora`) — somar a provisão sem tirar o depósito
+  contaria o mesmo convênio duas vezes, em meses diferentes. Aqui a provisão é só do mês e NÃO abate
+  depósito: a pergunta é quanto o mês valeu, não quanto falta entrar. Falha sozinha: sem ela a coluna
+  mostra "—" e caixa e competência continuam na tela. O CSV do resultado ainda não leva a coluna.
+
+**PREVISÃO EM FAIXA (dez/2026).** O a receber das operadoras vira três números (`ProvisaoPorOperadora.Faixa()`), e os três
+saem da MESMA conta, nunca de um palpite: **provável** é o a receber (tabela menos a perda cadastrada, menos o que entrou);
+**pessimista** é o provável sem as competências encerradas há mais de 90 dias; **otimista** são as mesmas competências em
+aberto a tabela cheia, sem perda. O cartão (`FaixaDoAReceberCartao`) aparece em Produção → A receber das operadoras e no
+Caixa dos próximos 90 dias, **fora da linha do tempo**: operadora não tem data de pagamento cadastrada, e pôr esse dinheiro
+numa semana seria adivinhar quando ele cai. No Caixa a faixa é lida sozinha, depois da projeção: se falhar, a tela continua
+inteira, só sem o cartão. Lição de tela: `--text-secao-size` é o RÓTULO de seção (11px), não título — o valor saiu
+miúdo e só a foto mostrou. Número em destaque dentro de cartão usa `--text-h3-size`.
+
+**LINHA DIÁRIA DA MESA DA DIREÇÃO (dez/2026).** Abaixo do "Bom dia" vai UMA frase sobre o último dia
+(`LinhaDoDiaService` + `LeituraDoDia.Frase`): sessões lançadas (convênio e particular), o produzido em convênio a preço
+de tabela e o que entrou e saiu do caixa. O dia é o último COM MOVIMENTO antes de hoje, procurado em até 7 dias — na
+segunda a frase fala de sexta e diz "Sexta-feira, 04/12", não "Ontem"; sem movimento na semana não há frase. O
+produzido usa a MESMA conta do Demonstrativo e da provisão (guia sem preço fica fora e é contada na frase); particular
+não ganha valor produzido, o que ele vale é o que entrou no caixa. O caixa é só o REALIZADO, pela data de pagamento.
+Na tela ela é lida em paralelo e falha sozinha: a mesa continua inteira, só sem a frase.
+
+**A GESTÃO EM CINCO TELAS (dez/2026, decisão da direção).** A gestora usa UM app (o Gerente Geral), sem pessoa de
+financeiro. O menu da Direção abre com: **Mesa da direção · Demonstrativo do mês** (Produção, Por convênio, Tendências)
+**· Dinheiro** (Caixa, Contas, Quem me deve, Cartão, Conciliação, Banco, Fluxo, Próximos 90 dias, Taxas e impostos)
+**· Resultado do mês** (Resultado, Margem por sessão, Custo de receber) **· Repasse** (A pagar, Tabela de repasse).
+Tabela de preços (convênio e particular) e Plano de contas são abas de **Administração**. Estoque e Pacotes ficam.
+- **Saíram do menu, sem apagar código** (primeira etapa; apaga-se depois de dois meses sem ninguém pedir de volta):
+  Fechamento de caixa, Comissão de recuperação e a tela separada de Metas. São itens `Oculto`: a rota por chave
+  continua — "Definir a meta" na Mesa e no Resultado abre a tela de Metas, e a pauta da Mesa ainda leva ao fechamento
+  quando há dia de caixa sem conferir. ⚠️ Esse alerta da pauta ficou de pé de propósito e está PENDENTE de decisão da
+  direção: conferir caixa é controle contra desvio interno; ou ele sai junto com a tela, ou a tela volta.
+- **Como o Financeiro cede o lugar:** os três grupos do módulo Financeiro (Caixa, Contas, Recebimentos) declaram
+  `CedeA = ChavesSuite.GrupoDinheiro`. Onde o "Dinheiro" da Direção existe (Gerente Geral e gestão web) eles somem do
+  menu; no `Clinica.Financeiro.exe`, que não carrega a Direção, continuam como eram. A regra mora no shell
+  (`ShellViewModel.Cedeu`) e é espelhada em `tools/gerar-catalogo-gestao-web.py` — mexeu numa, mexa na outra.
+- **Rede:** `MenuDaGestaoTests` lê o catálogo gerado e fixa as cinco telas, as abas do Dinheiro, o que saiu e "uma
+  porta por pergunta" nas áreas Gestão e Financeiro. Ela NÃO cobre a área Clínica, onde o catálogo tem "Agenda" e
+  "Minha agenda" reivindicando a mesma tela (o app resolve em runtime pela `OrganizacaoNavegacao`, que o catálogo não aplica).
+- Tela nova de gestão entra como ABA de uma das cinco, nunca como linha nova; chave de tela não muda (endereço estável).
+
+**EXCEÇÕES × REGRA DO "CHEGOU" (dez/2026).** Quando o profissional inicia sem o "Chegou" do balcão, o sistema carimba
+a chegada (`Agendamento.ChegadaSemRecepcao`) para a fila andar. Esse carimbo NÃO apaga a exceção: "Realizado sem
+chegada" conta `ChegadaEm is null` **ou** `ChegadaSemRecepcao`. Sem isso a regra nova teria cegado o relatório justamente
+no caso que ele existe para mostrar. O CSV do Resultado do mês leva as três contas: caixa, competência e gerencial.
+
+**PEDIDO DA GUIA NA CONFIRMAÇÃO (dez/2026, decisão da direção: guia não se cobra no balcão).** O snapshot da ponte leva
+`ClinicAppointment.PendingGuides`: quantas guias o paciente deve, pela MESMA conta da fila "Guias a receber"
+(`PendenciaService.CodigosPendentesAsync`). O CRM usa o número para acrescentar o pedido da foto da guia à resposta do
+"Confirmar" — só com o interruptor de Automação ligado (nasce desligado). Três cuidados: (1) o número NÃO entra em
+`Revision`, senão a baixa de uma guia invalidaria a resposta do paciente; (2) se a leitura das pendências falhar, o
+snapshot sai sem o pedido e o erro vai ao `Diagnostico` — o lembrete não para por causa de um acréscimo; (3) o campo é o
+último do record, com padrão zero, e o arquivo é idêntico ao do CRM. 🧑‍💻 UX: uma mensagem só, sem a recepção digitar.
+🛠️ DX: um parâmetro opcional na ponte, teste `SnapshotCarriesHowManyGuidesThePatientOwes`. 🤝 CX: sem modelo novo na
+Meta e sem custo de mensagem. Comparação das opções e o que ficou de fora: `semdor-crm/docs/crm-pedido-da-guia-na-confirmacao.md`.

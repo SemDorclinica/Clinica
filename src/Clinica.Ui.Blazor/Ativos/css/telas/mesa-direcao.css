@@ -133,3 +133,6 @@
   .mesa-crm{padding:var(--space-1) var(--space-4) var(--space-4)}
   .mesa-vazio{padding:var(--space-2) var(--space-4) var(--space-4)}
 }
+/* A linha do último dia: uma frase discreta acima da régua do mês. */
+.mesa-dia{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--text-body-size);color:var(--texto-secundario)}
+.mesa-dia svg{flex:none}

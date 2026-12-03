@@ -9,10 +9,12 @@
     "direto": null,
     "itens": [
      "painel-direcao",
+     "direcao-demonstrativo",
      "direcao-dinheiro",
+     "direcao-resultado",
+     "direcao-repasse",
      "direcao-producao",
      "direcao-pacientes",
-     "precos",
      "conformidade",
      "direcao-administracao"
     ]
@@ -21,11 +23,7 @@
     "rotulo": "Financeiro",
     "direto": null,
     "itens": [
-     "financeiro-caixa",
-     "financeiro-contas",
-     "financeiro-recebimentos",
      "estoque",
-     "repasses",
      "faturamento-gerencial",
      "faturamento-relatorios",
      "faturamento-parametros"
@@ -232,7 +230,7 @@
     "chave": "comissao-recuperacao",
     "rotulo": "Comissão de recuperação",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -652,12 +650,48 @@
       "chave": "configuracoes"
      },
      {
+      "rotulo": "Preços de convênio",
+      "chave": "precos-convenio"
+     },
+     {
+      "rotulo": "Preços do particular",
+      "chave": "precos-particular"
+     },
+     {
+      "rotulo": "Plano de contas",
+      "chave": "plano-contas"
+     },
+     {
       "rotulo": "Acessos",
       "chave": "acessos"
      },
      {
       "rotulo": "Importar pacientes",
       "chave": "importar-pacientes"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-demonstrativo",
+    "rotulo": "Demonstrativo do mês",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Produção",
+      "chave": "producao"
+     },
+     {
+      "rotulo": "Por convênio",
+      "chave": "rentabilidade-convenio"
+     },
+     {
+      "rotulo": "Tendências",
+      "chave": "tendencias"
      }
     ],
     "componente": null
@@ -672,24 +706,40 @@
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Resultado do mês",
-      "chave": "resultado"
+      "rotulo": "Caixa",
+      "chave": "caixa"
+     },
+     {
+      "rotulo": "Contas",
+      "chave": "contas"
+     },
+     {
+      "rotulo": "Quem me deve",
+      "chave": "inadimplencia"
+     },
+     {
+      "rotulo": "Cartão",
+      "chave": "recebiveis"
+     },
+     {
+      "rotulo": "Conciliação",
+      "chave": "conciliacao"
+     },
+     {
+      "rotulo": "Banco",
+      "chave": "extrato-banco"
+     },
+     {
+      "rotulo": "Fluxo",
+      "chave": "fluxo-caixa"
      },
      {
       "rotulo": "Próximos 90 dias",
       "chave": "projecao-caixa"
      },
      {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Por convênio",
-      "chave": "rentabilidade-convenio"
-     },
-     {
-      "rotulo": "Custo de receber",
-      "chave": "custo-transacao"
+      "rotulo": "Taxas e impostos",
+      "chave": "taxas"
      }
     ],
     "componente": null
@@ -710,10 +760,6 @@
      {
       "rotulo": "Campanhas",
       "chave": "campanhas"
-     },
-     {
-      "rotulo": "Comissão de recuperação",
-      "chave": "comissao-recuperacao"
      }
     ],
     "componente": null
@@ -732,20 +778,52 @@
       "chave": "indicadores"
      },
      {
-      "rotulo": "Tendências",
-      "chave": "tendencias"
-     },
-     {
-      "rotulo": "Produção",
-      "chave": "producao"
-     },
-     {
-      "rotulo": "Metas",
-      "chave": "metas"
-     },
-     {
       "rotulo": "Atendimento",
       "chave": "auditoria-atendimento"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-repasse",
+    "rotulo": "Repasse",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "A pagar",
+      "chave": "repasses"
+     },
+     {
+      "rotulo": "Tabela de repasse",
+      "chave": "repasse-medico"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-resultado",
+    "rotulo": "Resultado do mês",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Resultado",
+      "chave": "resultado"
+     },
+     {
+      "rotulo": "Margem por sessão",
+      "chave": "margem-por-sessao"
+     },
+     {
+      "rotulo": "Custo de receber",
+      "chave": "custo-transacao"
      }
     ],
     "componente": null
@@ -991,7 +1069,7 @@
     "chave": "fechamento-caixa",
     "rotulo": "Fechamento de caixa",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1030,7 +1108,7 @@
     "chave": "financeiro-caixa",
     "rotulo": "Caixa",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1040,10 +1118,6 @@
      {
       "rotulo": "Caixa",
       "chave": "caixa"
-     },
-     {
-      "rotulo": "Fechamento",
-      "chave": "fechamento-caixa"
      },
      {
       "rotulo": "Fluxo",
@@ -1056,7 +1130,7 @@
     "chave": "financeiro-contas",
     "rotulo": "Contas",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1082,7 +1156,7 @@
     "chave": "financeiro-recebimentos",
     "rotulo": "Recebimentos",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1231,7 +1305,7 @@
     "chave": "metas",
     "rotulo": "Metas",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerIndicadores"
     ],
@@ -1415,30 +1489,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "PlanoDeContas"
-   },
-   {
-    "chave": "precos",
-    "rotulo": "Tabela de preços",
-    "descricao": null,
-    "oculto": false,
-    "requer": [],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Convênios",
-      "chave": "precos-convenio"
-     },
-     {
-      "rotulo": "Particular",
-      "chave": "precos-particular"
-     },
-     {
-      "rotulo": "Repasse médico",
-      "chave": "repasse-medico"
-     }
-    ],
-    "componente": null
    },
    {
     "chave": "precos-convenio",

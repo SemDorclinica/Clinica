@@ -24,7 +24,7 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveCaixa = ChavesSuite.Caixa;
     public const string ChaveContas = ChavesSuite.Contas;
     public const string ChaveInadimplencia = ChavesSuite.Inadimplencia;
-    public const string ChaveFluxo = "fluxo-caixa";
+    public const string ChaveFluxo = ChavesSuite.FluxoCaixa;
 
     public const string ChaveResultado = ChavesSuite.Resultado;
     public const string ChaveFechamento = ChavesSuite.FechamentoCaixa;
@@ -34,17 +34,17 @@ public sealed class ModuloFinanceiro : IModuloApp
     // Conciliação BANCÁRIA (parcela 63). Chave própria e não a de cima: aquela casa
     // GUIA com receita (faturamento → financeiro), esta casa o que o sistema diz que
     // entrou com o que o BANCO diz que entrou. São duas conferências diferentes.
-    public const string ChaveExtrato = "extrato-banco";
+    public const string ChaveExtrato = ChavesSuite.ExtratoBanco;
     public const string ChaveProducao = ChavesSuite.Producao;
     // A MESMA chave que a Recepção publica (parcela 60) — vem de ChavesSuite porque
     // atravessa módulo, e a dedupe do shell funde as duas linhas no Gerente.
     public const string ChavePacotes = ChavesSuite.Pacotes;
     public const string ChaveEstoque = "estoque";
-    public const string ChaveRepasses = "repasses";
+    public const string ChaveRepasses = ChavesSuite.Repasses;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
-    public const string ChaveTaxas = "taxas";
-    public const string ChavePlanoContas = "plano-contas";
+    public const string ChaveTaxas = ChavesSuite.Taxas;
+    public const string ChavePlanoContas = ChavesSuite.PlanoContas;
 
     // ===== Itens COMPOSTOS (parcela 55) =====
     // Chave própria, e não a de uma das abas: o item pai e a sub-tela são dois destinos
@@ -72,21 +72,26 @@ public sealed class ModuloFinanceiro : IModuloApp
         // Antes eram nove itens soltos. O critério da junção é a PERGUNTA: "quanto entrou
         // e saiu" (Caixa), "o que vence" (Contas) e "o que a operadora/adquirente ainda
         // deve" (Recebimentos). Quem trabalha o financeiro faz uma das três por vez.
+        //
+        // dez/2026 — os três CEDEM o lugar ao "Dinheiro" da Direção onde ele existe (o Gerente
+        // Geral, que é o app da gestora): lá as mesmas abas moram num item só. Neste módulo
+        // sozinho (Clinica.Financeiro.exe) nada muda. E o Fechamento de caixa saiu do menu
+        // (decisão da direção): a tela continua navegável por chave — a pauta da Mesa leva a
+        // ela quando há dia sem conferir —, só não ocupa aba nem linha.
         new ItemMenuModulo
         {
             Chave = ChaveGrupoCaixa, Rotulo = "Caixa", Glifo = "\uE8AE", Icone = "cofre",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro,
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, CedeA = ChavesSuite.GrupoDinheiro,
             Abas =
             [
                 new AbaMenu("Caixa", ChaveCaixa),
-                new AbaMenu("Fechamento", ChaveFechamento),
                 new AbaMenu("Fluxo", ChaveFluxo)
             ]
         },
         new ItemMenuModulo
         {
             Chave = ChaveGrupoContas, Rotulo = "Contas", Glifo = "\uE8F1", Icone = "lista",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro,
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, CedeA = ChavesSuite.GrupoDinheiro,
             Abas =
             [
                 // "Quem me deve" vem logo depois de "A pagar/receber" pela razão que já
@@ -100,7 +105,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveGrupoRecebimentos, Rotulo = "Recebimentos", Glifo = "\uE896", Icone = "cartao",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro,
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, CedeA = ChavesSuite.GrupoDinheiro,
             Abas =
             [
                 new AbaMenu("Receb\u00EDveis de cart\u00E3o", ChaveRecebiveis),
@@ -129,7 +134,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         // Repasse médico (nov/2026): sem linha própria no menu do Financeiro — chega-se a ela pelo
         // botão "Repasse médico" da tela de Repasses (uma porta por pergunta: o financeiro
         // pergunta "quanto pagar", e a tabela é o porquê do número). `Oculto` não bloqueia a
-        // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
+        // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba de "Repasse".
         new ItemMenuModulo
         {
             Chave = ChaveRepasseMedico, Rotulo = "Repasse m\u00E9dico", Glifo = "\uE8EF", Icone = "etiqueta",
@@ -154,7 +159,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveFechamento, Rotulo = "Fechamento de caixa", Glifo = "\uE8AE", Icone = "cheque",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
         {
