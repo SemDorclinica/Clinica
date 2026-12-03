@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (203 tópicos, na ordem do arquivo)
+## Índice (204 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -213,6 +213,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
 - A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
 - GUIAS A RECEBER — a fila da Recepção, o selo "Deve N guias" e a baixa por quem tem a permissão
+- EXCEÇÕES DA AGENDA — leitura de padrão, não acusação
 
 ---
 
@@ -1135,6 +1136,16 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   tudo**; e o fechamento do período **não tem segunda via** — não é gravado, é conferência
   montada na hora, então a lista devolve vazio para ele de propósito. O rótulo segue o
   **mockup**, não o enum ("Receituário", não "Receita").
+- **Demonstrativo do mês** (`DemonstrativoDoMesService`, dez/2026, aba da tela Produção): a
+  direção decidiu que a receita NASCE NO ATENDIMENTO, a preço de tabela — o contrário do
+  "produção sem valor é contada, nunca somada" que valia até aqui, e por isso a tela diz por
+  extenso que produzido não é recebido. A PRODUÇÃO vem dos atendimentos (sessão lançada por
+  fora da agenda conta) e a PERDA vem da agenda; os dois blocos nunca se somam. Guia sem
+  preço fica FORA e é contada; o valor de cancelado/falta/sem desfecho é ESTIMATIVA (média das
+  sessões do mesmo convênio e procedimento no mês; sem sessão comparável, só a contagem); o
+  particular não tem valor de tabela. A regra foi conferida contra novembro/2026 em produção
+  (R$ 110.450,93 produzidos, R$ 63.417,99 sem guia, 25 guias sem preço). A escolha do preço
+  mora em `PrecoConvenioService.Escolher` (lista já lida) — não escreva uma segunda.
 - **Repasse** (`RepasseService`, parcela 4): quem atendeu vem do **agendamento**
   (`Agendamento.ProfissionalId` + `AtendimentoId`), porque `Atendimento` é do faturamento
   e não guarda profissional. O percentual incide sobre a **receita que entrou**
@@ -5241,3 +5252,18 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   CRM (`semdor-crm`) e ainda NÃO existe — a tela não promete que o paciente foi avisado.
   ⚠️ Quem vem hoje sobe ao topo (cobrar com o paciente na frente custa uma frase); o filtro abre em
   "Vêm hoje" e "Todas" mostra a clínica inteira, da guia mais velha para a mais nova.
+- **EXCEÇÕES DA AGENDA — leitura de padrão, não acusação** (`ExcecoesDaAgendaService`, dez/2026, aba da
+  tela Auditoria; decisão da direção: a má-fé que preocupa é "principalmente de dentro"). Cinco tipos,
+  todos tirados do que o sistema JÁ grava, sem coluna nova: chegou e não foi atendido (chegada
+  registrada + Cancelado/Faltou), realizado sem chegada, realizado sem evolução, desfecho trocado
+  depois do dia e particular sem entrada no caixa. Três armadilhas que não quebram build:
+  (a) **a trilha não tem `AgendamentoId`** — o ato se casa com o horário por paciente + os 16 primeiros
+  caracteres do `Detalhe` (`dd/MM/yyyy HH:mm`, que o `AgendaService` escreve em toda ação de agenda);
+  quem mudar o começo desse texto desliga o "quem fez" do relatório inteiro sem erro nenhum, e por
+  isso `ExcecoesDaAgendaTests` grava pela porta de verdade e lê de volta. (b) **O que não tem autor
+  aparece como "Sem registro de quem fez"**, nunca some nem é atribuído ao profissional do horário —
+  a única exceção é a evolução que falta, que é de quem atendeu. (c) **A tela não mostra texto clínico**:
+  a consulta de evoluções traz só paciente, dia e horário (`TraducaoNoNpgsqlTests` confere que o SQL
+  não projeta a coluna de texto). Quem vê é quem tem `VerAuditoria` — o enum `Permissao` está CHEIO
+  (bits até `1 << 30`), então não coube bit próprio; restringir à direção é ajuste na tela de Acessos.
+  O número que importa é a repetição por pessoa e por semana, e o aviso no topo da aba diz isso.

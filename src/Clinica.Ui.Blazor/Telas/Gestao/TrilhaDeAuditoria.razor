@@ -22,10 +22,142 @@
 <div class="pagina aud @(Carregando && _linhas is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Conformidade" Titulo="Auditoria"
                      Subtitulo="Quem fez o quê, e quando. Toda ação que mexe em dinheiro ou permissão grava aqui — baixa de guia, estorno, glosa, lote, lançamento, conta, tributo, preço de convênio, criação de usuário e troca de senha.">
-        <button type="button" class="botao" @onclick="CarregarAsync" title="Consultar de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
-        <button type="button" class="botao" @onclick="ExportarAsync" title="Exportar a trilha filtrada em CSV (Ctrl+P)"
-                disabled="@(_linhas is null || !Pode(Permissao.VerAuditoria))"><Icone Nome="baixar" />Exportar CSV</button>
+        @if (_aba == 1)
+        {
+            <SeletorMes Valor="_mesExc" ValorChanged="TrocarMesDasExcecoesAsync" />
+            <button type="button" class="botao" @onclick="CarregarExcecoesAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        }
+        else
+        {
+            <button type="button" class="botao" @onclick="CarregarAsync" title="Consultar de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+            <button type="button" class="botao" @onclick="ExportarAsync" title="Exportar a trilha filtrada em CSV (Ctrl+P)"
+                    disabled="@(_linhas is null || !Pode(Permissao.VerAuditoria))"><Icone Nome="baixar" />Exportar CSV</button>
+        }
     </CabecalhoPagina>
+
+    @* EXCEÇÕES DA AGENDA (dez/2026): a mesma pergunta da trilha — "quem fez o quê" —, já cruzada com a
+       agenda. Uma porta por pergunta: é aba daqui, não tela nova. Só lê quando é aberta. *@
+    <div class="abas" role="tablist">
+        <button type="button" role="tab" aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => AbrirAbaAsync(0)">Trilha</button>
+        <button type="button" role="tab" aria-selected="@(_aba == 1 ? "true" : "false")" @onclick="() => AbrirAbaAsync(1)">Exceções da agenda</button>
+    </div>
+
+    @if (_aba == 1)
+    {
+        @if (!Pode(Permissao.VerAuditoria))
+        {
+            <section class="cartao lista-cartao">
+                <EstadoVazio Titulo="Seu acesso não alcança as exceções da agenda" Icone="cadeado"
+                             Descricao="Este relatório pede a permissão de ler a auditoria. Fale com a direção da clínica." />
+            </section>
+        }
+        else if (_excNaoVerificado)
+        {
+            <section class="cartao">
+                <FalhaDeLeitura Titulo="Não foi possível montar as exceções"
+                                Detalhe="@($"A lista não está vazia por falta de exceção — ela não pôde ser lida. {_excErro}")" AoTentarDeNovo="CarregarExcecoesAsync" />
+            </section>
+        }
+        else if (_exc is null)
+        {
+            <section class="kpis">
+                @for (var i = 0; i < 5; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="60%" /><Esqueleto Altura="32" Largura="40%" /></div> }
+            </section>
+            <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+        }
+        else
+        {
+            var exc = _exc;
+            <Aviso Tom="info" Texto="@LeituraDasExcecoes.Aviso" />
+            <section class="kpis exc-kpis">
+                @foreach (var tipo in Enum.GetValues<TipoDeExcecao>())
+                {
+                    var n = exc.PorTipo[tipo];
+                    <Kpi Rotulo="@LeituraDasExcecoes.Titulo(tipo)" Valor="@n.ToString("N0", PtBr)"
+                         Tom="@(n > 0 ? LeituraDasExcecoes.Tom(tipo) : "neutro")" Dica="@LeituraDasExcecoes.Explicacao(tipo)" />
+                }
+            </section>
+
+            @if (exc.Vazio)
+            {
+                <section class="cartao">
+                    <EstadoVazio Icone="check" Titulo="@($"Nenhuma exceção em {Formato.Mes(_mesExc)}")"
+                                 Descricao="Nenhum horário do mês saiu do padrão: quem chegou foi atendido, quem foi atendido tem chegada e evolução, e nenhum desfecho foi trocado depois do dia." />
+                </section>
+            }
+            else
+            {
+                <div class="aud-duas">
+                    <section class="cartao lista-cartao" aria-label="As exceções do mês">
+                        <div class="cartao-titulo">
+                            <div><h2>@LeituraDasExcecoes.Quantas(exc.Ocorrencias.Count)</h2>
+                                <p>@(_tipoExc is { } filtro ? LeituraDasExcecoes.Explicacao(filtro) : "Do horário mais recente ao mais antigo. Escolha um tipo para ver só ele.")</p></div>
+                            <div class="segmentado exc-filtro" role="group" aria-label="Tipo de exceção">
+                                <button type="button" aria-pressed="@(_tipoExc is null ? "true" : "false")" @onclick="() => _tipoExc = null">Todas</button>
+                                @foreach (var tipo in Enum.GetValues<TipoDeExcecao>())
+                                {
+                                    var este = tipo;
+                                    if (exc.PorTipo[este] == 0) continue;
+                                    <button type="button" aria-pressed="@(_tipoExc == este ? "true" : "false")" @onclick="() => _tipoExc = este">@LeituraDasExcecoes.Titulo(este)</button>
+                                }
+                            </div>
+                        </div>
+                        <div class="tabela-rolagem">
+                            <table class="lista exc-tabela">
+                                <thead>
+                                    <tr>
+                                        <th class="exc-col-horario">Horário</th>
+                                        <th class="exc-col-paciente">Paciente</th>
+                                        <th class="exc-col-tipo">Exceção</th>
+                                        <th class="exc-col-quem">Quem</th>
+                                        <th>O que aconteceu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var o in exc.Ocorrencias.Where(o => _tipoExc is null || o.Tipo == _tipoExc))
+                                    {
+                                        <tr>
+                                            <td class="numero texto-secundario">@LeituraDasExcecoes.Horario(o.DataHora)</td>
+                                            <td><span class="principal">@o.Paciente</span></td>
+                                            <td><Selo Tom="@LeituraDasExcecoes.Tom(o.Tipo)">@LeituraDasExcecoes.Titulo(o.Tipo)</Selo></td>
+                                            <td><span class="aud-quebra">@o.Pessoa</span>
+                                                @if (o.Quando is not null) { <span class="aud-refs">em @LeituraDasExcecoes.Quando(o.Quando)</span> }</td>
+                                            <td><span class="aud-detalhe">@o.Detalhe</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <div class="aud-lado">
+                        <section class="cartao cartao-corpo" aria-label="Por pessoa">
+                            <div class="cartao-titulo"><div><h2>Por pessoa</h2>
+                                <p>Quem assinou o ato na trilha; na evolução que falta, o profissional do horário.</p></div></div>
+                            <ul class="aud-contagens">
+                                @foreach (var p in exc.PorPessoa)
+                                {
+                                    <li><span class="aud-quebra">@p.Pessoa</span><strong class="numero">@p.Total.ToString("N0", PtBr)</strong></li>
+                                }
+                            </ul>
+                        </section>
+                        <section class="cartao cartao-corpo" aria-label="Por semana">
+                            <div class="cartao-titulo"><div><h2>Por semana</h2>
+                                <p>Pela data do horário, de segunda a domingo.</p></div></div>
+                            <ul class="aud-contagens">
+                                @foreach (var sem in exc.PorSemana)
+                                {
+                                    <li><span>@LeituraDasExcecoes.Semana(sem.Segunda)</span><strong class="numero">@sem.Total.ToString("N0", PtBr)</strong></li>
+                                }
+                            </ul>
+                        </section>
+                    </div>
+                </div>
+            }
+        }
+    }
+    else
+    {
 
     <section class="cartao lista-cartao" aria-label="Filtro da trilha">
         @* Por PACIENTE (parcela 52) em linha própria: é a pergunta com que se chega aqui quando há
@@ -157,6 +289,7 @@
             </div>
         </div>
     }
+    }
 </div>
 
 @code {
@@ -186,14 +319,70 @@
         return CarregarAsync();
     }
 
-    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => _aba == 1 ? CarregarExcecoesAsync() : CarregarAsync();
 
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
     {
-        AtalhoDeTela.Atualizar => CarregarAsync(),
-        AtalhoDeTela.Imprimir => ExportarAsync(),
+        AtalhoDeTela.Atualizar => _aba == 1 ? CarregarExcecoesAsync() : CarregarAsync(),
+        AtalhoDeTela.Imprimir when _aba == 0 => ExportarAsync(),
         _ => Task.CompletedTask
     };
+
+    // ==================== A aba "Exceções da agenda" (dez/2026) ====================
+
+    private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+    private int _aba;
+    private DateOnly _mesExc = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private RelatorioDeExcecoes? _exc;
+    private TipoDeExcecao? _tipoExc;
+    private bool _excNaoVerificado;
+    private string? _excErro;
+    private int _geracaoExc;
+
+    /// <summary>A aba só lê quando é aberta: quem veio consultar a trilha não paga a leitura do mês.</summary>
+    private Task AbrirAbaAsync(int aba)
+    {
+        if (aba == _aba) return Task.CompletedTask;
+        _aba = aba;
+        return aba == 1 && _exc is null ? CarregarExcecoesAsync() : Task.CompletedTask;
+    }
+
+    private Task TrocarMesDasExcecoesAsync(DateOnly mes)
+    {
+        _mesExc = mes;
+        _tipoExc = null;
+        return CarregarExcecoesAsync();
+    }
+
+    /// <summary>Contador de geração próprio: trocar de mês rápido deixaria um mês sob o seletor do outro.</summary>
+    private async Task CarregarExcecoesAsync()
+    {
+        // As duas barreiras: sem o bit a aba mostra o cadeado, e a leitura nem sai.
+        if (!Pode(Permissao.VerAuditoria)) return;
+        var geracao = ++_geracaoExc;
+        _excNaoVerificado = false;
+        try
+        {
+            var mes = _mesExc;
+            using var escopo = Escopo();
+            var relatorio = await escopo.ServiceProvider.GetRequiredService<ExcecoesDaAgendaService>()
+                .GerarAsync(mes, mes.AddMonths(1).AddDays(-1), DateTime.Now);
+            if (geracao != _geracaoExc || Descartada) return;
+            _exc = relatorio;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracaoExc) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — exceções da agenda não puderam ser carregadas", ex);
+            _excNaoVerificado = true;
+            _excErro = ex.Message;
+            _exc = null;
+        }
+        finally
+        {
+            if (geracao == _geracaoExc && !Descartada) StateHasChanged();
+        }
+    }
 
     private void AplicarPadrao()
     {
