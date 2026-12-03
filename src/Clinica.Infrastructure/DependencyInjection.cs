@@ -141,6 +141,7 @@ public static class DependencyInjection
         services.AddScoped<DemonstrativoDoMesService>();
         services.AddScoped<ProvisaoPorOperadoraService>();
         services.AddScoped<ResultadoGerencialService>();
+        services.AddScoped<LinhaDoDiaService>();
         services.AddScoped<ExcecoesDaAgendaService>();
         services.AddScoped<RelatorioDeAtendimentosService>();
         services.AddScoped<PrecoParticularService>();

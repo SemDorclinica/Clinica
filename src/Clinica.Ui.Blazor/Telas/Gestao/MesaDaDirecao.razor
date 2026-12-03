@@ -44,6 +44,12 @@
         var p = _painel;
         var r = MesaDaDirecaoNaTela.Regua(p);
 
+        @* ===== O ÚLTIMO DIA: uma frase, e só quando houve movimento ===== *@
+        @if (_dia is { } dia)
+        {
+            <p class="mesa-dia" aria-label="O último dia de movimento"><Icone Nome="relogio" />@LeituraDoDia.Frase(dia, p.Hoje)</p>
+        }
+
         @* ===== O MÊS ===== *@
         <section class="cartao mesa-regua" aria-label="O mês">
             <div class="mesa-regua-topo">
@@ -332,6 +338,7 @@
 
     [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
     private CrmNaMesa? _crm;
+    private LinhaDoDia? _dia;
     private bool _crmFalhou;
     private bool _crmLido;
     private const int PautaVisivel = 6;
@@ -433,6 +440,10 @@
             var lerCrm = Tentar(() => Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa?>(
                 async s => await s.MesaAsync(hoje, agora)), "resumos do CRM não puderam ser lidos");
 
+            // A linha do último dia: sem ela a mesa continua inteira, só sem a frase.
+            var lerDia = Tentar(() => Paralela.LerAsync<LinhaDoDiaService, LinhaDoDia?>(
+                async s => await s.UltimoDiaAsync(hoje)), "linha do último dia não pôde ser lida");
+
             PainelDirecao painel;
             using (var escopo = Escopo())
                 painel = await escopo.ServiceProvider.GetRequiredService<PainelDirecaoService>().MontarAsync(hoje, agora: agora);
@@ -448,6 +459,7 @@
             var (deHoje, hojeFalhou) = await lerHoje;
             var (convenios, conveniosFalhou) = await lerConvenios;
             var (crm, crmFalhou) = await lerCrm;
+            var (dia, _) = await lerDia;
             if (geracao != _geracao || Descartada) return;
 
             _competencia = competencia;
@@ -462,6 +474,7 @@
             _conveniosFalhou = conveniosFalhou;
             _conveniosLidos = true;
             _crm = crm;
+            _dia = dia;
             _crmFalhou = crmFalhou;
             _crmLido = true;
         }

@@ -5300,3 +5300,20 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   contaria o mesmo convênio duas vezes, em meses diferentes. Aqui a provisão é só do mês e NÃO abate
   depósito: a pergunta é quanto o mês valeu, não quanto falta entrar. Falha sozinha: sem ela a coluna
   mostra "—" e caixa e competência continuam na tela. O CSV do resultado ainda não leva a coluna.
+
+**PREVISÃO EM FAIXA (dez/2026).** O a receber das operadoras vira três números (`ProvisaoPorOperadora.Faixa()`), e os três
+saem da MESMA conta, nunca de um palpite: **provável** é o a receber (tabela menos a perda cadastrada, menos o que entrou);
+**pessimista** é o provável sem as competências encerradas há mais de 90 dias; **otimista** são as mesmas competências em
+aberto a tabela cheia, sem perda. O cartão (`FaixaDoAReceberCartao`) aparece em Produção → A receber das operadoras e no
+Caixa dos próximos 90 dias, **fora da linha do tempo**: operadora não tem data de pagamento cadastrada, e pôr esse dinheiro
+numa semana seria adivinhar quando ele cai. No Caixa a faixa é lida sozinha, depois da projeção: se falhar, a tela continua
+inteira, só sem o cartão. Lição de tela: `--text-secao-size` é o RÓTULO de seção (11px), não título — o valor saiu
+miúdo e só a foto mostrou. Número em destaque dentro de cartão usa `--text-h3-size`.
+
+**LINHA DIÁRIA DA MESA DA DIREÇÃO (dez/2026).** Abaixo do "Bom dia" vai UMA frase sobre o último dia
+(`LinhaDoDiaService` + `LeituraDoDia.Frase`): sessões lançadas (convênio e particular), o produzido em convênio a preço
+de tabela e o que entrou e saiu do caixa. O dia é o último COM MOVIMENTO antes de hoje, procurado em até 7 dias — na
+segunda a frase fala de sexta e diz "Sexta-feira, 04/12", não "Ontem"; sem movimento na semana não há frase. O
+produzido usa a MESMA conta do Demonstrativo e da provisão (guia sem preço fica fora e é contada na frase); particular
+não ganha valor produzido, o que ele vale é o que entrou no caixa. O caixa é só o REALIZADO, pela data de pagamento.
+Na tela ela é lida em paralelo e falha sozinha: a mesa continua inteira, só sem a frase.
