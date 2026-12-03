@@ -223,6 +223,15 @@ public class Agendamento
     public DateTime? ChegadaEm { get; set; }
 
     /// <summary>
+    /// A chegada NÃO foi registrada pelo balcão (dez/2026, regra do "Chegou"): quem a carimbou foi o
+    /// sistema, na hora em que o profissional iniciou ou concluiu o atendimento. O profissional nunca é
+    /// barrado por um clique que faltou na recepção — mas o clique que faltou fica contado.
+    /// ⚠️ Chegada assim NÃO mede espera (<see cref="EsperaMinutos"/> devolve nulo): a hora é a da entrada
+    /// na sala, e medi-la daria "espera zero" — o número falso que o IniciarAtendimento deixou de inventar.
+    /// </summary>
+    public bool ChegadaSemRecepcao { get; set; }
+
+    /// <summary>
     /// O PROFISSIONAL avisou que quer este paciente agora (parcela 38).
     ///
     /// É diferente de <see cref="InicioAtendimentoEm"/>, e a diferença é a clínica real:
@@ -377,7 +386,7 @@ public class Agendamento
     /// </summary>
     public int? EsperaMinutos(DateTime agora)
     {
-        if (ChegadaEm is null) return null;
+        if (ChegadaEm is null || ChegadaSemRecepcao) return null;
 
         var fim = ChamadoEm ?? InicioAtendimentoEm;
         if (fim is null)

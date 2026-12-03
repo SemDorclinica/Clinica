@@ -512,7 +512,10 @@ public class AgendaMultiprofissionalTests : IDisposable
         await _agenda.IniciarAtendimentoAsync(ag.Id, "teste", Manha);
 
         var lido = await _agenda.ObterAsync(ag.Id);
-        lido!.ChegadaEm.Should().BeNull();
+        // Dez/2026 (regra do "Chegou"): a chegada que o balcão não registrou fica carimbada e MARCADA —
+        // e é a marca que mantém a espera não medida.
+        lido!.ChegadaEm.Should().Be(Manha);
+        lido.ChegadaSemRecepcao.Should().BeTrue();
         lido.EsperaMinutos(Manha.AddHours(1)).Should().BeNull();
         lido.Etapa.Should().Be(EtapaFila.EmAtendimento, "a etapa sai do início do atendimento");
     }

@@ -152,7 +152,10 @@ public class ChamadaDoProfissionalTests : IDisposable
         await _agenda.IniciarAtendimentoAsync(ag.Id, "teste", agora);
 
         var depois = await _db.Agendamentos.SingleAsync(a => a.Id == ag.Id);
-        depois.ChegadaEm.Should().BeNull("inventar a chegada faria a espera valer zero");
+        // Dez/2026 (regra do "Chegou"): a chegada fica carimbada no nome de quem iniciou, MARCADA como
+        // sem registro da recepção — e chegada marcada não mede espera, que é o que este teste protege.
+        depois.ChegadaEm.Should().Be(agora);
+        depois.ChegadaSemRecepcao.Should().BeTrue("o balcão não registrou: a marca é o que impede a espera zero");
         depois.ChamadoEm.Should().BeNull();
         depois.InicioAtendimentoEm.Should().Be(agora);
         depois.Etapa.Should().Be(EtapaFila.EmAtendimento);

@@ -136,6 +136,9 @@ namespace Clinica.Infrastructure.Migrations
                     b.Property<DateTime?>("ChegadaEm")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<bool>("ChegadaSemRecepcao")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ColetaPreventivo")
                         .HasColumnType("boolean");
 

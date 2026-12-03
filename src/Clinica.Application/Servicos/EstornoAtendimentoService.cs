@@ -250,6 +250,7 @@ public sealed class EstornoAtendimentoService
             // nasceria na raia "Na recepção" com o paciente em casa. É a lição das
             // parcelas 69 e 74 — todo carimbo novo entra NESTE bloco.
             horario.ChegadaEm = null;
+            horario.ChegadaSemRecepcao = false;
             horario.ChamadoEm = null;
             horario.InicioAtendimentoEm = null;
             horario.FimAtendimentoEm = null;

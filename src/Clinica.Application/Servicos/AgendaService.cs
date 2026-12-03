@@ -569,6 +569,7 @@ public sealed class AgendaService
         if (horarioAnterior.Date != dataHora.Date)
         {
             ag.ChegadaEm = null;
+            ag.ChegadaSemRecepcao = false;
             ag.ChamadoEm = null;
             ag.InicioAtendimentoEm = null;
             // ⚠️ O ENCERRAMENTO vai junto (parcela 74). Sem ele, o horário remarcado nasceria
@@ -1087,7 +1088,8 @@ public sealed class AgendaService
     /// trilha com duplicata a cada clique é trilha que ninguém consegue ler.
     /// </summary>
     public async Task<Agendamento> RegistrarChegadaAsync(
-        int agendamentoId, string operador, DateTime? quando = null, CancellationToken ct = default)
+        int agendamentoId, string operador, DateTime? quando = null, CancellationToken ct = default,
+        string? motivo = null)
     {
         var ag = await ObterParaFilaAsync(agendamentoId, ct);
 
@@ -1095,10 +1097,22 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 "Só um horário em aberto aceita check-in. Reabra o agendamento antes.");
 
+        var agora = quando ?? DateTime.Now;
+        // CHEGADA DE OUTRO DIA (dez/2026): a hora é sempre a do relógio — ninguém digita "chegou ontem às
+        // 14h". Registrar hoje a chegada de um horário de outro dia é acerto de fim de expediente, e
+        // acerto diz por quê: sem o motivo, a chave ligada recusa; com ele, o motivo vai para a trilha.
+        var foraDoDia = ag.ChegadaEm is null && ag.DataHora.Date != agora.Date;
+        if (foraDoDia && string.IsNullOrWhiteSpace(motivo) && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaForaDoDia(ag.DataHora));
+        if (motivo is { Length: > 300 })
+            throw new InvalidOperationException("O motivo da chegada registrada depois passa de 300 caracteres.");
+
         var mudou = ag.ChegadaEm is null;
-        ag.ChegadaEm ??= quando ?? DateTime.Now;
+        ag.ChegadaEm ??= agora;
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaChegada",
-            $"Check-in às {ag.ChegadaEm:HH:mm} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}", ct);
+            $"Check-in às {ag.ChegadaEm:HH:mm} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}"
+            + (foraDoDia ? $" · registrada em {agora:dd/MM/yyyy}" : "")
+            + (string.IsNullOrWhiteSpace(motivo) ? "" : $" · motivo: {motivo.Trim()}"), ct);
         await _repo.SalvarAsync(ct);
 
         // AUTORIZAÇÃO PELO SISTEMA (nov/2026): o paciente chegou → o pedido vai à fila do conector,
@@ -1208,6 +1222,9 @@ public sealed class AgendaService
                 "Este horário não está mais em aberto.");
 
         var agora = quando ?? DateTime.Now;
+        // O profissional nunca é barrado pela chegada que o balcão não registrou — ela é carimbada aqui,
+        // assinada por ele e MARCADA (não mede espera; conta nas Exceções da agenda).
+        await CarimbarChegadaSemRecepcaoAsync(ag, operador, agora, "na entrada na sala", ct);
         var mudou = ag.InicioAtendimentoEm is null;
         ag.InicioAtendimentoEm ??= agora;
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaEntrada",
@@ -1352,6 +1369,7 @@ public sealed class AgendaService
         {
             apagado = $"check-in ({ag.ChegadaEm:dd/MM/yyyy HH:mm})";
             ag.ChegadaEm = null;
+            ag.ChegadaSemRecepcao = false;
         }
         else throw new InvalidOperationException("O paciente ainda nem fez check-in.");
 
@@ -1365,6 +1383,42 @@ public sealed class AgendaService
     /// A linha de trilha dos movimentos da fila — no MESMO SaveChanges do carimbo, como
     /// toda auditoria do projeto: ação que possa acontecer sem a linha é ação sem trilha.
     /// </summary>
+    /// <summary>
+    /// O que falta para o BALCÃO poder concluir este horário — a mesma resposta que a recusa usa, para a
+    /// tela perguntar ANTES (o motivo, quando o horário é de outro dia) em vez de bater na recusa.
+    /// </summary>
+    public async Task<RegraDaChegada.Falta> ChegadaQueFaltaAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await ObterParaFilaAsync(agendamentoId, ct);
+        return RegraDaChegada.OQueFalta(await ChegadaObrigatoriaAsync(ct), ag.Status, ag.ChegadaEm,
+            ag.InicioAtendimentoEm, ag.DataHora, DateTime.Now);
+    }
+
+    /// <summary>Há chegada registrada num horário em aberto? É quando falta e cancelamento pedem o motivo.</summary>
+    public async Task<bool> MotivoObrigatorioAoDesmarcarAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await ObterParaFilaAsync(agendamentoId, ct);
+        return ag.ChegadaEm is not null && ag.Status == StatusAgendamento.Agendado && await ChegadaObrigatoriaAsync(ct);
+    }
+
+    /// <summary>A chave "chegada obrigatória no balcão" (Configurações). Sem parâmetros (testes antigos), desligada.</summary>
+    private async Task<bool> ChegadaObrigatoriaAsync(CancellationToken ct)
+        => _parametros is not null && await _parametros.ChegadaObrigatoriaAsync(ct);
+
+    /// <summary>
+    /// Carimba a chegada que o balcão não registrou (regra do "Chegou", dez/2026). Só em horário ABERTO e
+    /// sem chegada; não salva — entra no SaveChanges do ato que a chamou, com a linha da trilha junto.
+    /// </summary>
+    private async Task CarimbarChegadaSemRecepcaoAsync(
+        Agendamento ag, string? operador, DateTime agora, string onde, CancellationToken ct)
+    {
+        if (ag.ChegadaEm is not null || ag.Status != StatusAgendamento.Agendado) return;
+        ag.ChegadaEm = agora;
+        ag.ChegadaSemRecepcao = true;
+        await AuditarFilaAsync(ag, operador ?? "?", RegraDaChegada.AcaoSemRecepcao,
+            $"{ag.DataHora:dd/MM/yyyy HH:mm} — chegada sem registro da recepção, carimbada às {agora:HH:mm} {onde}", ct);
+    }
+
     private Task AuditarFilaAsync(
         Agendamento ag, string operador, string acao, string detalhe, CancellationToken ct)
         => _repo.RegistrarAuditoriaAsync(new EventoAuditoria
@@ -1402,7 +1456,7 @@ public sealed class AgendaService
     /// faltava lembrete — sobrava um, no lugar errado.
     /// </summary>
     public async Task<ResultadoLancamento> ConfirmarPresencaAsync(
-        int agendamentoId, CancellationToken ct = default, string? operador = null)
+        int agendamentoId, CancellationToken ct = default, string? operador = null, bool peloBalcao = false)
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
@@ -1425,6 +1479,11 @@ public sealed class AgendaService
                 "Este horário foi encerrado porque a sessão dele já está lançada por fora "
                 + "(conciliação da agenda). Concluir aqui criaria um segundo jogo de guias para a "
                 + "mesma sessão. Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
+
+        // REGRA DO "CHEGOU" (dez/2026): com a chave ligada, o BALCÃO não pula de Agendado para Realizado.
+        // Vale quem entrou na sala também: o profissional já deixou a chegada carimbada ao iniciar.
+        if (peloBalcao && ag.ChegadaEm is null && ag.InicioAtendimentoEm is null && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaDeConcluirSemChegada(ag.DataHora, DateTime.Now));
 
         return await ConfirmarNucleoAsync(ag, operador, ct);
     }
@@ -1481,6 +1540,8 @@ public sealed class AgendaService
 
         // Finalizar é a confirmação clínica explícita. A sessão pode ter sido escrita
         // sem usar o cronômetro; não inventar um horário de início para permitir o fim.
+        // A CHEGADA é outra coisa: se o balcão não a registrou, fica carimbada e marcada.
+        await CarimbarChegadaSemRecepcaoAsync(ag, operador, DateTime.Now, "na conclusão pelo profissional", ct);
 
         return await ConfirmarNucleoAsync(ag, operador, ct, encerrarClinico: true,
             reprocessarPresenca: reprocessarPresenca);
@@ -1962,8 +2023,8 @@ public sealed class AgendaService
     }
 
     public async Task<IReadOnlyList<string>> CancelarAsync(
-        int agendamentoId, string? operador = null, CancellationToken ct = default)
-        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct);
+        int agendamentoId, string? operador = null, CancellationToken ct = default, string? motivo = null)
+        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, RegraDaChegada.Motivo(motivo));
 
     /// <summary>
     /// O MESMO cancelamento (guias suspensas, trilha), com o MOTIVO na linha da auditoria
@@ -2010,8 +2071,8 @@ public sealed class AgendaService
     };
 
     public async Task<IReadOnlyList<string>> MarcarFaltaAsync(
-        int agendamentoId, string? operador = null, CancellationToken ct = default)
-        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct);
+        int agendamentoId, string? operador = null, CancellationToken ct = default, string? motivo = null)
+        => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct, RegraDaChegada.Motivo(motivo));
 
     private async Task<IReadOnlyList<string>> AlterarStatusAsync(
         int agendamentoId, StatusAgendamento status, string? operador, CancellationToken ct, string? motivo = null,
@@ -2019,6 +2080,14 @@ public sealed class AgendaService
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
+
+        // QUEM JÁ CHEGOU não vira falta nem cancelado sem motivo (regra do "Chegou", dez/2026): é o par
+        // "chegou e não foi atendido" das Exceções da agenda, e o motivo é o que separa o paciente que
+        // desistiu na sala de espera do horário apagado depois. Só com a chave ligada.
+        if (ag.ChegadaEm is { } chegada && ag.Status == StatusAgendamento.Agendado
+            && (status is StatusAgendamento.Cancelado or StatusAgendamento.Faltou)
+            && string.IsNullOrWhiteSpace(motivo) && await ChegadaObrigatoriaAsync(ct))
+            throw new InvalidOperationException(RegraDaChegada.RecusaSemMotivo(status, chegada));
 
         var anterior = ag.Status;
         ag.Status = status;

@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (201 tópicos, na ordem do arquivo)
+## Índice (202 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -211,6 +211,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - O SEGUNDO ATENDIMENTO IGUAL NO DIA É RECUSADO
 - HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO
 - NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
+- A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
 
 ---
 
@@ -5203,3 +5204,20 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   de atendimentos; e o rastro NÃO herda o `SerieId`. (d) **migration de PR antiga confere o carimbo
   contra a `main` de HOJE**, não a de quando nasceu: a `DesfechoDoHorario` tinha ID menor que uma
   migration que entrou depois.
+- **A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado** (dez/2026, decisão da direção;
+  `RegraDaChegada`, `AgendaService`, testes em `RegraDoChegouTests`). Quatro garantias, e onde cada uma mora:
+  (1) **o BALCÃO não conclui sem chegada** — a recusa está em `ConfirmarPresencaAsync(peloBalcao: true)`,
+  que só o `FechamentoSessaoService` chama; (2) **o PROFISSIONAL nunca é barrado** — `IniciarAtendimentoAsync`
+  e `ConcluirAtendimentoClinicoAsync` carimbam a chegada que faltou, assinada por ele, com
+  `Agendamento.ChegadaSemRecepcao = true` e a ação `FilaChegadaSemRecepcao` na trilha; (3) **a hora é a do
+  relógio** — chegada registrada em outro dia pede motivo, que vai para a trilha; (4) **quem já chegou não
+  vira falta nem cancelado sem motivo**. As recusas (1, 3 e 4) só valem com a chave
+  `ChegadaObrigatoriaNoBalcao` LIGADA em Configurações — nasce desligada, como a trava de consulta: muda
+  a rotina do balcão, e quem decide o dia é a direção. A marca (2) vale sempre.
+  ⚠️ **Chegada marcada NÃO mede espera** (`EsperaMinutos` devolve nulo): a hora é a da entrada na sala, e
+  medi-la devolveria o "espera média 0 min" que o `IniciarAtendimentoAsync` deixou de inventar em out/2026.
+  ⚠️ **Quem limpa `ChegadaEm` limpa a marca junto** (remarcar para outro dia, voltar etapa, estorno) —
+  marca órfã faria a próxima chegada do balcão parecer do sistema.
+  ⚠️ **Porta nova de falta ou cancelamento do balcão pergunta o motivo antes** (`ChegadaNaTela.
+  MotivoAoDesmarcarAsync`); as que não perguntam (ponte do CRM) recebem a recusa do serviço, e é o certo:
+  paciente que já está na clínica não cancela pelo WhatsApp.

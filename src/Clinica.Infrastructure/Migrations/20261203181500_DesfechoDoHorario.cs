@@ -17,6 +17,15 @@ namespace Clinica.Infrastructure.Migrations
                 maxLength: 20,
                 nullable: true);
 
+            // Regra do "Chegou" (dez/2026): a chegada que o balcão não registrou e o sistema carimbou.
+            // Falso para tudo o que já existe — é o que as linhas antigas valem: ninguém as marcou.
+            migrationBuilder.AddColumn<bool>(
+                name: "ChegadaSemRecepcao",
+                table: "Agendamentos",
+                type: "boolean",
+                nullable: false,
+                defaultValue: false);
+
             migrationBuilder.AddColumn<string>(
                 name: "MotivoCancelamento",
                 table: "Agendamentos",
@@ -53,6 +62,10 @@ namespace Clinica.Infrastructure.Migrations
 
             migrationBuilder.DropIndex(
                 name: "IX_Agendamentos_RemarcadoParaId",
+                table: "Agendamentos");
+
+            migrationBuilder.DropColumn(
+                name: "ChegadaSemRecepcao",
                 table: "Agendamentos");
 
             migrationBuilder.DropColumn(

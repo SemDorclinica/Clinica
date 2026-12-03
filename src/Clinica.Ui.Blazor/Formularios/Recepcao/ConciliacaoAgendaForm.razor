@@ -238,10 +238,12 @@ else
         if (!Exigir(ConciliacaoAgendaNaTela.BitFalta, "marcar falta")) return;
         var h = linha.Horario;
         if (!await Dialogos.ConfirmarAsync(ConciliacaoAgendaNaTela.TituloFalta, ConciliacaoAgendaNaTela.PerguntaFalta(h))) return;
+        var (seguir, motivo) = await ChegadaNaTela.MotivoAoDesmarcarAsync(Escopo, Dialogos, h.AgendamentoId, h.Paciente, falta: true);
+        if (!seguir) return;
 
         await ResolverAsync(linha, async servicos =>
         {
-            var avisos = await servicos.GetRequiredService<AgendaService>().MarcarFaltaAsync(h.AgendamentoId, Operador);
+            var avisos = await servicos.GetRequiredService<AgendaService>().MarcarFaltaAsync(h.AgendamentoId, Operador, motivo: motivo);
             return ConciliacaoAgendaNaTela.DesfechoFalta(avisos);
         });
     }

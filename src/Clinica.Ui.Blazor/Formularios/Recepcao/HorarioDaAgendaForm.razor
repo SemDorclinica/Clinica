@@ -348,9 +348,11 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
+        var (seguir, motivo) = await ChegadaNaTela.MotivoAoDesmarcarAsync(Escopo, Dialogos, c.AgendamentoId, c.Paciente, falta: true);
+        if (!seguir) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(c.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(c.AgendamentoId, Operador, motivo: motivo);
         await VagouAsync(c);
         // Aviso de GUIA é ação ("guia JÁ BAIXADA no portal") — diálogo, nunca notificação de 4 s.
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", avisos));
