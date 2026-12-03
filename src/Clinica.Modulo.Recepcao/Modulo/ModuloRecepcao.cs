@@ -27,6 +27,8 @@ public sealed class ModuloRecepcao : IModuloApp
     /// </summary>
     public const string ChaveMarcarHorario = "marcar-horario";
     public const string ChaveConsultas = "consultas";
+    /// <summary>A fila das guias sem baixa (dez/2026): cobrar e registrar a guia que chegou.</summary>
+    public const string ChaveGuiasAReceber = "guias-a-receber";
 
     /// <summary>A conferência do que foi lançado — aba de "Atendimento" (set/2026).</summary>
     public const string ChaveLancamentos = "lancamentos";
@@ -278,7 +280,8 @@ public sealed class ModuloRecepcao : IModuloApp
             [
                 new AbaMenu("Marcar", ChaveMarcarHorario),
                 new AbaMenu("Lan\u00E7amentos", ChaveLancamentos),
-                new AbaMenu("Consultas de conv\u00EAnio", ChaveConsultas)
+                new AbaMenu("Consultas de conv\u00EAnio", ChaveConsultas),
+                new AbaMenu("Guias a receber", ChaveGuiasAReceber)
             ]
         },
         // Prontu\u00E1rio e Prescri\u00E7\u00F5es s\u00E3o itens de PRIMEIRO N\u00CDVEL na proposta e, at\u00E9 a
@@ -443,6 +446,12 @@ public sealed class ModuloRecepcao : IModuloApp
             Chave = ChaveMarcarHorario, Rotulo = "Marcar hor\u00E1rio", Glifo = "\uE787", Icone = "cal",
             Grupo = GrupoSidebar.Atendimento, Requer = Permissao.EditarAgenda
         },
+        // Ver e cobrar \u00E9 de quem atende no balc\u00E3o; a BAIXA exige BaixarGuia dentro da tela.
+        new ItemMenuModulo
+        {
+            Chave = ChaveGuiasAReceber, Rotulo = "Guias a receber", Glifo = "\uE8A5", Icone = "recibo",
+            Grupo = GrupoSidebar.Atendimento, RequerAlgum = Permissao.EditarAgenda | Permissao.LancarAtendimento | Permissao.BaixarGuia
+        },
         new ItemMenuModulo
         {
             Chave = ChaveConsultas, Rotulo = "Consultas (conv\u00EAnio)", Glifo = "\uE8A5", Icone = "recibo",
@@ -525,6 +534,7 @@ public sealed class ModuloRecepcao : IModuloApp
         ChaveFichaBalcao => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao), servicos),
         ChaveMarcarHorario => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MarcarAtendimento), servicos),
         ChaveConsultas => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConsultasDeConvenio), servicos),
+        ChaveGuiasAReceber => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.GuiasAReceber), servicos),
         ChaveLancamentos => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.LancamentosDoBalcao), servicos),
         ChaveRetorno => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fila360), servicos),
         // A tela nativa do WhatsApp da clínica (fase 3, 24/10: a moldura do CRM saiu inteira).

@@ -42,10 +42,11 @@ public sealed class LeituraAgendaDoDia(
         }
 
         HashSet<int> comPendencia;
+        IReadOnlyDictionary<int, int> guiasPorPaciente = new Dictionary<int, int>();
         try
         {
-            comPendencia = (await painel.PendenciasDosPacientesAsync(dia, pacientesDoDia, ct))
-                .Select(p => p.PacienteId).ToHashSet();
+            guiasPorPaciente = GuiasAReceberNaTela.PorPaciente(await painel.PendenciasDosPacientesAsync(dia, pacientesDoDia, ct));
+            comPendencia = guiasPorPaciente.Keys.ToHashSet();
         }
         catch (Exception ex)
         {
@@ -145,7 +146,8 @@ public sealed class LeituraAgendaDoDia(
 
         return new DadosDaAgendaDoDia(dia, doDia, comPendencia, situacaoTermos, confirmacoes, pacotes, jaFechados)
         {
-            Consultas = aRenovar
+            Consultas = aRenovar,
+            GuiasPorPaciente = guiasPorPaciente
         };
     }
 }

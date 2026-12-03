@@ -40,7 +40,7 @@
 .rec-atendimento{display:flex;align-items:center;gap:var(--space-2);min-width:0;color:var(--cinza-700);font-size:var(--text-table-size);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rec-familia{flex:none;width:8px;height:8px;border-radius:50%;background:var(--fam, var(--acento))}
-.rec-pilula{display:flex;justify-content:flex-end;min-width:0}
+.rec-pilula{display:flex;justify-content:flex-end;gap:var(--space-2);min-width:0}
 .rec-pilula .selo{margin-left:0;white-space:nowrap}
 .rec-acao{display:flex;justify-content:flex-end}
 .rec-acao .botao{min-width:72px;justify-content:center}

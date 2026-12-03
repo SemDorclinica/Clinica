@@ -168,6 +168,10 @@
      {
       "rotulo": "Consultas de convênio",
       "chave": "consultas"
+     },
+     {
+      "rotulo": "Guias a receber",
+      "chave": "guias-a-receber"
      }
     ],
     "componente": null
@@ -1129,6 +1133,21 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "GuardaDoProntuario"
+   },
+   {
+    "chave": "guias-a-receber",
+    "rotulo": "Guias a receber",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "BaixarGuia",
+     "EditarAgenda",
+     "LancarAtendimento"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "GuiasAReceber"
    },
    {
     "chave": "importar-pacientes",

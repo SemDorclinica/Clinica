@@ -107,4 +107,16 @@ public sealed class PainelRecepcaoService
         var pendentes = await _pendencias.CodigosPendentesAsync(dia, ct);
         return pendentes.Where(p => pacientesDoDia.Contains(p.PacienteId)).ToList();
     }
+
+    /// <summary>
+    /// A FILA "Guias a receber" (dez/2026): todas as guias pendentes da clínica e quem, dentre os que
+    /// devem, vem HOJE. Duas leituras em fila (mesmo contexto), nenhuma por paciente.
+    /// </summary>
+    public async Task<IReadOnlyList<PacienteQueDeveGuia>> GuiasAReceberAsync(DateOnly dia, CancellationToken ct = default)
+    {
+        var pendentes = await _pendencias.CodigosPendentesAsync(dia, ct);
+        if (pendentes.Count == 0) return [];
+        var deHoje = (await _agenda.DoDiaAsync(dia, ct)).Where(a => a.OcupaAgenda).Select(a => a.PacienteId).ToHashSet();
+        return GuiasAReceberNaTela.Fila(pendentes, deHoje);
+    }
 }

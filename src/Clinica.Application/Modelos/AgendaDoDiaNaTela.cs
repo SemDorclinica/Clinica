@@ -27,6 +27,9 @@ public sealed record DadosDaAgendaDoDia(
     public IReadOnlyDictionary<int, StatusConsultaPaciente> Consultas { get; init; }
         = new Dictionary<int, StatusConsultaPaciente>();
 
+    /// <summary>Quantas guias cada paciente do dia deve (dez/2026) — o número do selo "Deve N guias".</summary>
+    public IReadOnlyDictionary<int, int> GuiasPorPaciente { get; init; } = new Dictionary<int, int>();
+
     public static DadosDaAgendaDoDia Vazio(DateOnly dia) => new(dia, [], new HashSet<int>(),
         new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), new Dictionary<int, RespostaDeConfirmacao>(),
         new Dictionary<int, (int, int)>(), new HashSet<int>());
@@ -343,7 +346,8 @@ public static class AgendaDoDiaNaTela
                 a.InicioAtendimentoEm, a.FimAtendimentoEm),
             Confirmacao = confirmacao,
             Selos = SelosDaFila.Montar(a.Etapa, termoPendente, termoAConferir, guia,
-                pacote?.Usadas, pacote?.Contratadas, atraso, a.FimAtendimentoEm, consulta),
+                pacote?.Usadas, pacote?.Contratadas, atraso, a.FimAtendimentoEm, consulta,
+                guia ? d.GuiasPorPaciente.GetValueOrDefault(a.PacienteId) : 0),
             AvisoDaConsulta = consulta?.AvisoRenovacao,
             ConsultaVencida = consulta is { Vencida: true },
             // Fica também na linha cancelada: é a classificação do horário, e o relatório a conta.

@@ -33,7 +33,8 @@ public static class OrganizacaoNavegacao
                 // conversas com o paciente (confirmar, convidar de volta, acompanhar) saíram
                 // para "Relacionamento" — out/2026, mockup aprovado.
                 rotulo = "Atendimento";
-                abas = [new("Marcar", "marcar-horario"), new("Lançamentos", "lancamentos"), new("Consultas de convênio", "consultas")];
+                abas = [new("Marcar", "marcar-horario"), new("Lançamentos", "lancamentos"), new("Consultas de convênio", "consultas"),
+                    new("Guias a receber", "guias-a-receber")];
                 break;
             case "pacientes":
                 abas = [new("Lista de pacientes", ChavesSuite.PacientesRecepcao)];

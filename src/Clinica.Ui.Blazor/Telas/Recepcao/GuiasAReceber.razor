@@ -1,0 +1,200 @@
+@*
+  GUIAS A RECEBER (dez/2026, decisão da direção) — a fila da Recepção das guias que ainda não têm baixa.
+
+  A guia chega depois do atendimento, em geral pelo WhatsApp. Aqui a secretária vê QUEM deve (uma linha por
+  paciente, quem vem hoje primeiro), cobra com um clique e, com a permissão "Dar baixa em guia", registra a
+  guia que chegou — o MESMO formulário e o MESMO serviço do Faturamento (BaixaGuiaForm →
+  FaturamentoService.DarBaixaAsync), sem segunda regra de baixa.
+
+  O critério é o do PendenciaService, o mesmo do selo "Deve N guias" da Agenda do dia e do contador do
+  Início; as frases e a ordem moram em GuiasAReceberNaTela (Application, com teste).
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina rec-guias @(_carregando && _fila.Count > 0 ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="Guias a receber"
+                     Subtitulo="Guias de atendimentos já feitos que ainda não chegaram. Cobre de quem vem hoje com o paciente na frente; quando a guia chegar, dê a baixa aqui.">
+        <button type="button" class="botao icone" @onclick="() => CarregarAsync()" title="Atualizar (F5)" aria-label="Atualizar a lista"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @if (_lido && !_falhou)
+    {
+        <section class="kpis tres" aria-label="Guias a receber">
+            <Kpi Rotulo="Guias a receber" Valor="@GuiasAReceberNaTela.Guias(_fila).ToString(Formato.PtBr)" Icone="documento"
+                 Tom="@(_fila.Count > 0 ? "perigo" : "sucesso")" Nota="@GuiasAReceberNaTela.Resumo(_fila)" />
+            <Kpi Rotulo="De quem vem hoje" Valor="@GuiasAReceberNaTela.Guias(_fila.Where(p => p.VemHoje)).ToString(Formato.PtBr)" Icone="calendario"
+                 Tom="@(_fila.Any(p => p.VemHoje) ? "aviso" : "neutro")" Nota="Cobre no balcão: custa uma frase" />
+            <Kpi Rotulo="Com mais de 7 dias" Valor="@_fila.Sum(p => p.Guias.Count(g => g.DiasEmAtraso > 7)).ToString(Formato.PtBr)" Icone="relogio"
+                 Tom="@(_fila.Any(p => p.MaiorAtraso > 7) ? "perigo" : "neutro")" Nota="Quanto mais velha, mais difícil de conseguir" />
+        </section>
+    }
+
+    <section class="cartao lista-cartao">
+        <div class="filtros">
+            <div class="segmentado" role="group" aria-label="Quais pacientes">
+                <button type="button" aria-pressed="@(_soHoje ? "true" : "false")" @onclick="() => Filtrar(true)">@GuiasAReceberNaTela.FiltroVemHoje</button>
+                <button type="button" aria-pressed="@(_soHoje ? "false" : "true")" @onclick="() => Filtrar(false)">@GuiasAReceberNaTela.FiltroTodas</button>
+            </div>
+            <Campo Rotulo="Paciente">
+                <div class="busca"><Icone Nome="busca" />
+                    <input class="campo" placeholder="Parte do nome" value="@_busca" @oninput="BuscaMudou" maxlength="80" />
+                </div>
+            </Campo>
+            <span class="resumo-filtro">@GuiasAReceberNaTela.Resumo(_linhas)</span>
+        </div>
+
+        @if (!PodeBaixar && _lido && !_falhou && _fila.Count > 0)
+        {
+            <div class="cartao-corpo"><Aviso Tom="info" Texto="Seu acesso permite ver e cobrar. Para registrar a guia que chegou, peça à gerência a permissão &quot;Dar baixa em guia&quot; (tela de Acessos)." /></div>
+        }
+
+        @if (_falhou)
+        {
+            <FalhaDeLeitura Titulo="Não foi possível ler as guias a receber" Detalhe="@_erro" AoTentarDeNovo="() => CarregarAsync()" />
+        }
+        else if (!_lido)
+        {
+            <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
+        }
+        else if (_linhas.Count == 0)
+        {
+            <EstadoVazio Titulo="@(_fila.Count == 0 ? "Nenhuma guia a receber" : "Ninguém neste filtro")"
+                         Descricao="@(_fila.Count == 0 ? "Todas as guias dos atendimentos já feitos têm baixa." : _soHoje ? "Quem vem hoje não deve guia. Veja em \"Todas\" quem ainda deve." : "Nenhum paciente com esse nome deve guia.")"
+                         Icone="@(_fila.Count == 0 ? "ok" : "filtro")" />
+        }
+        else
+        {
+            <ul class="rec-guias-lista">
+                @foreach (var p in _linhas)
+                {
+                    <li @key="p.PacienteId" class="rec-guias-paciente">
+                        <div class="rec-guias-quem">
+                            <button type="button" class="rec-guias-nome" title="Abrir a ficha de @p.Paciente" @onclick="() => AbrirFichaAsync(p)">@p.Paciente</button>
+                            <span class="rec-guias-selos">
+                                <Selo Tom="perigo">@GuiasAReceberNaTela.Selo(p.Guias.Count)</Selo>
+                                @if (p.VemHoje) { <Selo Tom="info">Vem hoje</Selo> }
+                            </span>
+                            <button type="button" class="botao mini" disabled="@(!p.TemTelefone)" @onclick="() => CobrarAsync(p)"
+                                    title="@(p.TemTelefone ? "Abre o WhatsApp com o pedido do documento" : "Sem telefone no cadastro")">
+                                <Icone Nome="enviar" />Cobrar
+                            </button>
+                        </div>
+                        <ul class="rec-guias-itens">
+                            @foreach (var g in p.Guias)
+                            {
+                                <li @key="g.CodigoId">
+                                    <span class="rec-guias-desc">
+                                        <span class="principal">@g.Descricao</span>
+                                        <span class="secundario">@g.Convenio@(g.Atendimento is { } dia ? $" · atendimento de {dia.ToString("dd/MM/yyyy", Formato.PtBr)}" : null)</span>
+                                        @if (g.Anotacao is { } nota) { <span class="secundario rec-guias-nota">Anotação: @nota</span> }
+                                    </span>
+                                    <Selo Tom="@GuiasAReceberNaTela.TomDoAtraso(g.DiasEmAtraso)">@g.Atraso</Selo>
+                                    <button type="button" class="botao mini primario" disabled="@(!PodeBaixar)" @onclick="() => DarBaixa(g)"
+                                            title="@(PodeBaixar ? "Registrar a guia que chegou" : "Seu acesso não permite dar baixa em guia.")">
+                                        Dar baixa
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+@if (_baixa is { } baixa)
+{
+    <BaixaGuiaForm CodigoId="baixa" AoFechar="() => _baixa = null" AoConcluir="BaixouAsync" />
+}
+
+@code {
+    [Inject] private IServiceProvider Servicos { get; set; } = default!;
+
+    private IReadOnlyList<PacienteQueDeveGuia> _fila = [];
+    private IReadOnlyList<PacienteQueDeveGuia> _linhas = [];
+    private bool _soHoje;
+    private bool _filtroEscolhido;
+    private string _busca = string.Empty;
+    private bool _carregando, _lido, _falhou;
+    private string? _erro;
+    private int _geracao;
+    private int? _baixa;
+
+    /// <summary>A baixa é o bit de sempre — concedido por pessoa em Acessos; não há permissão nova.</summary>
+    private static bool PodeBaixar => Pode(Permissao.BaixarGuia);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => _baixa is null ? CarregarAsync() : Task.CompletedTask;
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar && _baixa is null ? CarregarAsync() : Task.CompletedTask;
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        _carregando = true;
+        _falhou = false;
+        try
+        {
+            IReadOnlyList<PacienteQueDeveGuia> fila;
+            using (var escopo = Escopo())
+                fila = await escopo.ServiceProvider.GetRequiredService<PainelRecepcaoService>()
+                    .GuiasAReceberAsync(DateOnly.FromDateTime(DateTime.Today));
+            if (geracao != _geracao || Descartada) return;
+
+            _fila = fila;
+            // Abre em "Vêm hoje" quando há o que cobrar no balcão; a escolha de quem já filtrou não é desfeita.
+            if (!_filtroEscolhido) _soHoje = fila.Any(p => p.VemHoje);
+            Refiltrar();
+            _lido = true;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — Guias a receber: a fila não pôde ser lida", ex);
+            _falhou = true;
+            _erro = ex.Message;
+            _fila = [];
+            _linhas = [];
+        }
+        finally
+        {
+            if (geracao == _geracao) _carregando = false;
+        }
+    }
+
+    private void Refiltrar() => _linhas = GuiasAReceberNaTela.Filtrar(_fila, _soHoje, _busca);
+    private void Filtrar(bool soHoje) { _soHoje = soHoje; _filtroEscolhido = true; Refiltrar(); }
+    private void BuscaMudou(ChangeEventArgs e) { _busca = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+
+    private void DarBaixa(GuiaAReceber g)
+    {
+        if (Exigir(Permissao.BaixarGuia, "dar baixa na guia")) _baixa = g.CodigoId;
+    }
+
+    private async Task BaixouAsync()
+    {
+        _baixa = null;
+        await CarregarAsync();
+    }
+
+    private async Task AbrirFichaAsync(PacienteQueDeveGuia p)
+    {
+        if (!Exigir(Permissao.VerFichaPaciente, "abrir a ficha do paciente")) return;
+        if (!await PedidoDaFichaDoBalcao.AbrirAsync(Servicos, Host, p.PacienteId, p.Paciente))
+            Notificacoes.Info($"A ficha de {p.Paciente} não está disponível neste aplicativo — abra por Pacientes.");
+    }
+
+    /// <summary>Abre o WhatsApp com o pedido (a mesma regra de telefone do Início); nunca falha em silêncio.</summary>
+    private async Task CobrarAsync(PacienteQueDeveGuia p)
+    {
+        var link = QuemMeDeveTela.LinkWhatsApp(p.Telefone, GuiasAReceberNaTela.Cobranca(p));
+        if (link is null) { Notificacoes.Erro(PainelPendenciasFaturamento.SemTelefone(p.Paciente)); return; }
+        if (await Host.AbrirEnderecoAsync(link)) return;
+        Notificacoes.Erro(await Host.CopiarAsync(link)
+            ? "Não foi possível abrir o WhatsApp — o endereço da conversa foi copiado; cole-o no navegador."
+            : "Não foi possível abrir o WhatsApp neste computador.");
+    }
+}

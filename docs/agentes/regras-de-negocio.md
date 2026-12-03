@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (202 tópicos, na ordem do arquivo)
+## Índice (203 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -212,6 +212,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - HORÁRIOS DE DIAS ANTERIORES AINDA "AGENDADO" NO SINO
 - NENHUM HORÁRIO SEM DESFECHO — remarcou com rastro, cancelou com quem, trava do repasse
 - A REGRA DO "CHEGOU" — o balcão não pula de Agendado para Realizado
+- GUIAS A RECEBER — a fila da Recepção, o selo "Deve N guias" e a baixa por quem tem a permissão
 
 ---
 
@@ -5221,3 +5222,22 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   ⚠️ **Porta nova de falta ou cancelamento do balcão pergunta o motivo antes** (`ChegadaNaTela.
   MotivoAoDesmarcarAsync`); as que não perguntam (ponte do CRM) recebem a recusa do serviço, e é o certo:
   paciente que já está na clínica não cancela pelo WhatsApp.
+
+- **GUIAS A RECEBER — a fila da Recepção, o selo "Deve N guias" e a baixa por quem tem a permissão**
+  (dez/2026, decisão da direção: *sem baixa no balcão*; `GuiasAReceberNaTela`, `PainelRecepcaoService.
+  GuiasAReceberAsync`, tela `Telas/Recepcao/GuiasAReceber.razor`, testes em `GuiasAReceber*Tests`).
+  ⚠️ **UM critério para os três números**: a fila, o selo "Deve N guias" (Agenda do dia e "Próximos a
+  chegar") e o contador "Guias a receber" do Início contam TODAS as guias pendentes do
+  `PendenciaService.CodigosPendentesAsync` (1º e 2º código). O contador antigo ("Guias do 2º código")
+  contava só o segundo: na produção eram 50 guias de 2º código contra 375 de 1º abertas, e o balcão não
+  via a maior parte do que a clínica deixava de faturar. Número novo de guia sai dessa MESMA leitura —
+  duas contas é o contador dizer 4 e a fila mostrar 6.
+  ⚠️ **O balcão VÊ e COBRA; quem dá baixa é quem tem `Permissao.BaixarGuia`** — concedida POR PESSOA em
+  Acessos (o perfil Recepção não a traz de fábrica), sem bit novo: é a mesma `BaixaGuiaForm` e o mesmo
+  `FaturamentoService.DarBaixaAsync` do faturamento, então a crítica do número da guia vale igual. Sem o
+  bit, o botão nasce desabilitado, a tela DIZ a quem pedir, e o clique passa pelo `Exigir`.
+  ⚠️ **A cobrança é uma mensagem pronta que a pessoa envia** (`GuiasAReceberNaTela.Cobranca`, abre o
+  WhatsApp): não cita procedimento nem valor. O LEMBRETE AUTOMÁTICO 24 h depois do atendimento é do
+  CRM (`semdor-crm`) e ainda NÃO existe — a tela não promete que o paciente foi avisado.
+  ⚠️ Quem vem hoje sobe ao topo (cobrar com o paciente na frente custa uma frase); o filtro abre em
+  "Vêm hoje" e "Todas" mostra a clínica inteira, da guia mais velha para a mais nova.
