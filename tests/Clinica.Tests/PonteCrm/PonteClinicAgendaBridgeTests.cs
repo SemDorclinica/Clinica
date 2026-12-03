@@ -30,6 +30,26 @@ public sealed class PonteClinicAgendaBridgeTests : IDisposable
     [Fact] public async Task NotificationMarksCampaignWithoutConfirmingAttendance(){var a=await Seed();var cmd=Command(a,"notified");await bridge.Decide(cmd,default);await bridge.Decide(cmd,default);Assert.Equal(StatusContato.Enviado,(await db.Contatos.SingleAsync()).Status);Assert.Equal("notified",(await bridge.Snapshot(default)).Appointments[0].Confirmation);Assert.Equal(StatusAgendamento.Agendado,a.Status);Assert.Null(a.AtendimentoId);Assert.Single(await db.Auditoria.Where(e=>e.Acao=="CrmLembrete").ToListAsync());}
     // A mensagem ao marcar (CRM) só sai para o que ACABOU de ser marcado: a hora da marcação viaja no
     // snapshot, com o fuso de Brasília; sem ela (horário antigo) vai nula e o CRM não manda nada.
+    // Dez/2026 — o pedido da guia ao confirmar: o snapshot leva quantas guias o paciente deve, com a MESMA
+    // conta da fila "Guias a receber" (PendenciaService). Sem o serviço (ponte antiga), o campo vale zero e
+    // o CRM não pede nada. O número NÃO entra na revisão: guia baixada não pode invalidar a resposta do paciente.
+    [Fact] public async Task SnapshotCarriesHowManyGuidesThePatientOwes()
+    {
+        var repo=new ClinicaRepositorio(db);var pend=new PendenciaService(repo);
+        var comPendencias=new ClinicAgendaBridge(db,new AgendaService(repo,new AtendimentoService(repo)),null,pend);
+        var deve=await Seed();deve.Paciente!.Convenio=Clinica.Domain.Convenio.UnimedIntercambio;deve.Paciente.Sexo=Clinica.Domain.Sexo.Feminino;await db.SaveChangesAsync();
+        var hoje=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).DateTime);
+        await new AtendimentoService(repo).LancarAsync(deve.PacienteId,hoje.AddDays(-5),Clinica.Domain.ModalidadeAtendimento.AcupunturaSimples);
+        var emDia=await Seed();
+        var esperado=(await pend.CodigosPendentesAsync(hoje)).Count(p=>p.PacienteId==deve.PacienteId);
+        Assert.True(esperado>0);
+        var snap=await comPendencias.Snapshot(default);
+        Assert.Equal(esperado,snap.Appointments.Single(x=>x.Id==deve.Id).PendingGuides);
+        Assert.Equal(0,snap.Appointments.Single(x=>x.Id==emDia.Id).PendingGuides);
+        var semServico=await bridge.Snapshot(default);
+        Assert.All(semServico.Appointments,x=>Assert.Equal(0,x.PendingGuides));
+        Assert.Equal(semServico.Appointments.Single(x=>x.Id==deve.Id).Revision,snap.Appointments.Single(x=>x.Id==deve.Id).Revision);
+    }
     [Fact] public async Task SnapshotCarriesWhenTheAppointmentWasBooked(){var a=await Seed();a.CriadoEm=new DateTime(2026,10,19,15,7,0);await db.SaveChangesAsync();var ap=(await bridge.Snapshot(default)).Appointments.Single();Assert.Equal(new DateTimeOffset(2026,10,19,15,7,0,TimeSpan.FromHours(-3)),ap.CreatedAt);a.CriadoEm=null;await db.SaveChangesAsync();Assert.Null((await bridge.Snapshot(default)).Appointments.Single().CreatedAt);}
     public void Dispose(){db.Dispose();connection.Dispose();}
 }

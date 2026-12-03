@@ -5341,3 +5341,13 @@ Tabela de preços (convênio e particular) e Plano de contas são abas de **Admi
 a chegada (`Agendamento.ChegadaSemRecepcao`) para a fila andar. Esse carimbo NÃO apaga a exceção: "Realizado sem
 chegada" conta `ChegadaEm is null` **ou** `ChegadaSemRecepcao`. Sem isso a regra nova teria cegado o relatório justamente
 no caso que ele existe para mostrar. O CSV do Resultado do mês leva as três contas: caixa, competência e gerencial.
+
+**PEDIDO DA GUIA NA CONFIRMAÇÃO (dez/2026, decisão da direção: guia não se cobra no balcão).** O snapshot da ponte leva
+`ClinicAppointment.PendingGuides`: quantas guias o paciente deve, pela MESMA conta da fila "Guias a receber"
+(`PendenciaService.CodigosPendentesAsync`). O CRM usa o número para acrescentar o pedido da foto da guia à resposta do
+"Confirmar" — só com o interruptor de Automação ligado (nasce desligado). Três cuidados: (1) o número NÃO entra em
+`Revision`, senão a baixa de uma guia invalidaria a resposta do paciente; (2) se a leitura das pendências falhar, o
+snapshot sai sem o pedido e o erro vai ao `Diagnostico` — o lembrete não para por causa de um acréscimo; (3) o campo é o
+último do record, com padrão zero, e o arquivo é idêntico ao do CRM. 🧑‍💻 UX: uma mensagem só, sem a recepção digitar.
+🛠️ DX: um parâmetro opcional na ponte, teste `SnapshotCarriesHowManyGuidesThePatientOwes`. 🤝 CX: sem modelo novo na
+Meta e sem custo de mensagem. Comparação das opções e o que ficou de fora: `semdor-crm/docs/crm-pedido-da-guia-na-confirmacao.md`.
