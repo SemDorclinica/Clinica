@@ -5417,3 +5417,19 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   `ConexaoSqliteDoTeste`, que registra as funções UMA vez por conexão (o primeiro contexto, sem comando
   ativo) e não toca mais nela. `ConexaoSqliteDoTesteTests` faz a corrida de propósito: com o EF puro dá o
   erro 5; com a troca, passa. Não "trate" `database is locked` como "ainda não" em teste novo: era isto.
+
+### Pendência da Recepção: selo FORTE, na coluna que se lê (dez/2026)
+
+A secretária disse que não enxergava guia vencida nem consulta a renovar, e a cliente pediu "neon". Três
+tentativas foram recusadas pela direção, todas pelo mesmo erro: cor e forma inventadas (tokens `--neon-*`,
+brilho, etiqueta) em vez do design system. O que ficou:
+
+- `Selo Forte="true"` — só para tom `perigo` e `aviso`: fundo `--erro` (o do botão de perigo) ou
+  `--aviso-texto`, texto branco. Nenhum token novo. Selo que só informa (`Confirmou`, `No local`) não é forte.
+- O defeito de origem era o LUGAR: na Agenda do dia a pendência ficava na quarta linha, embaixo do nome.
+  Agora fica na coluna Status. Antes de mexer em cor, confira se o alerta está onde a pessoa olha.
+- Usado em: Agenda do dia, Início, Guias a receber, Consultas de convênio, ficha do balcão, pagamentos,
+  confirmações, cobrança do paciente e o formulário do horário.
+
+🧑‍💻 UX: a pendência aparece ao lado do status, em cor cheia, sem clique a mais. 🛠️ DX: um parâmetro no `Selo`
+e três linhas de CSS; alerta novo só precisa de `Forte`. 🤝 CX: some o "não vi"; contraste 4,83:1 e 5,2:1.

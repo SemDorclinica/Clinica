@@ -9,3 +9,6 @@
 .rec-consultas tr.amarelo .rec-cons-situacao{color:var(--aviso-texto);font-weight:600}
 .rec-consultas .rec-cons-convenio{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;vertical-align:bottom}
+
+.rec-consultas .rec-cons-pendencia{display:block;margin-top:var(--space-1)}
+.rec-consultas .rec-cons-pendencia .selo{margin-left:0}

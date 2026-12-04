@@ -93,7 +93,7 @@
                                     <td class="direita numero">@Formato.Dinheiro(l.Valor)</td>
                                     <td>
                                         @if (PagamentosNaTela.Recebido(l)) { <Selo Tom="sucesso">Recebido</Selo> }
-                                        else if (vencido) { <Selo Tom="perigo">Vencido</Selo> }
+                                        else if (vencido) { <Selo Forte="true" Tom="perigo">Vencido</Selo> }
                                         else if (PagamentosNaTela.EmAberto(l)) { <Selo Tom="aviso">A receber</Selo> }
                                         else { <Selo Tom="neutro">Cancelado</Selo> }
                                         <span class="secundario">@PagamentosNaTela.Situacao(l, Hoje)</span>

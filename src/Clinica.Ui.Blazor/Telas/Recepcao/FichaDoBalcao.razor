@@ -76,7 +76,7 @@
                     <div class="tp-contexto" aria-label="Alertas do balcão">
                         @foreach (var a in alertas)
                         {
-                            <Selo Tom="@(a.EhVermelho ? "perigo" : "aviso")" Dica="@a.Descricao">@a.Descricao</Selo>
+                            <Selo Forte="true" Tom="@(a.EhVermelho ? "perigo" : "aviso")" Dica="@a.Descricao">@a.Descricao</Selo>
                         }
                     </div>
                 }

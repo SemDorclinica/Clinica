@@ -1,7 +1,12 @@
-<span class="selo @(string.IsNullOrEmpty(Tom) ? null : "tom-" + Tom)" title="@Dica">@ChildContent</span>
+<span class="selo @(string.IsNullOrEmpty(Tom) ? null : "tom-" + Tom) @(Forte && Tom is "perigo" or "aviso" ? "forte" : null)" title="@Dica">@ChildContent</span>
 @code {
     /// <summary>"" (acento), "sucesso", "aviso", "perigo", "neutro" ou "info".</summary>
     [Parameter] public string Tom { get; set; } = string.Empty;
     [Parameter] public string? Dica { get; set; }
+    /// <summary>
+    /// Pendência que pede ação de quem atende (dez/2026): o selo de perigo ou de aviso sai do fundo suave e
+    /// usa a cor cheia do design system (a do botão de perigo), com texto branco. Só vale para esses dois tons.
+    /// </summary>
+    [Parameter] public bool Forte { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

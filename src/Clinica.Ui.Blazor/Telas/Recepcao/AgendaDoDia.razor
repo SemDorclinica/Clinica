@@ -170,22 +170,9 @@
                                             {
                                                 <span class="secundario rd-obs">Obs.: @l.Observacoes</span>
                                             }
-                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null)
+                                            @if (l.SeloDaInfertilidade is { } seloInfertilidade)
                                             {
-                                                <span class="rd-selos">
-                                                    @if (l.SeloDaInfertilidade is { } seloInfertilidade)
-                                                    {
-                                                        <Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo>
-                                                    }
-                                                    @if (l.Confirmacao.Length > 0)
-                                                    {
-                                                        <Selo Tom="@AgendaDoDiaNaTela.TomDaConfirmacao(l.Confirmacao)" Dica="A resposta da rodada de confirmação">@l.Confirmacao</Selo>
-                                                    }
-                                                    @foreach (var s in l.Selos)
-                                                    {
-                                                        <Selo Tom="@AgendaDoDiaNaTela.Tom(s.Tom)" Dica="@s.Dica">@s.Texto</Selo>
-                                                    }
-                                                </span>
+                                                <span class="rd-selos"><Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo></span>
                                             }
                                         </div>
                                     </div>
@@ -197,6 +184,21 @@
                                 <td class="rd-col-status">
                                     <span class="rd-status grupo-@l.Grupo"><i class="rd-ponto"></i>@l.Status</span>
                                     @if (l.StatusDetalhe.Length > 0) { <span class="secundario">@l.StatusDetalhe</span> }
+                                    @* As pendências ficam AQUI, na coluna que a recepção lê, e em cor cheia (dez/2026): embaixo do
+                                       nome, em fundo suave, a secretária disse que não enxergava. *@
+                                    @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0)
+                                    {
+                                        <span class="rd-selos rd-pendencias">
+                                            @if (l.Confirmacao.Length > 0)
+                                            {
+                                                <Selo Forte="true" Tom="@AgendaDoDiaNaTela.TomDaConfirmacao(l.Confirmacao)" Dica="A resposta da rodada de confirmação">@l.Confirmacao</Selo>
+                                            }
+                                            @foreach (var s in l.Selos)
+                                            {
+                                                <Selo Forte="true" Tom="@AgendaDoDiaNaTela.Tom(s.Tom)" Dica="@s.Dica">@s.Texto</Selo>
+                                            }
+                                        </span>
+                                    }
                                     @if (_autorizacoes.HorariosQuePedem.Contains(l.AgendamentoId))
                                     {
                                         @* A autorização pelo sistema (nov/2026): o selo e, autorizada, o token ali mesmo. *@
@@ -331,7 +333,7 @@
         </td>
         <td class="rd-col-prof"><span>@(r.Profissional?.Rotulo ?? "—")</span></td>
         <td class="rd-col-status"><span class="rd-status"><i class="rd-ponto"></i>Reserva via WhatsApp</span><span class="secundario">sem ficha</span>
-            @if (ReservasNaAgendaDoDia.Resposta(r) is { } resp) { <Selo Tom="@resp.Tom" Dica="A resposta ao lembrete da véspera">@resp.Texto</Selo> }</td>
+            @if (ReservasNaAgendaDoDia.Resposta(r) is { } resp) { <Selo Forte="true" Tom="@resp.Tom" Dica="A resposta ao lembrete da véspera">@resp.Texto</Selo> }</td>
         <td class="direita rd-col-acoes nao-quebra">
             <span class="botoes-linha">
                 <button type="button" class="botao mini primario" disabled="@(!Pode(Permissao.EditarAgenda) || _ocupado)" @onclick="() => _reservaAberta = (r, ModoDaReserva.Virar)"

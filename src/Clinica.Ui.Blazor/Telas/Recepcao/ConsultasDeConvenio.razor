@@ -87,7 +87,15 @@
                             <tr @key="l.Status.PacienteId" class="rec-cons-linha @Semaforo(l)">
                                 <td>
                                     <span class="principal">@l.Paciente</span>
-                                    <span class="secundario rec-cons-situacao">@l.Situacao</span>
+                                    @* Vencida ou vencendo é pendência: selo em cor cheia (dez/2026). Em dia continua texto discreto. *@
+                                    @if (Semaforo(l) is "vermelho" or "amarelo")
+                                    {
+                                        <span class="rec-cons-pendencia"><Selo Forte="true" Tom="@(Semaforo(l) == "vermelho" ? "perigo" : "aviso")">@l.Situacao</Selo></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="secundario rec-cons-situacao">@l.Situacao</span>
+                                    }
                                 </td>
                                 <td><span class="rec-cons-convenio" title="@l.Convenio">@l.Convenio</span></td>
                                 <td class="nao-quebra numero">@l.UltimaEmissao</td>

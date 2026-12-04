@@ -40,7 +40,7 @@
                             @foreach (var c in _contas)
                             {
                                 <tr @key="c.LancamentoId">
-                                    <td><span class="principal">@c.Descricao</span><Selo Tom="perigo">@c.Atraso</Selo></td>
+                                    <td><span class="principal">@c.Descricao</span><Selo Forte="true" Tom="perigo">@c.Atraso</Selo></td>
                                     <td class="nao-quebra">@c.Vencimento</td>
                                     <td class="direita nao-quebra"><strong>@c.ValorTexto</strong></td>
                                     <td>

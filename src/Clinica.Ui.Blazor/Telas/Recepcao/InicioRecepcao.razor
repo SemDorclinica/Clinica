@@ -96,11 +96,11 @@
                                 <span class="rec-pilula">
                                     @if (!string.IsNullOrEmpty(l.Pilula))
                                     {
-                                        <Selo Tom="@InicioRecepcaoTela.TomDaPilula(l.Situacao)">@l.Pilula</Selo>
+                                        <Selo Forte="true" Tom="@InicioRecepcaoTela.TomDaPilula(l.Situacao)">@l.Pilula</Selo>
                                     }
                                     @if (l.GuiasDevidas > 0)
                                     {
-                                        <Selo Tom="perigo" Dica="@GuiasAReceberNaTela.DicaDoSelo(l.GuiasDevidas)">@GuiasAReceberNaTela.Selo(l.GuiasDevidas)</Selo>
+                                        <Selo Forte="true" Tom="perigo" Dica="@GuiasAReceberNaTela.DicaDoSelo(l.GuiasDevidas)">@GuiasAReceberNaTela.Selo(l.GuiasDevidas)</Selo>
                                     }
                                 </span>
                                 <span class="rec-acao">

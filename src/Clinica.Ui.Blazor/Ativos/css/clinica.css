@@ -391,6 +391,11 @@ td .valor-saida{color:var(--erro-texto);font-weight:600}
 .selo.tom-sucesso{background:var(--sucesso-suave);color:var(--sucesso-forte)}
 .selo.tom-aviso{background:var(--aviso-suave);color:var(--aviso-texto)}
 .selo.tom-perigo{background:var(--erro-suave);color:var(--erro-texto)}
+/* Selo FORTE (dez/2026): pendência que pede ação na Recepção. Cor cheia do design system com texto branco —
+   --erro é a do botão de perigo e da faixa de alerta (4,83:1); --aviso-texto é o laranja que fecha AA (5,2:1). */
+.selo.forte{font-size:var(--text-small-size);padding:2px 10px}
+.selo.forte.tom-perigo{background:var(--erro);color:var(--superficie)}
+.selo.forte.tom-aviso{background:var(--aviso-texto);color:var(--superficie)}
 .selo.tom-neutro{background:var(--cinza-100);color:var(--cinza-700)}
 .selo.tom-info{background:var(--info-suave);color:var(--info-texto)}
 td .selo{margin-left:0}

@@ -73,7 +73,7 @@
                         <div class="rec-guias-quem">
                             <button type="button" class="rec-guias-nome" title="Abrir a ficha de @p.Paciente" @onclick="() => AbrirFichaAsync(p)">@p.Paciente</button>
                             <span class="rec-guias-selos">
-                                <Selo Tom="perigo">@GuiasAReceberNaTela.Selo(p.Guias.Count)</Selo>
+                                <Selo Forte="true" Tom="perigo">@GuiasAReceberNaTela.Selo(p.Guias.Count)</Selo>
                                 @if (p.VemHoje) { <Selo Tom="info">Vem hoje</Selo> }
                             </span>
                             <button type="button" class="botao mini" disabled="@(!p.TemTelefone)" @onclick="() => CobrarAsync(p)"
@@ -90,7 +90,7 @@
                                         <span class="secundario">@g.Convenio@(g.Atendimento is { } dia ? $" · atendimento de {dia.ToString("dd/MM/yyyy", Formato.PtBr)}" : null)</span>
                                         @if (g.Anotacao is { } nota) { <span class="secundario rec-guias-nota">Anotação: @nota</span> }
                                     </span>
-                                    <Selo Tom="@GuiasAReceberNaTela.TomDoAtraso(g.DiasEmAtraso)">@g.Atraso</Selo>
+                                    <Selo Forte="true" Tom="@GuiasAReceberNaTela.TomDoAtraso(g.DiasEmAtraso)">@g.Atraso</Selo>
                                     <button type="button" class="botao mini primario" disabled="@(!PodeBaixar)" @onclick="() => DarBaixa(g)"
                                             title="@(PodeBaixar ? "Registrar a guia que chegou" : "Seu acesso não permite dar baixa em guia.")">
                                         Dar baixa
