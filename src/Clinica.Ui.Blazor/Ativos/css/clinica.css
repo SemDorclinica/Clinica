@@ -277,7 +277,7 @@ td.vazio{color:var(--cinza-300)}
 .aviso{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-4);border-radius:var(--radius-control);
   border:1px solid var(--borda);background:var(--superficie);line-height:1.5}
 .aviso.erro{border-color:#FECACA;background:var(--erro-suave);color:var(--erro-texto)}
-.aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--azul-700)}
+.aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--acento-hover)}
 .aviso svg{flex:none;width:18px;height:18px;margin-top:2px}
 .vazio-estado{padding:var(--space-10) var(--space-6);text-align:center;color:var(--texto-secundario)}
 .vazio-estado strong{display:block;color:var(--texto-primario);font-size:15px;margin-bottom:4px}

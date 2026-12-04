@@ -10,7 +10,7 @@
 .conciliacao .filtros .marcar{padding-bottom:9px}
 .conciliacao .resumo-guias{padding:var(--space-3) var(--space-6);border-top:1px solid var(--borda);border-bottom:1px solid var(--borda);
   background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size)}
-.conciliacao .resumo-guias.filtrado{background:var(--acento-suave);color:var(--azul-700);font-weight:600}
+.conciliacao .resumo-guias.filtrado{background:var(--acento-suave);color:var(--acento-hover);font-weight:600}
 .conciliacao .faixa-alerta{padding:var(--space-4) var(--space-6)}
 .conciliacao .corta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .conciliacao table.lista{table-layout:fixed}

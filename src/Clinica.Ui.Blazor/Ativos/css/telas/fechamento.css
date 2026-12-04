@@ -6,8 +6,8 @@
 .contas-gaveta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);margin-bottom:var(--space-6)}
 .contas-gaveta > div{display:flex;flex-direction:column;gap:4px;padding:var(--space-4);border-radius:var(--radius-control);background:var(--cinza-50)}
 .contas-gaveta strong{font-size:20px;font-family:var(--font-num)}
-.contas-gaveta .esperado{background:var(--acento-suave);color:var(--azul-700)}
-.contas-gaveta .esperado span{color:var(--azul-700);font-weight:600}
+.contas-gaveta .esperado{background:var(--acento-suave);color:var(--acento-hover)}
+.contas-gaveta .esperado span{color:var(--acento-hover);font-weight:600}
 @media (max-width:760px){.contas-gaveta{grid-template-columns:1fr}}
 .contagem{font-size:18px;font-weight:600}
 .diferenca{display:flex;flex-direction:column;gap:6px;justify-content:center;padding:var(--space-3) var(--space-4);

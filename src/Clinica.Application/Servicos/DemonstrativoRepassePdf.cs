@@ -68,10 +68,10 @@ public static class DemonstrativoRepassePdf
                     col.Spacing(10);
 
                     // ===== Faixa de título =====
-                    col.Item().Background(AzulEscuro).PaddingVertical(10).PaddingHorizontal(14).Column(c =>
+                    col.Item().Background(FundoSuave).BorderLeft(3).BorderColor(AzulEscuro).PaddingVertical(10).PaddingHorizontal(14).Column(c =>
                     {
-                        c.Item().Text("DEMONSTRATIVO DE REPASSE MÉDICO").Bold().FontSize(15).FontColor(Colors.White);
-                        c.Item().Text($"Competência {Competencia(d.Competencia)}").FontSize(10.5f).FontColor(Colors.White);
+                        c.Item().Text("DEMONSTRATIVO DE REPASSE MÉDICO").Bold().FontSize(15).FontColor(AzulEscuro);
+                        c.Item().Text($"Competência {Competencia(d.Competencia)}").FontSize(10.5f).FontColor(TextoSecundario);
                     });
 
                     if (cancelado)

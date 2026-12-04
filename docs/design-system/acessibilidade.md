@@ -9,8 +9,8 @@ Razões medidas (WCAG 2.1). AA exige **4.5:1** para texto normal e 3:1 para text
 |---|---|---|---|
 | `#111827` sobre `#FFFFFF` | 17.4:1 | Texto principal | ✅ |
 | `#6B7280` sobre `#FFFFFF` | 4.83:1 | Texto secundário | ✅ |
-| `#123A9E` sobre `#FFFFFF` | 9.88:1 | Links, texto azul, ícones | ✅ |
-| `#FFFFFF` sobre `#123A9E` | 9.88:1 | Botão primário | ✅ |
+| `#1E62AC` sobre `#FFFFFF` | 6.19:1 | Links, texto azul, ícones | ✅ |
+| `#FFFFFF` sobre `#1E62AC` | 6.19:1 | Botão primário | ✅ |
 | `#FFFFFF` sobre `#DC2626` | 4.83:1 | Botão perigo, faixa de alerta | ✅ |
 | `#15803D` sobre `#DCFCE7` | 4.57:1 | Badge de sucesso | ✅ |
 | `#B91C1C` sobre `#FEE2E2` | 5.30:1 | Badge de erro (`Brush.Erro.Texto`) | ✅ |

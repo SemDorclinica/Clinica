@@ -80,7 +80,7 @@ body:has(.modal-rodape){--chat-piso:calc(var(--space-16) + var(--space-6))}
   display:grid;place-items:center;font-size:var(--text-small-size);font-weight:700}
 .chat-av.grande{width:34px;height:34px}
 .chat-av.enf{background:var(--teal-50);color:var(--teal-600)}
-.chat-av.paciente{background:var(--azul-50);color:var(--azul-700)}
+.chat-av.paciente{background:var(--azul-50);color:var(--acento-hover)}
 .chat-pres{display:inline-block;width:9px;height:9px;border-radius:var(--radius-pilula);background:var(--cinza-300);border:2px solid var(--superficie)}
 .chat-av .chat-pres{position:absolute;right:-2px;bottom:-2px}
 .chat-pres.online{background:var(--sucesso)}
@@ -216,15 +216,15 @@ body:has(.modal-rodape){--chat-piso:calc(var(--space-16) + var(--space-6))}
    como uma pessoa; o cartão é UM desenho para a agenda, as listas e o pedido (o CRM desenha o mesmo). */
 .chat-conv.sistema{margin-bottom:var(--space-1)}
 
-/* O avatar do SemDor (opção 2A): disco branco, aro fino azul-marinho, as duas metades do logo.
+/* O avatar do SemDor (opção 2A): disco branco, aro fino na cor de ação, as duas metades do logo nas cores oficiais.
    Entra encaixando, respira parado, gira o arco pensando e solta uma onda quando a resposta chega. */
 .chat-av.sd-av{background:transparent;overflow:visible}
 .sd-av svg{width:100%;height:100%;overflow:visible;display:block}
-.sd-av .sd-disco{fill:var(--superficie);stroke:var(--marca-navy);stroke-width:6}
+.sd-av .sd-disco{fill:var(--superficie);stroke:var(--acento);stroke-width:6}
 .sd-av .sd-m1{fill:var(--marca-navy)}
 .sd-av .sd-m2{fill:var(--marca-claro)}
 .sd-av .sd-meio{fill:var(--marca-medio);opacity:.85}
-.sd-av .sd-arco{fill:none;stroke:var(--marca-navy);stroke-width:8;stroke-linecap:round;stroke-dasharray:110 380;opacity:0}
+.sd-av .sd-arco{fill:none;stroke:var(--acento);stroke-width:8;stroke-linecap:round;stroke-dasharray:110 380;opacity:0}
 .sd-av .sd-onda{fill:none;stroke:var(--marca-medio);stroke-width:6;opacity:0}
 .sd-av .sd-simbolo,.sd-av .sd-m1,.sd-av .sd-m2{transform-box:fill-box;transform-origin:center}
 .sd-av .sd-arco,.sd-av .sd-onda{transform-box:view-box;transform-origin:100px 100px}

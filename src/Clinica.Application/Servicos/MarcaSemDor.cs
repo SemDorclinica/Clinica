@@ -10,9 +10,11 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public static class MarcaSemDor
 {
-    // Cores da marca (azul-royal do símbolo/wordmark e acentos claros da "gota").
-    public const string Navy = "#07329A";
-    public const string Azul = "#123A9E";
+    // Cores OFICIAIS da marca, medidas em Recursos/Marca/simbolo-cor.png: o azul forte do
+    // símbolo e os acentos claros da "gota". Regra do dono: nada de azul-marinho, nem faixa ou
+    // fundo azul no papel — o azul forte entra só em texto, fio e no próprio logo.
+    public const string Navy = "#153194";
+    public const string Azul = Navy;
     public const string AzulMedio = "#5E87D9";
     public const string AzulClaro = "#B0D3F3";
 

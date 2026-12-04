@@ -32,10 +32,10 @@
 .con-status.etapa-chegou{background:var(--acento-suave);border-color:var(--marca-medio);color:var(--acento)}
 .con-status.etapa-chegou .con-ponto{background:var(--acento)}
 .con-status.etapa-chamado{background:var(--acento-suave);border:2px solid var(--marca-medio);color:var(--acento);font-weight:700}
-.con-status.etapa-chamado .con-ponto{background:var(--marca-navy)}
+.con-status.etapa-chamado .con-ponto{background:var(--acento)}
 .con-status.etapa-ematendimento{background:var(--acento);border-color:var(--acento);color:var(--texto-invertido)}
 .con-status.etapa-ematendimento .con-ponto{background:var(--texto-invertido)}
 .con-col-status .secundario{margin-top:3px}
 /* Chamada demorada: quem está parado esperando é o profissional. */
-.con-demorada{color:var(--marca-navy);font-weight:600}
+.con-demorada{color:var(--acento);font-weight:600}
 .con-pendente{color:var(--acento);font-weight:600}

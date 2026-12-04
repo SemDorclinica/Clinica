@@ -6,10 +6,10 @@ Fonte da verdade: `src/Clinica.Desktop/Styles/Tokens.xaml` (espelhado em `tokens
 
 | Chave XAML | CSS | Valor | Uso |
 |---|---|---|---|
-| `Brush.Acento` | `--acento` | `#123A9E` | Ação primária, links, seleção ativa |
-| `Brush.Acento.Hover` | `--acento-hover` | `#0A2E86` | Hover da ação primária |
-| `Brush.Acento.Suave` | `--acento-suave` | `#EEF3FC` | Fundo de item ativo/seleção |
-| `Brush.Acento.Tint` | `--acento-tint` | `#D8E3F7` | Texto sobre azul forte |
+| `Brush.Acento` | `--acento` | `#1E62AC` | Ação primária, links, seleção ativa |
+| `Brush.Acento.Hover` | `--acento-hover` | `#174F8A` | Hover da ação primária |
+| `Brush.Acento.Suave` | `--acento-suave` | `#E8F1FB` | Fundo de item ativo/seleção |
+| `Brush.Acento.Tint` | `--acento-tint` | `#CFE0F5` | Texto sobre azul forte |
 | `Brush.Foco` | `--foco` | `#3F62C9` | Anel de foco do teclado |
 | `Brush.Fundo` | `--fundo` | `#F8FAFC` | Fundo do app |
 | `Brush.Superficie` | `--superficie` | `#FFFFFF` | Cartões, tabelas, campos, topbar |
@@ -68,7 +68,7 @@ laranja e cancelado/falta seguem apagados.
 
 | família | brush | cor |
 |---|---|---|
-| AcupunturaSimples | `Brush.Acento` (o padrão de sempre) | `#123A9E` |
+| AcupunturaSimples | `Brush.Acento` (o padrão de sempre) | `#1E62AC` |
 | AcupunturaComEletro | `Brush.Modalidade.AcupunturaEletro` | `#7C3AED` |
 | BsvApenas | `Brush.Modalidade.Bsv` | `#0D9488` |
 | BsvComAcupuntura | `Brush.Modalidade.BsvAcupuntura` | `#0EA5E9` |
