@@ -138,7 +138,6 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Financeiro"),
         AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Financeiro"),
         AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Financeiro"),
-        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Financeiro"),
         AssuntoDirecao.GuiasSemReceita => ("conciliacao", "Ver conciliação", "Financeiro"),
         AssuntoDirecao.ReceitaGlosada => ("conciliacao", "Ver glosadas", "Financeiro"),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),

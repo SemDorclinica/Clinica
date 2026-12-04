@@ -5312,7 +5312,7 @@ miúdo e só a foto mostrou. Número em destaque dentro de cartão usa `--text-h
 
 **LINHA DIÁRIA DA MESA DA DIREÇÃO (dez/2026).** Abaixo do "Bom dia" vai UMA frase sobre o último dia
 (`LinhaDoDiaService` + `LeituraDoDia.Frase`): sessões lançadas (convênio e particular), o produzido em convênio a preço
-de tabela e o que entrou e saiu do caixa. O dia é o último COM MOVIMENTO antes de hoje, procurado em até 7 dias — na
+de tabela e o que a clínica recebeu (só entrada, desde a decisão de dez/2026 logo abaixo). O dia é o último COM MOVIMENTO antes de hoje, procurado em até 7 dias — na
 segunda a frase fala de sexta e diz "Sexta-feira, 04/12", não "Ontem"; sem movimento na semana não há frase. O
 produzido usa a MESMA conta do Demonstrativo e da provisão (guia sem preço fica fora e é contada na frase); particular
 não ganha valor produzido, o que ele vale é o que entrou no caixa. O caixa é só o REALIZADO, pela data de pagamento.
@@ -5325,9 +5325,8 @@ financeiro. O menu da Direção abre com: **Mesa da direção · Demonstrativo d
 Tabela de preços (convênio e particular) e Plano de contas são abas de **Administração**. Estoque e Pacotes ficam.
 - **Saíram do menu, sem apagar código** (primeira etapa; apaga-se depois de dois meses sem ninguém pedir de volta):
   Fechamento de caixa, Comissão de recuperação e a tela separada de Metas. São itens `Oculto`: a rota por chave
-  continua — "Definir a meta" na Mesa e no Resultado abre a tela de Metas, e a pauta da Mesa ainda leva ao fechamento
-  quando há dia de caixa sem conferir. ⚠️ Esse alerta da pauta ficou de pé de propósito e está PENDENTE de decisão da
-  direção: conferir caixa é controle contra desvio interno; ou ele sai junto com a tela, ou a tela volta.
+  continua — "Definir a meta" na Mesa e no Resultado abre a tela de Metas. O alerta de caixa sem conferir, que ainda levava
+  ao Fechamento, saiu por decisão da direção (ver "A MESA NÃO COBRA MAIS O CAIXA").
 - **Como o Financeiro cede o lugar:** os três grupos do módulo Financeiro (Caixa, Contas, Recebimentos) declaram
   `CedeA = ChavesSuite.GrupoDinheiro`. Onde o "Dinheiro" da Direção existe (Gerente Geral e gestão web) eles somem do
   menu; no `Clinica.Financeiro.exe`, que não carrega a Direção, continuam como eram. A regra mora no shell
@@ -5351,3 +5350,33 @@ snapshot sai sem o pedido e o erro vai ao `Diagnostico` — o lembrete não para
 último do record, com padrão zero, e o arquivo é idêntico ao do CRM. 🧑‍💻 UX: uma mensagem só, sem a recepção digitar.
 🛠️ DX: um parâmetro opcional na ponte, teste `SnapshotCarriesHowManyGuidesThePatientOwes`. 🤝 CX: sem modelo novo na
 Meta e sem custo de mensagem. Comparação das opções e o que ficou de fora: `semdor-crm/docs/crm-pedido-da-guia-na-confirmacao.md`.
+
+**A PERGUNTA DA PRESENÇA — "o paciente esteve na clínica?" (dez/2026, decisão da direção).** Horário que passou e
+continua "Agendado", sem chegada e sem início de atendimento, é pergunta para a Recepção — e ela não precisa lembrar de
+abrir tela. A regra inteira mora em `PerguntaDaPresenca` (Application, `PerguntaDaPresencaTests`):
+- entra na fila **2 horas depois** do horário (antes, a sessão ainda pode estar acontecendo);
+- **virou o dia** sem resposta: aparece assim que a pessoa entra no sistema (8 s depois de a tela carregar);
+- **fechou sem responder tudo**: volta em **30 minutos**; o posto consulta o banco de 5 em 5 minutos, uma ida;
+- vale de **04/12/2026 em diante** (`PerguntaDaPresenca.Inicio`). O que ficou parado antes continua em "Conferir
+  atendimentos": despejar meses de horário antigo num cartão que abre sozinho faria a recepção desligar a atenção;
+- quem tem `ChegadaEm` — do balcão ou carimbada quando o profissional iniciou — ESTEVE na clínica e não é perguntado.
+
+É um **cartão no canto** (`Moldura/PerguntaDaPresencaNaMoldura.razor`), não um modal: não escurece a tela, não prende o
+foco e não impede ninguém de sair. Só no app da Recepção e só para quem tem `EditarAgenda`. "Esteve" chama
+`AgendaService.RegistrarChegadaAsync` com o motivo "Resposta à pergunta da presença" (é o que deixa a chegada de outro
+dia entrar com a chave ligada, e fica na trilha); "Faltou" chama `MarcarFaltaAsync`, com confirmação. "Outro desfecho"
+abre o MESMO `ConciliacaoAgendaForm`, em modo `DaPresenca` — uma porta por pergunta.
+⚠️ "Esteve" registra a chegada com a hora do RELÓGIO (regra da chegada: ninguém digita hora passada). A espera medida
+desses horários não vale como tempo de sala de espera. ⚠️ E a chegada dispara o pedido de autorização do convênio quando
+a chave dele está ligada (`AutorizacaoTissService.PedirAsync`) — é o mesmo efeito do "Chegou" do balcão.
+🧑‍💻 UX: dois botões por linha, sem trocar de tela. 🛠️ DX: uma classe de regra, dois métodos de serviço, uma peça na
+moldura; nenhuma migration. 🤝 CX: a direção passa a saber, no mesmo dia, quem veio e quem faltou.
+Opções comparadas: (a) modal que abre sozinho — garante a resposta, mas trava quem está com paciente no balcão (a
+direção recusou); (b) só o sino — não atrapalha, mas depende de alguém abrir; (c) cartão no canto que volta a cada 30
+minutos (feito) — insiste sem travar.
+
+**A MESA NÃO COBRA MAIS O CAIXA (dez/2026, decisão da direção).** A clínica registra só ENTRADA de dinheiro e não
+confere gaveta. Saíram: o alerta "N dia(s) sem conferir a gaveta" (`AssuntoDirecao.CaixaNaoConferido`, os dois campos
+do `PainelDirecao` e a leitura de `FechamentoCaixaService` pelo painel) e a "saída" da linha do dia — `LinhaDoDia.Recebido`
+é só o que entrou, e dia que só teve saída não conta como dia de movimento. O `FechamentoCaixaService` e a tela dele
+continuam no código, fora do menu, como já estavam.

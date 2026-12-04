@@ -1,0 +1,174 @@
+@*
+  A PERGUNTA DA PRESENÇA (dez/2026, decisão da direção): "o paciente esteve na clínica?".
+
+  Um CARTÃO no canto, não uma janela: não escurece a tela, não prende o teclado e não impede ninguém de
+  sair do sistema. Duas horas depois de um horário que ficou sem chegada, ele aparece com a fila e dois
+  botões por linha — "Esteve" e "Faltou". Fechado sem responder tudo, volta em 30 minutos; virou o dia,
+  aparece assim que a pessoa entra. "Outro desfecho" abre a tela de conferência (remarcou, cancelou).
+
+  Aqui só há relógio e desenho. Quando perguntar ao banco, o que entra na fila e as frases saem de
+  PerguntaDaPresenca e do ConciliacaoAgendaService (Application, com teste); "Esteve" e "Faltou" são os
+  MESMOS serviços do balcão (AgendaService), com quem fez login na trilha. Escopo por operação: a moldura
+  vive o dia inteiro. Falha de leitura vai ao log e a próxima batida tenta de novo — cartão que aparece
+  sozinho não aparece para dizer que não conseguiu ler.
+*@
+@using Clinica.Application.Modelos
+@using Clinica.Application.Servicos
+@using Clinica.Domain
+@implements IDisposable
+@inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
+@inject Notificacoes Notificacoes
+
+@if (_completa)
+{
+    <ConciliacaoAgendaForm DaPresenca="true" AoFechar="FecharCompletaAsync" />
+}
+else if (_visivel && _fila.Count > 0)
+{
+    <aside class="presenca-cartao" role="complementary" aria-label="@PerguntaDaPresenca.Titulo">
+        <header class="presenca-topo">
+            <div>
+                <strong>@PerguntaDaPresenca.Titulo</strong>
+                <span>@PerguntaDaPresenca.Resumo(_fila.Count)</span>
+            </div>
+            <button type="button" class="presenca-fechar" title="@PerguntaDaPresenca.DicaDeFechar"
+                    aria-label="@PerguntaDaPresenca.DicaDeFechar" @onclick="Fechar"><Icone Nome="x" /></button>
+        </header>
+        <ul class="presenca-lista">
+            @foreach (var h in _fila)
+            {
+                <li @key="h.AgendamentoId">
+                    <div class="presenca-quem">
+                        <strong>@h.Paciente</strong>
+                        <span>@PerguntaDaPresenca.Quando(h.DataHora, DateTime.Now)@(string.IsNullOrWhiteSpace(h.Profissional) ? "" : $" · {h.Profissional}")</span>
+                    </div>
+                    <div class="presenca-acoes">
+                        <button type="button" class="botao primario" disabled="@_ocupado" @onclick="() => EsteveAsync(h)">Esteve</button>
+                        <button type="button" class="botao" disabled="@_ocupado" @onclick="() => FaltouAsync(h)">Faltou</button>
+                    </div>
+                </li>
+            }
+        </ul>
+        <footer class="presenca-pe">
+            <button type="button" class="presenca-link" disabled="@_ocupado" @onclick="() => _completa = true">Outro desfecho (remarcou, cancelou)</button>
+        </footer>
+    </aside>
+}
+
+@code {
+    /// <summary>Só o app da Recepção pergunta; os outros carregam a moldura sem esta peça ativa.</summary>
+    [Parameter] public bool Ativa { get; set; }
+
+    private PeriodicTimer? _relogio;
+    private IReadOnlyList<HorarioParado> _fila = [];
+    private bool _visivel, _completa, _ocupado;
+    private DateTime? _consultadaEm, _fechadaEm;
+    private int _geracao;
+
+    private static bool PodeResponder => SessaoUsuario.Atual.Pode(Permissao.EditarAgenda);
+    private static string Operador => SessaoUsuario.Atual.Operador;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || !Ativa) return;
+        _relogio = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        _ = RodarAsync(_relogio);
+    }
+
+    private async Task RodarAsync(PeriodicTimer relogio)
+    {
+        try
+        {
+            // A primeira pergunta sai depois de a tela de trabalho carregar, para não disputar a abertura.
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            do { await InvokeAsync(BaterAsync); }
+            while (await relogio.WaitForNextTickAsync());
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    private async Task BaterAsync()
+    {
+        var agora = DateTime.Now;
+        if (_completa || _ocupado || !PodeResponder
+            || !PerguntaDaPresenca.DeveConsultar(_consultadaEm, _fechadaEm, agora)) return;
+        await LerAsync(agora);
+    }
+
+    private async Task LerAsync(DateTime agora)
+    {
+        var g = ++_geracao;
+        _consultadaEm = agora;
+        try
+        {
+            ConciliacaoDaAgenda c;
+            using (var escopo = Escopos.CreateScope())
+                c = await escopo.ServiceProvider.GetRequiredService<ConciliacaoAgendaService>().LevantarDaPresencaAsync(agora);
+            if (g != _geracao) return;
+            _fila = c.Parados;
+            _visivel = PerguntaDaPresenca.DeveMostrar(_fila.Count);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Moldura — a pergunta da presença não pôde ser lida", ex);
+        }
+    }
+
+    private Task EsteveAsync(HorarioParado h) => ResponderAsync(h, "registrar a chegada", async agenda =>
+    {
+        await agenda.RegistrarChegadaAsync(h.AgendamentoId, Operador, motivo: PerguntaDaPresenca.MotivoDaChegada);
+        return $"{h.Paciente}: presença registrada.";
+    });
+
+    private async Task FaltouAsync(HorarioParado h)
+    {
+        if (!await Dialogos.ConfirmarAsync("Marcar falta", $"{h.Paciente} não veio em {PerguntaDaPresenca.Quando(h.DataHora, DateTime.Now).ToLowerInvariant()}?")) return;
+        await ResponderAsync(h, "marcar a falta", async agenda =>
+        {
+            await agenda.MarcarFaltaAsync(h.AgendamentoId, Operador);
+            return $"{h.Paciente}: falta registrada.";
+        });
+    }
+
+    /// <summary>As duas barreiras: sem o bit o cartão nem aparece (o relógio não lê), e o clique confere de novo.</summary>
+    private async Task ResponderAsync(HorarioParado h, string acao, Func<AgendaService, Task<string>> ato)
+    {
+        if (_ocupado) return;
+        if (!PodeResponder) { Notificacoes.Erro($"Sem permissão para {acao}."); return; }
+        _ocupado = true;
+        try
+        {
+            string feito;
+            using (var escopo = Escopos.CreateScope())
+                feito = await ato(escopo.ServiceProvider.GetRequiredService<AgendaService>());
+            _fila = _fila.Where(x => x.AgendamentoId != h.AgendamentoId).ToList();
+            _visivel = PerguntaDaPresenca.DeveMostrar(_fila.Count);
+            Notificacoes.Sucesso(feito);
+        }
+        catch (InvalidOperationException ex) { Notificacoes.Erro(ex.Message); }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar($"Moldura — pergunta da presença: falha ao {acao}", ex);
+            Notificacoes.Erro($"Não foi possível {acao}. Tente de novo.");
+        }
+        finally { _ocupado = false; }
+    }
+
+    private void Fechar()
+    {
+        _visivel = false;
+        _fechadaEm = DateTime.Now;
+    }
+
+    /// <summary>A tela completa resolveu o que resolveu: relê a fila na hora, sem contar como "fechou por agora".</summary>
+    private async Task FecharCompletaAsync()
+    {
+        _completa = false;
+        await LerAsync(DateTime.Now);
+    }
+
+    public void Dispose() => _relogio?.Dispose();
+}

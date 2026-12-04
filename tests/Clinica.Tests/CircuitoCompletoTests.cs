@@ -376,7 +376,6 @@ public class CircuitoCompletoTests : IDisposable
             _financeiro,
             contas,
             new RecebiveisService(_repo),
-            new FechamentoCaixaService(_repo),
             new RodadaPendenciasService(_repo, pendencias, parametros),
             pendencias,
             new InadimplenciaService(_repo, _financeiro),

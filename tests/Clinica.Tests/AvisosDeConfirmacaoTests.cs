@@ -400,7 +400,6 @@ public class AvisosDeConfirmacaoTests : IDisposable
         return new PainelDirecaoService(
             _repo, financeiro, contas,
             new RecebiveisService(_repo),
-            new FechamentoCaixaService(_repo),
             new RodadaPendenciasService(_repo, pendencias, parametros),
             pendencias,
             new InadimplenciaService(_repo, financeiro),

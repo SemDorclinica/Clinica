@@ -138,9 +138,43 @@ public sealed class ConciliacaoAgendaService
         var orfaos = await _repo.HorariosRealizadosSemAtendimentoAsync(
             inicio, hoje.AddDays(1).ToDateTime(TimeOnly.MinValue), ct);
 
+        var linhas = await LinhasAsync(parados, hoje, ct);
+
+        var orfaosLinhas = orfaos.Select(a => new HorarioOrfao(
+            a.Id,
+            a.Paciente?.Nome ?? $"Paciente {a.PacienteId}",
+            a.DataHora,
+            a.Profissional?.Rotulo,
+            DiasParado: hoje.DayNumber - DateOnly.FromDateTime(a.DataHora).DayNumber)).ToList();
+
+        return new ConciliacaoDaAgenda(linhas, orfaosLinhas, desde, ate);
+    }
+
+    /// <summary>
+    /// A PERGUNTA DA PRESENÇA (dez/2026): os horários de <see cref="Modelos.PerguntaDaPresenca.Inicio"/> em
+    /// diante que passaram há mais de duas horas, continuam "Agendado" e não têm chegada nem início de
+    /// atendimento. Quem chegou ESTEVE na clínica e não é perguntado. Sem órfãos: eles não são pergunta
+    /// de presença e continuam na conferência manual.
+    /// </summary>
+    public async Task<ConciliacaoDaAgenda> LevantarDaPresencaAsync(DateTime agora, CancellationToken ct = default)
+    {
+        var (de, ate) = Modelos.PerguntaDaPresenca.Janela(agora);
+        var hoje = DateOnly.FromDateTime(agora);
+        var desde = DateOnly.FromDateTime(de);
+        if (ate <= de) return new ConciliacaoDaAgenda([], [], desde, hoje);
+
+        var parados = (await _repo.HorariosEmAbertoVencidosAsync(de, ate, ct))
+            .Where(a => a.ChegadaEm is null && a.InicioAtendimentoEm is null)
+            .ToList();
+        return new ConciliacaoDaAgenda(await LinhasAsync(parados, hoje, ct), [], desde, hoje);
+    }
+
+    private async Task<List<HorarioParado>> LinhasAsync(
+        IReadOnlyList<Agendamento> parados, DateOnly hoje, CancellationToken ct)
+    {
         var sessoesPorPacienteEDia = await SessoesDoPeriodoAsync(parados, ct);
 
-        var linhas = parados.Select(a =>
+        return parados.Select(a =>
         {
             var dia = DateOnly.FromDateTime(a.DataHora);
             var chave = (a.PacienteId, dia);
@@ -158,15 +192,6 @@ public sealed class ConciliacaoAgendaService
                 DiasParado: hoje.DayNumber - dia.DayNumber,
                 sessoes);
         }).ToList();
-
-        var orfaosLinhas = orfaos.Select(a => new HorarioOrfao(
-            a.Id,
-            a.Paciente?.Nome ?? $"Paciente {a.PacienteId}",
-            a.DataHora,
-            a.Profissional?.Rotulo,
-            DiasParado: hoje.DayNumber - DateOnly.FromDateTime(a.DataHora).DayNumber)).ToList();
-
-        return new ConciliacaoDaAgenda(linhas, orfaosLinhas, desde, ate);
     }
 
     /// <summary>

@@ -34,7 +34,7 @@
 }
 else
 {
-<Modal Titulo="@ConciliacaoAgendaNaTela.Titulo" Subtitulo="@ConciliacaoAgendaNaTela.Subtitulo" Largura="largo" AoFechar="FecharAsync">
+<Modal Titulo="@(DaPresenca ? Clinica.Application.Modelos.PerguntaDaPresenca.Titulo : ConciliacaoAgendaNaTela.Titulo)" Subtitulo="@(DaPresenca ? Clinica.Application.Modelos.PerguntaDaPresenca.Subtitulo : ConciliacaoAgendaNaTela.Subtitulo)" Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
         <div class="rec-conc-barra">
             <button type="button" class="botao" disabled="@(_carregando || _ocupado)" @onclick="CarregarAsync">
@@ -56,8 +56,8 @@ else
         }
         else if (_parados.Count == 0 && _orfaos.Count == 0)
         {
-            <EstadoVazio Titulo="@ConciliacaoAgendaNaTela.Vazio" Icone="ok"
-                         Descricao="Nenhum horário passado ficou em aberto, e nenhum realizado está sem atendimento." />
+            <EstadoVazio Titulo="@(DaPresenca ? Clinica.Application.Modelos.PerguntaDaPresenca.Vazio : ConciliacaoAgendaNaTela.Vazio)" Icone="ok"
+                         Descricao="@(DaPresenca ? Clinica.Application.Modelos.PerguntaDaPresenca.VazioDetalhe : "Nenhum horário passado ficou em aberto, e nenhum realizado está sem atendimento.")" />
         }
         else
         {
@@ -174,6 +174,13 @@ else
     /// </summary>
     [Parameter] public Func<int, Task<bool>>? EscolherConvenio { get; set; }
 
+    /// <summary>
+    /// A PERGUNTA DA PRESENÇA (dez/2026): a mesma tela, com a fila que abre sozinha — os horários de hoje em
+    /// diante que passaram há mais de 2 horas sem chegada (<see cref="Clinica.Application.Modelos.PerguntaDaPresenca"/>). As respostas e as
+    /// regras de cada botão são as mesmas da conferência manual: uma porta por pergunta.
+    /// </summary>
+    [Parameter] public bool DaPresenca { get; set; }
+
     private sealed class Linha(HorarioParado horario)
     {
         public HorarioParado Horario { get; } = horario;
@@ -206,14 +213,18 @@ else
         {
             ConciliacaoDaAgenda c;
             using (var escopo = Escopo())
-                c = await escopo.ServiceProvider.GetRequiredService<ConciliacaoAgendaService>()
-                    .LevantarAsync(DateOnly.FromDateTime(DateTime.Today));
+            {
+                var servico = escopo.ServiceProvider.GetRequiredService<ConciliacaoAgendaService>();
+                c = DaPresenca
+                    ? await servico.LevantarDaPresencaAsync(DateTime.Now)
+                    : await servico.LevantarAsync(DateOnly.FromDateTime(DateTime.Today));
+            }
             if (g != _geracao || Descartada) return;
 
             // Monta fora e publica de uma vez, depois do último await.
             _parados = c.Parados.Select(p => new Linha(p)).ToList();
             _orfaos = c.Orfaos;
-            _periodo = ConciliacaoAgendaNaTela.Periodo(c);
+            _periodo = DaPresenca ? null : ConciliacaoAgendaNaTela.Periodo(c);
             _resumo = ConciliacaoAgendaNaTela.SelosDoResumo(c);
         }
         catch (Exception ex)

@@ -388,6 +388,9 @@
     <ChatDaEquipe AoAbrirPedido="Moldura.AbrirPedidoDaEnfermagem" />
     </div>
 
+    @* A pergunta da presença (dez/2026): abre sozinha na Recepção — ver PerguntaDaPresencaNaMoldura. *@
+    <PerguntaDaPresencaNaMoldura Ativa="@(Moldura.NomeDoApp == "Recepção")" />
+
     @if (_trocandoSenha)
     {
         <TrocaDeSenha AoFechar="() => _trocandoSenha = false" />

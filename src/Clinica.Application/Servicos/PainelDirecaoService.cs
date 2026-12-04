@@ -27,7 +27,6 @@ public enum AssuntoDirecao
     ContasVencidas,
     PacientesDevendo,
     DepositoAtrasado,
-    CaixaNaoConferido,
     GuiasSemReceita,
 
     /// <summary>
@@ -116,8 +115,6 @@ public sealed record PainelDirecao(
     decimal? EntradasMesAnterior,
     ResumoContas Contas,
     ResumoRecebiveis Recebiveis,
-    int DiasCaixaNaoConferido,
-    decimal EspecieNaoConferida,
     int PacientesDevendo,
     decimal TotalDevidoPorPacientes,
     int GuiasSemReceita,
@@ -234,13 +231,11 @@ public sealed class PainelDirecaoService
     /// nunca conferiu veria um número na casa das centenas e concluiria, com razão, que
     /// o alerta não é sobre ela.
     /// </summary>
-    private const int JanelaConferenciaDias = 30;
 
     private readonly IClinicaRepositorio _repo;
     private readonly FinanceiroService _financeiro;
     private readonly ContasService _contas;
     private readonly RecebiveisService _recebiveis;
-    private readonly FechamentoCaixaService _fechamento;
     private readonly RodadaPendenciasService _rodada;
     private readonly PendenciaService _pendencias;
     private readonly InadimplenciaService _inadimplencia;
@@ -272,7 +267,6 @@ public sealed class PainelDirecaoService
         FinanceiroService financeiro,
         ContasService contas,
         RecebiveisService recebiveis,
-        FechamentoCaixaService fechamento,
         RodadaPendenciasService rodada,
         PendenciaService pendencias,
         InadimplenciaService inadimplencia,
@@ -293,7 +287,6 @@ public sealed class PainelDirecaoService
         _financeiro = financeiro;
         _contas = contas;
         _recebiveis = recebiveis;
-        _fechamento = fechamento;
         _rodada = rodada;
         _pendencias = pendencias;
         _inadimplencia = inadimplencia;
@@ -316,7 +309,6 @@ public sealed class PainelDirecaoService
         var lerContas = Antecipar(s => s.EmAbertoAsync(hoje.AddDays(HorizonteDias), ct: ct), _contas);
         var lerInadimplencia = Antecipar(s => s.ResumoAsync(hoje, ct), _inadimplencia);
         var lerRecebiveis = Antecipar(s => s.ResumoAsync(hoje, hoje.AddDays(HorizonteDias), ct), _recebiveis);
-        var lerCaixa = Antecipar(s => s.NaoConferidosAsync(hoje.AddDays(-JanelaConferenciaDias), hoje, ct), _fechamento);
         var lerGuiasSemReceita = Antecipar(s => s.GuiasSemLancamentoAsync(inicioMes, hoje, ct), _financeiro);
         var lerGlosadas = Antecipar(s => s.ResumoPrevistoAsync(inicioMes, hoje, ct), _receitaGlosada);
         var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
@@ -430,31 +422,6 @@ public sealed class PainelDirecaoService
         {
             Diagnostico.Registrar("Painel da direção — recebíveis de cartão não puderam ser lidos", ex);
             naoVerificados.Add("Recebíveis de cartão");
-        }
-
-        // ---- Gaveta não conferida ----
-        var diasCaixa = 0;
-        var especieNaoConferida = 0m;
-        try
-        {
-            var pendentes = await lerCaixa();
-            diasCaixa = pendentes.Count;
-            especieNaoConferida = pendentes.Sum(d => d.Esperado);
-
-            if (diasCaixa > 0)
-                alertas.Add(new AlertaDirecao(
-                    AssuntoDirecao.CaixaNaoConferido,
-                    $"{diasCaixa} dia(s) sem conferir a gaveta",
-                    $"{Moeda(especieNaoConferida)} em espécie passaram pelo caixa sem conferência " +
-                    "nos últimos 30 dias.",
-                    // Aviso e não perigo: a divergência ainda pode não existir. O que se
-                    // perde com o tempo é a chance de descobrir de onde ela veio.
-                    GravidadeDirecao.Aviso));
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Painel da direção — fechamentos de caixa não puderam ser lidos", ex);
-            naoVerificados.Add("Fechamento de caixa");
         }
 
         // ---- Guia baixada que não virou receita ----
@@ -783,7 +750,6 @@ public sealed class PainelDirecaoService
             hoje,
             entradas, saidas, entradasAnterior,
             contas, recebiveis,
-            diasCaixa, especieNaoConferida,
             pacientesDevendo, totalDevido,
             guiasSemReceita,
             guiasGlosadas, valorGlosado,

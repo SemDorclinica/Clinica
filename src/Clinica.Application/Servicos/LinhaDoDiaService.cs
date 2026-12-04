@@ -8,7 +8,7 @@ namespace Clinica.Application.Servicos;
 
 /// <summary>
 /// O último dia em que a clínica trabalhou, em quatro números: quantas sessões foram lançadas, quanto
-/// elas valem em convênio a preço de tabela, e quanto entrou e saiu do caixa naquele dia.
+/// elas valem em convênio a preço de tabela, e quanto a clínica recebeu naquele dia (só entrada).
 /// </summary>
 public sealed record LinhaDoDia(
     DateOnly Dia,
@@ -16,8 +16,7 @@ public sealed record LinhaDoDia(
     int SessoesParticulares,
     decimal ProduzidoEmConvenio,
     int GuiasSemPreco,
-    decimal EntrouNoCaixa,
-    decimal SaiuDoCaixa)
+    decimal Recebido)
 {
     public int Sessoes => SessoesDeConvenio + SessoesParticulares;
 }
@@ -57,7 +56,7 @@ public sealed class LinhaDoDiaService(IClinicaRepositorio repo, PrecoConvenioSer
     {
         var (de, ate) = (hoje.AddDays(-DiasDeBusca), hoje.AddDays(-1));
         var caixa = lancamentos
-            .Where(l => l.Status == StatusLancamento.Realizado && l.DataDoFluxo >= de && l.DataDoFluxo <= ate)
+            .Where(l => l.Status == StatusLancamento.Realizado && l.Tipo == TipoLancamento.Entrada && l.DataDoFluxo >= de && l.DataDoFluxo <= ate)
             .ToList();
         var doPeriodo = sessoes.Where(s => s.Data >= de && s.Data <= ate).ToList();
 
@@ -82,8 +81,7 @@ public sealed class LinhaDoDiaService(IClinicaRepositorio repo, PrecoConvenioSer
 
         var doDia = caixa.Where(l => l.DataDoFluxo == dia).ToList();
         return new LinhaDoDia(dia, deConvenio, particulares, produzido, semPreco,
-            doDia.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor),
-            doDia.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor));
+            doDia.Sum(l => l.Valor));
     }
 }
 
@@ -126,15 +124,12 @@ public static class LeituraDoDia
         return $"{l.ProduzidoEmConvenio.ToString("C2", PtBr)} produzidos em convênio a preço de tabela{semPreco}";
     }
 
-    public static string Caixa(LinhaDoDia l) => (l.EntrouNoCaixa, l.SaiuDoCaixa) switch
-    {
-        (0m, 0m) => "nada passou pelo caixa",
-        (_, 0m) => $"{l.EntrouNoCaixa.ToString("C2", PtBr)} entraram no caixa",
-        (0m, _) => $"{l.SaiuDoCaixa.ToString("C2", PtBr)} saíram do caixa",
-        _ => $"{l.EntrouNoCaixa.ToString("C2", PtBr)} entraram no caixa e {l.SaiuDoCaixa.ToString("C2", PtBr)} saíram"
-    };
+    /// <summary>Só o que ENTROU (dez/2026, decisão da direção): a clínica não registra saída de dinheiro.</summary>
+    public static string Recebido(LinhaDoDia l) => l.Recebido == 0m
+        ? "nenhum recebimento registrado"
+        : $"{l.Recebido.ToString("C2", PtBr)} recebidos";
 
     /// <summary>A frase inteira, as partes separadas por " · ".</summary>
     public static string Frase(LinhaDoDia l, DateOnly hoje) =>
-        $"{Quando(l, hoje)}: " + string.Join(" · ", new[] { Sessoes(l), Produzido(l), Caixa(l) }.Where(p => p is not null));
+        $"{Quando(l, hoje)}: " + string.Join(" · ", new[] { Sessoes(l), Produzido(l), Recebido(l) }.Where(p => p is not null));
 }

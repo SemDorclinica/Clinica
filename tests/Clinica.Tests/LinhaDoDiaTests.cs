@@ -37,16 +37,16 @@ public class LinhaDoDiaTests
         l.Dia.Should().Be(new DateOnly(2026, 12, 4));
         (l.SessoesDeConvenio, l.SessoesParticulares, l.Sessoes).Should().Be((1, 1, 2));
         l.ProduzidoEmConvenio.Should().Be(100m);
-        (l.EntrouNoCaixa, l.SaiuDoCaixa).Should().Be((180m, 50m));
+        l.Recebido.Should().Be(180m, "a saída não entra: a clínica só registra o que recebe");
         LeituraDoDia.Frase(l, Hoje).Should().Be(
-            "Sexta-feira, 04/12: 2 sessões lançadas (1 de convênio, 1 particular) · R$ 100,00 produzidos em convênio a preço de tabela · R$ 180,00 entraram no caixa e R$ 50,00 saíram");
+            "Sexta-feira, 04/12: 2 sessões lançadas (1 de convênio, 1 particular) · R$ 100,00 produzidos em convênio a preço de tabela · R$ 180,00 recebidos");
     }
 
     [Fact]
     public void Ontem_se_chama_ontem()
     {
         var l = LinhaDoDiaService.Montar(Hoje, [Sessao(6, particular: true)], [], Tabela)!;
-        LeituraDoDia.Frase(l, Hoje).Should().Be("Ontem: 1 sessão lançada (particular) · nada passou pelo caixa");
+        LeituraDoDia.Frase(l, Hoje).Should().Be("Ontem: 1 sessão lançada (particular) · nenhum recebimento registrado");
     }
 
     [Fact]
@@ -59,10 +59,11 @@ public class LinhaDoDiaTests
     }
 
     [Fact]
-    public void Dia_so_com_caixa_ainda_e_um_dia_de_movimento()
+    public void Dia_so_com_recebimento_ainda_e_um_dia_de_movimento_e_saida_sozinha_nao()
     {
-        var l = LinhaDoDiaService.Montar(Hoje, [], [Caixa(5, 40m, TipoLancamento.Saida)], Tabela)!;
-        LeituraDoDia.Frase(l, Hoje).Should().Be("Sábado, 05/12: nenhuma sessão lançada · R$ 40,00 saíram do caixa");
+        var l = LinhaDoDiaService.Montar(Hoje, [], [Caixa(5, 40m)], Tabela)!;
+        LeituraDoDia.Frase(l, Hoje).Should().Be("Sábado, 05/12: nenhuma sessão lançada · R$ 40,00 recebidos");
+        LinhaDoDiaService.Montar(Hoje, [], [Caixa(5, 40m, TipoLancamento.Saida)], Tabela).Should().BeNull();
     }
 
     [Fact]

@@ -17,7 +17,7 @@ public sealed class MesaDaDirecaoTests
         IReadOnlyList<AlertaDirecao>? alertas = null, decimal? anterior = 75_000m) =>
         new(Hoje, entradas, 62_840m, anterior,
             new ResumoContas(0, 0, 0, 0, 0), new ResumoRecebiveis(0, 0, 0, null),
-            0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
             metas ?? [], 0, 0, 0, 0, 0, 0, 0, 0,
             alertas ?? [], []);
 

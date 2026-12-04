@@ -55,7 +55,6 @@ public class PainelDirecaoTests : IDisposable
             _financeiro,
             _contas,
             new RecebiveisService(_repo),
-            new FechamentoCaixaService(_repo),
             new RodadaPendenciasService(_repo, pendencias, parametros),
             pendencias,
             new InadimplenciaService(_repo, _financeiro),
@@ -273,43 +272,31 @@ public class PainelDirecaoTests : IDisposable
         p.Contas.APagarAVencer.Should().Be(3_200m);
     }
 
+    // Dez/2026, decisão da direção: a clínica só registra ENTRADA de dinheiro e não confere gaveta.
+    // A Mesa não cobra mais o fechamento de caixa — nem com dinheiro em espécie parado há dias.
     [Fact]
-    public async Task GavetaNaoConferida_ViraAlertaDeAVISO()
+    public async Task Dinheiro_em_especie_sem_fechamento_nao_vira_assunto_da_mesa()
     {
         await EntradaAsync(Hoje.AddDays(-2), 150m);
         await EntradaAsync(Hoje.AddDays(-1), 90m);
 
         var p = await _painel.MontarAsync(Hoje);
 
-        p.DiasCaixaNaoConferido.Should().Be(2);
-        p.EspecieNaoConferida.Should().Be(240m);
-        var alerta = p.Alertas.Should().ContainSingle(
-            a => a.Assunto == AssuntoDirecao.CaixaNaoConferido).Subject;
-        // Aviso e não perigo: a divergência ainda pode não existir. O que se perde com o
-        // tempo é a chance de descobrir de onde ela veio.
-        alerta.Gravidade.Should().Be(GravidadeDirecao.Aviso);
-    }
-
-    [Fact]
-    public async Task GavetaSoDeCartao_NaoAlerta()
-    {
-        await EntradaAsync(Hoje, 400m, FormaPagamento.CartaoCredito);
-
-        var p = await _painel.MontarAsync(Hoje);
-
-        // Cartão não passa pela gaveta: cobrar conferência de um dia sem dinheiro
-        // treinaria a clínica a fechar no automático.
-        p.DiasCaixaNaoConferido.Should().Be(0);
-        p.Alertas.Should().NotContain(a => a.Assunto == AssuntoDirecao.CaixaNaoConferido);
+        p.Alertas.Should().NotContain(a => a.Titulo.Contains("gaveta") || a.Titulo.Contains("caixa"));
+        p.NaoVerificados.Should().NotContain("Fechamento de caixa");
     }
 
     [Fact]
     public async Task Alertas_VemComPerigoPrimeiro()
     {
-        // Um perigo (conta vencida) e um aviso (gaveta não conferida).
+        // Um perigo (conta vencida) e um aviso (paciente devendo há menos de 90 dias).
         await _contas.LancarContaAsync(
             TipoLancamento.Saida, "Aluguel", 3_200m, Hoje.AddDays(-5), operador: "ana");
-        await EntradaAsync(Hoje.AddDays(-1), 90m);
+        var maria = new Paciente { Nome = "Maria" };
+        await _repo.AdicionarPacienteAsync(maria);
+        await _repo.SalvarAsync();
+        await _contas.LancarContaAsync(
+            TipoLancamento.Entrada, "Sessão", 300m, Hoje.AddDays(-20), operador: "ana", pacienteId: maria.Id);
 
         var p = await _painel.MontarAsync(Hoje);
 
