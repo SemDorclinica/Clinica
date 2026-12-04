@@ -5421,10 +5421,11 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
 ### O neon dos alertas é só da Recepção (dez/2026)
 
 Pedido da direção: a secretária disse que não enxergava guia vencida nem consulta a renovar. Na Recepção, o
-selo e o ícone de cartão de tom `perigo` e `aviso` saem do pastel e ganham cor cheia com brilho
+selo de tom `perigo` e `aviso` ganha um CONTORNO aceso com brilho sobre fundo branco — a primeira versão, de fundo
+cheio, a direção recusou ("ridículo": eram 44 pílulas vermelhas na mesma tela); o ícone do cartão não muda
 (`Ativos/css/telas/alerta-neon.css`, tokens `--neon-*` em `tokens/web-extras.css`). A moldura liga isso com a
 classe `app-recepcao`; nos outros apps a mesma tela continua como era. Ficou de fora, de propósito: a faixa
 `.aviso` (ela também é a recusa de formulário, que não é pendência) e qualquer animação (o que pisca o dia
 inteiro deixa de ser lido). Alerta novo na Recepção não precisa de nada: basta usar `Selo`/`Kpi` com o tom certo.
 🧑‍💻 UX: a pendência salta na tela sem clique a mais. 🛠️ DX: um arquivo de CSS e uma classe na moldura, nenhuma
-tela mexida. 🤝 CX: some a desculpa de "não vi"; contraste medido (5,0:1 no vermelho, 14:1 no amarelo).
+tela mexida. 🤝 CX: some a desculpa de "não vi"; contraste medido (5,3:1 no vermelho, 6,9:1 no âmbar).
