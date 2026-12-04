@@ -14,7 +14,8 @@
 @inject IJSRuntime JS
 @using Microsoft.JSInterop
 
-<div class="moldura">
+@* O neon dos alertas é só da Recepção (pedido da direção, dez/2026): a classe liga o destaque em alerta-neon.css. *@
+<div class="moldura @(Moldura.NomeDoApp == "Recepção" ? "app-recepcao" : null)">
     <header class="moldura-topo">
         <div class="moldura-marca">
             <img src="img/logo-cor.png" alt="Clínica SemDor" />

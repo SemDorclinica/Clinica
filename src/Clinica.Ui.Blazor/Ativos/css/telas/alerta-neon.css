@@ -1,0 +1,12 @@
+/* ALERTA EM NEON — só na Recepção (dez/2026, pedido da direção).
+   A secretária disse que não enxergava guia vencida nem consulta a renovar. Aqui o que é PERIGO e o que é
+   AVISO deixam o tom pastel e ganham cor cheia com brilho: o selo, e o ícone e o número do cartão.
+   A faixa de aviso (.aviso) fica de fora: ela é também a recusa de formulário, que não é alerta de pendência.
+   Vale só dentro de .app-recepcao (a moldura põe a classe); os outros apps continuam como estavam.
+   Sem animação de propósito: o que pisca o dia inteiro deixa de ser lido. As cores são tokens (web-extras.css). */
+.app-recepcao .selo.tom-perigo,.app-recepcao .kpi-icone.tom-perigo{background:var(--neon-perigo);color:var(--neon-perigo-texto);
+  box-shadow:0 0 0 1px var(--neon-perigo),0 0 10px var(--neon-perigo-brilho)}
+.app-recepcao .selo.tom-aviso,.app-recepcao .kpi-icone.tom-aviso{background:var(--neon-aviso);color:var(--neon-aviso-texto);
+  box-shadow:0 0 0 1px var(--neon-aviso),0 0 10px var(--neon-aviso-brilho)}
+.app-recepcao .selo.tom-perigo,.app-recepcao .selo.tom-aviso{font-weight:700}
+.app-recepcao .kpi-valor.tom-perigo{color:var(--neon-perigo)}
