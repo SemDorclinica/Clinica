@@ -17,7 +17,7 @@ namespace Clinica.Application.Modelos;
 /// </summary>
 public static class InfertilidadeNaTela
 {
-    public const string Rotulo = "Atendimento de infertilidade";
+    public const string Rotulo = "Infertilidade ou suplementação";
 
     /// <summary>
     /// A consulta é de INFERTILIDADE? É o tipo de atendimento (a especialidade da consulta) que
@@ -25,17 +25,23 @@ public static class InfertilidadeNaTela
     /// disse o que é, e a tela só pergunta onde lançar.
     /// </summary>
     public static bool EhInfertilidade(bool ehConsulta, string? especialidadeCodigo)
-        => ehConsulta && string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoInfertilidade,
-            StringComparison.OrdinalIgnoreCase);
+        => ehConsulta
+           && (string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoInfertilidade, StringComparison.OrdinalIgnoreCase)
+               // dez/2026 (direção): a suplementação para gestante também diz em qual guia é lançada.
+               || string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoSuplementacaoGestante, StringComparison.OrdinalIgnoreCase));
     public const string RotuloDaGuia = "Lançar na guia de";
     public const string Dica = "Controle interno: diz em qual guia este atendimento é lançado, para o relatório e o repasse.";
 
     /// <summary>
-    /// As guias internas em que o atendimento de infertilidade pode ser lançado: geriatria e
-    /// psiquiatria, as duas que a direção nomeou. São códigos do catálogo de especialidades.
+    /// As guias internas em que o atendimento pode ser lançado. Dez/2026 (direção): infertilidade
+    /// e suplementação são lançadas na guia de GINECOLOGIA — ela vem primeiro e já vem escolhida.
+    /// Geriatria e psiquiatria (as de nov/2026) continuam na lista. Códigos do catálogo.
     /// </summary>
     public static readonly IReadOnlyList<string> Guias =
-        [nameof(Especialidade.Geriatria), nameof(Especialidade.Psiquiatria)];
+        [nameof(Especialidade.Ginecologia), nameof(Especialidade.Geriatria), nameof(Especialidade.Psiquiatria)];
+
+    /// <summary>A guia que já vem escolhida na tela: ginecologia.</summary>
+    public const string GuiaPadrao = nameof(Especialidade.Ginecologia);
 
     /// <summary>As opções do seletor, com o nome que a clínica deu a cada especialidade.</summary>
     public static IReadOnlyList<(string Codigo, string Nome)> Opcoes
@@ -54,14 +60,14 @@ public static class InfertilidadeNaTela
     }
 
     public static string RecusaSemGuia
-        => $"Atendimento de infertilidade: escolha em qual guia ele é lançado ({string.Join(" ou ", Opcoes.Select(o => o.Nome))}).";
+        => $"Infertilidade ou suplementação: escolha em qual guia o atendimento é lançado ({string.Join(", ", Opcoes.Select(o => o.Nome))}).";
 
-    /// <summary>"Infertilidade · guia Geriatria" — o selo da agenda; nulo quando não é.</summary>
+    /// <summary>"Lançado na guia de Ginecologia" — o selo da agenda; nulo quando não é.</summary>
     public static string? Selo(string? guiaDe)
-        => string.IsNullOrWhiteSpace(guiaDe) ? null : $"Infertilidade · guia {CatalogoEspecialidades.Nome(guiaDe)}";
+        => string.IsNullOrWhiteSpace(guiaDe) ? null : $"Lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)}";
 
     /// <summary>A dica do selo: o que ele quer dizer, e que é interno.</summary>
     public static string? DicaDoSelo(string? guiaDe)
         => string.IsNullOrWhiteSpace(guiaDe) ? null
-            : $"Atendimento de infertilidade lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)} — controle interno, para relatório e repasse.";
+            : $"Atendimento de infertilidade ou suplementação lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)} — controle interno, para relatório e repasse.";
 }

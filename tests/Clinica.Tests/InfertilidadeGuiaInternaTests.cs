@@ -72,8 +72,12 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     // ==================== a regra ====================
 
     [Fact]
-    public void As_guias_possiveis_sao_geriatria_e_psiquiatria()
-        => InfertilidadeNaTela.Opcoes.Select(o => o.Codigo).Should().Equal("Geriatria", "Psiquiatria");
+    public void As_guias_possiveis_sao_ginecologia_primeiro_geriatria_e_psiquiatria()
+    {
+        InfertilidadeNaTela.Opcoes.Select(o => o.Codigo).Should().Equal("Ginecologia", "Geriatria", "Psiquiatria");
+        InfertilidadeNaTela.GuiaPadrao.Should().Be("Ginecologia");
+        InfertilidadeNaTela.Normalizar(true, "ginecologia").Should().Be("Ginecologia");
+    }
 
     [Fact]
     public void Sem_a_marca_nao_ha_guia_e_com_a_marca_a_guia_e_obrigatoria()
@@ -89,7 +93,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     [Fact]
     public void O_selo_diz_a_guia_e_a_dica_diz_que_e_controle_interno()
     {
-        InfertilidadeNaTela.Selo("Psiquiatria").Should().Be("Infertilidade · guia Psiquiatria");
+        InfertilidadeNaTela.Selo("Psiquiatria").Should().Be("Lançado na guia de Psiquiatria");
         InfertilidadeNaTela.DicaDoSelo("Psiquiatria").Should().Contain("controle interno");
         InfertilidadeNaTela.Selo(null).Should().BeNull();
         InfertilidadeNaTela.Selo(" ").Should().BeNull();
@@ -100,7 +104,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     {
         InfertilidadeNaTela.EhInfertilidade(ehConsulta: true, "Infertilidade").Should().BeTrue();
         InfertilidadeNaTela.EhInfertilidade(ehConsulta: true, "Ginecologia").Should().BeFalse();
-        InfertilidadeNaTela.EhInfertilidade(ehConsulta: true, "SuplementacaoGestante").Should().BeFalse();
+        InfertilidadeNaTela.EhInfertilidade(ehConsulta: true, "SuplementacaoGestante").Should().BeTrue("dez/2026: suplementação também diz a guia");
         InfertilidadeNaTela.EhInfertilidade(ehConsulta: true, null).Should().BeFalse();
         InfertilidadeNaTela.EhInfertilidade(ehConsulta: false, "Infertilidade").Should().BeFalse("só consulta tem tipo de atendimento");
     }
@@ -141,10 +145,10 @@ public class InfertilidadeGuiaInternaTests : IDisposable
 
         var linha = AgendaDoDiaNaTela.Montar(
             DadosDaAgendaDoDia.Vazio(DateOnly.FromDateTime(Segunda)) with { Horarios = [lido] }, Segunda.AddHours(-1)).Single();
-        linha.SeloDaInfertilidade.Should().Be("Infertilidade · guia Geriatria");
+        linha.SeloDaInfertilidade.Should().Be("Lançado na guia de Geriatria");
         linha.Detalhe.Should().Contain("controle interno");
         GradeDaAgendaNaTela.Cartao(lido, new Dictionary<int, RespostaDeConfirmacao>())
-            .SeloDaInfertilidade.Should().Be("Infertilidade · guia Geriatria");
+            .SeloDaInfertilidade.Should().Be("Lançado na guia de Geriatria");
     }
 
     [Fact]
@@ -152,7 +156,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     {
         var p = await PacienteAsync();
 
-        await FluentActions.Awaiting(() => ConsultaAsync(p.Id, Segunda, "Ginecologia"))
+        await FluentActions.Awaiting(() => ConsultaAsync(p.Id, Segunda, "Endocrinologia"))
             .Should().ThrowAsync<InvalidOperationException>();
         await FluentActions.Awaiting(() => ConsultaAsync(p.Id, Segunda, ""))
             .Should().ThrowAsync<InvalidOperationException>();
@@ -190,7 +194,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         var trilha = await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "InfertilidadeGuiaInterna").ToListAsync();
         trilha.Should().HaveCount(2);
         trilha.Should().OnlyContain(e => e.Operador == "ana");
-        trilha[0].Detalhe.Should().Contain("guia Geriatria").And.Contain("guia Psiquiatria");
+        trilha[0].Detalhe.Should().Contain("guia de Geriatria").And.Contain("guia de Psiquiatria");
     }
 
     // ==================== o relatório ====================

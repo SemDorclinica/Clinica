@@ -65,7 +65,7 @@
                    chamado da lista de espera não a oferece. *@
                 @if (PedidoListaEsperaId is null && EhInfertilidade)
                 {
-                    <EscolhaDeInfertilidade Guia="@_infertilidadeGuiaDe" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" />
+                    <EscolhaDeInfertilidade Guia="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" />
                 }
                 @if (!string.IsNullOrEmpty(_cobranca))
                 {
@@ -342,7 +342,7 @@
     private string? _infertilidadeGuiaDe;
     private bool EhInfertilidade => InfertilidadeNaTela.EhInfertilidade(EhConsulta, _especialidade?.Codigo);
     /// <summary>O que vai ao serviço: a guia quando a consulta é de infertilidade ("" = falta escolher), senão nulo.</summary>
-    private string? GuiaDaInfertilidade => EhInfertilidade ? _infertilidadeGuiaDe ?? string.Empty : null;
+    private string? GuiaDaInfertilidade => EhInfertilidade ? _infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao : null;
     private string? _notaDoParticular;
     /// <summary>A frase do dinheiro quando a sessão é particular (preço de tabela ou pacote); vazia no convênio.</summary>
     private string _cobranca = string.Empty;
