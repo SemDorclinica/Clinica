@@ -1,4 +1,5 @@
 using Clinica.Application.Servicos;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,7 +35,7 @@ public static class ComandosDoConector
           Clinica.Tiss.Conector testar-elegibilidade CONVENIO --carteira N [--operador NOME]
               na Saúde Petrobras (que não tem homologação) roda em PRODUÇÃO: uma consulta, nada gravado
           Clinica.Tiss.Conector testar-lote CONVENIO --guias ID[,ID...] --operador NOME
-          Clinica.Tiss.Conector testar-lote CONVENIO --exemplo --carteira N [--senha S] [--token T] [--cpf-profissional CPF] [--procedimento TUSS] [--valor 1,00] --operador NOME
+          Clinica.Tiss.Conector testar-lote CONVENIO --exemplo --carteira N [--senha S] [--token T] [--cpf-profissional CPF] [--procedimento TUSS] [--valor 1,00] [--tipo consulta|acupuntura] --operador NOME
           Clinica.Tiss.Conector testar-protocolo CONVENIO --protocolo N --operador NOME
           Clinica.Tiss.Conector testar-autorizacao CONVENIO --carteira N [--procedimento TUSS] [--cpf-profissional CPF] [--crm N] [--uf 33] [--cbo 225125] --operador NOME
               os testes só rodam com o convênio em HOMOLOGAÇÃO, fazem UMA ida e não gravam nada nas
@@ -168,8 +169,12 @@ public static class ComandosDoConector
                         var cpfProfissional = Opcao(args, "--cpf-profissional");
                         if (cpfProfissional is not null && !Clinica.Domain.Cpf.Valido(Clinica.Domain.Cpf.Normalizar(cpfProfissional)))
                         { erro.WriteLine("--cpf-profissional inválido."); return 2; }
+                        // --tipo consulta|acupuntura (dez/2026): o modelo da guia na operadora que tem um por tipo (SulAmérica).
+                        var tipo = TipoCodigo.Consulta;
+                        if (Opcao(args, "--tipo") is { } textoDoTipo && (!Enum.TryParse(textoDoTipo, ignoreCase: true, out tipo) || !Enum.IsDefined(tipo) || char.IsAsciiDigit(textoDoTipo.Trim()[0])))
+                        { erro.WriteLine("--tipo inválido (consulta, acupuntura)."); return 2; }
                         exemplo = new GuiaDeExemploTiss(carteira, Opcao(args, "--senha"), Opcao(args, "--token"),
-                            Opcao(args, "--procedimento") ?? "10101012", valor.Value, cpfProfissional);
+                            Opcao(args, "--procedimento") ?? (tipo == TipoCodigo.Acupuntura ? "31601014" : "10101012"), valor.Value, cpfProfissional, tipo);
                     }
                     var ids = new List<int>();
                     foreach (var parte in (Opcao(args, "--guias") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

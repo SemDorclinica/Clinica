@@ -976,7 +976,12 @@ O dono aprovou em 07/12/2026 começar pelo **cadastro no conector**: a SulAméri
 | Namespace das mensagens | `http://www.ans.gov.br/padroes/tiss/schemas/40300` (o do WSDL dela). A mensagem é montada e o hash calculado no namespace do padrão; `TissMensagemWs.NoNamespace` só troca o NOME das tags na saída (o hash é sobre o texto e não muda). Na volta, `TissMensagemWs.Abrir` traz `…/schemas/40300` (prefixo `ns2`) ao namespace do padrão, e os mesmos leitores servem |
 | SOAPAction | `""` (o do WSDL) |
 | Codificação | ISO-8859-1 (a do padrão) |
-| Guia | **guia de consulta** (o padrão do catálogo). O Guia TISS (`Shared/Convenios/pesquisa-webservice/SULAMERICA-GUIA.md`) mostra que a acupuntura vai em SP/SADT: um modelo por TIPO de guia é a próxima entrega (D2 de lá), e por isso o envio fica desligado |
+| Guia (D2) | **um modelo por tipo de atendimento** (`ModeloDosProcedimentos`, `OperadoraTiss.ModeloPara`): consulta e consulta de especialidade na **guia de consulta** (22 / 10101012, sem senha); acupuntura, eletro, BSV e preventivo na **SP/SADT** (22 / 31601014, senha, autorização na data da execução e validade de 30 dias — `ValidadeDaSenhaDias` —, atendimento 03, eletivo, sem equipe). Fonte: `Shared/Convenios/pesquisa-webservice/SULAMERICA-GUIA.md`. Um lote leva um modelo só: o envio em lotes separa sozinho; a conferência de um lote recusa a guia do outro modelo |
+| Token (D5) | **exigido nos dois modelos** (`TokenDoBeneficiarioTiss.SulAmerica`, o dono confirmou em 07/12/2026). Dígitos e canal desconhecidos: até 10 letras ou números (o limite do padrão). **Sem token a guia não sai**: o sistema não inventa `ausenciaCodValidacao` até a SulAmérica dizer qual motivo aceita (`AceitaAusencia` falso — é aqui que se liga). A regra é dado do catálogo; a Amil continua com a dela (6 dígitos, ou o motivo com os anexos no portal) |
+| Guia de consulta 4.03 (D3) | leva `codValidacao` (o token) e `numeroGuiaOperadora` quando o sistema o tem (`NumeroDaOperadoraNaConsulta`); a da Petrobras sai como sempre saiu |
+| Carteira (D7) | só os dígitos na GUIA (`CarteiraSoDigitos`): proposta da baixa, gravação e teste de homologação. A ficha do paciente não muda |
+| Prazo | cobrança em até 90 dias do atendimento: **aviso**, não bloqueio, até a regra dela ser conhecida. Cancelamento só pela Central |
+| Protocolo não processado (D6) | a situação de um protocolo que ela mesma devolveu no envio e que vem "5002 Nenhum resultado encontrado" (ou situação 7) vira **ainda não processado**: nova consulta agendada 1 h, 6 h e 24 h depois do envio e então diária, até 5 dias úteis; depois, a frase manda conferir no portal. **O lote nunca é reenviado**. Vale para qualquer operadora (só a consulta ligada a um envio). O status 10 ganhou descrição (bloqueio judicial do prestador) |
 | Leitura da situação | `mensagemErro` 5002 ("Nenhum resultado encontrado") = não localizado, com o motivo; `detalheLote` = status, valores do lote e, por guia, processado/glosa/liberado e os motivos de `glosaGuia`/`glosasProcedimento`; `soap:Fault` (ex.: "Falha ao tentar autenticar usuario", HTTP 500) = falha legível com o HTTP |
 
 ### SulAmérica: roteiro do servidor (quem tem a credencial executa; nada disso roda no CI)
@@ -999,13 +1004,25 @@ Na VPS do conector, como root, com o conector **deste commit ou posterior** inst
 5. **Situação de um protocolo** (prova login e namespace sem criar nada):
    `sudo $C testar-protocolo $SUL --protocolo 1 --operador 'Seu Nome'` → "5002 Nenhum resultado
    encontrado" = conversa certa; "Falha ao tentar autenticar usuario (HTTP 500)" = credencial.
-6. **Lote de uma guia fictícia** (em memória; nada é gravado nas guias nem na fila):
-   `sudo $C testar-lote $SUL --exemplo --carteira CARTEIRA_VALIDA --valor 120,00 --operador 'Seu Nome'`
-   → `PROTOCOLO: N`; depois `testar-protocolo $SUL --protocolo N`.
+6. **Lote de uma guia fictícia** (em memória; nada é gravado nas guias nem na fila). O token é obrigatório
+   (sem `--token` o comando recusa sem chamar):
+   `sudo $C testar-lote $SUL --exemplo --carteira CARTEIRA_VALIDA --token TOKEN --valor 120,00 --operador 'Seu Nome'`
+   → `PROTOCOLO: N`; depois `testar-protocolo $SUL --protocolo N`. A acupuntura, em SP/SADT:
+   `--tipo acupuntura --senha SENHA_DE_10_DIGITOS --valor 91,41` (procedimento 31601014; validade da senha = +30 dias).
 7. **Voltar:** `sudo $C ambiente $SUL producao --operador 'Seu Nome'` (e a credencial de produção, item 2).
 
-**Ligar o envio** (NÃO faz parte desta entrega; só com o pedido do dono e depois do modelo por tipo
-de guia): `EnvioDeGuiaNasTelas: true` na linha do catálogo (um PR), `comando.sh envio $SUL ligar`
+**O que a clínica precisa cadastrar antes da primeira guia** (dados, não código):
+
+- cadastro do convênio SulAmérica: registro ANS da operadora (000043 ou 006246 — pergunta Q1 do Guia TISS);
+- no servidor: código do prestador (`comando.sh codigo`) e credencial (o dono, do cofre);
+- Configurações do faturamento: código TUSS da consulta (10101012) e da acupuntura (31601014) — hoje vazios (D4: o TUSS ainda é um só para todas as operadoras);
+- preços vigentes da SulAmérica: consulta 120,00 e acupuntura 91,41 (tabela de preços do convênio);
+- profissionais: conselho, número, UF e **CBO** de quem atende (hoje nenhum dos 5 tem CBO e só 2 têm conselho);
+- carteiras dos pacientes SulAmérica (45 de 99 sem carteira; as com pontos e espaços passam, o sistema tira);
+- o token de cada atendimento — e a tela para digitá-lo na guia de consulta, proposta em `Shared/Convenios/pesquisa-webservice/SULAMERICA-TOKEN-TELA-PROPOSTA.md` (aguardando aprovação).
+
+**Ligar o envio** (NÃO faz parte desta entrega; só com o pedido do dono, depois da tela do token e do
+cadastro acima): `EnvioDeGuiaNasTelas: true` na linha do catálogo (um PR), `comando.sh envio $SUL ligar`
 e `TISS_ENVIO_HABILITADO=true` no `conector.env` — as três chaves. O primeiro envio real é UMA
 consulta, com alguém conferindo no portal (roteiro do item 7 do `SULAMERICA-GUIA.md`).
 

@@ -65,6 +65,40 @@ public sealed record JanelaDeEnvioTiss(int PrimeiroDiaUtil, int UltimoDiaUtil, T
 /// </summary>
 public sealed record DiasDeEnvioNoMesTiss(int PrimeiroDia, int UltimoDia);
 
+/// <summary>
+/// A CONFIRMAÇÃO do atendimento pelo beneficiário (dez/2026, D5): o token que o paciente recebe da
+/// operadora e que a guia leva em <c>codValidacao</c>. Era regra fixa da guia SP/SADT da Amil; virou
+/// dado do catálogo, por operadora, e vale nos DOIS modelos de guia.
+/// </summary>
+/// <param name="Exigido">A operadora pede a confirmação: sem ela a guia não entra no lote.</param>
+/// <param name="Digitos">Quantos dígitos o token tem (nulo = a operadora não disse: só o limite do padrão, 10 caracteres).</param>
+/// <param name="AceitaAusencia">
+/// A operadora aceita a guia SEM token, com o motivo do padrão em <c>ausenciaCodValidacao</c> (e os anexos no
+/// portal). Falso = sem token, a guia não sai — o sistema não inventa o motivo.
+/// </param>
+/// <param name="OndeOPacienteVe">Onde o paciente vê o token, para a frase da tela ("no app Amil Clientes").</param>
+/// <param name="GlosaSemConfirmacao">A glosa que a operadora dá à guia sem confirmação, quando se sabe.</param>
+public sealed record TokenDoBeneficiarioTiss(bool Exigido, int? Digitos, bool AceitaAusencia, string OndeOPacienteVe,
+    string? GlosaSemConfirmacao = null)
+{
+    /// <summary>A operadora não pede token: a guia não leva <c>codValidacao</c> nem é recusada por isso.</summary>
+    public static readonly TokenDoBeneficiarioTiss NaoPede = new(false, null, false, string.Empty);
+
+    /// <summary>
+    /// Amil (nov/2026): o token de 6 dígitos do app Amil Clientes; sem ele, o motivo e os anexos no portal
+    /// (3096: bloqueio sem confirmação; 991: sem anexos). É também a regra da guia SP/SADT gravada sem
+    /// regra do catálogo (as conferidas antes de dez/2026), para nada mudar nelas.
+    /// </summary>
+    public static readonly TokenDoBeneficiarioTiss Amil = new(true, 6, true, "no app Amil Clientes", "3096");
+
+    /// <summary>
+    /// SulAmérica (dez/2026): a secretaria confirmou ao dono que a baixa no portal é feita com o token do
+    /// paciente. Dígitos, canal e validade ainda não se sabem; sem token a guia NÃO sai (o motivo de
+    /// ausência que ela aceita, se aceitar, está em aberto — não é inventado).
+    /// </summary>
+    public static readonly TokenDoBeneficiarioTiss SulAmerica = new(true, null, false, "enviado pela SulAmérica");
+}
+
 /// <summary>Uma operadora com web service TISS que o sistema conhece sem ninguém digitar nada.</summary>
 /// <param name="Familia">A família do convênio no catálogo (o convênio cadastrado aponta para ela).</param>
 /// <param name="Nome">Como a operadora aparece nas frases.</param>
@@ -121,6 +155,25 @@ public sealed record DiasDeEnvioNoMesTiss(int PrimeiroDia, int UltimoDia);
 /// A operadora bloqueia a mesma cobrança duas vezes (Amil: 1807/882): mesmo beneficiário, procedimento
 /// e data numa guia já enviada, ou no mesmo lote, não entra.
 /// </param>
+/// <param name="ModeloDosProcedimentos">
+/// O modelo da guia dos PROCEDIMENTOS (acupuntura, eletro, BSV, preventivo) quando é outro que o da consulta
+/// (dez/2026, D2). Nulo = tudo no <paramref name="ModeloDaGuia"/> (Petrobras: guia de consulta; Amil: SP/SADT).
+/// SulAmérica: consulta na guia de consulta, acupuntura na SP/SADT. Ver <see cref="OperadoraTiss.ModeloPara"/>.
+/// </param>
+/// <param name="Token">A confirmação do beneficiário pedida pela operadora (nulo = não pede). Ver <see cref="TokenDoBeneficiarioTiss"/>.</param>
+/// <param name="CarteiraSoDigitos">
+/// A carteira vai à guia só com os dígitos (dez/2026, D7): a ficha guarda "0 123 4567.890…", e o limite do padrão
+/// é 20 caracteres. Muda só a guia, nunca o cadastro do paciente.
+/// </param>
+/// <param name="NumeroDaOperadoraNaConsulta">
+/// A guia de CONSULTA leva o número da guia na operadora (<c>numeroGuiaOperadora</c>), quando o sistema o tem.
+/// Falso mantém a guia de consulta como sempre saiu (Petrobras).
+/// </param>
+/// <param name="ValidadeDaSenhaDias">
+/// A senha da SP/SADT vale estes dias a partir da execução (SulAmérica: 30, das 51 guias do portal): a
+/// proposta da baixa sem autorização pelo sistema põe a data da autorização na do atendimento e a validade
+/// somando estes dias — a pessoa confere. Nulo = a pessoa digita.
+/// </param>
 /// <param name="EntregaConfirmadaNoPortal">
 /// A operadora só considera o faturamento ENTREGUE depois da confirmação no portal dela: "enviado"
 /// pelo web service não é "entregue", e a tela diz isso depois do envio.
@@ -143,8 +196,31 @@ public sealed record OperadoraTiss(
     bool ArquivoNaVersaoDoWebService = false,
     IReadOnlyDictionary<TipoTransacaoTiss, Uri>? EnderecosHomologacao = null,
     IReadOnlyList<string>? RegistrosAnsQueIdentificam = null,
-    string? NamespaceDasMensagens = null)
+    string? NamespaceDasMensagens = null,
+    ModeloDaGuiaTiss? ModeloDosProcedimentos = null,
+    TokenDoBeneficiarioTiss? Token = null,
+    bool CarteiraSoDigitos = false,
+    bool NumeroDaOperadoraNaConsulta = false,
+    int? ValidadeDaSenhaDias = null)
 {
+    /// <summary>
+    /// O modelo da guia deste tipo de atendimento: consulta e consulta de especialidade no
+    /// <see cref="ModeloDaGuia"/>; o resto no <see cref="ModeloDosProcedimentos"/>, quando há.
+    /// </summary>
+    public ModeloDaGuiaTiss ModeloPara(TipoCodigo tipo)
+        => TipoCodigo.Consulta == tipo || TipoCodigo.ConsultaEspecialidade == tipo
+            ? ModeloDaGuia
+            : ModeloDosProcedimentos ?? ModeloDaGuia;
+
+    /// <summary>A regra do token, nunca nula: a do catálogo ou "não pede".</summary>
+    public TokenDoBeneficiarioTiss RegraDoToken => Token ?? TokenDoBeneficiarioTiss.NaoPede;
+
+    /// <summary>A carteira como vai à guia: só os dígitos, quando a operadora pede; senão sem os espaços das pontas.</summary>
+    public string CarteiraNaGuia(string? carteira)
+        => CarteiraSoDigitos
+            ? new string((carteira ?? string.Empty).Where(char.IsAsciiDigit).ToArray())
+            : (carteira ?? string.Empty).Trim();
+
     public Uri? Endereco(TipoTransacaoTiss tipo) => Enderecos.TryGetValue(tipo, out var uri) ? uri : null;
 
     /// <summary>A operadora tem homologação (ponto único ou um endereço por serviço)?</summary>
@@ -284,7 +360,8 @@ public static class OperadorasTiss
         // Mapeamento campo a campo contra os manuais e a lista de glosas (Shared/Convenios/amil/08).
         EquipeComProfissional: true,
         PrazoDeCobrancaBloqueia: true,
-        RecusaDuplicidade: true);
+        RecusaDuplicidade: true,
+        Token: TokenDoBeneficiarioTiss.Amil);
 
     /// <summary>
     /// SulAmérica (dez/2026), pelo manual "Documentação Técnica TISS - Faturamento 4.03.00" que a
@@ -302,8 +379,13 @@ public static class OperadorasTiss
     /// CNPJ nem o login. Ele é da instalação e não fica no repositório: <c>comando.sh codigo</c>.</item>
     /// <item>As mensagens vão no namespace <c>…/schemas/40300</c> do WSDL dela.</item>
     /// <item>O ENVIO está DESLIGADO (<see cref="OperadoraTiss.EnvioDeGuiaNasTelas"/> falso): nenhuma tela
-    /// oferece o envio, a baixa não pede a conferência ANS, e o servidor segue sem a chave do convênio.
-    /// O modelo da guia (consulta ou SP/SADT) está em aberto: fica o padrão, a guia de consulta.</item>
+    /// oferece o envio, a baixa não pede a conferência ANS, e o servidor segue sem a chave do convênio.</item>
+    /// <item>A guia (Guia TISS, SULAMERICA-GUIA.md, das 87 guias que o portal aceitou): consulta na guia de
+    /// consulta (tabela 22, 10101012, sem senha); acupuntura na SP/SADT (22, 31601014, senha de 10 dígitos,
+    /// autorização na data da execução e validade de 30 dias, atendimento 03, eletivo, sem equipe).</item>
+    /// <item>O TOKEN do paciente é exigido nos dois modelos (o dono, 07/12/2026: a baixa no portal é com
+    /// token); sem ele, a guia não sai. A carteira vai só com os dígitos. Cobrança em até 90 dias do
+    /// atendimento: AVISO, até a regra dela ser conhecida. Cancelamento só pela Central.</item>
     /// </list>
     /// </summary>
     public static readonly OperadoraTiss SulAmerica = new(
@@ -324,7 +406,13 @@ public static class OperadorasTiss
             (TipoTransacaoTiss.EnvioGuia, "tissLoteGuiasV4_03_00"),
             (TipoTransacaoTiss.StatusProtocolo, "tissSolicitacaoStatusProtocoloV4_03_00")),
         RegistrosAnsQueIdentificam: ["000043", "006246"],
-        NamespaceDasMensagens: "http://www.ans.gov.br/padroes/tiss/schemas/40300");
+        NamespaceDasMensagens: "http://www.ans.gov.br/padroes/tiss/schemas/40300",
+        PrazoDeCobrancaDias: 90,
+        ModeloDosProcedimentos: ModeloDaGuiaTiss.SpSadt,
+        Token: TokenDoBeneficiarioTiss.SulAmerica,
+        CarteiraSoDigitos: true,
+        NumeroDaOperadoraNaConsulta: true,
+        ValidadeDaSenhaDias: 30);
 
     /// <summary>Todas as operadoras com web service conhecidas.</summary>
     public static IReadOnlyList<OperadoraTiss> Todas { get; } = [SaudePetrobras, Amil, SulAmerica];

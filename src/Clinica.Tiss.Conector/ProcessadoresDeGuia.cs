@@ -56,9 +56,12 @@ public sealed class ProcessadorDeEnvioDeGuia(
             if (PrazosTiss.BloqueadaPeloPrazo(operadora, codigo.GuiaAns.DataAtendimento, hoje))
                 return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {PrazosTiss.FraseBloqueadaPeloPrazo(operadora!, codigo.GuiaAns.DataAtendimento)} "
                                            + "Nada foi enviado: monte o lote de novo sem ela.");
+            // A confirmação que a operadora exige (token, D5): a guia conferida antes da regra não sai sem ela.
+            if (operadora is not null && GuiaAnsNaBaixa.FaltaConfirmacao(operadora, codigo.GuiaAns) is { } falta)
+                return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {falta} Nada foi enviado: monte o lote de novo sem ela.");
             try
             {
-                guias.Add(TissExportService.GuiaConferida(codigo, item.NumeroGuiaPrestador));
+                guias.Add(TissExportService.GuiaConferida(codigo, item.NumeroGuiaPrestador, operadora?.NumeroDaOperadoraNaConsulta == true));
             }
             catch (ArgumentException ex)
             {
@@ -149,6 +152,8 @@ public sealed class ProcessadorDeStatusDeProtocolo(
                 XmlRecebido = bruta.Corpo,
                 Guias = ResultadosPorGuia.De(resposta.Guias)
             }),
+            // O protocolo que a própria operadora devolveu no envio e que ela ainda não acha: não processado.
+            false when transacao.TransacaoDeEnvioId is not null && resposta.NaoAchouOProtocolo => DesfechoTiss.AindaNaoProcessado(resposta.Resumo),
             false => DesfechoTiss.Falhar(resposta.Resumo),
             null => DesfechoTiss.NaoSeSabe(resposta.Resumo)
         };

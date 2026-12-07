@@ -17,8 +17,12 @@ public sealed record ResultadoDoTesteTiss(bool Foi, IReadOnlyList<string> Linhas
 public sealed record PedidoDeTesteDeAutorizacao(string Carteira, string Procedimento, string NumeroConselho, string UfConselho, string Cbos, string? CpfProfissional);
 
 /// <summary>A guia fictícia do <c>testar-lote --exemplo</c>: só a carteira é real (a homologação pede uma válida).</summary>
+/// <param name="Tipo">
+/// O tipo de atendimento da guia fictícia: decide o modelo na operadora que tem um por tipo (SulAmérica: consulta
+/// na guia de consulta, acupuntura na SP/SADT — <see cref="OperadoraTiss.ModeloPara"/>). Padrão: consulta.
+/// </param>
 public sealed record GuiaDeExemploTiss(string Carteira, string? Senha = null, string? Token = null,
-    string Procedimento = "10101012", decimal Valor = 1.00m, string? CpfProfissional = null);
+    string Procedimento = "10101012", decimal Valor = 1.00m, string? CpfProfissional = null, TipoCodigo Tipo = TipoCodigo.Consulta);
 
 /// <summary>
 /// OS TESTES NA HOMOLOGAÇÃO (nov/2026, Amil): elegibilidade, lote e situação do protocolo, cada um UMA
@@ -130,19 +134,31 @@ public sealed class TestesNaHomologacao(
         try
         {
             if (exemplo is not null)
-                elementos.Add(TissExportService.GuiaConferida(await GuiaDeExemploAsync(d, exemplo, ct), $"HX{carimbo}"));
+            {
+                // A operadora que exige o token e não aceita o motivo de ausência (SulAmérica): sem --token não há guia.
+                if (d.Operadora.RegraDoToken is { Exigido: true, AceitaAusencia: false } && string.IsNullOrWhiteSpace(exemplo.Token))
+                    return Recusado($"A {d.Operadora.Nome} exige o token do paciente na guia: informe --token (o sistema não inventa o motivo de ausência).");
+                elementos.Add(TissExportService.GuiaConferida(await GuiaDeExemploAsync(d, exemplo, ct), $"HX{carimbo}",
+                    d.Operadora.NumeroDaOperadoraNaConsulta));
+            }
             else
             {
                 var codigos = (await repo.GuiasConferidasParaEnvioTissAsync(guias, ct)).ToDictionary(c => c.Id);
+                ModeloDaGuiaTiss? modeloDoLote = null;
                 foreach (var id in guias.Distinct())
                 {
                     if (!codigos.TryGetValue(id, out var codigo)) return Recusado($"A guia {id} não existe no sistema.");
                     if (codigo.GuiaAns is not { } ans) return Recusado($"A guia {id} não tem a conferência no padrão ANS.");
                     if (!d.Operadora.Reconhece(ans.RegistroAns)) return Recusado($"A guia {id} não é da {d.Operadora.Nome} (registro ANS {ans.RegistroAns}).");
-                    if (GuiaAnsNaBaixa.ModeloDe(ans) != d.Operadora.ModeloDaGuia)
-                        return Recusado($"A guia {id} foi conferida como {GuiaAnsNaBaixa.ModeloDe(ans)}, e a {d.Operadora.Nome} recebe {d.Operadora.ModeloDaGuia}.");
+                    var modelo = GuiaAnsNaBaixa.ModeloDe(ans);
+                    if (modelo != d.Operadora.ModeloPara(codigo.Tipo))
+                        return Recusado($"A guia {id} foi conferida como {modelo}, e a {d.Operadora.Nome} recebe {d.Operadora.ModeloPara(codigo.Tipo)} para {codigo.Tipo}.");
+                    if ((modeloDoLote ??= modelo) != modelo)
+                        return Recusado($"Um lote leva um tipo de guia só (regra do padrão): a guia {id} é {FilaTiss.NomeDoModelo(modelo)}. Teste-a noutro lote.");
+                    if (GuiaAnsNaBaixa.FaltaConfirmacao(d.Operadora, ans) is { } falta)
+                        return Recusado($"A guia {id}: {falta}");
                     // Número próprio do teste ("H" + guia + hora): nunca o mesmo de um envio de produção.
-                    elementos.Add(TissExportService.GuiaConferida(codigo, $"H{id}T{carimbo}"));
+                    elementos.Add(TissExportService.GuiaConferida(codigo, $"H{id}T{carimbo}", d.Operadora.NumeroDaOperadoraNaConsulta));
                 }
             }
         }
@@ -260,31 +276,37 @@ public sealed class TestesNaHomologacao(
     {
         var prestador = await parametros.ObterPrestadorAsync(ct);
         var hoje = DateOnly.FromDateTime(agora());
-        var sp = d.Operadora.ModeloDaGuia == ModeloDaGuiaTiss.SpSadt;
+        var sp = d.Operadora.ModeloPara(e.Tipo) == ModeloDaGuiaTiss.SpSadt;
+        var regraDoToken = d.Operadora.RegraDoToken;
+        var consulta = TissExportService.EhConsulta(e.Tipo);
         return new CodigoFaturamento
         {
+            Tipo = e.Tipo,
             GuiaAns = new GuiaTissConsulta
             {
-                RegistroAns = d.Operadora.RegistroAns, NumeroCarteira = e.Carteira.Trim(),
+                RegistroAns = d.Operadora.RegistroAns, NumeroCarteira = d.Operadora.CarteiraNaGuia(e.Carteira),
                 CodigoPrestadorNaOperadora = d.Remetente.CodigoPrestadorNaOperadora,
                 NomeContratado = prestador.RazaoSocial ?? prestador.NomeFantasia ?? "Clínica",
                 Cnes = string.IsNullOrWhiteSpace(prestador.Cnes) ? GuiaAnsNaBaixa.CnesDeQuemNaoTem : prestador.Cnes.Trim(),
                 NomeProfissional = "PROFISSIONAL DE TESTE", ConselhoProfissional = "06", NumeroConselho = "000000",
                 UfConselho = "33", Cbos = "225125",
                 IndicacaoAcidente = GuiaAnsNaBaixa.AcidentePadrao, RegimeAtendimento = GuiaAnsNaBaixa.RegimePadrao,
-                DataAtendimento = hoje, CodigoTabela = GuiaAnsNaBaixa.TabelaPadrao, TipoConsulta = GuiaAnsNaBaixa.TipoConsultaPrimeira,
+                DataAtendimento = hoje, CodigoTabela = GuiaAnsNaBaixa.TabelaPadrao,
+                TipoConsulta = consulta || !sp ? GuiaAnsNaBaixa.TipoConsultaPrimeira : string.Empty,
                 CodigoProcedimento = e.Procedimento, ValorProcedimento = e.Valor,
                 ModeloGuia = sp ? GuiaAnsNaBaixa.ModeloGuiaSpSadt : null,
                 Senha = e.Senha, DataAutorizacao = hoje,
+                ValidadeSenha = sp && d.Operadora.ValidadeDaSenhaDias is { } dias ? hoje.AddDays(dias) : null,
                 FormaConfirmacao = string.IsNullOrWhiteSpace(e.Token) ? GuiaAnsNaBaixa.ConfirmacaoNenhuma : GuiaAnsNaBaixa.ConfirmacaoToken,
-                CodigoValidacao = e.Token,
+                CodigoValidacao = string.IsNullOrWhiteSpace(e.Token) ? null : e.Token.Trim(),
                 // A equipe (Amil): o profissional pelo CPF, quando --cpf-profissional é dado.
                 EquipeCpf = Cpf.Valido(Cpf.Normalizar(e.CpfProfissional)) ? Cpf.Normalizar(e.CpfProfissional) : null,
                 GrauParticipacao = Cpf.Valido(Cpf.Normalizar(e.CpfProfissional)) ? DominiosTiss.GrauClinico : null,
                 // Sem token: "03 - instabilidade de sistemas" é o motivo menos falso para um teste.
-                AusenciaCodigoValidacao = string.IsNullOrWhiteSpace(e.Token) ? "03" : null,
-                TipoAtendimento = DominiosTiss.TipoAtendimentoConsulta, CaraterAtendimento = "1",
-                DescricaoProcedimento = "Consulta em consultório"
+                // Só onde a operadora aceita a ausência (Amil); a que não aceita já recusou o teste sem --token.
+                AusenciaCodigoValidacao = string.IsNullOrWhiteSpace(e.Token) && regraDoToken.AceitaAusencia ? "03" : null,
+                TipoAtendimento = consulta ? DominiosTiss.TipoAtendimentoConsulta : "03", CaraterAtendimento = "1",
+                DescricaoProcedimento = GuiaAnsNaBaixa.DescricaoProposta(e.Tipo)
             }
         };
     }

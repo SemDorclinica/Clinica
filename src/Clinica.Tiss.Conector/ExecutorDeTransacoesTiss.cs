@@ -161,6 +161,18 @@ public sealed class ExecutorDeTransacoesTiss(
                     t.Id, t.Tipo, t.ConvenioCodigo);
                 return true;
             }
+            if (desfecho.AindaNaoProcessadoPelaOperadora)
+            {
+                var motivoDoProtocolo = Ocultar(desfecho.Falha ?? "protocolo não localizado", segredos);
+                if (await fila.ReagendarConsultaDoProtocoloAsync(t.Id, motivoDoProtocolo, ct))
+                {
+                    log.LogInformation("Transação TISS {Id} ({Tipo}, {Convenio}): o protocolo ainda não foi processado pela operadora. Nova consulta agendada; o lote não é reenviado.",
+                        t.Id, t.Tipo, t.ConvenioCodigo);
+                    return true;
+                }
+                await FalharAsync(t, motivoDoProtocolo + " " + FilaTiss.FraseProtocoloNaoLocalizadoNoPrazo, podeTentarDeNovo: false, resposta.Corpo, segredos, ct);
+                return true;
+            }
             if (desfecho.Conclusao is { } conclusao)
             {
                 await fila.ConcluirAsync(t.Id, conclusao with

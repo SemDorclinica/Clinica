@@ -170,20 +170,49 @@ public sealed class TissSulAmericaTests : IDisposable
         _rede.Responder(HttpStatusCode.InternalServerError, SoapFault("Falha ao tentar autenticar usuario"));
         var (saida, erro) = (new StringWriter(), new StringWriter());
 
+        // Sem --token, a SulAmérica (que exige o token e não aceita o motivo de ausência) nem é chamada.
         (await Executar(saida, erro, "testar-lote", SulAmerica, "--exemplo", "--carteira", TissBancoDeTeste.CarteiraFicticia, "--operador", Op))
+            .Should().Be(1);
+        _rede.Idas.Should().BeEmpty();
+        erro.ToString().Should().Contain("--token");
+
+        (await Executar(saida, erro, "testar-lote", SulAmerica, "--exemplo", "--carteira", "0001 2345.6789", "--token", "123456", "--operador", Op))
             .Should().Be(1);
 
         var ida = _rede.Idas.Single();
         ida.Endereco.Should().Be(HomologacaoLote);
         ida.ContentType.Should().Contain("ISO-8859-1");
         var lote = XDocument.Parse(Encoding.Latin1.GetString(ida.Bytes)).Descendants(AnsSul + "loteGuiasWS").Single();
-        lote.Descendants(AnsSul + "guiaConsulta").Should().ContainSingle("o modelo da SulAmérica, até o Guia TISS dizer outro, é a guia de consulta");
+        lote.Descendants(AnsSul + "guiaConsulta").Should().ContainSingle("a consulta da SulAmérica vai na guia de consulta");
+        lote.Descendants(AnsSul + "codValidacao").Single().Value.Should().Be("123456");
+        lote.Descendants(AnsSul + "ausenciaCodValidacao").Should().BeEmpty();
+        lote.Descendants(AnsSul + "numeroCarteira").Single().Value.Should().Be("000123456789", "só os dígitos");
         lote.Descendants(AnsSul + "Padrao").Single().Value.Should().Be("4.03.00");
         lote.Descendants(AnsSul + "registroANS").Select(r => r.Value).Should().AllBe("000043");
         TissWsDeTeste.ValidarNoXsd(AoPadrao(lote), OperadorasTiss.Versao403).Should().BeEmpty();
         erro.ToString().Should().Contain("Falha ao tentar autenticar usuario").And.NotContain(Senha);
         (await _b.NovoContexto().TransacoesTiss.CountAsync()).Should().Be(0);
         (await _b.NovoContexto().Codigos.CountAsync()).Should().Be(0, "a guia de exemplo fica em memória");
+    }
+
+    [Fact]
+    public async Task O_lote_de_exemplo_de_acupuntura_vai_em_SP_SADT_com_senha_validade_e_token()
+    {
+        await ProntoAsync();
+        _rede.Responder(HttpStatusCode.InternalServerError, SoapFault("Falha ao tentar autenticar usuario"));
+        var (saida, erro) = (new StringWriter(), new StringWriter());
+
+        await Executar(saida, erro, "testar-lote", SulAmerica, "--exemplo", "--tipo", "acupuntura", "--carteira", TissBancoDeTeste.CarteiraFicticia,
+            "--senha", "1234567890", "--token", "654321", "--valor", "91,41", "--operador", Op);
+
+        var lote = XDocument.Parse(Encoding.Latin1.GetString(_rede.Idas.Single().Bytes)).Descendants(AnsSul + "loteGuiasWS").Single();
+        var guia = lote.Descendants(AnsSul + "guiaSP-SADT").Single();
+        guia.Descendants(AnsSul + "codigoProcedimento").Single().Value.Should().Be("31601014");
+        guia.Descendants(AnsSul + "tipoAtendimento").Single().Value.Should().Be("03");
+        guia.Descendants(AnsSul + "codValidacao").Single().Value.Should().Be("654321");
+        guia.Descendants(AnsSul + "dataValidadeSenha").Single().Value.Should().Be(DateOnly.FromDateTime(_b.Agora).AddDays(30).ToString("yyyy-MM-dd"));
+        TissWsDeTeste.ValidarNoXsd(AoPadrao(lote), OperadorasTiss.Versao403).Should().BeEmpty();
+        (await _b.NovoContexto().TransacoesTiss.CountAsync()).Should().Be(0);
     }
 
     // ==================== a leitura da resposta ====================

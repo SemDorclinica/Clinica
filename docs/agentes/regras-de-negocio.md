@@ -2411,8 +2411,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   CADASTRADO no servidor (`comando.sh codigo`), fora do repositório; sem ele, o teste para com a frase do
   comando. As mensagens saem no namespace `…/schemas/40300` do WSDL dela (`TissMensagemWs.NoNamespace`, só
   o nome das tags; o hash é do texto) e a volta é normalizada em `TissMensagemWs.Abrir`. Homologação é um
-  endereço POR SERVIÇO (`EnderecosHomologacao`). Ligar o envio pede o modelo de guia por tipo (consulta em
-  guia de consulta, acupuntura em SP/SADT). `docs/tiss-conector.md` (seção SulAmérica), `TissSulAmericaTests`.
+  endereço POR SERVIÇO (`EnderecosHomologacao`). Segunda rodada (dez/2026): o modelo da guia é POR TIPO (`OperadoraTiss.ModeloPara`: consulta na guia de
+  consulta, acupuntura na SP/SADT) e um lote leva um modelo só (o envio em lotes separa); o TOKEN é regra do
+  catálogo (`TokenDoBeneficiarioTiss`), nos dois modelos — a Amil com a dela, a SulAmérica sem aceitar ausência
+  (sem token a guia não entra no lote; `GuiaAnsNaBaixa.FaltaConfirmacao`); `GuiaAnsNaBaixa.ComRegrasDa` põe as regras
+  do catálogo nos campos na proposta E no serviço que grava (o formulário não decide). Protocolo de um envio que
+  volta 5002/7 é "ainda não processado": nova CONSULTA agendada, nunca reenvio do lote (`FilaTiss.ProximaConsultaDoProtocolo`).
+  `docs/tiss-conector.md` (seção SulAmérica), `TissSulAmericaTests`, `TissSulAmericaGuiaTests`.
 - **Baixa de CONSULTA da Saúde Petrobras pede a guia ANS (nov/2026, pedido da direção)**: o formulário de
   baixa abre com os campos da "Guia de Consulta" do portal da operadora, na mesma ordem e numeração, já
   preenchidos; a guia conferida é gravada em `GuiasTissConsulta` (1:1 com a guia) no mesmo `SaveChanges`
