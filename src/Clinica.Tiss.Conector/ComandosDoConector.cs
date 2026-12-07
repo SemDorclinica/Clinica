@@ -144,7 +144,7 @@ public static class ComandosDoConector
                     await credenciais.DefinirAmbienteAsync(args[1], homologacao, Opcao(args, "--operador") ?? "", default);
                     var operadora = await credenciais.OperadoraAsync(args[1]);
                     saida.WriteLine(homologacao
-                        ? $"{args[1]} em HOMOLOGAÇÃO: todos os serviços vão para {operadora?.EnderecoHomologacao}. Os pedidos das telas ficam recusados até voltar para produção."
+                        ? $"{args[1]} em HOMOLOGAÇÃO: todos os serviços vão para {operadora?.HomologacaoParaExibir}. Os pedidos das telas ficam recusados até voltar para produção."
                         : $"{args[1]} em produção.");
                     return 0;
                 }
@@ -208,7 +208,7 @@ public static class ComandosDoConector
                     if (convenio is not null)
                     {
                         if (await credenciais.EmHomologacaoAsync(convenio))
-                            saida.WriteLine($"*** {convenio}: AMBIENTE DE HOMOLOGAÇÃO — todos os serviços vão para {(await credenciais.OperadoraAsync(convenio))?.EnderecoHomologacao}; os pedidos das telas ficam recusados. Voltar: comando.sh ambiente {convenio} producao --operador NOME ***");
+                            saida.WriteLine($"*** {convenio}: AMBIENTE DE HOMOLOGAÇÃO — todos os serviços vão para {(await credenciais.OperadoraAsync(convenio))?.HomologacaoParaExibir}; os pedidos das telas ficam recusados. Voltar: comando.sh ambiente {convenio} producao --operador NOME ***");
                         else
                             saida.WriteLine($"{convenio}: ambiente de produção.");
                         var c = await credenciais.ParaATelaAsync(convenio);

@@ -52,7 +52,7 @@ public sealed class TestesNaHomologacao(
         if (!await credenciais.EmHomologacaoAsync(convenio, ct))
         {
             var semHomologacao = await credenciais.OperadoraAsync(convenio, ct);
-            if (!(consultaEmProducao && tipo == TipoTransacaoTiss.Elegibilidade && semHomologacao is { EnderecoHomologacao: null }))
+            if (!(consultaEmProducao && tipo == TipoTransacaoTiss.Elegibilidade && semHomologacao is { TemHomologacao: false }))
                 return (null, FraseSoEmHomologacao(convenio));
             var credencialProducao = await credenciais.AbrirParaEnvioAsync(convenio, ct);
             if (credencialProducao is null)
@@ -63,8 +63,10 @@ public sealed class TestesNaHomologacao(
                 OperadorasTiss.CodificacaoDe(semHomologacao), semHomologacao, Producao: true), null);
         }
         var operadora = await credenciais.OperadoraAsync(convenio, ct);
-        if (operadora?.EnderecoHomologacao is not { } homologacao)
-            return (null, $"O sistema não conhece a homologação de {convenio}.");
+        if (operadora?.EnderecoDeHomologacao(tipo) is not { } homologacao)
+            return (null, operadora is { TemHomologacao: true }
+                ? $"A homologação da {operadora.Nome} não tem o serviço {tipo}."
+                : $"O sistema não conhece a homologação de {convenio}.");
         var credencial = await credenciais.AbrirParaEnvioAsync(convenio, ct);
         if (credencial is null)
             return (null, $"Não há login do web service cadastrado para {convenio}: comando.sh credencial {convenio} --senha-na-entrada --operador NOME.");
@@ -136,7 +138,7 @@ public sealed class TestesNaHomologacao(
                 {
                     if (!codigos.TryGetValue(id, out var codigo)) return Recusado($"A guia {id} não existe no sistema.");
                     if (codigo.GuiaAns is not { } ans) return Recusado($"A guia {id} não tem a conferência no padrão ANS.");
-                    if (ans.RegistroAns != d.Operadora.RegistroAns) return Recusado($"A guia {id} não é da {d.Operadora.Nome} (registro ANS {ans.RegistroAns}).");
+                    if (!d.Operadora.Reconhece(ans.RegistroAns)) return Recusado($"A guia {id} não é da {d.Operadora.Nome} (registro ANS {ans.RegistroAns}).");
                     if (GuiaAnsNaBaixa.ModeloDe(ans) != d.Operadora.ModeloDaGuia)
                         return Recusado($"A guia {id} foi conferida como {GuiaAnsNaBaixa.ModeloDe(ans)}, e a {d.Operadora.Nome} recebe {d.Operadora.ModeloDaGuia}.");
                     // Número próprio do teste ("H" + guia + hora): nunca o mesmo de um envio de produção.
@@ -289,7 +291,8 @@ public sealed class TestesNaHomologacao(
 
     private async Task<RespostaBrutaTissWs> Enviar(Destino d, string envelope, string? soapAction, CancellationToken ct)
         => await transporte.EnviarAsync(d.Endereco,
-            TissWebserviceCliente.ComDeclaracao(envelope, TissWebserviceCliente.NomeDa(d.Codificacao)), ct, d.Codificacao, soapAction);
+            TissWebserviceCliente.ComDeclaracao(TissMensagemWs.NoNamespace(envelope, d.Operadora.NamespaceDasMensagens),
+                TissWebserviceCliente.NomeDa(d.Codificacao)), ct, d.Codificacao, soapAction);
 
     private static List<string> Cabecalho(string oQue, Destino d, string versao)
         => [d.Producao

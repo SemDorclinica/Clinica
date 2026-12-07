@@ -351,7 +351,7 @@ public sealed class FilaTissService
         var unica = lote.Guias.Count == 1 ? lote.Guias[0] : null;
         // A JANELA de envio da operadora (catálogo): fora dela, o lote entra AGENDADO para a próxima
         // abertura, e o conector só o pega então (ProximaTentativaEm). Pode ser cancelado até lá.
-        var operadora = OperadorasTiss.Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(convenioCodigo.Trim()));
+        var operadora = OperadorasTiss.DoConvenio(convenioCodigo);
         DateTime? agendadoPara = operadora?.JanelaDeEnvio is { } janela && !PrazosTiss.DentroDaJanela(janela, _agora())
             ? PrazosTiss.ProximaAbertura(janela, _agora()) : null;
         return await EnfileirarAsync(new TransacaoTiss
@@ -846,7 +846,7 @@ public sealed class FilaTissService
         // "Um só tipo de guia por lote" (regra do padrão) está garantido pela conferência: o lote é de
         // UM convênio, e toda guia conferida sai no modelo da operadora dele (TissExportService.GuiaConferida):
         // guia de consulta na Petrobras (inclusive o BSV), SP/SADT na Amil.
-        var operadora = OperadorasTiss.Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(convenio));
+        var operadora = OperadorasTiss.DoConvenio(convenio);
         var avisos = new List<string>();
         var avisosPorGuia = new Dictionary<int, string>();
         var graves = new HashSet<int>();

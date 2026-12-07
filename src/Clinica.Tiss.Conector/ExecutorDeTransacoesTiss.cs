@@ -126,8 +126,11 @@ public sealed class ExecutorDeTransacoesTiss(
 
             // A codificação da mensagem é a da operadora no catálogo (Amil: UTF-8; o resto: ISO-8859-1).
             // O XML guardado diz a mesma codificação que foi pela rede.
-            var codificacao = OperadorasTiss.CodificacaoDe(await credenciais.OperadoraAsync(t.ConvenioCodigo, ct));
-            var envelope = TissWebserviceCliente.ComDeclaracao(preparo.Envelope, TissWebserviceCliente.NomeDa(codificacao));
+            // O namespace também é o dela (SulAmérica: …/schemas/40300); a resposta volta ao do padrão ao ser lida.
+            var daOperadora = await credenciais.OperadoraAsync(t.ConvenioCodigo, ct);
+            var codificacao = OperadorasTiss.CodificacaoDe(daOperadora);
+            var envelope = TissWebserviceCliente.ComDeclaracao(
+                TissMensagemWs.NoNamespace(preparo.Envelope, daOperadora?.NamespaceDasMensagens), TissWebserviceCliente.NomeDa(codificacao));
 
             // A partir desta linha a mensagem pode ter chegado à operadora.
             await fila.MarcarEnvioIniciadoAsync(t.Id, envelope, ct);
