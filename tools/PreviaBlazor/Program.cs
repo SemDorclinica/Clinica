@@ -33,8 +33,10 @@ PreviaBlazor.CrmDeMentira.Registrar(builder.Services);
 builder.Services.AddTelasBlazor();
 // A baixa da Amil (guia SP/SADT) aparece na prévia para ser fotografada antes de o envio dela ser
 // ligado no catálogo (nov/2026). O app nunca registra isto: lá vale OperadoraTiss.EnvioDeGuiaNasTelas.
+// A SulAmérica (dez/2026) entra pelo registro ANS: ela é da família Personalizado.
 builder.Services.AddSingleton(new Clinica.Application.Servicos.EnvioTissLigadoNaPrevia(
-    new HashSet<Clinica.Domain.Convenio> { Clinica.Domain.Convenio.Amil }));
+    new HashSet<Clinica.Domain.Convenio> { Clinica.Domain.Convenio.Amil },
+    new HashSet<string> { Clinica.Application.Servicos.OperadorasTiss.SulAmerica.RegistroAns }));
 // Por navegador (Scoped): na página da aula o hospedeiro troca a tela pela moldura daquele
 // navegador — é o que faz "Abrir a ficha" ou "Ir para o Caixa" funcionarem no vídeo.
 builder.Services.AddScoped<PreviaBlazor.AulaAtual>();

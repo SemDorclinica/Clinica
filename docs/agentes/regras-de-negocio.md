@@ -2417,6 +2417,9 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   (sem token a guia não entra no lote; `GuiaAnsNaBaixa.FaltaConfirmacao`); `GuiaAnsNaBaixa.ComRegrasDa` põe as regras
   do catálogo nos campos na proposta E no serviço que grava (o formulário não decide). Protocolo de um envio que
   volta 5002/7 é "ainda não processado": nova CONSULTA agendada, nunca reenvio do lote (`FilaTiss.ProximaConsultaDoProtocolo`).
+  Terceira rodada (dez/2026): o token na TELA vem da regra (`GuiaAnsEmEdicao.RotuloDoToken/DicaDoToken/TamanhoMaximoDoToken/
+  EscolheAFormaDeConfirmar`) — a Razor não decide; e a situação do protocolo dá o desfecho POR GUIA (pago, a receber,
+  glosa parcial/total, cancelada, retida) em `DesfechoDaGuiaNoProtocolo`, gravado na frase da linha, sem coluna nova.
   `docs/tiss-conector.md` (seção SulAmérica), `TissSulAmericaTests`, `TissSulAmericaGuiaTests`.
 - **Baixa de CONSULTA da Saúde Petrobras pede a guia ANS (nov/2026, pedido da direção)**: o formulário de
   baixa abre com os campos da "Guia de Consulta" do portal da operadora, na mesma ordem e numeração, já

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Xml.Linq;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -95,8 +96,9 @@ public sealed class TissSulAmericaGuiaTests : IDisposable
     public void Na_consulta_da_SulAmerica_sem_token_a_guia_nao_grava_e_nao_ha_motivo_de_ausencia()
     {
         var semNada = ConsultaSulAmerica() with { FormaConfirmacao = null, CodigoValidacao = null };
-        GuiaAnsNaBaixa.Validar(semNada).Should().ContainKey(nameof(DadosGuiaConsultaAns.FormaConfirmacao))
-            .WhoseValue.Should().Contain("token").And.NotContain("não confirmou");
+        // Sem escolha de forma na tela (a SulAmérica não aceita ausência): o erro fica no campo do token.
+        GuiaAnsNaBaixa.Validar(semNada).Should().ContainKey(nameof(DadosGuiaConsultaAns.CodigoValidacao))
+            .WhoseValue.Should().Be("Informe o token. Sem ele a guia não sai.");
 
         var semToken = ConsultaSulAmerica() with { FormaConfirmacao = GuiaAnsNaBaixa.ConfirmacaoToken, CodigoValidacao = " " };
         GuiaAnsNaBaixa.Validar(semToken).Should().ContainKey(nameof(DadosGuiaConsultaAns.CodigoValidacao));
@@ -280,6 +282,80 @@ public sealed class TissSulAmericaGuiaTests : IDisposable
         depois.Erro.Should().Contain("5002");
     }
 
+    // ==================== D6 · pago, a receber e glosa parcial por guia ====================
+
+    private static GuiaNoProtocoloTiss GuiaComValores(decimal liberado, decimal glosa = 0m, params string[] glosas) => new()
+    {
+        NumeroGuiaPrestador = "C1", ValorProcessado = liberado + glosa, ValorLiberado = liberado, ValorGlosa = glosa,
+        Glosas = glosas.Select(c => (c, (string?)null)).ToList()
+    };
+
+    [Theory]
+    [InlineData("1", DesfechoFinanceiroDaGuia.EmAnalise)]
+    [InlineData("2", DesfechoFinanceiroDaGuia.EmAnalise)]
+    [InlineData("8", DesfechoFinanceiroDaGuia.EmAnalise)]
+    [InlineData("5", DesfechoFinanceiroDaGuia.EmAnalise)]
+    [InlineData("3", DesfechoFinanceiroDaGuia.AReceber)]
+    [InlineData("6", DesfechoFinanceiroDaGuia.Pago)]
+    [InlineData("4", DesfechoFinanceiroDaGuia.GlosaTotal)]
+    [InlineData("9", DesfechoFinanceiroDaGuia.Cancelada)]
+    [InlineData("10", DesfechoFinanceiroDaGuia.Retida)]
+    public void Guia_sem_glosa_tem_o_desfecho_da_situacao_do_lote(string status, DesfechoFinanceiroDaGuia esperado)
+        => DesfechoDaGuiaNoProtocolo.Ler(status, GuiaComValores(91.41m))!.Desfecho.Should().Be(esperado);
+
+    [Fact]
+    public void Glosa_parcial_e_total_saem_do_liberado_e_o_status_5_e_provisorio()
+    {
+        var parcial = DesfechoDaGuiaNoProtocolo.Ler("6", GuiaComValores(50m, 41.41m, "1801"))!;
+        parcial.Desfecho.Should().Be(DesfechoFinanceiroDaGuia.GlosaParcial);
+        parcial.Frase.Should().Be("Glosa parcial, liberado R$ 50,00, glosado R$ 41,41: 1801");
+        DesfechoDaGuiaNoProtocolo.Situacao(parcial).Should().Be(SituacaoGuiaTiss.Glosada);
+
+        DesfechoDaGuiaNoProtocolo.Ler("3", GuiaComValores(0m, 91.41m, "1705"))!.Desfecho.Should().Be(DesfechoFinanceiroDaGuia.GlosaTotal);
+        // Valor glosado sem motivo também é glosa.
+        DesfechoDaGuiaNoProtocolo.Ler("3", GuiaComValores(80m, 11.41m))!.Desfecho.Should().Be(DesfechoFinanceiroDaGuia.GlosaParcial);
+
+        var provisoria = DesfechoDaGuiaNoProtocolo.Ler("5", GuiaComValores(50m, 41.41m, "1801"))!;
+        provisoria.Should().BeEquivalentTo(new { Desfecho = DesfechoFinanceiroDaGuia.GlosaParcial, Provisorio = true });
+        provisoria.Frase.Should().Contain("provisório");
+        DesfechoDaGuiaNoProtocolo.Ler("5", GuiaComValores(91.41m))!.Provisorio.Should().BeFalse("sem glosa é só \"em análise\"");
+    }
+
+    [Fact]
+    public void Pago_e_a_receber_seguem_para_a_baixa_e_cancelada_e_retida_nao()
+    {
+        var pago = DesfechoDaGuiaNoProtocolo.Ler("6", GuiaComValores(91.41m))!;
+        pago.Frase.Should().Be("Pago R$ 91,41");
+        DesfechoDaGuiaNoProtocolo.Situacao(pago).Should().Be(SituacaoGuiaTiss.Recebida);
+        DesfechoDaGuiaNoProtocolo.Ler("3", GuiaComValores(91.41m))!.Frase.Should().Be("A receber, liberado R$ 91,41");
+        DesfechoDaGuiaNoProtocolo.Situacao(DesfechoDaGuiaNoProtocolo.Ler("9", GuiaComValores(91.41m))!).Should().Be(SituacaoGuiaTiss.Cancelada);
+        DesfechoDaGuiaNoProtocolo.Situacao(DesfechoDaGuiaNoProtocolo.Ler("10", GuiaComValores(91.41m))!).Should().Be(SituacaoGuiaTiss.Pendente,
+            "bloqueio judicial: nada é baixado nem glosado");
+    }
+
+    [Fact]
+    public void Sem_status_ou_com_codigo_fora_do_padrao_a_leitura_e_a_de_antes()
+    {
+        DesfechoDaGuiaNoProtocolo.Ler(null, GuiaComValores(91.41m)).Should().BeNull();
+        DesfechoDaGuiaNoProtocolo.Ler("77", GuiaComValores(91.41m)).Should().BeNull();
+        DesfechoDaGuiaNoProtocolo.Ler("2", GuiaComValores(50m, 41.41m, "1801")).Should().BeNull("em análise com glosa continua glosada, como hoje");
+
+        // O recibo do envio não tem status: recebida ou glosada, sem frase de dinheiro.
+        ResultadosPorGuia.De([GuiaComValores(91.41m)]).Single().Should().Be(new ResultadoDaGuiaTiss("C1", null, SituacaoGuiaTiss.Recebida));
+        ResultadosPorGuia.De([GuiaComValores(91.41m)], "6").Single().Should().Be(new ResultadoDaGuiaTiss("C1", null, SituacaoGuiaTiss.Recebida, "Pago R$ 91,41"));
+        ResultadosPorGuia.De([GuiaComValores(91.41m)], "2").Single().Should().Be(new ResultadoDaGuiaTiss("C1", null, SituacaoGuiaTiss.Recebida, "Em análise"));
+    }
+
+    [Fact]
+    public void O_selo_da_guia_diz_o_desfecho()
+    {
+        var envio = new TransacaoTiss { Id = 5, Estado = EstadoTransacaoTiss.Concluida, Protocolo = "987" };
+        SeloDeEnvioTiss.Do(new TransacaoTissGuia { Transacao = envio, Situacao = SituacaoGuiaTiss.Recebida, Motivo = "Pago R$ 91,41" }).Texto
+            .Should().Be("Recebida pela operadora, protocolo 987: Pago R$ 91,41");
+        SeloDeEnvioTiss.Do(new TransacaoTissGuia { Transacao = envio, Situacao = SituacaoGuiaTiss.Recebida }).Texto
+            .Should().Be("Recebida pela operadora, protocolo 987", "sem desfecho, a frase de antes");
+    }
+
     // ==================== D7 e o prazo ====================
 
     [Fact]
@@ -298,6 +374,62 @@ public sealed class TissSulAmericaGuiaTests : IDisposable
         var hoje = new DateOnly(2026, 12, 7);
         PrazosTiss.BloqueadaPeloPrazo(OperadorasTiss.SulAmerica, hoje.AddDays(-120), hoje).Should().BeFalse();
         PrazosTiss.AvisoDaGuia(OperadorasTiss.SulAmerica, hoje.AddDays(-120), hoje.ToDateTime(new TimeOnly(10, 0))).Should().NotBeNull();
+    }
+
+    // ==================== a tela (opção A, dez/2026): o token no formulário de baixa ====================
+
+    [Fact]
+    public void Na_tela_a_consulta_da_SulAmerica_pede_so_o_token_com_os_textos_da_regra()
+    {
+        var tela = GuiaAnsEmEdicao.De(ConsultaSulAmerica() with { FormaConfirmacao = null, CodigoValidacao = null });
+        tela.PedeToken.Should().BeTrue();
+        tela.EscolheAFormaDeConfirmar.Should().BeFalse("a SulAmérica não aceita o motivo de ausência: sem \"Não confirmou\"");
+        tela.FormaEscolhida.Should().Be(GuiaAnsNaBaixa.ConfirmacaoToken);
+        tela.RotuloDoToken.Should().Be("Token do paciente");
+        tela.DicaDoToken.Should().Be("Código enviado pela SulAmérica ao paciente.");
+        tela.TamanhoMaximoDoToken.Should().Be(10, "codValidacao é st_texto10 e a SulAmérica não disse os dígitos");
+        tela.TokenSoDeDigitos.Should().BeFalse();
+        tela.Erros().Should().ContainKey(nameof(DadosGuiaConsultaAns.CodigoValidacao)).And.NotContainKey(nameof(DadosGuiaConsultaAns.FormaConfirmacao));
+
+        // Mesmo com um "não confirmou" gravado por outra porta, a tela só tem o token.
+        GuiaAnsEmEdicao.De(ConsultaSulAmerica() with { FormaConfirmacao = GuiaAnsNaBaixa.ConfirmacaoNenhuma }).FormaEscolhida
+            .Should().Be(GuiaAnsNaBaixa.ConfirmacaoToken);
+
+        tela.CodigoValidacao = "AB12345";
+        tela.Erros().Should().BeEmpty();
+        tela.ParaDados().FormaConfirmacao.Should().Be(GuiaAnsNaBaixa.ConfirmacaoToken);
+    }
+
+    [Fact]
+    public void Na_tela_a_Amil_continua_com_as_duas_formas_e_os_textos_de_antes_e_a_Petrobras_sem_token()
+    {
+        var amil = GuiaAnsEmEdicao.De(GuiaAnsNaBaixa.ComRegrasDa(AcupunturaSulAmerica() with { FormaConfirmacao = null, CodigoValidacao = null }, OperadorasTiss.Amil));
+        amil.EscolheAFormaDeConfirmar.Should().BeTrue();
+        amil.FormasDeConfirmacao.Should().BeEquivalentTo(GuiaAnsNaBaixa.FormasDeConfirmacao, o => o.WithStrictOrdering());
+        amil.RotuloDoToken.Should().Be("Token");
+        amil.DicaDoToken.Should().Be("Os 6 dígitos que o paciente mostra no app Amil Clientes.");
+        amil.TamanhoMaximoDoToken.Should().Be(6);
+        amil.TokenSoDeDigitos.Should().BeTrue();
+        amil.FormaEscolhida.Should().BeNull("a Amil escolhe entre token e \"não confirmou\"");
+
+        // A SP/SADT gravada sem regra do catálogo segue a da Amil, como antes.
+        GuiaAnsEmEdicao.De(AcupunturaSulAmerica() with { Token = null }).EscolheAFormaDeConfirmar.Should().BeTrue();
+
+        var petrobras = GuiaAnsEmEdicao.De(GuiaAnsNaBaixa.ComRegrasDa(_b.DadosDaGuia() with { DataAtendimento = Ontem }, OperadorasTiss.SaudePetrobras));
+        petrobras.PedeToken.Should().BeFalse();
+        petrobras.EscolheAFormaDeConfirmar.Should().BeFalse();
+        petrobras.ParaDados().FormaConfirmacao.Should().BeNull("a Petrobras não pede token");
+    }
+
+    [Fact]
+    public void A_previa_liga_a_SulAmerica_pelo_registro_ANS_sem_ligar_a_familia_Personalizado()
+    {
+        var previa = new EnvioTissLigadoNaPrevia(new HashSet<Convenio> { Convenio.Amil }, new HashSet<string> { OperadorasTiss.SulAmerica.RegistroAns });
+        previa.LigadaNaPrevia(OperadorasTiss.SulAmerica).Should().BeTrue();
+        previa.LigadaNaPrevia(OperadorasTiss.SaudePetrobras).Should().BeFalse();
+        previa.LigadaNaPrevia(null).Should().BeFalse("convênio personalizado sem operadora no catálogo continua sem a guia ANS");
+        previa.Familias.Should().NotContain(Convenio.Personalizado);
+        new EnvioTissLigadoNaPrevia(new HashSet<Convenio> { Convenio.Amil }).LigadaNaPrevia(OperadorasTiss.SulAmerica).Should().BeFalse();
     }
 
     // ==================== peças ====================
