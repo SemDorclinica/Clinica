@@ -532,12 +532,14 @@
                     return;
                 }
                 AplicarHorario(ag);
-                // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, não oferece receber.
+                // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, o que se recebe vai para a
+                // titular (fatia 2) — o pago que conta é o do horário dela.
                 if (ag.CasalId is not null)
                 {
                     var doCasal = await sp.GetRequiredService<CasalService>().DoCasalAsync(id);
                     var par = CasalNaAgenda.OutroDoCasal(ag, doCasal);
                     _ehParceiroDoCasal = ag.CasalTitular != true;
+                    _titularDoCasalId = _ehParceiroDoCasal ? par?.Id : null;
                     _avisoDoCasal = CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
                         _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
                 }
@@ -587,6 +589,7 @@
     /// <summary>Na edição de um horário de casal: o aviso, e se este é o do parceiro (sem "Recebido agora").</summary>
     private string? _avisoDoCasal;
     private bool _ehParceiroDoCasal;
+    private int? _titularDoCasalId;
 
     private void AplicarHorario(Agendamento ag)
     {
@@ -878,8 +881,7 @@
         }
         else _precoDoTipo = null;
         if (_paciente is not { } paciente || _modalidade is not { } modalidade
-            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular)
-            || _ehParceiroDoCasal)
+            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular))
         {
             _cobranca = string.Empty;
             _ofereceReceber = false;
@@ -895,7 +897,7 @@
             var preco = await sp.GetRequiredService<PrecoParticularService>().ProporAsync(modalidade.Codigo, modalidade.Base, especialidade, data, profissionalId: profissionalId);
             var pacote = await sp.GetRequiredService<PacoteService>().ADebitarAsync(paciente.Id, data);
             // Na edição: o que este horário já pagou. Lido aqui, no mesmo escopo, em sequência.
-            var pago = AgendamentoId is { } horario
+            var pago = (_titularDoCasalId ?? AgendamentoId) is { } horario
                 ? await sp.GetRequiredService<PagamentoNaMarcacaoService>().PagoPeloHorarioAsync(horario) : 0m;
             if (g != _gCobranca || Descartada) return;
             // Com o bloco de pagamento à vista, a frase não pode mandar ao Finalizar.

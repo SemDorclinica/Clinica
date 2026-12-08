@@ -152,8 +152,9 @@ public static class CasalNaAgenda
         => $"{PrimeiroNome(sai)} saiu do casal. {PrimeiroNome(fica)} segue com o horário"
            + " (e com o pagamento, se houver): a consulta individual custa o mesmo.";
 
-    public static string RecusaPagamentoNoParceiro(string? titular)
-        => $"O pagamento do casal fica no horário de {PrimeiroNome(titular)}.";
+    /// <summary>O aviso do "Recebido agora" no horário do parceiro (fatia 2): o pagamento vai para a titular.</summary>
+    public static string PagamentoNoParceiro(string? titular)
+        => $"O pagamento do casal fica no horário de {PrimeiroNome(titular)}: é registrado lá, uma vez só pelos dois.";
 
     public const string RecusaSemParceiro = "Escolha o parceiro ou a parceira pela busca de pacientes.";
     public const string RecusaMesmaFicha = "O casal são duas fichas diferentes: escolha a outra pessoa.";

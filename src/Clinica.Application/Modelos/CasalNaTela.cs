@@ -222,7 +222,7 @@ public static class CasalNaTela
         return ehTitular
             ? $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica neste horário."
             : $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica no horário de "
-              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}, e não se recebe aqui.";
+              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}: o que você receber aqui é registrado lá.";
     }
 
     public const string RotuloDesfazer = "Desfazer o casal";

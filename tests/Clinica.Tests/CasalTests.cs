@@ -278,13 +278,19 @@ public class CasalTests : IDisposable
     }
 
     [Fact]
-    public async Task Pagar_ao_marcar_so_no_horario_da_titular()
+    public async Task Pagar_ao_marcar_no_parceiro_registra_no_horario_da_titular_uma_vez_so()
     {
         var r = await CasalAsync();
         var pagamentos = new PagamentoNaMarcacaoService(_repo, new FinanceiroService(_repo));
-        await FluentActions.Awaiting(() => pagamentos.ReceberAsync(r.Parceiro.Id,
+        var entrada = await pagamentos.ReceberAsync(r.Parceiro.Id, new PagamentoNaMarcacao(700m, FormaPagamento.Pix), "recepcao");
+
+        entrada.AgendamentoId.Should().Be(r.Titular.Id);
+        entrada.PacienteId.Should().Be(r.Titular.PacienteId);
+        await FluentActions.Awaiting(() => pagamentos.ReceberAsync(r.Titular.Id,
                 new PagamentoNaMarcacao(700m, FormaPagamento.Pix), "recepcao"))
-            .Should().ThrowAsync<InvalidOperationException>().WithMessage("O pagamento do casal fica no horário de Talita.");
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*já tem pagamento*");
+        CasalNaTela.AvisoNaEdicao("Talita dos Santos", ehTitular: false, "Talita dos Santos")
+            .Should().EndWith("o que você receber aqui é registrado lá.");
     }
 
     private async Task<(int DaTitular, int DoParceiro)> LancarOsDoisAsync(ResultadoDoCasal r)
@@ -647,7 +653,7 @@ public class CasalTests : IDisposable
         AtendimentoDoBalcaoNaTela.TomDoAviso(AtendimentoService.AvisoParticular).Should().Be("tom-aviso");
         // "Editar o horário" de um horário de casal (bateria da Jade): diz com quem e, no parceiro, que não se recebe ali.
         CasalNaTela.AvisoNaEdicao("Talita dos Santos Prado", ehTitular: false, "Talita dos Santos Prado")
-            .Should().Contain("Horário de casal com Talita dos Santos Prado").And.Contain("no horário de Talita, e não se recebe aqui");
+            .Should().Contain("Horário de casal com Talita dos Santos Prado").And.Contain("no horário de Talita: o que você receber aqui é registrado lá");
         CasalNaTela.AvisoNaEdicao("Marcos Prado Lima", ehTitular: true, "Talita dos Santos Prado")
             .Should().Contain("fica neste horário");
     }
