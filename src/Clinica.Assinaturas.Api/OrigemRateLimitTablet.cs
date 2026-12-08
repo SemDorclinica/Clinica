@@ -20,3 +20,25 @@ public static class OrigemRateLimitTablet
         return endereco.ToString();
     }
 }
+
+/// <summary>
+/// Limite global de requisições do portal (posto/consultório).
+/// Cada abertura do portal pede ~40 arquivos (CSS, JS, ícones) além de ~6 chamadas à API.
+/// Contados no mesmo teto de 240/min, o 5º F5 seguido estourava o limite: o próprio
+/// HTML voltava 429 e a tela ficava em branco. Arquivo estático não toca banco nem dado
+/// de paciente, então fica fora do limite; tudo que é /api e todo POST continuam limitados.
+/// </summary>
+public static class LimiteDoPortal
+{
+    public const int ApiPorMinuto = 240;
+    public const int EntradaPorMinuto = 30;
+
+    public static bool ArquivoEstatico(HttpContext contexto)
+    {
+        var r = contexto.Request;
+        if (!HttpMethods.IsGet(r.Method) && !HttpMethods.IsHead(r.Method)) return false;
+        if (r.Path.StartsWithSegments("/api")) return false;
+        var caminho = r.Path.Value;
+        return !string.IsNullOrEmpty(caminho) && Path.HasExtension(caminho) && !caminho.EndsWith('.');
+    }
+}

@@ -154,11 +154,14 @@ builder.Services.AddRateLimiter(o=>
         "link:"+(OrigemRateLimitTablet.Obter(ctx,socketPrivado) ?? "origem-ausente"), _ => new FixedWindowRateLimiterOptions
         { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.RejectionStatusCode=429;
-    o.GlobalLimiter=PartitionedRateLimiter.Create<HttpContext,string>(ctx=>RateLimitPartition.GetFixedWindowLimiter(
+    o.GlobalLimiter=PartitionedRateLimiter.Create<HttpContext,string>(ctx=>LimiteDoPortal.ArquivoEstatico(ctx)
+        // CSS/JS/ícones da interface: fora do teto, senão o 5º F5 seguido deixava a tela em branco.
+        ? RateLimitPartition.GetNoLimiter("portal:estatico")
+        : RateLimitPartition.GetFixedWindowLimiter(
         ctx.Request.Path.StartsWithSegments("/api/entrar")
             ? "login:"+(DispositivoRegistrado(ctx) ?? "sem-dispositivo:"+(OrigemRateLimitTablet.Obter(ctx,socketPrivado) ?? "origem-ausente"))
             : "api:"+(DispositivoRegistrado(ctx) ?? "sem-dispositivo:"+(OrigemRateLimitTablet.Obter(ctx,socketPrivado) ?? "origem-ausente")),
-        _=>new FixedWindowRateLimiterOptions {PermitLimit=ctx.Request.Path.StartsWithSegments("/api/entrar") ? 30 : 240,
+        _=>new FixedWindowRateLimiterOptions {PermitLimit=ctx.Request.Path.StartsWithSegments("/api/entrar") ? LimiteDoPortal.EntradaPorMinuto : LimiteDoPortal.ApiPorMinuto,
             Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
 });
 // Nunca registrar bodies, cookies, buscas ou exceções com dados de saúde.
