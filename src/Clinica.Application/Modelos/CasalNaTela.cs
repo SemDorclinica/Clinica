@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
@@ -72,11 +73,14 @@ public static class CasalNaTela
     public static bool FormaInicialDoParceiro(Paciente parceiro, bool titularParticular)
         => parceiro.ConvenioADefinir || SessaoParticular.PelaFicha(parceiro) || titularParticular;
 
-    /// <summary>"(21) 99162-4480 · Particular" — a segunda linha do cartão do parceiro.</summary>
+    /// <summary>
+    /// "(21) 99162-4480 · Particular" — a segunda linha do cartão do parceiro. O telefone sai com a máscara mesmo
+    /// quando a ficha antiga o guardou só com dígitos (bateria HML, dez/2026: "22999990002" no quadro do casal).
+    /// </summary>
     public static string LinhaDoParceiro(Paciente parceiro, bool particular)
     {
         var forma = particular ? FormaDeAtendimentoNaTela.RotuloParticular : FormaDeAtendimentoNaTela.RotuloConvenio(parceiro);
-        return string.IsNullOrWhiteSpace(parceiro.Telefone) ? forma : $"{parceiro.Telefone} · {forma}";
+        return string.IsNullOrWhiteSpace(parceiro.Telefone) ? forma : $"{Telefone.Formatar(parceiro.Telefone)} · {forma}";
     }
 
     /// <summary>
