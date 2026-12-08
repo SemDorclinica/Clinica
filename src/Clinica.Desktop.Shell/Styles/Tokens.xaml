@@ -44,6 +44,12 @@
     <Color x:Key="Cor.Vermelho.700">#B91C1C</Color>
     <Color x:Key="Cor.Ciano.100">#E0F2FE</Color>
     <Color x:Key="Cor.Ciano.500">#0EA5E9</Color>
+    <!-- Azul NEON ultravioleta (dez/2026 — avisos de guia e consulta VENCIDA na agenda,
+         desenho do Design SemDor em Shared/Clinica/avisos-vencidos/desenho/TOM-FINAL.md).
+         É de UM aviso só: não reusar para outro selo, senão volta a ser "mais um azul". -->
+    <Color x:Key="Cor.Neon.50">#EEEEFF</Color>
+    <Color x:Key="Cor.Neon.500">#5A5CFF</Color>
+    <Color x:Key="Cor.Neon.600">#3A3CE0</Color>
     <!-- Cores de CATEGORIA (agenda por modalidade, ago/2026). Não são semânticas: fora da
          faixa verde/laranja/vermelho de propósito, porque a modalidade não é um estado —
          e laranja na agenda já significa ENCAIXE. -->

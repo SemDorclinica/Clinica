@@ -391,6 +391,32 @@ td .valor-saida{color:var(--erro-texto);font-weight:600}
 .selo.tom-info{background:var(--info-suave);color:var(--info-texto)}
 td .selo{margin-left:0}
 
+/* ---------- VENCIDO (dez/2026) — guia e consulta vencidas na agenda, em azul NEON ----------
+   Desenho do Design SemDor (Shared/Clinica/avisos-vencidos/desenho/TOM-FINAL.md). Só este aviso usa
+   o neon: gastá-lo noutro selo o devolve à "dúzia de vermelhos" que a secretária deixou de ler.
+   tom-vencido = pílula cheia com o "!" num círculo; tom-breve = suave com borda neon (vence em breve). */
+.selo.tom-vencido,.selo.tom-breve{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.35;
+  padding:2px 10px 2px 4px;white-space:nowrap}
+.selo.tom-vencido{background:var(--vencido);color:var(--vencido-texto);font-weight:800;
+  box-shadow:inset 0 0 0 1.5px var(--vencido-borda);animation:vencido-pulso 2.4s ease-in-out infinite}
+.selo.tom-breve{background:var(--vencido-suave);color:var(--vencido-tinta);font-weight:700;padding-left:8px;
+  box-shadow:inset 0 0 0 2px var(--vencido)}
+.selo.tom-breve .icone{width:14px;height:14px;color:var(--vencido)}
+.vencido-marca{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;
+  background:var(--vencido-texto);color:var(--vencido);font-weight:900;font-size:12px;line-height:1}
+@keyframes vencido-pulso{0%,100%{box-shadow:inset 0 0 0 1.5px var(--vencido-borda),0 0 0 0 var(--vencido-brilho)}
+  50%{box-shadow:inset 0 0 0 1.5px var(--vencido-borda),0 0 0 5px var(--vencido-brilho)}}
+/* A faixa do resumo (Agenda do dia e Visão geral): quantos vencidos e o atalho para eles. */
+.faixa-vencidos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);
+  padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--vencido-suave);
+  box-shadow:inset 0 0 0 2px var(--vencido);color:var(--vencido-tinta)}
+.faixa-vencidos strong{font-weight:800}
+.faixa-vencidos .faixa-vencidos-acao{margin-left:auto}
+.faixa-vencidos.nao-verificado{background:var(--cinza-100);box-shadow:inset 0 0 0 1px var(--borda)}
+@media (prefers-reduced-motion:reduce){
+  .selo.tom-vencido,.rg-cartao.tom-vencido,.vencido-pulsa{animation:none}
+}
+
 /* ---------- Ícones de KPI (tons) ---------- */
 .kpi-icone.tom-sucesso{background:var(--sucesso-suave);color:var(--sucesso-forte)}
 .kpi-icone.tom-perigo{background:var(--erro-suave);color:var(--erro-texto)}
