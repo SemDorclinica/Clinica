@@ -33,14 +33,25 @@
             else
             {
                 var c = _cartao;
+                var vencidos = AvisosDeVencido.Selos(Vencido, PrazoGuiaDias);
+                // A consulta que virou neon sai do selo antigo, como no cartão e na Agenda do dia: um aviso, uma vez.
+                var seloDaConsulta = Vencido?.Consulta is null ? c.SeloDaConsulta : null;
                 <p class="gh-contexto">@c.Contexto</p>
-                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || c.SeloDaConsulta is not null || c.VeioDaListaEspera || c.EhRetornoDoSegundoCodigo || c.ForaDoDia)
+                @if (vencidos.Count > 0)
+                {
+                    @* POR QUE o cartão está em neon (dez/2026, bateria de uso): o mesmo selo e a mesma frase da dica do cartão. *@
+                    <div class="gh-selos" data-vencidos-do-horario>
+                        @foreach (var v in vencidos) { <SeloVencido Selo="v" /> }
+                    </div>
+                    @foreach (var v in vencidos) { <p class="gh-contexto">@v.Dica</p> }
+                }
+                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || seloDaConsulta is not null || c.VeioDaListaEspera || c.EhRetornoDoSegundoCodigo || c.ForaDoDia)
                 {
                     <div class="gh-selos">
                         @if (c.EhEncaixe) { <Selo Tom="aviso">Encaixe</Selo> }
                         @if (c.ParticularApesarDoConvenio) { <Selo Tom="aviso" Dica="A ficha tem convênio, mas este horário não gera guia — a cobrança é no caixa">Particular</Selo> }
                         @if (c.SeloDaInfertilidade is { } seloInfertilidade) { <Selo Tom="info" Dica="@c.DicaDaInfertilidade">@seloInfertilidade</Selo> }
-                        @if (c.SeloDaConsulta is { } seloConsulta) { <Selo Tom="@(c.ConsultaVencida ? "perigo" : "aviso")" Dica="@c.AvisoDaConsulta">@seloConsulta</Selo> }
+                        @if (seloDaConsulta is { } seloConsulta) { <Selo Tom="@(c.ConsultaVencida ? "perigo" : "aviso")" Dica="@c.AvisoDaConsulta">@seloConsulta</Selo> }
                         @if (c.VeioDaListaEspera) { <Selo Tom="sucesso">Da lista de espera</Selo> }
                         @if (c.EhRetornoDoSegundoCodigo) { <Selo Tom="info" Dica="Legado: guia não é atendimento — pode apagar">Retorno do 2º código</Selo> }
                         @if (c.ForaDoDia) { <Selo Tom="perigo">@c.StatusRotulo</Selo> }
@@ -135,6 +146,13 @@ else if (_modo == Modo.Espera && _cartao is { } e)
 
     /// <summary>O horário VAGOU (falta, cancelamento, "quem chamar?"): a grade aponta a lista de espera para ele.</summary>
     [Parameter] public EventCallback<(DateTime Horario, int? ProfissionalId)> AoVagou { get; set; }
+
+    /// <summary>O aviso de VENCIDO deste horário, lido pela grade (dez/2026) — o formulário diz POR QUE o cartão está
+    /// em neon. Nulo = sem aviso (ou quem abriu não leu os vencidos).</summary>
+    [Parameter] public AvisoDeVencido? Vencido { get; set; }
+
+    /// <summary>O prazo da guia vencida com que a grade leu o aviso (a frase diz "o prazo é de N").</summary>
+    [Parameter] public int PrazoGuiaDias { get; set; } = AvisosDeVencido.DiasGuiaVencidaPadrao;
 
     private Modo _modo = Modo.Detalhe;
     private CartaoDaGrade? _cartao;

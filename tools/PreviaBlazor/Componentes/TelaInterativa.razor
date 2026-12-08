@@ -1,15 +1,31 @@
+@implements IDisposable
+@inject PreviaBlazor.TrocaDeTelaDaPrevia Troca
 @if (Tipo is null)
 {
-    <p style="padding:24px">Tela "@Nome" não existe.</p>
+    <p style="padding:24px">Tela "@Atual" não existe.</p>
 }
 else
 {
-    <Raiz Tela="Tipo" />
+    <Raiz @key="Tipo" Tela="Tipo" />
 }
 
 @code {
     [Parameter] public string Nome { get; set; } = string.Empty;
 
+    /// <summary>A tela mostrada: a da URL, até um atalho trocar por outra (TrocaDeTelaDaPrevia).</summary>
+    private string? _trocada;
+    private string Atual => _trocada ?? Nome;
+
     private Type? Tipo => typeof(Clinica.Ui.Blazor.Hospedagem.IHostDaTela).Assembly
-        .GetType("Clinica.Ui.Blazor.Telas." + Nome);
+        .GetType("Clinica.Ui.Blazor.Telas." + Atual);
+
+    protected override void OnInitialized() => Troca.Pediu += Trocar;
+
+    private void Trocar(string nome)
+    {
+        _trocada = nome;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Troca.Pediu -= Trocar;
 }

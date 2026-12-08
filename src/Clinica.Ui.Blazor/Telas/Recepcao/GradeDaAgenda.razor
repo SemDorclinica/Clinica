@@ -338,7 +338,8 @@
 }
 @if (_horarioAberto is { } horario)
 {
-    <HorarioDaAgendaForm AgendamentoId="horario" AoFechar="() => _horarioAberto = null" AoMudou="() => CarregarAsync()" AoVagou="ApontarEspera" />
+    <HorarioDaAgendaForm AgendamentoId="horario" AoFechar="() => _horarioAberto = null" AoMudou="() => CarregarAsync()" AoVagou="ApontarEspera"
+                         Vencido="@_leitura?.Vencidos.Do(horario)" PrazoGuiaDias="@(_leitura?.Vencidos.PrazoGuiaDias ?? AvisosDeVencido.DiasGuiaVencidaPadrao)" />
 }
 @if (_marcando is { } marc)
 {

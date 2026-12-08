@@ -63,10 +63,16 @@ public sealed record VencidosDosHorarios(
     /// <summary>Pacientes (não horários) com guia vencida — a guia é do paciente, não do horário.</summary>
     public int PacientesComGuiaVencida => PorHorario.Values.Where(a => a.GuiaVencida).Select(a => a.PacienteId).Distinct().Count();
 
-    /// <summary>Horários cuja consulta do convênio já venceu (a sessão não fatura sem renovar).</summary>
-    public int ConsultasVencidas => PorHorario.Values.Count(a => a.ConsultaVencida);
+    /// <summary>Pacientes cuja consulta do convênio já venceu (a sessão não fatura sem renovar) — como a guia, a
+    /// consulta é do paciente: dois horários dele contam uma.</summary>
+    public int ConsultasVencidas => PorHorario.Values.Where(a => a.ConsultaVencida).Select(a => a.PacienteId).Distinct().Count();
 
-    /// <summary>Horários com a consulta vencendo dentro da janela de alerta.</summary>
+    /// <summary>Pacientes com a consulta vencendo dentro da janela de alerta — TODOS, também quem já tem guia
+    /// vencida (a frase do resumo conta consultas; a tela mostra o selo "vence em" nos dois casos).</summary>
+    public int ConsultasVencemEmBreve => PorHorario.Values.Where(a => a.ConsultaVenceEmBreve).Select(a => a.PacienteId).Distinct().Count();
+
+    /// <summary>Horários com a consulta vencendo e NENHUM vencido — o número do chip "Vencem em breve" (o horário
+    /// que também tem vencido já conta no chip "Vencidos"; somados, os dois chips dão a lista do "Mostrar só eles").</summary>
     public int VencemEmBreve => PorHorario.Values.Count(a => a.ConsultaVenceEmBreve && !a.Vencido);
 
     /// <summary>Horários com ALGUM vencido (guia ou consulta) — o número do chip "Vencidos".</summary>
@@ -208,8 +214,8 @@ public static class AvisosDeVencido
             partes.Add(v.PacientesComGuiaVencida == 1 ? "1 paciente com guia vencida" : $"{v.PacientesComGuiaVencida} pacientes com guia vencida");
         if (v.ConsultasVencidas > 0)
             partes.Add(v.ConsultasVencidas == 1 ? "1 consulta vencida" : $"{v.ConsultasVencidas} consultas vencidas");
-        if (v.VencemEmBreve > 0)
-            partes.Add(v.VencemEmBreve == 1 ? "1 consulta vence em breve" : $"{v.VencemEmBreve} consultas vencem em breve");
+        if (v.ConsultasVencemEmBreve > 0)
+            partes.Add(v.ConsultasVencemEmBreve == 1 ? "1 consulta vence em breve" : $"{v.ConsultasVencemEmBreve} consultas vencem em breve");
         var cabeca = v.HorariosVencidos switch
         {
             0 => $"Nada vencido {quando}",

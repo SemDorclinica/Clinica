@@ -177,6 +177,27 @@ public class AvisosDeVencidoTests : IDisposable
         AvisosDeVencido.FraseDoResumo(VencidosDosHorarios.Nenhum, "hoje").Should().BeNull();
     }
 
+    [Fact]
+    public void Frase_conta_a_consulta_que_vence_tambem_de_quem_ja_tem_guia_vencida()
+    {
+        // Achado da bateria de uso (dez/2026): a tela mostrava 3 "Consulta vence em…" e a frase dizia 2, porque
+        // contava só os horários SEM outro vencido (o número do chip, não o das consultas).
+        var consultas = new Dictionary<int, StatusConsultaPaciente>
+        {
+            [1] = Consulta(7, vencida: false, diasParaVencer: 2, vencimento: Hoje.AddDays(2)),
+            [2] = Consulta(8, vencida: false, diasParaVencer: 3, vencimento: Hoje.AddDays(3)),
+            [3] = Consulta(8, vencida: false, diasParaVencer: 3, vencimento: Hoje.AddDays(3))   // o mesmo paciente, 2º horário
+        };
+        var v = AvisosDeVencido.Montar(
+            [Horario(1, 7, Hoje), Horario(2, 8, Hoje), Horario(3, 8, Hoje)], [Guia(7, Hoje.AddDays(-20))], consultas, 10, Hoje);
+
+        v.VencemEmBreve.Should().Be(2);            // o chip: horários 2 e 3 (o 1 já conta em "Vencidos")
+        v.HorariosVencidos.Should().Be(1);
+        v.ConsultasVencemEmBreve.Should().Be(2);   // a frase: pacientes 7 e 8
+        AvisosDeVencido.FraseDoResumo(v, "hoje")
+            .Should().Be("1 horário com vencido hoje — 1 paciente com guia vencida · 2 consultas vencem em breve");
+    }
+
     [Theory]
     [InlineData("10", 10)]
     [InlineData(" 1 ", 1)]
