@@ -1644,6 +1644,24 @@
         _destaque = null;
         if (_modalidade is not { } modalidade || !TimeOnly.TryParse(_hora, out var hora)) return;
 
+        // A TRAVA nasce AQUI, antes do primeiro await (bateria leiga HML, dez/2026): o duplo clique em
+        // "Marcar o casal" passava pela guarda enquanto a pergunta "Atendimento repetido?" estava aberta,
+        // e cada "Sim" marcava o casal outra vez (dois horários, dois comprovantes). Quem trava é só
+        // este método; os caminhos de baixo (marcar, casal, lançar) correm dentro dela. Depois do
+        // sucesso o _lancado continua de pé, então o clique que estava na fila é descartado.
+        _ocupado = true;
+        try
+        {
+            await GravarSobATravaAsync(paciente, modalidade, hora);
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+
+    private async Task GravarSobATravaAsync(Paciente paciente, EntradaModalidade modalidade, TimeOnly hora)
+    {
         // SEM CONVÊNIO NÃO SE LANÇA (parcela 92) — a condição vale onde o atendimento NASCE.
         // A sessão PARTICULAR por escolha passa: a falta de guia é a decisão registrada no horário.
         if (AtendimentoDoBalcaoNaTela.NasceAtendimento(Marcar, _guiaNaMarcacao) && paciente.ConvenioADefinir && !_particular)
@@ -1674,7 +1692,6 @@
         // A pergunta informada (parcela 65/70): pergunta, nunca recusa.
         if (!await ConfirmarSeJaLancadoAsync(paciente)) return;
 
-        _ocupado = true;
         int agendamentoId;
         try
         {
@@ -1718,14 +1735,12 @@
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — lançamento falhou", ex);
             Avisar($"Não foi possível lançar: {ex.Message} Nada foi gravado — corrija e tente de novo.", "erro");
-            _ocupado = false;
             return;
         }
 
         if (!_jaRealizado)
         {
             Avisar("Atendimento e guias registrados. A sessão continua aberta para o profissional atender e finalizar.", "sucesso");
-            _ocupado = false;
             return;
         }
 
@@ -1740,12 +1755,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — proposta de fechamento não pôde ser montada", ex);
             Avisar("Atendimento registrado e guia gerada. O passo de pacote/caixa não pôde abrir — dá para resolver pela Fila ou pelo Financeiro.", "atencao");
-            _ocupado = false;
             return;
-        }
-        finally
-        {
-            _ocupado = false;
         }
 
         // Pacote, insumo e caixa: a MESMA janela da Fila, e só quando há o que decidir.
@@ -1803,10 +1813,8 @@
             Avisar(AtendimentoDoBalcaoNaTela.RecusaSemProfissional, "erro");
             return;
         }
-        if (_ocupado) return;
         if (!await ConfirmarSeJaLancadoAsync(paciente)) return;
 
-        _ocupado = true;
         try
         {
             _codigos = [];
@@ -1855,10 +1863,6 @@
             Clinica.Application.Diagnostico.Registrar("Recepção — marcação falhou", ex);
             Avisar($"Não foi possível marcar: {ex.Message}", "erro");
         }
-        finally
-        {
-            _ocupado = false;
-        }
     }
 
     /// <summary>
@@ -1890,10 +1894,8 @@
                 return;
             }
         }
-        if (_ocupado) return;
         if (!await ConfirmarSeJaLancadoAsync(titular)) return;
 
-        _ocupado = true;
         try
         {
             _codigos = [];
@@ -1926,10 +1928,6 @@
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — casal não pôde ser gravado", ex);
             Avisar($"Não foi possível {(Marcar ? "marcar" : "lançar")} o casal: {ex.Message} Nada foi gravado — corrija e tente de novo.", "erro");
-        }
-        finally
-        {
-            _ocupado = false;
         }
     }
 
