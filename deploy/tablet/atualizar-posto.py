@@ -6,6 +6,7 @@ Produção exige relatórios HML do mesmo pacote, salvo dispensa explícita regi
 import hashlib, json, os, pathlib, pwd, re, shutil, stat, subprocess, sys, tarfile, time
 from regras_publicacao import (
     PAPEL_PONTE,
+    banco_do_ambiente,
     conferencia_papel_ponte,
     papel_ponte_para_deploy,
     faxina_depois_de_publicar,
@@ -31,7 +32,6 @@ assert ambiente in ('hml', 'producao') and re.fullmatch('[a-f0-9]{64}', sha)
 assert re.fullmatch('[a-zA-Z0-9._-]+', anterior)
 servico = 'clinica-posto-hml' if ambiente == 'hml' else 'clinica-tablet'
 role = servico
-database = 'clinica_posto_hml_20260916' if ambiente == 'hml' else 'clinica'
 base = pathlib.Path('/opt') / servico
 conf = pathlib.Path('/etc') / servico
 stage = pathlib.Path('/home/clinica-admin/tablet-stage')
@@ -40,6 +40,7 @@ assert pacote.is_relative_to(stage) and hashlib.sha256(pacote.read_bytes()).hexd
 assert (base / 'current').resolve() == base / 'releases' / anterior
 config = (conf / 'portal.env').read_bytes()
 config_publicacao = config
+database = banco_do_ambiente(ambiente, config.decode())  # hml: clinica_posto_hml_AAAAMMDD do portal.env
 assert f'Database={database};' in config.decode()
 assert f'/opt/{servico}/current/portal' in config.decode()
 backup = pathlib.Path('/var/backups') / f'{servico}-continuidade-{time.strftime("%Y%m%d-%H%M%S")}'

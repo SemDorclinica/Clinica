@@ -26,6 +26,30 @@ for _prefixo in PREFIXOS_CIFRADOS_DO_CONECTOR_TISS:
         raise ValueError("Prefixo de credencial do conector inválido.")
 
 
+# O BANCO de cada ambiente (dez/2026, semente fictícia da homologação): a produção é sempre
+# "clinica"; a homologação é um "clinica_posto_hml_AAAAMMDD", e o nome muda quando ela é RECRIADA
+# do zero (deploy/tablet/homologacao/instalar.py --banco). O atualizador lê o nome do portal.env do
+# próprio serviço e recusa qualquer outro formato — nunca aponta a homologação para a produção.
+PADRAO_BANCO_HML = r"clinica_posto_hml_[0-9]{8}"
+
+
+def banco_do_ambiente(ambiente: str, config: str) -> str:
+    """O banco que o portal.env do ambiente usa, conferido contra o formato permitido."""
+    if ambiente == "producao":
+        if "Database=clinica;" not in config:
+            raise ValueError("O portal.env da produção não aponta para o banco clinica.")
+        return "clinica"
+    if ambiente != "hml":
+        raise ValueError("Ambiente desconhecido.")
+    nomes = set(re.findall(r"Database=([^;\"\n]+);", config))
+    if len(nomes) != 1:
+        raise ValueError("O portal.env da homologação precisa de exatamente um Database=.")
+    nome = nomes.pop()
+    if not re.fullmatch(PADRAO_BANCO_HML, nome):
+        raise ValueError("O banco da homologação precisa se chamar clinica_posto_hml_AAAAMMDD.")
+    return nome
+
+
 def consulta_credenciais_cifradas() -> str:
     """Conta os valores cifrados que o portal não pode ter, sem nunca ler o valor."""
     excecoes = "".join(

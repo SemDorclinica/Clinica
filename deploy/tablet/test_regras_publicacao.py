@@ -8,6 +8,7 @@ from pathlib import Path
 
 from regras_publicacao import (
     LINHA_SENHA_PONTE,
+    banco_do_ambiente,
     papel_ponte_para_deploy,
     concessoes_papel_ponte,
     conferencia_papel_ponte,
@@ -195,6 +196,30 @@ class TravaDasCredenciaisCifradasTests(unittest.TestCase):
         atualizador = (Path(__file__).parent / "atualizar-posto.py").read_text(encoding="utf-8")
         self.assertIn("_verificar_sem_credenciais_cifradas(sql)", atualizador)
         self.assertNotIn("LIKE 'enc:%'", atualizador)
+
+
+class BancoDoAmbienteTests(unittest.TestCase):
+    """Dez/2026: a homologação recriada do zero ganha banco novo; a produção continua "clinica"."""
+
+    def test_producao_e_sempre_clinica(self):
+        self.assertEqual(banco_do_ambiente("producao", 'X="Host=/s;Database=clinica;Username=u"'), "clinica")
+        with self.assertRaises(ValueError):
+            banco_do_ambiente("producao", 'X="Host=/s;Database=clinica_posto_hml_20260916;"')
+
+    def test_homologacao_aceita_o_banco_antigo_e_o_recriado(self):
+        for nome in ("clinica_posto_hml_20260916", "clinica_posto_hml_20261208"):
+            self.assertEqual(banco_do_ambiente("hml", f'C="Host=/s;Database={nome};Username=u"'), nome)
+
+    def test_homologacao_nunca_aponta_para_a_producao(self):
+        for config in ('C="Database=clinica;"', 'C="Database=clinica_hml;"', 'C="sem banco"',
+                       'C="Database=clinica_posto_hml_20260916;"\nD="Database=clinica;"'):
+            with self.assertRaises(ValueError):
+                banco_do_ambiente("hml", config)
+
+    def test_o_atualizador_le_o_banco_pela_regra(self):
+        atualizador = (Path(__file__).parent / "atualizar-posto.py").read_text(encoding="utf-8")
+        self.assertIn("banco_do_ambiente(ambiente, config.decode())", atualizador)
+        self.assertNotIn("clinica_posto_hml_2026", atualizador)
 
 
 class FaxinaDepoisDePublicarTests(unittest.TestCase):

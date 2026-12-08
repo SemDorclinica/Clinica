@@ -148,13 +148,20 @@ Demonstração local: executar `npm ci` no clinica-site e depois
 
 ## Homologação isolada na VPS
 
-`deploy/tablet/homologacao/instalar.py PACOTE SHA256` verifica manifesto e instala
-somente em `/opt/clinica-posto-hml`, banco `clinica_posto_hml_20260916`, usuário
-`clinica-posto-hml`, socket `/run/clinica-posto-hml/portal.sock` e units próprias.
-O runtime não é dono do banco, não migra schema e não tem privilégios nas tabelas
-de produção. A ferramenta administrativa migra banco novo, importa somente
-acessos/profissionais clínicos ativos e dados do prestador e cria pacientes fictícios.
-A origem usa conexão somente leitura. Nenhum paciente da origem é consultado.
+`deploy/tablet/homologacao/instalar.py PACOTE SHA256 [BANCO]` verifica manifesto e instala
+somente em `/opt/clinica-posto-hml`, banco `clinica_posto_hml_AAAAMMDD` (o primeiro foi
+`clinica_posto_hml_20260916`), usuário `clinica-posto-hml`, socket
+`/run/clinica-posto-hml/portal.sock` e units próprias. O runtime não é dono do banco, não migra
+schema e não tem privilégios nas tabelas de produção.
+
+**Dez/2026 — só dados fictícios.** A ferramenta administrativa (`PrepararHomologacao semear`)
+migra o banco novo e cria uma equipe **fictícia** (`hml.medica`, profissional; `hml.recepcao`,
+recepção), um prestador fictício (código e CNPJ zerados) e o paciente "HOMOLOGAÇÃO — paciente
+fictício". Ela **não abre a produção**: até nov/2026 copiava os usuários e profissionais reais
+(nome, CPF, conselho e hash da senha), e a homologação ficava com a senha da produção. A senha dos
+usuários de teste vem de `CLINICA_HML_SENHA`, informada por quem roda o instalador. Sem credencial
+TISS no banco, não há como chamar operadora daqui. **Nunca restaure backup da produção na
+homologação.** Roteiro da troca em `docs/homologacao.md`.
 
 O código de cadastro do tablet fica apenas em `/etc/clinica-posto-hml/portal.env`
 (root 0600). Credenciais SafeID ficam no `safeid.env` ao lado, também root 0600.
