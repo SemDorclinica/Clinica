@@ -474,7 +474,9 @@ public static class AtendimentoDoBalcaoNaTela
         // dizer só a primeira escondia o profissional atrás do "classificar Rafael". A frase do clique é a da primeira.
         var todas = FaltasCurtas(marcar, precisaResponderForma, temModalidade, consultaSemEspecialidade,
             infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal);
-        return todas.Count <= 1 ? primeira : primeira with { Botao = "Falta: " + string.Join(" · ", todas) };
+        // Cada item com espaços que não quebram: a linha só vira entre os itens, nunca no meio de "quem atende" (QA do Design).
+        return todas.Count <= 1 ? primeira
+            : primeira with { Botao = "Falta: " + string.Join(" · ", todas.Select(i => i.Replace(' ', '\u00A0'))) };
     }
 
     /// <summary>As faltas na ordem da tela, em poucas palavras — o rótulo do botão do casal.</summary>

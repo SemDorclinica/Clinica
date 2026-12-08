@@ -102,8 +102,8 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         InfertilidadeNaTela.Selo("Ginecologia", particular: true).Should().Be("Classificado como Ginecologia");
         InfertilidadeNaTela.DicaDoSelo("Ginecologia", particular: true).Should().Contain("não há guia");
         // O cabeçalho do seletor: texto pronto, sem código vazando para a tela.
-        InfertilidadeNaTela.Cabecalho(true).Should().EndWith("· classificar como").And.NotContain("ToLower");
-        InfertilidadeNaTela.Cabecalho(false).Should().StartWith(InfertilidadeNaTela.Rotulo + " · ").And.NotContain("ToLower");
+        InfertilidadeNaTela.Cabecalho(true).Should().Be("Classificar como");
+        InfertilidadeNaTela.Cabecalho(false).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
     }
 
     [Fact]

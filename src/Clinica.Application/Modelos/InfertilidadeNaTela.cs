@@ -87,11 +87,11 @@ public static class InfertilidadeNaTela
     }
 
     /// <summary>
-    /// "Infertilidade ou suplementação · classificar como" (particular) ou "… · lançar na guia de" — o cabeçalho do
-    /// seletor. Mora aqui, com teste: no Razor, o ".ToLowerInvariant()" depois de @( ) saía como TEXTO na tela (bateria da Jade).
+    /// O rótulo do seletor, ACIMA dele como nos outros campos (QA do Design, dez/2026): "Classificar como" no particular,
+    /// "Lançar na guia de" pelo plano. A dica embaixo diz que é a infertilidade e que é controle interno. Mora aqui, com
+    /// teste: no Razor, o ".ToLowerInvariant()" depois de @( ) chegou a sair como TEXTO na tela (bateria da Jade).
     /// </summary>
-    public static string Cabecalho(bool particular)
-        => $"{Rotulo} · {(particular ? CasalNaTela.ClassificarComo : RotuloDaGuia).ToLowerInvariant()}";
+    public static string Cabecalho(bool particular) => particular ? CasalNaTela.ClassificarComo : RotuloDaGuia;
 
     public static string RecusaSemGuia
         => $"Infertilidade ou suplementação: escolha em qual guia o atendimento é lançado ({string.Join(", ", Opcoes.Select(o => o.Nome))}).";

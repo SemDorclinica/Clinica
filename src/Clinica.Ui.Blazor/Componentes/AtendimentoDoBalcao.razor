@@ -1888,7 +1888,7 @@
 
             // Os dois lançamentos repetem o mesmo aviso ("atendimento particular…"): um só, dizendo a quem vale.
             _avisos = CasalNaTela.AvisosDoCasal(resultado.Avisos, titular.Nome, parceiro.Nome, TitularParticular, ParceiroParticular).ToList();
-            _tituloResultado = (Marcar ? "Casal marcado" : "Casal lançado") + $" · {CasalNaTela.Pacientes(titular.Nome, parceiro.Nome)}";
+            _tituloResultado = (Marcar ? "Casal marcado" : "Casal lançado") + $" · {CasalNaTela.NomesCurtos(titular.Nome, parceiro.Nome)}";
             _lancado = true;
             // Como no individual: o desfecho é sucesso; os avisos ficam na lista do resultado.
             Avisar(CasalNaTela.Desfecho(Marcar, dataHora, titular.Nome, parceiro.Nome), "sucesso");

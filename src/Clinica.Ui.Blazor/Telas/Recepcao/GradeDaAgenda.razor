@@ -250,7 +250,8 @@
                                                 {
                                                     var selosVencido = GradeDaAgendaNaTela.SelosDeVencido(_leitura, c.AgendamentoId);
                                                     var dicaDoCartao = GradeDaAgendaNaTela.DicaDoCartao(selosVencido, c.Contexto);
-                                                    var rotuloDoCartao = GradeDaAgendaNaTela.RotuloDoCartao(c.Paciente, selosVencido);
+                                                    var rotuloDoCartao = GradeDaAgendaNaTela.RotuloDoCartao(c.Paciente, selosVencido)
+                                                        + (c.SeloDoCasal is { } casalNoRotulo ? $" · {casalNoRotulo}" : null); // a marca •• é só visual: o leitor de tela ouve o casal aqui
                                                     <div class="rg-bloco" style="@Posicao(b)" @key="c.AgendamentoId">
                                                         @* VENCIDO (dez/2026): o cartão INTEIRO em neon — é o que se vê no cartão
                                                            compacto de 30 min, sem depender do mouse. A frase vai na dica. *@

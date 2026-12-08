@@ -359,6 +359,9 @@ public class CasalTests : IDisposable
     {
         CasalNaTela.NomesCurtos("Cecília Moura Brandão", "Rafael Teles Brandão").Should().Be("Cecília e Rafael Brandão");
         CasalNaTela.NomesCurtos("Talita dos Santos Prado", "Marcos Prado Lima").Should().Be("Talita e Marcos");
+        // O sucesso usa a MESMA forma do resumo (QA do Design).
+        CasalNaTela.Desfecho(false, new DateTime(2026, 12, 8, 16, 30, 0), "Cecília Moura Brandão", "Rafael Teles Brandão")
+            .Should().StartWith("Casal lançado: Cecília e Rafael Brandão.");
         CasalNaTela.SubtituloDaJanela("15:00–15:40", "Marcos Prado Lima").Should().Be("15:00–15:40 · Com Marcos Prado Lima · mesmo horário");
         CasalNaTela.SubtituloDaJanela("15:00–15:40", null).Should().Be("15:00–15:40");
 
@@ -418,7 +421,7 @@ public class CasalTests : IDisposable
         // No casal o botão diz TODAS as faltas, na ordem da tela; a frase do clique é a da primeira.
         var duas = AtendimentoDoBalcaoNaTela.OQueFalta(false, false, true, false, false, true, semProfissional: true, false, false,
             casal: Casal(parceiroSemGuia: true))!;
-        duas.Botao.Should().Be("Falta: classificar Rafael · quem atende");
+        duas.Botao.Should().Be("Falta: classificar\u00A0Rafael · quem\u00A0atende", "cada item não quebra no meio");
         duas.Onde.Should().Be(OndeFalta.Casal);
         // Fora do casal continua a primeira só (MarcarHorarioOQueFaltaTests).
         AtendimentoDoBalcaoNaTela.OQueFalta(false, false, true, false, false, false, true, false, false)!.Botao

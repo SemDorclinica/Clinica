@@ -168,8 +168,8 @@ public static class CasalNaTela
     /// <summary>O desfecho depois de gravar.</summary>
     public static string Desfecho(bool marcar, DateTime quando, string titular, string parceiro)
         => marcar
-            ? $"Casal marcado para {quando:dd/MM/yyyy 'às' HH:mm}: {CasalNaAgenda.Rotulo(titular, parceiro)}, os dois no mesmo horário."
-            : $"Casal lançado: {CasalNaAgenda.Rotulo(titular, parceiro)}. A sessão continua aberta para o profissional atender e finalizar.";
+            ? $"Casal marcado para {quando:dd/MM/yyyy 'às' HH:mm}: {NomesCurtos(titular, parceiro)}, os dois no mesmo horário."
+            : $"Casal lançado: {NomesCurtos(titular, parceiro)}. A sessão continua aberta para o profissional atender e finalizar.";
 
     // ==================== a janela do horário ====================
 

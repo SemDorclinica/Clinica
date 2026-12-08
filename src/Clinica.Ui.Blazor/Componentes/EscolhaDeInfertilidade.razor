@@ -11,19 +11,19 @@
 @namespace Clinica.Ui.Blazor.Componentes
 @using Clinica.Application.Modelos
 
-<div class="infertilidade">
-    <label class="infertilidade-guia">
-        <span>@InfertilidadeNaTela.Cabecalho(Particular)</span>
+@* O rótulo ACIMA e o seletor na largura de uma coluna da grade de campos, como "Profissional" (QA do Design, dez/2026):
+   ao lado do seletor, o rótulo quebrava em três linhas. *@
+<div class="campos infertilidade">
+    <Campo Rotulo="@InfertilidadeNaTela.Cabecalho(Particular)" Dica="@(Particular ? CasalNaTela.DicaDoParticular : InfertilidadeNaTela.Dica)">
         <select class="campo" value="@(Guia ?? string.Empty)" disabled="@Desabilitado"
                 @onchange="e => GuiaChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
-            <option value="">Escolha a guia</option>
+            <option value="">@(Particular ? "Escolha" : "Escolha a guia")</option>
             @foreach (var o in InfertilidadeNaTela.Opcoes)
             {
                 <option value="@o.Codigo">@o.Nome</option>
             }
         </select>
-    </label>
-    <span class="campo-dica">@(Particular ? CasalNaTela.DicaDoParticular : InfertilidadeNaTela.Dica)</span>
+    </Campo>
 </div>
 
 @code {
