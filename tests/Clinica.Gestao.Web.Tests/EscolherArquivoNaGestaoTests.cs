@@ -52,6 +52,26 @@ public sealed class EscolherArquivoNaGestaoTests
     }
 
     [Fact]
+    public void A_entrada_de_arquivo_fica_presa_a_pagina_enquanto_a_pessoa_escolhe()
+    {
+        // Reteste dez/2026: com o prazo já em 20 min, o .ofx escolhido depois de 70 s continuava ignorado. A entrada
+        // nascia SOLTA (fora da página) e a coleta de lixo do navegador a levava antes do 'change'; forçar a coleta
+        // aos 3 s reproduzia o mesmo sumiço. O navegador não roda aqui, então a rede lê o próprio JS.
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz is not null && !File.Exists(Path.Combine(raiz.FullName, "Clinica.sln"))) raiz = raiz.Parent;
+        var js = File.ReadAllText(Path.Combine(raiz!.FullName, "src", "Clinica.Gestao.Web", "wwwroot", "gestao-web.js"));
+        var inicio = js.IndexOf("escolher(aceitar, teto)", StringComparison.Ordinal);
+        Assert.True(inicio >= 0);
+        var escolher = js[inicio..js.IndexOf("async copiar(", inicio, StringComparison.Ordinal)];
+
+        Assert.Contains("entrada.hidden = true", escolher);
+        Assert.Contains("document.body.append(entrada)", escolher); // presa à página: a coleta não a leva
+        Assert.Contains("entrada.remove()", escolher);              // e sai quando a pessoa responde (ou desiste)
+        Assert.True(escolher.IndexOf("document.body.append(entrada)", StringComparison.Ordinal)
+                    < escolher.IndexOf("entrada.click()", StringComparison.Ordinal)); // antes de abrir o seletor
+    }
+
+    [Fact]
     public async Task Escolha_que_passa_do_prazo_diz_o_que_fazer_em_vez_de_A_task_was_canceled()
     {
         var notificacoes = new Notificacoes();
