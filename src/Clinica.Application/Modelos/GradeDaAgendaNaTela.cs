@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -97,8 +98,17 @@ public sealed record CartaoDaGrade
 
     /// <summary>A guia interna do atendimento de infertilidade (nov/2026); nulo quando não é.</summary>
     public string? InfertilidadeGuiaDe { get; init; }
-    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe);
-    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe);
+    /// <summary>A sessão é particular: o selo diz "Classificado", porque não há guia.</summary>
+    public bool InfertilidadeParticular { get; init; }
+    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe, InfertilidadeParticular);
+    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe, InfertilidadeParticular);
+    /// <summary>"Casal com Rafael" (dez/2026, fatia 1b); nulo fora de casal.</summary>
+    public string? SeloDoCasal { get; init; }
+    public string? DicaDoCasal { get; init; }
+    /// <summary>O horário é de um casal (para a janela oferecer "Desfazer o casal").</summary>
+    public bool EhCasal { get; init; }
+    /// <summary>Este horário é o do parceiro (o pagamento do casal fica no da titular).</summary>
+    public bool EhParceiroDoCasal { get; init; }
     public required bool EhRetornoDoSegundoCodigo { get; init; }
     public required bool VeioDaListaEspera { get; init; }
     public string? Observacoes { get; init; }
@@ -366,10 +376,16 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>O cartão de um horário — a MESMA montagem da grade e da janela do horário.</summary>
     public static CartaoDaGrade Cartao(Agendamento a, IReadOnlyDictionary<int, RespostaDeConfirmacao> confirmacoes,
-        int? profissionalDaColuna = null, IReadOnlyDictionary<int, StatusConsultaPaciente>? consultas = null) => new()
+        int? profissionalDaColuna = null, IReadOnlyDictionary<int, StatusConsultaPaciente>? consultas = null,
+        IEnumerable<Agendamento>? lidos = null) => new()
     {
+        SeloDoCasal = CasalNaAgenda.Selo(a, lidos),
+        DicaDoCasal = CasalNaAgenda.DicaDoSelo(a, lidos),
+        EhCasal = CasalNaAgenda.EhCasal(a),
+        EhParceiroDoCasal = CasalNaAgenda.EhParceiro(a),
         ConsultaARenovar = consultas is not null && consultas.TryGetValue(a.Id, out var consulta) ? consulta : null,
         InfertilidadeGuiaDe = a.InfertilidadeGuiaDe,
+        InfertilidadeParticular = ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular),
         AgendamentoId = a.Id,
         PacienteId = a.PacienteId,
         ProfissionalId = profissionalDaColuna ?? a.ProfissionalId,
@@ -531,7 +547,7 @@ public static class GradeDaAgendaNaTela
             Nome = nome,
             Data = data,
             Resumo = $"{lista.Count(a => a.OcupaAgenda)} horário(s)",
-            Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas)).ToList()
+            Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas, lista)).ToList()
         };
     }
 

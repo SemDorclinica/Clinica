@@ -5132,6 +5132,29 @@ nulo é "não é infertilidade" e gravaria sem guia. Campo novo na especialidade
 `ConfiguracoesFaturamentoNaTela.Copia` E em `ClinicaRepositorio.SalvarEspecialidadeAsync` — a
 criação funciona sem eles, é a edição que apaga.
 
+- **O ATENDIMENTO DE CASAL: dois horários, uma entrada, na titular** (dez/2026, desenho do casal v2.3,
+fatia 1): o marido tem ficha própria e é atendido no mesmo horário da esposa. São dois `Agendamento`
+com o mesmo `CasalId` (o formato do `SerieId`); `CasalTitular` diz quem paga (quem foi marcado
+primeiro). Regras puras em `CasalNaAgenda`; os atos (marcar, lançar, acrescentar, juntar, desfazer) em
+`CasalService`, numa transação, com um evento de trilha por ficha. O par não conflita com ele mesmo
+(`ConflitosAsync(casalId)`); chegada, cancelar, falta, remarcar e a série valem para OS DOIS. A entrada
+única nasce na titular pelo lançamento de sempre (`ReceitaDoParticularService`): cada um paga a metade
+do preço de TABELA na sua cobrança (700 + 700 → 700; misto 0 + 700 → 350), e o atendimento do parceiro
+aponta para o dela (`CasalTitularAtendimentoId`) — é isso que o tira do "particular sem receita" dos
+seis leitores. A entrada do casal não vira o "combinado" do `UltimoRecebimentoDoPacienteAsync`. Repasse
+por valor fixo e minutos ocupados contam o casal uma vez. ⚠️ **Travas provisórias até a fatia 2**:
+trocar a forma de um só, estornar um só e pagar ao marcar no parceiro são recusados com a frase de
+`CasalNaAgenda`; a saída é desfazer o casal. Testes: `CasalTests`.
+  As TELAS (fatia 1b): "Quem vem: Individual | Casal" é UM componente (`EscolhaDoCasal`) para o Marcar, o
+Lançar e o formulário do horário novo; aparece só quando o tipo aceita casal e nasce um horário NOVO (no
+Lançar sobre o horário do dia, não — esse já foi marcado). Textos, total e "Ao marcar / Ao lançar" moram em
+`CasalNaTela`: no Marcar a entrada nasce no Finalizar; no Lançar, agora (é o `ReceitaDoParticularService`
+no lançamento); com a titular pelo plano, a metade do parceiro sai em nome DELE até a fatia 4. O selo
+"Casal com …" (agenda do dia, Grade, janela do horário) e o nome do comprovante leem o par entre os
+horários já lidos (`CasalNaAgenda.Selo` / `NomesDoComprovante`), sem consulta nova por linha. Acrescentar,
+juntar e desfazer ficam na janela do horário. No particular, a guia interna continua (é classificação do
+relatório e do repasse), com o rótulo "Classificar como".
+
 - **O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO** (dez/2026, caso real): o perfil Gerente
 sozinho decidia o finalizar da tela do paciente — rótulo "Concluir sessão", a pergunta de gerente e,
 pior, NÃO gravar a folha. O médico que é também o gerente escrevia a evolução, finalizava, e ela só

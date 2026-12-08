@@ -20,7 +20,7 @@
 
 @if (_modo == Modo.Detalhe)
 {
-    <Modal Titulo="@(_cartao?.Paciente ?? "Horário")" Subtitulo="@_cartao?.Faixa" Largura="medio" AoFechar="AoFechar">
+    <Modal Titulo="@(_cartao?.Paciente ?? "Horário")" Subtitulo="@CasalNaTela.SubtituloDaJanela(_cartao?.Faixa, _parDoCasal)" Largura="medio" AoFechar="AoFechar">
         <ChildContent>
             @if (_falha is not null)
             {
@@ -45,11 +45,12 @@
                     </div>
                     @foreach (var v in vencidos) { <p class="gh-contexto">@v.Dica</p> }
                 }
-                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || seloDaConsulta is not null || c.VeioDaListaEspera || c.EhRetornoDoSegundoCodigo || c.ForaDoDia)
+                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || c.SeloDoCasal is not null || seloDaConsulta is not null || c.VeioDaListaEspera || c.EhRetornoDoSegundoCodigo || c.ForaDoDia)
                 {
                     <div class="gh-selos">
                         @if (c.EhEncaixe) { <Selo Tom="aviso">Encaixe</Selo> }
                         @if (c.ParticularApesarDoConvenio) { <Selo Tom="aviso" Dica="A ficha tem convênio, mas este horário não gera guia — a cobrança é no caixa">Particular</Selo> }
+                        @if (c.SeloDoCasal is { } seloCasal) { <Selo Tom="info" Dica="@c.DicaDoCasal">@seloCasal</Selo> }
                         @if (c.SeloDaInfertilidade is { } seloInfertilidade) { <Selo Tom="info" Dica="@c.DicaDaInfertilidade">@seloInfertilidade</Selo> }
                         @if (seloDaConsulta is { } seloConsulta) { <Selo Tom="@(c.ConsultaVencida ? "perigo" : "aviso")" Dica="@c.AvisoDaConsulta">@seloConsulta</Selo> }
                         @if (c.VeioDaListaEspera) { <Selo Tom="sucesso">Da lista de espera</Selo> }
@@ -62,6 +63,12 @@
                     @if (c.TemObservacoes) { <dt>Observações</dt><dd>@c.Observacoes</dd> }
                     <dt>Lançamento</dt><dd>@c.Lancamento</dd>
                 </dl>
+
+                @* O CASAL (dez/2026, fatia 1b): o par anda junto; acrescentar, juntar e desfazer moram aqui. *@
+                @if (c.EhCasal)
+                {
+                    <p class="secundario gh-texto">@CasalNaTela.AvisoNaJanela</p>
+                }
 
                 <h3 class="gh-rotulo">O que fazer com este horário</h3>
                 @if (c.EmAberto)
@@ -110,6 +117,22 @@
                         </button>
                     }
                 }
+                @if (c.EhCasal && !c.ForaDoDia)
+                {
+                    <div class="gh-acoes">
+                        <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="DesfazerCasalAsync"
+                                title="@(PodeEditar ? "Os dois continuam marcados, cada um no seu horário" : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloDesfazer</button>
+                    </div>
+                }
+                else if (_aceitaCasal && !c.EhCasal && !c.ForaDoDia)
+                {
+                    <div class="gh-acoes">
+                        <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="AbrirAcrescentar"
+                                title="@(PodeEditar ? CasalNaTela.DicaAcrescentar(c.Paciente) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloAcrescentar</button>
+                        <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="AbrirJuntarAsync"
+                                title="@(PodeEditar ? CasalNaTela.DicaJuntar(c.Paciente) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloJuntar</button>
+                    </div>
+                }
                 @if (c.EhSerie)
                 {
                     @* Aparece mesmo no horário já fechado: o que ele cancela são as sessões ainda
@@ -120,6 +143,57 @@
         </ChildContent>
         <Rodape>
             <button type="button" class="botao" @onclick="AoFechar">Fechar</button>
+        </Rodape>
+    </Modal>
+}
+else if (_modo == Modo.Acrescentar && _cartao is { } ac)
+{
+    <Modal Titulo="@CasalNaTela.RotuloAcrescentar" Subtitulo="@($"{ac.Paciente} · {ac.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
+        <ChildContent>
+            <p class="secundario gh-texto">@CasalNaTela.DicaAcrescentar(ac.Paciente)</p>
+            <Campo Rotulo="@CasalNaTela.RotuloParceiro" Obrigatorio="true">
+                <SeletorDePaciente Selecionado="_novoParceiro" SelecionadoChanged="EscolherNovoParceiro" Placeholder="@CasalNaTela.BuscarParceiro" />
+            </Campo>
+            @if (_novoParceiro is { } np)
+            {
+                <EscolhaDeFormaDeAtendimento Paciente="np" Particular="_novoParceiroParticular" ParticularChanged="@(v => _novoParceiroParticular = v)" />
+                <EscolhaDeInfertilidade Guia="@_novoParceiroGuia" GuiaChanged="@(g => _novoParceiroGuia = g)" Particular="CasalNaTela.ParceiroEhParticular(np, _novoParceiroParticular)" />
+            }
+            <Aviso Tom="erro" Texto="@_mensagemCasal" />
+        </ChildContent>
+        <Rodape>
+            <button type="button" class="botao" @onclick="VoltarAoDetalhe">Voltar</button>
+            <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado || _novoParceiro is null)" @onclick="AcrescentarAsync">@CasalNaTela.RotuloAcrescentar</button>
+        </Rodape>
+    </Modal>
+}
+else if (_modo == Modo.Juntar && _cartao is { } jc)
+{
+    <Modal Titulo="@CasalNaTela.RotuloJuntar" Subtitulo="@($"{jc.Paciente} · {jc.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
+        <ChildContent>
+            <p class="secundario gh-texto">@CasalNaTela.DicaJuntar(jc.Paciente)</p>
+            @if (_candidatos.Count == 0)
+            {
+                <EstadoVazio Titulo="@CasalNaTela.JuntarVazio" />
+            }
+            else
+            {
+                <Campo Rotulo="Horário do parceiro(a)" Obrigatorio="true">
+                    <select class="campo" value="@(_juntarCom?.ToString() ?? string.Empty)"
+                            @onchange="e => _juntarCom = int.TryParse(e.Value?.ToString(), out var id) ? id : null">
+                        <option value="">Escolha…</option>
+                        @foreach (var o in _candidatos)
+                        {
+                            <option value="@o.Id">@CasalNaTela.OpcaoDeJuntar(o)</option>
+                        }
+                    </select>
+                </Campo>
+            }
+            <Aviso Tom="erro" Texto="@_mensagemCasal" />
+        </ChildContent>
+        <Rodape>
+            <button type="button" class="botao" @onclick="VoltarAoDetalhe">Voltar</button>
+            <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado || _juntarCom is null)" @onclick="JuntarAsync">@CasalNaTela.RotuloJuntar</button>
         </Rodape>
     </Modal>
 }
@@ -134,7 +208,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
 }
 
 @code {
-    private enum Modo { Detalhe, Remarcar, Espera }
+    private enum Modo { Detalhe, Remarcar, Espera, Acrescentar, Juntar }
 
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
 
@@ -155,6 +229,107 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     [Parameter] public int PrazoGuiaDias { get; set; } = AvisosDeVencido.DiasGuiaVencidaPadrao;
 
     private Modo _modo = Modo.Detalhe;
+
+    // ---- O casal (dez/2026, fatia 1b) ----
+    private bool _aceitaCasal;
+    private string? _parDoCasal;
+    private Paciente? _novoParceiro;
+    private bool _novoParceiroParticular;
+    private string? _novoParceiroGuia = string.Empty;
+    private List<Agendamento> _candidatos = [];
+    private int? _juntarCom;
+    private string? _mensagemCasal;
+
+    private void VoltarAoDetalhe()
+    {
+        _modo = Modo.Detalhe;
+        _mensagemCasal = null;
+    }
+
+    private void AbrirAcrescentar()
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        _novoParceiro = null;
+        _novoParceiroGuia = string.Empty;
+        _mensagemCasal = null;
+        _modo = Modo.Acrescentar;
+    }
+
+    private void EscolherNovoParceiro(Paciente? p)
+    {
+        _mensagemCasal = null;
+        if (p is not null && p.Id == _cartao?.PacienteId) { _mensagemCasal = CasalNaAgenda.RecusaMesmaFicha; return; }
+        _novoParceiro = p;
+        _novoParceiroParticular = p is not null && CasalNaTela.FormaInicialDoParceiro(p, _cartao?.ParticularApesarDoConvenio == true);
+    }
+
+    private Task AcrescentarAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        if (_novoParceiro is not { } parceiro) { _mensagemCasal = CasalNaAgenda.RecusaSemParceiro; return; }
+        if (string.IsNullOrEmpty(_novoParceiroGuia)) { _mensagemCasal = InfertilidadeNaTela.RecusaSemGuia; return; }
+        var c = _cartao!;
+        ResultadoDoCasal resultado;
+        try
+        {
+            using var escopo = Escopo();
+            resultado = await escopo.ServiceProvider.GetRequiredService<CasalService>().AcrescentarParceiroAsync(c.AgendamentoId,
+                new ParceiroDoCasal(parceiro.Id, CasalNaTela.ParceiroEhParticular(parceiro, _novoParceiroParticular), _novoParceiroGuia), Operador);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _mensagemCasal = ex.Message;
+            return;
+        }
+        if (resultado.Avisos.Count > 0) await Dialogos.AvisoAsync($"Casal — {c.Paciente}", string.Join("\n\n", resultado.Avisos));
+        Notificacoes.Sucesso($"Casal formado: {CasalNaTela.Pacientes(c.Paciente, parceiro.Nome)}.");
+        await FecharMudandoAsync();
+    }, "acrescentar parceiro(a) ao horário");
+
+    private Task AbrirJuntarAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        using (var escopo = Escopo())
+            _candidatos = (await escopo.ServiceProvider.GetRequiredService<CasalService>().CandidatosParaJuntarAsync(_cartao!.AgendamentoId)).ToList();
+        _juntarCom = _candidatos.Count == 1 ? _candidatos[0].Id : null;
+        _mensagemCasal = null;
+        _modo = Modo.Juntar;
+    }, "horários para juntar ao casal");
+
+    private Task JuntarAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        if (_juntarCom is not { } outro) return;
+        var c = _cartao!;
+        ResultadoDoCasal resultado;
+        try
+        {
+            using var escopo = Escopo();
+            resultado = await escopo.ServiceProvider.GetRequiredService<CasalService>().JuntarAsync(c.AgendamentoId, outro, Operador);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _mensagemCasal = ex.Message;
+            return;
+        }
+        if (resultado.Avisos.Count > 0) await Dialogos.AvisoAsync($"Casal — {c.Paciente}", string.Join("\n\n", resultado.Avisos));
+        Notificacoes.Sucesso($"Casal formado: {CasalNaTela.Pacientes(resultado.Titular.Paciente?.Nome ?? c.Paciente, resultado.Parceiro.Paciente?.Nome)}.");
+        await FecharMudandoAsync();
+    }, "juntar ao casal");
+
+    private Task DesfazerCasalAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        var c = _cartao!;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloDesfazer, CasalNaTela.PerguntaDesfazer(c.Paciente, _parDoCasal ?? ""),
+                perigoso: false, confirmar: CasalNaTela.RotuloDesfazer)) return;
+        IReadOnlyList<string> avisos;
+        using (var escopo = Escopo())
+            avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().DesfazerAsync(c.AgendamentoId, Operador);
+        if (avisos.Count > 0) await Dialogos.AvisoAsync($"Casal desfeito — {c.Paciente}", string.Join("\n\n", avisos));
+        Notificacoes.Info("Casal desfeito: cada um continua no seu horário.");
+        await FecharMudandoAsync();
+    }, "desfazer o casal");
     private CartaoDaGrade? _cartao;
     private string? _falha;
     private bool _ocupado;
@@ -209,7 +384,20 @@ else if (_modo == Modo.Espera && _cartao is { } e)
                 Clinica.Application.Diagnostico.Registrar("Blazor — janela do horário: consulta a renovar não pôde ser conferida", ex);
             }
             if (Descartada) return;
-            _cartao = GradeDaAgendaNaTela.Cartao(a, new Dictionary<int, RespostaDeConfirmacao>(), consultas: consultas);
+            // O CASAL (fatia 1b): o par, para o selo "Casal com …". Falha só tira o nome do selo.
+            IReadOnlyList<Agendamento> doCasal = [];
+            try
+            {
+                doCasal = await escopo.ServiceProvider.GetRequiredService<CasalService>().DoCasalAsync(AgendamentoId);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — janela do horário: o par do casal não pôde ser lido", ex);
+            }
+            if (Descartada) return;
+            _aceitaCasal = CasalNaAgenda.AceitaCasal(a.ModalidadePrevista == ModalidadeAtendimento.Consulta, a.EspecialidadeConsultaCodigo);
+            _cartao = GradeDaAgendaNaTela.Cartao(a, new Dictionary<int, RespostaDeConfirmacao>(), consultas: consultas, lidos: doCasal);
+            _parDoCasal = CasalNaAgenda.OutroDoCasal(a, doCasal)?.Paciente?.Nome;
         }
         catch (Exception ex)
         {
@@ -372,7 +560,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         await VagouAsync(c);
         // Aviso de GUIA é ação ("guia JÁ BAIXADA no portal") — diálogo, nunca notificação de 4 s.
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", avisos));
-        Notificacoes.Info($"{c.Paciente} marcado como falta.");
+        Notificacoes.Info(c.EhCasal ? $"Falta marcada para o casal {CasalNaTela.Pacientes(c.Paciente, _parDoCasal)}." : $"{c.Paciente} marcado como falta.");
         await FecharMudandoAsync();
     }, "marcação de falta");
 
@@ -380,7 +568,8 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync("Cancelar horário", $"Cancelar o horário de {c.Paciente} ({c.Faixa})?",
+        if (!await Dialogos.ConfirmarAsync("Cancelar horário",
+                c.EhCasal ? CasalNaTela.PerguntaCancelar(c.Paciente, _parDoCasal ?? "", c.Faixa) : $"Cancelar o horário de {c.Paciente} ({c.Faixa})?",
                 perigoso: true, confirmar: "Cancelar o horário")) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())

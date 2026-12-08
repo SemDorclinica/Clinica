@@ -228,7 +228,7 @@ public sealed class AgendaService
         int? profissionalId = null, int? salaId = null, int? duracaoMinutos = null,
         bool encaixe = false, string? operador = null, TipoCodigo? primeiroCodigo = null,
         bool coletaPreventivo = false, bool particular = false, string? infertilidadeGuiaDe = null,
-        int? ignorarReservaId = null)
+        int? ignorarReservaId = null, string? casalId = null, bool? casalTitular = null)
     {
         // A guia INTERNA do atendimento de infertilidade (nov/2026): nulo = não é. Validada
         // antes de qualquer gravação — só classificação interna, não entra em regra de guia.
@@ -275,7 +275,7 @@ public sealed class AgendaService
                 + "de ninguém — nem no \"Meu dia\" de quem atende — e fica de fora do repasse.");
 
         // ignorarReservaId: o "Virar paciente" marca POR CIMA da própria reserva (nov/2026), nenhuma outra.
-        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId);
+        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId, casalId);
         await GarantirCoberturaDoConvenioAsync(pacienteId, dataHora, modalidade, modalidadeCodigo,
             especialidadeConsultaCodigo ?? especialidadeConsulta?.ToString(), particular, null, soIntervalo: false, ct);
         await GarantirSemTravaDeConsultaAsync(pacienteId, dataHora, modalidade, particular, null,
@@ -314,6 +314,9 @@ public sealed class AgendaService
             // por ele. Atravessa o horário para chegar ao motor, como o primeiro código.
             Particular = particular,
             InfertilidadeGuiaDe = infertilidadeGuiaDe,
+            // O CASAL (dez/2026, fatia 1): quem marca é o CasalService; aqui só se grava.
+            CasalId = casalId,
+            CasalTitular = casalId is null ? null : casalTitular,
             // Quem marcou, e quando. O operador chega da TELA (`SessaoUsuario.Atual`) —
             // este serviço não lê a sessão, pela mesma razão dos demais: é o chamador que
             // sabe quem está logado.
@@ -375,6 +378,50 @@ public sealed class AgendaService
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
 
+        // O CASAL (dez/2026, fatia 1): remarcar move OS DOIS juntos — mesma hora, mesmo
+        // profissional, mesma sala, mesmo CasalId —, numa transação só. Cada um preserva o que é
+        // seu (forma, tipo, guia interna). Mover um só é a fatia 2; trocar a forma de um, também.
+        var par = ag.CasalId is { } casal
+            ? (await _repo.AgendamentosDoCasalAsync(casal, ct))
+                .Where(a => a.Id != ag.Id && a.Status is not (StatusAgendamento.Realizado or StatusAgendamento.Substituido))
+                .ToList()
+            : [];
+        if (par.Count == 0)
+            return await RemarcarUmAsync(ag, dataHora, observacoes, modalidadeCodigo, especialidadeConsultaCodigo,
+                operador, ct, profissionalId, salaId, duracaoMinutos, manterRecursos, encaixe, avisosGuia,
+                coletaPreventivo, particular, infertilidadeGuiaDe);
+        if (particular is { } p && p != ag.Particular)
+            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
+
+        return await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            // Relidos DENTRO da unidade: se a estratégia repetir, o rastreamento foi limpo.
+            ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                ?? throw new InvalidOperationException("Agendamento não encontrado.");
+            par = (await _repo.AgendamentosDoCasalAsync(ag.CasalId!, ct))
+                .Where(a => a.Id != ag.Id && a.Status is not (StatusAgendamento.Realizado or StatusAgendamento.Substituido))
+                .ToList();
+            var movido = await RemarcarUmAsync(ag, dataHora, observacoes, modalidadeCodigo, especialidadeConsultaCodigo,
+                operador, ct, profissionalId, salaId, duracaoMinutos, manterRecursos, encaixe, avisosGuia,
+                coletaPreventivo, particular, infertilidadeGuiaDe);
+            foreach (var outro in par)
+                await RemarcarUmAsync(outro, movido.DataHora, outro.Observacoes, null, null, operador, ct,
+                    movido.ProfissionalId, movido.SalaId, movido.DuracaoMinutos, manterRecursos: false,
+                    encaixe: movido.Encaixe, avisosGuia: avisosGuia);
+            return movido;
+        }, ct);
+    }
+
+    private async Task<Agendamento> RemarcarUmAsync(
+        Agendamento ag, DateTime dataHora, string? observacoes,
+        string? modalidadeCodigo, string? especialidadeConsultaCodigo,
+        string? operador, CancellationToken ct,
+        int? profissionalId, int? salaId, int? duracaoMinutos,
+        bool manterRecursos, bool encaixe,
+        ICollection<string>? avisosGuia, bool? coletaPreventivo = null,
+        bool? particular = null, string? infertilidadeGuiaDe = null)
+    {
+
         // A guia interna da infertilidade (nov/2026): NULO preserva (o faturamento, o Empurrar e
         // a grade remarcam sem saber dela); vazio LIMPA; um código troca — validado aqui.
         var novaGuiaDeInfertilidade = infertilidadeGuiaDe is null
@@ -421,7 +468,7 @@ public sealed class AgendaService
         // Mudança de intervalo/recurso ou reativação precisa respeitar a trava vigente.
         if (dataHora != ag.DataHora || novoProfissional != ag.ProfissionalId || novaSala != ag.SalaId
             || novaDuracao != ag.DuracaoMinutos || !ag.OcupaAgenda)
-            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct);
+            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct, casalId: ag.CasalId);
 
         // A COBERTURA DO CONVÊNIO (nov/2026): o horário que já existia "fica como está" — só
         // confere por inteiro quando PASSA a ser outra coisa pelo plano (trocou modalidade ou
@@ -644,6 +691,10 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 "Este horário está fechado (cancelado, falta ou substituído). Reabra-o pela agenda "
                 + "(Remarcar) — a escolha entre convênio e particular está no próprio formulário.");
+        // O CASAL (dez/2026, fatia 1): trocar a forma de um só muda o que o casal paga, e o
+        // dinheiro já pode estar na titular. Até a fatia 2, só desfazendo o casal antes.
+        if (ag.CasalId is not null && ag.Particular != particular)
+            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
 
         if (ag.Particular == particular && (ag.Atendimento?.Particular ?? particular) == particular)
             return [];
@@ -727,7 +778,8 @@ public sealed class AgendaService
     public async Task<IReadOnlyList<ConflitoAgenda>> ConflitosAsync(
         DateTime dataHora, int? duracaoMinutos = null,
         int? profissionalId = null, int? salaId = null, int? pacienteId = null,
-        int? ignorarAgendamentoId = null, CancellationToken ct = default, int? ignorarReservaId = null)
+        int? ignorarAgendamentoId = null, CancellationToken ct = default, int? ignorarReservaId = null,
+        string? casalId = null)
     {
         // O profissional é lido UMA vez: dá a duração padrão dele e a jornada (set/2026).
         var profissional = profissionalId is { } pid ? await _repo.ObterProfissionalAsync(pid, ct) : null;
@@ -736,6 +788,9 @@ public sealed class AgendaService
 
         var doDia = (await _repo.AgendamentosQueSobrepoemAsync(dataHora, fim, ct))
             .Where(a => a.Id != ignorarAgendamentoId && a.OcupaAgenda && a.ColideCom(dataHora, fim))
+            // O casal (dez/2026): o par não conflita com ele mesmo — mesmo profissional, mesma
+            // sala, mesma hora é o próprio desenho. Qualquer outro paciente continua acusando.
+            .Where(a => casalId is null || a.CasalId != casalId)
             .ToList();
 
         var conflitos = new List<ConflitoAgenda>();
@@ -801,7 +856,7 @@ public sealed class AgendaService
     }
 
     private async Task GarantirHorarioPermitidoAsync(DateTime inicio, int? duracao, int? profissional,
-        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null)
+        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null, string? casalId = null)
     {
         if (profissional is null && sala is null) return;
         var prof = profissional is { } pid ? await _repo.ObterProfissionalAsync(pid, ct) : null;
@@ -810,7 +865,7 @@ public sealed class AgendaService
         if (await ReservaNoCaminhoAsync(inicio, fim, profissional, sala, ignorarReserva, ct) is { } reserva)
             throw new InvalidOperationException(DescricaoDaReserva(reserva));
         if (prof?.AgendaProtegida != true) return;
-        var impedimentos = (await ConflitosAsync(inicio, duracao, profissional, sala, paciente, ignorar, ct, ignorarReserva))
+        var impedimentos = (await ConflitosAsync(inicio, duracao, profissional, sala, paciente, ignorar, ct, ignorarReserva, casalId))
             .Where(c => c.ImpedeMarcar).Select(c => c.Descricao).Distinct().ToArray();
         if (impedimentos.Length > 0)
             throw new InvalidOperationException("Agenda protegida. Escolha outro horário. " + string.Join(" ", impedimentos));
@@ -963,7 +1018,11 @@ public sealed class AgendaService
     public async Task<int> CancelarSerieAsync(
         string serieId, string? operador = null, CancellationToken ct = default)
     {
-        var daSerie = await _repo.AgendamentosDaSerieAsync(serieId, ct);
+        var daSerie = (await _repo.AgendamentosDaSerieAsync(serieId, ct)).ToList();
+        // O CASAL (dez/2026, fatia 1): em cada ocorrência de casal, o cancelamento vale para os dois.
+        foreach (var casal in daSerie.Where(a => a.Status == StatusAgendamento.Agendado && a.CasalId is not null)
+                     .Select(a => a.CasalId!).Distinct().ToList())
+            daSerie.AddRange((await _repo.AgendamentosDoCasalAsync(casal, ct)).Where(o => daSerie.All(a => a.Id != o.Id)));
         var cancelados = 0;
 
         foreach (var a in daSerie.Where(a => a.Status == StatusAgendamento.Agendado))
@@ -1073,14 +1132,30 @@ public sealed class AgendaService
         ag.ChegadaEm ??= quando ?? DateTime.Now;
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaChegada",
             $"Check-in às {ag.ChegadaEm:HH:mm} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}", ct);
+
+        // O CASAL (dez/2026, decidido pelo dono em 07/12): "Chegou" marca OS DOIS, no mesmo
+        // SaveChanges. Cada um continua com o seu pedido de senha: cada um tem a sua guia.
+        var doPar = new List<Agendamento>();
+        if (ag.CasalId is { } casal)
+            foreach (var outro in (await _repo.AgendamentosDoCasalAsync(casal, ct))
+                         .Where(a => a.Id != ag.Id && a.Status == StatusAgendamento.Agendado && a.ChegadaEm is null))
+            {
+                outro.ChegadaEm = ag.ChegadaEm;
+                await AuditarFilaAsync(outro, operador, "FilaChegada",
+                    $"Check-in às {outro.ChegadaEm:HH:mm} — horário de {outro.DataHora:dd/MM/yyyy HH:mm} (casal)", ct);
+                doPar.Add(outro);
+            }
         await _repo.SalvarAsync(ct);
 
         // AUTORIZAÇÃO PELO SISTEMA (nov/2026): o paciente chegou → o pedido vai à fila do conector,
         // sozinho, quando a chave do convênio está ligada. Aqui, e não nas telas: são três portas de
         // check-in (aba Dia, Início, formulário do horário). Recusa (chave desligada, falta carteira
         // ou CBO) não impede a chegada: o botão "Pedir autorização" da linha diz o porquê.
-        if (mudou && _autorizacoes is not null && !string.IsNullOrWhiteSpace(operador))
-            await _autorizacoes.PedirAsync(ag.Id, operador, ct);
+        if (_autorizacoes is not null && !string.IsNullOrWhiteSpace(operador))
+        {
+            if (mudou) await _autorizacoes.PedirAsync(ag.Id, operador, ct);
+            foreach (var outro in doPar) await _autorizacoes.PedirAsync(outro.Id, operador, ct);
+        }
         return ag;
     }
 
@@ -1641,8 +1716,12 @@ public sealed class AgendaService
         CancellationToken ct = default, string? modalidadeCodigo = null,
         string? especialidadeConsultaCodigo = null, TipoCodigo? primeiroCodigo = null,
         int? profissionalId = null, string? operador = null, int? salaId = null,
-        bool concluirSessao = true, bool coletaPreventivo = false, bool particular = false)
+        bool concluirSessao = true, bool coletaPreventivo = false, bool particular = false,
+        string? infertilidadeGuiaDe = null)
     {
+        // A guia interna também no "Lançar" (dez/2026, desenho do casal §3.3): a infertilidade
+        // lançada no balcão nascia sem ela. Nulo = não é; validada antes de qualquer gravação.
+        infertilidadeGuiaDe = InfertilidadeNaTela.Normalizar(infertilidadeGuiaDe is not null, infertilidadeGuiaDe);
         if (modalidadeCodigo is not null)
             modalidade = CatalogoModalidades.Base(modalidadeCodigo);
 
@@ -1681,6 +1760,7 @@ public sealed class AgendaService
             PrimeiroCodigo = primeiroCodigo,
             ColetaPreventivo = coletaPreventivo,
             Particular = particular,
+            InfertilidadeGuiaDe = ehConsulta ? infertilidadeGuiaDe : null,
             CriadoPor = string.IsNullOrWhiteSpace(operador) ? null : operador.Trim(),
             CriadoEm = agora,
             // O paciente está no balcão: o check-in é o fato, não uma etapa a cumprir.
@@ -1773,6 +1853,9 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} foi cancelado (ou marcado como falta). Reabra-o "
                 + "pela agenda (Remarcar) ou lance como encaixe separado.");
+        // O CASAL (dez/2026, fatia 1): trocar a forma de um só no lançamento muda o que o casal paga.
+        if (ag.CasalId is not null && particular is { } p && p != ag.Particular)
+            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
         if (ag.Status == StatusAgendamento.Substituido)
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} já foi encerrado por uma sessão lançada por fora. "
@@ -1914,6 +1997,22 @@ public sealed class AgendaService
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
 
+        // O CASAL (dez/2026, fatia 1): cancelar e marcar falta valem para OS DOIS — o "só um"
+        // (só um compareceu, cancelar um) chega na fatia 2. Só o par ainda em aberto acompanha.
+        var avisos = await AplicarStatusAsync(ag, status, operador, motivo, ct);
+        if (ag.CasalId is { } casal)
+            foreach (var outro in (await _repo.AgendamentosDoCasalAsync(casal, ct))
+                         .Where(a => a.Id != ag.Id && a.Status == StatusAgendamento.Agendado))
+                avisos = [.. avisos, .. await AplicarStatusAsync(outro, status, operador, motivo, ct)];
+
+        await _repo.SalvarAsync(ct);
+        return avisos;
+    }
+
+    /// <summary>O fechamento de UM horário (sem gravar): guias, autorização, aviso do pago e trilha.</summary>
+    private async Task<IReadOnlyList<string>> AplicarStatusAsync(
+        Agendamento ag, StatusAgendamento status, string? operador, string? motivo, CancellationToken ct)
+    {
         var anterior = ag.Status;
         ag.Status = status;
 
@@ -1939,11 +2038,10 @@ public sealed class AgendaService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = status == StatusAgendamento.Cancelado ? "AgendamentoCancelado" : "AgendamentoFalta",
-            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — de {anterior} para {status}" + (motivo is null ? "" : $" · motivo: {motivo}"),
+            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — de {anterior} para {status}" + (motivo is null ? "" : $" · motivo: {motivo}")
+                + (ag.CasalId is null ? "" : " · horário de casal"),
             PacienteId = ag.PacienteId
         }, ct);
-
-        await _repo.SalvarAsync(ct);
         return avisos;
     }
 

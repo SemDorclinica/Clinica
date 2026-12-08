@@ -152,6 +152,9 @@ public sealed class EstornoAtendimentoService
 
         // ⚠️ SEQUENCIAL, nunca Task.WhenAll: é o mesmo DbContext.
         var horario = await _repo.AgendamentoDoAtendimentoAsync(atendimentoId, ct);
+        // O CASAL (dez/2026, fatia 1): estornar um só deixaria o dinheiro do casal no lugar errado.
+        // O "só um" é a fatia 2; até lá, desfaz-se o casal antes.
+        impedimento ??= horario?.CasalId is not null ? Modelos.CasalNaAgenda.RecusaSoUm : null;
 
         var lancamentos = await _repo.LancamentosDosAtendimentosAsync([atendimentoId], ct);
         var entradas = lancamentos
@@ -216,6 +219,8 @@ public sealed class EstornoAtendimentoService
 
         if (Impedimento(atendimento) is { } impedimento)
             throw new InvalidOperationException(impedimento);
+        if ((await _repo.AgendamentoDoAtendimentoAsync(atendimentoId, ct))?.CasalId is not null)
+            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaSoUm);
 
         var motivo = decisao.Motivo.Trim();
         var quem = string.IsNullOrWhiteSpace(operador) ? "?" : operador.Trim();

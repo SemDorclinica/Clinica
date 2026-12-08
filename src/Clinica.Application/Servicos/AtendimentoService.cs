@@ -412,7 +412,7 @@ public sealed class AtendimentoService
             var consulta = await _consultas.RenovarAsync(
                 atendimento.PacienteId, atendimento.Data, $"{rotulo} — {referencia}.", ct);
             avisos.Add(
-                $"Renovação registrada: a consulta vale {consulta.ValidadeDias} dias e vence em {consulta.DataVencimento:dd/MM/yyyy}.");
+                $"{PrefixoRenovacao} a consulta vale {consulta.ValidadeDias} dias e vence em {consulta.DataVencimento:dd/MM/yyyy}.");
         }
         catch (Exception ex)
         {
@@ -955,8 +955,13 @@ public sealed class AtendimentoService
         // convênio não fatura BSV") e não querem dizer nada para um particular — quem lê
         // é a recepcionista, com o paciente na frente dela.
         resultado.Avisos.Clear();
-        resultado.Avisos.Add(
-            "Atendimento PARTICULAR: não há guia a faturar. O registro da sessão fica, "
-            + "e a cobrança é no caixa.");
+        resultado.Avisos.Add(AvisoParticular);
     }
+
+    /// <summary>O aviso do lançamento particular. Público para o casal juntar os dois num só (CasalNaTela.AvisosDoCasal).</summary>
+    public const string AvisoParticular =
+        "Atendimento PARTICULAR: não há guia a faturar. O registro da sessão fica, e a cobrança é no caixa.";
+
+    /// <summary>O começo do aviso de renovação da consulta — é informação, não alerta (AtendimentoDoBalcaoNaTela.TomDoAviso).</summary>
+    public const string PrefixoRenovacao = "Renovação registrada:";
 }

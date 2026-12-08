@@ -36,6 +36,16 @@ namespace Clinica.Tests;
 public class TraducaoNoNpgsqlTests
 {
     [Fact]
+    public void O_casal_traduz_fora_do_sem_receita_do_ultimo_recebimento_e_a_busca_do_par()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        repo.SessoesParticularesSemReceita().ToQueryString().Should().Contain("CasalTitularAtendimentoId");
+        repo.ConsultaUltimoRecebimentoDoPaciente(7).ToQueryString().Should().Contain("CasalId").And.Contain("EXISTS");
+        db.Agendamentos.Where(a => a.CasalId == "c").ToQueryString().Should().Contain("CasalId");
+    }
+
+    [Fact]
     public void A_ultima_escolha_de_Emitido_por_traduz_a_marca_e_os_tipos_escritos()
     {
         using var db = Postgres();

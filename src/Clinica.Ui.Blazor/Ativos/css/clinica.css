@@ -662,9 +662,33 @@ td .selo{margin-left:0}
 .cobertura-especialidades{border:1px solid var(--borda);border-radius:var(--radius-control);padding:var(--space-3) var(--space-4);margin:var(--space-3) 0}
 .cobertura-especialidades legend{font-weight:600;padding:0 var(--space-2)}
 .cobertura-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:var(--space-2) var(--space-4);margin-top:var(--space-2)}
-.infertilidade{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
-.infertilidade-guia{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;color:var(--texto-secundario)}
-.infertilidade .campo-dica{flex-basis:100%}
+/* O seletor da infertilidade usa a grade de campos (.campos): rótulo acima, uma coluna de largura. */
+/* Atendimento de casal (dez/2026, EscolhaDoCasal): "Quem vem", o parceiro, a guia de cada um e o total. */
+.casal{display:flex;flex-direction:column;gap:var(--space-3)}
+.casal-parceiro{display:flex;flex-direction:column;gap:var(--space-2)}
+.casal-rotulo{font-weight:700;color:var(--texto-primario)}
+.casal-tabela{border:1px solid var(--borda);border-radius:var(--radius-card);background:var(--superficie);overflow:hidden}
+.casal-linha{display:grid;grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center;gap:var(--space-3);
+  padding:var(--space-2) var(--space-4)}
+.casal-linha + .casal-linha{border-top:1px solid var(--borda)}
+.casal-cab{color:var(--texto-secundario);background:var(--superficie-hover)}
+.casal-quem{display:flex;align-items:center;gap:var(--space-3);min-width:0}
+.casal-quem .principal{font-weight:700}
+.casal-quem .secundario,.casal-total .secundario{display:block;color:var(--texto-secundario)}
+.avatar-suave{background:var(--acento-suave);color:var(--acento)}
+/* Enquanto falta escolher: "Escolha" em cinza e a borda de aviso (QA do Design). Seletor com mais peso que o
+   .campo das telas (rec-atendimento.css, agendamento), que o apagava. */
+.casal .casal-tabela select.campo.casal-falta{border-color:var(--aviso);color:var(--texto-secundario)}
+.casal .casal-tabela select.campo.casal-falta option{color:var(--texto-primario)}
+.casal-total{background:var(--superficie-hover);border-radius:var(--radius-card);padding:var(--space-4);display:flex;
+  flex-direction:column;gap:var(--space-3)}
+.casal-total-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);flex-wrap:wrap}
+.casal-total-valor{text-align:right;font-variant-numeric:tabular-nums}
+.casal-total-valor b{font-size:var(--text-kpi-size)}
+.casal-total-consequencia{display:flex;gap:var(--space-2);margin:0;padding-top:var(--space-3);border-top:1px solid var(--borda);
+  line-height:1.45}
+.casal-total-consequencia .icone{flex:none;color:var(--acento);margin-top:2px}
+@media (max-width:640px){.casal-linha{grid-template-columns:1fr}}
 .rel-prof-contagens{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:var(--space-4);margin-top:var(--space-4)}
 .contagens{border:1px solid var(--borda);border-radius:var(--radius-card);padding:var(--space-3) var(--space-4);min-width:0}
 .contagens h3{margin:0 0 var(--space-2);font-weight:700}

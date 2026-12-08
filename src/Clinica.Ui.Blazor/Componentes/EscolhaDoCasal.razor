@@ -1,0 +1,155 @@
+@*
+  ATENDIMENTO DE CASAL — "Quem vem: Individual | Casal" (dez/2026, desenho do casal v2.3, fatia 1b; telas 06, 10,
+  11 e D4 da rodada 2 do Design SemDor). Um componente só para as duas portas de marcação (AtendimentoDoBalcao,
+  Marcar e Lançar, e AgendamentoForm): duas cópias da mesma pergunta divergiriam.
+
+  Ele não decide nada: escolhe o parceiro (SeletorDePaciente), a forma dele (plano ou particular) e a guia interna
+  de cada um, e desenha o quadro do total. Os textos e a conta moram em CasalNaTela / CasalNaAgenda (Application,
+  com teste); quem grava é o CasalService. Quem o mostra é a tela, quando o tipo aceita casal
+  (CasalNaAgenda.AceitaCasal).
+*@
+@namespace Clinica.Ui.Blazor.Componentes
+@using Clinica.Application.Modelos
+
+<div class="casal">
+    <div class="forma-atendimento">
+        <span class="forma-atendimento-rotulo" id="@_idRotulo">@CasalNaTela.RotuloQuemVem</span>
+        <div class="segmentado" role="group" aria-labelledby="@_idRotulo">
+            <button type="button" aria-pressed="@(!Casal ? "true" : "false")" disabled="@Desabilitado"
+                    @onclick="() => CasalChanged.InvokeAsync(false)">@CasalNaTela.Individual</button>
+            <button type="button" aria-pressed="@(Casal ? "true" : "false")" disabled="@Desabilitado"
+                    @onclick="() => CasalChanged.InvokeAsync(true)">@CasalNaTela.Casal</button>
+        </div>
+    </div>
+
+    @if (Casal)
+    {
+        <div class="casal-parceiro">
+            <span class="casal-rotulo">@CasalNaTela.RotuloParceiro</span>
+            @if (Parceiro is { } p)
+            {
+                <div class="seletor-escolhido">
+                    <span class="avatar">@Iniciais(p.Nome)</span>
+                    <span class="seletor-nome"><span class="principal">@p.Nome</span>
+                        <span class="secundario">@CasalNaTela.LinhaDoParceiro(p, ParceiroParticularEfetivo)</span></span>
+                    @if (FormaDeAtendimentoNaTela.OfereceEscolha(p) && !p.ConvenioADefinir)
+                    {
+                        <button type="button" class="botao mini" disabled="@Desabilitado" title="Pelo plano ou particular, só para @p.Nome"
+                                @onclick="() => ParceiroParticularChanged.InvokeAsync(!ParceiroParticular)">@CasalNaTela.TrocarForma</button>
+                    }
+                    <button type="button" class="botao mini" disabled="@Desabilitado" @onclick="() => EscolherParceiro(null)">Trocar</button>
+                </div>
+            }
+            else
+            {
+                <SeletorDePaciente Selecionado="null" SelecionadoChanged="EscolherParceiro" Placeholder="@CasalNaTela.BuscarParceiro" />
+            }
+            @if (_recusa is not null)
+            {
+                <span class="campo-erro">@_recusa</span>
+            }
+        </div>
+
+        @if (Parceiro is { } parceiro)
+        {
+            <div class="casal-tabela" role="table" aria-label="@CasalNaTela.QuemEAtendido">
+                <div class="casal-linha casal-cab" role="row">
+                    <span role="columnheader">@CasalNaTela.QuemEAtendido</span>
+                    <span role="columnheader">@CasalNaTela.RotuloDaGuia(TitularParticular, ParceiroParticularEfetivo)</span>
+                </div>
+                @Linha(Titular, TitularParticular, GuiaTitular, GuiaTitularChanged)
+                @Linha(parceiro, ParceiroParticularEfetivo, GuiaParceiro, GuiaParceiroChanged)
+            </div>
+            <span class="campo-dica">@CasalNaTela.DicaDaGuia(TitularParticular, ParceiroParticularEfetivo, Titular.ConvenioNome)</span>
+
+            var resumo = Resumo!;
+            <div class="casal-total" aria-live="polite">
+                <div class="casal-total-cab">
+                    <span>@resumo.Rotulo</span>
+                    <span class="casal-total-valor">
+                        <b>@resumo.Destaque</b>
+                        @if (resumo.Partes is { } partes) { <span class="secundario">@partes</span> }
+                    </span>
+                </div>
+                <p class="casal-total-consequencia"><Icone Nome="info" /><span>@resumo.Consequencia</span></p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Paciente Titular { get; set; } = default!;
+    /// <summary>A forma EFETIVA da titular (a ficha particular ou a escolha da tela).</summary>
+    [Parameter] public bool TitularParticular { get; set; }
+    [Parameter] public bool Marcar { get; set; } = true;
+    [Parameter] public bool Casal { get; set; }
+    [Parameter] public EventCallback<bool> CasalChanged { get; set; }
+    [Parameter] public Paciente? Parceiro { get; set; }
+    [Parameter] public EventCallback<Paciente?> ParceiroChanged { get; set; }
+    /// <summary>A escolha da tela para o parceiro (vale só quando a ficha dele tem plano).</summary>
+    [Parameter] public bool ParceiroParticular { get; set; }
+    [Parameter] public EventCallback<bool> ParceiroParticularChanged { get; set; }
+    [Parameter] public string? GuiaTitular { get; set; }
+    [Parameter] public EventCallback<string?> GuiaTitularChanged { get; set; }
+    [Parameter] public string? GuiaParceiro { get; set; }
+    [Parameter] public EventCallback<string?> GuiaParceiroChanged { get; set; }
+    /// <summary>O preço do particular do tipo (nulo = sem preço na tabela ou ainda calculando).</summary>
+    [Parameter] public decimal? PrecoDoTipo { get; set; }
+    [Parameter] public bool Desabilitado { get; set; }
+    /// <summary>O "Recebido agora, no balcão" do horário novo está ligado: a frase do caixa muda.</summary>
+    [Parameter] public bool RecebidoAgora { get; set; }
+
+    private readonly string _idRotulo = "casal-" + Guid.NewGuid().ToString("N")[..8];
+    private string? _recusa;
+
+    private bool ParceiroParticularEfetivo => CasalNaTela.ParceiroEhParticular(Parceiro, ParceiroParticular);
+
+    private ResumoDoCasal? Resumo => Parceiro is { } p
+        ? CasalNaTela.Resumo(Marcar, Titular.Nome, p.Nome, TitularParticular, ParceiroParticularEfetivo, PrecoDoTipo, RecebidoAgora)
+        : null;
+
+    private async Task EscolherParceiro(Paciente? p)
+    {
+        _recusa = null;
+        if (p is not null && p.Id == Titular.Id)
+        {
+            _recusa = CasalNaAgenda.RecusaMesmaFicha;
+            return;
+        }
+        await ParceiroChanged.InvokeAsync(p);
+    }
+
+    private RenderFragment Linha(Paciente pessoa, bool particular, string? guia, EventCallback<string?> mudou) => __builder =>
+    {
+        <div class="casal-linha" role="row">
+            <span class="casal-quem" role="cell">
+                <span class="avatar avatar-suave">@Iniciais(pessoa.Nome)</span>
+                <span class="seletor-nome"><span class="principal">@pessoa.Nome</span>
+                    <span class="secundario">@CasalNaTela.LinhaDoParceiro(pessoa, particular)</span></span>
+            </span>
+            <span role="cell">
+                <select class="campo @(string.IsNullOrEmpty(guia) ? "casal-falta" : null)" value="@(guia ?? string.Empty)"
+                        disabled="@Desabilitado" aria-label="@CasalNaTela.RotuloDaGuia(TitularParticular, ParceiroParticularEfetivo) — @pessoa.Nome"
+                        @onchange="e => mudou.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
+                    @* "selected" no próprio option: o value do select chega antes das opções e deixava a caixa em branco. *@
+                    <option value="" selected="@string.IsNullOrEmpty(guia)">Escolha</option>
+                    @foreach (var o in InfertilidadeNaTela.Opcoes)
+                    {
+                        <option value="@o.Codigo" selected="@(o.Codigo == guia)">@o.Nome</option>
+                    }
+                </select>
+            </span>
+        </div>
+    };
+
+    private static string Iniciais(string? nome)
+    {
+        var partes = (nome ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return partes.Length switch
+        {
+            0 => "?",
+            1 => partes[0][..1].ToUpperInvariant(),
+            _ => (partes[0][..1] + partes[^1][..1]).ToUpperInvariant()
+        };
+    }
+}

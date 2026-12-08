@@ -445,6 +445,11 @@ public interface IClinicaRepositorio
     /// RASTREADAS: cancelar a serie escreve nelas.
     /// </summary>
     Task<IReadOnlyList<Agendamento>> AgendamentosDaSerieAsync(string serieId, CancellationToken ct = default);
+    /// <summary>
+    /// Os horários de um CASAL (dez/2026, fatia 1), titular primeiro. RASTREADOS: as ações do
+    /// casal (chegada, cancelar, remarcar, desfazer) escrevem nos dois.
+    /// </summary>
+    Task<IReadOnlyList<Agendamento>> AgendamentosDoCasalAsync(string casalId, CancellationToken ct = default);
     Task RemoverAgendamentoAsync(int agendamentoId, CancellationToken ct = default);
 
     // ---- Equipe: profissionais e salas (fundação da recepção) ----
