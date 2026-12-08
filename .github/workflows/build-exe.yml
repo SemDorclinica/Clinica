@@ -30,19 +30,23 @@ name: Build EXE (Windows)
 # o `.exe` existe sem veredito — o check do PR, amarelo, diz isso; ninguém deve baixá-lo antes.
 #
 # ⚠️ É o ÚNICO CI de código desde out/2026: o `verificar.yml` (Linux, em todo push) saiu
-# para economizar minutos de Actions. Postgres, tablet, web de leitura e compilação-sombra
-# viraram rede LOCAL obrigatória antes do push (CLAUDE.md, seção 6).
+# para economizar minutos de Actions. Tablet, web de leitura e compilação-sombra continuam
+# rede LOCAL antes do push (CLAUDE.md, seção 6).
+#
+# Dez/2026 (proposta de CI/homologação, passo 4):
+#   · o job `mudancas` decide pelo diff o que rodar, no lugar do `paths-ignore`. Com o
+#     `paths-ignore`, um PR só de documentação NÃO gerava o check `build`; quando o `build`
+#     virar obrigatório na regra da main, esse PR ficaria "pendente" para sempre. Agora ele
+#     roda o `mudancas` e o `build` passa em segundos, sem gastar runner Windows;
+#   · o job `postgres` roda a suíte inteira num Postgres 16 de verdade quando o PR toca banco
+#     ou regra (Domain, Application, Infrastructure, os testes). É a rede que o CLAUDE.md
+#     mandava rodar à mão e que saiu do CI em out/2026;
+#   · o `responsivo` roda na imagem pronta do Playwright: o WebKit e as dependências dele já
+#     vêm instalados, e o apt de 15–29 min sai do caminho.
 
 on:
   pull_request:
     branches: [main]
-    # Mudança só de documentação não pode quebrar compilação de XAML — e 13 minutos
-    # de cota por uma vírgula no CLAUDE.md é o gasto mais fácil de cortar deste
-    # repositório. `paths-ignore` só pula quando TODOS os arquivos batem: PR que
-    # mistura código e documento roda normalmente.
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   workflow_dispatch:
 
 # Empurrar três correções seguidas para um PR aberto disparava três builds Windows
@@ -58,6 +62,36 @@ env:
 
 jobs:
   # ============================================================
+  # O que o PR muda: decide quais jobs rodam. `git diff` puro, sem ação de terceiros.
+  # ============================================================
+  mudancas:
+    runs-on: ubuntu-24.04
+    outputs:
+      codigo: ${{ steps.diff.outputs.codigo }}
+      banco: ${{ steps.diff.outputs.banco }}
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - name: O que mudou
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Fora de um PR (Run workflow), tudo roda.
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] || [ -z "$BASE" ]; then
+            { echo "codigo=true"; echo "banco=true"; } >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git diff --name-only "$BASE"...HEAD > /tmp/mudou.txt
+          echo "Arquivos mudados: $(wc -l < /tmp/mudou.txt)"; cat /tmp/mudou.txt
+          # Código = qualquer coisa que não seja documentação (a mesma regra do antigo paths-ignore).
+          if grep -qvE '(\.md$|^docs/)' /tmp/mudou.txt; then codigo=true; else codigo=false; fi
+          # Banco ou regra: o que o SQLite pode esconder (migration, coluna, consulta, data com fuso).
+          if grep -qE '^(src/Clinica\.(Domain|Application|Infrastructure)/|tests/Clinica\.Tests/|\.github/workflows/build-exe\.yml$)' /tmp/mudou.txt; then banco=true; else banco=false; fi
+          { echo "codigo=$codigo"; echo "banco=$banco"; } >> "$GITHUB_OUTPUT"
+          echo "### O que roda: código=$codigo · Postgres=$banco" >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
   # O que não precisa de Windows: redes estáticas e a suíte geral.
   # ============================================================
   # ⚠️ EM SEIS FATIAS PARALELAS, divididas pelo TEMPO MEDIDO de cada teste (out/2026): a
@@ -68,6 +102,8 @@ jobs:
   # fatia passar a demorar visivelmente mais que as outras. Linux custa 1×: seis jobs de ~5 min
   # custam quase o mesmo que um de 21. O check `build` responde pelas seis.
   testes:
+    needs: mudancas
+    if: needs.mudancas.outputs.codigo == 'true'
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -102,17 +138,22 @@ jobs:
         run: dotnet test tests/Clinica.Tests/Clinica.Tests.csproj -c Release
 
   # ============================================================
-  # Responsivo no celular (nov/2026, pedido do dono: "responsividade profissional").
-  # A PRÉVIA (tools/PreviaBlazor, dados fictícios) sobe aqui e o WebKit — o motor do iPhone — abre
-  # cada tela Blazor solta e cada tela da gestão web dentro da moldura, em 390 px, com as janelas que
-  # os botões abrem: reprova se a página ou o corpo de uma janela rolar para o lado. Linux custa 1×.
-  # Fotos das falhas no artefato "responsivo". Localmente: tools/responsivo/varredura.mjs.
+  # A MESMA suíte no Postgres 16 (dez/2026), quando o PR toca banco ou regra.
+  # BancoDosTestes.cs cria UMA vez por processo um banco-modelo com TODAS as migrations e dá
+  # a cada teste uma cópia (CREATE DATABASE … TEMPLATE). O Postgres roda sem fsync: é
+  # descartável, e o que se mede é o comportamento, não a durabilidade. Quatro fatias, pela
+  # mesma tabela de tempos das seis do SQLite (FatiaDaSuite aceita qualquer total).
   # ============================================================
-  responsivo:
+  postgres:
+    needs: mudancas
+    if: needs.mudancas.outputs.banco == 'true'
     runs-on: ubuntu-24.04
-    # 60 (era 40) desde dez/2026: o apt das dependências do WebKit (--with-deps) passou a levar 23–29 min no espelho da
-    # Ubuntu do runner, e a varredura (~10–15 min) era cortada no meio — o #420 e o #422 caíram assim, sem defeito no código.
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        fatia: [1, 2, 3, 4]
+    name: postgres (${{ matrix.fatia }}/4)
     steps:
       - uses: actions/checkout@v5
 
@@ -128,24 +169,69 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets') }}
           restore-keys: nuget-${{ runner.os }}-
 
-      - uses: actions/setup-node@v5
+      - name: Subir o Postgres 16 (descartável, sem fsync)
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e TZ=UTC postgres:16 \
+            -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=300
+          for _ in $(seq 1 60); do docker exec pg pg_isready -U postgres -q && exit 0; sleep 1; done
+          docker logs pg; exit 1
+
+      - name: Testes no Postgres (fatia ${{ matrix.fatia }} de 4)
+        env:
+          CLINICA_FATIA: ${{ matrix.fatia }}/4
+          CLINICA_TESTES_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
+        run: dotnet test tests/Clinica.Tests/Clinica.Tests.csproj -c Release
+
+  # ============================================================
+  # Responsivo no celular (nov/2026, pedido do dono: "responsividade profissional").
+  # A PRÉVIA (tools/PreviaBlazor, dados fictícios) sobe aqui e o WebKit — o motor do iPhone — abre
+  # cada tela Blazor solta e cada tela da gestão web dentro da moldura, em 390 px, com as janelas que
+  # os botões abrem: reprova se a página ou o corpo de uma janela rolar para o lado. Linux custa 1×.
+  # Fotos das falhas no artefato "responsivo". Localmente: tools/responsivo/varredura.mjs.
+  # ============================================================
+  responsivo:
+    needs: mudancas
+    if: needs.mudancas.outputs.codigo == 'true'
+    runs-on: ubuntu-24.04
+    # Dez/2026: na imagem pronta do Playwright (a MESMA versão do tools/responsivo/package.json —
+    # mudou lá, muda aqui). O apt do `--with-deps` levava 15–29 min no espelho da Ubuntu do runner
+    # e cortou o #420 e o #422 sem defeito no código; na imagem o WebKit e as dependências já vêm.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v5
         with:
-          node-version: '22'
+          dotnet-version: '8.0.x'
+
+      - name: Cache do NuGet
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Compilar a prévia
         run: dotnet build tools/PreviaBlazor/PreviaBlazor.csproj -c Debug
 
-      - name: Playwright com o WebKit
+      - name: Playwright (o WebKit já vem na imagem)
         run: |
+          node --version
           npm install --prefix tools/responsivo --no-audit --no-fund
-          npx --prefix tools/responsivo playwright install --with-deps webkit
 
       - name: Subir a prévia (com a moldura da gestão)
         run: |
           cd tools/PreviaBlazor
           CLINICA_NAVEGACAO="$GITHUB_WORKSPACE/src/Clinica.Gestao.Web/catalogo-gestao.json" TZ=America/Sao_Paulo \
             ASPNETCORE_URLS=http://127.0.0.1:5199 nohup dotnet bin/Debug/net8.0/PreviaBlazor.dll > /tmp/previa.log 2>&1 &
-          for i in $(seq 1 180); do curl -sf -o /dev/null http://127.0.0.1:5199/ && exit 0; sleep 1; done
+          # node em vez de curl: a imagem do Playwright não promete o curl.
+          for _ in $(seq 1 180); do
+            node -e "fetch('http://127.0.0.1:5199/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" && exit 0
+            sleep 1
+          done
           cat /tmp/previa.log; exit 1
 
       - name: Nada rola para o lado em 390 px (WebKit)
@@ -167,6 +253,8 @@ jobs:
   # Testes e verificadores que só rodam com o WPF de verdade.
   # ============================================================
   conferencias:
+    needs: mudancas
+    if: needs.mudancas.outputs.codigo == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -228,6 +316,8 @@ jobs:
   # cumpre agora é o job `build`, que apaga os Clinica-* quando testes ou conferências reprovam.
   # ============================================================
   publicar:
+    needs: mudancas
+    if: needs.mudancas.outputs.codigo == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -340,11 +430,13 @@ jobs:
           retention-days: 7
 
   # ============================================================
-  # O check `build` do PR: verde só quando os três ficaram verdes.
+  # O check `build` do PR: verde só quando o que devia rodar ficou verde.
+  # PR só de documentação: `mudancas` diz codigo=false, os outros são pulados e o `build` passa.
+  # O Postgres só conta quando o diff tocou banco ou regra.
   # ============================================================
   build:
     runs-on: ubuntu-24.04
-    needs: [testes, responsivo, conferencias, publicar]
+    needs: [mudancas, testes, postgres, responsivo, conferencias, publicar]
     # !cancelled(), não always(): quando um push novo cancela este run (concurrency), o
     # veredito é do run novo — always() fazia este reportar VERMELHO sobre um commit que
     # ninguém reprovou, só substituiu. Job que FALHOU continua chegando aqui e reprovando.
@@ -353,7 +445,10 @@ jobs:
       actions: write   # só para apagar os .exe de um commit reprovado
     steps:
       - name: Apagar os .exe de um commit reprovado
-        if: needs.testes.result != 'success' || needs.responsivo.result != 'success' || needs.conferencias.result != 'success' || needs.publicar.result != 'success'
+        if: >-
+          needs.mudancas.outputs.codigo == 'true' && (needs.testes.result != 'success' || needs.responsivo.result != 'success'
+          || needs.conferencias.result != 'success' || needs.publicar.result != 'success'
+          || (needs.mudancas.outputs.banco == 'true' && needs.postgres.result != 'success'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -365,10 +460,22 @@ jobs:
             gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
           done
 
-      - name: Conferir os quatro jobs
+      - name: Conferir os jobs
+        env:
+          MUDANCAS: ${{ needs.mudancas.result }}
+          CODIGO: ${{ needs.mudancas.outputs.codigo }}
+          BANCO: ${{ needs.mudancas.outputs.banco }}
+          TESTES: ${{ needs.testes.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+          RESPONSIVO: ${{ needs.responsivo.result }}
+          CONFERENCIAS: ${{ needs.conferencias.result }}
+          PUBLICAR: ${{ needs.publicar.result }}
         run: |
-          echo "testes=${{ needs.testes.result }} responsivo=${{ needs.responsivo.result }} conferencias=${{ needs.conferencias.result }} publicar=${{ needs.publicar.result }}"
-          test "${{ needs.testes.result }}" = success
-          test "${{ needs.responsivo.result }}" = success
-          test "${{ needs.conferencias.result }}" = success
-          test "${{ needs.publicar.result }}" = success
+          echo "mudancas=$MUDANCAS (codigo=$CODIGO banco=$BANCO) testes=$TESTES postgres=$POSTGRES responsivo=$RESPONSIVO conferencias=$CONFERENCIAS publicar=$PUBLICAR"
+          test "$MUDANCAS" = success
+          if [ "$CODIGO" != "true" ]; then echo "Só documentação: nada a compilar."; exit 0; fi
+          test "$TESTES" = success
+          test "$RESPONSIVO" = success
+          test "$CONFERENCIAS" = success
+          test "$PUBLICAR" = success
+          if [ "$BANCO" = "true" ]; then test "$POSTGRES" = success; fi
