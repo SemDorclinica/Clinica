@@ -89,6 +89,11 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     private int? _horasDoPrazo;
     private bool _guardando;
     private bool _salvando;
+    // O que o Salvar em curso MANDOU ao prontuário (nulo fora do Salvar). A releitura do fim do Salvar
+    // compara com o que está na folha: o que a pessoa escreveu DEPOIS do clique não pode ser trocado
+    // pelo que foi gravado (dez/2026 — o texto digitado durante salvar/concluir/reler sumia).
+    private string? _enviadoAoSalvar;
+    private bool _escritoDuranteOSalvar;
     // O horário da evolução aberta: a aberta pela busca pode já estar ligada a um.
     private int? _horarioDaEvolucao;
 
@@ -294,6 +299,11 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             if (geracao != _geracao) return;
 
             // ===== Publicação (sem await até o fim do bloco) =====
+            // Releitura do Salvar: o que está na folha AGORA (antes de o Preencher trocar pelo gravado).
+            // Diferente do que o Salvar mandou = a pessoa continuou escrevendo enquanto gravava.
+            var escritoDepois = _enviadoAoSalvar is { } enviado && ConteudoAtual() is var naFolha && naFolha != enviado
+                ? ConteudoDoRascunho.Ler(naFolha) : null;
+            _escritoDuranteOSalvar = false;
             _definicoes = definicoes;
             _horasDoPrazo = horasDoPrazo;
             Rascunho.Campos.Clear();
@@ -318,6 +328,14 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             }
             _guardado = ConteudoAtual();
             _conferenciaAnterior = _guardado;
+            if (escritoDepois is not null)
+            {
+                // Volta à folha o que foi escrito depois do clique. _guardado fica com o GRAVADO: o
+                // rascunho automático vê a diferença e guarda o texto novo na próxima conferência.
+                escritoDepois.Aplicar(Rascunho);
+                _conferenciaAnterior = ConteudoAtual();
+                _escritoDuranteOSalvar = true;
+            }
             if (recuperado)
             {
                 Mensagem = RascunhoAutomatico.Recuperado(aberto!.AtualizadoEm);
@@ -510,6 +528,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 throw new InvalidOperationException("Escolha o paciente antes de escrever a sessão.");
 
             Evolucao salva;
+            _enviadoAoSalvar = ConteudoAtual();
             using (var escopo = escopos.CreateScope())
             {
                 salva = await escopo.ServiceProvider.GetRequiredService<ProntuarioService>().SalvarAsync(
@@ -575,6 +594,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 Mensagem = frase;
                 MensagemEhErro = erro;
             }
+            if (_escritoDuranteOSalvar)
+                Mensagem = $"{Mensagem} {FraseEscritoDuranteOSalvar}".Trim();
             Avisar();
             return concluiu;
         }
@@ -586,6 +607,17 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             Avisar();
             return false;
         }
-        finally { _salvando = false; }
+        finally
+        {
+            _salvando = false;
+            _enviadoAoSalvar = null;
+        }
     }
+
+    /// <summary>O aviso de quando a pessoa continuou escrevendo enquanto a sessão era salva.</summary>
+    public const string FraseEscritoDuranteOSalvar =
+        "O que você escreveu enquanto salvava continua na folha e ainda não foi salvo: clique em Salvar de novo.";
+
+    /// <summary>A última releitura do Salvar devolveu à folha o que foi escrito depois do clique.</summary>
+    public bool EscritoDuranteOSalvar => _escritoDuranteOSalvar;
 }
