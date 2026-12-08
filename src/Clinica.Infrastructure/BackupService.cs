@@ -2,14 +2,19 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Clinica.Application;
+using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Clinica.Infrastructure;
 
-/// <summary>Quantas linhas uma tabela tinha no momento do backup.</summary>
-public sealed record TabelaBackup(string Nome, int Linhas);
+/// <summary>
+/// Quantas linhas uma tabela tinha no momento do backup. <paramref name="LinhasDaInstalacao"/> são as
+/// linhas que a MIGRATION escreveu numa tabela de dados (hoje: o usuário técnico em <c>Usuarios</c>) —
+/// elas estão no arquivo, mas não são dado da clínica (ver <see cref="ManifestoBackup.Vazio"/>).
+/// </summary>
+public sealed record TabelaBackup(string Nome, int Linhas, int LinhasDaInstalacao = 0);
 
 /// <summary>
 /// O que o arquivo de backup contém, sem precisar abri-lo inteiro.
@@ -31,10 +36,12 @@ public sealed record ManifestoBackup(
     /// não contam: uma base recém-migrada no Postgres já tem os convênios, as modalidades e
     /// as especialidades embutidas, e um backup só deles é tão inútil quanto um de base
     /// vazia — o que diria "N registros" seria o esqueleto do sistema, não a clínica.
+    /// Pela mesma razão, o usuário técnico que a migration cria (<see cref="UsuarioTecnico"/>,
+    /// dez/2026) não conta: ele é a única linha de <c>Usuarios</c> numa base recém-migrada.
     /// </summary>
     public bool Vazio => Tabelas
         .Where(t => !BackupService.TabelasSemeadasPelaInstalacao.Contains(t.Nome))
-        .Sum(t => t.Linhas) == 0;
+        .Sum(t => t.Linhas - t.LinhasDaInstalacao) == 0;
 
     public TabelaBackup? Tabela(string nome)
         => Tabelas.FirstOrDefault(t => string.Equals(t.Nome, nome, StringComparison.OrdinalIgnoreCase));
@@ -116,6 +123,22 @@ public sealed class BackupService
     /// </summary>
     public static readonly IReadOnlySet<string> TabelasSemeadasPelaInstalacao =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Convenios", "Modalidades", "Especialidades", "MotivosAcompanhamento" };
+
+    /// <summary>
+    /// A exceção a "usuário aparece quando alguém usa o sistema" (dez/2026): a migration
+    /// <c>PedidoDoPacientePeloWhatsApp</c> insere, SÓ NO POSTGRES, o usuário técnico
+    /// <see cref="UsuarioTecnico.Login"/> (inativo, sem senha válida). Sem esta regra, toda base
+    /// recém-migrada tinha "Usuarios tem 1 registro" — a restauração recusava a base nova da
+    /// clínica e o backup dela não se dizia vazio. Os testes em SQLite não viam: lá a migration
+    /// não roda. Foi o job `postgres` do CI (proposta de CI/homologação, passo 4) que mostrou.
+    /// A tabela continua contando para todo OUTRO usuário.
+    /// </summary>
+    private const string TabelaDoUsuarioTecnico = "Usuarios";
+
+    private static int LinhasDaInstalacao(string tabela, IEnumerable<Dictionary<string, string?>> linhas)
+        => string.Equals(tabela, TabelaDoUsuarioTecnico, StringComparison.OrdinalIgnoreCase)
+            ? linhas.Count(l => l.TryGetValue("Login", out var login) && login == UsuarioTecnico.Login)
+            : 0;
 
     /// <summary>Nome de cada tabela do modelo, em ordem de dependência (pai antes de filho).</summary>
     private IReadOnlyList<string> TabelasEmOrdem()
@@ -199,7 +222,7 @@ public sealed class BackupService
             }
 
             dump[tabela] = linhas;
-            resumo.Add(new TabelaBackup(tabela, linhas.Count));
+            resumo.Add(new TabelaBackup(tabela, linhas.Count, LinhasDaInstalacao(tabela, linhas)));
         }
 
         var manifesto = new ManifestoBackup(
@@ -253,7 +276,14 @@ public sealed class BackupService
             {
                 var coluna = prop.GetColumnName(id);
                 if (coluna is null) continue;
-                tipos[coluna] = prop.GetValueConverter()?.ProviderClrType ?? prop.ClrType;
+                // O tipo que o BANCO guarda. ⚠️ Pelo mapeamento de tipo, não só pelo GetValueConverter()
+                // (dez/2026): no EF 8, o HasConversion<int>() de um enum ([Flags] Permissao) não aparece no
+                // GetValueConverter() — ele devolvia nulo, o tipo ficava o enum, o Retipar mandava TEXTO e o
+                // Postgres recusava ("PermissoesExtras is of type integer but expression is of type text"). A
+                // restauração de qualquer base com usuário quebrava; o SQLite aceita texto em coluna inteira.
+                tipos[coluna] = prop.GetValueConverter()?.ProviderClrType
+                    ?? prop.FindTypeMapping()?.Converter?.ProviderClrType
+                    ?? prop.ClrType;
             }
         }
         return tipos;
@@ -287,6 +317,9 @@ public sealed class BackupService
         if (t == typeof(byte[])) return Convert.FromBase64String(texto);
         if (t == typeof(Guid)) return Guid.Parse(texto);
         if (t == typeof(uint)) return uint.Parse(texto, inv);
+        // Enum guardado pelo número (sem conversor): o arquivo traz o número, a coluna é inteira.
+        if (t.IsEnum && long.TryParse(texto, NumberStyles.Integer, inv, out var numero))
+            return Convert.ChangeType(numero, Enum.GetUnderlyingType(t), inv);
 
         return texto;
     }
@@ -311,7 +344,7 @@ public sealed class BackupService
         // manifesto e conteúdo podem divergir se o arquivo foi truncado no meio, e é
         // exatamente esse caso que a conferência existe para pegar.
         var real = arquivo.Tabelas
-            .Select(t => new TabelaBackup(t.Key, t.Value.Count))
+            .Select(t => new TabelaBackup(t.Key, t.Value.Count, LinhasDaInstalacao(t.Key, t.Value)))
             .OrderBy(t => t.Nome)
             .ToList();
 
@@ -444,6 +477,15 @@ public sealed class BackupService
 
             using var cmd = conexao.CreateCommand();
             cmd.CommandText = $"SELECT COUNT(*) FROM {Aspas(tabela)}";
+            if (string.Equals(tabela, TabelaDoUsuarioTecnico, StringComparison.OrdinalIgnoreCase))
+            {
+                // O usuário técnico que a migration criou não é dado da clínica (ver TabelaDoUsuarioTecnico).
+                cmd.CommandText += $" WHERE {Aspas("Login")} <> @login";
+                var p = cmd.CreateParameter();
+                p.ParameterName = "@login";
+                p.Value = UsuarioTecnico.Login;
+                cmd.Parameters.Add(p);
+            }
 
             var total = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct) ?? 0L);
             if (total > 0)
@@ -471,6 +513,21 @@ public sealed class BackupService
             using var cmd = conexao.CreateCommand();
             cmd.CommandText = $"DELETE FROM {Aspas(tabela)}";
             await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        // O usuário técnico que a migration criou: o backup traz o da clínica (com o MESMO login e o Id
+        // que os pedidos dele referenciam), e inserir por cima colidiria no login único. Backup anterior
+        // a ele restaura sem nenhum, e o serviço o recria na falta (UsuarioTecnico). Nada aponta para o
+        // desta base: ela acabou de passar na recusa acima, todas as tabelas de dados estão vazias.
+        if (ordem.Contains(TabelaDoUsuarioTecnico, StringComparer.OrdinalIgnoreCase))
+        {
+            using var tecnico = conexao.CreateCommand();
+            tecnico.CommandText = $"DELETE FROM {Aspas(TabelaDoUsuarioTecnico)} WHERE {Aspas("Login")} = @login";
+            var p = tecnico.CreateParameter();
+            p.ParameterName = "@login";
+            p.Value = UsuarioTecnico.Login;
+            tecnico.Parameters.Add(p);
+            await tecnico.ExecuteNonQueryAsync(ct);
         }
     }
 

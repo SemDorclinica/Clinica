@@ -277,7 +277,10 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
         using (var db = Db())
         {
             var outro = await db.Pacientes.FirstAsync(p => p.Nome != PessoasDoWhatsApp.Roberto.Nome);
-            foreach (var p in await db.Profissionais.Where(p => p.Ativo).ToListAsync())
+            // Só quem NÃO tem agenda protegida: na protegida o Postgres recusa o horário fora da jornada e o
+            // choque (gatilho CK_Agenda_Protegida) — é o caso do Dr. Caio da semente, que só atende ter e qui.
+            // O SQLite não tem o gatilho, e o teste passava ou caía conforme o dia da semana de "amanhã".
+            foreach (var p in await db.Profissionais.Where(p => p.Ativo && !p.AgendaProtegida).ToListAsync())
                 db.Agendamentos.Add(new Agendamento { PacienteId = outro.Id, ProfissionalId = p.Id, DataHora = dia.ToDateTime(new TimeOnly(10, 0)),
                     ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples, ModalidadeCodigo = "AcupunturaSimples", Status = StatusAgendamento.Agendado });
             await db.SaveChangesAsync();
@@ -294,6 +297,9 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
         tela.Clicar(() => tela.FindAll(".wa-ag-slot.ocupado").First(b => b.TextContent.Contains("10:00")));
 
         tela.WaitForAssertion(() => tela.Find(".modal").TextContent.Should().Contain($"Encaixar horário para {PessoasDoWhatsApp.Roberto.Nome}"), NaHora);
+        // O título do formulário aparece antes do corpo (que carrega o paciente e a agenda): no Postgres a carga
+        // leva mais que um instante, e ler a caixinha na hora dava "não encontrado" (dez/2026). Espera-se por ela.
+        tela.WaitForAssertion(() => tela.FindAll("#agf-encaixe").Should().NotBeEmpty(), Prazo);
         tela.Find("#agf-encaixe").HasAttribute("checked").Should().BeTrue("o encaixe já vem marcado");
         // O choque com o outro paciente é AVISO no formulário (o Salvar continua aceso), não bloqueio.
         tela.WaitForAssertion(() => tela.Find(".modal").TextContent.Should().Contain("já atende"), Prazo);
@@ -312,6 +318,7 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
         tela.Clicar(() => tela.FindAll("button").First(b => b.TextContent.Contains("Encaixar em outro horário")));
 
         tela.WaitForAssertion(() => tela.Find(".modal").TextContent.Should().Contain("Encaixar horário para"), NaHora);
+        tela.WaitForAssertion(() => tela.FindAll("#agf-encaixe").Should().NotBeEmpty(), Prazo);
         tela.Find("#agf-encaixe").HasAttribute("checked").Should().BeTrue();
     }
 

@@ -27,10 +27,14 @@ public sealed class ElegibilidadeNaAgendaServiceTests : IDisposable
 
     private async Task ConveniosAsync(bool credencialPetrobras = true, bool credencialAmil = false)
     {
-        _b.Db.Convenios.AddRange(
-            new ConvenioCadastro { Codigo = Petrobras, Nome = "Saúde Petrobras", Familia = Convenio.Petrobras },
-            new ConvenioCadastro { Codigo = Amil, Nome = "Amil", Familia = Convenio.Amil },
-            new ConvenioCadastro { Codigo = Unimed, Nome = "Unimed", Familia = Convenio.UnimedPadrao });
+        // No Postgres a migration ConveniosDinamicos já semeou os embutidos (mesmo código): o teste os
+        // ajusta em vez de inserir de novo (era o 23505 em PK_Convenios). No SQLite eles não existem.
+        foreach (var (codigo, nome, familia) in new[] { (Petrobras, "Saúde Petrobras", Convenio.Petrobras), (Amil, "Amil", Convenio.Amil), (Unimed, "Unimed", Convenio.UnimedPadrao) })
+        {
+            var c = _b.Db.Convenios.SingleOrDefault(x => x.Codigo == codigo);
+            if (c is null) _b.Db.Convenios.Add(new ConvenioCadastro { Codigo = codigo, Nome = nome, Familia = familia });
+            else { c.Nome = nome; c.Familia = familia; c.Ativo = true; }
+        }
         await _b.Db.SaveChangesAsync();
         if (credencialPetrobras) await _b.Credenciais().SalvarAsync(Petrobras, "login.teste", "senha-ficticia", TissBancoDeTeste.Operador);
         if (credencialAmil) await _b.Credenciais().SalvarAsync(Amil, "000123", "senha-ficticia", TissBancoDeTeste.Operador);
