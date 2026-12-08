@@ -32,7 +32,8 @@ if(HashSenha.Criticar(senha) is { } critica)
 await using var destino=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
     new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
 await destino.Database.MigrateAsync();
-if(await destino.Usuarios.AnyAsync()||await destino.Pacientes.AnyAsync()||await destino.Profissionais.AnyAsync())
+// A migration PedidoDoPacientePeloWhatsApp semeia o usuário técnico (semdor.sistema): ele não é dado de ninguém.
+if(await destino.Usuarios.AnyAsync(u=>u.Login!=UsuarioTecnico.Login)||await destino.Pacientes.AnyAsync()||await destino.Profissionais.AnyAsync())
     throw new InvalidOperationException("Homologação já contém dados; não sobrescrever.");
 
 await using var tx=await destino.Database.BeginTransactionAsync();
