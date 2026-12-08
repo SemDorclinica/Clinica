@@ -783,7 +783,8 @@
     /// <summary>
     /// A volta à aba (a outra aba estornou, ou a fila "Retornos a marcar" deixou um pedido): o
     /// PEDIDO primeiro; sem pedido, relê o que mudou fora daqui sobre o paciente escolhido — a
-    /// capa do "já lançado" e o horário em aberto do dia. Nunca limpa o que está na tela.
+    /// capa do "já lançado" e o horário em aberto do dia. Não limpa o que está sendo preenchido;
+    /// o RESULTADO de um horário já marcado, sim (dez/2026).
     /// </summary>
     protected override async Task AoVoltarAsync()
     {
@@ -792,6 +793,22 @@
             await AplicarPedidoAsync(Janelas.ConsumirPedido(Marcar), daAbertura: false);
             return;
         }
+        // O que já foi gravado e visto NÃO fica esperando quem volta (bateria leiga, dez/2026): a
+        // pessoa voltava por "Marcar atendimento", via "Casal marcado · O QUE FOI MARCADO" do
+        // anterior e achava que o paciente seguinte já estava marcado. Voltar é começar outro.
+        // Só no MARCAR: no Lançar o resultado tem a capa inicial em PDF, que se imprime depois de
+        // ir conferir outra aba; lá quem limpa é o pedido novo ou o paciente novo (abaixo).
+        if (_lancado && Marcar)
+        {
+            NovoLancamento();
+            return;
+        }
+        await RelerOQueMudouAsync();
+    }
+
+    /// <summary>F5: relê o que mudou fora sobre o paciente escolhido — e não descarta o resultado à vista.</summary>
+    private async Task RelerOQueMudouAsync()
+    {
         if (_paciente is { } p)
         {
             await VerificarJaLancadoAsync(p.Id);
@@ -805,7 +822,7 @@
     /// <summary>F5 relê o que mudou fora; Ctrl+S lança/marca pelo MESMO caminho do botão.</summary>
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
     {
-        AtalhoDeTela.Atualizar => AoVoltarAsync(),
+        AtalhoDeTela.Atualizar => RelerOQueMudouAsync(),
         AtalhoDeTela.Salvar when _paciente is not null && !_lancado => LancarAsync(),
         _ => Task.CompletedTask
     };
@@ -818,6 +835,9 @@
     private async Task AplicarPedidoAsync(PedidoDoAtendimento? pedido, bool daAbertura)
     {
         if (pedido is null) return;
+        // Um pedido novo (o vão da grade, o "Marcar horário" de outra tela) é OUTRO horário: o
+        // resultado do anterior sai antes de o pedido preencher a tela.
+        if (_lancado) NovoLancamento();
         if (pedido.DataHora is { } quando)
         {
             _data = DateOnly.FromDateTime(quando);
@@ -923,6 +943,9 @@
 
     private async Task EscolherAsync(Paciente paciente)
     {
+        // Paciente novo com o resultado do anterior à vista: o resultado sai (a última rede —
+        // os caminhos de volta e de pedido já começam outro).
+        if (_lancado) ZerarResultado();
         _paciente = paciente;
         // A escolha é do horário DESTA pessoa: paciente novo volta ao convênio da ficha — ou ao
         // particular, se quem atende não atende o plano dela.
@@ -1822,6 +1845,9 @@
                 Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, null), "sucesso");
             }
 
+            // As pílulas do dia passam a mostrar o horário que acabou de ser marcado (bateria leiga, dez/2026:
+            // "12:30" continuava livre ao lado do "marcado para 12:30").
+            Disparar(MontarHorasAsync);
             await PerguntarComprovanteAsync(ag.Id, paciente.Nome, dataHora);
         }
         catch (Exception ex)
@@ -1892,6 +1918,7 @@
             _lancado = true;
             // Como no individual: o desfecho é sucesso; os avisos ficam na lista do resultado.
             Avisar(CasalNaTela.Desfecho(Marcar, dataHora, titular.Nome, parceiro.Nome), "sucesso");
+            if (Marcar) Disparar(MontarHorasAsync);
             if (Marcar) await PerguntarComprovanteAsync(resultado.Titular.Id, CasalNaTela.Pacientes(titular.Nome, parceiro.Nome), dataHora);
             else Disparar(() => VerificarHorarioDoDiaAsync(titular.Id));
         }
@@ -1982,7 +2009,7 @@
     /// </summary>
     private void NovoLancamento()
     {
-        _lancado = false;
+        ZerarResultado();
         DefinirModalidade(null, prever: false);
         _especialidade = null;
         _preventivo = false;
@@ -1994,13 +2021,7 @@
         _conflitos = [];
         _vagas = null;
         _gConflitos++;
-        _numeroAtendimento = _tituloResultado = _resumoBaixas = null;
-        _ultimoAtendimentoId = 0;
-        _jaRealizado = false;
-        _codigos = [];
-        _avisos = [];
         _observacoes = null;
-        _mensagem = null;
         _comoEncaixe = false;
         _guiaAberta = false;
         if (Marcar)
@@ -2014,5 +2035,17 @@
         }
         Trocar();
         Disparar(MontarHorasAsync);
+    }
+
+    /// <summary>O desfecho do último gravar sai da tela: o título, as guias, os avisos e a trava do formulário.</summary>
+    private void ZerarResultado()
+    {
+        _lancado = false;
+        _numeroAtendimento = _tituloResultado = _resumoBaixas = null;
+        _ultimoAtendimentoId = 0;
+        _jaRealizado = false;
+        _codigos = [];
+        _avisos = [];
+        _mensagem = null;
     }
 }
