@@ -76,4 +76,25 @@ public class MensagensDeErroTests
         MensagensDeErro.SemConexao.Should().ContainEquivalentOf("internet");
         MensagensDeErro.SemConexao.Should().ContainEquivalentOf("nada foi gravado");
     }
+
+    /// <summary>
+    /// Homologação de dez/2026: o alvo "99999999999999999" na Nova meta mostrava o texto cru do
+    /// Postgres ("22003: numeric field overflow … Specify 'Include Error Detail' in the
+    /// connection string"). O 22003 e o 22001 (texto longo demais) agora têm frase própria,
+    /// que diz o que conferir e que nada foi gravado — e nada do jargão do banco.
+    /// </summary>
+    [Theory]
+    [InlineData("22003", "grande demais")]
+    [InlineData("22001", "longo demais")]
+    public void Valor_que_nao_cabe_na_coluna_tem_frase_para_quem_digitou(string sqlState, string trecho)
+    {
+        var pg = new Npgsql.PostgresException("numeric field overflow", "ERROR", "ERROR", sqlState);
+        var falha = new Microsoft.EntityFrameworkCore.DbUpdateException("An error occurred while saving the entity changes.", pg);
+
+        var frase = ClinicaRepositorio.Traduzir(falha);
+
+        frase.Should().ContainEquivalentOf(trecho);
+        frase.Should().ContainEquivalentOf("nada foi gravado");
+        frase.Should().NotContain("22003").And.NotContain("overflow").And.NotContain("Include Error Detail");
+    }
 }
