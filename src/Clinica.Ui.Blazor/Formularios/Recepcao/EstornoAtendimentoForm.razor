@@ -28,13 +28,32 @@
             {
                 <Aviso Tom="erro" Texto="@impedimento" />
             }
+            @* O CASAL (dez/2026, fatia 2): na titular com o parceiro atendido, "o casal inteiro" ou "só ela". *@
+            @if (p.Casal is { Pergunta: true } casal)
+            {
+                <div class="secao-form" role="radiogroup" aria-label="@EstornoNaTela.PerguntaDoCasal">
+                    <h3>@EstornoNaTela.PerguntaDoCasal</h3>
+                    <label class="marcar"><input type="radio" name="estorno-casal" checked="@_casalInteiro" disabled="@(!p.Pode)"
+                                                 @onchange="() => _casalInteiro = true" />@EstornoNaTela.OpcaoCasalInteiro(casal)</label>
+                    <label class="marcar"><input type="radio" name="estorno-casal" checked="@(!_casalInteiro)" disabled="@(!p.Pode)"
+                                                 @onchange="() => _casalInteiro = false" />@EstornoNaTela.OpcaoSoUm(casal)</label>
+                </div>
+            }
+            @if (EstornoNaTela.FraseDoCasal(p, _casalInteiro, _desfazerCaixa) is { } fraseDoCasal)
+            {
+                <Aviso Tom="info" Texto="@fraseDoCasal" />
+            }
+            @if (EstornoNaTela.ImpedimentoDoCasal(p, _casalInteiro) is { } impedimentoDoCasal)
+            {
+                <Aviso Tom="erro" Texto="@impedimentoDoCasal" />
+            }
             <p class="rec-estorno-guias"><Icone Nome="documento" />@EstornoNaTela.Guias(p)</p>
 
-            @if (p.TemCaixa || p.TemPacote || p.TemInsumo)
+            @if (EstornoNaTela.OfereceCaixa(p, _casalInteiro) || p.TemPacote || p.TemInsumo)
             {
-                <div class="secao-form">
+                <div class="secao-form rec-estorno-mais">
                     <h3>O que mais desfazer</h3>
-                    @if (EstornoNaTela.RotuloCaixa(p) is { } caixa)
+                    @if (EstornoNaTela.OfereceCaixa(p, _casalInteiro) && EstornoNaTela.RotuloCaixaDoCasal(p, _casalInteiro) is { } caixa)
                     {
                         <label class="marcar"><input type="checkbox" @bind="_desfazerCaixa" disabled="@(!p.Pode)" />@caixa</label>
                     }
@@ -60,7 +79,7 @@
                           @bind="_motivo" @bind:event="oninput"></textarea>
             </Campo>
 
-            @if (EstornoNaTela.Horario(p) is { } horario)
+            @if (EstornoNaTela.Horario(p, _casalInteiro) is { } horario)
             {
                 <Aviso Tom="info" Texto="@horario" />
             }
@@ -70,7 +89,7 @@
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
         <button type="button" class="botao perigo" @onclick="EstornarAsync"
-                disabled="@(_ocupado || !EstornoNaTela.PodeEstornar(_previa, _motivo, PodeLancar))"
+                disabled="@(_ocupado || !EstornoNaTela.PodeEstornar(_previa, _motivo, PodeLancar, _casalInteiro))"
                 title="@(PodeLancar ? null : "Seu acesso não permite estornar atendimentos.")">
             @(_ocupado ? "Estornando…" : "Estornar atendimento")
         </button>
@@ -85,6 +104,7 @@
     private PreviaDoEstorno? _previa;
     private string? _falha;
     private bool _desfazerCaixa;
+    private bool _casalInteiro;
     private bool _devolverPacote;
     private bool _devolverInsumo;
     private string _motivo = string.Empty;
@@ -127,7 +147,8 @@
             _ocupado = true;
             using var escopo = Escopos.CreateScope();
             var r = await escopo.ServiceProvider.GetRequiredService<EstornoAtendimentoService>().EstornarAsync(
-                AtendimentoId, new DecisaoDeEstorno(_motivo, _desfazerCaixa, _devolverPacote, _devolverInsumo),
+                AtendimentoId, new DecisaoDeEstorno(_motivo, _desfazerCaixa && EstornoNaTela.OfereceCaixa(_previa, _casalInteiro),
+                    _devolverPacote, _devolverInsumo, _casalInteiro),
                 SessaoUsuario.Atual.Operador);
             await AoConcluir.InvokeAsync(r);
         }

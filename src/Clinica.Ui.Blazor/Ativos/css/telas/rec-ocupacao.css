@@ -209,3 +209,6 @@ button.rec-oc-tempo-nome:hover:not(:disabled){background:var(--superficie-hover)
   display:flex;align-items:center;gap:var(--space-1)}
 .rec-ocupacao .rec-oc-tempo-bloco.reserva .icone{width:14px;height:14px;flex:none}
 .rec-ocupacao .rec-oc-tempo-bloco.reserva:hover{background:var(--acento-suave)}
+
+/* VENCIDOS (dez/2026): a faixa neon acima dos números — o estilo é o comum (.faixa-vencidos). */
+.rec-oc-vencidos .selo{margin:0}

@@ -111,6 +111,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - A glosa que voltava para ninguém
 - O que os outros módulos mandam ao balcão
 - A consulta a renovar chega ao horário
+- O VENCIDO em azul neon na agenda (guia e consulta)
 - A Recepção no balcão
 - LGPD além do consentimento
 - Recibo e orçamento
@@ -2231,6 +2232,24 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   costuma estar em trânsito, e **alerta que dispara para todo mundo é alerta que ninguém
   lê**; a dívida é sempre **amarela** — vermelho neste serviço significa "a guia vai ser
   recusada", e dívida é assunto de conversa, não impedimento de atender.
+- **O VENCIDO em azul neon na agenda (guia e consulta)** (dez/2026 — o dono: "a secretária
+  está falando que não está enxergando"). A regra mora em `AvisosDeVencido` (Application, com
+  `AvisosDeVencidoTests`): **guia vencida** = código pendente de baixa (a MESMA regra do selo
+  "Guia pendente") há MAIS de N dias desde a data prevista, com N em Parâmetros
+  (`ParametrosService.ObterDiasGuiaVencidaAsync`, chave `DiasGuiaVencidaNaAgenda`, padrão 10 —
+  confirmado pelo dono em 08/12/2026); **consulta vencida / vence em breve** = a regra de
+  sempre (`ARenovarNosHorariosAsync`). O atraso da guia conta até HOJE, e ela só acende em
+  horário vivo de hoje em diante. Chave PRÓPRIA, e não o prazo de decisão: mudar quando a
+  agenda avisa não pode mudar quando o faturamento bloqueia. As três telas da Recepção (e do
+  Gerente) desenham a mesma regra: na Agenda do dia o selo neon vai na coluna Status, FORA do
+  teto de três da fila, e o selo vermelho/âmbar da mesma guia ou consulta SAI da linha (senão
+  a cobrança aparece duas vezes); na Grade o cartão INTEIRO fica neon (é o que se vê no
+  cartão compacto de 30 min, sem depender do mouse); na Visão geral, uma faixa no topo com o
+  atalho "Ver na Agenda do dia" já recortado em "só vencidos". **O neon é de UM aviso só**
+  (tokens `--vencido*`, `Cor.Neon.*`): gastá-lo noutro selo o devolve à dúzia de vermelhos que
+  a secretária deixou de ler. **Falha de leitura não some em silêncio**: a faixa diz "Não foi
+  possível conferir…" (`VencidosDosHorarios.NaoVerificado`) — "nada vencido" por erro não pode
+  ter a cara de "nada vencido".
 - **A consulta a renovar chega ao horário** (`ConsultaService.SituacaoDeAsync` /
   `DoPacienteAsync`): a consulta renovável era lida em exatamente DOIS lugares — a aba
   Consultas e o painel de pendências —, e nenhum deles é onde a secretária está quando
@@ -2404,6 +2423,23 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   elegível e **não avaliado** (login, hash, schema, rede); falha nunca vira "não elegível". O hash
   do web service é em ISO-8859-1; o do lote (`TissExportService`) segue em UTF-8 e não foi mexido.
   Não há homologação no manual da operadora: toda chamada é produção. `docs/tiss-webservice-petrobras.md`.
+- **SulAmérica no conector TISS (dez/2026, envio DESLIGADO)**: ela é convênio PERSONALIZADO, então a
+  operadora é achada pelo REGISTRO ANS do cadastro (`OperadorasTiss.DoCadastro`: 000043 ou 006246), nunca
+  pela família — `Da(Personalizado)` continua nulo, senão o Particular viraria SulAmérica. Não se cria valor
+  novo no enum `Convenio` para ela: viraria opção no seletor dos apps antigos. O código do prestador é o
+  CADASTRADO no servidor (`comando.sh codigo`), fora do repositório; sem ele, o teste para com a frase do
+  comando. As mensagens saem no namespace `…/schemas/40300` do WSDL dela (`TissMensagemWs.NoNamespace`, só
+  o nome das tags; o hash é do texto) e a volta é normalizada em `TissMensagemWs.Abrir`. Homologação é um
+  endereço POR SERVIÇO (`EnderecosHomologacao`). Segunda rodada (dez/2026): o modelo da guia é POR TIPO (`OperadoraTiss.ModeloPara`: consulta na guia de
+  consulta, acupuntura na SP/SADT) e um lote leva um modelo só (o envio em lotes separa); o TOKEN é regra do
+  catálogo (`TokenDoBeneficiarioTiss`), nos dois modelos — a Amil com a dela, a SulAmérica sem aceitar ausência
+  (sem token a guia não entra no lote; `GuiaAnsNaBaixa.FaltaConfirmacao`); `GuiaAnsNaBaixa.ComRegrasDa` põe as regras
+  do catálogo nos campos na proposta E no serviço que grava (o formulário não decide). Protocolo de um envio que
+  volta 5002/7 é "ainda não processado": nova CONSULTA agendada, nunca reenvio do lote (`FilaTiss.ProximaConsultaDoProtocolo`).
+  Terceira rodada (dez/2026): o token na TELA vem da regra (`GuiaAnsEmEdicao.RotuloDoToken/DicaDoToken/TamanhoMaximoDoToken/
+  EscolheAFormaDeConfirmar`) — a Razor não decide; e a situação do protocolo dá o desfecho POR GUIA (pago, a receber,
+  glosa parcial/total, cancelada, retida) em `DesfechoDaGuiaNoProtocolo`, gravado na frase da linha, sem coluna nova.
+  `docs/tiss-conector.md` (seção SulAmérica), `TissSulAmericaTests`, `TissSulAmericaGuiaTests`.
 - **Baixa de CONSULTA da Saúde Petrobras pede a guia ANS (nov/2026, pedido da direção)**: o formulário de
   baixa abre com os campos da "Guia de Consulta" do portal da operadora, na mesma ordem e numeração, já
   preenchidos; a guia conferida é gravada em `GuiasTissConsulta` (1:1 com a guia) no mesmo `SaveChanges`
@@ -5087,6 +5123,37 @@ Os TIPOS de atendimento da direção (Infertilidade, Ginecologia, Suplementaçã
 especialidades de consulta; os dois novos vêm de `EspecialidadeCatalogoService.DaCasa` (catálogo,
 nunca o enum — `FaturamentoCongeladoTests` os lista de propósito). É a consulta de Infertilidade
 que faz a tela pedir a guia interna (`InfertilidadeNaTela.EhInfertilidade`); não há chave separada.
+⚠️ **Dez/2026 (desenho do casal v2.3, fatia 5): a chave passou a ser o CATÁLOGO.** A especialidade
+tem `PedeGuiaInterna`, `GuiaInternaPadrao` e `AceitaCasal` (Configurações › Especialidades);
+`EhInfertilidade` lê a marca e só cai nos dois códigos fixos quando o catálogo não conhece o código.
+A guia padrão vem escolhida SÓ para paciente mulher (`InfertilidadeNaTela.GuiaInicial`); homem e
+ficha sem paciente veem "Escolha a guia". A tela manda `""`, nunca nulo, quando nada foi escolhido:
+nulo é "não é infertilidade" e gravaria sem guia. Campo novo na especialidade entra em
+`ConfiguracoesFaturamentoNaTela.Copia` E em `ClinicaRepositorio.SalvarEspecialidadeAsync` — a
+criação funciona sem eles, é a edição que apaga.
+
+- **O ATENDIMENTO DE CASAL: dois horários, uma entrada, na titular** (dez/2026, desenho do casal v2.3,
+fatia 1): o marido tem ficha própria e é atendido no mesmo horário da esposa. São dois `Agendamento`
+com o mesmo `CasalId` (o formato do `SerieId`); `CasalTitular` diz quem paga (quem foi marcado
+primeiro). Regras puras em `CasalNaAgenda`; os atos (marcar, lançar, acrescentar, juntar, desfazer) em
+`CasalService`, numa transação, com um evento de trilha por ficha. O par não conflita com ele mesmo
+(`ConflitosAsync(casalId)`); chegada, cancelar, falta, remarcar e a série valem para OS DOIS. A entrada
+única nasce na titular pelo lançamento de sempre (`ReceitaDoParticularService`): cada um paga a metade
+do preço de TABELA na sua cobrança (700 + 700 → 700; misto 0 + 700 → 350), e o atendimento do parceiro
+aponta para o dela (`CasalTitularAtendimentoId`) — é isso que o tira do "particular sem receita" dos
+seis leitores. A entrada do casal não vira o "combinado" do `UltimoRecebimentoDoPacienteAsync`. Repasse
+por valor fixo e minutos ocupados contam o casal uma vez. ⚠️ **Travas provisórias até a fatia 2**:
+trocar a forma de um só, estornar um só e pagar ao marcar no parceiro são recusados com a frase de
+`CasalNaAgenda`; a saída é desfazer o casal. Testes: `CasalTests`.
+  As TELAS (fatia 1b): "Quem vem: Individual | Casal" é UM componente (`EscolhaDoCasal`) para o Marcar, o
+Lançar e o formulário do horário novo; aparece só quando o tipo aceita casal e nasce um horário NOVO (no
+Lançar sobre o horário do dia, não — esse já foi marcado). Textos, total e "Ao marcar / Ao lançar" moram em
+`CasalNaTela`: no Marcar a entrada nasce no Finalizar; no Lançar, agora (é o `ReceitaDoParticularService`
+no lançamento); com a titular pelo plano, a metade do parceiro sai em nome DELE até a fatia 4. O selo
+"Casal com …" (agenda do dia, Grade, janela do horário) e o nome do comprovante leem o par entre os
+horários já lidos (`CasalNaAgenda.Selo` / `NomesDoComprovante`), sem consulta nova por linha. Acrescentar,
+juntar e desfazer ficam na janela do horário. No particular, a guia interna continua (é classificação do
+relatório e do repasse), com o rótulo "Classificar como".
 
 - **O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO** (dez/2026, caso real): o perfil Gerente
 sozinho decidia o finalizar da tela do paciente — rótulo "Concluir sessão", a pergunta de gerente e,

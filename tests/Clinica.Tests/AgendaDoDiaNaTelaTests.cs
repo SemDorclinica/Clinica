@@ -365,6 +365,7 @@ public class AgendaDoDiaNaTelaTests
         Assert.Single(ReservasNaAgendaDoDia.Visiveis(reservas, new FiltroAgendaDoDia(Busca: "julia")));   // sem acento e sem caixa
         Assert.Empty(ReservasNaAgendaDoDia.Visiveis(reservas, new FiltroAgendaDoDia(Situacao: "chegou")));
         Assert.Empty(ReservasNaAgendaDoDia.Visiveis(reservas, new FiltroAgendaDoDia(Resposta: "confirmou")));
+        Assert.Empty(ReservasNaAgendaDoDia.Visiveis(reservas, new FiltroAgendaDoDia(SoVencidos: true)));   // sem ficha, nada vence
     }
 
     [Fact]

@@ -45,10 +45,43 @@ public static class EstornoNaTela
           + "desfazer exigiria ressuscitar a anterior, e receita já emitida sob a nova ficaria inválida. Se for o caso, "
           + "resolva pela aba Consultas.";
 
-    public static string? Horario(PreviaDoEstorno p) => p.AgendamentoId is null ? null
+    public static string? Horario(PreviaDoEstorno p, bool casalInteiro = false) => p.AgendamentoId is null ? null
+        : casalInteiro && p.Casal is { Pergunta: true } c ? Modelos.CasalNaAgenda.EstornoHorariosDoCasal(c.Titular, c.Parceiro)
         : "O horário deste atendimento volta para \"Agendado\" e poderá ser lançado de novo.";
 
     /// <summary>O motivo é obrigatório — é o que fica na trilha. Sem ele o botão nem acende.</summary>
-    public static bool PodeEstornar(PreviaDoEstorno? p, string? motivo, bool temPermissao)
-        => p is not null && p.Pode && temPermissao && !string.IsNullOrWhiteSpace(motivo);
+    public static bool PodeEstornar(PreviaDoEstorno? p, string? motivo, bool temPermissao, bool casalInteiro = false)
+        => p is not null && p.Pode && temPermissao && !string.IsNullOrWhiteSpace(motivo) && ImpedimentoDoCasal(p, casalInteiro) is null;
+
+    // ── O casal (dez/2026, fatia 2, §3.8) ──
+    public const string PerguntaDoCasal = "O que estornar?";
+
+    public static string OpcaoCasalInteiro(CasalNoEstorno c)
+        => $"O casal inteiro ({Modelos.CasalNaAgenda.PrimeiroNome(c.Titular)} e {Modelos.CasalNaAgenda.PrimeiroNome(c.Parceiro)})";
+
+    public static string OpcaoSoUm(CasalNoEstorno c) => $"Só {Modelos.CasalNaAgenda.PrimeiroNome(c.EhTitular ? c.Titular : c.Parceiro)}";
+
+    /// <summary>
+    /// A frase do que acontece com o casal e com o dinheiro, conforme a escolha. No "casal inteiro" o dinheiro só
+    /// aparece quando a caixinha do caixa está marcada — senão a frase contradiz a caixinha (QA do Design, dez/2026).
+    /// </summary>
+    public static string? FraseDoCasal(PreviaDoEstorno p, bool casalInteiro, bool desfazerCaixa = false) => p.Casal is not { } c ? null
+        : c.Pergunta ? (casalInteiro
+            ? c.FraseCasalInteiro + (desfazerCaixa && p.EntradaNoCaixa is { } v ? " " + Modelos.CasalNaAgenda.EstornoSaiDoCaixa(v) : "")
+            : c.FraseSoUm)
+        : c.EhTitular ? null // o parceiro ainda não foi atendido: o estorno dela é o de sempre, o casal continua
+        : c.FraseSoUm;
+
+    /// <summary>O que impede a escolha feita (guia do outro já baixada; repasse fechado na troca de titular).</summary>
+    public static string? ImpedimentoDoCasal(PreviaDoEstorno p, bool casalInteiro)
+        => p.Casal is { Pergunta: true } c ? (casalInteiro ? c.ImpedimentoCasalInteiro : c.ImpedimentoSoUm) : null;
+
+    /// <summary>No "só ela" o dinheiro passa ao parceiro, e no parceiro ele fica na titular: não há caixa a desfazer.</summary>
+    public static bool OfereceCaixa(PreviaDoEstorno p, bool casalInteiro)
+        => p.TemCaixa && (p.Casal is not { } c || (c.EhTitular && (casalInteiro || !c.ParceiroAtendido)));
+
+    /// <summary>O rótulo da caixinha no casal inteiro diz que é o dinheiro dos dois.</summary>
+    public static string? RotuloCaixaDoCasal(PreviaDoEstorno p, bool casalInteiro)
+        => p.Casal is { Pergunta: true } && casalInteiro && p.EntradaNoCaixa is { } v
+            ? $"Cancelar a entrada do casal no caixa ({v.ToString("C", PtBr)})" : RotuloCaixa(p);
 }

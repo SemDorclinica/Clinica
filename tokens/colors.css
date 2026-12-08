@@ -13,6 +13,8 @@
 --laranja-100:#FFEDD5;--laranja-600:#EA580C;--laranja-700:#C2410C;
 --vermelho-100:#FEE2E2;--vermelho-600:#DC2626;--vermelho-700:#B91C1C;
 --ciano-100:#E0F2FE;--ciano-500:#0EA5E9;--ciano-700:#0369A1;
+/* Azul neon (dez/2026): só o aviso de guia e consulta VENCIDA na agenda */
+--neon-50:#EEEEFF;--neon-500:#5A5CFF;--neon-600:#3A3CE0;
 /* Famílias de modalidade da agenda (só na suíte — o faturamento não as usa) */
 --violeta-50:#F5F3FF;--violeta-600:#7C3AED;--teal-50:#F0FDFA;--teal-600:#0D9488;--rosa-50:#FDF2F8;--rosa-600:#DB2777;--verde-50:#F0FDF4;
 /* Semáforo de urgência (UrgenciaParaCorConverter) */
@@ -27,6 +29,7 @@
 --aviso:var(--laranja-600);--aviso-suave:var(--laranja-100);--aviso-texto:var(--laranja-700);
 --erro:var(--vermelho-600);--erro-hover:var(--vermelho-700);--erro-suave:var(--vermelho-100);--erro-texto:var(--vermelho-700);
 --info:var(--ciano-500);--info-suave:var(--ciano-100);--info-texto:var(--ciano-700);
+--vencido:var(--neon-500);--vencido-texto:#FFFFFF;--vencido-borda:var(--neon-600);--vencido-suave:var(--neon-50);--vencido-tinta:var(--cinza-900);--vencido-brilho:rgba(90,92,255,.5);
 --snackbar-sucesso:#4ADE80;--snackbar-erro:#F87171;
 --sidebar-bg:#FFFFFF;--sidebar-item-ativo:var(--azul-50);--sidebar-item-hover:var(--cinza-100);
 --sidebar-texto:var(--cinza-700);--sidebar-texto-ativo:var(--azul-600);
