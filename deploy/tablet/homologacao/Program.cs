@@ -41,7 +41,7 @@ await using var tx=await destino.Database.BeginTransactionAsync();
 // A equipe fictícia: uma médica (atende no posto e no tablet) e uma recepcionista (a gestão web).
 // Nenhum CPF, conselho ou nome de verdade; o "HML" no nome deixa claro em qualquer tela ou PDF.
 var medica=new Profissional {Nome="Dra. Teste Homologação (fictícia)",NomeCurto="Dra. Teste HML",
-    RegistroConselho="CRM-XX 000000 (fictício)",ConselhoProfissional="CRM",NumeroConselho="000000",UfConselho="RJ",Ativo=true};
+    RegistroConselho="CRM-XX 000000 (fictício)",ConselhoProfissional="06",NumeroConselho="000000",UfConselho="33",Ativo=true};
 destino.Profissionais.Add(medica);
 await destino.SaveChangesAsync();
 
