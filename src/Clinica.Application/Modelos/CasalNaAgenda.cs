@@ -1,0 +1,110 @@
+using System.Globalization;
+using Clinica.Domain.Entities;
+
+namespace Clinica.Application.Modelos;
+
+/// <summary>
+/// O ATENDIMENTO DE CASAL na agenda (dez/2026, desenho do casal v2.3, fatia 1). O pedido da
+/// direção: o marido tem ficha própria e é atendido no mesmo horário da esposa, e o casal paga
+/// UMA vez. São dois horários com o mesmo <see cref="Agendamento.CasalId"/>; a titular (quem foi
+/// marcado primeiro) leva a entrada única.
+///
+/// Esta classe é pura (sem banco): quem é titular, quanto o casal paga, os rótulos e o "uma vez
+/// por casal" dos leitores de agenda. Quem grava é o <c>CasalService</c>.
+/// </summary>
+public static class CasalNaAgenda
+{
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>A chave nova de um casal — o mesmo formato do <see cref="Agendamento.SerieId"/>.</summary>
+    public static string NovoId() => Guid.NewGuid().ToString("N")[..32];
+
+    public static bool EhCasal(Agendamento ag) => ag.CasalId is not null;
+
+    /// <summary>O parceiro: está num casal e não é quem paga.</summary>
+    public static bool EhParceiro(Agendamento ag) => ag.CasalId is not null && ag.CasalTitular != true;
+
+    /// <summary>
+    /// O tipo de atendimento oferece "Individual | Casal"? Até a fatia 5 (o catálogo diz quem
+    /// aceita casal), só a consulta de INFERTILIDADE de código fixo.
+    /// </summary>
+    public static bool AceitaCasal(bool ehConsulta, string? especialidadeCodigo)
+        => ehConsulta && string.Equals(especialidadeCodigo,
+            Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoInfertilidade, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Quanto o casal paga, numa entrada só, na titular: cada um paga a METADE do preço do tipo
+    /// na SUA cobrança (decisão do dono, 08/12). Nulo ou zero = aquela pessoa não paga pelo
+    /// particular (vai pelo plano). O centavo ímpar fica na titular.
+    /// Ex.: 700 + 700 → 350 + 350 = 700; 0 (plano) + 700 → 350.
+    /// </summary>
+    public static decimal ValorDoCasal(decimal? precoDaTitular, decimal? precoDoParceiro)
+        => ParteDaTitular(precoDaTitular) + ParteDoParceiro(precoDoParceiro);
+
+    /// <summary>A metade da titular: o que sobra da metade do parceiro (o centavo ímpar fica nela).</summary>
+    public static decimal ParteDaTitular(decimal? preco)
+        => preco is > 0m ? preco.Value - ParteDoParceiro(preco) : 0m;
+
+    /// <summary>A metade do parceiro, arredondada para baixo no centavo.</summary>
+    public static decimal ParteDoParceiro(decimal? preco)
+        => preco is > 0m ? Math.Floor(preco.Value * 100m / 2m) / 100m : 0m;
+
+    /// <summary>"Talita dos Santos + Marcos" — o nome inteiro de quem paga e o primeiro do parceiro.</summary>
+    public static string Rotulo(string? titular, string? parceiro)
+        => $"{(titular ?? "").Trim()} + {PrimeiroNome(parceiro)}";
+
+    /// <summary>A descrição da entrada única (é a que aparece no caixa e no recibo).</summary>
+    public static string DescricaoDaEntrada(string descricaoIndividual, string? titular, string? parceiro)
+    {
+        var texto = $"{descricaoIndividual} — casal: {Rotulo(titular, parceiro)}";
+        return texto.Length <= TetoDaDescricao ? texto : texto[..TetoDaDescricao];
+    }
+
+    /// <summary>O teto da coluna <c>Lancamentos.Descricao</c>.</summary>
+    public const int TetoDaDescricao = 200;
+
+    public static string PrimeiroNome(string? nome)
+        => (nome ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+
+    /// <summary>
+    /// A chave de contagem "uma vez por casal": o casal conta como UMA consulta nos leitores que
+    /// contam horários (minutos ocupados, repasse por atendimento). Fora de casal, o próprio horário.
+    /// </summary>
+    public static string ChaveDeContagem(Agendamento ag) => ag.CasalId ?? "#" + ag.Id;
+
+    /// <summary>Quantas consultas os horários dão, contando cada casal uma vez.</summary>
+    public static int Consultas(IEnumerable<Agendamento> horarios)
+        => horarios.Select(ChaveDeContagem).Distinct().Count();
+
+    /// <summary>Os minutos de agenda ocupados, com o casal contado uma vez (o mais longo dos dois).</summary>
+    public static int MinutosOcupados(IEnumerable<Agendamento> horarios)
+        => horarios.GroupBy(ChaveDeContagem).Sum(g => g.Max(a => a.DuracaoEfetiva));
+
+    // ==================== as frases ====================
+
+    /// <summary>
+    /// A trava provisória da fatia 1 (o "só um" chega na fatia 2): o que não dá para fazer em uma
+    /// pessoa só sem deixar dinheiro preso a um horário que mudou.
+    /// </summary>
+    public const string RecusaSoUm = "Neste casal, faça pelos dois ou desfaça o casal antes.";
+
+    public static string RecusaPagamentoNoParceiro(string? titular)
+        => $"O pagamento do casal fica no horário de {PrimeiroNome(titular)}.";
+
+    public const string RecusaSemParceiro = "Escolha o parceiro ou a parceira pela busca de pacientes.";
+    public const string RecusaMesmaFicha = "O casal são duas fichas diferentes: escolha a outra pessoa.";
+    public const string RecusaTipo = "Só a consulta de infertilidade é marcada em casal.";
+    public const string RecusaJaEmCasal = "Este horário já é de um casal.";
+
+    public static string RecusaJuntarComDuasEntradas(string? parceiro, decimal valor)
+        => $"{PrimeiroNome(parceiro)} já tem {valor.ToString("C2", PtBr)} no caixa. Estorne essa entrada no Caixa e junte de novo: o casal paga uma vez.";
+
+    /// <summary>
+    /// O aviso quando o casal se forma DEPOIS de a titular ter pago e o total muda (casal misto).
+    /// O dinheiro nunca muda sozinho (§3.7): quem ajusta é o Financeiro.
+    /// </summary>
+    public static string? AvisoDeDiferenca(decimal valorDoCasal, decimal pago)
+        => valorDoCasal == pago || pago <= 0m ? null
+            : $"O casal passa a custar {valorDoCasal.ToString("C2", PtBr)}; há {pago.ToString("C2", PtBr)} lançados. "
+              + (pago > valorDoCasal ? "Devolva a diferença pelo Financeiro." : "Cobre a diferença pelo Financeiro.");
+}

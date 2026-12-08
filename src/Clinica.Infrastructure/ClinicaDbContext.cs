@@ -341,6 +341,10 @@ public class ClinicaDbContext : DbContext
             e.Property(a => a.MotivoEstorno).HasMaxLength(300);
             e.Ignore(a => a.Estornado);
             e.HasKey(a => a.Id);
+            // O parceiro aponta para o atendimento da titular (dez/2026, fatia 1). Sem cascata:
+            // apagar um não leva o outro — só solta a ligação, como o horário faz com o atendimento.
+            e.HasOne(a => a.CasalTitularAtendimento).WithMany().HasForeignKey(a => a.CasalTitularAtendimentoId)
+                .OnDelete(DeleteBehavior.SetNull);
             e.Property(a => a.Numero).HasMaxLength(30);
             e.HasIndex(a => a.Numero);
             e.Property(a => a.Modalidade).HasConversion<string>().HasMaxLength(40);
@@ -628,6 +632,9 @@ public class ClinicaDbContext : DbContext
             // opcionais — desligar um profissional não pode apagar a agenda dele.
             e.Property(a => a.SerieId).HasMaxLength(40);
             e.HasIndex(a => a.SerieId);
+            // O casal (dez/2026, fatia 1): mesmo formato e mesmo índice da série.
+            e.Property(a => a.CasalId).HasMaxLength(40);
+            e.HasIndex(a => a.CasalId);
             e.Property(a => a.ChegadaEm).HasColumnType("timestamp without time zone");
             e.Property(a => a.ChamadoEm).HasColumnType("timestamp without time zone");
             e.Property(a => a.InicioAtendimentoEm).HasColumnType("timestamp without time zone");

@@ -119,6 +119,13 @@ namespace Clinica.Infrastructure.Migrations
                     b.Property<int?>("AtendimentoSubstitutoId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CasalId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool?>("CasalTitular")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("ChamadoEm")
                         .HasColumnType("timestamp without time zone");
 
@@ -232,6 +239,8 @@ namespace Clinica.Infrastructure.Migrations
                     b.HasIndex("AtendimentoId");
 
                     b.HasIndex("AtendimentoSubstitutoId");
+
+                    b.HasIndex("CasalId");
 
                     b.HasIndex("ChaveImportacao")
                         .IsUnique();
@@ -610,6 +619,9 @@ namespace Clinica.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CasalTitularAtendimentoId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Categoria")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -679,6 +691,8 @@ namespace Clinica.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CasalTitularAtendimentoId");
 
                     b.HasIndex("Numero");
 
@@ -8192,11 +8206,18 @@ namespace Clinica.Infrastructure.Migrations
 
             modelBuilder.Entity("Clinica.Domain.Entities.Atendimento", b =>
                 {
+                    b.HasOne("Clinica.Domain.Entities.Atendimento", "CasalTitularAtendimento")
+                        .WithMany()
+                        .HasForeignKey("CasalTitularAtendimentoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Clinica.Domain.Entities.Paciente", "Paciente")
                         .WithMany("Atendimentos")
                         .HasForeignKey("PacienteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CasalTitularAtendimento");
 
                     b.Navigation("Paciente");
                 });

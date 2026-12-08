@@ -5088,6 +5088,20 @@ especialidades de consulta; os dois novos vêm de `EspecialidadeCatalogoService.
 nunca o enum — `FaturamentoCongeladoTests` os lista de propósito). É a consulta de Infertilidade
 que faz a tela pedir a guia interna (`InfertilidadeNaTela.EhInfertilidade`); não há chave separada.
 
+- **O ATENDIMENTO DE CASAL: dois horários, uma entrada, na titular** (dez/2026, desenho do casal v2.3,
+fatia 1): o marido tem ficha própria e é atendido no mesmo horário da esposa. São dois `Agendamento`
+com o mesmo `CasalId` (o formato do `SerieId`); `CasalTitular` diz quem paga (quem foi marcado
+primeiro). Regras puras em `CasalNaAgenda`; os atos (marcar, lançar, acrescentar, juntar, desfazer) em
+`CasalService`, numa transação, com um evento de trilha por ficha. O par não conflita com ele mesmo
+(`ConflitosAsync(casalId)`); chegada, cancelar, falta, remarcar e a série valem para OS DOIS. A entrada
+única nasce na titular pelo lançamento de sempre (`ReceitaDoParticularService`): cada um paga a metade
+do preço de TABELA na sua cobrança (700 + 700 → 700; misto 0 + 700 → 350), e o atendimento do parceiro
+aponta para o dela (`CasalTitularAtendimentoId`) — é isso que o tira do "particular sem receita" dos
+seis leitores. A entrada do casal não vira o "combinado" do `UltimoRecebimentoDoPacienteAsync`. Repasse
+por valor fixo e minutos ocupados contam o casal uma vez. ⚠️ **Travas provisórias até a fatia 2**:
+trocar a forma de um só, estornar um só e pagar ao marcar no parceiro são recusados com a frase de
+`CasalNaAgenda`; a saída é desfazer o casal. Testes: `CasalTests`.
+
 - **O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO** (dez/2026, caso real): o perfil Gerente
 sozinho decidia o finalizar da tela do paciente — rótulo "Concluir sessão", a pergunta de gerente e,
 pior, NÃO gravar a folha. O médico que é também o gerente escrevia a evolução, finalizava, e ela só
