@@ -169,6 +169,10 @@ public sealed class CasalConfirmacaoTests : IDisposable
         linhas[0].Paciente.Should().Be("Talita dos Santos Ficticia + Marcos");
         linhas[0].DoCasal.Should().BeTrue();
         linhas[0].Parceiro.Should().Be("Marcos Ficticio");
+        ConfirmacoesNaTela.PerguntaDeDispensar(linhas[0])
+            .Should().StartWith("Por que Talita dos Santos Ficticia + Marcos (09:00) não serão avisados?");
+        ConfirmacoesNaTela.PerguntaDeDispensar(linhas[0] with { Parceiro = null })
+            .Should().Contain("não será avisado?");
     }
 
     [Fact]

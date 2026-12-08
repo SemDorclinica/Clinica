@@ -137,6 +137,12 @@ public static class ConfirmacoesNaTela
             })
             .ToList();
 
+    /// <summary>A pergunta do "Dispensar da rodada" — no plural para o casal (dez/2026, fatia 3).</summary>
+    public static string PerguntaDeDispensar(SessaoDaRodada l)
+        => $"Por que {l.Paciente} ({l.Quando.ToString("HH:mm", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}) "
+           + (l.DoCasal ? "não serão avisados" : "não será avisado")
+           + "? Ex.: já confirmou pessoalmente, avisou por telefone.";
+
     public static SessaoDaRodada Linha(ContatoCampanha c, DateOnly dia)
     {
         var quando = c.Agendamento?.DataHora ?? dia.ToDateTime(TimeOnly.MinValue);

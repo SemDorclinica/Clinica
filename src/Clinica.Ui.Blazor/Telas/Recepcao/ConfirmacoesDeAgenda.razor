@@ -459,7 +459,7 @@
     {
         if (!Exigir(Permissao.EditarAgenda, "dispensar a sessão da rodada")) return;
         var motivo = await Dialogos.PerguntarTextoAsync("Dispensar da rodada",
-            $"Por que {l.Paciente} ({l.Quando.ToString("HH:mm", Formato.PtBr)}) não será avisado? Ex.: já confirmou pessoalmente, avisou por telefone.");
+            ConfirmacoesNaTela.PerguntaDeDispensar(l));
         if (motivo is null) return;
         if (await ExecutarAsync(async () =>
             {
