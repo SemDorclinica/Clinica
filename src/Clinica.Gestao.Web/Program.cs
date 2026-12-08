@@ -120,9 +120,12 @@ builder.Services.AddRazorComponents()
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetFixedWindowLimiter(
-        "gestao:" + OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket)),
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 300, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Arquivo estático fora do balde: senão o 3º F5 do minuto (≈100 arquivos cada) deixava a tela em branco (429).
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => LimiteDaGestao.ArquivoEstatico(ctx)
+        ? RateLimitPartition.GetNoLimiter("gestao:estatico")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            "gestao:" + OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket)),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = LimiteDaGestao.PorMinuto, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // Nunca registrar corpo, cookie ou exceção com dado de saúde.
