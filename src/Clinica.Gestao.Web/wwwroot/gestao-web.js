@@ -50,11 +50,16 @@ window.gestaoWeb = {
 
   escolher(aceitar, teto) {
     return new Promise(resolver => {
+      // A entrada fica PRESA à página (escondida) enquanto a pessoa escolhe: solta, só a própria escuta a
+      // segurava, e a coleta de lixo do navegador a levava antes do 'change' — o .ofx escolhido depois de
+      // um minuto procurando na pasta era ignorado sem aviso (homologação, dez/2026).
       const entrada = document.createElement('input');
       entrada.type = 'file';
+      entrada.hidden = true;
       if (aceitar) entrada.accept = aceitar;
+      document.body.append(entrada);
       let respondido = false;
-      const responder = valor => { if (!respondido) { respondido = true; resolver(valor); } };
+      const responder = valor => { if (!respondido) { respondido = true; entrada.remove(); resolver(valor); } };
       entrada.addEventListener('change', () => {
         const arquivo = entrada.files && entrada.files[0];
         if (!arquivo) return responder(null);
