@@ -48,6 +48,41 @@ public class FechamentoSessaoNaTelaTests
             .Should().Contain("Não há mais nada", "sem pacote não há o que debitar, mesmo com a caixinha marcada");
     }
 
+    [Fact]
+    public void Resumo_do_particular_nao_fala_em_guia_e_o_do_convenio_fica_como_estava()
+    {
+        // Bateria leiga da homologação (dez/2026): "A guia já está no faturamento" para quem não tem guia.
+        FechamentoSessaoNaTela.Resumo(false, false, true, false, particular: true, jaNoCaixaSemForma: true)
+            .Should().Be("Particular · lançado no caixa. Concluir grava como foi pago nessa mesma entrada.");
+        FechamentoSessaoNaTela.Resumo(false, false, false, false, particular: true, jaNoCaixaSemForma: true)
+            .Should().Be("Particular · lançado no caixa. Não há mais nada a registrar.");
+        FechamentoSessaoNaTela.Resumo(false, false, true, false, particular: true)
+            .Should().Be("Particular, sem guia. Concluir lança a entrada no caixa.");
+        FechamentoSessaoNaTela.Resumo(true, true, true, false, particular: false)
+            .Should().Be("A guia já está no faturamento. Concluir debita 1 sessão do pacote e lança a entrada no caixa.");
+    }
+
+    [Fact]
+    public void Sessao_ja_no_caixa_sem_forma_nasce_marcada_e_o_casal_diz_a_divisao()
+    {
+        var p = Proposta(valor: 300m, procedencia: FechamentoSessaoService.ProcedenciaDaEntradaSemForma, particular: true) with
+        {
+            EntradaSemForma = new EntradaSemFormaNoCaixa(9, 300m),
+            PartesDoCasal = [150m, 150m]
+        };
+        FechamentoSessaoNaTela.GerarLancamentoInicial(p, podeCaixa: true).Should().BeTrue("falta só dizer como foi pago");
+        FechamentoSessaoNaTela.GerarLancamentoInicial(p, podeCaixa: false).Should().BeFalse();
+        FechamentoSessaoNaTela.RotuloDoCaixa(p).Should().Be("Informar como esta sessão foi paga");
+        FechamentoSessaoNaTela.RotuloDoCasal(p).Should().Be("Casal · 150,00 + 150,00");
+        FechamentoSessaoNaTela.DicaDoValor(p).Should().StartWith("Casal · 150,00 + 150,00 — já está no caixa");
+        FechamentoSessaoNaTela.ValorInicial(p).Should().Be("300,00");
+
+        var individual = Proposta(valor: 180m, procedencia: "igual à sessão de 01/10/2026", sugere: true);
+        FechamentoSessaoNaTela.RotuloDoCasal(individual).Should().BeNull();
+        FechamentoSessaoNaTela.DicaDoValor(individual).Should().Be("igual à sessão de 01/10/2026");
+        FechamentoSessaoNaTela.RotuloDoCaixa(individual).Should().Be("Registrar como esta sessão foi paga");
+    }
+
     // ==================== a proposta, como a tela a mostra ====================
 
     [Fact]

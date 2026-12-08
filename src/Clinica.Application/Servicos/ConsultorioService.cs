@@ -496,6 +496,7 @@ public sealed class ConsultorioService
         {
             ModalidadeFamilia = a.ModalidadePrevista,
             InfertilidadeGuiaDe = a.InfertilidadeGuiaDe,
+            Particular = ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular),
             ColetaPreventivo = a.ColetaPreventivo,
             EsperaMinutos = a.EsperaMinutos(DateTime.Now),
             ChamadoHaMinutos = a.ChamadoHaMinutos(DateTime.Now),

@@ -275,6 +275,41 @@ public class CasalTests : IDisposable
         semDinheiro.Should().BeEmpty("o parceiro não é sessão particular sem receita: o dinheiro está na titular");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fechar_a_sessao_do_casal_mostra_a_divisao_e_grava_a_forma_na_entrada_unica(bool pelaTitular)
+    {
+        // Bateria leiga da homologação (dez/2026): o "Fechar sessão" do casal propunha o total sem dizer que era
+        // casal e pedia a forma (PIX) sem gravá-la. Sessão no passado: pagamento futuro não é "pago agora".
+        var r = await CasalAsync(DateTime.Today.AddDays(-7).AddHours(10));
+        await _agenda.ConfirmarPresencaAsync(r.Titular.Id, default, "medica");
+        await _agenda.ConfirmarPresencaAsync(r.Parceiro.Id, default, "medica");
+        _db.ChangeTracker.Clear();
+        var entrada = Entradas().Should().ContainSingle().Subject;
+
+        var financeiro = new FinanceiroService(_repo);
+        var fechamento = new FechamentoSessaoService(_repo, _agenda, new PacoteService(_repo), new EstoqueService(_repo),
+            financeiro, new PrecoParticularService(_repo), new ContasService(_repo));
+        var horario = pelaTitular ? r.Titular.Id : r.Parceiro.Id;
+
+        var proposta = await fechamento.PrepararAsync(horario);
+        proposta.EntradaSemForma.Should().Be(new EntradaSemFormaNoCaixa(entrada.Id, 700m),
+            "o parceiro não tem entrada própria: a do casal está na titular");
+        proposta.SugereLancamento.Should().BeFalse("o casal já está no caixa; cobrar de novo seria cobrar duas vezes");
+        proposta.PartesDoCasal.Should().Equal(350m, 350m);
+        FechamentoSessaoNaTela.RotuloDoCasal(proposta).Should().Be("Casal · 350,00 + 350,00");
+
+        var resultado = await fechamento.ConcluirAsync(new DecisaoFechamento(horario, GerarLancamento: true, Valor: 700m,
+            Forma: FormaPagamento.Pix, DataPagamento: DateOnly.FromDateTime(DateTime.Today)), "recepcao");
+        resultado.Avisos.Should().BeEmpty();
+        _db.ChangeTracker.Clear();
+        var gravada = Entradas().Should().ContainSingle("a forma entra na entrada do casal, sem uma segunda").Subject;
+        gravada.Id.Should().Be(entrada.Id);
+        gravada.FormaPagamento.Should().Be(FormaPagamento.Pix);
+        gravada.Valor.Should().Be(700m);
+    }
+
     [Fact]
     public async Task Casal_misto_ela_particular_ele_pelo_plano_paga_a_metade_dela()
     {

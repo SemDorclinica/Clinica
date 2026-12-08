@@ -94,8 +94,10 @@ public sealed record LinhaMeuDia
 
     /// <summary>A guia interna do atendimento de infertilidade (nov/2026) — quem atende vê o que a recepção marcou.</summary>
     public string? InfertilidadeGuiaDe { get; init; }
-    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe);
-    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe);
+    /// <summary>Particular não tem guia (dez/2026): o selo diz "Classificado como…", o mesmo da agenda da recepção.</summary>
+    public bool Particular { get; init; }
+    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe, Particular);
+    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe, Particular);
 
     /// <summary>Em atendimento: a linha ganha o fundo do acento.</summary>
     public bool EmAtendimento => Etapa == EtapaFila.EmAtendimento;
@@ -141,6 +143,7 @@ public static class MeuDiaNaTela
         Encaixe = s.Encaixe,
         ColetaPreventivo = s.ColetaPreventivo,
         InfertilidadeGuiaDe = s.InfertilidadeGuiaDe,
+        Particular = s.Particular,
         AtendimentoId = s.AtendimentoId,
         Observacoes = s.Observacoes ?? string.Empty,
         EhHoje = DateOnly.FromDateTime(s.DataHora) == hoje,

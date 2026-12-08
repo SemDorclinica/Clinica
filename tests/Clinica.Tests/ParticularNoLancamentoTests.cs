@@ -84,16 +84,58 @@ public class ParticularNoLancamentoTests : IDisposable
     }
 
     [Fact]
-    public async Task O_fechamento_da_recepcao_nao_cobra_de_novo()
+    public async Task O_fechamento_da_recepcao_grava_a_forma_na_mesma_entrada_e_nao_cobra_de_novo()
     {
+        // Bateria leiga da homologação (dez/2026): o "Fechar sessão" pedia a forma (PIX) e não a gravava.
         await PrecoAsync(180m);
         var agendamentoId = await AgendarAsync(await PacienteAsync());
         var registro = await _fechamento.RegistrarAtendimentoAsync(agendamentoId, "recepcao");
         registro.Proposta.SugereLancamento.Should().BeFalse("a sessão já entrou no caixa no lançamento");
-        var segunda = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 180m, Forma: FormaPagamento.Pix), "recepcao");
+        registro.TemDecisao.Should().BeFalse("o Concluir continua sem perguntar como pagou (decisão do dono)");
+        _db.ChangeTracker.Clear();
+        var automatica = Entradas().Should().ContainSingle().Subject;
+
+        var proposta = await _fechamento.PrepararAsync(agendamentoId);
+        proposta.EntradaSemForma.Should().Be(new EntradaSemFormaNoCaixa(automatica.Id, 180m));
+        proposta.ValorSugerido.Should().Be(180m);
+        proposta.ProcedenciaDoValor.Should().Be(FechamentoSessaoService.ProcedenciaDaEntradaSemForma);
+        proposta.PartesDoCasal.Should().BeNull();
+
+        var fechamento = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 180m, Forma: FormaPagamento.Pix), "recepcao");
+        fechamento.Avisos.Should().BeEmpty();
+        fechamento.Lancamento!.Id.Should().Be(automatica.Id, "a forma entra na MESMA linha");
+        _db.ChangeTracker.Clear();
+        var e = Entradas().Should().ContainSingle().Subject;
+        e.FormaPagamento.Should().Be(FormaPagamento.Pix);
+        e.Status.Should().Be(StatusLancamento.Realizado);
+        e.Valor.Should().Be(180m);
+        _db.Auditoria.AsNoTracking().Should().Contain(a => a.Acao == "LancamentoFormaInformada");
+
+        (await _fechamento.PrepararAsync(agendamentoId)).EntradaSemForma.Should().BeNull("a forma já foi dita");
+        var segunda = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 180m, Forma: FormaPagamento.Dinheiro), "recepcao");
         segunda.Avisos.Should().ContainSingle(a => a.Contains("já entrou no caixa"));
         _db.ChangeTracker.Clear();
-        Entradas().Should().ContainSingle();
+        Entradas().Should().ContainSingle().Which.FormaPagamento.Should().Be(FormaPagamento.Pix);
+    }
+
+    [Fact]
+    public async Task O_fechamento_nao_muda_o_valor_nem_vira_a_receber_a_entrada_que_ja_esta_no_caixa()
+    {
+        await PrecoAsync(180m);
+        var agendamentoId = await AgendarAsync(await PacienteAsync());
+        await _fechamento.RegistrarAtendimentoAsync(agendamentoId, "recepcao");
+
+        var outroValor = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 200m, Forma: FormaPagamento.Pix), "recepcao");
+        outroValor.Avisos.Should().ContainSingle(a => a.Contains("R$ 180,00") && a.Contains("ajuste o lançamento no Financeiro"));
+        var aReceber = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 180m,
+            FicaAReceber: true, Vencimento: Dia.AddDays(30)), "recepcao");
+        aReceber.Avisos.Should().ContainSingle(a => a.Contains("já entrou no caixa como recebida"));
+
+        _db.ChangeTracker.Clear();
+        var e = Entradas().Should().ContainSingle().Subject;
+        e.FormaPagamento.Should().BeNull();
+        e.Valor.Should().Be(180m);
+        _db.Lancamentos.AsNoTracking().Count().Should().Be(1, "nenhuma conta a receber nasceu ao lado");
     }
 
     [Fact]

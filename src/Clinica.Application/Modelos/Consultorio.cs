@@ -47,6 +47,12 @@ public sealed record SessaoDoDia(
     /// <summary>A guia interna do atendimento de infertilidade (nov/2026); nulo quando não é.</summary>
     public string? InfertilidadeGuiaDe { get; init; }
 
+    /// <summary>
+    /// A sessão é PARTICULAR (marcada assim, ou pela ficha) — dez/2026: sem guia, o selo da infertilidade diz
+    /// "Classificado como…" em vez de "Lançado na guia de…", como já dizia a agenda da recepção.
+    /// </summary>
+    public bool Particular { get; init; }
+
     /// <summary>A consulta leva a COLETA DE PREVENTIVO (out/2026) — o selo que o médico vê na lista do dia.</summary>
     public bool ColetaPreventivo { get; init; }
 
