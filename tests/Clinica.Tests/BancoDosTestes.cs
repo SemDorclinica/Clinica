@@ -85,6 +85,33 @@ public static class BancoDosTestes
         return builder.UseNpgsql(ComBanco(BancoDe(conexao)));
     }
 
+    /// <summary>
+    /// A sobrecarga COM opções do SQLite (dez/2026). Os testes da "estratégia que repete como no Postgres"
+    /// dão ao SQLite uma estratégia de execução que imita o <c>EnableRetryOnFailure</c> do Npgsql. Sem esta
+    /// sobrecarga, no Postgres eles caíam num SQLite vazio ("no such table: Configuracoes"). No Postgres a
+    /// imitação sai e entra a coisa de verdade: o Npgsql com <c>EnableRetryOnFailure</c>, como o AddClinica
+    /// configura em produção.
+    /// </summary>
+    public static DbContextOptionsBuilder<ClinicaDbContext> UseSqlite(
+        this DbContextOptionsBuilder<ClinicaDbContext> builder, SqliteConnection conexao,
+        Action<Microsoft.EntityFrameworkCore.Infrastructure.SqliteDbContextOptionsBuilder> opcoes)
+    {
+        if (CadeiaAdmin is null)
+            return ConexaoSqliteDoTeste.Usar(SqliteDbContextOptionsBuilderExtensions.UseSqlite(builder, conexao, opcoes));
+        return builder.UseNpgsql(ComBanco(BancoDe(conexao)), o => o.EnableRetryOnFailure());
+    }
+
+    /// <summary>
+    /// A cadeia de conexão do banco Postgres deste teste, COM a senha (dez/2026). A do
+    /// <c>GetDbConnection().ConnectionString</c> perde a senha depois de aberta (o Npgsql não a
+    /// guarda: <c>Persist Security Info=false</c>), e a segunda conexão do teste caía em
+    /// "No password has been provided". Só no Postgres.
+    /// </summary>
+    public static string CadeiaDoPostgres(SqliteConnection conexao)
+        => CadeiaAdmin is null
+            ? throw new InvalidOperationException("Só existe com " + VariavelDeAmbiente + ".")
+            : ComBanco(BancoDe(conexao));
+
     private static string BancoDe(SqliteConnection conexao)
     {
         lock (BancoDaConexao)

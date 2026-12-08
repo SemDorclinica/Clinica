@@ -398,11 +398,16 @@ public sealed class ChatEquipeServiceTests : IDisposable
     public async Task Quem_chegou_depois_nao_herda_o_historico_como_nao_lido()
     {
         await chat.EnviarAsync(ana.Id, ChatEquipeRegras.CanalGeral, new("mensagem antiga"));
-        var nova = new UsuarioSistema { Nome = "Carla Nova", Login = "carla", Perfil = PerfilAcesso.Recepcao, CriadoEm = relogio.AddDays(1) };
+        // No Postgres a hora da mensagem é a do BANCO (gatilho da migration HoraDoChatPeloBanco), não o relógio
+        // falso do teste: "chegou depois" se mede a partir da hora gravada (dez/2026). No SQLite, o relógio.
+        var antiga = await db.MensagensEquipe.AsNoTracking().OrderByDescending(m => m.Id).Select(m => m.EnviadaEm).FirstAsync();
+        var chegada = BancoDosTestes.NoPostgres ? antiga.AddMilliseconds(1) : relogio.AddDays(1);
+        var nova = new UsuarioSistema { Nome = "Carla Nova", Login = "carla", Perfil = PerfilAcesso.Recepcao, CriadoEm = chegada };
         db.Usuarios.Add(nova);
         await db.SaveChangesAsync();
         (await chat.PainelAsync(nova.Id)).TotalNaoLidas.Should().Be(0);
         relogio = relogio.AddDays(2);
+        if (BancoDosTestes.NoPostgres) await Task.Delay(20); // a próxima hora do banco passa da chegada
         await chat.EnviarAsync(ana.Id, ChatEquipeRegras.CanalGeral, new("bem-vinda"));
         (await chat.PainelAsync(nova.Id)).TotalNaoLidas.Should().Be(1);
     }

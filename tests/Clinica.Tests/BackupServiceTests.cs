@@ -281,6 +281,72 @@ public class BackupServiceTests : IDisposable
         evento.Detalhe.Should().Contain("linha(s)");
     }
 
+    /// <summary>
+    /// Como a migration <c>PedidoDoPacientePeloWhatsApp</c> faz no Postgres: o usuário técnico
+    /// inativo. No SQLite (que não roda migration) ele é inserido aqui; no Postgres já veio.
+    /// </summary>
+    private static async Task GarantirUsuarioTecnicoAsync(ClinicaDbContext db)
+    {
+        if (await db.Usuarios.AnyAsync(u => u.Login == UsuarioTecnico.Login)) return;
+        db.Usuarios.Add(new UsuarioSistema
+        {
+            Nome = UsuarioTecnico.Nome, Login = UsuarioTecnico.Login, Perfil = PerfilAcesso.Recepcao, Ativo = false,
+            SenhaHash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", SenhaSalt = "AAAAAAAAAAAAAAAAAAAAAA==",
+            CriadoEm = new DateTime(2026, 10, 22, 17, 21, 34)
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Dez/2026 — o defeito que o SQLite escondia: a base recém-migrada da clínica tem o usuário
+    /// técnico, e a restauração a recusava ("Usuarios tem 1 registro"), enquanto o backup dela não se
+    /// dizia vazio. Ele não é dado da clínica: a base nova se declara vazia, aceita a restauração e
+    /// termina com UM usuário técnico — o do backup, com o Id que os pedidos dele referenciam.
+    /// </summary>
+    [Fact]
+    public async Task Base_recem_migrada_com_o_usuario_tecnico_e_vazia_e_aceita_a_restauracao()
+    {
+        await GarantirUsuarioTecnicoAsync(_db);
+        using (var soTecnico = await GerarAsync())
+            (await _backup.ConferirAsync(soTecnico)).Vazio.Should().BeTrue("o usuário técnico é da instalação, não da clínica");
+
+        var original = await SemearAsync();
+        var idDoTecnico = await _db.Usuarios.Where(u => u.Login == UsuarioTecnico.Login).Select(u => u.Id).SingleAsync();
+        using var ms = await GerarAsync();
+
+        using var destinoConn = new SqliteConnection("DataSource=:memory:");
+        destinoConn.Open();
+        using var destino = Criar(destinoConn);
+        destino.Database.EnsureCreated();
+        await GarantirUsuarioTecnicoAsync(destino);
+
+        await new BackupService(destino).RestaurarAsync(ms, confirmado: true, operador: "suporte");
+
+        (await destino.Pacientes.AsNoTracking().SingleAsync()).Nome.Should().Be(original.Nome);
+        var tecnicos = await destino.Usuarios.AsNoTracking().Where(u => u.Login == UsuarioTecnico.Login).ToListAsync();
+        tecnicos.Should().ContainSingle().Which.Id.Should().Be(idDoTecnico, "o técnico que volta é o do backup");
+    }
+
+    /// <summary>O usuário técnico não abre brecha: qualquer OUTRO usuário continua fazendo a base "ter dados".</summary>
+    [Fact]
+    public async Task Base_com_um_usuario_de_verdade_continua_recusando_a_restauracao()
+    {
+        await SemearAsync();
+        using var ms = await GerarAsync();
+
+        using var destinoConn = new SqliteConnection("DataSource=:memory:");
+        destinoConn.Open();
+        using var destino = Criar(destinoConn);
+        destino.Database.EnsureCreated();
+        await GarantirUsuarioTecnicoAsync(destino);
+        destino.Usuarios.Add(new UsuarioSistema { Nome = "Recepção Fictícia", Login = "recepcao.ficticia", Perfil = PerfilAcesso.Recepcao, CriadoEm = new DateTime(2026, 12, 1) });
+        await destino.SaveChangesAsync();
+
+        var acao = () => new BackupService(destino).RestaurarAsync(ms, confirmado: true);
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Usuarios tem 1 registro*");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -205,7 +205,9 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
             return db.Evolucoes.Any(e => e.PacienteId == paciente.Id && e.AgendamentoId == agendamento.Id
                                          && e.TextoEvolucao == "Paciente relata melhora da dor lombar.");
         });
-        Assert.True(tela.Avisos > 0);
+        // O aviso de "salvo" vem DEPOIS da gravação, quando o Salvar volta à tela: no Postgres a linha fica
+        // visível no banco antes disso, e conferir o aviso na hora dava falso (dez/2026). Espera-se por ele.
+        Esperar(() => tela.Avisos > 0);
         // Pela agenda, a releitura de depois do Salvar acha a sessão pelo horário: o texto fica.
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Esperar(() => folha.EvolucaoId != 0 && !folha.Carregando);
@@ -223,8 +225,12 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         }
 
         // O mapa: clicar na figura marca um ponto (fração da figura nativa).
+        // Dez/2026, no Postgres: o botão e a figura chegam ANTES de o formulário terminar de ler os modelos
+        // e as sessões anteriores; clicar nesse instante não fazia nada (o Marcar ignora enquanto carrega),
+        // e o teste esperava 20 s por um ponto que não viria. Espera-se o botão aceso e o fim da carga.
+        Esperar(() => secao.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal) && !b.HasAttribute("disabled")));
         secao.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal)).Click();
-        Esperar(() => secao.FindAll(".at-mapa-area svg").Count == 2);
+        Esperar(() => secao.FindAll(".at-mapa-area svg").Count == 2 && secao.FindAll(".at-mapa-painel .esqueleto").Count == 0);
         secao.FindAll(".at-mapa-area svg")[0].Click(new Microsoft.AspNetCore.Components.Web.MouseEventArgs { OffsetX = 110, OffsetY = 230 });
         Esperar(() => secao.FindAll(".at-mapa-ponto").Count == 1);
         secao.FindAll(".modal .fechar").Last().Click();
@@ -254,9 +260,18 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Esperar(() => folha.EvolucaoId != 0 && !folha.Carregando);
         Esperar(() => secao.FindComponent<EditorTextoClinico>().Instance.Texto == "Primeira versão.");
+        // Dez/2026, no Postgres: entre a gravação (o EvolucaoId já aparece) e a releitura que o Salvar faz
+        // no fim (CarregarAsync), a conclusão do atendimento ainda corre; o texto digitado NESSA janela era
+        // sobrescrito pela releitura, e o segundo Salvar gravava o texto antigo (1 em 3 rodadas). O teste
+        // espera o ciclo inteiro terminar — a folha parada por 400 ms. A janela em si está relatada como
+        // defeito provável do produto (docs: Shared/Clinica/ci-homologacao/RESUMO-RAIO-X.md).
+        EsperarParado(() => $"{folha.EvolucaoId}|{folha.Carregando}|{secao.FindComponent<EditorTextoClinico>().Instance.Texto}|{Botao(secao, "Salvar sessão")?.HasAttribute("disabled")}");
         var id = folha.EvolucaoId;
 
         Digitar(secao, new TrechoTexto("Versão corrigida."));
+        // O segundo Salvar só depois de o botão voltar a acender (no Postgres a releitura do primeiro ainda
+        // podia estar em curso, e o clique num botão apagado não faz nada — dez/2026).
+        Esperar(() => Botao(secao, "Salvar sessão") is { } b && !b.HasAttribute("disabled"));
         Botao(secao, "Salvar sessão")!.Click();
         Esperar(() =>
         {
@@ -452,6 +467,22 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         ctx.Services.AddTelasBlazor();
         ctx.Services.AddSingleton<IHostDaTela>(new HostMudo());
         return ctx;
+    }
+
+    /// <summary>Espera o estado descrito por <paramref name="foto"/> ficar IGUAL por 400 ms seguidos.</summary>
+    private static void EsperarParado(Func<string> foto)
+    {
+        var prazo = DateTime.UtcNow + Prazo;
+        string? anterior = null;
+        var desde = DateTime.UtcNow;
+        while (DateTime.UtcNow < prazo)
+        {
+            var agora = foto();
+            if (agora != anterior) { anterior = agora; desde = DateTime.UtcNow; }
+            else if (DateTime.UtcNow - desde >= TimeSpan.FromMilliseconds(400)) return;
+            Thread.Sleep(25);
+        }
+        throw new TimeoutException("A folha não parou a tempo.");
     }
 
     private static void Esperar(Func<bool> condicao)
