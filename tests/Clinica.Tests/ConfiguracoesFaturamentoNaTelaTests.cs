@@ -87,6 +87,33 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
         final.ChavePix.Should().Be("pix");
     }
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("1234567890123")]
+    [InlineData("123456789012345")]
+    [InlineData("12.345.678/0001-9X")]
+    public async Task Salvar_os_dados_da_clinica_recusa_CNPJ_que_nao_tem_14_numeros(string cnpj)
+    {
+        // Homologação dez/2026: "abc" era salvo e iria para o cnpjContratado do XML TISS.
+        var tela = Parametros(out var db1);
+        var acao = () => tela.SalvarDadosDaClinicaAsync(new DadosDaClinica(
+            "Razão", null, cnpj, null, null, null, null, null, null, null, null));
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*14 números*");
+        db1.Dispose();
+
+        var final = await Parametros(out var db2).ObterPrestadorAsync();
+        db2.Dispose();
+        final.Cnpj.Should().NotBe(cnpj, "a recusa não grava nada");
+    }
+
+    [Theory]
+    [InlineData("12345678000190")]
+    [InlineData("12.345.678/0001-90")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void CriticarCnpj_aceita_14_numeros_com_ou_sem_mascara_e_o_vazio(string? cnpj)
+        => ConfiguracoesFaturamentoNaTela.CriticarCnpj(cnpj).Should().BeNull();
+
     [Fact]
     public void MesclarTuss_troca_so_as_chaves_informadas()
     {

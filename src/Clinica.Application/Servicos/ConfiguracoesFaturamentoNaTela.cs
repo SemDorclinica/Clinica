@@ -323,10 +323,27 @@ public static class ConfiguracoesFaturamentoNaTela
         await parametros.SalvarPrestadorAsync(MesclarTuss(atual, tuss), ct);
     }
 
+    /// <summary>
+    /// A crítica do CNPJ da clínica (dez/2026, homologação: "abc" era aceito e salvo). Ele sai
+    /// no XML TISS (<c>cnpjContratado</c>, 14 dígitos no XSD), nas guias, nos recibos e nos
+    /// documentos. Vale com ou sem máscara (00.000.000/0000-00); em branco não é criticado aqui —
+    /// a falta é apontada na geração do lote. Nulo = serve.
+    /// </summary>
+    public static string? CriticarCnpj(string? cnpj)
+    {
+        if (string.IsNullOrWhiteSpace(cnpj)) return null;
+        var semMascara = new string(cnpj.Where(c => c is not ('.' or '/' or '-' or ' ')).ToArray());
+        return semMascara.Length == 14 && semMascara.All(char.IsAsciiDigit)
+            ? null
+            : "O CNPJ precisa ter 14 números (com ou sem pontos, barra e traço).";
+    }
+
     /// <summary>O Salvar dos dados da clínica: relê o prestador e mescla, preservando os TUSS.</summary>
     public static async Task SalvarDadosDaClinicaAsync(this ParametrosService parametros,
         DadosDaClinica dados, CancellationToken ct = default)
     {
+        if (CriticarCnpj(dados.Cnpj) is { } critica)
+            throw new InvalidOperationException(critica);
         var atual = await parametros.ObterPrestadorAsync(ct);
         await parametros.SalvarPrestadorAsync(MesclarDadosDaClinica(atual, dados), ct);
     }

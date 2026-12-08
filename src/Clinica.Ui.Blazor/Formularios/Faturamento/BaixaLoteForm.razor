@@ -22,7 +22,7 @@
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Data da baixa" Obrigatorio="true" Dica="A mesma para todas as linhas do lote.">
-                <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")"
+                <input type="date" class="campo" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@_data.ToString("yyyy-MM-dd")"
                        @onchange="e => _data = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _data" />
             </Campo>
         </div>
@@ -134,6 +134,7 @@
         if (ComNumero == 0 && Baixadas > 0) { await AoConcluir.InvokeAsync(null); return; }
         if (ComNumero == 0) { _mensagem = "Nenhuma linha tem número de guia — informe ao menos um para dar baixa."; return; }
         if (PainelPendenciasFaturamento.ImpedimentoDoLote(_linhas) is { } impedimento) { _mensagem = impedimento; return; }
+        if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
 
         _ocupado = true;
         string? aviso;
