@@ -138,7 +138,10 @@ paridade = {'Acompanhamentos':'SELECT, INSERT','ContatosAcompanhamento':'SELECT,
             'ModelosEvolucao':'INSERT, UPDATE','ModelosEvolucaoEnfermagem':'SELECT, INSERT, UPDATE',
             'EdicoesEnfermagemTablet':'SELECT, INSERT, UPDATE, DELETE','OperacoesAssinaturaTablet':'SELECT, INSERT, UPDATE',
             'SolicitacoesEnfermagem':'SELECT, INSERT, UPDATE','EventosSolicitacaoEnfermagem':'SELECT, INSERT',
-            'ConferenciaConsumoProcedimento':'SELECT, INSERT, UPDATE','ItensEstoque':'SELECT','MovimentosEstoque':'SELECT, INSERT'}
+            'ConferenciaConsumoProcedimento':'SELECT, INSERT, UPDATE','ItensEstoque':'SELECT','MovimentosEstoque':'SELECT, INSERT',
+            # E as concessões que o atualizador faz a cada publicação (nem a homologação antiga tinha todas):
+            'Lancamentos':'SELECT, INSERT','RascunhosEvolucao':'SELECT, UPDATE','EnviosPacienteCrm':'SELECT, INSERT',
+            'PedidosDocumentoWhatsApp':'SELECT, UPDATE'}
 for tabela, privilegios in paridade.items():
     if sql(DB, f'SELECT to_regclass(\'"{tabela}"\') IS NOT NULL') != 't':
         continue
@@ -148,6 +151,7 @@ for tabela, privilegios in paridade.items():
                            f"WHERE attrelid='\"{tabela}\"'::regclass AND attname='Id' AND NOT attisdropped")
         if sequence:
             commands.append(f'GRANT USAGE, SELECT ON SEQUENCE {sequence} TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("FaseAtendimento","AgendamentoId") ON "EvolucoesEnfermagem" TO "{ROLE}";')
 commands.append(f'GRANT UPDATE ("Endereco") ON "Pacientes" TO "{ROLE}";')
 commands.append(f'GRANT UPDATE ("SenhaHash","SenhaSalt","DeveTrocarSenha") ON "Usuarios" TO "{ROLE}";')
 sql(DB,'\n'.join(commands))
@@ -180,8 +184,17 @@ ConnectionStrings__Clinica="Host=/var/run/postgresql;Port=45432;Database={DB};Us
 ''')
 current=BASE/'current'
 if current.is_symlink():
-    # Homologação já instalada (recriar o banco): o release no ar é o do último deploy de hml e fica.
-    assert current.resolve().parent==releases
+    # Homologação já instalada (recriar o banco). O banco novo foi migrado pela semente DESTE pacote e o
+    # portal.env novo segue o contrato dele (sem Portal__CodigoTablet): o release antigo não sobe com os
+    # dois (dez/2026, o serviço ficou em laço de reinício). Troca para este pacote e guarda qual era.
+    anterior = current.resolve()
+    assert anterior.parent==releases
+    if anterior != release:
+        (CONF/f'release-anterior-{time.strftime("%Y%m%d%H%M%S")}.txt').write_text(str(anterior)+'\n')
+        novo = BASE/'current.novo'
+        if novo.is_symlink(): novo.unlink()
+        novo.symlink_to(release, target_is_directory=True)
+        os.replace(novo, current)
 else:
     current.symlink_to(release, target_is_directory=True)
 for unit in ('clinica-posto-hml.service',):
