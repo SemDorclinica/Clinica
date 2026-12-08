@@ -184,10 +184,12 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await Cliente().SendAsync(Pedido("/gestao/css/clinica.css", null, accept: "text/css"))).StatusCode);
     }
 
-    [Fact]
-    public async Task Gerente_entra_e_a_pagina_sai_com_os_cabecalhos_de_seguranca()
+    [Theory]
+    [InlineData(PerfilAcesso.Gerente)]
+    [InlineData(PerfilAcesso.Recepcao)] // dez/2026: a recepção entra pela MESMA porta, com os mesmos cabeçalhos
+    public async Task Gerente_e_recepcao_entram_e_a_pagina_sai_com_os_cabecalhos_de_seguranca(PerfilAcesso perfil)
     {
-        var s = await Sessao(PerfilAcesso.Gerente);
+        var s = await Sessao(perfil);
         var r = await Cliente().SendAsync(Pedido("/gestao/", s));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var csp = r.Headers.GetValues("Content-Security-Policy").Single();
@@ -205,7 +207,9 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(PerfilAcesso.Recepcao, "equipe", false, false)]   // não é gerente
+    [InlineData(PerfilAcesso.Profissional, "equipe", false, false)] // quem atende vai ao posto, não à gestão
+    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]
+    [InlineData(PerfilAcesso.Recepcao, "paciente", false, false)]   // recepção, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Gerente, "revogada", false, false)]  // saiu do portal
     [InlineData(PerfilAcesso.Gerente, "paciente", false, false)]  // tablet com o paciente
     [InlineData(PerfilAcesso.Gerente, "equipe", true, false)]     // sessão vencida
@@ -215,6 +219,21 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var s = await Sessao(perfil, modo, vencida ? DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds() : null, senhaTrocada);
         var r = await Cliente().SendAsync(Pedido("/gestao/", s));
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_recepcao_que_perde_o_perfil_cai_na_reconferencia_do_minuto()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        using var escopo = _fabrica.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+        var id = ContratoTablet.Hash(s.Token);
+        var sessao = new SessaoDoPortalNaGestao(db, TimeProvider.System);
+        Assert.NotNull(await sessao.ReconferirAsync(id, default));
+        var u = db.Usuarios.Single(x => x.Id == db.SessoesTablet.Single(t => t.Id == id).UsuarioId);
+        u.Perfil = PerfilAcesso.Profissional;   // a direção trocou o perfil na tela de Acessos
+        await db.SaveChangesAsync();
+        Assert.Null(await sessao.ReconferirAsync(id, default));
     }
 
     [Fact]

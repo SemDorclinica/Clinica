@@ -63,7 +63,7 @@ public class TotpTests
     }
 
     [Fact]
-    public void So_o_perfil_gerente_vai_para_a_gestao()
+    public void Gerente_e_recepcao_vao_para_a_gestao_e_os_demais_perfis_nao()
     {
         UsuarioSistema U(PerfilAcesso p, bool ativo = true, bool trocar = false)
             => new() { Id = 1, Login = "x", Perfil = p, Ativo = ativo, DeveTrocarSenha = trocar };
@@ -74,6 +74,29 @@ public class TotpTests
         Assert.Empty(AcessoAoPortal.Destinos(U(PerfilAcesso.Financeiro), podePosto: false));
         Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Gerente, ativo: false)));
         Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Gerente, trocar: true)));
+
+        // A recepção (dez/2026): a gestão, e o posto quando colhe assinatura (os bits padrão dela colhem).
+        var recepcao = U(PerfilAcesso.Recepcao);
+        Assert.True(AcessoAoPortal.PodeColher(recepcao));
+        Assert.Equal(["posto", "gestao"], AcessoAoPortal.Destinos(recepcao, AcessoAoPortal.PodePosto(recepcao, atendimentoHabilitado: true)));
+        Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Recepcao, ativo: false)));
+        Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Recepcao, trocar: true)));
+
+        // Quem atende continua indo ao posto, e só ao posto.
+        foreach (var p in new[] { PerfilAcesso.Profissional, PerfilAcesso.Enfermagem, PerfilAcesso.Psicologia, PerfilAcesso.Financeiro, PerfilAcesso.Faturista })
+        {
+            Assert.False(AcessoAoPortal.PodeGestao(U(p)), p.ToString());
+            Assert.Null(AcessoAoPortal.NaGestao(p));
+            Assert.DoesNotContain(AcessoAoPortal.Gestao, AcessoAoPortal.Destinos(U(p), podePosto: true));
+        }
+        Assert.Equal(7, Enum.GetValues<PerfilAcesso>().Length); // perfil novo: decida aqui se ele entra na gestão
+    }
+
+    [Fact]
+    public void A_recepcao_ve_so_a_area_do_app_Recepcao_e_abre_na_Agenda_do_dia_o_gerente_ve_tudo()
+    {
+        Assert.Equal(new AcessoAoPortal.GestaoDoPerfil("Recepção", "fila"), AcessoAoPortal.NaGestao(PerfilAcesso.Recepcao));
+        Assert.Equal(new AcessoAoPortal.GestaoDoPerfil(null, null), AcessoAoPortal.NaGestao(PerfilAcesso.Gerente));
     }
 
     [Fact]

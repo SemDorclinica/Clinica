@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Tablet;
 using Clinica.Domain.Entities;
 using Clinica.Ui.Blazor.Hospedagem;
 using Clinica.Ui.Blazor.Moldura;
@@ -10,6 +11,11 @@ namespace Clinica.Gestao.Web.Hospedagem;
 /// (logo, menu do topo, abas, palco), com o menu vindo do <see cref="CatalogoDaGestao"/> e
 /// filtrado pelo acesso de quem entrou. Uma por conexão (Scoped = circuito).
 ///
+/// O PERFIL decide as áreas (<see cref="AcessoAoPortal.NaGestao"/>, dez/2026): o Gerente vê as
+/// quatro; a Recepção, só a área Recepção — o menu do app Recepção — e, fora dela, só as telas
+/// ocultas que o app também abre por navegação (a ficha). Dentro da área, os BITS decidem tela a
+/// tela, como sempre (<see cref="CatalogoDaGestao.Alcanca"/>), e a tela confere de novo (Exigir).
+///
 /// O que depende da máquina da clínica ou do shell WPF fica quieto aqui, e a tela diz isso
 /// quando é o caso: o sino (pedidos e respostas são vigiados pelo ShellViewModel do app),
 /// e a fila de assinaturas.
@@ -20,6 +26,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private readonly SessaoUsuario _sessao;
     private readonly Action _sair;
     private readonly Action? _abrirPosto;
+    private readonly AcessoAoPortal.GestaoDoPerfil? _perfil;
+    private readonly HashSet<string> _daArea;
     private CatalogoDaGestao.Item? _pai;
     private int _aba;
     private Notificacoes? _notificacoes;
@@ -37,6 +45,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         _sessao = sessao;
         _sair = sair;
         _abrirPosto = abrirPosto;
+        _perfil = AcessoAoPortal.NaGestao(sessao.Perfil);
+        // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
+        _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
+            .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
         Abrir(PrimeiraChave());
     }
 
@@ -51,7 +63,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     // O gerente que também atende (nov/2026): o portal o traz à gestão primeiro, e o "Meu dia" é a
     // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
-    public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas
+    public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas.Where(DoPerfil)
         .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
             .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave)).ToList()))
         .Where(g => g.Itens.Count > 0)
@@ -62,11 +74,24 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private bool Visivel(CatalogoDaGestao.Item i) => CatalogoDaGestao.Alcanca(i, _sessao)
         && (i.Tela is not null || AbasVisiveis(i).Any());
 
+    /// <summary>A área entra no menu deste perfil? Perfil que a gestão não conhece não vê área nenhuma.</summary>
+    private bool DoPerfil(CatalogoDaGestao.Area a) => _perfil is { } p && (p.Area is null || p.Area == a.Rotulo);
+
+    /// <summary>
+    /// A chave está ao alcance do PERFIL: o Gerente, tudo; a Recepção, a árvore da área dela e as
+    /// telas ocultas (abertas só por navegação, como no app Recepção). Os bits vêm depois.
+    /// </summary>
+    private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p && (p.Area is null || i.Oculto || _daArea.Contains(i.Chave));
+
     private IEnumerable<CatalogoDaGestao.Aba> AbasVisiveis(CatalogoDaGestao.Item i)
         => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && CatalogoDaGestao.Alcanca(d, _sessao));
 
+    // A tela inicial do perfil (a Recepção abre na Agenda do dia) — se os bits dela a alcançam;
+    // senão, a primeira do menu, como para o Gerente.
     private string PrimeiraChave()
-        => Barra.SelectMany(g => g.Itens).Select(i => i.Chave).FirstOrDefault() ?? "";
+        => _perfil?.TelaInicial is { } inicial && Conhece(inicial)
+            ? inicial
+            : Barra.SelectMany(g => g.Itens).Select(i => i.Chave).FirstOrDefault() ?? "";
 
     public string TituloTela { get; private set; } = "";
 
@@ -79,7 +104,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     /// <summary>A chave existe e a pessoa a alcança (chave desconhecida não navega, como no shell).</summary>
     public bool Conhece(string chave)
-        => _catalogo.ItemDe(chave) is { } i && CatalogoDaGestao.Alcanca(i, _sessao) && (i.Tela is not null || AbasVisiveis(i).Any());
+        => _catalogo.ItemDe(chave) is { } i && NoPerfil(i) && CatalogoDaGestao.Alcanca(i, _sessao) && (i.Tela is not null || AbasVisiveis(i).Any());
 
     public void Abrir(string chave)
     {

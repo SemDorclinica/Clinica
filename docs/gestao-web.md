@@ -11,7 +11,7 @@
 |---|---|---|
 | Entrada do portal | `Clinica.Assinaturas.Api` (`/api/entrar…`) + `clinica-site` | senha → autenticador pessoal (TOTP) → sessão; aparelho confiável por 30 dias; destinos por perfil |
 | Segundo fator | `SegundoFatorPortalService`, `Totp`, migration `SegundoFatorDoPortal` | cadastro por QR, códigos de recuperação, travamento, trilha |
-| Destino | `AcessoAoPortal` (Application) | gerente → gestão; quem atende ou colhe assinatura → posto |
+| Destino | `AcessoAoPortal` (Application) | gerente → gestão (as quatro áreas); recepção → gestão, só a área Recepção, aberta na Agenda do dia (dez/2026); quem atende ou colhe assinatura → posto |
 | Gestão web | `src/Clinica.Gestao.Web` (Blazor Server, `/gestao`) | as MESMAS telas e a MESMA moldura dos apps |
 | Catálogo | `tools/gerar-catalogo-gestao-web.py` → `catalogo-gestao.json` | o menu lido dos módulos do Gerente Geral; checagem 50 do `verificar-suite` |
 | Sessão por conexão | `SessaoUsuario` (modo servidor) + `AtividadeComSessao` | cada conexão com a sua sessão; sem login, nega |
@@ -24,7 +24,7 @@
 2. `/gestao` é o MESMO endereço: os cookies chegam sem CORS. A porta da gestão
    (`Program.cs`) abre o cookie do aparelho com o MESMO anel de chaves (em leitura) e confere a
    sessão no banco (`SessaoDoPortalNaGestao`): modo equipe, não vencida nem revogada, do mesmo
-   aparelho, senha não trocada desde a entrada, usuário ativo e destravado, **perfil Gerente**.
+   aparelho, senha não trocada desde a entrada, usuário ativo e destravado, **perfil Gerente ou Recepção** (`AcessoAoPortal.NaGestao`).
 3. A página recebe só o id da sessão (o resumo, nunca o token). A conexão Blazor reconfere ao
    abrir e **a cada minuto**: sair do portal, trocar a senha ou perder o perfil derruba a gestão
    aberta em até um minuto.
@@ -86,8 +86,9 @@ Ordem — cada passo só depois do anterior conferido:
 6. **Portal:** publicar a API e o `clinica-site` juntos (o login novo depende dos dois) pelo
    `atualizar-posto.py`, que concede ao papel do portal as tabelas do segundo fator.
 7. **Conferir em produção:** entrar como enfermagem (cadastro do autenticador → posto), como
-   gerente (→ gestão, as quatro áreas), sair (a gestão volta ao login em até 1 min), e a
-   recepção que digita `/gestao` volta ao login.
+   gerente (→ gestão, as quatro áreas), como recepção (→ gestão, só a área Recepção, aberta na
+   Agenda › Dia), sair (a gestão volta ao login em até 1 min), e o médico que digita `/gestao`
+   volta ao login (quem atende vai ao posto).
 
 **Depois da primeira instalação**, o merge na `main` publica o portal e a gestão sozinho:
 `docs/deploy-automatico.md`.
@@ -211,3 +212,28 @@ portal novo só acrescenta a porta; o portal novo sem a gestão nova deixa o pos
 - 🤝 **CX** — Sem máquina nova (mesma VPS). O sistema de gestão fica na internet atrás de senha +
   segundo fator, com trilha, e o banco recusa apagar prontuário pelo papel web. O custo é a
   mudança no login da equipe, que precisa de aviso.
+
+## A recepção na gestão web (dez/2026)
+
+Pedido do dono: *"liberar o acesso da recepção no portal"*. Quem tem o perfil **Recepção** entra
+pelo MESMO login e cai na gestão, aberta na **Recepção › Agenda › Dia**.
+
+- **O que ela vê:** só a área **Recepção** — o menu do app Recepção (o catálogo dá a essa área os
+  itens do `ModuloRecepcao`) —, filtrada pelos bits dela como sempre (`CatalogoDaGestao.Alcanca`),
+  e a tela confere de novo (`Exigir`). Fora do menu, só as telas **ocultas** que o app Recepção
+  também abre por navegação (a ficha do balcão); as do Clínico continuam exigindo `VerProntuario`.
+- **O que ela não vê, mesmo com o bit:** telas que o app Recepção não tem (Campanhas e Importar
+  pacientes moram no Gerente Geral; Minha agenda e Meus números, no Consultório). A regra mora em
+  `AcessoAoPortal.NaGestao` (área + tela inicial por perfil), não numa lista de telas: tela nova do
+  módulo da Recepção entra sozinha.
+- **Quem também colhe assinatura** (os bits padrão da Recepção colhem): a porta **Meu dia** no fim
+  da barra leva ao posto (`/profissional/?posto`), como para o gerente que atende. O login leva à
+  gestão primeiro; quem abre o portal no tablet da coleta chega ao posto por esse clique.
+- **Segurança:** a mesma porta, os mesmos cookies, o mesmo segundo fator opcional e o mesmo CSP; a
+  reconferência a cada minuto derruba a recepção que perder o perfil. A moldura nega a chave de
+  fora da área mesmo pedida direto (`MolduraDaGestao.Conhece`), e perfil que a gestão não mostra
+  não vê área nenhuma. Testes: `CatalogoDaGestaoTests` e `PortaDaGestaoTests` (Gestao.Web) e
+  `TotpTests` (a régua dos destinos).
+- **O que só existe no app** (sino, WhatsApp deste computador, pasta, abrir a ficha num app) responde
+  a mesma frase do `HostDaTelaWeb` para qualquer perfil: "Isto só existe no aplicativo do computador
+  da clínica."

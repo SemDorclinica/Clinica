@@ -56,7 +56,7 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
     /// </summary>
     public bool PodeEntrar(UsuarioSistema u) => PodePosto(u) || AcessoAoPortal.PodeGestao(u);
 
-    /// <summary>Para onde o login leva, em ordem: a gestão primeiro para o gerente, depois o posto.</summary>
+    /// <summary>Para onde o login leva, em ordem: a gestão primeiro (gerente e recepção), depois o posto.</summary>
     public IReadOnlyList<string> Destinos(UsuarioSistema u)
     {
         var d = AcessoAoPortal.Destinos(u, PodePosto(u));

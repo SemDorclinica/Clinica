@@ -53,6 +53,94 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
+    public void A_recepcao_ve_so_o_menu_do_app_Recepcao_e_abre_na_Agenda_do_dia()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
+        var area = Assert.Single(m.Barra);
+        Assert.Equal("Recepção", area.Rotulo);
+        Assert.Equal("fila", m.ChaveAtual);
+        Assert.Equal("Agenda", m.TituloTela);
+        Assert.Null(m.FalhaDaTela);
+        // As cinco abas da Agenda, na ordem do app: Dia, Visão geral, Por tipo, Grade, Semana do profissional.
+        Assert.Equal(["Dia", "Visão geral", "Por tipo de atendimento", "Grade", "Semana do profissional"], m.Abas.Select(a => a.Rotulo));
+        Assert.True(m.Abas[0].Ativa);
+
+        // O que os bits padrão da Recepção alcançam — sem lista escrita à mão no código, só aqui no teste.
+        var itens = area.Itens.Select(i => i.Chave).ToList();
+        foreach (var c in new[] { "painel-recepcao", "agenda", "atendimento", "relacionamento", "pacientes", "documentos", "particular", "whatsapp-crm", "ajuda", "pagamentos-recepcao" })
+            Assert.Contains(c, itens);
+        Assert.DoesNotContain("equipe", itens);            // GerenciarEquipe
+        Assert.DoesNotContain("prontuario-geral", itens);  // VerProntuario: saúde, não balcão
+
+        // Toda tela que a recepção alcança abre de fato (nenhuma "não disponível na gestão web").
+        foreach (var chave in itens)
+        {
+            m.Navegar(chave);
+            Assert.Null(m.FalhaDaTela);
+            for (var i = 0; i < m.Abas.Count; i++)
+            {
+                m.SelecionarAba(i);
+                Assert.Null(m.FalhaDaTela);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("painel-direcao")]        // Gestão: sem VerIndicadores
+    [InlineData("acessos")]               // Gestão: sem GerenciarUsuarios
+    [InlineData("caixa")]                 // Financeiro: sem VerFinanceiro
+    [InlineData("faturamento-gerencial")] // Financeiro: sem VerFaturamento
+    [InlineData("indicadores")]           // BI
+    [InlineData("campanhas")]             // o bit ela tem (GerenciarCampanhas), mas a tela é do Gerente Geral, não do app Recepção
+    [InlineData("importar-pacientes")]    // idem (EditarPaciente): no app Recepção a importação "fica no aplicativo do Gerente"
+    [InlineData("consultorio-meu-dia")]   // Clínico: o "Minha agenda" é de quem atende
+    [InlineData("consultorio-meus-numeros")]
+    public void A_recepcao_nao_abre_tela_de_fora_do_app_Recepcao_nem_pela_chave(string chave)
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
+        Assert.False(m.Conhece(chave));
+        m.Navegar(chave);
+        Assert.Equal("fila", m.ChaveAtual);
+        Assert.NotNull(m.FalhaDaTela);
+        m.TextoPesquisa = Catalogo.ItemDe(chave)!.Rotulo;
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo == chave);
+    }
+
+    [Fact]
+    public void A_recepcao_abre_as_telas_que_o_app_Recepcao_abre_por_navegacao()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
+        Assert.True(m.Conhece("ficha-balcao"));        // oculta: o "Ver ficha" da agenda
+        Assert.True(m.Conhece("agenda-confirmacoes")); // o atalho das confirmações
+        Assert.True(m.Conhece("precos-particular"));   // aba de Particular e pacotes
+        Assert.False(m.Conhece("consultorio-paciente")); // oculta, mas exige VerProntuario
+    }
+
+    [Fact]
+    public void A_recepcao_que_colhe_assinatura_tem_a_porta_do_posto()
+    {
+        var abriu = 0;
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { }, () => abriu++);
+        Assert.Equal(["Recepção", "Meu dia"], m.Barra.Select(g => g.Rotulo));
+        m.Navegar(MolduraDaGestao.ChaveDoPosto);
+        Assert.Equal(1, abriu);
+    }
+
+    [Theory]
+    [InlineData(PerfilAcesso.Profissional)]
+    [InlineData(PerfilAcesso.Enfermagem)]
+    [InlineData(PerfilAcesso.Financeiro)]
+    public void Perfil_que_a_gestao_nao_mostra_nao_ve_area_nenhuma(PerfilAcesso perfil)
+    {
+        // A porta já recusa (SessaoDoPortalNaGestao); esta é a segunda barreira, na moldura.
+        var m = new MolduraDaGestao(Catalogo, Sessao(perfil), () => { });
+        Assert.Empty(m.Barra);
+        Assert.Equal("", m.ChaveAtual);
+        Assert.NotNull(m.FalhaDaTela);
+        Assert.False(m.Conhece("fila"));
+    }
+
+    [Fact]
     public void Quem_tambem_atende_tem_a_porta_Meu_dia_no_fim_da_barra()
     {
         var abriu = 0;
