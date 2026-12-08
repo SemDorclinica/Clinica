@@ -56,9 +56,12 @@ public sealed class ProcessadorDeEnvioDeGuia(
             if (PrazosTiss.BloqueadaPeloPrazo(operadora, codigo.GuiaAns.DataAtendimento, hoje))
                 return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {PrazosTiss.FraseBloqueadaPeloPrazo(operadora!, codigo.GuiaAns.DataAtendimento)} "
                                            + "Nada foi enviado: monte o lote de novo sem ela.");
+            // A confirmação que a operadora exige (token, D5): a guia conferida antes da regra não sai sem ela.
+            if (operadora is not null && GuiaAnsNaBaixa.FaltaConfirmacao(operadora, codigo.GuiaAns) is { } falta)
+                return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {falta} Nada foi enviado: monte o lote de novo sem ela.");
             try
             {
-                guias.Add(TissExportService.GuiaConferida(codigo, item.NumeroGuiaPrestador));
+                guias.Add(TissExportService.GuiaConferida(codigo, item.NumeroGuiaPrestador, operadora?.NumeroDaOperadoraNaConsulta == true));
             }
             catch (ArgumentException ex)
             {
@@ -147,8 +150,10 @@ public sealed class ProcessadorDeStatusDeProtocolo(
             {
                 Resultado = ResultadosPorGuia.Frase(resposta.Resumo, resposta.Guias),
                 XmlRecebido = bruta.Corpo,
-                Guias = ResultadosPorGuia.De(resposta.Guias)
+                Guias = ResultadosPorGuia.De(resposta.Guias, resposta.Situacao)
             }),
+            // O protocolo que a própria operadora devolveu no envio e que ela ainda não acha: não processado.
+            false when transacao.TransacaoDeEnvioId is not null && resposta.NaoAchouOProtocolo => DesfechoTiss.AindaNaoProcessado(resposta.Resumo),
             false => DesfechoTiss.Falhar(resposta.Resumo),
             null => DesfechoTiss.NaoSeSabe(resposta.Resumo)
         };
@@ -215,12 +220,19 @@ public sealed class ProcessadorDeCancelamentoDeGuia(
 /// <summary>Como a guia que a operadora devolve (no protocolo e na situação) vira o resultado da linha.</summary>
 public static class ResultadosPorGuia
 {
-    public static IReadOnlyList<ResultadoDaGuiaTiss> De(IReadOnlyList<GuiaNoProtocoloTiss> guias)
-        => guias.Select(g => new ResultadoDaGuiaTiss(
-            g.NumeroGuiaPrestador,
-            g.NumeroGuiaOperadora,
-            g.Glosada ? SituacaoGuiaTiss.Glosada : SituacaoGuiaTiss.Recebida,
-            g.Glosada ? Motivo(g) : null)).ToList();
+    /// <param name="statusDoLote">
+    /// A situação do protocolo (só na consulta de status): com ela, cada guia ganha o desfecho — pago, a receber,
+    /// glosa parcial ou total, cancelada, retida (<see cref="DesfechoDaGuiaNoProtocolo"/>, D6). Sem ela (o recibo do
+    /// envio) ou com código fora do padrão, a leitura de sempre: recebida, ou glosada com os motivos.
+    /// </param>
+    public static IReadOnlyList<ResultadoDaGuiaTiss> De(IReadOnlyList<GuiaNoProtocoloTiss> guias, string? statusDoLote = null)
+        => guias.Select(g => DesfechoDaGuiaNoProtocolo.Ler(statusDoLote, g) is { } desfecho
+            ? new ResultadoDaGuiaTiss(g.NumeroGuiaPrestador, g.NumeroGuiaOperadora, DesfechoDaGuiaNoProtocolo.Situacao(desfecho), desfecho.Frase)
+            : new ResultadoDaGuiaTiss(
+                g.NumeroGuiaPrestador,
+                g.NumeroGuiaOperadora,
+                g.Glosada ? SituacaoGuiaTiss.Glosada : SituacaoGuiaTiss.Recebida,
+                g.Glosada ? Motivo(g) : null)).ToList();
 
     /// <summary>A frase do lote com a conta das glosadas, quando há.</summary>
     public static string Frase(string resumo, IReadOnlyList<GuiaNoProtocoloTiss> guias)

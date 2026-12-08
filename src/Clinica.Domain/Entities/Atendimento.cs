@@ -77,6 +77,16 @@ public class Atendimento
     /// </summary>
     public DateTime? RealizadoEm { get; set; }
 
+    /// <summary>
+    /// No atendimento do PARCEIRO de um casal (dez/2026, fatia 1): o atendimento da titular,
+    /// onde está a entrada única do casal. É por ele que os leitores do dinheiro sabem que a
+    /// receita deste atendimento está no outro. Nulo na titular e fora de casal.
+    /// </summary>
+    public int? CasalTitularAtendimentoId { get; set; }
+
+    /// <summary>A navegação do <see cref="CasalTitularAtendimentoId"/> — liga os dois no mesmo SaveChanges.</summary>
+    public Atendimento? CasalTitularAtendimento { get; set; }
+
 
     /// <summary>
     /// Quando este atendimento foi ESTORNADO (parcela 94) — a sessão foi lançada por

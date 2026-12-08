@@ -207,10 +207,15 @@ public sealed class CampanhaService
         var contato = await _repo.ObterContatoAsync(contatoId, ct)
             ?? throw new InvalidOperationException("Contato não encontrado.");
 
-        contato.Canal = canal;
-        contato.EnviadoEm = DateTime.Now;
-        contato.EnviadoPor = operador;
-        if (contato.Status == StatusContato.Pendente) contato.Status = StatusContato.Enviado;
+        void Enviar(ContatoCampanha c)
+        {
+            c.Canal = canal;
+            c.EnviadoEm = DateTime.Now;
+            c.EnviadoPor = operador;
+            if (c.Status == StatusContato.Pendente) c.Status = StatusContato.Enviado;
+        }
+        Enviar(contato);
+        await NoParAsync(contato, Enviar, ct);
 
         await _repo.SalvarAsync(ct);
         return contato;
@@ -224,8 +229,39 @@ public sealed class CampanhaService
             ?? throw new InvalidOperationException("Contato não encontrado.");
 
         Responder(contato, comentario);
+        await NoParAsync(contato, c => Responder(c, comentario), ct);
         await _repo.SalvarAsync(ct);
         return contato;
+    }
+
+    /// <summary>
+    /// O CASAL (dez/2026, fatia 3): a confirmação é UMA por casal, e a resposta de qualquer um vale para os dois. O que
+    /// se registra num contato de confirmação de um horário de casal se aplica ao contato do outro horário — o que já
+    /// existe, ou um novo, se o outro ainda está marcado para a frente. Não salva: vai no MESMO SaveChanges.
+    /// </summary>
+    private async Task NoParAsync(ContatoCampanha contato, Action<ContatoCampanha> aplicar, CancellationToken ct)
+    {
+        if (contato.Tipo != TipoContato.ConfirmacaoSessao || contato.AgendamentoId is not { } agendamentoId) return;
+        var horario = contato.Agendamento ?? await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        if (horario?.CasalId is not { } casal) return;
+        foreach (var outro in (await _repo.AgendamentosDoCasalAsync(casal, ct)).Where(a => a.Id != agendamentoId))
+        {
+            var doOutro = await _repo.ContatoDeConfirmacaoDoAgendamentoAsync(outro.Id, ct);
+            if (doOutro is null)
+            {
+                if (outro.Status != StatusAgendamento.Agendado || outro.DataHora <= DateTime.Now) continue;
+                doOutro = new ContatoCampanha
+                {
+                    PacienteId = outro.PacienteId,
+                    Tipo = TipoContato.ConfirmacaoSessao,
+                    Origem = ContatoCampanha.OrigemDeAgendamento(outro.Id),
+                    AgendamentoId = outro.Id,
+                    Referencia = DateOnly.FromDateTime(outro.DataHora)
+                };
+                await _repo.AdicionarContatoAsync(doOutro, ct);
+            }
+            if (!ReferenceEquals(doOutro, contato)) aplicar(doOutro);
+        }
     }
 
     private static void Responder(ContatoCampanha contato, string? comentario)
@@ -249,6 +285,7 @@ public sealed class CampanhaService
     {
         var contato = await ContatoDoHorarioAsync(agendamentoId, ct);
         Responder(contato, comentario);
+        await NoParAsync(contato, c => Responder(c, comentario), ct);
         await _repo.SalvarAsync(ct);
         return contato;
     }
@@ -264,10 +301,17 @@ public sealed class CampanhaService
         var contato = await ContatoDoHorarioAsync(agendamentoId, ct);
         var situacao = RodadaDeConfirmacao.Classificar(contato.Status, contato.EnviadoEm, contato.Comentario);
         if (situacao is not (SituacaoConfirmacao.NaoAvisado or SituacaoConfirmacao.AvisadoSemResposta)) return false;
-        contato.Canal = CanalContato.WhatsApp;
-        contato.EnviadoEm = DateTime.Now;
-        contato.EnviadoPor = operador;
-        if (contato.Status == StatusContato.Pendente) contato.Status = StatusContato.Enviado;
+        void Lembrar(ContatoCampanha c)
+        {
+            if (RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario)
+                is not (SituacaoConfirmacao.NaoAvisado or SituacaoConfirmacao.AvisadoSemResposta)) return;
+            c.Canal = CanalContato.WhatsApp;
+            c.EnviadoEm = DateTime.Now;
+            c.EnviadoPor = operador;
+            if (c.Status == StatusContato.Pendente) c.Status = StatusContato.Enviado;
+        }
+        Lembrar(contato);
+        await NoParAsync(contato, Lembrar, ct);
         await _repo.SalvarAsync(ct);
         return true;
     }
@@ -313,10 +357,15 @@ public sealed class CampanhaService
             throw new InvalidOperationException("Este horário não tem pedido de cancelamento em aberto.");
 
         var pedido = contato.Comentario;
-        contato.Status = StatusContato.Respondido;
-        contato.RespondidoEm = DateTime.Now;
-        contato.EnviadoEm ??= contato.RespondidoEm;
-        contato.Comentario = RodadaDeConfirmacao.RespostaManteveHorario;
+        static void Manter(ContatoCampanha c)
+        {
+            c.Status = StatusContato.Respondido;
+            c.RespondidoEm = DateTime.Now;
+            c.EnviadoEm ??= c.RespondidoEm;
+            c.Comentario = RodadaDeConfirmacao.RespostaManteveHorario;
+        }
+        Manter(contato);
+        await NoParAsync(contato, Manter, ct);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {
             Acao = "PedidoDeCancelamentoRevertido",
@@ -341,9 +390,14 @@ public sealed class CampanhaService
         var contato = await _repo.ObterContatoAsync(contatoId, ct)
             ?? throw new InvalidOperationException("Contato não encontrado.");
 
-        contato.Status = StatusContato.Dispensado;
-        contato.Comentario = motivo.Trim();
-        contato.RespondidoEm ??= DateTime.Now;
+        void Dispensar(ContatoCampanha c)
+        {
+            c.Status = StatusContato.Dispensado;
+            c.Comentario = motivo.Trim();
+            c.RespondidoEm ??= DateTime.Now;
+        }
+        Dispensar(contato);
+        await NoParAsync(contato, Dispensar, ct);
 
         await _repo.SalvarAsync(ct);
         return contato;

@@ -54,6 +54,7 @@ public sealed class ReceitaDoParticularService
         {
             var dia = atendimento.Data;
             var paciente = ag.Paciente ?? atendimento.Paciente ?? await _repo.ObterPacienteAsync(atendimento.PacienteId, ct);
+            if (ag.CasalId is not null) return await AcrescentarNoCasalAsync(ag, atendimento, paciente, ct);
             if (!EhParticular(paciente, ag.Particular || atendimento.Particular)) return null;
             if ((await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Count > 0) return null;
             if (atendimento.Id != 0 && await TemEntradaAsync(atendimento.Id, ct)) return null;
@@ -77,6 +78,86 @@ public sealed class ReceitaDoParticularService
             Diagnostico.Registrar("Particular no lançamento — a entrada não pôde ser preparada", ex);
             return null;
         }
+    }
+
+    /// <summary>
+    /// O CASAL (dez/2026, desenho v2.3, fatia 1): o casal paga UMA vez, na TITULAR — cada um a metade do preço do
+    /// tipo na sua cobrança (<see cref="Modelos.CasalNaAgenda.ValorDoCasal"/>). O parceiro não gera entrada e o seu
+    /// atendimento aponta para o da titular (é o que o tira do "particular sem receita").
+    /// Provisório até a fatia 4 (o complemento do plano): quando a titular vai pelo PLANO, a entrada dela não existe —
+    /// então o parceiro particular paga a SUA metade no próprio atendimento.
+    /// O preço do casal é o da TABELA (não o "combinado" da última entrada): a última entrada de quem já veio em
+    /// casal é a do casal, não a individual.
+    /// </summary>
+    private async Task<LancamentoFinanceiro?> AcrescentarNoCasalAsync(
+        Agendamento ag, Atendimento atendimento, Paciente? paciente, CancellationToken ct)
+    {
+        var dia = atendimento.Data;
+        var outros = (await _repo.AgendamentosDoCasalAsync(ag.CasalId!, ct)).Where(a => a.Id != ag.Id).ToList();
+        var ehTitular = ag.CasalTitular == true;
+        var titular = ehTitular ? ag : outros.FirstOrDefault(a => a.CasalTitular == true);
+        var titularParticular = titular is not null
+            && EhParticular(ehTitular ? paciente : titular.Paciente ?? await _repo.ObterPacienteAsync(titular.PacienteId, ct),
+                titular.Particular);
+
+        if (!ehTitular)
+        {
+            if (titularParticular)
+            {
+                // A receita deste atendimento está no da titular: liga os dois (o da titular já existe, ou nasce depois).
+                if (titular!.AtendimentoId is { } daTitular) atendimento.CasalTitularAtendimentoId = daTitular;
+                return null;
+            }
+            if (!EhParticular(paciente, ag.Particular || atendimento.Particular)) return null;
+            var proprio = await PrecoDeTabelaAsync(ag, atendimento, dia, ct);
+            return await GravarAsync(ag, atendimento, paciente?.Nome, Modelos.CasalNaAgenda.ParteDoParceiro(proprio), null, ct);
+        }
+
+        if (!titularParticular) return null; // titular pelo plano: o complemento é a fatia 4
+        if ((await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Count > 0) return null;
+        if (atendimento.Id != 0 && await TemEntradaAsync(atendimento.Id, ct)) return null;
+
+        var precoDaTitular = await PrecoDeTabelaAsync(ag, atendimento, dia, ct);
+        decimal? precoDoParceiro = null;
+        Agendamento? parceiro = outros.FirstOrDefault(a => a.CasalTitular != true && a.OcupaAgenda);
+        if (parceiro is not null)
+        {
+            var pacienteDoParceiro = parceiro.Paciente ?? await _repo.ObterPacienteAsync(parceiro.PacienteId, ct);
+            if (EhParticular(pacienteDoParceiro, parceiro.Particular))
+                precoDoParceiro = (await new PrecoParticularService(_repo).ProporAsync(parceiro.ModalidadeCodigo,
+                    parceiro.ModalidadePrevista, parceiro.EspecialidadeConsultaCodigo, dia, ct, parceiro.ProfissionalId)) is { Houve: true } p
+                    ? p.Valor : null;
+            // O atendimento do parceiro que já existe passa a apontar para o desta titular.
+            if (parceiro.AtendimentoId is { } doParceiro && await _repo.ObterAtendimentoAsync(doParceiro, ct) is { } atParceiro)
+                atParceiro.CasalTitularAtendimento = atendimento;
+        }
+
+        var valor = Modelos.CasalNaAgenda.ValorDoCasal(precoDaTitular, precoDoParceiro);
+        return await GravarAsync(ag, atendimento, paciente?.Nome, valor, parceiro?.Paciente?.Nome, ct);
+    }
+
+    private async Task<decimal?> PrecoDeTabelaAsync(Agendamento ag, Atendimento atendimento, DateOnly dia, CancellationToken ct)
+    {
+        var p = await new PrecoParticularService(_repo).ProporAsync(atendimento.ModalidadeCodigo, atendimento.Modalidade,
+            atendimento.EspecialidadeConsultaCodigo ?? atendimento.EspecialidadeConsulta?.ToString(), dia, ct, ag.ProfissionalId);
+        return p.Houve ? p.Valor : null;
+    }
+
+    private async Task<LancamentoFinanceiro?> GravarAsync(Agendamento ag, Atendimento atendimento, string? nome, decimal valor,
+        string? parceiro, CancellationToken ct)
+    {
+        if (valor <= 0) return null;
+        if ((await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Count > 0) return null;
+        if (atendimento.Id != 0 && await TemEntradaAsync(atendimento.Id, ct)) return null;
+        var lancamento = Montar(atendimento.PacienteId, nome, atendimento.Data, atendimento.ModalidadeCodigo, atendimento.Modalidade, valor);
+        if (parceiro is not null)
+            lancamento.Descricao = Modelos.CasalNaAgenda.DescricaoDaEntrada(lancamento.Descricao, nome, parceiro);
+        lancamento.AgendamentoId = ag.Id == 0 ? null : ag.Id;
+        if (ag.Id == 0) lancamento.Agendamento = ag;
+        if (atendimento.Id != 0) lancamento.AtendimentoId = atendimento.Id;
+        else lancamento.Atendimento = atendimento;
+        await _repo.AdicionarLancamentoAsync(lancamento, ct);
+        return lancamento;
     }
 
     /// <summary>A sessão é particular de verdade: marcada assim, ou ficha particular (NÃO a ficha "a definir").</summary>

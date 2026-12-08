@@ -44,7 +44,10 @@ public sealed record ContatoParaAvisoDeConfirmacao(
     bool PedeResposta,
     DateTime? EnviadoEm,
     DateTime? RespondidoEm,
-    string? Comentario);
+    string? Comentario,
+    // O CASAL (dez/2026, fatia 3): um aviso por casal, no horário da titular, com os dois nomes.
+    string? CasalId = null,
+    bool CasalTitular = false);
 
 /// <summary>Um aviso para a recepção: quem, quando é a sessão, o que aconteceu e desde quando.</summary>
 public sealed record AvisoDeConfirmacao(
@@ -135,11 +138,13 @@ public static class AvisosDeConfirmacao
         var avisos = new List<AvisoDeConfirmacao>();
         // Um aviso por horário: a origem "AGD:{id}" é única, mas dado anterior à idempotência
         // pode ter dois contatos — o mais recente (o respondido vence o enviado) decide.
-        foreach (var c in contatos
-                     .Where(c => c.Sessao > agora && c.Sessao < fim)
-                     .GroupBy(c => c.AgendamentoId)
-                     .Select(g => g.OrderByDescending(c => c.Status == StatusContato.Respondido)
-                                   .ThenByDescending(c => c.RespondidoEm ?? c.EnviadoEm).First()))
+        var porHorario = contatos
+            .Where(c => c.Sessao > agora && c.Sessao < fim)
+            .GroupBy(c => c.AgendamentoId)
+            .Select(g => g.OrderByDescending(c => c.Status == StatusContato.Respondido)
+                          .ThenByDescending(c => c.RespondidoEm ?? c.EnviadoEm).First())
+            .ToList();
+        foreach (var c in UmPorCasal(porHorario))
         {
             var situacao = RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario);
             // Resposta sem carimbo (dado antigo) conta como velha: nunca vira notícia "agora".
@@ -173,6 +178,22 @@ public static class AvisosDeConfirmacao
             .ThenBy(a => a.Sessao)
             .ThenBy(a => a.AgendamentoId)
             .ToList();
+    }
+
+    /// <summary>
+    /// O CASAL (fatia 3): a resposta vale para os dois horários, e o sino avisa UMA vez — no horário da titular (o
+    /// do outro, se só ele tem contato), com "Talita dos Santos + Marcos" no nome.
+    /// </summary>
+    private static IEnumerable<ContatoParaAvisoDeConfirmacao> UmPorCasal(IReadOnlyList<ContatoParaAvisoDeConfirmacao> contatos)
+    {
+        foreach (var g in contatos.GroupBy(c => c.CasalId ?? "#" + c.AgendamentoId))
+        {
+            var lista = g.ToList();
+            if (lista.Count == 1) { yield return lista[0]; continue; }
+            var titular = lista.FirstOrDefault(c => c.CasalTitular) ?? lista.OrderBy(c => c.AgendamentoId).First();
+            var parceiro = lista.First(c => c.AgendamentoId != titular.AgendamentoId);
+            yield return titular with { Paciente = CasalNaAgenda.Rotulo(titular.Paciente, parceiro.Paciente) };
+        }
     }
 
     private static AvisoDeConfirmacao Aviso(ContatoParaAvisoDeConfirmacao c, TipoAvisoConfirmacao tipo, DateTime momento)

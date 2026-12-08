@@ -30,7 +30,10 @@ public static class PagamentosNaTela
     public static string Situacao(LancamentoFinanceiro l, DateOnly hoje) => l.Status switch
     {
         StatusLancamento.Realizado =>
-            $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"} · {RotulosEnum.De(l.FormaPagamento)}",
+            // Sem forma gravada, nada de "·" solto no fim (QA do Design, dez/2026).
+            RotulosEnum.De(l.FormaPagamento) is { Length: > 0 } forma
+                ? $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"} · {forma}"
+                : $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"}",
         StatusLancamento.Cancelado => "Cancelado",
         _ => l.EstaVencido(hoje) ? "Vencido" : "A receber"
     };

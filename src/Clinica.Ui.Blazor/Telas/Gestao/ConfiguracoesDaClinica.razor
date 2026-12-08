@@ -321,6 +321,11 @@
                         </Campo>
                     </div>
                     <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
+                    <div class="campos tres">
+                        <Campo Rotulo="Guia vencida na agenda (dias)" Dica="De 1 a 365. A guia pendente de baixa há MAIS que isto vira o aviso em azul neon da Recepção (Agenda do dia, Grade e Visão geral). Padrão 10.">
+                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MudouFaturamento" />
+                        </Campo>
+                    </div>
                 </div>
                 <div class="cfg-grupo">
                     <h3>Rodada de pendências</h3>
@@ -618,6 +623,7 @@
     private bool _coberturaAberta;
     // Faturamento
     private string? _janela, _glosa, _rodada;
+    private string? _diasGuiaVencida;
     private bool _aplicaConsultas, _aplicaCarteirinhas;
     // Publicação — o segredo digitado começa VAZIO: o gravado nunca volta à tela.
     private string? _dominio, _diasPublicacao, _armEndpoint, _armRegiao, _armBucket, _armChave, _urlExemplo;
@@ -721,7 +727,7 @@
 
     private sealed record LidoClinica(DadosDaClinica Dados);
     private sealed record LidoOperacao(int Jornada, int Recall, string? Carimbadora, bool Guia, bool Trava);
-    private sealed record LidoFaturamento(int Janela, int Glosa, int Rodada, bool Consultas, bool Carteirinhas);
+    private sealed record LidoFaturamento(int Janela, int Glosa, int Rodada, bool Consultas, bool Carteirinhas, int DiasGuiaVencida);
     private sealed record LidoConclusao(List<OpcaoEnfermagem> Modalidades, bool Automatica, int Horas);
     private sealed record LidoPublicacao(string? Dominio, int Dias, bool VemDoAmbiente, string? Endpoint, string? Regiao,
         string? Bucket, string? Chave, bool TemSegredo, string Situacao);
@@ -737,7 +743,7 @@
     private static async Task<LidoFaturamento> LerFaturamentoAsync(ParametrosService p)
         => new(await p.ObterJanelaAlertaConsultaAsync(), await p.ObterPrazoRecursoGlosaAsync(),
                await p.ObterIntervaloRodadaPendenciasAsync(), await p.ObterRodadaAplicaConsultasAsync(),
-               await p.ObterRodadaAplicaCarteirinhasAsync());
+               await p.ObterRodadaAplicaCarteirinhasAsync(), await p.ObterDiasGuiaVencidaAsync());
 
     private static async Task<LidoConclusao> LerConclusaoAsync(IServiceProvider sp)
     {
@@ -872,6 +878,7 @@
         _janela = l.Janela.ToString(CultureInfo.InvariantCulture);
         _glosa = l.Glosa.ToString(CultureInfo.InvariantCulture);
         _rodada = l.Rodada.ToString(CultureInfo.InvariantCulture);
+        _diasGuiaVencida = l.DiasGuiaVencida.ToString(CultureInfo.InvariantCulture);
         _aplicaConsultas = l.Consultas;
         _aplicaCarteirinhas = l.Carteirinhas;
         _pendFaturamento = false;
@@ -1066,12 +1073,18 @@
             Dizer(Aba.Faturamento, erro!, erro: true);
             return;
         }
+        if (Clinica.Application.Modelos.AvisosDeVencido.LerPrazo(_diasGuiaVencida, out var erroVencida) is not { } diasGuiaVencida)
+        {
+            Dizer(Aba.Faturamento, erroVencida!, erro: true);
+            return;
+        }
         await GravarAsync(Aba.Faturamento, Bloco.Unico, "regras de faturamento", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
             await p.SalvarJanelaAlertaConsultaAsync(prazos.JanelaAlertaConsultaDias);
             await p.SalvarPrazoRecursoGlosaAsync(prazos.PrazoRecursoGlosaDias);
             await p.SalvarIntervaloRodadaPendenciasAsync(prazos.IntervaloRodadaPendenciasDias);
+            await p.SalvarDiasGuiaVencidaAsync(diasGuiaVencida);
             await p.SalvarRodadaAplicaAsync(_aplicaConsultas, _aplicaCarteirinhas);
             PublicarFaturamento(await LerFaturamentoAsync(p));
             return "Regras de faturamento salvas.";

@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<RelatorioService>();
         services.AddScoped<PacienteService>();
         services.AddScoped<AgendaService>();
+        services.AddScoped<CasalService>(); // o atendimento de casal (dez/2026, fatia 1)
         services.AddScoped<PoliticaConclusaoService>();
         services.AddScoped<PoliticaMateriaisService>();
         services.AddScoped<ConclusaoAutomaticaService>();

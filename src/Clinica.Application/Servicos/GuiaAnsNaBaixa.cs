@@ -72,6 +72,16 @@ public sealed record DadosGuiaConsultaAns
     public string? AutorizadaPor { get; init; }
     /// <summary>O token (ou o motivo de não haver) foi colhido na RECEPÇÃO, com o paciente presente: vem travado.</summary>
     public bool ConfirmacaoDaRecepcao { get; init; }
+
+    // ---- as regras da operadora (catálogo), postas por GuiaAnsNaBaixa.ComRegrasDa (dez/2026) ----
+    /// <summary>
+    /// O token que a operadora pede (D5). Nulo = guia sem regra do catálogo (a gravada antes de dez/2026):
+    /// a SP/SADT segue a regra que valia (<see cref="TokenDoBeneficiarioTiss.Amil"/>) e a consulta não pede.
+    /// </summary>
+    public TokenDoBeneficiarioTiss? Token { get; init; }
+
+    /// <summary>A carteira vai à guia só com os dígitos (D7, <see cref="OperadoraTiss.CarteiraSoDigitos"/>).</summary>
+    public bool CarteiraSoDigitos { get; init; }
 }
 
 /// <summary>
@@ -171,6 +181,65 @@ public static partial class GuiaAnsNaBaixa
     /// <summary>A operadora pede a guia ANS na baixa? Só com o envio de guias ligado nas telas.</summary>
     public static bool Exige(OperadoraTiss? operadora) => operadora is { EnvioDeGuiaNasTelas: true };
 
+    /// <summary>A operadora da guia, pelo convênio ATUAL da ficha (a mesma regra de <see cref="Exige(CodigoFaturamento)"/>).</summary>
+    public static OperadoraTiss? OperadoraDa(CodigoFaturamento codigo)
+        => codigo.Atendimento?.Paciente is { } p ? OperadorasTiss.DoConvenio(p.ConvenioCodigo, p.Convenio) : null;
+
+    /// <summary>
+    /// Os campos com as REGRAS DA OPERADORA (catálogo): o token que ela pede e a carteira só com os dígitos.
+    /// A proposta da baixa e o serviço que grava passam por aqui — o que vale é o catálogo, não o que veio
+    /// do formulário. Sem operadora conhecida, nada muda.
+    /// </summary>
+    public static DadosGuiaConsultaAns ComRegrasDa(DadosGuiaConsultaAns d, OperadoraTiss? operadora)
+        => operadora is null ? d : d with
+        {
+            Token = operadora.RegraDoToken,
+            CarteiraSoDigitos = operadora.CarteiraSoDigitos,
+            NumeroCarteira = operadora.CarteiraNaGuia(d.NumeroCarteira)
+        };
+
+    /// <summary>A regra do token desta guia: a do catálogo; sem ela, a que valia (SP/SADT pede, consulta não).</summary>
+    public static TokenDoBeneficiarioTiss RegraDoToken(DadosGuiaConsultaAns d) => RegraDoToken(d.Token, d.Modelo);
+
+    /// <summary>A mesma regra, para quem tem só a regra gravada (ou nenhuma) e o modelo da guia.</summary>
+    public static TokenDoBeneficiarioTiss RegraDoToken(TokenDoBeneficiarioTiss? token, ModeloDaGuiaTiss modelo)
+        => token ?? (modelo == ModeloDaGuiaTiss.SpSadt ? TokenDoBeneficiarioTiss.Amil : TokenDoBeneficiarioTiss.NaoPede);
+
+    /// <summary>
+    /// As formas de confirmar que a tela oferece, com os dígitos da regra: "Token (6 dígitos)" e "Não confirmou"
+    /// onde a operadora aceita a ausência (Amil). Onde não aceita (SulAmérica), a tela não pergunta — só o token.
+    /// </summary>
+    public static IReadOnlyList<ValorTiss> FormasDeConfirmacaoDa(TokenDoBeneficiarioTiss regra) =>
+    [
+        new(ConfirmacaoToken, regra.Digitos is { } n ? $"Token ({n} dígitos)" : "Token"),
+        new(ConfirmacaoNenhuma, "Não confirmou"),
+    ];
+
+    /// <summary>
+    /// A dica do campo do token, da regra do catálogo: "Os 6 dígitos que o paciente mostra no app Amil Clientes."
+    /// ou, sem dígitos conhecidos, "Código enviado pela SulAmérica ao paciente."
+    /// </summary>
+    public static string DicaDoToken(TokenDoBeneficiarioTiss regra)
+        => regra.Digitos is { } n
+            ? $"Os {n} dígitos que o paciente mostra {regra.OndeOPacienteVe}."
+            // Sem repetir o "sem ele a guia não sai" do erro, e numa linha no campo de 1/3 (QA de design, dez/2026).
+            : $"Código {regra.OndeOPacienteVe} ao paciente.";
+
+    /// <summary>
+    /// A guia GRAVADA tem a confirmação que a operadora exige? Nulo = tem (ou a operadora não pede); senão, a
+    /// frase de por que ela não entra no lote. É a guarda do lote (D5): a conferência na baixa já pede o token,
+    /// e esta pega a guia conferida antes da regra ou por outra porta.
+    /// </summary>
+    public static string? FaltaConfirmacao(OperadoraTiss operadora, GuiaTissConsulta ans)
+    {
+        var regra = operadora.RegraDoToken;
+        if (!regra.Exigido || !string.IsNullOrWhiteSpace(ans.CodigoValidacao)) return null;
+        if (regra.AceitaAusencia && !string.IsNullOrWhiteSpace(ans.AusenciaCodigoValidacao)) return null;
+        return $"Falta o token do paciente: a {operadora.Nome} exige a confirmação do atendimento"
+               + (regra.AceitaAusencia ? " (ou o motivo de não haver)" : string.Empty)
+               + ", e a guia não entra no lote. Confira a guia de novo com o token.";
+    }
+
     /// <summary>
     /// O que impede gravar a guia: campo → frase. Vazio = pode. São as exigências do XSD 4.01.00
     /// da guia de consulta (obrigatoriedade, tamanho e domínio); o que o padrão não exige, não
@@ -217,6 +286,7 @@ public static partial class GuiaAnsNaBaixa
             erros[nameof(d.NomeSocial)] = "O nome social tem até 70 caracteres.";
         if (d.Modelo == ModeloDaGuiaTiss.SpSadt)
             ValidarSpSadt(erros, d);
+        ValidarConfirmacao(erros, d, RegraDoToken(d));
 
         return erros;
     }
@@ -241,28 +311,6 @@ public static partial class GuiaAnsNaBaixa
         else if (d.DataAtendimento != default && autorizada > d.DataAtendimento)
             erros[nameof(d.DataAutorizacao)] = "A autorização não pode ser posterior ao atendimento: a guia é bloqueada (glosa 1814).";
 
-        // A CONFIRMAÇÃO do atendimento (3096/893: sem ela, bloqueio). O token vai em codValidacao; "não
-        // confirmou" vai em ausenciaCodValidacao, com os anexos no portal (991: bloqueio).
-        var token = d.CodigoValidacao?.Trim();
-        switch (FormaDe(d))
-        {
-            case ConfirmacaoToken:
-                if (string.IsNullOrEmpty(token))
-                    erros[nameof(d.CodigoValidacao)] = $"Informe o token do beneficiário ({DigitosDoToken} dígitos). Sem confirmação a guia é bloqueada (glosa 3096).";
-                else if (token.Length != DigitosDoToken || !token.All(char.IsAsciiDigit))
-                    erros[nameof(d.CodigoValidacao)] = $"O token tem {DigitosDoToken} dígitos. Token inválido bloqueia a guia (glosa 1406).";
-                break;
-            case ConfirmacaoNenhuma:
-                if (!DominiosTiss.Contem(MotivosSemToken, d.AusenciaCodigoValidacao))
-                    erros[nameof(d.AusenciaCodigoValidacao)] = "Escolha o motivo de o paciente não ter confirmado.";
-                if (!d.AnexosNoPortal)
-                    erros[nameof(d.AnexosNoPortal)] = "Sem confirmação, a Amil bloqueia a guia se a guia assinada e o documento com foto não estiverem anexados no portal no dia (glosa 991). Anexe e marque.";
-                break;
-            default:
-                erros[nameof(d.FormaConfirmacao)] = "Informe o token que o paciente mostrou no app Amil Clientes, ou que ele não confirmou. Sem confirmação a guia é bloqueada (glosa 3096).";
-                break;
-        }
-
         // A EQUIPE: o profissional que executou, pelo CPF — é por ele que a Amil o identifica (1203/992: bloqueio).
         if (d.ExigeEquipe)
         {
@@ -282,6 +330,55 @@ public static partial class GuiaAnsNaBaixa
         // O nome do contratado solicitante é obrigatório na SP/SADT (st_texto70).
         Texto(erros, nameof(d.NomeContratado), d.NomeContratado, 70, "Informe o nome do contratado (razão social da clínica)");
     }
+
+    /// <summary>
+    /// A CONFIRMAÇÃO do atendimento pelo beneficiário (D5, dez/2026): a regra é da OPERADORA (catálogo), nos
+    /// dois modelos de guia. O token vai em <c>codValidacao</c>; "não confirmou" vai em <c>ausenciaCodValidacao</c>,
+    /// com os anexos no portal — só onde a operadora aceita (Amil: 3096 bloqueia sem confirmação, 991 sem os
+    /// anexos). Onde não aceita (SulAmérica), sem token a guia não sai: o motivo não é inventado.
+    /// </summary>
+    private static void ValidarConfirmacao(Dictionary<string, string> erros, DadosGuiaConsultaAns d, TokenDoBeneficiarioTiss regra)
+    {
+        if (!regra.Exigido) return;
+        var semEle = regra.GlosaSemConfirmacao is { } glosa
+            ? $" Sem confirmação a guia é bloqueada (glosa {glosa})."
+            : " Sem ele a guia não sai.";
+        var token = d.CodigoValidacao?.Trim();
+        switch (FormaDe(d))
+        {
+            case ConfirmacaoToken:
+                if (string.IsNullOrEmpty(token))
+                    erros[nameof(d.CodigoValidacao)] = (regra.Digitos is { } n ? $"Informe o token do beneficiário ({n} dígitos)." : "Informe o token.") + semEle;
+                else if (regra.Digitos is { } digitos)
+                {
+                    if (token.Length != digitos || !token.All(char.IsAsciiDigit))
+                        erros[nameof(d.CodigoValidacao)] = $"O token tem {digitos} dígitos."
+                            + (regra.GlosaSemConfirmacao is null ? string.Empty : " Token inválido bloqueia a guia (glosa 1406).");
+                }
+                // A operadora não disse quantos dígitos: o limite do padrão (codValidacao é st_texto10).
+                else if (token.Length > TamanhoDoCodigoDeValidacao || !token.All(char.IsAsciiLetterOrDigit))
+                    erros[nameof(d.CodigoValidacao)] = $"O token tem até {TamanhoDoCodigoDeValidacao} letras ou números (o limite do padrão).";
+                break;
+            case ConfirmacaoNenhuma when !regra.AceitaAusencia:
+                erros[nameof(d.FormaConfirmacao)] = "Esta operadora exige o token do paciente: sem ele a guia não sai. Peça o token ao paciente.";
+                break;
+            case ConfirmacaoNenhuma:
+                if (!DominiosTiss.Contem(MotivosSemToken, d.AusenciaCodigoValidacao))
+                    erros[nameof(d.AusenciaCodigoValidacao)] = "Escolha o motivo de o paciente não ter confirmado.";
+                if (!d.AnexosNoPortal)
+                    erros[nameof(d.AnexosNoPortal)] = "Sem confirmação, a Amil bloqueia a guia se a guia assinada e o documento com foto não estiverem anexados no portal no dia (glosa 991). Anexe e marque.";
+                break;
+            case var _ when regra.AceitaAusencia:
+                erros[nameof(d.FormaConfirmacao)] = $"Informe o token que o paciente mostrou {regra.OndeOPacienteVe}, ou que ele não confirmou." + semEle;
+                break;
+            default:
+                erros[nameof(d.CodigoValidacao)] = "Informe o token." + semEle;
+                break;
+        }
+    }
+
+    /// <summary>O tamanho de <c>codValidacao</c> no padrão (<c>st_texto10</c>, 4.01.00 e 4.03.00).</summary>
+    public const int TamanhoDoCodigoDeValidacao = 10;
 
     /// <summary>
     /// O que NÃO impede gravar, mas a operadora pode glosar depois (glosas de ALERTA da Amil) ou
@@ -306,7 +403,10 @@ public static partial class GuiaAnsNaBaixa
     {
         var guia = codigo.GuiaAns ??= new GuiaTissConsulta { CodigoId = codigo.Id };
         guia.RegistroAns = d.RegistroAns.Trim();
-        guia.NumeroCarteira = d.NumeroCarteira.Trim();
+        // A carteira da GUIA (D7): só os dígitos quando a operadora pede; a ficha do paciente não muda.
+        guia.NumeroCarteira = d.CarteiraSoDigitos
+            ? new string(d.NumeroCarteira.Where(char.IsAsciiDigit).ToArray())
+            : d.NumeroCarteira.Trim();
         guia.ValidadeCarteira = d.ValidadeCarteira;
         guia.AtendimentoRn = d.AtendimentoRn;
         guia.NomeSocial = Limpo(d.NomeSocial);
@@ -338,7 +438,8 @@ public static partial class GuiaAnsNaBaixa
         guia.TipoAtendimento = sp ? d.TipoAtendimento : null;
         guia.CaraterAtendimento = sp ? d.CaraterAtendimento : null;
         guia.DescricaoProcedimento = sp ? Limpo(d.DescricaoProcedimento) : null;
-        var forma = sp ? FormaDe(d) : null;
+        // A confirmação vai nos DOIS modelos quando a operadora a pede (D5); na consulta da Petrobras, nada.
+        var forma = RegraDoToken(d).Exigido ? FormaDe(d) : null;
         guia.FormaConfirmacao = forma;
         // Token: só o token. Não confirmou: só o motivo (e a declaração dos anexos).
         guia.CodigoValidacao = forma == ConfirmacaoToken ? Limpo(d.CodigoValidacao) : null;
@@ -427,14 +528,16 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
     {
         var codigo = await repo.ObterCodigoAsync(codigoId, ct);
         var familia = codigo?.Atendimento?.Paciente is { } p ? CatalogoConvenios.Familia(p.ConvenioCodigo ?? p.Convenio.ToString()) : (Convenio?)null;
-        var naPrevia = familia is { } f && codigo!.Atendimento!.Particular == false && previa?.Familias.Contains(f) == true;
+        var naPrevia = familia is { } f && codigo!.Atendimento!.Particular == false && previa is not null
+                       && (previa.Familias.Contains(f) || previa.LigadaNaPrevia(GuiaAnsNaBaixa.OperadoraDa(codigo)));
         if (codigo is null || !(GuiaAnsNaBaixa.Exige(codigo) || naPrevia)) return PropostaGuiaAns.NaoExige;
 
         var atendimento = codigo.Atendimento!;
         var paciente = atendimento.Paciente!;
         var convenioCodigo = paciente.ConvenioCodigo ?? paciente.Convenio.ToString();
         var operadora = OperadorasTiss.DoConvenio(paciente.ConvenioCodigo, paciente.Convenio);
-        var modelo = operadora?.ModeloDaGuia ?? ModeloDaGuiaTiss.Consulta;
+        // O modelo é do TIPO de atendimento (D2): SulAmérica, consulta na guia de consulta e acupuntura na SP/SADT.
+        var modelo = operadora?.ModeloPara(codigo.Tipo) ?? ModeloDaGuiaTiss.Consulta;
         var agora = (relogio ?? HoraDaClinica.Agora)();
         var prazo = PrazosTiss.AvisoDaGuia(operadora, atendimento.Data, agora);
         var alertaDePrazo = prazo is { Grave: true } ? prazo.Value.Texto : null;
@@ -461,7 +564,8 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
         if (codigo.GuiaAns is { } anterior)
         {
             avisos.Add($"Esta guia já tinha sido conferida por {anterior.ConferidaPor} em {anterior.ConferidaEm:dd/MM/yyyy}. Confira de novo antes de confirmar.");
-            return new PropostaGuiaAns(true, DaGuia(anterior) with { ExigeEquipe = operadora?.EquipeComProfissional == true }, avisos, alertaDePrazo);
+            return new PropostaGuiaAns(true, GuiaAnsNaBaixa.ComRegrasDa(DaGuia(anterior) with { ExigeEquipe = operadora?.EquipeComProfissional == true }, operadora),
+                avisos, alertaDePrazo);
         }
 
         // ---- profissional executante ----
@@ -521,6 +625,8 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
             avisos.Add("Não há preço cadastrado para esta consulta neste convênio: informe o valor da guia.");
         if (string.IsNullOrWhiteSpace(paciente.Carteirinha))
             avisos.Add("A ficha do paciente está sem o número da carteira.");
+        else if (operadora is { CarteiraSoDigitos: true } && operadora.CarteiraNaGuia(paciente.Carteirinha) != paciente.Carteirinha.Trim())
+            avisos.Add($"A carteira vai à guia só com os dígitos, como a {operadora.Nome} pede; a ficha do paciente fica como está.");
         var consulta = TissExportService.EhConsulta(codigo.Tipo);
 
         // ---- equipe (Amil): o profissional executante, pelo CPF do cadastro da equipe ----
@@ -565,11 +671,21 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
                 if (!autorizacao.ConfirmacaoResolvida)
                     avisos.Add("A recepção não registrou o token do paciente: digite-o (a guia sem confirmação é bloqueada).");
             }
+            else if (operadora?.ValidadeDaSenhaDias is { } dias)
+                avisos.Add($"{operadora.Nome}: a data da autorização proposta é a do atendimento e a validade, {dias} dias depois. "
+                           + "Confira com a senha e informe-a, e o token que o beneficiário confirmou.");
             else
                 avisos.Add($"{operadora!.Nome}: autorização feita fora do sistema — informe a senha, a data e a validade, e o token que o beneficiário confirmou.");
         }
+        // O token na guia de CONSULTA (D5, SulAmérica): o campo e a dica dele estão na seção "Confirmação do
+        // atendimento" do formulário (opção A, dez/2026) — um aviso aqui repetiria o campo.
+        var regraDoToken = operadora?.RegraDoToken ?? TokenDoBeneficiarioTiss.NaoPede;
+        // SP/SADT sem autorização pelo sistema, na operadora que diz a validade da senha (SulAmérica: 30 dias).
+        var propostaDaSenha = modelo == ModeloDaGuiaTiss.SpSadt && autorizacao is null && operadora?.ValidadeDaSenhaDias is { } validade
+            ? (Data: (DateOnly?)atendimento.Data, Validade: (DateOnly?)atendimento.Data.AddDays(validade))
+            : (Data: autorizacao?.DataAutorizacao, Validade: autorizacao?.ValidadeSenha);
 
-        return new PropostaGuiaAns(true, new DadosGuiaConsultaAns
+        return new PropostaGuiaAns(true, GuiaAnsNaBaixa.ComRegrasDa(new DadosGuiaConsultaAns
         {
             RegistroAns = registroAns,
             NumeroCarteira = paciente.Carteirinha?.Trim() ?? string.Empty,
@@ -597,21 +713,21 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
                 ? (consulta ? DominiosTiss.TipoAtendimentoConsulta : "03") : null,
             CaraterAtendimento = modelo == ModeloDaGuiaTiss.SpSadt ? "1" : null,
             DescricaoProcedimento = modelo == ModeloDaGuiaTiss.SpSadt ? GuiaAnsNaBaixa.DescricaoProposta(codigo.Tipo) : null,
-            FormaConfirmacao = modelo == ModeloDaGuiaTiss.SpSadt ? GuiaAnsNaBaixa.ConfirmacaoToken : null,
+            FormaConfirmacao = modelo == ModeloDaGuiaTiss.SpSadt || regraDoToken.Exigido ? GuiaAnsNaBaixa.ConfirmacaoToken : null,
             HoraInicial = horaInicial,
             HoraFinal = horaFinal,
             ExigeEquipe = exigeEquipe,
             EquipeCpf = exigeEquipe ? cpfDoProfissional : null,
             GrauParticipacao = exigeEquipe ? DominiosTiss.GrauClinico : null,
             Senha = autorizacao?.Senha,
-            DataAutorizacao = autorizacao?.DataAutorizacao,
-            ValidadeSenha = autorizacao?.ValidadeSenha,
+            DataAutorizacao = propostaDaSenha.Data,
+            ValidadeSenha = propostaDaSenha.Validade,
             CodigoValidacao = autorizacao?.Token,
             AusenciaCodigoValidacao = string.IsNullOrWhiteSpace(autorizacao?.Token) ? autorizacao?.AusenciaToken : null,
             AutorizacaoId = autorizacao?.Id,
             AutorizadaPor = autorizacao is null ? null : operadora!.Nome,
             ConfirmacaoDaRecepcao = autorizacao?.ConfirmacaoResolvida == true
-        }, avisos, alertaDePrazo);
+        }, operadora), avisos, alertaDePrazo);
     }
 
     private static DadosGuiaConsultaAns DaGuia(GuiaTissConsulta g) => GuiaAnsNaBaixa.DaGuia(g);
@@ -622,7 +738,15 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
 /// prévia das telas (para fotografar a baixa da Amil antes de ela ser ligada) e os testes o registram;
 /// o app nunca: sem registro, vale só <see cref="OperadoraTiss.EnvioDeGuiaNasTelas"/>.
 /// </summary>
-public sealed record EnvioTissLigadoNaPrevia(IReadOnlySet<Convenio> Familias);
+/// <param name="Familias">As famílias ligadas na prévia (Amil).</param>
+/// <param name="Operadoras">
+/// As operadoras ligadas pelo REGISTRO ANS — a SulAmérica é da família Personalizado, e ligar a família ligaria
+/// todo convênio personalizado da prévia (dez/2026).
+/// </param>
+public sealed record EnvioTissLigadoNaPrevia(IReadOnlySet<Convenio> Familias, IReadOnlySet<string>? Operadoras = null)
+{
+    public bool LigadaNaPrevia(OperadoraTiss? operadora) => operadora is not null && Operadoras?.Contains(operadora.RegistroAns) == true;
+}
 
 /// <summary>A leitura da guia ANS já gravada, de volta para os campos do formulário.</summary>
 public static partial class GuiaAnsNaBaixa
@@ -735,6 +859,32 @@ public sealed class GuiaAnsEmEdicao
     public int? AutorizacaoId { get; private init; }
     public string? AutorizadaPor { get; private init; }
     public bool ConfirmacaoDaRecepcao { get; private init; }
+    public TokenDoBeneficiarioTiss? Token { get; private init; }
+    public bool CarteiraSoDigitos { get; private init; }
+
+    /// <summary>A operadora pede o token do paciente nesta guia (nos dois modelos; ver <see cref="TokenDoBeneficiarioTiss"/>).</summary>
+    public bool PedeToken => RegraDoToken.Exigido;
+
+    /// <summary>A regra do token desta guia (catálogo; sem ela, a que valia para o modelo).</summary>
+    public TokenDoBeneficiarioTiss RegraDoToken => GuiaAnsNaBaixa.RegraDoToken(Token, Modelo);
+
+    /// <summary>A tela pergunta COMO o paciente confirmou só onde a operadora aceita a ausência (Amil); senão, só o token.</summary>
+    public bool EscolheAFormaDeConfirmar => RegraDoToken is { Exigido: true, AceitaAusencia: true };
+
+    /// <summary>As opções do "Como o paciente confirmou", com os dígitos da regra.</summary>
+    public IReadOnlyList<ValorTiss> FormasDeConfirmacao => GuiaAnsNaBaixa.FormasDeConfirmacaoDa(RegraDoToken);
+
+    /// <summary>"Token" ao lado da escolha (Amil); "Token do paciente" quando é o único campo da confirmação.</summary>
+    public string RotuloDoToken => EscolheAFormaDeConfirmar ? "Token" : "Token do paciente";
+
+    /// <summary>A dica do campo do token, da regra do catálogo.</summary>
+    public string DicaDoToken => GuiaAnsNaBaixa.DicaDoToken(RegraDoToken);
+
+    /// <summary>Quantos caracteres o campo aceita: os dígitos da operadora, ou o limite do padrão (st_texto10).</summary>
+    public int TamanhoMaximoDoToken => RegraDoToken.Digitos ?? GuiaAnsNaBaixa.TamanhoDoCodigoDeValidacao;
+
+    /// <summary>Token só de dígitos (teclado numérico) quando a operadora diz quantos dígitos tem.</summary>
+    public bool TokenSoDeDigitos => RegraDoToken.Digitos is not null;
 
     /// <summary>A senha, a data e a validade vieram da autorização pedida pelo sistema: o formulário as trava.</summary>
     public bool SenhaTravada => AutorizacaoId is not null;
@@ -749,6 +899,9 @@ public sealed class GuiaAnsEmEdicao
 
     /// <summary>A forma de confirmação que a tela mostra escolhida (a gravada ou a deduzida).</summary>
     public string? FormaEscolhida => GuiaAnsNaBaixa.FormaDe(ParaDados());
+
+    /// <summary>Onde a operadora não aceita a ausência, a única forma é o token (a tela não pergunta).</summary>
+    private string? FormaDeConfirmar(string? forma) => PedeToken && !EscolheAFormaDeConfirmar ? GuiaAnsNaBaixa.ConfirmacaoToken : forma;
 
     /// <summary>O tipo de consulta só aparece na SP/SADT quando o atendimento é consulta.</summary>
     public bool PedeTipoConsulta => !EhSpSadt || TipoAtendimento == DominiosTiss.TipoAtendimentoConsulta;
@@ -777,6 +930,8 @@ public sealed class GuiaAnsEmEdicao
         AutorizacaoId = d.AutorizacaoId,
         AutorizadaPor = d.AutorizadaPor,
         ConfirmacaoDaRecepcao = d.ConfirmacaoDaRecepcao,
+        Token = d.Token,
+        CarteiraSoDigitos = d.CarteiraSoDigitos,
         RegistroAns = d.RegistroAns,
         NumeroCarteira = d.NumeroCarteira,
         ValidadeCarteira = d.ValidadeCarteira,
@@ -807,7 +962,7 @@ public sealed class GuiaAnsEmEdicao
     public DadosGuiaConsultaAns ParaDados() => new()
     {
         RegistroAns = RegistroAns.Trim(),
-        NumeroCarteira = NumeroCarteira.Trim(),
+        NumeroCarteira = CarteiraSoDigitos ? new string(NumeroCarteira.Where(char.IsAsciiDigit).ToArray()) : NumeroCarteira.Trim(),
         ValidadeCarteira = ValidadeCarteira,
         AtendimentoRn = AtendimentoRn,
         NomeSocial = NomeSocial,
@@ -839,7 +994,7 @@ public sealed class GuiaAnsEmEdicao
         TipoAtendimento = TipoAtendimento,
         CaraterAtendimento = CaraterAtendimento,
         DescricaoProcedimento = DescricaoProcedimento?.Trim(),
-        FormaConfirmacao = FormaConfirmacao,
+        FormaConfirmacao = FormaDeConfirmar(FormaConfirmacao),
         AnexosNoPortal = AnexosNoPortal,
         HoraInicial = HoraInicial,
         HoraFinal = HoraFinal,
@@ -848,7 +1003,9 @@ public sealed class GuiaAnsEmEdicao
         GrauParticipacao = GrauParticipacao,
         AutorizacaoId = AutorizacaoId,
         AutorizadaPor = AutorizadaPor,
-        ConfirmacaoDaRecepcao = ConfirmacaoDaRecepcao
+        ConfirmacaoDaRecepcao = ConfirmacaoDaRecepcao,
+        Token = Token,
+        CarteiraSoDigitos = CarteiraSoDigitos
     };
 
     /// <summary>O que falta ou está errado AGORA, campo → frase. Vazio = a guia pode ser gravada.</summary>

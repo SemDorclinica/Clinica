@@ -13,7 +13,7 @@ namespace Clinica.Application.Servicos;
 /// a próxima sessão (modalidade e hora), o caso do Acompanhamento e o documento, quando há.
 /// </summary>
 public sealed record ContextoDoModelo(string? NomeDoPaciente, DateOnly Hoje, ModalidadeAtendimento? Atendimento = null,
-    DateTime? Sessao = null, LinhaAcompanhamento? Caso = null, string? Documento = null);
+    DateTime? Sessao = null, LinhaAcompanhamento? Caso = null, string? Documento = null, string? Parceiro = null);
 
 /// <summary>Uma variável <c>{{n}}</c> do modelo: o número, o rótulo do campo e o valor sugerido (vazio = a pessoa preenche).</summary>
 public sealed record VariavelDoModelo(int Numero, string Rotulo, string Valor);
@@ -106,11 +106,15 @@ public static class ModeloDoWhatsApp
         var rotulos = Rotulos(modelo);
         return Enumerable.Range(1, quantas).Select(n => rotulos is null
             ? new VariavelDoModelo(n, $"Variável {n}", "")
-            : new VariavelDoModelo(n, rotulos[n - 1], Valor(rotulos[n - 1], contexto))).ToList();
+            : new VariavelDoModelo(n, rotulos[n - 1], Valor(rotulos[n - 1], contexto, rotulos))).ToList();
     }
 
-    private static string Valor(string rotulo, ContextoDoModelo c) => rotulo switch
+    private static string Valor(string rotulo, ContextoDoModelo c, IReadOnlyList<string> rotulos) => rotulo switch
     {
+        // O CASAL (dez/2026, fatia 3): no modelo que fala DA SESSÃO (tem "Dia e hora"), a consulta é dos dois —
+        // "Olá, Talita e Marcos!". O campo continua editável.
+        PrimeiroNome when c.Parceiro is { } parceiro && rotulos.Contains(DiaEHora) && ConversasNaTela.PrimeiroNomeOu(c.NomeDoPaciente, "") is { Length: > 0 } nome
+            => $"{nome} e {CasalNaAgenda.PrimeiroNome(parceiro)}",
         PrimeiroNome => ConversasNaTela.PrimeiroNomeOu(c.NomeDoPaciente, ""),
         Atendimento => c.Atendimento is { } m ? NaFrase(m) : "",
         DiaEHora or NovoDiaEHora or DiaPerdido => c.Sessao is { } s ? MensagensDeContato.QuandoPorExtenso(s, c.Hoje) : "",

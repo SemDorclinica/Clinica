@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -97,8 +98,17 @@ public sealed record CartaoDaGrade
 
     /// <summary>A guia interna do atendimento de infertilidade (nov/2026); nulo quando não é.</summary>
     public string? InfertilidadeGuiaDe { get; init; }
-    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe);
-    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe);
+    /// <summary>A sessão é particular: o selo diz "Classificado", porque não há guia.</summary>
+    public bool InfertilidadeParticular { get; init; }
+    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe, InfertilidadeParticular);
+    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe, InfertilidadeParticular);
+    /// <summary>"Casal com Rafael" (dez/2026, fatia 1b); nulo fora de casal.</summary>
+    public string? SeloDoCasal { get; init; }
+    public string? DicaDoCasal { get; init; }
+    /// <summary>O horário é de um casal (para a janela oferecer "Desfazer o casal").</summary>
+    public bool EhCasal { get; init; }
+    /// <summary>Este horário é o do parceiro (o pagamento do casal fica no da titular).</summary>
+    public bool EhParceiroDoCasal { get; init; }
     public required bool EhRetornoDoSegundoCodigo { get; init; }
     public required bool VeioDaListaEspera { get; init; }
     public string? Observacoes { get; init; }
@@ -245,6 +255,12 @@ public sealed record LeituraDaGrade(
     /// </summary>
     public IReadOnlyDictionary<int, StatusConsultaPaciente> Consultas { get; init; }
         = new Dictionary<int, StatusConsultaPaciente>();
+
+    /// <summary>
+    /// Os avisos de VENCIDO do período (dez/2026 — guia além do prazo, consulta vencida ou para
+    /// vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
+    /// </summary>
+    public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 }
 
 /// <summary>Os filtros da tela que mudam a montagem.</summary>
@@ -305,6 +321,48 @@ public static class GradeDaAgendaNaTela
     public static (DateOnly Inicio, DateOnly Fim) Periodo(DateOnly dia, bool modoSemana)
         => modoSemana ? (SegundaDa(dia), SegundaDa(dia).AddDays(6)) : (dia, dia);
 
+    // ===================== VENCIDO (dez/2026) =====================
+
+    /// <summary>Os selos de vencido de um cartão (guia vencida, consulta vencida, vence em breve).</summary>
+    public static IReadOnlyList<SeloDeVencido> SelosDeVencido(LeituraDaGrade? l, int agendamentoId)
+        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId), l.Vencidos.PrazoGuiaDias);
+
+    /// <summary>
+    /// A classe do CARTÃO: <c>tom-vencido</c> pinta o cartão INTEIRO de neon (é o que se vê no cartão
+    /// compacto de 30 min, onde nenhum selo cabe); <c>tom-breve</c> o listra. Nula sem aviso.
+    /// </summary>
+    public static string? TomDoCartao(LeituraDaGrade? l, int agendamentoId) => l?.Vencidos.Do(agendamentoId) switch
+    {
+        { Vencido: true } => "tom-vencido",
+        { ConsultaVenceEmBreve: true } => "tom-breve",
+        _ => null
+    };
+
+    /// <summary>
+    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
+    /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
+    /// </summary>
+    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos)
+        => selos.Count == 0 ? $"Abrir o horário de {paciente}" : $"Abrir o horário de {paciente} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+
+    /// <summary>A dica do cartão: as frases dos vencidos primeiro, depois o contexto de sempre.</summary>
+    public static string DicaDoCartao(IReadOnlyList<SeloDeVencido> selos, string contexto)
+        => selos.Count == 0 ? contexto : string.Join("\n", selos.Select(v => v.Dica).Append(contexto));
+
+    /// <summary>Quantos cartões VISÍVEIS da coluna têm algo vencido — o "N vencidos" do cabeçalho.</summary>
+    public static int VencidosNaColuna(LeituraDaGrade? l, ColunaVisualDaGrade coluna, IReadOnlySet<int> visiveis)
+        => l is null ? 0 : coluna.Blocos
+            .Where(b => b.Cartao is { } c && visiveis.Contains(c.AgendamentoId))
+            .Count(b => l.Vencidos.Do(b.Cartao!.AgendamentoId) is { Vencido: true });
+
+    /// <summary>Os chips do topo: vencidos e "vencem em breve" entre os horários visíveis.</summary>
+    public static (int Vencidos, int EmBreve) ContagemDeVencidos(LeituraDaGrade? l, IEnumerable<int> visiveis)
+    {
+        if (l is null) return (0, 0);
+        var avisos = visiveis.Select(l.Vencidos.Do).Where(a => a is not null).ToList();
+        return (avisos.Count(a => a!.Vencido), avisos.Count(a => a!.ConsultaVenceEmBreve && !a.Vencido));
+    }
+
     /// <summary>O status gravado por extenso (a janela do horário).</summary>
     public static string Rotular(StatusAgendamento status) => status switch
     {
@@ -318,10 +376,16 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>O cartão de um horário — a MESMA montagem da grade e da janela do horário.</summary>
     public static CartaoDaGrade Cartao(Agendamento a, IReadOnlyDictionary<int, RespostaDeConfirmacao> confirmacoes,
-        int? profissionalDaColuna = null, IReadOnlyDictionary<int, StatusConsultaPaciente>? consultas = null) => new()
+        int? profissionalDaColuna = null, IReadOnlyDictionary<int, StatusConsultaPaciente>? consultas = null,
+        IEnumerable<Agendamento>? lidos = null) => new()
     {
+        SeloDoCasal = CasalNaAgenda.Selo(a, lidos),
+        DicaDoCasal = CasalNaAgenda.DicaDoSelo(a, lidos),
+        EhCasal = CasalNaAgenda.EhCasal(a),
+        EhParceiroDoCasal = CasalNaAgenda.EhParceiro(a),
         ConsultaARenovar = consultas is not null && consultas.TryGetValue(a.Id, out var consulta) ? consulta : null,
         InfertilidadeGuiaDe = a.InfertilidadeGuiaDe,
+        InfertilidadeParticular = ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular),
         AgendamentoId = a.Id,
         PacienteId = a.PacienteId,
         ProfissionalId = profissionalDaColuna ?? a.ProfissionalId,
@@ -483,7 +547,7 @@ public static class GradeDaAgendaNaTela
             Nome = nome,
             Data = data,
             Resumo = $"{lista.Count(a => a.OcupaAgenda)} horário(s)",
-            Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas)).ToList()
+            Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas, lista)).ToList()
         };
     }
 

@@ -21,13 +21,16 @@ public sealed class Dialogos
     /// <summary>A camada se redesenha quando abre ou fecha um diálogo.</summary>
     public event Action? Mudou;
 
+    /// <param name="voltar">O rótulo do botão que desiste (padrão "Cancelar"). "Voltar" quando a própria ação
+    /// começa com "Cancelar" — "Cancelar" ao lado de "Cancelar só Talita" é ambíguo (QA do Design, dez/2026).</param>
     public Task<bool> ConfirmarAsync(string titulo, string mensagem, bool perigoso = false,
-        string? confirmar = null)
+        string? confirmar = null, string? voltar = null)
     {
         var d = new DialogoAberto(TipoDialogo.Confirmacao, titulo, mensagem)
         {
             Perigoso = perigoso,
-            RotuloConfirmar = confirmar ?? (perigoso ? "Sim, continuar" : "Confirmar")
+            RotuloConfirmar = confirmar ?? (perigoso ? "Sim, continuar" : "Confirmar"),
+            RotuloCancelar = voltar ?? "Cancelar"
         };
         return Abrir(d).ContinueWith(t => t.Result is not null, TaskScheduler.Default);
     }
@@ -124,6 +127,7 @@ public sealed class DialogoAberto(TipoDialogo tipo, string titulo, string mensag
     public bool Perigoso { get; init; }
     public bool Obrigatorio { get; init; }
     public string RotuloConfirmar { get; init; } = "Confirmar";
+    public string RotuloCancelar { get; init; } = "Cancelar";
 
     /// <summary>As respostas da pergunta de escolha, na ordem dos botões.</summary>
     public IReadOnlyList<string> Opcoes { get; init; } = [];

@@ -8,3 +8,6 @@
 .rec-pagamentos .rec-pag-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rec-pagamentos .lista-cartao .cartao-titulo{margin-bottom:var(--space-3)}
 .rec-pagamentos td .selo + .secundario{margin-top:var(--space-1)}
+/* O casal (fatia 2): "Recibo" e "Recibo de cada um" um sobre o outro, alinhados à direita, sem quebrar o rótulo. */
+.rec-pagamentos .rec-pag-acoes{display:inline-flex;flex-direction:column;align-items:stretch;gap:var(--space-1)}
+.rec-pagamentos .rec-pag-acoes .botao{white-space:nowrap}

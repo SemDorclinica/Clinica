@@ -126,8 +126,11 @@ public sealed class ExecutorDeTransacoesTiss(
 
             // A codificação da mensagem é a da operadora no catálogo (Amil: UTF-8; o resto: ISO-8859-1).
             // O XML guardado diz a mesma codificação que foi pela rede.
-            var codificacao = OperadorasTiss.CodificacaoDe(await credenciais.OperadoraAsync(t.ConvenioCodigo, ct));
-            var envelope = TissWebserviceCliente.ComDeclaracao(preparo.Envelope, TissWebserviceCliente.NomeDa(codificacao));
+            // O namespace também é o dela (SulAmérica: …/schemas/40300); a resposta volta ao do padrão ao ser lida.
+            var daOperadora = await credenciais.OperadoraAsync(t.ConvenioCodigo, ct);
+            var codificacao = OperadorasTiss.CodificacaoDe(daOperadora);
+            var envelope = TissWebserviceCliente.ComDeclaracao(
+                TissMensagemWs.NoNamespace(preparo.Envelope, daOperadora?.NamespaceDasMensagens), TissWebserviceCliente.NomeDa(codificacao));
 
             // A partir desta linha a mensagem pode ter chegado à operadora.
             await fila.MarcarEnvioIniciadoAsync(t.Id, envelope, ct);
@@ -156,6 +159,18 @@ public sealed class ExecutorDeTransacoesTiss(
             {
                 log.LogWarning("Transação TISS {Id} ({Tipo}, {Convenio}): a operadora recusou fora da janela de envio. Agendada para a próxima, sem gastar tentativa.",
                     t.Id, t.Tipo, t.ConvenioCodigo);
+                return true;
+            }
+            if (desfecho.AindaNaoProcessadoPelaOperadora)
+            {
+                var motivoDoProtocolo = Ocultar(desfecho.Falha ?? "protocolo não localizado", segredos);
+                if (await fila.ReagendarConsultaDoProtocoloAsync(t.Id, motivoDoProtocolo, ct))
+                {
+                    log.LogInformation("Transação TISS {Id} ({Tipo}, {Convenio}): o protocolo ainda não foi processado pela operadora. Nova consulta agendada; o lote não é reenviado.",
+                        t.Id, t.Tipo, t.ConvenioCodigo);
+                    return true;
+                }
+                await FalharAsync(t, motivoDoProtocolo + " " + FilaTiss.FraseProtocoloNaoLocalizadoNoPrazo, podeTentarDeNovo: false, resposta.Corpo, segredos, ct);
                 return true;
             }
             if (desfecho.Conclusao is { } conclusao)
