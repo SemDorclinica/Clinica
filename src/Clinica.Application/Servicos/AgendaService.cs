@@ -373,10 +373,25 @@ public sealed class AgendaService
         int? profissionalId = null, int? salaId = null, int? duracaoMinutos = null,
         bool manterRecursos = true, bool encaixe = false,
         ICollection<string>? avisosGuia = null, bool? coletaPreventivo = null,
-        bool? particular = null, string? infertilidadeGuiaDe = null)
+        bool? particular = null, string? infertilidadeGuiaDe = null, bool soEsteDoCasal = false)
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
+
+        // O "REMARCAR SÓ UM" do casal (fatia 2): este horário sai do casal (a titularidade passa ao outro, se for
+        // ela) e é remarcado sozinho — na MESMA transação: o casal só se desfaz quando a nova data é gravada.
+        if (soEsteDoCasal && ag.CasalId is not null)
+            return await _repo.ExecutarGestaoAtomicaAsync(async () =>
+            {
+                ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                    ?? throw new InvalidOperationException("Agendamento não encontrado.");
+                var (fica, separacao) = await CasalSeparacao.SepararAsync(_repo, ag, operador, "remarcado só um", ct);
+                var movido = await RemarcarUmAsync(ag, dataHora, observacoes, modalidadeCodigo, especialidadeConsultaCodigo,
+                    operador, ct, profissionalId, salaId, duracaoMinutos, manterRecursos, encaixe, avisosGuia,
+                    coletaPreventivo, particular, infertilidadeGuiaDe);
+                Anexar(avisosGuia, [.. separacao, CasalNaAgenda.SoUmFicou(fica.Paciente?.Nome, ag.Paciente?.Nome)]);
+                return movido;
+            }, ct);
 
         // O CASAL (dez/2026, fatia 1): remarcar move OS DOIS juntos — mesma hora, mesmo
         // profissional, mesma sala, mesmo CasalId —, numa transação só. Cada um preserva o que é

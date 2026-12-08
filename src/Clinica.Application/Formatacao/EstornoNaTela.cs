@@ -45,7 +45,8 @@ public static class EstornoNaTela
           + "desfazer exigiria ressuscitar a anterior, e receita já emitida sob a nova ficaria inválida. Se for o caso, "
           + "resolva pela aba Consultas.";
 
-    public static string? Horario(PreviaDoEstorno p) => p.AgendamentoId is null ? null
+    public static string? Horario(PreviaDoEstorno p, bool casalInteiro = false) => p.AgendamentoId is null ? null
+        : casalInteiro && p.Casal is { Pergunta: true } c ? Modelos.CasalNaAgenda.EstornoHorariosDoCasal(c.Titular, c.Parceiro)
         : "O horário deste atendimento volta para \"Agendado\" e poderá ser lançado de novo.";
 
     /// <summary>O motivo é obrigatório — é o que fica na trilha. Sem ele o botão nem acende.</summary>
@@ -60,9 +61,14 @@ public static class EstornoNaTela
 
     public static string OpcaoSoUm(CasalNoEstorno c) => $"Só {Modelos.CasalNaAgenda.PrimeiroNome(c.EhTitular ? c.Titular : c.Parceiro)}";
 
-    /// <summary>A frase do que acontece com o casal e com o dinheiro, conforme a escolha.</summary>
-    public static string? FraseDoCasal(PreviaDoEstorno p, bool casalInteiro) => p.Casal is not { } c ? null
-        : c.Pergunta ? (casalInteiro ? c.FraseCasalInteiro : c.FraseSoUm)
+    /// <summary>
+    /// A frase do que acontece com o casal e com o dinheiro, conforme a escolha. No "casal inteiro" o dinheiro só
+    /// aparece quando a caixinha do caixa está marcada — senão a frase contradiz a caixinha (QA do Design, dez/2026).
+    /// </summary>
+    public static string? FraseDoCasal(PreviaDoEstorno p, bool casalInteiro, bool desfazerCaixa = false) => p.Casal is not { } c ? null
+        : c.Pergunta ? (casalInteiro
+            ? c.FraseCasalInteiro + (desfazerCaixa && p.EntradaNoCaixa is { } v ? " " + Modelos.CasalNaAgenda.EstornoSaiDoCaixa(v) : "")
+            : c.FraseSoUm)
         : c.EhTitular ? null // o parceiro ainda não foi atendido: o estorno dela é o de sempre, o casal continua
         : c.FraseSoUm;
 

@@ -88,8 +88,16 @@
                             {
                                 var vencido = PagamentosNaTela.Vencido(l, Hoje);
                                 <tr @key="l.Id" class="@(l.Status == StatusLancamento.Cancelado ? "apagada" : null)">
-                                    <td><span class="principal">@l.Descricao</span>
-                                        <span class="secundario">Lançada em @Formato.Data(l.Data)</span></td>
+                                    @if (_deCasal.TryGetValue(l.Id, out var nomesDoCasal))
+                                    {
+                                        <td><span class="principal">@CasalNaTela.CobrancaDoCasal(nomesDoCasal)</span>
+                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(l.Data, l.DataPagamento)</span></td>
+                                    }
+                                    else
+                                    {
+                                        <td><span class="principal">@l.Descricao</span>
+                                            <span class="secundario">Lançada em @Formato.Data(l.Data)</span></td>
+                                    }
                                     <td class="nao-quebra numero">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Valor)</td>
                                     <td>
@@ -111,11 +119,11 @@
                                             <button type="button" class="botao mini" disabled="@(!PodeReceber)"
                                                     title="@(PodeReceber ? "Emitir o recibo deste pagamento" : SemAcesso)"
                                                     @onclick="() => ReciboAsync(l)"><Icone Nome="recibo" />Recibo</button>
-                                            @if (_deCasal.Contains(l.Id))
+                                            @if (_deCasal.ContainsKey(l.Id))
                                             {
                                                 <button type="button" class="botao mini" disabled="@(!PodeReceber)"
                                                         title="@(PodeReceber ? CasalNaTela.DicaReciboDeCadaUm : SemAcesso)"
-                                                        @onclick="() => RecibosDeCadaUmAsync(l)">@CasalNaTela.RotuloReciboDeCadaUm</button>
+                                                        @onclick="() => RecibosDeCadaUmAsync(l)"><Icone Nome="recibo" />@CasalNaTela.RotuloReciboDeCadaUm</button>
                                             }
                                         }
                                     </div></td>
@@ -145,7 +153,7 @@
     private string? _erro;
     private int _geracao;
     private LancamentoFinanceiro? _recebendo;
-    private IReadOnlySet<int> _deCasal = new HashSet<int>();
+    private IReadOnlyDictionary<int, string> _deCasal = new Dictionary<int, string>();
 
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private static bool PodeReceber => Pode(Permissao.VenderPacote);

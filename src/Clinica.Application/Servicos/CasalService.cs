@@ -215,32 +215,14 @@ public sealed class CasalService
     public async Task<(Agendamento Movido, IReadOnlyList<string> Avisos)> RemarcarSoUmAsync(int agendamentoId, DateTime dataHora,
         string? operador, CancellationToken ct = default, int? profissionalId = null, int? salaId = null, int? duracaoMinutos = null)
     {
-        return await _repo.ExecutarGestaoAtomicaAsync(async () =>
-        {
-            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
-                ?? throw new InvalidOperationException("Agendamento não encontrado.");
-            var (fica, avisos) = await CasalSeparacao.SepararAsync(_repo, ag, operador, "remarcado só um", ct);
-            await _repo.SalvarAsync(ct);
-            var movido = await _agenda.RemarcarAsync(ag.Id, dataHora, ag.Observacoes, operador: operador, ct: ct,
-                profissionalId: profissionalId ?? ag.ProfissionalId, salaId: salaId ?? ag.SalaId,
-                duracaoMinutos: duracaoMinutos ?? ag.DuracaoMinutos, encaixe: ag.Encaixe);
-            return (movido, (IReadOnlyList<string>)[.. avisos, CasalNaAgenda.SoUmFicou(fica.Paciente?.Nome, ag.Paciente?.Nome)]);
-        }, ct);
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+            ?? throw new InvalidOperationException("Agendamento não encontrado.");
+        var avisos = new List<string>();
+        var movido = await _agenda.RemarcarAsync(ag.Id, dataHora, ag.Observacoes, operador: operador, ct: ct,
+            profissionalId: profissionalId ?? ag.ProfissionalId, salaId: salaId ?? ag.SalaId,
+            duracaoMinutos: duracaoMinutos ?? ag.DuracaoMinutos, encaixe: ag.Encaixe, avisosGuia: avisos, soEsteDoCasal: true);
+        return (movido, avisos);
     }
-
-    /// <summary>
-    /// A primeira metade do "Remarcar só um" na janela: separa este horário do casal (troca a titular se preciso) e
-    /// grava; a tela abre em seguida o Remarcar de sempre, já de um horário individual.
-    /// </summary>
-    public async Task<IReadOnlyList<string>> SepararParaRemarcarAsync(int agendamentoId, string? operador, CancellationToken ct = default)
-        => await _repo.ExecutarGestaoAtomicaAsync(async () =>
-        {
-            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
-                ?? throw new InvalidOperationException("Agendamento não encontrado.");
-            var (_, avisos) = await CasalSeparacao.SepararAsync(_repo, ag, operador, "separado para remarcar só um", ct);
-            await _repo.SalvarAsync(ct);
-            return avisos;
-        }, ct);
 
     private async Task<IReadOnlyList<string>> SairUmAsync(int agendamentoId, StatusAgendamento status, string acao, string oQue,
         string? motivo, string? operador, CancellationToken ct)

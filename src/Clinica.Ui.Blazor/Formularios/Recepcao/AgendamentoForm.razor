@@ -299,6 +299,8 @@
 @code {
     /// <summary>Remarcar/editar um horário que já existe; nulo = horário novo.</summary>
     [Parameter] public int? AgendamentoId { get; set; }
+    /// <summary>"Remarcar só um" do casal (fatia 2): ao salvar, este horário sai do casal e muda sozinho.</summary>
+    [Parameter] public bool SoEsteDoCasal { get; set; }
     /// <summary>Dia pré-escolhido (o vão clicado, o dia da grade). Nulo = hoje.</summary>
     [Parameter] public DateTime? Data { get; set; }
     /// <summary>Hora pré-escolhida, "HH:mm". Nulo = 09:00 (o padrão do WPF).</summary>
@@ -540,8 +542,9 @@
                     var par = CasalNaAgenda.OutroDoCasal(ag, doCasal);
                     _ehParceiroDoCasal = ag.CasalTitular != true;
                     _titularDoCasalId = _ehParceiroDoCasal ? par?.Id : null;
-                    _avisoDoCasal = CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
-                        _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
+                    _avisoDoCasal = SoEsteDoCasal ? CasalNaTela.AvisoRemarcarSo(ag.Paciente?.Nome, par?.Paciente?.Nome)
+                        : CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
+                            _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
                 }
                 // Remarcar pela Agenda da conversa (nov/2026): a vaga escolhida lá chega como o NOVO dia, hora e profissional.
                 // Sem eles (a Agenda do dia, a janela do horário), o formulário abre no horário de hoje, como sempre.
@@ -881,7 +884,9 @@
         }
         else _precoDoTipo = null;
         if (_paciente is not { } paciente || _modalidade is not { } modalidade
-            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular))
+            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular)
+            // Remarcar só um do casal: o pagamento fica com quem continua no horário; aqui não se recebe.
+            || SoEsteDoCasal)
         {
             _cobranca = string.Empty;
             _ofereceReceber = false;
@@ -1042,7 +1047,8 @@
                     avisosGuia: avisos, coletaPreventivo: EhConsulta && _preventivo,
                     particular: _particular,
                     // Na edição o formulário SABE da marca: vazio limpa, código troca.
-                    infertilidadeGuiaDe: GuiaDaInfertilidade ?? string.Empty);
+                    infertilidadeGuiaDe: GuiaDaInfertilidade ?? string.Empty,
+                    soEsteDoCasal: SoEsteDoCasal);
             }
             else if (PedidoListaEsperaId is { } pedidoId)
             {

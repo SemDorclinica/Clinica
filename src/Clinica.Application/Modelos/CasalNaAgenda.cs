@@ -123,9 +123,14 @@ public static class CasalNaAgenda
         => $"A consulta de {PrimeiroNome(titular)} já entrou num repasse fechado. Estorne o repasse antes, ou estorne a entrada.";
 
     // ── As frases do estorno no casal (§3.8). Sem dinheiro (casal pelo plano), as mesmas frases sem o valor. ──
-    public static string EstornoDoCasalInteiro(string? titular, string? parceiro, decimal valor)
-        => $"Desfaz a consulta de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)}"
-           + (valor > 0m ? $" e cancela os {valor.ToString("C2", PtBr)} do casal." : ".");
+    /// <summary>O "casal inteiro" sem falar de dinheiro: a saída do caixa depende da caixinha (QA do Design, dez/2026).</summary>
+    public static string EstornoDoCasalInteiro(string? titular, string? parceiro)
+        => $"Desfaz a consulta de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)}.";
+
+    public static string EstornoSaiDoCaixa(decimal valor) => $"Os {valor.ToString("C2", PtBr)} saem do caixa.";
+
+    public static string EstornoHorariosDoCasal(string? titular, string? parceiro)
+        => $"Os horários de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)} voltam para \"Agendado\" e poderão ser lançados de novo.";
 
     public static string EstornoSoDaTitular(string? titular, string? parceiro, decimal valor)
         => $"A consulta de {PrimeiroNome(titular)} é desfeita. "

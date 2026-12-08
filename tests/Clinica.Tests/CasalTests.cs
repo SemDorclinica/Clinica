@@ -352,7 +352,10 @@ public class CasalTests : IDisposable
         var previa = await estorno.PreverAsync(daTitular);
         previa.Casal!.Pergunta.Should().BeTrue();
         previa.Casal.FraseSoUm.Should().Be("A consulta de Talita é desfeita. Os R$ 700,00 passam para Marcos: a consulta individual custa o mesmo.");
-        previa.Casal.FraseCasalInteiro.Should().Be("Desfaz a consulta de Talita e Marcos e cancela os R$ 700,00 do casal.");
+        previa.Casal.FraseCasalInteiro.Should().Be("Desfaz a consulta de Talita e Marcos.");
+        EstornoNaTela.FraseDoCasal(previa, casalInteiro: true, desfazerCaixa: true)
+            .Should().Be("Desfaz a consulta de Talita e Marcos. Os R$ 700,00 saem do caixa.");
+        EstornoNaTela.Horario(previa, casalInteiro: true).Should().StartWith("Os horários de Talita e Marcos voltam");
         EstornoNaTela.OfereceCaixa(previa, casalInteiro: false).Should().BeFalse("o dinheiro passa ao parceiro");
         EstornoNaTela.OfereceCaixa(previa, casalInteiro: true).Should().BeTrue();
 
@@ -480,6 +483,23 @@ public class CasalTests : IDisposable
     }
 
     [Fact]
+    public void As_perguntas_do_so_um_dizem_quem_fica_quem_sai_e_o_pagamento_em_tres_linhas()
+    {
+        CasalNaTela.PerguntaSoVeio("Talita dos Santos", "Marcos Fictício")
+            .Should().Be("Falta só para Marcos.\nTalita fica no horário, sem casal.\nPagamento: fica com Talita.");
+        CasalNaTela.PerguntaCancelarSo("Talita dos Santos", "Marcos Fictício", "15:00–15:40")
+            .Should().Be("Talita sai (15:00–15:40).\nMarcos fica, sem casal.\nPagamento: fica com Marcos.");
+        CasalNaTela.PerguntaRemarcarSo("Talita dos Santos", "Marcos Fictício")
+            .Should().Be("Talita vai para outra data.\nMarcos fica neste horário, sem casal.\nPagamento: fica com Marcos.\nSe desistir, nada muda.");
+        CasalNaTela.CobrancaDoCasal(CasalNaTela.NomesCurtos("Luana Ferraz Couto", "Diego Couto Ramos"))
+            .Should().Be("Consulta de casal · Luana e Diego");
+        CasalNaTela.CobrancaDoCasalDetalhe(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 8))
+            .Should().Be("Sessão 08/12/2026 · recebida 08/12/2026");
+        PagamentosNaTela.Situacao(new LancamentoFinanceiro { Status = StatusLancamento.Realizado, DataPagamento = new DateOnly(2026, 12, 8) },
+            new DateOnly(2026, 12, 8)).Should().Be("Recebido em 08/12/2026", "sem forma, nada de \"·\" solto");
+    }
+
+    [Fact]
     public async Task So_um_e_recusado_em_quem_ja_foi_atendido()
     {
         var r = await CasalAsync();
@@ -520,7 +540,7 @@ public class CasalTests : IDisposable
         var entrada = Entradas().Single();
         var documentos = new DocumentoFinanceiroService(_repo);
 
-        (await documentos.EntradasDeCasalAsync([entrada])).Should().Contain(entrada.Id);
+        (await documentos.EntradasDeCasalAsync([entrada])).Should().ContainKey(entrada.Id).WhoseValue.Should().Be("Talita e Marcos");
         var recibo = await documentos.EmitirReciboDoLancamentoAsync(entrada.Id, operador: "recepcao");
 
         recibo.PacienteId.Should().Be(r.Titular.PacienteId);

@@ -39,7 +39,7 @@
                                                  @onchange="() => _casalInteiro = false" />@EstornoNaTela.OpcaoSoUm(casal)</label>
                 </div>
             }
-            @if (EstornoNaTela.FraseDoCasal(p, _casalInteiro) is { } fraseDoCasal)
+            @if (EstornoNaTela.FraseDoCasal(p, _casalInteiro, _desfazerCaixa) is { } fraseDoCasal)
             {
                 <Aviso Tom="info" Texto="@fraseDoCasal" />
             }
@@ -51,7 +51,7 @@
 
             @if (EstornoNaTela.OfereceCaixa(p, _casalInteiro) || p.TemPacote || p.TemInsumo)
             {
-                <div class="secao-form">
+                <div class="secao-form rec-estorno-mais">
                     <h3>O que mais desfazer</h3>
                     @if (EstornoNaTela.OfereceCaixa(p, _casalInteiro) && EstornoNaTela.RotuloCaixaDoCasal(p, _casalInteiro) is { } caixa)
                     {
@@ -79,7 +79,7 @@
                           @bind="_motivo" @bind:event="oninput"></textarea>
             </Campo>
 
-            @if (EstornoNaTela.Horario(p) is { } horario)
+            @if (EstornoNaTela.Horario(p, _casalInteiro) is { } horario)
             {
                 <Aviso Tom="info" Texto="@horario" />
             }

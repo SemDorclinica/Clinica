@@ -194,14 +194,18 @@ public sealed class DocumentoFinanceiroService
         return (IReadOnlyList<DocumentoFinanceiro>)emitidos;
     }, ct);
 
-    /// <summary>Quais destes lançamentos são a entrada de um casal — a tela oferece o "Recibo de cada um" só a eles.</summary>
-    public async Task<IReadOnlySet<int>> EntradasDeCasalAsync(IEnumerable<LancamentoFinanceiro> lancamentos, CancellationToken ct = default)
+    /// <summary>
+    /// Quais destes lançamentos são a entrada de um casal, com os nomes curtos ("Luana e Diego") — a tela oferece o
+    /// "Recibo de cada um" só a eles e escreve a linha como "Consulta de casal · Luana e Diego".
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, string>> EntradasDeCasalAsync(IEnumerable<LancamentoFinanceiro> lancamentos, CancellationToken ct = default)
     {
-        var ids = new HashSet<int>();
+        var casais = new Dictionary<int, string>();
         // ⚠️ SEQUENCIAL: o mesmo DbContext.
         foreach (var l in lancamentos.Where(l => l.Tipo == TipoLancamento.Entrada && (l.AtendimentoId ?? l.AgendamentoId) is not null))
-            if (await CasalSeparacao.CasalDaEntradaAsync(_repo, l, ct) is not null) ids.Add(l.Id);
-        return ids;
+            if (await CasalSeparacao.CasalDaEntradaAsync(_repo, l, ct) is var (titular, parceiro))
+                casais[l.Id] = Modelos.CasalNaTela.NomesCurtos(titular.Paciente?.Nome, parceiro.Paciente?.Nome);
+        return casais;
     }
 
     /// <summary>Orçamento de um pacote do catálogo — a proposta que o balcão entrega.</summary>

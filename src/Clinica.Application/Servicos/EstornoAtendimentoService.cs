@@ -234,7 +234,7 @@ public sealed class EstornoAtendimentoService
             impedimentoSoUm = Modelos.CasalNaAgenda.RecusaTrocaComRepasseFechado(nt);
 
         return new CasalNoEstorno(ehTitular, nt ?? "", np ?? "", outroAtendido, valor,
-            Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np, valor),
+            Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np),
             ehTitular ? Modelos.CasalNaAgenda.EstornoSoDaTitular(nt, np, valor) : Modelos.CasalNaAgenda.EstornoDoParceiro(nt, np, valor),
             impedimentoInteiro, impedimentoSoUm);
     }
@@ -303,7 +303,7 @@ public sealed class EstornoAtendimentoService
                 doParceiro = await EstornarUmAsync(atParceiro, decisao with { DesfazerCaixa = false }, quem, motivo, [], ct);
             }
             var r = await EstornarUmAsync(atendimento, decisao, quem, motivo,
-                parceiroAtendido ? [Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np, valor)] : [], ct);
+                parceiroAtendido ? [Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np)] : [], ct);
             return doParceiro is null ? r : r with
             {
                 GuiasAnuladas = r.GuiasAnuladas + doParceiro.GuiasAnuladas,

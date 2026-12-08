@@ -212,7 +212,7 @@ else if (_modo == Modo.Juntar && _cartao is { } jc)
 }
 else if (_modo == Modo.Remarcar && _cartao is { } r)
 {
-    <AgendamentoForm AgendamentoId="r.AgendamentoId" AoFechar="FecharEsperaAsync" AoConcluir="RemarcouAsync" />
+    <AgendamentoForm AgendamentoId="r.AgendamentoId" SoEsteDoCasal="_soEste" AoFechar="FecharEsperaAsync" AoConcluir="RemarcouAsync" />
 }
 else if (_modo == Modo.Espera && _cartao is { } e)
 {
@@ -247,6 +247,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private bool _aceitaCasal;
     private string? _parDoCasal;
     private int? _parId;
+    private bool _soEste;
     private Paciente? _novoParceiro;
     private bool _novoParceiroParticular;
     private string? _novoParceiroGuia = string.Empty;
@@ -477,6 +478,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private void Remarcar()
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        _soEste = false;
         _modo = Modo.Remarcar;
     }
 
@@ -605,7 +607,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloSoVeio(veio), CasalNaTela.PerguntaSoVeio(veio, faltou),
-                perigoso: false, confirmar: CasalNaTela.RotuloSoVeio(veio))) return;
+                perigoso: false, confirmar: CasalNaTela.RotuloSoVeio(veio), voltar: CasalNaTela.RotuloVoltar)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().SoUmCompareceuAsync(faltouId, Operador);
@@ -621,7 +623,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
         if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloCancelarSo(c.Paciente), CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, c.Faixa),
-                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente))) return;
+                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente), voltar: CasalNaTela.RotuloVoltar)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().CancelarSoUmAsync(c.AgendamentoId, null, Operador);
@@ -631,16 +633,14 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         await FecharMudandoAsync();
     }, "cancelar só um do casal");
 
-    /// <summary>Separa este horário do casal e abre o Remarcar de sempre, já de um horário individual.</summary>
+    /// <summary>Abre o Remarcar de sempre em modo "só este": o casal só se desfaz quando a nova data é gravada.</summary>
     private Task RemarcarSoEsteAsync() => AgirAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
         if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal),
-                perigoso: false, confirmar: "Escolher a nova data")) return;
-        using (var escopo = Escopo())
-            await escopo.ServiceProvider.GetRequiredService<CasalService>().SepararParaRemarcarAsync(c.AgendamentoId, Operador);
-        _mudou = true;
+                perigoso: false, confirmar: "Escolher a nova data", voltar: CasalNaTela.RotuloVoltar)) return;
+        _soEste = true;
         _modo = Modo.Remarcar;
     }, "remarcar só um do casal");
 

@@ -9,5 +9,5 @@
 .rec-pagamentos .lista-cartao .cartao-titulo{margin-bottom:var(--space-3)}
 .rec-pagamentos td .selo + .secundario{margin-top:var(--space-1)}
 /* O casal (fatia 2): "Recibo" e "Recibo de cada um" um sobre o outro, alinhados à direita, sem quebrar o rótulo. */
-.rec-pagamentos .rec-pag-acoes{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1)}
+.rec-pagamentos .rec-pag-acoes{display:inline-flex;flex-direction:column;align-items:stretch;gap:var(--space-1)}
 .rec-pagamentos .rec-pag-acoes .botao{white-space:nowrap}

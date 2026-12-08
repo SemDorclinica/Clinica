@@ -195,17 +195,36 @@ public static class CasalNaTela
     public static string DicaSoVeio(string? veio, string? faltou)
         => $"{CasalNaAgenda.PrimeiroNome(faltou)} fica com falta e sai do casal; {CasalNaAgenda.PrimeiroNome(veio)} segue com o horário e com o pagamento.";
 
+    // As perguntas do "só um" em três linhas curtas: quem fica, quem sai e para onde vai o pagamento (QA do Design).
+    public const string RotuloVoltar = "Voltar";
+
     public static string PerguntaSoVeio(string? veio, string? faltou)
-        => $"Marcar falta só para {CasalNaAgenda.PrimeiroNome(faltou)}? {CasalNaAgenda.PrimeiroNome(veio)} continua no horário, agora sem casal, "
-           + "e o pagamento (se houver) fica com quem veio: a consulta individual custa o mesmo.";
+        => $"Falta só para {CasalNaAgenda.PrimeiroNome(faltou)}.\n{CasalNaAgenda.PrimeiroNome(veio)} fica no horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(veio)}.";
 
     public static string PerguntaCancelarSo(string? sai, string? fica, string faixa)
-        => $"Cancelar só o horário de {CasalNaAgenda.PrimeiroNome(sai)} ({faixa})? {CasalNaAgenda.PrimeiroNome(fica)} continua no horário, "
-           + "agora sem casal, e o pagamento (se houver) fica com quem continua.";
+        => $"{CasalNaAgenda.PrimeiroNome(sai)} sai ({faixa}).\n{CasalNaAgenda.PrimeiroNome(fica)} fica, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.";
 
+    /// <summary>O casal só se desfaz quando a nova data for CONFIRMADA no Remarcar (QA do Design, dez/2026).</summary>
     public static string PerguntaRemarcarSo(string? sai, string? fica)
-        => $"{CasalNaAgenda.PrimeiroNome(sai)} sai do casal e você escolhe a nova data e hora. {CasalNaAgenda.PrimeiroNome(fica)} fica neste horário, "
-           + "com o pagamento (se houver). Se desistir na próxima tela, os dois continuam marcados, cada um no seu horário.";
+        => $"{CasalNaAgenda.PrimeiroNome(sai)} vai para outra data.\n{CasalNaAgenda.PrimeiroNome(fica)} fica neste horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.\nSe desistir, nada muda.";
+
+    /// <summary>O aviso no topo do Remarcar de um só do casal.</summary>
+    public static string AvisoRemarcarSo(string? sai, string? fica)
+        => $"Só {CasalNaAgenda.PrimeiroNome(sai)} muda de data. Ao salvar, {CasalNaAgenda.PrimeiroNome(fica)} fica no horário de agora, sem casal, "
+           + $"com o pagamento. Se fechar sem salvar, nada muda.";
+
+    /// <summary>A linha principal da cobrança do casal na lista de pagamentos: "Consulta de casal · Luana e Diego".</summary>
+    public static string CobrancaDoCasal(string nomes) => $"Consulta de casal · {nomes}";
+
+    /// <summary>
+    /// "Sessão 08/12/2026 · recebida 08/12/2026". O lançamento não guarda quando foi criado (a data dele É a da
+    /// sessão), então a segunda data é a do recebimento — a que o caixa conhece.
+    /// </summary>
+    public static string CobrancaDoCasalDetalhe(DateOnly sessao, DateOnly? recebida)
+        => recebida is { } r ? $"Sessão {sessao:dd/MM/yyyy} · recebida {r:dd/MM/yyyy}" : $"Sessão {sessao:dd/MM/yyyy}";
 
     public static string FeitoSoVeio(string? veio, string? faltou)
         => $"Falta marcada para {CasalNaAgenda.PrimeiroNome(faltou)}. {CasalNaAgenda.PrimeiroNome(veio)} segue no horário.";
