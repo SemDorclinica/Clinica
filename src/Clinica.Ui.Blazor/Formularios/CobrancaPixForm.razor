@@ -9,7 +9,7 @@
 <Modal Titulo="Cobrar por Pix" Subtitulo="O código vai para a chave Pix da clínica. Gerar não registra o pagamento — confira o extrato antes de dar baixa." Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
-            <Campo Rotulo="Valor" Obrigatorio="true" Dica="Pix sem valor deixa o paciente digitar quanto quiser.">
+            <Campo Rotulo="Valor" Obrigatorio="true" Dica="Vai fixo no código: o paciente paga exatamente este valor.">
                 <input class="campo valor" value="@_valor" @oninput="e => { _valor = e.Value?.ToString() ?? string.Empty; Invalidar(); }" inputmode="decimal" placeholder="0,00" />
             </Campo>
             <Campo Rotulo="Referência" Dica="Aparece no extrato do paciente.">
@@ -66,9 +66,15 @@
         _erro = false;
         try
         {
+            // Valor em aberto é o pagamento "a menos" que ninguém confere (PixService): a cobrança da clínica leva valor.
+            if (string.IsNullOrWhiteSpace(_valor))
+            {
+                Falhar("Informe o valor da cobrança. O código leva o valor fixo, para o pagamento casar com a sessão.");
+                return;
+            }
             if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor))
             {
-                Falhar("Informe o valor da cobrança — Pix sem valor deixa o paciente digitar quanto quiser.");
+                Falhar("Valor não reconhecido. Use só números, como 150,00.");
                 return;
             }
             using var escopo = Escopos.CreateScope();
