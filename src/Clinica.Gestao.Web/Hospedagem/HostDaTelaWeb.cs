@@ -22,6 +22,15 @@ public sealed partial class HostDaTelaWeb(
     /// <summary>Teto do arquivo que SOBE (OFX, CSV/ZIP de importação). Acima disso, a tela pede outro.</summary>
     public const long TetoDoEnvio = 25 * 1024 * 1024;
 
+    /// <summary>
+    /// Quanto o seletor de arquivo espera a pessoa (dez/2026, homologação do portal). Sem prazo próprio a
+    /// interop corta em 1 min: quem procurava o .ofx na pasta por mais tempo escolhia o arquivo e ele
+    /// era ignorado, com "A task was canceled". O mesmo prazo do diálogo de assinatura.
+    /// </summary>
+    public static readonly TimeSpan PrazoDaEscolha = TimeSpan.FromMinutes(20);
+
+    public const string FraseDaEscolhaDemorada = "A escolha do arquivo passou de 20 minutos. Clique de novo e escolha o arquivo.";
+
     private const string ApenasNoApp = "Isto só existe no aplicativo do computador da clínica.";
 
     public Task<string?> ExportarCsvAsync(IReadOnlyList<string> cabecalho, IReadOnlyList<IReadOnlyList<string>> linhas, string nomeArquivo)
@@ -37,7 +46,7 @@ public sealed partial class HostDaTelaWeb(
     {
         try
         {
-            var r = await js.InvokeAsync<EscolhaDoNavegador?>("gestaoWeb.escolher", Aceitar(filtro), TetoDoEnvio);
+            var r = await js.InvokeAsync<EscolhaDoNavegador?>("gestaoWeb.escolher", PrazoDaEscolha, Aceitar(filtro), TetoDoEnvio);
             if (r is null) return null;
             if (r.Erro is { } erro) { notificacoes.Erro(erro); return null; }
             if (r.Conteudo is null) return null;
@@ -47,6 +56,7 @@ public sealed partial class HostDaTelaWeb(
             return new ArquivoEscolhido(Path.GetFileName(r.Nome ?? "arquivo"), memoria.ToArray());
         }
         catch (JSException) { notificacoes.Erro("Não foi possível ler o arquivo escolhido."); return null; }
+        catch (TaskCanceledException) { notificacoes.Erro(FraseDaEscolhaDemorada); return null; }
     }
 
     public async Task<bool> CopiarAsync(string texto)
