@@ -51,10 +51,15 @@ canal, e FALHA se já serve. Depois seguem, como antes, o `clinica-atualizacoes`
 `ATUALIZACOES_TOKEN` (token da conta antiga com escrita em `lucaszaous-creator/clinica-atualizacoes`
 e `lucaszaous-creator/Clinica`: da organização, o token do Actions não alcança a conta antiga).
 
-**Semear (uma vez, e seguro de repetir):** empurre uma tag `semear-r2-<data>` ou Actions → "Semear o domínio de atualização" → Run
-workflow (`tools/semear-atualizacoes-r2.py`). Copia a última release de cada canal do
-`clinica-atualizacoes` antigo, confere o SHA-256 e sobe pacote, Setup e portátil antes do índice.
-Canal que o domínio já serve na mesma versão ou maior é pulado. A opção "simular" só confere.
+**Semear (uma vez, e seguro de repetir):** `tools/semear-atualizacoes-r2.py`, de qualquer máquina com o
+AWS CLI e as quatro variáveis `R2_*` (o uso está no cabeçalho do script). Copia a última release de cada
+canal do `clinica-atualizacoes` antigo, confere o SHA-256 e sobe pacote, Setup e portátil antes do índice.
+Canal que o domínio já serve na mesma versão ou maior é pulado. `--simular` só confere.
+
+O workflow "Semear o domínio de atualização" saiu em dez/2026 (passo 9 da proposta de CI/homologação):
+o domínio já servia os cinco canais na versão mais nova (07/12: `win` 1.2.62, `recepcao` 1.2.118,
+`financeiro` 1.2.77, `gerente` 1.2.138, `clinico` 1.2.102) e o `release.yml` grava no R2 a cada versão.
+A tag `semear-r2-*` não dispara mais nada.
 
 **Roteiro da troca:**
 1. merge, semear e publicar os apps: a versão nova sai no domínio, no GitHub antigo e na ponte;
