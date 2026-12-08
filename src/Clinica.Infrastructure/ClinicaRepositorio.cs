@@ -4873,7 +4873,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     /// regras de duplicidade é o que mais erra ali, e mensagem plausível e errada é pior
     /// que o texto cru do Postgres — ninguém desconfia dela.
     /// </summary>
-    private static string? Traduzir(DbUpdateException ex)
+    internal static string? Traduzir(DbUpdateException ex)
     {
         // Registro gravado por uma versão mais nova (ver ConversorEnumTolerante). A frase já
         // vem escrita para quem está na tela; sem isto o que apareceria é o "An error
@@ -4890,6 +4890,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
             if (pg.SqlState == "23503")                      // foreign_key_violation
                 return MensagensDeErro.VinculoQuebrado;
+
+            if (pg.SqlState == "22003")                      // numeric_value_out_of_range
+                return MensagensDeErro.ValorGrandeDemais;
+
+            if (pg.SqlState == "22001")                      // string_data_right_truncation
+                return MensagensDeErro.TextoLongoDemais;
         }
 
         // O banco é remoto e a internet do consultório oscila: este é o caso mais comum.

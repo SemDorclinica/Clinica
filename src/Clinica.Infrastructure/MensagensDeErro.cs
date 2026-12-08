@@ -93,6 +93,23 @@ public static class MensagensDeErro
         "Este registro está ligado a outro que não existe mais. "
         + "Atualize a tela (F5) e repita a operação.";
 
+    /// <summary>
+    /// Número que não cabe na coluna (Postgres 22003, <c>numeric field overflow</c>).
+    ///
+    /// Homologação de dez/2026: o alvo "99999999999999999" na Nova meta mostrava ao gerente
+    /// "22003: numeric field overflow DETAIL: Detail redacted… Specify 'Include Error Detail'
+    /// in the connection string" — instrução de programador na cara de quem digitou um número.
+    /// O que resolve é conferir o que foi digitado, e nada foi gravado.
+    /// </summary>
+    public const string ValorGrandeDemais =
+        "Um dos valores digitados é grande demais para ser guardado. "
+        + "Confira os números (zeros a mais?) e salve de novo — nada foi gravado.";
+
+    /// <summary>Texto que não cabe na coluna (Postgres 22001) — a mesma família do 22003.</summary>
+    public const string TextoLongoDemais =
+        "Um dos textos digitados é longo demais para ser guardado. "
+        + "Encurte-o e salve de novo — nada foi gravado.";
+
     private static bool Casa(string indice, string tabela, string coluna)
         => indice.Contains(tabela, StringComparison.Ordinal)
            && indice.Contains(coluna, StringComparison.Ordinal);
