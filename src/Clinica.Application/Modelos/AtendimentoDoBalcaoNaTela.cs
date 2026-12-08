@@ -490,8 +490,8 @@ public static class AtendimentoDoBalcaoNaTela
         if (consultaSemEspecialidade) l.Add("especialidade");
         if (infertilidadeSemGuia) l.Add("guia da infertilidade");
         if (casal.SemParceiro) l.Add("parceiro(a)");
-        if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular));
-        if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular));
+        if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular, casal.Parceiro));
+        if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular, casal.Titular));
         if (!horaValida) l.Add(marcar ? "horário" : "hora");
         if (semProfissional) l.Add("quem atende");
         if (preventivoSemVaga) l.Add("outro dia para a coleta");
@@ -517,9 +517,10 @@ public static class AtendimentoDoBalcaoNaTela
             return new(OndeFalta.Casal, CasalNaTela.FaltaParceiroBotao, CasalNaAgenda.RecusaSemParceiro);
         if (casal is { TitularSemGuia: true } || casal is { ParceiroSemGuia: true })
         {
-            var (nome, particular) = casal.TitularSemGuia ? (casal.Titular, casal.TitularParticular) : (casal.Parceiro, casal.ParceiroParticular);
-            return new(OndeFalta.Casal, "Falta: " + CasalNaTela.FaltaClassificar(nome, particular),
-                particular ? CasalNaTela.RecusaSemClassificar(nome) : InfertilidadeNaTela.RecusaSemGuia);
+            var (nome, particular, outro) = casal.TitularSemGuia
+                ? (casal.Titular, casal.TitularParticular, casal.Parceiro) : (casal.Parceiro, casal.ParceiroParticular, casal.Titular);
+            return new(OndeFalta.Casal, "Falta: " + CasalNaTela.FaltaClassificar(nome, particular, outro),
+                particular ? CasalNaTela.RecusaSemClassificar(nome, outro) : InfertilidadeNaTela.RecusaSemGuia);
         }
         if (!horaValida)
             return new(OndeFalta.Hora, marcar ? "Falta: escolha o horário" : "Falta: a hora da sessão",

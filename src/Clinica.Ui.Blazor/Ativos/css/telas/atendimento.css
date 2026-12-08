@@ -38,7 +38,9 @@
 .at-personalizados-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-2) var(--space-3)}
 
 /* A barra do Registro clínico: a EVA em par ANTES das ferramentas da escrita (pedido da clínica). */
-.at-consulta{display:flex;align-items:center;gap:var(--space-2);color:var(--texto-secundario);font-size:var(--text-small-size);font-weight:600}
+/* "Consulta de" + a data é UM rótulo: o contexto ao lado (flex 1 1 320px) o espremia e o texto quebrava
+   em "Consulta / de" (bateria leiga, dez/2026). Não encolhe nem quebra; quem cede é o contexto. */
+.at-consulta{display:flex;align-items:center;gap:var(--space-2);color:var(--texto-secundario);font-size:var(--text-small-size);font-weight:600;flex:none;white-space:nowrap}
 .at-consulta .campo{width:auto}
 .at-eva{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-left:var(--space-3);margin-right:auto}
 .at-eva-campo{display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-1) 0 var(--space-3);border:1px solid var(--borda);

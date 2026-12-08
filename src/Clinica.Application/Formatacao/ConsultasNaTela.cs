@@ -62,12 +62,21 @@ public static class ConsultasNaTela
         Situacao(s),
         SituacaoFiltro(s));
 
-    /// <summary>Quem precisa renovar primeiro: a lista existe para agir.</summary>
+    /// <summary>
+    /// Quem precisa renovar primeiro: a lista existe para agir. Só entra paciente de CONVÊNIO: a ficha particular
+    /// (ou "a definir") não tem consulta de convênio nenhuma, e listá-la confundia quem atende (bateria leiga na
+    /// homologação, 08/12). O convênio que gera guia e não usa consulta continua, como "Não usa consulta".
+    /// </summary>
     public static IReadOnlyList<LinhaConsultaBalcao> Ordenar(IEnumerable<StatusConsultaPaciente> lista)
-        => lista.OrderByDescending(c => c.PrecisaRenovar)
+        => lista.Where(EhDeConvenio)
+            .OrderByDescending(c => c.PrecisaRenovar)
             .ThenBy(c => c.DiasParaVencer ?? int.MaxValue)
             .ThenBy(c => c.PacienteNome, StringComparer.Create(PtBr, true))
             .Select(Linha).ToList();
+
+    /// <summary>A ficha vai por um convênio que gera guia — a mesma conta de <see cref="SessaoParticular.PelaFicha"/>.</summary>
+    public static bool EhDeConvenio(StatusConsultaPaciente s)
+        => CatalogoConvenios.GeraGuia(s.ConvenioCodigo ?? s.Convenio.ToString());
 
     public static bool FiltroAtivo(string situacao, string convenio, string? paciente)
         => situacao != TodasSituacoes || convenio != TodosConvenios || !string.IsNullOrWhiteSpace(paciente);

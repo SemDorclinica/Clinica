@@ -51,7 +51,7 @@ public static class CasalNaAgenda
 
     /// <summary>"Talita dos Santos + Marcos" — o nome inteiro de quem paga e o primeiro do parceiro.</summary>
     public static string Rotulo(string? titular, string? parceiro)
-        => $"{(titular ?? "").Trim()} + {PrimeiroNome(parceiro)}";
+        => $"{(titular ?? "").Trim()} + {NomeCurto(parceiro, titular)}";
 
     /// <summary>
     /// A descrição da entrada quando a titular muda (fatia 2): o nome de quem paga passa a ser o do parceiro, e o
@@ -80,6 +80,47 @@ public static class CasalNaAgenda
     public static string PrimeiroNome(string? nome)
         => (nome ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 
+    // As partículas que não diferenciam ninguém ("Maria DE Souza" x "Maria DA Silva").
+    private static readonly HashSet<string> Particulas = new(StringComparer.OrdinalIgnoreCase)
+        { "de", "da", "do", "das", "dos", "e", "d'", "di", "du", "del", "van", "von" };
+
+    /// <summary>
+    /// O nome CURTO de uma pessoa do casal, que a diferencia da outra (bateria leiga na homologação, 08/12: com o
+    /// mesmo primeiro nome, "Só HML veio" aparecia duas vezes e "HML e HML" não dizia quem era quem). É a regra única
+    /// dos rótulos do casal:
+    /// <list type="bullet">
+    /// <item>primeiros nomes diferentes → o primeiro nome ("Cecília" x "Rafael");</item>
+    /// <item>primeiro nome igual → o primeiro nome + a primeira palavra que difere, sem partículas
+    /// ("Ana Souza" x "Ana Lima"; "HML Ana" x "HML Beto");</item>
+    /// <item>sem palavra que difira (nome contido no do outro, ou igual) → o nome inteiro.</item>
+    /// </list>
+    /// A comparação ignora maiúsculas e acentos. Sem o outro nome, é o primeiro nome de sempre.
+    /// </summary>
+    public static string NomeCurto(string? nome, string? doOutro)
+    {
+        var meu = Palavras(nome);
+        if (meu.Count == 0) return "";
+        var outro = Palavras(doOutro);
+        if (outro.Count == 0 || !Igual(meu[0], outro[0])) return meu[0];
+        for (var i = 1; i < meu.Count; i++)
+            if (i >= outro.Count || !Igual(meu[i], outro[i])) return $"{meu[0]} {meu[i]}";
+        return (nome ?? "").Trim();
+    }
+
+    /// <summary>Os dois nomes curtos do casal, um diferente do outro (ver <see cref="NomeCurto"/>).</summary>
+    public static (string Titular, string Parceiro) NomesCurtos(string? titular, string? parceiro)
+        => (NomeCurto(titular, parceiro), NomeCurto(parceiro, titular));
+
+    private static List<string> Palavras(string? nome)
+    {
+        var partes = (nome ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // A primeira palavra fica sempre (é o primeiro nome); as partículas do meio saem da comparação.
+        return partes.Where((p, i) => i == 0 || !Particulas.Contains(p)).ToList();
+    }
+
+    private static bool Igual(string a, string b)
+        => string.Compare(a, b, PtBr, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) == 0;
+
     /// <summary>
     /// A chave de contagem "uma vez por casal": o casal conta como UMA consulta nos leitores que
     /// contam horários (minutos ocupados, repasse por atendimento). Fora de casal, o próprio horário.
@@ -105,7 +146,7 @@ public static class CasalNaAgenda
     public static string? Selo(Agendamento ag, IEnumerable<Agendamento>? lidos)
     {
         if (ag.CasalId is null) return null;
-        var nome = PrimeiroNome(OutroDoCasal(ag, lidos)?.Paciente?.Nome);
+        var nome = NomeCurto(OutroDoCasal(ag, lidos)?.Paciente?.Nome, ag.Paciente?.Nome);
         return nome.Length == 0 ? "Casal" : $"Casal com {nome}";
     }
 
@@ -114,7 +155,7 @@ public static class CasalNaAgenda
     {
         if (ag.CasalId is null) return null;
         var nomeDoOutro = OutroDoCasal(ag, lidos)?.Paciente?.Nome;
-        var outro = PrimeiroNome(nomeDoOutro);
+        var outro = NomeCurto(nomeDoOutro, ag.Paciente?.Nome);
         // Começa pelo nome COMPLETO: o selo é curto e pode ser cortado com reticências (QA do Design, dez/2026).
         var abre = string.IsNullOrWhiteSpace(nomeDoOutro) ? "Atendimento de casal" : $"Casal com {nomeDoOutro.Trim()}";
         return ag.CasalTitular == true
@@ -139,24 +180,24 @@ public static class CasalNaAgenda
     // ── As frases do estorno no casal (§3.8). Sem dinheiro (casal pelo plano), as mesmas frases sem o valor. ──
     /// <summary>O "casal inteiro" sem falar de dinheiro: a saída do caixa depende da caixinha (QA do Design, dez/2026).</summary>
     public static string EstornoDoCasalInteiro(string? titular, string? parceiro)
-        => $"Desfaz a consulta de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)}.";
+        => $"Desfaz a consulta de {NomeCurto(titular, parceiro)} e {NomeCurto(parceiro, titular)}.";
 
     public static string EstornoSaiDoCaixa(decimal valor) => $"Os {valor.ToString("C2", PtBr)} saem do caixa.";
 
     public static string EstornoHorariosDoCasal(string? titular, string? parceiro)
-        => $"Os horários de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)} voltam para \"Agendado\" e poderão ser lançados de novo.";
+        => $"Os horários de {NomeCurto(titular, parceiro)} e {NomeCurto(parceiro, titular)} voltam para \"Agendado\" e poderão ser lançados de novo.";
 
     public static string EstornoSoDaTitular(string? titular, string? parceiro, decimal valor)
-        => $"A consulta de {PrimeiroNome(titular)} é desfeita. "
+        => $"A consulta de {NomeCurto(titular, parceiro)} é desfeita. "
            + (valor > 0m
-               ? $"Os {valor.ToString("C2", PtBr)} passam para {PrimeiroNome(parceiro)}: a consulta individual custa o mesmo."
-               : $"{PrimeiroNome(parceiro)} segue atendido(a), agora sem casal.");
+               ? $"Os {valor.ToString("C2", PtBr)} passam para {NomeCurto(parceiro, titular)}: a consulta individual custa o mesmo."
+               : $"{NomeCurto(parceiro, titular)} segue atendido(a), agora sem casal.");
 
     public static string EstornoDoParceiro(string? titular, string? parceiro, decimal valor)
-        => $"A consulta de {PrimeiroNome(parceiro)} é desfeita. "
+        => $"A consulta de {NomeCurto(parceiro, titular)} é desfeita. "
            + (valor > 0m
-               ? $"Os {valor.ToString("C2", PtBr)} continuam com {PrimeiroNome(titular)}: a consulta individual custa o mesmo."
-               : $"{PrimeiroNome(titular)} segue atendido(a), agora sem casal.");
+               ? $"Os {valor.ToString("C2", PtBr)} continuam com {NomeCurto(titular, parceiro)}: a consulta individual custa o mesmo."
+               : $"{NomeCurto(titular, parceiro)} segue atendido(a), agora sem casal.");
 
     // ── O recibo do casal (§3.9) ──
     public static string ItemDoRecibo(string? nome) => $"Consulta de casal — {nome}";
@@ -169,7 +210,7 @@ public static class CasalNaAgenda
 
     /// <summary>O aviso do "só um" quando quem fica é atendido sozinho: a consulta individual custa o mesmo.</summary>
     public static string SoUmFicou(string? fica, string? sai)
-        => $"{PrimeiroNome(sai)} saiu do casal. {PrimeiroNome(fica)} segue com o horário"
+        => $"{NomeCurto(sai, fica)} saiu do casal. {NomeCurto(fica, sai)} segue com o horário"
            + " (e com o pagamento, se houver): a consulta individual custa o mesmo.";
 
     /// <summary>O aviso do "Recebido agora" no horário do parceiro (fatia 2): o pagamento vai para a titular.</summary>

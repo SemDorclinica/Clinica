@@ -34,21 +34,21 @@ public static class CasalNaTela
         var lista = avisos.Distinct().ToList();
         if (lista.RemoveAll(a => a == Servicos.AtendimentoService.AvisoParticular) == 0) return lista;
         var quem = titularParticular && parceiroParticular ? "para os dois"
-            : "para " + CasalNaAgenda.PrimeiroNome(titularParticular ? titular : parceiro);
+            : "para " + (titularParticular ? CasalNaAgenda.NomeCurto(titular, parceiro) : CasalNaAgenda.NomeCurto(parceiro, titular));
         lista.Insert(0, $"Atendimento particular {quem}: não há guia a faturar. O registro das sessões fica, e a cobrança é no caixa.");
         return lista;
     }
 
     /// <summary>"classificar Rafael" no particular (não há guia) ou "a guia de Rafael" pelo plano.</summary>
-    public static string FaltaClassificar(string? nome, bool particular)
+    public static string FaltaClassificar(string? nome, bool particular, string? doOutro = null)
     {
-        var quem = string.IsNullOrWhiteSpace(nome) ? "o parceiro(a)" : CasalNaAgenda.PrimeiroNome(nome);
+        var quem = string.IsNullOrWhiteSpace(nome) ? "o parceiro(a)" : CasalNaAgenda.NomeCurto(nome, doOutro);
         return particular ? $"classificar {quem}" : $"a guia de {quem}";
     }
 
     /// <summary>A frase do clique quando falta classificar alguém do particular.</summary>
-    public static string RecusaSemClassificar(string? nome)
-        => $"Escolha em \"{ClassificarComo}\" a especialidade de {(string.IsNullOrWhiteSpace(nome) ? "cada um" : CasalNaAgenda.PrimeiroNome(nome))}: é para relatório e repasse.";
+    public static string RecusaSemClassificar(string? nome, string? doOutro = null)
+        => $"Escolha em \"{ClassificarComo}\" a especialidade de {(string.IsNullOrWhiteSpace(nome) ? "cada um" : CasalNaAgenda.NomeCurto(nome, doOutro))}: é para relatório e repasse.";
 
     /// <summary>O rótulo da coluna da guia: "Classificar como" quando ninguém vai pelo plano.</summary>
     public static string RotuloDaGuia(bool titularParticular, bool parceiroParticular)
@@ -98,8 +98,7 @@ public static class CasalNaTela
             : !titularParticular && !parceiroParticular ? "Casal · pelo plano"
             : "Casal misto";
 
-        var a = CasalNaAgenda.PrimeiroNome(titular);
-        var b = CasalNaAgenda.PrimeiroNome(parceiro);
+        var (a, b) = CasalNaAgenda.NomesCurtos(titular, parceiro);
         // A entrada única fica na titular; com a titular pelo plano, o parceiro paga a sua metade no próprio
         // atendimento (ReceitaDoParticularService, provisório até o complemento da fatia 4).
         var pagante = titularParticular ? a : b;
@@ -142,8 +141,7 @@ public static class CasalNaTela
     public static string NomesCurtos(string? titular, string? parceiro)
     {
         string Ultimo(string? n) => n?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 1 } p ? p[^1] : "";
-        var a = CasalNaAgenda.PrimeiroNome(titular);
-        var b = CasalNaAgenda.PrimeiroNome(parceiro);
+        var (a, b) = CasalNaAgenda.NomesCurtos(titular, parceiro);
         var sobrenome = Ultimo(titular);
         return sobrenome.Length > 0 && string.Equals(sobrenome, Ultimo(parceiro), StringComparison.OrdinalIgnoreCase)
             ? $"{a} e {b} {sobrenome}" : $"{a} e {b}";
@@ -159,8 +157,8 @@ public static class CasalNaTela
         {
             (true, true) => "nenhuma",
             (false, false) => "2, uma por carteirinha",
-            (false, true) => $"1 ({CasalNaAgenda.PrimeiroNome(titular)})",
-            _ => $"1 ({CasalNaAgenda.PrimeiroNome(parceiro)})"
+            (false, true) => $"1 ({CasalNaAgenda.NomeCurto(titular, parceiro)})",
+            _ => $"1 ({CasalNaAgenda.NomeCurto(parceiro, titular)})"
         };
 
     public static string RotuloDoBotao(bool marcar) => marcar ? "Marcar o casal" : "Lançar o casal";
@@ -188,32 +186,33 @@ public static class CasalNaTela
     public const string RotuloCancelarOsDois = "Cancelar os dois";
     public const string RotuloRemarcarOsDois = "Remarcar os dois";
 
-    public static string RotuloSoVeio(string? quem) => $"Só {CasalNaAgenda.PrimeiroNome(quem)} veio";
-    public static string RotuloCancelarSo(string? quem) => $"Cancelar só {CasalNaAgenda.PrimeiroNome(quem)}";
-    public static string RotuloRemarcarSo(string? quem) => $"Remarcar só {CasalNaAgenda.PrimeiroNome(quem)}";
+    // "doOutro": o nome da outra pessoa do casal, para o rótulo diferenciar os dois (CasalNaAgenda.NomeCurto).
+    public static string RotuloSoVeio(string? quem, string? doOutro = null) => $"Só {CasalNaAgenda.NomeCurto(quem, doOutro)} veio";
+    public static string RotuloCancelarSo(string? quem, string? doOutro = null) => $"Cancelar só {CasalNaAgenda.NomeCurto(quem, doOutro)}";
+    public static string RotuloRemarcarSo(string? quem, string? doOutro = null) => $"Remarcar só {CasalNaAgenda.NomeCurto(quem, doOutro)}";
 
     public static string DicaSoVeio(string? veio, string? faltou)
-        => $"{CasalNaAgenda.PrimeiroNome(faltou)} fica com falta e sai do casal; {CasalNaAgenda.PrimeiroNome(veio)} segue com o horário e com o pagamento.";
+        => $"{CasalNaAgenda.NomeCurto(faltou, veio)} fica com falta e sai do casal; {CasalNaAgenda.NomeCurto(veio, faltou)} segue com o horário e com o pagamento.";
 
     // As perguntas do "só um" em três linhas curtas: quem fica, quem sai e para onde vai o pagamento (QA do Design).
     public const string RotuloVoltar = "Voltar";
 
     public static string PerguntaSoVeio(string? veio, string? faltou)
-        => $"Falta só para {CasalNaAgenda.PrimeiroNome(faltou)}.\n{CasalNaAgenda.PrimeiroNome(veio)} fica no horário, sem casal.\n"
-           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(veio)}.";
+        => $"Falta só para {CasalNaAgenda.NomeCurto(faltou, veio)}.\n{CasalNaAgenda.NomeCurto(veio, faltou)} fica no horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(veio, faltou)}.";
 
     public static string PerguntaCancelarSo(string? sai, string? fica, string faixa)
-        => $"{CasalNaAgenda.PrimeiroNome(sai)} sai ({faixa}).\n{CasalNaAgenda.PrimeiroNome(fica)} fica, sem casal.\n"
-           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.";
+        => $"{CasalNaAgenda.NomeCurto(sai, fica)} sai ({faixa}).\n{CasalNaAgenda.NomeCurto(fica, sai)} fica, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(fica, sai)}.";
 
     /// <summary>O casal só se desfaz quando a nova data for CONFIRMADA no Remarcar (QA do Design, dez/2026).</summary>
     public static string PerguntaRemarcarSo(string? sai, string? fica)
-        => $"{CasalNaAgenda.PrimeiroNome(sai)} vai para outra data.\n{CasalNaAgenda.PrimeiroNome(fica)} fica neste horário, sem casal.\n"
-           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.\nSe desistir, nada muda.";
+        => $"{CasalNaAgenda.NomeCurto(sai, fica)} vai para outra data.\n{CasalNaAgenda.NomeCurto(fica, sai)} fica neste horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(fica, sai)}.\nSe desistir, nada muda.";
 
     /// <summary>O aviso no topo do Remarcar de um só do casal.</summary>
     public static string AvisoRemarcarSo(string? sai, string? fica)
-        => $"Só {CasalNaAgenda.PrimeiroNome(sai)} muda de data. Ao salvar, {CasalNaAgenda.PrimeiroNome(fica)} fica no horário de agora, sem casal, "
+        => $"Só {CasalNaAgenda.NomeCurto(sai, fica)} muda de data. Ao salvar, {CasalNaAgenda.NomeCurto(fica, sai)} fica no horário de agora, sem casal, "
            + $"com o pagamento. Se fechar sem salvar, nada muda.";
 
     /// <summary>A linha principal da cobrança do casal na lista de pagamentos: "Consulta de casal · Luana e Diego".</summary>
@@ -223,10 +222,10 @@ public static class CasalNaTela
     public static string CobrancaDoCasalDetalhe(DateOnly sessao) => $"Sessão {sessao:dd/MM/yyyy}";
 
     public static string FeitoSoVeio(string? veio, string? faltou)
-        => $"Falta marcada para {CasalNaAgenda.PrimeiroNome(faltou)}. {CasalNaAgenda.PrimeiroNome(veio)} segue no horário.";
+        => $"Falta marcada para {CasalNaAgenda.NomeCurto(faltou, veio)}. {CasalNaAgenda.NomeCurto(veio, faltou)} segue no horário.";
 
     public static string FeitoCancelarSo(string? sai, string? fica)
-        => $"Horário de {CasalNaAgenda.PrimeiroNome(sai)} cancelado. {CasalNaAgenda.PrimeiroNome(fica)} segue no horário.";
+        => $"Horário de {CasalNaAgenda.NomeCurto(sai, fica)} cancelado. {CasalNaAgenda.NomeCurto(fica, sai)} segue no horário.";
     /// <summary>
     /// O aviso do "Editar o horário" de um horário de casal (bateria da Jade, dez/2026): a tela não falava do casal e
     /// oferecia "Recebido agora" no parceiro, que o serviço recusa depois. Ali o pagamento NÃO se oferece.
@@ -246,11 +245,11 @@ public static class CasalNaTela
     public const string JuntarVazio = "Não há outro horário solto com este profissional neste dia. Use \"Acrescentar parceiro(a)\".";
 
     public static string PerguntaDesfazer(string titular, string parceiro)
-        => $"{CasalNaAgenda.PrimeiroNome(titular)} e {CasalNaAgenda.PrimeiroNome(parceiro)} continuam marcados, cada um no seu horário. "
+        => $"{CasalNaAgenda.NomeCurto(titular, parceiro)} e {CasalNaAgenda.NomeCurto(parceiro, titular)} continuam marcados, cada um no seu horário. "
            + "Nada é cancelado e o dinheiro já lançado não muda.";
 
     public static string PerguntaCancelar(string titular, string parceiro, string faixa)
-        => $"Cancelar o horário do casal {CasalNaAgenda.PrimeiroNome(titular)} e {CasalNaAgenda.PrimeiroNome(parceiro)} ({faixa})? Os dois saem da agenda.";
+        => $"Cancelar o horário do casal {CasalNaAgenda.NomeCurto(titular, parceiro)} e {CasalNaAgenda.NomeCurto(parceiro, titular)} ({faixa})? Os dois saem da agenda.";
 
     public static string DicaAcrescentar(string paciente)
         => $"O horário de {CasalNaAgenda.PrimeiroNome(paciente)} vira o da titular: o pagamento do casal fica nele. "
@@ -270,8 +269,8 @@ public static class CasalNaTela
     /// <summary>O chip da linha do casal nas Confirmações (fatia 3): o mesmo "Casal" da Grade e da janela.</summary>
     public const string SeloNaConfirmacao = "Casal";
 
-    public static string DicaNaConfirmacao(string? parceiro)
-        => $"Consulta de casal: uma mensagem só, no telefone de quem paga. A resposta vale também para {CasalNaAgenda.PrimeiroNome(parceiro)}.";
+    public static string DicaNaConfirmacao(string? parceiro, string? titular = null)
+        => $"Consulta de casal: uma mensagem só, no telefone de quem paga. A resposta vale também para {CasalNaAgenda.NomeCurto(parceiro, titular)}.";
 }
 
 /// <summary>O quadro do total do casal: rótulo, valor em destaque, as duas metades e a linha "Ao marcar".</summary>

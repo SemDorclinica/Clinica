@@ -54,12 +54,17 @@ public sealed class CampanhaService
         var existentes = (await _repo.OrigensDeContatoAsync(
             TipoContato.ConfirmacaoSessao, origens, ct)).ToHashSet();
 
-        int gerados = 0, jaExistiam = 0, semTelefone = 0;
+        // As contagens são em LINHAS da tela: o casal vira uma linha só (ConfirmacoesNaTela.Montar), então conta
+        // uma vez (bateria leiga, 08/12: "as 6 sessões já estavam" com 5 linhas na lista).
+        var chavesGeradas = new HashSet<string>();
+        var chavesExistentes = new HashSet<string>();
+        int semTelefone = 0;
 
         foreach (var agendamento in agendamentos)
         {
             var origem = ContatoCampanha.OrigemDeAgendamento(agendamento.Id);
-            if (existentes.Contains(origem)) { jaExistiam++; continue; }
+            var chave = Modelos.CasalNaAgenda.ChaveDeContagem(agendamento);
+            if (existentes.Contains(origem)) { chavesExistentes.Add(chave); continue; }
 
             // Sem telefone o contato ainda é criado: a recepção pode ligar, e a linha
             // fica na tela como pendência de cadastro em vez de desaparecer.
@@ -73,12 +78,14 @@ public sealed class CampanhaService
                 AgendamentoId = agendamento.Id,
                 Referencia = DateOnly.FromDateTime(agendamento.DataHora)
             }, ct);
-            gerados++;
+            chavesGeradas.Add(chave);
         }
 
-        if (gerados > 0) await _repo.SalvarAsync(ct);
+        if (chavesGeradas.Count > 0) await _repo.SalvarAsync(ct);
 
-        return new ResultadoCampanha(TipoContato.ConfirmacaoSessao, gerados, jaExistiam, 0, semTelefone);
+        // O casal com um lado novo e o outro já na rodada conta como novo (a linha dele mudou).
+        chavesExistentes.ExceptWith(chavesGeradas);
+        return new ResultadoCampanha(TipoContato.ConfirmacaoSessao, chavesGeradas.Count, chavesExistentes.Count, 0, semTelefone);
     }
 
     // ==================== NPS (feature 11) ====================
