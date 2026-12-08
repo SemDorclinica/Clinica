@@ -59,7 +59,10 @@ public sealed class EnfermagemBlazorTests : IClassFixture<BancoDasTelas>, IDispo
         // Os atalhos da porta levam à seção — e nada mais.
         Botao(corte, "Consultar ficha").Click();
         Botao(corte, "Exames e anexos").Click();
-        Assert.Equal([TelaDoPacienteNaTela.FichaDoPaciente, TelaDoPacienteNaTela.ExamesEAnexos], tela.Idas);
+        // O Click() do bUnit NÃO espera o clique: com o renderizador ocupado (uma leitura da seção
+        // terminando noutra thread), ele entra na fila — e a conferência imediata via a lista vazia
+        // (dez/2026, postgres 3/4 do CI, duas vezes seguidas). Espera-se o efeito, não o clique.
+        corte.WaitForAssertion(() => Assert.Equal([TelaDoPacienteNaTela.FichaDoPaciente, TelaDoPacienteNaTela.ExamesEAnexos], tela.Idas), Prazo);
 
         // "Registrar infusão" abre o formulário Blazor NA PRÓPRIA PÁGINA (out/2026: a janela WPF
         // saiu) — pela camada de formulários do navegador, nunca uma janela por cima.
