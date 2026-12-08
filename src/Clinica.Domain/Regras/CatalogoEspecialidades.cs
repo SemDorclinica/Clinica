@@ -1,7 +1,12 @@
 namespace Clinica.Domain.Regras;
 
-/// <summary>Uma entrada do catálogo de especialidades (dado de referência carregado do banco).</summary>
-public sealed record EntradaEspecialidade(string Codigo, string Nome, bool Ativo);
+/// <summary>
+/// Uma entrada do catálogo de especialidades (dado de referência carregado do banco). Dez/2026:
+/// o tipo de atendimento diz se pede a guia interna, qual vem escolhida e se aceita o casal.
+/// </summary>
+public sealed record EntradaEspecialidade(
+    string Codigo, string Nome, bool Ativo,
+    bool PedeGuiaInterna = false, string? GuiaInternaPadrao = null, bool AceitaCasal = false);
 
 /// <summary>
 /// Cache em memória do catálogo de especialidades de consulta. A especialidade é um rótulo
@@ -18,7 +23,8 @@ public static class CatalogoEspecialidades
     public static void Atualizar(IEnumerable<EntradaEspecialidade> entradas)
         => _porCodigo = entradas.ToDictionary(e => e.Codigo, StringComparer.OrdinalIgnoreCase);
 
-    private static EntradaEspecialidade? Buscar(string? codigo)
+    /// <summary>A entrada pelo código, ou nulo quando o catálogo não a conhece (cache vazio, código solto).</summary>
+    public static EntradaEspecialidade? Buscar(string? codigo)
         => codigo is not null && _porCodigo.TryGetValue(codigo, out var e) ? e : null;
 
     /// <summary>Nome exibido pelo código; cai no padrão do enum (ou no próprio código) se não estiver no catálogo.</summary>

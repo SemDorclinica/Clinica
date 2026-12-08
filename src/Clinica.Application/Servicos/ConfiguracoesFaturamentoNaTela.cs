@@ -148,6 +148,26 @@ public static class ConfiguracoesFaturamentoNaTela
         Ativo = true
     };
 
+    // ===================== Guia interna do tipo de atendimento (dez/2026) =====================
+
+    public const string DicaPedeGuiaInterna =
+        "Marcado: ao agendar este tipo de atendimento, a recepção diz em qual guia ele é lançado (controle interno, relatório e repasse).";
+    public const string DicaGuiaInternaPadrao =
+        "A guia que já vem escolhida para paciente mulher. Para homem, a recepção escolhe.";
+
+    /// <summary>As guias internas que o tipo de atendimento pode ter como padrão (as mesmas do agendamento).</summary>
+    public static IReadOnlyList<(string Codigo, string Nome)> GuiasInternas => Modelos.InfertilidadeNaTela.Opcoes;
+
+    /// <summary>
+    /// Liga ou desliga a guia interna do tipo de atendimento. Desligar limpa o padrão — guia
+    /// padrão sem guia interna seria dado que nenhuma tela lê.
+    /// </summary>
+    public static void MarcarPedeGuiaInterna(EspecialidadeCadastro e, bool pede)
+    {
+        e.PedeGuiaInterna = pede;
+        if (!pede) e.GuiaInternaPadrao = null;
+    }
+
     // ===================== Antes de salvar =====================
 
     /// <summary>Os nomes repetidos (sem diferenciar caixa nem espaço nas pontas), ou null.</summary>
@@ -216,7 +236,11 @@ public static class ConfiguracoesFaturamentoNaTela
 
     public static EspecialidadeCadastro Copia(EspecialidadeCadastro e) => new()
     {
-        Codigo = e.Codigo, Nome = e.Nome, Ativo = e.Ativo
+        Codigo = e.Codigo, Nome = e.Nome, Ativo = e.Ativo,
+        PedeGuiaInterna = e.PedeGuiaInterna,
+        // Sem guia interna, o padrão não vale; em branco vira nulo ("Escolha a guia").
+        GuiaInternaPadrao = e.PedeGuiaInterna && !string.IsNullOrWhiteSpace(e.GuiaInternaPadrao) ? e.GuiaInternaPadrao.Trim() : null,
+        AceitaCasal = e.AceitaCasal
     };
 
     public static ParametroConvenio Copia(ParametroConvenio p) => new()

@@ -1199,6 +1199,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         {
             existe.Nome = especialidade.Nome;
             existe.Ativo = especialidade.Ativo;
+            existe.PedeGuiaInterna = especialidade.PedeGuiaInterna;
+            existe.GuiaInternaPadrao = especialidade.GuiaInternaPadrao;
+            existe.AceitaCasal = especialidade.AceitaCasal;
         }
     }
 

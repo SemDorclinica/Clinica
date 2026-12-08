@@ -5106,6 +5106,14 @@ Os TIPOS de atendimento da direção (Infertilidade, Ginecologia, Suplementaçã
 especialidades de consulta; os dois novos vêm de `EspecialidadeCatalogoService.DaCasa` (catálogo,
 nunca o enum — `FaturamentoCongeladoTests` os lista de propósito). É a consulta de Infertilidade
 que faz a tela pedir a guia interna (`InfertilidadeNaTela.EhInfertilidade`); não há chave separada.
+⚠️ **Dez/2026 (desenho do casal v2.3, fatia 5): a chave passou a ser o CATÁLOGO.** A especialidade
+tem `PedeGuiaInterna`, `GuiaInternaPadrao` e `AceitaCasal` (Configurações › Especialidades);
+`EhInfertilidade` lê a marca e só cai nos dois códigos fixos quando o catálogo não conhece o código.
+A guia padrão vem escolhida SÓ para paciente mulher (`InfertilidadeNaTela.GuiaInicial`); homem e
+ficha sem paciente veem "Escolha a guia". A tela manda `""`, nunca nulo, quando nada foi escolhido:
+nulo é "não é infertilidade" e gravaria sem guia. Campo novo na especialidade entra em
+`ConfiguracoesFaturamentoNaTela.Copia` E em `ClinicaRepositorio.SalvarEspecialidadeAsync` — a
+criação funciona sem eles, é a edição que apaga.
 
 - **O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO** (dez/2026, caso real): o perfil Gerente
 sozinho decidia o finalizar da tela do paciente — rótulo "Concluir sessão", a pergunta de gerente e,

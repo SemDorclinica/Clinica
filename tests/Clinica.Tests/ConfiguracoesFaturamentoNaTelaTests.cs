@@ -125,7 +125,11 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
         }
         var m = new ModalidadeCadastro { Codigo = "MD1", Nome = "Auriculo", Base = ModalidadeAtendimento.BsvApenas, Ativo = false };
         Conferir(m, ConfiguracoesFaturamentoNaTela.Copia(m));
-        var e = new EspecialidadeCadastro { Codigo = "ES1", Nome = "Sono", Ativo = false };
+        var e = new EspecialidadeCadastro
+        {
+            Codigo = "ES1", Nome = "Sono", Ativo = false,
+            PedeGuiaInterna = true, GuiaInternaPadrao = "Psiquiatria", AceitaCasal = true
+        };
         Conferir(e, ConfiguracoesFaturamentoNaTela.Copia(e));
         var p = new ParametroConvenio
         {
