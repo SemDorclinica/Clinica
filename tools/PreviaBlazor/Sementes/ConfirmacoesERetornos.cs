@@ -35,13 +35,15 @@ public sealed class SementeConfirmacoesERetornos : ISemente
         }
 
         void Sessao(Paciente p, Profissional prof, int hora, int minuto, ModalidadeAtendimento m,
-            StatusContato status, CanalContato canal, int enviadoHaHoras = -1, string? comentario = null, string? por = null)
+            StatusContato status, CanalContato canal, int enviadoHaHoras = -1, string? comentario = null, string? por = null,
+            string? casal = null, bool? titular = null)
         {
             var a = new Agendamento
             {
                 PacienteId = p.Id, ProfissionalId = prof.Id, DataHora = amanha.AddHours(hora).AddMinutes(minuto),
                 ModalidadePrevista = m, Status = StatusAgendamento.Agendado, DuracaoMinutos = 30,
-                EspecialidadeConsultaCodigo = m == ModalidadeAtendimento.Consulta ? Especialidade.Psiquiatria.ToString() : null
+                EspecialidadeConsultaCodigo = m == ModalidadeAtendimento.Consulta ? Especialidade.Psiquiatria.ToString() : null,
+                CasalId = casal, CasalTitular = titular
             };
             db.Add(a);
             db.SaveChanges();
@@ -72,6 +74,11 @@ public sealed class SementeConfirmacoesERetornos : ISemente
             StatusContato.Respondido, CanalContato.WhatsApp, 5, "confirmou", "Recepção (prévia)");
         Sessao(P("Igor Nascimento", "(21) 98123-4508"), marcos, 15, 0, ModalidadeAtendimento.Consulta,
             StatusContato.Dispensado, CanalContato.Presencial, comentario: "confirmou pessoalmente no balcão hoje");
+        // O CASAL (dez/2026, fatia 3): uma linha só, no nome e no telefone da titular, e a mensagem "de vocês dois".
+        Sessao(P("Talita dos Santos Prado", "(21) 98123-4509"), marcos, 16, 0, ModalidadeAtendimento.Consulta,
+            StatusContato.Pendente, CanalContato.WhatsApp, casal: "previa-casal-confirmacao", titular: true);
+        Sessao(P("Marcos Prado Lima", "(21) 98123-4510"), marcos, 16, 0, ModalidadeAtendimento.Consulta,
+            StatusContato.Pendente, CanalContato.WhatsApp, casal: "previa-casal-confirmacao", titular: false);
         db.SaveChanges();
     }
 }

@@ -365,7 +365,11 @@
     {
         if (!Exigir(Permissao.EditarAgenda, "avisar o paciente")) return;
         // Pelo WhatsApp da clínica, na aba WhatsApp (fase 2, docs/crm-na-recepcao.md); sem a aba, o wa.me de antes.
-        var texto = MensagensDeContato.ConfirmacaoDeSessao(l.NomeCru, l.Quando, Hoje, string.IsNullOrWhiteSpace(_nomeClinica) ? null : _nomeClinica);
+        var clinica = string.IsNullOrWhiteSpace(_nomeClinica) ? null : _nomeClinica;
+        // O CASAL (fatia 3): uma mensagem só, para os dois, no telefone da titular.
+        var texto = l.Parceiro is { } parceiro
+            ? MensagensDeContato.ConfirmacaoDoCasal(l.NomeCru, parceiro, l.Quando, Hoje, clinica)
+            : MensagensDeContato.ConfirmacaoDeSessao(l.NomeCru, l.Quando, Hoje, clinica);
         var link = QuemMeDeveTela.LinkWhatsApp(l.Telefone, texto);
         if (link is null) { Dizer($"{l.Paciente}: telefone ausente ou inválido no cadastro.", erro: true); return; }
 

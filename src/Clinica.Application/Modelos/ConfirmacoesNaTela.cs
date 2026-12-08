@@ -26,8 +26,15 @@ public sealed record SessaoDaRodada(
     bool Enviado,
     string Aviso,
     string Detalhe,
-    string? Comentario)
+    string? Comentario,
+    string? Parceiro = null)
 {
+    /// <summary>
+    /// A linha é de um CASAL (dez/2026, fatia 3): uma linha só, no nome e no telefone da titular, com a mensagem
+    /// "de vocês dois". O que se registra nela vale para os dois horários (<c>CampanhaService</c>).
+    /// </summary>
+    public bool DoCasal => Parceiro is not null;
+
     public bool TemTelefone => !string.IsNullOrWhiteSpace(Telefone);
 
     public bool NaoAvisado => Estado == SituacaoConfirmacao.NaoAvisado;
@@ -104,12 +111,30 @@ public sealed record PlacarDaRodada(
 /// </summary>
 public static class ConfirmacoesNaTela
 {
-    /// <summary>Monta as linhas da rodada, na ordem do horário.</summary>
+    /// <summary>
+    /// Monta as linhas da rodada, na ordem do horário. O CASAL (dez/2026, fatia 3) vira UMA linha: a da titular, com
+    /// o nome do parceiro — uma mensagem por casal, e o placar conta o casal uma vez.
+    /// </summary>
     public static IReadOnlyList<SessaoDaRodada> Montar(IEnumerable<ContatoCampanha> contatos, DateOnly dia)
         => contatos
+            .GroupBy(c => c.Agendamento?.CasalId ?? "#" + c.Id)
+            .Select(g =>
+            {
+                var lista = g.ToList();
+                if (lista.Count == 1) return lista[0];
+                return lista.FirstOrDefault(c => c.Agendamento?.CasalTitular == true) ?? lista.OrderBy(c => c.Id).First();
+            })
             .OrderBy(c => c.Agendamento?.DataHora ?? dia.ToDateTime(TimeOnly.MinValue))
             .ThenBy(c => c.Id)
-            .Select(c => Linha(c, dia))
+            .Select(c =>
+            {
+                var linha = Linha(c, dia);
+                var parceiro = c.Agendamento?.CasalId is { } casal
+                    ? contatos.FirstOrDefault(o => o.Id != c.Id && o.Agendamento?.CasalId == casal)?.Paciente?.Nome
+                    : null;
+                return parceiro is null ? linha
+                    : linha with { Paciente = CasalNaAgenda.Rotulo(linha.NomeCru, parceiro), Parceiro = parceiro };
+            })
             .ToList();
 
     public static SessaoDaRodada Linha(ContatoCampanha c, DateOnly dia)
