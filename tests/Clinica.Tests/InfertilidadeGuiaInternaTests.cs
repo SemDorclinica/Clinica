@@ -98,6 +98,12 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         InfertilidadeNaTela.DicaDoSelo("Psiquiatria").Should().Contain("controle interno");
         InfertilidadeNaTela.Selo(null).Should().BeNull();
         InfertilidadeNaTela.Selo(" ").Should().BeNull();
+        // No particular não há guia: o selo diz a classificação (QA do Design, dez/2026).
+        InfertilidadeNaTela.Selo("Ginecologia", particular: true).Should().Be("Classificado como Ginecologia");
+        InfertilidadeNaTela.DicaDoSelo("Ginecologia", particular: true).Should().Contain("não há guia");
+        // O cabeçalho do seletor: texto pronto, sem código vazando para a tela.
+        InfertilidadeNaTela.Cabecalho(true).Should().EndWith("· classificar como").And.NotContain("ToLower");
+        InfertilidadeNaTela.Cabecalho(false).Should().StartWith(InfertilidadeNaTela.Rotulo + " · ").And.NotContain("ToLower");
     }
 
     [Fact]

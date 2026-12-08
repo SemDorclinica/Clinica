@@ -219,6 +219,20 @@ public class Agendamento
     /// </summary>
     public string? SerieId { get; set; }
 
+    /// <summary>
+    /// O CASAL (dez/2026, desenho do casal v2.3, fatia 1): os dois horários de um atendimento de
+    /// casal — mesmo profissional, mesma hora — têm o mesmo valor aqui, no mesmo formato do
+    /// <see cref="SerieId"/>. Cada um continua com a sua ficha, a sua forma, a sua carteirinha e a
+    /// sua guia interna. Null = horário individual (todos os antigos).
+    /// </summary>
+    public string? CasalId { get; set; }
+
+    /// <summary>
+    /// Verdadeiro na pessoa que PAGA a entrada única do casal (a titular — quem foi marcado
+    /// primeiro); falso no parceiro; nulo fora de casal. A regra mora em <c>CasalNaAgenda</c>.
+    /// </summary>
+    public bool? CasalTitular { get; set; }
+
     /// <summary>Check-in no balcão: o paciente chegou. Base do tempo de espera.</summary>
     public DateTime? ChegadaEm { get; set; }
 

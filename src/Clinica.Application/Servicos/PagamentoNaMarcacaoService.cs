@@ -57,6 +57,12 @@ public sealed class PagamentoNaMarcacaoService
             throw new InvalidOperationException("Este horário não está mais marcado — reabra-o antes de receber.");
         if (pagamento.Valor <= 0m)
             throw new InvalidOperationException("Informe o valor cobrado do paciente.");
+        // O CASAL (dez/2026, fatia 1): o casal paga uma vez, no horário da titular.
+        if (Modelos.CasalNaAgenda.EhParceiro(ag))
+        {
+            var titular = (await _repo.AgendamentosDoCasalAsync(ag.CasalId!, ct)).FirstOrDefault(a => a.CasalTitular == true);
+            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaPagamentoNoParceiro(titular?.Paciente?.Nome));
+        }
         // Dois cliques, ou duas máquinas: um horário se paga uma vez.
         if ((await _repo.EntradasDoHorarioAsync(agendamentoId, ct)).Count > 0
             || (ag.AtendimentoId is { } jaTem && await _repo.ExisteEntradaVivaAsync(null, jaTem, ct)))

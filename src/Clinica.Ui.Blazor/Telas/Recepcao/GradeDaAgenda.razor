@@ -254,7 +254,7 @@
                                                     <div class="rg-bloco" style="@Posicao(b)" @key="c.AgendamentoId">
                                                         @* VENCIDO (dez/2026): o cartão INTEIRO em neon — é o que se vê no cartão
                                                            compacto de 30 min, sem depender do mouse. A frase vai na dica. *@
-                                                        <button type="button" class="rg-cartao grupo-@c.Grupo etapa-@c.Etapa @(c.Compacto ? "compacto" : null) @GradeDaAgendaNaTela.TomDoCartao(_leitura, c.AgendamentoId)"
+                                                        <button type="button" class="rg-cartao grupo-@c.Grupo etapa-@c.Etapa @(c.Compacto ? "compacto" : null) @GradeDaAgendaNaTela.TomDoCartao(_leitura, c.AgendamentoId) @(c.SeloDoCasal is null ? null : "casal")"
                                                                 title="@dicaDoCartao" @onclick="() => AbrirHorario(c)" aria-label="@rotuloDoCartao">
                                                             <span class="rg-titulo">
                                                                 @if (c.ConfirmouPresenca) { <i class="rg-confirmou" title="Confirmou a presença na rodada de confirmação">✓</i> }
@@ -269,11 +269,12 @@
                                                                         @foreach (var v in selosVencido) { <SeloVencido Selo="v" /> }
                                                                     </span>
                                                                 }
-                                                                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || c.NaoConfirmou || c.NaoVem || c.PediuCancelar || c.EhRetornoDoSegundoCodigo)
+                                                                @if (c.EhEncaixe || c.ParticularApesarDoConvenio || c.SeloDaInfertilidade is not null || c.SeloDoCasal is not null || c.NaoConfirmou || c.NaoVem || c.PediuCancelar || c.EhRetornoDoSegundoCodigo)
                                                                 {
                                                                     <span class="rg-selos">
                                                                         @if (c.EhEncaixe) { <span class="rg-selo">Encaixe</span> }
                                                                         @if (c.ParticularApesarDoConvenio) { <span class="rg-selo" title="Horário particular: a ficha tem convênio, mas esta sessão não gera guia — a cobrança é no caixa">Particular</span> }
+                                                                        @if (c.SeloDoCasal is { } seloCasal) { <span class="rg-selo" title="@c.DicaDoCasal">@seloCasal</span> }
                                                                         @if (c.SeloDaInfertilidade is { } seloInfertilidade) { <span class="rg-selo" title="@c.DicaDaInfertilidade">@seloInfertilidade</span> }
                                                                         @if (c.NaoConfirmou) { <span class="rg-selo" title="Avisado na rodada de confirmação e ainda sem resposta">Não confirmou</span> }
                                                                         @if (c.NaoVem) { <span class="rg-selo perigo" title="O paciente respondeu que não vem — ligue para remarcar e libere o horário">Não vem — remarcar</span> }

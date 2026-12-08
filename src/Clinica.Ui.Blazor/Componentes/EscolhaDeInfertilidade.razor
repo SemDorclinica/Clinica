@@ -13,7 +13,7 @@
 
 <div class="infertilidade">
     <label class="infertilidade-guia">
-        <span>@InfertilidadeNaTela.Rotulo · @InfertilidadeNaTela.RotuloDaGuia.ToLowerInvariant()</span>
+        <span>@InfertilidadeNaTela.Cabecalho(Particular)</span>
         <select class="campo" value="@(Guia ?? string.Empty)" disabled="@Desabilitado"
                 @onchange="e => GuiaChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
             <option value="">Escolha a guia</option>
@@ -23,7 +23,7 @@
             }
         </select>
     </label>
-    <span class="campo-dica">@InfertilidadeNaTela.Dica</span>
+    <span class="campo-dica">@(Particular ? CasalNaTela.DicaDoParticular : InfertilidadeNaTela.Dica)</span>
 </div>
 
 @code {
@@ -31,4 +31,9 @@
     [Parameter] public string? Guia { get; set; }
     [Parameter] public EventCallback<string?> GuiaChanged { get; set; }
     [Parameter] public bool Desabilitado { get; set; }
+    /// <summary>
+    /// A sessão é particular (dez/2026, desenho do casal v2.3): o seletor continua — é a classificação do relatório e
+    /// do repasse —, mas diz "classificar como" e que no particular não há guia de convênio.
+    /// </summary>
+    [Parameter] public bool Particular { get; set; }
 }

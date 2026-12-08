@@ -199,12 +199,16 @@
                                             {
                                                 <span class="secundario rd-obs">Obs.: @l.Observacoes</span>
                                             }
-                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null)
+                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null || l.SeloDoCasal is not null)
                                             {
                                                 <span class="rd-selos">
+                                                    @if (l.SeloDoCasal is { } seloCasal)
+                                                    {
+                                                        <Selo Tom="info" Dica="@l.DicaDoCasal">@seloCasal</Selo>
+                                                    }
                                                     @if (l.SeloDaInfertilidade is { } seloInfertilidade)
                                                     {
-                                                        <Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo>
+                                                        <Selo Tom="info" Dica="@($"{seloInfertilidade}. {l.DicaDaInfertilidade}")">@seloInfertilidade</Selo>
                                                     }
                                                     @if (l.Confirmacao.Length > 0)
                                                     {

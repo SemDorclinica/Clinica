@@ -158,6 +158,10 @@ public sealed record LinhaAgendaDoDia
     public string? SeloDaInfertilidade { get; init; }
     public string? DicaDaInfertilidade { get; init; }
 
+    /// <summary>"Casal com Rafael" (dez/2026, fatia 1b) — os dois no mesmo horário; nulo fora de casal.</summary>
+    public string? SeloDoCasal { get; init; }
+    public string? DicaDoCasal { get; init; }
+
     public bool TemSala => !string.IsNullOrWhiteSpace(Sala);
     public bool TemPacote => PacoteUsadas is not null && PacoteContratadas is not null;
 
@@ -227,6 +231,7 @@ public sealed record LinhaAgendaDoDia
         // A guia vencida (dez/2026): a frase do selo também na dica, como a da consulta.
         DicaDaGuiaVencida,
         DicaDaInfertilidade,
+        DicaDoCasal,
         EhRetornoDoSegundoCodigo ? "Legado: retorno do 2º código — guia não é atendimento, pode apagar" : null,
         string.IsNullOrWhiteSpace(Observacoes) ? null : $"Obs.: {Observacoes}",
         Lancamento
@@ -390,8 +395,10 @@ public static class AgendaDoDiaNaTela
             AvisoDaConsulta = consulta?.AvisoRenovacao,
             ConsultaVencida = consulta is { Vencida: true },
             // Fica também na linha cancelada: é a classificação do horário, e o relatório a conta.
-            SeloDaInfertilidade = InfertilidadeNaTela.Selo(a.InfertilidadeGuiaDe),
-            DicaDaInfertilidade = InfertilidadeNaTela.DicaDoSelo(a.InfertilidadeGuiaDe),
+            SeloDaInfertilidade = InfertilidadeNaTela.Selo(a.InfertilidadeGuiaDe, ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular)),
+            DicaDaInfertilidade = InfertilidadeNaTela.DicaDoSelo(a.InfertilidadeGuiaDe, ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular)),
+            SeloDoCasal = CasalNaAgenda.Selo(a, d.Horarios),
+            DicaDoCasal = CasalNaAgenda.DicaDoSelo(a, d.Horarios),
             PacoteUsadas = pacote?.Usadas,
             PacoteContratadas = pacote?.Contratadas,
             TemGuiaPendente = guia,

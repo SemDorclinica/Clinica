@@ -1502,6 +1502,17 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .OrderBy(a => a.DataHora)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Agendamento>> AgendamentosDoCasalAsync(
+        string casalId, CancellationToken ct = default)
+        // RASTREADOS: as ações do casal escrevem nos dois horários.
+        => (await _db.Agendamentos
+                .Include(a => a.Paciente)
+                .Include(a => a.Profissional)
+                .Where(a => a.CasalId == casalId)
+                .ToListAsync(ct))
+            .OrderByDescending(a => a.CasalTitular == true).ThenBy(a => a.Id)
+            .ToList();
+
     public async Task RemoverAgendamentoAsync(int agendamentoId, CancellationToken ct = default)
     {
         var ag = await _db.Agendamentos.FirstOrDefaultAsync(a => a.Id == agendamentoId, ct);
@@ -3674,7 +3685,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     /// ⚠️ As COLUNAS, nunca as derivadas (`Estornado`, `Cancelado`): o EF recusa em runtime
     /// e a consulta só se prova executando — está em `TraducaoNoNpgsqlTests`.
     /// </summary>
-    private IQueryable<Atendimento> SessoesParticularesSemReceita()
+    internal IQueryable<Atendimento> SessoesParticularesSemReceita()
         => _db.Atendimentos.AsNoTracking()
             // Aconteceu (não é a marcada para a semana que vem) e não foi desfeita.
             .Where(a => a.RealizadoEm != null && a.EstornadoEm == null)
@@ -3686,7 +3697,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                                                  && l.Tipo == TipoLancamento.Entrada
                                                  && l.Status != StatusLancamento.Cancelado))
             // Sessão de pacote já foi paga na compra do pacote.
-            .Where(a => !_db.ConsumosPacote.Any(c => c.AtendimentoId == a.Id && c.CanceladoEm == null));
+            .Where(a => !_db.ConsumosPacote.Any(c => c.AtendimentoId == a.Id && c.CanceladoEm == null))
+            // O PARCEIRO de um casal (dez/2026, fatia 1): a receita está no atendimento da titular.
+            // Os seis leitores (Conciliação, painel, resultado, recuperação, elegibilidade, Lançamento)
+            // passam por aqui — a regra mora num lugar só.
+            .Where(a => a.CasalTitularAtendimentoId == null);
 
     // De instância, e não `static`: o profissional mora no HORÁRIO (o atendimento não tem
     // essa coluna), e a subconsulta precisa do contexto. O horário mais novo ganha — o
@@ -3977,6 +3992,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public Task<LancamentoFinanceiro?> UltimoRecebimentoDoPacienteAsync(
         int pacienteId, CancellationToken ct = default)
+        => ConsultaUltimoRecebimentoDoPaciente(pacienteId).FirstOrDefaultAsync(ct);
+
+    // De instância e exposta aos testes: a tradução do "fora do casal" é conferida no Npgsql.
+    internal IQueryable<LancamentoFinanceiro> ConsultaUltimoRecebimentoDoPaciente(int pacienteId)
         => _db.Lancamentos.AsNoTracking()
             .Where(l => l.PacienteId == pacienteId)
             .Where(l => l.Tipo == TipoLancamento.Entrada)
@@ -3988,8 +4007,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             // O mesmo vale para a forma de pagamento Convênio lançada à mão no Caixa.
             .Where(l => l.CodigoFaturamentoId == null)
             .Where(l => l.FormaPagamento != FormaPagamento.Convenio)
-            .OrderByDescending(l => l.Data).ThenByDescending(l => l.Id)
-            .FirstOrDefaultAsync(ct);
+            // O CASAL (dez/2026, fatia 1): a entrada única do casal não é o "combinado" individual
+            // de ninguém — no casal misto ela é a metade, e viraria o preço da próxima sessão sozinha.
+            .Where(l => l.AgendamentoId == null || !_db.Agendamentos.Any(a => a.Id == l.AgendamentoId && a.CasalId != null))
+            .OrderByDescending(l => l.Data).ThenByDescending(l => l.Id);
 
     public async Task<IReadOnlyList<Clinica.Application.Modelos.ValorLancamento>>
         ValoresDeLancamentoNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)

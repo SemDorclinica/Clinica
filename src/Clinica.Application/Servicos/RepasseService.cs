@@ -280,7 +280,9 @@ public sealed class RepasseService
                 ? 0m
                 : regra.Base == BaseRepasse.PercentualDaReceita
                     ? Math.Round(receita * (regra.Percentual ?? 0m) / 100m, 2)
-                    : Math.Round((regra.ValorPorAtendimento ?? 0m) * doProfissional.Count, 2);
+                    // O CASAL (dez/2026, fatia 1; decisão do dono: o casal particular é 1 item de
+                    // repasse): o valor fixo conta o casal UMA vez — sem isto, pagaria em dobro.
+                    : Math.Round((regra.ValorPorAtendimento ?? 0m) * Modelos.CasalNaAgenda.Consultas(doProfissional), 2);
 
             resultado.Add(new RepasseCalculado(
                 grupo.Key,

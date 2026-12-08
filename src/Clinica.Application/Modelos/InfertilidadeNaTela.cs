@@ -86,15 +86,28 @@ public static class InfertilidadeNaTela
         return escolhida ?? throw new InvalidOperationException(RecusaSemGuia);
     }
 
+    /// <summary>
+    /// "Infertilidade ou suplementação · classificar como" (particular) ou "… · lançar na guia de" — o cabeçalho do
+    /// seletor. Mora aqui, com teste: no Razor, o ".ToLowerInvariant()" depois de @( ) saía como TEXTO na tela (bateria da Jade).
+    /// </summary>
+    public static string Cabecalho(bool particular)
+        => $"{Rotulo} · {(particular ? CasalNaTela.ClassificarComo : RotuloDaGuia).ToLowerInvariant()}";
+
     public static string RecusaSemGuia
         => $"Infertilidade ou suplementação: escolha em qual guia o atendimento é lançado ({string.Join(", ", Opcoes.Select(o => o.Nome))}).";
 
-    /// <summary>"Lançado na guia de Ginecologia" — o selo da agenda; nulo quando não é.</summary>
-    public static string? Selo(string? guiaDe)
-        => string.IsNullOrWhiteSpace(guiaDe) ? null : $"Lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)}";
+    /// <summary>
+    /// "Lançado na guia de Ginecologia" — o selo da agenda; nulo quando não é. No PARTICULAR não há guia, e o selo
+    /// diz "Classificado como Ginecologia" (QA do Design, dez/2026): é a mesma classificação, para relatório e repasse.
+    /// </summary>
+    public static string? Selo(string? guiaDe, bool particular = false)
+        => string.IsNullOrWhiteSpace(guiaDe) ? null
+            : particular ? $"Classificado como {CatalogoEspecialidades.Nome(guiaDe)}"
+            : $"Lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)}";
 
     /// <summary>A dica do selo: o que ele quer dizer, e que é interno.</summary>
-    public static string? DicaDoSelo(string? guiaDe)
+    public static string? DicaDoSelo(string? guiaDe, bool particular = false)
         => string.IsNullOrWhiteSpace(guiaDe) ? null
+            : particular ? $"Atendimento particular de infertilidade ou suplementação, classificado como {CatalogoEspecialidades.Nome(guiaDe)} — não há guia de convênio; é controle interno, para relatório e repasse."
             : $"Atendimento de infertilidade ou suplementação lançado na guia de {CatalogoEspecialidades.Nome(guiaDe)} — controle interno, para relatório e repasse.";
 }
