@@ -144,7 +144,7 @@
 }
 @if (_pix is { } pix)
 {
-    <CobrancaPixForm ValorSugerido="pix.Valor" ReferenciaSugerida="pix.Referencia" AoFechar="() => _pix = null" />
+    <CobrancaPixForm ValorSugerido="pix.Valor" ReferenciaSugerida="@pix.Referencia" AoFechar="() => _pix = null" />
 }
 
 @code {

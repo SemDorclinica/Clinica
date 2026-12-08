@@ -4609,6 +4609,73 @@ if _gerador.exists():
         )
 
 
+# --------------------------------------------------------------- checagem 51
+# PARÂMETRO `string` DE COMPONENTE BLAZOR RECEBENDO EXPRESSÃO SEM `@` (dez/2026, homologação
+# do portal). No Razor, parâmetro de tipo `string` recebe o valor do atributo como TEXTO
+# LITERAL: `ReferenciaSugerida="pix.Referencia"` entrega a frase "pix.Referencia", e o campo
+# da cobrança Pix abria preenchido com ela. Parâmetro de qualquer outro tipo é avaliado como
+# C# — por isso `ValorSugerido="pix.Valor"`, ao lado, funcionava, e nada no build reclama.
+# O mesmo esquecimento estava no `ConvenioCodigo="item.ConvenioCodigo"` do Repasses.
+#
+# A checagem casa o uso com a declaração: atributo de componente cujo parâmetro é `string`
+# e cujo valor tem a forma de membro (`x.Y`), sem `@` e fora de `@bind-`. Medido antes de
+# ligar: as duas ocorrências do repositório, que eram os defeitos.
+_PARAM_51 = re.compile(r"\[Parameter[^\]]*\]\s*public\s+([\w<>?,\. ]+?)\s+(\w+)\s*\{")
+_TAG_51 = re.compile(r"<([A-Z]\w*)\b([^>]*)>", re.S)
+_ATRIBUTO_51 = re.compile(r'(?<![\w@:-])([A-Z]\w*)="([^"@]*)"')
+_MEMBRO_51 = re.compile(r"[a-z_]\w*(\.\w+)+")
+
+
+def _parametros_texto_51(textos: dict[str, str]) -> dict[str, set[str]]:
+    """componente → nomes dos parâmetros declarados como `string`/`string?`."""
+    params: dict[str, set[str]] = {}
+    for nome, texto in textos.items():
+        comp = nome.split("/")[-1].split(".")[0]
+        for m in _PARAM_51.finditer(texto):
+            if m.group(1).strip().rstrip("?") == "string":
+                params.setdefault(comp, set()).add(m.group(2))
+    return params
+
+
+def _literais_suspeitos_51(texto: str, params: dict[str, set[str]]) -> list[tuple[int, str]]:
+    achados = []
+    for m in _TAG_51.finditer(texto):
+        textos_do_comp = params.get(m.group(1), set())
+        for a in _ATRIBUTO_51.finditer(m.group(2)):
+            if a.group(1) in textos_do_comp and _MEMBRO_51.fullmatch(a.group(2)):
+                achados.append((texto[: m.start()].count("\n") + 1, f'{m.group(1)} {a.group(1)}="{a.group(2)}"'))
+    return achados
+
+
+_fontes_51 = {
+    rel(p): p.read_text(encoding="utf-8")
+    for p in sorted((RAIZ / "src").rglob("*.razor")) + sorted((RAIZ / "src").rglob("*.razor.cs"))
+}
+_params_51 = _parametros_texto_51(_fontes_51)
+for _nome, _texto in _fontes_51.items():
+    if not _nome.endswith(".razor"):
+        continue
+    for _linha, _uso in _literais_suspeitos_51(_texto, _params_51):
+        erros.append(
+            f"{_nome}:{_linha}: {_uso} — o parâmetro é string, então o Razor entrega o TEXTO "
+            f"literal, não o valor. Escreva com @ (ex.: Param=\"@x.Y\")."
+        )
+
+_DECL_51 = {"Componentes/Alvo.razor": "@code { [Parameter] public string? Ref { get; set; } [Parameter] public decimal Valor { get; set; } }"}
+for _cenario, _uso_51, _deve_pegar in (
+    ("o caso real: string sem @", '<Alvo Valor="p.Valor" Ref="p.Referencia" />', True),
+    ("com @ é expressão", '<Alvo Ref="@p.Referencia" />', False),
+    ("parâmetro não-string é avaliado como C#", '<Alvo Valor="p.Valor" />', False),
+    ("@bind- não é literal", '<Alvo @bind-Ref="p.Referencia" />', False),
+    ("texto comum com ponto (sem forma de membro)", '<Alvo Ref="Ex.: 10 sessões" />', False),
+):
+    if bool(_literais_suspeitos_51(_uso_51, _parametros_texto_51(_DECL_51))) != _deve_pegar:
+        erros.append(
+            f"verificar-suite: a checagem 51 mudou de resposta ({_cenario}) — "
+            f"esperado {'pegar' if _deve_pegar else 'deixar passar'}."
+        )
+
+
 # ---------------------------------------------------------------------- saída
 for a in avisos:
     print(f"aviso: {a}")

@@ -270,7 +270,7 @@
 }
 @if (_regraNova is { } item)
 {
-    <RegraRepasseForm ProfissionalId="item.ProfissionalId" ConvenioCodigo="item.ConvenioCodigo" TipoGuia="item.TipoGuia"
+    <RegraRepasseForm ProfissionalId="item.ProfissionalId" ConvenioCodigo="@item.ConvenioCodigo" TipoGuia="item.TipoGuia"
                       AoFechar="() => _regraNova = null" AoConcluir="RegraSalvaAsync" />
 }
 @if (_apuracoesAbertas)
