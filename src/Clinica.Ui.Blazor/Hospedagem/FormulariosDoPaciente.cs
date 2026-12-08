@@ -81,9 +81,9 @@ public sealed class FormulariosDoPaciente(IServiceScopeFactory escopos)
     /// </summary>
     /// <remarks><paramref name="nome"/> (nov/2026, "Virar paciente" da reserva sem ficha): o nome que a pessoa deu na
     /// conversa já vem no campo; a recepção completa o resto no balcão.</remarks>
-    public Task<PacienteCadastrado?> CadastrarAsync(string? telefone = null, string? nome = null)
+    public Task<PacienteCadastrado?> CadastrarAsync(string? telefone = null, string? nome = null, bool sexoEmBranco = false)
         => Disponivel
-            ? Abrir(new FormularioDoPacienteAberto(TipoFormularioDoPaciente.Cadastro, null, null, telefone, nome))
+            ? Abrir(new FormularioDoPacienteAberto(TipoFormularioDoPaciente.Cadastro, null, null, telefone, nome, sexoEmBranco))
             : Task.FromResult<PacienteCadastrado?>(null);
 
     /// <summary>A edição do cadastro. Verdadeiro = gravou.</summary>
@@ -136,7 +136,7 @@ public enum TipoFormularioDoPaciente { Cadastro, Convenio }
 
 /// <summary>Um formulário pedido: qual, de quem (nulo = paciente novo) e a ficha já lida (o convênio).</summary>
 public sealed class FormularioDoPacienteAberto(TipoFormularioDoPaciente tipo, int? pacienteId, Paciente? paciente, string? telefoneInicial = null,
-    string? nomeInicial = null)
+    string? nomeInicial = null, bool sexoEmBranco = false)
 {
     public TipoFormularioDoPaciente Tipo { get; } = tipo;
     public int? PacienteId { get; } = pacienteId;
@@ -145,6 +145,8 @@ public sealed class FormularioDoPacienteAberto(TipoFormularioDoPaciente tipo, in
     public string? TelefoneInicial { get; } = telefoneInicial;
     /// <summary>O nome que o cadastro NOVO já abre preenchido (a reserva sem ficha); nulo = campo vazio.</summary>
     public string? NomeInicial { get; } = nomeInicial;
+    /// <summary>O cadastro NOVO abre com o sexo em branco (o parceiro do casal): o Salvar pede a escolha.</summary>
+    public bool SexoEmBranco { get; } = sexoEmBranco;
 
     internal TaskCompletionSource<PacienteCadastrado?> Resposta { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);

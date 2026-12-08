@@ -55,6 +55,19 @@ public sealed class CadastroPacienteNaTelaTests
     }
 
     [Fact]
+    public void Sexo_em_branco_e_recusado_e_nunca_grava_um_padrao_no_lugar()
+    {
+        var d = Valido();
+        d.Sexo = null;
+        CadastroPacienteNaTela.Conferir(d).Mensagem.Should().Be(CadastroPacienteNaTela.EscolhaOSexo);
+
+        new DadosDoCadastro().Sexo.Should().Be(Sexo.Feminino, "o cadastro comum continua abrindo como abria");
+
+        d.Sexo = Sexo.Masculino;
+        CadastroPacienteNaTela.Conferir(d).Valido.Should().BeTrue();
+    }
+
+    [Fact]
     public void As_recusas_seguem_a_ordem_do_formulario_WPF()
     {
         var d = Valido();

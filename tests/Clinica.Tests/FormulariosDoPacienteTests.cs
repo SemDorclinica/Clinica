@@ -1,4 +1,5 @@
 using Bunit;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -270,17 +271,24 @@ public sealed class FormulariosDoPacienteTests : IDisposable
 
         casal.Find(".busca input").Input("Beto Ficticio");
         casal.WaitForAssertion(() => casal.Markup.Should().Contain("Nenhum paciente com"), Prazo);
-        Botao(casal, EscolhaDoCasal.RotuloCadastrarParceiro).Click();
+        Botao(casal, "Cadastrar Beto Ficticio").Click();
 
         camada.WaitForAssertion(() => camada.Markup.Should().Contain("Novo paciente"), Prazo);
         camada.Find("input.campo").GetAttribute("value").Should().Be("Beto Ficticio", "o nome procurado já vem no cadastro");
         camada.Find("input[aria-label='CPF obrigatório']").Input(CpfValido);
         camada.FindAll("input.campo").First(i => i.GetAttribute("maxlength") == "20").Change("22999990002");
         SelectDoConvenio(camada).Change(ConvenioCadastro.CodigoParticular);
+        var sexo = camada.Find("select[aria-label='Sexo']");
+        sexo.GetAttribute("value").Should().BeEmpty("o parceiro não nasce \"Feminino\" sem ninguém escolher");
+        Botao(camada, "Salvar cadastro").Click();
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain(CadastroPacienteNaTela.EscolhaOSexo), Prazo);
+        parceiro.Should().BeNull("sem o sexo escolhido, nada é gravado");
+        camada.Find("select[aria-label='Sexo']").Change(nameof(Sexo.Masculino));
         Botao(camada, "Salvar cadastro").Click();
 
         casal.WaitForAssertion(() => parceiro.Should().NotBeNull("quem nasceu vira o parceiro, sem nova busca"), Prazo);
         parceiro!.Nome.Should().Be("Beto Ficticio");
+        parceiro.Sexo.Should().Be(Sexo.Masculino);
         using var db2 = Db();
         (await db2.Pacientes.SingleAsync(x => x.Id == parceiro.Id)).Telefone.Should().Be("(22) 99999-0002",
             "a ficha guarda o telefone no mesmo formato da importação, e as telas a mostram como está");
@@ -297,7 +305,7 @@ public sealed class FormulariosDoPacienteTests : IDisposable
 
         casal.Find(".busca input").Input("Beto Ficticio");
         casal.WaitForAssertion(() => casal.Markup.Should().Contain("Nenhum paciente com"), Prazo);
-        casal.FindAll("button").Should().NotContain(b => b.TextContent.Contains(EscolhaDoCasal.RotuloCadastrarParceiro));
+        casal.FindAll("button").Should().NotContain(b => b.TextContent.Contains("Cadastrar"));
     }
 
     [Theory]
@@ -328,7 +336,8 @@ public sealed class FormulariosDoPacienteTests : IDisposable
         => c.FindAll("button").First(b => b.TextContent.Trim() == rotulo);
 
     private static AngleSharp.Dom.IElement SelectDoConvenio<T>(IRenderedComponent<T> c) where T : Microsoft.AspNetCore.Components.IComponent
-        => c.FindAll("select").First(s => s.QuerySelectorAll("option").Any(o => o.TextContent.Contains("escolha")));
+        => c.FindAll("select").First(s => s.GetAttribute("aria-label") != "Sexo"
+                                          && s.QuerySelectorAll("option").Any(o => o.TextContent.Contains("escolha")));
 
     private sealed class HostMudo : IHostDaTela
     {

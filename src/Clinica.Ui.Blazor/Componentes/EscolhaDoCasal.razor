@@ -47,7 +47,7 @@
             {
                 <SeletorDePaciente Selecionado="null" SelecionadoChanged="EscolherParceiro" Placeholder="@CasalNaTela.BuscarParceiro"
                                    AoCadastrar="@(PodeCadastrar && !Desabilitado ? EventCallback.Factory.Create<string>(this, CadastrarParceiroAsync) : default)"
-                                   RotuloCadastrar="@RotuloCadastrarParceiro" />
+                                   RotuloCadastrar="@RotuloCadastrarParceiro" RotuloCadastrarComNome="@RotuloCadastrarComNome" />
             }
             @if (_recusa is not null)
             {
@@ -106,7 +106,13 @@
     /// <summary>Quem está na tela pode cadastrar paciente (EditarPaciente): a busca sem resultado oferece "Cadastrar parceiro".</summary>
     [Parameter] public bool PodeCadastrar { get; set; }
 
-    public const string RotuloCadastrarParceiro = "Cadastrar parceiro";
+    /// <summary>
+    /// O rótulo diz QUEM vai ser cadastrado (QA do Design, dez/2026): com um nome digitado, "Cadastrar Beto Ficticio";
+    /// com só números (CPF, telefone), o rótulo do campo, "Cadastrar parceiro(a)".
+    /// </summary>
+    public const string RotuloCadastrarParceiro = "Cadastrar parceiro(a)";
+    public static string RotuloCadastrarComNome(string termo) => NomeDigitado(termo) is { } nome ? $"Cadastrar {nome}" : RotuloCadastrarParceiro;
+    private static string? NomeDigitado(string termo) => termo.Any(char.IsLetter) ? termo.Trim() : null;
 
     private readonly string _idRotulo = "casal-" + Guid.NewGuid().ToString("N")[..8];
     private string? _recusa;
@@ -135,8 +141,7 @@
     private async Task CadastrarParceiroAsync(string termo)
     {
         _recusa = null;
-        var nome = termo.Any(char.IsLetter) ? termo : null;
-        if (await Formularios.CadastrarAsync(nome: nome) is not { } novo)
+        if (await Formularios.CadastrarAsync(nome: NomeDigitado(termo), sexoEmBranco: true) is not { } novo)
         {
             if (!Formularios.Disponivel) _recusa = FormulariosDoPaciente.Indisponivel;
             return;

@@ -18,7 +18,11 @@ public sealed class DadosDoCadastro
     public string? Email { get; set; }
     public string? Endereco { get; set; }
     public DateOnly? DataNascimento { get; set; }
-    public Sexo Sexo { get; set; } = Sexo.Feminino;
+    /// <summary>
+    /// Feminino de partida (a maioria das fichas da clínica). Nulo = a pessoa tem de escolher: é como abre o cadastro do
+    /// PARCEIRO do casal (dez/2026, QA do Design), em que o "Feminino" de partida sairia errado sem ninguém perceber.
+    /// </summary>
+    public Sexo? Sexo { get; set; } = Clinica.Domain.Sexo.Feminino;
 
     /// <summary>
     /// Nasce NULO no cadastro novo: "convênio ou particular?" é respondido por quem está com o
@@ -69,6 +73,7 @@ public static class CadastroPacienteNaTela
     public const string CameraSemImagem = "A câmera não devolveu a imagem. Tente capturar de novo.";
     public const string AguardeCarregamento = "Aguarde o carregamento do cadastro. Se houve falha, feche e abra novamente.";
     public const string SemPermissao = "Seu acesso não permite editar o cadastro de pacientes.";
+    public const string EscolhaOSexo = "Escolha o sexo do paciente.";
 
     public static IReadOnlyList<Sexo> Sexos { get; } = [Sexo.Feminino, Sexo.Masculino];
 
@@ -149,13 +154,17 @@ public static class CadastroPacienteNaTela
 
     /// <summary>
     /// As recusas do Salvar, na MESMA ordem do formulário WPF: nome, convênio, CPF e endereço
-    /// juntos (os dois campos sinalizados de uma vez), e por último o e-mail.
+    /// juntos (os dois campos sinalizados de uma vez), e por último o e-mail. O sexo só recusa
+    /// quando o formulário o abriu em branco (o parceiro do casal), logo depois do nome.
     /// </summary>
     public static ConferenciaDoCadastro Conferir(DadosDoCadastro d)
     {
         ArgumentNullException.ThrowIfNull(d);
         if (string.IsNullOrWhiteSpace(d.Nome))
             return new("Informe o nome do paciente.");
+
+        if (d.Sexo is null)
+            return new(EscolhaOSexo);
 
         // A frase diz as duas saídas, porque "escolha o convênio" não responde a quem não tem
         // convênio nenhum.
@@ -191,7 +200,7 @@ public static class CadastroPacienteNaTela
         paciente.Email = EnderecoDeEmail.Normalizar(d.Email);
         paciente.Endereco = Limpar(d.Endereco);
         paciente.DataNascimento = d.DataNascimento;
-        paciente.Sexo = d.Sexo;
+        paciente.Sexo = d.Sexo ?? throw new InvalidOperationException(EscolhaOSexo);
         paciente.Convenio = d.Convenio.Familia;
         paciente.ConvenioCodigo = d.Convenio.Codigo;
         paciente.Carteirinha = Limpar(d.Carteirinha);

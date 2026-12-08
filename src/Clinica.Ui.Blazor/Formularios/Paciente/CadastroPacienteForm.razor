@@ -63,8 +63,12 @@
                         <Campo Rotulo="Data de nascimento">
                             <input class="campo" type="date" @bind="_dados.DataNascimento" />
                         </Campo>
-                        <Campo Rotulo="Sexo">
-                            <select class="campo" value="@_dados.Sexo" @onchange="TrocarSexo">
+                        <Campo Rotulo="Sexo" Obrigatorio="SexoEmBranco">
+                            <select class="campo" aria-label="Sexo" value="@(_dados.Sexo?.ToString() ?? string.Empty)" @onchange="TrocarSexo">
+                                @if (_dados.Sexo is null)
+                                {
+                                    <option value="" selected>— escolha —</option>
+                                }
                                 @foreach (var s in CadastroPacienteNaTela.Sexos)
                                 {
                                     <option value="@s">@RotulosEnum.De(s)</option>
@@ -179,6 +183,8 @@
     [Parameter] public string? TelefoneInicial { get; set; }
     /// <summary>Só no cadastro NOVO: o nome que já vem preenchido (o "Virar paciente" da reserva sem ficha).</summary>
     [Parameter] public string? NomeInicial { get; set; }
+    /// <summary>Só no cadastro NOVO: o sexo abre em branco e o Salvar pede a escolha (o parceiro do casal).</summary>
+    [Parameter] public bool SexoEmBranco { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
     /// <summary>Gravado: quem é (o Id nasce no Salvar do cadastro novo).</summary>
     [Parameter] public EventCallback<PacienteCadastrado> AoConcluir { get; set; }
@@ -212,6 +218,7 @@
                 _dados = CadastroPacienteNaTela.Novo(_modalidades);
                 if (!string.IsNullOrWhiteSpace(TelefoneInicial)) _dados.Telefone = TelefoneInicial.Trim();
                 if (!string.IsNullOrWhiteSpace(NomeInicial)) _dados.Nome = NomeInicial.Trim();
+                if (SexoEmBranco) _dados.Sexo = null;
                 _carregado = true;
                 return;
             }
