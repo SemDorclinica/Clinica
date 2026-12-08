@@ -126,6 +126,30 @@ if sql(DB, 'SELECT to_regclass(\'"CodigosRecuperacaoPortal"\') IS NOT NULL') == 
     commands.append(f'GRANT USAGE, SELECT ON SEQUENCE "CodigosRecuperacaoPortal_Id_seq" TO "{ROLE}";')
 if sql(DB, 'SELECT to_regclass(\'"CertificadosA1"\') IS NOT NULL') == 't':
     commands.append(f'GRANT SELECT, INSERT, UPDATE, DELETE ON "CertificadosA1" TO "{ROLE}";')
+# Paridade com o que o atualizar-posto.py concede ao longo das publicações (dez/2026). Várias dessas
+# concessões só rodam quando a migration DELAS está pendente; num banco novo, migrado de uma vez pela
+# semente, nenhuma roda, e a conferência abaixo parava em "permission denied for table Acompanhamentos".
+# A lista é a diferença medida entre a homologação antiga (clinica_posto_hml_20260916, mantida pelo
+# atualizador) e a recém-criada. Tabela ausente é pulada; a sequência vem do próprio banco.
+paridade = {'Acompanhamentos':'SELECT, INSERT','ContatosAcompanhamento':'SELECT, INSERT','MotivosAcompanhamento':'SELECT',
+            'Anamneses':'INSERT, UPDATE','VersoesAnamnese':'SELECT, INSERT','AnexosPaciente':'INSERT','ArquivosAnexoPaciente':'INSERT',
+            'MedidasClinicas':'INSERT, UPDATE','ResultadosExame':'INSERT','EvolucoesEnfermagem':'INSERT','ProblemasPaciente':'UPDATE',
+            'ItensDocumento':'UPDATE','ModelosDocumento':'INSERT, UPDATE','ItensModelo':'INSERT, UPDATE, DELETE',
+            'ModelosEvolucao':'INSERT, UPDATE','ModelosEvolucaoEnfermagem':'SELECT, INSERT, UPDATE',
+            'EdicoesEnfermagemTablet':'SELECT, INSERT, UPDATE, DELETE','OperacoesAssinaturaTablet':'SELECT, INSERT, UPDATE',
+            'SolicitacoesEnfermagem':'SELECT, INSERT, UPDATE','EventosSolicitacaoEnfermagem':'SELECT, INSERT',
+            'ConferenciaConsumoProcedimento':'SELECT, INSERT, UPDATE','ItensEstoque':'SELECT','MovimentosEstoque':'SELECT, INSERT'}
+for tabela, privilegios in paridade.items():
+    if sql(DB, f'SELECT to_regclass(\'"{tabela}"\') IS NOT NULL') != 't':
+        continue
+    commands.append(f'GRANT {privilegios} ON "{tabela}" TO "{ROLE}";')
+    if 'INSERT' in privilegios:
+        sequence = sql(DB, f"SELECT COALESCE(pg_get_serial_sequence('\"{tabela}\"',attname),'') FROM pg_attribute "
+                           f"WHERE attrelid='\"{tabela}\"'::regclass AND attname='Id' AND NOT attisdropped")
+        if sequence:
+            commands.append(f'GRANT USAGE, SELECT ON SEQUENCE {sequence} TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("Endereco") ON "Pacientes" TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("SenhaHash","SenhaSalt","DeveTrocarSenha") ON "Usuarios" TO "{ROLE}";')
 sql(DB,'\n'.join(commands))
 for table in inserir:
     sequence = sql(DB,f"SELECT pg_get_serial_sequence('\"{table}\"','Id');") if table not in ('EtapasFechamentoSessao','ViasAssinadasPaciente') else ''
