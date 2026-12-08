@@ -269,6 +269,37 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tres_F5_no_minuto_nao_deixam_a_gestao_em_branco()
+    {
+        // Homologação (dez/2026): cada F5 pede ~100 arquivos; no balde de 300/min, o 3º F5 voltava 429
+        // e a tela ficava em branco — e a clínica inteira sai pelo mesmo endereço do roteador.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        for (var i = 0; i < LimiteDaGestao.PorMinuto + 30; i++)
+        {
+            var arquivo = await cliente.SendAsync(Pedido($"/gestao/clinica.css?v={i}", s, accept: "text/css"));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, arquivo.StatusCode);
+        }
+        var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("GET", "/clinica.css", true)]
+    [InlineData("HEAD", "/_framework/blazor.web.js", true)]
+    [InlineData("GET", "/", false)]
+    [InlineData("GET", "/financeiro/caixa", false)]
+    [InlineData("GET", "/_blazor/initializers", false)]
+    [InlineData("POST", "/clinica.css", false)]
+    public void So_arquivo_estatico_fica_fora_do_limite(string metodo, string caminho, bool fora)
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Method = metodo;
+        ctx.Request.Path = caminho;
+        Assert.Equal(fora, LimiteDaGestao.ArquivoEstatico(ctx));
+    }
+
+    [Fact]
     public async Task Caminho_fora_de_gestao_nao_e_deste_processo()
     {
         var s = await Sessao(PerfilAcesso.Gerente);
