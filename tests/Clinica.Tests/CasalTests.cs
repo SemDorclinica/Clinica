@@ -108,6 +108,27 @@ public class CasalTests : IDisposable
     // ==================== marcar ====================
 
     [Fact]
+    public async Task Postgres_casal_com_agenda_protegida_e_marcado_e_um_terceiro_no_intervalo_continua_recusado()
+    {
+        // A médica destes testes tem AgendaProtegida ligada: no Postgres o gatilho CK_Agenda_Protegida recusava o
+        // segundo horário do casal (bateria da Jade no Postgres, 08/12). O par do mesmo casal não conflita entre si.
+        var r = await CasalAsync();
+        Horarios().Count(h => h.CasalId == r.Titular.CasalId && h.Status == StatusAgendamento.Agendado).Should().Be(2);
+        if (!BancoDosTestes.NoPostgres) return; // o gatilho só existe no Postgres (migration real)
+
+        // Gravado direto, sem passar pela conferência do serviço: quem recusa é o banco.
+        foreach (var casal in new string?[] { null, "outro-casal-ficticio" })
+        {
+            var terceiro = await PacienteAsync($"Pessoa Terceira {casal ?? "sozinha"}", Sexo.Feminino);
+            _db.Add(new Agendamento { PacienteId = terceiro, ProfissionalId = _medica, DataHora = Hora, DuracaoMinutos = 40,
+                Status = StatusAgendamento.Agendado, CasalId = casal, CasalTitular = casal is null ? null : true });
+            var gravar = () => _repo.SalvarAsync();
+            await gravar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já tem atendimento*");
+        }
+        Horarios().Count(h => h.Status == StatusAgendamento.Agendado).Should().Be(2);
+    }
+
+    [Fact]
     public async Task Marcar_em_casal_grava_dois_horarios_no_mesmo_casal_e_o_par_nao_conflita_com_ele_mesmo()
     {
         var r = await CasalAsync();
