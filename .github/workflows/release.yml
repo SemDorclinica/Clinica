@@ -37,6 +37,15 @@ name: Release (instalador + auto-update)
 #      a PONTE para as máquinas que ainda rodam a versão que lê daqui. Desligar só depois de todas
 #      atualizarem, e só então tornar o Clinica privado.
 #   Sem o secret, publica só pela ponte e avisa (a release não para enquanto o dono cria o repositório).
+#
+# APROVAÇÃO E ENSAIO DA MIGRATION (dez/2026, proposta do Arquiteto — passo 8):
+#   · o job `release` usa o ambiente `producao`: o GitHub espera o dono aprovar antes de compilar
+#     (a tag sozinha não publica mais). O ambiente precisa aceitar as TAGS dos apps, além da main.
+#   · o job `ensaio` vem antes: se a versão traz migration desde a última tag DESTE app, a migration
+#     mais nova do commit tem de já ter rodado no banco de homologação — o último artefato
+#     `aprovado-hml` do deploy-portal (merge na main → migrar-hml → aceite) tem de ter migration igual
+#     ou mais nova. Sem isso, recusa e diz o que fazer. Sem migration, o ensaio não se aplica.
+#   Desfazer: reverter o PR do passo 8.
 
 on:
   workflow_dispatch:
@@ -66,8 +75,70 @@ permissions:
   contents: write
 
 jobs:
+  ensaio:
+    name: Ensaio da migration na homologação
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - name: A migration desta versão já rodou na homologação?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENTO: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          APP: ${{ github.event.inputs.app }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENTO" = "push" ]; then
+            case "$REF" in
+              v*) prefixo=v ;; recepcao-v*) prefixo=recepcao-v ;; financeiro-v*) prefixo=financeiro-v ;;
+              gerente-v*) prefixo=gerente-v ;; clinico-v*) prefixo=clinico-v ;;
+              *) echo "Tag '$REF' não corresponde a nenhum app." >&2; exit 1 ;;
+            esac
+            tag="$REF"
+          else
+            case "$APP" in
+              faturamento) prefixo=v ;; recepcao|financeiro|gerente|clinico) prefixo="$APP-v" ;;
+              *) echo "App desconhecido: '$APP'." >&2; exit 1 ;;
+            esac
+            tag=""
+          fi
+          # A mesma conta do passo "Notas da versão": migration mudada desde a última tag DESTE app.
+          anterior=$(git tag --list "${prefixo}*" --sort=-v:refname | grep -E "^${prefixo}[0-9]+\.[0-9]+\.[0-9]+$" | grep -vxF "$tag" | head -1 || true)
+          if [ -n "$anterior" ] && [ -z "$(git diff --name-only "$anterior" HEAD -- src/Clinica.Infrastructure/Migrations)" ]; then
+            echo "Sem migration desde $anterior: o ensaio não se aplica." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          versao=$(find src/Clinica.Infrastructure/Migrations -maxdepth 1 -name '[0-9]*_*.cs' ! -name '*.Designer.cs' -printf '%f\n' | sed 's/\.cs$//' | sort | tail -1)
+          [[ "$versao" =~ ^[0-9]{14}_ ]] || { echo "migration mais nova não encontrada" >&2; exit 1; }
+          achado=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=aprovado-hml&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last // empty | .workflow_run.id')
+          if [ -z "$achado" ]; then
+            echo "::error title=Migration sem ensaio::Esta versão traz migration (mais nova: $versao) e não há aceite da homologação nos últimos 30 dias. Rode \"Deploy do portal, da gestão e do site (VPS)\" com alvo \"homologacao\" e, verde, publique de novo."
+            exit 1
+          fi
+          gh run download "$achado" --repo "$GITHUB_REPOSITORY" --name aprovado-hml --dir "$RUNNER_TEMP/aprovado"
+          ensaiada=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["migration"])' "$RUNNER_TEMP/aprovado/aprovado.json")
+          [[ "$ensaiada" =~ ^[0-9]{14}_ ]] || { echo "aprovado-hml sem migration" >&2; exit 1; }
+          {
+            echo "### Ensaio da migration"
+            echo "- Desta versão (mais nova): \`$versao\`"
+            echo "- Ensaiada na homologação (run [$achado]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$achado)): \`$ensaiada\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${versao:0:14}" > "${ensaiada:0:14}" ]]; then
+            echo "::error title=Migration sem ensaio::A migration $versao ainda não rodou na homologação (a última ensaiada é $ensaiada). Junte na main, espere a homologação ficar verde e publique de novo."
+            exit 1
+          fi
+          echo "OK — a migration $versao já rodou na homologação."
+
   release:
+    needs: ensaio
     runs-on: windows-latest
+    # O dono aprova cada release (o app instalado baixa e reinicia na clínica).
+    environment: producao
     env:
       REPO_ATUALIZACOES: lucaszaous-creator/clinica-atualizacoes
       DOMINIO_ATUALIZACOES: https://atualizacoes.clinicasemdormacae.com.br

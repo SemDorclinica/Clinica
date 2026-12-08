@@ -109,6 +109,22 @@ Sem o passo 1, o job pula a gestão com um aviso e a homologação do portal seg
 **Voltar atrás:** `systemctl disable --now clinica-gestao-hml`, apagar a rota `/gestao` da homologação
 no painel e reverter este PR (o job volta a não publicar a gestão na homologação).
 
+## Release dos apps: aprovação e ensaio da migration (passo 8)
+
+A release (`.github/workflows/release.yml`) ganhou dois portões antes de compilar:
+
+1. **`ensaio`**: se a versão traz migration desde a última tag **daquele app**, a migration mais nova
+   do commit tem de ter rodado no banco de homologação — o último artefato `aprovado-hml` da `main`
+   tem de ter migration igual ou mais nova. Sem migration, o ensaio não se aplica. Recusa com
+   "Migration sem ensaio" e diz o que fazer (juntar na `main`, esperar a homologação verde, publicar de novo).
+2. **ambiente `producao`** no job `release`: o dono aprova cada release. A tag sozinha não publica mais.
+
+⚠️ O ambiente `producao` precisa aceitar a `main` **e** as tags dos apps (`v*`, `recepcao-v*`,
+`financeiro-v*`, `gerente-v*`, `clinico-v*`) em *Deployment branches and tags*; só com a `main`, o
+GitHub recusa a release disparada por tag.
+
+**Voltar atrás:** reverter o PR do passo 8.
+
 ## UX · DX · CX
 
 - 🧑‍💻 **UX:** quem testa na homologação entra com um usuário de teste, e não com o da produção.
