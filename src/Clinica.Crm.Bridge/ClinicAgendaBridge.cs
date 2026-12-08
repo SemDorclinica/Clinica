@@ -22,7 +22,13 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
     static DateTime Now()=>TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,Zone).DateTime;
     // A regra do número mora no Domain (FichaPeloTelefone), a mesma dos apps.
     public static string Phone(string? phone)=>FichaPeloTelefone.Normalizar(phone);
-    public static string Revision(Agendamento a)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new{a.Id,a.PacienteId,a.DataHora,a.Status,a.ProfissionalId,a.SalaId,a.DuracaoMinutos,a.Encaixe,a.Observacoes,a.ModalidadePrevista,a.ModalidadeCodigo,a.EspecialidadeConsulta,a.EspecialidadeConsultaCodigo,a.ChegadaEm,a.InicioAtendimentoEm,a.AtendimentoId,Phone=Phone(a.Paciente?.Telefone)}))));
+    // O CASAL (dez/2026, fatia 3): formar, desfazer ou trocar a titular muda a revisão. Fora de casal o JSON é o de
+    // sempre — a revisão dos horários comuns não muda com a publicação, e nenhum lembrete em voo é recusado.
+    public static string Revision(Agendamento a)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(a.CasalId is null
+        ?JsonSerializer.Serialize(new{a.Id,a.PacienteId,a.DataHora,a.Status,a.ProfissionalId,a.SalaId,a.DuracaoMinutos,a.Encaixe,a.Observacoes,a.ModalidadePrevista,a.ModalidadeCodigo,a.EspecialidadeConsulta,a.EspecialidadeConsultaCodigo,a.ChegadaEm,a.InicioAtendimentoEm,a.AtendimentoId,Phone=Phone(a.Paciente?.Telefone)})
+        :JsonSerializer.Serialize(new{a.Id,a.PacienteId,a.DataHora,a.Status,a.ProfissionalId,a.SalaId,a.DuracaoMinutos,a.Encaixe,a.Observacoes,a.ModalidadePrevista,a.ModalidadeCodigo,a.EspecialidadeConsulta,a.EspecialidadeConsultaCodigo,a.ChegadaEm,a.InicioAtendimentoEm,a.AtendimentoId,Phone=Phone(a.Paciente?.Telefone),a.CasalId,a.CasalTitular}))));
+    /// <summary>"holder" (a titular, quem recebe o lembrete do casal) ou "partner".</summary>
+    public static string? CoupleRole(Agendamento a)=>a.CasalId is null?null:a.CasalTitular==true?"holder":"partner";
     public async Task<ClinicSnapshot> Snapshot(CancellationToken ct)
     {
         var now=Now();var until=now.AddDays(32);
@@ -41,7 +47,12 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
             // A resposta do paciente pela MESMA regra do balcão (RodadaDeConfirmacao.Classificar):
             // o CRM avisa a recepção de quem confirmou e de quem não vem.
             var answer=AnswerOf(contact);
-            return new ClinicAppointment(a.Id,a.PacienteId,a.Paciente?.Nome??"Paciente",Phone(a.Paciente?.Telefone),new DateTimeOffset(DateTime.SpecifyKind(a.DataHora,DateTimeKind.Unspecified),Zone.GetUtcOffset(a.DataHora)),code,catalog.FirstOrDefault(s=>s.Code==code)?.Name??code,a.Profissional?.Nome??"",a.Status==StatusAgendamento.Agendado?"scheduled":a.Status.ToString(),Revision(a),confirmation,answer,At(contact?.RespondidoEm),At(contact?.EnviadoEm),At(a.CriadoEm));
+            // O CASAL (fatia 3): o CRM manda UM lembrete por casal — à titular ("holder"), com os dois nomes.
+            var titular=a.CasalId is null?null:appointments.FirstOrDefault(o=>o.CasalId==a.CasalId&&o.CasalTitular==true);
+            var parceiro=a.CasalId is null?null:appointments.FirstOrDefault(o=>o.CasalId==a.CasalId&&o.Id!=(titular?.Id??a.Id));
+            var names=a.CasalId is null?null:Clinica.Application.Modelos.CasalNaAgenda.Rotulo((titular??a).Paciente?.Nome,parceiro?.Paciente?.Nome);
+            return new ClinicAppointment(a.Id,a.PacienteId,a.Paciente?.Nome??"Paciente",Phone(a.Paciente?.Telefone),new DateTimeOffset(DateTime.SpecifyKind(a.DataHora,DateTimeKind.Unspecified),Zone.GetUtcOffset(a.DataHora)),code,catalog.FirstOrDefault(s=>s.Code==code)?.Name??code,a.Profissional?.Nome??"",a.Status==StatusAgendamento.Agendado?"scheduled":a.Status.ToString(),Revision(a),confirmation,answer,At(contact?.RespondidoEm),At(contact?.EnviadoEm),At(a.CriadoEm),
+                a.CasalId,CoupleRole(a),names);
         }).ToArray(),reservas.Select(r=>ReservationOf(r,catalog)).ToArray());
     }
     /// <summary>
@@ -81,24 +92,29 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
         var ap=await db.Agendamentos.Include(a=>a.Paciente).SingleOrDefaultAsync(a=>a.Id==input.AppointmentId,ct)??throw new InvalidOperationException("Horário não encontrado.");
         if(ap.Status!=StatusAgendamento.Agendado||ap.DataHora<=Now()||ap.ChegadaEm is not null||ap.InicioAtendimentoEm is not null||ap.AtendimentoId is not null||Revision(ap)!=input.Revision||Phone(ap.Paciente?.Telefone)!=input.Phone)
             throw new InvalidOperationException("Horário ou contato alterado.");
-        var contact=await db.Contatos.SingleOrDefaultAsync(c=>c.Tipo==TipoContato.ConfirmacaoSessao&&c.AgendamentoId==ap.Id,ct);
-        if(contact is null){contact=new(){PacienteId=ap.PacienteId,AgendamentoId=ap.Id,Tipo=TipoContato.ConfirmacaoSessao,Origem=ContatoCampanha.OrigemDeAgendamento(ap.Id),Referencia=DateOnly.FromDateTime(ap.DataHora)};db.Contatos.Add(contact);}
+        var contact=await ContactOf(ap,ct);
+        // O CASAL (dez/2026, fatia 3): a resposta de qualquer um vale para os dois horários ainda marcados.
+        var pair=new List<ContatoCampanha>();
+        if(ap.CasalId is not null)
+            foreach(var outro in await db.Agendamentos.Where(a=>a.CasalId==ap.CasalId&&a.Id!=ap.Id&&a.Status==StatusAgendamento.Agendado).ToListAsync(ct))
+                pair.Add(await ContactOf(outro,ct));
         if(input.Decision=="notified")
         {
-            if(contact.Status==StatusContato.Pendente)contact.Status=StatusContato.Enviado;
             // O remetente é a marca do lembrete AUTOMÁTICO: é por ela que o silêncio vira "sem resposta" no sino (AvisosDeConfirmacao).
-            contact.EnviadoEm??=Now();contact.EnviadoPor=RodadaDeConfirmacao.LembreteAutomatico;contact.Canal=CanalContato.WhatsApp;
+            foreach(var c in pair.Prepend(contact)){if(c.Status==StatusContato.Pendente)c.Status=StatusContato.Enviado;
+                c.EnviadoEm??=Now();c.EnviadoPor=RodadaDeConfirmacao.LembreteAutomatico;c.Canal=CanalContato.WhatsApp;}
             db.Auditoria.Add(new(){Acao="CrmLembrete",Operador=RodadaDeConfirmacao.LembreteAutomatico,PacienteId=ap.PacienteId,Detalhe=marker,DataHora=Now()});
             await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return Result(input.Decision,false);
         }
-        contact.Status=StatusContato.Respondido;contact.RespondidoEm=Now();contact.EnviadoEm??=Now();contact.Canal=CanalContato.WhatsApp;
         // O comentário é o que o classificador da clínica lê (RodadaDeConfirmacao.Classificar):
         // texto livre num "não vou" seria lido como "Confirmou" na agenda do balcão.
-        var cancel=input.Decision=="cancel"&&options?.CancelEnabled==true;
+        // No CASAL o cancelamento NUNCA é automático (decidido em 07/12): a recepção escolhe "só um" ou "os dois".
+        var cancel=input.Decision=="cancel"&&options?.CancelEnabled==true&&ap.CasalId is null;
         // "Cancelar" sem o cancelamento automático vira PEDIDO: a recepção aceita na própria agenda.
-        contact.Comentario=input.Decision switch{"confirm"=>Clinica.Application.Modelos.RodadaDeConfirmacao.RespostaConfirmouPeloWhatsApp,
+        var comentario=input.Decision switch{"confirm"=>Clinica.Application.Modelos.RodadaDeConfirmacao.RespostaConfirmouPeloWhatsApp,
             "cancel" when !cancel=>Clinica.Application.Modelos.RodadaDeConfirmacao.RespostaCancelar,
             _=>Clinica.Application.Modelos.RodadaDeConfirmacao.RespostaRemarcar};
+        foreach(var c in pair.Prepend(contact)){c.Status=StatusContato.Respondido;c.RespondidoEm=Now();c.EnviadoEm??=Now();c.Canal=CanalContato.WhatsApp;c.Comentario=comentario;}
         db.Auditoria.Add(new(){Acao=input.Decision=="confirm"?"CrmConfirmacao":input.Decision=="cancel"?"CrmCancelamento":"CrmPedidoRemarcar",Operador="CRM · resposta do paciente",PacienteId=ap.PacienteId,Detalhe=marker,DataHora=Now()});
         // Reuse the clinic's cancellation logic: this also handles related billing guides.
         // Confirmation deliberately does not call ConfirmarPresencaAsync.
@@ -108,6 +124,13 @@ public sealed class ClinicAgendaBridge(ClinicaDbContext db,AgendaService agenda,
         // paciente escolhe pelo WhatsApp. Na mesma transação — o pedido existe se, e só se, a resposta foi gravada.
         if(input.Decision=="reschedule")await RemarcacaoPeloPacienteService.RegistrarPedidoAsync(db,ap,input.Phone,Now(),ct,input.Note);
         await tx.CommitAsync(ct);return Result(input.Decision,cancel);
+    }
+    /// <summary>O contato de confirmação do horário: o que existe ou um novo (sem salvar), com a origem AGD:{id}.</summary>
+    async Task<ContatoCampanha> ContactOf(Agendamento ap,CancellationToken ct)
+    {
+        var contact=await db.Contatos.SingleOrDefaultAsync(c=>c.Tipo==TipoContato.ConfirmacaoSessao&&c.AgendamentoId==ap.Id,ct);
+        if(contact is null){contact=new(){PacienteId=ap.PacienteId,AgendamentoId=ap.Id,Tipo=TipoContato.ConfirmacaoSessao,Origem=ContatoCampanha.OrigemDeAgendamento(ap.Id),Referencia=DateOnly.FromDateTime(ap.DataHora)};db.Contatos.Add(contact);}
+        return contact;
     }
     public const string AcaoDaReserva="CrmLembreteReserva";
     /// <summary>

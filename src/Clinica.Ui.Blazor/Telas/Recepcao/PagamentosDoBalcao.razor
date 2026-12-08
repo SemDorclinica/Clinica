@@ -11,6 +11,7 @@
   (era o ReceberPagamentoViewModel do shell, que saiu em out/2026).
 *@
 @namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina rec-pagamentos @(Carregando && _itens.Count > 0 ? "carregando" : null)">
@@ -79,7 +80,7 @@
                                 <th class="nao-quebra" style="width:110px">Vencimento</th>
                                 <th class="direita" style="width:120px">Valor</th>
                                 <th style="width:240px">Situação</th>
-                                <th class="direita" style="width:130px"><span class="rec-pag-oculto">Ações</span></th>
+                                <th class="direita" style="width:@(_deCasal.Count > 0 ? "180px" : "130px")"><span class="rec-pag-oculto">Ações</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -87,8 +88,16 @@
                             {
                                 var vencido = PagamentosNaTela.Vencido(l, Hoje);
                                 <tr @key="l.Id" class="@(l.Status == StatusLancamento.Cancelado ? "apagada" : null)">
-                                    <td><span class="principal">@l.Descricao</span>
-                                        <span class="secundario">Lançada em @Formato.Data(l.Data)</span></td>
+                                    @if (_deCasal.TryGetValue(l.Id, out var nomesDoCasal))
+                                    {
+                                        <td><span class="principal">@CasalNaTela.CobrancaDoCasal(nomesDoCasal)</span>
+                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(l.Data)</span></td>
+                                    }
+                                    else
+                                    {
+                                        <td><span class="principal">@l.Descricao</span>
+                                            <span class="secundario">Lançada em @Formato.Data(l.Data)</span></td>
+                                    }
                                     <td class="nao-quebra numero">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Valor)</td>
                                     <td>
@@ -98,7 +107,7 @@
                                         else { <Selo Tom="neutro">Cancelado</Selo> }
                                         <span class="secundario">@PagamentosNaTela.Situacao(l, Hoje)</span>
                                     </td>
-                                    <td class="direita">
+                                    <td class="direita"><div class="rec-pag-acoes">
                                         @if (PagamentosNaTela.EmAberto(l))
                                         {
                                             <button type="button" class="botao mini primario" disabled="@(!PodeReceber)"
@@ -110,8 +119,14 @@
                                             <button type="button" class="botao mini" disabled="@(!PodeReceber)"
                                                     title="@(PodeReceber ? "Emitir o recibo deste pagamento" : SemAcesso)"
                                                     @onclick="() => ReciboAsync(l)"><Icone Nome="recibo" />Recibo</button>
+                                            @if (_deCasal.ContainsKey(l.Id))
+                                            {
+                                                <button type="button" class="botao mini" disabled="@(!PodeReceber)"
+                                                        title="@(PodeReceber ? CasalNaTela.DicaReciboDeCadaUm : SemAcesso)"
+                                                        @onclick="() => RecibosDeCadaUmAsync(l)"><Icone Nome="recibo" />@CasalNaTela.RotuloReciboDeCadaUm</button>
+                                            }
                                         }
-                                    </td>
+                                    </div></td>
                                 </tr>
                             }
                         </tbody>
@@ -138,6 +153,7 @@
     private string? _erro;
     private int _geracao;
     private LancamentoFinanceiro? _recebendo;
+    private IReadOnlyDictionary<int, string> _deCasal = new Dictionary<int, string>();
 
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private static bool PodeReceber => Pode(Permissao.VenderPacote);
@@ -174,8 +190,12 @@
         {
             using var escopo = Escopo();
             var itens = await escopo.ServiceProvider.GetRequiredService<PagamentosRecepcaoService>().DoPacienteAsync(paciente.Id);
+            // O CASAL (dez/2026, fatia 2): as entradas de casal ganham o "Recibo de cada um".
+            var deCasal = await escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>()
+                .EntradasDeCasalAsync(itens.Where(PagamentosNaTela.Recebido));
             if (geracao != _geracao || Descartada) return;
             _itens = itens.ToList();
+            _deCasal = deCasal;
             _lido = true;
         }
         catch (Exception ex)
@@ -226,6 +246,32 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — Recepção: recibo não pôde ser emitido", ex);
             Notificacoes.Erro($"Não foi possível emitir o recibo: {ex.Message}");
+        }
+    }
+
+    /// <summary>"Recibo de cada um" (casal, §3.9): dois recibos ligados à mesma entrada, cada um com a parte de uma pessoa.</summary>
+    private async Task RecibosDeCadaUmAsync(LancamentoFinanceiro l)
+    {
+        if (!PagamentosNaTela.Recebido(l)) return;
+        if (!Exigir(Permissao.VenderPacote, "emitir recibo do paciente")) return;
+        try
+        {
+            using var escopo = Escopo();
+            var documentos = await escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>()
+                .EmitirRecibosDeCadaUmAsync(l.Id, Operador);
+            var prestador = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
+            foreach (var documento in documentos)
+            {
+                var pdf = await escopo.ServiceProvider.GetRequiredService<DocumentosFinanceirosPdfService>().GerarAsync(documento.Id, prestador);
+                var erro = await Host.SalvarEAbrirAsync(pdf, $"Recibo-{documento.Numero.Replace('/', '-')}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+                if (erro is not null) { Notificacoes.Erro($"{erro} O recibo {documento.Numero} está emitido."); return; }
+            }
+            Notificacoes.Sucesso(CasalNaTela.FeitoRecibosDeCadaUm(documentos.Select(d => d.Numero)));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — Recepção: recibos de cada um não puderam ser emitidos", ex);
+            Notificacoes.Erro($"Não foi possível emitir os recibos: {ex.Message}");
         }
     }
 }

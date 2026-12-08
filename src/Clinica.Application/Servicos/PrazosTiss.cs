@@ -139,6 +139,18 @@ public static class PrazosTiss
         return n;
     }
 
+    /// <summary>O mesmo horário, <paramref name="dias"/> dias úteis depois (segunda a sexta, menos os feriados nacionais).</summary>
+    public static DateTime SomarDiasUteis(DateTime inicio, int dias)
+    {
+        var d = inicio;
+        for (var n = 0; n < dias;)
+        {
+            d = d.AddDays(1);
+            if (EhDiaUtil(DateOnly.FromDateTime(d))) n++;
+        }
+        return d;
+    }
+
     private static bool EhDiaUtil(DateOnly d)
         => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && !Domain.Regras.FeriadosNacionais.Eh(d);
 }

@@ -11,19 +11,19 @@
 @namespace Clinica.Ui.Blazor.Componentes
 @using Clinica.Application.Modelos
 
-<div class="infertilidade">
-    <label class="infertilidade-guia">
-        <span>@InfertilidadeNaTela.Rotulo · @InfertilidadeNaTela.RotuloDaGuia.ToLowerInvariant()</span>
+@* O rótulo ACIMA e o seletor na largura de uma coluna da grade de campos, como "Profissional" (QA do Design, dez/2026):
+   ao lado do seletor, o rótulo quebrava em três linhas. *@
+<div class="campos infertilidade">
+    <Campo Rotulo="@InfertilidadeNaTela.Cabecalho(Particular)" Dica="@(Particular ? CasalNaTela.DicaDoParticular : InfertilidadeNaTela.Dica)">
         <select class="campo" value="@(Guia ?? string.Empty)" disabled="@Desabilitado"
                 @onchange="e => GuiaChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
-            <option value="">Escolha a guia</option>
+            <option value="">@(Particular ? "Escolha" : "Escolha a guia")</option>
             @foreach (var o in InfertilidadeNaTela.Opcoes)
             {
                 <option value="@o.Codigo">@o.Nome</option>
             }
         </select>
-    </label>
-    <span class="campo-dica">@InfertilidadeNaTela.Dica</span>
+    </Campo>
 </div>
 
 @code {
@@ -31,4 +31,9 @@
     [Parameter] public string? Guia { get; set; }
     [Parameter] public EventCallback<string?> GuiaChanged { get; set; }
     [Parameter] public bool Desabilitado { get; set; }
+    /// <summary>
+    /// A sessão é particular (dez/2026, desenho do casal v2.3): o seletor continua — é a classificação do relatório e
+    /// do repasse —, mas diz "classificar como" e que no particular não há guia de convênio.
+    /// </summary>
+    [Parameter] public bool Particular { get; set; }
 }

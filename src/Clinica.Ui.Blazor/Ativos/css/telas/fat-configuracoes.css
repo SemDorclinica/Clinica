@@ -8,6 +8,8 @@
 .fat-cfg-corpo{display:flex;flex-direction:column;gap:var(--space-4)}
 .fat-cfg-rodape{display:flex;justify-content:flex-start}
 .fat-cfg-ativo{width:16px;height:16px;accent-color:var(--acento);margin:0}
+/* "Escolha a guia": sem padrão escolhido, o texto não pesa como um valor (dez/2026, QA do Design) */
+.fat-cfg-sem-guia{color:var(--texto-secundario)}
 .fat-configuracoes table.lista td .campo{width:100%}
 .fat-conv-campos{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:var(--space-6)}
 .fat-conv-texto{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size);line-height:1.5}

@@ -19,12 +19,13 @@ public static class ReservasNaAgendaDoDia
 
     /// <summary>
     /// As reservas que aparecem com o filtro da tela: só as que ocupam a agenda; do profissional escolhido; e a busca
-    /// acha pelo nome. A situação, a resposta e a modalidade são filtros de PACIENTE (chegou, confirmou, BSV…): com um
-    /// deles ligado a reserva sai, como sai quem não corresponde.
+    /// acha pelo nome. A situação, a resposta, a modalidade e o "só os vencidos" são filtros de PACIENTE (chegou,
+    /// confirmou, BSV, guia vencida…): com um deles ligado a reserva sai, como sai quem não corresponde — reserva sem
+    /// ficha não tem guia nem consulta para vencer.
     /// </summary>
     public static IReadOnlyList<ReservaDeHorario> Visiveis(IEnumerable<ReservaDeHorario> reservas, FiltroAgendaDoDia f)
     {
-        if (f.Situacao != "todos" || !string.IsNullOrEmpty(f.Resposta)
+        if (f.Situacao != "todos" || !string.IsNullOrEmpty(f.Resposta) || f.SoVencidos
             || !string.IsNullOrEmpty(f.Modalidade) && f.Modalidade != AgendaDoDiaNaTela.TodasModalidades)
             return [];
         var busca = f.Busca?.Trim() ?? "";

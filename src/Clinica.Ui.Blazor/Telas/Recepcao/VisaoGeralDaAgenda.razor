@@ -119,6 +119,29 @@
     {
         var d = _dados;
         var k = _indicadores!;
+        @* VENCIDOS (dez/2026 — "a secretária não está enxergando"): a faixa neon acima dos números,
+           com o atalho para a lista do dia já recortada. Falhando a conferência, ela DIZ. *@
+        @if (_vencidos.NaoVerificado is { } naoConferiu)
+        {
+            <div class="faixa-vencidos nao-verificado rec-oc-vencidos" role="status" data-vencidos-nao-verificados>
+                <Icone Nome="info" /><span>@naoConferiu</span>
+            </div>
+        }
+        @if (AvisosDeVencido.FraseDoResumo(_vencidos, QuandoDosVencidos) is { } fraseVencidos)
+        {
+            <div class="faixa-vencidos rec-oc-vencidos" role="status" data-faixa-vencidos>
+                @if (_vencidos.HorariosVencidos > 0)
+                {
+                    <span class="selo tom-vencido"><i class="vencido-marca" aria-hidden="true">!</i>@_vencidos.HorariosVencidos vencido@(_vencidos.HorariosVencidos == 1 ? "" : "s") @QuandoDosVencidos</span>
+                }
+                else
+                {
+                    <span class="selo tom-breve"><Icone Nome="relogio" />@_vencidos.VencemEmBreve vence@(_vencidos.VencemEmBreve == 1 ? "" : "m") em breve</span>
+                }
+                <span>@fraseVencidos</span>
+                <button type="button" class="botao mini faixa-vencidos-acao" disabled="@Carregando" @onclick="VerVencidosAsync">Ver na Agenda do dia →</button>
+            </div>
+        }
         <section class="kpis" aria-label="Indicadores do período">
             <Kpi Rotulo="Atendimentos" Valor="@k.Atendimentos" Icone="calendario" Nota="@k.AtendimentosNota" />
             <Kpi Rotulo="Ocupação" Valor="@k.Ocupacao" Icone="percentual" Tom="@(k.OcupacaoFracao is null ? "neutro" : "")" Nota="@k.OcupacaoNota">
@@ -487,6 +510,12 @@
     private int? _profissional;
     private List<(int Id, string Nome)> _profissionais = [];
     private OcupacaoAgenda? _dados;
+
+    /// <summary>Os vencidos do dia (dez/2026): o dia escolhido no modo Dia; HOJE nos outros modos.</summary>
+    private VencidosDosHorarios _vencidos = VencidosDosHorarios.Nenhum;
+    private DateOnly _diaDosVencidos = DateOnly.FromDateTime(DateTime.Today);
+    private string QuandoDosVencidos => _diaDosVencidos == DateOnly.FromDateTime(DateTime.Today)
+        ? "hoje" : $"em {_diaDosVencidos.ToString("dd'/'MM", Formato.PtBr)}";
     private IReadOnlyList<LinhaHorarioOcupacao> _horarios = [];
     private IReadOnlyList<ColunaSemanaOcupacao> _semana = [];
     private IReadOnlyList<CartaoDiaOcupacao> _calendario = [];
@@ -604,10 +633,29 @@
                 ? (await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Modelos.IReservaDeHorarioService>().DoDiaAsync(inicio))
                     .Where(r => filtro is null || r.ProfissionalId == filtro).ToList()
                 : [];
+            // Os VENCIDOS do dia (dez/2026) — em sequência, no mesmo escopo. Falha aqui não derruba a
+            // visão geral: a faixa diz que não conferiu.
+            var hojeDosVencidos = DateOnly.FromDateTime(DateTime.Today);
+            var diaDosVencidos = _modo == ModoVisaoAgenda.Dia ? inicio : hojeDosVencidos;
+            VencidosDosHorarios vencidos;
+            try
+            {
+                var doDia = (await escopo.ServiceProvider.GetRequiredService<AgendaService>().DoDiaAsync(diaDosVencidos))
+                    .Where(a => filtro is null || a.ProfissionalId == filtro).ToList();
+                vencidos = await ActivatorUtilities.CreateInstance<LeituraDeVencidos>(escopo.ServiceProvider)
+                    .NosHorariosAsync(doDia, hojeDosVencidos);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — Visão geral: vencidos do dia não puderam ser conferidos", ex);
+                vencidos = VencidosDosHorarios.Nenhum with { GuiasVerificadas = false, ConsultasVerificadas = false };
+            }
             if (geracao != _geracao || Descartada || SessaoUsuario.Atual.UsuarioId != _usuario) return;
 
             // Monta tudo e só então publica — entre limpar e preencher não há espera.
             _dados = resultado;
+            _vencidos = vencidos;
+            _diaDosVencidos = diaDosVencidos;
             if (filtro is null) _profissionais = resultado.Profissionais.Select(p => (p.Id, p.Nome)).ToList();
             _horarios = _modo == ModoVisaoAgenda.Periodo ? VisaoGeralDaAgendaNaTela.HorariosDoPeriodo(resultado) : VisaoGeralDaAgendaNaTela.HorariosDoDia(resultado);
             _semana = _modo == ModoVisaoAgenda.Semana ? VisaoGeralDaAgendaNaTela.Semana(resultado, filtro is not null, DateOnly.FromDateTime(DateTime.Today)) : [];
@@ -630,6 +678,7 @@
             if (geracao == _geracao && !Descartada)
             {
                 _dados = null;
+                _vencidos = VencidosDosHorarios.Nenhum;
                 _horarios = []; _semana = []; _calendario = []; _equipe = [];
                 _matriz = null; _tempo = null; _indicadores = null; _calor = [];
                 _erro = ex is UnauthorizedAccessException ? ex.Message : "Não foi possível consultar a ocupação. Tente atualizar.";
@@ -799,6 +848,31 @@
         _dia = dia;
         _modo = ModoVisaoAgenda.Dia;
         return CarregarAsync();
+    }
+
+    /// <summary>
+    /// O atalho da faixa de vencidos (dez/2026): a Agenda do dia naquele dia, já recortada em "só
+    /// vencidos". Onde a aba não existe (a prévia), abre o dia AQUI — o clique nunca é mudo.
+    /// </summary>
+    private async Task VerVencidosAsync()
+    {
+        if (!PodeConsultar() || Carregando) return;
+        var pedido = Servicos.GetService<PedidoDaAgendaDoDia>();
+        pedido?.PedirSoVencidos();
+        try
+        {
+            if (await Agenda.AbrirDiaAsync(_diaDosVencidos, _profissional)) return;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — Visão geral: abrir os vencidos na agenda do dia", ex);
+        }
+        // Não navegou: o pedido de "só vencidos" não pode ficar pendurado para a próxima abertura.
+        pedido?.ConsumirSoVencidos();
+        if (Descartada) return;
+        _dia = _diaDosVencidos;
+        _modo = ModoVisaoAgenda.Dia;
+        await CarregarAsync();
     }
 
     /// <summary>

@@ -51,6 +51,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     public void Dispose()
     {
         CatalogoConvenios.Atualizar([]);
+        CatalogoEspecialidades.Atualizar([]); // o cache é estático: não vaza a marca para o próximo teste
         _db.Dispose();
         _conn.Dispose();
         GC.SuppressFinalize(this);
@@ -97,6 +98,12 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         InfertilidadeNaTela.DicaDoSelo("Psiquiatria").Should().Contain("controle interno");
         InfertilidadeNaTela.Selo(null).Should().BeNull();
         InfertilidadeNaTela.Selo(" ").Should().BeNull();
+        // No particular não há guia: o selo diz a classificação (QA do Design, dez/2026).
+        InfertilidadeNaTela.Selo("Ginecologia", particular: true).Should().Be("Classificado como Ginecologia");
+        InfertilidadeNaTela.DicaDoSelo("Ginecologia", particular: true).Should().Contain("não há guia");
+        // O cabeçalho do seletor: texto pronto, sem código vazando para a tela.
+        InfertilidadeNaTela.Cabecalho(true).Should().Be("Classificar como");
+        InfertilidadeNaTela.Cabecalho(false).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
     }
 
     [Fact]
@@ -128,6 +135,116 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         var depois = (await catalogo.ListarAsync()).Single(e => e.Codigo == "SuplementacaoGestante");
         depois.Ativo.Should().BeFalse();
         depois.Nome.Should().Be("Suplementação");
+    }
+
+    // ==================== o catálogo decide (dez/2026, fatia 5 do casal) ====================
+
+    [Fact]
+    public void Quem_pede_a_guia_e_a_marca_do_catalogo_e_os_codigos_fixos_so_valem_sem_catalogo()
+    {
+        CatalogoEspecialidades.Atualizar(
+        [
+            new EntradaEspecialidade("ESsono01", "Sono", true, PedeGuiaInterna: true),
+            new EntradaEspecialidade("Infertilidade", "Infertilidade", true, PedeGuiaInterna: false),
+            new EntradaEspecialidade("Ginecologia", "Ginecologia", true)
+        ]);
+
+        InfertilidadeNaTela.EhInfertilidade(true, "ESsono01").Should().BeTrue("tipo criado pela clínica e marcado na tela");
+        InfertilidadeNaTela.EhInfertilidade(true, "Infertilidade").Should().BeFalse("a clínica desmarcou: é obedecida");
+        InfertilidadeNaTela.EhInfertilidade(true, "Ginecologia").Should().BeFalse();
+        InfertilidadeNaTela.EhInfertilidade(true, "SuplementacaoGestante").Should().BeTrue("fora do catálogo, vale o código fixo");
+        InfertilidadeNaTela.EhInfertilidade(false, "ESsono01").Should().BeFalse("só consulta tem tipo de atendimento");
+    }
+
+    [Fact]
+    public void A_guia_ja_vem_escolhida_so_para_paciente_mulher()
+    {
+        CatalogoEspecialidades.Atualizar(
+        [
+            new EntradaEspecialidade("Infertilidade", "Infertilidade", true, true, "Ginecologia", true),
+            new EntradaEspecialidade("ESsem0001", "Sem padrão", true, PedeGuiaInterna: true),
+            new EntradaEspecialidade("ESpsiq001", "Psiquiatria do casal", true, true, "psiquiatria"),
+            new EntradaEspecialidade("ESfora001", "Padrão fora da lista", true, true, "Endocrinologia")
+        ]);
+
+        InfertilidadeNaTela.GuiaInicial("Infertilidade", Sexo.Feminino).Should().Be("Ginecologia");
+        InfertilidadeNaTela.GuiaInicial("Infertilidade", Sexo.Masculino).Should().BeEmpty("homem: \"Escolha a guia\"");
+        InfertilidadeNaTela.GuiaInicial("Infertilidade", null).Should().BeEmpty("sem paciente ainda, ninguém escolhe por ela");
+        InfertilidadeNaTela.GuiaInicial("ESsem0001", Sexo.Feminino).Should().BeEmpty("tipo sem padrão");
+        InfertilidadeNaTela.GuiaInicial("ESpsiq001", Sexo.Feminino).Should().Be("Psiquiatria", "normaliza para o código da lista");
+        InfertilidadeNaTela.GuiaInicial("ESfora001", Sexo.Feminino).Should().BeEmpty("guia fora da lista não vem escolhida");
+        InfertilidadeNaTela.GuiaInicial("SuplementacaoGestante", Sexo.Feminino).Should().Be("Ginecologia", "fora do catálogo, vale o código fixo");
+    }
+
+    [Fact]
+    public void Sem_escolha_a_tela_manda_vazio_e_o_servico_recusa_nunca_grava_sem_guia()
+    {
+        // "" é "é infertilidade e falta escolher"; nulo seria "não é" — e gravaria sem guia.
+        var inicial = InfertilidadeNaTela.GuiaInicial("Infertilidade", Sexo.Masculino);
+        inicial.Should().NotBeNull();
+        FluentActions.Invoking(() => InfertilidadeNaTela.Normalizar(true, inicial))
+            .Should().Throw<InvalidOperationException>().WithMessage("*escolha em qual guia*");
+    }
+
+    [Fact]
+    public async Task Os_dois_tipos_da_casa_nascem_marcados_e_so_a_infertilidade_aceita_o_casal()
+    {
+        var tipos = await new EspecialidadeCatalogoService(new ClinicaRepositorio(_db)).ListarAsync();
+
+        var infertilidade = tipos.Single(e => e.Codigo == "Infertilidade");
+        infertilidade.PedeGuiaInterna.Should().BeTrue();
+        infertilidade.GuiaInternaPadrao.Should().Be("Ginecologia");
+        infertilidade.AceitaCasal.Should().BeTrue();
+        var suplementacao = tipos.Single(e => e.Codigo == "SuplementacaoGestante");
+        suplementacao.PedeGuiaInterna.Should().BeTrue();
+        suplementacao.GuiaInternaPadrao.Should().Be("Ginecologia");
+        suplementacao.AceitaCasal.Should().BeFalse();
+        tipos.Single(e => e.Codigo == nameof(Especialidade.Ginecologia)).PedeGuiaInterna.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_marca_salva_pela_tela_sobrevive_a_criacao_e_a_EDICAO_e_vai_ao_cache()
+    {
+        // Lugar 3: a criação funciona mesmo com a cópia incompleta; é a EDIÇÃO que apaga.
+        var catalogo = new EspecialidadeCatalogoService(new ClinicaRepositorio(_db));
+        var nova = ConfiguracoesFaturamentoNaTela.NovaEspecialidade([]);
+        ConfiguracoesFaturamentoNaTela.MarcarPedeGuiaInterna(nova, true);
+        nova.GuiaInternaPadrao = "Geriatria";
+        await catalogo.SalvarAsync([ConfiguracoesFaturamentoNaTela.Copia(nova)]);
+        _db.ChangeTracker.Clear();
+
+        var lida = (await catalogo.ListarAsync()).Single(e => e.Codigo == nova.Codigo);
+        lida.PedeGuiaInterna.Should().BeTrue();
+        lida.GuiaInternaPadrao.Should().Be("Geriatria");
+        CatalogoEspecialidades.Buscar(nova.Codigo)!.PedeGuiaInterna.Should().BeTrue("o cache relê depois de salvar");
+        InfertilidadeNaTela.EhInfertilidade(true, nova.Codigo).Should().BeTrue();
+
+        var editada = ConfiguracoesFaturamentoNaTela.Copia(lida);
+        editada.GuiaInternaPadrao = "Psiquiatria";
+        editada.AceitaCasal = true;
+        await catalogo.SalvarAsync([ConfiguracoesFaturamentoNaTela.Copia(editada)]);
+        _db.ChangeTracker.Clear();
+        var reeditada = (await catalogo.ListarAsync()).Single(e => e.Codigo == nova.Codigo);
+        reeditada.GuiaInternaPadrao.Should().Be("Psiquiatria");
+        reeditada.AceitaCasal.Should().BeTrue();
+
+        ConfiguracoesFaturamentoNaTela.MarcarPedeGuiaInterna(reeditada, false);
+        reeditada.GuiaInternaPadrao.Should().BeNull("desmarcar limpa o padrão");
+        await catalogo.SalvarAsync([ConfiguracoesFaturamentoNaTela.Copia(reeditada)]);
+        _db.ChangeTracker.Clear();
+        var desmarcada = (await catalogo.ListarAsync()).Single(e => e.Codigo == nova.Codigo);
+        desmarcada.PedeGuiaInterna.Should().BeFalse();
+        desmarcada.GuiaInternaPadrao.Should().BeNull();
+        InfertilidadeNaTela.EhInfertilidade(true, nova.Codigo).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_copia_da_tela_nao_guarda_padrao_sem_guia_interna_nem_padrao_em_branco()
+    {
+        ConfiguracoesFaturamentoNaTela.Copia(new EspecialidadeCadastro { Codigo = "x", PedeGuiaInterna = false, GuiaInternaPadrao = "Geriatria" })
+            .GuiaInternaPadrao.Should().BeNull();
+        ConfiguracoesFaturamentoNaTela.Copia(new EspecialidadeCadastro { Codigo = "x", PedeGuiaInterna = true, GuiaInternaPadrao = "  " })
+            .GuiaInternaPadrao.Should().BeNull();
     }
 
     // ==================== a gravação ====================

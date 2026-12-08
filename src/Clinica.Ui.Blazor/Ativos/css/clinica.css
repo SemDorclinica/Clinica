@@ -391,6 +391,32 @@ td .valor-saida{color:var(--erro-texto);font-weight:600}
 .selo.tom-info{background:var(--info-suave);color:var(--info-texto)}
 td .selo{margin-left:0}
 
+/* ---------- VENCIDO (dez/2026) — guia e consulta vencidas na agenda, em azul NEON ----------
+   Desenho do Design SemDor (Shared/Clinica/avisos-vencidos/desenho/TOM-FINAL.md). Só este aviso usa
+   o neon: gastá-lo noutro selo o devolve à "dúzia de vermelhos" que a secretária deixou de ler.
+   tom-vencido = pílula cheia com o "!" num círculo; tom-breve = suave com borda neon (vence em breve). */
+.selo.tom-vencido,.selo.tom-breve{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.35;
+  padding:2px 10px 2px 4px;white-space:nowrap}
+.selo.tom-vencido{background:var(--vencido);color:var(--vencido-texto);font-weight:800;
+  box-shadow:inset 0 0 0 1.5px var(--vencido-borda);animation:vencido-pulso 2.4s ease-in-out infinite}
+.selo.tom-breve{background:var(--vencido-suave);color:var(--vencido-tinta);font-weight:700;padding-left:8px;
+  box-shadow:inset 0 0 0 2px var(--vencido)}
+.selo.tom-breve .icone{width:14px;height:14px;color:var(--vencido)}
+.vencido-marca{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;
+  background:var(--vencido-texto);color:var(--vencido);font-weight:900;font-size:12px;line-height:1}
+@keyframes vencido-pulso{0%,100%{box-shadow:inset 0 0 0 1.5px var(--vencido-borda),0 0 0 0 var(--vencido-brilho)}
+  50%{box-shadow:inset 0 0 0 1.5px var(--vencido-borda),0 0 0 5px var(--vencido-brilho)}}
+/* A faixa do resumo (Agenda do dia e Visão geral): quantos vencidos e o atalho para eles. */
+.faixa-vencidos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);
+  padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--vencido-suave);
+  box-shadow:inset 0 0 0 2px var(--vencido);color:var(--vencido-tinta)}
+.faixa-vencidos strong{font-weight:800}
+.faixa-vencidos .faixa-vencidos-acao{margin-left:auto}
+.faixa-vencidos.nao-verificado{background:var(--cinza-100);box-shadow:inset 0 0 0 1px var(--borda)}
+@media (prefers-reduced-motion:reduce){
+  .selo.tom-vencido,.rg-cartao.tom-vencido,.vencido-pulsa{animation:none}
+}
+
 /* ---------- Ícones de KPI (tons) ---------- */
 .kpi-icone.tom-sucesso{background:var(--sucesso-suave);color:var(--sucesso-forte)}
 .kpi-icone.tom-perigo{background:var(--erro-suave);color:var(--erro-texto)}
@@ -636,9 +662,33 @@ td .selo{margin-left:0}
 .cobertura-especialidades{border:1px solid var(--borda);border-radius:var(--radius-control);padding:var(--space-3) var(--space-4);margin:var(--space-3) 0}
 .cobertura-especialidades legend{font-weight:600;padding:0 var(--space-2)}
 .cobertura-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:var(--space-2) var(--space-4);margin-top:var(--space-2)}
-.infertilidade{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
-.infertilidade-guia{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;color:var(--texto-secundario)}
-.infertilidade .campo-dica{flex-basis:100%}
+/* O seletor da infertilidade usa a grade de campos (.campos): rótulo acima, uma coluna de largura. */
+/* Atendimento de casal (dez/2026, EscolhaDoCasal): "Quem vem", o parceiro, a guia de cada um e o total. */
+.casal{display:flex;flex-direction:column;gap:var(--space-3)}
+.casal-parceiro{display:flex;flex-direction:column;gap:var(--space-2)}
+.casal-rotulo{font-weight:700;color:var(--texto-primario)}
+.casal-tabela{border:1px solid var(--borda);border-radius:var(--radius-card);background:var(--superficie);overflow:hidden}
+.casal-linha{display:grid;grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center;gap:var(--space-3);
+  padding:var(--space-2) var(--space-4)}
+.casal-linha + .casal-linha{border-top:1px solid var(--borda)}
+.casal-cab{color:var(--texto-secundario);background:var(--superficie-hover)}
+.casal-quem{display:flex;align-items:center;gap:var(--space-3);min-width:0}
+.casal-quem .principal{font-weight:700}
+.casal-quem .secundario,.casal-total .secundario{display:block;color:var(--texto-secundario)}
+.avatar-suave{background:var(--acento-suave);color:var(--acento)}
+/* Enquanto falta escolher: "Escolha" em cinza e a borda de aviso (QA do Design). Seletor com mais peso que o
+   .campo das telas (rec-atendimento.css, agendamento), que o apagava. */
+.casal .casal-tabela select.campo.casal-falta{border-color:var(--aviso);color:var(--texto-secundario)}
+.casal .casal-tabela select.campo.casal-falta option{color:var(--texto-primario)}
+.casal-total{background:var(--superficie-hover);border-radius:var(--radius-card);padding:var(--space-4);display:flex;
+  flex-direction:column;gap:var(--space-3)}
+.casal-total-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);flex-wrap:wrap}
+.casal-total-valor{text-align:right;font-variant-numeric:tabular-nums}
+.casal-total-valor b{font-size:var(--text-kpi-size)}
+.casal-total-consequencia{display:flex;gap:var(--space-2);margin:0;padding-top:var(--space-3);border-top:1px solid var(--borda);
+  line-height:1.45}
+.casal-total-consequencia .icone{flex:none;color:var(--acento);margin-top:2px}
+@media (max-width:640px){.casal-linha{grid-template-columns:1fr}}
 .rel-prof-contagens{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:var(--space-4);margin-top:var(--space-4)}
 .contagens{border:1px solid var(--borda);border-radius:var(--radius-card);padding:var(--space-3) var(--space-4);min-width:0}
 .contagens h3{margin:0 0 var(--space-2);font-weight:700}
@@ -688,3 +738,7 @@ input[type="date"].campo::-webkit-date-and-time-value, input[type="time"].campo:
 .selo-reserva .icone{width:14px;height:14px}
 @media (max-width:760px){.reserva-sf-duas{grid-template-columns:1fr}}
 .reserva-sf-nota{margin:var(--space-1) 0 0;font-size:var(--text-small-size)}
+
+/* Estorno: o ícone da linha das guias com respiro (QA do Design, dez/2026). */
+.rec-estorno-guias{display:flex;align-items:center;gap:var(--space-2)}
+.rec-estorno-mais{margin-bottom:var(--space-6)}
