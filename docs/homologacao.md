@@ -64,6 +64,12 @@ O merge na `main` que mexe no portal publica aqui sozinho (`docs/deploy-automati
 Sem a credencial do aceite, o passo 2 falha com "falta /etc/clinica-posto-hml/aceite-hml.json" e a
 produção não recebe nada novo. O stage guarda os 3 pacotes aceitos mais novos.
 
+**Um PR (ou uma junção de PRs) na homologação, antes da main:** Actions → "Deploy do portal, da gestão e
+do site (VPS)" → Run workflow, escolhendo **o branch** e o alvo `homologacao`. O branch precisa conter o
+passo 6. Vai só à homologação: o site público e a produção só saem da `main`, e o aceite de um branch nunca
+é promovido. ⚠️ A migration do branch fica aplicada no banco de homologação; se ela mudar ou o PR for
+abandonado, recrie a homologação (acima) antes de confiar no ensaio da próxima release.
+
 **Pré-requisito no servidor:** reinstalar o `clinica-deploy` desta versão
 (`install -m 0755 deploy/vps/clinica-deploy /usr/local/sbin/clinica-deploy`); o sudoers não muda.
 

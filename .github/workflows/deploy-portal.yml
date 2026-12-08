@@ -67,7 +67,8 @@ permissions:
 jobs:
   pronto:
     name: Há o que publicar?
-    if: github.ref == 'refs/heads/main'
+    # A main publica tudo; um branch (PR) só pode ir à HOMOLOGAÇÃO, por Run workflow com alvo "homologacao".
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.alvo == 'homologacao')
     runs-on: ubuntu-latest
     outputs:
       publicar: ${{ steps.decisao.outputs.publicar }}
@@ -130,7 +131,7 @@ jobs:
         run: |
           # O site público: sozinho no agendamento; no Run workflow, sempre (inclusive no alvo "producao",
           # que também o leva quando há versão nova — publicar o mesmo commit de novo é inofensivo).
-          if [ -z "$VPS_DEPLOY" ] || [ "$PUBLICADO" = "nenhum" ]; then
+          if [ -z "$VPS_DEPLOY" ] || [ "$PUBLICADO" = "nenhum" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "publicar_site=false" >> "$GITHUB_OUTPUT"
           elif [ "$SITE_IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
             echo "publicar_site=false" >> "$GITHUB_OUTPUT"
@@ -140,7 +141,12 @@ jobs:
           else
             echo "publicar_site=true" >> "$GITHUB_OUTPUT"
           fi
-          # HOMOLOGAÇÃO: o merge que mexe no portal (push) ou o Run workflow com alvo "homologacao".
+          # HOMOLOGAÇÃO: o merge que mexe no portal (push) ou o Run workflow com alvo "homologacao" — este também
+          # num BRANCH (um PR ou uma junção de PRs para a bateria de uso): o pacote do branch vai à homologação,
+          # e o artefato dele nunca é promovido (o `candidato` e o release só leem aceites da main).
+          if [ "$ALVO" = "homologacao" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "### ⚠️ Homologação com o branch \`$GITHUB_REF_NAME\` (não é a main): a migration dele fica aplicada no banco de homologação." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$ALVO" != "homologacao" ]; then
             echo "publicar_hml=false" >> "$GITHUB_OUTPUT"
           elif [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
@@ -150,7 +156,7 @@ jobs:
             echo "publicar_hml=true" >> "$GITHUB_OUTPUT"
           fi
           # PRODUÇÃO: SÓ no Run workflow com alvo "producao" (promove o que a homologação aceitou).
-          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$ALVO" != "producao" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$ALVO" != "producao" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
           elif [ -z "$VPS_DEPLOY" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
@@ -360,7 +366,8 @@ jobs:
             echo "- Ensaio da migration: \`${{ steps.migrar.outputs.resultado }}\` (mais nova do commit: \`${{ steps.migrador.outputs.migration }}\`)"
             echo "- Portal: \`$(basename "${{ steps.portal.outputs.pacote }}")\` · sha256 \`${{ steps.portal.outputs.sha256 }}\`"
             echo "- Gestão (vai junto na promoção): \`$(basename "${{ steps.gestao.outputs.pacote }}")\`"
-            echo "Verde = publicado na homologação E aceite HTTP aprovado. Para a produção: Run workflow, alvo \"producao\"."
+            echo "- Branch: \`$GITHUB_REF_NAME\` · commit \`$GITHUB_SHA\`"
+            echo "Verde = publicado na homologação E aceite HTTP aprovado. Para a produção (só aceites da main): Run workflow, alvo \"producao\"."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================================
