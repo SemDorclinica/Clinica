@@ -577,6 +577,7 @@ public class ClinicaDbContext : DbContext
             e.HasKey(c => c.Codigo);
             e.Property(c => c.Codigo).HasMaxLength(40);
             e.Property(c => c.Nome).HasMaxLength(80);
+            e.Property(c => c.GuiaInternaPadrao).HasMaxLength(40);
         });
 
         b.Entity<Consulta>(e =>

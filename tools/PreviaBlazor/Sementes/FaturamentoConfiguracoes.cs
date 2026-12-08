@@ -38,7 +38,9 @@ public sealed class SementeFaturamentoConfiguracoes : ISemente
 
         new EspecialidadeCatalogoService(repo).SalvarAsync(
         [
-            new EspecialidadeCadastro { Codigo = "ESprevia01", Nome = "Medicina do sono", Ativo = true }
+            new EspecialidadeCadastro { Codigo = "ESprevia01", Nome = "Medicina do sono", Ativo = true },
+            // Dez/2026: um tipo criado pela clínica que pede a guia interna, sem padrão.
+            new EspecialidadeCadastro { Codigo = "ESprevia02", Nome = "Acompanhamento do casal", Ativo = true, PedeGuiaInterna = true }
         ]).GetAwaiter().GetResult();
 
         var parametros = new ParametrosService(repo);

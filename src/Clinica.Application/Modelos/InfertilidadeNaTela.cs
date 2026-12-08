@@ -24,11 +24,23 @@ public static class InfertilidadeNaTela
     /// pede a guia interna — uma porta só: quem escolhe "Infertilidade" no que foi pedido já
     /// disse o que é, e a tela só pergunta onde lançar.
     /// </summary>
+    /// <remarks>
+    /// Dez/2026 (direção, desenho do casal v2.3): quem decide é o CATÁLOGO — a marca "Pede a guia
+    /// interna" do tipo de atendimento, em Configurações › Especialidades. Os dois códigos fixos
+    /// (Infertilidade e Suplementação para gestante) só valem quando o catálogo não conhece o
+    /// código (cache ainda vazio): a migration e o <c>ListarAsync</c> já os gravam marcados.
+    /// </remarks>
     public static bool EhInfertilidade(bool ehConsulta, string? especialidadeCodigo)
-        => ehConsulta
-           && (string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoInfertilidade, StringComparison.OrdinalIgnoreCase)
-               // dez/2026 (direção): a suplementação para gestante também diz em qual guia é lançada.
-               || string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoSuplementacaoGestante, StringComparison.OrdinalIgnoreCase));
+    {
+        if (!ehConsulta || string.IsNullOrWhiteSpace(especialidadeCodigo)) return false;
+        if (CatalogoEspecialidades.Buscar(especialidadeCodigo) is { } entrada) return entrada.PedeGuiaInterna;
+        return EhCodigoFixo(especialidadeCodigo);
+    }
+
+    private static bool EhCodigoFixo(string especialidadeCodigo)
+        => string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoInfertilidade, StringComparison.OrdinalIgnoreCase)
+           // dez/2026 (direção): a suplementação para gestante também diz em qual guia é lançada.
+           || string.Equals(especialidadeCodigo, Clinica.Application.Servicos.EspecialidadeCatalogoService.CodigoSuplementacaoGestante, StringComparison.OrdinalIgnoreCase);
     public const string RotuloDaGuia = "Lançar na guia de";
     public const string Dica = "Controle interno: diz em qual guia este atendimento é lançado, para o relatório e o repasse.";
 
@@ -42,6 +54,21 @@ public static class InfertilidadeNaTela
 
     /// <summary>A guia que já vem escolhida na tela: ginecologia.</summary>
     public const string GuiaPadrao = nameof(Especialidade.Ginecologia);
+
+    /// <summary>
+    /// A guia que a tela mostra ESCOLHIDA ao abrir. Dez/2026 (direção): a guia padrão do tipo de
+    /// atendimento só vale para paciente MULHER; homem (e ficha sem paciente ainda) vê "Escolha
+    /// a guia". Devolve <c>""</c> — NUNCA nulo — quando não há escolha: nulo é "não é
+    /// infertilidade" em <see cref="Normalizar"/>, e gravaria o atendimento sem a guia.
+    /// </summary>
+    public static string GuiaInicial(string? especialidadeCodigo, Sexo? sexo)
+    {
+        if (sexo != Sexo.Feminino || string.IsNullOrWhiteSpace(especialidadeCodigo)) return string.Empty;
+        var padrao = CatalogoEspecialidades.Buscar(especialidadeCodigo) is { } entrada
+            ? entrada.GuiaInternaPadrao
+            : EhCodigoFixo(especialidadeCodigo) ? GuiaPadrao : null;
+        return Guias.FirstOrDefault(g => string.Equals(g, padrao?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+    }
 
     /// <summary>As opções do seletor, com o nome que a clínica deu a cada especialidade.</summary>
     public static IReadOnlyList<(string Codigo, string Nome)> Opcoes

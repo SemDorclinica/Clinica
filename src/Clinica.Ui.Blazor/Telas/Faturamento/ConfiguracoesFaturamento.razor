@@ -268,7 +268,10 @@
         </div>
         <div class="tabela-rolagem">
             <table class="lista">
-                <thead><tr><th class="centro" style="width:64px">Ativo</th><th>Nome</th><th class="direita" style="width:80px">Ações</th></tr></thead>
+                <thead><tr><th class="centro" style="width:64px">Ativo</th><th>Nome</th>
+                    <th class="centro" style="width:120px" title="@ConfiguracoesFaturamentoNaTela.DicaPedeGuiaInterna">Pede a guia interna</th>
+                    <th style="width:200px" title="@ConfiguracoesFaturamentoNaTela.DicaGuiaInternaPadrao">Guia interna padrão</th>
+                    <th class="direita" style="width:80px">Ações</th></tr></thead>
                 <tbody>
                     @foreach (var esp in _especialidades)
                     {
@@ -277,6 +280,16 @@
                                                       @onchange="@(e => { esp.Ativo = e.Value is true; MarcarPendente(); })" /></td>
                             <td><input class="campo" maxlength="80" value="@esp.Nome" disabled="@(!PodeConfigurar)" aria-label="Nome da especialidade"
                                        @oninput="@(e => { esp.Nome = e.Value?.ToString() ?? string.Empty; MarcarPendente(); })" /></td>
+                            <td class="centro"><input type="checkbox" class="fat-cfg-ativo" checked="@esp.PedeGuiaInterna" disabled="@(!PodeConfigurar)" aria-label="@($"{esp.Nome} pede a guia interna")"
+                                                      @onchange="@(e => { ConfiguracoesFaturamentoNaTela.MarcarPedeGuiaInterna(esp, e.Value is true); MarcarPendente(); })" /></td>
+                            <td>
+                                <select class="@(esp.PedeGuiaInterna && esp.GuiaInternaPadrao is null ? "campo fat-cfg-sem-guia" : "campo")" value="@(esp.GuiaInternaPadrao ?? string.Empty)" disabled="@(!esp.PedeGuiaInterna || !PodeConfigurar)"
+                                        aria-label="@(esp.PedeGuiaInterna ? $"Guia interna padrão de {esp.Nome}" : "Sem guia interna")"
+                                        @onchange="@(e => { esp.GuiaInternaPadrao = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString(); MarcarPendente(); })">
+                                    <option value="">@(esp.PedeGuiaInterna ? "Escolha a guia" : "—")</option>
+                                    @foreach (var (codigo, nome) in ConfiguracoesFaturamentoNaTela.GuiasInternas) { <option value="@codigo">@nome</option> }
+                                </select>
+                            </td>
                             <td class="direita">
                                 @if (!ConfiguracoesFaturamentoNaTela.EspecialidadeEmbutida(esp))
                                 {
@@ -289,7 +302,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="rodape-lista">As especialidades embutidas (usadas na rotação da Petrobras) não podem ser excluídas — apenas renomeadas ou desativadas. Lembre de clicar em “Salvar configurações” ao terminar.</div>
+        <div class="rodape-lista">As especialidades embutidas (usadas na rotação da Petrobras) não podem ser excluídas — apenas renomeadas ou desativadas. A guia interna padrão vem escolhida só para paciente mulher; para homem, a recepção escolhe. Lembre de clicar em “Salvar configurações” ao terminar.</div>
     </text>;
 
     private RenderFragment AbaClinica => @<text>

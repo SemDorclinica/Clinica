@@ -49,9 +49,17 @@ public sealed class EspecialidadeCatalogoService
         // caracterizado o tipo de atendimento"). Ginecologia já é embutida; os outros dois
         // entram pelo CATÁLOGO, nunca pelo enum (FaturamentoCongeladoTests). Só são garantidos
         // enquanto ninguém os gravou: a clínica que renomear ou desativar um deles é obedecida.
+        // Dez/2026: nascem com a guia interna (ginecologia) — o mesmo que a migration grava nas
+        // linhas que já existiam; só a infertilidade aceita o casal.
         foreach (var (codigo, nome) in DaCasa)
             if (!salvas.ContainsKey(codigo))
-                salvas[codigo] = new EspecialidadeCadastro { Codigo = codigo, Nome = nome, Ativo = true };
+                salvas[codigo] = new EspecialidadeCadastro
+                {
+                    Codigo = codigo, Nome = nome, Ativo = true,
+                    PedeGuiaInterna = true,
+                    GuiaInternaPadrao = nameof(Especialidade.Ginecologia),
+                    AceitaCasal = codigo == CodigoInfertilidade
+                };
 
         return salvas.Values.OrderBy(e => e.Nome).ToList();
     }
@@ -60,7 +68,8 @@ public sealed class EspecialidadeCatalogoService
     public async Task RecarregarCacheAsync(CancellationToken ct = default)
     {
         var lista = await ListarAsync(ct);
-        CatalogoEspecialidades.Atualizar(lista.Select(e => new EntradaEspecialidade(e.Codigo, e.Nome, e.Ativo)));
+        CatalogoEspecialidades.Atualizar(lista.Select(e => new EntradaEspecialidade(
+            e.Codigo, e.Nome, e.Ativo, e.PedeGuiaInterna, e.GuiaInternaPadrao, e.AceitaCasal)));
     }
 
     public async Task SalvarAsync(IEnumerable<EspecialidadeCadastro> especialidades, CancellationToken ct = default)
