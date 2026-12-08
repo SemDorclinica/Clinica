@@ -264,7 +264,7 @@ internal static partial class Program
         Conferir(novoId>0,"Cadastro novo grava e devolve a identidade do paciente");
         using(var db=new ClinicaDbContext(options)) {
             var p=await db.Pacientes.AsNoTracking().SingleOrDefaultAsync(x=>x.Documento=="11144477735");
-            Conferir(p is not null && p.Endereco==novo.Endereco && p.Email==novo.Email && p.Telefone==novo.Telefone
+            Conferir(p is not null && p.Endereco==novo.Endereco && p.Email==novo.Email && p.Telefone==global::Clinica.Domain.Telefone.Formatar(novo.Telefone) // a ficha grava o telefone com máscara (bateria HML, dez/2026)
                 && p.DataNascimento==new DateOnly(1990,1,1) && p.Carteirinha==novo.Carteirinha
                 && p.ValidadeCarteirinha==new DateOnly(2030,1,1) && p.Origem==novo.Origem
                 && p.IndicadoPor==novo.IndicadoPor && p.Observacoes==novo.Observacoes,"Gravação preserva identificação, contato, endereço, convênio e origem");
