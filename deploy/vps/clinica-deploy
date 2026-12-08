@@ -13,13 +13,14 @@
 #   clinica-deploy portal-hml     <tablet-continuidade-….tar.gz> <sha256>     (homologação + aceite)
 #   clinica-deploy portal-promover <tablet-continuidade-….tar.gz> <sha256>    (produção: o pacote aceito)
 #   clinica-deploy gestao         <gestao-web-….tar.gz> <sha256>
+#   clinica-deploy gestao-hml     <gestao-web-….tar.gz> <sha256>   (a gestão da homologação, passo 7)
 #   clinica-deploy site           <site-<commit>.tar.gz> <sha256>   (o site público, do branch `publicado`)
 #
 # Para o caminho de emergência (publicar sem homologação), não há alvo: é o console, como root, com o
 # motivo escrito — python3 atualizar-posto.py producao … --pular-hml "<motivo>" (fica no relatório).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode com sudo" >&2; exit 1; }
-[ $# -eq 3 ] || { echo "uso: clinica-deploy migrar-hml|portal-hml|portal-promover|gestao|site arquivo.tar.gz sha256" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "uso: clinica-deploy migrar-hml|portal-hml|portal-promover|gestao|gestao-hml|site arquivo.tar.gz sha256" >&2; exit 2; }
 alvo="$1"; arquivo="$2"; sha="$3"
 [[ "$sha" =~ ^[a-f0-9]{64}$ ]] || { echo "sha256 inválido" >&2; exit 2; }
 stage=/home/clinica-deploy/stage
@@ -108,6 +109,20 @@ case "$alvo" in
     install -m 0600 -o root -g root "$origem" "$trabalho/$nome"
     tar -xzf "$trabalho/$nome" -C "$trabalho" --wildcards '*/atualizar-gestao.py'
     python3 "$trabalho"/gestao-web-*/atualizar-gestao.py "$trabalho/$nome" "$sha"
+    ;;
+  gestao-hml)
+    # A gestão da HOMOLOGAÇÃO (dez/2026, passo 7): o mesmo pacote, no serviço clinica-gestao-hml, que lê o
+    # banco de homologação e o anel de chaves do portal de homologação. Sem o preparo
+    # (deploy/vps/instalar-gestao-hml.sh), pula sem erro, como a gestão de produção antes do dela.
+    conferir_origem
+    if [ ! -e /opt/clinica-gestao-hml/current ] && [ ! -f /etc/clinica-gestao-hml/gestao.env ]; then
+      echo "gestão de homologação ainda não preparada nesta VPS (deploy/vps/instalar-gestao-hml.sh) — nada a fazer"; rm -f -- "$origem"; exit 0
+    fi
+    [[ "$nome" =~ ^gestao-web-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome de pacote da gestão inválido" >&2; exit 2; }
+    trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
+    install -m 0600 -o root -g root "$origem" "$trabalho/$nome"
+    tar -xzf "$trabalho/$nome" -C "$trabalho" --wildcards '*/atualizar-gestao.py'
+    python3 "$trabalho"/gestao-web-*/atualizar-gestao.py "$trabalho/$nome" "$sha" --hml
     ;;
   site)
     conferir_origem

@@ -75,6 +75,40 @@ abandonado, recrie a homologação (acima) antes de confiar no ensaio da próxim
 
 **Voltar atrás:** reverter o PR do passo 6 e reinstalar o `clinica-deploy` da versão revertida.
 
+## Gestão web na homologação (passo 7)
+
+`https://homologacao.clinicasemdormacae.com.br/gestao` — a MESMA gestão web da produção, no serviço
+`clinica-gestao-hml`, com o banco de homologação (dados fictícios) e o anel de chaves do portal de
+homologação. Quem entra é a equipe fictícia da semente (`hml.medica`, `hml.recepcao`).
+
+| peça | produção | homologação |
+|---|---|---|
+| serviço / usuário | `clinica-gestao` | `clinica-gestao-hml` |
+| socket | `/run/clinica-gestao/gestao.sock` | `/run/clinica-gestao-hml/gestao.sock` |
+| configuração | `/etc/clinica-gestao/gestao.env` | `/etc/clinica-gestao-hml/gestao.env` |
+| banco / papel | `clinica` / `clinica-gestao` | `clinica_posto_hml_AAAAMMDD` / `clinica-gestao-hml` |
+| chaves | `/var/lib/clinica-tablet/chaves` | `/var/lib/clinica-posto-hml/chaves` |
+| deploy | `clinica-deploy gestao` (promoção) | `clinica-deploy gestao-hml` (job `hml`) |
+
+Não há porta TCP: o túnel entra pelo socket (grupo `clinica-gestao-proxy`), como na produção. A unidade
+não enxerga as pastas da produção (`InaccessiblePaths`) e o papel do banco só existe no banco de
+homologação — o instalador PROVA que ele não lê nem grava tabela nenhuma do banco `clinica`.
+
+**Preparo, uma vez (root na VPS, de um clone deste branch):**
+
+1. `bash deploy/vps/instalar-gestao-hml.sh` — usuário, leitura das chaves (ACL), papel do banco,
+   `gestao.env`, a unidade e o `clinica-deploy` com o alvo `gestao-hml`. Pode rodar de novo; depois de
+   **recriar a homologação** (banco novo), rode de novo: ele guarda o `gestao.env` antigo com a data.
+2. Cloudflare, túnel `clinica-site`: rota `/gestao` do endereço da homologação para o socket acima,
+   ARRASTADA para cima da rota da homologação (`deploy/gestao/cloudflared-gestao.md`), e o Access.
+3. Actions → "Deploy do portal, da gestão e do site (VPS)" → Run workflow, alvo `homologacao`: o job
+   `hml` publica o portal, roda o aceite e publica a gestão (passo "Publicar a gestão na homologação").
+
+Sem o passo 1, o job pula a gestão com um aviso e a homologação do portal segue igual.
+
+**Voltar atrás:** `systemctl disable --now clinica-gestao-hml`, apagar a rota `/gestao` da homologação
+no painel e reverter este PR (o job volta a não publicar a gestão na homologação).
+
 ## UX · DX · CX
 
 - 🧑‍💻 **UX:** quem testa na homologação entra com um usuário de teste, e não com o da produção.
