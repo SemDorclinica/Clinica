@@ -1395,12 +1395,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     internal sealed record AgendamentoLeve(Agendamento Agendamento, Profissional? Profissional, Sala? Sala, Paciente Paciente);
 
+    // O CONVÊNIO DA FICHA vem junto (dez/2026): sem ele o paciente leve nascia com o enum padrão
+    // (UnimedPadrao, que gera guia), e o "particular pela ficha" (SessaoParticular.PelaFicha) dava falso
+    // para todo horário sem a marca Particular — a titular particular do casal aparecia na Minha agenda
+    // como "Lançado na guia de…". Duas colunas curtas; a foto e o resto da ficha continuam de fora.
     internal IQueryable<AgendamentoLeve> ConsultaAgendamentosParaLeitura(DateTime inicio, DateTime fim)
         => _db.Agendamentos.AsNoTracking()
             .Where(a => a.DataHora >= inicio && a.DataHora <= fim)
             .OrderBy(a => a.DataHora)
             .Select(a => new AgendamentoLeve(a, a.Profissional, a.Sala,
-                new Paciente { Id = a.Paciente!.Id, Nome = a.Paciente.Nome }));
+                new Paciente { Id = a.Paciente!.Id, Nome = a.Paciente.Nome, Convenio = a.Paciente.Convenio, ConvenioCodigo = a.Paciente.ConvenioCodigo }));
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosNoPeriodoParaLeituraAsync(DateTime inicio, DateTime fim, CancellationToken ct = default)
     {
