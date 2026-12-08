@@ -54,8 +54,8 @@ UsuarioSistema Usuario(string nome,string login,PerfilAcesso perfil,int? profiss
     return new UsuarioSistema {Nome=nome,Login=UsuarioSistema.NormalizarLogin(login),SenhaHash=hash,SenhaSalt=sal,
         Perfil=perfil,ProfissionalId=profissionalId,Ativo=true,DeveTrocarSenha=false,CriadoEm=DateTime.Now};
 }
-// A equipe fictícia SEM profissional: a recepção (o posto e a coleta) e o gerente (a gestão web, que só abre
-// para o perfil Gerente — docs/gestao-web.md). A médica, que precisa do profissional, nasce só na semente.
+// A equipe fictícia SEM profissional: a recepção (a gestão web na área Recepção, o posto e a coleta) e o
+// gerente (a gestão web inteira — docs/gestao-web.md). A médica, que precisa do profissional, nasce só na semente.
 var equipeSemProfissional=new (string Nome,string Login,PerfilAcesso Perfil)[]
 {
     ("Recepção Teste Homologação (fictícia)","hml.recepcao",PerfilAcesso.Recepcao),

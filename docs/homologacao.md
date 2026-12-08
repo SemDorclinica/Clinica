@@ -10,7 +10,7 @@ Proposta completa: `Shared/Clinica/ci-homologacao/PROPOSTA.md` (Arquiteto, 08/12
 
 | | Antes (até nov/2026) | Agora |
 |---|---|---|
-| Usuários | cópia dos usuários clínicos reais, **com o hash e o sal da senha** | `hml.medica` (Profissional), `hml.recepcao` (Recepção) e `hml.gerente` (Gerente, a gestão web), senha própria |
+| Usuários | cópia dos usuários clínicos reais, **com o hash e o sal da senha** | `hml.medica` (Profissional), `hml.recepcao` (Recepção: a gestão web na Agenda do dia, e o posto) e `hml.gerente` (Gerente, a gestão web inteira), senha própria |
 | Profissionais | cópia: nome, **CPF**, registro no conselho | "Dra. Teste Homologação (fictícia)", conselho `000000` |
 | Prestador | cópia dos dados da clínica | "CLÍNICA FICTÍCIA DE HOMOLOGAÇÃO", código e CNPJ zerados |
 | Pacientes | fictícios | fictícios (igual) |
@@ -79,7 +79,7 @@ abandonado, recrie a homologação (acima) antes de confiar no ensaio da próxim
 
 `https://homologacao.clinicasemdormacae.com.br/gestao` — a MESMA gestão web da produção, no serviço
 `clinica-gestao-hml`, com o banco de homologação (dados fictícios) e o anel de chaves do portal de
-homologação. Quem entra é a equipe fictícia da semente (`hml.gerente` na gestão, que só abre para o perfil Gerente; `hml.medica` e `hml.recepcao` no posto). Banco semeado sem o gerente (antes de 08/12/2026): `PrepararHomologacao completar <banco>` (como postgres, com `CLINICA_HML_SENHA`) acrescenta só o que falta.
+homologação. Quem entra é a equipe fictícia da semente (`hml.gerente` na gestão inteira; `hml.recepcao` na gestão, só a área Recepção, aberta na Agenda › Dia, e no posto pela porta "Meu dia"; `hml.medica` no posto). Banco semeado sem o gerente (antes de 08/12/2026): `PrepararHomologacao completar <banco>` (como postgres, com `CLINICA_HML_SENHA`) acrescenta só o que falta.
 
 | peça | produção | homologação |
 |---|---|---|

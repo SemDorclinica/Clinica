@@ -5,7 +5,8 @@ namespace Clinica.Application.Tablet;
 /// <summary>
 /// Para onde o login do portal leva cada pessoa (nov/2026). Um login só para a equipe: quem
 /// atende ou colhe assinatura vai ao POSTO (as telas do portal de hoje); quem tem o perfil
-/// GERENTE vai à GESTÃO (o Gerente Geral no navegador). Quem tem os dois recebe os dois.
+/// GERENTE vai à GESTÃO (o Gerente Geral no navegador) e, desde dez/2026, a RECEPÇÃO também (só o
+/// menu do app Recepção). Quem tem os dois recebe os dois, a gestão primeiro.
 ///
 /// A regra mora aqui, num lugar só, com teste: a API decide a resposta do login e a gestão web
 /// decide quem entra com a MESMA função — duas réguas seriam duas portas.
@@ -16,12 +17,39 @@ public static class AcessoAoPortal
     public const string Gestao = "gestao";
 
     /// <summary>
-    /// A gestão web é do perfil Gerente. Não é um bit novo de permissão de propósito: o perfil
-    /// já é o que a direção atribui na tela de Acessos, e o enum de permissões está no último
-    /// bit seguro do <c>int</c>.
+    /// A gestão web é dos perfis que ela sabe mostrar (<see cref="NaGestao"/>): o Gerente e, desde
+    /// dez/2026, a Recepção. Não é um bit novo de permissão de propósito: o perfil já é o que a
+    /// direção atribui na tela de Acessos, e o enum de permissões está no último bit seguro do <c>int</c>.
     /// </summary>
     public static bool PodeGestao(UsuarioSistema u)
-        => u.Ativo && !u.DeveTrocarSenha && u.Perfil == PerfilAcesso.Gerente;
+        => u.Ativo && !u.DeveTrocarSenha && NaGestao(u.Perfil) is not null;
+
+    /// <summary>A área da gestão que é o menu do app Recepção (o rótulo que o catálogo gerado dá ao módulo).</summary>
+    public const string AreaDaRecepcao = "Recepção";
+
+    /// <summary>Recepção › Agenda › Dia (a Agenda do dia), a primeira tela de quem atende no balcão.</summary>
+    public const string AgendaDoDia = "fila";
+
+    /// <summary>
+    /// O que a gestão web mostra a um perfil. <paramref name="Area"/> nula é o menu inteiro (as quatro
+    /// áreas do Gerente Geral); com valor, só aquela área no menu — e, fora dele, só as telas que o
+    /// app daquele perfil também abre por navegação (as ocultas: a ficha, a tela do paciente).
+    /// <paramref name="TelaInicial"/> nula abre a primeira tela do menu. Dentro da área, quem decide
+    /// tela a tela continuam sendo os bits do usuário (o catálogo e o <c>Exigir</c> da tela).
+    /// </summary>
+    public sealed record GestaoDoPerfil(string? Area, string? TelaInicial);
+
+    /// <summary>
+    /// A gestão por perfil (dez/2026, pedido do dono: "liberar o acesso da recepção no portal").
+    /// O Gerente vê tudo e abre na Mesa da direção; a Recepção vê o menu do app Recepção e abre
+    /// na Agenda do dia. Os demais perfis não entram (nulo): o posto é o lugar deles.
+    /// </summary>
+    public static GestaoDoPerfil? NaGestao(PerfilAcesso perfil) => perfil switch
+    {
+        PerfilAcesso.Gerente => new GestaoDoPerfil(null, null),
+        PerfilAcesso.Recepcao => new GestaoDoPerfil(AreaDaRecepcao, AgendaDoDia),
+        _ => null,
+    };
 
     /// <summary>Colher assinatura de paciente no tablet (a coleta dos termos).</summary>
     public static bool PodeColher(UsuarioSistema u) => u.Ativo && !u.DeveTrocarSenha
