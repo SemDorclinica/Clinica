@@ -174,7 +174,59 @@ public static class CasalNaTela
     // ==================== a janela do horário ====================
 
     public const string AvisoNaJanela =
-        "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para mexer em um só, desfaça o casal antes.";
+        "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para um só, use \"Só um dos dois\".";
+
+    // ── O recibo do casal (fatia 2, §3.9) ──
+    public const string RotuloReciboDeCadaUm = "Recibo de cada um";
+    public const string DicaReciboDeCadaUm = "Dois recibos do mesmo pagamento, cada um com a parte e o nome de uma pessoa do casal";
+
+    public static string FeitoRecibosDeCadaUm(IEnumerable<string> numeros) => $"Recibos {string.Join(" e ", numeros)} emitidos.";
+
+    // ── O "só um" (fatia 2, §3.7) ──
+    public const string TituloSoUm = "Só um dos dois";
+    public const string RotuloFaltaDosDois = "Marcar falta dos dois";
+    public const string RotuloCancelarOsDois = "Cancelar os dois";
+    public const string RotuloRemarcarOsDois = "Remarcar os dois";
+
+    public static string RotuloSoVeio(string? quem) => $"Só {CasalNaAgenda.PrimeiroNome(quem)} veio";
+    public static string RotuloCancelarSo(string? quem) => $"Cancelar só {CasalNaAgenda.PrimeiroNome(quem)}";
+    public static string RotuloRemarcarSo(string? quem) => $"Remarcar só {CasalNaAgenda.PrimeiroNome(quem)}";
+
+    public static string DicaSoVeio(string? veio, string? faltou)
+        => $"{CasalNaAgenda.PrimeiroNome(faltou)} fica com falta e sai do casal; {CasalNaAgenda.PrimeiroNome(veio)} segue com o horário e com o pagamento.";
+
+    // As perguntas do "só um" em três linhas curtas: quem fica, quem sai e para onde vai o pagamento (QA do Design).
+    public const string RotuloVoltar = "Voltar";
+
+    public static string PerguntaSoVeio(string? veio, string? faltou)
+        => $"Falta só para {CasalNaAgenda.PrimeiroNome(faltou)}.\n{CasalNaAgenda.PrimeiroNome(veio)} fica no horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(veio)}.";
+
+    public static string PerguntaCancelarSo(string? sai, string? fica, string faixa)
+        => $"{CasalNaAgenda.PrimeiroNome(sai)} sai ({faixa}).\n{CasalNaAgenda.PrimeiroNome(fica)} fica, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.";
+
+    /// <summary>O casal só se desfaz quando a nova data for CONFIRMADA no Remarcar (QA do Design, dez/2026).</summary>
+    public static string PerguntaRemarcarSo(string? sai, string? fica)
+        => $"{CasalNaAgenda.PrimeiroNome(sai)} vai para outra data.\n{CasalNaAgenda.PrimeiroNome(fica)} fica neste horário, sem casal.\n"
+           + $"Pagamento: fica com {CasalNaAgenda.PrimeiroNome(fica)}.\nSe desistir, nada muda.";
+
+    /// <summary>O aviso no topo do Remarcar de um só do casal.</summary>
+    public static string AvisoRemarcarSo(string? sai, string? fica)
+        => $"Só {CasalNaAgenda.PrimeiroNome(sai)} muda de data. Ao salvar, {CasalNaAgenda.PrimeiroNome(fica)} fica no horário de agora, sem casal, "
+           + $"com o pagamento. Se fechar sem salvar, nada muda.";
+
+    /// <summary>A linha principal da cobrança do casal na lista de pagamentos: "Consulta de casal · Luana e Diego".</summary>
+    public static string CobrancaDoCasal(string nomes) => $"Consulta de casal · {nomes}";
+
+    /// <summary>"Sessão 08/12/2026" — o recebimento já está na coluna Situação (QA do Design, dez/2026).</summary>
+    public static string CobrancaDoCasalDetalhe(DateOnly sessao) => $"Sessão {sessao:dd/MM/yyyy}";
+
+    public static string FeitoSoVeio(string? veio, string? faltou)
+        => $"Falta marcada para {CasalNaAgenda.PrimeiroNome(faltou)}. {CasalNaAgenda.PrimeiroNome(veio)} segue no horário.";
+
+    public static string FeitoCancelarSo(string? sai, string? fica)
+        => $"Horário de {CasalNaAgenda.PrimeiroNome(sai)} cancelado. {CasalNaAgenda.PrimeiroNome(fica)} segue no horário.";
     /// <summary>
     /// O aviso do "Editar o horário" de um horário de casal (bateria da Jade, dez/2026): a tela não falava do casal e
     /// oferecia "Recebido agora" no parceiro, que o serviço recusa depois. Ali o pagamento NÃO se oferece.
@@ -185,7 +237,7 @@ public static class CasalNaTela
         return ehTitular
             ? $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica neste horário."
             : $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica no horário de "
-              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}, e não se recebe aqui.";
+              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}: o que você receber aqui é registrado lá.";
     }
 
     public const string RotuloDesfazer = "Desfazer o casal";

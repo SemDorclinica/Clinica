@@ -738,3 +738,7 @@ input[type="date"].campo::-webkit-date-and-time-value, input[type="time"].campo:
 .selo-reserva .icone{width:14px;height:14px}
 @media (max-width:760px){.reserva-sf-duas{grid-template-columns:1fr}}
 .reserva-sf-nota{margin:var(--space-1) 0 0;font-size:var(--text-small-size)}
+
+/* Estorno: o ícone da linha das guias com respiro (QA do Design, dez/2026). */
+.rec-estorno-guias{display:flex;align-items:center;gap:var(--space-2)}
+.rec-estorno-mais{margin-bottom:var(--space-6)}

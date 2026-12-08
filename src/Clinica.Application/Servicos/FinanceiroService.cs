@@ -278,8 +278,8 @@ public sealed class FinanceiroService
         if (lancamento.Status == StatusLancamento.Realizado)
             await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(lancamento.DataPagamento ?? lancamento.Data, lancamento.FormaPagamento, ct);
         await new ContasService(_repo).ReabrirBaixaDesdobradaAsync(lancamento, operador, ct);
-        var recibo = await _repo.ReciboVigenteDoLancamentoAsync(lancamento.Id, ct);
-        if (recibo is not null)
+        // Todos os recibos vigentes: no casal, o "Recibo de cada um" são dois ligados à mesma entrada.
+        foreach (var recibo in await _repo.RecibosVigentesDoLancamentoAsync(lancamento.Id, ct))
             await new DocumentoFinanceiroService(_repo).CancelarAsync(recibo.Id, "Pagamento cancelado: " + motivo.Trim(), operador, ct);
         lancamento.Status = StatusLancamento.Cancelado;
         var observacaoCancelamento = string.IsNullOrWhiteSpace(lancamento.Observacoes)

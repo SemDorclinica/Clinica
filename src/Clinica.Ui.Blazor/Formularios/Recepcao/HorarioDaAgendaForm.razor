@@ -83,16 +83,29 @@
                     }
                     <div class="gh-acoes">
                         <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado)" @onclick="Remarcar"
-                                title="@(PodeEditar ? "Mover o horário — o registro e o histórico ficam" : "Seu acesso não permite mexer na agenda.")">Remarcar</button>
+                                title="@(PodeEditar ? "Mover o horário — o registro e o histórico ficam" : "Seu acesso não permite mexer na agenda.")">@(c.EhCasal ? CasalNaTela.RotuloRemarcarOsDois : "Remarcar")</button>
                         <button type="button" class="botao" disabled="@(!c.TemTelefone || _ocupado)" @onclick="ConfirmarAsync"
                                 title="Abre o WhatsApp com a confirmação pronta">Confirmar pelo WhatsApp</button>
                         <button type="button" class="botao" disabled="@_ocupado" @onclick="ComprovanteAsync"
                                 title="O papel que o paciente leva — sem valor e sem diagnóstico">Comprovante</button>
                         <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="QuemChamarAsync"
                                 title="Aponta a lista de espera para este horário">Quem chamar?</button>
-                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="MarcarFaltaAsync">Marcar falta</button>
-                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarAsync">Cancelar horário</button>
+                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="MarcarFaltaAsync">@(c.EhCasal ? CasalNaTela.RotuloFaltaDosDois : "Marcar falta")</button>
+                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarAsync">@(c.EhCasal ? CasalNaTela.RotuloCancelarOsDois : "Cancelar horário")</button>
                     </div>
+                    @* O "SÓ UM" (dez/2026, fatia 2): falta, cancelar e remarcar de uma pessoa só; o dinheiro fica com quem segue. *@
+                    @if (c.EhCasal && _parId is not null)
+                    {
+                        <h3 class="gh-rotulo">@CasalNaTela.TituloSoUm</h3>
+                        <div class="gh-acoes">
+                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="() => SoUmVeioAsync(c.AgendamentoId, c.Paciente, _parId.Value, _parDoCasal)"
+                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(c.Paciente, _parDoCasal) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(c.Paciente)</button>
+                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="() => SoUmVeioAsync(_parId.Value, _parDoCasal, c.AgendamentoId, c.Paciente)"
+                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(_parDoCasal, c.Paciente) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(_parDoCasal)</button>
+                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="RemarcarSoEsteAsync">@CasalNaTela.RotuloRemarcarSo(c.Paciente)</button>
+                            <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarSoEsteAsync">@CasalNaTela.RotuloCancelarSo(c.Paciente)</button>
+                        </div>
+                    }
                 }
                 @if (c.ForaDoDia)
                 {
@@ -199,7 +212,7 @@ else if (_modo == Modo.Juntar && _cartao is { } jc)
 }
 else if (_modo == Modo.Remarcar && _cartao is { } r)
 {
-    <AgendamentoForm AgendamentoId="r.AgendamentoId" AoFechar="AoFechar" AoConcluir="RemarcouAsync" />
+    <AgendamentoForm AgendamentoId="r.AgendamentoId" SoEsteDoCasal="_soEste" AoFechar="FecharEsperaAsync" AoConcluir="RemarcouAsync" />
 }
 else if (_modo == Modo.Espera && _cartao is { } e)
 {
@@ -233,6 +246,8 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     // ---- O casal (dez/2026, fatia 1b) ----
     private bool _aceitaCasal;
     private string? _parDoCasal;
+    private int? _parId;
+    private bool _soEste;
     private Paciente? _novoParceiro;
     private bool _novoParceiroParticular;
     private string? _novoParceiroGuia = string.Empty;
@@ -397,7 +412,10 @@ else if (_modo == Modo.Espera && _cartao is { } e)
             if (Descartada) return;
             _aceitaCasal = CasalNaAgenda.AceitaCasal(a.ModalidadePrevista == ModalidadeAtendimento.Consulta, a.EspecialidadeConsultaCodigo);
             _cartao = GradeDaAgendaNaTela.Cartao(a, new Dictionary<int, RespostaDeConfirmacao>(), consultas: consultas, lidos: doCasal);
-            _parDoCasal = CasalNaAgenda.OutroDoCasal(a, doCasal)?.Paciente?.Nome;
+            var par = CasalNaAgenda.OutroDoCasal(a, doCasal);
+            _parDoCasal = par?.Paciente?.Nome;
+            // O "só um" (fatia 2) só vale enquanto o outro também está em aberto.
+            _parId = par is { Status: StatusAgendamento.Agendado } ? par.Id : null;
         }
         catch (Exception ex)
         {
@@ -460,6 +478,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private void Remarcar()
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        _soEste = false;
         _modo = Modo.Remarcar;
     }
 
@@ -580,6 +599,50 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         Notificacoes.Info("Horário cancelado.");
         await FecharMudandoAsync();
     }, "cancelamento do horário");
+
+    // ==================== o "só um" do casal (fatia 2) ====================
+
+    /// <summary>Só um veio: falta no outro, que sai do casal; quem veio segue com o horário e o pagamento.</summary>
+    private Task SoUmVeioAsync(int veioId, string? veio, int faltouId, string? faltou) => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloSoVeio(veio), CasalNaTela.PerguntaSoVeio(veio, faltou),
+                perigoso: false, confirmar: CasalNaTela.RotuloSoVeio(veio), voltar: CasalNaTela.RotuloVoltar)) return;
+        IReadOnlyList<string> avisos;
+        using (var escopo = Escopo())
+            avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().SoUmCompareceuAsync(faltouId, Operador);
+        // A última frase do serviço é o "segue com o horário" — a notificação já diz isso.
+        var deGuia = avisos.Take(avisos.Count - 1).ToList();
+        if (deGuia.Count > 0) await Dialogos.AvisoAsync($"Atenção — {faltou}", string.Join("\n\n", deGuia));
+        Notificacoes.Info(CasalNaTela.FeitoSoVeio(veio, faltou));
+        await FecharMudandoAsync();
+    }, "só um compareceu");
+
+    private Task CancelarSoEsteAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        var c = _cartao!;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloCancelarSo(c.Paciente), CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, c.Faixa),
+                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente), voltar: CasalNaTela.RotuloVoltar)) return;
+        IReadOnlyList<string> avisos;
+        using (var escopo = Escopo())
+            avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().CancelarSoUmAsync(c.AgendamentoId, null, Operador);
+        var deGuia = avisos.Take(avisos.Count - 1).ToList();
+        if (deGuia.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", deGuia));
+        Notificacoes.Info(CasalNaTela.FeitoCancelarSo(c.Paciente, _parDoCasal));
+        await FecharMudandoAsync();
+    }, "cancelar só um do casal");
+
+    /// <summary>Abre o Remarcar de sempre em modo "só este": o casal só se desfaz quando a nova data é gravada.</summary>
+    private Task RemarcarSoEsteAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        var c = _cartao!;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal),
+                perigoso: false, confirmar: "Escolher a nova data", voltar: CasalNaTela.RotuloVoltar)) return;
+        _soEste = true;
+        _modo = Modo.Remarcar;
+    }, "remarcar só um do casal");
 
     /// <summary>
     /// Cancela o que ainda está marcado da série. A PRÉVIA vem antes da pergunta (quantas e

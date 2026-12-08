@@ -44,6 +44,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             && d.Tipo == TipoDocumentoFinanceiro.Recibo && d.CanceladoEm == null)
             .OrderBy(d => d.Id).FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<DocumentoFinanceiro>> RecibosVigentesDoLancamentoAsync(int lancamentoId, CancellationToken ct = default)
+        => await _db.DocumentosFinanceiros.Include(d => d.Itens).Where(d => d.LancamentoFinanceiroId == lancamentoId
+            && d.Tipo == TipoDocumentoFinanceiro.Recibo && d.CanceladoEm == null)
+            .OrderBy(d => d.Id).ToListAsync(ct);
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDaTransacaoBancariaAsync(
         string idBancario, string? conta, CancellationToken ct = default)
         => await _db.Lancamentos.Where(l => l.IdBancario == idBancario && l.ContaBancariaConciliacao == conta
@@ -3637,6 +3642,22 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                         && l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado)
             .OrderBy(l => l.Id)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> EntradasParaTrocaDeTitularAsync(
+        int agendamentoId, int? atendimentoId, CancellationToken ct = default)
+        => await _db.Lancamentos
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado
+                        && (l.AgendamentoId == agendamentoId || (atendimentoId != null && l.AtendimentoId == atendimentoId)))
+            .OrderBy(l => l.Id)
+            .ToListAsync(ct);
+
+    public Task<bool> AtendimentoNoRepasseFechadoAsync(int atendimentoId, CancellationToken ct = default)
+        => ConsultaAtendimentoNoRepasseFechado(atendimentoId).AnyAsync(ct);
+
+    /// <summary>A consulta do <see cref="AtendimentoNoRepasseFechadoAsync"/>, pública para a rede de tradução.</summary>
+    public IQueryable<ItemRepasse> ConsultaAtendimentoNoRepasseFechado(int atendimentoId)
+        => _db.ItensRepasse.Where(i => i.AtendimentoId == atendimentoId && i.Origem == OrigemItemRepasse.Particular
+                                       && i.CanceladoEm == null && i.Fechamento!.CanceladoEm == null);
 
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDosAtendimentosAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)

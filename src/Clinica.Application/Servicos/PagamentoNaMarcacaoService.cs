@@ -50,6 +50,14 @@ public sealed class PagamentoNaMarcacaoService
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
+        // O CASAL (dez/2026, fatia 2, §3.6): o casal paga uma vez, na entrada da titular. Receber pelo horário do
+        // parceiro deixou de ser recusa: o pagamento vai para o horário dela (a tela diz isso antes de gravar).
+        if (Modelos.CasalNaAgenda.EhParceiro(ag)
+            && (await _repo.AgendamentosDoCasalAsync(ag.CasalId!, ct)).FirstOrDefault(a => a.CasalTitular == true) is { } daTitular)
+        {
+            ag = daTitular;
+            agendamentoId = daTitular.Id;
+        }
         if (!SessaoParticular.Eh(ag))
             throw new InvalidOperationException(
                 "Só a sessão particular é paga no balcão ao marcar — o dinheiro do convênio entra pela guia.");
@@ -57,12 +65,6 @@ public sealed class PagamentoNaMarcacaoService
             throw new InvalidOperationException("Este horário não está mais marcado — reabra-o antes de receber.");
         if (pagamento.Valor <= 0m)
             throw new InvalidOperationException("Informe o valor cobrado do paciente.");
-        // O CASAL (dez/2026, fatia 1): o casal paga uma vez, no horário da titular.
-        if (Modelos.CasalNaAgenda.EhParceiro(ag))
-        {
-            var titular = (await _repo.AgendamentosDoCasalAsync(ag.CasalId!, ct)).FirstOrDefault(a => a.CasalTitular == true);
-            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaPagamentoNoParceiro(titular?.Paciente?.Nome));
-        }
         // Dois cliques, ou duas máquinas: um horário se paga uma vez.
         if ((await _repo.EntradasDoHorarioAsync(agendamentoId, ct)).Count > 0
             || (ag.AtendimentoId is { } jaTem && await _repo.ExisteEntradaVivaAsync(null, jaTem, ct)))

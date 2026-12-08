@@ -299,6 +299,8 @@
 @code {
     /// <summary>Remarcar/editar um horário que já existe; nulo = horário novo.</summary>
     [Parameter] public int? AgendamentoId { get; set; }
+    /// <summary>"Remarcar só um" do casal (fatia 2): ao salvar, este horário sai do casal e muda sozinho.</summary>
+    [Parameter] public bool SoEsteDoCasal { get; set; }
     /// <summary>Dia pré-escolhido (o vão clicado, o dia da grade). Nulo = hoje.</summary>
     [Parameter] public DateTime? Data { get; set; }
     /// <summary>Hora pré-escolhida, "HH:mm". Nulo = 09:00 (o padrão do WPF).</summary>
@@ -532,14 +534,17 @@
                     return;
                 }
                 AplicarHorario(ag);
-                // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, não oferece receber.
+                // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, o que se recebe vai para a
+                // titular (fatia 2) — o pago que conta é o do horário dela.
                 if (ag.CasalId is not null)
                 {
                     var doCasal = await sp.GetRequiredService<CasalService>().DoCasalAsync(id);
                     var par = CasalNaAgenda.OutroDoCasal(ag, doCasal);
                     _ehParceiroDoCasal = ag.CasalTitular != true;
-                    _avisoDoCasal = CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
-                        _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
+                    _titularDoCasalId = _ehParceiroDoCasal ? par?.Id : null;
+                    _avisoDoCasal = SoEsteDoCasal ? CasalNaTela.AvisoRemarcarSo(ag.Paciente?.Nome, par?.Paciente?.Nome)
+                        : CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
+                            _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
                 }
                 // Remarcar pela Agenda da conversa (nov/2026): a vaga escolhida lá chega como o NOVO dia, hora e profissional.
                 // Sem eles (a Agenda do dia, a janela do horário), o formulário abre no horário de hoje, como sempre.
@@ -587,6 +592,7 @@
     /// <summary>Na edição de um horário de casal: o aviso, e se este é o do parceiro (sem "Recebido agora").</summary>
     private string? _avisoDoCasal;
     private bool _ehParceiroDoCasal;
+    private int? _titularDoCasalId;
 
     private void AplicarHorario(Agendamento ag)
     {
@@ -879,7 +885,8 @@
         else _precoDoTipo = null;
         if (_paciente is not { } paciente || _modalidade is not { } modalidade
             || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular)
-            || _ehParceiroDoCasal)
+            // Remarcar só um do casal: o pagamento fica com quem continua no horário; aqui não se recebe.
+            || SoEsteDoCasal)
         {
             _cobranca = string.Empty;
             _ofereceReceber = false;
@@ -895,7 +902,7 @@
             var preco = await sp.GetRequiredService<PrecoParticularService>().ProporAsync(modalidade.Codigo, modalidade.Base, especialidade, data, profissionalId: profissionalId);
             var pacote = await sp.GetRequiredService<PacoteService>().ADebitarAsync(paciente.Id, data);
             // Na edição: o que este horário já pagou. Lido aqui, no mesmo escopo, em sequência.
-            var pago = AgendamentoId is { } horario
+            var pago = (_titularDoCasalId ?? AgendamentoId) is { } horario
                 ? await sp.GetRequiredService<PagamentoNaMarcacaoService>().PagoPeloHorarioAsync(horario) : 0m;
             if (g != _gCobranca || Descartada) return;
             // Com o bloco de pagamento à vista, a frase não pode mandar ao Finalizar.
@@ -1040,7 +1047,8 @@
                     avisosGuia: avisos, coletaPreventivo: EhConsulta && _preventivo,
                     particular: _particular,
                     // Na edição o formulário SABE da marca: vazio limpa, código troca.
-                    infertilidadeGuiaDe: GuiaDaInfertilidade ?? string.Empty);
+                    infertilidadeGuiaDe: GuiaDaInfertilidade ?? string.Empty,
+                    soEsteDoCasal: SoEsteDoCasal);
             }
             else if (PedidoListaEsperaId is { } pedidoId)
             {
