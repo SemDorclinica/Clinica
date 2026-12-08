@@ -289,14 +289,36 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
     /// </summary>
     private static void EscolherPaciente(IRenderedFragment form, string nome)
     {
-        Agir(form, f => f.Find("input[placeholder='Buscar por nome ou CPF']"), e => e.InputAsync(new ChangeEventArgs { Value = nome }));
+        // A busca é REENVIADA dentro do laço: a abertura do formulário chama StateHasChanged e,
+        // no runner carregado, a re-renderização podia engolir a única digitação (a lista
+        // aparecia com TODOS os pacientes e o nome nunca chegava). O input é achado de novo a
+        // cada tentativa (o id do evento muda a cada renderização) e o reenvio espera 1 s entre
+        // um e outro, salvo quando o campo já não tem o nome: o seletor agrupa as teclas por
+        // 250 ms e cancela a busca anterior, então reenviar a cada volta nunca a deixaria terminar.
+        var ultimoEnvio = DateTime.MinValue;
+        void Digitar()
+        {
+            try
+            {
+                form.Find("input[placeholder='Buscar por nome ou CPF']")
+                    .InputAsync(new ChangeEventArgs { Value = nome }).GetAwaiter().GetResult();
+                ultimoEnvio = DateTime.UtcNow;
+            }
+            catch (UnknownEventHandlerIdException) { }
+        }
         try
         {
             Esperar(() =>
             {
                 if (form.FindAll(".seletor-escolhido").Count > 0) return true;
                 var linha = form.FindAll(".seletor-resultados li").FirstOrDefault(li => li.TextContent.Contains(nome));
-                if (linha is null) return false;
+                if (linha is null)
+                {
+                    var campo = form.FindAll("input[placeholder='Buscar por nome ou CPF']").FirstOrDefault();
+                    if (campo is not null && (campo.GetAttribute("value") != nome || DateTime.UtcNow - ultimoEnvio > TimeSpan.FromSeconds(1)))
+                        Digitar();
+                    return false;
+                }
                 try { linha.ClickAsync(new MouseEventArgs()).GetAwaiter().GetResult(); } catch (UnknownEventHandlerIdException) { }
                 return form.FindAll(".seletor-escolhido").Count > 0;
             });

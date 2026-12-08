@@ -829,4 +829,81 @@ public class CasalTests : IDisposable
         var bytes = await new AgendaPdfService(_repo, _agenda).ComprovanteAsync(r.Parceiro.Id);
         System.Text.Encoding.ASCII.GetString(bytes, 0, 4).Should().Be("%PDF");
     }
+
+    // ==================== o nome curto do casal (bateria leiga, 08/12/2026) ====================
+    // "Só HML veio" duas vezes, "HML e HML", "Casal com HML": com o mesmo primeiro nome nos dois, o rótulo
+    // não dizia QUEM. A regra mora em CasalNaAgenda.NomeCurto; os rótulos todos passam por ela.
+
+    [Theory]
+    [InlineData("Talita dos Santos", "Marcos Fictício", "Talita")]
+    [InlineData("HML Ana Teste", "HML Beto Teste", "HML Ana")]
+    [InlineData("HML Beto Teste", "HML Ana Teste", "HML Beto")]
+    [InlineData("Maria de Souza", "Maria da Silva", "Maria Souza")]
+    [InlineData("Ana Lima", "ana lima souza", "Ana Lima")]
+    [InlineData("José Fictício", "Jose Outro", "José Fictício")]
+    [InlineData("Ana Lima", "Ana Lima", "Ana Lima")]
+    [InlineData("Ana Lima", null, "Ana")]
+    [InlineData("  Ana   Lima ", "", "Ana")]
+    [InlineData(null, "Ana Lima", "")]
+    public void O_nome_curto_diferencia_quem_tem_o_mesmo_primeiro_nome(string? nome, string? doOutro, string esperado)
+        => CasalNaAgenda.NomeCurto(nome, doOutro).Should().Be(esperado);
+
+    [Fact]
+    public void Os_rotulos_do_casal_com_o_mesmo_primeiro_nome_dizem_quem_e_quem()
+    {
+        const string ana = "HML Ana Teste", beto = "HML Beto Teste";
+        CasalNaTela.RotuloSoVeio(ana, beto).Should().Be("Só HML Ana veio");
+        CasalNaTela.RotuloSoVeio(beto, ana).Should().Be("Só HML Beto veio");
+        CasalNaTela.RotuloCancelarSo(ana, beto).Should().NotBe(CasalNaTela.RotuloCancelarSo(beto, ana));
+        CasalNaAgenda.Rotulo(ana, beto).Should().Be("HML Ana Teste + HML Beto");
+        var (a, b) = CasalNaAgenda.NomesCurtos(ana, beto);
+        a.Should().NotBe(b);
+
+        var titular = new Agendamento { Id = 1, CasalId = "c1", CasalTitular = true, Paciente = new Paciente { Nome = ana } };
+        var parceiro = new Agendamento { Id = 2, CasalId = "c1", CasalTitular = false, Paciente = new Paciente { Nome = beto } };
+        CasalNaAgenda.Selo(titular, [titular, parceiro]).Should().Be("Casal com HML Beto");
+        CasalNaAgenda.Selo(parceiro, [titular, parceiro]).Should().Be("Casal com HML Ana");
+
+        // Nomes que já diferem no primeiro continuam curtos como antes.
+        CasalNaTela.RotuloSoVeio("Talita dos Santos", "Marcos Fictício").Should().Be("Só Talita veio");
+    }
+
+    // ==================== a contagem da rodada de confirmações bate com a lista ====================
+
+    [Fact]
+    public async Task A_rodada_de_confirmacoes_conta_o_casal_uma_vez_como_a_lista_mostra()
+    {
+        // Bateria leiga, 08/12: "as 6 sessão(ões) do dia já estavam na rodada" com 5 linhas na lista.
+        await CasalAsync();
+        var sozinha = await PacienteAsync("Paciente Sozinha Fictícia", Sexo.Feminino);
+        await _agenda.AgendarAsync(sozinha, Hora.AddHours(2), ModalidadeAtendimento.Consulta, null,
+            especialidadeConsultaCodigo: Infertilidade, profissionalId: _medica, operador: "recepcao", particular: true);
+        var dia = DateOnly.FromDateTime(Hora);
+        var campanhas = new CampanhaService(_repo);
+
+        var primeira = await campanhas.GerarConfirmacoesAsync(dia);
+        var linhas = ConfirmacoesNaTela.Montar(await campanhas.ContatosAsync(TipoContato.ConfirmacaoSessao, null, dia, dia), dia);
+        linhas.Should().HaveCount(2, "o casal é uma linha, a paciente sozinha outra");
+        primeira.Gerados.Should().Be(linhas.Count);
+
+        var segunda = await campanhas.GerarConfirmacoesAsync(dia);
+        segunda.Gerados.Should().Be(0);
+        segunda.JaExistiam.Should().Be(linhas.Count);
+        ConfirmacoesNaTela.ResultadoDaGeracao(segunda.Gerados, segunda.JaExistiam).Should().Contain("2");
+    }
+
+    // ==================== Consultas de convênio não lista particular ====================
+
+    [Fact]
+    public void Consultas_de_convenio_nao_lista_paciente_particular()
+    {
+        var particular = new StatusConsultaPaciente(1, "Particular Fictícia", Convenio.Personalizado, true, null, null, null, false,
+            true, NivelUrgencia.Vermelho) { ConvenioCodigo = Particular };
+        var unimed = new StatusConsultaPaciente(2, "Unimed Fictícia", Convenio.UnimedPadrao, true, null, null, null, false,
+            true, NivelUrgencia.Vermelho) { ConvenioCodigo = "UnimedPadrao" };
+
+        ConsultasNaTela.EhDeConvenio(particular).Should().BeFalse();
+        ConsultasNaTela.EhDeConvenio(unimed).Should().BeTrue();
+        ConsultasNaTela.Ordenar([particular, unimed]).Select(l => l.Paciente).Should().Equal("Unimed Fictícia");
+    }
 }

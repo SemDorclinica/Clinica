@@ -99,11 +99,11 @@
                         <h3 class="gh-rotulo">@CasalNaTela.TituloSoUm</h3>
                         <div class="gh-acoes">
                             <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="() => SoUmVeioAsync(c.AgendamentoId, c.Paciente, _parId.Value, _parDoCasal)"
-                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(c.Paciente, _parDoCasal) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(c.Paciente)</button>
+                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(c.Paciente, _parDoCasal) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(c.Paciente, _parDoCasal)</button>
                             <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="() => SoUmVeioAsync(_parId.Value, _parDoCasal, c.AgendamentoId, c.Paciente)"
-                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(_parDoCasal, c.Paciente) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(_parDoCasal)</button>
-                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="RemarcarSoEsteAsync">@CasalNaTela.RotuloRemarcarSo(c.Paciente)</button>
-                            <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarSoEsteAsync">@CasalNaTela.RotuloCancelarSo(c.Paciente)</button>
+                                    title="@(PodeEditar ? CasalNaTela.DicaSoVeio(_parDoCasal, c.Paciente) : "Seu acesso não permite mexer na agenda.")">@CasalNaTela.RotuloSoVeio(_parDoCasal, c.Paciente)</button>
+                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="RemarcarSoEsteAsync">@CasalNaTela.RotuloRemarcarSo(c.Paciente, _parDoCasal)</button>
+                            <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarSoEsteAsync">@CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal)</button>
                         </div>
                     }
                 }
@@ -606,8 +606,8 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private Task SoUmVeioAsync(int veioId, string? veio, int faltouId, string? faltou) => AgirAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
-        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloSoVeio(veio), CasalNaTela.PerguntaSoVeio(veio, faltou),
-                perigoso: false, confirmar: CasalNaTela.RotuloSoVeio(veio), voltar: CasalNaTela.RotuloVoltar)) return;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloSoVeio(veio, faltou), CasalNaTela.PerguntaSoVeio(veio, faltou),
+                perigoso: false, confirmar: CasalNaTela.RotuloSoVeio(veio, faltou), voltar: CasalNaTela.RotuloVoltar)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().SoUmCompareceuAsync(faltouId, Operador);
@@ -622,8 +622,8 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloCancelarSo(c.Paciente), CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, c.Faixa),
-                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente), voltar: CasalNaTela.RotuloVoltar)) return;
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, c.Faixa),
+                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal), voltar: CasalNaTela.RotuloVoltar)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().CancelarSoUmAsync(c.AgendamentoId, null, Operador);
@@ -638,7 +638,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal),
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal),
                 perigoso: false, confirmar: "Escolher a nova data", voltar: CasalNaTela.RotuloVoltar)) return;
         _soEste = true;
         _modo = Modo.Remarcar;

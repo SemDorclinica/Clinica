@@ -57,9 +57,10 @@ public static class EstornoNaTela
     public const string PerguntaDoCasal = "O que estornar?";
 
     public static string OpcaoCasalInteiro(CasalNoEstorno c)
-        => $"O casal inteiro ({Modelos.CasalNaAgenda.PrimeiroNome(c.Titular)} e {Modelos.CasalNaAgenda.PrimeiroNome(c.Parceiro)})";
+        => $"O casal inteiro ({Modelos.CasalNaAgenda.NomeCurto(c.Titular, c.Parceiro)} e {Modelos.CasalNaAgenda.NomeCurto(c.Parceiro, c.Titular)})";
 
-    public static string OpcaoSoUm(CasalNoEstorno c) => $"Só {Modelos.CasalNaAgenda.PrimeiroNome(c.EhTitular ? c.Titular : c.Parceiro)}";
+    public static string OpcaoSoUm(CasalNoEstorno c)
+        => $"Só {(c.EhTitular ? Modelos.CasalNaAgenda.NomeCurto(c.Titular, c.Parceiro) : Modelos.CasalNaAgenda.NomeCurto(c.Parceiro, c.Titular))}";
 
     /// <summary>
     /// A frase do que acontece com o casal e com o dinheiro, conforme a escolha. No "casal inteiro" o dinheiro só
