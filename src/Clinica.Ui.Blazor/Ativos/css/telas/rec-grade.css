@@ -44,6 +44,9 @@
 .rg-corpo.semana{grid-template-columns:224px minmax(0,1fr)}
 @container grade (max-width:1250px){
   .rg-calendario{display:none}
+  /* A .rg-lateral{display:flex}, mais abaixo e com o mesmo peso, devolvia o calendário à coluna 1fr e a grade caía
+     nos 224 px (a 1024). Correção do Design SemDor, avisos-vencidos/desenho/TOM-FINAL.md. */
+  .rg-corpo>.rg-calendario{display:none}
   .rg-corpo{grid-template-columns:minmax(0,1fr) 264px}
   .rg-corpo.semana{grid-template-columns:minmax(0,1fr)}
 }
@@ -141,6 +144,14 @@
 .rg-cartao.etapa-EmAtendimento .rg-contexto{color:var(--acento);font-weight:600}
 .rg-cartao.etapa-Chamado .rg-contexto{color:var(--marca-navy);font-weight:600}
 .rg-selos{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+/* Cartão estreito (vários horários lado a lado): os selos viravam "C" e "La". Abaixo de 64 px eles saem; o CASAL
+   continua visível pela marca fixa de 13 px no canto — duas bolinhas, uma por pessoa (QA do Design, dez/2026). */
+.rg-cartao{container-type:inline-size}
+@container (max-width:64px){ .rg-cartao .rg-selos{display:none} }
+.rg-cartao.casal{position:relative;padding-left:20px}
+.rg-cartao.casal::after{content:"";position:absolute;top:3px;left:4px;width:13px;height:13px;border-radius:999px;
+  background:radial-gradient(circle at 4px 50%,var(--acento) 2.5px,transparent 3px),
+             radial-gradient(circle at 9px 50%,var(--acento) 2.5px,transparent 3px),var(--acento-suave)}
 .rg-selo{padding:0 6px;border-radius:var(--radius-pequeno);border:1px solid var(--marca-medio);background:var(--acento-suave);
   color:var(--acento);white-space:nowrap}
 .rg-selo.aviso{border-color:var(--aviso);background:var(--aviso-suave);color:var(--aviso-texto)}

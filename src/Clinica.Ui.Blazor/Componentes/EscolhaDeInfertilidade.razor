@@ -13,7 +13,7 @@
 
 <div class="infertilidade">
     <label class="infertilidade-guia">
-        <span>@InfertilidadeNaTela.Rotulo · @(Particular ? CasalNaTela.ClassificarComo : InfertilidadeNaTela.RotuloDaGuia).ToLowerInvariant()</span>
+        <span>@InfertilidadeNaTela.Cabecalho(Particular)</span>
         <select class="campo" value="@(Guia ?? string.Empty)" disabled="@Desabilitado"
                 @onchange="e => GuiaChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
             <option value="">Escolha a guia</option>

@@ -24,7 +24,31 @@ public static class CasalNaTela
     public const string DicaDoParticular = "Só para relatório e repasse. No particular não há guia de convênio.";
 
     public const string FaltaParceiroBotao = "Falta: escolha o parceiro(a)";
-    public const string FaltaGuiaBotao = "Falta: a guia de cada um";
+    /// <summary>
+    /// Os avisos do lançamento do casal: sem repetição, e o "Atendimento PARTICULAR…" de cada um vira UM aviso que diz
+    /// a quem vale ("para os dois", ou o nome), sem caixa alta (QA do Design, dez/2026).
+    /// </summary>
+    public static IReadOnlyList<string> AvisosDoCasal(IEnumerable<string> avisos, string titular, string parceiro,
+        bool titularParticular, bool parceiroParticular)
+    {
+        var lista = avisos.Distinct().ToList();
+        if (lista.RemoveAll(a => a == Servicos.AtendimentoService.AvisoParticular) == 0) return lista;
+        var quem = titularParticular && parceiroParticular ? "para os dois"
+            : "para " + CasalNaAgenda.PrimeiroNome(titularParticular ? titular : parceiro);
+        lista.Insert(0, $"Atendimento particular {quem}: não há guia a faturar. O registro das sessões fica, e a cobrança é no caixa.");
+        return lista;
+    }
+
+    /// <summary>"classificar Rafael" no particular (não há guia) ou "a guia de Rafael" pelo plano.</summary>
+    public static string FaltaClassificar(string? nome, bool particular)
+    {
+        var quem = string.IsNullOrWhiteSpace(nome) ? "o parceiro(a)" : CasalNaAgenda.PrimeiroNome(nome);
+        return particular ? $"classificar {quem}" : $"a guia de {quem}";
+    }
+
+    /// <summary>A frase do clique quando falta classificar alguém do particular.</summary>
+    public static string RecusaSemClassificar(string? nome)
+        => $"Escolha em \"{ClassificarComo}\" a especialidade de {(string.IsNullOrWhiteSpace(nome) ? "cada um" : CasalNaAgenda.PrimeiroNome(nome))}: é para relatório e repasse.";
 
     /// <summary>O rótulo da coluna da guia: "Classificar como" quando ninguém vai pelo plano.</summary>
     public static string RotuloDaGuia(bool titularParticular, bool parceiroParticular)
@@ -111,6 +135,24 @@ public static class CasalNaTela
     /// <summary>"Cecília Moura Brandão + Rafael" — a linha "Paciente" do resumo.</summary>
     public static string Pacientes(string? titular, string? parceiro) => CasalNaAgenda.Rotulo(titular, parceiro);
 
+    /// <summary>
+    /// "Cecília e Rafael Brandão" — o resumo à direita, que é estreito: os primeiros nomes e o último sobrenome
+    /// quando é o mesmo; senão "Cecília e Rafael" (QA do Design, dez/2026).
+    /// </summary>
+    public static string NomesCurtos(string? titular, string? parceiro)
+    {
+        string Ultimo(string? n) => n?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 1 } p ? p[^1] : "";
+        var a = CasalNaAgenda.PrimeiroNome(titular);
+        var b = CasalNaAgenda.PrimeiroNome(parceiro);
+        var sobrenome = Ultimo(titular);
+        return sobrenome.Length > 0 && string.Equals(sobrenome, Ultimo(parceiro), StringComparison.OrdinalIgnoreCase)
+            ? $"{a} e {b} {sobrenome}" : $"{a} e {b}";
+    }
+
+    /// <summary>O subtítulo da janela do horário: a faixa e, no casal, com quem (QA do Design: o título só dizia a titular).</summary>
+    public static string? SubtituloDaJanela(string? faixa, string? par)
+        => string.IsNullOrWhiteSpace(par) ? faixa : $"{faixa} · Com {par.Trim()} · mesmo horário";
+
     /// <summary>A linha "Guias" do resumo: uma por carteirinha de quem vai pelo plano.</summary>
     public static string GuiasDoCasal(string titular, string parceiro, bool titularParticular, bool parceiroParticular)
         => (titularParticular, parceiroParticular) switch
@@ -133,6 +175,19 @@ public static class CasalNaTela
 
     public const string AvisoNaJanela =
         "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para mexer em um só, desfaça o casal antes.";
+    /// <summary>
+    /// O aviso do "Editar o horário" de um horário de casal (bateria da Jade, dez/2026): a tela não falava do casal e
+    /// oferecia "Recebido agora" no parceiro, que o serviço recusa depois. Ali o pagamento NÃO se oferece.
+    /// </summary>
+    public static string AvisoNaEdicao(string? outro, bool ehTitular, string? titular)
+    {
+        var com = string.IsNullOrWhiteSpace(outro) ? "Horário de casal" : $"Horário de casal com {outro.Trim()}";
+        return ehTitular
+            ? $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica neste horário."
+            : $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica no horário de "
+              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}, e não se recebe aqui.";
+    }
+
     public const string RotuloDesfazer = "Desfazer o casal";
     public const string RotuloAcrescentar = "Acrescentar parceiro(a)";
     public const string RotuloJuntar = "Juntar ao casal";

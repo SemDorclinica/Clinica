@@ -70,7 +70,7 @@
                                             Parceiro="_parceiro" ParceiroChanged="EscolherParceiro"
                                             ParceiroParticular="_parceiroParticular" ParceiroParticularChanged="@(v => { _parceiroParticular = v; _mensagem = null; })"
                                             GuiaTitular="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaTitularChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })"
-                                            GuiaParceiro="_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
+                                            GuiaParceiro="@_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
                                             PrecoDoTipo="_precoDoTipo" Desabilitado="_lancado" />
                         </div>
                     }
@@ -195,7 +195,7 @@
 
                 @* ============ 3 · QUEM ATENDEU / QUANDO E COM QUEM ============ *@
                 <section class="cartao ra-passo">
-                    @Passo("3", AtendimentoDoBalcaoNaTela.TituloPassoQuando(Marcar), feito: HoraOk && !SemProfissionalEscolhido)
+                    @Passo("3", AtendimentoDoBalcaoNaTela.TituloPassoQuando(Marcar), feito: HoraOk && !ExecutanteADefinir)
                     <div id="ra-alvo-Profissional" class="campos tres @Destaque(OndeFalta.Profissional)">
                         <Campo Rotulo="Data">
                             <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="TrocarData" />
@@ -277,7 +277,8 @@
                 </fieldset>
 
                 @* ============ o desfecho ============ *@
-                @if (_lancado)
+                @* O casal sem guia, sem aviso e sem capa: o cartão só repetiria o sucesso que já está ao lado (QA do Design). *@
+                @if (_lancado && !(EmCasal && _codigos.Count == 0 && _avisos.Count == 0 && _resumoBaixas is null && _ultimoAtendimentoId == 0))
                 {
                     <section class="cartao ra-passo ra-resultado" aria-live="polite">
                         <div class="ra-resultado-topo">
@@ -313,7 +314,7 @@
                         }
                         @foreach (var a in _avisos)
                         {
-                            <div class="ra-traco tom-aviso">@a</div>
+                            <div class="ra-traco @AtendimentoDoBalcaoNaTela.TomDoAviso(a)">@a</div>
                         }
                     </section>
                 }
@@ -678,8 +679,8 @@
         Marcar, FormaDeAtendimentoNaTela.PrecisaPerguntar(p, FormaRespondida), _modalidade is not null,
         EhConsulta && _especialidade is null, !UsarHorarioDoDia && !EmCasal && GuiaDaInfertilidade is { Length: 0 }, HoraOk,
         SemProfissionalEscolhido, PreventivoSemVaga, Travado,
-        casalSemParceiro: EmCasal && _parceiro is null,
-        casalSemGuia: EmCasal && (GuiaDaInfertilidade is { Length: 0 } || string.IsNullOrEmpty(_parceiroGuiaDe)));
+        casal: EmCasal ? new FaltasDoCasal(_parceiro is null, p.Nome, TitularParticular, GuiaDaInfertilidade is { Length: 0 },
+            _parceiro?.Nome, ParceiroParticular, _parceiro is not null && string.IsNullOrEmpty(_parceiroGuiaDe)) : null);
 
     /// <summary>A pendência que o último clique apontou: o campo dela ganha o destaque até ser resolvida.</summary>
     private OndeFalta? _destaque;
@@ -735,7 +736,7 @@
     private string RotuloDoBotao => EmCasal ? CasalNaTela.RotuloDoBotao(Marcar) : AtendimentoDoBalcaoNaTela.RotuloDoBotao(
         Marcar, _guiaNaMarcacao, _totalGuias, QuandoPorExtenso, UsarHorarioDoDia ? _horarioDoDia!.Hora : null);
 
-    private string ResumoPaciente => EmCasal && _parceiro is { } par ? CasalNaTela.Pacientes(_paciente!.Nome, par.Nome) : _paciente?.Nome ?? "";
+    private string ResumoPaciente => EmCasal && _parceiro is { } par ? CasalNaTela.NomesCurtos(_paciente!.Nome, par.Nome) : _paciente?.Nome ?? "";
 
     private string ResumoAtendimento => _modalidade is null ? AtendimentoDoBalcaoNaTela.Travessao
         : EhConsulta && _especialidade is { } esp ? $"{_modalidade.Nome} · {esp.Nome}" : _modalidade.Nome;
@@ -1885,8 +1886,8 @@
                 : await casal.LancarAsync(titular.Id, especialidade.Codigo, doParceiro, _profissional?.Id, Operador,
                     particular: _particular, infertilidadeGuiaDe: GuiaDaInfertilidade, salaId: _sala?.Id, agora: dataHora);
 
-            // Os dois lançamentos repetem o mesmo aviso ("atendimento particular…"): uma vez basta.
-            _avisos = resultado.Avisos.Distinct().ToList();
+            // Os dois lançamentos repetem o mesmo aviso ("atendimento particular…"): um só, dizendo a quem vale.
+            _avisos = CasalNaTela.AvisosDoCasal(resultado.Avisos, titular.Nome, parceiro.Nome, TitularParticular, ParceiroParticular).ToList();
             _tituloResultado = (Marcar ? "Casal marcado" : "Casal lançado") + $" · {CasalNaTela.Pacientes(titular.Nome, parceiro.Nome)}";
             _lancado = true;
             // Como no individual: o desfecho é sucesso; os avisos ficam na lista do resultado.

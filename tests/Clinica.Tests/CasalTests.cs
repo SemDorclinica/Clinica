@@ -355,6 +355,30 @@ public class CasalTests : IDisposable
     }
 
     [Fact]
+    public void Os_textos_do_QA_do_Design_nomes_curtos_janela_e_avisos()
+    {
+        CasalNaTela.NomesCurtos("Cecília Moura Brandão", "Rafael Teles Brandão").Should().Be("Cecília e Rafael Brandão");
+        CasalNaTela.NomesCurtos("Talita dos Santos Prado", "Marcos Prado Lima").Should().Be("Talita e Marcos");
+        CasalNaTela.SubtituloDaJanela("15:00–15:40", "Marcos Prado Lima").Should().Be("15:00–15:40 · Com Marcos Prado Lima · mesmo horário");
+        CasalNaTela.SubtituloDaJanela("15:00–15:40", null).Should().Be("15:00–15:40");
+
+        // Um aviso de particular só, dizendo a quem vale; o resto fica, sem repetição.
+        var renovacao = AtendimentoService.PrefixoRenovacao + " a consulta vale 30 dias.";
+        CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular, renovacao, AtendimentoService.AvisoParticular],
+                "Cecília Moura Brandão", "Rafael Teles Brandão", true, true)
+            .Should().Equal("Atendimento particular para os dois: não há guia a faturar. O registro das sessões fica, e a cobrança é no caixa.", renovacao);
+        CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular], "Cecília", "Rafael Teles", false, true).Single()
+            .Should().StartWith("Atendimento particular para Rafael:");
+        AtendimentoDoBalcaoNaTela.TomDoAviso(renovacao).Should().Be("tom-info");
+        AtendimentoDoBalcaoNaTela.TomDoAviso(AtendimentoService.AvisoParticular).Should().Be("tom-aviso");
+        // "Editar o horário" de um horário de casal (bateria da Jade): diz com quem e, no parceiro, que não se recebe ali.
+        CasalNaTela.AvisoNaEdicao("Talita dos Santos Prado", ehTitular: false, "Talita dos Santos Prado")
+            .Should().Contain("Horário de casal com Talita dos Santos Prado").And.Contain("no horário de Talita, e não se recebe aqui");
+        CasalNaTela.AvisoNaEdicao("Marcos Prado Lima", ehTitular: true, "Talita dos Santos Prado")
+            .Should().Contain("fica neste horário");
+    }
+
+    [Fact]
     public void A_forma_do_parceiro_segue_a_titular_quando_ele_tem_plano_e_e_particular_sem_plano()
     {
         CatalogoConvenios.Atualizar(
@@ -378,10 +402,27 @@ public class CasalTests : IDisposable
     [Fact]
     public void O_que_falta_no_casal_vem_depois_da_especialidade_e_antes_da_hora()
     {
+        FaltasDoCasal Casal(bool semParceiro = false, bool titularSemGuia = false, bool parceiroSemGuia = false, bool parceiroParticular = true)
+            => new(semParceiro, "Cecília Moura Brandão", true, titularSemGuia, semParceiro ? null : "Rafael Teles Brandão",
+                parceiroParticular, parceiroSemGuia);
+
         AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, horaValida: false, false, false, false,
-                casalSemParceiro: true)!.Onde.Should().Be(OndeFalta.Casal);
+                casal: Casal(semParceiro: true))!.Onde.Should().Be(OndeFalta.Casal);
+        // Particular não tem guia: o que falta é CLASSIFICAR (QA do Design).
+        var soRafael = AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false,
+            casal: Casal(parceiroSemGuia: true))!;
+        soRafael.Botao.Should().Be("Falta: classificar Rafael");
+        soRafael.Mensagem.Should().Contain("Rafael").And.Contain("Classificar como");
         AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false,
-                casalSemGuia: true)!.Botao.Should().Be(CasalNaTela.FaltaGuiaBotao);
+            casal: Casal(parceiroSemGuia: true, parceiroParticular: false))!.Botao.Should().Be("Falta: a guia de Rafael");
+        // No casal o botão diz TODAS as faltas, na ordem da tela; a frase do clique é a da primeira.
+        var duas = AtendimentoDoBalcaoNaTela.OQueFalta(false, false, true, false, false, true, semProfissional: true, false, false,
+            casal: Casal(parceiroSemGuia: true))!;
+        duas.Botao.Should().Be("Falta: classificar Rafael · quem atende");
+        duas.Onde.Should().Be(OndeFalta.Casal);
+        // Fora do casal continua a primeira só (MarcarHorarioOQueFaltaTests).
+        AtendimentoDoBalcaoNaTela.OQueFalta(false, false, true, false, false, false, true, false, false)!.Botao
+            .Should().Be("Falta: a hora da sessão");
         AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false).Should().BeNull();
     }
 

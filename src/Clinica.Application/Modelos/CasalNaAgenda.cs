@@ -99,10 +99,13 @@ public static class CasalNaAgenda
     public static string? DicaDoSelo(Agendamento ag, IEnumerable<Agendamento>? lidos)
     {
         if (ag.CasalId is null) return null;
-        var outro = PrimeiroNome(OutroDoCasal(ag, lidos)?.Paciente?.Nome);
+        var nomeDoOutro = OutroDoCasal(ag, lidos)?.Paciente?.Nome;
+        var outro = PrimeiroNome(nomeDoOutro);
+        // Começa pelo nome COMPLETO: o selo é curto e pode ser cortado com reticências (QA do Design, dez/2026).
+        var abre = string.IsNullOrWhiteSpace(nomeDoOutro) ? "Atendimento de casal" : $"Casal com {nomeDoOutro.Trim()}";
         return ag.CasalTitular == true
-            ? "Atendimento de casal: os dois no mesmo horário. O pagamento do casal fica neste horário."
-            : $"Atendimento de casal: os dois no mesmo horário. O pagamento do casal fica no horário de {(outro.Length == 0 ? "quem paga" : outro)}.";
+            ? $"{abre}: os dois no mesmo horário. O pagamento do casal fica neste horário."
+            : $"{abre}: os dois no mesmo horário. O pagamento do casal fica no horário de {(outro.Length == 0 ? "quem paga" : outro)}.";
     }
 
     /// <summary>"Talita dos Santos e Marcos Fictício" — o nome do comprovante: um papel para o casal, titular primeiro.</summary>

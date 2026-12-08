@@ -70,7 +70,8 @@
 .rd-paciente-texto .selo{align-self:flex-start;margin:2px 0 0}
 .rd-obs{font-style:italic}
 .rd-selos{display:flex;flex-wrap:wrap;gap:var(--space-1);margin-top:var(--space-1)}
-.rd-selos .selo{margin:0}
+/* Uma linha por selo, com reticências; o texto inteiro fica no title (QA do Design, dez/2026). */
+.rd-selos .selo{margin:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rd-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;object-fit:cover;
   background:var(--fundo-familia);color:var(--cor-familia);font-weight:700;font-size:var(--text-small-size);
   box-shadow:inset 0 0 0 2px var(--cor-familia)}

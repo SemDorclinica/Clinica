@@ -232,7 +232,7 @@
                                                 else if (b.Cartao is { } c && _recorte.Visiveis.Contains(c.AgendamentoId))
                                                 {
                                                     <div class="rg-bloco" style="@Posicao(b)" @key="c.AgendamentoId">
-                                                        <button type="button" class="rg-cartao grupo-@c.Grupo etapa-@c.Etapa @(c.Compacto ? "compacto" : null)"
+                                                        <button type="button" class="rg-cartao grupo-@c.Grupo etapa-@c.Etapa @(c.Compacto ? "compacto" : null) @(c.SeloDoCasal is null ? null : "casal")"
                                                                 title="@c.Contexto" @onclick="() => AbrirHorario(c)" aria-label="Abrir o horário de @c.Paciente">
                                                             <span class="rg-titulo">
                                                                 @if (c.ConfirmouPresenca) { <i class="rg-confirmou" title="Confirmou a presença na rodada de confirmação">✓</i> }

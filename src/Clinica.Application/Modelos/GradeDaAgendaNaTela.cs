@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -97,8 +98,10 @@ public sealed record CartaoDaGrade
 
     /// <summary>A guia interna do atendimento de infertilidade (nov/2026); nulo quando não é.</summary>
     public string? InfertilidadeGuiaDe { get; init; }
-    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe);
-    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe);
+    /// <summary>A sessão é particular: o selo diz "Classificado", porque não há guia.</summary>
+    public bool InfertilidadeParticular { get; init; }
+    public string? SeloDaInfertilidade => InfertilidadeNaTela.Selo(InfertilidadeGuiaDe, InfertilidadeParticular);
+    public string? DicaDaInfertilidade => InfertilidadeNaTela.DicaDoSelo(InfertilidadeGuiaDe, InfertilidadeParticular);
     /// <summary>"Casal com Rafael" (dez/2026, fatia 1b); nulo fora de casal.</summary>
     public string? SeloDoCasal { get; init; }
     public string? DicaDoCasal { get; init; }
@@ -334,6 +337,7 @@ public static class GradeDaAgendaNaTela
         EhParceiroDoCasal = CasalNaAgenda.EhParceiro(a),
         ConsultaARenovar = consultas is not null && consultas.TryGetValue(a.Id, out var consulta) ? consulta : null,
         InfertilidadeGuiaDe = a.InfertilidadeGuiaDe,
+        InfertilidadeParticular = ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular),
         AgendamentoId = a.Id,
         PacienteId = a.PacienteId,
         ProfissionalId = profissionalDaColuna ?? a.ProfissionalId,

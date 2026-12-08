@@ -53,7 +53,7 @@ public sealed class SementeCasalNaAgenda : ISemente
             ModalidadePrevista = ModalidadeAtendimento.Consulta, ModalidadeCodigo = nameof(ModalidadeAtendimento.Consulta),
             EspecialidadeConsultaCodigo = "Infertilidade", InfertilidadeGuiaDe = nameof(Especialidade.Ginecologia),
             Status = StatusAgendamento.Agendado, CasalId = casal, CasalTitular = titular,
-            CriadoPor = "recepcao", CriadoEm = hoje.AddDays(-2).AddHours(11)
+            CriadoPor = "Recepção", CriadoEm = hoje.AddDays(-2).AddHours(11)
         };
         db.AddRange(Horario(talita, titular: true), Horario(marcos, titular: false));
         db.SaveChanges();

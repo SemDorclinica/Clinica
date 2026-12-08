@@ -20,7 +20,7 @@
 
 @if (_modo == Modo.Detalhe)
 {
-    <Modal Titulo="@(_cartao?.Paciente ?? "Horário")" Subtitulo="@_cartao?.Faixa" Largura="medio" AoFechar="AoFechar">
+    <Modal Titulo="@(_cartao?.Paciente ?? "Horário")" Subtitulo="@CasalNaTela.SubtituloDaJanela(_cartao?.Faixa, _parDoCasal)" Largura="medio" AoFechar="AoFechar">
         <ChildContent>
             @if (_falha is not null)
             {
@@ -146,7 +146,7 @@ else if (_modo == Modo.Acrescentar && _cartao is { } ac)
             @if (_novoParceiro is { } np)
             {
                 <EscolhaDeFormaDeAtendimento Paciente="np" Particular="_novoParceiroParticular" ParticularChanged="@(v => _novoParceiroParticular = v)" />
-                <EscolhaDeInfertilidade Guia="_novoParceiroGuia" GuiaChanged="@(g => _novoParceiroGuia = g)" Particular="CasalNaTela.ParceiroEhParticular(np, _novoParceiroParticular)" />
+                <EscolhaDeInfertilidade Guia="@_novoParceiroGuia" GuiaChanged="@(g => _novoParceiroGuia = g)" Particular="CasalNaTela.ParceiroEhParticular(np, _novoParceiroParticular)" />
             }
             <Aviso Tom="erro" Texto="@_mensagemCasal" />
         </ChildContent>

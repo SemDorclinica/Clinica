@@ -652,7 +652,10 @@ td .selo{margin-left:0}
 .casal-quem .principal{font-weight:700}
 .casal-quem .secundario,.casal-total .secundario{display:block;color:var(--texto-secundario)}
 .avatar-suave{background:var(--acento-suave);color:var(--acento)}
-.casal select.casal-falta{border-color:var(--aviso);color:var(--aviso-texto)}
+/* Enquanto falta escolher: "Escolha" em cinza e a borda de aviso (QA do Design). Seletor com mais peso que o
+   .campo das telas (rec-atendimento.css, agendamento), que o apagava. */
+.casal .casal-tabela select.campo.casal-falta{border-color:var(--aviso);color:var(--texto-secundario)}
+.casal .casal-tabela select.campo.casal-falta option{color:var(--texto-primario)}
 .casal-total{background:var(--superficie-hover);border-radius:var(--radius-card);padding:var(--space-4);display:flex;
   flex-direction:column;gap:var(--space-3)}
 .casal-total-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);flex-wrap:wrap}

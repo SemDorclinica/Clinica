@@ -58,6 +58,10 @@
                 @* ============ Por onde: o convênio da ficha, ou particular ============
                    A paciente tem plano e quem atende não o aceita: o horário é particular e a
                    ficha fica como está. O preço aparece aqui para ser combinado ANTES do dia. *@
+                @if (_avisoDoCasal is not null)
+                {
+                    <Aviso Tom="info" Texto="@_avisoDoCasal" />
+                }
                 <EscolhaDeFormaDeAtendimento Paciente="_paciente" Particular="_particular" ParticularChanged="TrocarParticular" Nota="@_notaDoParticular"
                                              Respondida="@(Edicao || _formaEscolhidaNaMao)" />
                 @* CONSULTA DE INFERTILIDADE (nov/2026): a guia interna em que ela é lançada — controle
@@ -72,7 +76,7 @@
                                     Parceiro="_parceiro" ParceiroChanged="EscolherParceiro"
                                     ParceiroParticular="_parceiroParticular" ParceiroParticularChanged="TrocarFormaDoParceiro"
                                     GuiaTitular="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaTitularChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })"
-                                    GuiaParceiro="_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
+                                    GuiaParceiro="@_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
                                     PrecoDoTipo="_precoDoTipo" RecebidoAgora="@(_ofereceReceber && _receberAgora)" />
                 }
                 @if (PedidoListaEsperaId is null && EhInfertilidade && !EmCasal)
@@ -528,6 +532,15 @@
                     return;
                 }
                 AplicarHorario(ag);
+                // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, não oferece receber.
+                if (ag.CasalId is not null)
+                {
+                    var doCasal = await sp.GetRequiredService<CasalService>().DoCasalAsync(id);
+                    var par = CasalNaAgenda.OutroDoCasal(ag, doCasal);
+                    _ehParceiroDoCasal = ag.CasalTitular != true;
+                    _avisoDoCasal = CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
+                        _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
+                }
                 // Remarcar pela Agenda da conversa (nov/2026): a vaga escolhida lá chega como o NOVO dia, hora e profissional.
                 // Sem eles (a Agenda do dia, a janela do horário), o formulário abre no horário de hoje, como sempre.
                 if (Data is { } novoDia) _data = DateOnly.FromDateTime(novoDia);
@@ -571,6 +584,10 @@
     }
 
     /// <summary>Preenche o formulário com o horário que já existe — preservando o que ele TEM.</summary>
+    /// <summary>Na edição de um horário de casal: o aviso, e se este é o do parceiro (sem "Recebido agora").</summary>
+    private string? _avisoDoCasal;
+    private bool _ehParceiroDoCasal;
+
     private void AplicarHorario(Agendamento ag)
     {
         _data = DateOnly.FromDateTime(ag.DataHora);
@@ -861,7 +878,8 @@
         }
         else _precoDoTipo = null;
         if (_paciente is not { } paciente || _modalidade is not { } modalidade
-            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular))
+            || !SessaoParticular.Eh(paciente, _particular) || (paciente.ConvenioADefinir && !_particular)
+            || _ehParceiroDoCasal)
         {
             _cobranca = string.Empty;
             _ofereceReceber = false;

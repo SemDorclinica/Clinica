@@ -71,7 +71,7 @@
                         @if (resumo.Partes is { } partes) { <span class="secundario">@partes</span> }
                     </span>
                 </div>
-                <p class="casal-total-consequencia"><Icone Nome="direita" /><span>@resumo.Consequencia</span></p>
+                <p class="casal-total-consequencia"><Icone Nome="info" /><span>@resumo.Consequencia</span></p>
             </div>
         }
     }
@@ -131,10 +131,11 @@
                 <select class="campo @(string.IsNullOrEmpty(guia) ? "casal-falta" : null)" value="@(guia ?? string.Empty)"
                         disabled="@Desabilitado" aria-label="@CasalNaTela.RotuloDaGuia(TitularParticular, ParceiroParticularEfetivo) — @pessoa.Nome"
                         @onchange="e => mudou.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
-                    <option value="">Escolha</option>
+                    @* "selected" no próprio option: o value do select chega antes das opções e deixava a caixa em branco. *@
+                    <option value="" selected="@string.IsNullOrEmpty(guia)">Escolha</option>
                     @foreach (var o in InfertilidadeNaTela.Opcoes)
                     {
-                        <option value="@o.Codigo">@o.Nome</option>
+                        <option value="@o.Codigo" selected="@(o.Codigo == guia)">@o.Nome</option>
                     }
                 </select>
             </span>

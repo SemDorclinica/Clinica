@@ -179,7 +179,7 @@
                                                     }
                                                     @if (l.SeloDaInfertilidade is { } seloInfertilidade)
                                                     {
-                                                        <Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo>
+                                                        <Selo Tom="info" Dica="@($"{seloInfertilidade}. {l.DicaDaInfertilidade}")">@seloInfertilidade</Selo>
                                                     }
                                                     @if (l.Confirmacao.Length > 0)
                                                     {

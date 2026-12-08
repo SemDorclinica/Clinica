@@ -352,8 +352,8 @@ public static class AgendaDoDiaNaTela
             AvisoDaConsulta = consulta?.AvisoRenovacao,
             ConsultaVencida = consulta is { Vencida: true },
             // Fica também na linha cancelada: é a classificação do horário, e o relatório a conta.
-            SeloDaInfertilidade = InfertilidadeNaTela.Selo(a.InfertilidadeGuiaDe),
-            DicaDaInfertilidade = InfertilidadeNaTela.DicaDoSelo(a.InfertilidadeGuiaDe),
+            SeloDaInfertilidade = InfertilidadeNaTela.Selo(a.InfertilidadeGuiaDe, ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular)),
+            DicaDaInfertilidade = InfertilidadeNaTela.DicaDoSelo(a.InfertilidadeGuiaDe, ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular)),
             SeloDoCasal = CasalNaAgenda.Selo(a, d.Horarios),
             DicaDoCasal = CasalNaAgenda.DicaDoSelo(a, d.Horarios),
             PacoteUsadas = pacote?.Usadas,
