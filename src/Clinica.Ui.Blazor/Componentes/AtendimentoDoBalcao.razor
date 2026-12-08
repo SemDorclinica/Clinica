@@ -63,7 +63,7 @@
                     @if (Marcar && !_lancado && EhInfertilidade)
                     {
                         <div id="ra-alvo-Infertilidade" class="@Destaque(OndeFalta.Infertilidade)">
-                            <EscolhaDeInfertilidade Guia="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" />
+                            <EscolhaDeInfertilidade Guia="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaInicial(_especialidade?.Codigo, _paciente?.Sexo))" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" />
                         </div>
                     }
                     @* A TRAVA DE CONSULTA do convênio (nov/2026): só onde nasce um horário NOVO — lançar
@@ -511,7 +511,7 @@
     /// <summary>null = não é infertilidade; "" = é, falta escolher a guia; código = a guia interna.</summary>
     private string? _infertilidadeGuiaDe;
     private bool EhInfertilidade => InfertilidadeNaTela.EhInfertilidade(EhConsulta, _especialidade?.Codigo);
-    private string? GuiaDaInfertilidade => EhInfertilidade ? _infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao : null;
+    private string? GuiaDaInfertilidade => EhInfertilidade ? _infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaInicial(_especialidade?.Codigo, _paciente?.Sexo) : null;
     private string? _notaDoParticular;
 
     /// <summary>A trava de consulta do convênio acendeu (a box decide); só vale onde nasce horário novo.</summary>
