@@ -73,9 +73,13 @@
             <div class="secao-form rec-fech-bloco">
                 <h3>Pagamento</h3>
                 <label class="marcar">
-                    <input type="checkbox" @bind="_gerarLancamento" disabled="@(bloqueado || !PodeCaixa)" />
+                    <input type="checkbox" @bind="_gerarLancamento" disabled="@(bloqueado || !PodeCaixa || p.CaixaDoCasalNaTitular is not null)" />
                     @FechamentoSessaoNaTela.RotuloDoCaixa(p)
                 </label>
+                @if (p.CaixaDoCasalNaTitular is { } casalNaTitular)
+                {
+                    <p class="rec-fech-legenda">@casalNaTitular</p>
+                }
                 @if (p.EhParticular)
                 {
                     <p class="rec-fech-legenda">@FechamentoSessaoNaTela.TextoParticular</p>

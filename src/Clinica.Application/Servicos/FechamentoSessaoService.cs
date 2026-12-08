@@ -57,6 +57,13 @@ public sealed record PropostaFechamento(
 
     /// <summary>As partes do casal na entrada (titular primeiro), quando a sessão é de casal; nulo fora dele.</summary>
     public IReadOnlyList<decimal>? PartesDoCasal { get; init; }
+
+    /// <summary>
+    /// O aviso (com o nome da TITULAR particular) quando esta é a sessão do PARCEIRO e a entrada do casal ainda não nasceu
+    /// (dez/2026): o casal paga UMA vez, na sessão dela, quando ela for concluída. Aqui não se cobra — cobrar o
+    /// parceiro agora criaria uma entrada só dele e, depois, a do casal: duas vezes. Nulo fora desse caso.
+    /// </summary>
+    public string? CaixaDoCasalNaTitular { get; init; }
 }
 
 /// <summary>A entrada do horário que já está no caixa sem dizer como foi paga.</summary>
@@ -253,13 +260,17 @@ public sealed class FechamentoSessaoService
         // Dez/2026: no casal, a entrada pode estar no horário da TITULAR (o parceiro não tem entrada própria). Sem olhar lá, o "Fechar sessão" do parceiro oferecia cobrar o casal de novo.
         var jaPago = false;
         LancamentoFinanceiro? semForma = null;
+        Agendamento? titularDoCasal = null;
         try
         {
-            var entradas = await EntradasDaSessaoAsync(ag, ct);
+            titularDoCasal = await TitularParticularDoCasalAsync(ag, ct);
+            var entradas = await EntradasDaSessaoAsync(ag, titularDoCasal, ct);
             jaPago = entradas.Count > 0;
             semForma = entradas.FirstOrDefault(l => l.Status == StatusLancamento.Realizado && l.FormaPagamento is null);
         }
         catch (Exception ex) { Diagnostico.Registrar("Fechamento da sessão — pagamento na marcação não pôde ser lido", ex); }
+        // Parceiro com a titular particular e o casal ainda fora do caixa: a entrada nasce na sessão DELA.
+        var caixaNaTitular = !jaPago && titularDoCasal is not null;
 
         // A sessão já está no caixa sem forma: o valor É o dela (não o "último recebimento", que pode ser ela mesma).
         IReadOnlyList<decimal>? partes = null;
@@ -297,14 +308,20 @@ public sealed class FechamentoSessaoService
             // porque já pagou antes. Paciente de convênio sem histórico nunca cai aqui:
             // o dinheiro dele entra pela conciliação da guia, e um lançamento marcado
             // por padrão viraria receita fantasma no caixa.
-            SugereLancamento: !jaPago && pacote is null && (ehParticular || valor is not null),
+            SugereLancamento: !jaPago && !caixaNaTitular && pacote is null && (ehParticular || valor is not null),
             Insumos: insumos,
             EhParticular: ehParticular)
         {
             EntradaSemForma = semForma is null ? null : new EntradaSemFormaNoCaixa(semForma.Id, semForma.Valor),
-            PartesDoCasal = partes
+            PartesDoCasal = partes,
+            CaixaDoCasalNaTitular = caixaNaTitular ? CasalPagaNaTitular(titularDoCasal!.Paciente?.Nome) : null
         };
     }
+
+    /// <summary>Por que o parceiro do casal não é cobrado no próprio fechamento.</summary>
+    public static string CasalPagaNaTitular(string? titular)
+        => $"O casal paga uma vez, {(string.IsNullOrWhiteSpace(titular) ? "na sessão da titular" : $"na sessão de {titular}")}: "
+           + "a entrada do casal entra no caixa quando a sessão dela for concluída.";
 
     /// <summary>De onde vem o valor quando a sessão já entrou no caixa sem forma.</summary>
     public const string ProcedenciaDaEntradaSemForma =
@@ -314,17 +331,11 @@ public sealed class FechamentoSessaoService
     /// As entradas vivas presas ao horário desta sessão e, quando o horário é o do PARCEIRO de um casal cuja
     /// titular é particular, as do horário da titular (é lá que o casal paga uma vez só).
     /// </summary>
-    private async Task<IReadOnlyList<LancamentoFinanceiro>> EntradasDaSessaoAsync(Agendamento ag, CancellationToken ct)
+    private async Task<IReadOnlyList<LancamentoFinanceiro>> EntradasDaSessaoAsync(
+        Agendamento ag, Agendamento? titularParticular, CancellationToken ct)
     {
         var horarios = new List<Agendamento> { ag };
-        if (ag.CasalId is { } casal && ag.CasalTitular != true)
-        {
-            var titular = (await _repo.AgendamentosDoCasalAsync(casal, ct))
-                .FirstOrDefault(a => a.Id != ag.Id && a.CasalTitular == true);
-            if (titular is not null && ReceitaDoParticularService.EhParticular(
-                    titular.Paciente ?? await _repo.ObterPacienteAsync(titular.PacienteId, ct), titular.Particular))
-                horarios.Add(titular);
-        }
+        if (titularParticular is not null) horarios.Add(titularParticular);
 
         // Só pelo HORÁRIO, de propósito: a entrada automática e o pagamento ao marcar ficam presos a ele; a que o
         // próprio fechamento lança fica só no atendimento, e repetir o fechamento a REUSA (ExecutarEtapaFechamento).
@@ -332,6 +343,20 @@ public sealed class FechamentoSessaoService
         foreach (var h in horarios)
             entradas.AddRange(await _repo.EntradasDoHorarioAsync(h.Id, ct));
         return entradas.DistinctBy(l => l.Id).ToList();
+    }
+
+    /// <summary>
+    /// O horário da TITULAR quando <paramref name="ag"/> é o do PARCEIRO de um casal e ela é particular (a mesma
+    /// conta do <see cref="ReceitaDoParticularService"/>: o casal paga uma vez, na titular). Nulo nos outros casos.
+    /// </summary>
+    private async Task<Agendamento?> TitularParticularDoCasalAsync(Agendamento ag, CancellationToken ct)
+    {
+        if (ag.CasalId is not { } casal || ag.CasalTitular == true) return null;
+        var titular = (await _repo.AgendamentosDoCasalAsync(casal, ct))
+            .FirstOrDefault(a => a.Id != ag.Id && a.CasalTitular == true);
+        return titular is not null && ReceitaDoParticularService.EhParticular(
+                titular.Paciente ?? await _repo.ObterPacienteAsync(titular.PacienteId, ct), titular.Particular)
+            ? titular : null;
     }
 
     /// <summary>
@@ -478,7 +503,8 @@ public sealed class FechamentoSessaoService
                 // A sessão particular já entrou no caixa ao ser lançada (nov/2026): uma segunda entrada seria cobrar duas vezes.
                 var ag = await _repo.ObterAgendamentoAsync(decisao.AgendamentoId, ct)
                     ?? throw new InvalidOperationException($"Agendamento {decisao.AgendamentoId} não encontrado.");
-                var jaNoCaixa = await EntradasDaSessaoAsync(ag, ct);
+                var titularDoCasal = await TitularParticularDoCasalAsync(ag, ct);
+                var jaNoCaixa = await EntradasDaSessaoAsync(ag, titularDoCasal, ct);
                 if (jaNoCaixa.FirstOrDefault(l => l.Status == StatusLancamento.Realizado && l.FormaPagamento is null) is { } semForma)
                 {
                     // Dez/2026 (bateria leiga da homologação): a pergunta "como foi pago?" agora GRAVA, na MESMA
@@ -499,6 +525,10 @@ public sealed class FechamentoSessaoService
                 if (jaNoCaixa.Count > 0)
                     throw new InvalidOperationException(
                         "Esta sessão já entrou no caixa quando foi lançada. Para mudar o valor ou a forma, ajuste o lançamento no Financeiro.");
+                // Parceiro do casal com a titular particular (dez/2026): a entrada do casal nasce quando a sessão DELA
+                // for concluída. Lançar aqui seria uma entrada só dele e, depois, a do casal — cobrar duas vezes.
+                if (titularDoCasal is not null)
+                    throw new InvalidOperationException(CasalPagaNaTitular(titularDoCasal.Paciente?.Nome));
 
                 var descricao = FinanceiroService.DescricaoDaSessao(
                     atendimento.Data,

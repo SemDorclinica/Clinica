@@ -77,7 +77,7 @@ public sealed class ConsultorioService
     public async Task<DiaDoProfissional> DoDiaAsync(
         DateOnly dia, int? profissionalId, CancellationToken ct = default)
     {
-        // Leitura leve (out/2026): Montar usa só o nome do paciente; a ficha inteira (foto incluída)
+        // Leitura leve (out/2026): Montar usa o nome e o convênio do paciente (o selo do particular); a ficha inteira (foto incluída)
         // vinha a cada batida de 30 s do Meu dia.
         var lerTodos = Antecipar(r => r.AgendamentosNoPeriodoParaLeituraAsync(
             dia.ToDateTime(TimeOnly.MinValue), dia.ToDateTime(TimeOnly.MaxValue), ct));
@@ -127,7 +127,7 @@ public sealed class ConsultorioService
         var inicio = InicioDaSemana(referencia);
         var fim = inicio.AddDays(6);
 
-        // Leitura leve (out/2026): Montar usa só o nome do paciente; a ficha inteira (foto incluída)
+        // Leitura leve (out/2026): Montar usa o nome e o convênio do paciente (o selo do particular); a ficha inteira (foto incluída)
         // vinha a cada batida de 30 s do Meu dia.
         var lerTodos = Antecipar(r => r.AgendamentosNoPeriodoParaLeituraAsync(
             inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct));
