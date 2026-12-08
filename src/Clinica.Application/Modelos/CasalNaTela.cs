@@ -266,6 +266,12 @@ public static class CasalNaTela
     private static string Guias(int n) => n == 1 ? "1 guia" : $"{n} guias";
 
     private static string Dinheiro(decimal v) => v.ToString("N2", PtBr);
+
+    /// <summary>O chip da linha do casal nas Confirmações (fatia 3): o mesmo "Casal" da Grade e da janela.</summary>
+    public const string SeloNaConfirmacao = "Casal";
+
+    public static string DicaNaConfirmacao(string? parceiro)
+        => $"Consulta de casal: uma mensagem só, no telefone de quem paga. A resposta vale também para {CasalNaAgenda.PrimeiroNome(parceiro)}.";
 }
 
 /// <summary>O quadro do total do casal: rótulo, valor em destaque, as duas metades e a linha "Ao marcar".</summary>
