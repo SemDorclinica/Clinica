@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Atualização da GESTÃO WEB na VPS (nov/2026): confere o pacote, troca o release e VOLTA se falhar.
 
-Uso (root, chamado pelo /usr/local/sbin/clinica-deploy): atualizar-gestao.py pacote.tar.gz sha256
+Uso (root, chamado pelo /usr/local/sbin/clinica-deploy): atualizar-gestao.py pacote.tar.gz sha256 [--hml]
+Com --hml (dez/2026, passo 7): a gestão da HOMOLOGAÇÃO (/opt/clinica-gestao-hml, serviço clinica-gestao-hml,
+preparada por deploy/vps/instalar-gestao-hml.sh). Sem ele, a produção, exatamente como antes.
 Primeira instalação: depois de deploy/vps/instalar-gestao.sh (usuário, banco, chaves, unidade), sem
 `current` ainda — o release entra, o serviço sobe e, se a saúde falhar, ele é parado e nada fica no ar.
 """
@@ -9,20 +11,22 @@ import hashlib, json, pathlib, re, shutil, subprocess, sys, tarfile, time
 
 if not __debug__:
     raise RuntimeError('Não execute com python -O: as conferências são assert.')
-assert len(sys.argv) == 3
+assert len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[3] == '--hml')
+hml = len(sys.argv) == 4
 pacote, sha = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2]
 assert re.fullmatch('[a-f0-9]{64}', sha) and hashlib.sha256(pacote.read_bytes()).hexdigest() == sha, 'SHA-256 do pacote não confere'
-base = pathlib.Path('/opt/clinica-gestao')
-servico = 'clinica-gestao'
-socket = '/run/clinica-gestao/gestao.sock'
+servico = 'clinica-gestao-hml' if hml else 'clinica-gestao'
+base = pathlib.Path('/opt') / servico
+socket = f'/run/{servico}/gestao.sock'
+grupo = servico   # os arquivos do release são root:<grupo do serviço>
 if (base / 'current').is_symlink():
     anterior = (base / 'current').resolve()
     assert anterior.parent == base / 'releases' and anterior.is_dir(), 'current da gestão fora de releases/'
 else:
     # Primeira instalação: só depois do preparo da VPS (deploy/vps/instalar-gestao.sh).
     anterior = None
-    assert pathlib.Path('/etc/systemd/system/clinica-gestao.service').is_file() and pathlib.Path('/etc/clinica-gestao/gestao.env').is_file(), \
-        'Prepare a VPS antes: deploy/vps/instalar-gestao.sh'
+    assert pathlib.Path(f'/etc/systemd/system/{servico}.service').is_file() and pathlib.Path(f'/etc/{servico}/gestao.env').is_file(), \
+        'Prepare a VPS antes: deploy/vps/' + ('instalar-gestao-hml.sh' if hml else 'instalar-gestao.sh')
     (base / 'releases').mkdir(parents=True, exist_ok=True)
 
 def run(cmd):
@@ -57,7 +61,7 @@ for rel, h in manifesto['arquivos'].items():
     assert hashlib.sha256((tmp / raiz / rel).read_bytes()).hexdigest() == h, f'arquivo alterado: {rel}'
 (tmp / raiz).rename(release)
 tmp.rmdir()
-run(['chown', '-R', 'root:clinica-gestao', str(release)])
+run(['chown', '-R', f'root:{grupo}', str(release)])
 run(['chmod', '-R', 'u=rwX,g=rX,o=', str(release)])
 (release / 'app' / 'Clinica.Gestao.Web').chmod(0o750)
 
