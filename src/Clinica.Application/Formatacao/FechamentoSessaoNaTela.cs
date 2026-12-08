@@ -107,7 +107,36 @@ public static class FechamentoSessaoNaTela
                : null);
 
     /// <summary>A cobrança nasce marcada só quando o serviço a sugere E quem está no balcão pode lançar.</summary>
-    public static bool GerarLancamentoInicial(PropostaFechamento p, bool podeCaixa) => p.SugereLancamento && podeCaixa;
+    /// <summary>
+    /// A cobrança nasce marcada só quando o serviço a sugere E quem está no balcão pode lançar. Com a sessão já no
+    /// caixa SEM forma (dez/2026), ela também nasce marcada: o que falta é só dizer como foi pago.
+    /// </summary>
+    public static bool GerarLancamentoInicial(PropostaFechamento p, bool podeCaixa)
+        => (p.SugereLancamento || p.EntradaSemForma is not null) && podeCaixa;
+
+    /// <summary>O rótulo do checkbox do caixa: completar a entrada que já está lá, ou registrar o pagamento.</summary>
+    public static string RotuloDoCaixa(PropostaFechamento p)
+        => p.EntradaSemForma is null ? "Registrar como esta sessão foi paga" : "Informar como esta sessão foi paga";
+
+    /// <summary>
+    /// "Casal · 150,00 + 150,00": o valor do fechamento de um casal diz que é casal e como se divide (titular
+    /// primeiro) — "R$ 300" sozinho parecia cobrar uma pessoa em dobro. Nulo fora do casal.
+    /// </summary>
+    public static string? RotuloDoCasal(PropostaFechamento p)
+        => p.PartesDoCasal is { Count: > 1 } partes
+            ? "Casal · " + string.Join(" + ", partes.Select(v => v.ToString("N2", PtBr)))
+            : null;
+
+    /// <summary>
+    /// A legenda do valor: a divisão do casal, quando há, antes de dizer de onde o valor veio.
+    /// </summary>
+    public static string? DicaDoValor(PropostaFechamento p)
+        => (RotuloDoCasal(p), ProcedenciaDoValor(p)) switch
+        {
+            ({ } casal, { } origem) => $"{casal} — {origem}",
+            ({ } casal, null) => casal,
+            (null, var origem) => origem
+        };
 
     /// <summary>
     /// Sugestão de insumo maior que o saldo entra ZERADA: preencher o campo com um número que a
@@ -122,17 +151,25 @@ public static class FechamentoSessaoNaTela
     /// <summary>
     /// Uma frase com o que o botão vai fazer — lida ANTES do clique. Não promete gerar a guia
     /// (parcela 65): a guia já está no faturamento quando o formulário abre.
+    ///
+    /// PARTICULAR não tem guia (dez/2026, bateria leiga da homologação): a frase da guia era mentira para ele, e
+    /// vira "Particular · lançado no caixa" quando a entrada já está lá, ou "Particular, sem guia" quando ainda
+    /// não. O texto do convênio continua o mesmo.
     /// </summary>
-    public static string Resumo(bool temPacote, bool debitarPacote, bool gerarLancamento, bool ficaAReceber)
+    public static string Resumo(bool temPacote, bool debitarPacote, bool gerarLancamento, bool ficaAReceber,
+        bool particular = false, bool jaNoCaixaSemForma = false)
     {
+        var abertura = !particular ? "A guia já está no faturamento."
+            : jaNoCaixaSemForma ? "Particular · lançado no caixa."
+            : "Particular, sem guia.";
         var partes = new List<string>();
         if (temPacote && debitarPacote) partes.Add("debita 1 sessão do pacote");
         if (gerarLancamento)
-            partes.Add(ficaAReceber
-                ? "registra a sessão como A RECEBER, com vencimento"
+            partes.Add(jaNoCaixaSemForma ? "grava como foi pago nessa mesma entrada"
+                : ficaAReceber ? "registra a sessão como A RECEBER, com vencimento"
                 : "lança a entrada no caixa");
-        if (partes.Count == 0) return "A guia já está no faturamento. Não há mais nada a registrar.";
-        return "A guia já está no faturamento. Concluir " + string.Join(" e ", partes) + ".";
+        if (partes.Count == 0) return abertura + " Não há mais nada a registrar.";
+        return abertura + " Concluir " + string.Join(" e ", partes) + ".";
     }
 
     /// <summary>
