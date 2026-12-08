@@ -180,6 +180,38 @@ public sealed class CasalConfirmacaoTests : IDisposable
         texto.Should().Contain("é só responder por aqui");
     }
 
+    // ==================== O modelo do WhatsApp da clínica ====================
+
+    [Fact]
+    public void O_modelo_de_confirmacao_do_casal_chama_os_dois_pelo_nome()
+    {
+        // A 1ª mensagem pelo WhatsApp da clínica é um modelo aprovado pela Meta: "Olá, {{1}}! … agendada para {{2}}".
+        var confirmacao = new AppTemplate("semdor_confirmacao_24h", "pt_BR", "APPROVED",
+            "Olá, {{1}}! Sua consulta na Clínica SemDor está agendada para {{2}}.", 2, true, "", [], "UTILITY");
+        var documento = new AppTemplate("documento_pronto", "pt_BR", "APPROVED",
+            "Olá, {{1}}! O seu {{2}} está pronto.", 2, true, "", [], "UTILITY");
+        var hoje = new DateOnly(2026, 12, 8);
+        var casal = new ContextoDoModelo("Talita dos Santos Prado", hoje, ModalidadeAtendimento.Consulta,
+            new DateTime(2026, 12, 9, 16, 0, 0), Parceiro: "Marcos Prado Lima");
+
+        ModeloDoWhatsApp.Sugestoes(confirmacao, casal).Select(v => v.Valor)
+            .Should().Equal("Talita e Marcos", "amanhã às 16:00");
+        ModeloDoWhatsApp.Sugestoes(documento, casal)[0].Valor.Should().Be("Talita", "o documento é de uma pessoa só");
+        ModeloDoWhatsApp.Sugestoes(confirmacao, casal with { Parceiro = null })[0].Valor.Should().Be("Talita");
+    }
+
+    [Fact]
+    public async Task O_proximo_horario_da_conversa_sabe_quem_e_o_parceiro()
+    {
+        var (t, p) = await CasalAsync();
+        var marcados = await _repo.AgendamentosDoCasalAsync(t.CasalId!);
+        var agora = new DateTimeOffset(DateTime.Now);
+        var horarios = WhatsAppDaRecepcaoService.Horarios(marcados.Where(a => a.Id == t.Id), [], agora,
+            new Dictionary<string, string> { [t.CasalId!] = p.Paciente!.Nome });
+        horarios.Single().Parceiro.Should().Be("Marcos Ficticio");
+        WhatsAppDaRecepcaoService.Horarios(marcados.Where(a => a.Id == t.Id), [], agora).Single().Parceiro.Should().BeNull();
+    }
+
     // ==================== O sino ====================
 
     [Fact]
