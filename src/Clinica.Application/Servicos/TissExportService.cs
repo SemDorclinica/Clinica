@@ -217,13 +217,18 @@ public sealed class TissExportService
     /// (Amil, nov/2026). É a porta do lote do web service e também a do arquivo de lote — que é o
     /// que se sobe no SisAmil (TISS &gt; Importação de arquivos XML) enquanto o web service não está ligado.
     /// </summary>
-    public static XElement GuiaConferida(CodigoFaturamento codigo, string numeroGuiaPrestador)
-        => GuiaConsultaConferida(codigo, numeroGuiaPrestador);
+    /// <param name="numeroDaOperadoraNaConsulta">
+    /// A guia de CONSULTA leva o número da guia na operadora (<see cref="OperadoraTiss.NumeroDaOperadoraNaConsulta"/>,
+    /// SulAmérica). Falso = como sempre saiu (Petrobras). A SP/SADT o leva sempre que há.
+    /// </param>
+    public static XElement GuiaConferida(CodigoFaturamento codigo, string numeroGuiaPrestador, bool numeroDaOperadoraNaConsulta = false)
+        => GuiaConsultaConferida(codigo, numeroGuiaPrestador, numeroDaOperadoraNaConsulta);
 
-    private static XElement CriarGuiaConferida(GuiaTissConsulta ans, string numeroGuiaPrestador, string? numeroGuiaOperadora)
+    private static XElement CriarGuiaConferida(GuiaTissConsulta ans, string numeroGuiaPrestador, string? numeroGuiaOperadora,
+        bool numeroDaOperadoraNaConsulta = false)
         => GuiaAnsNaBaixa.ModeloDe(ans) == ModeloDaGuiaTiss.SpSadt
             ? CriarGuiaSpSadtConferida(ans, numeroGuiaPrestador, numeroGuiaOperadora)
-            : CriarGuiaConsultaConferida(ans, numeroGuiaPrestador);
+            : CriarGuiaConsultaConferida(ans, numeroGuiaPrestador, numeroDaOperadoraNaConsulta ? numeroGuiaOperadora : null);
 
     /// <summary>
     /// A guia de consulta conferida na baixa, como elemento do padrão (<c>guiaConsulta</c>), com o
@@ -233,14 +238,14 @@ public sealed class TissExportService
     /// continua numerando como sempre numerou. Guia sem conferência é recusada: sem os dados
     /// conferidos o XSD 4.01.00 a reprova, e a operadora também.
     /// </summary>
-    public static XElement GuiaConsultaConferida(CodigoFaturamento codigo, string numeroGuiaPrestador)
+    public static XElement GuiaConsultaConferida(CodigoFaturamento codigo, string numeroGuiaPrestador, bool numeroDaOperadoraNaConsulta = false)
     {
         if (codigo.GuiaAns is not { } ans)
             throw new ArgumentException("Só a guia conferida na baixa (com a guia ANS gravada) sai pelo web service.");
         if (string.IsNullOrWhiteSpace(numeroGuiaPrestador) || numeroGuiaPrestador.Length > NumeroGuiaPrestadorTiss.TamanhoMaximo)
             throw new ArgumentException($"O número da guia no prestador é obrigatório e tem até {NumeroGuiaPrestadorTiss.TamanhoMaximo} caracteres.");
         // O número da guia NA OPERADORA (campo 7), quando o sistema o tem (NumeroGuiaReal): opcional.
-        return CriarGuiaConferida(ans, numeroGuiaPrestador, codigo.NumeroGuiaReal);
+        return CriarGuiaConferida(ans, numeroGuiaPrestador, codigo.NumeroGuiaReal, numeroDaOperadoraNaConsulta);
     }
 
     /// <summary>
@@ -336,11 +341,20 @@ public sealed class TissExportService
 
     private static string Cortar(string texto, int maximo) => texto.Length <= maximo ? texto : texto[..maximo];
 
-    private static XElement CriarGuiaConsultaConferida(GuiaTissConsulta ans, string numeroGuiaPrestador)
+    /// <remarks>
+    /// D3 (dez/2026): os três campos opcionais de <c>ctm_consultaGuia</c> que vêm logo depois do cabeçalho — o número
+    /// da guia na operadora (só quando quem chama o pede e o sistema o tem), o motivo de ausência e o token
+    /// (<c>codValidacao</c>), estes dois só quando a conferência os gravou (a operadora que pede o token;
+    /// na Petrobras nenhum dos dois existe, e a guia sai como sempre saiu).
+    /// </remarks>
+    private static XElement CriarGuiaConsultaConferida(GuiaTissConsulta ans, string numeroGuiaPrestador, string? numeroGuiaOperadora = null)
         => new(Ans + "guiaConsulta",
             new XElement(Ans + "cabecalhoConsulta",
                 new XElement(Ans + "registroANS", ans.RegistroAns),
                 new XElement(Ans + "numeroGuiaPrestador", numeroGuiaPrestador)),
+            ElementoOpcional("numeroGuiaOperadora", numeroGuiaOperadora?.Trim() is { Length: > 0 and <= 20 } n ? n : null),
+            ElementoOpcional("ausenciaCodValidacao", ans.AusenciaCodigoValidacao),
+            ElementoOpcional("codValidacao", ans.CodigoValidacao),
             new XElement(Ans + "dadosBeneficiario",
                 new XElement(Ans + "numeroCarteira", ans.NumeroCarteira),
                 new XElement(Ans + "atendimentoRN", ans.AtendimentoRn ? "S" : "N")),

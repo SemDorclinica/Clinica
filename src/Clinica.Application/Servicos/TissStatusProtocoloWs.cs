@@ -60,6 +60,14 @@ public sealed record RespostaStatusProtocoloTiss
     /// <summary>Falha de transporte do padrão, erro SOAP ou falha de rede.</summary>
     public string? Falha { get; init; }
 
+    /// <summary>
+    /// A operadora NÃO ACHOU o protocolo: situação 7 ou a mensagem 5002 ("Nenhum resultado encontrado", a que a
+    /// SulAmérica devolve). Logo depois de um envio que ela mesma protocolou, isto quer dizer "ainda não
+    /// processado" (dez/2026, D6) — nunca motivo para reenviar o lote.
+    /// </summary>
+    public bool NaoAchouOProtocolo => Localizado == false
+        && (Situacao == TissStatusProtocoloWs.SituacaoNaoLocalizado || Motivos.Any(m => m.Codigo == TissStatusProtocoloWs.GlosaNenhumResultado));
+
     /// <summary>Uma frase para a tela ou para o console, sem dado de beneficiário.</summary>
     public string Resumo => Localizado switch
     {
@@ -84,6 +92,9 @@ public static class TissStatusProtocoloWs
 
     /// <summary>Situação 7 do <c>dm_statusProtocolo</c>: a operadora não achou o protocolo.</summary>
     public const string SituacaoNaoLocalizado = "7";
+
+    /// <summary>"Nenhum resultado encontrado": a resposta da SulAmérica ao protocolo que ela não acha (dez/2026).</summary>
+    public const string GlosaNenhumResultado = "5002";
 
     /// <summary>O elemento <c>solicitacaoStatusProtocoloWS</c>, já com o hash.</summary>
     public static XElement MontarPedido(PedidoStatusProtocoloTiss pedido)
@@ -155,7 +166,10 @@ public static class TissStatusProtocoloWs
         };
     }
 
-    /// <summary>A situação do protocolo por extenso, como o XSD 4.01.00 a comenta em <c>dm_statusProtocolo</c>.</summary>
+    /// <summary>
+    /// A situação do protocolo por extenso, como o XSD comenta <c>dm_statusProtocolo</c> (4.01.00: 1 a 9; a 4.03.00
+    /// acrescentou o 10, bloqueio judicial do prestador — dez/2026, D6).
+    /// </summary>
     public static string? DescreverSituacao(string? codigo) => codigo switch
     {
         "1" => "Recebido",
@@ -167,6 +181,7 @@ public static class TissStatusProtocoloWs
         "7" => "Não localizado",
         "8" => "Aguardando informação complementar",
         "9" => "Cancelado",
+        "10" => "Bloqueio judicial do prestador",
         _ => null
     };
 }

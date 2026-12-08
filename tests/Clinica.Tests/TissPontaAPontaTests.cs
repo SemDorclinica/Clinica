@@ -247,7 +247,8 @@ public sealed class TissPontaAPontaTests : IDisposable
         MensagemEnviada(idaDoStatus.Corpo).Descendants(TissWsDeTeste.Ans + "numeroProtocolo").Single().Value.Should().Be(Protocolo);
         (await GravadaAsync(status.Id)).Should().Match<TransacaoTiss>(t => t.Estado == EstadoTransacaoTiss.Concluida && t.Resultado!.Contains(Protocolo));
         var atualizado = (await GravadaAsync(pedido.Id)).Guias.Single(g => g.CodigoId == ids[1]);
-        atualizado.Should().BeEquivalentTo(new { Situacao = SituacaoGuiaTiss.Recebida, NumeroGuiaOperadora = "OP777002", Motivo = (string?)null });
+        // Situação 2 do lote e guia sem glosa: "em análise" (D6, dez/2026) — recebida, segue para a baixa.
+        atualizado.Should().BeEquivalentTo(new { Situacao = SituacaoGuiaTiss.Recebida, NumeroGuiaOperadora = "OP777002", Motivo = "Em análise" });
 
         var terceira = await Baixa().BaixarRecebidasAsync(pedido.Id, new DateOnly(2026, 11, 14), "faturista.que.clicou");
         terceira.Guias.Should().ContainSingle().Which.Should().Be(new BaixaDeGuiaEnviada(ids[1], "OP777002", null));

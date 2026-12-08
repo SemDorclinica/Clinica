@@ -107,7 +107,13 @@ public sealed record DadosDoConvenio(string? RegistroAns, string? CodigoPrestado
                         + "Cadastre o código do credenciado no servidor do conector (comando codigo).");
                 break;
             case CodigoDoPrestadorTiss.Cadastrado:
-                codigo = cadastrado!;
+                // A operadora pede o código do credenciado (SulAmérica) e ninguém o cadastrou ainda:
+                // nada sai — mandar o CNPJ ou o login no lugar seria a mensagem errada com cara de certa.
+                if (string.IsNullOrWhiteSpace(cadastrado))
+                    return new(null, null, null,
+                        $"O código do prestador de {convenioCodigo} na operadora não está cadastrado. "
+                        + $"Cadastre no servidor do conector: comando.sh codigo {convenioCodigo} CODIGO --operador NOME.");
+                codigo = cadastrado.Trim();
                 break;
             default:
                 var cnpj = new string((prestador.Cnpj ?? string.Empty).Where(char.IsAsciiDigit).ToArray());

@@ -2423,6 +2423,23 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   elegível e **não avaliado** (login, hash, schema, rede); falha nunca vira "não elegível". O hash
   do web service é em ISO-8859-1; o do lote (`TissExportService`) segue em UTF-8 e não foi mexido.
   Não há homologação no manual da operadora: toda chamada é produção. `docs/tiss-webservice-petrobras.md`.
+- **SulAmérica no conector TISS (dez/2026, envio DESLIGADO)**: ela é convênio PERSONALIZADO, então a
+  operadora é achada pelo REGISTRO ANS do cadastro (`OperadorasTiss.DoCadastro`: 000043 ou 006246), nunca
+  pela família — `Da(Personalizado)` continua nulo, senão o Particular viraria SulAmérica. Não se cria valor
+  novo no enum `Convenio` para ela: viraria opção no seletor dos apps antigos. O código do prestador é o
+  CADASTRADO no servidor (`comando.sh codigo`), fora do repositório; sem ele, o teste para com a frase do
+  comando. As mensagens saem no namespace `…/schemas/40300` do WSDL dela (`TissMensagemWs.NoNamespace`, só
+  o nome das tags; o hash é do texto) e a volta é normalizada em `TissMensagemWs.Abrir`. Homologação é um
+  endereço POR SERVIÇO (`EnderecosHomologacao`). Segunda rodada (dez/2026): o modelo da guia é POR TIPO (`OperadoraTiss.ModeloPara`: consulta na guia de
+  consulta, acupuntura na SP/SADT) e um lote leva um modelo só (o envio em lotes separa); o TOKEN é regra do
+  catálogo (`TokenDoBeneficiarioTiss`), nos dois modelos — a Amil com a dela, a SulAmérica sem aceitar ausência
+  (sem token a guia não entra no lote; `GuiaAnsNaBaixa.FaltaConfirmacao`); `GuiaAnsNaBaixa.ComRegrasDa` põe as regras
+  do catálogo nos campos na proposta E no serviço que grava (o formulário não decide). Protocolo de um envio que
+  volta 5002/7 é "ainda não processado": nova CONSULTA agendada, nunca reenvio do lote (`FilaTiss.ProximaConsultaDoProtocolo`).
+  Terceira rodada (dez/2026): o token na TELA vem da regra (`GuiaAnsEmEdicao.RotuloDoToken/DicaDoToken/TamanhoMaximoDoToken/
+  EscolheAFormaDeConfirmar`) — a Razor não decide; e a situação do protocolo dá o desfecho POR GUIA (pago, a receber,
+  glosa parcial/total, cancelada, retida) em `DesfechoDaGuiaNoProtocolo`, gravado na frase da linha, sem coluna nova.
+  `docs/tiss-conector.md` (seção SulAmérica), `TissSulAmericaTests`, `TissSulAmericaGuiaTests`.
 - **Baixa de CONSULTA da Saúde Petrobras pede a guia ANS (nov/2026, pedido da direção)**: o formulário de
   baixa abre com os campos da "Guia de Consulta" do portal da operadora, na mesma ordem e numeração, já
   preenchidos; a guia conferida é gravada em `GuiasTissConsulta` (1:1 com a guia) no mesmo `SaveChanges`

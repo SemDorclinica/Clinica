@@ -958,6 +958,76 @@ e CBO): `--cpf-profissional` é conferido e citado na saída, mas não vai na me
    `RemetenteInvalido` pede `comando.sh codigo Amil cnpj` ou o código do credenciado; resposta que não
    é XML, HTTP 404 ou 405 pede o "link único" do Núcleo TISS (`comando.sh endereco Amil todos …`).
 
+## SulAmérica no conector (dez/2026) — cadastrada, ENVIO DESLIGADO
+
+O dono aprovou em 07/12/2026 começar pelo **cadastro no conector**: a SulAmérica é uma linha de
+`OperadorasTiss` (`OperadorasTiss.SulAmerica`) com o envio **desligado** nas telas
+(`EnvioDeGuiaNasTelas: false`) e só o que a homologação precisa. Testes: `TissSulAmericaTests`
+(rede de mentira, só dados fictícios).
+
+| | SulAmérica |
+|---|---|
+| Registro ANS | **000043** no catálogo; o cadastro do convênio vence (006246, o das guias do portal, também a identifica) |
+| Como o sistema a acha | **pelo registro ANS do cadastro**: ela é um convênio PERSONALIZADO (sem família própria — valor novo no enum `Convenio` viraria opção no seletor dos apps antigos). `OperadorasTiss.DoCadastro(familia, registro)`; o `Da(familia)` continua sem ela, então o Particular e os outros personalizados não viram SulAmérica |
+| `codigoPrestadorNaOperadora` | **código cadastrado** (`CodigoDoPrestadorTiss.Cadastrado`): o código que a SulAmérica deu à clínica, gravado no servidor com `comando.sh codigo`. Não fica no repositório. Sem ele, o teste para antes de chamar e diz o comando |
+| Serviços | lote (`tissLoteGuiasV4_03_00`) e situação do protocolo (`tissSolicitacaoStatusProtocoloV4_03_00`), **4.03.00**; sem elegibilidade |
+| Produção | `https://faturamento-tiss.paas.sulamerica.com.br/tissws/…` |
+| Homologação | `https://faturamento-tiss-develop.executivoslab.com.br/tissws/…` — **um endereço por serviço** (`EnderecosHomologacao`); serviço sem endereço de teste fica sem endereço em homologação (nunca cai em produção) |
+| Namespace das mensagens | `http://www.ans.gov.br/padroes/tiss/schemas/40300` (o do WSDL dela). A mensagem é montada e o hash calculado no namespace do padrão; `TissMensagemWs.NoNamespace` só troca o NOME das tags na saída (o hash é sobre o texto e não muda). Na volta, `TissMensagemWs.Abrir` traz `…/schemas/40300` (prefixo `ns2`) ao namespace do padrão, e os mesmos leitores servem |
+| SOAPAction | `""` (o do WSDL) |
+| Codificação | ISO-8859-1 (a do padrão) |
+| Guia (D2) | **um modelo por tipo de atendimento** (`ModeloDosProcedimentos`, `OperadoraTiss.ModeloPara`): consulta e consulta de especialidade na **guia de consulta** (22 / 10101012, sem senha); acupuntura, eletro, BSV e preventivo na **SP/SADT** (22 / 31601014, senha, autorização na data da execução e validade de 30 dias — `ValidadeDaSenhaDias` —, atendimento 03, eletivo, sem equipe). Fonte: `Shared/Convenios/pesquisa-webservice/SULAMERICA-GUIA.md`. Um lote leva um modelo só: o envio em lotes separa sozinho; a conferência de um lote recusa a guia do outro modelo |
+| Token (D5) | **exigido nos dois modelos** (`TokenDoBeneficiarioTiss.SulAmerica`, o dono confirmou em 07/12/2026). Dígitos e canal desconhecidos: até 10 letras ou números (o limite do padrão). **Sem token a guia não sai**: o sistema não inventa `ausenciaCodValidacao` até a SulAmérica dizer qual motivo aceita (`AceitaAusencia` falso — é aqui que se liga). A regra é dado do catálogo; a Amil continua com a dela (6 dígitos, ou o motivo com os anexos no portal) |
+| Token na tela (opção A, dez/2026) | no formulário de baixa, seção "Confirmação do atendimento" na guia de CONSULTA quando a operadora pede o token (`GuiaAnsEmEdicao.PedeToken`); na SP/SADT, na seção de sempre. Rótulo, dica e tamanho vêm da regra (`RotuloDoToken`, `DicaDoToken`, `TamanhoMaximoDoToken`); "Como o paciente confirmou" só onde a operadora aceita a ausência (`EscolheAFormaDeConfirmar`: Amil). Petrobras e Amil sem mudança. A prévia liga a SulAmérica pelo registro ANS (`EnvioTissLigadoNaPrevia.Operadoras`, semente `GuiaSulAmericaNaBaixa`) |
+| Guia de consulta 4.03 (D3) | leva `codValidacao` (o token) e `numeroGuiaOperadora` quando o sistema o tem (`NumeroDaOperadoraNaConsulta`); a da Petrobras sai como sempre saiu |
+| Carteira (D7) | só os dígitos na GUIA (`CarteiraSoDigitos`): proposta da baixa, gravação e teste de homologação. A ficha do paciente não muda |
+| Prazo | cobrança em até 90 dias do atendimento: **aviso**, não bloqueio, até a regra dela ser conhecida. Cancelamento só pela Central |
+| Protocolo não processado (D6) | a situação de um protocolo que ela mesma devolveu no envio e que vem "5002 Nenhum resultado encontrado" (ou situação 7) vira **ainda não processado**: nova consulta agendada 1 h, 6 h e 24 h depois do envio e então diária, até 5 dias úteis; depois, a frase manda conferir no portal. **O lote nunca é reenviado**. Vale para qualquer operadora (só a consulta ligada a um envio). O status 10 ganhou descrição (bloqueio judicial do prestador) |
+| Desfecho por guia (D6) | o padrão não traz situação por guia: `DesfechoDaGuiaNoProtocolo` cruza o status do LOTE com os valores da guia — 1/2/8 em análise; 5 em análise (glosa provisória); 3 a receber; 6 pago; glosa com liberado &gt; 0 = parcial, sem liberado = total; 4 glosa total; 9 cancelada; 10 retida (fica pendente, nada é baixado). A frase vai no `Motivo` da linha e no selo ("Recebida…: Pago R$ 91,41"); sem coluna nem migration. O recibo do envio (sem status) lê como antes. Vale para toda operadora |
+| Leitura da situação | `mensagemErro` 5002 ("Nenhum resultado encontrado") = não localizado, com o motivo; `detalheLote` = status, valores do lote e, por guia, processado/glosa/liberado e os motivos de `glosaGuia`/`glosasProcedimento`; `soap:Fault` (ex.: "Falha ao tentar autenticar usuario", HTTP 500) = falha legível com o HTTP |
+
+### SulAmérica: roteiro do servidor (quem tem a credencial executa; nada disso roda no CI)
+
+Na VPS do conector, como root, com o conector **deste commit ou posterior** instalado
+(`publicar.sh` + `instalar.sh`). `C=/opt/clinica-tiss-conector/current/deploy/comando.sh` e
+`SUL` = o **código do convênio SulAmérica no cadastro** (Configurações → Convênios).
+
+0. **Cadastro do convênio** (no app, Configurações → Convênios → SulAmérica): registro ANS da operadora
+   = `000043` (ou `006246`). Em branco, o sistema não a reconhece como SulAmérica.
+1. **Código do prestador** (o que a SulAmérica deu à clínica; não é o CNPJ nem o login):
+   `sudo $C codigo $SUL CODIGO_DA_SULAMERICA --operador 'Seu Nome'` → "código cadastrado".
+2. **Credencial** (a senha é digitada, não fica em arquivo nem no histórico):
+   `export TISS_WS_LOGIN='LOGIN'; sudo -E $C credencial $SUL --senha-na-entrada --operador 'Seu Nome'; unset TISS_WS_LOGIN`.
+   ⚠️ O usuário de produção **não autentica na homologação**: para testar lá, grave o usuário de
+   homologação e, ao terminar, grave de novo o de produção.
+3. **Conferir:** `sudo $C situacao $SUL` → operadora SulAmérica, registro 000043, código cadastrado,
+   envio **desligado**, endereços `…V4_03_00`.
+4. **Homologação:** `sudo $C ambiente $SUL homologacao --operador 'Seu Nome'`.
+5. **Situação de um protocolo** (prova login e namespace sem criar nada):
+   `sudo $C testar-protocolo $SUL --protocolo 1 --operador 'Seu Nome'` → "5002 Nenhum resultado
+   encontrado" = conversa certa; "Falha ao tentar autenticar usuario (HTTP 500)" = credencial.
+6. **Lote de uma guia fictícia** (em memória; nada é gravado nas guias nem na fila). O token é obrigatório
+   (sem `--token` o comando recusa sem chamar):
+   `sudo $C testar-lote $SUL --exemplo --carteira CARTEIRA_VALIDA --token TOKEN --valor 120,00 --operador 'Seu Nome'`
+   → `PROTOCOLO: N`; depois `testar-protocolo $SUL --protocolo N`. A acupuntura, em SP/SADT:
+   `--tipo acupuntura --senha SENHA_DE_10_DIGITOS --valor 91,41` (procedimento 31601014; validade da senha = +30 dias).
+7. **Voltar:** `sudo $C ambiente $SUL producao --operador 'Seu Nome'` (e a credencial de produção, item 2).
+
+**O que a clínica precisa cadastrar antes da primeira guia** (dados, não código):
+
+- cadastro do convênio SulAmérica: registro ANS da operadora (000043 ou 006246 — pergunta Q1 do Guia TISS);
+- no servidor: código do prestador (`comando.sh codigo`) e credencial (o dono, do cofre);
+- Configurações do faturamento: código TUSS da consulta (10101012) e da acupuntura (31601014) — hoje vazios (D4: o TUSS ainda é um só para todas as operadoras);
+- preços vigentes da SulAmérica: consulta 120,00 e acupuntura 91,41 (tabela de preços do convênio);
+- profissionais: conselho, número, UF e **CBO** de quem atende (hoje nenhum dos 5 tem CBO e só 2 têm conselho);
+- carteiras dos pacientes SulAmérica (45 de 99 sem carteira; as com pontos e espaços passam, o sistema tira);
+- o token de cada atendimento — e a tela para digitá-lo na guia de consulta, proposta em `Shared/Convenios/pesquisa-webservice/SULAMERICA-TOKEN-TELA-PROPOSTA.md` (aguardando aprovação).
+
+**Ligar o envio** (NÃO faz parte desta entrega; só com o pedido do dono, depois da tela do token e do
+cadastro acima): `EnvioDeGuiaNasTelas: true` na linha do catálogo (um PR), `comando.sh envio $SUL ligar`
+e `TISS_ENVIO_HABILITADO=true` no `conector.env` — as três chaves. O primeiro envio real é UMA
+consulta, com alguém conferindo no portal (roteiro do item 7 do `SULAMERICA-GUIA.md`).
+
 ## Saúde Petrobras em TISS 4.03.00 (nov/2026)
 
 **Fonte.** Canal oficial da Saúde Petrobras no Telegram, **post 499, de 06/07/2026**: "A partir de
