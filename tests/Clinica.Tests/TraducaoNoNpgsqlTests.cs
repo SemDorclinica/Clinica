@@ -43,6 +43,8 @@ public class TraducaoNoNpgsqlTests
         repo.SessoesParticularesSemReceita().ToQueryString().Should().Contain("CasalTitularAtendimentoId");
         repo.ConsultaUltimoRecebimentoDoPaciente(7).ToQueryString().Should().Contain("CasalId").And.Contain("EXISTS");
         db.Agendamentos.Where(a => a.CasalId == "c").ToQueryString().Should().Contain("CasalId");
+        // Fatia 2: a troca de titular recusa quando o particular já entrou num repasse fechado.
+        repo.ConsultaAtendimentoNoRepasseFechado(7).ToQueryString().Should().Contain("ItensRepasse").And.Contain("CanceladoEm");
     }
 
     [Fact]

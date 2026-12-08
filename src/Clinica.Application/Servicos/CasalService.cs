@@ -16,7 +16,8 @@ public sealed record ResultadoDoCasal(Agendamento Titular, Agendamento Parceiro,
 /// desfazer. Cada ato grava os dois horários e a trilha (um evento por ficha) num SaveChanges/transação só.
 /// As regras puras moram em <see cref="CasalNaAgenda"/>; o dinheiro do casal, no
 /// <see cref="ReceitaDoParticularService"/> (a entrada única nasce na titular, pelo lançamento de sempre).
-/// O "só um" (só um compareceu, trocar titular, mover um) é a fatia 2.
+/// O "só um" (fatia 2): trocar a titular, só um compareceu, cancelar e remarcar um só — as peças moram em
+/// <see cref="CasalSeparacao"/>, que a agenda e o estorno também usam.
 /// </summary>
 public sealed class CasalService
 {
@@ -139,8 +140,8 @@ public sealed class CasalService
             if (!CasalNaAgenda.AceitaCasal(a.ModalidadePrevista == ModalidadeAtendimento.Consulta, a.EspecialidadeConsultaCodigo))
                 throw new InvalidOperationException(CasalNaAgenda.RecusaTipo);
 
-            var pagoA = await PagoAsync(a, ct);
-            var pagoB = await PagoAsync(b, ct);
+            var pagoA = await CasalSeparacao.PagoAsync(_repo, a, ct);
+            var pagoB = await CasalSeparacao.PagoAsync(_repo, b, ct);
             if (pagoA > 0m && pagoB > 0m)
                 throw new InvalidOperationException(CasalNaAgenda.RecusaJuntarComDuasEntradas(b.Paciente?.Nome, pagoB));
             var (titular, parceiro) = pagoB > 0m ? (b, a) : (a, b);
@@ -171,28 +172,101 @@ public sealed class CasalService
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
-        if (ag.CasalId is not { } casal) throw new InvalidOperationException("Este horário não é de casal.");
-
-        var dois = await _repo.AgendamentosDoCasalAsync(casal, ct);
-        var titular = dois.FirstOrDefault(a => a.CasalTitular == true) ?? ag;
-        var parceiro = dois.FirstOrDefault(a => a.Id != titular.Id) ?? ag;
-        var avisos = new List<string>();
-        foreach (var a in dois)
-        {
-            if (a.AtendimentoId is { } at && await _repo.ObterAtendimentoAsync(at, ct) is { CasalTitularAtendimentoId: not null } atendimento)
-            {
-                atendimento.CasalTitularAtendimentoId = null;
-                atendimento.CasalTitularAtendimento = null;
-                if (atendimento.RealizadoEm is not null && atendimento.EstornadoEm is null)
-                    avisos.Add($"{CasalNaAgenda.PrimeiroNome(a.Paciente?.Nome)} já foi atendido(a) e fica sem entrada própria: "
-                               + "cobre pela Conciliação › Particulares, se for o caso.");
-            }
-            a.CasalId = null;
-            a.CasalTitular = null;
-        }
-        await AuditarAsync("CasalDesfeito", titular, parceiro, operador, "casal desfeito", ct);
+        if (ag.CasalId is null) throw new InvalidOperationException("Este horário não é de casal.");
+        var avisos = await CasalSeparacao.DesfazerAsync(_repo, await CasalSeparacao.DoisAsync(_repo, ag, ct), operador, "casal desfeito", ct);
         await _repo.SalvarAsync(ct);
         return avisos;
+    }
+
+    /// <summary>
+    /// Troca a titular (§3.7): a entrada e o pagamento da marcação passam ao parceiro, o valor não muda. Recusada se a
+    /// entrada já entrou num repasse fechado.
+    /// </summary>
+    public async Task TrocarTitularAsync(int agendamentoId, string? operador, CancellationToken ct = default)
+    {
+        await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                ?? throw new InvalidOperationException("Agendamento não encontrado.");
+            var dois = await CasalSeparacao.DoisAsync(_repo, ag, ct);
+            if (dois.Count < 2) throw new InvalidOperationException("Este horário não é de casal.");
+            var titular = dois.First(a => a.CasalTitular == true);
+            await CasalSeparacao.TrocarTitularAsync(_repo, titular, dois.First(a => a.Id != titular.Id), operador, ct);
+            await _repo.SalvarAsync(ct);
+            return true;
+        }, ct);
+    }
+
+    /// <summary>
+    /// "Só um compareceu" (§3.7): quem faltou ganha a falta e sai do casal; se era a titular, a entrada passa antes
+    /// ao outro. O dinheiro não muda de valor. Trilha: <c>CasalSoUmCompareceu</c> (+ a troca e o desfazer).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> SoUmCompareceuAsync(int faltouAgendamentoId, string? operador, CancellationToken ct = default)
+        => await SairUmAsync(faltouAgendamentoId, StatusAgendamento.Faltou, "CasalSoUmCompareceu", "só um compareceu", null, operador, ct);
+
+    /// <summary>Cancelar só um (§3.7): o mesmo caminho do "só um compareceu", com o horário dele cancelado.</summary>
+    public async Task<IReadOnlyList<string>> CancelarSoUmAsync(int agendamentoId, string? motivo, string? operador, CancellationToken ct = default)
+        => await SairUmAsync(agendamentoId, StatusAgendamento.Cancelado, "CasalDesfeito", "cancelado só um", motivo, operador, ct);
+
+    /// <summary>
+    /// Remarcar só um (§3.7): troca a titular se preciso, desfaz o casal e remarca aquele horário sozinho — com as
+    /// regras de sempre do <see cref="AgendaService.RemarcarAsync"/>, na mesma transação.
+    /// </summary>
+    public async Task<(Agendamento Movido, IReadOnlyList<string> Avisos)> RemarcarSoUmAsync(int agendamentoId, DateTime dataHora,
+        string? operador, CancellationToken ct = default, int? profissionalId = null, int? salaId = null, int? duracaoMinutos = null)
+    {
+        return await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                ?? throw new InvalidOperationException("Agendamento não encontrado.");
+            var (fica, avisos) = await CasalSeparacao.SepararAsync(_repo, ag, operador, "remarcado só um", ct);
+            await _repo.SalvarAsync(ct);
+            var movido = await _agenda.RemarcarAsync(ag.Id, dataHora, ag.Observacoes, operador: operador, ct: ct,
+                profissionalId: profissionalId ?? ag.ProfissionalId, salaId: salaId ?? ag.SalaId,
+                duracaoMinutos: duracaoMinutos ?? ag.DuracaoMinutos, encaixe: ag.Encaixe);
+            return (movido, (IReadOnlyList<string>)[.. avisos, CasalNaAgenda.SoUmFicou(fica.Paciente?.Nome, ag.Paciente?.Nome)]);
+        }, ct);
+    }
+
+    /// <summary>
+    /// A primeira metade do "Remarcar só um" na janela: separa este horário do casal (troca a titular se preciso) e
+    /// grava; a tela abre em seguida o Remarcar de sempre, já de um horário individual.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> SepararParaRemarcarAsync(int agendamentoId, string? operador, CancellationToken ct = default)
+        => await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                ?? throw new InvalidOperationException("Agendamento não encontrado.");
+            var (_, avisos) = await CasalSeparacao.SepararAsync(_repo, ag, operador, "separado para remarcar só um", ct);
+            await _repo.SalvarAsync(ct);
+            return avisos;
+        }, ct);
+
+    private async Task<IReadOnlyList<string>> SairUmAsync(int agendamentoId, StatusAgendamento status, string acao, string oQue,
+        string? motivo, string? operador, CancellationToken ct)
+    {
+        return await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+                ?? throw new InvalidOperationException("Agendamento não encontrado.");
+            if (ag.Status == StatusAgendamento.Realizado)
+                throw new InvalidOperationException(
+                    $"{CasalNaAgenda.PrimeiroNome(ag.Paciente?.Nome)} já foi atendido(a): para desfazer, estorne o atendimento.");
+            var dois = await CasalSeparacao.DoisAsync(_repo, ag, ct);
+            var outro = dois.FirstOrDefault(a => a.Id != ag.Id) ?? throw new InvalidOperationException("Este horário não é de casal.");
+            var titularAntes = dois.First(a => a.CasalTitular == true);
+            if (acao == "CasalSoUmCompareceu")
+                await CasalSeparacao.AuditarAsync(_repo, acao, titularAntes, dois.First(a => a.Id != titularAntes.Id), operador,
+                    $"{CasalNaAgenda.PrimeiroNome(ag.Paciente?.Nome)} faltou", ct);
+            var (fica, avisos) = await CasalSeparacao.SepararAsync(_repo, ag, operador, oQue, ct);
+            await _repo.SalvarAsync(ct);
+            // O status pelo caminho de sempre (chegada limpa, fila, lembretes): agora ele é um horário individual.
+            var doStatus = status == StatusAgendamento.Faltou ? await _agenda.MarcarFaltaAsync(ag.Id, operador, ct)
+                : string.IsNullOrWhiteSpace(motivo) ? await _agenda.CancelarAsync(ag.Id, operador, ct)
+                : await _agenda.CancelarComMotivoAsync(ag.Id, motivo, operador, ct);
+            avisos = [.. avisos, .. doStatus];
+            return (IReadOnlyList<string>)[.. avisos, CasalNaAgenda.SoUmFicou(fica.Paciente?.Nome, ag.Paciente?.Nome)];
+        }, ct);
     }
 
     // ==================== leituras da janela do horário ====================
@@ -238,48 +312,9 @@ public sealed class CasalService
             encaixe: titular.Encaixe, operador: operador, particular: parceiro.Particular,
             infertilidadeGuiaDe: parceiro.InfertilidadeGuiaDe, casalId: titular.CasalId, casalTitular: false);
 
-    private async Task<decimal> PagoAsync(Agendamento ag, CancellationToken ct)
-    {
-        var doHorario = (await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Sum(l => l.Valor);
-        if (doHorario > 0m || ag.AtendimentoId is not { } at) return doHorario;
-        return (await _repo.LancamentosDosAtendimentosAsync([at], ct))
-            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado)
-            .Sum(l => l.Valor);
-    }
+    private Task<string?> AvisoDeDiferencaAsync(Agendamento titular, Agendamento parceiro, CancellationToken ct)
+        => CasalSeparacao.AvisoDeDiferencaAsync(_repo, titular, parceiro, ct);
 
-    /// <summary>Quando a titular já pagou e o casal custa outro valor (casal misto): a frase da diferença.</summary>
-    private async Task<string?> AvisoDeDiferencaAsync(Agendamento titular, Agendamento parceiro, CancellationToken ct)
-    {
-        var pago = await PagoAsync(titular, ct);
-        if (pago <= 0m) return null;
-        var dia = DateOnly.FromDateTime(titular.DataHora);
-        var precos = new PrecoParticularService(_repo);
-        async Task<decimal?> PrecoAsync(Agendamento a)
-        {
-            if (!ReceitaDoParticularService.EhParticular(a.Paciente ?? await _repo.ObterPacienteAsync(a.PacienteId, ct), a.Particular))
-                return null;
-            var p = await precos.ProporAsync(a.ModalidadeCodigo, a.ModalidadePrevista, a.EspecialidadeConsultaCodigo, dia, ct, a.ProfissionalId);
-            return p.Houve ? p.Valor : null;
-        }
-        var deTitular = await PrecoAsync(titular);
-        if (deTitular is null) return null; // sem tabela, não há o que comparar
-        return CasalNaAgenda.AvisoDeDiferenca(CasalNaAgenda.ValorDoCasal(deTitular, await PrecoAsync(parceiro)), pago);
-    }
-
-    /// <summary>Um evento por FICHA, com o mesmo detalhe: o filtro da trilha por paciente acha o ato pelas duas.</summary>
-    private async Task AuditarAsync(string acao, Agendamento titular, Agendamento parceiro, string? operador, string oQue, CancellationToken ct)
-    {
-        var nomeTitular = titular.Paciente?.Nome ?? (await _repo.ObterPacienteAsync(titular.PacienteId, ct))?.Nome;
-        var nomeParceiro = parceiro.Paciente?.Nome ?? (await _repo.ObterPacienteAsync(parceiro.PacienteId, ct))?.Nome;
-        var detalhe = $"Casal {CasalNaAgenda.Rotulo(nomeTitular, nomeParceiro)} — {oQue}; "
-                      + $"horários #{titular.Id} (titular) e #{parceiro.Id}, {titular.DataHora:dd/MM/yyyy HH:mm}";
-        foreach (var pacienteId in new[] { titular.PacienteId, parceiro.PacienteId })
-            await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
-            {
-                Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
-                Acao = acao,
-                Detalhe = detalhe,
-                PacienteId = pacienteId
-            }, ct);
-    }
+    private Task AuditarAsync(string acao, Agendamento titular, Agendamento parceiro, string? operador, string oQue, CancellationToken ct)
+        => CasalSeparacao.AuditarAsync(_repo, acao, titular, parceiro, operador, oQue, ct);
 }

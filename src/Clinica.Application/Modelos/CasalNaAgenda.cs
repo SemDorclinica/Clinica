@@ -118,11 +118,39 @@ public static class CasalNaAgenda
 
     // ==================== as frases ====================
 
-    /// <summary>
-    /// A trava provisória da fatia 1 (o "só um" chega na fatia 2): o que não dá para fazer em uma
-    /// pessoa só sem deixar dinheiro preso a um horário que mudou.
-    /// </summary>
-    public const string RecusaSoUm = "Neste casal, faça pelos dois ou desfaça o casal antes.";
+    /// <summary>A troca de titular não mexe em dinheiro que já foi repassado (§3.7): o caminho é o estorno de sempre.</summary>
+    public static string RecusaTrocaComRepasseFechado(string? titular)
+        => $"A consulta de {PrimeiroNome(titular)} já entrou num repasse fechado. Estorne o repasse antes, ou estorne a entrada.";
+
+    // ── As frases do estorno no casal (§3.8). Sem dinheiro (casal pelo plano), as mesmas frases sem o valor. ──
+    public static string EstornoDoCasalInteiro(string? titular, string? parceiro, decimal valor)
+        => $"Desfaz a consulta de {PrimeiroNome(titular)} e {PrimeiroNome(parceiro)}"
+           + (valor > 0m ? $" e cancela os {valor.ToString("C2", PtBr)} do casal." : ".");
+
+    public static string EstornoSoDaTitular(string? titular, string? parceiro, decimal valor)
+        => $"A consulta de {PrimeiroNome(titular)} é desfeita. "
+           + (valor > 0m
+               ? $"Os {valor.ToString("C2", PtBr)} passam para {PrimeiroNome(parceiro)}: a consulta individual custa o mesmo."
+               : $"{PrimeiroNome(parceiro)} segue atendido(a), agora sem casal.");
+
+    public static string EstornoDoParceiro(string? titular, string? parceiro, decimal valor)
+        => $"A consulta de {PrimeiroNome(parceiro)} é desfeita. "
+           + (valor > 0m
+               ? $"Os {valor.ToString("C2", PtBr)} continuam com {PrimeiroNome(titular)}: a consulta individual custa o mesmo."
+               : $"{PrimeiroNome(titular)} segue atendido(a), agora sem casal.");
+
+    // ── O recibo do casal (§3.9) ──
+    public static string ItemDoRecibo(string? nome) => $"Consulta de casal — {nome}";
+
+    public const string RecusaReciboDeCadaUm = "O \"Recibo de cada um\" é só da entrada de um casal com as duas partes pagas.";
+
+    public static string RecusaReciboDeCadaUmComUnico(string numero)
+        => $"Este pagamento já tem o recibo {numero}, com os dois nomes. Cancele-o antes para emitir um recibo de cada um.";
+
+    /// <summary>O aviso do "só um" quando quem fica é atendido sozinho: a consulta individual custa o mesmo.</summary>
+    public static string SoUmFicou(string? fica, string? sai)
+        => $"{PrimeiroNome(sai)} saiu do casal. {PrimeiroNome(fica)} segue com o horário"
+           + " (e com o pagamento, se houver): a consulta individual custa o mesmo.";
 
     public static string RecusaPagamentoNoParceiro(string? titular)
         => $"O pagamento do casal fica no horário de {PrimeiroNome(titular)}.";

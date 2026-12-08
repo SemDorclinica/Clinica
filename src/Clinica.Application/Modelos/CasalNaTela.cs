@@ -174,7 +174,44 @@ public static class CasalNaTela
     // ==================== a janela do horário ====================
 
     public const string AvisoNaJanela =
-        "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para mexer em um só, desfaça o casal antes.";
+        "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para um só, use \"Só um dos dois\".";
+
+    // ── O recibo do casal (fatia 2, §3.9) ──
+    public const string RotuloReciboDeCadaUm = "Recibo de cada um";
+    public const string DicaReciboDeCadaUm = "Dois recibos do mesmo pagamento, cada um com a parte e o nome de uma pessoa do casal";
+
+    public static string FeitoRecibosDeCadaUm(IEnumerable<string> numeros) => $"Recibos {string.Join(" e ", numeros)} emitidos.";
+
+    // ── O "só um" (fatia 2, §3.7) ──
+    public const string TituloSoUm = "Só um dos dois";
+    public const string RotuloFaltaDosDois = "Marcar falta dos dois";
+    public const string RotuloCancelarOsDois = "Cancelar os dois";
+    public const string RotuloRemarcarOsDois = "Remarcar os dois";
+
+    public static string RotuloSoVeio(string? quem) => $"Só {CasalNaAgenda.PrimeiroNome(quem)} veio";
+    public static string RotuloCancelarSo(string? quem) => $"Cancelar só {CasalNaAgenda.PrimeiroNome(quem)}";
+    public static string RotuloRemarcarSo(string? quem) => $"Remarcar só {CasalNaAgenda.PrimeiroNome(quem)}";
+
+    public static string DicaSoVeio(string? veio, string? faltou)
+        => $"{CasalNaAgenda.PrimeiroNome(faltou)} fica com falta e sai do casal; {CasalNaAgenda.PrimeiroNome(veio)} segue com o horário e com o pagamento.";
+
+    public static string PerguntaSoVeio(string? veio, string? faltou)
+        => $"Marcar falta só para {CasalNaAgenda.PrimeiroNome(faltou)}? {CasalNaAgenda.PrimeiroNome(veio)} continua no horário, agora sem casal, "
+           + "e o pagamento (se houver) fica com quem veio: a consulta individual custa o mesmo.";
+
+    public static string PerguntaCancelarSo(string? sai, string? fica, string faixa)
+        => $"Cancelar só o horário de {CasalNaAgenda.PrimeiroNome(sai)} ({faixa})? {CasalNaAgenda.PrimeiroNome(fica)} continua no horário, "
+           + "agora sem casal, e o pagamento (se houver) fica com quem continua.";
+
+    public static string PerguntaRemarcarSo(string? sai, string? fica)
+        => $"{CasalNaAgenda.PrimeiroNome(sai)} sai do casal e você escolhe a nova data e hora. {CasalNaAgenda.PrimeiroNome(fica)} fica neste horário, "
+           + "com o pagamento (se houver). Se desistir na próxima tela, os dois continuam marcados, cada um no seu horário.";
+
+    public static string FeitoSoVeio(string? veio, string? faltou)
+        => $"Falta marcada para {CasalNaAgenda.PrimeiroNome(faltou)}. {CasalNaAgenda.PrimeiroNome(veio)} segue no horário.";
+
+    public static string FeitoCancelarSo(string? sai, string? fica)
+        => $"Horário de {CasalNaAgenda.PrimeiroNome(sai)} cancelado. {CasalNaAgenda.PrimeiroNome(fica)} segue no horário.";
     /// <summary>
     /// O aviso do "Editar o horário" de um horário de casal (bateria da Jade, dez/2026): a tela não falava do casal e
     /// oferecia "Recebido agora" no parceiro, que o serviço recusa depois. Ali o pagamento NÃO se oferece.

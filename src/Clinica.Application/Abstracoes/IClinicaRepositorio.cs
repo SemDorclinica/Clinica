@@ -450,6 +450,13 @@ public interface IClinicaRepositorio
     /// casal (chegada, cancelar, remarcar, desfazer) escrevem nos dois.
     /// </summary>
     Task<IReadOnlyList<Agendamento>> AgendamentosDoCasalAsync(string casalId, CancellationToken ct = default);
+    /// <summary>
+    /// As entradas VIVAS do casal que a troca de titular leva para o parceiro (dez/2026, fatia 2): as do horário
+    /// (pagamento na marcação) e as do atendimento. RASTREADAS: a troca reescreve <c>AgendamentoId</c>/<c>AtendimentoId</c>.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> EntradasParaTrocaDeTitularAsync(int agendamentoId, int? atendimentoId, CancellationToken ct = default);
+    /// <summary>O particular deste atendimento já entrou num repasse FECHADO (item vivo de fechamento vivo)?</summary>
+    Task<bool> AtendimentoNoRepasseFechadoAsync(int atendimentoId, CancellationToken ct = default);
     Task RemoverAgendamentoAsync(int agendamentoId, CancellationToken ct = default);
 
     // ---- Equipe: profissionais e salas (fundação da recepção) ----
@@ -1718,6 +1725,11 @@ public interface IClinicaRepositorio
         DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
     Task<DocumentoFinanceiro?> ReciboVigenteDoLancamentoAsync(int lancamentoId, CancellationToken ct = default);
+    /// <summary>
+    /// Os recibos VIGENTES de um lançamento (dez/2026, casal): o padrão é um, o "Recibo de cada um" do casal são dois —
+    /// a regra passou a ser um por lançamento E paciente. O cancelamento do pagamento cancela todos.
+    /// </summary>
+    Task<IReadOnlyList<DocumentoFinanceiro>> RecibosVigentesDoLancamentoAsync(int lancamentoId, CancellationToken ct = default);
 
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDaTransacaoBancariaAsync(
         string idBancario, string? conta, CancellationToken ct = default);

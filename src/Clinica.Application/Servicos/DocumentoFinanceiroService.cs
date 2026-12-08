@@ -133,9 +133,13 @@ public sealed class DocumentoFinanceiroService
         if (lancamento.Status != StatusLancamento.Realizado)
             throw new InvalidOperationException("Recibo só pode ser emitido após o recebimento do pagamento.");
 
-        var existente = await _repo.ReciboVigenteDoLancamentoAsync(lancamentoId, ct);
-        if (existente is not null) return existente;
+        // A SEGUNDA VIA: o recibo vigente (no "de cada um" do casal, o de quem pagou).
+        var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);
+        if ((vigentes.FirstOrDefault(d => d.PacienteId == lancamento.PacienteId) ?? vigentes.FirstOrDefault()) is { } existente)
+            return existente;
 
+        // O CASAL (dez/2026, §3.9): um recibo no nome de quem pagou, com uma linha por pessoa.
+        var partes = await CasalSeparacao.PartesDoReciboAsync(_repo, lancamento, ct);
         return await EmitirAsync(new DocumentoFinanceiro
         {
             Tipo = TipoDocumentoFinanceiro.Recibo,
@@ -145,17 +149,60 @@ public sealed class DocumentoFinanceiroService
             FormaPagamento = lancamento.FormaPagamento,
             LancamentoFinanceiroId = lancamento.Id,
             Corpo = "Recebi a importância descrita abaixo, referente aos serviços prestados.",
-            Itens =
-            [
-                new ItemDocumentoFinanceiro
-                {
-                    Descricao = lancamento.Descricao,
-                    Quantidade = 1,
-                    ValorUnitario = lancamento.Valor
-                }
-            ]
+            Itens = partes is { Count: > 0 }
+                ? [.. partes.Select(p => new ItemDocumentoFinanceiro
+                    { Descricao = Modelos.CasalNaAgenda.ItemDoRecibo(p.Nome), Quantidade = 1, ValorUnitario = p.Valor })]
+                : [new ItemDocumentoFinanceiro { Descricao = lancamento.Descricao, Quantidade = 1, ValorUnitario = lancamento.Valor }]
         }, operador, ct);
     }, ct);
+
+    /// <summary>
+    /// "Recibo de cada um" (casal, dez/2026, §3.9 — decidido em 07/12, botão opcional): dois recibos ligados à MESMA
+    /// entrada, cada um com a parte e o nome de uma pessoa. Recusa se já há o recibo único do casal (cancele-o antes:
+    /// dois papéis do mesmo dinheiro sem um cancelado seriam três comprovantes). Já emitidos, devolve os mesmos.
+    /// </summary>
+    public Task<IReadOnlyList<DocumentoFinanceiro>> EmitirRecibosDeCadaUmAsync(
+        int lancamentoId, string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException("Lançamento não encontrado.");
+        if (lancamento.Tipo != TipoLancamento.Entrada || lancamento.Status != StatusLancamento.Realizado)
+            throw new InvalidOperationException("Recibo só pode ser emitido após o recebimento do pagamento.");
+        var partes = await CasalSeparacao.PartesDoReciboAsync(_repo, lancamento, ct);
+        if (partes is not { Count: 2 })
+            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaReciboDeCadaUm);
+
+        var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);
+        if (vigentes.Count >= 2) return vigentes;
+        if (vigentes.FirstOrDefault(d => d.Itens.Count > 1) is { } unico)
+            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaReciboDeCadaUmComUnico(unico.Numero));
+
+        var emitidos = new List<DocumentoFinanceiro>();
+        foreach (var parte in partes)
+            emitidos.Add(vigentes.FirstOrDefault(d => d.PacienteId == parte.PacienteId) ?? await EmitirAsync(new DocumentoFinanceiro
+            {
+                Tipo = TipoDocumentoFinanceiro.Recibo,
+                PacienteId = parte.PacienteId,
+                Destinatario = parte.Nome,
+                Data = lancamento.DataPagamento ?? lancamento.Data,
+                FormaPagamento = lancamento.FormaPagamento,
+                LancamentoFinanceiroId = lancamento.Id,
+                Corpo = "Recebi a importância descrita abaixo, referente aos serviços prestados.",
+                Itens = [new ItemDocumentoFinanceiro { Descricao = Modelos.CasalNaAgenda.ItemDoRecibo(parte.Nome), Quantidade = 1, ValorUnitario = parte.Valor }]
+            }, operador, ct));
+        return (IReadOnlyList<DocumentoFinanceiro>)emitidos;
+    }, ct);
+
+    /// <summary>Quais destes lançamentos são a entrada de um casal — a tela oferece o "Recibo de cada um" só a eles.</summary>
+    public async Task<IReadOnlySet<int>> EntradasDeCasalAsync(IEnumerable<LancamentoFinanceiro> lancamentos, CancellationToken ct = default)
+    {
+        var ids = new HashSet<int>();
+        // ⚠️ SEQUENCIAL: o mesmo DbContext.
+        foreach (var l in lancamentos.Where(l => l.Tipo == TipoLancamento.Entrada && (l.AtendimentoId ?? l.AgendamentoId) is not null))
+            if (await CasalSeparacao.CasalDaEntradaAsync(_repo, l, ct) is not null) ids.Add(l.Id);
+        return ids;
+    }
 
     /// <summary>Orçamento de um pacote do catálogo — a proposta que o balcão entrega.</summary>
     public async Task<DocumentoFinanceiro> EmitirOrcamentoDoPacoteAsync(

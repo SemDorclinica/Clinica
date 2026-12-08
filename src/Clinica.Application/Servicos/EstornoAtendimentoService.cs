@@ -18,7 +18,8 @@ public sealed record PreviaDoEstorno(
     int? ConsumoPacoteId,
     int InsumosBaixados,
     DateOnly? ConsultaRenovadaEm,
-    string? Impedimento)
+    string? Impedimento,
+    CasalNoEstorno? Casal = null)
 {
     /// <summary>Pode estornar? Impedimento preenchido = o fato já saiu da clínica.</summary>
     public bool Pode => Impedimento is null;
@@ -36,12 +37,33 @@ public sealed record PreviaDoEstorno(
     public bool TemConsultaRenovada => ConsultaRenovadaEm is not null;
 }
 
+/// <summary>
+/// O estorno num horário de CASAL (dez/2026, desenho v2.3 §3.8). Na titular com o parceiro já atendido, a janela
+/// pergunta: "o casal inteiro" (os dois atendimentos, a entrada cancelada se marcada) ou "só ela" (a entrada passa
+/// ao parceiro, nada cancelado). No parceiro, não há pergunta: ele sai do casal e o dinheiro fica na titular.
+/// </summary>
+public sealed record CasalNoEstorno(
+    bool EhTitular,
+    string Titular,
+    string Parceiro,
+    bool ParceiroAtendido,
+    decimal Valor,
+    string FraseCasalInteiro,
+    string FraseSoUm,
+    string? ImpedimentoCasalInteiro,
+    string? ImpedimentoSoUm)
+{
+    /// <summary>A pergunta "o casal inteiro ou só ela" só existe na titular com o parceiro atendido.</summary>
+    public bool Pergunta => EhTitular && ParceiroAtendido;
+}
+
 /// <summary>O que a pessoa marcou na janela do estorno. As guias saem sempre.</summary>
 public sealed record DecisaoDeEstorno(
     string Motivo,
     bool DesfazerCaixa = false,
     bool DevolverSessaoDoPacote = false,
-    bool DevolverInsumoAoEstoque = false);
+    bool DevolverInsumoAoEstoque = false,
+    bool CasalInteiro = false);
 
 /// <summary>O que o estorno de fato desfez — para a tela contar de volta.</summary>
 public sealed record ResultadoDoEstorno(
@@ -152,9 +174,8 @@ public sealed class EstornoAtendimentoService
 
         // ⚠️ SEQUENCIAL, nunca Task.WhenAll: é o mesmo DbContext.
         var horario = await _repo.AgendamentoDoAtendimentoAsync(atendimentoId, ct);
-        // O CASAL (dez/2026, fatia 1): estornar um só deixaria o dinheiro do casal no lugar errado.
-        // O "só um" é a fatia 2; até lá, desfaz-se o casal antes.
-        impedimento ??= horario?.CasalId is not null ? Modelos.CasalNaAgenda.RecusaSoUm : null;
+        // O CASAL (dez/2026, fatia 2): a janela diz o que acontece com o outro e com o dinheiro (§3.8).
+        var casal = horario?.CasalId is not null ? await CasalNoEstornoAsync(horario, ct) : null;
 
         var lancamentos = await _repo.LancamentosDosAtendimentosAsync([atendimentoId], ct);
         var entradas = lancamentos
@@ -189,7 +210,33 @@ public sealed class EstornoAtendimentoService
             consumo?.Id,
             movimentos.Count,
             consultaRenovada,
-            impedimento);
+            impedimento,
+            casal);
+    }
+
+    private async Task<CasalNoEstorno?> CasalNoEstornoAsync(Agendamento horario, CancellationToken ct)
+    {
+        var dois = await CasalSeparacao.DoisAsync(_repo, horario, ct);
+        var titular = dois.FirstOrDefault(a => a.CasalTitular == true);
+        var parceiro = dois.FirstOrDefault(a => a.Id != titular?.Id);
+        if (titular is null || parceiro is null) return null;
+        var ehTitular = titular.Id == horario.Id;
+        var outro = ehTitular ? parceiro : titular;
+        var outroAtendido = outro.AtendimentoId is not null && outro.Status == StatusAgendamento.Realizado;
+        var valor = await CasalSeparacao.PagoAsync(_repo, titular, ct);
+        var (nt, np) = (titular.Paciente?.Nome, parceiro.Paciente?.Nome);
+
+        string? impedimentoInteiro = null, impedimentoSoUm = null;
+        if (ehTitular && outroAtendido && await _repo.ObterAtendimentoAsync(outro.AtendimentoId!.Value, ct) is { } atOutro
+            && Impedimento(atOutro) is { } doOutro)
+            impedimentoInteiro = $"{Modelos.CasalNaAgenda.PrimeiroNome(outro.Paciente?.Nome)}: {doOutro}";
+        if (ehTitular && titular.AtendimentoId is { } at && await _repo.AtendimentoNoRepasseFechadoAsync(at, ct))
+            impedimentoSoUm = Modelos.CasalNaAgenda.RecusaTrocaComRepasseFechado(nt);
+
+        return new CasalNoEstorno(ehTitular, nt ?? "", np ?? "", outroAtendido, valor,
+            Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np, valor),
+            ehTitular ? Modelos.CasalNaAgenda.EstornoSoDaTitular(nt, np, valor) : Modelos.CasalNaAgenda.EstornoDoParceiro(nt, np, valor),
+            impedimentoInteiro, impedimentoSoUm);
     }
 
     /// <summary>
@@ -219,12 +266,65 @@ public sealed class EstornoAtendimentoService
 
         if (Impedimento(atendimento) is { } impedimento)
             throw new InvalidOperationException(impedimento);
-        if ((await _repo.AgendamentoDoAtendimentoAsync(atendimentoId, ct))?.CasalId is not null)
-            throw new InvalidOperationException(Modelos.CasalNaAgenda.RecusaSoUm);
 
         var motivo = decisao.Motivo.Trim();
         var quem = string.IsNullOrWhiteSpace(operador) ? "?" : operador.Trim();
-        var avisos = new List<string>();
+
+        // ===== O CASAL (dez/2026, fatia 2, §3.8) =====
+        var doHorario = await _repo.AgendamentoDoAtendimentoAsync(atendimentoId, ct);
+        if (doHorario?.CasalId is null)
+            return await EstornarUmAsync(atendimento, decisao, quem, motivo, [], ct);
+
+        var dois = await CasalSeparacao.DoisAsync(_repo, doHorario, ct);
+        var titular = dois.First(a => a.CasalTitular == true);
+        var parceiro = dois.First(a => a.Id != titular.Id);
+        var valor = await CasalSeparacao.PagoAsync(_repo, titular, ct);
+        var (nt, np) = (titular.Paciente?.Nome, parceiro.Paciente?.Nome);
+
+        if (doHorario.Id == parceiro.Id)
+        {
+            // O PARCEIRO: sai do casal (no MESMO SaveChanges do estorno) e o dinheiro fica na titular.
+            await CasalSeparacao.DesfazerAsync(_repo, dois, quem, $"estorno do atendimento de {Modelos.CasalNaAgenda.PrimeiroNome(np)}",
+                ct, avisarSemEntrada: false);
+            return await EstornarUmAsync(atendimento, decisao, quem, motivo,
+                [Modelos.CasalNaAgenda.EstornoDoParceiro(nt, np, valor)], ct);
+        }
+
+        var parceiroAtendido = parceiro.AtendimentoId is not null && parceiro.Status == StatusAgendamento.Realizado;
+        if (decisao.CasalInteiro || !parceiroAtendido)
+        {
+            // A TITULAR, "o casal inteiro": o atendimento dele primeiro (sem caixa: a entrada é dela), depois o dela
+            // com a decisão da janela. O casal continua casal, os dois horários de volta a "Agendado".
+            ResultadoDoEstorno? doParceiro = null;
+            if (parceiroAtendido && await _repo.ObterAtendimentoAsync(parceiro.AtendimentoId!.Value, ct) is { Estornado: false } atParceiro)
+            {
+                if (Impedimento(atParceiro) is { } doOutro)
+                    throw new InvalidOperationException($"{Modelos.CasalNaAgenda.PrimeiroNome(np)}: {doOutro}");
+                doParceiro = await EstornarUmAsync(atParceiro, decisao with { DesfazerCaixa = false }, quem, motivo, [], ct);
+            }
+            var r = await EstornarUmAsync(atendimento, decisao, quem, motivo,
+                parceiroAtendido ? [Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np, valor)] : [], ct);
+            return doParceiro is null ? r : r with
+            {
+                GuiasAnuladas = r.GuiasAnuladas + doParceiro.GuiasAnuladas,
+                InsumosDevolvidos = r.InsumosDevolvidos + doParceiro.InsumosDevolvidos,
+                SessaoDevolvida = r.SessaoDevolvida || doParceiro.SessaoDevolvida,
+                Avisos = [.. r.Avisos, .. doParceiro.Avisos]
+            };
+        }
+
+        // A TITULAR, "só ela": a entrada passa ao parceiro (recusada com repasse fechado), o casal se desfaz e só o
+        // atendimento dela é estornado. Nenhuma entrada é cancelada: o dinheiro é do atendimento que ficou.
+        await CasalSeparacao.SepararAsync(_repo, titular, quem, $"estorno só do atendimento de {Modelos.CasalNaAgenda.PrimeiroNome(nt)}", ct);
+        return await EstornarUmAsync(atendimento, decisao with { DesfazerCaixa = false }, quem, motivo,
+            [Modelos.CasalNaAgenda.EstornoSoDaTitular(nt, np, valor)], ct);
+    }
+
+    /// <summary>O estorno de UM atendimento: o núcleo num commit só, depois as reversões de fora.</summary>
+    private async Task<ResultadoDoEstorno> EstornarUmAsync(Atendimento atendimento, DecisaoDeEstorno decisao, string quem,
+        string motivo, List<string> avisos, CancellationToken ct)
+    {
+        var atendimentoId = atendimento.Id;
 
         // ===== O NÚCLEO, num commit só =====
         var anuladas = 0;

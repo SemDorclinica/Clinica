@@ -390,8 +390,8 @@ public sealed class AgendaService
             return await RemarcarUmAsync(ag, dataHora, observacoes, modalidadeCodigo, especialidadeConsultaCodigo,
                 operador, ct, profissionalId, salaId, duracaoMinutos, manterRecursos, encaixe, avisosGuia,
                 coletaPreventivo, particular, infertilidadeGuiaDe);
-        if (particular is { } p && p != ag.Particular)
-            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
+        // Trocar a forma de UM no remarcar (fatia 2): troca só aquele horário; se o total do casal muda, o aviso.
+        var trocouForma = particular is { } p && p != ag.Particular;
 
         return await _repo.ExecutarGestaoAtomicaAsync(async () =>
         {
@@ -408,6 +408,8 @@ public sealed class AgendaService
                 await RemarcarUmAsync(outro, movido.DataHora, outro.Observacoes, null, null, operador, ct,
                     movido.ProfissionalId, movido.SalaId, movido.DuracaoMinutos, manterRecursos: false,
                     encaixe: movido.Encaixe, avisosGuia: avisosGuia);
+            if (trocouForma && await AvisoDoCasalAoTrocarFormaAsync(movido, ct) is { } diferenca)
+                Anexar(avisosGuia, [diferenca]);
             return movido;
         }, ct);
     }
@@ -691,10 +693,9 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 "Este horário está fechado (cancelado, falta ou substituído). Reabra-o pela agenda "
                 + "(Remarcar) — a escolha entre convênio e particular está no próprio formulário.");
-        // O CASAL (dez/2026, fatia 1): trocar a forma de um só muda o que o casal paga, e o
-        // dinheiro já pode estar na titular. Até a fatia 2, só desfazendo o casal antes.
-        if (ag.CasalId is not null && ag.Particular != particular)
-            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
+        // O CASAL (dez/2026, fatia 2): trocar a forma de um só troca só aquele horário; se o total do casal
+        // muda e a titular já pagou, o aviso da diferença (o dinheiro nunca é devolvido sozinho).
+        var trocouFormaNoCasal = ag.CasalId is not null && ag.Particular != particular;
 
         if (ag.Particular == particular && (ag.Atendimento?.Particular ?? particular) == particular)
             return [];
@@ -726,9 +727,25 @@ public sealed class AgendaService
                                     : "voltou a ser pelo convênio da ficha"),
             PacienteId = ag.PacienteId
         }, ct);
+        if (trocouFormaNoCasal && await AvisoDoCasalAoTrocarFormaAsync(ag, ct) is { } diferenca)
+            avisos.Add(diferenca);
 
         await _repo.SalvarAsync(ct);
         return avisos;
+    }
+
+    /// <summary>
+    /// A forma de UM do casal mudou (fatia 2): se a titular já pagou e o casal passa a custar outro valor, a frase da
+    /// diferença. Lê os dois horários RASTREADOS, então já enxerga a troca ainda não gravada.
+    /// </summary>
+    private async Task<string?> AvisoDoCasalAoTrocarFormaAsync(Agendamento ag, CancellationToken ct)
+    {
+        if (ag.CasalId is not { } casal) return null;
+        var dois = await _repo.AgendamentosDoCasalAsync(casal, ct);
+        var titular = dois.FirstOrDefault(a => a.CasalTitular == true);
+        var parceiro = dois.FirstOrDefault(a => a.Id != titular?.Id);
+        return titular is null || parceiro is null ? null
+            : await CasalSeparacao.AvisoDeDiferencaAsync(_repo, titular, parceiro, ct);
     }
 
     /// <summary>Despeja avisos no canal do chamador, quando ele quis um.</summary>
@@ -1853,9 +1870,8 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} foi cancelado (ou marcado como falta). Reabra-o "
                 + "pela agenda (Remarcar) ou lance como encaixe separado.");
-        // O CASAL (dez/2026, fatia 1): trocar a forma de um só no lançamento muda o que o casal paga.
-        if (ag.CasalId is not null && particular is { } p && p != ag.Particular)
-            throw new InvalidOperationException(CasalNaAgenda.RecusaSoUm);
+        // O CASAL (dez/2026, fatia 2): trocar a forma de um só no lançamento vale; a diferença, se houver, vira aviso.
+        var trocouFormaNoCasal = ag.CasalId is not null && particular is { } p && p != ag.Particular;
         if (ag.Status == StatusAgendamento.Substituido)
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} já foi encerrado por uma sessão lançada por fora. "
@@ -1965,6 +1981,8 @@ public sealed class AgendaService
             operador, ct);
 
         var lancamento = await ConfirmarNucleoAsync(ag, operador, ct, confirmarPresenca: concluirSessao);
+        if (trocouFormaNoCasal && await AvisoDoCasalAoTrocarFormaAsync(ag, ct) is { } diferenca)
+            avisosGuia.Add(diferenca);
         if (avisosGuia.Count > 0)
             lancamento = lancamento with { Avisos = avisosGuia.Concat(lancamento.Avisos).ToList() };
         return (ag, lancamento);
@@ -1997,8 +2015,19 @@ public sealed class AgendaService
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
 
-        // O CASAL (dez/2026, fatia 1): cancelar e marcar falta valem para OS DOIS — o "só um"
-        // (só um compareceu, cancelar um) chega na fatia 2. Só o par ainda em aberto acompanha.
+        // O CASAL (dez/2026): cancelar e marcar falta valem para OS DOIS — só o par ainda em aberto acompanha.
+        // Fatia 2: se o outro JÁ FOI ATENDIDO (o "Foi falta" da Conciliação da agenda), é o "Só um compareceu":
+        // quem faltou sai do casal e, se era a titular, a entrada passa antes a quem foi atendido.
+        if (ag.CasalId is { } doCasal
+            && (await _repo.AgendamentosDoCasalAsync(doCasal, ct)).FirstOrDefault(a => a.Id != ag.Id) is { Status: StatusAgendamento.Realizado } atendido)
+        {
+            var titularAntes = ag.CasalTitular == true ? ag : atendido;
+            if (status == StatusAgendamento.Faltou)
+                await CasalSeparacao.AuditarAsync(_repo, "CasalSoUmCompareceu", titularAntes, titularAntes == ag ? atendido : ag, operador,
+                    $"{CasalNaAgenda.PrimeiroNome(ag.Paciente?.Nome)} faltou", ct);
+            await CasalSeparacao.SepararAsync(_repo, ag, operador,
+                status == StatusAgendamento.Faltou ? "só um compareceu" : "cancelado só um", ct);
+        }
         var avisos = await AplicarStatusAsync(ag, status, operador, motivo, ct);
         if (ag.CasalId is { } casal)
             foreach (var outro in (await _repo.AgendamentosDoCasalAsync(casal, ct))
