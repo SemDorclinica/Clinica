@@ -1,0 +1,123 @@
+name: Robô explorador (prévia, noturno)
+
+# Dez/2026 (proposta do Arquiteto, docs/ci-homologacao.md — passo 10, a menor versão útil; o desenho é o do CDML).
+# Toda noite, às 03:17 (Brasília), um robô passeia AO ACASO pelas telas Blazor da PRÉVIA (tools/PreviaBlazor, só
+# dados fictícios, subida no próprio runner): clica, digita valores estranhos e confirma, em 1366, 1024 e 390 px.
+# Reprova com o cartão "Algo deu errado nesta tela", FalhaDeLeitura, exceção de JavaScript, queda do circuito do
+# Blazor ou 5xx. No agendamento, o defeito vira (ou atualiza) UMA issue aberta; à mão, só o resumo do run.
+#
+# Não toca a homologação nem a produção: o único endereço é o 127.0.0.1 do próprio runner.
+# A sequência é reproduzível pela SEMENTE (o resumo e a issue dizem qual).
+# Desligar: Actions → este workflow → "Disable workflow". Desfazer: reverter o PR do passo 10.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'   # 03:17 em Brasília
+  workflow_dispatch:
+    inputs:
+      semente:
+        description: 'Semente da sequência (vazio = a data de hoje). Use a da issue para reproduzir.'
+        type: string
+        default: ''
+      passos:
+        description: 'Quantos passos (cerca de 2,5 s cada)'
+        type: string
+        default: '400'
+
+concurrency:
+  group: robo-explorador
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  explorar:
+    runs-on: ubuntu-24.04
+    # A MESMA versão do tools/robo-explorador/package.json (mudou lá, muda aqui): o Chromium já vem na imagem.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Cache do NuGet
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Compilar a prévia
+        run: dotnet build tools/PreviaBlazor/PreviaBlazor.csproj -c Debug
+
+      - name: Playwright (o Chromium já vem na imagem)
+        run: npm install --prefix tools/robo-explorador --no-audit --no-fund
+
+      - name: Subir a prévia (com a moldura da gestão)
+        run: |
+          cd tools/PreviaBlazor
+          CLINICA_NAVEGACAO="$GITHUB_WORKSPACE/src/Clinica.Gestao.Web/catalogo-gestao.json" TZ=America/Sao_Paulo \
+            ASPNETCORE_URLS=http://127.0.0.1:5199 nohup dotnet bin/Debug/net8.0/PreviaBlazor.dll > /tmp/previa.log 2>&1 &
+          # node em vez de curl: a imagem do Playwright não promete o curl.
+          for _ in $(seq 1 180); do
+            node -e "fetch('http://127.0.0.1:5199/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" && exit 0
+            sleep 1
+          done
+          cat /tmp/previa.log; exit 1
+
+      - name: Passear ao acaso
+        id: robo
+        env:
+          CATALOGO: src/Clinica.Gestao.Web/catalogo-gestao.json
+          SEMENTE: ${{ inputs.semente }}
+          PASSOS: ${{ inputs.passos || '400' }}
+        run: node tools/robo-explorador/explorador.mjs http://127.0.0.1:5199 artifacts/robo-explorador
+
+      - name: Resumo
+        if: always()
+        run: |
+          if [ -f artifacts/robo-explorador/relatorio.md ]; then cat artifacts/robo-explorador/relatorio.md >> "$GITHUB_STEP_SUMMARY"; fi
+          cp /tmp/previa.log artifacts/robo-explorador/previa.log 2>/dev/null || true
+
+      - name: Fotos, relatório e log da prévia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robo-explorador
+          path: artifacts/robo-explorador
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Só no agendamento: uma issue aberta por vez (as noites seguintes comentam nela), sem rótulo novo a criar.
+      # Pela API com o node da imagem (a imagem do Playwright não traz o gh).
+      - name: Defeito vira issue
+        if: failure() && steps.robo.outcome == 'failure' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const e = process.env, api = `${e.GITHUB_API_URL}/repos/${e.GITHUB_REPOSITORY}`;
+          const h = { Authorization: `Bearer ${e.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'robo-explorador' };
+          const titulo = 'Robô explorador: defeitos na prévia';
+          const corpo = `Run: ${e.GITHUB_SERVER_URL}/${e.GITHUB_REPOSITORY}/actions/runs/${e.GITHUB_RUN_ID} (commit \`${e.GITHUB_SHA}\`)\n\n`
+            + fs.readFileSync('artifacts/robo-explorador/relatorio.md', 'utf8');
+          (async () => {
+            const abertas = await (await fetch(`${api}/issues?state=open&per_page=100`, { headers: h })).json();
+            const ja = Array.isArray(abertas) && abertas.find(i => !i.pull_request && i.title === titulo);
+            const r = ja
+              ? await fetch(`${api}/issues/${ja.number}/comments`, { method: 'POST', headers: h, body: JSON.stringify({ body: corpo }) })
+              : await fetch(`${api}/issues`, { method: 'POST', headers: h, body: JSON.stringify({ title: titulo, body: corpo }) });
+            if (!r.ok) { console.error(`GitHub respondeu ${r.status}: ${await r.text()}`); process.exit(1); }
+            console.log(ja ? `Comentado na issue #${ja.number}.` : 'Issue aberta.');
+          })();
+          JS
