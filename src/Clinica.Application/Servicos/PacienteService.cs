@@ -89,7 +89,7 @@ public sealed class PacienteService
         if (pedidos.Contains("endereco") && endereco is not null) { paciente.Endereco = endereco; completados.Add("endereço"); }
         if (pedidos.Contains("cidade") && cidade is not null) { paciente.Cidade = cidade; completados.Add("cidade"); }
         if (pedidos.Contains("uf") && uf is not null) { paciente.Uf = uf; completados.Add("UF"); }
-        if (pedidos.Contains("telefone") && telefone is not null) { paciente.Telefone = telefone; completados.Add("telefone"); }
+        if (pedidos.Contains("telefone") && telefone is not null) { paciente.Telefone = TelefoneDoCadastro(telefone); completados.Add("telefone"); }
 
         var faltam = DadosDoPacienteNoDocumento.Faltas(tipo, paciente);
         if (faltam.Count > 0)
@@ -118,8 +118,17 @@ public sealed class PacienteService
     {
         ValidacaoCadastroPaciente.Exigir(paciente);
         paciente.Endereco = string.IsNullOrWhiteSpace(paciente.Endereco) ? null : paciente.Endereco.Trim();
+        paciente.Telefone = TelefoneDoCadastro(paciente.Telefone);
         return PersistirNovoAsync(paciente, categoriaManual, ct);
     }
+
+    /// <summary>
+    /// O telefone como a ficha o guarda: "(22) 99999-0002", o mesmo formato da importação (bateria leiga HML,
+    /// dez/2026: o parceiro cadastrado na hora ficou "22999990002" e as telas mostram a ficha como está). Número
+    /// fora do padrão brasileiro fica como digitado; em branco vira nulo. Quem compara telefone já tira a máscara.
+    /// </summary>
+    internal static string? TelefoneDoCadastro(string? telefone)
+        => string.IsNullOrWhiteSpace(telefone) ? null : Telefone.Formatar(telefone);
 
     // Importação histórica preserva o que veio do sistema anterior, sem inventar dados.
     // Estas portas internas não ficam disponíveis aos módulos de cadastro.
@@ -148,6 +157,7 @@ public sealed class PacienteService
     {
         ValidacaoCadastroPaciente.Exigir(paciente);
         paciente.Endereco = string.IsNullOrWhiteSpace(paciente.Endereco) ? null : paciente.Endereco.Trim();
+        paciente.Telefone = TelefoneDoCadastro(paciente.Telefone);
         return PersistirAtualizacaoAsync(paciente, categoriaManual, ct);
     }
 

@@ -100,7 +100,7 @@ public class CrmPacienteTests : IDisposable
         await _pacientes.AtualizarAsync(p);
 
         var lido = await _repo.ObterPacienteAsync(p.Id);
-        lido!.Telefone.Should().Be("21999998888");
+        lido!.Telefone.Should().Be("(21) 99999-8888", "a ficha guarda o telefone com máscara (PacienteService.TelefoneDoCadastro)");
         lido.Origem.Should().BeNull();
         lido.IndicadoPor.Should().BeNull();
     }

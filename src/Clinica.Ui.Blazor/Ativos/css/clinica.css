@@ -503,6 +503,7 @@ td .selo{margin-left:0}
   max-height:224px;overflow-y:auto;background:var(--superficie);box-shadow:var(--sombra-tooltip)}
 .seletor-resultados li{padding:8px 10px;border-radius:6px;cursor:pointer}
 .seletor-resultados li:hover{background:var(--acento-suave)}
+.seletor-cadastrar{align-self:flex-start;margin-top:var(--space-1)}
 .modal-corpo > .segmentado{align-self:flex-start}
 .segmentado button{display:inline-flex;align-items:center;gap:6px}
 .botoes-linha{flex-wrap:nowrap}

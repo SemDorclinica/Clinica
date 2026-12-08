@@ -10,6 +10,9 @@
 *@
 @namespace Clinica.Ui.Blazor.Componentes
 @using Clinica.Application.Modelos
+@inject FormulariosDoPaciente Formularios
+@inject IServiceScopeFactory Escopos
+@inject Notificacoes Notificacoes
 
 <div class="casal">
     <div class="forma-atendimento">
@@ -42,7 +45,9 @@
             }
             else
             {
-                <SeletorDePaciente Selecionado="null" SelecionadoChanged="EscolherParceiro" Placeholder="@CasalNaTela.BuscarParceiro" />
+                <SeletorDePaciente Selecionado="null" SelecionadoChanged="EscolherParceiro" Placeholder="@CasalNaTela.BuscarParceiro"
+                                   AoCadastrar="@(PodeCadastrar && !Desabilitado ? EventCallback.Factory.Create<string>(this, CadastrarParceiroAsync) : default)"
+                                   RotuloCadastrar="@RotuloCadastrarParceiro" />
             }
             @if (_recusa is not null)
             {
@@ -98,6 +103,10 @@
     [Parameter] public bool Desabilitado { get; set; }
     /// <summary>O "Recebido agora, no balcão" do horário novo está ligado: a frase do caixa muda.</summary>
     [Parameter] public bool RecebidoAgora { get; set; }
+    /// <summary>Quem está na tela pode cadastrar paciente (EditarPaciente): a busca sem resultado oferece "Cadastrar parceiro".</summary>
+    [Parameter] public bool PodeCadastrar { get; set; }
+
+    public const string RotuloCadastrarParceiro = "Cadastrar parceiro";
 
     private readonly string _idRotulo = "casal-" + Guid.NewGuid().ToString("N")[..8];
     private string? _recusa;
@@ -117,6 +126,35 @@
             return;
         }
         await ParceiroChanged.InvokeAsync(p);
+    }
+
+    /// <summary>
+    /// "Cadastrar parceiro" da busca sem resultado (bateria leiga HML, dez/2026): o mesmo cadastro do balcão, com o
+    /// nome digitado já no campo, e quem nasce vira o parceiro — sem sair da marcação e perder a titular escolhida.
+    /// </summary>
+    private async Task CadastrarParceiroAsync(string termo)
+    {
+        _recusa = null;
+        var nome = termo.Any(char.IsLetter) ? termo : null;
+        if (await Formularios.CadastrarAsync(nome: nome) is not { } novo)
+        {
+            if (!Formularios.Disponivel) _recusa = FormulariosDoPaciente.Indisponivel;
+            return;
+        }
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            if (await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(novo.Id) is { } parceiro)
+            {
+                Notificacoes.Sucesso("Parceiro cadastrado.");
+                await EscolherParceiro(parceiro);
+            }
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Casal — parceiro recém-cadastrado não pôde ser lido", ex);
+            _recusa = "O parceiro foi cadastrado, mas não pôde ser aberto aqui — busque pelo nome.";
+        }
     }
 
     private RenderFragment Linha(Paciente pessoa, bool particular, string? guia, EventCallback<string?> mudou) => __builder =>

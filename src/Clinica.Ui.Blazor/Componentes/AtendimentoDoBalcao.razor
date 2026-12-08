@@ -71,7 +71,7 @@
                                             ParceiroParticular="_parceiroParticular" ParceiroParticularChanged="@(v => { _parceiroParticular = v; _mensagem = null; })"
                                             GuiaTitular="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaInicial(_especialidade?.Codigo, _paciente?.Sexo))" GuiaTitularChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })"
                                             GuiaParceiro="@_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
-                                            PrecoDoTipo="_precoDoTipo" Desabilitado="_lancado" />
+                                            PrecoDoTipo="_precoDoTipo" Desabilitado="_lancado" PodeCadastrar="PodeCadastrar" />
                         </div>
                     }
                     @* CONSULTA DE INFERTILIDADE (nov/2026): a guia interna onde nasce um horário NOVO — no
