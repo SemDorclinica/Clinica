@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (217 tópicos, na ordem do arquivo)
+## Índice (218 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -226,6 +226,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Componente filho que avisa o pai só quando MUDA prende o pai quando o filho nasce de novo (a trava do Marcar horário, nov/2026)
 - Atualização só ao fechar, nunca com reinício: o Velopack REABRE o app antigo quando a instalação falha
 - SQLite dos testes: o EF re-registra as funções na conexão compartilhada a cada contexto (o erro 5 "user-function"/"database is locked")
+- Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)
 ---
 
 
@@ -5417,3 +5418,12 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   `ConexaoSqliteDoTeste`, que registra as funções UMA vez por conexão (o primeiro contexto, sem comando
   ativo) e não toca mais nela. `ConexaoSqliteDoTesteTests` faz a corrida de propósito: com o EF puro dá o
   erro 5; com a troca, passa. Não "trate" `database is locked` como "ainda não" em teste novo: era isto.
+- **Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)**
+  (dez/2026, homologação do portal). No Caixa, o "Cobrar por Pix" abria com o campo Referência
+  preenchido com a frase `pix.Referencia`: o uso era `ReferenciaSugerida="pix.Referencia"`, e o Razor
+  entrega o valor do atributo LITERALMENTE quando o parâmetro é `string`. Parâmetro de outro tipo é
+  avaliado como C# — o `ValorSugerido="pix.Valor"` da mesma linha funcionava, e é por isso que o
+  esquecimento passa despercebido: compila, não avisa e só aparece na tela. O Repasses tinha o mesmo
+  (`ConvenioCodigo="item.ConvenioCodigo"` no "Definir regra" da pendência). Regra: valor que vem de
+  variável vai SEMPRE com `@` (`Param="@x.Y"`), qualquer que seja o tipo. A checagem 51 do
+  `verificar-suite` casa cada uso com a declaração do parâmetro e reprova a forma de membro sem `@`.
