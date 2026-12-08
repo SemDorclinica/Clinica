@@ -80,7 +80,7 @@
                                 <th class="nao-quebra" style="width:110px">Vencimento</th>
                                 <th class="direita" style="width:120px">Valor</th>
                                 <th style="width:240px">Situação</th>
-                                <th class="direita" style="width:130px"><span class="rec-pag-oculto">Ações</span></th>
+                                <th class="direita" style="width:@(_deCasal.Count > 0 ? "180px" : "130px")"><span class="rec-pag-oculto">Ações</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -99,7 +99,7 @@
                                         else { <Selo Tom="neutro">Cancelado</Selo> }
                                         <span class="secundario">@PagamentosNaTela.Situacao(l, Hoje)</span>
                                     </td>
-                                    <td class="direita">
+                                    <td class="direita"><div class="rec-pag-acoes">
                                         @if (PagamentosNaTela.EmAberto(l))
                                         {
                                             <button type="button" class="botao mini primario" disabled="@(!PodeReceber)"
@@ -118,7 +118,7 @@
                                                         @onclick="() => RecibosDeCadaUmAsync(l)">@CasalNaTela.RotuloReciboDeCadaUm</button>
                                             }
                                         }
-                                    </td>
+                                    </div></td>
                                 </tr>
                             }
                         </tbody>
