@@ -245,6 +245,12 @@ public sealed record LeituraDaGrade(
     /// </summary>
     public IReadOnlyDictionary<int, StatusConsultaPaciente> Consultas { get; init; }
         = new Dictionary<int, StatusConsultaPaciente>();
+
+    /// <summary>
+    /// Os avisos de VENCIDO do período (dez/2026 — guia além do prazo, consulta vencida ou para
+    /// vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
+    /// </summary>
+    public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 }
 
 /// <summary>Os filtros da tela que mudam a montagem.</summary>
@@ -304,6 +310,48 @@ public static class GradeDaAgendaNaTela
     /// <summary>O período que a leitura cobre: o dia, ou a semana (segunda a domingo).</summary>
     public static (DateOnly Inicio, DateOnly Fim) Periodo(DateOnly dia, bool modoSemana)
         => modoSemana ? (SegundaDa(dia), SegundaDa(dia).AddDays(6)) : (dia, dia);
+
+    // ===================== VENCIDO (dez/2026) =====================
+
+    /// <summary>Os selos de vencido de um cartão (guia vencida, consulta vencida, vence em breve).</summary>
+    public static IReadOnlyList<SeloDeVencido> SelosDeVencido(LeituraDaGrade? l, int agendamentoId)
+        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId), l.Vencidos.PrazoGuiaDias);
+
+    /// <summary>
+    /// A classe do CARTÃO: <c>tom-vencido</c> pinta o cartão INTEIRO de neon (é o que se vê no cartão
+    /// compacto de 30 min, onde nenhum selo cabe); <c>tom-breve</c> o listra. Nula sem aviso.
+    /// </summary>
+    public static string? TomDoCartao(LeituraDaGrade? l, int agendamentoId) => l?.Vencidos.Do(agendamentoId) switch
+    {
+        { Vencido: true } => "tom-vencido",
+        { ConsultaVenceEmBreve: true } => "tom-breve",
+        _ => null
+    };
+
+    /// <summary>
+    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
+    /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
+    /// </summary>
+    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos)
+        => selos.Count == 0 ? $"Abrir o horário de {paciente}" : $"Abrir o horário de {paciente} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+
+    /// <summary>A dica do cartão: as frases dos vencidos primeiro, depois o contexto de sempre.</summary>
+    public static string DicaDoCartao(IReadOnlyList<SeloDeVencido> selos, string contexto)
+        => selos.Count == 0 ? contexto : string.Join("\n", selos.Select(v => v.Dica).Append(contexto));
+
+    /// <summary>Quantos cartões VISÍVEIS da coluna têm algo vencido — o "N vencidos" do cabeçalho.</summary>
+    public static int VencidosNaColuna(LeituraDaGrade? l, ColunaVisualDaGrade coluna, IReadOnlySet<int> visiveis)
+        => l is null ? 0 : coluna.Blocos
+            .Where(b => b.Cartao is { } c && visiveis.Contains(c.AgendamentoId))
+            .Count(b => l.Vencidos.Do(b.Cartao!.AgendamentoId) is { Vencido: true });
+
+    /// <summary>Os chips do topo: vencidos e "vencem em breve" entre os horários visíveis.</summary>
+    public static (int Vencidos, int EmBreve) ContagemDeVencidos(LeituraDaGrade? l, IEnumerable<int> visiveis)
+    {
+        if (l is null) return (0, 0);
+        var avisos = visiveis.Select(l.Vencidos.Do).Where(a => a is not null).ToList();
+        return (avisos.Count(a => a!.Vencido), avisos.Count(a => a!.ConsultaVenceEmBreve && !a.Vencido));
+    }
 
     /// <summary>O status gravado por extenso (a janela do horário).</summary>
     public static string Rotular(StatusAgendamento status) => status switch

@@ -106,6 +106,35 @@
             }
         </div>
 
+        @if (_carregou && !_naoVerificado)
+        {
+            @* A faixa dos VENCIDOS (dez/2026): quantos, e o recorte "só eles" num clique. Falhando a
+               conferência, a faixa DIZ que não conferiu — o aviso nunca some em silêncio. *@
+            @if (_dados.Vencidos.NaoVerificado is { } naoConferiu)
+            {
+                <div class="faixa-vencidos nao-verificado rd-faixa-vencidos" role="status" data-vencidos-nao-verificados>
+                    <Icone Nome="info" /><span>@naoConferiu</span>
+                </div>
+            }
+            @if (_recorte.Vencidos > 0 || _recorte.VencemEmBreve > 0 || _filtro.SoVencidos)
+            {
+                <div class="faixa-vencidos rd-faixa-vencidos" role="group" aria-label="Guias e consultas vencidas" data-faixa-vencidos>
+                    @if (_recorte.Vencidos > 0)
+                    {
+                        <span class="selo tom-vencido"><i class="vencido-marca" aria-hidden="true">!</i>Vencidos <b>@_recorte.Vencidos</b></span>
+                    }
+                    @if (_recorte.VencemEmBreve > 0)
+                    {
+                        <span class="selo tom-breve"><Icone Nome="relogio" />Vencem em breve <b>@_recorte.VencemEmBreve</b></span>
+                    }
+                    <span>@(AvisosDeVencido.FraseDoResumo(_dados.Vencidos, _dia == Hoje ? "hoje" : "neste dia") ?? "Nenhum vencido no recorte.")</span>
+                    <button type="button" class="botao mini faixa-vencidos-acao" aria-pressed="@Bool(_filtro.SoVencidos)" @onclick="AlternarVencidos">
+                        @(_filtro.SoVencidos ? "Mostrar todos" : "Mostrar só eles")
+                    </button>
+                </div>
+            }
+        }
+
         @if (_naoVerificado)
         {
             <FalhaDeLeitura Titulo="Não foi possível ler a agenda do dia" Detalhe="@_erroLeitura" AoTentarDeNovo="() => CarregarAsync()" />
@@ -153,7 +182,7 @@
                             }
                             var l = item.Linha!;
                             var (inicio, fim) = Partes(l.Horario);
-                            <tr @key="l.AgendamentoId" class="rd-linha grupo-@l.Grupo @(l.ForaDaFila ? "apagada" : null)" title="@l.Detalhe">
+                            <tr @key="l.AgendamentoId" class="rd-linha grupo-@l.Grupo @(l.ForaDaFila ? "apagada" : null) @(l.Vencido ? "vencida" : null)" title="@l.Detalhe">
                                 <td class="rd-col-hora nao-quebra">
                                     <span class="rd-hora">@inicio</span>
                                     @if (fim.Length > 0) { <span class="secundario">até @fim</span> }
@@ -195,6 +224,13 @@
                                     @if (l.TemSala) { <span class="secundario">sala @l.Sala</span> }
                                 </td>
                                 <td class="rd-col-status">
+                                    @if (l.SelosDeVencido.Count > 0)
+                                    {
+                                        @* VENCIDO (dez/2026): acima do status, fora do teto de três selos da fila. *@
+                                        <span class="rd-vencidos">
+                                            @foreach (var v in l.SelosDeVencido) { <SeloVencido Selo="v" /> }
+                                        </span>
+                                    }
                                     <span class="rd-status grupo-@l.Grupo"><i class="rd-ponto"></i>@l.Status</span>
                                     @if (l.StatusDetalhe.Length > 0) { <span class="secundario">@l.StatusDetalhe</span> }
                                     @if (_autorizacoes.HorariosQuePedem.Contains(l.AgendamentoId))
@@ -433,7 +469,9 @@
     {
         if (Servicos.GetService<PedidoDaAgendaDoDia>()?.Consumir() is not { } pedido) return false;
         _dia = pedido.Dia;
-        _filtro = new FiltroAgendaDoDia { ProfissionalId = pedido.ProfissionalId };
+        // O atalho da faixa de vencidos da Visão geral (dez/2026) chega como "só vencidos".
+        var soVencidos = Servicos.GetService<PedidoDaAgendaDoDia>()?.ConsumirSoVencidos() == true;
+        _filtro = new FiltroAgendaDoDia { ProfissionalId = pedido.ProfissionalId, SoVencidos = soVencidos };
         _menu = null;
         return true;
     }
@@ -573,6 +611,9 @@
     }
 
     private void LimparFiltros() { _filtro = new(); Remontar(); }
+
+    /// <summary>"Só vencidos" (dez/2026) — o recorte da faixa neon; o segundo clique volta a todos.</summary>
+    private void AlternarVencidos() { _filtro = _filtro with { SoVencidos = !_filtro.SoVencidos }; Remontar(); }
 
     private double _menuX, _menuY;
     private double? _alturaJanela;

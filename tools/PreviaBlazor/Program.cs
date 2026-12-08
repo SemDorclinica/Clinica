@@ -43,6 +43,8 @@ builder.Services.AddScoped<IHostDaTela>(sp => new HostDaPrevia(sp.GetRequiredSer
 builder.Services.AddScoped<IPostoDoConsultorio, PreviaBlazor.PostoDaAula>();
 builder.Services.AddScoped<IJanelasDaAgenda, PreviaBlazor.JanelasDaAgendaDaAula>();
 builder.Services.AddScoped<IMarcacaoDeHorario, PreviaBlazor.MarcacaoDaAula>();
+builder.Services.AddScoped<PreviaBlazor.TrocaDeTelaDaPrevia>();
+builder.Services.AddScoped<IAgendaDaVisaoGeral, PreviaBlazor.AgendaDaVisaoGeralDaPrevia>();
 // A navegação de um app (navegacao.json), para a página da aula: a tela dentro da moldura, com o menu.
 builder.Services.AddSingleton<PreviaBlazor.NavegacaoDaPrevia>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

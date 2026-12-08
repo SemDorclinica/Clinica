@@ -53,6 +53,15 @@
 .rd-tabela td{vertical-align:middle;padding-top:var(--space-3);padding-bottom:var(--space-3)}
 .rd-tabela tbody tr.rd-linha td:first-child{box-shadow:inset 4px 0 0 var(--cor-grupo)}
 .rd-tabela tbody tr.grupo-em-atendimento td{background:var(--acento-suave)}
+/* VENCIDO (dez/2026): a linha inteira no neon suave, com a faixa de 6 px no lugar do traço da
+   situação — a situação continua na pílula da coluna Status. */
+.rd-tabela tbody tr.rd-linha.vencida td{background:var(--vencido-suave)}
+.rd-tabela tbody tr.rd-linha.vencida td:first-child{box-shadow:inset 6px 0 0 var(--vencido)}
+.rd-vencidos{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);margin-bottom:var(--space-1)}
+/* O selo longo ("2 guias vencidas · 246 dias") QUEBRA dentro da coluna: sem isso ele alargava o Status
+   e espremia o nome do paciente (visto na foto de 1366). */
+.rd-vencidos .selo{margin:0;white-space:normal;max-width:100%}
+.rd-faixa-vencidos{margin:0 var(--space-4) var(--space-3)}
 /* A célula das AÇÕES fica fora do apagado: opacidade abre um contexto de empilhamento, e o menu "⋯"
    (fixo, z 30) ficava preso nele, ABAIXO do fundo que fecha o menu (z 25) — nenhum item clicava na
    linha cancelada (achado nas fotos da conversa ao lado, out/2026). */
