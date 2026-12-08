@@ -91,7 +91,7 @@
                                     @if (_deCasal.TryGetValue(l.Id, out var nomesDoCasal))
                                     {
                                         <td><span class="principal">@CasalNaTela.CobrancaDoCasal(nomesDoCasal)</span>
-                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(l.Data, l.DataPagamento)</span></td>
+                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(l.Data)</span></td>
                                     }
                                     else
                                     {

@@ -219,12 +219,8 @@ public static class CasalNaTela
     /// <summary>A linha principal da cobrança do casal na lista de pagamentos: "Consulta de casal · Luana e Diego".</summary>
     public static string CobrancaDoCasal(string nomes) => $"Consulta de casal · {nomes}";
 
-    /// <summary>
-    /// "Sessão 08/12/2026 · recebida 08/12/2026". O lançamento não guarda quando foi criado (a data dele É a da
-    /// sessão), então a segunda data é a do recebimento — a que o caixa conhece.
-    /// </summary>
-    public static string CobrancaDoCasalDetalhe(DateOnly sessao, DateOnly? recebida)
-        => recebida is { } r ? $"Sessão {sessao:dd/MM/yyyy} · recebida {r:dd/MM/yyyy}" : $"Sessão {sessao:dd/MM/yyyy}";
+    /// <summary>"Sessão 08/12/2026" — o recebimento já está na coluna Situação (QA do Design, dez/2026).</summary>
+    public static string CobrancaDoCasalDetalhe(DateOnly sessao) => $"Sessão {sessao:dd/MM/yyyy}";
 
     public static string FeitoSoVeio(string? veio, string? faltou)
         => $"Falta marcada para {CasalNaAgenda.PrimeiroNome(faltou)}. {CasalNaAgenda.PrimeiroNome(veio)} segue no horário.";

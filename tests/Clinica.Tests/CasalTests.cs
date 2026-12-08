@@ -493,8 +493,7 @@ public class CasalTests : IDisposable
             .Should().Be("Talita vai para outra data.\nMarcos fica neste horário, sem casal.\nPagamento: fica com Marcos.\nSe desistir, nada muda.");
         CasalNaTela.CobrancaDoCasal(CasalNaTela.NomesCurtos("Luana Ferraz Couto", "Diego Couto Ramos"))
             .Should().Be("Consulta de casal · Luana e Diego");
-        CasalNaTela.CobrancaDoCasalDetalhe(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 8))
-            .Should().Be("Sessão 08/12/2026 · recebida 08/12/2026");
+        CasalNaTela.CobrancaDoCasalDetalhe(new DateOnly(2026, 12, 8)).Should().Be("Sessão 08/12/2026");
         PagamentosNaTela.Situacao(new LancamentoFinanceiro { Status = StatusLancamento.Realizado, DataPagamento = new DateOnly(2026, 12, 8) },
             new DateOnly(2026, 12, 8)).Should().Be("Recebido em 08/12/2026", "sem forma, nada de \"·\" solto");
     }
