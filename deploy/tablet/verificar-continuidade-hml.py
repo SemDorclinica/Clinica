@@ -11,13 +11,17 @@ base='https://homologacao.clinicasemdormacae.com.br'
 assert cred['url'].startswith(base+'/')
 http=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 csrf=None
+# User-Agent próprio: a Cloudflare da clínica barra o padrão do Python ("Python-urllib/3.x", HTTP 403)
+# nos três endereços (homologação, atualizações e site). Vazio, curl ou um nome próprio passam (dez/2026).
+AGENTE='clinica-aceite-hml/1.0'
 def api(path,body=None,raw=False):
-    headers={'Accept':'application/json'}
+    headers={'Accept':'application/json','User-Agent':AGENTE}
     if csrf:headers['X-CSRF-TOKEN']=csrf
     if body is not None:headers['Content-Type']='application/json'
     req=urllib.request.Request(base+'/api'+path,data=None if body is None else json.dumps(body).encode(),headers=headers)
     with http.open(req,timeout=60) as r:
-        assert r.status==200 and 'no-store' in r.headers.get('Cache-Control','')
+        # 204 é a resposta do /sair (sem corpo); o resto responde 200. Ambos sem cache.
+        assert r.status in (200,204) and 'no-store' in r.headers.get('Cache-Control','')
         value=r.read()
         return value if raw else json.loads(value) if value else None
 def post(path,**body):
