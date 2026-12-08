@@ -454,6 +454,10 @@ public static class AtendimentoDoBalcaoNaTela
         return hh is >= 0 and <= 23 && mm is >= 0 and <= 59 ? $"{hh:00}:{mm:00}" : null;
     }
 
+    /// <summary>O tom de um aviso do resultado: a renovação da consulta é informação; o resto pede atenção.</summary>
+    public static string TomDoAviso(string aviso)
+        => aviso.StartsWith(Servicos.AtendimentoService.PrefixoRenovacao, StringComparison.Ordinal) ? "tom-info" : "tom-aviso";
+
     /// <summary>
     /// A PRIMEIRA coisa que impede marcar/lançar, de cima para baixo na tela — ou nulo, quando
     /// nada falta e o botão grava. Recusas do SERVIÇO (cobertura, vaga protegida…) não estão
@@ -461,7 +465,43 @@ public static class AtendimentoDoBalcaoNaTela
     /// </summary>
     public static PendenciaDoBalcao? OQueFalta(bool marcar, bool precisaResponderForma, bool temModalidade,
         bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
-        bool preventivoSemVaga, bool travado)
+        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal = null)
+    {
+        var primeira = PrimeiraFalta(marcar, precisaResponderForma, temModalidade, consultaSemEspecialidade,
+            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal);
+        if (primeira is null || casal is null) return primeira;
+        // No CASAL (QA do Design, dez/2026) o botão diz TODAS as faltas: são duas pessoas e uma tabela a mais, e
+        // dizer só a primeira escondia o profissional atrás do "classificar Rafael". A frase do clique é a da primeira.
+        var todas = FaltasCurtas(marcar, precisaResponderForma, temModalidade, consultaSemEspecialidade,
+            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal);
+        // Cada item com espaços que não quebram: a linha só vira entre os itens, nunca no meio de "quem atende" (QA do Design).
+        return todas.Count <= 1 ? primeira
+            : primeira with { Botao = "Falta: " + string.Join(" · ", todas.Select(i => i.Replace(' ', '\u00A0'))) };
+    }
+
+    /// <summary>As faltas na ordem da tela, em poucas palavras — o rótulo do botão do casal.</summary>
+    private static List<string> FaltasCurtas(bool marcar, bool precisaResponderForma, bool temModalidade,
+        bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
+        bool preventivoSemVaga, bool travado, FaltasDoCasal casal)
+    {
+        var l = new List<string>();
+        if (precisaResponderForma) l.Add("plano ou particular");
+        if (!temModalidade) l.Add(marcar ? "o que foi pedido" : "o que foi feito");
+        if (consultaSemEspecialidade) l.Add("especialidade");
+        if (infertilidadeSemGuia) l.Add("guia da infertilidade");
+        if (casal.SemParceiro) l.Add("parceiro(a)");
+        if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular));
+        if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular));
+        if (!horaValida) l.Add(marcar ? "horário" : "hora");
+        if (semProfissional) l.Add("quem atende");
+        if (preventivoSemVaga) l.Add("outro dia para a coleta");
+        if (travado) l.Add("trava do convênio");
+        return l;
+    }
+
+    private static PendenciaDoBalcao? PrimeiraFalta(bool marcar, bool precisaResponderForma, bool temModalidade,
+        bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
+        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal)
     {
         if (precisaResponderForma)
             return new(OndeFalta.Forma, "Falta: diga se é pelo plano ou particular", FormaDeAtendimentoNaTela.FaltaResponder);
@@ -472,6 +512,15 @@ public static class AtendimentoDoBalcaoNaTela
             return new(OndeFalta.Especialidade, "Falta: a especialidade da consulta", "Escolha a especialidade da consulta no passo 2.");
         if (infertilidadeSemGuia)
             return new(OndeFalta.Infertilidade, "Falta: a guia da infertilidade", InfertilidadeNaTela.RecusaSemGuia);
+        // O CASAL (dez/2026, fatia 1b): escolhido "Casal", faltam o parceiro e a guia de cada um.
+        if (casal is { SemParceiro: true })
+            return new(OndeFalta.Casal, CasalNaTela.FaltaParceiroBotao, CasalNaAgenda.RecusaSemParceiro);
+        if (casal is { TitularSemGuia: true } || casal is { ParceiroSemGuia: true })
+        {
+            var (nome, particular) = casal.TitularSemGuia ? (casal.Titular, casal.TitularParticular) : (casal.Parceiro, casal.ParceiroParticular);
+            return new(OndeFalta.Casal, "Falta: " + CasalNaTela.FaltaClassificar(nome, particular),
+                particular ? CasalNaTela.RecusaSemClassificar(nome) : InfertilidadeNaTela.RecusaSemGuia);
+        }
         if (!horaValida)
             return new(OndeFalta.Hora, marcar ? "Falta: escolha o horário" : "Falta: a hora da sessão",
                 RecusaSemHora(marcar));
@@ -541,7 +590,14 @@ public static class AtendimentoDoBalcaoNaTela
 }
 
 /// <summary>Onde está o que falta no Marcar/Lançar do balcão — o clique no botão leva até lá.</summary>
-public enum OndeFalta { Forma, Modalidade, Especialidade, Infertilidade, Hora, Profissional, Preventivo, Trava }
+public enum OndeFalta { Forma, Modalidade, Especialidade, Infertilidade, Casal, Hora, Profissional, Preventivo, Trava }
+
+/// <summary>
+/// O que falta no bloco do CASAL: o parceiro e a classificação (ou guia) de cada um, com o nome e a forma de quem
+/// falta — "classificar Rafael" no particular, "a guia de Rafael" pelo plano.
+/// </summary>
+public sealed record FaltasDoCasal(bool SemParceiro, string? Titular, bool TitularParticular, bool TitularSemGuia,
+    string? Parceiro, bool ParceiroParticular, bool ParceiroSemGuia);
 
 /// <summary>A pendência do Marcar/Lançar: o rótulo do botão e a frase que aparece ao clicar.</summary>
 public sealed record PendenciaDoBalcao(OndeFalta Onde, string Botao, string Mensagem);

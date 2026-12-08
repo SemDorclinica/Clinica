@@ -85,6 +85,15 @@ public sealed class DesfechoTiss
 
     public bool RecusaForaDaJanela { get; private init; }
 
+    /// <summary>
+    /// A situação do protocolo de um ENVIO recém-protocolado veio "não localizado" (7 ou 5002): a operadora
+    /// ainda não processou o lote. O executor agenda nova CONSULTA (1 h, 6 h, 24 h, depois diária, até 5 dias
+    /// úteis do envio); o lote NUNCA é reenviado (dez/2026, D6).
+    /// </summary>
+    public static DesfechoTiss AindaNaoProcessado(string motivo) => new() { Falha = motivo, AindaNaoProcessadoPelaOperadora = true };
+
+    public bool AindaNaoProcessadoPelaOperadora { get; private init; }
+
     /// <summary>Verdadeiro quando não dá para afirmar nem que foi, nem que não foi.</summary>
     public bool Incerto { get; private init; }
 }

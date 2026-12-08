@@ -332,6 +332,20 @@ jobs:
           set -euo pipefail
           scp -q "${{ steps.portal.outputs.pacote }}" vps:stage/
           ssh vps sudo /usr/local/sbin/clinica-deploy portal-hml "$(basename "${{ steps.portal.outputs.pacote }}")" "${{ steps.portal.outputs.sha256 }}"
+      # Passo 7 (dez/2026): a MESMA gestão que a produção vai receber roda antes na homologação, com o banco e
+      # as chaves dela. Sem o preparo do dono (deploy/vps/instalar-gestao-hml.sh cria /etc/clinica-gestao-hml e
+      # instala o clinica-deploy que conhece o alvo), pula com aviso: a homologação do portal segue igual.
+      - name: Publicar a gestão na homologação
+        id: gestao_hml
+        run: |
+          set -euo pipefail
+          if ! ssh vps test -d /etc/clinica-gestao-hml; then
+            echo "::notice title=Gestão de homologação não preparada::Rode deploy/vps/instalar-gestao-hml.sh na VPS (docs/homologacao.md, passo 7)."
+            echo "resultado=não preparada (pulou)" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          scp -q "${{ steps.gestao.outputs.pacote }}" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy gestao-hml "$(basename "${{ steps.gestao.outputs.pacote }}")" "${{ steps.gestao.outputs.sha256 }}"
+          echo "resultado=publicada em /gestao da homologação" >> "$GITHUB_OUTPUT"
       - name: Registrar o pacote aceito
         env:
           PORTAL: ${{ steps.portal.outputs.pacote }}
@@ -365,7 +379,7 @@ jobs:
             echo "### Homologação"
             echo "- Ensaio da migration: \`${{ steps.migrar.outputs.resultado }}\` (mais nova do commit: \`${{ steps.migrador.outputs.migration }}\`)"
             echo "- Portal: \`$(basename "${{ steps.portal.outputs.pacote }}")\` · sha256 \`${{ steps.portal.outputs.sha256 }}\`"
-            echo "- Gestão (vai junto na promoção): \`$(basename "${{ steps.gestao.outputs.pacote }}")\`"
+            echo "- Gestão (vai junto na promoção): \`$(basename "${{ steps.gestao.outputs.pacote }}")\` · na homologação: ${{ steps.gestao_hml.outputs.resultado || 'não rodou' }}"
             echo "- Branch: \`$GITHUB_REF_NAME\` · commit \`$GITHUB_SHA\`"
             echo "Verde = publicado na homologação E aceite HTTP aprovado. Para a produção (só aceites da main): Run workflow, alvo \"producao\"."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,8 @@ namespace Clinica.Crm.Contracts;
 public sealed record Specialty(string Code, string Name, bool Active = true);
 public sealed record ClinicAppointment(int Id, int PatientId, string Name, string Phone, DateTimeOffset StartsAt,
     string SpecialtyCode, string SpecialtyName, string Professional, string Status, string Revision, string Confirmation,
-    string Answer = "", DateTimeOffset? AnsweredAt = null, DateTimeOffset? NotifiedAt = null, DateTimeOffset? CreatedAt = null);
+    string Answer = "", DateTimeOffset? AnsweredAt = null, DateTimeOffset? NotifiedAt = null, DateTimeOffset? CreatedAt = null,
+    string? CoupleId = null, string? CoupleRole = null, string? CoupleNames = null);
 // Reservations (nov/2026, reserva sem ficha): as reservas abertas, SÓ para o lembrete da véspera e o sino — Id NEGATIVO
 // (-id da reserva), PatientId 0. Ficam fora de Appointments para não entrarem na ficha, no contexto nem na agenda do CRM.
 public sealed record ClinicSnapshot(DateTimeOffset SyncedAt, Specialty[] Specialties, ClinicAppointment[] Appointments, ClinicAppointment[]? Reservations = null);

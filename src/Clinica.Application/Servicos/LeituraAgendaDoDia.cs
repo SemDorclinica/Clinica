@@ -26,7 +26,8 @@ public sealed class LeituraAgendaDoDia(
     TermoProcedimentoService termos,
     ColetaRemotaTermoService coletaRemota,
     IClinicaRepositorio repo,
-    ConsultaService? consultas = null)
+    ConsultaService? consultas = null,
+    ParametrosService? parametros = null)
 {
     public async Task<DadosDaAgendaDoDia> LerAsync(DateOnly dia, DateOnly hoje, CancellationToken ct = default)
     {
@@ -42,15 +43,19 @@ public sealed class LeituraAgendaDoDia(
         }
 
         HashSet<int> comPendencia;
+        // Guardadas para o aviso de VENCIDO (dez/2026): a mesma leitura, sem outra ida ao banco.
+        // Nulo = falhou — o aviso diz que não conferiu, em vez de sumir.
+        IReadOnlyList<PendenciaCodigo>? pendencias;
         try
         {
-            comPendencia = (await painel.PendenciasDosPacientesAsync(dia, pacientesDoDia, ct))
-                .Select(p => p.PacienteId).ToHashSet();
+            pendencias = await painel.PendenciasDosPacientesAsync(dia, pacientesDoDia, ct);
+            comPendencia = pendencias.Select(p => p.PacienteId).ToHashSet();
         }
         catch (Exception ex)
         {
             Diagnostico.Registrar("Recepção — pendências do dia não puderam ser conferidas", ex);
             comPendencia = [];
+            pendencias = null;
         }
 
         // ANTES de perguntar o que falta, PROCURA o que já chegou do celular: é esta lista,
@@ -131,6 +136,7 @@ public sealed class LeituraAgendaDoDia(
         // A consulta do convênio vencida ou a renovar (nov/2026) — aviso como os outros: a
         // falha vai ao log e o selo some, a lista continua.
         IReadOnlyDictionary<int, StatusConsultaPaciente> aRenovar = new Dictionary<int, StatusConsultaPaciente>();
+        var consultasLidas = true;
         if (consultas is not null)
         {
             try
@@ -140,12 +146,19 @@ public sealed class LeituraAgendaDoDia(
             catch (Exception ex)
             {
                 Diagnostico.Registrar("Recepção — consultas a renovar do dia não puderam ser conferidas", ex);
+                consultasLidas = false;
             }
         }
 
+        // O aviso de VENCIDO (dez/2026): guia pendente além do prazo de Parâmetros e consulta
+        // vencida ou para vencer — a regra mora em AvisosDeVencido. O atraso da guia conta até HOJE.
+        var prazo = await LeituraDeVencidos.PrazoAsync(parametros, ct);
+        var vencidos = AvisosDeVencido.Montar(doDia, pendencias, consultasLidas ? aRenovar : null, prazo, hoje);
+
         return new DadosDaAgendaDoDia(dia, doDia, comPendencia, situacaoTermos, confirmacoes, pacotes, jaFechados)
         {
-            Consultas = aRenovar
+            Consultas = aRenovar,
+            Vencidos = vencidos
         };
     }
 }

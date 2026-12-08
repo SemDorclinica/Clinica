@@ -167,10 +167,11 @@ public sealed class CredenciaisTissService
     {
         // Em homologação (comando "ambiente"), TODO serviço vai ao ponto único de homologação da
         // operadora — por cima até do endereço cadastrado, para nenhum teste cair em produção.
-        if (await EmHomologacaoAsync(convenioCodigo, ct) && (await OperadoraAsync(convenioCodigo, ct))?.EnderecoHomologacao is { } homologacao)
-            return homologacao;
-        return await EnderecoCadastradoAsync(convenioCodigo, tipo, ct)
-               ?? OperadorasTiss.EnderecoPadrao(await FamiliaAsync(convenioCodigo, ct), tipo);
+        // Com um endereço por serviço (SulAmérica), o serviço sem homologação não cai na produção: fica sem endereço.
+        var operadora = await OperadoraAsync(convenioCodigo, ct);
+        if (await EmHomologacaoAsync(convenioCodigo, ct) && operadora is { TemHomologacao: true })
+            return operadora.EnderecoDeHomologacao(tipo);
+        return await EnderecoCadastradoAsync(convenioCodigo, tipo, ct) ?? operadora?.Endereco(tipo);
     }
 
     // ==================== o pedido de autorização: chave própria por convênio ====================
@@ -188,7 +189,7 @@ public sealed class CredenciaisTissService
     public async Task DefinirAutorizacaoAsync(string convenioCodigo, bool ligada, string operador, CancellationToken ct = default)
     {
         var quem = Operador(operador);
-        if (ligada && !OperadorasTiss.TemAutorizacao(await FamiliaAsync(convenioCodigo, ct)))
+        if (ligada && (await OperadoraAsync(convenioCodigo, ct))?.Endereco(TipoTransacaoTiss.Autorizacao) is null)
             throw new InvalidOperationException($"O sistema não conhece o pedido de autorização de {convenioCodigo.Trim()}.");
         await _repo.SalvarConfiguracaoAsync(ChaveAutorizacao(convenioCodigo), ligada ? "true" : "false", ct);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
@@ -217,7 +218,7 @@ public sealed class CredenciaisTissService
     public async Task DefinirAmbienteAsync(string convenioCodigo, bool homologacao, string operador, CancellationToken ct = default)
     {
         var quem = Operador(operador);
-        if (homologacao && (await OperadoraAsync(convenioCodigo, ct))?.EnderecoHomologacao is null)
+        if (homologacao && (await OperadoraAsync(convenioCodigo, ct)) is not { TemHomologacao: true })
             throw new InvalidOperationException($"O sistema não conhece o endereço de homologação de {convenioCodigo.Trim()}.");
         await _repo.SalvarConfiguracaoAsync(ChaveAmbiente(convenioCodigo), homologacao ? Homologacao : "producao", ct);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
@@ -242,15 +243,23 @@ public sealed class CredenciaisTissService
     /// processo, e o catálogo dele pode nunca ter sido carregado.
     /// </summary>
     public async Task<OperadoraTiss?> OperadoraAsync(string convenioCodigo, CancellationToken ct = default)
-        => OperadorasTiss.Da(await FamiliaAsync(convenioCodigo, ct));
+    {
+        var (familia, registroAns) = await CadastroAsync(convenioCodigo, ct);
+        return OperadorasTiss.DoCadastro(familia, registroAns);
+    }
 
-    private async Task<Convenio> FamiliaAsync(string convenioCodigo, CancellationToken ct)
+    /// <summary>
+    /// A família e o registro ANS do convênio, lidos do CADASTRO: o personalizado só se distingue
+    /// pelo registro ANS (SulAmérica, <see cref="OperadoraTiss.RegistrosAnsQueIdentificam"/>).
+    /// </summary>
+    private async Task<(Convenio Familia, string? RegistroAns)> CadastroAsync(string convenioCodigo, CancellationToken ct)
     {
         var codigo = (convenioCodigo ?? string.Empty).Trim();
         var cadastro = (await _repo.ConveniosAsync(ct))
             .FirstOrDefault(c => string.Equals(c.Codigo, codigo, StringComparison.OrdinalIgnoreCase));
-        return cadastro?.Familia
+        var familia = cadastro?.Familia
                ?? (Enum.TryParse<Convenio>(codigo, ignoreCase: true, out var embutida) ? embutida : Convenio.Personalizado);
+        return (familia, cadastro?.RegistroAnsOperadora);
     }
 
     // ==================== o código do prestador na operadora ====================
