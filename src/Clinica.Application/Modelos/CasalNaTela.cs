@@ -1,0 +1,163 @@
+using System.Globalization;
+using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
+
+namespace Clinica.Application.Modelos;
+
+/// <summary>
+/// O que as telas de MARCAR e LANÇAR dizem sobre o casal (dez/2026, desenho do casal v2.3, fatia 1b —
+/// telas 06, 10, 11 e D4 da rodada 2 do Design SemDor). A tela só desenha; as frases, o total e o que
+/// falta moram aqui, com teste. Quanto o casal paga é <see cref="CasalNaAgenda.ValorDoCasal"/>.
+/// </summary>
+public static class CasalNaTela
+{
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    public const string RotuloQuemVem = "Quem vem";
+    public const string Individual = "Individual";
+    public const string Casal = "Casal";
+    public const string RotuloParceiro = "Parceiro(a)";
+    public const string BuscarParceiro = "Digite o nome do parceiro ou da parceira";
+    public const string QuemEAtendido = "Quem é atendido";
+    public const string ClassificarComo = "Classificar como";
+    public const string TrocarForma = "Trocar forma";
+    public const string DicaDoParticular = "Só para relatório e repasse. No particular não há guia de convênio.";
+
+    public const string FaltaParceiroBotao = "Falta: escolha o parceiro(a)";
+    public const string FaltaGuiaBotao = "Falta: a guia de cada um";
+
+    /// <summary>O rótulo da coluna da guia: "Classificar como" quando ninguém vai pelo plano.</summary>
+    public static string RotuloDaGuia(bool titularParticular, bool parceiroParticular)
+        => titularParticular && parceiroParticular ? ClassificarComo : InfertilidadeNaTela.RotuloDaGuia;
+
+    /// <summary>A dica sob a tabela: no plano, a guia da operadora não muda (decisão D2 do dono, 08/12).</summary>
+    public static string DicaDaGuia(bool titularParticular, bool parceiroParticular, string? convenio)
+        => titularParticular && parceiroParticular ? DicaDoParticular
+            : $"Classificação interna. A guia enviada {(string.IsNullOrWhiteSpace(convenio) ? "ao convênio" : "à " + convenio)} continua \"Infertilidade\".";
+
+    /// <summary>
+    /// O parceiro vai pelo particular? Ficha sem plano (ou "a definir") é sempre particular; com plano, vale a
+    /// escolha da tela.
+    /// </summary>
+    public static bool ParceiroEhParticular(Paciente? parceiro, bool escolheuParticular)
+        => parceiro is null || parceiro.ConvenioADefinir || SessaoParticular.PelaFicha(parceiro) || escolheuParticular;
+
+    /// <summary>
+    /// A forma que o parceiro recebe ao ser escolhido: a da titular, quando ele tem plano; senão particular.
+    /// </summary>
+    public static bool FormaInicialDoParceiro(Paciente parceiro, bool titularParticular)
+        => parceiro.ConvenioADefinir || SessaoParticular.PelaFicha(parceiro) || titularParticular;
+
+    /// <summary>"(21) 99162-4480 · Particular" — a segunda linha do cartão do parceiro.</summary>
+    public static string LinhaDoParceiro(Paciente parceiro, bool particular)
+    {
+        var forma = particular ? FormaDeAtendimentoNaTela.RotuloParticular : FormaDeAtendimentoNaTela.RotuloConvenio(parceiro);
+        return string.IsNullOrWhiteSpace(parceiro.Telefone) ? forma : $"{parceiro.Telefone} · {forma}";
+    }
+
+    /// <summary>
+    /// O quadro do total. <paramref name="precoDoTipo"/> é o preço do particular do tipo (nulo ou zero = sem preço
+    /// na tabela). Cada um paga a metade na SUA cobrança; quem vai pelo plano paga zero nesta fatia (o
+    /// complemento com plano é a fatia 4).
+    /// </summary>
+    public static ResumoDoCasal Resumo(bool marcar, string titular, string parceiro, bool titularParticular,
+        bool parceiroParticular, decimal? precoDoTipo)
+    {
+        var parteTitular = titularParticular ? CasalNaAgenda.ParteDaTitular(precoDoTipo) : 0m;
+        var parteParceiro = parceiroParticular ? CasalNaAgenda.ParteDoParceiro(precoDoTipo) : 0m;
+        var total = parteTitular + parteParceiro;
+        var guias = (titularParticular ? 0 : 1) + (parceiroParticular ? 0 : 1);
+        var semPreco = (titularParticular || parceiroParticular) && precoDoTipo is not > 0m;
+
+        var rotulo = titularParticular && parceiroParticular ? "Casal · particular"
+            : !titularParticular && !parceiroParticular ? "Casal · pelo plano"
+            : "Casal misto";
+
+        var a = CasalNaAgenda.PrimeiroNome(titular);
+        var b = CasalNaAgenda.PrimeiroNome(parceiro);
+        // A entrada única fica na titular; com a titular pelo plano, o parceiro paga a sua metade no próprio
+        // atendimento (ReceitaDoParticularService, provisório até o complemento da fatia 4).
+        var pagante = titularParticular ? a : b;
+        var partes = total <= 0m ? null
+            : titularParticular && parceiroParticular ? $"{Dinheiro(parteTitular)} + {Dinheiro(parteParceiro)}"
+            : titularParticular ? $"{Dinheiro(parteTitular)} de {a}; {b} pelo plano"
+            : $"{a} pelo plano; {Dinheiro(parteParceiro)} de {b}";
+
+        var guiasTexto = guias switch
+        {
+            0 => "Nenhuma guia.",
+            1 => $"1 guia, na carteirinha de {(titularParticular ? b : a)}.",
+            _ => "2 guias, uma por carteirinha."
+        };
+        // O particular entra no caixa quando o atendimento NASCE (ReceitaDoParticularService): no Lançar é agora;
+        // no Marcar, quando a sessão for lançada (o Finalizar).
+        var caixa = semPreco
+            ? "o preço do particular não está na tabela, então nada entra no caixa: a sessão aparece na Conciliação para lançar o valor."
+            : total <= 0m ? "nada no caixa."
+            : marcar ? $"nada no caixa ainda. No Finalizar, 1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}."
+            : $"1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}, agora.";
+        var consequencia = $"{(marcar ? "Ao marcar" : "Ao lançar")}: {caixa} {guiasTexto}";
+
+        return new ResumoDoCasal(rotulo, semPreco ? "sem preço" : total > 0m ? total.ToString("C2", PtBr) : Guias(guias),
+            partes, consequencia, total);
+    }
+
+    /// <summary>"O pagamento" do lado direito: uma linha com o total e em nome de quem.</summary>
+    public static string Pagamento(ResumoDoCasal resumo)
+        => resumo.Total > 0m ? $"{resumo.Rotulo} · {resumo.Total.ToString("C2", PtBr)} ({resumo.Partes})." : $"{resumo.Rotulo} · nada no caixa.";
+
+    /// <summary>"Cecília Moura Brandão + Rafael" — a linha "Paciente" do resumo.</summary>
+    public static string Pacientes(string? titular, string? parceiro) => CasalNaAgenda.Rotulo(titular, parceiro);
+
+    /// <summary>A linha "Guias" do resumo: uma por carteirinha de quem vai pelo plano.</summary>
+    public static string GuiasDoCasal(string titular, string parceiro, bool titularParticular, bool parceiroParticular)
+        => (titularParticular, parceiroParticular) switch
+        {
+            (true, true) => "nenhuma",
+            (false, false) => "2, uma por carteirinha",
+            (false, true) => $"1 ({CasalNaAgenda.PrimeiroNome(titular)})",
+            _ => $"1 ({CasalNaAgenda.PrimeiroNome(parceiro)})"
+        };
+
+    public static string RotuloDoBotao(bool marcar) => marcar ? "Marcar o casal" : "Lançar o casal";
+
+    /// <summary>O desfecho depois de gravar.</summary>
+    public static string Desfecho(bool marcar, DateTime quando, string titular, string parceiro)
+        => marcar
+            ? $"Casal marcado para {quando:dd/MM/yyyy 'às' HH:mm}: {CasalNaAgenda.Rotulo(titular, parceiro)}, os dois no mesmo horário."
+            : $"Casal lançado: {CasalNaAgenda.Rotulo(titular, parceiro)}. A sessão continua aberta para o profissional atender e finalizar.";
+
+    // ==================== a janela do horário ====================
+
+    public const string AvisoNaJanela =
+        "Os dois estão no mesmo horário: chegada, remarcar, cancelar e falta valem para os dois. Para mexer em um só, desfaça o casal antes.";
+    public const string RotuloDesfazer = "Desfazer o casal";
+    public const string RotuloAcrescentar = "Acrescentar parceiro(a)";
+    public const string RotuloJuntar = "Juntar ao casal";
+    public const string JuntarVazio = "Não há outro horário solto com este profissional neste dia. Use \"Acrescentar parceiro(a)\".";
+
+    public static string PerguntaDesfazer(string titular, string parceiro)
+        => $"{CasalNaAgenda.PrimeiroNome(titular)} e {CasalNaAgenda.PrimeiroNome(parceiro)} continuam marcados, cada um no seu horário. "
+           + "Nada é cancelado e o dinheiro já lançado não muda.";
+
+    public static string PerguntaCancelar(string titular, string parceiro, string faixa)
+        => $"Cancelar o horário do casal {CasalNaAgenda.PrimeiroNome(titular)} e {CasalNaAgenda.PrimeiroNome(parceiro)} ({faixa})? Os dois saem da agenda.";
+
+    public static string DicaAcrescentar(string paciente)
+        => $"O horário de {CasalNaAgenda.PrimeiroNome(paciente)} vira o da titular: o pagamento do casal fica nele. "
+           + "O parceiro(a) entra no mesmo horário, com o mesmo profissional.";
+
+    public static string DicaJuntar(string paciente)
+        => $"Escolha o horário do parceiro(a) de {CasalNaAgenda.PrimeiroNome(paciente)}: mesmo profissional, mesmo dia. "
+           + "Quem já pagou fica como titular.";
+
+    /// <summary>"Rafael Teles · 10:30" — a opção do "Juntar ao casal".</summary>
+    public static string OpcaoDeJuntar(Agendamento a) => $"{a.Paciente?.Nome ?? "(sem nome)"} · {a.DataHora:HH\\:mm}";
+
+    private static string Guias(int n) => n == 1 ? "1 guia" : $"{n} guias";
+
+    private static string Dinheiro(decimal v) => v.ToString("N2", PtBr);
+}
+
+/// <summary>O quadro do total do casal: rótulo, valor em destaque, as duas metades e a linha "Ao marcar".</summary>
+public sealed record ResumoDoCasal(string Rotulo, string Destaque, string? Partes, string Consequencia, decimal Total);

@@ -80,6 +80,39 @@ public static class CasalNaAgenda
     public static int MinutosOcupados(IEnumerable<Agendamento> horarios)
         => horarios.GroupBy(ChaveDeContagem).Sum(g => g.Max(a => a.DuracaoEfetiva));
 
+    // ==================== os rótulos ====================
+
+    /// <summary>O outro horário do casal, entre os lidos (o par está no mesmo dia, com o mesmo profissional).</summary>
+    public static Agendamento? OutroDoCasal(Agendamento ag, IEnumerable<Agendamento>? lidos)
+        => ag.CasalId is null || lidos is null ? null
+            : lidos.FirstOrDefault(o => o.Id != ag.Id && o.CasalId == ag.CasalId);
+
+    /// <summary>"Casal com Rafael" — o selo da agenda, da Grade e da janela do horário; nulo fora de casal.</summary>
+    public static string? Selo(Agendamento ag, IEnumerable<Agendamento>? lidos)
+    {
+        if (ag.CasalId is null) return null;
+        var nome = PrimeiroNome(OutroDoCasal(ag, lidos)?.Paciente?.Nome);
+        return nome.Length == 0 ? "Casal" : $"Casal com {nome}";
+    }
+
+    /// <summary>A dica do selo: em qual horário fica o pagamento do casal.</summary>
+    public static string? DicaDoSelo(Agendamento ag, IEnumerable<Agendamento>? lidos)
+    {
+        if (ag.CasalId is null) return null;
+        var outro = PrimeiroNome(OutroDoCasal(ag, lidos)?.Paciente?.Nome);
+        return ag.CasalTitular == true
+            ? "Atendimento de casal: os dois no mesmo horário. O pagamento do casal fica neste horário."
+            : $"Atendimento de casal: os dois no mesmo horário. O pagamento do casal fica no horário de {(outro.Length == 0 ? "quem paga" : outro)}.";
+    }
+
+    /// <summary>"Talita dos Santos e Marcos Fictício" — o nome do comprovante: um papel para o casal, titular primeiro.</summary>
+    public static string NomesDoComprovante(Agendamento ag, IEnumerable<Agendamento>? lidos)
+    {
+        var nome = ag.Paciente?.Nome ?? "—";
+        if (OutroDoCasal(ag, lidos)?.Paciente?.Nome is not { } outro) return nome;
+        return ag.CasalTitular == true ? $"{nome} e {outro}" : $"{outro} e {nome}";
+    }
+
     // ==================== as frases ====================
 
     /// <summary>

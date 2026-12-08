@@ -461,7 +461,7 @@ public static class AtendimentoDoBalcaoNaTela
     /// </summary>
     public static PendenciaDoBalcao? OQueFalta(bool marcar, bool precisaResponderForma, bool temModalidade,
         bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
-        bool preventivoSemVaga, bool travado)
+        bool preventivoSemVaga, bool travado, bool casalSemParceiro = false, bool casalSemGuia = false)
     {
         if (precisaResponderForma)
             return new(OndeFalta.Forma, "Falta: diga se é pelo plano ou particular", FormaDeAtendimentoNaTela.FaltaResponder);
@@ -472,6 +472,11 @@ public static class AtendimentoDoBalcaoNaTela
             return new(OndeFalta.Especialidade, "Falta: a especialidade da consulta", "Escolha a especialidade da consulta no passo 2.");
         if (infertilidadeSemGuia)
             return new(OndeFalta.Infertilidade, "Falta: a guia da infertilidade", InfertilidadeNaTela.RecusaSemGuia);
+        // O CASAL (dez/2026, fatia 1b): escolhido "Casal", faltam o parceiro e a guia de cada um.
+        if (casalSemParceiro)
+            return new(OndeFalta.Casal, CasalNaTela.FaltaParceiroBotao, CasalNaAgenda.RecusaSemParceiro);
+        if (casalSemGuia)
+            return new(OndeFalta.Casal, CasalNaTela.FaltaGuiaBotao, InfertilidadeNaTela.RecusaSemGuia);
         if (!horaValida)
             return new(OndeFalta.Hora, marcar ? "Falta: escolha o horário" : "Falta: a hora da sessão",
                 RecusaSemHora(marcar));
@@ -541,7 +546,7 @@ public static class AtendimentoDoBalcaoNaTela
 }
 
 /// <summary>Onde está o que falta no Marcar/Lançar do balcão — o clique no botão leva até lá.</summary>
-public enum OndeFalta { Forma, Modalidade, Especialidade, Infertilidade, Hora, Profissional, Preventivo, Trava }
+public enum OndeFalta { Forma, Modalidade, Especialidade, Infertilidade, Casal, Hora, Profissional, Preventivo, Trava }
 
 /// <summary>A pendência do Marcar/Lançar: o rótulo do botão e a frase que aparece ao clicar.</summary>
 public sealed record PendenciaDoBalcao(OndeFalta Onde, string Botao, string Mensagem);

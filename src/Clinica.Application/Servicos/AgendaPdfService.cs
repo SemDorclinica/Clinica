@@ -107,7 +107,9 @@ public sealed class AgendaPdfService
                         var cor = apagado ? TextoSecundario : TextoPrimario;
 
                         Celula(tabela, a.DataHora.ToString("HH:mm"), cor);
-                        Celula(tabela, a.Paciente?.Nome ?? "—", cor);
+                        // O CASAL (dez/2026): cada um na sua linha, com "casal com …" — a folha conta duas pessoas.
+                        Celula(tabela, CasalNaAgenda.Selo(a, linhas) is { } casal
+                            ? $"{a.Paciente?.Nome ?? "—"} ({casal.ToLowerInvariant()})" : a.Paciente?.Nome ?? "—", cor);
                         Celula(tabela, a.Profissional?.Rotulo ?? "—", cor);
                         Celula(tabela, a.Sala?.Nome ?? "—", cor);
                         Celula(tabela, Situacao(a), cor);
@@ -132,6 +134,9 @@ public sealed class AgendaPdfService
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
 
         var telefone = prestador?.Telefone;
+        // O CASAL (dez/2026): UM comprovante com os dois nomes — o casal vem junto, no mesmo horário.
+        var nome = CasalNaAgenda.NomesDoComprovante(ag,
+            ag.CasalId is { } casal ? await _repo.AgendamentosDoCasalAsync(casal, ct) : null);
 
         return Montar(
             "Comprovante de agendamento",
@@ -139,7 +144,7 @@ public sealed class AgendaPdfService
             prestador,
             col =>
             {
-                col.Item().PaddingTop(6).Text(ag.Paciente?.Nome ?? "—")
+                col.Item().PaddingTop(6).Text(nome)
                     .Bold().FontSize(16).FontColor(AzulEscuro);
 
                 col.Item().PaddingTop(14).Row(row =>

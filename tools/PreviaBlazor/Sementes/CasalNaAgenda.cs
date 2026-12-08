@@ -10,7 +10,8 @@ namespace PreviaBlazor.Sementes;
 /// O ATENDIMENTO DE CASAL (dez/2026, desenho do casal v2.3, fatia 1): um casal de infertilidade HOJE às 15:00 com a
 /// Dra. Helena — dois horários, mesmo <c>CasalId</c>, a titular particular e o parceiro particular. É o caso que a
 /// bateria de uso da secretária procura na agenda, e o que faz o <c>TelasBlazorAbremTests</c> abrir as telas com um
-/// casal no dia. Pacientes PRÓPRIOS desta semente.
+/// casal no dia. Cecília e Rafael Brandão ficam SEM horário: são o casal que a secretária marca ou lança do zero
+/// (o roteiro do PR da fatia 1b). Pacientes PRÓPRIOS desta semente.
 /// </summary>
 public sealed class SementeCasalNaAgenda : ISemente
 {
@@ -31,7 +32,18 @@ public sealed class SementeCasalNaAgenda : ISemente
             Nome = "Marcos Prado Lima", Telefone = "(21) 98222-0002", Sexo = Sexo.Masculino,
             DataNascimento = new DateOnly(1989, 11, 21), ConvenioCodigo = ConvenioCadastro.CodigoParticular
         };
-        db.AddRange(talita, marcos);
+        // Um casal SEM horário: é o que a secretária marca (ou lança, chegando sem marcar) do zero na prévia.
+        var cecilia = new Paciente
+        {
+            Nome = "Cecília Moura Brandão", Telefone = "(21) 98734-2205", Sexo = Sexo.Feminino,
+            DataNascimento = new DateOnly(1992, 5, 14), ConvenioCodigo = ConvenioCadastro.CodigoParticular
+        };
+        var rafael = new Paciente
+        {
+            Nome = "Rafael Teles Brandão", Telefone = "(21) 99162-4480", Sexo = Sexo.Masculino,
+            DataNascimento = new DateOnly(1990, 9, 2), ConvenioCodigo = ConvenioCadastro.CodigoParticular
+        };
+        db.AddRange(talita, marcos, cecilia, rafael);
         db.SaveChanges();
 
         var casal = CasalNaAgenda.NovoId();
@@ -45,5 +57,17 @@ public sealed class SementeCasalNaAgenda : ISemente
         };
         db.AddRange(Horario(talita, titular: true), Horario(marcos, titular: false));
         db.SaveChanges();
+
+        // O preço do particular da consulta de infertilidade (R$ 700,00, o do PEDIDO.md): é o que o quadro do total do
+        // casal mostra ao marcar (350,00 + 350,00).
+        if (!db.Set<PrecoParticular>().Any(p => p.EspecialidadeCodigo == "Infertilidade"))
+        {
+            db.Add(new PrecoParticular
+            {
+                ModalidadeCodigo = nameof(ModalidadeAtendimento.Consulta), EspecialidadeCodigo = "Infertilidade",
+                Valor = 700m, VigenteDe = DateOnly.FromDateTime(hoje).AddMonths(-6)
+            });
+            db.SaveChanges();
+        }
     }
 }

@@ -195,6 +195,31 @@ public sealed class CasalService
         return avisos;
     }
 
+    // ==================== leituras da janela do horário ====================
+
+    /// <summary>Os dois horários do casal deste horário (titular primeiro); vazio fora de casal.</summary>
+    public async Task<IReadOnlyList<Agendamento>> DoCasalAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        return ag?.CasalId is { } casal ? await _repo.AgendamentosDoCasalAsync(casal, ct) : [];
+    }
+
+    /// <summary>
+    /// "Juntar ao casal": os horários soltos do MESMO profissional, no MESMO dia, de OUTRA ficha, ainda marcados —
+    /// os que o <see cref="JuntarAsync"/> aceitaria.
+    /// </summary>
+    public async Task<IReadOnlyList<Agendamento>> CandidatosParaJuntarAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        if (ag is null || ag.CasalId is not null || ag.ProfissionalId is not { } profissional) return [];
+        var dia = ag.DataHora.Date;
+        return (await _repo.AgendamentosNoPeriodoParaLeituraAsync(dia, dia.AddDays(1), ct))
+            .Where(o => o.Id != ag.Id && o.ProfissionalId == profissional && o.PacienteId != ag.PacienteId
+                        && o.CasalId is null && o.OcupaAgenda && o.DataHora.Date == dia)
+            .OrderBy(o => Math.Abs((o.DataHora - ag.DataHora).TotalMinutes))
+            .ToList();
+    }
+
     // ==================== peças ====================
 
     private static void Conferir(int titularPacienteId, ParceiroDoCasal parceiro, ModalidadeAtendimento modalidade, string? especialidade)

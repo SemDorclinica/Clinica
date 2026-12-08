@@ -59,11 +59,27 @@
                         <EscolhaDeFormaDeAtendimento Paciente="_paciente" Particular="_particular" ParticularChanged="TrocarParticular" Nota="@_notaDoParticular"
                                                      Respondida="FormaRespondida" />
                     </div>
-                    @* CONSULTA DE INFERTILIDADE (nov/2026): a guia interna, só onde nasce o HORÁRIO (Marcar). *@
-                    @if (Marcar && !_lancado && EhInfertilidade)
+                    @* ATENDIMENTO DE CASAL (dez/2026, fatia 1b): o tipo aceita casal e nasce um horário
+                       novo (Marcar, ou Lançar sem o horário do dia — o casal que chega sem marcar).
+                       Em casal, a guia interna de cada um fica na tabela do próprio componente. *@
+                    @if (OfereceCasal)
+                    {
+                        <div id="ra-alvo-Casal" class="@Destaque(OndeFalta.Casal)">
+                            <EscolhaDoCasal Titular="_paciente" TitularParticular="TitularParticular" Marcar="Marcar"
+                                            Casal="_casal" CasalChanged="TrocarCasal"
+                                            Parceiro="_parceiro" ParceiroChanged="EscolherParceiro"
+                                            ParceiroParticular="_parceiroParticular" ParceiroParticularChanged="@(v => { _parceiroParticular = v; _mensagem = null; })"
+                                            GuiaTitular="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaTitularChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })"
+                                            GuiaParceiro="_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
+                                            PrecoDoTipo="_precoDoTipo" Desabilitado="_lancado" />
+                        </div>
+                    }
+                    @* CONSULTA DE INFERTILIDADE (nov/2026): a guia interna onde nasce um horário NOVO — no
+                       Marcar e, desde dez/2026 (inventário do casal, ponto 1), também no Lançar avulso. *@
+                    @if (!_lancado && EhInfertilidade && !UsarHorarioDoDia && !EmCasal)
                     {
                         <div id="ra-alvo-Infertilidade" class="@Destaque(OndeFalta.Infertilidade)">
-                            <EscolhaDeInfertilidade Guia="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" />
+                            <EscolhaDeInfertilidade Guia="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })" Particular="TitularParticular" />
                         </div>
                     }
                     @* A TRAVA DE CONSULTA do convênio (nov/2026): só onde nasce um horário NOVO — lançar
@@ -308,7 +324,7 @@
                 <div class="ra-lado-corpo">
                     <h3 class="ra-lado-titulo">@AtendimentoDoBalcaoNaTela.TituloResumo(Marcar, _lancado)</h3>
                     <dl class="pares ra-resumo">
-                        <dt>Paciente</dt><dd>@_paciente.Nome</dd>
+                        <dt>Paciente</dt><dd class="@(EmCasal ? "ra-dd-casal" : null)" title="@ResumoPaciente">@ResumoPaciente</dd>
                         <dt>Atendimento</dt><dd>@ResumoAtendimento</dd>
                         <dt>Quando</dt><dd>@ResumoQuando</dd>
                         <dt>Com</dt><dd>@ResumoCom</dd>
@@ -371,7 +387,12 @@
                         </div>
                     }
 
-                    @if (!string.IsNullOrEmpty(_valorPrevisto))
+                    @if (EmCasal && _parceiro is { } parceiroDoResumo)
+                    {
+                        <h3 class="ra-lado-titulo">O pagamento</h3>
+                        <p class="ra-pagamento">@CasalNaTela.Pagamento(CasalNaTela.Resumo(Marcar, _paciente.Nome, parceiroDoResumo.Nome, TitularParticular, ParceiroParticular, _precoDoTipo))</p>
+                    }
+                    else if (!string.IsNullOrEmpty(_valorPrevisto))
                     {
                         <h3 class="ra-lado-titulo">O pagamento</h3>
                         <p class="ra-pagamento">@_valorPrevisto</p>
@@ -424,7 +445,7 @@
                     {
                         <Aviso Texto="@pendente.Mensagem" Tom="erro" />
                     }
-                    @if (!Marcar && !_lancado)
+                    @if (!Marcar && !_lancado && !EmCasal)
                     {
                         <label class="marcar" title="Deixe desmarcado para o médico iniciar e finalizar. Marque apenas ao registrar uma sessão já realizada.">
                             <input type="checkbox" @bind="_jaRealizado" />O atendimento já aconteceu — registrar como realizado
@@ -449,7 +470,7 @@
                     }
                     @if (Marcar)
                     {
-                        <p class="ra-dica">@(_particular ? AtendimentoDoBalcaoNaTela.NotaDoParticular : AtendimentoDoBalcaoNaTela.NotaGuiaNaMarcacao(_guiaNaMarcacao))</p>
+                        <p class="ra-dica">@(TitularParticular ? AtendimentoDoBalcaoNaTela.NotaDoParticular : AtendimentoDoBalcaoNaTela.NotaGuiaNaMarcacao(_guiaNaMarcacao))</p>
                     }
                     @if (!_lancado)
                     {
@@ -513,6 +534,45 @@
     private bool EhInfertilidade => InfertilidadeNaTela.EhInfertilidade(EhConsulta, _especialidade?.Codigo);
     private string? GuiaDaInfertilidade => EhInfertilidade ? _infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao : null;
     private string? _notaDoParticular;
+
+    // ==================== o casal (dez/2026, fatia 1b) ====================
+    /// <summary>"Quem vem: Casal" foi escolhido.</summary>
+    private bool _casal;
+    private Paciente? _parceiro;
+    /// <summary>A escolha da tela para o parceiro com plano; a ficha sem plano é sempre particular.</summary>
+    private bool _parceiroParticular;
+    /// <summary>A guia interna do parceiro: "" = falta escolher (o desenho começa em "Escolha").</summary>
+    private string? _parceiroGuiaDe = string.Empty;
+    /// <summary>O preço do particular do tipo, para o quadro do total (nulo = sem preço ou calculando).</summary>
+    private decimal? _precoDoTipo;
+    // Gravado, o bloco continua à vista (travado) só se era casal: o horário do dia relido não o esconde.
+    private bool OfereceCasal => _paciente is not null && (_lancado ? _casal : !UsarHorarioDoDia)
+                                 && CasalNaAgenda.AceitaCasal(EhConsulta, _especialidade?.Codigo);
+    private bool EmCasal => _casal && OfereceCasal;
+    private bool TitularParticular => _paciente is { } p && (_particular || (!p.ConvenioADefinir && SessaoParticular.PelaFicha(p)));
+    private bool ParceiroParticular => CasalNaTela.ParceiroEhParticular(_parceiro, _parceiroParticular);
+
+    private void TrocarCasal(bool casal)
+    {
+        _casal = casal;
+        _mensagem = null;
+        if (!casal) { _parceiro = null; _parceiroGuiaDe = string.Empty; }
+    }
+
+    private void EscolherParceiro(Paciente? parceiro)
+    {
+        _parceiro = parceiro;
+        _mensagem = null;
+        if (parceiro is not null) _parceiroParticular = CasalNaTela.FormaInicialDoParceiro(parceiro, TitularParticular);
+    }
+
+    private void LimparCasal()
+    {
+        _casal = false;
+        _parceiro = null;
+        _parceiroParticular = false;
+        _parceiroGuiaDe = string.Empty;
+    }
 
     /// <summary>A trava de consulta do convênio acendeu (a box decide); só vale onde nasce horário novo.</summary>
     private bool _travado;
@@ -616,8 +676,10 @@
     /// </summary>
     private PendenciaDoBalcao? Falta => _paciente is not { } p || _lancado ? null : AtendimentoDoBalcaoNaTela.OQueFalta(
         Marcar, FormaDeAtendimentoNaTela.PrecisaPerguntar(p, FormaRespondida), _modalidade is not null,
-        EhConsulta && _especialidade is null, Marcar && GuiaDaInfertilidade is { Length: 0 }, HoraOk,
-        SemProfissionalEscolhido, PreventivoSemVaga, Travado);
+        EhConsulta && _especialidade is null, !UsarHorarioDoDia && !EmCasal && GuiaDaInfertilidade is { Length: 0 }, HoraOk,
+        SemProfissionalEscolhido, PreventivoSemVaga, Travado,
+        casalSemParceiro: EmCasal && _parceiro is null,
+        casalSemGuia: EmCasal && (GuiaDaInfertilidade is { Length: 0 } || string.IsNullOrEmpty(_parceiroGuiaDe)));
 
     /// <summary>A pendência que o último clique apontou: o campo dela ganha o destaque até ser resolvida.</summary>
     private OndeFalta? _destaque;
@@ -670,8 +732,10 @@
 
     private string QuandoPorExtenso => AtendimentoDoBalcaoNaTela.QuandoPorExtenso(_data, _hora);
 
-    private string RotuloDoBotao => AtendimentoDoBalcaoNaTela.RotuloDoBotao(
+    private string RotuloDoBotao => EmCasal ? CasalNaTela.RotuloDoBotao(Marcar) : AtendimentoDoBalcaoNaTela.RotuloDoBotao(
         Marcar, _guiaNaMarcacao, _totalGuias, QuandoPorExtenso, UsarHorarioDoDia ? _horarioDoDia!.Hora : null);
+
+    private string ResumoPaciente => EmCasal && _parceiro is { } par ? CasalNaTela.Pacientes(_paciente!.Nome, par.Nome) : _paciente?.Nome ?? "";
 
     private string ResumoAtendimento => _modalidade is null ? AtendimentoDoBalcaoNaTela.Travessao
         : EhConsulta && _especialidade is { } esp ? $"{_modalidade.Nome} · {esp.Nome}" : _modalidade.Nome;
@@ -689,7 +753,9 @@
         }
     }
 
-    private string ResumoGuias => _particular ? AtendimentoDoBalcaoNaTela.GuiasDoParticular
+    private string ResumoGuias => EmCasal && _parceiro is { } par
+        ? CasalNaTela.GuiasDoCasal(_paciente!.Nome, par.Nome, TitularParticular, ParceiroParticular)
+        : _particular ? AtendimentoDoBalcaoNaTela.GuiasDoParticular
         : !MostraGuias ? AtendimentoDoBalcaoNaTela.GuiasNoFinalizar
         : _modalidade is not null && _consequencias.TryGetValue(_modalidade.Codigo, out var c)
         ? $"{c.QuantasGuias.Replace(" guias", "").Replace(" guia", "")} · {c.Quando}" : AtendimentoDoBalcaoNaTela.Travessao;
@@ -863,6 +929,7 @@
         _formaEscolhidaNaMao = false;
         _infertilidadeGuiaDe = null;
         _notaDoParticular = null;
+        LimparCasal();
         SugerirFormaPeloProfissional();
         _jaRealizado = false;
         _avisoJaLancado = null;
@@ -920,6 +987,7 @@
         _formaEscolhidaNaMao = false;
         _infertilidadeGuiaDe = null;
         _notaDoParticular = null;
+        LimparCasal();
         _contextoDoPedido = null;
         _gPrevia++; _gElegibilidade++; _gJaLancado++; _gHorarioDoDia++; _gConsulta++; _gAutorizacao++; _gPendencias++;
         LimparPrevia();
@@ -1223,6 +1291,12 @@
 
             // ⚠️ Sequencial, nunca WhenAll — é o mesmo DbContext do escopo.
             var cobranca = CobrancaDaSessao.Nenhuma;
+            // O CASAL (fatia 1b): o preço do particular do tipo, mesmo com a titular pelo plano — o parceiro
+            // pode ir pelo particular. Só para o quadro do total; quem cobra é o ReceitaDoParticularService.
+            decimal? precoDoTipo = null;
+            if (CasalNaAgenda.AceitaCasal(baseMod == ModalidadeAtendimento.Consulta, especialidade))
+                precoDoTipo = await sp.GetRequiredService<PrecoParticularService>().ProporAsync(modalidade.Codigo, baseMod, especialidade, data, profissionalId: _profissional?.Id) is { Houve: true } p
+                    ? p.Valor : null;
             // Particular pela FICHA (parcela 60) ou por ESCOLHA deste horário (nov/2026) — a
             // ficha "a definir" só conta quando alguém marcou a sessão como particular.
             var ehParticular = particular
@@ -1236,6 +1310,7 @@
 
             if (g != _gPrevia || Descartada) return;
             _valorPrevisto = cobranca.Frase;
+            _precoDoTipo = precoDoTipo;
             _oferecerVenderPacote = ehParticular;
             _previa = AtendimentoDoBalcaoNaTela.LinhasDaPrevia(previa).ToList();
             _totalGuias = AtendimentoDoBalcaoNaTela.TotalDeGuias(previa);
@@ -1560,6 +1635,12 @@
             paciente = relido;
         }
 
+        if (EmCasal)
+        {
+            await GravarCasalAsync(paciente, hora);
+            return;
+        }
+
         if (Marcar)
         {
             await MarcarAsync(paciente, modalidade, hora);
@@ -1595,7 +1676,7 @@
                     modalidadeCodigo: modalidade.Codigo, especialidadeConsultaCodigo: especialidade,
                     primeiroCodigo: primeiro, profissionalId: _profissional?.Id, operador: Operador,
                     salaId: _sala?.Id, concluirSessao: _jaRealizado, coletaPreventivo: EhConsulta && _preventivo,
-                    particular: _particular);
+                    particular: _particular, infertilidadeGuiaDe: GuiaDaInfertilidade);
 
             agendamentoId = agendamento.Id;
             var hoje = DateOnly.FromDateTime(DateTime.Today);
@@ -1746,6 +1827,77 @@
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — marcação falhou", ex);
             Avisar($"Não foi possível marcar: {ex.Message}", "erro");
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+
+    /// <summary>
+    /// O CASAL (dez/2026, fatia 1b): marca (ou, no Lançar, marca e lança) os dois horários de uma vez pelo
+    /// CasalService — tudo ou nada. As guardas são as mesmas do individual; a chave da guia é relida aqui.
+    /// </summary>
+    private async Task GravarCasalAsync(Paciente titular, TimeOnly hora)
+    {
+        if (_parceiro is not { } parceiro || _especialidade is not { } especialidade) return;
+        if (Marcar)
+        {
+            bool chaveLigada;
+            try
+            {
+                using var escopoChave = Escopo();
+                chaveLigada = await escopoChave.ServiceProvider.GetRequiredService<ParametrosService>().GuiaNoAgendamentoAsync();
+                _guiaNaMarcacao = chaveLigada;
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Recepção — chave da guia não pôde ser relida na guarda (casal)", ex);
+                chaveLigada = true;
+            }
+            if (!Exigir(chaveLigada ? Permissao.EditarAgenda | Permissao.LancarAtendimento : Permissao.EditarAgenda, "marcar horário"))
+                return;
+            if (!string.IsNullOrWhiteSpace(_duracao) && AtendimentoDoBalcaoNaTela.DuracaoInformada(_duracao) is null)
+            {
+                Avisar("A duração precisa ser um número de minutos maior que zero.", "erro");
+                return;
+            }
+        }
+        if (_ocupado) return;
+        if (!await ConfirmarSeJaLancadoAsync(titular)) return;
+
+        _ocupado = true;
+        try
+        {
+            _codigos = [];
+            _avisos = [];
+            _mensagem = null;
+            StateHasChanged();
+
+            var dataHora = _data.ToDateTime(hora);
+            var doParceiro = new ParceiroDoCasal(parceiro.Id, ParceiroParticular, _parceiroGuiaDe);
+            using var escopo = Escopo();
+            var casal = escopo.ServiceProvider.GetRequiredService<CasalService>();
+            var resultado = Marcar
+                ? await casal.MarcarAsync(titular.Id, dataHora, especialidade.Codigo, doParceiro, _profissional?.Id, Operador,
+                    particular: _particular, infertilidadeGuiaDe: GuiaDaInfertilidade, observacoes: _observacoes, salaId: _sala?.Id,
+                    duracaoMinutos: AtendimentoDoBalcaoNaTela.DuracaoInformada(_duracao), encaixe: _comoEncaixe)
+                : await casal.LancarAsync(titular.Id, especialidade.Codigo, doParceiro, _profissional?.Id, Operador,
+                    particular: _particular, infertilidadeGuiaDe: GuiaDaInfertilidade, salaId: _sala?.Id, agora: dataHora);
+
+            // Os dois lançamentos repetem o mesmo aviso ("atendimento particular…"): uma vez basta.
+            _avisos = resultado.Avisos.Distinct().ToList();
+            _tituloResultado = (Marcar ? "Casal marcado" : "Casal lançado") + $" · {CasalNaTela.Pacientes(titular.Nome, parceiro.Nome)}";
+            _lancado = true;
+            // Como no individual: o desfecho é sucesso; os avisos ficam na lista do resultado.
+            Avisar(CasalNaTela.Desfecho(Marcar, dataHora, titular.Nome, parceiro.Nome), "sucesso");
+            if (Marcar) await PerguntarComprovanteAsync(resultado.Titular.Id, CasalNaTela.Pacientes(titular.Nome, parceiro.Nome), dataHora);
+            else Disparar(() => VerificarHorarioDoDiaAsync(titular.Id));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Recepção — casal não pôde ser gravado", ex);
+            Avisar($"Não foi possível {(Marcar ? "marcar" : "lançar")} o casal: {ex.Message} Nada foi gravado — corrija e tente de novo.", "erro");
         }
         finally
         {

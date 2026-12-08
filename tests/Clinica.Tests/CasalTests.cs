@@ -321,4 +321,118 @@ public class CasalTests : IDisposable
         r.Titular.Id.Should().Be(a.Id);
         Horarios().Select(h => h.CasalId).Distinct().Should().ContainSingle().Which.Should().NotBeNull();
     }
+
+    // ==================== as telas (fatia 1b) ====================
+
+    [Fact]
+    public void O_quadro_do_total_diz_quanto_em_nome_de_quem_e_quantas_guias()
+    {
+        var particular = CasalNaTela.Resumo(true, "Cecília Moura Brandão", "Rafael Teles Brandão", true, true, 700m);
+        particular.Rotulo.Should().Be("Casal · particular");
+        particular.Destaque.Should().Be("R$ 700,00");
+        particular.Partes.Should().Be("350,00 + 350,00");
+        particular.Consequencia.Should().Be(
+            "Ao marcar: nada no caixa ainda. No Finalizar, 1 lançamento de R$ 700,00 em nome de Cecília. Nenhuma guia.");
+
+        CasalNaTela.Resumo(false, "Cecília", "Rafael", true, true, 700m).Consequencia
+            .Should().StartWith("Ao lançar: 1 lançamento de R$ 700,00 em nome de Cecília, agora.");
+
+        // Titular pelo plano e parceiro particular: o parceiro paga a SUA metade no próprio atendimento (até a fatia 4).
+        var misto = CasalNaTela.Resumo(true, "Cecília", "Rafael", false, true, 700m);
+        misto.Rotulo.Should().Be("Casal misto");
+        misto.Total.Should().Be(350m);
+        misto.Consequencia.Should().Contain("em nome de Rafael").And.Contain("1 guia, na carteirinha de Cecília");
+
+        var plano = CasalNaTela.Resumo(true, "Cecília", "Rafael", false, false, 700m);
+        plano.Destaque.Should().Be("2 guias");
+        plano.Consequencia.Should().Be("Ao marcar: nada no caixa. 2 guias, uma por carteirinha.");
+
+        CasalNaTela.Resumo(true, "Cecília", "Rafael", true, true, null).Consequencia
+            .Should().Contain("não está na tabela", "sem preço não se promete valor no caixa");
+    }
+
+    [Fact]
+    public void A_forma_do_parceiro_segue_a_titular_quando_ele_tem_plano_e_e_particular_sem_plano()
+    {
+        CatalogoConvenios.Atualizar(
+        [
+            new EntradaConvenio(Particular, "Particular", Convenio.Personalizado, true,
+                new ConfiguracaoRegraGenerica(), FormatoNumeroGuia.SemValidacao, GeraGuia: false),
+            new EntradaConvenio("PlanoFicticio", "Plano Fictício", Convenio.Personalizado, true,
+                new ConfiguracaoRegraGenerica(), FormatoNumeroGuia.SemValidacao)
+        ]);
+        var comPlano = new Paciente { Nome = "Rafael", Convenio = Convenio.Personalizado, ConvenioCodigo = "PlanoFicticio" };
+        var semPlano = new Paciente { Nome = "Rafael", Convenio = Convenio.Personalizado, ConvenioCodigo = Particular };
+
+        CasalNaTela.FormaInicialDoParceiro(comPlano, titularParticular: false).Should().BeFalse();
+        CasalNaTela.FormaInicialDoParceiro(comPlano, titularParticular: true).Should().BeTrue();
+        CasalNaTela.ParceiroEhParticular(semPlano, escolheuParticular: false).Should().BeTrue("ficha sem plano é sempre particular");
+        CasalNaTela.RotuloDaGuia(true, true).Should().Be(CasalNaTela.ClassificarComo);
+        CasalNaTela.RotuloDaGuia(false, true).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
+        CasalNaTela.GuiasDoCasal("Cecília", "Rafael", false, true).Should().Be("1 (Cecília)");
+    }
+
+    [Fact]
+    public void O_que_falta_no_casal_vem_depois_da_especialidade_e_antes_da_hora()
+    {
+        AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, horaValida: false, false, false, false,
+                casalSemParceiro: true)!.Onde.Should().Be(OndeFalta.Casal);
+        AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false,
+                casalSemGuia: true)!.Botao.Should().Be(CasalNaTela.FaltaGuiaBotao);
+        AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task O_selo_diz_com_quem_e_a_dica_diz_onde_fica_o_pagamento()
+    {
+        var r = await CasalAsync();
+        _db.ChangeTracker.Clear();
+        var dois = _db.Agendamentos.AsNoTracking().Include(a => a.Paciente).ToList();
+        var titular = dois.Single(a => a.Id == r.Titular.Id);
+        var parceiro = dois.Single(a => a.Id == r.Parceiro.Id);
+
+        CasalNaAgenda.Selo(titular, dois).Should().Be("Casal com Marcos");
+        CasalNaAgenda.Selo(parceiro, dois).Should().Be("Casal com Talita");
+        CasalNaAgenda.DicaDoSelo(parceiro, dois).Should().Contain("no horário de Talita");
+        CasalNaAgenda.Selo(titular, null).Should().Be("Casal", "sem o par lido, o selo não inventa nome");
+        CasalNaAgenda.Selo(new Agendamento(), dois).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_janela_le_o_par_e_os_horarios_que_podem_ser_juntados()
+    {
+        var talita = await PacienteAsync("Talita dos Santos", Sexo.Feminino);
+        var marcos = await PacienteAsync("Marcos Fictício", Sexo.Masculino);
+        var outra = await PacienteAsync("Outra Fictícia", Sexo.Feminino);
+        var a = await _agenda.AgendarAsync(talita, Hora, ModalidadeAtendimento.Consulta, null,
+            especialidadeConsultaCodigo: Infertilidade, profissionalId: _medica, infertilidadeGuiaDe: Gineco);
+        var b = await _agenda.AgendarAsync(marcos, Hora.AddMinutes(40), ModalidadeAtendimento.Consulta, null,
+            especialidadeConsultaCodigo: Infertilidade, profissionalId: _medica, infertilidadeGuiaDe: Gineco);
+        var c = await _agenda.AgendarAsync(outra, Hora.AddDays(1), ModalidadeAtendimento.Consulta, null,
+            especialidadeConsultaCodigo: Infertilidade, profissionalId: _medica, infertilidadeGuiaDe: Gineco);
+        _db.ChangeTracker.Clear();
+
+        var candidatos = await _casal.CandidatosParaJuntarAsync(a.Id);
+        candidatos.Select(x => x.Id).Should().BeEquivalentTo([b.Id], "só o mesmo profissional, no mesmo dia, de outra ficha");
+        candidatos[0].Paciente!.Nome.Should().Be("Marcos Fictício");
+        (await _casal.DoCasalAsync(a.Id)).Should().BeEmpty();
+
+        await _casal.JuntarAsync(a.Id, b.Id, "recepcao");
+        _db.ChangeTracker.Clear();
+        (await _casal.DoCasalAsync(b.Id)).Select(x => x.Id).Should().Equal(a.Id, b.Id);
+        (await _casal.CandidatosParaJuntarAsync(a.Id)).Should().BeEmpty("quem já é casal não junta de novo");
+        c.Id.Should().BePositive();
+    }
+
+    [Fact]
+    public async Task O_comprovante_do_casal_leva_os_dois_nomes()
+    {
+        var r = await CasalAsync();
+        _db.ChangeTracker.Clear();
+        var dois = _db.Agendamentos.AsNoTracking().Include(a => a.Paciente).ToList();
+        CasalNaAgenda.NomesDoComprovante(dois.Single(a => a.Id == r.Parceiro.Id), dois)
+            .Should().Be("Talita dos Santos e Marcos Fictício", "a titular primeiro, mesmo pedido pelo horário do parceiro");
+        var bytes = await new AgendaPdfService(_repo, _agenda).ComprovanteAsync(r.Parceiro.Id);
+        System.Text.Encoding.ASCII.GetString(bytes, 0, 4).Should().Be("%PDF");
+    }
 }
