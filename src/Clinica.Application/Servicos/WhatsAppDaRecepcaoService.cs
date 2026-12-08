@@ -59,7 +59,10 @@ public sealed record CartaoDoPaciente(int Id, string Nome, string Iniciais, stri
 /// </summary>
 public sealed record HorarioDoPaciente(int AgendamentoId, DateTime Quando, string QuandoTexto, string Detalhe,
     string Situacao, string Tom, bool PodeConfirmar, bool PodeNaoVem, bool PodeManter, int? ProfissionalId,
-    ModalidadeAtendimento Modalidade, string? Profissional);
+    ModalidadeAtendimento Modalidade, string? Profissional,
+    // O CASAL (dez/2026, fatia 3): o nome do parceiro, quando o horário é de casal — o modelo de confirmação sai
+    // "Olá, Talita e Marcos!".
+    string? Parceiro = null);
 
 /// <summary>Um passo da confirmação de hoje (a hora e o que aconteceu).</summary>
 public sealed record PassoDaConfirmacao(string Hora, string Texto);
@@ -398,7 +401,12 @@ public sealed partial class WhatsAppDaRecepcaoService(
             }
             var marcados = await repo.AgendamentosDoPacienteNoPeriodoAsync(id, hoje, hoje.AddDays(DiasDeHorarios), ct);
             var contatos = await campanha.DoPacienteAsync(id, 30, ct);
-            horarios = Horarios(marcados, contatos, agora);
+            // O CASAL: o nome do outro de cada horário de casal (poucos — um por consulta de casal na janela).
+            var parceiros = new Dictionary<string, string>();
+            foreach (var casal in marcados.Where(a => a.CasalId is not null).Select(a => a.CasalId!).Distinct())
+                if ((await repo.AgendamentosDoCasalAsync(casal, ct)).FirstOrDefault(o => o.PacienteId != id)?.Paciente?.Nome is { } outro)
+                    parceiros[casal] = outro;
+            horarios = Horarios(marcados, contatos, agora, parceiros);
             confirmacao = ConfirmacaoDeHoje(marcados, contatos, hoje);
         }
         else
@@ -557,7 +565,8 @@ public sealed partial class WhatsAppDaRecepcaoService(
     /// contato de confirmação mais recente daquele horário, pela regra de
     /// <see cref="RodadaDeConfirmacao.Classificar"/>).
     /// </summary>
-    public static IReadOnlyList<HorarioDoPaciente> Horarios(IEnumerable<Agendamento> marcados, IEnumerable<ContatoCampanha> contatos, DateTimeOffset agora)
+    public static IReadOnlyList<HorarioDoPaciente> Horarios(IEnumerable<Agendamento> marcados, IEnumerable<ContatoCampanha> contatos, DateTimeOffset agora,
+        IReadOnlyDictionary<string, string>? parceiros = null)
     {
         var confirmacoes = contatos.Where(c => c.Tipo == TipoContato.ConfirmacaoSessao && c.AgendamentoId is not null)
             .GroupBy(c => c.AgendamentoId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Id).First());
@@ -584,7 +593,8 @@ public sealed partial class WhatsAppDaRecepcaoService(
                     texto, tom,
                     PodeConfirmar: futuro && situacao is not (SituacaoConfirmacao.Confirmou or SituacaoConfirmacao.Dispensado) && !pedido,
                     PodeNaoVem: futuro && situacao is not SituacaoConfirmacao.Dispensado && !pedido,
-                    PodeManter: pedido, a.ProfissionalId, a.ModalidadePrevista, a.Profissional?.Nome);
+                    PodeManter: pedido, a.ProfissionalId, a.ModalidadePrevista, a.Profissional?.Nome,
+                    a.CasalId is { } casal && parceiros?.TryGetValue(casal, out var outro) == true ? outro : null);
             }).ToList();
     }
 
@@ -674,7 +684,8 @@ public sealed partial class WhatsAppDaRecepcaoService(
     /// <summary>O contexto que preenche as variáveis do modelo: a ficha, a próxima sessão e o caso.</summary>
     public static ContextoDoModelo ContextoDoModelo(ConversaDoWhatsApp aberta, DateTimeOffset agora)
         => new(aberta.Paciente?.Nome ?? aberta.Caso?.Paciente ?? (aberta.Conversa is { } c ? ConversasNaTela.NomeDaConversa(c) : null),
-            DateOnly.FromDateTime(agora.DateTime), aberta.ProximoHorario?.Modalidade, aberta.ProximoHorario?.Quando, aberta.Caso);
+            DateOnly.FromDateTime(agora.DateTime), aberta.ProximoHorario?.Modalidade, aberta.ProximoHorario?.Quando, aberta.Caso,
+            Parceiro: aberta.ProximoHorario?.Parceiro);
 
     /// <summary>Os modelos que CONVIDAM a voltar: enviados a quem tem caso aberto, contam como contato da retenção e exigem a autorização.</summary>
     public static readonly IReadOnlySet<string> ModelosDeConvite = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

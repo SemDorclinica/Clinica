@@ -4452,7 +4452,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 c.TokenResposta != null || c.EnviadoPor == RodadaDeConfirmacao.LembreteAutomatico,
                 c.EnviadoEm,
                 c.RespondidoEm,
-                c.Comentario));
+                c.Comentario,
+                c.Agendamento.CasalId,
+                c.Agendamento.CasalTitular == true));
 
     public async Task<IReadOnlyList<PacienteParaContato>> PacientesParaContatoAsync(
         IReadOnlyCollection<int>? pacienteIds, CancellationToken ct = default)

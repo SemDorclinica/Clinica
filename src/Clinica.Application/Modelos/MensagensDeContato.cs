@@ -38,6 +38,14 @@ public static class MensagensDeContato
          + Assinatura(nomeClinica);
 
     /// <summary>
+    /// A confirmação do CASAL (dez/2026, fatia 3): uma mensagem só, no telefone da titular, para os dois.
+    /// "Olá, Talita! Estamos confirmando a consulta de vocês dois (Talita e Marcos) amanhã, às 15h…"
+    /// </summary>
+    public static string ConfirmacaoDoCasal(string titular, string parceiro, DateTime quando, DateOnly hoje, string? nomeClinica = null)
+        => $"Olá, {PrimeiroNome(titular)}! Estamos confirmando a consulta de vocês dois ({PrimeiroNome(titular)} e {PrimeiroNome(parceiro)}) "
+           + $"{QuandoPorExtenso(quando, hoje)}. Se tiver algum imprevisto, é só responder por aqui." + Assinatura(nomeClinica);
+
+    /// <summary>
     /// "hoje às 14:00" · "amanhã às 14:00" · "segunda-feira, 08/09 às 14:00". Cultura FIXA
     /// em pt-BR: a frase é ENVIADA, e dois postos com culturas diferentes mandariam
     /// "Monday" e "segunda-feira" pelo mesmo motivo.
