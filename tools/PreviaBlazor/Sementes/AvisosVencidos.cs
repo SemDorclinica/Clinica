@@ -5,11 +5,15 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// Os avisos de VENCIDO na agenda (dez/2026) — dados FICTÍCIOS. Sobre os pacientes que a Agenda do
-/// dia e a Grade já semeiam: o Ivo deve uma guia prevista há 23 dias (vencida: o prazo padrão é 10),
-/// a Nádia uma de 4 dias (pendente, ainda no prazo — continua o selo "Guia pendente") e a Rosana, da
-/// Grade, uma de 15 dias. As consultas da Marta (vencida) e do Felipe (vence em 2 dias) vêm da
-/// semente da Agenda do dia.
+/// Os avisos de VENCIDO na agenda (dez/2026) — dados FICTÍCIOS, os casos do roteiro da bateria de uso
+/// (PR #25). Sobre os pacientes que a Agenda do dia e a Grade já semeiam:
+/// <list type="bullet">
+///   <item>Ivo (14:30): guia prevista há 12 dias — VENCIDA (o prazo padrão é 10);</item>
+///   <item>Nádia (15:00): guia de 4 dias (pendente, ainda no prazo — continua "Guia pendente") e a
+///   consulta do convênio vencendo em 3 dias ("Consulta vence em 3 dias");</item>
+///   <item>Rosana, da Grade: guia de 15 dias.</item>
+/// </list>
+/// A consulta VENCIDA da Marta vem da semente da Agenda do dia.
 /// </summary>
 public sealed class SementeAvisosVencidos : ISemente
 {
@@ -36,9 +40,17 @@ public sealed class SementeAvisosVencidos : ISemente
             db.Add(at);
         }
 
-        GuiaPendente("Ivo Sampaio Bastos", 23);
+        GuiaPendente("Ivo Sampaio Bastos", 12);
         GuiaPendente("Nádia Fontes Ramos", 4);
         GuiaPendente("Rosana Vilela Quintas", 15);
+
+        // A consulta do convênio da Nádia vence em 3 dias (validade de 22): "vence em breve".
+        if (db.Set<Paciente>().FirstOrDefault(x => x.Nome == "Nádia Fontes Ramos") is { } nadia)
+            db.Add(new Consulta
+            {
+                PacienteId = nadia.Id, Convenio = nadia.Convenio, ValidadeDias = 22,
+                DataEmissao = hoje.AddDays(3 - 22), DataVencimento = hoje.AddDays(3)
+            });
         db.SaveChanges();
     }
 }
