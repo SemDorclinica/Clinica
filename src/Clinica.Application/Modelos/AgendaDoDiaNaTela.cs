@@ -27,6 +27,12 @@ public sealed record DadosDaAgendaDoDia(
     public IReadOnlyDictionary<int, StatusConsultaPaciente> Consultas { get; init; }
         = new Dictionary<int, StatusConsultaPaciente>();
 
+    /// <summary>
+    /// Os avisos de VENCIDO (dez/2026 — guia além do prazo, consulta vencida ou para vencer), pela
+    /// chave do AGENDAMENTO, e o que não pôde ser conferido. Regra em <see cref="AvisosDeVencido"/>.
+    /// </summary>
+    public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
+
     public static DadosDaAgendaDoDia Vazio(DateOnly dia) => new(dia, [], new HashSet<int>(),
         new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), new Dictionary<int, RespostaDeConfirmacao>(),
         new Dictionary<int, (int, int)>(), new HashSet<int>());
@@ -129,6 +135,22 @@ public sealed record LinhaAgendaDoDia
     public bool ConsultaVencida { get; init; }
 
     /// <summary>
+    /// Os selos de VENCIDO (dez/2026): "Guia vencida · 23 dias", "Consulta vencida · venceu 02/11",
+    /// "Consulta vence em 3 dias". Ficam FORA do teto de três da fila, na coluna Status, em azul
+    /// neon — e o selo vermelho/âmbar antigo da mesma guia ou consulta sai da linha.
+    /// </summary>
+    public IReadOnlyList<SeloDeVencido> SelosDeVencido { get; init; } = [];
+
+    /// <summary>A frase da guia vencida ("Guia pendente de baixa há 23 dias…"); nula sem guia vencida.</summary>
+    public string? DicaDaGuiaVencida { get; init; }
+
+    /// <summary>Guia ou consulta já vencida — a linha inteira ganha o fundo neon suave e a faixa.</summary>
+    public bool Vencido => SelosDeVencido.Any(s => s.Vencido);
+
+    /// <summary>Só "vence em breve" (sem nada vencido).</summary>
+    public bool VenceEmBreve => !Vencido && SelosDeVencido.Count > 0;
+
+    /// <summary>
     /// "Infertilidade · guia Geriatria" (nov/2026) — o atendimento de infertilidade e a guia
     /// interna em que ele é lançado; nulo quando não é. Selo PRÓPRIO, fora do teto de três da
     /// fila: não é aviso que compete com os outros, é o que o horário É.
@@ -202,6 +224,8 @@ public sealed record LinhaAgendaDoDia
             _ => null
         },
         AvisoDaConsulta,
+        // A guia vencida (dez/2026): a frase do selo também na dica, como a da consulta.
+        DicaDaGuiaVencida,
         DicaDaInfertilidade,
         EhRetornoDoSegundoCodigo ? "Legado: retorno do 2º código — guia não é atendimento, pode apagar" : null,
         string.IsNullOrWhiteSpace(Observacoes) ? null : $"Obs.: {Observacoes}",
@@ -215,13 +239,15 @@ public sealed record FiltroAgendaDoDia(
     string? Modalidade = null,
     string Situacao = "todos",
     int? ProfissionalId = null,
-    string Resposta = "")
+    string Resposta = "",
+    bool SoVencidos = false)
 {
     /// <summary>Busca, modalidade ou situação — o profissional não conta (é contexto, não filtro esquecido).</summary>
     public bool TemFiltros => !string.IsNullOrWhiteSpace(Busca)
                               || !string.IsNullOrEmpty(Modalidade) && Modalidade != AgendaDoDiaNaTela.TodasModalidades
                               || Situacao != "todos"
-                              || !string.IsNullOrEmpty(Resposta);
+                              || !string.IsNullOrEmpty(Resposta)
+                              || SoVencidos;
 }
 
 /// <summary>O que a tela mostra depois do recorte.</summary>
@@ -232,7 +258,14 @@ public sealed record RecorteAgendaDoDia(
     int Total,
     string Resumo,
     bool NenhumCorresponde,
-    IReadOnlyDictionary<string, int>? Respostas = null);
+    IReadOnlyDictionary<string, int>? Respostas = null)
+{
+    /// <summary>Horários com guia ou consulta VENCIDA no recorte (antes do filtro "só vencidos") — o número do chip.</summary>
+    public int Vencidos { get; init; }
+
+    /// <summary>Horários só com a consulta vencendo em breve, no mesmo recorte.</summary>
+    public int VencemEmBreve { get; init; }
+}
 
 /// <summary>Uma opção do combo de profissional, com quantos horários VIVOS ela recorta.</summary>
 public sealed record ProfissionalDaAgenda(int? Id, string Nome, int Quantidade)
@@ -300,6 +333,13 @@ public static class AgendaDoDiaNaTela
         // Só o que o serviço disse que COBRA (em aberto, pelo convênio, e não é a própria consulta).
         var consulta = d.Consultas.TryGetValue(a.Id, out var situacaoConsulta) ? situacaoConsulta : null;
 
+        // O VENCIDO (dez/2026) tem selo próprio, em neon e fora do teto: a guia vencida e a
+        // consulta (vencida ou para vencer) saem dos selos da fila para não aparecerem duas vezes.
+        var vencido = d.Vencidos.Do(a.Id);
+        var selosDeVencido = AvisosDeVencido.Selos(vencido, d.Vencidos.PrazoGuiaDias);
+        var guiaNaFila = guia && vencido is not { GuiaVencida: true };
+        var consultaNaFila = vencido?.Consulta is null ? consulta : null;
+
         var espera = a.EsperaMinutos(agora);
         var chamada = a.ChamadoHaMinutos(agora);
         var atraso = a.AtrasoMinutos(agora);
@@ -342,8 +382,11 @@ public static class AgendaDoDiaNaTela
             StatusDetalhe = StatusDaFila.Detalhe(a.Status, a.Etapa, a.ChegadaEm, espera, chamada,
                 a.InicioAtendimentoEm, a.FimAtendimentoEm),
             Confirmacao = confirmacao,
-            Selos = SelosDaFila.Montar(a.Etapa, termoPendente, termoAConferir, guia,
-                pacote?.Usadas, pacote?.Contratadas, atraso, a.FimAtendimentoEm, consulta),
+            Selos = SelosDaFila.Montar(a.Etapa, termoPendente, termoAConferir, guiaNaFila,
+                pacote?.Usadas, pacote?.Contratadas, atraso, a.FimAtendimentoEm, consultaNaFila),
+            SelosDeVencido = selosDeVencido,
+            // A guia vem sempre PRIMEIRO nos selos de vencido (AvisosDeVencido.Selos).
+            DicaDaGuiaVencida = vencido is { GuiaVencida: true } ? selosDeVencido[0].Dica : null,
             AvisoDaConsulta = consulta?.AvisoRenovacao,
             ConsultaVencida = consulta is { Vencida: true },
             // Fica também na linha cancelada: é a classificação do horário, e o relatório a conta.
@@ -467,6 +510,8 @@ public static class AgendaDoDiaNaTela
         var visiveis = pesquisadas
             .Where(l => filtro.Situacao == "todos" || l.Grupo == filtro.Situacao)
             .Where(l => seloEscolhido is null || l.Confirmacao == seloEscolhido)
+            // "Só vencidos" (dez/2026): o atalho da faixa neon — vencido E vence em breve.
+            .Where(l => !filtro.SoVencidos || l.SelosDeVencido.Count > 0)
             .ToList();
 
         var modalidades = doProfissional.Select(l => l.Modalidade).Where(m => !string.IsNullOrWhiteSpace(m))
@@ -480,7 +525,11 @@ public static class AgendaDoDiaNaTela
             visiveis, contagens, modalidades, doProfissional.Count,
             $"{visiveis.Count} de {doProfissional.Count} horário{(doProfissional.Count == 1 ? "" : "s")} no dia",
             NenhumCorresponde: doProfissional.Count > 0 && visiveis.Count == 0 && filtro.TemFiltros,
-            Respostas: respostas);
+            Respostas: respostas)
+        {
+            Vencidos = pesquisadas.Count(l => l.Vencido),
+            VencemEmBreve = pesquisadas.Count(l => l.VenceEmBreve)
+        };
     }
 
     /// <summary>

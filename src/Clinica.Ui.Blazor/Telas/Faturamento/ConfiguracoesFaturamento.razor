@@ -195,6 +195,11 @@
                     </Campo>
                 </div>
                 <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
+                <div class="campos tres">
+                    <Campo Rotulo="Guia vencida na agenda (dias)" Dica="De 1 a 365. A guia pendente de baixa há MAIS que isto vira o aviso em azul neon da Recepção (Agenda do dia, Grade e Visão geral). Padrão 10.">
+                        <input class="campo" inputmode="numeric" maxlength="3" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MarcarPendentePrazos" />
+                    </Campo>
+                </div>
                 <label class="alternar"><input type="checkbox" @bind="_aplicaConsultas" @bind:after="MarcarPendentePrazos" /> A rodada de pendências também cobra consultas a renovar</label>
                 <label class="alternar"><input type="checkbox" @bind="_aplicaCarteirinhas" @bind:after="MarcarPendentePrazos" /> A rodada de pendências também cobra carteirinhas vencidas</label>
                 <Aviso Tom="@(_mensagemPrazosEhErro ? "erro" : "sucesso")" Texto="@_mensagemPrazos" />
@@ -359,6 +364,7 @@
 
     // Prazos (componente RegrasFaturamento do WPF): texto como a pessoa digita.
     private string? _janela, _glosa, _rodada;
+    private string? _diasGuiaVencida;
     private bool _aplicaConsultas, _aplicaCarteirinhas, _prazosCarregados, _prazosPendentes;
     private string? _mensagemPrazos;
     private bool _mensagemPrazosEhErro;
@@ -481,7 +487,7 @@
             var especialidades = await sp.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
             var prestador = await parametros.ObterPrestadorAsync();
 
-            int janela = 0, glosa = 0, rodada = 0;
+            int janela = 0, glosa = 0, rodada = 0, diasGuiaVencida = Clinica.Application.Modelos.AvisosDeVencido.DiasGuiaVencidaPadrao;
             bool aplicaConsultas = false, aplicaCarteirinhas = false;
             var podePrazos = PodePrazos;
             if (podePrazos)
@@ -489,6 +495,7 @@
                 janela = await parametros.ObterJanelaAlertaConsultaAsync();
                 glosa = await parametros.ObterPrazoRecursoGlosaAsync();
                 rodada = await parametros.ObterIntervaloRodadaPendenciasAsync();
+                diasGuiaVencida = await parametros.ObterDiasGuiaVencidaAsync();
                 aplicaConsultas = await parametros.ObterRodadaAplicaConsultasAsync();
                 aplicaCarteirinhas = await parametros.ObterRodadaAplicaCarteirinhasAsync();
             }
@@ -508,6 +515,7 @@
                 _janela = janela.ToString(CultureInfo.InvariantCulture);
                 _glosa = glosa.ToString(CultureInfo.InvariantCulture);
                 _rodada = rodada.ToString(CultureInfo.InvariantCulture);
+                _diasGuiaVencida = diasGuiaVencida.ToString(CultureInfo.InvariantCulture);
                 _aplicaConsultas = aplicaConsultas;
                 _aplicaCarteirinhas = aplicaCarteirinhas;
                 _prazosCarregados = true;
@@ -714,6 +722,12 @@
             _mensagemPrazosEhErro = true;
             return;
         }
+        if (Clinica.Application.Modelos.AvisosDeVencido.LerPrazo(_diasGuiaVencida, out var erroVencida) is not { } diasGuiaVencida)
+        {
+            _mensagemPrazos = erroVencida;
+            _mensagemPrazosEhErro = true;
+            return;
+        }
 
         _salvando = true;
         try
@@ -723,6 +737,7 @@
             await p.SalvarJanelaAlertaConsultaAsync(prazos.JanelaAlertaConsultaDias);
             await p.SalvarPrazoRecursoGlosaAsync(prazos.PrazoRecursoGlosaDias);
             await p.SalvarIntervaloRodadaPendenciasAsync(prazos.IntervaloRodadaPendenciasDias);
+            await p.SalvarDiasGuiaVencidaAsync(diasGuiaVencida);
             await p.SalvarRodadaAplicaAsync(_aplicaConsultas, _aplicaCarteirinhas);
             _prazosPendentes = false;
             _mensagemPrazos = "Regras de faturamento salvas.";

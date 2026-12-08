@@ -1,0 +1,19 @@
+@*
+  O SELO DE VENCIDO (dez/2026) — guia ou consulta vencida (neon cheio, com o "!" num círculo) e a
+  consulta que vence em breve (suave com borda neon e o relógio). Um componente só para a Agenda do
+  dia e a Grade: a mesma cobrança com a mesma cara nas duas telas. O texto e a regra vêm de
+  AvisosDeVencido (Application, com teste); aqui só se desenha.
+*@
+@using Clinica.Application.Modelos
+<Selo Tom="@Selo.Tom" Dica="@Selo.Dica">@if (Selo.Vencido)
+    {
+        <i class="vencido-marca" aria-hidden="true">!</i>
+    }
+    else
+    {
+        <Icone Nome="relogio" />
+    }@Selo.Texto</Selo>
+
+@code {
+    [Parameter, EditorRequired] public SeloDeVencido Selo { get; set; } = default!;
+}

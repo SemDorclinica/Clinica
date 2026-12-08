@@ -111,6 +111,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - A glosa que voltava para ninguém
 - O que os outros módulos mandam ao balcão
 - A consulta a renovar chega ao horário
+- O VENCIDO em azul neon na agenda (guia e consulta)
 - A Recepção no balcão
 - LGPD além do consentimento
 - Recibo e orçamento
@@ -2231,6 +2232,24 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   costuma estar em trânsito, e **alerta que dispara para todo mundo é alerta que ninguém
   lê**; a dívida é sempre **amarela** — vermelho neste serviço significa "a guia vai ser
   recusada", e dívida é assunto de conversa, não impedimento de atender.
+- **O VENCIDO em azul neon na agenda (guia e consulta)** (dez/2026 — o dono: "a secretária
+  está falando que não está enxergando"). A regra mora em `AvisosDeVencido` (Application, com
+  `AvisosDeVencidoTests`): **guia vencida** = código pendente de baixa (a MESMA regra do selo
+  "Guia pendente") há MAIS de N dias desde a data prevista, com N em Parâmetros
+  (`ParametrosService.ObterDiasGuiaVencidaAsync`, chave `DiasGuiaVencidaNaAgenda`, padrão 10 —
+  confirmado pelo dono em 08/12/2026); **consulta vencida / vence em breve** = a regra de
+  sempre (`ARenovarNosHorariosAsync`). O atraso da guia conta até HOJE, e ela só acende em
+  horário vivo de hoje em diante. Chave PRÓPRIA, e não o prazo de decisão: mudar quando a
+  agenda avisa não pode mudar quando o faturamento bloqueia. As três telas da Recepção (e do
+  Gerente) desenham a mesma regra: na Agenda do dia o selo neon vai na coluna Status, FORA do
+  teto de três da fila, e o selo vermelho/âmbar da mesma guia ou consulta SAI da linha (senão
+  a cobrança aparece duas vezes); na Grade o cartão INTEIRO fica neon (é o que se vê no
+  cartão compacto de 30 min, sem depender do mouse); na Visão geral, uma faixa no topo com o
+  atalho "Ver na Agenda do dia" já recortado em "só vencidos". **O neon é de UM aviso só**
+  (tokens `--vencido*`, `Cor.Neon.*`): gastá-lo noutro selo o devolve à dúzia de vermelhos que
+  a secretária deixou de ler. **Falha de leitura não some em silêncio**: a faixa diz "Não foi
+  possível conferir…" (`VencidosDosHorarios.NaoVerificado`) — "nada vencido" por erro não pode
+  ter a cara de "nada vencido".
 - **A consulta a renovar chega ao horário** (`ConsultaService.SituacaoDeAsync` /
   `DoPacienteAsync`): a consulta renovável era lida em exatamente DOIS lugares — a aba
   Consultas e o painel de pendências —, e nenhum deles é onde a secretária está quando

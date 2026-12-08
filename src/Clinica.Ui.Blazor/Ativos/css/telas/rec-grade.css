@@ -44,6 +44,10 @@
 .rg-corpo.semana{grid-template-columns:224px minmax(0,1fr)}
 @container grade (max-width:1250px){
   .rg-calendario{display:none}
+  /* A regra de cima perdia para o .rg-lateral{display:flex} que vem DEPOIS no arquivo, com a mesma
+     especificidade: a 1024 o calendário seguia ocupando a coluna 1fr e a grade caía na de 224 px
+     (achado do Design SemDor nas fotos dos avisos vencidos, dez/2026). */
+  .rg-corpo>.rg-calendario{display:none}
   .rg-corpo{grid-template-columns:minmax(0,1fr) 264px}
   .rg-corpo.semana{grid-template-columns:minmax(0,1fr)}
 }
@@ -149,6 +153,32 @@
 .rg-selo.perigo{border-color:var(--erro);background:var(--erro-suave);color:var(--erro-texto)}
 .rg-selo.neutro{border-color:var(--borda);background:var(--superficie-hover);color:var(--texto-secundario)}
 .rg-mais{flex:none;align-self:flex-start}
+
+/* VENCIDO (dez/2026 — TOM-FINAL.md do Design SemDor): o cartão INTEIRO em neon com contorno
+   escuro e o "!" num círculo branco — é o que se lê no cartão compacto de 30 min, sem o mouse. O
+   "vence em breve" listra o cartão com a borda neon. */
+.rg-cartao.tom-vencido{background:var(--vencido);color:var(--vencido-texto);border-left-color:var(--vencido-borda);
+  box-shadow:inset 0 0 0 2px var(--vencido-tinta);animation:vencido-pulso 2.4s ease-in-out infinite}
+.rg-cartao.tom-vencido:hover{box-shadow:inset 0 0 0 2px var(--vencido-tinta),0 0 0 3px var(--vencido-brilho)}
+.rg-cartao.tom-vencido .rg-contexto,.rg-cartao.tom-vencido .rg-confirmou{color:var(--vencido-texto)}
+.rg-cartao.tom-breve{border-left:3px solid var(--vencido);box-shadow:inset 0 0 0 1px var(--vencido);
+  background-image:repeating-linear-gradient(135deg,var(--vencido-suave) 0 8px,var(--superficie) 8px 16px);color:var(--vencido-tinta)}
+/* A marca fixa no canto (revisão de 08/12 do Design): cabe num cartão de 19 px e nunca é cortada. */
+.rg-cartao.tom-vencido,.rg-cartao.tom-breve{position:relative;padding-left:20px;container-type:inline-size}
+.rg-cartao.tom-vencido::before,.rg-cartao.tom-breve::before{position:absolute;top:3px;left:0;width:13px;height:13px;
+  border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:900;line-height:1}
+.rg-cartao.tom-vencido::before{content:"!";background:var(--vencido-texto);color:var(--vencido-tinta)}
+.rg-cartao.tom-breve::before{content:"◔";background:var(--vencido-tinta);color:var(--vencido-texto)}
+/* Cartão estreito (a grade com muitas colunas): só a cor e a marca, sem restos de texto cortado. */
+@container (max-width:64px){
+  .rg-cartao.tom-vencido>*,.rg-cartao.tom-breve>*{visibility:hidden}
+}
+.rg-selos-vencido .selo{margin:0;font-size:var(--text-small-size)}
+.rg-cartao.tom-vencido .rg-selos-vencido .selo.tom-vencido{box-shadow:inset 0 0 0 1.5px var(--vencido-texto);animation:none}
+.rg-col-vencidos{align-self:flex-start;padding:0 6px;border-radius:var(--radius-pilula);background:var(--vencido);
+  color:var(--vencido-texto);font-weight:800;font-size:var(--text-small-size);white-space:nowrap}
+.rg-vencidos-falha{display:inline-flex;align-items:center;gap:4px;color:var(--texto-primario);font-weight:600}
+.rg-resumo-busca .selo{margin:0}
 
 /* A linha do AGORA: marca a FAIXA de hoje (não o minuto) — só no modo dia. */
 .rg-agora{position:absolute;left:0;right:0;height:2px;background:var(--erro);pointer-events:none;z-index:2}
