@@ -187,6 +187,8 @@ public static class TissMensagemWs
             return "resposta que não é XML (" + ex.Message + ")";
         }
 
+        AoNamespaceDoPadrao(doc);
+
         var falhaTiss = doc.Descendants(Ans + "tissFault").FirstOrDefault()?.Value.Trim();
         if (!string.IsNullOrEmpty(falhaTiss))
             return falhaTiss;
@@ -199,6 +201,39 @@ public static class TissMensagemWs
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A mensagem no namespace da OPERADORA (<see cref="OperadoraTiss.NamespaceDasMensagens"/>): toda tag
+    /// do padrão passa para <paramref name="namespaceDaOperadora"/>, e a declaração <c>xmlns:ans</c> junto.
+    /// Nulo (ou o do padrão) devolve o envelope como veio. Só o NOME das tags muda: o texto — e com ele o
+    /// hash, que é calculado sobre o texto — fica igual. A declaração <c>&lt;?xml?&gt;</c> é mantida.
+    /// </summary>
+    public static string NoNamespace(string envelope, string? namespaceDaOperadora)
+    {
+        if (string.IsNullOrWhiteSpace(namespaceDaOperadora) || namespaceDaOperadora == Ans.NamespaceName)
+            return envelope;
+        XNamespace destino = namespaceDaOperadora;
+        var doc = XDocument.Parse(envelope);
+        foreach (var e in doc.Descendants().Where(e => e.Name.Namespace == Ans))
+            e.Name = destino + e.Name.LocalName;
+        foreach (var a in doc.Descendants().Attributes().Where(a => a.IsNamespaceDeclaration && a.Value == Ans.NamespaceName).ToList())
+            a.Value = destino.NamespaceName;
+        var declaracao = envelope.StartsWith("<?xml", StringComparison.Ordinal) ? envelope[..(envelope.IndexOf("?>", StringComparison.Ordinal) + 2)] : "";
+        return declaracao + doc.Root!.ToString(SaveOptions.DisableFormatting);
+    }
+
+    /// <summary>O prefixo dos namespaces do padrão com a versão no fim (<c>…/schemas/40300</c>, SulAmérica).</summary>
+    private const string NamespaceVersionado = "http://www.ans.gov.br/padroes/tiss/schemas/";
+
+    /// <summary>
+    /// Traz a resposta de volta ao namespace do padrão: a operadora que responde em <c>…/schemas/40300</c>
+    /// (SulAmérica) passa a ser lida pelos MESMOS leitores. Só toca o namespace TISS versionado.
+    /// </summary>
+    private static void AoNamespaceDoPadrao(XDocument doc)
+    {
+        foreach (var e in doc.Descendants().Where(e => e.Name.NamespaceName.StartsWith(NamespaceVersionado, StringComparison.Ordinal)))
+            e.Name = Ans + e.Name.LocalName;
     }
 
     /// <summary>

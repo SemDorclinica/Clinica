@@ -203,7 +203,7 @@
                         {
                             <p class="fat-envio-frase">@situacao.Frase</p>
                         }
-                        @if (EnvioTissNaTela.LembreteDeEntrega(OperadorasTiss.Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(envio.ConvenioCodigo)), envio) is { } lembrete)
+                        @if (EnvioTissNaTela.LembreteDeEntrega(OperadorasTiss.DoConvenio(envio.ConvenioCodigo), envio) is { } lembrete)
                         {
                             @* "Enviado" não é "entregue": a operadora pede a confirmação no portal dela. *@
                             <Aviso Tom="atencao" Texto="@lembrete" />

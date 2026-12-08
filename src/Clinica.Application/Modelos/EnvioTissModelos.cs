@@ -51,10 +51,14 @@ public sealed record SeloDeEnvioTiss(EstadoDoEnvioDaGuia Estado, string Texto, s
         return (envio.Estado, item.Situacao) switch
         {
             (EstadoTransacaoTiss.Pendente or EstadoTransacaoTiss.EmEnvio, _) => Selo(EstadoDoEnvioDaGuia.NaFila, "Na fila de envio"),
-            (_, SituacaoGuiaTiss.Recebida) => Selo(EstadoDoEnvioDaGuia.Recebida, $"Recebida pela operadora, protocolo {protocolo ?? "não informado"}"),
+            // A consulta de status (D6) diz o desfecho da recebida: "em análise", "a receber", "pago".
+            (_, SituacaoGuiaTiss.Recebida) => Selo(EstadoDoEnvioDaGuia.Recebida, $"Recebida pela operadora, protocolo {protocolo ?? "não informado"}"
+                                                                                + (motivo is null ? string.Empty : $": {motivo}")),
             (_, SituacaoGuiaTiss.Glosada) => Selo(EstadoDoEnvioDaGuia.Glosada, "Glosada: " + (motivo ?? "a operadora não informou o motivo")),
             (_, SituacaoGuiaTiss.Cancelada) => Selo(EstadoDoEnvioDaGuia.Cancelada, motivo ?? "Cancelada na operadora"),
-            (EstadoTransacaoTiss.Concluida, SituacaoGuiaTiss.Pendente) => Selo(EstadoDoEnvioDaGuia.Enviada, $"Enviada, protocolo {protocolo ?? "não informado"}: sem resposta sobre esta guia"),
+            // Pendente com motivo: a operadora não citou a guia, ou o protocolo está retido por bloqueio judicial (D6).
+            (EstadoTransacaoTiss.Concluida, SituacaoGuiaTiss.Pendente) => Selo(EstadoDoEnvioDaGuia.Enviada, $"Enviada, protocolo {protocolo ?? "não informado"}: "
+                                                                                                         + (motivo ?? "sem resposta sobre esta guia")),
             // Envio cancelado antes de sair não é falha: a guia simplesmente não foi.
             (EstadoTransacaoTiss.Cancelada, _) => new(EstadoDoEnvioDaGuia.NaoEnviada, "Não enviada: " + (motivo ?? "o envio foi cancelado"), null, envio.Id),
             _ => Selo(EstadoDoEnvioDaGuia.Falhou, "Falhou: " + (motivo ?? "o envio não se completou"))
