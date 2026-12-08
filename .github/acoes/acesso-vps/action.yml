@@ -1,0 +1,77 @@
+name: Acesso à VPS
+description: >-
+  Prepara o ssh "vps" pelo túnel da Cloudflare (sem porta 22 aberta), testa o acesso com diagnóstico
+  legível e confere o espaço livre em disco. Usado pelos jobs do deploy-portal.yml (site público,
+  produção e, depois, homologação). Era um bloco repetido dentro do job único de publicar.
+
+inputs:
+  vps-deploy:
+    description: 'O secret VPS_DEPLOY (base64 de linhas CHAVE=valor, gerado por deploy/vps/preparar-vps.sh).'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Acesso à VPS pelo túnel da Cloudflare
+      shell: bash
+      env:
+        VPS_DEPLOY: ${{ inputs.vps-deploy }}
+      run: |
+        set -euo pipefail
+        declare -A v
+        while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
+        HOST="${v[HOST]}"; CF_ID="${v[CF_ID]}"; CF_SECRET="${v[CF_SECRET]}"
+        for x in HOST CF_ID CF_SECRET; do echo "::add-mask::${!x}"; done
+        CHAVE="$(printf '%s' "${v[CHAVE_B64]}" | base64 -d)"
+        HOSTS="$(printf '%s' "${v[HOSTS_B64]}" | base64 -d)"
+        curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2024.12.2/cloudflared-linux-amd64.deb
+        sudo dpkg -i /tmp/cloudflared.deb
+        install -d -m 700 ~/.ssh
+        printf '%s\n' "$CHAVE" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+        printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
+        cat > ~/.ssh/config <<CFG
+        Host vps
+          HostName $HOST
+          User clinica-deploy
+          IdentityFile ~/.ssh/deploy
+          IdentitiesOnly yes
+          StrictHostKeyChecking yes
+          UserKnownHostsFile ~/.ssh/known_hosts
+          ProxyCommand cloudflared access ssh --hostname %h --service-token-id $CF_ID --service-token-secret $CF_SECRET
+        CFG
+        chmod 600 ~/.ssh/config
+
+    - name: Testar o acesso à VPS (diagnóstico legível se falhar)
+      shell: bash
+      env:
+        VPS_DEPLOY: ${{ inputs.vps-deploy }}
+      run: |
+        # Os segredos já estão mascarados (add-mask); o -v mostra em que etapa a conexão cai:
+        # Access (cloudflared), chave do servidor, autenticação ou o comando restrito.
+        if ! ssh -o ConnectTimeout=30 -o BatchMode=yes vps true 2> ssh.log; then
+          # 403 = service token recusado; qualquer outro código = o token passou e o problema é depois do Access.
+          declare -A v
+          while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
+          curl -s -o /dev/null -w "Access com o service token: HTTP %{http_code}\n" \
+            -H "CF-Access-Client-Id: ${v[CF_ID]}" -H "CF-Access-Client-Secret: ${v[CF_SECRET]}" "https://${v[HOST]}/"
+          timeout 15 cloudflared access ssh --hostname "${v[HOST]}" --service-token-id "${v[CF_ID]}" \
+            --service-token-secret "${v[CF_SECRET]}" --loglevel debug --logfile /tmp/cf.log < /dev/null > /dev/null 2>&1 || true
+          echo "--- cloudflared:"; tail -15 /tmp/cf.log 2>/dev/null || true
+          grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting|channel|client_input)' ssh.log | tail -25
+          ssh -v -o ConnectTimeout=30 -o BatchMode=yes vps true 2>&1 | grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting)' | tail -30
+          exit 1
+        fi
+        echo "acesso à VPS ok"
+
+    # Nov/2026: em 24/11 o disco da VPS encheu e o scp do pacote falhou — e o Postgres parou de gravar.
+    # Antes de copiar qualquer pacote, o espaço livre é conferido e o deploy PARA com a frase certa.
+    - name: Espaço livre na VPS
+      shell: bash
+      run: |
+        set -euo pipefail
+        livre=$(ssh -o ConnectTimeout=30 -o BatchMode=yes vps df --output=avail -BG / | tail -1 | tr -dc '0-9')
+        echo "Livre em / na VPS: ${livre}G"
+        if [ -z "$livre" ] || [ "$livre" -lt 5 ]; then
+          echo "::error title=Disco da VPS quase cheio::Só ${livre:-?}G livres em / (mínimo 5G). Nada foi copiado nem trocado. Libere espaço (releases antigos em /opt/clinica-tablet/releases, pacotes em /home/clinica-admin/tablet-stage) e rode de novo. Disco cheio também para o Postgres."
+          exit 1
+        fi
