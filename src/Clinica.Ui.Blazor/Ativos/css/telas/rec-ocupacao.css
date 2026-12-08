@@ -212,3 +212,11 @@ button.rec-oc-tempo-nome:hover:not(:disabled){background:var(--superficie-hover)
 
 /* VENCIDOS (dez/2026): a faixa neon acima dos números — o estilo é o comum (.faixa-vencidos). */
 .rec-oc-vencidos .selo{margin:0}
+/* VENCIDO e CASAL POR LINHA (dez/2026, "Preciso que apareça!"): o mesmo neon da Agenda do dia
+   (rec-dia.css) — a linha no neon suave com a faixa de 6 px, os selos acima da situação. A linha
+   cancelada ou falta não recebe vencido (a regra é da Application), então "apagada" e "vencida" não se somam. */
+.rec-ocupacao .rec-oc-dia tbody tr.rec-oc-linha.vencida td{background:var(--vencido-suave)}
+.rec-ocupacao .rec-oc-dia tbody tr.rec-oc-linha.vencida td:first-child{box-shadow:inset 6px 0 0 var(--vencido)}
+.rec-ocupacao .rec-oc-linha-vencidos{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);margin-bottom:var(--space-1)}
+.rec-ocupacao .rec-oc-linha-vencidos .selo{margin:0;white-space:normal;max-width:100%}
+.rec-ocupacao .rec-oc-selos{display:flex;flex-wrap:wrap;gap:var(--space-1);margin-top:var(--space-1)}

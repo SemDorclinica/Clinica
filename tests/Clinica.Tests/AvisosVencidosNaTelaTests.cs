@@ -94,6 +94,37 @@ public sealed class AvisosVencidosNaTelaTests : IClassFixture<BancoDasTelas>, ID
     }
 
     [Fact]
+    public void A_lista_da_Visao_geral_mostra_o_vencido_e_o_casal_em_cada_linha_no_Dia_e_no_Periodo()
+    {
+        using var ctx = Contexto();
+        var visao = ctx.RenderComponent<Clinica.Ui.Blazor.Telas.VisaoGeralDaAgenda>();
+        Esperar(() => visao.FindAll(".faixa-vencidos-acao").Count == 1 && !visao.Find(".faixa-vencidos-acao").HasAttribute("disabled"));
+
+        foreach (var modo in new[] { "Dia", "Período" })
+        {
+            Agir(visao, t => t.FindAll(".segmentado[aria-label='Período'] button").First(b => b.TextContent.Trim() == modo),
+                e => e.ClickAsync(new MouseEventArgs()));
+            Esperar(() => visao.FindAll("tr.rec-oc-linha").Any(l => l.TextContent.Contains("Laura Bittencourt Reis"))
+                          && visao.FindAll("tr.rec-oc-linha.vencida").Count > 0);
+
+            var linhas = visao.FindAll("tr.rec-oc-linha");
+            // A guia de 12 dias da semente: a linha em neon, com o selo "!" — a mesma marca da Agenda do dia.
+            var laura = linhas.First(l => l.TextContent.Contains("Laura Bittencourt Reis") && l.ClassList.Contains("vencida"));
+            Assert.Contains("Guia vencida · 12 dias", laura.QuerySelector(".rec-oc-linha-vencidos")!.TextContent);
+            Assert.NotNull(laura.QuerySelector(".selo.tom-vencido .vencido-marca"));
+            // A de 4 dias está no prazo: nenhuma marca.
+            Assert.All(linhas.Where(l => l.TextContent.Contains("Iara Lacerda Fontes")), l => Assert.Null(l.QuerySelector(".rec-oc-linha-vencidos")));
+            // O casal: as DUAS linhas dizem com quem.
+            Assert.Contains(linhas, l => l.TextContent.Contains("Talita dos Santos Prado") && l.QuerySelector(".rec-oc-selos")?.TextContent.Contains("Casal com Marcos") == true);
+            Assert.Contains(linhas, l => l.TextContent.Contains("Marcos Prado Lima") && l.QuerySelector(".rec-oc-selos")?.TextContent.Contains("Casal com Talita") == true);
+            // Cancelado ou falta (apagada) nunca é vencido — a regra da Agenda do dia.
+            Assert.All(linhas.Where(l => l.ClassList.Contains("apagada")), l => Assert.False(l.ClassList.Contains("vencida")));
+            // A faixa do topo continua contando o DIA, também no período.
+            Assert.Contains("hoje", visao.Find("[data-faixa-vencidos]").TextContent);
+        }
+    }
+
+    [Fact]
     public void O_painel_do_horario_da_Grade_diz_por_que_o_cartao_esta_em_neon()
     {
         using var ctx = Contexto();
