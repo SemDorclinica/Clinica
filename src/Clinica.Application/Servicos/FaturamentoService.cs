@@ -12,6 +12,16 @@ public sealed class FaturamentoService
 
     public FaturamentoService(IClinicaRepositorio repo) => _repo = repo;
 
+    /// <summary>A recusa da baixa com data futura — a tela de baixa a mostra antes de pedir a confirmação.</summary>
+    public const string RecusaBaixaFutura =
+        "A data da baixa não pode ser futura: a baixa registra a guia que já foi gerada no sistema do convênio.";
+
+    /// <summary>
+    /// Verdadeiro quando a data da baixa passa de hoje, pelo relógio da máquina. Máquina em UTC fica
+    /// À FRENTE do horário de Brasília, então também não recusa o dia certo.
+    /// </summary>
+    public static bool BaixaNoFuturo(DateOnly dataBaixa) => dataBaixa > DateOnly.FromDateTime(DateTime.Today);
+
     /// <param name="guiaAns">
     /// A guia de consulta no padrão ANS conferida no formulário de baixa. OBRIGATÓRIA quando a
     /// guia a exige (<see cref="GuiaAnsNaBaixa.Exige(CodigoFaturamento)"/>: consulta da Saúde
@@ -24,6 +34,13 @@ public sealed class FaturamentoService
     {
         var codigo = await _repo.ObterCodigoAsync(codigoId, ct)
             ?? throw new InvalidOperationException($"Código {codigoId} não encontrado.");
+
+        // A baixa registra a guia que JÁ foi gerada no sistema do convênio: data no futuro é
+        // digitação errada (dez/2026, homologação — 01/05/2027 passava direto para o "Confirmar").
+        // Mora no caminho único pelo mesmo motivo da crítica do número logo abaixo: as quatro
+        // portas de baixa chegam aqui.
+        if (BaixaNoFuturo(dataBaixa))
+            throw new InvalidOperationException(RecusaBaixaFutura);
 
         // A crítica de formato mora AQUI, e não em cada tela, porque a baixa tem quatro
         // portas e três caminhos até este método: a tela de baixa (uma guia), a baixa em lote

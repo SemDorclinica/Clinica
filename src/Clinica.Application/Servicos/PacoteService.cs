@@ -101,6 +101,11 @@ public sealed class PacoteService
         if (dados.Tipo == TipoPacote.Sessoes && dados.SessoesIncluidas is not > 0)
             throw new InvalidOperationException(
                 "Um pacote de sessões precisa dizer quantas sessões inclui.");
+        // Validade é "vale N dias a partir da compra": zero ou negativa nasce vencida e aparecia no
+        // catálogo como "vale -1 dias" (dez/2026, homologação). Sem prazo, o campo fica em branco.
+        if (dados.ValidadeDias is <= 0)
+            throw new InvalidOperationException(
+                "A validade precisa ser de pelo menos 1 dia. Deixe em branco se o pacote não vence.");
 
         var destino = dados.Id == 0 ? null : await _repo.ObterPacoteCatalogoAsync(dados.Id, ct);
         if (destino is null)

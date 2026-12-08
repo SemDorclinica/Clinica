@@ -67,6 +67,22 @@ public class PacoteServiceTests : IDisposable
             Ativo = true
         }, "secretaria");
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task Catalogo_recusa_validade_zero_ou_negativa(int dias)
+    {
+        // Homologação dez/2026: "-1" era salvo e o catálogo mostrava "vale -1 dias".
+        var acao = () => CriarNoCatalogoAsync(validadeDias: dias);
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*pelo menos 1 dia*");
+        (await _pacotes.CatalogoAsync(somenteAtivos: false)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Catalogo_sem_validade_continua_valendo_sem_prazo()
+        => (await CriarNoCatalogoAsync(validadeDias: null)).ValidadeDias.Should().BeNull();
+
     // ==================== Venda ====================
 
     [Fact]

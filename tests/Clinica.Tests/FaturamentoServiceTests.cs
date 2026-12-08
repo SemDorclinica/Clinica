@@ -52,6 +52,34 @@ public class FaturamentoServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DarBaixa_ComDataFutura_RecusaENaoGrava()
+    {
+        // Homologação dez/2026: 01/05/2027 passava direto para o "Confirmar baixa".
+        var codigo = await CriarCodigoAsync();
+        var amanha = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+
+        var acao = () => _faturamento.DarBaixaAsync(codigo.Id, amanha, "90123", "secretaria", null);
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage(FaturamentoService.RecusaBaixaFutura);
+        var salvo = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == codigo.Id);
+        salvo.Baixado.Should().BeFalse();
+        salvo.NumeroGuiaReal.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DarBaixa_ComDataDeHoje_Aceita()
+    {
+        var codigo = await CriarCodigoAsync();
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+
+        await _faturamento.DarBaixaAsync(codigo.Id, hoje, "90123", "secretaria", null);
+
+        (await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == codigo.Id)).DataBaixa.Should().Be(hoje);
+        FaturamentoService.BaixaNoFuturo(hoje).Should().BeFalse();
+        FaturamentoService.BaixaNoFuturo(hoje.AddDays(1)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task EstornarBaixa_ReabreAPendencia()
     {
         var codigo = await CriarCodigoAsync();

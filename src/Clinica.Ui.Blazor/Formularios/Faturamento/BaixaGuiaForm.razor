@@ -419,7 +419,7 @@
                             </Campo>
                         }
                         <Campo Rotulo="Data da baixa" Obrigatorio="true">
-                            <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")"
+                            <input type="date" class="campo" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@_data.ToString("yyyy-MM-dd")"
                                    @onchange="e => _data = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _data" />
                         </Campo>
                         <Campo Rotulo="Observação" Classe="largo">
@@ -669,6 +669,7 @@
         if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
+        if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
 
         var numero = _numero.Trim();
         if (!await Dialogos.ConfirmarAsync("Confirmar baixa", $"Confirmar a baixa da guia {numero} de {_paciente}?", confirmar: "Confirmar baixa"))

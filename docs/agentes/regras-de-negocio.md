@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (198 tópicos, na ordem do arquivo)
+## Índice (199 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -209,6 +209,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - INFERTILIDADE: A GUIA INTERNA DO HORÁRIO — classificação, nunca regra de guia
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
+- Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números (dez/2026)
 
 ---
 
@@ -5181,3 +5182,20 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   (`SessoesEnfermagemNaTela.PendenciasDesde`, decisão do dono): o anterior não é apagado nem ganha
   evolução, só fica em "Todas no período". Os testes com o relógio de set/2026 passam o corte pelo
   construtor do serviço. Testes: `FilaEnfermagemConfiavelTests`.
+- **Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números** (dez/2026,
+  homologação do portal). Os três passavam direto e gravavam; as recusas moram na Application, com teste:
+  - **Baixa com data futura** — `FaturamentoService.DarBaixaAsync` recusa (`RecusaBaixaFutura`): a baixa
+    registra a guia que JÁ foi gerada no convênio, então data adiante é digitação errada (01/05/2027
+    chegava ao "Confirmar baixa"). ⚠️ **Chega ao app do faturamento em produção** pelas quatro portas de
+    baixa (tela de uma guia, lote, rodada do painel e rodada bloqueante). É o objetivo: quem fatura passa a
+    ver a frase em vez de gravar a data errada. A tela de uma guia e o lote conferem ANTES de pedir a
+    confirmação (`BaixaNoFuturo`), e os três campos de data ganharam `max` = hoje. "Hoje" é o relógio da
+    máquina; servidor em UTC fica à frente de Brasília, então nunca recusa o dia certo.
+    `FaturamentoServiceTests.DarBaixa_ComDataFutura_RecusaENaoGrava`.
+  - **Validade do pacote** — `PacoteService.SalvarCatalogoAsync` recusa validade 0 ou negativa (o catálogo
+    mostrava "vale -1 dias" e a venda nasceria vencida). Sem prazo continua sendo o campo EM BRANCO.
+    Pacote antigo com validade ≤ 0 só é recusado ao ser editado — e aí a correção é o que se quer.
+  - **CNPJ da clínica** — `ConfiguracoesFaturamentoNaTela.SalvarDadosDaClinicaAsync` (as abas "Clínica /
+    prestador" da gestão e das Regras TISS, ambas por ele) recusa o que não tem 14 números, com ou sem
+    máscara. Ele sai no `cnpjContratado` do XML TISS, na guia em PDF e nos recibos. Em branco continua
+    aceito: a falta é apontada na geração do lote (`TissExportService`).
