@@ -58,10 +58,11 @@ public static class CasalNaTela
     /// <summary>
     /// O quadro do total. <paramref name="precoDoTipo"/> é o preço do particular do tipo (nulo ou zero = sem preço
     /// na tabela). Cada um paga a metade na SUA cobrança; quem vai pelo plano paga zero nesta fatia (o
-    /// complemento com plano é a fatia 4).
+    /// complemento com plano é a fatia 4). <paramref name="recebidoAgora"/>: no horário novo, o "Recebido agora, no
+    /// balcão" ligado — o valor entra no caixa já na marcação, e a frase não pode dizer "nada no caixa ainda".
     /// </summary>
     public static ResumoDoCasal Resumo(bool marcar, string titular, string parceiro, bool titularParticular,
-        bool parceiroParticular, decimal? precoDoTipo)
+        bool parceiroParticular, decimal? precoDoTipo, bool recebidoAgora = false)
     {
         var parteTitular = titularParticular ? CasalNaAgenda.ParteDaTitular(precoDoTipo) : 0m;
         var parteParceiro = parceiroParticular ? CasalNaAgenda.ParteDoParceiro(precoDoTipo) : 0m;
@@ -94,6 +95,7 @@ public static class CasalNaTela
         var caixa = semPreco
             ? "o preço do particular não está na tabela, então nada entra no caixa: a sessão aparece na Conciliação para lançar o valor."
             : total <= 0m ? "nada no caixa."
+            : marcar && recebidoAgora ? "o valor recebido no balcão entra no caixa agora, no horário de " + a + "."
             : marcar ? $"nada no caixa ainda. No Finalizar, 1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}."
             : $"1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}, agora.";
         var consequencia = $"{(marcar ? "Ao marcar" : "Ao lançar")}: {caixa} {guiasTexto}";

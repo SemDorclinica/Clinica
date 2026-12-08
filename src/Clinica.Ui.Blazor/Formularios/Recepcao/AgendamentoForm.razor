@@ -73,7 +73,7 @@
                                     ParceiroParticular="_parceiroParticular" ParceiroParticularChanged="TrocarFormaDoParceiro"
                                     GuiaTitular="@(_infertilidadeGuiaDe ?? InfertilidadeNaTela.GuiaPadrao)" GuiaTitularChanged="@(g => { _infertilidadeGuiaDe = g; _mensagem = null; })"
                                     GuiaParceiro="_parceiroGuiaDe" GuiaParceiroChanged="@(g => { _parceiroGuiaDe = g; _mensagem = null; })"
-                                    PrecoDoTipo="_precoDoTipo" />
+                                    PrecoDoTipo="_precoDoTipo" RecebidoAgora="@(_ofereceReceber && _receberAgora)" />
                 }
                 @if (PedidoListaEsperaId is null && EhInfertilidade && !EmCasal)
                 {

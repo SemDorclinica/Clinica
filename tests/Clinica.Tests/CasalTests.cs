@@ -349,6 +349,9 @@ public class CasalTests : IDisposable
 
         CasalNaTela.Resumo(true, "Cecília", "Rafael", true, true, null).Consequencia
             .Should().Contain("não está na tabela", "sem preço não se promete valor no caixa");
+        // No horário novo com o "Recebido agora" ligado, o dinheiro entra na marcação: a frase não diz "nada no caixa".
+        CasalNaTela.Resumo(true, "Cecília", "Rafael", true, true, 700m, recebidoAgora: true).Consequencia
+            .Should().Be("Ao marcar: o valor recebido no balcão entra no caixa agora, no horário de Cecília. Nenhuma guia.");
     }
 
     [Fact]

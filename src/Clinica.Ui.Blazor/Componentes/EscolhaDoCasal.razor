@@ -96,6 +96,8 @@
     /// <summary>O preço do particular do tipo (nulo = sem preço na tabela ou ainda calculando).</summary>
     [Parameter] public decimal? PrecoDoTipo { get; set; }
     [Parameter] public bool Desabilitado { get; set; }
+    /// <summary>O "Recebido agora, no balcão" do horário novo está ligado: a frase do caixa muda.</summary>
+    [Parameter] public bool RecebidoAgora { get; set; }
 
     private readonly string _idRotulo = "casal-" + Guid.NewGuid().ToString("N")[..8];
     private string? _recusa;
@@ -103,7 +105,7 @@
     private bool ParceiroParticularEfetivo => CasalNaTela.ParceiroEhParticular(Parceiro, ParceiroParticular);
 
     private ResumoDoCasal? Resumo => Parceiro is { } p
-        ? CasalNaTela.Resumo(Marcar, Titular.Nome, p.Nome, TitularParticular, ParceiroParticularEfetivo, PrecoDoTipo)
+        ? CasalNaTela.Resumo(Marcar, Titular.Nome, p.Nome, TitularParticular, ParceiroParticularEfetivo, PrecoDoTipo, RecebidoAgora)
         : null;
 
     private async Task EscolherParceiro(Paciente? p)
