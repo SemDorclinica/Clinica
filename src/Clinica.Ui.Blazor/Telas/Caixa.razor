@@ -309,7 +309,7 @@
         try
         {
             var motivo = await Dialogos.PerguntarTextoAsync("Cancelar lançamento",
-                $"Por que \"{l.Descricao}\" está sendo cancelado? O lançamento sai dos totais mas continua no histórico. Pagamentos ligados a uma baixa parcial devolvem o valor à obrigação em aberto. O recibo vigente também será cancelado.");
+                $"Por que \"{l.Descricao}\" está sendo cancelado? O lançamento sai dos totais mas continua no histórico. Pagamentos ligados a uma baixa parcial devolvem o valor à obrigação em aberto. Se houver recibo emitido para ele, o recibo também será cancelado.");
             if (string.IsNullOrWhiteSpace(motivo)) return;
 
             using (var escopo = Escopo())
