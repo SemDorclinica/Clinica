@@ -141,7 +141,7 @@ paridade = {'Acompanhamentos':'SELECT, INSERT','ContatosAcompanhamento':'SELECT,
             'ConferenciaConsumoProcedimento':'SELECT, INSERT, UPDATE','ItensEstoque':'SELECT','MovimentosEstoque':'SELECT, INSERT',
             # E as concessões que o atualizador faz a cada publicação (nem a homologação antiga tinha todas):
             'Lancamentos':'SELECT, INSERT','RascunhosEvolucao':'SELECT, UPDATE','EnviosPacienteCrm':'SELECT, INSERT',
-            'PedidosDocumentoWhatsApp':'SELECT, UPDATE'}
+            'PedidosDocumentoWhatsApp':'SELECT, UPDATE','ReservasDeHorario':'SELECT'}
 for tabela, privilegios in paridade.items():
     if sql(DB, f'SELECT to_regclass(\'"{tabela}"\') IS NOT NULL') != 't':
         continue

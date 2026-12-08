@@ -322,5 +322,25 @@ class PapelDaPonteNoDeploy(unittest.TestCase):
         self.assertTrue(q.rstrip().endswith(";"))
 
 
+class AceiteHmlPelaCloudflare(unittest.TestCase):
+    """A Cloudflare barra o User-Agent padrão do Python (403): o aceite precisa mandar o seu (dez/2026)."""
+
+    def test_toda_chamada_do_aceite_leva_user_agent_proprio(self):
+        import ast
+        fonte = (Path(__file__).parent / "verificar-continuidade-hml.py").read_text(encoding="utf-8")
+        arvore = ast.parse(fonte)
+        agente = next(n.value.value for n in arvore.body if isinstance(n, ast.Assign)
+                      and any(getattr(t, "id", None) == "AGENTE" for t in n.targets))
+        self.assertTrue(agente and not agente.lower().startswith("python-urllib"))
+        api = next(n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == "api")
+        cabecalhos = next(n.value for n in ast.walk(api) if isinstance(n, ast.Assign)
+                          and any(getattr(t, "id", None) == "headers" for t in n.targets))
+        chaves = {k.value: getattr(v, "id", None) for k, v in zip(cabecalhos.keys, cabecalhos.values)}
+        self.assertEqual(chaves.get("User-Agent"), "AGENTE")
+        # Nenhuma outra porta de rede no script escapa do api().
+        self.assertEqual(fonte.count("urllib.request.Request("), 1)
+        self.assertNotIn("urlopen(", fonte)
+
+
 if __name__ == "__main__":
     unittest.main()

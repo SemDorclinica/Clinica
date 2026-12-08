@@ -336,6 +336,10 @@ if sql('SELECT to_regclass(\'"RascunhosEvolucao"\') IS NOT NULL')=='t':
 elif migracao=='20261023002307_RascunhoAutomaticoDaEvolucao':
     conceder.append(f'GRANT SELECT, UPDATE ON "RascunhosEvolucao" TO {ident(role)};')
     revogar.append(f'REVOKE SELECT, UPDATE ON "RascunhosEvolucao" FROM {ident(role)};')
+# A agenda confere a reserva de horário sem ficha (nov/2026) antes de ocupar um horário, inclusive no
+# atendimento avulso do posto: sem a leitura, "Atender" respondia 503 (achado pelo aceite de dez/2026).
+if sql('SELECT to_regclass(\'"ReservasDeHorario"\') IS NOT NULL')=='t':
+    grant('SELECT','ReservasDeHorario')
 if sql('SELECT to_regclass(\'"EnviosPacienteCrm"\') IS NOT NULL')=='t':
     for priv in ('SELECT','INSERT'):grant(priv,'EnviosPacienteCrm')
     sequence=sql("SELECT COALESCE(pg_get_serial_sequence('\"EnviosPacienteCrm\"','Id'),'')")
