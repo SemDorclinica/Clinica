@@ -46,8 +46,28 @@ O banco antigo **não é apagado**: fica para voltar atrás até o fim do passo 
 
 **Voltar atrás:** `mv /etc/clinica-posto-hml/portal.env.<data> /etc/clinica-posto-hml/portal.env` e
 `systemctl restart clinica-posto-hml`. O banco antigo continua lá. Depois do passo 6 verde, o banco
-antigo (com a cópia dos usuários reais) pode ser apagado pelo dono: `DROP DATABASE
+antigo (com a cópia dos usuários reais) pode ser apagado pelo dono — decisão dele, nada aqui o apaga: `DROP DATABASE
 clinica_posto_hml_20260916;`.
+
+## Homologação automática depois da main (passo 6)
+
+O merge na `main` que mexe no portal publica aqui sozinho (`docs/deploy-automatico.md`):
+
+1. `clinica-deploy migrar-hml` — `PrepararHomologacao migrar <banco do portal.env>` aplica as migrations
+   do commit no banco de homologação e imprime `HOMOLOGACAO_MIGRADA; aplicadas_agora=N; ultima=…`;
+2. `clinica-deploy portal-hml` — `atualizar-posto.py hml` publica o pacote, e
+   `verificar-continuidade-hml.py` (dentro do pacote) roda o aceite com a credencial
+   `/etc/clinica-posto-hml/aceite-hml.json`. Os relatórios `<pacote>-hml.json` e
+   `<pacote>-aceite-hml.json` ficam em `/home/clinica-admin/tablet-stage`;
+3. a produção (`portal-promover`) só aceita um pacote que tenha os dois relatórios do mesmo SHA-256.
+
+Sem a credencial do aceite, o passo 2 falha com "falta /etc/clinica-posto-hml/aceite-hml.json" e a
+produção não recebe nada novo. O stage guarda os 3 pacotes aceitos mais novos.
+
+**Pré-requisito no servidor:** reinstalar o `clinica-deploy` desta versão
+(`install -m 0755 deploy/vps/clinica-deploy /usr/local/sbin/clinica-deploy`); o sudoers não muda.
+
+**Voltar atrás:** reverter o PR do passo 6 e reinstalar o `clinica-deploy` da versão revertida.
 
 ## UX · DX · CX
 

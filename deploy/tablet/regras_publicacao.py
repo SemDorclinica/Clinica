@@ -222,8 +222,9 @@ def releases_para_remover(releases: dict[str, float], manter: set[str], quantos:
     return sorted(n for n in releases if n not in ficam and (n.removesuffix(SUFIXO_RUNTIME) not in ficam))
 
 
-def faxina_depois_de_publicar(base: Path, manter: set[str], pacote: Path, quantos: int = MANTER_RELEASES) -> list[str]:
-    """Apaga os releases antigos de `base/releases` e o pacote já instalado. Devolve o que saiu."""
+def faxina_depois_de_publicar(base: Path, manter: set[str], pacote: "Path | None", quantos: int = MANTER_RELEASES) -> list[str]:
+    """Apaga os releases antigos de `base/releases` e o pacote já instalado (None = o pacote fica:
+    é o caso da homologação, cujo pacote espera a produção). Devolve o que saiu."""
     import shutil
     pasta = base / 'releases'
     releases = {p.name: p.stat().st_mtime for p in pasta.iterdir() if p.is_dir() and not p.is_symlink()}
@@ -234,9 +235,39 @@ def faxina_depois_de_publicar(base: Path, manter: set[str], pacote: Path, quanto
             continue  # nunca sai da pasta de releases
         shutil.rmtree(alvo)
         saiu.append(nome)
-    if pacote.is_file() and not pacote.is_symlink():
+    if pacote is not None and pacote.is_file() and not pacote.is_symlink():
         pacote.unlink()
         saiu.append(pacote.name)
+    return saiu
+
+
+# ---- Os pacotes que esperam a produção no stage (dez/2026, homologação automática) ----
+#
+# Na homologação o pacote NÃO sai do stage depois de publicar: é ELE (o mesmo arquivo, o mesmo SHA-256)
+# que a produção vai promover, com os dois relatórios de HML ao lado (<nome>-hml.json e
+# <nome>-aceite-hml.json). Para o disco não encher de novo (24/11/2026), ficam só os PACOTES_HML_NO_STAGE
+# mais novos; sai cada pacote mais antigo junto com os relatórios dele. O que acabou de passar nunca sai.
+
+PACOTES_HML_NO_STAGE = 3
+_PACOTE_PORTAL = re.compile(r"(tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12})\.tar\.gz")
+
+
+def pacotes_hml_para_remover(arquivos: dict[str, float], atual: str, quantos: int = PACOTES_HML_NO_STAGE) -> list[str]:
+    """Os arquivos do stage que saem: pacotes do portal além dos `quantos` mais novos (o `atual` fica
+    sempre) e os relatórios -hml.json / -aceite-hml.json / -producao*.json de cada pacote que sai."""
+    pacotes = {m.group(1): t for n, t in arquivos.items() if (m := _PACOTE_PORTAL.fullmatch(n))}
+    ficam = {atual} | set(sorted(pacotes, key=lambda n: (pacotes[n], n), reverse=True)[:quantos])
+    saem = set(pacotes) - ficam
+    return sorted(n for n in arquivos if any(n == f"{p}.tar.gz" or n.startswith(f"{p}-") for p in saem))
+
+
+def faxina_do_stage_hml(stage: Path, atual: str, quantos: int = PACOTES_HML_NO_STAGE) -> list[str]:
+    """Apaga do stage os pacotes de homologação antigos e os relatórios deles. Devolve o que saiu."""
+    arquivos = {p.name: p.stat().st_mtime for p in stage.iterdir() if p.is_file() and not p.is_symlink()}
+    saiu = []
+    for nome in pacotes_hml_para_remover(arquivos, atual, quantos):
+        (stage / nome).unlink()
+        saiu.append(nome)
     return saiu
 
 

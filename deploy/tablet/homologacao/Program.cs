@@ -17,13 +17,27 @@ using Npgsql;
 //
 //   PrepararHomologacao semear    clinica_posto_hml_AAAAMMDD   (com CLINICA_HML_SENHA no ambiente)
 //   PrepararHomologacao verificar clinica_posto_hml_AAAAMMDD
+//   PrepararHomologacao migrar    clinica_posto_hml_AAAAMMDD   (o ensaio da migration, a cada deploy de hml)
 //
 // A senha dos usuários de teste vem da variável CLINICA_HML_SENHA (quem roda o instalar.py a informa;
 // ela não fica no repositório nem no banco em claro). É a mesma que vai, com o login, na credencial do
 // aceite (verificar-continuidade-hml.py) e no secret CLINICA_HML_CONTAS do GitHub.
-if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar"))
-    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar clinica_posto_hml_AAAAMMDD");
+if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar"))
+    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar clinica_posto_hml_AAAAMMDD");
 if(args[0]=="verificar") {await Verificar.Rodar(args[1]);return;}
+if(args[0]=="migrar")
+{
+    // O ENSAIO DA MIGRATION (dez/2026, passo 6/8): as migrations da main aplicadas PRIMEIRO no banco
+    // de homologação — na produção quem migra é o primeiro app que abre (release do Velopack), e até
+    // aqui ninguém tinha aplicado a migration antes disso. Só banco de homologação (o regex acima).
+    await using var hml=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
+        new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
+    var pendentes=(await hml.Database.GetPendingMigrationsAsync()).ToList();
+    await hml.Database.MigrateAsync();
+    var ultima=(await hml.Database.GetAppliedMigrationsAsync()).LastOrDefault()??"nenhuma";
+    Console.WriteLine($"HOMOLOGACAO_MIGRADA; aplicadas_agora={pendentes.Count}; ultima={ultima}");
+    return;
+}
 
 var senha=Environment.GetEnvironmentVariable("CLINICA_HML_SENHA");
 if(HashSenha.Criticar(senha) is { } critica)
