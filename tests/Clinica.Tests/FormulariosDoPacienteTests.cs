@@ -112,6 +112,8 @@ public sealed class FormulariosDoPacienteTests : IDisposable
         camada.Markup.Should().NotContain("A definir", "o 'a definir' é a pergunta, nunca uma resposta");
         Botao(camada, "Vincular convênio e continuar").HasAttribute("disabled").Should().BeTrue("nada vem pré-selecionado");
 
+        // No Postgres o título chega antes da lista de convênios (leitura de verdade): espera a linha existir.
+        camada.WaitForAssertion(() => camada.FindAll("button.esc-conv-linha").Should().Contain(b => b.TextContent.Contains("Amil")), Prazo);
         camada.FindAll("button.esc-conv-linha").First(b => b.TextContent.Contains("Amil")).Click();
         camada.Find("input.campo").Change("CART-123");
         Botao(camada, "Vincular convênio e continuar").Click();

@@ -92,7 +92,7 @@ public sealed class IndicadoresService
             Cancelados: agendamentos.Count(a => a.Status == StatusAgendamento.Cancelado),
             Encaixes: ocupam.Count(a => a.Encaixe),
             PacientesDistintos: ocupam.Select(a => a.PacienteId).Distinct().Count(),
-            MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
+            MinutosOcupados: CasalNaAgenda.MinutosOcupados(ocupam), // o casal ocupa a agenda uma vez (dez/2026)
             MinutosDisponiveis: MinutosDisponiveis(agendamentos, jornada, profissionais))
         {
             PorPagador = PorPagador(agendamentos)
@@ -179,7 +179,7 @@ public sealed class IndicadoresService
                     Cancelados: g.Count(a => a.Status == StatusAgendamento.Cancelado),
                     Encaixes: ocupam.Count(a => a.Encaixe),
                     PacientesDistintos: ocupam.Select(a => a.PacienteId).Distinct().Count(),
-                    MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
+                    MinutosOcupados: CasalNaAgenda.MinutosOcupados(ocupam), // o casal ocupa a agenda uma vez (dez/2026)
                     DiasComAgenda: dias,
                     MinutosDisponiveis: ocupam.Select(a => DateOnly.FromDateTime(a.DataHora)).Distinct()
                         .Sum(d => JornadaDe(g.Key, d.DayOfWeek, jornada, porId)),
@@ -212,7 +212,7 @@ public sealed class IndicadoresService
                     Atendidos: g.Count(a => a.Status == StatusAgendamento.Realizado),
                     Faltas: g.Count(a => a.Status == StatusAgendamento.Faltou),
                     Cancelados: g.Count(a => a.Status == StatusAgendamento.Cancelado),
-                    MinutosOcupados: ocupam.Sum(a => a.DuracaoEfetiva),
+                    MinutosOcupados: CasalNaAgenda.MinutosOcupados(ocupam), // o casal ocupa a agenda uma vez (dez/2026)
                     MinutosDisponiveis: MinutosDisponiveis(g.ToList(), jornada, profissionais));
             })
             .ToList();

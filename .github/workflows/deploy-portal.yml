@@ -1,24 +1,28 @@
 name: Deploy do portal, da gestão e do site (VPS)
 
-# Decisão da direção (nov/2026): o merge na main PUBLICA o portal (API + telas do clinica-site) e a
-# gestão web na VPS, sem aprovação manual. Docs: docs/deploy-automatico.md.
+# Dez/2026 (proposta do Arquiteto, docs/ci-homologacao.md — passos 2 e 6). Três caminhos:
+#   · HOMOLOGAÇÃO (automática): o merge na main que mexe no portal roda as redes que o CI do PR não
+#     roda, ENSAIA a migration no banco de homologação (`clinica-deploy migrar-hml`), publica o portal
+#     em homologacao.clinicasemdormacae.com.br e roda o aceite HTTP com dados fictícios
+#     (`clinica-deploy portal-hml` → verificar-continuidade-hml.py). Passou: o pacote aceito vira o
+#     artefato `aprovado-hml` (portal + gestão + commit + migration). Também por Run workflow, alvo
+#     "homologacao".
+#   · PRODUÇÃO (portal + gestão): só por Run workflow com alvo "producao". Não compila nada: PROMOVE o
+#     último `aprovado-hml` da main (`clinica-deploy portal-promover`), e o atualizador da VPS recusa
+#     sem os relatórios de homologação do MESMO SHA-256 — o --pular-hml saiu do caminho automático.
+#     O job `aprovacao` usa o ambiente `producao` (o dono é o revisor) e recusa publicar entre 07h e
+#     18h, de segunda a sexta, salvo com o campo "urgencia" preenchido com o motivo.
+#   · O SITE PÚBLICO (branch `publicado` do clinica-site) continua sozinho, a cada 15 min, com o
+#     portão de conteúdo próprio do clinica-site.
 #
-# O que protege a clínica, já que ninguém aprova:
-#   · só publica da main;
-#   · antes de publicar, roda as redes que o CI do PR NÃO roda (API do portal, tablet, gestão web);
-#   · na VPS, o usuário de deploy só executa /usr/local/sbin/clinica-deploy, que confere o SHA-256,
-#     faz backup, troca o release, testa a saúde e VOLTA para o anterior se falhar;
-#   · um deploy por vez (concurrency), nunca cancelando um que já começou;
-#   · migration é dos apps da suíte (release do Velopack): o pacote do portal não migra o banco.
-#
-# O clinica-site não precisa avisar: a cada 15 min o job "pronto"
-# compara o commit da main do clinica-site e o último commit do Clinica que toca o portal com o par
-# já implantado (marcador no cache do Actions). Par novo → publica; par igual → para em segundos.
+# O que continua protegendo a produção: na VPS o usuário de deploy só executa
+# /usr/local/sbin/clinica-deploy, que confere o SHA-256, faz backup, troca o release, testa a saúde e
+# VOLTA para o anterior se falhar; um deploy por vez (concurrency `vps-deploy`); a migration do banco
+# de produção continua sendo dos apps da suíte (release), e agora já ensaiada na homologação.
 # Sem o secret VPS_DEPLOY (VPS ainda não preparada), nada é publicado e o resumo diz por quê.
 #
-# O SITE PÚBLICO (clinicasemdormacae.com.br) vem do branch `publicado` do clinica-site, que o CI de
-# lá só gera quando o portão de conteúdo passa. Tem marcador próprio: mudar o site não reinicia o
-# portal, e o site sai ANTES do portal, para uma falha do portal não segurar o site.
+# Desfazer: reverter o PR do passo 6 (volta o passo 2: produção por Run workflow com --pular-hml) e
+# reinstalar o clinica-deploy da versão revertida na VPS (docs/deploy-automatico.md).
 
 on:
   push:
@@ -35,13 +39,26 @@ on:
       - 'deploy/gestao/**'
       - 'tools/empacotar-continuidade-tablet.ps1'
       - 'tools/empacotar-gestao-web.sh'
+      - '.github/acoes/**'
       - '.github/workflows/deploy-portal.yml'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      alvo:
+        description: '"producao" (promove o último pacote aceito na homologação, pede a aprovação do dono), "homologacao" (publica a main na homologação) ou "site" (só o site público)'
+        type: choice
+        options: [producao, homologacao, site]
+        default: producao
+      urgencia:
+        description: 'Só para a produção entre 07h e 18h (seg–sex): o motivo da urgência'
+        type: string
+        default: ''
 
+# Uma fila por caminho: o merge (homologação) nunca cancela uma publicação de produção pendente, e
+# vice-versa. Dentro da mesma fila, um run por vez; o pendente mais novo substitui o anterior.
 concurrency:
-  group: deploy-producao
+  group: deploy-portal-${{ github.event_name == 'schedule' && 'site' || (github.event_name == 'push' || inputs.alvo == 'homologacao') && 'homologacao' || format('manual-{0}', inputs.alvo) }}
   cancel-in-progress: false
 
 permissions:
@@ -50,30 +67,27 @@ permissions:
 jobs:
   pronto:
     name: Há o que publicar?
-    if: github.ref == 'refs/heads/main'
+    # A main publica tudo; um branch (PR) só pode ir à HOMOLOGAÇÃO, por Run workflow com alvo "homologacao".
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.alvo == 'homologacao')
     runs-on: ubuntu-latest
     outputs:
       publicar: ${{ steps.decisao.outputs.publicar }}
+      publicar_hml: ${{ steps.decisao.outputs.publicar_hml }}
       publicar_site: ${{ steps.decisao.outputs.publicar_site }}
       publicado: ${{ steps.versoes.outputs.publicado }}
-      clinica: ${{ steps.versoes.outputs.clinica }}
       site: ${{ steps.versoes.outputs.site }}
       janela: ${{ steps.versoes.outputs.janela }}
     steps:
       - uses: actions/checkout@v5
         # Sem guardar a credencial do Actions no git: ela passaria na frente do SITE_TOKEN no
         # ls-remote abaixo (na conta pessoal o GITHUB_TOKEN não enxerga o clinica-site privado).
-        with: {fetch-depth: 0, persist-credentials: false}
-      - name: Versões da main
+        with: {persist-credentials: false}
+      - name: Versões do clinica-site
         id: versoes
         env:
           SITE_TOKEN: ${{ secrets.SITE_READ_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          # O último commit que muda o que vai para a VPS (os mesmos caminhos do gatilho de push).
-          clinica=$(git log -1 --format=%H -- src/Clinica.Assinaturas.Api src/Clinica.Gestao.Web src/Clinica.Ui.Blazor \
-            src/Clinica.Infrastructure src/Clinica.Application src/Clinica.Domain deploy/tablet deploy/ponte-crm deploy/gestao \
-            tools/empacotar-continuidade-tablet.ps1 tools/empacotar-gestao-web.sh)
           # O clinica-site é do MESMO dono do repositório (conta pessoal ou organização SemDorclinica).
           # Na conta pessoal ele é PRIVADO e se lê com o secret SITE_READ_TOKEN (só leitura); na
           # organização ele é público e, sem o secret, basta o token do próprio Actions.
@@ -85,24 +99,12 @@ jobs:
             # O site público: o último pacote que passou no portão do clinica-site.
             p=$(awk '$2=="refs/heads/publicado"{print $1}' <<< "$refs"); [[ "$p" =~ ^[a-f0-9]{40}$ ]] && publicado=$p
           fi
-          echo "clinica=$clinica" >> "$GITHUB_OUTPUT"; echo "site=$site" >> "$GITHUB_OUTPUT"; echo "publicado=$publicado" >> "$GITHUB_OUTPUT"
-          # Janela de 6 h: um par que falhou (ex.: migration ainda não aplicada pelo app) é tentado de
-          # novo na janela seguinte, sem um vermelho a cada 15 min.
-          echo "janela=$(date -u +%Y%m%d)-$(( $(date -u +%-H) / 6 ))" >> "$GITHUB_OUTPUT"
-          mkdir -p .implantado && echo "$clinica $site" > .implantado/par
-      - name: Já implantado?
-        id: marcador
-        uses: actions/cache/restore@v4
-        with:
-          path: .implantado
-          key: portal-implantado-${{ steps.versoes.outputs.clinica }}-${{ steps.versoes.outputs.site }}
-      - name: Falhou nesta janela?
-        id: falha
-        uses: actions/cache/restore@v4
-        with:
-          path: .implantado
-          key: portal-falhou-${{ steps.versoes.outputs.clinica }}-${{ steps.versoes.outputs.site }}-${{ steps.versoes.outputs.janela }}
-          lookup-only: true
+          {
+            echo "site=$site"; echo "publicado=$publicado"
+            # Janela de 6 h: um site que falhou é tentado de novo na janela seguinte, sem um vermelho a cada 15 min.
+            echo "janela=$(date -u +%Y%m%d)-$(( $(date -u +%-H) / 6 ))"
+          } >> "$GITHUB_OUTPUT"
+          mkdir -p .implantado && echo "$publicado" > .implantado/site
       - name: Site público já implantado?
         id: marcador_site
         uses: actions/cache/restore@v4
@@ -123,12 +125,13 @@ jobs:
           VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
           SITE: ${{ steps.versoes.outputs.site }}
           PUBLICADO: ${{ steps.versoes.outputs.publicado }}
-          IMPLANTADO: ${{ steps.marcador.outputs.cache-hit }}
-          FALHOU: ${{ steps.falha.outputs.cache-hit }}
           SITE_IMPLANTADO: ${{ steps.marcador_site.outputs.cache-hit }}
           SITE_FALHOU: ${{ steps.falha_site.outputs.cache-hit }}
+          ALVO: ${{ github.event_name == 'workflow_dispatch' && inputs.alvo || github.event_name == 'push' && 'homologacao' || 'site' }}
         run: |
-          if [ -z "$VPS_DEPLOY" ] || [ "$PUBLICADO" = "nenhum" ]; then
+          # O site público: sozinho no agendamento; no Run workflow, sempre (inclusive no alvo "producao",
+          # que também o leva quando há versão nova — publicar o mesmo commit de novo é inofensivo).
+          if [ -z "$VPS_DEPLOY" ] || [ "$PUBLICADO" = "nenhum" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "publicar_site=false" >> "$GITHUB_OUTPUT"
           elif [ "$SITE_IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
             echo "publicar_site=false" >> "$GITHUB_OUTPUT"
@@ -138,23 +141,109 @@ jobs:
           else
             echo "publicar_site=true" >> "$GITHUB_OUTPUT"
           fi
-          if [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
+          # HOMOLOGAÇÃO: o merge que mexe no portal (push) ou o Run workflow com alvo "homologacao" — este também
+          # num BRANCH (um PR ou uma junção de PRs para a bateria de uso): o pacote do branch vai à homologação,
+          # e o artefato dele nunca é promovido (o `candidato` e o release só leem aceites da main).
+          if [ "$ALVO" = "homologacao" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "### ⚠️ Homologação com o branch \`$GITHUB_REF_NAME\` (não é a main): a migration dele fica aplicada no banco de homologação." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$ALVO" != "homologacao" ]; then
+            echo "publicar_hml=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
+            echo "publicar_hml=false" >> "$GITHUB_OUTPUT"
+            echo "### Homologação não configurada: falta o secret VPS_DEPLOY ou o acesso ao clinica-site (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publicar_hml=true" >> "$GITHUB_OUTPUT"
+          fi
+          # PRODUÇÃO: SÓ no Run workflow com alvo "producao" (promove o que a homologação aceitou).
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$ALVO" != "producao" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "### Deploy não configurado: falta o secret VPS_DEPLOY ou o acesso ao clinica-site (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+          elif [ -z "$VPS_DEPLOY" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "Nada novo: este par de versões já está na VPS." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$FALHOU" = "true" ] && [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "Este par falhou há pouco; nova tentativa na próxima janela de 6 h (ou Run workflow)." >> "$GITHUB_STEP_SUMMARY"
+            echo "### Deploy não configurado: falta o secret VPS_DEPLOY (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "publicar=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # ============================================================
+  # O site público: sozinho, sem aprovação (tem portão próprio no clinica-site).
+  # ============================================================
+  site:
+    name: Publicar o site público
+    needs: pronto
+    if: needs.pronto.outputs.publicar_site == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Código do Clinica (main)
+        uses: actions/checkout@v5
+        with: {path: Clinica}
+      - name: Atualizador do site (main do clinica-site)
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/clinica-site
+          ref: ${{ needs.pronto.outputs.site }}
+          path: clinica-site
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
+      - name: Site público (branch publicado do clinica-site)
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/clinica-site
+          ref: ${{ needs.pronto.outputs.publicado }}
+          path: publicado
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
+      - name: Empacotar o site público
+        id: site
+        env:
+          COMMIT: ${{ needs.pronto.outputs.publicado }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/site-$COMMIT"; mkdir -p "$d"
+          git -C publicado archive -o "$d/publicado.tar" "$COMMIT"
+          cp clinica-site/infra/atualizar.py "$d/atualizar.py"
+          pacote="$RUNNER_TEMP/site-$COMMIT.tar.gz"
+          tar -czf "$pacote" -C "$RUNNER_TEMP" "site-$COMMIT/atualizar.py" "site-$COMMIT/publicado.tar"
+          echo "pacote=$pacote" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$pacote" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: ./Clinica/.github/acoes/acesso-vps
+        with:
+          vps-deploy: ${{ secrets.VPS_DEPLOY }}
+      - name: Publicar o site público
+        id: pub_site
+        run: |
+          set -euo pipefail
+          scp -q "${{ steps.site.outputs.pacote }}" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy site "$(basename "${{ steps.site.outputs.pacote }}")" "${{ steps.site.outputs.sha256 }}"
+      - name: Marcar o site público como implantado
+        if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
+        run: mkdir -p .site && echo "${{ needs.pronto.outputs.publicado }}" > .site/publicado
+      - if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .site
+          key: site-implantado-${{ needs.pronto.outputs.publicado }}
+      - name: Marcar a falha do site público nesta janela
+        if: failure() && steps.pub_site.outcome != 'success'
+        run: mkdir -p .site && echo falhou > .site/publicado
+      - if: failure() && steps.pub_site.outcome != 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .site
+          key: site-falhou-${{ needs.pronto.outputs.publicado }}-${{ needs.pronto.outputs.janela }}
+      - name: Resumo
+        if: always()
+        run: |
+          echo "- Site público: \`publicado\` em \`${{ needs.pronto.outputs.publicado }}\` · sha256 \`${{ steps.site.outputs.sha256 }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
+  # Homologação: depois do merge. Redes → ensaio da migration → portal → aceite → artefato.
+  # ============================================================
   conferir:
     name: Conferir antes de publicar
     needs: pronto
-    if: needs.pronto.outputs.publicar == 'true'
+    if: needs.pronto.outputs.publicar_hml == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -169,66 +258,38 @@ jobs:
       - name: Catálogo da gestão em dia (checagem 50)
         run: python3 tools/gerar-catalogo-gestao-web.py --conferir
 
-  publicar:
-    name: Publicar na VPS
+
+  hml:
+    name: Publicar na homologação (ensaio da migration + portal + aceite)
     needs: [pronto, conferir]
-    # O "conferir" só roda quando o portal muda; uma mudança só do site público publica sem ele.
-    if: >-
-      ${{ !cancelled() && needs.pronto.result == 'success'
-      && (needs.conferir.result == 'success' || needs.conferir.result == 'skipped')
-      && (needs.pronto.outputs.publicar == 'true' || needs.pronto.outputs.publicar_site == 'true') }}
+    if: needs.pronto.outputs.publicar_hml == 'true'
     runs-on: ubuntu-latest
-    env:
-      PORTAL: ${{ needs.pronto.outputs.publicar }}
-      SITE_PUBLICO: ${{ needs.pronto.outputs.publicar_site }}
+    environment: homologacao
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
     steps:
       - name: Código da API e da gestão (main)
         uses: actions/checkout@v5
         with: {path: Clinica}
-      - name: Telas do portal e atualizador do site (main do clinica-site)
+      - name: Telas do portal (main do clinica-site)
         uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/clinica-site
           ref: ${{ needs.pronto.outputs.site }}
           path: clinica-site
           token: ${{ secrets.SITE_READ_TOKEN || github.token }}
-      - name: Site público (branch publicado do clinica-site)
-        if: env.SITE_PUBLICO == 'true'
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ github.repository_owner }}/clinica-site
-          ref: ${{ needs.pronto.outputs.publicado }}
-          path: publicado
-          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
       - uses: actions/setup-dotnet@v5
-        if: env.PORTAL == 'true'
         with: {dotnet-version: '8.0.x'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v4
-        if: env.PORTAL == 'true'
         with: {node-version: '24'}
       - name: Dependências das telas (visualizador de PDF do portal)
-        if: env.PORTAL == 'true'
         working-directory: clinica-site
         run: npm ci
-      - name: Empacotar o site público
-        id: site
-        if: env.SITE_PUBLICO == 'true'
-        env:
-          COMMIT: ${{ needs.pronto.outputs.publicado }}
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/site-$COMMIT"; mkdir -p "$d"
-          git -C publicado archive -o "$d/publicado.tar" "$COMMIT"
-          cp clinica-site/infra/atualizar.py "$d/atualizar.py"
-          pacote="$RUNNER_TEMP/site-$COMMIT.tar.gz"
-          tar -czf "$pacote" -C "$RUNNER_TEMP" "site-$COMMIT/atualizar.py" "site-$COMMIT/publicado.tar"
-          echo "pacote=$pacote" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum "$pacote" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Empacotar o portal (sem migration)
         id: portal
-        if: env.PORTAL == 'true'
         shell: pwsh
         run: |
           $saida = & ./Clinica/tools/empacotar-continuidade-tablet.ps1 -Site ./clinica-site -SemMigracao
@@ -236,132 +297,214 @@ jobs:
           if (-not $pacote) { throw 'O empacotador não informou o pacote.' }
           "pacote=$pacote" >> $env:GITHUB_OUTPUT
           "sha256=$((Get-FileHash -LiteralPath $pacote -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-      - name: Empacotar a gestão web
+      - name: Empacotar a gestão web (vai para a produção junto com o portal aceito)
         id: gestao
-        if: env.PORTAL == 'true'
         run: ./Clinica/tools/empacotar-gestao-web.sh | tee /dev/stderr | grep -E '^(pacote|sha256)=' >> "$GITHUB_OUTPUT"
-      - name: Acesso à VPS pelo túnel da Cloudflare (sem porta 22 aberta)
-        env:
-          # Um secret só, gerado na VPS por deploy/vps/preparar-vps.sh: base64 de linhas CHAVE=valor.
-          VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
+      - name: Empacotar o ensaio da migration (PrepararHomologacao, linux-x64)
+        id: migrador
         run: |
           set -euo pipefail
-          declare -A v
-          while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
-          HOST="${v[HOST]}"; CF_ID="${v[CF_ID]}"; CF_SECRET="${v[CF_SECRET]}"
-          for x in HOST CF_ID CF_SECRET; do echo "::add-mask::${!x}"; done
-          CHAVE="$(printf '%s' "${v[CHAVE_B64]}" | base64 -d)"
-          HOSTS="$(printf '%s' "${v[HOSTS_B64]}" | base64 -d)"
-          curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2024.12.2/cloudflared-linux-amd64.deb
-          sudo dpkg -i /tmp/cloudflared.deb
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$CHAVE" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
-          cat > ~/.ssh/config <<CFG
-          Host vps
-            HostName $HOST
-            User clinica-deploy
-            IdentityFile ~/.ssh/deploy
-            IdentitiesOnly yes
-            StrictHostKeyChecking yes
-            UserKnownHostsFile ~/.ssh/known_hosts
-            ProxyCommand cloudflared access ssh --hostname %h --service-token-id $CF_ID --service-token-secret $CF_SECRET
-          CFG
-          chmod 600 ~/.ssh/config
-      - name: Testar o acesso à VPS (diagnóstico legível se falhar)
-        env:
-          VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
-        run: |
-          # Os segredos já estão mascarados (add-mask); o -v mostra em que etapa a conexão cai:
-          # Access (cloudflared), chave do servidor, autenticação ou o comando restrito.
-          if ! ssh -o ConnectTimeout=30 -o BatchMode=yes vps true 2> ssh.log; then
-            # O Access aceita o service token? 403 = token recusado (ID/segredo errados ou fora da
-            # política); qualquer outro código = o token passou e o problema é depois do Access.
-            declare -A v
-            while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
-            curl -s -o /dev/null -w "Access com o service token: HTTP %{http_code}\n" \
-              -H "CF-Access-Client-Id: ${v[CF_ID]}" -H "CF-Access-Client-Secret: ${v[CF_SECRET]}" "https://${v[HOST]}/"
-            timeout 15 cloudflared access ssh --hostname "${v[HOST]}" --service-token-id "${v[CF_ID]}" \
-              --service-token-secret "${v[CF_SECRET]}" --loglevel debug --logfile /tmp/cf.log < /dev/null > /dev/null 2>&1 || true
-            echo "--- cloudflared:"; tail -15 /tmp/cf.log 2>/dev/null || true
-            grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting|channel|client_input)' ssh.log | tail -25
-            ssh -v -o ConnectTimeout=30 -o BatchMode=yes vps true 2>&1 | grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting)' | tail -30
-            exit 1
-          fi
-          echo "acesso à VPS ok"
-      # Nov/2026: em 24/11 o disco da VPS encheu e o scp do pacote falhou ("write remote … Failure") — e,
-      # pior, o Postgres parou de gravar. Antes de copiar qualquer pacote, o espaço livre é conferido e o
-      # deploy PARA com a frase certa em vez de piorar o disco. A faxina de releases antigos roda no atualizador.
-      - name: Espaço livre na VPS
-        run: |
-          set -euo pipefail
-          livre=$(ssh -o ConnectTimeout=30 -o BatchMode=yes vps df --output=avail -BG / | tail -1 | tr -dc '0-9')
-          echo "Livre em / na VPS: ${livre}G"
-          if [ -z "$livre" ] || [ "$livre" -lt 5 ]; then
-            echo "::error title=Disco da VPS quase cheio::Só ${livre:-?}G livres em / (mínimo 5G). Nada foi copiado nem trocado. Libere espaço (releases antigos em /opt/clinica-tablet/releases, pacotes em /home/clinica-admin/tablet-stage) e rode de novo. Disco cheio também para o Postgres."
-            exit 1
-          fi
-      - name: Publicar o site público
-        id: pub_site
-        if: env.SITE_PUBLICO == 'true'
-        run: |
-          set -euo pipefail
-          scp -q "${{ steps.site.outputs.pacote }}" vps:stage/
-          ssh vps sudo /usr/local/sbin/clinica-deploy site "$(basename "${{ steps.site.outputs.pacote }}")" "${{ steps.site.outputs.sha256 }}"
-      - name: Marcar o site público como implantado
-        if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
-        run: mkdir -p .site && echo "${{ needs.pronto.outputs.publicado }}" > .site/publicado
-      - if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
-        uses: actions/cache/save@v4
+          nome="preparar-hml-${GITHUB_SHA:0:12}"; d="$RUNNER_TEMP/$nome"
+          dotnet publish Clinica/deploy/tablet/homologacao/PrepararHomologacao.csproj -c Release -r linux-x64 --self-contained true -o "$d" -nologo -v q
+          tar -czf "$RUNNER_TEMP/$nome.tar.gz" -C "$RUNNER_TEMP" "$nome"
+          # A migration mais nova deste commit: é o que o release (passo 8) confere antes de publicar.
+          migration=$(find Clinica/src/Clinica.Infrastructure/Migrations -maxdepth 1 -name '[0-9]*_*.cs' ! -name '*.Designer.cs' -printf '%f\n' | sed 's/\.cs$//' | sort | tail -1)
+          [[ "$migration" =~ ^[0-9]{14}_ ]] || { echo "migration mais nova não encontrada" >&2; exit 1; }
+          {
+            echo "pacote=$RUNNER_TEMP/$nome.tar.gz"
+            echo "sha256=$(sha256sum "$RUNNER_TEMP/$nome.tar.gz" | cut -d' ' -f1)"
+            echo "migration=$migration"
+          } >> "$GITHUB_OUTPUT"
+      - uses: ./Clinica/.github/acoes/acesso-vps
         with:
-          path: .site
-          key: site-implantado-${{ needs.pronto.outputs.publicado }}
-      - name: Publicar o portal (API + telas)
-        id: pub_portal
-        if: env.PORTAL == 'true' && !cancelled() && steps.portal.outcome == 'success' && steps.gestao.outcome == 'success'
+          vps-deploy: ${{ secrets.VPS_DEPLOY }}
+      - name: Ensaiar a migration no banco de homologação
+        id: migrar
+        run: |
+          set -euo pipefail
+          scp -q "${{ steps.migrador.outputs.pacote }}" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy migrar-hml "$(basename "${{ steps.migrador.outputs.pacote }}")" "${{ steps.migrador.outputs.sha256 }}" | tee "$RUNNER_TEMP/migrar.log"
+          linha=$(grep -E '^HOMOLOGACAO_MIGRADA;' "$RUNNER_TEMP/migrar.log" | tail -1)
+          [ -n "$linha" ] || { echo "o ensaio não informou o resultado" >&2; exit 1; }
+          echo "resultado=$linha" >> "$GITHUB_OUTPUT"
+      - name: Publicar o portal na homologação e rodar o aceite
         run: |
           set -euo pipefail
           scp -q "${{ steps.portal.outputs.pacote }}" vps:stage/
-          ssh vps sudo /usr/local/sbin/clinica-deploy portal "$(basename "${{ steps.portal.outputs.pacote }}")" "${{ steps.portal.outputs.sha256 }}"
-      - name: Publicar a gestão web
-        id: pub_gestao
-        if: env.PORTAL == 'true' && !cancelled() && steps.pub_portal.outcome == 'success'
+          ssh vps sudo /usr/local/sbin/clinica-deploy portal-hml "$(basename "${{ steps.portal.outputs.pacote }}")" "${{ steps.portal.outputs.sha256 }}"
+      # Passo 7 (dez/2026): a MESMA gestão que a produção vai receber roda antes na homologação, com o banco e
+      # as chaves dela. Sem o preparo do dono (deploy/vps/instalar-gestao-hml.sh cria /etc/clinica-gestao-hml e
+      # instala o clinica-deploy que conhece o alvo), pula com aviso: a homologação do portal segue igual.
+      - name: Publicar a gestão na homologação
+        id: gestao_hml
         run: |
           set -euo pipefail
+          if ! ssh vps test -d /etc/clinica-gestao-hml; then
+            echo "::notice title=Gestão de homologação não preparada::Rode deploy/vps/instalar-gestao-hml.sh na VPS (docs/homologacao.md, passo 7)."
+            echo "resultado=não preparada (pulou)" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           scp -q "${{ steps.gestao.outputs.pacote }}" vps:stage/
-          ssh vps sudo /usr/local/sbin/clinica-deploy gestao "$(basename "${{ steps.gestao.outputs.pacote }}")" "${{ steps.gestao.outputs.sha256 }}"
-      - name: Marcar este par como implantado
-        id: marca_portal
-        if: ${{ !cancelled() && steps.pub_gestao.outcome == 'success' }}
-        run: mkdir -p .implantado && echo "${{ needs.pronto.outputs.clinica }} ${{ needs.pronto.outputs.site }}" > .implantado/par
-      - if: ${{ !cancelled() && steps.marca_portal.outcome == 'success' }}
-        uses: actions/cache/save@v4
+          ssh vps sudo /usr/local/sbin/clinica-deploy gestao-hml "$(basename "${{ steps.gestao.outputs.pacote }}")" "${{ steps.gestao.outputs.sha256 }}"
+          echo "resultado=publicada em /gestao da homologação" >> "$GITHUB_OUTPUT"
+      - name: Registrar o pacote aceito
+        env:
+          PORTAL: ${{ steps.portal.outputs.pacote }}
+          PORTAL_SHA: ${{ steps.portal.outputs.sha256 }}
+          GESTAO: ${{ steps.gestao.outputs.pacote }}
+          GESTAO_SHA: ${{ steps.gestao.outputs.sha256 }}
+          MIGRATION: ${{ steps.migrador.outputs.migration }}
+          SITE: ${{ needs.pronto.outputs.site }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aprovado"
+          cp "$GESTAO" "$RUNNER_TEMP/aprovado/"
+          python3 - "$RUNNER_TEMP/aprovado/aprovado.json" <<'PY'
+          import json, os, pathlib, sys
+          e = os.environ
+          json.dump({'contrato': 1, 'commit': e['GITHUB_SHA'], 'site': e['SITE'], 'run_id': e['GITHUB_RUN_ID'],
+                     'portal': pathlib.Path(e['PORTAL']).name, 'portal_sha256': e['PORTAL_SHA'],
+                     'gestao': pathlib.Path(e['GESTAO']).name, 'gestao_sha256': e['GESTAO_SHA'],
+                     'migration': e['MIGRATION']}, open(sys.argv[1], 'w'), indent=1)
+          PY
+      - uses: actions/upload-artifact@v4
         with:
-          path: .implantado
-          key: portal-implantado-${{ needs.pronto.outputs.clinica }}-${{ needs.pronto.outputs.site }}
-      - name: Marcar a falha desta janela
-        if: failure() && env.PORTAL == 'true' && steps.marca_portal.outcome != 'success'
-        run: mkdir -p .implantado && echo falhou > .implantado/par
-      - if: failure() && env.PORTAL == 'true' && steps.marca_portal.outcome != 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: .implantado
-          key: portal-falhou-${{ needs.pronto.outputs.clinica }}-${{ needs.pronto.outputs.site }}-${{ needs.pronto.outputs.janela }}
-      - name: Marcar a falha do site público nesta janela
-        if: failure() && env.SITE_PUBLICO == 'true' && steps.pub_site.outcome != 'success'
-        run: mkdir -p .site && echo falhou > .site/publicado
-      - if: failure() && env.SITE_PUBLICO == 'true' && steps.pub_site.outcome != 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: .site
-          key: site-falhou-${{ needs.pronto.outputs.publicado }}-${{ needs.pronto.outputs.janela }}
+          name: aprovado-hml
+          path: ${{ runner.temp }}/aprovado/
+          retention-days: 30
+          if-no-files-found: error
       - name: Resumo
         if: always()
         run: |
           {
-            echo "### Deploy do portal, da gestão e do site"
-            [ "$SITE_PUBLICO" = "true" ] && echo "- Site público: \`publicado\` em \`${{ needs.pronto.outputs.publicado }}\` · sha256 \`${{ steps.site.outputs.sha256 }}\`"
+            echo "### Homologação"
+            echo "- Ensaio da migration: \`${{ steps.migrar.outputs.resultado }}\` (mais nova do commit: \`${{ steps.migrador.outputs.migration }}\`)"
             echo "- Portal: \`$(basename "${{ steps.portal.outputs.pacote }}")\` · sha256 \`${{ steps.portal.outputs.sha256 }}\`"
-            echo "- Gestão: \`$(basename "${{ steps.gestao.outputs.pacote }}")\` · sha256 \`${{ steps.gestao.outputs.sha256 }}\`"
+            echo "- Gestão (vai junto na promoção): \`$(basename "${{ steps.gestao.outputs.pacote }}")\` · na homologação: ${{ steps.gestao_hml.outputs.resultado || 'não rodou' }}"
+            echo "- Branch: \`$GITHUB_REF_NAME\` · commit \`$GITHUB_SHA\`"
+            echo "Verde = publicado na homologação E aceite HTTP aprovado. Para a produção (só aceites da main): Run workflow, alvo \"producao\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
+  # Produção: PROMOVE o último pacote aceito na homologação. Run workflow, aprovação do dono, 18h.
+  # ============================================================
+  candidato:
+    name: O que vai para a produção
+    needs: pronto
+    if: needs.pronto.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run_id: ${{ steps.achar.outputs.run_id }}
+    steps:
+      - name: Último aceite da homologação na main
+        id: achar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          achado=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=aprovado-hml&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last // empty | "\(.workflow_run.id) \(.workflow_run.head_sha)"')
+          if [ -z "$achado" ]; then
+            echo "::error title=Sem aceite da homologação::Nenhum pacote aceito na homologação nos últimos 30 dias. Rode este workflow com alvo \"homologacao\" e, verde, de novo com \"producao\"."
+            exit 1
+          fi
+          read -r run commit <<< "$achado"
+          if ! [[ "$run" =~ ^[0-9]+$ && "$commit" =~ ^[a-f0-9]{40}$ ]]; then echo "resposta inesperada da API" >&2; exit 1; fi
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Candidato à produção"
+            echo "- Aceito na homologação no run [$run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run), commit \`$commit\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "::warning title=A main andou depois do último aceite::Vai para a produção o commit ${commit:0:12}, não o ${GITHUB_SHA:0:12} da main. Para levar o mais novo, rode antes com alvo \"homologacao\"."
+            echo "- ⚠️ A main está em \`$GITHUB_SHA\`; o que vai é o commit aceito acima." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # A aprovação fica num job PRÓPRIO, antes do que publica: esperar o dono não segura a vez da VPS
+  # (concurrency `vps-deploy`), e o site público continua saindo enquanto a aprovação está pendente.
+  aprovacao:
+    name: Aprovação do dono e janela das 18h
+    needs: [pronto, candidato]
+    if: needs.pronto.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - name: Fora do horário da clínica, ou urgência com motivo
+        env:
+          URGENCIA: ${{ inputs.urgencia }}
+        run: |
+          set -euo pipefail
+          dia=$(TZ=America/Sao_Paulo date +%u); hora=$((10#$(TZ=America/Sao_Paulo date +%H)))
+          agora=$(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')
+          motivo=$(printf '%s' "$URGENCIA" | tr -d '\r\n' | cut -c1-240)
+          if [ "$dia" -le 5 ] && [ "$hora" -ge 7 ] && [ "$hora" -lt 18 ]; then
+            if [ -z "${motivo// /}" ]; then
+              echo "::error title=Horário da clínica::Agora é $agora (Brasília), entre 07h e 18h de segunda a sexta. Publique depois das 18h, ou rode de novo com o campo \"urgencia\" preenchido com o motivo."
+              exit 1
+            fi
+            echo "::warning title=Publicação no horário da clínica::Urgência: $motivo"
+            echo "### ⚠️ Publicação no horário da clínica ($agora) — urgência: $motivo" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Fora do horário da clínica ($agora, Brasília): pode publicar." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Aprovado por quem revisou o ambiente \`producao\`; disparado por @${GITHUB_ACTOR}." >> "$GITHUB_STEP_SUMMARY"
+
+  producao:
+    name: Publicar na produção (promover portal + gestão)
+    needs: [pronto, candidato, aprovacao]
+    if: needs.pronto.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Ação de acesso à VPS (main)
+        uses: actions/checkout@v5
+        with: {path: Clinica, sparse-checkout: .github/acoes}
+      - name: O pacote aceito na homologação
+        uses: actions/download-artifact@v4
+        with:
+          name: aprovado-hml
+          run-id: ${{ needs.candidato.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/aprovado
+      - name: Conferir o registro do aceite
+        id: aceito
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/aprovado" <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json, pathlib, re, sys
+          d = pathlib.Path(sys.argv[1]); a = json.loads((d / 'aprovado.json').read_text())
+          assert a['contrato'] == 1
+          assert re.fullmatch(r'tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12}\.tar\.gz', a['portal'])
+          assert re.fullmatch(r'gestao-web-[a-f0-9]{12}\.tar\.gz', a['gestao'])
+          for c in ('portal_sha256', 'gestao_sha256'): assert re.fullmatch('[a-f0-9]{64}', a[c])
+          g = d / a['gestao']
+          assert hashlib.sha256(g.read_bytes()).hexdigest() == a['gestao_sha256'], 'gestão diferente da aceita'
+          for c in ('portal', 'portal_sha256', 'gestao_sha256', 'commit', 'migration'): print(f'{c}={a[c]}')
+          print(f'gestao={g}')
+          PY
+      - uses: ./Clinica/.github/acoes/acesso-vps
+        with:
+          vps-deploy: ${{ secrets.VPS_DEPLOY }}
+      - name: Promover o portal (o MESMO pacote da homologação)
+        run: ssh vps sudo /usr/local/sbin/clinica-deploy portal-promover "${{ steps.aceito.outputs.portal }}" "${{ steps.aceito.outputs.portal_sha256 }}"
+      - name: Publicar a gestão web (a do commit aceito)
+        run: |
+          set -euo pipefail
+          scp -q "${{ steps.aceito.outputs.gestao }}" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy gestao "$(basename "${{ steps.aceito.outputs.gestao }}")" "${{ steps.aceito.outputs.gestao_sha256 }}"
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "### Produção (promoção do aceite da homologação)"
+            echo "- Commit: \`${{ steps.aceito.outputs.commit }}\` · migration mais nova: \`${{ steps.aceito.outputs.migration }}\`"
+            echo "- Portal: \`${{ steps.aceito.outputs.portal }}\` · sha256 \`${{ steps.aceito.outputs.portal_sha256 }}\`"
+            echo "- Gestão: \`$(basename "${{ steps.aceito.outputs.gestao }}")\` · sha256 \`${{ steps.aceito.outputs.gestao_sha256 }}\`"
             echo "Se a saúde falhou, o atualizador voltou para o release anterior — o passo aparece em vermelho."
           } >> "$GITHUB_STEP_SUMMARY"

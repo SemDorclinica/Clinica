@@ -16,4 +16,23 @@ public class EspecialidadeCadastro
 
     /// <summary>Disponível para novos lançamentos. Inativa some das listas; o histórico é preservado.</summary>
     public bool Ativo { get; set; } = true;
+
+    /// <summary>
+    /// Este tipo de atendimento pede a GUIA INTERNA (em qual guia é lançado — controle interno,
+    /// relatório e repasse). Dez/2026 (direção): deixou de ser código fixo e virou dado do
+    /// catálogo; Infertilidade e Suplementação para gestante já vêm marcadas pela migration.
+    /// </summary>
+    public bool PedeGuiaInterna { get; set; }
+
+    /// <summary>
+    /// A guia interna que já vem escolhida para PACIENTE MULHER (código do catálogo, ex.:
+    /// "Ginecologia"). Nulo = a tela pede "Escolha a guia". Homem sempre escolhe.
+    /// </summary>
+    public string? GuiaInternaPadrao { get; set; }
+
+    /// <summary>
+    /// Este tipo de atendimento pode ser marcado para o CASAL (uma entrada só, no titular).
+    /// A coluna chega agora; a tela só mostra a opção quando a fatia do casal entrar.
+    /// </summary>
+    public bool AceitaCasal { get; set; }
 }

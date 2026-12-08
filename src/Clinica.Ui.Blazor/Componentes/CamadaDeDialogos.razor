@@ -41,7 +41,7 @@
                 {
                     @if (d.Tipo != TipoDialogo.Aviso)
                     {
-                        <button type="button" class="botao" @onclick="() => Dialogos.Responder(d, false)">Cancelar</button>
+                        <button type="button" class="botao" @onclick="() => Dialogos.Responder(d, false)">@d.RotuloCancelar</button>
                     }
                     <button type="button" class="botao @(d.Perigoso ? "perigo" : "primario")" @ref="_confirmar"
                             @onclick="() => Dialogos.Responder(d, true)">@d.RotuloConfirmar</button>

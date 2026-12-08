@@ -1,0 +1,7 @@
+{
+  "name": "clinica-robo-explorador",
+  "private": true,
+  "type": "module",
+  "description": "Robô explorador noturno sobre a prévia com dados fictícios (tools/robo-explorador/explorador.mjs). A versão do Playwright é a mesma da imagem do workflow robo-explorador.yml.",
+  "dependencies": { "playwright": "1.65.1" }
+}

@@ -1,35 +1,76 @@
-# Deploy automático do portal, da gestão e do site público na VPS (nov/2026)
+# Deploy do portal, da gestão e do site público na VPS (nov/2026; homologação antes da produção desde dez/2026)
 
-> Decisão da direção: **o merge na `main` publica** o portal (a API em `Clinica` + as telas em
-> `clinica-site`) e a gestão web na VPS, sem aprovação manual.
+> **Dez/2026 (proposta do Arquiteto, passos 2 e 6):**
+> - O merge na `main` que mexe no portal publica na **homologação**, não na produção: ensaia a
+>   migration no banco de homologação, publica o portal e roda o **aceite HTTP** com dados fictícios.
+> - A **produção** sai só por **Run workflow** com o alvo `producao`, depois da **aprovação do dono**
+>   (ambiente `producao`) e **depois das 18h** (seg–sex), salvo urgência com motivo escrito. Ela não
+>   compila nada: **promove o último pacote aceito na homologação**. O `--pular-hml` saiu do caminho
+>   automático; a VPS recusa a produção sem os dois relatórios de homologação do mesmo SHA-256.
+> - O **site público** continua sozinho, a cada 15 min.
+>
+> Antes: nov/2026, o merge publicava o portal e a gestão direto na produção, com `--pular-hml`;
+> passo 2 (dez/2026), a produção por Run workflow, ainda com `--pular-hml`.
 
 ## Como funciona
 
-`.github/workflows/deploy-portal.yml` roda no merge na `main` do Clinica que mexe no portal ou na
-gestão, **a cada 15 min** (para pegar o merge do `clinica-site`) e à mão (Run workflow, que
-republica mesmo sem mudança).
+`.github/workflows/deploy-portal.yml` roda **no merge** que mexe no portal (homologação), **a cada
+15 min** (só o site público) e à mão (**Actions → "Deploy do portal, da gestão e do site (VPS)" → Run
+workflow**, na `main`):
 
-1. **Há o que publicar?** Compara a `main` do `clinica-site` e o último commit do Clinica que toca
-   o portal com o par já implantado. Par igual → para em segundos. Sem o secret `VPS_DEPLOY`, não
+- alvo `homologacao`: o mesmo que o merge faz (útil depois de recriar a homologação);
+- alvo `producao`: promove o último aceite da homologação (portal + gestão) e o site público, se houver versão nova;
+- alvo `site`: só o site público, mesmo sem versão nova;
+- `urgencia`: preencha **só** para a produção entre 07h e 18h, de segunda a sexta — o motivo vai para o
+  resumo do run. Vazio nesse horário, o job `aprovacao` para com "Horário da clínica".
+
+```mermaid
+flowchart LR
+  M[merge na main] --> C[conferir: redes]
+  C --> E[migrar-hml: ensaio da migration]
+  E --> H[portal-hml: publica + aceite HTTP]
+  H --> A[(artefato aprovado-hml)]
+  R[Run workflow: producao] --> K[candidato: último aceite]
+  A --> K
+  K --> D[aprovacao: dono + 18h]
+  D --> P[portal-promover + gestão]
+```
+
+1. **Há o que publicar?** Lê a `main` e o `publicado` do `clinica-site`. Sem o secret `VPS_DEPLOY`, não
    publica nada. O `clinica-site` lido é o do MESMO dono do repositório (`github.repository_owner`).
-2. **Conferir:** testes da API do portal, do tablet e da gestão web, o atualizador e o catálogo.
-3. **Publicar:** empacota (o portal sem migration), entra pelo túnel da Cloudflare (Access, sem
-   porta 22 aberta) e roda `sudo clinica-deploy portal|gestao`. Na VPS: confere o SHA-256, faz
-   backup, troca o release, testa a saúde e **volta sozinho ao anterior se falhar**.
+2. **Homologação** (merge ou alvo `homologacao`):
+   - **conferir:** testes da API do portal, do tablet e da gestão web, o atualizador e o catálogo;
+   - empacota o portal (sem migration), a gestão e o `PrepararHomologacao` (linux-x64);
+   - `clinica-deploy migrar-hml`: aplica as migrations do commit no banco de homologação (o nome do
+     banco vem do `portal.env` da homologação; a ferramenta recusa outro nome);
+   - `clinica-deploy portal-hml`: publica o pacote na homologação (`atualizar-posto.py hml`) e roda
+     `verificar-continuidade-hml.py` com a credencial `/etc/clinica-posto-hml/aceite-hml.json`. O
+     aceite antigo do mesmo pacote é apagado **antes**, então um aceite que falha não deixa aprovação velha;
+   - verde: o artefato **`aprovado-hml`** (30 dias) guarda o commit, o portal aceito (nome + SHA-256),
+     o pacote da gestão e a migration mais nova do commit.
+3. **Produção** (alvo `producao`):
+   - **candidato:** acha o último `aprovado-hml` da `main` e mostra o commit no resumo. Se a `main` andou
+     depois dele, avisa — para levar o mais novo, rode antes com alvo `homologacao`;
+   - **aprovação:** o job `aprovacao` usa o ambiente `producao` (o GitHub espera o dono aprovar) e
+     confere a janela das 18h. Fica num job próprio para a espera não segurar a VPS;
+   - **publicar:** `clinica-deploy portal-promover` usa o pacote que **já está** no stage da homologação
+     (nada é copiado do GitHub) e o `atualizar-posto.py producao` confere os relatórios de homologação
+     do mesmo SHA-256. A gestão é a do artefato, conferida pelo SHA-256. Na VPS: backup, troca do
+     release, teste de saúde e **volta sozinho ao anterior se falhar**.
+4. **Site público** (`clinicasemdormacae.com.br`, job `site`): o branch `publicado` do `clinica-site`, que o CI
+   de lá só gera quando o portão de conteúdo passa. Mudar só o site não reinicia o portal. Na VPS,
+   `clinica-deploy site` roda o `infra/atualizar.py` do `clinica-site`: confere cada arquivo pelo
+   manifesto, prepara `releases/<commit>`, troca o `current` e volta ao anterior se o Nginx não responder.
 
-4. **Site público** (`clinicasemdormacae.com.br`): o branch `publicado` do `clinica-site`, que o CI
-   de lá só gera quando o portão de conteúdo passa. Vai antes do portal, com marcador próprio, então
-   mudar só o site não reinicia o portal. Na VPS, `clinica-deploy site` roda o `infra/atualizar.py`
-   do `clinica-site`: confere cada arquivo pelo manifesto, prepara `releases/<commit>`, troca o
-   `current` e volta ao anterior se o Nginx não responder. O `site-atualizar.timer` do roteiro antigo
-   não é mais necessário.
+Um site público que falhou é tentado de novo na janela seguinte de 6 h (ou já, com Run workflow). A
+**migration da produção** continua saindo pelo release do app (o Gerente aplica ao abrir); o que mudou é
+que ela já rodou antes no banco de homologação. Se o portal precisar de tabela que ainda não existe, o
+atualizador recusa e nada muda. A gestão entra depois de `deploy/vps/instalar-gestao.sh` (uma vez, como
+root, com o portal novo no ar) e de uma rota `^/gestao` no túnel acima da do portal; até lá, o deploy a pula.
 
-Um par que falhou é tentado de novo na janela seguinte de 6 h (ou já, com Run workflow). A
-**migration** não é deste workflow: sai pelo release do app (o Gerente aplica ao abrir). Se o
-portal precisar de tabela que ainda não existe, o atualizador recusa e nada muda. A gestão entra
-depois de `deploy/vps/instalar-gestao.sh` (uma vez, como root, com o portal novo no ar) e de uma rota
-`^/gestao` no túnel acima da do portal; o deploy seguinte instala o primeiro release. Até lá, o
-deploy a pula.
+**Faxina do stage da homologação:** cada publicação de homologação mantém os **3 pacotes aceitos mais
+novos** (e os relatórios deles) em `/home/clinica-admin/tablet-stage`; a produção apaga o pacote que
+promoveu. Um aceite com mais de 3 merges de idade não pode mais ser promovido: rode `homologacao` de novo.
 
 ## Configurar uma vez (só a VPS)
 
@@ -76,11 +117,24 @@ em nada.
 ## Se der errado
 
 - **"Conferir" vermelho:** nada foi publicado. Corrija na `main`.
-- **"Publicar" vermelho:** o atualizador já voltou ao release anterior. O log do passo e
+- **"Ensaiar a migration" vermelho:** a migration falhou no banco de homologação — é o aviso que a
+  produção não recebia. Nada foi publicado. Corrija a migration na `main`.
+- **"Publicar o portal na homologação e rodar o aceite" vermelho:** se a saúde falhou, a homologação
+  voltou ao release anterior; se o aceite falhou, ela fica no pacote novo **sem aceite**, e a produção
+  continua promovendo o aceite anterior. O log do passo diz qual `assert` caiu.
+- **"Sem aceite da homologação" no job `candidato`:** nenhum aceite nos últimos 30 dias; rode com alvo
+  `homologacao` e, verde, com `producao`.
+- **"este pacote não está no stage da homologação":** a faxina já levou o pacote (mais de 3 merges
+  depois). Rode com alvo `homologacao` e promova o novo.
+- **"Publicar" vermelho na produção:** o atualizador já voltou ao release anterior. O log do passo e
   `/var/backups/clinica-tablet-continuidade-*` dizem o que houve.
-- **Voltar uma versão:** reverta o commit na `main` (o deploy publica o revert) ou, no console,
-  aponte `current` para o release anterior e reinicie o serviço.
-- **Desligar o deploy automático:** apague o secret `VPS_DEPLOY`.
+- **Voltar uma versão:** reverta o commit na `main`, espere a homologação ficar verde e rode o Run
+  workflow com alvo `producao`; ou, no console, aponte `current` para o release anterior e reinicie o serviço.
+- **Emergência sem homologação** (homologação fora do ar e produção quebrada): só no console, como root,
+  com o motivo escrito — `python3 atualizar-posto.py producao <pacote> <sha256> <anterior> --pular-hml "<motivo>"`.
+  O relatório registra a **dispensa**, nunca uma aprovação.
+- **Desligar todo deploy (inclusive o site público):** apague o secret `VPS_DEPLOY`.
+- **"Horário da clínica" no job `aprovacao`:** publique depois das 18h ou preencha `urgencia`.
 - **"A base contém credenciais protegidas; dispensa recusada sem exibir valores."** A publicação
   em produção sem homologação (`--pular-hml`) roda com a cifra de credenciais DESLIGADA e sem a
   chave, então recusa qualquer valor `enc:` em `Configuracoes` que o portal precisaria abrir. A
@@ -106,16 +160,18 @@ outra credencial cifrada, inclusive a mistura das duas.
 
 ## UX · DX · CX
 
-- 🧑‍💻 **UX:** a melhoria chega ao portal e ao site público até cerca de 15 min depois do merge. Uma atualização que
-  derrube a saúde volta sozinha. O risco que sobra é o defeito que **não** derruba a saúde, já que
-  ninguém aprova antes.
-- 🛠️ **DX:** acabou o roteiro de console a cada publicação. As peças são o workflow, o
-  `clinica-deploy` e o `atualizar-gestao.py`. O `clinica-site` não precisa avisar: o Clinica o lê com
-  um token só de leitura. A dispensa de homologação fica registrada no relatório como **dispensa**, nunca
-  como aprovação.
-- 🤝 **CX:** sem máquina nova. O job das 15 min para em segundos num runner Linux, então o custo é
-  baixo. O merge passa a ser a decisão de publicar. Dois secrets, e a chave da VPS só executa um
-  comando, chegando pelo túnel.
+- 🧑‍💻 **UX:** o portal e a gestão não reiniciam mais no meio do atendimento por causa de um merge. O
+  que chega à clínica já foi publicado e usado (com dados fictícios) na homologação, com o MESMO
+  pacote. A melhoria chega quando o dono aprova, depois das 18h. Uma atualização que derrube a saúde
+  volta sozinha.
+- 🛠️ **DX:** quem mergeia vê no mesmo dia, no run do merge, se a migration roda no Postgres e se o
+  portal passa no aceite. O `clinica-deploy` ganhou três alvos (`migrar-hml`, `portal-hml`,
+  `portal-promover`) e perdeu o `portal` com `--pular-hml`. A produção não compila: o que vai é o
+  artefato `aprovado-hml`, e o resumo do run diz qual commit.
+- 🤝 **CX:** a produção deixa de ser o primeiro lugar onde uma migration roda. Custo: o run do merge
+  passa a publicar na homologação (alguns minutos de runner Linux por merge que mexe no portal); a
+  promoção é mais curta que o deploy antigo, porque não compila. A homologação divide a VPS com a
+  produção, com teto de CPU e memória (`clinica-posto-hml`: 50%, 448 MB).
 
 ## Disco da VPS: faxina e conferência (nov/2026)
 

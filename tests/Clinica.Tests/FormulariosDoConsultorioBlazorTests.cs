@@ -98,6 +98,9 @@ public sealed class FormulariosDoConsultorioBlazorTests : IClassFixture<BancoDas
             .Add(x => x.AoConcluir, r => desfecho = r));
         Assentar(corte);
 
+        // As opções dependem do documento lido do banco: o Assentar (marcação parada por 60 ms) devolvia antes
+        // disso no Postgres, com o formulário ainda sem opção nenhuma (dez/2026). Espera-se pelas opções.
+        corte.WaitForAssertion(() => Assert.NotEmpty(corte.FindAll("label.con-envio-opcao")), Prazo);
         var opcoes = corte.FindAll("label.con-envio-opcao").Select(l => l.TextContent).ToList();
         // Sem e-mail (out/2026, decisão da cliente): só os dois caminhos do WhatsApp.
         Assert.Equal(2, opcoes.Count);

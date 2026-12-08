@@ -1,4 +1,13 @@
-"""Instalação isolada, como root, com pacote e SHA-256 conferidos antes de criar serviços."""
+"""Instalação isolada, como root, com pacote e SHA-256 conferidos antes de criar serviços.
+
+Uso (root): CLINICA_HML_SENHA=… python3 instalar.py pacote.tar.gz sha256 [clinica_posto_hml_AAAAMMDD]
+
+Dez/2026 (passo 5 da proposta de CI/homologação): o banco nasce com a SEMENTE FICTÍCIA
+(PrepararHomologacao semear) — nenhum usuário, profissional, CPF, conselho ou hash de senha da
+produção. Para RECRIAR a homologação, passe um banco novo (o de hoje com a data): o antigo fica
+intocado para voltar atrás, e o portal.env anterior é guardado com a data antes de ser reescrito.
+Nunca restaure backup da produção na homologação.
+"""
 import hashlib
 import json
 import os
@@ -14,9 +23,10 @@ import time
 
 BASE = pathlib.Path('/opt/clinica-posto-hml')
 CONF = pathlib.Path('/etc/clinica-posto-hml')
-DB = 'clinica_posto_hml_20260916'
 ROLE = 'clinica-posto-hml'
-assert os.geteuid() == 0 and len(sys.argv) == 3
+assert os.geteuid() == 0 and len(sys.argv) in (3, 4)
+DB = sys.argv[3] if len(sys.argv) == 4 else 'clinica_posto_hml_20260916'
+assert re.fullmatch(r'clinica_posto_hml_[0-9]{8}', DB), "O banco da homologação precisa se chamar clinica_posto_hml_AAAAMMDD"
 pacote = pathlib.Path(sys.argv[1]).resolve()
 assert pacote.is_relative_to('/home/clinica-admin/tablet-stage')
 assert re.fullmatch('[a-f0-9]{64}', sys.argv[2])
@@ -79,10 +89,14 @@ assert sql('postgres',f"SELECT count(*) FROM pg_roles WHERE rolname='{ROLE}' AND
 assert sql('postgres',f"SELECT count(*) FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname='{ROLE}');") == '0'
 if not sql('postgres',f"SELECT 1 FROM pg_database WHERE datname='{DB}';"):
     sql('postgres',f'CREATE DATABASE "{DB}" OWNER postgres;')
-marker = CONF/'base-preparada.json'
+CONF.mkdir(mode=0o700, exist_ok=True)
+marker = CONF/f'base-preparada-{DB}.json'
 if not marker.exists():
-    # Só contas clínicas e cadastro profissional; o preparador não consulta prontuários de origem.
-    result = run(['runuser','-u','postgres','--',str(release/'preparar/PrepararHomologacao'),origem,DB],env={**os.environ,'TZ':'America/Sao_Paulo'})
+    # Só a semente fictícia: o preparador não abre a produção (nem usuários, nem prontuários).
+    senha = os.environ.get('CLINICA_HML_SENHA', '')
+    assert len(senha) >= 8 and senha.strip() == senha, 'Informe CLINICA_HML_SENHA (a senha dos usuários de teste, 8+ caracteres)'
+    result = run(['runuser','-u','postgres','--',str(release/'preparar/PrepararHomologacao'),'semear',DB],
+                 env={'PATH':os.environ.get('PATH','/usr/bin:/bin'),'TZ':'America/Sao_Paulo','CLINICA_HML_SENHA':senha})
     write_private(marker,json.dumps({'banco':DB,'backend':manifest['backend'],'resultado':result}))
 
 # Lista de operações necessária aos fluxos do posto e da coleta; sem DDL ou DELETE do prontuário.
@@ -112,6 +126,34 @@ if sql(DB, 'SELECT to_regclass(\'"CodigosRecuperacaoPortal"\') IS NOT NULL') == 
     commands.append(f'GRANT USAGE, SELECT ON SEQUENCE "CodigosRecuperacaoPortal_Id_seq" TO "{ROLE}";')
 if sql(DB, 'SELECT to_regclass(\'"CertificadosA1"\') IS NOT NULL') == 't':
     commands.append(f'GRANT SELECT, INSERT, UPDATE, DELETE ON "CertificadosA1" TO "{ROLE}";')
+# Paridade com o que o atualizar-posto.py concede ao longo das publicações (dez/2026). Várias dessas
+# concessões só rodam quando a migration DELAS está pendente; num banco novo, migrado de uma vez pela
+# semente, nenhuma roda, e a conferência abaixo parava em "permission denied for table Acompanhamentos".
+# A lista é a diferença medida entre a homologação antiga (clinica_posto_hml_20260916, mantida pelo
+# atualizador) e a recém-criada. Tabela ausente é pulada; a sequência vem do próprio banco.
+paridade = {'Acompanhamentos':'SELECT, INSERT','ContatosAcompanhamento':'SELECT, INSERT','MotivosAcompanhamento':'SELECT',
+            'Anamneses':'INSERT, UPDATE','VersoesAnamnese':'SELECT, INSERT','AnexosPaciente':'INSERT','ArquivosAnexoPaciente':'INSERT',
+            'MedidasClinicas':'INSERT, UPDATE','ResultadosExame':'INSERT','EvolucoesEnfermagem':'INSERT','ProblemasPaciente':'UPDATE',
+            'ItensDocumento':'UPDATE','ModelosDocumento':'INSERT, UPDATE','ItensModelo':'INSERT, UPDATE, DELETE',
+            'ModelosEvolucao':'INSERT, UPDATE','ModelosEvolucaoEnfermagem':'SELECT, INSERT, UPDATE',
+            'EdicoesEnfermagemTablet':'SELECT, INSERT, UPDATE, DELETE','OperacoesAssinaturaTablet':'SELECT, INSERT, UPDATE',
+            'SolicitacoesEnfermagem':'SELECT, INSERT, UPDATE','EventosSolicitacaoEnfermagem':'SELECT, INSERT',
+            'ConferenciaConsumoProcedimento':'SELECT, INSERT, UPDATE','ItensEstoque':'SELECT','MovimentosEstoque':'SELECT, INSERT',
+            # E as concessões que o atualizador faz a cada publicação (nem a homologação antiga tinha todas):
+            'Lancamentos':'SELECT, INSERT','RascunhosEvolucao':'SELECT, UPDATE','EnviosPacienteCrm':'SELECT, INSERT',
+            'PedidosDocumentoWhatsApp':'SELECT, UPDATE','ReservasDeHorario':'SELECT'}
+for tabela, privilegios in paridade.items():
+    if sql(DB, f'SELECT to_regclass(\'"{tabela}"\') IS NOT NULL') != 't':
+        continue
+    commands.append(f'GRANT {privilegios} ON "{tabela}" TO "{ROLE}";')
+    if 'INSERT' in privilegios:
+        sequence = sql(DB, f"SELECT COALESCE(pg_get_serial_sequence('\"{tabela}\"',attname),'') FROM pg_attribute "
+                           f"WHERE attrelid='\"{tabela}\"'::regclass AND attname='Id' AND NOT attisdropped")
+        if sequence:
+            commands.append(f'GRANT USAGE, SELECT ON SEQUENCE {sequence} TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("FaseAtendimento","AgendamentoId") ON "EvolucoesEnfermagem" TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("Endereco") ON "Pacientes" TO "{ROLE}";')
+commands.append(f'GRANT UPDATE ("SenhaHash","SenhaSalt","DeveTrocarSenha") ON "Usuarios" TO "{ROLE}";')
 sql(DB,'\n'.join(commands))
 for table in inserir:
     sequence = sql(DB,f"SELECT pg_get_serial_sequence('\"{table}\"','Id');") if table not in ('EtapasFechamentoSessao','ViasAssinadasPaciente') else ''
@@ -119,9 +161,12 @@ for table in inserir:
         sql(DB,f'GRANT USAGE, SELECT ON SEQUENCE {sequence} TO "{ROLE}";')
 # Falhar se o papel dedicado possuir qualquer leitura/escrita em tabela da produção.
 assert sql(origem,f"SELECT count(*) FROM pg_tables WHERE schemaname='public' AND (has_table_privilege('{ROLE}',quote_ident(schemaname)||'.'||quote_ident(tablename),'SELECT,INSERT,UPDATE,DELETE'));") == '0'
-if not (CONF/'base-verificada.json').exists():
+if not (CONF/f'base-verificada-{DB}.json').exists():
     result = run(['runuser','-u',ROLE,'--',str(release/'preparar/PrepararHomologacao'),'verificar',DB],env={**os.environ,'TZ':'America/Sao_Paulo'})
-    write_private(CONF/'base-verificada.json',json.dumps({'backend':manifest['backend'],'resultado':result}))
+    write_private(CONF/f'base-verificada-{DB}.json',json.dumps({'backend':manifest['backend'],'resultado':result}))
+# Banco novo (homologação recriada): o portal.env do banco anterior é guardado com a data, não apagado.
+if (CONF/'portal.env').exists() and f'Database={DB};' not in (CONF/'portal.env').read_text():
+    (CONF/'portal.env').rename(CONF/f'portal.env.{time.strftime("%Y%m%d%H%M%S")}')
 if not (CONF/'portal.env').exists():
     write_private(CONF/'portal.env',f'''ASPNETCORE_ENVIRONMENT=Production
 TZ=America/Sao_Paulo
@@ -139,13 +184,25 @@ ConnectionStrings__Clinica="Host=/var/run/postgresql;Port=45432;Database={DB};Us
 ''')
 current=BASE/'current'
 if current.is_symlink():
-    assert current.resolve()==release
+    # Homologação já instalada (recriar o banco). O banco novo foi migrado pela semente DESTE pacote e o
+    # portal.env novo segue o contrato dele (sem Portal__CodigoTablet): o release antigo não sobe com os
+    # dois (dez/2026, o serviço ficou em laço de reinício). Troca para este pacote e guarda qual era.
+    anterior = current.resolve()
+    assert anterior.parent==releases
+    if anterior != release:
+        (CONF/f'release-anterior-{time.strftime("%Y%m%d%H%M%S")}.txt').write_text(str(anterior)+'\n')
+        novo = BASE/'current.novo'
+        if novo.is_symlink(): novo.unlink()
+        novo.symlink_to(release, target_is_directory=True)
+        os.replace(novo, current)
 else:
     current.symlink_to(release, target_is_directory=True)
 for unit in ('clinica-posto-hml.service',):
     pathlib.Path('/etc/systemd/system',unit).write_bytes((release/'configuracao/homologacao'/unit).read_bytes())
 run(['systemctl','daemon-reload'])
-run(['systemctl','enable','--now','clinica-posto-hml.service'])
+run(['systemctl','enable','clinica-posto-hml.service'])
+# restart, e não --now: na recriação o serviço já está no ar com o portal.env do banco anterior.
+run(['systemctl','restart','clinica-posto-hml.service'])
 for _ in range(30):
     health=subprocess.run(['curl','--silent','--fail','--unix-socket','/run/clinica-posto-hml/portal.sock','--header','X-Forwarded-Proto: https','http://localhost/health'],capture_output=True,text=True)
     if health.returncode==0:break

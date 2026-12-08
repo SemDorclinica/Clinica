@@ -53,6 +53,9 @@ public static class FilaTiss
     public static IReadOnlyList<IReadOnlyList<int>> DividirEmLotes(IReadOnlyList<int> codigoIds)
         => codigoIds.Chunk(TransacaoTissLimites.GuiasPorLote).Select(l => (IReadOnlyList<int>)l).ToList();
 
+    /// <summary>O modelo da guia por extenso, para as frases da conferência do lote.</summary>
+    public static string NomeDoModelo(ModeloDaGuiaTiss modelo) => modelo == ModeloDaGuiaTiss.SpSadt ? "SP/SADT" : "guia de consulta";
+
     /// <summary>
     /// A glosa que a Amil devolve ao lote fora da janela de envio (homologação, nov/2026: "COBRANÇA FORA
     /// DO PRAZO ESTIPULADO NO CONTRATO - ENVIO DO FATURAMENTO SÓ PODE SER REALIZADO NOS DIAS 01; 02; 03;
@@ -121,6 +124,36 @@ public static class FilaTiss
 
     public const string FraseEnvioInterrompido =
         "O envio foi interrompido depois de começar e não se sabe se a operadora recebeu. " + MarcaDeDuvida;
+
+    /// <summary>
+    /// As novas consultas do protocolo que a operadora ainda não processou (D6): 1 h, 6 h e 24 h depois do envio,
+    /// e então uma por dia, até <see cref="DiasUteisParaProcessarOProtocolo"/> dias úteis do envio.
+    /// </summary>
+    public static readonly IReadOnlyList<TimeSpan> ConsultasDoProtocoloRecemEnviado = [TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24)];
+
+    public const int DiasUteisParaProcessarOProtocolo = 5;
+
+    /// <summary>
+    /// Quando consultar de novo o protocolo de um envio feito em <paramref name="envio"/> que a operadora ainda
+    /// não localizou. Nulo = passaram os <see cref="DiasUteisParaProcessarOProtocolo"/> dias úteis: é hora de
+    /// conferir no portal.
+    /// </summary>
+    public static DateTime? ProximaConsultaDoProtocolo(DateTime envio, DateTime agora)
+    {
+        var limite = PrazosTiss.SomarDiasUteis(envio, DiasUteisParaProcessarOProtocolo);
+        foreach (var depois in ConsultasDoProtocoloRecemEnviado)
+            if (envio + depois > agora) return envio + depois <= limite ? envio + depois : null;
+        var dias = Math.Max(2, (int)Math.Floor((agora - envio).TotalDays) + 1);
+        var proxima = envio.AddDays(dias);
+        return proxima <= limite ? proxima : null;
+    }
+
+    public static string FraseAindaNaoProcessado(string? protocolo, DateTime quando, string motivo)
+        => $"A operadora ainda não processou o protocolo {protocolo ?? "do envio"} ({motivo.TrimEnd('.')}). "
+           + $"Nova consulta em {quando:dd/MM 'às' HH:mm}; o lote não é reenviado.";
+
+    public const string FraseProtocoloNaoLocalizadoNoPrazo =
+        "Passaram 5 dias úteis do envio e a operadora ainda não localiza o protocolo: confira no portal. O lote NÃO é reenviado sozinho.";
 
     public const string FraseSemNovaTentativa =
         "A mensagem chegou a sair para a operadora; ela não é reenviada sozinha. " + MarcaDeDuvida;
@@ -281,11 +314,14 @@ public sealed class FilaTissService
         string convenioCodigo, IReadOnlyList<int> codigoIds, CancellationToken ct = default,
         IReadOnlyCollection<int>? conferidasNoPortal = null)
     {
-        if (codigoIds is null || codigoIds.Count <= TransacaoTissLimites.GuiasPorLote)
+        if (codigoIds is null || codigoIds.Count == 0)
             return await ConferirEnvioAsync(convenioCodigo, codigoIds!, ct, conferidasNoPortal);
+        var lotes = await LotesPorModeloAsync(codigoIds, ct);
+        if (lotes.Count == 1)
+            return await ConferirEnvioAsync(convenioCodigo, lotes[0], ct, conferidasNoPortal);
         var partes = new List<ConferenciaDeEnvioTiss>();
         // SEQUENCIAL: é o mesmo repositório (o mesmo DbContext).
-        foreach (var lote in FilaTiss.DividirEmLotes(codigoIds))
+        foreach (var lote in lotes)
             partes.Add(await ConferirEnvioAsync(convenioCodigo, lote, ct, conferidasNoPortal));
         var porGuia = partes.SelectMany(p => p.PorGuia).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.First().Value);
         foreach (var repetida in codigoIds.GroupBy(id => id).Where(g => g.Count() > 1))
@@ -314,7 +350,7 @@ public sealed class FilaTissService
         if (!conferencia.PodeEnviar)
             throw new EnvioTissRecusadoException(conferencia);
         var pedidos = new List<TransacaoTiss>();
-        foreach (var lote in FilaTiss.DividirEmLotes(codigoIds))
+        foreach (var lote in await LotesPorModeloAsync(codigoIds, ct))
             pedidos.Add(await EnfileirarEnvioAsync(convenioCodigo, lote, operador, ct, conferidasNoPortal));
         return pedidos;
     }
@@ -351,7 +387,7 @@ public sealed class FilaTissService
         var unica = lote.Guias.Count == 1 ? lote.Guias[0] : null;
         // A JANELA de envio da operadora (catálogo): fora dela, o lote entra AGENDADO para a próxima
         // abertura, e o conector só o pega então (ProximaTentativaEm). Pode ser cancelado até lá.
-        var operadora = OperadorasTiss.Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(convenioCodigo.Trim()));
+        var operadora = OperadorasTiss.DoConvenio(convenioCodigo);
         DateTime? agendadoPara = operadora?.JanelaDeEnvio is { } janela && !PrazosTiss.DentroDaJanela(janela, _agora())
             ? PrazosTiss.ProximaAbertura(janela, _agora()) : null;
         return await EnfileirarAsync(new TransacaoTiss
@@ -708,6 +744,30 @@ public sealed class FilaTissService
         return true;
     }
 
+    /// <summary>
+    /// A consulta do protocolo de um ENVIO que a operadora ainda não processou (D6) volta à fila AGENDADA, sem
+    /// gastar tentativa (<see cref="FilaTiss.ProximaConsultaDoProtocolo"/>). Só a consulta: o lote não é tocado.
+    /// Falso = não é consulta de um envio, ou passaram os dias úteis (quem chama falha com a frase do portal).
+    /// </summary>
+    public async Task<bool> ReagendarConsultaDoProtocoloAsync(int id, string motivo, CancellationToken ct = default)
+    {
+        var t = await EmEnvioAsync(id, ct);
+        if (t.Tipo != TipoTransacaoTiss.StatusProtocolo || t.TransacaoDeEnvioId is not { } envioId) return false;
+        var envio = await _repo.ObterTransacaoTissAsync(envioId, ct);
+        var desde = envio?.ProcessadaEm ?? envio?.PedidoEm ?? t.PedidoEm;
+        if (FilaTiss.ProximaConsultaDoProtocolo(desde, _agora()) is not { } quando) return false;
+        t.Estado = EstadoTransacaoTiss.Pendente;
+        t.Consumidor = null;
+        t.ReservadaEm = null;
+        t.EnvioIniciadoEm = null;
+        t.Tentativas = Math.Max(0, t.Tentativas - 1);
+        t.ProximaTentativaEm = quando;
+        t.Resultado = Cortar(FilaTiss.FraseAindaNaoProcessado(t.Protocolo, quando, motivo), TransacaoTissLimites.Resultado);
+        t.Versao++;
+        await _repo.SalvarAsync(ct);
+        return true;
+    }
+
     /// <summary>As idas reais à operadora das elegibilidades do convênio hoje (o que o teto conta).</summary>
     public Task<int> IdasDeElegibilidadeHojeAsync(string convenioCodigo, CancellationToken ct = default)
     {
@@ -814,6 +874,23 @@ public sealed class FilaTissService
 
     // ==================== peças ====================
 
+    /// <summary>
+    /// Os lotes de um envio: primeiro por MODELO de guia (D2 — guiasTISS leva um tipo só; a SulAmérica tem
+    /// consulta e SP/SADT), depois de até 100 (<see cref="FilaTiss.DividirEmLotes"/>), na ordem pedida.
+    /// A guia sem conferência fica no lote do primeiro modelo, e a conferência dele a recusa com a frase.
+    /// Repetidas continuam juntas no mesmo lote, para a conferência as acusar.
+    /// </summary>
+    private async Task<IReadOnlyList<IReadOnlyList<int>>> LotesPorModeloAsync(IReadOnlyList<int> codigoIds, CancellationToken ct)
+    {
+        var modelos = (await _repo.CodigosParaEnvioTissAsync(codigoIds.Distinct().ToList(), ct))
+            .Where(c => c.GuiaAns is not null).ToDictionary(c => c.Id, c => GuiaAnsNaBaixa.ModeloDe(c.GuiaAns!));
+        var primeiro = codigoIds.Select(id => modelos.TryGetValue(id, out var m) ? m : (ModeloDaGuiaTiss?)null).FirstOrDefault(m => m is not null);
+        return codigoIds
+            .GroupBy(id => modelos.TryGetValue(id, out var m) ? m : primeiro)
+            .SelectMany(g => FilaTiss.DividirEmLotes(g.ToList()))
+            .ToList();
+    }
+
     private sealed record GuiaDoLote(CodigoFaturamento Codigo, string NumeroGuiaPrestador, bool LiberadaPorConferenciaNoPortal = false);
 
     /// <summary>
@@ -843,10 +920,12 @@ public sealed class FilaTissService
         var anteriores = (await _repo.ItensDeEnvioTissDasGuiasAsync(distintas, ct))
             .Where(i => i.CodigoId is not null).ToLookup(i => i.CodigoId!.Value);
 
-        // "Um só tipo de guia por lote" (regra do padrão) está garantido pela conferência: o lote é de
-        // UM convênio, e toda guia conferida sai no modelo da operadora dele (TissExportService.GuiaConferida):
-        // guia de consulta na Petrobras (inclusive o BSV), SP/SADT na Amil.
-        var operadora = OperadorasTiss.Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(convenio));
+        // "Um só tipo de guia por lote" (regra do padrão: guiasTISS é uma escolha). Na Petrobras e na Amil
+        // toda guia do convênio sai no mesmo modelo; na SulAmérica (dez/2026, D2) a consulta vai na guia de
+        // consulta e a acupuntura na SP/SADT — o pedido em lotes (EnfileirarEnvioEmLotesAsync) já os separa, e
+        // aqui a guia de outro modelo é recusada com a frase, para nenhum lote sair misturado.
+        ModeloDaGuiaTiss? modeloDoLote = null;
+        var operadora = OperadorasTiss.DoConvenio(convenio);
         var avisos = new List<string>();
         var avisosPorGuia = new Dictionary<int, string>();
         var graves = new HashSet<int>();
@@ -886,6 +965,13 @@ public sealed class FilaTissService
                 recusas[id] = recusa;
                 continue;
             }
+            var modeloDaGuia = GuiaAnsNaBaixa.ModeloDe(codigo.GuiaAns!);
+            if ((modeloDoLote ??= modeloDaGuia) != modeloDaGuia)
+            {
+                recusas[id] = $"Um lote leva um tipo de guia só (regra do padrão): esta é {FilaTiss.NomeDoModelo(modeloDaGuia)} "
+                              + $"e o lote é de {FilaTiss.NomeDoModelo(modeloDoLote.Value)}. Envie-a noutro lote.";
+                continue;
+            }
             // O número muda a cada envio da mesma guia (C12, C12R2, C12R3…): a operadora nunca vê
             // o mesmo número duas vezes, e a resposta acha a guia de volta por ele.
             guias.Add(new GuiaDoLote(codigo, NumeroDoPrestador(id, anteriores[id].Count() + 1), declarada));
@@ -896,6 +982,8 @@ public sealed class FilaTissService
                 string? daOperadora = null;
                 if (PrazosTiss.BloqueadaPeloPrazo(operadora, ans.DataAtendimento, hoje))
                     daOperadora = PrazosTiss.FraseBloqueadaPeloPrazo(operadora, ans.DataAtendimento);
+                else if (GuiaAnsNaBaixa.FaltaConfirmacao(operadora, ans) is { } semToken)
+                    daOperadora = semToken;
                 else if (operadora.RecusaDuplicidade)
                 {
                     var cobranca = (ans.NumeroCarteira.Trim(), ans.CodigoProcedimento.Trim(), ans.DataAtendimento);

@@ -65,6 +65,40 @@ public sealed record JanelaDeEnvioTiss(int PrimeiroDiaUtil, int UltimoDiaUtil, T
 /// </summary>
 public sealed record DiasDeEnvioNoMesTiss(int PrimeiroDia, int UltimoDia);
 
+/// <summary>
+/// A CONFIRMAÇÃO do atendimento pelo beneficiário (dez/2026, D5): o token que o paciente recebe da
+/// operadora e que a guia leva em <c>codValidacao</c>. Era regra fixa da guia SP/SADT da Amil; virou
+/// dado do catálogo, por operadora, e vale nos DOIS modelos de guia.
+/// </summary>
+/// <param name="Exigido">A operadora pede a confirmação: sem ela a guia não entra no lote.</param>
+/// <param name="Digitos">Quantos dígitos o token tem (nulo = a operadora não disse: só o limite do padrão, 10 caracteres).</param>
+/// <param name="AceitaAusencia">
+/// A operadora aceita a guia SEM token, com o motivo do padrão em <c>ausenciaCodValidacao</c> (e os anexos no
+/// portal). Falso = sem token, a guia não sai — o sistema não inventa o motivo.
+/// </param>
+/// <param name="OndeOPacienteVe">Onde o paciente vê o token, para a frase da tela ("no app Amil Clientes").</param>
+/// <param name="GlosaSemConfirmacao">A glosa que a operadora dá à guia sem confirmação, quando se sabe.</param>
+public sealed record TokenDoBeneficiarioTiss(bool Exigido, int? Digitos, bool AceitaAusencia, string OndeOPacienteVe,
+    string? GlosaSemConfirmacao = null)
+{
+    /// <summary>A operadora não pede token: a guia não leva <c>codValidacao</c> nem é recusada por isso.</summary>
+    public static readonly TokenDoBeneficiarioTiss NaoPede = new(false, null, false, string.Empty);
+
+    /// <summary>
+    /// Amil (nov/2026): o token de 6 dígitos do app Amil Clientes; sem ele, o motivo e os anexos no portal
+    /// (3096: bloqueio sem confirmação; 991: sem anexos). É também a regra da guia SP/SADT gravada sem
+    /// regra do catálogo (as conferidas antes de dez/2026), para nada mudar nelas.
+    /// </summary>
+    public static readonly TokenDoBeneficiarioTiss Amil = new(true, 6, true, "no app Amil Clientes", "3096");
+
+    /// <summary>
+    /// SulAmérica (dez/2026): a secretaria confirmou ao dono que a baixa no portal é feita com o token do
+    /// paciente. Dígitos, canal e validade ainda não se sabem; sem token a guia NÃO sai (o motivo de
+    /// ausência que ela aceita, se aceitar, está em aberto — não é inventado).
+    /// </summary>
+    public static readonly TokenDoBeneficiarioTiss SulAmerica = new(true, null, false, "enviado pela SulAmérica");
+}
+
 /// <summary>Uma operadora com web service TISS que o sistema conhece sem ninguém digitar nada.</summary>
 /// <param name="Familia">A família do convênio no catálogo (o convênio cadastrado aponta para ela).</param>
 /// <param name="Nome">Como a operadora aparece nas frases.</param>
@@ -92,6 +126,23 @@ public sealed record DiasDeEnvioNoMesTiss(int PrimeiroDia, int UltimoDia);
 /// O ponto ÚNICO de homologação da operadora (nulo = ela não tem): com o convênio em homologação
 /// (<c>comando.sh ambiente</c>), TODOS os serviços vão para ele.
 /// </param>
+/// <param name="EnderecosHomologacao">
+/// A homologação com UM endereço POR SERVIÇO (SulAmérica: os mesmos nomes da produção noutro host).
+/// Vence o <paramref name="EnderecoHomologacao"/>; o serviço que não está aqui não tem homologação.
+/// </param>
+/// <param name="RegistrosAnsQueIdentificam">
+/// A operadora que a clínica cadastrou como convênio PERSONALIZADO (SulAmérica, dez/2026): não há
+/// família própria no enum — e não haverá, porque valor novo em <see cref="Convenio"/> derruba o app
+/// antigo que lê a ficha. Ela é reconhecida pelo REGISTRO ANS do cadastro do convênio, que é o dado
+/// público da operadora. Nulo = a operadora é reconhecida pela família (Petrobras, Amil).
+/// </param>
+/// <param name="NamespaceDasMensagens">
+/// O namespace em que a operadora recebe e devolve as mensagens (nulo = o do padrão,
+/// <c>http://www.ans.gov.br/padroes/tiss/schemas</c>). A SulAmérica publica os XSD 4.03.00 em
+/// <c>…/schemas/40300</c> (o WSDL dela importa esse namespace). A mensagem é montada e validada no do
+/// padrão e só troca de namespace na saída (<see cref="TissMensagemWs.NoNamespace"/>); a resposta volta
+/// ao do padrão ao ser aberta (<see cref="TissMensagemWs.Abrir"/>). O hash não muda: é sobre o texto.
+/// </param>
 /// <param name="EquipeComProfissional">
 /// A guia SP/SADT leva a EQUIPE (<c>equipeSadt</c>) com o profissional que executou, identificado pelo
 /// código dele na operadora ou pelo CPF (Amil: 1203/992 bloqueiam sem ele). A conferência exige um dos dois.
@@ -103,6 +154,25 @@ public sealed record DiasDeEnvioNoMesTiss(int PrimeiroDia, int UltimoDia);
 /// <param name="RecusaDuplicidade">
 /// A operadora bloqueia a mesma cobrança duas vezes (Amil: 1807/882): mesmo beneficiário, procedimento
 /// e data numa guia já enviada, ou no mesmo lote, não entra.
+/// </param>
+/// <param name="ModeloDosProcedimentos">
+/// O modelo da guia dos PROCEDIMENTOS (acupuntura, eletro, BSV, preventivo) quando é outro que o da consulta
+/// (dez/2026, D2). Nulo = tudo no <paramref name="ModeloDaGuia"/> (Petrobras: guia de consulta; Amil: SP/SADT).
+/// SulAmérica: consulta na guia de consulta, acupuntura na SP/SADT. Ver <see cref="OperadoraTiss.ModeloPara"/>.
+/// </param>
+/// <param name="Token">A confirmação do beneficiário pedida pela operadora (nulo = não pede). Ver <see cref="TokenDoBeneficiarioTiss"/>.</param>
+/// <param name="CarteiraSoDigitos">
+/// A carteira vai à guia só com os dígitos (dez/2026, D7): a ficha guarda "0 123 4567.890…", e o limite do padrão
+/// é 20 caracteres. Muda só a guia, nunca o cadastro do paciente.
+/// </param>
+/// <param name="NumeroDaOperadoraNaConsulta">
+/// A guia de CONSULTA leva o número da guia na operadora (<c>numeroGuiaOperadora</c>), quando o sistema o tem.
+/// Falso mantém a guia de consulta como sempre saiu (Petrobras).
+/// </param>
+/// <param name="ValidadeDaSenhaDias">
+/// A senha da SP/SADT vale estes dias a partir da execução (SulAmérica: 30, das 51 guias do portal): a
+/// proposta da baixa sem autorização pelo sistema põe a data da autorização na do atendimento e a validade
+/// somando estes dias — a pessoa confere. Nulo = a pessoa digita.
 /// </param>
 /// <param name="EntregaConfirmadaNoPortal">
 /// A operadora só considera o faturamento ENTREGUE depois da confirmação no portal dela: "enviado"
@@ -123,9 +193,63 @@ public sealed record OperadoraTiss(
     bool PrazoDeCobrancaBloqueia = false,
     bool RecusaDuplicidade = false,
     DiasDeEnvioNoMesTiss? DiasDeEnvioNoMes = null,
-    bool ArquivoNaVersaoDoWebService = false)
+    bool ArquivoNaVersaoDoWebService = false,
+    IReadOnlyDictionary<TipoTransacaoTiss, Uri>? EnderecosHomologacao = null,
+    IReadOnlyList<string>? RegistrosAnsQueIdentificam = null,
+    string? NamespaceDasMensagens = null,
+    ModeloDaGuiaTiss? ModeloDosProcedimentos = null,
+    TokenDoBeneficiarioTiss? Token = null,
+    bool CarteiraSoDigitos = false,
+    bool NumeroDaOperadoraNaConsulta = false,
+    int? ValidadeDaSenhaDias = null)
 {
+    /// <summary>
+    /// O modelo da guia deste tipo de atendimento: consulta e consulta de especialidade no
+    /// <see cref="ModeloDaGuia"/>; o resto no <see cref="ModeloDosProcedimentos"/>, quando há.
+    /// </summary>
+    public ModeloDaGuiaTiss ModeloPara(TipoCodigo tipo)
+        => TipoCodigo.Consulta == tipo || TipoCodigo.ConsultaEspecialidade == tipo
+            ? ModeloDaGuia
+            : ModeloDosProcedimentos ?? ModeloDaGuia;
+
+    /// <summary>A regra do token, nunca nula: a do catálogo ou "não pede".</summary>
+    public TokenDoBeneficiarioTiss RegraDoToken => Token ?? TokenDoBeneficiarioTiss.NaoPede;
+
+    /// <summary>A carteira como vai à guia: só os dígitos, quando a operadora pede; senão sem os espaços das pontas.</summary>
+    public string CarteiraNaGuia(string? carteira)
+        => CarteiraSoDigitos
+            ? new string((carteira ?? string.Empty).Where(char.IsAsciiDigit).ToArray())
+            : (carteira ?? string.Empty).Trim();
+
     public Uri? Endereco(TipoTransacaoTiss tipo) => Enderecos.TryGetValue(tipo, out var uri) ? uri : null;
+
+    /// <summary>A operadora tem homologação (ponto único ou um endereço por serviço)?</summary>
+    public bool TemHomologacao => EnderecoHomologacao is not null || EnderecosHomologacao is { Count: > 0 };
+
+    /// <summary>
+    /// O endereço de homologação deste serviço: o próprio, quando a operadora tem um por serviço;
+    /// senão o ponto único. Nulo = este serviço não tem homologação.
+    /// </summary>
+    public Uri? EnderecoDeHomologacao(TipoTransacaoTiss tipo)
+        => EnderecosHomologacao is { Count: > 0 } porServico
+            ? porServico.TryGetValue(tipo, out var uri) ? uri : null
+            : EnderecoHomologacao;
+
+    /// <summary>Onde fica a homologação, para as frases do servidor (o ponto único ou o host dos serviços).</summary>
+    public string? HomologacaoParaExibir
+        => EnderecoHomologacao?.ToString()
+           ?? EnderecosHomologacao?.Values.Select(u => u.GetLeftPart(UriPartial.Authority) + "/…").FirstOrDefault();
+
+    /// <summary>A operadora é reconhecida pelo registro ANS do cadastro, e não pela família?</summary>
+    public bool PeloRegistroAns => RegistrosAnsQueIdentificam is { Count: > 0 };
+
+    /// <summary>Este registro ANS (do cadastro do convênio ou da guia conferida) é desta operadora?</summary>
+    public bool Reconhece(string? registroAns)
+    {
+        var r = registroAns?.Trim();
+        return !string.IsNullOrEmpty(r)
+               && (r == RegistroAns || RegistrosAnsQueIdentificam?.Contains(r) == true);
+    }
 
     /// <summary>A versão do padrão em que esta transação é escrita para esta operadora.</summary>
     public string VersaoTiss(TipoTransacaoTiss tipo)
@@ -236,20 +360,94 @@ public static class OperadorasTiss
         // Mapeamento campo a campo contra os manuais e a lista de glosas (Shared/Convenios/amil/08).
         EquipeComProfissional: true,
         PrazoDeCobrancaBloqueia: true,
-        RecusaDuplicidade: true);
+        RecusaDuplicidade: true,
+        Token: TokenDoBeneficiarioTiss.Amil);
+
+    /// <summary>
+    /// SulAmérica (dez/2026), pelo manual "Documentação Técnica TISS - Faturamento 4.03.00" que a
+    /// operadora mandou com as credenciais (Shared/Convenios/pesquisa-webservice/SULAMERICA-WEBSERVICE.md).
+    /// SOAP, TISS 4.03.00, ISO-8859-1, senha em MD5, <c>soapAction</c> vazio. Só DOIS serviços: o lote
+    /// (1 a 100 guias) e a situação do protocolo, que devolve o processado, o glosado e o liberado por
+    /// guia, com o motivo. Não há elegibilidade, autorização, cancelamento nem demonstrativo.
+    ///
+    /// <list type="bullet">
+    /// <item>A SulAmérica entrou na clínica como convênio PERSONALIZADO: é reconhecida pelo registro ANS
+    /// do cadastro (<see cref="OperadoraTiss.RegistrosAnsQueIdentificam"/>). 000043 é o registro com que
+    /// ela se identifica na resposta (consulta de leitura em produção, 07/12/2026); 006246 é o da Sul
+    /// América Companhia de Seguro Saúde, que ela aceitou no destino da mesma consulta.</item>
+    /// <item>O código do prestador é o CÓDIGO DO CREDENCIADO que a operadora deu (12 dígitos): nem o
+    /// CNPJ nem o login. Ele é da instalação e não fica no repositório: <c>comando.sh codigo</c>.</item>
+    /// <item>As mensagens vão no namespace <c>…/schemas/40300</c> do WSDL dela.</item>
+    /// <item>O ENVIO está DESLIGADO (<see cref="OperadoraTiss.EnvioDeGuiaNasTelas"/> falso): nenhuma tela
+    /// oferece o envio, a baixa não pede a conferência ANS, e o servidor segue sem a chave do convênio.</item>
+    /// <item>A guia (Guia TISS, SULAMERICA-GUIA.md, das 87 guias que o portal aceitou): consulta na guia de
+    /// consulta (tabela 22, 10101012, sem senha); acupuntura na SP/SADT (22, 31601014, senha de 10 dígitos,
+    /// autorização na data da execução e validade de 30 dias, atendimento 03, eletivo, sem equipe).</item>
+    /// <item>O TOKEN do paciente é exigido nos dois modelos (o dono, 07/12/2026: a baixa no portal é com
+    /// token); sem ele, a guia não sai. A carteira vai só com os dígitos. Cobrança em até 90 dias do
+    /// atendimento: AVISO, até a regra dela ser conhecida. Cancelamento só pela Central.</item>
+    /// </list>
+    /// </summary>
+    public static readonly OperadoraTiss SulAmerica = new(
+        Convenio.Personalizado, "SulAmérica", "000043", CodigoDoPrestadorTiss.Cadastrado, EnvioDeGuiaNasTelas: false,
+        Enderecos(
+            "https://faturamento-tiss.paas.sulamerica.com.br/tissws/",
+            (TipoTransacaoTiss.EnvioGuia, "tissLoteGuiasV4_03_00"),
+            (TipoTransacaoTiss.StatusProtocolo, "tissSolicitacaoStatusProtocoloV4_03_00")),
+        Versoes: new Dictionary<TipoTransacaoTiss, string>
+        {
+            [TipoTransacaoTiss.EnvioGuia] = Versao403,
+            [TipoTransacaoTiss.StatusProtocolo] = Versao403
+        },
+        // A homologação tem os mesmos nomes de serviço noutro host. O usuário de PRODUÇÃO não
+        // autentica nela (07/12/2026): a credencial de homologação foi pedida à operadora.
+        EnderecosHomologacao: Enderecos(
+            "https://faturamento-tiss-develop.executivoslab.com.br/tissws/",
+            (TipoTransacaoTiss.EnvioGuia, "tissLoteGuiasV4_03_00"),
+            (TipoTransacaoTiss.StatusProtocolo, "tissSolicitacaoStatusProtocoloV4_03_00")),
+        RegistrosAnsQueIdentificam: ["000043", "006246"],
+        NamespaceDasMensagens: "http://www.ans.gov.br/padroes/tiss/schemas/40300",
+        PrazoDeCobrancaDias: 90,
+        ModeloDosProcedimentos: ModeloDaGuiaTiss.SpSadt,
+        Token: TokenDoBeneficiarioTiss.SulAmerica,
+        CarteiraSoDigitos: true,
+        NumeroDaOperadoraNaConsulta: true,
+        ValidadeDaSenhaDias: 30);
 
     /// <summary>Todas as operadoras com web service conhecidas.</summary>
-    public static IReadOnlyList<OperadoraTiss> Todas { get; } = [SaudePetrobras, Amil];
+    public static IReadOnlyList<OperadoraTiss> Todas { get; } = [SaudePetrobras, Amil, SulAmerica];
 
-    /// <summary>A operadora da família, ou nulo quando o sistema não conhece web service dela.</summary>
-    public static OperadoraTiss? Da(Convenio familia) => Todas.FirstOrDefault(o => o.Familia == familia);
+    /// <summary>
+    /// A operadora da família, ou nulo quando o sistema não conhece web service dela. A operadora de
+    /// convênio PERSONALIZADO não sai daqui: a família dela é a de todos os personalizados, e só o
+    /// registro ANS do cadastro a distingue (<see cref="DoRegistroAns"/>).
+    /// </summary>
+    public static OperadoraTiss? Da(Convenio familia) => Todas.FirstOrDefault(o => o.Familia == familia && !o.PeloRegistroAns);
+
+    /// <summary>A operadora de convênio personalizado com este registro ANS, ou nulo.</summary>
+    public static OperadoraTiss? DoRegistroAns(string? registroAns)
+        => Todas.FirstOrDefault(o => o.PeloRegistroAns && o.Reconhece(registroAns));
+
+    /// <summary>
+    /// A operadora pelo CADASTRO do convênio: a da família; para o personalizado, a do registro ANS
+    /// do cadastro. É a regra única — o conector (banco) e as telas (catálogo em memória) chamam esta.
+    /// </summary>
+    public static OperadoraTiss? DoCadastro(Convenio familia, string? registroAns)
+        => Da(familia) ?? (familia == Convenio.Personalizado ? DoRegistroAns(registroAns) : null);
 
     /// <summary>O endereço de produção que o sistema conhece para a família e o tipo (nulo = nenhum).</summary>
     public static Uri? EnderecoPadrao(Convenio familia, TipoTransacaoTiss tipo) => Da(familia)?.Endereco(tipo);
 
     /// <summary>A operadora do convênio (código do cadastro ou família), ou nulo fora do catálogo.</summary>
     public static OperadoraTiss? DoConvenio(string? convenioCodigo, Convenio familia)
-        => Da(Clinica.Domain.Regras.CatalogoConvenios.Familia(convenioCodigo ?? familia.ToString()));
+    {
+        var codigo = convenioCodigo ?? familia.ToString();
+        return DoCadastro(Clinica.Domain.Regras.CatalogoConvenios.Familia(codigo), Clinica.Domain.Regras.CatalogoConvenios.RegistroAns(codigo));
+    }
+
+    /// <summary>A operadora do convênio pelo código (o catálogo em memória dá a família e o registro ANS).</summary>
+    public static OperadoraTiss? DoConvenio(string convenioCodigo)
+        => DoConvenio(convenioCodigo.Trim(), Clinica.Domain.Regras.CatalogoConvenios.Familia(convenioCodigo.Trim()));
 
     /// <summary>A codificação da mensagem para a operadora (fora do catálogo: a do padrão, ISO-8859-1).</summary>
     public static CodificacaoTissWs CodificacaoDe(OperadoraTiss? operadora) => operadora?.Codificacao ?? CodificacaoTissWs.Iso88591;

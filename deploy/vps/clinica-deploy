@@ -3,38 +3,104 @@
 # com sudo (deploy/vps/sudoers-clinica-deploy). Recebe o pacote que o workflow do GitHub copiou para
 # /home/clinica-deploy/stage, confere o nome e o SHA-256 e chama o atualizador do serviço, que faz
 # backup, troca o release, testa a saúde e volta para o anterior se falhar.
-#   clinica-deploy portal <arquivo.tar.gz> <sha256>
-#   clinica-deploy gestao <arquivo.tar.gz> <sha256>
-#   clinica-deploy site   <arquivo.tar.gz> <sha256>   (o site público, do branch `publicado` do clinica-site)
+#
+# Dez/2026 (proposta de CI/homologação, passo 6): a produção do portal NÃO é mais publicada com
+# --pular-hml. O caminho é: o merge publica na HOMOLOGAÇÃO (portal-hml), que roda o aceite automático;
+# a produção PROMOVE o MESMO pacote (portal-promover), e o atualizador recusa sem os dois relatórios
+# de homologação do mesmo SHA-256.
+#
+#   clinica-deploy migrar-hml     <preparar-hml-XXXXXXXXXXXX.tar.gz> <sha256>  (o ensaio da migration)
+#   clinica-deploy portal-hml     <tablet-continuidade-….tar.gz> <sha256>     (homologação + aceite)
+#   clinica-deploy portal-promover <tablet-continuidade-….tar.gz> <sha256>    (produção: o pacote aceito)
+#   clinica-deploy gestao         <gestao-web-….tar.gz> <sha256>
+#   clinica-deploy gestao-hml     <gestao-web-….tar.gz> <sha256>   (a gestão da homologação, passo 7)
+#   clinica-deploy site           <site-<commit>.tar.gz> <sha256>   (o site público, do branch `publicado`)
+#
+# Para o caminho de emergência (publicar sem homologação), não há alvo: é o console, como root, com o
+# motivo escrito — python3 atualizar-posto.py producao … --pular-hml "<motivo>" (fica no relatório).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode com sudo" >&2; exit 1; }
-[ $# -eq 3 ] || { echo "uso: clinica-deploy portal|gestao|site arquivo.tar.gz sha256" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "uso: clinica-deploy migrar-hml|portal-hml|portal-promover|gestao|gestao-hml|site arquivo.tar.gz sha256" >&2; exit 2; }
 alvo="$1"; arquivo="$2"; sha="$3"
 [[ "$sha" =~ ^[a-f0-9]{64}$ ]] || { echo "sha256 inválido" >&2; exit 2; }
 stage=/home/clinica-deploy/stage
 nome="$(basename -- "$arquivo")"
 origem="$stage/$nome"
-[ -f "$origem" ] && [ ! -L "$origem" ] || { echo "pacote ausente em $stage" >&2; exit 2; }
-[ "$(sha256sum "$origem" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 não confere" >&2; exit 2; }
+destino=/home/clinica-admin/tablet-stage
 exec 9>/run/lock/clinica-deploy.lock; flock -n 9 || { echo "outro deploy em andamento" >&2; exit 3; }
-motivo="Deploy automático após merge na main (decisão da direção, nov/2026)"
+
+# O pacote copiado pelo workflow: existe, não é link e tem o SHA-256 informado.
+conferir_origem() {
+  [ -f "$origem" ] && [ ! -L "$origem" ] || { echo "pacote ausente em $stage" >&2; exit 2; }
+  [ "$(sha256sum "$origem" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 não confere" >&2; exit 2; }
+}
+
+# O banco da homologação, lido do portal.env do serviço de homologação (nunca de argumento).
+banco_hml() {
+  local b
+  b="$(grep -oE 'Database=clinica_posto_hml_[0-9]{8};' /etc/clinica-posto-hml/portal.env | sort -u)"
+  [ "$(printf '%s\n' "$b" | grep -c .)" -eq 1 ] || { echo "portal.env da homologação sem um Database=clinica_posto_hml_AAAAMMDD; único" >&2; exit 2; }
+  b="${b#Database=}"; printf '%s' "${b%;}"
+}
+
+# Relatório da vez anterior com o mesmo nome (o atualizador grava com O_EXCL): guardado com a data.
+guardar_relatorio() {
+  [ -e "$1" ] && mv -- "$1" "${1%.json}-$(date +%Y%m%d%H%M%S).json"
+  return 0
+}
+
 case "$alvo" in
-  portal)
-    [[ "$nome" =~ ^tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome de pacote do portal inválido" >&2; exit 2; }
-    destino=/home/clinica-admin/tablet-stage
+  migrar-hml)
+    conferir_origem
+    [[ "$nome" =~ ^preparar-hml-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome do migrador inválido" >&2; exit 2; }
+    banco="$(banco_hml)"
+    trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
+    tar -xzf "$origem" -C "$trabalho" --no-same-owner --no-same-permissions
+    exe="$(find "$trabalho" -maxdepth 2 -type f -name PrepararHomologacao | head -1)"
+    [ -n "$exe" ] || { echo "PrepararHomologacao ausente no pacote" >&2; exit 2; }
+    # O postgres só LÊ e executa (o dono é root): o socket local dele é o único acesso ao banco.
+    chown -R root:root "$trabalho"; chmod -R a+rX,go-w "$trabalho"; chmod 0755 "$exe"
+    # Só o banco de homologação: o próprio PrepararHomologacao recusa outro nome.
+    runuser -u postgres -- env TZ=America/Sao_Paulo "$exe" migrar "$banco"
+    ;;
+  portal-hml)
+    conferir_origem
+    [[ "$nome" =~ ^(tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12})\.tar\.gz$ ]] || { echo "nome de pacote do portal inválido" >&2; exit 2; }
+    base_nome="${BASH_REMATCH[1]}"
+    credencial=/etc/clinica-posto-hml/aceite-hml.json
+    [ -f "$credencial" ] || { echo "falta $credencial (docs/homologacao.md): sem ela não há aceite" >&2; exit 2; }
     install -d -m 0700 -o root -g root "$destino"
     install -m 0600 -o root -g root "$origem" "$destino/$nome"
-    # Republicar o MESMO pacote (Run workflow no mesmo commit): o relatório da vez anterior tem o mesmo
-    # nome e o atualizador recusa sobrescrever (O_EXCL). Ele é guardado com a data, não apagado.
-    relatorio="$destino/${nome%.tar.gz}-producao.json"
-    [ -e "$relatorio" ] && mv -- "$relatorio" "${relatorio%.json}-$(date +%Y%m%d%H%M%S).json"
+    guardar_relatorio "$destino/$base_nome-hml.json"
+    # O aceite antigo deste pacote sai ANTES: se o novo falhar, não sobra um aceite que não é desta vez.
+    rm -f -- "$destino/$base_nome-aceite-hml.json"
+    anterior="$(basename "$(readlink -f /opt/clinica-posto-hml/current)")"
+    trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
+    tar -xzf "$destino/$nome" -C "$trabalho" --wildcards '*/atualizar-posto.py' '*/regras_publicacao.py' '*/verificar-continuidade-hml.py'
+    cd "$trabalho"/tablet-continuidade-*
+    python3 atualizar-posto.py hml "$destino/$nome" "$sha" "$anterior"
+    # O aceite HTTP com dados fictícios (recusa qualquer URL que não seja a da homologação).
+    python3 verificar-continuidade-hml.py "$credencial" "$sha" "$destino/$base_nome-aceite-hml.json"
+    chmod 0600 "$destino/$base_nome-aceite-hml.json"
+    ;;
+  portal-promover)
+    # A PRODUÇÃO: nada é copiado do GitHub. O pacote é o que já passou na homologação, no stage do
+    # administrador; o atualizador confere os dois relatórios de HML do mesmo SHA-256.
+    [[ "$nome" =~ ^(tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12})\.tar\.gz$ ]] || { echo "nome de pacote do portal inválido" >&2; exit 2; }
+    base_nome="${BASH_REMATCH[1]}"
+    pacote="$destino/$nome"
+    [ -f "$pacote" ] && [ ! -L "$pacote" ] || { echo "este pacote não está no stage da homologação (foi aceito? passou da faxina?)" >&2; exit 2; }
+    [ "$(sha256sum "$pacote" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 não confere com o pacote aceito" >&2; exit 2; }
+    [ -f "$destino/$base_nome-hml.json" ] && [ -f "$destino/$base_nome-aceite-hml.json" ] || { echo "pacote sem os relatórios de homologação" >&2; exit 2; }
+    guardar_relatorio "$destino/$base_nome-producao.json"
     anterior="$(basename "$(readlink -f /opt/clinica-tablet/current)")"
     trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
-    tar -xzf "$destino/$nome" -C "$trabalho" --wildcards '*/atualizar-posto.py' '*/regras_publicacao.py'
+    tar -xzf "$pacote" -C "$trabalho" --wildcards '*/atualizar-posto.py' '*/regras_publicacao.py'
     cd "$trabalho"/tablet-continuidade-*
-    python3 atualizar-posto.py producao "$destino/$nome" "$sha" "$anterior" --pular-hml "$motivo"
+    python3 atualizar-posto.py producao "$pacote" "$sha" "$anterior"
     ;;
   gestao)
+    conferir_origem
     if [ ! -e /opt/clinica-gestao/current ] && [ ! -f /etc/clinica-gestao/gestao.env ]; then
       echo "gestão web ainda não preparada nesta VPS (deploy/vps/instalar-gestao.sh) — nada a fazer"; rm -f -- "$origem"; exit 0
     fi
@@ -44,7 +110,22 @@ case "$alvo" in
     tar -xzf "$trabalho/$nome" -C "$trabalho" --wildcards '*/atualizar-gestao.py'
     python3 "$trabalho"/gestao-web-*/atualizar-gestao.py "$trabalho/$nome" "$sha"
     ;;
+  gestao-hml)
+    # A gestão da HOMOLOGAÇÃO (dez/2026, passo 7): o mesmo pacote, no serviço clinica-gestao-hml, que lê o
+    # banco de homologação e o anel de chaves do portal de homologação. Sem o preparo
+    # (deploy/vps/instalar-gestao-hml.sh), pula sem erro, como a gestão de produção antes do dela.
+    conferir_origem
+    if [ ! -e /opt/clinica-gestao-hml/current ] && [ ! -f /etc/clinica-gestao-hml/gestao.env ]; then
+      echo "gestão de homologação ainda não preparada nesta VPS (deploy/vps/instalar-gestao-hml.sh) — nada a fazer"; rm -f -- "$origem"; exit 0
+    fi
+    [[ "$nome" =~ ^gestao-web-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome de pacote da gestão inválido" >&2; exit 2; }
+    trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
+    install -m 0600 -o root -g root "$origem" "$trabalho/$nome"
+    tar -xzf "$trabalho/$nome" -C "$trabalho" --wildcards '*/atualizar-gestao.py'
+    python3 "$trabalho"/gestao-web-*/atualizar-gestao.py "$trabalho/$nome" "$sha" --hml
+    ;;
   site)
+    conferir_origem
     # O pacote traz o `git archive` do branch publicado (só HTML/CSS/imagens + manifesto) e o
     # atualizador do clinica-site, que confere cada arquivo pelo manifesto, prepara releases/<commit>,
     # troca o `current` de uma vez e VOLTA ao anterior se o Nginx não responder com CSP.

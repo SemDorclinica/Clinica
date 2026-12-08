@@ -1,6 +1,7 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
-using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -8,46 +9,92 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 // Ferramenta administrativa de uso único. Nunca é executada pelo serviço web.
-// Não lê pacientes, documentos, sessões ou certificados da base de origem.
-if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0]==args[1])
-    throw new InvalidOperationException("Informe origem e banco novo de homologação.");
+//
+// Dez/2026 (proposta de CI/homologação, passo 5): a homologação nasce SÓ com dados fictícios. A versão
+// anterior copiava da produção os usuários e profissionais reais — nome, CPF, registro no conselho e o
+// HASH DA SENHA —, e a homologação ficava com a mesma senha da produção. Agora a ferramenta não abre
+// banco nenhum além do novo: não há "origem".
+//
+//   PrepararHomologacao semear    clinica_posto_hml_AAAAMMDD   (com CLINICA_HML_SENHA no ambiente)
+//   PrepararHomologacao verificar clinica_posto_hml_AAAAMMDD
+//   PrepararHomologacao migrar    clinica_posto_hml_AAAAMMDD   (o ensaio da migration, a cada deploy de hml)
+//
+// A senha dos usuários de teste vem da variável CLINICA_HML_SENHA (quem roda o instalar.py a informa;
+// ela não fica no repositório nem no banco em claro). É a mesma que vai, com o login, na credencial do
+// aceite (verificar-continuidade-hml.py) e no secret CLINICA_HML_CONTAS do GitHub.
+if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar"))
+    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar clinica_posto_hml_AAAAMMDD");
 if(args[0]=="verificar") {await Verificar.Rodar(args[1]);return;}
-ClinicaDbContext Banco(string nome,bool leitura=false)=>new(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
-    new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=nome,Username="postgres",
-        Options=leitura?"-c default_transaction_read_only=on":null,IncludeErrorDetail=false}.ConnectionString).Options);
-await using var origem=Banco(args[0],true);
-await using var destino=Banco(args[1]);
+if(args[0]=="migrar")
+{
+    // O ENSAIO DA MIGRATION (dez/2026, passo 6/8): as migrations da main aplicadas PRIMEIRO no banco
+    // de homologação — na produção quem migra é o primeiro app que abre (release do Velopack), e até
+    // aqui ninguém tinha aplicado a migration antes disso. Só banco de homologação (o regex acima).
+    await using var hml=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
+        new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
+    var pendentes=(await hml.Database.GetPendingMigrationsAsync()).ToList();
+    await hml.Database.MigrateAsync();
+    var ultima=(await hml.Database.GetAppliedMigrationsAsync()).LastOrDefault()??"nenhuma";
+    Console.WriteLine($"HOMOLOGACAO_MIGRADA; aplicadas_agora={pendentes.Count}; ultima={ultima}");
+    return;
+}
+
+var senha=Environment.GetEnvironmentVariable("CLINICA_HML_SENHA");
+if(HashSenha.Criticar(senha) is { } critica)
+    throw new InvalidOperationException("CLINICA_HML_SENHA: "+critica);
+
+await using var destino=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
+    new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
 await destino.Database.MigrateAsync();
-if(await destino.Usuarios.AnyAsync()||await destino.Pacientes.AnyAsync())throw new InvalidOperationException("Homologação já contém dados; não sobrescrever.");
-var equipe=(await origem.Usuarios.AsNoTracking().Include(u=>u.Profissional).Where(u=>u.Ativo&&u.ProfissionalId!=null).ToListAsync())
-    .Where(u=>u.Profissional!.Ativo&&PoliticaAtendimentoTablet.PodeUsarPosto(u)).ToArray();
-if(equipe.Length==0)throw new InvalidOperationException("Nenhum profissional clínico ativo disponível para homologação.");
+// A migration PedidoDoPacientePeloWhatsApp semeia o usuário técnico (semdor.sistema): ele não é dado de ninguém.
+if(await destino.Usuarios.AnyAsync(u=>u.Login!=UsuarioTecnico.Login)||await destino.Pacientes.AnyAsync()||await destino.Profissionais.AnyAsync())
+    throw new InvalidOperationException("Homologação já contém dados; não sobrescrever.");
+
 await using var tx=await destino.Database.BeginTransactionAsync();
-foreach(var p in equipe.Select(u=>u.Profissional!).DistinctBy(p=>p.Id))
-    destino.Profissionais.Add(new Profissional {Id=p.Id,Nome=p.Nome,NomeCurto=p.NomeCurto,Cpf=p.Cpf,RegistroConselho=p.RegistroConselho,Ativo=p.Ativo});
-foreach(var u in equipe)
-    destino.Usuarios.Add(new UsuarioSistema {Id=u.Id,Nome=u.Nome,Login=u.Login,SenhaHash=u.SenhaHash,SenhaSalt=u.SenhaSalt,
-        Perfil=u.Perfil,PermissoesExtras=u.PermissoesExtras,PermissoesNegadas=u.PermissoesNegadas,ProfissionalId=u.ProfissionalId,
-        Ativo=u.Ativo,DeveTrocarSenha=u.DeveTrocarSenha,CriadoEm=u.CriadoEm,TentativasFalhas=u.TentativasFalhas,BloqueadoAte=u.BloqueadoAte});
-var dadosPrestador=await origem.Configuracoes.AsNoTracking().SingleOrDefaultAsync(c=>c.Chave==ParametrosService.ChavePrestador);
-if(dadosPrestador!=null)destino.Configuracoes.Add(dadosPrestador);
+
+// A equipe fictícia: uma médica (atende no posto e no tablet) e uma recepcionista (a gestão web).
+// Nenhum CPF, conselho ou nome de verdade; o "HML" no nome deixa claro em qualquer tela ou PDF.
+var medica=new Profissional {Nome="Dra. Teste Homologação (fictícia)",NomeCurto="Dra. Teste HML",
+    RegistroConselho="CRM-XX 000000 (fictício)",ConselhoProfissional="06",NumeroConselho="000000",UfConselho="33",Ativo=true};
+destino.Profissionais.Add(medica);
+await destino.SaveChangesAsync();
+
+UsuarioSistema Usuario(string nome,string login,PerfilAcesso perfil,int? profissionalId)
+{
+    var (hash,sal)=HashSenha.Gerar(senha!);
+    return new UsuarioSistema {Nome=nome,Login=UsuarioSistema.NormalizarLogin(login),SenhaHash=hash,SenhaSalt=sal,
+        Perfil=perfil,ProfissionalId=profissionalId,Ativo=true,DeveTrocarSenha=false,CriadoEm=DateTime.Now};
+}
+var usuarios=new[]
+{
+    Usuario("Dra. Teste Homologação (fictícia)","hml.medica",PerfilAcesso.Profissional,medica.Id),
+    Usuario("Recepção Teste Homologação (fictícia)","hml.recepcao",PerfilAcesso.Recepcao,null),
+};
+destino.Usuarios.AddRange(usuarios);
+
+// O prestador fictício: código e CNPJ zerados. O envio TISS não tem credencial nenhuma neste banco
+// (Configuracoes "TissLogin:"/"TissSenha:" ausentes), então não há como chamar operadora daqui.
+var prestador=new DadosPrestador {CodigoNaOperadora="000000",Cnpj="00000000000000",
+    RazaoSocial="CLÍNICA FICTÍCIA DE HOMOLOGAÇÃO",NomeFantasia="Homologação SemDor (fictícia)",
+    Endereco="Endereço fictício de homologação",Telefone="(00) 0000-0000"};
+destino.Configuracoes.Add(new ConfiguracaoGlobal {Chave=ParametrosService.ChavePrestador,
+    Valor=JsonSerializer.Serialize(prestador,new JsonSerializerOptions {Converters={new System.Text.Json.Serialization.JsonStringEnumConverter()}})});
+
 var tcle=ModelosTermoBsv.Consentimento();tcle.Id=1;var bsv=ModelosTermoBsv.TermoDaSessao();bsv.Id=2;
 destino.ModelosDocumento.AddRange(tcle,bsv);
+
+// O paciente fictício que o aceite (verificar-continuidade-hml.py) procura pelo marcador do nome.
 var hoje=DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow,"America/Sao_Paulo").DateTime);
-foreach(var u in equipe.Where(PoliticaAtendimentoTablet.PodeAtender).DistinctBy(u=>u.ProfissionalId))
-{
-    var paciente=new Paciente {Nome=$"HOMOLOGAÇÃO — paciente fictício {u.ProfissionalId}",DataNascimento=new(1980,1,15),
-        Documento="00000000000",Endereco="Endereço fictício para homologação",Convenio=Convenio.UnimedPadrao,
-        Observacoes="DADOS FICTÍCIOS. NÃO USAR PARA ASSISTÊNCIA."};
-    destino.Pacientes.Add(paciente);
-    destino.Agendamentos.Add(new Agendamento {Paciente=paciente,ProfissionalId=u.ProfissionalId,
-        DataHora=hoje.ToDateTime(new(9,0)),ModalidadePrevista=ModalidadeAtendimento.AcupunturaSimples});
-    destino.Evolucoes.Add(new Evolucao {Paciente=paciente,ProfissionalId=u.ProfissionalId,Data=hoje.AddDays(-7),
-        TextoEvolucao="Registro fictício para testar a cópia e revisão pelo profissional.",CriadoPor="homologação"});
-}
+var paciente=new Paciente {Nome=$"HOMOLOGAÇÃO — paciente fictício {medica.Id}",DataNascimento=new(1980,1,15),
+    Documento="00000000000",Endereco="Endereço fictício para homologação",Convenio=Convenio.UnimedPadrao,
+    Observacoes="DADOS FICTÍCIOS. NÃO USAR PARA ASSISTÊNCIA."};
+destino.Pacientes.Add(paciente);
+destino.Agendamentos.Add(new Agendamento {Paciente=paciente,ProfissionalId=medica.Id,
+    DataHora=hoje.ToDateTime(new(9,0)),ModalidadePrevista=ModalidadeAtendimento.AcupunturaSimples});
+destino.Evolucoes.Add(new Evolucao {Paciente=paciente,ProfissionalId=medica.Id,Data=hoje.AddDays(-7),
+    TextoEvolucao="Registro fictício para testar a cópia e revisão pelo profissional.",CriadoPor="homologação"});
+
 await destino.SaveChangesAsync();
-await destino.Database.ExecuteSqlRawAsync("SELECT setval(pg_get_serial_sequence('\"Usuarios\"','Id'), COALESCE((SELECT MAX(\"Id\") FROM \"Usuarios\"),1),true)");
-await destino.Database.ExecuteSqlRawAsync("SELECT setval(pg_get_serial_sequence('\"Profissionais\"','Id'), COALESCE((SELECT MAX(\"Id\") FROM \"Profissionais\"),1),true)");
 await destino.Database.ExecuteSqlRawAsync("SELECT setval(pg_get_serial_sequence('\"ModelosDocumento\"','Id'), COALESCE((SELECT MAX(\"Id\") FROM \"ModelosDocumento\"),1),true)");
 await tx.CommitAsync();
-Console.WriteLine($"HOMOLOGACAO_PREPARADA; profissionais={equipe.Length}; pacientes_reais_copiados=0");
+Console.WriteLine($"HOMOLOGACAO_PREPARADA; usuarios_ficticios={usuarios.Length}; logins=hml.medica,hml.recepcao; dados_reais_copiados=0");

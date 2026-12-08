@@ -750,7 +750,8 @@ public class GuiaAnsNaBaixaTests : IDisposable
 
         var proposta = await Proposta().PrepararAsync(codigo.Id);
 
-        proposta.Dados.Should().BeEquivalentTo(GuiaCompleta() with { Observacao = "retorno em 30 dias" });
+        // A regra do token vem do catálogo (dez/2026): a Petrobras não pede.
+        proposta.Dados.Should().BeEquivalentTo(GuiaCompleta() with { Observacao = "retorno em 30 dias", Token = TokenDoBeneficiarioTiss.NaoPede });
         proposta.Avisos.Should().ContainSingle().Which.Should().Contain("já tinha sido conferida por secretaria");
     }
 

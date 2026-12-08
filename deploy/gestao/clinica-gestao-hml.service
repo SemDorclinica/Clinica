@@ -1,0 +1,47 @@
+# A gestão no navegador da HOMOLOGAÇÃO (dez/2026, proposta de CI/homologação — passo 7): o MESMO pacote da
+# gestão de produção, apontando para o banco de homologação (só dados fictícios) e pareada com o portal de
+# homologação (clinica-posto-hml), no endereço homologacao.clinicasemdormacae.com.br/gestao.
+# Mesmo endurecimento da gestão de produção, com o teto de memória do portal de homologação (448 MB) e
+# SEM acesso a nada da produção (InaccessiblePaths).
+[Unit]
+Description=Gestão no navegador - HOMOLOGAÇÃO (dados fictícios)
+After=network.target postgresql.service clinica-posto-hml.service
+
+[Service]
+Type=simple
+User=clinica-gestao-hml
+# O grupo do socket que o cloudflared já alcança (o mesmo da gestão de produção).
+Group=clinica-gestao-proxy
+# Lê (não escreve) o anel de chaves do PORTAL DE HOMOLOGAÇÃO: abre o cookie do aparelho de lá.
+SupplementaryGroups=clinica-posto-hml-chaves clinica-gestao-hml
+WorkingDirectory=/opt/clinica-gestao-hml/current/app
+ExecStart=/opt/clinica-gestao-hml/current/app/Clinica.Gestao.Web
+EnvironmentFile=/etc/clinica-gestao-hml/gestao.env
+Restart=on-failure
+RestartSec=15
+RuntimeDirectory=clinica-gestao-hml
+RuntimeDirectoryMode=0750
+UMask=0007
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/clinica-posto-hml/chaves
+InaccessiblePaths=-/etc/clinica-tablet -/opt/clinica-tablet -/var/lib/clinica-tablet -/run/clinica-tablet -/etc/clinica-gestao -/opt/clinica-gestao -/run/clinica-gestao -/etc/clinica-site -/var/lib/clinica-site -/var/backups
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+CPUQuota=50%
+MemoryHigh=320M
+MemoryMax=448M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

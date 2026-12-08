@@ -6,9 +6,11 @@ Produção exige relatórios HML do mesmo pacote, salvo dispensa explícita regi
 import hashlib, json, os, pathlib, pwd, re, shutil, stat, subprocess, sys, tarfile, time
 from regras_publicacao import (
     PAPEL_PONTE,
+    banco_do_ambiente,
     conferencia_papel_ponte,
     papel_ponte_para_deploy,
     faxina_depois_de_publicar,
+    faxina_do_stage_hml,
     incluir_flag_false_se_ausente,
     verificar_sem_credenciais_cifradas as _verificar_sem_credenciais_cifradas,
     verificar_criptografia_desativada,
@@ -31,7 +33,6 @@ assert ambiente in ('hml', 'producao') and re.fullmatch('[a-f0-9]{64}', sha)
 assert re.fullmatch('[a-zA-Z0-9._-]+', anterior)
 servico = 'clinica-posto-hml' if ambiente == 'hml' else 'clinica-tablet'
 role = servico
-database = 'clinica_posto_hml_20260916' if ambiente == 'hml' else 'clinica'
 base = pathlib.Path('/opt') / servico
 conf = pathlib.Path('/etc') / servico
 stage = pathlib.Path('/home/clinica-admin/tablet-stage')
@@ -40,6 +41,7 @@ assert pacote.is_relative_to(stage) and hashlib.sha256(pacote.read_bytes()).hexd
 assert (base / 'current').resolve() == base / 'releases' / anterior
 config = (conf / 'portal.env').read_bytes()
 config_publicacao = config
+database = banco_do_ambiente(ambiente, config.decode())  # hml: clinica_posto_hml_AAAAMMDD do portal.env
 assert f'Database={database};' in config.decode()
 assert f'/opt/{servico}/current/portal' in config.decode()
 backup = pathlib.Path('/var/backups') / f'{servico}-continuidade-{time.strftime("%Y%m%d-%H%M%S")}'
@@ -334,6 +336,10 @@ if sql('SELECT to_regclass(\'"RascunhosEvolucao"\') IS NOT NULL')=='t':
 elif migracao=='20261023002307_RascunhoAutomaticoDaEvolucao':
     conceder.append(f'GRANT SELECT, UPDATE ON "RascunhosEvolucao" TO {ident(role)};')
     revogar.append(f'REVOKE SELECT, UPDATE ON "RascunhosEvolucao" FROM {ident(role)};')
+# A agenda confere a reserva de horário sem ficha (nov/2026) antes de ocupar um horário, inclusive no
+# atendimento avulso do posto: sem a leitura, "Atender" respondia 503 (achado pelo aceite de dez/2026).
+if sql('SELECT to_regclass(\'"ReservasDeHorario"\') IS NOT NULL')=='t':
+    grant('SELECT','ReservasDeHorario')
 if sql('SELECT to_regclass(\'"EnviosPacienteCrm"\') IS NOT NULL')=='t':
     for priv in ('SELECT','INSERT'):grant(priv,'EnviosPacienteCrm')
     sequence=sql("SELECT COALESCE(pg_get_serial_sequence('\"EnviosPacienteCrm\"','Id'),'')")
@@ -494,7 +500,10 @@ except Exception as causa:
 # anterior (o recuo) e os 5 mais novos; sai o pacote já instalado do stage. O disco cheio de 24/11/2026 parou
 # o Postgres. Falha aqui é aviso: a publicação já está no ar e conferida.
 try:
-    saiu = faxina_depois_de_publicar(base, {release.name, anterior}, pacote)
+    # Na homologação o pacote fica no stage: é ele que a produção promove (dez/2026). Saem os antigos.
+    saiu = faxina_depois_de_publicar(base, {release.name, anterior}, pacote if ambiente == 'producao' else None)
+    if ambiente == 'hml':
+        saiu += faxina_do_stage_hml(stage, nome)
     print(f'Faxina: {len(saiu)} item(ns) removido(s) ({", ".join(saiu[:8])}{"…" if len(saiu) > 8 else ""}).')
 except Exception as erro:
     print(f'Aviso: a faxina depois da publicação não terminou ({type(erro).__name__}: {erro}). A publicação está saudável.')

@@ -8,10 +8,13 @@ from pathlib import Path
 
 from regras_publicacao import (
     LINHA_SENHA_PONTE,
+    banco_do_ambiente,
     papel_ponte_para_deploy,
     concessoes_papel_ponte,
     conferencia_papel_ponte,
     faxina_depois_de_publicar,
+    faxina_do_stage_hml,
+    pacotes_hml_para_remover,
     releases_para_remover,
     FLAG_CRIPTOGRAFIA,
     MENSAGEM_CREDENCIAIS_CIFRADAS,
@@ -197,6 +200,30 @@ class TravaDasCredenciaisCifradasTests(unittest.TestCase):
         self.assertNotIn("LIKE 'enc:%'", atualizador)
 
 
+class BancoDoAmbienteTests(unittest.TestCase):
+    """Dez/2026: a homologação recriada do zero ganha banco novo; a produção continua "clinica"."""
+
+    def test_producao_e_sempre_clinica(self):
+        self.assertEqual(banco_do_ambiente("producao", 'X="Host=/s;Database=clinica;Username=u"'), "clinica")
+        with self.assertRaises(ValueError):
+            banco_do_ambiente("producao", 'X="Host=/s;Database=clinica_posto_hml_20260916;"')
+
+    def test_homologacao_aceita_o_banco_antigo_e_o_recriado(self):
+        for nome in ("clinica_posto_hml_20260916", "clinica_posto_hml_20261208"):
+            self.assertEqual(banco_do_ambiente("hml", f'C="Host=/s;Database={nome};Username=u"'), nome)
+
+    def test_homologacao_nunca_aponta_para_a_producao(self):
+        for config in ('C="Database=clinica;"', 'C="Database=clinica_hml;"', 'C="sem banco"',
+                       'C="Database=clinica_posto_hml_20260916;"\nD="Database=clinica;"'):
+            with self.assertRaises(ValueError):
+                banco_do_ambiente("hml", config)
+
+    def test_o_atualizador_le_o_banco_pela_regra(self):
+        atualizador = (Path(__file__).parent / "atualizar-posto.py").read_text(encoding="utf-8")
+        self.assertIn("banco_do_ambiente(ambiente, config.decode())", atualizador)
+        self.assertNotIn("clinica_posto_hml_2026", atualizador)
+
+
 class FaxinaDepoisDePublicarTests(unittest.TestCase):
     """Nov/2026: o disco da VPS encheu com releases e pacotes antigos e o Postgres parou de gravar."""
 
@@ -221,6 +248,45 @@ class FaxinaDepoisDePublicarTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in pasta.iterdir()), ["r1", "r4", "r5", "r6", "r7", "r8"])
             self.assertIn("pacote.tar.gz", saiu)
             self.assertFalse(pacote.exists())
+
+class StageDaHomologacaoTests(unittest.TestCase):
+    """Dez/2026: o pacote aceito na homologação espera no stage até a produção o promover."""
+
+    @staticmethod
+    def nome(i):
+        return f"tablet-continuidade-{i:012x}-{i:012x}"
+
+    def test_ficam_os_tres_mais_novos_e_o_atual_com_os_relatorios(self):
+        arquivos = {}
+        for i in range(1, 6):
+            arquivos[f"{self.nome(i)}.tar.gz"] = float(i)
+            arquivos[f"{self.nome(i)}-hml.json"] = float(i)
+            arquivos[f"{self.nome(i)}-aceite-hml.json"] = float(i)
+        arquivos["resultado-posto.json"] = 0.0
+        arquivos["gestao-web-aaaaaaaaaaaa.tar.gz"] = 0.0
+        sai = pacotes_hml_para_remover(arquivos, self.nome(1))
+        # ficam 5, 4, 3 (os mais novos) e 1 (o atual); sai o 2 com os dois relatórios; o resto não é deste stage.
+        self.assertEqual(sai, sorted([f"{self.nome(2)}.tar.gz", f"{self.nome(2)}-hml.json", f"{self.nome(2)}-aceite-hml.json"]))
+
+    def test_poucos_pacotes_nada_sai(self):
+        self.assertEqual(pacotes_hml_para_remover({f"{self.nome(1)}.tar.gz": 1.0}, self.nome(1)), [])
+
+    def test_apaga_de_verdade_so_o_que_a_regra_manda(self):
+        with tempfile.TemporaryDirectory() as d:
+            stage = Path(d)
+            for i in range(1, 6):
+                for sufixo in (".tar.gz", "-hml.json"):
+                    f = stage / f"{self.nome(i)}{sufixo}"; f.write_bytes(b"x"); os.utime(f, (i, i))
+            saiu = faxina_do_stage_hml(stage, self.nome(5), quantos=2)
+            self.assertEqual(len(saiu), 6)
+            self.assertEqual(sorted(p.name for p in stage.iterdir()),
+                             sorted(f"{self.nome(i)}{s}" for i in (4, 5) for s in (".tar.gz", "-hml.json")))
+
+    def test_o_atualizador_guarda_o_pacote_da_homologacao(self):
+        atualizador = (Path(__file__).parent / "atualizar-posto.py").read_text(encoding="utf-8")
+        self.assertIn("faxina_do_stage_hml(stage, nome)", atualizador)
+        self.assertIn("pacote if ambiente == 'producao' else None", atualizador)
+
 
 PAPEL = (Path(__file__).resolve().parents[1] / "ponte-crm" / "papel-ponte-crm.sql").read_text(encoding="utf-8-sig")
 
@@ -254,6 +320,26 @@ class PapelDaPonteNoDeploy(unittest.TestCase):
         esperadas = sum(max(1, len(colunas)) for _, _, colunas in concessoes_papel_ponte(PAPEL))
         self.assertEqual(q.count("SELECT '"), esperadas, "uma pergunta por tabela-privilégio e por coluna")
         self.assertTrue(q.rstrip().endswith(";"))
+
+
+class AceiteHmlPelaCloudflare(unittest.TestCase):
+    """A Cloudflare barra o User-Agent padrão do Python (403): o aceite precisa mandar o seu (dez/2026)."""
+
+    def test_toda_chamada_do_aceite_leva_user_agent_proprio(self):
+        import ast
+        fonte = (Path(__file__).parent / "verificar-continuidade-hml.py").read_text(encoding="utf-8")
+        arvore = ast.parse(fonte)
+        agente = next(n.value.value for n in arvore.body if isinstance(n, ast.Assign)
+                      and any(getattr(t, "id", None) == "AGENTE" for t in n.targets))
+        self.assertTrue(agente and not agente.lower().startswith("python-urllib"))
+        api = next(n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == "api")
+        cabecalhos = next(n.value for n in ast.walk(api) if isinstance(n, ast.Assign)
+                          and any(getattr(t, "id", None) == "headers" for t in n.targets))
+        chaves = {k.value: getattr(v, "id", None) for k, v in zip(cabecalhos.keys, cabecalhos.values)}
+        self.assertEqual(chaves.get("User-Agent"), "AGENTE")
+        # Nenhuma outra porta de rede no script escapa do api().
+        self.assertEqual(fonte.count("urllib.request.Request("), 1)
+        self.assertNotIn("urlopen(", fonte)
 
 
 if __name__ == "__main__":

@@ -117,7 +117,7 @@ public sealed partial class AtendimentoTabletTests
     {
         var agora = await PrepararPrazo();
         if (!BancoDosTestes.NoPostgres) return; // SQLite não tem bloqueio consultivo; a rede é a suíte com CLINICA_TESTES_POSTGRES
-        await using var outra = new Npgsql.NpgsqlConnection(db.Database.GetDbConnection().ConnectionString);
+        await using var outra = new Npgsql.NpgsqlConnection(BancoDosTestes.CadeiaDoPostgres(connection));
         await outra.OpenAsync();
         await using var tx = await outra.BeginTransactionAsync();
         await using (var c = new Npgsql.NpgsqlCommand($"SELECT pg_advisory_xact_lock(20260916, {horario.Id})", outra, tx)) await c.ExecuteNonQueryAsync();
