@@ -1,47 +1,43 @@
 name: Deploy do portal, da gestão e do site (VPS)
 
-# Decisão da direção (nov/2026): o merge na main PUBLICA o portal (API + telas do clinica-site) e a
-# gestão web na VPS, sem aprovação manual. Docs: docs/deploy-automatico.md.
+# Dez/2026 (proposta do Arquiteto, docs/ci-homologacao.md — passo 2): o merge na main NÃO publica
+# mais o portal e a gestão na produção. Em 07/12 um merge das 18:08 reiniciou o portal no horário da
+# clínica (502). Agora:
+#   · PRODUÇÃO (portal + gestão) só por "Run workflow" com alvo "producao". O job `aprovacao` usa o
+#     ambiente `producao` (o dono é o revisor) e recusa publicar entre 07h e 18h, de segunda a sexta,
+#     salvo com o campo "urgencia" preenchido com o motivo (vai para o resumo do run).
+#   · O SITE PÚBLICO (clinicasemdormacae.com.br, branch `publicado` do clinica-site) continua sozinho:
+#     a cada 15 min o job `site` compara o commit de `publicado` com o já implantado (marcador no cache
+#     do Actions). Ele tem portão de conteúdo próprio no clinica-site e não reinicia o portal.
 #
-# O que protege a clínica, já que ninguém aprova:
-#   · só publica da main;
+# O que continua protegendo a produção:
 #   · antes de publicar, roda as redes que o CI do PR NÃO roda (API do portal, tablet, gestão web);
 #   · na VPS, o usuário de deploy só executa /usr/local/sbin/clinica-deploy, que confere o SHA-256,
 #     faz backup, troca o release, testa a saúde e VOLTA para o anterior se falhar;
-#   · um deploy por vez (concurrency), nunca cancelando um que já começou;
+#   · um deploy por vez na VPS (concurrency `vps-deploy` nos jobs que publicam);
 #   · migration é dos apps da suíte (release do Velopack): o pacote do portal não migra o banco.
-#
-# O clinica-site não precisa avisar: a cada 15 min o job "pronto"
-# compara o commit da main do clinica-site e o último commit do Clinica que toca o portal com o par
-# já implantado (marcador no cache do Actions). Par novo → publica; par igual → para em segundos.
 # Sem o secret VPS_DEPLOY (VPS ainda não preparada), nada é publicado e o resumo diz por quê.
 #
-# O SITE PÚBLICO (clinicasemdormacae.com.br) vem do branch `publicado` do clinica-site, que o CI de
-# lá só gera quando o portão de conteúdo passa. Tem marcador próprio: mudar o site não reinicia o
-# portal, e o site sai ANTES do portal, para uma falha do portal não segurar o site.
+# Desfazer: reverter o PR que trouxe esta versão (o push na main volta a publicar).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/Clinica.Assinaturas.Api/**'
-      - 'src/Clinica.Gestao.Web/**'
-      - 'src/Clinica.Ui.Blazor/**'
-      - 'src/Clinica.Infrastructure/**'
-      - 'src/Clinica.Application/**'
-      - 'src/Clinica.Domain/**'
-      - 'deploy/tablet/**'
-      - 'deploy/ponte-crm/**'
-      - 'deploy/gestao/**'
-      - 'tools/empacotar-continuidade-tablet.ps1'
-      - 'tools/empacotar-gestao-web.sh'
-      - '.github/workflows/deploy-portal.yml'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      alvo:
+        description: 'O que publicar: "producao" (portal + gestão, pede a aprovação do dono) ou "site" (só o site público)'
+        type: choice
+        options: [producao, site]
+        default: producao
+      urgencia:
+        description: 'Só para publicar entre 07h e 18h (seg–sex): o motivo da urgência'
+        type: string
+        default: ''
 
+# Um run por vez do workflow inteiro; o agendado do site espera a publicação manual terminar.
 concurrency:
-  group: deploy-producao
+  group: deploy-portal-${{ github.event_name == 'schedule' && 'site' || 'manual' }}
   cancel-in-progress: false
 
 permissions:
@@ -56,24 +52,19 @@ jobs:
       publicar: ${{ steps.decisao.outputs.publicar }}
       publicar_site: ${{ steps.decisao.outputs.publicar_site }}
       publicado: ${{ steps.versoes.outputs.publicado }}
-      clinica: ${{ steps.versoes.outputs.clinica }}
       site: ${{ steps.versoes.outputs.site }}
       janela: ${{ steps.versoes.outputs.janela }}
     steps:
       - uses: actions/checkout@v5
         # Sem guardar a credencial do Actions no git: ela passaria na frente do SITE_TOKEN no
         # ls-remote abaixo (na conta pessoal o GITHUB_TOKEN não enxerga o clinica-site privado).
-        with: {fetch-depth: 0, persist-credentials: false}
-      - name: Versões da main
+        with: {persist-credentials: false}
+      - name: Versões do clinica-site
         id: versoes
         env:
           SITE_TOKEN: ${{ secrets.SITE_READ_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          # O último commit que muda o que vai para a VPS (os mesmos caminhos do gatilho de push).
-          clinica=$(git log -1 --format=%H -- src/Clinica.Assinaturas.Api src/Clinica.Gestao.Web src/Clinica.Ui.Blazor \
-            src/Clinica.Infrastructure src/Clinica.Application src/Clinica.Domain deploy/tablet deploy/ponte-crm deploy/gestao \
-            tools/empacotar-continuidade-tablet.ps1 tools/empacotar-gestao-web.sh)
           # O clinica-site é do MESMO dono do repositório (conta pessoal ou organização SemDorclinica).
           # Na conta pessoal ele é PRIVADO e se lê com o secret SITE_READ_TOKEN (só leitura); na
           # organização ele é público e, sem o secret, basta o token do próprio Actions.
@@ -85,24 +76,12 @@ jobs:
             # O site público: o último pacote que passou no portão do clinica-site.
             p=$(awk '$2=="refs/heads/publicado"{print $1}' <<< "$refs"); [[ "$p" =~ ^[a-f0-9]{40}$ ]] && publicado=$p
           fi
-          echo "clinica=$clinica" >> "$GITHUB_OUTPUT"; echo "site=$site" >> "$GITHUB_OUTPUT"; echo "publicado=$publicado" >> "$GITHUB_OUTPUT"
-          # Janela de 6 h: um par que falhou (ex.: migration ainda não aplicada pelo app) é tentado de
-          # novo na janela seguinte, sem um vermelho a cada 15 min.
-          echo "janela=$(date -u +%Y%m%d)-$(( $(date -u +%-H) / 6 ))" >> "$GITHUB_OUTPUT"
-          mkdir -p .implantado && echo "$clinica $site" > .implantado/par
-      - name: Já implantado?
-        id: marcador
-        uses: actions/cache/restore@v4
-        with:
-          path: .implantado
-          key: portal-implantado-${{ steps.versoes.outputs.clinica }}-${{ steps.versoes.outputs.site }}
-      - name: Falhou nesta janela?
-        id: falha
-        uses: actions/cache/restore@v4
-        with:
-          path: .implantado
-          key: portal-falhou-${{ steps.versoes.outputs.clinica }}-${{ steps.versoes.outputs.site }}-${{ steps.versoes.outputs.janela }}
-          lookup-only: true
+          {
+            echo "site=$site"; echo "publicado=$publicado"
+            # Janela de 6 h: um site que falhou é tentado de novo na janela seguinte, sem um vermelho a cada 15 min.
+            echo "janela=$(date -u +%Y%m%d)-$(( $(date -u +%-H) / 6 ))"
+          } >> "$GITHUB_OUTPUT"
+          mkdir -p .implantado && echo "$publicado" > .implantado/site
       - name: Site público já implantado?
         id: marcador_site
         uses: actions/cache/restore@v4
@@ -123,11 +102,12 @@ jobs:
           VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
           SITE: ${{ steps.versoes.outputs.site }}
           PUBLICADO: ${{ steps.versoes.outputs.publicado }}
-          IMPLANTADO: ${{ steps.marcador.outputs.cache-hit }}
-          FALHOU: ${{ steps.falha.outputs.cache-hit }}
           SITE_IMPLANTADO: ${{ steps.marcador_site.outputs.cache-hit }}
           SITE_FALHOU: ${{ steps.falha_site.outputs.cache-hit }}
+          ALVO: ${{ github.event_name == 'workflow_dispatch' && inputs.alvo || 'site' }}
         run: |
+          # O site público: sozinho no agendamento; no Run workflow, sempre (inclusive no alvo "producao",
+          # que também o leva quando há versão nova — publicar o mesmo commit de novo é inofensivo).
           if [ -z "$VPS_DEPLOY" ] || [ "$PUBLICADO" = "nenhum" ]; then
             echo "publicar_site=false" >> "$GITHUB_OUTPUT"
           elif [ "$SITE_IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
@@ -138,19 +118,91 @@ jobs:
           else
             echo "publicar_site=true" >> "$GITHUB_OUTPUT"
           fi
-          if [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
+          # O portal e a gestão: SÓ no Run workflow com alvo "producao" (o merge e o agendamento não publicam).
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$ALVO" != "producao" ]; then
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$VPS_DEPLOY" ] || [ "$SITE" = "sem-token" ]; then
             echo "publicar=false" >> "$GITHUB_OUTPUT"
             echo "### Deploy não configurado: falta o secret VPS_DEPLOY ou o acesso ao clinica-site (docs/deploy-automatico.md)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$IMPLANTADO" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
-            echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "Nada novo: este par de versões já está na VPS." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$FALHOU" = "true" ] && [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            echo "publicar=false" >> "$GITHUB_OUTPUT"
-            echo "Este par falhou há pouco; nova tentativa na próxima janela de 6 h (ou Run workflow)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "publicar=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # ============================================================
+  # O site público: sozinho, sem aprovação (tem portão próprio no clinica-site).
+  # ============================================================
+  site:
+    name: Publicar o site público
+    needs: pronto
+    if: needs.pronto.outputs.publicar_site == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Código do Clinica (main)
+        uses: actions/checkout@v5
+        with: {path: Clinica}
+      - name: Atualizador do site (main do clinica-site)
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/clinica-site
+          ref: ${{ needs.pronto.outputs.site }}
+          path: clinica-site
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
+      - name: Site público (branch publicado do clinica-site)
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/clinica-site
+          ref: ${{ needs.pronto.outputs.publicado }}
+          path: publicado
+          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
+      - name: Empacotar o site público
+        id: site
+        env:
+          COMMIT: ${{ needs.pronto.outputs.publicado }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/site-$COMMIT"; mkdir -p "$d"
+          git -C publicado archive -o "$d/publicado.tar" "$COMMIT"
+          cp clinica-site/infra/atualizar.py "$d/atualizar.py"
+          pacote="$RUNNER_TEMP/site-$COMMIT.tar.gz"
+          tar -czf "$pacote" -C "$RUNNER_TEMP" "site-$COMMIT/atualizar.py" "site-$COMMIT/publicado.tar"
+          echo "pacote=$pacote" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$pacote" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: ./Clinica/.github/acoes/acesso-vps
+        with:
+          vps-deploy: ${{ secrets.VPS_DEPLOY }}
+      - name: Publicar o site público
+        id: pub_site
+        run: |
+          set -euo pipefail
+          scp -q "${{ steps.site.outputs.pacote }}" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy site "$(basename "${{ steps.site.outputs.pacote }}")" "${{ steps.site.outputs.sha256 }}"
+      - name: Marcar o site público como implantado
+        if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
+        run: mkdir -p .site && echo "${{ needs.pronto.outputs.publicado }}" > .site/publicado
+      - if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .site
+          key: site-implantado-${{ needs.pronto.outputs.publicado }}
+      - name: Marcar a falha do site público nesta janela
+        if: failure() && steps.pub_site.outcome != 'success'
+        run: mkdir -p .site && echo falhou > .site/publicado
+      - if: failure() && steps.pub_site.outcome != 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .site
+          key: site-falhou-${{ needs.pronto.outputs.publicado }}-${{ needs.pronto.outputs.janela }}
+      - name: Resumo
+        if: always()
+        run: |
+          echo "- Site público: \`publicado\` em \`${{ needs.pronto.outputs.publicado }}\` · sha256 \`${{ steps.site.outputs.sha256 }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================
+  # Produção: portal + gestão. Só por Run workflow, com a aprovação do dono e a janela das 18h.
+  # ============================================================
   conferir:
     name: Conferir antes de publicar
     needs: pronto
@@ -169,66 +221,65 @@ jobs:
       - name: Catálogo da gestão em dia (checagem 50)
         run: python3 tools/gerar-catalogo-gestao-web.py --conferir
 
-  publicar:
-    name: Publicar na VPS
+  # A aprovação fica num job PRÓPRIO, antes do que publica: esperar o dono não segura a vez da VPS
+  # (concurrency `vps-deploy`), e o site público continua saindo enquanto a aprovação está pendente.
+  aprovacao:
+    name: Aprovação do dono e janela das 18h
     needs: [pronto, conferir]
-    # O "conferir" só roda quando o portal muda; uma mudança só do site público publica sem ele.
-    if: >-
-      ${{ !cancelled() && needs.pronto.result == 'success'
-      && (needs.conferir.result == 'success' || needs.conferir.result == 'skipped')
-      && (needs.pronto.outputs.publicar == 'true' || needs.pronto.outputs.publicar_site == 'true') }}
+    if: needs.pronto.outputs.publicar == 'true'
     runs-on: ubuntu-latest
-    env:
-      PORTAL: ${{ needs.pronto.outputs.publicar }}
-      SITE_PUBLICO: ${{ needs.pronto.outputs.publicar_site }}
+    environment: producao
+    steps:
+      - name: Fora do horário da clínica, ou urgência com motivo
+        env:
+          URGENCIA: ${{ inputs.urgencia }}
+        run: |
+          set -euo pipefail
+          dia=$(TZ=America/Sao_Paulo date +%u); hora=$((10#$(TZ=America/Sao_Paulo date +%H)))
+          agora=$(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')
+          motivo=$(printf '%s' "$URGENCIA" | tr -d '\r\n' | cut -c1-240)
+          if [ "$dia" -le 5 ] && [ "$hora" -ge 7 ] && [ "$hora" -lt 18 ]; then
+            if [ -z "${motivo// /}" ]; then
+              echo "::error title=Horário da clínica::Agora é $agora (Brasília), entre 07h e 18h de segunda a sexta. Publique depois das 18h, ou rode de novo com o campo \"urgencia\" preenchido com o motivo."
+              exit 1
+            fi
+            echo "::warning title=Publicação no horário da clínica::Urgência: $motivo"
+            echo "### ⚠️ Publicação no horário da clínica ($agora) — urgência: $motivo" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Fora do horário da clínica ($agora, Brasília): pode publicar." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Aprovado por quem revisou o ambiente \`producao\`; disparado por @${GITHUB_ACTOR}." >> "$GITHUB_STEP_SUMMARY"
+
+  producao:
+    name: Publicar na produção (portal + gestão)
+    needs: [pronto, aprovacao]
+    if: needs.pronto.outputs.publicar == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
     steps:
       - name: Código da API e da gestão (main)
         uses: actions/checkout@v5
         with: {path: Clinica}
-      - name: Telas do portal e atualizador do site (main do clinica-site)
+      - name: Telas do portal (main do clinica-site)
         uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/clinica-site
           ref: ${{ needs.pronto.outputs.site }}
           path: clinica-site
           token: ${{ secrets.SITE_READ_TOKEN || github.token }}
-      - name: Site público (branch publicado do clinica-site)
-        if: env.SITE_PUBLICO == 'true'
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ github.repository_owner }}/clinica-site
-          ref: ${{ needs.pronto.outputs.publicado }}
-          path: publicado
-          token: ${{ secrets.SITE_READ_TOKEN || github.token }}
       - uses: actions/setup-dotnet@v5
-        if: env.PORTAL == 'true'
         with: {dotnet-version: '8.0.x'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v4
-        if: env.PORTAL == 'true'
         with: {node-version: '24'}
       - name: Dependências das telas (visualizador de PDF do portal)
-        if: env.PORTAL == 'true'
         working-directory: clinica-site
         run: npm ci
-      - name: Empacotar o site público
-        id: site
-        if: env.SITE_PUBLICO == 'true'
-        env:
-          COMMIT: ${{ needs.pronto.outputs.publicado }}
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/site-$COMMIT"; mkdir -p "$d"
-          git -C publicado archive -o "$d/publicado.tar" "$COMMIT"
-          cp clinica-site/infra/atualizar.py "$d/atualizar.py"
-          pacote="$RUNNER_TEMP/site-$COMMIT.tar.gz"
-          tar -czf "$pacote" -C "$RUNNER_TEMP" "site-$COMMIT/atualizar.py" "site-$COMMIT/publicado.tar"
-          echo "pacote=$pacote" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum "$pacote" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Empacotar o portal (sem migration)
         id: portal
-        if: env.PORTAL == 'true'
         shell: pwsh
         run: |
           $saida = & ./Clinica/tools/empacotar-continuidade-tablet.ps1 -Site ./clinica-site -SemMigracao
@@ -238,129 +289,26 @@ jobs:
           "sha256=$((Get-FileHash -LiteralPath $pacote -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - name: Empacotar a gestão web
         id: gestao
-        if: env.PORTAL == 'true'
         run: ./Clinica/tools/empacotar-gestao-web.sh | tee /dev/stderr | grep -E '^(pacote|sha256)=' >> "$GITHUB_OUTPUT"
-      - name: Acesso à VPS pelo túnel da Cloudflare (sem porta 22 aberta)
-        env:
-          # Um secret só, gerado na VPS por deploy/vps/preparar-vps.sh: base64 de linhas CHAVE=valor.
-          VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
-        run: |
-          set -euo pipefail
-          declare -A v
-          while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
-          HOST="${v[HOST]}"; CF_ID="${v[CF_ID]}"; CF_SECRET="${v[CF_SECRET]}"
-          for x in HOST CF_ID CF_SECRET; do echo "::add-mask::${!x}"; done
-          CHAVE="$(printf '%s' "${v[CHAVE_B64]}" | base64 -d)"
-          HOSTS="$(printf '%s' "${v[HOSTS_B64]}" | base64 -d)"
-          curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2024.12.2/cloudflared-linux-amd64.deb
-          sudo dpkg -i /tmp/cloudflared.deb
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$CHAVE" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
-          cat > ~/.ssh/config <<CFG
-          Host vps
-            HostName $HOST
-            User clinica-deploy
-            IdentityFile ~/.ssh/deploy
-            IdentitiesOnly yes
-            StrictHostKeyChecking yes
-            UserKnownHostsFile ~/.ssh/known_hosts
-            ProxyCommand cloudflared access ssh --hostname %h --service-token-id $CF_ID --service-token-secret $CF_SECRET
-          CFG
-          chmod 600 ~/.ssh/config
-      - name: Testar o acesso à VPS (diagnóstico legível se falhar)
-        env:
-          VPS_DEPLOY: ${{ secrets.VPS_DEPLOY }}
-        run: |
-          # Os segredos já estão mascarados (add-mask); o -v mostra em que etapa a conexão cai:
-          # Access (cloudflared), chave do servidor, autenticação ou o comando restrito.
-          if ! ssh -o ConnectTimeout=30 -o BatchMode=yes vps true 2> ssh.log; then
-            # O Access aceita o service token? 403 = token recusado (ID/segredo errados ou fora da
-            # política); qualquer outro código = o token passou e o problema é depois do Access.
-            declare -A v
-            while IFS='=' read -r k val; do [ -n "$k" ] && v[$k]="$val"; done < <(printf '%s' "$VPS_DEPLOY" | base64 -d)
-            curl -s -o /dev/null -w "Access com o service token: HTTP %{http_code}\n" \
-              -H "CF-Access-Client-Id: ${v[CF_ID]}" -H "CF-Access-Client-Secret: ${v[CF_SECRET]}" "https://${v[HOST]}/"
-            timeout 15 cloudflared access ssh --hostname "${v[HOST]}" --service-token-id "${v[CF_ID]}" \
-              --service-token-secret "${v[CF_SECRET]}" --loglevel debug --logfile /tmp/cf.log < /dev/null > /dev/null 2>&1 || true
-            echo "--- cloudflared:"; tail -15 /tmp/cf.log 2>/dev/null || true
-            grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting|channel|client_input)' ssh.log | tail -25
-            ssh -v -o ConnectTimeout=30 -o BatchMode=yes vps true 2>&1 | grep -vE 'debug1: (Reading|Applying|identity file|Local version|compat|kex_|SSH2_MSG|expecting)' | tail -30
-            exit 1
-          fi
-          echo "acesso à VPS ok"
-      # Nov/2026: em 24/11 o disco da VPS encheu e o scp do pacote falhou ("write remote … Failure") — e,
-      # pior, o Postgres parou de gravar. Antes de copiar qualquer pacote, o espaço livre é conferido e o
-      # deploy PARA com a frase certa em vez de piorar o disco. A faxina de releases antigos roda no atualizador.
-      - name: Espaço livre na VPS
-        run: |
-          set -euo pipefail
-          livre=$(ssh -o ConnectTimeout=30 -o BatchMode=yes vps df --output=avail -BG / | tail -1 | tr -dc '0-9')
-          echo "Livre em / na VPS: ${livre}G"
-          if [ -z "$livre" ] || [ "$livre" -lt 5 ]; then
-            echo "::error title=Disco da VPS quase cheio::Só ${livre:-?}G livres em / (mínimo 5G). Nada foi copiado nem trocado. Libere espaço (releases antigos em /opt/clinica-tablet/releases, pacotes em /home/clinica-admin/tablet-stage) e rode de novo. Disco cheio também para o Postgres."
-            exit 1
-          fi
-      - name: Publicar o site público
-        id: pub_site
-        if: env.SITE_PUBLICO == 'true'
-        run: |
-          set -euo pipefail
-          scp -q "${{ steps.site.outputs.pacote }}" vps:stage/
-          ssh vps sudo /usr/local/sbin/clinica-deploy site "$(basename "${{ steps.site.outputs.pacote }}")" "${{ steps.site.outputs.sha256 }}"
-      - name: Marcar o site público como implantado
-        if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
-        run: mkdir -p .site && echo "${{ needs.pronto.outputs.publicado }}" > .site/publicado
-      - if: ${{ !cancelled() && steps.pub_site.outcome == 'success' }}
-        uses: actions/cache/save@v4
+      - uses: ./Clinica/.github/acoes/acesso-vps
         with:
-          path: .site
-          key: site-implantado-${{ needs.pronto.outputs.publicado }}
+          vps-deploy: ${{ secrets.VPS_DEPLOY }}
       - name: Publicar o portal (API + telas)
         id: pub_portal
-        if: env.PORTAL == 'true' && !cancelled() && steps.portal.outcome == 'success' && steps.gestao.outcome == 'success'
         run: |
           set -euo pipefail
           scp -q "${{ steps.portal.outputs.pacote }}" vps:stage/
           ssh vps sudo /usr/local/sbin/clinica-deploy portal "$(basename "${{ steps.portal.outputs.pacote }}")" "${{ steps.portal.outputs.sha256 }}"
       - name: Publicar a gestão web
-        id: pub_gestao
-        if: env.PORTAL == 'true' && !cancelled() && steps.pub_portal.outcome == 'success'
         run: |
           set -euo pipefail
           scp -q "${{ steps.gestao.outputs.pacote }}" vps:stage/
           ssh vps sudo /usr/local/sbin/clinica-deploy gestao "$(basename "${{ steps.gestao.outputs.pacote }}")" "${{ steps.gestao.outputs.sha256 }}"
-      - name: Marcar este par como implantado
-        id: marca_portal
-        if: ${{ !cancelled() && steps.pub_gestao.outcome == 'success' }}
-        run: mkdir -p .implantado && echo "${{ needs.pronto.outputs.clinica }} ${{ needs.pronto.outputs.site }}" > .implantado/par
-      - if: ${{ !cancelled() && steps.marca_portal.outcome == 'success' }}
-        uses: actions/cache/save@v4
-        with:
-          path: .implantado
-          key: portal-implantado-${{ needs.pronto.outputs.clinica }}-${{ needs.pronto.outputs.site }}
-      - name: Marcar a falha desta janela
-        if: failure() && env.PORTAL == 'true' && steps.marca_portal.outcome != 'success'
-        run: mkdir -p .implantado && echo falhou > .implantado/par
-      - if: failure() && env.PORTAL == 'true' && steps.marca_portal.outcome != 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: .implantado
-          key: portal-falhou-${{ needs.pronto.outputs.clinica }}-${{ needs.pronto.outputs.site }}-${{ needs.pronto.outputs.janela }}
-      - name: Marcar a falha do site público nesta janela
-        if: failure() && env.SITE_PUBLICO == 'true' && steps.pub_site.outcome != 'success'
-        run: mkdir -p .site && echo falhou > .site/publicado
-      - if: failure() && env.SITE_PUBLICO == 'true' && steps.pub_site.outcome != 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: .site
-          key: site-falhou-${{ needs.pronto.outputs.publicado }}-${{ needs.pronto.outputs.janela }}
       - name: Resumo
         if: always()
         run: |
           {
-            echo "### Deploy do portal, da gestão e do site"
-            [ "$SITE_PUBLICO" = "true" ] && echo "- Site público: \`publicado\` em \`${{ needs.pronto.outputs.publicado }}\` · sha256 \`${{ steps.site.outputs.sha256 }}\`"
+            echo "### Deploy do portal e da gestão (produção)"
             echo "- Portal: \`$(basename "${{ steps.portal.outputs.pacote }}")\` · sha256 \`${{ steps.portal.outputs.sha256 }}\`"
             echo "- Gestão: \`$(basename "${{ steps.gestao.outputs.pacote }}")\` · sha256 \`${{ steps.gestao.outputs.sha256 }}\`"
             echo "Se a saúde falhou, o atualizador voltou para o release anterior — o passo aparece em vermelho."
