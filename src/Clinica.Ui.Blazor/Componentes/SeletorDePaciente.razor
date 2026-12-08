@@ -12,7 +12,7 @@
     <div class="seletor-escolhido">
         <span class="avatar">@Iniciais(p.Nome)</span>
         <span class="seletor-nome"><span class="principal">@p.Nome</span>
-            @if (!string.IsNullOrWhiteSpace(p.Telefone)) { <span class="secundario">@p.Telefone</span> }</span>
+            @if (!string.IsNullOrWhiteSpace(p.Telefone)) { <span class="secundario">@p.TelefoneFormatado</span> }</span>
         <button type="button" class="botao mini" @onclick="Trocar">Trocar</button>
     </div>
 }
@@ -33,7 +33,7 @@ else
             {
                 <li role="option" @onclick="() => Escolher(r)">
                     <span class="principal">@r.Nome</span>
-                    @if (!string.IsNullOrWhiteSpace(r.Telefone)) { <span class="secundario">@r.Telefone</span> }
+                    @if (!string.IsNullOrWhiteSpace(r.Telefone)) { <span class="secundario">@r.TelefoneFormatado</span> }
                 </li>
             }
         </ul>
@@ -41,6 +41,13 @@ else
     else if (_buscou && !string.IsNullOrWhiteSpace(_termo))
     {
         <span class="campo-dica">Nenhum paciente com "@_termo".</span>
+        @if (AoCadastrar.HasDelegate)
+        {
+            @* Quem procura e não acha cadastra ali mesmo (bateria leiga HML, dez/2026): sair da tela para cadastrar
+               e voltar perdia o que já estava escolhido. Quem abre o cadastro é o dono do seletor. *@
+            <button type="button" class="botao mini seletor-cadastrar" @onclick="() => AoCadastrar.InvokeAsync(_termo.Trim())">
+                <Icone Nome="mais" />@(RotuloCadastrarComNome?.Invoke(_termo) ?? RotuloCadastrar)</button>
+        }
     }
 }
 
@@ -48,6 +55,11 @@ else
     [Parameter] public Paciente? Selecionado { get; set; }
     [Parameter] public EventCallback<Paciente?> SelecionadoChanged { get; set; }
     [Parameter] public string Placeholder { get; set; } = "Digite o nome ou o CPF";
+    /// <summary>Oferece o cadastro quando a busca não acha ninguém; recebe o que foi digitado. Sem ele, não há botão.</summary>
+    [Parameter] public EventCallback<string> AoCadastrar { get; set; }
+    [Parameter] public string RotuloCadastrar { get; set; } = "Cadastrar paciente";
+    /// <summary>Opcional: o rótulo a partir do que foi digitado (vence o <see cref="RotuloCadastrar"/>).</summary>
+    [Parameter] public Func<string, string>? RotuloCadastrarComNome { get; set; }
 
     private string _termo = string.Empty;
     private List<Paciente> _resultados = [];

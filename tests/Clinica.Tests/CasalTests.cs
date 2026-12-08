@@ -82,6 +82,16 @@ public class CasalTests : IDisposable
     // ==================== a regra pura ====================
 
     [Fact]
+    public void A_linha_do_parceiro_mostra_o_telefone_com_mascara_mesmo_de_ficha_antiga_sem_ela()
+    {
+        var semMascara = new Paciente { Nome = "Beto Ficticio", Telefone = "22999990002", Convenio = Convenio.UnimedPadrao };
+        CasalNaTela.LinhaDoParceiro(semMascara, particular: true).Should().Be($"(22) 99999-0002 · {FormaDeAtendimentoNaTela.RotuloParticular}");
+
+        var semTelefone = new Paciente { Nome = "Beto Ficticio", Convenio = Convenio.UnimedPadrao };
+        CasalNaTela.LinhaDoParceiro(semTelefone, particular: true).Should().Be(FormaDeAtendimentoNaTela.RotuloParticular);
+    }
+
+    [Fact]
     public void Cada_um_paga_a_metade_do_preco_na_sua_cobranca_e_o_centavo_impar_fica_na_titular()
     {
         CasalNaAgenda.ValorDoCasal(700m, 700m).Should().Be(700m, "350 + 350");

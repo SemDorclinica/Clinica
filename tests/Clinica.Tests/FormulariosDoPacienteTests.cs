@@ -1,4 +1,5 @@
 using Bunit;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -253,6 +254,69 @@ public sealed class FormulariosDoPacienteTests : IDisposable
 
     // ==================== apoio ====================
 
+    // ==================== parceiro do casal (bateria leiga HML, dez/2026) ====================
+
+    [Fact]
+    public async Task Busca_do_parceiro_sem_resultado_cadastra_ali_e_quem_nasce_vira_o_parceiro_com_o_telefone_mascarado()
+    {
+        var anaId = await PacienteAsync("Ana Ficticia", ConvenioCadastro.CodigoParticular);
+        Paciente ana;
+        using (var db = Db()) ana = await db.Pacientes.AsNoTracking().SingleAsync(x => x.Id == anaId);
+        Paciente? parceiro = null;
+        var camada = _ctx.RenderComponent<CamadaDoPaciente>();
+        var casal = _ctx.RenderComponent<EscolhaDoCasal>(p => p
+            .Add(x => x.Titular, ana).Add(x => x.TitularParticular, true).Add(x => x.Casal, true)
+            .Add(x => x.PodeCadastrar, true)
+            .Add(x => x.ParceiroChanged, (Paciente? q) => parceiro = q));
+
+        casal.Find(".busca input").Input("Beto Ficticio");
+        casal.WaitForAssertion(() => casal.Markup.Should().Contain("Nenhum paciente com"), Prazo);
+        Botao(casal, "Cadastrar Beto Ficticio").Click();
+
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain("Novo paciente"), Prazo);
+        camada.Find("input.campo").GetAttribute("value").Should().Be("Beto Ficticio", "o nome procurado já vem no cadastro");
+        camada.Find("input[aria-label='CPF obrigatório']").Input(CpfValido);
+        camada.FindAll("input.campo").First(i => i.GetAttribute("maxlength") == "20").Change("22999990002");
+        SelectDoConvenio(camada).Change(ConvenioCadastro.CodigoParticular);
+        var sexo = camada.Find("select[aria-label='Sexo']");
+        sexo.GetAttribute("value").Should().BeEmpty("o parceiro não nasce \"Feminino\" sem ninguém escolher");
+        Botao(camada, "Salvar cadastro").Click();
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain(CadastroPacienteNaTela.EscolhaOSexo), Prazo);
+        parceiro.Should().BeNull("sem o sexo escolhido, nada é gravado");
+        camada.Find("select[aria-label='Sexo']").Change(nameof(Sexo.Masculino));
+        Botao(camada, "Salvar cadastro").Click();
+
+        casal.WaitForAssertion(() => parceiro.Should().NotBeNull("quem nasceu vira o parceiro, sem nova busca"), Prazo);
+        parceiro!.Nome.Should().Be("Beto Ficticio");
+        parceiro.Sexo.Should().Be(Sexo.Masculino);
+        using var db2 = Db();
+        (await db2.Pacientes.SingleAsync(x => x.Id == parceiro.Id)).Telefone.Should().Be("(22) 99999-0002",
+            "a ficha guarda o telefone no mesmo formato da importação, e as telas a mostram como está");
+    }
+
+    [Fact]
+    public async Task Sem_permissao_de_cadastrar_a_busca_do_parceiro_so_diz_que_nao_achou()
+    {
+        var anaId = await PacienteAsync("Ana Ficticia", ConvenioCadastro.CodigoParticular);
+        Paciente ana;
+        using (var db = Db()) ana = await db.Pacientes.AsNoTracking().SingleAsync(x => x.Id == anaId);
+        var casal = _ctx.RenderComponent<EscolhaDoCasal>(p => p
+            .Add(x => x.Titular, ana).Add(x => x.TitularParticular, true).Add(x => x.Casal, true));
+
+        casal.Find(".busca input").Input("Beto Ficticio");
+        casal.WaitForAssertion(() => casal.Markup.Should().Contain("Nenhum paciente com"), Prazo);
+        casal.FindAll("button").Should().NotContain(b => b.TextContent.Contains("Cadastrar"));
+    }
+
+    [Theory]
+    [InlineData("22999990002", "(22) 99999-0002")]
+    [InlineData(" (22) 2522-1234 ", "(22) 2522-1234")]
+    [InlineData("+55 22 99999-0002", "+55 22 99999-0002")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void O_telefone_da_ficha_e_gravado_com_mascara(string? digitado, string? gravado)
+        => PacienteService.TelefoneDoCadastro(digitado).Should().Be(gravado);
+
     private ClinicaDbContext Db() => new(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conexao).Options);
 
     private async Task<int> PacienteAsync(string nome, string codigo, string? cpf = null)
@@ -272,7 +336,8 @@ public sealed class FormulariosDoPacienteTests : IDisposable
         => c.FindAll("button").First(b => b.TextContent.Trim() == rotulo);
 
     private static AngleSharp.Dom.IElement SelectDoConvenio<T>(IRenderedComponent<T> c) where T : Microsoft.AspNetCore.Components.IComponent
-        => c.FindAll("select").First(s => s.QuerySelectorAll("option").Any(o => o.TextContent.Contains("escolha")));
+        => c.FindAll("select").First(s => s.GetAttribute("aria-label") != "Sexo"
+                                          && s.QuerySelectorAll("option").Any(o => o.TextContent.Contains("escolha")));
 
     private sealed class HostMudo : IHostDaTela
     {
