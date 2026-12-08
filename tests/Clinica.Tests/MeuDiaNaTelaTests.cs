@@ -111,4 +111,16 @@ public class MeuDiaNaTelaTests
         Assert.Equal(StatusDaFila.Palavra(StatusAgendamento.Agendado, EtapaFila.Chegou), l.Status);
         Assert.Equal("no-local", l.GrupoVisual);
     }
+
+    [Fact]
+    public void O_selo_da_infertilidade_do_particular_nao_fala_em_guia()
+    {
+        // Bateria leiga da homologação (dez/2026): o particular via "Lançado na guia de Ginecologia" na Minha agenda.
+        var particular = MeuDiaNaTela.Linha(S(1, 8) with { InfertilidadeGuiaDe = "Ginecologia", Particular = true }, Hoje);
+        Assert.Equal("Classificado como Ginecologia", particular.SeloDaInfertilidade);
+        Assert.Contains("não há guia", particular.DicaDaInfertilidade);
+
+        var convenio = MeuDiaNaTela.Linha(S(2, 9) with { InfertilidadeGuiaDe = "Ginecologia" }, Hoje);
+        Assert.Equal("Lançado na guia de Ginecologia", convenio.SeloDaInfertilidade);
+    }
 }

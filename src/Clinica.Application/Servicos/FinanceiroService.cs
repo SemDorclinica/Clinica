@@ -256,6 +256,62 @@ public sealed class FinanceiroService
     }, ct);
 
     /// <summary>
+    /// Diz COMO foi paga uma entrada que já está no caixa sem forma (dez/2026, bateria leiga da homologação): o
+    /// particular entra no caixa sozinho, recebido e sem forma, quando a sessão é lançada
+    /// (<see cref="ReceitaDoParticularService"/>); o fechamento perguntava a forma e não tinha onde gravá-la. Aqui ela
+    /// entra NA MESMA linha (nunca uma segunda entrada), com as deduções do dia e a trilha. O valor não muda: quem
+    /// quiser outro valor ajusta o lançamento no Financeiro.
+    /// </summary>
+    public Task<LancamentoFinanceiro> InformarFormaAsync(int lancamentoId, FormaPagamento forma,
+        DateOnly? dataPagamento = null, string? adquirente = null, string? bandeira = null, int parcelas = 1,
+        int? categoriaId = null, string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException($"Lançamento {lancamentoId} não encontrado.");
+        if (lancamento.Tipo != TipoLancamento.Entrada || lancamento.Status != StatusLancamento.Realizado)
+            throw new InvalidOperationException("Só uma entrada já recebida ganha a forma de pagamento por aqui.");
+        if (lancamento.FormaPagamento is not null)
+            throw new InvalidOperationException("Esta entrada já tem forma de pagamento. Para mudá-la, ajuste o lançamento no Financeiro.");
+        if (lancamento.Conciliado || lancamento.RecebimentoConfirmadoEm is not null)
+            throw new InvalidOperationException("Esta entrada já foi conciliada. Ajuste a forma pelo Financeiro.");
+
+        var dia = dataPagamento ?? lancamento.DataPagamento ?? lancamento.Data;
+        // A gaveta conferida só recusa DINHEIRO (a regra de sempre do caixa): sem forma, a entrada não estava nela.
+        await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dia, forma, ct);
+        var d = await new TaxaService(_repo).CalcularPagamentoPacienteAsync(lancamento.Valor, dia, forma,
+            adquirente, bandeira, parcelas, ct);
+        var cartao = TaxaService.ModalidadeDe(forma) is not null;
+
+        lancamento.FormaPagamento = forma;
+        lancamento.DataPagamento = dia;
+        lancamento.Adquirente = cartao ? adquirente?.Trim() : null;
+        lancamento.Bandeira = cartao ? bandeira?.Trim() : null;
+        lancamento.Parcelas = cartao ? parcelas : null;
+        lancamento.ModalidadeCartao = TaxaService.ModalidadeDe(forma, parcelas);
+        lancamento.TaxaPercentual = d.TaxaPercentual;
+        lancamento.ValorTaxa = d.ValorTaxa;
+        lancamento.AliquotaImposto = d.AliquotaImposto;
+        lancamento.ValorImposto = d.ValorImposto;
+        lancamento.DetalheImposto = d.DetalheImposto;
+        lancamento.PrevisaoRecebimento = d.PrevisaoRecebimento;
+        if (categoriaId is not null && lancamento.CategoriaFinanceiraId is null) lancamento.CategoriaFinanceiraId = categoriaId;
+
+        await RegistrarAsync("LancamentoFormaInformada",
+            $"{lancamento.Valor:C} — {RotuloDaForma(forma)} — {lancamento.Descricao}", lancamento, operador, ct);
+        await _repo.SalvarAsync(ct);
+        await new CalendarioCartaoService(_repo).CriarAsync(lancamento, d.LiquidacaoMensal, ct);
+        return lancamento;
+    }, ct);
+
+    private static string RotuloDaForma(FormaPagamento forma) => forma switch
+    {
+        FormaPagamento.CartaoCredito => "cartão de crédito",
+        FormaPagamento.CartaoDebito => "cartão de débito",
+        _ => forma.ToString()
+    };
+
+    /// <summary>
     /// Cancela um lançamento. Nunca apaga: o registro sai dos totais mas permanece no
     /// histórico, junto com o motivo.
     /// </summary>

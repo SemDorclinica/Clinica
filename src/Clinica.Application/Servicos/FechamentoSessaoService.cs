@@ -47,7 +47,20 @@ public sealed record PropostaFechamento(
     /// tela diz por quê em vez de deixar o campo vazio parecendo "grátis".
     /// </summary>
     public bool ParticularSemPreco => EhParticular && !TemPacote && ValorSugerido is null;
+
+    /// <summary>
+    /// A entrada que JÁ ESTÁ no caixa, recebida e SEM forma de pagamento (dez/2026): o particular entra sozinho
+    /// quando a sessão é lançada (<see cref="ReceitaDoParticularService"/>, decisão do dono), e o fechamento só
+    /// completa COMO foi pago, nessa mesma linha. Nulo quando não há (ou quando ela já tem forma).
+    /// </summary>
+    public EntradaSemFormaNoCaixa? EntradaSemForma { get; init; }
+
+    /// <summary>As partes do casal na entrada (titular primeiro), quando a sessão é de casal; nulo fora dele.</summary>
+    public IReadOnlyList<decimal>? PartesDoCasal { get; init; }
 }
+
+/// <summary>A entrada do horário que já está no caixa sem dizer como foi paga.</summary>
+public sealed record EntradaSemFormaNoCaixa(int LancamentoId, decimal Valor);
 
 /// <summary>Quantidade decidida para um insumo (o que a recepção confirmou na tela).</summary>
 public sealed record InsumoAConsumir(int ItemId, decimal Quantidade);
@@ -237,9 +250,29 @@ public sealed class FechamentoSessaoService
 
         // PAGO AO MARCAR (nov/2026): o dinheiro desta sessão já está no caixa, preso ao horário.
         // Perguntar de novo no Finalizar é cobrar duas vezes — a mesma razão do pacote.
+        // Dez/2026: no casal, a entrada pode estar no horário da TITULAR (o parceiro não tem entrada própria). Sem olhar lá, o "Fechar sessão" do parceiro oferecia cobrar o casal de novo.
         var jaPago = false;
-        try { jaPago = (await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Count > 0; }
+        LancamentoFinanceiro? semForma = null;
+        try
+        {
+            var entradas = await EntradasDaSessaoAsync(ag, ct);
+            jaPago = entradas.Count > 0;
+            semForma = entradas.FirstOrDefault(l => l.Status == StatusLancamento.Realizado && l.FormaPagamento is null);
+        }
         catch (Exception ex) { Diagnostico.Registrar("Fechamento da sessão — pagamento na marcação não pôde ser lido", ex); }
+
+        // A sessão já está no caixa sem forma: o valor É o dela (não o "último recebimento", que pode ser ela mesma).
+        IReadOnlyList<decimal>? partes = null;
+        if (semForma is not null)
+        {
+            (valor, procedencia) = (semForma.Valor, ProcedenciaDaEntradaSemForma);
+            try
+            {
+                if (await CasalSeparacao.PartesDoReciboAsync(_repo, semForma, ct) is { Count: > 1 } doCasal)
+                    partes = doCasal.Select(x => x.Valor).ToList();
+            }
+            catch (Exception ex) { Diagnostico.Registrar("Fechamento da sessão — partes do casal não puderam ser lidas", ex); }
+        }
 
         // Sem histórico, o particular ainda pode ter PREÇO: a tabela do particular por
         // especialidade atendida, cadastrada no Gerente (set/2026). O histórico vem
@@ -266,7 +299,39 @@ public sealed class FechamentoSessaoService
             // por padrão viraria receita fantasma no caixa.
             SugereLancamento: !jaPago && pacote is null && (ehParticular || valor is not null),
             Insumos: insumos,
-            EhParticular: ehParticular);
+            EhParticular: ehParticular)
+        {
+            EntradaSemForma = semForma is null ? null : new EntradaSemFormaNoCaixa(semForma.Id, semForma.Valor),
+            PartesDoCasal = partes
+        };
+    }
+
+    /// <summary>De onde vem o valor quando a sessão já entrou no caixa sem forma.</summary>
+    public const string ProcedenciaDaEntradaSemForma =
+        "já está no caixa desde que a sessão foi lançada; falta só dizer como foi pago";
+
+    /// <summary>
+    /// As entradas vivas presas ao horário desta sessão e, quando o horário é o do PARCEIRO de um casal cuja
+    /// titular é particular, as do horário da titular (é lá que o casal paga uma vez só).
+    /// </summary>
+    private async Task<IReadOnlyList<LancamentoFinanceiro>> EntradasDaSessaoAsync(Agendamento ag, CancellationToken ct)
+    {
+        var horarios = new List<Agendamento> { ag };
+        if (ag.CasalId is { } casal && ag.CasalTitular != true)
+        {
+            var titular = (await _repo.AgendamentosDoCasalAsync(casal, ct))
+                .FirstOrDefault(a => a.Id != ag.Id && a.CasalTitular == true);
+            if (titular is not null && ReceitaDoParticularService.EhParticular(
+                    titular.Paciente ?? await _repo.ObterPacienteAsync(titular.PacienteId, ct), titular.Particular))
+                horarios.Add(titular);
+        }
+
+        // Só pelo HORÁRIO, de propósito: a entrada automática e o pagamento ao marcar ficam presos a ele; a que o
+        // próprio fechamento lança fica só no atendimento, e repetir o fechamento a REUSA (ExecutarEtapaFechamento).
+        var entradas = new List<LancamentoFinanceiro>();
+        foreach (var h in horarios)
+            entradas.AddRange(await _repo.EntradasDoHorarioAsync(h.Id, ct));
+        return entradas.DistinctBy(l => l.Id).ToList();
     }
 
     /// <summary>
@@ -411,7 +476,27 @@ public sealed class FechamentoSessaoService
                         "Sem valor não há o que lançar no caixa.");
 
                 // A sessão particular já entrou no caixa ao ser lançada (nov/2026): uma segunda entrada seria cobrar duas vezes.
-                if ((await _repo.EntradasDoHorarioAsync(decisao.AgendamentoId, ct)).Count > 0)
+                var ag = await _repo.ObterAgendamentoAsync(decisao.AgendamentoId, ct)
+                    ?? throw new InvalidOperationException($"Agendamento {decisao.AgendamentoId} não encontrado.");
+                var jaNoCaixa = await EntradasDaSessaoAsync(ag, ct);
+                if (jaNoCaixa.FirstOrDefault(l => l.Status == StatusLancamento.Realizado && l.FormaPagamento is null) is { } semForma)
+                {
+                    // Dez/2026 (bateria leiga da homologação): a pergunta "como foi pago?" agora GRAVA, na MESMA
+                    // entrada — nunca uma segunda. O valor e o "a receber" não mudam por aqui: a entrada já é recebida.
+                    if (decisao.FicaAReceber)
+                        throw new InvalidOperationException(
+                            "Esta sessão já entrou no caixa como recebida. Para virar conta a receber, ajuste o lançamento no Financeiro.");
+                    if (valor != semForma.Valor)
+                        throw new InvalidOperationException(
+                            $"Esta sessão já entrou no caixa com {semForma.Valor.ToString("C2", PtBr)}. Para mudar o valor, ajuste o lançamento no Financeiro.");
+                    if (decisao.Forma is not { } formaInformada || formaInformada == FormaPagamento.Convenio)
+                        throw new InvalidOperationException("Informe como o paciente pagou a sessão.");
+                    lancamento = await _financeiro.InformarFormaAsync(semForma.Id, formaInformada,
+                        decisao.DataPagamento ?? semForma.DataPagamento ?? atendimento.Data,
+                        decisao.Adquirente, decisao.Bandeira, decisao.Parcelas, decisao.CategoriaId, operador, ct);
+                    return Resultado();
+                }
+                if (jaNoCaixa.Count > 0)
                     throw new InvalidOperationException(
                         "Esta sessão já entrou no caixa quando foi lançada. Para mudar o valor ou a forma, ajuste o lançamento no Financeiro.");
 
@@ -501,11 +586,15 @@ public sealed class FechamentoSessaoService
         // Os avisos do LANÇAMENTO viajam junto (parcela 62) — inclusive a NC reaberta
         // pelo retorno do paciente, que é o recado que a secretária tem de ver enquanto
         // ele ainda está no balcão.
-        return new ResultadoFechamento(atendimento, consumo, lancamento, movimentos, avisos)
+        return Resultado();
+
+        ResultadoFechamento Resultado() => new(atendimento, consumo, lancamento, movimentos, avisos)
         {
             RecadosDoLancamento = recadosDoLancamento
         };
     }
+
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     /// <summary>
     /// Qual pacote seria debitado — a MESMA escolha do
