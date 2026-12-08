@@ -304,6 +304,10 @@ public sealed class EstornoAtendimentoService
             }
             var r = await EstornarUmAsync(atendimento, decisao, quem, motivo,
                 parceiroAtendido ? [Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np)] : [], ct);
+            // O caixa só se diz desfeito depois de desfeito: a frase da janela ("… saem do caixa") volta no recado final.
+            if (parceiroAtendido && r.CaixaDesfeito && valor > 0)
+                r = r with { Avisos = r.Avisos.Select(a => a == Modelos.CasalNaAgenda.EstornoDoCasalInteiro(nt, np)
+                    ? a + " " + Modelos.CasalNaAgenda.EstornoSaiDoCaixa(valor) : a).ToList() };
             return doParceiro is null ? r : r with
             {
                 GuiasAnuladas = r.GuiasAnuladas + doParceiro.GuiasAnuladas,

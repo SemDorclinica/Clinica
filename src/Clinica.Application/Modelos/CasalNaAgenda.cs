@@ -53,6 +53,20 @@ public static class CasalNaAgenda
     public static string Rotulo(string? titular, string? parceiro)
         => $"{(titular ?? "").Trim()} + {PrimeiroNome(parceiro)}";
 
+    /// <summary>
+    /// A descrição da entrada quando a titular muda (fatia 2): o nome de quem paga passa a ser o do parceiro, e o
+    /// "casal:" fica com ele na frente. A trilha da troca mora na auditoria (<c>CasalTitularTrocada</c>).
+    /// </summary>
+    public static string DescricaoAposTrocaDeTitular(string descricao, string? titular, string? parceiro)
+    {
+        const string marca = " — casal: ";
+        var i = descricao.LastIndexOf(marca, StringComparison.Ordinal);
+        var individual = i >= 0 ? descricao[..i] : descricao;
+        if (!string.IsNullOrWhiteSpace(titular) && !string.IsNullOrWhiteSpace(parceiro))
+            individual = individual.Replace(titular.Trim(), parceiro.Trim(), StringComparison.Ordinal);
+        return DescricaoDaEntrada(individual, parceiro, titular);
+    }
+
     /// <summary>A descrição da entrada única (é a que aparece no caixa e no recibo).</summary>
     public static string DescricaoDaEntrada(string descricaoIndividual, string? titular, string? parceiro)
     {
@@ -150,7 +164,8 @@ public static class CasalNaAgenda
     public const string RecusaReciboDeCadaUm = "O \"Recibo de cada um\" é só da entrada de um casal com as duas partes pagas.";
 
     public static string RecusaReciboDeCadaUmComUnico(string numero)
-        => $"Este pagamento já tem o recibo {numero}, com os dois nomes. Cancele-o antes para emitir um recibo de cada um.";
+        => $"Este pagamento já tem o recibo {numero}, com os dois nomes. Para emitir um recibo de cada um, cancele antes o {numero} "
+           + "em Documentos → \"O que já saiu\": no ⋯ da linha do recibo, \"Cancelar o documento…\".";
 
     /// <summary>O aviso do "só um" quando quem fica é atendido sozinho: a consulta individual custa o mesmo.</summary>
     public static string SoUmFicou(string? fica, string? sai)

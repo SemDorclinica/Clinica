@@ -375,6 +375,34 @@ public class CasalTests : IDisposable
     }
 
     [Fact]
+    public async Task Estornar_so_a_titular_passa_a_cobranca_para_a_ficha_do_parceiro()
+    {
+        // Bateria da Jade (08/12): a entrada mudava de horário, mas continuava na FICHA da titular — em Pagamentos
+        // Luana seguia com os R$ 700,00 e Diego aparecia com "Nenhuma cobrança registrada".
+        var r = await CasalAsync();
+        var (daTitular, _) = await LancarOsDoisAsync(r);
+        var estorno = new EstornoAtendimentoService(_repo, financeiro: new FinanceiroService(_repo));
+        await estorno.EstornarAsync(daTitular, new DecisaoDeEstorno("engano"), "recepcao");
+        _db.ChangeTracker.Clear();
+
+        var doParceiro = await _repo.CobrancasDoPacienteAsync(r.Parceiro.PacienteId);
+        var daFicha = doParceiro.Should().ContainSingle(l => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado).Subject;
+        daFicha.Valor.Should().Be(700m);
+        daFicha.Descricao.Should().Contain("Marcos Fictício").And.Contain("casal: Marcos Fictício + Talita")
+            .And.NotContain("Talita dos Santos)");
+        (await _repo.CobrancasDoPacienteAsync(r.Titular.PacienteId))
+            .Should().NotContain(l => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado);
+    }
+
+    [Fact]
+    public void A_descricao_da_entrada_troca_quem_paga_quando_a_titular_muda()
+    {
+        var antes = CasalNaAgenda.DescricaoDaEntrada("Sessão de 08/12 — Consulta (Luana Ferraz Couto)", "Luana Ferraz Couto", "Diego Couto Ramos");
+        CasalNaAgenda.DescricaoAposTrocaDeTitular(antes, "Luana Ferraz Couto", "Diego Couto Ramos")
+            .Should().Be("Sessão de 08/12 — Consulta (Diego Couto Ramos) — casal: Diego Couto Ramos + Luana");
+    }
+
+    [Fact]
     public async Task Estornar_o_casal_inteiro_estorna_os_dois_e_cancela_a_entrada_marcada()
     {
         var r = await CasalAsync();
@@ -386,6 +414,8 @@ public class CasalTests : IDisposable
         _db.ChangeTracker.Clear();
 
         resultado.CaixaDesfeito.Should().BeTrue();
+        resultado.Avisos.Should().Contain("Desfaz a consulta de Talita e Marcos. Os R$ 700,00 saem do caixa.",
+            "o recado final repete o que a janela prometeu sobre o caixa");
         _db.Atendimentos.AsNoTracking().Where(a => a.Id == daTitular || a.Id == doParceiro)
             .Should().OnlyContain(a => a.EstornadoEm != null);
         Entradas().Should().BeEmpty();
@@ -546,7 +576,7 @@ public class CasalTests : IDisposable
         recibo.Itens.Select(i => (i.Descricao, i.ValorUnitario)).Should().Equal(
             ("Consulta de casal — Talita dos Santos", 350m), ("Consulta de casal — Marcos Fictício", 350m));
         await FluentActions.Awaiting(() => documentos.EmitirRecibosDeCadaUmAsync(entrada.Id, "recepcao"))
-            .Should().ThrowAsync<InvalidOperationException>().WithMessage($"*{recibo.Numero}*Cancele-o antes*");
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage($"*{recibo.Numero}*cancele antes*Documentos*O que já saiu*");
     }
 
     [Fact]

@@ -30,8 +30,17 @@ internal static class CasalSeparacao
         if (titular.AtendimentoId is { } daTitular && await repo.AtendimentoNoRepasseFechadoAsync(daTitular, ct))
             throw new InvalidOperationException(CasalNaAgenda.RecusaTrocaComRepasseFechado(titular.Paciente?.Nome));
 
+        var pacienteDaTitular = titular.Paciente ?? await repo.ObterPacienteAsync(titular.PacienteId, ct);
+        var pacienteDoParceiro = parceiro.Paciente ?? await repo.ObterPacienteAsync(parceiro.PacienteId, ct);
         foreach (var entrada in await repo.EntradasParaTrocaDeTitularAsync(titular.Id, titular.AtendimentoId, ct))
         {
+            // A entrada passa a ser DO PARCEIRO: é pela ficha (PacienteId) que Pagamentos e o recibo a acham.
+            if (entrada.PacienteId == titular.PacienteId)
+            {
+                entrada.PacienteId = parceiro.PacienteId;
+                if (pacienteDoParceiro is not null) entrada.Paciente = pacienteDoParceiro;
+                entrada.Descricao = CasalNaAgenda.DescricaoAposTrocaDeTitular(entrada.Descricao, pacienteDaTitular?.Nome, pacienteDoParceiro?.Nome);
+            }
             if (entrada.AgendamentoId == titular.Id)
             {
                 entrada.AgendamentoId = parceiro.Id;
