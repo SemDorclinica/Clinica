@@ -278,7 +278,8 @@
                             <td class="centro"><input type="checkbox" class="fat-cfg-ativo" checked="@esp.PedeGuiaInterna" disabled="@(!PodeConfigurar)" aria-label="@($"{esp.Nome} pede a guia interna")"
                                                       @onchange="@(e => { ConfiguracoesFaturamentoNaTela.MarcarPedeGuiaInterna(esp, e.Value is true); MarcarPendente(); })" /></td>
                             <td>
-                                <select class="campo" value="@(esp.GuiaInternaPadrao ?? string.Empty)" disabled="@(!esp.PedeGuiaInterna || !PodeConfigurar)" aria-label="@($"Guia interna padrão de {esp.Nome}")"
+                                <select class="@(esp.PedeGuiaInterna && esp.GuiaInternaPadrao is null ? "campo fat-cfg-sem-guia" : "campo")" value="@(esp.GuiaInternaPadrao ?? string.Empty)" disabled="@(!esp.PedeGuiaInterna || !PodeConfigurar)"
+                                        aria-label="@(esp.PedeGuiaInterna ? $"Guia interna padrão de {esp.Nome}" : "Sem guia interna")"
                                         @onchange="@(e => { esp.GuiaInternaPadrao = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString(); MarcarPendente(); })">
                                     <option value="">@(esp.PedeGuiaInterna ? "Escolha a guia" : "—")</option>
                                     @foreach (var (codigo, nome) in ConfiguracoesFaturamentoNaTela.GuiasInternas) { <option value="@codigo">@nome</option> }
