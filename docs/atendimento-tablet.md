@@ -156,7 +156,7 @@ schema e não tem privilégios nas tabelas de produção.
 
 **Dez/2026 — só dados fictícios.** A ferramenta administrativa (`PrepararHomologacao semear`)
 migra o banco novo e cria uma equipe **fictícia** (`hml.medica`, profissional; `hml.recepcao`,
-recepção), um prestador fictício (código e CNPJ zerados) e o paciente "HOMOLOGAÇÃO — paciente
+recepção; `hml.gerente`, a gestão web), um prestador fictício (código e CNPJ zerados) e o paciente "HOMOLOGAÇÃO — paciente
 fictício". Ela **não abre a produção**: até nov/2026 copiava os usuários e profissionais reais
 (nome, CPF, conselho e hash da senha), e a homologação ficava com a senha da produção. A senha dos
 usuários de teste vem de `CLINICA_HML_SENHA`, informada por quem roda o instalador. Sem credencial

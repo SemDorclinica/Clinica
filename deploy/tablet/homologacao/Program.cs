@@ -18,12 +18,14 @@ using Npgsql;
 //   PrepararHomologacao semear    clinica_posto_hml_AAAAMMDD   (com CLINICA_HML_SENHA no ambiente)
 //   PrepararHomologacao verificar clinica_posto_hml_AAAAMMDD
 //   PrepararHomologacao migrar    clinica_posto_hml_AAAAMMDD   (o ensaio da migration, a cada deploy de hml)
+//   PrepararHomologacao completar clinica_posto_hml_AAAAMMDD   (com CLINICA_HML_SENHA: acrescenta a um banco JÁ
+//                                 semeado o usuário fictício de equipe que faltar — nunca mexe nos que existem)
 //
 // A senha dos usuários de teste vem da variável CLINICA_HML_SENHA (quem roda o instalar.py a informa;
 // ela não fica no repositório nem no banco em claro). É a mesma que vai, com o login, na credencial do
 // aceite (verificar-continuidade-hml.py) e no secret CLINICA_HML_CONTAS do GitHub.
-if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar"))
-    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar clinica_posto_hml_AAAAMMDD");
+if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar" or "completar"))
+    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar|completar clinica_posto_hml_AAAAMMDD");
 if(args[0]=="verificar") {await Verificar.Rodar(args[1]);return;}
 if(args[0]=="migrar")
 {
@@ -45,19 +47,6 @@ if(HashSenha.Criticar(senha) is { } critica)
 
 await using var destino=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
     new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
-await destino.Database.MigrateAsync();
-// A migration PedidoDoPacientePeloWhatsApp semeia o usuário técnico (semdor.sistema): ele não é dado de ninguém.
-if(await destino.Usuarios.AnyAsync(u=>u.Login!=UsuarioTecnico.Login)||await destino.Pacientes.AnyAsync()||await destino.Profissionais.AnyAsync())
-    throw new InvalidOperationException("Homologação já contém dados; não sobrescrever.");
-
-await using var tx=await destino.Database.BeginTransactionAsync();
-
-// A equipe fictícia: uma médica (atende no posto e no tablet) e uma recepcionista (a gestão web).
-// Nenhum CPF, conselho ou nome de verdade; o "HML" no nome deixa claro em qualquer tela ou PDF.
-var medica=new Profissional {Nome="Dra. Teste Homologação (fictícia)",NomeCurto="Dra. Teste HML",
-    RegistroConselho="CRM-XX 000000 (fictício)",ConselhoProfissional="06",NumeroConselho="000000",UfConselho="33",Ativo=true};
-destino.Profissionais.Add(medica);
-await destino.SaveChangesAsync();
 
 UsuarioSistema Usuario(string nome,string login,PerfilAcesso perfil,int? profissionalId)
 {
@@ -65,11 +54,44 @@ UsuarioSistema Usuario(string nome,string login,PerfilAcesso perfil,int? profiss
     return new UsuarioSistema {Nome=nome,Login=UsuarioSistema.NormalizarLogin(login),SenhaHash=hash,SenhaSalt=sal,
         Perfil=perfil,ProfissionalId=profissionalId,Ativo=true,DeveTrocarSenha=false,CriadoEm=DateTime.Now};
 }
-var usuarios=new[]
+// A equipe fictícia SEM profissional: a recepção (o posto e a coleta) e o gerente (a gestão web, que só abre
+// para o perfil Gerente — docs/gestao-web.md). A médica, que precisa do profissional, nasce só na semente.
+var equipeSemProfissional=new (string Nome,string Login,PerfilAcesso Perfil)[]
 {
-    Usuario("Dra. Teste Homologação (fictícia)","hml.medica",PerfilAcesso.Profissional,medica.Id),
-    Usuario("Recepção Teste Homologação (fictícia)","hml.recepcao",PerfilAcesso.Recepcao,null),
+    ("Recepção Teste Homologação (fictícia)","hml.recepcao",PerfilAcesso.Recepcao),
+    ("Gerente Teste Homologação (fictícia)","hml.gerente",PerfilAcesso.Gerente),
 };
+
+if(args[0]=="completar")
+{
+    // Banco já semeado (o paciente fictício existe) e só usuário de teste: nada do que existe é alterado.
+    if(!await destino.Pacientes.AnyAsync(p=>p.Nome.StartsWith("HOMOLOGAÇÃO — paciente fictício")))
+        throw new InvalidOperationException("Banco sem a semente fictícia: rode 'semear' primeiro.");
+    var existentes=await destino.Usuarios.Select(u=>u.Login).ToListAsync();
+    var novos=equipeSemProfissional.Where(e=>!existentes.Contains(UsuarioSistema.NormalizarLogin(e.Login)))
+        .Select(e=>Usuario(e.Nome,e.Login,e.Perfil,null)).ToList();
+    destino.Usuarios.AddRange(novos);
+    await destino.SaveChangesAsync();
+    Console.WriteLine($"HOMOLOGACAO_COMPLETADA; usuarios_novos={novos.Count}; logins={string.Join(',',novos.Select(u=>u.Login))}");
+    return;
+}
+
+await destino.Database.MigrateAsync();
+// A migration PedidoDoPacientePeloWhatsApp semeia o usuário técnico (semdor.sistema): ele não é dado de ninguém.
+if(await destino.Usuarios.AnyAsync(u=>u.Login!=UsuarioTecnico.Login)||await destino.Pacientes.AnyAsync()||await destino.Profissionais.AnyAsync())
+    throw new InvalidOperationException("Homologação já contém dados; não sobrescrever.");
+
+await using var tx=await destino.Database.BeginTransactionAsync();
+
+// A equipe fictícia: uma médica (atende no posto e no tablet), uma recepcionista e um gerente (a gestão web).
+// Nenhum CPF, conselho ou nome de verdade; o "HML" no nome deixa claro em qualquer tela ou PDF.
+var medica=new Profissional {Nome="Dra. Teste Homologação (fictícia)",NomeCurto="Dra. Teste HML",
+    RegistroConselho="CRM-XX 000000 (fictício)",ConselhoProfissional="06",NumeroConselho="000000",UfConselho="33",Ativo=true};
+destino.Profissionais.Add(medica);
+await destino.SaveChangesAsync();
+
+var usuarios=new[] {Usuario("Dra. Teste Homologação (fictícia)","hml.medica",PerfilAcesso.Profissional,medica.Id)}
+    .Concat(equipeSemProfissional.Select(e=>Usuario(e.Nome,e.Login,e.Perfil,null))).ToArray();
 destino.Usuarios.AddRange(usuarios);
 
 // O prestador fictício: código e CNPJ zerados. O envio TISS não tem credencial nenhuma neste banco
@@ -97,4 +119,4 @@ destino.Evolucoes.Add(new Evolucao {Paciente=paciente,ProfissionalId=medica.Id,D
 await destino.SaveChangesAsync();
 await destino.Database.ExecuteSqlRawAsync("SELECT setval(pg_get_serial_sequence('\"ModelosDocumento\"','Id'), COALESCE((SELECT MAX(\"Id\") FROM \"ModelosDocumento\"),1),true)");
 await tx.CommitAsync();
-Console.WriteLine($"HOMOLOGACAO_PREPARADA; usuarios_ficticios={usuarios.Length}; logins=hml.medica,hml.recepcao; dados_reais_copiados=0");
+Console.WriteLine($"HOMOLOGACAO_PREPARADA; usuarios_ficticios={usuarios.Length}; logins={string.Join(',',usuarios.Select(u=>u.Login))}; dados_reais_copiados=0");
