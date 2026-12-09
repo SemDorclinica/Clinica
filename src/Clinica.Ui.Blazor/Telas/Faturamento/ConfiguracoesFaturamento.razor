@@ -704,6 +704,8 @@
             await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
             await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
             await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
+            // A lista mostra o que foi gravado: nome em branco virou o padrão da família no serviço (D16).
+            foreach (var c in _convenios) c.Nome = ConvenioCatalogoService.NomeGravado(c);
 
             _pendente = false;
             _mensagem = "Configurações salvas. Valem imediatamente em todas as máquinas.";

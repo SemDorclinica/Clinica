@@ -233,4 +233,14 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
         ConfiguracoesFaturamentoNaTela.Familia(Convenio.Personalizado).Should().NotBe("Personalizado");
         ConfiguracoesFaturamentoNaTela.Categoria(Categoria.Verde).Should().NotBeNullOrWhiteSpace();
     }
+
+    [Fact]
+    public void Nome_em_branco_aparece_na_lista_como_foi_gravado()
+    {
+        // Homologação dez/2026, D16: o serviço gravava o nome padrão e a lista ficava em branco até recarregar.
+        var c = new ConvenioCadastro { Codigo = "Amil", Nome = "  ", Familia = Convenio.Amil };
+        ConvenioCatalogoService.NomeGravado(c).Should().Be(Clinica.Domain.Regras.ConvenioInfo.NomeExibicaoPadrao(Convenio.Amil));
+        ConvenioCatalogoService.NomeGravado(new ConvenioCadastro { Codigo = "X", Nome = " Amil Saúde ", Familia = Convenio.Amil })
+            .Should().Be("Amil Saúde");
+    }
 }
