@@ -41,6 +41,20 @@ public class TrilhaEGuardaNaTelaTests
     }
 
     [Fact]
+    public void De_depois_de_Ate_le_o_periodo_na_ordem_certa_e_avisa()
+    {
+        // Homologação dez/2026: "De" depois de "Até" respondia "Nenhum evento", como se nada tivesse acontecido.
+        var (inicio, fim, aviso) = TrilhaDeAuditoriaNaTela.Periodo(Hoje, new DateOnly(2026, 10, 1));
+        inicio.Should().Be(new DateOnly(2026, 10, 1));
+        fim.Should().Be(Hoje);
+        aviso.Should().Be("As datas estavam invertidas: o período foi lido de 01/10/2026 a 18/10/2026.");
+
+        TrilhaDeAuditoriaNaTela.Periodo(new DateOnly(2026, 10, 1), Hoje).Should().Be((new DateOnly(2026, 10, 1), Hoje, (string?)null));
+        TrilhaDeAuditoriaNaTela.Periodo(null, Hoje).Aviso.Should().BeNull();
+        TrilhaDeAuditoriaNaTela.Periodo(Hoje, Hoje).Aviso.Should().BeNull();
+    }
+
+    [Fact]
     public void So_quem_abriu_vence_o_combo_de_acao()
     {
         var f = TrilhaDeAuditoriaNaTela.Filtro(new FiltrosDaTrilha(7, true, "Conta", "ana", "123", Hoje, Hoje, 100));

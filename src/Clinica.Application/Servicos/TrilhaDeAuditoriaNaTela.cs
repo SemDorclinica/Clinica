@@ -56,6 +56,15 @@ public static class TrilhaDeAuditoriaNaTela
         => new(null, false, null, null, null, hoje.AddDays(-7), hoje, LimitePadrao);
 
     /// <summary>
+    /// "De" depois de "Até" não é período vazio, é período INVERTIDO (homologação dez/2026: a tela
+    /// respondia "Nenhum evento", como se nada tivesse acontecido). Lê na ordem certa e diz que trocou.
+    /// </summary>
+    public static (DateOnly? Inicio, DateOnly? Fim, string? Aviso) Periodo(DateOnly? inicio, DateOnly? fim)
+        => inicio is { } i && fim is { } f && i > f
+            ? (f, i, $"As datas estavam invertidas: o período foi lido de {f.ToString("dd/MM/yyyy", PtBr)} a {i.ToString("dd/MM/yyyy", PtBr)}.")
+            : (inicio, fim, null);
+
+    /// <summary>
     /// O filtro que vai ao banco. O atalho "só quem ABRIU o prontuário" VENCE o combo de ação:
     /// quem marcou pediu isso — e achar os acessos sem ele exigiria saber que a ação se chama
     /// "ProntuarioAcessado".

@@ -72,6 +72,10 @@
             <button type="button" class="botao fantasma" @onclick="LimparAsync">Limpar</button>
         </div>
 
+        @if (_avisoPeriodo is { } avisoPeriodo)
+        {
+            <div class="aud-faixa"><Aviso Tom="info" Texto="@avisoPeriodo" /></div>
+        }
         @if (_resumo is { } r && !_naoVerificado)
         {
             <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto</div>
@@ -164,6 +168,7 @@
     private bool _somenteAcessos;
     private string? _acao, _operador, _termo;
     private DateOnly? _inicio, _fim;
+    private string? _avisoPeriodo;
     private int _limite = TrilhaDeAuditoriaNaTela.LimitePadrao;
 
     private List<string> _acoes = [];
@@ -206,6 +211,7 @@
         _inicio = p.Inicio;
         _fim = p.Fim;
         _limite = p.Limite;
+        _avisoPeriodo = null;
     }
 
     private Task TrocarPacienteAsync(Paciente? p)
@@ -232,6 +238,11 @@
     {
         var geracao = ++_geracao;
         Carregando = true;
+        // "De" depois de "Até" é lido na ordem certa, e a tela diz que leu assim (Gestão A5).
+        var periodo = TrilhaDeAuditoriaNaTela.Periodo(_inicio, _fim);
+        _inicio = periodo.Inicio;
+        _fim = periodo.Fim;
+        _avisoPeriodo = periodo.Aviso;
         try
         {
             var filtros = new FiltrosDaTrilha(_paciente?.Id, _somenteAcessos, _acao, _operador, _termo, _inicio, _fim, _limite);
