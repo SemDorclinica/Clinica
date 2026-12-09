@@ -41,6 +41,16 @@ public sealed record LinhaDaCentral(
 /// </summary>
 public static class CentralDeDocumentosNaTela
 {
+    /// <summary>
+    /// A nota do passo "Qual papel" para quem não prescreve (homologação, dez/2026 — Recepção A4).
+    /// Receita, atestado e pedido de exame pedem <see cref="Permissao.VerProntuario"/> para aparecer em
+    /// "O que já saiu" (dado de saúde, LGPD); a nota antiga mandava a recepção procurar ali a 2ª via
+    /// que ela nunca vê. Só promete a 2ª via a quem a lista de fato mostra.
+    /// </summary>
+    public static string NotaDosPapeisDeQuemAssina(bool veProntuario) => veProntuario
+        ? "Receita, atestado e pedido de exame são de quem assina — saem pelo Consultório; aqui eles aparecem em \"O que já saiu\", para a 2ª via."
+        : "Receita, atestado e pedido de exame são de quem assina — saem pelo Consultório, e a 2ª via deles é pedida a quem atendeu.";
+
     private static readonly CultureInfo Brasil = new("pt-BR");
 
     /// <summary>A frase de quem sabe ver e não emitir.</summary>
