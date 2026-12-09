@@ -273,4 +273,20 @@ public class TaxasEExtratoNaTelaTests : IDisposable
         ExtratoDoBancoNaTela.Decodificar(Encoding.UTF8.GetBytes("CHARSET:UTF-8\n" + memo)).Should().EndWith("SERVIÇOS");
         ExtratoDoBancoNaTela.Decodificar([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(memo)]).Should().Be(memo);
     }
+
+    [Theory]
+    [InlineData(null, "Informe o valor")]
+    [InlineData("  ", "Informe o valor")]
+    [InlineData("abc", "Valor não reconhecido")]
+    [InlineData("-50", "maior que zero")]
+    [InlineData("0", "maior que zero")]
+    public void Simulador_diz_o_que_digitar_quando_o_valor_nao_serve(string? texto, string trecho)
+        => TaxasEImpostosNaTela.CriticarValorSimulado(texto, out _).Should().Contain(trecho);
+
+    [Fact]
+    public void Simulador_aceita_valor_em_pt_br()
+    {
+        TaxasEImpostosNaTela.CriticarValorSimulado("1.234,56", out var bruto).Should().BeNull();
+        bruto.Should().Be(1234.56m);
+    }
 }

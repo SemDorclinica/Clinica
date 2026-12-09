@@ -146,6 +146,22 @@ public static class TaxasEImpostosNaTela
     // ==================== Simulador ====================
 
     /// <summary>
+    /// O valor do simulador lido, ou a frase que diz o que digitar (homologação dez/2026, A5):
+    /// "abc", −50 e vazio não davam resultado nem mensagem, e a pessoa não sabia se o botão
+    /// funcionava. Devolve <c>null</c> quando o valor serve.
+    /// </summary>
+    public static string? CriticarValorSimulado(string? texto, out decimal bruto)
+    {
+        bruto = 0m;
+        if (string.IsNullOrWhiteSpace(texto)) return "Informe o valor da venda para simular, como 200,00.";
+        if (LeituraDeValores.TentarLerDecimal(texto, out bruto)) return null;
+        // A leitura da casa recusa zero e negativo junto com o texto: aqui a frase separa os dois.
+        return LeituraDeValores.TentarLerNumeroExato(texto, out var digitado) && digitado <= 0m
+            ? "O valor da venda precisa ser maior que zero."
+            : "Valor não reconhecido. Use só números, como 200,00.";
+    }
+
+    /// <summary>
     /// A frase do simulador, a partir do MESMO <see cref="TaxaService.CalcularAsync"/> da
     /// venda real. <paramref name="semTaxa"/> diz que é cartão e não há taxa cadastrada:
     /// sem taxa não se inventa desconto, mas a tela DIZ que não achou — senão o líquido igual

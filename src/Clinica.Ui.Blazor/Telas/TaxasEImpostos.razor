@@ -528,7 +528,12 @@
         _simResultado = null;
         _simSemTaxa = false;
         _simFalhou = false;
-        if (!LeituraDeValores.TentarLerDecimal(_simValor, out var bruto)) return;
+        if (TaxasEImpostosNaTela.CriticarValorSimulado(_simValor, out var bruto) is { } recusa)
+        {
+            _simResultado = recusa;
+            _simFalhou = true;
+            return;
+        }
         var parcelas = _simParcelas < 1 ? 1 : _simParcelas;
         try
         {
