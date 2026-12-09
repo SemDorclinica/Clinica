@@ -68,29 +68,47 @@ public sealed class CadastroPacienteNaTelaTests
     }
 
     [Fact]
-    public void As_recusas_seguem_a_ordem_do_formulario_WPF()
+    public void As_recusas_seguem_a_ordem_dos_campos_do_formulario()
     {
+        // Homologação, dez/2026 (Recepção D2): o CPF fica ACIMA do convênio na tela, então a
+        // recusa do CPF vem antes da do convênio.
         var d = Valido();
         d.Nome = " ";
         d.Convenio = null;
         d.Documento = "123";
+        d.DataNascimento = new DateOnly(2099, 1, 1);
         CadastroPacienteNaTela.Conferir(d).Mensagem.Should().Be("Informe o nome do paciente.");
 
         d.Nome = "Maria";
-        CadastroPacienteNaTela.Conferir(d).Mensagem.Should().Contain("Escolha o convênio").And.Contain("Particular");
-
-        d.Convenio = Unimed;
         var cpf = CadastroPacienteNaTela.Conferir(d);
         cpf.Valido.Should().BeFalse();
         cpf.ErroDocumento.Should().NotBeNull("o CPF é sinalizado no campo");
         cpf.Mensagem.Should().Contain("Confira os campos sinalizados");
 
         d.Documento = CpfValido;
+        CadastroPacienteNaTela.Conferir(d, new DateOnly(2026, 12, 9)).Mensagem
+            .Should().Be(CadastroPacienteNaTela.NascimentoNoFuturo);
+
+        d.DataNascimento = new DateOnly(1999, 1, 1);
+        CadastroPacienteNaTela.Conferir(d).Mensagem.Should().Contain("Escolha o convênio").And.Contain("Particular");
+
+        d.Convenio = Unimed;
         d.Email = "sem-arroba";
         CadastroPacienteNaTela.Conferir(d).Mensagem.Should().StartWith("E-mail inválido");
 
         d.Email = null;
         CadastroPacienteNaTela.Conferir(d).Valido.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Nascimento_hoje_e_aceito_e_amanha_e_recusado()
+    {
+        var hoje = new DateOnly(2026, 12, 9);
+        var d = Valido();
+        d.DataNascimento = hoje;
+        CadastroPacienteNaTela.Conferir(d, hoje).Valido.Should().BeTrue();
+        d.DataNascimento = hoje.AddDays(1);
+        CadastroPacienteNaTela.Conferir(d, hoje).Mensagem.Should().Be(CadastroPacienteNaTela.NascimentoNoFuturo);
     }
 
     [Fact]
