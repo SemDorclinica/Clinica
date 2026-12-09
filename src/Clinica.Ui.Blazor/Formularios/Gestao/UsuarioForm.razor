@@ -75,7 +75,7 @@
                                    placeholder="000.000.000-00" disabled="@(_profissionalId is null || _lendoCpf)" />
                         </Campo>
                         <Campo Rotulo="Celular para o WhatsApp do sistema" Classe="largo" Erro="@_erroWhatsApp"
-                               Dica="Desta pessoa, com DDD. Ela manda mensagem ao WhatsApp da clínica (ex.: &quot;minha agenda de hoje&quot;) e o sistema responde com a agenda e os pedidos à recepção. Em branco, não usa. Confira o número: é para ele que vão os nomes dos pacientes.">
+                               Dica="Desta pessoa, com DDD. Ela manda mensagem ao WhatsApp da clínica (ex.: “minha agenda de hoje”) e o sistema responde com a agenda e os pedidos à recepção. Em branco, não usa. Confira o número: é para ele que vão os nomes dos pacientes.">
                             <input class="campo" @bind="_whatsapp" @bind:after="ConferirWhatsApp" maxlength="20" inputmode="tel"
                                    placeholder="(22) 99999-9999" />
                         </Campo>
