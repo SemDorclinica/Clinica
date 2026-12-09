@@ -95,7 +95,7 @@
                                     </span>
                                 </td>
                                 <td><Selo Tom="@HistoricoObrigacaoForm.TomDe(l.Status)">@Rotular(l.Status)</Selo></td>
-                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@(l.Tipo == TipoLancamento.Entrada ? "+" : "−") @Formato.Dinheiro(l.Valor)</span></td>
+                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
                                         <button type="button" class="botao mini icone" title="Histórico da obrigação" aria-label="Histórico da obrigação" @onclick="() => _historico = l.Id"><Icone Nome="historico" /></button>
@@ -365,7 +365,7 @@
             [
                 Formato.DataCurta(l.Data), l.Descricao, l.Categoria?.Nome ?? "—",
                 l.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
-                $"{(l.Tipo == TipoLancamento.Entrada ? "+" : "-")} {Formato.Dinheiro(l.Valor)}",
+                Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor),
                 Rotular(l.Status),
                 l.CodigoFaturamentoId is not null ? "guia do faturamento" : "lançamento manual"
             ]).ToList();

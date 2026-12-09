@@ -250,7 +250,7 @@
                         <span class="principal" title="@x.Descricao">@x.Descricao</span>
                         <span class="secundario">@x.Procedencia</span>
                     </span>
-                    <span class="numero @(x.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@(x.Tipo == TipoLancamento.Entrada ? "+" : "−")@Formato.Dinheiro(x.Valor)</span>
+                    <span class="numero @(x.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(x.Tipo == TipoLancamento.Entrada ? x.Valor : -x.Valor)</span>
                 </li>
             }
         </ul>

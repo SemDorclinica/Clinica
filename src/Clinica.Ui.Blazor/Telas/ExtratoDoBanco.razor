@@ -83,7 +83,7 @@
                             var x = l.Linha.Extrato;
                             <tr @key="l.Chave" class="@(l.Estado == EstadoLinhaExtrato.JaConferida ? "conferida" : null)">
                                 <td class="nao-quebra">@Formato.Data(x.Data)</td>
-                                <td class="direita numero"><span class="@(x.Entrada ? "valor-entrada" : "valor-saida")">@(x.Entrada ? "+" : "−") @Formato.Dinheiro(x.ValorAbsoluto)</span></td>
+                                <td class="direita numero"><span class="@(x.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(x.Entrada ? x.ValorAbsoluto : -x.ValorAbsoluto)</span></td>
                                 <td>
                                     <span class="principal">@x.Descricao</span>
                                     <span class="secundario extrato-situacao">
@@ -149,7 +149,7 @@
                         {
                             <tr @key="i.Chave">
                                 <td class="nao-quebra">@Formato.Data(i.Data)</td>
-                                <td class="direita numero"><span class="@(i.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@(i.Tipo == TipoLancamento.Entrada ? "+" : "−") @Formato.Dinheiro(i.ValorBancario)</span></td>
+                                <td class="direita numero"><span class="@(i.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(i.Tipo == TipoLancamento.Entrada ? i.ValorBancario : -i.ValorBancario)</span></td>
                                 <td>@i.Descricao</td>
                             </tr>
                         }
