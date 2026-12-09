@@ -17,3 +17,10 @@
   .margem-barra{display:none}
   .margem-tabela th,.margem-tabela td{padding-left:var(--space-2);padding-right:var(--space-2)}
 }
+/* Dez/2026 (homologação D1) — em 1024 o "% da receita" passava da borda e o nome da modalidade
+   saía cortado (medido na foto): o nome e os títulos das colunas quebram linha em vez de alargar. */
+@media (max-width:1200px){
+  .margem-tabela td:first-child{max-width:180px}
+  .margem-tabela td:first-child .principal{white-space:normal;overflow:visible}
+  .margem-tabela th{white-space:normal}
+}
