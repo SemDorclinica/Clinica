@@ -51,7 +51,7 @@
             <Kpi Rotulo="Pacientes distintos" Valor="@_n.Pacientes" Icone="pessoas">@Delta(_n.VariacaoPacientes)</Kpi>
             <Kpi Rotulo="Faltas" Valor="@_n.Faltas" Icone="calendario">@Delta(_n.VariacaoFaltas)</Kpi>
             <Kpi Rotulo="Taxa de falta" Valor="@_n.NoShow" Icone="percentual">@Barra(_n.NoShowFracao)@Delta(_n.VariacaoNoShow)</Kpi>
-            <Kpi Rotulo="Ocupação da agenda" Valor="@_n.Ocupacao" Icone="relogio">@Barra(_n.OcupacaoFracao)@Delta(_n.VariacaoOcupacao)</Kpi>
+            <Kpi Rotulo="Ocupação da agenda" Valor="@_n.Ocupacao" Icone="relogio" Nota="@_n.NotaOcupacao" Dica="@_n.DicaOcupacao">@Barra(_n.OcupacaoFracao)@Delta(_n.VariacaoOcupacao)</Kpi>
         </section>
 
         <h2 class="cn-secao">Prontuário</h2>

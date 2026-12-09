@@ -47,7 +47,7 @@
                  Nota="@($"de {p.Agendados} horário(s) agendado(s)")">@Variacao(p.VariacaoAtendidos)</Kpi>
             <Kpi Rotulo="Faltas (no-show)" Valor="@p.NoShow" Icone="cancelar" Tom="perigo" ClasseValor="negativo"
                  Nota="@($"{p.Faltas} falta(s) sem aviso")">@Variacao(p.VariacaoNoShow)</Kpi>
-            <Kpi Rotulo="Ocupação" Valor="@p.Ocupacao" Icone="calendario" Nota="@($"{p.HorasOcupadas} ocupadas")" />
+            <Kpi Rotulo="Ocupação" Valor="@p.Ocupacao" Icone="calendario" Nota="@p.NotaOcupacao" Dica="@p.DicaOcupacao" />
             <Kpi Rotulo="Pacientes atendidos" Valor="@p.PacientesDistintos.ToString(Formato.PtBr)" Icone="pessoas" Tom="neutro"
                  Nota="@($"{p.Encaixes} encaixe(s)")" />
             <Kpi Rotulo="NPS" Valor="@p.Nps" Icone="grafico" Nota="@p.NpsDetalhe" />

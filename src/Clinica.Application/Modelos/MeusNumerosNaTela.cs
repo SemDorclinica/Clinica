@@ -14,7 +14,8 @@ public sealed record NumerosDoProfissional(
     string LeituraCompletude,
     VariacaoKpi? VariacaoAtendidos, VariacaoKpi? VariacaoPacientes, VariacaoKpi? VariacaoFaltas,
     VariacaoKpi? VariacaoNoShow, VariacaoKpi? VariacaoOcupacao, VariacaoKpi? VariacaoCompletude,
-    VariacaoKpi? VariacaoEvolucoes, VariacaoKpi? VariacaoMelhoraDor);
+    VariacaoKpi? VariacaoEvolucoes, VariacaoKpi? VariacaoMelhoraDor,
+    string? NotaOcupacao = null, string? DicaOcupacao = null);
 
 /// <summary>
 /// "MEUS NÚMEROS" — a produtividade de quem atende, na tela DELE (out/2026; era o
@@ -153,7 +154,9 @@ public static class MeusNumerosNaTela
                 RotuloDelta, detalheDelta, melhorQuandoMenor: false),
             VariacaoEvolucoes: VariacaoKpi.Relativa(p.Evolucoes, anterior?.Evolucoes, RotuloDelta, detalheDelta),
             VariacaoMelhoraDor: VariacaoKpi.EmValor(p.MelhoraMediaEva, anterior?.MelhoraMediaEva,
-                "pt", RotuloDelta, detalheDelta, melhorQuandoMenor: false));
+                "pt", RotuloDelta, detalheDelta, melhorQuandoMenor: false),
+            NotaOcupacao: Servicos.LeituraDaOcupacao.NotaCurta(p.OcupacaoPercentual),
+            DicaOcupacao: Servicos.LeituraDaOcupacao.Explicacao(p.OcupacaoPercentual));
     }
 
     /// <summary>

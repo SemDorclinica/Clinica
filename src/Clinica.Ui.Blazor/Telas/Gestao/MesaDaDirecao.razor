@@ -135,9 +135,9 @@
 
         @* ===== OS QUATRO NÚMEROS ===== *@
         <section class="kpis" aria-label="Números do mês">
-            <Kpi Rotulo="Sessões realizadas" Icone="calendario"
+            <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual)"
                  Valor="@(_agenda is { } ag ? ag.Atendidos.ToString(Formato.PtBr) : "—")"
-                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
+                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }
             </Kpi>
             <Kpi Rotulo="Guias por liberar" Icone="documento" Tom="@(p.PendenciasVencidas > 0 ? "aviso" : null)"
