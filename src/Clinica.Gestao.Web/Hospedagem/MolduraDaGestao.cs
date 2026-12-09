@@ -171,13 +171,22 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         {
             var t = _texto.Trim();
             if (t.Length < 2) return [];
+            // Homologação dez/2026: a aba se acha também pelo NOME da tela ("Auditoria do atendimento"
+            // é a aba "Atendimento" de Desempenho) e aparece pelo nome — "Atendimento" solto não diz
+            // qual tela é. Uma tela, um resultado: o mesmo item em duas áreas não se repete.
             var resultados = new List<ResultadoDaPesquisa>();
-            foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)!))
+            var vistas = new HashSet<string>();
+            bool Casa(string texto) => texto.Contains(t, StringComparison.CurrentCultureIgnoreCase);
+            foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>())
             {
-                if (i.Rotulo.Contains(t, StringComparison.CurrentCultureIgnoreCase))
+                if (Casa(i.Rotulo) && vistas.Add(i.Chave))
                     resultados.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
-                foreach (var a in AbasVisiveis(i).Where(a => a.Rotulo.Contains(t, StringComparison.CurrentCultureIgnoreCase)))
-                    resultados.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                foreach (var a in AbasVisiveis(i))
+                {
+                    var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
+                    if ((Casa(a.Rotulo) || Casa(nome)) && vistas.Add(a.Chave))
+                        resultados.Add(new ResultadoDaPesquisa(nome, i.Rotulo, a.Chave));
+                }
             }
             return resultados.Take(12).ToList();
         }

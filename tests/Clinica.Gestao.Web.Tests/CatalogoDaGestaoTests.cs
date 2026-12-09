@@ -197,4 +197,25 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal("faturamento-glosas", m.ChaveAtual);
         Assert.Contains(m.Abas, a => a.Ativa && a.Rotulo.Contains("Glosas"));
     }
+
+    /// <summary>
+    /// Homologação dez/2026 (Gestão A3): "Auditoria do atendimento" não achava nada (a aba se
+    /// chama "Atendimento") e "Auditoria" listava a mesma tela duas vezes.
+    /// </summary>
+    [Fact]
+    public void A_busca_acha_a_aba_pelo_nome_da_tela_e_nao_repete_resultado()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        m.TextoPesquisa = "Auditoria do atendimento";
+        var r = Assert.Single(m.ResultadosPesquisa);
+        Assert.Equal("auditoria-atendimento", r.Alvo);
+        Assert.Equal("Auditoria do atendimento", r.Rotulo);
+
+        m.TextoPesquisa = "auditoria";
+        var alvos = m.ResultadosPesquisa.Select(x => (string)x.Alvo).ToList();
+        Assert.Equal(alvos.Distinct().Count(), alvos.Count);
+        Assert.Contains("auditoria", alvos);
+        Assert.Contains("auditoria-atendimento", alvos);
+        Assert.Equal(alvos.Count, m.ResultadosPesquisa.Select(x => x.Rotulo).Distinct().Count());
+    }
 }
