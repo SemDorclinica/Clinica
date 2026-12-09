@@ -270,7 +270,7 @@
                                                     aria-label="Editar o horário de @l.Paciente"><Icone Nome="editar" /></button>
                                         }
                                         <BotaoDaConversaAoLado PacienteId="l.PacienteId" Nome="@l.Paciente" Telefone="@l.Telefone" />
-                                        <span class="rd-menu">
+                                        <span class="rd-menu" @onkeydown="TeclaNoMenu">
                                             <button type="button" class="botao mini icone" aria-haspopup="menu" aria-expanded="@Bool(_menu == l.AgendamentoId)"
                                                     title="Mais ações" aria-label="Mais ações de @l.Paciente" @onclick="e => AlternarMenu(l, e)">⋯</button>
                                             @if (_menu == l.AgendamentoId)
@@ -628,6 +628,12 @@
     /// altura da janela decide se ele cabe embaixo ou abre para cima; sem ela (a prévia sem o
     /// script, os testes), a conta do CSS o mantém inteiro na janela.
     /// </summary>
+    /// <summary>Esc fecha o "⋯" (homologação dez/2026, D17), como em todo menu.</summary>
+    private void TeclaNoMenu(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _menu = null;
+    }
+
     private async Task AlternarMenu(LinhaAgendaDoDia l, MouseEventArgs e)
     {
         (_menuX, _menuY) = (e.ClientX, e.ClientY);
