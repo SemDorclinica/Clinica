@@ -184,6 +184,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                 foreach (var a in AbasVisiveis(i))
                 {
                     var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
+                    // Nome que é também uma PORTA da barra ("Meu dia" abre o posto) não vira resultado
+                    // pelo nome: a busca levaria a uma aba da gestão com o nome de outro lugar.
+                    if (Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase)))
+                        nome = a.Rotulo;
                     if ((Casa(a.Rotulo) || Casa(nome)) && vistas.Add(a.Chave))
                         resultados.Add(new ResultadoDaPesquisa(nome, i.Rotulo, a.Chave));
                 }
