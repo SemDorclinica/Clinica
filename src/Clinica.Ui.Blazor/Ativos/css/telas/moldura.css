@@ -47,6 +47,7 @@
 .moldura-resultados button{width:100%;border:0;background:transparent;text-align:left;padding:var(--space-2) var(--space-3);
   border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario)}
 .moldura-resultados button:hover{background:var(--acento-suave)}
+.moldura-sem-resultado{padding:var(--space-2) var(--space-3);color:var(--texto-secundario)}
 
 /* ---------- Ações à direita ---------- */
 .moldura-acoes{display:flex;align-items:center;gap:var(--space-2);flex:none}
