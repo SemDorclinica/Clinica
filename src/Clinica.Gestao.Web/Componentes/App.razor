@@ -28,6 +28,9 @@
     <script src="js/tabelas-no-celular.js"></script>
     <script src="gestao-web.js"></script>
     <script src="assinatura-na-gestao.js"></script>
-    <script src="_framework/blazor.web.js"></script>
+    @* autostart=false: quem inicia é inicio-da-gestao.js — sem a navegação "aprimorada", que no
+       voltar do navegador relia a página inteira por baixo da tela aberta (homologação dez/2026). *@
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script src="inicio-da-gestao.js"></script>
 </body>
 </html>

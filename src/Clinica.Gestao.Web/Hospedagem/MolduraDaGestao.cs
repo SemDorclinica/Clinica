@@ -39,7 +39,12 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodeMeuDia</c>): leva ao "Meu dia" do portal.
     /// Nulo, a barra não mostra a porta — botão para um posto que recusaria a pessoa é função morta.
     /// </param>
-    public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null)
+    /// <param name="telaInicial">
+    /// A tela do endereço (<c>?tela=chave</c>): o F5 e o voltar do navegador reabrem a MESMA tela
+    /// (homologação dez/2026). Chave que a pessoa não alcança é ignorada — abre a primeira, como sempre.
+    /// </param>
+    public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null,
+        string? telaInicial = null)
     {
         _catalogo = catalogo;
         _sessao = sessao;
@@ -49,7 +54,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
-        Abrir(PrimeiraChave());
+        Abrir(telaInicial is { Length: > 0 } t && Conhece(t) ? t : PrimeiraChave());
     }
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.

@@ -204,9 +204,13 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(r.Headers.Contains("Access-Control-Allow-Origin")); // nenhum CORS: só a própria origem
         var html = await r.Content.ReadAsStringAsync();
         Assert.DoesNotContain(s.Token, html); // o token nunca vai à página (só o resumo da sessão)
-        // Homologação dez/2026: o aviso de reconexão é o nosso, em português (o do Blazor é em inglês).
+        // Homologação dez/2026: o aviso de reconexão é o nosso, em português (o do Blazor é em inglês),
+        // e o arranque é do arquivo da gestão (sem navegação aprimorada, que relia a página no voltar).
         Assert.Contains("id=\"components-reconnect-modal\"", html);
         Assert.Contains("Tentando reconectar", html);
+        Assert.Contains("autostart=\"false\"", html);
+        Assert.Contains("src=\"inicio-da-gestao.js\"", html);
+        Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);
     }
 
     [Theory]
@@ -301,6 +305,17 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         ctx.Request.Path = caminho;
         Assert.Equal(fora, LimiteDaGestao.ArquivoEstatico(ctx));
     }
+
+    [Theory]
+    [InlineData("acessos", "acessos")]
+    [InlineData("auditoria-atendimento", "auditoria-atendimento")]
+    [InlineData("", null)]
+    [InlineData("Acessos", null)]
+    [InlineData("../x", null)]
+    [InlineData("a b", null)]
+    [InlineData("<script>", null)]
+    public void So_chave_com_forma_de_chave_vem_do_endereco(string texto, string? esperado)
+        => Assert.Equal(esperado, NavegacaoDaGestao.ChaveValida(texto));
 
     [Fact]
     public async Task Caminho_fora_de_gestao_nao_e_deste_processo()

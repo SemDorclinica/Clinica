@@ -5,12 +5,18 @@
   sessão (o resumo, nunca o token) e a reconfere ao conectar. Sem pré-renderização: nada de dado
   de saúde sai no HTML da página.
 *@
-<RaizDaGestao SessaoId="@_sessaoId" @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
+<RaizDaGestao SessaoId="@_sessaoId" TelaInicial="@_tela" @rendermode="new Microsoft.AspNetCore.Components.Web.InteractiveServerRenderMode(prerender: false)" />
 
 @code {
     [CascadingParameter] public HttpContext? Contexto { get; set; }
     private string _sessaoId = "";
+    private string? _tela;
 
     protected override void OnInitialized()
-        => _sessaoId = GestaoNaRequisicao.De(Contexto)?.SessaoId ?? "";
+    {
+        _sessaoId = GestaoNaRequisicao.De(Contexto)?.SessaoId ?? "";
+        // ?tela=chave: a tela que estava aberta (F5, voltar do navegador). Só a FORMA é conferida
+        // aqui; se a pessoa a alcança, quem decide é a moldura.
+        _tela = NavegacaoDaGestao.ChaveValida(Contexto?.Request.Query["tela"].ToString());
+    }
 }
