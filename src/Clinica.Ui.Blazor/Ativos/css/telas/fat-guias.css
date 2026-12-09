@@ -14,3 +14,20 @@
 /* O histórico da guia (formulário): o detalhe da trilha quebra linha — ele é a resposta. */
 .historico-guia table.lista{table-layout:fixed}
 .historico-guia .detalhe-trilha{display:block;white-space:normal;line-height:1.45;color:var(--texto-secundario)}
+/* As larguras das colunas (eram inline no th). */
+.fat-guias th.col-atend{width:112px}
+.fat-guias th.col-conv{width:15%}
+.fat-guias th.col-mod{width:19%}
+.fat-guias th.col-guia{width:96px}
+.fat-guias th.col-situacao{width:178px}
+.fat-guias th.col-acoes{width:160px}
+/* Dez/2026 (homologação A1) — em 1024 o paciente ficava com 86 px e o selo da situação cortado
+   (medido na foto): o Histórico vira só ícone (o nome fica na dica e no aria-label), a situação
+   ganha a largura do selo inteiro e convênio e modalidade cedem largura ao paciente. */
+@media (max-width:1280px){
+  .fat-guias th.col-conv{width:12%}
+  .fat-guias th.col-mod{width:15%}
+  .fat-guias th.col-situacao{width:190px}
+  .fat-guias th.col-acoes{width:96px}
+  .fat-guias .rotulo-largo{display:none}
+}

@@ -100,13 +100,13 @@
                 <table class="lista">
                     <thead>
                         <tr>
-                            <th style="width:112px">Atendimento</th>
+                            <th class="col-atend">Atendimento</th>
                             <th>Paciente</th>
-                            <th style="width:15%">Convênio</th>
-                            <th style="width:19%">Modalidade e código</th>
-                            <th style="width:96px">Nº guia</th>
-                            <th style="width:178px">Situação</th>
-                            <th class="direita" style="width:160px">Ações</th>
+                            <th class="col-conv">Convênio</th>
+                            <th class="col-mod">Modalidade e código</th>
+                            <th class="col-guia">Nº guia</th>
+                            <th class="col-situacao">Situação</th>
+                            <th class="direita col-acoes">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -139,8 +139,8 @@
                                 </td>
                                 <td class="direita">
                                     <div class="botoes-linha">
-                                        <button type="button" class="botao mini primario" disabled="@(!PodeVerHistorico)" @onclick="() => AbrirHistorico(c)"
-                                                title="@(PodeVerHistorico ? "Quem mexeu nesta guia, quando e o quê" : "Seu acesso não permite ver o histórico da guia.")"><Icone Nome="historico" />Histórico</button>
+                                        <button type="button" class="botao mini primario" aria-label="Histórico" disabled="@(!PodeVerHistorico)" @onclick="() => AbrirHistorico(c)"
+                                                title="@(PodeVerHistorico ? "Quem mexeu nesta guia, quando e o quê" : "Seu acesso não permite ver o histórico da guia.")"><Icone Nome="historico" /><span class="rotulo-largo">Histórico</span></button>
                                         <button type="button" class="botao mini icone" title="Reimprimir a capa de faturamento deste atendimento" aria-label="Reimprimir a capa de faturamento deste atendimento"
                                                 disabled="@_gerandoCapa" @onclick="() => CapaAsync(c)"><Icone Nome="imprimir" /></button>
                                     </div>
