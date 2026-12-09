@@ -161,7 +161,8 @@
             {
                 Id = ItemId,
                 Nome = _nome ?? string.Empty,
-                Unidade = string.IsNullOrWhiteSpace(_unidade) ? "un" : _unidade!,
+                // Vazio vai vazio: quem recusa é o serviço ("Informe a unidade"), não um "un" posto em silêncio (D6).
+                Unidade = _unidade ?? string.Empty,
                 EstoqueMinimo = minimo,
                 CodigoInterno = _codigoInterno, CodigoBarras = _codigoBarras,
                 Fabricante = _fabricante, Apresentacao = _apresentacao,
