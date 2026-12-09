@@ -64,6 +64,16 @@ public static class AcessoAoPortal
     public static bool PodePosto(UsuarioSistema u, bool atendimentoHabilitado)
         => PodeColher(u) || (atendimentoHabilitado && PoliticaAtendimentoTablet.PodeUsarPosto(u));
 
+    /// <summary>
+    /// A porta "Meu dia" da gestão web (homologação, dez/2026 — Recepção A3): ela leva à agenda
+    /// clínica do portal, e o portal só a abre para quem ATENDE (o <c>atendimento</c> de
+    /// <c>/api/sessao</c>). Quem só colhe assinatura (a recepção) passa no <see cref="PodePosto"/>
+    /// e caía na tela de entrada com "precisa estar vinculado a um profissional"; por isso a
+    /// porta usa a MESMA régua do <c>atendimento</c>, e não a do posto inteiro.
+    /// </summary>
+    public static bool PodeMeuDia(UsuarioSistema u, bool atendimentoHabilitado)
+        => atendimentoHabilitado && PoliticaAtendimentoTablet.PodeUsarPosto(u);
+
     /// <param name="podePosto">A régua do posto, que mora no serviço do portal (depende da configuração do atendimento).</param>
     public static IReadOnlyList<string> Destinos(UsuarioSistema u, bool podePosto)
     {

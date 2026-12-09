@@ -46,7 +46,7 @@ else
         Conexao.Iniciar(valida, Relogio.GetUtcNow());
         // "Meu dia" volta ao posto pedindo-o na URL (?posto): sem o pedido, o portal reabre a
         // gestão para quem tem a gestão primeiro (clinica-site, portal/profissional/clinico.js).
-        Action? abrirPosto = AcessoAoPortal.PodePosto(valida.Usuario, Opcoes.AtendimentoNoPortal)
+        Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
         _moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto);

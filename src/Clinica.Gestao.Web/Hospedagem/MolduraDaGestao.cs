@@ -36,7 +36,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     public const string ChaveDoPosto = "portal-meu-dia";
 
     /// <param name="abrirPosto">
-    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodePosto</c>): leva ao "Meu dia" do portal.
+    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodeMeuDia</c>): leva ao "Meu dia" do portal.
     /// Nulo, a barra não mostra a porta — botão para um posto que recusaria a pessoa é função morta.
     /// </param>
     public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null)
