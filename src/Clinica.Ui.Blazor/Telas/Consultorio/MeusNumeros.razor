@@ -81,7 +81,7 @@
                         title="@(Pode(Permissao.VerProntuario) ? "Abrir a lista das sessões sem evolução" : "A lista é prontuário — exige a permissão Ver prontuário")">Ver e escrever</button>
             }
         </section>
-        <p class="con-nota">Estes números são só os seus: a tela não compara profissionais. Métrica sem base de cálculo aparece como — , nunca como zero.</p>
+        <p class="con-nota">@MeusNumerosNaTela.NotaDoEscopo(_listaDaClinica)</p>
     }
 </div>
 
@@ -150,7 +150,8 @@
 
             var meu = MeusNumerosNaTela.Escolher(todos, profissionalId);
             var anterior = MeusNumerosNaTela.Escolher(anteriores, profissionalId);
-            _n = MeusNumerosNaTela.Montar(meu, anterior, MeusNumerosNaTela.DetalheDoTrecho(trecho));
+            _n = MeusNumerosNaTela.ConferirComPendentes(
+                MeusNumerosNaTela.Montar(meu, anterior, MeusNumerosNaTela.DetalheDoTrecho(trecho)), pendentes.Count);
             _profissional = MeusNumerosNaTela.NomeDoProfissional(profissionalId, meu);
             _intervalo = MeusNumerosNaTela.TextoDoIntervalo(inicio, fim);
             _divida = MeusNumerosNaTela.Divida(pendentes.Count);
