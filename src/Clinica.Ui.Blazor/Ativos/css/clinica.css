@@ -167,6 +167,8 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.1
 .botao{display:inline-flex;align-items:center;gap:var(--space-2);height:36px;padding:0 14px;
   border-radius:var(--radius-control);border:1px solid var(--borda);background:var(--superficie);
   font-weight:600;cursor:pointer;transition:border-color var(--duracao-rapida),background var(--duracao-rapida)}
+/* Botão que não pode quebrar o rótulo ao lado de um texto que encolhe (Aviso com ação, dez/2026). */
+.botao.sem-quebra{white-space:nowrap;flex-shrink:0}
 .botao:hover{border-color:var(--borda-hover);background:var(--superficie-hover)}
 .botao:disabled{opacity:.5;cursor:default}
 .botao svg{width:16px;height:16px}

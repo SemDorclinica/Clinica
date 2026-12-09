@@ -38,7 +38,8 @@
             <Aviso Tom="atencao" Texto="@PacotesNaTela.CatalogoVazio">
                 @if (PodeVender)
                 {
-                    <button type="button" class="botao" @onclick="() => _cadastrando = true"><Icone Nome="mais" />Cadastrar um pacote no catálogo…</button>
+                    @* Rótulo curto e sem quebra: em 1024 o texto longo quebrava em 4 linhas e vazava do botão (homologação, dez/2026 — Recepção D14). *@
+                    <button type="button" class="botao sem-quebra" title="Cadastrar um pacote no catálogo" @onclick="() => _cadastrando = true"><Icone Nome="mais" />Cadastrar pacote…</button>
                 }
             </Aviso>
         }
