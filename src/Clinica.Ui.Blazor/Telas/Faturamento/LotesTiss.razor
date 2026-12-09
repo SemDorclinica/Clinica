@@ -219,7 +219,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — lotes TISS não puderam ser lidos", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _lotes = [];
         }
         finally
@@ -338,7 +338,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lote TISS não pôde ser gerado", ex);
-            Mensagem($"Não foi possível gerar o lote: {ex.Message}", "erro");
+            Mensagem($"Não foi possível gerar o lote: {FalhaNaTela.Frase(ex)}", "erro");
             await CarregarAsync();
         }
         finally
@@ -383,7 +383,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — XML do lote não pôde ser regenerado", ex);
-            Notificacoes.Erro($"Não foi possível regenerar o XML: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível regenerar o XML: {FalhaNaTela.Frase(ex)}");
         }
         finally { _baixando = null; }
     }

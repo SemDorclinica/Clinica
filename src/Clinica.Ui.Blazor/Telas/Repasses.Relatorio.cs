@@ -129,7 +129,7 @@ public partial class Repasses
             if (geracao != _relGeracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — relatório de repasse não pôde ser lido", ex);
             _relFalhou = true;
-            _relErro = ex is InvalidOperationException ? ex.Message : "Confira a conexão e tente de novo.";
+            _relErro = ex is InvalidOperationException ? FalhaNaTela.Frase(ex) : "Confira a conexão e tente de novo.";
         }
         finally
         {
@@ -196,7 +196,7 @@ public partial class Repasses
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
         {
-            _relAviso = ex.Message;
+            _relAviso = FalhaNaTela.Frase(ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -224,7 +224,7 @@ public partial class Repasses
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
         {
-            _relAviso = ex.Message;
+            _relAviso = FalhaNaTela.Frase(ex);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

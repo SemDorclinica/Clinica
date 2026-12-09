@@ -244,7 +244,7 @@
         {
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — fechamento de caixa não pôde ser lido", ex);
-            _falha = ex.Message;
+            _falha = FalhaNaTela.Frase(ex);
         }
         finally
         {
@@ -275,7 +275,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — caixa não pôde ser conferido", ex);
             // INLINE, não notificação: a recusa da divergência sem justificativa precisa
             // ficar na tela enquanto a pessoa escreve a explicação.
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

@@ -129,7 +129,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item de estoque não pôde ser carregado", ex);
             _cargaFalhou = true;
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -175,7 +175,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item de estoque não pôde ser salvo", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _salvando = false; }
     }

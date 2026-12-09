@@ -187,7 +187,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — catálogo de pacotes não pôde ser lido", ex);
-            Erro($"Não foi possível ler o catálogo: {ex.Message}");
+            Erro($"Não foi possível ler o catálogo: {FalhaNaTela.Frase(ex)}");
         }
         finally { _lendoCatalogo = false; }
     }
@@ -248,7 +248,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — pacote não pôde ser vendido", ex);
-            Erro(ex.Message);
+            Erro(FalhaNaTela.Frase(ex));
         }
         finally { _ocupado = false; }
     }

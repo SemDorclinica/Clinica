@@ -94,7 +94,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — código Pix não pôde ser gerado", ex);
-            Falhar(ex.Message);
+            Falhar(FalhaNaTela.Frase(ex));
         }
     }
 

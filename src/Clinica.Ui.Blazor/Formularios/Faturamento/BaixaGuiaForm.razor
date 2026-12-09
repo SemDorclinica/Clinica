@@ -648,7 +648,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — guia para a baixa não pôde ser lida", ex);
             _falhou = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -689,7 +689,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — baixa não pôde ser registrada", ex);
-            _mensagem = $"Não foi possível registrar a baixa: {ex.Message}";
+            _mensagem = $"Não foi possível registrar a baixa: {FalhaNaTela.Frase(ex)}";
             _ocupado = false;
             return;
         }
@@ -734,7 +734,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — envio da guia pela baixa não pôde ser pedido", ex);
-            _mensagem = $"Não foi possível pedir o envio: {ex.Message}";
+            _mensagem = $"Não foi possível pedir o envio: {FalhaNaTela.Frase(ex)}";
             _ocupado = false;
             return;
         }
@@ -833,7 +833,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — baixa da guia recebida pela operadora", ex);
-            _falhaDaBaixa = ex.Message;
+            _falhaDaBaixa = FalhaNaTela.Frase(ex);
         }
         _ocupado = false;
         Reler();
@@ -864,7 +864,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — baixa: o pedido de envio não pôde ser cancelado", ex);
-            _mensagem = $"Não foi possível cancelar o pedido: {ex.Message}";
+            _mensagem = $"Não foi possível cancelar o pedido: {FalhaNaTela.Frase(ex)}";
         }
         _ocupado = false;
         await LerEnvioAsync(_geracaoDoEnvio);
@@ -922,7 +922,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — guia ANS não pôde ser conferida para envio", ex);
-            _mensagem = $"Não foi possível gravar a conferência: {ex.Message}";
+            _mensagem = $"Não foi possível gravar a conferência: {FalhaNaTela.Frase(ex)}";
             _ocupado = false;
             return;
         }
@@ -959,7 +959,7 @@
         {
             // A geração da capa nunca impede a baixa — ela já foi gravada.
             Clinica.Application.Diagnostico.Registrar("Blazor — baixa: geração da capa falhou", ex);
-            Notificacoes.Erro($"A baixa está registrada, mas a capa de conclusão não pôde ser gerada: {ex.Message}");
+            Notificacoes.Erro($"A baixa está registrada, mas a capa de conclusão não pôde ser gerada: {FalhaNaTela.Frase(ex)}");
         }
     }
 }

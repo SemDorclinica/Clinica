@@ -138,7 +138,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — web service do convênio não pôde ser lido", ex);
             _falhou = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -175,7 +175,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — credencial do web service não pôde ser gravada", ex);
-            _mensagemDaCredencial = ex.Message;
+            _mensagemDaCredencial = FalhaNaTela.Frase(ex);
         }
         _ocupado = false;
     }
@@ -204,7 +204,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — credencial do web service não pôde ser removida", ex);
-            _mensagemDaCredencial = ex.Message;
+            _mensagemDaCredencial = FalhaNaTela.Frase(ex);
         }
         _ocupado = false;
     }
@@ -239,7 +239,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — chave de envio pelo web service", ex);
-            _mensagemDoEnvio = ex.Message;
+            _mensagemDoEnvio = FalhaNaTela.Frase(ex);
         }
         _ocupado = false;
     }

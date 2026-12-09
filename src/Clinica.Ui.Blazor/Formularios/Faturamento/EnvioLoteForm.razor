@@ -64,7 +64,7 @@
         {
             if (ex is not InvalidOperationException)
                 Clinica.Application.Diagnostico.Registrar("Blazor — envio do lote não pôde ser registrado", ex);
-            _mensagem = $"Não foi possível marcar o envio: {ex.Message}";
+            _mensagem = $"Não foi possível marcar o envio: {FalhaNaTela.Frase(ex)}";
         }
         finally { _ocupado = false; }
     }

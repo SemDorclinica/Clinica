@@ -261,7 +261,7 @@
                 parcelas: EhCartao ? _parcelas : null);
             await AoConcluir.InvokeAsync();
         }
-        catch (Exception ex) { _mensagem = $"Não foi possível salvar: {ex.Message}"; }
+        catch (Exception ex) { _mensagem = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}"; }
         finally { _ocupado = false; }
     }
 }

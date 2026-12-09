@@ -83,7 +83,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — extrato do item de estoque não pôde ser lido", ex);
-            _falha = ex.Message;
+            _falha = FalhaNaTela.Frase(ex);
         }
     }
 }

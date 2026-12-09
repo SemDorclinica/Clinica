@@ -167,7 +167,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lote para o retorno não pôde ser lido", ex);
-            _falha = $"Não foi possível ler o lote: {ex.Message}";
+            _falha = $"Não foi possível ler o lote: {FalhaNaTela.Frase(ex)}";
         }
     }
 
@@ -199,12 +199,12 @@
         catch (InvalidOperationException ex)
         {
             // Arquivo que não é demonstrativo: a frase do leitor já diz o que é.
-            _erroImportacao = $"Não foi possível importar: {ex.Message}";
+            _erroImportacao = $"Não foi possível importar: {FalhaNaTela.Frase(ex)}";
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — demonstrativo TISS não pôde ser importado", ex);
-            _erroImportacao = $"Não foi possível importar: {ex.Message}";
+            _erroImportacao = $"Não foi possível importar: {FalhaNaTela.Frase(ex)}";
         }
         finally { _importando = false; }
     }
@@ -233,7 +233,7 @@
         {
             if (ex is not InvalidOperationException)
                 Clinica.Application.Diagnostico.Registrar("Blazor — retorno do lote não pôde ser registrado", ex);
-            _mensagem = $"Não foi possível registrar o retorno: {ex.Message}";
+            _mensagem = $"Não foi possível registrar o retorno: {FalhaNaTela.Frase(ex)}";
         }
         finally { _ocupado = false; }
     }

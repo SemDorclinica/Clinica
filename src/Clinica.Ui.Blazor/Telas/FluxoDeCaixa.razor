@@ -285,7 +285,7 @@
             if (geracao != _geracao || Descartada) return;
             Clinica.Application.Diagnostico.Registrar("Financeiro (Blazor) — fluxo de caixa não pôde ser lido", ex);
             // Terceiro estado: a falha diz que é falha, e a série anterior continua na tela.
-            Mensagem = $"Não foi possível montar o fluxo: {ex.Message}";
+            Mensagem = $"Não foi possível montar o fluxo: {FalhaNaTela.Frase(ex)}";
             MensagemEhErro = true;
         }
         finally
@@ -320,7 +320,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Financeiro (Blazor) — fluxo não pôde ser exportado", ex);
-            Mensagem = $"Não foi possível exportar: {ex.Message}";
+            Mensagem = $"Não foi possível exportar: {FalhaNaTela.Frase(ex)}";
             MensagemEhErro = true;
         }
         finally

@@ -508,7 +508,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — pendências de faturamento não puderam ser carregadas", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _todos = [];
             _linhas = [];
             _consultas = [];
@@ -668,7 +668,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — relatório de guias pendentes não pôde ser gerado", ex);
-            Notificacoes.Erro($"Não foi possível gerar o relatório: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível gerar o relatório: {FalhaNaTela.Frase(ex)}");
         }
         finally { _gerandoRelatorio = false; }
     }

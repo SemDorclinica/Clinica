@@ -240,7 +240,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — guias faturadas não puderam ser lidas", ex);
             if (silenciosa && _carregou) return;
             _naoVerificado = true;
-            _erro = ex.Message;
+            _erro = FalhaNaTela.Frase(ex);
             _todas = [];
             _linhas = [];
             _carregou = true;
@@ -324,7 +324,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar($"Blazor — {oque} da guia não pôde ser gerada", ex);
-            Notificacoes.Erro($"Não foi possível gerar a {oque}: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível gerar a {oque}: {FalhaNaTela.Frase(ex)}");
         }
         finally { _ocupado = null; }
     }
@@ -348,7 +348,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — guias faturadas não puderam ser exportadas", ex);
-            Notificacoes.Erro($"Não foi possível exportar: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível exportar: {FalhaNaTela.Frase(ex)}");
         }
     }
 

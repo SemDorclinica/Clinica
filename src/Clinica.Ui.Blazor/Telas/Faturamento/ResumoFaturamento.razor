@@ -205,10 +205,10 @@
             if (geracao != _geracao || Descartada) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — resumo do faturamento não pôde ser carregado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             // Com números na tela, a falha DIZ que eles podem estar velhos — nunca os zera.
             if (_painel is not null && !silencioso)
-                _mensagemErro = $"Não foi possível atualizar o faturamento: {ex.Message}. Os números abaixo são da leitura anterior.";
+                _mensagemErro = $"Não foi possível atualizar o faturamento: {FalhaNaTela.Frase(ex)}. Os números abaixo são da leitura anterior.";
         }
         finally
         {
@@ -241,7 +241,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — fechamento do período não pôde ser gerado", ex);
-            _mensagemErro = $"Não foi possível gerar o fechamento: {ex.Message}";
+            _mensagemErro = $"Não foi possível gerar o fechamento: {FalhaNaTela.Frase(ex)}";
         }
         finally
         {

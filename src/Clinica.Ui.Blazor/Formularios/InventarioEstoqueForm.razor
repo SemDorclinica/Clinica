@@ -88,7 +88,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item do inventário não pôde ser lido", ex);
             _cargaFalhou = true;
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -122,7 +122,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — inventário não pôde ser ajustado", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _salvando = false; }
     }

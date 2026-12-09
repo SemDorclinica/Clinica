@@ -219,7 +219,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — inadimplência não pôde ser lida", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _resumo = null;
             _todos = [];
             _filtrados = [];
@@ -330,7 +330,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — inadimplência não pôde ser exportada", ex);
-            Notificacoes.Erro($"Não foi possível exportar: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível exportar: {FalhaNaTela.Frase(ex)}");
         }
     }
 

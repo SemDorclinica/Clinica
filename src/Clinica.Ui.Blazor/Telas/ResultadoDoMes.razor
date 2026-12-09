@@ -322,7 +322,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — resultado do mês não pôde ser lido", ex);
-            erroResultado = ex.Message;
+            erroResultado = FalhaNaTela.Frase(ex);
         }
         if (geracao != _geracao || Descartada) return;
 
@@ -336,7 +336,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — resultado por competência não pôde ser lido", ex);
-            erroCompetencia = ex.Message;
+            erroCompetencia = FalhaNaTela.Frase(ex);
         }
         if (geracao != _geracao || Descartada) return;
 
@@ -350,7 +350,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — orçamento do mês não pôde ser lido", ex);
-            erroOrcamento = ex.Message;
+            erroOrcamento = FalhaNaTela.Frase(ex);
         }
         if (geracao != _geracao || Descartada) return;
 
@@ -376,7 +376,7 @@
             catch (Exception ex)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — metas do mês não puderam ser lidas no resultado", ex);
-                erroMetas = ex.Message;
+                erroMetas = FalhaNaTela.Frase(ex);
             }
             if (geracao != _geracao || Descartada) return;
         }
@@ -480,7 +480,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — resultado não pôde ser exportado", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 

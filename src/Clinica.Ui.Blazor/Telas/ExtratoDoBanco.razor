@@ -206,7 +206,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — extrato OFX não pôde ser lido", ex);
-            Notificacoes.Erro($"Não foi possível ler o arquivo: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível ler o arquivo: {FalhaNaTela.Frase(ex)}");
         }
         finally { _abrindo = false; }
     }
@@ -249,7 +249,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — extrato não pôde ser cruzado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _resultado = null;
             _linhas = [];
         }

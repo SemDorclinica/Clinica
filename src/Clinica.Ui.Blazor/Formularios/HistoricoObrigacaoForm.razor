@@ -69,7 +69,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — histórico da obrigação não pôde ser lido", ex);
-            _falha = ex.Message;
+            _falha = FalhaNaTela.Frase(ex);
         }
     }
 

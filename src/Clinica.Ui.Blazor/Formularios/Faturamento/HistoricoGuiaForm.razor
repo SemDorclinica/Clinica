@@ -84,7 +84,7 @@
         {
             if (g != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — histórico da guia não pôde ser lido", ex);
-            _falha = ex.Message;
+            _falha = FalhaNaTela.Frase(ex);
         }
     }
 

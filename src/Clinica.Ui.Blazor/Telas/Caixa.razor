@@ -225,7 +225,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — caixa não pôde ser carregado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             Resumo = null;
             _todas = [];
             Linhas = [];
@@ -321,7 +321,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lançamento não pôde ser cancelado", ex);
-            Notificacoes.Erro($"Não foi possível cancelar: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível cancelar: {FalhaNaTela.Frase(ex)}");
         }
     }
 
@@ -351,7 +351,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — recibo não pôde ser emitido", ex);
-            Notificacoes.Erro($"Não foi possível emitir o recibo: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível emitir o recibo: {FalhaNaTela.Frase(ex)}");
         }
     }
 
@@ -377,7 +377,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — caixa não pôde ser exportado", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 

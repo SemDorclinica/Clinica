@@ -358,7 +358,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — estoque não pôde ser carregado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _saldos = [];
             _validadesLidas = [];
             _lido = false;
@@ -415,7 +415,7 @@
             if (geracao != _geracaoCustos) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — custo por sessão não pôde ser lido", ex);
             _custoFalhou = true;
-            _erroCusto = ex.Message;
+            _erroCusto = FalhaNaTela.Frase(ex);
             _custos = [];
             _resumoCusto = null;
         }
@@ -452,7 +452,7 @@
             if (geracao != _geracaoMateriais) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — materiais dos atendimentos não puderam ser lidos", ex);
             _materiaisFalhou = true;
-            _erroMateriais = ex.Message;
+            _erroMateriais = FalhaNaTela.Frase(ex);
             _atendimentosMateriais = [];
         }
     }
@@ -477,7 +477,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — ativação dos materiais não pôde ser salva", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
         finally { _salvandoModo = false; }
     }
@@ -563,7 +563,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item de estoque não pôde ser excluído", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 
@@ -591,7 +591,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lista de compras não pôde ser gerada", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 }

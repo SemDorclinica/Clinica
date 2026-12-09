@@ -114,7 +114,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lançamento a confirmar não pôde ser lido", ex);
-            _falha = $"Não foi possível ler o lançamento: {ex.Message}";
+            _falha = $"Não foi possível ler o lançamento: {FalhaNaTela.Frase(ex)}";
         }
     }
 
@@ -139,7 +139,7 @@
                 valorConferido: _lancamento.Valor, valorPago: valorPago, vencimentoSaldo: _vencimentoSaldo);
             await AoConcluir.InvokeAsync();
         }
-        catch (Exception ex) { _mensagem = ex.Message; }
+        catch (Exception ex) { _mensagem = FalhaNaTela.Frase(ex); }
         finally { _ocupado = false; }
     }
 }

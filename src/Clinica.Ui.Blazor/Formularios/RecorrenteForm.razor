@@ -144,7 +144,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — conta fixa não pôde ser aberta", ex);
-            _falha = $"Não foi possível abrir a conta fixa: {ex.Message}";
+            _falha = $"Não foi possível abrir a conta fixa: {FalhaNaTela.Frase(ex)}";
         }
         finally { _carregando = false; }
     }
@@ -173,7 +173,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — conta fixa não pôde ser salva", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }
