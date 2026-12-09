@@ -959,7 +959,9 @@
 
     /// <summary>
     /// O envelope de todo Salvar: grava, relê SÓ o bloco (o serviço aplica limites — a tela tem de
-    /// mostrar o que ficou GRAVADO), diz o resultado perto do botão e confirma de passagem.
+    /// mostrar o que ficou GRAVADO) e diz o resultado perto do botão. Só ali: a mesma frase também
+    /// num aviso passageiro era dita duas vezes, e o aviso ficava atrás da bola do chat (homologação
+    /// dez/2026) — feedback de formulário é inline.
     /// </summary>
     private async Task GravarAsync(Aba aba, Bloco bloco, string contexto, Func<IServiceProvider, Task<string?>> acao)
     {
@@ -971,7 +973,6 @@
             var ok = await acao(escopo.ServiceProvider);
             if (ok is null) return; // recusa já dita, ou a pessoa desistiu
             Dizer(aba, ok, erro: false, bloco);
-            Notificacoes.Sucesso(ok);
         }
         catch (Exception ex)
         {
