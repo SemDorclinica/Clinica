@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.Rendering;
 using Clinica.Application;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
@@ -50,8 +51,8 @@ public sealed class DuploCliqueNoMarcarTests : IClassFixture<BancoDasTelas>, IDi
         AtendimentoAnteriorNoDia(ctx, ana, prof, quando);
         var tela = Abrir(ctx);
 
-        var botao = BotaoProntoPara(tela, "Marcar ");
-        var perguntas = DuploCliqueRespondendo(ctx, tela, botao);
+        BotaoProntoPara(tela, "Marcar ");
+        var perguntas = DuploCliqueRespondendo(ctx, tela, "Marcar ");
 
         Assert.Equal([Repetido, Comprovante], perguntas);
         using var db = Db();
@@ -69,41 +70,42 @@ public sealed class DuploCliqueNoMarcarTests : IClassFixture<BancoDasTelas>, IDi
         var tela = Abrir(ctx);
 
         // Consulta · Infertilidade → Casal com o Beto → a guia interna de cada um.
+        // ⚠️ Cada passo ACHA e CLICA dentro do mesmo despacho (Acionar): o elemento achado fora
+        // dele pode ter sido redesenhado antes do clique, e o bUnit recusa o id de evento velho
+        // (UnknownEventHandlerIdException — foi a falha intermitente do CI de 08/12/2026).
         _ultimaTela = tela;
+        Esperar(() => tela.FindAll("#ra-alvo-Especialidade select").Count > 0
+            || (Acionar(tela, () => tela.FindAll("button.ra-modalidade").FirstOrDefault(b => b.TextContent.Contains("Consulta")),
+                    e => e.ClickAsync(new MouseEventArgs())) && false));
+        Esperar(() => Acionar(tela, () => tela.FindAll("#ra-alvo-Especialidade select").FirstOrDefault(),
+            e => e.ChangeAsync(new ChangeEventArgs { Value = "Infertilidade" })));
+        Esperar(() => Acionar(tela, () => tela.FindAll("#ra-alvo-Casal button").FirstOrDefault(b => b.TextContent.Trim() == "Casal"),
+            e => e.ClickAsync(new MouseEventArgs())));
         Esperar(() =>
         {
-            if (tela.FindAll("#ra-alvo-Especialidade select").Count > 0) return true;
-            var consulta = tela.FindAll("button.ra-modalidade").FirstOrDefault(b => b.TextContent.Contains("Consulta"));
-            if (consulta is not null) tela.InvokeAsync(() => consulta.ClickAsync(new MouseEventArgs())).GetAwaiter().GetResult();
-            return false;
-        });
-        var especialidade = tela.Find("#ra-alvo-Especialidade select");
-        tela.InvokeAsync(() => especialidade.ChangeAsync(new ChangeEventArgs { Value = "Infertilidade" })).GetAwaiter().GetResult();
-        Esperar(() => tela.FindAll("#ra-alvo-Casal button").Any(b => b.TextContent.Trim() == "Casal"));
-        var casal = tela.FindAll("#ra-alvo-Casal button").First(b => b.TextContent.Trim() == "Casal");
-        tela.InvokeAsync(() => casal.ClickAsync(new MouseEventArgs())).GetAwaiter().GetResult();
-        IElement? linhaDoBeto = null;
-        Esperar(() =>
-        {
-            linhaDoBeto = tela.FindAll("#ra-alvo-Casal li[role=option]").FirstOrDefault(l => l.TextContent.Contains(beto.Nome));
-            if (linhaDoBeto is not null) return true;
-            var campo = tela.Find("#ra-alvo-Casal .busca input");
-            tela.InvokeAsync(() => campo.InputAsync(new ChangeEventArgs { Value = beto.Nome })).GetAwaiter().GetResult();
+            if (Acionar(tela, () => tela.FindAll("#ra-alvo-Casal li[role=option]").FirstOrDefault(l => l.TextContent.Contains(beto.Nome)),
+                    e => e.ClickAsync(new MouseEventArgs())))
+                return true;
+            Acionar(tela, () => tela.FindAll("#ra-alvo-Casal .busca input").FirstOrDefault(),
+                e => e.InputAsync(new ChangeEventArgs { Value = beto.Nome }));
             Thread.Sleep(400);
             return false;
         });
-        tela.InvokeAsync(() => linhaDoBeto!.ClickAsync(new MouseEventArgs())).GetAwaiter().GetResult();
         Esperar(() =>
         {
-            var vazia = tela.FindAll("#ra-alvo-Casal select").FirstOrDefault(s => string.IsNullOrEmpty(s.GetAttribute("value")));
-            if (vazia is null) return tela.FindAll("#ra-alvo-Casal select").Count > 0;
-            var opcao = vazia.QuerySelectorAll("option").Select(o => o.GetAttribute("value")).First(v => !string.IsNullOrEmpty(v));
-            tela.InvokeAsync(() => vazia.ChangeAsync(new ChangeEventArgs { Value = opcao })).GetAwaiter().GetResult();
+            var selects = tela.FindAll("#ra-alvo-Casal select");
+            if (selects.Count == 0) return false;
+            if (selects.All(s => !string.IsNullOrEmpty(s.GetAttribute("value")))) return true;
+            Acionar(tela, () => tela.FindAll("#ra-alvo-Casal select").FirstOrDefault(s => string.IsNullOrEmpty(s.GetAttribute("value"))),
+                e => e.ChangeAsync(new ChangeEventArgs
+                {
+                    Value = e.QuerySelectorAll("option").Select(o => o.GetAttribute("value")).First(v => !string.IsNullOrEmpty(v))
+                }));
             return false;
         });
 
-        var botao = BotaoProntoPara(tela, "Marcar o casal");
-        var perguntas = DuploCliqueRespondendo(ctx, tela, botao);
+        BotaoProntoPara(tela, "Marcar o casal");
+        var perguntas = DuploCliqueRespondendo(ctx, tela, "Marcar o casal");
 
         Assert.Equal([Repetido, Comprovante], perguntas);
         using var db = Db();
@@ -117,12 +119,15 @@ public sealed class DuploCliqueNoMarcarTests : IClassFixture<BancoDasTelas>, IDi
     /// Os DOIS cliques no mesmo despacho, sobre o mesmo botão — o segundo chega antes de a tela se
     /// redesenhar, como no navegador. Responde até tudo assentar e devolve os títulos perguntados.
     /// </summary>
-    private List<string> DuploCliqueRespondendo(TestContext ctx, IRenderedFragment tela, IElement botao)
+    private List<string> DuploCliqueRespondendo(TestContext ctx, IRenderedFragment tela, string rotulo)
     {
         var dialogos = ctx.Services.GetRequiredService<Dialogos>();
         var perguntas = new List<string>();
+        // O botão é achado DENTRO do despacho dos dois cliques: nada se redesenha entre eles.
         _ = tela.InvokeAsync(() =>
         {
+            var botao = AcharBotao(tela, rotulo)
+                ?? throw new InvalidOperationException($"O botão \"{rotulo}\" sumiu antes do duplo clique.");
             _ = botao.ClickAsync(new MouseEventArgs());
             _ = botao.ClickAsync(new MouseEventArgs());
         });
@@ -143,17 +148,33 @@ public sealed class DuploCliqueNoMarcarTests : IClassFixture<BancoDasTelas>, IDi
         return perguntas;
     }
 
-    private static IElement BotaoProntoPara(IRenderedFragment tela, string rotulo)
-    {
-        IElement? botao = null;
-        Esperar(() =>
+    private static void BotaoProntoPara(IRenderedFragment tela, string rotulo)
+        => Esperar(() =>
         {
-            botao = tela.FindAll("button.ra-acao").FirstOrDefault(b => !b.HasAttribute("disabled")
-                && !b.ClassList.Contains("ra-acao-falta") && b.TextContent.Trim().StartsWith(rotulo, StringComparison.Ordinal));
             _ultimaTela = tela;
-            return botao is not null;
+            return AcharBotao(tela, rotulo) is not null;
         });
-        return botao!;
+
+    private static IElement? AcharBotao(IRenderedFragment tela, string rotulo)
+        => tela.FindAll("button.ra-acao").FirstOrDefault(b => !b.HasAttribute("disabled")
+            && !b.ClassList.Contains("ra-acao-falta") && b.TextContent.Trim().StartsWith(rotulo, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Acha e age no MESMO despacho do renderizador; devolve se achou. Um id de evento que ficou
+    /// velho entre achar e agir (a tela redesenhou) conta como "ainda não": o Esperar tenta de novo.
+    /// </summary>
+    private static bool Acionar(IRenderedFragment tela, Func<IElement?> achar, Func<IElement, Task> agir)
+    {
+        try
+        {
+            return tela.InvokeAsync(async () =>
+            {
+                if (achar() is not { } e) return false;
+                await agir(e);
+                return true;
+            }).GetAwaiter().GetResult();
+        }
+        catch (UnknownEventHandlerIdException) { return false; }
     }
 
     /// <summary>O atendimento que a paciente já tem no dia: é ele que faz a tela perguntar "repetido?".</summary>
