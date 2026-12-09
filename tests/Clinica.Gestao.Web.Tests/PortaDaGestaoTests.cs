@@ -306,6 +306,37 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.Equal(fora, LimiteDaGestao.ArquivoEstatico(ctx));
     }
 
+    /// <summary>
+    /// Homologação dez/2026 (Recepção): /gestao/acessos e /gestao/qualquer-coisa davam página em
+    /// branco. O endereço que nomeia uma tela abre a gestão nela (?tela=, e a moldura só a mostra a
+    /// quem a alcança); o resto ganha uma página em português com o caminho de volta.
+    /// </summary>
+    [Fact]
+    public async Task Endereco_desconhecido_nao_da_pagina_em_branco()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        var tela = await Cliente().SendAsync(Pedido("/gestao/acessos", s));
+        Assert.Equal(HttpStatusCode.Redirect, tela.StatusCode);
+        Assert.Equal("/gestao/?tela=acessos", tela.Headers.Location!.OriginalString);
+
+        var nada = await Cliente().SendAsync(Pedido("/gestao/qualquer-coisa", s));
+        Assert.Equal(HttpStatusCode.NotFound, nada.StatusCode);
+        var html = await nada.Content.ReadAsStringAsync();
+        Assert.Contains("Endereço não encontrado", html);
+        Assert.Contains("href=\"/gestao/\"", html);
+        Assert.Equal("nosniff", nada.Headers.GetValues("X-Content-Type-Options").Single()); // a página nova passa pelos mesmos cabeçalhos
+
+        // Arquivo e API continuam com o 404 seco — a página é só para quem navega.
+        var arquivo = await Cliente().SendAsync(Pedido("/gestao/css/nao-existe.css", s, accept: "text/css"));
+        Assert.Equal(HttpStatusCode.NotFound, arquivo.StatusCode);
+        Assert.Equal(0, (await arquivo.Content.ReadAsByteArrayAsync()).Length);
+
+        // E sem sessão o endereço desconhecido continua voltando ao login, antes de tudo.
+        var semSessao = await Cliente().SendAsync(Pedido("/gestao/qualquer-coisa", null));
+        Assert.Equal(HttpStatusCode.Redirect, semSessao.StatusCode);
+        Assert.Equal("/profissional/", semSessao.Headers.Location!.OriginalString);
+    }
+
     [Theory]
     [InlineData("acessos", "acessos")]
     [InlineData("auditoria-atendimento", "auditoria-atendimento")]

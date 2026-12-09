@@ -202,6 +202,13 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
+// Endereço que não é de tela nenhuma: página em português (ou a tela, se o endereço a nomeia), nunca em branco.
+app.Use(async (ctx, next) =>
+{
+    await next();
+    await EnderecoDesconhecido.ResponderAsync(ctx, ctx.RequestServices.GetRequiredService<CatalogoDaGestao>());
+});
+
 // As telas: os MESMOS arquivos embutidos que o BlazorWebView dos apps serve; e o script da gestão.
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos") });
 app.UseStaticFiles();
