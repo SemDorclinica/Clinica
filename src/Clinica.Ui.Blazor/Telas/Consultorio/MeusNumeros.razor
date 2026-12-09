@@ -24,8 +24,10 @@
 
     @if (_listaDaClinica)
     {
+        @* O motivo já diz que a lista é da clínica; a frase genérica só entra quando não há motivo
+           (antes as duas saíam juntas e repetiam a mesma coisa — homologação, gestão D4). *@
         @if (_motivoDaLista is { Length: > 0 } motivo) { <p class="con-contexto">@motivo</p> }
-        <p class="con-contexto">Então estes são os números da clínica inteira — não os seus.</p>
+        else { <p class="con-contexto">Estes são os números da clínica inteira — não os seus.</p> }
     }
 
     @if (_naoVerificado)
