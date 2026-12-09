@@ -226,7 +226,7 @@
                                             @if (envio.Detalhe is not null) { <span class="secundario fat-selo-envio-detalhe" title="@envio.Detalhe">@envio.Detalhe</span> }
                                         }
                                     </td>
-                                    <td class="nao-quebra">
+                                    <td class="nao-quebra col-prevista">
                                         @Copiavel(Formato.Data(p.DataPrevista), null)
                                         <span class="secundario @(p.DiasEmAtraso > 0 ? "atrasada" : null)">@PainelPendenciasFaturamento.SituacaoDoPrazo(p, DateOnly.FromDateTime(DateTime.Today))</span>
                                         @if (p.DataAtendimento is { } dae) { <span class="secundario so-estreito">atend. @Formato.Data(dae)</span> }
