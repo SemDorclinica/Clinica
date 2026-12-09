@@ -31,8 +31,11 @@
         }
         else
         {
-            <input type="date" class="campo tend-data" aria-label="De" value="@_inicio.ToString("yyyy-MM-dd")" @onchange="e => _inicio = LerData(e, _inicio)" />
-            <input type="date" class="campo tend-data" aria-label="Até" value="@_fim.ToString("yyyy-MM-dd")" @onchange="e => _fim = LerData(e, _fim)" />
+            @* Rótulo VISÍVEL e largura de data, não da página (homologação, gestão D11). *@
+            <label class="tend-data-rotulo"><span>De</span>
+                <input type="date" class="campo tend-data" value="@_inicio.ToString("yyyy-MM-dd")" @onchange="e => _inicio = LerData(e, _inicio)" /></label>
+            <label class="tend-data-rotulo"><span>Até</span>
+                <input type="date" class="campo tend-data" value="@_fim.ToString("yyyy-MM-dd")" @onchange="e => _fim = LerData(e, _fim)" /></label>
             <button type="button" class="botao primario" @onclick="CarregarAsync"><Icone Nome="atualizar" />Aplicar</button>
         }
         <button type="button" class="botao" title="Exportar a tabela em CSV, que abre no Excel"
