@@ -30,6 +30,9 @@
    selo que quebra linha deixa de ser pílula. */
 .metas-situacao{min-width:150px}
 .metas-tabela td .selo{margin-left:0;white-space:normal;height:auto;border-radius:var(--radius-control);line-height:1.35}
+/* Dez/2026 (homologação D15) — o alvo e a projeção já são nao-quebra; o realizado, em cima da
+   barra, também fica numa linha só ("R$" de um lado, o número do outro não se lê). */
+.metas-tabela .metas-progresso .numero{white-space:nowrap}
 .meta-chave{margin-bottom:var(--space-2)}
 .meta-chave dd{text-align:left}
 
