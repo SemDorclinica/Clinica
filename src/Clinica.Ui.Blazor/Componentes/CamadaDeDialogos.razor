@@ -4,12 +4,14 @@
 @if (Dialogos.Atual is { } d)
 {
     <div class="modal-fundo" @onkeydown="Tecla">
-        <div class="modal pequeno" role="alertdialog" aria-modal="true" aria-labelledby="dlg-titulo">
+        @* role="alertdialog" (e não "dialog"): é a pergunta que interrompe e pede resposta — o leitor de
+           tela anuncia o título e, pelo aria-describedby, a mensagem (homologação, gestão D10). *@
+        <div class="modal pequeno" role="alertdialog" aria-modal="true" aria-labelledby="dlg-titulo" aria-describedby="dlg-mensagem">
             <header class="modal-topo">
                 <h2 id="dlg-titulo">@d.Titulo</h2>
             </header>
             <div class="modal-corpo">
-                <p class="dialogo-mensagem">@d.Mensagem</p>
+                <p class="dialogo-mensagem" id="dlg-mensagem">@d.Mensagem</p>
                 @if (d.Tipo == TipoDialogo.Escolha)
                 {
                     @* As respostas ficam no CORPO, uma por linha e do mesmo tamanho: nenhuma é "a principal". *@
