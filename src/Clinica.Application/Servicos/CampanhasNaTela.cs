@@ -116,7 +116,11 @@ public static class CampanhasNaTela
             Paciente: nome,
             Telefone: string.IsNullOrWhiteSpace(fone) ? "sem telefone" : Telefone.Formatar(fone),
             Campanha: CampanhaService.Rotular(c.Tipo),
-            Referencia: c.Referencia.ToString("dd/MM/yyyy", PtBr),
+            // A confirmação é uma por SESSÃO: quem tem três sessões no dia aparece três vezes, e só a
+            // hora diz qual é qual (homologação dez/2026: "mesmo paciente 3 vezes na rodada").
+            Referencia: c.Agendamento is { } ag
+                ? ag.DataHora.ToString("dd/MM/yyyy HH:mm", PtBr)
+                : c.Referencia.ToString("dd/MM/yyyy", PtBr),
             Situacao: CampanhaService.Rotular(c.Status),
             Status: c.Status,
             Nota: c.Nota is { } n && c.Classe is { } classe ? $"{n} · {CampanhaService.Rotular(classe)}" : Travessao,
