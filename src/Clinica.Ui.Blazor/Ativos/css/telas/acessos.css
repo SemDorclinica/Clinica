@@ -13,6 +13,16 @@
 .ac-ajustes{display:block;margin-top:2px;font-size:var(--text-small-size);color:var(--texto-secundario)}
 .ac-ajustes.mexido{color:var(--aviso-texto);font-weight:600}
 .ac-prof{color:var(--texto-secundario)}
+/* Em 1024 (homologação dez/2026) a coluna Ações saía cortada e a bola do chat cobria a última linha:
+   abaixo de 1180 o Editar fica só com o ícone (o nome segue no aria-label e no title), o nome cede
+   largura, e o fim da página deixa a última linha rolar para cima da bola. */
+.acessos{padding-bottom:var(--space-16)}
+@media (max-width:1180px){
+  .ac-tabela td:first-child{min-width:0}
+  .ac-nome{max-width:180px}
+  .ac-editar-texto{display:none}
+  .ac-tabela .botao.mini.primario{width:28px;padding:0;justify-content:center}
+}
 
 /* ---------- Formulário de usuário ---------- */
 /* O fieldset (que apaga tudo sem o bit) devolve o espaçamento entre seções que o corpo do modal dá aos filhos dele. */

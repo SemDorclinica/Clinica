@@ -96,8 +96,8 @@
                                 <td class="nao-quebra">@l.UltimoAcesso</td>
                                 <td class="direita">
                                     <div class="botoes-linha">
-                                        <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => Editar(linha)"
-                                                title="@(PodeGerenciar ? "Dados, perfil, permissões e situação" : SemPermissao)"><Icone Nome="editar" />Editar</button>
+                                        <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => Editar(linha)" aria-label="Editar"
+                                                title="@(PodeGerenciar ? "Dados, perfil, permissões e situação" : SemPermissao)"><Icone Nome="editar" /><span class="ac-editar-texto">Editar</span></button>
                                         <button type="button" class="botao mini icone" disabled="@(!PodeGerenciar)" @onclick="() => RedefinirSenha(linha)"
                                                 title="@(PodeGerenciar ? "Redefinir senha (provisória: troca no próximo acesso)" : SemPermissao)"
                                                 aria-label="Redefinir senha"><Icone Nome="cadeado" /></button>
