@@ -64,7 +64,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — pagamento do repasse não pôde ser registrado", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

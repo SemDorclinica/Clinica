@@ -121,7 +121,7 @@
         {
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — contagem para juntar convênios falhou", ex);
-            _mensagem = $"Não foi possível contar os pacientes: {ex.Message}";
+            _mensagem = $"Não foi possível contar os pacientes: {FalhaNaTela.Frase(ex)}";
         }
     }
 
@@ -141,7 +141,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — juntar convênios", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

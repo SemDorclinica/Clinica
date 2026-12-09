@@ -15,6 +15,18 @@ public class ConfiguracoesDaClinicaNaTelaTests
 {
     // ============================ Operação ============================
 
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("  ", "", null)]
+    [InlineData("contato@clinica.com.br", " 326305 ", null)]
+    [InlineData("isto-nao-e-email", null, "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.")]
+    [InlineData("maria@clinica", null, "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.")]
+    [InlineData(null, "ABC123", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.")]
+    [InlineData(null, "12345", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.")]
+    public void Dados_da_clinica_recusam_email_invalido_e_registro_ANS_fora_do_padrao(string? email, string? ans, string? esperado)
+        // Homologação dez/2026: os dois eram salvos sem reclamar. Vazio continua sendo "não tem".
+        => ConfiguracoesDaClinicaNaTela.ConferirDadosDaClinica(email, ans).Should().Be(esperado);
+
     [Fact]
     public void Operacao_valida_le_os_tres_campos_e_carimbadora_vazia_e_o_caso_normal()
     {

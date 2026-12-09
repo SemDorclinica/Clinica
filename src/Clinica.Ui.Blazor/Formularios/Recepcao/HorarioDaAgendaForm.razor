@@ -90,7 +90,8 @@
                                 title="O papel que o paciente leva — sem valor e sem diagnóstico">Comprovante</button>
                         <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="QuemChamarAsync"
                                 title="Aponta a lista de espera para este horário">Quem chamar?</button>
-                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="MarcarFaltaAsync">@(c.EhCasal ? CasalNaTela.RotuloFaltaDosDois : "Marcar falta")</button>
+                        <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado || !c.PodeFaltar(Hoje))" @onclick="MarcarFaltaAsync"
+                                title="@(c.PodeFaltar(Hoje) ? null : CartaoDaGrade.DicaFaltaFutura)">@(c.EhCasal ? CasalNaTela.RotuloFaltaDosDois : "Marcar falta")</button>
                         <button type="button" class="botao contorno-perigo" disabled="@(!PodeEditar || _ocupado)" @onclick="CancelarAsync">@(c.EhCasal ? CasalNaTela.RotuloCancelarOsDois : "Cancelar horário")</button>
                     </div>
                     @* O "SÓ UM" (dez/2026, fatia 2): falta, cancelar e remarcar de uma pessoa só; o dinheiro fica com quem segue. *@
@@ -573,6 +574,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
+        if (!c.PodeFaltar(Hoje)) { Notificacoes.Info(CartaoDaGrade.DicaFaltaFutura); return; }
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(c.AgendamentoId, Operador);
@@ -589,7 +591,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         var c = _cartao!;
         if (!await Dialogos.ConfirmarAsync("Cancelar horário",
                 c.EhCasal ? CasalNaTela.PerguntaCancelar(c.Paciente, _parDoCasal ?? "", c.Faixa) : $"Cancelar o horário de {c.Paciente} ({c.Faixa})?",
-                perigoso: true, confirmar: "Cancelar o horário")) return;
+                perigoso: true, confirmar: "Cancelar o horário", voltar: "Manter o horário")) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(c.AgendamentoId, Operador);

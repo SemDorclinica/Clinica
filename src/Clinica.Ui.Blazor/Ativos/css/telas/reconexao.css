@@ -1,0 +1,18 @@
+/* O aviso de reconexão da gestão web (homologação dez/2026, Financeiro D12): o padrão do Blazor
+   escrevia "Could not reconnect to the server. Reload the page" em inglês. Com um elemento
+   #components-reconnect-modal na página, o Blazor só troca as classes abaixo e a frase é nossa. */
+#components-reconnect-modal{display:none}
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected{display:flex;position:fixed;inset:0;z-index:90;
+  align-items:flex-start;justify-content:center;padding:12vh var(--space-4) var(--space-4);background:rgba(17,24,39,.42)}
+.reconexao-caixa{background:var(--superficie);border-radius:var(--radius-card);box-shadow:var(--sombra-popup);
+  max-width:440px;width:100%;padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-3)}
+.reconexao-caixa h2{margin:0;font-size:18px}
+.reconexao-caixa p{margin:0;color:var(--texto-secundario);line-height:1.45}
+.reconexao-caixa .botao{align-self:flex-end}
+/* Uma frase por estado: tentando, falhou (o servidor não respondeu), recusada (a conexão venceu). */
+.reconexao-tentando,.reconexao-falhou,.reconexao-recusada,.reconexao-caixa .botao{display:none}
+.components-reconnect-show .reconexao-tentando{display:block}
+.components-reconnect-failed .reconexao-falhou,.components-reconnect-rejected .reconexao-recusada{display:block}
+.components-reconnect-failed .reconexao-caixa .botao,.components-reconnect-rejected .reconexao-caixa .botao{display:inline-flex}

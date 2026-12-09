@@ -370,4 +370,23 @@ public class SessaoDoProntuarioTests
             .Should().ContainInOrder(
                 "Queixa principal", "Exame físico", "Hipótese diagnóstica", "Conduta");
     }
+
+    [Fact]
+    public void A_procedencia_diz_quem_fez_a_ultima_alteracao_e_nao_credita_o_autor()
+    {
+        // Homologação dez/2026 (Clínico A6): o gerente complementou a evolução da médica.
+        var e = Cheia();
+        e.AtualizadoEm = new DateTime(2026, 8, 20, 17, 27, 0);
+        e.Versoes.Add(new VersaoEvolucao { Versao = 1, SubstituidaPor = "dra.ana" });
+        e.Versoes.Add(new VersaoEvolucao { Versao = 2, SubstituidaPor = "gerente.ficticio" });
+
+        SessaoDoProntuario.De(e, 0, e.Versoes.Count).Procedencia.Should()
+            .StartWith("Registrado por dra.ana em 20/08/2026")
+            .And.EndWith("última alteração em 20/08/2026 às 17:27 por gerente.ficticio");
+
+        // Sem versões carregadas, a frase fica como era — sem nome inventado.
+        e.Versoes.Clear();
+        SessaoDoProntuario.De(e, 0, 0).Procedencia.Should()
+            .EndWith("última alteração em 20/08/2026 às 17:27");
+    }
 }

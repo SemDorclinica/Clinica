@@ -93,6 +93,11 @@
                     }
                 </ul>
             }
+            else if (Moldura.PesquisaAberta && !string.IsNullOrWhiteSpace(Moldura.TextoPesquisa))
+            {
+                @* Gestão web abre a busca a partir de 2 letras; sem resultado, a lista sumia e parecia travada. *@
+                <div class="moldura-resultados moldura-sem-resultado" role="status">Nenhuma tela encontrada no seu acesso.</div>
+            }
         </div>
 
         <div class="moldura-acoes">
@@ -343,7 +348,7 @@
                 <button type="button" class="moldura-usuario" title="@Moldura.UsuarioRotulo"
                         aria-expanded="@(_contaAberta ? "true" : "false")" @onclick="() => _contaAberta = !_contaAberta">
                     <span class="avatar pequeno" aria-hidden="true">@Iniciais(Moldura.UsuarioRotulo)</span>
-                    <span class="moldura-usuario-nome">@Moldura.UsuarioRotulo</span>
+                    <span class="moldura-usuario-nome">@NomeDoRotulo(Moldura.UsuarioRotulo)</span>
                     <Icone Nome="abaixo" />
                 </button>
                 @if (_contaAberta)
@@ -536,10 +541,21 @@
         Moldura.TrocarUsuario();
     }
 
-    /// <summary>As iniciais do avatar ("Maria Silva (Recepção)" → "MS").</summary>
+    /// <summary>
+    /// O nome de quem entrou, sem o perfil ("Ana Souza · Recepção" → "Ana Souza"). A barra
+    /// mostra só o nome — o perfil inteiro cortava o próprio nome em "Gerente Teste …"
+    /// (homologação, gestão D5) — e o rótulo completo continua no <c>title</c> do botão.
+    /// </summary>
+    public static string NomeDoRotulo(string rotulo)
+    {
+        var nome = rotulo.Split('·', '(')[0].Trim();
+        return nome.Length > 0 ? nome : rotulo.Trim();
+    }
+
+    /// <summary>As iniciais do avatar ("Maria Silva · Recepção" → "MS"), só do nome.</summary>
     public static string Iniciais(string rotulo)
     {
-        var nome = rotulo.Split('(')[0];
+        var nome = NomeDoRotulo(rotulo);
         var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (partes.Length == 0) return "?";
         var primeira = char.ToUpperInvariant(partes[0][0]);

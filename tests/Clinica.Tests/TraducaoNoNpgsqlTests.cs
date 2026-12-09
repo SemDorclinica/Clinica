@@ -125,6 +125,13 @@ public class TraducaoNoNpgsqlTests
         if (filtro == FiltroListaPacientes.EmTratamento) sql.Should().Contain("EXISTS");
     }
     [Fact]
+    public void Busca_do_seletor_traduz_o_nome_exato_primeiro_antes_do_limite()
+    {
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaBuscaPacientes("Ana Teste", 8).ToQueryString();
+        sql.Should().Contain("CASE").And.Contain("ORDER BY").And.Contain("LIMIT").And.Contain("lower");
+    }
+    [Fact]
     public void Fichas_por_telefone_traduzem_a_limpeza_do_numero_no_banco_sem_a_foto()
     {
         using var db = Postgres();

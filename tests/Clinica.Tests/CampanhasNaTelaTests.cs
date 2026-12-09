@@ -71,6 +71,22 @@ public class CampanhasNaTelaTests
     }
 
     [Fact]
+    public void Confirmacao_mostra_a_hora_da_sessao_para_distinguir_sessoes_do_mesmo_dia()
+    {
+        // A confirmação é uma por sessão: duas sessões no mesmo dia são duas linhas, e a hora diz qual é qual.
+        Linha(9).Referencia.Should().Be("18/10/2026 09:00");
+        Linha(10).Referencia.Should().Be("18/10/2026 10:30");
+        CampanhasNaTela.Linha(Contato(TipoContato.Recall), Hoje).Referencia.Should().Be("18/10/2026", "sem sessão, só a data");
+
+        static LinhaDeCampanha Linha(int hora)
+        {
+            var c = Contato(TipoContato.ConfirmacaoSessao);
+            c.Agendamento = new Agendamento { DataHora = Hoje.ToDateTime(new TimeOnly(hora, hora == 10 ? 30 : 0)) };
+            return CampanhasNaTela.Linha(c, Hoje);
+        }
+    }
+
+    [Fact]
     public void A_mensagem_de_cada_tipo_vem_da_definicao_unica()
     {
         var recall = CampanhasNaTela.Linha(Contato(TipoContato.Recall, referencia: Hoje.AddDays(-70)), Hoje);

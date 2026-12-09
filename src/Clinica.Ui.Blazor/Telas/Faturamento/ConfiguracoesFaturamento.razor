@@ -551,7 +551,7 @@
             if (!silencioso || !_carregou)
             {
                 _naoVerificado = true;
-                _erroLeitura = ex.Message;
+                _erroLeitura = FalhaNaTela.Frase(ex);
             }
         }
         finally
@@ -669,7 +669,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar($"Blazor — exclusão do catálogo ({oQue})", ex);
-            Notificacoes.Erro($"Erro ao excluir {oQue}: {ex.Message}");
+            Notificacoes.Erro($"Erro ao excluir {oQue}: {FalhaNaTela.Frase(ex)}");
         }
     }
 
@@ -704,6 +704,8 @@
             await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
             await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
             await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
+            // A lista mostra o que foi gravado: nome em branco virou o padrão da família no serviço (D16).
+            foreach (var c in _convenios) c.Nome = ConvenioCatalogoService.NomeGravado(c);
 
             _pendente = false;
             _mensagem = "Configurações salvas. Valem imediatamente em todas as máquinas.";
@@ -713,7 +715,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — configurações do faturamento não puderam ser salvas", ex);
-            _mensagem = $"Não foi possível salvar: {ex.Message}";
+            _mensagem = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
             _mensagemEhErro = true;
             Notificacoes.Erro("Erro ao salvar as configurações. Nada foi perdido na tela.");
         }
@@ -760,7 +762,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — prazos do faturamento não puderam ser salvos", ex);
-            _mensagemPrazos = $"Não foi possível salvar: {ex.Message}";
+            _mensagemPrazos = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
             _mensagemPrazosEhErro = true;
         }
         finally
@@ -790,7 +792,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — dados da clínica não puderam ser salvos", ex);
-            _mensagemClinica = $"Não foi possível salvar: {ex.Message}";
+            _mensagemClinica = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
             _mensagemClinicaEhErro = true;
         }
         finally

@@ -12,6 +12,14 @@ public sealed class NavegacaoDaGestao
 
     public bool Conhece(string chave) => Moldura?.Conhece(chave) ?? false;
 
+    /// <summary>
+    /// A chave de tela que veio do endereço (<c>?tela=</c>), se tiver a forma de uma chave do
+    /// catálogo (minúsculas, dígitos e hífen); qualquer outra coisa é nula — o endereço é texto
+    /// de fora e não vai para a moldura nem para o histórico sem essa conferência.
+    /// </summary>
+    public static string? ChaveValida(string? texto)
+        => texto is { Length: > 0 and <= 60 } t && t.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ? t : null;
+
     public bool Navegar(string chave)
     {
         if (Moldura is null || !Moldura.Conhece(chave)) return false;

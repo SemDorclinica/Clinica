@@ -189,6 +189,21 @@ public static class ConfiguracoesDaClinicaNaTela
         : "Configuração pendente: defina o prazo e salve as regras para ativar a conclusão automática.";
 
     /// <summary>O prazo em horas inteiras — a faixa é a do serviço (1 a 720), dita antes de gravar.</summary>
+    /// <summary>
+    /// A recusa dos dados da clínica antes de gravar (homologação dez/2026: "isto-nao-e-email" e um
+    /// Registro ANS com letras eram salvos sem reclamar). Vazio continua valendo — é "não tem". O
+    /// e-mail usa a MESMA definição da ficha e do lembrete (<see cref="EnderecoDeEmail"/>); o
+    /// registro ANS de operadora tem 6 dígitos no padrão TISS (st_registroANS), e é o que vai no XML.
+    /// </summary>
+    public static string? ConferirDadosDaClinica(string? email, string? registroAns)
+    {
+        if (EnderecoDeEmail.Normalizar(email) is not null && !EnderecoDeEmail.Valido(email))
+            return "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.";
+        if (Limpar(registroAns) is { } ans && !(ans.Length == 6 && ans.All(char.IsAsciiDigit)))
+            return "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.";
+        return null;
+    }
+
     public static int? LerPrazoConclusao(string? texto, out string? erro)
     {
         if (!TentarLerInteiro(texto, 1, 720, out var horas))

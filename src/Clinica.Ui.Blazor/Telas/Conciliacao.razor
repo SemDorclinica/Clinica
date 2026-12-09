@@ -413,7 +413,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — conciliação não pôde ser carregada", ex);
             _naoVerificado = true;
             _carregou = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _todas = [];
             _linhas = [];
         }
@@ -442,7 +442,7 @@
             _glosadas = [];
             _glosadasNaoVerificadas = true;
             _carregouGlosadas = true;
-            _erroGlosadas = ex.Message;
+            _erroGlosadas = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -477,7 +477,7 @@
             _particulares = [];
             _particularesNaoVerificadas = true;
             _carregouParticulares = true;
-            _erroParticulares = ex.Message;
+            _erroParticulares = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -496,7 +496,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — prévia da retenção falhou", ex);
-            Notificacoes.Erro($"Não foi possível calcular a retenção: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível calcular a retenção: {FalhaNaTela.Frase(ex)}");
         }
     }
 
@@ -535,7 +535,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — receita da guia não pôde ser lançada", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
         finally { l.Gravando = false; }
     }
@@ -568,7 +568,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — receita glosada não pôde ser cancelada", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 
@@ -604,7 +604,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — receita da sessão particular não pôde ser lançada", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
         finally { p.Gravando = false; }
     }

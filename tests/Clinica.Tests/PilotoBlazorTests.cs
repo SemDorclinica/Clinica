@@ -63,6 +63,9 @@ public class PilotoBlazorTests
             Assert.Equal("R$ 1.234,50", Formato.Dinheiro(1234.5m).Replace(' ', ' '));
             Assert.Equal("R$ 12,5 mil", Formato.DinheiroCurto(12_500m));
             Assert.Equal("−R$ 2 mil", Formato.DinheiroCurto(-2_000m));
+            // D2: o negativo da linha do Caixa no MESMO jeito do cartão (Formato.Dinheiro).
+            Assert.Equal(Formato.Dinheiro(-662.5m), Formato.DinheiroComSinal(-662.5m));
+            Assert.Equal("+R$ 12,50", Formato.DinheiroComSinal(12.5m).Replace(' ', ' '));
         }
         finally
         {

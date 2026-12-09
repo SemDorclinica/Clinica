@@ -25,11 +25,16 @@
                 <input class="campo valor resultado-campo-teto" @bind="_teto" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="0,00" />
             </Campo>
         </div>
+        @if (!_carregando && !_categoriasFalharam && _categorias.Count == 0)
+        {
+            @* Homologação dez/2026, D14: sem categoria de saída o formulário só dizia "Escolha a categoria", sem ter o que escolher. *@
+            <Aviso Tom="atencao" Texto="Ainda não há categoria de saída cadastrada, e o teto é sempre de uma categoria. Cadastre uma em Plano de contas (tipo Saída) e volte aqui." />
+        }
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
-        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _carregando || !PodeEditar)"
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _carregando || !PodeEditar || _categorias.Count == 0)"
                 title="@(PodeEditar ? null : "Seu acesso não permite definir teto de gasto.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar teto")
         </button>
@@ -64,7 +69,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — categorias não puderam ser lidas para o teto", ex);
             _categoriasFalharam = true;
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -88,7 +93,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — teto não pôde ser salvo", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

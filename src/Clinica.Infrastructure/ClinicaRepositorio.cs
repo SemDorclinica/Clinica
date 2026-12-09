@@ -677,11 +677,24 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     }
 
     public async Task<IReadOnlyList<Paciente>> BuscarPacientesAsync(string? termo, int? limite = null, CancellationToken ct = default)
+        => await ConsultaBuscaPacientes(termo, limite).ToListAsync(ct);
+
+    /// <summary>
+    /// A busca do seletor de paciente. Com termo, o nome EXATO vem primeiro, depois quem COMEÇA pelo
+    /// termo, e só então a ordem alfabética (homologação, dez/2026 — Recepção D3: o nome exato
+    /// aparecia depois de "HML Casal…" só porque "HML" vem antes no alfabeto). A ordem é do BANCO,
+    /// antes do limite: reordenar depois do Take podia deixar o nome exato fora das 8 linhas.
+    /// </summary>
+    internal IQueryable<Paciente> ConsultaBuscaPacientes(string? termo, int? limite)
     {
         var query = FiltrarPacientes(termo);
-        query = query.OrderBy(p => p.Nome).ThenBy(p => p.Id);
+        var nome = termo?.Trim().ToLower();
+        query = string.IsNullOrEmpty(nome)
+            ? query.OrderBy(p => p.Nome).ThenBy(p => p.Id)
+            : query.OrderBy(p => p.Nome.ToLower() == nome ? 0 : p.Nome.ToLower().StartsWith(nome) ? 1 : 2)
+                .ThenBy(p => p.Nome).ThenBy(p => p.Id);
         if (limite is > 0) query = query.Take(limite.Value);
-        return await query.ToListAsync(ct);
+        return query;
     }
 
     private IQueryable<Paciente> FiltrarPacientes(string? termo)

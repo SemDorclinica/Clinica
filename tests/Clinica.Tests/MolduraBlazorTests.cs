@@ -525,4 +525,16 @@ public sealed class MolduraBlazorTests : IDisposable
         raiz.WaitForAssertion(() => Assert.NotEmpty(raiz.FindAll(".moldura")));
         Assert.Empty(raiz.FindAll(".entrada"));
     }
+
+    [Fact]
+    public void Barra_mostra_so_o_nome_e_as_iniciais_nao_levam_o_perfil()
+    {
+        // Homologação, gestão D5: "Gerente Teste · Gestor" cortava o próprio nome na barra, e o
+        // avatar pegava a inicial do PERFIL como sobrenome. O rótulo inteiro fica no title.
+        Assert.Equal("Gerente Teste", MolduraDoApp.NomeDoRotulo("Gerente Teste · Gestor"));
+        Assert.Equal("GT", MolduraDoApp.Iniciais("Gerente Teste · Gestor"));
+        Assert.Equal("MS", MolduraDoApp.Iniciais("Maria Silva (Recepção)"));
+        Assert.Equal("operador", MolduraDoApp.NomeDoRotulo("operador"));
+        Assert.Equal("?", MolduraDoApp.Iniciais("  "));
+    }
 }

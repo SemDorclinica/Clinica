@@ -85,7 +85,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — catálogo do orçamento não pôde ser lido", ex);
-            _falha = $"Não foi possível ler o catálogo: {ex.Message}";
+            _falha = $"Não foi possível ler o catálogo: {FalhaNaTela.Frase(ex)}";
         }
         finally { _carregando = false; }
     }
@@ -120,7 +120,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — orçamento de pacote não pôde ser emitido", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

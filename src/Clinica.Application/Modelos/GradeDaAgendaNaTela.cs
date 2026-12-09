@@ -64,6 +64,15 @@ public sealed record CartaoDaGrade
     /// </summary>
     public bool PodeChegar(DateOnly hoje) => Etapa == EtapaFila.Aguardando && DateOnly.FromDateTime(DataHora) == hoje;
 
+    /// <summary>
+    /// A janela oferece "Marcar falta"? Só do dia da sessão para trás (homologação, dez/2026): falta é de quem
+    /// não veio, e um horário de amanhã ainda não aconteceu — para ele o caminho é cancelar ou remarcar.
+    /// </summary>
+    public bool PodeFaltar(DateOnly hoje) => DateOnly.FromDateTime(DataHora) <= hoje;
+
+    /// <summary>A dica do "Marcar falta" desabilitado num horário futuro.</summary>
+    public const string DicaFaltaFutura = "O horário ainda não aconteceu: falta só no dia. Para liberar a vaga, use Cancelar horário.";
+
     /// <summary>O grupo da COR — o mesmo do filtro de situação e do traço da lista do dia.</summary>
     public string Grupo => SituacaoVisualAgenda.Grupo(Situacao, Etapa);
 

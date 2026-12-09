@@ -113,7 +113,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — plano de contas não pôde ser carregado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _categorias = [];
         }
         finally

@@ -174,7 +174,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — preço do particular não pôde ser aberto", ex);
-            _falhaAoAbrir = $"Não foi possível abrir o formulário: {ex.Message}";
+            _falhaAoAbrir = $"Não foi possível abrir o formulário: {FalhaNaTela.Frase(ex)}";
         }
         finally { _carregando = false; }
     }
@@ -211,7 +211,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — preço do particular não pôde ser salvo", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

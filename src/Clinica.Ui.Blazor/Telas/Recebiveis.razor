@@ -228,7 +228,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — recebíveis não puderam ser lidos", ex);
             _naoVerificado = true;
             _carregou = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _resumo = null;
             _depositos = [];
             _confirmados = [];
@@ -264,7 +264,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — recebimento não pôde ser confirmado", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -291,7 +291,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — confirmação de recebimento não pôde ser desfeita", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
     }
 }

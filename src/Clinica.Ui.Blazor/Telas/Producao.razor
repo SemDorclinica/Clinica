@@ -13,7 +13,7 @@
 @using Clinica.Application.Modelos
 
 <div class="pagina @(Carregando && _meses.Count > 0 ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Financeiro · Produção" Titulo="Produção"
+    <CabecalhoPagina Sobretitulo="Direção · Desempenho" Titulo="Produção"
                      Subtitulo="Códigos efetivados e pendentes por mês. Só contagens: faturamento não é recebível, e nenhum número daqui é dinheiro.">
         <div class="segmentado" role="group" aria-label="Período">
             @foreach (var j in Janelas)

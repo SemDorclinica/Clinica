@@ -79,7 +79,7 @@ public sealed partial class PostoTabletService
         },ct);
     public Task<ResultadoFichaTablet> CancelarRascunhoAsync(SessaoTablet s,int paciente,string tipo,int id,CancelarRegistroTablet p,CancellationToken ct)
         => Escrever(s,paciente,p.Idempotencia,new{tipo,id,p},"TabletRascunhoCancelado",Permissao.Prescrever,async u=> {
-            Textos(500,p.Motivo);
+            Textos(500,p.Motivo);ValidacaoFormularioTablet.MotivoCancelamento(p.Motivo);
             if(tipo=="infusao") {var r=await RascunhoInfusao(u,paciente,id,ct);ConferirVersao(p.Versao,Versao(r));await Prescricoes.CancelarAsync(id,p.Motivo,u.Login,ct);}
             else if(tipo=="documento") {var r=await RascunhoDocumento(u,paciente,id,ct);ConferirVersao(p.Versao,VersaoDocumento(r));await Documentos.CancelarAsync(id,p.Motivo,u.Login,ct);}
             else throw new RecursoClinicoIndisponivel();

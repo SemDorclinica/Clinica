@@ -470,7 +470,7 @@
             catch (Exception ex)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — prévia do repasse não pôde ser lida", ex);
-                erro = ex.Message;
+                erro = FalhaNaTela.Frase(ex);
             }
             if (geracao != _geracao || Descartada) return;
 
@@ -482,7 +482,7 @@
             catch (Exception ex)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — fechamentos de repasse não puderam ser lidos", ex);
-                erroFechamentos = ex.Message;
+                erroFechamentos = FalhaNaTela.Frase(ex);
             }
             if (geracao != _geracao || Descartada) return;
         }
@@ -526,7 +526,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — marco do repasse não pôde ser gravado", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
         finally { _gravandoMarco = false; }
     }
@@ -590,7 +590,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — demonstrativo de repasse não pôde ser emitido", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 
@@ -610,7 +610,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — CSV do repasse não pôde ser exportado", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 

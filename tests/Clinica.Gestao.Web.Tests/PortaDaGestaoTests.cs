@@ -204,6 +204,13 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(r.Headers.Contains("Access-Control-Allow-Origin")); // nenhum CORS: só a própria origem
         var html = await r.Content.ReadAsStringAsync();
         Assert.DoesNotContain(s.Token, html); // o token nunca vai à página (só o resumo da sessão)
+        // Homologação dez/2026: o aviso de reconexão é o nosso, em português (o do Blazor é em inglês),
+        // e o arranque é do arquivo da gestão (sem navegação aprimorada, que relia a página no voltar).
+        Assert.Contains("id=\"components-reconnect-modal\"", html);
+        Assert.Contains("Tentando reconectar", html);
+        Assert.Contains("autostart=\"false\"", html);
+        Assert.Contains("src=\"inicio-da-gestao.js\"", html);
+        Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);
     }
 
     [Theory]
@@ -298,6 +305,48 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         ctx.Request.Path = caminho;
         Assert.Equal(fora, LimiteDaGestao.ArquivoEstatico(ctx));
     }
+
+    /// <summary>
+    /// Homologação dez/2026 (Recepção): /gestao/acessos e /gestao/qualquer-coisa davam página em
+    /// branco. O endereço que nomeia uma tela abre a gestão nela (?tela=, e a moldura só a mostra a
+    /// quem a alcança); o resto ganha uma página em português com o caminho de volta.
+    /// </summary>
+    [Fact]
+    public async Task Endereco_desconhecido_nao_da_pagina_em_branco()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        var tela = await Cliente().SendAsync(Pedido("/gestao/acessos", s));
+        Assert.Equal(HttpStatusCode.Redirect, tela.StatusCode);
+        Assert.Equal("/gestao/?tela=acessos", tela.Headers.Location!.OriginalString);
+
+        var nada = await Cliente().SendAsync(Pedido("/gestao/qualquer-coisa", s));
+        Assert.Equal(HttpStatusCode.NotFound, nada.StatusCode);
+        var html = await nada.Content.ReadAsStringAsync();
+        Assert.Contains("Endereço não encontrado", html);
+        Assert.Contains("href=\"/gestao/\"", html);
+        Assert.Equal("nosniff", nada.Headers.GetValues("X-Content-Type-Options").Single()); // a página nova passa pelos mesmos cabeçalhos
+
+        // Arquivo e API continuam com o 404 seco — a página é só para quem navega.
+        var arquivo = await Cliente().SendAsync(Pedido("/gestao/css/nao-existe.css", s, accept: "text/css"));
+        Assert.Equal(HttpStatusCode.NotFound, arquivo.StatusCode);
+        Assert.Equal(0, (await arquivo.Content.ReadAsByteArrayAsync()).Length);
+
+        // E sem sessão o endereço desconhecido continua voltando ao login, antes de tudo.
+        var semSessao = await Cliente().SendAsync(Pedido("/gestao/qualquer-coisa", null));
+        Assert.Equal(HttpStatusCode.Redirect, semSessao.StatusCode);
+        Assert.Equal("/profissional/", semSessao.Headers.Location!.OriginalString);
+    }
+
+    [Theory]
+    [InlineData("acessos", "acessos")]
+    [InlineData("auditoria-atendimento", "auditoria-atendimento")]
+    [InlineData("", null)]
+    [InlineData("Acessos", null)]
+    [InlineData("../x", null)]
+    [InlineData("a b", null)]
+    [InlineData("<script>", null)]
+    public void So_chave_com_forma_de_chave_vem_do_endereco(string texto, string? esperado)
+        => Assert.Equal(esperado, NavegacaoDaGestao.ChaveValida(texto));
 
     [Fact]
     public async Task Caminho_fora_de_gestao_nao_e_deste_processo()

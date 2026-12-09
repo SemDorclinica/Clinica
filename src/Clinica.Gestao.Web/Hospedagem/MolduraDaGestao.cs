@@ -36,10 +36,15 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     public const string ChaveDoPosto = "portal-meu-dia";
 
     /// <param name="abrirPosto">
-    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodePosto</c>): leva ao "Meu dia" do portal.
+    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodeMeuDia</c>): leva ao "Meu dia" do portal.
     /// Nulo, a barra não mostra a porta — botão para um posto que recusaria a pessoa é função morta.
     /// </param>
-    public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null)
+    /// <param name="telaInicial">
+    /// A tela do endereço (<c>?tela=chave</c>): o F5 e o voltar do navegador reabrem a MESMA tela
+    /// (homologação dez/2026). Chave que a pessoa não alcança é ignorada — abre a primeira, como sempre.
+    /// </param>
+    public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null,
+        string? telaInicial = null)
     {
         _catalogo = catalogo;
         _sessao = sessao;
@@ -49,7 +54,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
-        Abrir(PrimeiraChave());
+        Abrir(telaInicial is { Length: > 0 } t && Conhece(t) ? t : PrimeiraChave());
     }
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
@@ -166,13 +171,26 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         {
             var t = _texto.Trim();
             if (t.Length < 2) return [];
+            // Homologação dez/2026: a aba se acha também pelo NOME da tela ("Auditoria do atendimento"
+            // é a aba "Atendimento" de Desempenho) e aparece pelo nome — "Atendimento" solto não diz
+            // qual tela é. Uma tela, um resultado: o mesmo item em duas áreas não se repete.
             var resultados = new List<ResultadoDaPesquisa>();
-            foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)!))
+            var vistas = new HashSet<string>();
+            bool Casa(string texto) => texto.Contains(t, StringComparison.CurrentCultureIgnoreCase);
+            foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>())
             {
-                if (i.Rotulo.Contains(t, StringComparison.CurrentCultureIgnoreCase))
+                if (Casa(i.Rotulo) && vistas.Add(i.Chave))
                     resultados.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
-                foreach (var a in AbasVisiveis(i).Where(a => a.Rotulo.Contains(t, StringComparison.CurrentCultureIgnoreCase)))
-                    resultados.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                foreach (var a in AbasVisiveis(i))
+                {
+                    var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
+                    // Nome que é também uma PORTA da barra ("Meu dia" abre o posto) não vira resultado
+                    // pelo nome: a busca levaria a uma aba da gestão com o nome de outro lugar.
+                    if (Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase)))
+                        nome = a.Rotulo;
+                    if ((Casa(a.Rotulo) || Casa(nome)) && vistas.Add(a.Chave))
+                        resultados.Add(new ResultadoDaPesquisa(nome, i.Rotulo, a.Chave));
+                }
             }
             return resultados.Take(12).ToList();
         }

@@ -1,3 +1,4 @@
+@using Microsoft.JSInterop
 @using Clinica.Infrastructure.Tablet
 @using Clinica.Application.Tablet
 @implements IDisposable
@@ -8,6 +9,7 @@
 @inject NavigationManager Navegador
 @inject TimeProvider Relogio
 @inject OpcoesDaGestaoWeb Opcoes
+@inject IJSRuntime JS
 @*
   A raiz da gestão no navegador (nov/2026). Confere a sessão do portal pelo id, faz a fotografia
   do usuário DESTA conexão e monta a MESMA moldura dos apps (MolduraDoApp) com o catálogo da
@@ -24,6 +26,8 @@ else
 
 @code {
     [Parameter] public string SessaoId { get; set; } = "";
+    /// <summary>A tela do endereço (?tela=): o F5 reabre a mesma.</summary>
+    [Parameter] public string? TelaInicial { get; set; }
 
     private MolduraDaGestao? _moldura;
     private string _situacao = "Conferindo seu acesso…";
@@ -46,12 +50,53 @@ else
         Conexao.Iniciar(valida, Relogio.GetUtcNow());
         // "Meu dia" volta ao posto pedindo-o na URL (?posto): sem o pedido, o portal reabre a
         // gestão para quem tem a gestão primeiro (clinica-site, portal/profissional/clinico.js).
-        Action? abrirPosto = AcessoAoPortal.PodePosto(valida.Usuario, Opcoes.AtendimentoNoPortal)
+        Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
-        _moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto);
+        _moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
         Navegacao.Moldura = _moldura;
+        _moldura.Mudou += AoMudarDeTela;
     }
+
+    // ----- o histórico do navegador (homologação dez/2026) -----
+    // Cada tela aberta vira uma entrada (?tela=chave): o voltar do navegador volta à tela
+    // anterior DENTRO da gestão, e o F5 reabre a mesma. As telas continuam montadas no palco,
+    // então voltar não apaga o que estava digitado noutra tela.
+    private DotNetObjectReference<RaizDaGestao>? _ref;
+    private string? _noHistorico;
+    private bool _historicoLigado;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_moldura is null || _historicoLigado) return;
+        _historicoLigado = true;
+        _ref = DotNetObjectReference.Create(this);
+        _noHistorico = _moldura.ChaveAtual;
+        try { await JS.InvokeVoidAsync("gestaoWeb.historico.ligar", _ref, _noHistorico); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    private void AoMudarDeTela()
+    {
+        if (!_historicoLigado || _moldura is null) return;
+        var chave = _moldura.ChaveAtual;
+        if (chave.Length == 0 || chave == _noHistorico) return;
+        _noHistorico = chave;
+        _ = InvokeAsync(async () =>
+        {
+            try { await JS.InvokeVoidAsync("gestaoWeb.historico.marcar", chave); }
+            catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
+        });
+    }
+
+    /// <summary>O voltar/avançar do navegador: abre a tela da entrada SEM criar outra.</summary>
+    [JSInvokable]
+    public Task VoltarPara(string? chave) => InvokeAsync(() =>
+    {
+        if (_moldura is null || NavegacaoDaGestao.ChaveValida(chave) is not { } c || c == _moldura.ChaveAtual) return;
+        _noHistorico = c;
+        if (_moldura.Conhece(c)) _moldura.Abrir(c);
+    });
 
     private async Task SairAsync()
     {
@@ -66,5 +111,10 @@ else
     private void AoEncerrar()
         => _ = InvokeAsync(() => Navegador.NavigateTo("/profissional/", forceLoad: true));
 
-    public void Dispose() => Conexao.Encerrou -= AoEncerrar;
+    public void Dispose()
+    {
+        Conexao.Encerrou -= AoEncerrar;
+        if (_moldura is not null) _moldura.Mudou -= AoMudarDeTela;
+        _ref?.Dispose();
+    }
 }

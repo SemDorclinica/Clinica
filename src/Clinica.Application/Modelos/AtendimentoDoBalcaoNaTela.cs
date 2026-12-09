@@ -1,3 +1,4 @@
+using System.Globalization;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -573,13 +574,35 @@ public static class AtendimentoDoBalcaoNaTela
         ? "Atendimento registrado — sem guia a faturar."
         : $"Atendimento registrado — {guiasGeradas} guia(s) no faturamento.";
 
-    /// <summary>O desfecho da marcação, pelo que nasceu junto do horário.</summary>
-    public static string DesfechoDaMarcacao(DateTime dataHora, int? guias) => guias switch
+    /// <summary>
+    /// O desfecho da marcação, pelo que nasceu junto do horário. O horário PARTICULAR (pela ficha ou
+    /// escolhido neste horário) nunca promete guia (homologação, dez/2026 — Recepção D4).
+    /// </summary>
+    public static string DesfechoDaMarcacao(DateTime dataHora, int? guias, bool particular = false) => guias switch
     {
+        null when particular => $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}. Atendimento particular: não há guia.",
         null => $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}. A guia nasce quando o profissional finalizar o atendimento.",
         0 => "Horário marcado. Este convênio não gera guia (particular).",
         var g => $"Horário marcado — {g} guia(s) já no faturamento; dá para efetivar no portal antes da sessão."
     };
+
+    /// <summary>
+    /// "comprovante-ana-e-beto-2026-12-10.pdf": o nome do PDF do comprovante sem espaço nem acento
+    /// (homologação, dez/2026 — Recepção D8), para não virar "%20" no e-mail ou no WhatsApp de quem recebe.
+    /// </summary>
+    public static string NomeDoComprovante(string paciente, DateTime dataHora)
+    {
+        var decomposto = (paciente ?? "").Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in decomposto)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsAsciiLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+            else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
+        }
+        var nome = sb.ToString().Trim('-');
+        return $"comprovante-{(nome.Length == 0 ? "paciente" : nome)}-{dataHora:yyyy-MM-dd}.pdf";
+    }
 
     /// <summary>Nome de arquivo sem os caracteres que o Windows recusa (o nome do paciente vem do banco).</summary>
     public static string NomeDoArquivo(string nome)

@@ -181,7 +181,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — rodada de pendências não pôde ser lida", ex);
             _falhou = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
         }
     }
 
@@ -205,7 +205,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — rodada de pendências não pôde ser aplicada", ex);
-            _mensagem = $"Não foi possível concluir a rodada: {ex.Message}";
+            _mensagem = $"Não foi possível concluir a rodada: {FalhaNaTela.Frase(ex)}";
             _ocupado = false;
             return;
         }

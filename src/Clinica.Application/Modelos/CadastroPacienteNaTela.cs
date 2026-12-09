@@ -75,6 +75,8 @@ public static class CadastroPacienteNaTela
     public const string SemPermissao = "Seu acesso não permite editar o cadastro de pacientes.";
     public const string EscolhaOSexo = "Escolha o sexo do paciente.";
 
+    public const string NascimentoNoFuturo = "A data de nascimento está no futuro. Confira o ano.";
+
     public static IReadOnlyList<Sexo> Sexos { get; } = [Sexo.Feminino, Sexo.Masculino];
 
     /// <summary>Origens oferecidas, com o vazio na frente ("não perguntado").</summary>
@@ -153,11 +155,12 @@ public static class CadastroPacienteNaTela
     }
 
     /// <summary>
-    /// As recusas do Salvar, na MESMA ordem do formulário WPF: nome, convênio, CPF e endereço
-    /// juntos (os dois campos sinalizados de uma vez), e por último o e-mail. O sexo só recusa
-    /// quando o formulário o abriu em branco (o parceiro do casal), logo depois do nome.
+    /// As recusas do Salvar, na ordem em que os campos aparecem no formulário (homologação, dez/2026:
+    /// o CPF fica ACIMA do convênio, e a recusa antiga pedia o convênio enquanto o CPF errado esperava):
+    /// nome, sexo (só quando o formulário o abriu em branco — o parceiro do casal), CPF e endereço
+    /// juntos (os dois campos sinalizados de uma vez), nascimento, convênio e por último o e-mail.
     /// </summary>
-    public static ConferenciaDoCadastro Conferir(DadosDoCadastro d)
+    public static ConferenciaDoCadastro Conferir(DadosDoCadastro d, DateOnly? hoje = null)
     {
         ArgumentNullException.ThrowIfNull(d);
         if (string.IsNullOrWhiteSpace(d.Nome))
@@ -166,15 +169,20 @@ public static class CadastroPacienteNaTela
         if (d.Sexo is null)
             return new(EscolhaOSexo);
 
-        // A frase diz as duas saídas, porque "escolha o convênio" não responde a quem não tem
-        // convênio nenhum.
-        if (d.Convenio is null)
-            return new("Escolha o convênio — ou \"Particular\", se o paciente paga do bolso.");
-
         var erroCpf = ValidacaoCadastroPaciente.ErroCpf(d.Documento);
         var erroEndereco = ValidacaoCadastroPaciente.ErroEndereco(d.Endereco);
         if (erroCpf is not null || erroEndereco is not null)
             return new("Confira os campos sinalizados. Os dados preenchidos foram mantidos.", erroCpf, erroEndereco);
+
+        // Nascimento no futuro é ano digitado errado (2099 no lugar de 1999): a ficha gravava e só
+        // mostrava "data a conferir" depois.
+        if (d.DataNascimento is { } nasc && nasc > (hoje ?? DateOnly.FromDateTime(DateTime.Today)))
+            return new(NascimentoNoFuturo);
+
+        // A frase diz as duas saídas, porque "escolha o convênio" não responde a quem não tem
+        // convênio nenhum.
+        if (d.Convenio is null)
+            return new("Escolha o convênio — ou \"Particular\", se o paciente paga do bolso.");
 
         // E-mail errado gravado é lembrete que nunca chega — e ninguém descobre, porque o envio
         // conta o endereço inválido como "sem e-mail" e segue.

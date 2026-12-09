@@ -259,6 +259,16 @@ public class RepasseEstoqueTests : IDisposable
         }, "gerente");
 
     [Fact]
+    public async Task Unidade_vazia_e_recusada_e_nao_vira_un_em_silencio()
+    {
+        // Homologação dez/2026, D6: o formulário trocava o vazio por "un" e gravava.
+        // Agora manda vazio, e quem recusa é o serviço.
+        var salvar = () => _estoque.SalvarItemAsync(new ItemEstoque { Nome = "Gaze", Unidade = " ", Ativo = true }, "gerente");
+        await salvar.Should().ThrowAsync<InvalidOperationException>().WithMessage("Informe a unidade*");
+        (await _estoque.SaldosAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Saldo_e_a_soma_dos_movimentos()
     {
         var item = await CriarItemAsync();

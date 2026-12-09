@@ -108,7 +108,7 @@
                         </span>
                     </span>
                     <span class="quem-doc">@(string.IsNullOrWhiteSpace(l.Paciente.Documento) ? "—" : l.Paciente.DocumentoFormatado)</span>
-                    <span class="quem-tel">@(string.IsNullOrWhiteSpace(l.Paciente.Telefone) ? "—" : l.Paciente.Telefone)</span>
+                    <span class="quem-tel">@(string.IsNullOrWhiteSpace(l.Paciente.Telefone) ? "—" : l.Paciente.TelefoneFormatado)</span>
                     <span class="quem-extra" title="@l.Extra">@l.Extra</span>
                 </div>
             }

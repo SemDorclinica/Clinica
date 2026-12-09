@@ -83,7 +83,7 @@
                             var x = l.Linha.Extrato;
                             <tr @key="l.Chave" class="@(l.Estado == EstadoLinhaExtrato.JaConferida ? "conferida" : null)">
                                 <td class="nao-quebra">@Formato.Data(x.Data)</td>
-                                <td class="direita numero"><span class="@(x.Entrada ? "valor-entrada" : "valor-saida")">@(x.Entrada ? "+" : "−") @Formato.Dinheiro(x.ValorAbsoluto)</span></td>
+                                <td class="direita numero"><span class="@(x.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(x.Entrada ? x.ValorAbsoluto : -x.ValorAbsoluto)</span></td>
                                 <td>
                                     <span class="principal">@x.Descricao</span>
                                     <span class="secundario extrato-situacao">
@@ -143,13 +143,13 @@
             </div>
             <div class="tabela-rolagem">
                 <table class="lista">
-                    <thead><tr><th style="width:96px">Data</th><th class="direita" style="width:140px">Valor no banco</th><th>Descrição</th></tr></thead>
+                    <thead><tr><th style="width:96px">Data</th><th class="direita" style="width:140px">Valor no sistema</th><th>Descrição</th></tr></thead>
                     <tbody>
                         @foreach (var i in rs.SoNoSistema)
                         {
                             <tr @key="i.Chave">
                                 <td class="nao-quebra">@Formato.Data(i.Data)</td>
-                                <td class="direita numero"><span class="@(i.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@(i.Tipo == TipoLancamento.Entrada ? "+" : "−") @Formato.Dinheiro(i.ValorBancario)</span></td>
+                                <td class="direita numero"><span class="@(i.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(i.Tipo == TipoLancamento.Entrada ? i.ValorBancario : -i.ValorBancario)</span></td>
                                 <td>@i.Descricao</td>
                             </tr>
                         }
@@ -206,7 +206,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — extrato OFX não pôde ser lido", ex);
-            Notificacoes.Erro($"Não foi possível ler o arquivo: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível ler o arquivo: {FalhaNaTela.Frase(ex)}");
         }
         finally { _abrindo = false; }
     }
@@ -249,7 +249,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — extrato não pôde ser cruzado", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _resultado = null;
             _linhas = [];
         }

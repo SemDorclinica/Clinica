@@ -131,7 +131,7 @@
                                     else if (dias is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(dias)</Selo> }
                                     else { <span class="texto-secundario">@ContasDaTela.Prazo(dias)</span> }
                                 </td>
-                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@(l.Tipo == TipoLancamento.Entrada ? "+" : "−") @Formato.Dinheiro(l.Valor)</span></td>
+                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
                                         <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Baixar(l)"
@@ -248,7 +248,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — contas não puderam ser lidas", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             Resumo = null;
             _abertas = [];
             Linhas = [];
@@ -322,7 +322,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — conta não pôde ser reagendada", ex);
-            Notificacoes.Erro($"Não foi possível adiar: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível adiar: {FalhaNaTela.Frase(ex)}");
         }
     }
 
@@ -371,7 +371,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — geração de contas fixas falhou", ex);
-            _mensagemGeracao = $"Não foi possível gerar as contas fixas: {ex.Message}";
+            _mensagemGeracao = $"Não foi possível gerar as contas fixas: {FalhaNaTela.Frase(ex)}";
         }
         finally { _gerando = false; }
     }
@@ -403,7 +403,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — contas não puderam ser exportadas", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 }

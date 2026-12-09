@@ -1,0 +1,53 @@
+using Clinica.Application.Servicos;
+using Clinica.Domain.Entities;
+
+namespace Clinica.Application.Tablet;
+
+/// <summary>
+/// Confere no portal, ANTES do serviço, as mesmas regras de preenchimento que os serviços da
+/// Application já aplicam — para que a pessoa leia o campo que falta, e não o genérico
+/// "Confira os dados informados." (homologação dez/2026, Clínico A1). Não cria regra nova:
+/// cada frase repete a condição do serviço citado ao lado, que continua sendo a barreira final.
+/// </summary>
+public static class ValidacaoFormularioTablet
+{
+    /// <summary>O mesmo que <see cref="ProblemaPacienteService"/> recusa ao salvar.</summary>
+    public static void Problema(string? descricao, DateOnly? inicio, DateOnly hoje)
+    {
+        if (string.IsNullOrWhiteSpace(descricao))
+            throw ErroFormularioTablet.Criar("Descreva o problema. O CID é opcional; a descrição, não.");
+        if (inicio is { } i && i > hoje)
+            throw ErroFormularioTablet.Criar("O início não pode ser uma data futura.");
+    }
+
+    /// <summary>O mesmo que <see cref="ResultadoExameService"/> recusa no registro sem laudo.</summary>
+    public static void Exame(string? nome, string? valor, DateOnly data, DateOnly hoje)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            throw ErroFormularioTablet.Criar("Diga qual exame é: o nome é obrigatório.");
+        if (string.IsNullOrWhiteSpace(valor))
+            throw ErroFormularioTablet.Criar("Escreva o resultado como o laudo o escreve.");
+        if (data > hoje)
+            throw ErroFormularioTablet.Criar("A data do exame não pode ser futura.");
+        if (data.Year < 1900)
+            throw ErroFormularioTablet.Criar("Confira a data do exame: o ano não é plausível.");
+    }
+
+    /// <summary>Documento e prescrição recusam cancelamento sem motivo.</summary>
+    public static void MotivoCancelamento(string? motivo)
+    {
+        if (string.IsNullOrWhiteSpace(motivo))
+            throw ErroFormularioTablet.Criar("Diga por que o rascunho está sendo cancelado.");
+    }
+
+    /// <summary>O mesmo que <see cref="ProntuarioService.SalvarAsync"/> recusa.</summary>
+    public static void EvolucaoClinica(Evolucao dados, MapaClinicoTablet? mapa)
+    {
+        if (!Evolucao.EvaValida(dados.EvaAntes) || !Evolucao.EvaValida(dados.EvaDepois))
+            throw ErroFormularioTablet.Criar(
+                $"A escala de dor (EVA) vai de {Evolucao.EvaMinima} a {Evolucao.EvaMaxima}.");
+        var mapaVazio = mapa is null || ((mapa.Pontos?.Length ?? 0) == 0 && string.IsNullOrWhiteSpace(mapa.Observacoes));
+        if (!ProntuarioService.TemRegistro(dados) && mapaVazio)
+            throw ErroFormularioTablet.Criar("Registre ao menos a dor (EVA) ou um dos campos da evolução.");
+    }
+}

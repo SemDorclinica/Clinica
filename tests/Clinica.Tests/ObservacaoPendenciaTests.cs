@@ -73,6 +73,25 @@ public class ObservacaoPendenciaTests : IDisposable
     }
 
     [Fact]
+    public async Task TextoVazio_SemObservacao_NaoRegistraRemocao()
+    {
+        // Homologação dez/2026, D7: "Observação removida" numa pendência que nunca teve observação.
+        var codigo = await CriarCodigoAsync();
+
+        await _faturamento.RegistrarObservacaoPendenciaAsync(codigo.Id, "", "joana");
+
+        (await _repo.EventosAuditoriaAsync()).Should().NotContain(e => e.Acao.StartsWith("ObservacaoPendencia"));
+    }
+
+    [Theory]
+    [InlineData("ObservacaoPendenciaRemovida", "Observação removida")]
+    [InlineData("EstornoBaixa", "Baixa estornada")]
+    [InlineData("EnvioGuiaTissConcluido", "Envio guia TISS concluído")]
+    [InlineData("ReenvioTissAposConferenciaNoPortal", "Reenvio TISS após conferência no portal")]
+    public void Historico_mostra_a_acao_em_palavras(string acao, string rotulo)
+        => TrilhaDeAuditoriaNaTela.RotuloDaAcao(acao).Should().Be(rotulo);
+
+    [Fact]
     public async Task ObservacaoApareceNaPendencia()
     {
         var codigo = await CriarCodigoAsync();

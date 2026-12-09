@@ -403,7 +403,7 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — taxas e tributos não puderam ser lidos", ex);
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _taxas = [];
             _tributos = [];
         }
@@ -511,7 +511,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — alíquota não pôde ser salva", ex);
-            _erroAliquota = $"Não foi possível salvar: {ex.Message}";
+            _erroAliquota = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
         }
         finally { _salvandoAliquota = false; }
     }
@@ -528,7 +528,12 @@
         _simResultado = null;
         _simSemTaxa = false;
         _simFalhou = false;
-        if (!LeituraDeValores.TentarLerDecimal(_simValor, out var bruto)) return;
+        if (TaxasEImpostosNaTela.CriticarValorSimulado(_simValor, out var bruto) is { } recusa)
+        {
+            _simResultado = recusa;
+            _simFalhou = true;
+            return;
+        }
         var parcelas = _simParcelas < 1 ? 1 : _simParcelas;
         try
         {
@@ -545,7 +550,7 @@
         {
             if (geracao != _geracaoSim) return;
             Clinica.Application.Diagnostico.Registrar("Blazor — simulação falhou", ex);
-            _simResultado = $"Não foi possível simular: {ex.Message}";
+            _simResultado = $"Não foi possível simular: {FalhaNaTela.Frase(ex)}";
             _simFalhou = true;
         }
         finally
@@ -590,7 +595,7 @@
             // "não houve imposto no mês", que é a mentira mais cara desta aba.
             Clinica.Application.Diagnostico.Registrar("Blazor — apuração mensal por tributo falhou", ex);
             _apuracaoNaoVerificada = true;
-            _erroApuracao = ex.Message;
+            _erroApuracao = FalhaNaTela.Frase(ex);
             _resumoApuracao = "Não foi possível apurar o mês.";
         }
         finally
@@ -623,7 +628,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — apuração não pôde ser exportada", ex);
-            Notificacoes.Erro(ex.Message);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
 }

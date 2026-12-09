@@ -192,7 +192,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — cadastros não puderam ser lidos para a regra de repasse", ex);
             _equipeFalhou = true;
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -243,7 +243,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — regra de repasse não pôde ser salva", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }
     }

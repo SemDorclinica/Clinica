@@ -13,6 +13,13 @@ public static class Formato
 
     public static string Dinheiro(decimal valor) => valor.ToString("C", PtBr);
 
+    /// <summary>
+    /// Dinheiro com sinal SEMPRE escrito ("+R$ 12,50", "-R$ 12,50"), no MESMO jeito do negativo
+    /// de <see cref="Dinheiro"/>: o cartão e a linha do Caixa escreviam o negativo de dois jeitos
+    /// (homologação dez/2026, D2). Hífen, não "−": é o que o Excel lê como número no CSV.
+    /// </summary>
+    public static string DinheiroComSinal(decimal valor) => valor > 0 ? "+" + Dinheiro(valor) : Dinheiro(valor);
+
     /// <summary>Dinheiro sem centavos, para eixo e rótulo curto ("R$ 12 mil").</summary>
     public static string DinheiroCurto(decimal valor)
     {

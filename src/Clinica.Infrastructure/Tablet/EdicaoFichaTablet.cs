@@ -61,6 +61,7 @@ public sealed partial class PostoTabletService
     public Task<ResultadoFichaTablet> SalvarProblemaAsync(SessaoTablet s,int paciente,ProblemaTablet p,CancellationToken ct)
         => Escrever(s,paciente,p.Idempotencia,p,"TabletProblema",Permissao.EditarProntuario,async u => {
             Textos(300,p.Descricao);Textos(2000,p.Observacoes);Textos(15,p.Cid);
+            ValidacaoFormularioTablet.Problema(p.Descricao,p.Inicio,DateOnly.FromDateTime(DateTime.Today));
             if(!Enum.IsDefined(p.Natureza)) throw ErroFormularioTablet.Criar("Escolha a natureza do registro.");
             ProblemaPaciente? atual=null;
             if(p.Id!=0) {

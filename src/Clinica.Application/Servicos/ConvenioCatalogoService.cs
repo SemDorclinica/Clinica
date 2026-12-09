@@ -79,12 +79,19 @@ public sealed class ConvenioCatalogoService
             c.GeraGuia)));
     }
 
+    /// <summary>
+    /// O nome como ele é GRAVADO: em branco vira o nome padrão da família. A tela usa o mesmo,
+    /// para a lista mostrar depois de salvar o que o banco tem (homologação dez/2026, D16).
+    /// </summary>
+    public static string NomeGravado(ConvenioCadastro c)
+        => string.IsNullOrWhiteSpace(c.Nome) ? ConvenioInfo.NomeExibicaoPadrao(c.Familia) : c.Nome.Trim();
+
     public async Task SalvarAsync(IEnumerable<ConvenioCadastro> convenios, CancellationToken ct = default)
     {
         foreach (var c in convenios)
         {
             c.Codigo = c.Codigo.Trim();
-            c.Nome = string.IsNullOrWhiteSpace(c.Nome) ? ConvenioInfo.NomeExibicaoPadrao(c.Familia) : c.Nome.Trim();
+            c.Nome = NomeGravado(c);
             await _repo.SalvarConvenioAsync(c, ct);
         }
         await _repo.SalvarAsync(ct);

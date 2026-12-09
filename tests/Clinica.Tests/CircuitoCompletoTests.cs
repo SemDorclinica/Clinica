@@ -518,7 +518,8 @@ public class CircuitoCompletoTests : IDisposable
 
         painel.SessoesSemEvolucao.Should().Be(1,
             "a direção é a única que enxerga a clínica inteira");
-        painel.Alertas.Should().Contain(a => a.Assunto == AssuntoDirecao.ProntuarioEmAberto);
+        painel.Alertas.Should().Contain(a => a.Assunto == AssuntoDirecao.ProntuarioEmAberto
+            && a.Titulo == "1 sessão atendida sem evolução escrita", "plural escrito, não \"sessão(ões)\" (homologação dez/2026)");
 
         // ---- O profissional escreve a evolução, ligada ao HORÁRIO ----
         var prontuario = new ProntuarioService(_repo);

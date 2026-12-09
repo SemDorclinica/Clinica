@@ -4,6 +4,8 @@
 // A gestão ABRIU: apaga a marca da ida automática que o portal deixa (clinica-site, clinico.js,
 // areaPosto.irAGestao). Sem isto, voltar ao portal logo depois pareceria a gestão recusando a pessoa.
 try { sessionStorage.removeItem('portal-ida-gestao'); } catch { /* sem armazenamento: nada a apagar */ }
+// O botão "Recarregar a página" do aviso de reconexão (App.razor): a CSP não aceita onclick em linha.
+document.getElementById('reconexao-recarregar')?.addEventListener('click', () => location.reload());
 
 window.gestaoWeb = {
   async baixar(nome, tipo, referencia, abrir) {
@@ -87,5 +89,47 @@ window.gestaoWeb = {
   abrir(url) {
     if (!/^https:\/\//i.test(url)) return;
     window.open(url, '_blank', 'noopener,noreferrer');
-  }
+  },
+
+  // O histórico do navegador (homologação dez/2026): cada tela aberta é uma entrada ?tela=chave.
+  // O voltar volta à tela anterior DENTRO da gestão (antes saía dela) e o F5 reabre a mesma tela.
+  historico: (() => {
+    let raiz = null;
+    const endereco = chave => {
+      const u = new URL(location.href);
+      u.searchParams.set('tela', chave);
+      u.hash = '';
+      return u.pathname + u.search;
+    };
+    window.addEventListener('popstate', () => {
+      const tela = new URL(location.href).searchParams.get('tela');
+      if (raiz && tela) raiz.invokeMethodAsync('VoltarPara', tela).catch(() => { /* circuito caiu: o aviso de reconexão cuida */ });
+    });
+    return {
+      ligar(referencia, chave) {
+        raiz = referencia;
+        if (chave) history.replaceState(history.state, '', endereco(chave));
+      },
+      marcar(chave) {
+        const alvo = endereco(chave);
+        if (alvo !== location.pathname + location.search) history.pushState(history.state, '', alvo);
+      }
+    };
+  })()
 };
+
+// Formulário com texto digitado não some sem pergunta (homologação dez/2026): F5, fechar a aba ou
+// voltar para FORA da gestão com um formulário (Modal) aberto e alterado pede confirmação ao
+// navegador. A marca é o próprio formulário: fechado, ele sai da página e a pergunta também.
+(() => {
+  let formularioAlterado = null;
+  document.addEventListener('input', e => {
+    const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
+    if (modal) formularioAlterado = modal;
+  }, true);
+  window.addEventListener('beforeunload', e => {
+    if (!formularioAlterado || !formularioAlterado.isConnected) { formularioAlterado = null; return; }
+    e.preventDefault();
+    e.returnValue = '';
+  });
+})();

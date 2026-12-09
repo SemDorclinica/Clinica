@@ -155,7 +155,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — taxa não pôde ser aberta", ex);
-            _falhaAoAbrir = $"Não foi possível abrir a taxa: {ex.Message}";
+            _falhaAoAbrir = $"Não foi possível abrir a taxa: {FalhaNaTela.Frase(ex)}";
         }
         finally { _carregando = false; }
     }
@@ -193,7 +193,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — taxa não pôde ser salva", ex);
-            _mensagem = $"Não foi possível salvar: {ex.Message}";
+            _mensagem = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
         }
         finally { _ocupado = false; }
     }

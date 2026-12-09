@@ -14,7 +14,8 @@ public sealed record NumerosDoProfissional(
     string LeituraCompletude,
     VariacaoKpi? VariacaoAtendidos, VariacaoKpi? VariacaoPacientes, VariacaoKpi? VariacaoFaltas,
     VariacaoKpi? VariacaoNoShow, VariacaoKpi? VariacaoOcupacao, VariacaoKpi? VariacaoCompletude,
-    VariacaoKpi? VariacaoEvolucoes, VariacaoKpi? VariacaoMelhoraDor);
+    VariacaoKpi? VariacaoEvolucoes, VariacaoKpi? VariacaoMelhoraDor,
+    string? NotaOcupacao = null, string? DicaOcupacao = null);
 
 /// <summary>
 /// "MEUS NÚMEROS" — a produtividade de quem atende, na tela DELE (out/2026; era o
@@ -153,8 +154,36 @@ public static class MeusNumerosNaTela
                 RotuloDelta, detalheDelta, melhorQuandoMenor: false),
             VariacaoEvolucoes: VariacaoKpi.Relativa(p.Evolucoes, anterior?.Evolucoes, RotuloDelta, detalheDelta),
             VariacaoMelhoraDor: VariacaoKpi.EmValor(p.MelhoraMediaEva, anterior?.MelhoraMediaEva,
-                "pt", RotuloDelta, detalheDelta, melhorQuandoMenor: false));
+                "pt", RotuloDelta, detalheDelta, melhorQuandoMenor: false),
+            NotaOcupacao: Servicos.LeituraDaOcupacao.NotaCurta(p.OcupacaoPercentual),
+            DicaOcupacao: Servicos.LeituraDaOcupacao.Explicacao(p.OcupacaoPercentual));
     }
+
+    /// <summary>
+    /// A leitura da completude CONFERIDA com a lista de sessões sem evolução (homologação dez/2026,
+    /// Clínico A7). A completude divide o TOTAL de evoluções pelo total de sessões atendidas e não
+    /// casa sessão por sessão; a lista casa. Com a lista vazia, a frase "ficou sem registro escrito"
+    /// contradizia "prontuário em dia" logo abaixo — então ela passa a dizer o que o número é.
+    /// Com pendência, a leitura de sempre continua valendo.
+    /// </summary>
+    public static NumerosDoProfissional ConferirComPendentes(NumerosDoProfissional n, int pendentes)
+    {
+        if (pendentes > 0 || n.CompletudeFracao is not { } f || f >= 0.95) return n;
+        return n with
+        {
+            LeituraCompletude = "Nenhuma sessão atendida está sem evolução. O percentual compara o total de evoluções "
+                + "com o de sessões e não casa uma a uma: uma evolução que cobre mais de um horário, ou escrita sem "
+                + "profissional informado, deixa-o abaixo de 100%."
+        };
+    }
+
+    /// <summary>
+    /// A nota do rodapé diz DE QUEM são os números (Clínico D3): sem profissional vinculado ao
+    /// acesso, a tela soma a clínica inteira, e "são só os seus" seria falso.
+    /// </summary>
+    public static string NotaDoEscopo(bool daClinica) => daClinica
+        ? "Seu acesso não tem profissional vinculado: estes números somam a clínica inteira. Métrica sem base de cálculo aparece como — , nunca como zero."
+        : "Estes números são só os seus: a tela não compara profissionais. Métrica sem base de cálculo aparece como — , nunca como zero.";
 
     /// <summary>
     /// A dívida é de HOJE, não do período: ela é fila de trabalho, e recortá-la pelo filtro faria

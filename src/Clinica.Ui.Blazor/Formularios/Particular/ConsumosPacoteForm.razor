@@ -18,7 +18,7 @@
 @inject Dialogos Dialogos
 
 <Modal Titulo="@($"Sessões do pacote — {Titulo}")" Largura="grande" AoFechar="Fechar"
-       Subtitulo="Devolver uma sessão é CANCELAR COM MOTIVO, nunca apagar: o consumo continua no histórico, marcado. Apagar a linha devolveria &quot;o paciente diz que sobrou uma sessão&quot; à palavra de um contra a do outro.">
+       Subtitulo="Devolver uma sessão é CANCELAR COM MOTIVO, nunca apagar: o consumo continua no histórico, marcado. Apagar a linha devolveria “o paciente diz que sobrou uma sessão” à palavra de um contra a do outro.">
     <ChildContent>
         @if (_carregando && _dados is null)
         {
@@ -98,7 +98,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — sessões do pacote não puderam ser lidas", ex);
-            _falha = ex.Message;
+            _falha = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -130,7 +130,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — sessão do pacote não pôde ser devolvida", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
             _mensagemEhErro = true;
         }
     }

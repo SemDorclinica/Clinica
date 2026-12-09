@@ -139,7 +139,7 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — não conformidades não puderam ser lidas", ex);
             if (silenciosa && _carregou) return;
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _todas = [];
             _linhas = [];
         }
@@ -184,7 +184,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — não conformidade não pôde ser reaberta", ex);
-            await Dialogos.AvisoAsync("Reabrir não conformidade", ex.Message);
+            await Dialogos.AvisoAsync("Reabrir não conformidade", FalhaNaTela.Frase(ex));
         }
 
         await CarregarAsync();

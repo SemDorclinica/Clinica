@@ -129,7 +129,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item de estoque não pôde ser carregado", ex);
             _cargaFalhou = true;
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
@@ -161,7 +161,8 @@
             {
                 Id = ItemId,
                 Nome = _nome ?? string.Empty,
-                Unidade = string.IsNullOrWhiteSpace(_unidade) ? "un" : _unidade!,
+                // Vazio vai vazio: quem recusa é o serviço ("Informe a unidade"), não um "un" posto em silêncio (D6).
+                Unidade = _unidade ?? string.Empty,
                 EstoqueMinimo = minimo,
                 CodigoInterno = _codigoInterno, CodigoBarras = _codigoBarras,
                 Fabricante = _fabricante, Apresentacao = _apresentacao,
@@ -175,7 +176,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — item de estoque não pôde ser salvo", ex);
-            _mensagem = ex.Message;
+            _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _salvando = false; }
     }

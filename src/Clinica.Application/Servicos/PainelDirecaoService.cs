@@ -369,7 +369,7 @@ public sealed class PainelDirecaoService
             if (aPagar.Count > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.ContasVencidas,
-                    $"{aPagar.Count} conta(s) a pagar vencida(s)",
+                    Contar(aPagar.Count, "conta a pagar vencida", "contas a pagar vencidas"),
                     $"{Moeda(contas.APagarVencido)} já passou do vencimento e continua em aberto.",
                     GravidadeDirecao.Perigo));
         }
@@ -399,7 +399,7 @@ public sealed class PainelDirecaoService
 
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.PacientesDevendo,
-                    $"{pacientesDevendo} paciente(s) devendo",
+                    Contar(pacientesDevendo, "paciente devendo", "pacientes devendo"),
                     $"{Moeda(totalDevido)} em contas de paciente vencidas"
                     + (temVelha
                         ? $", das quais {Moeda(velha!.Valor)} com mais de 90 dias — aí já não é lembrete, é decisão."
@@ -421,7 +421,7 @@ public sealed class PainelDirecaoService
             if (recebiveis.TemAtraso)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.DepositoAtrasado,
-                    $"{recebiveis.QuantidadeAtrasada} venda(s) sem depósito",
+                    Contar(recebiveis.QuantidadeAtrasada, "venda sem depósito", "vendas sem depósito"),
                     $"{Moeda(recebiveis.LiquidoAtrasado)} líquidos deveriam ter caído e não caíram. " +
                     "Dinheiro de cartão que não entrou não aparece em nenhuma outra tela.",
                     GravidadeDirecao.Perigo));
@@ -444,7 +444,7 @@ public sealed class PainelDirecaoService
             if (diasCaixa > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.CaixaNaoConferido,
-                    $"{diasCaixa} dia(s) sem conferir a gaveta",
+                    Contar(diasCaixa, "dia sem conferir a gaveta", "dias sem conferir a gaveta"),
                     $"{Moeda(especieNaoConferida)} em espécie passaram pelo caixa sem conferência " +
                     "nos últimos 30 dias.",
                     // Aviso e não perigo: a divergência ainda pode não existir. O que se
@@ -467,7 +467,7 @@ public sealed class PainelDirecaoService
             if (guiasSemReceita > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.GuiasSemReceita,
-                    $"{guiasSemReceita} guia(s) sem receita no caixa",
+                    Contar(guiasSemReceita, "guia sem receita no caixa", "guias sem receita no caixa"),
                     "Foram efetivadas no convênio neste mês e o dinheiro delas não foi lançado.",
                     GravidadeDirecao.Aviso));
         }
@@ -488,7 +488,7 @@ public sealed class PainelDirecaoService
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.ReceitaGlosada,
                     $"{Moeda(valorGlosado)} de receita glosada ainda no caixa",
-                    $"{guiasGlosadas} guia(s) que o convênio recusou continuam contadas como "
+                    (guiasGlosadas == 1 ? "1 guia que o convênio recusou continua contada como " : $"{guiasGlosadas} guias que o convênio recusou continuam contadas como ")
                     + "receita prevista. Enquanto estiverem, o fluxo de caixa promete um "
                     + "dinheiro que foi negado.",
                     // Perigo, e não aviso: os outros alertas são coisas a fazer; este é um
@@ -578,7 +578,7 @@ public sealed class PainelDirecaoService
             if (pendenciasVencidas > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.PendenciasVencidas,
-                    $"{pendenciasVencidas} guia(s) com prazo de decisão vencido",
+                    Contar(pendenciasVencidas, "guia com prazo de decisão vencido", "guias com prazo de decisão vencido"),
                     $"Passaram de {status.PrazoDias} dias pendentes sem baixa nem não conformidade.",
                     GravidadeDirecao.Perigo));
         }
@@ -612,7 +612,7 @@ public sealed class PainelDirecaoService
 
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.ProntuarioEmAberto,
-                    $"{sessoesSemEvolucao} sessão(ões) atendida(s) sem evolução escrita",
+                    Contar(sessoesSemEvolucao, "sessão atendida sem evolução escrita", "sessões atendidas sem evolução escrita"),
                     comGuia
                         ? $"{sessoesSemEvolucaoComGuia} delas já viraram guia: cobrança sem o "
                           + "registro clínico que a sustenta é a glosa por documentação, e o "
@@ -643,7 +643,7 @@ public sealed class PainelDirecaoService
             if (folhasInfusaoAguardando > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.InfusaoAguardando,
-                    $"{folhasInfusaoAguardando} folha(s) de infusão com item aguardando checagem",
+                    Contar(folhasInfusaoAguardando, "folha de infusão com item aguardando checagem", "folhas de infusão com item aguardando checagem"),
                     "Folha assinada hoje e ainda sem a checagem completa da enfermagem. No "
                     + "fim do dia isso é administração sem registro — ou item não feito sem "
                     + "o motivo escrito.",
@@ -655,7 +655,7 @@ public sealed class PainelDirecaoService
             if (folhasInfusaoSemAssinatura > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.InfusaoSemAssinatura,
-                    $"{folhasInfusaoSemAssinatura} folha(s) de infusão sem a assinatura da enfermagem",
+                    Contar(folhasInfusaoSemAssinatura, "folha de infusão sem a assinatura da enfermagem", "folhas de infusão sem a assinatura da enfermagem"),
                     "A folha foi encerrada e a médica pediu a 2ª assinatura eletrônica, mas "
                     + "quem executou ainda não assinou. Sem ela, quem responde pela execução "
                     + "é só a caneta na via impressa — e se a folha não foi impressa, "
@@ -683,7 +683,7 @@ public sealed class PainelDirecaoService
             if (glosasVencidas > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.GlosasVencidas,
-                    $"{glosasVencidas} glosa(s) com prazo de recurso vencido",
+                    Contar(glosasVencidas, "glosa com prazo de recurso vencido", "glosas com prazo de recurso vencido"),
                     "Não há mais recurso a apresentar: é prejuízo consumado, e serve para " +
                     "entender por que aconteceu.",
                     GravidadeDirecao.Perigo));
@@ -691,7 +691,7 @@ public sealed class PainelDirecaoService
             if (glosasAVencer > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.GlosasAVencer,
-                    $"{glosasAVencer} glosa(s) dentro do prazo de recurso",
+                    Contar(glosasAVencer, "glosa dentro do prazo de recurso", "glosas dentro do prazo de recurso"),
                     "Ainda dá para recorrer. Passado o prazo, o valor não volta.",
                     GravidadeDirecao.Aviso));
         }
@@ -717,7 +717,7 @@ public sealed class PainelDirecaoService
             if (naoVem > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.PacientesNaoVem,
-                    $"{naoVem} paciente(s) avisaram que não vêm",
+                    Contar(naoVem, "paciente avisou que não vem", "pacientes avisaram que não vêm"),
                     $"Sessões {Janela} que continuam marcadas. Uma ligação remarca o paciente e "
                     + "libera o horário para quem está esperando vaga.",
                     GravidadeDirecao.Aviso));
@@ -725,7 +725,7 @@ public sealed class PainelDirecaoService
             if (semResposta > 0)
                 alertas.Add(new AlertaDirecao(
                     AssuntoDirecao.LembretesSemResposta,
-                    $"{semResposta} lembrete(s) de confirmação sem resposta",
+                    Contar(semResposta, "lembrete de confirmação sem resposta", "lembretes de confirmação sem resposta"),
                     $"O lembrete que pede resposta saiu há mais de {(int)AvisosDeConfirmacao.EsperaPorResposta.TotalHours} h e o "
                     + $"paciente não respondeu (sessões {Janela}). Vale uma ligação antes da sessão.",
                     GravidadeDirecao.Info));
@@ -742,12 +742,12 @@ public sealed class PainelDirecaoService
             var validades = await lerEstoqueValidades();
             if (repor.Count > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.EstoqueMinimo,
-                    $"{repor.Count} insumo(s) no mínimo ou abaixo",
+                    Contar(repor.Count, "insumo no mínimo ou abaixo", "insumos no mínimo ou abaixo"),
                     string.Join(" · ", repor.Take(5).Select(i => $"{i.Nome}: {i.SaldoRotulo}")), GravidadeDirecao.Aviso));
             if (validades.Count > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.EstoqueValidade,
-                    $"{validades.Count} lote(s) com saldo vencendo ou vencido",
-                    $"{validades.Count(v => v.Vencido(hoje))} vencido(s). Confira os lotes e registre as perdas ou reposições.",
+                    Contar(validades.Count, "lote com saldo vencendo ou vencido", "lotes com saldo vencendo ou vencido"),
+                    $"{Contar(validades.Count(v => v.Vencido(hoje)), "vencido", "vencidos")}. Confira os lotes e registre as perdas ou reposições.",
                     validades.Any(v => v.Vencido(hoje)) ? GravidadeDirecao.Perigo : GravidadeDirecao.Aviso));
         }
         catch (Exception ex)
@@ -761,7 +761,7 @@ public sealed class PainelDirecaoService
             var sessoes = await lerParticulares();
             if (sessoes.Count > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.PagamentosPendentes,
-                    $"{sessoes.Count} sessão(ões) particular(es) sem cobrança",
+                    Contar(sessoes.Count, "sessão particular sem cobrança", "sessões particulares sem cobrança"),
                     "Atendidas neste mês, sem pagamento nem conta a receber registrados. Confira a conciliação do particular.",
                     GravidadeDirecao.Perigo));
             var banco = await lerBanco();
@@ -769,7 +769,7 @@ public sealed class PainelDirecaoService
             var pendentes = banco.Count(l => !l.Conciliado) + parcelasBanco.Count(p => p.ConciliadoEm is null);
             if (pendentes > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.BancoNaoConciliado,
-                    $"{pendentes} crédito(s)/pagamento(s) do mês sem conferência bancária",
+                    Contar(pendentes, "crédito ou pagamento do mês sem conferência bancária", "créditos e pagamentos do mês sem conferência bancária"),
                     "Importe o OFX e confira os pagamentos e depósitos. Recebido e conciliado são etapas diferentes.",
                     GravidadeDirecao.Aviso));
         }
@@ -838,4 +838,7 @@ public sealed class PainelDirecaoService
     private static readonly CultureInfo Brasil = new("pt-BR");
 
     private static string Moeda(decimal valor) => valor.ToString("C2", Brasil);
+
+    /// <summary>O plural escrito: "1 guia", "3 guias" — nunca "guia(s)" (homologação dez/2026).</summary>
+    private static string Contar(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n.ToString(Brasil)} {varios}";
 }

@@ -40,6 +40,25 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal("Sair", m.Saida.Botao);
     }
 
+    /// <summary>
+    /// Homologação dez/2026: o F5 levava de volta à primeira tela. Com ?tela= no endereço, a
+    /// moldura reabre a MESMA tela (a aba, dentro do pai certo); chave que a pessoa não alcança
+    /// não abre nada novo — fica a tela inicial de sempre, sem aviso de recusa no lugar dela.
+    /// </summary>
+    [Fact]
+    public void A_tela_do_endereco_reabre_no_F5_so_para_quem_a_alcanca()
+    {
+        var gerente = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: "auditoria-atendimento");
+        Assert.Equal("auditoria-atendimento", gerente.ChaveAtual);
+        Assert.Contains(gerente.Abas, a => a.Rotulo == "Atendimento");
+        Assert.Null(gerente.FalhaDaTela);
+
+        var recepcao = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { }, telaInicial: "acessos");
+        var inicial = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
+        Assert.Equal(inicial.ChaveAtual, recepcao.ChaveAtual);
+        Assert.Null(recepcao.FalhaDaTela);
+    }
+
     [Fact]
     public void Quem_nao_tem_o_bit_nao_ve_o_item_nem_navega_por_chave()
     {
@@ -177,5 +196,26 @@ public sealed class CatalogoDaGestaoTests
         m.AbrirResultado(r);
         Assert.Equal("faturamento-glosas", m.ChaveAtual);
         Assert.Contains(m.Abas, a => a.Ativa && a.Rotulo.Contains("Glosas"));
+    }
+
+    /// <summary>
+    /// Homologação dez/2026 (Gestão A3): "Auditoria do atendimento" não achava nada (a aba se
+    /// chama "Atendimento") e "Auditoria" listava a mesma tela duas vezes.
+    /// </summary>
+    [Fact]
+    public void A_busca_acha_a_aba_pelo_nome_da_tela_e_nao_repete_resultado()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        m.TextoPesquisa = "Auditoria do atendimento";
+        var r = Assert.Single(m.ResultadosPesquisa);
+        Assert.Equal("auditoria-atendimento", r.Alvo);
+        Assert.Equal("Auditoria do atendimento", r.Rotulo);
+
+        m.TextoPesquisa = "auditoria";
+        var alvos = m.ResultadosPesquisa.Select(x => (string)x.Alvo).ToList();
+        Assert.Equal(alvos.Distinct().Count(), alvos.Count);
+        Assert.Contains("auditoria", alvos);
+        Assert.Contains("auditoria-atendimento", alvos);
+        Assert.Equal(alvos.Count, m.ResultadosPesquisa.Select(x => x.Rotulo).Distinct().Count());
     }
 }

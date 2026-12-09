@@ -13,10 +13,24 @@
         <Found Context="rota"><RouteView RouteData="rota" /></Found>
         <NotFound><p style="padding:24px">Página não encontrada.</p></NotFound>
     </Router>
+    @* O aviso de reconexão em português (homologação dez/2026): com este elemento na página, o
+       Blazor só troca as classes (css/telas/reconexao.css) em vez de escrever o dele, em inglês. *@
+    <div id="components-reconnect-modal" role="alertdialog" aria-modal="true" aria-labelledby="reconexao-titulo">
+        <div class="reconexao-caixa">
+            <h2 id="reconexao-titulo">Conexão com a gestão interrompida</h2>
+            <p class="reconexao-tentando">Tentando reconectar… O que está na tela continua aqui; aguarde alguns segundos.</p>
+            <p class="reconexao-falhou">Não foi possível reconectar ao servidor. Confira a internet e recarregue a página.</p>
+            <p class="reconexao-recusada">A conexão expirou. Recarregue a página para continuar de onde parou.</p>
+            <button type="button" class="botao primario" id="reconexao-recarregar">Recarregar a página</button>
+        </div>
+    </div>
     <script src="js/janela.js"></script>
     <script src="js/tabelas-no-celular.js"></script>
     <script src="gestao-web.js"></script>
     <script src="assinatura-na-gestao.js"></script>
-    <script src="_framework/blazor.web.js"></script>
+    @* autostart=false: quem inicia é inicio-da-gestao.js — sem a navegação "aprimorada", que no
+       voltar do navegador relia a página inteira por baixo da tela aberta (homologação dez/2026). *@
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script src="inicio-da-gestao.js"></script>
 </body>
 </html>

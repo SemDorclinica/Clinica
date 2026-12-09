@@ -94,6 +94,8 @@
 .ra-resumo dd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
 /* O casal: os dois nomes quebram linha em vez de cortar o segundo (dez/2026). */
 .ra-resumo dd.ra-dd-casal{white-space:normal}
+/* "Guias" é uma FRASE ("nascem quando o profissional finalizar"): quebra linha em vez de cortar (homologação, dez/2026 — Recepção D5). */
+.ra-resumo dd.ra-dd-frase{white-space:normal}
 .ra-avisos{display:flex;flex-direction:column;gap:var(--space-2)}
 .ra-pagamento{margin:0;line-height:1.45}
 .ra-lado-rodape{padding:var(--space-4) var(--space-6);border-top:1px solid var(--borda);display:flex;flex-direction:column;

@@ -93,6 +93,22 @@ public class CorrecoesIntegracaoTests : IDisposable
     }
 
     [Fact]
+    public async Task BuscarPacientes_NomeExatoPrimeiroMesmoComLimite()
+    {
+        // Homologação, dez/2026 (Recepção D3). Só nomes fictícios.
+        await CriarPacienteAsync("Aaa Teste Ficticio 2 Casal");
+        await CriarPacienteAsync("Abc Outro Teste Ficticio 2");
+        await CriarPacienteAsync("Teste Ficticio 2 Filha");
+        await CriarPacienteAsync("Teste Ficticio 2");
+
+        var achados = await _repo.BuscarPacientesAsync("teste ficticio 2", 2);
+        achados.Select(p => p.Nome).Should().Equal("Teste Ficticio 2", "Teste Ficticio 2 Filha");
+
+        (await _repo.BuscarPacientesAsync("ficticio 2")).Select(p => p.Nome).Should().Equal(
+            "Aaa Teste Ficticio 2 Casal", "Abc Outro Teste Ficticio 2", "Teste Ficticio 2", "Teste Ficticio 2 Filha");
+    }
+
+    [Fact]
     public async Task PacienteService_RejeitaCpfInvalido()
     {
         var service = new PacienteService(_repo);

@@ -162,6 +162,12 @@ public sealed record LinhaAgendaDoDia
     public string? SeloDoCasal { get; init; }
     public string? DicaDoCasal { get; init; }
 
+    /// <summary>Horário de casal: cancelar, faltar e chegar valem para os dois (a pergunta precisa dizer isso).</summary>
+    public bool EhCasal { get; init; }
+
+    /// <summary>O nome do outro do casal no mesmo horário; nulo fora de casal ou fora da lista lida.</summary>
+    public string? ParceiroDoCasal { get; init; }
+
     public bool TemSala => !string.IsNullOrWhiteSpace(Sala);
     public bool TemPacote => PacoteUsadas is not null && PacoteContratadas is not null;
 
@@ -399,6 +405,8 @@ public static class AgendaDoDiaNaTela
             DicaDaInfertilidade = InfertilidadeNaTela.DicaDoSelo(a.InfertilidadeGuiaDe, ReceitaDoParticularService.EhParticular(a.Paciente, a.Particular)),
             SeloDoCasal = CasalNaAgenda.Selo(a, d.Horarios),
             DicaDoCasal = CasalNaAgenda.DicaDoSelo(a, d.Horarios),
+            EhCasal = CasalNaAgenda.EhCasal(a),
+            ParceiroDoCasal = CasalNaAgenda.OutroDoCasal(a, d.Horarios)?.Paciente?.Nome,
             PacoteUsadas = pacote?.Usadas,
             PacoteContratadas = pacote?.Contratadas,
             TemGuiaPendente = guia,

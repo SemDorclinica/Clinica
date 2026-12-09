@@ -174,6 +174,8 @@ public sealed partial class PrescricaoInternaService
         {
             if (diluenteGlobal?.Length > 120 || volumeTotal?.Length > 60)
                 throw new InvalidOperationException("Confira o diluente e o volume total da infusão.");
+            if (unica && !VolumeTotalValido(volumeTotal))
+                throw Tablet.ErroFormularioTablet.Criar("O volume total precisa de um número positivo, por exemplo 250 mL.");
             prescricao.DiluicaoUnica = unica;
             prescricao.DiluenteGlobal = unica ? Limpar(diluenteGlobal) : null;
             prescricao.VolumeTotal = unica ? Limpar(volumeTotal) : null;
@@ -464,6 +466,16 @@ public sealed partial class PrescricaoInternaService
         => await _repo.ObterPrescricaoInternaAsync(prescricaoId, ct)
            ?? throw new InvalidOperationException("Prescrição não encontrada.");
 
+
+    /// <summary>
+    /// Clínico A3 (homologação dez/2026): o volume total da diluição única é texto livre
+    /// ("250 mL", "completar 500 mL"), mas precisa trazer um número e não pode ser negativo.
+    /// Vazio continua aceito (o rascunho pode nascer sem ele). O tempo de infusão segue livre:
+    /// "bolus" e "correr livre" são prescrições válidas sem número.
+    /// </summary>
+    public static bool VolumeTotalValido(string? volume)
+        => string.IsNullOrWhiteSpace(volume)
+           || (volume.Any(char.IsDigit) && !System.Text.RegularExpressions.Regex.IsMatch(volume, @"-\s*\d"));
     private static string? Limpar(string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 

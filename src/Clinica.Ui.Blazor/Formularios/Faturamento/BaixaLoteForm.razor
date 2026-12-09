@@ -148,7 +148,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — baixa em lote", ex);
-            _mensagem = $"Não foi possível concluir o lote: {ex.Message}";
+            _mensagem = $"Não foi possível concluir o lote: {FalhaNaTela.Frase(ex)}";
             _ocupado = false;
             return;
         }

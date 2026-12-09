@@ -53,7 +53,11 @@ public static class IndicadoresNaTela
                 m.Rotulo, m.Atendidos,
                 m.Fechados == 0 ? Travessao : Pct(m.TaxaNoShow),
                 m.OcupacaoPercentual is { } om ? Pct(om) : Travessao)).ToList(),
-            MensagemVazio: painel.Produtividade.Count == 0 ? "Nenhum horário na agenda neste período." : null);
+            MensagemVazio: painel.Produtividade.Count == 0 ? "Nenhum horário na agenda neste período." : null,
+            NotaOcupacao: LeituraDaOcupacao.NotaCurta(a.OcupacaoPercentual) is { } nota
+                ? $"{Um(a.MinutosOcupados / 60.0)} h ocupadas · {nota}"
+                : $"{Um(a.MinutosOcupados / 60.0)} h ocupadas",
+            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual));
     }
 
     /// <summary>
@@ -194,4 +198,6 @@ public sealed record PainelDeIndicadores(
     IReadOnlyList<PontoDaSerie> SerieNoShow,
     bool TemSerie,
     IReadOnlyList<MesDosIndicadores> Meses,
-    string? MensagemVazio);
+    string? MensagemVazio,
+    string NotaOcupacao = "",
+    string? DicaOcupacao = null);

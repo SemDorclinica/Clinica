@@ -112,6 +112,13 @@ public sealed record PlacarDaRodada(
 public static class ConfirmacoesNaTela
 {
     /// <summary>
+    /// O rótulo do botão de avisar (homologação dez/2026, D17): com a rodada VAZIA, "Todos avisados"
+    /// afirmava algo que não aconteceu — não havia ninguém para avisar.
+    /// </summary>
+    public static string RotuloDoAvisar(PlacarDaRodada p)
+        => p.Total == 0 ? "Nada a avisar" : p.NaoAvisados == 0 ? "Todos avisados" : $"Avisar os que faltam · {p.NaoAvisados}";
+
+    /// <summary>
     /// Monta as linhas da rodada, na ordem do horário. O CASAL (dez/2026, fatia 3) vira UMA linha: a da titular, com
     /// o nome do parceiro — uma mensagem por casal, e o placar conta o casal uma vez.
     /// </summary>

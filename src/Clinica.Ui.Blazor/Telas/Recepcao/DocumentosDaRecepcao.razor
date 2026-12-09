@@ -119,7 +119,7 @@
                 <header class="dc-passo-titulo"><span class="dc-numero">2</span><h2>Qual papel</h2>
                     @if (!Pode(Permissao.Prescrever))
                     {
-                        <span class="dc-passo-nota">Receita, atestado e pedido de exame são de quem assina — saem pelo Consultório; aqui eles aparecem em "O que já saiu", para a 2ª via.</span>
+                        <span class="dc-passo-nota">@CentralDeDocumentosNaTela.NotaDosPapeisDeQuemAssina(Pode(Permissao.VerProntuario))</span>
                     }
                 </header>
                 @if (_cartoes.Count == 0)

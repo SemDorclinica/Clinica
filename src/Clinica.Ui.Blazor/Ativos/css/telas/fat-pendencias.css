@@ -150,3 +150,8 @@ textarea.campo.fat-texto{font:inherit}
 .fat-baixa-envio .botoes-linha{flex-wrap:wrap;justify-content:flex-start}
 .fat-baixa-envio .botoes-linha:empty{display:none}
 .fat-baixa-envio .botoes-linha .botao{white-space:nowrap}
+/* Dez/2026 (homologação A3) — em 1024 as ações passavam 24 px da borda (medido na foto): a
+   frase do prazo ("atrasada há 340 dia(s)") quebra embaixo da data em vez de alargar a coluna. */
+@media (max-width:1280px){
+  .fat-pendencias table.lista td.col-prevista{white-space:normal;min-width:96px}
+}

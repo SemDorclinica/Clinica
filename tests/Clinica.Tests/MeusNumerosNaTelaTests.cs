@@ -94,4 +94,30 @@ public class MeusNumerosNaTelaTests
         Assert.Equal("Profissional", MeusNumerosNaTela.NomeDoProfissional(7, null));
         Assert.Equal(string.Empty, MeusNumerosNaTela.DetalheDoTrecho(null));
     }
+
+    [Fact]
+    public void Completude_baixa_sem_sessao_pendente_nao_acusa_registro_faltando()
+    {
+        // 18 atendidas, 14 evoluções (77,8%) e a lista de pendentes vazia: o caso da homologação.
+        var n = MeusNumerosNaTela.Montar(P(1, 18, 18, 0, 14), null, string.Empty);
+        Assert.Contains("ficou sem registro escrito", n.LeituraCompletude);
+
+        var conferido = MeusNumerosNaTela.ConferirComPendentes(n, pendentes: 0);
+        Assert.Equal(n.Completude, conferido.Completude);
+        Assert.DoesNotContain("sem registro escrito", conferido.LeituraCompletude);
+        Assert.StartsWith("Nenhuma sessão atendida está sem evolução", conferido.LeituraCompletude);
+
+        // Com pendência, a leitura de sempre fica; e sem base, "—" não ganha frase nova.
+        Assert.Same(n, MeusNumerosNaTela.ConferirComPendentes(n, pendentes: 2));
+        var semBase = MeusNumerosNaTela.Montar(P(1, 0, 0, 0, 0), null, string.Empty);
+        Assert.Same(semBase, MeusNumerosNaTela.ConferirComPendentes(semBase, pendentes: 0));
+    }
+
+    [Fact]
+    public void A_nota_diz_de_quem_sao_os_numeros()
+    {
+        Assert.StartsWith("Estes números são só os seus", MeusNumerosNaTela.NotaDoEscopo(daClinica: false));
+        Assert.Contains("somam a clínica inteira", MeusNumerosNaTela.NotaDoEscopo(daClinica: true));
+        Assert.DoesNotContain("só os seus", MeusNumerosNaTela.NotaDoEscopo(daClinica: true));
+    }
 }

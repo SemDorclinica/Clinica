@@ -32,7 +32,7 @@
         </button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar || _placar.NaoAvisados == 0)" @onclick="AvisarProximoAsync"
                 title="Abre a conversa do próximo que falta avisar. Ele conta como avisado quando o lembrete sai — abrir e desistir não marca nada.">
-            <Icone Nome="enviar" />@(_placar.NaoAvisados == 0 ? "Todos avisados" : $"Avisar os que faltam · {_placar.NaoAvisados}")
+            <Icone Nome="enviar" />@ConfirmacoesNaTela.RotuloDoAvisar(_placar)
         </button>
         <button type="button" class="botao icone" @onclick="() => CarregarAsync()" title="Atualizar (F5)" aria-label="Atualizar a rodada"><Icone Nome="atualizar" /></button>
     </CabecalhoPagina>

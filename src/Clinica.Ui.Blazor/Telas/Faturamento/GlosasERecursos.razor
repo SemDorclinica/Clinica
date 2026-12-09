@@ -243,7 +243,7 @@
             // A releitura silenciosa não pinta a tela por cima do que ela já mostrava.
             if (silenciosa && _carregou) return;
             _naoVerificado = true;
-            _erroLeitura = ex.Message;
+            _erroLeitura = FalhaNaTela.Frase(ex);
             _todas = [];
             _linhas = [];
             _motivos = [];
@@ -335,7 +335,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — recurso de glosa não pôde ser gerado", ex);
-            Notificacoes.Erro($"Não foi possível gerar o recurso: {ex.Message}");
+            Notificacoes.Erro($"Não foi possível gerar o recurso: {FalhaNaTela.Frase(ex)}");
         }
         finally
         {

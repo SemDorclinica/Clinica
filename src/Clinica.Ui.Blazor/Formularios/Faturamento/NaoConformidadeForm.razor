@@ -58,7 +58,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — não conformidade não pôde ser registrada", ex);
-            _mensagem = $"Não foi possível registrar: {ex.Message}";
+            _mensagem = $"Não foi possível registrar: {FalhaNaTela.Frase(ex)}";
         }
         finally { _ocupado = false; }
     }

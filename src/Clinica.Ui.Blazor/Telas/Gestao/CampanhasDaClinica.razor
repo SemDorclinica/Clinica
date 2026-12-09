@@ -35,7 +35,7 @@
             <div class="cartao-titulo">
                 <div>
                     <h2>Gerar rodada</h2>
-                    <p>O sistema descobre quem contatar, respeita o consentimento de comunicação (LGPD) e nunca repete o mesmo paciente na mesma rodada. O envio continua sendo um clique por pessoa — é o WhatsApp da clínica.</p>
+                    <p>O sistema descobre quem contatar, respeita o consentimento de comunicação (LGPD) e não gera o mesmo contato duas vezes — a confirmação é uma por sessão, então quem tem duas sessões recebe duas. O envio continua sendo um clique por pessoa — é o WhatsApp da clínica.</p>
                 </div>
                 <button type="button" class="botao primario" disabled="@(!PodeGerir || _gerando)" @onclick="GerarNpsAsync"
                         title="@(PodeGerir ? "Uma pesquisa de satisfação por atendimento realizado ontem, só para quem consentiu receber comunicação. Clicar duas vezes não repete ninguém." : SemAcesso)">

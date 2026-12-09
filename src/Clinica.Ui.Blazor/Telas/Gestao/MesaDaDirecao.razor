@@ -74,6 +74,9 @@
                     <span class="mesa-meta" style="left:@Pct(r.FracaoMeta ?? 1)"></span>
                 }
                 <span class="mesa-hoje" style="left:@Pct(r.FracaoDoMes)"></span>
+                @* O rótulo mora EM CIMA do marcador (homologação dez/2026: na legenda, centralizado, ele
+                   parecia apontar para o meio do mês). *@
+                <span class="mesa-hoje-rotulo" style="left:@Pct(r.FracaoDoMes)" aria-hidden="true">hoje, dia @r.Dia de @r.DiasNoMes</span>
             </div>
             <div class="mesa-escala">
                 <span>1º de @NomeDoMes</span>
@@ -84,7 +87,6 @@
                         @if (r.FracaoProjecao is not null) { <span><i class="cor-proj"></i>projeção</span> }
                         <span><i class="cor-meta"></i>meta</span>
                     }
-                    <span><i class="cor-hoje"></i>hoje, dia @r.Dia de @r.DiasNoMes</span>
                 </span>
                 <span>@r.DiasNoMes de @NomeDoMes</span>
             </div>
@@ -135,9 +137,9 @@
 
         @* ===== OS QUATRO NÚMEROS ===== *@
         <section class="kpis" aria-label="Números do mês">
-            <Kpi Rotulo="Sessões realizadas" Icone="calendario"
+            <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual)"
                  Valor="@(_agenda is { } ag ? ag.Atendidos.ToString(Formato.PtBr) : "—")"
-                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
+                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }
             </Kpi>
             <Kpi Rotulo="Guias por liberar" Icone="documento" Tom="@(p.PendenciasVencidas > 0 ? "aviso" : null)"

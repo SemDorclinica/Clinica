@@ -24,8 +24,10 @@
 
     @if (_listaDaClinica)
     {
+        @* O motivo já diz que a lista é da clínica; a frase genérica só entra quando não há motivo
+           (antes as duas saíam juntas e repetiam a mesma coisa — homologação, gestão D4). *@
         @if (_motivoDaLista is { Length: > 0 } motivo) { <p class="con-contexto">@motivo</p> }
-        <p class="con-contexto">Então estes são os números da clínica inteira — não os seus.</p>
+        else { <p class="con-contexto">Estes são os números da clínica inteira — não os seus.</p> }
     }
 
     @if (_naoVerificado)
@@ -51,7 +53,7 @@
             <Kpi Rotulo="Pacientes distintos" Valor="@_n.Pacientes" Icone="pessoas">@Delta(_n.VariacaoPacientes)</Kpi>
             <Kpi Rotulo="Faltas" Valor="@_n.Faltas" Icone="calendario">@Delta(_n.VariacaoFaltas)</Kpi>
             <Kpi Rotulo="Taxa de falta" Valor="@_n.NoShow" Icone="percentual">@Barra(_n.NoShowFracao)@Delta(_n.VariacaoNoShow)</Kpi>
-            <Kpi Rotulo="Ocupação da agenda" Valor="@_n.Ocupacao" Icone="relogio">@Barra(_n.OcupacaoFracao)@Delta(_n.VariacaoOcupacao)</Kpi>
+            <Kpi Rotulo="Ocupação da agenda" Valor="@_n.Ocupacao" Icone="relogio" Nota="@_n.NotaOcupacao" Dica="@_n.DicaOcupacao">@Barra(_n.OcupacaoFracao)@Delta(_n.VariacaoOcupacao)</Kpi>
         </section>
 
         <h2 class="cn-secao">Prontuário</h2>
@@ -81,7 +83,7 @@
                         title="@(Pode(Permissao.VerProntuario) ? "Abrir a lista das sessões sem evolução" : "A lista é prontuário — exige a permissão Ver prontuário")">Ver e escrever</button>
             }
         </section>
-        <p class="con-nota">Estes números são só os seus: a tela não compara profissionais. Métrica sem base de cálculo aparece como — , nunca como zero.</p>
+        <p class="con-nota">@MeusNumerosNaTela.NotaDoEscopo(_listaDaClinica)</p>
     }
 </div>
 
@@ -150,7 +152,8 @@
 
             var meu = MeusNumerosNaTela.Escolher(todos, profissionalId);
             var anterior = MeusNumerosNaTela.Escolher(anteriores, profissionalId);
-            _n = MeusNumerosNaTela.Montar(meu, anterior, MeusNumerosNaTela.DetalheDoTrecho(trecho));
+            _n = MeusNumerosNaTela.ConferirComPendentes(
+                MeusNumerosNaTela.Montar(meu, anterior, MeusNumerosNaTela.DetalheDoTrecho(trecho)), pendentes.Count);
             _profissional = MeusNumerosNaTela.NomeDoProfissional(profissionalId, meu);
             _intervalo = MeusNumerosNaTela.TextoDoIntervalo(inicio, fim);
             _divida = MeusNumerosNaTela.Divida(pendentes.Count);

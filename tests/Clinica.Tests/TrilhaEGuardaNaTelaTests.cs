@@ -27,16 +27,31 @@ public class TrilhaEGuardaNaTelaTests
     // ==================== Auditoria ====================
 
     [Fact]
-    public void O_padrao_e_os_ultimos_30_dias_com_limite_300_e_sem_paciente()
+    public void O_padrao_e_os_ultimos_7_dias_com_limite_300_e_sem_paciente()
     {
+        // Eram 30 dias, e a tela já abria cortada no limite (homologação dez/2026).
         var p = TrilhaDeAuditoriaNaTela.Padrao(Hoje);
 
-        p.Inicio.Should().Be(new DateOnly(2026, 9, 18));
+        p.Inicio.Should().Be(new DateOnly(2026, 10, 11));
         p.Fim.Should().Be(Hoje);
         p.Limite.Should().Be(300);
         p.PacienteId.Should().BeNull();
         p.SomenteAcessos.Should().BeFalse();
         TrilhaDeAuditoriaNaTela.Limites.Should().Equal(100, 300, 1000);
+    }
+
+    [Fact]
+    public void De_depois_de_Ate_le_o_periodo_na_ordem_certa_e_avisa()
+    {
+        // Homologação dez/2026: "De" depois de "Até" respondia "Nenhum evento", como se nada tivesse acontecido.
+        var (inicio, fim, aviso) = TrilhaDeAuditoriaNaTela.Periodo(Hoje, new DateOnly(2026, 10, 1));
+        inicio.Should().Be(new DateOnly(2026, 10, 1));
+        fim.Should().Be(Hoje);
+        aviso.Should().Be("As datas estavam invertidas: o período foi lido de 01/10/2026 a 18/10/2026.");
+
+        TrilhaDeAuditoriaNaTela.Periodo(new DateOnly(2026, 10, 1), Hoje).Should().Be((new DateOnly(2026, 10, 1), Hoje, (string?)null));
+        TrilhaDeAuditoriaNaTela.Periodo(null, Hoje).Aviso.Should().BeNull();
+        TrilhaDeAuditoriaNaTela.Periodo(Hoje, Hoje).Aviso.Should().BeNull();
     }
 
     [Fact]
@@ -89,9 +104,12 @@ public class TrilhaEGuardaNaTelaTests
         var vazio = TrilhaDeAuditoriaNaTela.Resumo(new ResumoAuditoria(0, [], []), 0, 300);
 
         cortado.NoLimite.Should().BeTrue();
-        cortado.Texto.Should().Contain("LIMITE ATINGIDO");
+        // A frase diz o que está na lista; o "estreite o filtro" é do aviso abaixo dela, uma vez só.
+        cortado.Texto.Should().Be("Mostrando os 300 eventos mais recentes — há mais no período.");
+        cortado.Texto.Should().NotContain("Estreite");
         inteiro.NoLimite.Should().BeFalse();
-        inteiro.Texto.Should().Be("12 evento(s) no filtro atual.");
+        inteiro.Texto.Should().Be("12 eventos no filtro atual.");
+        TrilhaDeAuditoriaNaTela.Resumo(r with { Eventos = 1 }, 1, 300).Texto.Should().Be("1 evento no filtro atual.");
         vazio.Texto.Should().Be("Nenhum evento no filtro atual.");
     }
 

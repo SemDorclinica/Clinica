@@ -46,6 +46,34 @@ public class IndicadoresNaTelaTests
         p.Ocupacao.Should().Be("25%");
         p.HorasOcupadas.Should().Be("10 h");
         p.Jornada.Should().Be("Ocupação medida sobre 8 h por dia com agenda aberta.");
+        p.NotaOcupacao.Should().Be("10 h ocupadas");
+        p.DicaOcupacao.Should().BeNull("abaixo de 100% não há o que explicar");
+    }
+
+    [Fact]
+    public void Ocupacao_acima_de_100_mantem_o_numero_e_diz_por_que()
+    {
+        // Homologação dez/2026: "131% sem dizer por quê". Salas em paralelo e encaixes somam
+        // minutos que a jornada de uma agenda não tem — o número fica, a tela explica.
+        var agenda = new IndicadoresAgenda(20, 18, 2, 0, 1, 15, 3144, 2400);
+        var p = IndicadoresNaTela.Montar(Painel([], agenda: agenda), SemNps);
+        p.Ocupacao.Should().Be("131%");
+        p.NotaOcupacao.Should().Be("52,4 h ocupadas · acima de 100%: horários simultâneos");
+        p.DicaOcupacao.Should().Contain("salas em paralelo ou encaixes");
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(99.9, false)]
+    [InlineData(100.0, false)]
+    [InlineData(100.04, false)]
+    [InlineData(100.1, true)]
+    [InlineData(138.0, true)]
+    public void A_explicacao_so_aparece_acima_do_teto_como_a_tela_arredonda(double? pct, bool explica)
+    {
+        LeituraDaOcupacao.AcimaDoTeto(pct).Should().Be(explica);
+        (LeituraDaOcupacao.NotaCurta(pct) is not null).Should().Be(explica);
+        (LeituraDaOcupacao.Explicacao(pct) is not null).Should().Be(explica);
     }
 
     [Fact]
