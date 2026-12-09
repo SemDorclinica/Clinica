@@ -210,7 +210,7 @@
             }
 
             <div class="imp-acao">
-                <button type="button" class="botao primario" disabled="@(_ocupado || !_podeExecutar || !Pode(Permissao.EditarPaciente))"
+                <button type="button" class="botao primario" disabled="@(_ocupado || _confirmando || !_podeExecutar || !Pode(Permissao.EditarPaciente))"
                         @onclick="ImportarAsync"><Icone Nome="check" />@_rotuloImportar</button>
                 <span class="imp-dica">@(_previaAnexos is not null
                     ? "Linhas \"Não entra\" ficam de fora; corrija o arquivo (ou importe antes a carteira) e gere a prévia de novo."
@@ -257,7 +257,7 @@
     private ConferenciaNaTela? _conferencia;
 
     // ---- estado
-    private bool _ocupado;
+    private bool _ocupado, _confirmando;
     private string _textoOcupado = "Lendo o arquivo…";
     private string? _mensagem;
     private bool _mensagemEhErro;
@@ -537,9 +537,21 @@
 
     // ============================================================ importar
 
+    /// <summary>
+    /// Um Importar por vez, desde o clique: o diálogo de confirmação é assíncrono, e o segundo clique
+    /// de um duplo clique chegava antes de ele abrir — empilhava duas confirmações (homologação
+    /// dez/2026; a chave reconferida impedia a ficha dobrada, mas a pergunta saía duas vezes).
+    /// </summary>
     private async Task ImportarAsync()
     {
-        if (_ocupado) return;
+        if (_ocupado || _confirmando) return;
+        _confirmando = true;
+        try { await ImportarUmaVezAsync(); }
+        finally { _confirmando = false; }
+    }
+
+    private async Task ImportarUmaVezAsync()
+    {
         if (_previaAnexos is { } previaAnexos)
         {
             await ImportarAnexosAsync(previaAnexos);
