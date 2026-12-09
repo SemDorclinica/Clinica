@@ -33,6 +33,15 @@ public static class EmissaoDeDocumentoNaTela
     ];
 
     /// <summary>
+    /// Os tipos que ESTA pessoa pode emitir, para a régua e o combo (homologação, dez/2026 — Recepção
+    /// D12: a recepção trocava a Declaração para Receita, escrevia o texto e só ouvia a recusa no
+    /// clique). É a primeira barreira; o <c>Exigir</c> do Emitir continua sendo a segunda. O tipo
+    /// atual fica sempre na lista, para o combo não ficar sem a opção escolhida.
+    /// </summary>
+    public static IReadOnlyList<TipoDocumentoClinico> TiposQuePodeEmitir(Func<Permissao, bool> pode, TipoDocumentoClinico atual)
+        => Tipos.Where(t => t == atual || pode(CentralDocumentosService.AcessoParaEmitir(t))).ToList();
+
+    /// <summary>
     /// Por que este formulário NÃO abre — nulo quando abre.
     ///
     /// ⚠️ Ele não sabe montar o termo que o paciente assina (parcela 66): não copia o modelo, não
@@ -876,6 +885,14 @@ public sealed class RascunhoDeDocumento
     /// Aplicar um modelo fora da receita SUBSTITUI o que está na folha — e pergunta antes, quando
     /// há o que perder. Na receita ele ACRESCENTA, e não pergunta.
     /// </summary>
+    /// <summary>
+    /// Há texto escrito à mão que o Fechar jogaria fora (homologação, dez/2026 — Recepção D13: a folha
+    /// fechava sem perguntar). A nova versão de um documento já emitido nasce com o texto dele, que não
+    /// se perde ao fechar: ela não conta.
+    /// </summary>
+    public bool FecharPerdeTexto
+        => VersaoDe is null && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao)));
+
     public bool AplicarModeloPedeConfirmacao
         => !ReceitaLivre && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao)));
 

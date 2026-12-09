@@ -96,7 +96,7 @@
                     {
                         @* QUAL PAPEL é este, à vista: uma folha branca com editor é parecida em todos os tipos. *@
                         <div class="df-tipos" role="group" aria-label="Tipo de documento">
-                            @foreach (var t in EmissaoDeDocumentoNaTela.Tipos)
+                            @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.Pode, r.Tipo))
                             {
                                 <button type="button" class="chip" aria-pressed="@Bool(t == r.Tipo)" disabled="@(!PodeEditar)"
                                         aria-label="@($"Tipo de documento: {TipoDocumentoInfo.Rotular(t)}")"
@@ -198,14 +198,14 @@
                         else if (r.MostraComparecimento)
                         {
                             <div class="campos tres">
-                                <Campo Rotulo="Dia do atendimento">
+                                <Campo Rotulo="Dia do atendimento" Dica="Em branco, vale a data de emissão.">
                                     <input class="campo" type="date" value="@Iso(r.PeriodoInicio)" @onchange="e => r.PeriodoInicio = LerData(e)" />
                                 </Campo>
                                 <Campo Rotulo="Chegada">
-                                    <input class="campo" value="@r.HoraChegadaTexto" maxlength="5" placeholder="14:30" @oninput="e => r.HoraChegadaTexto = e.Value?.ToString()" />
+                                    <input class="campo" value="@r.HoraChegadaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraChegadaTexto = e.Value?.ToString()" />
                                 </Campo>
                                 <Campo Rotulo="Saída">
-                                    <input class="campo" value="@r.HoraSaidaTexto" maxlength="5" placeholder="15:10" @oninput="e => r.HoraSaidaTexto = e.Value?.ToString()" />
+                                    <input class="campo" value="@r.HoraSaidaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraSaidaTexto = e.Value?.ToString()" />
                                 </Campo>
                             </div>
                             @if (r.HorasVieramDaSessao)
@@ -268,7 +268,7 @@
                     <div class="campos">
                         <Campo Rotulo="Tipo de documento" Dica="@(r.PodeTrocarTipo ? null : "A nova versão é do mesmo papel.")">
                             <select class="campo" value="@r.Tipo" disabled="@(!r.PodeTrocarTipo)" @onchange="TrocarTipoPeloComboAsync">
-                                @foreach (var t in EmissaoDeDocumentoNaTela.Tipos) { <option value="@t">@TipoDocumentoInfo.Rotular(t)</option> }
+                                @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.Pode, r.Tipo)) { <option value="@t">@TipoDocumentoInfo.Rotular(t)</option> }
                             </select>
                         </Campo>
                         <Campo Rotulo="Data de emissão">
@@ -541,7 +541,9 @@
     private int _cargaModelos;
 
     private bool PodeEditar => _r is not null && !_emitindo && !_carregando && _jaEmitido is null;
-    private bool PodeEmitir => _r is not null && _jaEmitido is null && _r.PodeEmitir(_emitindo || _carregando);
+    // A primeira barreira do Emitir (Recepção D12): sem o bit do tipo, o botão nasce desabilitado.
+    private bool PodeEmitir => _r is not null && _jaEmitido is null && _r.PodeEmitir(_emitindo || _carregando)
+                               && SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(_r.Tipo));
     private bool PodePrever => _r is not null && _jaEmitido is null && !_emitindo && !_carregando && !_gerandoPrevia;
 
     private string TituloDoModal => _r?.TituloDocumento
@@ -1125,7 +1127,17 @@
     // ==================== moldura ====================
 
     /// <summary>Fechar no meio da emissão não existe: o número pode já ter sido gasto, e a folha diz o desfecho.</summary>
-    private Task FecharAsync() => _emitindo ? Task.CompletedTask : _ultimo is { } ultimo ? AoConcluir.InvokeAsync(ultimo) : AoFechar.InvokeAsync();
+    private async Task FecharAsync()
+    {
+        if (_emitindo) return;
+        // Recepção D13: fechar com texto escrito e ainda não emitido pergunta antes de descartar.
+        if (_r is { FecharPerdeTexto: true } && _jaEmitido is null
+            && !await Dialogos.ConfirmarAsync("Descartar o documento?", "O texto escrito nesta folha ainda não foi emitido e vai se perder.",
+                perigoso: true, confirmar: "Descartar", voltar: "Continuar escrevendo"))
+            return;
+        if (_ultimo is { } ultimo) await AoConcluir.InvokeAsync(ultimo);
+        else await AoFechar.InvokeAsync();
+    }
 
     // ==================== várias seguidas (nov/2026) ====================
 
