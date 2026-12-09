@@ -47,9 +47,13 @@ public static class TrilhaDeAuditoriaNaTela
     /// <summary>Quantas ações e quantos operadores o resumo mostra.</summary>
     public const int TopoDoResumo = 12;
 
-    /// <summary>O filtro com que a tela abre e para o qual o "Limpar" volta: os últimos 30 dias.</summary>
+    /// <summary>
+    /// O filtro com que a tela abre e para o qual o "Limpar" volta: os últimos 7 dias. Eram 30, e a
+    /// tela já abria cortada no limite (homologação dez/2026: "abre com 300 eventos, LIMITE
+    /// ATINGIDO") — a primeira leitura tem de caber inteira; período maior é escolha de quem investiga.
+    /// </summary>
     public static FiltrosDaTrilha Padrao(DateOnly hoje)
-        => new(null, false, null, null, null, hoje.AddDays(-30), hoje, LimitePadrao);
+        => new(null, false, null, null, null, hoje.AddDays(-7), hoje, LimitePadrao);
 
     /// <summary>
     /// O filtro que vai ao banco. O atalho "só quem ABRIU o prontuário" VENCE o combo de ação:
@@ -101,11 +105,13 @@ public static class TrilhaDeAuditoriaNaTela
     public static ResumoDaTrilha Resumo(ResumoAuditoria r, int eventosLidos, int limite)
     {
         var noLimite = eventosLidos >= limite;
+        // O "o que fazer" mora no aviso logo abaixo; a frase só diz o que está na lista (antes as duas
+        // repetiam o mesmo pedido — homologação dez/2026).
         var texto = r.Vazio
             ? "Nenhum evento no filtro atual."
             : noLimite
-                ? $"{r.Eventos} evento(s) — LIMITE ATINGIDO, há mais no período. Estreite o filtro ou aumente o limite."
-                : $"{r.Eventos} evento(s) no filtro atual.";
+                ? $"Mostrando os {eventosLidos} eventos mais recentes — há mais no período."
+                : r.Eventos == 1 ? "1 evento no filtro atual." : $"{r.Eventos} eventos no filtro atual.";
         return new ResumoDaTrilha(texto, noLimite);
     }
 
