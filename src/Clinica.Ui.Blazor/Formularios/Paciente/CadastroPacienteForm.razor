@@ -20,6 +20,8 @@
 @using Clinica.Application.Modelos
 @using Clinica.Domain.Regras
 @inherits TelaBase
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
 
 <Modal Titulo="@CadastroPacienteNaTela.Titulo(_id)" Subtitulo="Campos com * são obrigatórios." Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
@@ -160,7 +162,9 @@
                 </section>
             </fieldset>
         }
-        <Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "info")" />
+        @* O aviso fica no fim do formulário, que rola: a recusa do Salvar o traz para a vista (homologação, dez/2026 —
+           com o formulário vazio, "Informe o nome" aparecia fora da tela e o Salvar parecia não fazer nada). *@
+        <div id="cad-pac-mensagem"><Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "info")" /></div>
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" disabled="@_salvando" @onclick="FecharAsync">Cancelar</button>
@@ -377,6 +381,17 @@
         }
     }
 
-    private void Erro(string texto) { _mensagem = texto; _mensagemEhErro = true; }
+    private void Erro(string texto) { _mensagem = texto; _mensagemEhErro = true; _rolarAteMensagem = true; }
+
+    private bool _rolarAteMensagem;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!_rolarAteMensagem) return;
+        _rolarAteMensagem = false;
+        // A prévia e os testes não têm o janela.js: rolar é conforto, nunca motivo de falha.
+        try { await Js.InvokeVoidAsync("clinicaChat.rolarAte", "cad-pac-mensagem"); } catch { }
+    }
     private void Info(string texto) { _mensagem = texto; _mensagemEhErro = false; }
 }
