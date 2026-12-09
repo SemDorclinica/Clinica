@@ -69,6 +69,7 @@ public sealed partial class PostoTabletService
         => Escrever(s,paciente,p.Idempotencia,p,"TabletResultadoExame",Permissao.Nenhuma,async u=> {
             if(!PodeAnexar(u))throw new UnauthorizedAccessException();
             Textos(160,p.Nome,p.Referencia);Textos(120,p.Valor,p.Laboratorio);Textos(30,p.Unidade);Textos(1000,p.Observacoes);
+            ValidacaoFormularioTablet.Exame(p.Nome,p.Valor,p.Data,DateOnly.FromDateTime(DateTime.Today));
             var r=await new ResultadoExameService(repo).RegistrarAsync(new() {PacienteId=paciente,Data=p.Data,Nome=p.Nome,
                 Valor=p.Valor,Unidade=p.Unidade,Referencia=p.Referencia,Laboratorio=p.Laboratorio,Observacoes=p.Observacoes},u.Login,ct);
             return new ResultadoFichaTablet(r.Id);

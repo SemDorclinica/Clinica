@@ -221,6 +221,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 EvaAntes = p.EvaAntes, EvaDepois = p.EvaDepois, CamposPersonalizados = null!,
                 RetornoSugeridoEm = anterior?.RetornoSugeridoEm, RetornoSugeridoNota = anterior?.RetornoSugeridoNota,
                 Encaminhamento = anterior?.Encaminhamento};
+            ValidacaoFormularioTablet.EvolucaoClinica(dados, p.Mapa);
             var salvo = await prontuario.SalvarAsync(dados, Operador(u), ct: ct, mapa: p.Mapa is null ? null : new MapaCorporal {
                 Observacoes = p.Mapa.Observacoes, Pontos = p.Mapa.Pontos.Select((p, i) => new PontoMapa {
                     Face = p.Face, X = p.X, Y = p.Y, Nome = p.Nome, Tecnica = p.Tecnica, Observacao = p.Observacao, Ordem = i + 1}).ToList()});
