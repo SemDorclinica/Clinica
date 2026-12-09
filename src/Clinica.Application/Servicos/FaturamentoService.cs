@@ -150,6 +150,9 @@ public sealed class FaturamentoService
             ?? throw new InvalidOperationException($"Código {codigoId} não encontrado.");
 
         var limpando = string.IsNullOrWhiteSpace(observacao);
+        // Limpar o que já está vazio não é ato: sem isso a trilha ganhava "Observação removida"
+        // numa pendência que nunca teve observação (homologação dez/2026, D7).
+        if (limpando && string.IsNullOrWhiteSpace(codigo.ObservacaoPendencia)) return;
         codigo.RegistrarObservacaoPendencia(observacao);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {

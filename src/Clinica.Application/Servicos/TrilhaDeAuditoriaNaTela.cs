@@ -117,5 +117,46 @@ public static class TrilhaDeAuditoriaNaTela
         => (["Quando", "Acao", "Operador", "Detalhe", "Referencias"],
             linhas.Select(l => (IReadOnlyList<string>)new[] { l.Quando, l.Acao, l.Operador, l.Detalhe, l.Referencias }).ToList());
 
+    /// <summary>
+    /// A ação como se LÊ (homologação dez/2026, D7): o histórico da guia mostrava o código cru
+    /// ("ObservacaoPendenciaRemovida"). As mais comuns têm frase própria; as outras viram as
+    /// palavras do código, com acento. O código continua sendo o que se grava e o que se filtra.
+    /// </summary>
+    public static string RotuloDaAcao(string? acao)
+    {
+        if (string.IsNullOrWhiteSpace(acao)) return "—";
+        if (RotulosDeAcao.TryGetValue(acao.Trim(), out var rotulo)) return rotulo;
+        var palavras = System.Text.RegularExpressions.Regex
+            .Split(acao.Trim(), "(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+            .Where(p => p.Length > 0)
+            .Select(p => Acentos.TryGetValue(p.ToLowerInvariant(), out var a) ? a : (p.All(char.IsUpper) ? p : p.ToLowerInvariant()))
+            .ToList();
+        if (palavras.Count == 0) return acao.Trim();
+        palavras[0] = char.ToUpper(palavras[0][0], PtBr) + palavras[0][1..];
+        return string.Join(' ', palavras);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> RotulosDeAcao = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["BaixaGuia"] = "Baixa da guia",
+        ["EstornoBaixa"] = "Baixa estornada",
+        ["ObservacaoPendencia"] = "Observação anotada",
+        ["ObservacaoPendenciaRemovida"] = "Observação removida",
+        ["GuiaAnsConferida"] = "Guia ANS conferida",
+        ["GuiaAnsDiferenteDaAutorizacao"] = "Guia ANS diferente da autorização",
+        ["NaoConformidade"] = "Não conformidade",
+        ["NaoConformidadeReaberta"] = "Não conformidade reaberta",
+        ["GlosaRecuperada"] = "Glosa recuperada",
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Acentos = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["observacao"] = "observação", ["pendencia"] = "pendência", ["nao"] = "não", ["autorizacao"] = "autorização",
+        ["concluido"] = "concluído", ["concluida"] = "concluída", ["apos"] = "após", ["conferencia"] = "conferência",
+        ["situacao"] = "situação", ["transacao"] = "transação", ["solicitacao"] = "solicitação", ["prorrogacao"] = "prorrogação",
+        ["elegibilidade"] = "elegibilidade", ["codigo"] = "código", ["numero"] = "número", ["lancamento"] = "lançamento",
+        ["sessao"] = "sessão", ["previa"] = "prévia", ["ans"] = "ANS", ["tiss"] = "TISS", ["xml"] = "XML",
+    };
+
     public static string NomeDoCsv(DateOnly hoje) => $"auditoria-{hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
 }

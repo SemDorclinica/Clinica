@@ -39,7 +39,7 @@
                             <tr @key="e.Id">
                                 <td class="nao-quebra texto-secundario">@Formato.DataHora(e.DataHora)</td>
                                 <td><span class="corta" title="@e.Operador">@e.Operador</span></td>
-                                <td><span class="corta principal" title="@e.Acao">@e.Acao</span></td>
+                                <td><span class="corta principal" title="@e.Acao">@TrilhaDeAuditoriaNaTela.RotuloDaAcao(e.Acao)</span></td>
                                 <td><span class="detalhe-trilha">@(e.Detalhe ?? "—")</span></td>
                             </tr>
                         }
