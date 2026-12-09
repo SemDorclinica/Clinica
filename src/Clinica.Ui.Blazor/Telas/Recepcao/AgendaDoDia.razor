@@ -910,15 +910,19 @@
         if (!Exigir(Permissao.EditarAgenda, "mexer na fila do dia")) return false;
         // A MESMA pergunta da Grade: "Cancelar" mora ao lado de "Marcar falta". O pedido do
         // paciente (WhatsApp) é aceito aqui mesmo — a pergunta diz de onde veio.
+        // Casal: o serviço cancela OS DOIS — a pergunta e o aviso dizem isso (homologação, dez/2026).
         var (titulo, pergunta, confirmar) = l.PediuCancelar
-            ? ("Aceitar cancelamento", $"{l.Paciente} pediu pelo WhatsApp para cancelar o horário das {l.Horario}. Cancelar e liberar a vaga?", "Aceitar cancelamento")
-            : ("Cancelar horário", $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
-        if (!await Dialogos.ConfirmarAsync(titulo, pergunta, perigoso: true, confirmar: confirmar)) return false;
+            ? ("Aceitar cancelamento", $"{l.Paciente} pediu pelo WhatsApp para cancelar o horário das {l.Horario}. Cancelar e liberar a vaga?"
+                + (l.EhCasal ? " Os dois do casal saem da agenda." : ""), "Aceitar cancelamento")
+            : ("Cancelar horário", l.EhCasal
+                ? CasalNaTela.PerguntaCancelarNaLinha(l.Paciente, l.ParceiroDoCasal, l.Horario)
+                : $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
+        if (!await Dialogos.ConfirmarAsync(titulo, pergunta, perigoso: true, confirmar: confirmar, voltar: "Manter o horário")) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(l.AgendamentoId, Operador);
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {l.Paciente}", string.Join("\n\n", avisos));
-        Notificacoes.Info($"Agendamento de {l.Paciente} cancelado.");
+        Notificacoes.Info(l.EhCasal ? CasalNaTela.FeitoCancelarCasal(l.Paciente, l.ParceiroDoCasal) : $"Agendamento de {l.Paciente} cancelado.");
         return true;
     }, "cancelamento");
 

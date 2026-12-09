@@ -255,6 +255,22 @@ public static class CasalNaTela
     public static string PerguntaCancelar(string titular, string parceiro, string faixa)
         => $"Cancelar o horário do casal {CasalNaAgenda.NomeCurto(titular, parceiro)} e {CasalNaAgenda.NomeCurto(parceiro, titular)} ({faixa})? Os dois saem da agenda.";
 
+    /// <summary>
+    /// A pergunta do "Cancelar o horário" na LINHA de um casal da Agenda do dia (homologação, dez/2026): o serviço
+    /// cancela os dois, e a pergunta antiga citava só um. Sem o nome do parceiro (fora da lista lida), ainda diz
+    /// que é casal.
+    /// </summary>
+    public static string PerguntaCancelarNaLinha(string paciente, string? parceiro, string faixa)
+        => string.IsNullOrWhiteSpace(parceiro)
+            ? $"Cancelar o horário do casal de {paciente} ({faixa})? Os dois saem da agenda."
+            : PerguntaCancelar(paciente, parceiro, faixa);
+
+    /// <summary>"Horário do casal Ana e Beto cancelado." — o aviso depois do cancelamento do casal inteiro.</summary>
+    public static string FeitoCancelarCasal(string paciente, string? parceiro)
+        => string.IsNullOrWhiteSpace(parceiro)
+            ? $"Horário do casal de {paciente} cancelado. Os dois saíram da agenda."
+            : $"Horário do casal {Pacientes(paciente, parceiro)} cancelado. Os dois saíram da agenda.";
+
     public static string DicaAcrescentar(string paciente)
         => $"O horário de {CasalNaAgenda.PrimeiroNome(paciente)} vira o da titular: o pagamento do casal fica nele. "
            + "O parceiro(a) entra no mesmo horário, com o mesmo profissional.";
