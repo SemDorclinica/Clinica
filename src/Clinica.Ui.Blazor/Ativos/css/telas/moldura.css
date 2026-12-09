@@ -113,7 +113,7 @@
 .moldura-usuario{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 var(--space-2);border:0;background:transparent;
   border-radius:var(--radius-control);cursor:pointer;color:var(--texto-primario)}
 .moldura-usuario:hover{background:var(--superficie-hover)}
-.moldura-usuario-nome{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.moldura-usuario-nome{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .moldura-usuario svg.icone{width:14px;height:14px;color:var(--texto-secundario)}
 .avatar.pequeno{width:24px;height:24px;font-size:10px}
 .moldura-popover.conta{min-width:180px}
