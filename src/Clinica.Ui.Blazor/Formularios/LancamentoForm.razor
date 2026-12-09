@@ -28,7 +28,7 @@
                 <input class="campo valor" value="@_valor" @oninput="e => MudouAsync(() => _valor = e.Value?.ToString())" inputmode="decimal" placeholder="0,00" />
             </Campo>
             <Campo Rotulo="Data (competência)" Obrigatorio="true">
-                <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="e => MudouAsync(() => _data = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _data)" />
+                <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="e => MudouAsync(() => { _dataVazia = !DateOnly.TryParse(e.Value?.ToString(), out var d); if (!_dataVazia) _data = d; })" />
             </Campo>
             <Campo Rotulo="Situação">
                 <select class="campo" @bind="_situacao">
@@ -123,6 +123,8 @@
     private string? _descricao;
     private string? _valor;
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Campo apagado: a data anterior não fica valendo em silêncio (homologação dez/2026, D8).</summary>
+    private bool _dataVazia;
     private StatusLancamento _situacao = StatusLancamento.Realizado;
     private int? _categoriaId;
     private FormaPagamento? _forma;
@@ -241,6 +243,7 @@
         _mensagem = null;
         if (string.IsNullOrWhiteSpace(_descricao)) { _mensagem = "Informe a descrição do lançamento."; return; }
         if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor)) { _mensagem = "Informe um valor maior que zero (ex.: 1.250,00)."; return; }
+        if (_dataVazia) { _mensagem = "Informe a data (competência) do lançamento."; return; }
         try
         {
             _ocupado = true;

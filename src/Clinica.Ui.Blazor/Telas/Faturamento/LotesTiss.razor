@@ -49,10 +49,10 @@
             </div>
             <div class="fat-tiss-barra">
                 <Campo Rotulo="De">
-                    <input type="date" class="campo" value="@_inicio.ToString("yyyy-MM-dd")" @onchange="e => _inicio = LerData(e, _inicio)" />
+                    <input type="date" class="campo" value="@_inicio.ToString("yyyy-MM-dd")" @onchange="e => (_inicio, _inicioVazio) = LerData(e, _inicio)" />
                 </Campo>
                 <Campo Rotulo="Até">
-                    <input type="date" class="campo" value="@_fim.ToString("yyyy-MM-dd")" @onchange="e => _fim = LerData(e, _fim)" />
+                    <input type="date" class="campo" value="@_fim.ToString("yyyy-MM-dd")" @onchange="e => (_fim, _fimVazio) = LerData(e, _fim)" />
                 </Campo>
                 <button type="button" class="botao primario" disabled="@(!PodeGerenciar || _ocupado)"
                         title="@(PodeGerenciar ? "Gerar o lote e o XML (Ctrl+P)" : "Seu acesso não permite gerar lote TISS.")"
@@ -166,6 +166,7 @@
 
     private DateOnly _inicio = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private DateOnly _fim = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(1).AddDays(-1);
+    private bool _inicioVazio, _fimVazio;
     private List<LinhaLote> _lotes = [];
     private bool Carregando;
     private bool _naoVerificado;
@@ -235,6 +236,8 @@
     {
         if (_ocupado) return;
         if (!Exigir(Permissao.GerenciarLotesTiss, "gerar lote TISS")) return;
+        // Campo apagado não deixa a data anterior valendo por baixo (homologação dez/2026, D8).
+        if (_inicioVazio || _fimVazio) { Mensagem("Informe as duas datas do período (De e Até).", "erro"); return; }
         if (_fim < _inicio) { Mensagem("A data final é anterior à inicial — ajuste o período.", "erro"); return; }
 
         _ocupado = true;
@@ -413,8 +416,9 @@
         await CarregarAsync();
     }
 
-    private static DateOnly LerData(ChangeEventArgs e, DateOnly atual)
-        => DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) ? d : atual;
+    /// <summary>A data digitada, ou a anterior MARCADA como vazia: o campo mostra vazio e o gerar recusa.</summary>
+    private static (DateOnly Data, bool Vazia) LerData(ChangeEventArgs e, DateOnly atual)
+        => DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) ? (d, false) : (atual, true);
 
     private static string RotuloDe(StatusLoteTiss s) => s switch
     {
