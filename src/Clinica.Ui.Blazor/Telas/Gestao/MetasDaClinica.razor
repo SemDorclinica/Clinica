@@ -133,7 +133,7 @@
                                         @if (l.Nota is not null) { <span class="secundario">@l.Nota</span> }
                                         @if (!string.IsNullOrWhiteSpace(l.Observacoes)) { <span class="secundario metas-corta" title="@l.Observacoes">@l.Observacoes</span> }
                                     </td>
-                                    <td class="direita numero">@l.AlvoTexto</td>
+                                    <td class="direita numero nao-quebra">@l.AlvoTexto</td>
                                     <td class="metas-col-progresso">
                                         <div class="metas-progresso">
                                             <span class="numero">@l.RealizadoTexto</span>
@@ -150,13 +150,13 @@
                                             }
                                         </div>
                                     </td>
-                                    <td class="direita numero">@l.ProjecaoTexto</td>
-                                    <td><Selo Tom="@SeloTom(l.Tom)">@l.Situacao</Selo></td>
+                                    <td class="direita numero nao-quebra">@l.ProjecaoTexto</td>
+                                    <td class="metas-situacao"><Selo Tom="@SeloTom(l.Tom)">@l.Situacao</Selo></td>
                                     <td class="direita">
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini" disabled="@(!Pode(Permissao.DefinirMetas))"
                                                     title="@(Pode(Permissao.DefinirMetas) ? "Corrigir o alvo desta meta" : "Seu acesso não permite definir metas.")"
-                                                    @onclick="() => _editando = linha.MetaId"><Icone Nome="editar" />Corrigir</button>
+                                                    @onclick="() => _editando = linha.MetaId" aria-label="Corrigir"><Icone Nome="editar" /><span class="metas-corrigir-texto">Corrigir</span></button>
                                             <button type="button" class="botao mini icone" disabled="@(!Pode(Permissao.DefinirMetas))"
                                                     title="Excluir esta meta" aria-label="@($"Excluir a meta de {l.Rotulo}")"
                                                     @onclick="() => ExcluirAsync(linha)"><Icone Nome="lixo" /></button>

@@ -25,11 +25,17 @@
 .metas-trilho.abaixo > i{background:var(--erro)}
 .metas-projecao{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;
   background:var(--texto-primario)}
-.metas-tabela td .selo{margin-left:0;white-space:normal}
+/* A situação é uma frase ("em risco: no ritmo atual fecha 81,2% abaixo"): em 1024 a pílula virava
+   uma coluna alta de uma palavra por linha (homologação dez/2026). A célula tem largura mínima e o
+   selo que quebra linha deixa de ser pílula. */
+.metas-situacao{min-width:150px}
+.metas-tabela td .selo{margin-left:0;white-space:normal;height:auto;border-radius:var(--radius-control);line-height:1.35}
 .meta-chave{margin-bottom:var(--space-2)}
 .meta-chave dd{text-align:left}
 
 @media (max-width:1100px){
   .metas-col-progresso{width:160px}
   .metas-corta{max-width:150px}
+  .metas-corrigir-texto{display:none}
+  .metas-tabela .botoes-linha .botao.mini{width:28px;padding:0;justify-content:center}
 }
