@@ -4,6 +4,8 @@
 // A gestão ABRIU: apaga a marca da ida automática que o portal deixa (clinica-site, clinico.js,
 // areaPosto.irAGestao). Sem isto, voltar ao portal logo depois pareceria a gestão recusando a pessoa.
 try { sessionStorage.removeItem('portal-ida-gestao'); } catch { /* sem armazenamento: nada a apagar */ }
+// O botão "Recarregar a página" do aviso de reconexão (App.razor): a CSP não aceita onclick em linha.
+document.getElementById('reconexao-recarregar')?.addEventListener('click', () => location.reload());
 
 window.gestaoWeb = {
   async baixar(nome, tipo, referencia, abrir) {

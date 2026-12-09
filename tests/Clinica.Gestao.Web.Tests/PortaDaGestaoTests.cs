@@ -204,6 +204,9 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(r.Headers.Contains("Access-Control-Allow-Origin")); // nenhum CORS: só a própria origem
         var html = await r.Content.ReadAsStringAsync();
         Assert.DoesNotContain(s.Token, html); // o token nunca vai à página (só o resumo da sessão)
+        // Homologação dez/2026: o aviso de reconexão é o nosso, em português (o do Blazor é em inglês).
+        Assert.Contains("id=\"components-reconnect-modal\"", html);
+        Assert.Contains("Tentando reconectar", html);
     }
 
     [Theory]
