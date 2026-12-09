@@ -329,7 +329,7 @@
                         <dt>Atendimento</dt><dd>@ResumoAtendimento</dd>
                         <dt>Quando</dt><dd>@ResumoQuando</dd>
                         <dt>Com</dt><dd>@ResumoCom</dd>
-                        <dt>Guias</dt><dd>@ResumoGuias</dd>
+                        <dt>Guias</dt><dd class="ra-dd-frase">@ResumoGuias</dd>
                     </dl>
 
                     @if (TemAvisos && !_lancado)
@@ -756,7 +756,9 @@
 
     private string ResumoGuias => EmCasal && _parceiro is { } par
         ? CasalNaTela.GuiasDoCasal(_paciente!.Nome, par.Nome, TitularParticular, ParceiroParticular)
-        : _particular ? AtendimentoDoBalcaoNaTela.GuiasDoParticular
+        // TitularParticular, e não só _particular: o paciente particular PELA FICHA também não tem guia
+        // (homologação, dez/2026 — Recepção D4; o resumo prometia "nascem quando o profissional finalizar").
+        : TitularParticular ? AtendimentoDoBalcaoNaTela.GuiasDoParticular
         : !MostraGuias ? AtendimentoDoBalcaoNaTela.GuiasNoFinalizar
         : _modalidade is not null && _consequencias.TryGetValue(_modalidade.Codigo, out var c)
         ? $"{c.QuantasGuias.Replace(" guias", "").Replace(" guia", "")} · {c.Quando}" : AtendimentoDoBalcaoNaTela.Travessao;
@@ -1850,7 +1852,7 @@
             {
                 _tituloResultado = $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
                 _lancado = true;
-                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, null), "sucesso");
+                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, null, TitularParticular), "sucesso");
             }
 
             // As pílulas do dia passam a mostrar o horário que acabou de ser marcado (bateria leiga, dez/2026:
@@ -1921,7 +1923,7 @@
             // Como no individual: o desfecho é sucesso; os avisos ficam na lista do resultado.
             Avisar(CasalNaTela.Desfecho(Marcar, dataHora, titular.Nome, parceiro.Nome), "sucesso");
             if (Marcar) Disparar(MontarHorasAsync);
-            if (Marcar) await PerguntarComprovanteAsync(resultado.Titular.Id, CasalNaTela.Pacientes(titular.Nome, parceiro.Nome), dataHora);
+            if (Marcar) await PerguntarComprovanteAsync(resultado.Titular.Id, CasalNaTela.CasalDoComprovante(titular.Nome, parceiro.Nome), dataHora);
             else Disparar(() => VerificarHorarioDoDiaAsync(titular.Id));
         }
         catch (Exception ex)
@@ -1942,7 +1944,7 @@
             using var escopo = Escopo();
             var prestador = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
             var pdf = await escopo.ServiceProvider.GetRequiredService<AgendaPdfService>().ComprovanteAsync(agendamentoId, prestador);
-            var erro = await Host.SalvarEAbrirAsync(pdf, AtendimentoDoBalcaoNaTela.NomeDoArquivo($"comprovante-{paciente}-{dataHora:yyyy-MM-dd}.pdf"),
+            var erro = await Host.SalvarEAbrirAsync(pdf, AtendimentoDoBalcaoNaTela.NomeDoComprovante(paciente, dataHora),
                 "PDF (*.pdf)|*.pdf", ".pdf");
             if (erro is not null) _avisos.Add(erro);
         }

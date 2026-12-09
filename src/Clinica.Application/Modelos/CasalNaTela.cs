@@ -271,6 +271,13 @@ public static class CasalNaTela
             ? $"Horário do casal de {paciente} cancelado. Os dois saíram da agenda."
             : $"Horário do casal {Pacientes(paciente, parceiro)} cancelado. Os dois saíram da agenda.";
 
+    /// <summary>
+    /// "o casal Ana e Beto": quem recebe o comprovante do casal, com os dois nomes no MESMO formato
+    /// (homologação, dez/2026 — Recepção D8: o "Ana Lima + Beto" misturava nome inteiro e nome curto).
+    /// </summary>
+    public static string CasalDoComprovante(string titular, string parceiro)
+        => $"o casal {CasalNaAgenda.NomeCurto(titular, parceiro)} e {CasalNaAgenda.NomeCurto(parceiro, titular)}";
+
     public static string DicaAcrescentar(string paciente)
         => $"O horário de {CasalNaAgenda.PrimeiroNome(paciente)} vira o da titular: o pagamento do casal fica nele. "
            + "O parceiro(a) entra no mesmo horário, com o mesmo profissional.";
