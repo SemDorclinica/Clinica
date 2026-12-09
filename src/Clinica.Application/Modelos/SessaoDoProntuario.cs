@@ -198,7 +198,14 @@ public sealed record SessaoDoProntuario(
         var texto = $"Registrado por {quem} em {e.CriadoEm:dd/MM/yyyy 'às' HH:mm}";
 
         if (e.AtualizadoEm is { } atualizado)
+        {
             texto += $" · última alteração em {atualizado:dd/MM/yyyy 'às' HH:mm}";
+            // Quem ALTEROU (homologação dez/2026, Clínico A6): é quem aposentou a versão mais
+            // recente. Sem as versões carregadas a frase fica como era — nunca credita o autor.
+            var porQuem = e.Versoes.OrderByDescending(v => v.Versao).FirstOrDefault()?.SubstituidaPor;
+            if (!string.IsNullOrWhiteSpace(porQuem))
+                texto += $" por {porQuem.Trim()}";
+        }
 
         return texto;
     }
