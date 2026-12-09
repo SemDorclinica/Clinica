@@ -1,3 +1,4 @@
+using Clinica.Application.Servicos;
 using Clinica.Application.Modelos;
 using Clinica.Application.Tablet;
 using Clinica.Domain;
@@ -88,5 +89,69 @@ public class HomologacaoRecepcaoTests
         CentralDeDocumentosNaTela.NotaDosPapeisDeQuemAssina(veProntuario: true).Should().Contain("O que já saiu");
         // A regra que a nota descreve: esses papéis pedem o prontuário para aparecer na lista.
         PerfisAcesso.Padrao(PerfilAcesso.Recepcao).HasFlag(Permissao.VerProntuario).Should().BeFalse();
+    }
+
+    // ── D4: horário particular não promete guia no aviso final ───────────────────────────────────
+
+    [Fact]
+    public void D4_marcacao_particular_nao_promete_guia()
+    {
+        var quando = new DateTime(2026, 12, 10, 10, 0, 0);
+        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, null, particular: true)
+            .Should().Contain("não há guia").And.NotContain("A guia nasce");
+        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, null).Should().Contain("A guia nasce");
+    }
+
+    // ── D8: comprovante do casal — nomes no mesmo formato e PDF sem espaço nem acento ─────────────
+
+    [Fact]
+    public void D8_comprovante_do_casal_e_nome_do_pdf()
+    {
+        CasalNaTela.CasalDoComprovante("Ana Fictícia Lima", "Beto Exemplo").Should().Be("o casal Ana e Beto");
+        AtendimentoDoBalcaoNaTela.NomeDoComprovante("o casal Ana e Beto", new DateTime(2026, 12, 10, 9, 0, 0))
+            .Should().Be("comprovante-o-casal-ana-e-beto-2026-12-10.pdf");
+        AtendimentoDoBalcaoNaTela.NomeDoComprovante("Joana Conceição", new DateTime(2026, 12, 10, 9, 0, 0))
+            .Should().Be("comprovante-joana-conceicao-2026-12-10.pdf");
+        AtendimentoDoBalcaoNaTela.NomeDoComprovante("—", new DateTime(2026, 12, 10, 9, 0, 0))
+            .Should().Be("comprovante-paciente-2026-12-10.pdf");
+    }
+
+    // ── D12: a recepção não vê na régua o tipo que ela não pode emitir ───────────────────────────
+
+    [Fact]
+    public void D12_a_receita_fica_fora_da_lista_de_quem_nao_prescreve()
+    {
+        var recepcao = PerfisAcesso.Padrao(PerfilAcesso.Recepcao);
+        recepcao.HasFlag(CentralDocumentosService.AcessoParaEmitir(TipoDocumentoClinico.Receita)).Should().BeFalse();
+        Func<Permissao, bool> Pode = x => recepcao.HasFlag(x);
+
+        var tipos = EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(Pode, TipoDocumentoClinico.Comparecimento);
+        tipos.Should().NotContain(TipoDocumentoClinico.Receita).And.Contain(TipoDocumentoClinico.Comparecimento);
+        tipos.Where(t => t != TipoDocumentoClinico.Comparecimento).Select(CentralDocumentosService.AcessoParaEmitir).Should().NotContain(x => !recepcao.HasFlag(x));
+
+        // O tipo atual fica, para o combo não ficar sem a opção escolhida.
+        EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(Pode, TipoDocumentoClinico.Receita).Should().Contain(TipoDocumentoClinico.Receita);
+        // Quem pode tudo vê a lista inteira.
+        EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(_ => true, TipoDocumentoClinico.Receita).Should().Equal(EmissaoDeDocumentoNaTela.Tipos);
+    }
+
+    // ── D13: fechar a folha com texto escrito pergunta antes ─────────────────────────────────────
+
+    [Fact]
+    public void D13_fechar_so_pergunta_quando_ha_texto_a_perder()
+    {
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento).FecharPerdeTexto.Should().BeFalse();
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento) { Corpo = "   " }.FecharPerdeTexto.Should().BeFalse();
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento) { Corpo = "Compareceu às 9h." }.FecharPerdeTexto.Should().BeTrue();
+    }
+
+    // ── D17: rodada vazia não diz "Todos avisados" ──────────────────────────────────────────────
+
+    [Fact]
+    public void D17_rotulo_do_avisar_com_rodada_vazia()
+    {
+        ConfirmacoesNaTela.RotuloDoAvisar(new PlacarDaRodada(0, 0, 0, 0, 0, 0, 0, 0)).Should().Be("Nada a avisar");
+        ConfirmacoesNaTela.RotuloDoAvisar(new PlacarDaRodada(3, 0, 0, 0, 3, 100, 0, 0)).Should().Be("Todos avisados");
+        ConfirmacoesNaTela.RotuloDoAvisar(new PlacarDaRodada(1, 0, 2, 0, 3, 33, 0, 0)).Should().Be("Avisar os que faltam · 2");
     }
 }
