@@ -75,6 +75,21 @@ public static class AcessosNaTela
     public static IReadOnlyList<LinhaDeAcesso> Linhas(IEnumerable<UsuarioSistema> usuarios)
         => usuarios.Select(Linha).ToList();
 
+    /// <summary>
+    /// Dez/2026 (G2-D1): quem já entrou não se exclui, só se desativa — e cada teste de acesso
+    /// deixava uma linha inativa para sempre no meio da lista. Por padrão a lista mostra só os
+    /// ativos; os inativos continuam a um clique (e na auditoria, intactos).
+    /// </summary>
+    public static IReadOnlyList<LinhaDeAcesso> Visiveis(IReadOnlyList<LinhaDeAcesso> linhas, bool mostrarInativos)
+        => mostrarInativos ? linhas : linhas.Where(l => l.Ativo).ToList();
+
+    /// <summary>O rótulo da caixinha, com quantos estão escondidos — ou null quando não há inativo nenhum.</summary>
+    public static string? RotuloMostrarInativos(IReadOnlyList<LinhaDeAcesso> linhas)
+    {
+        var inativos = linhas.Count(l => !l.Ativo);
+        return inativos == 0 ? null : $"Mostrar inativos ({inativos})";
+    }
+
     public static LinhaDeAcesso Linha(UsuarioSistema u)
     {
         var padrao = PerfisAcesso.Padrao(u.Perfil);
