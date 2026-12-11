@@ -67,7 +67,7 @@ public static class InicioDoBalcao
 
     public static string Saudacao(DateTime agora, string? nome)
     {
-        var parte = agora.Hour switch { < 12 => "Bom dia", < 18 => "Boa tarde", _ => "Boa noite" };
+        var parte = SaudacaoPelaHora.Parte(agora.Hour);
         var primeiro = (nome ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return string.IsNullOrEmpty(primeiro) ? parte : $"{parte}, {primeiro}";
     }

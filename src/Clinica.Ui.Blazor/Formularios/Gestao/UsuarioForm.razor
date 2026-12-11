@@ -69,6 +69,10 @@
                                 }
                             </select>
                         </Campo>
+                        @if (AcessosNaTela.AvisoDeVinculo(_perfil, _profissionalId) is { } semVinculo)
+                        {
+                            <div class="largo"><Aviso Tom="atencao" Texto="@semVinculo" /></div>
+                        }
                         <Campo Rotulo="CPF (para assinatura digital)" Classe="largo" Erro="@_erroCpf"
                                Dica="@AcessosNaTela.AjudaDoCpf(_profissionalId is not null)">
                             <input class="campo" @bind="_cpf" @bind:after="ConferirCpf" maxlength="14" inputmode="numeric"

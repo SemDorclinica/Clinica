@@ -553,14 +553,7 @@
     }
 
     /// <summary>As iniciais do avatar ("Maria Silva · Recepção" → "MS"), só do nome.</summary>
-    public static string Iniciais(string rotulo)
-    {
-        var nome = NomeDoRotulo(rotulo);
-        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (partes.Length == 0) return "?";
-        var primeira = char.ToUpperInvariant(partes[0][0]);
-        return partes.Length == 1 ? primeira.ToString() : $"{primeira}{char.ToUpperInvariant(partes[^1][0])}";
-    }
+    public static string Iniciais(string rotulo) => IniciaisDoNome.De(NomeDoRotulo(rotulo));
 
     public void Dispose()
     {

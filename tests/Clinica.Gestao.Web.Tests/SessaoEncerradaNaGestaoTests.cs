@@ -53,7 +53,10 @@ public sealed class SessaoEncerradaNaGestaoTests
         Assert.True(navegar < 0 || aoEncerrar.LastIndexOf("catch (JSException)", navegar, StringComparison.Ordinal) >= 0);
         Assert.Equal(navegar, aoEncerrar.LastIndexOf("NavigateTo", StringComparison.Ordinal));
         Assert.Contains("TimeSpan.FromSeconds", aoEncerrar); // a resposta do navegador é descartada pela conexão encerrada
-        Assert.Equal("/profissional/", RaizDaGestao.DestinoAoEncerrar);
+        // D45/D25 (financeiro, 11/12): o login diz POR QUE a aba caiu e leva a marca da gestão.
+        Assert.Equal("/profissional/?gestao=encerrada", RaizDaGestao.DestinoAoEncerrar);
+        Assert.Equal("/profissional/?gestao=saiu", RaizDaGestao.DestinoAoSair);
+        Assert.Contains("_saiuNestaAba ? DestinoAoSair : DestinoAoEncerrar", aoEncerrar);
     }
 
     /// <summary>Clínico R1-D17: a evolução da sessão (fora de Modal) também pergunta no F5/Voltar do navegador.</summary>

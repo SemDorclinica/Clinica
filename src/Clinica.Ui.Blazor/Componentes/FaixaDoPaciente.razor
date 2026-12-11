@@ -38,14 +38,5 @@
     [Parameter] public EventCallback AoTrocar { get; set; }
     [Parameter] public RenderFragment? Acoes { get; set; }
 
-    private static string Iniciais(string nome)
-    {
-        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return partes.Length switch
-        {
-            0 => "?",
-            1 => partes[0][..1].ToUpperInvariant(),
-            _ => (partes[0][..1] + partes[^1][..1]).ToUpperInvariant()
-        };
-    }
+    private static string Iniciais(string? nome) => IniciaisDoNome.De(nome);
 }

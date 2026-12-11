@@ -54,8 +54,22 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
-        Abrir(telaInicial is { Length: > 0 } t && Conhece(t) ? t : PrimeiraChave());
+        var pedida = NavegacaoDaGestao.ChaveValida(telaInicial);
+        Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
+        // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
+        // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
+        if (pedida is { } recusada && !Conhece(recusada) && ChaveAtual.Length > 0)
+            AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(recusada)?.Rotulo, TituloTela);
     }
+
+    /// <summary>O aviso mostrado ao ligar a moldura (a tela do endereço não está liberada); nulo quando não há.</summary>
+    public string? AvisoDeAbertura { get; private set; }
+
+    /// <summary>A frase do aviso: diz qual tela foi recusada e onde a pessoa está agora.</summary>
+    public static string AvisoDeTelaRecusada(string? pedida, string aberta)
+        => (pedida is { Length: > 0 } p ? $"A tela “{p}” não está liberada para o seu acesso." : "Esse endereço não está liberado para o seu acesso.")
+           + (aberta.Length > 0 ? $" Abrimos “{aberta}”." : "")
+           + " Se precisar dela, fale com a direção da clínica.";
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
     public string NomeDoApp => "Portal";
@@ -176,10 +190,12 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             // qual tela é. Uma tela, um resultado: o mesmo item em duas áreas não se repete.
             var resultados = new List<ResultadoDaPesquisa>();
             var vistas = new HashSet<string>();
-            bool Casa(string texto) => texto.Contains(t, StringComparison.CurrentCultureIgnoreCase);
+            bool Casa(string texto) => ContemSemAcento(texto, t);
+            // G3-D1 (11/12): "usuário", "senha" e "backup" não achavam nada — só o nome exato da tela.
+            bool CasaSinonimo(string chave) => SinonimosDaBusca.TryGetValue(chave, out var ps) && ps.Any(Casa);
             foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>())
             {
-                if (Casa(i.Rotulo) && vistas.Add(i.Chave))
+                if ((Casa(i.Rotulo) || CasaSinonimo(i.Chave)) && vistas.Add(i.Chave))
                     resultados.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
                 foreach (var a in AbasVisiveis(i))
                 {
@@ -188,13 +204,33 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                     // pelo nome: a busca levaria a uma aba da gestão com o nome de outro lugar.
                     if (Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase)))
                         nome = a.Rotulo;
-                    if ((Casa(a.Rotulo) || Casa(nome)) && vistas.Add(a.Chave))
+                    if ((Casa(a.Rotulo) || Casa(nome) || CasaSinonimo(a.Chave)) && vistas.Add(a.Chave))
                         resultados.Add(new ResultadoDaPesquisa(nome, i.Rotulo, a.Chave));
                 }
             }
             return resultados.Take(12).ToList();
         }
     }
+    /// <summary>
+    /// As palavras que a pessoa usa para uma tela sem saber o nome dela (G3-D1). Só telas da gestão; a
+    /// busca continua mostrando só o que o acesso alcança (a lista não abre porta nenhuma).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> SinonimosDaBusca = new Dictionary<string, string[]>
+    {
+        ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],
+        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social"],
+        ["importar-pacientes"] = ["planilha", "csv", "importação"],
+        ["auditoria"] = ["histórico", "log", "quem fez", "trilha"],
+        ["metas"] = ["objetivo", "meta"],
+        ["caixa"] = ["lançamento", "dinheiro", "pagamento"],
+        ["conformidade"] = ["lgpd", "privacidade", "prontuário aberto"],
+    };
+
+    /// <summary>Contém, sem diferença de maiúscula nem de acento ("usuario" acha "usuário").</summary>
+    public static bool ContemSemAcento(string texto, string busca)
+        => CultureInfo.GetCultureInfo("pt-BR").CompareInfo.IndexOf(texto, busca,
+            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
         var alvo = resultado?.Alvo as string ?? ResultadosPesquisa.FirstOrDefault()?.Alvo as string;
@@ -247,7 +283,11 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>"Trocar usuário" na web é SAIR: encerra a sessão do portal e volta ao login.</summary>
     public void TrocarUsuario() => _sair();
 
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes) => _notificacoes = notificacoes;
+    public void Ligar(Dialogos dialogos, Notificacoes notificacoes)
+    {
+        _notificacoes = notificacoes;
+        if (AvisoDeAbertura is { } aviso) notificacoes.Erro(aviso);
+    }
 
     public bool TemSino => false;
     public TextosDeSaida Saida { get; } = new("Sair", "Sair da gestão",

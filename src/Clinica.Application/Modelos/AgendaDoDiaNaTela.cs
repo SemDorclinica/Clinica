@@ -493,14 +493,7 @@ public static class AgendaDoDiaNaTela
     };
 
     /// <summary>As iniciais do avatar ("Ana Beatriz Souza" → "AS").</summary>
-    public static string Iniciais(string nome)
-    {
-        var partes = (nome ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(p => p.Length > 2 || p == p.ToUpperInvariant()).ToList();
-        if (partes.Count == 0) return "?";
-        var primeira = char.ToUpperInvariant(partes[0][0]);
-        return partes.Count == 1 ? primeira.ToString() : $"{primeira}{char.ToUpperInvariant(partes[^1][0])}";
-    }
+    public static string Iniciais(string nome) => Clinica.Application.Formatacao.IniciaisDoNome.De(nome);
 
     /// <summary>
     /// O combo de profissional: "Todos" + quem tem horário VIVO no dia, em ordem de nome. Ele

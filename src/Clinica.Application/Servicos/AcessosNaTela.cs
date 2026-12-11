@@ -49,6 +49,18 @@ public static class AcessosNaTela
 {
     private const string Travessao = "—";
 
+    /// <summary>
+    /// R5-A6 (homologação 11/12): o perfil que ATENDE no Consultório (médico, psicologia, enfermagem) sem
+    /// profissional vinculado era salvo calado, e a pessoa só descobria no primeiro login ("precisa estar
+    /// vinculado a um profissional ativo"). O aviso não impede salvar (o cadastro do profissional pode vir
+    /// depois), mas diz o que falta e onde se faz. Nulo quando não há o que avisar.
+    /// </summary>
+    public static string? AvisoDeVinculo(PerfilAcesso perfil, int? profissionalId)
+        => perfil is PerfilAcesso.Profissional or PerfilAcesso.Psicologia or PerfilAcesso.Enfermagem && profissionalId is not > 0
+            ? $"Sem profissional vinculado, este usuário entra mas não abre o Consultório (agenda, prontuário{(perfil == PerfilAcesso.Enfermagem ? ", infusão" : "")}). " +
+              "Cadastre a pessoa em Recepção › Profissionais e salas e escolha o nome dela aqui."
+            : null;
+
     /// <summary>Nunca a senha: só a regra de tamanho, para a dica do campo.</summary>
     public static string AjudaDaSenha(bool novo) => novo
         ? $"Mínimo de {HashSenha.TamanhoMinimoSenha} caracteres."
