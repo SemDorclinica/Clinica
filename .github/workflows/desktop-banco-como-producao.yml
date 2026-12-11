@@ -21,16 +21,17 @@ name: Desktop no banco como produção
 #   3. roda o Clinica.Verificacao.Desktop contra esse banco (CLINICA_VERIFICACAO_BANCO);
 #   4. lista os privilégios de `clinica` × portal e os riscos de 42501 (comparar-grants.sql).
 #
-# Arquivo PRÓPRIO, de propósito: o build-exe.yml (o check `build` do PR) não muda. Este roda só
-# quando o PR mexe em migration, na moldura/shell ou nas peças deste job (e no Run workflow).
-# Runner Windows é faturado 2×; os caminhos abaixo existem para não pagar isso em todo PR.
+# Arquivo PRÓPRIO, de propósito: o build-exe.yml (o check `build` do PR) não muda. Roda em todo
+# PR que mexe no código dos apps (src/**: migrations, shell, módulos, telas, serviços que eles
+# carregam), nas peças deste job e no atualizador do posto, e no Run workflow. Decisão do dono em
+# 11/12/2026: "aprovo o teste para que rode sozinho em cada mudança". PR só de docs não roda.
 
 on:
   pull_request:
     branches: [ main ]
     paths:
-      - 'src/**/Migrations/**'
-      - 'src/Clinica.Desktop.Shell/**'
+      - 'src/**'
+      - 'Clinica.sln'
       - '.github/workflows/desktop-banco-como-producao.yml'
       - 'tools/banco-como-producao/**'
       - 'deploy/tablet/atualizar-posto.py'
