@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Modelos;
 using Clinica.Application.Tablet;
 using Clinica.Domain.Entities;
 using Clinica.Ui.Blazor.Hospedagem;
@@ -41,7 +42,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// </param>
     /// <param name="telaInicial">
     /// A tela do endereço (<c>?tela=chave</c>): o F5 e o voltar do navegador reabrem a MESMA tela
-    /// (homologação dez/2026). Chave que a pessoa não alcança é ignorada — abre a primeira, como sempre.
+    /// (homologação dez/2026). Chave que a pessoa não alcança NÃO abre — abre a tela inicial, como sempre,
+    /// e a moldura DIZ por quê (<see cref="AvisoDeAbertura"/>).
     /// </param>
     public MolduraDaGestao(CatalogoDaGestao catalogo, SessaoUsuario sessao, Action sair, Action? abrirPosto = null,
         string? telaInicial = null)
@@ -62,13 +64,24 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(recusada)?.Rotulo, TituloTela);
     }
 
+    /// <summary>
+    /// O voltar/avançar do navegador levou a um endereço de tela que a pessoa não alcança: a tela à
+    /// vista FICA, e o aviso diz por quê (homologação R2, R1-D13/R2-D11 — antes o voltar ficava parado,
+    /// sem palavra). O mesmo aviso da abertura (<see cref="AvisoDeTelaRecusada"/>), pelas notificações.
+    /// </summary>
+    public void AvisarForaDoPerfil(string chave)
+        => _notificacoes?.Erro(AvisoDeTelaRecusada(_catalogo.ItemDe(chave)?.Rotulo, TituloTela, ficou: true));
+
     /// <summary>O aviso mostrado ao ligar a moldura (a tela do endereço não está liberada); nulo quando não há.</summary>
     public string? AvisoDeAbertura { get; private set; }
 
-    /// <summary>A frase do aviso: diz qual tela foi recusada e onde a pessoa está agora.</summary>
-    public static string AvisoDeTelaRecusada(string? pedida, string aberta)
+    /// <summary>
+    /// A frase do aviso: diz qual tela foi recusada e onde a pessoa está agora — "Abrimos" quando a moldura
+    /// acabou de abrir outra tela, "Você continua em" quando o voltar do navegador não saiu do lugar.
+    /// </summary>
+    public static string AvisoDeTelaRecusada(string? pedida, string aberta, bool ficou = false)
         => (pedida is { Length: > 0 } p ? $"A tela “{p}” não está liberada para o seu acesso." : "Esse endereço não está liberado para o seu acesso.")
-           + (aberta.Length > 0 ? $" Abrimos “{aberta}”." : "")
+           + (aberta.Length > 0 ? (ficou ? $" Você continua em “{aberta}”." : $" Abrimos “{aberta}”.") : "")
            + " Se precisar dela, fale com a direção da clínica.";
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
@@ -125,13 +138,16 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     public bool Conhece(string chave)
         => _catalogo.ItemDe(chave) is { } i && NoPerfil(i) && CatalogoDaGestao.Alcanca(i, _sessao) && (i.Tela is not null || AbasVisiveis(i).Any());
 
+    /// <summary>A tela pedida por um link ou atalho não é do perfil: o lugar dela diz isso (e o bloqueio fica).</summary>
+    public const string FraseNaoAlcanca = "Esta tela não é do seu perfil. Se você precisa dela, fale com a direção da clínica.";
+
     public void Abrir(string chave)
     {
         if (!Conhece(chave))
         {
             FalhaDaTela = string.IsNullOrEmpty(chave)
                 ? "Seu acesso não alcança nenhuma tela da gestão. Fale com a direção da clínica."
-                : "Esta tela não está disponível para o seu acesso.";
+                : FraseNaoAlcanca;
             Palco.Desativar();
             Mudou?.Invoke();
             return;
@@ -186,51 +202,42 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             var t = _texto.Trim();
             if (t.Length < 2) return [];
             // Homologação dez/2026: a aba se acha também pelo NOME da tela ("Auditoria do atendimento"
-            // é a aba "Atendimento" de Desempenho) e aparece pelo nome — "Atendimento" solto não diz
-            // qual tela é. Uma tela, um resultado: o mesmo item em duas áreas não se repete.
+            // é a aba "Atendimento" de Desempenho). Homologação R2 (R2-D1/D2/D3): sem acento ("convenio"),
+            // pelas palavras do balcão ("recibo", "caixa", "férias" — BuscaDeTelas) e o resultado aparece
+            // com o NOME DO MENU e o caminho ("Grade — em Agenda"): antes "Agenda — em Agenda" abria a
+            // Grade e a Visão geral aparecia como "Ocupação da agenda", nomes que o menu não mostra.
+            // Uma tela, um resultado: o mesmo item em duas áreas não se repete.
+            var termo = BuscaDeTelas.Normalizar(t);
             var resultados = new List<ResultadoDaPesquisa>();
             var vistas = new HashSet<string>();
-            bool Casa(string texto) => ContemSemAcento(texto, t);
-            // G3-D1 (11/12): "usuário", "senha" e "backup" não achavam nada — só o nome exato da tela.
-            bool CasaSinonimo(string chave) => SinonimosDaBusca.TryGetValue(chave, out var ps) && ps.Any(Casa);
+            var porNome = new List<ResultadoDaPesquisa>();
+            var porPalavra = new List<ResultadoDaPesquisa>();
+            bool Casa(string texto) => BuscaDeTelas.Contem(texto, termo);
             foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>())
             {
-                if ((Casa(i.Rotulo) || CasaSinonimo(i.Chave)) && vistas.Add(i.Chave))
-                    resultados.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
-                foreach (var a in AbasVisiveis(i))
+                var abas = AbasVisiveis(i).ToList();
+                if (Casa(i.Rotulo) && vistas.Add(i.Chave))
+                    porNome.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
+                else if (abas.Count == 0 && BuscaDeTelas.CasaPalavra(i.Chave, termo) && vistas.Add(i.Chave))
+                    porPalavra.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
+                foreach (var a in abas)
                 {
                     var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
-                    // Nome que é também uma PORTA da barra ("Meu dia" abre o posto) não vira resultado
-                    // pelo nome: a busca levaria a uma aba da gestão com o nome de outro lugar.
-                    if (Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase)))
-                        nome = a.Rotulo;
-                    if ((Casa(a.Rotulo) || Casa(nome) || CasaSinonimo(a.Chave)) && vistas.Add(a.Chave))
-                        resultados.Add(new ResultadoDaPesquisa(nome, i.Rotulo, a.Chave));
+                    // Nome que é também uma PORTA da barra ("Meu dia" abre o posto) não casa pelo nome:
+                    // a busca levaria a uma aba da gestão com o nome de outro lugar.
+                    var nomeVale = !Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase));
+                    if ((Casa(a.Rotulo) || (nomeVale && Casa(nome))) && vistas.Add(a.Chave))
+                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                    else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
+                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
                 }
             }
+            // Quem casou pelo NOME vem antes de quem casou por uma palavra do balcão.
+            resultados.AddRange(porNome);
+            resultados.AddRange(porPalavra);
             return resultados.Take(12).ToList();
         }
     }
-    /// <summary>
-    /// As palavras que a pessoa usa para uma tela sem saber o nome dela (G3-D1). Só telas da gestão; a
-    /// busca continua mostrando só o que o acesso alcança (a lista não abre porta nenhuma).
-    /// </summary>
-    public static readonly IReadOnlyDictionary<string, string[]> SinonimosDaBusca = new Dictionary<string, string[]>
-    {
-        ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],
-        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social"],
-        ["importar-pacientes"] = ["planilha", "csv", "importação"],
-        ["auditoria"] = ["histórico", "log", "quem fez", "trilha"],
-        ["metas"] = ["objetivo", "meta"],
-        ["caixa"] = ["lançamento", "dinheiro", "pagamento"],
-        ["conformidade"] = ["lgpd", "privacidade", "prontuário aberto"],
-    };
-
-    /// <summary>Contém, sem diferença de maiúscula nem de acento ("usuario" acha "usuário").</summary>
-    public static bool ContemSemAcento(string texto, string busca)
-        => CultureInfo.GetCultureInfo("pt-BR").CompareInfo.IndexOf(texto, busca,
-            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
-
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
         var alvo = resultado?.Alvo as string ?? ResultadosPesquisa.FirstOrDefault()?.Alvo as string;

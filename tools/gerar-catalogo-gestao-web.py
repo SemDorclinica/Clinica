@@ -109,6 +109,8 @@ def item(corpo, consts):
         'oculto': bool(re.search(r'\bOculto\s*=\s*true', corpo)),
         'requer': permissoes(corpo, r'\bRequer'), 'requerAlgum': permissoes(corpo, r'\bRequerAlgum'),
         'perfilExclusivo': perfil.group(1) if perfil else None, 'abas': abas,
+        # Só para ordenar a barra (não vai ao JSON): o item "Inicial" do módulo abre a área, como no shell.
+        '_inicial': bool(re.search(r'\bInicial\s*=\s*true', corpo)),
     }
 
 
@@ -190,8 +192,13 @@ def gerar():
     abas_de_visiveis = {a['chave'] for i in visiveis for a in i['abas'] if len(i['abas']) > 1}
     barra = []
     for area in AREAS:
-        lista = [i['chave'] for i in visiveis if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
+        # O item "Inicial" (o Início da Recepção, o Painel da direção) vem PRIMEIRO na área, como no shell
+        # (ShellViewModel ordena pelo Inicial): antes, "Pagamentos" aparecia acima de "Início" (R1-D8).
+        lista = [i['chave'] for i in sorted(visiveis, key=lambda i: not i.get('_inicial'))
+                 if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
         barra.append({'rotulo': area, 'direto': None, 'itens': lista})
+    for i in itens.values():
+        i.pop('_inicial', None)
     return [{
         'app': 'gestao', 'nome': 'Gestão', 'perfil': 'Gerente', 'barra': barra,
         'itens': sorted(itens.values(), key=lambda i: i['chave']),

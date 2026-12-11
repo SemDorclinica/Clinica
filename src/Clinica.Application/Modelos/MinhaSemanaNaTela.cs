@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Modelos;
 
@@ -10,12 +11,42 @@ public sealed record CabecalhoDiaDaSemana(string Titulo, string Subtitulo, bool 
 /// A GRADE em si continua sendo <see cref="GradeSemana"/> (já pura); aqui moram os cabeçalhos
 /// dos sete dias, o período, o resumo da semana e os itens do filtro.
 /// </summary>
+/// <summary>O que o clique num cartão da semana faz (R9-D3).</summary>
+public enum AcaoDoCartaoDaSemana { Nenhuma, AbrirPaciente, AbrirHorario }
+
 public static class MinhaSemanaNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     public const string FraseSemPermissao =
         "Abrir o paciente mostra o prontuário, e o seu acesso não tem essa permissão. A direção libera em Acessos.";
+
+    public const string TituloDaEquipe = "Semana da equipe";
+    public const string SobretituloDaEquipe = "Recepção · Agenda";
+
+    /// <summary>
+    /// A tela é a SEMANA DA EQUIPE, e não "a minha" (R1-D24/R9-D1, homologação R2): quem abre
+    /// não atende (recepção, gerência sem vínculo) — a lista da clínica inteira é o que essa
+    /// pessoa veio ver, e não um cadastro a corrigir. Por isso o aviso "Seu acesso não está
+    /// vinculado a um profissional" não aparece para ela; continua aparecendo para quem
+    /// ESCREVE prontuário sem vínculo (esse sim é cadastro faltando).
+    /// </summary>
+    public static bool DaEquipe(PerfilAcesso perfil, Permissao efetivas, int? profissionalId)
+        => profissionalId is null
+        && perfil is not (PerfilAcesso.Profissional or PerfilAcesso.Enfermagem)
+        && (efetivas & Permissao.EditarProntuario) == 0;
+
+    public static bool DaEquipe(SessaoUsuario s) => DaEquipe(s.Perfil, s.Efetivas, s.ProfissionalId);
+
+    /// <summary>
+    /// O que o clique no cartão faz (R9-D3): com prontuário, abre o paciente; sem ele e com a
+    /// agenda, abre o HORÁRIO (o mesmo formulário da Grade); sem nenhum dos dois, o cartão não
+    /// tem cara de botão.
+    /// </summary>
+    public static AcaoDoCartaoDaSemana AcaoDoCartao(Permissao efetivas)
+        => (efetivas & Permissao.VerProntuario) != 0 ? AcaoDoCartaoDaSemana.AbrirPaciente
+         : (efetivas & (Permissao.VerAgenda | Permissao.EditarAgenda)) != 0 ? AcaoDoCartaoDaSemana.AbrirHorario
+         : AcaoDoCartaoDaSemana.Nenhuma;
 
     public static string NomeDoDia(DayOfWeek dia) => dia switch
     {

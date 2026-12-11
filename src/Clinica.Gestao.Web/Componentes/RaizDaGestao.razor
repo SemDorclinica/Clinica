@@ -10,6 +10,7 @@
 @inject TimeProvider Relogio
 @inject OpcoesDaGestaoWeb Opcoes
 @inject IJSRuntime JS
+@inject Notificacoes Notificacoes
 @*
   A raiz da gestão no navegador (nov/2026). Confere a sessão do portal pelo id, faz a fotografia
   do usuário DESTA conexão e monta a MESMA moldura dos apps (MolduraDoApp) com o catálogo da
@@ -95,18 +96,40 @@ else
     {
         if (_moldura is null || NavegacaoDaGestao.ChaveValida(chave) is not { } c || c == _moldura.ChaveAtual) return;
         _noHistorico = c;
+        // Endereço de uma tela que a pessoa não alcança: a tela à vista fica, e o aviso diz por quê
+        // (homologação R2, R1-D13) — antes o voltar ficava parado, sem palavra.
         if (_moldura.Conhece(c)) _moldura.Abrir(c);
+        else _moldura.AvisarForaDoPerfil(c);
     });
 
     private bool _saiuNestaAba;
 
+    /// <summary>Frase do Sair que não conseguiu encerrar a sessão (homologação R2, R5-D3).</summary>
+    public const string FraseSairFalhou =
+        "Não foi possível sair agora: a conexão com o servidor falhou e a sua sessão continua aberta. Confira a internet e clique em Sair de novo.";
+
+    /// <summary>
+    /// Sair: revoga a sessão do portal e leva a aba ao login. Se a revogação FALHA (conexão com o banco
+    /// caída), a sessão continua valendo — encerrar só esta aba faria o portal reabrir a gestão com o
+    /// mesmo acesso. Então a tela DIZ que não saiu, em vez de fechar calada (homologação R2, R5-D3).
+    /// </summary>
     private async Task SairAsync()
     {
         _saiuNestaAba = true;
-        if (Conexao.SessaoId is { } id)
+        try
         {
-            using var escopo = Escopos.CreateScope();
-            await escopo.ServiceProvider.GetRequiredService<SessaoDoPortalNaGestao>().RevogarAsync(id, default);
+            if (Conexao.SessaoId is { } id)
+            {
+                using var escopo = Escopos.CreateScope();
+                await escopo.ServiceProvider.GetRequiredService<SessaoDoPortalNaGestao>().RevogarAsync(id, default);
+            }
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Gestão web — Sair não conseguiu encerrar a sessão", ex);
+            _saiuNestaAba = false;
+            await InvokeAsync(() => Notificacoes.Erro(FraseSairFalhou));
+            return;
         }
         Conexao.Encerrar();
     }
