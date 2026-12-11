@@ -292,7 +292,8 @@ app.MapGet("/api/sessao",async(HttpContext ctx,IAntiforgery csrf,PortalTabletSer
 string Origem(HttpContext ctx)=>OrigemRateLimitTablet.Obter(ctx,socketPrivado) ?? "origem-ausente";
 async Task<IResult> AbrirSessao(HttpContext ctx,UsuarioSistema u,string dispositivo,PortalTabletService svc,bool convidar=false)
 {
-    var entrada=await svc.EntrarAsync(u,dispositivo,ctx.Request.Cookies[cookieSessao],ctx.RequestAborted);
+    // Na demo todo navegador é o mesmo "tablet-ficticio" (DispositivoRegistrado): lá ninguém derruba ninguém.
+    var entrada=await svc.EntrarAsync(u,dispositivo,ctx.Request.Cookies[cookieSessao],ctx.RequestAborted,aparelhoCompartilhado:demo);
     ctx.Response.Cookies.Append(cookieSessao,entrada.Token,Cookie(2));
     ctx.Response.Cookies.Delete(cookieEntrada,Cookie(0));
     return Results.Ok(new {modo="equipe",destinos=svc.Destinos(u),convidarSegundoFator=convidar});
