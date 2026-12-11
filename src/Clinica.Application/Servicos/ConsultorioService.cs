@@ -124,6 +124,10 @@ public sealed class ConsultorioService
     public async Task<SemanaDoProfissional> DaSemanaAsync(
         DateOnly referencia, int? profissionalId, CancellationToken ct = default)
     {
+        // R9-A1 (homologação 11/12/2026): 31/12/9999 estourava o AddDays do fim da semana e a
+        // tela recebia "Value to add was out of range". Fora de 2000…hoje+5 anos a recusa é a
+        // frase de toda data digitada; a tela já traz o dia para dentro antes de chegar aqui.
+        DatasDigitadas.Exigir(referencia, "a data da semana", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
         var inicio = InicioDaSemana(referencia);
         var fim = inicio.AddDays(6);
 

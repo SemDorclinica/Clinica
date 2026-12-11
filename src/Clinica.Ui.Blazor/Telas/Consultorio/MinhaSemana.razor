@@ -29,15 +29,19 @@
     }
 
     <section class="cartao con-navegador" aria-label="Semana da agenda">
-        <button type="button" class="botao icone" @onclick="() => IrParaAsync(_referencia.AddDays(-7))" title="Semana anterior" aria-label="Semana anterior"><Icone Nome="esquerda" /></button>
+        <button type="button" class="botao icone" @onclick="() => AndarAsync(-1)" disabled="@(Anterior is null)" title="Semana anterior" aria-label="Semana anterior"><Icone Nome="esquerda" /></button>
         <div class="con-dia-titulo">
             <strong>@(_periodo.Length > 0 ? _periodo : "Semana")</strong>
-            <input class="campo con-data" type="date" aria-label="Escolher um dia da semana"
-                   value="@_referencia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
+            @* min/max guiam o calendário; o que se DIGITA além deles é trazido para a ponta (R9-A1).
+               O @key troca o campo quando a data foi trazida, senão ele continuaria mostrando 9999. *@
+            <input @key="_versaoDoCampo" class="campo con-data" type="date" aria-label="Escolher um dia da semana"
+                   min="@Iso(MinhaSemanaNaTela.PrimeiroDia)" max="@Iso(MinhaSemanaNaTela.UltimoDia(Hoje))"
+                   value="@Iso(_referencia)" @onchange="EscolherDiaAsync" />
         </div>
-        <button type="button" class="botao icone" @onclick="() => IrParaAsync(_referencia.AddDays(7))" title="Próxima semana" aria-label="Próxima semana"><Icone Nome="direita" /></button>
+        <button type="button" class="botao icone" @onclick="() => AndarAsync(1)" disabled="@(Proxima is null)" title="Próxima semana" aria-label="Próxima semana"><Icone Nome="direita" /></button>
         <button type="button" class="botao fantasma mini" @onclick="() => IrParaAsync(Hoje)">Esta semana</button>
     </section>
+    <Aviso Texto="@_avisoDaData" Tom="atencao" />
 
     <FiltroDaAgendaDoPosto Filtro="_filtro" Recorte="_recorte" FiltroChanged="MudarFiltro" />
 
@@ -124,11 +128,16 @@
 
     private bool _carregando;
     private bool _carregou;
+    private string? _avisoDaData;
+    private int _versaoDoCampo;
     private bool _naoVerificado;
     private string? _erro;
     private int _geracao;
 
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? Anterior => MinhaSemanaNaTela.Andar(_referencia, -1, Hoje);
+    private DateOnly? Proxima => MinhaSemanaNaTela.Andar(_referencia, 1, Hoje);
+    private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
@@ -195,6 +204,8 @@
             if (geracao != _geracao) return;
             Clinica.Application.Diagnostico.Registrar("Consultório — a semana não pôde ser carregada", ex);
             if (silencioso) return;
+            // O título não fica afirmando a semana anterior em cima do cartão de falha (R9-A1).
+            _periodo = string.Empty;
             _naoVerificado = true;
             _erro = ex.Message;
         }
@@ -208,13 +219,25 @@
 
     private void MudarFiltro(FiltroAgendaDoPosto f) { _filtro = f; _recorte = FiltroDaAgendaNaTela.Recortar(_itens, _filtro); }
 
-    private Task IrParaAsync(DateOnly referencia)
+    /// <summary>
+    /// Toda troca de semana passa por aqui, e o dia é trazido para 01/01/2000…hoje+5 anos
+    /// antes de ir ao serviço (R9-A1): 31/12/9999 virava "Value to add was out of range".
+    /// O aviso diz o que aconteceu e some na próxima troca que não precisou de ajuste.
+    /// </summary>
+    private Task IrParaAsync(DateOnly escolhido)
     {
-        _referencia = referencia;
+        var limite = MinhaSemanaNaTela.Limitar(escolhido, Hoje);
+        _avisoDaData = limite.Aviso;
+        if (limite.Aviso is not null) _versaoDoCampo++;
+        _referencia = limite.Dia;
         _carregou = false;
         return CarregarAsync();
     }
 
+    private Task AndarAsync(int semanas)
+        => MinhaSemanaNaTela.Andar(_referencia, semanas, Hoje) is { } destino ? IrParaAsync(destino) : Task.CompletedTask;
+
+    /// <summary>Campo apagado ou incompleto chega vazio: fica a semana que está na tela.</summary>
     private Task EscolherDiaAsync(ChangeEventArgs e)
         => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
             ? IrParaAsync(d)
