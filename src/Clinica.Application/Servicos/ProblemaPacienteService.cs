@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 using System.Text;
 
@@ -129,6 +130,12 @@ public sealed class ProblemaPacienteService
         if (dados.Inicio is { } comeco)
             Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(comeco, "o início",
                 DateOnly.FromDateTime(DateTime.Today), paciente.DataNascimento);
+
+        // Só o CID que muda é conferido: a linha antiga com texto livre continua editável.
+        var cidAnterior = dados.Id == 0 ? null : (await _repo.ObterProblemaAsync(dados.Id, ct))?.Cid;
+        if (!string.Equals(Limpar(dados.Cid)?.ToUpperInvariant(), cidAnterior, StringComparison.Ordinal)
+            && !CatalogoCid.FormatoValido(dados.Cid))
+            throw new InvalidOperationException(CatalogoCid.FraseFormatoInvalido);
 
         if (dados.Id == 0 && dados.Natureza == NaturezaProblema.Alergia)
         {

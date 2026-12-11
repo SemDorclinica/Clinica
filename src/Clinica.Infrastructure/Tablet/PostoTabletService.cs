@@ -61,7 +61,11 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
     {
         await Autorizar(s,ct);var q=busca?.Trim();
         if(q?.Length is not (>=3 and <=80)) return Array.Empty<object>();
-        return await db.Pacientes.AsNoTracking().Where(p=>p.Nome.ToLower().Contains(q.ToLower()) || p.Documento==q)
+        // Termo com letra: nome sem acento ("Joao" acha "João"). Sem letra: CPF com ou sem pontuação.
+        var consulta=db.Pacientes.AsNoTracking();
+        if(q.Any(char.IsLetter)) consulta=consulta.Where(ClinicaRepositorio.NomeSemAcentoContem(TextoDeBusca.SemAcento(q.ToLowerInvariant())));
+        else { var digitos=Cpf.Normalizar(q); consulta=consulta.Where(p=>p.Documento==q || (digitos.Length>0 && p.Documento==digitos)); }
+        return await consulta
             .OrderBy(p=>p.Nome).Take(30).Select(p=>new {p.Id,p.Nome,Nascimento=p.DataNascimento}).ToListAsync(ct);
     }
     public async Task<object> FichaAsync(SessaoTablet s,int id,int pagina,CancellationToken ct)
@@ -91,6 +95,9 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
                 x.DiluicaoUnica,x.DiluenteGlobal,x.VolumeTotal,Itens=x.Itens.OrderBy(i=>i.Ordem).Select(i=>new {i.GrupoInfusao,i.Descricao,i.DescricaoFormatada,i.Dose,Via=i.Via.ToString(),i.Diluente,i.Volume,i.TempoInfusao,i.HoraPrevista,i.SeNecessario,i.Observacoes,i.ObservacoesFormatadas,i.SuspensoEm,i.MotivoSuspensao})}).ToListAsync(ct);
         var medidas=await db.MedidasClinicas.AsNoTracking().Where(m=>m.PacienteId==id&&m.CanceladaEm==null).OrderByDescending(m=>m.Data).ThenByDescending(m=>m.Id).Skip(skip).Take(26)
             .Select(m=>new {m.Id,m.Data,m.TipoNome,m.Valor,m.ValorSecundario,m.Unidade,m.Observacoes,Versao=VersaoMedida(m)}).ToListAsync(ct);
+        // R1-D4 (dez/2026): a janela promete "preservado no histórico", então a ficha mostra as canceladas, à parte.
+        var medidasCanceladas=await db.MedidasClinicas.AsNoTracking().Where(m=>m.PacienteId==id&&m.CanceladaEm!=null).OrderByDescending(m=>m.CanceladaEm).Skip(skip).Take(25)
+            .Select(m=>new {m.Id,m.Data,m.TipoNome,m.Valor,m.ValorSecundario,m.Unidade,m.CanceladaEm,m.MotivoCancelamento}).ToListAsync(ct);
         var anexos=await db.AnexosPaciente.AsNoTracking().Where(a=>a.PacienteId==id&&a.CanceladoEm==null).OrderByDescending(a=>a.Id).Skip(skip).Take(26)
             .Select(a=>new {a.Id,a.Data,a.Titulo,a.NomeArquivo,a.TipoConteudo,a.Tamanho,a.Observacoes,Disponivel=a.Arquivo!=null}).ToListAsync(ct);
         var problemas=await db.ProblemasPaciente.AsNoTracking().Where(x=>x.PacienteId==id).OrderByDescending(x=>x.Id).Take(100)
@@ -98,7 +105,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
         var enfermagem=await db.EvolucoesEnfermagem.AsNoTracking().Include(e=>e.Diagnosticos).Include(e=>e.Cuidados).ThenInclude(c=>c.Checagens).AsSplitQuery().Where(e=>e.PacienteId==id).OrderByDescending(e=>e.Id).Skip(skip).Take(26).ToListAsync(ct);
         var anamnese=await db.Anamneses.AsNoTracking().Where(a=>a.PacienteId==id).SingleOrDefaultAsync(ct);
         var exames=await db.ResultadosExame.AsNoTracking().Where(x=>x.PacienteId==id&&x.CanceladoEm==null).OrderByDescending(x=>x.Data).ThenByDescending(x=>x.Id).Skip(skip).Take(26)
-            .Select(x=>new {x.Id,x.Data,x.Nome,x.Valor,x.Unidade,x.Referencia,x.Laboratorio,x.Observacoes,x.ArquivoNome,x.ArquivoTipoConteudo}).ToListAsync(ct);
+            .Select(x=>new {x.Id,x.Data,x.Nome,x.Valor,x.Unidade,x.Referencia,x.Laboratorio,x.Observacoes,x.ArquivoNome,x.ArquivoTipoConteudo,Versao=VersaoExame(x.Id,x.Data,x.Nome,x.Valor)}).ToListAsync(ct);
         var avaliacoes=await db.AvaliacoesClinicas.AsNoTracking().Where(x=>x.PacienteId==id&&x.CanceladaEm==null).OrderByDescending(x=>x.Data).ThenByDescending(x=>x.Id).Skip(skip).Take(26)
             .Select(x=>new {x.Id,x.Data,x.InstrumentoNome,x.Pontuacao,x.PontuacaoMaxima,x.Unidade,x.AlertaItem,x.Observacoes,Respostas=x.Respostas.OrderBy(r=>r.Ordem).Select(r=>new {r.Enunciado,r.OpcaoRotulo,r.Valor})}).ToListAsync(ct);
         var evolucaoIds=evolucoes.Take(25).Select(e=>e.Id).ToArray();
@@ -116,7 +123,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             MaisPorAba=new {Sessoes=sessoes.Count>25,Historico=evolucoes.Count>25,
                 Exames=exames.Count>25||avaliacoes.Count>25,Documentos=documentos.Count>25||documentosCancelados.Count>25||infusoes.Count>25,
                 Enfermagem=enfermagem.Count>25,Anexos=anexos.Count>25},
-            Anamnese=DadosAnamnese(anamnese),VersaoAnamnese=Hash(DadosAnamnese(anamnese)),PodeEditarFicha=u.Pode(Permissao.EditarProntuario),PodeAnexar=PodeAnexar(u),PodeRegistrarEnfermagem=u.Pode(Permissao.RegistrarEvolucaoEnfermagem),TiposMedida=MedidaClinicaService.Registraveis.Select(t=>new {t.Codigo,t.Nome,t.Unidade,t.Minimo,t.Maximo,t.RotuloSegundoValor}),Exames=exames.Take(25),Avaliacoes=avaliacoes.Take(25),Campos=campos,Sessoes=sessoes.Take(25),Evolucoes=evolucoes.Take(25),Correcoes=correcoes,Documentos=documentos.Take(25),DocumentosCancelados=documentosCancelados.Take(25),Infusoes=infusoes.Take(25),Medidas=medidas.Take(25),Anexos=anexos.Take(25),Problemas=problemas.Select(x=>new {x.Id,Tipo=x.Natureza.ToString(),x.Descricao,Situacao=x.Situacao.ToString(),x.Cid,x.Observacoes,x.Inicio,x.Fim,Versao=Hash(DadosProblema(x))}),
+            Anamnese=DadosAnamnese(anamnese),VersaoAnamnese=Hash(DadosAnamnese(anamnese)),PodeEditarFicha=u.Pode(Permissao.EditarProntuario),PodeAnexar=PodeAnexar(u),PodeRegistrarEnfermagem=u.Pode(Permissao.RegistrarEvolucaoEnfermagem),TiposMedida=MedidaClinicaService.Registraveis.Select(t=>new {t.Codigo,t.Nome,t.Unidade,t.Minimo,t.Maximo,t.RotuloSegundoValor}),Exames=exames.Take(25),Avaliacoes=avaliacoes.Take(25),Campos=campos,Sessoes=sessoes.Take(25),Evolucoes=evolucoes.Take(25),Correcoes=correcoes,Documentos=documentos.Take(25),DocumentosCancelados=documentosCancelados.Take(25),Infusoes=infusoes.Take(25),Medidas=medidas.Take(25),MedidasCanceladas=medidasCanceladas,Anexos=anexos.Take(25),Problemas=problemas.Select(x=>new {x.Id,Tipo=x.Natureza.ToString(),x.Descricao,Situacao=x.Situacao.ToString(),x.Cid,x.Observacoes,x.Inicio,x.Fim,Versao=Hash(DadosProblema(x))}),
             Enfermagem=enfermagem.Take(25).Select(e=>new {e.Id,e.AgendamentoId,e.FaseAtendimento,PodeVincular=e.AutorUsuarioId==u.Id||u.Perfil==PerfilAcesso.Gerente,e.RegistradoEm,e.Data,e.Texto,e.AutorNome,e.AutorConselho,e.Hora,e.Historico,e.ExameFisico,e.Avaliacao,e.Intercorrencia,e.PressaoSistolica,e.PressaoDiastolica,e.FrequenciaCardiaca,e.FrequenciaRespiratoria,e.Temperatura,e.SaturacaoOxigenio,e.Dor,e.RetificaEvolucaoId,e.MotivoRetificacao,e.CanceladaEm,e.MotivoCancelamento,e.AcessoLocal,e.AcessoCalibre,e.AcessoPuncionadoEm,Diagnosticos=e.Diagnosticos.OrderBy(d=>d.Ordem).Select(d=>new {d.Codigo,d.Titulo,d.RelacionadoA,d.EvidenciadoPor,d.ResultadoEsperado}),Cuidados=e.Cuidados.OrderBy(c=>c.Ordem).Select(c=>new {c.Codigo,c.Descricao,c.Frequencia,c.SeNecessario,Checagens=c.Checagens.OrderBy(x=>x.Id).Select(x=>new {x.Id,x.Data,x.HoraRealizacao,Situacao=x.Situacao.ToString(),x.Justificativa,x.Observacao,x.ExecutanteNome,x.ExecutanteConselho,x.RetificaChecagemId,x.MotivoRetificacao})})})};
     }
 
@@ -195,6 +202,12 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             &&(p.ExigeAssinaturaEletronicaDaExecucao||p.OrigemEnfermagem&&p.AssinadaEm == null && p.LiberadaSemAssinaturaEm == null)
             &&p.Assinaturas.Any(a=>a.Papel==PapelAssinatura.Executante&&a.ArquivoId==null),ct);
         var rascunhosMedicos=await pendencias.CountAsync(p=>p.Situacao==SituacaoPrescricao.Rascunho,ct);
+        // R5-D11: o registro externo que leva o nome da médica só entra na fila dela depois da
+        // assinatura da enfermagem; até lá a tela diz quantos estão a caminho, em vez de "nada".
+        var externasAguardandoEnfermagem=podePrescrever&&u.ProfissionalId!=null?await db.PrescricoesInternas.AsNoTracking()
+            .CountAsync(p=>p.CanceladaEm==null&&p.ProfissionalId==u.ProfissionalId&&p.OrigemEnfermagem&&p.DevolvidaEm==null
+                &&p.AssinadaEm==null&&p.LiberadaSemAssinaturaEm==null&&p.Situacao==SituacaoPrescricao.Encerrada&&!p.ModoSemAssinatura
+                &&!p.Assinaturas.Any(a=>a.Papel==PapelAssinatura.Executante&&a.ArquivoId!=null),ct):0;
         // Filtrar antes de paginar: os indicadores acima continuam globais, enquanto
         // cada etapa tem suas próprias páginas e nunca fica escondida por outras ações.
         var filtradas=etapa switch
@@ -216,7 +229,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
         return new {Pagina=pagina,Etapa=etapa,Mais=folhas.Count>50,Total=total,
             Resumo=new {ExecucaoEnfermagem=execucaoEnfermagem,AssinaturaEnfermagem=assinaturaEnfermagem,
                 AssinaturaMedica=assinaturaMedica,DevolvidasEnfermagem=devolvidasEnfermagem,
-                RegistroPendente=registroPendente,RascunhosMedicos=rascunhosMedicos},
+                RegistroPendente=registroPendente,RascunhosMedicos=rascunhosMedicos,ExternasAguardandoEnfermagem=externasAguardandoEnfermagem},
             Itens=folhas.Take(50).Select(p=>new {p.Id,p.Numero,p.ModoSemAssinatura,p.LiberadaSemAssinaturaEm,p.DiluicaoUnica,p.DiluenteGlobal,p.VolumeTotal,p.Data,p.Hora,p.PacienteId,Paciente=p.Paciente!.Nome,Nascimento=p.Paciente.DataNascimento,
                 Situacao=p.DevolvidaEm!=null?"Devolvida":p.OrigemEnfermagem&&p.AssinadaEm == null && p.LiberadaSemAssinaturaEm == null&&p.Situacao==SituacaoPrescricao.Encerrada
                     ?p.ModoSemAssinatura||p.Assinaturas.Any(a=>a.Papel==PapelAssinatura.Executante&&a.ArquivoId!=null)?"AguardaMedico":"AguardaEnfermagem"

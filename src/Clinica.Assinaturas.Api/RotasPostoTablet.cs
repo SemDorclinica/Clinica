@@ -44,6 +44,8 @@ internal static class RotasPostoTablet
             =>Results.Ok(await svc.SalvarModeloEvolucaoAsync(await sessao(c,portal),p,c.RequestAborted)));
         g.MapPost("/modelos-documento",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,NovoModeloDocumentoTablet p)
             =>Results.Ok(await svc.SalvarModeloDocumentoGlobalAsync(await sessao(c,portal),p,c.RequestAborted)));
+        g.MapPost("/modelos-documento/{id:int}/arquivar",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,ArquivarModeloDocumentoTablet p)
+            =>Results.Ok(await svc.ArquivarModeloDocumentoAsync(await sessao(c,portal),id,p,c.RequestAborted)));
         g.MapPost("/pacientes/{id:int}/enfermagem/{evolucao:int}/vincular",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,int evolucao,VinculoEnfermagemTablet p)
             =>Results.Ok(await svc.VincularEnfermagemAsync(await sessao(c,portal),id,evolucao,p,c.RequestAborted)));
         g.MapPost("/pacientes/{id:int}/modelos-documento",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,NovoModeloDocumentoTablet p)
@@ -58,6 +60,8 @@ internal static class RotasPostoTablet
             =>Results.Ok(await svc.VersoesAnamneseAsync(await sessao(c,portal),id,c.RequestAborted)));
         g.MapPost("/pacientes/{id:int}/medidas",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,MedidaTablet p)
             =>Results.Ok(await svc.RegistrarMedidaAsync(await sessao(c,portal),id,p,c.RequestAborted)));
+        g.MapPost("/pacientes/{id:int}/exames/{exame:int}/cancelar",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,int exame,CancelarRegistroTablet p)
+            =>Results.Ok(await svc.CancelarExameAsync(await sessao(c,portal),id,exame,p,c.RequestAborted)));
         g.MapPost("/pacientes/{id:int}/medidas/{medida:int}/cancelar",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,int medida,CancelarRegistroTablet p)
             =>Results.Ok(await svc.CancelarMedidaAsync(await sessao(c,portal),id,medida,p,c.RequestAborted)));
         g.MapPost("/pacientes/{id:int}/problemas",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,ProblemaTablet p)

@@ -59,9 +59,10 @@ public static class MinhaSemanaNaTela
         _ => "Domingo"
     };
 
-    /// <summary>"13/10 a 19/10/2026".</summary>
+    /// <summary>"13/10 a 19/10/2026"; a semana que atravessa o ano leva o ano nas duas pontas
+    /// ("29/12/2025 a 04/01/2026") — sem ele, o início parecia ser do ano do fim.</summary>
     public static string Periodo(SemanaDoProfissional semana)
-        => $"{semana.Inicio.ToString("dd/MM", PtBr)} a {semana.Fim.ToString("dd/MM/yyyy", PtBr)}";
+        => $"{semana.Inicio.ToString(semana.Inicio.Year == semana.Fim.Year ? "dd/MM" : "dd/MM/yyyy", PtBr)} a {semana.Fim.ToString("dd/MM/yyyy", PtBr)}";
 
     /// <summary>Os sete cabeçalhos — o dia vazio continua tendo coluna (com "—").</summary>
     public static IReadOnlyList<CabecalhoDiaDaSemana> Cabecalhos(SemanaDoProfissional semana, DateOnly hoje)
@@ -132,7 +133,11 @@ public static class MinhaSemanaNaTela
         var ultimo = UltimoDia(hoje);
         var dentro = escolhido < PrimeiroDia ? PrimeiroDia : escolhido > ultimo ? ultimo : escolhido;
         if (dentro == escolhido) return new(escolhido, null);
-        var motivo = Domain.Regras.DatasDigitadas.Conferir(escolhido, "a data escolhida", hoje, aceitaFuturo: true)
+        // 01/01/0001 é o "vazio" do DateOnly: o Conferir diria "Informe a data escolhida", e a
+        // pessoa informou — só com o ano errado.
+        var motivo = (escolhido == default
+                         ? $"A data escolhida ({escolhido:dd/MM/yyyy}) está com o ano errado: confira o ano digitado."
+                         : Domain.Regras.DatasDigitadas.Conferir(escolhido, "a data escolhida", hoje, aceitaFuturo: true))
                      ?? $"A data escolhida ({escolhido:dd/MM/yyyy}) está fora da agenda.";
         return new(dentro, $"{motivo} A agenda vai de {PrimeiroDia:dd/MM/yyyy} a {ultimo:dd/MM/yyyy}; mostrando a semana de {dentro:dd/MM/yyyy}.");
     }

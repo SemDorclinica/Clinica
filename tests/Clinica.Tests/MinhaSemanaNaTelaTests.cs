@@ -39,6 +39,15 @@ public class MinhaSemanaNaTelaTests
         => Assert.Equal("12/10 a 18/10/2026", MinhaSemanaNaTela.Periodo(Semana()));
 
     [Fact]
+    public void A_semana_que_atravessa_o_ano_leva_o_ano_nas_duas_pontas()
+    {
+        var segunda = new DateOnly(2026, 12, 28);
+        var semana = new SemanaDoProfissional(segunda, 1, "Dra. Helena", Enumerable.Range(0, 7)
+            .Select(i => new DiaDoProfissional(segunda.AddDays(i), 1, "Dra. Helena", [])).ToList());
+        Assert.Equal("28/12/2026 a 03/01/2027", MinhaSemanaNaTela.Periodo(semana));
+    }
+
+    [Fact]
     public void O_resumo_conta_pessoas_e_o_dia_mais_cheio()
     {
         var semana = Semana(S(1, Segunda, 8, 1), S(2, Segunda.AddDays(1), 8, 1), S(3, Segunda.AddDays(1), 9, 2));
@@ -58,7 +67,7 @@ public class MinhaSemanaNaTelaTests
 
     [Theory]
     [InlineData(9999, 12, 31, 2031, 12, 11, "a mais de 5 anos daqui")]
-    [InlineData(1, 1, 1, 2000, 1, 1, "Informe a data escolhida")]
+    [InlineData(1, 1, 1, 2000, 1, 1, "(01/01/0001) está com o ano errado")]
     [InlineData(1900, 6, 15, 2000, 1, 1, "ano errado")]
     [InlineData(1999, 12, 31, 2000, 1, 1, "ano errado")]
     public void Data_extrema_e_trazida_para_a_ponta_com_frase(int a, int m, int d, int ea, int em, int ed, string trecho)

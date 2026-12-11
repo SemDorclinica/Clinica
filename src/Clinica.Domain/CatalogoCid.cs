@@ -149,6 +149,25 @@ public static class CatalogoCid
     }
 
     /// <summary>
+    /// FORMATO da CID-10, não o catálogo (homologação dez/2026, Clínico R1-A9: "ZZZ.99" foi
+    /// gravado e iria para a guia). A lista acima continua atalho: qualquer código da CID-10
+    /// passa, desde que TENHA A FORMA de um — uma letra, dois números e, se houver, um dígito
+    /// de subcategoria ("M54", "M54.5", "M545"). Mais de um código, separado por vírgula,
+    /// ponto e vírgula ou barra, vale se cada um valer. Vazio é válido: o CID é opcional.
+    /// </summary>
+    public static bool FormatoValido(string? codigos)
+    {
+        if (string.IsNullOrWhiteSpace(codigos)) return true;
+        var partes = codigos.Split([',', ';', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return partes.Length > 0 && partes.All(c => System.Text.RegularExpressions.Regex.IsMatch(
+            c.ToUpperInvariant(), @"^[A-Z][0-9]{2}(\.?[0-9])?$"));
+    }
+
+    /// <summary>A frase que a tela mostra quando <see cref="FormatoValido"/> recusa.</summary>
+    public const string FraseFormatoInvalido =
+        "Confira o CID: na CID-10 ele é uma letra e dois números, com um dígito opcional depois do ponto (ex.: M54.5).";
+
+    /// <summary>
     /// Sem acento, em maiúsculas e sem o ponto do código.
     ///
     /// O ponto sai porque a mesma pessoa digita "M545" e "M54.5" — e as duas se referem ao

@@ -28,6 +28,19 @@ public sealed partial class PostoTabletService
                         await db.EvolucoesEnfermagem.AnyAsync(e => e.PacienteId == paciente && e.AgendamentoId == p.AgendamentoId
                             && e.FaseAtendimento == item.FaseAtendimento && e.CanceladaEm == null, ct)))
                         throw ErroFormularioTablet.Criar("Esta etapa já foi registrada na sessão. Confira o prontuário antes de continuar.");
+                    // R6-A9 (dez/2026): o "após aplicação" das 01:00 saía ACIMA da chegada das 03:03.
+                    if (item.FaseAtendimento == "AposAplicacao")
+                    {
+                        var chegada = p.Observacoes.FirstOrDefault(o => o?.FaseAtendimento == "Chegada") is { } nova
+                            ? (TimeOnly?)nova.Hora
+                            : (await db.EvolucoesEnfermagem.AsNoTracking()
+                                .Where(e => e.PacienteId == paciente && e.AgendamentoId == p.AgendamentoId
+                                    && e.FaseAtendimento == "Chegada" && e.CanceladaEm == null && e.Data == p.Data)
+                                .Select(e => (TimeOnly?)e.Hora).FirstOrDefaultAsync(ct));
+                        if (chegada is { } h && item.Hora < h)
+                            throw ErroFormularioTablet.Criar(
+                                $"O registro após a aplicação ({item.Hora:HH:mm}) não pode ser antes da chegada ({h:HH:mm}). Confira a hora.");
+                    }
                     Textos(4000, item.Texto); Textos(300, item.AlergiaObservada);
                     if (item.NegaAlergia && !string.IsNullOrWhiteSpace(item.AlergiaObservada))
                         throw ErroFormularioTablet.Criar("Escolha Nega ou descreva a alergia; não informe as duas opções na mesma observação.");
@@ -73,6 +86,20 @@ public sealed partial class PostoTabletService
             var r=await new ResultadoExameService(repo).RegistrarAsync(new() {PacienteId=paciente,Data=p.Data,Nome=p.Nome,
                 Valor=p.Valor,Unidade=p.Unidade,Referencia=p.Referencia,Laboratorio=p.Laboratorio,Observacoes=p.Observacoes},u.Login,ct);
             return new ResultadoFichaTablet(r.Id);
+        },ct);
+    internal static string VersaoExame(int id,DateOnly data,string nome,string valor)=>Hash(new {id,data,nome,valor});
+
+    /// <summary>R1-D18 (dez/2026): quem lança o exame pelo posto também o cancela por ele, com motivo, como na
+    /// gestão (Exames e anexos › Cancelar…). Nada se apaga: <see cref="ResultadoExameService.CancelarAsync"/> marca a linha.</summary>
+    public Task<ResultadoFichaTablet> CancelarExameAsync(SessaoTablet s,int paciente,int id,CancelarRegistroTablet p,CancellationToken ct)
+        => Escrever(s,paciente,p.Idempotencia,new{id,p},"TabletResultadoExameCancelado",Permissao.Nenhuma,async u=> {
+            if(!PodeAnexar(u))throw new UnauthorizedAccessException();
+            Textos(500,p.Motivo);
+            var x=await db.ResultadosExame.SingleOrDefaultAsync(x=>x.Id==id&&x.PacienteId==paciente&&x.CanceladoEm==null,ct)
+                ??throw new RecursoClinicoIndisponivel();
+            ConferirVersao(p.Versao,VersaoExame(x.Id,x.Data,x.Nome,x.Valor));
+            await FraseDoServico(async()=>{await new ResultadoExameService(repo).CancelarAsync(id,p.Motivo??"",u.Login,ct);return 0;});
+            return new ResultadoFichaTablet(id);
         },ct);
     public Task<ResultadoFichaTablet> RegistrarEnfermagemAsync(SessaoTablet s,int paciente,RegistroEnfermagemTablet p,CancellationToken ct)
         => Escrever(s,paciente,p.Idempotencia,p,"TabletEvolucaoEnfermagem",Permissao.RegistrarEvolucaoEnfermagem,async u=> {

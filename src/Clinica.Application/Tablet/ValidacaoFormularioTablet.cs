@@ -20,6 +20,15 @@ public static class ValidacaoFormularioTablet
             throw ErroFormularioTablet.Criar("O início não pode ser uma data futura.");
     }
 
+    /// <summary>O mesmo que <see cref="ProblemaPacienteService"/> e <see cref="ProntuarioService"/> recusam: o CID que
+    /// MUDA precisa ter a forma da CID-10 (R1-A9). O já gravado passa, para a linha antiga continuar editável.</summary>
+    public static void Cid(string? cid, string? anterior)
+    {
+        var limpo = string.IsNullOrWhiteSpace(cid) ? null : cid.Trim().ToUpperInvariant();
+        if (limpo != (string.IsNullOrWhiteSpace(anterior) ? null : anterior.Trim().ToUpperInvariant()) && !Clinica.Domain.CatalogoCid.FormatoValido(cid))
+            throw ErroFormularioTablet.Criar(Clinica.Domain.CatalogoCid.FraseFormatoInvalido);
+    }
+
     /// <summary>O mesmo que <see cref="ResultadoExameService"/> recusa no registro sem laudo.</summary>
     public static void Exame(string? nome, string? valor, DateOnly data, DateOnly hoje)
     {
