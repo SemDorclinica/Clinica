@@ -491,6 +491,14 @@ public interface IClinicaRepositorio
     Task<ListaEspera?> ObterListaEsperaAsync(int pedidoId, CancellationToken ct = default);
 
     /// <summary>
+    /// Troca o status do pedido NO BANCO só se ele ainda estiver em <paramref name="esperado"/> — um
+    /// UPDATE com a condição no WHERE, atômico entre duas abas (homologação 11/12/2026, R23-A1).
+    /// Verdadeiro = esta chamada ficou com o pedido.
+    /// </summary>
+    Task<bool> TrocarStatusListaEsperaSeAindaAsync(int pedidoId, StatusListaEspera esperado, StatusListaEspera novo,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Pedidos da lista de espera, com paciente e profissional carregados.
     /// <paramref name="somenteAguardando"/> filtra os que ainda procuram horário.
     /// </summary>

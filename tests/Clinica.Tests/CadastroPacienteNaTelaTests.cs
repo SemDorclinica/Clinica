@@ -101,6 +101,26 @@ public sealed class CadastroPacienteNaTelaTests
     }
 
     [Fact]
+    public void R1_A3_R2_A5_telefone_com_letras_ou_curto_e_recusado()
+    {
+        var d = Valido();
+        foreach (var ruim in new[] { "abc", "abcdefg", "123", "22 9999O-0000" })
+        {
+            d.Telefone = ruim;
+            CadastroPacienteNaTela.Conferir(d).Mensagem.Should().StartWith("Telefone inválido", ruim);
+        }
+        foreach (var bom in new[] { "(22) 90000-0002", "22900000002", "90000-0002", "+55 22 90000-0002", null, " " })
+        {
+            d.Telefone = bom;
+            CadastroPacienteNaTela.Conferir(d).Valido.Should().BeTrue(bom ?? "null");
+        }
+
+        // Ficha importada com telefone fora do padrão: editar outro campo não obriga a corrigi-lo agora.
+        d.Telefone = "ramal 12";
+        CadastroPacienteNaTela.Conferir(d, telefoneGravado: "ramal 12").Valido.Should().BeTrue();
+    }
+
+    [Fact]
     public void Nascimento_hoje_e_aceito_e_amanha_e_recusado()
     {
         var hoje = new DateOnly(2026, 12, 9);

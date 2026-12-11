@@ -209,12 +209,19 @@ public sealed class EmissaoDeDocumentoNaTelaTests
     }
 
     [Fact]
-    public void A_declaracao_de_comparecimento_nao_exige_quem_assina()
+    public void A_declaracao_de_comparecimento_so_emite_com_quem_assina()
     {
+        // Homologação 11/12/2026 (R4-A1): sem emitente, a declaração saía com "Profissional
+        // responsável" em branco. A folha não emite até alguém ser escolhido.
         var r = new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento, hoje: Hoje);
         r.DefinirAssinante([], null);
-        r.MotivoSemAssinante.Should().BeNull();
-        r.PodeEmitir(false).Should().BeTrue();
+        r.MotivoSemAssinante.Should().Be(RegraDoComparecimento.RecusaSemAssinante);
+        r.PodeEmitir(false).Should().BeFalse();
+
+        var comMedica = new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento, hoje: Hoje);
+        comMedica.DefinirAssinante([Medica()], 7);
+        comMedica.MotivoSemAssinante.Should().BeNull();
+        comMedica.PodeEmitir(false).Should().BeTrue();
     }
 
     [Fact]

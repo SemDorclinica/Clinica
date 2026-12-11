@@ -82,8 +82,20 @@ public static class ConciliacaoAgendaNaTela
 
     public static string PerguntaFalta(HorarioParado h)
         => $"{h.Paciente} — horário de {DataHora(h.DataHora)}.\n\n"
+           + (h.TemSessaoNoDia ? AvisoFaltaComSessao + "\n\n" : string.Empty)
            + "Marcar como FALTA registra que o paciente não veio: entra nos indicadores "
            + "de falta e no histórico de relacionamento dele.\n\nConfirma?";
+
+    /// <summary>
+    /// Homologação 11/12/2026 (R27-A1): com sessão lançada no dia, o paciente provavelmente VEIO —
+    /// a pergunta diz isso antes do "Confirma?", e o diálogo é o de ação perigosa.
+    /// </summary>
+    public const string AvisoFaltaComSessao =
+        "ATENÇÃO: já há sessão lançada para este paciente neste dia — ele provavelmente veio. "
+        + "Se foi atendido, use “Já foi lançada — encerrar”.";
+
+    /// <summary>Com sessão no dia, a falta é a resposta improvável: o diálogo vem como perigoso.</summary>
+    public static bool FaltaEPerigosa(HorarioParado h) => h.TemSessaoNoDia;
 
     public const string TituloLancar = "Lançar atendimento retroativo?";
 

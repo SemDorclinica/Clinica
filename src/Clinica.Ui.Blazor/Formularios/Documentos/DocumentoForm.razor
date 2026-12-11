@@ -843,6 +843,30 @@
             return;
         }
 
+        // R1-A9/R16-A1 (homologação 11/12/2026): declaração de presença é prova — dia futuro não sai,
+        // e a agenda que não mostra presença naquele dia faz a tela perguntar antes.
+        if (r.Tipo == TipoDocumentoClinico.Comparecimento && r.VersaoDe is null && r.PacienteId > 0)
+        {
+            var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+            if (RegraDoComparecimento.RecusaDoDia(r.PeriodoInicio, hoje) is { } futuro) { Erro(futuro); return; }
+            string? pergunta;
+            try
+            {
+                using var escopo = Escopo();
+                pergunta = await escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>()
+                    .PerguntaDoComparecimentoAsync(r.PacienteId, r.PeriodoInicio ?? hoje);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Documento — agenda do dia não pôde ser conferida", ex);
+                pergunta = "Não foi possível conferir na agenda se o paciente compareceu neste dia. Emitir a declaração assim mesmo?";
+            }
+            if (pergunta is not null
+                && !await Dialogos.ConfirmarAsync("Conferir o comparecimento", pergunta, perigoso: true,
+                    confirmar: "Emitir mesmo assim", voltar: "Voltar e conferir"))
+                return;
+        }
+
         _emitindo = true;
         try
         {

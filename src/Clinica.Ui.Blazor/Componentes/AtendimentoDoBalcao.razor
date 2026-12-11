@@ -249,7 +249,7 @@
                         </Campo>
                         @if (Marcar)
                         {
-                            <Campo Rotulo="Duração (min)">
+                            <Campo Rotulo="Duração (min)" Erro="@(AtendimentoDoBalcaoNaTela.DuracaoInvalida(_duracao) ? AtendimentoDoBalcaoNaTela.RecusaDuracao : null)">
                                 <input class="campo ra-duracao" maxlength="3" value="@_duracao" placeholder="@($"{AtendimentoDoBalcaoNaTela.DuracaoEfetiva(null, _profissional)}")"
                                        @oninput="e => TrocarDuracao(e.Value?.ToString() ?? string.Empty)" title="Vazio usa a duração padrão do profissional." />
                             </Campo>
@@ -742,7 +742,7 @@
         : EhConsulta && _especialidade is { } esp ? $"{_modalidade.Nome} · {esp.Nome}" : _modalidade.Nome;
 
     private string ResumoQuando => Marcar
-        ? $"{QuandoPorExtenso} · {AtendimentoDoBalcaoNaTela.DuracaoEfetiva(_duracao, _profissional)} min"
+        ? $"{QuandoPorExtenso} · {AtendimentoDoBalcaoNaTela.ResumoDaDuracao(_duracao, _profissional)}"
         : QuandoPorExtenso;
 
     private string ResumoCom
@@ -1807,9 +1807,10 @@
 
         if (!string.IsNullOrWhiteSpace(_duracao) && AtendimentoDoBalcaoNaTela.DuracaoInformada(_duracao) is null)
         {
-            Avisar("A duração precisa ser um número de minutos maior que zero.", "erro");
+            Avisar(AtendimentoDoBalcaoNaTela.RecusaDuracao, "erro");
             return;
         }
+        if (!await ConfirmarDataPassadaAsync(hora)) return;
         if (SemProfissionalEscolhido)
         {
             Avisar(AtendimentoDoBalcaoNaTela.RecusaSemProfissional, "erro");
@@ -1892,9 +1893,10 @@
                 return;
             if (!string.IsNullOrWhiteSpace(_duracao) && AtendimentoDoBalcaoNaTela.DuracaoInformada(_duracao) is null)
             {
-                Avisar("A duração precisa ser um número de minutos maior que zero.", "erro");
+                Avisar(AtendimentoDoBalcaoNaTela.RecusaDuracao, "erro");
                 return;
             }
+            if (!await ConfirmarDataPassadaAsync(hora)) return;
         }
         if (!await ConfirmarSeJaLancadoAsync(titular)) return;
 
@@ -1959,6 +1961,15 @@
     /// A pergunta INFORMADA antes de lançar (ou marcar) de novo quem já tem atendimento no dia.
     /// Falha da conferência não trava o balcão, mas fica no log.
     /// </summary>
+    /// <summary>
+    /// MARCAR num dia que já passou (homologação 11/12/2026: R1-A6, R2-A1, R31-A1) pede confirmação —
+    /// o caso legítimo é registrar o que já aconteceu; o comum é a data digitada errada.
+    /// O LANÇAR não pergunta: lançar o atendimento de ontem é o uso normal dele.
+    /// </summary>
+    private async Task<bool> ConfirmarDataPassadaAsync(TimeOnly hora)
+        => LimitesDaMarcacao.PerguntaDataPassada(_data.ToDateTime(hora), HoraDaClinica.Agora()) is not { } pergunta
+           || await Dialogos.ConfirmarAsync("Data que já passou", pergunta, confirmar: "Marcar mesmo assim", voltar: "Corrigir a data");
+
     private async Task<bool> ConfirmarSeJaLancadoAsync(Paciente paciente)
     {
         try

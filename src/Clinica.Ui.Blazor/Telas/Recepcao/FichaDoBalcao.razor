@@ -391,6 +391,10 @@
                 return () =>
                 {
                     if (p is null) { _cadastroFalhou = true; return; }
+                    // R1-A4 (homologação 11/12/2026): o nome do cabeçalho vinha do PEDIDO de abertura e
+                    // não acompanhava o "Editar cadastro". Mesma versão: as seções abertas não remontam.
+                    if (_contexto is { } atual && atual.PacienteId == id && atual.Nome != p.Nome)
+                        _contexto = atual with { Nome = p.Nome };
                     _cabecalho = Regras.Cabecalho(p, Hoje);
                     _telefone = string.IsNullOrWhiteSpace(p.Telefone) ? null : p.Telefone;
                     _foto ??= p.FotoMiniatura;

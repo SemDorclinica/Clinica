@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (218 tópicos, na ordem do arquivo)
+## Índice (219 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -226,6 +226,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Componente filho que avisa o pai só quando MUDA prende o pai quando o filho nasce de novo (a trava do Marcar horário, nov/2026)
 - Atualização só ao fechar, nunca com reinício: o Velopack REABRE o app antigo quando a instalação falha
 - SQLite dos testes: o EF re-registra as funções na conexão compartilhada a cada contexto (o erro 5 "user-function"/"database is locked")
+- Busca sem acento por REPLACE encadeado: o SQLite estoura a pilha do analisador a partir de ~29 níveis
 - Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)
 ---
 
@@ -5427,3 +5428,12 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   (`ConvenioCodigo="item.ConvenioCodigo"` no "Definir regra" da pendência). Regra: valor que vem de
   variável vai SEMPRE com `@` (`Param="@x.Y"`), qualquer que seja o tipo. A checagem 51 do
   `verificar-suite` casa cada uso com a declaração do parâmetro e reprova a forma de membro sem `@`.
+
+- **Busca sem acento por REPLACE encadeado: o SQLite estoura a pilha do analisador a partir de ~29
+  níveis** (dez/2026, correções da Recepção). A busca de paciente tira o acento do nome no BANCO com
+  `REPLACE(REPLACE(...))` (traduz igual no Postgres e no SQLite, sem a extensão `unaccent`). Com 30
+  trocas, o SQLite dos testes recusou a consulta inteira com `parser stack overflow` — e o sintoma
+  apareceu LONGE dali: o seletor de paciente de outro formulário (`DocumentoFormBlazorTests`) não
+  achava ninguém e o teste caía por tempo. Medido: 29 REPLACE sozinhos já estouram. A lista
+  (`TextoDeBusca.Acentos`) fica com as letras dos nomes brasileiros (23 trocas) e o comentário dela
+  diz o teto. O Postgres não tem esse limite, então só o teste veria a falha.

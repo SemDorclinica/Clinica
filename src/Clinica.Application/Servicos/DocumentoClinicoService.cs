@@ -939,7 +939,21 @@ public sealed class DocumentoClinicoService
 
         if (dados.HoraChegada is { } chegada && dados.HoraSaida is { } saida && saida < chegada)
             throw new InvalidOperationException("A saída é anterior à chegada.");
+
+        // R1-A9 (homologação 11/12/2026): "compareceu em 31/12/2099" saía numerado e "Válida".
+        if (dados.Tipo == TipoDocumentoClinico.Comparecimento
+            && Clinica.Application.Modelos.RegraDoComparecimento.RecusaDoDia(
+                dados.PeriodoInicio, DateOnly.FromDateTime(HoraDaClinica.Agora())) is { } futuro)
+            throw new InvalidOperationException(futuro);
     }
+
+    /// <summary>
+    /// A pergunta antes de emitir a declaração de comparecimento (R16-A1): a agenda daquele dia
+    /// não mostra presença — faltou, cancelado, sem chegada ou sem horário. Nula = nada a perguntar.
+    /// </summary>
+    public async Task<string?> PerguntaDoComparecimentoAsync(int pacienteId, DateOnly dia, CancellationToken ct = default)
+        => Clinica.Application.Modelos.RegraDoComparecimento.PerguntaAntesDeEmitir(
+            await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, dia, ct), dia);
 
     /// <summary>Documento que só vale assinado por profissional habilitado — a definição
     /// mora em <see cref="AssinanteDoDocumento.Exige"/>, que a tela também lê.</summary>

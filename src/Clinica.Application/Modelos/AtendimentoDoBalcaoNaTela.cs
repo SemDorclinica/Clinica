@@ -126,6 +126,19 @@ public static class AtendimentoDoBalcaoNaTela
     public static int? DuracaoInformada(string? texto)
         => int.TryParse(texto, out var m) && m > 0 ? m : null;
 
+    public const string RecusaDuracao = "A duração precisa ser um número de minutos maior que zero.";
+
+    /// <summary>Algo foi digitado na duração e não é minuto válido ("HML", "-5", "0") — homologação R19-A1.</summary>
+    public static bool DuracaoInvalida(string? texto)
+        => !string.IsNullOrWhiteSpace(texto) && DuracaoInformada(texto.Trim()) is null;
+
+    /// <summary>
+    /// A duração no resumo "O que vai ser marcado": com o campo inválido, o resumo NÃO promete a
+    /// padrão (R19-A1: dizia "30 min" e o clique não marcava nada).
+    /// </summary>
+    public static string ResumoDaDuracao(string? texto, Profissional? profissional)
+        => DuracaoInvalida(texto) ? "duração inválida" : $"{DuracaoEfetiva(texto, profissional)} min";
+
     public static int DuracaoEfetiva(string? texto, Profissional? profissional)
         => DuracaoInformada(texto)
            ?? (profissional?.DuracaoPadraoMinutos is > 0 ? profissional.DuracaoPadraoMinutos.Value

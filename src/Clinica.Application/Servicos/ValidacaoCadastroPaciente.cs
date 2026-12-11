@@ -18,6 +18,21 @@ public static class ValidacaoCadastroPaciente
                 ? "O endereço deve ter até 300 caracteres."
                 : null;
 
+    /// <summary>
+    /// Telefone que não é telefone (R1-A3/R2-A5, homologação 11/12/2026: "abc" e "abcdefg" eram
+    /// gravados). É por ele que chegam lembrete e confirmação. Vale com ou sem DDD (8 a 11 números)
+    /// e com código do país ou de discagem (até 13); letras recusam. Em branco é permitido.
+    /// </summary>
+    public static string? ErroTelefone(string? telefone)
+    {
+        if (string.IsNullOrWhiteSpace(telefone)) return null;
+        var t = telefone.Trim();
+        var digitos = Telefone.Normalizar(t).Length;
+        return t.Any(char.IsLetter) || digitos is < 8 or > 13
+            ? "Telefone inválido. Digite o DDD e o número, por exemplo (22) 99999-0000 (ou deixe em branco)."
+            : null;
+    }
+
     public static void Exigir(Paciente paciente)
     {
         if (string.IsNullOrWhiteSpace(paciente.Nome))

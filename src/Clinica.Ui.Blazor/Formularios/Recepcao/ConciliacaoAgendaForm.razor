@@ -202,7 +202,7 @@
         if (_ocupado || linha.Resolvida) return;
         if (!Exigir(ConciliacaoAgendaNaTela.BitFalta, "marcar falta")) return;
         var h = linha.Horario;
-        if (!await Dialogos.ConfirmarAsync(ConciliacaoAgendaNaTela.TituloFalta, ConciliacaoAgendaNaTela.PerguntaFalta(h))) return;
+        if (!await Dialogos.ConfirmarAsync(ConciliacaoAgendaNaTela.TituloFalta, ConciliacaoAgendaNaTela.PerguntaFalta(h), perigoso: ConciliacaoAgendaNaTela.FaltaEPerigosa(h), confirmar: "Marcar falta")) return;
 
         await ResolverAsync(linha, async servicos =>
         {

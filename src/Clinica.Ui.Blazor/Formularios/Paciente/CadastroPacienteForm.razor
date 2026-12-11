@@ -195,6 +195,8 @@
 
     private int? _id;
     private DadosDoCadastro _dados = new();
+    private string? _telefoneGravado;
+    private RetratoDoCadastro? _retratoAoAbrir; // R22-A1: a ficha como estava no banco ao abrir
     private IReadOnlyList<OpcaoDeConvenio> _convenios = [];
     private IReadOnlyList<EntradaModalidade> _modalidades = [];
     private byte[]? _miniatura;
@@ -233,6 +235,8 @@
             if (p is null) throw new InvalidOperationException("Paciente não encontrado. Reabra a lista antes de editar.");
 
             _dados = CadastroPacienteNaTela.Da(p, _convenios, _modalidades);
+            _telefoneGravado = p.Telefone;
+            _retratoAoAbrir = RetratoDoCadastro.De(p);
             _miniatura = p.FotoMiniatura;
             _carregado = true;
         }
@@ -324,7 +328,7 @@
         if (!PodeEditar) { Erro(CadastroPacienteNaTela.SemPermissao); return; }
         _mensagem = null;
 
-        var conferencia = CadastroPacienteNaTela.Conferir(_dados);
+        var conferencia = CadastroPacienteNaTela.Conferir(_dados, telefoneGravado: _telefoneGravado);
         _erroDocumento = conferencia.ErroDocumento;
         _erroEndereco = conferencia.ErroEndereco;
         if (!conferencia.Valido) { Erro(conferencia.Mensagem!); return; }
@@ -342,6 +346,11 @@
                 var paciente = _id is { } id
                     ? await pacientes.ObterAsync(id) ?? throw new InvalidOperationException("Paciente não encontrado.")
                     : new Paciente();
+                if (_id is not null && RetratoDoCadastro.RecusaPorMudancaDeOutro(_retratoAoAbrir, paciente) is { } recusa)
+                {
+                    Erro(recusa);
+                    return;
+                }
 
                 CadastroPacienteNaTela.Aplicar(_dados, paciente);
                 if (_id is null)
@@ -352,6 +361,7 @@
                 else
                 {
                     await pacientes.AtualizarAsync(paciente, _dados.CategoriaManual);
+                    _retratoAoAbrir = RetratoDoCadastro.De(paciente); // a mudança gravada agora é a minha
                 }
                 idGravado = paciente.Id;
 

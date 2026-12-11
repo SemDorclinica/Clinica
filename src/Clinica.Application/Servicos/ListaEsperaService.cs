@@ -22,6 +22,11 @@ public sealed class ListaEsperaService
         _agenda = agenda;
     }
 
+    public const string RecusaJanelaVencida =
+        "A janela de datas já passou (o \"Até\" é anterior a hoje). Corrija o \"Até\" ou deixe em branco.";
+
+    public const string RecusaJaChamado = "Este paciente já foi chamado da lista de espera.";
+
     /// <summary>Pedidos que ainda procuram horário — prioritários primeiro, depois por ordem de chegada.</summary>
     public Task<IReadOnlyList<ListaEspera>> AguardandoAsync(CancellationToken ct = default)
         => _repo.ListaEsperaAsync(somenteAguardando: true, ct);
@@ -38,6 +43,9 @@ public sealed class ListaEsperaService
         if (disponivelDe is not null && disponivelAte is not null && disponivelAte < disponivelDe)
             throw new InvalidOperationException(
                 "A data final da janela não pode ser anterior à inicial.");
+        // Homologação 11/12/2026 (R1-A11): janela que já acabou nunca serve para vaga nenhuma.
+        if (disponivelAte is { } ate && ate < DateOnly.FromDateTime(HoraDaClinica.Agora()))
+            throw new InvalidOperationException(RecusaJanelaVencida);
 
         // Mesmo paciente pedido duas vezes é erro de digitação, não urgência dobrada.
         var aguardando = await _repo.ListaEsperaAsync(somenteAguardando: true, ct);
@@ -109,10 +117,19 @@ public sealed class ListaEsperaService
         if (pedido.Status != StatusListaEspera.Aguardando)
             throw new InvalidOperationException(
                 pedido.Status == StatusListaEspera.Agendado
-                    ? "Este paciente já foi chamado da lista de espera."
+                    ? RecusaJaChamado
                     : "Este pedido já saiu da lista de espera.");
 
-        var agendamento = await _agenda.AgendarAsync(
+        // Duas abas no MESMO instante (R23-A1): as duas leram "Aguardando" acima. Quem fica com o
+        // pedido é decidido no banco, num UPDATE condicional — a segunda não marca o segundo horário.
+        if (!await _repo.TrocarStatusListaEsperaSeAindaAsync(pedidoId, StatusListaEspera.Aguardando,
+                StatusListaEspera.Agendado, ct))
+            throw new InvalidOperationException(RecusaJaChamado);
+
+        Agendamento agendamento;
+        try
+        {
+            agendamento = await _agenda.AgendarAsync(
             pedido.PacienteId, dataHora, modalidade,
             observacoes: pedido.Observacoes,
             origem: OrigemAgendamento.ListaEspera, ct: ct,
@@ -124,6 +141,14 @@ public sealed class ListaEsperaService
             encaixe: encaixe,
             operador: operador,
             particular: particular);
+        }
+        catch
+        {
+            // A marcação foi recusada (choque, limite…): o pedido volta para a lista.
+            await _repo.TrocarStatusListaEsperaSeAindaAsync(pedidoId, StatusListaEspera.Agendado,
+                StatusListaEspera.Aguardando, CancellationToken.None);
+            throw;
+        }
 
         pedido.Status = StatusListaEspera.Agendado;
         pedido.ResolvidoEm = DateTime.Now;
