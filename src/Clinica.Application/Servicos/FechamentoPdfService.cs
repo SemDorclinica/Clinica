@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -35,6 +36,19 @@ public sealed class FechamentoPdfService
         _relatorios = relatorios;
     }
 
+    /// <summary>
+    /// As pendências em aberto, separadas em VENCIDAS (previstas para antes de hoje — atraso de
+    /// 1 dia ou mais) e as que VENCEM HOJE. Homologação R2, R16-D5: "Pendências vencidas em aberto"
+    /// listava as previstas para hoje com "Atraso 0 d" — o que vence hoje ainda está no prazo.
+    /// </summary>
+    public static (IReadOnlyList<CodigoFaturamento> Vencidas, IReadOnlyList<CodigoFaturamento> VencemHoje)
+        SepararPendencias(IEnumerable<CodigoFaturamento> emAberto, DateOnly hoje)
+    {
+        var pendentes = emAberto.Where(c => c.EstaPendente(hoje)).OrderBy(c => c.DataPrevistaFaturamento).ToList();
+        return (pendentes.Where(c => c.DataPrevistaFaturamento < hoje).ToList(),
+                pendentes.Where(c => c.DataPrevistaFaturamento == hoje).ToList());
+    }
+
     public async Task<byte[]> GerarAsync(DateOnly inicio, DateOnly fim, DadosPrestador prestador, CancellationToken ct = default)
     {
         QuestPDF.Settings.License = LicenseType.Community;
@@ -46,10 +60,7 @@ public sealed class FechamentoPdfService
         // Pendências vencidas (em aberto e com a data prevista já passada) — a lista nominal
         // que a secretária precisa atacar antes de considerar o período fechado.
         var emAberto = await _repo.CodigosEmAbertoAsync(ct);
-        var vencidas = emAberto
-            .Where(c => c.EstaPendente(hoje))
-            .OrderBy(c => c.DataPrevistaFaturamento)
-            .ToList();
+        var (vencidas, vencemHoje) = SepararPendencias(emAberto, hoje);
 
         var glosasAbertas = (await _repo.CodigosGlosadosAsync(somenteEmAberto: true, ct)).ToList();
 
@@ -149,7 +160,7 @@ public sealed class FechamentoPdfService
                         $"Pendências vencidas em aberto ({vencidas.Count})", vencidas.Count > 0 ? VermelhoForte : VerdeForte));
                     if (vencidas.Count == 0)
                     {
-                        col.Item().Text("Nenhuma — todas as guias previstas até hoje foram baixadas.")
+                        col.Item().Text("Nenhuma — todas as guias previstas até ontem foram baixadas.")
                             .FontColor(VerdeForte).FontSize(9.5f);
                     }
                     else
@@ -175,6 +186,29 @@ public sealed class FechamentoPdfService
                                     c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"),
                                     $"{atraso} d");
                             }
+                        });
+                    }
+
+                    // ===== Vencem hoje (R16-D5) — ainda NÃO estão atrasadas =====
+                    if (vencemHoje.Count > 0)
+                    {
+                        col.Item().Element(e => Titulo(e, $"Vencem hoje ({vencemHoje.Count})", LaranjaForte));
+                        col.Item().Table(t =>
+                        {
+                            t.ColumnsDefinition(c =>
+                            {
+                                c.RelativeColumn(3);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                            });
+                            Cabecalho(t, "Paciente", "Convênio", "Código", "Previsto para");
+                            foreach (var c in vencemHoje)
+                                Linha(t,
+                                    c.Atendimento?.Paciente?.Nome ?? "?",
+                                    c.Atendimento?.Paciente?.ConvenioNome ?? "?",
+                                    c.Tipo.ToString(),
+                                    c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"));
                         });
                     }
 

@@ -1,3 +1,4 @@
+using Clinica.Application.Formatacao;
 using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
@@ -57,11 +58,21 @@ public partial class LancamentosDoBalcao
     private Task RelPeriodoAsync((DateOnly Inicio, DateOnly Fim) periodo)
         => FiltrarRelatorioAsync(_relFiltro with { Inicio = periodo.Inicio, Fim = periodo.Fim });
 
+    // R8-D2: a data apagada pede a data (a mesma leitura e as mesmas frases da conferência).
     private Task RelDeAsync(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var d) ? FiltrarRelatorioAsync(_relFiltro with { Inicio = d }) : Task.CompletedTask;
+        => LancamentosNaTela.LerData(e.Value?.ToString(), out var d) ? FiltrarRelatorioAsync(_relFiltro with { Inicio = d }) : RelSemData(LancamentosNaTela.DeVazio);
 
     private Task RelAteAsync(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var d) ? FiltrarRelatorioAsync(_relFiltro with { Fim = d }) : Task.CompletedTask;
+        => LancamentosNaTela.LerData(e.Value?.ToString(), out var d) ? FiltrarRelatorioAsync(_relFiltro with { Fim = d }) : RelSemData(LancamentosNaTela.AteVazio);
+
+    private Task RelSemData(string frase)
+    {
+        ++_relGeracao;
+        _relRecusa = frase;
+        _relAviso = null;
+        _relCarregando = false;
+        return Task.CompletedTask;
+    }
 
     private static string? Valor(ChangeEventArgs e) => e.Value?.ToString() is { Length: > 0 } v ? v : null;
 
@@ -107,8 +118,9 @@ public partial class LancamentosDoBalcao
                 if (geracao != _relGeracao || Descartada) return;
                 _relModalidades = modalidades.OrderBy(m => m.Nome).Select(m => new Opcao(m.Codigo, m.Ativo ? m.Nome : $"{m.Nome} (inativa)")).ToList();
                 _relEspecialidades = especialidades.OrderBy(e => e.Nome).Select(e => new Opcao(e.Codigo, e.Ativo ? e.Nome : $"{e.Nome} (inativa)")).ToList();
-                _relConvenios = [new Opcao(RelatorioDeAtendimentosRegras.Particular, "Particular"),
-                    .. convenios.OrderBy(c => c.Nome).Select(c => new Opcao(c.Codigo, c.Ativo ? c.Nome : $"{c.Nome} (inativo)"))];
+                // R1-D18: "Particular" uma vez só — o do catálogo (e todo convênio que não gera guia) já cabe nele.
+                _relConvenios = RelatorioDeAtendimentosRegras.OpcoesDeConvenio(convenios)
+                    .Select(o => new Opcao(o.Valor, o.Rotulo)).ToList();
                 _relProfissionais = profissionais.OrderBy(p => p.Rotulo).Select(p => new Opcao(p.Id.ToString(), p.Ativo ? p.Rotulo : $"{p.Rotulo} (inativo)")).ToList();
                 _relOpcoesLidas = true;
             }

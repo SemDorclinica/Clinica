@@ -79,8 +79,8 @@
                                 <th>Sessão / cobrança</th>
                                 <th class="nao-quebra" style="width:110px">Vencimento</th>
                                 <th class="direita" style="width:120px">Valor</th>
-                                <th style="width:240px">Situação</th>
-                                <th class="direita" style="width:@(_deCasal.Count > 0 ? "180px" : "130px")"><span class="rec-pag-oculto">Ações</span></th>
+                                <th class="rec-pag-situacao-col">Situação</th>
+                                <th class="direita nao-quebra rec-pag-acoes-col @(_deCasal.Count > 0 ? "casal" : null)">Ações</th>
                             </tr>
                         </thead>
                         <tbody>

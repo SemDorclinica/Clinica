@@ -70,7 +70,7 @@ public sealed class DocumentosFinanceirosPdfService
                             c.Item().Text(nomeClinica).Bold().FontSize(15).FontColor(AzulEscuro);
 
                             var registro = JuntarComSeparador(
-                                Prefixado("CNPJ ", prestador?.Cnpj),
+                                Prefixado("CNPJ ", prestador?.CnpjImpresso),
                                 Prefixado("CNES ", prestador?.Cnes));
                             if (registro is not null)
                                 c.Item().Text(registro).FontSize(8.5f).FontColor(TextoSecundario);
@@ -95,8 +95,13 @@ public sealed class DocumentosFinanceirosPdfService
 
                             c.Item().AlignRight().PaddingTop(6)
                                 .Text($"Nº {documento.Numero}").Bold().FontSize(11);
+                            // R33-D1: o recibo diz QUANDO o dinheiro entrou ("Pago em"), e a emissão é o dia
+                            // em que o papel saiu — antes só havia "Emitido em", e a data do pagamento sumia.
+                            if (ehRecibo && DataDoPagamento(documento) is { } pagoEm)
+                                c.Item().AlignRight()
+                                    .Text($"Pago em {pagoEm:dd/MM/yyyy}").SemiBold().FontSize(9.5f);
                             c.Item().AlignRight()
-                                .Text($"Emitido em {documento.Data:dd/MM/yyyy}")
+                                .Text($"Emitido em {(ehRecibo ? DateOnly.FromDateTime(documento.CriadoEm) : documento.Data):dd/MM/yyyy}")
                                 .FontSize(8.5f).FontColor(TextoSecundario);
                         });
                     });
@@ -129,12 +134,12 @@ public sealed class DocumentosFinanceirosPdfService
                             c.Item().PaddingTop(2).Text(t =>
                             {
                                 t.Span("CPF/CNPJ  ").FontSize(8.5f).FontColor(TextoSecundario);
-                                t.Span(Cpf.Formatar(documento.DocumentoDestinatario)).FontSize(9.5f);
+                                t.Span(Cpf.FormatarCpfOuCnpj(documento.DocumentoDestinatario)).FontSize(9.5f);
                             });
                     });
 
-                    if (!string.IsNullOrWhiteSpace(documento.Corpo))
-                        col.Item().Text(documento.Corpo!).FontSize(10.5f);
+                    if (TextoDoCorpo(documento) is { } corpo)
+                        col.Item().Text(corpo).FontSize(10.5f);
 
                     // ===== Itens =====
                     col.Item().Table(table =>
@@ -268,6 +273,39 @@ public sealed class DocumentosFinanceirosPdfService
 
     private static string? PrimeiroPreenchido(params string?[] valores)
         => valores.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+    /// <summary>A frase que os recibos gravaram até dez/2026 — na 1ª pessoa do singular.</summary>
+    public const string CorpoAntigoDoRecibo = "Recebi a importância descrita abaixo, referente aos serviços prestados.";
+
+    /// <summary>A frase do recibo, na MESMA pessoa do "RECEBEMOS DE" e da assinatura da clínica (R33-D1).</summary>
+    public const string CorpoDoRecibo = "Recebemos a importância descrita abaixo, referente aos serviços prestados.";
+
+    /// <summary>
+    /// O corpo como sai no papel. O recibo antigo gravou "Recebi…" abaixo de "RECEBEMOS DE" e acima
+    /// da assinatura da CLÍNICA — duas pessoas no mesmo papel (homologação R2, R33-D1). A 2ª via dele
+    /// sai na pessoa da clínica; o que o recibo AFIRMA (quem, quanto, quando) não muda.
+    /// </summary>
+    public static string? TextoDoCorpo(DocumentoFinanceiro documento)
+    {
+        if (string.IsNullOrWhiteSpace(documento.Corpo)) return null;
+        return documento.Tipo == TipoDocumentoFinanceiro.Recibo
+               && string.Equals(documento.Corpo.Trim(), CorpoAntigoDoRecibo, StringComparison.Ordinal)
+            ? CorpoDoRecibo
+            : documento.Corpo;
+    }
+
+    /// <summary>
+    /// O dia em que o dinheiro entrou: a baixa do lançamento que o recibo comprova (o dia do
+    /// pagamento, senão a competência); sem lançamento, a data do recibo. Data sem sentido
+    /// (01/01/0001, ano antes de 1900 — veio assim de um cadastro de teste na HML) não se imprime:
+    /// "Pago em 01/01/0001" num recibo é pior do que não dizer.
+    /// </summary>
+    public static DateOnly? DataDoPagamento(DocumentoFinanceiro documento)
+    {
+        if (documento.Tipo != TipoDocumentoFinanceiro.Recibo) return null;
+        var data = documento.Lancamento is { } l ? l.DataPagamento ?? l.Data : documento.Data;
+        return data.Year >= 1900 ? data : documento.Data.Year >= 1900 ? documento.Data : null;
+    }
 
     private static string? Prefixado(string prefixo, string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : prefixo + valor;

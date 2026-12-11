@@ -15,6 +15,7 @@
   diferentes).
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="@(Original is null ? "Pacote novo" : "Editar pacote do catálogo")" Largura="medio" AoFechar="AoFechar"
        Subtitulo="O que a clínica vende. A venda COPIA estes dados: mudar o preço aqui em novembro não reescreve o que o paciente comprou em março.">
@@ -83,6 +84,13 @@
         if (!PacotesNaTela.MontarCatalogo(Original, _nome, _tipo, _sessoes, _valor, _validade, out var pacote, out var erro))
         {
             _mensagem = erro;
+            return;
+        }
+        // R1-D21: R$ 0,00 pergunta antes de gravar (cortesia é legítima; esquecimento, não).
+        if (PacotesNaTela.PerguntaDeValorZero(pacote!) is { } pergunta
+            && !await Dialogos.ConfirmarAsync("Pacote sem valor", pergunta, confirmar: "Gravar por R$ 0,00", voltar: "Voltar e preencher"))
+        {
+            _mensagem = "Preencha o valor do pacote.";
             return;
         }
         try

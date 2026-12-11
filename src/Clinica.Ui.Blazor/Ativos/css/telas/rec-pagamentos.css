@@ -5,7 +5,11 @@
 .rec-pagamentos .rec-pag-busca .subtitulo{margin:0 0 var(--space-2)}
 .rec-pagamentos .rec-pag-busca-campo{padding:var(--space-4)}
 .rec-pagamentos .rec-pag-paciente{padding:var(--space-3) var(--space-4)}
-.rec-pagamentos .rec-pag-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* R1-D28 (1024): o cabeçalho "Ações" aparece inteiro, e a Situação cede largura para a tabela caber. */
+.rec-pagamentos th.rec-pag-acoes-col{width:130px;min-width:110px}
+.rec-pagamentos th.rec-pag-acoes-col.casal{width:180px}
+.rec-pagamentos th.rec-pag-situacao-col{width:240px}
+@media (max-width:1279px){.rec-pagamentos th.rec-pag-situacao-col{width:190px}}
 .rec-pagamentos .lista-cartao .cartao-titulo{margin-bottom:var(--space-3)}
 .rec-pagamentos td .selo + .secundario{margin-top:var(--space-1)}
 /* O casal (fatia 2): "Recibo" e "Recibo de cada um" um sobre o outro, alinhados à direita, sem quebrar o rótulo. */

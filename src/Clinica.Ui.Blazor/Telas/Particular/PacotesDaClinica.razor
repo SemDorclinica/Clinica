@@ -116,9 +116,12 @@
                                 <td class="nao-quebra"><Selo Tom="@(v.Ativo ? "sucesso" : "neutro")">@v.Situacao</Selo></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
-                                        <button type="button" class="botao mini primario" disabled="@(!(v.Ativo && PodeVender))"
-                                                title="@(v.Ativo ? (PodeVender ? "Debitar uma sessão à mão (a automática acontece ao concluir o atendimento)." : SemAcesso) : "Pacote sem saldo valendo.")"
-                                                @onclick="() => UsarSessaoAsync(v)">Usar sessão</button>
+                                        @if (PacotesNaTela.OfereceUsarSessao(v))
+                                        {
+                                            <button type="button" class="botao mini primario" disabled="@(!PodeVender)"
+                                                    title="@(PodeVender ? "Debitar uma sessão à mão (a automática acontece ao concluir o atendimento)." : SemAcesso)"
+                                                    @onclick="() => UsarSessaoAsync(v)">Usar sessão</button>
+                                        }
                                         <button type="button" class="botao mini icone" @onclick="() => _sessoes = v"
                                                 title="Sessões já debitadas — e a porta para devolver ao saldo a que foi debitada por engano"
                                                 aria-label="@($"Sessões do pacote {v.Nome} de {v.Paciente}")"><Icone Nome="historico" /></button>

@@ -170,7 +170,7 @@ public sealed class DocumentoFinanceiroService
             Data = lancamento.DataPagamento ?? lancamento.Data,
             FormaPagamento = lancamento.FormaPagamento,
             LancamentoFinanceiroId = lancamento.Id,
-            Corpo = "Recebi a importância descrita abaixo, referente aos serviços prestados.",
+            Corpo = DocumentosFinanceirosPdfService.CorpoDoRecibo,
             Itens = partes is { Count: > 0 }
                 ? [.. partes.Select(p => new ItemDocumentoFinanceiro
                     { Descricao = Modelos.CasalNaAgenda.ItemDoRecibo(p.Nome), Quantidade = 1, ValorUnitario = p.Valor })]
@@ -210,7 +210,7 @@ public sealed class DocumentoFinanceiroService
                 Data = lancamento.DataPagamento ?? lancamento.Data,
                 FormaPagamento = lancamento.FormaPagamento,
                 LancamentoFinanceiroId = lancamento.Id,
-                Corpo = "Recebi a importância descrita abaixo, referente aos serviços prestados.",
+                Corpo = DocumentosFinanceirosPdfService.CorpoDoRecibo,
                 Itens = [new ItemDocumentoFinanceiro { Descricao = Modelos.CasalNaAgenda.ItemDoRecibo(parte.Nome), Quantidade = 1, ValorUnitario = parte.Valor }]
             }, operador, ct));
         return (IReadOnlyList<DocumentoFinanceiro>)emitidos;

@@ -236,6 +236,15 @@ public static class PacotesNaTela
         return false;
     }
 
+    /// <summary>
+    /// R1-D21: pacote a R$ 0,00 no catálogo é quase sempre o valor esquecido — e a venda COPIA o
+    /// preço, então o pacote sairia de graça. Cortesia existe: pergunta, não recusa. Nulo = não pergunta.
+    /// </summary>
+    public static string? PerguntaDeValorZero(PacoteCatalogo pacote)
+        => pacote.Valor > 0m ? null
+         : $"\"{pacote.Nome}\" vai para o catálogo por R$ 0,00 — a venda copia esse preço, e o pacote sairia de graça. "
+           + "É uma cortesia mesmo? Se não, volte e preencha o valor.";
+
     public static string PerguntaDeExcluirDoCatalogo(LinhaDeCatalogoPacote l)
         => $"Tirar \"{l.Nome}\" da lista de venda? Os pacotes JÁ VENDIDOS continuam valendo — "
            + "eles guardam a própria cópia do que foi contratado.";
@@ -287,6 +296,31 @@ public static class PacotesNaTela
 
     /// <summary>"Nenhum pacote vendido" e "nenhum bate com o filtro" são respostas diferentes.</summary>
     public static string Vazio(bool filtroAtivo) => filtroAtivo ? VazioComFiltro : VazioSemFiltro;
+
+    /// <summary>
+    /// R8-D8 (Clínico, homologação 12/2026): "Usar sessão" só existe no pacote com saldo valendo.
+    /// Em Cancelado, Esgotado e Expirado o botão SAI da linha (não fica cinza): botão para
+    /// função que não se aplica é resquício, e o serviço recusaria o débito de qualquer jeito.
+    /// </summary>
+    public static bool OfereceUsarSessao(LinhaDePacoteVendido l) => l.Ativo;
+
+    /// <summary>
+    /// R17-D2: o orçamento de pacote diz TUDO o que falta de uma vez (antes parava no primeiro,
+    /// e com o formulário vazio a pessoa não via nada). Nulo = nada falta.
+    /// </summary>
+    public static (string? Pacote, string? Destinatario, string? Resumo) FaltaNoOrcamento(int? pacoteId, string? destinatario)
+    {
+        var pacote = pacoteId is null ? "Escolha o pacote a orçar." : null;
+        var para = string.IsNullOrWhiteSpace(destinatario) ? "Diga para quem é o orçamento." : null;
+        var resumo = (pacote, para) switch
+        {
+            (not null, not null) => "Falta escolher o pacote e dizer para quem é o orçamento.",
+            (not null, null) => "Falta escolher o pacote.",
+            (null, not null) => "Falta dizer para quem é o orçamento.",
+            _ => null
+        };
+        return (pacote, para, resumo);
+    }
 
     public static string PerguntaDeUsarSessao(LinhaDePacoteVendido l)
         => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}.";

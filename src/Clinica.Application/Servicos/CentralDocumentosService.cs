@@ -202,6 +202,13 @@ public sealed record FolhaEmitida(
     public bool Assinado { get; init; }
 
     /// <summary>
+    /// O papel é dos que o PACIENTE assina (termo) e ele ainda não assinou nem recusou — homologação
+    /// R2, R1-A8: a lista escrevia "Válida" num termo que ninguém assinou. A tela escreve
+    /// "Aguardando assinatura". Falso no financeiro e no cancelado.
+    /// </summary>
+    public bool AguardaAssinaturaDoPaciente { get; init; }
+
+    /// <summary>
     /// A chave da folha do catálogo (parcela 59). É por ela que a tela sabe qual acesso
     /// esta linha exige — para ver, e para cancelar ou republicar o link.
     ///
@@ -538,6 +545,7 @@ public sealed class CentralDocumentosService
         PublicadoAte = d.PublicadoAte,
         JaTeveLink = !string.IsNullOrWhiteSpace(d.TokenPublicacao),
         Assinado = d.AssinaturaTipo is not null,
+        AguardaAssinaturaDoPaciente = d.AguardaAssinaturaDoPaciente,
         Chave = Catalogo.FirstOrDefault(f => f.TipoClinico == d.Tipo)?.Chave ?? string.Empty
     };
 

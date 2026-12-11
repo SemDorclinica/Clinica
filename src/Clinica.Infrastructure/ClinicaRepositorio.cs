@@ -3961,6 +3961,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => _db.DocumentosFinanceiros
             .Include(d => d.Itens)
             .Include(d => d.Paciente)
+            // O lançamento que o recibo comprova: é dele o "Pago em" do PDF (R33-D1).
+            .Include(d => d.Lancamento)
             .FirstOrDefaultAsync(d => d.Id == documentoId, ct);
 
     public async Task<IReadOnlyList<DocumentoFinanceiro>> DocumentosFinanceirosAsync(

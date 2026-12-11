@@ -52,7 +52,12 @@
 .dc-resumo{margin:0;padding:0 var(--space-6) var(--space-3);color:var(--texto-secundario);font-size:var(--text-small-size)}
 .dc-tabela .principal{font-variant-numeric:tabular-nums}
 .dc-tabela td .secundario{display:block}
-.dc-detalhe,.dc-situacao{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-detalhe{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* R1-D27 (1024): o nome em "Para" não quebra uma palavra por linha, e o motivo do cancelamento
+   QUEBRA em linhas em vez de ser cortado com reticências — é o que a pessoa veio ler. */
+.dc-tabela td.dc-para{min-width:160px}
+.dc-tabela td.dc-situacao-celula{min-width:180px;max-width:300px}
+.dc-situacao{display:block;white-space:normal;overflow-wrap:anywhere}
 .dc-tabela .botoes-linha{flex-wrap:nowrap}
 .dc-tabela .botoes-linha .botao{white-space:nowrap}
 .dc-tabela .selo{margin-right:var(--space-2)}
