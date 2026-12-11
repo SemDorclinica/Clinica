@@ -155,10 +155,13 @@ public sealed partial class EstoqueService
         // O código de barras identifica a embalagem que se bipa na entrada: dois itens com o mesmo
         // deixam quem bipa adivinhando (homologação 11/12/2026, D55). Só se confere quando o código
         // MUDA, para não travar a edição de itens que já nasceram repetidos antes desta regra.
-        var barras = Limpar(dados.CodigoBarras);
-        if (barras is not null && !string.Equals(destino?.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)
+        // Os espaços do meio também saem (retestes de 11/12/2026): o leitor não os manda, e
+        // "789 1234" passava pela conferência como se fosse outro código que "7891234". Os itens
+        // antigos se comparam pela mesma forma, para pegar o repetido gravado antes desta regra.
+        var barras = NormalizarCodigoBarras(dados.CodigoBarras);
+        if (barras is not null && !string.Equals(NormalizarCodigoBarras(destino?.CodigoBarras), barras, StringComparison.OrdinalIgnoreCase)
             && (await _repo.ItensEstoqueAsync(false, ct))
-                .Any(i => i.Id != dados.Id && string.Equals(i.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)))
+                .Any(i => i.Id != dados.Id && string.Equals(NormalizarCodigoBarras(i.CodigoBarras), barras, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("O código de barras já pertence a outro item, inclusive inativo.");
         if (destino is null)
         {
@@ -167,7 +170,7 @@ public sealed partial class EstoqueService
         }
 
         destino.CodigoInterno = codigo;
-        destino.CodigoBarras = Limpar(dados.CodigoBarras);
+        destino.CodigoBarras = barras;
         destino.Fabricante = Limpar(dados.Fabricante);
         destino.Apresentacao = Limpar(dados.Apresentacao);
         destino.Grupo = dados.Grupo;
@@ -743,6 +746,10 @@ public sealed partial class EstoqueService
 
         return (Math.Round(total, 2), itens, completo);
     }
+
+    /// <summary>O código de barras sem espaço nenhum (nem nas pontas, nem no meio); vazio vira null.</summary>
+    public static string? NormalizarCodigoBarras(string? valor)
+        => string.IsNullOrWhiteSpace(valor) ? null : string.Concat(valor.Where(c => !char.IsWhiteSpace(c)));
 
     private static string? Limpar(string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();

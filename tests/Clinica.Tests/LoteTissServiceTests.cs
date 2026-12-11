@@ -191,6 +191,46 @@ public class LoteTissServiceTests : IDisposable
             .ThrowAsync<InvalidOperationException>().WithMessage("*está vazio*");
     }
 
+    [Fact]
+    public async Task Estorno_com_glosa_aberta_avisa_antes_e_a_glosa_nao_passa_para_o_numero_novo()
+    {
+        // Retestes de 11/12/2026: a glosa ficava numa "guia sem número" e voltava presa à baixa seguinte.
+        var c1 = await CriarCodigoBaixadoAsync("9301");
+        var faturamento = new FaturamentoService(_repo);
+        await new GlosaService(_repo).RegistrarAsync(c1.Id, new DateOnly(2026, 7, 20), "quantidade acima da autorizada", "2006");
+        _db.ChangeTracker.Clear();
+
+        var avisos = await faturamento.ConsequenciasDoEstornoAsync(c1.Id);
+        avisos.Should().ContainSingle(a => a.Contains("glosa em aberto") && a.Contains("20/07/2026") && a.Contains("2006"));
+
+        await faturamento.EstornarBaixaAsync(c1.Id, "número errado", "sec");
+        await faturamento.DarBaixaAsync(c1.Id, new DateOnly(2026, 7, 21), "9302", "sec", null);
+        _db.ChangeTracker.Clear();
+
+        var depois = (await _repo.ObterCodigoAsync(c1.Id))!;
+        depois.NumeroGuiaReal.Should().Be("9302");
+        depois.Glosa.Should().Be(StatusGlosa.SemGlosa);
+        depois.GlosaEmAberto.Should().BeFalse();
+        depois.MotivoGlosaCodigo.Should().BeNull();
+        depois.DataLimiteRecurso.Should().BeNull();
+        (await new GlosaService(_repo).ListarAsync(somenteEmAberto: true)).Should().NotContain(c => c.Id == c1.Id);
+    }
+
+    [Fact]
+    public void Estorno_guarda_a_glosa_anterior_na_observacao()
+    {
+        var c = new CodigoFaturamento { DataBaixa = new DateOnly(2026, 7, 11), NumeroGuiaReal = "9401", Status = StatusCodigo.Baixado };
+        c.RegistrarGlosa(new DateOnly(2026, 7, 20), "quantidade acima da autorizada", "2006");
+        c.Reapresentar(new DateOnly(2026, 7, 25));
+
+        c.EstornarBaixa("teste", "sec");
+
+        c.Glosa.Should().Be(StatusGlosa.SemGlosa);
+        c.DataReapresentacao.Should().BeNull();
+        c.ObservacaoBaixa.Should().Contain("guia anterior: 9401").And.Contain("glosa anterior: reapresentada em 20/07/2026")
+            .And.Contain("código 2006").And.Contain("quantidade acima da autorizada");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

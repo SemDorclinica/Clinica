@@ -232,6 +232,12 @@ public sealed class FaturamentoService
             avisos.Add($"A guia está no lote nº {lote.Numero} ({situacao}) e sai dele."
                 + (restam == 0 ? " O lote fica vazio e não poderá ser marcado como enviado." : $" O lote fica com {restam} guia(s)."));
         }
+        // Retestes de 11/12/2026: a glosa é da guia com ESTE número; o estorno a encerra (fica na
+        // observação) para ela não voltar presa ao número da próxima baixa.
+        if (codigo.GlosaEmAberto)
+            avisos.Add($"A guia tem glosa em aberto ({(codigo.Glosa == StatusGlosa.Reapresentada ? "reapresentada" : "glosada")} em {codigo.DataGlosa:dd/MM/yyyy}"
+                + (string.IsNullOrWhiteSpace(codigo.MotivoGlosaCodigo) ? "" : $", código {codigo.MotivoGlosaCodigo}")
+                + "). O estorno encerra essa glosa e o recurso dela: ela fica só no histórico da guia e não passa para o número da próxima baixa.");
         if (await _repo.ExisteEntradaVivaAsync(codigo.Id, null, ct))
             avisos.Add("A receita desta guia continua no Caixa: se o dinheiro não entrou, cancele-a lá.");
         return avisos;

@@ -1,3 +1,4 @@
+using Clinica.Application.Formatacao;
 using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
@@ -808,6 +809,51 @@ public class FinanceiroAchadosTests : IDisposable
 
         a.Nome = "Item A ficticio (editado)";
         await estoque.SalvarItemAsync(a, "gerente"); // o próprio item, com o mesmo código, grava
+    }
+
+    [Fact]
+    public async Task D55_espacos_no_meio_do_codigo_de_barras_nao_escapam_da_conferencia()
+    {
+        // Retestes de 11/12/2026: "789 0000 000017" passava como outro código.
+        var estoque = new EstoqueService(_repo);
+        var a = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Item C ficticio", Unidade = "un", Ativo = true, CodigoBarras = "789 0000\t000024" }, "gerente");
+        a.CodigoBarras.Should().Be("7890000000024");
+
+        var segundo = () => estoque.SalvarItemAsync(new ItemEstoque { Nome = "Item D ficticio", Unidade = "un", Ativo = true, CodigoBarras = "7890 000 000 024" }, "gerente");
+        await segundo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*código de barras já pertence*");
+
+        EstoqueService.NormalizarCodigoBarras("   ").Should().BeNull();
+        EstoqueService.NormalizarCodigoBarras(" 78 90 ").Should().Be("7890");
+    }
+
+    // ---------- D42 (retestes): "50 reais" dizia "Informe um valor maior que zero" ----------
+
+    [Theory]
+    [InlineData("50 reais", "Valor não reconhecido. Use só números, como 1.250,00.")]
+    [InlineData("abc", "Valor não reconhecido. Use só números, como 1.250,00.")]
+    [InlineData("", "Informe o valor.")]
+    [InlineData("0", "O valor precisa ser maior que zero.")]
+    [InlineData("-5", "O valor precisa ser maior que zero.")]
+    [InlineData("1 250,00", null)]
+    [InlineData("150,00", null)]
+    public void D42_frase_diz_por_que_o_valor_foi_recusado(string texto, string? frase)
+        => LeituraDeValores.RecusaDoValor(texto, "1.250,00").Should().Be(frase);
+
+    // ---------- D58 (retestes): período invertido virava "Não foi possível verificar os materiais" ----------
+
+    [Fact]
+    public void D58_periodo_dos_materiais_e_conferido_antes_da_leitura()
+    {
+        var hoje = new DateOnly(2026, 12, 11);
+        TelaDoEstoque.RecusaDoPeriodoMateriais(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 1), hoje)
+            .Should().Contain("data final (Até)").And.Contain("antes da inicial");
+        TelaDoEstoque.RecusaDoPeriodoMateriais(new DateOnly(1999, 12, 1), new DateOnly(2026, 12, 1), hoje)
+            .Should().NotBeNull();
+        TelaDoEstoque.RecusaDoPeriodoMateriais(null, new DateOnly(2026, 12, 1), hoje).Should().NotBeNull();
+        TelaDoEstoque.RecusaDoPeriodoMateriais(new DateOnly(2026, 9, 1), new DateOnly(2026, 12, 11), hoje)
+            .Should().Be("Escolha um período de até 93 dias (o escolhido tem 102).");
+        TelaDoEstoque.RecusaDoPeriodoMateriais(new DateOnly(2026, 9, 10), new DateOnly(2026, 12, 11), hoje).Should().BeNull(); // 93 dias
+        TelaDoEstoque.RecusaDoPeriodoMateriais(hoje, hoje, hoje).Should().BeNull();
     }
 
     public void Dispose()

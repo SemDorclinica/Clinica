@@ -242,7 +242,7 @@
         if (_ocupado) return;
         _mensagem = null;
         if (string.IsNullOrWhiteSpace(_descricao)) { _mensagem = "Informe a descrição do lançamento."; return; }
-        if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor)) { _mensagem = "Informe um valor maior que zero (ex.: 1.250,00)."; return; }
+        if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor)) { _mensagem = LeituraDeValores.RecusaDoValor(_valor, "1.250,00"); return; }
         if (_dataVazia) { _mensagem = "Informe a data (competência) do lançamento."; return; }
         try
         {

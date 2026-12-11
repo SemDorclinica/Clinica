@@ -5233,5 +5233,14 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     sem nova auditoria (D57); item inativo não pede reposição (D54); código de barras repetido é
     recusado quando MUDA, para não travar itens que já nasceram repetidos (D55); Pix sem chave aponta
     "Configurações da clínica → aba Clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
+  - **Sobras dos retestes de 11/12**: a lista de sugestões de paciente fecha com o Esc SEM o Esc subir
+    ao `Modal` (`SeletorDePaciente`, `stopPropagation` só com a lista aberta; A30); o código de barras
+    perde TODOS os espaços, também os do meio, e a conferência de repetido compara essa forma
+    (`EstoqueService.NormalizarCodigoBarras`; D55); valor ilegível diz "Valor não reconhecido" em vez
+    de "maior que zero" (`LeituraDeValores.RecusaDoValor`; D42); o período dos materiais é conferido
+    antes da leitura e a recusa aparece ao lado das datas, não como falha de leitura
+    (`TelaDoEstoque.RecusaDoPeriodoMateriais`; D58). **Estorno com glosa aberta**: a confirmação avisa
+    (`ConsequenciasDoEstornoAsync`) e o `EstornarBaixa` encerra a glosa, guardando-a na observação ao
+    lado da guia e do lote anteriores; a glosa é da guia com aquele número e não passa para a baixa nova.
   - **Não feito de propósito**: dígito verificador do CNPJ da clínica (D22) — testes, sementes e a
     homologação usam CNPJs fictícios sem DV válido; só o e-mail ganhou crítica.
