@@ -72,8 +72,25 @@ public static class AssinanteDoDocumento
     /// emitindo declaração de comparecimento, pedido e receita comum como sempre.
     /// </para>
     public static bool PodeAssinar(TipoDocumentoClinico tipo, Profissional profissional)
-        => !SoPrescritor(tipo)
-           || Clinica.Application.Modelos.RegistroDoPrescritor.De(profissional).Conselho is null or "CRM" or "CRO";
+        => !SoPrescritor(tipo) || ConselhoConhecido(profissional) is null or "CRM" or "CRO";
+
+    /// <summary>
+    /// O conselho do cadastro, pelos campos TISS ou pelo registro escrito.
+    /// </summary>
+    /// <remarks>
+    /// Reteste da homologação (11/12/2026, R6-A1): o registro escrito com algo depois do número
+    /// ("COREN-XX 000000 (fictício)", "COREN-RJ 123456 - enfermeira") não casa o padrão inteiro de
+    /// <see cref="Clinica.Application.Modelos.RegistroDoPrescritor"/>, o conselho ficava DESCONHECIDO e a
+    /// enfermeira voltava à lista do atestado médico. Aqui basta a sigla no começo do texto, desde que seja
+    /// um conselho da tabela TISS: texto livre que não começa por sigla continua "desconhecido" (regra de nov/2026).
+    /// </remarks>
+    private static string? ConselhoConhecido(Profissional profissional)
+    {
+        var conselho = Clinica.Application.Modelos.RegistroDoPrescritor.De(profissional).Conselho;
+        if (conselho is not null || string.IsNullOrWhiteSpace(profissional.RegistroConselho)) return conselho;
+        var sigla = System.Text.RegularExpressions.Regex.Match(profissional.RegistroConselho.Trim(), @"^[A-Za-z]{2,7}(?![A-Za-z])").Value;
+        return Clinica.Domain.Regras.DominiosTiss.ConselhoPelaSigla(sigla) is null ? null : sigla.ToUpperInvariant();
+    }
 
     /// <summary>Papéis que só quem prescreve (CRM/CRO) assina.</summary>
     public static bool SoPrescritor(TipoDocumentoClinico tipo)
