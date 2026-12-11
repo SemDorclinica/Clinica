@@ -71,7 +71,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => await ConsultaParcelasCartao().Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoConfirmadasAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao().Where(p => p.RecebidoEm >= de && p.RecebidoEm <= ate).ToListAsync(ct);
+        => await ConsultaParcelasCartao()
+            .Where(p => (p.RecebidoEm >= de && p.RecebidoEm <= ate) || p.RecebidoEm < p.Lancamento.Data).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoParaConciliacaoAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
         => await ConsultaParcelasCartao().Where(p => (p.RecebidoEm ?? p.Previsao) >= de && (p.RecebidoEm ?? p.Previsao) <= ate).ToListAsync(ct);
@@ -309,8 +310,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosGlosadosAsync(bool somenteEmAberto, CancellationToken ct = default)
     {
+        // O lote (nº e protocolo) e a guia conferida (valor) entram no recurso de glosa (B4).
         var query = _db.Codigos
             .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            .Include(c => c.Lote)
+            .Include(c => c.GuiaAns)
             .Where(c => c.Glosa != StatusGlosa.SemGlosa);
         if (somenteEmAberto)
             query = query.Where(c => c.Glosa == StatusGlosa.Glosada || c.Glosa == StatusGlosa.Reapresentada);
@@ -334,19 +338,24 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
         if (!string.IsNullOrWhiteSpace(filtro.TermoPaciente))
         {
-            var nome = filtro.TermoPaciente.ToLower();
+            var nome = filtro.TermoPaciente.Trim().ToLower();
             var digitos = Cpf.Normalizar(filtro.TermoPaciente);
             q = q.Where(c => c.Atendimento!.Paciente!.Nome.ToLower().Contains(nome)
                              || (digitos.Length > 0 && c.Atendimento!.Paciente!.Documento != null
                                  && c.Atendimento!.Paciente!.Documento.Contains(digitos)));
         }
 
+        // A42 (homologação 11/12/2026): o número colado do portal/e-mail vem com espaço; o
+        // recorte da tela já mostrava sem ele e a busca dava 0 guias.
         if (!string.IsNullOrWhiteSpace(filtro.NumeroGuia))
-            q = q.Where(c => c.NumeroGuiaReal != null && c.NumeroGuiaReal.Contains(filtro.NumeroGuia));
+        {
+            var numero = filtro.NumeroGuia.Trim();
+            q = q.Where(c => c.NumeroGuiaReal != null && c.NumeroGuiaReal.Contains(numero));
+        }
 
         if (!string.IsNullOrWhiteSpace(filtro.TermoObservacao))
         {
-            var obs = filtro.TermoObservacao.ToLower();
+            var obs = filtro.TermoObservacao.Trim().ToLower();
             q = q.Where(c => c.ObservacaoPendencia != null && c.ObservacaoPendencia.ToLower().Contains(obs));
         }
 
@@ -401,6 +410,14 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(l => l.Codigos).ThenInclude(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
             .Include(l => l.Codigos).ThenInclude(c => c.GuiaAns)
             .FirstOrDefaultAsync(l => l.Id == loteId, ct);
+
+    public async Task<IReadOnlyList<CodigoFaturamento>> CodigosComNumeroDeGuiaAsync(string numero, int excetoCodigoId, CancellationToken ct = default)
+        => await _db.Codigos.AsNoTracking()
+            .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            .Where(c => c.Id != excetoCodigoId && c.NumeroGuiaReal == numero)
+            .OrderBy(c => c.Id)
+            .Take(5)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosBaixadosSemLoteAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Codigos
@@ -2370,6 +2387,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(d => d.Profissional)
             .FirstOrDefaultAsync(d => d.CodigoVerificacao == codigo, ct);
 
+    public Task<DocumentoFinanceiro?> ObterDocumentoFinanceiroPorCodigoAsync(
+        string codigo, CancellationToken ct = default)
+        => _db.DocumentosFinanceiros.AsNoTracking()
+            .Include(d => d.Paciente)
+            .FirstOrDefaultAsync(d => d.CodigoVerificacao == codigo, ct);
+
     public Task<EmissorDocumento?> UltimoEmissorDoProfissionalAsync(int profissionalId, CancellationToken ct = default)
         => ConsultaUltimoEmissorDoProfissional(profissionalId).FirstOrDefaultAsync(ct);
 
@@ -3552,9 +3575,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => await _db.Lancamentos.AsNoTracking()
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
+            // B7: a confirmação datada ANTES da venda (digitação errada, gravada antes da trava de
+            // 11/12/2026) aparece sempre, para poder ser desfeita — senão sumia das duas abas.
             .Where(l => l.RecebimentoConfirmadoEm != null
-                        && l.RecebimentoConfirmadoEm >= de
-                        && l.RecebimentoConfirmadoEm <= ate)
+                        && ((l.RecebimentoConfirmadoEm >= de && l.RecebimentoConfirmadoEm <= ate)
+                            || l.RecebimentoConfirmadoEm < l.Data))
             .OrderByDescending(l => l.RecebimentoConfirmadoEm).ThenBy(l => l.Id)
             .ToListAsync(ct);
 
@@ -3889,6 +3914,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         MovimentoEstoque movimento, CancellationToken ct = default)
         => await _db.MovimentosEstoque.AddAsync(movimento, ct);
 
+    public async Task<MovimentoEstoque?> ObterMovimentoEstoqueParaCorrigirAsync(
+        int movimentoId, CancellationToken ct = default)
+        => await _db.MovimentosEstoque.FirstOrDefaultAsync(m => m.Id == movimentoId, ct);
+
     // A soma acontece no BANCO: puxar o extrato inteiro para somar em memória seria
     // arrastar todo o histórico de movimentos a cada abertura da tela.
     public async Task<IReadOnlyDictionary<int, decimal>> SaldosEstoqueAsync(CancellationToken ct = default)
@@ -4061,7 +4090,23 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     // ---- Financeiro ----
 
     public async Task AdicionarLancamentoAsync(LancamentoFinanceiro lancamento, CancellationToken ct = default)
-        => await _db.Lancamentos.AddAsync(lancamento, ct);
+    {
+        // A43 (homologação 11/12/2026): o lançamento automático sem categoria nasce na
+        // categoria do Plano de contas cujo CÓDIGO é o da origem dele (pacote, guia, sessão).
+        // Num lugar só, porque são onze portas de criação; sem a categoria, nada muda.
+        if (lancamento.CategoriaFinanceiraId is null && lancamento.Categoria is null
+            && Clinica.Domain.Regras.CategoriaPorOrigem.Codigo(lancamento) is { } codigo)
+            lancamento.CategoriaFinanceiraId = await CategoriaAtivaPorCodigoAsync(codigo, lancamento.Tipo, ct);
+        await _db.Lancamentos.AddAsync(lancamento, ct);
+    }
+
+    public Task<int?> CategoriaAtivaPorCodigoAsync(string codigo, TipoLancamento tipo, CancellationToken ct = default)
+        => _db.CategoriasFinanceiras.AsNoTracking()
+            // Sem diferença de maiúsculas: o Plano de contas já recusa "pacote" ao lado de "PACOTE".
+            .Where(c => c.Ativa && c.Tipo == tipo && c.Codigo.ToUpper() == codigo.ToUpper())
+            .OrderBy(c => c.Id)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync(ct);
 
     public async Task<LancamentoFinanceiro?> ObterLancamentoAsync(int lancamentoId, CancellationToken ct = default)
         => await _db.Lancamentos.FirstOrDefaultAsync(l => l.Id == lancamentoId, ct);
@@ -4069,12 +4114,15 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default)
     {
+        // A14 (homologação 11/12/2026): a mesma data do Fluxo (DataDoFluxo) — realizado pelo
+        // pagamento, previsto pelo VENCIMENTO. Pela competência, as três parcelas de um pacote
+        // vendido hoje para 2027 inflavam a "Projeção do mês" de dezembro.
         var q = _db.Lancamentos
             .Include(l => l.Categoria)
             .Include(l => l.Paciente)
-            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) >= inicio
-                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) <= fim)
-            .OrderByDescending(l => l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data)
+            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) >= inicio
+                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) <= fim)
+            .OrderByDescending(l => l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data)
             .ThenByDescending(l => l.Id);
 
         // O corte vai para o SQL: materializar o período inteiro para depois descartar
@@ -4101,6 +4149,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             // O mesmo vale para a forma de pagamento Convênio lançada à mão no Caixa.
             .Where(l => l.CodigoFaturamentoId == null)
             .Where(l => l.FormaPagamento != FormaPagamento.Convenio)
+            // A COMPRA DE PACOTE (A38, homologação 11/12/2026) também fica de fora: R$ 1.350
+            // por dez sessões não é o preço de uma sessão, e virava "Valor 1350,00 igual à
+            // sessão de …" no fechamento de uma sessão coberta pelo próprio pacote.
+            .Where(l => l.PacotePacienteId == null)
             // O CASAL (dez/2026, fatia 1): a entrada única do casal não é o "combinado" individual
             // de ninguém — no casal misto ela é a metade, e viraria o preço da próxima sessão sozinha.
             .Where(l => l.AgendamentoId == null || !_db.Agendamentos.Any(a => a.Id == l.AgendamentoId && a.CasalId != null))
@@ -4109,8 +4161,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<Clinica.Application.Modelos.ValorLancamento>>
         ValoresDeLancamentoNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
-            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) >= inicio
-                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) <= fim)
+            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) >= inicio
+                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) <= fim)
             .Select(l => new Clinica.Application.Modelos.ValorLancamento(
                 l.Tipo, l.Status, l.Valor, l.ValorTaxa, l.ValorImposto))
             .ToListAsync(ct);

@@ -45,6 +45,26 @@ public static class RegraNumeroGuia
         _ => FormatoNumeroGuia.SemValidacao
     };
 
+    /// <summary>Tamanho máximo do número da guia no padrão TISS 4.01 (st_texto20).</summary>
+    public const int TamanhoMaximo = 20;
+
+    /// <summary>
+    /// Limpa o que a pessoa copia do papel junto do número (Homologação D36): nas operadoras que
+    /// numeram só com dígitos, espaços, pontos, traços e barras saem — "123.456 789" vira
+    /// "123456789". Nos outros formatos, só as pontas. Em branco continua em branco.
+    /// </summary>
+    public static string? Normalizar(string? numero, FormatoNumeroGuia formato)
+    {
+        if (numero is null) return null;
+        var valor = numero.Trim();
+        if (formato == FormatoNumeroGuia.SomenteNumeros)
+        {
+            var semSeparador = new string(valor.Where(c => !(c is ' ' or '.' or '-' or '/' or '\u00A0')).ToArray());
+            if (semSeparador.Length > 0 && semSeparador.All(char.IsDigit)) return semSeparador;
+        }
+        return valor;
+    }
+
     /// <summary>
     /// Critica o número digitado. Devolve a frase a mostrar, ou <c>null</c> quando passa.
     ///
@@ -54,8 +74,15 @@ public static class RegraNumeroGuia
     /// </summary>
     public static string? Criticar(string? numero, FormatoNumeroGuia formato)
     {
-        var valor = (numero ?? string.Empty).Trim();
+        var valor = Normalizar(numero, formato) ?? string.Empty;
         if (valor.Length == 0) return null;
+
+        // Homologação 11/12/2026 (B1): limite do PADRÃO, não da operadora — o XSD TISS 4.01
+        // define numeroGuiaPrestador como st_texto20. Um número de 25 dígitos passava na baixa
+        // e a operadora recusava o LOTE INTEIRO no XSD. Vale em qualquer formato.
+        if (valor.Length > TamanhoMaximo)
+            return $"O número da guia tem {valor.Length} caracteres; o padrão TISS aceita no máximo {TamanhoMaximo}. "
+                + "Confira se não colou dois números juntos.";
 
         return formato switch
         {

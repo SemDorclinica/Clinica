@@ -183,7 +183,7 @@
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
 
-    private decimal? Contado => LeituraDeValores.TentarLerDecimal(_contado, out var v) ? v : null;
+    private decimal? Contado => LeituraDeValores.TentarLerValorOuZero(_contado, out var v) ? v : null;
     private decimal? Diferenca => Contado is { } c && _proposta is not null ? c - _proposta.Esperado : null;
     /// <summary>A justificativa aparece SÓ com divergência — pedi-la sempre a transformaria em ritual.</summary>
     private bool TemDiferenca => Diferenca is { } d && d != 0m;

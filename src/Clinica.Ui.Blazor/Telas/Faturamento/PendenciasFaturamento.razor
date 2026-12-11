@@ -795,7 +795,7 @@
 
     private static string DiasRestantes(int dias) => dias switch
     {
-        _ when dias < 0 => $"prazo vencido há {-dias} dia(s)",
+        _ when dias < 0 => $"prazo vencido há {PainelPendenciasFaturamento.Dias(-dias)}",
         0 => "último dia",
         1 => "falta 1 dia",
         _ => $"faltam {dias} dias"
@@ -803,8 +803,8 @@
 
     private static string VenceEm(int dias) => dias switch
     {
-        _ when dias < 0 => $"vencida há {-dias} dia(s)",
+        _ when dias < 0 => $"vencida há {PainelPendenciasFaturamento.Dias(-dias)}",
         0 => "vence hoje",
-        _ => $"vence em {dias} dia(s)"
+        _ => $"vence em {PainelPendenciasFaturamento.Dias(dias)}"
     };
 }

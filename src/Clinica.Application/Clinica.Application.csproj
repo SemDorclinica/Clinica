@@ -21,6 +21,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Recursos\Marca\*.png" />
     <EmbeddedResource Include="Recursos\Medicamentos\*.json" />
+    <!-- XSD oficiais do TISS 4.01.00 (Homologação 11/12/2026, B1/B8): o lote e o recurso são
+         validados no padrão na hora de gerar, também no servidor web, onde não há %APPDATA%. -->
+    <EmbeddedResource Include="Recursos\TissXsd401\*.xsd" LogicalName="TissXsd401.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <PropertyGroup>

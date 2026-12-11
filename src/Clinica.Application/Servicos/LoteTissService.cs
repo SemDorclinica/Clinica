@@ -13,6 +13,14 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public sealed class LoteTissService
 {
+    /// <summary>
+    /// A coluna "Glosadas" da lista de lotes. Lote ainda só GERADO não foi à operadora, então
+    /// não tem glosa DELE: uma guia glosada à mão antes (em Faturados) não conta ali, senão quem
+    /// lê pensa que a operadora já glosou o lote (homologação 11/12/2026, D39).
+    /// </summary>
+    public static int GlosadasParaMostrar(LoteTiss lote)
+        => lote.Status == StatusLoteTiss.Gerado ? 0 : lote.Codigos.Count(c => c.Glosa != Domain.StatusGlosa.SemGlosa);
+
     private readonly IClinicaRepositorio _repo;
     private readonly ParametrosService _parametros;
 
@@ -93,6 +101,14 @@ public sealed class LoteTissService
         string? operador = null, CancellationToken ct = default)
     {
         var lote = await ObterAsync(loteId, ct);
+        // A6 (homologação 11/12/2026): a data vazia gravava 01/01/0001 e 2099 passava. O envio
+        // acontece entre a geração do lote e hoje.
+        Domain.Regras.DatasDigitadas.Exigir(data, "a data do envio", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: lote.DataGeracao, nomeDoLimite: "a geração do lote");
+        // A1: o estorno de baixa tira a guia do lote; lote sem guia não tem o que enviar.
+        if (lote.Codigos.Count == 0)
+            throw new InvalidOperationException(
+                $"O lote nº {lote.Numero} está vazio (as guias saíram dele por estorno da baixa). Não há o que enviar.");
         lote.MarcarEnviado(data, protocolo);
         await Auditar(operador, "LoteEnviado",
             $"Lote nº {lote.Numero} enviado em {data:dd/MM/yyyy}" +
@@ -109,6 +125,19 @@ public sealed class LoteTissService
         string? operador = null, CancellationToken ct = default)
     {
         var lote = await ObterAsync(loteId, ct);
+        // A6: o retorno chega depois do envio e nunca no futuro.
+        Domain.Regras.DatasDigitadas.Exigir(dataRetorno, "a data do retorno", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: lote.DataEnvio ?? lote.DataGeracao, nomeDoLimite: lote.DataEnvio is null ? "a geração do lote" : "o envio");
+        // A5: guia marcada como glosada sem motivo não diz nada a quem vai recorrer (o mesmo
+        // critério do Registrar glosa avulso: código ANS, e o complemento quando é 9999).
+        foreach (var d in decisoes.Where(d => d.Glosada))
+        {
+            if (string.IsNullOrWhiteSpace(d.MotivoCodigo) && string.IsNullOrWhiteSpace(d.MotivoTexto))
+                throw new InvalidOperationException("Informe o motivo da glosa de cada guia marcada como glosada.");
+            if (d.MotivoCodigo?.Trim() == MotivosGlosa.CodigoOutros && string.IsNullOrWhiteSpace(d.MotivoTexto))
+                throw new InvalidOperationException(
+                    "Com o motivo 9999 (Outro motivo), descreva no complemento o que a operadora informou.");
+        }
         var prazo = await _parametros.ObterPrazoRecursoGlosaAsync(ct);
 
         var glosadas = 0;

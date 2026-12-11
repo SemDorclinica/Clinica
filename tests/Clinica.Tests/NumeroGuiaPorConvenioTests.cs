@@ -46,9 +46,15 @@ public class NumeroGuiaPorConvenioTests : IDisposable
     [Theory]
     [InlineData("O12345")]   // o "O" no lugar do zero — o erro que a regra existe para pegar
     [InlineData("G-1234")]
-    [InlineData("1234 5678")]
     public void SomenteNumeros_recusa_o_que_nao_e_digito(string numero)
         => RegraNumeroGuia.Criticar(numero, FormatoNumeroGuia.SomenteNumeros).Should().NotBeNull();
+
+    [Fact] // D36 (homologação 11/12/2026): espaço e ponto saem sozinhos num convênio "só números"
+    public void SomenteNumeros_tira_espacos_e_pontos_em_vez_de_recusar()
+    {
+        RegraNumeroGuia.Criticar("1234 5678", FormatoNumeroGuia.SomenteNumeros).Should().BeNull();
+        RegraNumeroGuia.Normalizar("1234 5678", FormatoNumeroGuia.SomenteNumeros).Should().Be("12345678");
+    }
 
     [Theory]
     [InlineData("AB12345")]

@@ -25,6 +25,13 @@ public sealed record Extrato(
     IReadOnlyList<LinhaExtrato> Linhas, DateOnly? Inicio, DateOnly? Fim, string? Conta)
 {
     public string? IdentificacaoConta { get; init; }
+
+    /// <summary>
+    /// Transações que o leitor NÃO aproveitou, ditas em frases (A10 e A22, homologação
+    /// 11/12/2026): valor ilegível, FITID repetido no mesmo arquivo, data fora do período que
+    /// o próprio arquivo declara. Antes eram puladas em silêncio.
+    /// </summary>
+    public IReadOnlyList<string> Avisos { get; init; } = [];
 }
 
 /// <summary>
@@ -80,13 +87,27 @@ public static class LeitorOfx
             return new Extrato([], null, null, null);
 
         var linhas = new List<LinhaExtrato>();
+        var ilegiveis = new List<string>();
+        var repetidas = 0;
+        var fitids = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (Match m in Transacao.Matches(conteudo))
         {
             var corpo = m.Groups["corpo"].Value;
 
             if (LerData(Campo(corpo, "DTPOSTED")) is not { } data) continue;
-            if (LerValor(Campo(corpo, "TRNAMT")) is not { } valor) continue;
+            if (LerValor(Campo(corpo, "TRNAMT")) is not { } valor)
+            {
+                if (Campo(corpo, "TRNAMT") is { } bruto) ilegiveis.Add(bruto);
+                continue;
+            }
+            // A10: o mesmo FITID duas vezes no arquivo é a mesma transação — conciliar as
+            // duas casaria um lançamento a uma linha que não existe.
+            if (Campo(corpo, "FITID") is { } fitid && !fitids.Add(fitid))
+            {
+                repetidas++;
+                continue;
+            }
 
             // Sem FITID o banco não deu identificador — cai para um sintético com os
             // dados da própria linha. Não é tão bom (dois PIX iguais no mesmo dia
@@ -104,14 +125,30 @@ public static class LeitorOfx
                 { IdentidadeBancariaInformada = Campo(corpo, "FITID") is not null });
         }
 
+        var declaradoInicio = LerData(Campo(conteudo, "DTSTART"));
+        var declaradoFim = LerData(Campo(conteudo, "DTEND"));
+        var avisos = new List<string>();
+        if (ilegiveis.Count > 0)
+            avisos.Add(ilegiveis.Count == 1
+                ? $"1 linha não pôde ser lida (valor '{ilegiveis[0]}')."
+                : $"{ilegiveis.Count} linhas não puderam ser lidas (valores {string.Join(", ", ilegiveis.Take(3).Select(v => $"'{v}'"))}).");
+        if (repetidas > 0)
+            avisos.Add(repetidas == 1 ? "1 linha repetida (mesmo identificador do banco) foi ignorada."
+                                      : $"{repetidas} linhas repetidas (mesmo identificador do banco) foram ignoradas.");
+        var fora = linhas.Count(l => (declaradoInicio is { } di && l.Data < di) || (declaradoFim is { } df && l.Data > df));
+        if (fora > 0)
+            avisos.Add(fora == 1 ? "1 linha tem data fora do período que o próprio arquivo declara."
+                                 : $"{fora} linhas têm data fora do período que o próprio arquivo declara.");
+
         return new Extrato(
             linhas,
-            LerData(Campo(conteudo, "DTSTART")) ?? linhas.MinBy(l => l.Data)?.Data,
-            LerData(Campo(conteudo, "DTEND")) ?? linhas.MaxBy(l => l.Data)?.Data,
+            declaradoInicio ?? linhas.MinBy(l => l.Data)?.Data,
+            declaradoFim ?? linhas.MaxBy(l => l.Data)?.Data,
             Campo(conteudo, "ACCTID"))
         {
             IdentificacaoConta = Campo(conteudo, "ACCTID") is { } conta
-                ? $"{Campo(conteudo, "BANKID")}|{Campo(conteudo, "BRANCHID")}|{conta}" : null
+                ? $"{Campo(conteudo, "BANKID")}|{Campo(conteudo, "BRANCHID")}|{conta}" : null,
+            Avisos = avisos
         };
     }
 
@@ -140,12 +177,29 @@ public static class LeitorOfx
     /// apontaria uma diferença de cem vezes sem ninguém entender por quê. É a mesma
     /// armadilha que o <c>ParametrosService</c> já evita ao ler número que precisa voltar
     /// a ser número.
+    ///
+    /// A22 (homologação 11/12/2026): há banco que exporta com VÍRGULA decimal ("150,00",
+    /// "-1.250,00"). Lido em invariante, "150,00" virava 15000 (a vírgula passava por milhar)
+    /// e "1.250,00" era pulado em silêncio. Regra: quando há vírgula e ela é o ÚLTIMO
+    /// separador, ela é a decimal e o ponto é milhar; senão, o formato padrão do OFX.
     /// </summary>
-    private static decimal? LerValor(string? texto)
-        => texto is not null
-           && decimal.TryParse(
-               texto, NumberStyles.Number | NumberStyles.AllowLeadingSign,
-               CultureInfo.InvariantCulture, out var v)
-            ? v
-            : null;
+    public static decimal? LerValor(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return null;
+        var t = texto.Trim();
+        var virgula = t.LastIndexOf(',');
+        if (virgula >= 0 && virgula > t.LastIndexOf('.'))
+        {
+            // Vírgula decimal: no máximo 2 casas depois dela; o ponto, se houver, é milhar.
+            if (t.Length - virgula - 1 is < 1 or > 2) return null;
+            t = t.Replace(".", "").Replace(',', '.');
+        }
+        else if (virgula >= 0)
+        {
+            // "1,250.00": vírgula de milhar no padrão americano — tirada antes de ler.
+            t = t.Replace(",", "");
+        }
+        return decimal.TryParse(t, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture, out var v) ? v : null;
+    }
 }

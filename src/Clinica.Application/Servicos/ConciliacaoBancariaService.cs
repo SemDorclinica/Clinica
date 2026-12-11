@@ -48,6 +48,9 @@ public sealed record ResultadoConciliacao(
     DateOnly? Fim,
     string? Conta)
 {
+    /// <summary>O que o leitor do OFX deixou de fora, em frases (A10/A22).</summary>
+    public IReadOnlyList<string> Avisos { get; init; } = [];
+
     public int Casadas => Linhas.Count(l => l.Situacao is SituacaoConciliacao.Casada or SituacaoConciliacao.DepositoCartao);
     public int Pendentes => Linhas.Count(l => l.Situacao is SituacaoConciliacao.Ambigua
                                                         or SituacaoConciliacao.SoNoBanco);
@@ -106,7 +109,7 @@ public sealed class ConciliacaoBancariaService
         if (extrato.Linhas.Count == 0)
             return new ResultadoConciliacao(
                 Array.Empty<LinhaConciliada>(), Array.Empty<ItemConciliacao>(),
-                extrato.Inicio, extrato.Fim, extrato.Conta);
+                extrato.Inicio, extrato.Fim, extrato.Conta) { Avisos = extrato.Avisos };
 
         // A janela de busca é a do extrato ESTICADA pela folga dos dois lados — senão o
         // lançamento do dia 31 que caiu no dia 2 ficaria de fora por um dia.
@@ -194,7 +197,7 @@ public sealed class ConciliacaoBancariaService
             .ToList();
 
         return new ResultadoConciliacao(
-            linhas, soNoSistema, extrato.Inicio, extrato.Fim, extrato.Conta);
+            linhas, soNoSistema, extrato.Inicio, extrato.Fim, extrato.Conta) { Avisos = extrato.Avisos };
     }
 
     // Mantido para integrações anteriores que já fornecem uma identidade bancária.

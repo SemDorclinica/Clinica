@@ -194,6 +194,15 @@ public sealed class RecebiveisService
                 throw new InvalidOperationException("Desfaça primeiro a conciliação no extrato bancário; o depósito conferido não pode ser alterado isoladamente.");
             if (parcelas.Any(p => p.Lancamento.Status != StatusLancamento.Realizado))
                 throw new InvalidOperationException("Este pagamento não está realizado. Atualize a lista.");
+            // B7 (homologação 11/12/2026): "Caiu em" 01/01/2020 ou um dia antes da venda eram aceitos,
+            // e o crédito sumia das duas abas. O depósito nunca é antes da venda.
+            if (data is { } caiu)
+            {
+                var venda = vendas.Select(l => l.Data).Concat(parcelas.Select(p => p.Lancamento.Data))
+                    .DefaultIfEmpty().Max();
+                Domain.Regras.DatasDigitadas.Exigir(caiu, "a data do depósito (Caiu em)", DateOnly.FromDateTime(DateTime.Today),
+                    naoAntesDe: venda == default ? null : venda, nomeDoLimite: "a venda");
+            }
             var alterados = 0;
             foreach (var l in vendas)
             {

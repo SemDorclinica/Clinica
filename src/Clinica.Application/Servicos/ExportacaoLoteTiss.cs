@@ -91,15 +91,17 @@ public static class ExportacaoLoteTiss
     public static IReadOnlyList<string> ValidarXml(string xml, string? pastaSchemas)
     {
         var problemas = new List<string>(TissValidador.Validar(xml));
-        if (pastaSchemas is null) return problemas;
+        // XML que nem abre: o schema só repetiria a mesma frase com outro prefixo.
+        if (problemas.Any(p => p.StartsWith("XML malformado", StringComparison.Ordinal))) return problemas;
         try
         {
-            if (Directory.Exists(pastaSchemas))
-            {
-                var xsd = Directory.GetFiles(pastaSchemas, "*.xsd").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault();
-                if (xsd is not null)
-                    problemas.AddRange(TissValidador.ValidarComXsd(xml, xsd));
-            }
+            // Homologação 11/12/2026 (B8): o XSD da pasta só existia em quem o copiou à mão — no
+            // servidor web, nunca. Sem pasta (ou sem .xsd nela), vale o XSD 4.01.00 embutido na DLL.
+            var xsd = pastaSchemas is not null && Directory.Exists(pastaSchemas)
+                ? Directory.GetFiles(pastaSchemas, "*.xsd").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault()
+                : null;
+            var doSchema = xsd is not null ? TissValidador.ValidarComXsd(xml, xsd) : TissXsdEmbutido.Validar(xml);
+            problemas.AddRange(ResumirErrosDoSchema(doSchema));
         }
         catch (Exception ex)
         {
@@ -112,6 +114,49 @@ public static class ExportacaoLoteTiss
     /// Guarda uma cópia do lote (histórico auditável do que foi enviado à operadora). Cópia é
     /// conveniência: falhar aqui não desfaz a exportação — vai para o log e devolve nulo.
     /// </summary>
+    /// <summary>
+    /// Os erros do schema em português curto: sem o namespace repetido em cada linha e sem a
+    /// mesma frase várias vezes (o lote de 4 guias dava 33 linhas que eram 6 problemas).
+    /// </summary>
+    public static IReadOnlyList<string> ResumirErrosDoSchema(IEnumerable<string> erros)
+        => erros
+            .Select(e => e.Replace(" in namespace 'http://www.ans.gov.br/padroes/tiss/schemas'", string.Empty)
+                          .Replace("XSD: ", string.Empty).Trim())
+            .GroupBy(e => e)
+            .Select(g => g.Count() == 1 ? $"Padrão TISS 4.01 (XSD): {g.Key}" : $"Padrão TISS 4.01 (XSD), {g.Count()}×: {g.Key}")
+            .ToList();
+
+    /// <summary>
+    /// O que o lote levaria de errado no número da guia (Homologação B1 e A2): número com mais de
+    /// 20 caracteres (o XSD recusa o lote inteiro) e o mesmo número em mais de uma guia (no TISS
+    /// o numeroGuiaPrestador identifica UMA guia; a operadora recusa ou glosa a repetida).
+    /// </summary>
+    public static IReadOnlyList<string> CriticasDasGuias(IEnumerable<CodigoFaturamento> guias)
+    {
+        var lista = guias.Where(c => !string.IsNullOrWhiteSpace(c.NumeroGuiaReal)).ToList();
+        var criticas = new List<string>();
+        foreach (var c in lista.Where(c => c.NumeroGuiaReal!.Trim().Length > RegraNumeroGuia.TamanhoMaximo))
+            criticas.Add($"A guia nº {c.NumeroGuiaReal!.Trim()} tem mais de {RegraNumeroGuia.TamanhoMaximo} caracteres: o padrão TISS recusa o lote. Estorne a baixa e corrija o número.");
+        foreach (var g in lista.GroupBy(c => c.NumeroGuiaReal!.Trim()).Where(g => g.Select(c => c.AtendimentoId).Distinct().Count() > 1))
+            criticas.Add($"O nº de guia {g.Key} está em {g.Select(c => c.AtendimentoId).Distinct().Count()} atendimentos diferentes: no TISS cada número identifica uma guia só.");
+        return criticas;
+    }
+
+    /// <summary>
+    /// A frase de abertura quando o lote tem guias baixadas SEM a guia ANS conferida: é a causa
+    /// de quase todos os erros do schema (falta profissional, CNES, valor), e quem lê a lista
+    /// crua do XSD não descobre isso sozinho.
+    /// </summary>
+    public static string? AvisoDeGuiasSemConferencia(IEnumerable<CodigoFaturamento> guias)
+    {
+        var sem = guias.Count(c => c.Baixado && c.GuiaAns is null);
+        return sem == 0
+            ? null
+            : $"{sem} guia(s) foram baixadas sem a guia ANS conferida. O arquivo dessas guias NÃO passa no padrão TISS 4.01 " +
+              "(faltam profissional executante, CNES e valores) e a operadora recusa o lote se ele for enviado por arquivo. " +
+              "Use este XML só para conferência, ou fature essas guias pelo portal da operadora.";
+    }
+
     public static string? ArquivarCopia(string xml, int numeroLote, string pasta, DateTime agora)
     {
         try

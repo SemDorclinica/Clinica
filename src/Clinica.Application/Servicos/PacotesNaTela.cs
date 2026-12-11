@@ -466,6 +466,12 @@ public static class PacotesNaTela
                 : "Escolha o pacote.";
             return false;
         }
+        if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra",
+                DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
+        {
+            erro = dataRuim;
+            return false;
+        }
         try
         {
             valor = ValorCobrado(valorCobrado);

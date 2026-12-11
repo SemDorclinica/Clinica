@@ -179,7 +179,7 @@
                         {
                             var atual = m.Ano == Hoje.Year && m.Mes == Hoje.Month;
                             <tr class="@(atual ? "atual" : null)">
-                                <td>@NomeDoMes(m)@if (atual) {<span class="selo">em curso</span>}</td>
+                                <td>@NomeDoMes(m)@if (atual) {<span class="selo">em curso</span>} else if (new DateOnly(m.Ano, m.Mes, 1) > Hoje) {<span class="selo">a vencer</span>}</td>
                                 <td>@Formato.Dinheiro(m.EntradasRealizadas)</td>
                                 <td>@Formato.Dinheiro(m.SaidasRealizadas)</td>
                                 <td class="@(m.Realizado < 0 ? "negativo" : null)">@Formato.Dinheiro(m.Realizado)</td>
@@ -201,6 +201,9 @@
         ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
     private int MesesJanela = 12;
+
+    /// <summary>A14: os meses depois do atual, onde só há previsto (parcelas a vencer).</summary>
+    private const int MesesAFrente = 3;
     private bool IncluirPrevisto;
     private bool Carregando;
     private bool Exportando;
@@ -260,7 +263,7 @@
             var fluxo = escopo.ServiceProvider.GetRequiredService<FluxoCaixaService>();
 
             var hoje = DateOnly.FromDateTime(DateTime.Today);
-            var serie = await fluxo.ProjecaoAsync(hoje, MesesJanela);
+            var serie = await fluxo.ProjecaoAsync(hoje, MesesJanela, mesesAFrente: MesesAFrente);
             if (geracao != _geracao || Descartada) return;
 
             // A quebra por categoria é do período INTEIRO da janela — a despesa trimestral

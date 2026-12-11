@@ -67,6 +67,17 @@ public sealed record GlosaNaTela(
         _ => "Sem glosa"
     };
 
+    /// <summary>
+    /// A data ao lado da situação (D8, homologação 11/12/2026): a reapresentada mostrava a data da
+    /// GLOSA ("Reapresentada em 05/05/2030" para um clique de hoje). Cada situação, a sua data.
+    /// </summary>
+    public string QuandoDaSituacao => Codigo.Glosa switch
+    {
+        StatusGlosa.Reapresentada when Codigo.DataReapresentacao is { } r => $"reapresentada em {r:dd/MM/yyyy}",
+        _ when Codigo.DataGlosa is { } d => $"glosada em {d:dd/MM/yyyy}",
+        _ => "sem data de glosa"
+    };
+
     /// <summary>O domínio só reapresenta o que está GLOSADO (<c>CodigoFaturamento.Reapresentar</c>).</summary>
     public bool PodeReapresentar => Codigo.Glosa == StatusGlosa.Glosada;
 

@@ -153,7 +153,11 @@ public sealed class PacoteService
         var catalogo = await _repo.ObterPacoteCatalogoAsync(catalogoId, ct)
             ?? throw new InvalidOperationException("Pacote não encontrado no catálogo.");
 
+        // B11 (homologação 11/12/2026): a data apagada chegava como 01/01/0001, a validade era
+        // calculada a partir dela e só depois a compra virava "hoje" — o pacote nascia Expirado
+        // com o dinheiro já no caixa. A data é decidida (e conferida) ANTES da validade.
         var compra = dataCompra ?? DateOnly.FromDateTime(DateTime.Today);
+        Domain.Regras.DatasDigitadas.Exigir(compra, "a data da compra", DateOnly.FromDateTime(DateTime.Today));
 
         return await RegistrarVendaAsync(new PacotePaciente
         {
@@ -407,6 +411,9 @@ public sealed class PacoteService
                 StatusPacote.Expirado => $"Este pacote venceu em {pacote.ValidoAte:dd/MM/yyyy}.",
                 _ => "Este pacote não pode ser usado."
             });
+        // A24 (homologação 11/12/2026): sessão usada antes da compra do pacote, ou no futuro.
+        Domain.Regras.DatasDigitadas.Exigir(dia, "a data da sessão", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: pacote.DataCompra, nomeDoLimite: "a compra do pacote");
 
         var consumo = new ConsumoPacote
         {
@@ -453,6 +460,12 @@ public sealed class PacoteService
         var dia = data ?? DateOnly.FromDateTime(DateTime.Today);
         var pacotes = await _repo.PacotesDoPacienteAsync(pacienteId, ct);
 
+        // A37 (homologação 11/12/2026): a recepção já debitou esta sessão À MÃO ("Usar
+        // sessão", sem atendimento) no mesmo dia. Debitar de novo ao concluir comeria uma
+        // sessão paga — então o débito manual é LIGADO a este atendimento, e nada mais sai.
+        if (DebitoManualDoDia(pacotes, dia) is { } manual)
+            return await LigarDebitoManualAsync(manual.Id, atendimentoId, agendamentoId, operador, ct);
+
         // A escolha mora na ENTIDADE (`PacotePaciente.ADebitar`): é a mesma que a proposta
         // do fechamento e a prévia do lançamento leem, e três cópias dela divergiriam.
         var escolhido = PacotePaciente.ADebitar(pacotes, dia);
@@ -463,6 +476,60 @@ public sealed class PacoteService
             escolhido.Id, dia, atendimentoId, agendamentoId,
             observacao: "Baixa automática ao concluir o atendimento",
             operador: operador, ct: ct);
+    }
+
+    /// <summary>
+    /// O débito feito à mão no dia (sem atendimento e não cancelado), o mais antigo
+    /// primeiro. É o que a agenda tem de AVISAR antes de propor um novo débito (A37).
+    /// </summary>
+    /// <summary>
+    /// Parcela de pacote não se paga antes da venda (A23, homologação 11/12/2026): uma parcela
+    /// de pacote vendido hoje foi recebida em 01/01/2000, e o dinheiro sumiu do Caixa do mês.
+    /// Vale no balcão (Pagamentos › Receber) e no Financeiro (Contas › Recebi).
+    /// </summary>
+    internal static async Task ExigirPagamentoDepoisDaVendaAsync(
+        IClinicaRepositorio repo, LancamentoFinanceiro parcela, DateOnly dataPagamento, CancellationToken ct)
+    {
+        if (parcela.PacotePacienteId is { } pacoteId
+            && await repo.ObterPacotePacienteAsync(pacoteId, ct) is { } pacote
+            && dataPagamento < pacote.DataCompra)
+            throw new InvalidOperationException(
+                $"A data do pagamento ({dataPagamento:dd/MM/yyyy}) é anterior à venda do pacote ({pacote.DataCompra:dd/MM/yyyy}).");
+    }
+
+    internal static ConsumoPacote? DebitoManualDoDia(IEnumerable<PacotePaciente> pacotes, DateOnly dia)
+        => pacotes.SelectMany(p => p.Consumos)
+            .Where(c => c.Data == dia && c.AtendimentoId is null && c.CanceladoEm is null)
+            .OrderBy(c => c.Id)
+            .FirstOrDefault();
+
+    /// <summary>
+    /// Há sessão debitada à mão neste dia que ainda não está ligada a atendimento? A tela
+    /// do fechamento usa para dizer "já debitada pela tela de Pacotes" em vez de propor
+    /// um segundo débito.
+    /// </summary>
+    public async Task<bool> TemDebitoManualNoDiaAsync(
+        int pacienteId, DateOnly dia, CancellationToken ct = default)
+        => DebitoManualDoDia(await _repo.PacotesDoPacienteAsync(pacienteId, ct), dia) is not null;
+
+    private async Task<ConsumoPacote> LigarDebitoManualAsync(
+        int consumoId, int atendimentoId, int? agendamentoId, string? operador, CancellationToken ct)
+    {
+        var consumo = await _repo.ObterConsumoPacoteAsync(consumoId, ct)
+            ?? throw new InvalidOperationException("Consumo não encontrado.");
+
+        consumo.AtendimentoId = atendimentoId;
+        consumo.AgendamentoId ??= agendamentoId;
+
+        await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+        {
+            Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
+            Acao = "PacoteConsumoLigado",
+            Detalhe = $"Sessão de {consumo.Data:dd/MM/yyyy}, debitada à mão, ligada ao atendimento concluído — nenhum débito novo"
+        }, ct);
+
+        await _repo.SalvarAsync(ct);
+        return consumo;
     }
 
     /// <summary>Devolve a sessão ao saldo. O consumo continua no histórico, cancelado.</summary>

@@ -25,6 +25,14 @@ public sealed class DocumentoFinanceiroService
     public Task<DocumentoFinanceiro?> ObterAsync(int documentoId, CancellationToken ct = default)
         => _repo.ObterDocumentoFinanceiroAsync(documentoId, ct);
 
+    /// <summary>
+    /// O recibo ou orçamento cujo rodapé traz este código de "Conferência" (B13, homologação
+    /// 11/12/2026: a conferência só procurava documento clínico e dizia que um recibo
+    /// verdadeiro "não saiu deste sistema").
+    /// </summary>
+    public Task<DocumentoFinanceiro?> PorCodigoAsync(string codigo, CancellationToken ct = default)
+        => _repo.ObterDocumentoFinanceiroPorCodigoAsync((codigo ?? string.Empty).Trim().ToUpperInvariant(), ct);
+
     public Task<IReadOnlyList<DocumentoFinanceiro>> DoPeriodoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => _repo.DocumentosFinanceirosAsync(inicio, fim, ct);
@@ -115,6 +123,14 @@ public sealed class DocumentoFinanceiroService
     }
 
     /// <summary>
+    /// A receita é o pagamento do CONVÊNIO por uma guia (A39): não cabe recibo ao paciente.
+    /// A tela usa a mesma pergunta para não oferecer o botão.
+    /// </summary>
+    public static bool ReceitaDeConvenio(LancamentoFinanceiro l)
+        => l.Tipo == TipoLancamento.Entrada
+           && (l.CodigoFaturamentoId is not null || l.FormaPagamento == FormaPagamento.Convenio);
+
+    /// <summary>
     /// Recibo a partir de um lançamento já realizado no caixa. É o caminho normal: o
     /// dinheiro entrou, o papel comprova aquele dinheiro — e fica apontando para ele,
     /// para ninguém emitir dois recibos do mesmo pagamento sem perceber.
@@ -132,6 +148,12 @@ public sealed class DocumentoFinanceiroService
 
         if (lancamento.Status != StatusLancamento.Realizado)
             throw new InvalidOperationException("Recibo só pode ser emitido após o recebimento do pagamento.");
+
+        // A39 (homologação 11/12/2026): a guia paga pelo convênio virava recibo "recebemos de
+        // <paciente>" — o paciente não pagou nada. Quem pagou foi a operadora.
+        if (ReceitaDeConvenio(lancamento))
+            throw new InvalidOperationException(
+                "Esta receita é o pagamento do convênio pela guia, não do paciente: não há recibo ao paciente por ela.");
 
         // A SEGUNDA VIA: o recibo vigente (no "de cada um" do casal, o de quem pagou).
         var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);

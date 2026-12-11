@@ -56,6 +56,9 @@ public sealed record ResumoContas(
 /// </summary>
 public sealed partial class ContasService
 {
+    /// <summary>Distância máxima, em meses, entre a competência e o vencimento de uma conta (A41).</summary>
+    public const int MesesEntreCompetenciaEVencimento = 12;
+
     private readonly IClinicaRepositorio _repo;
 
     public ContasService(IClinicaRepositorio repo) => _repo = repo;
@@ -145,6 +148,20 @@ public sealed partial class ContasService
         if (descricao.Trim().Length > 200 || contraparte?.Trim().Length > 200 || documentoReferencia?.Trim().Length > 100 || observacoes?.Length > 500)
             throw new ArgumentException("Descrição/contraparte: até 200 caracteres; documento: até 100; observações: até 500.");
 
+        // A41 (homologação 11/12/2026): competência 31/12/9999 era aceita, e a conta ia parar
+        // num mês do Caixa que as setas não alcançam — sem como cancelar. A competência é o
+        // MÊS a que a conta se refere: fica a no máximo 12 meses do vencimento.
+        var hojeConta = DateOnly.FromDateTime(DateTime.Today);
+        Domain.Regras.DatasDigitadas.Exigir(vencimento, "o vencimento", hojeConta, aceitaFuturo: true);
+        if (competencia == default(DateOnly)) competencia = null;
+        if (competencia is { } comp)
+        {
+            Domain.Regras.DatasDigitadas.Exigir(comp, "a competência", hojeConta, aceitaFuturo: true);
+            if (Math.Abs((comp.Year - vencimento.Year) * 12 + comp.Month - vencimento.Month) > MesesEntreCompetenciaEVencimento)
+                throw new InvalidOperationException(
+                    $"A competência ({comp:MM/yyyy}) está a mais de {MesesEntreCompetenciaEVencimento} meses do vencimento ({vencimento:dd/MM/yyyy}): confira o ano digitado.");
+        }
+
         var conta = new LancamentoFinanceiro
         {
             // A competência PADRÃO é o próprio vencimento. A clínica não faz regime de
@@ -229,6 +246,25 @@ public sealed partial class ContasService
         await _repo.SalvarAsync(ct);
         return contas;
     }, ct);
+
+    /// <summary>
+    /// "Adiar 7 dias" (A29, homologação 11/12/2026): conta com vencimento no futuro ganha os dias
+    /// a partir DO VENCIMENTO, não de hoje — antes, adiar uma conta que vencia em 30 dias a
+    /// trazia para daqui a 7. A vencida vai para hoje + dias. O vencimento anterior fica na trilha.
+    /// </summary>
+    public async Task<DateOnly> AdiarAsync(int lancamentoId, int dias = 7,
+        string? operador = null, CancellationToken ct = default)
+    {
+        var conta = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException($"Lançamento {lancamentoId} não encontrado.");
+        var novo = NovoVencimentoAoAdiar(conta.DataVencimento, DateOnly.FromDateTime(DateTime.Today), dias);
+        await ReagendarAsync(lancamentoId, novo, operador, ct);
+        return novo;
+    }
+
+    /// <summary>O maior entre o vencimento e hoje, mais os dias.</summary>
+    public static DateOnly NovoVencimentoAoAdiar(DateOnly? vencimento, DateOnly hoje, int dias)
+        => (vencimento is { } v && v > hoje ? v : hoje).AddDays(dias);
 
     /// <summary>
     /// Adia o vencimento de uma conta em aberto. Renegociar prazo é rotina; o que não se

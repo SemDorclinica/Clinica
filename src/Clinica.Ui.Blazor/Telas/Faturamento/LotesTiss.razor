@@ -108,7 +108,11 @@
                                 <td><span class="principal">@l.Operadora</span></td>
                                 <td class="nao-quebra">@Formato.Data(l.DataGeracao)</td>
                                 <td class="direita numero">@l.Guias</td>
-                                <td><Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo></td>
+                                <td>
+                                    <Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo>
+                                    @* A1 (homologação 11/12/2026): o estorno da baixa tira a guia do lote; vazio, ele não tem o que enviar. *@
+                                    @if (l.Guias == 0) { <Selo Tom="aviso">Lote vazio</Selo> }
+                                </td>
                                 <td>
                                     @(l.DataEnvio is { } e ? Formato.Data(e) : "—")
                                     @if (!string.IsNullOrWhiteSpace(l.Protocolo))
@@ -122,8 +126,8 @@
                                     <div class="botoes-linha">
                                         @if (l.Status == StatusLoteTiss.Gerado)
                                         {
-                                            <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)"
-                                                    title="@(PodeGerenciar ? "Registrar que o lote foi entregue à operadora" : "Seu acesso não permite registrar o envio do lote.")"
+                                            <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar || l.Guias == 0)"
+                                                    title="@(l.Guias == 0 ? "O lote está vazio: as guias saíram dele por estorno da baixa." : PodeGerenciar ? "Registrar que o lote foi entregue à operadora" : "Seu acesso não permite registrar o envio do lote.")"
                                                     @onclick="() => AbrirEnvio(l)"><Icone Nome="enviar" />Marcar enviado</button>
                                         }
                                         else if (l.Status == StatusLoteTiss.Enviado)
@@ -212,7 +216,7 @@
                 // "—" nos lotes antigos, gerados quando o lote ainda era por período: histórico.
                 l.ConvenioCodigo is null ? "—" : CatalogoConvenios.Nome(l.ConvenioCodigo),
                 l.DataGeracao, l.Status, l.Codigos.Count,
-                l.Codigos.Count(c => c.Glosa != StatusGlosa.SemGlosa),
+                LoteTissService.GlosadasParaMostrar(l),
                 l.DataEnvio, l.ProtocoloOperadora, l.DataRetorno)).ToList();
         }
         catch (Exception ex)
@@ -278,11 +282,22 @@
 
             // Pré-validação: operadoras rejeitam lotes com dados obrigatórios em branco.
             var dados = await parametros.ObterPrestadorAsync();
-            var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo));
+            var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo))
+                .Concat(ExportacaoLoteTiss.CriticasDasGuias(candidatas)).ToList();
             if (pendencias.Count > 0 &&
                 !await Dialogos.ConfirmarAsync("Dados incompletos para o TISS", ExportacaoLoteTiss.ConfirmacaoDePendencias(pendencias), perigoso: true))
             {
                 Mensagem("Exportação cancelada — complete as Configurações.", "atencao");
+                return;
+            }
+
+            // Homologação 11/12/2026 (B8): guia baixada sem a guia ANS conferida não passa no XSD.
+            // Avisar ANTES de gerar, em português, em vez de 33 linhas do schema depois.
+            if (ExportacaoLoteTiss.AvisoDeGuiasSemConferencia(candidatas) is { } semConferencia &&
+                !await Dialogos.ConfirmarAsync("Este XML não passa no padrão TISS", semConferencia + "\n\nGerar mesmo assim?",
+                    confirmar: "Gerar só para conferência", perigoso: true))
+            {
+                Mensagem("Exportação cancelada — nenhum lote foi criado.", "info");
                 return;
             }
 

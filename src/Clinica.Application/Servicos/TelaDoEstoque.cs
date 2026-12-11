@@ -133,7 +133,11 @@ public static class TelaDoEstoque
                 Quantidade(saldos[i]),
                 Detalhe(m),
                 string.IsNullOrWhiteSpace(m.CriadoPor) ? "—" : m.CriadoPor!,
-                m.Tipo == TipoMovimentoEstoque.Perda));
+                m.Tipo == TipoMovimentoEstoque.Perda)
+            {
+                MovimentoId = m.Id,
+                NoFuturo = m.Data > DateOnly.FromDateTime(DateTime.Today)
+            });
         }
 
         var resumo = maisRecentePrimeiro.Count == 0
@@ -269,7 +273,12 @@ public static class TelaDoEstoque
 /// <summary>Uma linha do extrato, já formatada.</summary>
 public sealed record LinhaDoExtrato(
     DateOnly Data, string Tipo, string Movimento, bool Acrescimo, string SaldoApos,
-    string Detalhe, string Quem, bool EhPerda);
+    string Detalhe, string Quem, bool EhPerda)
+{
+    public int MovimentoId { get; init; }
+    /// <summary>Data digitada no futuro (B12): a linha oferece "Corrigir data".</summary>
+    public bool NoFuturo { get; init; }
+}
 
 /// <summary>O extrato inteiro: as linhas (mais recente primeiro), o saldo final e a frase.</summary>
 public sealed record ExtratoDoItem(IReadOnlyList<LinhaDoExtrato> Linhas, decimal SaldoFinal, string Resumo);

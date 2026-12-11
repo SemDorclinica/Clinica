@@ -45,6 +45,13 @@ public partial class RodadaPendenciasWindow : Window
             MessageBox.Show(this, impedimento, "Rodar pendências", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        // A3: data da baixa conferida com a janela aberta, para não perder os números digitados.
+        if (DpData.SelectedDate is { } dia
+            && DecisoesDaRodada.ImpedimentoDaData(Linhas, DateOnly.FromDateTime(dia)) is { } data)
+        {
+            MessageBox.Show(this, data, "Rodar pendências", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         _concluido = true;
         DialogResult = true;
     }

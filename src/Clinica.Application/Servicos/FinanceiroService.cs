@@ -147,6 +147,17 @@ public sealed class FinanceiroService
                 "As deduções não podem passar do valor bruto — isso deixaria a clínica "
                 + "recebendo menos que zero por um atendimento.");
 
+        // A8 (homologação 11/12/2026): "Realizado (o dinheiro já se moveu)" aceitava 2099, e a
+        // data vazia virava 01/01/0001 — um mês do Caixa que ninguém abre. Realizado é até hoje;
+        // previsto pode ser futuro (dentro do teto das datas digitadas). Com a data do pagamento
+        // informada, quem diz se o dinheiro já se moveu é ELA: a competência pode ser a sessão
+        // futura paga hoje na marcação (PagamentoNaMarcacaoService).
+        var hojeLanc = DateOnly.FromDateTime(DateTime.Today);
+        Clinica.Domain.Regras.DatasDigitadas.Exigir(data, "a data", hojeLanc,
+            aceitaFuturo: status != StatusLancamento.Realizado || dataPagamento is not null);
+        if (status == StatusLancamento.Realizado && dataPagamento is { } pago)
+            Clinica.Domain.Regras.DatasDigitadas.Exigir(pago, "a data do pagamento", hojeLanc);
+
         if (status == StatusLancamento.Realizado)
             await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dataPagamento ?? data, formaPagamento, ct);
 
@@ -214,6 +225,9 @@ public sealed class FinanceiroService
         var dia = dataPagamento ?? DateOnly.FromDateTime(DateTime.Today);
         if (dia > DateOnly.FromDateTime(DateTime.Today))
             throw new InvalidOperationException("Pagamento futuro deve permanecer previsto.");
+        // B9 (homologação 11/12/2026): a data apagada chegava como 01/01/0001 e a baixa sumia do Caixa.
+        Clinica.Domain.Regras.DatasDigitadas.Exigir(dia, "a data do pagamento", DateOnly.FromDateTime(DateTime.Today));
+        await PacoteService.ExigirPagamentoDepoisDaVendaAsync(_repo, lancamento, dia, ct);
         await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dia, formaPagamento ?? lancamento.FormaPagamento, ct);
         var forma = formaPagamento ?? lancamento.FormaPagamento;
         if (forma is { } formaInformada && !Enum.IsDefined(formaInformada))
@@ -349,6 +363,45 @@ public sealed class FinanceiroService
     }, ct);
 
     /// <summary>
+    /// Troca a categoria de um lançamento já gravado (A43, homologação 11/12/2026): as
+    /// receitas automáticas nasciam "Sem categoria" e o ⋯ do Caixa não oferecia como
+    /// classificar depois. Só mexe na classificação — valor, data e situação ficam — e deixa
+    /// trilha com a categoria de antes e a de depois. Nula = voltar a "Sem categoria".
+    /// </summary>
+    public Task<LancamentoFinanceiro> TrocarCategoriaAsync(int lancamentoId, int? categoriaId,
+        string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException($"Lançamento {lancamentoId} não encontrado.");
+        if (lancamento.Status == StatusLancamento.Cancelado)
+            throw new InvalidOperationException("Este lançamento está cancelado: a categoria dele não conta mais em lugar nenhum.");
+        if (lancamento.CategoriaFinanceiraId == categoriaId) return lancamento;
+
+        CategoriaFinanceira? nova = null;
+        if (categoriaId is { } id)
+        {
+            nova = await _repo.ObterCategoriaFinanceiraAsync(id, ct)
+                ?? throw new InvalidOperationException("Categoria não encontrada no Plano de contas.");
+            if (!nova.Ativa)
+                throw new InvalidOperationException($"A categoria {nova.Nome} está desativada. Reative-a no Plano de contas ou escolha outra.");
+            if (nova.Tipo != lancamento.Tipo)
+                throw new InvalidOperationException(
+                    $"A categoria {nova.Nome} é de {(nova.Tipo == TipoLancamento.Entrada ? "entrada" : "saída")}, e este lançamento é de {(lancamento.Tipo == TipoLancamento.Entrada ? "entrada" : "saída")}.");
+        }
+
+        var antes = lancamento.CategoriaFinanceiraId is { } antigaId
+            ? (await _repo.ObterCategoriaFinanceiraAsync(antigaId, ct))?.Nome ?? "categoria removida"
+            : "Sem categoria";
+        lancamento.CategoriaFinanceiraId = categoriaId;
+
+        await RegistrarAsync("LancamentoCategoriaTrocada",
+            $"{lancamento.Descricao}: {antes} → {nova?.Nome ?? "Sem categoria"}", lancamento, operador, ct);
+        await _repo.SalvarAsync(ct);
+        return lancamento;
+    }, ct);
+
+    /// <summary>
     /// Lançamentos do período, do mais recente para o mais antigo.
     /// <paramref name="limite"/> corta no BANCO — a tela mostra as primeiras linhas, e
     /// trazer o período inteiro para descartar em memória é desperdício de rede (mesma
@@ -480,30 +533,37 @@ public sealed class FinanceiroService
         }
         // A lista da conciliação é lida ANTES do clique: o segundo clique, ou a outra máquina
         // que concilia o mesmo mês, gravaria uma segunda receita da mesma guia.
-        if (await _repo.ExisteEntradaVivaAsync(guia.CodigoId, null, ct))
-            throw new InvalidOperationException(
-                $"A guia de {guia.Paciente} já tem receita lançada — atualize a conciliação.");
+        // A32 (homologação 11/12/2026): conferir e gravar FORA da trava deixava os dois cliques
+        // simultâneos (duas abas) passarem pela conferência antes de qualquer um gravar. A
+        // conferência agora roda dentro da mesma trava da gestão que o LancarAsync usa.
+        return await _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            if (await _repo.ExisteEntradaVivaAsync(guia.CodigoId, null, ct))
+                throw new InvalidOperationException(
+                    $"A guia de {guia.Paciente} já tem receita lançada — atualize a conciliação.");
 
-        return await LancarAsync(
-            data: guia.DataBaixa,
-            tipo: TipoLancamento.Entrada,
-            descricao: $"{guia.Convenio} — guia {guia.NumeroGuiaReal ?? guia.CodigoId.ToString()} ({guia.Paciente})",
-            valor: valor,
-            status: status,
-            formaPagamento: Domain.Entities.FormaPagamento.Convenio,
-            categoriaId: categoriaId,
-            pacienteId: guia.PacienteId,
-            atendimentoId: guia.AtendimentoId,
-            codigoFaturamentoId: guia.CodigoId,
-            convenio: guia.Convenio,
-            // O CÓDIGO vai junto da família (parcela 18): a análise por convênio precisa
-            // separar duas operadoras que compartilham a mesma regra de faturamento.
-            convenioCodigo: guia.ConvenioCodigo,
-            operador: operador,
-            deducoes: deducoes,
-            ct: ct,
-            dataPagamento: recebidoEm,
-            documentoReferencia: referenciaPagamento);
+            return await LancarAsync(
+                data: guia.DataBaixa,
+                tipo: TipoLancamento.Entrada,
+                // D19 (homologação 11/12/2026): o nome interno ("UnimedPadrao") ia para o Caixa e o CSV.
+                descricao: $"{Domain.Regras.CatalogoConvenios.Nome(guia.ConvenioCodigo, guia.Convenio)} — guia {guia.NumeroGuiaReal ?? guia.CodigoId.ToString()} ({guia.Paciente})",
+                valor: valor,
+                status: status,
+                formaPagamento: Domain.Entities.FormaPagamento.Convenio,
+                categoriaId: categoriaId,
+                pacienteId: guia.PacienteId,
+                atendimentoId: guia.AtendimentoId,
+                codigoFaturamentoId: guia.CodigoId,
+                convenio: guia.Convenio,
+                // O CÓDIGO vai junto da família (parcela 18): a análise por convênio precisa
+                // separar duas operadoras que compartilham a mesma regra de faturamento.
+                convenioCodigo: guia.ConvenioCodigo,
+                operador: operador,
+                deducoes: deducoes,
+                ct: ct,
+                dataPagamento: recebidoEm,
+                documentoReferencia: referenciaPagamento);
+        }, ct);
     }
 
     // ==================== A conciliação do PARTICULAR (set/2026) ====================

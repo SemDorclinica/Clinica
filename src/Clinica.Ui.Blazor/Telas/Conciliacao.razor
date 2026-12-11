@@ -297,6 +297,8 @@
         public required string Tipo { get; init; }
         public string Valor { get; set; } = string.Empty;
         public string? Procedencia { get; init; }
+        /// <summary>A15: o valor da tabela, para perguntar antes de lançar um valor fora da faixa.</summary>
+        public decimal? ValorDaTabela { get; init; }
         public string? Retencao { get; set; }
         // O segundo clique durante a gravação viraria uma SEGUNDA receita da mesma guia.
         public bool Gravando { get; set; }
@@ -396,7 +398,8 @@
                     NumeroGuia = g.NumeroGuiaReal ?? "—",
                     Tipo = RotulosEnum.De(g.Tipo),
                     Valor = ConciliacaoNaTela.ValorDoCampo(proposto),
-                    Procedencia = ConciliacaoNaTela.Procedencia(proposto)
+                    Procedencia = ConciliacaoNaTela.Procedencia(proposto),
+                    ValorDaTabela = proposto.Houve ? proposto.Valor : null
                 });
             }
             if (geracao != _geracao || Descartada) return;
@@ -516,6 +519,11 @@
             // Guia recusada pelo convênio ainda pode virar receita — mas a clínica decide SABENDO.
             if (l.Guia.GlosaEmAberto && !await Dialogos.ConfirmarAsync("Guia glosada",
                     ConciliacaoNaTela.PerguntaDeGuiaGlosada(l.Guia), perigoso: true, confirmar: "Lançar mesmo assim"))
+                return;
+
+            // A15 (homologação 11/12/2026): R$ 99.999.999.999,00 (dedo preso no 9) entrava sem pergunta.
+            if (ConciliacaoNaTela.PerguntaDeValorFora(valor, l.ValorDaTabela) is { } fora
+                && !await Dialogos.ConfirmarAsync("Valor fora do normal", fora, perigoso: true, confirmar: "Lançar este valor"))
                 return;
 
             DeducoesRecebimento deducoes;

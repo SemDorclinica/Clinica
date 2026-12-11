@@ -86,8 +86,11 @@ public class TissValidadorTests
     {
         var guias = GuiasBaixadas();
         guias[0].RegistrarGlosa(new DateOnly(2026, 7, 20), "carteirinha inválida", "1801");
+        guias[0].Lote = new LoteTiss { Id = 1, Numero = 1, ProtocoloOperadora = "1234" };
 
-        var xml = new TissExportService().GerarRecursoGlosaXml(guias, PrestadorCompleto(), "REC-1");
+        var xml = new TissExportService().GerarRecursoGlosaXml(
+            new[] { new TissExportService.ItemDoRecurso(guias[0], "Carteirinha válida na data.", 50m) },
+            PrestadorCompleto(), "REC-1", new DateOnly(2026, 7, 21));
 
         // Recurso não tem loteGuias; valem cabeçalho e hash.
         TissValidador.Validar(xml).Should().BeEmpty();

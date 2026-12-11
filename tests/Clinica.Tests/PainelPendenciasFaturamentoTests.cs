@@ -115,7 +115,7 @@ public sealed class PainelPendenciasFaturamentoTests
     {
         var consulta = new PendenciaConsulta(1, "Ana Lima", Convenio.Amil, new DateOnly(2026, 9, 20), 0, NivelUrgencia.Amarelo);
         Assert.Contains("está vencendo", PainelPendenciasFaturamento.MensagemDaConsulta(consulta));
-        Assert.Contains("vence em 4 dia(s)", PainelPendenciasFaturamento.MensagemDaConsulta(consulta with { DiasParaVencer = 4 }));
+        Assert.Contains("vence em 4 dias", PainelPendenciasFaturamento.MensagemDaConsulta(consulta with { DiasParaVencer = 4 }));
     }
 
     [Fact]

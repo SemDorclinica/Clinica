@@ -70,7 +70,7 @@ public sealed class PrecoParticularService
         if (TetosDoParticular.RecusaDaVigencia(dados.VigenteDe, DateOnly.FromDateTime(DateTime.Today)) is { } vigencia)
             throw new InvalidOperationException(vigencia);
         if (dados.VigenteDe is { } de && dados.VigenteAte is { } ate && de > ate)
-            throw new InvalidOperationException("A vigência começa antes de terminar.");
+            throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
         if (!string.IsNullOrWhiteSpace(dados.EspecialidadeCodigo) && !AceitaEspecialidade(dados.ModalidadeCodigo))
             throw new InvalidOperationException(EspecialidadeSoNaConsulta);
 

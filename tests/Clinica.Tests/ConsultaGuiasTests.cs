@@ -61,6 +61,17 @@ public class ConsultaGuiasTests : IDisposable
         porGuia.Should().ContainSingle().Which.NumeroGuiaReal.Should().Be("90777");
     }
 
+    [Theory] // A42 (homologação 11/12/2026): número colado do portal/e-mail vem com espaço.
+    [InlineData("90777 ")]
+    [InlineData(" 90777")]
+    [InlineData("\t90777  ")]
+    public async Task Numero_da_guia_com_espaco_antes_ou_depois_acha_a_mesma_guia(string digitado)
+    {
+        await SemearAsync();
+        var porGuia = await _repo.ConsultarCodigosAsync(new FiltroConsultaGuias { NumeroGuia = digitado });
+        porGuia.Should().ContainSingle().Which.NumeroGuiaReal.Should().Be("90777");
+    }
+
     [Fact]
     public async Task Filtra_PorConvenioEPeriodo()
     {

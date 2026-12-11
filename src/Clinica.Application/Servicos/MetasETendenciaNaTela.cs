@@ -83,8 +83,7 @@ public static class MetasNaTela
         {
             // TentarLerDecimal só devolve verdadeiro para valor POSITIVO; o zero e o negativo
             // são lidos aqui para a frase dizer o que houve.
-            if (!decimal.TryParse(limpo.Replace("R$", string.Empty).Trim(), NumberStyles.Number | NumberStyles.AllowLeadingSign, PtBr, out valor)
-                && !decimal.TryParse(limpo, NumberStyles.Number | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out valor))
+            if (!Formatacao.LeituraDeValores.TentarLerNumero(limpo, out valor))
             {
                 erro = "Não entendi o valor. Use números, como 120 ou 45.000,00.";
                 return false;

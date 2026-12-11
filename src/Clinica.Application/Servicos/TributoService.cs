@@ -111,7 +111,22 @@ public sealed class TributoService
             throw new InvalidOperationException(
                 "A base de cálculo vai de 0 a 100 — 100 quando o tributo incide sobre a receita inteira.");
         if (dados.VigenteDe is { } de && dados.VigenteAte is { } ate && de > ate)
-            throw new InvalidOperationException("A vigência começa antes de terminar.");
+            throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
+        if (dados.Ativo)
+        {
+            // A45 (homologação 11/12/2026): dois ISS no mesmo período eram SOMADOS (2% + 5%).
+            var sigla = dados.Sigla.Trim().ToUpperInvariant();
+            var convenio = string.IsNullOrWhiteSpace(dados.ConvenioCodigo) ? null : dados.ConvenioCodigo.Trim();
+            var outro = (await _repo.TributosAsync(somenteAtivos: true, ct))
+                .FirstOrDefault(t => t.Id != dados.Id
+                    && string.Equals(t.Sigla, sigla, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(t.ConvenioCodigo, convenio, StringComparison.OrdinalIgnoreCase)
+                    && Vigencias.SeCruzam(t.VigenteDe, t.VigenteAte, dados.VigenteDe, dados.VigenteAte));
+            if (outro is not null)
+                throw new InvalidOperationException(
+                    $"Já existe {outro.Sigla} de {outro.Percentual:0.##}% valendo {Vigencias.Descrever(outro.VigenteDe, outro.VigenteAte)}: "
+                    + "os dois seriam somados em cada recebimento. Encerre a vigência do anterior na véspera da nova ou inative-o.");
+        }
 
         var tributo = dados.Id == 0
             ? null

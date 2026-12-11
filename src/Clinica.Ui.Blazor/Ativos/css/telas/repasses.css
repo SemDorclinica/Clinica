@@ -93,3 +93,6 @@ table.lista tr.repasse-bloqueado td{color:var(--texto-secundario)}
 
 /* Celular: o corpo do Modal tem 16 px de respiro (clinica.css), e a tabela sangra só isso. */
 @media (max-width:480px){.modal .repasse-tabela-form{margin:0 calc(-1 * var(--space-4))}}
+/* A16 (dez/2026): as guias que entram no fechamento, com o recebido ao lado do repasse */
+.repasse-fechar-guias{margin-bottom:var(--space-4)}
+.repasse-fechar-guias .repasse-acima td{color:var(--aviso-texto);font-weight:600}

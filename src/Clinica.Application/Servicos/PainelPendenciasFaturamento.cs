@@ -222,7 +222,7 @@ public static class PainelPendenciasFaturamento
     /// <summary>A mensagem para agendar a renovação da consulta a vencer.</summary>
     public static string MensagemDaConsulta(PendenciaConsulta c)
     {
-        var prazo = c.DiasParaVencer <= 0 ? "está vencendo" : $"vence em {c.DiasParaVencer} dia(s)";
+        var prazo = c.DiasParaVencer <= 0 ? "está vencendo" : $"vence em {Dias(c.DiasParaVencer)}";
         return $"Olá, {PrimeiroNome(c.PacienteNome)}! Aqui é da clínica. A validade da sua consulta {prazo} " +
                $"(até {c.DataVencimento.ToString("dd/MM", PtBr)}). " +
                "Para não interromper o seu tratamento, vamos agendar o seu retorno? Responda por aqui, por favor.";
@@ -270,7 +270,7 @@ public static class PainelPendenciasFaturamento
     /// </summary>
     public static async Task<(int Feitas, IReadOnlyList<string> Falhas)> BaixarLoteAsync(
         IReadOnlyList<LinhaDaRodada> linhas, DateOnly dataBaixa, FaturamentoService faturamento,
-        CancellationToken ct = default)
+        CancellationToken ct = default, List<string>? avisos = null)
     {
         var feitas = 0;
         var falhas = new List<string>();
@@ -279,8 +279,9 @@ public static class PainelPendenciasFaturamento
             try
             {
                 SessaoUsuario.Atual.Exigir(Permissao.BaixarGuia, "dar baixa nas guias");
-                await faturamento.DarBaixaAsync(l.CodigoId, dataBaixa, l.NumeroGuia!.Trim(),
+                var aviso = await faturamento.DarBaixaAsync(l.CodigoId, dataBaixa, l.NumeroGuia!.Trim(),
                     SessaoUsuario.Atual.Operador, "baixa em lote", ct);
+                if (aviso is not null) avisos?.Add($"{l.Descricao}: {aviso}");
                 feitas++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -293,20 +294,30 @@ public static class PainelPendenciasFaturamento
     }
 
     /// <summary>O desfecho do lote (nulo = tudo baixado e nada a dizer além da confirmação).</summary>
-    public static string? AvisoDoLote(int feitas, IReadOnlyList<string> falhas)
-        => falhas.Count > 0
+    public static string? AvisoDoLote(int feitas, IReadOnlyList<string> falhas, IReadOnlyList<string>? numerosRepetidos = null)
+    {
+        var desfecho = falhas.Count > 0
             ? $"{feitas} guia(s) baixada(s); {falhas.Count} NÃO:\n\n" + string.Join("\n", falhas)
             : feitas == 0 ? "Nenhuma linha tinha número de guia — nada foi baixado." : null;
+        if (numerosRepetidos is not { Count: > 0 }) return desfecho;
+        // A2: baixadas, mas com número que já está em outra guia — conferir antes do lote.
+        var repetidos = $"{numerosRepetidos.Count} guia(s) baixada(s) com número que já está em outra guia:\n\n"
+                        + string.Join("\n", numerosRepetidos);
+        return desfecho is null ? $"{feitas} guia(s) baixada(s). " + repetidos : desfecho + "\n\n" + repetidos;
+    }
 
     // ==================== relatório impresso e CSV (nov/2026) ====================
 
     /// <summary>
-    /// A situação do prazo como a linha a escreve — "atrasada há 3 dia(s)", "vence hoje", "no prazo".
+    /// A situação do prazo como a linha a escreve — "atrasada há 3 dias", "vence hoje", "no prazo".
     /// Uma regra só para a tela, o CSV e o papel.
     /// </summary>
     public static string SituacaoDoPrazo(PendenciaCodigo p, DateOnly hoje) => p.DiasEmAtraso > 0
-        ? $"atrasada há {p.DiasEmAtraso} dia(s)"
+        ? $"atrasada há {Dias(p.DiasEmAtraso)}"
         : p.DataPrevista == hoje ? "vence hoje" : "no prazo";
+
+    /// <summary>"1 dia" / "3 dias" — sem o "dia(s)" (D1, homologação 11/12/2026).</summary>
+    public static string Dias(int n) => n == 1 ? "1 dia" : $"{n} dias";
 
     public static readonly IReadOnlyList<string> CabecalhoRelatorio =
         ["Paciente", "Telefone", "Convênio", "Código", "Atendimento", "Prevista", "Situação", "Como obter", "Observação"];

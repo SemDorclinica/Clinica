@@ -21,6 +21,8 @@ public sealed class PagamentosRecepcaoService(IClinicaRepositorio repo, TaxaServ
                 throw new InvalidOperationException("Informe de 1 a 36 parcelas; parcelamento só se aplica ao cartão de crédito.");
             if (data > DateOnly.FromDateTime(DateTime.Today))
                 throw new InvalidOperationException("Um pagamento futuro deve permanecer a receber.");
+            // B9 (homologação 11/12/2026): a data apagada virava "Recebido em 01/01/0001" fora do Caixa.
+            Clinica.Domain.Regras.DatasDigitadas.Exigir(data, "a data do pagamento", DateOnly.FromDateTime(DateTime.Today));
             var l = await repo.ObterLancamentoAsync(lancamentoId, ct)
                 ?? throw new InvalidOperationException("Cobrança não encontrada.");
             if (l.PacienteId != pacienteId || l.Tipo != TipoLancamento.Entrada || l.CodigoFaturamentoId is not null
@@ -28,6 +30,9 @@ public sealed class PagamentosRecepcaoService(IClinicaRepositorio repo, TaxaServ
                 throw new InvalidOperationException("Esta cobrança não é um pagamento do paciente selecionado.");
             if (l.Status != StatusLancamento.Previsto)
                 throw new InvalidOperationException("Esta cobrança já foi recebida ou cancelada. Atualize a lista antes de continuar.");
+            // A23 (homologação 11/12/2026): a parcela de um pacote vendido hoje foi recebida em
+            // 01/01/2000 — o dinheiro sumiu do Caixa do mês. Parcela não se paga antes da venda.
+            await PacoteService.ExigirPagamentoDepoisDaVendaAsync(repo, l, data, ct);
             if (valorConferido != l.Valor)
                 throw new InvalidOperationException("O valor foi alterado. Confira o total atualizado da cobrança antes de receber.");
             if (valorRecebido is { } parcial)

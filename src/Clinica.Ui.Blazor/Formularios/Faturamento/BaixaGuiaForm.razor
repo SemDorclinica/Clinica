@@ -677,11 +677,12 @@
 
         var atendimentoId = _codigo.AtendimentoId;
         _ocupado = true;
+        string? numeroRepetido;
         try
         {
             SessaoUsuario.Atual.Exigir(Permissao.BaixarGuia, "dar baixa na guia");
             using var escopo = Escopos.CreateScope();
-            await escopo.ServiceProvider.GetRequiredService<FaturamentoService>().DarBaixaAsync(
+            numeroRepetido = await escopo.ServiceProvider.GetRequiredService<FaturamentoService>().DarBaixaAsync(
                 CodigoId, _data, numero, SessaoUsuario.Atual.Operador,
                 string.IsNullOrWhiteSpace(_observacao) ? null : _observacao.Trim(),
                 guiaAns: _guia?.ParaDados());
@@ -694,6 +695,8 @@
             return;
         }
 
+        // A2: a baixa está gravada; o número repetido em outra guia é aviso para conferir.
+        if (numeroRepetido is not null) await Dialogos.AvisoAsync("Baixa registrada — confira o número", numeroRepetido);
         await OferecerCapaConclusaoAsync(atendimentoId);
         _ocupado = false;
         await AoConcluir.InvokeAsync();

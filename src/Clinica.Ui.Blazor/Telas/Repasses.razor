@@ -93,7 +93,7 @@
                            @onchange="@(e => _marcoDigitado = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null)" />
                 </Campo>
                 <button type="button" class="botao primario" disabled="@(!PodeEditar || _marcoDigitado is null || _gravandoMarco)"
-                        title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")" @onclick="DefinirMarcoAsync"><Icone Nome="check" />Definir</button>
+                        title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : _marcoDigitado is null ? "Escolha a data: sem ela não há o que gravar." : null)" @onclick="DefinirMarcoAsync"><Icone Nome="check" />Definir</button>
                 @if (_marco is not null)
                 {
                     <button type="button" class="botao fantasma" @onclick="() => _editandoMarco = false">Cancelar</button>
@@ -270,7 +270,7 @@
 }
 @if (_regraNova is { } item)
 {
-    <RegraRepasseForm ProfissionalId="item.ProfissionalId" ConvenioCodigo="@item.ConvenioCodigo" TipoGuia="item.TipoGuia"
+    <RegraRepasseForm ProfissionalId="item.ProfissionalId" ConvenioCodigo="@item.ConvenioCodigo" TipoGuia="item.TipoGuia" VigenteDe="item.DataAtendimento"
                       AoFechar="() => _regraNova = null" AoConcluir="RegraSalvaAsync" />
 }
 @if (_apuracoesAbertas)

@@ -188,16 +188,43 @@ public static class ConfiguracoesFaturamentoNaTela
     public static string? ConferirAntesDeSalvar(
         IEnumerable<ConvenioCadastro> convenios,
         IEnumerable<ModalidadeCadastro> modalidades,
-        IEnumerable<EspecialidadeCadastro> especialidades)
+        IEnumerable<EspecialidadeCadastro> especialidades,
+        IReadOnlyDictionary<TipoCodigo, string?>? codigosTuss = null)
     {
-        if (NomesDuplicados(convenios.Select(c => c.Nome)) is { } c)
+        // A17 (homologação 11/12/2026): o nome em branco é gravado como o da família
+        // (NomeGravado) — e virava um segundo "Personalizado" nas listas. Compara o que GRAVA.
+        if (NomesDuplicados(convenios.Select(ConvenioCatalogoService.NomeGravado)) is { } c)
             return $"Há convênios com o mesmo nome: {c}. Dê nomes diferentes para não confundir os cadastros.";
         if (NomesDuplicados(modalidades.Select(m => m.Nome)) is { } m)
             return $"Há modalidades com o mesmo nome: {m}. Dê nomes diferentes para não confundir os lançamentos.";
         if (NomesDuplicados(especialidades.Select(e => e.Nome)) is { } e)
             return $"Há especialidades com o mesmo nome: {e}. Dê nomes diferentes para não confundir os lançamentos.";
+        if (codigosTuss is not null && CriticaDosTuss(codigosTuss) is { } tuss)
+            return tuss;
         return null;
     }
+
+    /// <summary>
+    /// A28 (homologação 11/12/2026): "abc" era gravado e 40 dígitos eram cortados em silêncio,
+    /// e o lote só conferia se o código estava VAZIO — o "abc" iria em toda guia. O código de
+    /// procedimento da TUSS tem 8 números. Em branco continua valendo (o lote avisa).
+    /// </summary>
+    public static string? CriticaDosTuss(IReadOnlyDictionary<TipoCodigo, string?> codigos)
+    {
+        var errados = codigos
+            .Where(kv => !string.IsNullOrWhiteSpace(kv.Value) && !CodigoTussServe(kv.Value))
+            .Select(kv => $"{RotuloTuss(kv.Key)} (\"{kv.Value!.Trim()}\")")
+            .ToList();
+        return errados.Count == 0
+            ? null
+            : $"O código TUSS tem 8 números. Corrija: {string.Join(", ", errados)}. Nada foi gravado.";
+    }
+
+    public static bool CodigoTussServe(string? codigo)
+        => codigo is not null && codigo.Trim() is { Length: 8 } t && t.All(char.IsAsciiDigit);
+
+    private static string RotuloTuss(TipoCodigo tipo)
+        => CodigosTussDaTela.FirstOrDefault(t => t.Tipo == tipo).Rotulo ?? tipo.ToString();
 
     /// <summary>
     /// A cópia campo a campo do convênio (o <c>ParaCadastro</c> do WPF). Serve às duas pontas:
@@ -258,19 +285,21 @@ public static class ConfiguracoesFaturamentoNaTela
 
     /// <summary>
     /// Lê os três prazos como a tela os digitou. Antecedência do alerta de 0 a 365; recurso de
-    /// glosa e prazo de decisão de 1 a 365. Null + erro = recusa, com a frase do WPF.
+    /// glosa e prazo de decisão de 1 a 365. Null + erro = recusa. A frase nomeia o PRIMEIRO campo
+    /// errado com o rótulo da tela (homologação 11/12/2026, D59: a frase genérica não dizia qual).
     /// </summary>
     public static PrazosDoFaturamento? LerPrazos(string? janela, string? glosa, string? rodada, out string? erro)
     {
-        if (!int.TryParse(janela?.Trim(), out var j) || j is < 0 or > 365 ||
-            !int.TryParse(glosa?.Trim(), out var g) || g is < 1 or > 365 ||
-            !int.TryParse(rodada?.Trim(), out var r) || r is < 1 or > 365)
-        {
-            erro = "Informe a antecedência entre 0 e 365 dias e os demais prazos entre 1 e 365 dias.";
-            return null;
-        }
-        erro = null;
-        return new PrazosDoFaturamento(j, g, r);
+        var erroJanela = Faixa(janela, "Alerta de consulta", 0, out var j);
+        var erroGlosa = Faixa(glosa, "Recurso de glosa", 1, out var g);
+        var erroRodada = Faixa(rodada, "Prazo de decisão", 1, out var r);
+        erro = erroJanela ?? erroGlosa ?? erroRodada;
+        return erro is null ? new PrazosDoFaturamento(j, g, r) : null;
+
+        static string? Faixa(string? texto, string rotulo, int minimo, out int dias)
+            => int.TryParse(texto?.Trim(), out dias) && dias >= minimo && dias <= 365
+                ? null
+                : $"{rotulo}: informe de {minimo} a 365 dias.";
     }
 
     // ===================== Prestador: relê e mescla =====================
@@ -338,11 +367,26 @@ public static class ConfiguracoesFaturamentoNaTela
             : "O CNPJ precisa ter 14 números (com ou sem pontos, barra e traço).";
     }
 
+    /// <summary>
+    /// O e-mail da clínica (D22, homologação 11/12/2026: "nao-e-email" era salvo). Sai nos recibos
+    /// e documentos. Em branco serve; preenchido, precisa de algo@dominio.algo, sem espaços.
+    /// </summary>
+    public static string? CriticarEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return null;
+        var e = email.Trim();
+        var arroba = e.IndexOf('@');
+        var ponto = e.LastIndexOf('.');
+        return arroba > 0 && arroba == e.LastIndexOf('@') && ponto > arroba + 1 && ponto < e.Length - 1 && !e.Any(char.IsWhiteSpace)
+            ? null
+            : "O e-mail da clínica não parece um e-mail (exemplo: contato@clinica.com.br).";
+    }
+
     /// <summary>O Salvar dos dados da clínica: relê o prestador e mescla, preservando os TUSS.</summary>
     public static async Task SalvarDadosDaClinicaAsync(this ParametrosService parametros,
         DadosDaClinica dados, CancellationToken ct = default, DadosDaClinica? comoAbriu = null)
     {
-        if (CriticarCnpj(dados.Cnpj) is { } critica)
+        if ((CriticarCnpj(dados.Cnpj) ?? CriticarEmail(dados.Email)) is { } critica)
             throw new InvalidOperationException(critica);
         var atual = await parametros.ObterPrestadorAsync(ct);
         var banco = DadosDaClinica.De(atual);

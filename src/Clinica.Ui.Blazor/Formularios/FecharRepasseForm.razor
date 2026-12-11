@@ -20,6 +20,27 @@
             <dt>Total do repasse</dt><dd><strong class="repasse-valor">@Formato.Dinheiro(Previa.ValorAFechar)</strong></dd>
             <dt>Responsável pela conferência</dt><dd>@SessaoUsuario.Atual.Operador</dd>
         </dl>
+        <Aviso Tom="atencao" Texto="@RepasseNaTela.AvisoAcimaDoRecebido(Previa)" />
+        @if (RepasseNaTela.GuiasDoFechamento(Previa) is { Count: > 0 } guias)
+        {
+            <div class="tabela-rolagem repasse-fechar-guias">
+                <table class="lista">
+                    <thead><tr><th>Atendimento</th><th>Paciente</th><th>Guia</th><th class="direita">Recebido</th><th class="direita">Repasse</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in guias)
+                        {
+                            <tr class="@(RepasseNaTela.AcimaDoRecebido(g) ? "repasse-acima" : null)">
+                                <td>@Formato.Data(g.DataAtendimento)</td>
+                                <td>@g.Paciente</td>
+                                <td>@(g.NumeroGuia ?? "—")</td>
+                                <td class="direita">@Formato.Dinheiro(g.ValorRecebido)</td>
+                                <td class="direita">@Formato.Dinheiro(g.Valor)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
         @if (Previa.Bloqueados.Any())
         {
             <Aviso Tom="atencao" Texto="@($"{Previa.Bloqueados.Count()} recebimento(s) bloqueado(s) NÃO entram neste fechamento — ficam para o próximo, depois de resolvidos.")" />

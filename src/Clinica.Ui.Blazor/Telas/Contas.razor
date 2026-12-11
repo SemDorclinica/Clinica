@@ -107,7 +107,7 @@
                             <th>Conta</th>
                             <th style="width:150px">Prazo</th>
                             <th class="direita" style="width:140px">Valor</th>
-                            <th class="direita" style="width:170px">Ações</th>
+                            <th class="direita" style="width:208px">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -136,8 +136,9 @@
                                     <div class="botoes-linha">
                                         <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Baixar(l)"
                                                 title="@(l.Tipo == TipoLancamento.Saida ? "Registrar o pagamento" : "Registrar o recebimento")"><Icone Nome="check" />Baixar</button>
-                                        <button type="button" class="botao mini icone" title="Adiar 7 dias" aria-label="Adiar 7 dias" disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(l)"><Icone Nome="relogio" /></button>
+                                        <button type="button" class="botao mini icone" title="Adiar 7 dias (a partir do vencimento)" aria-label="Adiar 7 dias" disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(l)"><Icone Nome="relogio" /></button>
                                         <button type="button" class="botao mini icone" title="Histórico da obrigação" aria-label="Histórico da obrigação" @onclick="() => _historico = l.Id"><Icone Nome="historico" /></button>
+                                        <button type="button" class="botao mini icone contorno-perigo" title="Cancelar conta" aria-label="Cancelar conta" disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" /></button>
                                     </div>
                                 </td>
                             </tr>
@@ -145,7 +146,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">"Adiar" leva o vencimento para daqui a 7 dias. "Baixar" aceita pagamento parcial: o saldo continua em aberto com o novo vencimento.</div>
+            <div class="rodape-lista">"Adiar" soma 7 dias ao vencimento (ou a hoje, se a conta já venceu). "Baixar" aceita pagamento parcial: o saldo continua em aberto com o novo vencimento.</div>
         }
     </section>
 </div>
@@ -313,16 +314,42 @@
         if (!Exigir(Permissao.EditarFinanceiro, "reagendar conta")) return;
         try
         {
+            DateOnly novo;
             using (var escopo = Escopo())
-                await escopo.ServiceProvider.GetRequiredService<ContasService>()
-                    .ReagendarAsync(l.Id, DateOnly.FromDateTime(DateTime.Today).AddDays(7), Operador);
-            Notificacoes.Info($"\"{ContasDaTela.Descricao(l)}\" adiada para daqui a 7 dias.");
+                novo = await escopo.ServiceProvider.GetRequiredService<ContasService>().AdiarAsync(l.Id, 7, Operador);
+            Notificacoes.Info($"\"{ContasDaTela.Descricao(l)}\" adiada para {Formato.Data(novo)}.");
             await CarregarAsync();
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — conta não pôde ser reagendada", ex);
             Notificacoes.Erro($"Não foi possível adiar: {FalhaNaTela.Frase(ex)}");
+        }
+    }
+
+    /// <summary>
+    /// Cancela a conta lançada por engano (A41): antes só dava para cancelar no Caixa, no mês da
+    /// competência — que podia ser um mês que as setas não alcançam. Nunca apaga; o motivo é exigido.
+    /// </summary>
+    private async Task CancelarAsync(LancamentoFinanceiro l)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "cancelar conta")) return;
+        try
+        {
+            var motivo = await Dialogos.PerguntarTextoAsync("Cancelar conta",
+                $"Por que \"{ContasDaTela.Descricao(l)}\" está sendo cancelada? A conta sai da lista e dos totais, mas continua no histórico.");
+            if (string.IsNullOrWhiteSpace(motivo)) return;
+
+            using (var escopo = Escopo())
+                await escopo.ServiceProvider.GetRequiredService<FinanceiroService>()
+                    .CancelarAsync(l.Id, motivo, operador: Operador);
+            Notificacoes.Sucesso("Conta cancelada.");
+            await CarregarAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — conta não pôde ser cancelada", ex);
+            Notificacoes.Erro($"Não foi possível cancelar: {FalhaNaTela.Frase(ex)}");
         }
     }
 

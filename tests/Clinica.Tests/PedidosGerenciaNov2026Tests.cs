@@ -92,7 +92,7 @@ public class PedidosGerenciaNov2026Tests
         linha.Should().HaveCount(PainelPendenciasFaturamento.CabecalhoRelatorio.Count);
         linha[1].Should().Be("—", "sem telefone, a célula assume a lacuna");
         linha[4].Should().Be("20/10/2026");
-        linha[6].Should().Be("atrasada há 12 dia(s)");
+        linha[6].Should().Be("atrasada há 12 dias");
         linha[7].Should().Be("no sistema do convênio");
         PainelPendenciasFaturamento.SituacaoDoPrazo(ordenadas[1], Hoje).Should().Be("vence hoje");
 

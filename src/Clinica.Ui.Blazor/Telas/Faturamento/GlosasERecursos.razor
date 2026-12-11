@@ -145,7 +145,7 @@
                                 </td>
                                 <td>
                                     <Selo Tom="@TomDaSituacao(g)">@g.Situacao</Selo>
-                                    <span class="secundario">@(g.Codigo.DataGlosa is { } d ? $"em {Formato.Data(d)}" : "sem data de glosa")</span>
+                                    <span class="secundario">@g.QuandoDaSituacao</span>
                                 </td>
                                 <td class="direita">
                                     <div class="botoes-linha">
@@ -273,6 +273,10 @@
     private async Task ReapresentarAsync(GlosaNaTela g)
     {
         if (!Exigir(Permissao.RegistrarGlosa, "reapresentar a guia glosada")) return;
+        // D23 (homologação 11/12/2026): um clique mudava a situação sem pergunta e sem desfazer.
+        if (!await Dialogos.ConfirmarAsync("Reapresentar a guia",
+                $"Marcar a guia de {g.PacienteNome} como reapresentada ao convênio hoje? Depois disso só cabe \"Recuperada\".",
+                confirmar: "Reapresentar")) return;
         var ok = await ExecutarAsync(async () =>
         {
             using var escopo = Escopo();
@@ -312,25 +316,91 @@
         _gerando = true;
         try
         {
-            string xml;
+            // B4 (homologação 11/12/2026): antes o arquivo saía sem aviso, com a justificativa e o
+            // Registro ANS vazios e numa estrutura que o XSD recusa. Agora: crítica antes, a
+            // justificativa e o valor de cada guia perguntados, um arquivo por lote e o XSD conferido.
+            DadosPrestador dados;
             using (var escopo = Escopo())
+                dados = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
+
+            var problemas = TissExportService.CriticarRecurso(emAberto, dados);
+            if (problemas.Count > 0)
             {
-                var tiss = escopo.ServiceProvider.GetRequiredService<TissExportService>();
-                var dados = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
-                var numero = DateTime.Now.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture); // identificador do recurso
-                xml = tiss.GerarRecursoGlosaXml(emAberto, dados, numero);
+                await Dialogos.AvisoAsync("O recurso ainda não pode ser gerado",
+                    "Corrija antes de gerar (nenhum arquivo foi criado):\n\n• " + string.Join("\n• ", problemas));
+                return;
             }
 
-            // Só SALVA, como no WPF (decisão da direção, out/2026): o arquivo vai para o portal da
-            // operadora, e abri-lo sozinho não era pedido. A pergunta vem antes de gravar, e
-            // desistir dela é desistir — nada é gravado.
-            var caminho = await Host.PerguntarOndeSalvarAsync(
-                $"TISS-Recurso-Glosa-{DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.xml",
-                "Arquivo TISS (*.xml)|*.xml", ".xml");
-            if (caminho is null) return;
-            var erro = await Host.GravarArquivoAsync(caminho, System.Text.Encoding.UTF8.GetBytes(xml));
-            if (erro is not null) Notificacoes.Erro(erro);
-            else Notificacoes.Sucesso($"Recurso de glosa com {emAberto.Count} guia(s) salvo em {caminho}.");
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            var vencidas = emAberto.Where(c => c.DiasParaFimRecurso(hoje) is < 0).ToList();
+            if (vencidas.Count > 0 && !await Dialogos.ConfirmarAsync("Prazo de recurso vencido",
+                    $"{vencidas.Count} guia(s) estão com o prazo de recurso vencido (" +
+                    string.Join(", ", vencidas.Select(c => $"{c.NumeroGuiaReal}, venceu em {c.DataLimiteRecurso:dd/MM/yyyy}")) +
+                    "). A operadora pode recusar o recurso. Gerar mesmo assim?",
+                    confirmar: "Gerar mesmo assim")) return;
+
+            var porLote = TissExportService.SepararPorLote(emAberto);
+            var salvos = 0;
+            var sequencia = 0;
+            foreach (var guiasDoLote in porLote)
+            {
+                var itens = new List<TissExportService.ItemDoRecurso>();
+                foreach (var c in guiasDoLote)
+                {
+                    var paciente = c.Atendimento?.Paciente?.Nome ?? "paciente";
+                    var justificativa = await Dialogos.PerguntarTextoAsync("Justificativa do recurso",
+                        $"Guia {c.NumeroGuiaReal} ({paciente}), glosada por {c.MotivoGlosaCodigo}" +
+                        (string.IsNullOrWhiteSpace(c.MotivoGlosa) ? "" : $" — {c.MotivoGlosa}") +
+                        $". Por que a clínica discorda? (até {TissExportService.JustificativaMaxima} caracteres; vai para a operadora)");
+                    if (justificativa is null) { Notificacoes.Info("Recurso cancelado: nenhum arquivo foi gerado."); return; }
+                    if (justificativa.Trim().Length > TissExportService.JustificativaMaxima)
+                    {
+                        Notificacoes.Erro($"A justificativa da guia {c.NumeroGuiaReal} tem {justificativa.Trim().Length} caracteres; o padrão aceita até {TissExportService.JustificativaMaxima}. Nada foi gerado.");
+                        return;
+                    }
+
+                    var valorConhecido = c.GuiaAns?.ValorProcedimento;
+                    decimal valor;
+                    if (valorConhecido is > 0) valor = valorConhecido.Value;
+                    else
+                    {
+                        var texto = await Dialogos.PerguntarTextoAsync("Valor recursado",
+                            $"Quanto a clínica pede de volta na guia {c.NumeroGuiaReal}? (o valor glosado, ex.: 139,00)");
+                        if (texto is null) { Notificacoes.Info("Recurso cancelado: nenhum arquivo foi gerado."); return; }
+                        if (!LeituraDeValores.TentarLerDecimal(texto, out valor))
+                        {
+                            Notificacoes.Erro($"Valor \"{texto}\" não reconhecido. Use, por exemplo, 139,00. Nada foi gerado.");
+                            return;
+                        }
+                    }
+                    itens.Add(new TissExportService.ItemDoRecurso(c, justificativa.Trim(), valor));
+                }
+
+                // Sequencial de 12 caracteres (st_texto12): data e hora + a ordem do lote nesta geração.
+                var numero = DateTime.Now.ToString("yyMMddHHmm", CultureInfo.InvariantCulture) + (++sequencia).ToString("00", CultureInfo.InvariantCulture);
+                string xml;
+                using (var escopo = Escopo())
+                    xml = escopo.ServiceProvider.GetRequiredService<TissExportService>().GerarRecursoGlosaXml(itens, dados, numero, hoje);
+
+                var foraDoPadrao = TissXsdEmbutido.Validar(xml);
+                if (foraDoPadrao.Count > 0 && !await Dialogos.ConfirmarAsync("Este XML não passa no padrão TISS",
+                        "O arquivo de recurso não passou na conferência do padrão TISS 4.01:\n\n• " +
+                        string.Join("\n• ", foraDoPadrao.Take(8)) + "\n\nSalvar mesmo assim, só para conferência?",
+                        confirmar: "Salvar para conferência", perigoso: true)) continue;
+
+                var lote = guiasDoLote[0].Lote!;
+                // Só SALVA, como no WPF (decisão da direção, out/2026): o arquivo vai para o portal da
+                // operadora. Desistir da pergunta é desistir — nada é gravado.
+                var caminho = await Host.PerguntarOndeSalvarAsync(
+                    $"TISS-Recurso-Glosa-lote-{lote.Numero}-{hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.xml",
+                    "Arquivo TISS (*.xml)|*.xml", ".xml");
+                if (caminho is null) continue;
+                var erro = await Host.GravarArquivoAsync(caminho, System.Text.Encoding.UTF8.GetBytes(xml));
+                if (erro is not null) { Notificacoes.Erro(erro); continue; }
+                salvos++;
+                Notificacoes.Sucesso($"Recurso do lote {lote.Numero} com {itens.Count} guia(s) salvo em {caminho}.");
+            }
+            if (salvos == 0) Notificacoes.Info("Nenhum arquivo de recurso foi salvo.");
         }
         catch (Exception ex)
         {

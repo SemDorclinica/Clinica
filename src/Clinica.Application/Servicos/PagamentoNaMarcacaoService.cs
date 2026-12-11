@@ -126,7 +126,7 @@ public sealed class PagamentoNaMarcacaoService
         string? valor, FormaPagamento? forma, string? adquirente, string? bandeira, string? parcelas, out string? erro)
     {
         erro = null;
-        if (!decimal.TryParse(valor?.Trim(), NumberStyles.Number, PtBr, out var v) || v <= 0m || decimal.Round(v, 2) != v)
+        if (!Formatacao.LeituraDeValores.TentarLerDecimal(valor, out var v) || decimal.Round(v, 2) != v)
         {
             erro = "Informe o valor cobrado do paciente, em reais e centavos — ou desmarque \"Recebido agora\".";
             return null;

@@ -11,8 +11,8 @@
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Pago em" Obrigatorio="true">
-                <input type="date" class="campo" aria-label="Pago em" value="@_data.ToString("yyyy-MM-dd")"
-                       @onchange="e => { if (DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d)) _data = d; }" />
+                <input type="date" class="campo" aria-label="Pago em" value="@(_data == default ? "" : _data.ToString("yyyy-MM-dd"))"
+                       @onchange="e => _data = DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) ? d : default" />
             </Campo>
             <Campo Rotulo="Forma" Obrigatorio="true">
                 <select class="campo" aria-label="Forma" value="@_forma.ToString()"

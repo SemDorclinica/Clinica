@@ -21,8 +21,11 @@ public sealed record SaldoItemEstoque(
     public decimal? EstoqueMaximo { get; init; }
     public string? LocalArmazenamento { get; init; }
 
-    /// <summary>Abaixo do mínimo (com mínimo configurado) — hora de repor.</summary>
-    public bool AbaixoDoMinimo => EstoqueMinimo > 0 && Saldo <= EstoqueMinimo;
+    /// <summary>
+    /// Abaixo do mínimo (com mínimo configurado) — hora de repor. Item INATIVO nunca: ninguém
+    /// compra o que saiu de uso (homologação 11/12/2026, D54: o cartão e o selo "repor" ficavam).
+    /// </summary>
+    public bool AbaixoDoMinimo => Ativo && EstoqueMinimo > 0 && Saldo <= EstoqueMinimo;
 
     public string SaldoRotulo => $"{Saldo:0.###} {Unidade}";
 }
@@ -149,6 +152,14 @@ public sealed partial class EstoqueService
         if (destino is not null && !string.Equals(destino.Unidade, dados.Unidade.Trim(), StringComparison.OrdinalIgnoreCase)
             && (await _repo.MovimentosDoItemAsync(destino.Id, ct)).Count > 0)
             throw new InvalidOperationException("Item com movimentos não pode mudar de unidade. Cadastre outro item para a nova unidade.");
+        // O código de barras identifica a embalagem que se bipa na entrada: dois itens com o mesmo
+        // deixam quem bipa adivinhando (homologação 11/12/2026, D55). Só se confere quando o código
+        // MUDA, para não travar a edição de itens que já nasceram repetidos antes desta regra.
+        var barras = Limpar(dados.CodigoBarras);
+        if (barras is not null && !string.Equals(destino?.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)
+            && (await _repo.ItensEstoqueAsync(false, ct))
+                .Any(i => i.Id != dados.Id && string.Equals(i.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("O código de barras já pertence a outro item, inclusive inativo.");
         if (destino is null)
         {
             destino = new ItemEstoque { CriadoEm = DateTime.Now, CriadoPor = operador };
@@ -471,10 +482,14 @@ public sealed partial class EstoqueService
         if (dados.CustoUnitario >= 10000000000m || custoBase >= 10000000000m)
             throw new InvalidOperationException("Custo unitário acima do limite permitido.");
 
-        var data = dados.Data == default ? DateOnly.FromDateTime(DateTime.Today) : dados.Data;
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var data = dados.Data == default ? hoje : dados.Data;
+        // A11/B12 (homologação 11/12/2026): uma perda digitada em 01/01/2030 era aceita e
+        // depois travava TODO movimento de hoje. Movimento não acontece no futuro nem antes de 2000.
+        Domain.Regras.DatasDigitadas.Exigir(data, "a data do movimento", hoje);
         var anteriores = await _repo.MovimentosDoItemAsync(item.Id, ct);
-        if (anteriores.Any(m => m.Data > data))
-            throw new InvalidOperationException("Há movimentos posteriores. Registre o acerto na data atual para preservar saldo e custo históricos.");
+        if (MovimentoQueTrava(anteriores, data, hoje) is { } trava)
+            throw new InvalidOperationException(FraseDaTrava(trava, item));
         var razao = RazaoEstoque.Calcular(anteriores);
         var loteInformado = Limpar(dados.Lote);
 
@@ -543,6 +558,71 @@ public sealed partial class EstoqueService
             PacienteId = movimento.PacienteId
         }, ct);
 
+        await _repo.SalvarAsync(ct);
+        return movimento;
+    }, ct);
+
+    /// <summary>
+    /// O movimento que impede lançar em <paramref name="data"/>: o mais recente DEPOIS dela,
+    /// até hoje. Os gravados no futuro (antes desta correção) não travam o dia de hoje: são
+    /// digitação errada, e a saída é corrigir a data deles pelo Extrato
+    /// (<see cref="CorrigirDataFuturaAsync"/>).
+    /// </summary>
+    internal static MovimentoEstoque? MovimentoQueTrava(IEnumerable<MovimentoEstoque> anteriores, DateOnly data, DateOnly hoje)
+        => anteriores.Where(m => m.Data > data && m.Data <= hoje)
+            .OrderByDescending(m => m.Data).ThenByDescending(m => m.Id).FirstOrDefault();
+
+    internal static string FraseDaTrava(MovimentoEstoque trava, ItemEstoque item)
+        => $"Há {NomeDoTipo(trava.Tipo)} de {trava.Quantidade:0.###} {item.Unidade} em {trava.Data:dd/MM/yyyy}, "
+           + "depois desta data. Registre este movimento a partir dessa data para preservar saldo e custo históricos.";
+
+    private static string NomeDoTipo(TipoMovimentoEstoque tipo) => tipo switch
+    {
+        TipoMovimentoEstoque.Entrada => "uma entrada",
+        TipoMovimentoEstoque.Saida => "uma saída",
+        TipoMovimentoEstoque.Perda => "uma perda",
+        TipoMovimentoEstoque.Ajuste => "um ajuste",
+        _ => "um movimento"
+    };
+
+    /// <summary>
+    /// Corrige a data de um movimento gravado no FUTURO (B12): só ele, só para uma data
+    /// válida (até hoje) e nunca antes do último movimento já existente até hoje — assim o
+    /// custo histórico não muda. Fica a trilha: a observação guarda a data antiga e o
+    /// motivo, e a auditoria vai no mesmo salvamento.
+    /// </summary>
+    public Task<MovimentoEstoque> CorrigirDataFuturaAsync(int movimentoId, DateOnly novaData, string? motivo,
+        string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var movimento = await _repo.ObterMovimentoEstoqueParaCorrigirAsync(movimentoId, ct)
+            ?? throw new InvalidOperationException("Movimento de estoque não encontrado.");
+        if (movimento.Data <= hoje)
+            throw new InvalidOperationException(
+                "Só a data de movimento lançado no futuro pode ser corrigida. Para os demais, registre um acerto hoje.");
+        if (string.IsNullOrWhiteSpace(motivo))
+            throw new InvalidOperationException("Escreva por que a data está sendo corrigida.");
+        ValidarTexto(motivo, 200, "Motivo");
+        var item = await _repo.ObterItemEstoqueAsync(movimento.ItemEstoqueId, ct)
+            ?? throw new InvalidOperationException("Item de estoque não encontrado.");
+        var outros = (await _repo.MovimentosDoItemAsync(movimento.ItemEstoqueId, ct)).Where(m => m.Id != movimento.Id);
+        var ultimo = outros.Where(m => m.Data <= hoje).Select(m => (DateOnly?)m.Data).Max();
+        Domain.Regras.DatasDigitadas.Exigir(novaData, "a data correta", hoje, naoAntesDe: ultimo,
+            nomeDoLimite: "o último movimento do item");
+
+        var antiga = movimento.Data;
+        movimento.Data = novaData;
+        var nota = $"Data corrigida de {antiga:dd/MM/yyyy} para {novaData:dd/MM/yyyy}: {motivo.Trim()}";
+        movimento.Observacao = string.IsNullOrWhiteSpace(movimento.Observacao) ? nota : $"{movimento.Observacao} | {nota}";
+        if (movimento.Observacao.Length > 300) movimento.Observacao = movimento.Observacao[..300];
+        await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+        {
+            Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
+            Acao = "EstoqueDataCorrigida",
+            Detalhe = $"{item.Nome} — {NomeDoTipo(movimento.Tipo)} de {movimento.Quantidade:0.###} {item.Unidade}: {nota}",
+            PacienteId = movimento.PacienteId
+        }, ct);
         await _repo.SalvarAsync(ct);
         return movimento;
     }, ct);

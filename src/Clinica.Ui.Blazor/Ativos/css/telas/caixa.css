@@ -4,3 +4,7 @@
 .minicurva.entrada polyline{stroke:var(--serie-entrada)}
 .minicurva.saida polyline{stroke:var(--serie-saida)}
 .codigo-pix{font-family:var(--font-mono);font-size:12px;word-break:break-all}
+
+/* A26 (homologação 11/12/2026): um link ou id de Pix colado na descrição, sem espaço, esticava a
+   tabela para 1.889 px e empurrava Situação, Valor e Ações para fora da tela em 1024. */
+.caixa-descricao{overflow-wrap:anywhere;word-break:break-word}

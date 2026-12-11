@@ -174,7 +174,9 @@ public sealed class FechamentoRepasseService
                 Descricao = Cortar($"Repasse {profissional.Nome} — competência {inicio:MM/yyyy}", 200)!,
                 Valor = total,
                 Status = StatusLancamento.Previsto,
-                CategoriaFinanceiraId = categoriaId,
+                // A43: sem escolha, a categoria "REPASSE" do Plano de contas (quando cadastrada).
+                CategoriaFinanceiraId = categoriaId
+                    ?? await _repo.CategoriaAtivaPorCodigoAsync(Domain.Regras.CategoriaPorOrigem.Repasse, TipoLancamento.Saida, ct),
                 Contraparte = Cortar(profissional.Nome, 200),
                 Observacoes = $"{quantidade} recebimento(s) conferido(s) por {operador.Trim()}",
                 CriadoEm = agora,
@@ -237,6 +239,8 @@ public sealed class FechamentoRepasseService
     {
         if (string.IsNullOrWhiteSpace(operador))
             throw new InvalidOperationException("Entre com o seu usuário para registrar o pagamento.");
+        // D21 (homologação 11/12/2026): a data apagada gravava em silêncio com a de hoje.
+        Domain.Regras.DatasDigitadas.Exigir(dataPagamento, "a data do pagamento", DateOnly.FromDateTime(DateTime.Today));
 
         return _repo.ExecutarGestaoAtomicaAsync(async () =>
         {
@@ -342,6 +346,10 @@ public sealed class FechamentoRepasseService
     {
         if (string.IsNullOrWhiteSpace(operador))
             throw new InvalidOperationException("Entre com o seu usuário para mudar esta configuração.");
+        // A12/A21 (homologação 11/12/2026): um marco no futuro deixava TODO recebimento de fora,
+        // e a prévia ficava vazia sem dizer por quê. O marco é uma data do passado (ou hoje).
+        if (desde is { } marco)
+            Domain.Regras.DatasDigitadas.Exigir(marco, "o marco do repasse", DateOnly.FromDateTime(DateTime.Today));
         await _repo.SalvarConfiguracaoAsync(ChaveRecebidosDesde,
             desde?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty, ct);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
@@ -521,7 +529,7 @@ public sealed class FechamentoRepasseService
             convenioCodigo, convenioNome, tipo,
             descricao ?? CatalogoModalidades.Nome(r.ModalidadeCodigo, r.Modalidade),
             numeroGuia, referencia, dataRecebimento, recebido,
-            regra?.Id, regra is null ? "Sem regra de repasse" : regra.Descricao,
+            regra?.Id, regra?.Descricao ?? SemRegraNoDia(regras, profissionalId, r.DataAtendimento, codigosDaRegra, tipo, modalidade),
             valor, bloqueio);
     }
 
@@ -556,6 +564,38 @@ public sealed class FechamentoRepasseService
             .ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)
             .ThenByDescending(r => r.Id)
             .FirstOrDefault();
+
+    /// <summary>
+    /// Por que a guia ficou sem regra (A34, homologação 11/12/2026): quando há uma regra que
+    /// serviria mas não vale no DIA DO ATENDIMENTO, a linha diz o período dela — antes ela só
+    /// repetia "cadastre a regra" para quem acabara de cadastrar uma começando hoje.
+    /// </summary>
+    public static string SemRegraNoDia(
+        IEnumerable<RegraRepasse> regras, int profissionalId, DateOnly diaDoAtendimento,
+        IReadOnlyList<string> convenios, TipoCodigo? tipo, string? modalidade)
+    {
+        if (profissionalId == 0) return "Sem regra de repasse";
+        var foraDoDia = regras
+            .Where(r => r.Ativa && !r.VigenteEm(diaDoAtendimento))
+            .Select(r => EscolherRegra([SemVigencia(r)], profissionalId, diaDoAtendimento, convenios, tipo, modalidade) is null ? null : r)
+            .FirstOrDefault(r => r is not null);
+        if (foraDoDia is null) return "Sem regra de repasse";
+        var periodo = (foraDoDia.VigenteDe, foraDoDia.VigenteAte) switch
+        {
+            ({ } de, { } ate) => $"de {de:dd/MM/yyyy} a {ate:dd/MM/yyyy}",
+            ({ } de, null) => $"a partir de {de:dd/MM/yyyy}",
+            (null, { } ate) => $"até {ate:dd/MM/yyyy}",
+            _ => "sem período"
+        };
+        return $"A regra \"{foraDoDia.Descricao}\" vale {periodo}, e o atendimento é de {diaDoAtendimento:dd/MM/yyyy}: "
+               + "ajuste a vigência dela para alcançar esta guia.";
+    }
+
+    private static RegraRepasse SemVigencia(RegraRepasse r) => new()
+    {
+        ProfissionalId = r.ProfissionalId, ConvenioCodigo = r.ConvenioCodigo, TipoGuia = r.TipoGuia,
+        ModalidadeCodigo = r.ModalidadeCodigo, Ativa = true
+    };
 
     /// <summary>Valor fixo por item, ou o percentual do que entrou, arredondado a centavos.</summary>
     public static decimal ValorDoItem(RegraRepasse regra, decimal recebido)

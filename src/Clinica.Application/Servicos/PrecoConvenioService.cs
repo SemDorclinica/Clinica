@@ -74,7 +74,7 @@ public sealed class PrecoConvenioService
                 "O valor deve ser maior que zero — preço zero é o mesmo que não ter tabela, "
                 + "e nesse caso é melhor não cadastrar.");
         if (dados.VigenteDe is { } de && dados.VigenteAte is { } ate && de > ate)
-            throw new InvalidOperationException("A vigência começa antes de terminar.");
+            throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
 
         var preco = dados.Id == 0
             ? null

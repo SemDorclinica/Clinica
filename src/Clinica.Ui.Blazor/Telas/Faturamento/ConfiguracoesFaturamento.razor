@@ -685,7 +685,7 @@
         if (_salvando || !_carregou || _naoVerificado) return;
         if (!Exigir(Permissao.ConfigurarFaturamento, "salvar as configurações")) return;
 
-        if (ConfiguracoesFaturamentoNaTela.ConferirAntesDeSalvar(_convenios, _modalidades, _especialidades) is { } recusa)
+        if (ConfiguracoesFaturamentoNaTela.ConferirAntesDeSalvar(_convenios, _modalidades, _especialidades, _tuss) is { } recusa)
         {
             _mensagem = recusa;
             _mensagemEhErro = true;
@@ -725,22 +725,35 @@
         }
     }
 
+    /// <summary>
+    /// A18 (homologação 11/12/2026): a recusa da aba Prazos/Clínica aparecia lá embaixo, perto do
+    /// botão, enquanto o topo seguia com o verde "Configurações salvas" de um Salvar anterior — em
+    /// 1366×768 só se via o verde. Cada novo Salvar apaga o verde do topo, e a recusa também sai
+    /// como notificação, que aparece onde quer que a pessoa esteja rolada.
+    /// </summary>
+    private void AvisarRecusa(string? frase)
+    {
+        if (!_mensagemEhErro) _mensagem = null;
+        if (!string.IsNullOrWhiteSpace(frase)) Notificacoes.Erro(frase);
+    }
+
     private async Task SalvarPrazosAsync()
     {
         if (_salvando) return;
+        if (!_mensagemEhErro) _mensagem = null;
         if (!ExigirAlgum(BitsDasRegrasGlobais, "salvar regras do faturamento")) return;
-        if (!_prazosCarregados) { _mensagemPrazos = "Aguarde o carregamento das regras antes de salvar."; _mensagemPrazosEhErro = true; return; }
+        if (!_prazosCarregados) { _mensagemPrazos = "Aguarde o carregamento das regras antes de salvar."; _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos); return; }
 
         if (ConfiguracoesFaturamentoNaTela.LerPrazos(_janela, _glosa, _rodada, out var erro) is not { } prazos)
         {
             _mensagemPrazos = erro;
-            _mensagemPrazosEhErro = true;
+            _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos);
             return;
         }
         if (Clinica.Application.Modelos.AvisosDeVencido.LerPrazo(_diasGuiaVencida, out var erroVencida) is not { } diasGuiaVencida)
         {
             _mensagemPrazos = erroVencida;
-            _mensagemPrazosEhErro = true;
+            _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos);
             return;
         }
 
@@ -763,7 +776,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — prazos do faturamento não puderam ser salvos", ex);
             _mensagemPrazos = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
-            _mensagemPrazosEhErro = true;
+            _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos);
         }
         finally
         {
@@ -774,8 +787,9 @@
     private async Task SalvarClinicaAsync()
     {
         if (_salvando) return;
+        if (!_mensagemEhErro) _mensagem = null;
         if (!ExigirAlgum(BitsDasRegrasGlobais, "salvar dados da clínica")) return;
-        if (!_clinicaCarregada) { _mensagemClinica = "Carregue os dados antes de salvar."; _mensagemClinicaEhErro = true; return; }
+        if (!_clinicaCarregada) { _mensagemClinica = "Carregue os dados antes de salvar."; _mensagemClinicaEhErro = true; AvisarRecusa(_mensagemClinica); return; }
 
         _salvando = true;
         try
@@ -793,7 +807,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — dados da clínica não puderam ser salvos", ex);
             _mensagemClinica = $"Não foi possível salvar: {FalhaNaTela.Frase(ex)}";
-            _mensagemClinicaEhErro = true;
+            _mensagemClinicaEhErro = true; AvisarRecusa(_mensagemClinica);
         }
         finally
         {

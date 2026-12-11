@@ -88,7 +88,8 @@ public sealed partial class EstoqueService
                 var anteriores = await _repo.MovimentosDoItemAsync(item.Id, ct);
                 var razao = RazaoEstoque.Calcular(anteriores);
                 if (!item.Ativo) pendencia ??= $"Reative o material {item.Nome} antes de baixar.";
-                if (anteriores.Any(m => m.Data > dataBaixa)) pendencia ??= $"Confira os movimentos futuros de {item.Nome}.";
+                if (MovimentoQueTrava(anteriores, dataBaixa, DateOnly.FromDateTime(DateTime.Today)) is { } trava)
+                    pendencia ??= FraseDaTrava(trava, item);
                 if (grupo.Sum(m => m.Quantidade) > saldos.GetValueOrDefault(item.Id))
                     pendencia ??= $"Saldo insuficiente de {item.Nome}. Registre a entrada ou confira o inventário.";
                 foreach (var m in grupo)
