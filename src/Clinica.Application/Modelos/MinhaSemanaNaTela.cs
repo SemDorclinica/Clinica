@@ -73,4 +73,55 @@ public static class MinhaSemanaNaTela
             .DistinctBy(s => s.AgendamentoId)
             .Select(s => new ItemDaAgendaDoPosto(s.PacienteNome, s.Modalidade, s.GrupoVisual))
             .ToList();
+
+    // ---------------------------------------------------------------------------------------
+    // O INTERVALO DA SEMANA (Homologação 11/12/2026, R9-A1): 31/12/9999 no campo da data
+    // estourava o "fim da semana" (AddDays além de 9999) e a tela mostrava "Value to add was
+    // out of range", em inglês. A agenda anda entre 01/01/2000 e cinco anos à frente — as
+    // mesmas pontas de toda data digitada (DatasDigitadas) — e o que passar disso é TRAZIDO
+    // para a ponta, com uma frase na tela dizendo o que aconteceu.
+    // ---------------------------------------------------------------------------------------
+
+    /// <summary>O primeiro dia que a semana mostra: 01/01/2000.</summary>
+    public static DateOnly PrimeiroDia => new(Domain.Regras.DatasDigitadas.AnoMinimo, 1, 1);
+
+    /// <summary>O último dia que a semana mostra: hoje + 5 anos.</summary>
+    public static DateOnly UltimoDia(DateOnly hoje) => hoje.AddYears(Domain.Regras.DatasDigitadas.AnosFuturosMaximo);
+
+    /// <summary>O dia escolhido, trazido para dentro do intervalo, e a frase para a tela quando precisou trazer.</summary>
+    public sealed record DiaDaSemanaEscolhido(DateOnly Dia, string? Aviso);
+
+    /// <summary>
+    /// Confere o dia que a pessoa escolheu no campo. Dentro do intervalo, volta ele mesmo e
+    /// nenhum aviso; fora, volta a ponta mais próxima e a frase ("está com o ano errado",
+    /// "a mais de 5 anos daqui") seguida de qual semana a tela passou a mostrar.
+    /// </summary>
+    public static DiaDaSemanaEscolhido Limitar(DateOnly escolhido, DateOnly hoje)
+    {
+        var ultimo = UltimoDia(hoje);
+        var dentro = escolhido < PrimeiroDia ? PrimeiroDia : escolhido > ultimo ? ultimo : escolhido;
+        if (dentro == escolhido) return new(escolhido, null);
+        var motivo = Domain.Regras.DatasDigitadas.Conferir(escolhido, "a data escolhida", hoje, aceitaFuturo: true)
+                     ?? $"A data escolhida ({escolhido:dd/MM/yyyy}) está fora da agenda.";
+        return new(dentro, $"{motivo} A agenda vai de {PrimeiroDia:dd/MM/yyyy} a {ultimo:dd/MM/yyyy}; mostrando a semana de {dentro:dd/MM/yyyy}.");
+    }
+
+    /// <summary>A segunda-feira da semana do dia (a mesma conta do <c>ConsultorioService</c>).</summary>
+    public static DateOnly SegundaDaSemana(DateOnly dia) => dia.AddDays(-(((int)dia.DayOfWeek + 6) % 7));
+
+    /// <summary>
+    /// O dia da seta "Semana anterior" (passo -7) ou "Próxima semana" (+7), ou null quando a
+    /// semana atual já é a da ponta — a seta apaga em vez de levar a uma data que a tela recusa.
+    /// </summary>
+    public static DateOnly? Andar(DateOnly referencia, int semanas, DateOnly hoje)
+    {
+        var atual = Limitar(referencia, hoje).Dia;
+        var ultimo = UltimoDia(hoje);
+        // Sem AddDays nas pontas do calendário: a conta é feita em número de dia.
+        var alvo = (long)atual.DayNumber + 7L * semanas;
+        var destino = alvo < PrimeiroDia.DayNumber ? PrimeiroDia
+                    : alvo > ultimo.DayNumber ? ultimo
+                    : DateOnly.FromDayNumber((int)alvo);
+        return SegundaDaSemana(destino) == SegundaDaSemana(atual) ? null : destino;
+    }
 }

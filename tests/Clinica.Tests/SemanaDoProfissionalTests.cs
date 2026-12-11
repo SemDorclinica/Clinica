@@ -1,6 +1,7 @@
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -183,6 +184,22 @@ public class SemanaDoProfissionalTests : IDisposable
 
         semana.Sessoes.Should().Be(1);
         semana.ProfissionalNome.Should().Contain("Ana");
+    }
+
+    /// <summary>
+    /// R9-A1 (homologação 11/12/2026): 31/12/9999 estourava o fim da semana com
+    /// "Value to add was out of range". Agora a recusa é a frase de toda data digitada.
+    /// </summary>
+    [Theory]
+    [InlineData(9999, 12, 31)]
+    [InlineData(1, 1, 1)]
+    [InlineData(1900, 1, 1)]
+    public async Task Data_extrema_recusa_com_frase_e_nao_estoura(int a, int m, int d)
+    {
+        var acao = () => _consultorio.DaSemanaAsync(new DateOnly(a, m, d), null);
+
+        var erro = await acao.Should().ThrowAsync<DataDigitadaInvalidaException>();
+        erro.Which.Message.Should().Contain("data da semana").And.NotContain("range");
     }
 
     public void Dispose()

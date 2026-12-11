@@ -52,4 +52,50 @@ public class MinhaSemanaNaTelaTests
         var semana = Semana(S(1, Segunda, 8, 1), S(2, Segunda, 9, 2));
         Assert.Equal(2, MinhaSemanaNaTela.ItensDoFiltro(semana).Count);
     }
+
+    // R9-A1 (homologação 11/12/2026): 31/12/9999 no campo da data estourava o fim da semana.
+    private static readonly DateOnly HojeFixo = new(2026, 12, 11);
+
+    [Theory]
+    [InlineData(9999, 12, 31, 2031, 12, 11, "a mais de 5 anos daqui")]
+    [InlineData(1, 1, 1, 2000, 1, 1, "Informe a data escolhida")]
+    [InlineData(1900, 6, 15, 2000, 1, 1, "ano errado")]
+    [InlineData(1999, 12, 31, 2000, 1, 1, "ano errado")]
+    public void Data_extrema_e_trazida_para_a_ponta_com_frase(int a, int m, int d, int ea, int em, int ed, string trecho)
+    {
+        var r = MinhaSemanaNaTela.Limitar(new DateOnly(a, m, d), HojeFixo);
+        Assert.Equal(new DateOnly(ea, em, ed), r.Dia);
+        Assert.NotNull(r.Aviso);
+        Assert.Contains(trecho, r.Aviso);
+        Assert.Contains("A agenda vai de 01/01/2000 a 11/12/2031", r.Aviso);
+        Assert.DoesNotContain("range", r.Aviso);
+    }
+
+    [Theory]
+    [InlineData(2000, 1, 1)]
+    [InlineData(2026, 12, 11)]
+    [InlineData(2031, 12, 11)]
+    public void Data_dentro_da_agenda_passa_sem_aviso(int a, int m, int d)
+    {
+        var r = MinhaSemanaNaTela.Limitar(new DateOnly(a, m, d), HojeFixo);
+        Assert.Equal(new DateOnly(a, m, d), r.Dia);
+        Assert.Null(r.Aviso);
+    }
+
+    [Fact]
+    public void As_setas_andam_uma_semana_e_apagam_na_ponta()
+    {
+        Assert.Equal(new DateOnly(2026, 12, 18), MinhaSemanaNaTela.Andar(HojeFixo, 1, HojeFixo));
+        Assert.Equal(new DateOnly(2026, 12, 4), MinhaSemanaNaTela.Andar(HojeFixo, -1, HojeFixo));
+
+        // Na semana do último dia (quinta 11/12/2031) não há próxima; na de 01/01/2000, não há anterior.
+        Assert.Null(MinhaSemanaNaTela.Andar(new DateOnly(2031, 12, 11), 1, HojeFixo));
+        Assert.Null(MinhaSemanaNaTela.Andar(new DateOnly(2000, 1, 1), -1, HojeFixo));
+        // Perto da ponta, a seta leva ATÉ a ponta, não além.
+        Assert.Equal(new DateOnly(2031, 12, 11), MinhaSemanaNaTela.Andar(new DateOnly(2031, 12, 5), 1, HojeFixo));
+        Assert.Equal(new DateOnly(2000, 1, 1), MinhaSemanaNaTela.Andar(new DateOnly(2000, 1, 5), -1, HojeFixo));
+        // Mesmo partindo de 31/12/9999 a conta não estoura.
+        Assert.Equal(new DateOnly(2031, 12, 4), MinhaSemanaNaTela.Andar(DateOnly.MaxValue, -1, HojeFixo));
+        Assert.Null(MinhaSemanaNaTela.Andar(DateOnly.MaxValue, 1, HojeFixo));
+    }
 }
