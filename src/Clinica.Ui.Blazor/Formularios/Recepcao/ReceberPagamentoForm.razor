@@ -99,7 +99,7 @@
 
     private static bool PodeConfirmar => SessaoUsuario.Atual.PodeAlgum(PagamentosNaTela.QuemRecebe);
     private bool EhCartao => _forma is FormaPagamento.CartaoCredito or FormaPagamento.CartaoDebito;
-    private decimal ValorLido => LeituraDeValores.TentarLerNumeroExato(_valorRecebido, out var v) ? v : 0m;
+    private decimal ValorLido => LeituraDeValores.TentarLerNumero(_valorRecebido, out var v) ? v : 0m;
     private bool EhParcial => _cobranca is not null && ValorLido > 0m && ValorLido < _cobranca.Valor;
 
     protected override async Task OnInitializedAsync()
@@ -143,7 +143,10 @@
         {
             _ocupado = true;
             if (_forma is not { } forma) throw new InvalidOperationException("Informe a forma de pagamento.");
-            if (!LeituraDeValores.TentarLerNumeroExato(_valorRecebido, out var recebido)) throw new InvalidOperationException("Informe o valor recebido agora.");
+            if (!LeituraDeValores.TentarLerNumero(_valorRecebido, out var recebido))
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(_valorRecebido)
+                    ? "Informe o valor recebido agora."
+                    : LeituraDeValores.RecusaDoValor(_valorRecebido) ?? "Informe o valor recebido agora.");
             using var escopo = Escopos.CreateScope();
             await escopo.ServiceProvider.GetRequiredService<PagamentosRecepcaoService>().ReceberAsync(
                 PacienteId, _cobranca.Id, _cobranca.Valor, _data, forma, SessaoUsuario.Atual.Operador,

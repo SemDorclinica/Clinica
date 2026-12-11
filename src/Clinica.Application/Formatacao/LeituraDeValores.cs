@@ -125,6 +125,18 @@ public static class LeituraDeValores
     public static bool TentarLerValorOuZero(string? texto, out decimal valor)
         => TentarLerNumero(texto, out valor) && valor >= 0;
 
+    /// <summary>
+    /// D42 (homologação 11/12/2026): a frase da recusa diz O QUE está errado. "50 reais" não é
+    /// "valor menor que zero", é texto que não se lê; vazio é "informe"; zero e negativo são
+    /// "maior que zero". Devolve null quando o valor serve (positivo).
+    /// </summary>
+    public static string? RecusaDoValor(string? texto, string exemplo = "150,00")
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return "Informe o valor.";
+        if (!TentarLerNumero(texto, out var valor)) return $"Valor não reconhecido. Use só números, como {exemplo}.";
+        return valor > 0 ? null : "O valor precisa ser maior que zero.";
+    }
+
     /// <summary>Valor em reais escrito por extenso numérico, para a tela mostrar "= R$ 1.250,00" antes de gravar.</summary>
     public static string? EmReais(string? texto)
         => TentarLerNumero(texto, out var v) ? v.ToString("C2", new CultureInfo("pt-BR")) : null;

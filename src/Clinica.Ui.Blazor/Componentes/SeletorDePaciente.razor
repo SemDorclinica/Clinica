@@ -20,7 +20,8 @@ else
 {
     <div class="busca">
         <Icone Nome="busca" />
-        <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80" />
+        <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80"
+               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" />
     </div>
     @if (_erro is not null)
     {
@@ -102,6 +103,25 @@ else
             _resultados = [];
             _erro = "Não foi possível buscar agora — a lista NÃO está vazia por falta de paciente.";
         }
+    }
+
+    /// <summary>Há sugestões (ou o "nenhum paciente") abertas embaixo do campo.</summary>
+    private bool ListaAberta => _resultados.Count > 0 || _erro is not null || (_buscou && !string.IsNullOrWhiteSpace(_termo));
+
+    /// <summary>
+    /// A30 (homologação 11/12/2026): com a lista aberta, o Esc fecha SÓ a lista — e não sobe
+    /// ao <c>Modal</c>, que perguntaria se é para descartar o formulário inteiro. O
+    /// <c>stopPropagation</c> é decidido na renderização: lista fechada, o próximo Esc chega ao
+    /// Modal como antes. O que foi digitado fica no campo.
+    /// </summary>
+    private void Tecla(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || !ListaAberta) return;
+        ++_geracao;
+        _espera?.Cancel();
+        _resultados = [];
+        _buscou = false;
+        _erro = null;
     }
 
     private async Task Escolher(Paciente p)

@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Application.Formatacao;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -198,6 +199,21 @@ public static class TelaDoEstoque
     public static string ItensDaSessao(CustoDeSessao s) => s.Itens.Count == 0 ? "—" : string.Join(" · ", s.Itens);
 
     // ==================== Materiais dos atendimentos ====================
+
+    /// <summary>O mesmo teto de <c>EstoqueService.MateriaisDosAtendimentosAsync</c>.</summary>
+    public const int MaximoDiasMateriais = 93;
+
+    /// <summary>
+    /// D58 (homologação 11/12/2026): o período dos materiais é conferido ANTES da leitura —
+    /// as mesmas regras de todo período digitado (<see cref="DatasDigitadas.ConferirPeriodo"/>)
+    /// e o teto de 93 dias do serviço. Sem isso, "Até" antes de "De" virava "Não foi possível
+    /// verificar os materiais" com botão de tentar de novo, como se o banco tivesse falhado.
+    /// </summary>
+    public static string? RecusaDoPeriodoMateriais(DateOnly? de, DateOnly? ate, DateOnly hoje)
+        => DatasDigitadas.ConferirPeriodo(de, ate, hoje)
+           ?? (ate!.Value.DayNumber - de!.Value.DayNumber + 1 > MaximoDiasMateriais
+               ? $"Escolha um período de até {MaximoDiasMateriais} dias (o escolhido tem {ate.Value.DayNumber - de.Value.DayNumber + 1})."
+               : null);
 
     /// <summary>A frase da aba de materiais: desativado, ou desde quando e quantas baixas pendentes.</summary>
     public static string ResumoMateriais(PoliticaMateriais politica, IReadOnlyList<MateriaisDoAtendimento> lista)
