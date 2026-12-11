@@ -22,6 +22,9 @@ public sealed class Notificacoes
 
     private void Mostrar(string texto, TomNotificacao tom, int ms)
     {
+        // O mesmo aviso ainda na tela não aparece de novo embaixo dele (R5-D2, homologação 11/12: o
+        // clique duplo em Salvar mostrava "Usuário salvo." duas vezes): o antigo sai e o novo recomeça a contagem.
+        _ativas.RemoveAll(a => a.Tom == tom && string.Equals(a.Texto, texto, StringComparison.Ordinal));
         var n = new Notificacao(++_proximo, texto, tom);
         _ativas.Add(n);
         if (_ativas.Count > 3) _ativas.RemoveAt(0);

@@ -179,7 +179,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
     {
         var r = await Cliente().SendAsync(Pedido("/gestao/", null));
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
-        Assert.Equal("/profissional/", r.Headers.Location?.OriginalString);
+        Assert.Equal("/profissional/?gestao=entrar", r.Headers.Location?.OriginalString);
         // Arquivo e WebSocket sem sessão: 401, sem página.
         Assert.Equal(HttpStatusCode.Unauthorized, (await Cliente().SendAsync(Pedido("/gestao/css/clinica.css", null, accept: "text/css"))).StatusCode);
     }
@@ -378,7 +378,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         // E sem sessão o endereço desconhecido continua voltando ao login, antes de tudo.
         var semSessao = await Cliente().SendAsync(Pedido("/gestao/qualquer-coisa", null));
         Assert.Equal(HttpStatusCode.Redirect, semSessao.StatusCode);
-        Assert.Equal("/profissional/", semSessao.Headers.Location!.OriginalString);
+        Assert.Equal("/profissional/?gestao=entrar", semSessao.Headers.Location!.OriginalString);
     }
 
     [Theory]

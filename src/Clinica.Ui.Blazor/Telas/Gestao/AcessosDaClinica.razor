@@ -129,7 +129,7 @@
 }
 @if (_senhaPara is { } alvo)
 {
-    <SenhaProvisoriaForm UsuarioId="alvo.Id" Nome="@alvo.Nome" AoFechar="() => _senhaPara = null" AoConcluir="SenhaDefinidaAsync" />
+    <SenhaProvisoriaForm UsuarioId="alvo.Id" Nome="@alvo.Nome" VeProntuario="alvo.VeProntuario" AoFechar="() => _senhaPara = null" AoConcluir="SenhaDefinidaAsync" />
 }
 
 @code {

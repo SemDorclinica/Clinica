@@ -746,3 +746,11 @@ input[type="date"].campo::-webkit-date-and-time-value, input[type="time"].campo:
 /* Estorno: o ícone da linha das guias com respiro (QA do Design, dez/2026). */
 .rec-estorno-guias{display:flex;align-items:center;gap:var(--space-2)}
 .rec-estorno-mais{margin-bottom:var(--space-6)}
+
+/* Limite de texto (homologação 11/12/2026, G1-D2/G14-D2/G1-D5): campo com maxlength que chegou ao
+   teto mostra "120 de 120", e o texto colado que passou do teto diz quanto foi cortado. Quem desenha
+   é o gestao-web.js; fica acima do formulário (Modal, 50) e dos diálogos. */
+.limite-de-texto{position:fixed;z-index:70;pointer-events:none;background:var(--superficie);
+  border:1px solid var(--borda);border-radius:var(--radius-control);box-shadow:var(--sombra-popup);
+  padding:var(--space-1) var(--space-2);font-size:var(--text-small-size);color:var(--texto-secundario)}
+.limite-de-texto.cheio{color:var(--aviso-texto);border-color:var(--aviso-texto)}

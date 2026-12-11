@@ -389,7 +389,7 @@ public static class SistemaEquipeRegras
     /// <summary>A resposta curta (sem cartão) para o cumprimento.</summary>
     public static string Saudacao(string nome, DateTime agora)
     {
-        var periodo = agora.Hour < 12 ? "Bom dia" : agora.Hour < 18 ? "Boa tarde" : "Boa noite";
+        var periodo = Clinica.Application.Modelos.SaudacaoPelaHora.Parte(agora.Hour);
         var primeiro = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? nome;
         return $"{periodo}, {primeiro}! Pergunte a agenda, quem confirmou ou os seus pedidos à recepção.";
     }
