@@ -55,11 +55,9 @@ public sealed class AnexoPacienteService
                 + $"{ProntuarioService.TamanhoMaximoAnexo / (1024 * 1024)} MB.");
 
         var hoje = DateOnly.FromDateTime(DateTime.Today);
-        if (data > hoje)
-            throw new InvalidOperationException(
-                "A data do documento não pode ser futura — o arquivo é registro do que já existe.");
-        if (data.Year < 1900)
-            throw new InvalidOperationException("Confira a data do documento — o ano não é plausível.");
+        // R1-A8e (homologação 11/12/2026): a recusa de 2099 chegava ao posto como o genérico
+        // "Confira os dados informados."; a recusa de data já nasce com a frase do campo.
+        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(data, "a data do documento", hoje, nascimento: null);
 
         var anexo = new AnexoPaciente
         {

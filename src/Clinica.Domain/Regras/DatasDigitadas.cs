@@ -82,6 +82,48 @@ public static class DatasDigitadas
            ?? Conferir(ate, "a data final (Até)", hoje, aceitaFuturo: true)
            ?? (ate < de ? $"A data final (Até) ({ate:dd/MM/yyyy}) é antes da inicial (De) ({de:dd/MM/yyyy})." : null);
 
+    /// <summary>
+    /// Ano mínimo de uma data CLÍNICA quando a ficha não tem o nascimento: a vida do paciente
+    /// começa antes de <see cref="AnoMinimo"/> (alergia desde a infância, exame antigo).
+    /// </summary>
+    public const int AnoMinimoClinico = 1900;
+
+    /// <summary>
+    /// Data da vida do PACIENTE (medida, exame, alergia, problema, prescrição, execução, atestado):
+    /// o piso é o nascimento — não o ano 2000 das datas de movimento da clínica. Homologação
+    /// 11/12/2026 (Clínico R1-A6, R1-A7, R1-A8, R1-A10, R5-A4, R1-A16): "01/01/1900" para quem
+    /// nasceu em 1980 e "2099" eram gravados, ou recusados com o genérico "Confira os dados
+    /// informados.". A frase diz o campo e o que corrigir.
+    /// </summary>
+    /// <param name="nascimento">Nascimento do paciente; null quando a ficha não tem.</param>
+    /// <param name="aceitaFuturo">Verdadeiro só para o que pode começar adiante (início do atestado).</param>
+    public static string? ConferirClinica(DateOnly? data, string campo, DateOnly hoje, DateOnly? nascimento,
+        bool aceitaFuturo = false, DateOnly? naoAntesDe = null, string? nomeDoLimite = null)
+    {
+        var Campo = Maiuscula(campo);
+        if (data is not { } d || d == default)
+            return $"Informe {campo}.";
+        if (d.Year < AnoMinimoClinico)
+            return $"{Campo} ({d:dd/MM/yyyy}) está com o ano errado: confira o ano digitado.";
+        if (nascimento is { } nasc && nasc != default && d < nasc)
+            return $"{Campo} ({d:dd/MM/yyyy}) é antes do nascimento do paciente ({nasc:dd/MM/yyyy}): confira o ano digitado.";
+        if (!aceitaFuturo && d > hoje)
+            return $"{Campo} ({d:dd/MM/yyyy}) não pode ser no futuro.";
+        if (aceitaFuturo && d > hoje.AddYears(AnosFuturosMaximo))
+            return $"{Campo} ({d:dd/MM/yyyy}) está a mais de {AnosFuturosMaximo} anos daqui: confira o ano digitado.";
+        if (naoAntesDe is { } min && min != default && d < min)
+            return $"{Campo} ({d:dd/MM/yyyy}) é antes d{ArtigoDe(nomeDoLimite)} ({min:dd/MM/yyyy}).";
+        return null;
+    }
+
+    /// <summary>Como <see cref="ConferirClinica"/>, mas lança a recusa.</summary>
+    public static void ExigirClinica(DateOnly? data, string campo, DateOnly hoje, DateOnly? nascimento,
+        bool aceitaFuturo = false, DateOnly? naoAntesDe = null, string? nomeDoLimite = null)
+    {
+        var erro = ConferirClinica(data, campo, hoje, nascimento, aceitaFuturo, naoAntesDe, nomeDoLimite);
+        if (erro is not null) throw new DataDigitadaInvalidaException(erro);
+    }
+
     private static string ArtigoDe(string? limite)
     {
         if (string.IsNullOrWhiteSpace(limite)) return "a data mínima";

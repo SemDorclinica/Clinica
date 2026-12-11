@@ -25,7 +25,7 @@ public sealed class ResultadoExameService
         ResultadoExame dados, string? operador = null, CancellationToken ct = default,
         byte[]? laudo = null, string? nomeDoArquivo = null, string? tipoDoArquivo = null)
     {
-        _ = await _repo.ObterPacienteAsync(dados.PacienteId, ct)
+        var paciente = await _repo.ObterPacienteAsync(dados.PacienteId, ct)
             ?? throw new InvalidOperationException("Paciente não encontrado.");
 
         if (string.IsNullOrWhiteSpace(dados.Nome))
@@ -60,6 +60,9 @@ public sealed class ResultadoExameService
                 "A data do exame não pode ser futura — resultado é registro do que já foi medido.");
         if (dados.Data.Year < 1900)
             throw new InvalidOperationException("Confira a data do exame — o ano não é plausível.");
+        // R1-A7 (homologação 11/12/2026): exame de 1900 para quem nasceu em 1980 era aceito.
+        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(dados.Data, "a data do exame", hoje,
+            paciente.DataNascimento);
 
         // O vínculo com o pedido é conferido ANTES de gravar: amarrado no pedido de
         // OUTRO paciente, este resultado daria baixa na espera de outra pessoa — e a

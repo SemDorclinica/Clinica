@@ -112,9 +112,9 @@ public class AnexoPacienteTests : IDisposable
                 new byte[ProntuarioService.TamanhoMaximoAnexo + 1]));
         grande.Message.Should().Contain("limite", "o teto é o MESMO do anexo de prontuário");
 
-        var futura = await Assert.ThrowsAsync<InvalidOperationException>(
+        var futura = await Assert.ThrowsAnyAsync<InvalidOperationException>(
             () => _servico.AnexarAsync(pacienteId, DateOnly.FromDateTime(DateTime.Today).AddDays(1), "Laudo", "x.pdf", Pdf));
-        futura.Message.Should().Contain("futura");
+        futura.Message.Should().Contain("A data do documento").And.Contain("não pode ser no futuro");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _servico.AnexarAsync(999_999, Dia, "Laudo", "x.pdf", Pdf));
