@@ -19,6 +19,7 @@
   primeiro pacote ali mesmo (o MESMO PacoteCatalogoForm da tela de Pacotes).
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="Vender pacote" Largura="grande" AoFechar="AoFechar"
        Subtitulo="O valor vem do catálogo e continua editável: desconto no balcão é regra, não exceção. Sessões e validade são copiadas do pacote escolhido.">
@@ -126,7 +127,7 @@
             </Campo>
         </div>
 
-        <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
+        <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@(MensagemAindaVale ? _mensagem : null)" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
@@ -238,6 +239,10 @@
             else Erro(erro);
             return;
         }
+        if (PacotesNaTela.PerguntaPacoteJaVencido(_pacote, _dataCompra, DateOnly.FromDateTime(HoraDaClinica.Agora())) is { } vencido
+            && !await Dialogos.ConfirmarAsync("Pacote já vencido", vencido, perigoso: true,
+                confirmar: "Vender mesmo assim", voltar: "Corrigir a data"))
+            return;
         try
         {
             _ocupado = true;
@@ -258,5 +263,13 @@
     {
         _mensagem = texto;
         _mensagemEhErro = true;
+        _camposDoErro = CamposAgora;
     }
+
+    // R1-D22: a recusa fala do que estava digitado no clique. Mudou um campo depois dela,
+    // ela sai da tela (a prévia ao vivo continua dizendo se o valor novo está legível).
+    private string? _camposDoErro;
+    private string CamposAgora => string.Join('|', _paciente?.Id, _pacote?.Id, _dataCompra, _valorCobrado, _aVista, _forma,
+        _entrada, _parcelas, _primeiroVencimento, _adquirente, _bandeira, _parcelasCartao, _observacoes);
+    private bool MensagemAindaVale => !_mensagemEhErro || _camposDoErro is null || _camposDoErro == CamposAgora;
 }

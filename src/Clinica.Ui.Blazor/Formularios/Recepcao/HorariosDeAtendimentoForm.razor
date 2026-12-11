@@ -12,11 +12,12 @@
   EditarAgenda, com a trilha e a conferência de concorrência (outro posto salvou no meio =
   recusa, nunca sobrescreve em silêncio).
 
-  A antiga "trava" virou a FRASE do que ela faz, desligada por padrão. Os bloqueios dos próximos
-  60 dias e o atalho "Fechar a agenda…" continuam aqui. Salvar NÃO fecha: dá para configurar um
+  A antiga "trava" virou a FRASE do que ela faz, desligada por padrão. Os bloqueios de hoje em
+  diante (com "Reabrir", R18-A1) e o atalho "Fechar a agenda…" continuam aqui. Salvar NÃO fecha: dá para configurar um
   profissional depois do outro.
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="Horário de atendimento" Largura="largo" AoFechar="AoFechar"
        Subtitulo="Quando o profissional atende, dia a dia. Vale em todos os computadores; horários já marcados são preservados.">
@@ -104,7 +105,7 @@
 
                 <div class="secao-form">
                     <div class="eq-titulo-linha">
-                        <h3>Agenda fechada — próximos 60 dias</h3>
+                        <h3>Agenda fechada — de hoje em diante</h3>
                         <div class="botoes-linha">
                             <button type="button" class="botao mini" @onclick="CarregarBloqueiosAsync"><Icone Nome="atualizar" />Atualizar</button>
                             @if (AoFecharAgenda.HasDelegate)
@@ -119,7 +120,7 @@
                     }
                     else if (_bloqueios.Count == 0)
                     {
-                        <p class="campo-dica">Nenhum bloqueio dele nem da clínica nos próximos 60 dias.</p>
+                        <p class="campo-dica">Nenhum bloqueio dele nem da clínica de hoje em diante.</p>
                     }
                     else
                     {
@@ -127,7 +128,10 @@
                             @foreach (var b in _bloqueios)
                             {
                                 <li><span class="principal">@TelaDaEquipe.PeriodoDoBloqueio(b)</span> · @b.Motivo
-                                    @if (b.DaClinica) { <Selo Tom="info" Dica="Vale para a clínica inteira">clínica</Selo> }</li>
+                                    @if (b.DaClinica) { <Selo Tom="info" Dica="Vale para a clínica inteira">clínica</Selo> }
+                                    @* R18-A1: quem fecha a agenda (EditarAgenda) também reabre — antes só a tela da equipe tinha o botão. *@
+                                    <button type="button" class="botao mini" disabled="@(!PodeReabrir || _salvando)" @onclick="() => ReabrirAsync(b)"
+                                            title="@(PodeReabrir ? "Tirar o bloqueio: a agenda volta a aceitar marcação" : "Seu acesso não permite reabrir a agenda.")"><Icone Nome="destravar" />Reabrir</button></li>
                             }
                         </ul>
                     }
@@ -227,7 +231,7 @@
         {
             using var escopo = Escopos.CreateScope();
             var lista = await escopo.ServiceProvider.GetRequiredService<BloqueioAgendaService>()
-                .NoPeriodoAsync(DateTime.Today, DateTime.Today.AddDays(60));
+                .NoPeriodoAsync(DateTime.Today, DateTime.Today.AddYears(LimitesDaMarcacao.AnosAFrente));
             if (geracao != _geracaoBloqueios) return;
             _bloqueios = lista.Where(b => b.AlcancaRecurso(p.Id, null)).OrderBy(b => b.Inicio).ToList();
             _bloqueiosFalharam = false;
@@ -275,6 +279,32 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — horário de atendimento não pôde ser salvo", ex);
+            Erro(ex.Message);
+        }
+        finally { _salvando = false; }
+    }
+
+    private static bool PodeReabrir => SessaoUsuario.Atual.Pode(Permissao.EditarAgenda);
+
+    private async Task ReabrirAsync(BloqueioAgenda b)
+    {
+        if (!PodeReabrir) { Erro("Seu acesso não permite reabrir a agenda."); return; }
+        if (!await Dialogos.ConfirmarAsync("Reabrir a agenda",
+                $"Tirar o bloqueio de {TelaDaEquipe.AlvoDoBloqueio(b)} ({TelaDaEquipe.PeriodoDoBloqueio(b)})? A agenda volta a aceitar marcação nesse período sem aviso.",
+                confirmar: "Reabrir a agenda")) return;
+        _salvando = true;
+        try
+        {
+            using (var escopo = Escopos.CreateScope())
+                await escopo.ServiceProvider.GetRequiredService<BloqueioAgendaService>().ExcluirAsync(b.Id, SessaoUsuario.Atual.Operador);
+            _mensagem = "Agenda reaberta.";
+            _mensagemEhErro = false;
+            await CarregarBloqueiosAsync();
+            await AoAlterar.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — horário de atendimento: bloqueio não pôde ser removido", ex);
             Erro(ex.Message);
         }
         finally { _salvando = false; }

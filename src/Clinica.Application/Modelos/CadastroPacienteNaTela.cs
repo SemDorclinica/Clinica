@@ -50,6 +50,55 @@ public sealed class DadosDoCadastro
     public bool EhIndicacao => Origem == OrigemPaciente.Indicacao;
 }
 
+/// <summary>
+/// O cadastro como estava no BANCO quando o formulário abriu (homologação 11/12/2026, R22-A1): duas
+/// recepcionistas com a mesma ficha aberta — a segunda a salvar regravava TODOS os campos e desfazia,
+/// sem aviso, o telefone que a primeira tinha acabado de corrigir. No Salvar, o formulário compara
+/// este retrato com o banco de agora; se alguém mudou algo no meio, recusa e diz o quê.
+/// </summary>
+public sealed record RetratoDoCadastro(string Nome, string? Documento, string? Telefone, string? Email,
+    string? Endereco, DateOnly? DataNascimento, Sexo? Sexo, string? Convenio, string? Carteirinha,
+    DateOnly? ValidadeCarteirinha, bool PossuiApp, string? Observacoes, OrigemPaciente? Origem,
+    string? IndicadoPor, Categoria Categoria)
+{
+    public static RetratoDoCadastro De(Paciente p) => new(p.Nome, p.Documento, p.Telefone, p.Email, p.Endereco,
+        p.DataNascimento, p.Sexo, p.ConvenioCodigo ?? p.Convenio.ToString(), p.Carteirinha, p.ValidadeCarteirinha,
+        p.PossuiApp, p.Observacoes, p.Origem, p.IndicadoPor, p.Categoria);
+
+    /// <summary>Os rótulos dos campos que mudaram entre os dois retratos, na ordem do formulário.</summary>
+    public static IReadOnlyList<string> CamposMudados(RetratoDoCadastro antes, RetratoDoCadastro agora)
+    {
+        var mudou = new List<string>();
+        void Ver<T>(string rotulo, T a, T b) { if (!EqualityComparer<T>.Default.Equals(a, b)) mudou.Add(rotulo); }
+        Ver("nome", antes.Nome, agora.Nome);
+        Ver("documento", antes.Documento, agora.Documento);
+        Ver("telefone", antes.Telefone, agora.Telefone);
+        Ver("e-mail", antes.Email, agora.Email);
+        Ver("endereço", antes.Endereco, agora.Endereco);
+        Ver("nascimento", antes.DataNascimento, agora.DataNascimento);
+        Ver("sexo", antes.Sexo, agora.Sexo);
+        Ver("convênio", antes.Convenio, agora.Convenio);
+        Ver("carteirinha", antes.Carteirinha, agora.Carteirinha);
+        Ver("validade da carteirinha", antes.ValidadeCarteirinha, agora.ValidadeCarteirinha);
+        Ver("aplicativo", antes.PossuiApp, agora.PossuiApp);
+        Ver("observações", antes.Observacoes, agora.Observacoes);
+        Ver("origem", antes.Origem, agora.Origem);
+        Ver("indicado por", antes.IndicadoPor, agora.IndicadoPor);
+        Ver("categoria", antes.Categoria, agora.Categoria);
+        return mudou;
+    }
+
+    /// <summary>A recusa do Salvar quando alguém mudou a ficha no meio; nulo = pode gravar.</summary>
+    public static string? RecusaPorMudancaDeOutro(RetratoDoCadastro? aoAbrir, Paciente noBanco)
+    {
+        if (aoAbrir is null) return null;
+        var campos = CamposMudados(aoAbrir, De(noBanco));
+        return campos.Count == 0 ? null
+            : $"Outra pessoa mudou este cadastro depois que você o abriu ({string.Join(", ", campos)}). "
+              + "Feche e abra o cadastro de novo para ver a versão atual — salvar agora desfaria a mudança dela.";
+    }
+}
+
 /// <summary>O resultado da conferência do Salvar: a frase geral e o erro de cada campo sinalizado.</summary>
 public sealed record ConferenciaDoCadastro(string? Mensagem, string? ErroDocumento = null, string? ErroEndereco = null)
 {
@@ -160,7 +209,9 @@ public static class CadastroPacienteNaTela
     /// nome, sexo (só quando o formulário o abriu em branco — o parceiro do casal), CPF e endereço
     /// juntos (os dois campos sinalizados de uma vez), nascimento, convênio e por último o e-mail.
     /// </summary>
-    public static ConferenciaDoCadastro Conferir(DadosDoCadastro d, DateOnly? hoje = null)
+    /// <param name="telefoneGravado">O telefone que a ficha já tinha. Ficha importada com telefone fora do
+    /// padrão continua editável: a recusa vale para o telefone que a pessoa DIGITOU agora.</param>
+    public static ConferenciaDoCadastro Conferir(DadosDoCadastro d, DateOnly? hoje = null, string? telefoneGravado = null)
     {
         ArgumentNullException.ThrowIfNull(d);
         if (string.IsNullOrWhiteSpace(d.Nome))
@@ -183,6 +234,10 @@ public static class CadastroPacienteNaTela
         // convênio nenhum.
         if (d.Convenio is null)
             return new("Escolha o convênio — ou \"Particular\", se o paciente paga do bolso.");
+
+        if (!string.Equals(d.Telefone?.Trim(), telefoneGravado?.Trim(), StringComparison.Ordinal)
+            && ValidacaoCadastroPaciente.ErroTelefone(d.Telefone) is { } erroTelefone)
+            return new(erroTelefone);
 
         // E-mail errado gravado é lembrete que nunca chega — e ninguém descobre, porque o envio
         // conta o endereço inválido como "sem e-mail" e segue.

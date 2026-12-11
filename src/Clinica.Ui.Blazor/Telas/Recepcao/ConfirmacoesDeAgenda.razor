@@ -47,9 +47,9 @@
     {
         <section class="cartao conf-dia" aria-label="Dia da rodada">
             <div class="conf-dia-navegar">
-                <button type="button" class="botao fantasma icone" @onclick="() => TrocarDiaAsync(_dia.AddDays(-1))" aria-label="Dia anterior" title="Dia anterior"><Icone Nome="esquerda" /></button>
+                <button type="button" class="botao fantasma icone" @onclick="() => TrocarDiaAsync(DataDaAgenda.Andar(_dia, -1))" aria-label="Dia anterior" title="Dia anterior"><Icone Nome="esquerda" /></button>
                 <strong class="conf-dia-titulo">@RodadaDeConfirmacao.TituloDoDia(_dia, Hoje)</strong>
-                <button type="button" class="botao fantasma icone" @onclick="() => TrocarDiaAsync(_dia.AddDays(1))" aria-label="Próximo dia" title="Próximo dia"><Icone Nome="direita" /></button>
+                <button type="button" class="botao fantasma icone" @onclick="() => TrocarDiaAsync(DataDaAgenda.Andar(_dia, 1))" aria-label="Próximo dia" title="Próximo dia"><Icone Nome="direita" /></button>
             </div>
             <input type="date" class="campo conf-dia-data" aria-label="Escolher o dia" value="@_dia.ToString("yyyy-MM-dd")" @onchange="EscolherDataAsync" />
             @if (_dia != Hoje.AddDays(1))
@@ -325,7 +325,7 @@
     }
 
     private Task EscolherDataAsync(ChangeEventArgs e)
-        => DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) ? TrocarDiaAsync(d) : Task.CompletedTask;
+        => DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) && DataDaAgenda.Valida(d) ? TrocarDiaAsync(d) : Task.CompletedTask;
 
     private void Dizer(string texto, bool erro)
     {

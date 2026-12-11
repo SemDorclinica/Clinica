@@ -554,7 +554,9 @@ public sealed class RascunhoDeDocumento
     }
 
     /// <summary>Por que o "Emitir" está apagado por falta de quem assina — a metade VISÍVEL da barreira.</summary>
-    public string? MotivoSemAssinante => AssinanteDoDocumento.MotivoSemAssinante(Tipo, Profissional, AvisoAssinante);
+    public string? MotivoSemAssinante => AssinanteDoDocumento.MotivoSemAssinante(Tipo, Profissional, AvisoAssinante)
+        // R4-A1 (homologação 11/12/2026): a declaração saía com "Profissional responsável" em branco.
+        ?? (Tipo == TipoDocumentoClinico.Comparecimento && Profissional is null ? RegraDoComparecimento.RecusaSemAssinante : null);
 
     public bool TemAssinante => Profissional is not null;
     public string NomeDoAssinante => Profissional?.Nome ?? string.Empty;

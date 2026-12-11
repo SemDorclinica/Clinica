@@ -59,6 +59,14 @@ public static class AgendamentoNaTela
         "Escolha quem vai atender: sem profissional o horário não aparece na agenda de ninguém e fica fora do repasse.";
 
     /// <summary>
+    /// "Recebido agora, no balcão" vem marcado? Só ao MARCAR no balcão. Na edição não se presume
+    /// pagamento novo, e no CHAMAR da lista de espera a conversa é quase sempre por telefone
+    /// (homologação 11/12/2026, R15-A3: vinha marcado e exigia valor e forma de pagamento).
+    /// </summary>
+    public static bool ReceberAgoraDePartida(bool edicao, bool podeReceber, bool daListaDeEspera)
+        => !edicao && podeReceber && !daListaDeEspera;
+
+    /// <summary>
     /// As recusas do Salvar, na ORDEM do formulário WPF — a primeira que falhar é a que a
     /// pessoa lê. Nulo = pode gravar. O encaixe e a EDIÇÃO passam sem profissional: o encaixe é
     /// o paciente no balcão, e mover um horário não escolhe quem atende (os importados podem não
@@ -75,6 +83,7 @@ public static class AgendamentoNaTela
         if (!string.IsNullOrWhiteSpace(duracao)
             && (!int.TryParse(duracao.Trim(), out var minutos) || minutos <= 0))
             return RecusaDuracao;
+        if (LimitesDaMarcacao.RecusaDaDuracao(DuracaoInformada(duracao)) is { } longa) return longa;
         if (!encaixe && !edicao && !temProfissional) return RecusaSemProfissional;
         return null;
     }

@@ -106,6 +106,12 @@ public sealed class PacoteService
         if (dados.ValidadeDias is <= 0)
             throw new InvalidOperationException(
                 "A validade precisa ser de pelo menos 1 dia. Deixe em branco se o pacote não vence.");
+        if (dados.Valor > TetosDoParticular.ValorMaximo)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValor);
+        if (dados.SessoesIncluidas > TetosDoParticular.SessoesMaximas)
+            throw new InvalidOperationException(TetosDoParticular.RecusaSessoes);
+        if (dados.ValidadeDias > TetosDoParticular.ValidadeMaximaDias)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValidade);
 
         var destino = dados.Id == 0 ? null : await _repo.ObterPacoteCatalogoAsync(dados.Id, ct);
         if (destino is null)

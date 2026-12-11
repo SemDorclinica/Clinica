@@ -53,6 +53,24 @@ public class AgendaDoDiaNaTelaTests
         => AgendaDoDiaNaTela.Montar(d ?? Dados([a]), Agora).Single();
 
     [Fact]
+    public void R17_A1_chegada_duplicada_ou_muito_antes_do_horario_pergunta()
+    {
+        var p = new Paciente { Id = 77, Nome = "Fictício 5" };
+        var das12 = Ag(12, paciente: p, chegada: Agora);
+        var das13 = Ag(13, paciente: p);
+        var das20 = Ag(20, paciente: new Paciente { Id = 78, Nome = "Fictício 6" });
+        var das11 = Ag(11, paciente: new Paciente { Id = 79, Nome = "Fictício 7" });
+        var linhas = AgendaDoDiaNaTela.Montar(Dados([das12, das13, das20, das11]), Agora);
+        LinhaAgendaDoDia L(Agendamento a) => linhas.Single(l => l.AgendamentoId == a.Id);
+
+        var duplicada = AgendaDoDiaNaTela.PerguntaAntesDaChegada(L(das13), linhas, Agora);
+        Assert.Contains("já está no local pelo horário das 12:00", duplicada);
+        Assert.Contains("duas vezes", duplicada);
+        Assert.Contains("às 20:00, daqui a 9 h", AgendaDoDiaNaTela.PerguntaAntesDaChegada(L(das20), linhas, Agora));
+        Assert.Null(AgendaDoDiaNaTela.PerguntaAntesDaChegada(L(das11), linhas, Agora));
+    }
+
+    [Fact]
     public void A_lista_e_na_ordem_da_hora_e_mantem_cancelado_e_falta_apagados()
     {
         var linhas = AgendaDoDiaNaTela.Montar(Dados([
@@ -232,6 +250,28 @@ public class AgendaDoDiaNaTelaTests
         var concluida = Uma(Ag(8, StatusAgendamento.Realizado, atendimentoId: 9));
         Assert.Contains(AcaoDaLinhaAgenda.FecharSessao, AgendaDoDiaNaTela.Menu(concluida, Tudo));
         Assert.DoesNotContain(AcaoDaLinhaAgenda.MarcarFalta, AgendaDoDiaNaTela.Menu(concluida, Tudo));
+    }
+
+    /// <summary>
+    /// Homologação de 11/12/2026: quem chegou não vira falta (R1-B1) e tem "Desfazer a chegada"
+    /// (R15-A4); quem está na sala não se cancela pelo balcão (R9-A8).
+    /// </summary>
+    [Fact]
+    public void No_local_tem_desfazer_chegada_e_em_atendimento_nao_tem_cancelar()
+    {
+        var chegou = Uma(Ag(10, chegada: Agora.AddMinutes(-20)));
+        var menu = AgendaDoDiaNaTela.Menu(chegou, Tudo);
+        Assert.Contains(AcaoDaLinhaAgenda.DesfazerChegada, menu);
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.MarcarFalta, menu);
+        Assert.Contains(AcaoDaLinhaAgenda.Cancelar, menu);
+        Assert.Equal("Desfazer a chegada", AgendaDoDiaNaTela.Rotulo(AcaoDaLinhaAgenda.DesfazerChegada, chegou));
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.DesfazerChegada, AgendaDoDiaNaTela.Menu(chegou, SoLeitura));
+
+        var naSala = Uma(Ag(10, chegada: Agora.AddMinutes(-20), inicio: Agora.AddMinutes(-5)));
+        var menuNaSala = AgendaDoDiaNaTela.Menu(naSala, Tudo);
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.Cancelar, menuNaSala);
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.MarcarFalta, menuNaSala);
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.DesfazerChegada, menuNaSala);
     }
 
     [Fact]
