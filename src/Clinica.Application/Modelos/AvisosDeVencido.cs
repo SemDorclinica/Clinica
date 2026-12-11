@@ -186,7 +186,7 @@ public static class AvisosDeVencido
                 aviso.GuiasVencidas == 1 ? $"Guia vencida · {dias} dias" : $"{aviso.GuiasVencidas} guias vencidas · {dias} dias",
                 Vencido: true,
                 (aviso.GuiasVencidas == 1 ? "Guia pendente de baixa" : $"{aviso.GuiasVencidas} guias pendentes de baixa")
-                + $" há {dias} dias (o prazo é de {prazoDias}) — peça o documento enquanto o paciente está aqui."));
+                + $" há {dias} dias (o prazo é de {prazoDias}) — peça o documento ao paciente no próximo contato."));
 
         if (aviso.Consulta is { } c)
         {

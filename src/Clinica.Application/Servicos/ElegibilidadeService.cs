@@ -378,7 +378,7 @@ public sealed class ElegibilidadeService
             ImpedimentoElegibilidade.SessaoParticularSemReceita,
             NivelUrgencia.Amarelo,
             $"Particular: {quais} sem pagamento registrado — nem recebido, nem a receber. "
-            + "Registre como foi paga (ou combine o vencimento) enquanto o paciente está aqui; "
+            + "Registre como foi paga (ou combine o vencimento) no próximo contato com o paciente; "
             + "a lista completa está na Conciliação do Financeiro, aba Particulares."));
     }
 
@@ -429,7 +429,7 @@ public sealed class ElegibilidadeService
             // prazo o aviso perde a função de pedir pressa e vira informação.
             dias is >= 0 and <= 7 ? NivelUrgencia.Vermelho : NivelUrgencia.Amarelo,
             $"{quantas}: {(string.IsNullOrWhiteSpace(motivo) ? "sem motivo registrado" : motivo)} — {prazo}. "
-            + "Se faltou assinatura ou documento, resolva agora, com o paciente aqui."));
+            + "Se faltou assinatura ou documento, peça ao paciente no próximo contato."));
     }
 
     /// <summary>

@@ -115,10 +115,13 @@ public static class AtendimentoDoBalcaoNaTela
 
     // ==================== quando ====================
 
-    /// <summary>"qui, 22/10 às 14:30" — a mesma redação do botão e do resumo.</summary>
+    /// <summary>
+    /// "qui, 22/10/2026 às 14:30" — a mesma redação do botão e do resumo. COM o ano (homologação
+    /// 11/12/2026, R2-A1): "Marcar qua, 01/01" não deixava ver que o ano digitado era 2020.
+    /// </summary>
     public static string QuandoPorExtenso(DateOnly data, string? hora)
     {
-        var dia = RodadaDeConfirmacao.TituloDoDia(data, DateOnly.MinValue);
+        var dia = $"{RodadaDeConfirmacao.TituloDoDia(data, DateOnly.MinValue)}/{data.Year:0000}";
         return TimeOnly.TryParse(hora, out var h) ? $"{dia} às {h:HH:mm}" : dia;
     }
 

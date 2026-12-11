@@ -475,6 +475,12 @@ public static class PacotesNaTela
         try
         {
             valor = ValorCobrado(valorCobrado);
+            // O teto do catálogo vale na venda (2ª rodada da homologação): dito aqui, antes do clique.
+            if ((valor ?? pacote.Valor) > TetosDoParticular.ValorMaximo)
+            {
+                erro = TetosDoParticular.RecusaValor;
+                return false;
+            }
             pagamento = Pagamento(escolha);
             ParcelasDaVenda.Desenhar(valor ?? pacote.Valor, dataCompra, pagamento);
         }

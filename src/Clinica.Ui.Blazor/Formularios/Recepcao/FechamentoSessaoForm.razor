@@ -154,7 +154,7 @@
             @if (_resultado is { TudoCerto: false } r)
             {
                 <div class="rec-fech-desfecho">
-                    <Aviso Tom="erro" Texto="@FechamentoSessaoNaTela.TituloDosAvisos">
+                    <Aviso Tom="erro" Texto="@FechamentoSessaoNaTela.TituloDosAvisosDe(p.EhParticular)">
                         <div class="rec-fech-avisos">
                             <ul>@foreach (var a in r.Avisos) { <li>@a</li> }</ul>
                             <p>@FechamentoSessaoNaTela.RodapeDosAvisos</p>

@@ -68,7 +68,15 @@ window.clinicaMoldura = {
 // A altura da janela, para o menu "⋯" da Agenda do dia abrir para CIMA quando não cabe
 // embaixo (out/2026). Sem ela o menu cobria o próprio botão na última linha.
 window.clinicaJanela = {
-    altura: function () { return window.innerHeight; }
+    altura: function () { return window.innerHeight; },
+    // A RECUSA de um formulário (homologação 11/12/2026, 2ª rodada): numa janela mais alta que a
+    // tela, o aviso de erro nascia abaixo da dobra. Rola só o necessário, e só dentro de uma
+    // janela de formulário: um aviso da tela de fundo não puxa a página sozinho.
+    mostrarAviso: function (el) {
+        if (!el || !el.closest || !el.closest('[role=dialog]')) return;
+        // "nearest" não mexe em nada quando o aviso já está à vista (na janela e na página).
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
 };
 // O CHAT DA EQUIPE (out/2026): o modo (bolinha / janela / encostado), a conversa aberta e
 // as preferências de som moram NESTE computador, por pessoa — "só para você, neste

@@ -592,6 +592,13 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
+        // Em atendimento hoje: recusa JÁ, antes da pergunta (2ª rodada da homologação, dez/2026).
+        using (var escopo = Escopo())
+            if (await escopo.ServiceProvider.GetRequiredService<AgendaService>().RecusaAntesDeCancelarAsync(c.AgendamentoId) is { } recusa)
+            {
+                await Dialogos.AvisoAsync("Não dá para cancelar agora", recusa);
+                return;
+            }
         // Registro de enfermagem ou evolução em escrita (R6-A10, R8-A1): a recepção decide sabendo.
         string? registros;
         using (var escopo = Escopo())
@@ -599,7 +606,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
                 .AvisoAntesDeCancelarAsync(c.AgendamentoId, escopo.ServiceProvider.GetService<IRascunhosDaSessao>());
         if (!await Dialogos.ConfirmarAsync("Cancelar horário",
                 (c.EhCasal ? CasalNaTela.PerguntaCancelar(c.Paciente, _parDoCasal ?? "", c.Faixa) : $"Cancelar o horário de {c.Paciente} ({c.Faixa})?")
-                + (c.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento ? RegraDaFalta.AvisoNoLocal(c.Paciente) : "") + registros,
+                + (c.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento ? RegraDaFalta.AvisoNoLocal(c.Paciente, c.Etapa == EtapaFila.EmAtendimento) : "") + registros,
                 perigoso: true, confirmar: "Cancelar o horário", voltar: "Manter o horário")) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
