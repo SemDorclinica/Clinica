@@ -41,19 +41,25 @@ public sealed class LinhaSalaInfusao
     /// </summary>
     public required string Dia { get; init; }
 
+    /// <summary>Infusão com orientação externa registrada pela enfermagem (Clínico R6-D11): o selo diz o que é.</summary>
+    public bool RegistroExterno { get; init; }
+
     public IReadOnlyList<EtapaInfusao> Etapas { get; init; } = [];
     public bool DeOutroDia => Dia.Length > 0;
 
-    public static LinhaSalaInfusao De(PrescricaoInterna p, DateOnly hoje) => new()
+    /// <param name="deOutraPessoa">Registro externo de OUTRA pessoa, mostrado só em "Mostrar encerradas": quem olha
+    /// não assina a execução dele, então a linha não diz "falta a sua assinatura".</param>
+    public static LinhaSalaInfusao De(PrescricaoInterna p, DateOnly hoje, bool deOutraPessoa = false) => new()
     {
         PrescricaoId = p.Id,
+        RegistroExterno = p.OrigemEnfermagem,
         Etapas = EtapasInfusao.Da(p),
         PacienteId = p.PacienteId,
         Paciente = p.Paciente?.Nome ?? "—",
         Numero = p.Numero,
         Dia = p.Data == hoje ? string.Empty : p.Data.ToString("dd/MM"),
         Devolvida = p.DevolvidaEm is not null,
-        AguardaAssinatura = p.Situacao == SituacaoPrescricao.Encerrada
+        AguardaAssinatura = !deOutraPessoa && p.Situacao == SituacaoPrescricao.Encerrada
             && p.DevolvidaEm is null
             && (p.ExigeAssinaturaEletronicaDaExecucao || p.OrigemEnfermagem && p.AssinadaEm is null)
             && p.AssinaturaDaExecucao?.ArquivoId is null,
@@ -87,17 +93,21 @@ public static class SalaDeInfusaoNaTela
     /// era o que as tirava daqui), sem repetir. A folha registrada pela ENFERMAGEM só aparece a
     /// quem pode checar, e enquanto não foi validada só a quem a registrou.
     /// </summary>
+    /// <param name="incluirEncerradas">"Mostrar encerradas": os registros externos de outras pessoas da enfermagem,
+    /// feitos hoje, também entram — encerrados, sem pedir assinatura a quem olha (homologação dez/2026, Clínico
+    /// R6-D11: a gerente marcava "Mostrar encerradas" e lia "nenhuma prescrição de infusão hoje, nem encerrada").</param>
     public static IReadOnlyList<LinhaSalaInfusao> Montar(
         IEnumerable<PrescricaoInterna> doDia, IEnumerable<PrescricaoInterna> aguardandoAssinatura,
-        bool podeChecar, int usuarioId, DateOnly hoje)
+        bool podeChecar, int usuarioId, DateOnly hoje, bool incluirEncerradas = false)
     {
         var linhas = new List<LinhaSalaInfusao>();
         var vistas = new HashSet<int>();
         foreach (var folha in doDia.Concat(aguardandoAssinatura))
         {
             if (!podeChecar && folha.OrigemEnfermagem) continue;
-            if (folha.OrigemEnfermagem && folha.AssinadaEm is null && folha.RegistradaPorUsuarioId != usuarioId) continue;
-            if (vistas.Add(folha.Id)) linhas.Add(LinhaSalaInfusao.De(folha, hoje));
+            var deOutraPessoa = folha.OrigemEnfermagem && folha.AssinadaEm is null && folha.RegistradaPorUsuarioId != usuarioId;
+            if (deOutraPessoa && !(incluirEncerradas && folha.Situacao == SituacaoPrescricao.Encerrada)) continue;
+            if (vistas.Add(folha.Id)) linhas.Add(LinhaSalaInfusao.De(folha, hoje, deOutraPessoa));
         }
         return linhas;
     }

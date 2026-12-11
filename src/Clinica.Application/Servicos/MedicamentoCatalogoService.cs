@@ -35,8 +35,12 @@ public sealed class MedicamentoCatalogoService(IClinicaRepositorio repo)
         var copias = medicamentos.Select(m => new MedicamentoCadastro { Codigo=m.Codigo, Nome=m.Nome.Trim(), PrincipioAtivo=m.PrincipioAtivo?.Trim(), Apresentacao=m.Apresentacao?.Trim(), Fabricante=m.Fabricante?.Trim(), Ativo=m.Ativo }).ToArray();
         foreach (var m in copias)
         {
-            if (m.Nome.Length is 0 or > 200 || m.PrincipioAtivo?.Length > 200 || m.Apresentacao?.Length > 200 || m.Fabricante?.Length > 160)
-                throw new InvalidOperationException("Informe nome (até 200 caracteres), princípio ativo, apresentação e fabricante dentro dos limites.");
+            // Uma mensagem por campo (homologação dez/2026, Clínico R2-D2): só o nome é obrigatório.
+            if (m.Nome.Length == 0) throw new InvalidOperationException("Informe o nome do medicamento.");
+            if (m.Nome.Length > 200) throw new InvalidOperationException("O nome do medicamento pode ter até 200 caracteres.");
+            if (m.PrincipioAtivo?.Length > 200) throw new InvalidOperationException("O princípio ativo pode ter até 200 caracteres.");
+            if (m.Apresentacao?.Length > 200) throw new InvalidOperationException("A apresentação pode ter até 200 caracteres.");
+            if (m.Fabricante?.Length > 160) throw new InvalidOperationException("O fabricante pode ter até 160 caracteres.");
             if (string.IsNullOrWhiteSpace(m.Codigo)) m.Codigo = "clinica:" + Guid.NewGuid().ToString("N");
             else if (!atuais.ContainsKey(m.Codigo)) throw new InvalidOperationException("Medicamento não encontrado. Atualize o cadastro.");
             m.Fonte = atuais.TryGetValue(m.Codigo, out var anterior) && anterior.Fonte.StartsWith("Anvisa") ? "Anvisa DCB / IN 462/2026 · revisado pela clínica" : "Cadastro da clínica";

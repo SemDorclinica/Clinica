@@ -33,6 +33,19 @@ public class SalaDeInfusaoNaTelaTests
     }
 
     [Fact]
+    public void Clinico_R6_D11_mostrar_encerradas_traz_o_registro_externo_de_outra_pessoa_sem_pedir_assinatura()
+    {
+        var externo = Folha(1, origemEnfermagem: true, registradaPor: 5);
+        externo.Situacao = SituacaoPrescricao.Encerrada; externo.ExigeAssinaturaEletronicaDaExecucao = true;
+        Assert.Empty(SalaDeInfusaoNaTela.Montar([externo], [], podeChecar: true, usuarioId: 6, Hoje));
+        var linha = Assert.Single(SalaDeInfusaoNaTela.Montar([externo], [], podeChecar: true, usuarioId: 6, Hoje, incluirEncerradas: true));
+        Assert.True(linha.RegistroExterno);
+        Assert.False(linha.AguardaAssinatura);
+        Assert.True(Assert.Single(SalaDeInfusaoNaTela.Montar([externo], [], podeChecar: true, usuarioId: 5, Hoje, incluirEncerradas: true)).AguardaAssinatura);
+        Assert.Empty(SalaDeInfusaoNaTela.Montar([externo], [], podeChecar: false, usuarioId: 6, Hoje, incluirEncerradas: true));
+    }
+
+    [Fact]
     public void Resumo_separa_o_que_se_resolve_administrando_do_que_se_resolve_assinando()
     {
         Assert.Equal("Nenhuma prescrição de infusão para hoje.", SalaDeInfusaoNaTela.Resumo([]));

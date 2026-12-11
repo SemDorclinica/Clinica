@@ -140,7 +140,9 @@ window.gestaoWeb = {
   }, true);
   window.addEventListener('beforeunload', e => {
     if (sessaoEncerrada) return;
-    if (!formularioAlterado || !formularioAlterado.isConnected) { formularioAlterado = null; return; }
+    // Clínico R1-D17: a evolução da sessão (fora de Modal) marca a página com data-nao-gravado="sim".
+    const evolucaoNaoGravada = document.querySelector('[data-nao-gravado="sim"]');
+    if (!evolucaoNaoGravada && (!formularioAlterado || !formularioAlterado.isConnected)) { formularioAlterado = null; return; }
     e.preventDefault();
     e.returnValue = '';
   });

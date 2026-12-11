@@ -2590,12 +2590,17 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         DateOnly data, int? profissionalId = null, bool incluirEncerradas = false,
         CancellationToken ct = default, int? pacienteId = null)
     {
+        var inicioDoDia = data.ToDateTime(TimeOnly.MinValue);
+        var fimDoDia = inicioDoDia.AddDays(1);
         var q = _db.PrescricoesInternas.AsNoTracking()
             .Include(p => p.Paciente)
             .Include(p => p.Profissional)
             .Include(p => p.Itens).ThenInclude(i => i.Checagens)
             .Include(p => p.Assinaturas)
-            .Where(p => p.Data == data || (p.Data < data && (p.Situacao == SituacaoPrescricao.Assinada || p.Situacao == SituacaoPrescricao.Liberada)));
+            .Where(p => p.Data == data || (p.Data < data && (p.Situacao == SituacaoPrescricao.Assinada || p.Situacao == SituacaoPrescricao.Liberada))
+                // Clínico R6-D11: o registro externo da enfermagem tem a data da prescrição de FORA (dias antes);
+                // registrado hoje, ele entra em "Mostrar encerradas".
+                || (incluirEncerradas && p.OrigemEnfermagem && p.EncerradaEm >= inicioDoDia && p.EncerradaEm < fimDoDia));
 
         // Rascunho e cancelada NUNCA aparecem na sala: a primeira ninguém assinou, e a
         // segunda foi desfeita. Mostrar qualquer uma das duas convidaria a técnica a

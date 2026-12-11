@@ -29,4 +29,19 @@ public class LinhaPrescricaoInternaTests
         Assert.False(linha.PodeCancelar);
         Assert.Contains("realizados", linha.Execucao);
     }
+
+    [Fact]
+    public void Prescricao_corrigida_no_posto_aparece_como_substituida_e_nao_como_cancelada()
+    {
+        var p = new PrescricaoInterna { Id = 3, Situacao = SituacaoPrescricao.Cancelada,
+            MotivoCancelamento = "Substituída pela prescrição 2026/0048: ajuste fictício" };
+        var linha = LinhaPrescricaoInterna.De(p, podePrescrever: true);
+        Assert.True(linha.Substituida);
+        Assert.False(linha.Cancelada);
+        Assert.Equal("Substituída", linha.Situacao);
+        Assert.Contains("2026/0048", linha.Execucao);
+        var cancelada = LinhaPrescricaoInterna.De(new PrescricaoInterna { Id = 4, Situacao = SituacaoPrescricao.Cancelada, MotivoCancelamento = "Lançada errada" }, true);
+        Assert.True(cancelada.Cancelada);
+        Assert.Equal("Cancelada", cancelada.Situacao);
+    }
 }

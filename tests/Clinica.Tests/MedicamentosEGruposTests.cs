@@ -64,6 +64,15 @@ public sealed class MedicamentosEGruposTests : IDisposable
         Assert.Empty(await db.MedicamentosCadastro.ToListAsync());
     }
 
+    [Theory][InlineData("","Informe o nome do medicamento.")][InlineData("   ","Informe o nome do medicamento.")]
+    public async Task Cadastro_sem_nome_diz_so_o_nome(string nome,string mensagem)
+    {
+        var u = await Usuario(PerfilAcesso.Profissional);
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => new MedicamentoCatalogoService(repo).SalvarAsync(new() { Nome=nome }, u.Id));
+        Assert.Equal(mensagem, e.Message);
+        var longo = await Assert.ThrowsAsync<InvalidOperationException>(() => new MedicamentoCatalogoService(repo).SalvarAsync(new() { Nome="Fictício", Fabricante=new string('x',161) }, u.Id));
+        Assert.Equal("O fabricante pode ter até 160 caracteres.", longo.Message);
+    }
     [Fact] public async Task Grupos_sobrevivem_ao_banco_modelo_pdf_e_protegem_contra_cliente_antigo()
     {
         var paciente = new Paciente { Nome="Paciente fictício para conferência" };

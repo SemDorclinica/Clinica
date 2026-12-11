@@ -86,12 +86,16 @@ public static class RegistrosPendentesNaTela
         ? $"Nenhuma sessão desde {Corte} está sem evolução escrita."
         : filtroAtivo
             ? $"{visiveis} de {total} sessão(ões) sem evolução no filtro. A mais antiga primeiro."
-            : $"{total} sessão(ões) desde {Corte} continuam sem evolução escrita. A mais antiga primeiro.";
+            : $"{total} sessão(ões) atendida(s) de {Corte} até ontem continuam sem evolução escrita. A mais antiga primeiro.";
 
     /// <summary>O estado vazio muda de frase com filtro — vazio filtrado não é "prontuário em dia".</summary>
-    public static string VazioDescricao(bool filtroAtivo) => filtroAtivo
+    /// <remarks>Clínico R1-A14 (homologação dez/2026): a frase diz o PERÍODO (de {Corte} até ontem), o critério
+    /// (sessão marcada como atendida) e de QUEM é a lista. O posto lista outra coisa — as sessões ainda não
+    /// concluídas dos últimos 90 dias, hoje incluído — e as duas telas usavam as mesmas palavras.</remarks>
+    public static string VazioDescricao(bool filtroAtivo, bool listaDaClinica = false) => filtroAtivo
         ? "Nenhuma sessão bate com o filtro — limpe-o para ver a dívida inteira."
-        : $"Toda sessão atendida desde {Corte} já tem evolução escrita.";
+        : $"Toda sessão marcada como atendida de {Corte} até ontem " + (listaDaClinica ? "(clínica inteira)" : "(suas sessões)")
+          + " já tem evolução escrita. Sessões de hoje e as ainda não concluídas não entram nesta conta.";
 
     /// <summary>A frase a mais da lista da clínica: é a dívida do MÉDICO, não a passagem da enfermagem.</summary>
     public const string FraseDaListaDaClinica =

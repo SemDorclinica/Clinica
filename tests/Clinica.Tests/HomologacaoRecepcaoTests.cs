@@ -145,6 +145,15 @@ public class HomologacaoRecepcaoTests
         new RascunhoDeDocumento(10, TipoDocumentoClinico.Comparecimento) { Corpo = "Compareceu às 9h." }.FecharPerdeTexto.Should().BeTrue();
     }
 
+    [Fact]
+    public void Clinico_R2_D5_atestado_com_dias_ou_cid_digitado_pergunta_antes_de_fechar()
+    {
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Atestado) { DiasAfastamentoTexto = "2" }.FecharPerdeTexto.Should().BeTrue();
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Atestado) { Cid = "M54.5" }.FecharPerdeTexto.Should().BeTrue();
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Atestado) { CidAutorizado = true }.FecharPerdeTexto.Should().BeTrue();
+        new RascunhoDeDocumento(10, TipoDocumentoClinico.Atestado) { DiasAfastamentoTexto = "  " }.FecharPerdeTexto.Should().BeFalse();
+    }
+
     // ── D17: rodada vazia não diz "Todos avisados" ──────────────────────────────────────────────
 
     [Fact]
