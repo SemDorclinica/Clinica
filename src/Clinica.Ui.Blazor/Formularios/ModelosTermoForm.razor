@@ -81,7 +81,7 @@
                         <span class="campo-dica">Cada linha vira um Sim/Não na tela da coleta e sai impressa com a resposta. Responder NÃO não impede o procedimento — acende alerta vermelho para quem vai fazê-lo.</span>
                         <div class="cfg-linha-acao">
                             <input class="campo" maxlength="300" placeholder="ex.: Estou em jejum de 8 horas" aria-label="Nova declaração"
-                                   @bind="_novaDeclaracao" @bind:event="oninput" @onkeydown="TeclaDeclaracao" />
+                                   @bind="_novaDeclaracao" @bind:event="oninput" @onkeydown="TeclaDeclaracao" data-enter-proprio />
                             <button type="button" class="botao" @onclick="AcrescentarDeclaracao"><Icone Nome="mais" />Acrescentar</button>
                         </div>
                         @if (_declaracoes.Count > 0)

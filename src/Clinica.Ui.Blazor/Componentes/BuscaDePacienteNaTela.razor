@@ -44,7 +44,7 @@
     <div class="busca quem-campo">
         <Icone Nome="busca" />
         <input class="campo" placeholder="Nome, CPF ou telefone" value="@_termo" @oninput="Digitou"
-               @onkeydown="Tecla" @onkeydown:preventDefault="_engolirTecla" @onkeydown:stopPropagation="_listaAberta" maxlength="80"
+               @onkeydown="Tecla" @onkeydown:preventDefault="_engolirTecla" data-enter-proprio @onkeydown:stopPropagation="_listaAberta" maxlength="80"
                aria-label="Buscar paciente por nome, CPF ou telefone" autocomplete="off" autofocus />
         @if (!string.IsNullOrEmpty(_termo))
         {

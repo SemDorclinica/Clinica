@@ -21,7 +21,7 @@ else
     <div class="busca">
         <Icone Nome="busca" />
         <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80"
-               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" />
+               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" data-enter-proprio />
     </div>
     @if (_erro is not null)
     {

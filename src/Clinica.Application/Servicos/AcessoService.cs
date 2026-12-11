@@ -106,7 +106,7 @@ public sealed class AcessoService
         if (normalizado.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-' or '_' or '@')))
             throw new ArgumentException(LoginComCaractereProibido, nameof(login));
 
-        if (HashSenha.Criticar(senha, normalizado) is { } critica)
+        if (HashSenha.Criticar(senha, normalizado, VeProntuario(PerfisAcesso.Padrao(perfil))) is { } critica)
             throw new ArgumentException(critica, nameof(senha));
 
         if (await _repo.ObterUsuarioPorLoginAsync(normalizado, ct) is not null)
@@ -229,6 +229,10 @@ public sealed class AcessoService
             .Select(b => PerfisAcesso.Rotular(b))
             .ToList();
 
+    /// <summary>Quem lê ou escreve prontuário (R5-D1): a senha nova pede o mínimo maior.</summary>
+    public static bool VeProntuario(Permissao efetivas)
+        => (efetivas & (Permissao.VerProntuario | Permissao.EditarProntuario)) != Permissao.Nenhuma;
+
     /// <summary>Define (ou redefine) a senha. Zera o travamento e as tentativas.</summary>
     public async Task DefinirSenhaAsync(
         int usuarioId, string senha, bool deveTrocar = false,
@@ -236,7 +240,7 @@ public sealed class AcessoService
     {
         var usuario = await _repo.ObterUsuarioAsync(usuarioId, ct)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
-        if (HashSenha.Criticar(senha, usuario.Login) is { } critica)
+        if (HashSenha.Criticar(senha, usuario.Login, VeProntuario(usuario.Efetivas)) is { } critica)
             throw new ArgumentException(critica, nameof(senha));
 
         var (hash, sal) = HashSenha.Gerar(senha);
@@ -329,7 +333,7 @@ public sealed class AcessoService
         if (!HashSenha.Confere(senhaAtual, usuario.SenhaHash, usuario.SenhaSalt))
             throw new InvalidOperationException("A senha atual está incorreta.");
 
-        if (HashSenha.Criticar(senhaNova, usuario.Login) is { } critica)
+        if (HashSenha.Criticar(senhaNova, usuario.Login, VeProntuario(usuario.Efetivas)) is { } critica)
             throw new ArgumentException(critica, nameof(senhaNova));
 
         var (hash, sal) = HashSenha.Gerar(senhaNova);
