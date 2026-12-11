@@ -192,11 +192,8 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
     public void R1_A8_bUnit_Cancelar_no_formulario_da_coleta_cancela_o_termo_emitido()
     {
         var (pacienteId, modeloId) = SemearTermo();
-        new SessaoUsuario().Entrar(new UsuarioSistema
-        {
-            Login = "hml.recepcao", Nome = "Recepção Fictícia", Perfil = PerfilAcesso.Recepcao,
-            SenhaHash = "-", SenhaSalt = "-", Ativo = true
-        });
+        // `Atual` é a sessão do fluxo: uma `new SessaoUsuario().Entrar(...)` solta não responde por ela.
+        using var sessao = ComoRecepcao();
         using var ctx = new TestContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddClinica("Host=teste;Database=teste");
