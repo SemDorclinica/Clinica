@@ -1,0 +1,137 @@
+name: Desktop no banco como produção
+
+# Abre os cinco .exe contra um Postgres com a topologia de PRIVILÉGIOS da produção — e reprova o
+# PR cuja migration derrubaria a abertura dos apps na clínica (dez/2026, "Opção D").
+#
+# O caso que motivou (docs/agentes/regras-de-negocio.md, tópico SolicitacoesEnfermagem): na
+# produção os apps entram como `clinica`, dono das tabelas DELES; as tabelas do POSTO nascem pelos
+# scripts do atualizador (deploy/tablet/atualizar-posto.py) como `postgres`, e o `clinica` só lê e
+# grava nelas. Uma migration com CREATE TRIGGER ou FOREIGN KEY para uma delas falha com 42501 e o
+# app não abre — e nenhum CI via, porque a suíte aplica as migrations como superusuário.
+#
+# O que este job faz, num Postgres DESCARTÁVEL do próprio runner (nenhum banco de HML ou de
+# produção, nenhum segredo, nenhum vpk/release):
+#   1. monta o banco como produção até a última migration da `main` (tools/banco-como-producao/
+#      montar.py: as migrations do app como `clinica`, os scripts do posto e os GRANTs COPIADOS do
+#      atualizar-posto.py como `postgres`, o papel da ponte do CRM do mesmo arquivo do deploy);
+#   2. abre Recepção, Consultório, Financeiro, Gerente e Faturamento como `clinica`
+#      (ConnectionStrings__Clinica): o primeiro aplica as migrations NOVAS do PR, como na clínica.
+#      Reprova app que fecha, que não migra ou que deixa 42501 no log; fotografa a moldura em
+#      1024 e 1366;
+#   3. roda o Clinica.Verificacao.Desktop contra esse banco (CLINICA_VERIFICACAO_BANCO);
+#   4. lista os privilégios de `clinica` × portal e os riscos de 42501 (comparar-grants.sql).
+#
+# Arquivo PRÓPRIO, de propósito: o build-exe.yml (o check `build` do PR) não muda. Este roda só
+# quando o PR mexe em migration, na moldura/shell ou nas peças deste job (e no Run workflow).
+# Runner Windows é faturado 2×; os caminhos abaixo existem para não pagar isso em todo PR.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'src/**/Migrations/**'
+      - 'src/Clinica.Desktop.Shell/**'
+      - '.github/workflows/desktop-banco-como-producao.yml'
+      - 'tools/banco-como-producao/**'
+      - 'deploy/tablet/atualizar-posto.py'
+      - 'deploy/tablet/migracao-*.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-banco-como-producao-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banco-como-producao:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: A main como base (o banco nasce nela; as migrations novas do PR ficam para o .exe)
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          echo "BANCO_BASE_REF=origin/main" >> "$GITHUB_ENV"
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Cache do NuGet
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Postgres local do runner (descartável) e senha de uso único do `clinica`
+        shell: pwsh
+        run: |
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          if (-not $svc) { throw 'Postgres não encontrado na imagem do runner' }
+          Set-Service -Name $svc.Name -StartupType Manual
+          Start-Service -Name $svc.Name
+          # A imagem documenta PGBIN e a senha `root` do postgres; sem elas, deduz do serviço.
+          if (-not $env:PGBIN) {
+            $bin = Split-Path ((Get-CimInstance Win32_Service -Filter "Name='$($svc.Name)'").PathName -replace '^"?([^"]+pg_ctl\.exe).*', '$1')
+            "PGBIN=$bin" | Add-Content $env:GITHUB_ENV; $env:PGBIN = $bin
+          }
+          if (-not $env:PGPASSWORD) { "PGPASSWORD=root" | Add-Content $env:GITHUB_ENV; $env:PGPASSWORD = 'root' }
+          $senha = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)) -replace '[^A-Za-z0-9]', 'x'
+          "::add-mask::$senha"
+          "CLINICA_SENHA=$senha" | Add-Content $env:GITHUB_ENV
+          & "$env:PGBIN\psql.exe" -h 127.0.0.1 -U postgres -d postgres -XAt -c 'select version()'
+
+      - name: Compilar (Infrastructure para o dotnet ef; os cinco apps e a verificação em Release)
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-ef --version 8.0.11
+          dotnet build src/Clinica.Infrastructure/Clinica.Infrastructure.csproj
+          foreach ($p in 'Clinica.Recepcao','Clinica.Clinico','Clinica.Financeiro','Clinica.Gerente','Clinica.Desktop') {
+            dotnet build "src/$p/$p.csproj" -c Release
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          dotnet build tools/Clinica.Verificacao.Desktop -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Montar o banco como produção (main)
+        run: python tools/banco-como-producao/montar.py artifacts/banco-como-producao
+
+      - name: Abrir os cinco .exe como `clinica` (aplicam as migrations do PR) e fotografar a moldura
+        shell: pwsh
+        run: tools/banco-como-producao/abrir-apps.ps1 -Saida artifacts/banco-como-producao
+
+      - name: Clinica.Verificacao.Desktop contra esse banco
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          $env:CLINICA_VERIFICACAO_BANCO = "Host=127.0.0.1;Port=5432;Database=clinica;Username=clinica;Password=$env:CLINICA_SENHA"
+          dotnet run --project tools/Clinica.Verificacao.Desktop -c Release --no-build -- artifacts/banco-como-producao/verificacao-desktop
+
+      - name: Privilégios `clinica` × portal e riscos de 42501
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          $tsv = 'artifacts/banco-como-producao/comparar-grants.tsv'
+          & "$env:PGBIN\psql.exe" -h 127.0.0.1 -U postgres -d clinica -XAt -F "`t" -v a=clinica -v p=clinica-tablet -f tools/banco-como-producao/comparar-grants.sql | Set-Content -Encoding utf8 $tsv
+          $riscos = Get-Content $tsv | Where-Object { $_ -like 'risco_42501*' }
+          "Tabelas com risco de 42501 para migration nova (sem TRIGGER/REFERENCES do clinica): $($riscos.Count)"
+          $riscos
+          @('', "### Riscos de 42501 ($($riscos.Count) tabelas do posto)", '', 'Migration que criar TRIGGER ou FOREIGN KEY para uma destas tabelas não abre na clínica:', '', '```', $riscos, '```') -join "`n" | Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - name: Evidências (fotos 1024/1366, logs, montagem, privilégios)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-banco-como-producao
+          path: artifacts/banco-como-producao
+          retention-days: 14
+          if-no-files-found: warn
