@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Servicos;
@@ -96,6 +97,10 @@ public sealed class RodadaPendenciasService
         var codigo = await _repo.ObterCodigoAsync(codigoId, ct)
             ?? throw new InvalidOperationException($"Código {codigoId} não encontrado.");
 
+        // Segunda confirmação (clique duplo, outra aba) não reabre de novo nem grava outra
+        // linha de auditoria: diz que já voltou (homologação 11/12/2026, D57).
+        if (codigo.Status != StatusCodigo.NaoConformidade)
+            throw new InvalidOperationException("Esta guia já tinha voltado às pendências; nada mudou.");
         codigo.ReabrirNaoConformidade();
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {

@@ -128,6 +128,19 @@ public class RodadaPendenciasTests : IDisposable
         (await _repo.EventosAuditoriaAsync()).Should().Contain(e => e.Acao == "NaoConformidadeReaberta");
     }
 
+    [Fact] // D57 (homologação 11/12/2026): a segunda confirmação não reabre de novo nem audita outra vez
+    public async Task Reabrir_duas_vezes_recusa_a_segunda_sem_nova_auditoria()
+    {
+        var codigo = await CriarSegundoCodigoAsync();
+        await _rodada.MarcarNaoConformidadeAsync(codigo.Id, "aguardando o convênio", "maria");
+        await _rodada.ReabrirNaoConformidadeAsync(codigo.Id, "joana");
+
+        var segunda = () => _rodada.ReabrirNaoConformidadeAsync(codigo.Id, "joana");
+
+        await segunda.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já tinha voltado às pendências*");
+        (await _repo.EventosAuditoriaAsync()).Count(e => e.Acao == "NaoConformidadeReaberta").Should().Be(1);
+    }
+
     [Fact]
     public async Task MarcarNaoConformidade_SemJustificativa_Recusa()
     {

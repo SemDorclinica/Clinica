@@ -144,13 +144,13 @@ public static class ConciliacaoNaTela
     public const decimal TetoSemTabela = 10_000m;
 
     /// <summary>
-    /// A pergunta antes de lançar um valor fora do normal (A15, homologação 11/12/2026): mais de
-    /// 10 vezes o valor da tabela, ou acima de <see cref="TetoSemTabela"/> sem tabela. Nulo quando
+    /// A pergunta antes de lançar um valor fora do normal (A15, homologação 11/12/2026): 10 vezes ou mais
+    /// o valor da tabela (um dígito a mais), ou acima de <see cref="TetoSemTabela"/> sem tabela. Nulo quando
     /// o valor está na faixa. Pergunta, não recusa: há pacote e guia de valor alto de verdade.
     /// </summary>
     public static string? PerguntaDeValorFora(decimal valor, decimal? valorDaTabela)
     {
-        var fora = valorDaTabela is { } tabela and > 0m ? valor > tabela * 10m : valor > TetoSemTabela;
+        var fora = valorDaTabela is { } tabela and > 0m ? valor >= tabela * 10m : valor > TetoSemTabela;
         if (!fora) return null;
         var referencia = valorDaTabela is { } t and > 0m
             ? $"A tabela desta guia diz {t.ToString("C", PtBr)}."

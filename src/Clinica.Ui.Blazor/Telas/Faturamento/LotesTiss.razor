@@ -216,7 +216,7 @@
                 // "—" nos lotes antigos, gerados quando o lote ainda era por período: histórico.
                 l.ConvenioCodigo is null ? "—" : CatalogoConvenios.Nome(l.ConvenioCodigo),
                 l.DataGeracao, l.Status, l.Codigos.Count,
-                l.Codigos.Count(c => c.Glosa != StatusGlosa.SemGlosa),
+                LoteTissService.GlosadasParaMostrar(l),
                 l.DataEnvio, l.ProtocoloOperadora, l.DataRetorno)).ToList();
         }
         catch (Exception ex)

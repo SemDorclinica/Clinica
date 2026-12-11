@@ -5220,7 +5220,7 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     testes só prova o caso sequencial; o concorrente se prova em homologação com duas abas.
   - **Receita do convênio não vira recibo ao paciente** (A39, `DocumentoFinanceiroService.ReceitaDeConvenio`).
   - **Avisos que não bloqueiam**: número de guia já usado em outra guia (A2, `DarBaixaAsync` devolve o
-    aviso e grava); valor da guia 10× acima da tabela ou acima de R$ 10.000 sem tabela pergunta antes
+    aviso e grava); valor da guia 10× a tabela ou mais ou acima de R$ 10.000 sem tabela pergunta antes
     de lançar (A15, `ConciliacaoNaTela.PerguntaDeValorFora`).
   - **Frases que dizem o que fazer**: dia de caixa conferido diz "reabra" a quem pode e "peça ao gerente /
     Pix ou cartão" a quem não pode (A35); guia sem regra de repasse por causa da vigência diz o período da
@@ -5228,5 +5228,10 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   - **Tela**: o `Modal` pergunta antes de descartar com Esc quando algo foi digitado, e a busca de
     paciente com texto segura o Esc para si (A30); as abas Prazos e Clínica apagam o verde do topo e
     notificam a recusa (A18); "dia(s)" virou plural de verdade (`PainelPendenciasFaturamento.Dias`).
+  - **Pequenos de 11/12**: prazo recusado nomeia o campo (D59, `LerPrazos`); lote só gerado mostra
+    Glosadas 0 (D39, `LoteTissService.GlosadasParaMostrar`); reabrir NC duas vezes recusa a segunda
+    sem nova auditoria (D57); item inativo não pede reposição (D54); código de barras repetido é
+    recusado quando MUDA, para não travar itens que já nasceram repetidos (D55); Pix sem chave aponta
+    "Configurações da clínica → aba Clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
   - **Não feito de propósito**: dígito verificador do CNPJ da clínica (D22) — testes, sementes e a
     homologação usam CNPJs fictícios sem DV válido; só o e-mail ganhou crítica.

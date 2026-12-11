@@ -285,19 +285,21 @@ public static class ConfiguracoesFaturamentoNaTela
 
     /// <summary>
     /// Lê os três prazos como a tela os digitou. Antecedência do alerta de 0 a 365; recurso de
-    /// glosa e prazo de decisão de 1 a 365. Null + erro = recusa, com a frase do WPF.
+    /// glosa e prazo de decisão de 1 a 365. Null + erro = recusa. A frase nomeia o PRIMEIRO campo
+    /// errado com o rótulo da tela (homologação 11/12/2026, D59: a frase genérica não dizia qual).
     /// </summary>
     public static PrazosDoFaturamento? LerPrazos(string? janela, string? glosa, string? rodada, out string? erro)
     {
-        if (!int.TryParse(janela?.Trim(), out var j) || j is < 0 or > 365 ||
-            !int.TryParse(glosa?.Trim(), out var g) || g is < 1 or > 365 ||
-            !int.TryParse(rodada?.Trim(), out var r) || r is < 1 or > 365)
-        {
-            erro = "Informe a antecedência entre 0 e 365 dias e os demais prazos entre 1 e 365 dias.";
-            return null;
-        }
-        erro = null;
-        return new PrazosDoFaturamento(j, g, r);
+        var erroJanela = Faixa(janela, "Alerta de consulta", 0, out var j);
+        var erroGlosa = Faixa(glosa, "Recurso de glosa", 1, out var g);
+        var erroRodada = Faixa(rodada, "Prazo de decisão", 1, out var r);
+        erro = erroJanela ?? erroGlosa ?? erroRodada;
+        return erro is null ? new PrazosDoFaturamento(j, g, r) : null;
+
+        static string? Faixa(string? texto, string rotulo, int minimo, out int dias)
+            => int.TryParse(texto?.Trim(), out dias) && dias >= minimo && dias <= 365
+                ? null
+                : $"{rotulo}: informe de {minimo} a 365 dias.";
     }
 
     // ===================== Prestador: relê e mescla =====================

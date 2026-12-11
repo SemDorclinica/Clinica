@@ -222,6 +222,16 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
         (erro is null).Should().Be(aceita);
     }
 
+    [Theory] // D59 (homologação 11/12/2026): a recusa diz QUAL prazo está fora da faixa
+    [InlineData("-1", "30", "10", "Alerta de consulta: informe de 0 a 365 dias.")]
+    [InlineData("5", "0", "10", "Recurso de glosa: informe de 1 a 365 dias.")]
+    [InlineData("5", "30", "366", "Prazo de decisão: informe de 1 a 365 dias.")]
+    public void Prazos_recusados_nomeiam_o_campo(string janela, string glosa, string rodada, string frase)
+    {
+        ConfiguracoesFaturamentoNaTela.LerPrazos(janela, glosa, rodada, out var erro).Should().BeNull();
+        erro.Should().Be(frase);
+    }
+
     [Fact]
     public void Rotulos_nunca_sao_o_identificador_do_enum()
     {

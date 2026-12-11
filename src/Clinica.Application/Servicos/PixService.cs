@@ -51,6 +51,14 @@ public sealed record CobrancaPix(
 /// </summary>
 public sealed class PixService
 {
+    /// <summary>
+    /// A recusa do "Cobrar por Pix" sem chave. Diz o caminho que existe nos DOIS lugares onde a
+    /// chave se cadastra (a Gestão web e o app do Gerente usam a mesma tela): homologação de
+    /// 11/12/2026, D10, a frase antiga mandava a "Configurações → Dados da clínica (no Gerente)".
+    /// </summary>
+    public const string SemChaveCadastrada =
+        "A clínica ainda não tem chave Pix cadastrada. Quem administra a clínica cadastra em Configurações da clínica → aba Clínica → Pix.";
+
     /// <summary>Identificador da carteira Pix dentro do padrão EMV.</summary>
     private const string Gui = "br.gov.bcb.pix";
 

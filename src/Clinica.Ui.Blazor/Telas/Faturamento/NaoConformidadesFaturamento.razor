@@ -171,6 +171,17 @@
     private async Task ReabrirAsync(NaoConformidadeItem n)
     {
         if (!Exigir(Permissao.MarcarNaoConformidade, "reabrir a não conformidade")) return;
+        // Clique duplo não empilha duas perguntas (homologação 11/12/2026, D57); outra aba é
+        // recusada pelo serviço ("já tinha voltado às pendências").
+        if (!_reabrindo.Add(n.CodigoId)) return;
+        try { await ReabrirUmaAsync(n); }
+        finally { _reabrindo.Remove(n.CodigoId); }
+    }
+
+    private readonly HashSet<int> _reabrindo = [];
+
+    private async Task ReabrirUmaAsync(NaoConformidadeItem n)
+    {
         if (!await Dialogos.ConfirmarAsync("Reabrir não conformidade",
                 $"Reabrir a guia de {n.PacienteNome}? Ela volta a ser pendência ativa (aba Pendências).", confirmar: "Reabrir")) return;
 

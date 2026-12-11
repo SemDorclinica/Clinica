@@ -21,8 +21,11 @@ public sealed record SaldoItemEstoque(
     public decimal? EstoqueMaximo { get; init; }
     public string? LocalArmazenamento { get; init; }
 
-    /// <summary>Abaixo do mínimo (com mínimo configurado) — hora de repor.</summary>
-    public bool AbaixoDoMinimo => EstoqueMinimo > 0 && Saldo <= EstoqueMinimo;
+    /// <summary>
+    /// Abaixo do mínimo (com mínimo configurado) — hora de repor. Item INATIVO nunca: ninguém
+    /// compra o que saiu de uso (homologação 11/12/2026, D54: o cartão e o selo "repor" ficavam).
+    /// </summary>
+    public bool AbaixoDoMinimo => Ativo && EstoqueMinimo > 0 && Saldo <= EstoqueMinimo;
 
     public string SaldoRotulo => $"{Saldo:0.###} {Unidade}";
 }
@@ -149,6 +152,14 @@ public sealed partial class EstoqueService
         if (destino is not null && !string.Equals(destino.Unidade, dados.Unidade.Trim(), StringComparison.OrdinalIgnoreCase)
             && (await _repo.MovimentosDoItemAsync(destino.Id, ct)).Count > 0)
             throw new InvalidOperationException("Item com movimentos não pode mudar de unidade. Cadastre outro item para a nova unidade.");
+        // O código de barras identifica a embalagem que se bipa na entrada: dois itens com o mesmo
+        // deixam quem bipa adivinhando (homologação 11/12/2026, D55). Só se confere quando o código
+        // MUDA, para não travar a edição de itens que já nasceram repetidos antes desta regra.
+        var barras = Limpar(dados.CodigoBarras);
+        if (barras is not null && !string.Equals(destino?.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)
+            && (await _repo.ItensEstoqueAsync(false, ct))
+                .Any(i => i.Id != dados.Id && string.Equals(i.CodigoBarras, barras, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("O código de barras já pertence a outro item, inclusive inativo.");
         if (destino is null)
         {
             destino = new ItemEstoque { CriadoEm = DateTime.Now, CriadoPor = operador };

@@ -761,6 +761,54 @@ public class FinanceiroAchadosTests : IDisposable
     public void D22_email_da_clinica_precisa_parecer_email(string email, bool serve)
         => (ConfiguracoesFaturamentoNaTela.CriticarEmail(email) is null).Should().Be(serve);
 
+    // ---------- D10: Pix sem chave apontava para "Dados da clínica (no Gerente)" ----------
+
+    [Fact]
+    public void D10_pix_sem_chave_diz_o_caminho_da_tela_que_existe()
+    {
+        PixService.SemChaveCadastrada.Should().Contain("Configurações da clínica").And.Contain("Pix").And.NotContain("no Gerente");
+    }
+
+    // ---------- D39: lote só gerado mostrava "Glosadas 1" ----------
+
+    [Fact]
+    public void D39_lote_ainda_nao_enviado_nao_mostra_glosa()
+    {
+        LoteTiss Lote(StatusLoteTiss status) => new()
+        {
+            Status = status,
+            Codigos = [new CodigoFaturamento { Glosa = StatusGlosa.Glosada }, new CodigoFaturamento()]
+        };
+
+        LoteTissService.GlosadasParaMostrar(Lote(StatusLoteTiss.Gerado)).Should().Be(0);
+        LoteTissService.GlosadasParaMostrar(Lote(StatusLoteTiss.Enviado)).Should().Be(1);
+        LoteTissService.GlosadasParaMostrar(Lote(StatusLoteTiss.Processado)).Should().Be(1);
+    }
+
+    // ---------- D54: item inativo continuava "abaixo do mínimo" ----------
+
+    [Fact]
+    public void D54_item_inativo_nao_pede_reposicao()
+    {
+        new SaldoItemEstoque(1, "Item ficticio", "un", 1, 5, Ativo: true, null).AbaixoDoMinimo.Should().BeTrue();
+        new SaldoItemEstoque(1, "Item ficticio", "un", 1, 5, Ativo: false, null).AbaixoDoMinimo.Should().BeFalse();
+    }
+
+    // ---------- D55: dois itens com o mesmo código de barras ----------
+
+    [Fact]
+    public async Task D55_codigo_de_barras_repetido_e_recusado()
+    {
+        var estoque = new EstoqueService(_repo);
+        var a = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Item A ficticio", Unidade = "un", Ativo = true, CodigoBarras = "7890000000017" }, "gerente");
+
+        var segundo = () => estoque.SalvarItemAsync(new ItemEstoque { Nome = "Item B ficticio", Unidade = "un", Ativo = true, CodigoBarras = " 7890000000017 " }, "gerente");
+        await segundo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*código de barras já pertence*");
+
+        a.Nome = "Item A ficticio (editado)";
+        await estoque.SalvarItemAsync(a, "gerente"); // o próprio item, com o mesmo código, grava
+    }
+
     public void Dispose()
     {
         _db.Dispose();

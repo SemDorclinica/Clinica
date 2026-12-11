@@ -13,6 +13,14 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public sealed class LoteTissService
 {
+    /// <summary>
+    /// A coluna "Glosadas" da lista de lotes. Lote ainda só GERADO não foi à operadora, então
+    /// não tem glosa DELE: uma guia glosada à mão antes (em Faturados) não conta ali, senão quem
+    /// lê pensa que a operadora já glosou o lote (homologação 11/12/2026, D39).
+    /// </summary>
+    public static int GlosadasParaMostrar(LoteTiss lote)
+        => lote.Status == StatusLoteTiss.Gerado ? 0 : lote.Codigos.Count(c => c.Glosa != Domain.StatusGlosa.SemGlosa);
+
     private readonly IClinicaRepositorio _repo;
     private readonly ParametrosService _parametros;
 

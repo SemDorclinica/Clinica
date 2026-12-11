@@ -81,7 +81,7 @@
             var prestador = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
             if (string.IsNullOrWhiteSpace(prestador.ChavePix))
             {
-                Falhar("A clínica ainda não tem chave Pix cadastrada. Cadastre-a em Configurações → Dados da clínica (no Gerente).");
+                Falhar(PixService.SemChaveCadastrada);
                 return;
             }
             var cobranca = escopo.ServiceProvider.GetRequiredService<PixService>().Gerar(
