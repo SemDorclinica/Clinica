@@ -87,6 +87,16 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     // O rascunho automático: o último conteúdo guardado, o da conferência anterior (para saber
     // se a pessoa PAROU de digitar), quando guardou, e as travas de gravação no ar.
     private string? _guardado;
+
+    /// <summary>O conteúdo como estava ao abrir a folha ou na última gravação no prontuário.</summary>
+    private string? _semAlteracao;
+
+    /// <summary>
+    /// Há texto digitado nesta visita que ainda não foi gravado no prontuário: o F5 e o Voltar do
+    /// navegador perguntam antes de sair, como no posto (homologação dez/2026, Clínico R1-D17). O
+    /// rascunho automático continua guardando; a pergunta evita a saída sem querer.
+    /// </summary>
+    public bool TemAlteracaoNaoGravada => Carregada && PodeEditarProntuario && _semAlteracao is not null && ConteudoAtual() != _semAlteracao;
     private string? _conferenciaAnterior;
     private DateTime? _ultimaGuarda;
     private int? _horasDoPrazo;
@@ -340,6 +350,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 recuperado = true;
             }
             _guardado = ConteudoAtual();
+            _semAlteracao = _guardado;
             _conferenciaAnterior = _guardado;
             if (escritoDepois is not null)
             {
@@ -564,6 +575,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             Rascunho.AlteradaEmLida = ProntuarioService.UltimaAlteracao(salva);
             _horarioDaEvolucao = salva.AgendamentoId;
             GravouNaUltimaTentativa = true;
+            _semAlteracao = ConteudoAtual();
             UltimaGravacao = $"Última gravação às {DateTime.Now:HH':'mm}";
             // Foi para o prontuário: o rascunho encerra. Se falhar, o rascunho fica mais VELHO que
             // a gravação, e a rotina do prazo o encerra sem regravar (RascunhoEvolucao.Superado).

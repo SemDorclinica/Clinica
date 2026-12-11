@@ -892,8 +892,12 @@ public sealed class RascunhoDeDocumento
     /// fechava sem perguntar). A nova versão de um documento já emitido nasce com o texto dele, que não
     /// se perde ao fechar: ela não conta.
     /// </summary>
+    /// Clínico R2-D5: o atestado com só dias, CID (digitado, não herdado da sessão), autorização ou
+    /// observações também fechava sem perguntar — esses campos também se perdem.
     public bool FecharPerdeTexto
-        => VersaoDe is null && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao)));
+        => VersaoDe is null && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao))
+            || !string.IsNullOrWhiteSpace(DiasAfastamentoTexto) || !string.IsNullOrWhiteSpace(Observacoes)
+            || CidAutorizado || (!CidVeioDaSessao && !string.IsNullOrWhiteSpace(Cid)));
 
     public bool AplicarModeloPedeConfirmacao
         => !ReceitaLivre && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao)));

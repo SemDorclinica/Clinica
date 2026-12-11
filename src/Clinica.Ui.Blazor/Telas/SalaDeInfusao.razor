@@ -90,6 +90,7 @@
                                 @if (f.AguardaAssinatura) { <Selo Tom="aviso">Falta a assinatura eletrônica da enfermagem</Selo> }
                                 @if (f.RegistroPendente) { <Selo Tom="perigo">Documento assinado indisponível · contate o suporte</Selo> }
                                 @if (f.Devolvida) { <Selo Tom="aviso">Devolvida</Selo> }
+                                @if (f.RegistroExterno) { <Selo Tom="info">Registro externo da enfermagem</Selo> }
                             </span>
                             <EtapasDaInfusao Linha="f" />
                         </div>
@@ -192,7 +193,7 @@
             await Task.WhenAll(tFolhas, tAguardando, tValidacoes);
             if (geracao != _geracao || Descartada) return;
 
-            _folhas = SalaDeInfusaoNaTela.Montar(tFolhas.Result, tAguardando.Result, podeChecar, SessaoUsuario.Atual.UsuarioId, hoje);
+            _folhas = SalaDeInfusaoNaTela.Montar(tFolhas.Result, tAguardando.Result, podeChecar, SessaoUsuario.Atual.UsuarioId, hoje, incluirEncerradas);
             _validacoes = tValidacoes.Result.Select(p => LinhaSalaInfusao.De(p, hoje)).ToList();
             _naoVerificado = false;
             _carregou = true;

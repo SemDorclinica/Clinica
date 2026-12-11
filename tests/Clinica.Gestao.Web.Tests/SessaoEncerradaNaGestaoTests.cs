@@ -55,4 +55,18 @@ public sealed class SessaoEncerradaNaGestaoTests
         Assert.Contains("TimeSpan.FromSeconds", aoEncerrar); // a resposta do navegador é descartada pela conexão encerrada
         Assert.Equal("/profissional/", RaizDaGestao.DestinoAoEncerrar);
     }
+
+    /// <summary>Clínico R1-D17: a evolução da sessão (fora de Modal) também pergunta no F5/Voltar do navegador.</summary>
+    [Fact]
+    public void Evolucao_nao_gravada_pergunta_antes_do_F5()
+    {
+        var js = Ler("src", "Clinica.Gestao.Web", "wwwroot", "gestao-web.js");
+        var guarda = js[js.IndexOf("addEventListener('beforeunload'", StringComparison.Ordinal)..];
+        guarda = guarda[..guarda.IndexOf("});", StringComparison.Ordinal)];
+        Assert.Contains("[data-nao-gravado=\"sim\"]", guarda);
+        Assert.True(guarda.IndexOf("if (sessaoEncerrada) return;", StringComparison.Ordinal)
+                    < guarda.IndexOf("data-nao-gravado", StringComparison.Ordinal));
+        var secao = Ler("src", "Clinica.Ui.Blazor", "Componentes", "SecoesDoPaciente", "SecaoAtendimento.razor");
+        Assert.Contains("data-nao-gravado=\"@(f.TemAlteracaoNaoGravada ? \"sim\" : \"nao\")\"", secao);
+    }
 }

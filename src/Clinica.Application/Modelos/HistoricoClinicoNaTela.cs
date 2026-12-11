@@ -16,10 +16,16 @@ public static class HistoricoClinicoNaTela
         int Anexos, int Correcoes)
     {
         public bool Retificada => Correcoes > 0;
+        /// <summary>Evolução longa vem recolhida, com "Ver mais" (homologação dez/2026, Clínico R9-D1:
+        /// uma evolução de 10 mil caracteres virava um bloco único que empurrava as outras sessões).</summary>
+        public bool EvolucaoLonga => Evolucao.Length > LimiteEvolucaoRecolhida || Evolucao.Count(c => c == '\n') >= LinhasEvolucaoRecolhida;
         public bool TemAnexos => Anexos > 0;
         public string CorrecoesTexto => Correcoes switch { 0 => "Correções", 1 => "1 correção", _ => $"{Correcoes} correções" };
         public string AnexosTexto => Anexos switch { 0 => "Anexos", 1 => "1 anexo", _ => $"{Anexos} anexos" };
     }
+
+    public const int LimiteEvolucaoRecolhida = 700;
+    public const int LinhasEvolucaoRecolhida = 8;
 
     public static Linha LinhaDe(Evolucao e, int anexos, int correcoes, string paciente) => new(
         e.Id,

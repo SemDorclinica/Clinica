@@ -84,6 +84,7 @@
                                 <span class="secundario">@l.Data · @l.Situacao · conferência @l.Codigo</span>
                                 <span>@l.Execucao</span>
                                 @if (l.Cancelada) { <Selo Tom="perigo">Cancelada</Selo> }
+                                @if (l.Substituida) { <Selo Tom="neutro">Substituída</Selo> }
                             </div>
                             <div class="botoes-linha">
                                 <button type="button" class="botao mini" disabled="@(!l.PodeEditar || _ocupado)" @onclick="() => EditarAsync(l)">Editar</button>

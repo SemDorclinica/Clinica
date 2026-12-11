@@ -24,7 +24,8 @@
 @if (_folha is { } f)
 {
     var r = f.Rascunho;
-    <div class="at-folha-pagina @(_historicoAberto || Tela.ExtraDoRail is null ? null : "at-sem-coluna")">
+    @* data-nao-gravado: o F5/Voltar do navegador pergunta antes de sair (gestao-web.js, Clínico R1-D17). *@
+    <div class="at-folha-pagina @(_historicoAberto || Tela.ExtraDoRail is null ? null : "at-sem-coluna")" data-nao-gravado="@(f.TemAlteracaoNaoGravada ? "sim" : "nao")">
         <div class="at-coluna-folha">
             <section class="cartao">
                 @* A data, o contexto (última sessão + o que a enfermagem aferiu hoje) e o histórico numa linha
