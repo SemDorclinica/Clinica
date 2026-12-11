@@ -231,6 +231,39 @@ public class LoteTissServiceTests : IDisposable
             .And.Contain("código 2006").And.Contain("quantidade acima da autorizada");
     }
 
+    [Fact]
+    public void Glosa_que_sobrou_de_estorno_antigo_nao_passa_para_o_numero_da_nova_baixa()
+    {
+        // Como o estorno deixava a guia antes de 11/12/2026: sem baixa e com a glosa da guia antiga.
+        var c = new CodigoFaturamento
+        {
+            Status = StatusCodigo.Aberto, Glosa = StatusGlosa.Glosada, DataGlosa = new DateOnly(2026, 7, 20),
+            MotivoGlosa = "glosa da guia antiga (ficticia)", MotivoGlosaCodigo = "1801", DataLimiteRecurso = new DateOnly(2026, 8, 19),
+        };
+
+        c.DarBaixa(new DateOnly(2026, 8, 1), "9402", "sec", null);
+
+        c.NumeroGuiaReal.Should().Be("9402");
+        c.Glosa.Should().Be(StatusGlosa.SemGlosa);
+        c.GlosaEmAberto.Should().BeFalse();
+        c.DataGlosa.Should().BeNull();
+        c.MotivoGlosa.Should().BeNull();
+        c.MotivoGlosaCodigo.Should().BeNull();
+        c.DataLimiteRecurso.Should().BeNull();
+    }
+
+    [Fact]
+    public void Corrigir_o_numero_de_guia_ja_baixada_mantem_a_glosa_dela()
+    {
+        var c = new CodigoFaturamento { DataBaixa = new DateOnly(2026, 7, 11), NumeroGuiaReal = "9401", Status = StatusCodigo.Baixado };
+        c.RegistrarGlosa(new DateOnly(2026, 7, 20), "quantidade acima da autorizada", "2006");
+
+        c.DarBaixa(new DateOnly(2026, 7, 11), "9403", "sec", null);
+
+        c.Glosa.Should().Be(StatusGlosa.Glosada);
+        c.MotivoGlosaCodigo.Should().Be("2006");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

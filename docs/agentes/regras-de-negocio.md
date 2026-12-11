@@ -5242,5 +5242,8 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     (`TelaDoEstoque.RecusaDoPeriodoMateriais`; D58). **Estorno com glosa aberta**: a confirmação avisa
     (`ConsequenciasDoEstornoAsync`) e o `EstornarBaixa` encerra a glosa, guardando-a na observação ao
     lado da guia e do lote anteriores; a glosa é da guia com aquele número e não passa para a baixa nova.
+    As guias estornadas ANTES dessa correção ficaram sem baixa e com a glosa antiga: o `DarBaixa`
+    encerra essa sobra quando a guia ainda não tem baixa (glosa só se registra em guia baixada, então
+    não há caso legítimo); corrigir o número de uma guia já baixada mantém a glosa dela.
   - **Não feito de propósito**: dígito verificador do CNPJ da clínica (D22) — testes, sementes e a
     homologação usam CNPJs fictícios sem DV válido; só o e-mail ganhou crítica.
