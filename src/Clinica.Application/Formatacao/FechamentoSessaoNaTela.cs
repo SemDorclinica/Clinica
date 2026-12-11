@@ -79,6 +79,15 @@ public static class FechamentoSessaoNaTela
 
     public const string TituloDosAvisos = "O atendimento foi concluído e a guia existe, MAS:";
 
+    /// <summary>
+    /// O PARTICULAR não tem guia (homologação 11/12/2026, 2ª rodada): "a guia existe" num particular
+    /// fazia a recepção procurar uma guia que nunca vai existir.
+    /// </summary>
+    public const string TituloDosAvisosParticular = "O atendimento particular foi concluído, MAS:";
+
+    /// <summary>O título dos avisos certo para a sessão: com guia (convênio) ou sem (particular).</summary>
+    public static string TituloDosAvisosDe(bool ehParticular) => ehParticular ? TituloDosAvisosParticular : TituloDosAvisos;
+
     public const string RodapeDosAvisos = "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.";
 
     /// <summary>
@@ -239,6 +248,6 @@ public static class FechamentoSessaoNaTela
     /// formulário aberto. Fechar com um "pronto" mandaria a secretária embora achando que o
     /// pacote baixou.
     /// </summary>
-    public static string MensagemDosAvisos(ResultadoFechamento r)
-        => TituloDosAvisos + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisos;
+    public static string MensagemDosAvisos(ResultadoFechamento r, bool ehParticular = false)
+        => TituloDosAvisosDe(ehParticular) + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisos;
 }

@@ -45,9 +45,13 @@ public static class RegraDaFalta
 
     /// <summary>
     /// O complemento da pergunta de CANCELAR quando a pessoa já chegou (R17-A2): cancelar quem está
-    /// sentado na recepção é raro o bastante para a pergunta dizer isso.
+    /// sentado na recepção é raro o bastante para a pergunta dizer isso. Em atendimento, a frase
+    /// diz "em atendimento" (2ª rodada): "no local" contradizia a recusa que vinha depois.
     /// </summary>
-    public static string AvisoNoLocal(string paciente) => $" Atenção: {paciente} está no local (já chegou).";
+    public static string AvisoNoLocal(string paciente, bool emAtendimento = false)
+        => emAtendimento
+            ? $" Atenção: {paciente} está em atendimento (já entrou na sala)."
+            : $" Atenção: {paciente} está no local (já chegou).";
 
     private static string PrimeiroNome(Agendamento ag)
         => ag.Paciente?.Nome?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "O paciente";

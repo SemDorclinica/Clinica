@@ -1,7 +1,9 @@
 @* Mensagem inline perto da ação. Quem decide se aparece é o TEXTO; a cor é a GRAVIDADE (parcela 62). *@
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
 @if (!string.IsNullOrWhiteSpace(Texto))
 {
-    <div class="aviso @Tom" role="@(Tom == "erro" ? "alert" : "status")">
+    <div class="aviso @Tom" role="@(Tom == "erro" ? "alert" : "status")" @ref="_caixa">
         <Icone Nome="@(Tom switch { "erro" => "alerta", "sucesso" => "ok", "atencao" => "alerta", _ => "info" })" />
         <span>@Texto</span>
         @ChildContent
@@ -13,4 +15,26 @@
     /// <summary>"info", "erro", "sucesso" ou "atencao".</summary>
     [Parameter] public string Tom { get; set; } = "info";
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _caixa;
+    private string? _jaMostrado;
+
+    /// <summary>
+    /// A RECUSA aparece onde a pessoa está olhando (homologação 11/12/2026, 2ª rodada): numa janela
+    /// mais alta que a tela (1366x700, 1024) o aviso de erro nascia abaixo da dobra e o clique
+    /// parecia não fazer nada. Cada texto de erro NOVO rola até ele, só dentro de uma janela
+    /// (formulário); o mesmo texto não rola de novo. O "como" mora no janela.js.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Tom != "erro" || string.IsNullOrWhiteSpace(Texto))
+        {
+            _jaMostrado = null;
+            return;
+        }
+        if (Texto == _jaMostrado) return;
+        _jaMostrado = Texto;
+        // A prévia e os testes não têm o janela.js: rolar é conforto, nunca motivo de falha.
+        try { await Js.InvokeVoidAsync("clinicaJanela.mostrarAviso", _caixa); } catch { }
+    }
 }

@@ -151,8 +151,8 @@ public static class FichaAdministrativaNaTela
         if (naoVerificado)
             return "Não foi possível conferir os termos deste paciente agora. Recarregue a ficha antes de liberar o procedimento.";
         if (termos.Count == 0)
-            return "Nenhum procedimento marcado para hoje exige termo assinado. Dá para colher agora mesmo assim — "
-                   + "o termo vale a partir da assinatura, e o paciente está aqui.";
+            return "Nenhum procedimento marcado para hoje exige termo assinado. Dá para colher mesmo assim — "
+                   + "o termo vale a partir da assinatura.";
 
         var aConferir = termos.Count(t => t.AguardaConferencia);
         var faltam = termos.Count(t => t.Pendente && !t.AguardaConferencia);

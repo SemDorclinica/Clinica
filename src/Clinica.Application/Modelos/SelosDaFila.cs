@@ -104,10 +104,10 @@ public static class SelosDaFila
             selos.Add(new SeloFila("Termo assinado — conferir", TomDoSelo.Aviso,
                 "O paciente assinou pelo celular. Abra no “⋯”, confira o documento e conclua"));
 
-        // 2º — cobra agora, com o paciente aqui.
+        // 2º — cobra no próximo contato (o balcão também marca por telefone: R18-A2, dez/2026).
         if (guiaPendente)
             selos.Add(new SeloFila("Guia pendente", TomDoSelo.Erro,
-                "Guia de atendimento anterior por baixar — peça o documento enquanto ele está aqui"));
+                "Guia de atendimento anterior por baixar — peça o documento ao paciente no próximo contato"));
 
         // A consulta do convênio (nov/2026): vencida, a sessão de hoje não fatura — VERMELHO;
         // a vencer dentro da janela, dá para renovar com a pessoa aqui — âmbar. Vem antes do
@@ -131,7 +131,7 @@ public static class SelosDaFila
                     $"Pacote {usadas}/{contratadas} — "
                     + (restantes <= 0
                         ? "a sessão de hoje já não está coberta; combine a renovação"
-                        : "a próxima compra se combina agora, com o paciente aqui")));
+                        : "combine a próxima compra com o paciente no próximo contato")));
             }
         }
 
