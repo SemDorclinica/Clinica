@@ -161,7 +161,8 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
         var alertas = await conferencia.ContextoAsync(a.PacienteId, ct);
         return new {Agendamento = new {a.Id, a.DataHora, a.PacienteId, a.AtendimentoId, a.InicioAtendimentoEm,
                 Finalizado = a.FimAtendimentoEm != null, a.FimAtendimentoEm},
-            Paciente = new {a.Paciente!.Nome, Nascimento = a.Paciente.DataNascimento},
+            // R8-D7: a tela avisa antes de emitir a receita de quem não tem endereço (art. 35 da Lei 5.991/1973).
+            Paciente = new {a.Paciente!.Nome, Nascimento = a.Paciente.DataNascimento, SemEndereco = string.IsNullOrWhiteSpace(a.Paciente.Endereco)},
             NovoBsv = u.Pode(Permissao.EditarProntuario)
                 ? await new AcompanhamentoPacienteService(db, repo, new PacoteService(repo)).EstadoBsvAsync(u.Id, id, ct)
                 : new EstadoIndicacaoBsv(false, false),
@@ -335,12 +336,37 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 "controle-especial" => TipoDocumentoClinico.ReceituarioControleEspecial, "exame" => TipoDocumentoClinico.PedidoExame,
                 "atestado" => TipoDocumentoClinico.Atestado, "comparecimento" => TipoDocumentoClinico.Comparecimento,
                 "relatorio" => TipoDocumentoClinico.RelatorioEvolucao, "anamnese" => TipoDocumentoClinico.Anamnese, _ => throw ErroFormularioTablet.Criar("Escolha um tipo de documento disponível.")};
-            if (tipo == TipoDocumentoClinico.Atestado) ValidacaoFormularioTablet.Atestado(pedido.DiasAfastamento);
-            var doc = await documentos.EmitirAsync(new DocumentoClinico {PacienteId = paciente,
+            if (tipo == TipoDocumentoClinico.Atestado)
+            {
+                ValidacaoFormularioTablet.Atestado(pedido.DiasAfastamento);
+                ValidacaoFormularioTablet.InicioAfastamento(pedido.InicioAfastamento, Hoje);
+                ValidarTextos(20, pedido.Cid);
+            }
+            var novo = new DocumentoClinico {PacienteId = paciente,
                 ProfissionalId = u.ProfissionalId, AgendamentoId = agendamento, EvolucaoId = evolucao,
                 Data = Hoje, Tipo = tipo, Corpo = pedido.Texto, CorpoFormatado=pedido.CorpoFormatado, Observacoes = pedido.Observacoes,ObservacoesFormatadas=pedido.ObservacoesFormatadas,
                 DiasAfastamento = tipo == TipoDocumentoClinico.Atestado ? pedido.DiasAfastamento : null,
-                Itens = tipo == TipoDocumentoClinico.PedidoExame ? [new ItemDocumento {Descricao="Solicitação conforme texto acima."}] : []}, Operador(u), ct);
+                Itens = tipo == TipoDocumentoClinico.PedidoExame ? [new ItemDocumento {Descricao="Solicitação conforme texto acima."}] : []};
+            // Dez/2026 (homologação 11/12): o papel do posto sai com o que o da gestão traz.
+            if (tipo == TipoDocumentoClinico.Atestado)
+            {   // R2-A3/R6-D1: CID com a trava de autorização e o início do afastamento.
+                novo.Cid = string.IsNullOrWhiteSpace(pedido.Cid) ? null : pedido.Cid.Trim().ToUpperInvariant();
+                novo.CidAutorizado = novo.Cid is not null && pedido.CidAutorizado;
+                novo.PeriodoInicio = pedido.InicioAfastamento ?? Hoje;
+            }
+            else if (tipo == TipoDocumentoClinico.Comparecimento)
+            {   // R6-A5/R8-D5: as horas do dia, da agenda do paciente.
+                novo.PeriodoInicio = Hoje;
+                (novo.HoraChegada, novo.HoraSaida) = await documentos.HorasDoComparecimentoAsync(paciente, Hoje, ct);
+            }
+            else if (tipo == TipoDocumentoClinico.RelatorioEvolucao
+                     && await documentos.MontarRelatorioEvolucaoAsync(paciente, u.ProfissionalId, ct: ct) is { } relatorio)
+            {   // R6-A4: as sessões do período, montadas como na gestão; o texto continua o do médico.
+                novo.PeriodoInicio = relatorio.PeriodoInicio;
+                novo.PeriodoFim = relatorio.PeriodoFim;
+                novo.Itens = relatorio.Itens;
+            }
+            var doc = await documentos.EmitirAsync(novo, Operador(u), ct);
             return new(doc.Id, "documento", doc.Numero);
     }
 

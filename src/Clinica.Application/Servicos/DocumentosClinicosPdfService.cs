@@ -193,6 +193,25 @@ public sealed class DocumentosClinicosPdfService
         return Gerar(documento, prestador, tracoPaciente: traco);
     }
 
+    /// <summary>O selo do cabeçalho da folha que não foi assinada digitalmente (dez/2026, R6-A3).</summary>
+    public const string SeloSemAssinatura = "SEM ASSINATURA DIGITAL";
+
+    /// <summary>
+    /// A ressalva do rodapé da mesma folha. Honesta nos dois sentidos: o papel NÃO se passa por documento
+    /// assinado digitalmente (o rascunho que "parecia final" da homologação), e também não se diz inválido —
+    /// a via sem assinatura digital sempre valeu pela assinatura à caneta (ver <see cref="DocumentoClinico.AssinaturaTipo"/>).
+    /// </summary>
+    public const string FraseSemAssinatura = "Sem assinatura digital: só vale com a assinatura à caneta de quem emitiu.";
+
+    /// <summary>
+    /// A folha sai sem assinatura digital e precisa dizer isso: não é prévia (que já tem as marcas dela), não vai
+    /// ser assinada agora, não foi assinada, não está cancelada e não é um termo que o PACIENTE assina (ali a
+    /// assinatura que conta é a dele) nem a anamnese (um roteiro para preencher).
+    /// </summary>
+    public static bool SemAssinaturaDigital(DocumentoClinico d, bool paraAssinaturaEletronica, bool previa)
+        => !paraAssinaturaEletronica && !previa && !d.AssinadoEletronicamente && d.AssinadoEm is null && !d.Cancelado
+           && !TipoDocumentoInfo.AssinadoPeloPaciente(d.Tipo) && d.Tipo != TipoDocumentoClinico.Anamnese;
+
     /// <param name="paraAssinaturaEletronica">
     /// A folha vai ser assinada com certificado logo depois de gerada. Reserva a faixa do
     /// carimbo e troca o rodapé — a via impressa deixa de ser o documento e passa a ser
@@ -233,7 +252,8 @@ public sealed class DocumentosClinicosPdfService
         // O Receituário de Controle Especial tem desenho PRÓPRIO (modelo ITI v2.0, duas vias, o campo da assinatura
         // num retângulo fixo) — ver ReceituarioControleEspecialPdf.
         if (documento.Tipo == TipoDocumentoClinico.ReceituarioControleEspecial)
-            return ComMetadados(ReceituarioControleEspecialPdf.Gerar(documento, prestador, urlDoArquivo, previa, ValidadorFarmaceutico));
+            return ComMetadados(ReceituarioControleEspecialPdf.Gerar(documento, prestador, urlDoArquivo, previa, ValidadorFarmaceutico,
+                viaDigital: paraAssinaturaEletronica || documento.AssinadoEm is not null));
 
         // Metadados de prescrição do ITI (nov/2026): no PDF que vai ser assinado, nunca na prévia.
         byte[] ComMetadados(byte[] pdf) => previa ? pdf : MetadadosDePrescricaoIti.Aplicar(pdf, documento);
@@ -304,6 +324,11 @@ public sealed class DocumentosClinicosPdfService
                                 c.Item().AlignRight().PaddingTop(4)
                                     .Background(VermelhoSuave).PaddingVertical(3).PaddingHorizontal(10)
                                     .Text("CANCELADO").Bold().FontSize(9).FontColor(VermelhoForte);
+
+                            if (SemAssinaturaDigital(documento, paraAssinaturaEletronica, previa))
+                                c.Item().AlignRight().PaddingTop(4)
+                                    .Background(AmareloSuave).PaddingVertical(3).PaddingHorizontal(10)
+                                    .Text(SeloSemAssinatura).Bold().FontSize(9).FontColor(AmareloForte);
 
                             if (previa)
                             {
@@ -534,6 +559,8 @@ public sealed class DocumentosClinicosPdfService
                                   + "paciente) — não é o código que o validador gov.br pede."
                                 : "  ·  confere-se na ficha do paciente, na clínica.")
                             .FontSize(8).FontColor(TextoSecundario);
+                        if (SemAssinaturaDigital(documento, assinaturaEletronica, previa))
+                            t.Span("  ·  " + FraseSemAssinatura).SemiBold().FontSize(8).FontColor(AmareloForte);
                     });
                 row.ConstantItem(90).AlignRight().Text(t =>
                 {
@@ -694,8 +721,27 @@ public sealed class DocumentosClinicosPdfService
                 });
         });
 
-        if (documento.PeriodoInicio is { } inicio && documento.DiasAfastamento is not null)
+        if (FraseDeAtestacao(documento) is { } frase)
+            col.Item().Text(frase).FontSize(10.5f);
+        else if (documento.PeriodoInicio is { } inicio && documento.DiasAfastamento is not null)
             col.Item().Text($"A partir de {inicio:dd/MM/yyyy}.").FontSize(9.5f).FontColor(TextoSecundario);
+    }
+
+    /// <summary>
+    /// A frase de atestação (dez/2026, R6-D1): o atestado do posto saía só com "Emitido em", sem o "atesto que"
+    /// nem o início. Não repete quando o texto do médico já atesta (o modelo do WhatsApp traz a frase).
+    /// </summary>
+    public static string? FraseDeAtestacao(DocumentoClinico d)
+    {
+        if (d.Corpo?.Contains("atesto", StringComparison.OrdinalIgnoreCase) == true) return null;
+        var afastamento = d.DiasAfastamento is { } dias
+            ? $"{dias} dia(s) de afastamento de suas atividades"
+              + (d.PeriodoInicio is { } inicio ? $", a partir de {inicio:dd/MM/yyyy}" : "")
+            : d.PeriodoInicio is { } de && d.PeriodoFim is { } ate
+                ? $"afastamento de suas atividades de {de:dd/MM/yyyy} a {ate:dd/MM/yyyy}"
+                : null;
+        return afastamento is null ? null
+            : $"Atesto, para os devidos fins, que o(a) paciente acima esteve em atendimento nesta data e necessita de {afastamento}.";
     }
 
     /// <summary>
@@ -750,14 +796,6 @@ public sealed class DocumentosClinicosPdfService
 
     private static void BlocoComparecimento(ColumnDescriptor col, DocumentoClinico documento)
     {
-        var horario = (documento.HoraChegada, documento.HoraSaida) switch
-        {
-            ({ } chegada, { } saida) => $"das {chegada:HH\\:mm} às {saida:HH\\:mm}",
-            ({ } chegada, null) => $"a partir das {chegada:HH\\:mm}",
-            (null, { } saida) => $"até as {saida:HH\\:mm}",
-            _ => "no horário do atendimento"
-        };
-
         var dia = documento.PeriodoInicio ?? documento.Data;
 
         col.Item().Border(1).BorderColor(Borda).Padding(12).Text(t =>
@@ -765,13 +803,32 @@ public sealed class DocumentosClinicosPdfService
             t.Span("Declaro para os devidos fins que o(a) paciente acima compareceu a esta clínica em ")
                 .FontSize(10.5f);
             t.Span($"{dia:dd/MM/yyyy}").SemiBold().FontSize(10.5f);
-            t.Span($", {horario}, para atendimento.").FontSize(10.5f);
+            t.Span(FimDoComparecimento(documento)).FontSize(10.5f);
         });
+    }
+
+    /// <summary>
+    /// O fim da frase do comparecimento, depois da data: ", das 08:10 às 09:05, para atendimento.". Sem hora
+    /// registrada a frase não inventa uma — e não repete "atendimento" (dez/2026, R6-A5/R8-D5: saía
+    /// "no horário do atendimento, para atendimento").
+    /// </summary>
+    public static string FimDoComparecimento(DocumentoClinico documento)
+    {
+        var horario = (documento.HoraChegada, documento.HoraSaida) switch
+        {
+            ({ } chegada, { } saida) => $"das {chegada:HH\\:mm} às {saida:HH\\:mm}",
+            ({ } chegada, null) => $"a partir das {chegada:HH\\:mm}",
+            (null, { } saida) => $"até as {saida:HH\\:mm}",
+            _ => null
+        };
+        return horario is null ? " para atendimento." : $", {horario}, para atendimento.";
     }
 
     /// <summary>Relatório de evolução: uma linha por sessão, com a EVA do dia.</summary>
     private static void TabelaSessoes(ColumnDescriptor col, IReadOnlyList<ItemDocumento> itens)
     {
+        // Sem sessão no período, nada de cabeçalho de tabela vazio (R6-A4).
+        if (itens.Count == 0) return;
         col.Item().Text("Sessões do período").Bold().FontSize(11).FontColor(AzulEscuro);
         col.Item().Table(table =>
         {

@@ -186,7 +186,7 @@ public sealed class PrescricaoInternaPdfService
                         Campo(col, "Indicação", prescricao.Indicacao!,prescricao.IndicacaoFormatada);
 
                     if (prescricao.DiluicaoUnica)
-                        Campo(col, "Diluição para toda a infusão", $"Diluente: {prescricao.DiluenteGlobal ?? "Não informado"} · Volume total: {prescricao.VolumeTotal ?? "Não informado"}");
+                        Campo(col, "Diluição para toda a infusão", $"Diluente: {prescricao.DiluenteGlobal ?? "Não informado"} · Volume total: {prescricao.VolumeTotal ?? "Não informado"}{(PrescricaoInternaService.VolumeTotalValido(prescricao.VolumeTotal) ? "" : Conferir)}");
                     TabelaDaPrescricao(col, itens, camposDigitais);
                     if (camposDigitais)
                         foreach (var item in itens)
@@ -256,7 +256,7 @@ public sealed class PrescricaoInternaPdfService
                     BlocoDeAlergias(col, alergias);
                     BlocoDeIntercorrencias(col, prescricao);
                     if (prescricao.DiluicaoUnica)
-                        Campo(col, "Diluição para toda a infusão", $"Diluente: {prescricao.DiluenteGlobal ?? "Não informado"} · Volume total: {prescricao.VolumeTotal ?? "Não informado"}");
+                        Campo(col, "Diluição para toda a infusão", $"Diluente: {prescricao.DiluenteGlobal ?? "Não informado"} · Volume total: {prescricao.VolumeTotal ?? "Não informado"}{(PrescricaoInternaService.VolumeTotalValido(prescricao.VolumeTotal) ? "" : Conferir)}");
 
                     TabelaDaExecucao(col, itens);
                     // ⚠️ A ordem não é estética: a tabela e as duas caixas seguintes falam
@@ -504,7 +504,7 @@ public sealed class PrescricaoInternaPdfService
                 });
 
                 Celula(tabela).Text(RotulosEnum.De(item.Via)).FontSize(8.5f);
-                Celula(tabela).Text(item.TempoInfusao ?? "—").FontSize(8.5f);
+                Celula(tabela).Text(TempoNaFolha(item.TempoInfusao)).FontSize(8.5f);
                 Celula(tabela).Text(item.HoraPrevista is { } h ? $"{h:HH\\:mm}" : "—").FontSize(8.5f);
 
                 // Em branco DE PROPÓSITO: é aqui que a enfermeira escreve a hora e faz o
@@ -1138,7 +1138,9 @@ public sealed class PrescricaoInternaPdfService
                         || assinaturaNoutraFolha is not null) return;
 
                     c.Item().PaddingTop(30).LineHorizontal(1).LineColor(TextoSecundario);
-                    c.Item().PaddingTop(3).Text("Assinatura e carimbo")
+                    c.Item().PaddingTop(3).Text(duasAssinaturas && prescricao.OrigemEnfermagem
+                            ? Juntar("Médico(a) — solicitação/validação", prescricao.Profissional?.Nome) ?? "Médico(a)"
+                            : "Assinatura e carimbo")
                         .FontSize(8).FontColor(TextoSecundario);
                 });
 
@@ -1150,7 +1152,17 @@ public sealed class PrescricaoInternaPdfService
                 if (duasAssinaturas)
                 {
                     row.ConstantItem(FolgaEntreCarimbos);
-                    row.ConstantItem(LarguraCarimboDuplo);
+                    // R5-A2 (homologação 11/12/2026): o registro com orientação externa, no PAPEL, diz que o médico
+                    // assina à esquerda e a enfermagem à direita — então a direita também ganha a linha de caneta,
+                    // com o nome de quem executou. Sem ela havia uma linha só para duas pessoas citadas.
+                    row.ConstantItem(LarguraCarimboDuplo).Column(c =>
+                    {
+                        if (!prescricao.OrigemEnfermagem || assinatura is not null || paraAssinaturaEletronica
+                            || assinaturaNoutraFolha is not null) return;
+                        c.Item().PaddingTop(30).LineHorizontal(1).LineColor(TextoSecundario);
+                        c.Item().PaddingTop(3).Text(Juntar("Enfermagem — execução", NomeDoExecutante(prescricao)) ?? "Enfermagem — execução")
+                            .FontSize(8).FontColor(TextoSecundario);
+                    });
                     row.RelativeItem();   // absorve a sobra; sem ela a linha fica no limite
                 }
                 else
@@ -1299,9 +1311,20 @@ public sealed class PrescricaoInternaPdfService
         var partes = new List<string>();
         if (!string.IsNullOrWhiteSpace(item.Dose)) partes.Add($"Dose: {item.Dose.Trim()}");
         if (item.GrupoInfusao is null && !string.IsNullOrWhiteSpace(item.Diluente)) partes.Add($"Diluente: {item.Diluente.Trim()}");
-        if (item.GrupoInfusao is null && !string.IsNullOrWhiteSpace(item.Volume)) partes.Add($"Volume: {item.Volume.Trim()}");
+        if (item.GrupoInfusao is null && !string.IsNullOrWhiteSpace(item.Volume))
+            partes.Add($"Volume: {item.Volume.Trim()}" + (PrescricaoInternaService.VolumeDoItemValido(item.Volume) ? "" : Conferir));
         return string.Join(" · ", partes);
     }
+
+    /// <summary>
+    /// R5-A2 (homologação 11/12/2026): registro antigo com "Volume: 0" ou "999 h" (gravado antes da conferência
+    /// na entrada) não sai como se fosse normal — sai com a marca para conferir.
+    /// </summary>
+    public const string Conferir = " ⚠ conferir";
+
+    public static string TempoNaFolha(string? tempo)
+        => string.IsNullOrWhiteSpace(tempo) ? "—"
+            : tempo.Trim() + (PrescricaoInternaService.TempoDeInfusaoValido(tempo) ? "" : Conferir);
 
     private static void CabecalhoCelula(TableCellDescriptor h, string texto)
         => h.Cell().Background(FundoCabecalhoTabela)
