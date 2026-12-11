@@ -387,10 +387,10 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
         var doc = new DocumentoClinico
         {
             Tipo = TipoDocumentoClinico.Comparecimento, Numero = "DEC-2026-000012",
-            Data = new DateOnly(2026, 12, 11), Cancelado = true, MotivoCancelamento = "Emitida por engano."
+            Data = new DateOnly(2026, 12, 11), CanceladoEm = new DateTime(2026, 12, 11, 10, 0, 0), MotivoCancelamento = "Emitida por engano."
         };
         FichaDoBalcao.DocumentoNaLinha(doc).Titulo.Should().EndWith("(documento cancelado)");
-        doc.Cancelado = false;
+        doc.CanceladoEm = null;
         FichaDoBalcao.DocumentoNaLinha(doc).Titulo.Should().NotContain("cancelado");
     }
 
