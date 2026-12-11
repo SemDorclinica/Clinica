@@ -75,7 +75,7 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
     [Fact]
     public void R18_A2_nenhum_texto_de_tela_presume_o_paciente_no_balcao()
     {
-        var proibido = new Regex("\"[^\"]*(paciente está aqui|com o paciente aqui|enquanto ele está aqui|e o paciente está aqui)[^\"]*\"",
+        var proibido = new Regex("\"[^\"]*(paciente está aqui|com o paciente aqui|enquanto ele está aqui|e o paciente está aqui|cobre a guia agora)[^\"]*\"",
             RegexOptions.IgnoreCase);
         var raiz = Raiz();
         var achados = new[] { "src/Clinica.Application", "src/Clinica.Ui.Blazor" }
@@ -101,6 +101,18 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
         selos.Select(s => s.Dica).Should().Contain(d => d.Contains("peça o documento ao paciente no próximo contato"))
             .And.Contain(d => d.Contains("combine a próxima compra com o paciente no próximo contato"))
             .And.NotContain(d => d.Contains("aqui"));
+    }
+
+    [Fact]
+    public void R18_A2_o_aviso_de_guias_pendentes_do_marcar_fala_em_proximo_contato()
+    {
+        var pendente = new PendenciaCodigo(1, 1, "Paciente fictício", default, default, OrdemCodigo.Segundo,
+            new DateOnly(2026, 12, 1), default, 10, default, null);
+
+        var aviso = AtendimentoDoBalcaoNaTela.AvisoPendencias([pendente], naoConformidades: 0);
+
+        aviso.Should().Contain("peça o documento ao paciente no próximo contato")
+            .And.Contain("2ª guia de").And.NotContain("agora");
     }
 
     // ───────────── 2. Pacote: o mesmo teto de valor do catálogo ─────────────

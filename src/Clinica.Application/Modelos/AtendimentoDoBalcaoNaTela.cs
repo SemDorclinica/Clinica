@@ -408,7 +408,7 @@ public static class AtendimentoDoBalcaoNaTela
                 return $"{ordinal} guia de {RotularTipo(p.Tipo).ToLowerInvariant()} de {p.DataPrevista:dd/MM}";
             }));
             if (pendentes.Count > 3) itens += $"; +{pendentes.Count - 3}";
-            partes.Add($"{pendentes.Count} guia(s) pendente(s) de baixa — cobre a guia agora! ({itens}.)");
+            partes.Add($"{pendentes.Count} guia(s) pendente(s) de baixa — peça o documento ao paciente no próximo contato ({itens}).");
         }
         if (naoConformidades > 0)
             partes.Add($"{naoConformidades} não conformidade(s) — serão reabertas ao lançar (o paciente voltou); cobre a(s) guia(s).");
