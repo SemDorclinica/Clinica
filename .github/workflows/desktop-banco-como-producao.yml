@@ -51,6 +51,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
+      PYTHONUTF8: '1'   # o console do Windows é cp1252; a saída do montar.py tem acentos e setas
     steps:
       - uses: actions/checkout@v5
 
