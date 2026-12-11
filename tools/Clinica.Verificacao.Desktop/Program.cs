@@ -74,13 +74,21 @@ internal static partial class Program
     static void Conferir(bool condicao, string caso) { if (!condicao) Falhas.Add(caso); else Evidencias.Add(new { teste=caso, passou=true }); }
     static async Task VerificarAsync()
     {
-        using var conn = new SqliteConnection("Data Source=:memory:"); conn.Open();
+        // CLINICA_VERIFICACAO_BANCO (dez/2026, workflow "Desktop no banco como produção"): a mesma
+        // verificação contra um Postgres JÁ MIGRADO pelos .exe, com o papel `clinica` sem dono das
+        // tabelas do posto. Sem a variável, nada muda: SQLite em memória, como no build-exe.
+        var bancoReal = Environment.GetEnvironmentVariable("CLINICA_VERIFICACAO_BANCO");
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        if (string.IsNullOrWhiteSpace(bancoReal)) conn.Open();
         var sentinela=new SentinelaProntuario();
-        var options = new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(conn).AddInterceptors(sentinela).Options;
+        var options = string.IsNullOrWhiteSpace(bancoReal)
+            ? new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(conn).AddInterceptors(sentinela).Options
+            : new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(bancoReal).AddInterceptors(sentinela).Options;
         using(var db = new ClinicaDbContext(options))
         {
-            db.Database.EnsureCreated();
-            db.Pacientes.Add(new Paciente { Id=1001, Nome="Paciente de demonstração", Documento="52998224725", Endereco="Rua de demonstração, 100 — Macaé/RJ", Sexo=Sexo.Feminino, Convenio=Convenio.UnimedPadrao });
+            if (string.IsNullOrWhiteSpace(bancoReal)) db.Database.EnsureCreated();
+            if (!db.Pacientes.Any(p => p.Id == 1001))
+                db.Pacientes.Add(new Paciente { Id=1001, Nome="Paciente de demonstração", Documento="52998224725", Endereco="Rua de demonstração, 100 — Macaé/RJ", Sexo=Sexo.Feminino, Convenio=Convenio.UnimedPadrao });
             db.SaveChanges();
         }
         var composicoes = new (string Nome, PerfilAcesso Perfil, IModuloApp[] Modulos)[] {
