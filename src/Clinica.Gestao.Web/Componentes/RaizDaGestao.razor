@@ -108,8 +108,24 @@ else
         Conexao.Encerrar();
     }
 
+    /// <summary>Onde a aba cai quando a sessão deixa de valer: o login do portal.</summary>
+    public const string DestinoAoEncerrar = "/profissional/";
+
+    /// <summary>
+    /// A sessão deixou de valer: a aba vai ao login pelo <c>gestaoWeb.sessaoEncerrada</c>, que desliga a pergunta
+    /// de "formulário alterado" antes de sair. O <c>NavigateTo(forceLoad)</c> de antes esbarrava nessa pergunta
+    /// (G11-A1: com a Nova meta preenchida, a aba ficava parada) e ainda esperava uma resposta do navegador que a
+    /// própria conexão encerrada descarta — por isso a chamada não é esperada até o fim: tem prazo curto e, se
+    /// falhar, a conexão já recusa tudo de qualquer forma (AtividadeComSessao).
+    /// </summary>
     private void AoEncerrar()
-        => _ = InvokeAsync(() => Navegador.NavigateTo("/profissional/", forceLoad: true));
+        => _ = InvokeAsync(async () =>
+        {
+            try { await JS.InvokeVoidAsync("gestaoWeb.sessaoEncerrada", TimeSpan.FromSeconds(5), DestinoAoEncerrar); }
+            // Aba com o gestao-web.js antigo em cache (sem a função): o caminho de antes, que só pergunta com formulário alterado.
+            catch (JSException) { Navegador.NavigateTo(DestinoAoEncerrar, forceLoad: true); }
+            catch (Exception e) when (e is TaskCanceledException or OperationCanceledException or JSDisconnectedException or InvalidOperationException) { }
+        });
 
     public void Dispose()
     {

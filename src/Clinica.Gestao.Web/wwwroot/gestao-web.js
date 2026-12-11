@@ -121,13 +121,25 @@ window.gestaoWeb = {
 // Formulário com texto digitado não some sem pergunta (homologação dez/2026): F5, fechar a aba ou
 // voltar para FORA da gestão com um formulário (Modal) aberto e alterado pede confirmação ao
 // navegador. A marca é o próprio formulário: fechado, ele sai da página e a pergunta também.
+//
+// A sessão que deixou de valer (Sair noutra aba, usuário desativado, OUTRA PESSOA entrou neste navegador —
+// G11-A1, reteste 11/12/2026) leva a aba ao login SEM essa pergunta: o que está no formulário não pode mais ser
+// salvo em nome de ninguém, e a pergunta deixava a aba parada, com o formulário à mostra e os cliques
+// descartados pelo servidor. Quem chama é a raiz (RaizDaGestao.AoEncerrar).
 (() => {
   let formularioAlterado = null;
+  let sessaoEncerrada = false;
+  window.gestaoWeb.sessaoEncerrada = destino => {
+    sessaoEncerrada = true;
+    formularioAlterado = null;
+    location.replace(destino);
+  };
   document.addEventListener('input', e => {
     const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
     if (modal) formularioAlterado = modal;
   }, true);
   window.addEventListener('beforeunload', e => {
+    if (sessaoEncerrada) return;
     if (!formularioAlterado || !formularioAlterado.isConnected) { formularioAlterado = null; return; }
     e.preventDefault();
     e.returnValue = '';
