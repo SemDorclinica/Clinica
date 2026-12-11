@@ -31,6 +31,9 @@ public class CasalTests : IDisposable
     private readonly CasalService _casal;
     private readonly int _medica;
     private static readonly DateTime Hora = new(2026, 12, 15, 10, 0, 0);
+    // Falta só de horário que JÁ aconteceu (RegraDaFalta, homologação 11/12: R15-B1). Os testes que
+    // marcam falta ou "só um compareceu" usam um dia passado; os demais seguem com a data fixa.
+    private static readonly DateTime Passado = DateTime.Today.AddDays(-7).AddHours(10);
 
     public CasalTests()
     {
@@ -203,7 +206,7 @@ public class CasalTests : IDisposable
         _db.ChangeTracker.Clear();
         Horarios().Should().OnlyContain(h => h.Status == StatusAgendamento.Cancelado);
 
-        var outro = await CasalAsync(Hora.AddDays(1));
+        var outro = await CasalAsync(Passado);
         await _agenda.MarcarFaltaAsync(outro.Titular.Id, "recepcao");
         _db.ChangeTracker.Clear();
         _db.Agendamentos.AsNoTracking().Where(a => a.CasalId == outro.Titular.CasalId)
@@ -514,7 +517,7 @@ public class CasalTests : IDisposable
     [Fact]
     public async Task So_um_compareceu_faltou_a_titular_o_pagamento_passa_ao_parceiro()
     {
-        var r = await CasalAsync();
+        var r = await CasalAsync(Passado);
         await new PagamentoNaMarcacaoService(_repo, new FinanceiroService(_repo))
             .ReceberAsync(r.Titular.Id, new PagamentoNaMarcacao(700m, FormaPagamento.Pix), "recepcao");
         _db.ChangeTracker.Clear();
@@ -541,7 +544,7 @@ public class CasalTests : IDisposable
     [Fact]
     public async Task So_um_compareceu_faltou_o_parceiro_e_cancelar_so_um()
     {
-        var r = await CasalAsync();
+        var r = await CasalAsync(Passado);
         await _casal.SoUmCompareceuAsync(r.Parceiro.Id, "recepcao");
         _db.ChangeTracker.Clear();
         var hs = Horarios();
@@ -560,7 +563,7 @@ public class CasalTests : IDisposable
     [Fact]
     public async Task Foi_falta_na_conciliacao_com_o_parceiro_atendido_e_o_so_um_compareceu()
     {
-        var r = await CasalAsync();
+        var r = await CasalAsync(Passado);
         await new PagamentoNaMarcacaoService(_repo, new FinanceiroService(_repo))
             .ReceberAsync(r.Titular.Id, new PagamentoNaMarcacao(700m, FormaPagamento.Pix), "recepcao");
         await _agenda.ConfirmarPresencaAsync(r.Parceiro.Id, default, "medica");

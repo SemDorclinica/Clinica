@@ -277,7 +277,7 @@ public sealed class AgendaService
                 + "de ninguém — nem no \"Meu dia\" de quem atende — e fica de fora do repasse.");
 
         // ignorarReservaId: o "Virar paciente" marca POR CIMA da própria reserva (nov/2026), nenhuma outra.
-        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId, casalId);
+        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId, casalId, encaixe);
         await GarantirCoberturaDoConvenioAsync(pacienteId, dataHora, modalidade, modalidadeCodigo,
             especialidadeConsultaCodigo ?? especialidadeConsulta?.ToString(), particular, null, soIntervalo: false, ct);
         await GarantirSemTravaDeConsultaAsync(pacienteId, dataHora, modalidade, particular, null,
@@ -500,7 +500,7 @@ public sealed class AgendaService
         // Mudança de intervalo/recurso ou reativação precisa respeitar a trava vigente.
         if (dataHora != ag.DataHora || novoProfissional != ag.ProfissionalId || novaSala != ag.SalaId
             || novaDuracao != ag.DuracaoMinutos || !ag.OcupaAgenda)
-            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct, casalId: ag.CasalId);
+            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct, casalId: ag.CasalId, encaixe: encaixe);
 
         // A COBERTURA DO CONVÊNIO (nov/2026): o horário que já existia "fica como está" — só
         // confere por inteiro quando PASSA a ser outra coisa pelo plano (trocou modalidade ou
@@ -903,16 +903,20 @@ public sealed class AgendaService
     }
 
     private async Task GarantirHorarioPermitidoAsync(DateTime inicio, int? duracao, int? profissional,
-        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null, string? casalId = null)
+        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null, string? casalId = null,
+        bool encaixe = false)
     {
         var prof = profissional is { } pid ? await _repo.ObterProfissionalAsync(pid, ct) : null;
         var fim = inicio.AddMinutes(duracao ?? prof?.DuracaoPadraoMinutos ?? Agendamento.DuracaoPadraoMinutos);
 
-        // O MESMO PACIENTE DUAS VEZES NA MESMA HORA (homologação, dez/2026: R14-A1, R14-A2, R24-A1):
-        // ninguém está em dois lugares — com ou sem agenda protegida, por qualquer porta (Marcar,
-        // Remarcar, duas abas). Conferido na GRAVAÇÃO, contra o que está no banco agora.
-        if (paciente > 0 && (await _repo.AgendamentosQueSobrepoemAsync(inicio, fim, ct))
-                .FirstOrDefault(a => a.PacienteId == paciente && a.Id != ignorar && a.OcupaAgenda && a.ColideCom(inicio, fim)
+        // O HORÁRIO DOBRADO (homologação, dez/2026: R14-A1, R14-A2, R24-A1): o mesmo paciente, com o
+        // mesmo profissional, na mesma hora — por qualquer porta (Marcar, Remarcar, duas abas), com ou
+        // sem agenda protegida. Conferido na GRAVAÇÃO, contra o que está no banco agora. Fica de fora o
+        // que a casa já decidiu permitir: dois procedimentos com profissionais DIFERENTES na mesma hora
+        // (AgendaMultiprofissionalTests) e o ENCAIXE, que é a forma declarada de pôr um segundo horário.
+        if (paciente > 0 && !encaixe && (await _repo.AgendamentosQueSobrepoemAsync(inicio, fim, ct))
+                .FirstOrDefault(a => a.PacienteId == paciente && a.Id != ignorar && a.OcupaAgenda
+                    && a.DataHora == inicio && a.ProfissionalId == profissional
                     && (casalId is null || a.CasalId != casalId)) is { } doMesmo)
             throw new InvalidOperationException(
                 $"{doMesmo.Paciente?.Nome ?? "O paciente"} já tem horário em {doMesmo.DataHora:dd/MM} às {doMesmo.DataHora:HH\\:mm} "

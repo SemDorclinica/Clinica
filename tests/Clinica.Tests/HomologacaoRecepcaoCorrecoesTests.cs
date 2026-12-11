@@ -131,14 +131,17 @@ public class HomologacaoRecepcaoCorrecoesTests : IDisposable
     // ───────────── O mesmo paciente duas vezes na mesma hora (R14-A1/A2, R24-A1) ─────────────
 
     [Fact]
-    public async Task R14_R24_o_mesmo_paciente_nao_tem_dois_horarios_que_se_sobrepoem()
+    public async Task R14_R24_o_mesmo_paciente_nao_fica_duas_vezes_no_mesmo_horario_do_mesmo_profissional()
     {
         var paciente = await PacienteAsync("Fictício Dois");
         await MarcarAsync(Hoje(14).AddDays(4), paciente, _prof);
 
-        var segundo = () => MarcarAsync(Hoje(14, 15).AddDays(4), paciente, _outroProf);
+        var repetido = () => MarcarAsync(Hoje(14).AddDays(4), paciente, _prof);
+        (await repetido.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("já tem horário");
 
-        (await segundo.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("já tem horário");
+        // Sessões multiprofissionais (outro profissional na mesma janela) continuam valendo:
+        // é o que a clínica faz de propósito (AgendaMultiprofissionalTests).
+        await MarcarAsync(Hoje(14, 15).AddDays(4), paciente, _outroProf);
     }
 
     // ───────────── Limites da marcação (R1-A7, R2-A3, R8-A1 da Recepção, R6-A1, R9-A1) ─────────────
@@ -273,15 +276,17 @@ public class HomologacaoRecepcaoCorrecoesTests : IDisposable
         var semNota = await MarcarAsync(Hoje(10).AddDays(3));
         var comNota = await MarcarAsync(Hoje(11).AddDays(3));
         // Texto que não se comprime (o PDF é compactado): cada trecho é diferente.
-        comNota.Observacoes = "Nota interna fictícia: " + string.Join(" ", Enumerable.Range(0, 45).Select(_ => Guid.NewGuid().ToString("N")));
+        comNota.Observacoes = "Nota interna fictícia: " + string.Join(" ", Enumerable.Range(0, 14).Select(_ => Guid.NewGuid().ToString("N")));
         await _db.SaveChangesAsync();
 
         var tamanhoSem = (await pdf.ComprovanteAsync(semNota.Id)).Length;
         var tamanhoCom = (await pdf.ComprovanteAsync(comNota.Id)).Length;
 
-        // ~1.500 caracteres impressos aumentariam o PDF em bem mais de 1 KB; sem a nota, os dois
-        // comprovantes só diferem no que muda de um horário para o outro (hora, nome).
-        Math.Abs(tamanhoCom - tamanhoSem).Should().BeLessThan(600);
+        // A coluna tem teto de 500 (o Postgres recusa mais). ~480 caracteres aleatórios impressos
+        // aumentariam o PDF em bem mais de 150 bytes; sem a nota, os dois comprovantes só diferem
+        // no que muda de um horário para o outro (a hora).
+        comNota.Observacoes.Length.Should().BeLessThanOrEqualTo(500);
+        Math.Abs(tamanhoCom - tamanhoSem).Should().BeLessThan(150);
     }
 
     // ───────────── Maquininha em lista, não em texto livre (R34-A2) ─────────────

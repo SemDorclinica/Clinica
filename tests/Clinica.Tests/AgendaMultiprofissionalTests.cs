@@ -458,7 +458,7 @@ public class AgendaMultiprofissionalTests : IDisposable
             ModalidadeAtendimento.AcupunturaSimples, null, profissionalId: _profPadrao);
 
         await _agenda.RegistrarChegadaAsync(ag.Id, "teste", Manha);
-        await _agenda.MarcarFaltaAsync(ag.Id);
+        await VirarFaltaComoDadoAntigoAsync(ag.Id);
 
         (await _agenda.ObterAsync(ag.Id))!.EsperaMinutos(Manha.AddDays(3)).Should().BeNull(
             "falta não CONCLUI a espera, DESFAZ a medida — contá-la até agora inventaria "
@@ -483,6 +483,18 @@ public class AgendaMultiprofissionalTests : IDisposable
         lido.EsperaMinutos(Manha.AddDays(1)).Should().BeNull();
     }
 
+    /// <summary>
+    /// Desde a homologação de 11/12/2026 (R1-B1) a agenda RECUSA falta de quem já chegou
+    /// (<c>RegraDaFalta</c>). O registro "chegou e virou falta" continua existindo no que foi
+    /// gravado antes, e é ele que estes testes de espera leem: grava-se o estado direto.
+    /// </summary>
+    private async Task VirarFaltaComoDadoAntigoAsync(int agendamentoId)
+    {
+        await _db.Agendamentos.Where(a => a.Id == agendamentoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, StatusAgendamento.Faltou));
+        _db.ChangeTracker.Clear();
+    }
+
     /// <summary>A espera já MEDIDA (chegada → chamada) fica, mesmo que a pessoa vire falta depois.</summary>
     [Fact]
     public async Task Espera_MedidaAteAChamada_SobreviveAFalta()
@@ -492,7 +504,7 @@ public class AgendaMultiprofissionalTests : IDisposable
 
         await _agenda.RegistrarChegadaAsync(ag.Id, "teste", Manha);
         await _agenda.ChamarAsync(ag.Id, "teste", Manha.AddMinutes(12));
-        await _agenda.MarcarFaltaAsync(ag.Id);
+        await VirarFaltaComoDadoAntigoAsync(ag.Id);
 
         (await _agenda.ObterAsync(ag.Id))!.EsperaMinutos(Manha.AddDays(3)).Should().Be(12,
             "a chamada aconteceu e foi carimbada — o fato medido não some com o desfecho");
