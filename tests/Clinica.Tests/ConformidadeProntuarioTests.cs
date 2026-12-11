@@ -330,6 +330,48 @@ public class ConformidadeProntuarioTests : IDisposable
     }
 
     [Fact]
+    public async Task Quem_abriu_inclui_as_leituras_do_posto_clinico_sem_virar_centenas_de_linhas()
+    {
+        // G10-A1/G16-A1 (homologação 11/12/2026): o mesmo paciente tinha ~380 leituras pelo
+        // posto (TabletFichaConsultada, TabletRascunhoConsultado…) e "Quem abriu" mostrava só os
+        // 12 ProntuarioAcessado dos apps. Dados fictícios.
+        var paciente = await CriarPacienteAsync();
+        var outro = await CriarPacienteAsync();
+        var inicio = new DateTime(2026, 12, 1, 8, 0, 0);
+        var acoes = new[] { "TabletFichaConsultada", "TabletRascunhoConsultado", "TabletInfusaoConsultada",
+                            "TabletContextoEnfermagemConsultado", "TabletAnexoConsultado", "TabletClinicoPdf" };
+        for (var i = 0; i < 380; i++)
+        {
+            // 10 dias, 38 leituras por dia a cada minuto: cada dia é UMA sessão de leitura.
+            var quando = inicio.AddDays(i / 38).AddMinutes(i % 38);
+            _db.Auditoria.Add(new EventoAuditoria
+            {
+                DataHora = quando, Operador = i % 2 == 0 ? "hml.medica" : "hml.enfermagem",
+                PacienteId = paciente, Acao = acoes[i % acoes.Length], Detalhe = "Acesso pelo posto clínico no tablet"
+            });
+        }
+        // O que NÃO é leitura do prontuário não entra: entrada no posto, gravação, outro paciente.
+        _db.Auditoria.Add(new EventoAuditoria { DataHora = inicio, Operador = "hml.medica", PacienteId = paciente, Acao = "TabletEntrada" });
+        _db.Auditoria.Add(new EventoAuditoria { DataHora = inicio, Operador = "hml.medica", PacienteId = paciente, Acao = "TabletRascunhoSalvo" });
+        _db.Auditoria.Add(new EventoAuditoria { DataHora = inicio, Operador = "hml.medica", PacienteId = outro, Acao = "TabletFichaConsultada" });
+        await _db.SaveChangesAsync();
+        await new AcessoProntuarioService(_repo, () => inicio.AddDays(20)).RegistrarAsync(paciente, "hml.gerente");
+
+        var trilha = await new AcessoProntuarioService(_repo).DoPacienteAsync(paciente, limite: 100);
+
+        trilha.Should().HaveCount(21, "10 dias × 2 pessoas no posto + 1 abertura no app");
+        trilha[0].Operador.Should().Be("hml.gerente");
+        trilha.Should().Contain(e => e.Operador == "hml.medica" && e.Acao.StartsWith("Tablet"));
+        trilha.Should().Contain(e => e.Operador == "hml.enfermagem");
+        trilha.Should().NotContain(e => e.Acao == "TabletEntrada" || e.Acao == "TabletRascunhoSalvo");
+
+        // E o atalho "Só quem ABRIU" da Auditoria traz as mesmas leituras cruas.
+        var auditoria = await _repo.ConsultarAuditoriaAsync(TrilhaDeAuditoriaNaTela.Filtro(
+            new FiltrosDaTrilha(paciente, true, null, null, null, null, null, 1000)));
+        auditoria.Should().HaveCount(381);
+    }
+
+    [Fact]
     public async Task Pessoas_diferentes_nao_compartilham_a_janela_de_silencio()
     {
         var paciente = await CriarPacienteAsync();

@@ -176,6 +176,10 @@
 
             @if (_linhas.Count > 0)
             {
+                @if (_notaDaTabela is not null)
+                {
+                    <div class="imp-mensagem"><Aviso Texto="@_notaDaTabela" Tom="info" /></div>
+                }
                 <div class="tabela-rolagem imp-tabela-rolagem">
                     <table class="lista imp-tabela">
                         <thead>
@@ -250,6 +254,7 @@
     private PreviaAnexosSmartClinic? _previaAnexos;
     private bool _temPrevia, _podeExecutar;
     private IReadOnlyList<LinhaPrevia> _linhas = [];
+    private string? _notaDaTabela;
     private IReadOnlyList<string> _resumoPacote = [];
     private string _resumoPrevia = string.Empty;
     private string? _avisosGerais;
@@ -314,10 +319,15 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar(contextoDoLog, ex);
-            Mostrar($"{fraseDoErro}: {ex.Message}", erro: true);
+            Mostrar(ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel(fraseDoErro, ex), erro: true);
             return;
         }
         if (arquivo is null || Descartada) return; // desistiu — silêncio é o certo aqui
+        if (modo == ModoDaImportacao.Csv && ImportacaoDePacientesNaTela.RecusaDoCsv(arquivo.Conteudo) is { } recusa)
+        {
+            Mostrar(recusa, erro: true);
+            return;
+        }
 
         _mensagem = null;
         Ocupar(textoLendo);
@@ -379,7 +389,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar(contextoDoLog, ex);
-            Mostrar($"{fraseDoErro}: {ex.Message}", erro: true);
+            Mostrar(ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel(fraseDoErro, ex), erro: true);
         }
         finally
         {
@@ -449,6 +459,7 @@
         _previaPacote = null;
         _previaAnexos = null;
         _linhas = [];
+        _notaDaTabela = null;
         _resumoPacote = [];
         _resumoPrevia = string.Empty;
         _avisosGerais = null;
@@ -502,13 +513,19 @@
             {
                 if (_pacote is not null)
                 {
-                    previaPacote = await escopo.ServiceProvider.GetRequiredService<ImportacaoSmartClinicService>()
-                        .PreverAsync(_pacote, convenios, DateOnly.FromDateTime(DateTime.Today));
+                    // Fora do circuito da tela (G6-B1): a prévia de milhares de linhas é conta de
+                    // CPU; feita aqui dentro, a gestão ficava calada e o navegador desistia.
+                    var servico = escopo.ServiceProvider.GetRequiredService<ImportacaoSmartClinicService>();
+                    var pacote = _pacote;
+                    previaPacote = await Task.Run(() => servico.PreverAsync(pacote, convenios, DateOnly.FromDateTime(DateTime.Today)));
                     previa = previaPacote.Pacientes;
                 }
                 else
-                    previa = await escopo.ServiceProvider.GetRequiredService<ImportacaoPacientesService>()
-                        .PreverAsync(_tabela!, mapa, convenios);
+                {
+                    var servico = escopo.ServiceProvider.GetRequiredService<ImportacaoPacientesService>();
+                    var tabela = _tabela!;
+                    previa = await Task.Run(() => servico.PreverAsync(tabela, mapa, convenios));
+                }
             }
             if (geracao != _geracao || Descartada) return;
 
@@ -516,7 +533,7 @@
             _previa = previa;
             _previaPacote = previaPacote;
             _resumoPacote = previaPacote is null ? [] : ImportacaoDePacientesNaTela.ResumoDoPacote(previaPacote);
-            _linhas = ImportacaoDePacientesNaTela.LinhasEmOrdem(previa);
+            (_linhas, _notaDaTabela) = ImportacaoDePacientesNaTela.LinhasParaMostrar(previa);
             _resumoPrevia = ImportacaoDePacientesNaTela.ResumoDaPrevia(previa);
             _avisosGerais = ImportacaoDePacientesNaTela.AvisosGerais(previa, previaPacote);
             _rotuloImportar = ImportacaoDePacientesNaTela.RotuloImportar(previa, previaPacote);

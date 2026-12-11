@@ -165,6 +165,23 @@ public sealed class PortalTabletTests : IDisposable
         Assert.Equal(3,await db.DocumentosClinicos.CountAsync());
     }
 
+    /// <summary>
+    /// Homologação 11/12/2026 (G11-A1): a recepção entrou, outra pessoa entrou no MESMO navegador
+    /// sem o cookie da primeira (aba anônima, cookie limpo, outra aba) — a sessão da primeira
+    /// continuava viva nas abas já abertas e gravava em nome dela.
+    /// </summary>
+    [Fact] public async Task Entrar_no_mesmo_aparelho_derruba_as_outras_sessoes_de_equipe_dele()
+    {
+        usuario=await new AcessoService(repo).CriarAsync("Recepção fictícia","recepteste","RecepTeste#2026",PerfilAcesso.Enfermagem);
+        var primeira=await svc.EntrarAsync(usuario,"balcao",null,default);
+        var deOutroAparelho=await svc.EntrarAsync(usuario,"consultorio",null,default);
+        var segunda=await svc.EntrarAsync(usuario,"balcao",null,default);
+        Assert.Equal("revogada",primeira.Sessao.Modo);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>svc.AutorizarAsync(primeira.Token,"balcao",false,default));
+        Assert.Equal("equipe",segunda.Sessao.Modo);
+        Assert.Equal("equipe",deOutroAparelho.Sessao.Modo);   // outro aparelho não é afetado
+    }
+
     [Fact] public async Task Nova_tentativa_encerra_so_termo_pendente_e_permite_assinar()
     {
         var antiga=await Preparar(true);var anteriores=await db.ColetasTablet.OrderBy(c=>c.DocumentoId).ToListAsync();

@@ -82,4 +82,12 @@ public sealed class EscolherArquivoNaGestaoTests
         Assert.Equal(TomNotificacao.Erro, aviso.Tom);
         Assert.Equal(HostDaTelaWeb.FraseDaEscolhaDemorada, aviso.Texto);
     }
+
+    [Theory]
+    // G8-D2 (homologação de 11/12): "Todos os arquivos|*.*" virava accept=".zip,.*" e o navegador
+    // oferecia qualquer arquivo — foi assim que um ZIP entrou pelo botão do CSV.
+    [InlineData("ZIP do Smart Clinic (*.zip)|*.zip|Todos os arquivos|*.*", ".zip")]
+    [InlineData("CSV (*.csv;*.txt)|*.csv;*.txt|Todos os arquivos|*.*", ".csv,.txt")]
+    public void O_filtro_todos_os_arquivos_nao_vira_accept(string filtro, string esperado)
+        => Assert.Equal(esperado, HostDaTelaWeb.Aceitar(filtro));
 }

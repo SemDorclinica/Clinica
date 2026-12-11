@@ -42,6 +42,10 @@ public sealed record ResultadoAutenticacao(
 /// </summary>
 public sealed class AcessoService
 {
+    /// <summary>A recusa do login com acento ou símbolo (G14-D1).</summary>
+    public const string LoginComCaractereProibido =
+        "O login aceita só letras sem acento, números, ponto, hífen e sublinhado (é o que se digita igual em qualquer teclado).";
+
     private readonly IClinicaRepositorio _repo;
 
     /// <summary>Erros seguidos antes de travar o login.</summary>
@@ -97,8 +101,12 @@ public sealed class AcessoService
             throw new ArgumentException("O login precisa de pelo menos 3 caracteres.", nameof(login));
         if (normalizado.Any(char.IsWhiteSpace))
             throw new ArgumentException("O login não pode ter espaços.", nameof(login));
+        // Só no login NOVO (dez/2026, G14-D1): "noité" salvava e ninguém digita igual no celular ou noutro
+        // teclado. Os logins que já existem não mudam — a entrada continua aceitando todos.
+        if (normalizado.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-' or '_' or '@')))
+            throw new ArgumentException(LoginComCaractereProibido, nameof(login));
 
-        if (HashSenha.Criticar(senha) is { } critica)
+        if (HashSenha.Criticar(senha, normalizado) is { } critica)
             throw new ArgumentException(critica, nameof(senha));
 
         if (await _repo.ObterUsuarioPorLoginAsync(normalizado, ct) is not null)
@@ -138,13 +146,22 @@ public sealed class AcessoService
         Permissao negadas,
         bool ativo,
         string? operador = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? carimboAoAbrir = null)
     {
         if (string.IsNullOrWhiteSpace(nome))
             throw new ArgumentException("Informe o nome do usuário.", nameof(nome));
 
         var usuario = await _repo.ObterUsuarioAsync(usuarioId, ct)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
+
+        // Dez/2026 (G1-A1/G2-A1): o formulário grava o usuário INTEIRO. Uma aba aberta antes
+        // de outra salvar devolvia em silêncio a permissão que a outra tirou. Quem abriu
+        // manda o carimbo do que viu; se o usuário mudou desde então, a gravação é recusada.
+        if (carimboAoAbrir is not null && !string.Equals(carimboAoAbrir, Carimbo(usuario), StringComparison.Ordinal))
+            throw new InvalidOperationException(MudouEmOutraAba);
+
+        var antes = (usuario.Nome, usuario.Perfil, usuario.Efetivas, usuario.Ativo);
 
         // Desativar (ou tirar a permissão de) o ÚLTIMO gerente deixa a clínica sem
         // ninguém capaz de criar usuário — e o conserto seria no banco, na mão.
@@ -167,22 +184,60 @@ public sealed class AcessoService
         usuario.Ativo = ativo;
 
         await AuditarAsync("UsuarioAlterado",
-            $"{usuario.Login} — perfil {PerfisAcesso.Rotular(perfil)}, {(ativo ? "ativo" : "inativo")}",
+            $"{usuario.Login} — perfil {PerfisAcesso.Rotular(perfil)}, {(ativo ? "ativo" : "inativo")}"
+            + Mudancas(antes, usuario),
             operador, ct);
         await _repo.SalvarAsync(ct);
         return usuario;
     }
+
+    public const string MudouEmOutraAba =
+        "Este usuário foi alterado em outra aba ou por outra pessoa depois que você abriu esta tela. "
+        + "Nada foi gravado. Feche, abra de novo para ver como ele está agora e refaça a sua mudança.";
+
+    /// <summary>
+    /// O que o formulário viu ao abrir: nome, perfil, vínculo, permissões e situação. Igual ao
+    /// do banco = ninguém mexeu no meio do caminho.
+    /// </summary>
+    public static string Carimbo(UsuarioSistema u)
+        => string.Join("|", u.Nome, (int)u.Perfil, u.ProfissionalId?.ToString() ?? "-",
+            (long)u.PermissoesExtras, (long)u.PermissoesNegadas, u.Ativo ? 1 : 0);
+
+    /// <summary>
+    /// Dez/2026 (G5-A2): a linha de UsuarioAlterado dizia só o perfil, e dar "Ver prontuário" a
+    /// uma recepcionista ficava igual a trocar o nome. Agora diz o que entrou e o que saiu.
+    /// </summary>
+    internal static string Mudancas((string Nome, PerfilAcesso Perfil, Permissao Efetivas, bool Ativo) antes, UsuarioSistema depois)
+    {
+        var partes = new List<string>();
+        if (!string.Equals(antes.Nome, depois.Nome, StringComparison.Ordinal))
+            partes.Add($"nome \"{antes.Nome}\" → \"{depois.Nome}\"");
+        if (antes.Perfil != depois.Perfil)
+            partes.Add($"perfil {PerfisAcesso.Rotular(antes.Perfil)} → {PerfisAcesso.Rotular(depois.Perfil)}");
+        if (antes.Ativo != depois.Ativo)
+            partes.Add(depois.Ativo ? "reativado" : "desativado");
+        var ganhou = Bits(depois.Efetivas & ~antes.Efetivas);
+        var perdeu = Bits(antes.Efetivas & ~depois.Efetivas);
+        if (ganhou.Count > 0) partes.Add("permissões + " + string.Join(", ", ganhou));
+        if (perdeu.Count > 0) partes.Add("permissões − " + string.Join(", ", perdeu));
+        return partes.Count == 0 ? " · nada mudou" : " · " + string.Join("; ", partes);
+    }
+
+    private static List<string> Bits(Permissao p)
+        => Enum.GetValues<Permissao>()
+            .Where(b => b != Permissao.Nenhuma && System.Numerics.BitOperations.PopCount((ulong)(long)b) == 1 && (p & b) == b)
+            .Select(b => PerfisAcesso.Rotular(b))
+            .ToList();
 
     /// <summary>Define (ou redefine) a senha. Zera o travamento e as tentativas.</summary>
     public async Task DefinirSenhaAsync(
         int usuarioId, string senha, bool deveTrocar = false,
         string? operador = null, CancellationToken ct = default)
     {
-        if (HashSenha.Criticar(senha) is { } critica)
-            throw new ArgumentException(critica, nameof(senha));
-
         var usuario = await _repo.ObterUsuarioAsync(usuarioId, ct)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
+        if (HashSenha.Criticar(senha, usuario.Login) is { } critica)
+            throw new ArgumentException(critica, nameof(senha));
 
         var (hash, sal) = HashSenha.Gerar(senha);
         usuario.SenhaHash = hash;
@@ -274,7 +329,7 @@ public sealed class AcessoService
         if (!HashSenha.Confere(senhaAtual, usuario.SenhaHash, usuario.SenhaSalt))
             throw new InvalidOperationException("A senha atual está incorreta.");
 
-        if (HashSenha.Criticar(senhaNova) is { } critica)
+        if (HashSenha.Criticar(senhaNova, usuario.Login) is { } critica)
             throw new ArgumentException(critica, nameof(senhaNova));
 
         var (hash, sal) = HashSenha.Gerar(senhaNova);

@@ -73,7 +73,14 @@ public static class HashSenha
     /// Critica a senha escolhida. Devolve null quando serve, ou a explicação para a
     /// tela — o mesmo texto no cadastro e na troca de senha.
     /// </summary>
-    public static string? Criticar(string? senha)
+    /// <remarks>
+    /// Homologação 11/12/2026 (G13-A1): a tela aceitava "123456" e a senha igual ao login. Agora
+    /// recusa as senhas que estão no topo de toda lista de vazamento, a sequência e a repetição
+    /// de um caractere só, e a senha que é o próprio login (com ou sem maiúsculas, acentos e
+    /// pontuação). O tamanho mínimo continua 6: a regra é contra a senha ADIVINHÁVEL, não contra
+    /// a curta — quem atende digita a senha várias vezes ao dia.
+    /// </remarks>
+    public static string? Criticar(string? senha, string? login = null)
     {
         if (string.IsNullOrWhiteSpace(senha))
             return "Informe a senha.";
@@ -81,7 +88,44 @@ public static class HashSenha
             return $"A senha precisa de pelo menos {TamanhoMinimoSenha} caracteres.";
         if (senha.Trim().Length != senha.Length)
             return "A senha não pode começar nem terminar com espaço.";
+        var simples = Simplificar(senha);
+        if (!string.IsNullOrWhiteSpace(login) && Simplificar(login) is { Length: > 0 } l
+            && (simples == l || simples == new string(l.Reverse().ToArray())))
+            return "A senha não pode ser igual ao login. Escolha outra.";
+        if (SenhasComuns.Contains(simples) || simples.Distinct().Count() == 1 || EhSequencia(simples))
+            return "Essa senha é fácil de adivinhar (está entre as mais usadas). Escolha outra.";
         return null;
+    }
+
+    /// <summary>As mais vazadas, já simplificadas (minúsculas, sem acento nem pontuação).</summary>
+    private static readonly HashSet<string> SenhasComuns = new(StringComparer.Ordinal)
+    {
+        "123123", "123321", "102030", "112233", "121212", "123abc", "abc123", "abcabc", "qwerty",
+        "qwerty123", "asdfgh", "password", "password1", "senha", "senha1", "senha12", "senha123",
+        "senha1234", "mudar123", "mudarsenha", "trocar123", "admin", "admin123", "administrador",
+        "clinica", "clinica1", "clinica123", "semdor", "semdor1", "semdor123", "iloveyou",
+        "brasil", "brasil123", "deusefiel", "teste", "teste1", "teste123", "acesso", "acesso123",
+        "recepcao", "recepcao123", "gerente", "gerente123", "medico", "medico123", "amor123",
+    };
+
+    /// <summary>Minúsculas, sem acento e só letras e dígitos: "Clínica@123" e "clinica123" são a mesma senha.</summary>
+    private static string Simplificar(string texto)
+    {
+        var sb = new System.Text.StringBuilder(texto.Length);
+        foreach (var c in texto.Normalize(System.Text.NormalizationForm.FormD))
+            if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+        return sb.ToString();
+    }
+
+    /// <summary>"123456", "654321", "abcdef", "987654": cada caractere é o anterior ±1.</summary>
+    private static bool EhSequencia(string s)
+    {
+        if (s.Length < 4) return false;
+        var passo = s[1] - s[0];
+        if (passo is not (1 or -1)) return false;
+        for (var i = 2; i < s.Length; i++)
+            if (s[i] - s[i - 1] != passo) return false;
+        return true;
     }
 
     private static byte[] Derivar(string senha, byte[] sal, int iteracoes = Iteracoes)

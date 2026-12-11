@@ -36,6 +36,16 @@ namespace Clinica.Tests;
 public class TraducaoNoNpgsqlTests
 {
     [Fact]
+    public void Quem_abriu_o_prontuario_traduz_com_as_leituras_do_posto()
+    {
+        // Dez/2026 (G10-A1): a lista de leituras vai ao banco como expressão.
+        using var db = Postgres();
+        var sql = db.Auditoria.Where(Clinica.Application.Servicos.AcessoProntuarioService.EhLeituraDoProntuario)
+            .ToQueryString();
+        sql.Should().Contain("ProntuarioAcessado").And.Contain("Tablet").And.Contain("Consultad");
+    }
+
+    [Fact]
     public void O_casal_traduz_fora_do_sem_receita_do_ultimo_recebimento_e_a_busca_do_par()
     {
         using var db = Postgres();

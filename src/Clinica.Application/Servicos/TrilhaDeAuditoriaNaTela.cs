@@ -72,7 +72,9 @@ public static class TrilhaDeAuditoriaNaTela
     public static FiltroAuditoria Filtro(FiltrosDaTrilha f) => new()
     {
         PacienteId = f.PacienteId,
-        Acao = f.SomenteAcessos ? AcessoProntuarioService.PrefixoAcao : f.Acao,
+        // Dez/2026 (G10-A1): "quem abriu" inclui as leituras do Posto Clínico.
+        Acao = f.SomenteAcessos ? null : f.Acao,
+        SomenteLeiturasDoProntuario = f.SomenteAcessos,
         Operador = f.Operador,
         Termo = f.Termo,
         Inicio = f.Inicio,
