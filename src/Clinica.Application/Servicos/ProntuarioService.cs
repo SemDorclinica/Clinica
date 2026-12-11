@@ -75,7 +75,7 @@ public sealed class ProntuarioService
     /// </param>
     public async Task<Evolucao> SalvarAsync(
         Evolucao dados, string? operador = null, string? motivoDaCorrecao = null,
-        CancellationToken ct = default, MapaCorporal? mapa = null)
+        CancellationToken ct = default, MapaCorporal? mapa = null, DateTime? alteradaEmLida = null)
     {
         if (await _repo.ObterPacienteAsync(dados.PacienteId, ct) is null)
             throw new InvalidOperationException("Paciente não encontrado.");
@@ -115,6 +115,19 @@ public sealed class ProntuarioService
                 throw new InvalidOperationException(
                     "Esta sessão foi cancelada e não se edita. Registre uma sessão nova — "
                     + "editar a cancelada faria o prontuário desdizer o cancelamento.");
+
+            // SESSÃO CONCLUÍDA SÓ SE CORRIGE PELO AUTOR (homologação 11/12/2026, R1-B1/R6-B2):
+            // a gestão reescrevia a evolução e a EVA da médica, e o posto e o PDF mostravam o
+            // texto novo sob o nome dela. A correção do próprio autor continua, com versão.
+            await ExigirAutorSeConcluidaAsync(destino, dados.ProfissionalId, operador, ct);
+
+            // DUAS ABAS (R7-A1): quem abriu a folha antes da última gravação não sobrescreve
+            // por cima sem saber. Só confere quem diz o que leu (a gestão); o posto tem a chave
+            // de idempotência dele.
+            if (alteradaEmLida is { } lida && Marca(lida) != Marca(UltimaAlteracao(destino)))
+                throw new InvalidOperationException(
+                    "Esta sessão foi alterada em outra tela depois que você a abriu. "
+                    + "Copie o que escreveu, atualize a página e confira antes de salvar.");
 
             // A METADE QUE FALTAVA (parcela 52): antes de sobrescrever, guarda o que o
             // registro dizia. Sem isto a auditoria gravava "EvolucaoAlterada" e o texto
@@ -209,6 +222,48 @@ public sealed class ProntuarioService
 
         await _repo.SalvarAsync(ct);
         return destino;
+    }
+
+    /// <summary>O instante da última gravação da sessão: o que a tela guarda ao abrir e devolve ao salvar (R7-A1).</summary>
+    public static DateTime UltimaAlteracao(Evolucao e) => e.AtualizadoEm ?? e.CriadoEm;
+
+    // Milissegundos: o Postgres guarda microssegundos e o .NET ticks; a tela compara o que LEU.
+    private static long Marca(DateTime d) => d.Ticks / TimeSpan.TicksPerMillisecond;
+
+    /// <summary>A frase da recusa de R1-B1 (pública para a tela e os testes falarem a mesma coisa).</summary>
+    public const string FraseSoOAutorCorrige =
+        "Esta sessão já foi concluída e só quem a escreveu pode corrigi-la. "
+        + "Peça a correção ao profissional autor; ela fica registrada com o nome dele e a data.";
+
+    /// <summary>
+    /// Quem escreveu a sessão. Com profissional gravado, é ele (o login muda, a pessoa não);
+    /// sem profissional (registro antigo ou avulso), é o login que a criou. Registro sem
+    /// autoria nenhuma só aceita correção de quem tem vínculo com um profissional.
+    /// </summary>
+    public static bool EhAutor(Evolucao e, int? profissionalId, string? operador)
+    {
+        if (e.ProfissionalId is { } autor) return profissionalId == autor;
+        if (!string.IsNullOrWhiteSpace(e.CriadoPor))
+            return string.Equals(e.CriadoPor.Trim(), operador?.Trim(), StringComparison.OrdinalIgnoreCase);
+        return profissionalId is not null;
+    }
+
+    /// <summary>
+    /// A sessão está concluída: o horário encerrou o atendimento (fim gravado) ou já
+    /// confirmou a presença; sem horário, é registro de dia anterior.
+    /// </summary>
+    public async Task<bool> SessaoConcluidaAsync(Evolucao e, CancellationToken ct = default)
+    {
+        if (e.AgendamentoId is { } id && await _repo.ObterAgendamentoAsync(id, ct) is { } ag)
+            return ag.FimAtendimentoEm is not null || ag.Status != StatusAgendamento.Agendado;
+        return e.Data < DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    private async Task ExigirAutorSeConcluidaAsync(Evolucao atual, int? profissionalId, string? operador, CancellationToken ct)
+    {
+        if (EhAutor(atual, profissionalId, operador)) return;
+        if (await SessaoConcluidaAsync(atual, ct))
+            throw new InvalidOperationException(FraseSoOAutorCorrige);
     }
 
     /// <summary>

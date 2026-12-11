@@ -69,6 +69,19 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(()=>svc.SalvarAsync(sessao,outro.Id,pedido,default));
         Assert.Empty(await db.Evolucoes.ToListAsync());
     }
+    [Fact] public async Task Horario_cancelado_durante_a_evolucao_diz_que_foi_cancelado_e_nao_grava()
+    {   // R8-A1 (homologação 11/12/2026): a médica lia "Registro indisponível para este acesso".
+        await Preparar();
+        var pedido=await Pedido();
+        horario.Status=StatusAgendamento.Cancelado;outro.Status=StatusAgendamento.Cancelado;await db.SaveChangesAsync();
+        var erro=await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.SalvarAsync(sessao,horario.Id,pedido,default));
+        Assert.Equal(AtendimentoTabletService.FraseHorarioCancelado,erro.Message);
+        await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(()=>svc.SalvarAsync(sessao,outro.Id,pedido,default));
+        horario.Status=StatusAgendamento.Faltou;await db.SaveChangesAsync();
+        erro=await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.SalvarAsync(sessao,horario.Id,pedido,default));
+        Assert.Equal(AtendimentoTabletService.FraseHorarioComFalta,erro.Message);
+        Assert.Empty(await db.Evolucoes.ToListAsync());
+    }
     [Theory][InlineData("paciente")][InlineData("revogada")]
     public async Task Modo_paciente_ou_revogado_nao_abre_clinico(string modo)
     {await Preparar();sessao.Modo=modo;await db.SaveChangesAsync();await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>svc.AbrirAsync(sessao,horario.Id,default));}
@@ -206,6 +219,16 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.AbrirAsync(sessao,horario.Id,default));
     }
 
+    /// <summary>R1-D7 (homologação 11/12/2026): o atestado vazio pedia "o conteúdo da prescrição".</summary>
+    [Theory]
+    [InlineData("atestado", "Escreva o conteúdo do atestado.")]
+    [InlineData("comparecimento", "Escreva o conteúdo da declaração de comparecimento.")]
+    [InlineData("relatorio", "Escreva o conteúdo do relatório clínico.")]
+    [InlineData("receita", "Escreva o conteúdo da prescrição.")]
+    public void Documento_vazio_pede_o_conteudo_do_tipo_escolhido(string tipo, string frase)
+        => Assert.Equal(frase, AtendimentoTabletService.FraseSemConteudo(tipo));
+
     private sealed class Relogio : TimeProvider
-    {private DateTimeOffset agora=new(2026,9,16,14,0,0,TimeSpan.Zero);public override DateTimeOffset GetUtcNow()=>agora;public void Avancar(TimeSpan t)=>agora+=t;}
+    {private DateTimeOffset agora=new(2026,9,16,14,0,0,TimeSpan.Zero);public override DateTimeOffset GetUtcNow()=>agora;public void Avancar(TimeSpan t)=>agora+=t;
+}
 }

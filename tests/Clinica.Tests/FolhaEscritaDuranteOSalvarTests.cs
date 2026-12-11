@@ -30,7 +30,7 @@ public sealed class FolhaEscritaDuranteOSalvarTests : IClassFixture<BancoDasTela
     public FolhaEscritaDuranteOSalvarTests(BancoDasTelas banco)
     {
         _banco = banco;
-        new SessaoUsuario().Entrar(banco.Gerente);
+        new SessaoUsuario().Entrar(banco.GerenteVinculadoAProfissional()); // R1-A17: evolução é de profissional
         var s = new ServiceCollection();
         s.AddClinica("Host=teste;Database=teste");
         foreach (var d in s.Where(d =>

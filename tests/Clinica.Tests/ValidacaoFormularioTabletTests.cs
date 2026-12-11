@@ -20,6 +20,24 @@ public class ValidacaoFormularioTabletTests
         return erro.Message;
     }
 
+    [Theory] // R1-A4/R1-A8(f), homologação 11/12/2026: o posto emitiu atestado de 400 dias
+    [InlineData(400)]
+    [InlineData(366)]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void Atestado_fora_de_1_a_365_dias_diz_o_limite(int dias)
+    {
+        Assert.Equal("Os dias de afastamento vão de 1 a 365.", Publica(() => ValidacaoFormularioTablet.Atestado(dias)));
+    }
+
+    [Fact]
+    public void Atestado_dentro_do_limite_passa_e_sem_dias_pede_os_dias()
+    {
+        ValidacaoFormularioTablet.Atestado(1);
+        ValidacaoFormularioTablet.Atestado(365);
+        Assert.Contains("dias de afastamento", Publica(() => ValidacaoFormularioTablet.Atestado(null)));
+    }
+
     [Fact]
     public void Problema_sem_descricao_ou_com_inicio_futuro_diz_o_campo()
     {
@@ -80,6 +98,45 @@ public class VolumeTotalInfusaoTests
     [InlineData("-5", false)]
     [InlineData("- 5 mL", false)]
     [InlineData("abc", false)]
+    // Homologação 11/12/2026: R2-A1/R2-A2 (volume 0) e R1-A5 (99999 = 100 litros).
+    [InlineData("0", false)]
+    [InlineData("0 mL", false)]
+    [InlineData("99999", false)]
+    [InlineData("1 L", true)]
+    [InlineData("1,5 litro", true)]
+    [InlineData("10 L", false)]
     public void Volume_total_precisa_de_numero_positivo(string? volume, bool valido)
         => Assert.Equal(valido, Clinica.Application.Servicos.PrescricaoInternaService.VolumeTotalValido(volume));
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("1 ampola", true)]
+    [InlineData("500 mg", true)]
+    [InlineData("conforme bula", true)]
+    [InlineData("-3 ampolas", false)]
+    [InlineData("0 mg", false)]
+    public void Dose_nao_e_negativa_nem_zero(string? dose, bool valida)
+        => Assert.Equal(valida, Clinica.Application.Servicos.PrescricaoInternaService.DoseValida(dose));
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("q.s.p.", true)]
+    [InlineData("250 mL", true)]
+    [InlineData("0", false)]
+    [InlineData("99999 mL", false)]
+    [InlineData("-10 mL", false)]
+    public void Volume_do_item_sem_numero_passa_e_com_numero_tem_limite(string? volume, bool valido)
+        => Assert.Equal(valido, Clinica.Application.Servicos.PrescricaoInternaService.VolumeDoItemValido(volume));
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("bolus", true)]
+    [InlineData("30 min", true)]
+    [InlineData("2 h", true)]
+    [InlineData("24 horas", true)]
+    [InlineData("999 horas", false)]
+    [InlineData("2000 min", false)]
+    [InlineData("-1 h", false)]
+    public void Tempo_de_infusao_ate_24_horas(string? tempo, bool valido)
+        => Assert.Equal(valido, Clinica.Application.Servicos.PrescricaoInternaService.TempoDeInfusaoValido(tempo));
 }

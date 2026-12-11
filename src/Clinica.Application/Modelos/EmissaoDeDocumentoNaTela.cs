@@ -542,7 +542,7 @@ public sealed class RascunhoDeDocumento
     {
         if (_profissional is { } atual && !AssinanteDoDocumento.PodeAssinar(_tipo, atual))
         {
-            AvisoAssinante = AssinanteDoDocumento.AvisoNaoPrescritor;
+            AvisoAssinante = AssinanteDoDocumento.AvisoNaoHabilitado(_tipo);
             Profissional = null;
         }
         else if (_profissional is null && _ativos is not null)

@@ -175,11 +175,26 @@ public sealed partial class PrescricaoInternaService
             if (diluenteGlobal?.Length > 120 || volumeTotal?.Length > 60)
                 throw new InvalidOperationException("Confira o diluente e o volume total da infusão.");
             if (unica && !VolumeTotalValido(volumeTotal))
-                throw Tablet.ErroFormularioTablet.Criar("O volume total precisa de um número positivo, por exemplo 250 mL.");
+                throw Tablet.ErroFormularioTablet.Criar("O volume total precisa ser maior que zero e até 5.000 mL, por exemplo 250 mL.");
             prescricao.DiluicaoUnica = unica;
             prescricao.DiluenteGlobal = unica ? Limpar(diluenteGlobal) : null;
             prescricao.VolumeTotal = unica ? Limpar(volumeTotal) : null;
         }
+        // R2-A1/R2-A2/R1-A5 (homologação 11/12/2026): volume 0, 99999 mL, dose negativa e
+        // "999 horas" saíam impressos. A conferência vale para TODA porta (posto e gestão).
+        var numeroDoItem = 0;
+        foreach (var entrada in itens)
+        {
+            if (string.IsNullOrWhiteSpace(entrada.Descricao)) continue;
+            numeroDoItem++;
+            if (!VolumeDoItemValido(entrada.Volume))
+                throw Tablet.ErroFormularioTablet.Criar($"Item {numeroDoItem}: {FraseVolume}");
+            if (!DoseValida(entrada.Dose))
+                throw Tablet.ErroFormularioTablet.Criar($"Item {numeroDoItem}: a dose não pode ser negativa nem zero.");
+            if (!TempoDeInfusaoValido(entrada.TempoInfusao))
+                throw Tablet.ErroFormularioTablet.Criar($"Item {numeroDoItem}: {FraseTempo}");
+        }
+
         prescricao.Indicacao = Limpar(indicacao);
         prescricao.IndicacaoFormatada = TextoFormatado.Normalizar(prescricao.Indicacao, indicacaoFormatada ?? prescricao.IndicacaoFormatada);
         prescricao.Observacoes = Limpar(observacoes);
@@ -473,9 +488,65 @@ public sealed partial class PrescricaoInternaService
     /// Vazio continua aceito (o rascunho pode nascer sem ele). O tempo de infusão segue livre:
     /// "bolus" e "correr livre" são prescrições válidas sem número.
     /// </summary>
+    /// <remarks>
+    /// Dez/2026 (homologação 11/12, R1-A5/R2-A1/R2-A2): "0" e "99999" passavam. O número lido
+    /// (em mL; "1 L" e "1 litro" valem 1000 mL) tem de ser maior que zero e no máximo
+    /// <see cref="VolumeMaximoMl"/>.
+    /// </remarks>
     public static bool VolumeTotalValido(string? volume)
+    {
+        if (string.IsNullOrWhiteSpace(volume)) return true;
+        if (Negativo(volume) || PrimeiroNumero(volume) is not { } n) return false;
+        var emLitros = System.Text.RegularExpressions.Regex.IsMatch(volume, @"\d\s*(l\b|litro)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var ml = emLitros ? n * 1000 : n;
+        return ml > 0 && ml <= VolumeMaximoMl;
+    }
+
+    /// <summary>
+    /// Volume do ITEM: texto livre que já vinha sem número ("q.s.p.", "conforme bula") continua
+    /// aceito, como a dose; com número, vale o mesmo limite do volume total.
+    /// </summary>
+    public static bool VolumeDoItemValido(string? volume)
         => string.IsNullOrWhiteSpace(volume)
-           || (volume.Any(char.IsDigit) && !System.Text.RegularExpressions.Regex.IsMatch(volume, @"-\s*\d"));
+           || (!Negativo(volume) && (PrimeiroNumero(volume) is null || VolumeTotalValido(volume)));
+
+    /// <summary>Teto de uma infusão de consultório, em mL. Acima disso é erro de digitação.</summary>
+    public const decimal VolumeMaximoMl = 5000;
+
+    /// <summary>Teto do tempo de UMA infusão, em horas.</summary>
+    public const int TempoMaximoHoras = 24;
+
+    public const string FraseVolume = "o volume precisa ser maior que zero e até 5.000 mL, por exemplo 250 mL.";
+    public const string FraseTempo = "o tempo de infusão vai até 24 horas (por exemplo 30 min, 2 h ou \"bolus\").";
+
+    /// <summary>Dose em texto livre ("1 ampola", "500 mg"): sem número continua aceita; com número, não negativa nem zero.</summary>
+    public static bool DoseValida(string? dose)
+        => string.IsNullOrWhiteSpace(dose)
+           || (!Negativo(dose) && (PrimeiroNumero(dose) is not { } n || n > 0));
+
+    /// <summary>
+    /// "30 min", "2 h", "bolus", "correr livre" valem. Número em HORAS acima de
+    /// <see cref="TempoMaximoHoras"/> (ou minutos acima de 24 h) e número negativo não.
+    /// </summary>
+    public static bool TempoDeInfusaoValido(string? tempo)
+    {
+        if (string.IsNullOrWhiteSpace(tempo)) return true;
+        if (Negativo(tempo)) return false;
+        if (PrimeiroNumero(tempo) is not { } n) return true;
+        var emMinutos = System.Text.RegularExpressions.Regex.IsMatch(tempo, @"min", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var horas = emMinutos ? n / 60 : n;
+        return n > 0 && horas <= TempoMaximoHoras;
+    }
+
+    private static bool Negativo(string texto)
+        => System.Text.RegularExpressions.Regex.IsMatch(texto, @"-\s*\d");
+
+    private static decimal? PrimeiroNumero(string texto)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(texto, @"\d+(?:[.,]\d+)?");
+        return m.Success && decimal.TryParse(m.Value.Replace(',', '.'), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
     private static string? Limpar(string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 

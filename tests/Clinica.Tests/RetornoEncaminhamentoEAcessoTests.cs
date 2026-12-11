@@ -116,15 +116,16 @@ public class RetornoEncaminhamentoEAcessoTests : IDisposable
             PacienteId = pacienteId, Data = Dia, Conduta = "primeira",
             RetornoSugeridoEm = Retorno, RetornoSugeridoNota = "reavaliar a EVA",
             Encaminhamento = "ortopedia"
-        });
+        }, "dra.teste");
 
         // Como a produção faz: uma entidade NOVA com o mesmo Id, nunca a rastreada.
+        // Quem corrige a sessão concluída é quem a escreveu (R1-B1, homologação 11/12/2026).
         await _prontuario.SalvarAsync(new Evolucao
         {
             Id = e.Id, PacienteId = pacienteId, Data = Dia, Conduta = "segunda",
             RetornoSugeridoEm = Retorno.AddDays(7), RetornoSugeridoNota = "trazer a ressonância",
             Encaminhamento = null
-        }, motivoDaCorrecao: "a data estava errada");
+        }, "dra.teste", motivoDaCorrecao: "a data estava errada");
 
         var versao = (await _repo.VersoesDaEvolucaoAsync(e.Id)).Should().ContainSingle().Subject;
 

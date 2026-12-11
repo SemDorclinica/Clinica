@@ -94,7 +94,9 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
     public async Task Gerente_conclui_sessao_de_outro_com_texto_nao_salvo_grava_antes_de_concluir()
     {
         var (paciente, agendamento, _) = Semear();
-        var gerente = Usuario(PerfilAcesso.Gerente, profissionalId: null);
+        // A direção que ESCREVE é profissional de saúde (outro médico): o acesso sem profissional
+        // vinculado não escreve evolução (R1-A17, homologação 11/12/2026) — ver o teste abaixo.
+        var gerente = Usuario(PerfilAcesso.Gerente, profissionalId: OutroProfissional());
         new SessaoUsuario().Entrar(gerente);
         using var ctx = Contexto();
         var tela = Abrir(ctx, paciente, agendamento);
@@ -114,6 +116,38 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
         var evolucao = db.Evolucoes.AsNoTracking().Single(e => e.PacienteId == paciente.Id);
         Assert.Equal("Complemento escrito pela direção.", evolucao.TextoEvolucao);
         Assert.Equal(gerente.Login, evolucao.CriadoPor);
+    }
+
+    /// <summary>R1-A17 (homologação 11/12/2026): a gestão sem profissional vinculado gravava
+    /// sessão com autor "—". A folha abre só para leitura, com o porquê, e a conclusão segue.</summary>
+    [Fact(Timeout = 120_000)]
+    public async Task Gerente_sem_profissional_le_a_folha_sem_escrever_e_ainda_conclui()
+    {
+        var (paciente, agendamento, _) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId: null));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+
+        tela.WaitForAssertion(() => Assert.True(Botao(tela, "Concluir sessão") is { } b && !b.HasAttribute("disabled")), Prazo);
+        Botao(tela, "Concluir sessão")!.Click();
+        tela.WaitForAssertion(() => Assert.NotNull(dialogos.Atual), Prazo);
+        Assert.Equal(FinalizacaoDaSessao.PerguntaGerenteTitulo, dialogos.Atual!.Titulo);
+        await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, false));
+
+        // A folha diz por que não se escreve aqui (o Aviso da seção do atendimento).
+        tela.WaitForAssertion(() => Assert.Contains("Este acesso não está vinculado a um profissional", tela.Markup), Prazo);
+        Assert.StartsWith("Só profissional de saúde escreve evolução.",
+            Clinica.Ui.Blazor.Componentes.SecoesDoPaciente.FolhaDoAtendimento.FraseSemProfissional);
+    }
+
+    private int OutroProfissional()
+    {
+        using var db = Db();
+        var p = new Profissional { Nome = $"Dra. Direção {Guid.NewGuid():N}"[..24], NomeCurto = "Direção" };
+        db.Add(p);
+        db.SaveChanges();
+        return p.Id;
     }
 
     // ==================== Apoio ====================

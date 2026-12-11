@@ -48,7 +48,7 @@ public class ProntuarioServiceTests : IDisposable
     }
 
     private Task<Evolucao> RegistrarAsync(
-        int pacienteId, DateOnly data, int? antes, int? depois, string? queixa = "dor lombar")
+        int pacienteId, DateOnly data, int? antes, int? depois, string? queixa = "dor lombar", string operador = "secretaria")
         => _prontuario.SalvarAsync(new Evolucao
         {
             PacienteId = pacienteId,
@@ -56,7 +56,7 @@ public class ProntuarioServiceTests : IDisposable
             EvaAntes = antes,
             EvaDepois = depois,
             QueixaPrincipal = queixa
-        }, "secretaria");
+        }, operador);
 
     // ===== Registro =====
 
@@ -212,7 +212,8 @@ public class ProntuarioServiceTests : IDisposable
     public async Task Corrigir_a_sessao_GUARDA_o_que_estava_escrito_antes()
     {
         var pacienteId = await CriarPacienteAsync();
-        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
+        // Quem corrige a sessão concluída é quem a escreveu (R1-B1, homologação 11/12/2026).
+        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3, operador: "dra.ana");
 
         await _prontuario.SalvarAsync(new Evolucao
         {
@@ -241,7 +242,7 @@ public class ProntuarioServiceTests : IDisposable
     public async Task Correcoes_sucessivas_empilham_versoes_em_ordem()
     {
         var pacienteId = await CriarPacienteAsync();
-        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
+        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3, operador: "dra.ana");
 
         foreach (var texto in new[] { "segunda", "terceira" })
             await _prontuario.SalvarAsync(new Evolucao

@@ -65,6 +65,9 @@ public sealed class RascunhoDaSessao
     /// <summary>Evolução em edição. 0 = sessão nova.</summary>
     public int EvolucaoId { get; set; }
 
+    /// <summary>A última gravação da sessão quando a folha a abriu (R7-A1: duas abas não se apagam em silêncio).</summary>
+    public DateTime? AlteradaEmLida { get; set; }
+
     public DateOnly Data { get; set; } = DateOnly.FromDateTime(DateTime.Today);
     public int? EvaAntes { get; set; }
     public int? EvaDepois { get; set; }
@@ -179,6 +182,7 @@ public sealed class RascunhoDaSessao
     public void Preencher(Evolucao e)
     {
         EvolucaoId = e.Id;
+        AlteradaEmLida = ProntuarioService.UltimaAlteracao(e);
         Data = e.Data;
         EvaAntes = e.EvaAntes;
         EvaDepois = e.EvaDepois;
@@ -209,6 +213,7 @@ public sealed class RascunhoDaSessao
     public void Limpar(DateOnly? dataDoHorario, DateOnly hoje)
     {
         EvolucaoId = 0;
+        AlteradaEmLida = null;
         Data = dataDoHorario ?? hoje;
         EvaAntes = null;
         EvaDepois = null;

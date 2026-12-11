@@ -68,6 +68,7 @@ public sealed partial class PostoTabletService
             }
             if(tipo!="documento")throw new RecursoClinicoIndisponivel();
             var d=await RascunhoDocumento(u,paciente,id,ct);ConferirVersao(p.Versao,VersaoDocumento(d));
+            if(d.Tipo==TipoDocumentoClinico.Atestado&&(d.PeriodoInicio is null||d.PeriodoFim is null))ValidacaoFormularioTablet.Atestado(p.DiasAfastamento);
             // Reemissão preserva os campos estruturados; a via anterior continua no histórico.
             var novo=await Documentos.EmitirAsync(new() {PacienteId=paciente,ProfissionalId=u.ProfissionalId,
                 AgendamentoId=d.AgendamentoId,EvolucaoId=d.EvolucaoId,ModeloOrigemId=d.ModeloOrigemId,Tipo=d.Tipo,Data=d.Data,
