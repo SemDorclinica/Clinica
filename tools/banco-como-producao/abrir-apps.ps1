@@ -94,6 +94,11 @@ foreach ($app in $apps) {
         if (-not $migrou) { $migrou = (Sql "SELECT count(*) FROM `"__EFMigrationsHistory`" WHERE `"MigrationId`"='$ultima'") -eq '1' }
         $p.Refresh(); $janela = $p.MainWindowHandle
         if ($migrou -and $janela -ne [IntPtr]::Zero -and [Tela]::IsWindowVisible($janela)) { break }
+        # 42501 já no log: o veredito não muda esperando o resto dos $Espera segundos
+        if (-not $migrou -and (Test-Path $logs)) {
+            $parcial = try { (Get-ChildItem $logs -Recurse -File | Get-Content -Raw -ErrorAction SilentlyContinue) -join "`n" } catch { '' }
+            if ($parcial -match '42501') { Start-Sleep -Seconds 3; break }
+        }
     }
     if ($migrou -and -not $p.HasExited) { Start-Sleep -Seconds 8 } # a moldura termina a primeira renderização
     $segundos = [int]((Get-Date) - $inicio).TotalSeconds
@@ -116,7 +121,7 @@ foreach ($app in $apps) {
     $tem42501 = $textoLog -match '42501'
     $motivo = @()
     if ($saiu) { $motivo += 'o app fechou sozinho' }
-    if (-not $migrou) { $motivo += "migration $ultima não aplicada em ${Espera}s" }
+    if (-not $migrou) { $motivo += "migration $ultima não aplicada (${segundos}s)" }
     if ($tem42501) { $motivo += '42501 no log' }
     $resultado += [pscustomobject]@{
         app = $app; aprovado = ($motivo.Count -eq 0); motivo = ($motivo -join '; '); segundos = $segundos
