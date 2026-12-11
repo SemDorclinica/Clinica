@@ -37,6 +37,10 @@
             <Kpi Rotulo="Só no sistema" Valor="@r.SoNoSistema.Count.ToString(Formato.PtBr)" Icone="caixa" Tom="@(r.SoNoSistema.Count > 0 ? "perigo" : "neutro")"
                  Nota="Dado como recebido/pago e ausente do banco" />
         </section>
+        @if (r.Avisos.Count > 0)
+        {
+            <Aviso Tom="atencao" Texto="@string.Join(" ", r.Avisos)" />
+        }
     }
 
     <section class="cartao lista-cartao">

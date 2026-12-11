@@ -85,6 +85,12 @@ public sealed class PacoteService
 
     public PacoteService(IClinicaRepositorio repo) => _repo = repo;
 
+    /// <summary>Teto de sessões de um pacote do catálogo (A25).</summary>
+    public const int MaximoDeSessoes = 100;
+
+    /// <summary>Teto da validade de um pacote do catálogo, 5 anos (A25).</summary>
+    public const int MaximoDeValidadeDias = 1830;
+
     // ==================== Catálogo ====================
 
     public Task<IReadOnlyList<PacoteCatalogo>> CatalogoAsync(
@@ -106,6 +112,14 @@ public sealed class PacoteService
         if (dados.ValidadeDias is <= 0)
             throw new InvalidOperationException(
                 "A validade precisa ser de pelo menos 1 dia. Deixe em branco se o pacote não vence.");
+        // A25 (homologação 11/12/2026): "99999 sessões · vale 99999 dias · R$ 100,00" (273 anos)
+        // ficou à venda no balcão. O teto pega o dedo escorregado.
+        if (dados.Tipo == TipoPacote.Sessoes && dados.SessoesIncluidas > MaximoDeSessoes)
+            throw new InvalidOperationException(
+                $"Um pacote vai até {MaximoDeSessoes} sessões ({dados.SessoesIncluidas} digitadas): confira o número.");
+        if (dados.ValidadeDias > MaximoDeValidadeDias)
+            throw new InvalidOperationException(
+                $"A validade vai até {MaximoDeValidadeDias} dias, 5 anos ({dados.ValidadeDias} digitados): confira o número.");
 
         var destino = dados.Id == 0 ? null : await _repo.ObterPacoteCatalogoAsync(dados.Id, ct);
         if (destino is null)
@@ -405,6 +419,9 @@ public sealed class PacoteService
                 StatusPacote.Expirado => $"Este pacote venceu em {pacote.ValidoAte:dd/MM/yyyy}.",
                 _ => "Este pacote não pode ser usado."
             });
+        // A24 (homologação 11/12/2026): sessão usada antes da compra do pacote, ou no futuro.
+        Domain.Regras.DatasDigitadas.Exigir(dia, "a data da sessão", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: pacote.DataCompra, nomeDoLimite: "a compra do pacote");
 
         var consumo = new ConsumoPacote
         {
@@ -473,6 +490,21 @@ public sealed class PacoteService
     /// O débito feito à mão no dia (sem atendimento e não cancelado), o mais antigo
     /// primeiro. É o que a agenda tem de AVISAR antes de propor um novo débito (A37).
     /// </summary>
+    /// <summary>
+    /// Parcela de pacote não se paga antes da venda (A23, homologação 11/12/2026): uma parcela
+    /// de pacote vendido hoje foi recebida em 01/01/2000, e o dinheiro sumiu do Caixa do mês.
+    /// Vale no balcão (Pagamentos › Receber) e no Financeiro (Contas › Recebi).
+    /// </summary>
+    internal static async Task ExigirPagamentoDepoisDaVendaAsync(
+        IClinicaRepositorio repo, LancamentoFinanceiro parcela, DateOnly dataPagamento, CancellationToken ct)
+    {
+        if (parcela.PacotePacienteId is { } pacoteId
+            && await repo.ObterPacotePacienteAsync(pacoteId, ct) is { } pacote
+            && dataPagamento < pacote.DataCompra)
+            throw new InvalidOperationException(
+                $"A data do pagamento ({dataPagamento:dd/MM/yyyy}) é anterior à venda do pacote ({pacote.DataCompra:dd/MM/yyyy}).");
+    }
+
     internal static ConsumoPacote? DebitoManualDoDia(IEnumerable<PacotePaciente> pacotes, DateOnly dia)
         => pacotes.SelectMany(p => p.Consumos)
             .Where(c => c.Data == dia && c.AtendimentoId is null && c.CanceladoEm is null)

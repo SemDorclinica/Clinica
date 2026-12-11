@@ -108,7 +108,11 @@
                                 <td><span class="principal">@l.Operadora</span></td>
                                 <td class="nao-quebra">@Formato.Data(l.DataGeracao)</td>
                                 <td class="direita numero">@l.Guias</td>
-                                <td><Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo></td>
+                                <td>
+                                    <Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo>
+                                    @* A1 (homologação 11/12/2026): o estorno da baixa tira a guia do lote; vazio, ele não tem o que enviar. *@
+                                    @if (l.Guias == 0) { <Selo Tom="aviso">Lote vazio</Selo> }
+                                </td>
                                 <td>
                                     @(l.DataEnvio is { } e ? Formato.Data(e) : "—")
                                     @if (!string.IsNullOrWhiteSpace(l.Protocolo))
@@ -122,8 +126,8 @@
                                     <div class="botoes-linha">
                                         @if (l.Status == StatusLoteTiss.Gerado)
                                         {
-                                            <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)"
-                                                    title="@(PodeGerenciar ? "Registrar que o lote foi entregue à operadora" : "Seu acesso não permite registrar o envio do lote.")"
+                                            <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar || l.Guias == 0)"
+                                                    title="@(l.Guias == 0 ? "O lote está vazio: as guias saíram dele por estorno da baixa." : PodeGerenciar ? "Registrar que o lote foi entregue à operadora" : "Seu acesso não permite registrar o envio do lote.")"
                                                     @onclick="() => AbrirEnvio(l)"><Icone Nome="enviar" />Marcar enviado</button>
                                         }
                                         else if (l.Status == StatusLoteTiss.Enviado)

@@ -87,7 +87,7 @@
                         {
                             <tr class="@(l.Status == StatusLancamento.Cancelado ? "apagada" : null)" @key="l.Id">
                                 <td class="nao-quebra">@Formato.DataCurta(l.Data)</td>
-                                <td>
+                                <td class="caixa-descricao">
                                     <span class="principal">@l.Descricao</span>
                                     <span class="secundario">
                                         @(l.Categoria?.Nome ?? "Sem categoria")
@@ -107,7 +107,7 @@
                                                 <button type="button" class="botao mini icone" title="Cobrar este valor por Pix" aria-label="Cobrar este valor por Pix" @onclick="() => _pix = (l.Valor, l.Descricao)"><Icone Nome="pix" /></button>
                                             }
                                         }
-                                        @if (l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado)
+                                        @if (l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado && !DocumentoFinanceiroService.ReceitaDeConvenio(l))
                                         {
                                             <button type="button" class="botao mini icone" title="Emitir recibo" aria-label="Emitir recibo" disabled="@(!PodeEditar)" @onclick="() => EmitirReciboAsync(l)"><Icone Nome="recibo" /></button>
                                         }

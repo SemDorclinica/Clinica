@@ -2,6 +2,7 @@ using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -186,6 +187,25 @@ public class FinanceiroAchadosTests : IDisposable
         ConferenciaPeloCodigo.Achado((await documentos.PorCodigoAsync(recibo.CodigoVerificacao))!)
             .Should().Contain("CANCELADO em").And.Contain("emitido em duplicidade (ficticio)");
         (await documentos.PorCodigoAsync("ZZZZZ-ZZZZZ")).Should().BeNull();
+    }
+
+    // ---------- A39: recibo ao paciente pela guia que o convênio pagou ----------
+
+    [Fact]
+    public async Task A39_receita_do_convenio_nao_vira_recibo_ao_paciente()
+    {
+        var p = await PacienteAsync();
+        var doConvenio = await _financeiro.LancarAsync(Hoje, TipoLancamento.Entrada, "Guia paga ficticia", 80,
+            StatusLancamento.Realizado, FormaPagamento.Convenio, pacienteId: p.Id);
+        DocumentoFinanceiroService.ReceitaDeConvenio(doConvenio).Should().BeTrue();
+        var documentos = new DocumentoFinanceiroService(_repo);
+        var recibo = () => documentos.EmitirReciboDoLancamentoAsync(doConvenio.Id);
+        await recibo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*convênio*não há recibo*");
+
+        var doPaciente = await _financeiro.LancarAsync(Hoje, TipoLancamento.Entrada, "Sessão", 120,
+            StatusLancamento.Realizado, FormaPagamento.Pix, pacienteId: p.Id);
+        DocumentoFinanceiroService.ReceitaDeConvenio(doPaciente).Should().BeFalse();
+        (await documentos.EmitirReciboDoLancamentoAsync(doPaciente.Id)).Should().NotBeNull();
     }
 
     // ---------- A44 / A45: taxa e tributo iguais no mesmo período ----------
@@ -388,6 +408,358 @@ public class FinanceiroAchadosTests : IDisposable
         ok.Data.Should().Be(venc.AddMonths(-1));
         ContasDaTela.Contexto(ok).Should().Contain($"competência {venc.AddMonths(-1):MM}/{venc.AddMonths(-1).Year}");
     }
+
+    // ---------- A22/A10: extrato OFX com vírgula decimal, FITID repetido e data fora do período ----------
+
+    [Theory]
+    [InlineData("-150.00", -150.00)]
+    [InlineData("150,00", 150.00)]
+    [InlineData("-1.250,00", -1250.00)]
+    [InlineData("1,250.00", 1250.00)]
+    [InlineData("1250", 1250)]
+    public void A22_valor_do_ofx_com_virgula_ou_ponto(string texto, double esperado)
+        => Clinica.Domain.LeitorOfx.LerValor(texto).Should().Be((decimal)esperado);
+
+    [Fact]
+    public void A10_A22_ofx_diz_o_que_ficou_de_fora()
+    {
+        var ofx = "<OFX><DTSTART>20261201<DTEND>20261210"
+            + "<STMTTRN><DTPOSTED>20261202<TRNAMT>1.250,00<FITID>F1<MEMO>Pix</STMTTRN>"
+            + "<STMTTRN><DTPOSTED>20261202<TRNAMT>1.250,00<FITID>F1<MEMO>Pix</STMTTRN>"
+            + "<STMTTRN><DTPOSTED>20261203<TRNAMT>12,5,0<FITID>F2<MEMO>Pix</STMTTRN>"
+            + "<STMTTRN><DTPOSTED>20261220<TRNAMT>80.00<FITID>F3<MEMO>Pix</STMTTRN></OFX>";
+        var extrato = Clinica.Domain.LeitorOfx.Ler(ofx);
+
+        extrato.Linhas.Select(l => l.Valor).Should().Equal(1250m, 80m);
+        extrato.Avisos.Should().Contain(a => a.Contains("1 linha não pôde ser lida") && a.Contains("12,5,0"));
+        extrato.Avisos.Should().Contain(a => a.Contains("1 linha repetida"));
+        extrato.Avisos.Should().Contain(a => a.Contains("fora do período"));
+    }
+
+    // ---------- A29: Adiar 7 dias a partir do vencimento ----------
+
+    [Fact]
+    public async Task A29_adiar_soma_ao_vencimento_futuro_e_a_hoje_quando_vencida()
+    {
+        ContasService.NovoVencimentoAoAdiar(Hoje.AddDays(30), Hoje, 7).Should().Be(Hoje.AddDays(37));
+        ContasService.NovoVencimentoAoAdiar(Hoje.AddDays(-3), Hoje, 7).Should().Be(Hoje.AddDays(7));
+
+        var contas = new ContasService(_repo);
+        var conta = await contas.LancarContaAsync(TipoLancamento.Saida, "Aluguel", 900m, Hoje.AddDays(30));
+        (await contas.AdiarAsync(conta.Id, 7, "hml.gerente")).Should().Be(Hoje.AddDays(37));
+        _db.Auditoria.Should().Contain(a => a.Acao == "ContaReagendada" && a.Detalhe!.Contains(Hoje.AddDays(30).ToString("dd/MM/yyyy")));
+    }
+
+    // ---------- A23/A24: pacote — parcela antes da venda, sessão antes da compra ----------
+
+    [Fact]
+    public async Task A23_A24_parcela_antes_da_venda_e_sessao_antes_da_compra_sao_recusadas()
+    {
+        var p = await PacienteAsync();
+        var pacotes = new PacoteService(_repo);
+        var catalogo = await pacotes.SalvarCatalogoAsync(new PacoteCatalogo
+        {
+            Nome = "Pacote ficticio", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 10, Valor = 900m, ValidadeDias = 180
+        });
+        var pacote = await pacotes.VenderAsync(p.Id, catalogo.Id, Hoje.AddDays(-2), 900m,
+            pagamento: PagamentoDaVenda.APrazo(3, Hoje.AddDays(28)));
+        var parcela = _db.Lancamentos.AsNoTracking().First(l => l.PacotePacienteId == pacote.Id && l.Status == StatusLancamento.Previsto);
+
+        var recepcao = () => new PagamentosRecepcaoService(_repo, new TaxaService(_repo))
+            .ReceberAsync(p.Id, parcela.Id, parcela.Valor, new DateOnly(2020, 1, 1), FormaPagamento.Pix, "hml.recepcao");
+        await recepcao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*anterior à venda do pacote*");
+
+        var financeiro = () => _financeiro.RealizarAsync(parcela.Id, new DateOnly(2020, 1, 1), FormaPagamento.Pix);
+        await financeiro.Should().ThrowAsync<InvalidOperationException>().WithMessage("*anterior à venda do pacote*");
+
+        var sessao = () => pacotes.ConsumirAsync(pacote.Id, Hoje.AddDays(-3));
+        await sessao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*compra do pacote*");
+        (await pacotes.ConsumirAsync(pacote.Id, Hoje.AddDays(-2))).Should().NotBeNull();
+    }
+
+    // ---------- A8: Novo lançamento "Realizado" no futuro ----------
+
+    [Fact]
+    public async Task A8_lancamento_realizado_no_futuro_ou_sem_data_e_recusado()
+    {
+        var futuro = () => _financeiro.LancarAsync(Hoje.AddDays(1), TipoLancamento.Entrada, "Sessão", 100m, StatusLancamento.Realizado, FormaPagamento.Pix);
+        await futuro.Should().ThrowAsync<InvalidOperationException>().WithMessage("*data*");
+        // Sessão futura paga hoje na marcação: competência no futuro, dinheiro movido hoje.
+        (await _financeiro.LancarAsync(Hoje.AddDays(4), TipoLancamento.Entrada, "Sessão", 100m, StatusLancamento.Realizado,
+            FormaPagamento.Pix, dataPagamento: Hoje)).Status.Should().Be(StatusLancamento.Realizado);
+        var pagoNoFuturo = () => _financeiro.LancarAsync(Hoje.AddDays(4), TipoLancamento.Entrada, "Sessão", 100m,
+            StatusLancamento.Realizado, FormaPagamento.Pix, dataPagamento: Hoje.AddDays(2));
+        await pagoNoFuturo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*pagamento*");
+        var vazia =() => _financeiro.LancarAsync(default, TipoLancamento.Entrada, "Sessão", 100m, StatusLancamento.Previsto);
+        await vazia.Should().ThrowAsync<InvalidOperationException>().WithMessage("*data*");
+        (await _financeiro.LancarAsync(Hoje.AddDays(10), TipoLancamento.Entrada, "Sessão", 100m, StatusLancamento.Previsto))
+            .Status.Should().Be(StatusLancamento.Previsto);
+    }
+
+    // ---------- A12/A21: marco do repasse no futuro ----------
+
+    [Fact]
+    public async Task A12_marco_do_repasse_no_futuro_e_recusado()
+    {
+        var servico = new FechamentoRepasseService(_repo);
+        var futuro = () => servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(5), "hml.gerente");
+        await futuro.Should().ThrowAsync<InvalidOperationException>().WithMessage("*marco do repasse*");
+        await servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(-30), "hml.gerente");
+    }
+
+    // ---------- A2: o mesmo número de guia em atendimentos diferentes ----------
+
+    private async Task<int> CodigoAbertoAsync(string nome, Convenio convenio)
+    {
+        var p = new Paciente { Nome = nome, Convenio = convenio, Sexo = Sexo.Feminino };
+        _db.Pacientes.Add(p);
+        await _db.SaveChangesAsync();
+        var r = await new AtendimentoService(_repo).LancarAsync(p.Id, new DateOnly(2026, 7, 10), ModalidadeAtendimento.AcupunturaSimples);
+        return r.Atendimento.Codigos.First().Id;
+    }
+
+    [Fact]
+    public async Task A2_baixa_com_numero_ja_usado_em_outra_guia_avisa_e_grava()
+    {
+        var fat = new FaturamentoService(_repo);
+        var primeira = await CodigoAbertoAsync("Ficticio Um", Convenio.UnimedIntercambio);
+        var segunda = await CodigoAbertoAsync("Ficticio Dois", Convenio.UnimedIntercambio);
+        var outroConvenio = await CodigoAbertoAsync("Ficticio Tres", Convenio.Personalizado);
+
+        (await fat.DarBaixaAsync(primeira, new DateOnly(2026, 7, 11), "111222333", "hml.gerente", null)).Should().BeNull();
+        var aviso = await fat.DarBaixaAsync(segunda, new DateOnly(2026, 7, 11), "111222333", "hml.gerente", null);
+        aviso.Should().Contain("111222333").And.Contain("Ficticio Um").And.Contain("10/07/2026");
+        (await _repo.ObterCodigoAsync(segunda))!.Baixado.Should().BeTrue("é aviso, não recusa");
+
+        // Convênio diferente tem numeração própria: não avisa.
+        (await fat.DarBaixaAsync(outroConvenio, new DateOnly(2026, 7, 11), "111222333", "hml.gerente", null)).Should().BeNull();
+
+        PainelPendenciasFaturamento.AvisoDoLote(2, [], ["Guia X: " + aviso])
+            .Should().StartWith("2 guia(s) baixada(s). 1 guia(s) baixada(s) com número que já está em outra guia");
+    }
+
+    // ---------- A3: rodada com data futura perdia os números digitados ----------
+
+    [Fact]
+    public void A3_data_da_baixa_errada_e_recusada_antes_de_gravar_e_sem_restante_nao_diz_que_processou()
+    {
+        var comNumero = new List<LinhaDaRodada> { new() { CodigoId = 1, Descricao = "Guia 1", Situacao = "", NumeroGuia = "123" } };
+        var semNumero = new List<LinhaDaRodada> { new() { CodigoId = 1, Descricao = "Guia 1", Situacao = "" } };
+
+        DecisoesDaRodada.ImpedimentoDaData(comNumero, new DateOnly(2030, 1, 1)).Should().Contain("nada foi gravado");
+        DecisoesDaRodada.ImpedimentoDaData(comNumero, new DateOnly(1999, 1, 1)).Should().Contain("nada foi gravado");
+        DecisoesDaRodada.ImpedimentoDaData(comNumero, Hoje).Should().BeNull();
+        DecisoesDaRodada.ImpedimentoDaData(semNumero, new DateOnly(2030, 1, 1)).Should().BeNull();
+
+        DecisoesDaRodada.ResumoDasFalhas(["• Guia 1: x", "• Guia 2: y"], decididas: 2).Should().Contain("Nada foi gravado").And.NotContain("O restante");
+        DecisoesDaRodada.ResumoDasFalhas(["• Guia 1: x"], decididas: 3).Should().Contain("O restante foi processado");
+    }
+
+    // ---------- A27: Pix de R$ 0,00 e acima do limite do BR Code ----------
+
+    [Fact]
+    public void A27_pix_que_arredonda_para_zero_ou_passa_do_limite_e_recusado()
+    {
+        var pix = new PixService();
+        var zero = () => pix.Gerar("ficticio@exemplo.com", "Clinica Ficticia", "Rio", 0.001m);
+        zero.Should().Throw<InvalidOperationException>().WithMessage("*R$ 0,00*");
+        var grande = () => pix.Gerar("ficticio@exemplo.com", "Clinica Ficticia", "Rio", 99_999_999_999m);
+        grande.Should().Throw<InvalidOperationException>().WithMessage("*máximo*");
+        pix.Gerar("ficticio@exemplo.com", "Clinica Ficticia", "Rio", PixService.ValorMaximo).CopiaECola.Should().Contain("5413" + "9999999999.99");
+        pix.Gerar("ficticio@exemplo.com", "Clinica Ficticia", "Rio", 0.01m).CopiaECola.Should().Contain("54040.01");
+    }
+
+    // ---------- A17/A28: convênio sem nome duplicando "Personalizado"; TUSS com letras ----------
+
+    [Fact]
+    public void A17_A28_convenio_sem_nome_que_repete_outro_e_tuss_fora_do_padrao_sao_recusados()
+    {
+        var existente = new ConvenioCadastro { Codigo = "personalizado", Nome = ConvenioInfo.NomeExibicaoPadrao(Convenio.Personalizado), Familia = Convenio.Personalizado };
+        var semNome = new ConvenioCadastro { Codigo = "novo-1", Nome = "", Familia = Convenio.Personalizado };
+        ConfiguracoesFaturamentoNaTela.ConferirAntesDeSalvar([existente, semNome], [], [])
+            .Should().Contain("mesmo nome");
+
+        var tuss = new Dictionary<TipoCodigo, string?> { [TipoCodigo.Acupuntura] = "abc", [TipoCodigo.Consulta] = new string('1', 40) };
+        ConfiguracoesFaturamentoNaTela.ConferirAntesDeSalvar([], [], [], tuss)
+            .Should().Contain("8 números").And.Contain("Acupuntura").And.Contain("Consulta");
+        ConfiguracoesFaturamentoNaTela.ConferirAntesDeSalvar([], [], [],
+            new Dictionary<TipoCodigo, string?> { [TipoCodigo.Acupuntura] = "31601014", [TipoCodigo.Consulta] = "" })
+            .Should().BeNull();
+    }
+
+    // ---------- A25: pacote de 99999 sessões válido por 273 anos ----------
+
+    [Fact]
+    public async Task A25_pacote_com_sessoes_ou_validade_absurdas_e_recusado()
+    {
+        var pacotes = new PacoteService(_repo);
+        var sessoes = () => pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML muitas", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 99999, Valor = 100, ValidadeDias = 90 });
+        await sessoes.Should().ThrowAsync<InvalidOperationException>().WithMessage("*até 100 sessões*");
+        var validade = () => pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML longo", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 10, Valor = 100, ValidadeDias = 99999 });
+        await validade.Should().ThrowAsync<InvalidOperationException>().WithMessage("*5 anos*");
+        (await pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML normal", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 10, Valor = 100, ValidadeDias = 365 }))
+            .Id.Should().BeGreaterThan(0);
+    }
+
+    // ---------- A31: duas regras de repasse iguais valendo no mesmo período ----------
+
+    [Fact]
+    public async Task A31_regra_de_repasse_igual_e_sobreposta_e_recusada_e_o_reajuste_continua()
+    {
+        var medica = new Profissional { Nome = "Dra. Teste HML" };
+        _db.Profissionais.Add(medica);
+        await _db.SaveChangesAsync();
+        var repasse = new RepasseService(_repo);
+        RegraRepasse Regra(decimal valor, DateOnly de) => new()
+        {
+            ProfissionalId = medica.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+            ConvenioCodigo = "particular", VigenteDe = de, Ativa = true
+        };
+
+        var primeira = await repasse.SalvarRegraAsync(Regra(80, new DateOnly(2026, 1, 1)), "hml.gerente");
+        var repetida = () => repasse.SalvarRegraAsync(Regra(90, new DateOnly(2026, 1, 1)), "hml.gerente");
+        await repetida.Should().ThrowAsync<InvalidOperationException>().WithMessage("*regra igual*Reajuste*");
+
+        // Outro convênio não conflita; o reajuste encerra a anterior e não é barrado.
+        var outroConvenio = Regra(90, new DateOnly(2026, 1, 1));
+        outroConvenio.ConvenioCodigo = "unimed";
+        await repasse.SalvarRegraAsync(outroConvenio, "hml.gerente");
+        await repasse.ReajustarRegraAsync(primeira.Id, 90, null, new DateOnly(2026, 6, 1), "hml.gerente");
+    }
+
+    // ---------- A14 / A36: Caixa e Fluxo de caixa pela mesma data ----------
+
+    [Fact]
+    public async Task A14_parcela_que_vence_meses_depois_sai_do_mes_atual_e_aparece_na_projecao()
+    {
+        var mesQueVem = new DateOnly(Hoje.Year, Hoje.Month, 1).AddMonths(2).AddDays(9);
+        var parcela = await _financeiro.LancarAsync(Hoje, TipoLancamento.Entrada, "Parcela ficticia 3/3", 300,
+            StatusLancamento.Previsto, dataVencimento: mesQueVem);
+
+        var inicioMes = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        (await _repo.LancamentosNoPeriodoAsync(inicioMes, inicioMes.AddMonths(1).AddDays(-1)))
+            .Should().NotContain(l => l.Id == parcela.Id, "o previsto entra no mês do vencimento, não no da competência");
+        (await _repo.LancamentosNoPeriodoAsync(new DateOnly(mesQueVem.Year, mesQueVem.Month, 1), mesQueVem))
+            .Should().Contain(l => l.Id == parcela.Id);
+
+        var fluxo = new FluxoCaixaService(_repo);
+        var semFuturo = await fluxo.ProjecaoAsync(Hoje, 2);
+        semFuturo.Sum(m => m.EntradasPrevistas).Should().Be(0);
+        var comFuturo = await fluxo.ProjecaoAsync(Hoje, 2, mesesAFrente: 3);
+        comFuturo.Should().HaveCount(5);
+        comFuturo.Single(m => m.Ano == mesQueVem.Year && m.Mes == mesQueVem.Month).EntradasPrevistas.Should().Be(300);
+    }
+
+    [Fact]
+    public async Task A36_cartao_por_categoria_soma_o_mesmo_que_a_tabela_mes_a_mes()
+    {
+        var mesPassado = new DateOnly(Hoje.Year, Hoje.Month, 1).AddMonths(-1);
+        // Competência no mês passado, paga neste: a tabela a põe neste mês; o cartão também.
+        await _financeiro.LancarAsync(mesPassado.AddDays(4), TipoLancamento.Entrada, "Sessão ficticia", 200,
+            StatusLancamento.Realizado, dataPagamento: Hoje, formaPagamento: FormaPagamento.Pix);
+        await _financeiro.LancarAsync(mesPassado.AddDays(5), TipoLancamento.Entrada, "Sessão ficticia 2", 50,
+            StatusLancamento.Realizado, dataPagamento: mesPassado.AddDays(5), formaPagamento: FormaPagamento.Pix);
+
+        var fluxo = new FluxoCaixaService(_repo);
+        var inicio = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var categorias = await fluxo.PorCategoriaAsync(inicio, inicio.AddMonths(1).AddDays(-1));
+        var mes = (await fluxo.ProjecaoAsync(Hoje, 1)).Single();
+
+        categorias.Where(c => c.Tipo == TipoLancamento.Entrada).Sum(c => c.Total).Should().Be(200).And.Be(mes.EntradasRealizadas);
+    }
+
+    // ---------- A15: valor da guia com um dígito a mais ----------
+
+    [Theory]
+    [InlineData(1300, 130, true)]
+    [InlineData(130, 130, false)]
+    [InlineData(1200, 130, false)]
+    [InlineData(15000, 0, true)]
+    [InlineData(9000, 0, false)]
+    public void A15_valor_muito_acima_da_tabela_pede_confirmacao(int valor, int tabela, bool pergunta)
+    {
+        var frase = ConciliacaoNaTela.PerguntaDeValorFora(valor, tabela == 0 ? null : tabela);
+        if (pergunta) frase.Should().Contain("sobrou um dígito");
+        else frase.Should().BeNull();
+    }
+
+    // ---------- A34: guia sem regra porque a regra começa depois do atendimento ----------
+
+    [Fact]
+    public void A34_guia_fora_da_vigencia_diz_o_periodo_da_regra()
+    {
+        var regra = new RegraRepasse
+        {
+            ProfissionalId = 7, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 80,
+            ConvenioCodigo = "particular", VigenteDe = new DateOnly(2026, 12, 11), Ativa = true
+        };
+        var frase = FechamentoRepasseService.SemRegraNoDia([regra], 7, new DateOnly(2026, 11, 20), ["particular"], null, null);
+        frase.Should().Contain("a partir de 11/12/2026").And.Contain("20/11/2026").And.Contain("ajuste a vigência");
+
+        FechamentoRepasseService.SemRegraNoDia([regra], 8, new DateOnly(2026, 11, 20), ["particular"], null, null)
+            .Should().Be("Sem regra de repasse");
+    }
+
+    // ---------- A35: dinheiro em dia já conferido ----------
+
+    [Fact]
+    public void A35_recusa_do_dia_conferido_diz_o_que_fazer_conforme_quem_tenta()
+    {
+        var dia = new DateOnly(2026, 12, 10);
+        FechamentoCaixaService.RecusaDiaConferido(dia, podeReabrir: true).Should().Contain("Reabra o dia");
+        FechamentoCaixaService.RecusaDiaConferido(dia, podeReabrir: false)
+            .Should().Contain("Peça ao gerente").And.Contain("Pix ou cartão").And.NotContain("Reabra o dia");
+    }
+
+    // ---------- Detalhes (D) ----------
+
+    [Fact]
+    public void D1_plural_dos_dias_sem_parentese()
+    {
+        PainelPendenciasFaturamento.Dias(1).Should().Be("1 dia");
+        PainelPendenciasFaturamento.Dias(21).Should().Be("21 dias");
+    }
+
+    [Fact]
+    public async Task D11_D30_D37_vigencia_invertida_diz_qual_data_esta_errada()
+    {
+        var acao = () => new PrecoParticularService(_repo).SalvarAsync(new PrecoParticular
+        {
+            ModalidadeCodigo = "acupuntura", Valor = 1, VigenteDe = new DateOnly(2027, 12, 31), VigenteAte = new DateOnly(2027, 1, 1)
+        });
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("A data final (Até) está antes da inicial (Vigente de)*");
+    }
+
+    [Fact]
+    public void D8_reapresentada_mostra_a_data_da_reapresentacao_e_nao_a_da_glosa()
+    {
+        var codigo = new CodigoFaturamento { Glosa = StatusGlosa.Glosada, DataGlosa = new DateOnly(2026, 5, 5) };
+        new GlosaNaTela(codigo, "", null, null, NivelUrgencia.Verde).QuandoDaSituacao.Should().Be("glosada em 05/05/2026");
+        codigo.Reapresentar(new DateOnly(2026, 12, 11));
+        new GlosaNaTela(codigo, "", null, null, NivelUrgencia.Verde).QuandoDaSituacao.Should().Be("reapresentada em 11/12/2026");
+    }
+
+    [Fact]
+    public void D19_receita_da_guia_usa_o_nome_de_exibicao_do_convenio()
+    {
+        CatalogoConvenios.Nome(null, Convenio.UnimedPadrao).Should().NotBe(nameof(Convenio.UnimedPadrao));
+    }
+
+    [Fact]
+    public async Task D21_pagamento_de_repasse_sem_data_e_recusado()
+    {
+        var acao = () => new FechamentoRepasseService(_repo).RegistrarPagamentoAsync(1, default, FormaPagamento.Pix, "hml.gerente");
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("Informe a data do pagamento.");
+    }
+
+    [Theory]
+    [InlineData("nao-e-email", false)]
+    [InlineData("a@b", false)]
+    [InlineData("contato @clinica.com", false)]
+    [InlineData("contato@clinica.exemplo", true)]
+    [InlineData("", true)]
+    public void D22_email_da_clinica_precisa_parecer_email(string email, bool serve)
+        => (ConfiguracoesFaturamentoNaTela.CriticarEmail(email) is null).Should().Be(serve);
 
     public void Dispose()
     {

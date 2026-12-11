@@ -111,7 +111,7 @@ public sealed class TributoService
             throw new InvalidOperationException(
                 "A base de cálculo vai de 0 a 100 — 100 quando o tributo incide sobre a receita inteira.");
         if (dados.VigenteDe is { } de && dados.VigenteAte is { } ate && de > ate)
-            throw new InvalidOperationException("A vigência começa antes de terminar.");
+            throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
         if (dados.Ativo)
         {
             // A45 (homologação 11/12/2026): dois ISS no mesmo período eram SOMADOS (2% + 5%).

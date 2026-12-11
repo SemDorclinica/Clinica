@@ -112,6 +112,20 @@ public static class DecisoesDaRodada
               + string.Join("\n", fora.Select(l => $"• {l.Descricao}"));
     }
 
+    /// <summary>
+    /// A3 (homologação 11/12/2026): a data da baixa futura ou digitada errada só era recusada
+    /// guia a guia, DEPOIS de o formulário fechar — e os números digitados se perdiam. Conferida
+    /// antes de gravar, com o formulário aberto (nula = serve; só importa se há número digitado).
+    /// </summary>
+    public static string? ImpedimentoDaData(IReadOnlyList<LinhaDaRodada> linhas, DateOnly dataBaixa)
+    {
+        if (!linhas.Any(l => !l.BaixadaNoFormulario && !string.IsNullOrWhiteSpace(l.NumeroGuia))) return null;
+        if (FaturamentoService.BaixaNoFuturo(dataBaixa)) return FaturamentoService.RecusaBaixaFutura + " Corrija a data — nada foi gravado.";
+        return DatasDigitadas.Conferir(dataBaixa, "a data da baixa", DateOnly.FromDateTime(DateTime.Today)) is { } erro
+            ? erro + " Corrija a data — nada foi gravado."
+            : null;
+    }
+
     public static string Resumo(int quantidade, RodadaPendenciasStatus status, bool bloqueante)
     {
         var extras = new List<string>();
@@ -163,7 +177,8 @@ public static class DecisoesDaRodada
     /// </summary>
     public static async Task<IReadOnlyList<string>> AplicarAsync(
         IReadOnlyList<LinhaDaRodada> linhas, DateOnly dataBaixa,
-        FaturamentoService faturamento, RodadaPendenciasService rodada, CancellationToken ct = default)
+        FaturamentoService faturamento, RodadaPendenciasService rodada, CancellationToken ct = default,
+        List<string>? avisos = null)
     {
         var falhas = new List<string>();
         // A linha já baixada pelo formulário (botão "Abrir a guia") não tem mais nada a aplicar.
@@ -174,8 +189,9 @@ public static class DecisoesDaRodada
                 if (!string.IsNullOrWhiteSpace(l.NumeroGuia))
                 {
                     SessaoUsuario.Atual.Exigir(Permissao.BaixarGuia, "dar baixa na guia");
-                    await faturamento.DarBaixaAsync(l.CodigoId, dataBaixa, l.NumeroGuia!.Trim(),
+                    var aviso = await faturamento.DarBaixaAsync(l.CodigoId, dataBaixa, l.NumeroGuia!.Trim(),
                         SessaoUsuario.Atual.Operador, "baixa na rodada de pendências", ct);
+                    if (aviso is not null) avisos?.Add($"• {l.Descricao}: {aviso}");
                 }
                 else if (!string.IsNullOrWhiteSpace(l.Justificativa) && l.PedeGuiaAns)
                 {
@@ -212,10 +228,23 @@ public static class DecisoesDaRodada
             : "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica.";
 
     /// <summary>A frase de quem tem falhas (nula = tudo aplicado).</summary>
-    public static string? ResumoDasFalhas(IReadOnlyList<string> falhas) => falhas.Count == 0
-        ? null
-        : $"{falhas.Count} guia(s) não puderam ser aplicadas e continuam pendentes:\n\n"
-          + string.Join("\n", falhas) + "\n\nO restante foi processado. Reveja essas guias no painel.";
+    /// <remarks>
+    /// <paramref name="decididas"/> = quantas linhas tinham decisão (A3: "O restante foi processado"
+    /// aparecia quando não havia restante). Sem ele, a frase antiga.
+    /// </remarks>
+    public static string? ResumoDasFalhas(IReadOnlyList<string> falhas, int? decididas = null, IReadOnlyList<string>? numerosRepetidos = null)
+    {
+        var repetidos = numerosRepetidos is { Count: > 0 }
+            ? $"{numerosRepetidos.Count} guia(s) baixada(s) com número que já está em outra guia — confira:\n\n" + string.Join("\n", numerosRepetidos)
+            : null;
+        if (falhas.Count == 0) return repetidos;
+        var restante = decididas is { } d && d <= falhas.Count
+            ? "Nada foi gravado. Reveja essas guias no painel."
+            : "O restante foi processado. Reveja essas guias no painel.";
+        var texto = $"{falhas.Count} guia(s) não puderam ser aplicadas e continuam pendentes:\n\n"
+                    + string.Join("\n", falhas) + "\n\n" + restante;
+        return repetidos is null ? texto : texto + "\n\n" + repetidos;
+    }
 
     /// <summary>A rodada só faz sentido para quem consegue tomar ALGUMA das duas decisões.</summary>
     public static bool PodeDecidir()

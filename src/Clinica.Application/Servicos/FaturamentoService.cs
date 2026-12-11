@@ -35,7 +35,12 @@ public sealed class FaturamentoService
     /// Petrobras) e ignorada nas demais. Fica por último, depois do <paramref name="ct"/>, para
     /// não mudar a chamada de nenhuma porta que já existia.
     /// </param>
-    public async Task DarBaixaAsync(
+    /// <returns>
+    /// Aviso de número já usado em guia de OUTRO atendimento do mesmo convênio (A2, homologação
+    /// 11/12/2026), ou nulo. É aviso e não recusa: a baixa é gravada — a operadora pode
+    /// reaproveitar número, e quem decide é a faturista. O lote critica de novo antes de gerar.
+    /// </returns>
+    public async Task<string?> DarBaixaAsync(
         int codigoId, DateOnly dataBaixa, string? numeroGuia, string? usuario, string? observacao,
         CancellationToken ct = default, DadosGuiaConsultaAns? guiaAns = null)
     {
@@ -100,7 +105,31 @@ public sealed class FaturamentoService
             PacienteId = codigo.Atendimento?.PacienteId
         }, ct);
         await _repo.SalvarAsync(ct);
+        return await AvisoDeNumeroRepetidoAsync(codigo, numeroGuia, ct);
     }
+
+    /// <summary>
+    /// A2 (homologação 11/12/2026): três guias de atendimentos diferentes gravadas com o MESMO
+    /// número, sem palavra, e o lote saiu com o numeroGuiaPrestador repetido. No TISS cada número
+    /// identifica uma guia só. Duas guias do MESMO atendimento podem dividir o número (1º e 2º
+    /// código na mesma guia), e convênio diferente tem numeração própria: nenhum dos dois avisa.
+    /// </summary>
+    public async Task<string?> AvisoDeNumeroRepetidoAsync(CodigoFaturamento codigo, string? numeroGuia, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(numeroGuia)) return null;
+        var convenio = ConvenioDa(codigo);
+        var outras = (await _repo.CodigosComNumeroDeGuiaAsync(numeroGuia.Trim(), codigo.Id, ct))
+            .Where(c => c.AtendimentoId != codigo.AtendimentoId && (convenio is null || ConvenioDa(c) == convenio))
+            .ToList();
+        if (outras.Count == 0) return null;
+        var onde = string.Join("; ", outras.Select(c =>
+            $"{c.Atendimento?.Paciente?.Nome ?? "outro paciente"}, atendimento de {c.Atendimento?.Data:dd/MM/yyyy}"));
+        return $"Atenção: o nº de guia {numeroGuia.Trim()} já está em outra guia ({onde}). " +
+               "No TISS cada número identifica uma guia só: confira o número; se estiver errado, estorne a baixa e corrija.";
+    }
+
+    private static string? ConvenioDa(CodigoFaturamento c)
+        => c.Atendimento?.Paciente is { } p ? p.ConvenioCodigo ?? p.Convenio.ToString() : null;
 
     /// <summary>
     /// A senha e o token vieram da autorização pedida pelo sistema e da recepção. Mudá-los na baixa é
@@ -184,6 +213,28 @@ public sealed class FaturamentoService
             PacienteId = codigo.Atendimento?.PacienteId
         }, ct);
         await _repo.SalvarAsync(ct);
+    }
+
+    /// <summary>
+    /// O que o estorno leva junto, dito ANTES da confirmação (A1 e A33, homologação 11/12/2026):
+    /// a guia sai do lote TISS em que está (e o lote pode ficar vazio), e a receita dela no
+    /// Caixa NÃO é cancelada sozinha. Antes o diálogo só dizia "a pendência voltará ao painel".
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ConsequenciasDoEstornoAsync(int codigoId, CancellationToken ct = default)
+    {
+        var codigo = await _repo.ObterCodigoAsync(codigoId, ct)
+            ?? throw new InvalidOperationException($"Código {codigoId} não encontrado.");
+        var avisos = new List<string>();
+        if (codigo.LoteTissId is { } loteId && await _repo.ObterLoteTissAsync(loteId, ct) is { } lote)
+        {
+            var restam = lote.Codigos.Count(c => c.Id != codigo.Id);
+            var situacao = lote.Status == StatusLoteTiss.Gerado ? "ainda não enviado" : "já enviado à operadora";
+            avisos.Add($"A guia está no lote nº {lote.Numero} ({situacao}) e sai dele."
+                + (restam == 0 ? " O lote fica vazio e não poderá ser marcado como enviado." : $" O lote fica com {restam} guia(s)."));
+        }
+        if (await _repo.ExisteEntradaVivaAsync(codigo.Id, null, ct))
+            avisos.Add("A receita desta guia continua no Caixa: se o dinheiro não entrou, cancele-a lá.");
+        return avisos;
     }
 
     /// <summary>Estorna a baixa de uma guia (reabre a pendência), quando foi baixada por engano.</summary>

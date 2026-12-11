@@ -91,6 +91,8 @@ public static class ExportacaoLoteTiss
     public static IReadOnlyList<string> ValidarXml(string xml, string? pastaSchemas)
     {
         var problemas = new List<string>(TissValidador.Validar(xml));
+        // XML que nem abre: o schema só repetiria a mesma frase com outro prefixo.
+        if (problemas.Any(p => p.StartsWith("XML malformado", StringComparison.Ordinal))) return problemas;
         try
         {
             // Homologação 11/12/2026 (B8): o XSD da pasta só existia em quem o copiou à mão — no

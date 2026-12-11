@@ -84,7 +84,7 @@ public sealed class TaxaService
         if (dados.ParcelasDe is { } de && dados.ParcelasAte is { } ate && de > ate)
             throw new InvalidOperationException("A faixa de parcelas começa antes de terminar.");
         if (dados.VigenteDe is { } inicio && dados.VigenteAte is { } fim && inicio > fim)
-            throw new InvalidOperationException("A vigência começa antes de terminar.");
+            throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
         if (dados.Ativa)
             await RecusarEmpateAsync(dados, ct);
 

@@ -61,8 +61,19 @@ public sealed class FechamentoCaixaService
     public async Task ExigirDiaAbertoAsync(DateOnly dia, FormaPagamento? forma, CancellationToken ct = default)
     {
         if (forma == FormaPagamento.Dinheiro && await _repo.FechamentoCaixaDoDiaAsync(dia, ct) is { Reaberto: false })
-            throw new InvalidOperationException($"O caixa de {dia:dd/MM/yyyy} já foi conferido. Reabra o dia antes de alterar pagamentos em dinheiro.");
+            throw new InvalidOperationException(RecusaDiaConferido(dia,
+                SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro)));
     }
+
+    /// <summary>
+    /// A frase da trava do dia conferido (A35, homologação 11/12/2026). Quem não alcança o
+    /// "Reabrir" (a recepção) recebia "Reabra o dia" — uma ordem que ela não pode cumprir,
+    /// com o paciente no balcão. A frase diz o que cada um PODE fazer.
+    /// </summary>
+    public static string RecusaDiaConferido(DateOnly dia, bool podeReabrir) => podeReabrir
+        ? $"O caixa de {dia:dd/MM/yyyy} já foi conferido. Reabra o dia (Caixa › Fechamento › Reabrir) antes de alterar pagamentos em dinheiro."
+        : $"O caixa de {dia:dd/MM/yyyy} já foi conferido pelo gerente, e o dinheiro não entra mais nele. "
+          + "Peça ao gerente para reabrir o dia; se o paciente puder, registre o pagamento por Pix ou cartão.";
 
     /// <summary>
     /// O que o sistema apurou no dia, sem gravar nada. Traz junto o fechamento que já

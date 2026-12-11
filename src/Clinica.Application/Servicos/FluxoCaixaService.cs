@@ -101,15 +101,21 @@ public sealed class FluxoCaixaService
     ///
     /// Mês sem movimento entra na série ZERADO em vez de ser omitido: buraco na linha
     /// sugeriria "não medido", que aqui seria falso — o mês foi medido e não teve nada.
+    ///
+    /// <paramref name="mesesAFrente"/> (A14, homologação 11/12/2026): o previsto cai no mês do
+    /// VENCIMENTO, e a série que terminava no mês atual nunca mostrava as parcelas que vencem
+    /// depois dele — o pacote de 3 parcelas de 2027 não aparecia em lugar nenhum.
     /// </summary>
     public async Task<IReadOnlyList<MesFluxo>> ProjecaoAsync(
-        DateOnly referencia, int meses = 12, CancellationToken ct = default)
+        DateOnly referencia, int meses = 12, CancellationToken ct = default, int mesesAFrente = 0)
     {
         if (meses < 1) meses = 1;
+        if (mesesAFrente < 0) mesesAFrente = 0;
 
         var primeiro = new DateOnly(referencia.Year, referencia.Month, 1).AddMonths(-(meses - 1));
         var ultimo = new DateOnly(referencia.Year, referencia.Month, 1)
-            .AddMonths(1).AddDays(-1);
+            .AddMonths(1 + mesesAFrente).AddDays(-1);
+        meses += mesesAFrente;
 
         var lancamentos = await _repo.LancamentosDatadosNoPeriodoAsync(primeiro, ultimo, ct);
 
@@ -173,7 +179,11 @@ public sealed class FluxoCaixaService
     {
         var lancamentos = await _repo.LancamentosDatadosNoPeriodoAsync(inicio, fim, ct);
 
+        // A36 (homologação 11/12/2026): a leitura traz quem tem QUALQUER das datas no período;
+        // o cartão somava todos e não batia com a tabela "Mês a mês", que usa a data do fluxo
+        // (o pagamento, no realizado). Aqui vale a MESMA data da tabela.
         var considerados = lancamentos
+            .Where(l => l.DataDoFluxo >= inicio && l.DataDoFluxo <= fim)
             .Where(l => l.Status == StatusLancamento.Realizado
                         || (incluirPrevisto && l.Status == StatusLancamento.Previsto))
             .ToList();

@@ -211,6 +211,12 @@ public interface IClinicaRepositorio
     /// <summary>Lote com guias, atendimentos e pacientes carregados.</summary>
     Task<LoteTiss?> ObterLoteTissAsync(int loteId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Guias (de qualquer atendimento) já gravadas com EXATAMENTE este número, menos a guia
+    /// <paramref name="excetoCodigoId"/>; com atendimento e paciente, sem rastreio (A2, homologação 11/12/2026).
+    /// </summary>
+    Task<IReadOnlyList<CodigoFaturamento>> CodigosComNumeroDeGuiaAsync(string numero, int excetoCodigoId, CancellationToken ct = default);
+
     /// <summary>Guias baixadas do período (data do atendimento) que ainda não entraram em nenhum lote.</summary>
     Task<IReadOnlyList<CodigoFaturamento>> CodigosBaixadosSemLoteAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
@@ -1778,7 +1784,8 @@ public interface IClinicaRepositorio
     Task<LancamentoFinanceiro?> ObterLancamentoAsync(int lancamentoId, CancellationToken ct = default);
 
     /// <summary>
-    /// Lançamentos por data de competência, com categoria e paciente carregados.
+    /// Lançamentos pela data do FLUXO (realizado = pagamento, previsto = vencimento, o resto =
+    /// competência; A14, homologação 11/12/2026), com categoria e paciente carregados.
     /// <paramref name="limite"/> corta no SQL (nunca <c>Take()</c> depois de
     /// materializar); null = sem corte.
     /// </summary>

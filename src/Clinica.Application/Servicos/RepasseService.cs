@@ -70,6 +70,24 @@ public sealed class RepasseService
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
             throw new InvalidOperationException("Tipo de guia inválido.");
 
+        // A31 (homologação 11/12/2026): a MESMA regra (médico, convênio, tipo, modalidade) com
+        // outro valor e vigência sobreposta gravava sem aviso, e o fechamento escolhia uma das
+        // duas. Mudar o valor a partir de uma data é o Reajuste, que encerra a anterior.
+        if (dados.Ativa)
+        {
+            var igual = (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).FirstOrDefault(r =>
+                r.Id != dados.Id && r.Ativa
+                && string.Equals(Limpar(r.ConvenioCodigo), Limpar(dados.ConvenioCodigo), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
+                && r.TipoGuia == dados.TipoGuia
+                && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
+                && (dados.VigenteDe ?? DateOnly.MinValue) <= (r.VigenteAte ?? DateOnly.MaxValue));
+            if (igual is not null)
+                throw new InvalidOperationException(
+                    $"Já existe uma regra igual valendo nesse período ({igual.Descricao}). "
+                    + "Para mudar o valor a partir de uma data, use \"Reajuste\" nessa regra: ele encerra a anterior na véspera.");
+        }
+
         var destino = dados.Id == 0 ? null : await _repo.ObterRegraRepasseAsync(dados.Id, ct);
         // O que a regra dizia ANTES, para a trilha: "quem mudou a Amil de 65 para 70?".
         var antes = destino is null ? null : Retrato(destino);

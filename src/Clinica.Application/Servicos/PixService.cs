@@ -60,6 +60,9 @@ public sealed class PixService
     /// <summary>Sem identificador próprio, o padrão manda três asteriscos.</summary>
     private const string SemIdentificador = "***";
 
+    /// <summary>O maior valor que cabe nos 13 caracteres do campo 54 do BR Code.</summary>
+    public const decimal ValorMaximo = 9_999_999_999.99m;
+
     /// <summary>
     /// Monta o código Pix.
     /// </summary>
@@ -91,6 +94,15 @@ public sealed class PixService
         if (valor is <= 0m)
             throw new InvalidOperationException(
                 "Cobrança de Pix com valor zero ou negativo não é cobrança.");
+
+        // A27 (homologação 11/12/2026): 0,001 virava um Pix de R$ 0,00 (o campo 54 arredonda) e
+        // 99999999999 um código com 14 caracteres no valor, acima dos 13 do BR Code.
+        if (valor is { } digitado && Math.Round(digitado, 2) <= 0m)
+            throw new InvalidOperationException(
+                $"O valor {digitado.ToString(CultureInfo.GetCultureInfo("pt-BR"))} arredonda para R$ 0,00: o Pix vai em centavos. Confira o valor.");
+        if (valor is > ValorMaximo)
+            throw new InvalidOperationException(
+                "O valor passa do máximo que o código Pix comporta (R$ 9.999.999.999,99): confira os dígitos.");
 
         var chaveLimpa = Normalizar(chave);
         var tipo = tipoDeclarado ?? Classificar(chaveLimpa);

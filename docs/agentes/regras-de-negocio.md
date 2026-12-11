@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (199 tópicos, na ordem do arquivo)
+## Índice (200 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -210,6 +210,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - O MÉDICO QUE TAMBÉM É GERENTE FINALIZA COMO MÉDICO
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
 - Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números (dez/2026)
+- Financeiro e faturamento depois da homologação de 11/12/2026: datas digitadas, data do fluxo, categoria da origem e as travas de gravação dupla
 
 ---
 
@@ -5199,3 +5200,33 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     prestador" da gestão e das Regras TISS, ambas por ele) recusa o que não tem 14 números, com ou sem
     máscara. Ele sai no `cnpjContratado` do XML TISS, na guia em PDF e nos recibos. Em branco continua
     aceito: a falta é apontada na geração do lote (`TissExportService`).
+- **Financeiro e faturamento depois da homologação de 11/12/2026: datas digitadas, data do fluxo, categoria da origem e as travas de gravação dupla**
+  (relatório `homologacao-noite-20261211/financeiro-faturamento.md`, testes em
+  `tests/Clinica.Tests/Homologacao20261211/`). O que vale daqui em diante:
+  - **Toda data digitada passa por `Domain/Regras/DatasDigitadas`** (`Exigir`/`Conferir`): vazia
+    (01/01/0001) é "Informe…", antes de 2000 é "ano errado", futuro só onde o campo é de agenda ou
+    vencimento (até 5 anos). Mora no SERVIÇO, para valer nas quatro portas de baixa, no lote e no WPF.
+    Exceção deliberada: lançamento REALIZADO com competência futura é aceito quando o PAGAMENTO é
+    informado e não é futuro (o pagamento na marcação paga hoje a sessão de amanhã).
+  - **A data do fluxo é uma só** (A14/A36): realizado = pagamento, previsto = vencimento, o resto =
+    competência. `LancamentosNoPeriodoAsync`/`ValoresDeLancamentoNoPeriodoAsync` (Caixa, painel da
+    direção) e o `DataDoFluxo` do Fluxo de caixa usam a mesma regra; o cartão "por categoria" filtra pela
+    mesma data da tabela. O Fluxo mostra 3 meses À FRENTE (`ProjecaoAsync(mesesAFrente:)`) com o selo
+    "a vencer" — sem isso parcela de pacote de 2027 não aparecia em lugar nenhum.
+  - **Receita automática nasce na categoria da origem** (`CategoriaPorOrigem`, A43): ela olha o Id E a
+    navegação (a venda de pacote monta `PacotePaciente = pacote` sem Id ainda).
+  - **Travas contra gravar duas vezes** (A32, A37, A44, A45, A31, B-itens): a conferência "já existe" e
+    a gravação ficam DENTRO de `ExecutarGestaoAtomicaAsync` (advisory lock no Postgres). O SQLite dos
+    testes só prova o caso sequencial; o concorrente se prova em homologação com duas abas.
+  - **Receita do convênio não vira recibo ao paciente** (A39, `DocumentoFinanceiroService.ReceitaDeConvenio`).
+  - **Avisos que não bloqueiam**: número de guia já usado em outra guia (A2, `DarBaixaAsync` devolve o
+    aviso e grava); valor da guia 10× acima da tabela ou acima de R$ 10.000 sem tabela pergunta antes
+    de lançar (A15, `ConciliacaoNaTela.PerguntaDeValorFora`).
+  - **Frases que dizem o que fazer**: dia de caixa conferido diz "reabra" a quem pode e "peça ao gerente /
+    Pix ou cartão" a quem não pode (A35); guia sem regra de repasse por causa da vigência diz o período da
+    regra (A34, `SemRegraNoDia`); vigência invertida diz "a data final (Até) está antes da inicial".
+  - **Tela**: o `Modal` pergunta antes de descartar com Esc quando algo foi digitado, e a busca de
+    paciente com texto segura o Esc para si (A30); as abas Prazos e Clínica apagam o verde do topo e
+    notificam a recusa (A18); "dia(s)" virou plural de verdade (`PainelPendenciasFaturamento.Dias`).
+  - **Não feito de propósito**: dígito verificador do CNPJ da clínica (D22) — testes, sementes e a
+    homologação usam CNPJs fictícios sem DV válido; só o e-mail ganhou crítica.

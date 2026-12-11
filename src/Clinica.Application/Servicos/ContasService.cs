@@ -248,6 +248,25 @@ public sealed partial class ContasService
     }, ct);
 
     /// <summary>
+    /// "Adiar 7 dias" (A29, homologação 11/12/2026): conta com vencimento no futuro ganha os dias
+    /// a partir DO VENCIMENTO, não de hoje — antes, adiar uma conta que vencia em 30 dias a
+    /// trazia para daqui a 7. A vencida vai para hoje + dias. O vencimento anterior fica na trilha.
+    /// </summary>
+    public async Task<DateOnly> AdiarAsync(int lancamentoId, int dias = 7,
+        string? operador = null, CancellationToken ct = default)
+    {
+        var conta = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException($"Lançamento {lancamentoId} não encontrado.");
+        var novo = NovoVencimentoAoAdiar(conta.DataVencimento, DateOnly.FromDateTime(DateTime.Today), dias);
+        await ReagendarAsync(lancamentoId, novo, operador, ct);
+        return novo;
+    }
+
+    /// <summary>O maior entre o vencimento e hoje, mais os dias.</summary>
+    public static DateOnly NovoVencimentoAoAdiar(DateOnly? vencimento, DateOnly hoje, int dias)
+        => (vencimento is { } v && v > hoje ? v : hoje).AddDays(dias);
+
+    /// <summary>
     /// Adia o vencimento de uma conta em aberto. Renegociar prazo é rotina; o que não se
     /// faz é mexer no vencimento de conta já paga — a data em que ela venceu é fato, e
     /// reescrevê-la apagaria o atraso que de fato houve.

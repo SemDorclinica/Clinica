@@ -6,6 +6,8 @@
   A tela é dona do estado (aberto/fechado) e do que o formulário grava; o Modal só desenha
   a moldura. Esc fecha (= Cancelar), e o clique FORA não fecha: formulário pela metade
   perdido por um clique no lugar errado é o pior desfecho de um modal.
+  Esc com algo já digitado PERGUNTA antes de descartar (homologação 11/12, A30): um Esc dado
+  para fechar a lista de sugestões não pode levar o formulário inteiro junto.
 
   Maximizavel põe ao lado do × o botão de ocupar a tela inteira (o que a Window WPF tinha, e a
   clínica pediu de volta na prescrição de infusão): formulário longo cabe sem rolar a página.
@@ -30,7 +32,7 @@
                 <button type="button" class="fechar" aria-label="Fechar" @onclick="Fechar">×</button>
             </div>
         </header>
-        <div class="modal-corpo">
+        <div class="modal-corpo" @oninput="Alterou" @onchange="Alterou">
             @ChildContent
         </div>
         @if (Rodape is not null)
@@ -54,8 +56,10 @@
 
     [Parameter] public EventCallback AoFechar { get; set; }
 
+    [Inject] private IServiceProvider Servicos { get; set; } = default!;
+
     private ElementReference _caixa;
-    private bool _maximizado;
+    private bool _maximizado, _alterado, _perguntando;
 
     /// <summary>Abre já maximizado (a folha que lembra a escolha de quem usa — a receita, nov/2026).</summary>
     [Parameter] public bool MaximizadoInicial { get; set; }
@@ -82,5 +86,24 @@
 
     private Task Fechar() => AoFechar.InvokeAsync();
 
-    private Task Tecla(KeyboardEventArgs e) => e.Key == "Escape" ? Fechar() : Task.CompletedTask;
+    private void Alterou() => _alterado = true;
+
+    private async Task Tecla(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || _perguntando) return;
+        // Sem a camada de diálogos (teste que monta só o formulário), o Esc fecha como antes.
+        var dialogos = Servicos.GetService(typeof(Clinica.Ui.Blazor.Hospedagem.Dialogos)) as Clinica.Ui.Blazor.Hospedagem.Dialogos;
+        if (_alterado && dialogos is not null)
+        {
+            _perguntando = true;
+            try
+            {
+                if (!await dialogos.ConfirmarAsync("Descartar o que foi digitado?",
+                        "Este formulário tem dados que ainda não foram gravados. Fechar e perder o que foi digitado?",
+                        perigoso: true, confirmar: "Descartar")) return;
+            }
+            finally { _perguntando = false; }
+        }
+        await Fechar();
+    }
 }

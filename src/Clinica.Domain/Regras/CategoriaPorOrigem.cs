@@ -37,9 +37,12 @@ public static class CategoriaPorOrigem
     public static string? Codigo(LancamentoFinanceiro l)
     {
         if (l.Tipo != TipoLancamento.Entrada) return null;
-        if (l.PacotePacienteId is not null) return Pacote;
-        if (l.CodigoFaturamentoId is not null || l.FormaPagamento == FormaPagamento.Convenio) return GuiaConvenio;
-        if (l.AtendimentoId is not null || l.AgendamentoId is not null) return SessaoParticular;
+        // O vínculo pode vir pela NAVEGAÇÃO ainda sem Id (o pacote vendido no mesmo salvamento).
+        if (l.PacotePacienteId is not null || l.PacotePaciente is not null) return Pacote;
+        if (l.CodigoFaturamentoId is not null || l.CodigoFaturamento is not null
+            || l.FormaPagamento == FormaPagamento.Convenio) return GuiaConvenio;
+        if (l.AtendimentoId is not null || l.Atendimento is not null
+            || l.AgendamentoId is not null || l.Agendamento is not null) return SessaoParticular;
         return null;
     }
 }

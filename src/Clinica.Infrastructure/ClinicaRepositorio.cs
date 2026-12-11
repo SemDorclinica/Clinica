@@ -411,6 +411,14 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Include(l => l.Codigos).ThenInclude(c => c.GuiaAns)
             .FirstOrDefaultAsync(l => l.Id == loteId, ct);
 
+    public async Task<IReadOnlyList<CodigoFaturamento>> CodigosComNumeroDeGuiaAsync(string numero, int excetoCodigoId, CancellationToken ct = default)
+        => await _db.Codigos.AsNoTracking()
+            .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            .Where(c => c.Id != excetoCodigoId && c.NumeroGuiaReal == numero)
+            .OrderBy(c => c.Id)
+            .Take(5)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosBaixadosSemLoteAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Codigos
             .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
@@ -4050,12 +4058,15 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default)
     {
+        // A14 (homologação 11/12/2026): a mesma data do Fluxo (DataDoFluxo) — realizado pelo
+        // pagamento, previsto pelo VENCIMENTO. Pela competência, as três parcelas de um pacote
+        // vendido hoje para 2027 inflavam a "Projeção do mês" de dezembro.
         var q = _db.Lancamentos
             .Include(l => l.Categoria)
             .Include(l => l.Paciente)
-            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) >= inicio
-                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) <= fim)
-            .OrderByDescending(l => l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data)
+            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) >= inicio
+                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) <= fim)
+            .OrderByDescending(l => l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data)
             .ThenByDescending(l => l.Id);
 
         // O corte vai para o SQL: materializar o período inteiro para depois descartar
@@ -4094,8 +4105,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<Clinica.Application.Modelos.ValorLancamento>>
         ValoresDeLancamentoNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
-            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) >= inicio
-                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Data) <= fim)
+            .Where(l => (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) >= inicio
+                     && (l.Status == StatusLancamento.Realizado ? l.DataPagamento ?? l.Data : l.Status == StatusLancamento.Previsto ? l.DataVencimento ?? l.Data : l.Data) <= fim)
             .Select(l => new Clinica.Application.Modelos.ValorLancamento(
                 l.Tipo, l.Status, l.Valor, l.ValorTaxa, l.ValorImposto))
             .ToListAsync(ct);

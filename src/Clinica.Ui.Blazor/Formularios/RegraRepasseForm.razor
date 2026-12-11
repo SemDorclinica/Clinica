@@ -122,6 +122,12 @@
     [Parameter] public int? ProfissionalId { get; set; }
     [Parameter] public string? ConvenioCodigo { get; set; }
     [Parameter] public TipoCodigo? TipoGuia { get; set; }
+    /// <summary>
+    /// A34 (homologação 11/12/2026): o atalho "Cadastrar regra" de uma guia sem regra começa a
+    /// vigência no dia do ATENDIMENTO dela — o fechamento escolhe a regra por esse dia, e a regra
+    /// que começava hoje nunca alcançava a guia que a pediu.
+    /// </summary>
+    [Parameter] public DateOnly? VigenteDe { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
@@ -173,6 +179,7 @@
             _profissionalId = ProfissionalId;
             _convenio = ConvenioCodigo;
             _tipoGuia = TipoGuia;
+            if (VigenteDe is { } desde) _vigenteDe = desde;
         }
 
         try

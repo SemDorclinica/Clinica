@@ -191,16 +191,19 @@
         _mensagem = null;
         if (!DecisoesDaRodada.PodeDecidir()) { _mensagem = PainelPendenciasFaturamento.RodadaSemPermissao; return; }
         if (DecisoesDaRodada.ImpedimentoParaConcluir(_linhas, bloqueante: false) is { } impedimento) { _mensagem = impedimento; return; }
+        if (DecisoesDaRodada.ImpedimentoDaData(_linhas, _data) is { } data) { _mensagem = data; return; }
 
         _ocupado = true;
         string? falhas;
         try
         {
             using var escopo = Escopos.CreateScope();
+            var repetidos = new List<string>();
+            var decididas = _linhas.Count(l => !l.BaixadaNoFormulario && !l.SemDecisao);
             var aplicadas = await DecisoesDaRodada.AplicarAsync(_linhas, _data,
                 escopo.ServiceProvider.GetRequiredService<FaturamentoService>(),
-                escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>());
-            falhas = DecisoesDaRodada.ResumoDasFalhas(aplicadas);
+                escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>(), avisos: repetidos);
+            falhas = DecisoesDaRodada.ResumoDasFalhas(aplicadas, decididas, repetidos);
         }
         catch (Exception ex)
         {

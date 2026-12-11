@@ -208,7 +208,9 @@
     /// </summary>
     private async Task GerarAsync()
     {
-        if (_fim < _inicio) { _mensagem = "A data final é anterior à inicial — ajuste o período."; return; }
+        // A7 (homologação 11/12/2026): ano 0001 ou 9999 no período travava a consulta. A regra é a das datas digitadas.
+        if (Clinica.Domain.Regras.DatasDigitadas.ConferirPeriodo(_inicio, _fim, DateOnly.FromDateTime(DateTime.Today)) is { } erroPeriodo)
+        { _mensagem = erroPeriodo; return; }
         var geracao = ++_geracao;
         Carregando = true;
         _naoVerificado = false;
@@ -251,7 +253,9 @@
         if (_gerandoFechamento) return;
         // Pendências nominais (nome de paciente) saindo para um arquivo: saída de dado.
         if (!Exigir(Permissao.VerIndicadores, "gerar o fechamento do período")) return;
-        if (_fim < _inicio) { _mensagem = "A data final é anterior à inicial — ajuste o período."; return; }
+        // A7 (homologação 11/12/2026): ano 0001 ou 9999 no período travava a consulta. A regra é a das datas digitadas.
+        if (Clinica.Domain.Regras.DatasDigitadas.ConferirPeriodo(_inicio, _fim, DateOnly.FromDateTime(DateTime.Today)) is { } erroPeriodo)
+        { _mensagem = erroPeriodo; return; }
         _gerandoFechamento = true;
         _mensagem = null;
         try

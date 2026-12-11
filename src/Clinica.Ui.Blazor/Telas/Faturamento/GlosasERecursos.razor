@@ -145,7 +145,7 @@
                                 </td>
                                 <td>
                                     <Selo Tom="@TomDaSituacao(g)">@g.Situacao</Selo>
-                                    <span class="secundario">@(g.Codigo.DataGlosa is { } d ? $"em {Formato.Data(d)}" : "sem data de glosa")</span>
+                                    <span class="secundario">@g.QuandoDaSituacao</span>
                                 </td>
                                 <td class="direita">
                                     <div class="botoes-linha">
@@ -273,6 +273,10 @@
     private async Task ReapresentarAsync(GlosaNaTela g)
     {
         if (!Exigir(Permissao.RegistrarGlosa, "reapresentar a guia glosada")) return;
+        // D23 (homologação 11/12/2026): um clique mudava a situação sem pergunta e sem desfazer.
+        if (!await Dialogos.ConfirmarAsync("Reapresentar a guia",
+                $"Marcar a guia de {g.PacienteNome} como reapresentada ao convênio hoje? Depois disso só cabe \"Recuperada\".",
+                confirmar: "Reapresentar")) return;
         var ok = await ExecutarAsync(async () =>
         {
             using var escopo = Escopo();

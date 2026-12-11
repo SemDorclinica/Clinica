@@ -53,7 +53,7 @@
                                 {
                                     <input class="campo numero-guia @(l.CriticaDoNumero is not null ? "invalido" : null)" value="@l.NumeroGuia" maxlength="40"
                                            aria-label="@($"Número da guia — {l.Descricao}")" autocomplete="off"
-                                           @oninput="e => l.NumeroGuia = e.Value?.ToString()" />
+                                           @oninput="e => { l.NumeroGuia = e.Value?.ToString(); if (_mensagem == SemNumero) _mensagem = null; }" />
                                     @if (l.CriticaDoNumero is { } critica) { <span class="campo-erro">@critica</span> }
                                     else if (Dica(l) is { } dica) { <span class="campo-dica">@dica</span> }
                                 }
@@ -92,6 +92,9 @@
     private IReadOnlyList<LinhaDaRodada> _linhas = [];
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
     private string? _mensagem;
+
+    // D4 (homologação 11/12/2026): a recusa ficava na tela com os números já preenchidos.
+    private const string SemNumero = "Nenhuma linha tem número de guia — informe ao menos um para dar baixa.";
     private bool _ocupado;
 
     private static bool PodeBaixar => SessaoUsuario.Atual.Pode(Permissao.BaixarGuia);
@@ -132,18 +135,19 @@
         _mensagem = null;
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa nas guias. Fale com a direção da clínica."; return; }
         if (ComNumero == 0 && Baixadas > 0) { await AoConcluir.InvokeAsync(null); return; }
-        if (ComNumero == 0) { _mensagem = "Nenhuma linha tem número de guia — informe ao menos um para dar baixa."; return; }
+        if (ComNumero == 0) { _mensagem = SemNumero; return; }
         if (PainelPendenciasFaturamento.ImpedimentoDoLote(_linhas) is { } impedimento) { _mensagem = impedimento; return; }
-        if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
+        if (DecisoesDaRodada.ImpedimentoDaData(_linhas, _data) is { } data) { _mensagem = data; return; }
 
         _ocupado = true;
         string? aviso;
         try
         {
             using var escopo = Escopos.CreateScope();
+            var repetidos = new List<string>();
             var (feitas, falhas) = await PainelPendenciasFaturamento.BaixarLoteAsync(
-                _linhas, _data, escopo.ServiceProvider.GetRequiredService<FaturamentoService>());
-            aviso = PainelPendenciasFaturamento.AvisoDoLote(feitas, falhas);
+                _linhas, _data, escopo.ServiceProvider.GetRequiredService<FaturamentoService>(), avisos: repetidos);
+            aviso = PainelPendenciasFaturamento.AvisoDoLote(feitas, falhas, repetidos);
         }
         catch (Exception ex)
         {

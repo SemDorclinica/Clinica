@@ -72,10 +72,15 @@ public sealed class SementeFaturamento : ISemente
         db.ChangeTracker.Clear();
 
         // Uma glosa ainda no prazo de recurso e outra com o prazo vencido.
+        // A glosa chega DEPOIS da baixa (B3/B10, homologação 11/12/2026): a vencida é a da guia
+        // mais antiga, glosada no dia seguinte à baixa, mais de 30 dias atrás.
         if (antigos.Count >= 2)
         {
-            glosas.RegistrarAsync(antigos[0].Id, hoje.AddDays(-5), "Carteirinha sem cobertura para o procedimento", "1801", "Prévia").GetAwaiter().GetResult();
-            glosas.RegistrarAsync(antigos[1].Id, hoje.AddDays(-45), "Guia sem assinatura do beneficiário", "2006", "Prévia").GetAwaiter().GetResult();
+            var ordem = antigos.OrderBy(c => c.DataPrevistaFaturamento).ToList();
+            var vencida = ordem[0];
+            var noPrazo = ordem[^1];
+            glosas.RegistrarAsync(noPrazo.Id, hoje.AddDays(-5), "Carteirinha sem cobertura para o procedimento", "1801", "Prévia").GetAwaiter().GetResult();
+            glosas.RegistrarAsync(vencida.Id, vencida.DataPrevistaFaturamento.AddDays(2), "Guia sem assinatura do beneficiário", "2006", "Prévia").GetAwaiter().GetResult();
         }
         db.ChangeTracker.Clear();
 
@@ -94,7 +99,7 @@ public sealed class SementeFaturamento : ISemente
         var lotes = new LoteTissService(repo, new ParametrosService(repo));
         var lote = lotes.CriarAsync(hoje.AddDays(-60), hoje, "123456", "Prévia", "UnimedIntercambio").GetAwaiter().GetResult();
         if (lote is not null)
-            lotes.MarcarEnviadoAsync(lote.Id, hoje.AddDays(-10), "PROT-2026-0042", "Prévia").GetAwaiter().GetResult();
+            lotes.MarcarEnviadoAsync(lote.Id, hoje, "PROT-2026-0042", "Prévia").GetAwaiter().GetResult();
         db.ChangeTracker.Clear();
     }
 }

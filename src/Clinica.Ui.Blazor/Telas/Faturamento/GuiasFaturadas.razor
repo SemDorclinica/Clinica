@@ -264,9 +264,22 @@
     private async Task EstornarAsync(CodigoFaturamento c)
     {
         if (!Exigir(Permissao.EstornarBaixa, "estornar a baixa da guia")) return;
+        IReadOnlyList<string> consequencias = [];
+        try
+        {
+            using var escopo = Escopo();
+            consequencias = await escopo.ServiceProvider.GetRequiredService<FaturamentoService>()
+                .ConsequenciasDoEstornoAsync(c.Id);
+        }
+        catch (Exception ex)
+        {
+            // Sem a leitura, o estorno continua possível; só o aviso extra fica de fora.
+            Clinica.Application.Diagnostico.Registrar("Blazor — consequências do estorno", ex);
+        }
         var ok = await Dialogos.ConfirmarAsync("Confirmar estorno",
             $"Estornar a baixa desta guia de {c.Atendimento?.Paciente?.Nome}{(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "" : $" (guia {c.NumeroGuiaReal})")}?\n\n" +
-            "A pendência voltará a aparecer no painel para ser faturada novamente.", perigoso: true, confirmar: "Estornar a baixa");
+            "A pendência voltará a aparecer no painel para ser faturada novamente."
+            + string.Concat(consequencias.Select(a => "\n\n" + a)), perigoso: true, confirmar: "Estornar a baixa");
         if (!ok || Descartada) return;
 
         _ocupado = c.Id;

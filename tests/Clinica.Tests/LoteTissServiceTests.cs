@@ -13,6 +13,9 @@ namespace Clinica.Tests;
 /// <summary>Ciclo completo do lote TISS: criar → enviar (protocolo) → retorno com glosas.</summary>
 public class LoteTissServiceTests : IDisposable
 {
+    // A6 (homologação 11/12/2026): o envio fica entre a geração do lote (hoje) e hoje.
+    private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;
@@ -115,14 +118,14 @@ public class LoteTissServiceTests : IDisposable
             Array.Empty<RetornoGuiaDecisao>(), null);
         await cedo.Should().ThrowAsync<InvalidOperationException>();
 
-        await _lotes.MarcarEnviadoAsync(lote.Id, new DateOnly(2026, 7, 15), "PROT-42");
+        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "PROT-42");
 
         var enviado = await _lotes.ObterAsync(lote.Id);
         enviado.Status.Should().Be(StatusLoteTiss.Enviado);
         enviado.ProtocoloOperadora.Should().Be("PROT-42");
 
         // Demonstrativo: G-1 aceita, G-2 glosada com motivo ANS.
-        await _lotes.RegistrarRetornoAsync(lote.Id, new DateOnly(2026, 7, 25), new[]
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje, new[]
         {
             new RetornoGuiaDecisao(c1.Id, Glosada: false, null, null),
             new RetornoGuiaDecisao(c2.Id, Glosada: true, "2006", "quantidade acima da autorizada")
@@ -130,15 +133,62 @@ public class LoteTissServiceTests : IDisposable
 
         var processado = await _lotes.ObterAsync(lote.Id);
         processado.Status.Should().Be(StatusLoteTiss.Processado);
-        processado.DataRetorno.Should().Be(new DateOnly(2026, 7, 25));
+        processado.DataRetorno.Should().Be(Hoje);
 
         var g2 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c2.Id);
         g2.Glosa.Should().Be(StatusGlosa.Glosada);
         g2.MotivoGlosaCodigo.Should().Be("2006");
-        g2.DataLimiteRecurso.Should().Be(new DateOnly(2026, 7, 25).AddDays(ParametrosService.PrazoRecursoGlosaPadrao));
+        g2.DataLimiteRecurso.Should().Be(Hoje.AddDays(ParametrosService.PrazoRecursoGlosaPadrao));
 
         var g1 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c1.Id);
         g1.Glosa.Should().Be(StatusGlosa.SemGlosa);
+    }
+
+    // ---------- Homologação 11/12/2026: A1, A5, A6 ----------
+
+    [Fact]
+    public async Task A6_envio_e_retorno_com_data_vazia_futura_ou_fora_de_ordem_sao_recusados()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9101");
+        var lote = (await _lotes.CriarAsync(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), null))!;
+
+        await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, default, "P")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*data do envio*");
+        await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, new DateOnly(2099, 1, 1), "P")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*data do envio*");
+        await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, Hoje.AddDays(-1), "P")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*geração do lote*");
+
+        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "P");
+        await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, default, [], null)).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*data do retorno*");
+        await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, Hoje.AddDays(1), [], null)).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*data do retorno*");
+
+        // A5: glosada sem motivo, ou 9999 sem complemento.
+        await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, Hoje,
+                [new RetornoGuiaDecisao(c1.Id, true, null, null)], null)).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*motivo da glosa*");
+        await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, Hoje,
+                [new RetornoGuiaDecisao(c1.Id, true, "9999", " ")], null)).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*9999*complemento*");
+        (await _lotes.ObterAsync(lote.Id)).Status.Should().Be(StatusLoteTiss.Enviado);
+    }
+
+    [Fact]
+    public async Task A1_estorno_avisa_o_lote_e_lote_vazio_nao_pode_ser_enviado()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9201");
+        var lote = (await _lotes.CriarAsync(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), null))!;
+        var faturamento = new FaturamentoService(_repo);
+
+        var avisos = await faturamento.ConsequenciasDoEstornoAsync(c1.Id);
+        avisos.Should().ContainSingle(a => a.Contains($"lote nº {lote.Numero}") && a.Contains("fica vazio"));
+
+        await faturamento.EstornarBaixaAsync(c1.Id, "teste", "sec");
+        _db.ChangeTracker.Clear();
+        await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "P")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*está vazio*");
     }
 
     public void Dispose()
