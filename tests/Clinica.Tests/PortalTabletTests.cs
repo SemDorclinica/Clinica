@@ -170,6 +170,15 @@ public sealed class PortalTabletTests : IDisposable
     /// sem o cookie da primeira (aba anônima, cookie limpo, outra aba) — a sessão da primeira
     /// continuava viva nas abas já abertas e gravava em nome dela.
     /// </summary>
+    [Fact] public async Task Na_demo_o_aparelho_ficticio_e_de_todos_e_entrar_nao_derruba_ninguem()
+    {
+        usuario=await new AcessoService(repo).CriarAsync("Enfermagem fictícia","enfdemo","EnfDemo#2026",PerfilAcesso.Enfermagem);
+        var primeira=await svc.EntrarAsync(usuario,"tablet-ficticio",null,default,aparelhoCompartilhado:true);
+        var segunda=await svc.EntrarAsync(usuario,"tablet-ficticio",null,default,aparelhoCompartilhado:true);
+        Assert.Equal("equipe",primeira.Sessao.Modo);
+        Assert.Equal("equipe",segunda.Sessao.Modo);
+    }
+
     [Fact] public async Task Entrar_no_mesmo_aparelho_derruba_as_outras_sessoes_de_equipe_dele()
     {
         usuario=await new AcessoService(repo).CriarAsync("Recepção fictícia","recepteste","RecepTeste#2026",PerfilAcesso.Enfermagem);
