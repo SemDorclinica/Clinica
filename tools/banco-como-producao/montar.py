@@ -159,7 +159,7 @@ assert sql(conferencia_papel_ponte(papel)) == '', 'ponte_crm sem concessão'
 
 # 5) As garantias do atualizador sobre o papel do portal continuam valendo aqui.
 assert sql(f"SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relowner=(SELECT oid FROM pg_roles WHERE rolname='{PORTAL}')") == '0'
-donos = sql("SELECT pg_get_userbyid(relowner)||'='||count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' GROUP BY 1 ORDER BY 1")
+donos = sql("SELECT dono||'='||n FROM (SELECT pg_get_userbyid(relowner) dono, count(*) n FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' GROUP BY 1) t ORDER BY 1")
 resumo['tabelas_por_dono'] = donos.splitlines()
 (SAIDA / 'montagem.json').write_text(json.dumps(resumo, indent=2, ensure_ascii=False), encoding='utf-8')
 print('Tabelas por dono:', ', '.join(resumo['tabelas_por_dono']))
