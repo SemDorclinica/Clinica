@@ -37,7 +37,8 @@ public sealed class Rodada2CascaTests
     [InlineData("Bianca", "B")]
     [InlineData("  ", "?")]
     [InlineData(null, "?")]
-    [InlineData("ana souza", "AS")]
+    [InlineData("ana souza", "AS")]                            // minúscula não é conectivo
+    [InlineData("Maria dos Santos e Silva", "MS")]
     public void D16_iniciais_ignoram_sinais_tratamentos_e_conectivos(string? nome, string esperado)
         => Assert.Equal(esperado, IniciaisDoNome.De(nome));
 

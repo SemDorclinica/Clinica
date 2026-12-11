@@ -10,6 +10,10 @@ public static class IniciaisDoNome
 {
     private static readonly HashSet<string> Tratamentos = new(StringComparer.OrdinalIgnoreCase) { "dr", "dra", "sr", "sra" };
 
+    // Lista FECHADA: "não ter maiúscula" não é ser conectivo — "ana souza" digitado em minúsculas
+    // é "AS", não "S".
+    private static readonly HashSet<string> Conectivos = new(StringComparer.Ordinal) { "de", "da", "do", "das", "dos", "e", "d'" };
+
     public static string De(string? nome)
     {
         // O que está entre parênteses é observação ("(fictício)", "(inativo)"), não nome.
@@ -26,5 +30,5 @@ public static class IniciaisDoNome
         => char.IsLetter(p[0])
            && !p.EndsWith('.')
            && !Tratamentos.Contains(p)
-           && !(p.Length <= 3 && p.All(char.IsLower)); // de, da, do, das, dos, e
+           && !Conectivos.Contains(p);
 }
