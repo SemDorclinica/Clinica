@@ -82,13 +82,8 @@ public static class MesaDaDirecaoNaTela
     public static string Dinheiro(decimal valor) =>
         valor.ToString("C0", PtBr);
 
-    /// <summary>"Bom dia" / "Boa tarde" / "Boa noite" pela hora.</summary>
-    public static string Saudacao(int hora) => hora switch
-    {
-        < 12 => "Bom dia",
-        < 18 => "Boa tarde",
-        _ => "Boa noite"
-    };
+    /// <summary>"Bom dia" / "Boa tarde" / "Boa noite" pela hora (a regra mora em <see cref="SaudacaoPelaHora"/>).</summary>
+    public static string Saudacao(int hora) => SaudacaoPelaHora.Parte(hora);
 
     /// <summary>
     /// A régua do mês. A meta é a de FATURAMENTO da clínica inteira (sem profissional e sem

@@ -356,16 +356,7 @@
     private static string? Idade(Paciente p) => p.DataNascimento is null
         ? null : IdadeDoPaciente.Texto(p.DataNascimento, DateOnly.FromDateTime(DateTime.Today));
 
-    private static string Iniciais(string nome)
-    {
-        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return partes.Length switch
-        {
-            0 => "?",
-            1 => partes[0][..1].ToUpperInvariant(),
-            _ => (partes[0][..1] + partes[^1][..1]).ToUpperInvariant()
-        };
-    }
+    private static string Iniciais(string? nome) => IniciaisDoNome.De(nome);
 
     public void Dispose() => _espera?.Cancel();
 }

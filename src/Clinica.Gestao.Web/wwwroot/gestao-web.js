@@ -7,6 +7,17 @@ try { sessionStorage.removeItem('portal-ida-gestao'); } catch { /* sem armazenam
 // O botão "Recarregar a página" do aviso de reconexão (App.razor): a CSP não aceita onclick em linha.
 document.getElementById('reconexao-recarregar')?.addEventListener('click', () => location.reload());
 
+// G3-D2 (homologação 11/12): o blazor.web.js do .NET 8 avisa o servidor da saída com um ouvinte de
+// 'unload', que o Chrome já recusa ("Permissions policy violation: unload is not allowed") em toda tela.
+// O 'pagehide' é o evento certo para isso (e é o que o próprio Blazor usa a partir do .NET 9). Este
+// arquivo carrega ANTES do blazor.web.js (App.razor), então o ouvinte já nasce no evento certo.
+(() => {
+  const original = window.addEventListener;
+  window.addEventListener = function (tipo, ouvinte, opcoes) {
+    return original.call(this, tipo === 'unload' ? 'pagehide' : tipo, ouvinte, opcoes);
+  };
+})();
+
 window.gestaoWeb = {
   async baixar(nome, tipo, referencia, abrir) {
     const dados = await referencia.arrayBuffer();

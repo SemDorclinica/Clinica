@@ -108,15 +108,7 @@ public static class TelaDaEquipe
     public static bool AssinaDigitalmente(Profissional p) => Cpf.Valido(p.Cpf);
 
     /// <summary>Iniciais do avatar: primeira e última palavra que contam ("Dra. Helena Duarte" → "HD").</summary>
-    public static string Iniciais(string? nome)
-    {
-        var tratamentos = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "dr", "dr.", "dra", "dra.", "de", "da", "do", "das", "dos", "e" };
-        var partes = (nome ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(p => !tratamentos.Contains(p)).ToList();
-        if (partes.Count == 0) return "?";
-        var primeira = char.ToUpperInvariant(partes[0][0]);
-        return partes.Count == 1 ? primeira.ToString() : $"{primeira}{char.ToUpperInvariant(partes[^1][0])}";
-    }
+    public static string Iniciais(string? nome) => Clinica.Application.Formatacao.IniciaisDoNome.De(nome);
 
     /// <summary>
     /// A cor da agenda, normalizada ("#RRGGBB"), ou nulo quando não é uma cor que a agenda
