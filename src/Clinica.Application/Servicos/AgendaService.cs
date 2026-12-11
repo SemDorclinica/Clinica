@@ -2065,6 +2065,17 @@ public sealed class AgendaService
         return RegraDoNoLocal.AvisoDeRegistros(enfermagem, escrevendo);
     }
 
+    /// <summary>
+    /// A recusa do cancelamento ANTES da pergunta (homologação 11/12/2026, 2ª rodada): quem está
+    /// em atendimento hoje não pode ser cancelado — a tela dizia "está no local, cancelar?" e só
+    /// recusava depois do "sim". Nulo quando pode perguntar. A gravação confere de novo.
+    /// </summary>
+    public async Task<string?> RecusaAntesDeCancelarAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        return ag is null ? null : RegraDoNoLocal.RecusaAoEncerrar(ag, HoraDaClinica.Agora());
+    }
+
     public async Task<IReadOnlyList<string>> MarcarFaltaAsync(
         int agendamentoId, string? operador = null, CancellationToken ct = default)
         => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct);

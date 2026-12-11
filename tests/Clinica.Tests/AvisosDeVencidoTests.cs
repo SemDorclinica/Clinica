@@ -91,7 +91,7 @@ public class AvisosDeVencidoTests : IDisposable
         aviso.DiasDaGuiaMaisAtrasada.Should().Be(23);
         AvisosDeVencido.Selos(aviso, 10).Should().ContainSingle()
             .Which.Should().Be(new SeloDeVencido("2 guias vencidas · 23 dias", true,
-                "2 guias pendentes de baixa há 23 dias (o prazo é de 10) — peça o documento enquanto o paciente está aqui."));
+                "2 guias pendentes de baixa há 23 dias (o prazo é de 10) — peça o documento ao paciente no próximo contato."));
     }
 
     [Fact]

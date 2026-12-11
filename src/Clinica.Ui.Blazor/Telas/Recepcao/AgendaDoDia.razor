@@ -938,6 +938,13 @@
     private Task CancelarAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na fila do dia")) return false;
+        // Em atendimento hoje: recusa JÁ, antes da pergunta (2ª rodada da homologação, dez/2026).
+        using (var escopo = Escopo())
+            if (await escopo.ServiceProvider.GetRequiredService<AgendaService>().RecusaAntesDeCancelarAsync(l.AgendamentoId) is { } recusa)
+            {
+                await Dialogos.AvisoAsync("Não dá para cancelar agora", recusa);
+                return false;
+            }
         // A MESMA pergunta da Grade: "Cancelar" mora ao lado de "Marcar falta". O pedido do
         // paciente (WhatsApp) é aceito aqui mesmo — a pergunta diz de onde veio.
         // Casal: o serviço cancela OS DOIS — a pergunta e o aviso dizem isso (homologação, dez/2026).
@@ -947,7 +954,7 @@
             : ("Cancelar horário", l.EhCasal
                 ? CasalNaTela.PerguntaCancelarNaLinha(l.Paciente, l.ParceiroDoCasal, l.Horario)
                 : $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
-        if (l.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento) pergunta += RegraDaFalta.AvisoNoLocal(l.Paciente);
+        if (l.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento) pergunta += RegraDaFalta.AvisoNoLocal(l.Paciente, l.Etapa == EtapaFila.EmAtendimento);
         // Registro de enfermagem ou evolução em escrita (R6-A10, R8-A1): a recepção decide sabendo.
         using (var escopo = Escopo())
             pergunta += await escopo.ServiceProvider.GetRequiredService<AgendaService>()

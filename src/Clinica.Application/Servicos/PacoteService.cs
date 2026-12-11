@@ -196,6 +196,10 @@ public sealed class PacoteService
             throw new InvalidOperationException("Dê um nome ao pacote vendido.");
         if (dados.Valor < 0)
             throw new InvalidOperationException("O valor do pacote não pode ser negativo.");
+        // O MESMO teto do catálogo (homologação 11/12/2026, 2ª rodada): a venda aceitava
+        // R$ 99.999.999 como pago — o zero a mais só aparecia no caixa do mês.
+        if (dados.Valor > TetosDoParticular.ValorMaximo)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValor);
         if (dados.SessoesContratadas is { } sessoes && sessoes <= 0)
             throw new InvalidOperationException("O pacote precisa de ao menos uma sessão.");
         if (dados.Tipo == TipoPacote.Sessoes && dados.SessoesContratadas is null)
