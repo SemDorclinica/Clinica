@@ -146,6 +146,7 @@
                     <Campo Rotulo="Até"><input type="date" class="campo" value="@_materiaisFim.ToString("yyyy-MM-dd")" @onchange="e => _materiaisFim = LerData(e, _materiaisFim)" /></Campo>
                     <button type="button" class="botao" @onclick="CarregarMateriaisAsync"><Icone Nome="busca" />Consultar</button>
                 </div>
+                <Aviso Tom="erro" Texto="@_avisoMateriais" />
                 @if (!_materiaisFalhou)
                 {
                     <p class="resumo-aba">@_resumoMateriais@(PodeConfigurarMateriais ? null : " A ativação é da gerência.")</p>
@@ -298,7 +299,7 @@
     private List<MateriaisDoAtendimento> _atendimentosMateriais = [];
     private string _resumoMateriais = "Registro de materiais desativado.";
     private bool _materiaisFalhou, _salvandoModo;
-    private string? _erroMateriais;
+    private string? _erroMateriais, _avisoMateriais;
     private int _geracaoMateriais;
 
     // Formulários abertos (no máximo um de cada).
@@ -430,6 +431,11 @@
     private async Task CarregarMateriaisAsync()
     {
         var geracao = ++_geracaoMateriais;
+        // D58: período impossível é recusa de digitação, dita ao lado das datas — não falha de leitura.
+        _avisoMateriais = PodeEditar
+            ? TelaDoEstoque.RecusaDoPeriodoMateriais(_materiaisInicio, _materiaisFim, DateOnly.FromDateTime(DateTime.Today))
+            : null;
+        if (_avisoMateriais is not null) return;
         try
         {
             using var escopo = Escopo();

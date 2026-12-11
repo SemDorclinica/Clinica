@@ -212,12 +212,35 @@ public class CodigoFaturamento
         // história: fica registrado na observação, não no vínculo.
         LoteTissId = null;
 
+        // A glosa também sai (retestes de 11/12/2026): ela é a recusa da operadora àquela guia,
+        // com aquele número. Deixada no código, ela ficava numa "guia sem número" que travava o
+        // recurso e reaparecia presa ao número NOVO na baixa seguinte, como se a operadora
+        // tivesse glosado a guia corrigida. Como o lote, ela vira história na observação.
+        var glosaTxt = Glosa == StatusGlosa.SemGlosa ? ""
+            : $"; glosa anterior: {RotuloGlosa(Glosa)} em {DataGlosa:dd/MM/yyyy}"
+              + (string.IsNullOrWhiteSpace(MotivoGlosaCodigo) ? "" : $", código {MotivoGlosaCodigo}")
+              + (string.IsNullOrWhiteSpace(MotivoGlosa) ? "" : $", {MotivoGlosa}");
+        Glosa = StatusGlosa.SemGlosa;
+        DataGlosa = null;
+        MotivoGlosa = null;
+        MotivoGlosaCodigo = null;
+        DataLimiteRecurso = null;
+        DataReapresentacao = null;
+
         var quem = string.IsNullOrWhiteSpace(usuario) ? "?" : usuario;
         var quando = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
         var motivoTxt = string.IsNullOrWhiteSpace(motivo) ? "" : $" — {motivo}";
         var loteTxt = loteAnterior is null ? "" : $"; lote anterior: {loteAnterior}";
-        ObservacaoBaixa = $"[Estornado em {quando} por {quem}{motivoTxt}] (guia anterior: {guiaAnterior}{loteTxt})";
+        ObservacaoBaixa = $"[Estornado em {quando} por {quem}{motivoTxt}] (guia anterior: {guiaAnterior}{loteTxt}{glosaTxt})";
     }
+
+    private static string RotuloGlosa(StatusGlosa g) => g switch
+    {
+        StatusGlosa.Glosada => "glosada",
+        StatusGlosa.Reapresentada => "reapresentada",
+        StatusGlosa.Recuperada => "recuperada",
+        _ => "sem glosa"
+    };
 
     /// <summary>Registra a glosa de uma guia já faturada (baixada).</summary>
     public void RegistrarGlosa(DateOnly data, string? motivo, string? motivoCodigo = null, int prazoRecursoDias = 30)
