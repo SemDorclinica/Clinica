@@ -34,6 +34,16 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
             await EncerrarPreparadasAsync(velha.Id, "encerrado", "Equipe retomou o tablet", ct);
             velha.Modo = "revogada"; velha.ExpiraEm = Agora;
         }
+        // Homologação 11/12/2026 (G11-A1): o navegador tem UM cookie de sessão; quem entra agora
+        // neste aparelho substitui quem estava. As outras sessões de equipe deste aparelho só
+        // continuavam vivas nas abas já abertas — e gravavam em nome da pessoa anterior.
+        var anteriorId = anterior is null ? null : ContratoTablet.Hash(anterior);
+        foreach (var outra in await db.SessoesTablet.Where(x => x.Dispositivo == dispositivo && x.Modo == "equipe"
+                     && x.ExpiraEm > Agora && x.Id != anteriorId).ToListAsync(ct))
+        {
+            await EncerrarPreparadasAsync(outra.Id, "encerrado", "Outra pessoa entrou neste aparelho", ct);
+            outra.Modo = "revogada"; outra.ExpiraEm = Agora;
+        }
         var token = Token();
         var sessao = new SessaoTablet { Id=ContratoTablet.Hash(token), UsuarioId=u.Id,
             CredencialVersao=ContratoTablet.Hash(u.SenhaHash), Dispositivo=dispositivo, ExpiraEm=Agora+7_200_000,

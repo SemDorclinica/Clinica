@@ -485,4 +485,64 @@ public class ImportacaoPacientesTests : IDisposable
         previa.Linhas.Should().OnlyContain(l => !l.Avisos.Any(a => a.Contains("Sexo")));
         previa.AvisosGerais.Should().Contain(a => a.StartsWith("2 fichas sem sexo"));
     }
+
+    // ------------------------------------------------ dez/2026 — homologação da noite de 11/12
+
+    [Fact]
+    public async Task Previa_de_5000_linhas_sai_rapido_e_a_tabela_mostra_um_teto_com_as_que_pedem_olho_primeiro()
+    {
+        // G6-B1: com 5.000 linhas a prévia derrubava a conexão da gestão. Dados fictícios.
+        var sb = new StringBuilder(Cabecalho).Append('\n');
+        for (var i = 1; i <= 5000; i++)
+            sb.Append(i).Append(";Paciente Ficticio ").Append(i).Append(";;;01/02/1980;F;Unimed\n");
+        sb.Append("9001;;;;;F;Unimed\n");               // sem nome: não entra
+        sb.Append("9002;Convenio Estranho;;;;F;Bradesco\n"); // convênio sem destino: não entra
+
+        var relogio = System.Diagnostics.Stopwatch.StartNew();
+        var previa = await _servico.PreverAsync(Tabela(sb.ToString()), MapaPadrao(), Convenios);
+        relogio.Stop();
+
+        previa.Linhas.Should().HaveCount(5002);
+        previa.Criar.Should().Be(5000);
+        relogio.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20));
+
+        var (linhas, nota) = ImportacaoDePacientesNaTela.LinhasParaMostrar(previa);
+        linhas.Should().HaveCount(ImportacaoDePacientesNaTela.TetoDaTabelaDaPrevia);
+        linhas.Take(2).Should().OnlyContain(l => l.EhProblema, "as que não entram vêm primeiro");
+        nota.Should().Be("Arquivo grande: a tabela mostra 300 de 5.002 linhas (primeiro as que não entram e as com aviso). "
+                         + "O resumo acima conta todas, e Importar leva todas.");
+        ImportacaoDePacientesNaTela.ResumoDaPrevia(previa).Should().StartWith("5000 ficha(s) nova(s)");
+    }
+
+    [Fact]
+    public async Task Previa_pequena_mostra_todas_as_linhas_sem_nota()
+    {
+        var previa = await _servico.PreverAsync(Tabela(Cabecalho + "\n1;Ana;;;;F;Unimed\n"), MapaPadrao(), Convenios);
+        var (linhas, nota) = ImportacaoDePacientesNaTela.LinhasParaMostrar(previa);
+        linhas.Should().HaveCount(1);
+        nota.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Cpf_de_ficha_com_outro_nome_completa_mas_avisa()
+    {
+        // G17-A1: CPF que já existe numa ficha de OUTRO nome — fictícios.
+        _db.Pacientes.Add(new Paciente { Nome = "Casal Ana Ficticia", Documento = Cpf2, Convenio = Convenio.Amil, Sexo = Sexo.Feminino });
+        _db.Pacientes.Add(new Paciente { Nome = "José Fictício", Documento = Cpf3, Convenio = Convenio.Amil, Sexo = Sexo.Masculino });
+        await _db.SaveChangesAsync();
+
+        var csv = Cabecalho + "\n"
+            + $"1;Teste Ficticio Ana;{Cpf2};;;F;Unimed\n"
+            + $"2;JOSE FICTICIO;{Cpf3};;;M;Unimed\n";
+        var previa = await _servico.PreverAsync(Tabela(csv), MapaPadrao(), Convenios);
+
+        var ana = previa.Linhas.Single(l => l.Numero == 2);
+        ana.Destino.Should().Be(DestinoLinha.Completar);
+        ana.Avisos.Should().ContainSingle(a => a.Contains("O CPF é o da ficha \"Casal Ana Ficticia\"")
+                                               && a.Contains("confira se é a mesma pessoa"));
+
+        var jose = previa.Linhas.Single(l => l.Numero == 3);
+        jose.Destino.Should().Be(DestinoLinha.Completar);
+        jose.Avisos.Should().BeEmpty("o mesmo nome sem acento e em maiúsculas não é outra pessoa");
+    }
 }

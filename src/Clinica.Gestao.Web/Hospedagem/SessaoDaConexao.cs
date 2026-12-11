@@ -7,11 +7,18 @@ namespace Clinica.Gestao.Web.Hospedagem;
 /// <summary>
 /// Quem está NESTA conexão (Scoped = circuito do Blazor Server). A fotografia é feita uma vez,
 /// na abertura; o servidor a põe como `SessaoUsuario.Atual` em cada atividade da conexão
-/// (<see cref="AtividadeComSessao"/>) e a reconfere no banco a cada minuto.
+/// (<see cref="AtividadeComSessao"/>) e a reconfere no banco ANTES de cada atividade.
+///
+/// Homologação 11/12/2026 (R1-B2, R5-B1, G2-A2, G2-A3, G4-A2, G11-A1, A19, D45): a reconferência
+/// era de minuto em minuto, e nesse minuto a aba que ficou aberta continuava gravando depois do
+/// Sair, da desativação do usuário ou de outra pessoa entrar no mesmo navegador. Agora toda
+/// atividade (clique, digitação, retorno de JS) passa pela conferência, e a atividade de uma
+/// sessão que deixou de valer NÃO chega à tela: a aba volta ao login.
 /// </summary>
 public sealed class SessaoDaConexao
 {
-    public static readonly TimeSpan IntervaloDeConferencia = TimeSpan.FromMinutes(1);
+    /// <summary>Intervalo mínimo entre duas conferências: zero, toda atividade confere (uma leitura por chave primária).</summary>
+    public static readonly TimeSpan IntervaloDeConferencia = TimeSpan.Zero;
 
     public string? SessaoId { get; private set; }
 
@@ -34,6 +41,30 @@ public sealed class SessaoDaConexao
 
     public void Conferida(DateTimeOffset agora) => UltimaConferencia = agora;
 
+    /// <summary>
+    /// Confere a sessão no banco. Falso (e a conexão encerrada) quando ela deixou de valer — saiu,
+    /// venceu, senha trocada, usuário desativado, outra pessoa entrou no mesmo navegador — ou quando
+    /// o ACESSO do usuário mudou desde a abertura (perfil, permissões, login): a tela e o menu foram
+    /// montados com a fotografia antiga, então a aba recomeça e monta de novo com a nova.
+    /// </summary>
+    public async Task<bool> ReconferirAsync(SessaoDoPortalNaGestao portal, DateTimeOffset agora, CancellationToken ct = default)
+    {
+        if (Encerrada) return false;
+        if (SessaoId is not { } id) return true;
+        var valida = await portal.ReconferirAsync(id, ct);
+        if (valida is null || !MesmoAcesso(Sessao, SessaoUsuario.Fotografar(valida.Usuario)))
+        {
+            Encerrar();
+            return false;
+        }
+        Conferida(agora);
+        return true;
+    }
+
+    private static bool MesmoAcesso(SessaoUsuario a, SessaoUsuario b)
+        => a.UsuarioId == b.UsuarioId && a.Login == b.Login && a.Perfil == b.Perfil
+           && a.Efetivas == b.Efetivas && a.ProfissionalId == b.ProfissionalId;
+
     public void Encerrar()
     {
         if (Encerrada) return;
@@ -46,7 +77,9 @@ public sealed class SessaoDaConexao
 /// <summary>
 /// Cada atividade da conexão (um clique, uma renderização, um retorno de JS) roda com a sessão
 /// DESTA conexão em `SessaoUsuario.Atual` — é o que impede duas pessoas no mesmo servidor de
-/// verem a permissão uma da outra. E, passado o intervalo, reconfere a sessão do portal.
+/// verem a permissão uma da outra. E reconfere a sessão do portal antes de cada atividade: se ela
+/// deixou de valer, a atividade é descartada (o clique de quem já saiu não grava nada) e a raiz
+/// leva a aba de volta ao login.
 /// </summary>
 public sealed class AtividadeComSessao(SessaoDaConexao conexao, IServiceScopeFactory escopos, TimeProvider relogio)
     : CircuitHandler
@@ -55,19 +88,18 @@ public sealed class AtividadeComSessao(SessaoDaConexao conexao, IServiceScopeFac
         Func<CircuitInboundActivityContext, Task> next)
         => async contexto =>
         {
-            await ReconferirSePrecisoAsync();
+            if (!await AindaValeAsync()) return;
             using (SessaoUsuario.UsarNesteFluxo(() => conexao.Sessao))
                 await next(contexto);
         };
 
-    private async Task ReconferirSePrecisoAsync()
+    private async Task<bool> AindaValeAsync()
     {
-        if (conexao.SessaoId is not { } id || conexao.Encerrada) return;
+        if (conexao.Encerrada) return false;
+        if (conexao.SessaoId is null) return true;   // a abertura: a raiz confere e inicia a conexão
         var agora = relogio.GetUtcNow();
-        if (agora - conexao.UltimaConferencia < SessaoDaConexao.IntervaloDeConferencia) return;
+        if (agora - conexao.UltimaConferencia < SessaoDaConexao.IntervaloDeConferencia) return true;
         using var escopo = escopos.CreateScope();
-        var valida = await escopo.ServiceProvider.GetRequiredService<SessaoDoPortalNaGestao>().ReconferirAsync(id, default);
-        if (valida is null) conexao.Encerrar();
-        else conexao.Conferida(agora);
+        return await conexao.ReconferirAsync(escopo.ServiceProvider.GetRequiredService<SessaoDoPortalNaGestao>(), agora);
     }
 }

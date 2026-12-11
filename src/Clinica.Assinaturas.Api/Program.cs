@@ -311,6 +311,9 @@ app.MapPost("/api/entrar",async(HttpContext ctx,Entrada pedido,AcessoService ace
 {
     if(pedido.Login?.Length is not (>=3 and <=80) || pedido.Senha?.Length is not (>0 and <=200)) throw new UnauthorizedAccessException();
     var resultado=await acesso.AutenticarAsync(pedido.Login,pedido.Senha,ct:ctx.RequestAborted);
+    // Homologação 11/12/2026 (G2-A4): com a senha CERTA e a troca pendente, a resposta era a mesma
+    // da senha errada — a direção achava que tinha digitado errado e a pessoa nova não entrava.
+    if(resultado.Sucesso && resultado.Usuario is { DeveTrocarSenha: true }) return Results.Json(new {erro=AcessoAoPortal.SenhaProvisoria},statusCode:403);
     if(!resultado.Sucesso || resultado.Usuario is not { } u || !svc.PodeEntrar(u)) throw new UnauthorizedAccessException();
     // O aparelho ganha identidade aqui; ela sozinha não abre nada — é a âncora da sessão e da confiança.
     var dispositivo=DispositivoRegistrado(ctx);

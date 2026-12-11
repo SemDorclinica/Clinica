@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
 
@@ -117,6 +118,28 @@ public sealed class AcessoProntuarioService
     /// <summary>Prefixo das ações de leitura na trilha — é o que a tela filtra.</summary>
     public const string PrefixoAcao = "ProntuarioAcessado";
 
+    /// <summary>Prefixo das leituras gravadas pelo Posto Clínico e pelo portal (tablet ou navegador).</summary>
+    public const string PrefixoDoPosto = "Tablet";
+
+    /// <summary>
+    /// O que conta como LEITURA do prontuário na pergunta "quem abriu" (dez/2026, G10-A1/G16-A1).
+    /// Os apps gravam <c>ProntuarioAcessado:*</c>; o Posto Clínico e o portal gravam a leitura
+    /// com o nome do que foi lido (<c>TabletFichaConsultada</c>, <c>TabletRascunhoConsultado</c>,
+    /// <c>TabletClinicoPdf</c>…). Sem esta lista a médica que abre a ficha pelo navegador não
+    /// aparecia em "Quem abriu este prontuário" — a trilha ficava sem quem mais lê.
+    /// Expressão (e não método) porque vai ao banco: o corte acontece no SQL.
+    /// </summary>
+    public static readonly Expression<Func<EventoAuditoria, bool>> EhLeituraDoProntuario = e =>
+        e.Acao.StartsWith(PrefixoAcao)
+        || (e.Acao.StartsWith(PrefixoDoPosto)
+            && (e.Acao.Contains("Consultad") || e.Acao == "TabletClinicoPdf"));
+
+    /// <summary>
+    /// Quantas leituras cruas a trilha busca para cada linha mostrada: o posto grava UMA linha
+    /// por tela lida (ficha, rascunho, infusão…), e a mesma consulta vira dezenas delas.
+    /// </summary>
+    public const int LeiturasPorLinha = 10;
+
     public AcessoProntuarioService(IClinicaRepositorio repo, Func<DateTime>? agora = null)
     {
         _repo = repo;
@@ -208,16 +231,49 @@ public sealed class AcessoProntuarioService
     /// deixá-la montar o filtro na tela de auditoria: ninguém investiga um acesso indevido
     /// adivinhando o nome da ação.
     /// </summary>
-    public Task<IReadOnlyList<EventoAuditoria>> DoPacienteAsync(
+    public async Task<IReadOnlyList<EventoAuditoria>> DoPacienteAsync(
         int pacienteId, int limite = 300, CancellationToken ct = default)
-        // O filtro casa a ação por PREFIXO, então "ProntuarioAcessado" traz as cinco
-        // origens de uma vez — e o corte acontece no banco.
-        => _repo.ConsultarAuditoriaAsync(new Modelos.FiltroAuditoria
+    {
+        // Leituras dos apps E do posto (dez/2026, G10-A1), cortadas no banco.
+        var cruas = await _repo.ConsultarAuditoriaAsync(new Modelos.FiltroAuditoria
         {
             PacienteId = pacienteId,
-            Acao = PrefixoAcao,
-            Limite = limite
+            SomenteLeiturasDoProntuario = true,
+            Limite = Math.Max(limite, 1) * LeiturasPorLinha
         }, ct);
+        return Agrupar(cruas).Take(limite).ToList();
+    }
+
+    /// <summary>
+    /// Junta as leituras da MESMA pessoa feitas dentro da <see cref="JanelaDeSilencio"/> numa
+    /// linha só (a mais recente), por origem. É a mesma regra que os apps aplicam ao GRAVAR; o posto grava
+    /// uma linha por tela, e sem isto uma consulta pelo tablet viraria vinte "acessos" e
+    /// empurraria para fora do corte quem abriu antes. Pessoas diferentes nunca se juntam, e a
+    /// mesma pessoa à tarde é outro acesso. Entrada do mais recente para o mais antigo.
+    /// </summary>
+    public static IReadOnlyList<EventoAuditoria> Agrupar(IEnumerable<EventoAuditoria> eventos)
+    {
+        var resultado = new List<EventoAuditoria>();
+        var ultimoMostrado = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in eventos.OrderByDescending(x => x.DataHora).ThenByDescending(x => x.Id))
+        {
+            // A ORIGEM continua separando: ficha no balcão e prontuário no consultório são
+            // acessos de natureza diferente. As telas do posto são uma origem só.
+            var origem = e.Acao.StartsWith(PrefixoDoPosto, StringComparison.Ordinal) ? PrefixoDoPosto : e.Acao;
+            var quem = (e.Operador ?? string.Empty) + "|" + origem;
+            if (ultimoMostrado.TryGetValue(quem, out var maisRecente)
+                && maisRecente - e.DataHora < JanelaDeSilencio)
+            {
+                // Mesma sessão de leitura: estende a janela para trás, para uma consulta
+                // longa (uma hora no posto) continuar sendo UM acesso.
+                ultimoMostrado[quem] = e.DataHora;
+                continue;
+            }
+            ultimoMostrado[quem] = e.DataHora;
+            resultado.Add(e);
+        }
+        return resultado;
+    }
 
     private async Task<bool> DentroDaJanelaAsync(
         int pacienteId, string operador, string acao, CancellationToken ct)

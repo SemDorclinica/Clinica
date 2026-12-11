@@ -284,6 +284,12 @@ public sealed class ImportacaoPacientesService
             if (cpf is not null && porCpf.TryGetValue(cpf, out var porDoc))
             {
                 existente = porDoc;
+                // CPF igual com NOME diferente (dez/2026, G17-A1): um CPF digitado errado no
+                // sistema antigo juntaria duas pessoas sem ninguém ver. Completa, mas avisa —
+                // comparando sem acento nem maiúscula, para "JOSE" e "José" não acusarem.
+                if (SugestorDeMapeamento.Normalizar(porDoc.Nome) != SugestorDeMapeamento.Normalizar(nome))
+                    avisos.Add($"O CPF é o da ficha \"{porDoc.Nome}\", mas o nome no arquivo é outro — "
+                               + "confira se é a mesma pessoa antes de importar.");
             }
             else if (porNome.TryGetValue(SugestorDeMapeamento.Normalizar(nome), out var homonimos))
             {

@@ -26,3 +26,9 @@ REVOKE ALL ON "__EFMigrationsHistory" FROM "clinica-gestao";
 REVOKE DELETE ON "Evolucoes", "VersoesEvolucao", "Anamneses", "VersoesAnamnese", "AnexosProntuario",
   "DocumentosClinicos", "PrescricoesInternas", "EvolucoesEnfermagem", "AvaliacoesClinicas", "MedidasClinicas",
   "ResultadosExame", "Consentimentos", "AssinaturasDocumento", "ArquivosAssinados" FROM "clinica-gestao";
+-- O HISTÓRICO das correções não se reescreve e anexo/assinatura não se apaga (dez/2026, X2-A2). É o mesmo
+-- que a migration 20261211160000_GestaoNaoReescreveHistoricoClinico faz no banco já instalado; aqui fica
+-- para quem reinstalar o papel não devolver o privilégio pelo GRANT ... ON ALL TABLES acima.
+REVOKE UPDATE ON "VersoesEvolucao", "VersoesAnamnese" FROM "clinica-gestao";
+REVOKE DELETE ON "AnexosPaciente", "ArquivosAnexoPaciente", "RespostasAvaliacao", "TracosAssinatura",
+  "ColetasRemotasTermo", "CertificadosA1" FROM "clinica-gestao";

@@ -118,6 +118,17 @@ public sealed class ParametrosService
             return;
         }
 
+        // Dez/2026 (G5-A1): o segredo cifrado muda a cada gravação mesmo quando o valor é o
+        // mesmo; regravar o igual poria "trocado" na Auditoria sem ninguém ter trocado nada.
+        var gravado = await _repo.ObterConfiguracaoAsync(nome, ct);
+        if (gravado is not null && ProtecaoSegredoGlobal.EstaProtegido(gravado))
+        {
+            string? anterior = null;
+            try { anterior = protetor.Revelar(nome, gravado); }
+            catch (Exception) { /* ilegível: grava o novo por cima, como antes */ }
+            if (string.Equals(anterior, valor, StringComparison.Ordinal)) return;
+        }
+
         await _repo.SalvarConfiguracaoAsync(nome, protetor.Proteger(nome, valor), ct);
     }
 

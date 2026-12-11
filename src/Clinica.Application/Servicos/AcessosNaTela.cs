@@ -234,9 +234,9 @@ public static class AcessosNaTela
     /// troca) e a repetição — sem ver o texto, a repetição é o que pega o erro de digitação.
     /// Devolve só a explicação, nunca a senha.
     /// </summary>
-    public static string? CriticarSenha(string? senha, string? repeticao)
+    public static string? CriticarSenha(string? senha, string? repeticao, string? login = null)
     {
-        if (HashSenha.Criticar(senha) is { } critica) return critica;
+        if (HashSenha.Criticar(senha, login is null ? null : UsuarioSistema.NormalizarLogin(login)) is { } critica) return critica;
         return string.Equals(senha, repeticao, StringComparison.Ordinal)
             ? null
             : "As duas senhas não são iguais. Digite de novo.";
@@ -252,7 +252,7 @@ public static class AcessosNaTela
         if (string.IsNullOrWhiteSpace(nome)) return "Informe o nome do usuário.";
         if (novo && string.IsNullOrWhiteSpace(login)) return "Informe o login.";
         if (!novo && string.IsNullOrEmpty(senha) && string.IsNullOrEmpty(repeticao)) return null;
-        return CriticarSenha(senha, repeticao);
+        return CriticarSenha(senha, repeticao, login);
     }
 
     /// <summary>

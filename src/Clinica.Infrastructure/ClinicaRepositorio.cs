@@ -1307,6 +1307,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     {
         InvalidarConfiguracoes();
         var existe = await _db.Configuracoes.FirstOrDefaultAsync(c => c.Chave == chave, ct);
+
+        // Dez/2026 (G5-A1): toda mudança de configuração feita por gente entra na trilha, no
+        // MESMO SaveChanges. O que se audita e como se escreve: AuditoriaDeConfiguracao.
+        await AuditarConfiguracaoAsync(chave, existe?.Valor, valor, ct);
+
         if (existe is null)
             await _db.Configuracoes.AddAsync(new ConfiguracaoGlobal { Chave = chave, Valor = valor }, ct);
         else
@@ -1326,6 +1331,19 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             }
             existe.Valor = valor;
         }
+    }
+
+    private async Task AuditarConfiguracaoAsync(string chave, string? antes, string? depois, CancellationToken ct)
+    {
+        if (Clinica.Application.Servicos.AuditoriaDeConfiguracao.Descrever(chave, antes, depois) is not { } detalhe)
+            return;
+        var operador = SessaoUsuario.Atual.Operador;
+        await _db.Auditoria.AddAsync(new EventoAuditoria
+        {
+            Operador = operador.Length > 80 ? operador[..80] : operador,
+            Acao = Clinica.Application.Servicos.AuditoriaDeConfiguracao.Acao,
+            Detalhe = detalhe
+        }, ct);
     }
 
     private static bool EhCredencialGlobal(string chave)
@@ -1355,6 +1373,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             if (existente.Valor.StartsWith("enc:", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
                     "Não é possível substituir uma credencial protegida sem habilitar a proteção e fornecer a chave.");
+            await AuditarConfiguracaoAsync(chave, existente.Valor, valor, ct);
             // A coluna Valor é concurrency token. Se outra conexão proteger o segredo
             // antes do SaveChanges, o UPDATE com o valor original afeta zero linhas e
             // o EF reverte toda a gravação do formulário.
@@ -1364,6 +1383,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         {
             // Uma inserção concorrente de qualquer valor falha por chave duplicada; não
             // há caminho de UPSERT que possa sobrescrever uma credencial cifrada.
+            await AuditarConfiguracaoAsync(chave, null, valor, ct);
             await _db.Configuracoes.AddAsync(new ConfiguracaoGlobal { Chave = chave, Valor = valor }, ct);
         }
     }
@@ -3981,7 +4001,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     {
         var q = _db.Auditoria.AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(filtro.Acao))
+        if (filtro.SomenteLeiturasDoProntuario)
+            q = q.Where(Clinica.Application.Servicos.AcessoProntuarioService.EhLeituraDoProntuario);
+        else if (!string.IsNullOrWhiteSpace(filtro.Acao))
         {
             // PREFIXO na acao: "Conta" acha ContaCriada e ContaReagendada. As acoes sao
             // nomes compostos por familia, e o prefixo e a forma natural de pedir a familia.

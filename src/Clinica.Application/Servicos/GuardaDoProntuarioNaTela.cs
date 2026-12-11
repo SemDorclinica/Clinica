@@ -74,14 +74,24 @@ public static class GuardaDoProntuarioNaTela
     public static LinhaDeAcessoAoProntuario Acesso(EventoAuditoria e) => new(
         Quando: e.DataHora.ToString("dd/MM/yyyy HH:mm", PtBr),
         Operador: e.Operador,
-        Porta: string.IsNullOrWhiteSpace(e.Detalhe) ? "Prontuário acessado" : e.Detalhe!);
+        Porta: e.Acao.StartsWith(AcessoProntuarioService.PrefixoDoPosto, StringComparison.Ordinal)
+            ? PortaDoPosto
+            : string.IsNullOrWhiteSpace(e.Detalhe) ? "Prontuário acessado" : e.Detalhe!);
+
+    /// <summary>
+    /// A porta das leituras do Posto Clínico (dez/2026, G10-A1). O posto grava uma linha por
+    /// tela lida e o detalhe dela fala só em "tablet" — mas a médica também o abre no
+    /// navegador do consultório (G16-A1).
+    /// </summary>
+    public const string PortaDoPosto = "Posto Clínico (tablet ou navegador)";
 
     /// <summary>A frase sobre a trilha — o vazio DIZ desde quando ela existe.</summary>
     public static string ResumoDosAcessos(int quantos)
         => quantos == 0
             ? "Nenhum acesso registrado — a trilha de leitura existe desde a versão da "
               + "parcela 52; aberturas anteriores a ela não deixaram rastro."
-            : $"{quantos} acesso(s) registrados"
+            : $"{quantos} acesso(s) registrados (leituras da mesma pessoa em até "
+              + $"{(int)AcessoProntuarioService.JanelaDeSilencio.TotalMinutes} min contam como um)"
               + (quantos == LimiteDeAcessos ? $" (mostrando os {LimiteDeAcessos} mais recentes)" : string.Empty)
               + ".";
 

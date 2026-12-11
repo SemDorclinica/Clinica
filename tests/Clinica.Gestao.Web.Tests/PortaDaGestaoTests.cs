@@ -243,6 +243,50 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.Null(await sessao.ReconferirAsync(id, default));
     }
 
+    /// <summary>
+    /// Homologação 11/12/2026 (R1-B2, R5-B1, G2-A2, G2-A3, G4-A2, A19, D45): a aba aberta
+    /// continuava gravando até um minuto depois do Sair, da desativação ou da troca de permissão.
+    /// Agora a conferência é a CADA atividade, e a mudança de acesso também derruba a aba.
+    /// </summary>
+    [Theory]
+    [InlineData("sair")]
+    [InlineData("desativar")]
+    [InlineData("permissao")]
+    [InlineData("perfil")]
+    public async Task A_aba_aberta_cai_na_atividade_seguinte(string oQueAconteceu)
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        using var escopo = _fabrica.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+        var portal = new SessaoDoPortalNaGestao(db, TimeProvider.System);
+        var id = ContratoTablet.Hash(s.Token);
+        var conexao = new SessaoDaConexao();
+        conexao.Iniciar((await portal.ReconferirAsync(id, default))!, DateTimeOffset.UtcNow);
+        var encerrou = 0;
+        conexao.Encerrou += () => encerrou++;
+        // Um segundo depois, sem mudança nenhuma: continua valendo (não há "minuto de graça" a esperar).
+        Assert.Equal(TimeSpan.Zero, SessaoDaConexao.IntervaloDeConferencia);
+        Assert.True(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+
+        var sessao = db.SessoesTablet.Single(t => t.Id == id);
+        var u = db.Usuarios.Single(x => x.Id == sessao.UsuarioId);
+        switch (oQueAconteceu)
+        {
+            case "sair": sessao.Modo = "revogada"; break;
+            case "desativar": u.Ativo = false; break;
+            case "permissao": u.PermissoesNegadas |= Permissao.EditarPaciente; break;
+            case "perfil": u.Perfil = PerfilAcesso.Recepcao; break;
+        }
+        await db.SaveChangesAsync();
+
+        Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+        Assert.True(conexao.Encerrada);
+        Assert.Equal(1, encerrou);
+        Assert.False(conexao.Sessao.Pode(Permissao.VerAgenda));
+        // Atividade seguinte da mesma aba: continua recusada, sem ir de novo ao banco.
+        Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+    }
+
     [Fact]
     public async Task Cookie_do_aparelho_de_outra_pessoa_nao_abre_a_sessao()
     {

@@ -2307,7 +2307,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   **nome original fica na auditoria** — é o que liga o pedido ao registro, e a trilha é o
   único lugar onde esse vínculo pode existir sem expor o dado na operação do dia a dia.
   `Permissao.AnonimizarDados` nasce **separada de `EditarProntuario`**: evolução escrita se
-  corrige, anonimização não tem volta — o balcão exporta (`VerProntuario`), a direção elimina.
+  corrige, anonimização não tem volta — exportar pede `VerProntuario` (a recepção não tem: encaminha o pedido à direção), a direção elimina (dez/2026, G12-A1: o texto antigo prometia "o balcão exporta").
 - **Recibo e orçamento** (`DocumentoFinanceiroService`, parcela 4): mesmas regras do
   documento clínico — numerados por ano e por tipo (`REC 2026/0001`), não se apagam,
   cancelam-se com motivo, e os **valores ficam gravados na emissão**. O recibo aponta

@@ -157,11 +157,14 @@
             @Cabeca("Conclusão automática das sessões", "O médico usa apenas Salvar sessão; o sistema conclui a sessão sozinho depois do prazo, e as guias são geradas uma única vez.", _pendConclusao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_conclusaoAutomatica ? null : "pendente")">@ConfiguracoesDaClinicaNaTela.SituacaoConclusao(_conclusaoAutomatica)</p>
+                <label class="marcar"><input type="checkbox" checked="@_ligarConclusao"
+                       @onchange="@(e => { _ligarConclusao = e.Value is true; _pendConclusao = true; })" /> Ligar a conclusão automática</label>
                 <div class="cfg-grupo">
                     <h3>Prazo</h3>
                     <div class="cfg-linha-curta">
                         <Campo Rotulo="Horas após a última gravação" Dica="De 1 a 720 horas. Ex.: 24.">
                             <input class="campo" inputmode="numeric" maxlength="3" aria-label="Prazo para conclusão automática em horas"
+                                   disabled="@(!_ligarConclusao)" placeholder="Ex.: 24"
                                    @bind="_prazoConclusao" @bind:event="oninput" @bind:after="() => _pendConclusao = true" />
                         </Campo>
                     </div>
@@ -612,7 +615,8 @@
     private string? _razaoSocial, _nomeFantasia, _cnpj, _cnes, _endereco, _telefone, _email, _chavePix, _cidade, _codigoNaOperadora, _registroAns;
     // Atendimento
     private List<OpcaoEnfermagem> _modalidadesEnfermagem = [];
-    private bool _conclusaoAutomatica, _lendoPendencias;
+    private bool _conclusaoAutomatica, _ligarConclusao, _lendoPendencias;
+    private int _prazoGravado = 24;
     private string? _prazoConclusao;
     private List<SessaoPendenteDeConclusao> _pendencias = [];
     private string _resumoPendencias = string.Empty;
@@ -855,9 +859,12 @@
         }
     }
 
+    private DadosDaClinica? _clinicaComoAbriu;
+
     private void PublicarClinica(LidoClinica l)
     {
         var d = l.Dados;
+        _clinicaComoAbriu = d;
         (_razaoSocial, _nomeFantasia, _cnpj, _cnes, _endereco, _telefone, _email, _chavePix, _cidade, _codigoNaOperadora, _registroAns) =
             (d.RazaoSocial, d.NomeFantasia, d.Cnpj, d.Cnes, d.Endereco, d.Telefone, d.Email, d.ChavePix, d.Cidade, d.CodigoNaOperadora, d.RegistroAnsOperadora);
         _pendClinica = false;
@@ -887,8 +894,10 @@
     private void PublicarConclusao(LidoConclusao l)
     {
         _modalidadesEnfermagem = l.Modalidades;
-        _conclusaoAutomatica = l.Automatica;
-        _prazoConclusao = l.Horas.ToString(CultureInfo.InvariantCulture);
+        _conclusaoAutomatica = _ligarConclusao = l.Automatica;
+        _prazoGravado = l.Horas;
+        // Desligada, o campo nasce VAZIO: o 24 pré-preenchido fazia parecer que a regra já valia.
+        _prazoConclusao = l.Automatica ? l.Horas.ToString(CultureInfo.InvariantCulture) : null;
         _pendConclusao = false;
     }
 
@@ -998,8 +1007,10 @@
             var p = sp.GetRequiredService<ParametrosService>();
             // RELÊ o prestador e só troca a identificação: os códigos TUSS que a tela do
             // faturamento gravou ficam intactos.
+            // Dez/2026 (G4-A1): manda o que esta aba viu ao abrir, para não apagar o que outra salvou.
             await p.SalvarDadosDaClinicaAsync(new DadosDaClinica(
-                _razaoSocial, _nomeFantasia, _cnpj, _cnes, _endereco, _telefone, _email, _chavePix, _cidade, _codigoNaOperadora, _registroAns));
+                _razaoSocial, _nomeFantasia, _cnpj, _cnes, _endereco, _telefone, _email, _chavePix, _cidade, _codigoNaOperadora, _registroAns),
+                comoAbriu: _clinicaComoAbriu);
             PublicarClinica(await LerClinicaAsync(p));
             return "Dados da clínica salvos.";
         });
@@ -1008,19 +1019,24 @@
     private async Task SalvarConclusaoAsync()
     {
         if (!Exigir(Permissao.GerenciarUsuarios, "mudar as configurações da clínica")) return;
-        if (ConfiguracoesDaClinicaNaTela.LerPrazoConclusao(_prazoConclusao, out var erro) is not { } horas)
+        var ligar = _ligarConclusao;
+        if (ConfiguracoesDaClinicaNaTela.PrazoParaGravar(ligar, _prazoConclusao, _prazoGravado, out var erro) is not { } horas)
         {
             Dizer(Aba.Atendimento, erro!, erro: true);
             return;
         }
+        if (ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar, _conclusaoAutomatica)
+            && !await Dialogos.ConfirmarAsync("Ligar a conclusão automática",
+                ConfiguracoesDaClinicaNaTela.PerguntaLigarConclusao(horas), perigoso: true, confirmar: "Ligar"))
+            return;
         await GravarAsync(Aba.Atendimento, Bloco.Unico, "regras de conclusão", async sp =>
         {
             await sp.GetRequiredService<PoliticaConclusaoService>().SalvarAsync(
                 _modalidadesEnfermagem.Where(m => m.Selecionada).Select(m => m.Codigo).ToArray(),
-                true, horas, SessaoUsuario.Atual.UsuarioId);
+                ligar, horas, SessaoUsuario.Atual.UsuarioId);
             PublicarConclusao(await LerConclusaoAsync(sp));
             (_pendencias, _resumoPendencias) = await LerPendenciasAsync(sp);
-            return ConfiguracoesDaClinicaNaTela.FraseConclusaoSalva(horas);
+            return ConfiguracoesDaClinicaNaTela.FraseConclusaoSalva(horas, ligar);
         });
     }
 

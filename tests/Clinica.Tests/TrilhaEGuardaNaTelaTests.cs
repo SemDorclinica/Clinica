@@ -59,7 +59,8 @@ public class TrilhaEGuardaNaTelaTests
     {
         var f = TrilhaDeAuditoriaNaTela.Filtro(new FiltrosDaTrilha(7, true, "Conta", "ana", "123", Hoje, Hoje, 100));
 
-        f.Acao.Should().Be(AcessoProntuarioService.PrefixoAcao);
+        f.Acao.Should().BeNull("o atalho troca a ação pela lista de leituras, que inclui o posto");
+        f.SomenteLeiturasDoProntuario.Should().BeTrue();
         f.PacienteId.Should().Be(7);
         f.Operador.Should().Be("ana");
         f.Termo.Should().Be("123");
@@ -195,13 +196,15 @@ public class TrilhaEGuardaNaTelaTests
         com.Porta.Should().Be("Documento clínico aberto");
         sem.Porta.Should().Be("Prontuário acessado");
         com.Quando.Should().Be("18/10/2026 14:05");
+        GuardaDoProntuarioNaTela.Acesso(Evento("TabletFichaConsultada", "hml.medica", "Acesso pelo posto clínico no tablet"))
+            .Porta.Should().Be(GuardaDoProntuarioNaTela.PortaDoPosto);
     }
 
     [Fact]
     public void O_resumo_dos_acessos_diz_o_vazio_e_o_corte()
     {
         GuardaDoProntuarioNaTela.ResumoDosAcessos(0).Should().Contain("parcela 52");
-        GuardaDoProntuarioNaTela.ResumoDosAcessos(3).Should().Be("3 acesso(s) registrados.");
+        GuardaDoProntuarioNaTela.ResumoDosAcessos(3).Should().Be("3 acesso(s) registrados (leituras da mesma pessoa em até 30 min contam como um).");
         GuardaDoProntuarioNaTela.ResumoDosAcessos(100).Should().Contain("mostrando os 100 mais recentes");
     }
 

@@ -290,4 +290,35 @@ public class ImportacaoDePacientesNaTelaTests
         ImportacaoDePacientesNaTela.InfoDoCsv(t)
             .Should().Be("2 linha(s) · 2 coluna(s) · separador: ponto e vírgula · codificação: UTF-8");
     }
+
+    // ------------------------------------------------ dez/2026 — homologação da noite de 11/12
+
+    [Fact]
+    public void Zip_quebrado_vira_frase_em_portugues_e_as_recusas_da_casa_passam()
+    {
+        // G8-A1: o que o .NET diz de um ZIP que não abre, de verdade (bytes de um CSV).
+        var ex = Record.Exception(() => PacoteSmartClinic.Abrir(System.Text.Encoding.UTF8.GetBytes("Nome;CPF\nAna;1\n")));
+        ex.Should().BeOfType<System.IO.InvalidDataException>();
+        ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel("Não deu para ler o pacote", ex!)
+            .Should().Be(ImportacaoDePacientesNaTela.ZipInvalido);
+
+        var anexos = Record.Exception(() => PacoteAnexosSmartClinic.Abrir([1, 2, 3, 4, 5]));
+        ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel("Não deu para ler o ZIP de arquivos", anexos!)
+            .Should().Be(ImportacaoDePacientesNaTela.ZipInvalido);
+
+        ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel("Não deu para ler o pacote", new ArgumentException("Falta o arquivo pacientes.csv."))
+            .Should().Be("Não deu para ler o pacote: Falta o arquivo pacientes.csv.");
+        ImportacaoDePacientesNaTela.FraseDoArquivoIlegivel("Não deu para ler o pacote", new NullReferenceException("Object reference not set"))
+            .Should().NotContain("Object reference");
+    }
+
+    [Fact]
+    public void O_botao_do_csv_recusa_zip_e_binario()
+    {
+        // G8-D1 / G6-D2: antes lia como texto e mostrava colunas de lixo.
+        ImportacaoDePacientesNaTela.RecusaDoCsv([(byte)'P', (byte)'K', 3, 4, 20, 0]).Should().Contain("Isto é um ZIP");
+        ImportacaoDePacientesNaTela.RecusaDoCsv([0xF4, 0xB2, 0x00, 0x26]).Should().Contain("não parece um CSV");
+        ImportacaoDePacientesNaTela.RecusaDoCsv([]).Should().Be("O arquivo está vazio.");
+        ImportacaoDePacientesNaTela.RecusaDoCsv(System.Text.Encoding.UTF8.GetBytes("Nome;CPF\nAna;\n")).Should().BeNull();
+    }
 }

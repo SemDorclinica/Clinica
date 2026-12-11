@@ -165,7 +165,7 @@ public sealed partial class HostDaTelaWeb(
     {
         var partes = filtro.Split('|');
         var padroes = partes.Where((_, i) => i % 2 == 1).SelectMany(p => p.Split(';'))
-            .Select(p => p.Trim().TrimStart('*')).Where(p => p.StartsWith('.') && p.Length > 1).Distinct();
+            .Select(p => p.Trim().TrimStart('*')).Where(p => p.StartsWith('.') && p.Length > 1 && p != ".*").Distinct(); // "*.*" não é filtro no navegador (G8-D2)
         return string.Join(',', padroes);
     }
 

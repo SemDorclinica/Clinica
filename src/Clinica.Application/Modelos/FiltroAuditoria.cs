@@ -25,6 +25,13 @@ public sealed class FiltroAuditoria
     /// <summary>Trilha de um paciente específico.</summary>
     public int? PacienteId { get; set; }
 
+    /// <summary>
+    /// Só as LEITURAS do prontuário (dez/2026, G10-A1): os <c>ProntuarioAcessado:*</c> dos apps
+    /// E as leituras do Posto Clínico/portal (<c>Tablet*Consultad*</c>, <c>TabletClinicoPdf</c>).
+    /// Vence <see cref="Acao"/>. A lista mora em <c>AcessoProntuarioService.EhLeituraDoProntuario</c>.
+    /// </summary>
+    public bool SomenteLeiturasDoProntuario { get; set; }
+
     /// <summary>Trilha de uma guia específica.</summary>
     public int? CodigoId { get; set; }
 

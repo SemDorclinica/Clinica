@@ -382,12 +382,73 @@ public static class ConfiguracoesFaturamentoNaTela
 
     /// <summary>O Salvar dos dados da clínica: relê o prestador e mescla, preservando os TUSS.</summary>
     public static async Task SalvarDadosDaClinicaAsync(this ParametrosService parametros,
-        DadosDaClinica dados, CancellationToken ct = default)
+        DadosDaClinica dados, CancellationToken ct = default, DadosDaClinica? comoAbriu = null)
     {
         if ((CriticarCnpj(dados.Cnpj) ?? CriticarEmail(dados.Email)) is { } critica)
             throw new InvalidOperationException(critica);
         var atual = await parametros.ObterPrestadorAsync(ct);
+        var banco = DadosDaClinica.De(atual);
+        if (comoAbriu is not null)
+            dados = SoOQueEstaAbaMudou(dados, comoAbriu, banco);
+        if (CriticarObrigatorios(dados, banco) is { } recusa)
+            throw new InvalidOperationException(recusa);
         await parametros.SalvarPrestadorAsync(MesclarDadosDaClinica(atual, dados), ct);
+    }
+
+    public const string DadosMudaramEmOutraAba =
+        "Outra aba (ou outra pessoa) mudou {0} depois que você abriu esta tela. Nada foi gravado. "
+        + "Recarregue a página para ver o valor atual e refaça a sua mudança.";
+
+    /// <summary>
+    /// Dez/2026 (G4-A1): a aba aberta antes gravava o formulário INTEIRO e apagava o e-mail que
+    /// a outra tinha acabado de salvar. Agora cada campo que ESTA aba não mexeu fica com o
+    /// valor do banco; campo mexido aqui E lá, com valores diferentes, é recusado.
+    /// </summary>
+    public static DadosDaClinica SoOQueEstaAbaMudou(DadosDaClinica tela, DadosDaClinica comoAbriu, DadosDaClinica banco)
+    {
+        var conflitos = new List<string>();
+        string? Um(string? t, string? a, string? b, string rotulo)
+        {
+            static string N(string? v) => string.IsNullOrWhiteSpace(v) ? string.Empty : v.Trim();
+            if (N(t) == N(a)) return b;                       // esta aba não mexeu: fica o do banco
+            if (N(b) != N(a) && N(b) != N(t)) conflitos.Add(rotulo);
+            return t;
+        }
+        var r = new DadosDaClinica(
+            Um(tela.RazaoSocial, comoAbriu.RazaoSocial, banco.RazaoSocial, "a razão social"),
+            Um(tela.NomeFantasia, comoAbriu.NomeFantasia, banco.NomeFantasia, "o nome fantasia"),
+            Um(tela.Cnpj, comoAbriu.Cnpj, banco.Cnpj, "o CNPJ"),
+            Um(tela.Cnes, comoAbriu.Cnes, banco.Cnes, "o CNES"),
+            Um(tela.Endereco, comoAbriu.Endereco, banco.Endereco, "o endereço"),
+            Um(tela.Telefone, comoAbriu.Telefone, banco.Telefone, "o telefone"),
+            Um(tela.Email, comoAbriu.Email, banco.Email, "o e-mail"),
+            Um(tela.ChavePix, comoAbriu.ChavePix, banco.ChavePix, "a chave Pix"),
+            Um(tela.Cidade, comoAbriu.Cidade, banco.Cidade, "a cidade"),
+            Um(tela.CodigoNaOperadora, comoAbriu.CodigoNaOperadora, banco.CodigoNaOperadora, "o código na operadora"),
+            Um(tela.RegistroAnsOperadora, comoAbriu.RegistroAnsOperadora, banco.RegistroAnsOperadora, "o registro ANS"));
+        if (conflitos.Count > 0)
+            throw new InvalidOperationException(string.Format(DadosMudaramEmOutraAba, string.Join(", ", conflitos)));
+        return r;
+    }
+
+    /// <summary>
+    /// Dez/2026 (G1-A3/G1-A4): razão social não se apaga (vai nos documentos e recibos) e o
+    /// telefone, quando muda, tem DDD + número. Só o que MUDOU é conferido: dado antigo fora do
+    /// padrão não impede a clínica de salvar outro campo.
+    /// </summary>
+    public static string? CriticarObrigatorios(DadosDaClinica novo, DadosDaClinica banco)
+    {
+        if (string.IsNullOrWhiteSpace(novo.RazaoSocial) && !string.IsNullOrWhiteSpace(banco.RazaoSocial))
+            return "Informe a razão social: ela vai nos documentos, recibos e na guia TISS.";
+        var tel = novo.Telefone?.Trim() ?? string.Empty;
+        if (tel.Length > 0 && tel != (banco.Telefone?.Trim() ?? string.Empty))
+        {
+            var digitos = new string(tel.Where(char.IsAsciiDigit).ToArray());
+            if (digitos.StartsWith("55") && digitos.Length is 12 or 13) digitos = digitos[2..];
+            if (digitos.Length is not (10 or 11) || tel.Any(char.IsLetter))
+                return "Telefone com DDD e número, só dígitos (ex.: 22 2772-0000 ou 22 99999-0000). Corrija ou deixe em branco.";
+        }
+        return null;
     }
 
     /// <summary>Os códigos TUSS que a tela mostra, na ordem dela — um por <see cref="TipoCodigo"/>.</summary>

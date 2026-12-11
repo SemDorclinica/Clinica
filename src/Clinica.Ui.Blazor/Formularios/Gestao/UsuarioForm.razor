@@ -183,6 +183,8 @@
     private PerfilAcesso _perfil = PerfilAcesso.Recepcao;
     private int? _profissionalId;
     private bool _ativo = true, _deveTrocar, _deveTrocarOriginal;
+    // O que esta aba viu ao abrir (G1-A1/G2-A1): o serviço recusa se outra aba salvou no meio.
+    private string? _carimbo;
     private Permissao _marcadas;
 
     private IReadOnlyList<OpcaoDeVinculo> _vinculos = [new(null, "— nenhum —", null)];
@@ -240,6 +242,7 @@
             _cpf = FormatarCpf(profissionais.FirstOrDefault(p => p.Id == usuario.ProfissionalId)?.Cpf);
             _whatsapp = usuario.TelefoneWhatsApp is { Length: 13 } w ? Telefone.Formatar(w[2..]) : null;
             _aprovaLiberacao = usuario.AprovaLiberacaoDeTrava;
+            _carimbo = AcessoService.Carimbo(usuario);
         }
         catch (Exception ex)
         {
@@ -354,7 +357,8 @@
             }
             else
             {
-                await acesso.AtualizarAsync(UsuarioId, _nome!, _perfil, _profissionalId, extras, negadas, _ativo, operador);
+                _carimbo = AcessoService.Carimbo(await acesso.AtualizarAsync(UsuarioId, _nome!, _perfil, _profissionalId,
+                    extras, negadas, _ativo, operador, carimboAoAbrir: _carimbo));
                 await acesso.DefinirWhatsAppAsync(UsuarioId, _whatsapp, operador);
                 // Saiu do perfil de gerente: a marca sai junto (quem não edita, PRESERVA — mas aqui a regra muda).
                 await acesso.DefinirAprovacaoDeLiberacaoAsync(UsuarioId, _aprovaLiberacao && _perfil == PerfilAcesso.Gerente, operador);
