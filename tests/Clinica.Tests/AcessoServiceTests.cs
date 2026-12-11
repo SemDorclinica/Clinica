@@ -130,12 +130,55 @@ public class AcessoServiceTests : IDisposable
     }
 
     [Fact]
-    public void Criticar_RecusaSenhaCurta()
+    public void Criticar_RecusaSenhaCurta_e_aceita_a_forte()
     {
         HashSenha.Criticar("12345").Should().NotBeNull();
-        HashSenha.Criticar("123456").Should().BeNull();
         HashSenha.Criticar("segredo123").Should().BeNull();
         HashSenha.Criticar("SenhaFicticia#2026").Should().BeNull();
+        HashSenha.Criticar("Ana#2026", "ana").Should().BeNull();
+    }
+
+    /// <summary>Homologação 11/12/2026 (G13-A1): a tela de Acessos aceitava "123456" e a senha igual ao login.</summary>
+    [Theory]
+    [InlineData("123456", null)]
+    [InlineData("654321", null)]
+    [InlineData("111111", null)]
+    [InlineData("abcdef", null)]
+    [InlineData("Clínica@123", null)]
+    [InlineData("SENHA123", null)]
+    [InlineData("hml.recepcao", "hml.recepcao")]
+    [InlineData("HmlRecepcao", "hml.recepcao")]
+    [InlineData("oacpecerlmh", "hml.recepcao")]
+    public void Criticar_recusa_senha_adivinhavel_e_igual_ao_login(string senha, string? login)
+        => HashSenha.Criticar(senha, login).Should().NotBeNull();
+
+    [Theory]
+    // G14-D1 (homologação de 11/12): "hml.noité.r14d" salvava com o "é".
+    [InlineData("hml.noité.r14d")]
+    [InlineData("joão")]
+    [InlineData("ana/recepcao")]
+    public async Task Login_novo_com_acento_ou_simbolo_e_recusado(string login)
+        => await FluentActions.Invoking(() => _acesso.CriarAsync("Fictícia", login, "SenhaFicticia#2026", PerfilAcesso.Recepcao))
+            .Should().ThrowAsync<ArgumentException>().WithMessage(AcessoService.LoginComCaractereProibido + "*");
+
+    [Fact]
+    public async Task Login_com_ponto_hifen_e_numero_passa()
+        => (await _acesso.CriarAsync("Fictícia", "Hml.Recepcao-2", "SenhaFicticia#2026", PerfilAcesso.Recepcao))
+            .Login.Should().Be("hml.recepcao-2");
+
+    [Fact]
+    public async Task Cadastro_redefinicao_e_troca_recusam_senha_fraca_e_igual_ao_login()
+    {
+        await FluentActions.Invoking(() => _acesso.CriarAsync("Bia", "bia.teste", "123456", PerfilAcesso.Recepcao))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*fácil de adivinhar*");
+        await FluentActions.Invoking(() => _acesso.CriarAsync("Bia", "bia.teste", "bia.teste", PerfilAcesso.Recepcao))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*igual ao login*");
+        var bia = await _acesso.CriarAsync("Bia", "bia.teste", "SenhaFicticia#2026", PerfilAcesso.Recepcao);
+        await FluentActions.Invoking(() => _acesso.DefinirSenhaAsync(bia.Id, "BiaTeste", deveTrocar: true))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*igual ao login*");
+        await FluentActions.Invoking(() => _acesso.TrocarSenhaAsync(bia.Id, "SenhaFicticia#2026", "12345678"))
+            .Should().ThrowAsync<ArgumentException>().WithMessage("*fácil de adivinhar*");
+        AcessosNaTela.CriticarCadastro(true, "Bia", "Bia.Teste", "bia.teste", "bia.teste").Should().Contain("igual ao login");
     }
 
     [Fact]
@@ -324,6 +367,46 @@ public class AcessoServiceTests : IDisposable
         var salvo = await _acesso.ObterAsync(usuario.Id);
         salvo!.Pode(Permissao.VerFinanceiro).Should().BeTrue();
         salvo.Pode(Permissao.EditarProntuario).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Alterar_usuario_diz_na_auditoria_as_permissoes_e_o_nome_que_mudaram()
+    {
+        // G5-A2 (homologação 11/12/2026): tirar "Ver agenda e fila" aparecia só como
+        // "perfil Recepção, ativo", igual a trocar o nome.
+        var usuario = await _acesso.CriarAsync("Ana Fictícia", "ana.ficticia", "SenhaFicticia#2026", PerfilAcesso.Recepcao);
+        await CriarGerenteAsync();
+
+        await _acesso.AtualizarAsync(usuario.Id, "Ana Fictícia Souza", PerfilAcesso.Recepcao, null,
+            extras: Permissao.VerFinanceiro, negadas: Permissao.VerAgenda, ativo: true, operador: "direcao");
+
+        var linha = _db.Auditoria.AsNoTracking().Where(e => e.Acao == "UsuarioAlterado").OrderBy(e => e.Id).Last();
+        linha.Detalhe.Should().Contain("nome \"Ana Fictícia\" → \"Ana Fictícia Souza\"")
+            .And.Contain("permissões + " + PerfisAcesso.Rotular(Permissao.VerFinanceiro))
+            .And.Contain("permissões − Ver agenda e fila");
+    }
+
+    [Fact]
+    public async Task A_aba_aberta_antes_nao_devolve_a_permissao_tirada_na_outra()
+    {
+        // G1-A1/G2-A1: aba A tira "Ver agenda e fila" e salva; aba B, aberta antes, troca só o
+        // nome e salvava o usuário INTEIRO, devolvendo a permissão em silêncio.
+        var usuario = await _acesso.CriarAsync("Bia Fictícia", "bia.ficticia", "SenhaFicticia#2026", PerfilAcesso.Recepcao);
+        await CriarGerenteAsync();
+        var carimboDaAbaB = AcessoService.Carimbo((await _acesso.ObterAsync(usuario.Id))!);
+        var carimboDaAbaA = carimboDaAbaB;
+
+        await _acesso.AtualizarAsync(usuario.Id, "Bia Fictícia", PerfilAcesso.Recepcao, null,
+            Permissao.Nenhuma, Permissao.VerAgenda, ativo: true, carimboAoAbrir: carimboDaAbaA);
+
+        var abaB = () => _acesso.AtualizarAsync(usuario.Id, "Bia Fictícia Nova", PerfilAcesso.Recepcao, null,
+            Permissao.Nenhuma, Permissao.Nenhuma, ativo: true, carimboAoAbrir: carimboDaAbaB);
+
+        await abaB.Should().ThrowAsync<InvalidOperationException>().WithMessage("*outra aba*Nada foi gravado*");
+        _db.ChangeTracker.Clear();
+        var salvo = (await _acesso.ObterAsync(usuario.Id))!;
+        salvo.Pode(Permissao.VerAgenda).Should().BeFalse("a permissão tirada na aba A continua tirada");
+        salvo.Nome.Should().Be("Bia Fictícia");
     }
 
     // ===== O último gestor =====

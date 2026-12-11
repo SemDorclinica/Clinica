@@ -185,8 +185,29 @@ public static class ConfiguracoesDaClinicaNaTela
     // ============================ Conclusão automática ============================
 
     public static string SituacaoConclusao(bool automatica) => automatica
-        ? "Conclusão automática ativa. Altere o prazo e salve para atualizar a regra."
-        : "Configuração pendente: defina o prazo e salve as regras para ativar a conclusão automática.";
+        ? "Conclusão automática LIGADA. Para desligar, desmarque \"Ligar a conclusão automática\" e salve."
+        : "Conclusão automática DESLIGADA: as sessões só são concluídas por quem atende. Para ligar, marque a opção, defina o prazo e salve.";
+
+    /// <summary>
+    /// Homologação 11/12/2026 (G18-A1): o botão gravava SEMPRE "ligada", com o 24 já preenchido —
+    /// um clique para mexer na enfermagem ligava a conclusão e a geração de guias, sem volta pela
+    /// tela. Agora ligar é uma escolha explícita, pergunta antes, e desligar grava falso.
+    /// </summary>
+    public static bool PedeConfirmacaoAoLigarConclusao(bool ligar, bool ligadaNoBanco) => ligar && !ligadaNoBanco;
+
+    public static string PerguntaLigarConclusao(int horas) =>
+        $"A partir de agora, toda sessão salva é concluída sozinha {horas} horas depois da última gravação, e as guias dela são geradas automaticamente. Ligar a conclusão automática?";
+
+    /// <summary>
+    /// O prazo que vai para o banco. Ligada, ele é obrigatório e criticado; desligada, o campo não
+    /// importa e o prazo gravado antes é mantido (é o que volta se alguém religar).
+    /// </summary>
+    public static int? PrazoParaGravar(bool ligar, string? texto, int prazoGravado, out string? erro)
+    {
+        if (ligar) return LerPrazoConclusao(texto, out erro);
+        erro = null;
+        return prazoGravado is >= 1 and <= 720 ? prazoGravado : 24;
+    }
 
     /// <summary>O prazo em horas inteiras — a faixa é a do serviço (1 a 720), dita antes de gravar.</summary>
     /// <summary>
@@ -215,8 +236,9 @@ public static class ConfiguracoesDaClinicaNaTela
         return horas;
     }
 
-    public static string FraseConclusaoSalva(int horas)
-        => $"Conclusão automática ativa: {horas} horas após salvar a sessão. Pendências de enfermagem continuam bloqueando a conclusão.";
+    public static string FraseConclusaoSalva(int horas, bool ligada = true) => ligada
+        ? $"Conclusão automática ligada: {horas} horas após salvar a sessão. Pendências de enfermagem continuam bloqueando a conclusão."
+        : "Conclusão automática desligada. As sessões só são concluídas por quem atende.";
 
     public static string NomeDaModalidadeDeEnfermagem(string nome, bool ativa) => nome + (ativa ? "" : " (inativa)");
 

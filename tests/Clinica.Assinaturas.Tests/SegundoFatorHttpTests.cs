@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Clinica.Application.Tablet;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Clinica.Assinaturas.Tests;
@@ -168,6 +169,37 @@ public sealed class SegundoFatorHttpTests
             Assert.Equal(HttpStatusCode.Unauthorized, st);
             Assert.Null(j?["etapa"]);
             Assert.Equal(HttpStatusCode.Gone, (await Post(c, "/api/entrar/codigo", new { codigo = "123456", confiar = false })).Status);
+        }
+        finally { Directory.Delete(pasta, true); }
+    }
+
+    /// <summary>
+    /// Homologação 11/12/2026 (G2-A4): a senha provisória CERTA recebia "senha não confere". Agora a
+    /// resposta diz que ela é provisória e onde trocar; a senha errada continua sem revelar nada.
+    /// </summary>
+    [Fact]
+    public async Task Senha_provisoria_certa_diz_que_precisa_trocar_e_nao_abre_sessao()
+    {
+        var pasta = Path.Combine(Path.GetTempPath(), "clinica-2fa-prov-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(pasta);
+        await File.WriteAllTextAsync(Path.Combine(pasta, "index.html"), "<!doctype html><title>Dados fictícios</title>");
+        await using var f = Fabrica(pasta);
+        try
+        {
+            var c = await Cliente(f);
+            using (var scope = f.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<Clinica.Infrastructure.ClinicaDbContext>();
+                var u = db.Usuarios.Single(x => x.Login == "medica.demo");
+                u.DeveTrocarSenha = true; await db.SaveChangesAsync();
+            }
+            var (st, j) = await Post(c, "/api/entrar", new { login = "medica.demo", senha = Senha });
+            Assert.Equal(HttpStatusCode.Forbidden, st);
+            Assert.Equal(AcessoAoPortal.SenhaProvisoria, (string?)j!["erro"]);
+            Assert.Equal("entrada", (string?)JsonNode.Parse(await c.GetStringAsync("/api/sessao"))!["modo"]);
+            (st, j) = await Post(c, "/api/entrar", new { login = "medica.demo", senha = "errada" });
+            Assert.Equal(HttpStatusCode.Unauthorized, st);
+            Assert.DoesNotContain("provisória", (string?)j?["erro"] ?? "");
         }
         finally { Directory.Delete(pasta, true); }
     }

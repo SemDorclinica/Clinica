@@ -14,6 +14,13 @@ namespace Clinica.Application.Tablet;
 public static class AcessoAoPortal
 {
     public const string Posto = "posto";
+
+    /// <summary>
+    /// A resposta do login quando a senha confere mas a direção marcou "trocar no próximo acesso"
+    /// (G2-A4): o portal não troca senha, então diz onde trocar em vez de "senha não confere".
+    /// </summary>
+    public const string SenhaProvisoria =
+        "Senha certa, mas ela é provisória e precisa ser trocada antes de entrar no portal. Entre uma vez no programa da clínica no computador para escolher a sua senha, ou peça à direção para, em Acessos › Editar, desmarcar \"Exigir troca de senha no próximo acesso\".";
     public const string Gestao = "gestao";
 
     /// <summary>

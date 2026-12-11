@@ -85,6 +85,37 @@ public static class ImportacaoDePacientesNaTela
         return saida;
     }
 
+    /// <summary>A frase de um ZIP que não abre (dez/2026, G8-A1): era a do .NET, em inglês.</summary>
+    public const string ZipInvalido =
+        "Este arquivo não é um ZIP válido (pode estar corrompido ou incompleto). Baixe de novo do Smart Clinic.";
+
+    /// <summary>
+    /// O que dizer quando o arquivo escolhido não se lê. As recusas da casa (<see cref="ArgumentException"/>
+    /// do pacote: "Falta o arquivo pacientes.csv") já são frases em português e passam; o ZIP quebrado
+    /// vira <see cref="ZipInvalido"/>; qualquer outra coisa, uma frase sem o texto técnico.
+    /// </summary>
+    public static string FraseDoArquivoIlegivel(string fraseDoErro, Exception ex) => ex switch
+    {
+        System.IO.InvalidDataException => ZipInvalido,
+        ArgumentException => $"{fraseDoErro}: {ex.Message}",
+        _ => $"{fraseDoErro}. Confira se escolheu o arquivo certo e tente de novo."
+    };
+
+    /// <summary>
+    /// O botão do CSV recusa o que claramente não é texto (dez/2026, G8-D1/G6-D2): um ZIP (começa
+    /// com "PK") ou bytes nulos. Antes ele lia como texto e mostrava colunas de lixo. Nulo = pode ler.
+    /// </summary>
+    public static string? RecusaDoCsv(byte[] conteudo)
+    {
+        if (conteudo.Length == 0) return "O arquivo está vazio.";
+        if (conteudo.Length >= 4 && conteudo[0] == (byte)'P' && conteudo[1] == (byte)'K' && conteudo[2] == 3 && conteudo[3] == 4)
+            return "Isto é um ZIP, não um CSV: use o botão \"Escolher o pacote (ZIP) do Smart Clinic…\".";
+        var olhar = Math.Min(conteudo.Length, 4096);
+        for (var i = 0; i < olhar; i++)
+            if (conteudo[i] == 0) return "Isto não parece um CSV (é um arquivo binário). Salve a planilha como CSV e escolha de novo.";
+        return null;
+    }
+
     /// <summary>A linha que descreve o CSV lido: linhas, colunas, separador e codificação.</summary>
     public static string InfoDoCsv(TabelaImportada tabela)
         => $"{tabela.Linhas.Count} linha(s) · {tabela.Colunas.Count} coluna(s) · "
@@ -224,6 +255,27 @@ public static class ImportacaoDePacientesNaTela
             .ThenByDescending(l => l.TemAvisos)
             .ThenBy(l => l.Numero)
             .ToList();
+
+    /// <summary>
+    /// Teto de linhas DESENHADAS na tabela da prévia (dez/2026, G6-B1). Com 5.000 linhas a tela
+    /// desenhava 5.000 linhas de tabela de uma vez e a conexão com a gestão caía antes de
+    /// terminar. O resumo de cima continua contando TODAS; a tabela mostra primeiro as que não
+    /// entram e as com aviso (a ordem de <see cref="LinhasEmOrdem"/>), que são as que pedem olho.
+    /// </summary>
+    public const int TetoDaTabelaDaPrevia = 300;
+
+    /// <summary>As linhas que a tabela desenha e, quando cortou, a frase que diz quantas ficaram de fora.</summary>
+    public static (IReadOnlyList<LinhaPrevia> Linhas, string? Nota) LinhasParaMostrar(
+        PreviaImportacao previa, int teto = TetoDaTabelaDaPrevia)
+    {
+        var todas = LinhasEmOrdem(previa);
+        if (todas.Count <= teto) return (todas, null);
+        var mostradas = todas.Take(teto).ToList();
+        var pt = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        return (mostradas,
+            $"Arquivo grande: a tabela mostra {teto.ToString("N0", pt)} de {todas.Count.ToString("N0", pt)} linhas "
+            + "(primeiro as que não entram e as com aviso). O resumo acima conta todas, e Importar leva todas.");
+    }
 
     /// <summary>O tom do selo de cada destino (a cor diz o que acontece com a linha).</summary>
     public static string TomDoDestino(DestinoLinha destino) => destino switch

@@ -163,6 +163,29 @@ public class ConfiguracoesDaClinicaNaTelaTests
         erro.Should().Be("Informe o prazo em horas inteiras, de 1 a 720.");
     }
 
+    /// <summary>
+    /// Homologação 11/12/2026 (G18-A1): "Salvar regras de conclusão" gravava sempre LIGADA, com o
+    /// 24 pré-preenchido, e não havia como desligar. Desligada, o campo não é exigido e o prazo
+    /// gravado é mantido; ligar pede confirmação só quando ainda não estava ligada.
+    /// </summary>
+    [Fact]
+    public void Conclusao_automatica_liga_so_com_confirmacao_e_desliga_sem_exigir_prazo()
+    {
+        ConfiguracoesDaClinicaNaTela.PrazoParaGravar(false, null, 36, out var erro).Should().Be(36);
+        erro.Should().BeNull();
+        ConfiguracoesDaClinicaNaTela.PrazoParaGravar(false, "lixo", 0, out _).Should().Be(24);
+        ConfiguracoesDaClinicaNaTela.PrazoParaGravar(true, null, 36, out erro).Should().BeNull();
+        erro.Should().Be("Informe o prazo em horas inteiras, de 1 a 720.");
+        ConfiguracoesDaClinicaNaTela.PrazoParaGravar(true, "48", 36, out _).Should().Be(48);
+
+        ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: true, ligadaNoBanco: false).Should().BeTrue();
+        ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: true, ligadaNoBanco: true).Should().BeFalse();
+        ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: false, ligadaNoBanco: true).Should().BeFalse();
+        ConfiguracoesDaClinicaNaTela.PerguntaLigarConclusao(24).Should().Contain("24 horas").And.Contain("guias");
+        ConfiguracoesDaClinicaNaTela.FraseConclusaoSalva(24, ligada: false).Should().Contain("desligada");
+        ConfiguracoesDaClinicaNaTela.SituacaoConclusao(true).Should().Contain("desligar");
+    }
+
     [Fact]
     public void Resumo_das_pendencias_de_conclusao()
     {

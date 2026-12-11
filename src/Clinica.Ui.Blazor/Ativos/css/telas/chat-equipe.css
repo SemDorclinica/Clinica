@@ -14,6 +14,9 @@
 /* Formulário aberto: a bolinha sobe acima do rodapé dele (Salvar/Cancelar ficam livres) —
    inclusive arrastada: a posição guardada usa o mesmo piso (EstiloDaPosicao). */
 body:has(.modal-rodape){--chat-piso:calc(var(--space-16) + var(--space-6))}
+/* A página ganha folga embaixo do tamanho da bolinha (A40, homologação 11/12: ela tapava o
+   "Excluir" da última meta em Gestão › Desempenho). Rolando até o fim, a última linha fica livre. */
+body:has(.chat-flutuante) .pagina{padding-bottom:calc(var(--space-6) + 56px + var(--space-4))}
 /* No celular, com uma janela aberta, a bolinha SAI (nov/2026, print do dono: ela cobria "Emitir e assinar"). */
 @media (max-width:760px){body:has(.modal-fundo) .chat-flutuante{display:none}}
 .chat-bola{position:relative;width:56px;height:56px;border-radius:var(--radius-pilula);border:0;background:var(--acento);color:var(--texto-invertido);

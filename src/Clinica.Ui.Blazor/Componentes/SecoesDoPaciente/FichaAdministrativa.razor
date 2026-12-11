@@ -249,7 +249,7 @@
                             title="@(Pode(Permissao.VerProntuario) ? "O prontuário inteiro em texto, para entregar ao titular" : "Exportar exige acesso ao prontuário.")">Exportar os dados</button>
                     <button type="button" class="botao mini contorno-perigo" disabled="@(!Pode(Permissao.AnonimizarDados))" @onclick="AnonimizarAsync">Anonimizar cadastro</button>
                 </div>
-                <p class="secundario">Anonimizar não tem volta e por isso pede permissão própria — o balcão exporta, a direção elimina.</p>
+                <p class="secundario">@DireitosDoTitularNaTela.Frase(Pode(Permissao.VerProntuario))</p>
             </div>
             break;
 

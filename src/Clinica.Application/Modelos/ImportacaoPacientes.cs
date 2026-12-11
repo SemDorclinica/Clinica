@@ -99,7 +99,7 @@ public static class CamposImportacao
         CampoImportacao.Telefone => "O número que vai para o WhatsApp da ficha.",
         CampoImportacao.TelefoneAlternativo =>
             "Usado quando o celular está vazio; se os dois existem, vai para as observações.",
-        CampoImportacao.Sexo => "Em branco, a ficha fica para conferir.",
+        CampoImportacao.Sexo => "Em branco, a ficha entra como Masculino e a prévia conta quantas: confira essas fichas depois.",
         CampoImportacao.Endereco =>
             "As partes (número, bairro, cidade…) são juntadas numa linha só — é o endereço da receita.",
         CampoImportacao.Origem => "Indicação, convênio, internet… — alimenta o relatório de origem.",
