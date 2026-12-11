@@ -163,7 +163,7 @@
                     <h3>Prazo</h3>
                     <div class="cfg-linha-curta">
                         <Campo Rotulo="Horas após a última gravação" Dica="De 1 a 720 horas. Ex.: 24.">
-                            <input class="campo" inputmode="numeric" maxlength="3" aria-label="Prazo para conclusão automática em horas"
+                            <input class="campo" inputmode="numeric" maxlength="7" aria-label="Prazo para conclusão automática em horas"
                                    disabled="@(!_ligarConclusao)" placeholder="Ex.: 24"
                                    @bind="_prazoConclusao" @bind:event="oninput" @bind:after="() => _pendConclusao = true" />
                         </Campo>
@@ -247,10 +247,10 @@
                     <h3>Indicadores e recall</h3>
                     <div class="campos">
                         <Campo Rotulo="Jornada diária (minutos)" Dica="É o denominador da taxa de ocupação. Clínica de meio período veria 50% com a agenda cheia se ficasse nos 480 padrão.">
-                            <input class="campo" inputmode="numeric" maxlength="4" @bind="_jornada" @bind:event="oninput" @bind:after="MudouOperacao" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_jornada" @bind:event="oninput" @bind:after="MudouOperacao" />
                         </Campo>
                         <Campo Rotulo="Recall: dias sem vir" Dica="A partir de quantos dias parado o paciente entra na fila de recall do Acompanhamento de pacientes.">
-                            <input class="campo" inputmode="numeric" maxlength="4" @bind="_recall" @bind:event="oninput" @bind:after="MudouOperacao" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_recall" @bind:event="oninput" @bind:after="MudouOperacao" />
                         </Campo>
                     </div>
                 </div>
@@ -314,19 +314,19 @@
                     <h3>Prazos (em dias)</h3>
                     <div class="campos tres">
                         <Campo Rotulo="Alerta de consulta" Dica="De 0 a 365 dias antes do vencimento.">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_janela" @bind:event="oninput" @bind:after="MudouFaturamento" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_janela" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                         <Campo Rotulo="Recurso de glosa" Dica="De 1 a 365 dias para recorrer.">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_glosa" @bind:event="oninput" @bind:after="MudouFaturamento" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_glosa" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                         <Campo Rotulo="Prazo de decisão" Dica="De 1 a 365 dias.">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_rodada" @bind:event="oninput" @bind:after="MudouFaturamento" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_rodada" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                     </div>
                     <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
                     <div class="campos tres">
                         <Campo Rotulo="Guia vencida na agenda (dias)" Dica="De 1 a 365. A guia pendente de baixa há MAIS que isto vira o aviso em azul neon da Recepção (Agenda do dia, Grade e Visão geral). Padrão 10.">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MudouFaturamento" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                     </div>
                 </div>
@@ -420,7 +420,7 @@
                         </Campo>
                         <Campo Rotulo="Dias no ar"
                                Dica="De 1 a 365. Receita simples costuma valer 30 dias; uso contínuo, mais. Vencido o prazo o arquivo sai do ar e a clínica republica com um clique; o registro continua guardado por 20 anos.">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_diasPublicacao" @bind:event="oninput" @bind:after="MudouPublicacao" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_diasPublicacao" @bind:event="oninput" @bind:after="MudouPublicacao" />
                         </Campo>
                     </div>
                 </div>
@@ -514,10 +514,10 @@
                     <h3>Política</h3>
                     <div class="campos">
                         <Campo Rotulo="Copiar a cada (dias)">
-                            <input class="campo" inputmode="numeric" maxlength="4" @bind="_intervaloBackup" @bind:event="oninput" @bind:after="() => _pendBackup = true" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_intervaloBackup" @bind:event="oninput" @bind:after="() => _pendBackup = true" />
                         </Campo>
                         <Campo Rotulo="Cópias a guardar">
-                            <input class="campo" inputmode="numeric" maxlength="3" @bind="_copiasBackup" @bind:event="oninput" @bind:after="() => _pendBackup = true" />
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_copiasBackup" @bind:event="oninput" @bind:after="() => _pendBackup = true" />
                         </Campo>
                     </div>
                     <span class="campo-dica">Guardar várias cópias não é excesso: a corrupção que ninguém percebeu na sexta é copiada por cima da única cópia boa no sábado.</span>
