@@ -2,6 +2,7 @@ using Clinica.Domain;
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Modelos;
 
 namespace Clinica.Application.Servicos;
 
@@ -22,6 +23,10 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public sealed class DocumentoClinicoService
 {
+    /// <summary>Teto do atestado — o mesmo do campo da tela (homologação 11/12/2026, R1-A4/R1-A16).</summary>
+    public const int DiasAfastamentoMaximo = 365;
+    public const string FraseDiasAfastamento = "Os dias de afastamento vão de 1 a 365.";
+
     private readonly IClinicaRepositorio _repo;
     private readonly ProntuarioService _prontuario;
     private readonly ConsentimentoService _consentimentos;
@@ -404,6 +409,19 @@ public sealed class DocumentoClinicoService
                 evolucoes.Select(e => e.Id).ToList(), ct))
             .ToDictionary(m => m.EvolucaoId);
 
+        // A MARCA DE CORREÇÃO (R6-B1, homologação de 11/12/2026): sessão corrigida depois
+        // de escrita sai com "corrigida por X em data". Uma contagem para o prontuário
+        // inteiro e, só para as corrigidas, a última versão — sequencial, mesmo repositório.
+        var correcoes = new Dictionary<int, string>();
+        var contagemVersoes = await _prontuario.ContagemDeVersoesAsync(
+            evolucoes.Select(e => e.Id).ToList(), ct);
+        foreach (var (evolucaoId, quantas) in contagemVersoes)
+        {
+            if (quantas <= 0) continue;
+            var versoes = await _prontuario.VersoesAsync(evolucaoId, ct);
+            if (MarcaDeCorrecao.Texto(versoes) is { } marca) correcoes[evolucaoId] = marca;
+        }
+
         var primeira = Menor(evolucoes.FirstOrDefault()?.Data, enfermagem.FirstOrDefault()?.Data);
         var ultima = Maior(evolucoes.LastOrDefault()?.Data, enfermagem.LastOrDefault()?.Data);
 
@@ -454,9 +472,10 @@ public sealed class DocumentoClinicoService
             }, " · ");
             return (e.Data, Item: new ItemDocumento
             {
-                Descricao = e.TemParEva
+                Descricao = (e.TemParEva
                     ? $"{e.Data:dd/MM/yyyy} · EVA {e.EvaAntes} → {e.EvaDepois}"
-                    : $"{e.Data:dd/MM/yyyy} · EVA não medida",
+                    : $"{e.Data:dd/MM/yyyy} · EVA não medida")
+                    + (correcoes.TryGetValue(e.Id, out var corrigida) ? $" · {corrigida}" : string.Empty),
                 // A anamnese e o exame físico da sessão entram no relatório porque é
                 // JUSTAMENTE isso que o outro profissional lê para não recomeçar o raciocínio
                 // do zero — sem eles, o papel diz o que foi feito e não diz por quê.
@@ -468,7 +487,10 @@ public sealed class DocumentoClinicoService
                 // receita e o atestado pedem. Quem precisa do código pede o atestado.
                 Detalhe = string.IsNullOrWhiteSpace(detalhe.Texto) ? null : detalhe.Texto,
                 DetalheFormatado = detalhe.Formato,
-                Quantidade = e.Profissional?.Rotulo,
+                // Sem profissional vinculado, o papel diz QUEM registrou (R6-B1): em branco,
+                // o leitor presumiria o médico do cabeçalho.
+                Quantidade = e.Profissional?.Rotulo
+                    ?? (string.IsNullOrWhiteSpace(e.CriadoPor) ? null : $"registrado por {e.CriadoPor}"),
                 // A EVA e as marcações do mapa, na forma que o PDF desenha.
                 Desenho = DesenhoDaSessao.De(e, mapas.GetValueOrDefault(e.Id)).Serializar()
             });
@@ -920,7 +942,7 @@ public sealed class DocumentoClinicoService
             var assinante = await _repo.ObterProfissionalAsync(profissionalId, ct)
                 ?? throw new InvalidOperationException("Profissional não encontrado.");
             if (!AssinanteDoDocumento.PodeAssinar(dados.Tipo, assinante))
-                throw new InvalidOperationException(AssinanteDoDocumento.AvisoNaoPrescritor);
+                throw new InvalidOperationException(AssinanteDoDocumento.AvisoNaoHabilitado(dados.Tipo));
         }
 
         if (dados.Tipo == TipoDocumentoClinico.Atestado)
@@ -930,8 +952,8 @@ public sealed class DocumentoClinicoService
                 throw new InvalidOperationException(
                     "Informe os dias de afastamento (ou o período) do atestado.");
 
-            if (dados.DiasAfastamento is { } dias && dias < 1)
-                throw new InvalidOperationException("O afastamento é de pelo menos um dia.");
+            if (dados.DiasAfastamento is { } dias && (dias < 1 || dias > DiasAfastamentoMaximo))
+                throw new InvalidOperationException(FraseDiasAfastamento);
         }
 
         if (dados.PeriodoInicio is { } de && dados.PeriodoFim is { } ate && ate < de)

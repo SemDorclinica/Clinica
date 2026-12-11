@@ -264,7 +264,7 @@ public class EvolucaoEnfermagemService
         await _repo.SalvarAsync(ct);
     }
 
-    private async Task ConferirSessaoAsync(int pacienteId, int agendamentoId, CancellationToken ct)
+    private async Task<Agendamento> ConferirSessaoAsync(int pacienteId, int agendamentoId, CancellationToken ct)
     {
         var horario = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw ErroFormularioTablet.Criar("Sessão não encontrada.");
@@ -274,7 +274,14 @@ public class EvolucaoEnfermagemService
             throw ErroFormularioTablet.Criar("A evolução de enfermagem é permitida somente em BSV e BSV com acupuntura. Infusões continuam disponíveis na área de execução.");
         if (horario.Status is not (StatusAgendamento.Agendado or StatusAgendamento.Realizado))
             throw ErroFormularioTablet.Criar("Escolha uma sessão em atendimento ou concluída; horários cancelados, substituídos ou com falta não recebem evolução.");
+        return horario;
     }
+
+    /// <summary>R8-B2 (homologação 11/12/2026): a recepção remarcou para amanhã enquanto a
+    /// enfermagem preenchia a chegada, e o registro de hoje ficou grudado na sessão de amanhã.</summary>
+    public static string FraseSessaoRemarcada(DateTime novaDataHora) =>
+        $"A recepção remarcou esta sessão para {novaDataHora:dd/MM/yyyy} às {novaDataHora:HH:mm} enquanto você registrava. " +
+        "Nada foi salvo e o texto continua na tela: confira com a recepção e escolha a sessão certa.";
 
     public static bool PermiteEvolucao(ModalidadeAtendimento modalidade)
         => modalidade is ModalidadeAtendimento.BsvApenas or ModalidadeAtendimento.BsvComAcupuntura;
@@ -283,7 +290,10 @@ public class EvolucaoEnfermagemService
     {
         if (agendamentoId is { } id)
         {
-            await ConferirSessaoAsync(pacienteId, id, ct);
+            var horario = await ConferirSessaoAsync(pacienteId, id, ct);
+            // O fato não acontece ANTES do dia da sessão; registro tardio (sessão anterior) continua valendo.
+            if (DateOnly.FromDateTime(horario.DataHora) > data)
+                throw ErroFormularioTablet.Criar(FraseSessaoRemarcada(horario.DataHora));
             return id;
         }
         var sessoes = (await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, data, ct))

@@ -1,3 +1,5 @@
+using Clinica.Domain.Entities;
+
 namespace Clinica.Domain.Regras;
 
 /// <summary>Uma entrada do catálogo de convênios (dado de referência carregado do banco).</summary>
@@ -33,7 +35,8 @@ public static class CatalogoConvenios
 
     /// <summary>Nome exibido do convênio pelo código; cai no padrão da família se não estiver no catálogo.</summary>
     public static string Nome(string? codigo)
-        => Buscar(codigo)?.Nome ?? ConvenioInfo.NomeExibicaoPadrao(Familia(codigo));
+        => Buscar(codigo)?.Nome
+           ?? (EhParticularGarantido(codigo) ? ConvenioCadastro.Particular().Nome : ConvenioInfo.NomeExibicaoPadrao(Familia(codigo)));
 
     /// <summary>
     /// O nome para ESCREVER numa frase que fica gravada (a procedência do preço): o do cadastro
@@ -158,8 +161,17 @@ public static class CatalogoConvenios
     /// presumido faturável. O erro nesse sentido é uma guia a mais para conferir; no
     /// sentido contrário, seria o sistema <b>parar de gerar guia</b> para um convênio de
     /// verdade — em silêncio, e só descoberto quando a clínica fosse faturar o mês.
+    ///
+    /// ⚠️ A exceção é o PARTICULAR GARANTIDO (<see cref="ConvenioCadastro.CodigoParticular"/>,
+    /// homologação 11/12/2026, R8-B1/R34-A1): o código dele é fixo e ele nasce sem guia. O posto
+    /// (API do tablet) rodava com o cache vazio e o particular de ficha virava Unimed "A faturar".
+    /// Sem catálogo, este código conhecido responde o que ele é, não o palpite do convênio.
     /// </summary>
-    public static bool GeraGuia(string? codigo) => Buscar(codigo)?.GeraGuia ?? true;
+    public static bool GeraGuia(string? codigo) => Buscar(codigo)?.GeraGuia ?? !EhParticularGarantido(codigo);
+
+    /// <summary>O código do particular que o catálogo garante (o que vale mesmo com o cache vazio).</summary>
+    public static bool EhParticularGarantido(string? codigo)
+        => string.Equals(codigo?.Trim(), ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Convênios ativos (código + nome), ordenados por nome — para os combos de cadastro.</summary>
     public static IReadOnlyList<EntradaConvenio> Ativos

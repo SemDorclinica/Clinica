@@ -366,6 +366,22 @@ public sealed class BancoDasTelas : IDisposable
     }
 
     /// <summary>
+    /// A direção vinculada a um profissional semeado (homologação 11/12/2026, R1-A17): só quem
+    /// tem vínculo com profissional de saúde escreve evolução. A cópia não é gravada; a sessão
+    /// do app só lê o que está nela.
+    /// </summary>
+    public UsuarioSistema GerenteVinculadoAProfissional()
+    {
+        using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(Conexao).Options);
+        var profissional = db.Profissionais.OrderBy(p => p.Id).Select(p => p.Id).First();
+        return new UsuarioSistema
+        {
+            Id = Gerente.Id, Nome = Gerente.Nome, Login = Gerente.Login, Perfil = Gerente.Perfil,
+            SenhaHash = Gerente.SenhaHash, SenhaSalt = Gerente.SenhaSalt, Ativo = true, ProfissionalId = profissional
+        };
+    }
+
+    /// <summary>
     /// Fecha o banco da classe. Uma leitura de fundo de uma tela (o relógio de releitura, a
     /// carga que o último clique disparou) pode ainda estar no ar quando o último caso termina,
     /// e fechar a conexão por baixo dela faz o SQLite reclamar ("Collection was modified")

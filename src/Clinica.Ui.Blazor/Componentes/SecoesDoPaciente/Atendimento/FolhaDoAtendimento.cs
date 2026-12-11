@@ -54,6 +54,9 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     public bool Carregando { get; private set; }
     public bool NaoVerificado { get; private set; }
     public bool Carregada { get; private set; }
+
+    /// <summary>Por que esta sessão não se edita aqui (nulo = edita). A tela desabilita e mostra a frase.</summary>
+    public string? MotivoSomenteLeitura { get; private set; }
     public string? Mensagem { get; set; }
     public bool MensagemEhErro { get; set; }
 
@@ -296,9 +299,19 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             {
                 Clinica.Application.Diagnostico.Registrar("Consultório — rascunho automático não pôde ser lido", ex);
             }
+            // Quem não pode escrever ESTA sessão vê a folha só para leitura, com o porquê
+            // (homologação 11/12/2026: R1-A17 sem profissional; R1-B1/R6-B2 concluída de outro autor).
+            string? motivoSomenteLeitura = null;
+            if (PodeEditarProntuario && SessaoUsuario.Atual.ProfissionalId is null)
+                motivoSomenteLeitura = FraseSemProfissional;
+            else if (PodeEditarProntuario && doHorario is not null
+                     && !ProntuarioService.EhAutor(doHorario, SessaoUsuario.Atual.ProfissionalId, SessaoUsuario.Atual.Operador)
+                     && await p.GetRequiredService<ProntuarioService>().SessaoConcluidaAsync(doHorario))
+                motivoSomenteLeitura = ProntuarioService.FraseSoOAutorCorrige;
             if (geracao != _geracao) return;
 
             // ===== Publicação (sem await até o fim do bloco) =====
+            MotivoSomenteLeitura = motivoSomenteLeitura;
             // Releitura do Salvar: o que está na folha AGORA (antes de o Preencher trocar pelo gravado).
             // Diferente do que o Salvar mandou = a pessoa continuou escrevendo enquanto gravava.
             var escritoDepois = _enviadoAoSalvar is { } enviado && ConteudoAtual() is var naFolha && naFolha != enviado
@@ -513,6 +526,11 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     /// evolução: a frase diz isso, a folha relê o que foi gravado e
     /// <see cref="GravouNaUltimaTentativa"/> avisa a tela, mas a resposta continua falsa.
     /// </summary>
+    /// <summary>A recusa do acesso sem profissional vinculado (R1-A17).</summary>
+    public const string FraseSemProfissional =
+        "Só profissional de saúde escreve evolução. Este acesso não está vinculado a um profissional: "
+        + "peça ao profissional que registre, ou vincule o acesso em Gestão › Acessos.";
+
     public async Task<bool> TentarSalvarAsync()
     {
         // Enquanto grava, o rascunho automático espera: guardar no meio criaria um rascunho
@@ -526,6 +544,10 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             SessaoUsuario.Atual.Exigir(Permissao.EditarProntuario, "escrever no prontuário");
             if (Contexto.PacienteId == 0)
                 throw new InvalidOperationException("Escolha o paciente antes de escrever a sessão.");
+            // R1-A17 (homologação 11/12/2026): evolução é de profissional de saúde. O acesso da
+            // gestão sem vínculo gravava sessão avulsa com autor "—" no prontuário e no PDF.
+            if (SessaoUsuario.Atual.ProfissionalId is null)
+                throw new InvalidOperationException(FraseSemProfissional);
 
             Evolucao salva;
             _enviadoAoSalvar = ConteudoAtual();
@@ -534,10 +556,12 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 salva = await escopo.ServiceProvider.GetRequiredService<ProntuarioService>().SalvarAsync(
                     Rascunho.ParaGravacao(Contexto.PacienteId, SessaoUsuario.Atual.ProfissionalId,
                         Contexto.AgendamentoId, _atendimentoId, _definicoes),
-                    SessaoUsuario.Atual.Operador, mapa: Mapa?.ParaGravacao());
+                    SessaoUsuario.Atual.Operador, mapa: Mapa?.ParaGravacao(),
+                    alteradaEmLida: Rascunho.EvolucaoId == 0 ? null : Rascunho.AlteradaEmLida);
             }
 
             Rascunho.EvolucaoId = salva.Id;
+            Rascunho.AlteradaEmLida = ProntuarioService.UltimaAlteracao(salva);
             _horarioDaEvolucao = salva.AgendamentoId;
             GravouNaUltimaTentativa = true;
             UltimaGravacao = $"Última gravação às {DateTime.Now:HH':'mm}";

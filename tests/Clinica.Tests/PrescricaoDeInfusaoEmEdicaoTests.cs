@@ -163,6 +163,51 @@ public sealed class PrescricaoDeInfusaoEmEdicaoTests : IDisposable
         (await db.PrescricoesInternas.SingleAsync()).Situacao.Should().Be(SituacaoPrescricao.Rascunho);
     }
 
+    /// <summary>R2-A1 (homologação 11/12/2026): a gerente sem profissional vinculado via
+    /// "Assinar e enviar à sala" aceso e criava prescrição "prescrita por —".</summary>
+    [Fact]
+    public async Task Gerente_sem_profissional_vinculado_nao_assina_nem_cria_prescricao()
+    {
+        var c = await CenarioAsync();
+        await using (var db = new ClinicaDbContext(_opcoes))
+        {
+            var gerente = await new AcessoService(new ClinicaRepositorio(db))
+                .CriarAsync("Gerente de demonstração", "demo.gerente.infusao", "Teste#Gerente2026", PerfilAcesso.Gerente);
+            await db.SaveChangesAsync();
+            new SessaoUsuario().Entrar(gerente);
+        }
+        var editor = new PrescricaoDeInfusaoEmEdicao(_escopos, c.PacienteId, "Paciente fictício", profissionalId: null);
+        await editor.InicializarAsync();
+        editor.Infusoes[0].Itens[0].Descricao = "Lidocaína 2%";
+
+        PrescricaoDeInfusaoEmEdicao.PodePrescrever.Should().BeTrue("a gerente tem todas as permissões");
+        editor.PodeAssinar.Should().BeFalse("sem profissional não há prescritor");
+
+        await editor.AssinarAsync(Sim, _ => Task.FromResult<CertificadoAssinatura?>(null));
+
+        editor.Mensagem.Should().Be(PrescricaoDeInfusaoEmEdicao.FraseSemPrescritor);
+        editor.MensagemEhErro.Should().BeTrue();
+        await using var conferir = new ClinicaDbContext(_opcoes);
+        (await conferir.PrescricoesInternas.CountAsync()).Should().Be(0);
+    }
+
+    /// <summary>R2-D1 (homologação 11/12/2026): "Use Liberar para enfermagem" com o botão
+    /// "Assinar e enviar à sala" na tela.</summary>
+    [Fact]
+    public async Task Rascunho_salvo_cita_o_botao_que_esta_na_tela()
+    {
+        var c = await CenarioAsync();
+        var editor = new PrescricaoDeInfusaoEmEdicao(_escopos, c.PacienteId, "Paciente fictício", c.ProfissionalId);
+        await editor.InicializarAsync();
+        editor.Infusoes[0].Itens[0].Descricao = "Lidocaína 2%";
+
+        await editor.SalvarRascunhoAsync();
+
+        editor.MensagemEhErro.Should().BeFalse(editor.Mensagem);
+        editor.Mensagem.Should().Be($"Rascunho salvo. Use {editor.RotuloLiberacao} para enviar à sala.");
+        editor.Mensagem.Should().Contain("Assinar e enviar à sala");
+    }
+
     // ==================== Apoio ====================
 
     private sealed record Cenario(int PacienteId, int ProfissionalId);

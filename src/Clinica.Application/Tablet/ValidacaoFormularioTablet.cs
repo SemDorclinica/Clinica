@@ -33,6 +33,16 @@ public static class ValidacaoFormularioTablet
             throw ErroFormularioTablet.Criar("Confira a data do exame: o ano não é plausível.");
     }
 
+    /// <summary>O mesmo que <see cref="DocumentoClinicoService"/> recusa no atestado (homologação
+    /// 11/12/2026, R1-A4: o posto emitiu 400 dias; o campo da tela tem teto 365, o servidor não).</summary>
+    public static void Atestado(int? dias)
+    {
+        if (dias is null)
+            throw ErroFormularioTablet.Criar("Informe os dias de afastamento do atestado.");
+        if (dias < 1 || dias > DocumentoClinicoService.DiasAfastamentoMaximo)
+            throw ErroFormularioTablet.Criar(DocumentoClinicoService.FraseDiasAfastamento);
+    }
+
     /// <summary>Documento e prescrição recusam cancelamento sem motivo.</summary>
     public static void MotivoCancelamento(string? motivo)
     {

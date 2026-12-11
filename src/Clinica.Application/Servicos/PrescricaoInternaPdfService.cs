@@ -395,7 +395,7 @@ public sealed class PrescricaoInternaPdfService
 
             row.RelativeItem(2).Column(c =>
             {
-                c.Item().Text("Prescritor").FontSize(8).FontColor(TextoSecundario);
+                c.Item().Text(RotuloDoPrescritor(prescricao)).FontSize(8).FontColor(TextoSecundario);
                 c.Item().Text(prescricao.Profissional?.Nome ?? "—").FontSize(10);
                 if (!string.IsNullOrWhiteSpace(prescricao.Profissional?.RegistroConselho))
                     c.Item().Text(prescricao.Profissional!.RegistroConselho!)
@@ -987,6 +987,37 @@ public sealed class PrescricaoInternaPdfService
     }
 
     /// <summary>
+    /// O que a folha diz quando a prescrição NÃO tem assinatura eletrônica.
+    ///
+    /// ⚠️ Homologação 11/12/2026, R5-A1: a infusão registrada pela enfermagem a partir de uma
+    /// ORIENTAÇÃO EXTERNA (papel trazido pelo paciente) saía dizendo "Prescrição assinada na
+    /// via impressa" — ninguém tinha assinado nada no sistema, e o médico escolhido numa lista
+    /// aparecia como quem prescreveu. A folha diz agora de onde veio a orientação e que a
+    /// validação médica é a que falta, sem atribuir a prescrição a ninguém.
+    /// </summary>
+    public static string FraseSemAssinatura(PrescricaoInterna prescricao)
+    {
+        if (prescricao.OrigemEnfermagem)
+            return "Orientação externa registrada pela enfermagem"
+                   + (string.IsNullOrWhiteSpace(prescricao.OrientacaoExterna)
+                       ? string.Empty : $" ({prescricao.OrientacaoExterna.Trim()})")
+                   + ". Não há prescrição assinada no sistema"
+                   + (prescricao.AssinadaEm is null ? "; aguarda validação médica." : ".");
+        return prescricao.ModoSemAssinatura
+            ? "Prescrição registrada sem assinatura digital. Não há confirmação de assinatura em papel."
+            : "Prescrição assinada na via impressa (sem assinatura eletrônica no sistema).";
+    }
+
+    /// <summary>
+    /// O rótulo do médico no cabeçalho. Na orientação externa ainda não validada ele é o
+    /// médico de REFERÊNCIA escolhido pela enfermagem, não quem prescreveu (R5-A1).
+    /// </summary>
+    public static string RotuloDoPrescritor(PrescricaoInterna prescricao)
+        => prescricao.OrigemEnfermagem && prescricao.AssinadaEm is null
+            ? "Médico de referência (validação pendente)"
+            : "Prescritor";
+
+    /// <summary>
     /// O elo entre as duas folhas: o registro de execução aponta para a prescrição que
     /// executa, com o hash da assinatura dela.
     ///
@@ -1005,9 +1036,8 @@ public sealed class PrescricaoInternaPdfService
 
                 if (assinatura is null)
                 {
-                    // Sem assinatura eletrônica a folha não mente: ela diz que a prescrição
-                    // foi assinada na via impressa, que é o outro caminho legítimo.
-                    c.Item().Text(prescricao.ModoSemAssinatura ? "Prescrição registrada sem assinatura digital. Não há confirmação de assinatura em papel." : "Prescrição assinada na via impressa (sem assinatura eletrônica no sistema).")
+                    // Sem assinatura eletrônica a folha não mente: ver FraseSemAssinatura.
+                    c.Item().Text(FraseSemAssinatura(prescricao))
                         .FontSize(8.5f).FontColor(TextoSecundario);
                     return;
                 }

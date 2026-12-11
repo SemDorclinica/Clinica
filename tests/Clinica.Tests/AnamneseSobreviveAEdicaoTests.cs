@@ -52,11 +52,14 @@ public class AnamneseSobreviveAEdicaoTests : IDisposable
         return p.Id;
     }
 
-    private async Task<Evolucao> ComAnamneseAsync(int pacienteId)
+    // A data padrão é antiga: a sessão já está concluída e só o autor ("medica") a corrige.
+    // Os testes da janela do BALCÃO usam a sessão de HOJE, ainda aberta — a de dia anterior,
+    // a recepção não reescreve mais (R1-B1 da homologação de 11/12/2026).
+    private async Task<Evolucao> ComAnamneseAsync(int pacienteId, DateOnly? data = null)
         => await _servico.SalvarAsync(new Evolucao
         {
             PacienteId = pacienteId,
-            Data = new DateOnly(2026, 8, 23),
+            Data = data ?? new DateOnly(2026, 8, 23),
             QueixaPrincipal = "lombalgia",
             HistoriaDoencaAtual = "há 3 meses, piora ao sentar",
             ExameFisico = "dor à palpação de L4-L5",
@@ -181,7 +184,7 @@ public class AnamneseSobreviveAEdicaoTests : IDisposable
     public async Task Editar_pela_janela_do_BALCAO_nao_apaga_a_anamnese_do_medico()
     {
         var pacienteId = await PacienteAsync();
-        var salva = await ComAnamneseAsync(pacienteId);
+        var salva = await ComAnamneseAsync(pacienteId, DateOnly.FromDateTime(DateTime.Today));
 
         // A janela da Recepção não TEM esses campos na tela; ela os carrega e os devolve
         // intactos. Este teste reproduz o que ela manda: os campos dela, mais os quatro
@@ -267,7 +270,7 @@ public class AnamneseSobreviveAEdicaoTests : IDisposable
     public async Task Editar_pela_janela_do_BALCAO_nao_apaga_o_plano()
     {
         var pacienteId = await PacienteAsync();
-        var salva = await ComAnamneseAsync(pacienteId);
+        var salva = await ComAnamneseAsync(pacienteId, DateOnly.FromDateTime(DateTime.Today));
 
         // Lugar 6: quem não edita, PRESERVA. A janela do balcão não tem o campo na tela e
         // carrega/devolve o valor intacto — sem isso, corrigir um horário lá apagaria o

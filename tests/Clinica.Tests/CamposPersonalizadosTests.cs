@@ -143,9 +143,12 @@ public class CamposPersonalizadosTests : IDisposable
             Sessao(CampoPersonalizadoService.Montar(
                 [campo], new Dictionary<int, string?> { [campo.Id] = "12" })), "medico");
 
+        // Quem corrige é o próprio autor: a sessão é de dia anterior (concluída), e desde a
+        // homologação de 11/12/2026 (R1-B1) só ele a corrige. A regra testada é a da TELA
+        // que não mostra os campos, não a de quem a usa.
         var pelaRecepcao = Sessao(id: e.Id);
         pelaRecepcao.CamposPersonalizados = null!;
-        await _prontuario.SalvarAsync(pelaRecepcao, "recepcao");
+        await _prontuario.SalvarAsync(pelaRecepcao, "medico");
 
         _db.ValoresCampoPersonalizado.AsNoTracking()
             .Count(v => v.EvolucaoId == e.Id).Should().Be(1);

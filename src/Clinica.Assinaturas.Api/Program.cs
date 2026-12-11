@@ -114,6 +114,11 @@ builder.Services.AddSingleton(opcoes);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<FinalizadorTablet>();
 builder.Services.AddHostedService<ConclusaoAutomaticaWorker>();
+// Catálogos em memória (R8-B1, 11/12/2026): sem eles a ficha particular gerava guia de convênio no posto.
+builder.Services.AddScoped<ConvenioCatalogoService>();
+builder.Services.AddScoped<ModalidadeCatalogoService>();
+builder.Services.AddScoped<EspecialidadeCatalogoService>();
+builder.Services.AddHostedService<CatalogosDoPosto>();
 var protecao=builder.Services.AddDataProtection().SetApplicationName(CookiesDoPortal.AplicacaoDaProtecao);
 var chaves=builder.Configuration["Portal:DiretorioChaves"];
 if(!demo && string.IsNullOrWhiteSpace(chaves)) throw new InvalidOperationException("Configure o diretório protegido e persistente das chaves do portal.");

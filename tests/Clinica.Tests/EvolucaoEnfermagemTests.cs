@@ -129,6 +129,24 @@ public class EvolucaoEnfermagemTests : IDisposable
         e.AtrasoDoRegistro.Should().BeGreaterThan(TimeSpan.FromHours(12));
     }
 
+    /// <summary>R8-B2 (homologação 11/12/2026): a recepção remarcou para amanhã enquanto a
+    /// enfermagem registrava a chegada de hoje; o registro ia parar na sessão de amanhã.</summary>
+    [Fact]
+    public async Task Sessao_remarcada_para_outro_dia_durante_o_registro_e_recusada()
+    {
+        var pacienteId = await PacienteAsync();
+        var sessao = await _db.Agendamentos.SingleAsync(a => a.PacienteId == pacienteId && a.DataHora.Date == DateTime.Today);
+        sessao.DataHora = DateTime.Today.AddDays(1).AddHours(14);
+        await _db.SaveChangesAsync();
+
+        var erro = await Assert.ThrowsAsync<InvalidOperationException>(() => _servico.RegistrarAsync(
+            pacienteId, Hoje, new TimeOnly(9, 0), "Chegou bem, PA aferida.", Tecnica, agendamentoId: sessao.Id));
+
+        erro.Message.Should().Be(EvolucaoEnfermagemService.FraseSessaoRemarcada(sessao.DataHora));
+        erro.Message.Should().Contain(sessao.DataHora.ToString("dd/MM/yyyy"));
+        (await _db.EvolucoesEnfermagem.CountAsync()).Should().Be(0);
+    }
+
     // ==================== Sinais vitais ====================
 
     [Fact]

@@ -203,7 +203,14 @@ public sealed class PrescricaoDeInfusaoEmEdicao
 
     /// <summary>Metade visível da permissão; a que impede é o <see cref="Exigir"/> no comando.</summary>
     public static bool PodePrescrever => SessaoUsuario.Atual.Pode(Permissao.Prescrever);
-    public bool PodeAssinar => PodePrescrever && !Ocupado && Itens.Count > 0;
+    // R2-A1 (homologação 11/12/2026): "Assinar e enviar à sala" ficava aceso para a gerente sem
+    // profissional vinculado. Só assina quem prescreve E é profissional.
+    public bool PodeAssinar => PodePrescrever && SessaoUsuario.Atual.ProfissionalId is not null && !Ocupado && Itens.Count > 0;
+
+    /// <summary>Por que a prescrição não nasce: o acesso não é de um profissional (R2-A1).</summary>
+    public const string FraseSemPrescritor =
+        "Só profissional prescreve. Este acesso não está vinculado a um profissional: peça ao médico "
+        + "que prescreva, ou vincule o acesso em Gestão › Acessos.";
     public bool PodeCopiarUltimaPrescricao => PodePrescrever && !Ocupado && !_carregamentoFalhou;
 
     /// <summary>Algo mudou por fora de um campo: quem desenha redesenha.</summary>
@@ -515,7 +522,8 @@ public sealed class PrescricaoDeInfusaoEmEdicao
         if (!Exigir(Permissao.Prescrever, "salvar a prescrição de infusão")) return;
 
         if (await GravarAsync() is null) return;
-        Falar("Rascunho salvo. Use Liberar para enfermagem para enviar à sala.", false);
+        // R2-D1 (homologação 11/12/2026): a frase citava um botão que não estava na tela.
+        Falar($"Rascunho salvo. Use {RotuloLiberacao} para enviar à sala.", false);
     }
 
     /// <summary>
@@ -597,6 +605,8 @@ public sealed class PrescricaoDeInfusaoEmEdicao
             // Primeira gravação: é AQUI que a prescrição passa a existir e ganha número.
             if (_prescricaoId == 0)
             {
+                // R2-A1: a gestão criava "prescrita por —". Sem prescritor, não nasce.
+                if (_profissionalId is null) throw new InvalidOperationException(FraseSemPrescritor);
                 var criada = await servico.CriarAsync(
                     _pacienteId, _profissionalId, _agendamentoId,
                     evolucaoId: _evolucaoId,

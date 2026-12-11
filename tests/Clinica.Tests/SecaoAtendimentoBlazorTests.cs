@@ -35,7 +35,7 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         var ptBr = new System.Globalization.CultureInfo("pt-BR");
         System.Globalization.CultureInfo.CurrentCulture = ptBr;
         System.Globalization.CultureInfo.CurrentUICulture = ptBr;
-        new SessaoUsuario().Entrar(banco.Gerente);
+        new SessaoUsuario().Entrar(banco.GerenteVinculadoAProfissional()); // R1-A17: evolução é de profissional
     }
 
     public void Dispose() => new SessaoUsuario().Entrar(new UsuarioSistema());

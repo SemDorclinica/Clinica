@@ -40,6 +40,10 @@
                         <Icone Nome="historico" />@(_historicoAberto ? "Fechar o histórico" : "Consultar histórico")</button>
                 </div>
 
+                @if (f.MotivoSomenteLeitura is { } somenteLeitura)
+                {
+                    <Aviso Tom="atencao" Texto="@somenteLeitura" />
+                }
                 @if (f.AlertasClinicos.Count + f.Alertas.Count > 0 || f.TermoPendente is not null)
                 {
                     <div class="at-avisos" role="list" aria-label="Avisos sobre o paciente">
@@ -366,7 +370,7 @@
     /// <summary>A coleta do termo — o ponto único das portas Blazor desde out/2026 (era a ColetaDeTermo WPF).</summary>
     private ColetaDeTermoNaPagina? Coleta => Servicos.GetService<ColetaDeTermoNaPagina>();
 
-    private static bool PodeEditar => FolhaDoAtendimento.PodeEditarProntuario;
+    private bool PodeEditar => FolhaDoAtendimento.PodeEditarProntuario && _folha?.MotivoSomenteLeitura is null;
     private bool PodeCopiar => PodeEditar && _folha is { Carregando: false, TemUltimaParaCopiar: true };
 
     /// <summary>A ficha IMPRIME o prontuário: o bit é o de LER, e só com paciente.</summary>

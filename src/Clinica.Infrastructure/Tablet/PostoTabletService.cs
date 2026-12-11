@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Application.Tablet;
 using Clinica.Domain;
@@ -102,6 +103,12 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             .Select(x=>new {x.Id,x.Data,x.InstrumentoNome,x.Pontuacao,x.PontuacaoMaxima,x.Unidade,x.AlertaItem,x.Observacoes,Respostas=x.Respostas.OrderBy(r=>r.Ordem).Select(r=>new {r.Enunciado,r.OpcaoRotulo,r.Valor})}).ToListAsync(ct);
         var evolucaoIds=evolucoes.Take(25).Select(e=>e.Id).ToArray();
         var campos=await db.ValoresCampoPersonalizado.AsNoTracking().Where(x=>evolucaoIds.Contains(x.EvolucaoId)).Select(x=>new {x.EvolucaoId,x.Rotulo,x.Valor}).ToListAsync(ct);
+        // R6-B1 (homologação 11/12/2026): sessão corrigida depois de escrita aparece no posto com
+        // "corrigida por X em data" — a mesma frase do relatório em PDF (MarcaDeCorrecao).
+        var versoesDasEvolucoes=await db.VersoesEvolucao.AsNoTracking().Where(v=>evolucaoIds.Contains(v.EvolucaoId))
+            .Select(v=>new {v.EvolucaoId,v.Versao,v.SubstituidaPor,v.SubstituidaEm}).ToListAsync(ct);
+        var correcoes=versoesDasEvolucoes.GroupBy(v=>v.EvolucaoId).Select(g=>{var ultima=g.OrderBy(v=>v.Versao).Last();
+            return new {EvolucaoId=g.Key,Quantas=g.Count(),ultima.SubstituidaPor,ultima.SubstituidaEm,Texto=MarcaDeCorrecao.Texto(g.Count(),ultima.SubstituidaPor,ultima.SubstituidaEm)};}).ToList();
         await Auditar(u,id,"TabletFichaConsultada",ct);await db.SaveChangesAsync(ct);
         return new {Paciente=new {p.Id,p.Nome,p.Documento,p.DataNascimento,p.Telefone,p.Email,p.Endereco,p.Carteirinha,p.ValidadeCarteirinha,p.ConvenioNome,Sexo=p.Sexo.ToString(),p.Observacoes},
             PodeAtender=PoliticaAtendimentoTablet.PodeAtender(u),PodePrescrever=u.Pode(Permissao.Prescrever),PodeExecutar=u.Pode(Permissao.ChecarPrescricao),Pagina=pagina,
@@ -109,7 +116,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             MaisPorAba=new {Sessoes=sessoes.Count>25,Historico=evolucoes.Count>25,
                 Exames=exames.Count>25||avaliacoes.Count>25,Documentos=documentos.Count>25||documentosCancelados.Count>25||infusoes.Count>25,
                 Enfermagem=enfermagem.Count>25,Anexos=anexos.Count>25},
-            Anamnese=DadosAnamnese(anamnese),VersaoAnamnese=Hash(DadosAnamnese(anamnese)),PodeEditarFicha=u.Pode(Permissao.EditarProntuario),PodeAnexar=PodeAnexar(u),PodeRegistrarEnfermagem=u.Pode(Permissao.RegistrarEvolucaoEnfermagem),TiposMedida=MedidaClinicaService.Registraveis.Select(t=>new {t.Codigo,t.Nome,t.Unidade,t.Minimo,t.Maximo,t.RotuloSegundoValor}),Exames=exames.Take(25),Avaliacoes=avaliacoes.Take(25),Campos=campos,Sessoes=sessoes.Take(25),Evolucoes=evolucoes.Take(25),Documentos=documentos.Take(25),DocumentosCancelados=documentosCancelados.Take(25),Infusoes=infusoes.Take(25),Medidas=medidas.Take(25),Anexos=anexos.Take(25),Problemas=problemas.Select(x=>new {x.Id,Tipo=x.Natureza.ToString(),x.Descricao,Situacao=x.Situacao.ToString(),x.Cid,x.Observacoes,x.Inicio,x.Fim,Versao=Hash(DadosProblema(x))}),
+            Anamnese=DadosAnamnese(anamnese),VersaoAnamnese=Hash(DadosAnamnese(anamnese)),PodeEditarFicha=u.Pode(Permissao.EditarProntuario),PodeAnexar=PodeAnexar(u),PodeRegistrarEnfermagem=u.Pode(Permissao.RegistrarEvolucaoEnfermagem),TiposMedida=MedidaClinicaService.Registraveis.Select(t=>new {t.Codigo,t.Nome,t.Unidade,t.Minimo,t.Maximo,t.RotuloSegundoValor}),Exames=exames.Take(25),Avaliacoes=avaliacoes.Take(25),Campos=campos,Sessoes=sessoes.Take(25),Evolucoes=evolucoes.Take(25),Correcoes=correcoes,Documentos=documentos.Take(25),DocumentosCancelados=documentosCancelados.Take(25),Infusoes=infusoes.Take(25),Medidas=medidas.Take(25),Anexos=anexos.Take(25),Problemas=problemas.Select(x=>new {x.Id,Tipo=x.Natureza.ToString(),x.Descricao,Situacao=x.Situacao.ToString(),x.Cid,x.Observacoes,x.Inicio,x.Fim,Versao=Hash(DadosProblema(x))}),
             Enfermagem=enfermagem.Take(25).Select(e=>new {e.Id,e.AgendamentoId,e.FaseAtendimento,PodeVincular=e.AutorUsuarioId==u.Id||u.Perfil==PerfilAcesso.Gerente,e.RegistradoEm,e.Data,e.Texto,e.AutorNome,e.AutorConselho,e.Hora,e.Historico,e.ExameFisico,e.Avaliacao,e.Intercorrencia,e.PressaoSistolica,e.PressaoDiastolica,e.FrequenciaCardiaca,e.FrequenciaRespiratoria,e.Temperatura,e.SaturacaoOxigenio,e.Dor,e.RetificaEvolucaoId,e.MotivoRetificacao,e.CanceladaEm,e.MotivoCancelamento,e.AcessoLocal,e.AcessoCalibre,e.AcessoPuncionadoEm,Diagnosticos=e.Diagnosticos.OrderBy(d=>d.Ordem).Select(d=>new {d.Codigo,d.Titulo,d.RelacionadoA,d.EvidenciadoPor,d.ResultadoEsperado}),Cuidados=e.Cuidados.OrderBy(c=>c.Ordem).Select(c=>new {c.Codigo,c.Descricao,c.Frequencia,c.SeNecessario,Checagens=c.Checagens.OrderBy(x=>x.Id).Select(x=>new {x.Id,x.Data,x.HoraRealizacao,Situacao=x.Situacao.ToString(),x.Justificativa,x.Observacao,x.ExecutanteNome,x.ExecutanteConselho,x.RetificaChecagemId,x.MotivoRetificacao})})})};
     }
 

@@ -78,7 +78,7 @@ public sealed class EvolucaoFormatadaTests : IDisposable
     public async Task Cliente_legado_omitindo_formato_preserva_estilo_quando_texto_nao_mudou()
     {
         var salvo=await servico.SalvarAsync(Dados(formato:Formato()),"medico.ficticio");
-        await servico.SalvarAsync(Dados(id:salvo.Id),"cliente.legado");
+        await servico.SalvarAsync(Dados(id:salvo.Id),"medico.ficticio"); // o mesmo autor, por um cliente legado (só o autor corrige a sessão concluída)
         var reaberto=await Reabrir(salvo.Id);
         reaberto.TextoEvolucao.Should().Be(Texto);
         TextoFormatado.Ler(reaberto.TextoEvolucao,reaberto.TextoEvolucaoFormatado).Should().Equal(new TrechoTexto(Texto,true));
@@ -89,7 +89,7 @@ public sealed class EvolucaoFormatadaTests : IDisposable
     {
         var salvo=await servico.SalvarAsync(Dados(formato:Formato()),"medico.ficticio");
         const string novo="Nova evolução fictícia\nOrientação corrigida.";
-        await servico.SalvarAsync(Dados(novo,id:salvo.Id),"cliente.legado");
+        await servico.SalvarAsync(Dados(novo,id:salvo.Id),"medico.ficticio"); // o mesmo autor, por um cliente legado (só o autor corrige a sessão concluída)
         var reaberto=await Reabrir(salvo.Id);
         reaberto.TextoEvolucao.Should().Be(novo);
         reaberto.TextoEvolucaoFormatado.Should().BeNull();

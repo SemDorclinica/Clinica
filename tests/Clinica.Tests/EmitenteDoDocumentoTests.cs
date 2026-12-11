@@ -58,7 +58,25 @@ public sealed class EmitenteDoDocumentoTests : IDisposable
     {
         var enfermeira = new Profissional { Id = 9, Nome = "Enf. Fictícia", RegistroConselho = "COREN-RJ 123456", Ativo = true };
         AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.ReceituarioControleEspecial, enfermeira).Should().BeFalse();
-        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Atestado, enfermeira).Should().BeTrue("os outros papéis seguem como sempre");
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Comparecimento, enfermeira).Should().BeTrue("os outros papéis seguem como sempre");
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Receita, enfermeira).Should().BeTrue("os outros papéis seguem como sempre");
+    }
+
+    /// <summary>
+    /// Homologação 11/12/2026, R6-A1 (risco jurídico): a gestão emitiu "Atestado médico" em nome da enfermeira, com o
+    /// COREN no papel. Atestado e laudo MÉDICOS saem só por CRM/CRO (ou conselho ainda não cadastrado, a regra de nov/2026).
+    /// </summary>
+    [Fact]
+    public void Atestado_e_laudo_medicos_nao_saem_em_nome_da_enfermeira()
+    {
+        var enfermeira = new Profissional { Id = 9, Nome = "Enf. Fictícia", RegistroConselho = "COREN-RJ 123456", Ativo = true };
+        var medica = Medica(registro: "CRM-RJ 52-0000000-0");
+
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Atestado, enfermeira).Should().BeFalse();
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.LaudoMedico, enfermeira).Should().BeFalse();
+        AssinanteDoDocumento.Elegiveis(TipoDocumentoClinico.Atestado, [medica, enfermeira]).Should().ContainSingle()
+            .Which.Should().BeSameAs(medica);
+        AssinanteDoDocumento.AvisoNaoHabilitado(TipoDocumentoClinico.Atestado).Should().Contain("Atestado médico").And.Contain("CRM");
     }
 
     [Fact]

@@ -167,6 +167,28 @@ public class DocumentosClinicosTests : IDisposable
             .WithMessage("*dias de afastamento*");
     }
 
+    [Theory] // R1-A4/R1-A16, homologação 11/12/2026: 400 dias saíam emitidos, no posto e na gestão
+    [InlineData(400)]
+    [InlineData(0)]
+    public async Task Atestado_fora_de_1_a_365_dias_e_recusado(int dias)
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var profissionalId = await CriarProfissionalAsync();
+
+        var emitir = () => _documentos.EmitirAsync(new DocumentoClinico
+        {
+            Tipo = TipoDocumentoClinico.Atestado,
+            PacienteId = pacienteId,
+            ProfissionalId = profissionalId,
+            Data = Dia,
+            Corpo = "Atestado fictício.",
+            DiasAfastamento = dias
+        });
+
+        await emitir.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage(DocumentoClinicoService.FraseDiasAfastamento);
+    }
+
     [Fact]
     public async Task Declaracao_com_saida_antes_da_chegada_e_recusada()
     {

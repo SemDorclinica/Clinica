@@ -49,11 +49,26 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
     private async Task<Agendamento> Horario(UsuarioSistema u, int id, CancellationToken ct)
     {
         if (!PoliticaAtendimentoTablet.PodeAtender(u)) throw new UnauthorizedAccessException();
-        return await db.Agendamentos.Include(a => a.Paciente).SingleOrDefaultAsync(a => a.Id == id
+        var horario = await db.Agendamentos.Include(a => a.Paciente).SingleOrDefaultAsync(a => a.Id == id
             && a.ProfissionalId == u.ProfissionalId
-            && (a.Status == StatusAgendamento.Agendado || a.Status == StatusAgendamento.Realizado), ct)
-            ?? throw new RecursoClinicoIndisponivel();
+            && (a.Status == StatusAgendamento.Agendado || a.Status == StatusAgendamento.Realizado), ct);
+        if (horario is not null) return horario;
+        // R8-A1 (homologação 11/12/2026): a recepção cancelou ou marcou falta com a médica escrevendo,
+        // e a tela dizia só "Registro indisponível para este acesso" — parecia falta de permissão.
+        var situacao = await db.Agendamentos.Where(a => a.Id == id && a.ProfissionalId == u.ProfissionalId)
+            .Select(a => (StatusAgendamento?)a.Status).SingleOrDefaultAsync(ct);
+        throw situacao switch
+        {
+            StatusAgendamento.Cancelado => new ConflitoClinicoTablet(FraseHorarioCancelado),
+            StatusAgendamento.Faltou => new ConflitoClinicoTablet(FraseHorarioComFalta),
+            _ => new RecursoClinicoIndisponivel()
+        };
     }
+
+    public const string FraseHorarioCancelado =
+        "Este horário foi cancelado pela recepção enquanto você atendia. Seu texto continua na tela: copie-o e fale com a recepção antes de sair.";
+    public const string FraseHorarioComFalta =
+        "A recepção marcou falta neste horário enquanto você atendia. Seu texto continua na tela: copie-o e fale com a recepção antes de sair.";
 
     public async Task<object> DiaAsync(SessaoTablet s, DateOnly? dia, CancellationToken ct)
     {
@@ -250,11 +265,23 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             return await EmitirConteudoAsync(u,a.PacienteId,a.Id,e?.Id,pedido,ct);
         }, ct);
 
+    /// <summary>R1-D7 (homologação 11/12/2026): o atestado vazio pedia "o conteúdo da prescrição".</summary>
+    public static string FraseSemConteudo(string? tipo) => "Escreva o conteúdo " + (tipo switch
+    {
+        "receita" or "controle-especial" or "infusao" => "da prescrição",
+        "atestado" => "do atestado",
+        "exame" => "do pedido de exame",
+        "comparecimento" => "da declaração de comparecimento",
+        "relatorio" => "do relatório clínico",
+        "anamnese" => "da anamnese",
+        _ => "do documento",
+    }) + ".";
+
     internal async Task<ResultadoDocumentoTablet> EmitirConteudoAsync(UsuarioSistema u,int paciente,int? agendamento,int? evolucao,EmitirDocumentoTablet pedido,CancellationToken ct)
     {
             ValidarTextos(20_000, pedido.Texto);
             ValidarTextos(pedido.Tipo=="infusao"?2000:1000,pedido.Observacoes);
-            if (string.IsNullOrWhiteSpace(pedido.Texto)) throw ErroFormularioTablet.Criar("Escreva o conteúdo da prescrição.");
+            if (string.IsNullOrWhiteSpace(pedido.Texto)) throw ErroFormularioTablet.Criar(FraseSemConteudo(pedido.Tipo));
             if (pedido.Tipo == "infusao")
             {
                 ValidarTextos(120, pedido.Diluente);ValidarTextos(60,pedido.Volume,pedido.TempoInfusao);
@@ -271,6 +298,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 "controle-especial" => TipoDocumentoClinico.ReceituarioControleEspecial, "exame" => TipoDocumentoClinico.PedidoExame,
                 "atestado" => TipoDocumentoClinico.Atestado, "comparecimento" => TipoDocumentoClinico.Comparecimento,
                 "relatorio" => TipoDocumentoClinico.RelatorioEvolucao, "anamnese" => TipoDocumentoClinico.Anamnese, _ => throw ErroFormularioTablet.Criar("Escolha um tipo de documento disponível.")};
+            if (tipo == TipoDocumentoClinico.Atestado) ValidacaoFormularioTablet.Atestado(pedido.DiasAfastamento);
             var doc = await documentos.EmitirAsync(new DocumentoClinico {PacienteId = paciente,
                 ProfissionalId = u.ProfissionalId, AgendamentoId = agendamento, EvolucaoId = evolucao,
                 Data = Hoje, Tipo = tipo, Corpo = pedido.Texto, CorpoFormatado=pedido.CorpoFormatado, Observacoes = pedido.Observacoes,ObservacoesFormatadas=pedido.ObservacoesFormatadas,

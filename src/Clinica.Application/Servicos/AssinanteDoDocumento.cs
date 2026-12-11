@@ -66,9 +66,27 @@ public static class AssinanteDoDocumento
     /// e a janela dizia "escolha o prescritor" para quem prescreve. Sai só quem tem conselho CONHECIDO que não prescreve
     /// (COREN, CRP, CREFITO…); o que falta no cadastro vira aviso (<see cref="EmitenteDoDocumento.FaltaNoCadastro"/>).
     /// </remarks>
+    /// <para>
+    /// Dez/2026 (homologação 11/12, R6-A1, risco jurídico): o ATESTADO MÉDICO e o LAUDO MÉDICO entram na mesma
+    /// regra. A gestão emitiu "Atestado médico" em nome da enfermeira, com COREN no papel. A enfermagem continua
+    /// emitindo declaração de comparecimento, pedido e receita comum como sempre.
+    /// </para>
     public static bool PodeAssinar(TipoDocumentoClinico tipo, Profissional profissional)
-        => tipo != TipoDocumentoClinico.ReceituarioControleEspecial
+        => !SoPrescritor(tipo)
            || Clinica.Application.Modelos.RegistroDoPrescritor.De(profissional).Conselho is null or "CRM" or "CRO";
+
+    /// <summary>Papéis que só quem prescreve (CRM/CRO) assina.</summary>
+    public static bool SoPrescritor(TipoDocumentoClinico tipo)
+        => tipo is TipoDocumentoClinico.ReceituarioControleEspecial
+               or TipoDocumentoClinico.Atestado
+               or TipoDocumentoClinico.LaudoMedico;
+
+    /// <summary>A frase da recusa, com o nome do papel.</summary>
+    public static string AvisoNaoHabilitado(TipoDocumentoClinico tipo)
+        => tipo == TipoDocumentoClinico.ReceituarioControleEspecial
+            ? AvisoNaoPrescritor
+            : $"{Clinica.Application.Modelos.EmissaoDeDocumentoNaTela.TituloDocumento(tipo)} é assinado por médico (CRM) "
+              + "ou dentista (CRO) — escolha quem atendeu.";
 
     /// <summary>A lista do "Profissional responsável" para este papel.</summary>
     public static IReadOnlyList<Profissional> Elegiveis(TipoDocumentoClinico tipo, IEnumerable<Profissional> ativos)
@@ -89,7 +107,7 @@ public static class AssinanteDoDocumento
         if (ligado is null) return new EscolhaDoAssinante(null, AvisoVinculoInativo);
         return PodeAssinar(tipo, ligado)
             ? new EscolhaDoAssinante(ligado, null)
-            : new EscolhaDoAssinante(null, AvisoNaoPrescritor);
+            : new EscolhaDoAssinante(null, AvisoNaoHabilitado(tipo));
     }
 
     /// <summary>
