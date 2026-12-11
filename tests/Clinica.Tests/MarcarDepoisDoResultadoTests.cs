@@ -40,7 +40,7 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
     public void Um_pedido_novo_tira_o_resultado_do_horario_anterior_da_tela()
     {
         var (prof, ana, bia) = Semear("Pedido");
-        var quando = DateTime.Today.AddDays(260).AddHours(10);
+        var quando = DiaDeAtendimento(260).AddHours(10);
         var janelas = new JanelasDeTeste { Pedido = new PedidoDoAtendimento(quando, prof.Id, null, ana.Id) };
         var sinal = new SinalDeVolta();
         using var ctx = Contexto(janelas);
@@ -58,11 +58,23 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
         Assert.False(tela.Find("fieldset.ra-travado").HasAttribute("disabled"));
     }
 
+    /// <summary>
+    /// Um dia daqui a N dias que caia em dia de semana: a semente da agenda não atende no fim de
+    /// semana, e com o dia fixo o teste reprovava nos dias em que Today+N caía num domingo
+    /// ("Nenhuma hora a oferecer neste dia", CI de 11/12/2026). O desvio de +3 sai da faixa
+    /// 260–262 usada aqui, então dois testes nunca caem no mesmo dia.
+    /// </summary>
+    private static DateTime DiaDeAtendimento(int dias)
+    {
+        var dia = DateTime.Today.AddDays(dias);
+        return dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? dia.AddDays(3) : dia;
+    }
+
     [Fact]
     public void Voltar_a_aba_depois_de_marcar_comeca_outro_horario()
     {
         var (prof, ana, _) = Semear("Volta");
-        var quando = DateTime.Today.AddDays(261).AddHours(10);
+        var quando = DiaDeAtendimento(261).AddHours(10);
         var janelas = new JanelasDeTeste { Pedido = new PedidoDoAtendimento(quando, prof.Id, null, ana.Id) };
         var sinal = new SinalDeVolta();
         using var ctx = Contexto(janelas);
@@ -81,7 +93,7 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
     public void O_vao_da_grade_sem_paciente_depois_de_marcar_volta_a_busca_destravada()
     {
         var (prof, ana, bia) = Semear("Vao");
-        var quando = DateTime.Today.AddDays(262).AddHours(10);
+        var quando = DiaDeAtendimento(262).AddHours(10);
         var janelas = new JanelasDeTeste { Pedido = new PedidoDoAtendimento(quando, prof.Id, null, ana.Id) };
         var sinal = new SinalDeVolta();
         using var ctx = Contexto(janelas);
