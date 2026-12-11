@@ -79,6 +79,27 @@ public sealed class EmitenteDoDocumentoTests : IDisposable
         AssinanteDoDocumento.AvisoNaoHabilitado(TipoDocumentoClinico.Atestado).Should().Contain("Atestado médico").And.Contain("CRM");
     }
 
+    /// <summary>
+    /// Reteste na homologação (11/12/2026, R6-A1): a enfermeira da HML tem o registro escrito
+    /// "COREN-XX 000000 (fictício)". O texto depois do número fazia o conselho ficar desconhecido, e ela
+    /// continuava na lista "Emitindo como" do atestado médico.
+    /// </summary>
+    [Theory]
+    [InlineData("COREN-XX 000000 (fictício)", false)]
+    [InlineData("COREN-RJ 123456 - enfermeira", false)]
+    [InlineData("CRP 05/12345 psicóloga", false)]
+    [InlineData("CRM-RJ 52-0115854-6 (titular)", true)]
+    [InlineData("52-0115854-6", true)]
+    [InlineData("Registro a conferir", true)]
+    public void Registro_escrito_com_texto_depois_do_numero_ainda_identifica_o_conselho(string registro, bool assina)
+    {
+        var profissional = new Profissional { Id = 9, Nome = "Fictícia", RegistroConselho = registro, Ativo = true };
+
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Atestado, profissional).Should().Be(assina);
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.LaudoMedico, profissional).Should().Be(assina);
+        AssinanteDoDocumento.PodeAssinar(TipoDocumentoClinico.Comparecimento, profissional).Should().BeTrue("os outros papéis seguem como sempre");
+    }
+
     [Fact]
     public void So_o_emitente_assina_e_outro_logado_emite_sem_assinar()
     {
