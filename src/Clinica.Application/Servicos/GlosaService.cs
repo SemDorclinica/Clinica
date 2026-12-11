@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -25,6 +26,14 @@ public sealed class GlosaService
         string? motivoCodigo = null, string? operador = null, CancellationToken ct = default)
     {
         var codigo = await Obter(codigoId, ct);
+        // B3/B10 (homologação 11/12/2026): a data vazia virava 01/01/0001 (prazo de recurso já
+        // vencido) e 2030 dava 1271 dias para recorrer. A glosa chega depois da baixa e nunca no futuro.
+        DatasDigitadas.Exigir(dataGlosa, "a data da glosa", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: codigo.DataBaixa, nomeDoLimite: "a baixa");
+        // A4: "9999 — Outro motivo" sem o complemento não diz nada à operadora nem a quem recorre.
+        if (motivoCodigo?.Trim() == MotivosGlosa.CodigoOutros && string.IsNullOrWhiteSpace(motivo))
+            throw new InvalidOperationException(
+                "Com o motivo 9999 (Outro motivo), descreva no complemento o que a operadora informou.");
         var prazo = _parametros is null
             ? ParametrosService.PrazoRecursoGlosaPadrao
             : await _parametros.ObterPrazoRecursoGlosaAsync(ct);

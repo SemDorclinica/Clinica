@@ -56,6 +56,9 @@ public sealed record ResumoContas(
 /// </summary>
 public sealed partial class ContasService
 {
+    /// <summary>Distância máxima, em meses, entre a competência e o vencimento de uma conta (A41).</summary>
+    public const int MesesEntreCompetenciaEVencimento = 12;
+
     private readonly IClinicaRepositorio _repo;
 
     public ContasService(IClinicaRepositorio repo) => _repo = repo;
@@ -144,6 +147,20 @@ public sealed partial class ContasService
             throw new ArgumentException("Tipo de conta ou forma de pagamento inválidos.");
         if (descricao.Trim().Length > 200 || contraparte?.Trim().Length > 200 || documentoReferencia?.Trim().Length > 100 || observacoes?.Length > 500)
             throw new ArgumentException("Descrição/contraparte: até 200 caracteres; documento: até 100; observações: até 500.");
+
+        // A41 (homologação 11/12/2026): competência 31/12/9999 era aceita, e a conta ia parar
+        // num mês do Caixa que as setas não alcançam — sem como cancelar. A competência é o
+        // MÊS a que a conta se refere: fica a no máximo 12 meses do vencimento.
+        var hojeConta = DateOnly.FromDateTime(DateTime.Today);
+        Domain.Regras.DatasDigitadas.Exigir(vencimento, "o vencimento", hojeConta, aceitaFuturo: true);
+        if (competencia == default(DateOnly)) competencia = null;
+        if (competencia is { } comp)
+        {
+            Domain.Regras.DatasDigitadas.Exigir(comp, "a competência", hojeConta, aceitaFuturo: true);
+            if (Math.Abs((comp.Year - vencimento.Year) * 12 + comp.Month - vencimento.Month) > MesesEntreCompetenciaEVencimento)
+                throw new InvalidOperationException(
+                    $"A competência ({comp:MM/yyyy}) está a mais de {MesesEntreCompetenciaEVencimento} meses do vencimento ({vencimento:dd/MM/yyyy}): confira o ano digitado.");
+        }
 
         var conta = new LancamentoFinanceiro
         {

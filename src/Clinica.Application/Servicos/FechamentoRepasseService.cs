@@ -174,7 +174,9 @@ public sealed class FechamentoRepasseService
                 Descricao = Cortar($"Repasse {profissional.Nome} — competência {inicio:MM/yyyy}", 200)!,
                 Valor = total,
                 Status = StatusLancamento.Previsto,
-                CategoriaFinanceiraId = categoriaId,
+                // A43: sem escolha, a categoria "REPASSE" do Plano de contas (quando cadastrada).
+                CategoriaFinanceiraId = categoriaId
+                    ?? await _repo.CategoriaAtivaPorCodigoAsync(Domain.Regras.CategoriaPorOrigem.Repasse, TipoLancamento.Saida, ct),
                 Contraparte = Cortar(profissional.Nome, 200),
                 Observacoes = $"{quantidade} recebimento(s) conferido(s) por {operador.Trim()}",
                 CriadoEm = agora,

@@ -45,8 +45,17 @@ public static class ContasDaTela
     /// de paciente quase nunca tem contraparte digitada).
     /// </summary>
     public static string Contexto(LancamentoFinanceiro l) =>
-        string.Join(" · ", new[] { l.Contraparte ?? l.Paciente?.Nome, l.DocumentoReferencia, l.Categoria?.Nome }
+        string.Join(" · ", new[] { l.Contraparte ?? l.Paciente?.Nome, l.DocumentoReferencia, l.Categoria?.Nome, Competencia(l) }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    /// <summary>
+    /// A competência, quando é de outro mês que o vencimento (A41, homologação 11/12/2026): é
+    /// ela que decide em que mês do Caixa a conta aparece, e sem mostrá-la a conta "sumia".
+    /// </summary>
+    public static string? Competencia(LancamentoFinanceiro l) =>
+        l.DataVencimento is { } v && (l.Data.Year != v.Year || l.Data.Month != v.Month)
+            ? $"competência {l.Data.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+            : null;
 
     /// <summary>Veio de conta fixa — a lista diz de onde ela veio.</summary>
     public static bool DeContaFixa(LancamentoFinanceiro l) => l.OrigemRecorrencia is not null;

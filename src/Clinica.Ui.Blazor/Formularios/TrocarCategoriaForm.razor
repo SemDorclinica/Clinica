@@ -1,0 +1,97 @@
+@*
+  TROCAR A CATEGORIA de um lançamento já gravado (A43, homologação 11/12/2026). As receitas que o
+  sistema cria sozinho (pacote, guia, repasse, sessão) nasciam "Sem categoria" e o Caixa não
+  oferecia como classificar depois — o Fluxo ficava 100% "Sem categoria".
+
+  Só a classificação muda: valor, data e situação ficam. A regra (tipo igual, categoria ativa,
+  trilha com antes → depois) é do FinanceiroService.TrocarCategoriaAsync.
+*@
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Trocar categoria" Largura="pequeno" AoFechar="AoFechar"
+       Subtitulo="@($"{Lancamento.Descricao} · hoje: {Lancamento.Categoria?.Nome ?? "Sem categoria"}")">
+    <ChildContent>
+        @if (_categorias is null)
+        {
+            <p class="campo-dica">Carregando o Plano de contas…</p>
+        }
+        else if (_categorias.Count == 0)
+        {
+            <Aviso Tom="atencao" Texto="@($"Não há categoria de {(Lancamento.Tipo == TipoLancamento.Entrada ? "entrada" : "saída")} ativa no Plano de contas. Cadastre uma lá e volte aqui.")" />
+        }
+        else
+        {
+            <Campo Rotulo="Categoria">
+                <select class="campo" aria-label="Categoria" @bind="_escolhida">
+                    <option value="0">Sem categoria</option>
+                    @foreach (var c in _categorias)
+                    {
+                        <option value="@c.Id">@c.Nome</option>
+                    }
+                </select>
+            </Campo>
+            <p class="campo-dica">Só a classificação muda. A troca fica no histórico da obrigação, com quem trocou.</p>
+        }
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeEditar || _categorias is null)"
+                title="@(PodeEditar ? null : "Seu acesso não permite mexer no caixa.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Trocar categoria")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public LancamentoFinanceiro Lancamento { get; set; } = default!;
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private IReadOnlyList<CategoriaFinanceira>? _categorias;
+    private int _escolhida;
+    private string? _mensagem;
+    private bool _ocupado;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _escolhida = Lancamento.CategoriaFinanceiraId ?? 0;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            _categorias = await escopo.ServiceProvider.GetRequiredService<FinanceiroService>().CategoriasAsync(Lancamento.Tipo);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — categorias não puderam ser lidas", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = null;
+        if (!SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro))
+        {
+            _mensagem = "Seu acesso não permite mexer no caixa. Fale com a direção da clínica.";
+            return;
+        }
+        try
+        {
+            _ocupado = true;
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<FinanceiroService>()
+                .TrocarCategoriaAsync(Lancamento.Id, _escolhida == 0 ? null : _escolhida, SessaoUsuario.Atual.Operador);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — categoria do lançamento não pôde ser trocada", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

@@ -8,6 +8,8 @@
   destaque: é a linha que carrega a justificativa que a clínica exige. Somente leitura.
 *@
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
+@inject Notificacoes Notificacoes
 
 <Modal Titulo="@Item" Subtitulo="Todos os movimentos, do mais recente para o mais antigo, com o saldo depois de cada um. O motivo escrito da perda e a direção do acerto de inventário aparecem na coluna de detalhe." Largura="largo" AoFechar="AoFechar">
     <ChildContent>
@@ -42,7 +44,15 @@
                         @foreach (var l in _extrato.Linhas)
                         {
                             <tr class="@(l.EhPerda ? "linha-perda" : null)">
-                                <td class="nao-quebra">@Formato.Data(l.Data)</td>
+                                <td class="nao-quebra">
+                                    @Formato.Data(l.Data)
+                                    @if (l.NoFuturo)
+                                    {
+                                        <div><button type="button" class="botao mini" disabled="@(_ocupado || !PodeCorrigir)"
+                                                title="Este movimento está com data no futuro e trava os lançamentos de hoje."
+                                                @onclick="() => CorrigirDataAsync(l)">Corrigir data</button></div>
+                                    }
+                                </td>
                                 <td class="nao-quebra @(l.EhPerda ? "tipo-perda" : null)">@l.Tipo</td>
                                 <td class="direita numero"><span class="@(l.Acrescimo ? "valor-entrada" : "valor-saida")">@l.Movimento</span></td>
                                 <td class="direita numero"><span class="principal">@l.SaldoApos</span></td>
@@ -67,6 +77,54 @@
 
     private ExtratoDoItem? _extrato;
     private string? _falha;
+    private bool _ocupado;
+    private static bool PodeCorrigir => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    /// <summary>
+    /// B12 (homologação 11/12/2026): um movimento gravado no futuro travava todo lançamento de
+    /// hoje e não havia como desfazê-lo. Aqui ele volta para uma data real, com motivo e trilha.
+    /// </summary>
+    private async Task CorrigirDataAsync(LinhaDoExtrato linha)
+    {
+        if (_ocupado) return;
+        if (!PodeCorrigir)
+        {
+            Notificacoes.Erro("Seu acesso não permite corrigir movimentos de estoque.");
+            return;
+        }
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var texto = await Dialogos.PerguntarTextoAsync("Corrigir data do movimento",
+            $"{linha.Tipo} de {linha.Movimento} está em {Formato.Data(linha.Data)}. Qual a data em que ele aconteceu de verdade?",
+            hoje.ToString("dd/MM/yyyy"));
+        if (texto is null) return;
+        if (!DateOnly.TryParseExact(texto.Trim(), "dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"), DateTimeStyles.None, out var data))
+        {
+            Notificacoes.Erro("Digite a data como dd/mm/aaaa.");
+            return;
+        }
+        var motivo = await Dialogos.PerguntarTextoAsync("Motivo da correção", "Por que a data está sendo corrigida?",
+            "Data digitada errada");
+        if (motivo is null) return;
+        try
+        {
+            _ocupado = true;
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<EstoqueService>()
+                .CorrigirDataFuturaAsync(linha.MovimentoId, data, motivo, SessaoUsuario.Atual.Operador);
+            Notificacoes.Sucesso($"Data corrigida para {Formato.Data(data)}.");
+            await CarregarAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Notificacoes.Erro(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — data do movimento de estoque não pôde ser corrigida", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+        finally { _ocupado = false; }
+    }
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 

@@ -85,6 +85,8 @@ public sealed class TaxaService
             throw new InvalidOperationException("A faixa de parcelas começa antes de terminar.");
         if (dados.VigenteDe is { } inicio && dados.VigenteAte is { } fim && inicio > fim)
             throw new InvalidOperationException("A vigência começa antes de terminar.");
+        if (dados.Ativa)
+            await RecusarEmpateAsync(dados, ct);
 
         var taxa = dados.Id == 0
             ? null
@@ -112,6 +114,30 @@ public sealed class TaxaService
 
         await _repo.SalvarAsync(ct);
         return taxa;
+    }
+
+    /// <summary>
+    /// A44 (homologação 11/12/2026): duas taxas da MESMA maquininha, bandeira, modalidade e
+    /// faixa de parcelas, começando no mesmo dia, ficavam ambas "Valendo agora" e o cálculo
+    /// ficava com a primeira em silêncio (a nova nunca era usada). Começos diferentes
+    /// continuam aceitos: é a renegociação, e a que começou depois vale (o desempate abaixo).
+    /// </summary>
+    private async Task RecusarEmpateAsync(TaxaCartao dados, CancellationToken ct)
+    {
+        var bandeira = Limpar(dados.Bandeira);
+        var outra = (await _repo.TaxasCartaoAsync(somenteAtivas: true, ct))
+            .FirstOrDefault(t => t.Id != dados.Id
+                && string.Equals(t.Adquirente?.Trim(), dados.Adquirente.Trim(), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(t.Bandeira, bandeira, StringComparison.OrdinalIgnoreCase)
+                && t.Modalidade == dados.Modalidade
+                && t.ParcelasDe == dados.ParcelasDe && t.ParcelasAte == dados.ParcelasAte
+                && t.VigenteDe == dados.VigenteDe
+                && Vigencias.SeCruzam(t.VigenteDe, t.VigenteAte, dados.VigenteDe, dados.VigenteAte));
+        if (outra is not null)
+            throw new InvalidOperationException(
+                $"Já existe uma taxa de {outra.Percentual:0.##}% para {outra.Adquirente}, nesta modalidade e bandeira, "
+                + $"valendo {Vigencias.Descrever(outra.VigenteDe, outra.VigenteAte)}. Inative a anterior ou "
+                + "comece a nova num dia diferente (a que começa depois passa a valer).");
     }
 
     public async Task ExcluirAsync(int taxaId, CancellationToken ct = default)

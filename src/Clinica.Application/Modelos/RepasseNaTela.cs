@@ -196,6 +196,35 @@ public static class RepasseNaTela
         return texto + ".";
     }
 
+    /// <summary>
+    /// As guias que ENTRAM no fechamento (créditos prontos), para o formulário mostrar o que
+    /// está sendo conferido: quem, quanto entrou e quanto vai ao profissional (A16, 11/12/2026).
+    /// </summary>
+    public static IReadOnlyList<ItemRepasseElegivel> GuiasDoFechamento(PreviaRepasseProfissional p)
+        => p.Prontos.Where(i => i.Natureza == NaturezaItemRepasse.Credito)
+            .OrderBy(i => i.DataAtendimento).ThenBy(i => i.Paciente).ToList();
+
+    /// <summary>O repasse desta guia passa do que a clínica recebeu por ela.</summary>
+    public static bool AcimaDoRecebido(ItemRepasseElegivel i)
+        => i.Natureza == NaturezaItemRepasse.Credito && i.Valor > i.ValorRecebido;
+
+    /// <summary>
+    /// O alerta do fechamento quando o repasse passa do que entrou (A16): uma regra
+    /// digitada errada (R$ 8.000 por guia em vez de R$ 80) fechava em silêncio e virava
+    /// saída prevista no caixa. Não recusa — há contrato com valor fixo acima do recebido
+    /// —, mas obriga a ver. Nulo quando está tudo dentro do recebido.
+    /// </summary>
+    public static string? AvisoAcimaDoRecebido(PreviaRepasseProfissional p)
+    {
+        var guias = GuiasDoFechamento(p);
+        var acima = guias.Count(AcimaDoRecebido);
+        if (acima == 0) return null;
+        var recebido = guias.Sum(i => i.ValorRecebido);
+        return $"Atenção: {Plural(acima, "guia tem", "guias têm")} repasse MAIOR do que a clínica recebeu por ela. "
+               + $"Total do repasse {Dinheiro(p.ValorAFechar)} para {Dinheiro(recebido)} recebidos. "
+               + "Confira a regra de repasse antes de confirmar.";
+    }
+
     /// <summary>Por que um item recebido ainda não pode entrar. Vazio quando está pronto.</summary>
     public static string MotivoDoBloqueio(BloqueioItemRepasse b) => b switch
     {

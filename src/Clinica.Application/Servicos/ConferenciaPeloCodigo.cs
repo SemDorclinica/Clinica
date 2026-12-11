@@ -38,4 +38,15 @@ public static class ConferenciaPeloCodigo
         return $"{CentralDocumentosService.RotularClinico(doc.Tipo)} {doc.Numero} · {quem} · "
                + $"emitido em {doc.Data.ToString("dd/MM/yyyy", PtBr)} · {situacao}";
     }
+
+    /// <summary>"Recibo REC 2026/0011 · Maria Silva · emitido em 11/12/2026 · válido" (B13).</summary>
+    public static string Achado(DocumentoFinanceiro doc)
+    {
+        var quem = !string.IsNullOrWhiteSpace(doc.Destinatario) ? doc.Destinatario : doc.Paciente?.Nome ?? "—";
+        var situacao = doc.Cancelado
+            ? $"CANCELADO em {doc.CanceladoEm?.ToString("dd/MM/yyyy", PtBr)} — {(string.IsNullOrWhiteSpace(doc.MotivoCancelamento) ? DocumentosEmitidosNaTela.SemMotivo : doc.MotivoCancelamento)}"
+            : "válido";
+        return $"{TipoDocumentoFinanceiroInfo.Rotular(doc.Tipo)} {doc.Numero} · {quem} · "
+               + $"emitido em {doc.Data.ToString("dd/MM/yyyy", PtBr)} · {situacao}";
+    }
 }

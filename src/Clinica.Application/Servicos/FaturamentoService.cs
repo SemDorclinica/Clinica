@@ -16,6 +16,13 @@ public sealed class FaturamentoService
     public const string RecusaBaixaFutura =
         "A data da baixa não pode ser futura: a baixa registra a guia que já foi gerada no sistema do convênio.";
 
+    /// <summary>A recusa da segunda baixa da mesma guia (Homologação B6): diz quem baixou, quando e com que número.</summary>
+    public static string RecusaJaBaixada(CodigoFaturamento codigo)
+        => $"Esta guia já foi baixada em {codigo.DataBaixa:dd/MM/yyyy}" +
+           (string.IsNullOrWhiteSpace(codigo.UsuarioBaixa) ? "" : $" por {codigo.UsuarioBaixa}") +
+           (string.IsNullOrWhiteSpace(codigo.NumeroGuiaReal) ? "" : $" com o nº {codigo.NumeroGuiaReal}") +
+           ". Atualize a tela. Para trocar o número, estorne a baixa em Faturados e dê a baixa de novo.";
+
     /// <summary>
     /// Verdadeiro quando a data da baixa passa de hoje, pelo relógio da máquina. Máquina em UTC fica
     /// À FRENTE do horário de Brasília, então também não recusa o dia certo.
@@ -41,6 +48,20 @@ public sealed class FaturamentoService
         // portas de baixa chegam aqui.
         if (BaixaNoFuturo(dataBaixa))
             throw new InvalidOperationException(RecusaBaixaFutura);
+
+        // Homologação 11/12/2026 (B2): data apagada (01/01/0001), ano errado (2001 em vez de
+        // 2026) ou antes do atendimento eram gravados — a guia sumia de Faturados e o tempo
+        // médio de baixa ficava negativo no relatório da direção. Mesmo caminho único.
+        DatasDigitadas.Exigir(dataBaixa, "a data da baixa", DateOnly.FromDateTime(DateTime.Today),
+            naoAntesDe: codigo.Atendimento?.Data, nomeDoLimite: "o atendimento");
+
+        // Homologação 11/12/2026 (B6): a mesma pendência aberta em duas abas (ou por duas
+        // faturistas) gravava duas baixas, e o número da primeira sumia — inclusive o da capa já
+        // impressa. Trocar o número de uma guia baixada é o caminho do ESTORNO, que pede motivo.
+        if (codigo.Baixado)
+            throw new InvalidOperationException(RecusaJaBaixada(codigo));
+
+        numeroGuia = RegraNumeroGuia.Normalizar(numeroGuia, FormatoDaGuia(codigo));
 
         // A crítica de formato mora AQUI, e não em cada tela, porque a baixa tem quatro
         // portas e três caminhos até este método: a tela de baixa (uma guia), a baixa em lote

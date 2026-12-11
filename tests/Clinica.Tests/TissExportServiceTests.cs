@@ -92,29 +92,26 @@ public class TissExportServiceTests
     }
 
     [Fact]
-    public void GerarRecursoGlosaXml_IncluiSoGlosasEmAberto_ComMotivoAns()
+    public void GerarRecursoGlosaXml_UmaGuiaPorGlosa_ComMotivoAns_NaEstruturaDoXsd()
     {
         var (codigo, prestador) = CriarGuiaBaixada();
         codigo.RegistrarGlosa(new DateOnly(2026, 7, 20), "quantidade divergente", "2006", 30);
-
-        var recuperada = new CodigoFaturamento
-        {
-            Id = 101, AtendimentoId = 10, Atendimento = codigo.Atendimento,
-            Tipo = TipoCodigo.Acupuntura, NumeroGuiaReal = "100999",
-            DataBaixa = new DateOnly(2026, 7, 11)
-        };
-        recuperada.RegistrarGlosa(new DateOnly(2026, 7, 15), "x", "1201", 30);
-        recuperada.MarcarGlosaRecuperada();
+        codigo.Lote = new LoteTiss { Id = 3, Numero = 3, ProtocoloOperadora = "778899" };
 
         var xml = new TissExportService().GerarRecursoGlosaXml(
-            new[] { codigo, recuperada }, prestador, "202607200001");
+            new[] { new TissExportService.ItemDoRecurso(codigo, "Sessão realizada conforme pedido médico.", 139m) },
+            prestador, "260720000101", new DateOnly(2026, 7, 21));
         var doc = XDocument.Parse(xml);
 
         doc.Descendants(Ans + "identificacaoTransacao")
             .Single().Element(Ans + "tipoTransacao")!.Value.Should().Be("RECURSO_GLOSA");
-        doc.Descendants(Ans + "guiaRecurso").Should().HaveCount(1); // só a glosa em aberto
+        doc.Descendants(Ans + "guiaRecursoGlosa").Should().HaveCount(1);
+        doc.Descendants(Ans + "recursoGuia").Should().HaveCount(1);
         doc.Descendants(Ans + "numeroGuiaOrigem").Single().Value.Should().Be("GUIA-123");
-        doc.Descendants(Ans + "codigoGlosaGuia").Single().Value.Should().Be("2006");
+        doc.Descendants(Ans + "codGlosaGuia").Single().Value.Should().Be("2006");
+        doc.Descendants(Ans + "numeroLote").Single().Value.Should().Be("3");
+        doc.Descendants(Ans + "numeroProtocolo").Single().Value.Should().Be("778899");
+        doc.Descendants(Ans + "valorTotalRecursado").Single().Value.Should().Be("139.00");
         doc.Descendants(Ans + "hash").Should().HaveCount(1);
     }
 }

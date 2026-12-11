@@ -337,7 +337,9 @@ public sealed class RepasseService
             Descricao = $"Repasse {calculo.Profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
             Valor = calculo.Valor,
             Status = StatusLancamento.Previsto,
-            CategoriaFinanceiraId = categoriaId,
+            // A43: sem escolha, a categoria "REPASSE" do Plano de contas (quando cadastrada).
+            CategoriaFinanceiraId = categoriaId
+                ?? await _repo.CategoriaAtivaPorCodigoAsync(Domain.Regras.CategoriaPorOrigem.Repasse, TipoLancamento.Saida, ct),
             Observacoes = $"{calculo.Atendimentos} atendimento(s) · {calculo.RegraDescricao}",
             CriadoEm = DateTime.Now,
             CriadoPor = operador

@@ -64,38 +64,119 @@ public sealed class TissExportService
         return Finalizar(mensagem);
     }
 
+    /// <summary>Uma guia do recurso: a glosa, o que a clínica alega e o valor que ela pede de volta.</summary>
+    public sealed record ItemDoRecurso(CodigoFaturamento Codigo, string Justificativa, decimal ValorRecursado);
+
+    /// <summary>Teto do <c>justificativaGuia</c> (st_texto500).</summary>
+    public const int JustificativaMaxima = 500;
+
     /// <summary>
-    /// Recurso de glosa (RECURSO_GLOSA): uma guia de recurso por guia glosada, com o
-    /// motivo da tabela ANS e a justificativa do prestador.
+    /// As glosas separadas por lote: o recurso TISS (<c>ctm_recursoGlosa</c>) cita UM lote e UM
+    /// protocolo, então sai um arquivo por lote. Glosa sem lote fica de fora (a crítica avisa).
     /// </summary>
-    public string GerarRecursoGlosaXml(IReadOnlyList<CodigoFaturamento> glosadas, DadosPrestador prestador,
-        string numeroGuiaRecurso, string? justificativaGeral = null)
-    {
-        var itens = glosadas
-            .Where(c => c.GlosaEmAberto)
-            .Select(c => new XElement(Ans + "opcaoRecurso",
-                new XElement(Ans + "guiaRecurso",
-                    new XElement(Ans + "numeroGuiaOrigem", c.NumeroGuiaReal ?? c.Id.ToString()),
-                    ElementoOpcional("codigoGlosaGuia", c.MotivoGlosaCodigo),
-                    new XElement(Ans + "justificativaGuia",
-                        string.IsNullOrWhiteSpace(c.MotivoGlosa) ? justificativaGeral ?? string.Empty : c.MotivoGlosa))))
+    public static IReadOnlyList<IReadOnlyList<CodigoFaturamento>> SepararPorLote(IEnumerable<CodigoFaturamento> glosadas)
+        => glosadas.Where(c => c.GlosaEmAberto && c.Lote is not null)
+            .GroupBy(c => c.Lote!.Id)
+            .OrderBy(g => g.First().Lote!.Numero)
+            .Select(g => (IReadOnlyList<CodigoFaturamento>)g.ToList())
             .ToList();
+
+    /// <summary>O registro ANS do destino do recurso: o do lote; sem ele, o das configurações.</summary>
+    public static string? RegistroAnsDoRecurso(LoteTiss? lote, DadosPrestador prestador)
+        => string.IsNullOrWhiteSpace(lote?.RegistroAnsOperadora) ? prestador.RegistroAnsOperadora?.Trim() : lote.RegistroAnsOperadora.Trim();
+
+    /// <summary>
+    /// B4 (homologação 11/12/2026): o que falta para o recurso passar no padrão, em frase de
+    /// faturista, ANTES de gerar. Antes o arquivo saía com registroANS e justificativa vazios e
+    /// a operadora o recusava sem a clínica saber. Vazio = pode pedir as justificativas e gerar.
+    /// </summary>
+    public static IReadOnlyList<string> CriticarRecurso(IEnumerable<CodigoFaturamento> glosadas, DadosPrestador prestador)
+    {
+        var problemas = new List<string>();
+        if (string.IsNullOrWhiteSpace(prestador.CodigoNaOperadora))
+            problemas.Add("Falta o código do prestador na operadora (Configurações › Dados do prestador).");
+        foreach (var c in glosadas.Where(c => c.GlosaEmAberto))
+        {
+            var quem = $"Guia {c.NumeroGuiaReal ?? "sem número"} ({c.Atendimento?.Paciente?.Nome ?? "paciente"})";
+            if (string.IsNullOrWhiteSpace(c.NumeroGuiaReal))
+                problemas.Add($"{quem}: a guia não tem número; o recurso cita o número da guia enviada.");
+            var codigo = c.MotivoGlosaCodigo?.Trim();
+            if (string.IsNullOrEmpty(codigo) || codigo == Domain.Regras.MotivosGlosa.CodigoOutros)
+                problemas.Add($"{quem}: o motivo da glosa está como {(string.IsNullOrEmpty(codigo) ? "não informado" : "9999 (Outro motivo)")}. " +
+                              "O recurso TISS exige o código de glosa da tabela da ANS que veio no demonstrativo da operadora: registre a glosa de novo com esse código.");
+            if (c.Lote is not { } lote)
+            {
+                problemas.Add($"{quem}: não está em nenhum lote TISS. O recurso cita o lote e o protocolo da operadora; gere o lote em Lotes e XML TISS e marque-o como enviado, com o protocolo.");
+                continue;
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(RegistroAnsDoRecurso(lote, prestador) ?? "", "^[0-9]{6}$"))
+                problemas.Add($"Lote {lote.Numero}: falta o Registro ANS da operadora (6 dígitos), em Configurações › Dados do prestador.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(lote.ProtocoloOperadora?.Trim() ?? "", "^[0-9]{1,12}$"))
+                problemas.Add(string.IsNullOrWhiteSpace(lote.ProtocoloOperadora)
+                    ? $"Lote {lote.Numero}: falta o protocolo que a operadora deu ao receber o lote. Em Lotes e XML TISS, use Marcar enviado e informe o protocolo."
+                    : $"Lote {lote.Numero}: o protocolo \"{lote.ProtocoloOperadora}\" não é só número (até 12 dígitos), como o padrão TISS exige. Confira no portal da operadora.");
+        }
+        return problemas.Distinct().ToList();
+    }
+
+    /// <summary>
+    /// Recurso de glosa (RECURSO_GLOSA) de UM lote, na estrutura do XSD 4.01.00
+    /// (<c>recursoGlosa › guiaRecursoGlosa</c>, objeto 2 = recurso de guia), uma
+    /// <c>recursoGuia</c> por guia glosada, com o código ANS da glosa e a justificativa.
+    /// A versão anterior emitia <c>numeroGuiaRecursoGlosa/nomePrestador/recursosGuia</c>,
+    /// que não existem no padrão (B4). Chame <see cref="CriticarRecurso"/> antes.
+    /// </summary>
+    public string GerarRecursoGlosaXml(IReadOnlyList<ItemDoRecurso> itens, DadosPrestador prestador,
+        string numeroGuiaRecurso, DateOnly dataRecurso)
+    {
+        if (itens.Count == 0)
+            throw new InvalidOperationException("Nenhuma glosa em aberto para recorrer.");
+        var lotes = itens.Select(i => i.Codigo.Lote?.Id).Distinct().ToList();
+        if (lotes.Count != 1 || lotes[0] is null)
+            throw new InvalidOperationException("O recurso TISS é de um lote só: gere um arquivo por lote.");
+        if (itens.Count > 100)
+            throw new InvalidOperationException("O recurso TISS aceita no máximo 100 guias por arquivo.");
+        foreach (var i in itens)
+            if (string.IsNullOrWhiteSpace(i.Justificativa))
+                throw new InvalidOperationException($"Falta a justificativa do recurso da guia {i.Codigo.NumeroGuiaReal}.");
+
+        var lote = itens[0].Codigo.Lote!;
+        var registroAns = RegistroAnsDoRecurso(lote, prestador) ?? string.Empty;
+        var nomeOperadora = OperadorasTiss.Todas.FirstOrDefault(o => o.RegistroAns == registroAns)?.Nome
+                            ?? (string.IsNullOrWhiteSpace(lote.ConvenioCodigo) ? "Operadora" : lote.ConvenioCodigo!);
+        var guias = itens.Select(i => new XElement(Ans + "recursoGuia",
+            new XElement(Ans + "numeroGuiaOrigem", i.Codigo.NumeroGuiaReal!.Trim()),
+            new XElement(Ans + "opcaoRecursoGuia",
+                new XElement(Ans + "recursoGuiaCompleta",
+                    new XElement(Ans + "codGlosaGuia", i.Codigo.MotivoGlosaCodigo!.Trim()),
+                    new XElement(Ans + "justificativaGuia", Cortar(i.Justificativa.Trim(), JustificativaMaxima))))));
 
         var mensagem = new XElement(Ans + "mensagemTISS",
             new XAttribute(XNamespace.Xmlns + "ans", Ans.NamespaceName),
-            Cabecalho("RECURSO_GLOSA", numeroGuiaRecurso, prestador),
+            Cabecalho("RECURSO_GLOSA", numeroGuiaRecurso, prestador, registroAns),
             new XElement(Ans + "prestadorParaOperadora",
                 new XElement(Ans + "recursoGlosa",
-                    new XElement(Ans + "numeroGuiaRecursoGlosa", numeroGuiaRecurso),
-                    new XElement(Ans + "nomePrestador", prestador.RazaoSocial ?? prestador.NomeFantasia ?? string.Empty),
-                    new XElement(Ans + "recursosGuia", itens))));
+                    new XElement(Ans + "guiaRecursoGlosa",
+                        new XElement(Ans + "registroANS", registroAns),
+                        new XElement(Ans + "numeroGuiaRecGlosaPrestador", numeroGuiaRecurso),
+                        new XElement(Ans + "nomeOperadora", Cortar(nomeOperadora, 70)),
+                        new XElement(Ans + "objetoRecurso", "2"),
+                        new XElement(Ans + "dadosContratado",
+                            new XElement(Ans + "codigoPrestadorNaOperadora", prestador.CodigoNaOperadora?.Trim() ?? string.Empty)),
+                        new XElement(Ans + "numeroLote", lote.Numero.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                        new XElement(Ans + "numeroProtocolo", lote.ProtocoloOperadora?.Trim() ?? string.Empty),
+                        new XElement(Ans + "opcaoRecurso", guias),
+                        new XElement(Ans + "valorTotalRecursado",
+                            itens.Sum(i => i.ValorRecursado).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)),
+                        new XElement(Ans + "dataRecurso", dataRecurso.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))))));
 
         return Finalizar(mensagem);
     }
 
     // ---------- Blocos comuns ----------
 
-    private static XElement Cabecalho(string tipoTransacao, string sequencial, DadosPrestador prestador)
+    private static XElement Cabecalho(string tipoTransacao, string sequencial, DadosPrestador prestador,
+        string? registroAnsDestino = null)
     {
         var agora = DateTime.Now;
         return new XElement(Ans + "cabecalho",
@@ -108,8 +189,8 @@ public sealed class TissExportService
                 new XElement(Ans + "identificacaoPrestador",
                     new XElement(Ans + "codigoPrestadorNaOperadora", prestador.CodigoNaOperadora ?? string.Empty))),
             new XElement(Ans + "destino",
-                new XElement(Ans + "registroANS", prestador.RegistroAnsOperadora ?? string.Empty)),
-            new XElement(Ans + "Padrao", VersaoDoArquivo(prestador.RegistroAnsOperadora)));
+                new XElement(Ans + "registroANS", registroAnsDestino ?? prestador.RegistroAnsOperadora ?? string.Empty)),
+            new XElement(Ans + "Padrao", VersaoDoArquivo(registroAnsDestino ?? prestador.RegistroAnsOperadora)));
     }
 
     /// <summary>

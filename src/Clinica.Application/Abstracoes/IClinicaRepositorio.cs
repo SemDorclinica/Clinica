@@ -1707,6 +1707,9 @@ public interface IClinicaRepositorio
 
     Task AdicionarMovimentoEstoqueAsync(MovimentoEstoque movimento, CancellationToken ct = default);
 
+    /// <summary>Movimento RASTREADO, para corrigir a data digitada no futuro (B12, homologação 11/12/2026).</summary>
+    Task<MovimentoEstoque?> ObterMovimentoEstoqueParaCorrigirAsync(int movimentoId, CancellationToken ct = default);
+
     /// <summary>
     /// Saldo por item (id → quantidade). A projeção corta as colunas no SQL, mas a soma
     /// é feita em memória: o SQLite não traduz <c>Sum</c> sobre <c>decimal</c>.
@@ -1719,6 +1722,9 @@ public interface IClinicaRepositorio
 
     Task<DocumentoFinanceiro?> ObterDocumentoFinanceiroAsync(
         int documentoId, CancellationToken ct = default);
+
+    /// <summary>Recibo ou orçamento pelo código de conferência impresso no rodapé (B13).</summary>
+    Task<DocumentoFinanceiro?> ObterDocumentoFinanceiroPorCodigoAsync(string codigo, CancellationToken ct = default);
 
     /// <summary>Documentos financeiros do período, do mais recente ao mais antigo.</summary>
     Task<IReadOnlyList<DocumentoFinanceiro>> DocumentosFinanceirosAsync(
@@ -1763,6 +1769,12 @@ public interface IClinicaRepositorio
     // ---- Financeiro ----
 
     Task AdicionarLancamentoAsync(LancamentoFinanceiro lancamento, CancellationToken ct = default);
+
+    /// <summary>
+    /// A categoria ATIVA do tipo dado com este código no Plano de contas (A43: a categoria
+    /// padrão por origem, <c>CategoriaPorOrigem</c>). Nula quando a clínica não a cadastrou.
+    /// </summary>
+    Task<int?> CategoriaAtivaPorCodigoAsync(string codigo, TipoLancamento tipo, CancellationToken ct = default);
     Task<LancamentoFinanceiro?> ObterLancamentoAsync(int lancamentoId, CancellationToken ct = default);
 
     /// <summary>

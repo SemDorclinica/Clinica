@@ -21,6 +21,8 @@ public sealed class PagamentosRecepcaoService(IClinicaRepositorio repo, TaxaServ
                 throw new InvalidOperationException("Informe de 1 a 36 parcelas; parcelamento só se aplica ao cartão de crédito.");
             if (data > DateOnly.FromDateTime(DateTime.Today))
                 throw new InvalidOperationException("Um pagamento futuro deve permanecer a receber.");
+            // B9 (homologação 11/12/2026): a data apagada virava "Recebido em 01/01/0001" fora do Caixa.
+            Clinica.Domain.Regras.DatasDigitadas.Exigir(data, "a data do pagamento", DateOnly.FromDateTime(DateTime.Today));
             var l = await repo.ObterLancamentoAsync(lancamentoId, ct)
                 ?? throw new InvalidOperationException("Cobrança não encontrada.");
             if (l.PacienteId != pacienteId || l.Tipo != TipoLancamento.Entrada || l.CodigoFaturamentoId is not null

@@ -390,6 +390,36 @@ public class RecebiveisServiceTests : IDisposable
         (await _recebiveis.EsperadosAsync(Hoje.AddDays(60))).Should().ContainSingle();
     }
 
+    // Homologação 11/12/2026, B7: "Caiu em" antes da venda era aceito e o crédito sumia das duas abas.
+    [Theory]
+    [InlineData(2020, 1, 1)]
+    [InlineData(2025, 9, 19)]
+    public async Task Deposito_antes_da_venda_e_recusado(int ano, int mes, int dia)
+    {
+        await CriarTaxaAsync("Stone", 3m, dias: 30, ModalidadeCartao.CreditoAVista);
+        var venda = await VenderNoCreditoAsync(100m, Hoje);
+
+        var acao = () => _recebiveis.ConfirmarAsync([venda.Id], new DateOnly(ano, mes, dia));
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*antes da venda (20/09/2025)*");
+        (await _recebiveis.EsperadosAsync(Hoje.AddDays(60))).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Confirmacao_antiga_antes_da_venda_aparece_em_ja_cairam_para_ser_desfeita()
+    {
+        await CriarTaxaAsync("Stone", 3m, dias: 30, ModalidadeCartao.CreditoAVista);
+        var venda = await VenderNoCreditoAsync(100m, Hoje);
+        // Gravada antes da trava (como a de 01/01/2020 da homologação).
+        venda.RecebimentoConfirmadoEm = new DateOnly(2020, 1, 1);
+        _db.Update(venda);
+        await _db.SaveChangesAsync();
+
+        var confirmados = await _recebiveis.ConfirmadosAsync(Hoje, Hoje.AddDays(30));
+
+        confirmados.Should().ContainSingle().Which.Creditado.Should().Be(new DateOnly(2020, 1, 1));
+    }
+
     public void Dispose()
     {
         _db.Dispose();

@@ -278,11 +278,22 @@
 
             // Pré-validação: operadoras rejeitam lotes com dados obrigatórios em branco.
             var dados = await parametros.ObterPrestadorAsync();
-            var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo));
+            var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo))
+                .Concat(ExportacaoLoteTiss.CriticasDasGuias(candidatas)).ToList();
             if (pendencias.Count > 0 &&
                 !await Dialogos.ConfirmarAsync("Dados incompletos para o TISS", ExportacaoLoteTiss.ConfirmacaoDePendencias(pendencias), perigoso: true))
             {
                 Mensagem("Exportação cancelada — complete as Configurações.", "atencao");
+                return;
+            }
+
+            // Homologação 11/12/2026 (B8): guia baixada sem a guia ANS conferida não passa no XSD.
+            // Avisar ANTES de gerar, em português, em vez de 33 linhas do schema depois.
+            if (ExportacaoLoteTiss.AvisoDeGuiasSemConferencia(candidatas) is { } semConferencia &&
+                !await Dialogos.ConfirmarAsync("Este XML não passa no padrão TISS", semConferencia + "\n\nGerar mesmo assim?",
+                    confirmar: "Gerar só para conferência", perigoso: true))
+            {
+                Mensagem("Exportação cancelada — nenhum lote foi criado.", "info");
                 return;
             }
 

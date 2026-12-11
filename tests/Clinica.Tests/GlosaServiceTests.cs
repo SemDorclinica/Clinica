@@ -71,6 +71,31 @@ public class GlosaServiceTests : IDisposable
         await acao.Should().ThrowAsync<InvalidOperationException>();
     }
 
+    // Homologação 11/12/2026 — B3 (glosa em 2030), B10 (data apagada = 01/01/0001) e A4 (9999 sem complemento).
+    [Theory]
+    [InlineData(1, 1, 1, "Informe a data da glosa.")]
+    [InlineData(2030, 5, 5, "*não pode ser no futuro*")]
+    [InlineData(2026, 7, 1, "*é antes da baixa (11/07/2026)*")]
+    public async Task Data_da_glosa_vazia_futura_ou_antes_da_baixa_e_recusada(int ano, int mes, int dia, string mensagem)
+    {
+        var codigo = await CriarCodigoBaixadoAsync();
+
+        var acao = () => new GlosaService(_repo).RegistrarAsync(codigo.Id, new DateOnly(ano, mes, dia), "x", "2006");
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage(mensagem);
+        (await _repo.ObterCodigoAsync(codigo.Id))!.Glosa.Should().Be(StatusGlosa.SemGlosa);
+    }
+
+    [Fact]
+    public async Task Motivo_9999_exige_o_complemento()
+    {
+        var codigo = await CriarCodigoBaixadoAsync();
+
+        var acao = () => new GlosaService(_repo).RegistrarAsync(codigo.Id, new DateOnly(2026, 7, 20), "  ", "9999");
+
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*9999*complemento*");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

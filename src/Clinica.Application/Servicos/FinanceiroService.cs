@@ -214,6 +214,8 @@ public sealed class FinanceiroService
         var dia = dataPagamento ?? DateOnly.FromDateTime(DateTime.Today);
         if (dia > DateOnly.FromDateTime(DateTime.Today))
             throw new InvalidOperationException("Pagamento futuro deve permanecer previsto.");
+        // B9 (homologação 11/12/2026): a data apagada chegava como 01/01/0001 e a baixa sumia do Caixa.
+        Clinica.Domain.Regras.DatasDigitadas.Exigir(dia, "a data do pagamento", DateOnly.FromDateTime(DateTime.Today));
         await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dia, formaPagamento ?? lancamento.FormaPagamento, ct);
         var forma = formaPagamento ?? lancamento.FormaPagamento;
         if (forma is { } formaInformada && !Enum.IsDefined(formaInformada))
@@ -346,6 +348,45 @@ public sealed class FinanceiroService
             $"{lancamento.Valor:C} — {motivo}", lancamento, operador, ct);
         await _repo.SalvarAsync(ct);
         return true;
+    }, ct);
+
+    /// <summary>
+    /// Troca a categoria de um lançamento já gravado (A43, homologação 11/12/2026): as
+    /// receitas automáticas nasciam "Sem categoria" e o ⋯ do Caixa não oferecia como
+    /// classificar depois. Só mexe na classificação — valor, data e situação ficam — e deixa
+    /// trilha com a categoria de antes e a de depois. Nula = voltar a "Sem categoria".
+    /// </summary>
+    public Task<LancamentoFinanceiro> TrocarCategoriaAsync(int lancamentoId, int? categoriaId,
+        string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct)
+            ?? throw new InvalidOperationException($"Lançamento {lancamentoId} não encontrado.");
+        if (lancamento.Status == StatusLancamento.Cancelado)
+            throw new InvalidOperationException("Este lançamento está cancelado: a categoria dele não conta mais em lugar nenhum.");
+        if (lancamento.CategoriaFinanceiraId == categoriaId) return lancamento;
+
+        CategoriaFinanceira? nova = null;
+        if (categoriaId is { } id)
+        {
+            nova = await _repo.ObterCategoriaFinanceiraAsync(id, ct)
+                ?? throw new InvalidOperationException("Categoria não encontrada no Plano de contas.");
+            if (!nova.Ativa)
+                throw new InvalidOperationException($"A categoria {nova.Nome} está desativada. Reative-a no Plano de contas ou escolha outra.");
+            if (nova.Tipo != lancamento.Tipo)
+                throw new InvalidOperationException(
+                    $"A categoria {nova.Nome} é de {(nova.Tipo == TipoLancamento.Entrada ? "entrada" : "saída")}, e este lançamento é de {(lancamento.Tipo == TipoLancamento.Entrada ? "entrada" : "saída")}.");
+        }
+
+        var antes = lancamento.CategoriaFinanceiraId is { } antigaId
+            ? (await _repo.ObterCategoriaFinanceiraAsync(antigaId, ct))?.Nome ?? "categoria removida"
+            : "Sem categoria";
+        lancamento.CategoriaFinanceiraId = categoriaId;
+
+        await RegistrarAsync("LancamentoCategoriaTrocada",
+            $"{lancamento.Descricao}: {antes} → {nova?.Nome ?? "Sem categoria"}", lancamento, operador, ct);
+        await _repo.SalvarAsync(ct);
+        return lancamento;
     }, ct);
 
     /// <summary>

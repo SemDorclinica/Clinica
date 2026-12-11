@@ -1028,10 +1028,7 @@ public sealed class GuiaAnsEmEdicao
         var limpo = texto.Replace("R$", string.Empty).Trim();
         if (limpo.Length == 0 || limpo.StartsWith('-')) return null;
 
-        if (!limpo.Contains(',') && Regex.IsMatch(limpo, @"^\d+\.\d{1,2}$"))
-            return decimal.Parse(limpo, CultureInfo.InvariantCulture);
-        return decimal.TryParse(limpo, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, PtBr, out var valor)
-            ? valor
-            : null;
+        // A regra única da LeituraDeValores (Homologação B5) já trata "139.00" como decimal.
+        return Formatacao.LeituraDeValores.TentarLerNumero(limpo, out var valor) ? valor : null;
     }
 }

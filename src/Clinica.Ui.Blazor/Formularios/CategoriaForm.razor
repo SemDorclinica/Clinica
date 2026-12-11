@@ -21,7 +21,7 @@
         </div>
         <div class="campos">
             <Campo Rotulo="Código" Obrigatorio="true" Classe="largo"
-                   Dica="NÃO muda depois de criado: é a referência que os lançamentos já gravados apontam. Nome, ordem e ativa mudam à vontade.">
+                   Dica="@DicaDoCodigo">
                 <input class="campo" @bind="_codigo" @bind:event="oninput" maxlength="40" placeholder="Ex.: S6" />
             </Campo>
             <Campo Rotulo="Nome" Obrigatorio="true" Classe="largo">
@@ -52,6 +52,16 @@
     private bool _ocupado;
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    /// <summary>
+    /// A43: os códigos que o sistema usa sozinho. Uma categoria com um deles recebe, daí em
+    /// diante, os lançamentos automáticos daquela origem (Domain/Regras/CategoriaPorOrigem).
+    /// </summary>
+    private static string DicaDoCodigo =>
+        "NÃO muda depois de criado: é a referência que os lançamentos já gravados apontam. "
+        + "Códigos que o sistema preenche sozinho: "
+        + string.Join("; ", Clinica.Domain.Regras.CategoriaPorOrigem.Todos.Select(o => $"{o.Codigo} = {o.Recebe}"))
+        + ".";
 
     private async Task SalvarAsync()
     {

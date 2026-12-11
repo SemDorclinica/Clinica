@@ -25,6 +25,14 @@ public sealed class DocumentoFinanceiroService
     public Task<DocumentoFinanceiro?> ObterAsync(int documentoId, CancellationToken ct = default)
         => _repo.ObterDocumentoFinanceiroAsync(documentoId, ct);
 
+    /// <summary>
+    /// O recibo ou orçamento cujo rodapé traz este código de "Conferência" (B13, homologação
+    /// 11/12/2026: a conferência só procurava documento clínico e dizia que um recibo
+    /// verdadeiro "não saiu deste sistema").
+    /// </summary>
+    public Task<DocumentoFinanceiro?> PorCodigoAsync(string codigo, CancellationToken ct = default)
+        => _repo.ObterDocumentoFinanceiroPorCodigoAsync((codigo ?? string.Empty).Trim().ToUpperInvariant(), ct);
+
     public Task<IReadOnlyList<DocumentoFinanceiro>> DoPeriodoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => _repo.DocumentosFinanceirosAsync(inicio, fim, ct);

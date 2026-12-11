@@ -261,6 +261,16 @@
             if (Descartada) return;
             if (achado is null)
             {
+                // B13: o código também pode ser de recibo ou orçamento (o rodapé deles imprime
+                // "Conferência"). Não é dado de saúde: não vai à trilha do prontuário.
+                var financeiro = await escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>().PorCodigoAsync(codigo);
+                if (Descartada) return;
+                if (financeiro is not null)
+                {
+                    _conferidoDestaque = financeiro.Cancelado;
+                    _conferido = ConferenciaPeloCodigo.Achado(financeiro);
+                    return;
+                }
                 // "Não confere" é RESPOSTA, não erro de sistema.
                 _conferido = ConferenciaPeloCodigo.NaoEncontrado(codigo);
                 _conferidoDestaque = true;
