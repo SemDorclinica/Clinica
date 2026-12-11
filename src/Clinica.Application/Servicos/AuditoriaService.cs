@@ -41,9 +41,45 @@ public sealed class AuditoriaService
     public AuditoriaService(IClinicaRepositorio repo) => _repo = repo;
 
     /// <summary>Eventos que casam com o filtro, do mais recente para o mais antigo.</summary>
-    public Task<IReadOnlyList<EventoAuditoria>> ConsultarAsync(
+    public async Task<IReadOnlyList<EventoAuditoria>> ConsultarAsync(
         FiltroAuditoria filtro, CancellationToken ct = default)
-        => _repo.ConsultarAuditoriaAsync(filtro, ct);
+    {
+        await CompletarOperadoresPeloNomeAsync(filtro, ct);
+        return await _repo.ConsultarAuditoriaAsync(filtro, ct);
+    }
+
+    /// <summary>
+    /// G9-D1 (rodada 2, dez/2026): a pessoa procura o operador pelo NOME que vê no canto da tela
+    /// ("Gerente Teste"), mas a maior parte dos eventos grava só o LOGIN. Sem isto, o nome achava
+    /// 44 de 300 eventos e o leigo concluía que aquela pessoa quase não mexeu no sistema. O texto
+    /// continua casando por trecho; os logins dos usuários cujo nome casa entram junto.
+    /// </summary>
+    private async Task CompletarOperadoresPeloNomeAsync(FiltroAuditoria filtro, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(filtro.Operador) || filtro.LoginsDoOperador is not null) return;
+        var usuarios = await _repo.UsuariosAsync(ct);
+        filtro.LoginsDoOperador = LoginsPeloNome(usuarios, filtro.Operador);
+    }
+
+    /// <summary>Os logins dos usuários cujo NOME contém o texto (sem diferenciar maiúscula nem acento).</summary>
+    public static IReadOnlyList<string> LoginsPeloNome(IEnumerable<UsuarioSistema> usuarios, string? texto)
+    {
+        var alvo = SemAcento(texto);
+        if (alvo.Length == 0) return [];
+        return usuarios
+            .Where(u => !string.IsNullOrWhiteSpace(u.Login) && SemAcento(u.Nome).Contains(alvo, StringComparison.Ordinal))
+            .Select(u => u.Login.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string SemAcento(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return string.Empty;
+        var decomposto = texto.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(decomposto.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c)
+            != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+    }
 
     /// <summary>
     /// As ações e os operadores que mais apareceram no resultado.
@@ -56,6 +92,7 @@ public sealed class AuditoriaService
     public async Task<ResumoAuditoria> ResumoAsync(
         FiltroAuditoria filtro, CancellationToken ct = default)
     {
+        await CompletarOperadoresPeloNomeAsync(filtro, ct);
         var eventos = await _repo.ConsultarAuditoriaAsync(filtro, ct);
         if (eventos.Count == 0) return new ResumoAuditoria(0, [], []);
 

@@ -105,6 +105,15 @@ public static class ImportacaoDePacientesNaTela
     /// O botão do CSV recusa o que claramente não é texto (dez/2026, G8-D1/G6-D2): um ZIP (começa
     /// com "PK") ou bytes nulos. Antes ele lia como texto e mostrava colunas de lixo. Nulo = pode ler.
     /// </summary>
+    /// <summary>
+    /// G6-D1 (rodada 2, dez/2026): arquivo de 0 bytes, em QUALQUER dos três botões, é recusado com
+    /// o nome dele — antes não acontecia nada na tela, e a pessoa não sabia se tinha escolhido.
+    /// </summary>
+    public static string? RecusaDoArquivoVazio(string? nome, byte[] conteudo)
+        => conteudo.Length == 0
+            ? $"O arquivo \"{(string.IsNullOrWhiteSpace(nome) ? "escolhido" : nome)}\" está vazio (0 bytes). Escolha outro arquivo."
+            : null;
+
     public static string? RecusaDoCsv(byte[] conteudo)
     {
         if (conteudo.Length == 0) return "O arquivo está vazio.";

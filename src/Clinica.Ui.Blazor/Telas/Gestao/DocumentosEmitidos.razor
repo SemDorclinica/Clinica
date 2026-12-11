@@ -41,7 +41,7 @@
             <span class="de-conferir-rotulo">Conferir um papel pelo código</span>
             <input class="campo" placeholder="código impresso" maxlength="20" aria-label="Código impresso no rodapé"
                    value="@_codigo" @oninput="e => _codigo = e.Value?.ToString()" @onkeydown="TeclaDoCodigoAsync" />
-            <button type="button" class="botao" disabled="@_conferindo" @onclick="ConferirAsync"><Icone Nome="busca" />Conferir</button>
+            <button type="button" class="botao" disabled="@(!ConferenciaPeloCodigo.PodeConferir(_codigo, _conferindo))" @onclick="ConferirAsync"><Icone Nome="busca" />Conferir</button>
         </div>
         @if (!string.IsNullOrWhiteSpace(_conferido))
         {
