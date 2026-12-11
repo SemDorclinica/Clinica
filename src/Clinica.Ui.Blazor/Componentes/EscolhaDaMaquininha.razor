@@ -1,0 +1,62 @@
+@using Clinica.Application.Modelos
+@*
+  Maquininha e bandeira do recebimento em cartão, escolhidas de uma LISTA (R34-A2). A lista é o
+  catálogo de taxas do Financeiro (MaquininhasNaTela decide o que entra). Catálogo null = a leitura
+  falhou: volta o texto livre de antes, para a falha de uma leitura auxiliar não travar o balcão.
+*@
+@if (Catalogo is null)
+{
+    <Campo Rotulo="Maquininha / adquirente">
+        <input class="campo" maxlength="60" value="@Adquirente" disabled="@Desabilitado"
+               @oninput="e => MudarAdquirenteAsync(e.Value)" />
+    </Campo>
+    <Campo Rotulo="Bandeira">
+        <input class="campo" maxlength="40" value="@Bandeira" disabled="@Desabilitado"
+               @oninput="e => BandeiraChanged.InvokeAsync(MaquininhasNaTela.Escolha(e.Value))" />
+    </Campo>
+}
+else
+{
+    var adquirentes = MaquininhasNaTela.Adquirentes(Catalogo, Data, Adquirente);
+    var bandeiras = MaquininhasNaTela.Bandeiras(Catalogo, Adquirente, Data, Bandeira);
+    <Campo Rotulo="Maquininha / adquirente" Erro="@(adquirentes.Count == 0 ? MaquininhasNaTela.SemCatalogo : null)">
+        <select class="campo" value="@(Adquirente ?? string.Empty)" disabled="@(Desabilitado || adquirentes.Count == 0)"
+                @onchange="e => MudarAdquirenteAsync(e.Value)">
+            <option value="">Escolha a maquininha</option>
+            @foreach (var a in adquirentes)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </Campo>
+    <Campo Rotulo="Bandeira">
+        <select class="campo" value="@(Bandeira ?? string.Empty)" disabled="@(Desabilitado || string.IsNullOrWhiteSpace(Adquirente))"
+                @onchange="e => BandeiraChanged.InvokeAsync(MaquininhasNaTela.Escolha(e.Value))">
+            <option value="">@MaquininhasNaTela.RotuloBandeiraQualquer</option>
+            @foreach (var b in bandeiras)
+            {
+                <option value="@b">@b</option>
+            }
+        </select>
+    </Campo>
+}
+
+@code {
+    /// <summary>Catálogo de taxas do Financeiro; null quando a leitura falhou.</summary>
+    [Parameter] public IReadOnlyList<TaxaCartao>? Catalogo { get; set; }
+    [Parameter] public DateOnly Data { get; set; }
+    [Parameter] public string? Adquirente { get; set; }
+    [Parameter] public EventCallback<string?> AdquirenteChanged { get; set; }
+    [Parameter] public string? Bandeira { get; set; }
+    [Parameter] public EventCallback<string?> BandeiraChanged { get; set; }
+    [Parameter] public bool Desabilitado { get; set; }
+
+    private async Task MudarAdquirenteAsync(object? valor)
+    {
+        var novo = MaquininhasNaTela.Escolha(valor);
+        var trocou = !string.Equals(novo, Adquirente, StringComparison.OrdinalIgnoreCase);
+        await AdquirenteChanged.InvokeAsync(novo);
+        // A bandeira é da maquininha: trocar de maquininha não leva junto a bandeira da outra.
+        if (trocou && Catalogo is not null && Bandeira is not null) await BandeiraChanged.InvokeAsync(null);
+    }
+}

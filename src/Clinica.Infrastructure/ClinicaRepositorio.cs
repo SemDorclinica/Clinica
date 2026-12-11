@@ -714,21 +714,49 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         return query;
     }
 
+    /// <summary>
+    /// O filtro da busca de paciente (homologação 11/12/2026, R1-A1/R1-A2/R7-A1/R1-A10):
+    /// - termo com LETRA procura só no NOME, sem diferenciar acento ("ficticio" acha "Fictício"). Antes, o dígito
+    ///   de "fictício 5" casava com o CPF dos outros e trazia cinco pacientes errados, sem o próprio;
+    /// - termo SEM letra procura no nome, no CPF e no TELEFONE pelos dígitos ("90000-0002", "(22) 90000-0002" e
+    ///   "22900000002" acham a mesma ficha). Telefone pede pelo menos 4 dígitos, para "1" não trazer a clínica toda.
+    /// O acento sai por REPLACE encadeado (traduz no Postgres e no SQLite, sem depender da extensão unaccent), e as
+    /// maiúsculas acentuadas entram na lista porque o lower() do SQLite só baixa ASCII.
+    /// </summary>
     private IQueryable<Paciente> FiltrarPacientes(string? termo)
     {
         var query = _db.Pacientes.AsQueryable();
-        termo = Cpf.Normalizar(termo).Length > 0 ? termo!.Trim() : termo?.Trim();
+        termo = termo?.Trim();
+        if (string.IsNullOrWhiteSpace(termo)) return query;
 
-        if (!string.IsNullOrWhiteSpace(termo))
-        {
-            var nome = termo.ToLower();
-            var digitos = Cpf.Normalizar(termo);
-            query = query.Where(p =>
-                p.Nome.ToLower().Contains(nome)
-                || (digitos.Length > 0 && p.Documento != null && p.Documento.Contains(digitos)));
-        }
+        if (termo.Any(char.IsLetter))
+            return query.Where(NomeSemAcentoContem(TextoDeBusca.SemAcento(termo.ToLowerInvariant())));
 
-        return query;
+        var nome = termo.ToLower();
+        var digitos = Cpf.Normalizar(termo);
+        var telefone = Telefone.SemPrefixoDeDiscagem(digitos);
+        return query.Where(p =>
+            p.Nome.ToLower().Contains(nome)
+            || (digitos.Length > 0 && p.Documento != null && p.Documento.Contains(digitos))
+            || (telefone.Length >= 4 && p.Telefone != null
+                && p.Telefone.Replace("(", "").Replace(")", "").Replace(" ", "").Replace("-", "").Replace("+", "").Replace(".", "")
+                    .Contains(telefone)));
+    }
+
+    private static System.Linq.Expressions.Expression<Func<Paciente, bool>> NomeSemAcentoContem(string termoSemAcento)
+    {
+        var p = System.Linq.Expressions.Expression.Parameter(typeof(Paciente), "p");
+        System.Linq.Expressions.Expression nome = System.Linq.Expressions.Expression.Call(
+            System.Linq.Expressions.Expression.Property(p, nameof(Paciente.Nome)),
+            typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!);
+        var replace = typeof(string).GetMethod(nameof(string.Replace), [typeof(string), typeof(string)])!;
+        foreach (var (de, para) in TextoDeBusca.Acentos)
+            nome = System.Linq.Expressions.Expression.Call(nome, replace,
+                System.Linq.Expressions.Expression.Constant(de), System.Linq.Expressions.Expression.Constant(para));
+        var contem = System.Linq.Expressions.Expression.Call(nome,
+            typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!,
+            System.Linq.Expressions.Expression.Constant(termoSemAcento));
+        return System.Linq.Expressions.Expression.Lambda<Func<Paciente, bool>>(contem, p);
     }
 
     public async Task<IReadOnlyList<Paciente>> BuscarPaginaPacientesAsync(string? termo, int ignorar, int quantidade,
@@ -1746,6 +1774,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task AdicionarListaEsperaAsync(ListaEspera pedido, CancellationToken ct = default)
         => await _db.ListaEspera.AddAsync(pedido, ct);
+
+    public async Task<bool> TrocarStatusListaEsperaSeAindaAsync(int pedidoId, StatusListaEspera esperado,
+        StatusListaEspera novo, CancellationToken ct = default)
+        => await _db.ListaEspera
+            .Where(l => l.Id == pedidoId && l.Status == esperado)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, novo), ct) == 1;
 
     public Task<ListaEspera?> ObterListaEsperaAsync(int pedidoId, CancellationToken ct = default)
         => _db.ListaEspera

@@ -245,8 +245,10 @@ public sealed class AgendaService
             especialidadeConsultaCodigo = "Psicologia";
         }
 
-        if (duracaoMinutos is { } d && d <= 0)
-            throw new InvalidOperationException("A duração do horário precisa ser maior que zero.");
+        if (LimitesDaMarcacao.RecusaDaDuracao(duracaoMinutos) is { } recusaDuracao)
+            throw new InvalidOperationException(recusaDuracao);
+        if (LimitesDaMarcacao.RecusaDaData(dataHora, HoraDaClinica.Agora()) is { } recusaData)
+            throw new InvalidOperationException(recusaData);
 
         // ===== QUEM VAI ATENDER É OBRIGATÓRIO NA MARCAÇÃO (parcela 95) =====
         //
@@ -275,7 +277,7 @@ public sealed class AgendaService
                 + "de ninguém — nem no \"Meu dia\" de quem atende — e fica de fora do repasse.");
 
         // ignorarReservaId: o "Virar paciente" marca POR CIMA da própria reserva (nov/2026), nenhuma outra.
-        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId, casalId);
+        await GarantirHorarioPermitidoAsync(dataHora, duracaoMinutos, profissionalId, salaId, pacienteId, null, ct, ignorarReservaId, casalId, encaixe);
         await GarantirCoberturaDoConvenioAsync(pacienteId, dataHora, modalidade, modalidadeCodigo,
             especialidadeConsultaCodigo ?? especialidadeConsulta?.ToString(), particular, null, soIntervalo: false, ct);
         await GarantirSemTravaDeConsultaAsync(pacienteId, dataHora, modalidade, particular, null,
@@ -373,10 +375,17 @@ public sealed class AgendaService
         int? profissionalId = null, int? salaId = null, int? duracaoMinutos = null,
         bool manterRecursos = true, bool encaixe = false,
         ICollection<string>? avisosGuia = null, bool? coletaPreventivo = null,
-        bool? particular = null, string? infertilidadeGuiaDe = null, bool soEsteDoCasal = false)
+        bool? particular = null, string? infertilidadeGuiaDe = null, bool soEsteDoCasal = false,
+        EstadoDoHorario? estadoAoAbrir = null)
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException("Agendamento não encontrado.");
+
+        // A ABA ANTIGA (homologação, dez/2026, R20-B1): o formulário aberto antes de outra tela cancelar
+        // (ou remarcar) o horário gravava por cima e RESSUSCITAVA o cancelado. Quem abriu o formulário
+        // diz como o horário estava; se mudou desde então, recusa e pede para reabrir.
+        if (estadoAoAbrir?.Recusa(ag) is { } mudou)
+            throw new InvalidOperationException(mudou);
 
         // O "REMARCAR SÓ UM" do casal (fatia 2): este horário sai do casal (a titularidade passa ao outro, se for
         // ela) e é remarcado sozinho — na MESMA transação: o casal só se desfaz quando a nova data é gravada.
@@ -448,6 +457,10 @@ public sealed class AgendaService
         if (ag.Status == StatusAgendamento.Realizado)
             throw new InvalidOperationException(
                 "Este horário já virou atendimento; não é possível remarcá-lo. Estorne o atendimento antes.");
+        // QUEM JÁ ESTÁ NA CLÍNICA não vai para outro dia (R8-B2, R9-A8): a chegada e o registro da
+        // enfermagem iriam junto, em silêncio, para a sessão do outro dia.
+        if (RegraDoNoLocal.RecusaAoMudarDia(ag, dataHora, HoraDaClinica.Agora()) is { } recusaNoLocal)
+            throw new InvalidOperationException(recusaNoLocal);
 
         var modalidade = modalidadeCodigo is not null
             ? CatalogoModalidades.Base(modalidadeCodigo)
@@ -478,14 +491,16 @@ public sealed class AgendaService
             modalidadeCodigo is null ? ag.EspecialidadeConsultaCodigo : especialidadeConsultaCodigo, ct);
         if (psicologia) especialidadeConsultaCodigo = "Psicologia";
 
-        if (novaDuracao is { } d && d <= 0)
-            throw new InvalidOperationException("A duração do horário precisa ser maior que zero.");
+        if (novaDuracao != ag.DuracaoMinutos && LimitesDaMarcacao.RecusaDaDuracao(novaDuracao) is { } recusaDuracao)
+            throw new InvalidOperationException(recusaDuracao);
+        if (dataHora != ag.DataHora && LimitesDaMarcacao.RecusaDaData(dataHora, HoraDaClinica.Agora()) is { } recusaData)
+            throw new InvalidOperationException(recusaData);
 
         // Corrigir observações de um horário existente não invalida fatos antigos.
         // Mudança de intervalo/recurso ou reativação precisa respeitar a trava vigente.
         if (dataHora != ag.DataHora || novoProfissional != ag.ProfissionalId || novaSala != ag.SalaId
             || novaDuracao != ag.DuracaoMinutos || !ag.OcupaAgenda)
-            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct, casalId: ag.CasalId);
+            await GarantirHorarioPermitidoAsync(dataHora, novaDuracao, novoProfissional, novaSala, ag.PacienteId, ag.Id, ct, casalId: ag.CasalId, encaixe: encaixe);
 
         // A COBERTURA DO CONVÊNIO (nov/2026): o horário que já existia "fica como está" — só
         // confere por inteiro quando PASSA a ser outra coisa pelo plano (trocou modalidade ou
@@ -888,12 +903,27 @@ public sealed class AgendaService
     }
 
     private async Task GarantirHorarioPermitidoAsync(DateTime inicio, int? duracao, int? profissional,
-        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null, string? casalId = null)
+        int? sala, int paciente, int? ignorar, CancellationToken ct, int? ignorarReserva = null, string? casalId = null,
+        bool encaixe = false)
     {
-        if (profissional is null && sala is null) return;
         var prof = profissional is { } pid ? await _repo.ObterProfissionalAsync(pid, ct) : null;
-        // A reserva sem ficha trava SEMPRE (nov/2026) — uma consulta só, sem a conferência inteira.
         var fim = inicio.AddMinutes(duracao ?? prof?.DuracaoPadraoMinutos ?? Agendamento.DuracaoPadraoMinutos);
+
+        // O HORÁRIO DOBRADO (homologação, dez/2026: R14-A1, R14-A2, R24-A1): o mesmo paciente, com o
+        // mesmo profissional, na mesma hora — por qualquer porta (Marcar, Remarcar, duas abas), com ou
+        // sem agenda protegida. Conferido na GRAVAÇÃO, contra o que está no banco agora. Fica de fora o
+        // que a casa já decidiu permitir: dois procedimentos com profissionais DIFERENTES na mesma hora
+        // (AgendaMultiprofissionalTests) e o ENCAIXE, que é a forma declarada de pôr um segundo horário.
+        if (paciente > 0 && !encaixe && (await _repo.AgendamentosQueSobrepoemAsync(inicio, fim, ct))
+                .FirstOrDefault(a => a.PacienteId == paciente && a.Id != ignorar && a.OcupaAgenda
+                    && a.DataHora == inicio && a.ProfissionalId == profissional
+                    && (casalId is null || a.CasalId != casalId)) is { } doMesmo)
+            throw new InvalidOperationException(
+                $"{doMesmo.Paciente?.Nome ?? "O paciente"} já tem horário em {doMesmo.DataHora:dd/MM} às {doMesmo.DataHora:HH\\:mm} "
+                + $"({doMesmo.Profissional?.Rotulo ?? "sem profissional"}). Escolha outra hora, ou remarque o horário que já existe.");
+
+        if (profissional is null && sala is null) return;
+        // A reserva sem ficha trava SEMPRE (nov/2026) — uma consulta só, sem a conferência inteira.
         if (await ReservaNoCaminhoAsync(inicio, fim, profissional, sala, ignorarReserva, ct) is { } reserva)
             throw new InvalidOperationException(DescricaoDaReserva(reserva));
         if (prof?.AgendaProtegida != true) return;
@@ -2020,6 +2050,21 @@ public sealed class AgendaService
         return await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, motivo.Trim());
     }
 
+    /// <summary>
+    /// O que a PERGUNTA do cancelamento precisa dizer além do nome (R6-A10, R8-A1): a sessão já tem
+    /// registro de enfermagem, ou o profissional está escrevendo a evolução. Nulo quando não há nada.
+    /// </summary>
+    public async Task<string?> AvisoAntesDeCancelarAsync(
+        int agendamentoId, IRascunhosDaSessao? rascunhos = null, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        if (ag is null || ag.Status != StatusAgendamento.Agendado) return null;
+        var enfermagem = await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(ag.Id, ct);
+        var escrevendo = rascunhos is not null && await rascunhos.AbertoAsync(
+            new ChaveDoRascunho(ag.PacienteId, ag.ProfissionalId, ag.Id, DateOnly.FromDateTime(ag.DataHora)), ct) is not null;
+        return RegraDoNoLocal.AvisoDeRegistros(enfermagem, escrevendo);
+    }
+
     public async Task<IReadOnlyList<string>> MarcarFaltaAsync(
         int agendamentoId, string? operador = null, CancellationToken ct = default)
         => await AlterarStatusAsync(agendamentoId, StatusAgendamento.Faltou, operador, ct);
@@ -2029,6 +2074,18 @@ public sealed class AgendaService
     {
         var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
             ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
+
+        // FALTA só de quem não veio, num horário marcado que já aconteceu (homologação, dez/2026:
+        // R1-B1, R15-B1, R20-B2) — conferido AQUI, no estado gravado, e não no que a aba mostrava.
+        if (status == StatusAgendamento.Faltou && RegraDaFalta.Recusa(ag, HoraDaClinica.Agora()) is { } recusaFalta)
+            throw new InvalidOperationException(recusaFalta);
+        if (status == StatusAgendamento.Cancelado && RegraDoNoLocal.RecusaAoEncerrar(ag, HoraDaClinica.Agora()) is { } recusaNaSala)
+            throw new InvalidOperationException(recusaNaSala);
+        if (status == StatusAgendamento.Faltou && ag.CasalId is { } casalDaFalta
+            && (await _repo.AgendamentosDoCasalAsync(casalDaFalta, ct))
+                .FirstOrDefault(a => a.Id != ag.Id && a.Status == StatusAgendamento.Agendado && a.ChegadaEm is not null) is { } chegouDoCasal)
+            throw new InvalidOperationException(
+                $"{chegouDoCasal.Paciente?.Nome ?? "O outro do casal"} já está no local: use \"Só … veio\" em vez da falta dos dois.");
 
         // O CASAL (dez/2026): cancelar e marcar falta valem para OS DOIS — só o par ainda em aberto acompanha.
         // Fatia 2: se o outro JÁ FOI ATENDIDO (o "Foi falta" da Conciliação da agenda), é o "Só um compareceu":

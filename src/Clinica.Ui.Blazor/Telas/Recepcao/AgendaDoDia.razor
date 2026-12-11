@@ -17,6 +17,7 @@
   prévia), a tela DIZ que a ação é do aplicativo da Recepção.
 *@
 @namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Abstracoes
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
@@ -41,12 +42,12 @@
 
     <section class="cartao rd-dia" aria-label="Dia da agenda">
         <div class="rd-navegador">
-            <button type="button" class="botao icone" @onclick="() => IrParaAsync(_dia.AddDays(-1))" title="Dia anterior" aria-label="Dia anterior"><Icone Nome="esquerda" /></button>
+            <button type="button" class="botao icone" @onclick="() => IrParaAsync(DataDaAgenda.Andar(_dia, -1))" title="Dia anterior" aria-label="Dia anterior"><Icone Nome="esquerda" /></button>
             <div class="rd-dia-titulo">
                 <strong>@RodadaDeConfirmacao.TituloDoDia(_dia, Hoje)</strong>
                 <input class="campo rd-data" type="date" aria-label="Escolher o dia" value="@_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
             </div>
-            <button type="button" class="botao icone" @onclick="() => IrParaAsync(_dia.AddDays(1))" title="Próximo dia" aria-label="Próximo dia"><Icone Nome="direita" /></button>
+            <button type="button" class="botao icone" @onclick="() => IrParaAsync(DataDaAgenda.Andar(_dia, 1))" title="Próximo dia" aria-label="Próximo dia"><Icone Nome="direita" /></button>
             @if (_dia != Hoje)
             {
                 <button type="button" class="botao fantasma mini" @onclick="() => IrParaAsync(Hoje)">Voltar para hoje</button>
@@ -596,6 +597,7 @@
 
     private Task EscolherDiaAsync(ChangeEventArgs e)
         => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+           && DataDaAgenda.Valida(d)
             ? IrParaAsync(d)
             : Task.CompletedTask;
 
@@ -671,6 +673,7 @@
             AcaoDaLinhaAgenda.MarcarFalta => MarcarFaltaAsync(l),
             AcaoDaLinhaAgenda.Cancelar => CancelarAsync(l),
             AcaoDaLinhaAgenda.AbrirHorario => AbrirHorarioAsync(l),
+            AcaoDaLinhaAgenda.DesfazerChegada => DesfazerChegadaAsync(l),
             _ => Task.CompletedTask
         };
     }
@@ -762,11 +765,30 @@
             Notificacoes.Erro("O check-in é do dia da sessão. Volte para hoje — num horário de outro dia ele carimbaria a hora de agora.");
             return false;
         }
+        if (AgendaDoDiaNaTela.PerguntaAntesDaChegada(l, _linhas, HoraDaClinica.Agora()) is { } pergunta
+            && !await Dialogos.ConfirmarAsync("Registrar a chegada?", pergunta, confirmar: "Registrar a chegada", voltar: "Voltar"))
+            return false;
         using var escopo = Escopo();
         await escopo.ServiceProvider.GetRequiredService<AgendaService>().RegistrarChegadaAsync(l.AgendamentoId, Operador);
         Notificacoes.Sucesso($"{l.Paciente} está no local.");
         return true;
     }, "registro da chegada");
+
+    /// <summary>
+    /// DESFAZER A CHEGADA (R15-A4): o "Chegou" clicado no horário errado. Volta a "Marcado"; a hora
+    /// apagada fica escrita na trilha (o <c>VoltarEtapaAsync</c>, que só apaga o último carimbo).
+    /// </summary>
+    private Task DesfazerChegadaAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
+    {
+        if (!ExigirAlgum(Permissao.EditarAgenda | Permissao.MovimentarFila, "desfazer a chegada")) return false;
+        if (!await Dialogos.ConfirmarAsync(RegraDoNoLocal.RotuloDesfazerChegada,
+                $"Desfazer a chegada de {l.Paciente} ({l.Horario})? O horário volta a \"Marcado\"; a hora da chegada fica registrada no histórico.",
+                confirmar: RegraDoNoLocal.RotuloDesfazerChegada, voltar: "Voltar")) return false;
+        using var escopo = Escopo();
+        await escopo.ServiceProvider.GetRequiredService<AgendaService>().VoltarEtapaAsync(l.AgendamentoId, Operador ?? "?");
+        Notificacoes.Info($"Chegada de {l.Paciente} desfeita: o horário voltou a \"Marcado\".");
+        return true;
+    }, "desfazer a chegada");
 
     /// <summary>
     /// CONCLUIR pelo balcão — o caminho de EXCEÇÃO (quem conclui é o Finalizar do profissional).
@@ -889,6 +911,8 @@
     private Task MarcarFaltaAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na fila do dia")) return false;
+        if (!await Dialogos.ConfirmarAsync("Marcar falta", RegraDaFalta.Pergunta(l.Paciente, l.Horario, l.DataHora, HoraDaClinica.Agora()),
+                perigoso: true, confirmar: "Marcar falta", voltar: "Voltar")) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
             avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().MarcarFaltaAsync(l.AgendamentoId, Operador);
@@ -923,6 +947,11 @@
             : ("Cancelar horário", l.EhCasal
                 ? CasalNaTela.PerguntaCancelarNaLinha(l.Paciente, l.ParceiroDoCasal, l.Horario)
                 : $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
+        if (l.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento) pergunta += RegraDaFalta.AvisoNoLocal(l.Paciente);
+        // Registro de enfermagem ou evolução em escrita (R6-A10, R8-A1): a recepção decide sabendo.
+        using (var escopo = Escopo())
+            pergunta += await escopo.ServiceProvider.GetRequiredService<AgendaService>()
+                .AvisoAntesDeCancelarAsync(l.AgendamentoId, escopo.ServiceProvider.GetService<IRascunhosDaSessao>());
         if (!await Dialogos.ConfirmarAsync(titulo, pergunta, perigoso: true, confirmar: confirmar, voltar: "Manter o horário")) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())

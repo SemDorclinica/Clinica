@@ -780,11 +780,11 @@
     }
 
     /// <summary>No modo semana as setas andam de SETE em sete.</summary>
-    private Task AndarAsync(int passo) => IrParaAsync(_dia.AddDays(_modoSemana ? 7 * passo : passo));
+    private Task AndarAsync(int passo) => IrParaAsync(DataDaAgenda.Andar(_dia, _modoSemana ? 7 * passo : passo));
 
     private Task EscolherDiaAsync(ChangeEventArgs e)
         => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-           && d.Year is >= 1901 and <= 2199
+           && DataDaAgenda.Valida(d)
             ? IrParaAsync(d)
             : Task.CompletedTask;
 

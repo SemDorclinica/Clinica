@@ -122,8 +122,8 @@
                                         <button type="button" class="botao mini icone" @onclick="() => _sessoes = v"
                                                 title="Sessões já debitadas — e a porta para devolver ao saldo a que foi debitada por engano"
                                                 aria-label="@($"Sessões do pacote {v.Nome} de {v.Paciente}")"><Icone Nome="historico" /></button>
-                                        <button type="button" class="botao mini icone contorno-perigo" disabled="@(!(v.Ativo && PodeCancelar))"
-                                                title="@(PodeCancelar ? "Cancelar a venda (com motivo)" : "Cancelar a venda é do Financeiro: desfaz o dinheiro que outra pessoa registrou.")"
+                                        <button type="button" class="botao mini icone contorno-perigo" disabled="@(!(v.Cancelavel && PodeCancelar))"
+                                                title="@PacotesNaTela.DicaDeCancelar(v, PodeCancelar)"
                                                 aria-label="@($"Cancelar o pacote {v.Nome} de {v.Paciente}")"
                                                 @onclick="() => CancelarAsync(v)"><Icone Nome="cancelar" /></button>
                                     </div>

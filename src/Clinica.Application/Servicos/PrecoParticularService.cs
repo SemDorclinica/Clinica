@@ -65,6 +65,10 @@ public sealed class PrecoParticularService
             throw new InvalidOperationException(
                 "O valor deve ser maior que zero — preço zero é o mesmo que não ter tabela, "
                 + "e nesse caso é melhor não cadastrar.");
+        if (dados.Valor > TetosDoParticular.ValorMaximo)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValor);
+        if (TetosDoParticular.RecusaDaVigencia(dados.VigenteDe, DateOnly.FromDateTime(DateTime.Today)) is { } vigencia)
+            throw new InvalidOperationException(vigencia);
         if (dados.VigenteDe is { } de && dados.VigenteAte is { } ate && de > ate)
             throw new InvalidOperationException("A data final (Até) está antes da inicial (Vigente de): confira as duas datas.");
         if (!string.IsNullOrWhiteSpace(dados.EspecialidadeCodigo) && !AceitaEspecialidade(dados.ModalidadeCodigo))

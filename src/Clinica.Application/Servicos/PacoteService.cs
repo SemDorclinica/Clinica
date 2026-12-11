@@ -85,12 +85,6 @@ public sealed class PacoteService
 
     public PacoteService(IClinicaRepositorio repo) => _repo = repo;
 
-    /// <summary>Teto de sessões de um pacote do catálogo (A25).</summary>
-    public const int MaximoDeSessoes = 100;
-
-    /// <summary>Teto da validade de um pacote do catálogo, 5 anos (A25).</summary>
-    public const int MaximoDeValidadeDias = 1830;
-
     // ==================== Catálogo ====================
 
     public Task<IReadOnlyList<PacoteCatalogo>> CatalogoAsync(
@@ -112,14 +106,12 @@ public sealed class PacoteService
         if (dados.ValidadeDias is <= 0)
             throw new InvalidOperationException(
                 "A validade precisa ser de pelo menos 1 dia. Deixe em branco se o pacote não vence.");
-        // A25 (homologação 11/12/2026): "99999 sessões · vale 99999 dias · R$ 100,00" (273 anos)
-        // ficou à venda no balcão. O teto pega o dedo escorregado.
-        if (dados.Tipo == TipoPacote.Sessoes && dados.SessoesIncluidas > MaximoDeSessoes)
-            throw new InvalidOperationException(
-                $"Um pacote vai até {MaximoDeSessoes} sessões ({dados.SessoesIncluidas} digitadas): confira o número.");
-        if (dados.ValidadeDias > MaximoDeValidadeDias)
-            throw new InvalidOperationException(
-                $"A validade vai até {MaximoDeValidadeDias} dias, 5 anos ({dados.ValidadeDias} digitados): confira o número.");
+        if (dados.Valor > TetosDoParticular.ValorMaximo)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValor);
+        if (dados.SessoesIncluidas > TetosDoParticular.SessoesMaximas)
+            throw new InvalidOperationException(TetosDoParticular.RecusaSessoes);
+        if (dados.ValidadeDias > TetosDoParticular.ValidadeMaximaDias)
+            throw new InvalidOperationException(TetosDoParticular.RecusaValidade);
 
         var destino = dados.Id == 0 ? null : await _repo.ObterPacoteCatalogoAsync(dados.Id, ct);
         if (destino is null)

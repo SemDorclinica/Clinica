@@ -336,7 +336,10 @@ public sealed class ElegibilidadeService
     {
         if (_inadimplencia is null) return;
 
-        var devedor = await _inadimplencia.DoPacienteAsync(pacienteId, referencia, ct);
+        // O ATRASO É CONTADO ATÉ HOJE, não até a data do horário (homologação 11/12/2026, R2-A4/R18-A2):
+        // marcar para 2099 dizia "vencida há 26653 dia(s)" de uma conta que ainda nem venceu.
+        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+        var devedor = await _inadimplencia.DoPacienteAsync(pacienteId, referencia > hoje ? hoje : referencia, ct);
         if (devedor is null || devedor.DiasMaiorAtraso < AtrasoMinimoParaAvisarDias) return;
 
         alertas.Add(new AlertaElegibilidade(
@@ -345,8 +348,8 @@ public sealed class ElegibilidadeService
             // recusada", que é problema do convênio. Dívida é assunto de conversa.
             NivelUrgencia.Amarelo,
             $"{devedor.Contas} conta(s) em aberto — {devedor.Total:C}, a mais antiga "
-            + $"vencida há {devedor.DiasMaiorAtraso} dia(s). O paciente está aqui: é a "
-            + "hora barata de combinar o acerto."));
+            + $"vencida há {devedor.DiasMaiorAtraso} dia(s). Com o paciente na frente (ou ao telefone), "
+            + "é a hora barata de combinar o acerto."));
     }
 
     /// <summary>
@@ -489,7 +492,7 @@ public sealed class ElegibilidadeService
                 NivelUrgencia.Amarelo,
                 $"Pacote \"{ultimo.Nome}\" sem saldo — {porque}. "
                 + "Esta sessão não debita de pacote nenhum: combine a renovação ou a "
-                + "cobrança agora, com o paciente aqui."));
+                + "cobrança na próxima conversa com o paciente."));
             return;
         }
 

@@ -41,7 +41,13 @@ public sealed record LinhaDePacoteVendido(
     /// <summary>Há parcela vencida: o selo do pagamento sai em aviso, não em neutro.</summary>
     bool PagamentoAtrasado,
     /// <summary>Sessões ainda no saldo (nulo = plano livre) — o resumo soma as dos ATIVOS.</summary>
-    int? SaldoSessoes);
+    int? SaldoSessoes,
+    /// <summary>
+    /// R16-A2 (homologação 11/12/2026): a venda ainda pode ser cancelada — tudo o que não foi
+    /// cancelado, inclusive Expirado e Esgotado (a venda errada, vencida, deixava a cobrança
+    /// para sempre em Pagamentos). O serviço já aceitava; era a tela que só ligava para Ativo.
+    /// </summary>
+    bool Cancelavel = false);
 
 /// <summary>Uma sessão já debitada do pacote, como a lista do formulário de sessões a mostra.</summary>
 public sealed record LinhaDeConsumoPacote(
@@ -58,7 +64,7 @@ public sealed record SessoesDoPacote(
     string Resumo);
 
 /// <summary>Um pacote do catálogo como aparece na lista de escolha da venda.</summary>
-public sealed record OpcaoDePacote(int Id, string Rotulo, decimal Valor);
+public sealed record OpcaoDePacote(int Id, string Rotulo, decimal Valor, int? ValidadeDias = null);
 
 /// <summary>
 /// O que a tela PACOTES (e os formulários dela) AFIRMA — out/2026, saiu do WPF para o Blazor.
@@ -146,7 +152,23 @@ public static class PacotesNaTela
         p.SessoesIncluidas is { } n
             ? $"{p.Nome} — {n} sessões — {p.Valor.ToString("C", PtBr)}"
             : $"{p.Nome} — {p.Valor.ToString("C", PtBr)}",
-        p.Valor);
+        p.Valor,
+        p.ValidadeDias);
+
+    /// <summary>
+    /// R15-A1 (homologação 11/12/2026): venda com a data da compra tão antiga que o pacote já
+    /// nasce VENCIDO — o paciente fica devendo por algo que não pode usar. A tela pergunta antes
+    /// (registrar uma venda antiga de propósito continua possível). Nulo = nada a perguntar.
+    /// </summary>
+    public static string? PerguntaPacoteJaVencido(OpcaoDePacote? pacote, DateOnly dataCompra, DateOnly hoje)
+    {
+        if (pacote?.ValidadeDias is not { } dias) return null;
+        var validoAte = dataCompra.AddDays(dias);
+        if (validoAte >= hoje) return null;
+        return $"Com a compra em {dataCompra:dd/MM/yyyy} e validade de {dias} dia(s), este pacote venceu em " +
+               $"{validoAte:dd/MM/yyyy}: ele já nasce \"Expirado\", sem poder ser usado, e a cobrança fica em aberto. " +
+               "Confira a data da compra. Vender assim mesmo?";
+    }
 
     /// <summary>
     /// Confere o formulário do catálogo e monta o objeto NOVO que o serviço regrava (com o Id —
@@ -232,7 +254,15 @@ public static class PacotesNaTela
         Ativo: v.Ativo,
         Pagamento: v.PagamentoRotulo,
         PagamentoAtrasado: v.ParcelasVencidas > 0,
-        SaldoSessoes: v.SaldoSessoes);
+        SaldoSessoes: v.SaldoSessoes,
+        Cancelavel: v.Situacao != StatusPacote.Cancelado);
+
+    /// <summary>A dica do botão Cancelar: diz o que falta, em vez de repetir o nome do botão (R16-A2).</summary>
+    public static string DicaDeCancelar(LinhaDePacoteVendido linha, bool podeCancelar)
+        => !podeCancelar ? "Cancelar a venda é do Financeiro: desfaz o dinheiro que outra pessoa registrou."
+         : !linha.Cancelavel ? "Esta venda já foi cancelada."
+         : linha.Ativo ? "Cancelar a venda (com motivo)"
+         : $"Cancelar a venda (com motivo) — o pacote está {linha.Situacao.ToLowerInvariant()}, e as parcelas ainda a receber caem junto.";
 
     public static bool FiltroAtivo(string? paciente, bool soAtivos)
         => soAtivos || !string.IsNullOrWhiteSpace(paciente);

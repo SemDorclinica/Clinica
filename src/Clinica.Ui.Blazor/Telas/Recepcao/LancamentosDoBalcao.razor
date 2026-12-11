@@ -55,7 +55,7 @@
         <Aviso Tom="atencao" Texto="@_recusa" />
     }
 
-    @if (!VendoRelatorio && !_naoVerificado && _lido)
+    @if (!VendoRelatorio && !_naoVerificado && _lido && _recusa is null)
     {
         <section class="kpis" aria-label="Resumo do período">
             <Kpi Rotulo="Horários marcados" Valor="@_marcacoes.Count.ToString(Formato.PtBr)" Icone="calendario"
@@ -136,6 +136,11 @@
         @if (_naoVerificado)
         {
             <FalhaDeLeitura Titulo="Não foi possível ler os lançamentos do período" Detalhe="@_erro" AoTentarDeNovo="() => CarregarAsync()" />
+        }
+        else if (_recusa is not null)
+        {
+            @* R8-A2: período recusado não deixa na tela os números do período anterior. *@
+            <EstadoVazio Titulo="Período não lido" Descricao="Corrija as datas De e Até; o aviso acima diz o que mudar." Icone="filtro" />
         }
         else if (!_lido)
         {
@@ -449,7 +454,17 @@
         var geracao = ++_geracao;
         var (inicio, fim, recusa) = LancamentosNaTela.Periodo(_de, _ate);
         _recusa = recusa;
-        if (recusa is not null) return;
+        if (recusa is not null)
+        {
+            // R8-A2 (homologação 11/12/2026): o aviso aparecia, mas os cartões e a lista seguiam com os
+            // números do período anterior, sob as datas novas. Período recusado não mostra número nenhum.
+            _carregadas = [];
+            _linhas = [];
+            _marcacoes = [];
+            _linhasMarcacoes = [];
+            Carregando = false;
+            return;
+        }
 
         Carregando = true;
         _naoVerificado = false;

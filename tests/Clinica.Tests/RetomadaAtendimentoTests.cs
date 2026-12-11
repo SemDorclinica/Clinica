@@ -37,9 +37,11 @@ public sealed class RetomadaAtendimentoTests : IDisposable
 
     private ClinicaDbContext NovoContexto() => new(new DbContextOptionsBuilder<ClinicaDbContext>()
         .UseSqlite(_conn).Options);
+    // Encaixe: estes testes põem de propósito vários horários do MESMO paciente às 09:00 com o mesmo
+    // profissional (o importado e o real), e desde dez/2026 o duplicado sem encaixe é recusado (R14-A1).
     private Task<Agendamento> Marcar(DateOnly? dia = null) => _agenda.AgendarAsync(_paciente,
         (dia ?? Dia).ToDateTime(new TimeOnly(9, 0)), ModalidadeAtendimento.AcupunturaComEletro,
-        null, profissionalId: _profissional);
+        null, profissionalId: _profissional, encaixe: true);
     private FechamentoSessaoService Fechamento(ClinicaRepositorio? repo = null)
     {
         repo ??= _repo;

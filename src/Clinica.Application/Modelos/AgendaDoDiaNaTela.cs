@@ -62,7 +62,9 @@ public enum AcaoDaLinhaAgenda
     Separador,
     MarcarFalta,
     Cancelar,
-    AbrirHorario
+    AbrirHorario,
+    /// <summary>"Chegou" clicado por engano (R15-A4): volta a "Marcado", com a hora apagada na trilha.</summary>
+    DesfazerChegada
 }
 
 /// <summary>Quais bits a pessoa tem — a metade VISÍVEL das ações; a guarda é da tela.</summary>
@@ -176,6 +178,13 @@ public sealed record LinhaAgendaDoDia
 
     /// <summary>Só horário em aberto aceita falta, cancelamento e o "Editar".</summary>
     public bool EmAberto => Etapa is not (EtapaFila.Finalizado or EtapaFila.ForaDaFila);
+
+    /// <summary>
+    /// "Marcar falta" aparece? Só para quem ainda NÃO CHEGOU (Aguardando) e num horário de hoje para trás
+    /// (homologação, dez/2026: R1-B1 marcava falta em quem estava "No local"; R15-B1, em horário futuro).
+    /// </summary>
+    public bool PodeMarcarFalta(DateOnly hoje)
+        => Situacao == StatusAgendamento.Agendado && Etapa == EtapaFila.Aguardando && DateOnly.FromDateTime(DataHora) <= hoje;
 
     /// <summary>
     /// O paciente pediu pelo WhatsApp para cancelar (out/2026): a linha mostra "Aceitar
@@ -294,6 +303,29 @@ public sealed record ProfissionalDaAgenda(int? Id, string Nome, int Quantidade)
 /// </summary>
 public static class AgendaDoDiaNaTela
 {
+    /// <summary>Chegada mais cedo que isto antes do horário pede confirmação (R17-A1).</summary>
+    public const int HorasDeAntecedenciaSemPerguntar = 3;
+
+    /// <summary>
+    /// O "Chegou" que merece uma pergunta antes de gravar (homologação 11/12/2026, R17-A1): a mesma
+    /// pessoa já está no local noutro horário (contaria duas vezes na espera), ou o horário é daqui a
+    /// muitas horas (o clique foi na linha errada). Nulo = grava direto, como sempre.
+    /// </summary>
+    public static string? PerguntaAntesDaChegada(LinhaAgendaDoDia linha, IEnumerable<LinhaAgendaDoDia> doDia, DateTime agora)
+    {
+        var jaNoLocal = doDia.FirstOrDefault(o => o.PacienteId == linha.PacienteId && o.AgendamentoId != linha.AgendamentoId
+            && o.Situacao == StatusAgendamento.Agendado
+            && o.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento);
+        if (jaNoLocal is not null)
+            return $"{linha.Paciente} já está no local pelo horário das {jaNoLocal.DataHora:HH:mm}. "
+                   + $"Registrar a chegada também no das {linha.DataHora:HH:mm}? A pessoa vai contar duas vezes na espera.";
+        var antecedencia = linha.DataHora - agora;
+        if (antecedencia.TotalHours > HorasDeAntecedenciaSemPerguntar)
+            return $"O horário de {linha.Paciente} é às {linha.DataHora:HH:mm}, daqui a "
+                   + $"{(int)antecedencia.TotalHours} h. Registrar a chegada agora mesmo assim?";
+        return null;
+    }
+
     public const string TodasModalidades = "Todas as modalidades";
 
     private static readonly CompareInfo Comparador = new CultureInfo("pt-BR").CompareInfo;
@@ -597,8 +629,14 @@ public static class AgendaDoDiaNaTela
         // Só para quem AINDA VEM: depois da sessão a mesma informação não evita mais nada.
         Item(AcaoDaLinhaAgenda.ConferirConvenio, l.EmAberto && p.VerFicha);
         Separar();
-        Item(AcaoDaLinhaAgenda.MarcarFalta, l.EmAberto && p.FaltaOuCancelamento);
-        Item(AcaoDaLinhaAgenda.Cancelar, l.EmAberto && p.FaltaOuCancelamento);
+        // Falta só de quem AINDA NÃO CHEGOU, do dia de hoje para trás (R1-B1, R4-A3, R15-B1): a mesma
+        // regra do servidor (`RegraDaFalta`), que recusa também a aba desatualizada.
+        Item(AcaoDaLinhaAgenda.MarcarFalta, l.PodeMarcarFalta(DateOnly.FromDateTime(HoraDaClinica.Agora())) && p.FaltaOuCancelamento);
+        // Quem está NA SALA não se cancela pelo balcão (R9-A8): o serviço recusa, e o menu não oferece.
+        Item(AcaoDaLinhaAgenda.Cancelar, l.EmAberto && l.Etapa != EtapaFila.EmAtendimento && p.FaltaOuCancelamento);
+        // "Chegou" no horário errado (R15-A4) — e a saída de quem precisa remarcar para outro dia
+        // um paciente que está no local por engano (`RegraDoNoLocal`).
+        Item(AcaoDaLinhaAgenda.DesfazerChegada, l.Situacao == StatusAgendamento.Agendado && l.Etapa == EtapaFila.Chegou && p.MoverFila);
         Separar();
         // Abrir é leitura — e para a linha cancelada é a ÚNICA ação que sobra, com razão.
         Item(AcaoDaLinhaAgenda.AbrirHorario, true);
@@ -614,6 +652,7 @@ public static class AgendaDoDiaNaTela
         AcaoDaLinhaAgenda.ConferirConvenio => "Conferir convênio e cota…",
         AcaoDaLinhaAgenda.MarcarFalta => "Marcar falta",
         AcaoDaLinhaAgenda.Cancelar => l.PediuCancelar ? "Aceitar o cancelamento pedido" : "Cancelar o horário",
+        AcaoDaLinhaAgenda.DesfazerChegada => RegraDoNoLocal.RotuloDesfazerChegada,
         AcaoDaLinhaAgenda.AbrirHorario => l.ForaDaFila ? "Abrir o horário (reabrir ou remarcar)…" : "Abrir o horário…",
         _ => string.Empty
     };

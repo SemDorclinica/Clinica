@@ -187,9 +187,9 @@ public sealed class AgendaPdfService
                         .Text($"Contato da clínica: {telefone}")
                         .FontSize(10).FontColor(TextoSecundario);
 
-                if (!string.IsNullOrWhiteSpace(ag.Observacoes))
-                    col.Item().PaddingTop(10).Background(FundoCabecalho).Padding(10)
-                        .Text(ag.Observacoes!).FontSize(9.5f).FontColor(TextoPrimario);
+                // As OBSERVAÇÕES do horário NÃO vão no papel (homologação 11/12/2026, R15-A2): são a nota
+                // interna da recepção ("paciente difícil", "HML R15 espera"), e o comprovante vai para a
+                // mão do paciente. O que o paciente precisa saber está no bloco de orientações acima.
             });
     }
 

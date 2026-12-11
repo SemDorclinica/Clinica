@@ -588,13 +588,14 @@ public class FinanceiroAchadosTests : IDisposable
     }
 
     // ---------- A25: pacote de 99999 sessões válido por 273 anos ----------
+    // Os tetos são os de TetosDoParticular (R1-A12/A13 da Recepção, #53): um lugar só.
 
     [Fact]
     public async Task A25_pacote_com_sessoes_ou_validade_absurdas_e_recusado()
     {
         var pacotes = new PacoteService(_repo);
         var sessoes = () => pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML muitas", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 99999, Valor = 100, ValidadeDias = 90 });
-        await sessoes.Should().ThrowAsync<InvalidOperationException>().WithMessage("*até 100 sessões*");
+        await sessoes.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no máximo 200 sessões*");
         var validade = () => pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML longo", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 10, Valor = 100, ValidadeDias = 99999 });
         await validade.Should().ThrowAsync<InvalidOperationException>().WithMessage("*5 anos*");
         (await pacotes.SalvarCatalogoAsync(new PacoteCatalogo { Nome = "HML normal", Tipo = TipoPacote.Sessoes, SessoesIncluidas = 10, Valor = 100, ValidadeDias = 365 }))

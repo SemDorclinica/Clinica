@@ -50,12 +50,8 @@
                 }
                 @if (EhCartao)
                 {
-                    <Campo Rotulo="Adquirente (maquininha)">
-                        <input class="campo" @bind="_adquirente" maxlength="60" placeholder="Ex.: Stone, Cielo" />
-                    </Campo>
-                    <Campo Rotulo="Bandeira">
-                        <input class="campo" @bind="_bandeira" maxlength="40" placeholder="Ex.: Visa" />
-                    </Campo>
+                    <EscolhaDaMaquininha Catalogo="_maquininhas" Data="_data"
+                                         @bind-Adquirente="_adquirente" @bind-Bandeira="_bandeira" />
                     @if (_forma == FormaPagamento.CartaoCredito)
                     {
                         <Campo Rotulo="Parcelas">
@@ -96,6 +92,7 @@
     private DateOnly _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today);
     private string? _adquirente;
     private string? _bandeira;
+    private IReadOnlyList<TaxaCartao>? _maquininhas;
     private int _parcelas = 1;
     private string? _mensagem;
     private bool _ocupado;
@@ -116,6 +113,15 @@
             if (_cobranca is null) { _falha = "Cobrança não encontrada — ela pode ter sido recebida ou cancelada em outra máquina."; return; }
             _valorRecebido = Formato.ParaCampo(_cobranca.Valor);
             _vencimentoSaldo = _cobranca.DataVencimento ?? DateOnly.FromDateTime(DateTime.Today);
+            try
+            {
+                _maquininhas = await escopo.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
+            }
+            catch (Exception ex)
+            {
+                // Sem a lista, volta o texto livre: a leitura auxiliar não trava o recebimento.
+                Clinica.Application.Diagnostico.Registrar("Blazor — Recepção: maquininhas do Financeiro não puderam ser lidas", ex);
+            }
         }
         catch (Exception ex)
         {

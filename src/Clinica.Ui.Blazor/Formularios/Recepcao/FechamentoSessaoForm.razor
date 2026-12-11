@@ -124,12 +124,9 @@
                         </Campo>
                         @if (FechamentoSessaoNaTela.EhCartao(_forma))
                         {
-                            <Campo Rotulo="Maquininha / adquirente">
-                                <input class="campo" maxlength="60" @bind="_adquirente" @bind:event="oninput" disabled="@(bloqueado || !_gerarLancamento)" />
-                            </Campo>
-                            <Campo Rotulo="Bandeira">
-                                <input class="campo" maxlength="40" @bind="_bandeira" @bind:event="oninput" disabled="@(bloqueado || !_gerarLancamento)" />
-                            </Campo>
+                            <EscolhaDaMaquininha Catalogo="_maquininhas" Data="_dataPagamento"
+                                                 @bind-Adquirente="_adquirente" @bind-Bandeira="_bandeira"
+                                                 Desabilitado="@(bloqueado || !_gerarLancamento)" />
                             <Campo Rotulo="Parcelas no crédito">
                                 <input class="campo" maxlength="2" inputmode="numeric" @bind="_parcelas" @bind:event="oninput" disabled="@(bloqueado || !_gerarLancamento)" />
                             </Campo>
@@ -228,6 +225,7 @@
     private FormaPagamento? _forma;
     private string? _adquirente;
     private string? _bandeira;
+    private IReadOnlyList<TaxaCartao>? _maquininhas;
     private string? _parcelas = "1";
     private DateOnly _dataPagamento = DateOnly.FromDateTime(DateTime.Today);
     /// <summary>Fica a receber nasce vencendo em 30 dias — regra da casa para o prazo.</summary>
@@ -269,9 +267,21 @@
                     categoriasFalharam = true;
                 }
             }
+            IReadOnlyList<TaxaCartao>? maquininhas = null;
+            try
+            {
+                using var escopoTaxas = Escopo();
+                maquininhas = await escopoTaxas.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
+            }
+            catch (Exception ex)
+            {
+                // Sem a lista, volta o texto livre: a leitura auxiliar não trava o fechamento.
+                Clinica.Application.Diagnostico.Registrar("Blazor — fechamento: maquininhas do Financeiro não puderam ser lidas", ex);
+            }
             if (g != _geracao || Descartada) return;
 
             // Publica tudo depois do último await.
+            _maquininhas = maquininhas;
             _categorias = categorias;
             _categoriasFalharam = categoriasFalharam;
             _categoriaId = null;

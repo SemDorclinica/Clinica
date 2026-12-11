@@ -123,12 +123,8 @@
                                 </Campo>
                                 @if (PagamentoNaMarcacaoService.EhCartao(_pagForma))
                                 {
-                                    <Campo Rotulo="Maquininha / adquirente">
-                                        <input class="campo" maxlength="60" @bind="_pagAdquirente" @bind:event="oninput" />
-                                    </Campo>
-                                    <Campo Rotulo="Bandeira">
-                                        <input class="campo" maxlength="40" @bind="_pagBandeira" @bind:event="oninput" />
-                                    </Campo>
+                                    <EscolhaDaMaquininha Catalogo="_maquininhas" Data="@DateOnly.FromDateTime(HoraDaClinica.Agora())"
+                                                         @bind-Adquirente="_pagAdquirente" @bind-Bandeira="_pagBandeira" />
                                     @if (_pagForma == FormaPagamento.CartaoCredito)
                                     {
                                         <Campo Rotulo="Parcelas">
@@ -339,6 +335,7 @@
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
     private bool Edicao => AgendamentoId is not null;
+    private EstadoDoHorario? _estadoAoAbrir;
 
     private string _titulo = AgendamentoNaTela.TituloNovo;
     private bool _carregando = true, _salvando, _horarioCarregado, _pacienteTravado, _encaixe, _chaveGuiaNoAgendamento;
@@ -417,6 +414,7 @@
     private bool _valorDigitado;
     private FormaPagamento? _pagForma;
     private string? _pagAdquirente, _pagBandeira;
+    private IReadOnlyList<TaxaCartao>? _maquininhas;
     private string? _pagParcelas = "1";
     /// <summary>Na edição: quanto este horário já pagou ao ser marcado (0 = nada).</summary>
     private decimal _pagoPeloHorario;
@@ -496,6 +494,15 @@
             _profissionais = (await equipe.ProfissionaisAtivosAsync()).ToList();
             _salas = (await equipe.SalasAtivasAsync()).ToList();
             _chaveGuiaNoAgendamento = await LerChaveAsync(sp);
+            try
+            {
+                _maquininhas = await sp.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
+            }
+            catch (Exception ex)
+            {
+                // Sem a lista, volta o texto livre: a leitura auxiliar não trava a marcação.
+                Clinica.Application.Diagnostico.Registrar("Blazor — marcação: maquininhas do Financeiro não puderam ser lidas", ex);
+            }
 
             if (ProfissionalPreferidoId is { } pid) _profissional = _profissionais.FirstOrDefault(p => p.Id == pid);
             if (SalaPreferidaId is { } sid) _sala = _salas.FirstOrDefault(s => s.Id == sid);
@@ -508,6 +515,9 @@
                 {
                     _paciente = doPedido;
                     _pacienteTravado = true;
+                    // R15-A3: a profissional que o paciente pediu na lista já vem escolhida.
+                    if (_profissional is null && pedido.ProfissionalId is { } desejado)
+                        _profissional = _profissionais.FirstOrDefault(p => p.Id == desejado);
                 }
                 else
                 {
@@ -535,6 +545,8 @@
                     return;
                 }
                 AplicarHorario(ag);
+                // R20-B1 (dez/2026): como o horário estava ao abrir — o Remarcar confere na gravação.
+                _estadoAoAbrir = EstadoDoHorario.De(ag);
                 // Horário de CASAL: a tela diz com quem e onde fica o pagamento; no parceiro, o que se recebe vai para a
                 // titular (fatia 2) — o pago que conta é o do horário dela.
                 if (ag.CasalId is not null)
@@ -916,7 +928,7 @@
                     : preco.Houve ? PagamentoNaMarcacaoService.ParaCampo(preco.Valor) : null;
             // O padrão da casa: quem marca no balcão, cobra no balcão. Na EDIÇÃO não se presume
             // um pagamento novo — a pessoa marca se está recebendo agora.
-            if (!_receberDecidido) _receberAgora = !Edicao && PodeReceber;
+            if (!_receberDecidido) _receberAgora = AgendamentoNaTela.ReceberAgoraDePartida(Edicao, PodeReceber, PedidoListaEsperaId is not null);
         }
         catch (Exception ex)
         {
@@ -993,6 +1005,11 @@
             if (pagamento is null) { _mensagem = erroDoPagamento; return; }
         }
         AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var dataHora);
+        // R1-A6/R2-A1/R31-A1: dia que já passou pede confirmação (só quando a data é nova ou mudou).
+        if ((_estadoAoAbrir is null || _estadoAoAbrir.DataHora.Date != dataHora.Date)
+            && LimitesDaMarcacao.PerguntaDataPassada(dataHora, HoraDaClinica.Agora()) is { } perguntaPassada
+            && !await Dialogos.ConfirmarAsync("Data que já passou", perguntaPassada, confirmar: "Marcar mesmo assim", voltar: "Corrigir a data"))
+            return;
         var duracao = AgendamentoNaTela.DuracaoInformada(_duracao);
         var especialidade = EhConsulta ? _especialidade?.Codigo : null;
 
@@ -1049,7 +1066,7 @@
                     particular: _particular,
                     // Na edição o formulário SABE da marca: vazio limpa, código troca.
                     infertilidadeGuiaDe: GuiaDaInfertilidade ?? string.Empty,
-                    soEsteDoCasal: SoEsteDoCasal);
+                    soEsteDoCasal: SoEsteDoCasal, estadoAoAbrir: _estadoAoAbrir);
             }
             else if (PedidoListaEsperaId is { } pedidoId)
             {
