@@ -22,10 +22,14 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
     public static string Token() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private static string Operador(UsuarioSistema u) => $"{u.Nome} ({u.Login})";
 
-    public Task<(string Token, SessaoTablet Sessao)> EntrarAsync(UsuarioSistema u, string dispositivo, string? anterior, CancellationToken ct)
-        => TransacaoResiliente.ExecutarAsync(db, c => EntrarNaTransacaoAsync(u, dispositivo, anterior, c), ct);
+    /// <param name="aparelhoCompartilhado">Verdadeiro só na DEMO do portal, onde todo navegador usa o
+    /// mesmo aparelho fictício: lá, entrar não derruba as outras pessoas (cada navegador é um aparelho).</param>
+    public Task<(string Token, SessaoTablet Sessao)> EntrarAsync(UsuarioSistema u, string dispositivo, string? anterior, CancellationToken ct,
+        bool aparelhoCompartilhado = false)
+        => TransacaoResiliente.ExecutarAsync(db, c => EntrarNaTransacaoAsync(u, dispositivo, anterior, aparelhoCompartilhado, c), ct);
 
-    private async Task<(string Token, SessaoTablet Sessao)> EntrarNaTransacaoAsync(UsuarioSistema u, string dispositivo, string? anterior, CancellationToken ct)
+    private async Task<(string Token, SessaoTablet Sessao)> EntrarNaTransacaoAsync(UsuarioSistema u, string dispositivo, string? anterior,
+        bool aparelhoCompartilhado, CancellationToken ct)
     {
         if (!PodeEntrar(u)) throw new UnauthorizedAccessException();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -38,6 +42,7 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
         // neste aparelho substitui quem estava. As outras sessões de equipe deste aparelho só
         // continuavam vivas nas abas já abertas — e gravavam em nome da pessoa anterior.
         var anteriorId = anterior is null ? null : ContratoTablet.Hash(anterior);
+        if (!aparelhoCompartilhado)
         foreach (var outra in await db.SessoesTablet.Where(x => x.Dispositivo == dispositivo && x.Modo == "equipe"
                      && x.ExpiraEm > Agora && x.Id != anteriorId).ToListAsync(ct))
         {
