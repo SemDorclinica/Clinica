@@ -144,6 +144,11 @@ public class CodigoFaturamento
     /// <summary>Aplica a baixa (registro de faturamento).</summary>
     public void DarBaixa(DateOnly data, string? numeroGuia, string? usuario, string? observacao)
     {
+        // Glosa numa guia que ainda não tem baixa só existe por estorno feito antes de 11/12/2026,
+        // quando o estorno não a encerrava. Ela é da guia antiga (está na trilha da guia) e não pode
+        // nascer presa ao número desta baixa, como se a operadora tivesse glosado a guia nova.
+        if (!Baixado && Glosa != StatusGlosa.SemGlosa)
+            EncerrarGlosa();
         DataBaixa = data;
         NumeroGuiaReal = numeroGuia;
         UsuarioBaixa = usuario;
@@ -220,18 +225,23 @@ public class CodigoFaturamento
             : $"; glosa anterior: {RotuloGlosa(Glosa)} em {DataGlosa:dd/MM/yyyy}"
               + (string.IsNullOrWhiteSpace(MotivoGlosaCodigo) ? "" : $", código {MotivoGlosaCodigo}")
               + (string.IsNullOrWhiteSpace(MotivoGlosa) ? "" : $", {MotivoGlosa}");
-        Glosa = StatusGlosa.SemGlosa;
-        DataGlosa = null;
-        MotivoGlosa = null;
-        MotivoGlosaCodigo = null;
-        DataLimiteRecurso = null;
-        DataReapresentacao = null;
+        EncerrarGlosa();
 
         var quem = string.IsNullOrWhiteSpace(usuario) ? "?" : usuario;
         var quando = DateTime.Now.ToString("dd/MM/yyyy HH:mm");
         var motivoTxt = string.IsNullOrWhiteSpace(motivo) ? "" : $" — {motivo}";
         var loteTxt = loteAnterior is null ? "" : $"; lote anterior: {loteAnterior}";
         ObservacaoBaixa = $"[Estornado em {quando} por {quem}{motivoTxt}] (guia anterior: {guiaAnterior}{loteTxt}{glosaTxt})";
+    }
+
+    private void EncerrarGlosa()
+    {
+        Glosa = StatusGlosa.SemGlosa;
+        DataGlosa = null;
+        MotivoGlosa = null;
+        MotivoGlosaCodigo = null;
+        DataLimiteRecurso = null;
+        DataReapresentacao = null;
     }
 
     private static string RotuloGlosa(StatusGlosa g) => g switch
