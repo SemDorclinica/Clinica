@@ -88,6 +88,16 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void R8_A2_o_cancelado_com_enfermagem_do_dia_e_o_rastro_do_horario_traduzem()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        repo.ConsultaCanceladoComEnfermagemNoDia(7, new DateOnly(2026, 12, 11), 3).ToQueryString()
+            .Should().Contain("EXISTS").And.Contain("EvolucoesEnfermagem").And.Contain("CanceladaEm");
+        db.Auditoria.Where(e => e.AgendamentoId == 3).OrderBy(e => e.DataHora).ToQueryString().Should().Contain("AgendamentoId");
+    }
+
+    [Fact]
     public void Fila_da_enfermagem_traduz_a_remarcacao_por_horario_novo()
     {
         using var db = Postgres();

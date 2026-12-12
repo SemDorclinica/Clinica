@@ -557,7 +557,7 @@
                     _titularDoCasalId = _ehParceiroDoCasal ? par?.Id : null;
                     _avisoDoCasal = SoEsteDoCasal ? CasalNaTela.AvisoRemarcarSo(ag.Paciente?.Nome, par?.Paciente?.Nome)
                         : CasalNaTela.AvisoNaEdicao(par?.Paciente?.Nome, !_ehParceiroDoCasal,
-                            _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome);
+                            _ehParceiroDoCasal ? par?.Paciente?.Nome : ag.Paciente?.Nome, ag.Paciente?.Nome);
                 }
                 // Remarcar pela Agenda da conversa (nov/2026): a vaga escolhida lá chega como o NOVO dia, hora e profissional.
                 // Sem eles (a Agenda do dia, a janela do horário), o formulário abre no horário de hoje, como sempre.
@@ -1122,14 +1122,47 @@
                 }
             }
 
+            // R19-D4: remarcou para a hora em que outra pessoa já está sozinha com o mesmo profissional (o parceiro de
+            // antes, quase sempre) — oferece juntar os dois num horário de casal. O horário já está gravado; a oferta é
+            // pergunta, e falha dela vira aviso.
+            if (AgendamentoId is not null && !SoEsteDoCasal) await OferecerJuntarAoCasalAsync(horarioId, avisos);
+
             await AoConcluir.InvokeAsync(avisos);
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — horário não pôde ser salvo", ex);
             _mensagem = ex.Message;
+            // R23-D3: a recusa da lista sobe também como aviso flutuante — o pé do formulário fica fora da tela.
+            if (ListaEsperaNaTela.EhRecusaDaLista(ex.Message)) Notificacoes.Erro(ex.Message);
         }
         finally { _salvando = false; }
+    }
+
+    private async Task OferecerJuntarAoCasalAsync(int horarioId, List<string> avisos)
+    {
+        try
+        {
+            Agendamento? outro;
+            using (var escopo = Escopo())
+                outro = await escopo.ServiceProvider.GetRequiredService<CasalService>().ParaJuntarNoMesmoHorarioAsync(horarioId);
+            if (outro is null) return;
+            var meu = _paciente?.Nome;
+            if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloJuntar,
+                    CasalNaTela.PerguntaJuntarNoMesmoHorario(meu, outro.Paciente?.Nome, outro.DataHora),
+                    perigoso: false, confirmar: CasalNaTela.RotuloJuntar, voltar: CasalNaTela.RotuloDeixarSeparados)) return;
+            if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+            ResultadoDoCasal r;
+            using (var escopo = Escopo())
+                r = await escopo.ServiceProvider.GetRequiredService<CasalService>().JuntarAsync(outro.Id, horarioId, Operador);
+            avisos.Add(CasalNaTela.FeitoJuntar(r.Titular.Paciente?.Nome, r.Parceiro.Paciente?.Nome));
+            avisos.AddRange(r.Avisos);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — juntar ao casal depois do remarcar", ex);
+            avisos.Add($"O horário foi remarcado, mas não deu para juntar ao casal: {ex.Message}");
+        }
     }
 
     /// <summary>"Já tem atendimento neste dia — marcar de novo?" Falha da conferência não trava o balcão.</summary>

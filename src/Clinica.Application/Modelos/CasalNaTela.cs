@@ -210,9 +210,29 @@ public static class CasalNaTela
            + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(fica, sai)}.";
 
     /// <summary>O casal só se desfaz quando a nova data for CONFIRMADA no Remarcar (QA do Design, dez/2026).</summary>
-    public static string PerguntaRemarcarSo(string? sai, string? fica)
+    /// <remarks><paramref name="valores"/> (R19-D3): a linha de <see cref="ValoresAoSeparar"/>, quando há preço.</remarks>
+    public static string PerguntaRemarcarSo(string? sai, string? fica, string? valores = null)
         => $"{CasalNaAgenda.NomeCurto(sai, fica)} vai para outra data.\n{CasalNaAgenda.NomeCurto(fica, sai)} fica neste horário, sem casal.\n"
-           + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(fica, sai)}.\nSe desistir, nada muda.";
+           + $"Pagamento: fica com {CasalNaAgenda.NomeCurto(fica, sai)}.\n"
+           + (string.IsNullOrWhiteSpace(valores) ? "" : valores + "\n")
+           + "Se desistir, nada muda.";
+
+    /// <summary>
+    /// Quanto cada um paga no casal e quanto passa a pagar separado (R19-D3, homologação R2): o casal custava
+    /// R$ 150 + R$ 150 e, sozinha, a Ana passava a R$ 300 sem aviso nenhum. Quem vai pelo plano aparece "pelo plano".
+    /// Nulo quando nenhum dos dois tem preço do particular — não há o que dizer.
+    /// </summary>
+    public static string? ValoresAoSeparar(string? sai, string? fica, bool saiEhTitular, decimal? precoSai, decimal? precoFica)
+    {
+        if (precoSai is not > 0m && precoFica is not > 0m) return null;
+        string Parte(decimal? preco, bool titular) => preco is not > 0m ? "pelo plano"
+            : (titular ? CasalNaAgenda.ParteDaTitular(preco) : CasalNaAgenda.ParteDoParceiro(preco)).ToString("C2", PtBr);
+        string Inteiro(decimal? preco) => preco is > 0m ? preco.Value.ToString("C2", PtBr) : "pelo plano";
+        var nSai = CasalNaAgenda.NomeCurto(sai, fica);
+        var nFica = CasalNaAgenda.NomeCurto(fica, sai);
+        return $"Valor: no casal, {nSai} {Parte(precoSai, saiEhTitular)} e {nFica} {Parte(precoFica, !saiEhTitular)}. "
+               + $"Separados, cada um paga a consulta individual: {nSai} {Inteiro(precoSai)} na nova data e {nFica} {Inteiro(precoFica)} neste horário.";
+    }
 
     /// <summary>O aviso no topo do Remarcar de um só do casal.</summary>
     public static string AvisoRemarcarSo(string? sai, string? fica)
@@ -234,18 +254,31 @@ public static class CasalNaTela
     /// O aviso do "Editar o horário" de um horário de casal (bateria da Jade, dez/2026): a tela não falava do casal e
     /// oferecia "Recebido agora" no parceiro, que o serviço recusa depois. Ali o pagamento NÃO se oferece.
     /// </summary>
-    public static string AvisoNaEdicao(string? outro, bool ehTitular, string? titular)
+    /// <remarks>
+    /// <paramref name="meu"/> (R19-D2, homologação R2): o nome de quem está no horário aberto. Com ele, a titular
+    /// é dita pelo nome curto que a diferencia ("HML Ana", e não "HML") — o mesmo dos botões do "só um".
+    /// </remarks>
+    public static string AvisoNaEdicao(string? outro, bool ehTitular, string? titular, string? meu = null)
     {
         var com = string.IsNullOrWhiteSpace(outro) ? "Horário de casal" : $"Horário de casal com {outro.Trim()}";
         return ehTitular
             ? $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica neste horário."
             : $"{com}: chegada, remarcar, cancelar e falta valem para os dois. O pagamento do casal fica no horário de "
-              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.PrimeiroNome(titular))}: o que você receber aqui é registrado lá.";
+              + $"{(string.IsNullOrWhiteSpace(titular) ? "quem paga" : CasalNaAgenda.NomeCurto(titular, meu))}: o que você receber aqui é registrado lá.";
     }
 
     public const string RotuloDesfazer = "Desfazer o casal";
     public const string RotuloAcrescentar = "Acrescentar parceiro(a)";
     public const string RotuloJuntar = "Juntar ao casal";
+    public const string RotuloDeixarSeparados = "Deixar separados";
+
+    /// <summary>A pergunta do Remarcar quando o novo horário já tem outra pessoa sozinha, na mesma hora (R19-D4).</summary>
+    public static string PerguntaJuntarNoMesmoHorario(string? meu, string? outro, DateTime horario)
+        => $"{CasalNaAgenda.NomeCurto(outro, meu)} já está sozinho(a) às {horario.ToString("HH:mm", PtBr)} de "
+           + $"{horario.ToString("dd/MM", PtBr)} com o mesmo profissional.\nJuntar {CasalNaAgenda.NomeCurto(meu, outro)} "
+           + $"e {CasalNaAgenda.NomeCurto(outro, meu)} num horário de casal? Se deixar separados, ficam dois atendimentos individuais na mesma hora.";
+
+    public static string FeitoJuntar(string? titular, string? parceiro) => $"Casal formado: {Pacientes(titular, parceiro)}.";
     public const string JuntarVazio = "Não há outro horário solto com este profissional neste dia. Use \"Acrescentar parceiro(a)\".";
 
     public static string PerguntaDesfazer(string titular, string parceiro)

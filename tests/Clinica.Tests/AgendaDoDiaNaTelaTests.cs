@@ -221,6 +221,45 @@ public class AgendaDoDiaNaTelaTests
     }
 
     [Fact]
+    public void NOVO_1_horario_particular_nao_ganha_selo_de_guia_pendente()
+    {
+        var convenio = Ag(9);
+        var particular = Ag(10);
+        particular.Particular = true;
+        var d = Dados([convenio, particular], guias: [convenio.PacienteId, particular.PacienteId]);
+        var linhas = AgendaDoDiaNaTela.Montar(d, Agora);
+        Assert.True(linhas.Single(l => l.AgendamentoId == convenio.Id).TemGuiaPendente);
+        Assert.False(linhas.Single(l => l.AgendamentoId == particular.Id).TemGuiaPendente);
+    }
+
+    [Fact]
+    public void R8_A5_sessao_concluida_so_mostra_guia_pendente_que_ja_era_devida()
+    {
+        var concluida = Ag(9, StatusAgendamento.Realizado);
+        var d = Dados([concluida], guias: [concluida.PacienteId]) with { ComPendenciaJaDevida = new HashSet<int>() };
+        Assert.False(Uma(concluida, d).TemGuiaPendente);
+        var devida = Dados([concluida], guias: [concluida.PacienteId]) with { ComPendenciaJaDevida = new HashSet<int> { concluida.PacienteId } };
+        Assert.True(Uma(concluida, devida).TemGuiaPendente);
+    }
+
+    [Fact]
+    public void R29_D2_horario_futuro_nao_tem_falta_nem_no_menu_nem_no_formulario()
+    {
+        var futuro = Ag(10, dataHora: HoraDaClinica.Agora().Date.AddDays(3).AddHours(10));
+        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+        var linha = Uma(futuro, Dados([futuro]));
+        Assert.DoesNotContain(AcaoDaLinhaAgenda.MarcarFalta, AgendaDoDiaNaTela.Menu(linha, Tudo));
+        Assert.False(linha.PodeMarcarFalta(hoje));
+        Assert.False(GradeDaAgendaNaTela.Cartao(futuro, new Dictionary<int, RespostaDeConfirmacao>()).PodeFaltar(hoje));
+        Assert.NotNull(RegraDaFalta.Recusa(futuro, HoraDaClinica.Agora()));
+
+        var deHoje = Ag(10, dataHora: HoraDaClinica.Agora().Date.AddHours(6));
+        Assert.Contains(AcaoDaLinhaAgenda.MarcarFalta, AgendaDoDiaNaTela.Menu(Uma(deHoje, Dados([deHoje])), Tudo));
+        Assert.True(GradeDaAgendaNaTela.Cartao(deHoje, new Dictionary<int, RespostaDeConfirmacao>()).PodeFaltar(hoje));
+        Assert.Null(RegraDaFalta.Recusa(deHoje, HoraDaClinica.Agora()));
+    }
+
+    [Fact]
     public void O_atraso_corre_com_o_relogio_e_vira_selo_so_para_quem_nao_chegou()
     {
         var linha = Uma(Ag(10)); // marcado às 10:00, agora são 11:00

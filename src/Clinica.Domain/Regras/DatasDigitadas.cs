@@ -25,6 +25,20 @@ public static class DatasDigitadas
     /// <summary>Datas que podem ser futuras (vencimento, validade) não passam de tantos anos à frente.</summary>
     public const int AnosFuturosMaximo = 5;
 
+    /// <summary>O texto de quem não tem data mostrável: nula, 01/01/0001 ou derivada dela (NOVO-2).</summary>
+    public const string SemData = "sem data";
+
+    /// <summary>
+    /// A data é MOSTRÁVEL? Nula ou anterior a <see cref="AnoMinimo"/> não é: é o <c>default</c> gravado
+    /// por um campo apagado, ou uma conta feita sobre ele ("venceu em 30/06/0001" = 01/01/0001 + 180 dias,
+    /// NOVO-2 da homologação da Recepção, dez/2026). Quem mostra pergunta aqui.
+    /// </summary>
+    public static bool Mostravel(DateOnly? data) => data is { } d && d.Year >= AnoMinimo;
+
+    /// <summary>"dd/MM/yyyy" — ou <see cref="SemData"/> quando a data não é <see cref="Mostravel"/>.</summary>
+    public static string NaTela(DateOnly? data)
+        => Mostravel(data) ? data!.Value.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) : SemData;
+
     /// <summary>
     /// Devolve a frase de recusa, ou null quando a data serve.
     /// </summary>

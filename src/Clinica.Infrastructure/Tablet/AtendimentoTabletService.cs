@@ -65,6 +65,24 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
         };
     }
 
+    /// <summary>
+    /// A MÉDICA ABRIU O ATENDIMENTO → a recepção vê "Em atendimento" (R8-A1/R8-B2 e R34-D1 da homologação da
+    /// Recepção, dez/2026). O posto web abria a sessão sem carimbar a entrada, e a linha da Agenda do dia ficava
+    /// "Marcado"/"No local" com a médica escrevendo. É a MESMA regra do "Atender" do Meu dia
+    /// (<see cref="Clinica.Application.Modelos.MeuDiaNaTela.CarimbaEntradaAoAtender"/>): horário DE HOJE, em aberto, na fila e ainda sem
+    /// entrada; o carimbo é o do <see cref="AgendaService.IniciarAtendimentoAsync"/> (com a trilha "FilaEntrada"),
+    /// e quem abre é sempre um perfil que atende (o <c>Horario</c> já exigiu <c>PodeAtender</c>). Reabrir não
+    /// recarimba (<c>??=</c> lá dentro), e horário de outro dia só é LIDO.
+    /// </summary>
+    private async Task CarimbarEntradaAoAbrirAsync(UsuarioSistema u, Agendamento a, CancellationToken ct)
+    {
+        if (a.Status != StatusAgendamento.Agendado || a.InicioAtendimentoEm is not null || a.FimAtendimentoEm is not null
+            || DateOnly.FromDateTime(a.DataHora) != Hoje
+            || a.Etapa is not (EtapaFila.Aguardando or EtapaFila.Chegou or EtapaFila.Chamado)) return;
+        var agora = TimeZoneInfo.ConvertTime(tempo.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).DateTime;
+        await agenda.IniciarAtendimentoAsync(a.Id, Operador(u), DateTime.SpecifyKind(agora, DateTimeKind.Unspecified), ct);
+    }
+
     public const string FraseHorarioCancelado =
         "Este horário foi cancelado pela recepção enquanto você atendia. Seu texto continua na tela: copie-o e fale com a recepção antes de sair.";
     public const string FraseHorarioComFalta =
@@ -116,6 +134,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
     public async Task<object> AbrirAsync(SessaoTablet s, int id, CancellationToken ct)
     {
         var u = await AutorizarAsync(s, ct); var a = await Horario(u, id, ct);
+        await CarimbarEntradaAoAbrirAsync(u, a, ct);
         var e = await EvolucaoAtual(id, ct);
         var historico = await db.Evolucoes.AsNoTracking().Where(x => x.PacienteId == a.PacienteId && x.CanceladaEm == null && x.Id != (e == null ? 0 : e.Id))
             .OrderByDescending(x => x.Data).ThenByDescending(x => x.Id).Take(20)

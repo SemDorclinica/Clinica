@@ -65,6 +65,20 @@ public static class FechamentoSessaoNaTela
     public const string TextoPacote =
         "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. Sessão comprada já foi paga: não cobre de novo no caixa.";
 
+    /// <summary>
+    /// A legenda do "Debitar pacote" (R34-D2, dez/2026): "já foi paga" só quando NADA falta receber do
+    /// pacote. Vendido com "Cobrar depois", a sessão está no pacote e o dinheiro é o do pacote — cobrar de novo
+    /// no caixa continua errado, mas dizer "paga" fazia o balcão esquecer o que o paciente ainda deve.
+    /// </summary>
+    public static string LegendaDoPacote(SaldoPacote? pacote) => pacote?.ValorAReceber switch
+    {
+        > 0m and var falta => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
+            + $"A sessão já está no pacote ({falta.ToString("C", PtBr)} a receber do pacote): não cobre de novo no caixa.",
+        null => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
+            + "A sessão já está no pacote: não cobre de novo no caixa.",
+        _ => TextoPacote
+    };
+
     public const string TextoInsumos =
         "Sugerido a partir do que a última sessão gastou. Corrija o que for diferente; em branco não baixa nada.";
 

@@ -177,4 +177,27 @@ public static class ListaEsperaNaTela
     ];
 
     public const string Desfecho = "Paciente entrou na lista de espera.";
+
+    /// <summary>
+    /// "Quem chamar?" sem ninguém que sirva (R15-D1): a resposta fica ESCRITA na janela do horário — antes era uma
+    /// notificação de 4 s e a janela fechava junto, e a recepção via só a janela sumir.
+    /// </summary>
+    public static string NinguemServe(DateTime horario)
+        => $"Ninguém da lista de espera serve para {horario.ToString("dd/MM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} "
+           + "(turno, janela de datas ou profissional pedido).";
+
+    /// <summary>
+    /// O dia em que o "Chamar" abre (R23-D2): o paciente pediu "14/12 a 31/12" e o formulário abria em hoje, fora
+    /// da janela. Abre no dia da agenda de trás, a não ser que a janela comece depois dele: aí, no primeiro dia da janela.
+    /// (Janela já vencida não chega aqui: o pedido some da lista.)
+    /// </summary>
+    public static DateOnly DiaParaChamar(DateOnly diaDaAgenda, DateOnly? disponivelDe)
+        => disponivelDe is { } de && diaDaAgenda < de ? de : diaDaAgenda;
+
+    /// <summary>
+    /// Recusa que vem da LISTA (outra aba já chamou ou tirou o paciente — R23-D3): além do aviso no pé do formulário,
+    /// ela sobe como aviso flutuante, porque o pé fica abaixo da área visível e o botão parecia não fazer nada.
+    /// </summary>
+    public static bool EhRecusaDaLista(string? mensagem)
+        => mensagem is ListaEsperaService.RecusaJaChamado or ListaEsperaService.RecusaJaSaiu;
 }
