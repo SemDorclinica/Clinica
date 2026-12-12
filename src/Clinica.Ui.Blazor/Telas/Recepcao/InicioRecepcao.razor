@@ -228,6 +228,7 @@
     private const string ChaveConfirmacoes = "agenda-confirmacoes";
     private const string ChaveRecall = "retorno-pacientes";
     private const string ChaveConsultas = "consultas";
+    private const string ChavePedidosEnfermagem = "pedidos-enfermagem";
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
     [Inject] private ILeituraParalela Paralela { get; set; } = default!;
@@ -340,6 +341,13 @@
             var lerPendencias = Depois(lerResumo, r => Paralela.LerAsync<PainelRecepcaoService, IReadOnlyList<PendenciaCodigo>?>(
                     async s => await s.PendenciasDosPacientesAsync(hoje, r.PacientesDoDia)),
                 "guias pendentes do dia", (IReadOnlyList<PendenciaCodigo>?)null);
+            // R6-D10: os pedidos da enfermagem, só para quem pode tratá-los (a régua do serviço).
+            var verPedidos = PedidosDaEnfermagemTela.Permitido(
+                SessaoUsuario.Atual.Autenticado, SessaoUsuario.Atual.Perfil, SessaoUsuario.Atual.Efetivas);
+            var lerPedidos = verPedidos
+                ? Tentar(() => Paralela.LerAsync<IPlanejamentoEnfermagemService, ResumoPedidosEnfermagem?>(
+                    async s => await s.ResumoAsync(usuario)), "pedidos da enfermagem", (ResumoPedidosEnfermagem?)null)
+                : Task.FromResult<ResumoPedidosEnfermagem?>(null);
 
             // O resumo e o dia são o conteúdo da tela: sem eles, o terceiro estado. Os dois são
             // esperados JUNTOS para que a falha de um não deixe a do outro sem observador.
@@ -374,6 +382,7 @@
             var acompanhamento = await lerAcompanhamento;
             var aniversarios = await lerAniversarios;
             var consultas = await lerConsultas;
+            var pedidos = await lerPedidos;
 
             if (geracao != _geracao || Descartada) return;
 
@@ -383,7 +392,8 @@
                 : InicioDoBalcao.ConfirmarAmanha(amanha.Select(c => RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario)).ToList());
             var recall = acompanhamento is null ? (int?)null : InicioRecepcaoTela.RecallDeHoje(acompanhamento, hoje);
             _balcao = InicioRecepcaoTela.ItensDoBalcao(_guias?.Count, confirmar, recall,
-                    InicioRecepcaoTela.ConsultasARenovarHoje(consultas))
+                    InicioRecepcaoTela.ConsultasARenovarHoje(consultas),
+                    verPedidos ? new PedidosNoInicio(pedidos) : null)
                 .Where(i => Destino(i.Chave) is not { } chave || Balcao.DestinoExiste(chave))
                 .ToList();
 
@@ -438,6 +448,7 @@
         "confirmar" => ChaveConfirmacoes,
         "recall" => ChaveRecall,
         "consultas" => ChaveConsultas,
+        "pedidos" => ChavePedidosEnfermagem,
         _ => null
     };
 
@@ -447,6 +458,7 @@
         "confirmar" => "check",
         "recall" => "pessoas",
         "consultas" => "calendario",
+        "pedidos" => "sino",
         _ => "info"
     };
 

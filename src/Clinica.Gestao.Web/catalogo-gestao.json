@@ -35,8 +35,8 @@
     "rotulo": "Recepção",
     "direto": null,
     "itens": [
-     "pagamentos-recepcao",
      "painel-recepcao",
+     "pagamentos-recepcao",
      "agenda",
      "equipe",
      "pacientes",
@@ -103,7 +103,7 @@
       "chave": "agenda-recepcao"
      },
      {
-      "rotulo": "Semana do profissional",
+      "rotulo": "Semana da equipe",
       "chave": "consultorio-semana"
      }
     ],
