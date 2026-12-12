@@ -310,27 +310,19 @@ public class PacotesNaTelaTests
     }
 
     /// <summary>
-    /// D31 (homologação 11/12/2026): data da compra no futuro com dinheiro recebido hoje é recusada já na conferência,
-    /// com a frase do que mudar; o valor zero tem frase própria (ele foi entendido, só não é aceito).
+    /// D31 (homologação 11/12/2026): a data da compra no futuro já é recusada na conferência (A24), e a prévia diz a
+    /// MESMA frase antes do clique; o valor zero tem frase própria (ele foi entendido, só não é aceito).
     /// </summary>
     [Fact]
-    public void D31_data_futura_com_pagamento_hoje_e_valor_zero_tem_frase_propria()
+    public void D31_data_futura_e_valor_zero_tem_frase_propria_e_a_previa_avisa_antes()
     {
         var opcao = new OpcaoDePacote(1, "Pacote", 1000m);
-        var futura = new DateOnly(2099, 1, 1);
+        var futura = DateOnly.FromDateTime(DateTime.Today).AddDays(10);
 
-        PacotesNaTela.ConferirVenda(3, opcao, false, null, futura, AVista(), out _, out var pg1, out var e1).Should().BeFalse();
-        e1.Should().StartWith("A data da compra (01/01/2099) é no futuro").And.Contain("Cobrar depois");
-        pg1.Should().BeNull();
+        PacotesNaTela.ConferirVenda(3, opcao, false, null, futura, AVista(), out _, out _, out var e1).Should().BeFalse();
+        e1.Should().Contain("não pode ser no futuro");
         PacotesNaTela.Previa(null, 1000m, futura, AVista()).Should().Be(e1, "a prévia avisa antes do clique");
-
-        PacotesNaTela.ConferirVenda(3, opcao, false, null, futura, APrazo("100", "3"), out _, out _, out var e2).Should().BeFalse();
-        e2.Should().Contain("no futuro", "a entrada é paga hoje");
-
-        PacotesNaTela.RecusaDePagamentoFuturo(futura, APrazo(null, "3"), DateOnly.FromDateTime(DateTime.Today))
-            .Should().BeNull("cobrar depois, sem entrada, não recebe nada hoje");
-        PacotesNaTela.RecusaDePagamentoFuturo(DateOnly.FromDateTime(DateTime.Today), AVista(), DateOnly.FromDateTime(DateTime.Today))
-            .Should().BeNull();
+        PacotesNaTela.Previa(null, 1000m, futura, APrazo(null, "3")).Should().Be(e1, "cobrar depois também não aceita data futura");
 
         foreach (var digitado in new[] { "0", "0,00", "-100" })
         {

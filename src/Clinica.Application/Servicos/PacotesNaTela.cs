@@ -452,22 +452,6 @@ public static class PacotesNaTela
     public const string ValorNaoPositivo = "O valor cobrado precisa ser maior que zero (em branco, vale o de tabela).";
 
     /// <summary>
-    /// D31 (homologação 11/12/2026): compra com data FUTURA e dinheiro recebido hoje (Pagar agora, ou entrada) —
-    /// o serviço recusava lá no fim com "Pagamento futuro deve ficar a receber.", que não diz o que mudar.
-    /// Nulo quando a combinação serve.
-    /// </summary>
-    public static string? RecusaDePagamentoFuturo(DateOnly dataCompra, EscolhaDePagamento escolha, DateOnly hoje)
-    {
-        if (dataCompra <= hoje) return null;
-        var recebeAgora = escolha.AVista
-            || (LeituraDeValores.TentarLerNumero(escolha.Entrada, out var entrada) && entrada > 0m);
-        return recebeAgora
-            ? $"A data da compra ({dataCompra:dd/MM/yyyy}) é no futuro, e o que é pago hoje não pode ter data futura. "
-              + "Corrija a data da compra ou escolha Cobrar depois, sem entrada."
-            : null;
-    }
-
-    /// <summary>
     /// A prévia quando o AVISO de baixo já mostra o mesmo erro (D26, homologação 11/12): a frase não aparece
     /// duas vezes no formulário, e a prévia não some sem explicar — diz que espera a correção.
     /// </summary>
@@ -489,7 +473,9 @@ public static class PacotesNaTela
         {
             var valor = ValorCobrado(valorCobrado) ?? valorDeTabela;
             if (valor is null) return "Escolha o pacote: a prévia das parcelas usa o valor dele.";
-            if (RecusaDePagamentoFuturo(dataCompra, escolha, DateOnly.FromDateTime(DateTime.Today)) is { } futuro) return futuro;
+            // D31 (homologação 11/12/2026): a data que o Vender recusa já é dita na prévia, antes do clique.
+            if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra", DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
+                return dataRuim;
             var desenho = ParcelasDaVenda.Desenhar(valor.Value, dataCompra, Pagamento(escolha));
             return desenho.Count == 0
                 ? "Pacote sem valor: nada a receber."
@@ -542,12 +528,6 @@ public static class PacotesNaTela
                 return false;
             }
             pagamento = Pagamento(escolha);
-            if (RecusaDePagamentoFuturo(dataCompra, escolha, DateOnly.FromDateTime(DateTime.Today)) is { } futuro)
-            {
-                pagamento = null;
-                erro = futuro;
-                return false;
-            }
             ParcelasDaVenda.Desenhar(valor ?? pacote.Valor, dataCompra, pagamento);
         }
         catch (InvalidOperationException ex)
