@@ -36,8 +36,12 @@ public sealed record ProfissionalOcupacao(int Id, string Nome, string Jornada, M
     /// </summary>
     public IReadOnlyList<DiaDoProfissionalOcupacao> Dias { get; init; } = [];
 
-    /// <summary>Sem horário de atendimento cadastrado — a ocupação dele não é medida (não é erro).</summary>
+    /// <summary>A ocupação dele não pôde ser medida (consulta só de movimento). Desde dez/2026 (R9-A2)
+    /// quem não cadastrou horário é medido no horário padrão da clínica — ver <see cref="HorarioPadrao"/>.</summary>
     public bool SemHorario => Resumo.SemJornada > 0;
+
+    /// <summary>Sem horário cadastrado: medido no horário padrão da clínica (<see cref="Clinica.Application.Modelos.HorarioEfetivo"/>).</summary>
+    public bool HorarioPadrao { get; init; }
 }
 
 /// <summary>Um dia de um profissional na Visão geral.</summary>

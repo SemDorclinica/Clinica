@@ -428,11 +428,20 @@
         _profissionalAberto = id;
     }
 
-    private async Task ProfissionalGravadoAsync()
+    /// <summary>
+    /// Clínico R5-D5: o gravado entra na lista NA HORA (com o painel refeito) e a releitura completa
+    /// vem depois, em segundo plano — antes a lista só mudava ao fim de cinco leituras, e na HML isso
+    /// eram segundos parecendo que nada tinha sido salvo.
+    /// </summary>
+    private async Task ProfissionalGravadoAsync(Profissional gravado)
     {
         var novo = _profissionalAberto == 0;
         _profissionalAberto = null;
-        Notificacoes.Sucesso(novo ? "Profissional cadastrado." : "Profissional salvo.");
+        _profissionais = TelaDaEquipe.ComGravado(_profissionais, gravado);
+        if (_lido)
+            _painel = TelaDaEquipe.Painel(_profissionais, _salas,
+                _bloqueios.Select(b => _marcados.TryGetValue(b.Id, out var m) ? m.Count : 0).ToList());
+        Notificacoes.Sucesso(TelaDaEquipe.MensagemDeGravado(novo, gravado.Rotulo, Profissionais.Any(p => p.Id == gravado.Id)));
         await CarregarAsync();
     }
 

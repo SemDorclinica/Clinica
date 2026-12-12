@@ -37,7 +37,7 @@
             {
                 <span class="rg-menu-lista" role="menu">
                     <button type="button" role="menuitem" @onclick="ConfirmarAmanhaAsync">Confirmar as sessões de amanhã…</button>
-                    <button type="button" role="menuitem" @onclick="Conciliar">Conferir atendimentos (horários parados)…</button>
+                    <button type="button" role="menuitem" @onclick="Conciliar">@ConciliacaoAgendaNaTela.ItemDeMenu</button>
                     <button type="button" role="menuitem" @onclick="ImprimirFolhaAsync">Imprimir a folha do dia</button>
                     <hr />
                     <button type="button" role="menuitem" disabled="@(!PodeEditar)" @onclick="FecharAgenda"
@@ -87,6 +87,7 @@
         </div>
     }
     <Aviso Tom="@(_mensagemEhErro ? "erro" : "info")" Texto="@_mensagem" />
+    <Aviso Tom="atencao" Texto="@FeriadosNaAgenda.AvisoDaGrade(_dia, _modoSemana)" />
 
     <div class="rg-corpo @(_modoSemana ? "semana" : null)">
         <aside class="cartao rg-lateral rg-calendario" aria-label="Calendário">
@@ -105,7 +106,7 @@
             </div>
             <button type="button" class="botao rg-hoje" @onclick="() => IrParaAsync(Hoje)">Ir para hoje</button>
             <strong class="rg-prof">@(ProfissionalDoFiltro?.Rotulo ?? "Todos os profissionais")</strong>
-            <span class="secundario">@(ProfissionalDoFiltro?.DescricaoJornada ?? "Jornada não informada")</span>
+            <span class="secundario">@(ProfissionalDoFiltro is { } pf ? HorarioEfetivo.Descricao(pf) : "Escolha um profissional para ver o horário")</span>
             <Selo Tom="@(ProfissionalDoFiltro?.AgendaProtegida == true ? "aviso" : "info")">@GradeDaAgendaNaTela.Trava(ProfissionalDoFiltro)</Selo>
             <hr />
             <strong>Disponibilidade</strong>
@@ -118,7 +119,7 @@
         <section class="cartao rg-centro">
             <div class="rg-barra">
                 <button type="button" class="botao icone" @onclick="() => AndarAsync(-1)" title="@(_modoSemana ? "Semana anterior" : "Dia anterior")" aria-label="Período anterior"><Icone Nome="esquerda" /></button>
-                <input class="campo rg-data" type="date" aria-label="Data da agenda" value="@_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
+                <input @key="_versaoDoCampoData" class="campo rg-data" type="date" aria-label="Data da agenda" value="@_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
                 <button type="button" class="botao icone" @onclick="() => AndarAsync(1)" title="@(_modoSemana ? "Próxima semana" : "Próximo dia")" aria-label="Próximo período"><Icone Nome="direita" /></button>
                 <div class="segmentado" role="group" aria-label="Período">
                     <button type="button" aria-pressed="@Bool(!_modoSemana)" @onclick="() => TrocarModoAsync(false)">Dia</button>
@@ -782,11 +783,25 @@
     /// <summary>No modo semana as setas andam de SETE em sete.</summary>
     private Task AndarAsync(int passo) => IrParaAsync(DataDaAgenda.Andar(_dia, _modoSemana ? 7 * passo : passo));
 
+    /// <summary>R6-D5: data fora do calendário é RECUSADA com a frase, e o campo volta ao dia da grade
+    /// (o @key novo redesenha o input; sem isso ele ficava em 9999 e o calendário em outro mês).</summary>
     private Task EscolherDiaAsync(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+    {
+        var valor = e.Value?.ToString();
+        if (DataDaAgenda.RecusaDoCampo(valor, _dia) is { } recusa)
+        {
+            _mensagem = recusa;
+            _mensagemEhErro = true;
+            _versaoDoCampoData++;
+            return Task.CompletedTask;
+        }
+        return DateOnly.TryParseExact(valor, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
            && DataDaAgenda.Valida(d)
             ? IrParaAsync(d)
             : Task.CompletedTask;
+    }
+
+    private int _versaoDoCampoData;
 
     private Task TrocarModoAsync(bool semana)
     {
