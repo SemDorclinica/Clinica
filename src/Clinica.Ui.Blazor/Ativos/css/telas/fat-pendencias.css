@@ -158,6 +158,9 @@ textarea.campo.fat-texto{font:inherit}
   .fat-pendencias table.lista td.col-prevista{white-space:normal;min-width:96px}
 }
 /* Dez/2026 (homologação D44) — a guia que voltou por estorno: o selo e, embaixo, quando e qual
-   era o número (cortado com a dica inteira). */
+   era o número.
+   Rodada 3 (12/12/2026, E1): a frase em uma linha só (nowrap) alargava a coluna Paciente até
+   568 px e empurrava o "Dar baixa" para fora da tela em 1366, 1024 e tablet. Ela QUEBRA na
+   largura da coluna; nada some, porque é a frase inteira, não um corte. */
 .fat-pendencias .fat-estornada{display:block;margin-top:var(--space-1)}
-.fat-pendencias .fat-estornada + .secundario.corta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.fat-pendencias .fat-estornada + .secundario.corta{display:block;white-space:normal;overflow-wrap:anywhere;max-width:100%}
