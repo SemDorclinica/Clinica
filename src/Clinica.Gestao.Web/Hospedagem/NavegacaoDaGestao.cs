@@ -20,6 +20,17 @@ public sealed class NavegacaoDaGestao
     public static string? ChaveValida(string? texto)
         => texto is { Length: > 0 and <= 60 } t && t.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ? t : null;
 
+    /// <summary>
+    /// O paciente do endereço (<c>?paciente=</c>, Rodada 2 — R1-A5: o F5 na ficha do balcão perdia a
+    /// pessoa). Só dígitos, positivo e com até 9 algarismos; o resto é nulo. A FORMA é conferida aqui;
+    /// se o acesso alcança a ficha, quem decide é a moldura, e a ficha registra o acesso como sempre.
+    /// </summary>
+    public static int? PacienteValido(string? texto)
+        => texto is { Length: > 0 and <= 9 } t && t.All(char.IsAsciiDigit) && int.Parse(t) is > 0 and var id ? id : null;
+
+    /// <summary>A tela que leva o paciente no endereço: só a ficha do balcão (a do prontuário não expõe o id).</summary>
+    public static bool LevaPaciente(string? chave) => chave == PedidoDaFichaDoBalcao.Chave;
+
     public bool Navegar(string chave)
     {
         if (Moldura is null || !Moldura.Conhece(chave)) return false;

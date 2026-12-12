@@ -453,6 +453,27 @@ public class AcessoServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Autenticar_SenhaCertaSemDestino_NaoMarcaUltimoAcesso()
+    {
+        // Rodada 2 (R5-D3): a senha confere, mas o portal recusa a entrada (sem destino, troca
+        // pendente). "Último acesso" em Acessos não pode mostrar uma entrada que não houve.
+        await _acesso.CriarAsync("Ana", "ana", "SenhaFicticia#2026", PerfilAcesso.Recepcao);
+        await _acesso.AutenticarAsync("ana", "errada");
+
+        var recusado = await _acesso.AutenticarAsync("ana", "SenhaFicticia#2026", entraDeFato: _ => false);
+
+        recusado.Sucesso.Should().BeTrue("a senha confere; quem recusa é a porta");
+        _db.ChangeTracker.Clear();
+        var gravado = await _db.Usuarios.AsNoTracking().SingleAsync(u => u.Login == "ana");
+        gravado.UltimoAcessoEm.Should().BeNull();
+        gravado.TentativasFalhas.Should().Be(0, "a senha certa zera o contador de erros");
+
+        await _acesso.AutenticarAsync("ana", "SenhaFicticia#2026", entraDeFato: _ => true);
+        _db.ChangeTracker.Clear();
+        (await _db.Usuarios.AsNoTracking().SingleAsync(u => u.Login == "ana")).UltimoAcessoEm.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task Autenticar_LoginInexistenteESenhaErrada_DaoAMesmaResposta()
     {
         await _acesso.CriarAsync("Ana", "ana", "SenhaFicticia#2026", PerfilAcesso.Recepcao);

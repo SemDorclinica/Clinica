@@ -64,10 +64,15 @@ public sealed record ReguaDoMes(
 public sealed record OcupacaoNaMesa(string Profissional, double? Ocupacao, int Atendidos, int Marcados);
 
 /// <summary>Um convênio na lista "De onde vem o dinheiro".</summary>
-public sealed record ConvenioNaMesa(string Convenio, decimal Bruto, decimal Liquido)
+public sealed record ConvenioNaMesa(string Convenio, decimal Bruto, decimal Liquido, int Guias = 0)
 {
     /// <summary>O que sobra depois da retenção, em fração do bruto. Nula sem bruto.</summary>
     public double? FracaoLiquida => Bruto > 0m ? (double)(Liquido / Bruto) : null;
+
+    /// <summary>O número da linha: o bruto, ou — guia atendida que ainda não tem preço — quantas são.</summary>
+    public string Valor => Bruto > 0m || Guias == 0
+        ? MesaDaDirecaoNaTela.Dinheiro(Bruto)
+        : Guias == 1 ? "1 guia sem valor" : $"{Guias} guias sem valor";
 }
 
 /// <summary>
@@ -190,11 +195,25 @@ public static class MesaDaDirecaoNaTela
             .ThenBy(o => o.Profissional, StringComparer.Create(PtBr, false))
             .ToList();
 
-    /// <summary>Os convênios que mais trouxeram no mês, até <paramref name="maximo"/>.</summary>
+    /// <summary>
+    /// Os convênios que mais trouxeram no mês, até <paramref name="maximo"/>. Rodada 2 (R9-A7): guia
+    /// atendida SEM valor ainda (tabela de preço não cadastrada) também conta — antes ela sumia, e a
+    /// mesa dizia "Nenhuma guia de convênio atendida" com 90 guias a faturar no dia.
+    /// </summary>
     public static IReadOnlyList<ConvenioNaMesa> Convenios(IEnumerable<RentabilidadeConvenio> lista, int maximo = 5) =>
-        lista.Where(r => r.Bruto > 0m)
+        lista.Where(r => r.Bruto > 0m || r.Guias > 0)
             .OrderByDescending(r => r.Bruto)
+            .ThenByDescending(r => r.Guias)
             .Take(maximo)
-            .Select(r => new ConvenioNaMesa(r.Convenio, r.Bruto, r.Liquido))
+            .Select(r => new ConvenioNaMesa(r.Convenio, r.Bruto, r.Liquido, r.Guias))
             .ToList();
+
+    /// <summary>A largura da barra: pelo bruto; sem bruto em nenhum, pelo número de guias (nunca divide por zero).</summary>
+    public static double Barra(ConvenioNaMesa c, IReadOnlyList<ConvenioNaMesa> todos)
+    {
+        var maiorBruto = todos.Count == 0 ? 0m : todos.Max(x => x.Bruto);
+        if (maiorBruto > 0m) return (double)(c.Bruto / maiorBruto);
+        var maisGuias = todos.Count == 0 ? 0 : todos.Max(x => x.Guias);
+        return maisGuias > 0 ? (double)c.Guias / maisGuias : 0;
+    }
 }
