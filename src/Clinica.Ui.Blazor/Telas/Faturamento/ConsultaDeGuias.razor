@@ -132,7 +132,9 @@
                                     <span class="corta" title="@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)">@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)@(especialidade is null ? null : $" · {especialidade}")</span>
                                     <span class="secundario corta" title="@ConsultaDeGuiasNaTela.Codigo(c)">@ConsultaDeGuiasNaTela.Codigo(c)</span>
                                 </td>
-                                <td>@* D3: o nº da guia é o que a faturista procura — quebra a linha em vez de virar reticências. *@<span class="numero-guia numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span></td>
+                                <td>@* D3: o nº da guia é o que a faturista procura — quebra a linha em vez de virar reticências. *@<span class="numero-guia numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span>
+                                    @* R8-A4: valor e executante da guia conferida, em linha secundária (sem coluna nova, para caber em 1024). *@
+                                    @if (ConsultaDeGuiasNaTela.ValorEProfissional(c) is { } valor) { <span class="secundario corta" title="@valor">@valor</span> }</td>
                                 <td>
                                     <Selo Tom="@tom">@situacao</Selo>
                                     @if (glosa is { } gl) { <Selo Tom="@gl.Tom">@gl.Texto</Selo> }
