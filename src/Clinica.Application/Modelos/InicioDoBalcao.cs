@@ -51,10 +51,11 @@ public sealed record ContadorDoBalcao(string Titulo, int? Valor, string Detalhe)
 /// pílula tem de morar onde o teste alcança.
 ///
 /// Regras:
-/// - **"Próximos a chegar" é quem ainda não entrou na sala** (marcado, no local ou chamado),
-///   na ordem da hora. Cancelado, falta, em atendimento e concluído ficam de fora — esta
-///   lista é a fila do balcão, não a agenda do dia (que está a um clique, "Ver a agenda do
-///   dia").
+/// - **"Próximos a chegar" é quem ainda não CHEGOU** (marcado, sem check-in), uma linha por
+///   PESSOA, na ordem da hora (R17-D1, dez/2026 — antes entravam também "no local" e "chamado",
+///   e a mesma pessoa aparecia uma vez por horário). Cancelado, falta, no local, em atendimento e
+///   concluído ficam de fora — esta lista é a porta do balcão, não a agenda do dia (que está a
+///   um clique, "Ver a agenda do dia").
 /// - **A pílula mostra UMA coisa, a mais urgente**: no local (está aqui agora) vence a
 ///   confirmação. Duas pílulas na mesma linha se leem como nenhuma.
 /// - **"Não confirmou" só para quem FOI avisado** (a regra do kanban, parcela 87): sem
@@ -108,10 +109,20 @@ public static class InicioDoBalcao
         IReadOnlyDictionary<int, RespostaDeConfirmacao> confirmacoes,
         DateTime agora)
     {
+        // R17-D1 (homologação da Recepção, dez/2026): "a chegar" é PESSOA que ainda não chegou. Quem já está
+        // no local (ou na sala agora) sai com TODOS os horários do dia — com dois horários
+        // "No local" e um "Marcado", a mesma pessoa aparecia três vezes como "3 pessoas". Quem tem dois
+        // horários por chegar aparece uma vez, no primeiro. Quem está no local está no cartão "A atender".
+        var horarios = doDia.ToList();
+        var jaChegaram = horarios
+            .Where(a => a.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento)
+            .Select(a => a.PacienteId)
+            .ToHashSet();
         var lista = new List<ProximoAChegar>();
-        foreach (var a in doDia
-                     .Where(a => a.Etapa is EtapaFila.Aguardando or EtapaFila.Chegou or EtapaFila.Chamado)
-                     .OrderBy(a => a.DataHora).ThenBy(a => a.Id))
+        foreach (var a in horarios
+                     .Where(a => a.Etapa == EtapaFila.Aguardando && !jaChegaram.Contains(a.PacienteId))
+                     .OrderBy(a => a.DataHora).ThenBy(a => a.Id)
+                     .DistinctBy(a => a.PacienteId))
         {
             var (situacao, pilula) = Situacao(a, confirmacoes, agora);
             var paciente = a.Paciente;

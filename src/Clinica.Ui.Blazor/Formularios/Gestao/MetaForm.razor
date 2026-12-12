@@ -123,9 +123,20 @@
                 </Campo>
             </div>
 
+            @if (!Editando && MetasNaTela.AvisoDeMesFechado(_ano, _mes, DateOnly.FromDateTime(DateTime.Today)) is { } fechado)
+            {
+                <Aviso Tom="info" Texto="@fechado" />
+            }
             @if (!Editando && Existente is { } ex)
             {
-                <Aviso Tom="atencao" Texto="@($"Já existe meta para este mês, indicador, dono e recorte (alvo {MetasNaTela.Formatar(ex.Indicador, ex.Valor)}). Salvar substitui o alvo dela — não cria uma segunda.")" />
+                if (SubstituicaoPedida(ex) is { } novo)
+                {
+                    <Aviso Tom="atencao" Texto="@MetasNaTela.PerguntaDeSubstituicao(ex.Indicador, ex.Valor, novo)" />
+                }
+                else
+                {
+                    <Aviso Tom="atencao" Texto="@($"Já existe meta para este mês, indicador, dono e recorte (alvo {MetasNaTela.Formatar(ex.Indicador, ex.Valor)}). Salvar substitui o alvo dela — não cria uma segunda.")" />
+                }
             }
             <Aviso Tom="erro" Texto="@_mensagem" />
         }
@@ -135,7 +146,7 @@
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite definir metas.")">
-            <Icone Nome="check" />@(_ocupado ? "Gravando…" : Editando ? "Salvar alvo" : "Definir meta")
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : Editando ? "Salvar alvo" : Existente is { } exb && SubstituicaoPedida(exb) is not null ? "Substituir meta" : "Definir meta")
         </button>
     </Rodape>
 </Modal>
@@ -175,6 +186,13 @@
     private bool _ocupado;
 
     private bool Editando => MetaId != 0;
+
+    // D49: o primeiro clique numa chave que já tem OUTRO alvo só pergunta; o segundo (com a mesma meta e o
+    // mesmo valor) substitui. Mudar o valor, o mês ou o recorte desfaz o pedido sozinho.
+    private (int MetaId, decimal Valor)? _substituir;
+    private decimal? SubstituicaoPedida(MetaMensal ex)
+        => _substituir is { } p && p.MetaId == ex.Id && MetasNaTela.TentarLerAlvo(_valor, _indicador, out var v, out _) && v == p.Valor
+            ? v : null;
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.DefinirMetas);
 
     private IReadOnlyList<int> Anos
@@ -292,6 +310,11 @@
         if (!MetasNaTela.TentarLerAlvo(_valor, _indicador, out var valor, out var erro))
         {
             _erroValor = erro;
+            return;
+        }
+        if (!Editando && Existente is { } jaExiste && jaExiste.Valor != valor && SubstituicaoPedida(jaExiste) is null)
+        {
+            _substituir = (jaExiste.Id, valor);
             return;
         }
         var segmenta = MetaMensal.AceitaSegmento(_indicador);

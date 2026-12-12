@@ -82,6 +82,18 @@ public static class AcessoAoPortal
         => atendimentoHabilitado && PoliticaAtendimentoTablet.PodeUsarPosto(u);
 
     /// <param name="podePosto">A régua do posto, que mora no serviço do portal (depende da configuração do atendimento).</param>
+    /// <summary>
+    /// G5-D1 (rodada 2, dez/2026): a entrada é uma só (senha + segundo fator), mas quem cai na
+    /// GESTÃO não usou o tablet. A trilha gravava "TabletEntrada · Acesso ao portal de coleta"
+    /// também para o gerente que só abriu a gestão web, e quem audita concluía que ele pegou o
+    /// tablet. O evento segue o PRIMEIRO destino (a gestão vem antes do posto, como no login);
+    /// a saída já era <c>GestaoWebSaiu</c>.
+    /// </summary>
+    public static (string Acao, string Detalhe) EventoDeEntrada(IReadOnlyList<string> destinos)
+        => destinos.Count > 0 && destinos[0] == Gestao
+            ? ("GestaoWebEntrou", "entrou na gestão web")
+            : ("TabletEntrada", "Acesso ao portal de coleta");
+
     public static IReadOnlyList<string> Destinos(UsuarioSistema u, bool podePosto)
     {
         var d = new List<string>(2);

@@ -325,6 +325,11 @@
             return;
         }
         if (arquivo is null || Descartada) return; // desistiu — silêncio é o certo aqui
+        if (ImportacaoDePacientesNaTela.RecusaDoArquivoVazio(arquivo.Nome, arquivo.Conteudo) is { } vazio)
+        {
+            Mostrar(vazio, erro: true);
+            return;
+        }
         if (modo == ModoDaImportacao.Csv && ImportacaoDePacientesNaTela.RecusaDoCsv(arquivo.Conteudo) is { } recusa)
         {
             Mostrar(recusa, erro: true);

@@ -77,6 +77,8 @@ window.gestaoWeb = {
         const arquivo = entrada.files && entrada.files[0];
         if (!arquivo) return responder(null);
         if (arquivo.size > teto) return responder({ erro: 'O arquivo passa do tamanho aceito (' + Math.round(teto / 1048576) + ' MB).' });
+        // G6-D1 (rodada 2): arquivo de 0 bytes não sumia em silêncio — a tela não mostrava nome nem aviso.
+        if (arquivo.size === 0) return responder({ erro: 'O arquivo "' + arquivo.name + '" está vazio (0 bytes). Escolha outro arquivo.' });
         responder({ nome: arquivo.name, conteudo: DotNet.createJSStreamReference(arquivo) });
       });
       entrada.addEventListener('cancel', () => responder(null));

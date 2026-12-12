@@ -11,6 +11,10 @@
 .gh-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
 .gh-acoes .botao{justify-content:center}
 .gh-texto{margin:var(--space-2) 0}
+/* O histórico do horário (homologação R2, R29-A1): quem mexeu e quando, do mais antigo ao mais novo. */
+.gh-rastro summary{cursor:pointer}
+.gh-rastro-lista{margin:0;padding-left:var(--space-6);font-size:var(--text-small-size);color:var(--texto-secundario)}
+.gh-rastro-lista li{margin-bottom:var(--space-1);overflow-wrap:anywhere}
 .gh-serie{margin-top:var(--space-3)}
 
 /* ---------- A lista de espera ---------- */

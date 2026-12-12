@@ -96,17 +96,13 @@ public sealed class LeituraAgendaDoDia(
         try
         {
             var todos = await repo.PacotesDosPacientesAsync(doDia.Select(a => a.PacienteId).Distinct().ToList(), ct);
+            // O pacote que a baixa automática DEBITARIA neste dia — a mesma escolha da janela de
+            // marcar/remarcar (PacotePaciente.ADebitar, R31-D1): comprado depois do dia não aparece.
             pacotes = todos
-                .Where(p => p.PodeConsumir(dia) && p.SessoesContratadas is not null)
                 .GroupBy(p => p.PacienteId)
-                .ToDictionary(
-                    g => g.Key,
-                    g =>
-                    {
-                        // O que vence primeiro é o que a baixa automática debita.
-                        var p = g.OrderBy(x => x.ValidoAte ?? DateOnly.MaxValue).First();
-                        return (p.SessoesUsadas, p.SessoesContratadas!.Value);
-                    });
+                .Select(g => PacotePaciente.ADebitar(g, dia))
+                .Where(p => p is { SessoesContratadas: not null })
+                .ToDictionary(p => p!.PacienteId, p => (p!.SessoesUsadas, p.SessoesContratadas!.Value));
         }
         catch (Exception ex)
         {
@@ -158,7 +154,10 @@ public sealed class LeituraAgendaDoDia(
         return new DadosDaAgendaDoDia(dia, doDia, comPendencia, situacaoTermos, confirmacoes, pacotes, jaFechados)
         {
             Consultas = aRenovar,
-            Vencidos = vencidos
+            Vencidos = vencidos,
+            ComPendenciaJaDevida = pendencias is null
+                ? null
+                : pendencias.Where(p => p.DataPrevista <= dia).Select(p => p.PacienteId).ToHashSet()
         };
     }
 }

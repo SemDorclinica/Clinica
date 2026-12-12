@@ -148,6 +148,12 @@ public sealed record CartaoDaGrade
     public bool PediuCancelar => ConfirmacaoRotulo == RodadaDeConfirmacao.SeloPediuCancelar;
 
     public bool TemTelefone => !string.IsNullOrWhiteSpace(Telefone);
+
+    /// <summary>
+    /// O telefone SEMPRE com a máscara (R19-D5, homologação R2): a ficha antiga guarda só dígitos ("22999990002")
+    /// e a janela do horário mostrava assim. "—" sem telefone.
+    /// </summary>
+    public string TelefoneNaTela => TemTelefone ? Clinica.Domain.Telefone.Formatar(Telefone) : "—";
     public bool TemObservacoes => !string.IsNullOrWhiteSpace(Observacoes);
 
     /// <summary>

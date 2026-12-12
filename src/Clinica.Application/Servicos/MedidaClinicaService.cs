@@ -104,8 +104,9 @@ public sealed class MedidaClinicaService
             throw new InvalidOperationException($"{tipo.Nome} tem um valor só.");
         }
 
-        if (dados.Data > DateOnly.FromDateTime(DateTime.Today))
-            throw new InvalidOperationException("A medida não pode ser de uma data futura.");
+        // R1-A7/R1-A8a (homologação 11/12/2026): 1900 era aceito e 2099 caía no genérico do posto.
+        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(dados.Data, "a data da medida",
+            DateOnly.FromDateTime(DateTime.Today), paciente.DataNascimento);
 
         var medida = new MedidaClinica
         {
