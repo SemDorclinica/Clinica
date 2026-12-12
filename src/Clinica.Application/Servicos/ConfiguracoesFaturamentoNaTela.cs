@@ -408,13 +408,11 @@ public static class ConfiguracoesFaturamentoNaTela
     public static async Task SalvarDadosDaClinicaAsync(this ParametrosService parametros,
         DadosDaClinica dados, CancellationToken ct = default, DadosDaClinica? comoAbriu = null)
     {
-        if ((CriticarCnpj(dados.Cnpj) ?? CriticarEmail(dados.Email)) is { } critica)
-            throw new InvalidOperationException(critica);
         var atual = await parametros.ObterPrestadorAsync(ct);
         var banco = DadosDaClinica.De(atual);
         if (comoAbriu is not null)
             dados = SoOQueEstaAbaMudou(dados, comoAbriu, banco);
-        if (CriticarObrigatorios(dados, banco) is { } recusa)
+        if (CriticarAoSalvar(dados, banco) is { } recusa)
             throw new InvalidOperationException(recusa);
         await parametros.SalvarPrestadorAsync(MesclarDadosDaClinica(atual, dados), ct);
     }
@@ -460,6 +458,21 @@ public static class ConfiguracoesFaturamentoNaTela
     /// telefone, quando muda, tem DDD + número. Só o que MUDOU é conferido: dado antigo fora do
     /// padrão não impede a clínica de salvar outro campo.
     /// </summary>
+    /// <summary>
+    /// Reteste da Rodada 2 (HML, 12/12/2026): a crítica do CNPJ rodava ANTES de tudo e sobre o
+    /// valor inteiro, então um CNPJ antigo fora do padrão (gravado antes do D22) travava o Salvar
+    /// de qualquer outro campo e escondia o aviso da razão social em branco (G1-A3). Agora vale a
+    /// mesma regra de <see cref="CriticarObrigatorios"/>: primeiro o obrigatório, depois CNPJ e
+    /// e-mail só quando MUDARAM. Quem digita um CNPJ novo errado continua recusado.
+    /// </summary>
+    public static string? CriticarAoSalvar(DadosDaClinica novo, DadosDaClinica banco)
+    {
+        static string N(string? v) => v?.Trim() ?? string.Empty;
+        return CriticarObrigatorios(novo, banco)
+            ?? (N(novo.Cnpj) != N(banco.Cnpj) ? CriticarCnpj(novo.Cnpj) : null)
+            ?? (N(novo.Email) != N(banco.Email) ? CriticarEmail(novo.Email) : null);
+    }
+
     public static string? CriticarObrigatorios(DadosDaClinica novo, DadosDaClinica banco)
     {
         if (string.IsNullOrWhiteSpace(novo.RazaoSocial) && !string.IsNullOrWhiteSpace(banco.RazaoSocial))

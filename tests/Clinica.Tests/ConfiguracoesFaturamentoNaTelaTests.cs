@@ -132,6 +132,37 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
     }
 
     [Fact]
+    public async Task CNPJ_antigo_fora_do_padrao_nao_trava_os_outros_campos_nem_esconde_a_razao_social()
+    {
+        // Reteste da Rodada 2 (HML, 12/12/2026): o CNPJ gravado antes do D22 tinha dígito errado,
+        // e TODO Salvar dos dados da clínica respondia "CNPJ não confere" — inclusive com a razão
+        // social em branco, cujo aviso (G1-A3) nunca aparecia.
+        var antes = Parametros(out var db1);
+        var prestador = await antes.ObterPrestadorAsync();
+        prestador.RazaoSocial = "Clínica fictícia";
+        prestador.Cnpj = "11222333000182";
+        await antes.SalvarPrestadorAsync(prestador);
+        db1.Dispose();
+
+        var tela = Parametros(out var db2);
+        var vazia = () => tela.SalvarDadosDaClinicaAsync(new DadosDaClinica(
+            "  ", null, "11222333000182", null, null, null, null, null, null, null, null));
+        await vazia.Should().ThrowAsync<InvalidOperationException>().WithMessage("*razão social*");
+
+        await tela.SalvarDadosDaClinicaAsync(new DadosDaClinica(
+            "Clínica fictícia", "Nome novo", "11222333000182", null, null, null, null, null, null, null, null));
+        var trocouErrado = () => tela.SalvarDadosDaClinicaAsync(new DadosDaClinica(
+            "Clínica fictícia", "Nome novo", "12.345.678/0001-90", null, null, null, null, null, null, null, null));
+        await trocouErrado.Should().ThrowAsync<InvalidOperationException>().WithMessage("*CNPJ não confere*");
+        db2.Dispose();
+
+        var final = await Parametros(out var db3).ObterPrestadorAsync();
+        db3.Dispose();
+        final.NomeFantasia.Should().Be("Nome novo", "o CNPJ antigo não impede salvar outro campo");
+        final.Cnpj.Should().Be("11222333000182", "o CNPJ novo errado foi recusado");
+    }
+
+    [Fact]
     public void MesclarTuss_troca_so_as_chaves_informadas()
     {
         var atual = new DadosPrestador { CodigosTuss = new() { [TipoCodigo.Consulta] = "111", [TipoCodigo.Bsv] = "222" } };

@@ -61,6 +61,10 @@
 .dc-tabela .botoes-linha{flex-wrap:nowrap}
 .dc-tabela .botoes-linha .botao{white-space:nowrap}
 .dc-tabela .selo{margin-right:var(--space-2)}
+/* Reteste da Rodada 2 (HML, 12/12/2026): um nome sem espaço (paciente fictício de 100 letras, ou um
+   e-mail/nome importado) não quebrava e esticava a coluna "Para" até a tabela passar 300px da borda em 1024.
+   Em qualquer largura, o nome quebra onde precisar. */
+.dc-para{overflow-wrap:anywhere}
 /* Rodada 2 (G1-D11): em 1024 (e até 1180) a tabela "O que já saiu" passava da borda direita: o detalhe e a
    situação não quebravam (360px cada, numa linha) e os botões da linha também não. Na tela estreita o texto
    quebra e os botões descem, como no resto das listas. */

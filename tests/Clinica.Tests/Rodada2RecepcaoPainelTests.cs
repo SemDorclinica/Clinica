@@ -31,6 +31,10 @@ public sealed class Rodada2RecepcaoPainelTests
         var bloco = css[css.IndexOf("@media (max-width:1180px)", StringComparison.Ordinal)..];
         Assert.Contains(".dc-detalhe,.dc-situacao{max-width:none;white-space:normal", bloco);
         Assert.Contains(".dc-tabela .botoes-linha{flex-wrap:wrap}", bloco);
+        // Reteste na HML: um nome sem espaço esticava a coluna "Para" (308px além da borda em 1024).
+        Assert.Contains(".dc-para{overflow-wrap:anywhere}", css);
+        var tela = Ler("src", "Clinica.Ui.Blazor", "Telas", "Recepcao", "DocumentosDaRecepcao.razor");
+        Assert.Equal(2, Contar(tela, "<td class=\"dc-para\">"));
     }
 
     [Fact]
