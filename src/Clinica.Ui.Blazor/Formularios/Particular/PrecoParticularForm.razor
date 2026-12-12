@@ -102,7 +102,8 @@
 @code {
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
-    [Parameter] public EventCallback AoConcluir { get; set; }
+    /// <summary>Gravou: leva o Id do preço gravado (a tela o mostra mesmo que o filtro o esconderia).</summary>
+    [Parameter] public EventCallback<int> AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private IReadOnlyList<OpcaoDeCatalogo> _modalidades = [];
@@ -194,7 +195,7 @@
             _ocupado = true;
             SessaoUsuario.Atual.ExigirAlgum(PrecosParticularNaTela.QuemEdita, "cadastrar preço do particular");
             using var escopo = Escopos.CreateScope();
-            await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().SalvarAsync(new PrecoParticular
+            var gravado = await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().SalvarAsync(new PrecoParticular
             {
                 Id = PrecoId,
                 ModalidadeCodigo = _modalidade!,
@@ -206,7 +207,7 @@
                 Ativo = _ativo,
                 Observacoes = _observacoes
             }, SessaoUsuario.Atual.Operador);
-            await AoConcluir.InvokeAsync();
+            await AoConcluir.InvokeAsync(gravado.Id);
         }
         catch (Exception ex)
         {

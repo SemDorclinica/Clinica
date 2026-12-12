@@ -58,6 +58,16 @@
             <div class="cartao-titulo">
                 <div><h2>Cobranças</h2><p>@(_lido && !_naoVerificado ? PagamentosNaTela.Resumo(_itens) : "Consultando pagamentos…")</p></div>
             </div>
+            @if (_lido && !_naoVerificado && _naFichaDaTitular.Count > 0)
+            {
+                @* D27: o parceiro do casal não tem a cobrança na ficha dele — a linha diz onde ela está. *@
+                <div class="cartao-corpo">
+                    @foreach (var frase in _naFichaDaTitular)
+                    {
+                        <Aviso Tom="info" Texto="@frase" />
+                    }
+                </div>
+            }
             @if (_naoVerificado)
             {
                 <FalhaDeLeitura Titulo="Pagamentos não verificados" Detalhe="@_erro" AoTentarDeNovo="() => CarregarAsync()" />
@@ -90,8 +100,8 @@
                                 <tr @key="l.Id" class="@(l.Status == StatusLancamento.Cancelado ? "apagada" : null)">
                                     @if (_deCasal.TryGetValue(l.Id, out var nomesDoCasal))
                                     {
-                                        <td><span class="principal">@CasalNaTela.CobrancaDoCasal(nomesDoCasal)</span>
-                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(l.Data)</span></td>
+                                        <td><span class="principal">@CasalNaTela.CobrancaDoCasal(nomesDoCasal.Nomes)</span>
+                                            <span class="secundario">@CasalNaTela.CobrancaDoCasalDetalhe(nomesDoCasal.Sessao)</span></td>
                                     }
                                     else
                                     {
@@ -153,7 +163,9 @@
     private string? _erro;
     private int _geracao;
     private LancamentoFinanceiro? _recebendo;
-    private IReadOnlyDictionary<int, string> _deCasal = new Dictionary<int, string>();
+    private IReadOnlyDictionary<int, (string Nomes, DateTime Sessao)> _deCasal = new Dictionary<int, (string Nomes, DateTime Sessao)>();
+    /// <summary>D27: as consultas de casal em que este paciente é o parceiro (a cobrança está na ficha da titular).</summary>
+    private IReadOnlyList<string> _naFichaDaTitular = [];
 
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private static bool PodeReceber => Pode(Permissao.VenderPacote);
@@ -168,6 +180,7 @@
         _paciente = p;
         // Limpa ANTES do await: a lista do paciente anterior nunca fica sob o nome do novo.
         _itens = [];
+        _naFichaDaTitular = [];
         _lido = false;
         _naoVerificado = false;
         ++_geracao;
@@ -191,11 +204,13 @@
             using var escopo = Escopo();
             var itens = await escopo.ServiceProvider.GetRequiredService<PagamentosRecepcaoService>().DoPacienteAsync(paciente.Id);
             // O CASAL (dez/2026, fatia 2): as entradas de casal ganham o "Recibo de cada um".
-            var deCasal = await escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>()
-                .EntradasDeCasalAsync(itens.Where(PagamentosNaTela.Recebido));
+            var documentos = escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>();
+            var deCasal = await documentos.EntradasDeCasalComHorarioAsync(itens.Where(PagamentosNaTela.Recebido));
+            var naFichaDaTitular = await documentos.CasaisCobradosNaFichaDaTitularAsync(paciente.Id);
             if (geracao != _geracao || Descartada) return;
             _itens = itens.ToList();
             _deCasal = deCasal;
+            _naFichaDaTitular = naFichaDaTitular;
             _lido = true;
         }
         catch (Exception ex)
@@ -205,6 +220,7 @@
             _naoVerificado = true;
             _erro = ex.Message;
             _itens = [];
+            _naFichaDaTitular = [];
         }
         finally
         {

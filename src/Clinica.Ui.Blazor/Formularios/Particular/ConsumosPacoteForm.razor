@@ -12,7 +12,9 @@
 
   Não fecha ao devolver (quem corrige uma sessão costuma conferir as outras); quem pergunta se o
   saldo mudou é a tela de Pacotes, pelo AoFechar(mudou). Devolver é do Financeiro
-  (EditarFinanceiro): desfaz o que outra pessoa registrou.
+  (EditarFinanceiro): desfaz o que outra pessoa registrou. Exceção (R1-A14, homologação 11/12): quem
+  debitou à mão pelo "Usar sessão" devolve o PRÓPRIO débito no mesmo dia, com motivo
+  (PacotesNaTela.PodeDevolver; o serviço confere de novo em DevolverProprioDebitoAsync).
 *@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
@@ -47,8 +49,8 @@
                                     <td class="direita">
                                         @if (!c.Cancelado)
                                         {
-                                            <button type="button" class="botao mini" disabled="@(!PodeDevolver)" @onclick="() => DevolverAsync(c)"
-                                                    title="@(PodeDevolver ? "Devolver esta sessão ao saldo (com motivo)" : "Devolver sessão é do Financeiro: desfaz o que outra pessoa registrou.")">
+                                            <button type="button" class="botao mini" disabled="@(!PacotesNaTela.PodeDevolver(c, SessaoUsuario.Atual))" @onclick="() => DevolverAsync(c)"
+                                                    title="@PacotesNaTela.DicaDeDevolver(c, SessaoUsuario.Atual)">
                                                 <Icone Nome="historico" />Devolver ao saldo</button>
                                         }
                                     </td>
@@ -75,8 +77,6 @@
     private SessoesDoPacote? _dados;
     private bool _carregando = true, _mudou, _mensagemEhErro;
     private string? _falha, _mensagem;
-
-    private static bool PodeDevolver => SessaoUsuario.Atual.Pode(PacotesNaTela.QuemCancela);
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 
@@ -106,12 +106,14 @@
     private async Task DevolverAsync(LinhaDeConsumoPacote linha)
     {
         _mensagem = null;
-        if (!SessaoUsuario.Atual.Pode(PacotesNaTela.QuemCancela))
+        var sessao = SessaoUsuario.Atual;
+        if (!PacotesNaTela.PodeDevolver(linha, sessao))
         {
-            _mensagem = "Seu acesso não permite devolver sessão ao pacote. Fale com a direção da clínica.";
+            _mensagem = "Seu acesso não permite devolver esta sessão ao pacote. Fale com o Financeiro.";
             _mensagemEhErro = true;
             return;
         }
+        var doFinanceiro = sessao.Pode(PacotesNaTela.QuemCancela);
 
         var motivo = await Dialogos.PerguntarTextoAsync("Devolver a sessão", PacotesNaTela.PerguntaDeDevolver(linha));
         if (motivo is null) return;
@@ -119,8 +121,19 @@
         try
         {
             using (var escopo = Escopos.CreateScope())
-                await escopo.ServiceProvider.GetRequiredService<PacoteService>()
-                    .CancelarConsumoAsync(linha.ConsumoId, motivo, SessaoUsuario.Atual.Operador);
+            {
+                var servico = escopo.ServiceProvider.GetRequiredService<PacoteService>();
+                if (doFinanceiro)
+                {
+                    sessao.Exigir(PacotesNaTela.QuemCancela, "devolver sessão ao pacote");
+                    await servico.CancelarConsumoAsync(linha.ConsumoId, motivo, sessao.Operador);
+                }
+                else
+                {
+                    sessao.ExigirAlgum(PacotesNaTela.QuemVende, "devolver o próprio débito do pacote");
+                    await servico.DevolverProprioDebitoAsync(linha.ConsumoId, motivo, sessao.Operador, DateOnly.FromDateTime(DateTime.Today));
+                }
+            }
             _mudou = true;
             await CarregarAsync();
             // Escrita DEPOIS de recarregar: a confirmação não pode ser apagada pela carga.
