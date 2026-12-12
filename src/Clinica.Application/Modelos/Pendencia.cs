@@ -90,6 +90,21 @@ public sealed record PendenciaCodigo(
 
     /// <summary>True quando há uma observação registrada (para destacar a linha na tela).</summary>
     public bool TemObservacao => !string.IsNullOrWhiteSpace(ObservacaoPendencia);
+
+    /// <summary>O número do atendimento (ex.: 2026-000009) — distingue guias iguais do mesmo paciente e dia.</summary>
+    public string? NumeroAtendimento { get; init; }
+
+    /// <summary>D44: quando a baixa desta guia foi ESTORNADA (ela voltou a pendente). Null = nunca estornada.</summary>
+    public DateOnly? BaixaEstornadaEm { get; init; }
+
+    /// <summary>O número da guia da operadora que a baixa estornada tinha.</summary>
+    public string? GuiaAnteriorEstornada { get; init; }
+
+    /// <summary>"Baixa estornada em 11/12/2026 · atendimento nº 2026-000009 · guia anterior 777000111" (null sem estorno).</summary>
+    public string? DetalheDoEstorno => BaixaEstornadaEm is not { } em ? null
+        : $"Baixa estornada em {em:dd/MM/yyyy}"
+          + (string.IsNullOrWhiteSpace(NumeroAtendimento) ? "" : $" · atendimento nº {NumeroAtendimento}")
+          + (string.IsNullOrWhiteSpace(GuiaAnteriorEstornada) ? "" : $" · guia anterior {GuiaAnteriorEstornada}");
 }
 
 /// <summary>Uma consulta a renovar (cobre laudos, receitas e dúvidas — 22 dias Unimed / 30 dias Amil).</summary>
@@ -136,6 +151,12 @@ public sealed record PendenciaRecursoGlosa(
 
     /// <inheritdoc cref="PendenciaCodigo.ConvenioNome"/>
     public string ConvenioNome => CatalogoConvenios.Nome(ConvenioCodigo, Convenio);
+
+    /// <summary>
+    /// A glosa foi gravada com data de antes de 2000 (<see cref="Domain.Entities.CodigoFaturamento.DataGlosaInvalida"/>):
+    /// a tela diz "data inválida — corrija" em vez de contar dias.
+    /// </summary>
+    public bool DataInvalida { get; init; }
 }
 
 /// <summary>Carteirinha vencida ou a vencer (carteirinha vencida = guia recusada na origem).</summary>

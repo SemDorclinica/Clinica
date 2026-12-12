@@ -67,14 +67,17 @@ public static class ExportacaoLoteTiss
     /// <summary>
     /// O nome do XML de um lote. Lote único sai com o nome de sempre; com várias operadoras,
     /// cada um leva o nome dela — dois arquivos com o mesmo nome se sobrescreveriam.
+    /// D38 (homologação 11/12/2026): o nome é o NÚMERO do lote, como a 2ª via. Antes levava o mês
+    /// do campo "Até" (TISS-Lote-000004-2030-12.xml para guias de 12/2026), e o mesmo lote parecia
+    /// dois na pasta.
     /// </summary>
-    public static string NomeDoArquivo(int numeroLote, DateOnly fim, string? nomeOperadora)
+    public static string NomeDoArquivo(int numeroLote, string? nomeOperadora)
         => nomeOperadora is null
-            ? $"TISS-Lote-{numeroLote:000000}-{fim:yyyy-MM}.xml"
-            : $"TISS-Lote-{numeroLote:000000}-{NomeSeguroDeArquivo(nomeOperadora)}-{fim:yyyy-MM}.xml";
+            ? $"TISS-Lote-{numeroLote:000000}.xml"
+            : $"TISS-Lote-{numeroLote:000000}-{NomeSeguroDeArquivo(nomeOperadora)}.xml";
 
-    /// <summary>O nome da 2ª via de um lote já criado.</summary>
-    public static string NomeDaSegundaVia(int numeroLote) => $"TISS-Lote-{numeroLote:000000}.xml";
+    /// <summary>O nome da 2ª via de um lote já criado: o mesmo do lote gerado sozinho (D38).</summary>
+    public static string NomeDaSegundaVia(int numeroLote) => NomeDoArquivo(numeroLote, null);
 
     /// <summary>O XML como ele vai para o disco: UTF-8 sem BOM, como o WPF gravava.</summary>
     public static byte[] Bytes(string xml) => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(xml);

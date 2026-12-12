@@ -54,7 +54,7 @@
             <Kpi Rotulo="Taxa de glosa" Valor="@($"{CsvRelatorioFaturamento.Taxa(r.TaxaGlosa)}%")" Icone="alerta" Tom="aviso"
                  Nota="@($"{r.Glosadas} glosada(s) entre as baixadas")" />
             <Kpi Rotulo="Tempo médio de baixa" Valor="@(r.TempoMedioBaixaDias is { } t ? $"{CsvRelatorioFaturamento.Taxa(t)} dias" : "—")"
-                 Icone="calendario" Tom="neutro" Nota="Do atendimento à baixa" />
+                 Icone="calendario" Tom="neutro" Nota="@(r.NotaForaDaMedia ?? "Do atendimento à baixa")" />
         </section>
 
         <div class="fat-rel-colunas">

@@ -104,7 +104,10 @@ public static class ResumoFaturamentoNaTela
             // Um ponto só não é curva — é linha de base, e desenhá-la prometeria uma evolução.
             TemSerie: serie.Count(p => p.Valor is not null) >= 2,
             Meses: mesesLinhas,
-            MensagemVazio: r.TotalCodigos == 0 ? "Nenhuma guia com atendimento neste período." : null);
+            MensagemVazio: r.TotalCodigos == 0 ? "Nenhuma guia com atendimento neste período." : null)
+        {
+            NotaTempoMedio = r.NotaForaDaMedia ?? "Tempo médio até a guia ser baixada"
+        };
     }
 }
 
@@ -120,7 +123,11 @@ public sealed record PainelDoResumo(
     IReadOnlyList<PontoDoResumo> Serie,
     bool TemSerie,
     IReadOnlyList<MesDoResumo> Meses,
-    string? MensagemVazio);
+    string? MensagemVazio)
+{
+    /// <summary>A nota do cartão "Atendimento → baixa": diz quantas baixas com data impossível ficaram fora da média.</summary>
+    public string NotaTempoMedio { get; init; } = "Tempo médio até a guia ser baixada";
+}
 
 public sealed record LinhaConvenioDoResumo(string Convenio, int Total, int Baixados, int Pendentes,
     string TaxaBaixa, string TaxaGlosa, string TempoMedio);

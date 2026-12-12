@@ -19,6 +19,22 @@
 /* As ações da linha não quebram: botão de duas linhas desalinha a fileira inteira. */
 .fat-tiss-lotes .botoes-linha{flex-wrap:nowrap}
 .fat-tiss-lotes .botoes-linha .botao{white-space:nowrap}
+/* Dez/2026 (homologação D40) — em 1024 a coluna Ações começava fora da tabela (largura fixa de
+   200 px somada às outras sem quebra): as larguras saíram do th, a Operadora quebra a linha e,
+   até 1280, os botões ficam só no ícone (o nome está na dica e no aria-label). */
+.fat-tiss-lotes th.col-lote{width:72px}
+.fat-tiss-lotes th.col-data{width:96px}
+.fat-tiss-lotes th.col-guias{width:56px}
+.fat-tiss-lotes th.col-situacao{width:104px}
+.fat-tiss-lotes th.col-envio{width:136px}
+.fat-tiss-lotes th.col-glosadas{width:80px}
+.fat-tiss-lotes th.col-acoes{width:200px}
+@media (max-width:1280px){
+  .fat-tiss-lotes .rotulo-largo{display:none}
+  .fat-tiss-lotes th.col-acoes{width:auto}
+  .fat-tiss-lotes th.col-envio{width:auto}
+  .fat-tiss-lotes td .selo{white-space:normal}
+}
 
 /* ---------- Envio pelo web service (nov/2026) ---------- */
 /* As abas da tela ficam soltas entre o cabeçalho e os cartões. */

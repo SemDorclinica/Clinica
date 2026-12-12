@@ -2,7 +2,9 @@
   NÃO CONFORMIDADE por decisão da pessoa (out/2026, migrado da NaoConformidadeWindow do WPF):
   sem esperar o prazo da rodada vencer. A justificativa é OBRIGATÓRIA — é a única permissão do
   faturamento que tira uma guia do painel sem ela ter sido faturada, e o motivo fica no
-  relatório e na aba NC. A confirmação ("marcar a guia de X?") é feita pela tela ANTES de abrir.
+  relatório e na aba NC. D29 (homologação 11/12/2026): a tela abre este formulário DIRETO (a
+  pergunta anterior era uma segunda confirmação do mesmo ato, que já tem Cancelar aqui), e a
+  justificativa pede umas palavras (RodadaPendenciasService.CriticarJustificativa).
 *@
 @inject IServiceScopeFactory Escopos
 
@@ -12,7 +14,7 @@
         <p class="texto-secundario pequeno">@RotulosEnum.De(Pendencia.Tipo) · @RotulosEnum.De(Pendencia.Ordem) · @Pendencia.ConvenioNome · prevista para @Formato.Data(Pendencia.DataPrevista)</p>
         <Campo Rotulo="Justificativa" Obrigatorio="true" Erro="@_erroCampo">
             <textarea class="campo fat-texto" rows="4" @bind="_justificativa" @bind:event="oninput" maxlength="500"
-                      placeholder="Ex.: o paciente não retornou e o convênio não libera a guia sem ele"></textarea>
+                      placeholder="Ex.: o paciente não retornou e o convênio não libera a guia sem ele" data-justificativa-nc></textarea>
         </Campo>
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
@@ -41,18 +43,15 @@
     {
         if (_ocupado) return;
         _erroCampo = _mensagem = null;
-        if (string.IsNullOrWhiteSpace(_justificativa))
-        {
-            _erroCampo = "Informe uma justificativa para registrar a não conformidade.";
-            return;
-        }
+        _erroCampo = RodadaPendenciasService.CriticarJustificativa(_justificativa);
+        if (_erroCampo is not null) return;
         try
         {
             _ocupado = true;
             SessaoUsuario.Atual.Exigir(Permissao.MarcarNaoConformidade, "marcar a guia como não conformidade");
             using var escopo = Escopos.CreateScope();
             await escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>()
-                .MarcarNaoConformidadeAsync(Pendencia.CodigoId, _justificativa.Trim(), SessaoUsuario.Atual.Operador);
+                .MarcarNaoConformidadeAsync(Pendencia.CodigoId, _justificativa!.Trim(), SessaoUsuario.Atual.Operador);
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex)

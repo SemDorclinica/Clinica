@@ -409,6 +409,8 @@ public sealed class ElegibilidadeService
         var dias = maisUrgente.DiasParaFimRecurso(referencia);
         var prazo = dias switch
         {
+            // Glosa gravada com data de antes de 2000 (antes da trava do B10): sem contagem absurda.
+            null when maisUrgente.DataGlosaInvalida => "data da glosa inválida — corrija em Faturados",
             null => "sem prazo de recurso registrado",
             < 0 => $"prazo de recurso VENCIDO há {-dias.Value} dia(s)",
             0 => "o prazo de recurso vence HOJE",
