@@ -825,8 +825,26 @@
     /// <summary>Emite o documento, gera o PDF e abre para impressão — a ordem da janela WPF.</summary>
     private async Task EmitirAsync(bool assinar)
     {
-        if (_r is not { } r || _emitindo || _carregando) return;
-        if (_jaEmitido is not null) { Erro(EmissaoDeDocumentoNaTela.JaEmitido(_jaEmitido)); return; }
+        // Clique duplo (homologação 12/12/2026): a trava sobe ANTES do primeiro await. O Blazor entrega
+        // os cliques em fila, e cada um corre até o primeiro await — com a trava depois da pergunta do
+        // comparecimento, o 2º clique passava por aqui, emitia junto e caía no "Já existe um documento
+        // com este número". O clique que chega com a folha ocupada ou já emitida não faz nada, calado:
+        // o botão já está apagado mostrando "Emitindo…", e o desfecho do 1º é o que a folha diz.
+        if (_r is not { } r || _emitindo || _carregando || _jaEmitido is not null) return;
+        _emitindo = true;
+        try
+        {
+            await EmitirComATravaAsync(r, assinar);
+        }
+        finally
+        {
+            _emitindo = false;
+        }
+    }
+
+    /// <summary>O corpo da emissão, sempre com <c>_emitindo</c> ligado por quem chama.</summary>
+    private async Task EmitirComATravaAsync(RascunhoDeDocumento r, bool assinar)
+    {
         Limpar();
 
         // A permissão é conferida pelo tipo que está NA FOLHA agora, não pelo que a porta de fora
@@ -873,7 +891,6 @@
                 return;
         }
 
-        _emitindo = true;
         try
         {
             if (r.RecusaDoTexto() is { } recusa) { Erro(recusa); return; }
@@ -951,10 +968,6 @@
         {
             Clinica.Application.Diagnostico.Registrar("Documento clínico — documento clínico não pôde ser emitido", ex);
             Erro(ex.Message);
-        }
-        finally
-        {
-            _emitindo = false;
         }
     }
 

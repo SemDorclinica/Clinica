@@ -126,14 +126,14 @@
                                         }
                                         else if (PagamentosNaTela.Recebido(l))
                                         {
-                                            <button type="button" class="botao mini" disabled="@(!PodeReceber)"
+                                            <button type="button" class="botao mini" disabled="@(!PodeReceber || _reciboDe is not null)"
                                                     title="@(PodeReceber ? "Emitir o recibo deste pagamento" : SemAcesso)"
-                                                    @onclick="() => ReciboAsync(l)"><Icone Nome="recibo" />Recibo</button>
+                                                    @onclick="() => ReciboAsync(l)"><Icone Nome="recibo" />@(_reciboDe == (l.Id, false) ? "Emitindo…" : "Recibo")</button>
                                             @if (_deCasal.ContainsKey(l.Id))
                                             {
-                                                <button type="button" class="botao mini" disabled="@(!PodeReceber)"
+                                                <button type="button" class="botao mini" disabled="@(!PodeReceber || _reciboDe is not null)"
                                                         title="@(PodeReceber ? CasalNaTela.DicaReciboDeCadaUm : SemAcesso)"
-                                                        @onclick="() => RecibosDeCadaUmAsync(l)"><Icone Nome="recibo" />@CasalNaTela.RotuloReciboDeCadaUm</button>
+                                                        @onclick="() => RecibosDeCadaUmAsync(l)"><Icone Nome="recibo" />@(_reciboDe == (l.Id, true) ? "Emitindo…" : CasalNaTela.RotuloReciboDeCadaUm)</button>
                                             }
                                         }
                                     </div></td>
@@ -158,6 +158,8 @@
     private Paciente? _paciente;
     private List<LancamentoFinanceiro> _itens = [];
     private bool Carregando;
+    /// <summary>O recibo saindo agora (o lançamento e se é o "de cada um"): apaga os botões de recibo até terminar.</summary>
+    private (int Id, bool DeCadaUm)? _reciboDe;
     private bool _lido;
     private bool _naoVerificado;
     private string? _erro;
@@ -244,8 +246,10 @@
     /// <summary>O recibo APONTA para o lançamento e não o substitui: o caixa continua sendo a verdade.</summary>
     private async Task ReciboAsync(LancamentoFinanceiro l)
     {
-        if (!PagamentosNaTela.Recebido(l)) return;
+        // Clique duplo (12/12/2026): a trava sobe antes do primeiro await; o 2º clique não faz nada.
+        if (_reciboDe is not null || !PagamentosNaTela.Recebido(l)) return;
         if (!Exigir(Permissao.VenderPacote, "emitir recibo do paciente")) return;
+        _reciboDe = (l.Id, false);
         try
         {
             using var escopo = Escopo();
@@ -263,13 +267,18 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — Recepção: recibo não pôde ser emitido", ex);
             Notificacoes.Erro($"Não foi possível emitir o recibo: {ex.Message}");
         }
+        finally
+        {
+            _reciboDe = null;
+        }
     }
 
     /// <summary>"Recibo de cada um" (casal, §3.9): dois recibos ligados à mesma entrada, cada um com a parte de uma pessoa.</summary>
     private async Task RecibosDeCadaUmAsync(LancamentoFinanceiro l)
     {
-        if (!PagamentosNaTela.Recebido(l)) return;
+        if (_reciboDe is not null || !PagamentosNaTela.Recebido(l)) return;
         if (!Exigir(Permissao.VenderPacote, "emitir recibo do paciente")) return;
+        _reciboDe = (l.Id, true);
         try
         {
             using var escopo = Escopo();
@@ -288,6 +297,10 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — Recepção: recibos de cada um não puderam ser emitidos", ex);
             Notificacoes.Erro($"Não foi possível emitir os recibos: {ex.Message}");
+        }
+        finally
+        {
+            _reciboDe = null;
         }
     }
 }

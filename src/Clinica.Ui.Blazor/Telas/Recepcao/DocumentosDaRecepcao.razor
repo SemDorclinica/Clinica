@@ -184,7 +184,7 @@
                         }
                         <div class="dc-acoes">
                             <button type="button" class="botao primario" disabled="@(!e.PodeGerar || _ocupado)" @onclick="EmitirAsync"
-                                    title="@(e.PodeGerar ? pr.OQueAcontece : e.Pendencia)">@e.AcaoRotulo</button>
+                                    title="@(e.PodeGerar ? pr.OQueAcontece : e.Pendencia)">@(_emitindoDoCatalogo ? "Emitindo…" : e.AcaoRotulo)</button>
                         </div>
                     </div>
                 }
@@ -622,6 +622,7 @@
         }
 
         _ocupado = true;
+        _emitindoDoCatalogo = true;
         try
         {
             switch (c.Folha.Exigencia)
@@ -658,8 +659,12 @@
         finally
         {
             _ocupado = false;
+            _emitindoDoCatalogo = false;
         }
     }
+
+    /// <summary>O botão do cartão diz "Emitindo…" só enquanto é ELE que trabalha (o <c>_ocupado</c> também cobre os atos da lista).</summary>
+    private bool _emitindoDoCatalogo;
 
     private bool PonteDisponivel()
     {

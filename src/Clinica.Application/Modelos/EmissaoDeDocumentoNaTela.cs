@@ -228,14 +228,6 @@ public static class EmissaoDeDocumentoNaTela
     public static string FalhaDeImpressao(string erro, string numero)
         => $"{erro} O documento {numero} foi emitido e está na ficha do paciente.";
 
-    /// <summary>
-    /// O papel já saiu: o formulário não oferece emitir de novo (out/2026). Na janela WPF o botão
-    /// continuava aceso depois de uma falha de impressão — o segundo clique gastaria outro número
-    /// do mesmo ato, que é a família do incidente dos três encaixes (parcela 65).
-    /// </summary>
-    public static string JaEmitido(string numero)
-        => $"O documento {numero} já foi emitido e está na ficha do paciente. Feche esta janela — a 2ª via sai pela lista.";
-
     /// <summary>O nome do arquivo do documento emitido, sem os caracteres que o Windows recusa.</summary>
     public static string NomeDoArquivo(TipoDocumentoClinico tipo, string numero)
         => tipo == TipoDocumentoClinico.ReceituarioControleEspecial

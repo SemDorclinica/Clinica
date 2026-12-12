@@ -195,6 +195,34 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
     }
 
     [Fact]
+    public async Task Clique_duplo_na_coleta_grava_uma_vez_e_o_segundo_sai_calado()
+    {
+        // Homologação 12/12/2026: o 2º clique chega enquanto o 1º ainda grava (e depois que ele gravou).
+        var (pacienteId, modeloId) = SemearTermo();
+        new SessaoUsuario().Entrar(new UsuarioSistema
+        {
+            Login = "hml.recepcao", Nome = "Recepção Fictícia", Perfil = PerfilAcesso.Recepcao, Ativo = true
+        });
+        using var coleta = new ColetaDoTermoEmAndamento(
+            _provedor.GetRequiredService<IServiceScopeFactory>(), pacienteId, modeloId, "Joana Teste da Silva");
+        await coleta.CarregarAsync();
+
+        var primeiro = coleta.RecusarAsync("Paciente preferiu ler em casa.");
+        var segundo = coleta.RecusarAsync("Paciente preferiu ler em casa.");
+        (await segundo).Should().BeFalse();
+        (await primeiro).Should().BeTrue(coleta.Mensagem);
+        coleta.Mensagem.Should().BeNullOrEmpty("o clique de sobra não fala nada");
+
+        // Já concluída: nem recusar de novo nem confirmar por cima gravam alguma coisa.
+        (await coleta.RecusarAsync("outro motivo")).Should().BeFalse();
+        (await coleta.ConfirmarAsync([1, 2, 3], 10, 10, (_, _) => Task.CompletedTask)).Should().BeFalse();
+        coleta.MensagemEhErro.Should().BeFalse();
+        Termo(pacienteId).PacienteRecusou.Should().BeTrue();
+        using var db = Db();
+        db.DocumentosClinicos.Count(d => d.PacienteId == pacienteId).Should().Be(1);
+    }
+
+    [Fact]
     public async Task R1_A8_Cancelar_durante_a_emissao_espera_o_termo_e_o_cancela()
     {
         // O CI pegou isto como teste instável (#89): no bUnit, o Cancelar às vezes chegava

@@ -146,7 +146,7 @@
                                         }
                                         @if (l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado && !DocumentoFinanceiroService.ReceitaDeConvenio(l))
                                         {
-                                            <button type="button" class="botao mini icone" title="Emitir recibo" aria-label="Emitir recibo" disabled="@(!PodeEditar)" @onclick="() => EmitirReciboAsync(l)"><Icone Nome="recibo" /></button>
+                                            <button type="button" class="botao mini icone" title="@(_reciboDe == l.Id ? "Emitindo…" : "Emitir recibo")" aria-label="@(_reciboDe == l.Id ? "Emitindo…" : "Emitir recibo")" disabled="@(!PodeEditar || _reciboDe is not null)" @onclick="() => EmitirReciboAsync(l)"><Icone Nome="recibo" /></button>
                                         }
                                         @if (l.Status != StatusLancamento.Cancelado)
                                         {
@@ -389,7 +389,10 @@
     /// <summary>O recibo APONTA para o lançamento e não o substitui: o caixa continua sendo a verdade.</summary>
     private async Task EmitirReciboAsync(LancamentoFinanceiro l)
     {
+        // Clique duplo (12/12/2026): a trava sobe antes do primeiro await; o 2º clique não faz nada.
+        if (_reciboDe is not null) return;
         if (!Exigir(Permissao.EditarFinanceiro, "emitir recibo")) return;
+        _reciboDe = l.Id;
         try
         {
             using var escopo = Escopo();
@@ -428,7 +431,14 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — recibo não pôde ser emitido", ex);
             Notificacoes.Erro($"Não foi possível emitir o recibo: {FalhaNaTela.Frase(ex)}");
         }
+        finally
+        {
+            _reciboDe = null;
+        }
     }
+
+    /// <summary>O lançamento cujo recibo está saindo agora: apaga os botões de recibo até terminar.</summary>
+    private int? _reciboDe;
 
     /// <summary>O extrato do mês em CSV — o elo com o faturamento vai junto, coluna "Origem".</summary>
     private async Task ExportarAsync()
