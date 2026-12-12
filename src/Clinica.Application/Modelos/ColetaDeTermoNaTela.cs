@@ -551,6 +551,9 @@ public sealed class ColetaDoTermoEmAndamento : IDisposable
     public async Task<bool> ConfirmarAsync(byte[] tracoPng, int largura, int altura,
         Func<string, string, Task> avisar)
     {
+        // Clique duplo (12/12/2026): a gravação já em curso, ou já feita, não grava de novo — e calada,
+        // porque o desfecho que vale é o do primeiro clique.
+        if (Carregando || Concluido) return false;
         if (!SessaoUsuario.Atual.Pode(Permissao.ColherAssinaturaPaciente))
         {
             MensagemEhErro = true;
@@ -640,6 +643,7 @@ public sealed class ColetaDoTermoEmAndamento : IDisposable
     /// <summary>Registra que o paciente RECUSOU, com o motivo obrigatório (pedido pelo formulário).</summary>
     public async Task<bool> RecusarAsync(string motivo)
     {
+        if (Carregando || Concluido) return false;
         if (RecusaDeRecusar() is { } recusa) { Falar(recusa, true); return false; }
 
         Carregando = true;

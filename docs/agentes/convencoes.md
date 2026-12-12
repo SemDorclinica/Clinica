@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (219 tópicos, na ordem do arquivo)
+## Índice (220 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -228,6 +228,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - SQLite dos testes: o EF re-registra as funções na conexão compartilhada a cada contexto (o erro 5 "user-function"/"database is locked")
 - Busca sem acento por REPLACE encadeado: o SQLite estoura a pilha do analisador a partir de ~29 níveis
 - Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)
+- Botão que emite no Blazor: a trava sobe ANTES do primeiro `await` (o clique duplo da declaração, dez/2026)
 ---
 
 
@@ -5437,3 +5438,20 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   achava ninguém e o teste caía por tempo. Medido: 29 REPLACE sozinhos já estouram. A lista
   (`TextoDeBusca.Acentos`) fica com as letras dos nomes brasileiros (23 trocas) e o comentário dela
   diz o teto. O Postgres não tem esse limite, então só o teste veria a falha.
+
+- **Botão que emite no Blazor: a trava sobe ANTES do primeiro `await`** (dez/2026, homologação da
+  Recepção). No HML, o 2º clique de "Emitir e imprimir" da declaração de comparecimento mostrava
+  "Já existe um documento com este número": o `DocumentoForm` ligava `_emitindo` DEPOIS da conferência
+  da agenda e da pergunta "Conferir o comparecimento" — dois `await`. O Blazor entrega os cliques em
+  fila, mas cada um corre só até o primeiro `await`; nesse intervalo o clique seguinte passa pela
+  guarda, e os dois emitem (o segundo bate no número único). Regra: no handler que grava ou emite,
+  `if (_ocupado) return;` e `_ocupado = true;` vêm logo depois das recusas SÍNCRONAS e antes de
+  qualquer `await` (pergunta, leitura, exportar do canvas), com o resto num `try/finally`; o botão fica
+  `disabled` com o rótulo do que está acontecendo ("Emitindo…", "Confirmando…"), e o clique de sobra
+  sai CALADO. A mesma correção entrou na coleta do termo (`AssinaturaDoPacienteForm`, e o
+  `ColetaDoTermoEmAndamento` recusa calado quando já grava ou já concluiu), nos recibos do balcão e do
+  Caixa e no rótulo do botão do catálogo de Documentos. O teste é `DuploCliqueNaEmissaoTests`: os cliques
+  no MESMO despacho do bUnit, antes de redesenhar; ⚠️ com o SQLite respondendo na hora, um formulário sem
+  pergunta termina o 1º clique INTEIRO antes do 2º — o host do teste demora 300 ms para "abrir o PDF",
+  senão o teste vê emissões seguidas e não juntas. Provado: com o `DocumentoForm` antigo, os testes da
+  declaração reprovam (duas perguntas, dois documentos).

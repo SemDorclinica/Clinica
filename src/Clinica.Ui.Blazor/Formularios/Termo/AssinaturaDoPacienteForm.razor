@@ -153,10 +153,10 @@
         <Aviso Texto="@_coleta.Mensagem" Tom="@(_coleta.MensagemEhErro ? "erro" : "atencao")" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao contorno-perigo" disabled="@(!ColetaDoTermoEmAndamento.PodeColher || _coleta.Carregando)" @onclick="RecusarAsync">Paciente recusou assinar</button>
+        <button type="button" class="botao contorno-perigo" disabled="@(!ColetaDoTermoEmAndamento.PodeColher || _coleta.Carregando || _confirmando || _recusando)" @onclick="RecusarAsync">Paciente recusou assinar</button>
         <span class="assin-rodape-espaco"></span>
         <button type="button" class="botao" disabled="@_fechando" @onclick="FecharAsync">Cancelar</button>
-        <button type="button" class="botao primario" disabled="@(!_coleta.PodeConfirmar)" @onclick="ConfirmarAsync">Confirmar assinatura</button>
+        <button type="button" class="botao primario" disabled="@(!_coleta.PodeConfirmar || _confirmando || _recusando)" @onclick="ConfirmarAsync">@(_confirmando ? "Confirmando…" : "Confirmar assinatura")</button>
     </Rodape>
 </Modal>
 
@@ -249,7 +249,21 @@
         return await Host.AbrirEnderecoAsync(url) ? null : "Não foi possível abrir o WhatsApp.";
     }
 
+    /// <summary>
+    /// Clique duplo (12/12/2026): a trava sobe antes do primeiro await (exportar o traço é uma ida ao
+    /// navegador). Sem ela o 2º clique exportava e gravava junto; com ela, não faz nada.
+    /// </summary>
+    private bool _confirmando;
+
     private async Task ConfirmarAsync()
+    {
+        if (_confirmando || _recusando) return;
+        _confirmando = true;
+        try { await ConfirmarComATravaAsync(); }
+        finally { _confirmando = false; }
+    }
+
+    private async Task ConfirmarComATravaAsync()
     {
         // O traço do CELULAR tem precedência: exportar o canvas vazio no lugar dele confirmaria
         // um termo em branco por cima do que o paciente assinou.
@@ -274,7 +288,17 @@
             await AoConcluir.InvokeAsync(true);
     }
 
+    private bool _recusando;
+
     private async Task RecusarAsync()
+    {
+        if (_confirmando || _recusando || _coleta.Carregando) return;
+        _recusando = true;
+        try { await RecusarComATravaAsync(); }
+        finally { _recusando = false; }
+    }
+
+    private async Task RecusarComATravaAsync()
     {
         if (_coleta.RecusaDeRecusar() is { } recusa) { _coleta.Falar(recusa, true); return; }
 
