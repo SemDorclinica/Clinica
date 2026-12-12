@@ -75,9 +75,9 @@ public class AuditoriaDetalheCompletoTests
     // por isso a linha entra por SQL com as colunas de sempre e a leitura projeta só o Detalhe.
     private static async Task<int> InserirAuditoriaAsync(ClinicaDbContext db, string acao, string detalhe)
     {
-        var quando = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+        // A hora vem do próprio banco (LOCALTIMESTAMP): parâmetro DateTime em SQL cru o Npgsql manda como timestamptz.
         return (await db.Database.SqlQuery<int>(
-            $"INSERT INTO \"Auditoria\" (\"DataHora\", \"Operador\", \"Acao\", \"Detalhe\") VALUES ({quando}, {"?"}, {acao}, {detalhe}) RETURNING \"Id\" AS \"Value\"")
+            $"INSERT INTO \"Auditoria\" (\"DataHora\", \"Operador\", \"Acao\", \"Detalhe\") VALUES (LOCALTIMESTAMP, {"?"}, {acao}, {detalhe}) RETURNING \"Id\" AS \"Value\"")
             .ToListAsync()).Single();
     }
 
