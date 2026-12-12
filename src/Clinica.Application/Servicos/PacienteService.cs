@@ -116,6 +116,7 @@ public sealed class PacienteService
 
     public Task<Paciente> SalvarNovoAsync(Paciente paciente, bool categoriaManual = false, CancellationToken ct = default)
     {
+        paciente.Nome = Paciente.NomeSemEspacosSobrando(paciente.Nome);
         ValidacaoCadastroPaciente.Exigir(paciente);
         paciente.Endereco = string.IsNullOrWhiteSpace(paciente.Endereco) ? null : paciente.Endereco.Trim();
         paciente.Telefone = TelefoneDoCadastro(paciente.Telefone);
@@ -155,6 +156,7 @@ public sealed class PacienteService
     /// </summary>
     public Task AtualizarAsync(Paciente paciente, bool categoriaManual = false, CancellationToken ct = default)
     {
+        paciente.Nome = Paciente.NomeSemEspacosSobrando(paciente.Nome);
         ValidacaoCadastroPaciente.Exigir(paciente);
         paciente.Endereco = string.IsNullOrWhiteSpace(paciente.Endereco) ? null : paciente.Endereco.Trim();
         paciente.Telefone = TelefoneDoCadastro(paciente.Telefone);

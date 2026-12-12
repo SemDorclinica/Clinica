@@ -52,6 +52,16 @@ public sealed partial class AtendimentoTabletTests
         foreach(var termo in new[]{"Joao","JOÃO","joão ficticio","FICTICIO"})
             Assert.Contains(Json(await Posto.BuscarAsync(sessao,termo,default)).EnumerateArray(),x=>x.GetProperty("id").GetInt32()==p.Id);
     }
+    [Fact] public async Task Busca_do_posto_acha_o_nome_mesmo_com_espacos_repetidos_na_ficha_antiga_ou_no_termo()
+    {
+        // Homologação 12/12/2026: a ficha antiga gravada com 3 espaços não aparecia para o nome como a tela mostra.
+        await Preparar();
+        var p=await db.Pacientes.SingleAsync(x=>x.Id==horario.PacienteId);p.Nome="hml r8 fluxo um   fictício";await db.SaveChangesAsync();
+        foreach(var termo in new[]{"hml r8 fluxo um fictício","  hml r8   fluxo um   ficticio  ","um fictício","FLUXO UM FICTICIO"})
+            Assert.Contains(Json(await Posto.BuscarAsync(sessao,termo,default)).EnumerateArray(),x=>x.GetProperty("id").GetInt32()==p.Id);
+        Assert.DoesNotContain(Json(await Posto.BuscarAsync(sessao,"fluxo dois fictício",default)).EnumerateArray(),x=>x.GetProperty("id").GetInt32()==p.Id);
+        Assert.Empty(Json(await Posto.BuscarAsync(sessao,"  a  ",default)).EnumerateArray());
+    }
     [Fact] public async Task Documento_avulso_repetido_nao_cria_sessao_ou_guia()
     {
         await Preparar();var p=new EmitirDocumentoTablet(Guid.NewGuid(),"receita","Texto livre\nSem endereço obrigatório");

@@ -7,6 +7,14 @@ public class Paciente
 {
     public int Id { get; set; }
     public string Nome { get; set; } = string.Empty;
+
+    /// <summary>
+    /// O nome como a ficha o guarda: sem espaço nas pontas e com UM espaço entre as palavras (homologação
+    /// 12/12/2026: "hml r8 fluxo um   fictício" ficou gravado com 3 espaços, a tela junta os espaços ao mostrar
+    /// e a busca pelo nome que se vê não achava a ficha). Não mexe em maiúscula nem em acento.
+    /// </summary>
+    public static string NomeSemEspacosSobrando(string? nome)
+        => string.Join(' ', (nome ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     public string? Documento { get; set; }
     public string? Telefone { get; set; }
 

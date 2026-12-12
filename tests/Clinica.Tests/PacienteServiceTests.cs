@@ -100,6 +100,27 @@ public class PacienteServiceTests : IDisposable
         (await _db.Pacientes.FindAsync(p.Id))!.Nome.Should().Be("Ana Paula");
     }
 
+    /// <summary>Homologação 12/12/2026: o nome ficou gravado com 3 espaços e a busca pelo nome da tela não achava.</summary>
+    [Fact]
+    public async Task SalvarNovo_E_Atualizar_JuntamEspacosRepetidos_ETiramOsDasPontas()
+    {
+        var p = await _pacientes.SalvarNovoAsync(Nova("  hml r8 fluxo um   fictício  ", "529.982.247-25"));
+        (await _db.Pacientes.FindAsync(p.Id))!.Nome.Should().Be("hml r8 fluxo um fictício");
+
+        p.Nome = "Ana \t Paula\u00A0  de Souza ";
+        await _pacientes.AtualizarAsync(p);
+        (await _db.Pacientes.FindAsync(p.Id))!.Nome.Should().Be("Ana Paula de Souza");
+    }
+
+    [Theory]
+    [InlineData("João  da   Silva", "João da Silva")]
+    [InlineData("  McDonald HML ", "McDonald HML")]
+    [InlineData("Ana", "Ana")]
+    [InlineData("   ", "")]
+    [InlineData(null, "")]
+    public void NomeSemEspacosSobrando_SoMexeNosEspacos(string? entrada, string esperado)
+        => Paciente.NomeSemEspacosSobrando(entrada).Should().Be(esperado);
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

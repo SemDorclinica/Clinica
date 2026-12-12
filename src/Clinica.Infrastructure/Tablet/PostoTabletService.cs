@@ -59,11 +59,15 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
 
     public async Task<object> BuscarAsync(SessaoTablet s,string? busca,CancellationToken ct)
     {
-        await Autorizar(s,ct);var q=busca?.Trim();
-        if(q?.Length is not (>=3 and <=80)) return Array.Empty<object>();
-        // Termo com letra: nome sem acento ("Joao" acha "João"). Sem letra: CPF com ou sem pontuação.
+        await Autorizar(s,ct);var q=Clinica.Domain.Entities.Paciente.NomeSemEspacosSobrando(busca);
+        if(q.Length is not (>=3 and <=80)) return Array.Empty<object>();
+        // Termo com letra: nome sem acento ("Joao" acha "João") e PALAVRA POR PALAVRA, todas em qualquer lugar do nome
+        // (homologação 12/12/2026: a ficha antiga "hml r8 fluxo um   fictício", com 3 espaços, não aparecia para
+        // "hml r8 fluxo um fictício"). Sem letra: CPF com ou sem pontuação.
         var consulta=db.Pacientes.AsNoTracking();
-        if(q.Any(char.IsLetter)) consulta=consulta.Where(ClinicaRepositorio.NomeSemAcentoContem(TextoDeBusca.SemAcento(q.ToLowerInvariant())));
+        if(q.Any(char.IsLetter))
+            foreach(var palavra in TextoDeBusca.SemAcento(q.ToLowerInvariant()).Split(' ',StringSplitOptions.RemoveEmptyEntries))
+                consulta=consulta.Where(ClinicaRepositorio.NomeSemAcentoContem(palavra));
         else { var digitos=Cpf.Normalizar(q); consulta=consulta.Where(p=>p.Documento==q || (digitos.Length>0 && p.Documento==digitos)); }
         return await consulta
             .OrderBy(p=>p.Nome).Take(30).Select(p=>new {p.Id,p.Nome,Nascimento=p.DataNascimento}).ToListAsync(ct);
