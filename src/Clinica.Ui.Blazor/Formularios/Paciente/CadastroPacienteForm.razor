@@ -14,7 +14,11 @@
     VerFaturamento a vê);
   - a FOTO é tirada aqui (a webcam fica no balcão) e gravada no SALVAR, nunca na captura;
   - origem em branco é "ninguém perguntou", e "quem indicou" só vale para Indicação;
-  - salvando, o formulário não fecha (o × e o Esc esperam a gravação terminar).
+  - salvando, o formulário não fecha (o × e o Esc esperam a gravação terminar);
+  - sexo e modalidade habitual nascem em BRANCO (R1-D5/R4-D3), e o nascimento tem piso de 1900;
+  - o Cancelar, o × e o Esc perguntam antes de descartar o que foi digitado (R4-D2);
+  - o Salvar SEMPRE responde na tela (Clínico R9-D4): "Gravando…" enquanto grava, aviso se demora,
+    e a recusa ou o erro no rodapé do formulário — nunca a janela parada sem mensagem.
 *@
 @namespace Clinica.Ui.Blazor.Formularios
 @using Clinica.Application.Modelos
@@ -23,7 +27,7 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime Js
 
-<Modal Titulo="@CadastroPacienteNaTela.Titulo(_id)" Subtitulo="Campos com * são obrigatórios." Largura="largo" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="@CadastroPacienteNaTela.Titulo(_id)" Subtitulo="Campos com * são obrigatórios." Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
         <div class="cad-pac-topo">
             @if (_miniatura is { Length: > 0 } foto)
@@ -63,9 +67,9 @@
                                    maxlength="14" aria-label="CPF obrigatório" />
                         </Campo>
                         <Campo Rotulo="Data de nascimento">
-                            <input class="campo" type="date" @bind="_dados.DataNascimento" />
+                            <input class="campo" type="date" min="1900-01-01" @bind="_dados.DataNascimento" aria-label="Data de nascimento" />
                         </Campo>
-                        <Campo Rotulo="Sexo" Obrigatorio="SexoEmBranco">
+                        <Campo Rotulo="Sexo" Obrigatorio="true">
                             <select class="campo" aria-label="Sexo" value="@(_dados.Sexo?.ToString() ?? string.Empty)" @onchange="TrocarSexo">
                                 @if (_dados.Sexo is null)
                                 {
@@ -118,7 +122,8 @@
                             <input type="checkbox" @bind="_dados.PossuiApp" @bind:after="SugerirCategoria" /> Tem o aplicativo do convênio
                         </label>
                         <Campo Rotulo="Modalidade habitual" Classe="largo">
-                            <select class="campo" value="@(_dados.ModalidadePreferida?.Codigo ?? "")" @onchange="TrocarModalidade">
+                            <select class="campo" aria-label="Modalidade habitual" value="@(_dados.ModalidadePreferida?.Codigo ?? "")" @onchange="TrocarModalidade">
+                                <option value="">@CadastroPacienteNaTela.ModalidadeNaoDefinida</option>
                                 @foreach (var m in _modalidades)
                                 {
                                     <option value="@m.Codigo">@m.Nome</option>
@@ -165,9 +170,13 @@
         @* O aviso fica no fim do formulário, que rola: a recusa do Salvar o traz para a vista (homologação, dez/2026 —
            com o formulário vazio, "Informe o nome" aparecia fora da tela e o Salvar parecia não fazer nada). *@
         <div id="cad-pac-mensagem"><Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "info")" /></div>
+        @if (_fichaDoCpf is { } dono && Pode(Permissao.VerFichaPaciente))
+        {
+            <button type="button" class="botao" data-abrir-ficha-do-cpf @onclick="AbrirFichaDoCpfAsync">Abrir a ficha de @dono.Nome</button>
+        }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" disabled="@_salvando" @onclick="FecharAsync">Cancelar</button>
+        <button type="button" class="botao" disabled="@_salvando" @onclick="CancelarAsync">Cancelar</button>
         <button type="button" class="botao primario" disabled="@(!PodePreencher)" @onclick="SalvarAsync">
             @(_salvando ? "Salvando…" : "Salvar cadastro")
         </button>
@@ -187,8 +196,8 @@
     [Parameter] public string? TelefoneInicial { get; set; }
     /// <summary>Só no cadastro NOVO: o nome que já vem preenchido (o "Virar paciente" da reserva sem ficha).</summary>
     [Parameter] public string? NomeInicial { get; set; }
-    /// <summary>Só no cadastro NOVO: o sexo abre em branco e o Salvar pede a escolha (o parceiro do casal).</summary>
-    [Parameter] public bool SexoEmBranco { get; set; }
+    /// <summary>Só no cadastro NOVO: o CPF que já vem preenchido (a busca sem resultado, R3-D2).</summary>
+    [Parameter] public string? DocumentoInicial { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
     /// <summary>Gravado: quem é (o Id nasce no Salvar do cadastro novo).</summary>
     [Parameter] public EventCallback<PacienteCadastrado> AoConcluir { get; set; }
@@ -224,7 +233,7 @@
                 _dados = CadastroPacienteNaTela.Novo(_modalidades);
                 if (!string.IsNullOrWhiteSpace(TelefoneInicial)) _dados.Telefone = TelefoneInicial.Trim();
                 if (!string.IsNullOrWhiteSpace(NomeInicial)) _dados.Nome = NomeInicial.Trim();
-                if (SexoEmBranco) _dados.Sexo = null;
+                if (!string.IsNullOrWhiteSpace(DocumentoInicial)) _dados.Documento = DocumentoInicial.Trim();
                 _carregado = true;
                 return;
             }
@@ -254,6 +263,27 @@
     // Enquanto grava, o formulário não fecha: a pessoa veria a janela sumir sem saber se gravou.
     private Task FecharAsync() => _salvando ? Task.CompletedTask : AoFechar.InvokeAsync();
 
+    private Modal? _modal;
+
+    /// <summary>O Cancelar pergunta como o Esc e o × (R4-D2): com algo digitado, "Descartar o que foi digitado?".</summary>
+    private Task CancelarAsync() => _salvando ? Task.CompletedTask
+        : _modal is not null ? _modal.PedirParaFecharAsync() : FecharAsync();
+
+    /// <summary>O dono do CPF repetido (R1-D6): o botão "Abrir a ficha de …" aparece com a recusa.</summary>
+    private Clinica.Application.Servicos.CpfJaCadastradoException? _fichaDoCpf;
+
+    [Inject] private IServiceProvider Servicos { get; set; } = default!;
+
+    private async Task AbrirFichaDoCpfAsync()
+    {
+        if (_fichaDoCpf is not { } dono || _salvando) return;
+        if (!Exigir(Permissao.VerFichaPaciente, "abrir a ficha do paciente")) return;
+        // Fecha este cadastro (o que foi digitado aqui é a ficha repetida) e abre a que já existe.
+        await AoFechar.InvokeAsync();
+        if (!await PedidoDaFichaDoBalcao.AbrirAsync(Servicos, Host, dono.PacienteId, dono.Nome))
+            Notificacoes.Erro($"A ficha de {dono.Nome} não pôde ser aberta nesta tela. Procure pelo nome em Pacientes.");
+    }
+
     private void TrocarSexo(ChangeEventArgs e)
     {
         if (Enum.TryParse<Sexo>(e.Value?.ToString(), out var s)) _dados.Sexo = s;
@@ -268,8 +298,10 @@
 
     private void TrocarModalidade(ChangeEventArgs e)
     {
+        // O vazio é resposta (R4-D3): "Ainda não definida" apaga a modalidade habitual.
         var codigo = e.Value?.ToString();
-        _dados.ModalidadePreferida = _modalidades.FirstOrDefault(m => m.Codigo == codigo) ?? _dados.ModalidadePreferida;
+        _dados.ModalidadePreferida = string.IsNullOrEmpty(codigo) ? null
+            : _modalidades.FirstOrDefault(m => m.Codigo == codigo) ?? _dados.ModalidadePreferida;
     }
 
     private void TrocarCategoria(ChangeEventArgs e)
@@ -321,74 +353,122 @@
         Info(CadastroPacienteNaTela.FotoSeraApagada);
     }
 
+    /// <summary>Quanto o Salvar espera em silêncio antes de dizer que a gravação está demorando (R9-D4).</summary>
+    internal static TimeSpan AvisoDeDemora { get; set; } = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// O Salvar SEMPRE responde na tela (Clínico R9-D4 — 1 de 38 cadastros: o clique deixou a janela aberta e muda):
+    /// a recusa da conferência, a falta de acesso e o erro da gravação vão para o aviso do rodapé; enquanto grava, o
+    /// aviso diz "Gravando…", e se o banco demorar, diz que está demorando e para não fechar. Gravado, o aviso já diz
+    /// "Cadastro salvo" ANTES de devolver a quem abriu — se quem abriu não fechar o formulário, a pessoa ainda sabe.
+    /// </summary>
     private async Task SalvarAsync()
     {
-        if (_salvando) return;
+        if (_salvando) { Info(CadastroPacienteNaTela.AindaGravando); return; }
         if (_carregando || !_carregado) { Erro(CadastroPacienteNaTela.AguardeCarregamento); return; }
         if (!PodeEditar) { Erro(CadastroPacienteNaTela.SemPermissao); return; }
         _mensagem = null;
+        _fichaDoCpf = null;
 
         var conferencia = CadastroPacienteNaTela.Conferir(_dados, telefoneGravado: _telefoneGravado);
         _erroDocumento = conferencia.ErroDocumento;
         _erroEndereco = conferencia.ErroEndereco;
         if (!conferencia.Valido) { Erro(conferencia.Mensagem!); return; }
 
-        // A segunda barreira (o disabled é a primeira).
-        if (!Exigir(Permissao.EditarPaciente, "salvar o cadastro do paciente")) return;
+        // A segunda barreira (o disabled é a primeira). A recusa também vai para o aviso do formulário.
+        if (!Exigir(Permissao.EditarPaciente, "salvar o cadastro do paciente")) { Erro(CadastroPacienteNaTela.SemPermissao); return; }
 
         _salvando = true;
+        Info(CadastroPacienteNaTela.Gravando);
+        PacienteCadastrado? gravado = null;
         try
         {
-            int idGravado;
-            using (var escopo = Escopo())
+            var gravacao = GravarAsync();
+            if (await Task.WhenAny(gravacao, Task.Delay(AvisoDeDemora)) != gravacao)
             {
-                var pacientes = escopo.ServiceProvider.GetRequiredService<PacienteService>();
-                var paciente = _id is { } id
-                    ? await pacientes.ObterAsync(id) ?? throw new InvalidOperationException("Paciente não encontrado.")
-                    : new Paciente();
-                if (_id is not null && RetratoDoCadastro.RecusaPorMudancaDeOutro(_retratoAoAbrir, paciente) is { } recusa)
-                {
-                    Erro(recusa);
-                    return;
-                }
-
-                CadastroPacienteNaTela.Aplicar(_dados, paciente);
-                if (_id is null)
-                {
-                    await pacientes.SalvarNovoAsync(paciente, _dados.CategoriaManual);
-                    _id = paciente.Id; // uma falha ao gravar a foto não pode criar outra ficha na tentativa seguinte
-                }
-                else
-                {
-                    await pacientes.AtualizarAsync(paciente, _dados.CategoriaManual);
-                    _retratoAoAbrir = RetratoDoCadastro.De(paciente); // a mudança gravada agora é a minha
-                }
-                idGravado = paciente.Id;
-
-                // O retrato depois de o paciente existir — num cadastro novo o Id só nasce no Salvar.
-                if (_fotoPendente is { } foto)
-                {
-                    await pacientes.DefinirFotoAsync(idGravado, foto.Cheia, foto.Miniatura);
-                    _fotoPendente = null;
-                }
-                else if (_removerFoto)
-                {
-                    await pacientes.RemoverFotoAsync(idGravado);
-                    _removerFoto = false;
-                }
+                Info(CadastroPacienteNaTela.GravacaoDemorando);
+                StateHasChanged();
             }
-            _salvando = false;
-            await AoConcluir.InvokeAsync(new PacienteCadastrado(idGravado, _dados.Nome.Trim()));
+            gravado = await gravacao;
+        }
+        catch (Clinica.Application.Servicos.CpfJaCadastradoException ex)
+        {
+            _fichaDoCpf = ex;
+            _erroDocumento = "CPF já cadastrado em outra ficha.";
+            Erro(ex.Message);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // Recusa de regra (CPF inválido, ficha que sumiu): a frase do serviço já diz o que fazer.
+            Clinica.Application.Diagnostico.Registrar("Recepção — paciente não pôde ser salvo", ex);
+            Erro(ex.Message);
         }
         catch (Exception ex)
         {
+            // Falha de gravação (banco, rede, tempo esgotado): dizer com todas as letras que NÃO salvou.
             Clinica.Application.Diagnostico.Registrar("Recepção — paciente não pôde ser salvo", ex);
-            Erro(ex.Message);
+            Erro(CadastroPacienteNaTela.FalhaAoSalvar(ex.Message));
         }
         finally
         {
             _salvando = false;
         }
+        if (gravado is null) return;
+
+        Info(CadastroPacienteNaTela.Salvo);
+        try
+        {
+            await AoConcluir.InvokeAsync(gravado);
+        }
+        catch (Exception ex)
+        {
+            // Gravou: o erro é de quem recebeu a resposta. Dizer "não salvou" levaria a uma segunda ficha.
+            Clinica.Application.Diagnostico.Registrar("Recepção — cadastro salvo, retorno à tela falhou", ex);
+            Erro(CadastroPacienteNaTela.SalvoMasTelaFalhou);
+        }
+    }
+
+    /// <summary>A gravação em si; devolve null quando recusada (e a recusa já está no aviso).</summary>
+    private async Task<PacienteCadastrado?> GravarAsync()
+    {
+        using var escopo = Escopo();
+        var pacientes = escopo.ServiceProvider.GetRequiredService<PacienteService>();
+        var paciente = _id is { } id
+            ? await pacientes.ObterAsync(id) ?? throw new InvalidOperationException("Paciente não encontrado.")
+            : new Paciente();
+        if (_id is not null && RetratoDoCadastro.RecusaPorMudancaDeOutro(_retratoAoAbrir, paciente) is { } recusa)
+        {
+            Erro(recusa);
+            return null;
+        }
+
+        CadastroPacienteNaTela.Aplicar(_dados, paciente);
+        if (_id is null)
+        {
+            await pacientes.SalvarNovoAsync(paciente, _dados.CategoriaManual);
+            _id = paciente.Id; // uma falha ao gravar a foto não pode criar outra ficha na tentativa seguinte
+        }
+        else
+        {
+            await pacientes.AtualizarAsync(paciente, _dados.CategoriaManual);
+            _retratoAoAbrir = RetratoDoCadastro.De(paciente); // a mudança gravada agora é a minha
+        }
+        // O nome como foi gravado (R8-D1: espaços e maiúsculas acertados) volta ao campo.
+        _dados.Nome = paciente.Nome;
+        var idGravado = paciente.Id;
+
+        // O retrato depois de o paciente existir — num cadastro novo o Id só nasce no Salvar.
+        if (_fotoPendente is { } foto)
+        {
+            await pacientes.DefinirFotoAsync(idGravado, foto.Cheia, foto.Miniatura);
+            _fotoPendente = null;
+        }
+        else if (_removerFoto)
+        {
+            await pacientes.RemoverFotoAsync(idGravado);
+            _removerFoto = false;
+        }
+        return new PacienteCadastrado(idGravado, paciente.Nome);
     }
 
     private void Erro(string texto) { _mensagem = texto; _mensagemEhErro = true; _rolarAteMensagem = true; }

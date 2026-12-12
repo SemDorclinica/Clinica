@@ -28,7 +28,8 @@ public static class FichaClinicaNaTela
         Ou(p.Email, "não informado"),
         Ou(p.Endereco, "não informado"),
         RotulosEnum.De(p.Sexo),
-        CatalogoModalidades.Nome(p.ModalidadePreferidaCodigo, p.ModalidadePreferida),
+        // Sem código, ninguém escolheu (R4-D3): a família sozinha é o padrão da entidade, não uma resposta.
+        string.IsNullOrWhiteSpace(p.ModalidadePreferidaCodigo) ? "não definida" : CatalogoModalidades.Nome(p.ModalidadePreferidaCodigo),
         Ou(p.Observacoes, "Nenhuma observação de cadastro."),
         p.ConvenioNome,
         Ou(p.Carteirinha, "não informada"),

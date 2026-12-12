@@ -42,12 +42,15 @@ public static class CobrancaDoPacienteNaTela
     public static string Atraso(int dias) => dias == 1 ? "vencida há 1 dia" : $"vencida há {dias} dias";
 
     /// <summary>
-    /// "2 conta(s) vencida(s), somando R$ 360,00 · a mais antiga de 03/09/2026." — e, sem devedor, a
-    /// frase que diz o que a tela de trás vai fazer (o alerta some ao voltar).
+    /// "2 conta(s) vencida(s), somando R$ 360,00 · a mais antiga de 03/09/2026." — e, sem devedor, a frase
+    /// NEUTRA (homologação 11/12/2026, R4-D1: "o alerta deve sumir" aparecia para quem nunca teve alerta). O
+    /// "alerta some ao voltar" só vale quando ALGO foi recebido aqui (<paramref name="recebeuAgora"/>).
     /// </summary>
-    public static string Resumo(PacienteInadimplente? devedor)
+    public static string Resumo(PacienteInadimplente? devedor, bool recebeuAgora = false)
         => devedor is null
-            ? "Nenhuma conta vencida — o alerta deve sumir ao voltar à tela."
+            ? recebeuAgora
+                ? "Nenhuma conta vencida — o alerta de cobrança some ao voltar à tela."
+                : "Nada a receber. Nenhuma conta vencida deste paciente."
             : $"{devedor.Contas} conta(s) vencida(s), somando {devedor.Total.ToString("C2", PtBr)}"
               + $" · a mais antiga de {devedor.VencimentoMaisAntigo.ToString("dd/MM/yyyy", PtBr)}.";
 }

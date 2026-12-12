@@ -141,7 +141,7 @@
     private async Task CadastrarParceiroAsync(string termo)
     {
         _recusa = null;
-        if (await Formularios.CadastrarAsync(nome: NomeDigitado(termo), sexoEmBranco: true) is not { } novo)
+        if (await Formularios.CadastrarAsync(nome: NomeDigitado(termo)) is not { } novo)
         {
             if (!Formularios.Disponivel) _recusa = FormulariosDoPaciente.Indisponivel;
             return;

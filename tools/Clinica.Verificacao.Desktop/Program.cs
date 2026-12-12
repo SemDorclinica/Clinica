@@ -243,12 +243,17 @@ internal static partial class Program
         var opcao=convenios.Single(c=>c.Codigo=="UnimedPadrao");
 
         // A carga do cadastro lê só a ficha: nem atendimentos, nem códigos, nem prontuário.
-        sentinela.Proibir=true;sentinela.ProibirHistoricoCadastro=true;sentinela.Leituras.Clear();
+        // Conta só o DbContext deste escopo: o que outra tela ainda lê em segundo plano não é a carga do cadastro.
         Paciente? existente;
         using(var escopo=provider.CreateScope())
+        {
+            sentinela.SoDoContexto=escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            sentinela.Proibir=true;sentinela.ProibirHistoricoCadastro=true;sentinela.Leituras.Clear();
             existente=await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(1001);
-        Conferir(sentinela.Leituras.Count==0,"Cadastro carrega somente a ficha, sem atendimentos, códigos ou prontuário");
-        sentinela.Proibir=false;sentinela.ProibirHistoricoCadastro=false;
+            sentinela.Proibir=false;sentinela.ProibirHistoricoCadastro=false;sentinela.SoDoContexto=null;
+        }
+        Conferir(sentinela.Leituras.Count==0,"Cadastro carrega somente a ficha, sem atendimentos, códigos ou prontuário"
+            +(sentinela.Leituras.Count==0?"":" — leu: "+string.Join(" | ",sentinela.Leituras.Select(l=>l.Length>300?l[..300]:l))));
         var dados=CadastroPacienteNaTela.Da(existente!,convenios,modalidades);
         Conferir(dados.Nome=="Paciente de demonstração","Reabrir o cadastro traz os dados existentes");
 
@@ -263,7 +268,7 @@ internal static partial class Program
             Conferir((await conferirCadastro.Pacientes.FindAsync(1001))!.Endereco is null,"Edição sem endereço persiste campo nulo");
 
         var novo=CadastroPacienteNaTela.Novo(modalidades);
-        novo.Nome="Cadastro de teste isolado";novo.Documento="111.444.777-35";novo.Endereco=null;
+        novo.Nome="Cadastro de teste isolado";novo.Sexo=Sexo.Feminino;novo.Documento="111.444.777-35";novo.Endereco=null;
         novo.Convenio=opcao;novo.Email="cadastro@example.com";novo.Telefone="22999990000";
         novo.DataNascimento=new DateOnly(1990,1,1);novo.Carteirinha="DEMO";novo.ValidadeCarteirinha=new DateOnly(2030,1,1);
         novo.Origem=OrigemPaciente.Indicacao;novo.IndicadoPor="Indicação fictícia";novo.Observacoes="Observação fictícia";
@@ -326,11 +331,19 @@ sealed class SentinelaProntuario : DbCommandInterceptor
     public bool AtrasarPaciente { get; set; }
     public bool ProibirHistoricoCadastro { get; set; }
     public List<string> Leituras { get; } = [];
-    void Conferir(DbCommand c) {
+    /// <summary>
+    /// Só conta o que ESTE DbContext executa (o do escopo que carrega o cadastro). O interceptador é de todos os
+    /// contextos do provider, e no banco como produção as telas abertas logo antes (agenda, faturamento) ainda
+    /// leem Atendimentos/Codigos em segundo plano: sem o filtro, a leitura delas caía na conta do cadastro
+    /// (PR #80, dez/2026). Nulo = todos, como antes.
+    /// </summary>
+    public DbContext? SoDoContexto { get; set; }
+    void Conferir(DbCommand c, DbContext? contexto) {
         if (FalharPaciente && c.CommandText.Contains("FROM \"Pacientes\"")) throw new InvalidOperationException("Falha de leitura simulada");
+        if (SoDoContexto is not null && !ReferenceEquals(contexto, SoDoContexto)) return;
         if((Proibir && new[]{"Evolucoes","ProblemasPaciente","Hipoteses"}.Any(t=>c.CommandText.Contains(t,StringComparison.OrdinalIgnoreCase)))
             || (ProibirHistoricoCadastro && new[]{"Atendimentos","Codigos"}.Any(t=>c.CommandText.Contains(t,StringComparison.OrdinalIgnoreCase)))) Leituras.Add(c.CommandText);
     }
-    public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand c,CommandEventData d,InterceptionResult<DbDataReader> result) { Conferir(c);return result; }
-    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand c,CommandEventData d,InterceptionResult<DbDataReader> result,CancellationToken ct=default) { Conferir(c);if(AtrasarPaciente && c.CommandText.Contains("Pacientes")) await Task.Delay(150,ct);return result; }
+    public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand c,CommandEventData d,InterceptionResult<DbDataReader> result) { Conferir(c,d.Context);return result; }
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand c,CommandEventData d,InterceptionResult<DbDataReader> result,CancellationToken ct=default) { Conferir(c,d.Context);if(AtrasarPaciente && c.CommandText.Contains("Pacientes")) await Task.Delay(150,ct);return result; }
 }

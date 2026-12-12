@@ -700,27 +700,49 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => await ConsultaBuscaPacientes(termo, limite).ToListAsync(ct);
 
     /// <summary>
-    /// A busca do seletor de paciente. Com termo, o nome EXATO vem primeiro, depois quem COMEÇA pelo
-    /// termo, e só então a ordem alfabética (homologação, dez/2026 — Recepção D3: o nome exato
-    /// aparecia depois de "HML Casal…" só porque "HML" vem antes no alfabeto). A ordem é do BANCO,
-    /// antes do limite: reordenar depois do Take podia deixar o nome exato fora das 8 linhas.
+    /// A busca do seletor de paciente (Pagamentos, Marcar, balcão). Com termo de LETRAS, a ordem é a do mais
+    /// parecido (homologação 11/12/2026, R5-D2 — "fictício 5" trazia o fictício 5 em 5º): o nome IGUAL, depois o
+    /// que COMEÇA pelo termo, depois o que tem o termo como PALAVRAS INTEIRAS ("HML Fictício 5" antes de
+    /// "HML Fictício 50"), depois o que tem o termo colado, e por último o que só tem cada palavra em algum lugar;
+    /// dentro de cada degrau, o nome mais curto e a ordem alfabética. Tudo sem acento e sem diferenciar
+    /// maiúscula. A ordem é do BANCO, antes do limite: reordenar depois do Take podia deixar o melhor fora das 8.
     /// </summary>
     internal IQueryable<Paciente> ConsultaBuscaPacientes(string? termo, int? limite)
     {
         var query = FiltrarPacientes(termo);
-        var nome = termo?.Trim().ToLower();
-        query = string.IsNullOrEmpty(nome)
-            ? query.OrderBy(p => p.Nome).ThenBy(p => p.Id)
-            : query.OrderBy(p => p.Nome.ToLower() == nome ? 0 : p.Nome.ToLower().StartsWith(nome) ? 1 : 2)
-                .ThenBy(p => p.Nome).ThenBy(p => p.Id);
+        var frase = FraseDeBusca(termo);
+        if (frase is null || !termo!.Any(char.IsLetter))
+        {
+            var nome = termo?.Trim().ToLower();
+            query = string.IsNullOrEmpty(nome)
+                ? query.OrderBy(p => p.Nome).ThenBy(p => p.Id)
+                : query.OrderBy(p => p.Nome.ToLower() == nome ? 0 : p.Nome.ToLower().StartsWith(nome) ? 1 : 2)
+                    .ThenBy(p => p.Nome).ThenBy(p => p.Id);
+        }
+        else
+        {
+            query = OrdenarPeloMaisParecido(query, frase).ThenBy(p => p.Nome.Length).ThenBy(p => p.Nome).ThenBy(p => p.Id);
+        }
         if (limite is > 0) query = query.Take(limite.Value);
         return query;
     }
 
+    /// <summary>O termo como a busca o compara: minúsculo, sem acento e com um espaço só entre as palavras.</summary>
+    private static string? FraseDeBusca(string? termo)
+    {
+        var palavras = PalavrasDeBusca(termo);
+        return palavras.Count == 0 ? null : string.Join(' ', palavras);
+    }
+
+    private static IReadOnlyList<string> PalavrasDeBusca(string? termo)
+        => string.IsNullOrWhiteSpace(termo) ? []
+            : TextoDeBusca.SemAcento(termo.ToLowerInvariant())
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>
-    /// O filtro da busca de paciente (homologação 11/12/2026, R1-A1/R1-A2/R7-A1/R1-A10):
-    /// - termo com LETRA procura só no NOME, sem diferenciar acento ("ficticio" acha "Fictício"). Antes, o dígito
-    ///   de "fictício 5" casava com o CPF dos outros e trazia cinco pacientes errados, sem o próprio;
+    /// O filtro da busca de paciente (homologação 11/12/2026, R1-A1/R1-A2/R7-A1/R1-A10/R5-D2):
+    /// - termo com LETRA procura só no NOME, sem diferenciar acento ("ficticio" acha "Fictício"), e exige TODAS as
+    ///   palavras, em qualquer ordem ("silva ana" acha "Ana Maria Silva"; "fictício 5" não traz "Casal Ana Fictícia");
     /// - termo SEM letra procura no nome, no CPF e no TELEFONE pelos dígitos ("90000-0002", "(22) 90000-0002" e
     ///   "22900000002" acham a mesma ficha). Telefone pede pelo menos 4 dígitos, para "1" não trazer a clínica toda.
     /// O acento sai por REPLACE encadeado (traduz no Postgres e no SQLite, sem depender da extensão unaccent), e as
@@ -733,7 +755,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (string.IsNullOrWhiteSpace(termo)) return query;
 
         if (termo.Any(char.IsLetter))
-            return query.Where(NomeSemAcentoContem(TextoDeBusca.SemAcento(termo.ToLowerInvariant())));
+        {
+            foreach (var palavra in PalavrasDeBusca(termo))
+                query = query.Where(NomeSemAcentoContem(palavra));
+            return query;
+        }
 
         var nome = termo.ToLower();
         var digitos = Cpf.Normalizar(termo);
@@ -746,11 +772,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                     .Contains(telefone)));
     }
 
-    /// <summary>Nome contém o termo sem olhar acento nem maiúscula. Também usado pela busca do posto e do tablet
-    /// (homologação dez/2026, Clínico R1-A1: "Joao" não achava "João").</summary>
-    internal static System.Linq.Expressions.Expression<Func<Paciente, bool>> NomeSemAcentoContem(string termoSemAcento)
+    /// <summary>O nome do paciente minúsculo e sem acento, como expressão que o banco traduz (REPLACE encadeado).</summary>
+    private static System.Linq.Expressions.Expression NomeSemAcento(System.Linq.Expressions.ParameterExpression p)
     {
-        var p = System.Linq.Expressions.Expression.Parameter(typeof(Paciente), "p");
         System.Linq.Expressions.Expression nome = System.Linq.Expressions.Expression.Call(
             System.Linq.Expressions.Expression.Property(p, nameof(Paciente.Nome)),
             typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!);
@@ -758,10 +782,49 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         foreach (var (de, para) in TextoDeBusca.Acentos)
             nome = System.Linq.Expressions.Expression.Call(nome, replace,
                 System.Linq.Expressions.Expression.Constant(de), System.Linq.Expressions.Expression.Constant(para));
-        var contem = System.Linq.Expressions.Expression.Call(nome,
+        return nome;
+    }
+
+    /// <summary>Nome contém o termo sem olhar acento nem maiúscula. Também usado pela busca do posto e do tablet
+    /// (homologação dez/2026, Clínico R1-A1: "Joao" não achava "João").</summary>
+    internal static System.Linq.Expressions.Expression<Func<Paciente, bool>> NomeSemAcentoContem(string termoSemAcento)
+    {
+        var p = System.Linq.Expressions.Expression.Parameter(typeof(Paciente), "p");
+        var contem = System.Linq.Expressions.Expression.Call(NomeSemAcento(p),
             typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!,
             System.Linq.Expressions.Expression.Constant(termoSemAcento));
         return System.Linq.Expressions.Expression.Lambda<Func<Paciente, bool>>(contem, p);
+    }
+
+    /// <summary>
+    /// Os degraus do mais parecido, sobre o nome sem acento, cada um uma chave de ordem (0 = tem, 1 = não tem):
+    /// igual, começa com o termo, tem o termo como palavras inteiras, tem o termo colado. Chaves SEPARADAS, e não
+    /// um CASE aninhado: o REPLACE encadeado já usa ~24 níveis, e o SQLite estoura a pilha do analisador perto de 29.
+    /// </summary>
+    private static IOrderedQueryable<Paciente> OrdenarPeloMaisParecido(IQueryable<Paciente> query, string frase)
+    {
+        var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+        var startsWith = typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
+        var endsWith = typeof(string).GetMethod(nameof(string.EndsWith), [typeof(string)])!;
+        System.Linq.Expressions.Expression<Func<Paciente, int>> Chave(
+            Func<System.Linq.Expressions.ParameterExpression, System.Linq.Expressions.Expression> teste)
+        {
+            var p = System.Linq.Expressions.Expression.Parameter(typeof(Paciente), "p");
+            return System.Linq.Expressions.Expression.Lambda<Func<Paciente, int>>(
+                System.Linq.Expressions.Expression.Condition(teste(p),
+                    System.Linq.Expressions.Expression.Constant(0), System.Linq.Expressions.Expression.Constant(1)), p);
+        }
+        System.Linq.Expressions.Expression Chama(System.Linq.Expressions.ParameterExpression p,
+            System.Reflection.MethodInfo m, string valor)
+            => System.Linq.Expressions.Expression.Call(NomeSemAcento(p), m, System.Linq.Expressions.Expression.Constant(valor));
+
+        return query
+            .OrderBy(Chave(p => System.Linq.Expressions.Expression.Equal(NomeSemAcento(p),
+                System.Linq.Expressions.Expression.Constant(frase))))
+            .ThenBy(Chave(p => Chama(p, startsWith, frase)))
+            .ThenBy(Chave(p => System.Linq.Expressions.Expression.OrElse(
+                Chama(p, contains, " " + frase + " "), Chama(p, endsWith, " " + frase))))
+            .ThenBy(Chave(p => Chama(p, contains, frase)));
     }
 
     public async Task<IReadOnlyList<Paciente>> BuscarPaginaPacientesAsync(string? termo, int ignorar, int quantidade,
