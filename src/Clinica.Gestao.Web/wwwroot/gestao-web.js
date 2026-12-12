@@ -18,7 +18,7 @@ document.getElementById('reconexao-recarregar')?.addEventListener('click', async
     const r = await fetch(location.href, { headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
     if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403 || vezes > 2) {
       try { sessionStorage.removeItem(recargas); } catch { /* sem armazenamento */ }
-      location.replace('/profissional/');
+      location.replace('/profissional/?gestao=entrar'); // o mesmo destino de quem chega sem sessão (RaizDaGestao.DestinoSemSessao)
       return;
     }
   } catch { /* sem rede: o recarregar mostra o erro do próprio navegador */ }
