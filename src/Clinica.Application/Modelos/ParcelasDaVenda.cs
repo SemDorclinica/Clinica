@@ -100,6 +100,12 @@ public static class ParcelasDaVenda
             throw new InvalidOperationException("O valor do pacote não pode ser negativo.");
         if (valorDaVenda == 0m) return [];
 
+        // D26: o crédito com 0 (ou menos) parcelas na maquininha não vira "à vista" calado — nem por quem chama o
+        // serviço sem passar pela tela.
+        if (pagamento.FormaDoPagoAgora == FormaPagamento.CartaoCredito && pagamento.ParcelasCartao < 1)
+            throw new InvalidOperationException(
+                "Parcelas na maquininha: 0 ou número negativo não vale. Use 1 para crédito à vista, ou até 36.");
+
         if (pagamento.TudoAgora)
         {
             if (pagamento.FormaDoPagoAgora is null)

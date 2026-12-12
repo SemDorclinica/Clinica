@@ -405,10 +405,9 @@ public static class PacotesNaTela
     /// </summary>
     public static PagamentoDaVenda Pagamento(EscolhaDePagamento e)
     {
+        // D26 (homologação 11/12): vazio, 0 ou negativo é RECUSADO com a frase — nunca vira "à vista" calado.
         var parcelasCartao = 1;
-        if (EhCredito(e.Forma)
-            && (!int.TryParse(e.ParcelasCartao?.Trim(), out parcelasCartao) || parcelasCartao is < 1 or > 36))
-            throw new InvalidOperationException("Informe de 1 a 36 parcelas na maquininha.");
+        if (EhCredito(e.Forma)) parcelasCartao = ParcelasNaMaquininha(e.ParcelasCartao);
 
         if (e.AVista)
             return new PagamentoDaVenda
@@ -423,12 +422,38 @@ public static class PacotesNaTela
 
         if (!int.TryParse((e.Parcelas ?? string.Empty).Trim(), out var n))
             throw new InvalidOperationException("Diga em quantas parcelas (um número inteiro).");
+        if (n < 1)
+            throw new InvalidOperationException(ParcelasZeroAPrazo);
 
         return PagamentoDaVenda.APrazo(
             n, e.PrimeiroVencimento, entrada, formaDaEntrada: entrada > 0m ? e.Forma : null) with
         {
             Adquirente = e.Adquirente, Bandeira = e.Bandeira, ParcelasCartao = parcelasCartao
         };
+    }
+
+    /// <summary>D26: a frase de quem digitou 0 ou número negativo de parcelas em "Cobrar depois".</summary>
+    public const string ParcelasZeroAPrazo =
+        "Use pelo menos 1 parcela: 0 ou número negativo não vale. Para receber tudo hoje, escolha Pagar agora.";
+
+    /// <summary>D26: a frase de quem digitou 0 ou número negativo de parcelas na maquininha.</summary>
+    public const string ParcelasZeroNaMaquininha =
+        "Parcelas na maquininha: 0 ou número negativo não vale. Use 1 para crédito à vista, ou até 36.";
+
+    /// <summary>
+    /// As parcelas do crédito na maquininha (D26). Vazio pede o número; 0 ou negativo é recusado com frase
+    /// própria — antes virava 1 (crédito à vista) sem aviso; acima de 36, a recusa de sempre.
+    /// </summary>
+    public static int ParcelasNaMaquininha(string? texto)
+    {
+        var t = texto?.Trim();
+        if (string.IsNullOrEmpty(t))
+            throw new InvalidOperationException("Diga em quantas parcelas foi passado na maquininha (de 1 a 36).");
+        if (!int.TryParse(t, out var n))
+            throw new InvalidOperationException("Parcelas na maquininha: use um número inteiro, de 1 a 36.");
+        if (n < 1) throw new InvalidOperationException(ParcelasZeroNaMaquininha);
+        if (n > 36) throw new InvalidOperationException("Informe de 1 a 36 parcelas na maquininha.");
+        return n;
     }
 
     /// <summary>

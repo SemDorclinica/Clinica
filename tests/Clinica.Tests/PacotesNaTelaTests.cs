@@ -345,6 +345,40 @@ public class PacotesNaTelaTests
         PacotesNaTela.PacoteSaiuDoCatalogo.Should().Contain("escolha outro");
     }
 
+    /// <summary>
+    /// D26 (homologação 11/12/2026): 0, vazio ou negativo nas parcelas é recusado com frase amigável — no cartão
+    /// virava 1 (crédito à vista) sem aviso. Vale na tela, na prévia e no serviço (quem chama sem a tela).
+    /// </summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-2")]
+    public void D26_parcelas_zero_ou_negativas_sao_recusadas_e_nao_viram_a_vista(string digitado)
+    {
+        var credito = new PacotesNaTela.EscolhaDePagamento(true, FormaPagamento.CartaoCredito, "Maq", "Visa", digitado, null, null, Hoje);
+        ((Action)(() => PacotesNaTela.Pagamento(credito))).Should().Throw<InvalidOperationException>()
+            .WithMessage(PacotesNaTela.ParcelasZeroNaMaquininha);
+        PacotesNaTela.Previa("1000", null, Hoje, credito).Should().Contain("0 ou número negativo");
+
+        ((Action)(() => PacotesNaTela.Pagamento(APrazo(null, digitado)))).Should().Throw<InvalidOperationException>()
+            .WithMessage(PacotesNaTela.ParcelasZeroAPrazo);
+        PacotesNaTela.Previa("1000", null, Hoje, APrazo(null, digitado)).Should().Contain("pelo menos 1 parcela");
+
+        var direto = PacotesNaTela.Pagamento(credito with { ParcelasCartao = "1" }) with { ParcelasCartao = int.Parse(digitado) };
+        ((Action)(() => ParcelasDaVenda.Desenhar(1000m, Hoje, direto))).Should().Throw<InvalidOperationException>()
+            .WithMessage("*0 ou número negativo*");
+    }
+
+    [Fact]
+    public void D26_parcelas_vazias_na_maquininha_pedem_o_numero()
+    {
+        var credito = new PacotesNaTela.EscolhaDePagamento(true, FormaPagamento.CartaoCredito, "Maq", "Visa", " ", null, null, Hoje);
+        ((Action)(() => PacotesNaTela.Pagamento(credito))).Should().Throw<InvalidOperationException>()
+            .WithMessage("*quantas parcelas*maquininha*");
+        ((Action)(() => PacotesNaTela.Pagamento(APrazo(null, "")))).Should().Throw<InvalidOperationException>()
+            .WithMessage("*quantas parcelas*");
+        PacotesNaTela.Pagamento(credito with { ParcelasCartao = "1" }).ParcelasCartao.Should().Be(1, "1 é o crédito à vista, dito pela pessoa");
+    }
+
     [Fact]
     public void Permissoes_tem_os_bits_do_WPF()
     {
