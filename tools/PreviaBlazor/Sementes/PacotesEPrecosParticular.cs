@@ -25,6 +25,10 @@ public sealed class SementePacotesEPrecosParticular : ISemente
 
     public void Semear(ClinicaDbContext db)
     {
+        // O catálogo passa pelo PacoteService, que EXIGE "Editar catálogo e preços" (dez/2026,
+        // R7-D1). A semente não é ninguém logado: roda numa sessão vazia (que libera tudo),
+        // e não na que o processo tiver no momento — nos testes, a do último que saiu.
+        using var semLogin = SessaoUsuario.UsarNesteFluxo(new SessaoUsuario());
         var hoje = DateOnly.FromDateTime(DateTime.Today);
         var pacotes = new PacoteService(new ClinicaRepositorio(db));
 

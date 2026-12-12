@@ -24,8 +24,11 @@ namespace Clinica.Tests;
 /// 3. **Cancelado aparece marcado, nunca sumindo.** Documento não se apaga neste sistema.
 /// 4. **Filtro de folha inexistente devolve NADA**, não tudo.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class CentralDocumentosTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

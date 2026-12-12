@@ -19,8 +19,11 @@ namespace Clinica.Tests;
 /// E a situação do pacote é CALCULADA, não guardada: um pacote gravado como "Ativo"
 /// viraria mentira à meia-noite do vencimento, e ninguém roda tarefa noturna aqui.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class PacoteServiceTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

@@ -18,8 +18,11 @@ namespace Clinica.Tests;
 /// 2. o repasse incide sobre a receita que ENTROU, não sobre o que foi faturado:
 ///    pagar percentual de dinheiro não recebido descapitaliza a clínica.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class RepasseEstoqueTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

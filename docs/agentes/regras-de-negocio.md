@@ -385,6 +385,17 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   passou a dizer isso), e o enum tem UM bit sobrando antes de virar `long` numa coluna de
   produção — gastá-lo numa caixinha que o bit existente já cobre seria pagar a migration
   mais cara do sistema por nada.
+  ⛔ **DEZ/2026 — O DONO DECIDIU O CONTRÁRIO** (Rodada 2, itens R7-D1 da Recepção e A20 do
+  Financeiro): **a recepção só VENDE**; o preço do particular e o catálogo de pacotes são do
+  gerente e do financeiro, pelo bit novo `EditarCatalogoEPrecos` (`1 << 31`, o bit de SINAL do
+  `int` — `int.MinValue` cabe na coluna sem migration). `PrecosParticularNaTela.QuemEdita` e
+  `PacotesNaTela.QuemEditaCatalogo` apontam para ele; `PacoteService` e
+  `PrecoParticularService` o EXIGEM no serviço; a Recepção continua ABRINDO o catálogo e a
+  tabela, com os botões desligados e a frase de a quem pedir. O que está abaixo sobre o
+  catálogo seguir `VenderPacote` é histórico. ⚠️ **Contar bits é por `(uint)(int)`**: o
+  `(ulong)(long)` que o `AcessoService` usava estende o sinal e o bit 31 vira 33 bits — a
+  linha da auditoria o omitia. E **agora o `int` acabou**: o próximo bit é a migration para
+  `bigint`.
   ⚠️ **E O CATÁLOGO DE PACOTES SEGUIU A MESMA DECISÃO** (*"e como ficou a questão dos
   pacotes?"*). A tela de Pacotes já era do shell e a Recepção já a publicava (parcela 60),
   mas o CATÁLOGO — o que está à venda e por quanto — exigia `EditarFinanceiro`, com o
@@ -1117,6 +1128,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   tudo**; e o fechamento do período **não tem segunda via** — não é gravado, é conferência
   montada na hora, então a lista devolve vazio para ele de propósito. O rótulo segue o
   **mockup**, não o enum ("Receituário", não "Receita").
+  **DEZ/2026 (decisão do dono, R16-A3/R17-A3):** a recepção cancela só o papel que **ela
+  mesma emitiu** (`CriadoPor` = login, e não assinado por outro usuário); o resto é do
+  gerente. Orçamento ela vê e tira 2ª via do **próprio**, mas não cancela. A regra mora em
+  `PapeisDaRecepcao` e vale **nas duas barreiras**: o menu ⋯ mostra "Cancelar" apagado com
+  o motivo, e `DocumentoClinicoService`/`DocumentoFinanceiroService.CancelarAsync` recusam
+  no servidor — outras portas (Gestão, WPF) caem na recusa do serviço e mostram a frase.
+  Vale só para sessão autenticada de perfil Recepção; gerente e financeiro não mudam.
 - **Repasse** (`RepasseService`, parcela 4): quem atendeu vem do **agendamento**
   (`Agendamento.ProfissionalId` + `AtendimentoId`), porque `Atendimento` é do faturamento
   e não guarda profissional. O percentual incide sobre a **receita que entrou**
@@ -2336,6 +2354,15 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   duas. `SessaoUsuario.Atual` é estática porque metade dos formulários é construída à mão pela
   tela e não passa pelo DI; **sem sessão autenticada, `Pode` libera** (tela vazia parece defeito,
   e no app real o login é obrigatório).
+  ⚠️ **Exigir novo num serviço que os testes já chamavam (dez/2026, PR #94)**: a sessão
+  "sem login" dos testes é a do PROCESSO, e os testes da `ColecaoDiagnostico` a trocam (uma
+  Recepção, por exemplo) enquanto as outras classes correm em paralelo. Classe de teste que
+  passa pelo caminho guardado sem sessão própria entra em `[Collection(ColecaoDiagnostico.Nome)]`
+  E zera a sessão ao nascer (`private readonly bool _semLogin = SessaoSemLogin.Zerar();`):
+  nem toda classe da coleção devolve a sessão (a medição da abertura dos apps termina logada),
+  e só a coleção trocou a corrida por herança — o 2º CI do PR reprovou assim. A SEMENTE que grava pelo serviço guardado roda em `SessaoUsuario.UsarNesteFluxo(new
+  SessaoUsuario())`. Para achar as classes: ponha um `throw` provisório no Exigir quando a
+  sessão não é autenticada e rode a suíte uma vez — no PR #94 foram 21 classes fora da coleção.
 - **Emitente do documento clínico (nov/2026, `EmitenteDoDocumento`)**: o logado vem escolhido e aparece no topo da
   janela ("Emitindo como … · CRM nº/UF"); só a direção (perfil Gerente) ou quem não tem profissional ligado ao login
   troca. **Só o emitente assina**: escolhido outro, "Emitir e assinar" apaga e a janela manda emitir sem assinar (vai

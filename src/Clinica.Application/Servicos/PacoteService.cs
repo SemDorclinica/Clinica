@@ -94,6 +94,9 @@ public sealed class PacoteService
     public async Task<PacoteCatalogo> SalvarCatalogoAsync(
         PacoteCatalogo dados, string? operador = null, CancellationToken ct = default)
     {
+        // A segunda barreira mora no SERVIÇO (decisão do dono, dez/2026): o catálogo é do
+        // gerente e do financeiro, e a tela que esquecer o botão não abre a porta.
+        SessaoUsuario.Atual.Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes");
         if (string.IsNullOrWhiteSpace(dados.Nome))
             throw new InvalidOperationException("Dê um nome ao pacote.");
         if (dados.Valor < 0)
@@ -135,6 +138,7 @@ public sealed class PacoteService
 
     public async Task ExcluirDoCatalogoAsync(int catalogoId, CancellationToken ct = default)
     {
+        SessaoUsuario.Atual.Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes");
         await _repo.RemoverPacoteCatalogoAsync(catalogoId, ct);
         await _repo.SalvarAsync(ct);
     }

@@ -26,8 +26,11 @@ namespace Clinica.Tests;
 /// conciliação dos particulares, contagem no relatório por médico — e que quem NÃO marca
 /// continua exatamente como estava.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class ParticularPorHorarioTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

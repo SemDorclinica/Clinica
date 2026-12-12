@@ -82,16 +82,29 @@ public sealed record OpcaoDePacote(int Id, string Rotulo, decimal Valor, int? Va
 /// cada sessão debitada. Quem lê e grava é a tela, com o MESMO <see cref="PacoteService"/>.
 ///
 /// As permissões moram aqui também, porque são TRÊS atos com TRÊS regras: vender, debitar
-/// sessão, orçar e mexer no catálogo são do BALCÃO (<c>VenderPacote</c> OU
-/// <c>EditarFinanceiro</c>); cancelar a venda e devolver sessão ao saldo desfazem o que outra
-/// pessoa registrou e ficam no Financeiro (<c>EditarFinanceiro</c>).
+/// sessão e orçar são do BALCÃO (<c>VenderPacote</c> OU <c>EditarFinanceiro</c>); mudar o
+/// catálogo é do gerente e do financeiro (<c>EditarCatalogoEPrecos</c>, decisão do dono de
+/// dez/2026 — o balcão vende o que está na tabela, não muda a tabela); cancelar a venda e
+/// devolver sessão ao saldo desfazem o que outra pessoa registrou e ficam no Financeiro
+/// (<c>EditarFinanceiro</c>).
 /// </summary>
 public static class PacotesNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
-    /// <summary>Vender, debitar sessão, orçar e o catálogo: um dos dois bits basta (um OU).</summary>
+    /// <summary>Vender, debitar sessão, orçar e VER o catálogo: um dos dois bits basta (um OU).</summary>
     public const Permissao QuemVende = Permissao.VenderPacote | Permissao.EditarFinanceiro;
+
+    /// <summary>
+    /// Cadastrar, editar e excluir pacote do catálogo: só o gerente e o financeiro (decisão
+    /// do dono, dez/2026). A Recepção abre o catálogo para ler, com os botões desligados.
+    /// </summary>
+    public const Permissao QuemEditaCatalogo = Permissao.EditarCatalogoEPrecos;
+
+    /// <summary>A frase do botão desligado — diz a quem pedir, e não só "sem acesso".</summary>
+    public const string SemAcessoAoCatalogo =
+        "Mudar o catálogo de pacotes é do gerente ou do financeiro. A recepção vende o que "
+        + "está no catálogo.";
 
     /// <summary>Cancelar a venda e devolver sessão: só o Financeiro — desfaz dinheiro de outra pessoa.</summary>
     public const Permissao QuemCancela = Permissao.EditarFinanceiro;

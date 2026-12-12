@@ -330,7 +330,27 @@ public enum Permissao
     /// evolução, e bit que ninguém usa vira bit que ninguém revisa. Devolver a alguém é um
     /// clique em Acessos.
     /// </summary>
-    RegistrarEvolucaoEnfermagem = 1 << 30
+    RegistrarEvolucaoEnfermagem = 1 << 30,
+
+    /// <summary>
+    /// Mudar o CATÁLOGO de pacotes e o PREÇO do particular (decisão do dono, Rodada 2,
+    /// dez/2026 — itens R7-D1 da Recepção e A20 do Financeiro).
+    ///
+    /// Existe porque <see cref="VenderPacote"/> juntava dois atos de peso diferente: vender
+    /// um pacote que já está na tabela é atender o paciente; mudar o preço da tabela é
+    /// decidir quanto a clínica cobra de todo mundo. O dono decidiu que o balcão VENDE e
+    /// que o preço e o catálogo são do gerente e do financeiro. A Recepção continua vendo
+    /// o catálogo e a tabela de preços, sem poder mudá-los.
+    ///
+    /// ⚠️ É o bit 31 — o bit de SINAL do <c>int</c>. O valor é <see cref="int.MinValue"/>,
+    /// e a coluna <c>int</c> do banco o guarda sem migration. O cuidado fica em quem CONTA
+    /// bits: contar por <c>(uint)(int)</c>, nunca por <c>(ulong)(long)</c>, que estende o
+    /// sinal e devolve 33 em vez de 1. ESTE é agora o último bit do <c>int</c>: o próximo
+    /// é a migration da coluna para <c>bigint</c>.
+    ///
+    /// Nasce no <see cref="PerfilAcesso.Financeiro"/> (o Gerente recebe tudo).
+    /// </summary>
+    EditarCatalogoEPrecos = unchecked((int)0x80000000)
 }
 
 /// <summary>
@@ -492,7 +512,7 @@ public static class PerfisAcesso
             Permissao.VerAgenda |
             Permissao.VerFichaPaciente |
             Permissao.VerDocumentos |
-            Permissao.VenderPacote |
+            Permissao.VenderPacote | Permissao.EditarCatalogoEPrecos |
             Permissao.VerFinanceiro | Permissao.EditarFinanceiro,
 
         // ===== FATURISTA =====
@@ -669,7 +689,8 @@ public static class PerfisAcesso
         Permissao.VerFichaPaciente => "Ver ficha do paciente",
         Permissao.EditarPaciente => "Cadastrar e editar paciente",
         Permissao.VerDocumentos => "Abrir a central de documentos",
-        Permissao.VenderPacote => "Receber pacientes, vender pacotes e definir preço do particular",
+        Permissao.VenderPacote => "Receber pacientes e vender pacotes",
+        Permissao.EditarCatalogoEPrecos => "Editar catálogo de pacotes e preços do particular",
         Permissao.DispensarRodadaPendencias => "Entrar sem responder à rodada de pendências",
         Permissao.VerProntuario => "Ver prontuário clínico",
         Permissao.EditarProntuario => "Escrever no prontuário",
@@ -722,7 +743,7 @@ public static class PerfisAcesso
             or Permissao.RegistrarEvolucaoEnfermagem => "Clínico (dado sensível)",
 
         Permissao.VerFinanceiro or Permissao.EditarFinanceiro
-            or Permissao.VenderPacote => "Financeiro",
+            or Permissao.VenderPacote or Permissao.EditarCatalogoEPrecos => "Financeiro",
 
         Permissao.VerFaturamento or Permissao.BaixarGuia or Permissao.EstornarBaixa
             or Permissao.RegistrarGlosa or Permissao.GerenciarLotesTiss
@@ -783,11 +804,15 @@ public static class PerfisAcesso
 
         Permissao.VerFinanceiro => "Caixa, conciliação, contas e produção.",
         Permissao.VenderPacote =>
-            "Receber cobranças particulares e emitir recibos; vender pacote de sessões ao paciente, lançar consumo, cadastrar e editar o "
-            + "catálogo de pacotes e o preço do particular por especialidade. É bit próprio "
-            + "de propósito: quem combina preço "
-            + "é o BALCÃO, com o paciente na frente, e dar o financeiro inteiro a ele "
-            + "abriria junto o caixa e as contas.",
+            "Receber cobranças particulares e emitir recibos; vender ao paciente um pacote "
+            + "que já está no catálogo e lançar consumo. Vê o catálogo e os preços, mas NÃO "
+            + "os muda: isso é \"Editar catálogo de pacotes e preços do particular\". É bit "
+            + "próprio porque dar o financeiro inteiro ao balcão abriria junto o caixa e as "
+            + "contas.",
+        Permissao.EditarCatalogoEPrecos =>
+            "Cadastrar, editar e excluir pacote do catálogo e mudar o preço do particular "
+            + "por especialidade. É separado da venda porque mudar o preço da tabela decide "
+            + "quanto a clínica cobra de TODOS os pacientes, e não só de quem está no balcão.",
         Permissao.EditarFinanceiro => "Lançar, realizar e cancelar movimento de caixa.",
 
         Permissao.VerFaturamento => "Ler guias, pendências, lotes e a consulta de guias.",
@@ -900,8 +925,8 @@ public class UsuarioSistema
     /// Esta pessoa APROVA a liberação da trava de consulta dos convênios (nov/2026). É por
     /// PESSOA, e não um bit de <see cref="Permissao"/>, por dois motivos: a clínica tem mais de
     /// um gerente e a direção escolhe QUAIS deles respondem (o pedido da própria gerência), e
-    /// o enum de permissões está no último bit de um <c>int</c> gravado em produção — o
-    /// próximo bit é a migration mais cara do sistema. Quem marca é a direção, em Acessos;
+    /// o enum de permissões está no último bit de um <c>int</c> gravado em produção (desde
+    /// dez/2026 usa até o bit de sinal) — o próximo bit é a migration mais cara do sistema. Quem marca é a direção, em Acessos;
     /// o pedido chega ao WhatsApp cadastrado acima e à conversa com o sistema, no app.
     /// </summary>
     public bool AprovaLiberacaoDeTrava { get; set; }

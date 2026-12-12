@@ -25,7 +25,7 @@
                      Subtitulo="O que a clínica vende e quanto cada paciente ainda tem para usar. Não confundir com a cota do convênio: aquilo o convênio autoriza, isto a clínica vendeu.">
         <button type="button" class="botao icone" @onclick="CarregarAsync" title="Atualizar (F5)" aria-label="Atualizar"><Icone Nome="atualizar" /></button>
         <button type="button" class="botao" disabled="@(!PodeVender)" @onclick="AbrirCatalogo"
-                title="@(PodeVender ? "O que está à venda — cadastrar, editar e tirar da venda. Mudar o preço aqui não reescreve o que já foi vendido." : SemAcesso)"><Icone Nome="lista" />Catálogo…</button>
+                title="@(PodeVender ? (PodeEditarCatalogo ? "O que está à venda — cadastrar, editar e tirar da venda. Mudar o preço aqui não reescreve o que já foi vendido." : "O que está à venda, para consultar. " + PacotesNaTela.SemAcessoAoCatalogo) : SemAcesso)"><Icone Nome="lista" />Catálogo…</button>
         <button type="button" class="botao" disabled="@(!PodeVender)" @onclick="AbrirOrcamento"
                 title="@(PodeVender ? "Orçamento de um pacote do catálogo, para o paciente levar." : SemAcesso)"><Icone Nome="documento" />Orçamento…</button>
         <button type="button" class="botao primario" disabled="@(!PodeVender)" @onclick="Vender"
@@ -143,7 +143,7 @@
 
 @if (_catalogoAberto)
 {
-    <CatalogoPacotesForm Itens="_catalogo" NaoVerificado="_naoVerificado" PodeMexer="PodeVender"
+    <CatalogoPacotesForm Itens="_catalogo" NaoVerificado="_naoVerificado" PodeMexer="PodeEditarCatalogo"
                          AoNovo="NovoNoCatalogo" AoEditar="EditarNoCatalogo" AoExcluir="ExcluirDoCatalogoAsync"
                          AoFechar="() => _catalogoAberto = false" />
 }
@@ -165,7 +165,7 @@
 }
 
 @code {
-    private const string SemAcesso = "Seu acesso não permite vender pacote nem mexer no catálogo.";
+    private const string SemAcesso = "Seu acesso não permite vender pacote.";
 
     private readonly List<LinhaDePacoteVendido> _todos = [];
     private IReadOnlyList<LinhaDePacoteVendido> _linhas = [];
@@ -181,6 +181,7 @@
     private LinhaDePacoteVendido? _sessoes;
 
     private static bool PodeVender => PodeAlgum(PacotesNaTela.QuemVende);
+    private static bool PodeEditarCatalogo => Pode(PacotesNaTela.QuemEditaCatalogo);
     private static bool PodeCancelar => Pode(PacotesNaTela.QuemCancela);
 
     private bool FiltroAtivo => PacotesNaTela.FiltroAtivo(_filtroPaciente, _soAtivos);
@@ -254,7 +255,7 @@
 
     private async Task AbrirCatalogo()
     {
-        if (!ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes")) return;
+        if (!ExigirAlgum(PacotesNaTela.QuemVende, "abrir o catálogo de pacotes")) return;
         // D26 (homologação 11/12): o catálogo é lido de novo ao abrir — o pacote que outra pessoa tirou
         // não aparece mais (antes a lista era a da última leitura da tela).
         await CarregarAsync();
@@ -263,14 +264,14 @@
 
     private void NovoNoCatalogo()
     {
-        if (!ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes")) return;
+        if (!Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes")) return;
         _catalogoEmEdicao = null;
         _editandoCatalogo = true;
     }
 
     private void EditarNoCatalogo(LinhaDeCatalogoPacote linha)
     {
-        if (!ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes")) return;
+        if (!Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes")) return;
         _catalogoEmEdicao = linha;
         _editandoCatalogo = true;
     }
@@ -286,7 +287,7 @@
 
     private async Task ExcluirDoCatalogoAsync(LinhaDeCatalogoPacote linha)
     {
-        if (!ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes")) return;
+        if (!Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes")) return;
         if (!await Dialogos.ConfirmarAsync("Excluir do catálogo", PacotesNaTela.PerguntaDeExcluirDoCatalogo(linha),
                 perigoso: true, confirmar: "Excluir")) return;
 

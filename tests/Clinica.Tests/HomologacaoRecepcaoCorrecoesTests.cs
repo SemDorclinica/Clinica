@@ -17,8 +17,11 @@ namespace Clinica.Tests;
 /// do relatório (<c>homologacao-noite-20261211/recepcao.md</c> e, para R8-B2/R9-A8/R6-A10/R8-A1,
 /// <c>clinico.md</c>) contra o SERVIÇO — a porta que todas as telas usam.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class HomologacaoRecepcaoCorrecoesTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

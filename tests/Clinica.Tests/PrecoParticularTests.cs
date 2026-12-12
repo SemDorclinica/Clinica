@@ -16,8 +16,11 @@ namespace Clinica.Tests;
 /// cadastro. Quem lê é o Finalizar do balcão e a Conciliação — e os dois precisam
 /// propor o MESMO número para a mesma sessão, por isso a regra mora num serviço só.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class PrecoParticularTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly PrecoParticularService _precos;

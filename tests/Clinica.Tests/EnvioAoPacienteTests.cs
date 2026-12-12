@@ -21,8 +21,11 @@ namespace Clinica.Tests;
 ///    o <c>ClinicalDispatchWorker</c> espera: listar sem conteúdo, reservar com conteúdo,
 ///    autorizar UMA vez, relatar sem regredir.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed class EnvioAoPacienteTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn = new("DataSource=:memory:");
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

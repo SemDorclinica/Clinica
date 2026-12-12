@@ -266,8 +266,11 @@ public sealed class CrmDeMentiraTests
     }
 }
 
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed class SementeDoWhatsAppTests(BancoDasTelas banco) : IClassFixture<BancoDasTelas>
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private ServiceProvider Servicos()
     {
         var servicos = new ServiceCollection();

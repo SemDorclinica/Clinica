@@ -59,6 +59,8 @@ public sealed class PrecoParticularService
     public async Task<PrecoParticular> SalvarAsync(
         PrecoParticular dados, string? operador = null, CancellationToken ct = default)
     {
+        // Decisão do dono (dez/2026): o preço é do gerente e do financeiro — barreira no serviço.
+        SessaoUsuario.Atual.Exigir(PrecosParticularNaTela.QuemEdita, "mudar o preço do particular");
         if (string.IsNullOrWhiteSpace(dados.ModalidadeCodigo))
             throw new InvalidOperationException("Diga de qual modalidade é o preço (acupuntura, consulta, BSV…).");
         if (dados.Valor <= 0m)
@@ -111,6 +113,7 @@ public sealed class PrecoParticularService
 
     public async Task ExcluirAsync(int precoId, CancellationToken ct = default)
     {
+        SessaoUsuario.Atual.Exigir(PrecosParticularNaTela.QuemEdita, "mudar o preço do particular");
         await _repo.RemoverPrecoParticularAsync(precoId, ct);
         _ativos = null;
         await _repo.SalvarAsync(ct);

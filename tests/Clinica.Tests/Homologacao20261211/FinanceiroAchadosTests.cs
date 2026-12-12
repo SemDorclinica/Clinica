@@ -16,8 +16,11 @@ namespace Clinica.Tests.Homologacao20261211;
 /// Achados do Financeiro na homologação de 11/12/2026, cada um reproduzido no banco de teste
 /// (SQLite em memória). Dados fictícios.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class FinanceiroAchadosTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

@@ -202,6 +202,13 @@ public sealed record FolhaEmitida(
     public bool Assinado { get; init; }
 
     /// <summary>
+    /// Quem assinou digitalmente (o usuário), nas clínicas assinadas. É o que separa "a
+    /// recepção emitiu e assinou" de "a médica assinou" na regra de cancelamento da
+    /// recepção (<see cref="PapeisDaRecepcao"/>, dez/2026). Nulo no financeiro.
+    /// </summary>
+    public int? AssinadoPorUsuarioId { get; init; }
+
+    /// <summary>
     /// O papel é dos que o PACIENTE assina (termo) e ele ainda não assinou nem recusou — homologação
     /// R2, R1-A8: a lista escrevia "Válida" num termo que ninguém assinou. A tela escreve
     /// "Aguardando assinatura". Falso no financeiro e no cancelado.
@@ -545,6 +552,7 @@ public sealed class CentralDocumentosService
         PublicadoAte = d.PublicadoAte,
         JaTeveLink = !string.IsNullOrWhiteSpace(d.TokenPublicacao),
         Assinado = d.AssinaturaTipo is not null,
+        AssinadoPorUsuarioId = d.AssinadoPorUsuarioId,
         AguardaAssinaturaDoPaciente = d.AguardaAssinaturaDoPaciente,
         Chave = Catalogo.FirstOrDefault(f => f.TipoClinico == d.Tipo)?.Chave ?? string.Empty
     };
@@ -567,9 +575,14 @@ public sealed class CentralDocumentosService
     /// </summary>
     /// <param name="chaveFolha">Uma folha só, ou null para todas.</param>
     /// <param name="pacienteId">Um paciente só, ou null para todos.</param>
+    /// <param name="orcamentosDe">
+    /// R17-A3 (decisão do dono, dez/2026): o login cujos ORÇAMENTOS entram mesmo sem o acesso
+    /// de ver o financeiro — a recepção acha o orçamento que acabou de emitir em Pacotes.
+    /// Os de outras pessoas continuam fora. Ver <see cref="PapeisDaRecepcao.OrcamentosProprios"/>.
+    /// </param>
     public async Task<IReadOnlyList<FolhaEmitida>> EmitidasAsync(
         DateOnly inicio, DateOnly fim, string? chaveFolha = null, int? pacienteId = null,
-        CancellationToken ct = default, Permissao? acessos = null)
+        CancellationToken ct = default, Permissao? acessos = null, string? orcamentosDe = null)
     {
         var folha = chaveFolha is null ? null : Folha(chaveFolha);
 
@@ -617,7 +630,7 @@ public sealed class CentralDocumentosService
         }
 
         return lista
-            .Where(f => acessos is not { } a || Alcanca(a, f.Chave))
+            .Where(f => acessos is not { } a || Alcanca(a, f.Chave) || OrcamentoDe(orcamentosDe, f))
             .OrderByDescending(f => f.Data)
             .ThenByDescending(f => f.CriadoEm)
             .ToList();
@@ -629,6 +642,12 @@ public sealed class CentralDocumentosService
     /// </summary>
     private static bool Alcanca(Permissao acessos, string chave)
         => Folha(chave) is { } f && PodeVer(acessos, f);
+
+    /// <summary>O orçamento é DESTE login? (o próprio, nunca o de outra pessoa)</summary>
+    private static bool OrcamentoDe(string? login, FolhaEmitida f)
+        => !string.IsNullOrWhiteSpace(login)
+           && PapeisDaRecepcao.EhOrcamento(f)
+           && string.Equals(f.CriadoPor?.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase);
 
     // O RESUMO não é método deste serviço: é `ResumoFolhas.Montar`, sobre a lista que a
     // tela já leu. Ver o ⚠️ no tipo — a versão antiga refazia a consulta e, com o recorte

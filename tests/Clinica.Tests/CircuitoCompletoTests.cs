@@ -27,8 +27,11 @@ namespace Clinica.Tests;
 /// Estes testes percorrem o caminho inteiro, uma vez por circuito, afirmando o ELO — não
 /// a regra de cada ponta, que já tem teste próprio.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class CircuitoCompletoTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

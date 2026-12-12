@@ -17,8 +17,11 @@ namespace Clinica.Tests;
 /// apaga) e o conteúdo fica GRAVADO na emissão — a segunda via tem de sair igual à que
 /// o paciente levou, mesmo que o prontuário tenha andado no meio tempo.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class DocumentosClinicosTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

@@ -11,8 +11,11 @@ using Xunit;
 
 namespace Clinica.Tests;
 
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed partial class AtendimentoTabletTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection connection=new("Data Source=:memory:");
     private readonly ClinicaDbContext db;
     private readonly ClinicaRepositorio repo;

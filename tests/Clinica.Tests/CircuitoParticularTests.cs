@@ -23,8 +23,11 @@ namespace Clinica.Tests;
 /// assinatura de sempre: <b>nada falhava</b>. Build verde, 2266 testes verdes, e a clínica
 /// atendendo de graça sem saber.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class CircuitoParticularTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private const string CodigoParticular = "Particular";
 
     private readonly SqliteConnection _conn;

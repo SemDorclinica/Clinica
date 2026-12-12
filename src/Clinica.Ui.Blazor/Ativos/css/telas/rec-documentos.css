@@ -83,6 +83,12 @@
   padding:var(--space-3) var(--space-4);border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--fundo)}
 .orc-livre-total strong{font-size:var(--text-h3-size);font-variant-numeric:tabular-nums}
 
+/* ===== Cancelar desligado pela regra da recepção (R16-A3 / R17-A3, dez/2026) =====
+   O item fica no menu, apagado, e a frase de a quem pedir aparece logo abaixo — no tablet não há title. */
+.rd-menu-lista button[disabled]{color:var(--texto-secundario);cursor:not-allowed}
+.rd-menu-lista button[disabled]:hover{background:transparent}
+.dc-menu-recusa{display:block;padding:0 var(--space-3) var(--space-2);font-size:var(--text-small-size);white-space:normal}
+
 /* ===== O ⋯ da lista (nov/2026) =====
    O menu sai da tabela e é irmão do fundo que o fecha. Na tela estreita (o cartão do celular), vira uma folha
    no rodapé, inteira na tela e com alvos de toque de 44px — no iPhone o menu solto ficava sob o fundo. */

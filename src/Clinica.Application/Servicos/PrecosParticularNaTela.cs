@@ -32,15 +32,20 @@ public sealed record OpcaoDeCatalogo(string? Codigo, string Nome);
 /// atendida</b> (opcional — separa a consulta de psiquiatria da de geriatria). O mais específico
 /// ganha, tem vigência e é PROPOSTA (o desconto é dado no clique).
 ///
-/// A permissão é <c>VenderPacote</c> OU <c>EditarFinanceiro</c> — o mesmo corte da venda de
-/// pacote: combinar preço é do balcão, com o paciente na frente.
+/// A permissão é <c>EditarCatalogoEPrecos</c> (decisão do dono, dez/2026): mudar o preço da
+/// tabela decide quanto a clínica cobra de todo mundo, e fica com o gerente e o financeiro.
+/// A Recepção continua LENDO a tabela — é dela que sai a proposta no balcão.
 /// </summary>
 public static class PrecosParticularNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
-    public const Permissao QuemEdita =
-        Permissao.VenderPacote | Permissao.EditarFinanceiro;
+    public const Permissao QuemEdita = Permissao.EditarCatalogoEPrecos;
+
+    /// <summary>A frase do botão desligado — diz a quem pedir.</summary>
+    public const string SemAcesso =
+        "Mudar o preço do particular é do gerente ou do financeiro. A recepção usa a "
+        + "tabela, mas não a muda.";
 
     public const string QualquerEspecialidade = "qualquer especialidade";
 
