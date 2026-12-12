@@ -122,8 +122,16 @@ public class DocumentosEmitidosNaTelaTests
 
     [Fact]
     public void Conferencia_de_papel_valido_diz_folha_numero_paciente_data_e_valido()
-        => ConferenciaPeloCodigo.Achado(Doc()).Should().Be(
+    {
+        // Dez/2026 (R6-A3): "válido" só para quem foi assinado digitalmente; o papel sem assinatura diz isso.
+        var assinado = Doc();
+        assinado.AssinaturaTipo = TipoAssinatura.EletronicaAvancada;
+        assinado.AssinadoEm = new DateTime(2026, 10, 3, 11, 0, 0);
+        ConferenciaPeloCodigo.Achado(assinado).Should().Be(
             $"{CentralDocumentosService.RotularClinico(TipoDocumentoClinico.Receita)} 2026/0012 · Maria Silva · emitido em 03/10/2026 · válido");
+        ConferenciaPeloCodigo.Achado(Doc()).Should().Be(
+            $"{CentralDocumentosService.RotularClinico(TipoDocumentoClinico.Receita)} 2026/0012 · Maria Silva · emitido em 03/10/2026 · {ConferenciaPeloCodigo.NaoAssinado}");
+    }
 
     [Fact]
     public void Conferencia_de_cancelado_diz_quando_e_o_motivo_e_sem_motivo_nao_fica_em_branco()

@@ -52,6 +52,22 @@ public static class ValidacaoFormularioTablet
             throw ErroFormularioTablet.Criar(DocumentoClinicoService.FraseDiasAfastamento);
     }
 
+    /// <summary>Janela do início do afastamento, em dias, para trás e para a frente de hoje (R2-A3).</summary>
+    public const int JanelaInicioAfastamentoDias = 30;
+
+    public static readonly string FraseInicioAfastamento =
+        $"O início do afastamento precisa estar a até {JanelaInicioAfastamentoDias} dias de hoje, para trás ou para a frente.";
+
+    /// <summary>
+    /// O início do afastamento informado no posto (dez/2026, R2-A3/R6-D1). Data implausível (1900, o ano que vem)
+    /// é erro de digitação num papel que o RH lê; vazio vale "hoje".
+    /// </summary>
+    public static void InicioAfastamento(DateOnly? inicio, DateOnly hoje)
+    {
+        if (inicio is { } i && Math.Abs(i.DayNumber - hoje.DayNumber) > JanelaInicioAfastamentoDias)
+            throw ErroFormularioTablet.Criar(FraseInicioAfastamento);
+    }
+
     /// <summary>Documento e prescrição recusam cancelamento sem motivo.</summary>
     public static void MotivoCancelamento(string? motivo)
     {

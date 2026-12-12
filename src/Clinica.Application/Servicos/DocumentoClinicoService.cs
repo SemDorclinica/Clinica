@@ -377,6 +377,20 @@ public sealed class DocumentoClinicoService
     public async Task<DocumentoClinico> EmitirRelatorioEvolucaoAsync(
         int pacienteId, int? profissionalId = null, DateOnly? inicio = null, DateOnly? fim = null,
         string? operador = null, CancellationToken ct = default)
+        => await EmitirAsync(
+            await MontarRelatorioEvolucaoAsync(pacienteId, profissionalId, inicio, fim, ct)
+            ?? throw new InvalidOperationException(SemRegistroParaRelatar), operador, ct);
+
+    public const string SemRegistroParaRelatar = "Não há registro no prontuário para relatar neste período.";
+
+    /// <summary>
+    /// O relatório de evolução MONTADO e ainda não emitido — período, resumo e as sessões como itens
+    /// (dez/2026, R6-A4: o posto emitia o relatório só com o texto do médico, e a tabela "Sessões do período"
+    /// saía vazia; agora as duas portas montam aqui). Null quando não há registro algum no período.
+    /// </summary>
+    public async Task<DocumentoClinico?> MontarRelatorioEvolucaoAsync(
+        int pacienteId, int? profissionalId = null, DateOnly? inicio = null, DateOnly? fim = null,
+        CancellationToken ct = default)
     {
         var evolucoes = (await _prontuario.DoPacienteAsync(pacienteId, ct))
             .Where(e => (inicio is null || e.Data >= inicio) && (fim is null || e.Data <= fim))
@@ -401,8 +415,7 @@ public sealed class DocumentoClinicoService
             .ToList();
 
         if (evolucoes.Count == 0 && enfermagem.Count == 0)
-            throw new InvalidOperationException(
-                "Não há registro no prontuário para relatar neste período.");
+            return null;
 
         var comPar = evolucoes.Where(e => e.TemParEva).ToList();
 
@@ -580,7 +593,7 @@ public sealed class DocumentoClinicoService
                       + $"para {g[^1].PontuacaoFormatada} em {g[^1].Data:dd/MM/yyyy}")) + ".";
         }
 
-        return await EmitirAsync(new DocumentoClinico
+        return new DocumentoClinico
         {
             Tipo = TipoDocumentoClinico.RelatorioEvolucao,
             PacienteId = pacienteId,
@@ -592,7 +605,7 @@ public sealed class DocumentoClinicoService
             PeriodoFim = ultima,
             Corpo = corpo,
             Itens = datados.OrderBy(d => d.Data).Select(d => d.Item).ToList()
-        }, operador, ct);
+        };
     }
 
     /// <summary>
@@ -989,6 +1002,11 @@ public sealed class DocumentoClinicoService
     public async Task<string?> PerguntaDoComparecimentoAsync(int pacienteId, DateOnly dia, CancellationToken ct = default)
         => Clinica.Application.Modelos.RegraDoComparecimento.PerguntaAntesDeEmitir(
             await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, dia, ct), dia);
+
+    /// <summary>As horas de chegada e saída da declaração, lidas da agenda do paciente naquele dia (R6-A5).</summary>
+    public async Task<(TimeOnly? Chegada, TimeOnly? Saida)> HorasDoComparecimentoAsync(int pacienteId, DateOnly dia, CancellationToken ct = default)
+        => Clinica.Application.Modelos.RegraDoComparecimento.HorasDoDia(
+            await _repo.AgendamentosDoPacienteNoDiaAsync(pacienteId, dia, ct));
 
     /// <summary>Documento que só vale assinado por profissional habilitado — a definição
     /// mora em <see cref="AssinanteDoDocumento.Exige"/>, que a tela também lê.</summary>

@@ -25,6 +25,23 @@ public static class RegraDoComparecimento
         => dia is { } d && d > hoje ? RecusaDiaFuturo : null;
 
     /// <summary>
+    /// As horas de chegada e saída que a declaração imprime, lidas dos horários do paciente NAQUELE dia
+    /// (dez/2026, R6-A5/R8-D5: a do posto saía "no horário do atendimento", a da gestão "das 01:00 às 01:40").
+    /// Chegada: a mais cedo entre chegada registrada e início do atendimento; saída: o fim de atendimento mais
+    /// tarde. Saída antes da chegada não sai (dado incoerente vira papel incoerente).
+    /// </summary>
+    public static (TimeOnly? Chegada, TimeOnly? Saida) HorasDoDia(IEnumerable<Agendamento> horariosDoDia)
+    {
+        var lista = horariosDoDia.Where(a => a.Status is not (StatusAgendamento.Cancelado or StatusAgendamento.Faltou)).ToList();
+        var chegada = lista.Select(a => a.ChegadaEm ?? a.InicioAtendimentoEm).Where(h => h is not null).Min();
+        var saida = lista.Select(a => a.FimAtendimentoEm).Where(h => h is not null).Max();
+        TimeOnly? c = chegada is { } x ? TimeOnly.FromDateTime(x) : null;
+        TimeOnly? s = saida is { } y ? TimeOnly.FromDateTime(y) : null;
+        if (chegada is not null && saida is not null && saida < chegada) s = null;
+        return (c, s);
+    }
+
+    /// <summary>
     /// A pergunta antes de emitir, lida dos horários do paciente NAQUELE dia. Nula quando a agenda
     /// mostra presença (chegada registrada, sessão realizada ou lançada por fora).
     /// </summary>

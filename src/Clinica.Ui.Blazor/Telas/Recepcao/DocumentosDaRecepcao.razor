@@ -1010,11 +1010,7 @@
                 .RegistrarAsync(achado.PacienteId, Operador, OrigemAcessoProntuario.Documento);
             _conferidoCancelado = achado.Cancelado;
 
-            var quem = achado.Paciente?.Nome ?? "(paciente removido)";
-            var situacao = achado.Cancelado
-                ? $"CANCELADO em {achado.CanceladoEm:dd/MM/yyyy} — {achado.MotivoCancelamento}"
-                : "válido";
-            _conferido = $"{rotulo} {achado.Numero} · {quem} · emitido em {Formato.Data(achado.Data)} · {situacao}";
+            _conferido = ConferenciaPeloCodigo.Achado(achado);
         }
         catch (Exception ex)
         {
