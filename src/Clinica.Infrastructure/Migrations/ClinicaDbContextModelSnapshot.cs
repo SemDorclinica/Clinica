@@ -5491,6 +5491,9 @@ namespace Clinica.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("SexoAConferir")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Telefone")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");

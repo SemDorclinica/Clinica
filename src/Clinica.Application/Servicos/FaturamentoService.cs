@@ -24,6 +24,19 @@ public sealed class FaturamentoService
            ". Atualize a tela. Para trocar o número, estorne a baixa em Faturados e dê a baixa de novo.";
 
     /// <summary>
+    /// G6-A1 (decisão do dono, 12/12/2026): o paciente veio da importação sem sexo e ninguém o
+    /// escolheu ainda. A guia de CONVÊNIO dele espera — nenhum dado inventado vai para a operadora
+    /// (a regra da Petrobras, por exemplo, escolhe a especialidade pelo sexo). Particular não chega
+    /// aqui (código não aplicável) e agenda e atendimento não passam por este serviço.
+    /// </summary>
+    public static bool SexoTravaAGuia(CodigoFaturamento codigo) => codigo.Atendimento?.Paciente?.SexoAConferir == true;
+
+    /// <summary>A frase da trava (G6-A1): o que falta, quem resolve e onde.</summary>
+    public static string RecusaSexoAConferir(string? paciente)
+        => $"Falta o sexo de {(string.IsNullOrWhiteSpace(paciente) ? "o paciente" : paciente.Trim())} no cadastro: a ficha veio da importação "
+           + "\"a conferir\". A recepção escolhe o sexo na ficha do paciente (Editar cadastro), e a guia fica liberada na hora.";
+
+    /// <summary>
     /// Verdadeiro quando a data da baixa passa de hoje, pelo relógio da máquina. Máquina em UTC fica
     /// À FRENTE do horário de Brasília, então também não recusa o dia certo.
     /// </summary>
@@ -65,6 +78,10 @@ public sealed class FaturamentoService
         // impressa. Trocar o número de uma guia baixada é o caminho do ESTORNO, que pede motivo.
         if (codigo.Baixado)
             throw new InvalidOperationException(RecusaJaBaixada(codigo));
+
+        // G6-A1: mesmo caminho único — as quatro portas de baixa (e o envio, que confere antes) param aqui.
+        if (SexoTravaAGuia(codigo))
+            throw new InvalidOperationException(RecusaSexoAConferir(codigo.Atendimento?.Paciente?.Nome));
 
         numeroGuia = RegraNumeroGuia.Normalizar(numeroGuia, FormatoDaGuia(codigo));
 
@@ -171,6 +188,8 @@ public sealed class FaturamentoService
             throw new InvalidOperationException("Só guia em aberto é conferida para envio.");
         if (!GuiaAnsNaBaixa.Exige(codigo))
             throw new InvalidOperationException("Esta guia não pede a conferência no padrão ANS.");
+        if (SexoTravaAGuia(codigo))
+            throw new InvalidOperationException(RecusaSexoAConferir(codigo.Atendimento?.Paciente?.Nome));
         guia = GuiaAnsNaBaixa.ComRegrasDa(guia, GuiaAnsNaBaixa.OperadoraDa(codigo));
         var erros = GuiaAnsNaBaixa.Validar(guia);
         if (erros.Count > 0)

@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (200 tópicos, na ordem do arquivo)
+## Índice (201 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -211,6 +211,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - A FILA DA ENFERMAGEM SÓ PERDE LINHA POR AÇÃO DA RECEPÇÃO
 - Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números (dez/2026)
 - Financeiro e faturamento depois da homologação de 11/12/2026: datas digitadas, data do fluxo, categoria da origem e as travas de gravação dupla
+- Sexo "a conferir" da importação trava só a guia do convênio (G6-A1, decisão do dono 12/12/2026)
 
 ---
 
@@ -5247,3 +5248,28 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     não há caso legítimo); corrigir o número de uma guia já baixada mantém a glosa dela.
   - **Não feito de propósito**: dígito verificador do CNPJ da clínica (D22) — testes, sementes e a
     homologação usam CNPJs fictícios sem DV válido; só o e-mail ganhou crítica.
+
+- **Sexo "a conferir" da importação trava só a guia do convênio (G6-A1, decisão do dono 12/12/2026)** (`Paciente.SexoAConferir`;
+  `ImportacaoPacientesService.SexoFicaAConferir`; `FaturamentoService.SexoTravaAGuia` e
+  `RecusaSexoAConferir`). A coluna `Sexo` não é anulável e o padrão dela é `Masculino`: a ficha
+  importada com o sexo em branco (ou com um valor que a importação não entende, como "S")
+  ganhava um sexo que ninguém escolheu, e ele iria para a guia da operadora. Agora a ficha entra
+  com `SexoAConferir = true`.
+  - **Só a guia do convênio espera.** `DarBaixaAsync` e `ConferirGuiaAnsAsync` recusam com a
+    frase do que falta e onde resolver ("Editar cadastro" na ficha). Como o lote só leva guia
+    baixada, a trava vale também para o lote e o XML. As quatro portas de baixa passam pelo
+    serviço. Agenda, atendimento, particular (`NaoAplicavel`, não chega à baixa) e os outros
+    pacientes seguem iguais. Nenhum campo novo vai ao XML: o XSD 4.01.00 não muda.
+  - **O cadastro abre o sexo em BRANCO** (`DadosDoCadastro.SexoVeioAConferir`, com a dica), e
+    o Salvar só passa com uma escolha. `Aplicar` limpa a marca: a guia fica liberada na hora.
+    No formulário de baixa, o atalho "Abrir o cadastro" abre a ficha por cima da baixa e relê
+    o paciente ao fechar, sem perder o que já foi digitado.
+  - **Reimportar** com o sexo preenchido completa a ficha marcada e tira a marca; ficha com
+    sexo já escolhido não é trocada.
+  - ⚠️ **Fichas importadas ANTES desta mudança não têm a marca** (a migration é aditiva, com
+    `false`): não há como distinguir um `Masculino` escolhido de um padrão antigo.
+  - ⚠️ **A especialidade da Petrobras é escolhida pelo sexo no lançamento.** O atendimento de
+    uma ficha "a conferir" é lançado com o padrão; preencher o sexo depois destrava a guia, mas
+    não recalcula o código já gerado.
+  - **Não implementado (R8-A3, recusado pelo dono em 12/12/2026):** travar a guia sem número de
+    carteirinha. Aguarda a decisão final; não implemente.

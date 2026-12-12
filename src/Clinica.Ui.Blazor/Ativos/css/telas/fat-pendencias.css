@@ -62,6 +62,8 @@
 .fat-baixa-guia .guia-resumo{display:flex;flex-direction:column;gap:2px;padding:var(--space-3) var(--space-4);margin-bottom:var(--space-3);
   border-radius:var(--radius-control);background:var(--info-suave);color:var(--info-texto)}
 .fat-baixa-guia .guia-resumo .principal{color:var(--info-texto)}
+/* G6-A1: a trava do sexo "a conferir" — o aviso e o atalho para o cadastro, juntos. */
+.fat-baixa-sexo{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);margin-bottom:var(--space-3)}
 .fat-baixa-guia .aviso{margin-bottom:var(--space-3)}
 .numero-guia{font-variant-numeric:tabular-nums;letter-spacing:.02em}
 /* A guia ANS dentro da baixa (guias da Saúde Petrobras): quatro blocos, como no portal da

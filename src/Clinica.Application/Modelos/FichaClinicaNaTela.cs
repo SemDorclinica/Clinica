@@ -27,7 +27,7 @@ public static class FichaClinicaNaTela
         Ou(p.TelefoneFormatado, "não informado"),
         Ou(p.Email, "não informado"),
         Ou(p.Endereco, "não informado"),
-        RotulosEnum.De(p.Sexo),
+        p.SexoAConferir ? "A conferir (veio da importação sem sexo)" : RotulosEnum.De(p.Sexo),
         // Sem código, ninguém escolheu (R4-D3): a família sozinha é o padrão da entidade, não uma resposta.
         string.IsNullOrWhiteSpace(p.ModalidadePreferidaCodigo) ? "não definida" : CatalogoModalidades.Nome(p.ModalidadePreferidaCodigo),
         Ou(p.Observacoes, "Nenhuma observação de cadastro."),
