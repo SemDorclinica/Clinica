@@ -34,6 +34,21 @@ if(args[0]=="migrar")
     // aqui ninguém tinha aplicado a migration antes disso. Só banco de homologação (o regex acima).
     await using var hml=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
         new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
+    // X2-A1 (dez/2026): na produção quem migra é o "clinica", dono das tabelas e SEM superusuário. Com o
+    // papel dos apps instalado na homologação (deploy/vps/instalar-desktop-hml.sh), o ensaio migra COMO ele
+    // — a conexão é aberta aqui, o SET ROLE vale para a sessão e o EF reusa a conexão aberta. Assim a
+    // tabela nova nasce do mesmo dono que terá na produção, e o 42501 que a produção daria aparece aqui.
+    // Sem o papel (banco recém-semeado), migra como antes.
+    await hml.Database.OpenConnectionAsync();
+    var dono=await hml.Database.SqlQueryRaw<string>(
+        "SELECT pg_get_userbyid(relowner) AS \"Value\" FROM pg_class WHERE oid=to_regclass('public.\"__EFMigrationsHistory\"')")
+        .FirstOrDefaultAsync();
+    if(dono is not null && dono!="postgres")
+    {
+        if(!Regex.IsMatch(dono,"^[a-z][a-z0-9_-]*$")) throw new InvalidOperationException("Dono inesperado do histórico de migrations.");
+        await hml.Database.ExecuteSqlRawAsync($"SET ROLE \"{dono}\"");
+        Console.WriteLine($"HOMOLOGACAO_MIGRA_COMO; papel={dono}");
+    }
     var pendentes=(await hml.Database.GetPendingMigrationsAsync()).ToList();
     await hml.Database.MigrateAsync();
     var ultima=(await hml.Database.GetAppliedMigrationsAsync()).LastOrDefault()??"nenhuma";
