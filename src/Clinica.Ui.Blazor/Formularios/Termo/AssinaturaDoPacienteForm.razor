@@ -17,7 +17,7 @@
 @inherits TelaBase
 @inject IJSRuntime JS
 
-<Modal Titulo="@_coleta.Titulo" Largura="largo" AoFechar="AoFechar"
+<Modal Titulo="@_coleta.Titulo" Largura="largo" AoFechar="FecharAsync"
        Subtitulo="@($"{_coleta.PacienteNome} · Termo nº {_coleta.Numero}")">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_coleta.SessaoDoTermo))
@@ -39,7 +39,10 @@
             <section class="assin-bloco">
                 <div class="assin-bloco-topo">
                     <p class="assin-rotulo">DECLARAÇÕES DO PACIENTE</p>
-                    <button type="button" class="botao" @onclick="_coleta.ConfirmarTodas">Marcar todas como Sim</button>
+                    @if (ColetaDoTermoEmAndamento.PodeMarcarTodas)
+                    {
+                        <button type="button" class="botao" @onclick="_coleta.ConfirmarTodas">Marcar todas como Sim</button>
+                    }
                 </div>
                 <p class="secundario">Leia cada uma com o paciente. Responder NÃO não impede nada: o termo é emitido do mesmo jeito, com a resposta escrita, e quem decide adiar o procedimento é quem vai fazê-lo.</p>
                 @foreach (var d in _coleta.Declaracoes)
@@ -152,7 +155,7 @@
     <Rodape>
         <button type="button" class="botao contorno-perigo" disabled="@(!ColetaDoTermoEmAndamento.PodeColher || _coleta.Carregando)" @onclick="RecusarAsync">Paciente recusou assinar</button>
         <span class="assin-rodape-espaco"></span>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao" disabled="@_fechando" @onclick="FecharAsync">Cancelar</button>
         <button type="button" class="botao primario" disabled="@(!_coleta.PodeConfirmar)" @onclick="ConfirmarAsync">Confirmar assinatura</button>
     </Rodape>
 </Modal>
@@ -203,6 +206,21 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — área de assinatura do paciente sem o módulo JS", ex);
         }
+    }
+
+    private bool _fechando;
+
+    /// <summary>
+    /// Cancelar/X/Esc sem assinar (R1-A8): o termo que esta coleta emitiu não pode ficar "Válida"
+    /// — a regra (o que se cancela e o que fica) é do <see cref="ColetaDoTermoEmAndamento.DescartarSemAssinaturaAsync"/>.
+    /// </summary>
+    private async Task FecharAsync()
+    {
+        if (_fechando) return;
+        _fechando = true;
+        try { await _coleta.DescartarSemAssinaturaAsync(); }
+        finally { _fechando = false; }
+        await AoFechar.InvokeAsync();
     }
 
     private void AoMudar() => _ = InvokeAsync(StateHasChanged);

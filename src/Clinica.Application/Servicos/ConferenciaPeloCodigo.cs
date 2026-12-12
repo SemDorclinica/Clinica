@@ -46,11 +46,27 @@ public static class ConferenciaPeloCodigo
     public static string Achado(DocumentoClinico doc)
     {
         var quem = doc.Paciente?.Nome ?? "(paciente removido)";
-        var situacao = doc.Cancelado
-            ? $"CANCELADO em {doc.CanceladoEm?.ToString("dd/MM/yyyy", PtBr)} — {(string.IsNullOrWhiteSpace(doc.MotivoCancelamento) ? DocumentosEmitidosNaTela.SemMotivo : doc.MotivoCancelamento)}"
-            : "válido";
+        var situacao = Situacao(doc);
         return $"{CentralDocumentosService.RotularClinico(doc.Tipo)} {doc.Numero} · {quem} · "
                + $"emitido em {doc.Data.ToString("dd/MM/yyyy", PtBr)} · {situacao}";
+    }
+
+    /// <summary>A situação de quem não foi assinado digitalmente (dez/2026, R6-A3) — a mesma ressalva do rodapé do PDF.</summary>
+    public const string NaoAssinado = "não assinado digitalmente — só vale com a assinatura à caneta no papel";
+
+    /// <summary>
+    /// A situação que a conferência afirma (dez/2026, R6-A3). "válido" só para quem foi assinado
+    /// digitalmente (ou é um termo, que vale pela assinatura do PACIENTE): o papel sem assinatura digital
+    /// existe no sistema, mas a conferência não pode chamá-lo de "válido" sem ressalva — quem confere não
+    /// vê a caneta. Mesma regra do selo "SEM ASSINATURA DIGITAL" do PDF.
+    /// </summary>
+    public static string Situacao(DocumentoClinico doc)
+    {
+        if (doc.Cancelado)
+            return $"CANCELADO em {doc.CanceladoEm?.ToString("dd/MM/yyyy", PtBr)} — {(string.IsNullOrWhiteSpace(doc.MotivoCancelamento) ? DocumentosEmitidosNaTela.SemMotivo : doc.MotivoCancelamento)}";
+        return DocumentosClinicosPdfService.SemAssinaturaDigital(doc, paraAssinaturaEletronica: false, previa: false)
+            ? NaoAssinado
+            : "válido";
     }
 
     /// <summary>"Recibo REC 2026/0011 · Maria Silva · emitido em 11/12/2026 · válido" (B13).</summary>

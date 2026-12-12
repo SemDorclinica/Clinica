@@ -93,9 +93,9 @@
     private async Task EmitirAsync()
     {
         if (_ocupado) return;
-        _mensagem = _erroPacote = _erroDestinatario = null;
-        if (_pacoteId is not { } pacoteId) { _erroPacote = "Escolha o pacote a orçar."; return; }
-        if (string.IsNullOrWhiteSpace(_destinatario)) { _erroDestinatario = "Diga para quem é o orçamento."; return; }
+        // R17-D2: as duas faltas de uma vez, no campo e no aviso de baixo (que não depende do campo).
+        (_erroPacote, _erroDestinatario, _mensagem) = PacotesNaTela.FaltaNoOrcamento(_pacoteId, _destinatario);
+        if (_mensagem is not null || _pacoteId is not { } pacoteId || string.IsNullOrWhiteSpace(_destinatario)) return;
 
         try
         {

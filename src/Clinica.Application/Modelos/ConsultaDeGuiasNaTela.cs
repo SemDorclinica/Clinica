@@ -114,6 +114,20 @@ public static class ConsultaDeGuiasNaTela
         _ => null
     };
 
+    /// <summary>
+    /// R8-A4 (homologação 11/12/2026): valor e profissional executante da guia TISS conferida
+    /// na baixa ("R$ 139,00 · Dra. Fulana"). Guia sem conferência ainda não tem nenhum dos
+    /// dois no sistema e responde null; a tela não inventa um valor que não existe.
+    /// </summary>
+    public static string? ValorEProfissional(CodigoFaturamento c)
+    {
+        if (c.GuiaAns is not { } g) return null;
+        var partes = new List<string>(2);
+        if (g.ValorProcedimento > 0m) partes.Add(g.ValorProcedimento.ToString("C", PtBr));
+        if (!string.IsNullOrWhiteSpace(g.NomeProfissional)) partes.Add(g.NomeProfissional.Trim());
+        return partes.Count == 0 ? null : string.Join(" · ", partes);
+    }
+
     /// <summary>O que a guia É: "Acupuntura · 1º código".</summary>
     public static string Codigo(CodigoFaturamento c) => $"{RotulosEnum.De(c.Tipo)} · {RotulosEnum.De(c.Ordem)}";
 

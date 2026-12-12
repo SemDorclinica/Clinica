@@ -103,6 +103,20 @@ public static class RelatorioDeAtendimentosRegras
     public static IReadOnlyList<StatusAgendamento> SituacoesDoFiltro { get; } =
         [StatusAgendamento.Realizado, StatusAgendamento.Faltou, StatusAgendamento.Cancelado, StatusAgendamento.Agendado];
 
+    /// <summary>
+    /// As opções do filtro Convênio (R1-D18): "Particular" primeiro e UMA vez. O catálogo garante
+    /// uma linha "Particular" própria (e a clínica pode ter criado a dela) — listá-la ao lado do
+    /// "Particular" do filtro dava duas opções iguais. Convênio que NÃO gera guia sai da lista pelo
+    /// mesmo motivo: o relatório já o conta como particular (<see cref="BateConvenio"/>), e
+    /// escolhê-lo pelo código devolveria a lista vazia.
+    /// </summary>
+    public static IReadOnlyList<(string Valor, string Rotulo)> OpcoesDeConvenio(IEnumerable<ConvenioCadastro> catalogo)
+        => [(Particular, "Particular"),
+            .. catalogo.Where(c => c.GeraGuia
+                                   && !string.Equals(c.Nome?.Trim(), "Particular", StringComparison.OrdinalIgnoreCase))
+                       .OrderBy(c => c.Nome)
+                       .Select(c => (c.Codigo, c.Ativo ? c.Nome : $"{c.Nome} (inativo)"))];
+
     /// <summary>Recusa o período impossível antes de ir ao banco; nulo = válido.</summary>
     public static string? Recusa(FiltroRelatorioAtendimentos f)
         => f.Fim < f.Inicio ? "A data final está antes da inicial."

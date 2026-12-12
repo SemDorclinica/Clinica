@@ -666,9 +666,62 @@ public sealed class ColetaDoTermoEmAndamento : IDisposable
         }
     }
 
+    /// <summary>O motivo gravado quando a coleta fecha sem assinatura nem recusa (R1-A8).</summary>
+    public const string MotivoColetaSemAssinatura = "Coleta cancelada sem assinatura do paciente.";
+
+    /// <summary>
+    /// A coleta foi FECHADA (Cancelar, X, Esc) sem "Confirmar assinatura" nem "Paciente recusou
+    /// assinar" — homologação R2, R1-A8: o termo que esta abertura emitiu ficava "Válida", com
+    /// número e código, e a 2ª via saía sem assinatura.
+    ///
+    /// O termo emitido AQUI é cancelado com <see cref="MotivoColetaSemAssinatura"/> (a linha fica,
+    /// como todo registro clínico — só deixa de valer). Ficam como estão, de propósito:
+    /// <list type="bullet">
+    /// <item>o termo que já EXISTIA (<see cref="DocumentoExistenteId"/>): quem reabre a coleta de um
+    /// termo por assinar não pode perdê-lo ao desistir de novo — ele continua "Aguardando assinatura";</item>
+    /// <item>o termo com o LINK no celular (<see cref="AguardandoCelular"/>) ou com o traço que já
+    /// chegou de lá: o paciente assina com a janela fechada e a coleta é reaberta pelo id.</item>
+    /// </list>
+    /// Falha aqui não impede o fechamento: vai para o log, e o termo continua "Aguardando assinatura".
+    /// </summary>
+    /// <returns>Verdadeiro quando o termo foi cancelado.</returns>
+    public async Task<bool> DescartarSemAssinaturaAsync()
+    {
+        if (Concluido || DocumentoExistenteId is not null || _documento is null) return false;
+        if (AguardandoCelular || TemTracoRemoto) return false;
+
+        PararVigia();
+        await _portaDoContexto.WaitAsync();
+        try
+        {
+            // Relido: outra porta (o celular, outra máquina) pode ter assinado nesse meio-tempo.
+            var atual = await _documentos.ObterAsync(_documento.Id);
+            if (atual is null || !atual.AguardaAssinaturaDoPaciente) return false;
+            await _documentos.CancelarAsync(atual.Id, MotivoColetaSemAssinatura, Testemunha);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostico.Registrar("Assinatura do paciente — termo sem assinatura não pôde ser cancelado ao fechar", ex);
+            return false;
+        }
+        finally
+        {
+            _portaDoContexto.Release();
+        }
+    }
+
+    /// <summary>
+    /// "Marcar todas como Sim" só aparece para quem ATENDE o paciente (enxerga o prontuário) —
+    /// homologação R2, R16-D6: na mão da recepção o atalho responde pelo paciente. A recepção marca
+    /// uma a uma, lendo com ele.
+    /// </summary>
+    public static bool PodeMarcarTodas => SessaoUsuario.Atual.Pode(Permissao.VerProntuario);
+
     /// <summary>Marca todas as declarações como "Sim" — o caso normal, num clique (um GESTO de quem lê com o paciente).</summary>
     public void ConfirmarTodas()
     {
+        if (!PodeMarcarTodas) return;
         foreach (var d in Declaracoes.Where(d => !d.AutorizacaoDeMensagens)) d.MarcarSim();
         Avisar();
     }

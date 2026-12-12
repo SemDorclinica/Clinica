@@ -8,7 +8,10 @@
     <title>Gestão · Clínica SemDor</title>
     <link rel="stylesheet" href="css/clinica.css" />
 </head>
-<body>
+@* Rodada 2 (R8-D9): o ping de atividade clínica (assinatura-na-gestao.js) só vale para quem abre prontuário — a
+   mesma barreira da rota (/api/clinico/atividade exige VerProntuario). Sem a marca, a recepção levava um 401 a
+   cada página aberta. *@
+<body data-clinico="@(Clinico ? "1" : null)">
     <Router AppAssembly="typeof(App).Assembly">
         <Found Context="rota"><RouteView RouteData="rota" /></Found>
         <NotFound><p style="padding:24px">Página não encontrada.</p></NotFound>
@@ -34,3 +37,9 @@
     <script src="inicio-da-gestao.js"></script>
 </body>
 </html>
+
+@code {
+    [CascadingParameter] public HttpContext? Contexto { get; set; }
+
+    private bool Clinico => GestaoNaRequisicao.De(Contexto)?.Usuario.Pode(global::Clinica.Domain.Entities.Permissao.VerProntuario) == true;
+}

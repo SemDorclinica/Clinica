@@ -247,14 +247,13 @@
                     }
                     else
                     {
-                        var maior = _convenios.Max(c => c.Bruto);
                         <div class="mesa-barras">
                             @foreach (var c in _convenios)
                             {
                                 <div class="mesa-linha-barra conv">
                                     <span class="mesa-nome" title="@c.Convenio">@c.Convenio</span>
-                                    <span class="mesa-barra"><i style="width:@Pct((double)(c.Bruto / maior))"></i></span>
-                                    <b>@MesaDaDirecaoNaTela.Dinheiro(c.Bruto)</b>
+                                    <span class="mesa-barra"><i style="width:@Pct(MesaDaDirecaoNaTela.Barra(c, _convenios))"></i></span>
+                                    <b>@c.Valor</b>
                                     <small title="O que sobra depois da retenção da operadora">@(c.FracaoLiquida is { } f ? $"{f * 100:0}%" : "—")</small>
                                 </div>
                             }

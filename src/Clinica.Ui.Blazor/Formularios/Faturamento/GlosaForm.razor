@@ -49,7 +49,7 @@
         {
             <section class="guia-motivos" aria-label="Por que as guias são glosadas">
                 <p class="explica">O demonstrativo da operadora chega com um código seco. Aqui está o que cada um quer dizer, como não repetir — e o que juntar para sustentar o recurso.</p>
-                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar por código ou palavra…" maxlength="60" value="@_buscaGuia" @oninput="@(e => _buscaGuia = e.Value?.ToString() ?? "")" /></div>
+                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar por código ou palavra…" maxlength="60" @bind="_buscaGuia" @bind:event="oninput" /></div>
                 @if (MotivosDoGuia.Count == 0)
                 {
                     <EstadoVazio Titulo="Nenhum motivo bate com a busca" Icone="filtro" Descricao="Tente o código (ex.: 1801) ou uma palavra da descrição." />

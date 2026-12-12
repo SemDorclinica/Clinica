@@ -38,27 +38,35 @@ public static class ReceituarioControleEspecialPdf
         => new(Pagina: 0, X: AssinaturaX, Y: Altura - AssinaturaTopo - AssinaturaAltura,
             Largura: AssinaturaLargura, Altura: AssinaturaAltura, OutrasPaginas: [1], AjustarFonte: true);
 
+    /// <summary>O rodapé da folha sem assinatura digital — o lugar do "validar no ITI".</summary>
+    public const string FraseSemAssinatura = "NÃO ASSINADO DIGITALMENTE – sem validade como via digital";
+
     public static readonly string[] Vias = ["1ª VIA – FARMÁCIA", "2ª VIA – PACIENTE"];
 
     private static readonly XColor Preto = XColors.Black;
     private static readonly XColor Cinza = XColor.FromArgb(89, 89, 89);
     private static readonly XColor CinzaLinha = XColor.FromArgb(191, 191, 191);
 
+    /// <param name="viaDigital">
+    /// A folha vai ser (ou foi) assinada com certificado. Sem assinatura digital (dez/2026, R6-A2), a folha NÃO
+    /// pode mandar o farmacêutico "validar no ITI" nem trazer o QR do validador: ela diz "NÃO ASSINADO
+    /// DIGITALMENTE — sem validade como via digital" no lugar da caixa e no rodapé.
+    /// </param>
     public static byte[] Gerar(DocumentoClinico documento, DadosPrestador? prestador, string? urlDoArquivo, bool previa,
-        string validadorPadrao)
+        string validadorPadrao, bool viaDigital = true)
     {
         AssinaturaDigitalService.GarantirFonte();
         var pdf = new PdfDocument();
         pdf.Info.Title = "Receituário de Controle Especial";
         pdf.Info.Author = documento.Profissional?.Nome ?? "";
         pdf.Info.Subject = "Receituário de Controle Especial" + (documento.Numero is { Length: > 0 } n ? " nº " + n : "");
-        var qr = Qr(urlDoArquivo ?? validadorPadrao);
+        var qr = viaDigital ? Qr(urlDoArquivo ?? validadorPadrao) : null;
         foreach (var via in Vias)
         {
             var pagina = pdf.AddPage();
             pagina.Width = XUnit.FromPoint(Largura); pagina.Height = XUnit.FromPoint(Altura);
             using var g = XGraphics.FromPdfPage(pagina);
-            Desenhar(g, documento, prestador, via, qr, previa);
+            Desenhar(g, documento, prestador, via, qr, previa, viaDigital);
         }
         using var saida = new MemoryStream();
         pdf.Save(saida, false);
@@ -89,7 +97,8 @@ public static class ReceituarioControleEspecialPdf
         return corte.TrimEnd() + "…";
     }
 
-    private static void Desenhar(XGraphics g, DocumentoClinico d, DadosPrestador? prestador, string via, bool[][]? qr, bool previa)
+    private static void Desenhar(XGraphics g, DocumentoClinico d, DadosPrestador? prestador, string via, bool[][]? qr, bool previa,
+        bool viaDigital = true)
     {
         var preta = new XPen(Preto, 0.8);
         var prof = d.Profissional;
@@ -107,9 +116,18 @@ public static class ReceituarioControleEspecialPdf
         T(g, 170, 58, "RECEITUÁRIO DE", 17, true);
         T(g, 150, 80, "CONTROLE ESPECIAL", 17, true);
         g.DrawRectangle(preta, 430, 40, 130, 38);
-        T(g, 462, 52, "VIA DIGITAL", 8, true);
-        T(g, 470, 62, "VALIDAR EM:", 6);
-        T(g, 436, 72, "https://validar.iti.gov.br", 6.5);
+        if (viaDigital)
+        {
+            T(g, 462, 52, "VIA DIGITAL", 8, true);
+            T(g, 470, 62, "VALIDAR EM:", 6);
+            T(g, 436, 72, "https://validar.iti.gov.br", 6.5);
+        }
+        else
+        {
+            T(g, 452, 52, "NÃO ASSINADO", 8, true);
+            T(g, 446, 62, "DIGITALMENTE", 8, true);
+            T(g, 437, 72, "sem validade como via digital", 6);
+        }
         T(g, 430, 95, via, 8, true, Cinza);
 
         // Emitente — quem emite e a clínica.
@@ -194,7 +212,7 @@ public static class ReceituarioControleEspecialPdf
         {
             d.Numero is { Length: > 0 } num ? "Nº " + num : null,
             d.CodigoVerificacao is { Length: > 0 } cod ? "Código de conferência " + cod : null,
-            "VIA DIGITAL – validar em validar.iti.gov.br"
+            viaDigital ? "VIA DIGITAL – validar em validar.iti.gov.br" : FraseSemAssinatura
         }.Where(s => s is not null));
         T(g, 40, 806, rodape, 7, false, Cinza);
         T(g, 220, 818, "Modelo ITI · Versão 2.0 | Abril de 2020", 7.5, false, Cinza);

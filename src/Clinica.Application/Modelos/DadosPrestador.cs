@@ -7,6 +7,12 @@ public sealed class DadosPrestador
 {
     public string? CodigoNaOperadora { get; set; }
     public string? Cnpj { get; set; }
+
+    /// <summary>
+    /// O CNPJ como sai no PAPEL (00.000.000/0000-00) — R16-D4. O <see cref="Cnpj"/> continua cru:
+    /// o XML TISS e a elegibilidade tiram só os dígitos dele.
+    /// </summary>
+    public string? CnpjImpresso => string.IsNullOrWhiteSpace(Cnpj) ? null : Clinica.Domain.Cpf.FormatarCnpj(Cnpj);
     public string? RazaoSocial { get; set; }
 
     // Identificação exibida em documentos (capa de faturamento)

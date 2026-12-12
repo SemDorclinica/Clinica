@@ -232,8 +232,8 @@
                         <tr @key="m.Codigo" class="@(m.Ativo ? null : "apagada")">
                             <td class="centro"><input type="checkbox" class="fat-cfg-ativo" checked="@m.Ativo" disabled="@(!PodeConfigurar)" aria-label="@($"{m.Nome} ativa")"
                                                       @onchange="@(e => { m.Ativo = e.Value is true; MarcarPendente(); })" /></td>
-                            <td><input class="campo" maxlength="80" value="@m.Nome" disabled="@(!PodeConfigurar)" aria-label="Nome da modalidade"
-                                       @oninput="@(e => { m.Nome = e.Value?.ToString() ?? string.Empty; MarcarPendente(); })" /></td>
+                            <td><input class="campo" maxlength="80" disabled="@(!PodeConfigurar)" aria-label="Nome da modalidade"
+                                       @bind:get="m.Nome" @bind:set="@(v => { m.Nome = v ?? string.Empty; MarcarPendente(); })" @bind:event="oninput" /></td>
                             <td>
                                 <select class="campo" value="@m.Base" disabled="@(embutida || !PodeConfigurar)" aria-label="Comporta-se como"
                                         title="@(embutida ? "Modalidade embutida: o comportamento vive no código." : null)"
@@ -278,8 +278,8 @@
                         <tr @key="esp.Codigo" class="@(esp.Ativo ? null : "apagada")">
                             <td class="centro"><input type="checkbox" class="fat-cfg-ativo" checked="@esp.Ativo" disabled="@(!PodeConfigurar)" aria-label="@($"{esp.Nome} ativa")"
                                                       @onchange="@(e => { esp.Ativo = e.Value is true; MarcarPendente(); })" /></td>
-                            <td><input class="campo" maxlength="80" value="@esp.Nome" disabled="@(!PodeConfigurar)" aria-label="Nome da especialidade"
-                                       @oninput="@(e => { esp.Nome = e.Value?.ToString() ?? string.Empty; MarcarPendente(); })" /></td>
+                            <td><input class="campo" maxlength="80" disabled="@(!PodeConfigurar)" aria-label="Nome da especialidade"
+                                       @bind:get="esp.Nome" @bind:set="@(v => { esp.Nome = v ?? string.Empty; MarcarPendente(); })" @bind:event="oninput" /></td>
                             <td class="centro"><input type="checkbox" class="fat-cfg-ativo" checked="@esp.PedeGuiaInterna" disabled="@(!PodeConfigurar)" aria-label="@($"{esp.Nome} pede a guia interna")"
                                                       @onchange="@(e => { ConfiguracoesFaturamentoNaTela.MarcarPedeGuiaInterna(esp, e.Value is true); MarcarPendente(); })" /></td>
                             <td>
@@ -323,7 +323,7 @@
                     @foreach (var (rotulo, ler, gravar) in CamposDaClinica)
                     {
                         <Campo Rotulo="@rotulo">
-                            <input class="campo" value="@ler()" @oninput="@(e => { gravar(e.Value?.ToString()); _clinicaPendente = true; })" />
+                            <input class="campo" @bind:get="ler()" @bind:set="@(v => { gravar(v); _clinicaPendente = true; })" @bind:event="oninput" />
                         </Campo>
                     }
                 </div>
@@ -349,8 +349,8 @@
                 @foreach (var (tipo, rotulo) in ConfiguracoesFaturamentoNaTela.CodigosTussDaTela)
                 {
                     <Campo Rotulo="@rotulo">
-                        <input class="campo" maxlength="20" disabled="@(!PodeConfigurar)" value="@(_tuss.GetValueOrDefault(tipo))"
-                               @oninput="@(e => { _tuss[tipo] = e.Value?.ToString(); MarcarPendente(); })" />
+                        <input class="campo" maxlength="20" disabled="@(!PodeConfigurar)"
+                               @bind:get="_tuss.GetValueOrDefault(tipo)" @bind:set="@(v => { _tuss[tipo] = v; MarcarPendente(); })" @bind:event="oninput" />
                     </Campo>
                 }
             </div>

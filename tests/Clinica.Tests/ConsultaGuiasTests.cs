@@ -15,6 +15,7 @@ public class ConsultaGuiasTests : IDisposable
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;
+    private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
     public ConsultaGuiasTests()
     {
@@ -39,6 +40,45 @@ public class ConsultaGuiasTests : IDisposable
 
         // Baixa em uma guia da Maria (para filtrar por status Baixado).
         await new FaturamentoService(_repo).DarBaixaAsync(rMaria.Atendimento.Codigos.First().Id, new DateOnly(2026, 7, 11), "90777", "sec", null);
+    }
+
+    [Fact] // R8-A4 (homologação 11/12/2026): nenhuma tela mostrava o valor nem o executante da guia.
+    public async Task Consulta_traz_o_valor_e_o_profissional_da_guia_conferida()
+    {
+        await SemearAsync();
+        var guia = await _db.Codigos.Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            .FirstAsync(c => c.Atendimento!.Paciente!.Nome == "Maria Silva");
+        guia.GuiaAns = new GuiaTissConsulta
+        {
+            RegistroAns = "422631", NumeroCarteira = "00000000000000000", NomeBeneficiario = "Maria Silva",
+            CodigoPrestadorNaOperadora = "00000000000191", Cnes = "9999999", NomeProfissional = "Profissional Fictício",
+            ConselhoProfissional = "06", NumeroConselho = "000000", UfConselho = "33", Cbos = "225133",
+            IndicacaoAcidente = "9", RegimeAtendimento = "01", DataAtendimento = new DateOnly(2026, 7, 10),
+            CodigoTabela = "22", TipoConsulta = "1", CodigoProcedimento = "10101012", ValorProcedimento = 139m,
+            ConferidaPor = "hml.teste", ConferidaEm = new DateTime(2026, 7, 11, 9, 0, 0)
+        };
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var r = await _repo.ConsultarCodigosAsync(new FiltroConsultaGuias { TermoPaciente = "maria" });
+
+        var conferida = r.Single(c => c.Id == guia.Id);
+        ConsultaDeGuiasNaTela.ValorEProfissional(conferida).Should().Be($"{139m.ToString("C", PtBr)} · Profissional Fictício");
+        // Guia ainda sem conferência: nada a afirmar, a tela não inventa valor.
+        r.Where(c => c.Id != guia.Id).Should().OnlyContain(c => ConsultaDeGuiasNaTela.ValorEProfissional(c) == null);
+    }
+
+    [Theory]
+    [InlineData(0, "Dra. Fictícia", "Dra. Fictícia")]
+    [InlineData(80.5, " ", "80.5")]
+    [InlineData(0, null, null)]
+    public void Valor_e_profissional_mostra_so_o_que_a_guia_tem(double valor, string? profissional, string? esperado)
+    {
+        var c = new CodigoFaturamento { GuiaAns = new GuiaTissConsulta { ValorProcedimento = (decimal)valor, NomeProfissional = profissional! } };
+        // "80.5" = só o valor, no formato de moeda da tela (o espaço depois do R$ varia com a ICU).
+        var esperadoNaTela = esperado == "80.5" ? 80.5m.ToString("C", PtBr) : esperado;
+        ConsultaDeGuiasNaTela.ValorEProfissional(c).Should().Be(esperadoNaTela);
+        ConsultaDeGuiasNaTela.ValorEProfissional(new CodigoFaturamento()).Should().BeNull();
     }
 
     [Fact]

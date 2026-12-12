@@ -54,6 +54,8 @@ public sealed record EmitirDocumentoTablet(Guid Idempotencia, string Tipo, strin
     ViaAdministracao Via = ViaAdministracao.Endovenosa,string? CorpoFormatado=null,
     string? ObservacoesFormatadas=null,ItemInfusaoTablet[]? Itens=null,string? Indicacao=null,string? IndicacaoFormatada=null,
     DateOnly? DataPrescricao=null,TimeOnly? HoraPrescricao=null,
-    bool? DiluicaoUnica=null,string? DiluenteGlobal=null,string? VolumeTotal=null);
+    bool? DiluicaoUnica=null,string? DiluenteGlobal=null,string? VolumeTotal=null,
+    // Atestado (dez/2026, R2-A3/R6-D1): os mesmos campos da gestão — CID, a trava de autorização e o início.
+    string? Cid=null,bool CidAutorizado=false,DateOnly? InicioAfastamento=null);
 public sealed record ResultadoGravacaoTablet(int EvolucaoId, string Versao, bool Finalizado, int? AtendimentoId, int Guias, string[] Avisos);
 public sealed record ResultadoDocumentoTablet(int Id, string Tipo, string Numero);

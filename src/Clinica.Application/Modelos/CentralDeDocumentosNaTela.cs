@@ -53,6 +53,105 @@ public static class CentralDeDocumentosNaTela
 
     private static readonly CultureInfo Brasil = new("pt-BR");
 
+    /// <summary>O nome curto de cada folha no topo da tela ("receita, atestado, declaração…").</summary>
+    private static string NomeCurto(FolhaCatalogo f) => f.Chave switch
+    {
+        "receita" => "receita",
+        "receita-controle-especial" => "receita de controle especial",
+        "atestado" => "atestado",
+        "laudo-medico" => "laudo",
+        "comparecimento" => "declaração",
+        "pedido-exame" => "pedido de exame",
+        "relatorio-evolucao" => "relatório de evolução",
+        "anamnese" => "anamnese",
+        "termo-procedimento" => "termo",
+        "recibo" => "recibo",
+        "orcamento" => "orçamento",
+        CentralDocumentosService.ChaveFechamentoPeriodo => "fechamento do período",
+        _ => f.Rotulo.ToLowerInvariant()
+    };
+
+    /// <summary>
+    /// O subtítulo da página, montado dos papéis que ESTE acesso alcança (homologação 11/12, R16-D1 e
+    /// R29-D3). O texto fixo prometia "receita, atestado, declaração, termo, recibo, orçamento" e a
+    /// recepção só via Declaração e Termo — procurava os outros e não achava.
+    /// </summary>
+    public static string Subtitulo(IReadOnlyList<CartaoDaCentral> cartoes)
+    {
+        var nomes = cartoes.Select(c => NomeCurto(c.Folha)).Distinct().ToList();
+        if (nomes.Count == 0) return "Achar o que já saiu, com a 2ª via.";
+        var lista = nomes.Count == 1 ? nomes[0] : $"{string.Join(", ", nomes.Take(nomes.Count - 1))} ou {nomes[^1]}";
+        return $"Emitir {lista} — ou achar o que já saiu, com a 2ª via.";
+    }
+
+    /// <summary>
+    /// "Seguir sem paciente" só aparece quando há ALGUM papel que não é de uma pessoa (recibo, fechamento)
+    /// para este acesso (homologação 11/12, R16-D1). Para a recepção os dois cartões que sobravam
+    /// pediam paciente: o botão levava a um passo sem saída, com tudo apagado.
+    /// </summary>
+    public static bool OfereceSeguirSemPaciente(IReadOnlyList<CartaoDaCentral> cartoes)
+        => cartoes.Any(c => !c.ExigePaciente);
+
+    /// <summary>A frase acima do "Seguir sem paciente", nomeando só o que este acesso tem.</summary>
+    public static string FraseDoSemPaciente(IReadOnlyList<CartaoDaCentral> cartoes)
+    {
+        var nomes = cartoes.Where(c => !c.ExigePaciente).Select(c => NomeCurto(c.Folha)).Distinct().ToList();
+        if (nomes.Count == 0) return string.Empty;
+        var lista = nomes.Count == 1 ? nomes[0] : $"{string.Join(", ", nomes.Take(nomes.Count - 1))} ou {nomes[^1]}";
+        var inicial = char.ToUpper(lista[0], Brasil) + lista[1..];
+        return nomes.Count == 1 ? $"{inicial}? Esse não é de um paciente." : $"{inicial}? Esses não são de um paciente.";
+    }
+
+    /// <summary>Um papel que NÃO sai desta tela para este acesso, com a tela onde ele sai.</summary>
+    /// <param name="Frase">"O recibo de um pagamento sai em Pagamentos."</param>
+    /// <param name="Botao">O rótulo do link.</param>
+    /// <param name="Chave">A chave de navegação da tela (a mesma do menu do app).</param>
+    public sealed record OutraPorta(string Frase, string Botao, string Chave);
+
+    /// <summary>
+    /// Onde estão o recibo e o orçamento de quem não os tem aqui (homologação 11/12, R29-D3): a recepção
+    /// emite recibo em Pagamentos e orçamento de pacote em Particular e pacotes — o bit dela é o de
+    /// vender pacote, não o do Financeiro. Sem o link, ela procurava aqui e não achava.
+    /// As chaves são as de <c>ChavesSuite.Pacotes</c> e <c>ModuloRecepcao.ChavePagamentos</c>.
+    /// </summary>
+    public static IReadOnlyList<OutraPorta> OutrasPortas(Permissao acessos, IReadOnlyList<CartaoDaCentral> cartoes)
+    {
+        var portas = new List<OutraPorta>();
+        if (!Tem(acessos, Permissao.VenderPacote)) return portas;
+        if (cartoes.All(c => c.Folha.Chave != "recibo"))
+            portas.Add(new("O recibo de um pagamento sai em Pagamentos, na linha do que foi pago.", "Ir para Pagamentos", "pagamentos-recepcao"));
+        if (cartoes.All(c => c.Folha.Chave != "orcamento"))
+            portas.Add(new("O orçamento de pacote sai em Particular e pacotes › Orçamento…", "Ir para Pacotes", "pacotes"));
+        return portas;
+    }
+
+    /// <summary>
+    /// "Conferir pelo código" oferece a 2ª via só a quem ABRE esse tipo de papel (homologação R2,
+    /// Clínico R2-D4): a recepção conferia um atestado, via o botão e, ao clicar, lia "o PDF não
+    /// pôde ser gerado: Seu acesso não permite abrir atestado" — o bloqueio estava certo, a frase
+    /// parecia pane. Mesma união de bits da 2ª via (<see cref="CentralDocumentosService.AcessoParaVer"/>).
+    /// </summary>
+    public static bool PodeTirarSegundaVia(TipoDocumentoClinico tipo, Permissao acessos)
+        => (acessos & CentralDocumentosService.AcessoParaVer(tipo)) != Permissao.Nenhuma;
+
+    /// <summary>O que a conferência diz no lugar do botão, a quem não abre o papel.</summary>
+    public static string SemSegundaViaParaEsteAcesso(string rotulo)
+        => $"A 2ª via de {rotulo.ToLower(Brasil)} sai com quem o emitiu — peça a quem atendeu. Seu acesso confere o código, mas não abre esse papel.";
+
+    /// <summary>R1-D23: a confirmação que fica na tela depois do orçamento (o PDF só baixava).</summary>
+    public static string OrcamentoEmitido(string numero) =>
+        $"Orçamento {numero} emitido. Ele já está em \"O que já saiu\", de onde sai a 2ª via se o papel não imprimiu.";
+
+    /// <summary>
+    /// A 2ª via de um papel CANCELADO sai com a tarja "DOCUMENTO CANCELADO" (o PDF já marca) — e a
+    /// tela DIZ isso (homologação R2, Clínico R6-D9: o clique abria o arquivo por trás e a tela não
+    /// dizia nada, parecia botão morto).
+    /// </summary>
+    public const string RotuloDaViaCancelada = "Via cancelada";
+
+    public static string FraseDaViaCancelada(string numero)
+        => $"{numero} está CANCELADO — a via abriu marcada \"DOCUMENTO CANCELADO\" e não vale como documento.";
+
     /// <summary>A frase de quem sabe ver e não emitir.</summary>
     private static string SoVer(Permissao emitir, string verbo)
         => $"Seu acesso permite ver, não {verbo} ({PerfisAcesso.Rotular(emitir)}).";

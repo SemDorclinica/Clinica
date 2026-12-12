@@ -332,8 +332,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task<IReadOnlyList<CodigoFaturamento>> ConsultarCodigosAsync(Clinica.Application.Modelos.FiltroConsultaGuias filtro, CancellationToken ct = default)
     {
+        // R8-A4 (homologação 11/12/2026): a guia conferida traz o valor e o profissional
+        // executante; sem o Include, a tela não tinha de onde mostrá-los.
         var q = _db.Codigos
             .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            .Include(c => c.GuiaAns)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(filtro.TermoPaciente))
@@ -4048,6 +4051,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => _db.DocumentosFinanceiros
             .Include(d => d.Itens)
             .Include(d => d.Paciente)
+            // O lançamento que o recibo comprova: é dele o "Pago em" do PDF (R33-D1).
+            .Include(d => d.Lancamento)
             .FirstOrDefaultAsync(d => d.Id == documentoId, ct);
 
     public async Task<IReadOnlyList<DocumentoFinanceiro>> DocumentosFinanceirosAsync(

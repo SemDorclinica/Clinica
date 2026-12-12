@@ -1,5 +1,6 @@
 /* Estilo próprio da tela Consultas de convênio (rec-consultas). Só tokens — ver docs/telas-blazor.md. */
-.rec-consultas .rec-cons-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* R1-D28 (1024): o cabeçalho "Ações" aparece inteiro — a coluna mede pelo menos a palavra e o botão. */
+.rec-consultas th.rec-cons-acoes{width:120px;min-width:96px}
 .rec-consultas .filtros .busca{min-width:260px}
 /* O semáforo da linha: o mesmo traço de 3 px à esquerda das outras listas da suíte. */
 .rec-consultas tr.rec-cons-linha td:first-child{box-shadow:inset 3px 0 0 var(--semaforo-verde)}

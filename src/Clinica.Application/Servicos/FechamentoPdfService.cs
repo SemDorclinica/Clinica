@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;

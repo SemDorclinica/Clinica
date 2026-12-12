@@ -118,7 +118,7 @@
             <div class="filtros">
                 <Campo Rotulo="Paciente (nome ou telefone)">
                     <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Nome ou telefone…" maxlength="80"
-                           value="@_filtro.Paciente" @oninput="@(e => Recortar(_filtro with { Paciente = e.Value?.ToString() }))" /></div>
+                           @bind:get="_filtro.Paciente" @bind:set="@(v => Recortar(_filtro with { Paciente = v }))" @bind:event="oninput" /></div>
                 </Campo>
                 <Campo Rotulo="De (atendimento)" Classe="data">
                     <input type="date" class="campo" value="@Iso(_filtro.Inicio)" @onchange="@(e => Recortar(_filtro with { Inicio = Data(e) }))" />
