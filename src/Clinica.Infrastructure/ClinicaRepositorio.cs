@@ -743,7 +743,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                     .Contains(telefone)));
     }
 
-    private static System.Linq.Expressions.Expression<Func<Paciente, bool>> NomeSemAcentoContem(string termoSemAcento)
+    /// <summary>Nome contém o termo sem olhar acento nem maiúscula. Também usado pela busca do posto e do tablet
+    /// (homologação dez/2026, Clínico R1-A1: "Joao" não achava "João").</summary>
+    internal static System.Linq.Expressions.Expression<Func<Paciente, bool>> NomeSemAcentoContem(string termoSemAcento)
     {
         var p = System.Linq.Expressions.Expression.Parameter(typeof(Paciente), "p");
         System.Linq.Expressions.Expression nome = System.Linq.Expressions.Expression.Call(

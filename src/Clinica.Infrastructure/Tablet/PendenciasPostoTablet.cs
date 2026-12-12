@@ -25,6 +25,11 @@ public sealed partial class PostoTabletService
             .Where(d=>podePrescrever&&u.ProfissionalId!=null).Where(Clinica.Domain.Regras.DocumentosParaAssinar.Do(u.ProfissionalId??0))
             .OrderBy(d=>d.Id).Skip(pagina*50).Take(51)
             .Select(d=>new {d.Id,d.PacienteId,Paciente=d.Paciente!.Nome,d.Data,d.Numero,Tipo=d.Tipo.ToString()}).ToListAsync(ct);
+        // R1-D16: o rascunho de infusão de quem prescreve é lembrado aqui, mas mora na Fila de infusões
+        // (uma porta por pergunta): as pendências levam só a CONTAGEM e o botão para a fila.
+        var rascunhosInfusao=podePrescrever&&u.ProfissionalId!=null?await db.PrescricoesInternas.AsNoTracking()
+            .CountAsync(p=>p.ProfissionalId==u.ProfissionalId&&p.CanceladaEm==null
+                &&!p.OrigemEnfermagem&&p.Situacao==SituacaoPrescricao.Rascunho,ct):0;
         var recepcao=await db.Agendamentos.AsNoTracking()
             .Where(a=>PoliticaAtendimentoTablet.PodeAtender(u)&&a.ProfissionalId==u.ProfissionalId&&a.DataHora>=inicio&&a.DataHora<fim
                 &&a.FimAtendimentoEm!=null&&a.Atendimento!=null&&a.Atendimento.EstornadoEm==null
@@ -37,7 +42,7 @@ public sealed partial class PostoTabletService
                 GuiasSemBaixa=a.Atendimento.Codigos.Count(c=>c.DataBaixa==null&&c.Status!=StatusCodigo.NaoAplicavel)}).ToListAsync(ct);
         return new {Pagina=pagina,Desde=DateOnly.FromDateTime(inicio),Ate=acesso.Hoje,
             Mais=sessoes.Count>50||documentos.Count>50||recepcao.Count>50,
-            MaisDocumentos=documentos.Count>50,
+            MaisDocumentos=documentos.Count>50,RascunhosInfusao=rascunhosInfusao,
             Sessoes=sessoes.Take(50),Documentos=documentos.Take(50),Recepcao=recepcao.Take(50)};
     }
 }
