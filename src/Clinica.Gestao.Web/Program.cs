@@ -193,7 +193,7 @@ app.Use(async (ctx, next) =>
     if (valida is null)
     {
         if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
-            ctx.Response.Redirect("/profissional/");
+            ctx.Response.Redirect(Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoSemSessao);
         else
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;

@@ -11,5 +11,11 @@ public static class SituacaoDocumentoTablet
     public const string Cancelado = "Cancelado";
 
     public static string DoCancelamento(string? motivo)
-        => motivo?.TrimStart().StartsWith("Substituído", StringComparison.OrdinalIgnoreCase) == true ? Substituido : Cancelado;
+        => EhSubstituicao(motivo) ? Substituido : Cancelado;
+
+    /// <summary>"Substituído pelo documento…" e "Substituída pela prescrição…" (a infusão corrigida no posto)
+    /// são substituições; a gestão usa a mesma regra no histórico de infusões (Clínico R2-D3).</summary>
+    public static bool EhSubstituicao(string? motivo)
+        => motivo?.TrimStart() is { } m && (m.StartsWith("Substituído", StringComparison.OrdinalIgnoreCase)
+            || m.StartsWith("Substituída", StringComparison.OrdinalIgnoreCase));
 }

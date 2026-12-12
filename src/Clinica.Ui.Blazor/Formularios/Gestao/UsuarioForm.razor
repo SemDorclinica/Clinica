@@ -69,6 +69,10 @@
                                 }
                             </select>
                         </Campo>
+                        @if (AcessosNaTela.AvisoDeVinculo(_perfil, _profissionalId) is { } semVinculo)
+                        {
+                            <div class="largo"><Aviso Tom="atencao" Texto="@semVinculo" /></div>
+                        }
                         <Campo Rotulo="CPF (para assinatura digital)" Classe="largo" Erro="@_erroCpf"
                                Dica="@AcessosNaTela.AjudaDoCpf(_profissionalId is not null)">
                             <input class="campo" @bind="_cpf" @bind:after="ConferirCpf" maxlength="14" inputmode="numeric"
@@ -95,7 +99,7 @@
                 <div class="secao-form">
                     <h3>Senha e situação</h3>
                     <div class="campos">
-                        <Campo Rotulo="@(Novo ? "Senha" : "Nova senha")" Obrigatorio="@Novo" Dica="@AcessosNaTela.AjudaDaSenha(Novo)">
+                        <Campo Rotulo="@(Novo ? "Senha" : "Nova senha")" Obrigatorio="@Novo" Dica="@AcessosNaTela.AjudaDaSenha(Novo, AcessoService.VeProntuario(_marcadas))">
                             <input class="campo" type="password" autocomplete="new-password" maxlength="128"
                                    @bind="_senha" @bind:event="oninput" />
                         </Campo>
@@ -323,7 +327,7 @@
             _mensagem = "Seu acesso não permite cadastrar ou alterar usuários. Fale com a direção da clínica.";
             return;
         }
-        if (AcessosNaTela.CriticarCadastro(Novo, _nome, _login, _senha, _repeticao) is { } critica)
+        if (AcessosNaTela.CriticarCadastro(Novo, _nome, _login, _senha, _repeticao, AcessoService.VeProntuario(_marcadas)) is { } critica)
         {
             _mensagem = critica;
             return;

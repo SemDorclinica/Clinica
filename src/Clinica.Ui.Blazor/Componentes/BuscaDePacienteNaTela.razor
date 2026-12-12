@@ -44,7 +44,7 @@
     <div class="busca quem-campo">
         <Icone Nome="busca" />
         <input class="campo" placeholder="Nome, CPF ou telefone" value="@_termo" @oninput="Digitou"
-               @onkeydown="Tecla" @onkeydown:preventDefault="_engolirTecla" @onkeydown:stopPropagation="_listaAberta" maxlength="80"
+               @onkeydown="Tecla" @onkeydown:preventDefault="_engolirTecla" data-enter-proprio @onkeydown:stopPropagation="_listaAberta" maxlength="80"
                aria-label="Buscar paciente por nome, CPF ou telefone" autocomplete="off" autofocus />
         @if (!string.IsNullOrEmpty(_termo))
         {
@@ -356,16 +356,7 @@
     private static string? Idade(Paciente p) => p.DataNascimento is null
         ? null : IdadeDoPaciente.Texto(p.DataNascimento, DateOnly.FromDateTime(DateTime.Today));
 
-    private static string Iniciais(string nome)
-    {
-        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return partes.Length switch
-        {
-            0 => "?",
-            1 => partes[0][..1].ToUpperInvariant(),
-            _ => (partes[0][..1] + partes[^1][..1]).ToUpperInvariant()
-        };
-    }
+    private static string Iniciais(string? nome) => IniciaisDoNome.De(nome);
 
     public void Dispose() => _espera?.Cancel();
 }

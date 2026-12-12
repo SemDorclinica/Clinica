@@ -60,7 +60,15 @@
                     <dl class="hist-campos">
                         <div><dt>Queixa</dt><dd>@l.Queixa</dd></div>
                         <div><dt>Conduta</dt><dd>@l.Conduta</dd></div>
-                        <div><dt>Evolução</dt><dd><TextoClinico Texto="@l.Evolucao" Formato="@l.EvolucaoFormatada" /></dd></div>
+                        <div class="hist-evolucao"><dt>Evolução</dt>
+                            @{ var recolhida = l.EvolucaoLonga && !_abertas.Contains(l.EvolucaoId); }
+                            <dd class="@(recolhida ? "hist-recolhida" : null)" id="@($"hist-evolucao-{l.EvolucaoId}")"><TextoClinico Texto="@l.Evolucao" Formato="@l.EvolucaoFormatada" /></dd>
+                            @if (l.EvolucaoLonga)
+                            {
+                                <button type="button" class="botao mini fantasma" aria-expanded="@(recolhida ? "false" : "true")" aria-controls="@($"hist-evolucao-{l.EvolucaoId}")"
+                                        @onclick="() => AlternarEvolucao(l.EvolucaoId)">@(recolhida ? "Ver mais" : "Ver menos")</button>
+                            }
+                        </div>
                         <div><dt>Orientações</dt><dd>@l.Orientacoes</dd></div>
                     </dl>
                 </li>
@@ -86,6 +94,8 @@
 
 @code {
     private IReadOnlyList<Evolucao> _sessoes = [];
+    private readonly HashSet<int> _abertas = [];
+    private void AlternarEvolucao(int id) { if (!_abertas.Remove(id)) _abertas.Add(id); }
     private IReadOnlyDictionary<int, int> _anexos = new Dictionary<int, int>();
     private IReadOnlyDictionary<int, int> _correcoes = new Dictionary<int, int>();
     private IReadOnlyList<HistoricoClinicoNaTela.Linha> _linhas = [];

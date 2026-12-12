@@ -25,6 +25,16 @@ public static class HashSenha
     /// <summary>Tamanho mínimo aceito — abaixo disso, iteração nenhuma salva a senha.</summary>
     public const int TamanhoMinimoSenha = 6;
 
+    /// <summary>
+    /// Mínimo de quem ABRE prontuário (R5-D1, homologação 11/12/2026): 8, o piso do NIST para senha
+    /// escolhida pela pessoa. Vale para a senha NOVA (cadastro, redefinição, troca); quem já entra com
+    /// 6 ou 7 continua entrando até trocar.
+    /// </summary>
+    public const int TamanhoMinimoSenhaProntuario = 8;
+
+    /// <summary>O mínimo para quem vê (ou não) o prontuário.</summary>
+    public static int Minimo(bool veProntuario) => veProntuario ? TamanhoMinimoSenhaProntuario : TamanhoMinimoSenha;
+
     /// <summary>Gera hash versionado e sal em Base64 para uma senha nova.</summary>
     public static (string Hash, string Sal) Gerar(string senha)
     {
@@ -78,14 +88,17 @@ public static class HashSenha
     /// recusa as senhas que estão no topo de toda lista de vazamento, a sequência e a repetição
     /// de um caractere só, e a senha que é o próprio login (com ou sem maiúsculas, acentos e
     /// pontuação). O tamanho mínimo continua 6: a regra é contra a senha ADIVINHÁVEL, não contra
-    /// a curta — quem atende digita a senha várias vezes ao dia.
+    /// a curta — quem atende digita a senha várias vezes ao dia. Exceção (R5-D1): quem abre o prontuário
+    /// (dado de saúde, art. 11 da LGPD) precisa de 8.
     /// </remarks>
-    public static string? Criticar(string? senha, string? login = null)
+    public static string? Criticar(string? senha, string? login = null, bool veProntuario = false)
     {
         if (string.IsNullOrWhiteSpace(senha))
             return "Informe a senha.";
-        if (senha.Length < TamanhoMinimoSenha)
-            return $"A senha precisa de pelo menos {TamanhoMinimoSenha} caracteres.";
+        if (senha.Length < Minimo(veProntuario))
+            return veProntuario
+                ? $"Quem abre o prontuário precisa de senha com pelo menos {TamanhoMinimoSenhaProntuario} caracteres."
+                : $"A senha precisa de pelo menos {TamanhoMinimoSenha} caracteres.";
         if (senha.Trim().Length != senha.Length)
             return "A senha não pode começar nem terminar com espaço.";
         var simples = Simplificar(senha);

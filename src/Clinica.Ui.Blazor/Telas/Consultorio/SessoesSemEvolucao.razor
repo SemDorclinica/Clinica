@@ -54,7 +54,7 @@
         else if (_visiveis.Count == 0)
         {
             <EstadoVazio Titulo="@(FiltroAtivo ? "Nenhuma sessão no filtro" : "Prontuário em dia")" Icone="@(FiltroAtivo ? "filtro" : "ok")"
-                         Descricao="@RegistrosPendentesNaTela.VazioDescricao(FiltroAtivo)" />
+                         Descricao="@RegistrosPendentesNaTela.VazioDescricao(FiltroAtivo, _listaDaClinica)" />
         }
         else
         {

@@ -241,6 +241,13 @@ jobs:
           LARGURAS: '390'
         run: node tools/responsivo/varredura.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # Rodada 2 (dez/2026): o teclado e os limites dos formulários da gestão web, no gestao-web.js
+      # de verdade (Enter salva, foco volta, Voltar pergunta, contador de letras). Página mínima, sem prévia.
+      - name: Teclado e limites dos formulários da gestão (WebKit)
+        env:
+          MOTOR: webkit
+        run: node tools/responsivo/formularios-da-gestao.mjs
+
       - name: Fotos das falhas
         if: failure()
         uses: actions/upload-artifact@v4

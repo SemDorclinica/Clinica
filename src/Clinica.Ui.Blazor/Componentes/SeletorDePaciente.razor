@@ -21,7 +21,7 @@ else
     <div class="busca">
         <Icone Nome="busca" />
         <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80"
-               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" />
+               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" data-enter-proprio />
     </div>
     @if (_erro is not null)
     {
@@ -133,16 +133,7 @@ else
 
     private Task Trocar() => SelecionadoChanged.InvokeAsync(null);
 
-    private static string Iniciais(string nome)
-    {
-        var partes = nome.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return partes.Length switch
-        {
-            0 => "?",
-            1 => partes[0][..1].ToUpperInvariant(),
-            _ => (partes[0][..1] + partes[^1][..1]).ToUpperInvariant()
-        };
-    }
+    private static string Iniciais(string? nome) => IniciaisDoNome.De(nome);
 
     public void Dispose() => _espera?.Cancel();
 }

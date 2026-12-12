@@ -16,6 +16,10 @@ public sealed class LinhaPrescricaoInterna
     public required string Codigo { get; init; }
     public required bool Cancelada { get; init; }
 
+    /// <summary>Cancelada porque outra prescrição a substituiu (correção de rascunho) — o posto
+    /// mostra "Substituída"; a gestão mostra o mesmo (homologação dez/2026, Clínico R2-D3).</summary>
+    public bool Substituida { get; init; }
+
     /// <summary>Já houve execução registrada — a folha de registro tem o que mostrar.</summary>
     public required bool TemRegistroExecucao { get; init; }
     public bool ExibirRegistroSeparado { get; init; }
@@ -34,7 +38,8 @@ public sealed class LinhaPrescricaoInterna
         var itens = p.Itens.Count;
         var resumo = itens == 1 ? "1 item" : $"{itens} itens";
 
-        var execucao = p.Situacao switch
+        var substituida = p.Cancelada && Tablet.SituacaoDocumentoTablet.EhSubstituicao(p.MotivoCancelamento);
+        var execucao = substituida ? (p.MotivoCancelamento ?? "substituída").Trim() : p.Situacao switch
         {
             SituacaoPrescricao.Rascunho => "ainda não assinada",
             SituacaoPrescricao.Cancelada => "cancelada",
@@ -46,12 +51,13 @@ public sealed class LinhaPrescricaoInterna
             PrescricaoId = p.Id,
             Numero = p.Numero,
             Data = $"{p.Data:dd/MM/yyyy} às {p.Hora:HH\\:mm}",
-            Situacao = RotulosEnum.De(p.Situacao),
+            Situacao = substituida ? "Substituída" : RotulosEnum.De(p.Situacao),
             GrupoVisual = p.Situacao.ToString().ToLowerInvariant(),
             Resumo = resumo,
             Execucao = execucao,
             Codigo = p.CodigoVerificacao,
-            Cancelada = p.Cancelada,
+            Cancelada = p.Cancelada && !substituida,
+            Substituida = substituida,
             TemRegistroExecucao = p.Realizados + p.NaoRealizados > 0,
             ExibirRegistroSeparado = p.AssinaturaDaExecucao is { ArquivoRegistroId: not null } antiga
                 && antiga.ArquivoRegistroId != antiga.ArquivoId,

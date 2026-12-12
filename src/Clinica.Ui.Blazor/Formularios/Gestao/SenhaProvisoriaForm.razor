@@ -17,7 +17,7 @@
        Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos ac-senha">
-            <Campo Rotulo="Senha provisória" Obrigatorio="true" Classe="largo" Dica="@AcessosNaTela.AjudaDaSenha(novo: true)">
+            <Campo Rotulo="Senha provisória" Obrigatorio="true" Classe="largo" Dica="@AcessosNaTela.AjudaDaSenha(novo: true, VeProntuario)">
                 <input class="campo" type="password" autocomplete="new-password" maxlength="128"
                        @bind="_senha" @bind:event="oninput" />
             </Campo>
@@ -40,6 +40,8 @@
 @code {
     [Parameter, EditorRequired] public int UsuarioId { get; set; }
     [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
+    /// <summary>A pessoa lê prontuário: a senha provisória pede o mínimo maior (R5-D1).</summary>
+    [Parameter] public bool VeProntuario { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
@@ -58,7 +60,7 @@
             _mensagem = "Seu acesso não permite redefinir senha. Fale com a direção da clínica.";
             return;
         }
-        if (AcessosNaTela.CriticarSenha(_senha, _repeticao) is { } critica)
+        if (AcessosNaTela.CriticarSenha(_senha, _repeticao, veProntuario: VeProntuario) is { } critica)
         {
             _mensagem = critica;
             return;

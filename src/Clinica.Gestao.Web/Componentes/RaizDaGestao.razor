@@ -44,7 +44,7 @@ else
         if (valida is null)
         {
             _situacao = "Seu acesso expirou. Voltando ao login…";
-            Navegador.NavigateTo("/profissional/", forceLoad: true);
+            Navegador.NavigateTo(DestinoAoEncerrar, forceLoad: true);
             return;
         }
         Conexao.Iniciar(valida, Relogio.GetUtcNow());
@@ -98,8 +98,11 @@ else
         if (_moldura.Conhece(c)) _moldura.Abrir(c);
     });
 
+    private bool _saiuNestaAba;
+
     private async Task SairAsync()
     {
+        _saiuNestaAba = true;
         if (Conexao.SessaoId is { } id)
         {
             using var escopo = Escopos.CreateScope();
@@ -108,8 +111,18 @@ else
         Conexao.Encerrar();
     }
 
-    /// <summary>Onde a aba cai quando a sessão deixa de valer: o login do portal.</summary>
-    public const string DestinoAoEncerrar = "/profissional/";
+    /// <summary>
+    /// Onde a aba cai quando a sessão deixa de valer: o login do portal, com a marca da gestão e o aviso
+    /// "Sua sessão foi encerrada" (D45). Quem saiu NESTA aba vê "Você saiu da gestão" (D25): a mesma porta
+    /// de entrada, mas com o nome da gestão no topo, não o do Consultório (clinica-site, clinico.js).
+    /// </summary>
+    public const string DestinoAoEncerrar = "/profissional/?gestao=encerrada";
+
+    /// <summary>Quem abre a gestão sem sessão: o login com a marca da gestão (e, ao entrar, volta para ela).</summary>
+    public const string DestinoSemSessao = "/profissional/?gestao=entrar";
+
+    /// <summary>O destino do botão Sair desta aba.</summary>
+    public const string DestinoAoSair = "/profissional/?gestao=saiu";
 
     /// <summary>
     /// A sessão deixou de valer: a aba vai ao login pelo <c>gestaoWeb.sessaoEncerrada</c>, que desliga a pergunta
@@ -121,9 +134,10 @@ else
     private void AoEncerrar()
         => _ = InvokeAsync(async () =>
         {
-            try { await JS.InvokeVoidAsync("gestaoWeb.sessaoEncerrada", TimeSpan.FromSeconds(5), DestinoAoEncerrar); }
+            var destino = _saiuNestaAba ? DestinoAoSair : DestinoAoEncerrar;
+            try { await JS.InvokeVoidAsync("gestaoWeb.sessaoEncerrada", TimeSpan.FromSeconds(5), destino); }
             // Aba com o gestao-web.js antigo em cache (sem a função): o caminho de antes, que só pergunta com formulário alterado.
-            catch (JSException) { Navegador.NavigateTo(DestinoAoEncerrar, forceLoad: true); }
+            catch (JSException) { Navegador.NavigateTo(destino, forceLoad: true); }
             catch (Exception e) when (e is TaskCanceledException or OperationCanceledException or JSDisconnectedException or InvalidOperationException) { }
         });
 

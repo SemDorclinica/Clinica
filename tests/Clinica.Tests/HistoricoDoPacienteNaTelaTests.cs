@@ -29,6 +29,14 @@ public class HistoricoDoPacienteNaTelaTests
     }
 
     [Fact]
+    public void Clinico_R9_D1_evolucao_longa_vem_recolhida_e_a_curta_nao()
+    {
+        HistoricoClinicoNaTela.LinhaDe(E(5, "dor", new string('a', 10_000)), 0, 0, "Paciente fictício").EvolucaoLonga.Should().BeTrue();
+        HistoricoClinicoNaTela.LinhaDe(E(6, "dor", string.Join('\n', Enumerable.Repeat("linha", 12))), 0, 0, "Paciente fictício").EvolucaoLonga.Should().BeTrue();
+        HistoricoClinicoNaTela.LinhaDe(E(7, "dor", "Sessão curta, sem intercorrências."), 0, 0, "Paciente fictício").EvolucaoLonga.Should().BeFalse();
+    }
+
+    [Fact]
     public void Campo_vazio_vira_travessao_e_EVA_nao_medida_e_dito()
     {
         var l = HistoricoClinicoNaTela.LinhaDe(E(4, "dor"), anexos: 2, correcoes: 1, paciente: "Maria");
