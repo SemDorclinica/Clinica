@@ -18,6 +18,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public class ParticularNoLancamentoTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private const string CodigoParticular = "Particular";
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;

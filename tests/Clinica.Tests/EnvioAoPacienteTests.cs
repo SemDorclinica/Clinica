@@ -24,6 +24,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class EnvioAoPacienteTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn = new("DataSource=:memory:");
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

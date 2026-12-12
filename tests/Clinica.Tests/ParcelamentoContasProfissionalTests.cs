@@ -11,6 +11,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed partial class ParcelamentoContasProfissionalTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conexao = new("DataSource=:memory:");
     private readonly ClinicaDbContext _db;
     private readonly ContasService _contas;

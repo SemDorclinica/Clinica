@@ -29,6 +29,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public class ParticularPorHorarioTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

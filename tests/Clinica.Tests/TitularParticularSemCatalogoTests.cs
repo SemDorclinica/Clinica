@@ -25,6 +25,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class TitularParticularSemCatalogoTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private const string Infertilidade = "Infertilidade";
     private const string Gineco = "Ginecologia";
     private readonly SqliteConnection _conn;

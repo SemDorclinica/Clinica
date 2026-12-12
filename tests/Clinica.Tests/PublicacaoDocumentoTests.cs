@@ -88,6 +88,8 @@ public sealed class ArmazenamentoFake : IArmazenamentoPublico
 [Collection(ColecaoDiagnostico.Nome)]
 public class PublicacaoDocumentoTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
     private readonly ClinicaRepositorio _repo;

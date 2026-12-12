@@ -22,6 +22,8 @@ namespace Clinica.Tests;
 [Collection(ColecaoDiagnostico.Nome)]
 public class CasalTests : IDisposable
 {
+    private readonly bool _semLogin = SessaoSemLogin.Zerar();
+
     private const string Particular = "Particular";
     private const string Infertilidade = "Infertilidade";
     private const string Gineco = "Ginecologia";

@@ -2356,8 +2356,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   ⚠️ **Exigir novo num serviço que os testes já chamavam (dez/2026, PR #94)**: a sessão
   "sem login" dos testes é a do PROCESSO, e os testes da `ColecaoDiagnostico` a trocam (uma
   Recepção, por exemplo) enquanto as outras classes correm em paralelo. Classe de teste que
-  passa pelo caminho guardado sem sessão própria entra em `[Collection(ColecaoDiagnostico.Nome)]`,
-  e a SEMENTE que grava pelo serviço guardado roda em `SessaoUsuario.UsarNesteFluxo(new
+  passa pelo caminho guardado sem sessão própria entra em `[Collection(ColecaoDiagnostico.Nome)]`
+  E zera a sessão ao nascer (`private readonly bool _semLogin = SessaoSemLogin.Zerar();`):
+  nem toda classe da coleção devolve a sessão (a medição da abertura dos apps termina logada),
+  e só a coleção trocou a corrida por herança — o 2º CI do PR reprovou assim. A SEMENTE que grava pelo serviço guardado roda em `SessaoUsuario.UsarNesteFluxo(new
   SessaoUsuario())`. Para achar as classes: ponha um `throw` provisório no Exigir quando a
   sessão não é autenticada e rode a suíte uma vez — no PR #94 foram 21 classes fora da coleção.
 - **Emitente do documento clínico (nov/2026, `EmitenteDoDocumento`)**: o logado vem escolhido e aparece no topo da
