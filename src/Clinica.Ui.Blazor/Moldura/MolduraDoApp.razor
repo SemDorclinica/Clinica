@@ -71,7 +71,8 @@
                 <Icone Nome="busca" />
                 <input id="pesquisa-global" class="campo" type="search" placeholder="Buscar tela (Ctrl+F)"
                        aria-label="Buscar tela" autocomplete="off" spellcheck="false"
-                       value="@Moldura.TextoPesquisa" @oninput="AoDigitarBusca" @onkeydown="TeclaDaBusca" />
+                       @bind:get="Moldura.TextoPesquisa" @bind:set="AoDigitarBusca" @bind:event="oninput"
+                       @onkeydown="TeclaDaBusca" />
             </div>
             @if (Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0)
             {
@@ -504,7 +505,9 @@
         Moldura.Navegar(chave);
     }
 
-    private void AoDigitarBusca(ChangeEventArgs e) => Moldura.TextoPesquisa = e.Value?.ToString() ?? "";
+    // Dez/2026 (homologação D47, reteste): com value= + @oninput, o Blazor regravava o campo no meio
+    // da digitação e engolia letras ("inadimplencia" virava "a"). Com @bind o navegador manda no texto.
+    private void AoDigitarBusca(string? texto) => Moldura.TextoPesquisa = texto ?? "";
 
     private void TeclaDaBusca(KeyboardEventArgs e)
     {
