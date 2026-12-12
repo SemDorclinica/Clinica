@@ -32,7 +32,7 @@
            suspeita — "quem acessou o prontuário da Maria?" —, e não mais um campo entre onze. *@
         <div class="aud-paciente">
             <Campo Rotulo="Prontuário de" Classe="aud-seletor">
-                <SeletorDePaciente Selecionado="_paciente" SelecionadoChanged="TrocarPacienteAsync" Placeholder="Buscar por nome ou CPF" />
+                <SeletorDePaciente @ref="_seletor" Selecionado="_paciente" SelecionadoChanged="TrocarPacienteAsync" TermoChanged="@(t => _textoPaciente = t)" Placeholder="Buscar por nome ou CPF" />
             </Campo>
             <label class="marcar aud-acessos">
                 <input type="checkbox" checked="@_somenteAcessos" @onchange="TrocarSomenteAcessosAsync" />Só quem ABRIU o prontuário
@@ -48,7 +48,7 @@
                        title="@(_somenteAcessos ? "Desmarque “Só quem ABRIU” para filtrar por outra ação." : null)"
                        @onchange="@(e => _acao = e.Value?.ToString())" @onkeydown="Enter" />
                 <datalist id="aud-acoes">
-                    @foreach (var a in _acoes) { <option value="@a"></option> }
+                    @foreach (var a in TrilhaDeAuditoriaNaTela.RotulosDoFiltro(_acoes)) { <option value="@a"></option> }
                 </datalist>
             </Campo>
             <Campo Rotulo="Operador">
@@ -76,7 +76,11 @@
         {
             <div class="aud-faixa"><Aviso Tom="info" Texto="@avisoPeriodo" /></div>
         }
-        @if (_resumo is { } r && !_naoVerificado)
+        @if (_avisoFuturo is { } avisoFuturo)
+        {
+            <div class="aud-faixa"><Aviso Tom="atencao" Texto="@avisoFuturo" /></div>
+        }
+        @if (_resumo is { } r && !_naoVerificado && _avisoPaciente is null)
         {
             <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto</div>
             @if (r.NoLimite)
@@ -88,7 +92,14 @@
         }
     </section>
 
-    @if (_naoVerificado)
+    @if (_avisoPaciente is { } avisoPaciente)
+    {
+        @* G1-A5/G9-A1: nome digitado sem paciente escolhido — a lista de TODO MUNDO aqui seria lida como a dele. *@
+        <section class="cartao cartao-corpo" aria-label="A trilha">
+            <Aviso Tom="atencao" Texto="@avisoPaciente" />
+        </section>
+    }
+    else if (_naoVerificado)
     {
         <section class="cartao">
             <FalhaDeLeitura Titulo="Não foi possível ler a trilha"
@@ -134,7 +145,7 @@
                                 {
                                     <tr>
                                         <td class="numero texto-secundario">@l.Quando</td>
-                                        <td><span class="principal aud-quebra" title="@l.Acao">@Quebravel(l.Acao)</span></td>
+                                        <td><span class="principal aud-quebra" title="@l.CodigoDaAcao">@Quebravel(l.Acao)</span></td>
                                         <td><span class="aud-quebra">@l.Operador</span></td>
                                         <td>
                                             <span class="aud-detalhe">@l.Detalhe</span>
@@ -168,7 +179,9 @@
     private bool _somenteAcessos;
     private string? _acao, _operador, _termo;
     private DateOnly? _inicio, _fim;
-    private string? _avisoPeriodo;
+    private string? _avisoPeriodo, _avisoFuturo, _avisoPaciente;
+    private string? _textoPaciente;
+    private SeletorDePaciente? _seletor;
     private int _limite = TrilhaDeAuditoriaNaTela.LimitePadrao;
 
     private List<string> _acoes = [];
@@ -212,6 +225,10 @@
         _fim = p.Fim;
         _limite = p.Limite;
         _avisoPeriodo = null;
+        _avisoFuturo = null;
+        _avisoPaciente = null;
+        _textoPaciente = null;
+        _seletor?.Limpar();
     }
 
     private Task TrocarPacienteAsync(Paciente? p)
@@ -243,9 +260,18 @@
         _inicio = periodo.Inicio;
         _fim = periodo.Fim;
         _avisoPeriodo = periodo.Aviso;
+        _avisoFuturo = TrilhaDeAuditoriaNaTela.AvisoDePeriodoFuturo(_inicio, DateOnly.FromDateTime(DateTime.Today));
+        _avisoPaciente = TrilhaDeAuditoriaNaTela.AvisoPacienteNaoEscolhido(_paciente?.Id, _textoPaciente);
+        if (_avisoPaciente is not null)
+        {
+            // Não consulta: a lista de todos, com um nome no campo, seria lida como a daquela pessoa.
+            Carregando = false;
+            return;
+        }
         try
         {
-            var filtros = new FiltrosDaTrilha(_paciente?.Id, _somenteAcessos, _acao, _operador, _termo, _inicio, _fim, _limite);
+            var acao = TrilhaDeAuditoriaNaTela.AcaoDoFiltro(_acao, _acoes);
+            var filtros = new FiltrosDaTrilha(_paciente?.Id, _somenteAcessos, acao, _operador, _termo, _inicio, _fim, _limite);
             var filtro = TrilhaDeAuditoriaNaTela.Filtro(filtros);
             var nome = _paciente?.Nome;
 
@@ -262,7 +288,7 @@
             // O nome sai do seletor quando há paciente filtrado — é o único caso em que a lista
             // inteira fala da mesma pessoa, e poupa uma consulta.
             _linhas = eventos.Select(e => TrilhaDeAuditoriaNaTela.Linha(e, nome)).ToList();
-            _porAcao = TrilhaDeAuditoriaNaTela.Contagens(r.PorAcao.Select(x => (x.Acao, x.Vezes)), r.Eventos);
+            _porAcao = TrilhaDeAuditoriaNaTela.Contagens(r.PorAcao.Select(x => (TrilhaDeAuditoriaNaTela.RotuloDaAcao(x.Acao), x.Vezes)), r.Eventos);
             _porOperador = TrilhaDeAuditoriaNaTela.Contagens(r.PorOperador.Select(x => (x.Operador, x.Vezes)), r.Eventos);
             _resumo = TrilhaDeAuditoriaNaTela.Resumo(r, eventos.Count, filtro.Limite);
             _naoVerificado = false;

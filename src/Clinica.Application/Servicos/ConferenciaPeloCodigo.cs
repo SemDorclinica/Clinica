@@ -23,7 +23,21 @@ public static class ConferenciaPeloCodigo
     public const string CodigoEmBranco = "Digite o código impresso no rodapé do documento.";
 
     public static string NaoEncontrado(string codigo)
-        => $"Nenhum documento com o código \"{codigo}\". Confira a digitação; se estiver certa, o papel não saiu deste sistema.";
+        => PareceNumero(codigo)
+            ? $"\"{codigo.Trim()}\" é o NÚMERO do documento, não o código de conferência. O código fica no rodapé do papel, ao lado de \"Conferência\" — digite-o aqui."
+            : $"Nenhum documento com o código \"{codigo}\". Confira a digitação; se estiver certa, o papel não saiu deste sistema.";
+
+    /// <summary>
+    /// G10-D1 (rodada 2, dez/2026): a própria lista mostra o NÚMERO ("2026/0065"), e quem o digitava
+    /// em "Conferir" lia "o papel não saiu deste sistema" — e concluía que o papel era falso. O
+    /// formato AAAA/NNNN (com ou sem o prefixo "REC", "ORC"…) nunca é código de conferência.
+    /// </summary>
+    public static bool PareceNumero(string? texto)
+        => !string.IsNullOrWhiteSpace(texto)
+           && System.Text.RegularExpressions.Regex.IsMatch(texto.Trim(), @"^([A-Za-z]{2,4}\s*)?\d{4}\s*/\s*\d{1,6}$");
+
+    /// <summary>G10-D2: o botão Conferir só liga com algo digitado — clicar no vazio era um clique à toa.</summary>
+    public static bool PodeConferir(string? codigo, bool conferindo) => !conferindo && !string.IsNullOrWhiteSpace(codigo);
 
     /// <summary>
     /// "Receituário 2026/0012 · Maria Silva · emitido em 03/10/2026 · válido" — ou a

@@ -4116,7 +4116,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (!string.IsNullOrWhiteSpace(filtro.Operador))
         {
             var operador = filtro.Operador.Trim();
-            q = q.Where(e => e.Operador.Contains(operador));
+            var logins = filtro.LoginsDoOperador?.ToList() ?? [];
+            q = logins.Count == 0
+                ? q.Where(e => e.Operador.Contains(operador))
+                : q.Where(e => e.Operador.Contains(operador) || logins.Contains(e.Operador));
         }
 
         if (!string.IsNullOrWhiteSpace(filtro.Termo))
