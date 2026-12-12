@@ -28,7 +28,14 @@ public static class ConciliacaoAgendaNaTela
     /// </summary>
     public const Permissao BitsLancarOuEncerrar = Permissao.EditarAgenda | Permissao.LancarAtendimento;
 
-    public const string Titulo = "Conferir atendimentos";
+    /// <summary>
+    /// O nome ÚNICO desta conferência (homologação R27-D1): o título da janela e os itens de menu
+    /// da Visão geral e da Grade (<see cref="ItemDeMenu"/>) dizem a mesma coisa.
+    /// </summary>
+    public const string Titulo = "Conferir horários parados";
+
+    /// <summary>O item de menu que abre esta janela — o título, com as reticências de quem abre janela.</summary>
+    public const string ItemDeMenu = Titulo + "…";
 
     public const string Subtitulo =
         "Horários cuja data já passou e que ninguém resolveu. Enquanto o check-in pela agenda não é usado, é o estado normal de quem foi atendido por fora — mas o horário parado infla a ocupação, põe no “Meu dia” do médico um paciente que não vem, e fica com a evolução da sessão de verdade.";
@@ -49,7 +56,15 @@ public static class ConciliacaoAgendaNaTela
 
     public const string Vazio = "Nada pendurado entre a agenda e os atendimentos.";
 
-    public static string Periodo(ConciliacaoDaAgenda c) => $"De {Data(c.Desde)} a {Data(c.Ate)}.";
+    /// <summary>
+    /// O período, com o ÚLTIMO dia que de fato entra (o limite do serviço é exclusivo) e o porquê
+    /// de os dias mais recentes ficarem de fora (homologação R27-D2/R8-D12: "ontem fica de fora"
+    /// parecia defeito). A carência é de propósito: horário de ontem e de hoje ainda se resolve na
+    /// Agenda do dia (chegada, falta, conclusão), e entrar aqui o faria aparecer em dois lugares.
+    /// </summary>
+    public static string Periodo(ConciliacaoDaAgenda c)
+        => $"Horários de {Data(c.Desde)} a {Data(c.Ate.AddDays(-1))}. "
+           + $"Os de {Data(c.Ate)} até hoje ainda não entram: são recentes e ainda se resolvem na Agenda do dia (chegada, falta ou conclusão).";
 
     public static string Resumo(ConciliacaoDaAgenda c) => c.Vazio
         ? Vazio

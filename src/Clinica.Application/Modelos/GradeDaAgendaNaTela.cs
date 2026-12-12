@@ -796,7 +796,7 @@ public static class GradeDaAgendaNaTela
     public static string EstadoDaBusca(ResultadoBuscaDeVagas r, DateTime agora)
         => r.Vazio ? "Nenhuma vaga encontrada nos próximos 60 dias."
             : $"Conferido às {agora:HH\\:mm}. Ao agendar, os conflitos serão conferidos novamente."
-              + (r.JornadaPresumida ? " Jornada presumida: segunda a sábado, 7h às 20h." : "");
+              + (r.JornadaPresumida ? " " + HorarioEfetivo.FraseDoPadrao : "");
 
     /// <summary>A frase do profissional escolhido sobre a trava dele.</summary>
     public static string Trava(Profissional? p) => p is null ? "Escolha um profissional"

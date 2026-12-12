@@ -67,12 +67,16 @@ public sealed class OcupacaoAgendaTests : IDisposable
         Assert.Equal(1, r.Dias[1].Resumo.Atendimentos);
     }
 
-    [Fact] public async Task Profissional_sem_jornada_nao_vira_zero_porcento_e_filtro_preserva_total()
+    // R9-A2 (homologação R2): sem horário cadastrado vale o horário padrão da clínica
+    // (seg–sáb, 07:00–20:00) — a Visão geral mede, igual ao Por tipo e à Grade.
+    [Fact] public async Task Profissional_sem_jornada_entra_no_horario_padrao_e_filtro_preserva_total()
     {
         var outro = new Profissional { Nome = "Sem jornada", Ativo = true };
         db.Profissionais.Add(outro); db.Agendamentos.Add(Horario(8)); await db.SaveChangesAsync();
         var todos = await svc.ConsultarAsync(recepcao.Id, Segunda, Segunda.AddDays(6));
-        Assert.Null(todos.Resumo.Percentual); Assert.Equal(1, todos.Resumo.SemJornada);
+        Assert.Equal(0, todos.Resumo.SemJornada);
+        Assert.Equal(240 + 6 * 13 * 60, todos.Resumo.MinutosDisponiveis);
+        Assert.True(todos.Profissionais.Single(p => p.Id == outro.Id).HorarioPadrao);
         var filtrado = await svc.ConsultarAsync(recepcao.Id, Segunda, Segunda.AddDays(6), profissional.Id);
         Assert.Equal(25m, filtrado.Resumo.Percentual); Assert.Single(filtrado.Profissionais);
         Assert.Equal(todos.Profissionais.Single(p => p.Id == profissional.Id).Resumo, filtrado.Resumo);
@@ -97,8 +101,10 @@ public sealed class OcupacaoAgendaTests : IDisposable
         Assert.Equal(1, dele.Dias[2].Resumo.ForaDaJornada); // quarta, marcado fora do horário
         Assert.Contains("Folga", dele.Dias[7].Fechado);      // segunda seguinte, fechada
         var sem = r.Profissionais.Single(p => p.Id == outro.Id);
-        Assert.True(sem.SemHorario);
-        Assert.Null(sem.Dias[0].Faixas);
+        Assert.False(sem.SemHorario);
+        Assert.True(sem.HorarioPadrao);
+        Assert.Equal(new TimeOnly(7, 0), Assert.Single(sem.Dias[0].Faixas!).Inicio);
+        Assert.Empty(sem.Dias[6].Faixas!);                   // domingo: o padrão não abre
         // A consulta de MOVIMENTO não calcula horários: sem dia a dia.
         var mov = await svc.ConsultarMovimentoAsync(recepcao.Id, Segunda, Segunda);
         Assert.All(mov.Profissionais, p => Assert.Empty(p.Dias));

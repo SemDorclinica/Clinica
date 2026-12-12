@@ -63,7 +63,7 @@ public class ConciliacaoAgendaNaTelaTests
     {
         var vazia = new ConciliacaoDaAgenda([], [], new DateOnly(2026, 5, 13), new DateOnly(2026, 9, 8));
         ConciliacaoAgendaNaTela.Resumo(vazia).Should().Be("Nada pendurado entre a agenda e os atendimentos.");
-        ConciliacaoAgendaNaTela.Periodo(vazia).Should().Be("De 13/05/2026 a 08/09/2026.");
+        ConciliacaoAgendaNaTela.Periodo(vazia).Should().Be("Horários de 13/05/2026 a 07/09/2026. Os de 08/09/2026 até hoje ainda não entram: são recentes e ainda se resolvem na Agenda do dia (chegada, falta ou conclusão).");
 
         var c = new ConciliacaoDaAgenda([Parado(), Parado(Sessao("1"))],
             [new HorarioOrfao(3, "Ana", Quando, null, 4)], vazia.Desde, vazia.Ate);

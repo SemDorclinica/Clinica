@@ -109,7 +109,8 @@
                         </Campo>
                     </div>
                     <label class="marcar"><input type="checkbox" @bind="_deveTrocar" /> Exigir troca de senha no próximo acesso</label>
-                    <label class="alternar"><input type="checkbox" @bind="_ativo" /> @(_ativo ? "Ativo — pode entrar no sistema" : "Inativo — não entra, mas continua na auditoria")</label>
+                    <label class="alternar"><input type="checkbox" @bind="_ativo" /> @TelaDaEquipe.RotuloDaSituacao(ehSala: false)</label>
+                    <p class="campo-dica">@TelaDaEquipe.EfeitoDoAcesso(_ativo)</p>
                 </div>
 
                 <div class="secao-form">
