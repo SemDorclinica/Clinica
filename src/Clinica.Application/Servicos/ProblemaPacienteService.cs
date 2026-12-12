@@ -111,8 +111,8 @@ public sealed class ProblemaPacienteService
     private async Task<ProblemaPaciente> SalvarConteudoAsync(
         ProblemaPaciente dados, string? operador, CancellationToken ct)
     {
-        if (await _repo.ObterPacienteAsync(dados.PacienteId, ct) is null)
-            throw new InvalidOperationException("Paciente não encontrado.");
+        var paciente = await _repo.ObterPacienteAsync(dados.PacienteId, ct)
+            ?? throw new InvalidOperationException("Paciente não encontrado.");
 
         if (string.IsNullOrWhiteSpace(dados.Descricao))
             throw new InvalidOperationException(
@@ -124,6 +124,11 @@ public sealed class ProblemaPacienteService
 
         if (dados.Inicio is { } i && i > DateOnly.FromDateTime(DateTime.Today))
             throw new InvalidOperationException("O início não pode ser uma data futura.");
+
+        // R1-A7 (homologação 11/12/2026): alergia com início em 1900 para quem nasceu em 1980.
+        if (dados.Inicio is { } comeco)
+            Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(comeco, "o início",
+                DateOnly.FromDateTime(DateTime.Today), paciente.DataNascimento);
 
         if (dados.Id == 0 && dados.Natureza == NaturezaProblema.Alergia)
         {
@@ -208,7 +213,13 @@ public sealed class ProblemaPacienteService
 
         var data = fim ?? DateOnly.FromDateTime(DateTime.Today);
         if (problema.Inicio is { } inicio && data < inicio)
-            throw new InvalidOperationException("O fim não pode ser anterior ao início.");
+            throw new Clinica.Domain.Regras.DataDigitadaInvalidaException(
+                $"A data de resolução ({data:dd/MM/yyyy}) não pode ser anterior ao início ({inicio:dd/MM/yyyy}).");
+
+        // R1-A10 (homologação 11/12/2026): "Resolvido em 31/12/2099" era aceito.
+        var paciente = await _repo.ObterPacienteAsync(problema.PacienteId, ct);
+        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(data, "a data de resolução",
+            DateOnly.FromDateTime(DateTime.Today), paciente?.DataNascimento);
 
         problema.Situacao = SituacaoProblema.Resolvido;
         problema.Fim = data;

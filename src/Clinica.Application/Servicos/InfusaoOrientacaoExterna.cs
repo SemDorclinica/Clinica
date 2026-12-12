@@ -44,15 +44,16 @@ public sealed partial class PrescricaoInternaService
         var p = await Exigir(prescricaoId, ct);
         if (!p.OrigemEnfermagem || p.RegistradaPorUsuarioId != usuarioId || p.Cancelada
             || p.AssinadaEm is not null || p.LiberadaSemAssinaturaEm is not null || p.Assinaturas.Count > 0)
-            throw new InvalidOperationException("Os horários só podem ser corrigidos pela enfermagem antes da primeira assinatura.");
+            throw Tablet.ErroFormularioTablet.Criar("Os horários só podem ser corrigidos pela enfermagem antes da primeira assinatura.");
         if (motivo?.Trim().Length is not (>= 5 and <= 500))
-            throw new InvalidOperationException("Informe o motivo da correção (5 a 500 caracteres).");
+            throw Tablet.ErroFormularioTablet.Criar("Informe o motivo da correção (5 a 500 caracteres).");
         var agora = DateTime.Now;
-        if (dataPrescricao.ToDateTime(horaPrescricao) > agora.AddMinutes(5)
-            || dataExecucao.ToDateTime(horaExecucao) > agora.AddMinutes(5))
-            throw new InvalidOperationException("Os horários informados não podem estar no futuro.");
+        // R5-A5 (homologação 11/12/2026): a MESMA regra e as MESMAS frases da criação.
+        var paciente = await _repo.ObterPacienteAsync(p.PacienteId, ct);
+        ExigirHorariosDaInfusao(dataPrescricao, horaPrescricao, dataExecucao, horaExecucao,
+            paciente?.DataNascimento, agora);
         var checagem = p.Itens.Single().ChecagemVigente
-            ?? throw new InvalidOperationException("Não há execução para corrigir.");
+            ?? throw Tablet.ErroFormularioTablet.Criar("Não há execução para corrigir.");
         var anterior = $"prescrição {p.Data:dd/MM/yyyy} {p.Hora:HH\\:mm}; execução "
             + $"{(checagem.DataRealizacao ?? DateOnly.FromDateTime(checagem.RegistradoEm)):dd/MM/yyyy} {checagem.HoraRealizacao:HH\\:mm}";
         p.Data = dataPrescricao; p.Hora = horaPrescricao;
@@ -86,9 +87,9 @@ public sealed partial class PrescricaoInternaService
         autor.Exigir("registrar a infusão realizada");
         var medico = (await MedicosParaValidacaoAsync(ct)).FirstOrDefault(p => p.Id == dados.MedicoId);
         if (medico?.Ativo != true || medico.Id == usuario.ProfissionalId)
-            throw new InvalidOperationException("Escolha o médico responsável pela orientação, diferente do executante.");
-        if (await _repo.ObterPacienteAsync(dados.PacienteId, ct) is null)
-            throw new InvalidOperationException("Paciente não encontrado.");
+            throw Tablet.ErroFormularioTablet.Criar("Escolha o médico responsável pela orientação, diferente do executante.");
+        var paciente = await _repo.ObterPacienteAsync(dados.PacienteId, ct)
+            ?? throw new InvalidOperationException("Paciente não encontrado.");
         PrescricaoInterna? anterior = null;
         if (dados.RetificaPrescricaoId is { } anteriorId)
         {
@@ -96,30 +97,33 @@ public sealed partial class PrescricaoInternaService
             if (!anterior.OrigemEnfermagem || anterior.DevolvidaEm is null
                 || anterior.Retificacao is not null || anterior.PacienteId != dados.PacienteId
                 || anterior.ProfissionalId != dados.MedicoId || anterior.RegistradaPorUsuarioId != usuarioId)
-                throw new InvalidOperationException("A correção deve partir de uma infusão devolvida a este executante e ainda sem nova versão.");
+                throw Tablet.ErroFormularioTablet.Criar("A correção deve partir de uma infusão devolvida a este executante e ainda sem nova versão.");
         }
         if (string.IsNullOrWhiteSpace(dados.Texto) || dados.Texto.Length > 20000
             || string.IsNullOrWhiteSpace(dados.Orientacao) || dados.Orientacao.Length > 2000)
-            throw new InvalidOperationException("Descreva a infusão realizada e a orientação médica recebida fora do sistema.");
+            throw Tablet.ErroFormularioTablet.Criar("Descreva a infusão realizada e a orientação médica recebida fora do sistema.");
         if (dados.Volume?.Length > 60 || dados.Diluente?.Length > 120 || dados.Tempo?.Length > 60 || !Enum.IsDefined(dados.Via))
-            throw new InvalidOperationException("Confira volume, diluente, tempo e via de administração.");
-        if (dados.Data.ToDateTime(dados.Hora) > DateTime.Now.AddMinutes(5))
-            throw new InvalidOperationException("A execução registrada não pode estar no futuro.");
+            throw Tablet.ErroFormularioTablet.Criar("Confira volume, diluente, tempo e via de administração.");
+        // R5-A4 (homologação 11/12/2026): "abc", "-5", "99999" e "999 horas" eram gravados. O volume
+        // aqui é o da infusão inteira — o mesmo critério do volume total do posto da médica.
+        if (!VolumeTotalValido(dados.Volume))
+            throw Tablet.ErroFormularioTablet.Criar(Maiuscula(FraseVolume));
+        if (!TempoDeInfusaoValido(dados.Tempo))
+            throw Tablet.ErroFormularioTablet.Criar(Maiuscula(FraseTempo));
         if (dados.DataPrescricao.HasValue != dados.HoraPrescricao.HasValue)
-            throw new InvalidOperationException("Informe data e hora da prescrição juntas.");
-        if (dados.DataPrescricao is { } dataPrescricao && dados.HoraPrescricao is { } horaPrescricao
-            && dataPrescricao.ToDateTime(horaPrescricao) > DateTime.Now.AddMinutes(5))
-            throw new InvalidOperationException("A data e a hora da prescrição não podem estar no futuro.");
+            throw Tablet.ErroFormularioTablet.Criar("Informe data e hora da prescrição juntas.");
+        ExigirHorariosDaInfusao(dados.DataPrescricao ?? dados.Data, dados.HoraPrescricao ?? dados.Hora,
+            dados.Data, dados.Hora, paciente.DataNascimento, DateTime.Now);
         if (dados.AgendamentoId is { } id)
         {
             var sessao = await _repo.ObterAgendamentoAsync(id, ct);
             if (sessao is null || sessao.PacienteId != dados.PacienteId || sessao.ProfissionalId != dados.MedicoId
                 || sessao.Status is not (StatusAgendamento.Agendado or StatusAgendamento.Realizado))
-                throw new InvalidOperationException("A sessão deve pertencer ao paciente e ao médico responsável informados.");
+                throw Tablet.ErroFormularioTablet.Criar("A sessão deve pertencer ao paciente e ao médico responsável informados.");
         }
         var conferencia = await _conferencia.ConferirAsync(dados.PacienteId, [dados.Texto], ct);
         if (conferencia.ExigeConfirmacao && !dados.ConfirmouAlergia)
-            throw new InvalidOperationException("Há alerta de alergia. Confira o prontuário e registre a revisão antes de continuar.");
+            throw Tablet.ErroFormularioTablet.Criar("Há alerta de alergia. Confira o prontuário e registre a revisão antes de continuar.");
         var semAssinatura = await ContinuidadeSemAssinatura.HabilitadaAsync(_repo, ct);
         var agora = DateTime.Now;
         var numero = await _repo.ProximoNumeroPrescricaoInternaAsync(agora.Year, ct);
@@ -148,4 +152,37 @@ public sealed partial class PrescricaoInternaService
         await _repo.SalvarAsync(ct);
         return p;
     }
+
+    /// <summary>
+    /// Data e hora de uma prescrição de infusão: a MESMA regra no posto da médica (rascunho e
+    /// "Corrigir rascunho"), no registro externo da enfermagem e na correção de horários
+    /// (homologação 11/12/2026, R1-A6, R1-A8g, R5-A4, R5-A5). Nunca antes do nascimento, nunca
+    /// no futuro (5 min de folga para o relógio), e a frase diz qual campo corrigir.
+    /// </summary>
+    public static void ExigirMomentoDaInfusao(DateOnly data, TimeOnly hora, string oQue,
+        DateOnly? nascimento, DateTime agora)
+    {
+        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(data, $"a data da {oQue}",
+            DateOnly.FromDateTime(agora), nascimento);
+        if (data.ToDateTime(hora) > agora.AddMinutes(5))
+            throw new Clinica.Domain.Regras.DataDigitadaInvalidaException(
+                $"A hora da {oQue} ({hora:HH\\:mm} de {data:dd/MM/yyyy}) não pode ser no futuro.");
+    }
+
+    /// <summary>
+    /// Prescrição e execução da infusão externa: as duas datas válidas e a execução não
+    /// antes da prescrição. Usada pela criação E pela correção de horários.
+    /// </summary>
+    public static void ExigirHorariosDaInfusao(DateOnly dataPrescricao, TimeOnly horaPrescricao,
+        DateOnly dataExecucao, TimeOnly horaExecucao, DateOnly? nascimento, DateTime agora)
+    {
+        ExigirMomentoDaInfusao(dataPrescricao, horaPrescricao, "prescrição", nascimento, agora);
+        ExigirMomentoDaInfusao(dataExecucao, horaExecucao, "execução", nascimento, agora);
+        if (dataExecucao.ToDateTime(horaExecucao) < dataPrescricao.ToDateTime(horaPrescricao))
+            throw new Clinica.Domain.Regras.DataDigitadaInvalidaException(
+                $"A execução ({dataExecucao:dd/MM/yyyy} {horaExecucao:HH\\:mm}) é antes da prescrição "
+                + $"({dataPrescricao:dd/MM/yyyy} {horaPrescricao:HH\\:mm}): confira as datas e as horas.");
+    }
+
+    private static string Maiuscula(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 }

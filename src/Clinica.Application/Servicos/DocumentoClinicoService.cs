@@ -954,6 +954,15 @@ public sealed class DocumentoClinicoService
 
             if (dados.DiasAfastamento is { } dias && (dias < 1 || dias > DiasAfastamentoMaximo))
                 throw new InvalidOperationException(FraseDiasAfastamento);
+
+            // R1-A16 (homologação 11/12/2026): a gestão emitiu atestado com início em 01/01/1900
+            // para paciente de 1980. Vale para o posto e para a gestão (as duas chamam aqui).
+            if (dados.PeriodoInicio is { } inicioAfastamento)
+            {
+                var paciente = await _repo.ObterPacienteAsync(dados.PacienteId, ct);
+                Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(inicioAfastamento, "o início do afastamento",
+                    DateOnly.FromDateTime(HoraDaClinica.Agora()), paciente?.DataNascimento, aceitaFuturo: true);
+            }
         }
 
         if (dados.PeriodoInicio is { } de && dados.PeriodoFim is { } ate && ate < de)
