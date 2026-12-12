@@ -12,7 +12,20 @@ public sealed record ResumoFaturamento(
     int Glosadas = 0,               // guias baixadas que sofreram glosa (qualquer situação)
     double TaxaGlosa = 0,           // % das baixadas que foram glosadas
     double? TempoMedioBaixaDias = null, // média atendimento → baixa (nulo sem baixas)
-    int NaoConformidades = 0);      // guias justificadas como não conformidade numa rodada
+    int NaoConformidades = 0,       // guias justificadas como não conformidade numa rodada
+    int BaixasForaDaMedia = 0)      // baixas com data impossível (antes do atendimento ou antes de 2000), fora da média
+{
+    /// <summary>
+    /// "2 baixas com data impossível ficaram fora da média" — ou null quando nenhuma ficou de fora.
+    /// Homologação 11/12/2026: uma baixa datada de 01/01/0001 dava média de -2839,7 dias.
+    /// </summary>
+    public string? NotaForaDaMedia => BaixasForaDaMedia switch
+    {
+        0 => null,
+        1 => "1 baixa com data impossível (antes do atendimento ou antes de 2000) ficou fora da média — corrija a data dela.",
+        var n => $"{n} baixas com data impossível (antes do atendimento ou antes de 2000) ficaram fora da média — corrija a data delas."
+    };
+}
 
 /// <summary>
 /// Quebra do faturamento por convênio no período.

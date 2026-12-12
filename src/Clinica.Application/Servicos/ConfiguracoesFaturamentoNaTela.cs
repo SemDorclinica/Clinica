@@ -362,9 +362,31 @@ public static class ConfiguracoesFaturamentoNaTela
     {
         if (string.IsNullOrWhiteSpace(cnpj)) return null;
         var semMascara = new string(cnpj.Where(c => c is not ('.' or '/' or '-' or ' ')).ToArray());
-        return semMascara.Length == 14 && semMascara.All(char.IsAsciiDigit)
+        if (semMascara.Length != 14 || !semMascara.All(char.IsAsciiDigit))
+            return "O CNPJ precisa ter 14 números (com ou sem pontos, barra e traço).";
+        // D22 (homologação 11/12/2026): "00000000000000" passava — só o tamanho era conferido.
+        // Os dois últimos números são dígitos verificadores; 14 números iguais nunca são CNPJ.
+        return semMascara.Distinct().Count() > 1 && DigitosDoCnpjConferem(semMascara)
             ? null
-            : "O CNPJ precisa ter 14 números (com ou sem pontos, barra e traço).";
+            : "O CNPJ não confere: os dois últimos números (dígitos verificadores) não batem com os outros. Confira no cartão do CNPJ.";
+    }
+
+    /// <summary>O cálculo oficial dos dois dígitos verificadores do CNPJ (módulo 11, pesos 5..2 e 9..2).</summary>
+    private static bool DigitosDoCnpjConferem(string cnpj14)
+    {
+        static int Digito(string numeros, int quantos)
+        {
+            var soma = 0;
+            var peso = quantos - 7; // 12 → 5, 13 → 6
+            for (var i = 0; i < quantos; i++)
+            {
+                soma += (numeros[i] - '0') * peso;
+                peso = peso == 2 ? 9 : peso - 1;
+            }
+            var resto = soma % 11;
+            return resto < 2 ? 0 : 11 - resto;
+        }
+        return Digito(cnpj14, 12) == cnpj14[12] - '0' && Digito(cnpj14, 13) == cnpj14[13] - '0';
     }
 
     /// <summary>

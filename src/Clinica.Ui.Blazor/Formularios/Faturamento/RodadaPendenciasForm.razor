@@ -36,9 +36,10 @@
         else
         {
             <div class="campos">
-                <Campo Rotulo="Data da baixa" Obrigatorio="true" Dica="Vale para as guias em que você informar o número.">
-                    <input type="date" class="campo" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@_data.ToString("yyyy-MM-dd")"
-                           @onchange="e => _data = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _data" />
+                <Campo Rotulo="Data da baixa" Obrigatorio="true" Dica="Vale para as guias em que você informar o número."
+                       Erro="@(_semData ? FraseSemData : null)">
+                    <input type="date" class="campo" data-data-da-baixa max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@(_semData ? "" : _data.ToString("yyyy-MM-dd"))"
+                           aria-invalid="@(_semData ? "true" : "false")" @onchange="LerDataDaBaixa" />
                 </Campo>
             </div>
             <div class="fat-rodada">
@@ -106,8 +107,11 @@
 }
 
 @code {
-    /// <summary>Concluída: a frase das falhas (nula = tudo aplicado).</summary>
-    [Parameter] public EventCallback<string?> AoConcluir { get; set; }
+    /// <summary>Concluída: o que foi gravado (para a notificação) e a frase das falhas (nula = tudo aplicado).</summary>
+    [Parameter] public EventCallback<ConclusaoDaRodada> AoConcluir { get; set; }
+
+    /// <summary>O desfecho da rodada para quem está atrás: <see cref="Resumo"/> sempre; <see cref="Falhas"/> só quando houve.</summary>
+    public sealed record ConclusaoDaRodada(string Resumo, string? Falhas);
     [Parameter] public EventCallback AoFechar { get; set; }
     /// <summary>Uma guia recebeu baixa pelo "Abrir a guia": quem está atrás relê as pendências.</summary>
     [Parameter] public EventCallback AoBaixarPelaGuia { get; set; }
@@ -115,6 +119,15 @@
     private IReadOnlyList<LinhaDaRodada>? _linhas;
     private string? _resumo;
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>D35: a data da baixa foi apagada — antes, o campo vazio virava hoje em silêncio.</summary>
+    private bool _semData;
+    private const string FraseSemData = "Informe a data da baixa: ela vale para as guias em que você informou o número.";
+
+    private void LerDataDaBaixa(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var d)) { _data = d; _semData = false; }
+        else _semData = true;
+    }
     private string? _mensagem;
     private bool _ocupado;
     private bool _falhou;
@@ -191,10 +204,13 @@
         _mensagem = null;
         if (!DecisoesDaRodada.PodeDecidir()) { _mensagem = PainelPendenciasFaturamento.RodadaSemPermissao; return; }
         if (DecisoesDaRodada.ImpedimentoParaConcluir(_linhas, bloqueante: false) is { } impedimento) { _mensagem = impedimento; return; }
+        if (_semData && _linhas.Any(l => !l.BaixadaNoFormulario && !string.IsNullOrWhiteSpace(l.NumeroGuia)))
+        { _mensagem = FraseSemData + " Nada foi gravado."; return; }
         if (DecisoesDaRodada.ImpedimentoDaData(_linhas, _data) is { } data) { _mensagem = data; return; }
 
         _ocupado = true;
         string? falhas;
+        var contagem = new ContagemDaRodada();
         try
         {
             using var escopo = Escopos.CreateScope();
@@ -202,7 +218,7 @@
             var decididas = _linhas.Count(l => !l.BaixadaNoFormulario && !l.SemDecisao);
             var aplicadas = await DecisoesDaRodada.AplicarAsync(_linhas, _data,
                 escopo.ServiceProvider.GetRequiredService<FaturamentoService>(),
-                escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>(), avisos: repetidos);
+                escopo.ServiceProvider.GetRequiredService<RodadaPendenciasService>(), avisos: repetidos, contagem: contagem);
             falhas = DecisoesDaRodada.ResumoDasFalhas(aplicadas, decididas, repetidos);
         }
         catch (Exception ex)
@@ -213,6 +229,6 @@
             return;
         }
         _ocupado = false;
-        await AoConcluir.InvokeAsync(falhas);
+        await AoConcluir.InvokeAsync(new ConclusaoDaRodada(contagem.Frase(_linhas.Count(l => l.BaixadaNoFormulario)), falhas));
     }
 }

@@ -28,8 +28,16 @@ public sealed record GlosaNaTela(
 
     public int? PacienteId => Codigo.Atendimento?.PacienteId;
 
+    /// <summary>A frase da glosa gravada com data de antes de 2000 (sem contar dias dela).</summary>
+    public const string RotuloDataInvalida = "data inválida — corrija";
+
+    /// <summary>A glosa foi gravada com data de antes de 2000 (antes da trava do B10): sem prazo contado.</summary>
+    public bool DataInvalida => Codigo.DataGlosaInvalida;
+
     /// <summary>"12/11/2026 (vencido)" / "12/11/2026 (4 d)"; vazio sem glosa em aberto (como no WPF).</summary>
-    public string PrazoRotulo => PrazoRecurso is null || DiasParaFimPrazo is null
+    public string PrazoRotulo => DataInvalida
+        ? RotuloDataInvalida
+        : PrazoRecurso is null || DiasParaFimPrazo is null
         ? string.Empty
         : DiasParaFimPrazo < 0
             ? $"{PrazoRecurso:dd/MM/yyyy} (vencido)"
@@ -74,12 +82,16 @@ public sealed record GlosaNaTela(
     public string QuandoDaSituacao => Codigo.Glosa switch
     {
         StatusGlosa.Reapresentada when Codigo.DataReapresentacao is { } r => $"reapresentada em {r:dd/MM/yyyy}",
+        _ when DataInvalida => "data da glosa inválida: registre a glosa de novo em Faturados",
         _ when Codigo.DataGlosa is { } d => $"glosada em {d:dd/MM/yyyy}",
         _ => "sem data de glosa"
     };
 
     /// <summary>O domínio só reapresenta o que está GLOSADO (<c>CodigoFaturamento.Reapresentar</c>).</summary>
     public bool PodeReapresentar => Codigo.Glosa == StatusGlosa.Glosada;
+
+    /// <summary>D23: a reapresentação marcada por engano pode ser desfeita (volta a "Glosada").</summary>
+    public bool PodeDesfazerReapresentacao => Codigo.Glosa == StatusGlosa.Reapresentada;
 
     /// <summary>Recuperar só muda algo numa glosa ainda em aberto (glosada ou reapresentada).</summary>
     public bool PodeRecuperar => Codigo.GlosaEmAberto;

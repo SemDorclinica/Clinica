@@ -53,6 +53,17 @@ public sealed class GlosaService
         await _repo.SalvarAsync(ct);
     }
 
+    /// <summary>D23: desfaz a reapresentação marcada por engano — a guia volta a "Glosada", com trilha.</summary>
+    public async Task DesfazerReapresentacaoAsync(int codigoId, string? operador = null, CancellationToken ct = default)
+    {
+        var codigo = await Obter(codigoId, ct);
+        var quando = codigo.DataReapresentacao;
+        codigo.DesfazerReapresentacao();
+        await Auditar(codigo, operador, "GlosaReapresentacaoDesfeita",
+            quando is { } q ? $"Reapresentação de {q:dd/MM/yyyy} desfeita; a guia volta a glosada" : "Reapresentação desfeita; a guia volta a glosada", ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     public async Task MarcarRecuperadaAsync(int codigoId, string? operador = null, CancellationToken ct = default)
     {
         var codigo = await Obter(codigoId, ct);

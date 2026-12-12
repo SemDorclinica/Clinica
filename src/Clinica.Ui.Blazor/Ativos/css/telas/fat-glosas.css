@@ -16,6 +16,25 @@
 .fat-glosas table.lista td .principal,.fat-glosas table.lista td .secundario{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fat-glosas table.lista td .principal{display:block}
 .fat-glosas td .selo{margin-left:0}
+/* Dez/2026 (homologação D40 e D56) — as larguras saíram do th (inline) para poderem encolher; o
+   nome do paciente quebra em até duas linhas e o nº da guia inteiro, em vez de reticências sem dica. */
+.fat-glosas th.col-prazo{width:152px}
+.fat-glosas th.col-situacao{width:128px}
+.fat-glosas th.col-acoes{width:256px}
+.fat-glosas table.lista td .principal.paciente{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fat-glosas table.lista td .secundario.numero-guia{white-space:normal;overflow-wrap:anywhere}
+.fat-glosas td.col-prazo .selo{white-space:normal}
+@media (max-width:1280px){
+  .fat-glosas th.col-prazo{width:128px}
+  .fat-glosas th.col-situacao{width:112px}
+  .fat-glosas th.col-acoes{width:160px}
+  .fat-glosas .rotulo-largo{display:none}
+}
+@media (max-width:1000px){
+  .fat-glosas th.col-prazo{width:112px}
+  .fat-glosas th.col-acoes{width:144px}
+  .fat-glosas .botoes-linha{flex-wrap:wrap;justify-content:flex-end}
+}
 
 /* O guia "Por que as guias são glosadas": lista de códigos à esquerda, o detalhe à direita. */
 .guia-glosas{display:grid;grid-template-columns:300px 1fr;gap:var(--space-6);min-height:0}

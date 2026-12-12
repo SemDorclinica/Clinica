@@ -55,7 +55,7 @@
                 @Barra(p.TaxaGlosaFracao, "perigo")
                 @Delta(p.VariacaoTaxaGlosa)
             </Kpi>
-            <Kpi Rotulo="Atendimento → baixa" Valor="@p.TempoMedio" Icone="relogio" Tom="neutro" Nota="Tempo médio até a guia ser baixada">
+            <Kpi Rotulo="Atendimento → baixa" Valor="@p.TempoMedio" Icone="relogio" Tom="neutro" Nota="@p.NotaTempoMedio">
                 @Delta(p.VariacaoTempoMedio)
             </Kpi>
             @* "Pendentes hoje" NÃO tem delta, de propósito: é estoque em aberto AGORA, sem eixo temporal. *@
