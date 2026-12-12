@@ -124,13 +124,15 @@ internal static class CasalSeparacao
         var nomeParceiro = parceiro.Paciente?.Nome ?? (await repo.ObterPacienteAsync(parceiro.PacienteId, ct))?.Nome;
         var detalhe = $"Casal {CasalNaAgenda.Rotulo(nomeTitular, nomeParceiro)} — {oQue}; "
                       + $"horários #{titular.Id} (titular) e #{parceiro.Id}, {titular.DataHora:dd/MM/yyyy HH:mm}";
-        foreach (var pacienteId in new[] { titular.PacienteId, parceiro.PacienteId }.Distinct())
+        // Um evento por horário (R29-A1): cada um dos dois "Abrir o horário" mostra o que aconteceu ao casal.
+        foreach (var ag in new[] { titular, parceiro }.DistinctBy(a => a.PacienteId))
             await repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = acao,
                 Detalhe = detalhe,
-                PacienteId = pacienteId
+                PacienteId = ag.PacienteId,
+                AgendamentoId = AgendaService.DoHorario(ag)
             }, ct);
     }
 
@@ -164,6 +166,19 @@ internal static class CasalSeparacao
         var deTitular = await PrecoAsync(titular);
         if (deTitular is null) return null; // sem tabela, não há o que comparar
         return CasalNaAgenda.AvisoDeDiferenca(CasalNaAgenda.ValorDoCasal(deTitular, await PrecoAsync(parceiro)), pago);
+    }
+
+    /// <summary>
+    /// O preço da consulta INDIVIDUAL deste horário pela tabela do particular, no dia dele. Nulo quando ele vai pelo
+    /// plano ou a tabela não tem preço (R19-D3: o "Remarcar só um" diz quanto cada um passa a pagar).
+    /// </summary>
+    public static async Task<decimal?> PrecoIndividualAsync(IClinicaRepositorio repo, Agendamento a, CancellationToken ct)
+    {
+        if (!ReceitaDoParticularService.EhParticular(a.Paciente ?? await repo.ObterPacienteAsync(a.PacienteId, ct), a.Particular))
+            return null;
+        var p = await new PrecoParticularService(repo).ProporAsync(a.ModalidadeCodigo, a.ModalidadePrevista,
+            a.EspecialidadeConsultaCodigo, DateOnly.FromDateTime(a.DataHora), ct, a.ProfissionalId);
+        return p.Houve ? p.Valor : null;
     }
 
     /// <summary>O casal de uma entrada: ela está no horário (ou no atendimento) da titular de um casal ainda formado.</summary>

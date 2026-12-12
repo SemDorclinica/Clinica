@@ -158,16 +158,15 @@ public class RecepcaoNovaUiTests
 
         var lista = InicioDoBalcao.Proximos([semContato, avisado, confirmou, noLocal, faltou, naSala], confirmacoes, agora);
 
-        lista.Select(l => l.AgendamentoId).Should().Equal(3, 4, 5, 6);
-        lista[0].Pilula.Should().Be("No local · espera 12 min");
-        lista[0].Acao.Should().Be("Abrir");
-        lista[1].Situacao.Should().Be(SituacaoChegada.Confirmou);
-        lista[1].Acao.Should().Be("Chegou");
-        lista[2].Pilula.Should().Be("Não confirmou");
+        // R17-D1: quem já está no local (3) não está "a chegar".
+        lista.Select(l => l.AgendamentoId).Should().Equal(4, 5, 6);
+        lista[0].Situacao.Should().Be(SituacaoChegada.Confirmou);
+        lista[0].Acao.Should().Be("Chegou");
+        lista[1].Pilula.Should().Be("Não confirmou");
         // Sem contato registrado não há pílula: "não confirmou" seria acusar quem nunca foi avisado.
-        lista[3].Situacao.Should().Be(SituacaoChegada.Marcado);
-        lista[3].Pilula.Should().BeEmpty();
-        lista[3].Atendimento.Should().EndWith("· Helena");
+        lista[2].Situacao.Should().Be(SituacaoChegada.Marcado);
+        lista[2].Pilula.Should().BeEmpty();
+        lista[2].Atendimento.Should().EndWith("· Helena");
     }
 
     [Fact]

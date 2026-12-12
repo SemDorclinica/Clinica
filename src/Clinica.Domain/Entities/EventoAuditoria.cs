@@ -26,4 +26,11 @@ public class EventoAuditoria
     public int? CodigoId { get; set; }
     public int? LoteTissId { get; set; }
     public int? PacienteId { get; set; }
+
+    /// <summary>
+    /// O horário da agenda a que o evento se refere (homologação R2, achado R29-A1): o "Abrir o horário"
+    /// mostra o rastro dele — remarcou de/para, cancelou e por quê, falta, chegada desfeita, reaberto —
+    /// lendo por esta coluna. Nulo nos eventos de antes dela e nos que não são de um horário.
+    /// </summary>
+    public int? AgendamentoId { get; set; }
 }

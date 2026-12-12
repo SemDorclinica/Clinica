@@ -432,6 +432,11 @@ public sealed class ElegibilidadeService
             + "Se faltou assinatura ou documento, peça ao paciente no próximo contato."));
     }
 
+    /// <summary>A frase de quando o pacote só foi comprado depois do dia da sessão (R31-D1).</summary>
+    public static string PacoteCompradoDepois(string nome, DateOnly compra)
+        => $"Pacote \"{nome}\" comprado em {Clinica.Domain.Regras.DatasDigitadas.NaTela(compra)}, depois deste dia. "
+           + "Esta sessão não debita de pacote nenhum.";
+
     /// <summary>
     /// O pacote de sessões do paciente (parcela 48) — o Financeiro respondendo ao balcão.
     ///
@@ -475,16 +480,29 @@ public sealed class ElegibilidadeService
         // Havendo um ATIVO, é dele que se fala: o paciente tem sessão comprada para hoje, e
         // o esgotado do mês passado não é notícia. Sem ativo nenhum é que a ausência vira
         // aviso — e aí manda o mais recente, que é o que ele lembra ter comprado.
+        // R31-D1: comprado DEPOIS do dia não cobre o dia — a mesma regra da linha da agenda
+        // (PacotePaciente.CobreODia), senão a janela e a linha contam pacotes diferentes.
         var ativo = relevantes
-            .Where(p => p.Ativo)
+            .Where(p => p.Ativo && p.DataCompra <= referencia)
             .OrderBy(p => p.ValidoAte ?? DateOnly.MaxValue)
             .FirstOrDefault();
+
+        if (ativo is null && relevantes.FirstOrDefault(p => p.Ativo) is { } depois)
+        {
+            alertas.Add(new AlertaElegibilidade(
+                ImpedimentoElegibilidade.PacoteEsgotado,
+                NivelUrgencia.Amarelo,
+                PacoteCompradoDepois(depois.Nome, depois.DataCompra)));
+            return;
+        }
 
         if (ativo is null)
         {
             var ultimo = relevantes.OrderByDescending(p => p.DataCompra).First();
             var porque = ultimo.Situacao == StatusPacote.Expirado
-                ? $"venceu em {ultimo.ValidoAte:dd/MM/yyyy} com saldo sobrando"
+                ? (Clinica.Domain.Regras.DatasDigitadas.Mostravel(ultimo.ValidoAte)
+                    ? $"venceu em {Clinica.Domain.Regras.DatasDigitadas.NaTela(ultimo.ValidoAte)} com saldo sobrando"
+                    : "venceu (validade sem data) com saldo sobrando")
                 : "as sessões contratadas acabaram";
 
             alertas.Add(new AlertaElegibilidade(

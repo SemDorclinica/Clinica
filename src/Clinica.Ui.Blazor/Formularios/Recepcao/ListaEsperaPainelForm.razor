@@ -74,14 +74,15 @@
 }
 @if (_chamando is { } ch)
 {
-    <AgendamentoForm Data="@((_sugestao?.Date) ?? Dia?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today)"
+    <AgendamentoForm Data="@((_sugestao?.Date) ?? ListaEsperaNaTela.DiaParaChamar(Dia ?? DateOnly.FromDateTime(DateTime.Today), ch.DisponivelDe).ToDateTime(TimeOnly.MinValue))"
                      Hora="@(_sugestao?.ToString("HH:mm", CultureInfo.InvariantCulture))"
                      Titulo="@($"Chamar {ch.Paciente} da lista de espera")" PedidoListaEsperaId="ch.PedidoId"
-                     AoFechar="() => _chamando = null" AoConcluir="ChamouAsync" />
+                     AoFechar="FechouChamarAsync" AoConcluir="ChamouAsync" />
 }
 
 @code {
-    private sealed record LinhaEspera(int PedidoId, string Paciente, string Preferencias, string Desde, bool Prioritario, string? Observacoes);
+    private sealed record LinhaEspera(int PedidoId, string Paciente, string Preferencias, string Desde, bool Prioritario, string? Observacoes,
+                                      DateOnly? DisponivelDe);
 
     /// <summary>O horário que vagou — a lista mostra quem serve para ELE. Nulo = a lista inteira.</summary>
     [Parameter] public DateTime? SugestaoPara { get; set; }
@@ -126,7 +127,8 @@
             if (g != _geracao || Descartada) return;
             _linhas = pedidos.Select(p => new LinhaEspera(
                 p.Id, p.Paciente?.Nome ?? "(paciente removido)", GradeDaAgendaNaTela.PreferenciasDaEspera(p),
-                $"na lista desde {p.CriadoEm.ToString("dd/MM", Formato.PtBr)}", p.Prioritario, p.Observacoes)).ToList();
+                $"na lista desde {p.CriadoEm.ToString("dd/MM", Formato.PtBr)}", p.Prioritario, p.Observacoes,
+                p.DisponivelDe)).ToList();
             _leu = true;
         }
         catch (Exception ex)
@@ -166,6 +168,16 @@
         _chamando = l;
     }
 
+    /// <summary>
+    /// Fechou o "Chamar" sem marcar: relê a lista, porque a desistência pode ter vindo de uma recusa (outra aba já
+    /// chamou ou tirou o paciente — R23-D3) e a linha velha não pode continuar oferecendo o Chamar.
+    /// </summary>
+    private Task FechouChamarAsync()
+    {
+        _chamando = null;
+        return CarregarAsync();
+    }
+
     private async Task ChamouAsync(IReadOnlyList<string> avisos)
     {
         _chamando = null;
@@ -198,6 +210,8 @@
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — falha em: saída da lista de espera", ex);
             Notificacoes.Erro(ex.Message);
+            // R23-D1: a recusa ("já saiu da lista") quer dizer que a lista na tela está velha — relê.
+            await CarregarAsync();
         }
         finally { _ocupado = false; }
     }

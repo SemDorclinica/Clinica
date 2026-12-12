@@ -2334,6 +2334,8 @@ public class ClinicaDbContext : DbContext
             e.Property(x => x.Detalhe).HasColumnType("text");
             e.HasIndex(x => x.DataHora);
             e.HasIndex(x => x.CodigoId);
+            // O rastro do horário (R29-A1) lê por aqui, um horário por vez.
+            e.HasIndex(x => x.AgendamentoId);
         });
 
         // ---------- Financeiro ----------

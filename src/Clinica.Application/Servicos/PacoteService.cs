@@ -345,17 +345,19 @@ public sealed class PacoteService
     /// ⚠️ Devolve o saldo SEM a situação de pagamento (uma consulta, não duas): quem
     /// pergunta "o que esta sessão debita" não pergunta se o pacote está pago, e
     /// <c>ValorPago</c>/<c>ValorAReceber</c> nulos querem dizer "não conferido" — nunca
-    /// "não pago".
+    /// "não pago". O FECHAMENTO da sessão pede <paramref name="comPagamento"/> (R34-D2, dez/2026): a
+    /// legenda do "Debitar pacote" dizia "já foi paga" de um pacote vendido com "Cobrar depois".
     /// </summary>
     public async Task<SaldoPacote?> ADebitarAsync(
-        int pacienteId, DateOnly? hoje = null, CancellationToken ct = default)
+        int pacienteId, DateOnly? hoje = null, CancellationToken ct = default, bool comPagamento = false)
     {
         var dia = hoje ?? DateOnly.FromDateTime(DateTime.Today);
         var pacotes = await _repo.PacotesDoPacienteAsync(pacienteId, ct);
 
-        return PacotePaciente.ADebitar(pacotes, dia) is { } escolhido
-            ? Descrever(escolhido, dia)
-            : null;
+        if (PacotePaciente.ADebitar(pacotes, dia) is not { } escolhido) return null;
+        return comPagamento
+            ? (await DescreverComPagamentoAsync([escolhido], dia, ct))[0]
+            : Descrever(escolhido, dia);
     }
 
     public async Task<IReadOnlyList<SaldoPacote>> DoPacienteAsync(
@@ -412,7 +414,9 @@ public sealed class PacoteService
             {
                 StatusPacote.Cancelado => "Este pacote foi cancelado.",
                 StatusPacote.Esgotado => "Este pacote não tem mais sessões.",
-                StatusPacote.Expirado => $"Este pacote venceu em {pacote.ValidoAte:dd/MM/yyyy}.",
+                StatusPacote.Expirado => Domain.Regras.DatasDigitadas.Mostravel(pacote.ValidoAte)
+                    ? $"Este pacote venceu em {Domain.Regras.DatasDigitadas.NaTela(pacote.ValidoAte)}."
+                    : "Este pacote venceu (validade sem data).",
                 _ => "Este pacote não pode ser usado."
             });
         // A24 (homologação 11/12/2026): sessão usada antes da compra do pacote, ou no futuro.

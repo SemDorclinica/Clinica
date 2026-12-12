@@ -640,7 +640,7 @@ public sealed class FechamentoSessaoService
             // copiada aqui, e a cópia ainda lia os pacotes DUAS vezes (as entidades para
             // escolher, os saldos para descrever) — a proposta não usa a situação de
             // pagamento do pacote, só o saldo de sessões.
-            return await _pacotes.ADebitarAsync(pacienteId, dia, ct);
+            return await _pacotes.ADebitarAsync(pacienteId, dia, ct, comPagamento: true);
         }
         catch (Exception ex)
         {
