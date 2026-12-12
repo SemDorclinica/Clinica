@@ -117,6 +117,18 @@ public static class PrecosParticularNaTela
 
     public static string Concluido(bool novo) => novo ? Cadastrado : Atualizado;
 
+    /// <summary>
+    /// Depois de gravar (homologação 11/12/2026, D30): com "Só o que vale hoje" ligado, o preço que começa no futuro
+    /// (ou o desligado) sumia da lista e só o aviso passageiro dizia que gravou — quem não o via cadastrava de novo.
+    /// O filtro DESLIGA sozinho e a frase diz por quê. Devolve a frase e se o filtro deve sair.
+    /// </summary>
+    public static (string Frase, bool DesligarFiltro) DepoisDeGravar(LinhaDePrecoParticular? gravado, bool soValendoHoje, bool novo)
+    {
+        var concluido = Concluido(novo);
+        if (!soValendoHoje || gravado is null || gravado.ValendoAgora) return (concluido, false);
+        return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {gravado.Situacao} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);
+    }
+
     public static string PerguntaDeExcluir(LinhaDePrecoParticular l)
         => $"Apagar o preço de {l.Modalidade} ({l.Especialidade}{(l.Profissional == TodosOsProfissionais ? "" : " · " + l.Profissional)})? Se ele já propôs valor a "
            + "alguma sessão, prefira ENCERRAR pela vigência: os lançamentos guardam o valor "

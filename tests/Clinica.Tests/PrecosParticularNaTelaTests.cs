@@ -88,6 +88,24 @@ public class PrecosParticularNaTelaTests
         PrecosParticularNaTela.ParaCampo(62.5m).Should().Be("62,5");
     }
 
+    /// <summary>D30 (homologação 11/12/2026): o preço que começa no futuro não some atrás do filtro "Só o que vale hoje".</summary>
+    [Fact]
+    public void D30_preco_futuro_gravado_desliga_o_filtro_e_diz_por_que()
+    {
+        var futuro = PrecosParticularNaTela.LinhaDe(new PrecoParticular
+        {
+            Id = 9, ModalidadeCodigo = "Acupuntura", Valor = 200m, VigenteDe = new DateOnly(2099, 1, 1), VigenteAte = new DateOnly(2099, 12, 31)
+        }, Hoje);
+
+        var (frase, desligar) = PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: true, novo: true);
+        desligar.Should().BeTrue();
+        frase.Should().Be("Preço cadastrado. Ele ainda não vale (01/01/2099 a 31/12/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.");
+
+        // Sem o filtro, ou com o preço já valendo, a frase é a de sempre.
+        PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: false, novo: true).Should().Be((PrecosParticularNaTela.Cadastrado, false));
+        PrecosParticularNaTela.DepoisDeGravar(Linha(valendo: true), soValendoHoje: true, novo: false).Should().Be((PrecosParticularNaTela.Atualizado, false));
+    }
+
     [Fact]
     public void Permissao_e_a_mesma_da_venda_de_pacote()
         => PrecosParticularNaTela.QuemEdita.Should().Be(PacotesNaTela.QuemVende);

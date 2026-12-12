@@ -17,6 +17,9 @@ body:has(.modal-rodape){--chat-piso:calc(var(--space-16) + var(--space-6))}
 /* A página ganha folga embaixo do tamanho da bolinha (A40, homologação 11/12: ela tapava o
    "Excluir" da última meta em Gestão › Desempenho). Rolando até o fim, a última linha fica livre. */
 body:has(.chat-flutuante) .pagina{padding-bottom:calc(var(--space-6) + 56px + var(--space-4))}
+/* O aviso passageiro do canto (D6, homologação 11/12) sobe acima da bolinha — a mesma conta do piso dela
+   mais o tamanho dela: "Observação gravada" e o aviso vermelho ficam inteiros à vista. */
+body:has(.chat-flutuante) .notificacoes{bottom:calc(max(var(--space-6), var(--chat-piso, 0px)) + 56px + var(--space-4))}
 /* No celular, com uma janela aberta, a bolinha SAI (nov/2026, print do dono: ela cobria "Emitir e assinar"). */
 @media (max-width:760px){body:has(.modal-fundo) .chat-flutuante{display:none}}
 /* Tablet (homologação 11/12, Clínico, reteste da Rodada 1): no tablet o rodapé da janela quebra em duas linhas e

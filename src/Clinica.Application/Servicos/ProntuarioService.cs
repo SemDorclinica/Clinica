@@ -174,6 +174,9 @@ public sealed class ProntuarioService
         destino.HistoriaDoencaAtual = Limpar(dados.HistoriaDoencaAtual);
         destino.ExameFisico = Limpar(dados.ExameFisico);
         destino.HipoteseDiagnostica = Limpar(dados.HipoteseDiagnostica);
+        // R1-A9 (dez/2026): o CID que MUDA precisa ter a forma da CID-10; o que já estava gravado passa.
+        if (Limpar(dados.CidSessao) != destino.CidSessao && !CatalogoCid.FormatoValido(dados.CidSessao))
+            throw new InvalidOperationException(CatalogoCid.FraseFormatoInvalido);
         destino.CidSessao = Limpar(dados.CidSessao);
 
         destino.Conduta = Limpar(dados.Conduta);

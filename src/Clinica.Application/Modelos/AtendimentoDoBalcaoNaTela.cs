@@ -46,7 +46,8 @@ public static class AtendimentoDoBalcaoNaTela
     public static string Titulo(bool marcar) => marcar ? "Marcar horário" : "Lançar atendimento";
 
     public static string Subtitulo(bool marcar) => marcar
-        ? "O paciente não está aqui. O horário entra na agenda de quem atende — e quem precisar voltar ganha outro horário pela agenda."
+        // Neutro (R2-D6/R8-D4, dez/2026): "O paciente não está aqui" era falso quando ele está no balcão marcando o retorno.
+        ? "Marcar para depois: o horário entra na agenda de quem atende — e quem precisar voltar ganha outro horário pela agenda."
         : "O paciente está no balcão. Entra como encaixe com o check-in feito, e a guia nasce agora. Quem já está na agenda entra pela Fila.";
 
     /// <summary>"FOI feito" mentiria sobre uma sessão marcada para a semana que vem.</summary>

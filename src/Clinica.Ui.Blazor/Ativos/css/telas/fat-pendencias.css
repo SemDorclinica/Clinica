@@ -155,3 +155,7 @@ textarea.campo.fat-texto{font:inherit}
 @media (max-width:1280px){
   .fat-pendencias table.lista td.col-prevista{white-space:normal;min-width:96px}
 }
+/* Dez/2026 (homologação D44) — a guia que voltou por estorno: o selo e, embaixo, quando e qual
+   era o número (cortado com a dica inteira). */
+.fat-pendencias .fat-estornada{display:block;margin-top:var(--space-1)}
+.fat-pendencias .fat-estornada + .secundario.corta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}

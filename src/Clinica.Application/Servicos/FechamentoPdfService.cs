@@ -37,12 +37,12 @@ public sealed class FechamentoPdfService
     }
 
     /// <summary>
-    /// As pendências em aberto, separadas em VENCIDAS (previstas para antes de hoje — atraso de
-    /// 1 dia ou mais) e as que VENCEM HOJE. Homologação R2, R16-D5: "Pendências vencidas em aberto"
-    /// listava as previstas para hoje com "Atraso 0 d" — o que vence hoje ainda está no prazo.
+    /// D9 (homologação 11/12/2026): "vencidas" são só as ATRASADAS (previstas até ontem). A que é
+    /// prevista para hoje ainda está no prazo — o título dizia 17 vencidas com a última em "0 d",
+    /// enquanto o painel de Pendências contava 16 atrasadas e 1 no prazo.
     /// </summary>
-    public static (IReadOnlyList<CodigoFaturamento> Vencidas, IReadOnlyList<CodigoFaturamento> VencemHoje)
-        SepararPendencias(IEnumerable<CodigoFaturamento> emAberto, DateOnly hoje)
+    public static (IReadOnlyList<Clinica.Domain.Entities.CodigoFaturamento> Vencidas, IReadOnlyList<Clinica.Domain.Entities.CodigoFaturamento> VencemHoje)
+        SepararPendencias(IEnumerable<Clinica.Domain.Entities.CodigoFaturamento> emAberto, DateOnly hoje)
     {
         var pendentes = emAberto.Where(c => c.EstaPendente(hoje)).OrderBy(c => c.DataPrevistaFaturamento).ToList();
         return (pendentes.Where(c => c.DataPrevistaFaturamento < hoje).ToList(),
@@ -189,10 +189,12 @@ public sealed class FechamentoPdfService
                         });
                     }
 
-                    // ===== Vencem hoje (R16-D5) — ainda NÃO estão atrasadas =====
+                    // D9: a que vence HOJE ainda está no prazo (a tela de Pendências a conta como
+                    // "No prazo"): vai numa lista à parte, e não engorda a conta das vencidas.
                     if (vencemHoje.Count > 0)
                     {
-                        col.Item().Element(e => Titulo(e, $"Vencem hoje ({vencemHoje.Count})", LaranjaForte));
+                        col.Item().PaddingTop(6).Text($"Vencem hoje, ainda no prazo ({vencemHoje.Count})")
+                            .SemiBold().FontSize(10).FontColor(LaranjaForte);
                         col.Item().Table(t =>
                         {
                             t.ColumnsDefinition(c =>

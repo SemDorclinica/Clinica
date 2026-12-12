@@ -242,8 +242,20 @@ public static class CasalNaTela
     /// <summary>A linha principal da cobrança do casal na lista de pagamentos: "Consulta de casal · Luana e Diego".</summary>
     public static string CobrancaDoCasal(string nomes) => $"Consulta de casal · {nomes}";
 
-    /// <summary>"Sessão 08/12/2026" — o recebimento já está na coluna Situação (QA do Design, dez/2026).</summary>
-    public static string CobrancaDoCasalDetalhe(DateOnly sessao) => $"Sessão {sessao:dd/MM/yyyy}";
+    /// <summary>
+    /// "Sessão 08/12/2026 às 14:00" — o recebimento já está na coluna Situação (QA do Design, dez/2026). O HORÁRIO
+    /// entrou no D27 (homologação 11/12/2026): duas consultas de casal no mesmo dia pareciam a mesma cobrada duas vezes.
+    /// </summary>
+    public static string CobrancaDoCasalDetalhe(DateTime sessao)
+        => "Sessão " + sessao.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// D27 (homologação 11/12/2026): na ficha do PARCEIRO a lista dizia "Nenhuma cobrança registrada", e a consulta do
+    /// casal está cobrada na ficha da titular. A linha diz onde ela está, com a data e o horário.
+    /// </summary>
+    public static string CobradaNaFichaDaTitular(DateTime sessao, string? titular)
+        => $"A consulta de casal de {sessao.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture)} é cobrada na ficha de "
+           + $"{(string.IsNullOrWhiteSpace(titular) ? "quem é titular do casal" : titular.Trim())}: escolha essa ficha para receber ou emitir o recibo.";
 
     public static string FeitoSoVeio(string? veio, string? faltou)
         => $"Falta marcada para {CasalNaAgenda.NomeCurto(faltou, veio)}. {CasalNaAgenda.NomeCurto(veio, faltou)} segue no horário.";

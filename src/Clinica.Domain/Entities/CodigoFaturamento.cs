@@ -234,6 +234,27 @@ public class CodigoFaturamento
         ObservacaoBaixa = $"[Estornado em {quando} por {quem}{motivoTxt}] (guia anterior: {guiaAnterior}{loteTxt}{glosaTxt})";
     }
 
+    /// <summary>
+    /// D44 (homologação 11/12/2026): a guia que voltou a pendente por ESTORNO, lida da nota que
+    /// <see cref="EstornarBaixa"/> grava ("[Estornado em 11/12/2026 05:09 por …] (guia anterior: 777000111…").
+    /// Null quando a guia está baixada ou nunca foi estornada. Sem isto, a guia estornada era uma
+    /// linha idêntica às outras sete do mesmo paciente e dia, e a baixa refeita ia para a guia errada.
+    /// </summary>
+    public (DateOnly Em, string? GuiaAnterior)? EstornoDaBaixa
+    {
+        get
+        {
+            if (Baixado || ObservacaoBaixa is not { } obs) return null;
+            var m = System.Text.RegularExpressions.Regex.Match(obs,
+                @"^\[Estornado em (?<data>\d{2}/\d{2}/\d{4})[^\]]*\] \(guia anterior: (?<guia>[^;)]*)");
+            if (!m.Success || !DateOnly.TryParseExact(m.Groups["data"].Value, "dd/MM/yyyy",
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var em))
+                return null;
+            var guia = m.Groups["guia"].Value.Trim();
+            return (em, guia.Length == 0 ? null : guia);
+        }
+    }
+
     private void EncerrarGlosa()
     {
         Glosa = StatusGlosa.SemGlosa;
@@ -265,9 +286,20 @@ public class CodigoFaturamento
         DataReapresentacao = null;
     }
 
-    /// <summary>Dias restantes do prazo de recurso (negativo = prazo estourado). Nulo quando não há glosa em aberto.</summary>
+    /// <summary>Dias restantes do prazo de recurso (negativo = prazo estourado). Nulo quando não há glosa em aberto
+    /// ou quando a data da glosa é inválida (<see cref="DataGlosaInvalida"/>): contar dias dela dá número absurdo.</summary>
     public int? DiasParaFimRecurso(DateOnly referencia)
-        => GlosaEmAberto && DataLimiteRecurso is { } limite ? limite.DayNumber - referencia.DayNumber : null;
+        => GlosaEmAberto && !DataGlosaInvalida && DataLimiteRecurso is { } limite ? limite.DayNumber - referencia.DayNumber : null;
+
+    /// <summary>
+    /// A data da glosa (ou o prazo dela) foi gravada com ano antes de 2000 — a glosa salva com a
+    /// data vazia antes da trava do B10 (homologação 11/12/2026) ficou em 01/01/0001 e a tela
+    /// mostrava "prazo vencido há 739930 dias". As telas dizem "data inválida — corrija" e não
+    /// contam dias dela; registrar a glosa de novo (Faturados) grava a data certa.
+    /// </summary>
+    public bool DataGlosaInvalida => GlosaEmAberto
+        && (DataGlosa is { } d && d.Year < Regras.DatasDigitadas.AnoMinimo
+            || DataLimiteRecurso is { } l && l.Year < Regras.DatasDigitadas.AnoMinimo);
 
     /// <summary>Marca a guia glosada como reapresentada ao convênio.</summary>
     public void Reapresentar(DateOnly data)
@@ -276,6 +308,19 @@ public class CodigoFaturamento
             throw new InvalidOperationException("Só é possível reapresentar uma guia glosada.");
         Glosa = StatusGlosa.Reapresentada;
         DataReapresentacao = data;
+    }
+
+    /// <summary>
+    /// Desfaz a reapresentação marcada por engano (D23, homologação 11/12/2026): a guia volta a
+    /// "Glosada", com o mesmo prazo de recurso. Só vale para a reapresentada — a recuperada é
+    /// outro desfecho.
+    /// </summary>
+    public void DesfazerReapresentacao()
+    {
+        if (Glosa != StatusGlosa.Reapresentada)
+            throw new InvalidOperationException("Só é possível desfazer a reapresentação de uma guia reapresentada.");
+        Glosa = StatusGlosa.Glosada;
+        DataReapresentacao = null;
     }
 
     /// <summary>Marca a glosa como recuperada (aceita após reapresentação).</summary>

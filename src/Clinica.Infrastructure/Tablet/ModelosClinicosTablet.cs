@@ -81,6 +81,7 @@ public sealed partial class PostoTabletService
             if (modelo.ProfissionalId != dono) throw new UnauthorizedAccessException();
             ConferirVersao(p.Versao, VersaoModeloEvolucao(modelo));
         }
+        if (p.Id == 0) ValidacaoFormularioTablet.Cid(p.CidSessao, null); else ValidacaoFormularioTablet.Cid(p.CidSessao, modelo.CidSessao);
         modelo.Nome = nome;
         modelo.QueixaPrincipal = p.QueixaPrincipal?.Trim();
         modelo.HistoriaDoencaAtual = p.HistoriaDoencaAtual?.Trim();
@@ -160,6 +161,54 @@ public sealed partial class PostoTabletService
         {
             Id = p.Idempotencia, UsuarioId = u.Id, PacienteId = null,
             PedidoHash = hash, ResultadoJson = ContratoTablet.Serializar(resultado), CriadaEm = acesso.Agora
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return resultado;
+    }
+    /// <summary>
+    /// R1-A12 (rodada 2): o modelo de documento sai da lista sem ser apagado (Ativo = false),
+    /// como já acontece com o modelo de evolução. Documento emitido a partir dele não muda:
+    /// o texto foi copiado na emissão. Quem pode salvar modelo global pode arquivá-lo.
+    /// </summary>
+    public Task<ResultadoFichaTablet> ArquivarModeloDocumentoAsync(
+        SessaoTablet s, int id, ArquivarModeloDocumentoTablet p, CancellationToken ct)
+        => TransacaoResiliente.ExecutarAsync(db, c => ArquivarModeloDocumentoNaTransacaoAsync(s, id, p, c), ct);
+
+    private async Task<ResultadoFichaTablet> ArquivarModeloDocumentoNaTransacaoAsync(
+        SessaoTablet s, int id, ArquivarModeloDocumentoTablet p, CancellationToken ct)
+    {
+        if (p.Idempotencia == Guid.Empty || id <= 0 || string.IsNullOrWhiteSpace(p.Versao))
+            throw ErroFormularioTablet.Criar("Atualize os modelos antes de arquivar.");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(20260922, 3)", ct);
+        var u = await Autorizar(s, ct, Permissao.Prescrever);
+        var hash = Hash(new { acao = "TabletModeloDocumentoArquivado", id, pedido = p });
+        var recibo = await db.Set<OperacaoClinicaTablet>().SingleOrDefaultAsync(o => o.Id == p.Idempotencia, ct);
+        if (recibo is not null)
+        {
+            if (recibo.UsuarioId != u.Id || recibo.PacienteId is not null || recibo.PedidoHash != hash)
+                throw new ConflitoClinicoTablet("Este envio já foi usado. Atualize os modelos antes de continuar.");
+            await tx.CommitAsync(ct);
+            return JsonSerializer.Deserialize<ResultadoFichaTablet>(recibo.ResultadoJson, ContratoTablet.Json)!;
+        }
+        var modelo = await db.ModelosDocumento.Include(m => m.Itens).SingleOrDefaultAsync(m => m.Id == id, ct);
+        if (modelo is null || !modelo.Ativo || !TiposEditaveis.Contains(modelo.Tipo))
+            throw new ConflitoClinicoTablet("Este modelo já saiu da lista. Atualize os modelos.");
+        ConferirVersao(p.Versao, VersaoModelo(modelo));
+        modelo.Ativo = false;
+        modelo.AtualizadoEm = DateTime.Now;
+        var resultado = new ResultadoFichaTablet(modelo.Id);
+        db.Set<OperacaoClinicaTablet>().Add(new OperacaoClinicaTablet
+        {
+            Id = p.Idempotencia, UsuarioId = u.Id, PacienteId = null,
+            PedidoHash = hash, ResultadoJson = ContratoTablet.Serializar(resultado), CriadaEm = acesso.Agora
+        });
+        db.Auditoria.Add(new EventoAuditoria
+        {
+            Operador = u.Login, Acao = "TabletModeloDocumentoArquivado",
+            Detalhe = $"Modelo de documento #{modelo.Id}: {modelo.Nome}"
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

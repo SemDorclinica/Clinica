@@ -252,9 +252,12 @@
 
     // ==================== Catálogo ====================
 
-    private void AbrirCatalogo()
+    private async Task AbrirCatalogo()
     {
         if (!ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes")) return;
+        // D26 (homologação 11/12): o catálogo é lido de novo ao abrir — o pacote que outra pessoa tirou
+        // não aparece mais (antes a lista era a da última leitura da tela).
+        await CarregarAsync();
         _catalogoAberto = true;
     }
 

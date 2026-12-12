@@ -95,11 +95,10 @@ public sealed class RelatorioService
     /// </summary>
     public static double? TempoMedioAteBaixa(IEnumerable<CodigoFaturamento> codigos)
     {
+        // A regra de "data impossível" mora num lugar só (BaixaComDataImpossivel, que também conta as que saíram).
         var tempos = codigos
-            .Where(c => c.DataBaixa is not null && c.Atendimento is not null)
-            .Select(c => c.DataBaixa!.Value.DayNumber - c.Atendimento!.Data.DayNumber)
-            .Where(d => d >= 0)
-            .Select(d => (double)d)
+            .Where(c => c.DataBaixa is not null && c.Atendimento is not null && !BaixaComDataImpossivel(c))
+            .Select(c => (double)(c.DataBaixa!.Value.DayNumber - c.Atendimento!.Data.DayNumber))
             .ToList();
         return tempos.Count == 0 ? null : Math.Round(tempos.Average(), 1);
     }
@@ -118,10 +117,24 @@ public sealed class RelatorioService
         var glosadas = lista.Count(c => c.Glosa != StatusGlosa.SemGlosa);
         var taxaGlosa = baixados == 0 ? 0 : Math.Round(glosadas * 100.0 / baixados, 1);
 
-        var tempoMedio = TempoMedioAteBaixa(lista);
+        // Tempo médio atendimento → baixa (dias corridos), só das guias com baixa e atendimento carregado.
+        // Homologação 11/12/2026: baixa com data impossível — antes do atendimento ou antes de 2000
+        // (gravada antes da trava do B10, ex.: 01/01/0001) — puxava a média para "-2839,7 dias".
+        // Ela sai da média e a tela diz quantas saíram.
+        var comBaixa = lista.Where(c => c.DataBaixa is not null && c.Atendimento is not null).ToList();
+        var validas = comBaixa.Where(c => !BaixaComDataImpossivel(c)).ToList();
+        var tempoMedio = TempoMedioAteBaixa(validas);
 
-        return new ResumoFaturamento(total, baixados, pendentes, taxa, glosadas, taxaGlosa, tempoMedio, naoConformidades);
+        return new ResumoFaturamento(total, baixados, pendentes, taxa, glosadas, taxaGlosa, tempoMedio, naoConformidades,
+            BaixasForaDaMedia: comBaixa.Count - validas.Count);
     }
+
+    /// <summary>Baixa datada antes do atendimento ou antes de 2000: não entra no tempo médio.</summary>
+    internal static bool BaixaComDataImpossivel(CodigoFaturamento c)
+        => c.DataBaixa is { } baixa && c.Atendimento is { } a
+           && (baixa.Year < Clinica.Domain.Regras.DatasDigitadas.AnoMinimo
+               || a.Data.Year < Clinica.Domain.Regras.DatasDigitadas.AnoMinimo
+               || baixa < a.Data);
 
     /// <summary>
     /// Comparativo mensal: taxa de baixa dos últimos <paramref name="meses"/> meses

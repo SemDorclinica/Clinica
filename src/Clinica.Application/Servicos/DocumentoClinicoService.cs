@@ -253,6 +253,10 @@ public sealed class DocumentoClinicoService
     {
         var data = dados.Data == default ? DateOnly.FromDateTime(DateTime.Today) : dados.Data;
 
+        // R1-A9/R2-A3 (dez/2026): "ZZZ.99" passava na prévia e no papel. Vale na emissão e na prévia.
+        if (!CatalogoCid.FormatoValido(dados.Cid))
+            throw new InvalidOperationException(CatalogoCid.FraseFormatoInvalido);
+
         var documento = new DocumentoClinico
         {
             Tipo = dados.Tipo,

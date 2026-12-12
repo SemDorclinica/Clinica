@@ -45,6 +45,13 @@ public sealed partial class AtendimentoTabletTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>Posto.BuscarAsync(sessao,"Paciente",default));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>Posto.FichaAsync(sessao,horario.PacienteId,0,default));
     }
+    [Fact] public async Task Busca_do_posto_ignora_acento_e_maiuscula()
+    {
+        await Preparar();
+        var p=await db.Pacientes.SingleAsync(x=>x.Id==horario.PacienteId);p.Nome="João Fictício Teste";await db.SaveChangesAsync();
+        foreach(var termo in new[]{"Joao","JOÃO","joão ficticio","FICTICIO"})
+            Assert.Contains(Json(await Posto.BuscarAsync(sessao,termo,default)).EnumerateArray(),x=>x.GetProperty("id").GetInt32()==p.Id);
+    }
     [Fact] public async Task Documento_avulso_repetido_nao_cria_sessao_ou_guia()
     {
         await Preparar();var p=new EmitirDocumentoTablet(Guid.NewGuid(),"receita","Texto livre\nSem endereço obrigatório");

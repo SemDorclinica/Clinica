@@ -234,13 +234,42 @@ public sealed class DocumentoFinanceiroService
     /// "Recibo de cada um" só a eles e escreve a linha como "Consulta de casal · Luana e Diego".
     /// </summary>
     public async Task<IReadOnlyDictionary<int, string>> EntradasDeCasalAsync(IEnumerable<LancamentoFinanceiro> lancamentos, CancellationToken ct = default)
+        => (await EntradasDeCasalComHorarioAsync(lancamentos, ct)).ToDictionary(p => p.Key, p => p.Value.Nomes);
+
+    /// <summary>
+    /// O mesmo de <see cref="EntradasDeCasalAsync"/>, com o HORÁRIO da sessão do casal (D27, homologação 11/12/2026):
+    /// duas consultas de casal no mesmo dia só se distinguem pela hora.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, (string Nomes, DateTime Sessao)>> EntradasDeCasalComHorarioAsync(
+        IEnumerable<LancamentoFinanceiro> lancamentos, CancellationToken ct = default)
     {
-        var casais = new Dictionary<int, string>();
+        var casais = new Dictionary<int, (string, DateTime)>();
         // ⚠️ SEQUENCIAL: o mesmo DbContext.
         foreach (var l in lancamentos.Where(l => l.Tipo == TipoLancamento.Entrada && (l.AtendimentoId ?? l.AgendamentoId) is not null))
             if (await CasalSeparacao.CasalDaEntradaAsync(_repo, l, ct) is var (titular, parceiro))
-                casais[l.Id] = Modelos.CasalNaTela.NomesCurtos(titular.Paciente?.Nome, parceiro.Paciente?.Nome);
+                casais[l.Id] = (Modelos.CasalNaTela.NomesCurtos(titular.Paciente?.Nome, parceiro.Paciente?.Nome), titular.DataHora);
         return casais;
+    }
+
+    /// <summary>
+    /// D27 (homologação 11/12/2026): as consultas de casal em que este paciente é o PARCEIRO — a cobrança delas está na
+    /// ficha da titular, e a lista de pagamentos dele dizia "Nenhuma cobrança registrada". Devolve uma frase por
+    /// sessão (a mais recente primeiro, no máximo <paramref name="limite"/>); horário cancelado fica de fora.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> CasaisCobradosNaFichaDaTitularAsync(int pacienteId, int limite = 5, CancellationToken ct = default)
+    {
+        var frases = new List<string>();
+        // ⚠️ SEQUENCIAL: o mesmo DbContext. A lista já vem da mais recente para a mais antiga.
+        foreach (var ag in (await _repo.AgendamentosDoPacienteAsync(pacienteId, ct))
+                     .Where(a => a.CasalId is not null && a.CasalTitular != true && a.Status != StatusAgendamento.Cancelado))
+        {
+            if (frases.Count >= limite) break;
+            var titular = (await CasalSeparacao.DoisAsync(_repo, ag, ct)).FirstOrDefault(a => a.Id != ag.Id && a.CasalTitular == true);
+            if (titular is null) continue;
+            frases.Add(Modelos.CasalNaTela.CobradaNaFichaDaTitular(titular.DataHora,
+                (titular.Paciente ?? await _repo.ObterPacienteAsync(titular.PacienteId, ct))?.Nome));
+        }
+        return frases;
     }
 
     /// <summary>Orçamento de um pacote do catálogo — a proposta que o balcão entrega.</summary>

@@ -203,6 +203,12 @@
                                     </td>
                                     <td>
                                         @Copiavel(p.PacienteNome, "principal")
+                                        @* D44: a guia que voltou por estorno se distingue das iguais do mesmo paciente e dia. *@
+                                        @if (p.DetalheDoEstorno is { } estorno)
+                                        {
+                                            <span class="fat-estornada" data-baixa-estornada="@p.CodigoId"><Selo Tom="aviso" Dica="@estorno">Baixa estornada</Selo></span>
+                                            <span class="secundario corta" title="@estorno">@estorno</span>
+                                        }
                                         @if (string.IsNullOrWhiteSpace(p.PacienteTelefone))
                                         {
                                             <span class="secundario sem-telefone">sem telefone no cadastro</span>
@@ -253,7 +259,7 @@
                                                     aria-label="@PainelPendenciasFaturamento.RotuloDaObservacao(p.TemObservacao)" @onclick="() => Anotar(p)"><Icone Nome="editar" /></button>
                                             <button type="button" class="botao mini icone contorno-perigo" disabled="@(!Pode(Permissao.MarcarNaoConformidade))"
                                                     title="@(Pode(Permissao.MarcarNaoConformidade) ? "Marcar como não conformidade (sem esperar o prazo da rodada)" : "Seu acesso não permite marcar não conformidade.")"
-                                                    aria-label="Marcar como não conformidade" @onclick="() => NaoConformidadeAsync(p)"><Icone Nome="cancelar" /></button>
+                                                    aria-label="Marcar como não conformidade" @onclick="() => AbrirNaoConformidade(p)"><Icone Nome="cancelar" /></button>
                                         </div>
                                     </td>
                                 </tr>
@@ -286,8 +292,16 @@
                                     <td class="nao-quebra">@Copiavel(r.NumeroGuia ?? "—", null)</td>
                                     <td>@Copiavel(r.MotivoResumo, null)</td>
                                     <td class="nao-quebra">
-                                        @Copiavel(Formato.Data(r.DataLimiteRecurso), null)
-                                        <span class="secundario @(r.DiasParaFimPrazo < 0 ? "atrasada" : null)">@DiasRestantes(r.DiasParaFimPrazo)</span>
+                                        @if (r.DataInvalida)
+                                        {
+                                            @* Glosa gravada com data de antes de 2000: nada de "vencido há 739930 dias". *@
+                                            <span class="secundario atrasada" title="Registre a glosa de novo em Faturados com a data certa.">@Clinica.Application.Modelos.GlosaNaTela.RotuloDataInvalida</span>
+                                        }
+                                        else
+                                        {
+                                            @Copiavel(Formato.Data(r.DataLimiteRecurso), null)
+                                            <span class="secundario @(r.DiasParaFimPrazo < 0 ? "atrasada" : null)">@DiasRestantes(r.DiasParaFimPrazo)</span>
+                                        }
                                     </td>
                                     <td class="direita"><button type="button" class="botao mini" title="Ir para o Controle de glosas para reapresentar/recorrer" @onclick="AbrirGlosasAsync">Recorrer</button></td>
                                 </tr>
@@ -608,17 +622,13 @@
     }
 
     /// <summary>
-    /// Não conformidade por decisão da pessoa, sem esperar o prazo da rodada. Confirma ANTES de
-    /// pedir a justificativa, como no WPF: é a única permissão que tira uma guia do painel sem ela
-    /// ter sido faturada.
+    /// Não conformidade por decisão da pessoa, sem esperar o prazo da rodada. D29 (homologação
+    /// 11/12/2026): abre DIRETO o formulário — a pergunta "Marcar…?" antes dele era uma segunda
+    /// confirmação do mesmo ato; o formulário já explica o efeito, exige a justificativa e tem Cancelar.
     /// </summary>
-    private async Task NaoConformidadeAsync(PendenciaCodigo p)
+    private void AbrirNaoConformidade(PendenciaCodigo p)
     {
         if (!Exigir(Permissao.MarcarNaoConformidade, "marcar a guia como não conformidade")) return;
-        if (!await Dialogos.ConfirmarAsync("Não conformidade",
-                $"Marcar a guia de {p.PacienteNome} como não conformidade? Ela sai das pendências ativas do painel e vai para a aba NC.",
-                perigoso: true))
-            return;
         _nc = p;
     }
 
@@ -640,12 +650,13 @@
         _rodada = true;
     }
 
-    private async Task RodadaConcluidaAsync(string? falhas)
+    private async Task RodadaConcluidaAsync(RodadaPendenciasForm.ConclusaoDaRodada conclusao)
     {
         _rodada = false;
         await CarregarAsync();
-        if (falhas is not null) await Dialogos.AvisoAsync("Rodar pendências", falhas);
-        else Notificacoes.Sucesso("Rodada de pendências concluída.");
+        // D5: a notificação diz o que foi gravado ("2 guias baixadas, 1 em não conformidade").
+        if (conclusao.Falhas is not null) await Dialogos.AvisoAsync("Rodar pendências", conclusao.Resumo + "\n\n" + conclusao.Falhas);
+        else Notificacoes.Sucesso(conclusao.Resumo);
     }
 
     // ==================== relatório (nov/2026) ====================

@@ -109,9 +109,9 @@
                             <th>Paciente</th>
                             <th>Código · guia</th>
                             <th>Motivo</th>
-                            <th style="width:146px">Prazo de recurso</th>
-                            <th style="width:128px">Situação</th>
-                            <th class="direita" style="width:256px">Ações</th>
+                            <th class="col-prazo">Prazo de recurso</th>
+                            <th class="col-situacao">Situação</th>
+                            <th class="direita col-acoes">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -119,12 +119,13 @@
                         {
                             <tr class="@(g.Codigo.GlosaEmAberto ? null : "apagada")" @key="g.Codigo.Id">
                                 <td>
-                                    <span class="principal">@g.PacienteNome</span>
-                                    <span class="secundario">@g.ConvenioNome</span>
+                                    @* D40/D56: o nome quebra em até duas linhas e todo texto cortado tem a dica com ele inteiro. *@
+                                    <span class="principal paciente" title="@g.PacienteNome">@g.PacienteNome</span>
+                                    <span class="secundario" title="@g.ConvenioNome">@g.ConvenioNome</span>
                                 </td>
                                 <td>
-                                    <span class="principal">@RotulosEnum.De(g.Codigo.Tipo)</span>
-                                    <span class="secundario">@(string.IsNullOrWhiteSpace(g.Codigo.NumeroGuiaReal) ? "sem nº de guia" : $"guia {g.Codigo.NumeroGuiaReal}")</span>
+                                    <span class="principal" title="@RotulosEnum.De(g.Codigo.Tipo)">@RotulosEnum.De(g.Codigo.Tipo)</span>
+                                    <span class="secundario numero-guia" title="@(string.IsNullOrWhiteSpace(g.Codigo.NumeroGuiaReal) ? null : $"Guia {g.Codigo.NumeroGuiaReal}")">@(string.IsNullOrWhiteSpace(g.Codigo.NumeroGuiaReal) ? "sem nº de guia" : $"guia {g.Codigo.NumeroGuiaReal}")</span>
                                 </td>
                                 <td>
                                     <span class="principal" title="@(string.IsNullOrWhiteSpace(g.Codigo.MotivoGlosaCodigo) ? g.MotivoPrincipal : $"Código ANS {g.Codigo.MotivoGlosaCodigo} — {g.MotivoPrincipal}")">@g.MotivoPrincipal</span>
@@ -133,8 +134,12 @@
                                         <span class="secundario" title="@complemento">@complemento</span>
                                     }
                                 </td>
-                                <td class="nao-quebra">
-                                    @if (g.DiasParaFimPrazo is null)
+                                <td class="col-prazo">
+                                    @if (g.DataInvalida)
+                                    {
+                                        <Selo Tom="perigo" Dica="A glosa foi gravada com data de antes de 2000: o prazo não pode ser contado. Registre a glosa de novo em Faturados com a data certa.">@GlosaNaTela.RotuloDataInvalida</Selo>
+                                    }
+                                    else if (g.DiasParaFimPrazo is null)
                                     {
                                         <span class="secundario">—</span>
                                     }
@@ -145,13 +150,18 @@
                                 </td>
                                 <td>
                                     <Selo Tom="@TomDaSituacao(g)">@g.Situacao</Selo>
-                                    <span class="secundario">@g.QuandoDaSituacao</span>
+                                    <span class="secundario" title="@g.QuandoDaSituacao">@g.QuandoDaSituacao</span>
                                 </td>
                                 <td class="direita">
                                     <div class="botoes-linha">
                                         @if (g.PodeReapresentar)
                                         {
-                                            <button type="button" class="botao mini primario" disabled="@(!PodeRegistrarGlosa)" @onclick="() => ReapresentarAsync(g)"><Icone Nome="enviar" />Reapresentar</button>
+                                            <button type="button" class="botao mini primario" disabled="@(!PodeRegistrarGlosa)" @onclick="() => ReapresentarAsync(g)" title="Reapresentar a guia ao convênio" aria-label="Reapresentar"><Icone Nome="enviar" /><span class="rotulo-largo">Reapresentar</span></button>
+                                        }
+                                        @if (g.PodeDesfazerReapresentacao)
+                                        {
+                                            <button type="button" class="botao mini" title="Desfazer a reapresentação (a guia volta a glosada)" aria-label="Desfazer"
+                                                    disabled="@(!PodeRegistrarGlosa)" @onclick="() => DesfazerReapresentacaoAsync(g)"><Icone Nome="historico" /><span class="rotulo-largo">Desfazer</span></button>
                                         }
                                         @if (g.PodeRecuperar)
                                         {
@@ -275,7 +285,7 @@
         if (!Exigir(Permissao.RegistrarGlosa, "reapresentar a guia glosada")) return;
         // D23 (homologação 11/12/2026): um clique mudava a situação sem pergunta e sem desfazer.
         if (!await Dialogos.ConfirmarAsync("Reapresentar a guia",
-                $"Marcar a guia de {g.PacienteNome} como reapresentada ao convênio hoje? Depois disso só cabe \"Recuperada\".",
+                $"Marcar a guia de {g.PacienteNome} como reapresentada ao convênio hoje? Se foi engano, o botão \"Desfazer\" da linha volta a guia para glosada.",
                 confirmar: "Reapresentar")) return;
         var ok = await ExecutarAsync(async () =>
         {
@@ -283,6 +293,22 @@
             await escopo.ServiceProvider.GetRequiredService<GlosaService>()
                 .ReapresentarAsync(g.Codigo.Id, DateOnly.FromDateTime(DateTime.Today), Operador);
         }, "Blazor — glosa não pôde ser reapresentada", $"Guia de {g.PacienteNome} marcada como reapresentada.");
+        if (ok) await CarregarAsync();
+    }
+
+    /// <summary>D23 (homologação 11/12/2026): a reapresentação marcada por engano não tinha volta.</summary>
+    private async Task DesfazerReapresentacaoAsync(GlosaNaTela g)
+    {
+        if (!Exigir(Permissao.RegistrarGlosa, "desfazer a reapresentação da guia")) return;
+        if (!await Dialogos.ConfirmarAsync("Desfazer a reapresentação",
+                $"A guia de {g.PacienteNome} volta a \"Glosada\", e a data da reapresentação é apagada (fica registrado na trilha). Desfazer?",
+                confirmar: "Desfazer")) return;
+        var ok = await ExecutarAsync(async () =>
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<GlosaService>()
+                .DesfazerReapresentacaoAsync(g.Codigo.Id, Operador);
+        }, "Blazor — reapresentação não pôde ser desfeita", $"Reapresentação desfeita: a guia de {g.PacienteNome} voltou a glosada.");
         if (ok) await CarregarAsync();
     }
 

@@ -619,9 +619,11 @@ else if (_modo == Modo.Espera && _cartao is { } e)
             pdf = await sp.GetRequiredService<AgendaPdfService>().ComprovanteAsync(
                 c.AgendamentoId, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
         }
-        var erro = await Host.SalvarEAbrirAsync(pdf,
-            $"comprovante-{c.Paciente}-{c.DataHora.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+        // O MESMO nome do Marcar (R15-D2): sem espaço, acento nem travessão — e a janela diz que gerou antes de fechar.
+        var nome = AtendimentoDoBalcaoNaTela.NomeDoComprovante(c.Paciente, c.DataHora);
+        var erro = await Host.SalvarEAbrirAsync(pdf, nome, "PDF (*.pdf)|*.pdf", ".pdf");
         if (erro is not null) { Notificacoes.Erro(erro); return; }
+        Notificacoes.Sucesso(MarcacaoDoBalcaoNaTela.ComprovanteGerado(nome));
         await AoFechar.InvokeAsync();
     }, "comprovante do horário");
 
