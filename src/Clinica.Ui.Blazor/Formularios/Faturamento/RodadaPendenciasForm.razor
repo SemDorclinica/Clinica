@@ -67,10 +67,10 @@
                                     }
                                     else
                                     {
-                                        <input class="campo numero-guia @(l.CriticaDoNumero is not null ? "invalido" : null)" value="@l.NumeroGuia" maxlength="40"
+                                        <input class="campo numero-guia @(l.CriticaDoNumero is not null ? "invalido" : null)" maxlength="40"
                                                aria-label="@($"Número da guia — {l.Descricao}")" autocomplete="off" disabled="@(!PodeBaixar)"
                                                title="@(PodeBaixar ? "Informe o número da guia para dar baixa" : "Seu acesso não permite dar baixa.")"
-                                               @oninput="e => l.NumeroGuia = e.Value?.ToString()" />
+                                               @bind="l.NumeroGuia" @bind:event="oninput" />
                                         @if (l.CriticaDoNumero is { } critica) { <span class="campo-erro">@critica</span> }
                                     }
                                 </td>
@@ -78,7 +78,7 @@
                                     <textarea class="campo fat-texto" rows="1" maxlength="500" aria-label="@($"Justificativa — {l.Descricao}")"
                                               disabled="@(l.BaixadaNoFormulario || !PodeJustificar(l) || !string.IsNullOrWhiteSpace(l.NumeroGuia))"
                                               title="@DicaDaJustificativa(l)"
-                                              value="@l.Justificativa" @oninput="e => l.Justificativa = e.Value?.ToString()"></textarea>
+                                              @bind="l.Justificativa" @bind:event="oninput"></textarea>
                                 </td>
                             </tr>
                         }

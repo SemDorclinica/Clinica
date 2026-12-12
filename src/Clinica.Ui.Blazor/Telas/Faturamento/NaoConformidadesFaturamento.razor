@@ -25,7 +25,7 @@
         <div class="filtros">
             <Campo Rotulo="Paciente ou justificativa">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Nome ou palavra do motivo" maxlength="80"
-                       value="@_termo" @oninput="TermoMudou" /></div>
+                       @bind="_termo" @bind:event="oninput" @bind:after="TermoMudou" /></div>
             </Campo>
             @if (FiltroAtivo)
             {
@@ -149,9 +149,9 @@
         }
     }
 
-    private void TermoMudou(ChangeEventArgs e)
+    private void TermoMudou()
     {
-        _termo = e.Value?.ToString() ?? string.Empty;
+        _termo ??= string.Empty;
         Refiltrar();
     }
 
