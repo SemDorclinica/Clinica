@@ -384,7 +384,8 @@ public sealed class AcessoService
     /// último acesso — nunca a senha —, e é isso que limita o estrago se a credencial vazar.
     /// </param>
     public async Task<ResultadoAutenticacao> AutenticarAsync(
-        string login, string senha, DateTime? agora = null, CancellationToken ct = default, bool migrarHash = true)
+        string login, string senha, DateTime? agora = null, CancellationToken ct = default, bool migrarHash = true,
+        Func<UsuarioSistema, bool>? entraDeFato = null)
     {
         var instante = agora ?? DateTime.Now;
         var normalizado = UsuarioSistema.NormalizarLogin(login);
@@ -426,7 +427,11 @@ public sealed class AcessoService
         }
         usuario.TentativasFalhas = 0;
         usuario.BloqueadoAte = null;
-        usuario.UltimoAcessoEm = instante;
+        // Rodada 2 (R5-D3): "Último acesso" é de quem ENTROU. O portal confere a senha e só depois
+        // recusa quem não tem destino (enfermagem sem profissional, troca de senha pendente); sem
+        // esta régua, Acessos mostrava um acesso que nunca aconteceu.
+        if (entraDeFato?.Invoke(usuario) ?? true)
+            usuario.UltimoAcessoEm = instante;
         await _repo.SalvarAsync(ct);
 
         return ResultadoAutenticacao.Ok(usuario);

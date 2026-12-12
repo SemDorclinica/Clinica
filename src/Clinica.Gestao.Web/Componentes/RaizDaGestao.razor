@@ -10,6 +10,7 @@
 @inject TimeProvider Relogio
 @inject OpcoesDaGestaoWeb Opcoes
 @inject IJSRuntime JS
+@inject PedidoDaFichaDoBalcao PedidoDaFicha
 @*
   A raiz da gestão no navegador (nov/2026). Confere a sessão do portal pelo id, faz a fotografia
   do usuário DESTA conexão e monta a MESMA moldura dos apps (MolduraDoApp) com o catálogo da
@@ -28,6 +29,8 @@ else
     [Parameter] public string SessaoId { get; set; } = "";
     /// <summary>A tela do endereço (?tela=): o F5 reabre a mesma.</summary>
     [Parameter] public string? TelaInicial { get; set; }
+    /// <summary>O paciente do endereço (?paciente=, só com a ficha do balcão): o F5 reabre a MESMA pessoa (R1-A5).</summary>
+    [Parameter] public int? PacienteInicial { get; set; }
 
     private MolduraDaGestao? _moldura;
     private string _situacao = "Conferindo seu acesso…";
@@ -53,9 +56,15 @@ else
         Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
-        _moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
+        var moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
+        // R1-A5: a ficha do balcão do endereço só ganha o paciente se ESTE acesso a abriu (a moldura
+        // decidiu); o pedido entra antes de a moldura aparecer, então a ficha nasce com a pessoa.
+        if (PacienteInicial is { } id && NavegacaoDaGestao.LevaPaciente(moldura.ChaveAtual))
+            await PedirFichaAsync(id);
+        _moldura = moldura;
         Navegacao.Moldura = _moldura;
         _moldura.Mudou += AoMudarDeTela;
+        PedidoDaFicha.Mudou += AoMudarDeTela;
     }
 
     // ----- o histórico do navegador (homologação dez/2026) -----
@@ -71,32 +80,68 @@ else
         if (_moldura is null || _historicoLigado) return;
         _historicoLigado = true;
         _ref = DotNetObjectReference.Create(this);
-        _noHistorico = _moldura.ChaveAtual;
-        try { await JS.InvokeVoidAsync("gestaoWeb.historico.ligar", _ref, _noHistorico); }
+        _noHistorico = Marca(_moldura.ChaveAtual);
+        try { await JS.InvokeVoidAsync("gestaoWeb.historico.ligar", _ref, _moldura.ChaveAtual, PacienteNoEndereco(_moldura.ChaveAtual)); }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
     }
 
     private void AoMudarDeTela()
     {
-        if (!_historicoLigado || _moldura is null) return;
+        if (!_historicoLigado || _moldura is null || _voltando) return;
         var chave = _moldura.ChaveAtual;
-        if (chave.Length == 0 || chave == _noHistorico) return;
-        _noHistorico = chave;
+        var marca = Marca(chave);
+        if (chave.Length == 0 || marca == _noHistorico) return;
+        _noHistorico = marca;
+        var paciente = PacienteNoEndereco(chave);
         _ = InvokeAsync(async () =>
         {
-            try { await JS.InvokeVoidAsync("gestaoWeb.historico.marcar", chave); }
+            try { await JS.InvokeVoidAsync("gestaoWeb.historico.marcar", chave, paciente); }
             catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
         });
     }
 
     /// <summary>O voltar/avançar do navegador: abre a tela da entrada SEM criar outra.</summary>
     [JSInvokable]
-    public Task VoltarPara(string? chave) => InvokeAsync(() =>
+    public Task VoltarPara(string? chave, string? paciente = null) => InvokeAsync(async () =>
     {
-        if (_moldura is null || NavegacaoDaGestao.ChaveValida(chave) is not { } c || c == _moldura.ChaveAtual) return;
-        _noHistorico = c;
-        if (_moldura.Conhece(c)) _moldura.Abrir(c);
+        if (_moldura is null || NavegacaoDaGestao.ChaveValida(chave) is not { } c || !_moldura.Conhece(c)) return;
+        // R1-A5: voltar de uma ficha do balcão para OUTRA (dois pacientes seguidos) troca a pessoa.
+        var id = NavegacaoDaGestao.LevaPaciente(c) ? NavegacaoDaGestao.PacienteValido(paciente) : null;
+        var outraPessoa = id is { } p && PacienteNoEndereco(c) != p.ToString();
+        if (c == _moldura.ChaveAtual && !outraPessoa) return;
+        // O voltar só ANDA no histórico: trocar o pedido e a tela aqui não cria entrada nova.
+        _voltando = true;
+        try
+        {
+            if (outraPessoa) await PedirFichaAsync(id!.Value);
+            if (c != _moldura.ChaveAtual || outraPessoa) _moldura.Abrir(c);
+        }
+        finally { _voltando = false; }
+        _noHistorico = Marca(_moldura.ChaveAtual);
     });
+
+    private bool _voltando;
+
+    /// <summary>A entrada do histórico: a tela e, na ficha do balcão, o paciente.</summary>
+    private string Marca(string chave) => PacienteNoEndereco(chave) is { } p ? $"{chave}|{p}" : chave;
+
+    private string? PacienteNoEndereco(string chave)
+        => NavegacaoDaGestao.LevaPaciente(chave) && PedidoDaFicha.Ler().Pedido is { } pedido ? pedido.PacienteId.ToString() : null;
+
+    /// <summary>O nome vem do banco (o endereço só traz o número); paciente que não existe não vira pedido.</summary>
+    private async Task PedirFichaAsync(int pacienteId)
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var paciente = await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Servicos.PacienteService>().ObterAsync(pacienteId);
+            if (paciente is not null) PedidoDaFicha.Definir(paciente.Id, paciente.Nome);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Gestão — paciente do endereço não pôde ser lido", ex);
+        }
+    }
 
     private bool _saiuNestaAba;
 
@@ -145,6 +190,7 @@ else
     {
         Conexao.Encerrou -= AoEncerrar;
         if (_moldura is not null) _moldura.Mudou -= AoMudarDeTela;
+        PedidoDaFicha.Mudou -= AoMudarDeTela;
         _ref?.Dispose();
     }
 }

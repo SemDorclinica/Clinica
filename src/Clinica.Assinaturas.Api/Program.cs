@@ -257,6 +257,9 @@ app.Use(async(ctx,next)=>
             app.Logger.LogError("Falha de persistência do portal. Código {Codigo}; referência {Referencia}.",
                 FalhaPersistenciaTablet.Codigo(persistencia) ?? "indisponivel",ctx.TraceIdentifier);
         await ctx.Response.WriteAsJsonAsync(new {erro=e switch {
+            // Rodada 2 (R7-D1): fora do login não houve senha nenhuma digitada; "usuário ou senha não conferem" fazia
+            // quem voltou ao posto com o acesso vencido achar que errou a senha.
+            UnauthorizedAccessException when !ctx.Request.Path.StartsWithSegments("/api/entrar")=>"Seu acesso expirou ou foi encerrado. Entre de novo.",
             UnauthorizedAccessException=>"Usuário ou senha não conferem, ou o acesso expirou. Entre de novo.",
             RecursoClinicoIndisponivel=>"Registro indisponível para este acesso.",
             ConflitoClinicoTablet=>e.Message,
@@ -316,7 +319,8 @@ IResult EntradaVencida()=>Results.Json(new {erro="A entrada demorou demais. Digi
 app.MapPost("/api/entrar",async(HttpContext ctx,Entrada pedido,AcessoService acesso,PortalTabletService svc,SegundoFatorPortalService fator)=>
 {
     if(pedido.Login?.Length is not (>=3 and <=80) || pedido.Senha?.Length is not (>0 and <=200)) throw new UnauthorizedAccessException();
-    var resultado=await acesso.AutenticarAsync(pedido.Login,pedido.Senha,ct:ctx.RequestAborted);
+    var resultado=await acesso.AutenticarAsync(pedido.Login,pedido.Senha,ct:ctx.RequestAborted,
+        entraDeFato:x=>!x.DeveTrocarSenha&&svc.PodeEntrar(x));
     // Homologação 11/12/2026 (G2-A4): com a senha CERTA e a troca pendente, a resposta era a mesma
     // da senha errada — a direção achava que tinha digitado errado e a pessoa nova não entrava.
     if(resultado.Sucesso && resultado.Usuario is { DeveTrocarSenha: true }) return Results.Json(new {erro=AcessoAoPortal.SenhaProvisoria},statusCode:403);

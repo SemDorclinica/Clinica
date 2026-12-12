@@ -26,6 +26,10 @@
 @inherits TelaBase
 
 <div class="pagina rec-atendimento">
+    @* Rodada 2 (G1-D8): sem paciente a tela abria SEM título (nenhum h1 para o leitor de tela nem para
+       quem chega pelo menu). O cabeçalho é o mesmo nos dois estados. *@
+    <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="@AtendimentoDoBalcaoNaTela.Titulo(Marcar)"
+                     Subtitulo="@AtendimentoDoBalcaoNaTela.Subtitulo(Marcar)" />
     @if (_paciente is null)
     {
         <BuscaDePacienteNaTela @ref="_busca" Pergunta="@(Marcar ? "Quem vai ser marcado?" : "Quem vai ser atendido?")"
@@ -34,9 +38,6 @@
     }
     else
     {
-        <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="@AtendimentoDoBalcaoNaTela.Titulo(Marcar)"
-                         Subtitulo="@AtendimentoDoBalcaoNaTela.Subtitulo(Marcar)" />
-
         <div class="ra-grade">
             <div class="ra-form">
                 @* Depois de gravar, o formulário TRAVA (out/2026): editá-lo não muda o que já foi

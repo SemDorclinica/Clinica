@@ -59,7 +59,9 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
   // 45 s. Nada afrouxa: depois de 15 minutos SEM uso o ping também é recusado e é preciso entrar de novo, como no
   // Consultório. Recusado uma vez, ele para de tentar até a página recarregar (um 401 a cada toque não ajuda ninguém).
   const PING_MS = 45000;
-  let ultimoPing = 0, pingEmCurso = null, clinicoFechado = false;
+  // Rodada 2 (R8-D9): quem não abre prontuário (a recepção) não faz o ping — era um 401 por página aberta. A marca
+  // vem da página (App.razor, data-clinico), pela mesma permissão da rota.
+  let ultimoPing = 0, pingEmCurso = null, clinicoFechado = document.body?.dataset.clinico !== '1';
   function renovarAtividade() {
     if (clinicoFechado || pingEmCurso || Date.now() - ultimoPing < PING_MS) return pingEmCurso;
     ultimoPing = Date.now();

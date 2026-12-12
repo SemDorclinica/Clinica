@@ -145,4 +145,31 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
         Assert.Equal(23_000m / 24_400m, (decimal)lista[0].FracaoLiquida!.Value, 3);
     }
+
+    [Fact]
+    public void Convenio_com_guia_sem_valor_aparece_com_o_numero_de_guias()
+    {
+        // Rodada 2 (R9-A7): 90 guias "A faturar" sem preço viravam "Nenhuma guia de convênio atendida".
+        var lista = MesaDaDirecaoNaTela.Convenios(
+        [
+            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
+            new RentabilidadeConvenio("amil", "Amil", 1, 0, 0m, 0m, 0, null),
+            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0, 0m, 0m, 0, null)
+        ]);
+        Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
+        Assert.Equal("90 guias sem valor", lista[0].Valor);
+        Assert.Equal("1 guia sem valor", lista[1].Valor);
+        Assert.Equal(1.0, MesaDaDirecaoNaTela.Barra(lista[0], lista), 3);
+        Assert.Equal(1.0 / 90, MesaDaDirecaoNaTela.Barra(lista[1], lista), 3);
+
+        // Com bruto, o bruto manda na ordem e na barra; quem não tem valor fica depois, com a barra vazia.
+        var mista = MesaDaDirecaoNaTela.Convenios(
+        [
+            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
+            new RentabilidadeConvenio("amil", "Amil", 10, 10, 9_540m, 860m, 1, 30)
+        ]);
+        Assert.Equal(["Amil", "Unimed"], mista.Select(c => c.Convenio));
+        Assert.Equal(0.0, MesaDaDirecaoNaTela.Barra(mista[1], mista), 3);
+        Assert.StartsWith("R$", mista[0].Valor);
+    }
 }
