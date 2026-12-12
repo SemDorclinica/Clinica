@@ -168,7 +168,7 @@ public class MedidasClinicasTests : IDisposable
             p, CatalogoMedidas.Peso, 70, DateOnly.FromDateTime(DateTime.Today.AddDays(1)));
 
         await acao.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*futura*");
+            .WithMessage("*no futuro*");
     }
 
     // ------------------------------------------------------------ o IMC derivado

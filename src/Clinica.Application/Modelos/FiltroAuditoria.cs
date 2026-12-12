@@ -15,6 +15,13 @@ public sealed class FiltroAuditoria
     /// <summary>Quem executou. Casa por trecho — o operador é digitado, não escolhido.</summary>
     public string? Operador { get; set; }
 
+    /// <summary>
+    /// Logins dos usuários cujo NOME casa com <see cref="Operador"/> (G9-D1, dez/2026): o evento
+    /// grava o login, e quem procura digita o nome. Preenchido pelo <c>AuditoriaService</c>;
+    /// <c>null</c> = só o trecho digitado.
+    /// </summary>
+    public IReadOnlyList<string>? LoginsDoOperador { get; set; }
+
     /// <summary>Trecho do detalhe (nº de guia, motivo, valor escrito).</summary>
     public string? Termo { get; set; }
 

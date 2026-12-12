@@ -46,6 +46,16 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Operador_pelo_nome_traduz_com_a_lista_de_logins()
+    {
+        // Rodada 2 (G9-D1): o trecho digitado OU um dos logins dos usuários cujo nome casa.
+        using var db = Postgres();
+        var logins = new List<string> { "hml.gerente" };
+        var sql = db.Auditoria.Where(e => e.Operador.Contains("Gerente") || logins.Contains(e.Operador)).ToQueryString();
+        sql.Should().Contain("Operador");
+    }
+
+    [Fact]
     public void O_casal_traduz_fora_do_sem_receita_do_ultimo_recebimento_e_a_busca_do_par()
     {
         using var db = Postgres();

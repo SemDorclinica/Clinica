@@ -100,8 +100,32 @@ public static class MetasNaTela
             erro = "Use um número inteiro de pacientes.";
             return false;
         }
+        // D48 / G1-D3 (homologação 11/12): "2,5 sessões" era gravado e aparecia na tabela.
+        if (indicador == IndicadorMeta.Sessoes && valor != decimal.Truncate(valor))
+        {
+            erro = "Sessões é um número inteiro (ex.: 120).";
+            return false;
+        }
         return true;
     }
+
+    /// <summary>
+    /// G1-D4 (homologação 11/12): meta para um mês que já terminou é registro retroativo — ela nasce
+    /// comparada com o que já aconteceu. Não é proibido (a direção pode querer o histórico), mas a
+    /// tela diz antes do clique. Null quando o mês é o atual ou futuro.
+    /// </summary>
+    public static string? AvisoDeMesFechado(int ano, int mes, DateOnly hoje)
+        => new DateOnly(ano, mes, 1) < new DateOnly(hoje.Year, hoje.Month, 1)
+            ? "Este mês já terminou: a meta nasce comparada com o que já aconteceu (registro retroativo)."
+            : null;
+
+    /// <summary>
+    /// D49 (homologação 11/12): "Nova meta" numa chave que já tem meta SUBSTITUI o alvo. Quando o alvo
+    /// muda, a tela pede um segundo clique com esta frase — o valor antigo não some sem confirmação.
+    /// </summary>
+    public static string PerguntaDeSubstituicao(IndicadorMeta indicador, decimal antes, decimal depois)
+        => $"Já existe meta para este mês, indicador, dono e recorte. Substituir o alvo {Formatar(indicador, antes)} "
+           + $"por {Formatar(indicador, depois)}? Clique em “Substituir meta” para confirmar, ou em Cancelar.";
 
     /// <summary>
     /// A meta que já ocupa a mesma CHAVE (mês, indicador, dono e recorte). O serviço substitui
