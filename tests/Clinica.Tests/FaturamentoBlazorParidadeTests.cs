@@ -218,6 +218,55 @@ public sealed class FaturamentoBlazorParidadeTests : IClassFixture<BancoDasTelas
         Assert.Single(tela.FindAll("input.numero-guia"));
     }
 
+    /// <summary>
+    /// D29 (HML 11/12/2026): o "não conformidade" da linha abre o formulário direto (a pergunta
+    /// antes dele era uma segunda confirmação do mesmo ato) e uma letra só não serve de justificativa.
+    /// </summary>
+    [Fact]
+    public void Nao_conformidade_abre_o_formulario_direto_e_recusa_justificativa_de_uma_letra()
+    {
+        using var ctx = Contexto(new HostGravador());
+        var tela = Abrir(ctx, typeof(Clinica.Ui.Blazor.Telas.PendenciasFaturamento));
+        var abertasAntes = Contar(c => c.Status == StatusCodigo.Aberto);
+
+        Clicar(tela, tela.FindAll("button[aria-label='Marcar como não conformidade']").First(b => !b.HasAttribute("disabled")));
+
+        Assert.Empty(tela.FindAll("[role=alertdialog]"));
+        var campo = tela.Find("textarea[data-justificativa-nc]");
+        campo.Input("a");
+        Assentar(tela);
+        Clicar(tela, tela.FindAll(".modal-rodape button.perigo").Last());
+
+        Assert.Contains("10 letras ou mais", tela.Markup);
+        Assert.Equal(abertasAntes, Contar(c => c.Status == StatusCodigo.Aberto));
+    }
+
+    /// <summary>D23 (HML 11/12/2026): a reapresentação feita por engano se desfaz pela própria linha.</summary>
+    [Fact]
+    public void Reapresentacao_por_engano_se_desfaz_pela_linha_da_glosa()
+    {
+        int codigoId;
+        using (var db = Db())
+        {
+            var alvo = db.Set<CodigoFaturamento>().AsNoTracking()
+                .First(c => c.Status == StatusCodigo.Baixado && c.Glosa == StatusGlosa.SemGlosa);
+            codigoId = alvo.Id;
+            var glosas = new GlosaService(new ClinicaRepositorio(db));
+            glosas.RegistrarAsync(codigoId, DateOnly.FromDateTime(DateTime.Today).AddDays(-5), "quantidade divergente (ficticio)")
+                .GetAwaiter().GetResult();
+            glosas.ReapresentarAsync(codigoId, DateOnly.FromDateTime(DateTime.Today), "teste").GetAwaiter().GetResult();
+        }
+
+        using var ctx = Contexto(new HostGravador());
+        var tela = Abrir(ctx, typeof(Clinica.Ui.Blazor.Telas.GlosasERecursos));
+        var desfazer = tela.FindAll("button[aria-label='Desfazer']");
+        Assert.Single(desfazer);
+        Clicar(tela, desfazer[0]);
+        ConfirmarDialogos(tela);
+
+        Esperar(() => Contar(c => c.Id == codigoId && c.Glosa == StatusGlosa.Glosada && c.DataReapresentacao == null) == 1);
+    }
+
     [Fact]
     public async Task Ctrl_P_no_palco_exporta_o_CSV_da_tela_a_vista_e_nao_age_sob_uma_pergunta()
     {

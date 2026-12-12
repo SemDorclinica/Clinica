@@ -124,13 +124,15 @@
                                     <span class="principal corta" title="@c.Atendimento?.Paciente?.Nome">@(c.Atendimento?.Paciente?.Nome ?? "—")</span>
                                     @* Quem LANÇOU o atendimento (parcela 58). Vazio antes da parcela — inventar um nome seria pior. *@
                                     @if (!string.IsNullOrWhiteSpace(c.Atendimento?.LancadoPor)) { <span class="secundario corta" title="Quem lançou o atendimento">lançado por @c.Atendimento!.LancadoPor</span> }
+                                    @* D56: abaixo de 1000 px a coluna Convênio sai e ele desce para baixo do paciente. *@
+                                    <span class="secundario corta so-muito-estreito" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span>
                                 </td>
-                                <td><span class="corta texto-secundario" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span></td>
+                                <td class="col-conv"><span class="corta texto-secundario" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span></td>
                                 <td>
                                     <span class="corta" title="@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)">@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)@(especialidade is null ? null : $" · {especialidade}")</span>
-                                    <span class="secundario corta">@ConsultaDeGuiasNaTela.Codigo(c)</span>
+                                    <span class="secundario corta" title="@ConsultaDeGuiasNaTela.Codigo(c)">@ConsultaDeGuiasNaTela.Codigo(c)</span>
                                 </td>
-                                <td><span class="corta numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span></td>
+                                <td>@* D3: o nº da guia é o que a faturista procura — quebra a linha em vez de virar reticências. *@<span class="numero-guia numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span></td>
                                 <td>
                                     <Selo Tom="@tom">@situacao</Selo>
                                     @if (glosa is { } gl) { <Selo Tom="@gl.Tom">@gl.Texto</Selo> }
@@ -139,6 +141,12 @@
                                 </td>
                                 <td class="direita">
                                     <div class="botoes-linha">
+                                        @* D44 (homologação 11/12/2026): a guia em aberto (inclusive a de baixa estornada) se baixa daqui, sem procurá-la entre as linhas iguais das Pendências. *@
+                                        @if (PodeDarBaixaNaLinha(c))
+                                        {
+                                            <button type="button" class="botao mini primario" aria-label="Dar baixa" disabled="@(!Pode(Permissao.BaixarGuia))" @onclick="() => DarBaixa(c)"
+                                                    title="@(Pode(Permissao.BaixarGuia) ? "Dar baixa nesta guia" : "Seu acesso não permite dar baixa na guia.")"><Icone Nome="check" /><span class="rotulo-largo">Dar baixa</span></button>
+                                        }
                                         <button type="button" class="botao mini primario" aria-label="Histórico" disabled="@(!PodeVerHistorico)" @onclick="() => AbrirHistorico(c)"
                                                 title="@(PodeVerHistorico ? "Quem mexeu nesta guia, quando e o quê" : "Seu acesso não permite ver o histórico da guia.")"><Icone Nome="historico" /><span class="rotulo-largo">Histórico</span></button>
                                         <button type="button" class="botao mini icone" title="Reimprimir a capa de faturamento deste atendimento" aria-label="Reimprimir a capa de faturamento deste atendimento"
@@ -161,6 +169,11 @@
 @if (_historico is { } guia)
 {
     <HistoricoGuiaForm Guia="guia" AoFechar="() => _historico = null" />
+}
+
+@if (_baixa is { } baixa)
+{
+    <BaixaGuiaForm CodigoId="baixa" AoFechar="() => _baixa = null" AoConcluir="BaixouAsync" AoConferir="ConferiuAsync" />
 }
 
 @code {
@@ -189,6 +202,31 @@
     private CancellationTokenSource? _espera;
 
     private static bool PodeVerHistorico => Pode(Permissao.VerAuditoria);
+
+    /// <summary>A guia que está com o formulário de baixa aberto (D44); null = fechado.</summary>
+    private int? _baixa;
+
+    /// <summary>Só a guia em aberto ganha "Dar baixa": a baixada, a NC e a não aplicável têm as portas delas.</summary>
+    private static bool PodeDarBaixaNaLinha(CodigoFaturamento c) => !c.Baixado && c.Status == StatusCodigo.Aberto;
+
+    private void DarBaixa(CodigoFaturamento c)
+    {
+        if (Exigir(Permissao.BaixarGuia, "dar baixa na guia")) _baixa = c.Id;
+    }
+
+    private async Task BaixouAsync()
+    {
+        _baixa = null;
+        Notificacoes.Sucesso("Baixa registrada.");
+        await BuscarAsync(silenciosa: true);
+    }
+
+    /// <summary>A guia foi conferida para envio, sem baixa: fecha e relê.</summary>
+    private async Task ConferiuAsync()
+    {
+        _baixa = null;
+        await BuscarAsync(silenciosa: true);
+    }
 
     private FiltroConsultaGuias Filtro => new()
     {

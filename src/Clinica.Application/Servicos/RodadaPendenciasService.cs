@@ -73,6 +73,22 @@ public sealed class RodadaPendenciasService
         return await _pendencias.CodigosVencidosParaDecisaoAsync(hoje, prazo, ativacao, ct);
     }
 
+    /// <summary>D29 (homologação 11/12/2026): uma letra ("a") passava como justificativa.</summary>
+    public const int JustificativaMinima = 10;
+
+    /// <summary>
+    /// A frase de recusa da justificativa da não conformidade marcada pelo ícone da linha, ou null
+    /// quando ela serve: obrigatória e com ao menos <see cref="JustificativaMinima"/> letras (umas palavras).
+    /// </summary>
+    public static string? CriticarJustificativa(string? justificativa)
+    {
+        var texto = justificativa?.Trim() ?? string.Empty;
+        if (texto.Length == 0) return "Informe uma justificativa para registrar a não conformidade.";
+        return texto.Length < JustificativaMinima
+            ? $"Escreva ao menos umas palavras ({JustificativaMinima} letras ou mais): a justificativa fica no relatório e na aba NC."
+            : null;
+    }
+
     /// <summary>Marca uma guia pendente como não conformidade (com justificativa), silenciando-a.</summary>
     public async Task MarcarNaoConformidadeAsync(int codigoId, string justificativa, string? usuario, CancellationToken ct = default)
     {

@@ -47,7 +47,7 @@ public sealed class SementeFaturamentoConfiguracoes : ISemente
         parametros.SalvarPrestadorAsync(new DadosPrestador
         {
             RazaoSocial = "Clínica Exemplo de Demonstração Ltda", NomeFantasia = "Clínica Exemplo",
-            Cnpj = "00.000.000/0001-00", Cidade = "Macaé", ChavePix = "pix@exemplo.invalid",
+            Cnpj = "11.222.333/0001-81", Cidade = "Macaé", ChavePix = "pix@exemplo.invalid",
             CodigosTuss = new() { [TipoCodigo.Acupuntura] = "31601014", [TipoCodigo.Consulta] = "10101012" }
         }).GetAwaiter().GetResult();
     }

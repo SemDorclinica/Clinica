@@ -66,11 +66,12 @@ public class ExportacaoLoteTissTests
     }
 
     [Fact]
-    public void Nome_do_arquivo_unico_e_o_de_sempre_e_com_varias_operadoras_leva_o_nome_dela()
+    public void Nome_do_arquivo_e_o_numero_do_lote_igual_a_2a_via_e_com_varias_operadoras_leva_o_nome_dela()
     {
-        var fim = new DateOnly(2026, 10, 31);
-        ExportacaoLoteTiss.NomeDoArquivo(42, fim, null).Should().Be("TISS-Lote-000042-2026-10.xml");
-        ExportacaoLoteTiss.NomeDoArquivo(42, fim, "Unimed Costa do Sol/RJ").Should().Be("TISS-Lote-000042-Unimed-Costa-do-Sol-RJ-2026-10.xml");
+        // D38: sem o mês do campo "Até" — o mesmo lote tem um nome só nas duas portas.
+        ExportacaoLoteTiss.NomeDoArquivo(42, null).Should().Be("TISS-Lote-000042.xml");
+        ExportacaoLoteTiss.NomeDoArquivo(42, null).Should().Be(ExportacaoLoteTiss.NomeDaSegundaVia(42));
+        ExportacaoLoteTiss.NomeDoArquivo(42, "Unimed Costa do Sol/RJ").Should().Be("TISS-Lote-000042-Unimed-Costa-do-Sol-RJ.xml");
         ExportacaoLoteTiss.NomeDaSegundaVia(7).Should().Be("TISS-Lote-000007.xml");
     }
 

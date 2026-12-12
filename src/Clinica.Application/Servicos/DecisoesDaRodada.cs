@@ -20,6 +20,13 @@ public sealed class LinhaDaRodada
     public string? Justificativa { get; set; }
 
     /// <summary>
+    /// Número e justificativa ao mesmo tempo (D5) — recusado antes de gravar. A linha da guia ANS
+    /// fica de fora: o número nela já é recusado por <see cref="BaixaForaDoFormulario"/>.
+    /// </summary>
+    public bool NumeroEJustificativa => !BaixadaNoFormulario && !PedeGuiaAns
+        && !string.IsNullOrWhiteSpace(NumeroGuia) && !string.IsNullOrWhiteSpace(Justificativa);
+
+    /// <summary>
     /// A guia recebeu baixa pelo FORMULÁRIO DE BAIXA aberto de dentro do lote ou da rodada do
     /// painel (o botão "Abrir a guia" das linhas <see cref="PedeGuiaAns"/>, nov/2026). A linha
     /// continua na lista, marcada, para a pessoa ver o que já fez — e sai de toda conta: não é
@@ -96,6 +103,10 @@ public static class DecisoesDaRodada
                     : string.Empty)
         }).ToList();
 
+    /// <summary>A frase da rodada concluída sem nenhuma linha preenchida (D5).</summary>
+    public const string NadaPreenchido =
+        "Nada preenchido: informe o número da guia (baixa) ou uma justificativa (não conformidade) em ao menos uma guia, ou feche com Cancelar.";
+
     /// <summary>
     /// A recusa das linhas com número digitado que só podem ser baixadas pelo formulário de baixa
     /// (nula = nenhuma). Dita ANTES de processar, pelo mesmo motivo da crítica do formato: no meio
@@ -154,6 +165,18 @@ public static class DecisoesDaRodada
         if (ImpedimentoDaGuiaAns(linhas, "nada foi gravado") is { } guiaAns)
             return guiaAns;
 
+        // D5 (homologação 11/12/2026): número E justificativa na mesma linha — a baixa vencia e a
+        // justificativa sumia sem aviso. Quem escreveu as duas coisas tem de dizer qual vale.
+        var duplas = linhas.Where(l => l.NumeroEJustificativa).ToList();
+        if (duplas.Count > 0)
+            return $"{duplas.Count} guia(s) têm número da guia E justificativa ao mesmo tempo. Deixe só um dos dois: "
+                   + "o número (para dar baixa) ou a justificativa (para não conformidade). Nada foi gravado.\n\n"
+                   + string.Join("\n", duplas.Select(l => $"• {l.Descricao}"));
+
+        // D5: concluir sem preencher nada fechava em silêncio, como se algo tivesse sido feito.
+        if (!bloqueante && linhas.All(l => l.SemDecisao))
+            return NadaPreenchido;
+
         if (bloqueante && linhas.Any(l => l.SemDecisao))
             return "Enquanto a rodada estiver vencida, decida todas as guias: informe o número da guia " +
                    "(baixa) ou uma justificativa (não conformidade)."
@@ -178,7 +201,7 @@ public static class DecisoesDaRodada
     public static async Task<IReadOnlyList<string>> AplicarAsync(
         IReadOnlyList<LinhaDaRodada> linhas, DateOnly dataBaixa,
         FaturamentoService faturamento, RodadaPendenciasService rodada, CancellationToken ct = default,
-        List<string>? avisos = null)
+        List<string>? avisos = null, ContagemDaRodada? contagem = null)
     {
         var falhas = new List<string>();
         // A linha já baixada pelo formulário (botão "Abrir a guia") não tem mais nada a aplicar.
@@ -192,6 +215,7 @@ public static class DecisoesDaRodada
                     var aviso = await faturamento.DarBaixaAsync(l.CodigoId, dataBaixa, l.NumeroGuia!.Trim(),
                         SessaoUsuario.Atual.Operador, "baixa na rodada de pendências", ct);
                     if (aviso is not null) avisos?.Add($"• {l.Descricao}: {aviso}");
+                    if (contagem is not null) contagem.Baixadas++;
                 }
                 else if (!string.IsNullOrWhiteSpace(l.Justificativa) && l.PedeGuiaAns)
                 {
@@ -201,11 +225,13 @@ public static class DecisoesDaRodada
                         continue;
                     SessaoUsuario.Atual.Exigir(Permissao.VerFaturamento, "anotar a pendência");
                     await faturamento.RegistrarObservacaoPendenciaAsync(l.CodigoId, l.Justificativa!.Trim(), SessaoUsuario.Atual.Operador, ct);
+                    if (contagem is not null) contagem.Anotadas++;
                 }
                 else if (!string.IsNullOrWhiteSpace(l.Justificativa))
                 {
                     SessaoUsuario.Atual.Exigir(Permissao.MarcarNaoConformidade, "registrar a não conformidade");
                     await rodada.MarcarNaoConformidadeAsync(l.CodigoId, l.Justificativa!.Trim(), SessaoUsuario.Atual.Operador, ct);
+                    if (contagem is not null) contagem.NaoConformidades++;
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -249,4 +275,28 @@ public static class DecisoesDaRodada
     /// <summary>A rodada só faz sentido para quem consegue tomar ALGUMA das duas decisões.</summary>
     public static bool PodeDecidir()
         => SessaoUsuario.Atual.Pode(Permissao.BaixarGuia) || SessaoUsuario.Atual.Pode(Permissao.MarcarNaoConformidade);
+}
+
+/// <summary>
+/// O que a rodada de fato gravou (D5): a notificação de quem conclui diz "2 baixadas, 1 em não
+/// conformidade" em vez de só "concluída" — sem ela, a pessoa não sabe se o que digitou valeu.
+/// </summary>
+public sealed class ContagemDaRodada
+{
+    public int Baixadas { get; set; }
+    public int NaoConformidades { get; set; }
+    public int Anotadas { get; set; }
+
+    /// <summary>A frase da notificação. <paramref name="baixadasPeloFormulario"/>: as que já tinham baixa pelo "Abrir a guia".</summary>
+    public string Frase(int baixadasPeloFormulario = 0)
+    {
+        var partes = new List<string>();
+        var baixadas = Baixadas + baixadasPeloFormulario;
+        if (baixadas > 0) partes.Add(baixadas == 1 ? "1 guia baixada" : $"{baixadas} guias baixadas");
+        if (NaoConformidades > 0) partes.Add(NaoConformidades == 1 ? "1 em não conformidade" : $"{NaoConformidades} em não conformidade");
+        if (Anotadas > 0) partes.Add(Anotadas == 1 ? "1 pendência anotada" : $"{Anotadas} pendências anotadas");
+        return partes.Count == 0
+            ? "Rodada de pendências concluída. Nenhuma guia mudou."
+            : $"Rodada de pendências concluída: {string.Join(", ", partes)}.";
+    }
 }

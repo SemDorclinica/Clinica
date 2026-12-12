@@ -25,5 +25,5 @@
 @media (max-width:1280px){
   .fat-faturados th.col-glosa,.fat-faturados td.col-glosa{display:none}
   .fat-faturados .so-estreito{display:block;margin-top:2px}
-  .fat-faturados th.col-acoes{width:200px !important}
+  .fat-faturados th.col-acoes{width:200px}
 }

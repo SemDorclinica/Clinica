@@ -88,7 +88,10 @@ public sealed class PendenciaService
             Modalidade = c.Atendimento?.Modalidade,
             Especialidade = c.Especialidade ?? c.Atendimento?.EspecialidadeConsulta,
             EspecialidadeCodigo = c.EspecialidadeCodigo ?? c.Atendimento?.EspecialidadeConsultaCodigo,
-            DataAtendimento = c.Atendimento?.Data
+            DataAtendimento = c.Atendimento?.Data,
+            NumeroAtendimento = c.Atendimento?.Numero,
+            BaixaEstornadaEm = c.EstornoDaBaixa?.Em,
+            GuiaAnteriorEstornada = c.EstornoDaBaixa?.GuiaAnterior
         };
     }
 
@@ -218,6 +221,7 @@ public sealed class PendenciaService
             .Where(c => c.DataLimiteRecurso is not null)
             .Select(c =>
             {
+                // Data de glosa inválida (antes de 2000): 0 dias + vermelho, e a tela diz "data inválida — corrija".
                 var dias = c.DiasParaFimRecurso(referencia) ?? 0;
                 var paciente = c.Atendimento?.Paciente;
                 var motivo = !string.IsNullOrWhiteSpace(c.MotivoGlosaCodigo)
@@ -238,7 +242,8 @@ public sealed class PendenciaService
                             : NivelUrgencia.Verde,
                     PacienteTelefone: paciente?.Telefone)
                 {
-                    ConvenioCodigo = paciente?.ConvenioCodigo
+                    ConvenioCodigo = paciente?.ConvenioCodigo,
+                    DataInvalida = c.DataGlosaInvalida
                 };
             })
             .OrderBy(p => p.DiasParaFimPrazo)
