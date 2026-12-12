@@ -106,6 +106,21 @@ public class PrecosParticularNaTelaTests
         PrecosParticularNaTela.DepoisDeGravar(Linha(valendo: true), soValendoHoje: true, novo: false).Should().Be((PrecosParticularNaTela.Atualizado, false));
     }
 
+    [Theory]
+    [InlineData(false, 2099, "Preço cadastrado. Ele está inativo (desde 01/01/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.")]
+    [InlineData(true, 2020, "Preço cadastrado. Ele já teve a vigência encerrada (01/01/2020 a 31/12/2020): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.")]
+    public void D30_a_frase_depois_de_gravar_tem_verbo_para_o_inativo_e_o_encerrado(bool ativo, int ano, string esperado)
+    {
+        // Reteste da rodada 2 na HML: gravar um preço inativo dizia "Ele inativo (desde 31/12/2027)".
+        var linha = PrecosParticularNaTela.LinhaDe(new PrecoParticular
+        {
+            Id = 10, ModalidadeCodigo = "Acupuntura", Valor = 1m, Ativo = ativo,
+            VigenteDe = new DateOnly(ano, 1, 1), VigenteAte = ativo ? new DateOnly(ano, 12, 31) : null
+        }, Hoje);
+
+        PrecosParticularNaTela.DepoisDeGravar(linha, soValendoHoje: true, novo: true).Should().Be((esperado, true));
+    }
+
     [Fact]
     public void Permissao_e_a_mesma_da_venda_de_pacote()
         => PrecosParticularNaTela.QuemEdita.Should().Be(PacotesNaTela.QuemVende);

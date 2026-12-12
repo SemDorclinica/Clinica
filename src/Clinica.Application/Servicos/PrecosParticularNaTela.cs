@@ -126,7 +126,15 @@ public static class PrecosParticularNaTela
     {
         var concluido = Concluido(novo);
         if (!soValendoHoje || gravado is null || gravado.ValendoAgora) return (concluido, false);
-        return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {gravado.Situacao} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);
+        // Reteste R2 (12/12): a situação é um rótulo de coluna ("inativo", "vigência encerrada"); colada a
+        // "Ele" virava "Ele inativo". A frase usa o verbo de cada caso.
+        var estado = gravado.Situacao switch
+        {
+            "inativo" => "está inativo",
+            "vigência encerrada" => "já teve a vigência encerrada",
+            var s => s,
+        };
+        return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {estado} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);
     }
 
     public static string PerguntaDeExcluir(LinhaDePrecoParticular l)
