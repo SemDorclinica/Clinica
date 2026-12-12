@@ -31,8 +31,38 @@ public sealed class DiaEmEdicao
 /// </summary>
 public sealed class EditorDeHorarios
 {
-    /// <summary>Quando nenhum dia atende, o horário volta a "não cadastrado" — e a frase diz o efeito.</summary>
-    public const string SemHorario = "Sem horário cadastrado — a agenda aceita qualquer dia e hora.";
+    /// <summary>
+    /// Quando nenhum dia atende, o horário volta a "não cadastrado" — e a frase diz o efeito: vale
+    /// o horário padrão da clínica para medir e oferecer vaga (<see cref="Modelos.HorarioEfetivo"/>,
+    /// R9-A2), e a marcação fora dele não é recusada.
+    /// </summary>
+    public static string SemHorario
+        => $"Sem horário cadastrado — vale o horário padrão da clínica ({Modelos.HorarioEfetivo.DescricaoDoPadrao}) e a agenda não recusa nenhum dia e hora.";
+
+    /// <summary>
+    /// A frase de "salvo" (homologação R35-D1). Com horário, diz o efeito da proteção. SEM horário,
+    /// a proteção não tem horário para recusar — só a sobreposição e a agenda fechada são recusadas;
+    /// dizer "fora dele, a marcação é recusada" sem "ele" existir deixava a pessoa sem saber o que vale.
+    /// </summary>
+    public static string MensagemDeSalvo(string profissional, string? horario, bool protegida)
+        => horario is null
+            ? $"Horário de {profissional} salvo para todos os postos. "
+              + (protegida
+                  ? "Sem horário cadastrado: só a sobreposição e a agenda fechada são recusadas."
+                  : $"Sem horário cadastrado: a agenda não recusa nenhum dia e hora (o horário padrão da clínica, {Modelos.HorarioEfetivo.DescricaoDoPadrao}, só serve para medir a ocupação e oferecer vaga).")
+            : $"Horário de {profissional} salvo para todos os postos: {horario}. "
+              + (protegida ? "Fora dele, a marcação é recusada." : "Fora dele, a agenda avisa e não impede.");
+
+    /// <summary>
+    /// O estado do editor numa linha — para saber se a pessoa MEXEU (homologação R1-D14/R27-D3:
+    /// fechar descartava calado). Compara-se com a assinatura tirada ao abrir e ao salvar.
+    /// </summary>
+    public bool AlteradoDesde(string assinatura) => !string.Equals(Assinatura(), assinatura, StringComparison.Ordinal);
+
+    /// <summary>Ver <see cref="AlteradoDesde"/>.</summary>
+    public string Assinatura()
+        => string.Join(';', Dias.Select(d => $"{(int)d.Dia}{(d.Atende ? "+" : "-")}"
+            + string.Join(',', d.Atende ? d.Faixas.Select(f => $"{f.Inicio?.Trim()}-{f.Fim?.Trim()}") : [])));
 
     private static readonly FaixaDeAtendimento Manha = new(new TimeOnly(8, 0), new TimeOnly(12, 0));
     private static readonly FaixaDeAtendimento Tarde = new(new TimeOnly(14, 0), new TimeOnly(18, 0));

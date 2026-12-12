@@ -13,6 +13,21 @@ public static class DataDaAgenda
 
     public static bool Valida(DateOnly dia) => dia >= Minima && dia <= Maxima;
 
+    /// <summary>
+    /// R6-D5 (homologação R2): a data DIGITADA no campo da grade. Devolve a frase de recusa quando ela
+    /// existe mas cai fora do calendário (31/12/9999 deixava o campo em 9999 e o calendário em dez/2026,
+    /// em silêncio); nulo quando a data vale ou o campo está vazio/incompleto (a pessoa ainda digita).
+    /// Quem chama volta o campo ao dia que a grade mostra.
+    /// </summary>
+    public static string? RecusaDoCampo(string? valor, DateOnly diaNaGrade)
+    {
+        if (!DateOnly.TryParseExact(valor, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var d) || Valida(d))
+            return null;
+        return $"Data fora do calendário da agenda ({d:dd/MM/yyyy}): use uma data de {Minima:dd/MM/yyyy} a {Maxima:dd/MM/yyyy}. "
+             + $"A grade continua em {diaNaGrade:dd/MM/yyyy}.";
+    }
+
     /// <summary>Anda <paramref name="dias"/> a partir do dia, parando no limite (nunca lança).</summary>
     public static DateOnly Andar(DateOnly dia, int dias)
     {
