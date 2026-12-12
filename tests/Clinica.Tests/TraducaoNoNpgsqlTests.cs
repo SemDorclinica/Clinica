@@ -46,6 +46,16 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Operador_pelo_nome_traduz_com_a_lista_de_logins()
+    {
+        // Rodada 2 (G9-D1): o trecho digitado OU um dos logins dos usuários cujo nome casa.
+        using var db = Postgres();
+        var logins = new List<string> { "hml.gerente" };
+        var sql = db.Auditoria.Where(e => e.Operador.Contains("Gerente") || logins.Contains(e.Operador)).ToQueryString();
+        sql.Should().Contain("Operador");
+    }
+
+    [Fact]
     public void O_casal_traduz_fora_do_sem_receita_do_ultimo_recebimento_e_a_busca_do_par()
     {
         using var db = Postgres();
@@ -75,6 +85,16 @@ public class TraducaoNoNpgsqlTests
         var sql = new ConclusaoAutomaticaService(db, repo, new(repo, new(repo)), new(repo))
             .ConsultaAbertosDosProfissionaisComPrazo(new DateTime(2026, 11, 10, 19, 0, 0), comChegada, 0).ToQueryString();
         sql.Should().Contain("ConcluirAutomaticamenteHoras").And.Contain("ChegadaEm").And.Contain("LIMIT");
+    }
+
+    [Fact]
+    public void R8_A2_o_cancelado_com_enfermagem_do_dia_e_o_rastro_do_horario_traduzem()
+    {
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        repo.ConsultaCanceladoComEnfermagemNoDia(7, new DateOnly(2026, 12, 11), 3).ToQueryString()
+            .Should().Contain("EXISTS").And.Contain("EvolucoesEnfermagem").And.Contain("CanceladaEm");
+        db.Auditoria.Where(e => e.AgendamentoId == 3).OrderBy(e => e.DataHora).ToQueryString().Should().Contain("AgendamentoId");
     }
 
     [Fact]

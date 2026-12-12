@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
@@ -131,9 +132,13 @@ public static class AvisosDeVencido
     /// <summary>Vencida = MAIS que o prazo (com prazo 10, o 11º dia de atraso é o primeiro vencido).</summary>
     public static bool GuiaVencida(int diasEmAtraso, int prazoDias) => diasEmAtraso > prazoDias;
 
-    /// <summary>O horário recebe o aviso da guia? Vivo e de hoje em diante.</summary>
+    /// <summary>
+    /// O horário recebe o aviso da guia? Vivo, de hoje em diante e NÃO particular (NOVO-1 da homologação
+    /// da Recepção, dez/2026): a guia pendente é de OUTRO atendimento, pelo convênio, e o selo num horário
+    /// particular fazia a recepção cobrar documento de uma sessão que não tem guia.
+    /// </summary>
     public static bool HorarioRecebeAvisoDeGuia(Agendamento a, DateOnly hoje)
-        => a.Etapa != EtapaFila.ForaDaFila && DateOnly.FromDateTime(a.DataHora) >= hoje;
+        => a.Etapa != EtapaFila.ForaDaFila && DateOnly.FromDateTime(a.DataHora) >= hoje && !SessaoParticular.Eh(a);
 
     /// <param name="horarios">Os horários da tela.</param>
     /// <param name="pendencias">Os códigos pendentes de baixa (qualquer referência — o atraso é recontado até <paramref name="hoje"/>); NULO quando a leitura falhou.</param>
@@ -190,7 +195,8 @@ public static class AvisosDeVencido
 
         if (aviso.Consulta is { } c)
         {
-            var quando = c.Vencimento is { } v ? $"{v:dd'/'MM}" : null;
+            // NOVO-2: 01/01/0001 (ou conta feita sobre ela) é "sem data", nunca "venceu 30/06".
+            var quando = DatasDigitadas.Mostravel(c.Vencimento) ? $"{c.Vencimento!.Value:dd'/'MM}" : null;
             var texto = c.Vencida
                 ? (quando is null ? "Consulta vencida" : $"Consulta vencida · venceu {quando}")
                 : c.DiasParaVencer == 0

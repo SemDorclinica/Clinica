@@ -46,7 +46,7 @@
                     <h3>Pacote</h3>
                     <label class="marcar"><input type="checkbox" @bind="_debitarPacote" disabled="@bloqueado" />Debitar 1 sessão do pacote</label>
                     <p class="rec-fech-detalhe">@FechamentoSessaoNaTela.RotuloDoPacote(p)</p>
-                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.TextoPacote</p>
+                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar)</p>
                 </div>
             }
 

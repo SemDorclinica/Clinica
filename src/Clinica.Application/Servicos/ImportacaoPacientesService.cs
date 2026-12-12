@@ -157,7 +157,12 @@ public sealed class ImportacaoPacientesService
                 linhas.Add(Problema("Linha sem nome."));
                 continue;
             }
-            if (nome.Length > 200) nome = nome[..200];
+            if (nome.Length > TamanhoDoNome)
+            {
+                // G6-D3 (rodada 2): o corte era mudo; quem confere a prévia precisa saber que o nome mudou.
+                avisos.Add($"O nome tem {nome.Length} letras e a ficha guarda {TamanhoDoNome}: entra cortado — confira na ficha.");
+                nome = nome[..TamanhoDoNome];
+            }
 
             // ---- chave de idempotência ----
             string? chave = null;
@@ -224,8 +229,8 @@ public sealed class ImportacaoPacientesService
             // Celular primeiro (é o que vai para o WhatsApp); o outro número entra só quando
             // o celular falta — e, quando os dois existem, o segundo não se perde: vai para
             // as observações.
-            var telefone = LerTelefone(Campo(CampoImportacao.Telefone));
-            var outroTelefone = LerTelefone(Campo(CampoImportacao.TelefoneAlternativo));
+            var telefone = LerTelefone(Campo(CampoImportacao.Telefone), "Telefone", avisos);
+            var outroTelefone = LerTelefone(Campo(CampoImportacao.TelefoneAlternativo), "Outro telefone", avisos);
             var observacoes = Campo(CampoImportacao.Observacoes);
             if (telefone is null) telefone = outroTelefone;
             else if (outroTelefone is not null && Telefone.Normalizar(outroTelefone) != Telefone.Normalizar(telefone))
@@ -679,6 +684,9 @@ public sealed class ImportacaoPacientesService
             avisos.Add($"{rotulo} \"{texto}\" é impossível e ficou em branco.");
             return null;
         }
+        // G6-D3 (rodada 2): 01/01/1900 passava sem aviso. Fica (pode ser real), mas a prévia diz.
+        if (nascimento && d.AddYears(IdadeMaximaSemAviso) < hoje)
+            avisos.Add($"{rotulo} \"{texto}\" dá mais de {IdadeMaximaSemAviso} anos — confira no arquivo.");
         return d;
     }
 
@@ -692,6 +700,27 @@ public sealed class ImportacaoPacientesService
         if (t.StartsWith('m') || t.StartsWith('h')) return Sexo.Masculino;
         if (t.Length > 0) aviso = $"Sexo \"{texto}\" não foi entendido — confira na ficha.";
         return Sexo.Masculino;
+    }
+
+    /// <summary>Acima disto a idade não recusa a data, mas vira aviso na prévia (G6-D3).</summary>
+    public const int IdadeMaximaSemAviso = 120;
+
+    /// <summary>O teto do nome na ficha (<c>Paciente.Nome</c>, 200 no banco).</summary>
+    public const int TamanhoDoNome = 200;
+
+    /// <summary>
+    /// G6-D3 (rodada 2, dez/2026): "abc" na coluna de telefone entrava como telefone e a prévia não
+    /// dizia nada. Sem nenhum dígito, o campo fica em branco e a linha ganha o aviso.
+    /// </summary>
+    public static string? LerTelefone(string? texto, string rotulo, List<string> avisos)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return null;
+        if (!texto.Any(char.IsDigit))
+        {
+            avisos.Add($"{rotulo} \"{texto.Trim()}\" não tem número e ficou em branco.");
+            return null;
+        }
+        return LerTelefone(texto);
     }
 
     public static string? LerTelefone(string? texto)

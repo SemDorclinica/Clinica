@@ -97,7 +97,10 @@ public static class AvisosDaSessaoEnfermagem
         var dia = DateOnly.FromDateTime(s.DataHora);
         foreach (var h in horarios.Where(h => h.PacienteId == s.PacienteId && h.Id != s.Id && DateOnly.FromDateTime(h.DataHora) == dia)
                      .OrderBy(h => h.DataHora).ThenBy(h => h.Id))
-            avisos.Add($"Outro BSV no mesmo dia: {h.DataHora:HH\\:mm} ({Rotulo(h.Status)})");
+            avisos.Add($"Outro BSV no mesmo dia: {h.DataHora:HH\\:mm} ({Rotulo(h.Status)})"
+                       // R8-A2: o cancelado com registro pode vir para esta sessão — quem traz é a recepção.
+                       + (h.Status == StatusAgendamento.Cancelado && evolucoes.Any(e => e.AgendamentoId == h.Id)
+                           ? Clinica.Application.Modelos.RegistrosDaSessaoCancelada.NaFilaDaEnfermagem : ""));
         var datas = evolucoes
             .Where(e => e.PacienteId == s.PacienteId && e.AgendamentoId != s.Id && Math.Abs(e.Data.DayNumber - dia.DayNumber) <= DiasDeRemarcacao)
             .Select(e => e.Data).Distinct()

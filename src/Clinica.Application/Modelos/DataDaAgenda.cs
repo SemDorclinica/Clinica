@@ -36,4 +36,18 @@ public static class DataDaAgenda
         if (alvo > Maxima.DayNumber) return Maxima;
         return DateOnly.FromDayNumber((int)alvo);
     }
+
+    /// <summary>O "min"/"max" do campo de data (yyyy-MM-dd): o calendário do navegador não oferece o que a tela recusa.</summary>
+    public static string MinimaNoCampo => Minima.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    public static string MaximaNoCampo => Maxima.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>NOVO-3 (complemento do R6-A1): digitar 31/12/9999 era ignorado em silêncio e o campo ficava com 9999.</summary>
+    public const string ForaDoIntervalo = "Data fora do intervalo aceito; mostrando hoje.";
+
+    /// <summary>
+    /// O título do dia com o ANO quando não é o ano corrente (R6-D1): "sex, 31/12" para 9999 fazia o leigo achar que
+    /// estava neste ano, numa agenda vazia. Ex.: "seg, 04/01/2027".
+    /// </summary>
+    public static string Titulo(DateOnly dia, DateOnly hoje)
+        => dia.Year == hoje.Year ? RodadaDeConfirmacao.TituloDoDia(dia, hoje) : $"{RodadaDeConfirmacao.TituloDoDia(dia, hoje)}/{dia.Year:0000}";
 }

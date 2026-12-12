@@ -251,11 +251,21 @@ public static class ConfiguracoesDaClinicaNaTela
     // ============================ Backup (parcelas 35 e 52) ============================
 
     /// <summary>Intervalo e cópias: inteiros de 1 em diante (o serviço também não aceita menos).</summary>
+    public const int IntervaloBackupMaximo = 30;
+    public const int CopiasBackupMaximo = 60;
+
     public static (int Intervalo, int Copias)? LerPoliticaBackup(string? intervalo, string? copias, out string? erro)
     {
-        if (!TentarLerInteiro(intervalo, 1, 3650, out var i) || !TentarLerInteiro(copias, 1, 999, out var c))
+        // G1-A6 (homologação 11/12): "copiar a cada 1000 dias" era aceito — quase 3 anos sem cópia. O teto
+        // é de um mês entre cópias e de 60 cópias guardadas (com o intervalo padrão, mais de um ano).
+        if (!TentarLerInteiro(intervalo, 1, IntervaloBackupMaximo, out var i))
         {
-            erro = "Informe números inteiros: de quantos em quantos dias copiar (1 ou mais) e quantas cópias guardar (1 ou mais).";
+            erro = $"Copiar a cada: de 1 a {IntervaloBackupMaximo} dias. Mais que isso deixa a clínica tempo demais sem cópia.";
+            return null;
+        }
+        if (!TentarLerInteiro(copias, 1, CopiasBackupMaximo, out var c))
+        {
+            erro = $"Cópias a guardar: de 1 a {CopiasBackupMaximo}.";
             return null;
         }
         erro = null;
