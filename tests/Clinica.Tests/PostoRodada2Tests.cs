@@ -43,7 +43,7 @@ public sealed partial class AtendimentoTabletTests
         f=Json(await Posto.FichaAsync(sessao,horario.PacienteId,0,default));
         Assert.Equal(0,f.GetProperty("medidas").GetArrayLength());
         var cancelada=Assert.Single(f.GetProperty("medidasCanceladas").EnumerateArray());
-        Assert.Contains("Aparelho fictício descalibrado",cancelada.ToString());
+        Assert.Equal("Aparelho fictício descalibrado",cancelada.GetProperty("motivoCancelamento").GetString());
     }
 
     [Fact] public async Task Exame_lancado_por_engano_se_cancela_com_motivo_e_versao()
@@ -85,12 +85,14 @@ public sealed partial class AtendimentoTabletTests
         Assert.Contains("não pode ser antes da chegada",e.Message);
     }
 
-    [Fact] public async Task Pendencias_listam_a_propria_infusao_em_rascunho()
+    [Fact] public async Task Pendencias_contam_a_propria_infusao_em_rascunho_e_a_lista_fica_na_fila()
     {
-        await Preparar();var rascunho=await Folha(SituacaoPrescricao.Rascunho);await Folha();
+        await Preparar();await Folha(SituacaoPrescricao.Rascunho);await Folha();
         var r=Json(await Posto.PendenciasAsync(sessao,0,default));
-        var item=Assert.Single(r.GetProperty("infusoes").EnumerateArray());
-        Assert.Equal(rascunho.Id,item.GetProperty("id").GetInt32());
+        Assert.Equal(1,r.GetProperty("rascunhosInfusao").GetInt32());
+        Assert.False(r.TryGetProperty("infusoes",out _));
+        await Enfermeira();
+        Assert.Equal(0,Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("rascunhosInfusao").GetInt32());
     }
 
     [Fact] public async Task Fila_da_medica_conta_o_registro_externo_que_aguarda_a_enfermagem()
