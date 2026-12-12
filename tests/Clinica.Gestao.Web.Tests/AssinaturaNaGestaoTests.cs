@@ -134,6 +134,6 @@ public sealed class AssinaturaNaGestaoTests : IDisposable
         Assert.Contains("clinicoFechado = document.body?.dataset.clinico !== '1'", js);
         var app = File.ReadAllText(Path.Combine(raiz.FullName, "src", "Clinica.Gestao.Web", "Componentes", "App.razor"));
         Assert.Contains("data-clinico=\"@(Clinico ? \"1\" : null)\"", app);
-        Assert.Contains("Usuario.Pode(Clinica.Domain.Permissao.VerProntuario)", app);
+        Assert.Contains("Usuario.Pode(global::Clinica.Domain.Entities.Permissao.VerProntuario)", app);
     }
 }

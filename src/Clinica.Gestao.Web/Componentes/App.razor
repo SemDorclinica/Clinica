@@ -41,5 +41,5 @@
 @code {
     [CascadingParameter] public HttpContext? Contexto { get; set; }
 
-    private bool Clinico => GestaoNaRequisicao.De(Contexto)?.Usuario.Pode(Clinica.Domain.Permissao.VerProntuario) == true;
+    private bool Clinico => GestaoNaRequisicao.De(Contexto)?.Usuario.Pode(global::Clinica.Domain.Entities.Permissao.VerProntuario) == true;
 }
