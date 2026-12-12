@@ -103,14 +103,14 @@
                 <table class="lista">
                     <thead>
                         <tr>
-                            <th style="width:112px">Atendimento</th>
+                            <th class="col-atend">Atendimento</th>
                             <th>Paciente</th>
-                            <th style="width:15%">Convênio</th>
-                            <th style="width:19%">Modalidade e código</th>
-                            <th style="width:100px">Nº guia</th>
-                            <th style="width:96px">Baixa</th>
-                            <th class="col-glosa" style="width:100px">Glosa</th>
-                            <th class="direita col-acoes" style="width:212px">Ações</th>
+                            <th class="col-conv">Convênio</th>
+                            <th class="col-mod">Modalidade e código</th>
+                            <th class="col-guia">Nº guia</th>
+                            <th class="col-baixa">Baixa</th>
+                            <th class="col-glosa">Glosa</th>
+                            <th class="direita col-acoes">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -123,13 +123,17 @@
                                     <span class="principal">@(c.Atendimento is { } a ? Formato.Data(a.Data) : "—")</span>
                                     @if (!string.IsNullOrWhiteSpace(c.Atendimento?.Numero)) { <span class="secundario corta" title="Atendimento nº @c.Atendimento!.Numero">nº @c.Atendimento!.Numero</span> }
                                 </td>
-                                <td><span class="principal corta" title="@c.Atendimento?.Paciente?.Nome">@(c.Atendimento?.Paciente?.Nome ?? "—")</span></td>
-                                <td><span class="corta texto-secundario" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span></td>
+                                <td>
+                                    <span class="principal corta" title="@c.Atendimento?.Paciente?.Nome">@(c.Atendimento?.Paciente?.Nome ?? "—")</span>
+                                    @* D56: abaixo de 1000 px a coluna Convênio sai e ele desce para baixo do paciente. *@
+                                    <span class="secundario corta so-muito-estreito" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span>
+                                </td>
+                                <td class="col-conv"><span class="corta texto-secundario" title="@ConsultaDeGuiasNaTela.Convenio(c)">@ConsultaDeGuiasNaTela.Convenio(c)</span></td>
                                 <td>
                                     <span class="corta" title="@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)">@ConsultaDeGuiasNaTela.Modalidade(c.Atendimento)@(especialidade is null ? null : $" · {especialidade}")</span>
-                                    <span class="secundario corta">@ConsultaDeGuiasNaTela.Codigo(c)</span>
+                                    <span class="secundario corta" title="@ConsultaDeGuiasNaTela.Codigo(c)">@ConsultaDeGuiasNaTela.Codigo(c)</span>
                                 </td>
-                                <td><span class="corta numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span></td>
+                                <td>@* D3: o nº da guia é o que a faturista procura — quebra a linha em vez de virar reticências. *@<span class="numero-guia numero" title="@c.NumeroGuiaReal">@(string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "—" : c.NumeroGuiaReal)</span></td>
                                 <td class="nao-quebra">@(c.DataBaixa is { } b ? Formato.Data(b) : "—")
                                     @if (glosa is { } gls) { <span class="so-estreito"><Selo Tom="@gls.Tom">@gls.Texto</Selo></span> }</td>
                                 <td class="col-glosa">@if (glosa is { } gl) { <Selo Tom="@gl.Tom">@gl.Texto</Selo> } else { <span class="texto-secundario">—</span> }</td>

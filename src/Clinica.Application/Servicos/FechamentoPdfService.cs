@@ -35,6 +35,19 @@ public sealed class FechamentoPdfService
         _relatorios = relatorios;
     }
 
+    /// <summary>
+    /// D9 (homologação 11/12/2026): "vencidas" são só as ATRASADAS (previstas até ontem). A que é
+    /// prevista para hoje ainda está no prazo — o título dizia 17 vencidas com a última em "0 d",
+    /// enquanto o painel de Pendências contava 16 atrasadas e 1 no prazo.
+    /// </summary>
+    public static (IReadOnlyList<Clinica.Domain.Entities.CodigoFaturamento> Vencidas, IReadOnlyList<Clinica.Domain.Entities.CodigoFaturamento> VencemHoje)
+        SepararPendencias(IEnumerable<Clinica.Domain.Entities.CodigoFaturamento> emAberto, DateOnly hoje)
+    {
+        var pendentes = emAberto.Where(c => c.EstaPendente(hoje)).OrderBy(c => c.DataPrevistaFaturamento).ToList();
+        return (pendentes.Where(c => c.DataPrevistaFaturamento < hoje).ToList(),
+                pendentes.Where(c => c.DataPrevistaFaturamento == hoje).ToList());
+    }
+
     public async Task<byte[]> GerarAsync(DateOnly inicio, DateOnly fim, DadosPrestador prestador, CancellationToken ct = default)
     {
         QuestPDF.Settings.License = LicenseType.Community;
@@ -46,10 +59,7 @@ public sealed class FechamentoPdfService
         // Pendências vencidas (em aberto e com a data prevista já passada) — a lista nominal
         // que a secretária precisa atacar antes de considerar o período fechado.
         var emAberto = await _repo.CodigosEmAbertoAsync(ct);
-        var vencidas = emAberto
-            .Where(c => c.EstaPendente(hoje))
-            .OrderBy(c => c.DataPrevistaFaturamento)
-            .ToList();
+        var (vencidas, vencemHoje) = SepararPendencias(emAberto, hoje);
 
         var glosasAbertas = (await _repo.CodigosGlosadosAsync(somenteEmAberto: true, ct)).ToList();
 
@@ -149,7 +159,7 @@ public sealed class FechamentoPdfService
                         $"Pendências vencidas em aberto ({vencidas.Count})", vencidas.Count > 0 ? VermelhoForte : VerdeForte));
                     if (vencidas.Count == 0)
                     {
-                        col.Item().Text("Nenhuma — todas as guias previstas até hoje foram baixadas.")
+                        col.Item().Text("Nenhuma — todas as guias previstas até ontem foram baixadas.")
                             .FontColor(VerdeForte).FontSize(9.5f);
                     }
                     else
@@ -175,6 +185,31 @@ public sealed class FechamentoPdfService
                                     c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"),
                                     $"{atraso} d");
                             }
+                        });
+                    }
+
+                    // D9: a que vence HOJE ainda está no prazo (a tela de Pendências a conta como
+                    // "No prazo"): vai numa lista à parte, e não engorda a conta das vencidas.
+                    if (vencemHoje.Count > 0)
+                    {
+                        col.Item().PaddingTop(6).Text($"Vencem hoje, ainda no prazo ({vencemHoje.Count})")
+                            .SemiBold().FontSize(10).FontColor(LaranjaForte);
+                        col.Item().Table(t =>
+                        {
+                            t.ColumnsDefinition(c =>
+                            {
+                                c.RelativeColumn(3);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                                c.RelativeColumn(2);
+                            });
+                            Cabecalho(t, "Paciente", "Convênio", "Código", "Previsto para");
+                            foreach (var c in vencemHoje)
+                                Linha(t,
+                                    c.Atendimento?.Paciente?.Nome ?? "?",
+                                    c.Atendimento?.Paciente?.ConvenioNome ?? "?",
+                                    c.Tipo.ToString(),
+                                    c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"));
                         });
                     }
 

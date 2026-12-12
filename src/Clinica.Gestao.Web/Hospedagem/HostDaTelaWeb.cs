@@ -33,6 +33,8 @@ public sealed partial class HostDaTelaWeb(
 
     private const string ApenasNoApp = "Isto só existe no aplicativo do computador da clínica.";
 
+    public bool NoNavegador => true;
+
     public Task<string?> ExportarCsvAsync(IReadOnlyList<string> cabecalho, IReadOnlyList<IReadOnlyList<string>> linhas, string nomeArquivo)
         => BaixarAsync(CsvParaExcel.Montar(cabecalho, linhas), Garantir(nomeArquivo, ".csv"), "text/csv;charset=utf-8");
 

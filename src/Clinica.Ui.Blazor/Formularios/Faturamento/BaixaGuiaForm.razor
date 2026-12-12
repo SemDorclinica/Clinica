@@ -70,8 +70,13 @@
                 <div class="guia-resumo">
                     <span class="principal">@RotulosEnum.De(_codigo.Tipo) · @RotulosEnum.De(_codigo.Ordem)</span>
                     @if (!string.IsNullOrWhiteSpace(_codigo.Descricao)) { <span class="secundario">@_codigo.Descricao</span> }
-                    <span class="secundario">@_convenio · prevista para @Formato.Data(_codigo.DataPrevistaFaturamento)</span>
+                    <span class="secundario">@_convenio · prevista para @Formato.Data(_codigo.DataPrevistaFaturamento)@(string.IsNullOrWhiteSpace(_codigo.Atendimento?.Numero) ? null : $" · atendimento nº {_codigo.Atendimento!.Numero}")</span>
                 </div>
+                @* D44: quem refaz a baixa estornada confere que está na guia certa. *@
+                @if (_codigo.EstornoDaBaixa is { } estorno)
+                {
+                    <Aviso Tom="atencao" Texto="@($"A baixa desta guia foi estornada em {Formato.Data(estorno.Em)}{(estorno.GuiaAnterior is null ? "" : $" (guia anterior {estorno.GuiaAnterior})")}. Confira o número antes de baixar de novo.")" />
+                }
                 @if (_observacaoPendencia is not null)
                 {
                     <Aviso Tom="atencao" Texto="@($"Por que estava pendente: {_observacaoPendencia}")" />
@@ -418,9 +423,9 @@
                                        placeholder="Copie do portal da operadora" autocomplete="off" aria-invalid="@(Critica is not null ? "true" : "false")" />
                             </Campo>
                         }
-                        <Campo Rotulo="Data da baixa" Obrigatorio="true">
-                            <input type="date" class="campo" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@_data.ToString("yyyy-MM-dd")"
-                                   @onchange="e => _data = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _data" />
+                        <Campo Rotulo="Data da baixa" Obrigatorio="true" Erro="@(_semData ? FraseSemData : null)">
+                            <input type="date" class="campo" data-data-da-baixa max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@(_semData ? "" : _data.ToString("yyyy-MM-dd"))"
+                                   aria-invalid="@(_semData ? "true" : "false")" @onchange="LerDataDaBaixa" />
                         </Campo>
                         <Campo Rotulo="Observação" Classe="largo">
                             <textarea class="campo fat-texto" rows="2" @bind="_observacao" maxlength="500"></textarea>
@@ -524,7 +529,7 @@
 
     private string DicaDoConfirmar
         => !PodeBaixar ? "Seu acesso não permite dar baixa na guia." : !GuiaServe ? "Complete os campos da guia ANS marcados em vermelho."
-            : !NumeroServe ? "Informe um número de guia no formato deste convênio." : "Confirmar a baixa (Ctrl+S)";
+            : !NumeroServe ? "Informe um número de guia no formato deste convênio." : _semData ? FraseSemData : "Confirmar a baixa (Ctrl+S)";
     /// <summary>O convênio tem credencial gravada: a consulta de elegibilidade faz sentido.</summary>
     private bool _temCredencial;
     private string? _paciente;
@@ -572,7 +577,20 @@
     private static string Texto(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
     private static string? TextoOuNulo(ChangeEventArgs e) => string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString();
 
-    private bool PodeConfirmar => _codigo is not null && PodeBaixar && GuiaServe && NumeroServe && !_ocupado;
+    private bool PodeConfirmar => _codigo is not null && PodeBaixar && GuiaServe && NumeroServe && !_semData && !_ocupado && !_confirmando;
+
+    /// <summary>
+    /// A data da baixa foi APAGADA (D35). Antes o campo vazio guardava a data anterior (hoje) em
+    /// silêncio, e quem apagou para digitar uma data passada gravava a de hoje sem perceber.
+    /// </summary>
+    private bool _semData;
+    private const string FraseSemData = "Informe a data da baixa (o dia em que a guia foi gerada no portal).";
+
+    private void LerDataDaBaixa(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var d)) { _data = d; _semData = false; }
+        else _semData = true;
+    }
 
     /// <summary>Conferir para envio não pede número: só a guia completa e o acesso de quem dá baixa.</summary>
     private bool PodeConferir => _codigo is not null && _guia is not null && PodeBaixar && GuiaServe && !_ocupado;
@@ -662,17 +680,32 @@
     /// <summary>A baixa com o número copiado do portal — o caminho de sempre, e a reserva do envio.</summary>
     private async Task ConfirmarBaixaManualAsync()
     {
-        // Guarda contra duplo clique: baixa duplicada corrompe o histórico da guia.
-        if (_ocupado || _codigo is null) return;
+        // Guarda contra duplo clique: baixa duplicada corrompe o histórico da guia. A trava é tomada
+        // ANTES do primeiro await (a pergunta de confirmação): dois cliques no mesmo instante passavam
+        // os dois por aqui enquanto o _ocupado só ligava depois da pergunta (D2).
+        if (_ocupado || _confirmando || _codigo is null) return;
+        _confirmando = true;
+        try { await ConfirmarBaixaManualSemTravaAsync(); }
+        finally { _confirmando = false; }
+    }
+
+    /// <summary>Trava da baixa manual: ligada do clique até o fim (pergunta incluída) — uma baixa por vez.</summary>
+    private bool _confirmando;
+
+    private async Task ConfirmarBaixaManualSemTravaAsync()
+    {
+        if (_codigo is null) return;
         _mensagem = null;
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
         if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
+        if (_semData) { _mensagem = FraseSemData; return; }
         if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
 
         var numero = _numero.Trim();
-        if (!await Dialogos.ConfirmarAsync("Confirmar baixa", $"Confirmar a baixa da guia {numero} de {_paciente}?", confirmar: "Confirmar baixa"))
+        // A data vai escrita na pergunta (D35): é o último lugar onde a data errada ainda se corrige.
+        if (!await Dialogos.ConfirmarAsync("Confirmar baixa", $"Confirmar a baixa da guia {numero} de {_paciente}, com data de {Formato.Data(_data)}?", confirmar: "Confirmar baixa"))
             return;
 
         var atendimentoId = _codigo.AtendimentoId;
@@ -715,6 +748,7 @@
         if (!_envioLigado) { _mensagem = "O envio pelo web service está desligado para este convênio."; return; }
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
         if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de enviar: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (_semData) { _mensagem = FraseSemData; return; }
         if (!await Dialogos.ConfirmarAsync("Enviar e dar baixa", BaixaComEnvioNaTela.PerguntaDoEnvio(_paciente, _convenio ?? "a operadora"), confirmar: "Enviar"))
             return;
 

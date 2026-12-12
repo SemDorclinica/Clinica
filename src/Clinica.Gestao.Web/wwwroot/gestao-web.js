@@ -1,11 +1,29 @@
 // A gestão no navegador (nov/2026): o que o hospedeiro das telas pede ao navegador — baixar um
 // arquivo, escolher um arquivo para enviar, copiar texto, abrir um endereço. Os bytes vêm e vão
 // por STREAM (DotNetStreamReference / IJSStreamReference), nunca numa mensagem gigante do WebSocket.
-// A gestão ABRIU: apaga a marca da ida automática que o portal deixa (clinica-site, clinico.js,
-// areaPosto.irAGestao). Sem isto, voltar ao portal logo depois pareceria a gestão recusando a pessoa.
-try { sessionStorage.removeItem('portal-ida-gestao'); } catch { /* sem armazenamento: nada a apagar */ }
+// A marca da ida automática que o portal deixa (clinica-site, clinico.js, areaPosto.irAGestao) só é
+// apagada quando a gestão ABRIU DE VERDADE — a moldura montada e o histórico ligado (historico.ligar).
+// Apagar no carregamento da página (como era) perdia a marca também quando a conexão era recusada
+// logo em seguida: o portal não via a recusa e reabria a gestão em laço (homologação R2, R8-A10).
+const marcaDoPortal = 'portal-ida-gestao';
+const recargas = 'gestao-recargas-sem-abrir';
 // O botão "Recarregar a página" do aviso de reconexão (App.razor): a CSP não aceita onclick em linha.
-document.getElementById('reconexao-recarregar')?.addEventListener('click', () => location.reload());
+// Antes de recarregar, pergunta ao servidor se o acesso ainda vale: acesso salvo vencido volta ao
+// login, em vez de recarregar para a mesma mensagem (R8-A10). E duas recargas seguidas sem a
+// gestão abrir também levam ao login — "recarregar não resolveu" não pode virar um laço.
+document.getElementById('reconexao-recarregar')?.addEventListener('click', async () => {
+  let vezes = 0;
+  try { vezes = Number(sessionStorage.getItem(recargas) || '0') + 1; sessionStorage.setItem(recargas, String(vezes)); } catch { /* sem armazenamento */ }
+  try {
+    const r = await fetch(location.href, { headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
+    if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403 || vezes > 2) {
+      try { sessionStorage.removeItem(recargas); } catch { /* sem armazenamento */ }
+      location.replace('/profissional/?gestao=entrar'); // o mesmo destino de quem chega sem sessão (RaizDaGestao.DestinoSemSessao)
+      return;
+    }
+  } catch { /* sem rede: o recarregar mostra o erro do próprio navegador */ }
+  location.reload();
+});
 
 // G3-D2 (homologação 11/12): o blazor.web.js do .NET 8 avisa o servidor da saída com um ouvinte de
 // 'unload', que o Chrome já recusa ("Permissions policy violation: unload is not allowed") em toda tela.
@@ -135,6 +153,8 @@ window.gestaoWeb = {
     return {
       ligar(referencia, chave, paciente) {
         raiz = referencia;
+        // A gestão abriu: some a marca da ida automática e a contagem de recargas (R8-A10).
+        try { sessionStorage.removeItem(marcaDoPortal); sessionStorage.removeItem(recargas); } catch { /* sem armazenamento */ }
         if (chave) history.replaceState(history.state, '', endereco(chave, paciente));
         atual = location.pathname + location.search;
       },

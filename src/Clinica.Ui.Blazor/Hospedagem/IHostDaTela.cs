@@ -112,6 +112,13 @@ public interface IHostDaTela
     /// não há janela (prévia, testes), não faz nada.
     /// </summary>
     Task ChamarAtencaoAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// A tela roda no NAVEGADOR (a gestão web), e não no aplicativo do computador. Serve ao texto
+    /// que fala do computador (a pasta de registros da Ajuda não existe para quem usa o navegador).
+    /// Padrão: não.
+    /// </summary>
+    bool NoNavegador => false;
 }
 
 /// <summary>Arquivo escolhido pela pessoa: o nome (para mostrar) e o conteúdo.</summary>

@@ -107,12 +107,29 @@ public class ConfiguracoesFaturamentoNaTelaTests : IDisposable
     }
 
     [Theory]
-    [InlineData("12345678000190")]
-    [InlineData("12.345.678/0001-90")]
+    [InlineData("11222333000181")]
+    [InlineData("11.222.333/0001-81")]
+    [InlineData("12.345.678/0001-95")]
     [InlineData("")]
     [InlineData(null)]
-    public void CriticarCnpj_aceita_14_numeros_com_ou_sem_mascara_e_o_vazio(string? cnpj)
+    public void CriticarCnpj_aceita_CNPJ_valido_com_ou_sem_mascara_e_o_vazio(string? cnpj)
         => ConfiguracoesFaturamentoNaTela.CriticarCnpj(cnpj).Should().BeNull();
+
+    [Theory]
+    [InlineData("00000000000000")]
+    [InlineData("11111111111111")]
+    [InlineData("11222333000182")]
+    [InlineData("12.345.678/0001-90")]
+    public async Task Salvar_os_dados_da_clinica_recusa_CNPJ_com_digito_verificador_errado(string cnpj)
+    {
+        // D22 (homologação 11/12/2026): "00000000000000" era salvo e iria para o cabeçalho do XML TISS.
+        ConfiguracoesFaturamentoNaTela.CriticarCnpj(cnpj).Should().Contain("dígitos verificadores");
+        var tela = Parametros(out var db1);
+        var acao = () => tela.SalvarDadosDaClinicaAsync(new DadosDaClinica(
+            "Razão", null, cnpj, null, null, null, null, null, null, null, null));
+        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*CNPJ não confere*");
+        db1.Dispose();
+    }
 
     [Fact]
     public void MesclarTuss_troca_so_as_chaves_informadas()
