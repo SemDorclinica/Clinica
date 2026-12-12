@@ -28,6 +28,12 @@ public sealed class PedidoDaFichaDoBalcao
         get { lock (_trava) return _versao; }
     }
 
+    /// <summary>
+    /// Um pedido NOVO chegou (Rodada 2, R1-A5): a gestão no navegador põe o paciente no endereço
+    /// (<c>?paciente=</c>) para o F5 reabrir a mesma ficha. Disparado fora da trava.
+    /// </summary>
+    public event Action? Mudou;
+
     public void Definir(int pacienteId, string paciente, int aba = 0)
     {
         lock (_trava)
@@ -39,6 +45,7 @@ public sealed class PedidoDaFichaDoBalcao
             _atual = novo;
             _versao++;
         }
+        Mudou?.Invoke();
     }
 
     /// <summary>O pedido e a versão lidos juntos (sem uma escrita no meio).</summary>

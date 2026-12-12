@@ -122,4 +122,18 @@ public sealed class AssinaturaNaGestaoTests : IDisposable
         Assert.DoesNotContain("api('/clinico/a1').catch", js);
         Assert.Contains("15 minutos sem uso", js);
     }
+
+    [Fact]
+    public void Quem_nao_abre_prontuario_nao_faz_o_ping_de_atividade()
+    {
+        // Rodada 2 (R8-D9): a recepção levava um 401 em /api/clinico/atividade a cada página. A página marca quem tem
+        // VerProntuario (a mesma barreira da rota) e o JS começa "fechado" sem a marca.
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz is not null && !File.Exists(Path.Combine(raiz.FullName, "Clinica.sln"))) raiz = raiz.Parent;
+        var js = File.ReadAllText(Path.Combine(raiz!.FullName, "src", "Clinica.Gestao.Web", "wwwroot", "assinatura-na-gestao.js"));
+        Assert.Contains("clinicoFechado = document.body?.dataset.clinico !== '1'", js);
+        var app = File.ReadAllText(Path.Combine(raiz.FullName, "src", "Clinica.Gestao.Web", "Componentes", "App.razor"));
+        Assert.Contains("data-clinico=\"@(Clinico ? \"1\" : null)\"", app);
+        Assert.Contains("Usuario.Pode(global::Clinica.Domain.Entities.Permissao.VerProntuario)", app);
+    }
 }

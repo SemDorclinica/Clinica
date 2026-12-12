@@ -126,16 +126,20 @@ window.gestaoWeb = {
   // O voltar volta à tela anterior DENTRO da gestão (antes saía dela) e o F5 reabre a mesma tela.
   historico: (() => {
     let raiz = null;
-    const endereco = chave => {
+    // R1-A5 (Rodada 2): a ficha do balcão leva o paciente (?paciente=id) para o F5 reabrir a mesma pessoa;
+    // as outras telas tiram o número do endereço.
+    const endereco = (chave, paciente) => {
       const u = new URL(location.href);
       u.searchParams.set('tela', chave);
+      if (paciente) u.searchParams.set('paciente', paciente); else u.searchParams.delete('paciente');
       u.hash = '';
       return u.pathname + u.search;
     };
     // Onde a aba ESTAVA antes do voltar: se a pessoa desistir de descartar, o endereço volta para cá.
     let atual = location.pathname + location.search;
     window.addEventListener('popstate', () => {
-      const tela = new URL(location.href).searchParams.get('tela');
+      const busca = new URL(location.href).searchParams;
+      const tela = busca.get('tela');
       // G2-A5 (homologação 11/12): o Voltar com formulário digitado (ou prévia de importação pronta)
       // trocava de tela e perdia tudo sem perguntar. Agora pergunta, como o F5; desistiu, fica onde estava.
       if (window.gestaoWeb.trabalhoPendente && window.gestaoWeb.trabalhoPendente()
@@ -144,18 +148,18 @@ window.gestaoWeb = {
         return;
       }
       atual = location.pathname + location.search;
-      if (raiz && tela) raiz.invokeMethodAsync('VoltarPara', tela).catch(() => { /* circuito caiu: o aviso de reconexão cuida */ });
+      if (raiz && tela) raiz.invokeMethodAsync('VoltarPara', tela, busca.get('paciente')).catch(() => { /* circuito caiu: o aviso de reconexão cuida */ });
     });
     return {
-      ligar(referencia, chave) {
+      ligar(referencia, chave, paciente) {
         raiz = referencia;
         // A gestão abriu: some a marca da ida automática e a contagem de recargas (R8-A10).
         try { sessionStorage.removeItem(marcaDoPortal); sessionStorage.removeItem(recargas); } catch { /* sem armazenamento */ }
-        if (chave) history.replaceState(history.state, '', endereco(chave));
+        if (chave) history.replaceState(history.state, '', endereco(chave, paciente));
         atual = location.pathname + location.search;
       },
-      marcar(chave) {
-        const alvo = endereco(chave);
+      marcar(chave, paciente) {
+        const alvo = endereco(chave, paciente);
         if (alvo !== location.pathname + location.search) history.pushState(history.state, '', alvo);
         atual = location.pathname + location.search;
       }

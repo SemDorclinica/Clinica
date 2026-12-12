@@ -758,3 +758,12 @@ input[type="date"].campo::-webkit-date-and-time-value, input[type="time"].campo:
   border:1px solid var(--borda);border-radius:var(--radius-control);box-shadow:var(--sombra-popup);
   padding:var(--space-1) var(--space-2);font-size:var(--text-small-size);color:var(--texto-secundario)}
 .limite-de-texto.cheio{color:var(--aviso-texto);border-color:var(--aviso-texto)}
+
+/* ===== Alvo de TOQUE (Rodada 2, R9-D3): no tablet e no celular os botões mini (Sair, Abrir, Abrir ficha) tinham 28px
+   de altura e os filtros 30px — o dedo erra. Só em tela de toque (pointer:coarse): com mouse, nada muda. 44px é o
+   mínimo de alvo de toque (WCAG 2.5.5) = --space-10 + --space-1, sem token novo (os tokens espelham o Tokens.xaml). ===== */
+@media (pointer:coarse){
+  .botao, .botao.mini, select.campo, input.campo:not([type="checkbox"]):not([type="radio"]), .abas button{
+    min-height:calc(var(--space-10) + var(--space-1))}
+  .botao.mini.icone{min-width:calc(var(--space-10) + var(--space-1))}
+}

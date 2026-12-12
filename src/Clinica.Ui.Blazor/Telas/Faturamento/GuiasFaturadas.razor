@@ -39,11 +39,11 @@
         <div class="filtros">
             <Campo Rotulo="Paciente">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Parte do nome — o acento não atrapalha" maxlength="80"
-                       value="@_filtro.Paciente" @oninput="@(e => Filtrar(_filtro with { Paciente = e.Value?.ToString() ?? "" }))" /></div>
+                       @bind:get="_filtro.Paciente" @bind:set="@(v => Filtrar(_filtro with { Paciente = v ?? "" }))" @bind:event="oninput" /></div>
             </Campo>
             <Campo Rotulo="Nº da guia" Classe="estreito">
                 <input class="campo" placeholder="Trecho do número" maxlength="40"
-                       value="@_filtro.Guia" @oninput="@(e => Filtrar(_filtro with { Guia = e.Value?.ToString() ?? "" }))" />
+                       @bind:get="_filtro.Guia" @bind:set="@(v => Filtrar(_filtro with { Guia = v ?? "" }))" @bind:event="oninput" />
             </Campo>
             <Campo Rotulo="Convênio">
                 <select class="campo" value="@_filtro.Convenio" @onchange="@(e => Filtrar(_filtro with { Convenio = e.Value?.ToString() ?? GuiasFaturadasNaTela.TodosConvenios }))">

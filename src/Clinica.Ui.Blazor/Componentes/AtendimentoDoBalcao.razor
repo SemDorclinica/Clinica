@@ -28,6 +28,10 @@
 @* data-perde-no-f5 (R2-D4/R10-D1, dez/2026): paciente escolhido ou observação escrita, e nada gravado — o F5 e
    o fechar da aba no navegador da gestão perguntam antes (gestao-web.js). O Voltar não: a tela fica montada. *@
 <div class="pagina rec-atendimento" data-perde-no-f5="@(MarcacaoDoBalcaoNaTela.TemRascunho(_paciente is not null, _observacoes, _lancado) ? "sim" : "nao")">
+    @* Rodada 2 (G1-D8): sem paciente a tela abria SEM título (nenhum h1 para o leitor de tela nem para
+       quem chega pelo menu). O cabeçalho é o mesmo nos dois estados. *@
+    <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="@AtendimentoDoBalcaoNaTela.Titulo(Marcar)"
+                     Subtitulo="@AtendimentoDoBalcaoNaTela.Subtitulo(Marcar)" />
     @if (_paciente is null)
     {
         <BuscaDePacienteNaTela @ref="_busca" Pergunta="@(Marcar ? "Quem vai ser marcado?" : "Quem vai ser atendido?")"
@@ -36,9 +40,6 @@
     }
     else
     {
-        <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="@AtendimentoDoBalcaoNaTela.Titulo(Marcar)"
-                         Subtitulo="@AtendimentoDoBalcaoNaTela.Subtitulo(Marcar)" />
-
         <div class="ra-grade">
             <div class="ra-form">
                 @* Depois de gravar, o formulário TRAVA (out/2026): editá-lo não muda o que já foi

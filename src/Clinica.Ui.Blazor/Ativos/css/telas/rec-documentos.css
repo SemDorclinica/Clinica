@@ -61,6 +61,13 @@
 .dc-tabela .botoes-linha{flex-wrap:nowrap}
 .dc-tabela .botoes-linha .botao{white-space:nowrap}
 .dc-tabela .selo{margin-right:var(--space-2)}
+/* Rodada 2 (G1-D11): em 1024 (e até 1180) a tabela "O que já saiu" passava da borda direita: o detalhe e a
+   situação não quebravam (360px cada, numa linha) e os botões da linha também não. Na tela estreita o texto
+   quebra e os botões descem, como no resto das listas. */
+@media (max-width:1180px){
+  .dc-detalhe,.dc-situacao{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .dc-tabela .botoes-linha{flex-wrap:wrap}
+}
 
 /* ===== O orçamento livre (OrcamentoLivreForm) — linhas de digitar e o total fora da tabela ===== */
 .orc-livre-itens{margin:var(--space-4) 0}
