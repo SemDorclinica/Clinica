@@ -67,7 +67,7 @@
                                 <tr>
                                     <td class="nao-quebra">@d.Data.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"))</td>
                                     <td><span class="principal">@TipoDocumentoInfo.Rotular(d.Tipo) @d.Numero</span></td>
-                                    <td>@(d.Paciente?.Nome ?? "—")</td>
+                                    <td class="dc-para">@(d.Paciente?.Nome ?? "—")</td>
                                     <td class="direita">
                                         <button type="button" class="botao mini primario" disabled="@_ocupado" @onclick="() => AssinarPendenteAsync(d)"
                                                 title="Assinar com SafeID ou A1">Assinar</button>
@@ -262,7 +262,7 @@
                                         <span class="principal">@f.FolhaRotulo @f.Numero</span>
                                         @if (!string.IsNullOrWhiteSpace(l.Detalhe)) { <span class="secundario dc-detalhe" title="@l.Detalhe">@l.Detalhe</span> }
                                     </td>
-                                    <td>@l.Para</td>
+                                    <td class="dc-para">@l.Para</td>
                                     <td>
                                         @if (f.Cancelado) { <Selo Tom="perigo">Cancelada</Selo> }
                                         else if (f.Assinado) { <Selo Tom="sucesso">Assinada</Selo> }
