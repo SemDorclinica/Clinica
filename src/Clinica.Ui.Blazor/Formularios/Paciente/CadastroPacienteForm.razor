@@ -69,7 +69,7 @@
                         <Campo Rotulo="Data de nascimento">
                             <input class="campo" type="date" min="1900-01-01" @bind="_dados.DataNascimento" aria-label="Data de nascimento" />
                         </Campo>
-                        <Campo Rotulo="Sexo" Obrigatorio="true">
+                        <Campo Rotulo="Sexo" Obrigatorio="true" Dica="@(_dados.SexoVeioAConferir && _dados.Sexo is null ? CadastroPacienteNaTela.SexoAConferirNoCadastro : null)">
                             <select class="campo" aria-label="Sexo" value="@(_dados.Sexo?.ToString() ?? string.Empty)" @onchange="TrocarSexo">
                                 @if (_dados.Sexo is null)
                                 {

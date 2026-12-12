@@ -25,6 +25,12 @@ public sealed class DadosDoCadastro
     public Sexo? Sexo { get; set; }
 
     /// <summary>
+    /// G6-A1: a ficha veio da importação com o sexo "a conferir". O formulário abre com o sexo EM
+    /// BRANCO (o padrão da coluna não é resposta) e diz por quê; gravar o sexo escolhido destrava a guia.
+    /// </summary>
+    public bool SexoVeioAConferir { get; set; }
+
+    /// <summary>
     /// Nasce NULO no cadastro novo: "convênio ou particular?" é respondido por quem está com o
     /// paciente na frente, e o Salvar recusa sem resposta.
     /// </summary>
@@ -63,7 +69,7 @@ public sealed record RetratoDoCadastro(string Nome, string? Documento, string? T
     string? IndicadoPor, Categoria Categoria, string? Modalidade = null)
 {
     public static RetratoDoCadastro De(Paciente p) => new(p.Nome, p.Documento, p.Telefone, p.Email, p.Endereco,
-        p.DataNascimento, p.Sexo, p.ConvenioCodigo ?? p.Convenio.ToString(), p.Carteirinha, p.ValidadeCarteirinha,
+        p.DataNascimento, p.SexoAConferir ? null : p.Sexo, p.ConvenioCodigo ?? p.Convenio.ToString(), p.Carteirinha, p.ValidadeCarteirinha,
         p.PossuiApp, p.Observacoes, p.Origem, p.IndicadoPor, p.Categoria, p.ModalidadePreferidaCodigo);
 
     /// <summary>Os rótulos dos campos que mudaram entre os dois retratos, na ordem do formulário.</summary>
@@ -125,6 +131,10 @@ public static class CadastroPacienteNaTela
     public const string AguardeCarregamento = "Aguarde o carregamento do cadastro. Se houve falha, feche e abra novamente.";
     public const string SemPermissao = "Seu acesso não permite editar o cadastro de pacientes.";
     public const string EscolhaOSexo = "Escolha o sexo do paciente.";
+
+    /// <summary>A dica do campo Sexo na ficha importada "a conferir" (G6-A1).</summary>
+    public const string SexoAConferirNoCadastro =
+        "Veio da importação sem sexo. Escolha e salve: a guia do convênio deste paciente fica liberada na hora.";
 
     // O Salvar sempre responde (Clínico R9-D4).
     public const string Gravando = "Gravando o cadastro…";
@@ -242,7 +252,8 @@ public static class CadastroPacienteNaTela
             Email = p.Email,
             Endereco = p.Endereco,
             DataNascimento = p.DataNascimento,
-            Sexo = p.Sexo,
+            Sexo = p.SexoAConferir ? null : p.Sexo,
+            SexoVeioAConferir = p.SexoAConferir,
             Convenio = convenios.FirstOrDefault(c => c.Codigo == p.ConvenioCodigo)
                        ?? convenios.FirstOrDefault(c => c.Familia == p.Convenio),
             Carteirinha = p.Carteirinha,
@@ -334,6 +345,8 @@ public static class CadastroPacienteNaTela
         paciente.Endereco = Limpar(d.Endereco);
         paciente.DataNascimento = d.DataNascimento;
         paciente.Sexo = d.Sexo ?? throw new InvalidOperationException(EscolhaOSexo);
+        // G6-A1: o sexo agora foi ESCOLHIDO por quem está com o paciente — a guia do convênio destrava.
+        paciente.SexoAConferir = false;
         paciente.Convenio = d.Convenio.Familia;
         paciente.ConvenioCodigo = d.Convenio.Codigo;
         paciente.Carteirinha = Limpar(d.Carteirinha);

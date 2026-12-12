@@ -93,7 +93,7 @@ teste. O que se viu no arquivo real, e como o sistema trata:
 - `convenio` vem em texto livre ("PARTICULAR", "Particular", "BRASEG", erro de digitação e
   **2.021 em branco**): cada texto é apontado para um convênio daqui no passo 2 — inclusive a
   linha "(em branco)", que precisa de destino (quase sempre o Particular).
-- `sexo` está vazio em 3 de cada 4 fichas: elas entram como Masculino e a prévia diz quantas.
+- `sexo` está vazio em 3 de cada 4 fichas: elas entram "a conferir" e a prévia diz quantas. Agenda, atendimento e particular seguem normais; só a guia do convênio espera a recepção escolher o sexo no cadastro (G6-A1, dez/2026).
 - `data_nascimento` em `aaaa-mm-dd`; uma dúzia de datas impossíveis (ano 0085, 2028) fica em
   branco com aviso. `cpf` com máscara; 31 CPFs repetidos no próprio arquivo (a mesma pessoa
   cadastrada duas vezes lá): a primeira linha entra, a segunda fica de fora e, numa segunda

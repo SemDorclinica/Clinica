@@ -225,6 +225,9 @@ public sealed class ImportacaoPacientesService
             var sexo = LerSexo(Campo(CampoImportacao.Sexo), out var avisoSexo);
             if (avisoSexo is not null) avisos.Add(avisoSexo);
             else if (Campo(CampoImportacao.Sexo) is null) semSexo++;
+            // G6-A1 (decisão do dono, 12/12/2026): sem sexo informado, a ficha entra "a conferir" —
+            // o padrão da coluna não vira dado de guia. Só a guia de convênio espera a recepção.
+            var sexoAConferir = SexoFicaAConferir(Campo(CampoImportacao.Sexo));
 
             // Celular primeiro (é o que vai para o WhatsApp); o outro número entra só quando
             // o celular falta — e, quando os dois existem, o segundo não se perde: vai para
@@ -257,7 +260,7 @@ public sealed class ImportacaoPacientesService
             {
                 Nome = nome, Documento = cpf, Telefone = telefone, DataNascimento = nascimento,
                 Endereco = endereco, Carteirinha = carteirinha, ValidadeCarteirinha = validade,
-                Convenio = cadastro.Familia, ConvenioCodigo = cadastro.Codigo, Sexo = sexo,
+                Convenio = cadastro.Familia, ConvenioCodigo = cadastro.Codigo, Sexo = sexo, SexoAConferir = sexoAConferir,
                 Observacoes = observacoes, Origem = origem, IndicadoPor = indicadoPor,
                 ChaveImportacao = chave
             };
@@ -335,8 +338,8 @@ public sealed class ImportacaoPacientesService
         // escondem os poucos que importam (data impossível, homônimo).
         if (semSexo > 0)
             avisosGerais.Add(semSexo == 1
-                ? "1 ficha sem sexo no arquivo: fica como Masculino — confira na ficha."
-                : $"{semSexo} fichas sem sexo no arquivo: ficam como Masculino — confira nas fichas.");
+                ? $"1 ficha sem sexo no arquivo: entra \"a conferir\". {SexoAConferirNaImportacao}"
+                : $"{semSexo} fichas sem sexo no arquivo: entram \"a conferir\". {SexoAConferirNaImportacao}");
         if (comAlergiaAnotada > 0)
             avisosGerais.Add($"{comAlergiaAnotada} ficha(s) com alergia anotada no sistema anterior: o texto vai para as "
                              + "observações — registre na lista de problemas da ficha para o alerta de prescrição valer.");
@@ -621,6 +624,9 @@ public sealed class ImportacaoPacientesService
         { atual.Carteirinha = doArquivo.Carteirinha; feitos.Add("carteirinha"); }
         if (atual.ValidadeCarteirinha is null && doArquivo.ValidadeCarteirinha is not null)
         { atual.ValidadeCarteirinha = doArquivo.ValidadeCarteirinha; feitos.Add("validade"); }
+        // G6-A1: o sexo "a conferir" é um campo VAZIO — o arquivo que traz o sexo o preenche.
+        if (atual.SexoAConferir && !doArquivo.SexoAConferir)
+        { atual.Sexo = doArquivo.Sexo; atual.SexoAConferir = false; feitos.Add("sexo"); }
         if (atual.Origem is null && doArquivo.Origem is not null)
         {
             atual.Origem = doArquivo.Origem;
@@ -649,7 +655,7 @@ public sealed class ImportacaoPacientesService
         Documento = p.Documento, Telefone = p.Telefone, DataNascimento = p.DataNascimento,
         Endereco = p.Endereco, Carteirinha = p.Carteirinha, ValidadeCarteirinha = p.ValidadeCarteirinha,
         Origem = p.Origem, IndicadoPor = p.IndicadoPor, Observacoes = p.Observacoes,
-        ChaveImportacao = p.ChaveImportacao
+        ChaveImportacao = p.ChaveImportacao, Sexo = p.Sexo, SexoAConferir = p.SexoAConferir
     };
 
     private static void Restaurar(Paciente p, Paciente antes)
@@ -658,6 +664,7 @@ public sealed class ImportacaoPacientesService
         p.Endereco = antes.Endereco; p.Carteirinha = antes.Carteirinha; p.ValidadeCarteirinha = antes.ValidadeCarteirinha;
         p.Origem = antes.Origem; p.IndicadoPor = antes.IndicadoPor; p.Observacoes = antes.Observacoes;
         p.ChaveImportacao = antes.ChaveImportacao;
+        p.Sexo = antes.Sexo; p.SexoAConferir = antes.SexoAConferir;
     }
 
     // ---------------------------------------------------------------- leitura dos campos
@@ -698,9 +705,23 @@ public sealed class ImportacaoPacientesService
         var t = SugestorDeMapeamento.Normalizar(texto ?? string.Empty);
         if (t.StartsWith('f') || t == "mulher") return Sexo.Feminino;
         if (t.StartsWith('m') || t.StartsWith('h')) return Sexo.Masculino;
-        if (t.Length > 0) aviso = $"Sexo \"{texto}\" não foi entendido — confira na ficha.";
+        if (t.Length > 0) aviso = $"Sexo \"{texto}\" não foi entendido: a ficha entra \"a conferir\". {SexoAConferirNaImportacao}";
         return Sexo.Masculino;
     }
+
+    /// <summary>
+    /// G6-A1: o sexo do arquivo NÃO foi entendido (em branco ou valor estranho) — a ficha entra
+    /// "a conferir" e o <see cref="Sexo"/> que <see cref="LerSexo"/> devolveu é só o padrão da coluna.
+    /// </summary>
+    public static bool SexoFicaAConferir(string? texto)
+    {
+        var t = SugestorDeMapeamento.Normalizar(texto ?? string.Empty);
+        return !(t.StartsWith('f') || t == "mulher" || t.StartsWith('m') || t.StartsWith('h'));
+    }
+
+    /// <summary>O que "a conferir" quer dizer, na prévia: o que trava e quem destrava.</summary>
+    public const string SexoAConferirNaImportacao =
+        "Agenda, atendimento e particular seguem normais; só a guia do convênio espera a recepção escolher o sexo no cadastro.";
 
     /// <summary>Acima disto a idade não recusa a data, mas vira aviso na prévia (G6-D3).</summary>
     public const int IdadeMaximaSemAviso = 120;

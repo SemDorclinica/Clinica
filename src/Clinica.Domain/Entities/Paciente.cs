@@ -60,6 +60,15 @@ public class Paciente
     /// <summary>Usado pela Petrobras para a rotação de especialidades (Ginecologia só para mulheres).</summary>
     public Sexo Sexo { get; set; }
 
+    /// <summary>
+    /// G6-A1 (decisão do dono, 12/12/2026): a ficha veio da IMPORTAÇÃO sem sexo (ou com um valor
+    /// que não foi entendido). O <see cref="Sexo"/> guarda o padrão da coluna, mas ninguém o
+    /// informou: até a recepção escolher no cadastro, a guia de CONVÊNIO deste paciente não tem
+    /// baixa nem conferência (FaturamentoService) — o resto (agenda, atendimento, particular)
+    /// segue normal. O cadastro limpa a marca ao gravar o sexo escolhido.
+    /// </summary>
+    public bool SexoAConferir { get; set; }
+
     /// <summary>Categoria mais recente registrada na ficha (derivada do convênio + app; editável).</summary>
     public Categoria Categoria { get; set; }
 

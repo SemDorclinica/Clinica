@@ -51,6 +51,7 @@
 @inject Dialogos Dialogos
 @inject IHostDaTela Host
 @inject Notificacoes Notificacoes
+@inject Clinica.Ui.Blazor.Hospedagem.FormulariosDoPaciente FormulariosDoPaciente
 
 <Modal Titulo="@(_paciente is null ? "Dar baixa" : $"Dar baixa — {_paciente}")"
        Subtitulo="@SubtituloDoFormulario"
@@ -72,6 +73,16 @@
                     @if (!string.IsNullOrWhiteSpace(_codigo.Descricao)) { <span class="secundario">@_codigo.Descricao</span> }
                     <span class="secundario">@_convenio · prevista para @Formato.Data(_codigo.DataPrevistaFaturamento)@(string.IsNullOrWhiteSpace(_codigo.Atendimento?.Numero) ? null : $" · atendimento nº {_codigo.Atendimento!.Numero}")</span>
                 </div>
+                @* G6-A1: paciente importado sem sexo — a guia espera a recepção; o atalho abre o cadastro aqui mesmo. *@
+                @if (_sexoAConferir)
+                {
+                    <div class="fat-baixa-sexo" data-sexo-a-conferir>
+                        <Aviso Tom="erro" Texto="@FaturamentoService.RecusaSexoAConferir(_paciente)" />
+                        <button type="button" class="botao mini primario" data-abrir-cadastro disabled="@(!PodeEditarCadastro)" @onclick="AbrirCadastroAsync"
+                                title="@(PodeEditarCadastro ? "Abre o cadastro do paciente para escolher o sexo" : "Seu acesso não edita o cadastro: peça à recepção.")">
+                            <Icone Nome="editar" />Abrir o cadastro</button>
+                    </div>
+                }
                 @* D44: quem refaz a baixa estornada confere que está na guia certa. *@
                 @if (_codigo.EstornoDaBaixa is { } estorno)
                 {
@@ -528,7 +539,7 @@
             : $"Confira a guia {(_guia.EhSpSadt ? "SP/SADT" : "de consulta")} com a do portal da operadora e informe o número que ele gerou.";
 
     private string DicaDoConfirmar
-        => !PodeBaixar ? "Seu acesso não permite dar baixa na guia." : !GuiaServe ? "Complete os campos da guia ANS marcados em vermelho."
+        => !PodeBaixar ? "Seu acesso não permite dar baixa na guia." : _sexoAConferir ? "Falta o sexo do paciente no cadastro." : !GuiaServe ? "Complete os campos da guia ANS marcados em vermelho."
             : !NumeroServe ? "Informe um número de guia no formato deste convênio." : _semData ? FraseSemData : "Confirmar a baixa (Ctrl+S)";
     /// <summary>O convênio tem credencial gravada: a consulta de elegibilidade faz sentido.</summary>
     private bool _temCredencial;
@@ -577,7 +588,7 @@
     private static string Texto(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
     private static string? TextoOuNulo(ChangeEventArgs e) => string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString();
 
-    private bool PodeConfirmar => _codigo is not null && PodeBaixar && GuiaServe && NumeroServe && !_semData && !_ocupado && !_confirmando;
+    private bool PodeConfirmar => _codigo is not null && !_sexoAConferir && PodeBaixar && GuiaServe && NumeroServe && !_semData && !_ocupado && !_confirmando;
 
     /// <summary>
     /// A data da baixa foi APAGADA (D35). Antes o campo vazio guardava a data anterior (hoje) em
@@ -593,9 +604,39 @@
     }
 
     /// <summary>Conferir para envio não pede número: só a guia completa e o acesso de quem dá baixa.</summary>
-    private bool PodeConferir => _codigo is not null && _guia is not null && PodeBaixar && GuiaServe && !_ocupado;
+    private bool PodeConferir => _codigo is not null && !_sexoAConferir && _guia is not null && PodeBaixar && GuiaServe && !_ocupado;
 
     protected override Task OnInitializedAsync() => CarregarAsync();
+
+    /// <summary>G6-A1: o paciente veio da importação com o sexo "a conferir" — nada é baixado nem conferido.</summary>
+    private bool _sexoAConferir;
+    private int? _pacienteId;
+    private static bool PodeEditarCadastro => SessaoUsuario.Atual.Pode(Permissao.EditarPaciente);
+
+    /// <summary>
+    /// O atalho da trava: abre o cadastro por cima da baixa e, gravado, relê SÓ a marca do sexo — a guia
+    /// ANS que a pessoa já conferia não é recarregada (perderia o que foi digitado).
+    /// </summary>
+    private async Task AbrirCadastroAsync()
+    {
+        if (_pacienteId is not { } id) return;
+        _mensagem = null;
+        if (!PodeEditarCadastro) { _mensagem = "Seu acesso não edita o cadastro do paciente: peça à recepção para escolher o sexo."; return; }
+        if (!FormulariosDoPaciente.Disponivel) { _mensagem = Clinica.Ui.Blazor.Hospedagem.FormulariosDoPaciente.Indisponivel; return; }
+        if (!await FormulariosDoPaciente.EditarCadastroAsync(id)) return;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var paciente = await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(id);
+            _sexoAConferir = paciente?.SexoAConferir == true;
+            if (_codigo?.Atendimento?.Paciente is { } p && paciente is not null) { p.SexoAConferir = paciente.SexoAConferir; p.Sexo = paciente.Sexo; }
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ficha relida depois do cadastro na baixa", ex);
+            _mensagem = "O cadastro foi salvo, mas a guia não pôde ser relida: feche e abra a baixa de novo.";
+        }
+    }
 
     private async Task CarregarAsync()
     {
@@ -613,6 +654,8 @@
             }
             var paciente = codigo.Atendimento?.Paciente;
             _paciente = paciente?.Nome;
+            _pacienteId = paciente?.Id;
+            _sexoAConferir = FaturamentoService.SexoTravaAGuia(codigo);
             _convenio = paciente is null ? null : CatalogoConvenios.Nome(paciente.ConvenioCodigo, paciente.Convenio);
             // O formato só é conhecido DEPOIS de ler o paciente — é ele que decide a crítica.
             _formato = paciente is null
