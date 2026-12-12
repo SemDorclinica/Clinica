@@ -60,7 +60,7 @@ public class FinanceiroRodada2Tests : IDisposable
         var p = await PacienteAsync();
         var antigo = new LancamentoFinanceiro
         {
-            Data = default, DataPagamento = default, Tipo = TipoLancamento.Entrada, Descricao = "Recebimento ficticio",
+            Data = DateOnly.MinValue, DataPagamento = DateOnly.MinValue, Tipo = TipoLancamento.Entrada, Descricao = "Recebimento ficticio",
             Valor = 1m, Status = StatusLancamento.Realizado, FormaPagamento = FormaPagamento.Pix, PacienteId = p.Id
         };
         _db.Lancamentos.Add(antigo);
