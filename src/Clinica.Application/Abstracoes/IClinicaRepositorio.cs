@@ -1105,6 +1105,18 @@ public interface IClinicaRepositorio
         int id, CancellationToken ct = default);
 
     Task<bool> TemEvolucaoEnfermagemVigenteNoHorarioAsync(int agendamentoId, CancellationToken ct = default);
+
+    /// <summary>
+    /// R8-A2: o horário CANCELADO do mesmo paciente, no mesmo dia, que tem registro de enfermagem vigente (o mais
+    /// recente; sem rastreio). Nulo quando não há.
+    /// </summary>
+    Task<Agendamento?> CanceladoComEnfermagemNoDiaAsync(int pacienteId, DateOnly dia, int excetoAgendamentoId, CancellationToken ct = default);
+
+    /// <summary>
+    /// R8-A2: TODAS as linhas de enfermagem de um horário (vigentes, canceladas e retificações), RASTREADAS — quem as
+    /// traz para outro horário leva a cadeia inteira, nunca metade dela.
+    /// </summary>
+    Task<IReadOnlyList<EvolucaoEnfermagem>> EvolucoesEnfermagemDoHorarioAsync(int agendamentoId, CancellationToken ct = default);
     Task<bool> EvolucaoEnfermagemFoiRetificadaAsync(int evolucaoId, CancellationToken ct = default);
 
     /// <summary>As evoluções escritas durante uma folha de infusão, em ordem de hora.</summary>
@@ -1765,6 +1777,13 @@ public interface IClinicaRepositorio
 
     /// <summary>Eventos de auditoria, do mais recente ao mais antigo (limitado).</summary>
     Task<IReadOnlyList<EventoAuditoria>> EventosAuditoriaAsync(int limite = 200, CancellationToken ct = default);
+
+    /// <summary>
+    /// O rastro de UM horário da agenda (R29-A1): os eventos gravados com o <c>AgendamentoId</c> dele,
+    /// do mais antigo ao mais recente. Filtro e ordem no SQL; o teto protege a tela de um horário
+    /// que tenha sido mexido centenas de vezes.
+    /// </summary>
+    Task<IReadOnlyList<EventoAuditoria>> RastroDoHorarioAsync(int agendamentoId, int limite = 100, CancellationToken ct = default);
 
     /// <summary>
     /// Trilha filtrada (parcela 21). O filtro vai todo para o SQL: esta e a tabela que mais

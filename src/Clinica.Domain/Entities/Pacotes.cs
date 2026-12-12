@@ -149,6 +149,14 @@ public class PacotePaciente
     public bool PodeConsumir(DateOnly hoje) => Situacao(hoje) == StatusPacote.Ativo;
 
     /// <summary>
+    /// O pacote cobre uma sessão NESTE dia? Pode consumir E já tinha sido comprado (R31-D1 da homologação
+    /// da Recepção, dez/2026): remarcado para antes da compra, a linha da agenda mostrava "pacote 0/2" e a
+    /// janela dizia que a sessão não debitava de pacote nenhum. O débito antes da compra já era recusado
+    /// (A24); aqui a PERGUNTA passa a ter a mesma resposta em todo leitor.
+    /// </summary>
+    public bool CobreODia(DateOnly dia) => DataCompra <= dia && PodeConsumir(dia);
+
+    /// <summary>
     /// Qual pacote deste paciente seria DEBITADO nesta data: o que VENCE PRIMEIRO (sem
     /// validade, o mais antigo; empatando, o menor id).
     ///
@@ -162,7 +170,7 @@ public class PacotePaciente
     /// </summary>
     public static PacotePaciente? ADebitar(IEnumerable<PacotePaciente> pacotes, DateOnly dia)
         => pacotes
-            .Where(p => p.PodeConsumir(dia))
+            .Where(p => p.CobreODia(dia))
             .OrderBy(p => p.ValidoAte ?? DateOnly.MaxValue)
             .ThenBy(p => p.DataCompra)
             .ThenBy(p => p.Id)
