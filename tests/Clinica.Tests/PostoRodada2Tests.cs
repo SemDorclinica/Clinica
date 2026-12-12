@@ -69,9 +69,10 @@ public sealed partial class AtendimentoTabletTests
         await Preparar();await Enfermeira();
         db.Usuarios.Add(new UsuarioSistema {Nome="Médico B",Login="medico.b",Perfil=PerfilAcesso.Profissional,ProfissionalId=outro.ProfissionalId});await db.SaveChangesAsync();
         var pedido=new InfusaoExternaTablet(Guid.NewGuid(),new(horario.PacienteId,outro.ProfissionalId!.Value,null,new DateOnly(2099,1,1),new(8,0),"Execução fictícia","Orientação médica externa fictícia"));
-        var e=await Assert.ThrowsAsync<InvalidOperationException>(()=>Posto.RegistrarInfusaoExternaAsync(sessao,horario.PacienteId,pedido,default));
+        // A regra comum de datas digitadas (#69) responde com a sua exceção, que também é InvalidOperationException.
+        var e=await Assert.ThrowsAnyAsync<InvalidOperationException>(()=>Posto.RegistrarInfusaoExternaAsync(sessao,horario.PacienteId,pedido,default));
         Assert.True(ErroFormularioTablet.EhPublico(e));
-        Assert.Contains("não pode estar no futuro",e.Message);
+        Assert.Contains("data da prescrição",e.Message);Assert.Contains("futuro",e.Message);
     }
 
     [Fact] public async Task Apos_aplicacao_antes_da_chegada_e_recusado()
