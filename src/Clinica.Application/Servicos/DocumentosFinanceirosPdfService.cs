@@ -313,9 +313,6 @@ public sealed class DocumentosFinanceirosPdfService
     /// <summary>A frase que os recibos gravaram até dez/2026 — na 1ª pessoa do singular.</summary>
     public const string CorpoAntigoDoRecibo = "Recebi a importância descrita abaixo, referente aos serviços prestados.";
 
-    /// <summary>A frase do recibo, na MESMA pessoa do "RECEBEMOS DE" e da assinatura da clínica (R33-D1).</summary>
-    public const string CorpoDoRecibo = "Recebemos a importância descrita abaixo, referente aos serviços prestados.";
-
     /// <summary>
     /// O corpo como sai no papel. O recibo antigo gravou "Recebi…" abaixo de "RECEBEMOS DE" e acima
     /// da assinatura da CLÍNICA — duas pessoas no mesmo papel (homologação R2, R33-D1). A 2ª via dele
