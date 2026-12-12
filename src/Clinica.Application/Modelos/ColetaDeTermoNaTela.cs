@@ -687,13 +687,17 @@ public sealed class ColetaDoTermoEmAndamento : IDisposable
     /// <returns>Verdadeiro quando o termo foi cancelado.</returns>
     public async Task<bool> DescartarSemAssinaturaAsync()
     {
-        if (Concluido || DocumentoExistenteId is not null || _documento is null) return false;
-        if (AguardandoCelular || TemTracoRemoto) return false;
+        if (Concluido || DocumentoExistenteId is not null) return false;
 
-        PararVigia();
+        // A porta ANTES de olhar o termo: o Cancelar clicado enquanto o CarregarAsync ainda emite
+        // (ele segura a porta) via `_documento` nulo e fechava SEM cancelar — o termo já gravado
+        // ficava "Válida". Esperando a porta, a emissão termina e o termo dela é o que se cancela.
         await _portaDoContexto.WaitAsync();
         try
         {
+            if (Concluido || _documento is null) return false;
+            if (AguardandoCelular || TemTracoRemoto) return false;
+            PararVigia();
             // Relido: outra porta (o celular, outra máquina) pode ter assinado nesse meio-tempo.
             var atual = await _documentos.ObterAsync(_documento.Id);
             if (atual is null || !atual.AguardaAssinaturaDoPaciente) return false;
