@@ -35,6 +35,15 @@
   .fat-tiss-lotes th.col-envio{width:auto}
   .fat-tiss-lotes td .selo{white-space:normal}
 }
+/* Dez/2026 (homologação D40, reteste) — em 911 a soma das nove colunas passava 71 px da tabela e
+   a coluna Ações rolava para fora. Abaixo de 1000, a folga lateral das células cai para o token
+   menor e o protocolo corta antes (a dica mostra inteiro). */
+@media (max-width:1000px){
+  .fat-tiss-lotes th,.fat-tiss-lotes td{padding-left:var(--space-2);padding-right:var(--space-2)}
+  .fat-tiss-lotes th:first-child,.fat-tiss-lotes td:first-child{padding-left:var(--space-3)}
+  .fat-tiss-lotes th:last-child,.fat-tiss-lotes td:last-child{padding-right:var(--space-3)}
+  .fat-tiss-protocolo{max-width:96px}
+}
 
 /* ---------- Envio pelo web service (nov/2026) ---------- */
 /* As abas da tela ficam soltas entre o cabeçalho e os cartões. */
