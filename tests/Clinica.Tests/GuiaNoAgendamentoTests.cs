@@ -151,8 +151,9 @@ public class GuiaNoAgendamentoTests : IDisposable
         var pacienteId = await CriarPacienteAsync();
         await LigarChaveAsync();
 
+        // Dia da CLÍNICA (Brasília): entre 0h e 3h UTC o DateTime.Today do runner já é amanhã e a falta seria recusada.
         var ag = await _agenda.AgendarAsync(
-            pacienteId, DateTime.Today.AddHours(9), ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profPadrao);
+            pacienteId, HoraDaClinica.Agora().Date.AddHours(9), ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profPadrao);
 
         await _agenda.MarcarFaltaAsync(ag.Id, "ana");
 
