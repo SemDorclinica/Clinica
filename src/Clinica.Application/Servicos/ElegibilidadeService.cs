@@ -501,16 +501,21 @@ public sealed class ElegibilidadeService
         if (ativo is null)
         {
             var ultimo = relevantes.OrderByDescending(p => p.DataCompra).First();
-            var porque = ultimo.Situacao == StatusPacote.Expirado
+            // Rodada 3 (12/12): o vencido COM saldo dizia "sem saldo — venceu … com saldo
+            // sobrando", e a frase se desmentia. O título agora segue o motivo: vencido é
+            // vencido (e diz quanto sobrou), sem saldo é só quando as sessões acabaram.
+            // Pacote "livre" (sem contagem de sessões) não tem o que sobrar para contar.
+            var sobra = ultimo.SessoesContratadas is null ? "" : $" com {ultimo.SaldoRotulo} sobrando";
+            var resumo = ultimo.Situacao == StatusPacote.Expirado
                 ? (Clinica.Domain.Regras.DatasDigitadas.Mostravel(ultimo.ValidoAte)
-                    ? $"venceu em {Clinica.Domain.Regras.DatasDigitadas.NaTela(ultimo.ValidoAte)} com saldo sobrando"
-                    : "venceu (validade sem data) com saldo sobrando")
-                : "as sessões contratadas acabaram";
+                    ? $"vencido — venceu em {Clinica.Domain.Regras.DatasDigitadas.NaTela(ultimo.ValidoAte)}{sobra}"
+                    : $"vencido (validade sem data){sobra}")
+                : "sem saldo — as sessões contratadas acabaram";
 
             alertas.Add(new AlertaElegibilidade(
                 ImpedimentoElegibilidade.PacoteEsgotado,
                 NivelUrgencia.Amarelo,
-                $"Pacote \"{ultimo.Nome}\" sem saldo — {porque}. "
+                $"Pacote \"{ultimo.Nome}\" {resumo}. "
                 + "Esta sessão não debita de pacote nenhum: combine a renovação ou a "
                 + "cobrança na próxima conversa com o paciente."));
             return;
