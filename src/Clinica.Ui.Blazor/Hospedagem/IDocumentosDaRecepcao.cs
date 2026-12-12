@@ -101,6 +101,13 @@ public sealed record ResultadoDoAto(bool Mudou = false, string? Frase = null, bo
 {
     public static readonly ResultadoDoAto Indisponivel = new(Frase:
         "Esta ação é do aplicativo da Recepção — abra o Documentos no aplicativo instalado.", EhErro: true);
+
+    /// <summary>
+    /// A lista precisa ser relida: o ato mudou algo OU foi recusado (homologação 11/12, R25-D1). A
+    /// recusa quase sempre quer dizer que OUTRA aba mudou o documento antes ("Este documento já foi
+    /// cancelado.") — reler mostra a situação nova em vez de deixar a linha dizendo "Válida".
+    /// </summary>
+    public bool PedeReler => Mudou || EhErro;
 }
 
 /// <summary>Onde não há janelas WPF (a prévia, os testes): tudo responde "não disponível", e a tela diz.</summary>

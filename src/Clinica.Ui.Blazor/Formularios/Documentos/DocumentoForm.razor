@@ -47,7 +47,13 @@
                direção, ou quem não tem profissional ligado ao login, troca. A regra mora em EmitenteDoDocumento. *@
             <div class="df-emitente" role="group" aria-label="Emitente">
                 <span class="df-emitente-rotulo">Emitindo como</span>
-                @if (PodeEscolherOutro)
+                @if (_carregando)
+                {
+                    @* R1-D19 (homologação 11/12): por 1–2 s a lista vinha vazia e todos os botões apagados, sem dizer
+                       por quê — o leigo achava que não podia emitir. *@
+                    <span class="df-emitente-carregando secundario" role="status">@EmissaoDeDocumentoNaTela.CarregandoEmitentes</span>
+                }
+                else if (PodeEscolherOutro)
                 {
                     <select class="campo df-emitente-escolha" aria-label="Emitente do documento" disabled="@(!PodeEditar)"
                             value="@(r.Profissional?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @onchange="TrocarProfissionalAsync">
@@ -417,7 +423,7 @@
             <button type="button" class="botao @(AssinarEhPrimaria ? "primario" : "df-secundaria")" disabled="@(!PodeEmitir || !QuemAssinaAgora.LogadoAssina)"
                     title="@(QuemAssinaAgora.LogadoAssina ? "Emite e assina com o seu certificado (A1 ou SafeID)" : QuemAssinaAgora.Frase)"
                     @onclick="() => EmitirAsync(assinar: true)">Emitir e assinar</button>
-            <button type="button" class="botao @(AssinarEhPrimaria ? "df-secundaria" : "primario")" disabled="@(!PodeEmitir)" @onclick="() => EmitirAsync(assinar: false)">@(_emitindo ? "Emitindo…" : "Emitir e imprimir")</button>
+            <button type="button" class="botao @(AssinarEhPrimaria ? "df-secundaria" : "primario")" disabled="@(!PodeEmitir)" @onclick="() => EmitirAsync(assinar: false)">@(_emitindo ? "Emitindo…" : _carregando ? "Carregando…" : "Emitir e imprimir")</button>
         }
     </Rodape>
 </Modal>

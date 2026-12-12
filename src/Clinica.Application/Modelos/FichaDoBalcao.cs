@@ -200,9 +200,16 @@ public static class FichaDoBalcao
             .SelectMany(a => a.Codigos)
             .Count(c => c.Status != StatusCodigo.NaoAplicavel && c.DataBaixa is null);
 
-    /// <summary>Um papel emitido na linha do tempo do balcão: o tipo, o número e quem assinou.</summary>
+    /// <summary>
+    /// Um papel emitido na linha do tempo do balcão: o tipo, o número e quem assinou. O CANCELADO
+    /// continua na linha (registro não se apaga), mas diz que foi cancelado (R6-D9): sem isso a
+    /// declaração anulada parecia valer.
+    /// </summary>
+    public const string DocumentoCanceladoNaLinha = "(documento cancelado)";
+
     public static ItemLinhaDoTempoBalcao DocumentoNaLinha(DocumentoClinico d)
-        => new(d.Data.ToDateTime(TimeOnly.MinValue), false, TipoDocumentoInfo.Rotular(d.Tipo),
+        => new(d.Data.ToDateTime(TimeOnly.MinValue), false,
+            d.Cancelado ? $"{TipoDocumentoInfo.Rotular(d.Tipo)} {DocumentoCanceladoNaLinha}" : TipoDocumentoInfo.Rotular(d.Tipo),
             d.Profissional is null ? d.Numero : $"{d.Numero} · {d.Profissional.Rotulo}", "documento");
 }
 

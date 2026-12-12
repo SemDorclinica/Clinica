@@ -27,7 +27,7 @@
     @if (!Embutida)
     {
         <CabecalhoPagina Sobretitulo="Documentos" Titulo="Documentos"
-                         Subtitulo="Emitir um papel novo — receita, atestado, declaração, termo, recibo, orçamento — ou achar o que já saiu, com a 2ª via." />
+                         Subtitulo="@CentralDeDocumentosNaTela.Subtitulo(CentralDeDocumentosNaTela.Cartoes(Acessos, true, Ponte.CaixaNesteAplicativo))" />
     }
 
     <div class="abas" role="tablist" aria-label="Documentos">
@@ -105,10 +105,14 @@
             else if (!_semPaciente)
             {
                 <BuscaDePacienteNaTela Pergunta="Para quem é o documento?" SugestaoDeHoje="true" AoEscolher="EscolherAsync" />
-                <p class="dc-sem-paciente">
-                    Recibo ou fechamento do período? Esses não são de um paciente.
-                    <button type="button" class="botao mini" @onclick="SeguirSemPaciente">Seguir sem paciente</button>
-                </p>
+                @* R16-D1: só com papel que não é de uma pessoa PARA ESTE ACESSO — senão o botão levava a um passo sem saída. *@
+                @if (CentralDeDocumentosNaTela.OfereceSeguirSemPaciente(_cartoes))
+                {
+                    <p class="dc-sem-paciente">
+                        @CentralDeDocumentosNaTela.FraseDoSemPaciente(_cartoes)
+                        <button type="button" class="botao mini" @onclick="SeguirSemPaciente">Seguir sem paciente</button>
+                    </p>
+                }
             }
         </section>
 
@@ -147,6 +151,15 @@
                         </div>
                     }
                 }
+                @* R29-D3: recibo e orçamento de quem não os emite aqui — a tela diz onde eles saem, com o link. *@
+                @foreach (var porta in CentralDeDocumentosNaTela.OutrasPortas(Acessos, _cartoes))
+                {
+                    var destino = porta;
+                    <p class="dc-sem-paciente dc-outra-porta">
+                        @destino.Frase
+                        <button type="button" class="botao mini" @onclick="() => IrParaAsync(destino)">@destino.Botao</button>
+                    </p>
+                }
             </section>
 
             @* ===== 3 · O QUE VAI SAIR ===== *@
@@ -165,7 +178,10 @@
                         {
                             <Aviso Tom="@(e.PodeGerar ? "info" : "atencao")" Texto="@pr.OQueFalta" />
                         }
-                        <p class="dc-garantias secundario">@pr.Garantias</p>
+                        @if (!string.IsNullOrEmpty(pr.Garantias))
+                        {
+                            <p class="dc-garantias secundario">@pr.Garantias</p>
+                        }
                         <div class="dc-acoes">
                             <button type="button" class="botao primario" disabled="@(!e.PodeGerar || _ocupado)" @onclick="EmitirAsync"
                                     title="@(e.PodeGerar ? pr.OQueAcontece : e.Pendencia)">@e.AcaoRotulo</button>
@@ -217,9 +233,17 @@
                 @if (_conferido is not null)
                 {
                     <span class="dc-conferido @(_conferidoCancelado ? "tom-perigo" : "tom-sucesso")">@_conferido</span>
-                    @if (_conferidoDoc is not null)
+                    @if (_conferidoDoc is { } cd)
                     {
-                        <button type="button" class="botao mini" @onclick="SegundaViaConferidaAsync"><Icone Nome="imprimir" />2ª via</button>
+                        @* R2-D4: quem não abre esse papel não ganha o botão — ganha a frase de para quem pedir. *@
+                        @if (CentralDeDocumentosNaTela.PodeTirarSegundaVia(cd.Tipo, Acessos))
+                        {
+                            <button type="button" class="botao mini" @onclick="SegundaViaConferidaAsync"><Icone Nome="imprimir" />@(cd.Cancelado ? CentralDeDocumentosNaTela.RotuloDaViaCancelada : "2ª via")</button>
+                        }
+                        else
+                        {
+                            <span class="secundario dc-conferido-sem-via">@CentralDeDocumentosNaTela.SemSegundaViaParaEsteAcesso(cd.Rotulo)</span>
+                        }
                     }
                 }
             </div>
@@ -262,18 +286,20 @@
                                         <span class="principal">@f.FolhaRotulo @f.Numero</span>
                                         @if (!string.IsNullOrWhiteSpace(l.Detalhe)) { <span class="secundario dc-detalhe" title="@l.Detalhe">@l.Detalhe</span> }
                                     </td>
-                                    <td>@l.Para</td>
-                                    <td>
+                                    <td class="dc-para">@l.Para</td>
+                                    <td class="dc-situacao-celula">
                                         @if (f.Cancelado) { <Selo Tom="perigo">Cancelada</Selo> }
                                         else if (f.Assinado) { <Selo Tom="sucesso">Assinada</Selo> }
+                                        else if (f.AguardaAssinaturaDoPaciente) { <Selo Tom="atencao">Aguardando assinatura</Selo> }
                                         @if (f.Cancelado) { <span class="secundario dc-situacao" title="@l.Situacao">@f.MotivoCancelamento</span> }
                                         else if (!string.IsNullOrWhiteSpace(l.Link)) { <span class="secundario">@l.Link</span> }
-                                        else if (!f.Assinado) { <span class="secundario">Válida</span> }
+                                        else if (!f.Assinado && !f.AguardaAssinaturaDoPaciente) { <span class="secundario">Válida</span> }
                                     </td>
                                     <td class="direita">
                                         <span class="botoes-linha">
-                                            <button type="button" class="botao mini primario" disabled="@_ocupado" @onclick="() => AgirAsync(AtoDoDocumento.SegundaVia, l)"
-                                                    title="A via sai idêntica à que o paciente levou"><Icone Nome="imprimir" />2ª via</button>
+                                            @* R6-D9: a via do CANCELADO sai com tarja e a tela diz — o rótulo já avisa antes do clique. *@
+                                            <button type="button" class="botao mini @(f.Cancelado ? null : "primario")" disabled="@_ocupado" @onclick="() => AgirAsync(AtoDoDocumento.SegundaVia, l)"
+                                                    title="@(f.Cancelado ? "Sai marcada DOCUMENTO CANCELADO — não vale como documento" : "A via sai idêntica à que o paciente levou")"><Icone Nome="imprimir" />@(f.Cancelado ? CentralDeDocumentosNaTela.RotuloDaViaCancelada : "2ª via")</button>
                                             @* O "Assinar" à vista na linha (nov/2026): quem assina não precisa achar o ⋯. *@
                                             @if (AtosDe(l).Contains(AtoDoDocumento.Assinar))
                                             {
@@ -376,7 +402,7 @@
             var r = await assinatura.AssinarDocumentoAsync(new DocumentoEmitido(d.Id, d.PacienteId, d.Numero, d.Tipo,
                 TipoDocumentoInfo.Rotular(d.Tipo), Cancelado: false, Assinado: false, LinkNoAr: false, JaTeveLink: false));
             if (!r.Silencioso) Dizer(r.Frase ?? string.Empty, r.EhErro);
-            if (r.Mudou) await CarregarAsync();
+            if (r.PedeReler) await CarregarAsync();
         }
         finally { _ocupado = false; }
     }
@@ -549,6 +575,12 @@
 
     private void SeguirSemPaciente() { _semPaciente = true; MontarCartoes(); }
 
+    private async Task IrParaAsync(CentralDeDocumentosNaTela.OutraPorta porta)
+    {
+        if (!await Host.NavegarAsync(porta.Chave))
+            Dizer($"{porta.Botao.Replace("Ir para ", string.Empty)} não está aberto neste aplicativo.", true);
+    }
+
     private void EscolherPaciente() => _semPaciente = false;
 
     // ==================== Passo 2 e 3 ====================
@@ -560,7 +592,7 @@
     {
         _enviandoDoc = null;
         if (!r.Silencioso) Dizer(r.Frase, r.EhErro);
-        if (r.Mudou) await CarregarAsync();
+        if (r.PedeReler) await CarregarAsync();
     }
 
     private void Dizer(string? frase, bool erro)
@@ -728,6 +760,8 @@
     {
         _orcamentoPara = null;
         await CarregarAsync();
+        // R1-D23: o aviso passageiro some antes de o leigo olhar — a frase fica na tela.
+        Dizer(CentralDeDocumentosNaTela.OrcamentoEmitido(numero), false);
         Notificacoes.Sucesso($"Orçamento {numero} emitido.");
     }
 
@@ -902,8 +936,9 @@
                 var r = ato == AtoDoDocumento.Assinar && Servicos.GetService<IAssinaturaNaTela>() is { } assinatura
                     ? await assinatura.AssinarDocumentoAsync(doc)
                     : await Ponte.ExecutarAsync(ato, doc);
+                r = ComAvisoDeCancelado(ato, doc, r);
                 if (!r.Silencioso) Dizer(r.Frase, r.EhErro);
-                if (r.Mudou) await CarregarAsync();
+                if (r.PedeReler) await CarregarAsync();
                 return;
             }
 
@@ -939,7 +974,8 @@
             }
             var erro = await Host.SalvarEAbrirAsync(pdf, $"{l.Folha.FolhaRotulo}-{l.Folha.Numero.Replace('/', '-')}.pdf",
                 "PDF (*.pdf)|*.pdf", ".pdf");
-            Dizer(erro, erro is not null);
+            // R6-D9: a via do cancelado sai com tarja — e a tela diz.
+            Dizer(erro ?? (l.Folha.Cancelado ? CentralDeDocumentosNaTela.FraseDaViaCancelada(l.Folha.Numero) : null), erro is not null);
         }
         catch (Exception ex)
         {
@@ -1022,9 +1058,20 @@
     private async Task SegundaViaConferidaAsync()
     {
         if (_conferidoDoc is not { } doc) return;
-        var r = await Ponte.ExecutarAsync(AtoDoDocumento.SegundaVia, doc);
+        if (!CentralDeDocumentosNaTela.PodeTirarSegundaVia(doc.Tipo, Acessos))
+        {
+            Dizer(CentralDeDocumentosNaTela.SemSegundaViaParaEsteAcesso(doc.Rotulo), true);
+            return;
+        }
+        var r = ComAvisoDeCancelado(AtoDoDocumento.SegundaVia, doc, await Ponte.ExecutarAsync(AtoDoDocumento.SegundaVia, doc));
         if (!r.Silencioso) Dizer(r.Frase, r.EhErro);
     }
+
+    /// <summary>R6-D9: a 2ª via do cancelado deu certo — a tela diz que ela saiu marcada, em vez de calar.</summary>
+    private static ResultadoDoAto ComAvisoDeCancelado(AtoDoDocumento ato, DocumentoEmitido doc, ResultadoDoAto r)
+        => ato == AtoDoDocumento.SegundaVia && doc.Cancelado && !r.EhErro && !r.Silencioso && string.IsNullOrEmpty(r.Frase)
+            ? r with { Frase = CentralDeDocumentosNaTela.FraseDaViaCancelada(doc.Numero) }
+            : r;
 
     // ==================== Desenho ====================
 

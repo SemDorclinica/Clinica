@@ -15,6 +15,16 @@
 /* A ação principal da linha não quebra em duas linhas em 1024. */
 .pacotes-tabela .botoes-linha{flex-wrap:nowrap}
 .pacotes-tabela .botoes-linha .botao{white-space:nowrap}
+/* R5-D1 (1024): a tabela cabe na janela — nome e pagamento cedem largura, as ações podem
+   descer uma linha, e a coluna das ações fica PRESA à direita: mesmo que a rolagem lateral
+   apareça, o botão de cancelar a venda nunca some atrás dela. Fora do celular (lá é cartão). */
+@media (min-width:641px) and (max-width:1279px){
+  .pacotes-tabela td:first-child{max-width:200px}
+  .pacotes-tabela td.pacotes-pagamento{min-width:120px}
+  .pacotes-tabela .botoes-linha{flex-wrap:wrap}
+  .pacotes-tabela th:last-child,.pacotes-tabela td:last-child{position:sticky;right:0;background:var(--superficie)}
+  .pacotes-tabela th:last-child{background:var(--cinza-50)}
+}
 
 /* Venda: parcelas e o 1º vencimento lado a lado; a prévia é a frase do que vai ser gravado. */
 .venda-parcelas{display:grid;grid-template-columns:64px minmax(0,1fr);gap:var(--space-2)}

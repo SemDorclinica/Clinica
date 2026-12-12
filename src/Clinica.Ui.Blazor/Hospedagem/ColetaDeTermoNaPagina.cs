@@ -79,7 +79,7 @@ public sealed class ColetaDeTermoNaPagina(JanelasNaTela janelas, IServiceScopeFa
         {
             using var escopo = escopos.CreateScope();
             sessoes = await escopo.ServiceProvider.GetRequiredService<TermoProcedimentoService>()
-                .SessoesParaTermoAsync(pacienteId, DateOnly.FromDateTime(DateTime.Today));
+                .SessoesParaTermoAsync(pacienteId, DateOnly.FromDateTime(DateTime.Today), modeloId: modeloId);
         }
         catch (Exception ex)
         {

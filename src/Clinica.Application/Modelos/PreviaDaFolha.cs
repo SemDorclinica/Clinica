@@ -58,7 +58,8 @@ public sealed record PreviaDaFolha(
     string OQueAcontece,
     string OQueFalta,
     bool PodeEmitir,
-    string AcaoRotulo)
+    string AcaoRotulo,
+    bool SemNumero = false)
 {
     /// <summary>Tem pendência escrita — o que a tela pinta como buraco.</summary>
     public bool TemPendencia => OQueFalta.Length > 0;
@@ -80,7 +81,11 @@ public sealed record PreviaDaFolha(
     /// erro, sem aviso, e verde em todas as redes (a lição do combo de formas de pagamento
     /// da conciliação).
     /// </summary>
-    public string Garantias => GarantiasDaFolha;
+    /// <remarks>
+    /// Vazia para a folha SEM NÚMERO (o fechamento do período — homologação 11/12, R16-D2): ela não fica
+    /// guardada e não tem segunda via, e a frase comum logo abaixo dizia o contrário.
+    /// </remarks>
+    public string Garantias => SemNumero ? string.Empty : GarantiasDaFolha;
 
     /// <summary>
     /// Monta o passo 3 a partir do que o cartão já sabe. Os três últimos parâmetros vêm da
@@ -120,7 +125,8 @@ public sealed record PreviaDaFolha(
             OQueOCliqueFaz(folha),
             pendencia ?? string.Empty,
             podeEmitir,
-            acaoRotulo);
+            acaoRotulo,
+            SemNumero: folha.Exigencia == ExigenciaFolha.Periodo);
     }
 
     /// <summary>

@@ -330,14 +330,29 @@ public sealed class TermoProcedimentoService
     /// </summary>
     /// <param name="dias">Quantos dias para a frente olhar. 60 cobre o horizonte em que a
     /// clínica marca procedimento; alargar isso não melhora a escolha, só alonga a lista.</param>
+    /// <param name="modeloId">O modelo do termo que vai ser colhido (R16-D3, homologação R2:
+    /// o "TCLE BSV" oferecia sessões de ACUPUNTURA). Quando a clínica amarrou esse modelo a
+    /// modalidades (as exigências ATIVAS dele), só as sessões dessas modalidades entram.
+    /// Modelo sem amarração nenhuma (termo avulso, genérico) continua vendo todas: não há
+    /// de onde tirar o tipo, e esconder sessões ali seria inventar a regra.</param>
     public async Task<IReadOnlyList<SessaoParaTermo>> SessoesParaTermoAsync(
-        int pacienteId, DateOnly de, int dias = 60, CancellationToken ct = default)
+        int pacienteId, DateOnly de, int dias = 60, CancellationToken ct = default, int? modeloId = null)
     {
         var agendamentos = await _repo.AgendamentosDoPacienteNoPeriodoAsync(
             pacienteId, de, de.AddDays(dias), ct);
 
+        var doModelo = modeloId is null
+            ? []
+            : (await _repo.ExigenciasTermoAsync(ct))
+                .Where(e => e.Ativa && e.ModeloDocumentoId == modeloId.Value)
+                .ToList();
+
         return agendamentos
             .Where(a => a.OcupaAgenda)
+            .Where(a => doModelo.Count == 0 || doModelo.Any(e =>
+                e.Modalidade == a.ModalidadePrevista
+                && (string.IsNullOrEmpty(Limpar(e.ModalidadeCodigo))
+                    || string.Equals(Limpar(e.ModalidadeCodigo), Limpar(a.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase))))
             .Select(a => new SessaoParaTermo(
                 a.Id,
                 a.DataHora,

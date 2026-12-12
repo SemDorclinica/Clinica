@@ -86,6 +86,23 @@ public sealed class RelatorioService
         return new RelatorioFaturamento(inicio, fim, resumo, porConvenio, envelhecimento, consultasEspecialidades, naoConformidades);
     }
 
+    /// <summary>
+    /// Tempo médio atendimento → baixa (dias corridos), só das guias com baixa e atendimento
+    /// carregado. R8-A12 (homologação 12/2026): o Resumo mostrou "-2839,7 dias" — uma baixa com a
+    /// data digitada ANTES do atendimento (ano errado) puxava a média para o negativo. Intervalo
+    /// negativo não é tempo, é data errada: fica fora da média (a guia continua contada como
+    /// baixada); a data em si se corrige na guia.
+    /// </summary>
+    public static double? TempoMedioAteBaixa(IEnumerable<CodigoFaturamento> codigos)
+    {
+        // A regra de "data impossível" mora num lugar só (BaixaComDataImpossivel, que também conta as que saíram).
+        var tempos = codigos
+            .Where(c => c.DataBaixa is not null && c.Atendimento is not null && !BaixaComDataImpossivel(c))
+            .Select(c => (double)(c.DataBaixa!.Value.DayNumber - c.Atendimento!.Data.DayNumber))
+            .ToList();
+        return tempos.Count == 0 ? null : Math.Round(tempos.Average(), 1);
+    }
+
     private static ResumoFaturamento Resumir(IEnumerable<CodigoFaturamento> codigos)
     {
         var lista = codigos as IReadOnlyCollection<CodigoFaturamento> ?? codigos.ToList();
@@ -106,10 +123,7 @@ public sealed class RelatorioService
         // Ela sai da média e a tela diz quantas saíram.
         var comBaixa = lista.Where(c => c.DataBaixa is not null && c.Atendimento is not null).ToList();
         var validas = comBaixa.Where(c => !BaixaComDataImpossivel(c)).ToList();
-        var tempos = validas
-            .Select(c => (double)(c.DataBaixa!.Value.DayNumber - c.Atendimento!.Data.DayNumber))
-            .ToList();
-        double? tempoMedio = tempos.Count == 0 ? null : Math.Round(tempos.Average(), 1);
+        var tempoMedio = TempoMedioAteBaixa(validas);
 
         return new ResumoFaturamento(total, baixados, pendentes, taxa, glosadas, taxaGlosa, tempoMedio, naoConformidades,
             BaixasForaDaMedia: comBaixa.Count - validas.Count);
