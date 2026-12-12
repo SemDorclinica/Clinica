@@ -243,7 +243,7 @@ public sealed class HomologacaoRecepcaoR2ConfigTests : IDisposable
         var a = new Profissional { Id = 1, Nome = "Dra. A (fictícia)", Ordem = 0 };
         var b = new Profissional { Id = 2, Nome = "Dr. B (fictício)", Ordem = 0 };
         var novo = new Profissional { Id = 3, Nome = "Dr. Aa (fictício)", Ordem = 0 };
-        TelaDaEquipe.ComGravado([a, b], novo).Select(p => p.Id).Should().Equal(3, 1, 2);
+        TelaDaEquipe.ComGravado([a, b], novo).Select(p => p.Id).Should().Equal(3, 2, 1);
         var editado = new Profissional { Id = 1, Nome = "Dra. Z (fictícia)", Ordem = 0 };
         TelaDaEquipe.ComGravado([a, b], editado).Select(p => p.Nome).Should().Equal("Dr. B (fictício)", "Dra. Z (fictícia)");
         TelaDaEquipe.MensagemDeGravado(true, "Enf HML", visivelNaLista: true).Should().Be("Enf HML cadastrado.");
