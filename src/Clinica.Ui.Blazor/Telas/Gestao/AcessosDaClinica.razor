@@ -45,6 +45,10 @@
                 <p>Todos os aplicativos da suíte — Recepção, Financeiro, Faturamento, Consultório e Gerente Geral — exigem usuário.
                    Quem já entrou não se exclui: desative em Editar, para a auditoria continuar dizendo quem fez o quê.</p>
             </div>
+            @if (AcessosNaTela.RotuloMostrarInativos(_linhas) is { } rotuloInativos)
+            {
+                <label class="alternar"><input type="checkbox" @bind="_mostrarInativos" /> @rotuloInativos</label>
+            }
         </div>
         @if (_naoVerificado)
         {
@@ -75,7 +79,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var l in _linhas)
+                        @foreach (var l in AcessosNaTela.Visiveis(_linhas, _mostrarInativos))
                         {
                             var linha = l;
                             <tr class="@(l.Ativo ? null : "apagada")" @key="l.Id">
@@ -87,7 +91,7 @@
                                         @if (EhVoce(l)) { <Selo Tom="info" Dica="O seu próprio usuário">você</Selo> }
                                     </span>
                                 </td>
-                                <td class="ac-login">@l.Login</td>
+                                <td><span class="ac-login" title="@l.Login">@l.Login</span></td>
                                 <td>
                                     <span class="ac-perfil">@l.Perfil</span>
                                     <span class="ac-ajustes @(l.TemAjuste ? "mexido" : null)">@l.Ajustes</span>
@@ -125,13 +129,15 @@
 }
 @if (_senhaPara is { } alvo)
 {
-    <SenhaProvisoriaForm UsuarioId="alvo.Id" Nome="@alvo.Nome" AoFechar="() => _senhaPara = null" AoConcluir="SenhaDefinidaAsync" />
+    <SenhaProvisoriaForm UsuarioId="alvo.Id" Nome="@alvo.Nome" VeProntuario="alvo.VeProntuario" AoFechar="() => _senhaPara = null" AoConcluir="SenhaDefinidaAsync" />
 }
 
 @code {
     private const string SemPermissao = "Seu acesso não permite gerenciar usuários.";
 
     private IReadOnlyList<LinhaDeAcesso> _linhas = [];
+    /// <summary>G2-D1: a lista abre só com os ativos; a caixinha traz os desativados de volta.</summary>
+    private bool _mostrarInativos;
     private ResumoDeAcessos? _resumo;
     private bool Carregando, _naoVerificado;
     private string? _erro;

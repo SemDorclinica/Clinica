@@ -77,7 +77,7 @@
 .rd-paciente-texto{display:flex;flex-direction:column;min-width:0;gap:1px}
 .rd-paciente-texto .principal{display:inline;font-size:var(--text-body-size)}
 .rd-paciente-texto .selo{align-self:flex-start;margin:2px 0 0}
-.rd-obs{font-style:italic}
+.rd-obs{font-style:italic;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .rd-selos{display:flex;flex-wrap:wrap;gap:var(--space-1);margin-top:var(--space-1)}
 /* Uma linha por selo, com reticências; o texto inteiro fica no title (QA do Design, dez/2026). */
 .rd-selos .selo{margin:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -139,6 +139,9 @@
 .rd-token .rd-sem-token{width:10.5em;min-width:0;flex:none}
 .rd-token-erro{flex-basis:100%;color:var(--erro-texto);font-size:var(--text-small-size)}
 .rd-aviso-token{margin-bottom:var(--space-2)}
+/* A data recusada (NOVO-3) e a agenda fechada (R18-D1): linha inteira, embaixo do dia. */
+.rd-aviso-data,.rd-fechada{flex-basis:100%;order:4}
+.rd-aviso-data .aviso,.rd-fechada .aviso{margin:0}
 /* A reserva sem ficha (nov/2026): a linha do dia com a marca da reserva — sem cor de grupo de paciente; a borda da
    esquerda tracejada e o ícone do WhatsApp no lugar da foto. */
 .rd-tabela tbody tr.rd-reserva td{background:var(--superficie)}

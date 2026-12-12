@@ -27,6 +27,8 @@ public sealed class ListaEsperaService
 
     public const string RecusaJaChamado = "Este paciente já foi chamado da lista de espera.";
 
+    public const string RecusaJaSaiu = "Este pedido já saiu da lista de espera.";
+
     /// <summary>Pedidos que ainda procuram horário — prioritários primeiro, depois por ordem de chegada.</summary>
     public Task<IReadOnlyList<ListaEspera>> AguardandoAsync(CancellationToken ct = default)
         => _repo.ListaEsperaAsync(somenteAguardando: true, ct);
@@ -118,7 +120,7 @@ public sealed class ListaEsperaService
             throw new InvalidOperationException(
                 pedido.Status == StatusListaEspera.Agendado
                     ? RecusaJaChamado
-                    : "Este pedido já saiu da lista de espera.");
+                    : RecusaJaSaiu);
 
         // Duas abas no MESMO instante (R23-A1): as duas leram "Aguardando" acima. Quem fica com o
         // pedido é decidido no banco, num UPDATE condicional — a segunda não marca o segundo horário.
@@ -173,7 +175,7 @@ public sealed class ListaEsperaService
             ?? throw new InvalidOperationException("Pedido da lista de espera não encontrado.");
 
         if (pedido.Status != StatusListaEspera.Aguardando)
-            throw new InvalidOperationException("Este pedido já saiu da lista de espera.");
+            throw new InvalidOperationException(RecusaJaSaiu);
 
         pedido.Status = StatusListaEspera.Removido;
         pedido.ResolvidoEm = DateTime.Now;

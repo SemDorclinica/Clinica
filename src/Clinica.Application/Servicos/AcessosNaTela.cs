@@ -20,7 +20,9 @@ public sealed record LinhaDeAcesso(
     bool Ativo,
     bool DeveTrocarSenha,
     /// <summary>Excluir só vale enquanto a pessoa nunca entrou (a regra do <c>AcessoService.ExcluirAsync</c>).</summary>
-    bool PodeExcluir);
+    bool PodeExcluir,
+    /// <summary>Lê ou escreve prontuário: a senha nova pede o mínimo maior (R5-D1).</summary>
+    bool VeProntuario = false);
 
 /// <summary>Os números do topo da tela: quem entra, quem não entra, quem foge do padrão e quem pode conceder.</summary>
 public sealed record ResumoDeAcessos(int Ativos, int Inativos, int ComAjuste, int Gestores);
@@ -62,8 +64,8 @@ public static class AcessosNaTela
             : null;
 
     /// <summary>Nunca a senha: só a regra de tamanho, para a dica do campo.</summary>
-    public static string AjudaDaSenha(bool novo) => novo
-        ? $"Mínimo de {HashSenha.TamanhoMinimoSenha} caracteres."
+    public static string AjudaDaSenha(bool novo, bool veProntuario = false) => novo
+        ? $"Mínimo de {HashSenha.Minimo(veProntuario)} caracteres."
         : "Deixe em branco para manter a senha atual.";
 
     public const string AjudaDoLogin = "O login não muda depois de criado — é ele que aparece na auditoria.";
@@ -87,6 +89,21 @@ public static class AcessosNaTela
     public static IReadOnlyList<LinhaDeAcesso> Linhas(IEnumerable<UsuarioSistema> usuarios)
         => usuarios.Select(Linha).ToList();
 
+    /// <summary>
+    /// Dez/2026 (G2-D1): quem já entrou não se exclui, só se desativa — e cada teste de acesso
+    /// deixava uma linha inativa para sempre no meio da lista. Por padrão a lista mostra só os
+    /// ativos; os inativos continuam a um clique (e na auditoria, intactos).
+    /// </summary>
+    public static IReadOnlyList<LinhaDeAcesso> Visiveis(IReadOnlyList<LinhaDeAcesso> linhas, bool mostrarInativos)
+        => mostrarInativos ? linhas : linhas.Where(l => l.Ativo).ToList();
+
+    /// <summary>O rótulo da caixinha, com quantos estão escondidos — ou null quando não há inativo nenhum.</summary>
+    public static string? RotuloMostrarInativos(IReadOnlyList<LinhaDeAcesso> linhas)
+    {
+        var inativos = linhas.Count(l => !l.Ativo);
+        return inativos == 0 ? null : $"Mostrar inativos ({inativos})";
+    }
+
     public static LinhaDeAcesso Linha(UsuarioSistema u)
     {
         var padrao = PerfisAcesso.Padrao(u.Perfil);
@@ -102,7 +119,8 @@ public static class AcessosNaTela
                 ? quando.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
                 : "nunca entrou",
             u.Ativo, u.DeveTrocarSenha,
-            PodeExcluir: u.UltimoAcessoEm is null);
+            PodeExcluir: u.UltimoAcessoEm is null,
+            VeProntuario: AcessoService.VeProntuario(u.Efetivas));
     }
 
     /// <summary>A frase curta da lista: o que foge do padrão do perfil, para que lado.</summary>
@@ -246,9 +264,9 @@ public static class AcessosNaTela
     /// troca) e a repetição — sem ver o texto, a repetição é o que pega o erro de digitação.
     /// Devolve só a explicação, nunca a senha.
     /// </summary>
-    public static string? CriticarSenha(string? senha, string? repeticao, string? login = null)
+    public static string? CriticarSenha(string? senha, string? repeticao, string? login = null, bool veProntuario = false)
     {
-        if (HashSenha.Criticar(senha, login is null ? null : UsuarioSistema.NormalizarLogin(login)) is { } critica) return critica;
+        if (HashSenha.Criticar(senha, login is null ? null : UsuarioSistema.NormalizarLogin(login), veProntuario) is { } critica) return critica;
         return string.Equals(senha, repeticao, StringComparison.Ordinal)
             ? null
             : "As duas senhas não são iguais. Digite de novo.";
@@ -259,12 +277,13 @@ public static class AcessosNaTela
     /// senha em branco significa "não mexer" — obrigar a redigitar faria a direção trocar a
     /// senha de alguém sem querer, em toda edição.
     /// </summary>
-    public static string? CriticarCadastro(bool novo, string? nome, string? login, string? senha, string? repeticao)
+    public static string? CriticarCadastro(bool novo, string? nome, string? login, string? senha, string? repeticao,
+        bool veProntuario = false)
     {
         if (string.IsNullOrWhiteSpace(nome)) return "Informe o nome do usuário.";
         if (novo && string.IsNullOrWhiteSpace(login)) return "Informe o login.";
         if (!novo && string.IsNullOrEmpty(senha) && string.IsNullOrEmpty(repeticao)) return null;
-        return CriticarSenha(senha, repeticao, login);
+        return CriticarSenha(senha, repeticao, login, veProntuario);
     }
 
     /// <summary>

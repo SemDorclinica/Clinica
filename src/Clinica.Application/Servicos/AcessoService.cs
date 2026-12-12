@@ -106,7 +106,7 @@ public sealed class AcessoService
         if (normalizado.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-' or '_' or '@')))
             throw new ArgumentException(LoginComCaractereProibido, nameof(login));
 
-        if (HashSenha.Criticar(senha, normalizado) is { } critica)
+        if (HashSenha.Criticar(senha, normalizado, VeProntuario(PerfisAcesso.Padrao(perfil))) is { } critica)
             throw new ArgumentException(critica, nameof(senha));
 
         if (await _repo.ObterUsuarioPorLoginAsync(normalizado, ct) is not null)
@@ -137,7 +137,7 @@ public sealed class AcessoService
     }
 
     /// <summary>Altera dados e permissões. A senha tem caminho próprio (<see cref="DefinirSenhaAsync"/>).</summary>
-    public async Task<UsuarioSistema> AtualizarAsync(
+    public Task<UsuarioSistema> AtualizarAsync(
         int usuarioId,
         string nome,
         PerfilAcesso perfil,
@@ -148,6 +148,25 @@ public sealed class AcessoService
         string? operador = null,
         CancellationToken ct = default,
         string? carimboAoAbrir = null)
+        // Dez/2026 (G5-D3): a trava do "último gestor" lia e gravava sem transação; dois gerentes
+        // tirando a gestão um do outro ao mesmo tempo passavam os dois pela conferência e a
+        // clínica ficava sem ninguém que crie usuário. Agora conferência e gravação correm na
+        // MESMA transação, sob a trava única da gestão (pg_advisory_xact_lock): o segundo espera
+        // o primeiro terminar e então vê que é ele o último.
+        => _repo.ExecutarGestaoAtomicaAsync(() => AtualizarNaTravaAsync(
+            usuarioId, nome, perfil, profissionalId, extras, negadas, ativo, operador, ct, carimboAoAbrir), ct);
+
+    private async Task<UsuarioSistema> AtualizarNaTravaAsync(
+        int usuarioId,
+        string nome,
+        PerfilAcesso perfil,
+        int? profissionalId,
+        Permissao extras,
+        Permissao negadas,
+        bool ativo,
+        string? operador,
+        CancellationToken ct,
+        string? carimboAoAbrir)
     {
         if (string.IsNullOrWhiteSpace(nome))
             throw new ArgumentException("Informe o nome do usuário.", nameof(nome));
@@ -229,6 +248,10 @@ public sealed class AcessoService
             .Select(b => PerfisAcesso.Rotular(b))
             .ToList();
 
+    /// <summary>Quem lê ou escreve prontuário (R5-D1): a senha nova pede o mínimo maior.</summary>
+    public static bool VeProntuario(Permissao efetivas)
+        => (efetivas & (Permissao.VerProntuario | Permissao.EditarProntuario)) != Permissao.Nenhuma;
+
     /// <summary>Define (ou redefine) a senha. Zera o travamento e as tentativas.</summary>
     public async Task DefinirSenhaAsync(
         int usuarioId, string senha, bool deveTrocar = false,
@@ -236,7 +259,7 @@ public sealed class AcessoService
     {
         var usuario = await _repo.ObterUsuarioAsync(usuarioId, ct)
             ?? throw new InvalidOperationException("Usuário não encontrado.");
-        if (HashSenha.Criticar(senha, usuario.Login) is { } critica)
+        if (HashSenha.Criticar(senha, usuario.Login, VeProntuario(usuario.Efetivas)) is { } critica)
             throw new ArgumentException(critica, nameof(senha));
 
         var (hash, sal) = HashSenha.Gerar(senha);
@@ -329,7 +352,7 @@ public sealed class AcessoService
         if (!HashSenha.Confere(senhaAtual, usuario.SenhaHash, usuario.SenhaSalt))
             throw new InvalidOperationException("A senha atual está incorreta.");
 
-        if (HashSenha.Criticar(senhaNova, usuario.Login) is { } critica)
+        if (HashSenha.Criticar(senhaNova, usuario.Login, VeProntuario(usuario.Efetivas)) is { } critica)
             throw new ArgumentException(critica, nameof(senhaNova));
 
         var (hash, sal) = HashSenha.Gerar(senhaNova);
@@ -348,7 +371,11 @@ public sealed class AcessoService
     /// DESATIVAR, para a auditoria continuar sabendo quem era o "operador" gravado nas
     /// ações antigas. Mesma regra do cadastro de profissionais.
     /// </summary>
-    public async Task ExcluirAsync(int usuarioId, string? operador = null, CancellationToken ct = default)
+    public Task ExcluirAsync(int usuarioId, string? operador = null, CancellationToken ct = default)
+        // G5-D3: mesma trava do AtualizarAsync — excluir um gestor enquanto outro perde a gestão.
+        => _repo.ExecutarGestaoAtomicaAsync(async () => { await ExcluirNaTravaAsync(usuarioId, operador, ct); return true; }, ct);
+
+    private async Task ExcluirNaTravaAsync(int usuarioId, string? operador, CancellationToken ct)
     {
         var usuario = await _repo.ObterUsuarioAsync(usuarioId, ct)
             ?? throw new InvalidOperationException("Usuário não encontrado.");

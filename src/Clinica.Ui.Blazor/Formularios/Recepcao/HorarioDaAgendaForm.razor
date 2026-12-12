@@ -60,10 +60,33 @@
                     </div>
                 }
                 <dl class="pares gh-dados">
-                    <dt>Telefone</dt><dd>@(c.TemTelefone ? c.Telefone : "—")</dd>
+                    <dt>Telefone</dt><dd>@c.TelefoneNaTela</dd>
                     @if (c.TemObservacoes) { <dt>Observações</dt><dd>@c.Observacoes</dd> }
                     <dt>Lançamento</dt><dd>@c.Lancamento</dd>
                 </dl>
+                @if (_rastro.Count > 0)
+                {
+                    <details class="gh-rastro" data-rastro-do-horario open="@(_rastro.Count > 1)">
+                        <summary class="gh-rotulo">@RastroDoHorario.Titulo (@_rastro.Count)</summary>
+                        <ol class="gh-rastro-lista">
+                            @foreach (var passo in _rastro) { <li>@passo.Texto</li> }
+                        </ol>
+                        @if (_rastro.Count == 1) { <p class="secundario">@RastroDoHorario.SemMudancas</p> }
+                    </details>
+                }
+
+                @* R8-A2: o horário cancelado do mesmo dia tem registro de enfermagem — a recepção traz (é pergunta, não automático). *@
+                @if (_daCancelada is { } dc)
+                {
+                    <div data-registros-da-cancelada>
+                        <Aviso Tom="atencao" Texto="@dc.Aviso" />
+                        @if (dc.PodeTrazer)
+                        {
+                            <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="TrazerRegistrosAsync"
+                                    title="@(PodeEditar ? dc.Pergunta : "Seu acesso não permite mexer na agenda.")">@RegistrosDaSessaoCancelada.RotuloTrazer</button>
+                        }
+                    </div>
+                }
 
                 @* O CASAL (dez/2026, fatia 1b): o par anda junto; acrescentar, juntar e desfazer moram aqui. *@
                 @if (c.EhCasal)
@@ -72,6 +95,8 @@
                 }
 
                 <h3 class="gh-rotulo">O que fazer com este horário</h3>
+                @* R15-D1: "Quem chamar?" sem ninguém que sirva é RESPOSTA — fica escrita aqui, e a janela não some. *@
+                <Aviso Tom="info" Texto="@_semCandidatos" />
                 @if (c.EmAberto)
                 {
                     @if (c.PodeChegar(Hoje))
@@ -348,6 +373,9 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         await FecharMudandoAsync();
     }, "desfazer o casal");
     private CartaoDaGrade? _cartao;
+    private IReadOnlyList<PassoDoRastro> _rastro = [];
+    private RegistrosDaSessaoCancelada? _daCancelada;
+    private string? _semCandidatos;
     private string? _falha;
     private bool _ocupado;
     private bool _mudou;
@@ -378,13 +406,33 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         await AoFechar.InvokeAsync();
     }, "registro da chegada");
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    /// <summary>
+    /// "Cancelar só um"/"Só um veio" (R1-D16): a janela fica aberta e relê — o horário deixou de ser de casal e os
+    /// botões do "só um" não podem continuar oferecendo o que já foi feito.
+    /// </summary>
+    private async Task RecarregarMudandoAsync()
     {
+        await AoMudou.InvokeAsync();
+        _cartao = null;
+        _rastro = [];
+        _daCancelada = null;
+        await CarregarAsync();
+    }
+
+    private int _geracao;
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        _falha = null;
+        _semCandidatos = null;
         try
         {
             using var escopo = Escopo();
             var a = await escopo.ServiceProvider.GetRequiredService<AgendaService>().ObterAsync(AgendamentoId);
-            if (Descartada) return;
+            if (Descartada || geracao != _geracao) return;
             if (a is null)
             {
                 _falha = "Este horário não existe mais — ele pode ter sido removido ou remarcado em outra máquina.";
@@ -412,6 +460,30 @@ else if (_modo == Modo.Espera && _cartao is { } e)
                 Clinica.Application.Diagnostico.Registrar("Blazor — janela do horário: o par do casal não pôde ser lido", ex);
             }
             if (Descartada) return;
+            // O HISTÓRICO DO HORÁRIO (R29-A1, R21-D1): quem marcou, remarcou, cancelou (e por quê), desfez a chegada.
+            // Falhar não impede abrir o horário: some só o histórico.
+            IReadOnlyList<PassoDoRastro> rastro = [];
+            try
+            {
+                rastro = await escopo.ServiceProvider.GetRequiredService<AgendaService>().RastroAsync(a);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — janela do horário: o histórico não pôde ser lido", ex);
+            }
+            // R8-A2: registro de enfermagem preso num horário cancelado do mesmo dia. Falhar só tira o aviso.
+            RegistrosDaSessaoCancelada? daCancelada = null;
+            try
+            {
+                daCancelada = await escopo.ServiceProvider.GetRequiredService<AgendaService>().RegistrosDaCanceladaAsync(a.Id);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — janela do horário: registros do horário cancelado não puderam ser lidos", ex);
+            }
+            if (Descartada || geracao != _geracao) return;
+            _rastro = rastro;
+            _daCancelada = daCancelada;
             _aceitaCasal = CasalNaAgenda.AceitaCasal(a.ModalidadePrevista == ModalidadeAtendimento.Consulta, a.EspecialidadeConsultaCodigo);
             _cartao = GradeDaAgendaNaTela.Cartao(a, new Dictionary<int, RespostaDeConfirmacao>(), consultas: consultas, lidos: doCasal);
             var par = CasalNaAgenda.OutroDoCasal(a, doCasal);
@@ -447,6 +519,21 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         Notificacoes.Sucesso(avisos.Count > 0 ? string.Join(" ", avisos) : HorarioDaAgendaNaTela.TrocaFeita(paraParticular));
         await FecharMudandoAsync();
     }, "troca entre convênio e particular");
+
+    /// <summary>R8-A2: traz os registros de enfermagem do horário cancelado do mesmo dia para este, depois de perguntar.</summary>
+    private Task TrazerRegistrosAsync() => AgirAsync(async () =>
+    {
+        if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
+        if (_daCancelada is not { PodeTrazer: true } dc) return;
+        if (!await Dialogos.ConfirmarAsync(RegistrosDaSessaoCancelada.RotuloTrazer, dc.Pergunta, perigoso: false,
+                confirmar: "Trazer", voltar: "Voltar")) return;
+        int quantos;
+        using (var escopo = Escopo())
+            quantos = await escopo.ServiceProvider.GetRequiredService<AgendaService>()
+                .TrazerRegistrosDaCanceladaAsync(_cartao!.AgendamentoId, dc.CanceladoId, Operador);
+        Notificacoes.Sucesso(RegistrosDaSessaoCancelada.Feito(quantos));
+        await RecarregarMudandoAsync();
+    }, "trazer registros do horário cancelado");
 
     /// <summary>Executa uma ação de escrita: uma por vez; a falha vira notificação e vai ao log.</summary>
     private async Task AgirAsync(Func<Task> acao, string contexto)
@@ -555,9 +642,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
                 .CandidatosParaAsync(c.DataHora, c.ProfissionalId)).Count;
         if (quantos == 0)
         {
-            Notificacoes.Info($"Ninguém da lista de espera serve para {c.DataHora.ToString("dd/MM HH:mm", Formato.PtBr)} "
-                              + "(turno, janela de datas ou profissional pedido).");
-            await AoFechar.InvokeAsync();
+            _semCandidatos = ListaEsperaNaTela.NinguemServe(c.DataHora);
             return;
         }
         _modo = Modo.Espera;
@@ -604,13 +689,16 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         using (var escopo = Escopo())
             registros = await escopo.ServiceProvider.GetRequiredService<AgendaService>()
                 .AvisoAntesDeCancelarAsync(c.AgendamentoId, escopo.ServiceProvider.GetService<IRascunhosDaSessao>());
-        if (!await Dialogos.ConfirmarAsync("Cancelar horário",
-                (c.EhCasal ? CasalNaTela.PerguntaCancelar(c.Paciente, _parDoCasal ?? "", c.Faixa) : $"Cancelar o horário de {c.Paciente} ({c.Faixa})?")
-                + (c.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento ? RegraDaFalta.AvisoNoLocal(c.Paciente, c.Etapa == EtapaFila.EmAtendimento) : "") + registros,
-                perigoso: true, confirmar: "Cancelar o horário", voltar: "Manter o horário")) return;
+        // R29-D1 + R2-D10: a pergunta diz o DIA e pede o MOTIVO, que vai para o histórico do horário.
+        var quando = CancelamentoNaAgenda.Quando(c.DataHora, c.Faixa);
+        var motivo = await Dialogos.PerguntarTextoAsync(CancelamentoNaAgenda.Titulo, CancelamentoNaAgenda.Mensagem(
+                c.EhCasal ? CasalNaTela.PerguntaCancelar(c.Paciente, _parDoCasal ?? "", quando) : CancelamentoNaAgenda.Pergunta(c.Paciente, c.DataHora, c.Faixa),
+                (c.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento ? RegraDaFalta.AvisoNoLocal(c.Paciente, c.Etapa == EtapaFila.EmAtendimento) : "") + registros),
+            confirmar: CancelamentoNaAgenda.RotuloConfirmar, voltar: CancelamentoNaAgenda.RotuloVoltar, perigoso: true);
+        if (string.IsNullOrWhiteSpace(motivo)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(c.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarComMotivoAsync(c.AgendamentoId, motivo, Operador);
         // O horário acabou de vagar: a pergunta seguinte é sempre "quem eu chamo?".
         await VagouAsync(c);
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", avisos));
@@ -633,22 +721,25 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         var deGuia = avisos.Take(avisos.Count - 1).ToList();
         if (deGuia.Count > 0) await Dialogos.AvisoAsync($"Atenção — {faltou}", string.Join("\n\n", deGuia));
         Notificacoes.Info(CasalNaTela.FeitoSoVeio(veio, faltou));
-        await FecharMudandoAsync();
+        await RecarregarMudandoAsync();
     }, "só um compareceu");
 
     private Task CancelarSoEsteAsync() => AgirAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, c.Faixa),
-                perigoso: true, confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal), voltar: CasalNaTela.RotuloVoltar)) return;
+        var motivo = await Dialogos.PerguntarTextoAsync(CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal),
+            CancelamentoNaAgenda.Mensagem(CasalNaTela.PerguntaCancelarSo(c.Paciente, _parDoCasal, CancelamentoNaAgenda.Quando(c.DataHora, c.Faixa)), null),
+            confirmar: CasalNaTela.RotuloCancelarSo(c.Paciente, _parDoCasal), voltar: CasalNaTela.RotuloVoltar, perigoso: true);
+        if (string.IsNullOrWhiteSpace(motivo)) return;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().CancelarSoUmAsync(c.AgendamentoId, null, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<CasalService>().CancelarSoUmAsync(c.AgendamentoId, motivo, Operador);
         var deGuia = avisos.Take(avisos.Count - 1).ToList();
         if (deGuia.Count > 0) await Dialogos.AvisoAsync($"Atenção — {c.Paciente}", string.Join("\n\n", deGuia));
         Notificacoes.Info(CasalNaTela.FeitoCancelarSo(c.Paciente, _parDoCasal));
-        await FecharMudandoAsync();
+        // R1-D16: a janela continua aberta e RELÊ — o horário de quem ficou já não é de casal.
+        await RecarregarMudandoAsync();
     }, "cancelar só um do casal");
 
     /// <summary>Abre o Remarcar de sempre em modo "só este": o casal só se desfaz quando a nova data é gravada.</summary>
@@ -656,7 +747,15 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         var c = _cartao!;
-        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal),
+        // R19-D3: quanto cada um paga no casal e separado. Falha da leitura não trava o Remarcar — a pergunta sai sem a linha.
+        string? valores = null;
+        try
+        {
+            using var escopo = Escopo();
+            valores = await escopo.ServiceProvider.GetRequiredService<CasalService>().ValoresAoSepararAsync(c.AgendamentoId);
+        }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Recepção — valores do casal não puderam ser lidos (remarcar só um)", ex); }
+        if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal, valores),
                 perigoso: false, confirmar: "Escolher a nova data", voltar: CasalNaTela.RotuloVoltar)) return;
         _soEste = true;
         _modo = Modo.Remarcar;

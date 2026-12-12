@@ -161,11 +161,13 @@ public sealed partial class PrescricaoInternaService
         GruposInfusao.Validar(itens.Where(i => !string.IsNullOrWhiteSpace(i.Descricao)).ToArray(), diluicaoUnica ?? prescricao.DiluicaoUnica);
 
         if (dataPrescricao.HasValue != horaPrescricao.HasValue)
-            throw new InvalidOperationException("Informe data e hora da prescrição juntas.");
+            throw Tablet.ErroFormularioTablet.Criar("Informe data e hora da prescrição juntas.");
         if (dataPrescricao is { } data && horaPrescricao is { } hora)
         {
-            if (data.ToDateTime(hora) > DateTime.Now.AddMinutes(5))
-                throw new InvalidOperationException("A prescrição não pode ter data e hora futuras.");
+            // R1-A6/R1-A8g (homologação 11/12/2026): "Corrigir rascunho" gravou PRE datada de
+            // 01/01/1900 (paciente de 1980) e recusava 2099 com o genérico do posto.
+            var paciente = await _repo.ObterPacienteAsync(prescricao.PacienteId, ct);
+            ExigirMomentoDaInfusao(data, hora, "prescrição", paciente?.DataNascimento, DateTime.Now);
             prescricao.Data = data;
             prescricao.Hora = hora;
         }

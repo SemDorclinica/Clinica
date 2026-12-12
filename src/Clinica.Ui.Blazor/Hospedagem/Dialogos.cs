@@ -35,14 +35,20 @@ public sealed class Dialogos
         return Abrir(d).ContinueWith(t => t.Result is not null, TaskScheduler.Default);
     }
 
+    /// <param name="confirmar">O rótulo do botão que grava (padrão "Confirmar").</param>
+    /// <param name="voltar">O rótulo do botão que desiste (padrão "Cancelar"); desistir devolve <c>null</c>.</param>
+    /// <param name="perigoso">O botão que grava em vermelho (o cancelamento de horário pede o motivo, R2-D10).</param>
     public Task<string?> PerguntarTextoAsync(string titulo, string pergunta,
-        string? textoInicial = null, bool obrigatorio = true)
+        string? textoInicial = null, bool obrigatorio = true,
+        string? confirmar = null, string? voltar = null, bool perigoso = false)
     {
         var d = new DialogoAberto(TipoDialogo.Texto, titulo, pergunta)
         {
             Texto = textoInicial ?? string.Empty,
             Obrigatorio = obrigatorio,
-            RotuloConfirmar = "Confirmar"
+            Perigoso = perigoso,
+            RotuloConfirmar = confirmar ?? "Confirmar",
+            RotuloCancelar = voltar ?? "Cancelar"
         };
         return Abrir(d);
     }

@@ -21,7 +21,7 @@ else
     <div class="busca">
         <Icone Nome="busca" />
         <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80"
-               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" />
+               @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" data-enter-proprio />
     </div>
     @if (_erro is not null)
     {
@@ -56,6 +56,8 @@ else
     [Parameter] public Paciente? Selecionado { get; set; }
     [Parameter] public EventCallback<Paciente?> SelecionadoChanged { get; set; }
     [Parameter] public string Placeholder { get; set; } = "Digite o nome ou o CPF";
+    /// <summary>O texto digitado e ainda não escolhido — para a tela saber que há um paciente "pela metade".</summary>
+    [Parameter] public EventCallback<string> TermoChanged { get; set; }
     /// <summary>Oferece o cadastro quando a busca não acha ninguém; recebe o que foi digitado. Sem ele, não há botão.</summary>
     [Parameter] public EventCallback<string> AoCadastrar { get; set; }
     [Parameter] public string RotuloCadastrar { get; set; } = "Cadastrar paciente";
@@ -72,6 +74,7 @@ else
     private async Task Digitou(ChangeEventArgs e)
     {
         _termo = e.Value?.ToString() ?? string.Empty;
+        await TermoChanged.InvokeAsync(_termo);
         var geracao = ++_geracao;
         _espera?.Cancel();
         _espera = new CancellationTokenSource();
@@ -128,7 +131,24 @@ else
     {
         _resultados = [];
         _termo = string.Empty;
+        await TermoChanged.InvokeAsync(_termo);
         await SelecionadoChanged.InvokeAsync(p);
+    }
+
+    /// <summary>
+    /// G1-A5 (rodada 2, dez/2026): o "Limpar" da tela que hospeda o seletor apaga também o que
+    /// foi DIGITADO e não escolhido — antes o texto ficava no campo e a pessoa achava que o
+    /// filtro ainda valia.
+    /// </summary>
+    public void Limpar()
+    {
+        ++_geracao;
+        _espera?.Cancel();
+        _termo = string.Empty;
+        _resultados = [];
+        _buscou = false;
+        _erro = null;
+        StateHasChanged();
     }
 
     private Task Trocar() => SelecionadoChanged.InvokeAsync(null);
