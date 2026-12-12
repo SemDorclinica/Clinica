@@ -16,7 +16,8 @@ public sealed record PilulaDeHorario(TimeOnly Hora, bool Ocupada)
 /// As horas do dia de UM profissional como pílulas (out/2026, mockup aprovado "6 · Marcar").
 /// Pura, pela regra da casa.
 ///
-/// - **A jornada declarada manda**; sem ela, a régua presumida da agenda (8h–18h): a pílula
+/// - **A jornada declarada manda**; sem ela, o horário padrão da clínica (<see cref="HorarioEfetivo"/>,
+///   7h–20h de segunda a sábado — o mesmo da Grade e da Visão geral desde dez/2026): a pílula
 ///   é atalho para a hora, e o campo "Outro horário" continua aceitando qualquer uma.
 /// - **O passo é a duração da sessão** (a do campo, senão a do profissional, senão a da
 ///   casa) — é o que faz "14:30" e "15:20" serem as horas que de fato cabem.
@@ -26,8 +27,8 @@ public sealed record PilulaDeHorario(TimeOnly Hora, bool Ocupada)
 /// </summary>
 public static class PilulasDeHorario
 {
-    public static readonly TimeOnly AberturaPresumida = new(8, 0);
-    public static readonly TimeOnly FechamentoPresumido = new(18, 0);
+    public static readonly TimeOnly AberturaPresumida = HorarioEfetivo.Abertura;
+    public static readonly TimeOnly FechamentoPresumido = HorarioEfetivo.Fechamento;
 
     public static IReadOnlyList<PilulaDeHorario> Montar(
         Profissional profissional,

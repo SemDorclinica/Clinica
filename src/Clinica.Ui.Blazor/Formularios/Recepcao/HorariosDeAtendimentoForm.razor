@@ -1,4 +1,5 @@
 @namespace Clinica.Ui.Blazor.Formularios
+@using Clinica.Application.Modelos
 @*
   HORÁRIO DE ATENDIMENTO de um profissional (out/2026 — docs/recepcao-ux-out2026.md §2). O
   EDITOR ÚNICO: substituiu a janela "Jornada, trava e bloqueios" e a edição de dias e horas do
@@ -19,7 +20,7 @@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
 
-<Modal Titulo="Horário de atendimento" Largura="largo" AoFechar="AoFechar"
+<Modal Titulo="Horário de atendimento" Largura="largo" AoFechar="FecharAsync" PerguntaAoFechar="true"
        Subtitulo="Quando o profissional atende, dia a dia. Vale em todos os computadores; horários já marcados são preservados.">
     <ChildContent>
         @if (_carregando)
@@ -29,9 +30,10 @@
         else
         {
             <Campo Rotulo="Profissional">
-                <select class="campo" value="@(_escolhido?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @onchange="TrocarProfissionalAsync" disabled="@_salvando">
+                <select class="campo" value="@(_escolhido?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @onchange="TrocarProfissionalAsync" disabled="@_salvando" @key="_versaoDoSeletor">
                     <option value="">(escolha)</option>
-                    @foreach (var p in _profissionais) { <option value="@p.Id">@p.Nome</option> }
+                    @* O MESMO nome das outras telas da agenda (R9-D2): o curto, com o completo ao lado quando difere. *@
+                    @foreach (var p in _profissionais) { <option value="@p.Id">@TelaDaEquipe.NomeNaLista(p)</option> }
                 </select>
             </Campo>
 
@@ -94,7 +96,7 @@
                     <p class="eq-horario-resultado @(editor.TemErro ? "erro" : null)" aria-live="polite">
                         <Icone Nome="@(editor.TemErro ? "alerta" : "relogio")" />@editor.Resultado()
                     </p>
-                    <p class="campo-dica">Nenhum dia ligado = sem horário cadastrado: a agenda aceita qualquer dia e hora, e a ocupação dele não é medida. Com horário, a grade pinta o que está fora e a visão geral mede a ocupação dentro dele — o almoço entre duas faixas não conta como vago.</p>
+                    <p class="campo-dica">@($"Nenhum dia ligado = sem horário cadastrado: vale o horário padrão da clínica ({HorarioEfetivo.DescricaoDoPadrao}) para a Visão geral, o mapa Por tipo e as vagas da Grade, e a agenda não recusa nenhum dia e hora. Com horário, a grade pinta o que está fora e a ocupação é medida dentro dele — o almoço entre duas faixas não conta como vago.")</p>
                 </div>
 
                 <div class="secao-form">
@@ -141,7 +143,7 @@
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Fechar</button>
+        <button type="button" class="botao" @onclick="FecharAsync">Fechar</button>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeSalvar)"
                 title="@(SessaoUsuario.Atual.Pode(Permissao.EditarAgenda) ? null : "Seu acesso não permite configurar a agenda.")">
             <Icone Nome="check" />@(_salvando ? "Gravando…" : "Salvar horário")
@@ -170,6 +172,24 @@
     private string? _mensagem;
     private bool _mensagemEhErro;
     private int _geracaoBloqueios;
+    // R1-D14/R27-D3: o que estava ao abrir (ou ao salvar) — fechar ou trocar de profissional com
+    // algo diferente disso PERGUNTA antes de descartar.
+    private string _assinaturaLida = string.Empty;
+    private bool _travaLida;
+    private int _versaoDoSeletor;
+
+    private bool Alterado => _editor is { } e && (e.AlteradoDesde(_assinaturaLida) || _trava != _travaLida);
+
+    private async Task<bool> PodeDescartarAsync()
+        => !Alterado || await Dialogos.ConfirmarAsync("Descartar as alterações?",
+            $"O horário de {_escolhido?.Rotulo} foi mudado e ainda não foi salvo. Descartar as alterações?",
+            perigoso: true, confirmar: "Descartar");
+
+    private async Task FecharAsync()
+    {
+        if (!await PodeDescartarAsync()) return;
+        await AoFechar.InvokeAsync();
+    }
 
     private bool PodeSalvar => _escolhido is not null && _editor is not null && !_carregando && !_salvando
                                && !_editor.TemErro && SessaoUsuario.Atual.Pode(Permissao.EditarAgenda);
@@ -181,7 +201,7 @@
         {
             using var escopo = Escopos.CreateScope();
             _profissionais = (await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync())
-                .OrderBy(p => p.Nome, StringComparer.Create(Formato.PtBr, true)).ToList();
+                .OrderBy(p => p.Rotulo, StringComparer.Create(Formato.PtBr, true)).ToList();
         }
         catch (Exception ex)
         {
@@ -197,6 +217,12 @@
     private async Task TrocarProfissionalAsync(ChangeEventArgs e)
     {
         var p = int.TryParse(e.Value?.ToString(), out var id) ? _profissionais.FirstOrDefault(x => x.Id == id) : null;
+        if (!await PodeDescartarAsync())
+        {
+            // Ficou no mesmo: o seletor volta a mostrar quem estava sendo editado.
+            _versaoDoSeletor++;
+            return;
+        }
         await EscolherAsync(p);
     }
 
@@ -207,6 +233,8 @@
         _editor = p is null ? null : EditorDeHorarios.De(p);
         _trava = p?.AgendaProtegida ?? false;
         _lido = p is null ? default : (p.AgendaProtegida, ConfiguracaoAgendaService.Atual(p));
+        _assinaturaLida = _editor?.Assinatura() ?? string.Empty;
+        _travaLida = _trava;
         await CarregarBloqueiosAsync();
     }
 
@@ -271,8 +299,9 @@
             p.AgendaProtegida = _trava;
             p.DefinirHorarios(semana);
             _lido = (p.AgendaProtegida, ConfiguracaoAgendaService.Atual(p));
-            _mensagem = $"Horário de {p.Rotulo} salvo para todos os postos: {p.DescricaoJornada ?? "sem horário cadastrado"}. "
-                        + (_trava ? "Fora dele, a marcação é recusada." : "Fora dele, a agenda avisa e não impede.");
+            _mensagem = EditorDeHorarios.MensagemDeSalvo(p.Rotulo, p.DescricaoJornada, _trava);
+            _assinaturaLida = editor.Assinatura();
+            _travaLida = _trava;
             _mensagemEhErro = false;
             await AoAlterar.InvokeAsync();
         }

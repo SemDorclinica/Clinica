@@ -412,6 +412,18 @@ public sealed class FinanceiroService
         => _repo.LancamentosNoPeriodoAsync(inicio, fim, limite, ct);
 
     /// <summary>
+    /// Os lançamentos de pé com data antes de 2000 (gravados com o campo de data vazio, 01/01/0001,
+    /// antes da trava das datas): nenhum mês do Caixa os alcança, e a tela os lista numa faixa
+    /// própria para poderem ser cancelados com motivo (achado extra, homologação 11/12/2026).
+    /// </summary>
+    public Task<IReadOnlyList<LancamentoFinanceiro>> ComDataInvalidaAsync(CancellationToken ct = default)
+        => _repo.LancamentosComDataAntesDeAsync(new DateOnly(DatasDigitadas.AnoMinimo, 1, 1), ct);
+
+    /// <summary>Dos lançamentos informados, os que são a saída de um fechamento de repasse (a origem do CSV do Caixa).</summary>
+    public Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default)
+        => _repo.LancamentosDeRepasseAsync(lancamentoIds, ct);
+
+    /// <summary>
     /// Totais do período, ignorando cancelados.
     ///
     /// Usa a PROJEÇÃO (tipo, situação, valor) em vez da lista completa: antes esta

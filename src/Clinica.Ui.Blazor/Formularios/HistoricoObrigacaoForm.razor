@@ -39,6 +39,26 @@
                     </tbody>
                 </table>
             </div>
+            @if (_vencimentos.Count > 0)
+            {
+                <p class="sobretitulo">Vencimento alterado</p>
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Quando</th><th>Quem</th><th>#</th><th>De → para</th></tr></thead>
+                        <tbody>
+                            @foreach (var v in _vencimentos)
+                            {
+                                <tr>
+                                    <td class="nao-quebra">@v.Quando.ToString("dd/MM/yyyy HH:mm", Formato.PtBr)</td>
+                                    <td>@v.Operador</td>
+                                    <td class="nao-quebra">#@v.LancamentoId</td>
+                                    <td>@v.Mudanca</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         }
     </ChildContent>
     <Rodape>
@@ -51,6 +71,7 @@
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private IReadOnlyList<LancamentoFinanceiro> _linhas = [];
+    private IReadOnlyList<AlteracaoDeVencimento> _vencimentos = [];
     private string? _falha;
     private decimal _original, _pago, _aberto;
 
@@ -60,8 +81,10 @@
         {
             SessaoUsuario.Atual.Exigir(Permissao.VerFinanceiro, "consultar histórico da obrigação");
             using var escopo = Escopos.CreateScope();
-            _linhas = await escopo.ServiceProvider.GetRequiredService<ContasService>().HistoricoObrigacaoAsync(LancamentoId);
+            var contas = escopo.ServiceProvider.GetRequiredService<ContasService>();
+            _linhas = await contas.HistoricoObrigacaoAsync(LancamentoId);
             if (_linhas.Count == 0) { _falha = "Não há histórico para este lançamento."; return; }
+            _vencimentos = await contas.AlteracoesDeVencimentoAsync(_linhas.Select(l => l.Id));
             _original = _linhas[0].ValorOriginalObrigacao ?? _linhas[0].Valor;
             _pago = _linhas.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
             _aberto = _linhas.Where(l => l.Status == StatusLancamento.Previsto).Sum(l => l.Valor);

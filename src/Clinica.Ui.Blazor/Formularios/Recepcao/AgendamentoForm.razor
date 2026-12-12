@@ -109,7 +109,7 @@
                             <div class="campos">
                                 <Campo Rotulo="Valor cobrado" Obrigatorio="true">
                                     <input class="campo valor" id="agf-pag-valor" maxlength="12" inputmode="decimal" placeholder="0,00"
-                                           value="@_pagValor" @oninput="e => { _pagValor = e.Value?.ToString(); _valorDigitado = true; }" />
+                                           @bind="_pagValor" @bind:event="oninput" @bind:after="() => _valorDigitado = true" />
                                 </Campo>
                                 <Campo Rotulo="Como pagou" Obrigatorio="true">
                                     <select class="campo" id="agf-pag-forma" value="@(_pagForma?.ToString() ?? string.Empty)"

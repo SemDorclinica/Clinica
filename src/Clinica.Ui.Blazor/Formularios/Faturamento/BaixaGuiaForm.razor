@@ -388,7 +388,7 @@
                                 }
                                 <Campo Rotulo="22 - Valor do procedimento (R$)" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.ValorProcedimento))">
                                     <input id="ga-ValorProcedimento" class="campo numero-guia" maxlength="12" inputmode="decimal" autocomplete="off" placeholder="0,00"
-                                           value="@_guia.ValorTexto" @oninput="e => _guia.ValorTexto = Texto(e)" />
+                                           @bind="_guia.ValorTexto" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="23 - Observação / justificativa" Classe="largo" Erro="@Erro(nameof(DadosGuiaConsultaAns.Observacao))"
                                        Dica="Só o que a operadora pede aqui. Não escreva diagnóstico nem dado do prontuário.">

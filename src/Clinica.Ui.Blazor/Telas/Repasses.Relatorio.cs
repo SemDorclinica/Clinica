@@ -40,9 +40,19 @@ public partial class Repasses
     private static bool PodeExportarRelatorio => Pode(RelatorioRepasseService.PermissaoParaExportar);
     private bool RelTemLinhas => _relatorio is { PorProfissional.Count: > 0 };
 
+    private bool _relFiltroDaTela;
+
     private Task AbrirVistaRelatorioAsync()
     {
         _vista = VistaRelatorio;
+        // D20 (11/12/2026): na primeira abertura o relatório vem na MESMA competência da tela — abria
+        // no mês passado enquanto o resto mostrava o mês corrente. Depois, o filtro é de quem o mexeu.
+        if (!_relFiltroDaTela)
+        {
+            _relFiltroDaTela = true;
+            if (_relatorio is null && !_relCarregando)
+                _relFiltro = _relFiltro with { CompetenciaDe = _competencia, CompetenciaAte = _competencia };
+        }
         return _relatorio is null && !_relCarregando ? CarregarRelatorioAsync() : Task.CompletedTask;
     }
 
@@ -99,7 +109,13 @@ public partial class Repasses
         var geracao = ++_relGeracao;
         _relRecusa = RelatorioRepasseNaTela.Recusa(_relFiltro);
         _relAviso = null;
-        if (_relRecusa is not null) return;
+        if (_relRecusa is not null)
+        {
+            // D20: o resumo e a lista não podem continuar mostrando o recorte anterior sob um filtro recusado.
+            _relatorio = null;
+            _relCarregando = false;
+            return;
+        }
 
         var filtro = _relFiltro;
         _relCarregando = true;
@@ -113,8 +129,10 @@ public partial class Repasses
                 var profissionais = await sp.GetRequiredService<EquipeService>().ProfissionaisAsync();
                 var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
                 if (geracao != _relGeracao || Descartada) return;
-                _relMedicos = profissionais.OrderBy(p => p.Rotulo)
-                    .Select(p => new Opcao(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), p.Ativo ? p.Rotulo : $"{p.Rotulo} (inativo)")).ToList();
+                // D20: o NOME inteiro, o mesmo das listas e do PDF — o apelido ("Dra. Teste HML") no
+                // seletor e o nome completo na lista pareciam duas pessoas.
+                _relMedicos = profissionais.OrderBy(p => p.Nome)
+                    .Select(p => new Opcao(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), p.Ativo ? p.Nome : $"{p.Nome} (inativo)")).ToList();
                 _relConvenios = [new Opcao(FechamentoRepasseService.CodigoParticular, RelatorioRepasseNaTela.NomeParticular),
                     .. convenios.Where(c => !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase))
                         .OrderBy(c => c.Nome).Select(c => new Opcao(c.Codigo, c.Ativo ? c.Nome : $"{c.Nome} (inativo)"))];

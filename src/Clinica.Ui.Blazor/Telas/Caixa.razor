@@ -10,10 +10,11 @@
   a linha diz "Guia do faturamento" para o elo entre os módulos ficar visível.
 *@
 @inherits TelaBase
+@using Clinica.Application.Modelos
 
 <div class="pagina @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Caixa" Titulo="Caixa do mês"
-                     Subtitulo="O que entrou e saiu, pela data do lançamento. O resultado do mês não é o saldo da conta bancária — confira os créditos no extrato.">
+                     Subtitulo="@CaixaNaTela.Subtitulo">
         <SeletorMes Valor="Mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(Linhas.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
         <button type="button" class="botao" @onclick="() => _pix = new()"><Icone Nome="pix" />Cobrar por Pix</button>
@@ -45,10 +46,46 @@
         </section>
     }
 
+    @if (_dataInvalida.Count > 0)
+    {
+        @* Achado extra da homologação 11/12/2026: lançamento gravado com a data vazia (01/01/0001)
+           antes da trava das datas não cai em mês nenhum — e não havia como cancelá-lo pela tela. *@
+        <section class="cartao cartao-corpo caixa-data-invalida" aria-label="Lançamentos com data inválida">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Lançamentos com data inválida (antes de 2000)</h2>
+                    <p>Gravados com a data em branco antes da conferência das datas: não aparecem em mês nenhum. Confira e cancele com motivo — se o pagamento existiu, lance de novo com a data certa.</p>
+                </div>
+                <Selo Tom="aviso">@_dataInvalida.Count</Selo>
+            </div>
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead><tr><th>Descrição</th><th style="width:120px">Situação</th><th class="direita" style="width:140px">Valor</th><th class="direita" style="width:120px">Ações</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in _dataInvalida)
+                        {
+                            <tr @key="l.Id">
+                                <td class="caixa-descricao">
+                                    <span class="principal">@l.Descricao</span>
+                                    <span class="secundario">#@l.Id · @(l.Paciente?.Nome is { } quem ? quem + " · " : "")@CaixaNaTela.DatasDoLancamento(l)</span>
+                                </td>
+                                <td><Selo Tom="@HistoricoObrigacaoForm.TomDe(l.Status)">@Rotular(l.Status)</Selo></td>
+                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
+                                <td class="direita">
+                                    <button type="button" class="botao mini contorno-perigo" title="Cancelar lançamento" disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" />Cancelar</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     <section class="cartao lista-cartao">
         <div class="filtros">
             <Campo Rotulo="Descrição ou categoria">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar lançamentos" value="@_filtroTexto" @oninput="FiltroTextoMudouAsync" maxlength="80" /></div>
+                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar lançamentos" @bind="_filtroTexto" @bind:event="oninput" @bind:after="FiltroTextoMudouAsync" maxlength="80" /></div>
             </Campo>
             <Campo Rotulo="Situação">
                 <select class="campo" value="@_filtroSituacao" @onchange="FiltroSituacaoMudouAsync">
@@ -86,7 +123,7 @@
                         @foreach (var l in Linhas)
                         {
                             <tr class="@(l.Status == StatusLancamento.Cancelado ? "apagada" : null)" @key="l.Id">
-                                <td class="nao-quebra">@Formato.DataCurta(l.Data)</td>
+                                <td class="nao-quebra">@Formato.DataCurta(CaixaNaTela.DataDoCaixa(l))</td>
                                 <td class="caixa-descricao">
                                     <span class="principal">@l.Descricao</span>
                                     <span class="secundario">
@@ -164,6 +201,7 @@
     private ResumoCaixa? Resumo;
     private List<LancamentoFinanceiro> _todas = [];
     private List<LancamentoFinanceiro> Linhas = [];
+    private IReadOnlyList<LancamentoFinanceiro> _dataInvalida = [];
     private bool _cargaCompleta;
     private bool Truncado;
     private bool Carregando;
@@ -214,11 +252,13 @@
             // (out/2026, medição da abertura — o Caixa abre o Financeiro, e eram duas idas em fila).
             var lerLancamentos = Paralela.LerAsync<FinanceiroService, IReadOnlyList<LancamentoFinanceiro>>(s => s.DoPeriodoAsync(inicio, fim, limite));
             var lerResumo = Paralela.LerAsync<FinanceiroService, ResumoCaixa>(s => s.ResumoAsync(inicio, fim));
-            await Task.WhenAll(lerLancamentos, lerResumo);
+            var lerInvalidas = Paralela.LerAsync<FinanceiroService, IReadOnlyList<LancamentoFinanceiro>>(s => s.ComDataInvalidaAsync());
+            await Task.WhenAll(lerLancamentos, lerResumo, lerInvalidas);
             var lancamentos = lerLancamentos.Result;
             var resumo = lerResumo.Result;
             if (geracao != _geracao || Descartada) return;
 
+            _dataInvalida = lerInvalidas.Result;
             _cargaCompleta = limite is null;
             _todas = lancamentos.ToList();
             Resumo = resumo;
@@ -262,9 +302,9 @@
         return Task.CompletedTask;
     }
 
-    private async Task FiltroTextoMudouAsync(ChangeEventArgs e)
+    // D32: o campo usa @bind — o Blazor não reescreve o que a pessoa digita durante o ida-e-volta.
+    private async Task FiltroTextoMudouAsync()
     {
-        _filtroTexto = e.Value?.ToString() ?? string.Empty;
         _esperaFiltro?.Cancel();
         _esperaFiltro = new CancellationTokenSource();
         try { await Task.Delay(200, _esperaFiltro.Token); } catch (OperationCanceledException) { return; }
@@ -340,6 +380,9 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — lançamento não pôde ser cancelado", ex);
             Notificacoes.Erro($"Não foi possível cancelar: {FalhaNaTela.Frase(ex)}");
+            // D18: a recusa costuma ser "já está cancelado" (outra aba, outra máquina) — relê a
+            // lista para a linha não continuar dizendo "Realizado".
+            await CarregarAsync();
         }
     }
 
@@ -349,13 +392,27 @@
         if (!Exigir(Permissao.EditarFinanceiro, "emitir recibo")) return;
         try
         {
-            var destinatario = await Dialogos.PerguntarTextoAsync("Recibo",
-                "Para quem é o recibo? Deixe em branco para usar o nome do paciente do lançamento.", obrigatorio: false);
-            // Cancelar é "não quero o recibo" — nunca "siga com o nome padrão" (checagem 39).
-            if (destinatario is null) return;
-
             using var escopo = Escopo();
-            var documento = await escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>()
+            var documentos = escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>();
+            // D50: o pagamento que já tem recibo ganha a 2ª via do MESMO recibo, no nome gravado —
+            // perguntar "Para quem?" e depois ignorar o nome digitado era o defeito.
+            string? destinatario = null;
+            if (await documentos.ReciboVigenteDoLancamentoAsync(l.Id) is { } existente)
+            {
+                if (!await Dialogos.ConfirmarAsync("Recibo",
+                        $"Este pagamento já tem o recibo {existente.Numero}, em nome de {existente.Destinatario}. Gerar a 2ª via?",
+                        confirmar: "Gerar 2ª via"))
+                    return;
+            }
+            else
+            {
+                destinatario = await Dialogos.PerguntarTextoAsync("Recibo",
+                    "Para quem é o recibo? Deixe em branco para usar o nome do paciente do lançamento.", obrigatorio: false);
+                // Cancelar é "não quero o recibo" — nunca "siga com o nome padrão" (checagem 39).
+                if (destinatario is null) return;
+            }
+
+            var documento = await documentos
                 .EmitirReciboDoLancamentoAsync(l.Id, string.IsNullOrWhiteSpace(destinatario) ? null : destinatario,
                     SessaoUsuario.Atual.Operador);
             var pdf = await escopo.ServiceProvider.GetRequiredService<DocumentosFinanceirosPdfService>()
@@ -379,17 +436,13 @@
         if (!Exigir(Permissao.VerFinanceiro, "exportar o caixa")) return;
         try
         {
-            var linhas = Linhas.Select(l => (IReadOnlyList<string>)
-            [
-                Formato.DataCurta(l.Data), l.Descricao, l.Categoria?.Nome ?? "—",
-                l.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
-                Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor),
-                Rotular(l.Status),
-                l.CodigoFaturamentoId is not null ? "guia do faturamento" : "lançamento manual"
-            ]).ToList();
-            var erro = await Host.ExportarCsvAsync(
-                ["Data", "Descrição", "Categoria", "Tipo", "Valor", "Situação", "Origem"], linhas,
-                $"caixa-{Mes:yyyy-MM}.csv");
+            // D24: data com ano, valor numérico e a origem "repasse" (CaixaNaTela.LinhaCsv).
+            IReadOnlySet<int> repasses;
+            using (var escopo = Escopo())
+                repasses = await escopo.ServiceProvider.GetRequiredService<FinanceiroService>()
+                    .LancamentosDeRepasseAsync(Linhas.Where(l => l.Tipo == TipoLancamento.Saida).Select(l => l.Id).ToList());
+            var linhas = Linhas.Select(l => CaixaNaTela.LinhaCsv(l, repasses.Contains(l.Id))).ToList();
+            var erro = await Host.ExportarCsvAsync(CaixaNaTela.CabecalhoCsv, linhas, $"caixa-{Mes:yyyy-MM}.csv");
             if (erro is not null) Notificacoes.Erro(erro);
         }
         catch (Exception ex)
@@ -416,8 +469,9 @@
         var dias = DateTime.DaysInMonth(Mes.Year, Mes.Month);
         var entradas = new decimal[dias];
         var saidas = new decimal[dias];
-        foreach (var l in lancamentos.Where(l => l.Status == StatusLancamento.Realizado && l.Data.Month == Mes.Month))
-            (l.Tipo == TipoLancamento.Entrada ? entradas : saidas)[l.Data.Day - 1] += l.Valor;
+        foreach (var l in lancamentos.Where(l => l.Status == StatusLancamento.Realizado
+                     && CaixaNaTela.DataDoCaixa(l) is var d && d.Year == Mes.Year && d.Month == Mes.Month))
+            (l.Tipo == TipoLancamento.Entrada ? entradas : saidas)[CaixaNaTela.DataDoCaixa(l).Day - 1] += l.Valor;
         var maior = Math.Max(entradas.Max(), saidas.Max());
         if (maior == 0m) return (null, null);
         string Pontos(decimal[] v) => string.Join(" ", v.Select((x, i) =>

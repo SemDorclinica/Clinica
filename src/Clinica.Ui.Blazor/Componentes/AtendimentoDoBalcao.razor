@@ -265,6 +265,11 @@
                     {
                         <div class="ra-traco tom-aviso">@AtendimentoDoBalcaoNaTela.SemProfissionalNaMarcacao</div>
                     }
+                    @if (Marcar && FeriadosNaAgenda.Aviso(_data) is { } feriado)
+                    {
+                        @* R6-D4: avisa, não bloqueia — a clínica pode atender no feriado. *@
+                        <div class="ra-traco tom-aviso" role="status">@feriado</div>
+                    }
                     @if (Marcar && _conflitos.Count > 0)
                     {
                         <p class="ra-dica">@AvisosDeChoque.CabecalhoPara(_conflitos)</p>

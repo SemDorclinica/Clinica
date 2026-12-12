@@ -10,10 +10,10 @@
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Valor" Obrigatorio="true" Dica="Vai fixo no código: o paciente paga exatamente este valor.">
-                <input class="campo valor" value="@_valor" @oninput="e => { _valor = e.Value?.ToString() ?? string.Empty; Invalidar(); }" inputmode="decimal" placeholder="0,00" />
+                <input class="campo valor" @bind="_valor" @bind:event="oninput" @bind:after="Invalidar" inputmode="decimal" placeholder="0,00" />
             </Campo>
-            <Campo Rotulo="Referência" Dica="Aparece no extrato do paciente.">
-                <input class="campo" value="@_referencia" @oninput="e => { _referencia = e.Value?.ToString() ?? string.Empty; Invalidar(); }" maxlength="25" />
+            <Campo Rotulo="Referência" Dica="@PixService.DicaDaReferencia(_referencia)">
+                <input class="campo" @bind="_referencia" @bind:event="oninput" @bind:after="Invalidar" maxlength="60" />
             </Campo>
         </div>
         @if (_codigo is not null)

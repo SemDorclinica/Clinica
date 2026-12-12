@@ -64,7 +64,13 @@
                                         <td><span class="principal">@s.Nome</span></td>
                                         <td class="direita numero"><span class="saldo-baixo">@TelaDoEstoque.QuantidadeComUnidade(s.Saldo, s.Unidade)</span></td>
                                         <td class="direita numero">@TelaDoEstoque.Minimo(s)</td>
-                                        <td class="direita numero">@TelaDoEstoque.QuantidadeComUnidade(TelaDoEstoque.SugestaoDeCompra(s), s.Unidade)</td>
+                                        <td class="direita numero">
+                                            @TelaDoEstoque.QuantidadeComUnidade(TelaDoEstoque.SugestaoDeCompra(s), s.Unidade)
+                                            @if (TelaDoEstoque.SugestaoEmEmbalagens(s) is { } embalagens)
+                                            {
+                                                <span class="secundario">@embalagens</span>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>

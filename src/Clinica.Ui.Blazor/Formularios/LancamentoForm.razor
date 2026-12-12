@@ -25,7 +25,7 @@
                 <input class="campo" @bind="_descricao" maxlength="200" placeholder="@(_tipo == TipoLancamento.Entrada ? "Ex.: Sessão avulsa — pagamento no balcão" : "Ex.: Aluguel de setembro")" />
             </Campo>
             <Campo Rotulo="Valor" Obrigatorio="true" Dica="Aceita 1.250,00 ou 1250.00.">
-                <input class="campo valor" value="@_valor" @oninput="e => MudouAsync(() => _valor = e.Value?.ToString())" inputmode="decimal" placeholder="0,00" />
+                <input class="campo valor" @bind="_valor" @bind:event="oninput" @bind:after="RecalcularDeducoesAsync" inputmode="decimal" placeholder="0,00" />
             </Campo>
             <Campo Rotulo="Data (competência)" Obrigatorio="true">
                 <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="e => MudouAsync(() => { _dataVazia = !DateOnly.TryParse(e.Value?.ToString(), out var d); if (!_dataVazia) _data = d; })" />

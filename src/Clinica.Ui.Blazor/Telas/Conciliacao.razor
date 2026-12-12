@@ -132,7 +132,7 @@
                                     }
                                     <div class="lancar">
                                         <div class="campo-dinheiro"><span>R$</span><input class="campo valor" inputmode="decimal" aria-label="Valor recebido de @l.Guia.Paciente"
-                                               value="@l.Valor" @oninput="@(e => { l.Valor = e.Value?.ToString() ?? ""; l.Retencao = null; })" /></div>
+                                               @bind="l.Valor" @bind:event="oninput" @bind:after="() => l.Retencao = null" /></div>
                                         <button type="button" class="botao mini" title="Calcular a retenção na fonte deste valor" @onclick="() => PreverAsync(l)">Reter?</button>
                                         <button type="button" class="botao mini primario" disabled="@(!PodeEditar || l.Gravando)" @onclick="() => LancarAsync(l)"><Icone Nome="check" />Lançar</button>
                                     </div>
@@ -250,7 +250,7 @@
                                     <td>
                                         <div class="lancar">
                                             <div class="campo-dinheiro"><span>R$</span><input class="campo valor" inputmode="decimal" aria-label="Valor da sessão de @p.Sessao.Paciente"
-                                                   value="@p.Valor" @oninput="@(e => p.Valor = e.Value?.ToString() ?? "")" /></div>
+                                                   @bind="p.Valor" @bind:event="oninput" /></div>
                                             <div class="segmentado" role="group" aria-label="Recebido ou a receber">
                                                 <button type="button" aria-pressed="@(!p.AReceber ? "true" : "false")" @onclick="() => p.AReceber = false">Recebido</button>
                                                 <button type="button" aria-pressed="@(p.AReceber ? "true" : "false")" @onclick="() => p.AReceber = true">A receber</button>
