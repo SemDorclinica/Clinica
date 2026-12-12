@@ -119,7 +119,7 @@
             if (geracao != _geracao) return;
             _devedor = devedor;
             _contas = CobrancaDoPacienteNaTela.Contas(devedor);
-            _resumo = CobrancaDoPacienteNaTela.Resumo(devedor);
+            _resumo = CobrancaDoPacienteNaTela.Resumo(devedor, recebeuAgora: _mudou);
             _naoVerificado = false;
             _carregou = true;
         }

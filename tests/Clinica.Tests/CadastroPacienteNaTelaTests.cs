@@ -31,6 +31,7 @@ public sealed class CadastroPacienteNaTelaTests
     private static DadosDoCadastro Valido() => new()
     {
         Nome = "  Maria da Silva ",
+        Sexo = Sexo.Feminino,
         Documento = CpfValido,
         Convenio = Unimed,
         Telefone = " (21) 99999-0000 ",
@@ -38,11 +39,12 @@ public sealed class CadastroPacienteNaTelaTests
     };
 
     [Fact]
-    public void Cadastro_novo_nasce_sem_convenio_e_com_eletro_como_modalidade_habitual()
+    public void Cadastro_novo_nasce_sem_convenio_sem_sexo_e_sem_modalidade_habitual()
     {
         var d = CadastroPacienteNaTela.Novo(Modalidades);
         d.Convenio.Should().BeNull("a pergunta 'convênio ou particular?' é de quem está com o paciente na frente");
-        d.ModalidadePreferida!.Base.Should().Be(ModalidadeAtendimento.AcupunturaComEletro);
+        d.Sexo.Should().BeNull("R1-D5: o Feminino de partida ficava marcado em quem ninguém perguntou");
+        d.ModalidadePreferida.Should().BeNull("R4-D3: quem nunca veio não tem um 'de sempre'");
         CadastroPacienteNaTela.Titulo(null).Should().Be("Novo paciente");
         CadastroPacienteNaTela.Titulo(7).Should().Be("Editar paciente");
     }
@@ -61,7 +63,7 @@ public sealed class CadastroPacienteNaTelaTests
         d.Sexo = null;
         CadastroPacienteNaTela.Conferir(d).Mensagem.Should().Be(CadastroPacienteNaTela.EscolhaOSexo);
 
-        new DadosDoCadastro().Sexo.Should().Be(Sexo.Feminino, "o cadastro comum continua abrindo como abria");
+        new DadosDoCadastro().Sexo.Should().BeNull("R1-D5: o sexo nasce em branco em todo cadastro");
 
         d.Sexo = Sexo.Masculino;
         CadastroPacienteNaTela.Conferir(d).Valido.Should().BeTrue();

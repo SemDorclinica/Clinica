@@ -104,8 +104,10 @@ public class CorrecoesIntegracaoTests : IDisposable
         var achados = await _repo.BuscarPacientesAsync("teste ficticio 2", 2);
         achados.Select(p => p.Nome).Should().Equal("Teste Ficticio 2", "Teste Ficticio 2 Filha");
 
+        // Todos têm "ficticio 2" como palavras inteiras: dentro do mesmo degrau, o nome mais curto (o mais
+        // parecido com o termo) vem antes, e o alfabético desempata (2ª rodada, R5-D2).
         (await _repo.BuscarPacientesAsync("ficticio 2")).Select(p => p.Nome).Should().Equal(
-            "Aaa Teste Ficticio 2 Casal", "Abc Outro Teste Ficticio 2", "Teste Ficticio 2", "Teste Ficticio 2 Filha");
+            "Teste Ficticio 2", "Teste Ficticio 2 Filha", "Aaa Teste Ficticio 2 Casal", "Abc Outro Teste Ficticio 2");
     }
 
     [Fact]

@@ -30,7 +30,7 @@
     {
         <BuscaDePacienteNaTela @ref="_busca" Pergunta="@(Marcar ? "Quem vai ser marcado?" : "Quem vai ser atendido?")"
                                Contexto="@ContextoDaBusca" SugestaoDeHoje="true" PermiteVerTodos="true"
-                               AoEscolher="EscolherAsync" AoCadastrar="@(PodeCadastrar ? EventCallback.Factory.Create(this, CadastrarAsync) : default)" />
+                               AoEscolher="EscolherAsync" AoCadastrar="@(PodeCadastrar ? EventCallback.Factory.Create<string>(this, CadastrarAsync) : default)" />
     }
     else
     {
@@ -971,9 +971,10 @@
         _autorizacaoCritica = _autorizacaoNaUltima = false;
         AtualizarFicha(paciente);
 
-        // A modalidade habitual do paciente, pelo código salvo; senão pela base.
-        var habitual = _modalidades.FirstOrDefault(m => m.Codigo == paciente.ModalidadePreferidaCodigo)
-                       ?? _modalidades.FirstOrDefault(m => m.Base == paciente.ModalidadePreferida);
+        // A modalidade habitual do paciente, só pelo código salvo (R4-D3): sem código ninguém a escolheu — a
+        // família sozinha é o padrão da entidade, e mostrá-la como "o de sempre dele" inventaria um hábito.
+        var habitual = string.IsNullOrWhiteSpace(paciente.ModalidadePreferidaCodigo) ? null
+            : _modalidades.FirstOrDefault(m => m.Codigo == paciente.ModalidadePreferidaCodigo);
         if (habitual is not null) DefinirModalidade(habitual, prever: false);
 
         // A prévia guardada é do paciente ANTERIOR: mostrar o número dele no cartão do novo é pior
@@ -1021,10 +1022,12 @@
         _ultimaPrevia = null;
     }
 
-    private async Task CadastrarAsync()
+    /// <summary>O termo da busca sem resultado já preenche o nome, o CPF ou o telefone (R3-D2).</summary>
+    private async Task CadastrarAsync(string? termo)
     {
         if (!Exigir(Permissao.EditarPaciente, "cadastrar paciente")) return;
-        if (await Formularios.CadastrarAsync() is not { } novo)
+        var (nome, telefone, documento) = CadastroPacienteNaTela.PreenchimentoDaBusca(termo);
+        if (await Formularios.CadastrarAsync(telefone, nome, documento) is not { } novo)
         {
             if (!Formularios.Disponivel) Notificacoes.Info(FormulariosDoPaciente.Indisponivel);
             return;

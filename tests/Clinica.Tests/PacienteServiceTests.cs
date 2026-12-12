@@ -62,7 +62,7 @@ public class PacienteServiceTests : IDisposable
     {
         await _pacientes.SalvarNovoAsync(Nova("Maria da Silva", "529.982.247-25"));
 
-        var erro = await Assert.ThrowsAsync<InvalidOperationException>(
+        var erro = await Assert.ThrowsAsync<CpfJaCadastradoException>(
             () => _pacientes.SalvarNovoAsync(Nova("Maria S.", "52998224725")));
 
         // O nome de quem já tem o CPF é o que transforma o erro em instrução.
@@ -82,7 +82,7 @@ public class PacienteServiceTests : IDisposable
         _db.Pacientes.Add(Nova("João Antigo", "529.982.247-25"));   // gravado direto, sem passar pelo serviço
         await _db.SaveChangesAsync();
 
-        var erro = await Assert.ThrowsAsync<InvalidOperationException>(
+        var erro = await Assert.ThrowsAsync<CpfJaCadastradoException>(
             () => _pacientes.SalvarNovoAsync(Nova("João A.", "52998224725")));
 
         erro.Message.Should().Contain("João Antigo");

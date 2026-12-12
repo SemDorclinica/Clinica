@@ -71,7 +71,7 @@
         @Recortes
         @if (AoCadastrar.HasDelegate && CadastroNaFileira)
         {
-            <button type="button" class="botao mini quem-novo" @onclick="AoCadastrar"><Icone Nome="mais" />Cadastrar paciente</button>
+            <button type="button" class="botao mini quem-novo" @onclick="() => AoCadastrar.InvokeAsync(string.Empty)"><Icone Nome="mais" />Cadastrar paciente</button>
         }
     </div>
 
@@ -125,7 +125,7 @@
             <span>Confira a grafia, tente o CPF ou o telefone.</span>
             @if (AoCadastrar.HasDelegate)
             {
-                <button type="button" class="botao primario" @onclick="AoCadastrar"><Icone Nome="mais" />Cadastrar "@_termo"</button>
+                <button type="button" class="botao primario" @onclick="() => AoCadastrar.InvokeAsync(_termo)"><Icone Nome="mais" />Cadastrar "@_termo"</button>
             }
         </div>
     }
@@ -149,8 +149,11 @@
     [Parameter] public bool PermiteVerTodos { get; set; }
     [Parameter] public int Limite { get; set; } = 30;
     [Parameter] public EventCallback<Paciente> AoEscolher { get; set; }
-    /// <summary>Com ele, o vazio da busca oferece cadastrar o paciente ali mesmo.</summary>
-    [Parameter] public EventCallback AoCadastrar { get; set; }
+    /// <summary>
+    /// Com ele, o vazio da busca oferece cadastrar o paciente ali mesmo. Recebe o texto buscado (vazio = o botão
+    /// da fileira), para o cadastro já abrir com o nome, o CPF ou o telefone digitado (R3-D2).
+    /// </summary>
+    [Parameter] public EventCallback<string> AoCadastrar { get; set; }
     /// <summary>
     /// Falso = o "Cadastrar paciente" da fileira não aparece (a tela já tem o botão no
     /// cabeçalho, com a barreira de permissão); o vazio da busca continua oferecendo o cadastro.

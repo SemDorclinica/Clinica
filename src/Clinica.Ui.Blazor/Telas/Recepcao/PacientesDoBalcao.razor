@@ -30,7 +30,7 @@
         {
             <button type="button" class="botao" @onclick="ImportarAsync" title="A importação da carteira do sistema anterior">Importar</button>
         }
-        <button type="button" class="botao primario" disabled="@(!PodeCadastrar)" @onclick="NovoAsync"
+        <button type="button" class="botao primario" disabled="@(!PodeCadastrar)" @onclick="() => NovoAsync(null)"
                 title="@(PodeCadastrar ? "Cadastrar um paciente novo" : "Cadastrar paciente exige acesso de edição do cadastro.")"><Icone Nome="mais" />Novo paciente</button>
     </CabecalhoPagina>
 
@@ -38,7 +38,7 @@
                            Contexto="Digite o nome, o CPF ou o telefone — ou escolha um recorte do cadastro."
                            SugestaoDeHoje="true" PermiteVerTodos="true" Limite="30"
                            AoEscolher="AbrirFichaAsync"
-                           AoCadastrar="@(PodeCadastrar ? EventCallback.Factory.Create(this, NovoAsync) : default)"
+                           AoCadastrar="@(PodeCadastrar ? EventCallback.Factory.Create<string>(this, NovoAsync) : default)"
                            CadastroNaFileira="false"
                            AoVerTodos="() => ListarAsync(FiltroListaPacientes.Todos)"
                            TodosMarcado="@(_filtro == FiltroListaPacientes.Todos)"
@@ -343,23 +343,27 @@
     }
 
     /// <summary>
-    /// O cadastro NOVO é o formulário Blazor. Gravado, a busca procura pelo NOME de quem nasceu
-    /// (o que a lista WPF fazia): mostra exatamente a ficha nova, em vez de "cadastrado" sobre a
-    /// tela em branco, que se leria como "não salvou".
+    /// O cadastro NOVO é o formulário Blazor. Vindo da busca sem resultado, ele já abre com o que foi digitado —
+    /// o nome, o CPF ou o telefone (R3-D2). Gravado, diz QUEM foi cadastrado e abre a FICHA nova (R2-D8: voltar
+    /// para a lista deixava o leigo sem saber se gravou); sem o acesso à ficha (ou sem ficha neste app), a busca
+    /// procura pelo nome de quem nasceu, como antes.
     /// </summary>
-    private async Task NovoAsync()
+    private async Task NovoAsync(string? termo)
     {
         if (!Exigir(Permissao.EditarPaciente, "cadastrar paciente")) return;
         try
         {
             var formularios = Servicos.GetRequiredService<FormulariosDoPaciente>();
-            var novo = await formularios.CadastrarAsync();
+            var (nome, telefone, documento) = CadastroPacienteNaTela.PreenchimentoDaBusca(termo);
+            var novo = await formularios.CadastrarAsync(telefone, nome, documento);
             if (novo is null)
             {
                 if (!formularios.Disponivel) Notificacoes.Info(FormulariosDoPaciente.Indisponivel);
                 return;
             }
-            Notificacoes.Sucesso("Paciente cadastrado.");
+            Notificacoes.Sucesso($"Paciente cadastrado: {novo.Nome}.");
+            if (Pode(Permissao.VerFichaPaciente) && await PedidoDaFichaDoBalcao.AbrirAsync(Servicos, Host, novo.Id, novo.Nome))
+                return;
             LargarRecorte();
             await CarregarRecortesAsync();
             if (_busca is not null) await _busca.BuscarAsync(novo.Nome);

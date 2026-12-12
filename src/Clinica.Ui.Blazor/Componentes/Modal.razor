@@ -7,7 +7,8 @@
   a moldura. Esc fecha (= Cancelar), e o clique FORA não fecha: formulário pela metade
   perdido por um clique no lugar errado é o pior desfecho de um modal.
   Esc com algo já digitado PERGUNTA antes de descartar (homologação 11/12, A30): um Esc dado
-  para fechar a lista de sugestões não pode levar o formulário inteiro junto.
+  para fechar a lista de sugestões não pode levar o formulário inteiro junto. O × pergunta igual
+  (R4-D2), e o Cancelar do formulário pode usar a MESMA pergunta por PedirParaFecharAsync.
 
   Maximizavel põe ao lado do × o botão de ocupar a tela inteira (o que a Window WPF tinha, e a
   clínica pediu de volta na prescrição de infusão): formulário longo cabe sem rolar a página.
@@ -29,7 +30,7 @@
                             aria-label="@(_maximizado ? "Restaurar o tamanho" : "Maximizar")" title="@(_maximizado ? "Restaurar o tamanho" : "Maximizar")"
                             @onclick="AlternarMaximizadoAsync">@(_maximizado ? "❐" : "□")</button>
                 }
-                <button type="button" class="fechar" aria-label="Fechar" @onclick="Fechar">×</button>
+                <button type="button" class="fechar" aria-label="Fechar" @onclick="PedirParaFecharAsync">×</button>
             </div>
         </header>
         <div class="modal-corpo" @oninput="Alterou" @onchange="Alterou">
@@ -88,9 +89,15 @@
 
     private void Alterou() => _alterado = true;
 
-    private async Task Tecla(KeyboardEventArgs e)
+    private Task Tecla(KeyboardEventArgs e) => e.Key == "Escape" ? PedirParaFecharAsync() : Task.CompletedTask;
+
+    /// <summary>
+    /// Fechar como o Esc e o ×: com algo digitado e não gravado, pergunta "Descartar o que foi digitado?" antes
+    /// (homologação 11/12/2026, A30 e R4-D2). O Cancelar do formulário chama isto pelo @ref.
+    /// </summary>
+    public async Task PedirParaFecharAsync()
     {
-        if (e.Key != "Escape" || _perguntando) return;
+        if (_perguntando) return;
         // Sem a camada de diálogos (teste que monta só o formulário), o Esc fecha como antes.
         var dialogos = Servicos.GetService(typeof(Clinica.Ui.Blazor.Hospedagem.Dialogos)) as Clinica.Ui.Blazor.Hospedagem.Dialogos;
         if (_alterado && dialogos is not null)

@@ -263,7 +263,7 @@ internal static partial class Program
             Conferir((await conferirCadastro.Pacientes.FindAsync(1001))!.Endereco is null,"Edição sem endereço persiste campo nulo");
 
         var novo=CadastroPacienteNaTela.Novo(modalidades);
-        novo.Nome="Cadastro de teste isolado";novo.Documento="111.444.777-35";novo.Endereco=null;
+        novo.Nome="Cadastro de teste isolado";novo.Sexo=Sexo.Feminino;novo.Documento="111.444.777-35";novo.Endereco=null;
         novo.Convenio=opcao;novo.Email="cadastro@example.com";novo.Telefone="22999990000";
         novo.DataNascimento=new DateOnly(1990,1,1);novo.Carteirinha="DEMO";novo.ValidadeCarteirinha=new DateOnly(2030,1,1);
         novo.Origem=OrigemPaciente.Indicacao;novo.IndicadoPor="Indicação fictícia";novo.Observacoes="Observação fictícia";

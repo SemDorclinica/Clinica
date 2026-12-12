@@ -356,9 +356,18 @@ public sealed class PacienteService
             .FirstOrDefault(p => p.Id != paciente.Id);
 
         if (repetido is not null)
-            throw new InvalidOperationException(
-                $"O CPF {Cpf.Formatar(cpf)} já está cadastrado para {repetido.Nome}. "
-                + "Abra a ficha dela em vez de criar outra — duas fichas da mesma pessoa "
-                + "partem o histórico em dois.");
+            throw new CpfJaCadastradoException(cpf, repetido.Id, repetido.Nome);
     }
+}
+
+/// <summary>
+/// O CPF já é de outra ficha (homologação 11/12/2026, R1-D6): leva QUEM é o dono, para o formulário oferecer o
+/// botão "Abrir a ficha de …" — a frase antiga mandava abrir a ficha e não dava como.
+/// </summary>
+public sealed class CpfJaCadastradoException(string cpf, int pacienteId, string nome)
+    : InvalidOperationException($"O CPF {Cpf.Formatar(cpf)} já está cadastrado para {nome}. "
+        + "Abra a ficha que já existe em vez de criar outra — duas fichas da mesma pessoa partem o histórico em dois.")
+{
+    public int PacienteId { get; } = pacienteId;
+    public string Nome { get; } = nome;
 }

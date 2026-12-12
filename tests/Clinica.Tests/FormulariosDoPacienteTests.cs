@@ -154,6 +154,7 @@ public sealed class FormulariosDoPacienteTests : IDisposable
         camada.Find("input.campo").Input("  Ana Nova  ");
         camada.Find("input[aria-label='CPF obrigatório']").Input(CpfValido);
         SelectDoConvenio(camada).Change(ConvenioCadastro.CodigoParticular);
+        camada.Find("select[aria-label='Sexo']").Change(nameof(Sexo.Feminino));
         Botao(camada, "Salvar cadastro").Click();
 
         var novo = await cadastro.WaitAsync(Prazo);
@@ -178,6 +179,7 @@ public sealed class FormulariosDoPacienteTests : IDisposable
         camada.Find("input.campo").Input("Rosa da Conversa");
         camada.Find("input[aria-label='CPF obrigatório']").Input(CpfValido);
         SelectDoConvenio(camada).Change(ConvenioCadastro.CodigoParticular);
+        camada.Find("select[aria-label='Sexo']").Change(nameof(Sexo.Feminino));
         Botao(camada, "Salvar cadastro").Click();
 
         var novo = await cadastro.WaitAsync(Prazo);
@@ -195,9 +197,10 @@ public sealed class FormulariosDoPacienteTests : IDisposable
 
         camada.Find("input.campo").Input("Ana Nova");
         Botao(camada, "Salvar cadastro").Click();
-        camada.WaitForAssertion(() => camada.Markup.Should().Contain("Escolha o convênio"), Prazo);
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain(CadastroPacienteNaTela.EscolhaOSexo), Prazo);
 
         SelectDoConvenio(camada).Change("UnimedPadrao");
+        camada.Find("select[aria-label='Sexo']").Change(nameof(Sexo.Feminino));
         camada.Find("input[aria-label='CPF obrigatório']").Input("123");
         Botao(camada, "Salvar cadastro").Click();
         camada.WaitForAssertion(() => camada.Markup.Should().Contain("CPF inválido"), Prazo);

@@ -19,10 +19,10 @@ public sealed class DadosDoCadastro
     public string? Endereco { get; set; }
     public DateOnly? DataNascimento { get; set; }
     /// <summary>
-    /// Feminino de partida (a maioria das fichas da clínica). Nulo = a pessoa tem de escolher: é como abre o cadastro do
-    /// PARCEIRO do casal (dez/2026, QA do Design), em que o "Feminino" de partida sairia errado sem ninguém perceber.
+    /// Nasce NULO: a pessoa tem de escolher (homologação 11/12/2026, R1-D5 — o "Feminino" de partida ficava marcado
+    /// em quem ninguém perguntou, e o leigo não troca). O Salvar recusa sem resposta.
     /// </summary>
-    public Sexo? Sexo { get; set; } = Clinica.Domain.Sexo.Feminino;
+    public Sexo? Sexo { get; set; }
 
     /// <summary>
     /// Nasce NULO no cadastro novo: "convênio ou particular?" é respondido por quem está com o
@@ -32,6 +32,7 @@ public sealed class DadosDoCadastro
 
     public string? Carteirinha { get; set; }
     public DateOnly? ValidadeCarteirinha { get; set; }
+    /// <summary>Nulo = "ainda não definida" (R4-D3): quem nunca veio não tem um "de sempre" no Marcar.</summary>
     public EntradaModalidade? ModalidadePreferida { get; set; }
     public bool PossuiApp { get; set; }
     public string? Observacoes { get; set; }
@@ -59,11 +60,11 @@ public sealed class DadosDoCadastro
 public sealed record RetratoDoCadastro(string Nome, string? Documento, string? Telefone, string? Email,
     string? Endereco, DateOnly? DataNascimento, Sexo? Sexo, string? Convenio, string? Carteirinha,
     DateOnly? ValidadeCarteirinha, bool PossuiApp, string? Observacoes, OrigemPaciente? Origem,
-    string? IndicadoPor, Categoria Categoria)
+    string? IndicadoPor, Categoria Categoria, string? Modalidade = null)
 {
     public static RetratoDoCadastro De(Paciente p) => new(p.Nome, p.Documento, p.Telefone, p.Email, p.Endereco,
         p.DataNascimento, p.Sexo, p.ConvenioCodigo ?? p.Convenio.ToString(), p.Carteirinha, p.ValidadeCarteirinha,
-        p.PossuiApp, p.Observacoes, p.Origem, p.IndicadoPor, p.Categoria);
+        p.PossuiApp, p.Observacoes, p.Origem, p.IndicadoPor, p.Categoria, p.ModalidadePreferidaCodigo);
 
     /// <summary>Os rótulos dos campos que mudaram entre os dois retratos, na ordem do formulário.</summary>
     public static IReadOnlyList<string> CamposMudados(RetratoDoCadastro antes, RetratoDoCadastro agora)
@@ -81,6 +82,7 @@ public sealed record RetratoDoCadastro(string Nome, string? Documento, string? T
         Ver("carteirinha", antes.Carteirinha, agora.Carteirinha);
         Ver("validade da carteirinha", antes.ValidadeCarteirinha, agora.ValidadeCarteirinha);
         Ver("aplicativo", antes.PossuiApp, agora.PossuiApp);
+        Ver("modalidade habitual", antes.Modalidade, agora.Modalidade);
         Ver("observações", antes.Observacoes, agora.Observacoes);
         Ver("origem", antes.Origem, agora.Origem);
         Ver("indicado por", antes.IndicadoPor, agora.IndicadoPor);
@@ -124,7 +126,29 @@ public static class CadastroPacienteNaTela
     public const string SemPermissao = "Seu acesso não permite editar o cadastro de pacientes.";
     public const string EscolhaOSexo = "Escolha o sexo do paciente.";
 
+    // O Salvar sempre responde (Clínico R9-D4).
+    public const string Gravando = "Gravando o cadastro…";
+    public const string AindaGravando = "Ainda gravando o cadastro — aguarde.";
+    public const string GravacaoDemorando =
+        "A gravação está demorando mais que o normal (internet ou servidor lento). Aguarde e não feche esta janela.";
+    public const string Salvo = "Cadastro salvo.";
+    public const string SalvoMasTelaFalhou =
+        "O cadastro FOI salvo, mas a tela não conseguiu se atualizar. Feche este formulário e procure o paciente pelo nome — não cadastre de novo.";
+
+    /// <summary>A falha da gravação: diz que NÃO salvou e o que fazer, com o motivo técnico no fim.</summary>
+    public static string FalhaAoSalvar(string motivo) =>
+        $"O cadastro não foi salvo. Confira a internet e clique em Salvar cadastro de novo. ({motivo})";
+
     public const string NascimentoNoFuturo = "A data de nascimento está no futuro. Confira o ano.";
+
+    /// <summary>O piso do nascimento (R1-D4/R2-D7/R12-D1): 01/01/1800 é ano digitado errado, não paciente de 226 anos.</summary>
+    public static readonly DateOnly NascimentoMinimo = new(1900, 1, 1);
+
+    public const string NascimentoAntesDe1900 = "A data de nascimento está antes de 1900. Confira o ano.";
+
+    /// <summary>A opção vazia da modalidade habitual (R4-D3).</summary>
+    public const string ModalidadeNaoDefinida = "Ainda não definida";
+
 
     public static IReadOnlyList<Sexo> Sexos { get; } = [Sexo.Feminino, Sexo.Masculino];
 
@@ -152,11 +176,52 @@ public static class CadastroPacienteNaTela
            ?? modalidades.FirstOrDefault();
 
     /// <summary>
-    /// O cadastro novo: nada de convênio, a modalidade padrão e a categoria que o convênio
-    /// sugerir quando ele for escolhido.
+    /// O cadastro novo: nada de convênio, de sexo nem de modalidade habitual (R1-D5/R4-D3 — o que vem marcado e
+    /// ninguém confere vira dado errado), e a categoria que o convênio sugerir quando ele for escolhido.
     /// </summary>
-    public static DadosDoCadastro Novo(IReadOnlyList<EntradaModalidade> modalidades)
-        => new() { ModalidadePreferida = ModalidadePadrao(modalidades) };
+    public static DadosDoCadastro Novo(IReadOnlyList<EntradaModalidade> modalidades) => new();
+
+    /// <summary>
+    /// O que a busca sem resultado já sabe (R3-D2): o texto digitado vai para o NOME quando tem letra; só com
+    /// dígitos, vai para o CPF quando é um CPF válido, senão para o TELEFONE (8 a 13 dígitos). Fora disso, nada.
+    /// </summary>
+    public static (string? Nome, string? Telefone, string? Documento) PreenchimentoDaBusca(string? termo)
+    {
+        var t = termo?.Trim();
+        if (string.IsNullOrEmpty(t)) return (null, null, null);
+        if (t.Any(char.IsLetter)) return (t, null, null);
+        var digitos = Cpf.Normalizar(t);
+        if (Cpf.Valido(digitos)) return (null, null, Cpf.Formatar(digitos));
+        return digitos.Length is >= 8 and <= 13 ? (null, t, null) : (null, null, null);
+    }
+
+    private static readonly HashSet<string> Particulas = new(StringComparer.Ordinal)
+        { "da", "de", "do", "das", "dos", "e", "di", "du", "van", "von" };
+
+    /// <summary>
+    /// O nome como ele é gravado (Clínico R8-D1 — "hml   r8 fluxo um   fictício" ia para o banco assim, e o PDF
+    /// mostrava): os espaços repetidos viram um, e cada palavra toda MINÚSCULA ganha a inicial maiúscula, menos as
+    /// partículas (da, de, do, das, dos, e) no meio do nome. Palavra que já tem alguma maiúscula fica como a pessoa
+    /// escreveu ("McDonald", "HML", "DA" de propósito) — corrigir quem digitou certo seria pior.
+    /// </summary>
+    public static string NormalizarNome(string? nome)
+    {
+        var partes = (nome ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < partes.Length; i++)
+        {
+            var parte = partes[i];
+            if (parte.Any(char.IsUpper) || !parte.Any(char.IsLetter)) continue;
+            if (i > 0 && Particulas.Contains(parte)) continue;
+            partes[i] = string.Join('-', parte.Split('-').Select(Capitalizar));
+        }
+        return string.Join(' ', partes);
+
+        static string Capitalizar(string s)
+        {
+            var idx = s.ToList().FindIndex(char.IsLetter);
+            return idx < 0 ? s : s[..idx] + char.ToUpper(s[idx], System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + s[(idx + 1)..];
+        }
+    }
 
     /// <summary>
     /// O que a ficha já tem, nos campos do formulário. O CÓDIGO do convênio vence; a família é
@@ -171,7 +236,8 @@ public static class CadastroPacienteNaTela
         return new DadosDoCadastro
         {
             Nome = p.Nome,
-            Documento = p.Documento,
+            // Formatado como no cadastro novo (R2-D9): "900.477.945-00", não "90047794500".
+            Documento = Cpf.Normalizar(p.Documento).Length == 11 ? Cpf.Formatar(p.Documento) : p.Documento,
             Telefone = p.Telefone,
             Email = p.Email,
             Endereco = p.Endereco,
@@ -181,9 +247,10 @@ public static class CadastroPacienteNaTela
                        ?? convenios.FirstOrDefault(c => c.Familia == p.Convenio),
             Carteirinha = p.Carteirinha,
             ValidadeCarteirinha = p.ValidadeCarteirinha,
-            ModalidadePreferida = modalidades.FirstOrDefault(m => m.Codigo == p.ModalidadePreferidaCodigo)
-                                  ?? modalidades.FirstOrDefault(m => m.Base == p.ModalidadePreferida)
-                                  ?? ModalidadePadrao(modalidades),
+            // Só pelo CÓDIGO (R4-D3): a família sozinha é o padrão da entidade (eletro), não uma escolha — e a
+            // migration de jul/2026 já deu código às fichas antigas. Sem código, "Ainda não definida".
+            ModalidadePreferida = p.ModalidadePreferidaCodigo is null ? null
+                : modalidades.FirstOrDefault(m => m.Codigo == p.ModalidadePreferidaCodigo),
             PossuiApp = p.PossuiApp,
             Observacoes = p.Observacoes,
             Origem = p.Origem,
@@ -206,7 +273,7 @@ public static class CadastroPacienteNaTela
     /// <summary>
     /// As recusas do Salvar, na ordem em que os campos aparecem no formulário (homologação, dez/2026:
     /// o CPF fica ACIMA do convênio, e a recusa antiga pedia o convênio enquanto o CPF errado esperava):
-    /// nome, sexo (só quando o formulário o abriu em branco — o parceiro do casal), CPF e endereço
+    /// nome, sexo (sempre: ele nasce em branco), CPF e endereço
     /// juntos (os dois campos sinalizados de uma vez), nascimento, convênio e por último o e-mail.
     /// </summary>
     /// <param name="telefoneGravado">O telefone que a ficha já tinha. Ficha importada com telefone fora do
@@ -229,6 +296,9 @@ public static class CadastroPacienteNaTela
         // mostrava "data a conferir" depois.
         if (d.DataNascimento is { } nasc && nasc > (hoje ?? DateOnly.FromDateTime(DateTime.Today)))
             return new(NascimentoNoFuturo);
+        // E o mesmo erro no outro sentido (R1-D4/R12-D1): 1800 no lugar de 1980.
+        if (d.DataNascimento is { } antigo && antigo < NascimentoMinimo)
+            return new(NascimentoAntesDe1900);
 
         // A frase diz as duas saídas, porque "escolha o convênio" não responde a quem não tem
         // convênio nenhum.
@@ -257,7 +327,7 @@ public static class CadastroPacienteNaTela
         ArgumentNullException.ThrowIfNull(paciente);
         if (d.Convenio is null) throw new InvalidOperationException("Escolha o convênio do paciente.");
 
-        paciente.Nome = d.Nome.Trim();
+        paciente.Nome = NormalizarNome(d.Nome);
         paciente.Documento = Limpar(d.Documento);
         paciente.Telefone = Limpar(d.Telefone);
         paciente.Email = EnderecoDeEmail.Normalizar(d.Email);
