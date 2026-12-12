@@ -41,8 +41,7 @@ public sealed record ResultadoBuscaDeVagas(
     public string Criterio
         => $"Vagas de {DuracaoMinutos} min para {Profissional}, de {APartirDe:dd/MM} a {AteQuando:dd/MM}"
            + (JornadaPresumida
-               ? $", das {Agendamento.AberturaPadraoGrade:HH:mm} às {Agendamento.FechamentoPadraoGrade:HH:mm} "
-                 + "de segunda a sábado — horário de atendimento não cadastrado em Profissionais e salas."
+               ? $", no horário padrão da clínica ({HorarioEfetivo.DescricaoDoPadrao}) — horário de atendimento não cadastrado em Profissionais e salas."
                : $", dentro do horário de atendimento dele ({Jornada}).");
 }
 

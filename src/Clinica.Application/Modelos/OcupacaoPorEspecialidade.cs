@@ -29,6 +29,20 @@ public sealed record CelulaDeOcupacao(DateOnly Dia, int? Livres, int Total, int 
 public sealed record MapaDeOcupacao(IReadOnlyList<LinhaDeOcupacao> Linhas, int Livres, int Total)
 {
     public int PercentualOcupado => Total == 0 ? 0 : (int)Math.Round(100.0 * (Total - Livres) / Total);
+
+    /// <summary>
+    /// R9-A2: a ocupação com UMA casa decimal, arredondada como a da Visão geral
+    /// (<c>MedidaOcupacao.Percentual</c>) — as duas telas mostram o mesmo número para o mesmo dado.
+    /// </summary>
+    public decimal? Percentual => Total == 0 ? null : Math.Round(100m * (Total - Livres) / Total, 1);
+
+    /// <summary>R9-A2: quem entrou na conta pelo horário padrão da clínica (sem horário cadastrado).</summary>
+    public IReadOnlyList<string> NoHorarioPadrao { get; init; } = [];
+
+    /// <summary>A nota do cartão de ocupação: os horários e, quando houver, quem está no horário padrão.</summary>
+    public string Nota => $"{Livres} horários livres de {Total}"
+        + (NoHorarioPadrao.Count == 0 ? ""
+            : $" · no horário padrão da clínica ({HorarioEfetivo.DescricaoDoPadrao}): {string.Join(", ", NoHorarioPadrao)}");
 }
 
 /// <summary>Os dois blocos do mapa, na ordem em que aparecem.</summary>
@@ -162,7 +176,11 @@ public static class OcupacaoPorEspecialidade
 
         return new MapaDeOcupacao(linhas,
             contados.Sum(id => porProfissional[id].livres.Values.Sum()),
-            contados.Sum(id => porProfissional[id].totais.Values.Sum()));
+            contados.Sum(id => porProfissional[id].totais.Values.Sum()))
+        {
+            NoHorarioPadrao = ativos.Where(p => contados.Contains(p.Id) && HorarioEfetivo.NoPadrao(p))
+                .Select(p => p.Rotulo).OrderBy(n => n, StringComparer.CurrentCulture).ToList(),
+        };
     }
 
     private static LinhaDeOcupacao LinhaDePreventivo(Profissional p, IReadOnlyList<Agendamento> marcados,

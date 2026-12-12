@@ -23,8 +23,9 @@ public sealed record DiaFechado(DateOnly Dia, string Motivo);
 /// É PURA, pela regra da casa: o que a tela afirma mora onde o <c>dotnet test</c> alcança.
 /// As regras que decidem:
 ///
-/// - **Só com jornada DECLARADA (horas).** Sem ela não há como dizer o que está livre, e
-///   presumir 7h–20h ofereceria vaga às 19h a quem sai às 17h. A tela diz que falta a jornada.
+/// - **O horário é o de <see cref="HorarioEfetivo"/>** (dez/2026, R9-A2): o cadastrado; sem
+///   cadastro, o horário padrão da clínica — a MESMA conta da ocupação, do mapa Por tipo e da
+///   Grade. A tela diz quando é o padrão.
 /// - **Trechos contíguos viram UM vão** (a hora em que ele começa): uma tarde livre não é
 ///   oito botões de meia hora — é "a tarde está livre a partir das 14:00".
 /// - **Colide o que OCUPA agenda** (cancelado e falta devolvem o horário), e o bloqueio
@@ -43,7 +44,6 @@ public static class VaosDaAgenda
         DateTime agora,
         int passoMinutos = Agendamento.DuracaoPadraoMinutos)
     {
-        if (!profissional.JornadaDeclarada) return [];
         if (passoMinutos <= 0) passoMinutos = Agendamento.DuracaoPadraoMinutos;
 
         var dele = horarios.Where(h => h.Ocupa && h.ProfissionalId == profissional.Id).ToList();
@@ -53,8 +53,8 @@ public static class VaosDaAgenda
         for (var dia = inicio; dia <= fim; dia = dia.AddDays(1))
         {
             if (dia < DateOnly.FromDateTime(agora)) continue;
-            // Vão livre só existe dentro de horário DECLARADO: sem faixa no dia não há o que medir.
-            foreach (var faixa in profissional.FaixasEm(dia.DayOfWeek) ?? [])
+            // Vão livre só existe dentro do horário que vale (o cadastrado, senão o padrão da clínica).
+            foreach (var faixa in HorarioEfetivo.FaixasDoDia(profissional, dia.DayOfWeek))
             {
                 var abre = dia.ToDateTime(faixa.Inicio);
                 var fecha = dia.ToDateTime(faixa.Fim);

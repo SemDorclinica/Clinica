@@ -55,8 +55,16 @@ public static class TelaDaEquipe
             ? $"{d} min por sessão"
             : $"padrão da clínica ({Agendamento.DuracaoPadraoMinutos} min)";
 
-    /// <summary>Quem não cadastrou horário: não é erro (a agenda aceita qualquer dia e hora) — é o que a linha diz.</summary>
-    public const string HorarioNaoCadastrado = "horário não cadastrado";
+    /// <summary>
+    /// O nome do profissional numa LISTA de escolha (homologação R9-D2/R1-D15): o MESMO nome das
+    /// telas da agenda (<see cref="Profissional.Rotulo"/> — o curto, senão o completo) e, quando
+    /// o completo é outro, ele ao lado — "Dra. Teste HML — Dra. Teste Homologação (fictícia)".
+    /// </summary>
+    public static string NomeNaLista(Profissional p)
+        => string.Equals(p.Rotulo, p.Nome, StringComparison.Ordinal) ? p.Nome : $"{p.Rotulo} — {p.Nome}";
+
+    /// <summary>Quem não cadastrou horário: não é erro — vale o horário padrão da clínica (HorarioEfetivo, R9-A2).</summary>
+    public static string HorarioNaoCadastrado => $"horário não cadastrado — vale o padrão da clínica ({Modelos.HorarioEfetivo.DescricaoDoPadrao})";
 
     /// <summary>O horário de atendimento como se lê — a MESMA frase da grade e da recusa (<see cref="Profissional.DescricaoJornada"/>).</summary>
     public static string Horario(Profissional p) => p.DescricaoJornada ?? HorarioNaoCadastrado;
@@ -140,6 +148,19 @@ public static class TelaDaEquipe
     // ==================== Ativar / desativar ====================
 
     /// <summary>
+    /// Clínico R8-A11 (homologação R2): o rótulo da caixa de situação é FIXO e diz o que ela faz —
+    /// "Ativo" (ou "Ativa", para sala), marcada = ativo. Antes ele trocava para "Inativo" ao
+    /// desmarcar, e a caixa vazia ao lado de "Inativo" lia-se como "inativo: não".
+    /// O efeito do estado atual vai na dica logo abaixo.
+    /// </summary>
+    public static string RotuloDaSituacao(bool ehSala) => ehSala ? "Ativa" : "Ativo";
+
+    /// <summary>A dica da caixa "Ativo" em Gestão › Acessos (o login).</summary>
+    public static string EfeitoDoAcesso(bool ativo) => ativo
+        ? "Marcada: pode entrar no sistema."
+        : "Desmarcada: não entra no sistema, mas continua na auditoria.";
+
+    /// <summary>
     /// O efeito de desativar, dito ANTES de a pessoa desmarcar a caixa. Desativar NÃO apaga nada
     /// nem desmarca ninguém: some dos seletores de marcação; os horários já marcados continuam na
     /// agenda, numa coluna marcada como de inativo (é o que impede a recepção de marcar outro
@@ -202,6 +223,35 @@ public static class TelaDaEquipe
     public static bool Permitida(OpcaoDeAtendimento opcao, string? especialidadePrincipal)
         => !EhPsicologia(especialidadePrincipal)
            || (opcao.EhConsulta && EhPsicologia(opcao.EspecialidadeCodigo));
+
+    /// <summary>
+    /// Clínico R5-D6 (homologação R2): o profissional NOVO abre só com a consulta da especialidade
+    /// principal marcada (nada, se ele ainda não tem especialidade) — antes vinha "sem restrição",
+    /// com as 13 modalidades marcadas, e uma enfermeira nova nascia habilitada para acupuntura e BSV.
+    /// O gerente marca o resto à mão; com nada marcado, o aviso de sempre diz que a recepção não
+    /// conseguirá marcar.
+    /// </summary>
+    public static bool MarcadaNaAberturaDoNovo(OpcaoDeAtendimento opcao, string? especialidadePrincipal)
+        => Permitida(opcao, especialidadePrincipal) && opcao.EhConsulta
+           && !string.IsNullOrWhiteSpace(especialidadePrincipal)
+           && string.Equals(opcao.EspecialidadeCodigo, especialidadePrincipal, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A dica do bloco "Atende na marcação" no cadastro NOVO.</summary>
+    public const string DicaDoNovo =
+        "Cadastro novo: vem marcada só a consulta da especialidade principal. Marque os tratamentos que este profissional faz.";
+
+    /// <summary>
+    /// Clínico R5-D5: a lista da tela já com o profissional recém-gravado (substitui pelo Id ou
+    /// acrescenta), na ordem da leitura (Ordem, Nome) — a tela mostra na hora, antes da releitura.
+    /// </summary>
+    public static List<Profissional> ComGravado(IEnumerable<Profissional> lista, Profissional gravado)
+        => lista.Where(p => p.Id != gravado.Id).Append(gravado)
+            .OrderBy(p => p.Ordem).ThenBy(p => p.Nome, StringComparer.Ordinal).ToList();
+
+    /// <summary>Clínico R5-D5: a confirmação do Salvar, dizendo quando a lista filtrada o esconde.</summary>
+    public static string MensagemDeGravado(bool novo, string nome, bool visivelNaLista)
+        => (novo ? $"{nome} cadastrado." : $"{nome} salvo.")
+           + (visivelNaLista ? "" : " Ele não aparece na lista por causa da busca ou do filtro de situação.");
 
     /// <summary>
     /// Como a linha abre: sem configuração (nulo) tudo o que é permitido vem MARCADO — é o que

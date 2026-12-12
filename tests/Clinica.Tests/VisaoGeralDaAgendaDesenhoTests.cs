@@ -76,7 +76,7 @@ public sealed class VisaoGeralDaAgendaDesenhoTests
         var k = VisaoGeralDaAgendaDesenho.Indicadores(Semana());
         Assert.Equal("4", k.Atendimentos);
         Assert.Equal("18,8%", k.Ocupacao);
-        Assert.Equal("de 1 profissional com horário (de 2)", k.OcupacaoNota);
+        Assert.Equal("de 1 profissional (de 2)", k.OcupacaoNota);
         Assert.Equal("13h", k.HorasLivres);
         Assert.Contains("1h fechado", k.HorasLivresNota);
         Assert.Equal("3", k.FaltasECancelamentos);
@@ -88,8 +88,12 @@ public sealed class VisaoGeralDaAgendaDesenhoTests
     {
         var d = Semana([new HorarioOcupacao(9, Segunda.ToDateTime(new TimeOnly(9, 0)), Segunda.ToDateTime(new TimeOnly(9, 30)), null,
             "Sem profissional", "Paciente", "Acupuntura", "Agendado", true)]);
-        Assert.Equal("Sem horário cadastrado: Bruno", VisaoGeralDaAgendaDesenho.LinhaSemHorario(d));
-        Assert.Equal(2, VisaoGeralDaAgendaDesenho.PrimeiroSemHorario(d));
+        // R9-A2: quem não cadastrou horário é medido no horário padrão da clínica, e a linha diz isso.
+        Assert.Null(VisaoGeralDaAgendaDesenho.LinhaSemHorario(d));
+        var noPadrao = d with { Profissionais = [d.Profissionais[0], d.Profissionais[1] with { HorarioPadrao = true }] };
+        Assert.Equal("No horário padrão da clínica (segunda a sábado, 07:00–20:00), sem horário cadastrado: Bruno",
+            VisaoGeralDaAgendaDesenho.LinhaSemHorario(noPadrao));
+        Assert.Equal(2, VisaoGeralDaAgendaDesenho.PrimeiroSemHorario(noPadrao));
         Assert.Equal("1 atendimento sem profissional", VisaoGeralDaAgendaDesenho.LinhaDeAtencao(d));
         var soAna = d with { Profissionais = [d.Profissionais[0]], Horarios = [] };
         Assert.Null(VisaoGeralDaAgendaDesenho.LinhaSemHorario(soAna));

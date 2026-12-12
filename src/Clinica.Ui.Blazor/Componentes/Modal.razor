@@ -57,6 +57,13 @@
 
     [Parameter] public EventCallback AoFechar { get; set; }
 
+    /// <summary>
+    /// O formulário pergunta SOZINHO antes de descartar (ele sabe o que mudou de verdade — o
+    /// horário de atendimento, R1-D14/R27-D3): o Esc chama o <see cref="AoFechar"/> direto, sem a
+    /// pergunta genérica, para não perguntar duas vezes.
+    /// </summary>
+    [Parameter] public bool PerguntaAoFechar { get; set; }
+
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
     private ElementReference _caixa;
@@ -100,7 +107,7 @@
         if (_perguntando) return;
         // Sem a camada de diálogos (teste que monta só o formulário), o Esc fecha como antes.
         var dialogos = Servicos.GetService(typeof(Clinica.Ui.Blazor.Hospedagem.Dialogos)) as Clinica.Ui.Blazor.Hospedagem.Dialogos;
-        if (_alterado && dialogos is not null)
+        if (_alterado && dialogos is not null && !PerguntaAoFechar)
         {
             _perguntando = true;
             try

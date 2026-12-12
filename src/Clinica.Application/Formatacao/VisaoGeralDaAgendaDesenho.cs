@@ -97,10 +97,14 @@ public static class VisaoGeralDaAgendaDesenho
         var r = d.Resumo;
         var comHorario = d.Profissionais.Count(p => !p.SemHorario);
         var total = d.Profissionais.Count;
+        // Quem não cadastrou horário é medido no horário PADRÃO da clínica (HorarioEfetivo,
+        // R9-A2) — a nota diz quantos, a mesma regra do mapa Por tipo e das vagas da Grade.
+        var noPadrao = d.Profissionais.Count(p => !p.SemHorario && p.HorarioPadrao);
         var ocupacaoNota = total == 0 ? "Nenhum profissional no período"
-            : comHorario == 0 ? "Ninguém tem horário de atendimento cadastrado"
-            : $"de {comHorario} {(comHorario == 1 ? "profissional" : "profissionais")} com horário"
-              + (comHorario < total ? $" (de {total})" : "");
+            : comHorario == 0 ? "Sem horário para medir no período"
+            : $"de {comHorario} {(comHorario == 1 ? "profissional" : "profissionais")}"
+              + (comHorario < total ? $" (de {total})" : "")
+              + (noPadrao == 0 ? "" : noPadrao == comHorario ? " · todos no horário padrão" : $" · {noPadrao} no horário padrão");
         var percentual = MedidaComHorario(d);
         var faltas = r.Cancelados + r.Faltas;
         return new IndicadoresVisaoGeral(
@@ -130,17 +134,19 @@ public static class VisaoGeralDaAgendaDesenho
     }
 
     /// <summary>
-    /// A linha discreta que substitui os avisos: "Sem horário cadastrado: Bianca, Dr. Marcos".
-    /// Nula quando todos têm horário.
+    /// A linha discreta de quem não cadastrou horário e está sendo medido no padrão da clínica:
+    /// "No horário padrão da clínica (segunda a sábado, 07:00–20:00), sem horário cadastrado:
+    /// Bianca, Dr. Marcos". Nula quando todos têm horário.
     /// </summary>
     public static string? LinhaSemHorario(OcupacaoAgenda d)
     {
-        var sem = d.Profissionais.Where(p => p.SemHorario).Select(p => p.Nome).ToList();
-        return sem.Count == 0 ? null : $"Sem horário cadastrado: {string.Join(", ", sem)}";
+        var sem = d.Profissionais.Where(p => p.HorarioPadrao).Select(p => p.Nome).ToList();
+        return sem.Count == 0 ? null
+            : $"No horário padrão da clínica ({HorarioEfetivo.DescricaoDoPadrao}), sem horário cadastrado: {string.Join(", ", sem)}";
     }
 
-    /// <summary>O primeiro sem horário — quem o "cadastrar" abre no editor.</summary>
-    public static int? PrimeiroSemHorario(OcupacaoAgenda d) => d.Profissionais.FirstOrDefault(p => p.SemHorario)?.Id;
+    /// <summary>O primeiro sem horário cadastrado — quem o "cadastrar" abre no editor.</summary>
+    public static int? PrimeiroSemHorario(OcupacaoAgenda d) => d.Profissionais.FirstOrDefault(p => p.HorarioPadrao)?.Id;
 
     /// <summary>Atendimentos sem profissional e fora do horário — a segunda linha discreta, quando há.</summary>
     public static string? LinhaDeAtencao(OcupacaoAgenda d)
@@ -267,7 +273,7 @@ public static class VisaoGeralDaAgendaDesenho
             deles.AddRange(doDia.Where(r => r.ProfissionalId == p.Id).Select(BlocoDaReserva));
             deles.Sort((a, b) => a.Esquerda.CompareTo(b.Esquerda));
             linhas.Add(new LinhaDoTempoProfissional(p.Id, p.Nome, p.SemHorario ? "horário não cadastrado"
-                : x?.Faixas is { Count: > 0 } fx2 ? string.Join(" e ", fx2.Select(f => f.ToString())) : "não atende",
+                : x?.Faixas is { Count: > 0 } fx2 ? string.Join(" e ", fx2.Select(f => f.ToString())) + (p.HorarioPadrao ? " (padrão)" : "") : "não atende",
                 estado, faixas, deles, atendidos));
         }
         var semProf = horarios.Where(h => h.ProfissionalId is null).Select(Bloco).ToList();
