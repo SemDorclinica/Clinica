@@ -544,6 +544,39 @@ public class ConsentimentoElegibilidadeTests : IDisposable
     }
 
     [Fact]
+    public async Task Elegibilidade_PacoteVencidoComSaldo_NaoDizSemSaldo()
+    {
+        // Rodada 3 (12/12): o aviso dizia "sem saldo — venceu … com saldo sobrando".
+        // Vencido com sessões sobrando é VENCIDO, e o balcão precisa ver quanto sobrou.
+        var pacienteId = await CriarPacienteAsync(Hoje.AddYears(1));
+        await ConsentirAsync(pacienteId);
+        await VenderPacoteAsync(pacienteId, sessoes: 10, validoAte: Hoje.AddDays(-1));
+
+        var resultado = await ComPacotes().ConferirAsync(pacienteId, Hoje);
+
+        var aviso = resultado.Alertas.Should().ContainSingle(a =>
+            a.Motivo == ImpedimentoElegibilidade.PacoteEsgotado).Subject;
+        aviso.Descricao.Should().Contain("vencido").And.Contain("10 de 10 sessões sobrando")
+            .And.NotContain("sem saldo");
+    }
+
+    [Fact]
+    public async Task Elegibilidade_PacoteEsgotado_DizSemSaldo()
+    {
+        var pacienteId = await CriarPacienteAsync(Hoje.AddYears(1));
+        await ConsentirAsync(pacienteId);
+        var pacote = await VenderPacoteAsync(pacienteId, sessoes: 1);
+        await new PacoteService(_repo).ConsumirAsync(pacote.Id, Hoje.AddDays(-1));
+
+        var resultado = await ComPacotes().ConferirAsync(pacienteId, Hoje);
+
+        resultado.Alertas.Should().ContainSingle(a =>
+            a.Motivo == ImpedimentoElegibilidade.PacoteEsgotado).Subject
+            .Descricao.Should().Contain("sem saldo — as sessões contratadas acabaram")
+            .And.NotContain("vencido");
+    }
+
+    [Fact]
     public async Task Elegibilidade_UltimaSessaoDoPacote_AvisaAntesDeAcabar()
     {
         // A hora barata de vender a renovação é com o paciente na frente — não depois,
