@@ -20,7 +20,7 @@ else
 {
     <div class="busca">
         <Icone Nome="busca" />
-        <input class="campo" placeholder="@Placeholder" value="@_termo" @oninput="Digitou" maxlength="80"
+        <input class="campo" placeholder="@Placeholder" @bind="_termo" @bind:event="oninput" @bind:after="DigitouAsync" maxlength="80"
                @onkeydown="Tecla" @onkeydown:stopPropagation="ListaAberta" data-enter-proprio />
     </div>
     @if (_erro is not null)
@@ -70,6 +70,10 @@ else
     private bool _buscou;
     private int _geracao;
     private CancellationTokenSource? _espera;
+
+    // @bind (e não value + @oninput): o renderizador sabe que o campo já tem o texto digitado
+    // e não o reescreve com um valor velho no meio da digitação rápida (homologação D32).
+    private Task DigitouAsync() => Digitou(new ChangeEventArgs { Value = _termo });
 
     private async Task Digitou(ChangeEventArgs e)
     {
