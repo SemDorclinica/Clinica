@@ -134,8 +134,9 @@ public class TrilhaEGuardaNaTelaTests
 
         var (cab, corpo) = TrilhaDeAuditoriaNaTela.Csv(linhas);
 
-        cab.Should().Equal("Quando", "Acao", "Operador", "Detalhe", "Referencias");
-        corpo.Single().Should().Equal("18/10/2026 14:05", "BaixaGuia", "ana", "Guia 123", "guia #1");
+        // G5-D2 (rodada 2): cabeçalho com acento e a ação em português, com o código ao lado.
+        cab.Should().Equal("Quando", "Ação", "Código da ação", "Operador", "Detalhe", "Referências");
+        corpo.Single().Should().Equal("18/10/2026 14:05", "Baixa da guia", "BaixaGuia", "ana", "Guia 123", "guia #1");
         TrilhaDeAuditoriaNaTela.NomeDoCsv(Hoje).Should().Be("auditoria-2026-10-18.csv");
     }
 

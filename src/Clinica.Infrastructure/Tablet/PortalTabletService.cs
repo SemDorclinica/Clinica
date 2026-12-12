@@ -54,7 +54,8 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
             CredencialVersao=ContratoTablet.Hash(u.SenhaHash), Dispositivo=dispositivo, ExpiraEm=Agora+7_200_000,
             AtividadeClinicaEm=Agora };
         db.SessoesTablet.Add(sessao);
-        await Auditar("TabletEntrada", null, Operador(u), "Acesso ao portal de coleta", ct);
+        var (acaoDeEntrada, detalheDeEntrada) = AcessoAoPortal.EventoDeEntrada(Destinos(u));
+        await Auditar(acaoDeEntrada, null, Operador(u), detalheDeEntrada, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (token,sessao);
