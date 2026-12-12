@@ -135,6 +135,11 @@ public sealed class MetaService
         if (valor < 0m)
             throw new InvalidOperationException("Meta negativa não significa nada — use zero.");
 
+        if (indicador is IndicadorMeta.Sessoes or IndicadorMeta.Retornos && valor != decimal.Truncate(valor))
+            throw new InvalidOperationException(indicador == IndicadorMeta.Sessoes
+                ? "Sessões é um número inteiro (ex.: 120)."
+                : "Use um número inteiro de pacientes.");
+
         if (indicador == IndicadorMeta.Ocupacao && valor > 100m)
             throw new InvalidOperationException(
                 "Ocupação é percentual: o máximo é 100. Agenda mais cheia que o horário de atendimento "
