@@ -2938,6 +2938,9 @@ namespace Clinica.Infrastructure.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<int?>("AgendamentoId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CodigoId")
                         .HasColumnType("integer");
 
@@ -2959,6 +2962,8 @@ namespace Clinica.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AgendamentoId");
 
                     b.HasIndex("CodigoId");
 

@@ -51,6 +51,19 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         var dto=json.GetProperty("evolucao").Deserialize<EvolucaoClinicaTablet>(ContratoTablet.Json)!;
         return new(Guid.NewGuid(),dto with {TextoEvolucao=texto});
     }
+    [Fact] public async Task R8_A1_R34_D1_abrir_o_atendimento_de_hoje_poe_a_linha_da_recepcao_em_atendimento()
+    {   // Homologação R2 da Recepção (dez/2026): a médica abria e a Agenda do dia continuava "Marcado"/"No local".
+        await Preparar();
+        await svc.AbrirAsync(sessao,horario.Id,default);
+        await db.Entry(horario).ReloadAsync();
+        Assert.NotNull(horario.InicioAtendimentoEm);
+        Assert.Equal(EtapaFila.EmAtendimento,horario.Etapa);
+        var primeira=horario.InicioAtendimentoEm;
+        await svc.AbrirAsync(sessao,horario.Id,default);   // reabrir não recarimba
+        await db.Entry(horario).ReloadAsync();
+        Assert.Equal(primeira,horario.InicioAtendimentoEm);
+        Assert.Contains(await db.Auditoria.Where(e=>e.AgendamentoId==horario.Id).Select(e=>e.Acao).ToListAsync(),a=>a=="FilaEntrada");
+    }
     [Fact] public async Task Agenda_e_modelos_nao_expoem_outro_profissional()
     {
         await Preparar();

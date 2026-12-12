@@ -44,8 +44,10 @@
         <div class="rd-navegador">
             <button type="button" class="botao icone" @onclick="() => IrParaAsync(DataDaAgenda.Andar(_dia, -1))" title="Dia anterior" aria-label="Dia anterior"><Icone Nome="esquerda" /></button>
             <div class="rd-dia-titulo">
-                <strong>@RodadaDeConfirmacao.TituloDoDia(_dia, Hoje)</strong>
-                <input class="campo rd-data" type="date" aria-label="Escolher o dia" value="@_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
+                <strong>@DataDaAgenda.Titulo(_dia, Hoje)</strong>
+                @* R6-D1/NOVO-3: o campo tem limite, e a data recusada é DITA (e o campo volta ao dia mostrado — a chave o recria). *@
+                <input @key="_chaveDoCampoDeData" class="campo rd-data" type="date" aria-label="Escolher o dia" min="@DataDaAgenda.MinimaNoCampo" max="@DataDaAgenda.MaximaNoCampo"
+                       value="@_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="EscolherDiaAsync" />
             </div>
             <button type="button" class="botao icone" @onclick="() => IrParaAsync(DataDaAgenda.Andar(_dia, 1))" title="Próximo dia" aria-label="Próximo dia"><Icone Nome="direita" /></button>
             @if (_dia != Hoje)
@@ -78,6 +80,15 @@
                     </button>
                 }
             </div>
+        }
+        @if (_avisoDaData is { } avisoDaData)
+        {
+            <div class="rd-aviso-data" data-aviso-data-fora><Aviso Tom="atencao" Texto="@avisoDaData" /></div>
+        }
+        @if (FaixaDeFechamento is { } fechadoNoDia)
+        {
+            @* R18-D1: o dia de férias não pode ter a cara de "ninguém marcou". *@
+            <div class="rd-fechada" role="status" data-agenda-fechada><Aviso Tom="info" Texto="@fechadoNoDia" /></div>
         }
         <button type="button" class="botao icone rd-atualizar" @onclick="() => CarregarAsync()" title="Atualizar (F5)@(_ultimaLeitura is { } u ? $" · lida às {u.ToString("HH:mm", Formato.PtBr)}" : "")" aria-label="Atualizar a agenda"><Icone Nome="atualizar" /></button>
     </section>
@@ -198,7 +209,7 @@
                                             <span class="secundario rd-so-compacto">@(l.TemSala ? $"{l.Profissional} · sala {l.Sala}" : l.Profissional)</span>
                                             @if (!string.IsNullOrWhiteSpace(l.Observacoes))
                                             {
-                                                <span class="secundario rd-obs">Obs.: @l.Observacoes</span>
+                                                <span class="secundario rd-obs" title="@l.Observacoes">Obs.: @l.Observacoes</span>
                                             }
                                             @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null || l.SeloDoCasal is not null)
                                             {
@@ -382,6 +393,10 @@
         </td>
     </tr>;
     private IReadOnlyList<ProfissionalDaAgenda> _profissionais = [];
+    private IReadOnlyList<BloqueioAgenda> _bloqueios = [];
+    private string? FaixaDeFechamento => FechamentosDaAgenda.FaixaDoDia(_bloqueios, _dia, _filtro.ProfissionalId);
+    private string? _avisoDaData;
+    private int _chaveDoCampoDeData;
     private FiltroAgendaDoDia _filtro = new();
     private RecorteAgendaDoDia _recorte = AgendaDoDiaNaTela.Recortar([], new());
 
@@ -537,6 +552,17 @@
                 Clinica.Application.Diagnostico.Registrar("Recepção — autorizações do dia não puderam ser lidas", ex);
             }
             // A reserva sem ficha (nov/2026): DEPOIS da agenda, no mesmo escopo. Falha aqui não derruba a agenda.
+            // A agenda FECHADA no dia (R18-D1): DEPOIS da agenda, no mesmo escopo. Falha só some a faixa.
+            IReadOnlyList<BloqueioAgenda> bloqueios = [];
+            try
+            {
+                var inicioDoDia = dia.ToDateTime(TimeOnly.MinValue);
+                bloqueios = await escopo.ServiceProvider.GetRequiredService<BloqueioAgendaService>().NoPeriodoAsync(inicioDoDia, inicioDoDia.AddDays(1));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Clinica.Application.Diagnostico.Registrar("Recepção — agenda fechada do dia não pôde ser lida", ex);
+            }
             IReadOnlyList<ReservaDeHorario> reservas = [];
             try
             {
@@ -550,6 +576,7 @@
 
             _dados = dados;
             _reservas = reservas;
+            _bloqueios = bloqueios;
             _autorizacoes = autorizacoes;
             _ultimaLeitura = DateTime.Now;
             _naoVerificado = false;
@@ -589,17 +616,24 @@
 
     private Task IrParaAsync(DateOnly dia)
     {
+        _avisoDaData = null;
+        _bloqueios = [];
         _dia = dia;
         _menu = null;
         _carregou = false; // dia novo: o esqueleto, não o dia anterior com cara de este
         return CarregarAsync();
     }
 
-    private Task EscolherDiaAsync(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-           && DataDaAgenda.Valida(d)
-            ? IrParaAsync(d)
-            : Task.CompletedTask;
+    private async Task EscolherDiaAsync(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            return; // campo ainda incompleto: nada a fazer
+        if (DataDaAgenda.Valida(d)) { await IrParaAsync(d); return; }
+        // NOVO-3: fora de 1901–2199 a tela DIZ, volta para hoje e o campo deixa de mostrar 9999.
+        _chaveDoCampoDeData++;
+        await IrParaAsync(Hoje);
+        _avisoDaData = DataDaAgenda.ForaDoIntervalo;
+    }
 
     private void Buscar(ChangeEventArgs e) { _filtro = _filtro with { Busca = e.Value?.ToString() ?? string.Empty }; Remontar(); }
     private void EscolherModalidade(ChangeEventArgs e) { _filtro = _filtro with { Modalidade = e.Value?.ToString() }; Remontar(); }
@@ -695,6 +729,9 @@
         {
             Clinica.Application.Diagnostico.Registrar($"Recepção — falha na {contexto}", ex);
             Notificacoes.Erro(ex.Message);
+            // R1-D12/R21-D2/R20-D1: a recusa quase sempre é "a aba estava velha" (outra máquina já mexeu).
+            // Relê em silêncio para a linha mostrar o que vale — sem isso o mesmo botão errado continuava ali.
+            await CarregarAsync(silencioso: true);
         }
         finally
         {
@@ -948,21 +985,26 @@
         // A MESMA pergunta da Grade: "Cancelar" mora ao lado de "Marcar falta". O pedido do
         // paciente (WhatsApp) é aceito aqui mesmo — a pergunta diz de onde veio.
         // Casal: o serviço cancela OS DOIS — a pergunta e o aviso dizem isso (homologação, dez/2026).
+        // R29-D1: a pergunta diz o dia por extenso; R2-D10: pede o motivo (vai para o histórico do horário).
+        var quando = CancelamentoNaAgenda.Quando(l.DataHora, l.Faixa);
         var (titulo, pergunta, confirmar) = l.PediuCancelar
-            ? ("Aceitar cancelamento", $"{l.Paciente} pediu pelo WhatsApp para cancelar o horário das {l.Horario}. Cancelar e liberar a vaga?"
+            ? ("Aceitar cancelamento", $"{l.Paciente} pediu pelo WhatsApp para cancelar o horário de {quando}. Cancelar e liberar a vaga?"
                 + (l.EhCasal ? " Os dois do casal saem da agenda." : ""), "Aceitar cancelamento")
-            : ("Cancelar horário", l.EhCasal
-                ? CasalNaTela.PerguntaCancelarNaLinha(l.Paciente, l.ParceiroDoCasal, l.Horario)
-                : $"Cancelar o horário de {l.Paciente} ({l.Horario})?", "Cancelar o horário");
+            : (CancelamentoNaAgenda.Titulo, l.EhCasal
+                ? CasalNaTela.PerguntaCancelarNaLinha(l.Paciente, l.ParceiroDoCasal, quando)
+                : CancelamentoNaAgenda.Pergunta(l.Paciente, l.DataHora, l.Faixa), CancelamentoNaAgenda.RotuloConfirmar);
         if (l.Etapa is EtapaFila.Chegou or EtapaFila.Chamado or EtapaFila.EmAtendimento) pergunta += RegraDaFalta.AvisoNoLocal(l.Paciente, l.Etapa == EtapaFila.EmAtendimento);
         // Registro de enfermagem ou evolução em escrita (R6-A10, R8-A1): a recepção decide sabendo.
         using (var escopo = Escopo())
             pergunta += await escopo.ServiceProvider.GetRequiredService<AgendaService>()
                 .AvisoAntesDeCancelarAsync(l.AgendamentoId, escopo.ServiceProvider.GetService<IRascunhosDaSessao>());
-        if (!await Dialogos.ConfirmarAsync(titulo, pergunta, perigoso: true, confirmar: confirmar, voltar: "Manter o horário")) return false;
+        var motivo = await Dialogos.PerguntarTextoAsync(titulo, CancelamentoNaAgenda.Mensagem(pergunta, null),
+            textoInicial: l.PediuCancelar ? CancelamentoNaAgenda.MotivoDoPedidoPeloWhatsApp : null,
+            confirmar: confirmar, voltar: CancelamentoNaAgenda.RotuloVoltar, perigoso: true);
+        if (string.IsNullOrWhiteSpace(motivo)) return false;
         IReadOnlyList<string> avisos;
         using (var escopo = Escopo())
-            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarAsync(l.AgendamentoId, Operador);
+            avisos = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarComMotivoAsync(l.AgendamentoId, motivo, Operador);
         if (avisos.Count > 0) await Dialogos.AvisoAsync($"Atenção — {l.Paciente}", string.Join("\n\n", avisos));
         Notificacoes.Info(l.EhCasal ? CasalNaTela.FeitoCancelarCasal(l.Paciente, l.ParceiroDoCasal) : $"Agendamento de {l.Paciente} cancelado.");
         return true;

@@ -2774,6 +2774,25 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public Task<bool> TemEvolucaoEnfermagemVigenteNoHorarioAsync(int agendamentoId, CancellationToken ct = default)
         => ConsultaEnfermagemVigenteNoHorario(agendamentoId).AnyAsync(ct);
 
+    public Task<Agendamento?> CanceladoComEnfermagemNoDiaAsync(int pacienteId, DateOnly dia, int excetoAgendamentoId,
+        CancellationToken ct = default)
+        => ConsultaCanceladoComEnfermagemNoDia(pacienteId, dia, excetoAgendamentoId).FirstOrDefaultAsync(ct);
+
+    /// <summary>R8-A2: o horário CANCELADO do paciente, no mesmo dia, que tem registro de enfermagem vigente (o mais tarde primeiro).</summary>
+    public IQueryable<Agendamento> ConsultaCanceladoComEnfermagemNoDia(int pacienteId, DateOnly dia, int excetoAgendamentoId)
+    {
+        var inicio = dia.ToDateTime(TimeOnly.MinValue);
+        var fim = inicio.AddDays(1);
+        return _db.Agendamentos.AsNoTracking()
+            .Where(a => a.PacienteId == pacienteId && a.Id != excetoAgendamentoId && a.Status == StatusAgendamento.Cancelado
+                        && a.DataHora >= inicio && a.DataHora < fim
+                        && _db.EvolucoesEnfermagem.Any(e => e.AgendamentoId == a.Id && e.CanceladaEm == null))
+            .OrderByDescending(a => a.DataHora).ThenByDescending(a => a.Id);
+    }
+
+    public async Task<IReadOnlyList<EvolucaoEnfermagem>> EvolucoesEnfermagemDoHorarioAsync(int agendamentoId, CancellationToken ct = default)
+        => await _db.EvolucoesEnfermagem.Where(e => e.AgendamentoId == agendamentoId).OrderBy(e => e.Id).ToListAsync(ct);
+
     public IQueryable<EvolucaoEnfermagem> ConsultaEnfermagemVigenteNoHorario(int agendamentoId)
         => _db.EvolucoesEnfermagem.Where(e => e.AgendamentoId == agendamentoId && e.CanceladaEm == null
             && !_db.EvolucoesEnfermagem.Any(r => r.RetificaEvolucaoId == e.Id));
@@ -4028,6 +4047,13 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task RegistrarAuditoriaAsync(EventoAuditoria evento, CancellationToken ct = default)
         => await _db.Auditoria.AddAsync(evento, ct);
+
+    public async Task<IReadOnlyList<EventoAuditoria>> RastroDoHorarioAsync(int agendamentoId, int limite = 100, CancellationToken ct = default)
+        => await _db.Auditoria.AsNoTracking()
+            .Where(e => e.AgendamentoId == agendamentoId)
+            .OrderBy(e => e.DataHora).ThenBy(e => e.Id)
+            .Take(limite)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<EventoAuditoria>> EventosAuditoriaAsync(int limite = 200, CancellationToken ct = default)
         => await _db.Auditoria.AsNoTracking()
