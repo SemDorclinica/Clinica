@@ -436,9 +436,7 @@ public static class AcoesDoDocumento
 
             var motivo = dialogo.PerguntarTexto(
                 "Cancelar documento",
-                $"Por que o(a) {doc.Rotulo.ToLowerInvariant()} {doc.Numero} está sendo cancelado? "
-                + "Ele continua na lista, marcado como cancelado — a via impressa não desaparece "
-                + "por ser apagada do sistema.");
+                EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
 
             // Motivo OBRIGATÓRIO: `PerguntarTexto` devolve nulo quando a pessoa desiste, e
             // aqui o vazio não é resposta (checagem 39).

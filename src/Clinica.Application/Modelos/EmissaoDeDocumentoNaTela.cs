@@ -21,6 +21,23 @@ namespace Clinica.Application.Modelos;
 /// </summary>
 public static class EmissaoDeDocumentoNaTela
 {
+    /// <summary>
+    /// O que o topo da folha diz enquanto a lista de quem emite ainda está sendo lida (homologação
+    /// 11/12, R1-D19): sem isso a lista vinha vazia e os botões apagados por 1–2 s, e o leigo
+    /// concluía que não podia emitir.
+    /// </summary>
+    public const string CarregandoEmitentes = "Carregando quem pode emitir…";
+
+    /// <summary>
+    /// A pergunta do cancelamento de um documento clínico (homologação 11/12, R1-D20). A frase antiga
+    /// era "Por que o(a) declaração … está sendo cancelado? Ele continua…" — o artigo e o particípio
+    /// não acompanhavam o tipo. O sujeito agora é sempre "o documento", e o tipo vai entre parênteses:
+    /// a concordância fica certa para todo papel, inclusive os que ainda não existem.
+    /// </summary>
+    public static string PerguntaDoCancelamento(string rotulo, string numero)
+        => $"Por que o documento {numero} ({rotulo}) está sendo cancelado? "
+           + "Ele continua na lista, marcado como cancelado — a via impressa não desaparece por ser apagada do sistema.";
+
     /// <summary>Os tipos que se escrevem à mão — a régua de abas do topo da folha.</summary>
     public static IReadOnlyList<TipoDocumentoClinico> Tipos { get; } =
     [

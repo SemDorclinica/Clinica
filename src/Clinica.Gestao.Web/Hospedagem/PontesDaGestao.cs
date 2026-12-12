@@ -296,8 +296,7 @@ public sealed class DocumentosDaGestao(
             SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico");
 
             var motivo = await dialogos.PerguntarTextoAsync("Cancelar documento",
-                $"Por que o(a) {doc.Rotulo.ToLowerInvariant()} {doc.Numero} está sendo cancelado? "
-                + "Ele continua na lista, marcado como cancelado — a via impressa não desaparece por ser apagada do sistema.");
+                EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
             // Motivo OBRIGATÓRIO: nulo é desistência, e o vazio não é resposta.
             if (string.IsNullOrWhiteSpace(motivo)) return new ResultadoDoAto(Silencioso: true);
 

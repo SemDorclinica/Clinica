@@ -18,6 +18,23 @@ public static class Cpf
             : d;
     }
 
+    /// <summary>
+    /// CNPJ como 00.000.000/0000-00 (homologação R2, R16-D4: o cabeçalho dos PDFs imprimia
+    /// "CNPJ 00000000000000"). Sem 14 dígitos devolve o que foi cadastrado, aparado — melhor
+    /// imprimir o cadastro como está do que inventar pontos num número incompleto.
+    /// </summary>
+    public static string FormatarCnpj(string? entrada)
+    {
+        var d = Normalizar(entrada);
+        return d.Length == 14
+            ? $"{d[..2]}.{d[2..5]}.{d[5..8]}/{d[8..12]}-{d[12..]}"
+            : (entrada ?? string.Empty).Trim();
+    }
+
+    /// <summary>CPF (11 dígitos) ou CNPJ (14) com a máscara de cada um — o "CPF/CNPJ" do destinatário.</summary>
+    public static string FormatarCpfOuCnpj(string? entrada)
+        => Normalizar(entrada).Length == 14 ? FormatarCnpj(entrada) : Formatar(entrada);
+
     /// <summary>Valida o CPF pelos dígitos verificadores. Vazio é considerado inválido.</summary>
     public static bool Valido(string? entrada)
     {

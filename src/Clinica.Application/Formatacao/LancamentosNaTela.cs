@@ -118,6 +118,27 @@ public static class LancamentosNaTela
         return (inicio, fim, null);
     }
 
+    /// <summary>R8-D2: a data apagada (ou o ano ainda pela metade) pede a data — não é "passa de 366 dias".</summary>
+    public const string DeVazio = "Escolha a data inicial.";
+    public const string AteVazio = "Escolha a data final.";
+
+    /// <summary>
+    /// O valor do campo de data (yyyy-MM-dd). Falso para o vazio e para o ano impossível que o
+    /// campo emite enquanto a pessoa ainda digita (0002, 0020, 0202) — os dois pedem a data.
+    /// </summary>
+    public static bool LerData(string? valor, out DateOnly data)
+        => DateOnly.TryParseExact(valor, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out data)
+           && data.Year >= 1900;
+
+    /// <summary>
+    /// R8-D1: De depois do Até é ordenado (a tela troca os dois campos) — e DIZ que trocou.
+    /// Nulo = nada a dizer.
+    /// </summary>
+    public static string? FraseDaTroca(DateOnly de, DateOnly ate)
+        => de > ate
+            ? $"Troquei De e Até: a data inicial era depois da final. Mostrando de {ate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} a {de.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}."
+            : null;
+
     /// <summary>
     /// Releitura ao VOLTAR à aba: só quando o período inclui hoje. A sessão lançada na aba do
     /// lado nasce com a data de hoje; um período antigo não pode ter mudado, e reconsultá-lo a

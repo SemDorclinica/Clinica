@@ -301,9 +301,7 @@ public sealed class DocumentosClinicosPdfService
                         {
                             c.Item().Text(nomeClinica).Bold().FontSize(15).FontColor(AzulEscuro);
 
-                            var registro = JuntarComSeparador(
-                                Prefixado("CNPJ ", prestador?.Cnpj),
-                                Prefixado("CNES ", prestador?.Cnes));
+                            var registro = LinhaDoRegistro(prestador);
                             if (registro is not null)
                                 c.Item().Text(registro).FontSize(8.5f).FontColor(TextoSecundario);
 
@@ -1306,6 +1304,14 @@ public sealed class DocumentosClinicosPdfService
 
     private static string? PrimeiroPreenchido(params string?[] valores)
         => valores.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+    /// <summary>
+    /// "CNPJ 00.000.000/0000-00 · CNES 9999999" do cabeçalho (R16-D4: o CNPJ saía cru na
+    /// declaração, no atestado e no termo, e com máscara no recibo e no orçamento).
+    /// </summary>
+    internal static string? LinhaDoRegistro(DadosPrestador? prestador) => JuntarComSeparador(
+        Prefixado("CNPJ ", prestador?.CnpjImpresso),
+        Prefixado("CNES ", prestador?.Cnes));
 
     private static string? Prefixado(string prefixo, string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : prefixo + valor;

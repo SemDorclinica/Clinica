@@ -41,7 +41,7 @@
         }
         else
         {
-            <div class="rec-lanc-periodo" role="group" aria-label="Período">
+            <div class="rec-lanc-periodo" role="group" aria-label="Período" @key="_versaoDasDatas">
                 <label><span>De</span><input type="date" class="campo" value="@_de.ToString("yyyy-MM-dd")" @onchange="DeMudouAsync" /></label>
                 <label><span>Até</span><input type="date" class="campo" value="@_ate.ToString("yyyy-MM-dd")" @onchange="AteMudouAsync" /></label>
             </div>
@@ -53,6 +53,10 @@
     @if (_recusa is not null)
     {
         <Aviso Tom="atencao" Texto="@_recusa" />
+    }
+    else if (!VendoRelatorio && _troca is not null)
+    {
+        <Aviso Tom="info" Texto="@_troca" />
     }
 
     @if (!VendoRelatorio && !_naoVerificado && _lido && _recusa is null)
@@ -402,6 +406,9 @@
     private bool _naoVerificado;
     private string? _erro;
     private string? _recusa;
+    /// <summary>R8-D1: "Troquei De e Até…" — some na próxima mudança de datas.</summary>
+    private string? _troca;
+    private int _versaoDasDatas;
     private int _geracao;
     private LinhaLancamentoBalcao? _estornando;
     private LinhaLancamentoBalcao? _abrindo;
@@ -433,17 +440,47 @@
 
     private Task DeMudouAsync(ChangeEventArgs e)
     {
-        if (DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var d)) { _de = d; return CarregarAsync(); }
-        return Task.CompletedTask;
+        if (!LancamentosNaTela.LerData(e.Value?.ToString(), out var d)) { SemNumeros(LancamentosNaTela.DeVazio); return Task.CompletedTask; }
+        _de = d;
+        return DatasMudaramAsync();
     }
 
     private Task AteMudouAsync(ChangeEventArgs e)
     {
-        if (DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var d)) { _ate = d; return CarregarAsync(); }
-        return Task.CompletedTask;
+        if (!LancamentosNaTela.LerData(e.Value?.ToString(), out var d)) { SemNumeros(LancamentosNaTela.AteVazio); return Task.CompletedTask; }
+        _ate = d;
+        return DatasMudaramAsync();
     }
 
-    private Task HojeAsync() { _de = Hoje; _ate = Hoje; return CarregarAsync(); }
+    /// <summary>
+    /// R8-D1: De depois do Até — os CAMPOS trocam (a chave recria os dois, senão o campo que já
+    /// mostrava a data certa por coincidência ficaria com o que a pessoa digitou) e a tela diz.
+    /// </summary>
+    private Task DatasMudaramAsync()
+    {
+        _troca = LancamentosNaTela.FraseDaTroca(_de, _ate);
+        if (_troca is not null)
+        {
+            (_de, _ate) = (_ate, _de);
+            _versaoDasDatas++;
+        }
+        return CarregarAsync();
+    }
+
+    private Task HojeAsync() { _de = Hoje; _ate = Hoje; _troca = null; return CarregarAsync(); }
+
+    /// <summary>Período recusado não mostra número nenhum (R8-A2): nem os do período anterior.</summary>
+    private void SemNumeros(string recusa)
+    {
+        ++_geracao;
+        _recusa = recusa;
+        _troca = null;
+        _carregadas = [];
+        _linhas = [];
+        _marcacoes = [];
+        _linhasMarcacoes = [];
+        Carregando = false;
+    }
 
     /// <summary>
     /// Lê o período. Descarte de resposta fora de ordem: mexer nas datas dispara carga a cada
@@ -458,11 +495,7 @@
         {
             // R8-A2 (homologação 11/12/2026): o aviso aparecia, mas os cartões e a lista seguiam com os
             // números do período anterior, sob as datas novas. Período recusado não mostra número nenhum.
-            _carregadas = [];
-            _linhas = [];
-            _marcacoes = [];
-            _linhasMarcacoes = [];
-            Carregando = false;
+            SemNumeros(recusa);
             return;
         }
 

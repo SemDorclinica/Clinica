@@ -50,8 +50,52 @@ public sealed class CapaFaturamentoService
     {
         var atendimento = await _repo.ObterAtendimentoAsync(atendimentoId, ct)
             ?? throw new InvalidOperationException($"Atendimento {atendimentoId} não encontrado.");
-        return GerarPdf(atendimento, prestador);
+        return GerarPdf(atendimento, prestador, await CompletarAsync(atendimento, ct));
     }
+
+    /// <summary>
+    /// R8-A4 (homologação 12/2026): a capa saía sem valor e sem executante. O VALOR só existe na
+    /// guia ANS conferida na baixa (<see cref="GuiaTissConsulta.ValorProcedimento"/>) — o
+    /// atendimento não guarda preço de convênio —, então a guia de cada código é lida aqui (em
+    /// sequência: o mesmo DbContext). O executante é o da guia; sem guia conferida, o profissional
+    /// do horário que originou o atendimento. Devolve o executante (nulo = ninguém registrado).
+    /// </summary>
+    private async Task<string?> CompletarAsync(Atendimento atendimento, CancellationToken ct)
+    {
+        foreach (var c in atendimento.Codigos.Where(c => c.GuiaAns is null && c.Id != 0).ToList())
+            await _repo.ObterCodigoAsync(c.Id, ct); // a identidade do contexto liga c.GuiaAns
+        if (Executante(atendimento.Codigos, null) is { } daGuia) return daGuia;
+        var horario = await _repo.AgendamentoDoAtendimentoAsync(atendimento.Id, ct);
+        if (horario?.ProfissionalId is not { } profissionalId) return null;
+        var profissional = await _repo.ObterProfissionalAsync(profissionalId, ct);
+        return string.IsNullOrWhiteSpace(profissional?.Nome) ? null : profissional!.Nome.Trim();
+    }
+
+    /// <summary>O executante da capa: o nome da guia ANS (a primeira que o tiver), senão o da agenda.</summary>
+    public static string? Executante(IEnumerable<CodigoFaturamento> codigos, string? daAgenda)
+        => codigos.Select(c => c.GuiaAns?.NomeProfissional?.Trim()).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+           ?? (string.IsNullOrWhiteSpace(daAgenda) ? null : daAgenda.Trim());
+
+    /// <summary>O valor da guia na capa: o da guia ANS conferida; sem ela, "—" (o sistema não tem o número).</summary>
+    public static string ValorDaGuia(CodigoFaturamento c)
+        => c.GuiaAns is { ValorProcedimento: > 0m } g
+            ? g.ValorProcedimento.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))
+            : "—";
+
+    /// <summary>
+    /// A categoria com o que ela QUER DIZER (R8-A4: "Categoria Amarela" saía sem explicação).
+    /// É a decisão da regra do convênio no lançamento — se haverá 2º código.
+    /// </summary>
+    public static string ExplicarCategoria(Categoria categoria) => categoria switch
+    {
+        Categoria.Verde => "Verde — acupuntura + eletro: haverá 2º código",
+        Categoria.Amarela => "Amarela — só acupuntura: não haverá 2º código",
+        Categoria.Vermelha => "Vermelha — Petrobras: código de prioridade",
+        _ => categoria.ToString()
+    };
+
+    public const string NotaDoValor =
+        "Valor: o da guia TISS conferida na baixa. Guia ainda sem baixa conferida não tem valor no sistema e sai \"—\".";
 
     /// <summary>Gera a capa de conclusão se a fatura estiver concluída (usado ao dar a baixa da última guia).</summary>
     public async Task<CapaConclusao> GerarConclusaoAsync(int atendimentoId, DadosPrestador? prestador = null, CancellationToken ct = default)
@@ -60,11 +104,12 @@ public sealed class CapaFaturamentoService
             ?? throw new InvalidOperationException($"Atendimento {atendimentoId} não encontrado.");
         var concluido = EstaConcluido(atendimento);
         return new CapaConclusao(concluido, atendimento.Numero, atendimento.Data,
-            concluido ? GerarPdf(atendimento, prestador) : null);
+            concluido ? GerarPdf(atendimento, prestador, await CompletarAsync(atendimento, ct)) : null);
     }
 
-    public byte[] GerarPdf(Atendimento atendimento, DadosPrestador? prestador = null)
+    public byte[] GerarPdf(Atendimento atendimento, DadosPrestador? prestador = null, string? executanteDaAgenda = null)
     {
+        var executante = Executante(atendimento.Codigos, executanteDaAgenda);
         var paciente = atendimento.Paciente;
         var concluido = EstaConcluido(atendimento);
         var nomeClinica = PrimeiroPreenchido(prestador?.NomeFantasia, prestador?.RazaoSocial) ?? "Clínica";
@@ -96,7 +141,7 @@ public sealed class CapaFaturamentoService
                                 c.Item().Text(prestador.RazaoSocial!).FontSize(8.5f).FontColor(TextoSecundario);
 
                             var registro = JuntarComSeparador(
-                                Prefixado("CNPJ ", prestador?.Cnpj),
+                                Prefixado("CNPJ ", prestador?.CnpjImpresso),
                                 Prefixado("CNES ", prestador?.Cnes));
                             if (registro is not null)
                                 c.Item().Text(registro).FontSize(8.5f).FontColor(TextoSecundario);
@@ -162,6 +207,16 @@ public sealed class CapaFaturamentoService
                                 t.Span(atendimento.Categoria.ToString()).FontSize(9.5f);
                             });
                         });
+                        c.Item().PaddingTop(4).Row(r =>
+                        {
+                            r.RelativeItem().Text(t =>
+                            {
+                                t.Span("Profissional executante  ").FontSize(8.5f).FontColor(TextoSecundario);
+                                t.Span(executante ?? "não registrado").FontSize(9.5f);
+                            });
+                        });
+                        c.Item().PaddingTop(2).Text($"Categoria {ExplicarCategoria(atendimento.Categoria)}.")
+                            .FontSize(8f).FontColor(TextoSecundario);
                     });
 
                     // Tabela de códigos/guias
@@ -173,7 +228,8 @@ public sealed class CapaFaturamentoService
                             c.RelativeColumn(3);    // código
                             c.RelativeColumn(1.2f); // ordem
                             c.RelativeColumn(2);    // faturar em
-                            c.RelativeColumn(3);    // como obter
+                            c.RelativeColumn(2.6f); // como obter
+                            c.RelativeColumn(2);    // valor
                             c.RelativeColumn(3);    // situação
                         });
 
@@ -184,7 +240,7 @@ public sealed class CapaFaturamentoService
                             .Text(s).SemiBold().FontSize(9).FontColor(TextoSecundario);
 
                         HeaderCell("Código"); HeaderCell("Ordem"); HeaderCell("Faturar em");
-                        HeaderCell("Como obter"); HeaderCell("Situação");
+                        HeaderCell("Como obter"); HeaderCell("Valor"); HeaderCell("Situação");
 
                         var linha = 0;
                         foreach (var c in atendimento.Codigos)
@@ -199,6 +255,7 @@ public sealed class CapaFaturamentoService
                             Cell().Text(c.Ordem == OrdemCodigo.Primeiro ? "1º" : "2º").FontSize(9.5f);
                             Cell().Text(c.DataPrevistaFaturamento.ToString("dd/MM/yyyy")).FontSize(9.5f);
                             Cell().Text(RotuloForma(c.FormaObtencao)).FontSize(9.5f);
+                            Cell().AlignRight().Text(ValorDaGuia(c)).FontSize(9.5f);
 
                             var situacao = Cell();
                             if (c.Baixado)
@@ -209,6 +266,8 @@ public sealed class CapaFaturamentoService
                                 situacao.Text("Aberto").FontSize(9.5f).SemiBold().FontColor(LaranjaForte);
                         }
                     });
+
+                    col.Item().Text(NotaDoValor).FontSize(8f).FontColor(TextoSecundario);
 
                     if (!string.IsNullOrWhiteSpace(atendimento.Observacoes))
                         col.Item().Background(FundoSuave).Border(1).BorderColor(Borda).Padding(10).Text(t =>
