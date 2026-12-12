@@ -17,7 +17,7 @@
     <ChildContent>
         <div class="guia-glosas">
             <div class="guia-glosas-lista">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar por código ou palavra…" value="@_termo" @oninput="TermoMudou" maxlength="60" aria-label="Buscar motivo de glosa" /></div>
+                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Buscar por código ou palavra…" @bind="_termo" @bind:event="oninput" @bind:after="TermoMudou" maxlength="60" aria-label="Buscar motivo de glosa" /></div>
                 @if (_motivos.Count == 0)
                 {
                     <EstadoVazio Titulo="Nenhum motivo bate com a busca" Descricao="Tente o código do demonstrativo ou outra palavra." />
@@ -86,9 +86,9 @@
         _selecionado = MotivosGlosa.Obter(CodigoInicial) ?? _motivos.FirstOrDefault();
     }
 
-    private void TermoMudou(ChangeEventArgs e)
+    private void TermoMudou()
     {
-        _termo = e.Value?.ToString() ?? string.Empty;
+        _termo ??= string.Empty;
         _motivos = GlosasNaTela.FiltrarMotivos(_termo);
         // Mantém a seleção quando ela sobrevive ao filtro; senão, mostra o primeiro.
         _selecionado = _motivos.FirstOrDefault(m => m.Codigo == _selecionado?.Codigo) ?? _motivos.FirstOrDefault();

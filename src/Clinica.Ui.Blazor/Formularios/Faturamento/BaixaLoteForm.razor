@@ -51,9 +51,9 @@
                                 }
                                 else
                                 {
-                                    <input class="campo numero-guia @(l.CriticaDoNumero is not null ? "invalido" : null)" value="@l.NumeroGuia" maxlength="40"
+                                    <input class="campo numero-guia @(l.CriticaDoNumero is not null ? "invalido" : null)" maxlength="40"
                                            aria-label="@($"Número da guia — {l.Descricao}")" autocomplete="off"
-                                           @oninput="e => { l.NumeroGuia = e.Value?.ToString(); if (_mensagem == SemNumero) _mensagem = null; }" />
+                                           @bind:get="l.NumeroGuia" @bind:set="@(v => { l.NumeroGuia = v; if (_mensagem == SemNumero) _mensagem = null; })" @bind:event="oninput" />
                                     @if (l.CriticaDoNumero is { } critica) { <span class="campo-erro">@critica</span> }
                                     else if (Dica(l) is { } dica) { <span class="campo-dica">@dica</span> }
                                 }

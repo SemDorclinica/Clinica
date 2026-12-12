@@ -23,15 +23,15 @@
         <div class="filtros">
             <Campo Rotulo="Paciente (nome ou CPF)">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Nome ou CPF…" maxlength="80"
-                       value="@_paciente" @oninput="@(e => TextoMudou(() => _paciente = e.Value?.ToString()))" @onkeydown="Enter" /></div>
+                       @bind:get="_paciente" @bind:set="@(v => TextoMudou(() => _paciente = v))" @bind:event="oninput" @onkeydown="Enter" /></div>
             </Campo>
             <Campo Rotulo="Nº da guia" Classe="estreito">
                 <input class="campo" placeholder="Trecho do número" maxlength="40"
-                       value="@_numero" @oninput="@(e => TextoMudou(() => _numero = e.Value?.ToString()))" @onkeydown="Enter" />
+                       @bind:get="_numero" @bind:set="@(v => TextoMudou(() => _numero = v))" @bind:event="oninput" @onkeydown="Enter" />
             </Campo>
             <Campo Rotulo="Observação da pendência">
                 <input class="campo" placeholder="Ex.: portal fora do ar…" maxlength="80"
-                       value="@_observacao" @oninput="@(e => TextoMudou(() => _observacao = e.Value?.ToString()))" @onkeydown="Enter" />
+                       @bind:get="_observacao" @bind:set="@(v => TextoMudou(() => _observacao = v))" @bind:event="oninput" @onkeydown="Enter" />
             </Campo>
             <Campo Rotulo="De (atendimento)" Classe="data">
                 <input type="date" class="campo" value="@Iso(_inicio)" @onchange="@(e => Mudou(() => _inicio = Data(e)))" />

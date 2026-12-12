@@ -135,11 +135,11 @@
                             <div class="campos tres">
                                 <Campo Rotulo="1 - Registro ANS" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.RegistroAns))">
                                     <input id="ga-RegistroAns" class="campo numero-guia" maxlength="6" inputmode="numeric" autocomplete="off"
-                                           value="@_guia.RegistroAns" @oninput="e => _guia.RegistroAns = Texto(e)" />
+                                           @bind="_guia.RegistroAns" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="4 - Número da carteira" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.NumeroCarteira))">
                                     <input id="ga-NumeroCarteira" class="campo numero-guia" maxlength="20" autocomplete="off"
-                                           value="@_guia.NumeroCarteira" @oninput="e => _guia.NumeroCarteira = Texto(e)" />
+                                           @bind="_guia.NumeroCarteira" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="5 - Validade da carteira" Dica="Da ficha do paciente.">
                                     <input class="campo" disabled value="@(_guia.ValidadeCarteira is { } v ? Formato.Data(v) : "Sem validade na ficha")" />
@@ -153,7 +153,7 @@
                                 </Campo>
                                 <Campo Rotulo="26 - Nome social" Classe="largo" Erro="@Erro(nameof(DadosGuiaConsultaAns.NomeSocial))">
                                     <input id="ga-NomeSocial" class="campo" maxlength="70" autocomplete="off"
-                                           value="@_guia.NomeSocial" @oninput="e => _guia.NomeSocial = Texto(e)" />
+                                           @bind="_guia.NomeSocial" @bind:event="oninput" />
                                 </Campo>
                             </div>
                             @if (_temCredencial && _convenioCodigo is not null)
@@ -187,7 +187,7 @@
                                     {
                                         <Campo Rotulo="Senha de autorização" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.Senha))">
                                             <input id="ga-Senha" class="campo numero-guia" maxlength="20" autocomplete="off" readonly="@_guia.SenhaTravada"
-                                                   value="@_guia.Senha" @oninput="e => _guia.Senha = Texto(e)" />
+                                                   @bind="_guia.Senha" @bind:event="oninput" />
                                         </Campo>
                                         <Campo Rotulo="Data da autorização" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.DataAutorizacao))">
                                             <input type="date" id="ga-DataAutorizacao" class="campo" readonly="@_guia.SenhaTravada" value="@(_guia.DataAutorizacao?.ToString("yyyy-MM-dd"))"
@@ -220,7 +220,7 @@
                                                        Erro="@(Erro(nameof(DadosGuiaConsultaAns.CodigoValidacao)) ?? (_guia.EscolheAFormaDeConfirmar ? null : Erro(nameof(DadosGuiaConsultaAns.FormaConfirmacao))))">
                                                     <input id="ga-CodigoValidacao" class="campo numero-guia" maxlength="@_guia.TamanhoMaximoDoToken"
                                                            inputmode="@(_guia.TokenSoDeDigitos ? "numeric" : "text")" autocomplete="off"
-                                                           readonly="@_guia.ConfirmacaoTravada" value="@_guia.CodigoValidacao" @oninput="e => _guia.CodigoValidacao = Texto(e)" />
+                                                           readonly="@_guia.ConfirmacaoTravada" @bind="_guia.CodigoValidacao" @bind:event="oninput" />
                                                 </Campo>
                                                 break;
                                             case GuiaAnsNaBaixa.ConfirmacaoNenhuma:
@@ -253,14 +253,14 @@
                             <div class="campos tres">
                                 <Campo Rotulo="9 - Código na operadora" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.CodigoPrestadorNaOperadora))">
                                     <input id="ga-CodigoPrestadorNaOperadora" class="campo numero-guia" maxlength="14" autocomplete="off"
-                                           value="@_guia.CodigoPrestadorNaOperadora" @oninput="e => _guia.CodigoPrestadorNaOperadora = Texto(e)" />
+                                           @bind="_guia.CodigoPrestadorNaOperadora" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="10 - Nome do contratado" Dica="De Configurações do faturamento.">
                                     <input class="campo" disabled value="@_guia.NomeContratado" />
                                 </Campo>
                                 <Campo Rotulo="11 - Código CNES" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.Cnes))">
                                     <input id="ga-Cnes" class="campo numero-guia" maxlength="7" inputmode="numeric" autocomplete="off"
-                                           value="@_guia.Cnes" @oninput="e => _guia.Cnes = Texto(e)" />
+                                           @bind="_guia.Cnes" @bind:event="oninput" />
                                 </Campo>
                             </div>
                         </section>
@@ -270,7 +270,7 @@
                             <div class="campos tres">
                                 <Campo Rotulo="12 - Nome do profissional executante" Obrigatorio="true" Classe="largo" Erro="@Erro(nameof(DadosGuiaConsultaAns.NomeProfissional))">
                                     <input id="ga-NomeProfissional" class="campo" maxlength="70" autocomplete="off"
-                                           value="@_guia.NomeProfissional" @oninput="e => _guia.NomeProfissional = Texto(e)" />
+                                           @bind="_guia.NomeProfissional" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="13 - Conselho profissional" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.ConselhoProfissional))">
                                     <select id="ga-ConselhoProfissional" class="campo" value="@_guia.ConselhoProfissional" @onchange="e => _guia.ConselhoProfissional = Texto(e)">
@@ -280,7 +280,7 @@
                                 </Campo>
                                 <Campo Rotulo="14 - Número no conselho" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.NumeroConselho))">
                                     <input id="ga-NumeroConselho" class="campo numero-guia" maxlength="15" autocomplete="off"
-                                           value="@_guia.NumeroConselho" @oninput="e => _guia.NumeroConselho = Texto(e)" />
+                                           @bind="_guia.NumeroConselho" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="15 - UF" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.UfConselho))">
                                     <select id="ga-UfConselho" class="campo" value="@_guia.UfConselho" @onchange="e => _guia.UfConselho = Texto(e)">
@@ -299,7 +299,7 @@
                                     @* A EQUIPE (Amil): o profissional executante pelo CPF — é por ele que a Amil o identifica. *@
                                     <Campo Rotulo="CPF do profissional" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.EquipeCpf))" Dica="Do cadastro da equipe. É por ele que a operadora identifica o profissional.">
                                         <input id="ga-EquipeCpf" class="campo numero-guia" maxlength="14" inputmode="numeric" autocomplete="off"
-                                               value="@_guia.EquipeCpf" @oninput="e => _guia.EquipeCpf = Texto(e)" />
+                                               @bind="_guia.EquipeCpf" @bind:event="oninput" />
                                     </Campo>
                                     <Campo Rotulo="Grau de participação" Erro="@Erro(nameof(DadosGuiaConsultaAns.GrauParticipacao))">
                                         <select id="ga-GrauParticipacao" class="campo" value="@(_guia.GrauParticipacao ?? string.Empty)" @onchange="e => _guia.GrauParticipacao = TextoOuNulo(e)">
@@ -374,7 +374,7 @@
                                 </Campo>
                                 <Campo Rotulo="21 - Código do procedimento" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.CodigoProcedimento))">
                                     <input id="ga-CodigoProcedimento" class="campo numero-guia" maxlength="10" inputmode="numeric" autocomplete="off"
-                                           value="@_guia.CodigoProcedimento" @oninput="e => _guia.CodigoProcedimento = Texto(e)" />
+                                           @bind="_guia.CodigoProcedimento" @bind:event="oninput" />
                                 </Campo>
                                 @if (_guia.EhSpSadt)
                                 {
@@ -388,7 +388,7 @@
                                     </Campo>
                                     <Campo Rotulo="Descrição do procedimento" Obrigatorio="true" Classe="largo" Erro="@Erro(nameof(DadosGuiaConsultaAns.DescricaoProcedimento))">
                                         <input id="ga-DescricaoProcedimento" class="campo" maxlength="150" autocomplete="off"
-                                               value="@_guia.DescricaoProcedimento" @oninput="e => _guia.DescricaoProcedimento = Texto(e)" />
+                                               @bind="_guia.DescricaoProcedimento" @bind:event="oninput" />
                                     </Campo>
                                 }
                                 <Campo Rotulo="22 - Valor do procedimento (R$)" Obrigatorio="true" Erro="@Erro(nameof(DadosGuiaConsultaAns.ValorProcedimento))">
@@ -398,7 +398,7 @@
                                 <Campo Rotulo="23 - Observação / justificativa" Classe="largo" Erro="@Erro(nameof(DadosGuiaConsultaAns.Observacao))"
                                        Dica="Só o que a operadora pede aqui. Não escreva diagnóstico nem dado do prontuário.">
                                     <textarea id="ga-Observacao" class="campo fat-texto" rows="2" maxlength="500"
-                                              value="@_guia.Observacao" @oninput="e => _guia.Observacao = Texto(e)"></textarea>
+                                              @bind="_guia.Observacao" @bind:event="oninput"></textarea>
                                 </Campo>
                             </div>
                         </section>
@@ -419,7 +419,7 @@
                         {
                             <Campo Rotulo="Número da guia gerada (sistema do convênio)" Obrigatorio="true" Classe="largo"
                                    Erro="@Critica" Dica="@_dica">
-                                <input class="campo numero-guia" value="@_numero" @oninput="e => _numero = e.Value?.ToString()" maxlength="40"
+                                <input class="campo numero-guia" @bind="_numero" @bind:event="oninput" maxlength="40"
                                        placeholder="Copie do portal da operadora" autocomplete="off" aria-invalid="@(Critica is not null ? "true" : "false")" />
                             </Campo>
                         }

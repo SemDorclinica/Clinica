@@ -22,7 +22,7 @@
                 <div class="campos">
                     <Campo Rotulo="Nome do convênio">
                         <input class="campo" maxlength="80" placeholder="Como a operadora se chama"
-                               value="@Convenio.Nome" @oninput="@(e => Mudar(() => Convenio.Nome = e.Value?.ToString() ?? string.Empty))" />
+                               @bind:get="Convenio.Nome" @bind:set="@(v => Mudar(() => Convenio.Nome = v ?? string.Empty))" @bind:event="oninput" />
                     </Campo>
                     <Campo Rotulo="Segue a regra de faturamento de"
                            Dica="@(Embutido ? "Embutido: a família não muda." : null)">
@@ -56,7 +56,7 @@
                     </Campo>
                     <Campo Rotulo="Registro ANS desta operadora">
                         <input class="campo" maxlength="20" placeholder="Em branco = usa o da clínica"
-                               value="@Convenio.RegistroAnsOperadora" @oninput="@(e => Mudar(() => Convenio.RegistroAnsOperadora = e.Value?.ToString()))" />
+                               @bind:get="Convenio.RegistroAnsOperadora" @bind:set="@(v => Mudar(() => Convenio.RegistroAnsOperadora = v))" @bind:event="oninput" />
                     </Campo>
                 </div>
                 <span class="campo-dica">A baixa recusa o número que não seguir esta forma — é o que pega o zero digitado como “O”, que hoje só aparece no retorno da operadora, semanas depois. O registro ANS sai no cabeçalho do lote TISS desta operadora.</span>
