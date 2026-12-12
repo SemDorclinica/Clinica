@@ -190,12 +190,19 @@
         _editando = linha.PrecoId;
     }
 
-    private async Task GravouAsync()
+    private async Task GravouAsync(int precoId)
     {
         var novo = _editando == 0;
         _editando = null;
-        Notificacoes.Sucesso(PrecosParticularNaTela.Concluido(novo));
         await CarregarAsync();
+        // D30 (homologação 11/12): o preço que ainda não vale não some atrás do filtro "Só o que vale hoje".
+        var (frase, desligar) = PrecosParticularNaTela.DepoisDeGravar(_todas.FirstOrDefault(l => l.PrecoId == precoId), _soHoje, novo);
+        if (desligar)
+        {
+            _soHoje = false;
+            Refiltrar();
+        }
+        Notificacoes.Sucesso(frase);
     }
 
     /// <summary>Excluir é para o cadastrado errado; preço que já propôs valor se ENCERRA pela vigência.</summary>

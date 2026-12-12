@@ -78,6 +78,63 @@ window.clinicaJanela = {
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 };
+// O TECLADO DENTRO DO FORMULÁRIO (Modal.razor; homologação 11/12/2026, D41 e D43). Ligado sozinho,
+// ao carregar a página: vale para todo formulário, sem cada tela pedir.
+//  • Tab e Shift+Tab ficam presos na caixa de cima (o formulário ou a pergunta por cima dele): depois
+//    do último botão o foco volta ao primeiro campo, e não vai parar no chat ou no menu atrás do fundo.
+//  • Enter num campo de UMA linha aciona o botão principal do rodapé (.modal-rodape .botao.primario),
+//    como num formulário comum. NÃO aciona: em caixa de várias linhas (Observações — ali Enter quebra a
+//    linha), em botão, em lista de escolha (select), durante a composição de acento, com o botão
+//    principal desligado, com a tecla já tratada pelo campo (preventDefault) nem em campo marcado
+//    data-enter-proprio (o que tem Enter seu: busca de paciente, "acrescentar declaração").
+window.clinicaModal = {
+    focaveis: 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), '
+        + 'textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]',
+    visivel: function (el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); },
+    // A caixa de cima: a última à vista (a pergunta é desenhada depois do formulário que a abriu).
+    caixaDeCima: function () {
+        var caixas = document.querySelectorAll('[role=dialog][aria-modal=true], [role=alertdialog][aria-modal=true]');
+        for (var i = caixas.length - 1; i >= 0; i--) if (this.visivel(caixas[i])) return caixas[i];
+        return null;
+    },
+    prenderTab: function (e) {
+        var caixa = this.caixaDeCima();
+        if (!caixa) return;
+        var self = this, itens = Array.prototype.filter.call(caixa.querySelectorAll(this.focaveis),
+            function (el) { return self.visivel(el); });
+        var atual = document.activeElement;
+        if (itens.length === 0) { e.preventDefault(); caixa.focus(); return; }
+        var primeiro = itens[0], ultimo = itens[itens.length - 1];
+        if (!caixa.contains(atual)) { e.preventDefault(); (e.shiftKey ? ultimo : primeiro).focus(); }
+        else if (e.shiftKey && (atual === primeiro || atual === caixa)) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && atual === ultimo) { e.preventDefault(); primeiro.focus(); }
+    },
+    enterGrava: function (e) {
+        var alvo = e.target;
+        if (!alvo || !alvo.closest || alvo.tagName !== 'INPUT') return;
+        if (/^(button|submit|reset|file|checkbox|radio|image|color|range)$/i.test(alvo.type || '')) return;
+        if (alvo.closest('[data-enter-proprio]')) return;
+        var caixa = alvo.closest('[role=dialog]');
+        if (!caixa || caixa !== this.caixaDeCima()) return;
+        var botoes = caixa.querySelectorAll('.modal-rodape .botao.primario');
+        if (botoes.length !== 1 || botoes[0].disabled || !this.visivel(botoes[0])) return;
+        e.preventDefault();
+        // O valor digitado vai à tela ANTES do clique: o @bind comum só lê o campo no "change".
+        alvo.dispatchEvent(new Event('change', { bubbles: true }));
+        botoes[0].click();
+    }
+};
+(function () {
+    // Tab na CAPTURA (decide antes de qualquer outro); Enter na janela, DEPOIS da página e dos campos,
+    // para respeitar quem já tratou a tecla (o Blazor aplica o seu preventDefault ainda na página).
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) window.clinicaModal.prenderTab(e);
+    }, true);
+    window.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+        window.clinicaModal.enterGrava(e);
+    });
+})();
 // O CHAT DA EQUIPE (out/2026): o modo (bolinha / janela / encostado), a conversa aberta e
 // as preferências de som moram NESTE computador, por pessoa — "só para você, neste
 // computador" é o que a tela promete. O som é sintetizado (WebAudio): não há arquivo de

@@ -592,7 +592,7 @@ public class CasalTests : IDisposable
             .Should().Be("Talita vai para outra data.\nMarcos fica neste horário, sem casal.\nPagamento: fica com Marcos.\nSe desistir, nada muda.");
         CasalNaTela.CobrancaDoCasal(CasalNaTela.NomesCurtos("Luana Ferraz Couto", "Diego Couto Ramos"))
             .Should().Be("Consulta de casal · Luana e Diego");
-        CasalNaTela.CobrancaDoCasalDetalhe(new DateOnly(2026, 12, 8)).Should().Be("Sessão 08/12/2026");
+        CasalNaTela.CobrancaDoCasalDetalhe(new DateTime(2026, 12, 8, 14, 0, 0)).Should().Be("Sessão 08/12/2026 às 14:00");
         PagamentosNaTela.Situacao(new LancamentoFinanceiro { Status = StatusLancamento.Realizado, DataPagamento = new DateOnly(2026, 12, 8) },
             new DateOnly(2026, 12, 8)).Should().Be("Recebido em 08/12/2026", "sem forma, nada de \"·\" solto");
     }
@@ -626,6 +626,24 @@ public class CasalTests : IDisposable
         hs.Single(h => h.Id == r.Parceiro.Id).DataHora.Should().Be(Hora);
         hs.Should().OnlyContain(h => h.CasalId == null);
         Entradas().Should().ContainSingle().Which.AgendamentoId.Should().Be(r.Parceiro.Id);
+    }
+
+    [Fact]
+    public async Task D27_a_cobranca_do_casal_diz_o_horario_e_a_ficha_do_parceiro_diz_onde_ela_esta()
+    {
+        var r = await CasalAsync();
+        await LancarOsDoisAsync(r);
+        var entrada = Entradas().Single();
+        var documentos = new DocumentoFinanceiroService(_repo);
+
+        var (nomes, sessao) = (await documentos.EntradasDeCasalComHorarioAsync([entrada]))[entrada.Id];
+        nomes.Should().Be("Talita e Marcos");
+        CasalNaTela.CobrancaDoCasalDetalhe(sessao).Should().Be("Sessão 15/12/2026 às 10:00");
+
+        (await documentos.CasaisCobradosNaFichaDaTitularAsync(r.Parceiro.PacienteId)).Should().ContainSingle()
+            .Which.Should().Be("A consulta de casal de 15/12/2026 às 10:00 é cobrada na ficha de Talita dos Santos: "
+                               + "escolha essa ficha para receber ou emitir o recibo.");
+        (await documentos.CasaisCobradosNaFichaDaTitularAsync(r.Titular.PacienteId)).Should().BeEmpty();
     }
 
     // ==================== o recibo (fatia 2, §3.9) ====================

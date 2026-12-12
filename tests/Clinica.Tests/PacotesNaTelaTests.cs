@@ -184,6 +184,42 @@ public class PacotesNaTelaTests
         s.Resumo.Should().NotContain("Ativo", "o enum cru não vai para a tela (o WPF escrevia 'situação hoje: Ativo')");
     }
 
+    /// <summary>R1-A14 (homologação 11/12/2026): quem debitou à mão hoje pode devolver o próprio débito; o resto é do Financeiro.</summary>
+    [Fact]
+    public void R1_A14_devolver_o_proprio_debito_manual_de_hoje()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var pacote = new PacotePaciente
+        {
+            SessoesContratadas = 10, DataCompra = hoje.AddDays(-30),
+            Consumos =
+            [
+                new ConsumoPacote { Id = 1, Data = hoje, CriadoPor = "hml.recepcao", CriadoEm = DateTime.Now, Observacao = "Baixa manual pela tela de Pacotes" },
+                new ConsumoPacote { Id = 2, Data = hoje, CriadoPor = "outra.pessoa", CriadoEm = DateTime.Now },
+                new ConsumoPacote { Id = 3, Data = hoje.AddDays(-2), CriadoPor = "hml.recepcao", CriadoEm = DateTime.Now.AddDays(-2) },
+                new ConsumoPacote { Id = 4, Data = hoje, AtendimentoId = 77, CriadoPor = "hml.recepcao", CriadoEm = DateTime.Now }
+            ]
+        };
+        var linhas = PacotesNaTela.Sessoes(pacote, hoje).Linhas.ToDictionary(l => l.ConsumoId);
+        linhas[1].DebitoManualDeHojePor.Should().Be("hml.recepcao");
+        linhas[2].DebitoManualDeHojePor.Should().Be("outra.pessoa");
+        linhas[3].DebitoManualDeHojePor.Should().BeNull("débito de outro dia");
+        linhas[4].DebitoManualDeHojePor.Should().BeNull("baixa do atendimento se desfaz pelo estorno");
+
+        var recepcao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Recepção Fictícia", Login = "hml.recepcao", Perfil = PerfilAcesso.Recepcao });
+        recepcao.PodeAlgum(PacotesNaTela.QuemVende).Should().BeTrue("a recepção vende e debita pacote");
+        recepcao.Pode(PacotesNaTela.QuemCancela).Should().BeFalse();
+        PacotesNaTela.PodeDevolver(linhas[1], recepcao).Should().BeTrue();
+        PacotesNaTela.DicaDeDevolver(linhas[1], recepcao).Should().Contain("só hoje, só quem debitou");
+        PacotesNaTela.PodeDevolver(linhas[2], recepcao).Should().BeFalse("o débito é de outra pessoa");
+        PacotesNaTela.PodeDevolver(linhas[3], recepcao).Should().BeFalse();
+        PacotesNaTela.PodeDevolver(linhas[4], recepcao).Should().BeFalse();
+        PacotesNaTela.DicaDeDevolver(linhas[2], recepcao).Should().Contain("é do Financeiro");
+
+        var gerente = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 8, Nome = "Gerente Fictícia", Login = "hml.gerente", Perfil = PerfilAcesso.Gerente });
+        linhas.Values.Should().OnlyContain(l => PacotesNaTela.PodeDevolver(l, gerente));
+    }
+
     [Fact]
     public void Pacote_sem_consumo_e_plano_livre_dizem_o_saldo_por_extenso()
     {
@@ -271,6 +307,50 @@ public class PacotesNaTelaTests
             .Should().BeTrue(ok);
         valor.Should().Be(900m);
         ParcelasDaVenda.Desenhar(valor!.Value, Hoje, pagamento!).Should().HaveCount(5, "a entrada e as 4 parcelas");
+    }
+
+    /// <summary>
+    /// D31 (homologação 11/12/2026): data da compra no futuro com dinheiro recebido hoje é recusada já na conferência,
+    /// com a frase do que mudar; o valor zero tem frase própria (ele foi entendido, só não é aceito).
+    /// </summary>
+    [Fact]
+    public void D31_data_futura_com_pagamento_hoje_e_valor_zero_tem_frase_propria()
+    {
+        var opcao = new OpcaoDePacote(1, "Pacote", 1000m);
+        var futura = new DateOnly(2099, 1, 1);
+
+        PacotesNaTela.ConferirVenda(3, opcao, false, null, futura, AVista(), out _, out var pg1, out var e1).Should().BeFalse();
+        e1.Should().StartWith("A data da compra (01/01/2099) é no futuro").And.Contain("Cobrar depois");
+        pg1.Should().BeNull();
+        PacotesNaTela.Previa(null, 1000m, futura, AVista()).Should().Be(e1, "a prévia avisa antes do clique");
+
+        PacotesNaTela.ConferirVenda(3, opcao, false, null, futura, APrazo("100", "3"), out _, out _, out var e2).Should().BeFalse();
+        e2.Should().Contain("no futuro", "a entrada é paga hoje");
+
+        PacotesNaTela.RecusaDePagamentoFuturo(futura, APrazo(null, "3"), DateOnly.FromDateTime(DateTime.Today))
+            .Should().BeNull("cobrar depois, sem entrada, não recebe nada hoje");
+        PacotesNaTela.RecusaDePagamentoFuturo(DateOnly.FromDateTime(DateTime.Today), AVista(), DateOnly.FromDateTime(DateTime.Today))
+            .Should().BeNull();
+
+        foreach (var digitado in new[] { "0", "0,00", "-100" })
+        {
+            PacotesNaTela.ConferirVenda(3, opcao, false, digitado, Hoje, AVista(), out _, out _, out var e3).Should().BeFalse();
+            e3.Should().Be(PacotesNaTela.ValorNaoPositivo);
+        }
+        PacotesNaTela.ConferirVenda(3, opcao, false, "abc", Hoje, AVista(), out _, out _, out var e4).Should().BeFalse();
+        e4.Should().Contain("Não entendi o valor");
+    }
+
+    /// <summary>D26 (homologação 11/12/2026): o erro não aparece duas vezes, e a prévia não some sem explicar.</summary>
+    [Fact]
+    public void D26_previa_nao_repete_o_aviso_e_diz_que_espera_a_correcao()
+    {
+        var previa = PacotesNaTela.Previa("1000", null, Hoje, APrazo(null, "99"));
+        previa.Should().Contain("48 parcelas");
+        PacotesNaTela.PreviaComAviso(previa, previa).Should().Be("A prévia volta quando o erro indicado abaixo for corrigido.");
+        PacotesNaTela.PreviaComAviso(previa, null).Should().Be(previa, "sem o aviso embaixo, a prévia diz o motivo");
+        PacotesNaTela.PreviaComAviso("Vai gravar: à vista.", "Escolha o paciente que está comprando.").Should().Be("Vai gravar: à vista.");
+        PacotesNaTela.PacoteSaiuDoCatalogo.Should().Contain("escolha outro");
     }
 
     [Fact]

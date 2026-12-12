@@ -55,7 +55,12 @@ public sealed record LinhaDeConsumoPacote(
     string Data,
     string Origem,
     bool Cancelado,
-    string Situacao);
+    string Situacao,
+    /// <summary>
+    /// Quem fez esta baixa MANUAL hoje (o "Usar sessão" da tela de Pacotes) — e ainda não devolvida. Nulo para a
+    /// baixa do atendimento, a de outro dia e a já devolvida. É o que deixa quem debitou desfazer o próprio engano.
+    /// </summary>
+    string? DebitoManualDeHojePor = null);
 
 /// <summary>O que o formulário de SESSÕES do pacote mostra no topo: o saldo e o resumo.</summary>
 public sealed record SessoesDoPacote(
@@ -289,7 +294,8 @@ public static class PacotesNaTela
     public static string Vazio(bool filtroAtivo) => filtroAtivo ? VazioComFiltro : VazioSemFiltro;
 
     public static string PerguntaDeUsarSessao(LinhaDePacoteVendido l)
-        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}.";
+        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
+           + "Se for engano, você mesmo pode devolvê-la hoje em Sessões do pacote.";
 
     public static string PerguntaDeCancelar(LinhaDePacoteVendido l)
         => $"Por que o pacote \"{l.Nome}\" de {l.Paciente} está sendo cancelado? "
@@ -311,7 +317,8 @@ public static class PacotesNaTela
                 c.Data.ToString("dd/MM/yyyy", PtBr),
                 Origem(c),
                 c.Cancelado,
-                c.Cancelado ? $"devolvida ao saldo — {c.MotivoCancelamento}" : "usada"))
+                c.Cancelado ? $"devolvida ao saldo — {c.MotivoCancelamento}" : "usada",
+                PacoteService.EhDebitoManualDoDia(c, hoje) ? c.CriadoPor : null))
             .ToList();
 
         var usadas = pacote.Consumos.Count(c => !c.Cancelado);
@@ -350,6 +357,25 @@ public static class PacotesNaTela
            + "O consumo continua no histórico, marcado com o motivo — não some.";
 
     public static string Devolvida(LinhaDeConsumoPacote l) => $"Sessão de {l.Data} devolvida ao saldo.";
+
+    /// <summary>
+    /// Quem pode devolver ESTA sessão (R1-A14, homologação 11/12/2026): o Financeiro, qualquer uma; quem vende pacote,
+    /// o débito manual que ELE MESMO fez hoje — o clique errado no "Usar sessão" se desfaz na hora, por quem errou,
+    /// com motivo. É a regra do estorno do atendimento: corrigir o próprio erro na hora; o resto é do Financeiro.
+    /// </summary>
+    public static bool PodeDevolver(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => !l.Cancelado && (sessao.Pode(QuemCancela) || EhOProprioDebitoDeHoje(l, sessao));
+
+    /// <summary>A sessão é o débito manual de hoje desta pessoa, e ela pode debitar (vende pacote)?</summary>
+    public static bool EhOProprioDebitoDeHoje(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => sessao.PodeAlgum(QuemVende) && l.DebitoManualDeHojePor is { Length: > 0 } por
+           && string.Equals(por, sessao.Operador, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A dica do botão Devolver: por que está liberado — ou por que não.</summary>
+    public static string DicaDeDevolver(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => sessao.Pode(QuemCancela) ? "Devolver esta sessão ao saldo (com motivo)"
+            : EhOProprioDebitoDeHoje(l, sessao) ? "Debitou por engano? Devolva esta sessão ao saldo (com motivo) — só hoje, só quem debitou."
+            : "Devolver sessão é do Financeiro. Quem debitou pelo \"Usar sessão\" pode devolver o próprio débito no mesmo dia.";
 
     // ---------------------------------------------------------------- venda: pagamento
 
@@ -413,9 +439,42 @@ public static class PacotesNaTela
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
         if (!LeituraDeValores.TentarLerDecimal(texto, out var lido))
-            throw new InvalidOperationException("Não entendi o valor: use algo como 250,00.");
+            // D31 (homologação 11/12): o zero foi entendido, só não é aceito — a frase diz isso.
+            throw new InvalidOperationException(LeituraDeValores.TentarLerNumero(texto, out _)
+                ? ValorNaoPositivo
+                : "Não entendi o valor: use algo como 250,00.");
         return lido;
     }
+
+    public const string PacoteSaiuDoCatalogo =
+        "Este pacote saiu do catálogo enquanto o formulário estava aberto (outra pessoa o desativou ou excluiu). A lista foi atualizada: escolha outro.";
+
+    public const string ValorNaoPositivo = "O valor cobrado precisa ser maior que zero (em branco, vale o de tabela).";
+
+    /// <summary>
+    /// D31 (homologação 11/12/2026): compra com data FUTURA e dinheiro recebido hoje (Pagar agora, ou entrada) —
+    /// o serviço recusava lá no fim com "Pagamento futuro deve ficar a receber.", que não diz o que mudar.
+    /// Nulo quando a combinação serve.
+    /// </summary>
+    public static string? RecusaDePagamentoFuturo(DateOnly dataCompra, EscolhaDePagamento escolha, DateOnly hoje)
+    {
+        if (dataCompra <= hoje) return null;
+        var recebeAgora = escolha.AVista
+            || (LeituraDeValores.TentarLerNumero(escolha.Entrada, out var entrada) && entrada > 0m);
+        return recebeAgora
+            ? $"A data da compra ({dataCompra:dd/MM/yyyy}) é no futuro, e o que é pago hoje não pode ter data futura. "
+              + "Corrija a data da compra ou escolha Cobrar depois, sem entrada."
+            : null;
+    }
+
+    /// <summary>
+    /// A prévia quando o AVISO de baixo já mostra o mesmo erro (D26, homologação 11/12): a frase não aparece
+    /// duas vezes no formulário, e a prévia não some sem explicar — diz que espera a correção.
+    /// </summary>
+    public static string PreviaComAviso(string previa, string? aviso)
+        => aviso is not null && string.Equals(previa, aviso, StringComparison.Ordinal)
+            ? "A prévia volta quando o erro indicado abaixo for corrigido."
+            : previa;
 
     /// <summary>
     /// O que vai ser gravado, por extenso, ANTES do clique: "entrada R$ 200,00 + 3 parcelas
@@ -430,6 +489,7 @@ public static class PacotesNaTela
         {
             var valor = ValorCobrado(valorCobrado) ?? valorDeTabela;
             if (valor is null) return "Escolha o pacote: a prévia das parcelas usa o valor dele.";
+            if (RecusaDePagamentoFuturo(dataCompra, escolha, DateOnly.FromDateTime(DateTime.Today)) is { } futuro) return futuro;
             var desenho = ParcelasDaVenda.Desenhar(valor.Value, dataCompra, Pagamento(escolha));
             return desenho.Count == 0
                 ? "Pacote sem valor: nada a receber."
@@ -482,6 +542,12 @@ public static class PacotesNaTela
                 return false;
             }
             pagamento = Pagamento(escolha);
+            if (RecusaDePagamentoFuturo(dataCompra, escolha, DateOnly.FromDateTime(DateTime.Today)) is { } futuro)
+            {
+                pagamento = null;
+                erro = futuro;
+                return false;
+            }
             ParcelasDaVenda.Desenhar(valor ?? pacote.Valor, dataCompra, pagamento);
         }
         catch (InvalidOperationException ex)
