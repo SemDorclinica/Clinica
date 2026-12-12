@@ -329,6 +329,10 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
         Cpf.FormatarCpfOuCnpj("12345678000199").Should().Be("12.345.678/0001-99");
         new DadosPrestador { Cnpj = "12345678000199" }.CnpjImpresso.Should().Be("12.345.678/0001-99");
         new DadosPrestador().CnpjImpresso.Should().BeNull();
+        // E os papéis clínicos (declaração, atestado, termo) usam a mesma máscara no cabeçalho.
+        DocumentosClinicosPdfService.LinhaDoRegistro(new DadosPrestador { Cnpj = "12345678000199", Cnes = "9999999" })
+            .Should().Be("CNPJ 12.345.678/0001-99  ·  CNES 9999999");
+        DocumentosClinicosPdfService.LinhaDoRegistro(null).Should().BeNull();
     }
 
     [Fact]
