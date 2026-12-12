@@ -185,8 +185,7 @@ public sealed class TelasBlazorAbremTests : IClassFixture<BancoDasTelas>, IDispo
         var tela = Abrir(ctx, nome);
         foreach (var (indice, rotulo) in caminho)
         {
-            var botao = tela.FindAll("button").ElementAtOrDefault(indice);
-            if (botao is null || Rotulo(botao) != rotulo || !Clicar(botao)) return null;
+            if (!Clicar(tela, indice, rotulo)) return null;
             Assentar(tela);
         }
         return tela;
@@ -251,17 +250,38 @@ public sealed class TelasBlazorAbremTests : IClassFixture<BancoDasTelas>, IDispo
         throw new TimeoutException("A tela não terminou de carregar em " + Prazo.TotalSeconds + " s:\n" + anterior[..Math.Min(anterior.Length, 2000)]);
     }
 
-    private static bool Clicar(IElement botao)
+    /// <summary>
+    /// Clica o botão de número <paramref name="indice"/> se ele ainda tem o <paramref name="rotulo"/>.
+    /// Falso quando ele sumiu, mudou, está desligado ou não tem <c>@onclick</c>.
+    /// <para>
+    /// O botão é ACHADO DE NOVO quando o clique chega a um handler que já não existe (dez/2026, CI do
+    /// #89: «There is no event handler with ID '138110'» em PacientesDoBalcao). Entre o
+    /// <c>FindAll</c> e o <c>Click</c>, uma renderização de fundo (as visitas da lista, a busca com
+    /// espera de 250 ms) troca os IDs dos handlers, e o elemento achado antes aponta para o velho. O
+    /// clique não aconteceu — o renderizador recusou o ID —, então clicar no botão achado agora é o
+    /// mesmo clique, e não um segundo. Com a máquina do CI ocupada isso caía uma vez em dezenas.
+    /// </para>
+    /// </summary>
+    internal static bool Clicar(IRenderedFragment tela, int indice, string rotulo, Action? depoisDeAchar = null)
     {
-        if (botao.HasAttribute("disabled")) return false;
-        try
+        for (var tentativa = 1; ; tentativa++)
         {
-            botao.Click();
-            return true;
-        }
-        catch (Bunit.MissingEventHandlerException)
-        {
-            return false; // botão sem @onclick (rótulo de seletor, submit de formulário)
+            var botao = tela.FindAll("button").ElementAtOrDefault(indice);
+            if (botao is null || Rotulo(botao) != rotulo || botao.HasAttribute("disabled")) return false;
+            depoisDeAchar?.Invoke(); // só os testes do próprio clique: a renderização no meio, sem sorte
+            try
+            {
+                botao.Click();
+                return true;
+            }
+            catch (Bunit.MissingEventHandlerException)
+            {
+                return false; // botão sem @onclick (rótulo de seletor, submit de formulário)
+            }
+            catch (Bunit.Rendering.UnknownEventHandlerIdException) when (tentativa < 5)
+            {
+                // O handler foi trocado por uma renderização no meio: acha o botão de novo.
+            }
         }
     }
 

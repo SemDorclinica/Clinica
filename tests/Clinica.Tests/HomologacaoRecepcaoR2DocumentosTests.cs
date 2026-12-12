@@ -47,8 +47,21 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
         _opcoes = new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options;
         using (var db = new ClinicaDbContext(_opcoes)) db.Database.EnsureCreated();
 
+        _provedor = Provedor(_opcoes);
+    }
+
+    public void Dispose()
+    {
+        new SessaoUsuario().Entrar(new UsuarioSistema());
+        _provedor.Dispose();
+        _conn.Dispose();
+    }
+
+    /// <summary>Os serviços da coleta sobre o banco da classe (com as opções dadas: a lenta simula a rede da clínica).</summary>
+    private ServiceProvider Provedor(DbContextOptions<ClinicaDbContext> opcoes)
+    {
         var s = new ServiceCollection();
-        s.AddScoped(_ => new ClinicaDbContext(_opcoes));
+        s.AddScoped(_ => new ClinicaDbContext(opcoes));
         s.AddScoped<IClinicaRepositorio>(sp => new ClinicaRepositorio(sp.GetRequiredService<ClinicaDbContext>()));
         s.AddScoped(sp => new DocumentoClinicoService(
             sp.GetRequiredService<IClinicaRepositorio>(),
@@ -60,14 +73,7 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
         s.AddScoped(sp => new ProblemaPacienteService(sp.GetRequiredService<IClinicaRepositorio>()));
         s.AddScoped(sp => new ColetaRemotaTermoService(
             sp.GetRequiredService<IClinicaRepositorio>(), _balde, sp.GetRequiredService<ParametrosService>()));
-        _provedor = s.BuildServiceProvider();
-    }
-
-    public void Dispose()
-    {
-        new SessaoUsuario().Entrar(new UsuarioSistema());
-        _provedor.Dispose();
-        _conn.Dispose();
+        return s.BuildServiceProvider();
     }
 
     private ClinicaDbContext Db() => new(_opcoes);
@@ -186,6 +192,43 @@ public sealed class HomologacaoRecepcaoR2DocumentosTests : IDisposable
         var termo = Termo(pacienteId);
         termo.Cancelado.Should().BeFalse();
         termo.PacienteRecusou.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task R1_A8_Cancelar_durante_a_emissao_espera_o_termo_e_o_cancela()
+    {
+        // O CI pegou isto como teste instável (#89): no bUnit, o Cancelar às vezes chegava
+        // enquanto o CarregarAsync ainda emitia — o termo já estava no banco, mas `_documento`
+        // ainda nulo, e o fechamento saía sem cancelar. Aqui o banco é LENTO de propósito (como
+        // a rede da clínica), então o clique cai SEMPRE no meio da emissão.
+        var (pacienteId, modeloId) = SemearTermo();
+        using var sessao = ComoRecepcao();
+        var lento = new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).AddInterceptors(new LentidaoDeRede()).Options;
+        using var provedor = Provedor(lento);
+        using var coleta = new ColetaDoTermoEmAndamento(
+            provedor.GetRequiredService<IServiceScopeFactory>(), pacienteId, modeloId, "Joana Teste da Silva");
+
+        var carga = coleta.CarregarAsync();
+        carga.IsCompleted.Should().BeFalse("o banco lento deixa a emissão em andamento na hora do clique");
+        var cancelou = await coleta.DescartarSemAssinaturaAsync();
+        await carga;
+
+        cancelou.Should().BeTrue(coleta.Mensagem);
+        var termo = Termo(pacienteId);
+        termo.Cancelado.Should().BeTrue("o termo que a coleta emitiu não pode ficar \"Válida\" sem assinatura");
+        termo.MotivoCancelamento.Should().Be(ColetaDoTermoEmAndamento.MotivoColetaSemAssinatura);
+    }
+
+    /// <summary>Cada consulta espera 25 ms: as leituras de verdade cedem a vez, como na rede da clínica.</summary>
+    private sealed class LentidaoDeRede : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>>
+            ReaderExecutingAsync(System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+                Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(25, cancellationToken);
+            return result;
+        }
     }
 
     [Fact]
