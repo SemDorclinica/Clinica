@@ -47,11 +47,27 @@ public sealed class SementeAvisosVencidos : ISemente
 
         // A consulta do convênio do Wagner vence em 3 dias (validade de 22): "vence em breve".
         if (db.Set<Paciente>().FirstOrDefault(x => x.Nome == "Wagner Nogueira Lopes") is { } wagner)
+        {
             db.Add(new Consulta
             {
                 PacienteId = wagner.Id, Convenio = wagner.Convenio, ValidadeDias = 22,
                 DataEmissao = hoje.AddDays(3 - 22), DataVencimento = hoje.AddDays(3)
             });
+            // O horário de HOJE do Wagner vem da semana da recepção (RecepcaoBalcao), que é de segunda a sexta:
+            // no sábado e no domingo ele não tinha horário hoje, o selo não aparecia e o teste da tela
+            // (AvisosVencidosNaTelaTests) reprovava o fim de semana inteiro. Só no dia sem horário dele.
+            var inicio = hoje.ToDateTime(TimeOnly.MinValue);
+            var fim = inicio.AddDays(1);
+            if (!db.Set<Agendamento>().Any(a => a.PacienteId == wagner.Id && a.DataHora >= inicio && a.DataHora < fim)
+                && db.Set<Profissional>().FirstOrDefault(p => p.NomeCurto == "Dra. Helena") is { } helena)
+                db.Add(new Agendamento
+                {
+                    PacienteId = wagner.Id, ProfissionalId = helena.Id, DataHora = inicio.AddHours(15), DuracaoMinutos = 50,
+                    ModalidadePrevista = ModalidadeAtendimento.BsvComAcupuntura,
+                    ModalidadeCodigo = ModalidadeAtendimento.BsvComAcupuntura.ToString(),
+                    Status = StatusAgendamento.Agendado, CriadoPor = "Rayssa", CriadoEm = inicio.AddHours(8)
+                });
+        }
         db.SaveChanges();
     }
 }
