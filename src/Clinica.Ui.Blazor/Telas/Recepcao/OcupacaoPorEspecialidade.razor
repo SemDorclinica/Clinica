@@ -43,8 +43,8 @@
     else
     {
         <div class="kpis @(_temPreventivo ? null : "tres")">
-            <Kpi Rotulo="Ocupação nas duas semanas" Valor="@($"{_mapa.PercentualOcupado}%")"
-                 Nota="@($"{_mapa.Livres} horários livres de {_mapa.Total}")" Icone="calendario" />
+            <Kpi Rotulo="Ocupação nas duas semanas" Valor="@VisaoGeralDaAgendaNaTela.Percentual(_mapa.Percentual)"
+                 Nota="@_mapa.Nota" Icone="calendario" />
             <Kpi Rotulo="Mais procurado" Valor="@(_maisProcurado?.Titulo ?? "—")" ClasseValor="rec-ocesp-kpi-nome"
                  Nota="@(_maisProcurado is { } mp ? $"{mp.MarcadosNoPeriodo} marcados no período" : "nada marcado no período")" Icone="grafico" />
             @if (_temPreventivo)

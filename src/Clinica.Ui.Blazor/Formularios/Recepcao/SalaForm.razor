@@ -32,7 +32,7 @@
             </div>
             <div class="secao-form">
                 <h3>Situação</h3>
-                <label class="alternar"><input type="checkbox" @bind="_ativa" /> @(_ativa ? "Ativa" : "Inativa")</label>
+                <label class="alternar"><input type="checkbox" @bind="_ativa" /> @TelaDaEquipe.RotuloDaSituacao(ehSala: true)</label>
                 <p class="campo-dica">@TelaDaEquipe.EfeitoDaSituacao(_ativa, ehSala: true)</p>
             </div>
             <Campo Rotulo="Observações"><textarea class="campo" rows="2" @bind="_observacoes" maxlength="500"></textarea></Campo>

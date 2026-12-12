@@ -102,7 +102,7 @@ public class TelaDaEquipeTests
     [Fact]
     public void Horario_em_branco_diz_nao_cadastrado_e_declarado_usa_a_frase_do_dominio()
     {
-        TelaDaEquipe.Horario(new Profissional()).Should().Be("horário não cadastrado");
+        TelaDaEquipe.Horario(new Profissional()).Should().Be("horário não cadastrado — vale o padrão da clínica (segunda a sábado, 07:00–20:00)");
         TelaDaEquipe.MiniSemana(new Profissional()).Should().BeEmpty();
         var p = new Profissional();
         p.DefinirHorarios(new Dictionary<DayOfWeek, IReadOnlyList<FaixaDeAtendimento>>

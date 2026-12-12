@@ -32,12 +32,14 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
             .Select(a => new { a.Id, a.DataHora, a.ProfissionalId, a.Status,
                 a.ChegadaEm, a.ChamadoEm, a.InicioAtendimentoEm, a.FimAtendimentoEm,
                 Duracao = a.DuracaoMinutos ?? (a.Profissional != null ? a.Profissional.DuracaoPadraoMinutos : null) ?? 30,
-                Profissional = a.Profissional != null ? a.Profissional.Nome : "Sem profissional",
+                // O MESMO nome das outras telas da agenda (Grade, Marcar, Semana): o curto, senão o completo
+                // (homologação R9-D2 — "Dra. Teste HML" numa tela e "Dra. Teste Homologação" na outra).
+                Profissional = a.Profissional != null ? (a.Profissional.NomeCurto != null && a.Profissional.NomeCurto != "" ? a.Profissional.NomeCurto : a.Profissional.Nome) : "Sem profissional",
                 Paciente = a.Paciente!.Nome, a.ModalidadePrevista }).ToListAsync(ct);
         var ids = linhas.Where(a => a.ProfissionalId != null).Select(a => a.ProfissionalId!.Value).Distinct().ToArray();
         var profissionais = await db.Profissionais.AsNoTracking()
             .Where(p => (p.Ativo || ids.Contains(p.Id)) && (profissionalId == null || p.Id == profissionalId))
-            .OrderBy(p => p.Nome).Select(p => new Profissional { Id = p.Id, Nome = p.Nome,
+            .OrderBy(p => p.Nome).Select(p => new Profissional { Id = p.Id, Nome = p.Nome, NomeCurto = p.NomeCurto,
                 Ativo = p.Ativo, DiasDeAtendimento = p.DiasDeAtendimento, AtendeDas = p.AtendeDas, AtendeAte = p.AtendeAte,
                 HorariosAtendimento = p.HorariosAtendimento }).ToListAsync(ct);
         if (profissionalId != null && profissionais.Count == 0)
@@ -66,17 +68,18 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
             if (!calcularJornadas)
                 return new(relevantes.Count(a => a.Ocupa), relevantes.Count(a => a.Situacao == RotulosEnum.De(StatusAgendamento.Cancelado)),
                     relevantes.Count(a => a.Situacao == RotulosEnum.De(StatusAgendamento.Faltou)), 0, 0, 0, 0, 0);
-            var sem = equipe.Count(p => !p.HorarioCompleto);
-            if (relevantes.Any(a => a.Ocupa && a.ProfissionalId == null)) sem++;
+            // A regra única do horário (HorarioEfetivo, homologação R9-A2): quem não cadastrou
+            // horário é medido no horário PADRÃO da clínica — a mesma conta do mapa Por tipo e
+            // das vagas da Grade. "Sem jornada" sobra só para atendimento sem profissional.
+            var sem = relevantes.Any(a => a.Ocupa && a.ProfissionalId == null) ? 1 : 0;
             foreach (var p in equipe)
             {
-                if (!p.HorarioCompleto) continue;
                 var marcados = agenda.Where(a => a.Ocupa && a.ProfissionalId == p.Id).ToList();
                 for (var d = primeiro; d <= ultimo; d = d.AddDays(1))
                 {
                     var diaInicio = d.ToDateTime(TimeOnly.MinValue); var diaFim = diaInicio.AddDays(1);
                     var doDia = marcados.Where(a => a.Inicio < diaFim && a.Fim > diaInicio).ToList();
-                    var faixas = p.FaixasEm(d.DayOfWeek) ?? [];
+                    var faixas = HorarioEfetivo.FaixasDoDia(p, d.DayOfWeek);
                     if (faixas.Count == 0) { foreach (var a in doDia) fora.Add(a.Id); continue; }
                     // Cada faixa do dia (manhã, tarde) mede-se sozinha: o almoço não é vago.
                     var todosFechados = new List<(DateTime Inicio, DateTime Fim)>();
@@ -115,16 +118,17 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
                 var fechadosDele = calcularJornadas ? Clinica.Application.Modelos.VaosDaAgenda.Fechados(p, inicio, fim, bloqueios) : [];
                 var porDia = calcularJornadas
                     ? Enumerable.Range(0, fim.DayNumber - inicio.DayNumber + 1).Select(i => inicio.AddDays(i))
-                        .Select(d => new DiaDoProfissionalOcupacao(d, Medir(d, d, [p], dele), p.FaixasEm(d.DayOfWeek),
+                        .Select(d => new DiaDoProfissionalOcupacao(d, Medir(d, d, [p], dele), HorarioEfetivo.FaixasDoDia(p, d.DayOfWeek),
                             fechadosDele.FirstOrDefault(f => f.Dia == d)?.Motivo)).ToArray()
                     : [];
-                return new ProfissionalOcupacao(p.Id, p.Nome,
-                    !calcularJornadas ? "" : !p.HorarioCompleto ? "Horário de atendimento não cadastrado" : p.DescricaoJornada ?? "",
-                    Medir(inicio, fim, [p], dele)) { Dias = porDia };
+                return new ProfissionalOcupacao(p.Id, p.Rotulo,
+                    !calcularJornadas ? "" : HorarioEfetivo.Descricao(p),
+                    Medir(inicio, fim, [p], dele)) { Dias = porDia, HorarioPadrao = HorarioEfetivo.NoPadrao(p) };
             }).ToArray(), horarios)
         {
             Vagas = vagas, Fechados = fechados,
-            SemJornadaParaVagas = calcularJornadas && filtrado is not null && !filtrado.HorarioCompleto
+            // Com o horário padrão valendo para quem não cadastrou (R9-A2), sempre há como dizer o que está livre.
+            SemJornadaParaVagas = false
         };
     }
 
