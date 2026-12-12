@@ -93,7 +93,7 @@
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
-                title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço do particular.")">
+                title="@(PodeEditar ? null : PrecosParticularNaTela.SemAcesso)">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar preço")
         </button>
     </Rodape>

@@ -14,6 +14,10 @@
 <Modal Titulo="Catálogo de pacotes" Largura="grande" AoFechar="AoFechar"
        Subtitulo="O que está à venda. A venda copia estes dados — mudar o preço aqui não reescreve o que alguém já comprou.">
     <ChildContent>
+        @if (!PodeMexer && !NaoVerificado)
+        {
+            <Aviso Tom="info" Texto="@SemAcesso" />
+        }
         @if (NaoVerificado)
         {
             <FalhaDeLeitura Titulo="Não foi possível ler o catálogo" Detalhe="Feche e tente de novo pela tela de Pacotes." />
@@ -42,7 +46,7 @@
                                         <button type="button" class="botao mini" disabled="@(!PodeMexer)" @onclick="() => AoEditar.InvokeAsync(p)"
                                                 title="@(PodeMexer ? "Editar o pacote — o que já foi vendido não muda" : SemAcesso)"><Icone Nome="editar" />Editar</button>
                                         <button type="button" class="botao mini icone contorno-perigo" disabled="@(!PodeMexer)" @onclick="() => AoExcluir.InvokeAsync(p)"
-                                                title="Tirar da lista de venda" aria-label="@($"Excluir {p.Nome} do catálogo")"><Icone Nome="lixo" /></button>
+                                                title="@(PodeMexer ? "Tirar da lista de venda" : SemAcesso)" aria-label="@($"Excluir {p.Nome} do catálogo")"><Icone Nome="lixo" /></button>
                                     </div>
                                 </td>
                             </tr>
@@ -60,11 +64,11 @@
 </Modal>
 
 @code {
-    private const string SemAcesso = "Seu acesso não permite mexer no catálogo de pacotes.";
+    private const string SemAcesso = PacotesNaTela.SemAcessoAoCatalogo;
 
     [Parameter] public IReadOnlyList<LinhaDeCatalogoPacote> Itens { get; set; } = [];
     [Parameter] public bool NaoVerificado { get; set; }
-    /// <summary>A metade visível; a que impede é o ExigirAlgum da tela, em cada ação.</summary>
+    /// <summary>A metade visível (<see cref="PacotesNaTela.QuemEditaCatalogo"/>); a que impede é o Exigir da tela e o do serviço.</summary>
     [Parameter] public bool PodeMexer { get; set; }
     [Parameter] public EventCallback AoNovo { get; set; }
     [Parameter] public EventCallback<LinhaDeCatalogoPacote> AoEditar { get; set; }

@@ -384,6 +384,17 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   passou a dizer isso), e o enum tem UM bit sobrando antes de virar `long` numa coluna de
   produção — gastá-lo numa caixinha que o bit existente já cobre seria pagar a migration
   mais cara do sistema por nada.
+  ⛔ **DEZ/2026 — O DONO DECIDIU O CONTRÁRIO** (Rodada 2, itens R7-D1 da Recepção e A20 do
+  Financeiro): **a recepção só VENDE**; o preço do particular e o catálogo de pacotes são do
+  gerente e do financeiro, pelo bit novo `EditarCatalogoEPrecos` (`1 << 31`, o bit de SINAL do
+  `int` — `int.MinValue` cabe na coluna sem migration). `PrecosParticularNaTela.QuemEdita` e
+  `PacotesNaTela.QuemEditaCatalogo` apontam para ele; `PacoteService` e
+  `PrecoParticularService` o EXIGEM no serviço; a Recepção continua ABRINDO o catálogo e a
+  tabela, com os botões desligados e a frase de a quem pedir. O que está abaixo sobre o
+  catálogo seguir `VenderPacote` é histórico. ⚠️ **Contar bits é por `(uint)(int)`**: o
+  `(ulong)(long)` que o `AcessoService` usava estende o sinal e o bit 31 vira 33 bits — a
+  linha da auditoria o omitia. E **agora o `int` acabou**: o próximo bit é a migration para
+  `bigint`.
   ⚠️ **E O CATÁLOGO DE PACOTES SEGUIU A MESMA DECISÃO** (*"e como ficou a questão dos
   pacotes?"*). A tela de Pacotes já era do shell e a Recepção já a publicava (parcela 60),
   mas o CATÁLOGO — o que está à venda e por quanto — exigia `EditarFinanceiro`, com o
@@ -1116,6 +1127,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   tudo**; e o fechamento do período **não tem segunda via** — não é gravado, é conferência
   montada na hora, então a lista devolve vazio para ele de propósito. O rótulo segue o
   **mockup**, não o enum ("Receituário", não "Receita").
+  **DEZ/2026 (decisão do dono, R16-A3/R17-A3):** a recepção cancela só o papel que **ela
+  mesma emitiu** (`CriadoPor` = login, e não assinado por outro usuário); o resto é do
+  gerente. Orçamento ela vê e tira 2ª via do **próprio**, mas não cancela. A regra mora em
+  `PapeisDaRecepcao` e vale **nas duas barreiras**: o menu ⋯ mostra "Cancelar" apagado com
+  o motivo, e `DocumentoClinicoService`/`DocumentoFinanceiroService.CancelarAsync` recusam
+  no servidor — outras portas (Gestão, WPF) caem na recusa do serviço e mostram a frase.
+  Vale só para sessão autenticada de perfil Recepção; gerente e financeiro não mudam.
 - **Repasse** (`RepasseService`, parcela 4): quem atendeu vem do **agendamento**
   (`Agendamento.ProfissionalId` + `AtendimentoId`), porque `Atendimento` é do faturamento
   e não guarda profissional. O percentual incide sobre a **receita que entrou**

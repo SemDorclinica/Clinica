@@ -49,7 +49,7 @@
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeMexer)"
-                title="@(PodeMexer ? null : "Seu acesso não permite mexer no catálogo de pacotes.")">
+                title="@(PodeMexer ? null : PacotesNaTela.SemAcessoAoCatalogo)">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : Original is null ? "Acrescentar ao catálogo" : "Salvar alterações")
         </button>
     </Rodape>
@@ -65,7 +65,7 @@
     private TipoPacote _tipo = TipoPacote.Sessoes;
     private bool _ocupado;
 
-    private static bool PodeMexer => SessaoUsuario.Atual.PodeAlgum(PacotesNaTela.QuemVende);
+    private static bool PodeMexer => SessaoUsuario.Atual.Pode(PacotesNaTela.QuemEditaCatalogo);
 
     protected override void OnInitialized()
     {
@@ -97,7 +97,7 @@
         {
             _ocupado = true;
             // A segunda barreira na JANELA que grava, não só na porta que a abre.
-            SessaoUsuario.Atual.ExigirAlgum(PacotesNaTela.QuemVende, "mexer no catálogo de pacotes");
+            SessaoUsuario.Atual.Exigir(PacotesNaTela.QuemEditaCatalogo, "mudar o catálogo de pacotes");
             using var escopo = Escopos.CreateScope();
             await escopo.ServiceProvider.GetRequiredService<PacoteService>().SalvarCatalogoAsync(pacote!, SessaoUsuario.Atual.Operador);
             await AoConcluir.InvokeAsync();

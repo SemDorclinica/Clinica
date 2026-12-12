@@ -318,6 +318,9 @@ public sealed class DocumentoFinanceiroService
         if (documento.Cancelado)
             throw new InvalidOperationException("Este documento já foi cancelado.");
 
+        // R17-A3 (decisão do dono, dez/2026): cancelar orçamento é do gerente, não da recepção.
+        PapeisDaRecepcao.ExigirCancelarFinanceiro(SessaoUsuario.Atual, documento.Tipo);
+
         documento.CanceladoEm = DateTime.Now;
         documento.MotivoCancelamento = motivo.Trim();
 

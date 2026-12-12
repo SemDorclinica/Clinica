@@ -384,5 +384,6 @@ public class PacotesNaTelaTests
     {
         PacotesNaTela.QuemVende.Should().Be(Permissao.VenderPacote | Permissao.EditarFinanceiro);
         PacotesNaTela.QuemCancela.Should().Be(Permissao.EditarFinanceiro);
+        PacotesNaTela.QuemEditaCatalogo.Should().Be(Permissao.EditarCatalogoEPrecos, "decisão do dono, dez/2026");
     }
 }

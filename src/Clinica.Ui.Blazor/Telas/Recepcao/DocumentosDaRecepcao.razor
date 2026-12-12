@@ -335,6 +335,14 @@
             <button type="button" role="menuitem" class="@(ato == AtoDoDocumento.Cancelar ? "rd-perigo" : null)"
                     @onclick="() => AgirAsync(ato, linhaDoMenu)">@AtosDoDocumento.Rotulo(ato)</button>
         }
+        @if (RecusaDeCancelar(linhaDoMenu) is { } recusa)
+        {
+            @* R16-A3 / R17-A3 (decisão do dono, dez/2026): o item aparece DESLIGADO, com a frase à vista — no
+               tablet não há "passar o mouse" para ler um title. *@
+            <button type="button" role="menuitem" disabled aria-disabled="true" title="@recusa"
+                    aria-describedby="dc-menu-recusa">@AtosDoDocumento.Rotulo(AtoDoDocumento.Cancelar)</button>
+            <span id="dc-menu-recusa" class="secundario dc-menu-recusa">@recusa</span>
+        }
     </span>
 }
 @if (_enviandoDoc is { } enviado)
@@ -826,7 +834,8 @@
             IReadOnlyList<FolhaEmitida> emitidas;
             using (var escopo = Escopo())
                 emitidas = await escopo.ServiceProvider.GetRequiredService<CentralDocumentosService>()
-                    .EmitidasAsync(_inicio, _fim, pacienteId: doPaciente?.Id, acessos: Acessos);
+                    .EmitidasAsync(_inicio, _fim, pacienteId: doPaciente?.Id, acessos: Acessos,
+                        orcamentosDe: PapeisDaRecepcao.OrcamentosProprios(SessaoUsuario.Atual));
             if (g != _geracao || Descartada) return;
 
             var hoje = Hoje;
@@ -905,11 +914,17 @@
     /// </summary>
     private IEnumerable<AtoDoDocumento> AtosDe(LinhaDaCentral l)
     {
-        if (DocumentoEmitido.De(l.Folha, Hoje) is { } doc) return Ponte.Atos(doc).NoMenu();
-        return l.Folha.Cancelado || !l.PodeMexer
+        // R16-A3 / R17-A3: a regra da recepção tira o Cancelar daqui; o menu o mostra desligado, com a frase.
+        var recusa = RecusaDeCancelar(l) is not null;
+        if (DocumentoEmitido.De(l.Folha, Hoje) is { } doc)
+            return Ponte.Atos(doc).NoMenu().Where(a => !(recusa && a == AtoDoDocumento.Cancelar));
+        return l.Folha.Cancelado || !l.PodeMexer || recusa
             ? [AtoDoDocumento.SegundaVia]
             : [AtoDoDocumento.SegundaVia, AtoDoDocumento.Cancelar];
     }
+
+    /// <summary>Por que esta pessoa não cancela este papel — nulo quando a regra da recepção deixa.</summary>
+    private static string? RecusaDeCancelar(LinhaDaCentral l) => PapeisDaRecepcao.RecusaCancelar(SessaoUsuario.Atual, l.Folha);
 
     private async Task AgirAsync(AtoDoDocumento ato, LinhaDaCentral l)
     {
@@ -919,6 +934,12 @@
         if (ato == AtoDoDocumento.Enviar && DocumentoEmitido.De(l.Folha, Hoje) is { } aEnviar)
         {
             _enviandoDoc = aEnviar;
+            return;
+        }
+        // A segunda barreira da regra da recepção (a terceira é o serviço): antes de perguntar o motivo.
+        if (ato == AtoDoDocumento.Cancelar && RecusaDeCancelar(l) is { } recusa)
+        {
+            Dizer(recusa, true);
             return;
         }
         _ocupado = true;
@@ -962,7 +983,9 @@
     private async Task SegundaViaFinanceiraAsync(LinhaDaCentral l)
     {
         var folha = CentralDocumentosService.Folha(l.Folha.Chave);
-        if (folha is not null && !ExigirAlgum(folha.AcessosQueVeem, $"abrir {l.Folha.FolhaRotulo.ToLowerInvariant()}")) return;
+        // R17-A3: quem orça tira a 2ª via do orçamento que ELE emitiu, mesmo sem ver o financeiro.
+        if (folha is not null && !PapeisDaRecepcao.TiraSegundaViaDoProprio(SessaoUsuario.Atual, l.Folha)
+            && !ExigirAlgum(folha.AcessosQueVeem, $"abrir {l.Folha.FolhaRotulo.ToLowerInvariant()}")) return;
         try
         {
             byte[] pdf;

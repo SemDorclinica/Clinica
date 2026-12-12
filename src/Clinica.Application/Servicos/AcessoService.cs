@@ -244,7 +244,7 @@ public sealed class AcessoService
 
     private static List<string> Bits(Permissao p)
         => Enum.GetValues<Permissao>()
-            .Where(b => b != Permissao.Nenhuma && System.Numerics.BitOperations.PopCount((ulong)(long)b) == 1 && (p & b) == b)
+            .Where(b => b != Permissao.Nenhuma && System.Numerics.BitOperations.PopCount((uint)(int)b) == 1 && (p & b) == b)
             .Select(b => PerfisAcesso.Rotular(b))
             .ToList();
 

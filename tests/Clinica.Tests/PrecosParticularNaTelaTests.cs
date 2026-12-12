@@ -122,6 +122,10 @@ public class PrecosParticularNaTelaTests
     }
 
     [Fact]
-    public void Permissao_e_a_mesma_da_venda_de_pacote()
-        => PrecosParticularNaTela.QuemEdita.Should().Be(PacotesNaTela.QuemVende);
+    public void Permissao_e_a_do_catalogo_e_nao_a_da_venda()
+    {
+        // Decisão do dono (dez/2026, R7-D1/A20): a recepção vende, mas o preço é do gerente e do financeiro.
+        PrecosParticularNaTela.QuemEdita.Should().Be(Permissao.EditarCatalogoEPrecos);
+        PrecosParticularNaTela.QuemEdita.Should().Be(PacotesNaTela.QuemEditaCatalogo);
+    }
 }

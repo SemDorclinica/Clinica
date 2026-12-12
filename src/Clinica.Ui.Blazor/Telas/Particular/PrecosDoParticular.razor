@@ -13,8 +13,9 @@
   Conciliação preenchem o valor com ele, e o desconto é dado no clique. Sem linha aqui os dois
   pedem o valor digitado — o sistema não inventa preço.
 
-  A permissão é VenderPacote OU EditarFinanceiro (PrecosParticularNaTela.QuemEdita): combinar o
-  preço do particular é do balcão, como vender o pacote.
+  A permissão é EditarCatalogoEPrecos (PrecosParticularNaTela.QuemEdita, decisão do dono de
+  dez/2026): mudar o preço é do gerente e do financeiro. A Recepção LÊ a tabela, com os botões
+  desligados e a frase de a quem pedir.
 *@
 @inherits TelaBase
 
@@ -26,6 +27,10 @@
                 title="@(PodeEditar ? null : SemAcesso)"><Icone Nome="mais" />Novo preço</button>
     </CabecalhoPagina>
 
+    @if (!PodeEditar)
+    {
+        <Aviso Tom="info" Texto="@SemAcesso" />
+    }
     <section class="cartao lista-cartao" aria-label="Preços cadastrados">
         <div class="cartao-titulo">
             <div>
@@ -95,7 +100,7 @@
                                         <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Editar(l)"
                                                 title="@(PodeEditar ? null : SemAcesso)"><Icone Nome="editar" />Editar</button>
                                         <button type="button" class="botao mini icone" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(l)"
-                                                title="Excluir o preço" aria-label="@($"Excluir o preço de {l.Modalidade} ({l.Especialidade})")"><Icone Nome="lixo" /></button>
+                                                title="@(PodeEditar ? "Excluir o preço" : SemAcesso)" aria-label="@($"Excluir o preço de {l.Modalidade} ({l.Especialidade})")"><Icone Nome="lixo" /></button>
                                     </div>
                                 </td>
                             </tr>
@@ -114,7 +119,7 @@
 }
 
 @code {
-    private const string SemAcesso = "Seu acesso não permite cadastrar preço do particular.";
+    private const string SemAcesso = PrecosParticularNaTela.SemAcesso;
 
     private readonly List<LinhaDePrecoParticular> _todas = [];
     private IReadOnlyList<LinhaDePrecoParticular> _linhas = [];
