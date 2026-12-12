@@ -70,7 +70,7 @@ public sealed class DocumentosFinanceirosPdfService
                             c.Item().Text(nomeClinica).Bold().FontSize(15).FontColor(AzulEscuro);
 
                             var registro = JuntarComSeparador(
-                                Prefixado("CNPJ ", prestador?.Cnpj),
+                                Prefixado("CNPJ ", FormatarCnpj(prestador?.Cnpj)),
                                 Prefixado("CNES ", prestador?.Cnes));
                             if (registro is not null)
                                 c.Item().Text(registro).FontSize(8.5f).FontColor(TextoSecundario);
@@ -121,7 +121,7 @@ public sealed class DocumentosFinanceirosPdfService
                     // ===== Destinatário =====
                     col.Item().Background(FundoSuave).Border(1).BorderColor(Borda).Padding(12).Column(c =>
                     {
-                        c.Item().Text(ehRecibo ? "RECEBEMOS DE" : "PARA")
+                        c.Item().Text(ehRecibo ? RotuloDoPagador : "PARA")
                             .Bold().FontSize(8).FontColor(TextoSecundario).LetterSpacing(0.08f);
                         c.Item().PaddingTop(2).Text(documento.Destinatario).Bold().FontSize(12);
 
@@ -129,7 +129,7 @@ public sealed class DocumentosFinanceirosPdfService
                             c.Item().PaddingTop(2).Text(t =>
                             {
                                 t.Span("CPF/CNPJ  ").FontSize(8.5f).FontColor(TextoSecundario);
-                                t.Span(Cpf.Formatar(documento.DocumentoDestinatario)).FontSize(9.5f);
+                                t.Span(FormatarCpfOuCnpj(documento.DocumentoDestinatario)).FontSize(9.5f);
                             });
                     });
 
@@ -214,8 +214,11 @@ public sealed class DocumentosFinanceirosPdfService
                             t.Span(documento.Observacoes!).FontSize(9.5f);
                         });
 
+                    // ===== Local e data (D17) =====
+                    col.Item().PaddingTop(24).AlignRight().Text(LocalEData(prestador, documento.Data)).FontSize(10);
+
                     // ===== Assinatura =====
-                    col.Item().PaddingTop(40).Row(row =>
+                    col.Item().PaddingTop(32).Row(row =>
                     {
                         row.RelativeItem();
                         row.RelativeItem(2).Column(c =>
@@ -252,6 +255,39 @@ public sealed class DocumentosFinanceirosPdfService
                 });
             });
         }).GeneratePdf();
+    }
+
+    /// <summary>
+    /// O texto do recibo novo (D17, 11/12/2026): quem assina é a clínica, no plural — o recibo
+    /// misturava "RECEBEMOS DE" com "Recebi a importância". Recibos já emitidos guardam o texto
+    /// deles; por isso o rótulo do pagador é impessoal (<see cref="RotuloDoPagador"/>) e casa com os dois.
+    /// </summary>
+    public const string CorpoDoRecibo = "Recebemos a importância descrita abaixo, referente aos serviços prestados.";
+
+    /// <summary>O rótulo de quem pagou, sem pessoa gramatical (casa com o texto antigo e com o novo).</summary>
+    public const string RotuloDoPagador = "RECEBIDO DE";
+
+    private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>CNPJ com máscara (00.000.000/0000-00); o que não tem 14 dígitos sai como foi cadastrado.</summary>
+    public static string? FormatarCnpj(string? cnpj)
+    {
+        if (string.IsNullOrWhiteSpace(cnpj)) return null;
+        var d = Cpf.Normalizar(cnpj);
+        return d.Length == 14 ? $"{d[..2]}.{d[2..5]}.{d[5..8]}/{d[8..12]}-{d[12..]}" : cnpj.Trim();
+    }
+
+    /// <summary>O documento de quem pagou: CPF ou CNPJ, cada um com a sua máscara.</summary>
+    public static string FormatarCpfOuCnpj(string? documento)
+        => Cpf.Normalizar(documento).Length == 14 ? FormatarCnpj(documento)! : Cpf.Formatar(documento);
+
+    /// <summary>"Macaé-RJ, 11 de dezembro de 2026" — sem cidade cadastrada, só a data.</summary>
+    public static string LocalEData(DadosPrestador? prestador, DateOnly data)
+    {
+        var (cidade, uf) = ReceituarioControleEspecialRegras.CidadeUfDaClinica(prestador);
+        var dia = data.ToString("d 'de' MMMM 'de' yyyy", PtBr);
+        if (string.IsNullOrWhiteSpace(cidade)) return dia;
+        return $"{cidade}{(uf is null ? "" : "-" + uf)}, {dia}";
     }
 
     private static string RotularForma(FormaPagamento forma) => forma switch

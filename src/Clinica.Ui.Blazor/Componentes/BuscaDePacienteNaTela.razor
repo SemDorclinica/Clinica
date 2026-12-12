@@ -43,7 +43,7 @@
 
     <div class="busca quem-campo">
         <Icone Nome="busca" />
-        <input class="campo" placeholder="Nome, CPF ou telefone" value="@_termo" @oninput="Digitou"
+        <input class="campo" placeholder="Nome, CPF ou telefone" @bind="_termo" @bind:event="oninput" @bind:after="DigitouAsync"
                @onkeydown="Tecla" @onkeydown:preventDefault="_engolirTecla" data-enter-proprio @onkeydown:stopPropagation="_listaAberta" maxlength="80"
                aria-label="Buscar paciente por nome, CPF ou telefone" autocomplete="off" autofocus />
         @if (!string.IsNullOrEmpty(_termo))
@@ -219,6 +219,10 @@
         Limpar();
         await AoVerTodos.InvokeAsync();
     }
+
+    // @bind (e não value + @oninput): o renderizador sabe que o campo já tem o texto digitado
+    // e não o reescreve com um valor velho no meio da digitação rápida (homologação D32).
+    private Task DigitouAsync() => Digitou(new ChangeEventArgs { Value = _termo });
 
     private async Task Digitou(ChangeEventArgs e)
     {

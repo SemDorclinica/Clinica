@@ -40,3 +40,6 @@
 .cs-selos .selo{margin:0}
 /* Cancelado/falta fica MARCADO e apagado, nunca sumindo. */
 .cs-fora{opacity:.55}
+/* R9-D3: sem destino para o clique (nem prontuário nem agenda), o cartão é só leitura. */
+.cs-cartao.cs-so-leitura{cursor:default}
+.cs-cartao.cs-so-leitura:hover{box-shadow:none}

@@ -10,6 +10,35 @@ public sealed partial class ContasService
         return conta.GrupoObrigacao is { } grupo ? await _repo.LancamentosDaObrigacaoAsync(grupo, ct) : [conta];
     }
 
+    /// <summary>Como o reagendamento cita o lançamento no detalhe da trilha: " (lançamento #12)".</summary>
+    internal static string MarcaDoLancamento(int lancamentoId) => $" (lançamento #{lancamentoId})";
+
+    /// <summary>
+    /// As mudanças de vencimento das linhas de uma obrigação (D52, 11/12/2026): antes o
+    /// "Reagendar" só deixava rastro na trilha geral, e o histórico da conta não mostrava que
+    /// o vencimento mudou. Lê a trilha pelo número de cada lançamento — reagendamentos
+    /// gravados antes desta versão não citam o número e não aparecem aqui.
+    /// </summary>
+    public async Task<IReadOnlyList<AlteracaoDeVencimento>> AlteracoesDeVencimentoAsync(
+        IEnumerable<int> lancamentoIds, CancellationToken ct = default)
+    {
+        var lista = new List<AlteracaoDeVencimento>();
+        foreach (var id in lancamentoIds.Distinct())
+        {
+            var marca = MarcaDoLancamento(id).Trim();
+            var eventos = await _repo.ConsultarAuditoriaAsync(
+                new Modelos.FiltroAuditoria { Acao = "ContaReagendada", Termo = marca, Limite = 50 }, ct);
+            foreach (var e in eventos)
+            {
+                var detalhe = e.Detalhe ?? "";
+                var i = detalhe.IndexOf(marca + ":", StringComparison.Ordinal);
+                if (i < 0) continue;
+                lista.Add(new AlteracaoDeVencimento(e.DataHora, e.Operador, id, detalhe[(i + marca.Length + 1)..].Trim()));
+            }
+        }
+        return lista.OrderBy(a => a.Quando).ToList();
+    }
+
     // Chamado dentro da transação do pagamento. O lançamento recebido permanece como
     // prova do valor pago; o saldo vira outra previsão, vinculada à mesma obrigação.
     internal async Task PrepararBaixaParcialAsync(LancamentoFinanceiro conta, decimal valorPago,
@@ -74,3 +103,6 @@ public sealed partial class ContasService
             Observacoes = origem.Observacoes, CriadoPor = operador
         };
 }
+
+/// <summary>Uma mudança de vencimento no histórico da obrigação: quando, quem, em qual linha e "de → para".</summary>
+public sealed record AlteracaoDeVencimento(DateTime Quando, string Operador, int LancamentoId, string Mudanca);

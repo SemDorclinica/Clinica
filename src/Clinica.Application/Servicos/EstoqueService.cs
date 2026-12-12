@@ -21,6 +21,10 @@ public sealed record SaldoItemEstoque(
     public decimal? EstoqueMaximo { get; init; }
     public string? LocalArmazenamento { get; init; }
 
+    /// <summary>Embalagem em que o item é COMPRADO ("cx") e quantas unidades de consumo ela tem (D14b).</summary>
+    public string? UnidadeCompra { get; init; }
+    public decimal FatorCompra { get; init; } = 1m;
+
     /// <summary>
     /// Abaixo do mínimo (com mínimo configurado) — hora de repor. Item INATIVO nunca: ninguém
     /// compra o que saiu de uso (homologação 11/12/2026, D54: o cartão e o selo "repor" ficavam).
@@ -228,7 +232,8 @@ public sealed partial class EstoqueService
                 custos.TryGetValue(i.Id, out var custo) ? custo : null)
                 { CodigoInterno = i.CodigoInterno, Grupo = i.Grupo, Uso = i.Uso,
                   TextoBusca = string.Join(" ", new[] { i.Nome, i.CodigoInterno, i.CodigoBarras, i.Fabricante, i.Apresentacao, i.LocalArmazenamento }),
-                  EstoqueMaximo = i.EstoqueMaximo, LocalArmazenamento = i.LocalArmazenamento })
+                  EstoqueMaximo = i.EstoqueMaximo, LocalArmazenamento = i.LocalArmazenamento,
+                  UnidadeCompra = i.UnidadeCompra, FatorCompra = i.FatorCompra })
             .ToList();
     }
 

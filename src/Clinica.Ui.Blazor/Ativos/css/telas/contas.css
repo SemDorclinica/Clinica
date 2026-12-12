@@ -18,6 +18,8 @@
 .contas-acoes-lista{display:flex;gap:var(--space-2);margin-left:auto}
 .contas-aviso{padding:var(--space-4) var(--space-6) 0}
 .contas-contexto{margin-left:var(--space-1)}
+/* Descrição longa sem espaço (código de barras, chave) quebra dentro da coluna em vez de empurrar Prazo/Valor. */
+table.lista td.contas-conta{overflow-wrap:anywhere;min-width:0}
 .pagina-contas td .secundario .selo{margin-right:var(--space-1)}
 table.lista tr.contas-vencida td:first-child{color:var(--erro-texto);font-weight:600}
 table.lista tr.contas-fixa-inativa td:not(:last-child){color:var(--texto-secundario)}

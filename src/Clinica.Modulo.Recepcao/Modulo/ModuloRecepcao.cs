@@ -195,7 +195,7 @@ public sealed class ModuloRecepcao : IModuloApp
                 new AbaMenu("Visão geral", ChavesSuite.OcupacaoAgenda),
                 new AbaMenu("Por tipo de atendimento", ChaveOcupacaoEspecialidade),
                 new AbaMenu("Grade", ChaveAgenda),
-                new AbaMenu("Semana do profissional", ChavesSuite.ConsultorioSemana)
+                new AbaMenu("Semana da equipe", ChavesSuite.ConsultorioSemana)
             ]
         },
         new ItemMenuModulo

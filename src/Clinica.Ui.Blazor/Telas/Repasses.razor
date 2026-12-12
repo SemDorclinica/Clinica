@@ -35,7 +35,12 @@
             <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         }
         <button type="button" class="botao" @onclick="IrParaTabelaAsync" title="A tabela de repasse: quanto cada médico recebe por convênio e tipo de guia"><Icone Nome="etiqueta" />Repasse médico</button>
-        <button type="button" class="botao" @onclick="AbrirApuracoesAsync" title="O histórico do repasse por período, que valeu até nov/2026"><Icone Nome="historico" />Apurações antigas</button>
+        @* D46 (11/12/2026): só aparece quando há apuração antiga para consultar — botão para função
+           que saiu, sem nada dentro, contraria a regra da casa. Na falha de leitura, aparece. *@
+        @if (_temApuracaoAntiga)
+        {
+            <button type="button" class="botao" @onclick="AbrirApuracoesAsync" title="O histórico do repasse por período, que valeu até nov/2026"><Icone Nome="historico" />Apurações antigas</button>
+        }
         <button type="button" class="botao" @onclick="AbrirRelatorio" disabled="@(!Pode(Permissao.VerFinanceiro))"
                 title="@(Pode(Permissao.VerFinanceiro) ? "Cada atendimento realizado, por profissional, com o valor de tabela e o recebido" : "Seu acesso não permite emitir relatórios do financeiro.")"><Icone Nome="imprimir" />Atendimentos por profissional</button>
     </CabecalhoPagina>
@@ -398,6 +403,8 @@
     private TotaisDoRepasse? _totais;
     private readonly HashSet<int> _abertos = [];
     private bool _todosOsFechamentos;
+    private bool _temApuracaoAntiga;
+    private bool _apuracaoAntigaLida;
 
     private bool Carregando, _lido;
     private bool _naoVerificado, _fechamentosNaoVerificados;
@@ -461,6 +468,19 @@
         using (var escopo = Escopo())
         {
             var servico = escopo.ServiceProvider.GetRequiredService<FechamentoRepasseService>();
+            if (!_apuracaoAntigaLida)
+            {
+                try
+                {
+                    _temApuracaoAntiga = await escopo.ServiceProvider.GetRequiredService<RepasseService>().ExisteApuracaoAntigaAsync();
+                    _apuracaoAntigaLida = true;
+                }
+                catch (Exception ex)
+                {
+                    Clinica.Application.Diagnostico.Registrar("Blazor — apurações antigas de repasse não puderam ser conferidas", ex);
+                    _temApuracaoAntiga = true;
+                }
+            }
             try
             {
                 previas = await servico.PreviaAsync(competencia);
