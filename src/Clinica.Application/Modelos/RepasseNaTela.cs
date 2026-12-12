@@ -95,7 +95,9 @@ public static class RepasseNaTela
         IReadOnlyList<PreviaRepasseProfissional> previas, IReadOnlyList<RepasseFechamento> fechamentosDaCompetencia)
     {
         var podem = previas.Where(p => p.PodeFechar).ToList();
-        var vivos = fechamentosDaCompetencia.Where(f => !f.Cancelado).ToList();
+        // D53 (11/12/2026): o fechamento cuja saída foi cancelada no Caixa não tem mais o que
+        // pagar — não conta como fechado nem como "a pagar" até ser cancelado aqui também.
+        var vivos = fechamentosDaCompetencia.Where(f => !f.Cancelado && !SaidaCanceladaNoCaixa(f)).ToList();
         var bloqueados = previas.SelectMany(p => p.Bloqueados).ToList();
         return new TotaisDoRepasse(
             podem.Sum(p => p.ValorAFechar),
@@ -277,10 +279,19 @@ public static class RepasseNaTela
         if (f.CanceladoEm is { } cancelado) return $"Cancelado em {cancelado.ToString("dd/MM/yyyy", PtBr)}";
         if (f.Pago)
             return f.Lancamento?.DataPagamento is { } dia ? $"Pago em {Data(dia)}" : "Pago";
+        if (SaidaCanceladaNoCaixa(f)) return "Saída cancelada no Caixa — cancele o fechamento";
         return "Conferido";
     }
 
-    public static string TomDoFechamento(RepasseFechamento f) => f.Cancelado ? "neutro" : f.Pago ? "sucesso" : "info";
+    public static string TomDoFechamento(RepasseFechamento f)
+        => f.Cancelado ? "neutro" : f.Pago ? "sucesso" : SaidaCanceladaNoCaixa(f) ? "aviso" : "info";
+
+    /// <summary>
+    /// O fechamento está de pé, mas a saída prevista dele foi cancelada no Caixa (D53): não
+    /// há o que pagar, e o caminho é cancelar o fechamento para as guias voltarem a ficar prontas.
+    /// </summary>
+    public static bool SaidaCanceladaNoCaixa(RepasseFechamento f)
+        => !f.Cancelado && !f.Pago && f.Lancamento?.Status == StatusLancamento.Cancelado;
 
     /// <summary>Registrar pagamento: só no conferido vivo, ainda não pago, com a saída prevista de pé.</summary>
     public static bool PodeRegistrarPagamento(RepasseFechamento f)
@@ -294,7 +305,8 @@ public static class RepasseNaTela
         if (!podeEditar) return "Seu acesso não permite registrar pagamento de repasse.";
         if (f.Cancelado) return "Fechamento cancelado — não há o que pagar.";
         if (f.Pago) return "Este repasse já foi pago.";
-        if (f.Lancamento?.Status == StatusLancamento.Cancelado) return "A saída deste fechamento foi cancelada no Caixa.";
+        if (f.Lancamento?.Status == StatusLancamento.Cancelado)
+            return "A saída deste fechamento foi cancelada no Caixa — cancele o fechamento para as guias voltarem a ficar prontas.";
         return "Registra que o profissional foi pago: a saída prevista no caixa passa a realizada.";
     }
 

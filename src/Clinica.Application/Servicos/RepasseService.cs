@@ -393,6 +393,10 @@ public sealed class RepasseService
         return apurado;
     }
 
+    /// <summary>Há apuração do modelo antigo? Sem nenhuma, a tela nem mostra o botão (D46).</summary>
+    public Task<bool> ExisteApuracaoAntigaAsync(CancellationToken ct = default)
+        => _repo.ExisteRepasseApuradoAsync(ct);
+
     public Task<IReadOnlyList<RepasseApurado>> ApuradosAsync(
         int? profissionalId = null, CancellationToken ct = default)
         => _repo.RepassesApuradosAsync(profissionalId, ct);

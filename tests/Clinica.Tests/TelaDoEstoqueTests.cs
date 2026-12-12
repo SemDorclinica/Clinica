@@ -195,7 +195,7 @@ public class TelaDoEstoqueTests
     public void Lista_de_compras_sai_em_pt_BR()
     {
         var linhas = TelaDoEstoque.ListaDeCompras([Saldo(1.5m, 10)]);
-        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "18,5", "R$ 0,35");
+        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "18,5", "—", "R$ 0,35");
     }
 
     [Fact]

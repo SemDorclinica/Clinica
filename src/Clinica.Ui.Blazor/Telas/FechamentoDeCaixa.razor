@@ -73,7 +73,7 @@
                     {
                         <div class="campos">
                             <Campo Rotulo="Quanto havia na gaveta" Obrigatorio="true" Dica="O que você CONTOU — não o que o sistema diz.">
-                                <input class="campo valor contagem" value="@_contado" @oninput="ContagemMudou" inputmode="decimal" placeholder="0,00" />
+                                <input class="campo valor contagem" @bind="_contado" @bind:event="oninput" inputmode="decimal" placeholder="0,00" />
                             </Campo>
                             <div class="diferenca @ClasseDiferenca" aria-live="polite">
                                 <span class="texto-secundario">Diferença</span>
@@ -199,8 +199,6 @@
     protected override Task OnInitializedAsync() => CarregarAsync();
 
     protected override Task AoVoltarAsync() => CarregarAsync();
-
-    private void ContagemMudou(ChangeEventArgs e) => _contado = e.Value?.ToString();
 
     private Task DiaEscolhidoAsync(ChangeEventArgs e)
         => DateOnly.TryParse(e.Value?.ToString(), out var d) ? TrocarDiaAsync(d) : Task.CompletedTask;

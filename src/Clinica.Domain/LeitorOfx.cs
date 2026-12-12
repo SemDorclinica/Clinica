@@ -55,6 +55,17 @@ public sealed record Extrato(
 /// </summary>
 public static class LeitorOfx
 {
+    /// <summary>Nenhuma transação do extrato da clínica é anterior a 2000 (mesma régua de <c>DatasDigitadas</c>).</summary>
+    private const int AnoMinimo = 2000;
+
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>
+    /// Valor a partir do qual a linha é tida como absurda (D51, 11/12/2026): um arquivo
+    /// adulterado ou mal exportado trazia R$ 999.999.999.999,99, e a linha entrava na conferência.
+    /// </summary>
+    public const decimal ValorAbsurdo = 1_000_000_000m;
+
     private static readonly Regex Transacao = new(
         @"<STMTTRN>(?<corpo>.*?)</STMTTRN>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -89,16 +100,30 @@ public static class LeitorOfx
         var linhas = new List<LinhaExtrato>();
         var ilegiveis = new List<string>();
         var repetidas = 0;
+        var semData = new List<string>();
+        var absurdas = new List<decimal>();
         var fitids = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (Match m in Transacao.Matches(conteudo))
         {
             var corpo = m.Groups["corpo"].Value;
 
-            if (LerData(Campo(corpo, "DTPOSTED")) is not { } data) continue;
+            // D51: transação COM valor e sem data válida (ausente, ilegível ou antes de 2000)
+            // era pulada em silêncio — agora vira aviso. Bloco sem valor nem data continua
+            // sendo ignorado: não é transação.
+            if (LerData(Campo(corpo, "DTPOSTED")) is not { } data || data.Year < AnoMinimo)
+            {
+                if (Campo(corpo, "TRNAMT") is not null) semData.Add(Campo(corpo, "DTPOSTED") ?? "sem data");
+                continue;
+            }
             if (LerValor(Campo(corpo, "TRNAMT")) is not { } valor)
             {
                 if (Campo(corpo, "TRNAMT") is { } bruto) ilegiveis.Add(bruto);
+                continue;
+            }
+            if (Math.Abs(valor) >= ValorAbsurdo)
+            {
+                absurdas.Add(valor);
                 continue;
             }
             // A10: o mesmo FITID duas vezes no arquivo é a mesma transação — conciliar as
@@ -135,10 +160,23 @@ public static class LeitorOfx
         if (repetidas > 0)
             avisos.Add(repetidas == 1 ? "1 linha repetida (mesmo identificador do banco) foi ignorada."
                                       : $"{repetidas} linhas repetidas (mesmo identificador do banco) foram ignoradas.");
-        var fora = linhas.Count(l => (declaradoInicio is { } di && l.Data < di) || (declaradoFim is { } df && l.Data > df));
-        if (fora > 0)
-            avisos.Add(fora == 1 ? "1 linha tem data fora do período que o próprio arquivo declara."
-                                 : $"{fora} linhas têm data fora do período que o próprio arquivo declara.");
+        if (semData.Count > 0)
+            avisos.Add(semData.Count == 1
+                ? $"1 linha foi ignorada por não ter data válida ('{semData[0]}')."
+                : $"{semData.Count} linhas foram ignoradas por não terem data válida ({string.Join(", ", semData.Take(3).Select(v => $"'{v}'"))}).");
+        if (absurdas.Count > 0)
+            avisos.Add(absurdas.Count == 1
+                ? $"1 linha foi ignorada por ter valor fora do normal ({absurdas[0].ToString("N2", PtBr)}): confira o arquivo no banco."
+                : $"{absurdas.Count} linhas foram ignoradas por terem valor fora do normal ({string.Join(", ", absurdas.Take(3).Select(v => v.ToString("N2", PtBr)))}): confira o arquivo no banco.");
+        var fora = linhas.Where(l => (declaradoInicio is { } di && l.Data < di) || (declaradoFim is { } df && l.Data > df))
+            .Select(l => l.Data.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)).ToList();
+        if (fora.Count > 0)
+            avisos.Add(fora.Count == 1
+                ? $"1 linha tem data fora do período que o próprio arquivo declara ({fora[0]})."
+                : $"{fora.Count} linhas têm data fora do período que o próprio arquivo declara ({string.Join(", ", fora.Distinct().Take(5))}).");
+        // D51: o extrato de conta em outra moeda não se confere contra o caixa em reais.
+        if (Campo(conteudo, "CURDEF") is { } moeda && !moeda.Equals("BRL", StringComparison.OrdinalIgnoreCase))
+            avisos.Add($"O arquivo declara a moeda '{moeda}', não real (BRL): confira se é o extrato da conta certa.");
 
         return new Extrato(
             linhas,
