@@ -43,7 +43,8 @@ public sealed class CatalogoDaGestaoTests
     /// <summary>
     /// Homologação dez/2026: o F5 levava de volta à primeira tela. Com ?tela= no endereço, a
     /// moldura reabre a MESMA tela (a aba, dentro do pai certo); chave que a pessoa não alcança
-    /// não abre nada novo — fica a tela inicial de sempre, sem aviso de recusa no lugar dela.
+    /// não abre nada novo — fica a tela inicial de sempre, sem a recusa no lugar dela, e com o
+    /// aviso dizendo por quê (G1-D6 / R1-D13).
     /// </summary>
     [Fact]
     public void A_tela_do_endereco_reabre_no_F5_so_para_quem_a_alcanca()
@@ -57,6 +58,9 @@ public sealed class CatalogoDaGestaoTests
         var inicial = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
         Assert.Equal(inicial.ChaveAtual, recepcao.ChaveAtual);
         Assert.Null(recepcao.FalhaDaTela);
+        Assert.NotNull(recepcao.AvisoDeAbertura);
+        Assert.Null(inicial.AvisoDeAbertura);
+        Assert.Null(gerente.AvisoDeAbertura);
     }
 
     [Fact]
@@ -80,8 +84,8 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal("fila", m.ChaveAtual);
         Assert.Equal("Agenda", m.TituloTela);
         Assert.Null(m.FalhaDaTela);
-        // As cinco abas da Agenda, na ordem do app: Dia, Visão geral, Por tipo, Grade, Semana do profissional.
-        Assert.Equal(["Dia", "Visão geral", "Por tipo de atendimento", "Grade", "Semana do profissional"], m.Abas.Select(a => a.Rotulo));
+        // As cinco abas da Agenda, na ordem do app: Dia, Visão geral, Por tipo, Grade, Semana da equipe (R1-D24).
+        Assert.Equal(["Dia", "Visão geral", "Por tipo de atendimento", "Grade", "Semana da equipe"], m.Abas.Select(a => a.Rotulo));
         Assert.True(m.Abas[0].Ativa);
 
         // O que os bits padrão da Recepção alcançam — sem lista escrita à mão no código, só aqui no teste.
@@ -209,13 +213,15 @@ public sealed class CatalogoDaGestaoTests
         m.TextoPesquisa = "Auditoria do atendimento";
         var r = Assert.Single(m.ResultadosPesquisa);
         Assert.Equal("auditoria-atendimento", r.Alvo);
-        Assert.Equal("Auditoria do atendimento", r.Rotulo);
+        // Homologação R2 (R2-D3): o resultado tem o nome do MENU e o caminho ("Atendimento — em Desempenho").
+        Assert.Equal("Atendimento", r.Rotulo);
+        Assert.NotNull(r.Caminho);
 
         m.TextoPesquisa = "auditoria";
         var alvos = m.ResultadosPesquisa.Select(x => (string)x.Alvo).ToList();
         Assert.Equal(alvos.Distinct().Count(), alvos.Count);
         Assert.Contains("auditoria", alvos);
         Assert.Contains("auditoria-atendimento", alvos);
-        Assert.Equal(alvos.Count, m.ResultadosPesquisa.Select(x => x.Rotulo).Distinct().Count());
+        Assert.Equal(alvos.Count, m.ResultadosPesquisa.Select(x => (x.Rotulo, x.Caminho)).Distinct().Count());
     }
 }

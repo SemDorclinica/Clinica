@@ -130,7 +130,7 @@ public sealed class PixService
         var extras = Campo("05",
             string.IsNullOrWhiteSpace(identificador)
                 ? SemIdentificador
-                : Alfanumerico(identificador, 25));
+                : Alfanumerico(identificador, LimiteDaReferencia));
 
         var corpo =
             Campo("00", "01") +
@@ -228,6 +228,34 @@ public sealed class PixService
         if (texto.Length == 0) texto = padrao;
 
         return texto.Length > limite ? texto[..limite].Trim() : texto;
+    }
+
+    /// <summary>Quantas letras/números da referência cabem no código (campo 62-05 do BR Code).</summary>
+    public const int LimiteDaReferencia = 25;
+
+    /// <summary>
+    /// Como a referência digitada vai DENTRO do código: sem acento, sem espaço nem símbolo e com
+    /// no máximo 25 letras/números — a mesma limpeza do <see cref="Gerar"/>. A tela mostra isto
+    /// embaixo do campo, porque é este texto que aparece no extrato (homologação D34).
+    /// Nulo quando não há referência que sobre.
+    /// </summary>
+    public static string? ReferenciaNoCodigo(string? referencia)
+    {
+        if (string.IsNullOrWhiteSpace(referencia)) return null;
+        var limpa = Alfanumerico(referencia, LimiteDaReferencia);
+        return limpa == SemIdentificador ? null : limpa;
+    }
+
+    /// <summary>A dica do campo Referência: o que vai no código, quando difere do digitado.</summary>
+    public static string DicaDaReferencia(string? referencia)
+    {
+        const string Base = "Aparece no extrato do paciente.";
+        if (string.IsNullOrWhiteSpace(referencia)) return Base + $" Até {LimiteDaReferencia} letras/números, sem espaços.";
+        var noCodigo = ReferenciaNoCodigo(referencia);
+        if (noCodigo is null) return "Sem letras nem números: o código vai sem referência.";
+        return noCodigo == referencia.Trim()
+            ? Base
+            : $"Vai no código como {noCodigo} (até {LimiteDaReferencia} letras/números, sem espaços).";
     }
 
     private static string Alfanumerico(string valor, int limite)

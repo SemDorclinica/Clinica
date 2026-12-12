@@ -3103,6 +3103,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (regra is not null) _db.RegrasRepasse.Remove(regra);
     }
 
+    public Task<bool> ExisteRepasseApuradoAsync(CancellationToken ct = default)
+        => _db.RepassesApurados.AnyAsync(ct);
+
     public async Task<IReadOnlyList<RepasseApurado>> RepassesApuradosAsync(
         int? profissionalId = null, CancellationToken ct = default)
         => await _db.RepassesApurados.AsNoTracking()
@@ -4166,6 +4169,31 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         return limite is { } n && n > 0
             ? await q.Take(n).ToListAsync(ct)
             : await q.ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosComDataAntesDeAsync(
+        DateOnly limite, CancellationToken ct = default)
+        => await _db.Lancamentos
+            .Include(l => l.Categoria)
+            .Include(l => l.Paciente)
+            .Where(l => l.Status != StatusLancamento.Cancelado)
+            .Where(l => l.Data < limite
+                     || (l.DataPagamento != null && l.DataPagamento < limite)
+                     || (l.DataVencimento != null && l.DataVencimento < limite))
+            .OrderBy(l => l.Id)
+            .Take(100)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(
+        IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default)
+    {
+        if (lancamentoIds.Count == 0) return new HashSet<int>();
+        var ids = lancamentoIds.ToList();
+        var achados = await _db.RepassesFechamentos.AsNoTracking()
+            .Where(f => f.LancamentoFinanceiroId != null && ids.Contains(f.LancamentoFinanceiroId.Value))
+            .Select(f => f.LancamentoFinanceiroId!.Value)
+            .ToListAsync(ct);
+        return achados.ToHashSet();
     }
 
     public Task<LancamentoFinanceiro?> UltimoRecebimentoDoPacienteAsync(

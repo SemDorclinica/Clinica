@@ -131,6 +131,19 @@ public sealed class DocumentoFinanceiroService
            && (l.CodigoFaturamentoId is not null || l.FormaPagamento == FormaPagamento.Convenio);
 
     /// <summary>
+    /// O recibo vigente que o <see cref="EmitirReciboDoLancamentoAsync"/> devolveria como 2ª via
+    /// (D50, 11/12/2026): a tela consulta ANTES de perguntar "Para quem é o recibo?" — perguntar
+    /// e depois ignorar o nome digitado era o defeito. Null quando ainda não há recibo.
+    /// </summary>
+    public async Task<DocumentoFinanceiro?> ReciboVigenteDoLancamentoAsync(int lancamentoId, CancellationToken ct = default)
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct);
+        if (lancamento is null) return null;
+        var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);
+        return vigentes.FirstOrDefault(d => d.PacienteId == lancamento.PacienteId) ?? vigentes.FirstOrDefault();
+    }
+
+    /// <summary>
     /// Recibo a partir de um lançamento já realizado no caixa. É o caminho normal: o
     /// dinheiro entrou, o papel comprova aquele dinheiro — e fica apontando para ele,
     /// para ninguém emitir dois recibos do mesmo pagamento sem perceber.

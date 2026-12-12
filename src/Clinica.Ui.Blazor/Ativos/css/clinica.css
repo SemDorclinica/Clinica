@@ -215,8 +215,12 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.1
 .menu-contexto button[aria-disabled=true]{color:var(--texto-secundario);cursor:default;opacity:.55}
 .menu-contexto button.perigo:not([aria-disabled=true]),.menu-contexto button.perigo:not([aria-disabled=true]) svg{color:var(--erro-texto)}
 .menu-contexto hr{border:0;border-top:1px solid var(--borda);margin:var(--space-1) 0}
+/* Dinheiro NUNCA leva reticências ("R$ 125.00…" se lê R$ 125,00 — homologação D12): o valor longo
+   desce de fonte (classe posta pelo Kpi pelo tamanho do texto) e, se ainda não couber, quebra a linha. */
 .kpi-valor{font-family:var(--font-num);font-size:var(--text-kpi-size);font-weight:700;letter-spacing:-.02em;
-  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+.kpi-valor.kpi-valor-longo{font-size:var(--text-h1-size)}
+.kpi-valor.kpi-valor-muito-longo{font-size:var(--text-h2-size)}
 .kpi-nota{color:var(--texto-secundario);font-size:var(--text-small-size);line-height:1.4}
 .positivo{color:var(--sucesso-forte)}
 .negativo{color:var(--erro-texto)}
