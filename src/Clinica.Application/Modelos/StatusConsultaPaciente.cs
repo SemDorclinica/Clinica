@@ -47,7 +47,9 @@ public sealed record StatusConsultaPaciente(
     /// Nula quando não há o que renovar.
     /// </summary>
     public string? AvisoRenovacao => !ARenovar ? null : Vencida
-        ? $"Consulta vencida em {Vencimento:dd/MM/yyyy} — renove antes de faturar."
+        ? (DatasDigitadas.Mostravel(Vencimento)
+            ? $"Consulta vencida em {DatasDigitadas.NaTela(Vencimento)} — renove antes de faturar."
+            : "Consulta vencida (sem data de vencimento) — renove antes de faturar.")
         : DiasParaVencer == 0
             ? $"A consulta vence hoje ({Vencimento:dd/MM/yyyy}) — dá para renovar agora."
             : $"A consulta vence em {DiasParaVencer} dia(s) ({Vencimento:dd/MM/yyyy}) — dá para renovar agora.";

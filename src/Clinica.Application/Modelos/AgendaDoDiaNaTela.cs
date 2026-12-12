@@ -33,6 +33,14 @@ public sealed record DadosDaAgendaDoDia(
     /// </summary>
     public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 
+    /// <summary>
+    /// Os pacientes com guia JÁ DEVIDA (prevista até o dia). É o que vale para a sessão CONCLUÍDA
+    /// (R8-A5, dez/2026): o 2º código que a conclusão acabou de gerar está previsto para depois, e o selo
+    /// "Guia pendente — de atendimento anterior" na linha recém-concluída parecia dizer que concluir não
+    /// tinha feito nada. Nulo = quem montou não separou (vale o <see cref="DadosDaAgendaDoDia.ComPendencia"/>).
+    /// </summary>
+    public IReadOnlySet<int>? ComPendenciaJaDevida { get; init; }
+
     public static DadosDaAgendaDoDia Vazio(DateOnly dia) => new(dia, [], new HashSet<int>(),
         new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), new Dictionary<int, RespostaDeConfirmacao>(),
         new Dictionary<int, (int, int)>(), new HashSet<int>());
@@ -92,6 +100,9 @@ public sealed record LinhaAgendaDoDia
 
     /// <summary>"09:00–10:00" no dia; "12/10 09:00" na conclusão pendente de outro dia.</summary>
     public required string Horario { get; init; }
+
+    /// <summary>"09:00–10:00" sempre, sem a data: a pergunta do cancelamento põe o dia por extenso (R29-D1).</summary>
+    public string Faixa { get; init; } = string.Empty;
     public required string Modalidade { get; init; }
     public required ModalidadeAtendimento Familia { get; init; }
     public int? ProfissionalId { get; init; }
@@ -370,7 +381,9 @@ public static class AgendaDoDiaNaTela
         var termos = vivo && d.Termos.TryGetValue(a.PacienteId, out var t) ? t : [];
         var termoPendente = termos.Any(x => x.PendenteSemAssinatura);
         var termoAConferir = termos.Any(x => x.AssinaturaRemotaAguardaConferencia);
-        var guia = vivo && d.ComPendencia.Contains(a.PacienteId);
+        // NOVO-1: a guia pendente é de OUTRO atendimento (pelo convênio) — não vira selo num horário particular.
+        var guia = vivo && !SessaoParticular.Eh(a)
+                   && (a.Etapa == EtapaFila.Finalizado ? d.ComPendenciaJaDevida ?? d.ComPendencia : d.ComPendencia).Contains(a.PacienteId);
         (int Usadas, int Contratadas)? pacote = vivo && d.Pacotes.TryGetValue(a.PacienteId, out var p) ? p : null;
 
         // Só o que o serviço disse que COBRA (em aberto, pelo convênio, e não é a própria consulta).
@@ -399,6 +412,7 @@ public static class AgendaDoDiaNaTela
             PacienteId = a.PacienteId,
             Paciente = a.Paciente?.Nome ?? "(paciente removido)",
             DataHora = a.DataHora,
+            Faixa = $"{a.DataHora:HH\\:mm}–{a.FimPrevisto:HH\\:mm}",
             Horario = DateOnly.FromDateTime(a.DataHora) == d.Dia
                 ? $"{a.DataHora:HH\\:mm}–{a.FimPrevisto:HH\\:mm}"
                 : $"{a.DataHora:dd'/'MM HH\\:mm}",

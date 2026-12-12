@@ -58,4 +58,31 @@ public static class FechamentosDaAgenda
             ? "Clínica fechada"
             : b.Profissional?.Rotulo
               ?? (b.Sala?.Nome is { } sala ? $"Sala {sala}" : "Recurso fechado");
+
+    /// <summary>
+    /// A FAIXA da Agenda do dia (homologação R2, R18-D1): "Agenda fechada: Dra. Ana — Férias". Antes o dia de
+    /// férias aparecia como "Ninguém marcado para este dia", sem dizer por quê — a Visão geral e a Grade diziam,
+    /// o Dia não. Aqui o MOTIVO entra (é uma faixa, cabe), e o fechamento parcial diz o trecho ("09:00–12:00").
+    /// Com o filtro de profissional, só o que alcança ele. Nulo quando nada fecha o dia.
+    /// </summary>
+    public static string? FaixaDoDia(IReadOnlyList<BloqueioAgenda> bloqueios, DateOnly dia, int? profissionalId = null)
+    {
+        var inicio = dia.ToDateTime(TimeOnly.MinValue);
+        var fim = inicio.AddDays(1);
+        var partes = bloqueios
+            .Where(b => b.ColideCom(inicio, fim))
+            .Where(b => profissionalId is null || b.AlcancaRecurso(profissionalId, null))
+            .Select(b =>
+            {
+                var quem = b.DaClinica ? "a clínica" : b.Profissional?.Rotulo ?? (b.Sala?.Nome is { } sala ? $"sala {sala}" : "recurso");
+                var motivo = string.IsNullOrWhiteSpace(b.Motivo) ? "" : $" — {b.Motivo.Trim()}";
+                var trecho = b.Inicio <= inicio && b.Fim >= fim
+                    ? ""
+                    : $" ({(b.Inicio > inicio ? b.Inicio : inicio):HH\\:mm}–{(b.Fim < fim ? b.Fim : fim):HH\\:mm})";
+                return $"{quem}{motivo}{trecho}";
+            })
+            .Distinct()
+            .ToList();
+        return partes.Count == 0 ? null : $"Agenda fechada: {string.Join(" · ", partes)}";
+    }
 }

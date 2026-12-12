@@ -597,7 +597,9 @@ public sealed class AgendaService
                 Acao = "InfertilidadeGuiaInterna",
                 Detalhe = $"Horário de {dataHora:dd/MM/yyyy HH:mm}: guia interna da infertilidade "
                           + $"de \"{InfertilidadeNaTela.Selo(ag.InfertilidadeGuiaDe) ?? "nenhuma"}\" "
-                          + $"para \"{InfertilidadeNaTela.Selo(novaGuiaDeInfertilidade) ?? "nenhuma"}\"."
+                          + $"para \"{InfertilidadeNaTela.Selo(novaGuiaDeInfertilidade) ?? "nenhuma"}\".",
+                PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
             }, ct);
             ag.InfertilidadeGuiaDe = novaGuiaDeInfertilidade;
         }
@@ -673,7 +675,8 @@ public sealed class AgendaService
                           + $"({confirmacao.Status}{(confirmacao.EnviadoEm is { } enviado ? $", enviada em {enviado:dd/MM HH:mm}" : "")}"
                           + $"{(confirmacao.RespondidoEm is { } resp ? $", respondida em {resp:dd/MM HH:mm}" : "")}) "
                           + $"recomeça em {dataHora:dd/MM/yyyy}, pendente.",
-                PacienteId = ag.PacienteId
+                PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
             }, ct);
             confirmacao.Referencia = DateOnly.FromDateTime(dataHora);
             confirmacao.Status = StatusContato.Pendente;
@@ -686,8 +689,12 @@ public sealed class AgendaService
             Acao = "AgendamentoRemarcado",
             Detalhe = $"De {horarioAnterior:dd/MM/yyyy HH:mm} para {dataHora:dd/MM/yyyy HH:mm}"
                       + (novoParticular == particularAnterior ? string.Empty
-                          : novoParticular ? " · passou a PARTICULAR" : " · voltou a ser pelo convênio"),
-            PacienteId = ag.PacienteId
+                          : novoParticular ? " · passou a PARTICULAR" : " · voltou a ser pelo convênio")
+                      // REABRIU (R29-A1): o rastro do horário diz que ele voltou a valer, e de que situação.
+                      + (statusAnterior is StatusAgendamento.Cancelado or StatusAgendamento.Faltou
+                          or StatusAgendamento.Substituido ? $" · reaberto (estava {statusAnterior})" : string.Empty),
+            PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
         }, ct);
 
         await _repo.SalvarAsync(ct);
@@ -755,7 +762,8 @@ public sealed class AgendaService
             Detalhe = $"Horário de {ag.DataHora:dd/MM/yyyy HH:mm} "
                       + (particular ? "passou a ser PARTICULAR (sem guia; cobrança no caixa)"
                                     : "voltou a ser pelo convênio da ficha"),
-            PacienteId = ag.PacienteId
+            PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
         }, ct);
         if (trocouFormaNoCasal && await AvisoDoCasalAoTrocarFormaAsync(ag, ct) is { } diferenca)
             avisos.Add(diferenca);
@@ -787,6 +795,13 @@ public sealed class AgendaService
 
     public Task<Agendamento?> ObterAsync(int agendamentoId, CancellationToken ct = default)
         => _repo.ObterAgendamentoAsync(agendamentoId, ct);
+
+    /// <summary>
+    /// O RASTRO do horário (R29-A1/R21-D1): a marcação e cada mudança gravada — remarcou de/para, cancelou e por
+    /// quê, falta, chegada desfeita, reaberto — com quem e quando. Leitura; a frase é do <see cref="RastroDoHorario"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<PassoDoRastro>> RastroAsync(Agendamento horario, CancellationToken ct = default)
+        => RastroDoHorario.Montar(horario, await _repo.RastroDoHorarioAsync(horario.Id, ct: ct));
 
     public Task<IReadOnlyList<Agendamento>> DoDiaAsync(DateOnly dia, CancellationToken ct = default)
         => _repo.AgendamentosNoPeriodoAsync(dia.ToDateTime(TimeOnly.MinValue), dia.ToDateTime(TimeOnly.MaxValue), ct);
@@ -1483,8 +1498,16 @@ public sealed class AgendaService
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = acao,
             Detalhe = detalhe,
-            PacienteId = ag.PacienteId
+            PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
         }, ct);
+
+    /// <summary>
+    /// O <c>AgendamentoId</c> do evento (R29-A1): o rastro do "Abrir o horário" lê por ele. Horário ainda
+    /// não gravado (Id 0, o avulso que nasce no mesmo SaveChanges) fica sem — a marcação dele já aparece
+    /// pelo "Marcado por … em …" do próprio horário.
+    /// </summary>
+    internal static int? DoHorario(Agendamento ag) => ag.Id > 0 ? ag.Id : null;
 
     private async Task<Agendamento> ObterParaFilaAsync(int agendamentoId, CancellationToken ct)
         => await _repo.ObterAgendamentoAsync(agendamentoId, ct)
@@ -1726,7 +1749,8 @@ public sealed class AgendaService
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "PresencaConfirmada",
                 Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — {atendimento.Codigos.Count} código(s) de faturamento",
-                PacienteId = ag.PacienteId
+                PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
             }, ct);
 
         }
@@ -2014,7 +2038,8 @@ public sealed class AgendaService
                 Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — modalidade de "
                           + $"{CatalogoModalidades.Nome(modalidadeAnterior)} para "
                           + $"{CatalogoModalidades.Nome(ag.ModalidadeCodigo)} ao lançar pelo Novo atendimento",
-                PacienteId = ag.PacienteId
+                PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
             }, ct);
 
         // GUIA NO AGENDAMENTO: o horário marcado com a chave ligada já tem atendimento e
@@ -2048,6 +2073,63 @@ public sealed class AgendaService
         if (string.IsNullOrWhiteSpace(motivo))
             throw new InvalidOperationException("Diga o motivo do cancelamento.");
         return await AlterarStatusAsync(agendamentoId, StatusAgendamento.Cancelado, operador, ct, motivo.Trim());
+    }
+
+    /// <summary>
+    /// R8-A2: o horário cancelado do MESMO paciente, no MESMO dia, com registro de enfermagem — a janela do horário
+    /// novo avisa e oferece trazê-lo. Nulo quando não há ou quando este horário não está marcado.
+    /// </summary>
+    public async Task<RegistrosDaSessaoCancelada?> RegistrosDaCanceladaAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        if (ag is null || ag.Status != StatusAgendamento.Agendado) return null;
+        var cancelado = await _repo.CanceladoComEnfermagemNoDiaAsync(ag.PacienteId, DateOnly.FromDateTime(ag.DataHora), ag.Id, ct);
+        if (cancelado is null) return null;
+        return new RegistrosDaSessaoCancelada(cancelado.Id, cancelado.DataHora,
+            PodeTrazer: !await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(ag.Id, ct));
+    }
+
+    /// <summary>
+    /// R8-A2: traz os registros de enfermagem do horário cancelado para este (mesmo paciente, mesmo dia). Só muda a
+    /// SESSÃO a que eles pertencem — texto, hora, autor e retificações ficam como estão, e a cadeia vai inteira. Recusa
+    /// quando este horário já tem registro próprio. O rastro dos DOIS horários diz o que foi feito, no mesmo SaveChanges.
+    /// </summary>
+    public async Task<int> TrazerRegistrosDaCanceladaAsync(int agendamentoId, int canceladoId, string? operador, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct)
+            ?? throw new InvalidOperationException($"Agendamento {agendamentoId} não encontrado.");
+        if (ag.Status != StatusAgendamento.Agendado)
+            throw new InvalidOperationException(RegistrosDaSessaoCancelada.RecusaHorarioNaoMarcado);
+        var cancelado = await _repo.ObterAgendamentoAsync(canceladoId, ct);
+        if (cancelado is null || cancelado.Id == ag.Id || cancelado.Status != StatusAgendamento.Cancelado
+            || cancelado.PacienteId != ag.PacienteId || cancelado.DataHora.Date != ag.DataHora.Date)
+            throw new InvalidOperationException(RegistrosDaSessaoCancelada.RecusaNaoEhOMesmoDia);
+        if (await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(ag.Id, ct))
+            throw new InvalidOperationException(RegistrosDaSessaoCancelada.RecusaJaTemRegistro);
+        var registros = await _repo.EvolucoesEnfermagemDoHorarioAsync(cancelado.Id, ct);
+        if (!registros.Any(r => r.CanceladaEm is null))
+            throw new InvalidOperationException(RegistrosDaSessaoCancelada.RecusaSemRegistros);
+
+        foreach (var r in registros) r.AgendamentoId = ag.Id;
+        var quem = string.IsNullOrWhiteSpace(operador) ? "?" : operador;
+        await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+        {
+            Operador = quem,
+            Acao = "RegistrosDeEnfermagemTrazidos",
+            Detalhe = $"{registros.Count} registro(s) de enfermagem trazido(s) do horário cancelado das {cancelado.DataHora:HH:mm}",
+            PacienteId = ag.PacienteId,
+            AgendamentoId = ag.Id
+        }, ct);
+        await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
+        {
+            Operador = quem,
+            Acao = "RegistrosDeEnfermagemLevados",
+            Detalhe = $"{registros.Count} registro(s) de enfermagem levado(s) para o horário das {ag.DataHora:HH:mm}",
+            PacienteId = cancelado.PacienteId,
+            AgendamentoId = cancelado.Id
+        }, ct);
+        await _repo.SalvarAsync(ct);
+        return registros.Count;
     }
 
     /// <summary>
@@ -2152,7 +2234,8 @@ public sealed class AgendaService
             Acao = status == StatusAgendamento.Cancelado ? "AgendamentoCancelado" : "AgendamentoFalta",
             Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — de {anterior} para {status}" + (motivo is null ? "" : $" · motivo: {motivo}")
                 + (ag.CasalId is null ? "" : " · horário de casal"),
-            PacienteId = ag.PacienteId
+            PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
         }, ct);
         return avisos;
     }
@@ -2221,7 +2304,8 @@ public sealed class AgendaService
             Acao = "AgendamentoSubstituido",
             Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — encerrado pela sessão nº "
                       + $"{sessao.Numero ?? "#" + sessao.Id} lançada por fora (conciliação da agenda)",
-            PacienteId = ag.PacienteId
+            PacienteId = ag.PacienteId,
+            AgendamentoId = DoHorario(ag)
         }, ct);
 
         await _repo.SalvarAsync(ct);

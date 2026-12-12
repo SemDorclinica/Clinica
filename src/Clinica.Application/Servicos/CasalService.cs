@@ -261,6 +261,19 @@ public sealed class CasalService
     }
 
     /// <summary>
+    /// O que cada um paga no casal e separado (R19-D3), para a pergunta do "Remarcar só um". Nulo fora de casal ou
+    /// quando nenhum dos dois paga pelo particular.
+    /// </summary>
+    public async Task<string?> ValoresAoSepararAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var doCasal = await DoCasalAsync(agendamentoId, ct);
+        if (doCasal.FirstOrDefault(a => a.Id == agendamentoId) is not { } sai
+            || doCasal.FirstOrDefault(a => a.Id != agendamentoId) is not { } fica) return null;
+        return CasalNaTela.ValoresAoSeparar(sai.Paciente?.Nome, fica.Paciente?.Nome, sai.CasalTitular == true,
+            await CasalSeparacao.PrecoIndividualAsync(_repo, sai, ct), await CasalSeparacao.PrecoIndividualAsync(_repo, fica, ct));
+    }
+
+    /// <summary>
     /// "Juntar ao casal": os horários soltos do MESMO profissional, no MESMO dia, de OUTRA ficha, ainda marcados —
     /// os que o <see cref="JuntarAsync"/> aceitaria.
     /// </summary>
@@ -274,6 +287,21 @@ public sealed class CasalService
                         && o.CasalId is null && o.OcupaAgenda && o.DataHora.Date == dia)
             .OrderBy(o => Math.Abs((o.DataHora - ag.DataHora).TotalMinutes))
             .ToList();
+    }
+
+    /// <summary>
+    /// R19-D4 (homologação R2): depois de remarcar a Ana para 17/12 11:00, onde a Dra. já atende o Beto sozinho, a
+    /// agenda ficava com dois individuais às 11:00 sem dizer nada. Este é o horário solto da MESMA hora, do MESMO
+    /// profissional, de um tipo que aceita casal — o que o Remarcar oferece "Juntar ao casal". Nulo quando não há.
+    /// </summary>
+    public async Task<Agendamento?> ParaJuntarNoMesmoHorarioAsync(int agendamentoId, CancellationToken ct = default)
+    {
+        var ag = await _repo.ObterAgendamentoAsync(agendamentoId, ct);
+        if (ag is null || !AceitaCasal(ag)) return null;
+        return (await CandidatosParaJuntarAsync(agendamentoId, ct)).FirstOrDefault(o => o.DataHora == ag.DataHora && AceitaCasal(o));
+
+        static bool AceitaCasal(Agendamento a)
+            => CasalNaAgenda.AceitaCasal(a.ModalidadePrevista == ModalidadeAtendimento.Consulta, a.EspecialidadeConsultaCodigo);
     }
 
     // ==================== peças ====================
