@@ -23,7 +23,7 @@ passo() { echo; echo "== $*"; }
 sqlp() { sudo -u postgres psql -p "$PORTA" -X -q -v ON_ERROR_STOP=1 "$@"; }
 
 passo "Conferências"
-for f in deploy/gestao/papel-gestao.sql deploy/gestao/clinica-gestao-hml.service deploy/vps/clinica-deploy; do
+for f in deploy/gestao/papel-gestao.sql deploy/gestao/gestao-privilegio-minimo.sql deploy/gestao/clinica-gestao-hml.service deploy/vps/clinica-deploy; do
   [ -f "$REPO/$f" ] || { echo "rode de dentro do clone do repositório: falta $f" >&2; exit 1; }
 done
 systemctl is-active --quiet clinica-posto-hml || { echo "o portal de homologação (clinica-posto-hml) não está rodando" >&2; exit 1; }
@@ -64,6 +64,8 @@ dono=$(sqlp -d "$BANCO" -Atc "select tableowner from pg_tables where tablename='
 # O MESMO papel-gestao.sql da produção, com o nome do papel trocado (só o identificador entre aspas).
 sed -e "s/\"clinica-gestao\"/\"$ROLE\"/g" -e "s/'clinica-gestao'/'$ROLE'/g" "$REPO/deploy/gestao/papel-gestao.sql" \
   | sqlp -d "$BANCO" -v desktop="$dono" -f -
+# E logo em seguida o MÍNIMO (X2-D1): sem ele, reinstalar devolveria o DELETE em toda tabela.
+sed -e "s/\"clinica-gestao\"/\"$ROLE\"/g" "$REPO/deploy/gestao/gestao-privilegio-minimo.sql" | sqlp -d "$BANCO" -f -
 sqlp -d "$BANCO" -c "GRANT CONNECT ON DATABASE \"$BANCO\" TO \"$ROLE\";"
 # A PROVA de que ele não alcança a produção: nenhuma tabela do banco da clínica legível por este papel.
 fora=$(sqlp -d "$PRODUCAO" -Atc "select count(*) from pg_tables where schemaname='public' and has_table_privilege('$ROLE', quote_ident(schemaname)||'.'||quote_ident(tablename), 'SELECT,INSERT,UPDATE,DELETE')")

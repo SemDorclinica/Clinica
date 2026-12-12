@@ -109,6 +109,50 @@ Sem o passo 1, o job pula a gestão com um aviso e a homologação do portal seg
 **Voltar atrás:** `systemctl disable --now clinica-gestao-hml`, apagar a rota `/gestao` da homologação
 no painel e reverter este PR (o job volta a não publicar a gestão na homologação).
 
+## Os apps de computador com o papel da produção (X2-A1 e X2-D1, dez/2026)
+
+Na produção os cinco apps entram como `clinica`, dono do banco e das tabelas das migrations, sem
+superusuário; as 14 tabelas do posto são do `postgres`. Na homologação tudo era do `postgres` e o
+ensaio da migration rodava como superusuário, então um `42501` que a produção daria passava liso.
+
+| peça | produção | homologação |
+|---|---|---|
+| papel dos apps | `clinica` | `clinica-desktop-hml` (`deploy/vps/papel-desktop-hml.sql`) |
+| dono do banco e das tabelas das migrations | `clinica` | `clinica-desktop-hml` |
+| senha | cofre da produção | `/etc/clinica-desktop-hml/desktop.env` (root, 0600), gerada na VPS |
+| entrada | `hostssl` com certificado de cliente | `127.0.0.1` (o `pg_hba` já aceita com senha); de fora, túnel SSH |
+| quem migra no ensaio | o app que abre primeiro | `PrepararHomologacao migrar`, com `SET ROLE` no dono do `__EFMigrationsHistory` |
+| gestão | `clinica-gestao` | `clinica-gestao-hml`, já no mínimo (`deploy/gestao/gestao-privilegio-minimo.sql`) |
+
+**Preparo (root na VPS, de um clone da `main`), e de novo depois de recriar a homologação:**
+`bash deploy/vps/instalar-desktop-hml.sh`. Ele cria o papel, passa a ele o dono do banco e das tabelas
+que na produção são do `clinica`, dá nas tabelas do posto o mesmo que o `clinica` tem lá, gera a senha
+(só o verificador SCRAM chega ao banco), reinstala a gestão de homologação já no mínimo e prova que o
+papel não alcança o banco `clinica`. Conferido em 12/12/2026: dono, privilégios de tabela, sequência,
+função e banco do `clinica-desktop-hml` na homologação **idênticos** aos do `clinica` na produção.
+
+O **mínimo da gestão** (X2-D1) tira o DELETE de toda tabela que o código da gestão não apaga (48 ficam,
+nenhuma clínica), deixa só leitura nas tabelas do posto que só o tablet e a Assinaturas.Api gravam e,
+nas sessões do tablet, só ler e revogar. `GestaoPrivilegioMinimoTests` confere a lista contra o código:
+um `Remove` novo numa tabela fora dela reprova o CI. Na produção, o mesmo arquivo roda só com o OK do
+dono: `bash deploy/gestao/producao-privilegio-minimo.sh --com-ok-do-dono` (grava antes o arquivo de
+desfazer com os GRANTs de hoje).
+
+A entrada DIRETA dos computadores da clínica no banco de homologação (sem túnel) pediria uma linha
+`hostssl clinica_posto_hml_AAAAMMDD clinica-desktop-hml … clientcert=verify-ca` no `pg_hba.conf` e um
+`reload` do cluster, que é o MESMO da produção. Não foi feito: fica para quando o dono pedir.
+
+**Voltar atrás (homologação):** `pg_dump --schema-only` anterior em `/root/x2-antes-schema-20261212.sql` na VPS
+(root); ou `ALTER DATABASE … OWNER TO postgres`, `REASSIGN OWNED BY "clinica-desktop-hml" TO postgres`,
+`DROP OWNED BY "clinica-desktop-hml"`, `DROP ROLE "clinica-desktop-hml"` e o `instalar-gestao-hml.sh`.
+
+- 🧑‍💻 **UX:** nada muda na tela de ninguém. Quem testa na homologação passa a ver o mesmo "sem
+  permissão" que a clínica veria, antes de a release chegar a ela.
+- 🛠️ **DX:** quatro arquivos de implantação e um teste; a migration nova ensaia com o dono e os
+  privilégios da produção, e a lista de DELETE da gestão é conferida no CI.
+- 🤝 **CX:** a gestão web, que é a porta exposta na internet, perde o DELETE em 56 tabelas e a escrita
+  no que é do tablet; um defeito ou invasão nela apaga menos. Custo zero; nada na produção sem o OK.
+
 ## Release dos apps: aprovação e ensaio da migration (passo 8)
 
 A release (`.github/workflows/release.yml`) ganhou dois portões antes de compilar:
