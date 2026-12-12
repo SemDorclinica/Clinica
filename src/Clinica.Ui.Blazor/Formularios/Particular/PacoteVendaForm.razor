@@ -118,7 +118,7 @@
             <p class="campo-dica">Use Pagar agora para o total aprovado no cartão, mesmo parcelado. Cobrar depois cria cobranças futuras ao paciente; os dados do cartão se aplicam somente à entrada.</p>
         }
 
-        <p class="venda-previa">@Previa</p>
+        <p class="venda-previa">@PacotesNaTela.PreviaComAviso(Previa, MensagemAindaVale && _mensagemEhErro ? _mensagem : null)</p>
         </div>
 
         <div class="campos">
@@ -254,7 +254,17 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — pacote não pôde ser vendido", ex);
-            Erro(FalhaNaTela.Frase(ex));
+            var frase = FalhaNaTela.Frase(ex);
+            // D26 (homologação 11/12): o pacote pode ter saído do catálogo com o formulário aberto. A lista é
+            // lida de novo: o que saiu deixa de ser oferecido, e a frase diz o que fazer.
+            var escolhido = _pacote?.Id;
+            await LerCatalogoAsync();
+            if (escolhido is { } id && _opcoes.All(o => o.Id != id))
+            {
+                _pacote = null;
+                frase = PacotesNaTela.PacoteSaiuDoCatalogo;
+            }
+            Erro(frase);
         }
         finally { _ocupado = false; }
     }

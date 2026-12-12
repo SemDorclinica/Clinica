@@ -199,7 +199,10 @@ window.gestaoWeb = {
     if (sessaoEncerrada) return;
     // Clínico R1-D17: a evolução da sessão (fora de Modal) marca a página com data-nao-gravado="sim".
     const evolucaoNaoGravada = document.querySelector('[data-nao-gravado="sim"]');
-    if (!evolucaoNaoGravada && !window.gestaoWeb.trabalhoPendente()) return;
+    // Recepção R10-D1/R2-D4: o Marcar/Lançar com paciente escolhido (ou observação escrita) e nada gravado. Só o
+    // F5 e o fechar a aba perdem isso — o Voltar não (a tela fica montada), por isso a marca é outra.
+    const balcaoNaoGravado = document.querySelector('[data-perde-no-f5="sim"]');
+    if (!evolucaoNaoGravada && !balcaoNaoGravado && !window.gestaoWeb.trabalhoPendente()) return;
     e.preventDefault();
     e.returnValue = '';
   });

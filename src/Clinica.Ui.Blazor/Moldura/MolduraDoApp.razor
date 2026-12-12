@@ -96,7 +96,7 @@
             else if (Moldura.PesquisaAberta && !string.IsNullOrWhiteSpace(Moldura.TextoPesquisa))
             {
                 @* Gestão web abre a busca a partir de 2 letras; sem resultado, a lista sumia e parecia travada. *@
-                <div class="moldura-resultados moldura-sem-resultado" role="status">Nenhuma tela encontrada no seu acesso.</div>
+                <div class="moldura-resultados moldura-sem-resultado" role="status">@Clinica.Application.Modelos.BuscaDeTelas.NadaEncontrado</div>
             }
         </div>
 

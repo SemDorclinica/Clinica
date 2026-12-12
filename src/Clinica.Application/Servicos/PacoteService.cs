@@ -566,6 +566,33 @@ public sealed class PacoteService
         await _repo.SalvarAsync(ct);
     }
 
+    /// <summary>
+    /// A baixa MANUAL (sem atendimento — o "Usar sessão" da tela de Pacotes) feita hoje e ainda não devolvida.
+    /// </summary>
+    public static bool EhDebitoManualDoDia(ConsumoPacote c, DateOnly hoje)
+        => c.CanceladoEm is null && c.AtendimentoId is null && !string.IsNullOrWhiteSpace(c.CriadoPor)
+           && DateOnly.FromDateTime(c.CriadoEm) == hoje;
+
+    /// <summary>
+    /// R1-A14 (homologação 11/12/2026): quem debitou por engano no "Usar sessão" desfaz o PRÓPRIO débito no mesmo
+    /// dia, com motivo — sem esperar o Financeiro. Recusa o que não é dele, o de outro dia e a baixa de atendimento
+    /// (essa se desfaz pelo estorno do atendimento). Devolver qualquer sessão continua sendo do Financeiro
+    /// (<see cref="CancelarConsumoAsync"/>).
+    /// </summary>
+    public async Task DevolverProprioDebitoAsync(
+        int consumoId, string motivo, string operador, DateOnly hoje, CancellationToken ct = default)
+    {
+        var consumo = await _repo.ObterConsumoPacoteAsync(consumoId, ct)
+            ?? throw new InvalidOperationException("Consumo não encontrado.");
+        if (consumo.Cancelado)
+            throw new InvalidOperationException("Este consumo já foi cancelado.");
+        if (!EhDebitoManualDoDia(consumo, hoje)
+            || !string.Equals(consumo.CriadoPor, operador, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Só o débito manual que você mesmo fez hoje pode ser devolvido por aqui. Para as outras sessões, fale com o Financeiro.");
+        await CancelarConsumoAsync(consumoId, motivo, operador, ct);
+    }
+
     public Task<PacotePaciente?> ObterAsync(int pacoteId, CancellationToken ct = default)
         => _repo.ObterPacotePacienteAsync(pacoteId, ct);
 

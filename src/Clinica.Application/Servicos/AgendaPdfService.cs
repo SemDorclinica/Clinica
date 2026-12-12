@@ -137,6 +137,12 @@ public sealed class AgendaPdfService
         // O CASAL (dez/2026): UM comprovante com os dois nomes — o casal vem junto, no mesmo horário.
         var nome = CasalNaAgenda.NomesDoComprovante(ag,
             ag.CasalId is { } casal ? await _repo.AgendamentosDoCasalAsync(casal, ct) : null);
+        // O QUE vai ser feito (Clínico R8-A7/R6-A7): o papel dizia hora, profissional e sala, e o paciente
+        // ligava perguntando "é consulta ou sessão?". No particular com pacote, diz de qual pacote sai.
+        var pacote = ag.Particular
+            ? (await new PacoteService(_repo).ADebitarAsync(ag.PacienteId, DateOnly.FromDateTime(ag.DataHora), ct))?.Nome
+            : null;
+        var atendimento = AtendimentoDoComprovante(ag, pacote);
 
         return Montar(
             "Comprovante de agendamento",
@@ -169,6 +175,12 @@ public sealed class AgendaPdfService
                     });
                 });
 
+                col.Item().PaddingTop(12).Column(c =>
+                {
+                    c.Item().Text("ATENDIMENTO").FontSize(8).FontColor(TextoSecundario);
+                    c.Item().Text(atendimento).FontSize(12);
+                });
+
                 col.Item().PaddingTop(16).LineHorizontal(1).LineColor(Borda);
 
                 // O que o paciente precisa saber, escrito no papel que ele leva. É isto
@@ -191,6 +203,19 @@ public sealed class AgendaPdfService
                 // interna da recepção ("paciente difícil", "HML R15 espera"), e o comprovante vai para a
                 // mão do paciente. O que o paciente precisa saber está no bloco de orientações acima.
             });
+    }
+
+    /// <summary>
+    /// A linha ATENDIMENTO do comprovante (Clínico R8-A7/R6-A7): o nome do atendimento como a agenda o
+    /// mostra (com a especialidade da consulta e o "+ preventivo") e, no particular com pacote, "sessão do
+    /// pacote …". Sem valor: o comprovante não fala de dinheiro.
+    /// </summary>
+    public static string AtendimentoDoComprovante(Agendamento ag, string? pacote)
+    {
+        var nome = Clinica.Domain.Regras.CatalogoModalidades.NomeDoHorario(ag);
+        return ag.Particular && !string.IsNullOrWhiteSpace(pacote)
+            ? $"{nome} — sessão do pacote “{pacote.Trim()}”"
+            : nome;
     }
 
     // ==================== Molde comum ====================
