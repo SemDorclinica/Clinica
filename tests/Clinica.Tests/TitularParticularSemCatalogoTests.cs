@@ -22,6 +22,7 @@ namespace Clinica.Tests;
 /// fechando primeiro, o fechamento da Recepção oferecia cobrar o parceiro sozinho, o que dá duas entradas quando a
 /// titular for concluída.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed class TitularParticularSemCatalogoTests : IDisposable
 {
     private const string Infertilidade = "Infertilidade";

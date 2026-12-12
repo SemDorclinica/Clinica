@@ -85,6 +85,7 @@ public sealed class ArmazenamentoFake : IArmazenamentoPublico
 /// link e por quanto tempo. Publicar é abrir um endereço na internet para dado de saúde,
 /// e a única coisa entre ele e o mundo é a entropia do token.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class PublicacaoDocumentoTests : IDisposable
 {
     private readonly SqliteConnection _conn;

@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Clinica.Tests;
 
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed partial class ParcelamentoContasProfissionalTests : IDisposable
 {
     private readonly SqliteConnection _conexao = new("DataSource=:memory:");

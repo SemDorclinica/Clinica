@@ -22,6 +22,7 @@ namespace Clinica.Tests;
 /// mesma leitura de sempre, agora com uma rede embaixo. O papel que sai dali vai para a
 /// operadora, e é o que a clínica recebe por ele.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class PdfFinanceiroTests : IDisposable
 {
     private readonly SqliteConnection _conn;

@@ -11,6 +11,7 @@ using Xunit;
 
 namespace Clinica.Tests;
 
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed partial class AtendimentoTabletTests : IDisposable
 {
     private readonly SqliteConnection connection=new("Data Source=:memory:");

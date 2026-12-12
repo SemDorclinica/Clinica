@@ -266,6 +266,7 @@ public sealed class CrmDeMentiraTests
     }
 }
 
+[Collection(ColecaoDiagnostico.Nome)]
 public sealed class SementeDoWhatsAppTests(BancoDasTelas banco) : IClassFixture<BancoDasTelas>
 {
     private ServiceProvider Servicos()

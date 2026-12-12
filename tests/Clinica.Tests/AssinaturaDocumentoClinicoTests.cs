@@ -29,6 +29,7 @@ namespace Clinica.Tests;
 /// O certificado é autoassinado e montado na memória, como na parcela 42: o que se testa
 /// é a regra, não a ICP-Brasil.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class AssinaturaDocumentoClinicoTests : IDisposable
 {
     private readonly SqliteConnection _conn;

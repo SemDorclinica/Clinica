@@ -2353,6 +2353,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   duas. `SessaoUsuario.Atual` é estática porque metade dos formulários é construída à mão pela
   tela e não passa pelo DI; **sem sessão autenticada, `Pode` libera** (tela vazia parece defeito,
   e no app real o login é obrigatório).
+  ⚠️ **Exigir novo num serviço que os testes já chamavam (dez/2026, PR #94)**: a sessão
+  "sem login" dos testes é a do PROCESSO, e os testes da `ColecaoDiagnostico` a trocam (uma
+  Recepção, por exemplo) enquanto as outras classes correm em paralelo. Classe de teste que
+  passa pelo caminho guardado sem sessão própria entra em `[Collection(ColecaoDiagnostico.Nome)]`,
+  e a SEMENTE que grava pelo serviço guardado roda em `SessaoUsuario.UsarNesteFluxo(new
+  SessaoUsuario())`. Para achar as classes: ponha um `throw` provisório no Exigir quando a
+  sessão não é autenticada e rode a suíte uma vez — no PR #94 foram 21 classes fora da coleção.
 - **Emitente do documento clínico (nov/2026, `EmitenteDoDocumento`)**: o logado vem escolhido e aparece no topo da
   janela ("Emitindo como … · CRM nº/UF"); só a direção (perfil Gerente) ou quem não tem profissional ligado ao login
   troca. **Só o emitente assina**: escolhido outro, "Emitir e assinar" apaga e a janela manda emitir sem assinar (vai

@@ -15,6 +15,7 @@ namespace Clinica.Tests;
 /// QUALQUER porta (aqui: o Concluir do Consultório e o registro da Recepção) entra no caixa RECEBIDO, sem forma de
 /// pagamento, no mesmo commit — uma vez só, nunca com pacote, nunca com preço inventado. Dados fictícios.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class ParticularNoLancamentoTests : IDisposable
 {
     private const string CodigoParticular = "Particular";

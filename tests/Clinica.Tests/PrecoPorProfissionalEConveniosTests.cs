@@ -16,6 +16,7 @@ namespace Clinica.Tests;
 /// particular, a PRÉ-MARCAÇÃO de particular quando quem atende não atende o plano, o indicador
 /// de ATENDIDOS POR CONVÊNIO e a marca de QUEM APROVA liberações, em Acessos.
 /// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
 public class PrecoPorProfissionalEConveniosTests : IDisposable
 {
     private readonly SqliteConnection _conn;
