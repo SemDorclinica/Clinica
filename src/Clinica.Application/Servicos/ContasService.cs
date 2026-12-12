@@ -288,7 +288,9 @@ public sealed partial class ContasService
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {
             Acao = "ContaReagendada",
-            Detalhe = $"{conta.Descricao}: {antes?.ToString("dd/MM/yyyy") ?? "sem vencimento"} "
+            // D52 (11/12/2026): o número do lançamento vai no detalhe para o histórico da
+            // obrigação achar a mudança (a trilha não tem coluna de lançamento).
+            Detalhe = $"{conta.Descricao}{MarcaDoLancamento(conta.Id)}: {antes?.ToString("dd/MM/yyyy") ?? "sem vencimento"} "
                       + $"→ {novoVencimento:dd/MM/yyyy}",
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador
         }, ct);

@@ -12,6 +12,12 @@ namespace Clinica.Application.Modelos;
 /// (guias · confirmar · retornos · recall); quem traduz a chave em DESTINO de navegação é a
 /// tela, porque as chaves do menu moram no módulo (WPF) e a Application não as enxerga.
 /// </summary>
+/// <summary>
+/// Os pedidos da enfermagem que o Início mostra (R6-D10). Só existe para quem pode tratá-los;
+/// <see cref="Resumo"/> nulo = a leitura falhou.
+/// </summary>
+public sealed record PedidosNoInicio(ResumoPedidosEnfermagem? Resumo);
+
 public sealed record ItemDoBalcao(string Chave, string Titulo, string Valor, string Detalhe, string Tom)
 {
     /// <summary>O contador não pôde ser lido: "—" e a frase dizem isso, nunca zero.</summary>
@@ -53,13 +59,16 @@ public static class InicioRecepcaoTela
     /// <summary>Os dias que a lista de aniversariantes cobre além de hoje (a semana).</summary>
     public const int JanelaAniversarioDias = 6;
 
-    /// <summary>"62% da agenda ocupada · 2 encaixes" — sem horário de atendimento, a ocupação não é medida.</summary>
+    /// <summary>
+    /// "62% da agenda ocupada · 2 encaixes". Sem os horários de trabalho dos profissionais cadastrados, a
+    /// ocupação não é medida — e a frase diz isso sem jargão (homologação R2, R1-D9).
+    /// </summary>
     public static string DetalheAgendados(decimal? percentualOcupado, int encaixes)
     {
         var e = $"{encaixes} {(encaixes == 1 ? "encaixe" : "encaixes")}";
         return percentualOcupado is { } p
             ? $"{Math.Round(p).ToString("0", PtBr)}% da agenda ocupada · {e}"
-            : $"ocupação sem horário de atendimento cadastrado · {e}";
+            : $"{e} · ocupação não medida (faltam os horários de trabalho dos profissionais)";
     }
 
     /// <summary>A fração da barra de ocupação (0 a 1); nula quando não há horário de atendimento.</summary>
@@ -107,14 +116,21 @@ public static class InicioRecepcaoTela
         => fila.Count(a => a.Pendente && a.ProximoContato <= hoje);
 
     /// <summary>
-    /// Os quatro contadores, na ordem do mockup aprovado. Valor nulo = a leitura falhou
+    /// Os contadores, na ordem do mockup aprovado (com os pedidos da enfermagem à frente quando
+    /// <paramref name="pedidos"/> vem — R6-D10). Valor nulo = a leitura falhou
     /// (ou, no "Confirmar amanhã", não há rodada gerada — e a frase do contador diz qual).
     /// </summary>
     public static IReadOnlyList<ItemDoBalcao> ItensDoBalcao(
-        int? guias, ContadorDoBalcao? confirmarAmanha, int? recall, int? consultas = null)
+        int? guias, ContadorDoBalcao? confirmarAmanha, int? recall, int? consultas = null,
+        PedidosNoInicio? pedidos = null)
     {
         var confirmar = confirmarAmanha ?? new ContadorDoBalcao("Confirmar amanhã", null, "não foi possível conferir");
-        return
+        List<ItemDoBalcao> itens = [];
+        // R6-D10 (homologação R2): o pedido da enfermagem chegava só ao sino do app e à aba de
+        // Relacionamento — na web não há sino, e o Início não dizia nada. Ele vem PRIMEIRO
+        // porque é alguém da equipe esperando a resposta. Só aparece para quem pode tratá-lo.
+        if (pedidos is { } p) itens.Add(PedidosDaEnfermagem(p));
+        itens.AddRange(
         [
             Item("guias", "Guias do 2º código", guias, "de pacientes que vêm hoje", "perigo"),
             // nov/2026 — a consulta do convênio vencida ou a vencer de quem vem hoje: renovar
@@ -122,7 +138,30 @@ public static class InicioRecepcaoTela
             Item("consultas", "Consultas a renovar", consultas, "de pacientes que vêm hoje pelo convênio", "aviso"),
             new ItemDoBalcao("confirmar", confirmar.Titulo, confirmar.ValorTexto, confirmar.Detalhe, "info"),
             Item("recall", "Recall de hoje", recall, "contatos combinados para hoje", "neutro")
-        ];
+        ]);
+        return itens;
+    }
+
+    public const string TituloPedidosDaEnfermagem = "Pedidos da enfermagem";
+
+    /// <summary>
+    /// O contador dos pedidos da enfermagem no Início (R6-D10): o valor é o que está EM ABERTO
+    /// (novo ou visto, ainda válido); a frase separa o que ninguém abriu ainda. Nulo = a leitura
+    /// falhou — "—", nunca zero.
+    /// </summary>
+    public static ItemDoBalcao PedidosDaEnfermagem(PedidosNoInicio pedidos)
+    {
+        if (pedidos.Resumo is not { } r)
+            return new("pedidos", TituloPedidosDaEnfermagem, "—", "não foi possível conferir", "neutro");
+        var detalhe = (r.Novos, r.Abertos) switch
+        {
+            (0, 0) => "nenhum pedido em aberto",
+            (0, _) => "em aberto, já vistos pela recepção",
+            (1, _) => "1 novo, ainda não aberto pela recepção",
+            var (n, _) => $"{n} novos, ainda não abertos pela recepção"
+        };
+        var tom = r.Novos > 0 ? "perigo" : r.Abertos > 0 ? "aviso" : "neutro";
+        return new("pedidos", TituloPedidosDaEnfermagem, r.Abertos.ToString(PtBr), detalhe, tom);
     }
 
     /// <summary>

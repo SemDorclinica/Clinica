@@ -74,16 +74,30 @@ public static class TelaDoEstoque
     public static decimal SugestaoDeCompra(SaldoItemEstoque s)
         => Math.Max((s.EstoqueMaximo ?? s.EstoqueMinimo * 2) - s.Saldo, 0m);
 
+    /// <summary>
+    /// A sugestão na embalagem de COMPRA (D14b, 11/12/2026): "9 cx (100 un cada)" para 899 un
+    /// de um item comprado em caixas de 100 — arredonda para CIMA, porque não se compra meia
+    /// caixa. Null quando o item não tem embalagem de compra (fator 1 ou sem unidade de compra)
+    /// ou não há o que comprar.
+    /// </summary>
+    public static string? SugestaoEmEmbalagens(SaldoItemEstoque s)
+    {
+        var sugestao = SugestaoDeCompra(s);
+        if (sugestao <= 0 || s.FatorCompra <= 1 || string.IsNullOrWhiteSpace(s.UnidadeCompra)) return null;
+        var embalagens = Math.Ceiling(sugestao / s.FatorCompra);
+        return $"{Quantidade(embalagens)} {s.UnidadeCompra.Trim()} ({QuantidadeComUnidade(s.FatorCompra, s.Unidade)} cada)";
+    }
+
     /// <summary>As linhas do CSV da lista de compras (o papel que vai ao fornecedor).</summary>
     public static IReadOnlyList<IReadOnlyList<string>> ListaDeCompras(IEnumerable<SaldoItemEstoque> faltando)
         => faltando.Select(s => (IReadOnlyList<string>)
         [
             s.Nome, s.Unidade, Quantidade(s.Saldo), Quantidade(s.EstoqueMinimo),
-            Quantidade(SugestaoDeCompra(s)), CustoMedio(s)
+            Quantidade(SugestaoDeCompra(s)), SugestaoEmEmbalagens(s) ?? "—", CustoMedio(s)
         ]).ToList();
 
     public static readonly IReadOnlyList<string> CabecalhoListaDeCompras =
-        ["Item", "Unidade", "Saldo", "Mínimo", "Sugestão de compra", "Custo médio"];
+        ["Item", "Unidade", "Saldo", "Mínimo", "Sugestão de compra", "Em embalagens de compra", "Custo médio"];
 
     // ==================== Inventário ====================
 

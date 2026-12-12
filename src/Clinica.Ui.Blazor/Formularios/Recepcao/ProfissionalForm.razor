@@ -40,6 +40,8 @@
     <ChildContent>
         @if (_carregando)
         {
+            @* Clínico R5-D4: o bloco cinza sozinho parecia formulário vazio — diz o que está acontecendo. *@
+            <p class="campo-dica" role="status">Carregando o cadastro…</p>
             <Esqueleto Altura="320" />
         }
         else
@@ -179,7 +181,8 @@
                 else
                 {
                     <p class="campo-dica">O que a recepção pode marcar com este profissional. Consultas são separadas por especialidade.
-                        @(_originais is null && !_alterouHabilitacoes ? " Hoje ele está SEM RESTRIÇÃO (inclui as modalidades que forem cadastradas depois); mexer aqui passa a valer só a lista marcada." : null)</p>
+                        @(ProfissionalId == 0 ? " " + TelaDaEquipe.DicaDoNovo : null)
+                        @(ProfissionalId != 0 && _originais is null && !_alterouHabilitacoes ? " Hoje ele está SEM RESTRIÇÃO (inclui as modalidades que forem cadastradas depois); mexer aqui passa a valer só a lista marcada." : null)</p>
                     <div class="eq-habilitacoes-acoes">
                         <button type="button" class="botao mini" @onclick="() => MarcarTodas(true)"><Icone Nome="check" />Marcar todas</button>
                         <button type="button" class="botao mini fantasma" @onclick="() => MarcarTodas(false)">Desmarcar todas</button>
@@ -227,11 +230,16 @@
 
             <div class="secao-form">
                 <h3>Situação</h3>
-                <label class="alternar"><input type="checkbox" @bind="_ativo" /> @(_ativo ? "Ativo" : "Inativo")</label>
+                <label class="alternar"><input type="checkbox" @bind="_ativo" /> @TelaDaEquipe.RotuloDaSituacao(ehSala: false)</label>
                 <p class="campo-dica">@TelaDaEquipe.EfeitoDaSituacao(_ativo, ehSala: false)</p>
             </div>
 
             <Campo Rotulo="Observações"><textarea class="campo" rows="2" @bind="_observacoes" maxlength="500"></textarea></Campo>
+        }
+        @if (_salvando)
+        {
+            @* Clínico R5-D5: o Salvar levava segundos sem retorno nenhum além do botão. *@
+            <Aviso Tom="info" Texto="Gravando o cadastro… a lista de Profissionais e salas é atualizada assim que terminar." />
         }
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
@@ -252,7 +260,8 @@
 @code {
     /// <summary>Zero = profissional novo.</summary>
     [Parameter] public int ProfissionalId { get; set; }
-    [Parameter] public EventCallback AoConcluir { get; set; }
+    /// <summary>Gravou: recebe o profissional como ficou no banco (a lista o mostra na hora).</summary>
+    [Parameter] public EventCallback<Profissional> AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private string? _nome, _nomeCurto, _registro, _cpf, _especialidade, _telefone, _email, _cor, _observacoes;
@@ -280,6 +289,8 @@
     private readonly HashSet<OpcaoDeAtendimento> _marcadas = [];
     private IReadOnlyList<AtendimentoHabilitado>? _originais;
     private bool _alterouHabilitacoes;
+    // R5-D6: no cadastro novo, trocar a especialidade remarca a consulta dela — até o gerente mexer à mão.
+    private bool _mexeuNasHabilitacoes;
     private string _resumoHabilitacoes = "todas as modalidades (sem restrição)";
 
     private string? _login;
@@ -360,8 +371,15 @@
 
             _especialidades = TelaDaEquipe.EspecialidadesParaEscolha(especialidades, _especialidade,
                 _especialidade is null ? null : CatalogoEspecialidades.Nome(_especialidade));
-            foreach (var o in _opcoes.Where(o => TelaDaEquipe.MarcadaNaAbertura(o, _originais, _especialidade)))
-                _marcadas.Add(o);
+            if (ProfissionalId == 0 && PodeConfigurarAtendimentos && _opcoes.Count > 0)
+            {
+                // R5-D6: o novo nasce com a lista marcada (só a consulta da especialidade), não "sem restrição".
+                MarcarDoNovo();
+                _alterouHabilitacoes = true;
+            }
+            else
+                foreach (var o in _opcoes.Where(o => TelaDaEquipe.MarcadaNaAbertura(o, _originais, _especialidade)))
+                    _marcadas.Add(o);
         }
         catch (Exception ex)
         {
@@ -377,9 +395,20 @@
     {
         var valor = e.Value?.ToString();
         _especialidade = string.IsNullOrWhiteSpace(valor) ? null : valor;
+        if (ProfissionalId == 0 && PodeConfigurarAtendimentos && _opcoes.Count > 0 && !_mexeuNasHabilitacoes)
+        {
+            MarcarDoNovo();
+            return;
+        }
         var antes = _marcadas.Count;
         _marcadas.RemoveWhere(o => !TelaDaEquipe.Permitida(o, _especialidade));
         if (_marcadas.Count != antes) _alterouHabilitacoes = true;
+    }
+
+    private void MarcarDoNovo()
+    {
+        _marcadas.Clear();
+        foreach (var o in _opcoes.Where(o => TelaDaEquipe.MarcadaNaAberturaDoNovo(o, _especialidade))) _marcadas.Add(o);
     }
 
     private static bool PodeHorario => SessaoUsuario.Atual.Pode(Permissao.EditarAgenda);
@@ -426,6 +455,7 @@
         if (!PodeConfigurarAtendimentos) return;
         if (e.Value is true) _marcadas.Add(o); else _marcadas.Remove(o);
         _alterouHabilitacoes = true;
+        _mexeuNasHabilitacoes = true;
     }
 
     private void MarcarTodas(bool marcar)
@@ -435,6 +465,7 @@
         if (marcar)
             foreach (var o in _opcoes.Where(o => TelaDaEquipe.Permitida(o, _especialidade))) _marcadas.Add(o);
         _alterouHabilitacoes = true;
+        _mexeuNasHabilitacoes = true;
     }
 
     // ---- registro para guias de convênio ----
@@ -520,7 +551,7 @@
         {
             _salvando = true;
             using var escopo = Escopos.CreateScope();
-            await escopo.ServiceProvider.GetRequiredService<EquipeService>().SalvarProfissionalAsync(new Profissional
+            var gravado = await escopo.ServiceProvider.GetRequiredService<EquipeService>().SalvarProfissionalAsync(new Profissional
             {
                 Id = ProfissionalId,
                 Nome = _nome!,
@@ -553,7 +584,7 @@
                 Ativo = _ativo,
                 Observacoes = _observacoes
             }, solicitante: SessaoUsuario.Atual);
-            await AoConcluir.InvokeAsync();
+            await AoConcluir.InvokeAsync(gravado);
         }
         catch (Exception ex)
         {

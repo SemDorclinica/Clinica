@@ -56,10 +56,12 @@ public class RecepcaoNovaUiTests
     }
 
     [Fact]
-    public void Sem_horas_de_jornada_nao_ha_vao_nenhum_e_passado_nao_tem_vao()
+    public void Sem_horas_de_jornada_vale_o_horario_padrao_e_passado_nao_tem_vao()
     {
+        // R9-A2: sem horário cadastrado, o vão é o do horário padrão da clínica (07:00–20:00).
         var semJornada = new Profissional { Id = 7, Nome = "Helena" };
-        VaosDaAgenda.Calcular(semJornada, Segunda, Segunda, [], [], Antes).Should().BeEmpty();
+        VaosDaAgenda.Calcular(semJornada, Segunda, Segunda, [], [], Antes)
+            .Select(v => (v.Inicio.Hour, v.Ate.Hour)).Should().Equal((7, 20));
 
         var depoisDoDia = Segunda.AddDays(1).ToDateTime(new TimeOnly(8, 0));
         VaosDaAgenda.Calcular(Helena(), Segunda, Segunda, [], [], depoisDoDia).Should().BeEmpty();
@@ -292,8 +294,8 @@ public class RecepcaoNovaUiTests
             .Select(p => p.Rotulo).Should().Equal("15:30");
         PilulasDeHorario.Montar(new Profissional { Nome = "B" }, new DateOnly(2026, 10, 25), [], null, new DateTime(2026, 10, 15))
             .Should().BeEmpty();
-        // Sem jornada: a régua presumida, no passo padrão da casa.
+        // Sem jornada: o horário padrão da clínica (07:00–20:00, R9-A2), no passo padrão da casa.
         PilulasDeHorario.Montar(new Profissional { Nome = "B" }, quinta, [], null, new DateTime(2026, 10, 15))
-            .First().Rotulo.Should().Be("08:00");
+            .First().Rotulo.Should().Be("07:00");
     }
 }

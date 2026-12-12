@@ -111,8 +111,9 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
         {
             linhaDaBia = tela.FindAll(".quem-linha").FirstOrDefault(l => l.TextContent.Contains(bia.Nome));
             if (linhaDaBia is not null) return true;
-            var campo = tela.Find("input[placeholder='Nome, CPF ou telefone']");
-            tela.InvokeAsync(() => campo.InputAsync(new ChangeEventArgs { Value = bia.Nome })).GetAwaiter().GetResult();
+            // Acha o campo e digita no mesmo passo: com @bind a tela re-renderiza e o campo antigo perde o evento.
+            tela.InvokeAsync(() => tela.Find("input[placeholder='Nome, CPF ou telefone']")
+                .InputAsync(new ChangeEventArgs { Value = bia.Nome })).GetAwaiter().GetResult();
             Thread.Sleep(400);
             return false;
         });

@@ -30,7 +30,7 @@
             }
         </span>
     </div>
-    <div class="kpi-valor @ClasseValor" title="@Valor">@Valor</div>
+    <div class="kpi-valor @ClasseDoTamanho(Valor) @ClasseValor" title="@Valor">@Valor</div>
     @if (!string.IsNullOrWhiteSpace(Nota))
     {
         <div class="kpi-nota">@Nota</div>
@@ -46,6 +46,17 @@
     [Inject] private Clinica.Ui.Blazor.Hospedagem.Notificacoes Notificacoes { get; set; } = default!;
 
     private bool _menuAberto;
+
+    /// <summary>
+    /// Valor comprido desce de fonte em vez de virar "R$ 125.00…" (homologação D12): até 11
+    /// caracteres ("R$ 9.999,99") fica no tamanho do cartão; "R$ 125.000,00" já desce um degrau.
+    /// </summary>
+    public static string? ClasseDoTamanho(string? valor) => (valor?.Length ?? 0) switch
+    {
+        >= 16 => "kpi-valor-muito-longo",
+        >= 12 => "kpi-valor-longo",
+        _ => null,
+    };
     private bool Medido => !string.IsNullOrWhiteSpace(Valor) && Valor != "—";
 
     private Task CopiarParAsync() => CopiarAsync($"{Rotulo}: {Valor}");

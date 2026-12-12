@@ -1376,6 +1376,9 @@ public interface IClinicaRepositorio
     Task AdicionarRegraRepasseAsync(RegraRepasse regra, CancellationToken ct = default);
     Task RemoverRegraRepasseAsync(int regraId, CancellationToken ct = default);
 
+    /// <summary>Há alguma apuração de repasse do modelo antigo (D46: o botão só aparece se houver).</summary>
+    Task<bool> ExisteRepasseApuradoAsync(CancellationToken ct = default);
+
     /// <summary>Apurações de repasse, opcionalmente de um profissional.</summary>
     Task<IReadOnlyList<RepasseApurado>> RepassesApuradosAsync(
         int? profissionalId = null, CancellationToken ct = default);
@@ -1818,6 +1821,18 @@ public interface IClinicaRepositorio
     /// </summary>
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lançamentos NÃO cancelados com alguma data (competência, vencimento ou pagamento) antes de
+    /// <paramref name="limite"/> — gravados com 01/01/0001 antes da trava das datas (B9,
+    /// 11/12/2026), que nenhum mês do Caixa alcança. Com categoria e paciente.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosComDataAntesDeAsync(
+        DateOnly limite, CancellationToken ct = default);
+
+    /// <summary>Dos lançamentos informados, os que são a saída de um fechamento de repasse (D24).</summary>
+    Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(
+        IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default);
 
     /// <summary>
     /// Última entrada REALIZADA do paciente. É de onde o fechamento da sessão tira o

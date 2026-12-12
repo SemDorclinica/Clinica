@@ -118,7 +118,7 @@
                             var contexto = ContasDaTela.Contexto(l);
                             <tr @key="l.Id" class="@(vencida ? "contas-vencida" : null)">
                                 <td class="nao-quebra">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
-                                <td>
+                                <td class="contas-conta">
                                     <span class="principal">@ContasDaTela.Descricao(l)</span>
                                     <span class="secundario">
                                         <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo>
