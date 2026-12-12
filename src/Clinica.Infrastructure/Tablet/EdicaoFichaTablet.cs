@@ -12,6 +12,14 @@ public sealed partial class PostoTabletService
     {
         if (enviada != atual) throw new ConflitoClinicoTablet("O registro mudou. Atualize a ficha e confira antes de salvar.");
     }
+    /// <summary>As frases de <see cref="MedidaClinicaService"/> e <see cref="ProblemaPacienteService"/> já dizem
+    /// QUAL campo corrigir ("Altura entre…", "Diastólica não pode ser maior…", "Diga por que…"). Sem esta
+    /// marca, o portal as trocava pelo genérico "Confira os dados informados." (homologação dez/2026, R1-A8 b–d, R3-3).</summary>
+    private static async Task<T> FraseDoServico<T>(Func<Task<T>> acao)
+    {
+        try { return await acao(); }
+        catch (InvalidOperationException e) when (!ErroFormularioTablet.EhPublico(e)) { throw ErroFormularioTablet.Criar(e.Message); }
+    }
     private static void Textos(int limite, params string?[] valores)
     {
         if (valores.Any(v => v?.Length > limite)) throw ErroFormularioTablet.Criar($"Use no máximo {limite} caracteres por campo.");
@@ -42,9 +50,9 @@ public sealed partial class PostoTabletService
     public Task<ResultadoFichaTablet> RegistrarMedidaAsync(SessaoTablet s,int paciente,MedidaTablet p,CancellationToken ct)
         => Escrever(s,paciente,p.Idempotencia,p,"TabletMedida",Permissao.EditarProntuario,async u => {
             Textos(1000,p.Observacoes);Textos(80,p.TipoCodigo);
-            var m=await new MedidaClinicaService(repo).RegistrarAsync(new() {PacienteId=paciente,
+            var m=await FraseDoServico(()=>new MedidaClinicaService(repo).RegistrarAsync(new() {PacienteId=paciente,
                 ProfissionalId=u.ProfissionalId,Data=p.Data,TipoCodigo=p.TipoCodigo,Valor=p.Valor,
-                ValorSecundario=p.ValorSecundario,Observacoes=p.Observacoes},u.Login,ct);
+                ValorSecundario=p.ValorSecundario,Observacoes=p.Observacoes},u.Login,ct));
             return new ResultadoFichaTablet(m.Id);
         },ct);
 
@@ -54,7 +62,7 @@ public sealed partial class PostoTabletService
             var m=await db.MedidasClinicas.SingleOrDefaultAsync(m=>m.Id==id&&m.PacienteId==paciente&&m.CanceladaEm==null,ct)
                 ??throw new RecursoClinicoIndisponivel();
             ConferirVersao(p.Versao,VersaoMedida(m));
-            await new MedidaClinicaService(repo).CancelarAsync(id,p.Motivo,u.Login,ct);
+            await FraseDoServico(async()=>{await new MedidaClinicaService(repo).CancelarAsync(id,p.Motivo!,u.Login,ct);return 0;});
             return new ResultadoFichaTablet(id);
         },ct);
 
@@ -69,9 +77,10 @@ public sealed partial class PostoTabletService
                 ConferirVersao(p.Versao,Hash(DadosProblema(atual)));
                 if(atual.Situacao==SituacaoProblema.Descartado)throw ErroFormularioTablet.Criar("Reabra o registro antes de editar.");
             }
-            var salvo=await new ProblemaPacienteService(repo).SalvarAsync(new() {Id=p.Id,PacienteId=paciente,
+            ValidacaoFormularioTablet.Cid(p.Cid,atual?.Cid);
+            var salvo=await FraseDoServico(()=>new ProblemaPacienteService(repo).SalvarAsync(new() {Id=p.Id,PacienteId=paciente,
                 ProfissionalId=atual?.ProfissionalId??u.ProfissionalId,EvolucaoId=atual?.EvolucaoId,
-                Natureza=p.Natureza,Descricao=p.Descricao,Cid=p.Cid,Inicio=p.Inicio,Fim=atual?.Fim,Observacoes=p.Observacoes},u.Login,ct);
+                Natureza=p.Natureza,Descricao=p.Descricao,Cid=p.Cid,Inicio=p.Inicio,Fim=atual?.Fim,Observacoes=p.Observacoes},u.Login,ct));
             return new ResultadoFichaTablet(salvo.Id);
         },ct);
 
@@ -80,9 +89,9 @@ public sealed partial class PostoTabletService
             var atual=await db.ProblemasPaciente.SingleOrDefaultAsync(x=>x.Id==id&&x.PacienteId==paciente,ct)??throw new RecursoClinicoIndisponivel();
             ConferirVersao(p.Versao,Hash(DadosProblema(atual)));Textos(500,p.Motivo);
             var svc=new ProblemaPacienteService(repo);
-            if(p.Situacao==SituacaoProblema.Resolvido) await svc.ResolverAsync(id,p.Fim,u.Login,ct);
-            else if(p.Situacao==SituacaoProblema.Descartado) await svc.DescartarAsync(id,p.Motivo!,u.Login,ct);
-            else if(p.Situacao==SituacaoProblema.Ativo) await svc.ReabrirAsync(id,u.Login,ct);
+            if(p.Situacao==SituacaoProblema.Resolvido) await FraseDoServico(()=>svc.ResolverAsync(id,p.Fim,u.Login,ct));
+            else if(p.Situacao==SituacaoProblema.Descartado) await FraseDoServico(()=>svc.DescartarAsync(id,p.Motivo??"",u.Login,ct));
+            else if(p.Situacao==SituacaoProblema.Ativo) await FraseDoServico(()=>svc.ReabrirAsync(id,u.Login,ct));
             else throw ErroFormularioTablet.Criar("Escolha uma situação válida.");
             return new ResultadoFichaTablet(id);
         },ct);

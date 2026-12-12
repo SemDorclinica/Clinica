@@ -15,10 +15,13 @@ namespace Clinica.Application.Modelos;
 /// </summary>
 public static class BuscaDeTelas
 {
+    /// <summary>A frase de quando nada casa (D47) — sem "no seu acesso", que fazia o gerente achar que lhe faltava permissão.</summary>
+    public const string NadaEncontrado = "Nenhuma tela com essa palavra.";
+
     private static readonly Dictionary<string, string[]> Palavras = new(StringComparer.Ordinal)
     {
-        ["documentos"] = ["recibo", "declaração", "declaracao", "atestado", "comprovante", "termo", "documento"],
-        ["pagamentos-recepcao"] = ["caixa", "receber", "recebimento", "pagamento", "pix", "cartão", "dinheiro", "recibo"],
+        ["documentos"] = ["recibo", "declaração", "declaracao", "atestado", "comprovante", "termo", "documento", "nota", "segunda via"],
+        ["pagamentos-recepcao"] = ["caixa", "receber", "recebimento", "pagamento", "pix", "cartão", "dinheiro", "recibo", "cobrar"],
         ["agenda-recepcao"] = ["férias", "feriado", "folga", "fechar agenda", "fechar a agenda", "bloquear", "bloqueio", "horários e travas", "grade"],
         ["ocupacao-agenda"] = ["férias", "feriado", "fechar agenda", "ocupação", "semana"],
         ["fila"] = ["hoje", "chegada", "chegou", "fila", "recepcionar"],
@@ -30,8 +33,8 @@ public static class BuscaDeTelas
         ["retorno-pacientes"] = ["recall", "retorno"],
         ["pedidos-enfermagem"] = ["enfermagem", "pedido"],
         ["whatsapp-crm"] = ["mensagem", "conversa", "zap"],
-        ["pacotes"] = ["pacote", "sessões"],
-        ["precos-particular"] = ["preço", "valor", "tabela de preço"],
+        ["pacotes"] = ["pacote", "sessões", "sessoes compradas"],
+        ["precos-particular"] = ["preço", "valor", "tabela de preço", "valor da sessao"],
         ["consultorio-semana"] = ["semana", "semana da equipe", "profissional"],
         ["ajuda"] = ["dúvida", "suporte", "como fazer", "férias"],
         // As da direção (G3-D1, homologação de 11/12/2026).
@@ -40,8 +43,24 @@ public static class BuscaDeTelas
         ["importar-pacientes"] = ["planilha", "csv", "importação"],
         ["auditoria"] = ["histórico", "log", "quem fez", "trilha"],
         ["metas"] = ["objetivo", "meta"],
-        ["caixa"] = ["lançamento", "dinheiro", "pagamento"],
+        ["caixa"] = ["lançamento", "dinheiro", "pagamento", "pix", "despesa", "receita", "entrada", "saida", "sangria", "suprimento", "recebimento"],
         ["conformidade"] = ["lgpd", "privacidade", "prontuário aberto"],
+        // As do financeiro (D47, homologação de 11/12/2026): "pix", "maquininha", "ofx"…
+        ["fechamento-caixa"] = ["fechar o caixa", "conferir caixa"],
+        ["fluxo-caixa"] = ["receita", "despesa", "entrada", "saida"],
+        ["contas"] = ["despesa", "receita", "boleto", "fornecedor", "conta a pagar", "conta a receber", "vencimento"],
+        ["inadimplencia"] = ["inadimplencia", "inadimplente", "devedor", "devendo", "em atraso", "cobranca", "quem deve"],
+        ["plano-contas"] = ["categoria", "categorias", "classificacao"],
+        ["recebiveis"] = ["maquininha", "cartao", "credito", "debito", "antecipacao"],
+        ["taxas"] = ["maquininha", "taxa do cartao", "imposto", "mdr"],
+        ["custo-transacao"] = ["maquininha", "taxa do cartao"],
+        ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
+        ["conciliacao"] = ["ofx", "banco", "conferir banco"],
+        ["documentos-emitidos"] = ["recibo", "segunda via"],
+        ["comissao-recuperacao"] = ["comissao"],
+        ["repasses"] = ["comissao", "repasse", "pagar medico"],
+        ["repasse-medico"] = ["comissao", "repasse"],
+        ["resultado"] = ["receita", "despesa", "lucro", "dre"],
     };
 
     /// <summary>O texto sem acento, minúsculo e sem espaço sobrando — a forma em que tudo é comparado.</summary>

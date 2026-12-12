@@ -555,13 +555,23 @@ public sealed partial class ShellViewModel : ObservableObject
             return;
         }
 
-        bool Casa(string? t) => t is not null && t.Contains(termo, StringComparison.OrdinalIgnoreCase);
+        // Homologação 11/12 (D47): sem acento e pelas palavras do dia a dia ("pix", "maquininha", "ofx"),
+        // as mesmas da gestão (BuscaDeTelas). Quem casa pelo NOME vem antes de quem casa pela palavra.
+        var termoNormalizado = Clinica.Application.Modelos.BuscaDeTelas.Normalizar(termo);
+        bool Casa(string? t) => Clinica.Application.Modelos.BuscaDeTelas.Contem(t, termoNormalizado);
+        bool CasaPalavra(string chave) => Clinica.Application.Modelos.BuscaDeTelas.CasaPalavra(chave, termoNormalizado);
+        var pelaPalavra = new List<ResultadoPesquisa>();
 
         foreach (var item in Grupos.SelectMany(g => g.Itens))
         {
             if (Casa(item.Rotulo) || Casa(GruposSidebar.Rotulo(item.Grupo)))
             {
                 ResultadosPesquisa.Add(new ResultadoPesquisa(item, 0, item.Rotulo, null));
+                continue;
+            }
+            if (CasaPalavra(item.Chave))
+            {
+                pelaPalavra.Add(new ResultadoPesquisa(item, 0, item.Rotulo, null));
                 continue;
             }
 
@@ -574,11 +584,13 @@ public sealed partial class ShellViewModel : ObservableObject
             var abas = AbasDisponiveis(item);
             for (var i = 0; i < abas.Count; i++)
             {
-                if (!Casa(abas[i].Aba.Rotulo)) continue;
-                ResultadosPesquisa.Add(
-                    new ResultadoPesquisa(item, i, abas[i].Aba.Rotulo, item.Rotulo));
+                if (Casa(abas[i].Aba.Rotulo))
+                    ResultadosPesquisa.Add(new ResultadoPesquisa(item, i, abas[i].Aba.Rotulo, item.Rotulo));
+                else if (CasaPalavra(abas[i].Aba.Chave))
+                    pelaPalavra.Add(new ResultadoPesquisa(item, i, abas[i].Aba.Rotulo, item.Rotulo));
             }
         }
+        foreach (var r in pelaPalavra) ResultadosPesquisa.Add(r);
 
         PesquisaAberta = ResultadosPesquisa.Count > 0;
     }

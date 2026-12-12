@@ -9,6 +9,9 @@
   Esc com algo já digitado PERGUNTA antes de descartar (homologação 11/12, A30): um Esc dado
   para fechar a lista de sugestões não pode levar o formulário inteiro junto. O × pergunta igual
   (R4-D2), e o Cancelar do formulário pode usar a MESMA pergunta por PedirParaFecharAsync.
+  TECLADO (homologação 11/12, D41 e D43; em js/janela.js, clinicaModal): o Tab fica preso na caixa (depois
+  do último botão volta ao primeiro campo) e o Enter num campo de uma linha aciona o botão principal do
+  rodapé (class="botao primario"). Na caixa de várias linhas (Observações) o Enter só quebra a linha.
 
   Maximizavel põe ao lado do × o botão de ocupar a tela inteira (o que a Window WPF tinha, e a
   clínica pediu de volta na prescrição de infusão): formulário longo cabe sem rolar a página.
@@ -84,7 +87,8 @@
     }
 
     // O foco fica no botão que ABRIU o formulário, atrás do fundo — e ali o Esc não chega ao
-    // modal. Ao abrir, o foco entra na caixa: Esc e Tab passam a valer dentro dela.
+    // modal. Ao abrir, o foco entra na caixa: Esc e Tab passam a valer dentro dela (a prisão do Tab
+    // e o Enter que grava estão em js/janela.js, clinicaModal).
     protected override async Task OnAfterRenderAsync(bool primeira)
     {
         if (!primeira) return;

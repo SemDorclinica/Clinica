@@ -191,6 +191,49 @@ public sealed class CatalogoDaGestaoTests
         Assert.NotNull(m.FalhaDaTela);
     }
 
+        /// <summary>
+    /// D47 (homologação 11/12/2026): as palavras de quem não é técnico, uma por vez, e sem acento.
+    /// </summary>
+    [Theory]
+    [InlineData("categoria", "plano-contas")]
+    [InlineData("pix", "caixa")]
+    [InlineData("maquininha", "taxas")]
+    [InlineData("ofx", "extrato-banco")]
+    [InlineData("recibo", "pagamentos-recepcao")]
+    [InlineData("despesa", "caixa")]
+    [InlineData("receita", "caixa")]
+    [InlineData("inadimplência", "inadimplencia")]
+    [InlineData("inadimplencia", "inadimplencia")]
+    [InlineData("boleto", "contas")]
+    [InlineData("comissao", "comissao-recuperacao")]
+    [InlineData("PIX", "caixa")]
+    public void D47_a_busca_acha_pela_palavra_do_dia_a_dia_e_sem_acento(string termo, string chave)
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        m.TextoPesquisa = termo;
+        Assert.Contains(m.ResultadosPesquisa, r => (string?)r.Alvo == chave);
+    }
+
+    [Fact]
+    public void D47_o_nome_da_tela_vem_antes_da_palavra_e_sem_resultado_a_frase_nao_fala_de_acesso()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        m.TextoPesquisa = "comissao";
+        Assert.Equal("comissao-recuperacao", m.ResultadosPesquisa.First().Alvo);
+        Assert.Contains(m.ResultadosPesquisa, r => (string?)r.Alvo == "repasses");
+        m.TextoPesquisa = "zzqx";
+        Assert.Empty(m.ResultadosPesquisa);
+        Assert.DoesNotContain("acesso", Clinica.Application.Modelos.BuscaDeTelas.NadaEncontrado);
+    }
+
+    [Fact]
+    public void D47_a_palavra_so_leva_a_tela_que_a_pessoa_alcanca()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
+        m.TextoPesquisa = "ofx";
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo is "extrato-banco" or "conciliacao");
+    }
+
     [Fact]
     public void A_busca_acha_aba_pelo_nome_e_abre_no_pai()
     {

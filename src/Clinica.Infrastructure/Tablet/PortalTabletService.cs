@@ -2,6 +2,7 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Application.Tablet;
 using Clinica.Domain;
@@ -111,8 +112,8 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
         var q=busca?.Trim();
         if (q?.Length is not (>=3 and <=80)) return Array.Empty<object>();
         var de=Hoje.ToDateTime(TimeOnly.MinValue); var ate=de.AddDays(1);
-        var pacientes=await db.Pacientes.AsNoTracking().Where(p=>p.Nome.ToLower().Contains(q.ToLower())
-            && db.Agendamentos.Any(a=>a.PacienteId==p.Id && (profissionalId==null || a.ProfissionalId==profissionalId)
+        var pacientes=await db.Pacientes.AsNoTracking().Where(ClinicaRepositorio.NomeSemAcentoContem(TextoDeBusca.SemAcento(q.ToLowerInvariant())))
+            .Where(p=>db.Agendamentos.Any(a=>a.PacienteId==p.Id && (profissionalId==null || a.ProfissionalId==profissionalId)
                 && a.DataHora>=de && a.DataHora<ate
                 && (a.ModalidadePrevista==ModalidadeAtendimento.BsvApenas || a.ModalidadePrevista==ModalidadeAtendimento.BsvComAcupuntura)
                 && a.Status!=StatusAgendamento.Cancelado && a.Status!=StatusAgendamento.Faltou))

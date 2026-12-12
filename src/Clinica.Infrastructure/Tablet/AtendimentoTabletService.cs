@@ -195,7 +195,24 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
 
     public Task<T> Escrever<T>(SessaoTablet s, int agendamento, Guid chave, object pedido,
         Func<UsuarioSistema, Agendamento, Task<T>> acao, CancellationToken ct)
-        => TransacaoResiliente.ExecutarAsync(db, c => EscreverNaTransacao(s, agendamento, chave, pedido, acao, c), ct);
+        => EscreverConferindoCancelamento(() => TransacaoResiliente.ExecutarAsync(db, c => EscreverNaTransacao(s, agendamento, chave, pedido, acao, c), ct), agendamento, ct);
+
+    /// <summary>R8-A1 (rodada 2): quando a recepção cancela no MESMO instante em que a médica salva, a
+    /// recusa vem de dentro do serviço (genérica: "Confira os dados informados"). Relê a situação do
+    /// horário e, se ele foi cancelado ou marcado como falta, devolve a frase que diz isso.</summary>
+    private async Task<T> EscreverConferindoCancelamento<T>(Func<Task<T>> escrita, int agendamento, CancellationToken ct)
+    {
+        try { return await escrita(); }
+        catch (InvalidOperationException e) when (!ErroFormularioTablet.EhPublico(e))
+        {
+            db.ChangeTracker.Clear();
+            var situacao = await db.Agendamentos.AsNoTracking().Where(a => a.Id == agendamento)
+                .Select(a => (StatusAgendamento?)a.Status).SingleOrDefaultAsync(ct);
+            if (situacao == StatusAgendamento.Cancelado) throw new ConflitoClinicoTablet(FraseHorarioCancelado);
+            if (situacao == StatusAgendamento.Faltou) throw new ConflitoClinicoTablet(FraseHorarioComFalta);
+            throw;
+        }
+    }
 
     private async Task<T> EscreverNaTransacao<T>(SessaoTablet s, int agendamento, Guid chave, object pedido,
         Func<UsuarioSistema, Agendamento, Task<T>> acao, CancellationToken ct)
@@ -240,6 +257,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             ValidarTextos(1000,p.QueixaPrincipal,p.HipoteseDiagnostica,p.PlanoTerapeutico);
             ValidarTextos(2000,p.Orientacoes);
             ValidarTextos(20, p.CidSessao);
+            ValidacaoFormularioTablet.Cid(p.CidSessao, anterior?.CidSessao);
             if (p.Mapa is {} mapa) {
                 if(mapa.Pontos is null || mapa.Pontos.Length > MapaCorporal.MaximoPontos) throw ErroFormularioTablet.Criar("Use até 80 pontos no mapa.");
                 ValidarTextos(1000, mapa.Observacoes); foreach(var ponto in mapa.Pontos) {

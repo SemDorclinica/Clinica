@@ -207,6 +207,36 @@ public class PacoteServiceTests : IDisposable
         _db.ConsumosPacote.Count(c => c.PacotePacienteId == vendido.Id).Should().Be(1);
     }
 
+    /// <summary>
+    /// R1-A14 (homologação 11/12/2026): quem debitou à mão por engano devolve o PRÓPRIO débito no mesmo dia, com
+    /// motivo. O de outra pessoa, o de outro dia e a baixa de atendimento continuam sendo do Financeiro.
+    /// </summary>
+    [Fact]
+    public async Task R1_A14_quem_debitou_a_mao_devolve_o_proprio_debito_no_mesmo_dia()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var pacienteId = await CriarPacienteAsync();
+        var catalogo = await CriarNoCatalogoAsync(sessoes: 5);
+        var vendido = await _pacotes.VenderAsync(pacienteId, catalogo.Id, Hoje);
+        var meu = await _pacotes.ConsumirAsync(vendido.Id, Hoje, observacao: "Baixa manual pela tela de Pacotes", operador: "hml.recepcao");
+        var deOutra = await _pacotes.ConsumirAsync(vendido.Id, Hoje, observacao: "Baixa manual pela tela de Pacotes", operador: "outra.pessoa");
+
+        var deOutraPessoa = () => _pacotes.DevolverProprioDebitoAsync(deOutra.Id, "engano", "hml.recepcao", hoje);
+        await deOutraPessoa.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Financeiro*");
+        var noDiaSeguinte = () => _pacotes.DevolverProprioDebitoAsync(meu.Id, "engano", "hml.recepcao", hoje.AddDays(1));
+        await noDiaSeguinte.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mesmo fez hoje*");
+        var semMotivo = () => _pacotes.DevolverProprioDebitoAsync(meu.Id, " ", "HML.Recepcao", hoje);
+        await semMotivo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*por que*");
+
+        await _pacotes.DevolverProprioDebitoAsync(meu.Id, "cliquei no pacote errado", "HML.Recepcao", hoje);
+
+        var depois = (await _pacotes.DoPacienteAsync(pacienteId, Hoje)).Single();
+        depois.SaldoSessoes.Should().Be(4, "só o próprio débito voltou");
+        var devolvido = _db.ConsumosPacote.AsNoTracking().Single(c => c.Id == meu.Id);
+        devolvido.MotivoCancelamento.Should().Be("cliquei no pacote errado");
+        _db.Auditoria.AsNoTracking().Should().Contain(e => e.Acao == "PacoteConsumoCancelado" && e.Operador == "HML.Recepcao");
+    }
+
     [Fact]
     public async Task Pacote_esgotado_recusa_nova_sessao()
     {

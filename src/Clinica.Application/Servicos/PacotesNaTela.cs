@@ -55,7 +55,12 @@ public sealed record LinhaDeConsumoPacote(
     string Data,
     string Origem,
     bool Cancelado,
-    string Situacao);
+    string Situacao,
+    /// <summary>
+    /// Quem fez esta baixa MANUAL hoje (o "Usar sessão" da tela de Pacotes) — e ainda não devolvida. Nulo para a
+    /// baixa do atendimento, a de outro dia e a já devolvida. É o que deixa quem debitou desfazer o próprio engano.
+    /// </summary>
+    string? DebitoManualDeHojePor = null);
 
 /// <summary>O que o formulário de SESSÕES do pacote mostra no topo: o saldo e o resumo.</summary>
 public sealed record SessoesDoPacote(
@@ -289,7 +294,8 @@ public static class PacotesNaTela
     public static string Vazio(bool filtroAtivo) => filtroAtivo ? VazioComFiltro : VazioSemFiltro;
 
     public static string PerguntaDeUsarSessao(LinhaDePacoteVendido l)
-        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}.";
+        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
+           + "Se for engano, você mesmo pode devolvê-la hoje em Sessões do pacote.";
 
     public static string PerguntaDeCancelar(LinhaDePacoteVendido l)
         => $"Por que o pacote \"{l.Nome}\" de {l.Paciente} está sendo cancelado? "
@@ -311,7 +317,8 @@ public static class PacotesNaTela
                 c.Data.ToString("dd/MM/yyyy", PtBr),
                 Origem(c),
                 c.Cancelado,
-                c.Cancelado ? $"devolvida ao saldo — {c.MotivoCancelamento}" : "usada"))
+                c.Cancelado ? $"devolvida ao saldo — {c.MotivoCancelamento}" : "usada",
+                PacoteService.EhDebitoManualDoDia(c, hoje) ? c.CriadoPor : null))
             .ToList();
 
         var usadas = pacote.Consumos.Count(c => !c.Cancelado);
@@ -351,6 +358,25 @@ public static class PacotesNaTela
 
     public static string Devolvida(LinhaDeConsumoPacote l) => $"Sessão de {l.Data} devolvida ao saldo.";
 
+    /// <summary>
+    /// Quem pode devolver ESTA sessão (R1-A14, homologação 11/12/2026): o Financeiro, qualquer uma; quem vende pacote,
+    /// o débito manual que ELE MESMO fez hoje — o clique errado no "Usar sessão" se desfaz na hora, por quem errou,
+    /// com motivo. É a regra do estorno do atendimento: corrigir o próprio erro na hora; o resto é do Financeiro.
+    /// </summary>
+    public static bool PodeDevolver(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => !l.Cancelado && (sessao.Pode(QuemCancela) || EhOProprioDebitoDeHoje(l, sessao));
+
+    /// <summary>A sessão é o débito manual de hoje desta pessoa, e ela pode debitar (vende pacote)?</summary>
+    public static bool EhOProprioDebitoDeHoje(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => sessao.PodeAlgum(QuemVende) && l.DebitoManualDeHojePor is { Length: > 0 } por
+           && string.Equals(por, sessao.Operador, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A dica do botão Devolver: por que está liberado — ou por que não.</summary>
+    public static string DicaDeDevolver(LinhaDeConsumoPacote l, SessaoUsuario sessao)
+        => sessao.Pode(QuemCancela) ? "Devolver esta sessão ao saldo (com motivo)"
+            : EhOProprioDebitoDeHoje(l, sessao) ? "Debitou por engano? Devolva esta sessão ao saldo (com motivo) — só hoje, só quem debitou."
+            : "Devolver sessão é do Financeiro. Quem debitou pelo \"Usar sessão\" pode devolver o próprio débito no mesmo dia.";
+
     // ---------------------------------------------------------------- venda: pagamento
 
     /// <summary>Formas oferecidas na venda: tudo menos "Convênio", que não é como um particular paga.</summary>
@@ -379,10 +405,9 @@ public static class PacotesNaTela
     /// </summary>
     public static PagamentoDaVenda Pagamento(EscolhaDePagamento e)
     {
+        // D26 (homologação 11/12): vazio, 0 ou negativo é RECUSADO com a frase — nunca vira "à vista" calado.
         var parcelasCartao = 1;
-        if (EhCredito(e.Forma)
-            && (!int.TryParse(e.ParcelasCartao?.Trim(), out parcelasCartao) || parcelasCartao is < 1 or > 36))
-            throw new InvalidOperationException("Informe de 1 a 36 parcelas na maquininha.");
+        if (EhCredito(e.Forma)) parcelasCartao = ParcelasNaMaquininha(e.ParcelasCartao);
 
         if (e.AVista)
             return new PagamentoDaVenda
@@ -397,12 +422,38 @@ public static class PacotesNaTela
 
         if (!int.TryParse((e.Parcelas ?? string.Empty).Trim(), out var n))
             throw new InvalidOperationException("Diga em quantas parcelas (um número inteiro).");
+        if (n < 1)
+            throw new InvalidOperationException(ParcelasZeroAPrazo);
 
         return PagamentoDaVenda.APrazo(
             n, e.PrimeiroVencimento, entrada, formaDaEntrada: entrada > 0m ? e.Forma : null) with
         {
             Adquirente = e.Adquirente, Bandeira = e.Bandeira, ParcelasCartao = parcelasCartao
         };
+    }
+
+    /// <summary>D26: a frase de quem digitou 0 ou número negativo de parcelas em "Cobrar depois".</summary>
+    public const string ParcelasZeroAPrazo =
+        "Use pelo menos 1 parcela: 0 ou número negativo não vale. Para receber tudo hoje, escolha Pagar agora.";
+
+    /// <summary>D26: a frase de quem digitou 0 ou número negativo de parcelas na maquininha.</summary>
+    public const string ParcelasZeroNaMaquininha =
+        "Parcelas na maquininha: 0 ou número negativo não vale. Use 1 para crédito à vista, ou até 36.";
+
+    /// <summary>
+    /// As parcelas do crédito na maquininha (D26). Vazio pede o número; 0 ou negativo é recusado com frase
+    /// própria — antes virava 1 (crédito à vista) sem aviso; acima de 36, a recusa de sempre.
+    /// </summary>
+    public static int ParcelasNaMaquininha(string? texto)
+    {
+        var t = texto?.Trim();
+        if (string.IsNullOrEmpty(t))
+            throw new InvalidOperationException("Diga em quantas parcelas foi passado na maquininha (de 1 a 36).");
+        if (!int.TryParse(t, out var n))
+            throw new InvalidOperationException("Parcelas na maquininha: use um número inteiro, de 1 a 36.");
+        if (n < 1) throw new InvalidOperationException(ParcelasZeroNaMaquininha);
+        if (n > 36) throw new InvalidOperationException("Informe de 1 a 36 parcelas na maquininha.");
+        return n;
     }
 
     /// <summary>
@@ -413,9 +464,26 @@ public static class PacotesNaTela
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
         if (!LeituraDeValores.TentarLerDecimal(texto, out var lido))
-            throw new InvalidOperationException("Não entendi o valor: use algo como 250,00.");
+            // D31 (homologação 11/12): o zero foi entendido, só não é aceito — a frase diz isso.
+            throw new InvalidOperationException(LeituraDeValores.TentarLerNumero(texto, out _)
+                ? ValorNaoPositivo
+                : "Não entendi o valor: use algo como 250,00.");
         return lido;
     }
+
+    public const string PacoteSaiuDoCatalogo =
+        "Este pacote saiu do catálogo enquanto o formulário estava aberto (outra pessoa o desativou ou excluiu). A lista foi atualizada: escolha outro.";
+
+    public const string ValorNaoPositivo = "O valor cobrado precisa ser maior que zero (em branco, vale o de tabela).";
+
+    /// <summary>
+    /// A prévia quando o AVISO de baixo já mostra o mesmo erro (D26, homologação 11/12): a frase não aparece
+    /// duas vezes no formulário, e a prévia não some sem explicar — diz que espera a correção.
+    /// </summary>
+    public static string PreviaComAviso(string previa, string? aviso)
+        => aviso is not null && string.Equals(previa, aviso, StringComparison.Ordinal)
+            ? "A prévia volta quando o erro indicado abaixo for corrigido."
+            : previa;
 
     /// <summary>
     /// O que vai ser gravado, por extenso, ANTES do clique: "entrada R$ 200,00 + 3 parcelas
@@ -430,6 +498,9 @@ public static class PacotesNaTela
         {
             var valor = ValorCobrado(valorCobrado) ?? valorDeTabela;
             if (valor is null) return "Escolha o pacote: a prévia das parcelas usa o valor dele.";
+            // D31 (homologação 11/12/2026): a data que o Vender recusa já é dita na prévia, antes do clique.
+            if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra", DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
+                return dataRuim;
             var desenho = ParcelasDaVenda.Desenhar(valor.Value, dataCompra, Pagamento(escolha));
             return desenho.Count == 0
                 ? "Pacote sem valor: nada a receber."
