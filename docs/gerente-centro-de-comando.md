@@ -11,7 +11,8 @@ sub-branch e um aviso).
 
 ## O que entra
 
-Uma tela NOVA do Gerente, `centro-de-comando`, primeira entrada da Direção. A Mesa da direção
+Uma tela NOVA do Gerente, chave `centro-de-comando` (componente
+`Clinica.Ui.Blazor.Telas.CentroDeComandoDoGerente`), entrada do grupo Direção logo depois da Mesa. A Mesa da direção
 continua existindo, igual, e continua sendo a abertura do app até o dono decidir trocar
 (a "chave para voltar à visão anterior" é exatamente essa: nada da visão anterior foi
 alterado; o centro é uma porta a mais). Áreas do centro:
@@ -51,9 +52,26 @@ Arquivos existentes que o PR pode alterar (com o motivo):
 |---|---|
 | `src/Clinica.Modulo.Gerente/Modulo/ModuloGerente.cs` | declarar a tela nova (só o Gerente Geral carrega o módulo; o Faturamento lê dele apenas `faturamento-resumo`) |
 | `src/Clinica.Gestao.Web/catalogo-gestao.json` | gerado pelo `tools/gerar-catalogo-gestao-web.py` a partir do módulo |
+| `src/Clinica.Ui.Blazor/Ativos/css/clinica.css` | UMA linha: `@import` de `telas/centro-de-comando.css` (o CSS da tela mora no arquivo dela) |
 | `src/Clinica.Infrastructure/DependencyInjection.cs` | UMA linha: `AddCentroDeComando()` (registro aditivo, nada é resolvido fora do centro) |
 | `src/Clinica.Infrastructure/ClinicaDbContext.cs` e `Migrations/ClinicaDbContextModelSnapshot.cs` | só se houver tabela nova: `DbSet` e configuração aditivos |
 | `docs/gerente-centro-de-comando.md` | este documento |
+
+Como a guarda conta: `tools/guarda-centro-de-comando.py` grava em
+`tests/Clinica.Tests/CentroDeComando/guarda-base.txt` um resumo (sha256 por grupo de pastas) de
+`src/`, `tests/` e `.github/` na `main` de base; o teste recalcula sobre o disco e reprova o grupo
+que mudou, com a lista de exceções em `guarda-permitidos.txt` (`caminho | justificativa`). Ele só
+liga neste branch (`GITHUB_HEAD_REF` = `gerente/centro-de-comando*`) ou com
+`CLINICA_GUARDA_CENTRO=1`. **Se a `main` andar**: merge da `main` no branch e
+`python3 tools/guarda-centro-de-comando.py` de novo. A irmã dela,
+`PreservacaoDoGerenteTests` (Raio-X), reprova item de menu, aba ou permissão padrão que suma ou
+seja ampliada em relação à mesma base.
+
+## Sub-branches integrados
+
+| Sub-branch | O que trouxe | Como entrou |
+|---|---|---|
+| `--previsao-agenda` (Raio-X, `8048a6fc`) | `PrevisaoPelaAgendaService` (projetado/produzido por convênio, profissional e procedimento, com rotação Petrobras e plano personalizado), `IndicadorDePerdasService` (cancelados, faltas, encaixes, oportunidade não recuperada) e `PreservacaoDoGerenteTests` | merge sem conflito; registrados em `RegistroDoCentroDeComando` (puros, singleton). Os seis números da tela continuam saindo de `VisaoExecutivaCalculo` — uma fonte por número |
 
 ## Regras para quem entrega num sub-branch
 
@@ -66,9 +84,16 @@ Arquivos existentes que o PR pode alterar (com o motivo):
 
 ## UX · DX · CX
 
-- **UX** — a direção ganha uma porta com os seis números do mês e a origem de cada um; nada some
-  do menu, a Mesa continua a abertura.
-- **DX** — peças novas em pastas próprias; o teste de guarda diz na hora se algo encostou no
-  compartilhado.
-- **CX** — risco zero para Recepção, Consultório, Financeiro e Faturamento (os binários deles não
-  mudam de comportamento); a migration é só aditiva.
+- 🧑‍💻 **UX** — a direção ganha uma porta com os seis números do mês e a origem de cada um (um clique
+  abre as linhas, outro fecha; cada grupo de linhas abre a tela que resolve). As áreas trocam sem
+  nova leitura; "Todos os recursos" lista as funções de hoje com busca sem acento, e a que só abre
+  de dentro da ficha diz isso em vez de sumir. Sem Ver financeiro a tela explica o porquê e não lê
+  valor nenhum. Falha de leitura mostra `FalhaDeLeitura` com "Tentar de novo", nunca zero. Nada
+  some do menu e a Mesa continua a abertura, com botão de volta no cabeçalho.
+- 🛠️ **DX** — regra na Application (`VisaoExecutivaCalculo`, puro, com teste por caso do
+  `previsao-agenda.md`); a leitura é uma classe só, sequencial e sem rastreamento, com teste de
+  tradução para o Postgres. A tela só formata. A guarda e a preservação dizem na hora se algo
+  encostou no compartilhado ou tirou função do Gerente.
+- 🤝 **CX** — Recepção, Consultório, Financeiro e Faturamento não mudam (a guarda prova pelo
+  conteúdo dos arquivos). Sem migration: nenhuma tabela nova, nada a aplicar no banco. Só o
+  Gerente Geral ganha o item novo; o release continua sendo decisão do dono.

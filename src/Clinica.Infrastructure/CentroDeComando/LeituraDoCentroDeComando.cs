@@ -30,7 +30,9 @@ public sealed class LeituraDoCentroDeComando(ClinicaDbContext db) : ILeituraDoCe
         var atendimentos = await db.Atendimentos.AsNoTracking()
             .Include(a => a.Codigos)
             .Where(a => (a.Data >= inicio && a.Data < fimExclusivo) || ligados.Contains(a.Id))
-            .AsSplitQuery()
+            // UMA coleção incluída (os códigos, 1 a 3 por sessão): o JOIN não multiplica linhas, e
+            // consulta única não precisa de buffer entre comandos.
+            .AsSingleQuery()
             .ToListAsync(ct);
 
         // Horários de OUTROS meses que apontam para as sessões do mês (o vínculo dá o profissional e o casal).
