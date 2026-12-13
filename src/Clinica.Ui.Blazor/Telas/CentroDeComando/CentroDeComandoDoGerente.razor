@@ -137,6 +137,16 @@
             }
         </section>
 
+        @if (_area == "pendencias")
+        {
+            <PerdasDaAgenda Agenda="_agenda" Falha="@_falhaAgenda" Gatilhos="_gatilhosDePerda" AoAbrir="AbrirPerda" AoTentarDeNovo="CarregarAsync" />
+        }
+
+        @if (_area == "producao")
+        {
+            <ProducaoPelaAgenda Agenda="_agenda" Falha="@_falhaAgenda" AoTentarDeNovo="CarregarAsync" />
+        }
+
         @if (_area == "convenios")
         {
             <section class="cartao lista-cartao">
@@ -196,10 +206,9 @@
 </div>
 
 @* A JANELA DA ORIGEM (auditoria de design, seção b): o Modal de sempre, 960, uma janela por vez. *@
-@if (_visao is not null && NivelAtual is { } nivel && !_origemEscondida)
+@if (NivelAtual is { } nivel && LinhasDa(nivel.Fonte) is { } linhasDaFonte && !_origemEscondida)
 {
-    var ind = _visao[nivel.Tipo];
-    <Modal Titulo="@($"{CentroDeComandoNaTela.Titulo(nivel.Tipo)}: de onde vem")" Subtitulo="@CentroDeComandoNaTela.Explicacao(nivel.Tipo)"
+    <Modal Titulo="@($"{TituloDa(nivel.Fonte)}: de onde vem")" Subtitulo="@ExplicacaoDa(nivel.Fonte)"
            Largura="largo" PerguntaAoFechar="true" AoFechar="RecuarAsync">
         <ChildContent>
             <div class="cc-janela" @onkeydown="TeclaNaJanela">
@@ -210,13 +219,13 @@
                         <span aria-current="@(i == _pilha.Count - 1 ? "location" : null)">@RotuloDoNivel(_pilha[i])</span>
                     }
                 </nav>
-                <p class="cc-anuncio" aria-live="polite" aria-atomic="true">@Anuncio(nivel, ind)</p>
+                <p class="cc-anuncio" aria-live="polite" aria-atomic="true">@Anuncio(nivel)</p>
                 @if (_pilha.Count > 1)
                 {
                     <button type="button" class="botao fantasma cc-voltar" @onclick="RecuarAsync"
                             title="Voltar (Esc ou Alt+←)"><Icone Nome="esquerda" />Voltar a @RotuloDoNivel(_pilha[^2])</button>
                 }
-                <h3 class="cc-nivel-titulo" tabindex="-1" @ref="_tituloDoNivel">@TituloDoNivel(nivel, ind)</h3>
+                <h3 class="cc-nivel-titulo" tabindex="-1" @ref="_tituloDoNivel">@TituloDoNivel(nivel)</h3>
 
                 @if (nivel.Linha is { } linha)
                 {
@@ -235,7 +244,7 @@
                 }
                 else if (nivel.Grupo is { } grupo)
                 {
-                    var linhas = CentroDeComandoNaTela.LinhasDoGrupo(ind.Linhas, grupo);
+                    var linhas = CentroDeComandoNaTela.LinhasDoGrupo(linhasDaFonte, grupo);
                     @if (linhas.Count == 0)
                     {
                         <EstadoVazio Titulo="Nada aqui neste mês" Descricao="A leitura foi refeita e este grupo ficou sem linhas." Icone="ok" />
@@ -272,13 +281,13 @@
                         }
                     }
                 }
-                else if (ind.Linhas.Count == 0)
+                else if (linhasDaFonte.Count == 0)
                 {
-                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@(nivel.Tipo == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" Icone="ok" />
+                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@VazioDa(nivel.Fonte)" Icone="ok" />
                 }
                 else
                 {
-                    var grupos = CentroDeComandoNaTela.Nivel1(ind.Linhas);
+                    var grupos = CentroDeComandoNaTela.Nivel1(linhasDaFonte);
                     <ul class="cc-grupos">
                         @for (var i = 0; i < grupos.Count; i++)
                         {
@@ -305,7 +314,7 @@
                     <button type="button" class="botao" @onclick="() => AbrirTelaDaOrigemAsync(destino)">
                         Abrir @CentroDeComandoNaTela.RotuloDoDestino(destino)<Icone Nome="abrir" /></button>
                 }
-                @if (nivel.Linha is not null && (nivel.Tipo is IndicadorExecutivo.AReceber or IndicadorExecutivo.Recebido) && PodeRegistrar)
+                @if (nivel.Linha is not null && (nivel.Fonte.Indicador is IndicadorExecutivo.AReceber or IndicadorExecutivo.Recebido) && PodeRegistrar)
                 {
                     <button type="button" class="botao" @onclick="AbrirRegistroPelaOrigem" aria-haspopup="dialog"><Icone Nome="mais" />Registrar recebimento</button>
                 }
@@ -327,6 +336,9 @@
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private string _area = "visao-geral";
     private VisaoExecutiva? _visao;
+    // A agenda do mês (PrevisaoPelaAgendaService + IndicadorDePerdasService). Falha nela não apaga os seis números.
+    private AgendaDoCentro? _agenda;
+    private string? _falhaAgenda;
     private string _busca = string.Empty;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -338,9 +350,13 @@
 
     // A pilha da origem. Cada nível guarda o que o abriu (o índice na lista de cima, para o foco
     // voltar à linha certa) e o seu "Mostrar mais": voltar devolve o nível como estava.
-    private sealed class NivelDaOrigem(IndicadorExecutivo tipo, GrupoDaOrigem? grupo, LinhaDaOrigem? linha, int indice)
+    // De onde a origem vem: um dos seis números do topo ou uma das perdas da agenda (Pendências).
+    // A mesma janela e a mesma pilha para os dois: "clicar e ver de onde vem" é igual em toda a tela.
+    private sealed record FonteDaOrigem(IndicadorExecutivo? Indicador, PerdaDoMes? Perda);
+
+    private sealed class NivelDaOrigem(FonteDaOrigem fonte, GrupoDaOrigem? grupo, LinhaDaOrigem? linha, int indice)
     {
-        public IndicadorExecutivo Tipo { get; } = tipo;
+        public FonteDaOrigem Fonte { get; } = fonte;
         public GrupoDaOrigem? Grupo { get; } = grupo;
         public LinhaDaOrigem? Linha { get; } = linha;
         public int IndiceNaListaDeCima { get; } = indice;
@@ -350,6 +366,7 @@
     private readonly List<NivelDaOrigem> _pilha = new();
     private NivelDaOrigem? NivelAtual => _pilha.Count == 0 ? null : _pilha[^1];
     private readonly Dictionary<IndicadorExecutivo, ElementReference> _gatilhos = new();
+    private readonly Dictionary<PerdaDoMes, ElementReference> _gatilhosDePerda = new();
     private readonly Dictionary<int, ElementReference> _itens = new();
     private ElementReference _tituloDoNivel, _botaoRegistrar;
 
@@ -357,7 +374,7 @@
     private enum Foco { Nenhum, Titulo, Item, Gatilho, Registrar }
     private Foco _focar;
     private int _focarItem;
-    private IndicadorExecutivo _focarGatilho;
+    private FonteDaOrigem? _focarGatilho;
 
     // Registrar recebimento: aberto pela barra ou pelo nível 3 (a origem fica escondida, com a pilha intacta).
     private bool _registrando, _origemEscondida;
@@ -428,14 +445,39 @@
 
     // ── A janela da origem ────────────────────────────────────────────────────
 
-    private void AbrirOrigem(IndicadorExecutivo tipo)
+    private void AbrirOrigem(IndicadorExecutivo tipo) => AbrirFonte(new FonteDaOrigem(tipo, null));
+    private void AbrirPerda(PerdaDoMes tipo) => AbrirFonte(new FonteDaOrigem(null, tipo));
+
+    private void AbrirFonte(FonteDaOrigem fonte)
     {
         // Clique duplo no "Ver origem": o segundo encontra a janela já aberta e não empilha nada.
-        if (_pilha.Count > 0 || _registrando || _visao is null) return;
-        _pilha.Add(new NivelDaOrigem(tipo, null, null, -1));
-        _focarGatilho = tipo;
+        if (_pilha.Count > 0 || _registrando || LinhasDa(fonte) is null) return;
+        _pilha.Add(new NivelDaOrigem(fonte, null, null, -1));
+        _focarGatilho = fonte;
         _focar = Foco.Titulo;
     }
+
+    /// <summary>As linhas da fonte; nula quando a leitura dela não existe (ainda carregando, ou falhou).</summary>
+    private IReadOnlyList<LinhaDaOrigem>? LinhasDa(FonteDaOrigem f)
+        => f.Perda is { } p ? _agenda?[p].Linhas
+            : f.Indicador is { } i ? _visao?[i].Linhas : null;
+
+    private static string TituloDa(FonteDaOrigem f)
+        => f.Perda is { } p ? CentroDeComandoNaTela.Titulo(p) : CentroDeComandoNaTela.Titulo(f.Indicador!.Value);
+
+    private static string ExplicacaoDa(FonteDaOrigem f)
+        => f.Perda is { } p ? CentroDeComandoNaTela.Explicacao(p) : CentroDeComandoNaTela.Explicacao(f.Indicador!.Value);
+
+    private static string VazioDa(FonteDaOrigem f)
+        => f.Perda is not null ? "Nenhum horário do mês escolhido compõe este número."
+            : f.Indicador == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês."
+            : "Nenhum item compõe este número no mês escolhido.";
+
+    /// <summary>O número e a nota no nível 1: o mesmo texto do cartão que abriu a janela.</summary>
+    private string ResumoDa(FonteDaOrigem f)
+        => f.Perda is { } p && _agenda is { } a ? $"{CentroDeComandoNaTela.Valor(a[p])} · {CentroDeComandoNaTela.Nota(a[p])}"
+            : f.Indicador is { } i && _visao is { } v ? $"{CentroDeComandoNaTela.Valor(v[i])} · {CentroDeComandoNaTela.Nota(v[i])}"
+            : string.Empty;
 
     /// <summary>
     /// Desce um nível a partir do nível <paramref name="deNivel"/>. O clique que chega com a pilha já
@@ -444,7 +486,7 @@
     private void Descer(int deNivel, int indice, GrupoDaOrigem? grupo, LinhaDaOrigem? linha)
     {
         if (_pilha.Count != deNivel || _pilha.Count >= 3) return;
-        _pilha.Add(new NivelDaOrigem(_pilha[0].Tipo, grupo ?? _pilha[^1].Grupo, linha, indice));
+        _pilha.Add(new NivelDaOrigem(_pilha[0].Fonte, grupo ?? _pilha[^1].Grupo, linha, indice));
         _focar = Foco.Titulo;
     }
 
@@ -474,16 +516,16 @@
     private string RotuloDoNivel(NivelDaOrigem n)
         => n.Linha is { } l ? CentroDeComandoNaTela.RotuloDaLinha(l)
             : n.Grupo is { } g ? g.Rotulo
-            : CentroDeComandoNaTela.Titulo(n.Tipo);
+            : TituloDa(n.Fonte);
 
-    private string TituloDoNivel(NivelDaOrigem n, IndicadorApurado ind)
+    private string TituloDoNivel(NivelDaOrigem n)
         => n.Linha is { } l ? $"{CentroDeComandoNaTela.RotuloDaLinha(l)} · {CentroDeComandoNaTela.ValorDaLinha(l)}"
             : n.Grupo is { } g ? $"{g.Rotulo} · {CentroDeComandoNaTela.Plural(g.Quantidade, "item", "itens")} · {CentroDeComandoNaTela.ValorDoGrupo(g)}"
-            : $"{CentroDeComandoNaTela.Valor(ind)} · {CentroDeComandoNaTela.Nota(ind)}";
+            : ResumoDa(n.Fonte);
 
     /// <summary>O que o leitor de tela anuncia a cada troca de nível: o caminho e o resumo.</summary>
-    private string Anuncio(NivelDaOrigem n, IndicadorApurado ind)
-        => $"{string.Join(" › ", _pilha.Select(RotuloDoNivel))}. Nível {_pilha.Count} de 3. {TituloDoNivel(n, ind)}";
+    private string Anuncio(NivelDaOrigem n)
+        => $"{string.Join(" › ", _pilha.Select(RotuloDoNivel))}. Nível {_pilha.Count} de 3. {TituloDoNivel(n)}";
 
     /// <summary>A tela que resolve o nível: a da linha, a do grupo; no nível 1, nenhuma (escolha um grupo).</summary>
     private static string? DestinoDoNivel(NivelDaOrigem n) => n.Linha?.Destino ?? n.Grupo?.Destino;
@@ -523,13 +565,19 @@
     private async Task RecebimentoRegistradoAsync()
     {
         _registrando = false;
-        var gatilho = _pilha.Count > 0 ? _pilha[0].Tipo : (IndicadorExecutivo?)null;
+        var gatilho = _pilha.Count > 0 ? _pilha[0].Fonte : null;
         _pilha.Clear();
         _origemEscondida = false;
         if (gatilho is { } g) { _focarGatilho = g; _focar = Foco.Gatilho; }
         else _focar = Foco.Registrar;
         await CarregarAsync();
     }
+
+    /// <summary>O "Ver origem" que abriu a janela (o foco volta para ele quando ela fecha).</summary>
+    private ElementReference? GatilhoDa(FonteDaOrigem? f)
+        => f?.Perda is { } p ? (_gatilhosDePerda.TryGetValue(p, out var rp) ? rp : null)
+            : f?.Indicador is { } i ? (_gatilhos.TryGetValue(i, out var ri) ? ri : null)
+            : null;
 
     protected override async Task OnAfterRenderAsync(bool primeira)
     {
@@ -552,7 +600,7 @@
                 case Foco.Item when _itens.TryGetValue(_focarItem, out var item):
                     await item.FocusAsync();
                     break;
-                case Foco.Gatilho when _gatilhos.TryGetValue(_focarGatilho, out var gatilho):
+                case Foco.Gatilho when GatilhoDa(_focarGatilho) is { } gatilho:
                     await gatilho.FocusAsync();
                     break;
                 case Foco.Registrar when PodeRegistrar:
@@ -586,7 +634,7 @@
     /// </summary>
     private async Task CarregarAsync()
     {
-        if (!PodeVerValores) { _visao = null; return; }
+        if (!PodeVerValores) { _visao = null; _agenda = null; _falhaAgenda = null; return; }
         var geracao = ++_geracao;
         var mes = _mes;
         Carregando = true;
@@ -594,10 +642,12 @@
         try
         {
             using var escopo = Escopo();
-            var visao = await escopo.ServiceProvider.GetRequiredService<CentroDeComandoService>()
-                .VisaoDoMesAsync(mes, DateOnly.FromDateTime(DateTime.Today), Pode(Permissao.VerFaturamento));
+            var painel = await escopo.ServiceProvider.GetRequiredService<CentroDeComandoService>()
+                .PainelDoMesAsync(mes, DateOnly.FromDateTime(DateTime.Today), Pode(Permissao.VerFaturamento));
             if (geracao != _geracao || Descartada) return;
-            _visao = visao;
+            _visao = painel.Visao;
+            _agenda = painel.Agenda;
+            _falhaAgenda = painel.FalhaDaAgenda is { } falha ? FalhaNaTela.Frase(falha) : null;
         }
         catch (Exception ex)
         {
@@ -606,6 +656,8 @@
             _naoVerificado = true;
             _erro = FalhaNaTela.Frase(ex);
             _visao = null;
+            _agenda = null;
+            _falhaAgenda = null;
             _pilha.Clear();
         }
         finally

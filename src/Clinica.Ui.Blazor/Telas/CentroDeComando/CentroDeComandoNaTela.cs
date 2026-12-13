@@ -120,6 +120,66 @@ public static class CentroDeComandoNaTela
             .Where(r => r is not null && existe(r.Chave))
             .Select(r => r!)
             .ToList();
+
+    // ─────────────── A agenda: perdas e produção pelo motor da previsão ───────────────
+
+    public static string Titulo(PerdaDoMes p) => p switch
+    {
+        PerdaDoMes.Cancelados => "Cancelados",
+        PerdaDoMes.Faltas => "Faltas",
+        PerdaDoMes.RecuperadasComEncaixe => "Recuperados com encaixe",
+        PerdaDoMes.OportunidadeNaoRecuperada => "Oportunidade não recuperada",
+        _ => p.ToString(),
+    };
+
+    public static string Explicacao(PerdaDoMes p) => p switch
+    {
+        PerdaDoMes.Cancelados =>
+            "Horários do mês cancelados, pelo preço da tabela no dia. Remarcação para outro horário ativo não conta.",
+        PerdaDoMes.Faltas =>
+            "Horários do mês em que o paciente faltou, pelo preço da tabela no dia.",
+        PerdaDoMes.RecuperadasComEncaixe =>
+            "Vagas perdidas que um encaixe do mesmo profissional, no mesmo dia, ocupou.",
+        PerdaDoMes.OportunidadeNaoRecuperada =>
+            "Cancelamentos e faltas que nenhum encaixe ocupou: o que a agenda deixou de produzir.",
+        _ => string.Empty,
+    };
+
+    public static string Icone(PerdaDoMes p) => p switch
+    {
+        PerdaDoMes.Cancelados => "alerta",
+        PerdaDoMes.Faltas => "relogio",
+        PerdaDoMes.RecuperadasComEncaixe => "ok",
+        _ => "moeda",
+    };
+
+    /// <summary>O valor do número de perda. Nunca "R$ 0,00" quando nada teve preço completo.</summary>
+    public static string Valor(NumeroDePerda n)
+        => n.ValorFirme == 0 && n.SemValorCompleto > 0 ? "não apurado" : Formato.Dinheiro(n.ValorFirme);
+
+    public static string Nota(NumeroDePerda n)
+    {
+        var itens = n.Tipo == PerdaDoMes.RecuperadasComEncaixe
+            ? Plural(n.Quantidade, "vaga recuperada", "vagas recuperadas")
+            : Plural(n.Quantidade, "horário", "horários");
+        return n.SemValorCompleto == 0 ? itens : $"{itens} · {Plural(n.SemValorCompleto, "sem valor completo", "sem valor completo")}";
+    }
+
+    public static string Titulo(RecorteDaProducao r) => r switch
+    {
+        RecorteDaProducao.Convenio => "Convênio",
+        RecorteDaProducao.Profissional => "Profissional",
+        _ => "Procedimento",
+    };
+
+    /// <summary>
+    /// A frase que concilia o detalhamento com o cartão "Produzido" (o número oficial). Nula quando batem.
+    /// </summary>
+    public static string? Conciliacao(AgendaDoCentro a)
+        => a.DiferencaDoCartaoProduzido == 0 ? null
+            : $"O produzido deste detalhamento difere do cartão Produzido em {Formato.Dinheiro(Math.Abs(a.DiferencaDoCartaoProduzido))}. "
+              + "O cartão é o número oficial; este detalhamento soma só as sessões com valor completo e deixa de fora as que estão em revisão"
+              + (a.EmRevisao > 0 ? $" — {Plural(a.EmRevisao, "item", "itens")} em revisão." : ".");
 }
 
 /// <summary>Um grupo do nível 1 da origem (ver <see cref="CentroDeComandoNaTela.Nivel1"/>).</summary>

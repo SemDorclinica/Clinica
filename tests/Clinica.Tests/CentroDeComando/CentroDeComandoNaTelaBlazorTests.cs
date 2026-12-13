@@ -27,6 +27,7 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
     private readonly BancoDasTelas _banco;
     private readonly HostQueAnota _host = new();
     private readonly LeituraContada _leituras = new();
+    private readonly TabelasContadas _tabelas = new();
 
     public CentroDeComandoNaTelaBlazorTests(BancoDasTelas banco)
     {
@@ -42,7 +43,8 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
                      d.ServiceType == typeof(DbContextOptions<ClinicaDbContext>) ||
                      d.ServiceType == typeof(DbContextOptions) ||
                      d.ServiceType == typeof(ClinicaDbContext) ||
-                     d.ServiceType == typeof(ILeituraDoCentroDeComando)).ToList())
+                     d.ServiceType == typeof(ILeituraDoCentroDeComando) ||
+                     d.ServiceType == typeof(ILeituraDasTabelasDoCentro)).ToList())
             _ctx.Services.Remove(d);
         _ctx.Services.AddDbContext<ClinicaDbContext>(o => o.UseSqlite(banco.Conexao));
         // A leitura de verdade, contada: prova que sem Ver financeiro ela não é chamada.
@@ -51,6 +53,14 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
         {
             _leituras.Chamadas++;
             return new LeituraDoCentroDeComando(sp.GetRequiredService<ClinicaDbContext>());
+        });
+        // As tabelas da agenda (preços, pacotes, profissionais), contadas e com falha sob encomenda.
+        _ctx.Services.AddScoped<ILeituraDasTabelasDoCentro>(sp =>
+        {
+            _tabelas.Chamadas++;
+            return _tabelas.Falhar
+                ? new TabelasQueFalham()
+                : new LeituraDasTabelasDoCentro(sp.GetRequiredService<ClinicaDbContext>());
         });
         CrmDeMentira.Registrar(_ctx.Services);
         _ctx.Services.AddTelasBlazor();
@@ -270,10 +280,92 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
         tela.Markup.Should().NotContain("R$");
         tela.Markup.Should().NotContain("Registrar recebimento", "a tela de destino pede Ver financeiro: sem ele o botão não aparece");
         _leituras.Chamadas.Should().Be(0, "sem Ver financeiro a leitura não é feita");
+        _tabelas.Chamadas.Should().Be(0, "nem a das tabelas da agenda");
 
         IrPara(tela, "Todos os recursos");
         tela.WaitForAssertion(() => tela.FindAll(".cc-recurso").Should().HaveCount(CatalogoDeRecursosDoGerente.Todos.Count), Prazo);
         _leituras.Chamadas.Should().Be(0);
+    }
+
+    [Fact]
+    public void Producao_mostra_a_producao_pela_agenda_por_convenio_profissional_e_procedimento()
+    {
+        var tela = AbrirComNumeros();
+        IrPara(tela, "Produção");
+        tela.WaitForAssertion(() => tela.FindAll(".cc-producao table.cc-recorte").Should().HaveCount(1), Prazo);
+        tela.FindAll(".cc-recortes button").Select(b => b.TextContent.Trim()).Should().Equal("Convênio", "Profissional", "Procedimento");
+        tela.Find(".cc-recortes button[aria-pressed=true]").TextContent.Trim().Should().Be("Convênio");
+        tela.Find(".cc-recorte tfoot th").TextContent.Trim().Should().Be("Total");
+        // As sementes têm sessões sem valor completo: o detalhamento não bate com o cartão e DIZ isso.
+        tela.Find(".cc-conciliacao .aviso").TextContent.Should().Contain("O cartão é o número oficial");
+
+        foreach (var rotulo in new[] { "Profissional", "Procedimento" })
+        {
+            tela.Clicar(() => tela.FindAll(".cc-recortes button").First(b => b.TextContent.Trim() == rotulo));
+            tela.WaitForAssertion(() => tela.Find(".cc-recortes button[aria-pressed=true]").TextContent.Trim().Should().Be(rotulo), Prazo);
+            tela.Find(".cc-recorte thead th").TextContent.Trim().Should().Be(rotulo);
+        }
+        tela.Markup.Should().NotContain("fictíci");
+        tela.FindAll(".vazio-estado.falha").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Pendencias_mostra_as_perdas_e_cada_uma_abre_a_origem_na_mesma_janela()
+    {
+        var tela = AbrirComNumeros();
+        IrPara(tela, "Pendências");
+        tela.WaitForAssertion(() => tela.FindAll(".cc-perdas .kpi").Should().HaveCount(4), Prazo);
+        tela.FindAll(".cc-perdas .kpi .kpi-rotulo-texto").Select(s => s.TextContent.Trim()).Should().Equal(
+            Enum.GetValues<PerdaDoMes>().Select(CentroDeComandoNaTela.Titulo));
+        tela.FindAll(".cc-perdas .kpi .cc-ver-origem").Should().HaveCount(4, "a perda é o Kpi do DS com o Ver origem, como os seis números");
+
+        foreach (var i in Enumerable.Range(0, 4))
+        {
+            tela.Clicar(() => tela.FindAll(".cc-perdas .cc-ver-origem")[i]);
+            tela.WaitForAssertion(() => tela.FindAll(".modal .cc-janela").Should().HaveCount(1), Prazo);
+            tela.Find(".modal").ClassList.Should().Contain("largo");
+            tela.Find(".modal-topo h2").TextContent.Should().Be($"{CentroDeComandoNaTela.Titulo(Enum.GetValues<PerdaDoMes>()[i])}: de onde vem");
+            tela.Find(".modal-rodape .esquerda").TextContent.Should().Contain("Nível 1 de 3");
+
+            // Clique duplo: uma janela só; um número do topo também não abre outra por cima.
+            tela.Clicar(() => tela.FindAll(".cc-perdas .cc-ver-origem")[i]);
+            tela.FindAll(".modal").Should().HaveCount(1);
+            Caminho(tela).Should().HaveCount(1);
+
+            Esc(tela);
+            tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), Prazo);
+        }
+        tela.Markup.Should().NotContain("fictíci");
+    }
+
+    [Fact]
+    public void Falha_na_agenda_mostra_falha_de_leitura_e_os_seis_numeros_continuam()
+    {
+        _tabelas.Falhar = true;
+        var tela = AbrirComNumeros();
+        tela.FindAll(".vazio-estado.falha").Should().BeEmpty("a visão geral não depende da agenda");
+
+        IrPara(tela, "Produção");
+        tela.WaitForAssertion(() => tela.FindAll(".cc-producao .vazio-estado.falha").Should().HaveCount(1), Prazo);
+        tela.FindAll(".cc-recorte").Should().BeEmpty("falha não vira tabela zerada");
+        tela.FindAll(".cc-kpis .kpi").Should().HaveCount(2);
+
+        IrPara(tela, "Pendências");
+        tela.WaitForAssertion(() => tela.FindAll(".cc-perdas .vazio-estado.falha").Should().HaveCount(1), Prazo);
+        tela.FindAll(".cc-perdas .kpi").Should().BeEmpty("falha não vira perda zero");
+
+        // "Tentar de novo" relê; com a leitura de volta, as perdas aparecem.
+        _tabelas.Falhar = false;
+        tela.Clicar(() => tela.FindAll(".cc-perdas button").First(b => b.TextContent.Contains("Tentar de novo")));
+        tela.WaitForAssertion(() => tela.FindAll(".cc-perdas .kpi").Should().HaveCount(4), Prazo);
+    }
+
+    private sealed class TabelasContadas { public int Chamadas; public bool Falhar; }
+
+    private sealed class TabelasQueFalham : ILeituraDasTabelasDoCentro
+    {
+        public Task<TabelasDoCentro> LerAsync(IReadOnlyCollection<int> pacientes, CancellationToken ct = default)
+            => throw new InvalidOperationException("tabelas indisponíveis (teste)");
     }
 
     private sealed class LeituraContada { public int Chamadas; }

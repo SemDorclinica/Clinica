@@ -74,3 +74,20 @@
   .cc-grupo{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
   .cc-grupo-qtd{grid-column:1}
 }
+
+/* ---------- Perdas e produção pela agenda (dez/2026) — só tokens ----------
+   As perdas são o Kpi do DS (com o "Ver origem" no pé, como os seis números) e a produção é a .lista
+   com o .segmentado do DS: aqui só o respiro e as notas. */
+.cc-perdas{display:flex;flex-direction:column;gap:var(--space-2)}
+.cc-perdas .kpis{margin-top:var(--space-2)}
+.cc-producao .cartao-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
+.cc-recorte caption{caption-side:top;text-align:left;padding:0 var(--space-4) var(--space-2);color:var(--text-muted);font-size:var(--text-small-size)}
+.cc-recorte tbody th,.cc-recorte tfoot th{text-align:left;font-weight:var(--text-label-weight)}
+.cc-recorte tfoot :is(th,td){font-weight:var(--text-label-weight);border-top:1px solid var(--border)}
+.cc-conciliacao{padding:0 var(--space-4) var(--space-3)}
+.cc-nota-rodape{margin:0;padding:0 var(--space-4) var(--space-4);font-size:var(--text-small-size);color:var(--text-muted)}
+.cc-perdas .cc-nota-rodape{padding:0}
+@media (max-width:720px){
+  .cc-recortes{width:100%}
+  .cc-recortes button{flex:1 1 0}
+}

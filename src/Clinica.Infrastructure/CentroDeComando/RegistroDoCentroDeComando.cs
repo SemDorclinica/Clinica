@@ -13,6 +13,7 @@ public static class RegistroDoCentroDeComando
     {
         services.AddScoped<ILeituraDoCentroDeComando, LeituraDoCentroDeComando>();
         services.AddScoped<IPrecosDoCentro, PrecosPelasTabelas>();
+        services.AddScoped<ILeituraDasTabelasDoCentro, LeituraDasTabelasDoCentro>();
         services.AddScoped<CentroDeComandoService>();
         // Sub-branch previsao-agenda (Raio-X): puros e sem estado, recebem uma LeituraDaAgenda pronta.
         services.AddSingleton<PrevisaoPelaAgendaService>();

@@ -1,0 +1,93 @@
+@*
+  PRODUÇÃO PELA AGENDA (área Produção): produzido, agendado e projetado do mês por convênio, por
+  profissional e por procedimento, vindos de PrevisaoPelaAgendaService. Só valor FIRME (sessão com
+  preço completo) soma; o resto é contado ao lado. Os seis números do topo continuam sendo os
+  oficiais: este quadro os DETALHA e diz quando não bate com o cartão.
+*@
+@using Clinica.Application.CentroDeComando
+<section class="cartao lista-cartao cc-producao" aria-label="Produção pela agenda">
+    <div class="cartao-titulo">
+        <div>
+            <h2>Produção pela agenda</h2>
+            <p>Produzido = sessões realizadas. Agendado = horários de hoje até o fim do mês. Projetado = os dois.</p>
+        </div>
+        @if (Agenda is not null)
+        {
+            <div class="segmentado cc-recortes" role="group" aria-label="Ver por">
+                @foreach (var r in Enum.GetValues<RecorteDaProducao>())
+                {
+                    var recorte = r;
+                    <button type="button" aria-pressed="@(recorte == _recorte ? "true" : "false")" @onclick="() => _recorte = recorte">
+                        @CentroDeComandoNaTela.Titulo(recorte)</button>
+                }
+            </div>
+        }
+    </div>
+    @if (Falha is not null)
+    {
+        <FalhaDeLeitura Titulo="Não foi possível montar a produção pela agenda" Detalhe="@Falha" AoTentarDeNovo="AoTentarDeNovo" />
+    }
+    else if (Agenda is null)
+    {
+        <div class="cartao-corpo"><Esqueleto Altura="14" Largura="60%" /><Esqueleto Altura="14" Largura="40%" /></div>
+    }
+    else
+    {
+        var linhas = Agenda[_recorte];
+        @if (CentroDeComandoNaTela.Conciliacao(Agenda) is { } aviso)
+        {
+            <div class="cc-conciliacao"><Aviso Tom="info" Texto="@aviso" /></div>
+        }
+        @if (linhas.Count == 0)
+        {
+            <EstadoVazio Titulo="Sem sessões neste mês" Descricao="Nenhuma sessão realizada nem horário agendado no mês escolhido." Icone="vazio" />
+        }
+        else
+        {
+            <div class="tabela-rolagem">
+                <table class="lista cc-recorte">
+                    <caption class="cc-legenda">Por @CentroDeComandoNaTela.Titulo(_recorte).ToLowerInvariant()</caption>
+                    <thead><tr><th scope="col">@CentroDeComandoNaTela.Titulo(_recorte)</th><th scope="col" class="direita numero">Produzidas</th><th scope="col" class="direita numero">Produzido</th><th scope="col" class="direita numero">Agendadas</th><th scope="col" class="direita numero">Agendado</th><th scope="col" class="direita numero">Projetado</th><th scope="col" class="direita numero">Sem valor completo</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in linhas)
+                        {
+                            <tr @key="l.Rotulo">
+                                <th scope="row">@l.Rotulo</th>
+                                <td class="direita numero">@l.Produzidas</td>
+                                <td class="direita numero">@Formato.Dinheiro(l.ProduzidoFirme)</td>
+                                <td class="direita numero">@l.Agendadas</td>
+                                <td class="direita numero">@Formato.Dinheiro(l.AgendadoFirme)</td>
+                                <td class="direita numero">@Formato.Dinheiro(l.ProjetadoFirme)</td>
+                                <td class="direita numero @(l.SemValorCompleto > 0 ? "cc-nao-apurado" : null)">@(l.SemValorCompleto == 0 ? "—" : l.SemValorCompleto.ToString(Formato.PtBr))</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Total</th>
+                            <td class="direita numero">@Agenda.Total.Produzidas</td>
+                            <td class="direita numero">@Formato.Dinheiro(Agenda.Total.ProduzidoFirme)</td>
+                            <td class="direita numero">@Agenda.Total.Agendadas</td>
+                            <td class="direita numero">@Formato.Dinheiro(Agenda.Total.AgendadoFirme)</td>
+                            <td class="direita numero">@Formato.Dinheiro(Agenda.Total.ProjetadoFirme)</td>
+                            <td class="direita numero">@(Agenda.Total.SemValorCompleto == 0 ? "—" : Agenda.Total.SemValorCompleto.ToString(Formato.PtBr))</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            @if (Agenda.Total.CobertasPorPacote > 0)
+            {
+                <p class="cc-nota-rodape">@CentroDeComandoNaTela.Plural(Agenda.Total.CobertasPorPacote, "sessão coberta por pacote não soma de novo", "sessões cobertas por pacote não somam de novo") (a venda do pacote já entrou).</p>
+            }
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public AgendaDoCentro? Agenda { get; set; }
+    /// <summary>A frase da falha (FalhaNaTela.Frase). Com ela, o quadro mostra FalhaDeLeitura — nunca zero.</summary>
+    [Parameter] public string? Falha { get; set; }
+    [Parameter] public EventCallback AoTentarDeNovo { get; set; }
+
+    private RecorteDaProducao _recorte = RecorteDaProducao.Convenio;
+}

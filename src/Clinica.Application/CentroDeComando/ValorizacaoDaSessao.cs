@@ -30,7 +30,9 @@ public static class ValorizacaoDaSessao
         int? ProfissionalId,
         bool? PossuiApp,
         bool? CasalTitular,
-        bool EmCasal);
+        bool EmCasal,
+        string? ModalidadeCodigo = null,
+        string? EspecialidadeCodigo = null);
 
     public static ValorDaSessao Valorizar(Pedido p, LeituraDaAgenda leitura)
     {
@@ -49,30 +51,29 @@ public static class ValorizacaoDaSessao
         var nome = Rotulo(p.Modalidade);
         var candidatos = leitura.PrecosParticular
             .Where(t => t.Ativo && Vigente(t.VigenteDe, t.VigenteAte, p.Data))
-            .Where(t => t.Modalidade is null || t.Modalidade == p.Modalidade)
-            .Where(t => t.Especialidade is null || t.Especialidade == p.Especialidade)
+            .Where(t => PontosDaModalidade(t, p) >= 0 && PontosDaEspecialidade(t, p) >= 0)
             .ToList();
 
         // Sem profissional: só vale se o preço for uniforme entre as tarifas possíveis.
         if (p.ProfissionalId is null)
         {
             var semProf = candidatos.Where(t => t.ProfissionalId is null).ToList();
-            var melhorSemProf = MelhorParticular(semProf);
+            var melhorSemProf = MelhorParticular(semProf, p);
             var valoresPossiveis = candidatos.Where(t => t.ProfissionalId is not null)
                 .GroupBy(t => t.ProfissionalId)
-                .Select(g => MelhorParticular(g.ToList())!.Valor)
+                .Select(g => MelhorParticular(g.ToList(), p)!.Valor)
                 .Concat(melhorSemProf is null ? Array.Empty<decimal>() : new[] { melhorSemProf.Valor })
                 .Distinct().ToList();
             if (candidatos.Any(t => t.ProfissionalId is not null) && valoresPossiveis.Count > 1)
                 return new ComponenteValorizado(nome, null, null, PendenciaProfissionalTarifaDiferenciada);
-            var escolhido = melhorSemProf ?? MelhorParticular(candidatos);
+            var escolhido = melhorSemProf ?? MelhorParticular(candidatos, p);
             return escolhido is null
                 ? new ComponenteValorizado(nome, null, null, PendenciaSemPreco)
                 : new ComponenteValorizado(nome, null, MetadeDoCasal(escolhido.Valor, p), null);
         }
 
         var proprio = candidatos.Where(t => t.ProfissionalId is null || t.ProfissionalId == p.ProfissionalId).ToList();
-        var melhor = MelhorParticular(proprio);
+        var melhor = MelhorParticular(proprio, p);
         return melhor is null
             ? new ComponenteValorizado(nome, null, null, PendenciaSemPreco)
             : new ComponenteValorizado(nome, null, MetadeDoCasal(melhor.Valor, p), null);
@@ -82,12 +83,42 @@ public static class ValorizacaoDaSessao
     /// A tabela do profissional pesa mais que os outros filtros juntos; depois modalidade
     /// exata, especialidade; empate técnico: início mais recente e maior Id.
     /// </summary>
-    private static PrecoParticularVigente? MelhorParticular(IReadOnlyList<PrecoParticularVigente> candidatos) =>
+    private static PrecoParticularVigente? MelhorParticular(IReadOnlyList<PrecoParticularVigente> candidatos, Pedido p) =>
         candidatos
-            .OrderByDescending(t => (t.ProfissionalId is not null ? 4 : 0) + (t.Modalidade is not null ? 2 : 0) + (t.Especialidade is not null ? 1 : 0))
+            .OrderByDescending(t => (t.ProfissionalId is not null ? 4 : 0) + PontosDaModalidade(t, p) + PontosDaEspecialidade(t, p))
             .ThenByDescending(t => t.VigenteDe)
             .ThenByDescending(t => t.Id)
             .FirstOrDefault();
+
+    /// <summary>
+    /// -1 = não serve. Linha com código (tabela da clínica): código exato 2, código da família 1,
+    /// outro código não serve — uma variante sem preço próprio cai no preço da família, nunca no de
+    /// outra variante. Linha só com o enum: igual 2, nulo ("todas") 0.
+    /// </summary>
+    private static int PontosDaModalidade(PrecoParticularVigente t, Pedido p)
+    {
+        if (t.ModalidadeCodigo is { } codigoDaLinha)
+        {
+            var familia = p.Modalidade.ToString();
+            var codigo = string.IsNullOrWhiteSpace(p.ModalidadeCodigo) ? familia : p.ModalidadeCodigo!;
+            if (string.Equals(codigoDaLinha, codigo, StringComparison.OrdinalIgnoreCase)) return 2;
+            return string.Equals(codigoDaLinha, familia, StringComparison.OrdinalIgnoreCase) ? 1 : -1;
+        }
+        if (t.Modalidade is null) return 0;
+        return t.Modalidade == p.Modalidade ? 2 : -1;
+    }
+
+    /// <summary>-1 = não serve. Especialidade declarada e igual vale 1; "qualquer" vale 0.</summary>
+    private static int PontosDaEspecialidade(PrecoParticularVigente t, Pedido p)
+    {
+        if (!string.IsNullOrWhiteSpace(t.EspecialidadeCodigo))
+        {
+            var codigo = string.IsNullOrWhiteSpace(p.EspecialidadeCodigo) ? p.Especialidade?.ToString() : p.EspecialidadeCodigo;
+            return string.Equals(t.EspecialidadeCodigo, codigo, StringComparison.OrdinalIgnoreCase) ? 1 : -1;
+        }
+        if (t.Especialidade is null) return 0;
+        return t.Especialidade == p.Especialidade ? 1 : -1;
+    }
 
     /// <summary>
     /// Casal de infertilidade: a titular paga metade do próprio preço com o centavo ímpar,
@@ -208,7 +239,11 @@ public static class ValorizacaoDaSessao
                 break;
             case ModalidadeAtendimento.BsvComAcupuntura:
                 if (regra.BsvComAcupuntura != ComposicaoBsvComAcupuntura.SoAcupuntura) Bsv();
-                if (regra.BsvComAcupuntura != ComposicaoBsvComAcupuntura.SoBsv) Acup();
+                if (regra.BsvComAcupuntura != ComposicaoBsvComAcupuntura.SoBsv)
+                {
+                    if (!regra.AcupunturaDoBsvDependeDeAplicativo || p.PossuiApp == true) Acup();
+                    else if (p.PossuiApp is null) lista.Add(Pend("Acupuntura", PendenciaAplicativo));
+                }
                 break;
             case ModalidadeAtendimento.BsvApenas: Bsv(); break;
         }
