@@ -61,3 +61,7 @@
 }
 /* Quem pede menos movimento não vê transição (especificacao-layout.md §6). */
 @media (prefers-reduced-motion:reduce){.cc,.cc *{transition:none!important;animation:none!important}}
+
+/* Alvos de 48 px também na barra do centro (especificacao-layout.md): só dentro de .cc, o componente comum não muda. */
+.cc .botao{min-height:48px}
+.cc .botao.icone{min-width:48px}
