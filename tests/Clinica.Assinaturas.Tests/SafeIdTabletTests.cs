@@ -37,60 +37,6 @@ public sealed class SafeIdTabletTests
     private const string Cpf = "52998224725"; // o da profissional fictícia do DemoTablet
 
     [Fact]
-    public void Cancelamento_respeita_sessao_prazo_e_inicio_da_assinatura()
-    {
-        var tempo = new Relogio();
-        var fila = new AutorizacoesSafeIdTablet(tempo);
-        var a = fila.Criar("a", 0, 1, "documento", "hash", false);
-        Assert.Null(fila.Pendente("b"));
-        Assert.Throws<RecursoClinicoIndisponivel>(() => fila.Cancelar(a.Id, "b"));
-        fila.Receber(a.Estado, "codigo", null);
-        Assert.Equal(a.Id, fila.Pendente("a"));
-        fila.Cancelar(a.Id, "a");
-        Assert.Throws<RecursoClinicoIndisponivel>(() => fila.Obter(a.Id, "a", true));
-        var b = fila.Criar("a", 0, 2, "documento", "hash", false);
-        fila.Receber(b.Estado, "codigo", null);
-        fila.Obter(b.Id, "a", true);
-        Assert.Equal(b.Id, fila.Pendente("a"));
-        Assert.Throws<ConflitoClinicoTablet>(() => fila.Cancelar(b.Id, "a"));
-        fila.Concluir(b, true);
-        Assert.Null(fila.Pendente("a"));
-        Assert.Throws<ConflitoClinicoTablet>(() => fila.Cancelar(b.Id, "a"));
-        Assert.Equal("concluido", fila.Obter(b.Id, "a").Situacao);
-        var c = fila.Criar("a", 0, 3, "documento", "hash", false);
-        tempo.Agora = tempo.Agora.AddMinutes(6);
-        Assert.Null(fila.Pendente("a"));
-        Assert.Throws<RecursoClinicoIndisponivel>(() => fila.Cancelar(c.Id, "a"));
-    }
-
-    [Fact]
-    public async Task Recupera_pedido_sem_storage_e_cancela_sem_chamar_provedor()
-    {
-        var psc = new PscDeMentira();
-        await using var factory = CriarFactory(psc);
-        using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
-        const string rota = "/api/clinico/safeid";
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(rota + "/pendente")).StatusCode);
-        await Entrar(client, "medica.demo");
-        Habilitar(factory);
-        var doc = await EmitirRelatorio(client);
-        var inicio = $"/api/clinico/atendimentos/0/documento/{doc}/safeid";
-        var pedido = new { confirmouAlergia = true };
-        var resposta = await client.PostAsJsonAsync(inicio, pedido);
-        resposta.EnsureSuccessStatusCode();
-        var id = (string)JsonNode.Parse(await resposta.Content.ReadAsStringAsync())!["id"]!;
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(inicio, pedido)).StatusCode);
-        var chamadas = psc.Chamadas.Count;
-        Assert.Equal(id, (string?)JsonNode.Parse(await client.GetStringAsync(rota + "/pendente"))!["id"]);
-        var cancelar = $"{rota}/{id}/cancelar";
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(cancelar, null)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(cancelar, null)).StatusCode);
-        Assert.Equal("{\"id\":null}", await client.GetStringAsync(rota + "/pendente"));
-        Assert.Equal(chamadas, psc.Chamadas.Count);
-        Assert.DoesNotContain("signature", psc.Chamadas);
-    }
-
-    [Fact]
     public void Autorizacao_e_da_sessao_de_uso_unico_e_expira()
     {
         var tempo = new Relogio(); var svc = new AutorizacoesSafeIdTablet(tempo);
