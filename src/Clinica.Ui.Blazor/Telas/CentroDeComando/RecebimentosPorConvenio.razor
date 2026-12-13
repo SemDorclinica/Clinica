@@ -1,0 +1,421 @@
+@*
+  RECEBIMENTOS POR CONVÊNIO (Gerente, dez/2026).
+
+  A clínica não tem faturista e ninguém dá baixa guia a guia. O gerente registra o DEPÓSITO da
+  operadora (convênio, data, competência se souber, valor, descontos e o comprovante) e a tela
+  compara Produzido x Recebido x Descontos. O que sobra é "diferença a investigar": guia não
+  enviada, glosa, atraso ou depósito de outro mês. Não é dívida, e a tela nunca diz que é.
+
+  O depósito NÃO é rateado entre atendimentos, e a conciliação guia a guia continua intacta no
+  Faturamento. Só o perfil Gerente registra; a regra (e a conferência de duplicidade, inclusive
+  contra o Financeiro, que aqui só é LIDO) mora em RecebimentoConvenioService, com teste.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.CentroDeComando
+@inherits TelaBase
+
+<div class="pagina @(Carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gerente · Convênios" Titulo="Recebimentos por convênio"
+                     Subtitulo="O que foi produzido no mês, o que a operadora depositou e o que falta explicar. Sem baixa guia a guia e sem rateio.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        <button type="button" class="botao primario" @onclick="AbrirFormulario" disabled="@(!PodeRegistrar)"
+                title="@(PodeRegistrar ? null : "Só o perfil Gerente registra recebimentos.")"><Icone Nome="mais" />Registrar recebimento</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler os recebimentos"
+                            Detalhe="@($"Os números não estão zerados: eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_painel is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var p = _painel;
+        <section class="kpis" aria-label="Resumo da competência">
+            <Kpi Rotulo="Produzido" Valor="@Formato.Dinheiro(p.Produzido)" Icone="grafico" Tom="neutro"
+                 Nota="@Quantas(p.Linhas.Sum(l => l.Guias), "guia realizada", "guias realizadas")" />
+            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(p.Recebido)" Icone="entrada" Tom="sucesso"
+                 Nota="@Quantas(p.DaCompetencia.Count, "depósito da competência", "depósitos da competência")" />
+            <Kpi Rotulo="Descontos e retenções" Valor="@Formato.Dinheiro(p.Descontos)" Icone="recibo" Tom="neutro"
+                 Nota="Informados no depósito" />
+            <Kpi Rotulo="Diferença a investigar" Valor="@Formato.Dinheiro(p.DiferencaAInvestigar)" Icone="busca"
+                 Tom="@(p.DiferencaAInvestigar != 0 ? "aviso" : "neutro")"
+                 Nota="Produzido − recebido − descontos. Pode ser guia não enviada, glosa ou atraso" />
+        </section>
+
+        @if (p.SemIdentificacao.Count > 0)
+        {
+            <Aviso Tom="atencao" Texto="@($"{Quantas(p.SemIdentificacao.Count, "depósito recebido", "depósitos recebidos")} neste mês sem competência ({Formato.Dinheiro(p.RecebidoSemIdentificacao)}). Eles ficam fora da conta acima até alguém saber de que mês são.")" />
+        }
+
+        <section class="cartao cartao-corpo" aria-label="Por convênio">
+            <div class="cartao-titulo"><div><h2>Por convênio</h2><p>Base das guias das sessões realizadas no mês contra os depósitos marcados com esta competência.</p></div></div>
+            @if (p.Linhas.Count == 0)
+            {
+                <EstadoVazio Icone="lista" Titulo="Nada produzido nem recebido nesta competência" Descricao="Escolha outro mês ou registre um recebimento." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Convênio</th><th class="direita">Guias</th><th class="direita">Produzido</th><th class="direita">Recebido</th><th class="direita">Descontos</th><th class="direita">Diferença a investigar</th></tr></thead>
+                        <tbody>
+                            @foreach (var l in p.Linhas)
+                            {
+                                <tr @key="l.ConvenioCodigo">
+                                    <td>
+                                        <span class="principal">@l.ConvenioNome</span>
+                                        <span class="secundario">@Quantas(l.Depositos, "depósito", "depósitos")</span>
+                                    </td>
+                                    <td class="direita numero">
+                                        @l.Guias
+                                        @if (l.GuiasSemValor > 0) { <Selo Tom="aviso" Dica="Guias sem valor conferido nem preço na tabela: ficam fora do produzido.">@l.GuiasSemValor sem valor</Selo> }
+                                    </td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Produzido)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Descontos)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.DiferencaAInvestigar)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="cartao cartao-corpo" aria-label="Depósitos da competência">
+            <div class="cartao-titulo"><div><h2>Depósitos de @Formato.Mes(p.Competencia)</h2><p>Os registrados com esta competência, recebidos em qualquer data.</p></div></div>
+            @ListaDeDepositos(p.DaCompetencia, "Nenhum depósito registrado para esta competência.")
+        </section>
+
+        <section class="cartao cartao-corpo" aria-label="Recebidos sem identificação">
+            <div class="cartao-titulo"><div><h2>Recebidos sem identificação</h2><p>Depositados neste mês sem competência. Não entram em nenhum mês por palpite.</p></div></div>
+            @ListaDeDepositos(p.SemIdentificacao, "Nenhum depósito sem competência neste mês.")
+        </section>
+
+        <div class="rodape-lista">O depósito não é dividido entre atendimentos e não dá baixa em guia. Cancelar um registro pede motivo, e a linha fica guardada.</div>
+    }
+</div>
+
+@if (_formulario)
+{
+    <Modal Titulo="Registrar recebimento" Subtitulo="O depósito da operadora como veio no extrato. Sem competência, ele fica como recebido sem identificação." AoFechar="FecharFormulario">
+        <ChildContent>
+            <div class="campos">
+                <Campo Rotulo="Convênio" Obrigatorio="true" Classe="largo">
+                    <select class="campo" @bind="_convenio">
+                        <option value="">Escolha o convênio</option>
+                        @foreach (var c in _convenios)
+                        {
+                            <option value="@c.Codigo">@c.Nome</option>
+                        }
+                    </select>
+                </Campo>
+                <Campo Rotulo="Data do depósito" Obrigatorio="true">
+                    <input class="campo" type="date" value="@_data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="TrocarData" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                </Campo>
+                <Campo Rotulo="Competência" Dica="Mês das sessões que o depósito paga. Deixe vazio se não souber.">
+                    <input class="campo" type="month" value="@_competencia" @onchange="e => _competencia = e.Value?.ToString()" aria-label="Competência" />
+                </Campo>
+                <Campo Rotulo="Valor depositado" Obrigatorio="true" Dica="Ex.: 1.250,00">
+                    <input class="campo" inputmode="decimal" @bind="_valor" />
+                </Campo>
+                <Campo Rotulo="Descontos e retenções" Dica="Impostos e taxas descontados. Zero se não houve.">
+                    <input class="campo" inputmode="decimal" @bind="_descontos" />
+                </Campo>
+                <Campo Rotulo="Referência do comprovante" Dica="Ex.: número do demonstrativo ou do extrato">
+                    <input class="campo" @bind="_referencia" maxlength="120" />
+                </Campo>
+                <Campo Rotulo="Comprovante" Dica="PDF ou imagem, até 5 MB. Opcional.">
+                    <div>
+                        <button type="button" class="botao" @onclick="EscolherComprovanteAsync"><Icone Nome="clipe" />@(_arquivoNome ?? "Anexar arquivo")</button>
+                        @if (_arquivoNome is not null)
+                        {
+                            <button type="button" class="botao" @onclick="TirarComprovante" title="Tirar o anexo"><Icone Nome="x" />Tirar</button>
+                        }
+                    </div>
+                </Campo>
+                <Campo Rotulo="Observação" Classe="largo">
+                    <input class="campo" @bind="_observacao" maxlength="500" />
+                </Campo>
+            </div>
+
+            @if (_candidatos.Count > 0)
+            {
+                <Aviso Tom="atencao" Texto="Este depósito parece já estar registrado. Confira abaixo; se for mesmo outro depósito, escreva por quê." />
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Onde</th><th>Data</th><th class="direita">Valor</th><th>Descrição</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in _candidatos)
+                            {
+                                <tr>
+                                    <td>@OndeFoiVisto(c.Origem)</td>
+                                    <td class="numero">@Formato.Data(c.Data)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(c.Valor)</td>
+                                    <td><span class="secundario">@c.Descricao</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="campos">
+                    <Campo Rotulo="Por que não é o mesmo depósito?" Obrigatorio="true" Classe="largo">
+                        <input class="campo" @bind="_justificativa" maxlength="500" />
+                    </Campo>
+                </div>
+            }
+            <Aviso Tom="erro" Texto="@_mensagem" />
+        </ChildContent>
+        <Rodape>
+            <button type="button" class="botao" @onclick="FecharFormulario">Cancelar</button>
+            <button type="button" class="botao primario" disabled="@(_ocupado || !PodeRegistrar)" @onclick="RegistrarAsync">
+                <Icone Nome="check" />@(_ocupado ? "Gravando…" : _candidatos.Count > 0 ? "Registrar mesmo assim" : "Registrar")
+            </button>
+        </Rodape>
+    </Modal>
+}
+
+@code {
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private PainelRecebimentosConvenio? _painel;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    // Formulário
+    private bool _formulario, _ocupado;
+    private IReadOnlyList<(string Codigo, string Nome)> _convenios = [];
+    private string _convenio = "";
+    private DateTime _data = DateTime.Today;
+    private string? _competencia, _valor, _descontos, _referencia, _observacao, _justificativa, _mensagem, _arquivoNome;
+    private byte[]? _arquivo;
+    private IReadOnlyList<PossivelDuplicidade> _candidatos = [];
+
+    /// <summary>Metade VISÍVEL da barreira; quem impede é o Exigir do clique e o serviço (ExigirGerente).</summary>
+    private static bool PodeRegistrar => Pode(Permissao.EditarFinanceiro)
+        && (!SessaoUsuario.Atual.Autenticado || SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => Carregando || _formulario ? Task.CompletedTask : CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes) { _mes = mes; return CarregarAsync(); }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var painel = await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().PainelAsync(_mes);
+            if (geracao != _geracao || Descartada) return;
+
+            _painel = painel;
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — recebimentos por convênio não puderam ser lidos", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private RenderFragment ListaDeDepositos(IReadOnlyList<RecebimentoRegistrado> lista, string vazio) => __builder =>
+    {
+        if (lista.Count == 0)
+        {
+            <p class="secundario">@vazio</p>
+            return;
+        }
+        <div class="tabela-rolagem">
+            <table class="lista">
+                <thead><tr><th>Depositado em</th><th>Convênio</th><th>Competência</th><th class="direita">Valor</th><th class="direita">Descontos</th><th>Comprovante</th><th>Registrado por</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var r in lista)
+                    {
+                        var id = r.Id;
+                        <tr @key="r.Id">
+                            <td class="numero">@Formato.Data(r.DataRecebimento)</td>
+                            <td>
+                                <span class="principal">@r.ConvenioNome</span>
+                                @if (!string.IsNullOrWhiteSpace(r.Observacao)) { <span class="secundario">@r.Observacao</span> }
+                                @if (!string.IsNullOrWhiteSpace(r.JustificativaDuplicidade)) { <Selo Tom="aviso" Dica="@r.JustificativaDuplicidade">registrado apesar de parecido</Selo> }
+                            </td>
+                            <td>@(r.Competencia is { } c ? Formato.Mes(c) : "sem identificação")</td>
+                            <td class="direita numero">@Formato.Dinheiro(r.Valor)</td>
+                            <td class="direita numero">@Formato.Dinheiro(r.Descontos)</td>
+                            <td>
+                                @if (r.ComprovanteArquivoNome is not null)
+                                {
+                                    <button type="button" class="botao" @onclick="() => AbrirComprovanteAsync(id)" disabled="@(!Pode(Permissao.VerFinanceiro))"><Icone Nome="documento" />Abrir</button>
+                                }
+                                <span class="secundario">@r.ComprovanteReferencia</span>
+                            </td>
+                            <td><span class="secundario">@r.RegistradoPor · @Formato.DataHora(r.RegistradoEm)</span></td>
+                            <td class="direita">
+                                <button type="button" class="botao" @onclick="() => CancelarAsync(id)" disabled="@(!PodeRegistrar)"><Icone Nome="cancelar" />Cancelar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    };
+
+    private void AbrirFormulario()
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        try
+        {
+            using var escopo = Escopo();
+            _convenios = escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().Convenios();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — convênios do recebimento não puderam ser lidos", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+            return;
+        }
+        _convenio = "";
+        _data = DateTime.Today;
+        _competencia = _mes.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        _valor = _descontos = _referencia = _observacao = _justificativa = _mensagem = _arquivoNome = null;
+        _arquivo = null;
+        _candidatos = [];
+        _formulario = true;
+    }
+
+    private void FecharFormulario() { if (!_ocupado) _formulario = false; }
+
+    private async Task EscolherComprovanteAsync()
+    {
+        var arq = await Host.EscolherArquivoAsync("Comprovantes (*.pdf;*.png;*.jpg;*.jpeg)|*.pdf;*.png;*.jpg;*.jpeg", "Anexar comprovante do depósito");
+        if (arq is null) return;
+        _arquivoNome = arq.Nome;
+        _arquivo = arq.Conteudo;
+    }
+
+    private void TrocarData(ChangeEventArgs e)
+    {
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) _data = d;
+    }
+
+    private void TirarComprovante() { _arquivoNome = null; _arquivo = null; }
+
+    private async Task RegistrarAsync()
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        _mensagem = null;
+        if (string.IsNullOrEmpty(_convenio)) { _mensagem = "Escolha o convênio."; return; }
+        if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor)) { _mensagem = "Informe o valor depositado, maior que zero (ex.: 1.250,00)."; return; }
+        var descontos = 0m;
+        if (!string.IsNullOrWhiteSpace(_descontos) && !LeituraDeValores.TentarLerValorOuZero(_descontos, out descontos))
+        { _mensagem = "Descontos não reconhecidos. Use só números, como 35,90, ou deixe vazio."; return; }
+        DateOnly? competencia = null;
+        if (!string.IsNullOrWhiteSpace(_competencia))
+        {
+            if (!DateOnly.TryParseExact(_competencia + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var c))
+            { _mensagem = "Competência não reconhecida."; return; }
+            competencia = c;
+        }
+        if (_candidatos.Count > 0 && string.IsNullOrWhiteSpace(_justificativa))
+        { _mensagem = "Escreva por que este não é o mesmo depósito."; return; }
+
+        var pedido = new NovoRecebimentoConvenio(_convenio, DateOnly.FromDateTime(_data), competencia, valor, descontos,
+            _referencia, _arquivoNome, _arquivo, _observacao, _candidatos.Count > 0 ? _justificativa : null);
+
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().RegistrarAsync(pedido);
+            if (Descartada) return;
+            _formulario = false;
+            Notificacoes.Sucesso("Recebimento registrado.");
+        }
+        catch (DuplicidadeDeRecebimentoException dup)
+        {
+            _candidatos = dup.Candidatos;
+            _mensagem = null;
+            return;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            _mensagem = ex.Message;
+            return;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — recebimento de convênio não pôde ser registrado", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+            return;
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+        await CarregarAsync();
+    }
+
+    private async Task CancelarAsync(int id)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "cancelar recebimento de convênio")) return;
+        var motivo = await Dialogos.PerguntarTextoAsync("Cancelar recebimento",
+            "Por que este registro está sendo cancelado? A linha fica guardada com o motivo.", confirmar: "Cancelar registro", perigoso: true);
+        if (motivo is null) return;
+        var ok = await ExecutarAsync(async () =>
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().CancelarAsync(id, motivo);
+        }, "Blazor — recebimento de convênio não pôde ser cancelado", "Registro cancelado.");
+        if (ok) await CarregarAsync();
+    }
+
+    private async Task AbrirComprovanteAsync(int id)
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "abrir o comprovante do depósito")) return;
+        try
+        {
+            using var escopo = Escopo();
+            var arq = await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().ComprovanteAsync(id);
+            if (arq is null) { Notificacoes.Erro("O comprovante não está mais disponível."); return; }
+            var ext = Path.GetExtension(arq.Value.Nome);
+            var filtro = string.IsNullOrEmpty(ext) ? "Todos os arquivos (*.*)|*.*" : $"Arquivo {ext} (*{ext})|*{ext}";
+            var erro = await Host.SalvarEAbrirAsync(arq.Value.Conteudo, arq.Value.Nome, filtro, ext);
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — comprovante do recebimento não pôde ser aberto", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private static string OndeFoiVisto(OrigemDuplicidade o) => o switch
+    {
+        OrigemDuplicidade.RecebimentoRegistrado => "Já registrado aqui",
+        OrigemDuplicidade.LancamentoNoFinanceiro => "Lançamento no Financeiro",
+        _ => "Baixas do dia no Financeiro"
+    };
+
+    private static string Quantas(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n} {varios}";
+}
