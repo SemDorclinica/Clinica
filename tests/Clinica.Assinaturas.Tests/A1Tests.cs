@@ -201,8 +201,10 @@ public sealed class A1Tests
         Assert.True(falhas.Count == 0, "Campos que não invalidaram a conferência: " + string.Join(", ", falhas));
     }
 
-    [Fact]
-    public async Task Portal_guarda_cifrado_isola_usuarios_recusa_mudanca_e_assina_pdf_com_a1()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Portal_guarda_cifrado_isola_usuarios_recusa_mudanca_e_assina_pdf_com_a1(bool laudo)
     {
         await using var factory = CriarFactory();
         using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
@@ -239,6 +241,17 @@ public sealed class A1Tests
         var emissao = await client.PostAsJsonAsync($"/api/posto/pacientes/{paciente}/documentos", new { idempotencia = Guid.NewGuid(), tipo = "relatorio", texto = "DEMONSTRAÇÃO - SEM VALIDADE CLÍNICA.\n\nRelatório fictício para conferir a apresentação da assinatura A1 no portal. Paciente, profissional e registros usados exclusivamente em testes.\n\nO PDF foi assinado pelo sistema com certificado autoassinado fictício, sem confiança ICP-Brasil. A identidade do profissional aparece no bloco de assinatura abaixo." });
         Assert.True(emissao.IsSuccessStatusCode, await emissao.Content.ReadAsStringAsync());
         var doc = (int)JsonNode.Parse(await emissao.Content.ReadAsStringAsync())!["id"]!;
+        if (laudo)
+        {
+            // A gestão emite laudos fora da rota de emissão simplificada do tablet.
+            using var scopeLaudo = factory.Services.CreateScope();
+            var banco = scopeLaudo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            (await banco.DocumentosClinicos.FindAsync(doc))!.Tipo = TipoDocumentoClinico.LaudoMedico;
+            await banco.SaveChangesAsync();
+            var url = $"/api/clinico/atendimentos/0/documento/{doc}/assinatura/endereco";
+            Assert.False((bool)JsonNode.Parse(await client.GetStringAsync(url))!["precisaEndereco"]!);
+        }
+
         async Task<string> Preparar()
         {
             var r = await client.PostAsJsonAsync($"/api/clinico/atendimentos/0/documento/{doc}/a1", new { confirmouAlergia = true });

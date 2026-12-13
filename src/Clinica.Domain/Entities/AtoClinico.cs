@@ -257,6 +257,15 @@ public enum TipoDocumentoClinico
 /// <summary>Rótulos e natureza de cada tipo de documento, para a tela e o PDF.</summary>
 public static class TipoDocumentoInfo
 {
+    // Lista positiva para as duas consultas de autorização do portal (Contains vira SQL).
+    public static TipoDocumentoClinico[] AssinaveisPeloMedico() =>
+    [
+        TipoDocumentoClinico.Receita, TipoDocumentoClinico.ReceituarioControleEspecial,
+        TipoDocumentoClinico.Atestado, TipoDocumentoClinico.PedidoExame,
+        TipoDocumentoClinico.Comparecimento, TipoDocumentoClinico.RelatorioEvolucao,
+        TipoDocumentoClinico.Anamnese, TipoDocumentoClinico.LaudoMedico
+    ];
+
     public static string Rotular(TipoDocumentoClinico tipo) => tipo switch
     {
         TipoDocumentoClinico.Receita => "Receita",

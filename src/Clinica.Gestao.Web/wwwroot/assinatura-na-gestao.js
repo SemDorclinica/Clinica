@@ -13,6 +13,28 @@
   const SAFEWEB = ['pscsafeweb.safewebpss.com.br', 'pscsafeweb-homologacao.safewebpss.com.br'];
   // A marca de "esta autorização começou na gestão": o portal a lê para devolver a pessoa a /gestao.
   const MARCA = 'gestao-assinatura-safeid';
+  // A autorização EM ANDAMENTO (dez/2026, laudo 2026/0535): o atalho do portal na tela inicial do iPhone (e o navegador
+  // embutido de outros apps) é recarregado pelo iOS na volta do app SafeID — a aba nova perde o sessionStorage e a volta
+  // da Safeweb (?assinatura=) às vezes nem chega. A marca abaixo fica no localStorage (sobrevive ao recarregar), só com o
+  // identificador opaco, o número do documento e o endereço da Safeweb (nenhum dado de paciente), e vale 5 minutos, o
+  // mesmo prazo da autorização no servidor. Ao reabrir, a gestão retoma por ela; a assinatura continua exigindo a
+  // sessão original e a confirmação explícita "Assinar e arquivar".
+  const PENDENTE = 'safeid-pendente';
+  const PRAZO_PENDENTE = 5 * 60 * 1000;
+  const guardarPendente = p => { try { localStorage.setItem(PENDENTE, JSON.stringify(p)); } catch { /* sem armazenamento */ } };
+  const esquecerPendente = () => { try { localStorage.removeItem(PENDENTE); } catch { /* nada */ } };
+  function lerPendente() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PENDENTE) || 'null');
+      if (p && typeof p.id === 'string' && Date.now() - Number(p.em) < PRAZO_PENDENTE) return p;
+      if (p) localStorage.removeItem(PENDENTE);
+    } catch { /* nada */ }
+    return null;
+  }
+  // iPhone/iPad (o iPadOS se apresenta como Mac com toque): o PDF embutido em iframe fica em branco no atalho da tela
+  // inicial e nos navegadores embutidos.
+  const ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let retomando = false;
   let csrf = null;
 
   // O diálogo usa os tokens do design system (clinica.css) e os botões da casa (.botao, .primario).
@@ -98,11 +120,22 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
   async function mostrarPdf(documento, nome, titulo) {
     const r = await fetch(pdf(documento), { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok || (r.headers.get('Content-Type') || '').split(';')[0] !== 'application/pdf') return false;
-    const url = URL.createObjectURL(await r.blob());
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
     const arquivo = (nome || 'documento').replace(/[^\w.-]+/g, '-') + '.pdf';
-    const d = janela(titulo || 'Documento assinado', `<iframe class="ag-pdf" title="PDF do documento" src="${url}" style="width:100%;height:min(70vh,900px);border:0"></iframe>`);
+    // No iPhone o PDF embutido sai em branco: lá a janela traz Abrir, Compartilhar e Baixar, nunca uma tela vazia.
+    const d = janela(titulo || 'Documento assinado', ios
+      ? '<p>O PDF assinado está pronto. Toque em <strong>Abrir PDF</strong> para ver, ou em <strong>Compartilhar</strong> para enviar ou salvar.</p>'
+      : `<iframe class="ag-pdf" title="PDF do documento" src="${url}" style="width:100%;height:min(70vh,900px);border:0"></iframe>`);
     d.addEventListener('close', () => URL.revokeObjectURL(url));
-    botao(d, 'Baixar PDF', false, async () => {
+    let arquivoPdf = null;
+    try { arquivoPdf = new File([blob], arquivo, { type: 'application/pdf' }); } catch { /* navegador sem File */ }
+    if (arquivoPdf && navigator.canShare?.({ files: [arquivoPdf] })) botao(d, 'Compartilhar', false, async () => {
+      try { await navigator.share({ files: [arquivoPdf], title: arquivo }); }
+      catch (e) { if (e?.name !== 'AbortError') throw new Error('Não foi possível compartilhar agora. Use Abrir PDF.'); }
+    });
+    if (ios) botao(d, 'Abrir PDF', false, async () => { location.assign(pdf(documento)); });
+    else botao(d, 'Baixar PDF', false, async () => {
       const a = document.createElement('a'); a.href = url; a.download = arquivo; document.body.appendChild(a); a.click(); a.remove();
     });
     botao(d, 'Fechar', true, async () => d.close());
@@ -128,7 +161,7 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
       d.querySelectorAll('.ag-acoes button').forEach(x => x.disabled = true);
       try { await renovarAtividade(); await acao(); }
       catch (e) { erro.textContent = e.status === 401 || e.status === 403 ? await motivoDaRecusa(e) : e.message; }
-      finally { if (d.isConnected) d.querySelectorAll('.ag-acoes button').forEach(x => x.disabled = false); }
+      finally { if (d.isConnected && !d.dataset.saindo) d.querySelectorAll('.ag-acoes button').forEach(x => x.disabled = false); }
     };
     d.querySelector('.ag-acoes').append(b);
     return b;
@@ -210,11 +243,20 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
 
     if (c.comSafeId) bloqueados.push(botao(d, 'Assinar com SafeID', true, async () => {
       revisei();
-      const r = await api(`/clinico/atendimentos/0/documento/${c.documento}/safeid`, { confirmouAlergia: true });
+      let r;
+      try { r = await api(`/clinico/atendimentos/0/documento/${c.documento}/safeid`, { confirmouAlergia: true }); }
+      catch (e) {
+        // Ficou uma autorização desta sessão pendurada (o iPhone recarregou o atalho na volta do SafeID): em vez de
+        // só o erro, a gestão a retoma — quem já autorizou no celular termina a anterior.
+        if (e.status === 409 && lerPendente()) { responder({ frase: 'Há uma assinatura com SafeID em andamento: continue por ela.', erro: false }); d.close(); await retomar(); return; }
+        throw e;
+      }
       let url;
       try { url = new URL(r?.url); } catch { throw new Error('Endereço de autorização indisponível.'); }
       if (url.protocol !== 'https:' || !SAFEWEB.includes(url.hostname)) throw new Error('Endereço de autorização indisponível.');
       try { sessionStorage.setItem(MARCA, JSON.stringify({ documento: c.documento, numero: c.numero || null, em: Date.now() })); } catch { /* sem armazenamento: a volta cai no Consultório, que conclui do mesmo jeito */ }
+      if (typeof r.id === 'string') guardarPendente({ id: r.id, url: url.href, documento: c.documento, numero: c.numero || null, em: Date.now() });
+      d.dataset.saindo = '1'; // a página vai sair: os botões ficam travados (dois toques não pedem duas autorizações)
       responder({ saiu: true });
       // A resposta ao servidor sai antes de a página trocar; a mesma aba vai à Safeweb (sem pop-up).
       setTimeout(() => location.assign(url.href), 150);
@@ -253,28 +295,59 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
     d.querySelector('.ag-senha').focus();
   }
 
-  /** A volta da Safeweb: /gestao/?assinatura=<id>. Confirmação explícita e, então, concluir — como o safeid.js. */
+  /**
+   * A volta da Safeweb: /gestao/?assinatura=<id>. Confirmação explícita e, então, concluir — como o safeid.js.
+   * Sem ?assinatura, retoma pela autorização em andamento guardada nesta aplicação (o iPhone recarregou o atalho na volta
+   * do app SafeID): se a Safeweb já devolveu, pede a confirmação; se ainda não, oferece continuar na Safeweb.
+   */
   async function retomar() {
-    const u = new URL(location.href), id = u.searchParams.get('assinatura');
+    if (retomando || document.querySelector('dialog.assinatura-gestao[open]')) return;
+    const u = new URL(location.href), daUrl = u.searchParams.get('assinatura');
+    if (daUrl) {
+      u.searchParams.delete('assinatura');
+      history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash);
+    }
+    const pendente = lerPendente();
+    const id = daUrl || pendente?.id;
     if (!id) return;
-    u.searchParams.delete('assinatura');
-    history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash);
+    retomando = true;
     let marca = null;
     try { marca = JSON.parse(sessionStorage.getItem(MARCA) || 'null'); sessionStorage.removeItem(MARCA); } catch { /* nada */ }
+    if (!marca && pendente?.id === id) marca = pendente;
     const aviso = (titulo, texto, documento) => {
       const d = janela(titulo, `<p>${esc(texto)}</p>${documento ? `<p><a href="${pdf(documento)}" target="_blank" rel="noopener">Abrir o PDF do documento</a></p>` : ''}`);
       botao(d, 'Fechar', true, async () => d.close());
     };
     try {
       await renovarCsrf();
-      const a = await api('/clinico/safeid/' + encodeURIComponent(id));
+      let a;
+      try { a = await api('/clinico/safeid/' + encodeURIComponent(id)); }
+      catch (e) {
+        // Autorização vencida (5 min) ou de outra sessão: a marca guardada some; só a volta pela URL merece o aviso.
+        if (e.status === 404 && !daUrl) { esquecerPendente(); return; }
+        throw e;
+      }
       const nome = 'Documento nº ' + (marca?.documento === a.documento && marca?.numero ? marca.numero : a.documento);
-      if (a.situacao === 'concluido') { aviso('Documento assinado', `${nome}: assinado com SafeID e arquivado.`, a.documento); return; }
-      if (a.situacao !== 'autorizado') { aviso('Assinatura não concluída', 'A autorização do SafeID não foi concluída ou expirou. Confira o documento antes de assinar novamente.', a.documento); return; }
+      if (a.situacao === 'concluido') { esquecerPendente(); aviso('Documento assinado', `${nome}: assinado com SafeID e arquivado.`, a.documento); return; }
+      if (a.situacao === 'aguardando' && !daUrl && pendente?.url) {
+        const d = janela('Assinatura em andamento', `<p><strong>${esc(nome)}</strong></p><p>O SafeID ainda não devolveu a autorização para o portal. Se você já autorizou no celular e o portal voltou para o início, toque em <strong>Continuar no SafeID</strong> para terminar.</p>`);
+        botao(d, 'Continuar no SafeID', true, async () => {
+          let destino;
+          try { destino = new URL(pendente.url); } catch { throw new Error('Endereço de autorização indisponível.'); }
+          if (destino.protocol !== 'https:' || !SAFEWEB.includes(destino.hostname)) throw new Error('Endereço de autorização indisponível.');
+          try { sessionStorage.setItem(MARCA, JSON.stringify({ documento: a.documento, numero: pendente.numero || null, em: Date.now() })); } catch { /* nada */ }
+          d.dataset.saindo = '1';
+          location.assign(destino.href);
+        });
+        botao(d, 'Desistir', false, async () => { esquecerPendente(); d.close(); });
+        return;
+      }
+      if (a.situacao !== 'autorizado') { esquecerPendente(); aviso('Assinatura não concluída', 'A autorização do SafeID não foi concluída ou expirou. Confira o documento antes de assinar novamente.', a.documento); return; }
       const d = janela('Confirmar assinatura', `<p><strong>${esc(nome)}</strong></p><p>A autorização do SafeID foi recebida. Confirme para assinar e arquivar o documento.</p><p><a href="${pdf(a.documento)}" target="_blank" rel="noopener">Conferir o PDF</a></p>`);
       botao(d, 'Assinar e arquivar', true, async () => {
         await renovarAtividade();
         await api('/clinico/safeid/' + encodeURIComponent(id) + '/concluir', {});
+        esquecerPendente();
         d.close();
         let abriu = false;
         try { abriu = await mostrarPdf(a.documento, nome, `${nome}: assinado com SafeID e arquivado`); } catch { /* cai no aviso com o link */ }
@@ -283,9 +356,13 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
       botao(d, 'Cancelar', false, async () => d.close());
     } catch (e) {
       aviso('Assinatura não concluída', e.status === 401 || e.status === 403 ? await motivoDaRecusa(e) : e.message, null);
-    }
+    } finally { retomando = false; }
   }
 
   window.assinaturaNaGestao = { assinar, retomar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', retomar); else retomar();
+  // A volta do app SafeID sem recarregar a página (o iPhone só devolve a aba): confere a autorização em andamento.
+  // Voltar (seta do navegador) da Safeweb devolve a página como estava: a janela antiga sai e entra a da assinatura em andamento.
+  window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('dialog.assinatura-gestao[open]').forEach(x => x.close()); retomar(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lerPendente()) retomar(); });
 })();
