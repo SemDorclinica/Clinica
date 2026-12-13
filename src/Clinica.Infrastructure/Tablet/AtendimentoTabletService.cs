@@ -373,6 +373,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
     public async Task<(UsuarioSistema Usuario, int PacienteId)> ExigirDocumentoAsync(SessaoTablet s,
         int agendamento, string tipo, int documento, bool assinar, CancellationToken ct)
     {
+        var assinaveis = TipoDocumentoInfo.AssinaveisPeloMedico();
         if(agendamento==0)
         {
             var profissional=await AutorizarAsync(s,ct,tipo=="execucao"?Permissao.ChecarPrescricao:Permissao.VerProntuario);
@@ -383,7 +384,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                     && (!assinar || tipo!="execucao" || !p.OrigemEnfermagem || p.RegistradaPorUsuarioId==profissional.Id)
                     && (!assinar || tipo=="execucao" || p.ProfissionalId==profissional.ProfissionalId)).Select(p=>(int?)p.PacienteId).SingleOrDefaultAsync(ct)
                 : tipo=="documento" ? await db.DocumentosClinicos.Where(d=>d.Id==documento && d.CanceladoEm==null
-                    && (!assinar || d.ProfissionalId==profissional.ProfissionalId&&(d.Tipo==TipoDocumentoClinico.Receita||d.Tipo==TipoDocumentoClinico.ReceituarioControleEspecial||d.Tipo==TipoDocumentoClinico.Atestado||d.Tipo==TipoDocumentoClinico.PedidoExame||d.Tipo==TipoDocumentoClinico.Comparecimento||d.Tipo==TipoDocumentoClinico.RelatorioEvolucao||d.Tipo==TipoDocumentoClinico.Anamnese))).Select(d=>(int?)d.PacienteId).SingleOrDefaultAsync(ct) : null;
+                    && (!assinar || d.ProfissionalId==profissional.ProfissionalId&&assinaveis.Contains(d.Tipo))).Select(d=>(int?)d.PacienteId).SingleOrDefaultAsync(ct) : null;
             if(paciente is null) throw new RecursoClinicoIndisponivel();
             return(profissional,paciente.Value);
         }
@@ -394,7 +395,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 && p.CanceladaEm == null && (!assinar || (p.ProfissionalId == u.ProfissionalId && p.AgendamentoId == a.Id)), ct)
             : tipo == "documento" && await db.DocumentosClinicos.AnyAsync(d => d.Id == documento && d.PacienteId == a.PacienteId
                 && d.CanceladoEm == null && (!assinar || (d.ProfissionalId == u.ProfissionalId && d.AgendamentoId == a.Id
-                    && (d.Tipo == TipoDocumentoClinico.Receita || d.Tipo == TipoDocumentoClinico.ReceituarioControleEspecial || d.Tipo == TipoDocumentoClinico.Atestado || d.Tipo == TipoDocumentoClinico.PedidoExame || d.Tipo == TipoDocumentoClinico.Comparecimento || d.Tipo == TipoDocumentoClinico.RelatorioEvolucao || d.Tipo == TipoDocumentoClinico.Anamnese))), ct);
+                    && assinaveis.Contains(d.Tipo))), ct);
         if (!existe) throw new RecursoClinicoIndisponivel();
         return (u, a.PacienteId);
     }

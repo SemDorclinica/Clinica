@@ -116,8 +116,10 @@ public sealed class SafeIdTabletTests
         Assert.Empty(psc.Chamadas);
     }
 
-    [Fact]
-    public async Task Documento_vai_do_retorno_ao_pdf_assinado_e_recusa_mudanca_sem_gastar_assinatura()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Documento_vai_do_retorno_ao_pdf_assinado_e_recusa_mudanca_sem_gastar_assinatura(bool laudo)
     {
         var psc = new PscDeMentira();
         await using var factory = CriarFactory(psc);
@@ -126,6 +128,17 @@ public sealed class SafeIdTabletTests
         Habilitar(factory);
         Assert.True((bool)JsonNode.Parse(await client.GetStringAsync("/api/clinico/safeid"))!["habilitado"]!);
         var doc = await EmitirRelatorio(client);
+        if (laudo)
+        {
+            // A gestão emite laudos fora da rota de emissão simplificada do tablet.
+            using var scopeLaudo = factory.Services.CreateScope();
+            var banco = scopeLaudo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            (await banco.DocumentosClinicos.FindAsync(doc))!.Tipo = TipoDocumentoClinico.LaudoMedico;
+            await banco.SaveChangesAsync();
+            var url = $"/api/clinico/atendimentos/0/documento/{doc}/assinatura/endereco";
+            Assert.False((bool)JsonNode.Parse(await client.GetStringAsync(url))!["precisaEndereco"]!);
+        }
+
 
         async Task<string> Autorizar()
         {
