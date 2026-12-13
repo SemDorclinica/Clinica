@@ -19,6 +19,8 @@ public static class RegistroDoCentroDeComando
         services.AddSingleton<IndicadorDePerdasService>();
         // Sub-branch repasse-recebimento (Guia TISS): prévia pelo produzido e recebimento por convênio.
         services.AddRepasseRecebimento();
+        // Sub-branch recuperacao-competencia (Radar): só leitura; depende do repositório e do PrecoConvenioService.
+        services.AddScoped<RecuperacaoCompetenciaService>();
         return services;
     }
 }

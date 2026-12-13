@@ -31,9 +31,10 @@ public static class CatalogoDeRecursosDoGerente
     public static IReadOnlyList<RecursoDoGerente> Todos { get; } =
     [
         new("painel-direcao", "Mesa da direção", "Gestão", null, "VerIndicadores", PeloPaciente: false, Agrupa: false),
-        // Novas neste PR (Guia TISS), abertas de dentro do centro: não estavam no inventário de hoje.
+        // Novas neste PR (Guia TISS e Radar), abertas de dentro do centro: não estavam no inventário de hoje.
         new("repasse-pelo-produzido", "Repasse pelo produzido", "Centro de comando", null, "VerFinanceiro", PeloPaciente: false, Agrupa: false),
         new("recebimentos-convenio", "Recebimentos por convênio", "Centro de comando", null, "VerFinanceiro", PeloPaciente: false, Agrupa: false),
+        new("recuperacao-competencia", "Recuperação por competência", "Centro de comando", null, "VerFinanceiro", PeloPaciente: false, Agrupa: false),
         new("direcao-dinheiro", "Dinheiro", "Gestão", null, null, PeloPaciente: false, Agrupa: true),
         new("resultado", "Resultado do mês", "Gestão", "Dinheiro", "VerFinanceiro", PeloPaciente: false, Agrupa: false),
         new("projecao-caixa", "Caixa dos próximos 90 dias", "Gestão", "Dinheiro", "VerFinanceiro", PeloPaciente: false, Agrupa: false),
@@ -148,7 +149,7 @@ public static class CatalogoDeRecursosDoGerente
         new("producao", "Produção", "Quanto foi feito e quanto está marcado?",
             ["producao", "tendencias", "auditoria-atendimento", "ocupacao-agenda", "ocupacao-especialidade"]),
         new("convenios", "Convênios", "Quanto cada pagador produziu e o que falta faturar?",
-            ["recebimentos-convenio", "faturamento-resumo", "faturamento-faturados", "faturamento-tiss", "faturamento-guias", "rentabilidade-convenio",
+            ["recebimentos-convenio", "recuperacao-competencia", "faturamento-resumo", "faturamento-faturados", "faturamento-tiss", "faturamento-guias", "rentabilidade-convenio",
              "precos-convenio", "faturamento-relatorios"]),
         new("financeiro", "Financeiro", "Quanto entrou e quanto falta entrar?",
             ["recebimentos-convenio", "caixa", "fechamento-caixa", "fluxo-caixa", "contas", "inadimplencia", "extrato-banco", "recebiveis", "taxas",

@@ -73,6 +73,7 @@ seja ampliada em relação à mesma base.
 |---|---|---|
 | `--previsao-agenda` (Raio-X, `8048a6fc`) | `PrevisaoPelaAgendaService` (projetado/produzido por convênio, profissional e procedimento, com rotação Petrobras e plano personalizado), `IndicadorDePerdasService` (cancelados, faltas, encaixes, oportunidade não recuperada) e `PreservacaoDoGerenteTests` | merge sem conflito; registrados em `RegistroDoCentroDeComando` (puros, singleton). Os seis números da tela continuam saindo de `VisaoExecutivaCalculo` — uma fonte por número |
 | `--repasse-recebimento` (Guia TISS, `998cbd6e`) | `PreviaRepasseProducaoService` (prévia do repasse pelo produzido, antes da baixa da guia), `RecebimentoConvenioService` (registrar, desfazer e conferir o que cada convênio depositou) e as telas `RepassePeloProduzido` e `RecebimentosPorConvenio` | merge sem conflito; `AddRepasseRecebimento()` no registro do centro; UMA linha no `ClinicaDbContext` (`ConfiguracaoRecebimentoConvenio.Aplicar`); migration aditiva `20261213021129_RecebimentosConvenioDoCentroDeComando` (tabela nova `RecebimentosConvenio`, sem FK); as duas telas entram como itens OCULTOS do Gerente (`repasse-pelo-produzido`, `recebimentos-convenio`, Ver financeiro), abertas de dentro do centro e listadas em "Todos os recursos" |
+| `--recuperacao-competencia` (Radar, `53c1183c`) | `RecuperacaoCompetenciaService` e a tela `RecuperacaoPorCompetencia` (operadora + mês: fechamento por guia com "o que fazer", previsão em 7/15/30/60 dias, relatório copiável e CSV) e a conferência OPCIONAL de demonstrativo | merge sem conflito; `AddScoped<RecuperacaoCompetenciaService>()` no registro do centro; item OCULTO `recuperacao-competencia` (Ver financeiro), na área Convênios. Só leitura (teste prova que nada é gravado), sem migration; vínculos aceitos do demonstrativo ficam na sessão. ⚠️ Leiautes NÃO confirmados com arquivo real: Amil e SulAmérica pelo XML TISS 4.01 (XSD embutido, DTD recusado), Saúde Petrobras pela planilha CSV, Unimed só digitação; as fixtures são fictícias |
 
 ### Especificação do Design SemDor (`especificacao-layout.md`)
 
@@ -108,4 +109,4 @@ seja ampliada em relação à mesma base.
   encostou no compartilhado ou tirou função do Gerente.
 - 🤝 **CX** — Recepção, Consultório, Financeiro e Faturamento não mudam (a guarda prova pelo
   conteúdo dos arquivos). UMA migration aditiva (tabela nova `RecebimentosConvenio`, sem FK, `Down` só a remove), ensaiada na homologação antes de qualquer release; nenhuma tabela existente muda. Só o
-  Gerente Geral ganha o item novo (e dois ocultos); o release continua sendo decisão do dono.
+  Gerente Geral ganha o item novo (e três ocultos, abertos de dentro do centro); o release continua sendo decisão do dono.

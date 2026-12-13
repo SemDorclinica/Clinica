@@ -1579,6 +1579,19 @@
     "componente": null
    },
    {
+    "chave": "recuperacao-competencia",
+    "rotulo": "Recuperação por competência",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RecuperacaoPorCompetencia"
+   },
+   {
     "chave": "relacionamento",
     "rotulo": "Relacionamento",
     "descricao": null,
