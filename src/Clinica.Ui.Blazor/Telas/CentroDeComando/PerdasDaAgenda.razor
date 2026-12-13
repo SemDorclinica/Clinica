@@ -1,0 +1,49 @@
+@*
+  PERDAS DA AGENDA (área Pendências): cancelados, faltas, vagas recuperadas com encaixe e a
+  oportunidade não recuperada, vindos de IndicadorDePerdasService. Cada número é um botão que abre
+  a origem (as linhas da agenda), como os seis números. A origem é desenhada pela tela (uma por vez).
+*@
+@using Clinica.Application.CentroDeComando
+<section class="cc-perdas" aria-label="Perdas da agenda">
+    <h2 class="cc-perdas-titulo">Perdas da agenda</h2>
+    @if (Falha is not null)
+    {
+        <div class="cartao"><FalhaDeLeitura Titulo="Não foi possível ler as perdas da agenda" Detalhe="@Falha" AoTentarDeNovo="AoTentarDeNovo" /></div>
+    }
+    else if (Agenda is null)
+    {
+        <div class="cc-perdas-grade">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="50%" /><Esqueleto Altura="30" Largura="60%" /></div> }
+        </div>
+    }
+    else
+    {
+        <div class="cc-perdas-grade">
+            @foreach (var p in Enum.GetValues<PerdaDoMes>())
+            {
+                var tipo = p;
+                var n = Agenda[tipo];
+                <button type="button" class="cartao cc-perda @(tipo == Aberta ? "ativo" : null) @(n.SemValorCompleto > 0 ? "incompleto" : null)"
+                        aria-expanded="@(tipo == Aberta ? "true" : "false")" @onclick="() => AoAbrir.InvokeAsync(tipo)"
+                        title="@CentroDeComandoNaTela.Explicacao(tipo)">
+                    <span class="cc-indicador-rotulo"><Icone Nome="@CentroDeComandoNaTela.Icone(tipo)" />@CentroDeComandoNaTela.Titulo(tipo)</span>
+                    <span class="cc-perda-valor numero">@CentroDeComandoNaTela.Valor(n)</span>
+                    <span class="cc-indicador-nota">@CentroDeComandoNaTela.Nota(n)</span>
+                    <span class="cc-indicador-acao">@(tipo == Aberta ? "Fechar origem" : "Ver origem")</span>
+                </button>
+            }
+        </div>
+        @if (Agenda.Remarcacoes > 0)
+        {
+            <p class="cc-rodape">@CentroDeComandoNaTela.Plural(Agenda.Remarcacoes, "cancelamento virou remarcação e não conta como perda", "cancelamentos viraram remarcação e não contam como perda").</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public AgendaDoCentro? Agenda { get; set; }
+    [Parameter] public string? Falha { get; set; }
+    [Parameter] public PerdaDoMes? Aberta { get; set; }
+    [Parameter] public EventCallback<PerdaDoMes> AoAbrir { get; set; }
+    [Parameter] public EventCallback AoTentarDeNovo { get; set; }
+}

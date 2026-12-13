@@ -1,0 +1,73 @@
+@*
+  A ORIGEM de um número do centro: os grupos (com o botão que abre a tela dona) e as linhas. Uma
+  peça só para os seis números e para os números da agenda (perdas), para "clicar e ver de onde
+  vem" ser igual nos dois. Nenhum nome de paciente: as linhas trazem o nº do horário ou da sessão.
+*@
+@using Clinica.Application.CentroDeComando
+<section class="cartao cc-origem" aria-label="@($"Origem de {Titulo}")">
+    <div class="cartao-titulo">
+        <div>
+            <h2>@Titulo: de onde vem</h2>
+            <p>@Explicacao</p>
+        </div>
+        <button type="button" class="botao fantasma" @onclick="AoFechar">Fechar</button>
+    </div>
+    @if (Linhas.Count == 0)
+    {
+        <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@Vazio" Icone="ok" />
+    }
+    else
+    {
+        <ul class="cc-grupos">
+            @foreach (var g in CentroDeComandoNaTela.Grupos(Linhas))
+            {
+                var grupo = g;
+                <li>
+                    <span class="cc-grupo-origem">@grupo.Origem</span>
+                    <span class="cc-grupo-qtd">@grupo.Quantidade</span>
+                    <span class="cc-grupo-valor numero">@Formato.Dinheiro(grupo.Conhecido)@(grupo.SemPreco > 0 ? $" + {grupo.SemPreco} sem preço" : "")</span>
+                    @if (Host.TemTela(grupo.Destino))
+                    {
+                        <button type="button" class="botao compacto" @onclick="() => AoAbrir.InvokeAsync(grupo.Destino)">Abrir @CentroDeComandoNaTela.RotuloDoDestino(grupo.Destino)<Icone Nome="direita" /></button>
+                    }
+                </li>
+            }
+        </ul>
+        <div class="tabela-rolagem">
+            <table class="tabela cc-linhas">
+                <thead><tr><th>Data</th><th>Origem</th><th>Detalhe</th><th>Pagador</th><th class="numero">Valor</th><th>Observação</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Linhas.Take(_mostrar))
+                    {
+                        <tr>
+                            <td>@Formato.Data(l.Data)</td>
+                            <td>@l.Origem</td>
+                            <td>@l.Detalhe</td>
+                            <td>@l.Pagador</td>
+                            <td class="numero @(l.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(l)</td>
+                            <td>@l.Nota</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Linhas.Count > _mostrar)
+        {
+            <button type="button" class="botao fantasma cc-mais" @onclick="() => _mostrar += CentroDeComandoNaTela.LinhasPorVez">
+                Mostrar mais (@(Linhas.Count - _mostrar) restantes)</button>
+        }
+    }
+</section>
+
+@code {
+    [Inject] private IHostDaTela Host { get; set; } = default!;
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string? Explicacao { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<LinhaDaOrigem> Linhas { get; set; } = [];
+    [Parameter] public string Vazio { get; set; } = "Nenhum item compõe este número no mês escolhido.";
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public EventCallback<string> AoAbrir { get; set; }
+
+    // Cada número aberto começa nas primeiras linhas: a tela usa @key por número, e a peça nasce de novo.
+    private int _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+}

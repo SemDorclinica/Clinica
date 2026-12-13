@@ -84,7 +84,8 @@ public sealed class PrevisaoPelaAgendaService
             var horarios = HorariosDaSessao(s.Id, leitura);
             var profissional = s.ProfissionalId ?? horarios.Select(h => h.ProfissionalId).FirstOrDefault(p => p is not null);
             var pedido = new ValorizacaoDaSessao.Pedido(s.Data, s.Modalidade, s.Pagador, s.Especialidade, s.ColetaPreventivo,
-                profissional, s.PossuiApp, s.CasalTitular, !string.IsNullOrWhiteSpace(s.CasalId));
+                profissional, s.PossuiApp, s.CasalTitular, !string.IsNullOrWhiteSpace(s.CasalId),
+                s.ModalidadeCodigo, s.EspecialidadeCodigo);
             var valor = ValorizacaoDaSessao.Valorizar(pedido, leitura);
             var grupo = ValorizacaoDaSessao.GrupoDoPagador(s.Pagador);
             var proc = ValorizacaoDaSessao.Procedimento(s.Modalidade, s.Especialidade);
@@ -129,7 +130,8 @@ public sealed class PrevisaoPelaAgendaService
     internal static ValorDaSessao ValorDoHorario(HorarioDaAgenda h, LeituraDaAgenda leitura) =>
         ValorizacaoDaSessao.Valorizar(new ValorizacaoDaSessao.Pedido(
             DateOnly.FromDateTime(h.DataHora), h.Modalidade, h.Pagador, h.Especialidade, h.ColetaPreventivo,
-            h.ProfissionalId, h.PossuiApp, h.CasalTitular, !string.IsNullOrWhiteSpace(h.CasalId)), leitura);
+            h.ProfissionalId, h.PossuiApp, h.CasalTitular, !string.IsNullOrWhiteSpace(h.CasalId),
+            h.ModalidadeCodigo, h.EspecialidadeCodigo), leitura);
 
     private static IReadOnlyList<HorarioDaAgenda> HorariosDaSessao(int sessaoId, LeituraDaAgenda leitura) =>
         leitura.Horarios.Where(h => h.AtendimentoId == sessaoId).Concat(leitura.Horarios.Where(h => h.AtendimentoSubstitutoId == sessaoId))

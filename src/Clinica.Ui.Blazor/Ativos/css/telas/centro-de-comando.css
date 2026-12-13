@@ -53,11 +53,34 @@
 .cc-recurso-pai,.cc-recurso-nota{font-size:var(--text-small-size);color:var(--texto-secundario)}
 .cc-todos-area{margin:var(--space-4) var(--space-4) var(--space-2);font-size:var(--text-table-size);color:var(--texto-secundario);text-transform:uppercase;letter-spacing:.04em}
 
+/* ---------- Perdas e produção pela agenda (dez/2026) — só tokens, nem px nem hex ---------- */
+.cc-perdas{display:flex;flex-direction:column;gap:var(--space-3)}
+.cc-perdas-titulo{margin:0;font-size:var(--text-h3-size);font-weight:var(--text-h3-weight)}
+.cc-perdas-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--space-16) * 3),1fr));gap:var(--space-3)}
+.cc-perda{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:inherit;cursor:pointer;padding:var(--space-4);min-width:0;min-height:var(--space-12)}
+.cc-perda:hover{border-color:var(--acento)}
+.cc-perda:focus-visible{outline:var(--space-1) solid var(--foco);outline-offset:var(--space-1)}
+.cc-perda.ativo{border-color:var(--acento);background:var(--acento-suave)}
+.cc-perda.incompleto .cc-indicador-nota{color:var(--aviso-texto)}
+.cc-perda-valor{font-size:var(--text-kpi-size);font-weight:var(--text-kpi-weight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cc-producao .cartao-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
+.cc-recortes button{min-height:var(--space-12)}
+.cc-recorte caption{caption-side:top;text-align:left;padding:0 var(--space-4) var(--space-2);color:var(--texto-secundario);font-size:var(--text-small-size)}
+.cc-recorte tbody th,.cc-recorte tfoot th{text-align:left;font-weight:600}
+.cc-recorte tfoot th,.cc-recorte tfoot td{font-weight:700;border-top:var(--space-1) solid var(--borda)}
+.cc-conciliacao{padding:0 var(--space-4) var(--space-3)}
+.cc-rodape{margin:0;padding:0 var(--space-4) var(--space-4);font-size:var(--text-small-size);color:var(--texto-secundario)}
+.cc-perdas .cc-rodape{padding:0}
+
 @media (max-width:720px){
   .cc-indicadores{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
   .cc-indicador-valor{font-size:20px}
   .cc-grupos li{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
   .cc-grupos li .botao{grid-column:1 / -1;justify-self:start}
+  .cc-perdas-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cc-perda-valor{font-size:var(--text-h2-size)}
+  .cc-recortes{width:100%}
+  .cc-recortes button{flex:1 1 0}
 }
 /* Quem pede menos movimento não vê transição (especificacao-layout.md §6). */
 @media (prefers-reduced-motion:reduce){.cc,.cc *{transition:none!important;animation:none!important}}

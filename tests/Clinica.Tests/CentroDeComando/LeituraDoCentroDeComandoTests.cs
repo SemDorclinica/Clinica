@@ -130,6 +130,49 @@ public sealed class LeituraDoCentroDeComandoTests : IDisposable
         sql.Should().Contain(s => s.Contains("RepassesFechamentos") && s.Contains("CanceladoEm"));
     }
 
+    [Fact]
+    public async Task As_tabelas_da_agenda_leem_precos_ativos_pacotes_do_mes_e_o_nome_curto()
+    {
+        var paciente = new Paciente { Nome = "Paciente fictício", Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoParticular };
+        var fora = new Paciente { Nome = "Outro fictício", Convenio = Convenio.UnimedPadrao };
+        _db.Pacientes.AddRange(paciente, fora);
+        _db.Profissionais.AddRange(new Profissional { Nome = "Profissional Exemplo Completo", NomeCurto = "Dra. Exemplo" },
+            new Profissional { Nome = "Sem Nome Curto" });
+        _db.PrecosParticular.AddRange(new PrecoParticular { ModalidadeCodigo = "AcupunturaSimples", Valor = 180m, Ativo = true },
+            new PrecoParticular { ModalidadeCodigo = "AcupunturaSimples", Valor = 90m, Ativo = false });
+        await _db.SaveChangesAsync();
+        _db.PacotesPaciente.AddRange(
+            new PacotePaciente { PacienteId = paciente.Id, Nome = "Pacote fictício", SessoesContratadas = 10, Valor = 1000m, DataCompra = new(2026, 12, 1) },
+            new PacotePaciente { PacienteId = fora.Id, Nome = "Pacote de fora", SessoesContratadas = 5, Valor = 500m, DataCompra = new(2026, 12, 1) });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var t = await new LeituraDasTabelasDoCentro(_db).LerAsync([paciente.Id]);
+
+        t.PrecosParticular.Should().ContainSingle().Which.Valor.Should().Be(180m, "só preço ativo entra");
+        t.Pacotes.Should().ContainSingle().Which.PacienteId.Should().Be(paciente.Id, "só os pacotes dos pacientes do mês");
+        t.Profissionais.Values.Should().BeEquivalentTo(["Dra. Exemplo", "Sem Nome Curto"]);
+        _db.ChangeTracker.Entries().Should().BeEmpty("só consulta, sem rastrear");
+
+        (await new LeituraDasTabelasDoCentro(_db).LerAsync([])).Pacotes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task As_tabelas_da_agenda_traduzem_para_o_postgres()
+    {
+        var sql = new List<string>();
+        await using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>()
+            .UseNpgsql("Host=nao-conecta;Database=x;Username=u;Password=p")
+            .AddInterceptors(new SemConexao(), new RespostaVazia(sql))
+            .Options);
+
+        var t = await new LeituraDasTabelasDoCentro(db).LerAsync([1, 2]);
+
+        t.Pacotes.Should().BeEmpty();
+        sql.Should().HaveCount(4);
+        sql.Should().Contain(s => s.Contains("PacotesPaciente"));
+    }
+
     private sealed class SemPrecos : IPrecosDoCentro
     {
         public Task<decimal?> ParticularAsync(string? m, ModalidadeAtendimento f, string? e, DateOnly d, int? p, CancellationToken ct = default)

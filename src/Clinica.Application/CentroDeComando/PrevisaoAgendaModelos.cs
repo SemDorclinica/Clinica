@@ -53,7 +53,11 @@ public sealed record HorarioDaAgenda(
     /// Quando um fluxo cancela e cria OUTRO horário para a remarcação: o horário novo. O
     /// cancelado não conta como perda se o destino estiver ativo.
     /// </summary>
-    int? RemarcadoParaId = null);
+    int? RemarcadoParaId = null,
+    /// <summary>Código da modalidade no catálogo (variante); nulo = a família.</summary>
+    string? ModalidadeCodigo = null,
+    /// <summary>Código da especialidade no catálogo; nulo = não declarada.</summary>
+    string? EspecialidadeCodigo = null);
 
 /// <summary>Um atendimento (a sessão). Conta como produção uma vez por Id.</summary>
 public sealed record SessaoDoAtendimento(
@@ -69,7 +73,9 @@ public sealed record SessaoDoAtendimento(
     int? ProfissionalId = null,
     bool? PossuiApp = null,
     string? CasalId = null,
-    bool? CasalTitular = null)
+    bool? CasalTitular = null,
+    string? ModalidadeCodigo = null,
+    string? EspecialidadeCodigo = null)
 {
     public bool Viva => RealizadoEm is not null && EstornadoEm is null;
 }
@@ -98,7 +104,12 @@ public sealed record PacoteDoPaciente(
 /// <summary>Consumo de pacote ligado a uma sessão.</summary>
 public sealed record ConsumoDePacote(int AtendimentoId, int PacoteId, bool Vivo = true);
 
-/// <summary>Linha da tabela particular. Campo nulo = vale para todos.</summary>
+/// <summary>
+/// Linha da tabela particular. Campo nulo = vale para todos. Quando a linha vem da tabela da
+/// clínica, ela traz os CÓDIGOS (<see cref="ModalidadeCodigo"/>, <see cref="EspecialidadeCodigo"/>)
+/// e o casamento é o do <c>PrecoParticularService</c>: código exato vale 2, código da família vale 1,
+/// especialidade declarada só serve se for igual.
+/// </summary>
 public sealed record PrecoParticularVigente(
     int Id,
     decimal Valor,
@@ -107,7 +118,9 @@ public sealed record PrecoParticularVigente(
     ModalidadeAtendimento? Modalidade = null,
     Especialidade? Especialidade = null,
     int? ProfissionalId = null,
-    bool Ativo = true);
+    bool Ativo = true,
+    string? ModalidadeCodigo = null,
+    string? EspecialidadeCodigo = null);
 
 /// <summary>Linha da tabela de convênio: código do plano, tipo do serviço e especialidade.</summary>
 public sealed record PrecoConvenioVigente(
@@ -133,7 +146,9 @@ public sealed record RegraDoPlanoPersonalizado(
     bool EletroGeraSegundo = false,
     bool EletroDependeDeAplicativo = false,
     ComposicaoBsvComAcupuntura BsvComAcupuntura = ComposicaoBsvComAcupuntura.Ambos,
-    bool CobreBsv = true);
+    bool CobreBsv = true,
+    /// <summary>No BSV com acupuntura, a acupuntura (2º código) só sai para quem tem o aplicativo.</summary>
+    bool AcupunturaDoBsvDependeDeAplicativo = false);
 
 /// <summary>A fotografia lida para o cálculo. Uma leitura consistente por vez.</summary>
 public sealed record LeituraDaAgenda(

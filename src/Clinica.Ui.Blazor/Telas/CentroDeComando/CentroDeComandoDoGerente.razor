@@ -132,61 +132,25 @@
 
         @if (_aberto is { } aberto)
         {
-            var ind = v[aberto];
-            <section class="cartao cc-origem" aria-label="@($"Origem de {CentroDeComandoNaTela.Titulo(aberto)}")">
-                <div class="cartao-titulo">
-                    <div>
-                        <h2>@CentroDeComandoNaTela.Titulo(aberto): de onde vem</h2>
-                        <p>@CentroDeComandoNaTela.Explicacao(aberto)</p>
-                    </div>
-                    <button type="button" class="botao fantasma" @onclick="() => _aberto = null">Fechar</button>
-                </div>
-                @if (ind.Linhas.Count == 0)
-                {
-                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@(aberto == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" Icone="ok" />
-                }
-                else
-                {
-                    <ul class="cc-grupos">
-                        @foreach (var g in CentroDeComandoNaTela.Grupos(ind.Linhas))
-                        {
-                            var grupo = g;
-                            <li>
-                                <span class="cc-grupo-origem">@grupo.Origem</span>
-                                <span class="cc-grupo-qtd">@grupo.Quantidade</span>
-                                <span class="cc-grupo-valor numero">@Formato.Dinheiro(grupo.Conhecido)@(grupo.SemPreco > 0 ? $" + {grupo.SemPreco} sem preço" : "")</span>
-                                @if (Host.TemTela(grupo.Destino))
-                                {
-                                    <button type="button" class="botao compacto" @onclick="() => IrAsync(grupo.Destino)">Abrir @CentroDeComandoNaTela.RotuloDoDestino(grupo.Destino)<Icone Nome="direita" /></button>
-                                }
-                            </li>
-                        }
-                    </ul>
-                    <div class="tabela-rolagem">
-                        <table class="tabela cc-linhas">
-                            <thead><tr><th>Data</th><th>Origem</th><th>Detalhe</th><th>Pagador</th><th class="numero">Valor</th><th>Observação</th></tr></thead>
-                            <tbody>
-                                @foreach (var l in ind.Linhas.Take(_mostrar))
-                                {
-                                    <tr>
-                                        <td>@Formato.Data(l.Data)</td>
-                                        <td>@l.Origem</td>
-                                        <td>@l.Detalhe</td>
-                                        <td>@l.Pagador</td>
-                                        <td class="numero @(l.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(l)</td>
-                                        <td>@l.Nota</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    @if (ind.Linhas.Count > _mostrar)
-                    {
-                        <button type="button" class="botao fantasma cc-mais" @onclick="() => _mostrar += CentroDeComandoNaTela.LinhasPorVez">
-                            Mostrar mais (@(ind.Linhas.Count - _mostrar) restantes)</button>
-                    }
-                }
-            </section>
+            <OrigemDoNumero @key="aberto" Titulo="@CentroDeComandoNaTela.Titulo(aberto)" Explicacao="@CentroDeComandoNaTela.Explicacao(aberto)"
+                            Linhas="v[aberto].Linhas" AoFechar="() => _aberto = null" AoAbrir="IrAsync"
+                            Vazio="@(aberto == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" />
+        }
+
+        @if (_area == "pendencias")
+        {
+            <PerdasDaAgenda Agenda="_agenda" Falha="@_falhaAgenda" Aberta="_perdaAberta" AoAbrir="AbrirPerda" AoTentarDeNovo="CarregarAsync" />
+            @if (_perdaAberta is { } perda && _agenda is { } agPerda)
+            {
+                <OrigemDoNumero @key="perda" Titulo="@CentroDeComandoNaTela.Titulo(perda)" Explicacao="@CentroDeComandoNaTela.Explicacao(perda)"
+                                Linhas="agPerda[perda].Linhas" AoFechar="() => _perdaAberta = null" AoAbrir="IrAsync"
+                                Vazio="Nenhum horário do mês escolhido compõe este número." />
+            }
+        }
+
+        @if (_area == "producao")
+        {
+            <ProducaoPelaAgenda Agenda="_agenda" Falha="@_falhaAgenda" AoTentarDeNovo="CarregarAsync" />
         }
 
         @if (_area == "convenios")
@@ -249,7 +213,10 @@
     private string _area = "visao-geral";
     private VisaoExecutiva? _visao;
     private IndicadorExecutivo? _aberto;
-    private int _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+    // A agenda do mês (PrevisaoPelaAgendaService + IndicadorDePerdasService). Falha nela não apaga os seis números.
+    private AgendaDoCentro? _agenda;
+    private string? _falhaAgenda;
+    private PerdaDoMes? _perdaAberta;
     private string _busca = string.Empty;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -299,12 +266,19 @@
         _area = chave;
         // O detalhe aberto só continua se o número estiver na área nova.
         if (_aberto is { } a && !IndicadoresDaArea.Contains(a)) _aberto = null;
+        if (chave != "pendencias") _perdaAberta = null;
     }
 
     private void Abrir(IndicadorExecutivo tipo)
     {
         _aberto = _aberto == tipo ? null : tipo;
-        _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+        if (_aberto is not null) _perdaAberta = null;   // uma origem por vez
+    }
+
+    private void AbrirPerda(PerdaDoMes tipo)
+    {
+        _perdaAberta = _perdaAberta == tipo ? null : tipo;
+        if (_perdaAberta is not null) _aberto = null;
     }
 
     private async Task TrocarMesAsync(DateOnly mes)
@@ -325,7 +299,7 @@
     /// </summary>
     private async Task CarregarAsync()
     {
-        if (!PodeVerValores) { _visao = null; return; }
+        if (!PodeVerValores) { _visao = null; _agenda = null; _falhaAgenda = null; return; }
         var geracao = ++_geracao;
         var mes = _mes;
         Carregando = true;
@@ -333,10 +307,12 @@
         try
         {
             using var escopo = Escopo();
-            var visao = await escopo.ServiceProvider.GetRequiredService<CentroDeComandoService>()
-                .VisaoDoMesAsync(mes, DateOnly.FromDateTime(DateTime.Today), Pode(Permissao.VerFaturamento));
+            var painel = await escopo.ServiceProvider.GetRequiredService<CentroDeComandoService>()
+                .PainelDoMesAsync(mes, DateOnly.FromDateTime(DateTime.Today), Pode(Permissao.VerFaturamento));
             if (geracao != _geracao || Descartada) return;
-            _visao = visao;
+            _visao = painel.Visao;
+            _agenda = painel.Agenda;
+            _falhaAgenda = painel.FalhaDaAgenda is { } falha ? FalhaNaTela.Frase(falha) : null;
         }
         catch (Exception ex)
         {
@@ -345,6 +321,8 @@
             _naoVerificado = true;
             _erro = FalhaNaTela.Frase(ex);
             _visao = null;
+            _agenda = null;
+            _falhaAgenda = null;
         }
         finally
         {
