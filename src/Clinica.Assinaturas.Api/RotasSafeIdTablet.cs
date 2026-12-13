@@ -38,6 +38,22 @@ internal static class RotasSafeIdTablet
             var id=autorizacoes.Receber(state,code,error);
             return Results.Redirect("/profissional/?assinatura="+id);
         });
+        grupo.MapGet("/safeid/pendente", async (HttpContext c, PortalTabletService portal,
+            AtendimentoTabletService acesso, AutorizacoesSafeIdTablet autorizacoes) =>
+        {
+            var s = await sessao(c, portal);
+            await acesso.AutorizarAsync(s, c.RequestAborted, Permissao.VerProntuario | Permissao.Prescrever);
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { id = autorizacoes.Pendente(s.Id) });
+        });
+        grupo.MapPost("/safeid/{id:guid}/cancelar", async (HttpContext c, PortalTabletService portal,
+            AtendimentoTabletService acesso, AutorizacoesSafeIdTablet autorizacoes, Guid id) =>
+        {
+            var s = await sessao(c, portal);
+            await acesso.AutorizarAsync(s, c.RequestAborted, Permissao.VerProntuario | Permissao.Prescrever);
+            autorizacoes.Cancelar(id, s.Id);
+            return Results.NoContent();
+        }).RequireRateLimiting("safeid");
         grupo.MapGet("/safeid/{id:guid}", async(HttpContext c,PortalTabletService portal,AtendimentoTabletService svc,
             AutorizacoesSafeIdTablet autorizacoes,Guid id) =>
         {

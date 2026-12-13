@@ -31,6 +31,31 @@ public sealed class AutorizacoesSafeIdTablet(TimeProvider tempo)
         public void Consumir() { if(Situacao != "autorizado") throw new ConflitoClinicoTablet("A autorização ainda não está disponível ou já foi utilizada."); Situacao = "assinando"; }
         public void Concluir(bool sucesso) {Codigo = null; Situacao = sucesso ? "concluido" : "falha";}
     }
+    private static bool EmCurso(Autorizacao a, string sessao)
+        => a.Sessao == sessao && a.Situacao is "aguardando" or "autorizado" or "assinando";
+
+    public Guid? Pendente(string sessao)
+    {
+        lock (gate)
+        {
+            var agora = tempo.GetUtcNow().ToUnixTimeMilliseconds();
+            return pendentes.Values.SingleOrDefault(a => EmCurso(a, sessao) && a.ExpiraEm > agora)?.Id;
+        }
+    }
+
+    public void Cancelar(Guid id, string sessao)
+    {
+        // Mesma trava de Receber e Obter(consumir: true). Se a conclusão começou,
+        // não se pode mais retirar o pedido enquanto o provedor processa a assinatura.
+        lock (gate)
+        {
+            var a = Obter(id, sessao);
+            if (a.Situacao is not ("aguardando" or "autorizado"))
+                throw new ConflitoClinicoTablet("A assinatura já começou ou o pedido terminou. Confira o documento.");
+            pendentes.Remove(id);
+        }
+    }
+
     public Autorizacao Criar(string sessao, int agendamento, int documento, string tipo, string hash, bool alergia)
     {
         lock(gate)
@@ -38,7 +63,7 @@ public sealed class AutorizacoesSafeIdTablet(TimeProvider tempo)
             var agora = tempo.GetUtcNow().ToUnixTimeMilliseconds();
             foreach(var id in pendentes.Where(p => p.Value.ExpiraEm <= agora).Select(p => p.Key).ToArray()) pendentes.Remove(id);
             if(pendentes.Count >= 100) throw ErroFormularioTablet.Criar("Há muitas autorizações em andamento. Aguarde um instante.");
-            if(pendentes.Values.Any(p=>p.Sessao==sessao && p.Situacao is "aguardando" or "autorizado" or "assinando"))
+            if(pendentes.Values.Any(p => EmCurso(p, sessao)))
                 throw new ConflitoClinicoTablet("Conclua a autorização anterior ou aguarde sua expiração antes de pedir outra.");
             var a = new Autorizacao {Sessao = sessao, Agendamento = agendamento, Documento = documento,
                 Tipo = tipo, ConteudoHash = hash, ConfirmouAlergia = alergia, ExpiraEm = agora + 300_000};
