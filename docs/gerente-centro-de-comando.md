@@ -72,6 +72,18 @@ seja ampliada em relação à mesma base.
 | Sub-branch | O que trouxe | Como entrou |
 |---|---|---|
 | `--previsao-agenda` (Raio-X, `8048a6fc`) | `PrevisaoPelaAgendaService` (projetado/produzido por convênio, profissional e procedimento, com rotação Petrobras e plano personalizado), `IndicadorDePerdasService` (cancelados, faltas, encaixes, oportunidade não recuperada) e `PreservacaoDoGerenteTests` | merge sem conflito; registrados em `RegistroDoCentroDeComando` (puros, singleton). Os seis números da tela continuam saindo de `VisaoExecutivaCalculo` — uma fonte por número |
+| `--repasse-recebimento` (Guia TISS, `998cbd6e`) | `PreviaRepasseProducaoService` (prévia do repasse pelo produzido, antes da baixa da guia), `RecebimentoConvenioService` (registrar, desfazer e conferir o que cada convênio depositou) e as telas `RepassePeloProduzido` e `RecebimentosPorConvenio` | merge sem conflito; `AddRepasseRecebimento()` no registro do centro; UMA linha no `ClinicaDbContext` (`ConfiguracaoRecebimentoConvenio.Aplicar`); migration aditiva `20261213021129_RecebimentosConvenioDoCentroDeComando` (tabela nova `RecebimentosConvenio`, sem FK); as duas telas entram como itens OCULTOS do Gerente (`repasse-pelo-produzido`, `recebimentos-convenio`, Ver financeiro), abertas de dentro do centro e listadas em "Todos os recursos" |
+
+### Especificação do Design SemDor (`especificacao-layout.md`)
+
+| Pedido | Entrou? | Por quê |
+|---|---|---|
+| Alvos de 48 px, foco de 3 px, movimento reduzido | ✓ | `centro-de-comando.css`, com token `--foco` |
+| "Registrar recebimento" como único botão cheio da barra | ✓ | só aparece com Editar financeiro; abre `recebimentos-convenio` |
+| As 8 áreas | ✓ | já eram as do pedido do dono |
+| Cores em hexadecimal sobre `.centro-de-comando` | — | o design system proíbe cor solta; a tela usa só os tokens |
+| Faixa de 5 números ("Diferença a investigar" no lugar de dois) | — | o dono pediu SEIS números com origem; a diferença a investigar está em "Recebimentos por convênio", aberta da área Convênios |
+| Janela sobreposta 960/560 com pilha de Voltar | — | a origem abre em linha, sem nova janela; fica para rodada de Design se a homologação pedir |
 
 ## Regras para quem entrega num sub-branch
 
@@ -95,5 +107,5 @@ seja ampliada em relação à mesma base.
   tradução para o Postgres. A tela só formata. A guarda e a preservação dizem na hora se algo
   encostou no compartilhado ou tirou função do Gerente.
 - 🤝 **CX** — Recepção, Consultório, Financeiro e Faturamento não mudam (a guarda prova pelo
-  conteúdo dos arquivos). Sem migration: nenhuma tabela nova, nada a aplicar no banco. Só o
-  Gerente Geral ganha o item novo; o release continua sendo decisão do dono.
+  conteúdo dos arquivos). UMA migration aditiva (tabela nova `RecebimentosConvenio`, sem FK, `Down` só a remove), ensaiada na homologação antes de qualquer release; nenhuma tabela existente muda. Só o
+  Gerente Geral ganha o item novo (e dois ocultos); o release continua sendo decisão do dono.

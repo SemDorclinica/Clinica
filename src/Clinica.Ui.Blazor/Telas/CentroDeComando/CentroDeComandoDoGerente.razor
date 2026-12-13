@@ -23,6 +23,12 @@
                      Subtitulo="O mês da clínica por área, com cada número levando à origem. A mesa da direção e o menu de sempre continuam iguais.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        @* Único botão cheio da barra (especificacao-layout.md §3): sem Ver e Editar financeiro ele não aparece. *@
+        @if (Pode(Permissao.VerFinanceiro) && Pode(Permissao.EditarFinanceiro) && Host.TemTela(ChaveRecebimentos))
+        {
+            <button type="button" class="botao primario" @onclick="() => IrAsync(ChaveRecebimentos)" title="Registrar o que um convênio depositou">
+                <Icone Nome="mais" />Registrar recebimento</button>
+        }
         @if (Host.TemTela(CatalogoDeRecursosDoGerente.ChaveDaMesa))
         {
             <button type="button" class="botao" @onclick="() => IrAsync(CatalogoDeRecursosDoGerente.ChaveDaMesa)" title="Voltar à visão anterior: a mesa da direção">
@@ -237,6 +243,8 @@
 </div>
 
 @code {
+    /// <summary>A tela do Guia TISS que registra o depósito (item oculto do Gerente, aberto daqui).</summary>
+    private const string ChaveRecebimentos = "recebimentos-convenio";
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private string _area = "visao-geral";
     private VisaoExecutiva? _visao;

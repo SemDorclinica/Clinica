@@ -165,6 +165,14 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
     }
 
     [Fact]
+    public void Registrar_recebimento_abre_a_tela_do_deposito()
+    {
+        var tela = AbrirComNumeros();
+        tela.Clicar(() => tela.FindAll("button.primario").Single(b => b.TextContent.Contains("Registrar recebimento")));
+        _host.Navegacoes.Should().Equal("recebimentos-convenio");
+    }
+
+    [Fact]
     public void Sem_ver_financeiro_nada_e_lido_e_as_telas_continuam_acessiveis()
     {
         new SessaoUsuario().Entrar(new UsuarioSistema
@@ -178,6 +186,7 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
 
         tela.FindAll(".cc-indicador").Should().BeEmpty();
         tela.Markup.Should().NotContain("R$");
+        tela.Markup.Should().NotContain("Registrar recebimento", "a tela de destino pede Ver financeiro: sem ele o botão não aparece");
         _leituras.Chamadas.Should().Be(0, "sem Ver financeiro a leitura não é feita");
 
         IrPara(tela, "Todos os recursos");

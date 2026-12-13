@@ -17,6 +17,8 @@ public static class RegistroDoCentroDeComando
         // Sub-branch previsao-agenda (Raio-X): puros e sem estado, recebem uma LeituraDaAgenda pronta.
         services.AddSingleton<PrevisaoPelaAgendaService>();
         services.AddSingleton<IndicadorDePerdasService>();
+        // Sub-branch repasse-recebimento (Guia TISS): prévia pelo produzido e recebimento por convênio.
+        services.AddRepasseRecebimento();
         return services;
     }
 }

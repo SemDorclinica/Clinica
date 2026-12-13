@@ -12,5 +12,9 @@ tests/Clinica.Tests/CentroDeComando/ | pasta própria: os testes do centro e est
 src/Clinica.Ui.Blazor/Ativos/css/telas/centro-de-comando.css | arquivo próprio: o estilo da tela (prefixo cc-)
 src/Clinica.Ui.Blazor/Ativos/css/clinica.css | UMA linha: o @import do estilo da tela, depois do último import
 src/Clinica.Infrastructure/DependencyInjection.cs | DUAS linhas: o using e services.AddCentroDeComando()
-src/Clinica.Modulo.Gerente/Modulo/ModuloGerente.cs | a porta do centro no menu do Gerente (item novo + CriarTela); a Mesa continua a inicial
+src/Clinica.Modulo.Gerente/Modulo/ModuloGerente.cs | a porta do centro no menu do Gerente (item novo + 2 itens ocultos do Guia TISS + CriarTela); a Mesa continua a inicial
 src/Clinica.Gestao.Web/catalogo-gestao.json | gerado de ModuloGerente.cs (tools/gerar-catalogo-gestao-web.py)
+src/Clinica.Infrastructure/ClinicaDbContext.cs | UMA linha: ConfiguracaoRecebimentoConvenio.Aplicar(b) — a tabela nova RecebimentosConvenio, sem FK
+src/Clinica.Infrastructure/Migrations/ClinicaDbContextModelSnapshot.cs | gerado pelo dotnet ef: só ACRESCENTA a entidade RecebimentoConvenio
+src/Clinica.Infrastructure/Migrations/20261213021129_RecebimentosConvenioDoCentroDeComando.cs | a migration ADITIVA do PR (CreateTable + 3 índices; o Down só DropTable)
+src/Clinica.Infrastructure/Migrations/20261213021129_RecebimentosConvenioDoCentroDeComando.Designer.cs | gerado pelo dotnet ef junto da migration

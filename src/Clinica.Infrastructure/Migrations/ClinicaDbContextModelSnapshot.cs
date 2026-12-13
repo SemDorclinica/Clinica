@@ -1231,6 +1231,92 @@ namespace Clinica.Infrastructure.Migrations
                     b.ToTable("CategoriasFinanceiras");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.CentroDeComando.RecebimentoConvenio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CanceladoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CanceladoPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateOnly?>("Competencia")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("ComprovanteArquivo")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ComprovanteArquivoNome")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ComprovanteReferencia")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ConvenioCodigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ConvenioNome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateOnly>("DataRecebimento")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Descontos")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("JustificativaDuplicidade")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MotivoCancelamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RegistradoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("RegistradoPor")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Sequencia")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Competencia");
+
+                    b.HasIndex("DataRecebimento");
+
+                    b.HasIndex("ConvenioCodigo", "DataRecebimento", "Valor", "Sequencia")
+                        .IsUnique()
+                        .HasFilter("\"CanceladoEm\" IS NULL");
+
+                    b.ToTable("RecebimentosConvenio", (string)null);
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.CertificadoA1Profissional", b =>
                 {
                     b.Property<int>("UsuarioId")

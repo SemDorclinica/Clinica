@@ -26,5 +26,7 @@ public class RegistroDoCentroTests
         sp.GetRequiredService<IPrecosDoCentro>().Should().NotBeNull();
         sp.GetRequiredService<PrevisaoPelaAgendaService>().Should().NotBeNull();
         sp.GetRequiredService<IndicadorDePerdasService>().Should().NotBeNull();
+        sp.GetRequiredService<IPreviaRepasseProducaoService>().Should().NotBeNull();
+        sp.GetRequiredService<IRecebimentoConvenioService>().Should().NotBeNull();
     }
 }

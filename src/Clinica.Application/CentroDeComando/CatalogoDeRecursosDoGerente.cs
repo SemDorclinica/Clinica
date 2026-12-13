@@ -31,6 +31,9 @@ public static class CatalogoDeRecursosDoGerente
     public static IReadOnlyList<RecursoDoGerente> Todos { get; } =
     [
         new("painel-direcao", "Mesa da direção", "Gestão", null, "VerIndicadores", PeloPaciente: false, Agrupa: false),
+        // Novas neste PR (Guia TISS), abertas de dentro do centro: não estavam no inventário de hoje.
+        new("repasse-pelo-produzido", "Repasse pelo produzido", "Centro de comando", null, "VerFinanceiro", PeloPaciente: false, Agrupa: false),
+        new("recebimentos-convenio", "Recebimentos por convênio", "Centro de comando", null, "VerFinanceiro", PeloPaciente: false, Agrupa: false),
         new("direcao-dinheiro", "Dinheiro", "Gestão", null, null, PeloPaciente: false, Agrupa: true),
         new("resultado", "Resultado do mês", "Gestão", "Dinheiro", "VerFinanceiro", PeloPaciente: false, Agrupa: false),
         new("projecao-caixa", "Caixa dos próximos 90 dias", "Gestão", "Dinheiro", "VerFinanceiro", PeloPaciente: false, Agrupa: false),
@@ -145,13 +148,13 @@ public static class CatalogoDeRecursosDoGerente
         new("producao", "Produção", "Quanto foi feito e quanto está marcado?",
             ["producao", "tendencias", "auditoria-atendimento", "ocupacao-agenda", "ocupacao-especialidade"]),
         new("convenios", "Convênios", "Quanto cada pagador produziu e o que falta faturar?",
-            ["faturamento-resumo", "faturamento-faturados", "faturamento-tiss", "faturamento-guias", "rentabilidade-convenio",
+            ["recebimentos-convenio", "faturamento-resumo", "faturamento-faturados", "faturamento-tiss", "faturamento-guias", "rentabilidade-convenio",
              "precos-convenio", "faturamento-relatorios"]),
         new("financeiro", "Financeiro", "Quanto entrou e quanto falta entrar?",
-            ["caixa", "fechamento-caixa", "fluxo-caixa", "contas", "inadimplencia", "extrato-banco", "recebiveis", "taxas",
+            ["recebimentos-convenio", "caixa", "fechamento-caixa", "fluxo-caixa", "contas", "inadimplencia", "extrato-banco", "recebiveis", "taxas",
              "resultado", "custo-transacao", "plano-contas"]),
         new("repasses", "Repasses", "Quanto devo aos profissionais?",
-            ["repasses", "repasse-medico", "comissao-recuperacao"]),
+            ["repasse-pelo-produzido", "repasses", "repasse-medico", "comissao-recuperacao"]),
         new("desempenho", "Desempenho", "Como a clínica está indo?",
             ["indicadores", "metas", "tendencias", "margem-por-sessao", "origens-pacientes", "campanhas"]),
         new("todos", "Todos os recursos", "Onde está a função que eu usava?", []),

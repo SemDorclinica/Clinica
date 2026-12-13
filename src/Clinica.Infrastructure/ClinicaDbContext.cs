@@ -170,6 +170,7 @@ public class ClinicaDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder b)
     {
         Planejamento.MapeamentoPlanejamentoEnfermagem.Aplicar(b);
+        CentroDeComando.ConfiguracaoRecebimentoConvenio.Aplicar(b); // tabela nova e sem FK (docs/gerente-centro-de-comando.md)
         b.Entity<CertificadoA1Profissional>(e =>
         {
             e.ToTable("CertificadosA1");

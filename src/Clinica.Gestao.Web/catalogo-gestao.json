@@ -1527,6 +1527,19 @@
     "componente": null
    },
    {
+    "chave": "recebimentos-convenio",
+    "rotulo": "Recebimentos por convênio",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RecebimentosPorConvenio"
+   },
+   {
     "chave": "recebiveis",
     "rotulo": "Recebíveis de cartão",
     "descricao": null,
@@ -1616,6 +1629,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "TabelaDeRepasse"
+   },
+   {
+    "chave": "repasse-pelo-produzido",
+    "rotulo": "Repasse pelo produzido",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RepassePeloProduzido"
    },
    {
     "chave": "repasses",
