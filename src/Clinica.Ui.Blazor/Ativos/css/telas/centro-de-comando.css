@@ -7,6 +7,10 @@
 .cc-pergunta{margin:0;color:var(--text-muted);font-size:var(--text-table-size)}
 /* O painel das abas: a mesma coluna e o mesmo respiro da página. */
 .cc-painel{display:flex;flex-direction:column;gap:var(--space-6)}
+/* Sete áreas não cabem numa linha abaixo de ~900 px: a faixa rola de lado (o .abas comum só faz isso
+   abaixo de 480) e a página não. A seta do teclado traz a aba focada para a vista. */
+.cc-abas{overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.cc-abas button{flex:none;white-space:nowrap}
 .cc-agenda{display:flex;flex-direction:column;gap:var(--space-2)}
 .cc-agenda .kpis{margin-top:var(--space-2)}
 .cc-secao-titulo{margin:0;font-size:var(--text-h3-size)}
@@ -18,6 +22,10 @@
    é o primeiro filho .cc-janela do corpo). O componente comum não muda. */
 .cc :is(.botao,.segmentado button,.abas button,.kpi-menu-botao,.campo),
 .modal:has(.cc-janela) :is(.botao,.fechar,.campo){min-height:var(--alvo-minimo)}
+/* O piso de toque do clinica.css (44 px em pointer:coarse) mira o input com dois :not(): aqui o mesmo
+   seletor, para os 48 valerem também no tablet. */
+.cc input.campo:not([type="checkbox"]):not([type="radio"]),
+.modal:has(.cc-janela) input.campo:not([type="checkbox"]):not([type="radio"]){min-height:var(--alvo-minimo)}
 .cc :is(.botao.icone,.kpi-menu-botao),
 .modal:has(.cc-janela) :is(.botao.icone,.fechar){min-width:var(--alvo-minimo)}
 .cc :focus-visible,.modal:has(.cc-janela) :focus-visible{outline-width:var(--focus-ring-width)}

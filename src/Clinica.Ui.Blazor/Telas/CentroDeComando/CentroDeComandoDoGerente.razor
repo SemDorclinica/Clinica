@@ -31,7 +31,7 @@
         @* Único botão cheio da barra (especificacao-layout.md §3): sem Ver e Editar financeiro ele não aparece. *@
         @if (PodeRegistrar)
         {
-            <button type="button" class="botao primario" @onclick="AbrirRegistroPelaBarra" title="Registrar o que um convênio depositou" aria-haspopup="dialog">
+            <button type="button" class="botao primario" @ref="_botaoRegistrar" @onclick="AbrirRegistroPelaBarra" title="Registrar o que um convênio depositou" aria-haspopup="dialog">
                 <Icone Nome="mais" />Registrar recebimento</button>
         }
         @if (Host.TemTela(CatalogoDeRecursosDoGerente.ChaveDaMesa))
@@ -351,10 +351,10 @@
     private NivelDaOrigem? NivelAtual => _pilha.Count == 0 ? null : _pilha[^1];
     private readonly Dictionary<IndicadorExecutivo, ElementReference> _gatilhos = new();
     private readonly Dictionary<int, ElementReference> _itens = new();
-    private ElementReference _tituloDoNivel;
+    private ElementReference _tituloDoNivel, _botaoRegistrar;
 
     // O que recebe o foco depois do próximo desenho: o título do nível, um item da lista ou o "Ver origem".
-    private enum Foco { Nenhum, Titulo, Item, Gatilho }
+    private enum Foco { Nenhum, Titulo, Item, Gatilho, Registrar }
     private Foco _focar;
     private int _focarItem;
     private IndicadorExecutivo _focarGatilho;
@@ -517,6 +517,7 @@
     {
         _registrando = false;
         if (_origemEscondida && _pilha.Count > 0) { _origemEscondida = false; _focar = Foco.Titulo; }
+        else _focar = Foco.Registrar;
     }
 
     private async Task RecebimentoRegistradoAsync()
@@ -526,6 +527,7 @@
         _pilha.Clear();
         _origemEscondida = false;
         if (gatilho is { } g) { _focarGatilho = g; _focar = Foco.Gatilho; }
+        else _focar = Foco.Registrar;
         await CarregarAsync();
     }
 
@@ -552,6 +554,9 @@
                     break;
                 case Foco.Gatilho when _gatilhos.TryGetValue(_focarGatilho, out var gatilho):
                     await gatilho.FocusAsync();
+                    break;
+                case Foco.Registrar when PodeRegistrar:
+                    await _botaoRegistrar.FocusAsync();
                     break;
             }
         }

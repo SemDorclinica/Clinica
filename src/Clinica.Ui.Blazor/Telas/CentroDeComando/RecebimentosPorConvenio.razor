@@ -20,7 +20,7 @@
                      Subtitulo="O que foi produzido no mês, o que a operadora depositou e o que falta explicar. Sem baixa guia a guia e sem rateio.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
-        <button type="button" class="botao primario" @onclick="AbrirFormulario" disabled="@(!PodeRegistrar)"
+        <button type="button" class="botao primario" @ref="_botaoRegistrar" aria-haspopup="dialog" @onclick="AbrirFormulario" disabled="@(!PodeRegistrar)"
                 title="@(PodeRegistrar ? null : "Só o perfil Gerente registra recebimentos.")"><Icone Nome="mais" />Registrar recebimento</button>
     </CabecalhoPagina>
 
@@ -200,18 +200,36 @@
         </div>
     };
 
+    // Ao fechar o formulário, o foco volta ao botão que o abriu (o Modal comum não faz isso: dívida D9).
+    private ElementReference _botaoRegistrar;
+    private bool _devolverFoco;
+
     private void AbrirFormulario()
     {
+        if (_formulario) return;
         if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
         _formulario = true;
     }
 
-    private void FecharFormulario() => _formulario = false;
+    private void FecharFormulario()
+    {
+        _formulario = false;
+        _devolverFoco = true;
+    }
 
     private async Task RegistradoAsync()
     {
         _formulario = false;
+        _devolverFoco = true;
         await CarregarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (!_devolverFoco) return;
+        _devolverFoco = false;
+        try { await _botaoRegistrar.FocusAsync(); }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — foco em Recebimentos", ex); }
     }
 
     private async Task CancelarAsync(int id)
