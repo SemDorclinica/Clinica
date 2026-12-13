@@ -273,7 +273,7 @@ public sealed partial class AtendimentoTabletTests : IDisposable
             await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
         }
         doc.Tipo = TipoDocumentoClinico.LaudoMedico;
-        doc.CanceladoEm = DateTime.UtcNow;
+        doc.CanceladoEm = horario.DataHora;
         await db.SaveChangesAsync();
         await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
     }
