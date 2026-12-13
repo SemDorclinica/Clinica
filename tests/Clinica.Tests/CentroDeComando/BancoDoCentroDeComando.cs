@@ -55,15 +55,23 @@ public abstract class BancoDoCentroDeComando : IDisposable
     /// <summary>Outro contexto (outra conexão) sobre o MESMO banco — como duas telas abertas.</summary>
     protected (ClinicaDbContext Db, IDisposable Fim) OutroContexto()
     {
+        // No Postgres (BancoDosTestes), cada SqliteConnection NOVA vira um banco NOVO e vazio: o segundo
+        // contexto tem de partir da conexão do fixture, e o Npgsql abre a conexão própria dele no MESMO banco.
+        // No SQLite, a mesma conexão não aceita duas consultas ao mesmo tempo: abre outra na memória compartilhada.
+        if (BancoDosTestes.NoPostgres)
+        {
+            var dbPg = NovoContexto(_conn);
+            return (dbPg, new Fechar(dbPg, null));
+        }
         var c = new SqliteConnection($"Data Source={_nome};Mode=Memory;Cache=Shared");
         c.Open();
         var db = NovoContexto(c);
         return (db, new Fechar(db, c));
     }
 
-    private sealed class Fechar(ClinicaDbContext db, SqliteConnection c) : IDisposable
+    private sealed class Fechar(ClinicaDbContext db, SqliteConnection? c) : IDisposable
     {
-        public void Dispose() { db.Dispose(); c.Dispose(); }
+        public void Dispose() { db.Dispose(); c?.Dispose(); }
     }
 
     public void Dispose()
