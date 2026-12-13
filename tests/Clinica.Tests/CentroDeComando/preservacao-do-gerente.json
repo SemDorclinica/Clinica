@@ -1,0 +1,2377 @@
+{
+ "origem": "main bbdadee14926a081ba6c5dedd12f8f5d6c16b528 + gerente-1312/inventario.md §5",
+ "catalogo": [
+  {
+   "app": "gestao",
+   "perfil": "Gerente",
+   "barra": [
+    {
+     "rotulo": "Gestão",
+     "direto": null,
+     "itens": [
+      "painel-direcao",
+      "direcao-dinheiro",
+      "direcao-producao",
+      "direcao-pacientes",
+      "precos",
+      "conformidade",
+      "direcao-administracao"
+     ]
+    },
+    {
+     "rotulo": "Financeiro",
+     "direto": null,
+     "itens": [
+      "financeiro-caixa",
+      "financeiro-contas",
+      "financeiro-recebimentos",
+      "estoque",
+      "repasses",
+      "faturamento-gerencial",
+      "faturamento-relatorios",
+      "faturamento-parametros"
+     ]
+    },
+    {
+     "rotulo": "Recepção",
+     "direto": null,
+     "itens": [
+      "painel-recepcao",
+      "pagamentos-recepcao",
+      "agenda",
+      "equipe",
+      "pacientes",
+      "atendimento",
+      "relacionamento",
+      "whatsapp-crm",
+      "prontuario-geral",
+      "documentos",
+      "particular",
+      "ajuda"
+     ]
+    },
+    {
+     "rotulo": "Clínico",
+     "direto": null,
+     "itens": [
+      "consultorio-sessoes-enfermagem",
+      "consultorio-agenda",
+      "receituario",
+      "consultorio-enfermagem",
+      "consultorio-meus-numeros"
+     ]
+    }
+   ],
+   "itens": [
+    {
+     "chave": "acessos",
+     "componente": "AcessosDaClinica",
+     "oculto": false,
+     "requer": [
+      "GerenciarUsuarios"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "agenda",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "fila",
+      "ocupacao-agenda",
+      "ocupacao-especialidade",
+      "agenda-recepcao",
+      "consultorio-semana"
+     ]
+    },
+    {
+     "chave": "agenda-confirmacoes",
+     "componente": "ConfirmacoesDeAgenda",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "agenda-recepcao",
+     "componente": "GradeDaAgenda",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "ajuda",
+     "componente": "AjudaESuporte",
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "atendimento",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "EditarAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "marcar-horario",
+      "lancamentos",
+      "consultas"
+     ]
+    },
+    {
+     "chave": "auditoria",
+     "componente": "TrilhaDeAuditoria",
+     "oculto": false,
+     "requer": [
+      "VerAuditoria"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "auditoria-atendimento",
+     "componente": "AuditoriaDoAtendimento",
+     "oculto": false,
+     "requer": [
+      "VerAuditoria"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "caixa",
+     "componente": "Caixa",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "campanhas",
+     "componente": "CampanhasDaClinica",
+     "oculto": false,
+     "requer": [
+      "GerenciarCampanhas"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "comissao-recuperacao",
+     "componente": "ComissaoRecuperacao",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "conciliacao",
+     "componente": "Conciliacao",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "configuracoes",
+     "componente": "ConfiguracoesDaClinica",
+     "oculto": false,
+     "requer": [
+      "GerenciarUsuarios"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "conformidade",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "auditoria",
+      "documentos-emitidos",
+      "guarda-prontuario"
+     ]
+    },
+    {
+     "chave": "consultas",
+     "componente": "ConsultasDeConvenio",
+     "oculto": false,
+     "requer": [
+      "LancarAtendimento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-agenda",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "consultorio-meu-dia",
+      "consultorio-semana",
+      "consultorio-registros-pendentes"
+     ]
+    },
+    {
+     "chave": "consultorio-atendimento",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-atendimento-enfermagem",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-avaliacoes",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-enfermagem",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "consultorio-sala-infusao",
+      "enfermagem"
+     ]
+    },
+    {
+     "chave": "consultorio-evolucao-dor",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-exames",
+     "componente": "PedidosDeExame",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-exames-anexos",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-medicamentos",
+     "componente": "Medicamentos",
+     "oculto": false,
+     "requer": [
+      "Prescrever"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-medidas",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-meu-dia",
+     "componente": "MeuDia",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-meus-numeros",
+     "componente": "MeusNumeros",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-paciente",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-pacientes",
+     "componente": "PacientesDaClinica",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-prescricao-infusao",
+     "componente": "PrescricaoDeInfusao",
+     "oculto": false,
+     "requer": [
+      "Prescrever"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-prescricoes",
+     "componente": "PrescricoesEDocumentos",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-prontuario",
+     "componente": "TelaDoPaciente",
+     "oculto": true,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-prontuarios",
+     "componente": "ProntuariosDoPosto",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-registros-pendentes",
+     "componente": "SessoesSemEvolucao",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-sala-infusao",
+     "componente": "SalaDeInfusao",
+     "oculto": false,
+     "requer": [
+      "ChecarPrescricao"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-semana",
+     "componente": "MinhaSemana",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "consultorio-sessoes-enfermagem",
+     "componente": "SessoesDeEnfermagem",
+     "oculto": false,
+     "requer": [
+      "RegistrarEvolucaoEnfermagem"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": "Enfermagem",
+     "abas": []
+    },
+    {
+     "chave": "contas",
+     "componente": "Contas",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "custo-transacao",
+     "componente": "CustoDeTaxasEImpostos",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "direcao-administracao",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "configuracoes",
+      "acessos",
+      "importar-pacientes"
+     ]
+    },
+    {
+     "chave": "direcao-dinheiro",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "resultado",
+      "projecao-caixa",
+      "margem-por-sessao",
+      "rentabilidade-convenio",
+      "custo-transacao"
+     ]
+    },
+    {
+     "chave": "direcao-pacientes",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "origens-pacientes",
+      "campanhas",
+      "comissao-recuperacao"
+     ]
+    },
+    {
+     "chave": "direcao-producao",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "indicadores",
+      "tendencias",
+      "producao",
+      "metas",
+      "auditoria-atendimento"
+     ]
+    },
+    {
+     "chave": "documentos",
+     "componente": "DocumentosDaRecepcao",
+     "oculto": false,
+     "requer": [
+      "VerDocumentos"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "documentos-emitidos",
+     "componente": "DocumentosEmitidos",
+     "oculto": false,
+     "requer": [
+      "VerDocumentos"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "enfermagem",
+     "componente": "Enfermagem",
+     "oculto": false,
+     "requer": [
+      "RegistrarEvolucaoEnfermagem"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "equipe",
+     "componente": "ProfissionaisESalas",
+     "oculto": false,
+     "requer": [
+      "GerenciarEquipe"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "estoque",
+     "componente": "Estoque",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "extrato-banco",
+     "componente": "ExtratoDoBanco",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-faturados",
+     "componente": "GuiasFaturadas",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-gerencial",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "faturamento-resumo",
+      "faturamento-pendencias",
+      "faturamento-guias",
+      "faturamento-faturados",
+      "faturamento-glosas",
+      "faturamento-nc",
+      "faturamento-tiss"
+     ]
+    },
+    {
+     "chave": "faturamento-glosas",
+     "componente": "GlosasERecursos",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-guias",
+     "componente": "ConsultaDeGuias",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-nc",
+     "componente": "NaoConformidadesFaturamento",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-parametros",
+     "componente": "ConfiguracoesFaturamento",
+     "oculto": false,
+     "requer": [
+      "ConfigurarFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-pendencias",
+     "componente": "PendenciasFaturamento",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-relatorios",
+     "componente": "RelatoriosDeGuias",
+     "oculto": false,
+     "requer": [
+      "VerIndicadores"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-resumo",
+     "componente": "ResumoFaturamento",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "faturamento-tiss",
+     "componente": "LotesTiss",
+     "oculto": false,
+     "requer": [
+      "VerFaturamento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "fechamento-caixa",
+     "componente": "FechamentoDeCaixa",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "ficha-balcao",
+     "componente": "FichaDoBalcao",
+     "oculto": true,
+     "requer": [
+      "VerFichaPaciente"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "fila",
+     "componente": "AgendaDoDia",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "financeiro-caixa",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "caixa",
+      "fechamento-caixa",
+      "fluxo-caixa"
+     ]
+    },
+    {
+     "chave": "financeiro-contas",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "contas",
+      "inadimplencia",
+      "plano-contas"
+     ]
+    },
+    {
+     "chave": "financeiro-recebimentos",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "recebiveis",
+      "conciliacao",
+      "extrato-banco",
+      "taxas"
+     ]
+    },
+    {
+     "chave": "fluxo-caixa",
+     "componente": "FluxoDeCaixa",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "guarda-prontuario",
+     "componente": "GuardaDoProntuario",
+     "oculto": false,
+     "requer": [
+      "VerAuditoria"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "importar-pacientes",
+     "componente": "ImportacaoDePacientes",
+     "oculto": false,
+     "requer": [
+      "EditarPaciente"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "inadimplencia",
+     "componente": "QuemMeDeve",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "indicadores",
+     "componente": "IndicadoresDaClinica",
+     "oculto": false,
+     "requer": [
+      "VerIndicadores"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "lancamentos",
+     "componente": "LancamentosDoBalcao",
+     "oculto": false,
+     "requer": [
+      "LancarAtendimento"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "marcar-horario",
+     "componente": "MarcarAtendimento",
+     "oculto": false,
+     "requer": [
+      "EditarAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "margem-por-sessao",
+     "componente": "MargemPorSessao",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "metas",
+     "componente": "MetasDaClinica",
+     "oculto": false,
+     "requer": [
+      "VerIndicadores"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "ocupacao-agenda",
+     "componente": "VisaoGeralDaAgenda",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "ocupacao-especialidade",
+     "componente": "OcupacaoPorEspecialidade",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "origens-pacientes",
+     "componente": "OrigensDosPacientes",
+     "oculto": false,
+     "requer": [
+      "GerenciarCampanhas"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "pacientes",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerFichaPaciente"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "pacientes-recepcao",
+      "consultorio-pacientes"
+     ]
+    },
+    {
+     "chave": "pacientes-recepcao",
+     "componente": "PacientesDoBalcao",
+     "oculto": false,
+     "requer": [
+      "VerFichaPaciente"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "pacotes",
+     "componente": "PacotesDaClinica",
+     "oculto": false,
+     "requer": [
+      "VenderPacote"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "pagamentos-recepcao",
+     "componente": "PagamentosDoBalcao",
+     "oculto": false,
+     "requer": [
+      "VenderPacote"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "painel-direcao",
+     "componente": "MesaDaDirecao",
+     "oculto": false,
+     "requer": [
+      "VerIndicadores"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "painel-recepcao",
+     "componente": "InicioRecepcao",
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "particular",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VenderPacote"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "pacotes",
+      "precos-particular"
+     ]
+    },
+    {
+     "chave": "pedidos-enfermagem",
+     "componente": "PedidosDaEnfermagem",
+     "oculto": false,
+     "requer": [
+      "EditarAgenda",
+      "VerAgenda",
+      "VerFichaPaciente"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "plano-contas",
+     "componente": "PlanoDeContas",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "precos",
+     "componente": null,
+     "oculto": false,
+     "requer": [],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "precos-convenio",
+      "precos-particular",
+      "repasse-medico"
+     ]
+    },
+    {
+     "chave": "precos-convenio",
+     "componente": "PrecosPorConvenio",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "precos-particular",
+     "componente": "PrecosDoParticular",
+     "oculto": false,
+     "requer": [
+      "VenderPacote"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "producao",
+     "componente": "Producao",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "projecao-caixa",
+     "componente": "CaixaDosProximosDias",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "prontuario",
+     "componente": "ProntuarioPorPaciente",
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "prontuario-geral",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "prontuario",
+      "consultorio-prontuarios",
+      "consultorio-exames"
+     ]
+    },
+    {
+     "chave": "recebiveis",
+     "componente": "Recebiveis",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "receituario",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerProntuario"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "consultorio-prescricoes",
+      "consultorio-prescricao-infusao",
+      "consultorio-medicamentos"
+     ]
+    },
+    {
+     "chave": "relacionamento",
+     "componente": null,
+     "oculto": false,
+     "requer": [
+      "VerAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": [
+      "agenda-confirmacoes",
+      "retorno-pacientes",
+      "pedidos-enfermagem"
+     ]
+    },
+    {
+     "chave": "rentabilidade-convenio",
+     "componente": "RentabilidadePorConvenio",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "repasse-medico",
+     "componente": "TabelaDeRepasse",
+     "oculto": true,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "repasses",
+     "componente": "Repasses",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "resultado",
+     "componente": "ResultadoDoMes",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "retorno-pacientes",
+     "componente": "Fila360",
+     "oculto": false,
+     "requer": [
+      "VerFichaPaciente"
+     ],
+     "requerAlgum": [
+      "GerenciarCampanhas",
+      "VerFaturamento"
+     ],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "taxas",
+     "componente": "TaxasEImpostos",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "tendencias",
+     "componente": "TendenciasDeAtendimento",
+     "oculto": false,
+     "requer": [
+      "VerFinanceiro"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    },
+    {
+     "chave": "whatsapp-crm",
+     "componente": "ConversasDoWhatsApp",
+     "oculto": false,
+     "requer": [
+      "EditarAgenda"
+     ],
+     "requerAlgum": [],
+     "perfilExclusivo": null,
+     "abas": []
+    }
+   ]
+  }
+ ],
+ "operacoes": [
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Caixa.razor",
+   "metodos": [
+    "CancelarAsync",
+    "CobrancaPixForm",
+    "EmitirReciboAsync",
+    "ExportarAsync",
+    "HistoricoObrigacaoForm",
+    "LancamentoForm",
+    "LimparFiltroAsync",
+    "NovoLancamento",
+    "Realizar",
+    "RecebimentoForm",
+    "TrocarCategoria",
+    "TrocarCategoriaForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/ComissaoRecuperacao.razor",
+   "metodos": [
+    "DesativarRegraAsync",
+    "DesfazerAsync",
+    "EditarRegra",
+    "ExportarAsync",
+    "NovaRegra",
+    "RecusarAsync",
+    "RegraComissaoRecuperacaoForm",
+    "ValidarAsync",
+    "ValidarMarcadasAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Conciliacao.razor",
+   "metodos": [
+    "CarregarAsync",
+    "DerrubarAsync",
+    "Filtrar",
+    "LancarAsync",
+    "LancarSessaoAsync",
+    "PreverAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/Enfermagem.razor",
+   "metodos": [
+    "AtenderAsync",
+    "AtualizarAsync",
+    "ListarAsync",
+    "VoltarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/Medicamentos.razor",
+   "metodos": [
+    "BaixarModeloAsync",
+    "CarregarAsync",
+    "Editar",
+    "Fechar",
+    "ImportarAsync",
+    "Novo",
+    "SalvarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/MeuDia.razor",
+   "metodos": [
+    "AbrirPendentesAsync",
+    "AtenderAsync",
+    "CarregarAsync",
+    "IrParaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/MeusNumeros.razor",
+   "metodos": [
+    "AbrirPendentesAsync",
+    "CarregarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/MinhaSemana.razor",
+   "metodos": [
+    "AbrirAsync",
+    "AndarAsync",
+    "CarregarAsync",
+    "HorarioDaAgendaForm",
+    "IrParaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/PedidosDeExame.razor",
+   "metodos": [
+    "AbrirAsync",
+    "CarregarAsync",
+    "DocumentoForm",
+    "NovoPedido",
+    "RegistrarResultado",
+    "ResultadoExameForm",
+    "ResultadosDoPedidoForm",
+    "VerResultados"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/PrescricaoDeInfusao.razor",
+   "metodos": [
+    "AbrirFolhaAsync",
+    "CancelarAsync",
+    "CarregarAsync",
+    "CopiarUltimaAsync",
+    "EditarAsync",
+    "ImprimirAsync",
+    "NovaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/ProntuariosDoPosto.razor",
+   "metodos": [
+    "Abrir",
+    "AlternarAssinar",
+    "AssinarAsync",
+    "CarregarAsync",
+    "EscreverAsync",
+    "NovoProntuarioAsync",
+    "ResumoProntuarioForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/SessoesDeEnfermagem.razor",
+   "metodos": [
+    "AbrirAsync",
+    "AnteriorAsync",
+    "CarregarAsync",
+    "FiltrarAsync",
+    "LimparAsync",
+    "ProximaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/SessoesSemEvolucao.razor",
+   "metodos": [
+    "CarregarAsync",
+    "EscreverAsync",
+    "LimparFiltro"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Consultorio/TelaDoPaciente.razor",
+   "metodos": [
+    "FinalizarSessaoAsync",
+    "IniciarAsync",
+    "IrPara",
+    "IrParaPacientesAsync",
+    "MateriaisAtendimentoForm",
+    "ReabrirAsync",
+    "VoltarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Contas.razor",
+   "metodos": [
+    "AdiarAsync",
+    "Baixar",
+    "CancelarAsync",
+    "CarregarAsync",
+    "ContaForm",
+    "ContasFixasForm",
+    "ExportarAsync",
+    "GerarAsync",
+    "HistoricoObrigacaoForm",
+    "NovaConta",
+    "RecebimentoForm",
+    "RecorrenteForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Estoque.razor",
+   "metodos": [
+    "AbrirItem",
+    "CarregarCustosAsync",
+    "CarregarMateriaisAsync",
+    "CarregarTudoAsync",
+    "ExcluirAsync",
+    "ExtratoEstoqueForm",
+    "Inventariar",
+    "InventarioEstoqueForm",
+    "ItemEstoqueForm",
+    "ListaDeComprasAsync",
+    "MateriaisAtendimentoForm",
+    "Movimentar",
+    "MovimentoEstoqueForm",
+    "SalvarModoMateriaisAsync",
+    "ValidadesEstoqueForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/ExtratoDoBanco.razor",
+   "metodos": [
+    "AbrirArquivoAsync",
+    "ConferirAsync",
+    "CruzarAsync",
+    "DesfazerAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/ConfiguracoesFaturamento.razor",
+   "metodos": [
+    "AbrirJuncaoAsync",
+    "AbrirWebService",
+    "AtualizarAsync",
+    "ConvenioForm",
+    "ExcluirConvenioAsync",
+    "ExcluirEspecialidadeAsync",
+    "ExcluirModalidadeAsync",
+    "JuntarConvenioForm",
+    "NovaEspecialidade",
+    "NovaModalidade",
+    "NovoConvenio",
+    "RegrasFamiliaForm",
+    "SalvarAsync",
+    "SalvarClinicaAsync",
+    "SalvarPrazosAsync",
+    "TrocarAba",
+    "WebServiceDoConvenioForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/ConsultaDeGuias.razor",
+   "metodos": [
+    "AbrirHistorico",
+    "BaixaGuiaForm",
+    "BuscarAsync",
+    "CapaAsync",
+    "DarBaixa",
+    "HistoricoGuiaForm",
+    "LimparAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/GlosasERecursos.razor",
+   "metodos": [
+    "AbrirFichaAsync",
+    "CarregarAsync",
+    "DesfazerReapresentacaoAsync",
+    "GerarRecursoAsync",
+    "GuiaGlosasForm",
+    "LimparFiltro",
+    "ReapresentarAsync",
+    "RecuperarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/GuiasFaturadas.razor",
+   "metodos": [
+    "AbrirGlosa",
+    "CapaAsync",
+    "CarregarAsync",
+    "EstornarAsync",
+    "ExportarAsync",
+    "Filtrar",
+    "GlosaForm",
+    "GuiaPdfAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/LotesTiss.razor",
+   "metodos": [
+    "AbrirEnvio",
+    "AbrirRetorno",
+    "BaixarXmlAsync",
+    "CarregarAsync",
+    "EnvioLoteForm",
+    "ExportarAsync",
+    "RetornoLoteForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/NaoConformidadesFaturamento.razor",
+   "metodos": [
+    "CarregarAsync",
+    "LimparFiltro",
+    "ReabrirAsync",
+    "VerJustificativaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/PendenciasFaturamento.razor",
+   "metodos": [
+    "AbrirGlosasAsync",
+    "AbrirLote",
+    "AbrirNaoConformidade",
+    "AbrirRodada",
+    "Anotar",
+    "BaixaGuiaForm",
+    "BaixaLoteForm",
+    "CarregarAsync",
+    "DarBaixa",
+    "ExportarCsvAsync",
+    "ImprimirAsync",
+    "LimparFiltros",
+    "NaoConformidadeForm",
+    "ObservacaoPendenciaForm",
+    "Recortar",
+    "RenovarAsync",
+    "RodadaPendenciasForm",
+    "WhatsappAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/RelatoriosDeGuias.razor",
+   "metodos": [
+    "ExportarCsvAsync",
+    "GerarAsync",
+    "GerarFechamentoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Faturamento/ResumoFaturamento.razor",
+   "metodos": [
+    "CarregarAsync",
+    "GerarFechamentoAsync",
+    "TrocarPeriodoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/FechamentoDeCaixa.razor",
+   "metodos": [
+    "ConferirAsync",
+    "ReabrirAsync",
+    "TrocarDiaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/FluxoDeCaixa.razor",
+   "metodos": [
+    "ExportarAsync",
+    "TrocarJanela"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/AcessosDaClinica.razor",
+   "metodos": [
+    "CarregarAsync",
+    "Editar",
+    "ExcluirAsync",
+    "Novo",
+    "RedefinirSenha",
+    "SenhaProvisoriaForm",
+    "UsuarioForm",
+    "ZerarAutenticadorAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/AuditoriaDoAtendimento.razor",
+   "metodos": [
+    "AbrirAsync",
+    "AlternarEvidencia",
+    "CarregarAsync",
+    "DarNota",
+    "EscolherResultado",
+    "Filtrar",
+    "Focar",
+    "GravarAsync",
+    "RolarAteAsync",
+    "TirarEvidencia",
+    "TrocarPeriodoAsync",
+    "VoltarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/CaixaDosProximosDias.razor",
+   "metodos": [
+    "Alternar",
+    "CarregarAsync",
+    "ExportarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/CampanhasDaClinica.razor",
+   "metodos": [
+    "CarregarAsync",
+    "DispensarAsync",
+    "EnviarAsync",
+    "GerarNpsAsync",
+    "RegistrarNotaAsync",
+    "RegistrarRespostaAsync",
+    "TrocarJanelaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/ConfiguracoesDaClinica.razor",
+   "metodos": [
+    "AbrirExemploAsync",
+    "AtualizarAsync",
+    "AtualizarPendenciasAsync",
+    "CamposPersonalizadosForm",
+    "CoberturaDoConvenioForm",
+    "ConferirBackupAsync",
+    "CopiarAgoraAsync",
+    "CopiarExemploAsync",
+    "EnviarExemploAsync",
+    "EscolherPastaAsync",
+    "ModelosTermoForm",
+    "SalvarClinicaAsync",
+    "SalvarConclusaoAsync",
+    "SalvarCopiaEmAsync",
+    "SalvarCrmAsync",
+    "SalvarFaturamentoAsync",
+    "SalvarOperacaoAsync",
+    "SalvarPoliticaBackupAsync",
+    "SalvarPublicacaoAsync",
+    "SalvarSafeIdAsync",
+    "TestarConexaoAsync",
+    "TrocarAba"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/CustoDeTaxasEImpostos.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ExportarAsync",
+    "TrocarJanelaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/DocumentosEmitidos.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ConferirAsync",
+    "TrocarPeriodoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/GuardaDoProntuario.razor",
+   "metodos": [
+    "CalcularClinicaAsync",
+    "ExportarPacienteAsync",
+    "ExportarTudoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/ImportacaoDePacientes.razor",
+   "metodos": [
+    "EscolherAnexosAsync",
+    "EscolherCsvAsync",
+    "EscolherPacoteAsync",
+    "GerarPreviaAsync",
+    "ImportarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/IndicadoresDaClinica.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ExportarAsync",
+    "TrocarPeriodoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/MargemPorSessao.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ExportarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/MesaDaDirecao.razor",
+   "metodos": [
+    "CarregarAsync",
+    "IrAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/MetasDaClinica.razor",
+   "metodos": [
+    "AbrirNova",
+    "ExcluirAsync",
+    "MetaForm",
+    "TrocarMesAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/OrigensDosPacientes.razor",
+   "metodos": [
+    "CarregarAsync",
+    "TrocarPeriodoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/PrecosPorConvenio.razor",
+   "metodos": [
+    "CarregarAsync",
+    "Editar",
+    "ExcluirAsync",
+    "LimparFiltro",
+    "Novo",
+    "PrecoConvenioForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/RentabilidadePorConvenio.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ExportarAsync",
+    "TrocarJanelaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/TabelaDeRepasse.razor",
+   "metodos": [
+    "AlternarAtivaAsync",
+    "CarregarAsync",
+    "Editar",
+    "LimparFiltro",
+    "Nova",
+    "Reajustar",
+    "ReajusteRegraRepasseForm",
+    "RegraRepasseForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/TendenciasDeAtendimento.razor",
+   "metodos": [
+    "CarregarAsync",
+    "CriarMeta",
+    "ExportarAsync",
+    "LimparAsync",
+    "MetaForm",
+    "TrocarDimensaoAsync",
+    "TrocarMetricaAsync",
+    "TrocarModoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Gestao/TrilhaDeAuditoria.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ExportarAsync",
+    "LimparAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Particular/PacotesDaClinica.razor",
+   "metodos": [
+    "AbrirCatalogo",
+    "AbrirOrcamento",
+    "CancelarAsync",
+    "CarregarAsync",
+    "CatalogoPacotesForm",
+    "ConsumosPacoteForm",
+    "LimparFiltro",
+    "OrcamentoPacoteForm",
+    "PacoteCatalogoForm",
+    "PacoteVendaForm",
+    "UsarSessaoAsync",
+    "Vender"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Particular/PrecosDoParticular.razor",
+   "metodos": [
+    "CarregarAsync",
+    "Editar",
+    "ExcluirAsync",
+    "Novo",
+    "PrecoParticularForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/PlanoDeContas.razor",
+   "metodos": [
+    "AlternarAtivaAsync",
+    "CarregarAsync",
+    "CategoriaForm",
+    "NovaCategoria"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Producao.razor",
+   "metodos": [
+    "TrocarJanelaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/QuemMeDeve.razor",
+   "metodos": [
+    "AbrirWhatsAppAsync",
+    "CarregarAsync",
+    "CopiarCobrancaAsync",
+    "ExportarAsync",
+    "LimparFiltro",
+    "Receber",
+    "RecebimentoForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recebiveis.razor",
+   "metodos": [
+    "CarregarAsync",
+    "ConfirmarAsync",
+    "DesfazerAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/AgendaDoDia.razor",
+   "metodos": [
+    "AbrirElegibilidade",
+    "AgendamentoForm",
+    "AgirAsync",
+    "AlternarVencidos",
+    "CancelarAsync",
+    "CarregarAsync",
+    "DarOPassoAsync",
+    "EditarAsync",
+    "ElegibilidadeDaAgendaForm",
+    "EscolherResposta",
+    "EscolherSituacao",
+    "HorarioDaAgendaForm",
+    "ImprimirFolhaAsync",
+    "IrParaAsync",
+    "LimparFiltros",
+    "ManteveAsync",
+    "NovoHorarioAsync",
+    "ReservaSemFichaForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/ConfirmacoesDeAgenda.razor",
+   "metodos": [
+    "AbrirAgendaAsync",
+    "AvisarProximoAsync",
+    "CarregarAsync",
+    "ConfirmouAsync",
+    "DispensarAsync",
+    "Filtrar",
+    "GerarAsync",
+    "RemarcarAsync",
+    "TrocarDiaAsync",
+    "WhatsappAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/ConsultasDeConvenio.razor",
+   "metodos": [
+    "CarregarAsync",
+    "LimparFiltro",
+    "RenovarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/ConversasDoWhatsApp.razor",
+   "metodos": [
+    "AbrirAcompanhamentoAsync",
+    "AbrirAgenda",
+    "AbrirCancelar",
+    "AbrirConferirFicha",
+    "AbrirContato",
+    "AbrirConversaAsync",
+    "AbrirFichaAsync",
+    "AbrirModelosAsync",
+    "AbrirNovaConversa",
+    "AbrirSaudacaoAsync",
+    "AcaoDoClipe",
+    "AcaoNaConversa",
+    "AcaoNaMensagem",
+    "AcionarAsync",
+    "AgendamentoForm",
+    "AgendarAsync",
+    "AgendarNoCampoAsync",
+    "AlternarAgenda",
+    "AlternarBusca",
+    "AlternarContato",
+    "AlternarEtiquetaAsync",
+    "BotaoPedido",
+    "CadastrarAsync",
+    "CancelarAgendadaAsync",
+    "CancelarHorarioPelaConversaForm",
+    "CarregarAnteriores",
+    "ComoFoiForm",
+    "ConferirFichaDaConversaForm",
+    "ConfirmouAsync",
+    "DesfazerSemDor",
+    "EncaixarEm",
+    "EncaixarNoDia",
+    "EnviarAsync",
+    "EnviarContatoAsync",
+    "EnviarHorariosLivres",
+    "EnviarModeloAsync",
+    "EnviarServicoAsync",
+    "EscolherDiaAsync",
+    "EscolherModelo",
+    "EscolherNaBarraAsync",
+    "EscolherVaga",
+    "FecharConversa",
+    "IniciarRemarcarReserva",
+    "IrAoAchadoAsync",
+    "IrParaAMensagem",
+    "IrParaCitadaAsync",
+    "IrParaMesAsync",
+    "LigarCandidataAsync",
+    "ManterAsync",
+    "MarcarResolvidaAsync",
+    "MudarMesDaAgendaAsync",
+    "NaoVemAsync",
+    "NovaConversaForm",
+    "PedirSugestoesAsync",
+    "PorEmoji",
+    "ReagirAsync",
+    "ReservaSemFichaForm",
+    "ReservarAsync",
+    "SaudacaoForm",
+    "SugerirComSemDorAsync",
+    "TentarDeNovoAsync",
+    "TransferirConversaForm",
+    "TrocarFichaDaConversaAsync",
+    "UsarRapida"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/DocumentosDaRecepcao.razor",
+   "metodos": [
+    "AgirAsync",
+    "AlternarSoDoPacienteAsync",
+    "AssinarPendenteAsync",
+    "ConferirAsync",
+    "DocumentoForm",
+    "EmitirAsync",
+    "EnvioAoPacienteForm",
+    "Escolher",
+    "EscolherPaciente",
+    "IrParaAsync",
+    "LimparBusca",
+    "OrcamentoLivreForm",
+    "SeguirSemPaciente",
+    "SegundaViaConferidaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/FichaDoBalcao.razor",
+   "metodos": [
+    "AbrirNaAgendaAsync",
+    "AbrirProntuarioAsync",
+    "CobrancaDoPacienteForm",
+    "EditarCadastroAsync",
+    "IrParaPacientesAsync",
+    "MarcarAsync",
+    "ReceberAsync",
+    "VoltarAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/GradeDaAgenda.razor",
+   "metodos": [
+    "AbrirEspera",
+    "AbrirHorario",
+    "AbrirHorarios",
+    "AgendamentoForm",
+    "AgendarNaFaixaAsync",
+    "AndarAsync",
+    "AndarMes",
+    "BloqueioForm",
+    "BuscarVagasAsync",
+    "CarregarAsync",
+    "ConciliacaoAgendaForm",
+    "Conciliar",
+    "ConfirmarAmanhaAsync",
+    "EscolherSituacao",
+    "EscolherVagaAsync",
+    "FecharAgenda",
+    "HorarioDaAgendaForm",
+    "HorariosDeAtendimentoForm",
+    "ImprimirFolhaAsync",
+    "IrParaAsync",
+    "LimparFiltros",
+    "ListaEsperaPainelForm",
+    "NovoHorarioAsync",
+    "TrocarModoAsync",
+    "VerPedidosAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/InicioRecepcao.razor",
+   "metodos": [
+    "AbrirFichaAsync",
+    "AbrirItemAsync",
+    "AcaoDaLinhaAsync",
+    "CarregarAsync",
+    "CobrarGuiaAsync",
+    "HorarioDaAgendaForm",
+    "MarcarAtendimentoAsync",
+    "ParabenizarAsync",
+    "VerAgendaDoDiaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/LancamentosDoBalcao.razor",
+   "metodos": [
+    "AbrirRelatorioAsync",
+    "CarregarAsync",
+    "CarregarRelatorioAsync",
+    "DetalheDoAtendimentoForm",
+    "Estornar",
+    "EstornoAtendimentoForm",
+    "ExportarCsvAsync",
+    "ExportarRelatorioAsync",
+    "Filtrar",
+    "HojeAsync",
+    "LimparFiltroDoRelatorioAsync",
+    "RelPeriodoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/OcupacaoPorEspecialidade.razor",
+   "metodos": [
+    "EscolherAsync",
+    "MudarSemanaAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/PacientesDoBalcao.razor",
+   "metodos": [
+    "AbrirFichaAsync",
+    "AlternarRecorteAsync",
+    "CarregarMaisAsync",
+    "ImportarAsync",
+    "LargarRecorte",
+    "MarcarAsync",
+    "NovoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/PagamentosDoBalcao.razor",
+   "metodos": [
+    "CarregarAsync",
+    "Receber",
+    "ReceberPagamentoForm",
+    "ReciboAsync",
+    "RecibosDeCadaUmAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/PedidosDaEnfermagem.razor",
+   "metodos": [
+    "AbrirAsync",
+    "AtualizarClicadoAsync",
+    "Filtrar",
+    "PedidoDaEnfermagemForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor",
+   "metodos": [
+    "AbrirBloqueio",
+    "AbrirHorario",
+    "AbrirProfissional",
+    "AbrirSala",
+    "BloqueioForm",
+    "CarregarAsync",
+    "EmpurrarAsync",
+    "ExcluirProfissionalAsync",
+    "ExcluirSalaAsync",
+    "HorariosDeAtendimentoForm",
+    "ProfissionalForm",
+    "ReabrirAsync",
+    "SalaForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Recepcao/VisaoGeralDaAgenda.razor",
+   "metodos": [
+    "AbrirCelulaAsync",
+    "AbrirDiaAsync",
+    "AbrirHorarioAsync",
+    "AbrirHorarios",
+    "AgendarAsync",
+    "AndarAsync",
+    "AtualizarAsync",
+    "BloqueioForm",
+    "ConciliacaoAgendaForm",
+    "Conciliar",
+    "EscolherModoAsync",
+    "FecharAgenda",
+    "FiltrarAsync",
+    "HojeAsync",
+    "HorarioDaAgendaForm",
+    "HorariosDeAtendimentoForm",
+    "ImprimirFolhaAsync",
+    "ListaDeEspera",
+    "ListaEsperaPainelForm",
+    "MarcarNoVaoAsync",
+    "ReservaSemFichaForm",
+    "VerVencidosAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Relacionamento/Fila360.razor",
+   "metodos": [
+    "AbrirConfigurar",
+    "AbrirEquipe",
+    "AbrirEscuta",
+    "AbrirFicha",
+    "AbrirFiltros",
+    "AbrirGerarRecall",
+    "AbrirMeta",
+    "AlternarEscuta",
+    "AlternarGrupo",
+    "AlternarMais",
+    "CarregarAsync",
+    "ConfigurarAcompanhamentoForm",
+    "ConversaDoPacienteForm",
+    "EquipeAcompanhamentoForm",
+    "EscutaForm",
+    "ExecutarPassoAsync",
+    "ExportarAsync",
+    "GerarRecallForm",
+    "LimparFiltros",
+    "MaisFiltrosAcompanhamentoForm",
+    "MetaForm",
+    "PerguntarAsync",
+    "TrocarEscopo",
+    "TrocarVisao"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/Repasses.razor",
+   "metodos": [
+    "AbrirApuracoesAsync",
+    "AbrirFechar",
+    "AbrirPagamento",
+    "AbrirRelatorio",
+    "AbrirVistaFechamento",
+    "AbrirVistaRelatorioAsync",
+    "Alternar",
+    "AlternarMedicoDoRelatorio",
+    "ApuracoesAntigasForm",
+    "AtendimentosPorProfissionalForm",
+    "CadastrarRegra",
+    "CancelarAsync",
+    "CarregarAsync",
+    "CarregarRelatorioAsync",
+    "CsvAsync",
+    "DefinirMarcoAsync",
+    "DemonstrativoAsync",
+    "ExportarPdfDoMedicoAsync",
+    "ExportarPdfsDoFiltroAsync",
+    "ExportarPlanilhaDoRelatorioAsync",
+    "FecharRepasseForm",
+    "IrParaConciliacaoAsync",
+    "IrParaTabelaAsync",
+    "LimparFiltrosDoRelatorioAsync",
+    "PagamentoRepasseForm",
+    "RegraRepasseForm",
+    "RelPeriodoAsync",
+    "TrocarEscopoAsync"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/ResultadoDoMes.razor",
+   "metodos": [
+    "DefinirTeto",
+    "ExcluirTetoAsync",
+    "ExportarAsync",
+    "IrParaMetasAsync",
+    "OrcamentoForm"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/SalaDeInfusao.razor",
+   "metodos": [
+    "AbrirFolhaAsync",
+    "AbrirPorCodigoAsync",
+    "AnotarAsync",
+    "CarregarAsync",
+    "EscolherPacienteForm",
+    "ImprimirAsync",
+    "RegistrarExterna"
+   ]
+  },
+  {
+   "arquivo": "src/Clinica.Ui.Blazor/Telas/TaxasEImpostos.razor",
+   "metodos": [
+    "AbrirTaxa",
+    "AbrirTributo",
+    "ApurarAsync",
+    "ExcluirTaxaAsync",
+    "ExcluirTributoAsync",
+    "ExportarApuracaoAsync",
+    "SalvarAliquotaAsync",
+    "SimularAsync",
+    "TaxaForm",
+    "TributoForm",
+    "TrocarAbaAsync"
+   ]
+  }
+ ],
+ "permissoesPadrao": {
+  "Recepcao": [
+   "ColherAssinaturaPaciente",
+   "EditarAgenda",
+   "EditarPaciente",
+   "GerenciarCampanhas",
+   "LancarAtendimento",
+   "MovimentarFila",
+   "VenderPacote",
+   "VerAgenda",
+   "VerDocumentos",
+   "VerFichaPaciente"
+  ],
+  "Profissional": [
+   "ColherAssinaturaPaciente",
+   "EditarProntuario",
+   "LancarAtendimento",
+   "MovimentarFila",
+   "Prescrever",
+   "VerAgenda",
+   "VerDocumentos",
+   "VerFichaPaciente",
+   "VerProntuario"
+  ],
+  "Financeiro": [
+   "EditarFinanceiro",
+   "VenderPacote",
+   "VerAgenda",
+   "VerDocumentos",
+   "VerFichaPaciente",
+   "VerFinanceiro"
+  ],
+  "Faturista": [
+   "BaixarGuia",
+   "EditarPaciente",
+   "GerenciarLotesTiss",
+   "LancarAtendimento",
+   "RegistrarGlosa",
+   "VerAgenda",
+   "VerFaturamento",
+   "VerFichaPaciente"
+  ],
+  "Enfermagem": [
+   "ChecarPrescricao",
+   "ColherAssinaturaPaciente",
+   "RegistrarEvolucaoEnfermagem",
+   "VerAgenda",
+   "VerFichaPaciente",
+   "VerProntuario"
+  ],
+  "Gerente": [
+   "AnonimizarDados",
+   "BaixarGuia",
+   "ChecarPrescricao",
+   "ColherAssinaturaPaciente",
+   "ConfigurarFaturamento",
+   "DefinirMetas",
+   "DispensarRodadaPendencias",
+   "EditarAgenda",
+   "EditarFinanceiro",
+   "EditarPaciente",
+   "EditarProntuario",
+   "EstornarBaixa",
+   "GerenciarCampanhas",
+   "GerenciarEquipe",
+   "GerenciarLotesTiss",
+   "GerenciarUsuarios",
+   "LancarAtendimento",
+   "MarcarNaoConformidade",
+   "MovimentarFila",
+   "Prescrever",
+   "RegistrarEvolucaoEnfermagem",
+   "RegistrarGlosa",
+   "VenderPacote",
+   "VerAgenda",
+   "VerAuditoria",
+   "VerDocumentos",
+   "VerFaturamento",
+   "VerFichaPaciente",
+   "VerFinanceiro",
+   "VerIndicadores",
+   "VerProntuario"
+  ],
+  "Psicologia": [
+   "ColherAssinaturaPaciente",
+   "EditarProntuario",
+   "LancarAtendimento",
+   "MovimentarFila",
+   "VerAgenda",
+   "VerDocumentos",
+   "VerFichaPaciente",
+   "VerProntuario"
+  ]
+ }
+}
