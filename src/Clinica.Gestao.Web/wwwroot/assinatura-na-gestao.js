@@ -16,7 +16,7 @@
   // A autorização EM ANDAMENTO (dez/2026, laudo 2026/0535): o atalho do portal na tela inicial do iPhone (e o navegador
   // embutido de outros apps) é recarregado pelo iOS na volta do app SafeID — a aba nova perde o sessionStorage e a volta
   // da Safeweb (?assinatura=) às vezes nem chega. A marca abaixo fica no localStorage (sobrevive ao recarregar), só com o
-  // identificador opaco, o número do documento e o endereço da Safeweb (nenhum dado de paciente), e vale 5 minutos, o
+  // identificador opaco e o instante de início, e vale 5 minutos, o
   // mesmo prazo da autorização no servidor. Ao reabrir, a gestão retoma por ela; a assinatura continua exigindo a
   // sessão original e a confirmação explícita "Assinar e arquivar".
   const PENDENTE = 'safeid-pendente';
@@ -26,7 +26,7 @@
   function lerPendente() {
     try {
       const p = JSON.parse(localStorage.getItem(PENDENTE) || 'null');
-      if (p && typeof p.id === 'string' && Date.now() - Number(p.em) < PRAZO_PENDENTE) return p;
+      if (p && typeof p.id === 'string' && Number(p.em) <= Date.now() && Date.now() - Number(p.em) < PRAZO_PENDENTE) return p;
       if (p) localStorage.removeItem(PENDENTE);
     } catch { /* nada */ }
     return null;
@@ -130,12 +130,12 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
     d.addEventListener('close', () => URL.revokeObjectURL(url));
     let arquivoPdf = null;
     try { arquivoPdf = new File([blob], arquivo, { type: 'application/pdf' }); } catch { /* navegador sem File */ }
-    if (arquivoPdf && navigator.canShare?.({ files: [arquivoPdf] })) botao(d, 'Compartilhar', false, async () => {
+    if (arquivoPdf && navigator.share && navigator.canShare?.({ files: [arquivoPdf] })) botao(d, 'Compartilhar', false, async () => {
       try { await navigator.share({ files: [arquivoPdf], title: arquivo }); }
       catch (e) { if (e?.name !== 'AbortError') throw new Error('Não foi possível compartilhar agora. Use Abrir PDF.'); }
     });
     if (ios) botao(d, 'Abrir PDF', false, async () => { location.assign(pdf(documento)); });
-    else botao(d, 'Baixar PDF', false, async () => {
+    botao(d, 'Baixar PDF', false, async () => {
       const a = document.createElement('a'); a.href = url; a.download = arquivo; document.body.appendChild(a); a.click(); a.remove();
     });
     botao(d, 'Fechar', true, async () => d.close());
@@ -248,14 +248,18 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
       catch (e) {
         // Ficou uma autorização desta sessão pendurada (o iPhone recarregou o atalho na volta do SafeID): em vez de
         // só o erro, a gestão a retoma — quem já autorizou no celular termina a anterior.
-        if (e.status === 409 && lerPendente()) { responder({ frase: 'Há uma assinatura com SafeID em andamento: continue por ela.', erro: false }); d.close(); await retomar(); return; }
+        if (e.status === 409) {
+          const anterior = await api('/clinico/safeid/pendente');
+          if (!anterior?.id) throw e;
+          guardarPendente({ id: anterior.id, em: Date.now() });
+          responder({ frase: 'Há uma assinatura com SafeID em andamento: continue por ela.', erro: false }); d.close(); await retomar(); return; }
         throw e;
       }
       let url;
       try { url = new URL(r?.url); } catch { throw new Error('Endereço de autorização indisponível.'); }
       if (url.protocol !== 'https:' || !SAFEWEB.includes(url.hostname)) throw new Error('Endereço de autorização indisponível.');
-      try { sessionStorage.setItem(MARCA, JSON.stringify({ documento: c.documento, numero: c.numero || null, em: Date.now() })); } catch { /* sem armazenamento: a volta cai no Consultório, que conclui do mesmo jeito */ }
-      if (typeof r.id === 'string') guardarPendente({ id: r.id, url: url.href, documento: c.documento, numero: c.numero || null, em: Date.now() });
+      try { sessionStorage.setItem(MARCA, JSON.stringify({ id: r.id, url: url.href, documento: c.documento, numero: c.numero || null, em: Date.now() })); } catch { /* sem armazenamento: a volta cai no Consultório, que conclui do mesmo jeito */ }
+      if (typeof r.id === 'string') guardarPendente({ id: r.id, em: Date.now() });
       d.dataset.saindo = '1'; // a página vai sair: os botões ficam travados (dois toques não pedem duas autorizações)
       responder({ saiu: true });
       // A resposta ao servidor sai antes de a página trocar; a mesma aba vai à Safeweb (sem pop-up).
@@ -324,22 +328,34 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
       try { a = await api('/clinico/safeid/' + encodeURIComponent(id)); }
       catch (e) {
         // Autorização vencida (5 min) ou de outra sessão: a marca guardada some; só a volta pela URL merece o aviso.
-        if (e.status === 404 && !daUrl) { esquecerPendente(); return; }
+        if ([404,410].includes(e.status)) { esquecerPendente(); aviso('Autorização indisponível', 'A autorização expirou ou não pertence a esta sessão. Confira o documento antes de tentar de novo.'); return; }
         throw e;
+      }
+      function oferecerCancelamento(d) {
+        botao(d, 'Cancelar autorização', false, async () => {
+          await api('/clinico/safeid/' + encodeURIComponent(id) + '/cancelar', {});
+          esquecerPendente();
+          d.close();
+          aviso('Autorização cancelada', 'O documento permanece sem assinatura.');
+        });
       }
       const nome = 'Documento nº ' + (marca?.documento === a.documento && marca?.numero ? marca.numero : a.documento);
       if (a.situacao === 'concluido') { esquecerPendente(); aviso('Documento assinado', `${nome}: assinado com SafeID e arquivado.`, a.documento); return; }
-      if (a.situacao === 'aguardando' && !daUrl && pendente?.url) {
-        const d = janela('Assinatura em andamento', `<p><strong>${esc(nome)}</strong></p><p>O SafeID ainda não devolveu a autorização para o portal. Se você já autorizou no celular e o portal voltou para o início, toque em <strong>Continuar no SafeID</strong> para terminar.</p>`);
-        botao(d, 'Continuar no SafeID', true, async () => {
-          let destino;
-          try { destino = new URL(pendente.url); } catch { throw new Error('Endereço de autorização indisponível.'); }
-          if (destino.protocol !== 'https:' || !SAFEWEB.includes(destino.hostname)) throw new Error('Endereço de autorização indisponível.');
-          try { sessionStorage.setItem(MARCA, JSON.stringify({ documento: a.documento, numero: pendente.numero || null, em: Date.now() })); } catch { /* nada */ }
-          d.dataset.saindo = '1';
-          location.assign(destino.href);
-        });
-        botao(d, 'Desistir', false, async () => { esquecerPendente(); d.close(); });
+      if (a.situacao === 'aguardando' || a.situacao === 'assinando') {
+        const d = janela('Aguardando autorização no SafeID', `<p><strong>${esc(nome)}</strong></p><p>Se já autorizou pelo aplicativo, toque em Verificar.</p>`);
+        d.dataset.aguardando = '1';
+        botao(d, 'Verificar', true, async () => { d.close(); await retomar(); });
+        if (a.situacao === 'aguardando') {
+          if (marca?.id === id && marca.url) botao(d, 'Continuar no SafeID', false, async () => {
+            const destino = new URL(marca.url);
+            if (destino.protocol !== 'https:' || !SAFEWEB.includes(destino.hostname)) throw new Error('Endereço de autorização indisponível.');
+            try { sessionStorage.setItem(MARCA, JSON.stringify(marca)); } catch {}
+            d.dataset.saindo = '1';
+            location.assign(destino.href);
+          });
+          oferecerCancelamento(d);
+        }
+        botao(d, 'Voltar', false, async () => d.close());
         return;
       }
       if (a.situacao !== 'autorizado') { esquecerPendente(); aviso('Assinatura não concluída', 'A autorização do SafeID não foi concluída ou expirou. Confira o documento antes de assinar novamente.', a.documento); return; }
@@ -353,7 +369,8 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
         try { abriu = await mostrarPdf(a.documento, nome, `${nome}: assinado com SafeID e arquivado`); } catch { /* cai no aviso com o link */ }
         if (!abriu) aviso('Documento assinado', `${nome}: assinado com SafeID e arquivado.`, a.documento);
       });
-      botao(d, 'Cancelar', false, async () => d.close());
+      oferecerCancelamento(d);
+      botao(d, 'Voltar', false, async () => d.close());
     } catch (e) {
       aviso('Assinatura não concluída', e.status === 401 || e.status === 403 ? await motivoDaRecusa(e) : e.message, null);
     } finally { retomando = false; }
@@ -364,5 +381,9 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
   // A volta do app SafeID sem recarregar a página (o iPhone só devolve a aba): confere a autorização em andamento.
   // Voltar (seta do navegador) da Safeweb devolve a página como estava: a janela antiga sai e entra a da assinatura em andamento.
   window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('dialog.assinatura-gestao[open]').forEach(x => x.close()); retomar(); } });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lerPendente()) retomar(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lerPendente()) {
+    const d = document.querySelector('dialog.assinatura-gestao[open]');
+    if (d?.dataset.aguardando || d?.dataset.saindo) d.close();
+    retomar();
+  } });
 })();
