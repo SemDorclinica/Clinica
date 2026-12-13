@@ -244,6 +244,40 @@ public sealed partial class AtendimentoTabletTests : IDisposable
     public void Documento_vazio_pede_o_conteudo_do_tipo_escolhido(string tipo, string frase)
         => Assert.Equal(frase, AtendimentoTabletService.FraseSemConteudo(tipo));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Assinatura_do_laudo_exige_emitente_e_documento_vigente(bool comHorario)
+    {
+        await Preparar();
+        var agenda = comHorario ? horario.Id : 0;
+        var doc = new DocumentoClinico
+        {
+            PacienteId = horario.PacienteId, ProfissionalId = horario.ProfissionalId,
+            AgendamentoId = comHorario ? horario.Id : null, Tipo = TipoDocumentoClinico.LaudoMedico,
+            Corpo = "Laudo fictício", Numero = "L1", CodigoVerificacao = "LAUDOTESTE"
+        };
+        db.DocumentosClinicos.Add(doc);
+        await db.SaveChangesAsync();
+        Task Conferir() => svc.ExigirDocumentoAsync(sessao, agenda, "documento", doc.Id, true, default);
+        await Conferir();
+
+        doc.ProfissionalId = outro.ProfissionalId;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
+        doc.ProfissionalId = horario.ProfissionalId;
+        foreach (var tipo in new[] { TipoDocumentoClinico.Consentimento, TipoDocumentoClinico.TermoProcedimento })
+        {
+            doc.Tipo = tipo;
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
+        }
+        doc.Tipo = TipoDocumentoClinico.LaudoMedico;
+        doc.CanceladoEm = horario.DataHora;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
+    }
+
     private sealed class Relogio : TimeProvider
     {private DateTimeOffset agora=new(2026,9,16,14,0,0,TimeSpan.Zero);public override DateTimeOffset GetUtcNow()=>agora;public void Avancar(TimeSpan t)=>agora+=t;
 }
