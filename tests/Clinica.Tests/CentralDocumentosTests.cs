@@ -191,6 +191,21 @@ public class CentralDocumentosTests : IDisposable
     // ---------------- A lista unificada ----------------
 
     [Fact]
+    public async Task Emitidas_usa_data_e_id_mesmo_quando_o_relogio_diverge()
+    {
+        var paciente = await PacienteAsync();
+        var profissional = await ProfissionalAsync();
+        var primeira = await ReceitaAsync(paciente, profissional);
+        var segunda = await ReceitaAsync(paciente, profissional);
+        var antiga = await ReceitaAsync(paciente, profissional, Dia.AddDays(-1));
+        primeira.CriadoEm = Dia.ToDateTime(new TimeOnly(12, 0));
+        segunda.CriadoEm = Dia.ToDateTime(new TimeOnly(10, 0));
+        await _db.SaveChangesAsync();
+        var folhas = await _central.EmitidasAsync(Inicio, Fim);
+        folhas.Select(f => f.DocumentoId).Should().Equal(segunda.Id, primeira.Id, antiga.Id);
+    }
+
+    [Fact]
     public async Task Emitidas_TrazClinicoEFinanceiroNaMESMALista()
     {
         var paciente = await PacienteAsync();

@@ -84,17 +84,17 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
         var evolucoes=await db.Evolucoes.AsNoTracking().Where(e=>e.PacienteId==id&&e.CanceladaEm==null).OrderByDescending(e=>e.Data).ThenByDescending(e=>e.Id).Skip(skip).Take(26)
             .Select(e=>new {e.Id,e.Data,e.QueixaPrincipal,e.HistoriaDoencaAtual,e.ExameFisico,e.HipoteseDiagnostica,e.CidSessao,e.Conduta,e.TextoEvolucao,e.Orientacoes,e.PlanoTerapeutico,e.EvaAntes,e.EvaDepois,e.RetornoSugeridoEm,e.RetornoSugeridoNota,e.Encaminhamento,
                 Profissional=e.Profissional==null?e.CriadoPor:e.Profissional.Nome,TemMapa=db.MapasCorporais.Any(m=>m.EvolucaoId==e.Id)}).ToListAsync(ct);
-        var documentos=await db.DocumentosClinicos.AsNoTracking().Where(d=>d.PacienteId==id&&d.CanceladoEm==null).OrderByDescending(d=>d.Id).Skip(skip).Take(26)
+        var documentos=await db.DocumentosClinicos.AsNoTracking().Where(d=>d.PacienteId==id&&d.CanceladoEm==null).OrderByDescending(d=>d.Data).ThenByDescending(d=>d.Id).Skip(skip).Take(26)
             .Select(d=>new {d.Id,d.Numero,Tipo=d.Tipo.ToString(),d.Titulo,d.Corpo,d.CorpoFormatado,d.Observacoes,d.ObservacoesFormatadas,d.DiasAfastamento,d.Data,d.AssinadoEm,d.PacienteAssinadoEm,d.AgendamentoId,Proprio=d.ProfissionalId==u.ProfissionalId,
                 Itens=d.Itens.OrderBy(i=>i.Ordem).Select(i=>new {i.Descricao,i.DescricaoFormatada,i.Detalhe,i.DetalheFormatado,i.Quantidade})}).ToListAsync(ct);
         // Clínico A4 (homologação dez/2026): documento cancelado ou substituído continua no histórico da ficha,
         // marcado como tal e sem ação. Vem em lista separada para o portal antigo, que não conhece a marca,
         // não o mostrar como válido.
-        var documentosCancelados=(await db.DocumentosClinicos.AsNoTracking().Where(d=>d.PacienteId==id&&d.CanceladoEm!=null).OrderByDescending(d=>d.Id).Skip(skip).Take(26)
+        var documentosCancelados=(await db.DocumentosClinicos.AsNoTracking().Where(d=>d.PacienteId==id&&d.CanceladoEm!=null).OrderByDescending(d=>d.Data).ThenByDescending(d=>d.Id).Skip(skip).Take(26)
             .Select(d=>new {d.Id,d.Numero,Tipo=d.Tipo.ToString(),d.Titulo,d.Data,d.CanceladoEm,d.MotivoCancelamento}).ToListAsync(ct))
             .Select(d=>new {d.Id,d.Numero,d.Tipo,d.Titulo,d.Data,d.CanceladoEm,d.MotivoCancelamento,Situacao=SituacaoDocumentoTablet.DoCancelamento(d.MotivoCancelamento)}).ToList();
         var podePrescreverInfusao=u.Pode(Permissao.Prescrever);var podeChecarInfusao=u.Pode(Permissao.ChecarPrescricao);
-        var infusoes=await db.PrescricoesInternas.AsNoTracking().Where(x=>x.PacienteId==id).OrderByDescending(x=>x.Id).Skip(skip).Take(26)
+        var infusoes=await db.PrescricoesInternas.AsNoTracking().Where(x=>x.PacienteId==id).OrderByDescending(x=>x.Data).ThenByDescending(x=>x.Id).Skip(skip).Take(26)
             .Select(x=>new {x.Id,x.Numero,x.ModoSemAssinatura,x.LiberadaSemAssinaturaEm,x.Data,x.Hora,Situacao=x.DevolvidaEm!=null?"Devolvida":x.OrigemEnfermagem&&x.AssinadaEm == null && x.LiberadaSemAssinaturaEm == null&&x.Situacao==SituacaoPrescricao.Encerrada?(x.ModoSemAssinatura||x.Assinaturas.Any(a=>a.Papel==PapelAssinatura.Executante&&a.ArquivoId!=null)?"AguardaMedico":"AguardaEnfermagem"):x.Situacao.ToString(),x.AssinadaEm,x.EncerradaEm,x.CanceladaEm,x.MotivoCancelamento,x.DevolvidaEm,x.MotivoDevolucao,x.RetificaPrescricaoId,RetificadaPorId=x.Retificacao!=null?x.Retificacao.Id:(int?)null,x.OrigemEnfermagem,x.OrientacaoExterna,x.Indicacao,x.IndicacaoFormatada,x.Observacoes,x.ObservacoesFormatadas,x.AgendamentoId,Proprio=x.ProfissionalId==u.ProfissionalId,PodeCancelar=x.CanceladaEm==null&&x.DevolvidaEm==null&&((podePrescreverInfusao&&x.ProfissionalId==u.ProfissionalId)||(x.OrigemEnfermagem&&podeChecarInfusao&&x.RegistradaPorUsuarioId==u.Id))&&(x.OrigemEnfermagem||(x.Situacao == SituacaoPrescricao.Assinada || x.Situacao == SituacaoPrescricao.Liberada)&&!x.Itens.Any(i=>i.Checagens.Any())),Assinaturas=x.Assinaturas.Select(a=>new {Papel=a.Papel.ToString(),a.NomeAssinante,a.RegistroConselho,a.AssinadoEm,PrescricaoArquivada=a.ArquivoId!=null,RegistroArquivado=a.ArquivoRegistroId!=null}),
                 x.DiluicaoUnica,x.DiluenteGlobal,x.VolumeTotal,Itens=x.Itens.OrderBy(i=>i.Ordem).Select(i=>new {i.GrupoInfusao,i.Descricao,i.DescricaoFormatada,i.Dose,Via=i.Via.ToString(),i.Diluente,i.Volume,i.TempoInfusao,i.HoraPrevista,i.SeNecessario,i.Observacoes,i.ObservacoesFormatadas,i.SuspensoEm,i.MotivoSuspensao})}).ToListAsync(ct);
         var medidas=await db.MedidasClinicas.AsNoTracking().Where(m=>m.PacienteId==id&&m.CanceladaEm==null).OrderByDescending(m=>m.Data).ThenByDescending(m=>m.Id).Skip(skip).Take(26)
@@ -228,8 +228,13 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             _ => pendencias
         };
         var total=await filtradas.CountAsync(ct);
-        var folhas=await filtradas.Include(p=>p.Paciente).Include(p=>p.Itens).ThenInclude(i=>i.Checagens).Include(p=>p.Assinaturas)
-            .OrderBy(p=>p.Data).ThenBy(p=>p.Id).Skip(pagina*50).Take(51).ToListAsync(ct);
+        // A fila operacional da enfermagem (inclusive a mista) prioriza pendências antigas.
+        var listaMedica = etapa is "revisarRascunho" or "assinarMedico" || (!podeExecutar && podePrescrever);
+        var ordenadas = listaMedica
+            ? filtradas.OrderByDescending(p => p.Data).ThenByDescending(p => p.Id)
+            : filtradas.OrderBy(p => p.Data).ThenBy(p => p.Id);
+        var folhas=await ordenadas.Include(p=>p.Paciente).Include(p=>p.Itens).ThenInclude(i=>i.Checagens).Include(p=>p.Assinaturas)
+            .Skip(pagina*50).Take(51).ToListAsync(ct);
         return new {Pagina=pagina,Etapa=etapa,Mais=folhas.Count>50,Total=total,
             Resumo=new {ExecucaoEnfermagem=execucaoEnfermagem,AssinaturaEnfermagem=assinaturaEnfermagem,
                 AssinaturaMedica=assinaturaMedica,DevolvidasEnfermagem=devolvidasEnfermagem,

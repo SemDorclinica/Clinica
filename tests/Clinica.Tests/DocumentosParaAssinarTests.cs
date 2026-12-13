@@ -46,10 +46,13 @@ public sealed class DocumentosParaAssinarTests : IDisposable
         Doc(TipoDocumentoClinico.Receita, eu, d => d.CanceladoEm = DateTime.Now);          // cancelada
         Doc(TipoDocumentoClinico.Receita, outra);                                          // de outra profissional
         Doc(TipoDocumentoClinico.TermoProcedimento, eu);                                   // termo: o paciente assina
+        var anterior = Doc(TipoDocumentoClinico.Receita, eu, d => d.Data = d.Data.AddDays(-1));
         _db.SaveChanges(); _db.ChangeTracker.Clear();
 
         var lidos = await new ClinicaRepositorio(_db).DocumentosParaAssinarAsync(eu.Id);
-        lidos.Select(d => d.Id).Should().Equal(semAtendimento.Id, atestado.Id);
+        lidos.Select(d => d.Id).Should().Equal(atestado.Id, semAtendimento.Id, anterior.Id);
+        var topo = await new ClinicaRepositorio(_db).DocumentosParaAssinarAsync(eu.Id, limite: 1);
+        topo.Single().Id.Should().Be(atestado.Id);
         lidos.Should().OnlyContain(d => d.Paciente != null && d.Paciente.Nome == "Paciente Fictícia");
         DocumentosParaAssinar.Tipos.Should().Contain(TipoDocumentoClinico.Receita).And.NotContain(TipoDocumentoClinico.TermoProcedimento);
     }

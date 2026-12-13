@@ -143,11 +143,11 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 x.Conduta, x.TextoEvolucao, x.Orientacoes, x.PlanoTerapeutico,
                 TemMapa = db.MapasCorporais.Any(m => m.EvolucaoId == x.Id)}).ToListAsync(ct);
         var docs = await db.DocumentosClinicos.AsNoTracking().Where(d => d.PacienteId == a.PacienteId && d.CanceladoEm == null)
-            .OrderByDescending(d => d.Id).Take(30).Select(d => new {d.Id, d.Numero, Tipo = d.Tipo.ToString(), d.Titulo,
+            .OrderByDescending(d => d.Data).ThenByDescending(d => d.Id).Take(30).Select(d => new {d.Id, d.Numero, Tipo = d.Tipo.ToString(), d.Titulo,
                 d.Corpo,d.CorpoFormatado, d.Observacoes,d.ObservacoesFormatadas, d.DiasAfastamento, d.Data, d.AgendamentoId, d.AssinadoEm, Proprio = d.ProfissionalId == u.ProfissionalId,
                 Itens=d.Itens.OrderBy(i=>i.Ordem).Select(i=>new {i.Descricao,i.DescricaoFormatada,i.Detalhe,i.DetalheFormatado,i.Quantidade})}).ToListAsync(ct);
         var infusoes = await db.PrescricoesInternas.AsNoTracking().Where(p => p.PacienteId == a.PacienteId && p.CanceladaEm == null)
-            .OrderByDescending(p => p.Id).Take(20).Select(p => new {p.Id, p.Numero, p.Indicacao,p.IndicacaoFormatada, p.Observacoes,p.ObservacoesFormatadas, p.Data,
+            .OrderByDescending(p => p.Data).ThenByDescending(p => p.Id).Take(20).Select(p => new {p.Id, p.Numero, p.Indicacao,p.IndicacaoFormatada, p.Observacoes,p.ObservacoesFormatadas, p.Data,
                 p.AgendamentoId, p.ModoSemAssinatura, p.LiberadaSemAssinaturaEm, p.OrigemEnfermagem, p.OrientacaoExterna, p.DevolvidaEm, p.MotivoDevolucao, p.RetificaPrescricaoId, RetificadaPorId=p.Retificacao!=null?p.Retificacao.Id:(int?)null, Situacao = p.DevolvidaEm!=null?"Devolvida":p.OrigemEnfermagem&&p.AssinadaEm==null&&p.LiberadaSemAssinaturaEm==null&&p.Situacao==SituacaoPrescricao.Encerrada?"AguardaMedico":p.Situacao.ToString(), p.AssinadaEm, Proprio = p.ProfissionalId == u.ProfissionalId,Assinaturas=p.Assinaturas.Select(a=>new {Papel=a.Papel.ToString(),a.NomeAssinante,a.RegistroConselho,a.AssinadoEm,PrescricaoArquivada=a.ArquivoId!=null,RegistroArquivado=a.ArquivoRegistroId!=null}),
                 Itens = p.Itens.OrderBy(i => i.Ordem).Select(i => new {i.Descricao,i.DescricaoFormatada,i.Dose,Via=i.Via.ToString(),i.HoraPrevista,i.SeNecessario,i.Observacoes,i.ObservacoesFormatadas,i.Diluente,i.Volume,i.TempoInfusao,i.SuspensoEm,i.MotivoSuspensao})}).ToListAsync(ct);
         var modelos = await db.ModelosEvolucao.AsNoTracking().Where(m => m.Ativo && (m.ProfissionalId == null || m.ProfissionalId == u.ProfissionalId))
