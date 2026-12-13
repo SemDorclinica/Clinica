@@ -1,0 +1,220 @@
+@*
+  REGISTRAR RECEBIMENTO DE CONVÊNIO (dez/2026): a janela média (560) que antes morava dentro de
+  RecebimentosPorConvenio. Agora abre de três lugares — a barra da tela Recebimentos, o botão
+  primário do centro de comando e o nível 3 da origem de um número (auditoria do Design SemDor,
+  13/12, seção b) — e é a MESMA janela nos três. Uma janela por vez: quem abre fecha a sua antes.
+
+  A regra (duplicidade, inclusive contra o Financeiro, e o perfil Gerente) continua em
+  RecebimentoConvenioService, com teste. Aqui só a moldura, a leitura do que se digita e a recusa inline.
+*@
+@using Clinica.Application.CentroDeComando
+@inherits TelaBase
+
+<Modal @ref="_modal" Titulo="Registrar recebimento" Subtitulo="Como veio no extrato." Largura="medio" AoFechar="SairAsync">
+    <ChildContent>
+        <div class="cc-janela">
+            @if (RotuloVoltar is not null)
+            {
+                <button type="button" class="botao fantasma cc-voltar" @onclick="PedirParaSairAsync"><Icone Nome="esquerda" />@RotuloVoltar</button>
+            }
+            <div class="campos">
+                <Campo Rotulo="Convênio" Obrigatorio="true" Classe="largo">
+                    <select class="campo" @bind="_convenio">
+                        <option value="">Escolha o convênio</option>
+                        @foreach (var c in _convenios)
+                        {
+                            <option value="@c.Codigo">@c.Nome</option>
+                        }
+                    </select>
+                </Campo>
+                <Campo Rotulo="Data do depósito" Obrigatorio="true">
+                    <input class="campo" type="date" value="@_data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="TrocarData" max="@DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                </Campo>
+                <Campo Rotulo="Competência" Dica="Mês das sessões que o depósito paga. Vazio, ele fica como recebido sem identificação.">
+                    <input class="campo" type="month" value="@_competencia" @onchange="e => _competencia = e.Value?.ToString()" aria-label="Competência" />
+                </Campo>
+                <Campo Rotulo="Valor depositado" Obrigatorio="true" Dica="Ex.: 1.250,00">
+                    <input class="campo" inputmode="decimal" @bind="_valor" />
+                </Campo>
+                <Campo Rotulo="Descontos e retenções" Dica="Impostos e taxas descontados. Zero se não houve.">
+                    <input class="campo" inputmode="decimal" @bind="_descontos" />
+                </Campo>
+                <Campo Rotulo="Referência do comprovante" Dica="Ex.: número do demonstrativo ou do extrato">
+                    <input class="campo" @bind="_referencia" maxlength="120" />
+                </Campo>
+                <Campo Rotulo="Comprovante" Dica="PDF ou imagem, até 5 MB. Opcional.">
+                    <div>
+                        <button type="button" class="botao" @onclick="EscolherComprovanteAsync"><Icone Nome="clipe" />@(_arquivoNome ?? "Anexar arquivo")</button>
+                        @if (_arquivoNome is not null)
+                        {
+                            <button type="button" class="botao" @onclick="TirarComprovante" title="Tirar o anexo"><Icone Nome="x" />Tirar</button>
+                        }
+                    </div>
+                </Campo>
+                <Campo Rotulo="Observação" Classe="largo">
+                    <input class="campo" @bind="_observacao" maxlength="500" />
+                </Campo>
+            </div>
+
+            @if (_candidatos.Count > 0)
+            {
+                <Aviso Tom="atencao" Texto="Este depósito parece já estar registrado. Confira abaixo; se for mesmo outro depósito, escreva por quê." />
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Onde</th><th>Data</th><th class="direita">Valor</th><th>Descrição</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in _candidatos)
+                            {
+                                <tr>
+                                    <td>@OndeFoiVisto(c.Origem)</td>
+                                    <td class="numero">@Formato.Data(c.Data)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(c.Valor)</td>
+                                    <td><span class="secundario">@c.Descricao</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="campos">
+                    <Campo Rotulo="Por que não é o mesmo depósito?" Obrigatorio="true" Classe="largo">
+                        <input class="campo" @bind="_justificativa" maxlength="500" />
+                    </Campo>
+                </div>
+            }
+            <Aviso Tom="erro" Texto="@_mensagem" />
+        </div>
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="PedirParaSairAsync">@(RotuloVoltar is null ? "Cancelar" : "Voltar")</button>
+        <button type="button" class="botao primario" disabled="@(_ocupado || !PodeRegistrar)" @onclick="RegistrarAsync"
+                title="@(PodeRegistrar ? null : "Só o perfil Gerente registra recebimentos.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : _candidatos.Count > 0 ? "Registrar mesmo assim" : "Registrar")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    /// <summary>A competência que o formulário propõe (o mês da tela que abriu).</summary>
+    [Parameter] public DateOnly Competencia { get; set; }
+
+    /// <summary>Quem abriu de dentro da origem passa "Voltar a 04/12 · Sessão realizada": a saída devolve à linha.</summary>
+    [Parameter] public string? RotuloVoltar { get; set; }
+
+    /// <summary>Cancelar, Voltar, Esc ou ×: a janela sai sem gravar.</summary>
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    /// <summary>Gravou: quem abriu fecha a janela e relê.</summary>
+    [Parameter] public EventCallback AoRegistrar { get; set; }
+
+    /// <summary>Metade VISÍVEL da barreira; quem impede é o Exigir do clique e o serviço (ExigirGerente).</summary>
+    public static bool PodeRegistrar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro)
+        && (!SessaoUsuario.Atual.Autenticado || SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente);
+
+    private bool _ocupado;
+    private IReadOnlyList<(string Codigo, string Nome)> _convenios = [];
+    private string _convenio = "";
+    private DateTime _data = DateTime.Today;
+    private string? _competencia, _valor, _descontos, _referencia, _observacao, _justificativa, _mensagem, _arquivoNome;
+    private byte[]? _arquivo;
+    private IReadOnlyList<PossivelDuplicidade> _candidatos = [];
+
+    protected override void OnInitialized()
+    {
+        _competencia = Competencia == default ? null : Competencia.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        try
+        {
+            using var escopo = Escopo();
+            _convenios = escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().Convenios();
+        }
+        catch (Exception ex)
+        {
+            // A janela abre assim mesmo e DIZ o que faltou: sem a lista, o seletor fica só com "Escolha".
+            Clinica.Application.Diagnostico.Registrar("Blazor — convênios do recebimento não puderam ser lidos", ex);
+            _mensagem = $"A lista de convênios não pôde ser lida. {FalhaNaTela.Frase(ex)}";
+        }
+    }
+
+    private Modal? _modal;
+
+    private Task SairAsync() => _ocupado ? Task.CompletedTask : AoFechar.InvokeAsync();
+
+    /// <summary>Cancelar e Voltar fazem a MESMA pergunta do Esc quando há algo digitado (o Modal sabe o que mudou).</summary>
+    private Task PedirParaSairAsync() => _modal is null ? SairAsync() : _modal.PedirParaFecharAsync();
+
+    private async Task EscolherComprovanteAsync()
+    {
+        var arq = await Host.EscolherArquivoAsync("Comprovantes (*.pdf;*.png;*.jpg;*.jpeg)|*.pdf;*.png;*.jpg;*.jpeg", "Anexar comprovante do depósito");
+        if (arq is null) return;
+        _arquivoNome = arq.Nome;
+        _arquivo = arq.Conteudo;
+    }
+
+    private void TrocarData(ChangeEventArgs e)
+    {
+        if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) _data = d;
+    }
+
+    private void TirarComprovante() { _arquivoNome = null; _arquivo = null; }
+
+    private async Task RegistrarAsync()
+    {
+        if (_ocupado) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        _mensagem = null;
+        if (string.IsNullOrEmpty(_convenio)) { _mensagem = "Escolha o convênio."; return; }
+        if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor)) { _mensagem = "Informe o valor depositado, maior que zero (ex.: 1.250,00)."; return; }
+        var descontos = 0m;
+        if (!string.IsNullOrWhiteSpace(_descontos) && !LeituraDeValores.TentarLerValorOuZero(_descontos, out descontos))
+        { _mensagem = "Descontos não reconhecidos. Use só números, como 35,90, ou deixe vazio."; return; }
+        DateOnly? competencia = null;
+        if (!string.IsNullOrWhiteSpace(_competencia))
+        {
+            if (!DateOnly.TryParseExact(_competencia + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var c))
+            { _mensagem = "Competência não reconhecida."; return; }
+            competencia = c;
+        }
+        if (_candidatos.Count > 0 && string.IsNullOrWhiteSpace(_justificativa))
+        { _mensagem = "Escreva por que este não é o mesmo depósito."; return; }
+
+        var pedido = new NovoRecebimentoConvenio(_convenio, DateOnly.FromDateTime(_data), competencia, valor, descontos,
+            _referencia, _arquivoNome, _arquivo, _observacao, _candidatos.Count > 0 ? _justificativa : null);
+
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().RegistrarAsync(pedido);
+            if (Descartada) return;
+        }
+        catch (DuplicidadeDeRecebimentoException dup)
+        {
+            _candidatos = dup.Candidatos;
+            _mensagem = null;
+            return;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            _mensagem = ex.Message;
+            return;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — recebimento de convênio não pôde ser registrado", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+            return;
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+        Notificacoes.Sucesso("Recebimento registrado.");
+        await AoRegistrar.InvokeAsync();
+    }
+
+    private static string OndeFoiVisto(OrigemDuplicidade o) => o switch
+    {
+        OrigemDuplicidade.RecebimentoRegistrado => "Já registrado aqui",
+        OrigemDuplicidade.LancamentoNoFinanceiro => "Lançamento no Financeiro",
+        _ => "Baixas do dia no Financeiro"
+    };
+}

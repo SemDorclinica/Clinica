@@ -119,4 +119,39 @@ public class RecursosDoCentroTests
         ]);
         grupos.Should().Equal(("Horário agendado", 2, 80m, 1, "agenda-recepcao"), ("Sessão realizada", 1, 30m, 0, "producao"));
     }
+
+    [Fact]
+    public void Nivel1_agrupa_pelo_pagador_quando_o_numero_tem_uma_origem_so()
+    {
+        var dia = new DateOnly(2026, 11, 4);
+        LinhaDaOrigem[] linhas =
+        [
+            new(dia, "Sessão realizada", "a", "Unimed", 148m, null, "producao"),
+            new(dia, "Sessão realizada", "b", "SulAmérica", null, "sem preço na tabela", "producao"),
+            new(dia, "Sessão realizada", "c", "Unimed", 52m, null, "producao"),
+        ];
+        var grupos = CentroDeComandoNaTela.Nivel1(linhas);
+        grupos.Select(g => (g.Rotulo, g.PorPagador, g.Quantidade, g.Conhecido, g.SemPreco)).Should().Equal(
+            ("Unimed", true, 2, 200m, 0), ("SulAmérica", true, 1, 0m, 1));
+        CentroDeComandoNaTela.LinhasDoGrupo(linhas, grupos[0]).Select(l => l.Detalhe).Should().Equal("a", "c");
+        CentroDeComandoNaTela.ValorDoGrupo(grupos[1]).Should().Be("não apurado", "sem preço nenhum não vira R$ 0,00");
+    }
+
+    [Fact]
+    public void Nivel1_agrupa_pela_origem_quando_ha_mais_de_uma()
+    {
+        var dia = new DateOnly(2026, 11, 4);
+        LinhaDaOrigem[] linhas =
+        [
+            new(dia, "Horário sem desfecho", "a", "Unimed", null, null, "agenda-recepcao"),
+            new(dia, "Glosa sem recurso", "b", "Unimed", 30m, null, "glosas"),
+            new(dia, "Glosa sem recurso", "c", "Particular", 20m, null, "glosas"),
+        ];
+        var grupos = CentroDeComandoNaTela.Nivel1(linhas);
+        grupos.Select(g => (g.Rotulo, g.PorPagador, g.Quantidade, g.Destino)).Should().Equal(
+            ("Horário sem desfecho", false, 1, "agenda-recepcao"), ("Glosa sem recurso", false, 2, "glosas"));
+        CentroDeComandoNaTela.LinhasDoGrupo(linhas, grupos[1]).Should().HaveCount(2);
+        CentroDeComandoNaTela.ValorDoGrupo(new GrupoDaOrigem("x", false, 3, 50m, 1, "d")).Should().Contain("+ 1 sem preço");
+        CentroDeComandoNaTela.RotuloDaLinha(linhas[1]).Should().Be("04/11 · Glosa sem recurso");
+    }
 }

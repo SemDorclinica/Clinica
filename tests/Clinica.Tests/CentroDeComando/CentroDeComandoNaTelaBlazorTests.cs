@@ -73,65 +73,139 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
     private IRenderedComponent<Raiz> AbrirComNumeros()
     {
         var tela = Renderizar();
-        tela.WaitForAssertion(() => tela.FindAll(".cc-indicador").Should().HaveCount(6), Prazo);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-kpis .kpi").Should().HaveCount(6), Prazo);
         return tela;
     }
 
     private static void IrPara(IRenderedComponent<Raiz> tela, string rotulo)
-        => tela.Clicar(() => tela.FindAll(".cc-area").First(b => b.TextContent.Trim() == rotulo));
+        => tela.Clicar(() => tela.FindAll(".abas button[role=tab]").First(b => b.TextContent.Trim() == rotulo));
+
+    private static string AbaAtiva(IRenderedComponent<Raiz> tela)
+        => tela.Find(".abas button[aria-selected=true]").TextContent.Trim();
+
+    private static void Esc(IRenderedComponent<Raiz> tela)
+        => tela.Find(".modal-fundo").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+
+    private static IReadOnlyList<string> Caminho(IRenderedComponent<Raiz> tela)
+        => tela.FindAll(".cc-caminho > span:not([aria-hidden])").Select(s => s.TextContent.Trim()).ToList();
 
     [Fact]
     public void Abre_na_visao_geral_com_os_seis_numeros_e_as_oito_areas()
     {
         var tela = AbrirComNumeros();
 
-        tela.FindAll(".cc-area").Select(b => b.TextContent.Trim()).Should().Equal(
+        tela.FindAll(".abas button[role=tab]").Select(b => b.TextContent.Trim()).Should().Equal(
             "Visão geral", "Pendências", "Produção", "Convênios", "Financeiro", "Repasses", "Desempenho", "Todos os recursos");
-        tela.Find(".cc-area.ativo").TextContent.Trim().Should().Be("Visão geral");
-        tela.FindAll(".cc-indicador-rotulo").Select(s => s.TextContent.Trim()).Should().Equal(
+        AbaAtiva(tela).Should().Be("Visão geral");
+        // Só a aba ativa entra no Tab; as outras se alcançam pelas setas.
+        tela.FindAll(".abas button[role=tab]").Select(b => b.GetAttribute("tabindex")).Should().Equal("0", "-1", "-1", "-1", "-1", "-1", "-1", "-1");
+        tela.FindAll(".cc-kpis .kpi-rotulo-texto").Select(s => s.TextContent.Trim()).Should().Equal(
             Enum.GetValues<IndicadorExecutivo>().Select(CentroDeComandoNaTela.Titulo));
+        tela.FindAll(".cc-kpis .cc-ver-origem").Should().HaveCount(6);
         tela.FindAll(".vazio-estado.falha").Should().BeEmpty();
         tela.Markup.Should().NotContain("fictíci", "a tela não mostra nome de paciente");
     }
 
     [Fact]
-    public void Cada_numero_abre_a_origem_e_o_segundo_clique_fecha()
+    public void As_setas_trocam_de_aba_dando_a_volta()
+    {
+        var tela = AbrirComNumeros();
+        var primeira = tela.FindAll(".abas button[role=tab]")[0];
+        primeira.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowLeft" });
+        tela.WaitForAssertion(() => AbaAtiva(tela).Should().Be("Todos os recursos"), Prazo);
+        tela.Find(".abas button[aria-selected=true]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Home" });
+        tela.WaitForAssertion(() => AbaAtiva(tela).Should().Be("Visão geral"), Prazo);
+        tela.Find(".abas button[aria-selected=true]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+        tela.WaitForAssertion(() => AbaAtiva(tela).Should().Be("Pendências"), Prazo);
+    }
+
+    [Fact]
+    public void Cada_numero_abre_a_origem_na_janela_e_o_esc_fecha()
     {
         var tela = AbrirComNumeros();
         foreach (var i in Enumerable.Range(0, 6))
         {
-            tela.Clicar(() => tela.FindAll(".cc-indicador")[i]);
-            tela.WaitForAssertion(() => tela.FindAll(".cc-origem").Should().HaveCount(1), Prazo);
-            tela.FindAll(".cc-indicador")[i].GetAttribute("aria-expanded").Should().Be("true");
-            tela.Find(".cc-origem h2").TextContent.Should().EndWith("de onde vem");
+            tela.Clicar(() => tela.FindAll(".cc-ver-origem")[i]);
+            tela.WaitForAssertion(() => tela.FindAll(".modal .cc-janela").Should().HaveCount(1), Prazo);
+            tela.Find(".modal").ClassList.Should().Contain("largo");
+            tela.Find(".modal-topo h2").TextContent.Should().EndWith("de onde vem");
+            tela.Find(".modal-rodape .esquerda").TextContent.Should().Contain("Nível 1 de 3");
 
-            tela.Clicar(() => tela.FindAll(".cc-indicador")[i]);
-            tela.WaitForAssertion(() => tela.FindAll(".cc-origem").Should().BeEmpty(), Prazo);
+            // Clique duplo no "Ver origem": a janela continua uma só, no nível 1.
+            tela.Clicar(() => tela.FindAll(".cc-ver-origem")[i]);
+            tela.FindAll(".modal").Should().HaveCount(1);
+            Caminho(tela).Should().HaveCount(1);
+
+            Esc(tela);
+            tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), Prazo);
         }
     }
 
     [Fact]
-    public void Trocar_de_area_mostra_os_numeros_dela_e_fecha_a_origem_que_nao_cabe()
+    public void A_origem_desce_tres_niveis_e_volta_um_por_vez()
     {
         var tela = AbrirComNumeros();
-        // Abre "Recebido" e vai a Repasses, que não o mostra: a origem fecha.
-        tela.Clicar(() => tela.FindAll(".cc-indicador").First(b => b.TextContent.Contains(CentroDeComandoNaTela.Titulo(IndicadorExecutivo.Recebido))));
-        tela.WaitForAssertion(() => tela.FindAll(".cc-origem").Should().HaveCount(1), Prazo);
+        var produzido = Enum.GetValues<IndicadorExecutivo>().ToList().IndexOf(IndicadorExecutivo.Produzido);
+        tela.Clicar(() => tela.FindAll(".cc-ver-origem")[produzido]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-grupo").Should().NotBeEmpty("a semente tem sessões realizadas no mês"), Prazo);
+
+        var grupo = tela.FindAll(".cc-grupo-origem")[0].TextContent.Trim();
+        tela.Clicar(() => tela.FindAll(".cc-grupo")[0]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-linhas tbody tr").Should().NotBeEmpty(), Prazo);
+        Caminho(tela).Should().Equal(CentroDeComandoNaTela.Titulo(IndicadorExecutivo.Produzido), grupo);
+        tela.Find(".cc-voltar").TextContent.Should().Contain("Voltar a Produzido");
+
+        tela.Clicar(() => tela.FindAll(".cc-linhas tbody button")[0]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-detalhe").Should().HaveCount(1), Prazo);
+        tela.Find(".modal-rodape .esquerda").TextContent.Should().Contain("Nível 3 de 3");
+        tela.Find(".cc-voltar").TextContent.Should().Contain($"Voltar a {grupo}");
+
+        // Alt+← recua como o "Voltar"; o Esc, mais um; o "Voltar", o último não existe no nível 1.
+        tela.Find(".cc-janela").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowLeft", AltKey = true });
+        tela.WaitForAssertion(() => tela.FindAll(".cc-linhas").Should().HaveCount(1), Prazo);
+        Esc(tela);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-grupo").Should().NotBeEmpty(), Prazo);
+        tela.FindAll(".cc-voltar").Should().BeEmpty();
+
+        // "Fechar" sai de qualquer nível.
+        tela.Clicar(() => tela.FindAll(".cc-grupo")[0]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-linhas").Should().HaveCount(1), Prazo);
+        tela.Clicar(() => tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Trim() == "Fechar"));
+        tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), Prazo);
+    }
+
+    [Fact]
+    public void Abrir_a_tela_dona_fecha_a_janela_e_navega()
+    {
+        var tela = AbrirComNumeros();
+        var produzido = Enum.GetValues<IndicadorExecutivo>().ToList().IndexOf(IndicadorExecutivo.Produzido);
+        tela.Clicar(() => tela.FindAll(".cc-ver-origem")[produzido]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-grupo").Should().NotBeEmpty(), Prazo);
+        tela.Clicar(() => tela.FindAll(".cc-grupo")[0]);
+        tela.WaitForAssertion(() => tela.FindAll(".modal-rodape button").Should().Contain(b => b.TextContent.Trim().StartsWith("Abrir ")), Prazo);
+        tela.Clicar(() => tela.FindAll(".modal-rodape button").First(b => b.TextContent.Trim().StartsWith("Abrir ")));
+        tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), Prazo);
+        _host.Navegacoes.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Trocar_de_area_mostra_os_numeros_dela()
+    {
+        var tela = AbrirComNumeros();
 
         IrPara(tela, "Repasses");
-        tela.WaitForAssertion(() => tela.FindAll(".cc-indicador").Should().HaveCount(1), Prazo);
-        tela.FindAll(".cc-origem").Should().BeEmpty();
+        tela.WaitForAssertion(() => tela.FindAll(".cc-kpis .kpi").Should().HaveCount(1), Prazo);
 
         IrPara(tela, "Convênios");
-        tela.WaitForAssertion(() => tela.FindAll(".cc-indicador").Should().HaveCount(3), Prazo);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-kpis .kpi").Should().HaveCount(3), Prazo);
         tela.Markup.Should().Contain("Por pagador");
 
         IrPara(tela, "Produção");
-        tela.WaitForAssertion(() => tela.FindAll(".cc-agenda").Should().HaveCount(1), Prazo);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-agenda .kpi").Should().HaveCount(6), Prazo);
 
         // Voltar à mesma área duas vezes (clique repetido) não quebra nada.
         IrPara(tela, "Produção");
-        tela.Find(".cc-area.ativo").TextContent.Trim().Should().Be("Produção");
+        AbaAtiva(tela).Should().Be("Produção");
     }
 
     [Fact]
@@ -165,11 +239,19 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
     }
 
     [Fact]
-    public void Registrar_recebimento_abre_a_tela_do_deposito()
+    public void Registrar_recebimento_abre_a_janela_media_sem_trocar_de_tela()
     {
         var tela = AbrirComNumeros();
         tela.Clicar(() => tela.FindAll("button.primario").Single(b => b.TextContent.Contains("Registrar recebimento")));
-        _host.Navegacoes.Should().Equal("recebimentos-convenio");
+        tela.WaitForAssertion(() => tela.FindAll(".modal.medio .cc-janela").Should().HaveCount(1), Prazo);
+        tela.Find(".modal-topo h2").TextContent.Trim().Should().Be("Registrar recebimento");
+        _host.Navegacoes.Should().BeEmpty("o formulário abre por cima do centro");
+
+        // Clique duplo no botão da barra não abre a segunda janela.
+        tela.Clicar(() => tela.FindAll("header.cabecalho button.primario").First(b => b.TextContent.Contains("Registrar recebimento")));
+        tela.FindAll(".modal").Should().HaveCount(1);
+        Esc(tela);
+        tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), Prazo);
     }
 
     [Fact]
@@ -184,7 +266,7 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
         var tela = Renderizar();
         tela.WaitForAssertion(() => tela.FindAll(".cc-sem-acesso").Should().HaveCount(1), Prazo);
 
-        tela.FindAll(".cc-indicador").Should().BeEmpty();
+        tela.FindAll(".cc-kpis").Should().BeEmpty();
         tela.Markup.Should().NotContain("R$");
         tela.Markup.Should().NotContain("Registrar recebimento", "a tela de destino pede Ver financeiro: sem ele o botão não aparece");
         _leituras.Chamadas.Should().Be(0, "sem Ver financeiro a leitura não é feita");

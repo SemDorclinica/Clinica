@@ -12,7 +12,7 @@
 @using Clinica.Application.CentroDeComando
 @inherits TelaBase
 
-<div class="pagina recuperacao-competencia @(Carregando && _fechamento is not null ? "carregando" : null)">
+<div class="pagina cc @(Carregando && _fechamento is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Convênios" Titulo="Recuperação por competência"
                      Subtitulo="Produzido, enviado, recebido e o que está sem explicação, por operadora e mês do atendimento.">
         <div class="segmentado" role="group" aria-label="Operadora">
@@ -40,18 +40,18 @@
     else if (_fechamento is null || _previsao is null)
     {
         <section class="kpis">
-            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="16" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
         </section>
-        <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="256" /></div>
     }
     else
     {
         var f = _fechamento;
         var pv = _previsao;
         <section class="kpis" aria-label="Resumo da competência">
-            <Kpi Rotulo="Produção registrada" Valor="@TextoDaRecuperacao.Dinheiro(f.Producao)" Icone="documento" Tom="neutro"
+            <Kpi Rotulo="Produção registrada" Valor="@TextoDaRecuperacao.Dinheiro(f.Producao)" Icone="ok" Tom="neutro"
                  Nota="@($"{f.Atendimentos} atendimento(s) · {f.Producao.Guias} guia(s) · pela tabela")" />
-            <Kpi Rotulo="Guias emitidas / enviadas" Valor="@($"{f.GuiasEmitidas} / {f.GuiasEnviadas}")" Icone="enviar" Tom="neutro"
+            <Kpi Rotulo="Guias emitidas / enviadas" Valor="@($"{f.GuiasEmitidas} / {f.GuiasEnviadas}")" Icone="documento" Tom="neutro"
                  Nota="baixadas / em lote enviado" />
             <Kpi Rotulo="Recebido" Valor="@TextoDaRecuperacao.Dinheiro(f.Recebido)" Icone="entrada" Tom="sucesso"
                  Nota="@($"{TextoDaRecuperacao.Dinheiro(f.RecebidoConciliado)} conferido no extrato")" />
@@ -141,13 +141,17 @@
                     <button type="button" class="botao" @onclick="AbrirDigitacao"><Icone Nome="editar" />Digitar do demonstrativo</button>
                 </div>
             </div>
+            @* Sempre à vista, com ou sem arquivo lido: até o dono mandar o arquivo de verdade de cada
+               operadora, o leiaute é suposição (operadoras.md). Tom atenção, não info: o .aviso.info
+               compartilhado ainda pinta de marinho (dívida D1 da auditoria de design). *@
+            <Aviso Tom="atencao" Texto="Formato ainda não confirmado com arquivo da operadora. Confira cada vínculo antes de aceitar." />
             @if (_erroDoArquivo is not null)
             {
                 <Aviso Tom="atencao" Texto="@_erroDoArquivo" />
             }
             @foreach (var d in _conferidos)
             {
-                <Aviso Tom="info" Texto="@($"{d.Fonte}: {d.Itens.Count} item(ns). Layout ainda não confirmado com um arquivo real da operadora. {string.Join(" ", d.Avisos)}")" />
+                <p class="secundario">@($"{d.Fonte}: {d.Itens.Count} item(ns). {string.Join(" ", d.Avisos)}")</p>
             }
             @if (_sugestoes.Count > 0)
             {
@@ -212,8 +216,9 @@
                                         <span class="secundario">@(l.Guia.LoteNumero is { } n ? $"Lote {n}" : "Fora de lote")</span>
                                     </td>
                                     <td>
-                                        <span class="principal">@l.Guia.Paciente</span>
-                                        <span class="secundario">@TextoDaRecuperacao.Data(l.Guia.DataAtendimento) · @l.Guia.Tipo</span>
+                                        @* Sem nome de paciente (a promessa do centro): o atendimento é a data e o tipo. *@
+                                        <span class="principal">@TextoDaRecuperacao.Data(l.Guia.DataAtendimento)</span>
+                                        <span class="secundario">@l.Guia.Tipo · atendimento nº @l.Guia.AtendimentoId</span>
                                     </td>
                                     <td>
                                         <Selo Tom="@TomDa(l.Situacao)">@CalculoDoFechamento.Rotulo(l.Situacao)</Selo>
@@ -233,18 +238,23 @@
 
     @if (_digitando)
     {
-        <Modal Titulo="Digitar do demonstrativo" Subtitulo="@($"{OperadorasDaRecuperacao.Nome(_operadora)} · {TextoDaRecuperacao.Mes(_competencia)}")" AoFechar="FecharDigitacao">
+        <Modal Titulo="Digitar do demonstrativo" Subtitulo="@($"{OperadorasDaRecuperacao.Nome(_operadora)} · {TextoDaRecuperacao.Mes(_competencia)}")" Largura="medio" AoFechar="FecharDigitacao">
             <ChildContent>
-                <p>O item entra na conferência como qualquer arquivo: só sugere vínculo, nada é gravado.</p>
-                <Campo Rotulo="Número da guia" Obrigatorio="true"><input type="text" @bind="_mGuia" /></Campo>
-                <Campo Rotulo="Valor liberado" Dica="ex.: 91,41"><input type="text" @bind="_mLiberado" /></Campo>
-                <Campo Rotulo="Data de pagamento" Dica="dd/mm/aaaa"><input type="text" @bind="_mPagamento" /></Campo>
-                <Campo Rotulo="Código da glosa" Dica="ex.: 1001, se houver"><input type="text" @bind="_mCodigoGlosa" /></Campo>
-                <Campo Rotulo="Valor glosado"><input type="text" @bind="_mGlosa" /></Campo>
-                @if (_erroDaDigitacao is not null)
-                {
-                    <Aviso Tom="atencao" Texto="@_erroDaDigitacao" />
-                }
+                <div class="cc-janela">
+                    <p>O item entra na conferência como qualquer arquivo: só sugere vínculo, nada é gravado.</p>
+                    <Aviso Tom="atencao" Texto="Formato ainda não confirmado com arquivo da operadora." />
+                    <div class="campos">
+                        <Campo Rotulo="Número da guia" Obrigatorio="true"><input class="campo" type="text" @bind="_mGuia" maxlength="40" /></Campo>
+                        <Campo Rotulo="Valor liberado" Dica="ex.: 91,41"><input class="campo" type="text" inputmode="decimal" @bind="_mLiberado" /></Campo>
+                        <Campo Rotulo="Data de pagamento"><input class="campo" type="date" value="@_mPagamento" @onchange="e => _mPagamento = e.Value?.ToString()" aria-label="Data de pagamento" /></Campo>
+                        <Campo Rotulo="Código da glosa" Dica="ex.: 1001, se houver"><input class="campo" type="text" inputmode="numeric" @bind="_mCodigoGlosa" maxlength="20" /></Campo>
+                        <Campo Rotulo="Valor glosado" Dica="ex.: 30,00"><input class="campo" type="text" inputmode="decimal" @bind="_mGlosa" /></Campo>
+                    </div>
+                    @if (_erroDaDigitacao is not null)
+                    {
+                        <Aviso Tom="atencao" Texto="@_erroDaDigitacao" />
+                    }
+                </div>
             </ChildContent>
             <Rodape>
                 <button type="button" class="botao" @onclick="FecharDigitacao">Fechar</button>
@@ -412,7 +422,10 @@
     {
         try
         {
-            var item = DemonstrativoManual.Item(_mGuia, _mLiberado, _mPagamento, _mCodigoGlosa, _mGlosa);
+            // O campo de data entrega aaaa-mm-dd; a leitura do demonstrativo (a mesma do arquivo) lê dd/mm/aaaa.
+            var pagamento = DateOnly.TryParseExact(_mPagamento, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dp)
+                ? dp.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : _mPagamento;
+            var item = DemonstrativoManual.Item(_mGuia, _mLiberado, pagamento, _mCodigoGlosa, _mGlosa);
             Incluir([item], "digitado do demonstrativo");
             _digitando = false;
         }

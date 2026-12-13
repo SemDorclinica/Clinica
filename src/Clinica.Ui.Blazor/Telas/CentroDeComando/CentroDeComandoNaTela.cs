@@ -44,9 +44,9 @@ public static class CentroDeComandoNaTela
     public static string Icone(IndicadorExecutivo i) => i switch
     {
         IndicadorExecutivo.Produzido => "ok",
-        IndicadorExecutivo.Projetado => "grafico",
+        IndicadorExecutivo.Projetado => "calendario",
         IndicadorExecutivo.AReceber => "relogio",
-        IndicadorExecutivo.Recebido => "moeda",
+        IndicadorExecutivo.Recebido => "entrada",
         IndicadorExecutivo.Parado => "alerta",
         IndicadorExecutivo.RepasseDevido => "repasse",
         _ => "resultado",
@@ -84,6 +84,32 @@ public static class CentroDeComandoNaTela
             .Select(g => (g.Key, g.Count(), g.Sum(l => l.Valor ?? 0), g.Count(l => l.Valor is null), g.First().Destino))
             .ToList();
 
+    /// <summary>
+    /// O nível 1 da janela da origem: as linhas agrupadas pela origem e, quando o número tem uma
+    /// origem só (o Produzido é todo "Sessão realizada"), pelo pagador — "Unimed · 41 sessões".
+    /// A ordem é a da primeira aparição; o grupo leva a chave para o nível 2 filtrar as linhas.
+    /// </summary>
+    public static IReadOnlyList<GrupoDaOrigem> Nivel1(IReadOnlyList<LinhaDaOrigem> linhas)
+    {
+        var porPagador = linhas.Select(l => l.Origem).Distinct().Count() == 1;
+        return linhas.GroupBy(l => porPagador ? l.Pagador : l.Origem)
+            .Select(g => new GrupoDaOrigem(g.Key, porPagador, g.Count(), g.Sum(l => l.Valor ?? 0), g.Count(l => l.Valor is null), g.First().Destino))
+            .ToList();
+    }
+
+    /// <summary>As linhas de um grupo do nível 1, na ordem em que vieram.</summary>
+    public static IReadOnlyList<LinhaDaOrigem> LinhasDoGrupo(IReadOnlyList<LinhaDaOrigem> linhas, GrupoDaOrigem grupo)
+        => linhas.Where(l => (grupo.PorPagador ? l.Pagador : l.Origem) == grupo.Rotulo).ToList();
+
+    /// <summary>O valor de um grupo: o conhecido e, quando há, quantas partes ficaram sem preço.</summary>
+    public static string ValorDoGrupo(GrupoDaOrigem g)
+        => g.SemPreco == 0 ? Formato.Dinheiro(g.Conhecido)
+            : g.Conhecido == 0 ? "não apurado"
+            : $"{Formato.Dinheiro(g.Conhecido)} + {g.SemPreco.ToString(Formato.PtBr)} sem preço";
+
+    /// <summary>O rótulo curto da linha no caminho do nível 3: "04/12 · Sessão realizada".</summary>
+    public static string RotuloDaLinha(LinhaDaOrigem l) => $"{Formato.DataCurta(l.Data)} · {l.Origem}";
+
     /// <summary>O rótulo do botão que abre a tela dona — o nome do menu de hoje, para a pessoa reconhecer.</summary>
     public static string RotuloDoDestino(string chave)
         => CatalogoDeRecursosDoGerente.Buscar(chave) is { } r ? r.Rotulo : chave;
@@ -95,3 +121,6 @@ public static class CentroDeComandoNaTela
             .Select(r => r!)
             .ToList();
 }
+
+/// <summary>Um grupo do nível 1 da origem (ver <see cref="CentroDeComandoNaTela.Nivel1"/>).</summary>
+public sealed record GrupoDaOrigem(string Rotulo, bool PorPagador, int Quantidade, decimal Conhecido, int SemPreco, string Destino);

@@ -8,12 +8,16 @@
 
   A conta e as frases moram em PreviaRepasseProducao (Application, com os doze casos em
   teste); a tela escolhe o mês e o recorte.
+
+  Sem nome de paciente (o cabeçalho do centro promete: isolamento.md, §5), nem na tela nem no CSV:
+  cada linha se identifica pelo ATENDIMENTO — data, procedimento, profissional e convênio. Quem
+  precisa da pessoa abre a tela de origem de sempre, onde o nome já está.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.CentroDeComando
 @inherits TelaBase
 
-<div class="pagina @(Carregando && _previa is not null ? "carregando" : null)">
+<div class="pagina cc @(Carregando && _previa is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gerente · Repasse" Titulo="Repasse pelo produzido"
                      Subtitulo="Estimativa pelo que foi atendido no mês, com ou sem guia baixada. Não fecha nem paga nada: o fechamento continua no Financeiro, pelo recebido.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
@@ -31,9 +35,9 @@
     else if (_previa is null)
     {
         <section class="kpis">
-            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="16" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
         </section>
-        <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="256" /></div>
     }
     else if (_previa.Itens.Count == 0 && _previa.Estornos.Count == 0)
     {
@@ -47,13 +51,13 @@
         var p = _previa;
         var fechado = p.Profissionais.Sum(x => x.JaFechado ?? 0m);
         <section class="kpis" aria-label="Resumo do mês">
-            <Kpi Rotulo="Repasse estimado" Valor="@Formato.Dinheiro(p.TotalCalculado)" Icone="moeda" Tom="sucesso"
+            <Kpi Rotulo="Repasse estimado" Valor="@Formato.Dinheiro(p.TotalCalculado)" Icone="repasse" Tom=""
                  Nota="@Quantas(p.Itens.Count(i => i.Situacao == SituacaoNaPrevia.Calculado), "item calculado", "itens calculados")" />
             <Kpi Rotulo="A revisar" Valor="@p.ARevisar.ToString(Formato.PtBr)" Icone="alerta" Tom="@(p.ARevisar > 0 ? "perigo" : "neutro")"
                  Nota="Sem regra, sem base, conflito na agenda ou legado: fora do total" />
-            <Kpi Rotulo="Pendentes de regra" Valor="@p.Pendentes.ToString(Formato.PtBr)" Icone="historico" Tom="neutro"
+            <Kpi Rotulo="Pendentes de regra" Valor="@p.Pendentes.ToString(Formato.PtBr)" Icone="relogio" Tom="neutro"
                  Nota="Sessões de pacote: o rateio ainda não foi definido" />
-            <Kpi Rotulo="Já fechado pelo recebido" Valor="@(p.ComparacaoDisponivel ? Formato.Dinheiro(fechado) : "—")" Icone="recibo" Tom="neutro"
+            <Kpi Rotulo="Já fechado pelo recebido" Valor="@(p.ComparacaoDisponivel ? Formato.Dinheiro(fechado) : "—")" Icone="ok" Tom="neutro"
                  Nota="@(p.ComparacaoDisponivel ? "Nas mesmas sessões, em qualquer competência" : "Comparação indisponível agora")" />
         </section>
 
@@ -73,13 +77,13 @@
                 </div>
                 <div class="tabela-rolagem">
                     <table class="lista">
-                        <thead><tr><th>Data</th><th>Paciente</th><th>Profissional</th><th class="direita">Guias</th><th class="direita">Por guia</th><th class="direita">Por sessão</th></tr></thead>
+                        <thead><tr><th>Data</th><th>Atendimento</th><th>Profissional</th><th class="direita">Guias</th><th class="direita">Por guia</th><th class="direita">Por sessão</th></tr></thead>
                         <tbody>
                             @foreach (var d in p.Decisoes)
                             {
                                 <tr @key="(d.AtendimentoId, d.ProfissionalId)">
                                     <td class="numero">@Formato.Data(d.Data)</td>
-                                    <td>@d.Paciente</td>
+                                    <td>@AtendimentoDaDecisao(p, d)</td>
                                     <td>@d.ProfissionalNome</td>
                                     <td class="direita numero">@d.Guias</td>
                                     <td class="direita numero">@Formato.Dinheiro(d.PorGuia)</td>
@@ -103,13 +107,16 @@
                 </div>
                 <div class="tabela-rolagem">
                     <table class="lista">
-                        <thead><tr><th>Sessão</th><th>Paciente</th><th>Profissional</th><th>Fechado em</th><th class="direita">A devolver</th></tr></thead>
+                        <thead><tr><th>Sessão</th><th>Atendimento</th><th>Profissional</th><th>Fechado em</th><th class="direita">A devolver</th></tr></thead>
                         <tbody>
                             @foreach (var e in p.Estornos)
                             {
                                 <tr @key="e.Credito.ItemId">
                                     <td class="numero">@Formato.Data(e.Credito.DataAtendimento)</td>
-                                    <td>@e.Credito.Paciente</td>
+                                    <td>
+                                        <span class="principal">@e.Credito.ConvenioNome</span>
+                                        <span class="secundario">@e.Credito.Descricao</span>
+                                    </td>
                                     <td>@e.Credito.ProfissionalNome</td>
                                     <td>@Formato.Mes(e.Credito.Competencia)</td>
                                     <td class="direita numero"><span class="negativo">@Formato.Dinheiro(e.Valor)</span></td>
@@ -166,14 +173,13 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Data</th><th>Paciente</th><th>Convênio · guia</th><th>Profissional</th><th class="direita">Base</th><th>Regra</th><th class="direita">Repasse</th><th class="direita">Fechado</th><th class="direita">Diferença</th><th>Observações</th></tr>
+                            <tr><th>Data</th><th>Convênio · procedimento · guia</th><th>Profissional</th><th class="direita">Base</th><th>Regra</th><th class="direita">Repasse</th><th class="direita">Fechado</th><th class="direita">Diferença</th><th>Observações</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var i in Itens)
                             {
                                 <tr @key="i.Sessao.Chave">
                                     <td class="numero">@Formato.Data(i.Sessao.Data)</td>
-                                    <td><span class="principal" title="@i.Sessao.Paciente">@i.Sessao.Paciente</span></td>
                                     <td>
                                         <span class="principal">@i.Sessao.ConvenioNome</span>
                                         <span class="secundario">@i.Sessao.Descricao@(i.Sessao.NumeroGuia is { } g ? $" · {g}" : null)</span>
@@ -278,6 +284,13 @@
         _ => "sem valor"
     };
 
+    /// <summary>A decisão se identifica pelo atendimento (convênio · procedimento), nunca pelo paciente.</summary>
+    private static string AtendimentoDaDecisao(ResultadoPreviaProducao p, DecisaoFixoPorGuia d)
+    {
+        var s = p.Itens.Select(i => i.Sessao).FirstOrDefault(x => x.AtendimentoId == d.AtendimentoId);
+        return s is null ? $"Atendimento nº {d.AtendimentoId}" : $"{s.ConvenioNome} · {s.Descricao}";
+    }
+
     private static string Quantas(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n} {varios}";
 
     private static string Situacao(SituacaoNaPrevia s) => s switch
@@ -296,14 +309,14 @@
         {
             var linhas = p.Itens.Select(i => (IReadOnlyList<string>)
             [
-                Formato.Data(i.Sessao.Data), i.Sessao.Paciente, i.Sessao.ConvenioNome, i.Sessao.Descricao, i.Sessao.NumeroGuia ?? "",
+                Formato.Data(i.Sessao.Data), i.Sessao.ConvenioNome, i.Sessao.Descricao, i.Sessao.NumeroGuia ?? "",
                 i.ProfissionalNome, i.Sessao.Base is { } b ? Formato.Dinheiro(b) : "—", OrigemDaBase(i.Sessao.OrigemBase),
                 i.RegraDescricao, i.Repasse is { } r ? Formato.Dinheiro(r) : "—", Situacao(i.Situacao),
                 i.Fechado is { } f ? Formato.Dinheiro(f) : "—", i.Diferenca is { } d ? Formato.Dinheiro(d) : "—",
                 string.Join(" | ", i.Motivos.Concat(i.Diferencas))
             ]).ToList();
             var erro = await Host.ExportarCsvAsync(
-                ["Data", "Paciente", "Convênio", "Guia", "Número", "Profissional", "Base", "Origem da base", "Regra", "Repasse", "Situação", "Fechado", "Diferença", "Observações"],
+                ["Data", "Convênio", "Procedimento", "Número da guia", "Profissional", "Base", "Origem da base", "Regra", "Repasse", "Situação", "Fechado", "Diferença", "Observações"],
                 linhas, $"repasse-produzido-{p.Competencia:yyyy-MM}.csv");
             if (erro is not null) Notificacoes.Erro(erro);
         }

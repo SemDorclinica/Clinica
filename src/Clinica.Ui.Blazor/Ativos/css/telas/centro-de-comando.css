@@ -1,67 +1,68 @@
-/* Estilo próprio da tela (cc) — o Centro de comando do Gerente (dez/2026,
-   docs/gerente-centro-de-comando.md). Só tokens — ver docs/telas-blazor.md. Prefixo cc-: nada
-   daqui toca outra tela. O número é botão (abre a origem); o estado usa ponto e texto, nunca só cor. */
+/* Estilo próprio da tela (cc) — o Centro de comando do Gerente e as três telas da área (dez/2026,
+   docs/gerente-centro-de-comando.md). Só tokens — ver docs/telas-blazor.md. Prefixo cc-: nada daqui
+   toca outra tela. Os números são o Kpi, as áreas são as .abas e a origem abre no Modal (auditoria do
+   Design SemDor, 13/12/2026): aqui fica só o que esses componentes não trazem. */
 
 .cc{gap:var(--space-4)}
-.cc.carregando{opacity:.72;transition:opacity var(--duracao-normal)}
+.cc-pergunta{margin:0;color:var(--text-muted);font-size:var(--text-table-size)}
+/* O painel das abas: a mesma coluna e o mesmo respiro da página. */
+.cc-painel{display:flex;flex-direction:column;gap:var(--space-6)}
+.cc-agenda{display:flex;flex-direction:column;gap:var(--space-2)}
+.cc-agenda .kpis{margin-top:var(--space-2)}
+.cc-secao-titulo{margin:0;font-size:var(--text-h3-size)}
+/* Só para o leitor de tela: o anúncio da troca de nível e o rótulo da coluna de ação. */
+.cc-anuncio{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-/* ---------- As áreas ---------- */
-.cc-areas{display:flex;flex-wrap:wrap;gap:var(--space-1);padding:var(--space-1);background:var(--cinza-100);border-radius:var(--radius-control)}
-.cc-area{border:0;background:transparent;color:var(--texto-secundario);font:inherit;font-weight:600;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;min-height:48px}
-.cc-area:hover{background:var(--superficie-hover);color:var(--texto-primario)}
-.cc-area.ativo{background:var(--superficie);color:var(--texto-primario);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.cc-area:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
-.cc-pergunta{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size)}
+/* ---------- Alvo de 48 e foco de 3 px (pedido do dono), numa regra só ----------
+   Vale nas telas com .cc na raiz e nas janelas do centro (o Modal fica fora do .pagina: o alcance
+   é o primeiro filho .cc-janela do corpo). O componente comum não muda. */
+.cc :is(.botao,.segmentado button,.abas button,.kpi-menu-botao,.campo),
+.modal:has(.cc-janela) :is(.botao,.fechar,.campo){min-height:var(--alvo-minimo)}
+.cc :is(.botao.icone,.kpi-menu-botao),
+.modal:has(.cc-janela) :is(.botao.icone,.fechar){min-width:var(--alvo-minimo)}
+.cc :focus-visible,.modal:has(.cc-janela) :focus-visible{outline-width:var(--focus-ring-width)}
 
-/* ---------- Os números ---------- */
-.cc-indicadores{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--space-3)}
-.cc-indicador{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:inherit;cursor:pointer;padding:var(--space-4);border:1px solid var(--borda);min-width:0}
-.cc-indicador:hover{border-color:var(--acento)}
-.cc-indicador:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
-.cc-indicador.ativo{border-color:var(--acento);box-shadow:inset 0 0 0 1px var(--acento)}
-.cc-indicador-rotulo{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-small-size);color:var(--texto-secundario);font-weight:600}
-.cc-indicador-valor{font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cc-indicador-nota{font-size:var(--text-small-size);color:var(--texto-secundario)}
-.cc-indicador.incompleto .cc-indicador-nota{color:var(--aviso-texto)}
-.cc-indicador-acao{margin-top:auto;padding-top:var(--space-2);font-size:var(--text-small-size);color:var(--acento);font-weight:600}
+/* O "Ver origem" do Kpi: no pé do cartão, separado do menu "⋯". */
+.cc .kpi .cc-ver-origem{align-self:flex-start;margin-top:var(--space-2)}
 
-/* ---------- A origem de um número ---------- */
-.cc-origem .cartao-titulo{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
-.cc-grupos{list-style:none;margin:0;padding:0 var(--space-4) var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
-.cc-grupos li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
-.cc-grupo-origem{font-weight:600}
-.cc-grupo-qtd{color:var(--texto-secundario);font-variant-numeric:tabular-nums}
+/* ---------- A janela da origem (Modal largo, pilha de até 3 níveis) ---------- */
+.cc-janela{display:flex;flex-direction:column;gap:var(--space-4);transition:opacity var(--duracao-rapida)}
+.cc-janela[aria-busy="true"]{opacity:.5}
+.cc-caminho{margin:0;color:var(--text-muted);font-size:var(--text-table-size)}
+.cc-nivel-titulo{margin:0;font-size:var(--text-h3-size)}
+.cc-nivel-titulo:focus{outline:none}
+.cc-nivel-titulo:focus-visible{outline:var(--focus-ring-width) solid var(--focus-ring)}
+.cc-voltar{align-self:flex-start}
+.cc-grupos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cc-grupos li{border-bottom:1px solid var(--border)}
+.cc-grupo{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-3);
+  padding:var(--space-2);min-height:var(--alvo-minimo);font:inherit;color:inherit;text-align:left;
+  background:transparent;border:0;border-radius:var(--radius-control);cursor:pointer}
+.cc-grupo:hover{background:var(--surface-hover)}
+.cc-grupo-origem{font-weight:var(--text-label-weight)}
+.cc-grupo-qtd{color:var(--text-muted);font-variant-numeric:tabular-nums}
 .cc-grupo-valor{font-variant-numeric:tabular-nums}
+.cc-grupo-seta{color:var(--brand)}
 .cc-linhas td{vertical-align:top}
-.cc-nao-apurado{color:var(--aviso-texto)}
-.cc-mais{margin:var(--space-3) var(--space-4)}
-
-/* ---------- Agenda do mês ---------- */
-.cc-contagens{list-style:none;margin:0;padding:0 var(--space-4) var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-3)}
-.cc-contagens li{display:flex;flex-direction:column;gap:2px;padding:var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-pequeno)}
-.cc-contagens span{font-size:var(--text-small-size);color:var(--texto-secundario)}
-.cc-contagens strong{font-size:18px;font-variant-numeric:tabular-nums}
-.cc-contagens li.tom-aviso strong{color:var(--aviso-texto)}
+.cc-nao-apurado{color:var(--warning-text)}
+.cc-detalhe{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--space-2) var(--space-4);margin:0}
+.cc-detalhe dt{color:var(--text-muted);font-size:var(--text-table-size)}
+.cc-detalhe dd{margin:0}
+.cc-mais{align-self:flex-start}
+/* O rodapé da janela embrulha os botões só para o Alt+← valer ali também: não muda o leiaute. */
+.cc-rodape{display:contents}
 
 /* ---------- Telas da área e Todos os recursos ---------- */
 .cc-recursos{list-style:none;margin:0;padding:0 var(--space-4) var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-2)}
-.cc-recurso{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-pequeno);padding:var(--space-2) var(--space-3);cursor:pointer;min-height:48px}
-.cc-recurso:hover:not(:disabled){border-color:var(--acento);background:var(--acento-suave)}
-.cc-recurso:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
-.cc-recurso:disabled{cursor:not-allowed;opacity:.62}
-.cc-recurso-rotulo{font-weight:600}
-.cc-recurso-pai,.cc-recurso-nota{font-size:var(--text-small-size);color:var(--texto-secundario)}
-.cc-todos-area{margin:var(--space-4) var(--space-4) var(--space-2);font-size:var(--text-table-size);color:var(--texto-secundario);text-transform:uppercase;letter-spacing:.04em}
+.cc-recurso{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:inherit;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);cursor:pointer;min-height:var(--alvo-minimo)}
+.cc-recurso:hover:not(:disabled){border-color:var(--brand);background:var(--brand-soft)}
+.cc-recurso:disabled{cursor:not-allowed;opacity:.5}
+.cc-recurso-rotulo{font-weight:var(--text-label-weight)}
+.cc-recurso-pai,.cc-recurso-nota{font-size:var(--text-small-size);color:var(--text-muted)}
+.cc-todos-area{margin:var(--space-4) var(--space-4) var(--space-2);font-size:var(--text-small-size);font-weight:var(--text-label-weight);color:var(--text-muted);text-transform:uppercase;letter-spacing:var(--text-secao-tracking)}
 
-@media (max-width:720px){
-  .cc-indicadores{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
-  .cc-indicador-valor{font-size:20px}
-  .cc-grupos li{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
-  .cc-grupos li .botao{grid-column:1 / -1;justify-self:start}
+/* Tablet (breakpoint do DS): o grupo quebra em duas linhas, a seta fica à direita. */
+@media (max-width:900px){
+  .cc-grupo{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
+  .cc-grupo-qtd{grid-column:1}
 }
-/* Quem pede menos movimento não vê transição (especificacao-layout.md §6). */
-@media (prefers-reduced-motion:reduce){.cc,.cc *{transition:none!important;animation:none!important}}
-
-/* Alvos de 48 px também na barra do centro (especificacao-layout.md): só dentro de .cc, o componente comum não muda. */
-.cc .botao{min-height:48px}
-.cc .botao.icone{min-width:48px}

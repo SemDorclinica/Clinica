@@ -31,4 +31,8 @@
 --text-secao-tracking:.08em; /* @kind other */
 /* Tabela */
 --table-header-pad:8px 10px; /* @kind spacing */
+/* Acessibilidade de alvo e foco (Design SemDor, auditoria do centro de comando, 13/12/2026). Só a web, por ora:
+   o espelho no Tokens.xaml vem no PR do design system. O foco de 3 px e o alvo de 48 px são pedido do dono. */
+--focus-ring-width:3px; /* @kind other */
+--alvo-minimo:var(--space-12); /* @kind spacing */
 }

@@ -7,8 +7,14 @@
   completa das funções de hoje, cada uma abrindo a tela de sempre.
 
   A visão executiva parte da AGENDA e da SESSÃO, não da baixa da guia (previsao-agenda.md): o
-  cálculo mora em Application/CentroDeComando, puro e com teste. Cada número abre as linhas de
-  origem, e cada linha abre a tela que a resolve. Só leitura: nada aqui grava.
+  cálculo mora em Application/CentroDeComando, puro e com teste. Cada número abre a ORIGEM numa
+  janela sobreposta (o Modal de sempre, 960) com uma pilha de três níveis: grupos → linhas →
+  detalhe, e o detalhe abre a tela que resolve. Só leitura: nada aqui grava (o "Registrar
+  recebimento" é o formulário da tela Recebimentos, extraído para RegistrarRecebimentoJanela).
+
+  A pilha mora AQUI, não no Modal compartilhado (pedido do dono: não afetar outros módulos). Por
+  isso o Esc e o × do Modal (os dois chamam AoFechar) RECUAM um nível; no nível 1, fecham. O
+  rodapé tem "Fechar" para sair de qualquer nível, e Alt+← recua como o "Voltar".
 
   Acesso (isolamento.md, §5): entra quem tem Ver indicadores; valores só com Ver financeiro (sem
   ele a leitura NEM É FEITA); guias e códigos só com Ver faturamento. Nenhum nome de paciente.
@@ -18,15 +24,14 @@
 @using Clinica.Ui.Blazor.Telas.CentroDeComando
 @inherits TelaBase
 
-<div class="pagina cc @(Carregando && _visao is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção" Titulo="Centro de comando"
-                     Subtitulo="O mês da clínica por área, com cada número levando à origem. A mesa da direção e o menu de sempre continuam iguais.">
+<div class="pagina cc">
+    <CabecalhoPagina Sobretitulo="Direção" Titulo="Centro de comando" Subtitulo="O mês por área. Cada número abre a origem.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
         @* Único botão cheio da barra (especificacao-layout.md §3): sem Ver e Editar financeiro ele não aparece. *@
-        @if (Pode(Permissao.VerFinanceiro) && Pode(Permissao.EditarFinanceiro) && Host.TemTela(ChaveRecebimentos))
+        @if (PodeRegistrar)
         {
-            <button type="button" class="botao primario" @onclick="() => IrAsync(ChaveRecebimentos)" title="Registrar o que um convênio depositou">
+            <button type="button" class="botao primario" @onclick="AbrirRegistroPelaBarra" title="Registrar o que um convênio depositou" aria-haspopup="dialog">
                 <Icone Nome="mais" />Registrar recebimento</button>
         }
         @if (Host.TemTela(CatalogoDeRecursosDoGerente.ChaveDaMesa))
@@ -36,16 +41,20 @@
         }
     </CabecalhoPagina>
 
-    <nav class="cc-areas" role="tablist" aria-label="Áreas do centro de comando">
+    @* As abas do DS (.abas): setas ←/→, Home e End trocam de área; só a aba ativa entra no Tab. *@
+    <div class="abas cc-abas" role="tablist" aria-label="Áreas do centro de comando">
         @foreach (var a in CatalogoDeRecursosDoGerente.Areas)
         {
             var area = a;
-            <button type="button" role="tab" class="cc-area @(area.Chave == _area ? "ativo" : null)"
-                    aria-selected="@(area.Chave == _area ? "true" : "false")" @onclick="() => TrocarArea(area.Chave)">@area.Rotulo</button>
+            var ativa = area.Chave == _area;
+            <button type="button" role="tab" id="@($"cc-aba-{area.Chave}")" aria-controls="cc-painel"
+                    aria-selected="@(ativa ? "true" : "false")" tabindex="@(ativa ? 0 : -1)"
+                    @ref="_abas[area.Chave]" @onclick="() => TrocarArea(area.Chave)" @onkeydown="TeclaNasAbas">@area.Rotulo</button>
         }
-    </nav>
+    </div>
 
     @{ var areaAtual = CatalogoDeRecursosDoGerente.Areas.First(a => a.Chave == _area); }
+    <div id="cc-painel" class="cc-painel" role="tabpanel" aria-labelledby="@($"cc-aba-{_area}")">
     <p class="cc-pergunta">@areaAtual.Pergunta</p>
 
     @if (_area == "todos")
@@ -107,87 +116,26 @@
     }
     else if (_visao is null)
     {
-        <section class="cc-indicadores">
-            @for (var i = 0; i < 6; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="50%" /><Esqueleto Altura="30" Largura="60%" /></div> }
+        <section class="kpis" aria-busy="true" aria-label="Carregando os números do mês">
+            @for (var i = 0; i < 6; i++) { <div class="cartao kpi"><Esqueleto Altura="16" Largura="50%" /><Esqueleto Altura="32" Largura="60%" /></div> }
         </section>
     }
     else
     {
         var v = _visao;
-        <section class="cc-indicadores" aria-label="Números do mês">
+        <section class="kpis cc-kpis" aria-label="Números do mês" aria-busy="@(Carregando ? "true" : "false")">
             @foreach (var tipo in IndicadoresDaArea)
             {
                 var t = tipo;
                 var ind = v[t];
-                <button type="button" class="cartao cc-indicador @(t == _aberto ? "ativo" : null) @(ind.Completo ? null : "incompleto")"
-                        aria-expanded="@(t == _aberto ? "true" : "false")" @onclick="() => Abrir(t)"
-                        title="@CentroDeComandoNaTela.Explicacao(t)">
-                    <span class="cc-indicador-rotulo"><Icone Nome="@CentroDeComandoNaTela.Icone(t)" />@CentroDeComandoNaTela.Titulo(t)</span>
-                    <span class="cc-indicador-valor numero">@CentroDeComandoNaTela.Valor(ind)</span>
-                    <span class="cc-indicador-nota">@CentroDeComandoNaTela.Nota(ind)</span>
-                    <span class="cc-indicador-acao">@(t == _aberto ? "Fechar origem" : "Ver origem")</span>
-                </button>
+                <Kpi Rotulo="@CentroDeComandoNaTela.Titulo(t)" Valor="@CentroDeComandoNaTela.Valor(ind)" Nota="@CentroDeComandoNaTela.Nota(ind)"
+                     Icone="@CentroDeComandoNaTela.Icone(t)" Tom="@TomDoNumero(ind)" Dica="@CentroDeComandoNaTela.Explicacao(t)">
+                    <button type="button" class="botao fantasma mini cc-ver-origem" aria-haspopup="dialog"
+                            aria-label="@($"Ver a origem de {CentroDeComandoNaTela.Titulo(t)}")"
+                            @ref="_gatilhos[t]" @onclick="() => AbrirOrigem(t)">Ver origem<Icone Nome="direita" /></button>
+                </Kpi>
             }
         </section>
-
-        @if (_aberto is { } aberto)
-        {
-            var ind = v[aberto];
-            <section class="cartao cc-origem" aria-label="@($"Origem de {CentroDeComandoNaTela.Titulo(aberto)}")">
-                <div class="cartao-titulo">
-                    <div>
-                        <h2>@CentroDeComandoNaTela.Titulo(aberto): de onde vem</h2>
-                        <p>@CentroDeComandoNaTela.Explicacao(aberto)</p>
-                    </div>
-                    <button type="button" class="botao fantasma" @onclick="() => _aberto = null">Fechar</button>
-                </div>
-                @if (ind.Linhas.Count == 0)
-                {
-                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@(aberto == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" Icone="ok" />
-                }
-                else
-                {
-                    <ul class="cc-grupos">
-                        @foreach (var g in CentroDeComandoNaTela.Grupos(ind.Linhas))
-                        {
-                            var grupo = g;
-                            <li>
-                                <span class="cc-grupo-origem">@grupo.Origem</span>
-                                <span class="cc-grupo-qtd">@grupo.Quantidade</span>
-                                <span class="cc-grupo-valor numero">@Formato.Dinheiro(grupo.Conhecido)@(grupo.SemPreco > 0 ? $" + {grupo.SemPreco} sem preço" : "")</span>
-                                @if (Host.TemTela(grupo.Destino))
-                                {
-                                    <button type="button" class="botao compacto" @onclick="() => IrAsync(grupo.Destino)">Abrir @CentroDeComandoNaTela.RotuloDoDestino(grupo.Destino)<Icone Nome="direita" /></button>
-                                }
-                            </li>
-                        }
-                    </ul>
-                    <div class="tabela-rolagem">
-                        <table class="tabela cc-linhas">
-                            <thead><tr><th>Data</th><th>Origem</th><th>Detalhe</th><th>Pagador</th><th class="numero">Valor</th><th>Observação</th></tr></thead>
-                            <tbody>
-                                @foreach (var l in ind.Linhas.Take(_mostrar))
-                                {
-                                    <tr>
-                                        <td>@Formato.Data(l.Data)</td>
-                                        <td>@l.Origem</td>
-                                        <td>@l.Detalhe</td>
-                                        <td>@l.Pagador</td>
-                                        <td class="numero @(l.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(l)</td>
-                                        <td>@l.Nota</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    @if (ind.Linhas.Count > _mostrar)
-                    {
-                        <button type="button" class="botao fantasma cc-mais" @onclick="() => _mostrar += CentroDeComandoNaTela.LinhasPorVez">
-                            Mostrar mais (@(ind.Linhas.Count - _mostrar) restantes)</button>
-                    }
-                }
-            </section>
-        }
 
         @if (_area == "convenios")
         {
@@ -200,19 +148,19 @@
                 else
                 {
                     <div class="tabela-rolagem">
-                        <table class="tabela">
-                            <thead><tr><th>Pagador</th><th class="numero">Sessões</th><th class="numero">Produzido</th><th class="numero">Agendadas</th><th class="numero">Agendado</th><th class="numero">Projetado</th><th class="numero">Sem preço</th></tr></thead>
+                        <table class="lista">
+                            <thead><tr><th>Pagador</th><th class="direita">Sessões</th><th class="direita">Produzido</th><th class="direita">Agendadas</th><th class="direita">Agendado</th><th class="direita">Projetado</th><th class="direita">Sem preço</th></tr></thead>
                             <tbody>
                                 @foreach (var p in v.PorPagador)
                                 {
                                     <tr @key="p.Pagador">
                                         <td>@p.Pagador</td>
-                                        <td class="numero">@p.Sessoes</td>
-                                        <td class="numero">@Formato.Dinheiro(p.Produzido)</td>
-                                        <td class="numero">@p.Agendadas</td>
-                                        <td class="numero">@Formato.Dinheiro(p.Futuro)</td>
-                                        <td class="numero">@Formato.Dinheiro(p.Projetado)</td>
-                                        <td class="numero">@(p.NaoApurados == 0 ? "—" : p.NaoApurados.ToString(Formato.PtBr))</td>
+                                        <td class="direita numero">@p.Sessoes</td>
+                                        <td class="direita numero">@Formato.Dinheiro(p.Produzido)</td>
+                                        <td class="direita numero">@p.Agendadas</td>
+                                        <td class="direita numero">@Formato.Dinheiro(p.Futuro)</td>
+                                        <td class="direita numero">@Formato.Dinheiro(p.Projetado)</td>
+                                        <td class="direita numero">@(p.NaoApurados == 0 ? "—" : p.NaoApurados.ToString(Formato.PtBr))</td>
                                     </tr>
                                 }
                             </tbody>
@@ -225,37 +173,197 @@
         @if (_area is "producao" or "desempenho" or "pendencias")
         {
             var ag = v.Agenda;
-            <section class="cartao cc-agenda" aria-label="A agenda do mês">
-                <div class="cartao-titulo"><div><h2>A agenda do mês</h2><p>Contagem por horário marcado no mês, pelo desfecho.</p></div></div>
-                <ul class="cc-contagens">
-                    <li><span>Realizadas</span><strong>@ag.Realizadas</strong></li>
-                    <li><span>Agendadas a partir de hoje</span><strong>@ag.Futuras</strong></li>
-                    <li class="@(ag.SemDesfecho > 0 ? "tom-aviso" : null)"><span>Sem desfecho</span><strong>@ag.SemDesfecho</strong></li>
-                    <li><span>Faltas</span><strong>@ag.Faltas</strong></li>
-                    <li><span>Cancelados</span><strong>@ag.Cancelados</strong></li>
-                    <li><span>Taxa de falta</span><strong>@(ag.TaxaDeFalta is { } tf ? Formato.Porcentagem(tf) : "—")</strong></li>
-                </ul>
+            <section class="cc-agenda" aria-labelledby="cc-agenda-titulo">
+                <h2 id="cc-agenda-titulo" class="cc-secao-titulo">A agenda do mês</h2>
+                <p class="cc-pergunta">Contagem por horário marcado no mês, pelo desfecho.</p>
+                <div class="kpis">
+                    <Kpi Rotulo="Realizadas" Valor="@ag.Realizadas.ToString(Formato.PtBr)" Icone="ok" Tom="neutro" />
+                    <Kpi Rotulo="Agendadas a partir de hoje" Valor="@ag.Futuras.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" />
+                    <Kpi Rotulo="Sem desfecho" Valor="@ag.SemDesfecho.ToString(Formato.PtBr)" Icone="alerta"
+                         Tom="@(ag.SemDesfecho > 0 ? "aviso" : "neutro")" ClasseValor="@(ag.SemDesfecho > 0 ? "tom-aviso" : null)"
+                         Nota="@(ag.SemDesfecho > 0 ? "Horários de dias passados sem realizar, faltar ou cancelar" : null)" />
+                    <Kpi Rotulo="Faltas" Valor="@ag.Faltas.ToString(Formato.PtBr)" Icone="cancelar" Tom="neutro" />
+                    <Kpi Rotulo="Cancelados" Valor="@ag.Cancelados.ToString(Formato.PtBr)" Icone="x" Tom="neutro" />
+                    <Kpi Rotulo="Taxa de falta" Valor="@(ag.TaxaDeFalta is { } tf ? Formato.Porcentagem(tf) : "—")" Icone="percentual" Tom="neutro"
+                         Nota="Faltas sobre realizadas + faltas" />
+                </div>
             </section>
         }
 
         <RecursosDaArea Area="areaAtual" AoAbrir="IrAsync" />
     }
+    </div>
 </div>
 
+@* A JANELA DA ORIGEM (auditoria de design, seção b): o Modal de sempre, 960, uma janela por vez. *@
+@if (_visao is not null && NivelAtual is { } nivel && !_origemEscondida)
+{
+    var ind = _visao[nivel.Tipo];
+    <Modal Titulo="@($"{CentroDeComandoNaTela.Titulo(nivel.Tipo)}: de onde vem")" Subtitulo="@CentroDeComandoNaTela.Explicacao(nivel.Tipo)"
+           Largura="largo" PerguntaAoFechar="true" AoFechar="RecuarAsync">
+        <ChildContent>
+            <div class="cc-janela" @onkeydown="TeclaNaJanela">
+                <nav class="cc-caminho" aria-label="Caminho">
+                    @for (var i = 0; i < _pilha.Count; i++)
+                    {
+                        if (i > 0) { <span aria-hidden="true"> › </span> }
+                        <span aria-current="@(i == _pilha.Count - 1 ? "location" : null)">@RotuloDoNivel(_pilha[i])</span>
+                    }
+                </nav>
+                <p class="cc-anuncio" aria-live="polite" aria-atomic="true">@Anuncio(nivel, ind)</p>
+                @if (_pilha.Count > 1)
+                {
+                    <button type="button" class="botao fantasma cc-voltar" @onclick="RecuarAsync"
+                            title="Voltar (Esc ou Alt+←)"><Icone Nome="esquerda" />Voltar a @RotuloDoNivel(_pilha[^2])</button>
+                }
+                <h3 class="cc-nivel-titulo" tabindex="-1" @ref="_tituloDoNivel">@TituloDoNivel(nivel, ind)</h3>
+
+                @if (nivel.Linha is { } linha)
+                {
+                    <dl class="cc-detalhe">
+                        <dt>Data</dt><dd>@Formato.Data(linha.Data)</dd>
+                        <dt>Origem</dt><dd>@linha.Origem</dd>
+                        <dt>Detalhe</dt><dd>@linha.Detalhe</dd>
+                        <dt>Pagador</dt><dd>@linha.Pagador</dd>
+                        <dt>Valor</dt><dd class="numero @(linha.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(linha)</dd>
+                        @if (!string.IsNullOrWhiteSpace(linha.Nota)) { <dt>Observação</dt><dd>@linha.Nota</dd> }
+                    </dl>
+                    @if (!Host.TemTela(linha.Destino))
+                    {
+                        <p class="cc-pergunta">A tela que resolve esta linha (@CentroDeComandoNaTela.RotuloDoDestino(linha.Destino)) não está no seu acesso.</p>
+                    }
+                }
+                else if (nivel.Grupo is { } grupo)
+                {
+                    var linhas = CentroDeComandoNaTela.LinhasDoGrupo(ind.Linhas, grupo);
+                    @if (linhas.Count == 0)
+                    {
+                        <EstadoVazio Titulo="Nada aqui neste mês" Descricao="A leitura foi refeita e este grupo ficou sem linhas." Icone="ok" />
+                    }
+                    else
+                    {
+                        <div class="tabela-rolagem">
+                            <table class="lista cc-linhas">
+                                <thead><tr><th>Data</th><th>Origem</th><th>Detalhe</th><th>Pagador</th><th class="direita">Valor</th><th>Observação</th><th><span class="cc-anuncio">Ação</span></th></tr></thead>
+                                <tbody>
+                                    @for (var i = 0; i < Math.Min(nivel.Mostrar, linhas.Count); i++)
+                                    {
+                                        var indice = i;
+                                        var l = linhas[i];
+                                        <tr>
+                                            <td>@Formato.Data(l.Data)</td>
+                                            <td>@l.Origem</td>
+                                            <td>@l.Detalhe</td>
+                                            <td>@l.Pagador</td>
+                                            <td class="direita numero @(l.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(l)</td>
+                                            <td>@l.Nota</td>
+                                            <td class="direita"><button type="button" class="botao mini" @ref="_itens[indice]"
+                                                                        aria-label="@($"Detalhe de {CentroDeComandoNaTela.RotuloDaLinha(l)}")"
+                                                                        @onclick="() => Descer(2, indice, null, l)">Detalhe<Icone Nome="direita" /></button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (linhas.Count > nivel.Mostrar)
+                        {
+                            <button type="button" class="botao fantasma cc-mais" @onclick="() => nivel.Mostrar += CentroDeComandoNaTela.LinhasPorVez">
+                                Mostrar mais (@(linhas.Count - nivel.Mostrar) restantes)</button>
+                        }
+                    }
+                }
+                else if (ind.Linhas.Count == 0)
+                {
+                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@(nivel.Tipo == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" Icone="ok" />
+                }
+                else
+                {
+                    var grupos = CentroDeComandoNaTela.Nivel1(ind.Linhas);
+                    <ul class="cc-grupos">
+                        @for (var i = 0; i < grupos.Count; i++)
+                        {
+                            var indice = i;
+                            var g = grupos[i];
+                            <li @key="g.Rotulo">
+                                <button type="button" class="cc-grupo" @ref="_itens[indice]" @onclick="() => Descer(1, indice, g, null)">
+                                    <span class="cc-grupo-origem">@g.Rotulo</span>
+                                    <span class="cc-grupo-qtd">@CentroDeComandoNaTela.Plural(g.Quantidade, "item", "itens")</span>
+                                    <span class="cc-grupo-valor numero @(g.Conhecido == 0 && g.SemPreco > 0 ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDoGrupo(g)</span>
+                                    <span class="cc-grupo-seta" aria-hidden="true"><Icone Nome="direita" /></span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </ChildContent>
+        <Rodape>
+            <div class="cc-rodape" @onkeydown="TeclaNaJanela">
+                <span class="esquerda">Nível @_pilha.Count de 3</span>
+                @if (DestinoDoNivel(nivel) is { } destino && Host.TemTela(destino))
+                {
+                    <button type="button" class="botao" @onclick="() => AbrirTelaDaOrigemAsync(destino)">
+                        Abrir @CentroDeComandoNaTela.RotuloDoDestino(destino)<Icone Nome="abrir" /></button>
+                }
+                @if (nivel.Linha is not null && (nivel.Tipo is IndicadorExecutivo.AReceber or IndicadorExecutivo.Recebido) && PodeRegistrar)
+                {
+                    <button type="button" class="botao" @onclick="AbrirRegistroPelaOrigem" aria-haspopup="dialog"><Icone Nome="mais" />Registrar recebimento</button>
+                }
+                <button type="button" class="botao" @onclick="FecharOrigem">Fechar</button>
+            </div>
+        </Rodape>
+    </Modal>
+}
+
+@if (_registrando)
+{
+    <RegistrarRecebimentoJanela Competencia="_mes" RotuloVoltar="@(_origemEscondida ? "Voltar à origem" : null)"
+                                AoFechar="SairDoRegistro" AoRegistrar="RecebimentoRegistradoAsync" />
+}
+
 @code {
-    /// <summary>A tela do Guia TISS que registra o depósito (item oculto do Gerente, aberto daqui).</summary>
+    /// <summary>A tela do Guia TISS que registra o depósito (item oculto do Gerente).</summary>
     private const string ChaveRecebimentos = "recebimentos-convenio";
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private string _area = "visao-geral";
     private VisaoExecutiva? _visao;
-    private IndicadorExecutivo? _aberto;
-    private int _mostrar = CentroDeComandoNaTela.LinhasPorVez;
     private string _busca = string.Empty;
     private bool Carregando, _naoVerificado;
     private string? _erro;
     private int _geracao;
 
+    // As abas: a referência de cada uma, para a seta levar o foco (o FocusAsync rola a aba para a vista).
+    private readonly Dictionary<string, ElementReference> _abas = new();
+    private string? _focarAba;
+
+    // A pilha da origem. Cada nível guarda o que o abriu (o índice na lista de cima, para o foco
+    // voltar à linha certa) e o seu "Mostrar mais": voltar devolve o nível como estava.
+    private sealed class NivelDaOrigem(IndicadorExecutivo tipo, GrupoDaOrigem? grupo, LinhaDaOrigem? linha, int indice)
+    {
+        public IndicadorExecutivo Tipo { get; } = tipo;
+        public GrupoDaOrigem? Grupo { get; } = grupo;
+        public LinhaDaOrigem? Linha { get; } = linha;
+        public int IndiceNaListaDeCima { get; } = indice;
+        public int Mostrar { get; set; } = CentroDeComandoNaTela.LinhasPorVez;
+    }
+
+    private readonly List<NivelDaOrigem> _pilha = new();
+    private NivelDaOrigem? NivelAtual => _pilha.Count == 0 ? null : _pilha[^1];
+    private readonly Dictionary<IndicadorExecutivo, ElementReference> _gatilhos = new();
+    private readonly Dictionary<int, ElementReference> _itens = new();
+    private ElementReference _tituloDoNivel;
+
+    // O que recebe o foco depois do próximo desenho: o título do nível, um item da lista ou o "Ver origem".
+    private enum Foco { Nenhum, Titulo, Item, Gatilho }
+    private Foco _focar;
+    private int _focarItem;
+    private IndicadorExecutivo _focarGatilho;
+
+    // Registrar recebimento: aberto pela barra ou pelo nível 3 (a origem fica escondida, com a pilha intacta).
+    private bool _registrando, _origemEscondida;
+
     private static bool PodeVerValores => Pode(Permissao.VerFinanceiro);
+    private static bool PodeRegistrar => PodeVerValores && RegistrarRecebimentoJanela.PodeRegistrar;
 
     protected override Task OnInitializedAsync() => CarregarAsync();
     protected override Task AoVoltarAsync() => CarregarAsync();
@@ -273,6 +381,10 @@
         "desempenho" => [IndicadorExecutivo.Produzido, IndicadorExecutivo.Projetado, IndicadorExecutivo.Recebido],
         _ => Enum.GetValues<IndicadorExecutivo>(),
     };
+
+    /// <summary>O tom do ícone repete o do número: incompleto ou parado com itens pede atenção.</summary>
+    private static string TomDoNumero(IndicadorApurado a)
+        => !a.Completo || (a.Tipo == IndicadorExecutivo.Parado && a.Quantidade > 0) ? "aviso" : string.Empty;
 
     private IReadOnlyList<RecursoDoGerente> RecursosFiltrados =>
         CatalogoDeRecursosDoGerente.Filtrar(CatalogoDeRecursosDoGerente.Todos, _busca);
@@ -294,22 +406,166 @@
 
     private void BuscaMudou(ChangeEventArgs e) => _busca = e.Value?.ToString() ?? string.Empty;
 
-    private void TrocarArea(string chave)
+    private void TrocarArea(string chave) => _area = chave;
+
+    /// <summary>Padrão de abas: ←/→ andam (dando a volta), Home e End vão às pontas; a aba nova já abre.</summary>
+    private void TeclaNasAbas(KeyboardEventArgs e)
     {
-        _area = chave;
-        // O detalhe aberto só continua se o número estiver na área nova.
-        if (_aberto is { } a && !IndicadoresDaArea.Contains(a)) _aberto = null;
+        var areas = CatalogoDeRecursosDoGerente.Areas;
+        var atual = areas.ToList().FindIndex(a => a.Chave == _area);
+        var nova = e.Key switch
+        {
+            "ArrowRight" => (atual + 1) % areas.Count,
+            "ArrowLeft" => (atual - 1 + areas.Count) % areas.Count,
+            "Home" => 0,
+            "End" => areas.Count - 1,
+            _ => -1,
+        };
+        if (nova < 0 || nova == atual) return;
+        _area = areas[nova].Chave;
+        _focarAba = _area;
     }
 
-    private void Abrir(IndicadorExecutivo tipo)
+    // ── A janela da origem ────────────────────────────────────────────────────
+
+    private void AbrirOrigem(IndicadorExecutivo tipo)
     {
-        _aberto = _aberto == tipo ? null : tipo;
-        _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+        // Clique duplo no "Ver origem": o segundo encontra a janela já aberta e não empilha nada.
+        if (_pilha.Count > 0 || _registrando || _visao is null) return;
+        _pilha.Add(new NivelDaOrigem(tipo, null, null, -1));
+        _focarGatilho = tipo;
+        _focar = Foco.Titulo;
+    }
+
+    /// <summary>
+    /// Desce um nível a partir do nível <paramref name="deNivel"/>. O clique que chega com a pilha já
+    /// em outro nível (o segundo de um clique duplo) não faz nada: a pilha nunca pula um degrau.
+    /// </summary>
+    private void Descer(int deNivel, int indice, GrupoDaOrigem? grupo, LinhaDaOrigem? linha)
+    {
+        if (_pilha.Count != deNivel || _pilha.Count >= 3) return;
+        _pilha.Add(new NivelDaOrigem(_pilha[0].Tipo, grupo ?? _pilha[^1].Grupo, linha, indice));
+        _focar = Foco.Titulo;
+    }
+
+    /// <summary>Esc, ×, "Voltar" e Alt+←: um nível acima; no nível 1, fecha e devolve o foco ao "Ver origem".</summary>
+    private Task RecuarAsync()
+    {
+        if (_pilha.Count == 0) return Task.CompletedTask;
+        var saiu = _pilha[^1];
+        _pilha.RemoveAt(_pilha.Count - 1);
+        if (_pilha.Count == 0) { _focar = Foco.Gatilho; return Task.CompletedTask; }
+        _focar = Foco.Item;
+        _focarItem = saiu.IndiceNaListaDeCima;
+        return Task.CompletedTask;
+    }
+
+    private void FecharOrigem()
+    {
+        if (_pilha.Count == 0) return;
+        _pilha.Clear();
+        _origemEscondida = false;
+        _focar = Foco.Gatilho;
+    }
+
+    private Task TeclaNaJanela(KeyboardEventArgs e)
+        => e.AltKey && e.Key == "ArrowLeft" && _pilha.Count > 1 ? RecuarAsync() : Task.CompletedTask;
+
+    private string RotuloDoNivel(NivelDaOrigem n)
+        => n.Linha is { } l ? CentroDeComandoNaTela.RotuloDaLinha(l)
+            : n.Grupo is { } g ? g.Rotulo
+            : CentroDeComandoNaTela.Titulo(n.Tipo);
+
+    private string TituloDoNivel(NivelDaOrigem n, IndicadorApurado ind)
+        => n.Linha is { } l ? $"{CentroDeComandoNaTela.RotuloDaLinha(l)} · {CentroDeComandoNaTela.ValorDaLinha(l)}"
+            : n.Grupo is { } g ? $"{g.Rotulo} · {CentroDeComandoNaTela.Plural(g.Quantidade, "item", "itens")} · {CentroDeComandoNaTela.ValorDoGrupo(g)}"
+            : $"{CentroDeComandoNaTela.Valor(ind)} · {CentroDeComandoNaTela.Nota(ind)}";
+
+    /// <summary>O que o leitor de tela anuncia a cada troca de nível: o caminho e o resumo.</summary>
+    private string Anuncio(NivelDaOrigem n, IndicadorApurado ind)
+        => $"{string.Join(" › ", _pilha.Select(RotuloDoNivel))}. Nível {_pilha.Count} de 3. {TituloDoNivel(n, ind)}";
+
+    /// <summary>A tela que resolve o nível: a da linha, a do grupo; no nível 1, nenhuma (escolha um grupo).</summary>
+    private static string? DestinoDoNivel(NivelDaOrigem n) => n.Linha?.Destino ?? n.Grupo?.Destino;
+
+    private async Task AbrirTelaDaOrigemAsync(string destino)
+    {
+        _pilha.Clear();
+        _origemEscondida = false;
+        await IrAsync(destino);
+    }
+
+    // ── Registrar recebimento (a janela média, uma por vez) ───────────────────
+
+    private void AbrirRegistroPelaBarra()
+    {
+        if (_registrando || _pilha.Count > 0) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        _registrando = true;
+    }
+
+    private void AbrirRegistroPelaOrigem()
+    {
+        if (_registrando) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        _origemEscondida = true;
+        _registrando = true;
+    }
+
+    /// <summary>Cancelar/Esc do formulário: aberto do nível 3, volta à origem como estava.</summary>
+    private void SairDoRegistro()
+    {
+        _registrando = false;
+        if (_origemEscondida && _pilha.Count > 0) { _origemEscondida = false; _focar = Foco.Titulo; }
+    }
+
+    private async Task RecebimentoRegistradoAsync()
+    {
+        _registrando = false;
+        var gatilho = _pilha.Count > 0 ? _pilha[0].Tipo : (IndicadorExecutivo?)null;
+        _pilha.Clear();
+        _origemEscondida = false;
+        if (gatilho is { } g) { _focarGatilho = g; _focar = Foco.Gatilho; }
+        await CarregarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        try
+        {
+            if (_focarAba is { } aba && _abas.TryGetValue(aba, out var refAba))
+            {
+                _focarAba = null;
+                await refAba.FocusAsync();
+            }
+            var foco = _focar;
+            _focar = Foco.Nenhum;
+            switch (foco)
+            {
+                case Foco.Titulo when _pilha.Count > 0 && !_origemEscondida:
+                    // O Modal recém-aberto põe o foco na caixa no primeiro desenho dele; o título vem depois.
+                    await Task.Yield();
+                    await _tituloDoNivel.FocusAsync();
+                    break;
+                case Foco.Item when _itens.TryGetValue(_focarItem, out var item):
+                    await item.FocusAsync();
+                    break;
+                case Foco.Gatilho when _gatilhos.TryGetValue(_focarGatilho, out var gatilho):
+                    await gatilho.FocusAsync();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Foco é conforto: um elemento que sumiu entre o desenho e o foco não derruba a tela.
+            Clinica.Application.Diagnostico.Registrar("Blazor — foco no centro de comando", ex);
+        }
     }
 
     private async Task TrocarMesAsync(DateOnly mes)
     {
         _mes = mes;
+        _pilha.Clear();
         await CarregarAsync();
     }
 
@@ -345,6 +601,7 @@
             _naoVerificado = true;
             _erro = FalhaNaTela.Frase(ex);
             _visao = null;
+            _pilha.Clear();
         }
         finally
         {
