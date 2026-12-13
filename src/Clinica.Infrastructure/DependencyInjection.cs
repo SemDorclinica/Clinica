@@ -1,3 +1,4 @@
+using Clinica.Infrastructure.CentroDeComando;
 using Clinica.Application.Modelos;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Clinica.Application.Assinatura;
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IPlanejamentoEnfermagemService, Planejamento.PlanejamentoEnfermagemService>();
         services.AddScoped<IOcupacaoAgendaService, Planejamento.OcupacaoAgendaService>();
         services.AddSingleton(new RegistroRegras());
+        services.AddCentroDeComando(); // centro de comando do Gerente (só leitura; Infrastructure/CentroDeComando)
         services.AddScoped<AtendimentoService>();
         services.AddScoped<EstornoAtendimentoService>();
         services.AddScoped<FaturamentoService>();

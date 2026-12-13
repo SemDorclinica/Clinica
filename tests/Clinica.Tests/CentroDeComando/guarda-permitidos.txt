@@ -1,0 +1,16 @@
+# Guarda do centro de comando (docs/gerente-centro-de-comando.md, "fronteira").
+# O que o PR do centro PODE mexer dentro de src/, tests/ e .github/. Todo o resto fica
+# idêntico à main: GuardaDoCentroDeComandoTests reprova o PR se uma linha mudar.
+# Formato: caminho | justificativa. Caminho terminado em "/" é pasta inteira (pasta PRÓPRIA do centro).
+# Linha nova aqui só com a justificativa — e a revisão do PR olha esta lista.
+
+src/Clinica.Application/CentroDeComando/ | pasta própria: o cálculo e o catálogo do centro
+src/Clinica.Infrastructure/CentroDeComando/ | pasta própria: a leitura só-consulta do centro
+src/Clinica.Domain/Entities/CentroDeComando/ | pasta própria: entidade nova, só se o centro precisar guardar algo
+src/Clinica.Ui.Blazor/Telas/CentroDeComando/ | pasta própria: a tela do centro
+tests/Clinica.Tests/CentroDeComando/ | pasta própria: os testes do centro e esta guarda
+src/Clinica.Ui.Blazor/Ativos/css/telas/centro-de-comando.css | arquivo próprio: o estilo da tela (prefixo cc-)
+src/Clinica.Ui.Blazor/Ativos/css/clinica.css | UMA linha: o @import do estilo da tela, depois do último import
+src/Clinica.Infrastructure/DependencyInjection.cs | DUAS linhas: o using e services.AddCentroDeComando()
+src/Clinica.Modulo.Gerente/Modulo/ModuloGerente.cs | a porta do centro no menu do Gerente (item novo + CriarTela); a Mesa continua a inicial
+src/Clinica.Gestao.Web/catalogo-gestao.json | gerado de ModuloGerente.cs (tools/gerar-catalogo-gestao-web.py)

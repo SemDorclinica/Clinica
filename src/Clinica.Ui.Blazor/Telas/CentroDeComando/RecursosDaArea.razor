@@ -1,0 +1,37 @@
+@*
+  As telas de HOJE que resolvem a área: cada botão abre a tela de sempre, com o nome do menu de
+  sempre. Só aparece o que este aplicativo tem para quem entrou (Host.TemTela).
+*@
+@using Clinica.Application.CentroDeComando
+@if (Area.Chave != "todos")
+{
+    var recursos = CentroDeComandoNaTela.RecursosDaArea(Area, Host.TemTela);
+    <section class="cartao cc-portas" aria-label="@($"Telas de {Area.Rotulo}")">
+        <div class="cartao-titulo"><div><h2>Telas de @Area.Rotulo.ToLowerInvariant()</h2><p>As mesmas telas do menu, com tudo o que elas fazem hoje.</p></div></div>
+        @if (recursos.Count == 0)
+        {
+            <EstadoVazio Titulo="Nenhuma tela desta área no seu acesso" Descricao="Veja Todos os recursos para a lista completa." Icone="cadeado" />
+        }
+        else
+        {
+            <ul class="cc-recursos">
+                @foreach (var r in recursos)
+                {
+                    var recurso = r;
+                    <li @key="recurso.Chave">
+                        <button type="button" class="cc-recurso" @onclick="() => AoAbrir.InvokeAsync(recurso.Chave)" title="@($"Abrir {recurso.Rotulo}")">
+                            <span class="cc-recurso-rotulo">@recurso.Rotulo</span>
+                            @if (recurso.Pai is not null) { <span class="cc-recurso-pai">em @recurso.Pai</span> }
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    [Inject] private IHostDaTela Host { get; set; } = default!;
+    [Parameter, EditorRequired] public AreaDoCentro Area { get; set; } = default!;
+    [Parameter] public EventCallback<string> AoAbrir { get; set; }
+}

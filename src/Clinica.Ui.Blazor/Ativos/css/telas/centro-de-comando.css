@@ -1,0 +1,61 @@
+/* Estilo próprio da tela (cc) — o Centro de comando do Gerente (dez/2026,
+   docs/gerente-centro-de-comando.md). Só tokens — ver docs/telas-blazor.md. Prefixo cc-: nada
+   daqui toca outra tela. O número é botão (abre a origem); o estado usa ponto e texto, nunca só cor. */
+
+.cc{gap:var(--space-4)}
+.cc.carregando{opacity:.72;transition:opacity var(--duracao-normal)}
+
+/* ---------- As áreas ---------- */
+.cc-areas{display:flex;flex-wrap:wrap;gap:var(--space-1);padding:var(--space-1);background:var(--cinza-100);border-radius:var(--radius-control)}
+.cc-area{border:0;background:transparent;color:var(--texto-secundario);font:inherit;font-weight:600;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;min-height:36px}
+.cc-area:hover{background:var(--superficie-hover);color:var(--texto-primario)}
+.cc-area.ativo{background:var(--superficie);color:var(--texto-primario);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.cc-area:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.cc-pergunta{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size)}
+
+/* ---------- Os números ---------- */
+.cc-indicadores{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:var(--space-3)}
+.cc-indicador{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:inherit;cursor:pointer;padding:var(--space-4);border:1px solid var(--borda);min-width:0}
+.cc-indicador:hover{border-color:var(--acento)}
+.cc-indicador:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.cc-indicador.ativo{border-color:var(--acento);box-shadow:inset 0 0 0 1px var(--acento)}
+.cc-indicador-rotulo{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-small-size);color:var(--texto-secundario);font-weight:600}
+.cc-indicador-valor{font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cc-indicador-nota{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.cc-indicador.incompleto .cc-indicador-nota{color:var(--aviso-texto)}
+.cc-indicador-acao{margin-top:auto;padding-top:var(--space-2);font-size:var(--text-small-size);color:var(--acento);font-weight:600}
+
+/* ---------- A origem de um número ---------- */
+.cc-origem .cartao-titulo{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
+.cc-grupos{list-style:none;margin:0;padding:0 var(--space-4) var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+.cc-grupos li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
+.cc-grupo-origem{font-weight:600}
+.cc-grupo-qtd{color:var(--texto-secundario);font-variant-numeric:tabular-nums}
+.cc-grupo-valor{font-variant-numeric:tabular-nums}
+.cc-linhas td{vertical-align:top}
+.cc-nao-apurado{color:var(--aviso-texto)}
+.cc-mais{margin:var(--space-3) var(--space-4)}
+
+/* ---------- Agenda do mês ---------- */
+.cc-contagens{list-style:none;margin:0;padding:0 var(--space-4) var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-3)}
+.cc-contagens li{display:flex;flex-direction:column;gap:2px;padding:var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-pequeno)}
+.cc-contagens span{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.cc-contagens strong{font-size:18px;font-variant-numeric:tabular-nums}
+.cc-contagens li.tom-aviso strong{color:var(--aviso-texto)}
+
+/* ---------- Telas da área e Todos os recursos ---------- */
+.cc-recursos{list-style:none;margin:0;padding:0 var(--space-4) var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-2)}
+.cc-recurso{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-pequeno);padding:var(--space-2) var(--space-3);cursor:pointer;min-height:44px}
+.cc-recurso:hover:not(:disabled){border-color:var(--acento);background:var(--acento-suave)}
+.cc-recurso:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.cc-recurso:disabled{cursor:not-allowed;opacity:.62}
+.cc-recurso-rotulo{font-weight:600}
+.cc-recurso-pai,.cc-recurso-nota{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.cc-todos-area{margin:var(--space-4) var(--space-4) var(--space-2);font-size:var(--text-table-size);color:var(--texto-secundario);text-transform:uppercase;letter-spacing:.04em}
+
+@media (max-width:720px){
+  .cc-indicadores{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  .cc-indicador-valor{font-size:20px}
+  .cc-grupos li{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
+  .cc-grupos li .botao{grid-column:1 / -1;justify-self:start}
+}

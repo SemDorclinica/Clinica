@@ -21,6 +21,8 @@ namespace Clinica.Gerente.Modulo;
 public sealed class ModuloGerente : IModuloApp
 {
     public const string ChavePainel = ChavesSuite.PainelDirecao;
+    // O centro de comando (dez/2026, docs/gerente-centro-de-comando.md): porta a mais, a Mesa continua a inicial.
+    public const string ChaveCentro = "centro-de-comando";
     public const string ChaveIndicadores = "indicadores";
     public const string ChaveFaturamento = "faturamento-resumo";
     public const string ChaveCusto = "custo-transacao";
@@ -119,6 +121,11 @@ public sealed class ModuloGerente : IModuloApp
         {
             Chave = ChavePainel, Rotulo = "Mesa da direção", Glifo = "\uF246", Icone = "painel",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Inicial = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveCentro, Rotulo = "Centro de comando", Glifo = "\uE9D2", Icone = "grafico",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores
         },
         new ItemMenuModulo
         {
@@ -339,6 +346,7 @@ public sealed class ModuloGerente : IModuloApp
     {
         // A Mesa da direção (out/2026) substitui o painel WPF: Blazor, no navegador único da janela.
         ChavePainel => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MesaDaDirecao), servicos),
+        ChaveCentro => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CentroDeComandoDoGerente), servicos),
         // Etapa 6 (out/2026): TODAS as telas do módulo saíram do WPF — Blazor, no navegador
         // único da janela (docs/gerente-blazor.md). "Preços do particular" também, desde a
         // frente "Blazor total": a mesma tela que a Recepção publica pela mesma chave.

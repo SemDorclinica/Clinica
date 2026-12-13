@@ -9,6 +9,7 @@
     "direto": null,
     "itens": [
      "painel-direcao",
+     "centro-de-comando",
      "direcao-dinheiro",
      "direcao-producao",
      "direcao-pacientes",
@@ -223,6 +224,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "CampanhasDaClinica"
+   },
+   {
+    "chave": "centro-de-comando",
+    "rotulo": "Centro de comando",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CentroDeComandoDoGerente"
    },
    {
     "chave": "comissao-recuperacao",

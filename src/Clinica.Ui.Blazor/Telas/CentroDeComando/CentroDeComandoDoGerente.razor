@@ -1,0 +1,346 @@
+@*
+  CENTRO DE COMANDO DO GERENTE (dez/2026, docs/gerente-centro-de-comando.md).
+
+  Uma porta A MAIS do Gerente Geral: a Mesa da direção continua sendo a abertura, e todo item do
+  menu de hoje continua onde estava. Aqui a direção vê o mês por área (Visão geral, Pendências,
+  Produção, Convênios, Financeiro, Repasses, Desempenho) e, em "Todos os recursos", a lista
+  completa das funções de hoje, cada uma abrindo a tela de sempre.
+
+  A visão executiva parte da AGENDA e da SESSÃO, não da baixa da guia (previsao-agenda.md): o
+  cálculo mora em Application/CentroDeComando, puro e com teste. Cada número abre as linhas de
+  origem, e cada linha abre a tela que a resolve. Só leitura: nada aqui grava.
+
+  Acesso (isolamento.md, §5): entra quem tem Ver indicadores; valores só com Ver financeiro (sem
+  ele a leitura NEM É FEITA); guias e códigos só com Ver faturamento. Nenhum nome de paciente.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.CentroDeComando
+@using Clinica.Ui.Blazor.Telas.CentroDeComando
+@inherits TelaBase
+
+<div class="pagina cc @(Carregando && _visao is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Direção" Titulo="Centro de comando"
+                     Subtitulo="O mês da clínica por área, com cada número levando à origem. A mesa da direção e o menu de sempre continuam iguais.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        @if (Host.TemTela(CatalogoDeRecursosDoGerente.ChaveDaMesa))
+        {
+            <button type="button" class="botao" @onclick="() => IrAsync(CatalogoDeRecursosDoGerente.ChaveDaMesa)" title="Voltar à visão anterior: a mesa da direção">
+                <Icone Nome="esquerda" />Mesa da direção</button>
+        }
+    </CabecalhoPagina>
+
+    <nav class="cc-areas" role="tablist" aria-label="Áreas do centro de comando">
+        @foreach (var a in CatalogoDeRecursosDoGerente.Areas)
+        {
+            var area = a;
+            <button type="button" role="tab" class="cc-area @(area.Chave == _area ? "ativo" : null)"
+                    aria-selected="@(area.Chave == _area ? "true" : "false")" @onclick="() => TrocarArea(area.Chave)">@area.Rotulo</button>
+        }
+    </nav>
+
+    @{ var areaAtual = CatalogoDeRecursosDoGerente.Areas.First(a => a.Chave == _area); }
+    <p class="cc-pergunta">@areaAtual.Pergunta</p>
+
+    @if (_area == "todos")
+    {
+        <section class="cartao cc-todos" aria-label="Todos os recursos">
+            <div class="filtros">
+                <Campo Rotulo="Procurar função">
+                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: glosa, caixa, repasse" maxlength="60"
+                                                                    value="@_busca" @oninput="BuscaMudou" aria-label="Procurar função" /></div>
+                </Campo>
+                @if (!string.IsNullOrWhiteSpace(_busca))
+                {
+                    <button type="button" class="botao fantasma" @onclick="() => _busca = string.Empty">Limpar</button>
+                }
+                <span class="resumo-filtro">@ResumoDosRecursos</span>
+            </div>
+            @if (RecursosFiltrados.Count == 0)
+            {
+                <EstadoVazio Titulo="Nenhuma função com esse nome" Descricao="Tente outra palavra, ou limpe a busca para ver todas." Icone="filtro" />
+            }
+            else
+            {
+                @foreach (var grupo in RecursosFiltrados.GroupBy(r => r.Area))
+                {
+                    <h3 class="cc-todos-area">@grupo.Key</h3>
+                    <ul class="cc-recursos">
+                        @foreach (var r in grupo)
+                        {
+                            var recurso = r;
+                            var disponivel = !recurso.PeloPaciente && Host.TemTela(recurso.Chave);
+                            <li @key="recurso.Chave">
+                                <button type="button" class="cc-recurso" disabled="@(!disponivel)" @onclick="() => IrAsync(recurso.Chave)"
+                                        title="@(disponivel ? $"Abrir {recurso.Rotulo}" : MotivoIndisponivel(recurso))">
+                                    <span class="cc-recurso-rotulo">@recurso.Rotulo</span>
+                                    @if (recurso.Pai is not null) { <span class="cc-recurso-pai">em @recurso.Pai</span> }
+                                    @if (!disponivel) { <span class="cc-recurso-nota">@MotivoIndisponivel(recurso)</span> }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </section>
+    }
+    else if (!PodeVerValores)
+    {
+        <section class="cartao cartao-corpo cc-sem-acesso">
+            <EstadoVazio Titulo="Os valores precisam da permissão Ver financeiro"
+                         Descricao="Sem ela, o centro não lê nenhum valor. As telas de cada área continuam abaixo e em Todos os recursos." Icone="cadeado" />
+        </section>
+        <RecursosDaArea Area="areaAtual" AoAbrir="IrAsync" />
+    }
+    else if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível montar o centro de comando" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+        <RecursosDaArea Area="areaAtual" AoAbrir="IrAsync" />
+    }
+    else if (_visao is null)
+    {
+        <section class="cc-indicadores">
+            @for (var i = 0; i < 6; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="50%" /><Esqueleto Altura="30" Largura="60%" /></div> }
+        </section>
+    }
+    else
+    {
+        var v = _visao;
+        <section class="cc-indicadores" aria-label="Números do mês">
+            @foreach (var tipo in IndicadoresDaArea)
+            {
+                var t = tipo;
+                var ind = v[t];
+                <button type="button" class="cartao cc-indicador @(t == _aberto ? "ativo" : null) @(ind.Completo ? null : "incompleto")"
+                        aria-expanded="@(t == _aberto ? "true" : "false")" @onclick="() => Abrir(t)"
+                        title="@CentroDeComandoNaTela.Explicacao(t)">
+                    <span class="cc-indicador-rotulo"><Icone Nome="@CentroDeComandoNaTela.Icone(t)" />@CentroDeComandoNaTela.Titulo(t)</span>
+                    <span class="cc-indicador-valor numero">@CentroDeComandoNaTela.Valor(ind)</span>
+                    <span class="cc-indicador-nota">@CentroDeComandoNaTela.Nota(ind)</span>
+                    <span class="cc-indicador-acao">@(t == _aberto ? "Fechar origem" : "Ver origem")</span>
+                </button>
+            }
+        </section>
+
+        @if (_aberto is { } aberto)
+        {
+            var ind = v[aberto];
+            <section class="cartao cc-origem" aria-label="@($"Origem de {CentroDeComandoNaTela.Titulo(aberto)}")">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>@CentroDeComandoNaTela.Titulo(aberto): de onde vem</h2>
+                        <p>@CentroDeComandoNaTela.Explicacao(aberto)</p>
+                    </div>
+                    <button type="button" class="botao fantasma" @onclick="() => _aberto = null">Fechar</button>
+                </div>
+                @if (ind.Linhas.Count == 0)
+                {
+                    <EstadoVazio Titulo="Nada aqui neste mês" Descricao="@(aberto == IndicadorExecutivo.Projetado ? "Não há horários agendados de hoje até o fim do mês." : "Nenhum item compõe este número no mês escolhido.")" Icone="ok" />
+                }
+                else
+                {
+                    <ul class="cc-grupos">
+                        @foreach (var g in CentroDeComandoNaTela.Grupos(ind.Linhas))
+                        {
+                            var grupo = g;
+                            <li>
+                                <span class="cc-grupo-origem">@grupo.Origem</span>
+                                <span class="cc-grupo-qtd">@grupo.Quantidade</span>
+                                <span class="cc-grupo-valor numero">@Formato.Dinheiro(grupo.Conhecido)@(grupo.SemPreco > 0 ? $" + {grupo.SemPreco} sem preço" : "")</span>
+                                @if (Host.TemTela(grupo.Destino))
+                                {
+                                    <button type="button" class="botao compacto" @onclick="() => IrAsync(grupo.Destino)">Abrir @CentroDeComandoNaTela.RotuloDoDestino(grupo.Destino)<Icone Nome="direita" /></button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="tabela-rolagem">
+                        <table class="tabela cc-linhas">
+                            <thead><tr><th>Data</th><th>Origem</th><th>Detalhe</th><th>Pagador</th><th class="numero">Valor</th><th>Observação</th></tr></thead>
+                            <tbody>
+                                @foreach (var l in ind.Linhas.Take(_mostrar))
+                                {
+                                    <tr>
+                                        <td>@Formato.Data(l.Data)</td>
+                                        <td>@l.Origem</td>
+                                        <td>@l.Detalhe</td>
+                                        <td>@l.Pagador</td>
+                                        <td class="numero @(l.Valor is null ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDaLinha(l)</td>
+                                        <td>@l.Nota</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (ind.Linhas.Count > _mostrar)
+                    {
+                        <button type="button" class="botao fantasma cc-mais" @onclick="() => _mostrar += CentroDeComandoNaTela.LinhasPorVez">
+                            Mostrar mais (@(ind.Linhas.Count - _mostrar) restantes)</button>
+                    }
+                }
+            </section>
+        }
+
+        @if (_area == "convenios")
+        {
+            <section class="cartao lista-cartao">
+                <div class="cartao-titulo"><div><h2>Por pagador</h2><p>Produção e agenda do mês por quem paga, pela tabela vigente no dia.</p></div></div>
+                @if (v.PorPagador.Count == 0)
+                {
+                    <EstadoVazio Titulo="Sem sessões neste mês" Descricao="Nenhuma sessão realizada nem horário agendado no mês escolhido." Icone="vazio" />
+                }
+                else
+                {
+                    <div class="tabela-rolagem">
+                        <table class="tabela">
+                            <thead><tr><th>Pagador</th><th class="numero">Sessões</th><th class="numero">Produzido</th><th class="numero">Agendadas</th><th class="numero">Agendado</th><th class="numero">Projetado</th><th class="numero">Sem preço</th></tr></thead>
+                            <tbody>
+                                @foreach (var p in v.PorPagador)
+                                {
+                                    <tr @key="p.Pagador">
+                                        <td>@p.Pagador</td>
+                                        <td class="numero">@p.Sessoes</td>
+                                        <td class="numero">@Formato.Dinheiro(p.Produzido)</td>
+                                        <td class="numero">@p.Agendadas</td>
+                                        <td class="numero">@Formato.Dinheiro(p.Futuro)</td>
+                                        <td class="numero">@Formato.Dinheiro(p.Projetado)</td>
+                                        <td class="numero">@(p.NaoApurados == 0 ? "—" : p.NaoApurados.ToString(Formato.PtBr))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
+
+        @if (_area is "producao" or "desempenho" or "pendencias")
+        {
+            var ag = v.Agenda;
+            <section class="cartao cc-agenda" aria-label="A agenda do mês">
+                <div class="cartao-titulo"><div><h2>A agenda do mês</h2><p>Contagem por horário marcado no mês, pelo desfecho.</p></div></div>
+                <ul class="cc-contagens">
+                    <li><span>Realizadas</span><strong>@ag.Realizadas</strong></li>
+                    <li><span>Agendadas a partir de hoje</span><strong>@ag.Futuras</strong></li>
+                    <li class="@(ag.SemDesfecho > 0 ? "tom-aviso" : null)"><span>Sem desfecho</span><strong>@ag.SemDesfecho</strong></li>
+                    <li><span>Faltas</span><strong>@ag.Faltas</strong></li>
+                    <li><span>Cancelados</span><strong>@ag.Cancelados</strong></li>
+                    <li><span>Taxa de falta</span><strong>@(ag.TaxaDeFalta is { } tf ? Formato.Porcentagem(tf) : "—")</strong></li>
+                </ul>
+            </section>
+        }
+
+        <RecursosDaArea Area="areaAtual" AoAbrir="IrAsync" />
+    }
+</div>
+
+@code {
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private string _area = "visao-geral";
+    private VisaoExecutiva? _visao;
+    private IndicadorExecutivo? _aberto;
+    private int _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+    private string _busca = string.Empty;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    private static bool PodeVerValores => Pode(Permissao.VerFinanceiro);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    /// <summary>Os números que cada área mostra no topo (a visão geral mostra os seis).</summary>
+    private IReadOnlyList<IndicadorExecutivo> IndicadoresDaArea => _area switch
+    {
+        "pendencias" => [IndicadorExecutivo.Parado, IndicadorExecutivo.AReceber],
+        "producao" => [IndicadorExecutivo.Produzido, IndicadorExecutivo.Projetado],
+        "convenios" => [IndicadorExecutivo.Produzido, IndicadorExecutivo.Projetado, IndicadorExecutivo.Parado],
+        "financeiro" => [IndicadorExecutivo.Recebido, IndicadorExecutivo.AReceber, IndicadorExecutivo.RepasseDevido],
+        "repasses" => [IndicadorExecutivo.RepasseDevido],
+        "desempenho" => [IndicadorExecutivo.Produzido, IndicadorExecutivo.Projetado, IndicadorExecutivo.Recebido],
+        _ => Enum.GetValues<IndicadorExecutivo>(),
+    };
+
+    private IReadOnlyList<RecursoDoGerente> RecursosFiltrados =>
+        CatalogoDeRecursosDoGerente.Filtrar(CatalogoDeRecursosDoGerente.Todos, _busca);
+
+    private string ResumoDosRecursos
+    {
+        get
+        {
+            var total = CatalogoDeRecursosDoGerente.Todos.Count;
+            var vistos = RecursosFiltrados.Count;
+            return vistos == total ? $"{total} funções do Gerente Geral" : $"{vistos} de {total} funções";
+        }
+    }
+
+    private string MotivoIndisponivel(RecursoDoGerente r)
+        => r.PeloPaciente ? "abre de dentro da ficha de um paciente"
+            : r.Requer is { } req ? $"não disponível para o seu acesso (precisa de: {req})"
+            : "não disponível neste aplicativo";
+
+    private void BuscaMudou(ChangeEventArgs e) => _busca = e.Value?.ToString() ?? string.Empty;
+
+    private void TrocarArea(string chave)
+    {
+        _area = chave;
+        // O detalhe aberto só continua se o número estiver na área nova.
+        if (_aberto is { } a && !IndicadoresDaArea.Contains(a)) _aberto = null;
+    }
+
+    private void Abrir(IndicadorExecutivo tipo)
+    {
+        _aberto = _aberto == tipo ? null : tipo;
+        _mostrar = CentroDeComandoNaTela.LinhasPorVez;
+    }
+
+    private async Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = mes;
+        await CarregarAsync();
+    }
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave))
+            Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    /// <summary>
+    /// Sem Ver financeiro a leitura NÃO é feita (a permissão vale antes de consultar). Descarte de
+    /// resposta fora de ordem: trocar de mês duas vezes rápido não deixa o mês velho sob o seletor novo.
+    /// </summary>
+    private async Task CarregarAsync()
+    {
+        if (!PodeVerValores) { _visao = null; return; }
+        var geracao = ++_geracao;
+        var mes = _mes;
+        Carregando = true;
+        _naoVerificado = false;
+        try
+        {
+            using var escopo = Escopo();
+            var visao = await escopo.ServiceProvider.GetRequiredService<CentroDeComandoService>()
+                .VisaoDoMesAsync(mes, DateOnly.FromDateTime(DateTime.Today), Pode(Permissao.VerFaturamento));
+            if (geracao != _geracao || Descartada) return;
+            _visao = visao;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — centro de comando não pôde ser lido", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+            _visao = null;
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+}
