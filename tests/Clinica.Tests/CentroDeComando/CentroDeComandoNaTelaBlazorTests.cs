@@ -152,6 +152,30 @@ public sealed class CentroDeComandoNaTelaBlazorTests : IClassFixture<BancoDasTel
     }
 
     [Fact]
+    public void O_segundo_clique_de_um_duplo_nao_desce_um_nivel_na_janela_que_o_primeiro_abriu()
+    {
+        // Achado da bateria a 768 (toque duplo no "Ver origem"): o segundo toque chega com Detail 2 e
+        // cai em cima do primeiro grupo da janela recém-aberta. Ele não pode descer ao nível 2.
+        var tela = AbrirComNumeros();
+        var produzido = Enum.GetValues<IndicadorExecutivo>().ToList().IndexOf(IndicadorExecutivo.Produzido);
+        var duplo = new Microsoft.AspNetCore.Components.Web.MouseEventArgs { Detail = 2 };
+
+        tela.InvokeAsync(() => tela.FindAll(".cc-ver-origem")[produzido].Click(duplo)).GetAwaiter().GetResult();
+        tela.FindAll(".modal").Should().BeEmpty("o segundo clique de um duplo não abre a janela sozinho");
+
+        tela.Clicar(() => tela.FindAll(".cc-ver-origem")[produzido]);
+        tela.WaitForAssertion(() => tela.FindAll(".cc-grupo").Should().NotBeEmpty(), Prazo);
+        tela.InvokeAsync(() => tela.FindAll(".cc-grupo")[0].Click(duplo)).GetAwaiter().GetResult();
+        Caminho(tela).Should().HaveCount(1);
+        tela.Find(".modal-rodape .esquerda").TextContent.Should().Contain("Nível 1 de 3");
+
+        tela.Clicar(() => tela.FindAll(".cc-grupo")[0]);
+        tela.WaitForAssertion(() => Caminho(tela).Should().HaveCount(2), Prazo);
+        tela.InvokeAsync(() => tela.FindAll(".cc-linhas tbody button")[0].Click(duplo)).GetAwaiter().GetResult();
+        Caminho(tela).Should().HaveCount(2, "nem a linha desce ao detalhe com o segundo clique");
+    }
+
+    [Fact]
     public void A_origem_desce_tres_niveis_e_volta_um_por_vez()
     {
         var tela = AbrirComNumeros();

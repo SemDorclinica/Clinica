@@ -28,7 +28,7 @@
                      Icone="@CentroDeComandoNaTela.Icone(tipo)" Tom="@(n.SemValorCompleto > 0 ? "aviso" : string.Empty)" Dica="@CentroDeComandoNaTela.Explicacao(tipo)">
                     <button type="button" class="botao fantasma mini cc-ver-origem" aria-haspopup="dialog"
                             aria-label="@($"Ver a origem de {CentroDeComandoNaTela.Titulo(tipo)}")"
-                            @ref="Gatilhos[tipo]" @onclick="() => AoAbrir.InvokeAsync(tipo)">Ver origem<Icone Nome="direita" /></button>
+                            @ref="Gatilhos[tipo]" @onclick="e => e.Detail > 1 ? Task.CompletedTask : AoAbrir.InvokeAsync(tipo)">Ver origem<Icone Nome="direita" /></button>
                 </Kpi>
             }
         </div>

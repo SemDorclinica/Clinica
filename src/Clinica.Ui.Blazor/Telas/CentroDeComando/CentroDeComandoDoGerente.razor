@@ -132,7 +132,7 @@
                      Icone="@CentroDeComandoNaTela.Icone(t)" Tom="@TomDoNumero(ind)" Dica="@CentroDeComandoNaTela.Explicacao(t)">
                     <button type="button" class="botao fantasma mini cc-ver-origem" aria-haspopup="dialog"
                             aria-label="@($"Ver a origem de {CentroDeComandoNaTela.Titulo(t)}")"
-                            @ref="_gatilhos[t]" @onclick="() => AbrirOrigem(t)">Ver origem<Icone Nome="direita" /></button>
+                            @ref="_gatilhos[t]" @onclick="e => AbrirOrigem(t, e)">Ver origem<Icone Nome="direita" /></button>
                 </Kpi>
             }
         </section>
@@ -268,7 +268,7 @@
                                             <td>@l.Nota</td>
                                             <td class="direita"><button type="button" class="botao mini" @ref="_itens[indice]"
                                                                         aria-label="@($"Detalhe de {CentroDeComandoNaTela.RotuloDaLinha(l)}")"
-                                                                        @onclick="() => Descer(2, indice, null, l)">Detalhe<Icone Nome="direita" /></button></td>
+                                                                        @onclick="e => Descer(e, 2, indice, null, l)">Detalhe<Icone Nome="direita" /></button></td>
                                         </tr>
                                     }
                                 </tbody>
@@ -294,7 +294,7 @@
                             var indice = i;
                             var g = grupos[i];
                             <li @key="g.Rotulo">
-                                <button type="button" class="cc-grupo" @ref="_itens[indice]" @onclick="() => Descer(1, indice, g, null)">
+                                <button type="button" class="cc-grupo" @ref="_itens[indice]" @onclick="e => Descer(e, 1, indice, g, null)">
                                     <span class="cc-grupo-origem">@g.Rotulo</span>
                                     <span class="cc-grupo-qtd">@CentroDeComandoNaTela.Plural(g.Quantidade, "item", "itens")</span>
                                     <span class="cc-grupo-valor numero @(g.Conhecido == 0 && g.SemPreco > 0 ? "cc-nao-apurado" : null)">@CentroDeComandoNaTela.ValorDoGrupo(g)</span>
@@ -445,7 +445,15 @@
 
     // ── A janela da origem ────────────────────────────────────────────────────
 
-    private void AbrirOrigem(IndicadorExecutivo tipo) => AbrirFonte(new FonteDaOrigem(tipo, null));
+    // O SEGUNDO clique de um duplo (Detail 2, também no toque duplo) cai dentro da janela que o primeiro
+    // abriu, em cima de um grupo: sem esta conferência, ele descia um nível sozinho (bateria a 768).
+    private static bool SegundoDeUmDuplo(MouseEventArgs e) => e.Detail > 1;
+
+    private void AbrirOrigem(IndicadorExecutivo tipo, MouseEventArgs e)
+    {
+        if (!SegundoDeUmDuplo(e)) AbrirFonte(new FonteDaOrigem(tipo, null));
+    }
+
     private void AbrirPerda(PerdaDoMes tipo) => AbrirFonte(new FonteDaOrigem(null, tipo));
 
     private void AbrirFonte(FonteDaOrigem fonte)
@@ -483,9 +491,9 @@
     /// Desce um nível a partir do nível <paramref name="deNivel"/>. O clique que chega com a pilha já
     /// em outro nível (o segundo de um clique duplo) não faz nada: a pilha nunca pula um degrau.
     /// </summary>
-    private void Descer(int deNivel, int indice, GrupoDaOrigem? grupo, LinhaDaOrigem? linha)
+    private void Descer(MouseEventArgs e, int deNivel, int indice, GrupoDaOrigem? grupo, LinhaDaOrigem? linha)
     {
-        if (_pilha.Count != deNivel || _pilha.Count >= 3) return;
+        if (SegundoDeUmDuplo(e) || _pilha.Count != deNivel || _pilha.Count >= 3) return;
         _pilha.Add(new NivelDaOrigem(_pilha[0].Fonte, grupo ?? _pilha[^1].Grupo, linha, indice));
         _focar = Foco.Titulo;
     }
