@@ -1,0 +1,229 @@
+@using Clinica.Ui.Blazor.Telas
+@namespace Clinica.Ui.Blazor.Telas.CentroDeComando
+
+<Modal Titulo="Personalizar painel" Largura="largo" PerguntaAoFechar="true" AoFechar="PedirSaida">
+    <ChildContent>
+        <div class="cc-janela cc">
+            <TecladoDaJanela />
+            @if (_descartar)
+            {
+                <h3 class="cc-nivel-titulo" tabindex="-1" style="margin-block:var(--space-2)" @ref="_pergunta">Descartar as alterações do painel?</h3>
+            }
+            else
+            {
+                <div class="segmentado" role="group" aria-label="Personalizar">
+                    @foreach (var grupo in Grupos)
+                    {
+                        @if (_grupo == grupo)
+                        {
+                            <button type="button" aria-pressed="true" disabled="@_enviando" @ref="_grupoAtivo"
+                                    @onclick="() => Trocar(grupo)">@grupo</button>
+                        }
+                        else
+                        {
+                            <button type="button" aria-pressed="false" disabled="@_enviando"
+                                    @onclick="() => Trocar(grupo)">@grupo</button>
+                        }
+                    }
+                </div>
+                <p class="cc-caminho" role="status">@Resumo</p>
+                @if (_opcoes[_grupo].Count == 0)
+                {
+                    <EstadoVazio Titulo="Nenhuma opção disponível neste grupo" />
+                }
+                else
+                {
+                    @if (_grupo == GrupoDoPainel.Favoritos)
+                    {
+                        <input class="campo" type="search" aria-label="Filtrar funções" placeholder="Filtrar funções"
+                               data-enter-proprio maxlength="80" @bind="_filtro" @bind:event="oninput" />
+                    }
+                    @if (!Visiveis().Any())
+                    {
+                        <EstadoVazio Titulo="Nenhuma função encontrada">
+                            <button type="button" class="botao" @onclick="() => _filtro = string.Empty">Limpar filtro</button>
+                        </EstadoVazio>
+                    }
+                    <ul class="cc-grupos" aria-label="@_grupo.ToString()">
+                        @foreach (var opcao in Visiveis())
+                        {
+                            var posicao = Atual.IndexOf(opcao.Chave);
+                            var incluso = posicao >= 0;
+                            <li @key="(opcao.Grupo, opcao.Chave)" class="acoes" style="padding-block:var(--space-2);gap:var(--space-2)">
+                                <div class="cc-grupo-origem" style="flex:1;min-width:0">
+                                    @if (incluso)
+                                    {
+                                        <span class="cc-caminho">@(posicao + 1). </span>
+                                    }
+                                    @opcao.Rotulo
+                                </div>
+                                @if (incluso)
+                                {
+                                    <button type="button" class="botao" aria-label="Subir @opcao.Rotulo"
+                                            aria-disabled="@(posicao == 0 ? "true" : "false")" disabled="@_enviando"
+                                            @onclick="e => Mover(opcao, posicao, -1, e)">Subir</button>
+                                    <button type="button" class="botao" aria-label="Descer @opcao.Rotulo"
+                                            aria-disabled="@(posicao == Atual.Count - 1 ? "true" : "false")" disabled="@_enviando"
+                                            @onclick="e => Mover(opcao, posicao, 1, e)">Descer</button>
+                                }
+                                <button type="button" class="botao" disabled="@_enviando"
+                                        aria-label="@($"{(incluso ? "Remover" : "Incluir")} {opcao.Rotulo}")"
+                                        @onclick="e => Selecionar(opcao, incluso, e)">@(incluso ? "Remover" : "Incluir")</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    </ChildContent>
+    <Rodape>
+        @if (_descartar)
+        {
+            <button type="button" class="botao" @onclick="Continuar">Continuar editando</button>
+            <button type="button" class="botao" @onclick="Cancelar">Descartar</button>
+        }
+        else
+        {
+            <Aviso Tom="erro" Texto="@_erro" />
+            <button type="button" class="botao" disabled="@_enviando" @onclick="Restaurar">Restaurar padrão</button>
+            <button type="button" class="botao" disabled="@_enviando" @onclick="PedirSaida">Cancelar</button>
+            <button type="button" class="botao primario" disabled="@(_enviando || !Confirmar.HasDelegate)"
+                    @onclick="Salvar">@(_enviando ? "Salvando…" : "Salvar")</button>
+        }
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<OpcaoDoPainel> CatalogoAutorizado { get; set; } = [];
+    [Parameter] public PreferenciasDoPainel? Preferencias { get; set; }
+    [Parameter, EditorRequired] public EventCallback<PreferenciasDoPainel> Confirmar { get; set; }
+    [Parameter, EditorRequired] public EventCallback AoCancelar { get; set; }
+
+    private static readonly GrupoDoPainel[] Grupos = Enum.GetValues<GrupoDoPainel>();
+    private readonly Dictionary<GrupoDoPainel, Dictionary<string, OpcaoDoPainel>> _opcoes = new();
+    private readonly Dictionary<GrupoDoPainel, List<string>> _ordem = new();
+    private GrupoDoPainel _grupo;
+    private List<string> Atual => _ordem[_grupo];
+    private string _filtro = "", _erro = "", _aviso = "";
+    private bool _descartar, _enviando, _focarPergunta, _focarEdicao;
+    private ElementReference _pergunta, _grupoAtivo;
+    private PreferenciasDoPainel? _inicio;
+
+    private string Resumo => _aviso.Length > 0 ? _aviso :
+        _grupo == GrupoDoPainel.Indicadores
+            ? $"{Atual.Count} em destaque. Os demais continuam em Ver todos."
+            : $"{Atual.Count} de {_opcoes[_grupo].Count} na página inicial.";
+
+    protected override void OnParametersSet()
+    {
+        foreach (var grupo in Grupos)
+        {
+            var permitidas = CatalogoAutorizado.Where(o => o.Grupo == grupo &&
+                !string.IsNullOrWhiteSpace(o.Chave) && !string.IsNullOrWhiteSpace(o.Rotulo))
+                .DistinctBy(o => o.Chave).ToDictionary(o => o.Chave);
+            _opcoes[grupo] = permitidas;
+            if (!_ordem.TryGetValue(grupo, out var lista))
+                _ordem[grupo] = (Preferencias?.DoGrupo(grupo) ?? Padrao(grupo))
+                    .Where(permitidas.ContainsKey).Distinct().ToList();
+            else if (lista.RemoveAll(c => !permitidas.ContainsKey(c)) > 0)
+                _aviso = "A lista foi atualizada conforme o seu acesso.";
+        }
+        _inicio ??= Copia();
+    }
+
+    private List<string> Padrao(GrupoDoPainel grupo) =>
+        _opcoes[grupo].Values.Where(o => o.Padrao).Select(o => o.Chave).ToList();
+
+    private PreferenciasDoPainel Copia() => new(
+        _ordem[GrupoDoPainel.Indicadores].ToArray(),
+        _ordem[GrupoDoPainel.Favoritos].ToArray(),
+        _ordem[GrupoDoPainel.Atalhos].ToArray());
+
+    private IEnumerable<OpcaoDoPainel> Visiveis()
+    {
+        var mapa = _opcoes[_grupo];
+        return Atual.Select(c => mapa[c]).Concat(mapa.Values.Where(o => !Atual.Contains(o.Chave)))
+            .Where(o => o.Rotulo.Contains(_filtro.Trim(), StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    private void Trocar(GrupoDoPainel grupo)
+    {
+        _grupo = grupo;
+        _filtro = _aviso = "";
+    }
+
+    // O segundo clique de um duplo cai no botão já redesenhado do MESMO item e desfaria o primeiro.
+    // Toques rápidos em itens diferentes no mesmo lugar (a lista sobe ao remover) também chegam com
+    // Detail > 1 no celular, e esses valem: por isso a recusa olha a chave do último item mexido.
+    private string? _ultimaChave;
+
+    private bool Aceita(OpcaoDoPainel o, MouseEventArgs e)
+    {
+        if (_enviando || _descartar || o.Grupo != _grupo || !_opcoes[_grupo].ContainsKey(o.Chave)) return false;
+        if (e.Detail > 1 && o.Chave == _ultimaChave) return false;
+        _ultimaChave = o.Chave;
+        return true;
+    }
+
+    private void Selecionar(OpcaoDoPainel o, bool incluso, MouseEventArgs e)
+    {
+        if (!Aceita(o, e) || Atual.Contains(o.Chave) != incluso) return;
+        if (incluso) Atual.Remove(o.Chave);
+        else Atual.Add(o.Chave);
+        _aviso = "";
+    }
+
+    private void Mover(OpcaoDoPainel o, int origem, int delta, MouseEventArgs e)
+    {
+        var destino = origem + delta;
+        if (!Aceita(o, e) || Atual.IndexOf(o.Chave) != origem || destino < 0 || destino >= Atual.Count) return;
+        (Atual[origem], Atual[destino]) = (Atual[destino], Atual[origem]);
+        _aviso = $"Posição {destino + 1} de {Atual.Count}.";
+    }
+
+    private void Restaurar()
+    {
+        if (_enviando) return;
+        foreach (var grupo in Grupos) _ordem[grupo] = Padrao(grupo);
+        _filtro = "";
+        _aviso = "Padrão dos três grupos restaurado. Salve para aplicar.";
+    }
+
+    private async Task PedirSaida()
+    {
+        if (_enviando) return;
+        if (_descartar) { Continuar(); return; }
+        if (Grupos.All(g => _inicio!.DoGrupo(g).SequenceEqual(_ordem[g]))) await Cancelar();
+        else _focarPergunta = _descartar = true;
+    }
+
+    // A pergunta substitui a lista: ao entrar, o foco vai para ela; ao voltar, para o grupo
+    // ativo. Sem isso o foco cai no fundo da página e Esc, Alt+← e Tab deixam de valer.
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (_focarPergunta) { _focarPergunta = false; await _pergunta.FocusAsync(); }
+        else if (_focarEdicao) { _focarEdicao = false; await _grupoAtivo.FocusAsync(); }
+    }
+
+    private void Continuar() { _descartar = false; _focarEdicao = true; }
+
+    private async Task Cancelar()
+    {
+        if (_enviando) return;
+        _enviando = true;
+        await AoCancelar.InvokeAsync();
+    }
+
+    private async Task Salvar()
+    {
+        if (_enviando || _descartar || !Confirmar.HasDelegate) return;
+        _enviando = true;
+        _erro = "";
+        try { await Confirmar.InvokeAsync(Copia()); }
+        catch (Exception)
+        {
+            _erro = "Não foi possível salvar. Suas escolhas continuam aqui. Tente novamente.";
+            _enviando = false;
+        }
+    }
+}
