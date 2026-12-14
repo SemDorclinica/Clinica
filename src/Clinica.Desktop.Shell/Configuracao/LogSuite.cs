@@ -39,7 +39,15 @@ public static class LogSuite
     /// Grava uma ocorrência. <paramref name="contexto"/> é o que estava acontecendo
     /// ("Recepção — fila do dia"), não o nome do método.
     /// </summary>
-    public static void Registrar(string contexto, Exception ex)
+    public static void Registrar(string contexto, Exception ex) => Escrever(contexto, ex.ToString());
+
+    /// <summary>
+    /// Grava um FATO que não é erro, mas que o suporte precisa achar depois (ex.: a troca do
+    /// endereço do banco). Mesmo arquivo dos erros: é a pasta que o suporte já pede.
+    /// </summary>
+    public static void Anotar(string contexto, string mensagem) => Escrever(contexto, mensagem);
+
+    private static void Escrever(string contexto, string detalhe)
     {
         try
         {
@@ -49,7 +57,7 @@ public static class LogSuite
             var arquivo = Path.Combine(pasta, $"erros-{DateTime.Now:yyyy-MM}.txt");
             var linha =
                 $"[{DateTime.Now:dd/MM/yyyy HH:mm:ss}] v{Versao} | {contexto}{Environment.NewLine}" +
-                $"{ex}{Environment.NewLine}{Environment.NewLine}";
+                $"{detalhe}{Environment.NewLine}{Environment.NewLine}";
 
             lock (Trava)
             {

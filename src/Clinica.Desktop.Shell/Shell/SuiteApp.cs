@@ -84,6 +84,9 @@ public static class SuiteApp
         // Laço: obter conexão (1º acesso ou salva) → conectar e migrar. Falhando, a
         // clínica pode reconfigurar sem reabrir o app — a senha do banco muda, o
         // servidor troca de endereço, e sair só com "erro" deixaria o posto parado.
+        // Antes da primeira leitura: troca o IP da VPS 1 pelo nome do banco, se for o caso.
+        await ConexaoStore.MigrarEnderecoDoBancoAsync();
+
         IHost host;
         var forcarSetup = false;
         var passageiras = 0; // tentativas automáticas já gastas por falha de rede

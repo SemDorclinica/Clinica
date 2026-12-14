@@ -55,6 +55,9 @@ public partial class App : System.Windows.Application
         // agenda a instalação para quando o app fechar.
 
         // Loop: obter conexão (1º acesso ou salva) → conectar/migrar. Se falhar, oferecer reconfigurar.
+        // Antes da primeira leitura: troca o IP da VPS 1 pelo nome do banco, se for o caso.
+        await Clinica.Desktop.Shell.Configuracao.ConexaoStore.MigrarEnderecoDoBancoAsync();
+
         var forcarSetup = false;
         var passageiras = 0; // tentativas automáticas já gastas por falha de rede
         while (true)
