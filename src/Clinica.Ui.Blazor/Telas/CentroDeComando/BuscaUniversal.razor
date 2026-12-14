@@ -1,0 +1,239 @@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.CentroDeComando
+@implements IDisposable
+@inject IServiceScopeFactory Escopos
+@inject IHostDaTela Host
+
+<Modal Titulo="@(_privada == null ? "Buscar" : "Escolher paciente")" Largura="largo"
+       PerguntaAoFechar="true" AoFechar="Voltar">
+    <ChildContent>
+        <TecladoDaJanela />
+        <div class="cc-janela" aria-busy="@(_ocupada || _abrindo ? "true" : "false")">
+            @if (_confirmar is { } ficha)
+            {
+                <p role="alert">Confira o código antes de abrir a ficha #@ficha.Id. Pessoas diferentes podem ter o mesmo nome.</p>
+                <button type="button" class="botao" disabled="@_abrindo" @onclick="Voltar" @ref="_voltar">Voltar</button>
+                <button type="button" class="botao primario" disabled="@_abrindo" @onclick="() => Abrir(ficha)">Confirmar ficha</button>
+            }
+            else
+            {
+                <label>
+                    @(_privada == null ? "Função, profissional, guia ou recebimento" : "Nome (3 letras ou mais) ou código da ficha")
+                    <input @key="_campo" class="campo" @ref="_entrada" autocomplete="off" spellcheck="false" maxlength="60"
+                           disabled="@_abrindo" @oninput="Digitar" @onkeydown="Tecla" />
+                </label>
+                <button type="button" class="botao" disabled="@_abrindo" @onclick="Limpar">Limpar</button>
+                @if (_privada == null && _resultado.PodeEscolherPaciente)
+                {
+                    <button type="button" class="botao" disabled="@_abrindo" @onclick="Escolher">Escolher paciente</button>
+                }
+                @if (_privada != null || _tipo != null)
+                {
+                    <button type="button" class="botao" disabled="@_abrindo" @onclick="Voltar">Voltar</button>
+                }
+                <p role="status" aria-live="polite">@Estado</p>
+                @if (_falhou || _naoAbriu)
+                {
+                    <button type="button" class="botao" @onclick="() => Consultar()">Tentar novamente</button>
+                }
+                @foreach (var grupo in _resultado.Grupos)
+                {
+                    <h3>@Titulo(grupo.Tipo)</h3>
+                    <div class="lista">
+                        @foreach (var item in grupo.Itens)
+                        {
+                            <button type="button" @key="item.Destino" disabled="@_abrindo"
+                                    class="botao @(item.Destino == _ativo ? "primario" : "")"
+                                    @onclick="() => Selecionar(item.Destino)">
+                                @item.Titulo · @item.Contexto
+                            </button>
+                        }
+                    </div>
+                    @if (grupo.Mais && _pagina < 99)
+                    {
+                        <button type="button" class="botao" disabled="@_abrindo"
+                                @onclick="() => Paginar(grupo.Tipo)">Ver mais</button>
+                    }
+                }
+            }
+        </div>
+    </ChildContent>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback AoFechar { get; set; }
+    [Parameter] public Func<DestinoDaBusca, Task<bool>>? AoAbrir { get; set; }
+    [Parameter] public IReadOnlyList<string> Favoritos { get; set; } = [];
+
+    private ElementReference _entrada, _voltar;
+    private CancellationTokenSource? _leitura;
+    private ResultadoDaBusca _resultado = new([], false);
+    private DestinoDaBusca? _ativo, _confirmar;
+    private TipoDaBusca? _tipo;
+    private int _pagina, _campo;
+    private bool _ocupada, _abrindo, _falhou, _naoAbriu, _focar = true, _saiu, _enterPendente;
+    private string _termo = "";
+    private string? _privada;
+    private List<DestinoDaBusca> Itens => _resultado.Grupos.SelectMany(g => g.Itens).Select(i => i.Destino).ToList();
+    private string Estado => _ocupada ? "Buscando…" : _falhou ? "Não foi possível ler a busca. Tente novamente."
+        : _naoAbriu ? "Não foi possível abrir o resultado. Busque de novo."
+        : _privada != null && _termo.Length < 3 && !_termo.Any(char.IsDigit) ? "Informe o nome ou código."
+        : _privada == null && _termo.Length == 1 ? "Digite mais um caractere."
+        : Itens.Count == 0 ? "Nenhum resultado" : $"Resultados exibidos: {Itens.Count}";
+    private static string Titulo(TipoDaBusca tipo) => tipo switch
+    {
+        TipoDaBusca.Funcao => "Funções", TipoDaBusca.Profissional => "Profissionais",
+        TipoDaBusca.Guia => "Guias", TipoDaBusca.Recebimento => "Recebimentos", _ => "Fichas"
+    };
+
+    protected override Task OnInitializedAsync() => Consultar();
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        // Na primeira renderização o Modal põe o foco na caixa DEPOIS de nós: o campo
+        // só recebe o foco na renderização seguinte, senão a pessoa precisa clicar nele.
+        if (primeira) { StateHasChanged(); return; }
+        if (!_focar || _ocupada || _saiu) return;
+        _focar = false;
+        try { await (_confirmar == null ? _entrada : _voltar).FocusAsync(true); }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    }
+
+    private Task Digitar(ChangeEventArgs e)
+    {
+        if (_abrindo) return Task.CompletedTask;
+        _termo = e.Value?.ToString()?.Trim() ?? "";
+        _enterPendente = false;
+        _tipo = null;
+        _pagina = 0;
+        return Consultar(true);
+    }
+
+    private async Task Consultar(bool aguardar = false)
+    {
+        _leitura?.Cancel();
+        using var leitura = _leitura = new();
+        _ocupada = true;
+        _ativo = null;
+        _falhou = _naoAbriu = false;
+        _resultado = new([], false);
+        try
+        {
+            if (aguardar) await Task.Delay(250, leitura.Token);
+            using var escopo = Escopos.CreateScope();
+            var resposta = await escopo.ServiceProvider.GetRequiredService<IBuscaUniversal>()
+                .BuscarAsync(_termo, Host.TemTela, _privada, _tipo, _pagina, Favoritos, leitura.Token);
+            if (!leitura.IsCancellationRequested) _resultado = resposta;
+            else _enterPendente = false;
+        }
+        catch (OperationCanceledException) when (leitura.IsCancellationRequested) { }
+        catch (Exception) { if (!leitura.IsCancellationRequested) { _falhou = true; _enterPendente = false; } }
+        finally
+        {
+            if (_leitura == leitura) { _leitura = null; _ocupada = false; }
+        }
+        // Enter dado enquanto a busca respondia abre o primeiro resultado, como se tivesse esperado.
+        if (_enterPendente && _leitura == null && !leitura.IsCancellationRequested)
+        {
+            _enterPendente = false;
+            if (Itens is [var primeiro, ..]) await Selecionar(primeiro);
+        }
+    }
+
+    private Task Paginar(TipoDaBusca tipo)
+    {
+        _tipo = tipo;
+        _pagina++;
+        _focar = true;
+        return Consultar();
+    }
+
+    private Task Escolher() => Selecionar(new(TipoDaBusca.Funcao, "ficha-balcao"));
+    private Task Limpar()
+    {
+        _campo++;
+        _focar = true;
+        return Digitar(new());
+    }
+
+    private async Task Voltar()
+    {
+        if (_abrindo) return;
+        _focar = true;
+        if (_confirmar != null) { _confirmar = null; await Limpar(); }
+        else if (_pagina > 0)
+        {
+            if (--_pagina == 0) _tipo = null;
+            await Consultar();
+        }
+        else if (_privada != null) { _privada = null; await Limpar(); }
+        else { _leitura?.Cancel(); _termo = ""; await AoFechar.InvokeAsync(); }
+    }
+
+    private async Task Tecla(KeyboardEventArgs e)
+    {
+        var itens = Itens;
+        if (_abrindo || e.Repeat) return;
+        if (_ocupada && e.Key == "Enter") { _enterPendente = true; return; }
+        if (itens.Count == 0) return;
+        if (e.Key == "Enter") await Selecionar(_ativo ?? itens[0]);
+        else if (e.Key is "ArrowDown" or "ArrowUp")
+        {
+            var i = _ativo == null ? (e.Key == "ArrowDown" ? -1 : 0) : itens.IndexOf(_ativo);
+            _ativo = itens[(i + (e.Key == "ArrowDown" ? 1 : -1) + itens.Count) % itens.Count];
+        }
+    }
+
+    private async Task Selecionar(DestinoDaBusca destino)
+    {
+        if (_abrindo || _ocupada || _confirmar != null) return;
+        if (destino.Tipo == TipoDaBusca.Paciente)
+        {
+            _confirmar = destino;
+            _termo = "";
+            _resultado = new([], false);
+            _focar = true;
+            return;
+        }
+        await Abrir(destino);
+    }
+
+    private async Task Abrir(DestinoDaBusca destino)
+    {
+        if (_abrindo || _saiu) return;
+        _abrindo = true;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var busca = escopo.ServiceProvider.GetRequiredService<IBuscaUniversal>();
+            if (await busca.ConferirAsync(destino, Host.TemTela, _privada) && !_saiu)
+            {
+                if (destino.Tipo == TipoDaBusca.Funcao && CatalogoDeRecursosDoGerente.Buscar(destino.Chave)!.PeloPaciente)
+                {
+                    _privada = destino.Chave;
+                    _abrindo = false;
+                    await Limpar();
+                    return;
+                }
+                if (AoAbrir != null && await AoAbrir(destino)) return;
+            }
+        }
+        catch (Exception) { /* Nunca registrar termo, ficha ou exceção do provedor. */ }
+        finally { _abrindo = false; }
+        _confirmar = null;
+        _resultado = new([], false);
+        _termo = "";
+        _campo++;
+        _privada = null;
+        _naoAbriu = _focar = true;
+    }
+
+    public void Dispose()
+    {
+        _saiu = true;
+        _leitura?.Cancel();
+        _termo = "";
+        _resultado = new([], false);
+        _confirmar = _ativo = null;
+    }
+}
