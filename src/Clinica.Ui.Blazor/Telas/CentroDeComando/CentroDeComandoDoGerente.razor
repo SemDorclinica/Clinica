@@ -212,6 +212,7 @@
            Largura="largo" PerguntaAoFechar="true" AoFechar="RecuarAsync">
         <ChildContent>
             <div class="cc-janela" @onkeydown="TeclaNaJanela">
+                <TecladoDaJanela />
                 <nav class="cc-caminho" aria-label="Caminho">
                     @for (var i = 0; i < _pilha.Count; i++)
                     {
@@ -316,7 +317,7 @@
                 }
                 @if (nivel.Linha is not null && (nivel.Fonte.Indicador is IndicadorExecutivo.AReceber or IndicadorExecutivo.Recebido) && PodeRegistrar)
                 {
-                    <button type="button" class="botao" @onclick="AbrirRegistroPelaOrigem" aria-haspopup="dialog"><Icone Nome="mais" />Registrar recebimento</button>
+                    <button type="button" class="botao" @ref="_registrarNaOrigem" @onclick="AbrirRegistroPelaOrigem" aria-haspopup="dialog"><Icone Nome="mais" />Registrar recebimento</button>
                 }
                 <button type="button" class="botao" @onclick="FecharOrigem">Fechar</button>
             </div>
@@ -368,10 +369,10 @@
     private readonly Dictionary<IndicadorExecutivo, ElementReference> _gatilhos = new();
     private readonly Dictionary<PerdaDoMes, ElementReference> _gatilhosDePerda = new();
     private readonly Dictionary<int, ElementReference> _itens = new();
-    private ElementReference _tituloDoNivel, _botaoRegistrar;
+    private ElementReference _tituloDoNivel, _botaoRegistrar, _registrarNaOrigem;
 
     // O que recebe o foco depois do próximo desenho: o título do nível, um item da lista ou o "Ver origem".
-    private enum Foco { Nenhum, Titulo, Item, Gatilho, Registrar }
+    private enum Foco { Nenhum, Titulo, Item, Gatilho, Registrar, RegistrarNaOrigem }
     private Foco _focar;
     private int _focarItem;
     private FonteDaOrigem? _focarGatilho;
@@ -566,7 +567,7 @@
     private void SairDoRegistro()
     {
         _registrando = false;
-        if (_origemEscondida && _pilha.Count > 0) { _origemEscondida = false; _focar = Foco.Titulo; }
+        if (_origemEscondida && _pilha.Count > 0) { _origemEscondida = false; _focar = Foco.RegistrarNaOrigem; }
         else _focar = Foco.Registrar;
     }
 
@@ -610,6 +611,10 @@
                     break;
                 case Foco.Gatilho when GatilhoDa(_focarGatilho) is { } gatilho:
                     await gatilho.FocusAsync();
+                    break;
+                case Foco.RegistrarNaOrigem when PodeRegistrar:
+                    await Task.Yield();
+                    await _registrarNaOrigem.FocusAsync();
                     break;
                 case Foco.Registrar when PodeRegistrar:
                     await _botaoRegistrar.FocusAsync();

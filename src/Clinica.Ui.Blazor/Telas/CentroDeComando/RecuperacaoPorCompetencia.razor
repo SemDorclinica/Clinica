@@ -138,7 +138,7 @@
                     {
                         <button type="button" class="botao" @onclick="AbrirDemonstrativoAsync" disabled="@_abrindo"><Icone Nome="documento" />Abrir demonstrativo…</button>
                     }
-                    <button type="button" class="botao" @onclick="AbrirDigitacao"><Icone Nome="editar" />Digitar do demonstrativo</button>
+                    <button type="button" class="botao" @ref="_botaoDigitar" @onclick="AbrirDigitacao"><Icone Nome="editar" />Digitar do demonstrativo</button>
                 </div>
             </div>
             @* Sempre à vista, com ou sem arquivo lido: até o dono mandar o arquivo de verdade de cada
@@ -241,6 +241,7 @@
         <Modal Titulo="Digitar do demonstrativo" Subtitulo="@($"{OperadorasDaRecuperacao.Nome(_operadora)} · {TextoDaRecuperacao.Mes(_competencia)}")" Largura="medio" AoFechar="FecharDigitacao">
             <ChildContent>
                 <div class="cc-janela">
+                    <TecladoDaJanela />
                     <p>O item entra na conferência como qualquer arquivo: só sugere vínculo, nada é gravado.</p>
                     <Aviso Tom="atencao" Texto="Formato ainda não confirmado com arquivo da operadora." />
                     <div class="campos">
@@ -416,7 +417,25 @@
         _digitando = true;
     }
 
-    private void FecharDigitacao() => _digitando = false;
+    private ElementReference _botaoDigitar;
+    private bool _devolverFoco;
+
+    private void FecharDigitacao()
+    {
+        _digitando = false;
+        _devolverFoco = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (!_devolverFoco) return;
+        _devolverFoco = false;
+        try { await _botaoDigitar.FocusAsync(); }
+        catch (Microsoft.JSInterop.JSException ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — foco ao fechar demonstrativo", ex);
+        }
+    }
 
     private void IncluirDigitado()
     {
@@ -427,7 +446,7 @@
                 ? dp.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : _mPagamento;
             var item = DemonstrativoManual.Item(_mGuia, _mLiberado, pagamento, _mCodigoGlosa, _mGlosa);
             Incluir([item], "digitado do demonstrativo");
-            _digitando = false;
+            FecharDigitacao();
         }
         catch (InvalidOperationException ex)
         {

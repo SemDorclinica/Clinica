@@ -7,12 +7,14 @@
   A regra (duplicidade, inclusive contra o Financeiro, e o perfil Gerente) continua em
   RecebimentoConvenioService, com teste. Aqui só a moldura, a leitura do que se digita e a recusa inline.
 *@
+@using Clinica.Ui.Blazor.Telas
 @using Clinica.Application.CentroDeComando
 @inherits TelaBase
 
 <Modal @ref="_modal" Titulo="Registrar recebimento" Subtitulo="Como veio no extrato." Largura="medio" AoFechar="SairAsync">
     <ChildContent>
         <div class="cc-janela">
+            <TecladoDaJanela />
             @if (RotuloVoltar is not null)
             {
                 <button type="button" class="botao fantasma cc-voltar" @onclick="PedirParaSairAsync"><Icone Nome="esquerda" />@RotuloVoltar</button>
