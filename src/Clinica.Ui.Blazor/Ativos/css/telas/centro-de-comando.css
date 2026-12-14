@@ -11,6 +11,15 @@
    abaixo de 480) e a página não. A seta do teclado traz a aba focada para a vista. */
 .cc-abas{overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .cc-abas button{flex:none;white-space:nowrap}
+.cc-abas button:focus-visible{outline-offset:calc(-1 * var(--focus-ring-width))}
+
+/* Cores locais, inclusive na janela que fica fora da página. Preserva os selos de estado. */
+.cc,.modal:has(.cc-janela){--acento-hover:var(--acento);--brand-hover:var(--acento)}
+:is(.cc,.modal:has(.cc-janela)) :is(.aviso.info,.selo.tom-info,.selo:not([class*="tom-"])){color:var(--acento);background:var(--acento-suave)}
+:is(.cc,.modal:has(.cc-janela)) :is(.cartao-titulo h2,.modal-topo h2){color:var(--text-title)}
+:is(.cc,.modal:has(.cc-janela)) :is(th,.segmentado button:not([aria-pressed="true"])){color:var(--text-body)}
+:is(.cc,.modal:has(.cc-janela)) .segmentado button[aria-pressed="true"]{background:var(--acento);color:var(--text-inverted)}
+.modal:has(.cc-janela){background:var(--surface-card);color:var(--text-body)}
 .cc-agenda{display:flex;flex-direction:column;gap:var(--space-2)}
 .cc-agenda .kpis{margin-top:var(--space-2)}
 .cc-secao-titulo{margin:0;font-size:var(--text-h3-size)}
@@ -43,11 +52,12 @@
 .cc-voltar{align-self:flex-start}
 .cc-grupos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .cc-grupos li{border-bottom:1px solid var(--border)}
-.cc-grupo{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-3);
+.cc-grupo{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-4);
   padding:var(--space-2);min-height:var(--alvo-minimo);font:inherit;color:inherit;text-align:left;
   background:transparent;border:0;border-radius:var(--radius-control);cursor:pointer}
 .cc-grupo:hover{background:var(--surface-hover)}
-.cc-grupo-origem{font-weight:var(--text-label-weight)}
+.cc-grupo:hover .cc-grupo-qtd{color:var(--text-body)}
+.cc-grupo-origem{overflow-wrap:anywhere;font-weight:var(--text-label-weight)}
 .cc-grupo-qtd{color:var(--text-muted);font-variant-numeric:tabular-nums}
 .cc-grupo-valor{font-variant-numeric:tabular-nums}
 .cc-grupo-seta{color:var(--brand)}
@@ -62,7 +72,7 @@
 
 /* ---------- Telas da área e Todos os recursos ---------- */
 .cc-recursos{list-style:none;margin:0;padding:0 var(--space-4) var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-2)}
-.cc-recurso{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);text-align:left;font:inherit;color:inherit;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);cursor:pointer;min-height:var(--alvo-minimo)}
+.cc-recurso{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);text-align:left;font:inherit;color:inherit;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-4);cursor:pointer;min-height:var(--alvo-minimo)}
 .cc-recurso:hover:not(:disabled){border-color:var(--brand);background:var(--brand-soft)}
 .cc-recurso:disabled{cursor:not-allowed;opacity:.5}
 .cc-recurso-rotulo{font-weight:var(--text-label-weight)}
@@ -71,8 +81,11 @@
 
 /* Tablet (breakpoint do DS): o grupo quebra em duas linhas, a seta fica à direita. */
 @media (max-width:900px){
-  .cc-grupo{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--space-1)}
-  .cc-grupo-qtd{grid-column:1}
+  .cc-grupo{grid-template-columns:minmax(0,1fr) auto auto;gap:var(--space-2)}
+  .cc-grupo-origem{grid-column:1;grid-row:1}
+  .cc-grupo-qtd{grid-column:1;grid-row:2}
+  .cc-grupo-valor{grid-column:2;grid-row:1 / 3}
+  .cc-grupo-seta{grid-column:3;grid-row:1 / 3}
 }
 
 /* ---------- Perdas e produção pela agenda (dez/2026) — só tokens ----------
@@ -80,13 +93,13 @@
    com o .segmentado do DS: aqui só o respiro e as notas. */
 .cc-perdas{display:flex;flex-direction:column;gap:var(--space-2)}
 .cc-perdas .kpis{margin-top:var(--space-2)}
-.cc-producao .cartao-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-3)}
+.cc-producao .cartao-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-4)}
 .cc-recorte caption{caption-side:top;text-align:left;padding:0 var(--space-4) var(--space-2);color:var(--text-muted);font-size:var(--text-small-size)}
 .cc-recorte tbody th,.cc-recorte tfoot th{text-align:left;font-weight:var(--text-label-weight)}
 .cc-recorte tfoot :is(th,td){font-weight:var(--text-label-weight);border-top:1px solid var(--border)}
 /* Dinheiro não quebra em "R$" numa linha e o número na outra: a 768 a tabela rola de lado, dentro do cartão. */
 .cc-recorte td.numero{white-space:nowrap}
-.cc-conciliacao{padding:0 var(--space-4) var(--space-3)}
+.cc-conciliacao{padding:0 var(--space-4) var(--space-4)}
 .cc-nota-rodape{margin:0;padding:0 var(--space-4) var(--space-4);font-size:var(--text-small-size);color:var(--text-muted)}
 .cc-perdas .cc-nota-rodape{padding:0}
 @media (max-width:720px){
