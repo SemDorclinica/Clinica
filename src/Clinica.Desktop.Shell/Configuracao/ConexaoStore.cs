@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using Clinica.Infrastructure.Conexao;
 using Npgsql;
 
 namespace Clinica.Desktop.Shell.Configuracao;
@@ -48,6 +49,58 @@ public static class ConexaoStore
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>Prazo do teste do nome novo: a abertura não pode ficar presa num servidor que não responde.</summary>
+    private const int PrazoDoTesteSegundos = 10;
+
+    /// <summary>A variável de ambiente que, definida, vence a configuração salva.</summary>
+    private const string VariavelDeAmbiente = "ConnectionStrings__Clinica";
+
+    /// <summary>
+    /// Troca do endereço do banco (dez/2026): se a conexão salva usa o IP da VPS 1, passa a usar
+    /// o nome <see cref="EnderecoDoBanco.NomeNovo"/> — testado antes, gravado com DPAPI, com uma
+    /// cópia do arquivo anterior ao lado. Roda na abertura, antes de <see cref="Carregar"/>, e é
+    /// idempotente: depois da primeira vez não acha o que trocar.
+    /// </summary>
+    /// <remarks>
+    /// Com a variável de ambiente definida o arquivo não é usado, e não se mexe nele: a troca é
+    /// feita na variável deste processo, testada do mesmo jeito. Conexão
+    /// herdada do faturamento é gravada na pasta da SUÍTE (a dele continua intocada, e é a
+    /// própria cópia para voltar). Nunca lança: falhar aqui é seguir com a conexão de antes.
+    /// </remarks>
+    public static async Task MigrarEnderecoDoBancoAsync()
+    {
+        try
+        {
+            var anotar = (string mensagem) => LogSuite.Anotar("Conexão — endereço do banco", mensagem);
+            Task<(bool Ok, string Mensagem)> Testar(string conexao) =>
+                TestarAsync(new NpgsqlConnectionStringBuilder(Normalizar(conexao)) { Timeout = PrazoDoTesteSegundos }.ConnectionString);
+
+            // A variável vence o arquivo (ShellBootstrap, App do faturamento): com ela definida, o
+            // arquivo não é lido, e a troca é na variável do PROCESSO, que é o que eles leem depois.
+            var env = Environment.GetEnvironmentVariable(VariavelDeAmbiente);
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                var migrada = await MigracaoDoArquivoDeConexao.MigrarNaMemoriaAsync(env, Testar, anotar).ConfigureAwait(false);
+                if (migrada is not null)
+                    Environment.SetEnvironmentVariable(VariavelDeAmbiente, migrada, EnvironmentVariableTarget.Process);
+                return;
+            }
+
+            var origem = Ler(Arquivo) is not null ? Arquivo : ArquivoFaturamento;
+            var migracao = new MigracaoDoArquivoDeConexao(
+                abrir: protegido => ProtectedData.Unprotect(protegido, null, DataProtectionScope.CurrentUser),
+                proteger: bytes => ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser),
+                testar: Testar,
+                anotar: anotar,
+                agora: () => DateTime.Now);
+            await migracao.MigrarAsync(origem, Arquivo).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogSuite.Registrar("Conexão — troca do endereço do banco", ex);
         }
     }
 
