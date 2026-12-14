@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (220 tópicos, na ordem do arquivo)
+## Índice (221 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -229,6 +229,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Busca sem acento por REPLACE encadeado: o SQLite estoura a pilha do analisador a partir de ~29 níveis
 - Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)
 - Botão que emite no Blazor: a trava sobe ANTES do primeiro `await` (o clique duplo da declaração, dez/2026)
+- Convênio personalizado se classifica por `NomeOuCodigo`, não por `Nome` (dez/2026)
 ---
 
 
@@ -5455,3 +5456,12 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   pergunta termina o 1º clique INTEIRO antes do 2º — o host do teste demora 300 ms para "abrir o PDF",
   senão o teste vê emissões seguidas e não juntas. Provado: com o `DocumentoForm` antigo, os testes da
   declaração reprovam (duas perguntas, dois documentos).
+
+## Convênio personalizado se classifica por `NomeOuCodigo`, não por `Nome` (dez/2026)
+
+`CatalogoConvenios.Nome(codigo)` devolve o nome da FAMÍLIA padrão — "Unimed (Padrão)" — para código que
+o catálogo não conhece. Para EXIBIR isso é tolerável; para CLASSIFICAR (agrupar por operadora, decidir o
+leiaute de um demonstrativo, escrever numa frase gravada) é afirmar a operadora errada. Use
+`CatalogoConvenios.NomeOuCodigo(codigo)`, que devolve o próprio código quando ninguém o conhece. Achado
+pelo teste da recuperação por competência do centro de comando (sub-branch Radar): um convênio
+personalizado caía na linha da Unimed.

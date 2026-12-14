@@ -1,0 +1,44 @@
+@namespace Clinica.Ui.Blazor.Telas
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<span hidden @ref="_marco"></span>
+
+@code {
+    private ElementReference _marco;
+
+    // Módulo fixo local à tela, sem dados da sessão. O WebView e a prévia usam o mesmo
+    // código. Os ouvintes pertencem ao fundo e somem com ele, sem escutar o documento.
+    private const string Modulo = @"
+        export function ligar(marco) {
+            const caixa = marco.closest('.modal');
+            if (!caixa) return;
+            const fundo = caixa.closest('.modal-fundo');
+            fundo.addEventListener('mousedown', e => {
+                if (e.target === fundo) e.preventDefault();
+            });
+            fundo.addEventListener('click', e => {
+                if (!caixa.contains(document.activeElement)) caixa.focus({preventScroll:true});
+            });
+            fundo.addEventListener('keydown', e => {
+                if (!e.altKey || e.key !== 'ArrowLeft' || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                e.preventDefault();
+                e.stopPropagation();
+                // A mesma saída do ×, inclusive a pergunta antes de descartar uma edição.
+                if (!e.repeat) caixa.querySelector('.modal-topo .fechar').click();
+            }, true);
+        }
+        ";
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (!primeira) return;
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import",
+                "data:text/javascript," + Uri.EscapeDataString(Modulo));
+            if (modulo is not null) await modulo.InvokeVoidAsync("ligar", _marco);
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

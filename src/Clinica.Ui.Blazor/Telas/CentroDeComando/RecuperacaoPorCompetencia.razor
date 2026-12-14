@@ -1,0 +1,528 @@
+@*
+  RECUPERAÇÃO POR COMPETÊNCIA (Centro de comando do Gerente, dez/2026). A pergunta: "do que a
+  clínica produziu neste mês para esta operadora, quanto já entrou, quanto está explicado e
+  quanto ninguém sabe dizer onde está?".
+
+  SÓ LEITURA. O demonstrativo importado (XML TISS da Amil/SulAmérica, planilha do APS da
+  Petrobras/SulAmérica) ou digitado (Unimed) apenas SUGERE vínculos; aceitar vale só nesta
+  sessão e sai no relatório. Nada muda a produção, nada dá baixa. As contas moram em
+  Clinica.Application.CentroDeComando, com teste.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.CentroDeComando
+@inherits TelaBase
+
+<div class="pagina cc @(Carregando && _fechamento is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Direção · Convênios" Titulo="Recuperação por competência"
+                     Subtitulo="Produzido, enviado, recebido e o que está sem explicação, por operadora e mês do atendimento.">
+        <div class="segmentado" role="group" aria-label="Operadora">
+            @foreach (var op in OperadorasDaRecuperacao.Todas)
+            {
+                var esta = op;
+                <button type="button" aria-pressed="@(esta == _operadora ? "true" : "false")" @onclick="() => TrocarOperadoraAsync(esta)">@OperadorasDaRecuperacao.Nome(esta)</button>
+            }
+        </div>
+        <SeletorMes Valor="_competencia" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        <button type="button" class="botao" @onclick="CopiarRelatorioAsync" disabled="@(_fechamento is null)"
+                title="Copiar o relatório de fechamento em texto"><Icone Nome="documento" />Copiar relatório</button>
+        <button type="button" class="botao" @onclick="ExportarAsync" title="Exportar guia a guia em CSV (Ctrl+P)"
+                disabled="@(_fechamento is null || _fechamento.Linhas.Count == 0 || !Pode(Permissao.VerFinanceiro))"><Icone Nome="baixar" />Exportar CSV</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível fechar a competência"
+                            Detalhe="@($"Os números não estão zerados — eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_fechamento is null || _previsao is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="16" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="256" /></div>
+    }
+    else
+    {
+        var f = _fechamento;
+        var pv = _previsao;
+        <section class="kpis" aria-label="Resumo da competência">
+            <Kpi Rotulo="Produção registrada" Valor="@TextoDaRecuperacao.Dinheiro(f.Producao)" Icone="ok" Tom="neutro"
+                 Nota="@($"{f.Atendimentos} atendimento(s) · {f.Producao.Guias} guia(s) · pela tabela")" />
+            <Kpi Rotulo="Guias emitidas / enviadas" Valor="@($"{f.GuiasEmitidas} / {f.GuiasEnviadas}")" Icone="documento" Tom="neutro"
+                 Nota="baixadas / em lote enviado" />
+            <Kpi Rotulo="Recebido" Valor="@TextoDaRecuperacao.Dinheiro(f.Recebido)" Icone="entrada" Tom="sucesso"
+                 Nota="@($"{TextoDaRecuperacao.Dinheiro(f.RecebidoConciliado)} conferido no extrato")" />
+            <Kpi Rotulo="Sem explicação" Valor="@TextoDaRecuperacao.Dinheiro(f.ValorSemExplicacao)" Icone="alerta" Tom="perigo"
+                 Nota="@($"{f.SemExplicacao.Guias} guia(s) além do prazo" + (f.SemExplicacao.NaoApuradas > 0 ? $" · {f.SemExplicacao.NaoApuradas} sem preço" : string.Empty) + (f.DiferencasAMenor > 0 ? $" + {TextoDaRecuperacao.Dinheiro(f.DiferencasAMenor)} pago abaixo" : string.Empty))" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Conta da competência">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>@RelatorioDaCompetencia.Titulo(f)</h2>
+                    <p>Cada guia entra numa só linha, da evidência mais forte para a mais fraca. Prazo de referência: @f.Prazo.Descricao.</p>
+                </div>
+            </div>
+            @if (f.Linhas.Count == 0)
+            {
+                <EstadoVazio Icone="documento" Titulo="Nenhuma guia nesta competência"
+                             Descricao="@($"Não há atendimento de convênio da {OperadorasDaRecuperacao.Nome(f.Operadora)} em {TextoDaRecuperacao.Mes(f.Competencia)}. Escolha outro mês ou outra operadora.")" />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Parcela</th><th class="direita">Guias</th><th class="direita">Valor</th><th>O que fazer</th></tr></thead>
+                        <tbody>
+                            @Linha("Recebido", f.Recebido, "Nada; conferir no extrato o que ainda não foi conciliado.")
+                            @Linha("A receber lançado no Financeiro", f.PrevistoNoFinanceiro, "Acompanhar o vencimento.")
+                            @Linha("Em discussão (glosa)", f.EmDiscussao, "Recurso de glosa dentro do prazo.")
+                            @Linha("Aguardando a operadora (no prazo)", f.AguardandoOperadora, "Esperar; volta a esta tela depois do prazo.")
+                            @Linha("Ainda não enviado", f.NaoEnviado, "Dar baixa e enviar o lote no Faturamento.")
+                            @Linha("Sem explicação (além do prazo)", f.SemExplicacao, "Cobrar a operadora com a lista do relatório.")
+                            @if (f.DiferencasAMenor > 0)
+                            {
+                                <tr><td>Pago abaixo da tabela, sem glosa</td><td class="direita numero">—</td><td class="direita numero"><b>@TextoDaRecuperacao.Dinheiro(f.DiferencasAMenor)</b></td><td class="suave">Pedir o demonstrativo da diferença.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="rodape-lista">Produção pela tabela de preços vigente no dia do atendimento: é estimativa, e guia sem preço aparece como "sem preço", nunca como zero. Recebido é o que o Financeiro registrou; demonstrativo da operadora não é crédito em conta.</div>
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Previsão de recebimentos">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Previsão de recebimentos</h2>
+                    <p>Em até 7 dias: @TextoDaRecuperacao.Dinheiro(pv.EmAte(7)) · 15 dias: @TextoDaRecuperacao.Dinheiro(pv.EmAte(15)) · 30 dias: @TextoDaRecuperacao.Dinheiro(pv.EmAte(30)) · 60 dias: @TextoDaRecuperacao.Dinheiro(pv.EmAte(60))</p>
+                </div>
+            </div>
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead>
+                        <tr>
+                            <th>Estado</th>
+                            @foreach (var faixa in Faixas) { <th class="direita">@CalculoDaPrevisao.Rotulo(faixa)</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var estado in Enum.GetValues<EstadoDoRecebimento>())
+                        {
+                            <tr @key="estado">
+                                <td><span class="principal">@CalculoDaPrevisao.Rotulo(estado)</span></td>
+                                @foreach (var faixa in Faixas)
+                                {
+                                    var s = pv.Soma(estado, faixa);
+                                    <td class="direita numero @(s.Guias == 0 ? "suave" : null)">@(s.Guias == 0 ? "—" : TextoDaRecuperacao.Dinheiro(s))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rodape-lista">Só entra data com lastro: o vencimento lançado no Financeiro, um demonstrativo que você aceitou aqui, ou o prazo HISTÓRICO da operadora. Sem histórico, a guia fica "aguardando" em vez de ganhar uma data inventada.</div>
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Conferir demonstrativo">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Conferir demonstrativo (opcional)</h2>
+                    <p>@OperadorasDaRecuperacao.FonteDoDemonstrativo(_operadora) O arquivo só sugere vínculos: nada é gravado, nada dá baixa.</p>
+                </div>
+                <div>
+                    @if (OperadorasDaRecuperacao.AceitaArquivo(_operadora))
+                    {
+                        <button type="button" class="botao" @onclick="AbrirDemonstrativoAsync" disabled="@_abrindo"><Icone Nome="documento" />Abrir demonstrativo…</button>
+                    }
+                    <button type="button" class="botao" @ref="_botaoDigitar" @onclick="AbrirDigitacao"><Icone Nome="editar" />Digitar do demonstrativo</button>
+                </div>
+            </div>
+            @* Sempre à vista, com ou sem arquivo lido: até o dono mandar o arquivo de verdade de cada
+               operadora, o leiaute é suposição (operadoras.md). Tom atenção, não info: o .aviso.info
+               compartilhado ainda pinta de marinho (dívida D1 da auditoria de design). *@
+            <Aviso Tom="atencao" Texto="Formato ainda não confirmado com arquivo da operadora. Confira cada vínculo antes de aceitar." />
+            @if (_erroDoArquivo is not null)
+            {
+                <Aviso Tom="atencao" Texto="@_erroDoArquivo" />
+            }
+            @foreach (var d in _conferidos)
+            {
+                <p class="secundario">@($"{d.Fonte}: {d.Itens.Count} item(ns). {string.Join(" ", d.Avisos)}")</p>
+            }
+            @if (_sugestoes.Count > 0)
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Item do demonstrativo</th><th>Vínculo</th><th class="direita">Liberado</th><th>Divergências</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var s in _sugestoes)
+                            {
+                                var sug = s;
+                                var aceita = _aceitas.Contains(sug.Indice);
+                                <tr @key="sug.Indice">
+                                    <td>
+                                        <span class="principal">@sug.Item.Rotulo</span>
+                                        <span class="secundario">@_fontes[sug.Indice]</span>
+                                    </td>
+                                    <td>
+                                        <Selo Tom="@TomDa(sug.Forca)">@RotuloDa(sug.Forca)</Selo>
+                                        <span class="secundario">@sug.Explicacao</span>
+                                    </td>
+                                    <td class="direita numero">@TextoDaRecuperacao.DinheiroOuNaoApurado(sug.Item.ValorLiberado)</td>
+                                    <td><span class="secundario">@(sug.Divergencias.Count == 0 ? "—" : string.Join(" ", sug.Divergencias))</span></td>
+                                    <td class="direita">
+                                        @if (sug.PodeAceitar)
+                                        {
+                                            <button type="button" class="botao mini @(aceita ? null : "primario")" @onclick="() => AlternarAceite(sug)"
+                                                    title="Aceitar só vale nesta conferência e sai no relatório; nada é gravado">@(aceita ? "Desfazer" : "Aceitar")</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rodape-lista">Número de guia igual = vínculo forte. Carteira + data = só indício. Duas candidatas = pendente. Aceitar alimenta a previsão e o relatório; a baixa e o recebimento continuam no Financeiro.</div>
+            }
+        </section>
+
+        @if (f.Linhas.Count > 0)
+        {
+            <section class="cartao lista-cartao" aria-label="Guias da competência">
+                <div class="cartao-titulo">
+                    <div><h2>Guias da competência</h2><p>@VisiveisTexto(f)</p></div>
+                    <div class="segmentado" role="group" aria-label="Filtrar guias">
+                        <button type="button" aria-pressed="@(_filtro is null ? "true" : "false")" @onclick="() => _filtro = null">Todas</button>
+                        @foreach (var sit in Enum.GetValues<SituacaoDaGuia>())
+                        {
+                            var esta = sit;
+                            <button type="button" aria-pressed="@(_filtro == esta ? "true" : "false")" @onclick="() => _filtro = esta">@CalculoDoFechamento.Rotulo(esta)</button>
+                        }
+                    </div>
+                </div>
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Guia</th><th>Atendimento</th><th>Situação</th><th class="direita">Tabela</th><th class="direita">Recebido</th><th class="direita">Em aberto</th></tr></thead>
+                        <tbody>
+                            @foreach (var l in f.Linhas.Where(l => _filtro is null || l.Situacao == _filtro))
+                            {
+                                <tr @key="l.Guia.CodigoId">
+                                    <td>
+                                        <span class="principal">@(l.Guia.NumeroGuia ?? "sem número")</span>
+                                        <span class="secundario">@(l.Guia.LoteNumero is { } n ? $"Lote {n}" : "Fora de lote")</span>
+                                    </td>
+                                    <td>
+                                        @* Sem nome de paciente (a promessa do centro): o atendimento é a data e o tipo. *@
+                                        <span class="principal">@TextoDaRecuperacao.Data(l.Guia.DataAtendimento)</span>
+                                        <span class="secundario">@l.Guia.Tipo · atendimento nº @l.Guia.AtendimentoId</span>
+                                    </td>
+                                    <td>
+                                        <Selo Tom="@TomDa(l.Situacao)">@CalculoDoFechamento.Rotulo(l.Situacao)</Selo>
+                                        <span class="secundario">@l.Explicacao</span>
+                                    </td>
+                                    <td class="direita numero suave">@TextoDaRecuperacao.DinheiroOuNaoApurado(l.Guia.ValorDeTabela)</td>
+                                    <td class="direita numero">@(l.Guia.Recebido is { } r ? TextoDaRecuperacao.Dinheiro(r) : "—")</td>
+                                    <td class="direita numero"><b>@TextoDaRecuperacao.DinheiroOuNaoApurado(l.EmAberto)</b></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+
+    @if (_digitando)
+    {
+        <Modal Titulo="Digitar do demonstrativo" Subtitulo="@($"{OperadorasDaRecuperacao.Nome(_operadora)} · {TextoDaRecuperacao.Mes(_competencia)}")" Largura="medio" AoFechar="FecharDigitacao">
+            <ChildContent>
+                <div class="cc-janela">
+                    <TecladoDaJanela />
+                    <p>O item entra na conferência como qualquer arquivo: só sugere vínculo, nada é gravado.</p>
+                    <Aviso Tom="atencao" Texto="Formato ainda não confirmado com arquivo da operadora." />
+                    <div class="campos">
+                        <Campo Rotulo="Número da guia" Obrigatorio="true"><input class="campo" type="text" @bind="_mGuia" maxlength="40" /></Campo>
+                        <Campo Rotulo="Valor liberado" Dica="ex.: 91,41"><input class="campo" type="text" inputmode="decimal" @bind="_mLiberado" /></Campo>
+                        <Campo Rotulo="Data de pagamento"><input class="campo" type="date" value="@_mPagamento" @onchange="e => _mPagamento = e.Value?.ToString()" aria-label="Data de pagamento" /></Campo>
+                        <Campo Rotulo="Código da glosa" Dica="ex.: 1001, se houver"><input class="campo" type="text" inputmode="numeric" @bind="_mCodigoGlosa" maxlength="20" /></Campo>
+                        <Campo Rotulo="Valor glosado" Dica="ex.: 30,00"><input class="campo" type="text" inputmode="decimal" @bind="_mGlosa" /></Campo>
+                    </div>
+                    @if (_erroDaDigitacao is not null)
+                    {
+                        <Aviso Tom="atencao" Texto="@_erroDaDigitacao" />
+                    }
+                </div>
+            </ChildContent>
+            <Rodape>
+                <button type="button" class="botao" @onclick="FecharDigitacao">Fechar</button>
+                <button type="button" class="botao primario" @onclick="IncluirDigitado">Incluir na conferência</button>
+            </Rodape>
+        </Modal>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<FaixaDaPrevisao> Faixas = Enum.GetValues<FaixaDaPrevisao>();
+
+    private OperadoraRecuperacao _operadora = OperadoraRecuperacao.UnimedCostaDoSol;
+    private DateOnly _competencia = PrimeiroDia(DateOnly.FromDateTime(DateTime.Today)).AddMonths(-1);
+    private FechamentoDaCompetencia? _fechamento;
+    private PrevisaoDeRecebimentos? _previsao;
+    private IReadOnlyList<GuiaDaCompetencia> _guias = [];
+    private bool Carregando, _naoVerificado, _abrindo, _digitando;
+    private string? _erro, _erroDoArquivo, _erroDaDigitacao;
+    private int _geracao;
+    private SituacaoDaGuia? _filtro;
+
+    // A conferência vive só nesta sessão: trocar operadora ou mês começa outra.
+    private readonly List<ItemDoDemonstrativo> _itens = new();
+    private readonly List<string> _fontes = new();
+    private readonly List<DemonstrativoLido> _conferidos = new();
+    private IReadOnlyList<SugestaoDeVinculo> _sugestoes = [];
+    private readonly HashSet<int> _aceitas = new();
+    private string? _mGuia, _mLiberado, _mPagamento, _mCodigoGlosa, _mGlosa;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
+    {
+        AtalhoDeTela.Atualizar => CarregarAsync(),
+        AtalhoDeTela.Imprimir => ExportarAsync(),
+        _ => Task.CompletedTask
+    };
+
+    private static DateOnly PrimeiroDia(DateOnly d) => new(d.Year, d.Month, 1);
+    private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
+
+    private Task TrocarOperadoraAsync(OperadoraRecuperacao op)
+    {
+        if (op == _operadora) return Task.CompletedTask;
+        _operadora = op;
+        LimparConferencia();
+        return CarregarAsync();
+    }
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _competencia = PrimeiroDia(mes);
+        LimparConferencia();
+        return CarregarAsync();
+    }
+
+    private void LimparConferencia()
+    {
+        _itens.Clear(); _fontes.Clear(); _conferidos.Clear(); _aceitas.Clear();
+        _sugestoes = [];
+        _erroDoArquivo = null;
+        _filtro = null;
+    }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var servico = ActivatorUtilities.CreateInstance<RecuperacaoCompetenciaService>(escopo.ServiceProvider);
+            var guias = await servico.GuiasAsync(_operadora, _competencia);
+            var prazo = await servico.PrazoAsync(_operadora, _competencia);
+            if (geracao != _geracao || Descartada) return;
+
+            _guias = guias;
+            _fechamento = CalculoDoFechamento.Calcular(_operadora, _competencia, Hoje, guias, prazo);
+            Recalcular();
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — recuperação por competência falhou", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    /// <summary>Sugestões e previsão a partir do que está na conferência. Conta pura: não lê o banco.</summary>
+    private void Recalcular()
+    {
+        if (_fechamento is null) return;
+        _sugestoes = SugestaoDeVinculos.Sugerir(_itens, _guias);
+        _aceitas.RemoveWhere(i => i >= _sugestoes.Count || !_sugestoes[i].PodeAceitar);
+        var documentadas = _sugestoes.Where(s => _aceitas.Contains(s.Indice))
+            .Select(s => SugestaoDeVinculos.ParaPrevisao(s, _fontes[s.Indice]))
+            .OfType<PrevisaoDoDemonstrativo>()
+            .ToList();
+        _previsao = CalculoDaPrevisao.Calcular(_fechamento, Hoje, documentadas);
+    }
+
+    private void AlternarAceite(SugestaoDeVinculo s)
+    {
+        if (!s.PodeAceitar) return;
+        if (!_aceitas.Remove(s.Indice)) _aceitas.Add(s.Indice);
+        Recalcular();
+    }
+
+    private void Incluir(IEnumerable<ItemDoDemonstrativo> itens, string fonte)
+    {
+        foreach (var item in itens)
+        {
+            _itens.Add(item);
+            _fontes.Add(fonte);
+        }
+        Recalcular();
+    }
+
+    private async Task AbrirDemonstrativoAsync()
+    {
+        if (_abrindo || _fechamento is null) return;
+        try
+        {
+            _abrindo = true;
+            _erroDoArquivo = null;
+            var arquivo = await Host.EscolherArquivoAsync(
+                "Demonstrativo (*.xml;*.csv;*.txt)|*.xml;*.csv;*.txt|Todos os arquivos (*.*)|*.*", "Demonstrativo da operadora");
+            if (arquivo is null) return;
+
+            var leitura = LeitorDeDemonstrativo.Ler(arquivo.Nome, arquivo.Conteudo, _operadora);
+            if (leitura.Demonstrativo is not { } d)
+            {
+                _erroDoArquivo = leitura.Erro;
+                return;
+            }
+            _conferidos.Add(d);
+            Incluir(d.Itens, d.Fonte);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — demonstrativo não pôde ser lido", ex);
+            _erroDoArquivo = $"Não foi possível ler o arquivo: {FalhaNaTela.Frase(ex)}";
+        }
+        finally { _abrindo = false; }
+    }
+
+    private void AbrirDigitacao()
+    {
+        _mGuia = _mLiberado = _mPagamento = _mCodigoGlosa = _mGlosa = null;
+        _erroDaDigitacao = null;
+        _digitando = true;
+    }
+
+    private ElementReference _botaoDigitar;
+    private bool _devolverFoco;
+
+    private void FecharDigitacao()
+    {
+        _digitando = false;
+        _devolverFoco = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (!_devolverFoco) return;
+        _devolverFoco = false;
+        try { await _botaoDigitar.FocusAsync(); }
+        catch (Microsoft.JSInterop.JSException ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — foco ao fechar demonstrativo", ex);
+        }
+    }
+
+    private void IncluirDigitado()
+    {
+        try
+        {
+            // O campo de data entrega aaaa-mm-dd; a leitura do demonstrativo (a mesma do arquivo) lê dd/mm/aaaa.
+            var pagamento = DateOnly.TryParseExact(_mPagamento, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dp)
+                ? dp.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : _mPagamento;
+            var item = DemonstrativoManual.Item(_mGuia, _mLiberado, pagamento, _mCodigoGlosa, _mGlosa);
+            Incluir([item], "digitado do demonstrativo");
+            FecharDigitacao();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _erroDaDigitacao = ex.Message;
+        }
+    }
+
+    private IReadOnlyList<SugestaoDeVinculo> Aceitas => _sugestoes.Where(s => _aceitas.Contains(s.Indice)).ToList();
+
+    private async Task CopiarRelatorioAsync()
+    {
+        if (_fechamento is null || _previsao is null) return;
+        if (!Exigir(Permissao.VerFinanceiro, "copiar o fechamento da competência")) return;
+        var texto = RelatorioDaCompetencia.Texto(_fechamento, _previsao, Aceitas, _conferidos);
+        if (await Host.CopiarAsync(texto)) Notificacoes.Sucesso("Relatório de fechamento copiado.");
+        else Notificacoes.Erro("Não foi possível copiar o relatório.");
+    }
+
+    /// <summary>A planilha guia a guia. CSV é saída de dado: a permissão vem antes.</summary>
+    private async Task ExportarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "exportar o fechamento da competência")) return;
+        if (_fechamento is not { Linhas.Count: > 0 } f || _previsao is null) return;
+        try
+        {
+            var (cabecalho, linhas) = RelatorioDaCompetencia.Csv(f, _previsao);
+            var erro = await Host.ExportarCsvAsync(cabecalho, linhas, RelatorioDaCompetencia.NomeDoArquivo(f, "csv"));
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — fechamento da competência não pôde ser exportado", ex);
+            Notificacoes.Erro($"Não foi possível exportar: {FalhaNaTela.Frase(ex)}");
+        }
+    }
+
+    private string VisiveisTexto(FechamentoDaCompetencia f)
+    {
+        var n = f.Linhas.Count(l => _filtro is null || l.Situacao == _filtro);
+        return _filtro is null ? $"{n} guia(s)." : $"{n} de {f.Linhas.Count} guia(s): {CalculoDoFechamento.Rotulo(_filtro.Value)}.";
+    }
+
+    private static RenderFragment Linha(string rotulo, Parcela p, string acao) => __builder =>
+    {
+        <tr>
+            <td>@rotulo</td>
+            <td class="direita numero">@p.Guias</td>
+            <td class="direita numero"><b>@(p.Guias == 0 ? "—" : TextoDaRecuperacao.Dinheiro(p))</b></td>
+            <td class="suave">@acao</td>
+        </tr>
+    };
+
+    private static string TomDa(SituacaoDaGuia s) => s switch
+    {
+        SituacaoDaGuia.Recebida => "sucesso",
+        SituacaoDaGuia.PrevistaNoFinanceiro => "info",
+        SituacaoDaGuia.EmDiscussao => "aviso",
+        SituacaoDaGuia.AguardandoOperadora => "neutro",
+        SituacaoDaGuia.NaoEnviada => "aviso",
+        SituacaoDaGuia.SemExplicacao => "perigo",
+        _ => string.Empty
+    };
+
+    private static string TomDa(ForcaDoVinculo f) => f switch
+    {
+        ForcaDoVinculo.Forte => "sucesso",
+        ForcaDoVinculo.Indicio => "info",
+        ForcaDoVinculo.Ambiguo => "aviso",
+        _ => "neutro"
+    };
+
+    private static string RotuloDa(ForcaDoVinculo f) => f switch
+    {
+        ForcaDoVinculo.Forte => "Forte",
+        ForcaDoVinculo.Indicio => "Indício",
+        ForcaDoVinculo.Ambiguo => "Pendente",
+        _ => "Sem guia"
+    };
+}

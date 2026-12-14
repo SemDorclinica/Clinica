@@ -21,6 +21,13 @@ namespace Clinica.Gerente.Modulo;
 public sealed class ModuloGerente : IModuloApp
 {
     public const string ChavePainel = ChavesSuite.PainelDirecao;
+    // O centro de comando (dez/2026, docs/gerente-centro-de-comando.md): porta a mais, a Mesa continua a inicial.
+    public const string ChaveCentro = "centro-de-comando";
+    // As duas telas do Guia TISS no centro: itens OCULTOS, abertos de dentro do centro (área Repasses/Convênios).
+    public const string ChaveRepasseProduzido = "repasse-pelo-produzido";
+    public const string ChaveRecebimentosConvenio = "recebimentos-convenio";
+    // A tela do Radar no centro (área Convênios): item OCULTO, aberto de dentro do centro.
+    public const string ChaveRecuperacaoCompetencia = "recuperacao-competencia";
     public const string ChaveIndicadores = "indicadores";
     public const string ChaveFaturamento = "faturamento-resumo";
     public const string ChaveCusto = "custo-transacao";
@@ -119,6 +126,26 @@ public sealed class ModuloGerente : IModuloApp
         {
             Chave = ChavePainel, Rotulo = "Mesa da direção", Glifo = "\uF246", Icone = "painel",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Inicial = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveCentro, Rotulo = "Centro de comando", Glifo = "\uE9D2", Icone = "grafico",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveRepasseProduzido, Rotulo = "Repasse pelo produzido", Glifo = "\uE8EF", Icone = "etiqueta",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveRecebimentosConvenio, Rotulo = "Recebimentos por conv\u00EAnio", Glifo = "\uE8EF", Icone = "cofre",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveRecuperacaoCompetencia, Rotulo = "Recupera\u00E7\u00E3o por compet\u00EAncia", Glifo = "\uE8EF", Icone = "busca",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
         {
@@ -339,6 +366,10 @@ public sealed class ModuloGerente : IModuloApp
     {
         // A Mesa da direção (out/2026) substitui o painel WPF: Blazor, no navegador único da janela.
         ChavePainel => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MesaDaDirecao), servicos),
+        ChaveCentro => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CentroDeComandoDoGerente), servicos),
+        ChaveRepasseProduzido => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepassePeloProduzido), servicos),
+        ChaveRecebimentosConvenio => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RecebimentosPorConvenio), servicos),
+        ChaveRecuperacaoCompetencia => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RecuperacaoPorCompetencia), servicos),
         // Etapa 6 (out/2026): TODAS as telas do módulo saíram do WPF — Blazor, no navegador
         // único da janela (docs/gerente-blazor.md). "Preços do particular" também, desde a
         // frente "Blazor total": a mesma tela que a Recepção publica pela mesma chave.

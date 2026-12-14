@@ -9,6 +9,7 @@
     "direto": null,
     "itens": [
      "painel-direcao",
+     "centro-de-comando",
      "direcao-dinheiro",
      "direcao-producao",
      "direcao-pacientes",
@@ -223,6 +224,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "CampanhasDaClinica"
+   },
+   {
+    "chave": "centro-de-comando",
+    "rotulo": "Centro de comando",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CentroDeComandoDoGerente"
    },
    {
     "chave": "comissao-recuperacao",
@@ -1513,6 +1527,19 @@
     "componente": null
    },
    {
+    "chave": "recebimentos-convenio",
+    "rotulo": "Recebimentos por convênio",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RecebimentosPorConvenio"
+   },
+   {
     "chave": "recebiveis",
     "rotulo": "Recebíveis de cartão",
     "descricao": null,
@@ -1550,6 +1577,19 @@
      }
     ],
     "componente": null
+   },
+   {
+    "chave": "recuperacao-competencia",
+    "rotulo": "Recuperação por competência",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RecuperacaoPorCompetencia"
    },
    {
     "chave": "relacionamento",
@@ -1602,6 +1642,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "TabelaDeRepasse"
+   },
+   {
+    "chave": "repasse-pelo-produzido",
+    "rotulo": "Repasse pelo produzido",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RepassePeloProduzido"
    },
    {
     "chave": "repasses",

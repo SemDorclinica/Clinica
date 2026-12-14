@@ -1,0 +1,270 @@
+@*
+  RECEBIMENTOS POR CONVÊNIO (Gerente, dez/2026).
+
+  A clínica não tem faturista e ninguém dá baixa guia a guia. O gerente registra o DEPÓSITO da
+  operadora (convênio, data, competência se souber, valor, descontos e o comprovante) e a tela
+  compara Produzido x Recebido x Descontos. O que sobra é "diferença a investigar": guia não
+  enviada, glosa, atraso ou depósito de outro mês. Não é dívida, e a tela nunca diz que é.
+
+  O depósito NÃO é rateado entre atendimentos, e a conciliação guia a guia continua intacta no
+  Faturamento. Só o perfil Gerente registra; a regra (e a conferência de duplicidade, inclusive
+  contra o Financeiro, que aqui só é LIDO) mora em RecebimentoConvenioService, com teste.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.CentroDeComando
+@using Clinica.Ui.Blazor.Telas.CentroDeComando
+@inherits TelaBase
+
+<div class="pagina cc @(Carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gerente · Convênios" Titulo="Recebimentos por convênio"
+                     Subtitulo="O que foi produzido no mês, o que a operadora depositou e o que falta explicar. Sem baixa guia a guia e sem rateio.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        <button type="button" class="botao primario" @ref="_botaoRegistrar" aria-haspopup="dialog" @onclick="AbrirFormulario" disabled="@(!PodeRegistrar)"
+                title="@(PodeRegistrar ? null : "Só o perfil Gerente registra recebimentos.")"><Icone Nome="mais" />Registrar recebimento</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler os recebimentos"
+                            Detalhe="@($"Os números não estão zerados: eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_painel is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="16" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="224" /></div>
+    }
+    else
+    {
+        var p = _painel;
+        <section class="kpis" aria-label="Resumo da competência">
+            <Kpi Rotulo="Produzido" Valor="@Formato.Dinheiro(p.Produzido)" Icone="ok" Tom="neutro"
+                 Nota="@Quantas(p.Linhas.Sum(l => l.Guias), "guia realizada", "guias realizadas")" />
+            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(p.Recebido)" Icone="entrada" Tom="sucesso"
+                 Nota="@Quantas(p.DaCompetencia.Count, "depósito da competência", "depósitos da competência")" />
+            <Kpi Rotulo="Descontos e retenções" Valor="@Formato.Dinheiro(p.Descontos)" Icone="percentual" Tom="neutro"
+                 Nota="Informados no depósito" />
+            <Kpi Rotulo="Diferença a investigar" Valor="@Formato.Dinheiro(p.DiferencaAInvestigar)" Icone="alerta"
+                 Tom="@(p.DiferencaAInvestigar != 0 ? "aviso" : "neutro")" Nota="Produzido − recebido − descontos"
+                 Dica="O que sobra depois do recebido e dos descontos. Pode ser guia não enviada, glosa, atraso ou depósito de outro mês. Não é dívida." />
+        </section>
+
+        @if (p.SemIdentificacao.Count > 0)
+        {
+            <Aviso Tom="atencao" Texto="@($"{Quantas(p.SemIdentificacao.Count, "depósito recebido", "depósitos recebidos")} neste mês sem competência ({Formato.Dinheiro(p.RecebidoSemIdentificacao)}). Eles ficam fora da conta acima até alguém saber de que mês são.")" />
+        }
+
+        <section class="cartao cartao-corpo" aria-label="Por convênio">
+            <div class="cartao-titulo"><div><h2>Por convênio</h2><p>Base das guias das sessões realizadas no mês contra os depósitos marcados com esta competência.</p></div></div>
+            @if (p.Linhas.Count == 0)
+            {
+                <EstadoVazio Icone="lista" Titulo="Nada produzido nem recebido nesta competência" Descricao="Escolha outro mês ou registre um recebimento." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Convênio</th><th class="direita">Guias</th><th class="direita">Produzido</th><th class="direita">Recebido</th><th class="direita">Descontos</th><th class="direita">Diferença a investigar</th></tr></thead>
+                        <tbody>
+                            @foreach (var l in p.Linhas)
+                            {
+                                <tr @key="l.ConvenioCodigo">
+                                    <td>
+                                        <span class="principal">@l.ConvenioNome</span>
+                                        <span class="secundario">@Quantas(l.Depositos, "depósito", "depósitos")</span>
+                                    </td>
+                                    <td class="direita numero">
+                                        @l.Guias
+                                        @if (l.GuiasSemValor > 0) { <Selo Tom="aviso" Dica="Guias sem valor conferido nem preço na tabela: ficam fora do produzido.">@l.GuiasSemValor sem valor</Selo> }
+                                    </td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Produzido)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Descontos)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.DiferencaAInvestigar)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="cartao cartao-corpo" aria-label="Depósitos da competência">
+            <div class="cartao-titulo"><div><h2>Depósitos de @Formato.Mes(p.Competencia)</h2><p>Os registrados com esta competência, recebidos em qualquer data.</p></div></div>
+            @ListaDeDepositos(p.DaCompetencia, "Nenhum depósito registrado para esta competência.")
+        </section>
+
+        <section class="cartao cartao-corpo" aria-label="Recebidos sem identificação">
+            <div class="cartao-titulo"><div><h2>Recebidos sem identificação</h2><p>Depositados neste mês sem competência. Não entram em nenhum mês por palpite.</p></div></div>
+            @ListaDeDepositos(p.SemIdentificacao, "Nenhum depósito sem competência neste mês.")
+        </section>
+
+        <div class="rodape-lista">O depósito não é dividido entre atendimentos e não dá baixa em guia. Cancelar um registro pede motivo, e a linha fica guardada.</div>
+    }
+</div>
+
+@if (_formulario)
+{
+    <RegistrarRecebimentoJanela Competencia="_mes" AoFechar="FecharFormulario" AoRegistrar="RegistradoAsync" />
+}
+
+@code {
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private PainelRecebimentosConvenio? _painel;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    private bool _formulario;
+
+    /// <summary>Metade VISÍVEL da barreira; quem impede é o Exigir do clique e o serviço (ExigirGerente).</summary>
+    private static bool PodeRegistrar => RegistrarRecebimentoJanela.PodeRegistrar;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => Carregando || _formulario ? Task.CompletedTask : CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes) { _mes = mes; return CarregarAsync(); }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var painel = await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().PainelAsync(_mes);
+            if (geracao != _geracao || Descartada) return;
+
+            _painel = painel;
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — recebimentos por convênio não puderam ser lidos", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private RenderFragment ListaDeDepositos(IReadOnlyList<RecebimentoRegistrado> lista, string vazio) => __builder =>
+    {
+        if (lista.Count == 0)
+        {
+            <p class="secundario">@vazio</p>
+            return;
+        }
+        <div class="tabela-rolagem">
+            <table class="lista">
+                <thead><tr><th>Depositado em</th><th>Convênio</th><th>Competência</th><th class="direita">Valor</th><th class="direita">Descontos</th><th>Comprovante</th><th>Registrado por</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var r in lista)
+                    {
+                        var id = r.Id;
+                        <tr @key="r.Id">
+                            <td class="numero">@Formato.Data(r.DataRecebimento)</td>
+                            <td>
+                                <span class="principal">@r.ConvenioNome</span>
+                                @if (!string.IsNullOrWhiteSpace(r.Observacao)) { <span class="secundario">@r.Observacao</span> }
+                                @if (!string.IsNullOrWhiteSpace(r.JustificativaDuplicidade)) { <Selo Tom="aviso" Dica="@r.JustificativaDuplicidade">registrado apesar de parecido</Selo> }
+                            </td>
+                            <td>@(r.Competencia is { } c ? Formato.Mes(c) : "sem identificação")</td>
+                            <td class="direita numero">@Formato.Dinheiro(r.Valor)</td>
+                            <td class="direita numero">@Formato.Dinheiro(r.Descontos)</td>
+                            <td>
+                                @if (r.ComprovanteArquivoNome is not null)
+                                {
+                                    <button type="button" class="botao" @onclick="() => AbrirComprovanteAsync(id)" disabled="@(!Pode(Permissao.VerFinanceiro))"><Icone Nome="documento" />Abrir</button>
+                                }
+                                <span class="secundario">@r.ComprovanteReferencia</span>
+                            </td>
+                            <td><span class="secundario">@r.RegistradoPor · @Formato.DataHora(r.RegistradoEm)</span></td>
+                            <td class="direita">
+                                <button type="button" class="botao" @onclick="() => CancelarAsync(id)" disabled="@(!PodeRegistrar)"><Icone Nome="cancelar" />Cancelar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    };
+
+    // Ao fechar o formulário, o foco volta ao botão que o abriu (o Modal comum não faz isso: dívida D9).
+    private ElementReference _botaoRegistrar;
+    private bool _devolverFoco;
+
+    private void AbrirFormulario()
+    {
+        if (_formulario) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar recebimento de convênio")) return;
+        _formulario = true;
+    }
+
+    private void FecharFormulario()
+    {
+        _formulario = false;
+        _devolverFoco = true;
+    }
+
+    private async Task RegistradoAsync()
+    {
+        _formulario = false;
+        _devolverFoco = true;
+        await CarregarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        if (!_devolverFoco) return;
+        _devolverFoco = false;
+        try { await _botaoRegistrar.FocusAsync(); }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — foco em Recebimentos", ex); }
+    }
+
+    private async Task CancelarAsync(int id)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "cancelar recebimento de convênio")) return;
+        var motivo = await Dialogos.PerguntarTextoAsync("Cancelar recebimento",
+            "Por que este registro está sendo cancelado? A linha fica guardada com o motivo.", confirmar: "Cancelar registro", perigoso: true);
+        if (motivo is null) return;
+        var ok = await ExecutarAsync(async () =>
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().CancelarAsync(id, motivo);
+        }, "Blazor — recebimento de convênio não pôde ser cancelado", "Registro cancelado.");
+        if (ok) await CarregarAsync();
+    }
+
+    private async Task AbrirComprovanteAsync(int id)
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "abrir o comprovante do depósito")) return;
+        try
+        {
+            using var escopo = Escopo();
+            var arq = await escopo.ServiceProvider.GetRequiredService<IRecebimentoConvenioService>().ComprovanteAsync(id);
+            if (arq is null) { Notificacoes.Erro("O comprovante não está mais disponível."); return; }
+            var ext = Path.GetExtension(arq.Value.Nome);
+            var filtro = string.IsNullOrEmpty(ext) ? "Todos os arquivos (*.*)|*.*" : $"Arquivo {ext} (*{ext})|*{ext}";
+            var erro = await Host.SalvarEAbrirAsync(arq.Value.Conteudo, arq.Value.Nome, filtro, ext);
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — comprovante do recebimento não pôde ser aberto", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private static string Quantas(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n} {varios}";
+}
