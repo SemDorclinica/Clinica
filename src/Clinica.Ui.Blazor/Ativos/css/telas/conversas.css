@@ -521,6 +521,8 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
   padding:var(--space-2) var(--space-4);gap:var(--space-2) var(--space-3);align-items:center;flex-wrap:wrap}
 .wa-acao-ic{width:32px;height:32px;border-radius:var(--radius-control);display:grid;place-items:center;flex:none;background:var(--wa-faixa);color:var(--wa-cinza)}
 .pagina.wa .aviso.wa-acao .wa-acao-ic .icone{width:16px;height:16px;margin:0}
+/* O ícone é um span filho do aviso: em ≤ 760 px o ".aviso > span{flex:1 1 0}" do clinica.css o esticava numa faixa larga (foto 50-painel-agenda-480, dez/2026). */
+.pagina.wa .aviso.wa-acao > .wa-acao-ic{flex:none}
 .pagina.wa .aviso.wa-acao.atencao .wa-acao-ic{background:var(--aviso-suave);color:var(--aviso-texto)}
 .pagina.wa .aviso.wa-acao.erro .wa-acao-ic{background:var(--erro-suave);color:var(--erro-texto)}
 .pagina.wa .aviso.wa-acao.sucesso .wa-acao-ic{background:var(--sucesso-suave);color:var(--sucesso-forte)}

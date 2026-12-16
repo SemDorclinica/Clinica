@@ -105,6 +105,33 @@ public sealed class ConversaAoLadoTests : IClassFixture<BancoDasTelas>, IDisposa
     }
 
     [Fact]
+    public async Task Na_gaveta_o_painel_do_contato_cobre_a_conversa_e_o_Esc_volta_a_ela_sem_fechar_a_gaveta()
+    {
+        // dez/2026 (docs/whatsapp-caixa-unica.md): o painel cobre a conversa inteira, então ela fica inert por trás (o Tab
+        // não anda pelos botões escondidos), e o Esc dentro dele volta à conversa; só o Esc seguinte fecha a gaveta.
+        var maria = await PacienteAsync(PessoasDoWhatsApp.Maria.Nome);
+        var tela = AbrirFicha(maria.Id, maria.Nome);
+        ClicarNoWhatsApp(tela);
+        tela.WaitForAssertion(() => tela.Find(".wa-lado .wa-cab-nome"), Prazo);
+        tela.Find(".wa-lado .wa-conversa").HasAttribute("inert").Should().BeFalse();
+
+        tela.Find(".wa-lado .wa-cab-nome").Click();
+
+        tela.WaitForAssertion(() => tela.Find(".wa-lado .wa-ficha").ClassList.Should().Contain("aberta"), Prazo);
+        tela.Find(".wa-lado .wa-conversa").HasAttribute("inert").Should().BeTrue("o painel cobre a conversa na gaveta");
+        tela.Find(".wa-lado .wa-ficha-fechar").GetAttribute("aria-label").Should().Be("Voltar à conversa");
+
+        tela.Find(".wa-lado .wa-ficha").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        tela.WaitForAssertion(() => tela.Find(".wa-lado .wa-ficha").ClassList.Should().NotContain("aberta"), Prazo);
+        tela.FindAll(".wa-lado").Should().HaveCount(1, "o Esc no painel volta à conversa, não fecha a gaveta");
+        tela.Find(".wa-lado .wa-conversa").HasAttribute("inert").Should().BeFalse();
+
+        tela.Find(".wa-lado").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        tela.WaitForAssertion(() => tela.FindAll(".wa-lado").Should().BeEmpty(), Prazo);
+    }
+
+    [Fact]
     public async Task O_rascunho_sobrevive_a_fechar_a_gaveta_e_reabrir()
     {
         // O rascunho é da janela (RascunhosDoWhatsApp), não da gaveta: fechar não apaga o que ela escrevia.

@@ -61,21 +61,44 @@ transferência, devolver à fila e encerrar.
 
 - Uma lista só. A secretária não precisa lembrar em que aba a conversa caiu nem de quem ela é.
 - O que pede resposta se vê na linha: o número da não lida, ou "Aguardando · N min" em vermelho.
+- A pílula liga a opção, e tocar de novo na ligada volta a Todas. O **clique duplo** (comum em quem é leigo) deixa o filtro
+  ligado: o segundo clique dele não desfaz o primeiro (`EscolherOpcao`, pelo `detail` do clique; teste em
+  `AcabamentoDoWhatsAppNaTelaTests`). Achado na bateria de uso leigo de dez/2026.
 - Resolver é um clique, com Desfazer à mão por 8 s. Nada some sem volta: a busca acha a resolvida.
 - Menos botões no cabeçalho e no botão direito: sobram os que ela usa (Agendar, Resolver, nota, ficha,
   telefone).
 - Na gaveta, o nome cortado se lê inteiro tocando nele (ou com Tab e Enter): abre a aba Contato por cima
   da conversa.
+- **O teclado na gaveta** (dez/2026): com o painel do contato aberto por cima da conversa, a conversa fica `inert` por
+  trás, e o Tab anda só pelo painel e pelo X da gaveta, sem passar pelos botões escondidos. Ao abrir, o foco vai para a
+  seta "Voltar à conversa", mas só **depois** de o painel terminar de deslizar (o `focarDepoisDaTransicao` do
+  `js/conversa-do-whatsapp.js` espera a transição acabar; com `prefers-reduced-motion`, que não tem transição, foca na
+  hora). Ao voltar, pela seta ou pelo **Esc**, o foco cai no nome. Antes, o Esc no painel fechava a gaveta inteira; agora
+  ele volta à conversa, e só o Esc seguinte fecha a gaveta. Na aba (fora da gaveta) o painel é uma coluna ao lado, e o
+  foco não mudou.
 - Em telas estreitas: Resolver mantém o texto, Agendar vira só o ícone e a lupa some quando o cabeçalho tem até 520 px
   (o celular e a conversa ao lado, a gaveta de 460 px das outras telas). Buscar na conversa continua no ⋯. A regra mede
   o cabeçalho (`@container`), não a janela: na gaveta a janela tem 1024 px e o nome ficava em "Maria das Gra…".
   O "está escrevendo…" fica numa linha só, com reticências.
+- No celular (≤ 760 px), o ícone do aviso da conversa ("Maria não vem hoje…") voltou a ser o quadrado de 32 px: a regra
+  geral `.aviso > span{flex:1 1 0}` do `clinica.css` o esticava numa faixa larga, porque ele é um `span` filho do aviso
+  (estava assim na foto antiga `50-painel-agenda-480`).
 - Cabeçalho estreito (1024, ou 1366 com os Dados do contato abertos): a linha sob o nome fica numa linha só, com
   a opção primeiro. O telefone, o "WhatsApp" e o "Ficha conferida" saem dali (estão na aba Contato); o selo que
   pede ação ("2 fichas — conferir", "Sem ficha — buscar") desce para a linha de baixo em vez de espremer a
   opção até "S…".
 
 ## 🛠️ DX
+
+- **O painel da gaveta "fora da gaveta" (dez/2026) não era defeito do CSS.** A sonda sob carga mediu o painel antes de
+  ele chegar: o clique vai ao servidor, a classe `.aberta` volta e só então começam os 200 ms da transição; com a
+  máquina sobrecarregada isso passou de 1 s, e a sonda, de espera fixa, leu o painel ainda fechado (`left` = largura da
+  janela, a posição do `translateX(100%)`) e clicou na seta ainda escondida. Medido de novo com a CPU do navegador a 6× e
+  os 4 núcleos ocupados, o painel abre e fecha dentro da gaveta em 1024, 1366, 1700 e 480 — só mais devagar. Sonda de
+  painel que desliza espera pelo ESTADO (visível e na borda da coluna), nunca por um tempo fixo. O foco também não
+  briga com a transição: ele só vai para a seta depois dela, sempre com `preventScroll` (a `.pagina.wa` tem
+  `overflow:hidden`, e o foco comum a rolaria para o lado). Teste:
+  `ConversaAoLadoTests.Na_gaveta_o_painel_do_contato_cobre_a_conversa_e_o_Esc_volta_a_ela_sem_fechar_a_gaveta`.
 
 - Menos peças: −6 arquivos de tela e serviço, −5 métodos no cliente do CRM, −1 família de testes
   (`SituacaoNoAppTests`). Uma peça nova de regra (`ConversasNaTela.CaixaUnica.cs`) com 11 testes.
@@ -103,6 +126,11 @@ transferência, devolver à fila e encerrar.
   em até 24 h volta na mesma opção, sem a saudação (regra do CRM).
 
 ## O que NÃO foi feito, e por quê
+
+- **A foto 78 (contador no menu e sino) não foi refeita em dez/2026.** Ela abre a página da aula da Recepção
+  (`/aula/recepcao/…`), que pede um `navegacao.json` do app Recepção; o repositório só tem o da Gestão
+  (`catalogo-gestao.json`), e o dos apps era gravado pela ferramenta do Windows que saiu com as videoaulas. A foto antiga
+  fica; o resto do roteiro (84 fotos) foi refeito com o relógio fixo.
 
 - **A linha que sai em 150 ms:** o Blazor tira o elemento na hora. Para animar, a linha precisaria ficar
   montada depois de resolvida, o que complica o Desfazer. Os números mudam com 100 ms (o token de movimento

@@ -84,6 +84,22 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
     private static string Campo(IRenderedComponent<Raiz> tela) => tela.Find(".wa-escrever textarea").GetAttribute("value") ?? "";
 
     [Fact]
+    public void Clique_duplo_na_pilula_deixa_o_filtro_ligado_e_o_clique_simples_desliga()
+    {
+        // Bateria de uso leigo (dez/2026): o segundo clique do clique duplo (detail 2) não desfaz o primeiro.
+        var tela = Abrir();
+        tela.WaitForAssertion(() => tela.FindAll(".wa-pilula").Should().NotBeEmpty(), Prazo);
+        AngleSharp.Dom.IElement Pilula() => tela.FindAll(".wa-pilula")[0];
+
+        tela.InvokeAsync(() => Pilula().Click(new MouseEventArgs { Detail = 1 })).GetAwaiter().GetResult();
+        tela.InvokeAsync(() => Pilula().Click(new MouseEventArgs { Detail = 2 })).GetAwaiter().GetResult();
+        tela.WaitForAssertion(() => Pilula().GetAttribute("aria-pressed").Should().Be("true"), Prazo);
+
+        tela.InvokeAsync(() => Pilula().Click(new MouseEventArgs { Detail = 1 })).GetAwaiter().GetResult();
+        tela.WaitForAssertion(() => Pilula().GetAttribute("aria-pressed").Should().Be("false"), Prazo);
+    }
+
+    [Fact]
     public async Task Enter_envia_e_Shift_Enter_nao_como_no_WhatsApp_Web()
     {
         var tela = Abrir();

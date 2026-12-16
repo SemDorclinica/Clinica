@@ -96,7 +96,7 @@ else
                             var n = ConversasNaTela.NumeroDoFiltro(conta.DaOpcao(opcao.EtiquetaId));
                             var ligada = _filtroCaixa.Opcao == opcao.EtiquetaId;
                             @* A ligada vai cheia e com o ✓: a marca não depende só da cor (QA da Design, dez/2026). *@
-                            <button type="button" class="wa-pilula" aria-pressed="@Bool(ligada)" @onclick="() => EscolherOpcao(opcao.EtiquetaId)">@if (ligada) { <Icone Nome="check" /> }<span class="wa-pilula-rotulo">@opcao.Rotulo</span> @if (n is not null) { <b>@n</b> }</button>
+                            <button type="button" class="wa-pilula" aria-pressed="@Bool(ligada)" @onclick="e => EscolherOpcao(opcao.EtiquetaId, e.Detail)">@if (ligada) { <Icone Nome="check" /> }<span class="wa-pilula-rotulo">@opcao.Rotulo</span> @if (n is not null) { <b>@n</b> }</button>
                         }
                     </div>
                 }
@@ -145,7 +145,7 @@ else
         </aside>
 
         @* ---------------- coluna 2: a conversa ---------------- *@
-        <section class="wa-conversa @(_aberta is not null || _carregandoConversa ? "aberta" : null)" aria-label="Conversa">
+        <section class="wa-conversa @(_aberta is not null || _carregandoConversa ? "aberta" : null)" aria-label="Conversa" inert="@PainelCobreAConversa">
             @if (AoLado is { } aoLado) { <TopoDaConversaAoLado DoPaciente="@DoPacienteAoLado" Aberta="@_aberta?.Conversa?.Id" Nome="@aoLado.Nome" AoEscolher="EscolherAoLadoAsync" /> }
             @if (_erroConversa is not null)
             {
@@ -168,7 +168,7 @@ else
                     <button type="button" class="botao icone fantasma wa-voltar" aria-label="Voltar à lista" @onclick="FecharConversa"><Icone Nome="esquerda" /></button>
                     @* Sem telefone não há WhatsApp: nem o selo do canal no avatar (item 15). *@
                     @Avatar(c.Conversa?.PatientId ?? c.Paciente?.Id, c.Iniciais, c.TomDoAvatar, c.SemTelefone ? null : @<span class="wa-canal @(c.Sms ? "sms" : null)"><Icone Nome="@(c.Sms ? "sms" : "chat")" /></span>)
-                    <div class="wa-cab-quem"><h2><button type="button" class="wa-cab-nome" title="@($"{c.Nome} · Dados do contato")" aria-expanded="@Bool(_fichaAberta)" @onclick="AlternarContato">@c.Nome</button></h2>
+                    <div class="wa-cab-quem"><h2><button type="button" class="wa-cab-nome" title="@($"{c.Nome} · Dados do contato")" aria-expanded="@Bool(_fichaAberta)" @ref="_nomeEl" @onclick="AlternarContato">@c.Nome</button></h2>
                         @if (ConversasNaTela.QuemEscreve(c.Conversa?.Typing, painel.Sessao.AgentId, painel.Agentes) is { } escrevendo)
                         {
                             <div class="wa-escrevendo" role="status">@escrevendo</div>
@@ -589,12 +589,13 @@ else
         }
 
         @* ---------------- coluna 3: o paciente, lido do app ---------------- *@
-        <aside class="wa-ficha @(_fichaAberta ? "aberta" : null)" aria-label="Dados do contato: ficha, agenda e confirmação do paciente">
+        <aside class="wa-ficha @(_fichaAberta ? "aberta" : null)" aria-label="Dados do contato: ficha, agenda e confirmação do paciente"
+               @ref="_painelEl" @onkeydown="TeclaNoPainel" @onkeydown:stopPropagation="PainelCobreAConversa">
             @* DADOS DO CONTATO (F1, nov/2026): o painel do WhatsApp, que abre pelo nome ou pelo ⋮ e fecha no ✕ — no lugar da coluna
                fixa. Tudo o que a coluna tinha continua aqui (caso, ficha, para resolver, horários com status e o "Como foi?").
                Na gaveta da Agenda do dia (dez/2026) ele cobre a conversa e o ✕ vira a seta "Voltar à conversa": o ✕ da gaveta
                fica logo ao lado e fecha tudo, e dois ✕ juntos fazendo coisas diferentes confundem. *@
-            <div class="wa-ficha-topo"><button type="button" class="botao icone fantasma wa-ficha-fechar" aria-label="@(AoLado is null ? "Fechar os dados do contato" : "Voltar à conversa")" title="@(AoLado is null ? null : "Voltar à conversa")" @onclick="() => _fichaAberta = false"><Icone Nome="@(AoLado is null ? "x" : "esquerda")" /></button>
+            <div class="wa-ficha-topo"><button type="button" class="botao icone fantasma wa-ficha-fechar" aria-label="@(AoLado is null ? "Fechar os dados do contato" : "Voltar à conversa")" title="@(AoLado is null ? null : "Voltar à conversa")" @ref="_setaEl" @onclick="() => _fichaAberta = false"><Icone Nome="@(AoLado is null ? "x" : "esquerda")" /></button>
                 <div class="abas wa-abas-painel" role="tablist" aria-label="Painel do contato">
                     <button type="button" role="tab" aria-selected="@Bool(_abaDoPainel == AbaDoPainel.Contato)" @onclick="AbrirContato">Contato</button>
                     <button type="button" role="tab" aria-selected="@Bool(_abaDoPainel == AbaDoPainel.Agenda)" @onclick="() => AbrirAgenda()">Agenda</button>
@@ -1007,8 +1008,16 @@ else
     private enum Form { Nenhum, ConferirFicha, Cancelar, ComoFoi, Nova }
 
     /// <summary>A pílula da opção liga com o seletor em Todas e, tocada de novo, desliga (Todas volta inteira).</summary>
-    private void EscolherOpcao(string etiquetaId)
-        => _filtroCaixa = _filtroCaixa.Opcao == etiquetaId ? FiltroDaCaixa.Todas : FiltroDaCaixa.DaOpcao(etiquetaId);
+    /// <summary>
+    /// A pílula liga a opção; tocar de novo na ligada volta a Todas. O SEGUNDO clique de um clique duplo (<paramref name="clique"/> 2,
+    /// o <c>detail</c> do navegador) não desliga: quem clica duas vezes por hábito queria o filtro, não o filtro e o desfiltro
+    /// (bateria de uso leigo, dez/2026). O teclado (Enter, Espaço) chega com 0 e alterna como o clique simples.
+    /// </summary>
+    private void EscolherOpcao(string etiquetaId, long clique = 1)
+    {
+        if (_filtroCaixa.Opcao == etiquetaId && clique > 1) return;
+        _filtroCaixa = _filtroCaixa.Opcao == etiquetaId ? FiltroDaCaixa.Todas : FiltroDaCaixa.DaOpcao(etiquetaId);
+    }
 
     /// <summary>
     /// Resolver (caixa única, dez/2026): a conversa sai da lista, o centro volta ao "Escolha uma conversa" e o aviso com o
