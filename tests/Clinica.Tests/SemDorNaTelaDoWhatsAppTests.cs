@@ -17,7 +17,7 @@ namespace Clinica.Tests;
 /// <summary>
 /// O @SemDor NA TELA de WhatsApp (24/10/2026): a mesma <see cref="Raiz"/>, as mesmas sementes e o mesmo CRM de
 /// mentira de <see cref="TelasBlazorAbremTests"/>, clicando o que a secretária clica. Afirma o que a tela MOSTRA
-/// e o que chega ao CRM: a etiqueta na lista (a de atenção em vermelho), o ✨ que põe a sugestão no campo e a
+/// e o que chega ao CRM: a etiqueta na lista (a de atenção em vermelho), o lápis que põe a sugestão no campo e a
 /// revisão com o ↶, o resumo fechável — nada enviado ao paciente —, o desligado sem resquício e a falha com a frase.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
@@ -64,8 +64,7 @@ public sealed class SemDorNaTelaDoWhatsAppTests : IClassFixture<BancoDasTelas>, 
 
     private static void AbrirConversa(IRenderedComponent<Raiz> tela, string nome)
     {
-        NaAbaDe(tela, nome);
-        tela.Clicar(() => tela.FindAll(".wa-linha").First(e => e.TextContent.Contains(nome, StringComparison.Ordinal)));
+        ListaDoWhatsAppNaTela.Abrir(tela, nome);
         tela.WaitForAssertion(() => tela.Find(".wa-cab-quem h2").TextContent.Should().Contain(nome), Prazo);
     }
 
@@ -82,11 +81,12 @@ public sealed class SemDorNaTelaDoWhatsAppTests : IClassFixture<BancoDasTelas>, 
         // A etiqueta de atenção é vermelha; as outras, do @SemDor. Quem já recebeu resposta não tem etiqueta.
         tela.WaitForAssertion(() => Linha(tela, "Lúcia Andrade").QuerySelector(".wa-etiqueta.tom-perigo")!.TextContent.Should().Contain("Urgência clínica"), Prazo);
         Linha(tela, "Roberto Lima").QuerySelector(".wa-etiqueta").Should().BeNull("a última mensagem é da clínica");
-        // A de assunto só onde acrescenta (25/10): o selo neutro da clínica ("Sem ficha") ganha "✨ Valores"; o que já
-        // diz o assunto ("Não vem — remarcar", "2 fichas") não ganha "✨ Remarcar" nem "✨ Confirmou" ao lado.
-        tela.FindAll(".wa-etiqueta.tom-semdor").Should().ContainSingle().Which.TextContent.Should().Contain("Valores");
+        // A de assunto só onde acrescenta (25/10; caixa única, dez/2026): a linha sem selo, ou com o selo neutro, ganha a
+        // dela ("Valores", "Quer marcar"); o selo que já diz o assunto ("Não vem — remarcar") não ganha "Remarcar".
+        tela.FindAll(".wa-etiqueta.tom-semdor").Select(e => e.TextContent).Should().Contain(t => t.Contains("Valores"))
+            .And.Contain(t => t.Contains("Quer marcar")).And.NotContain(t => t.Contains("Remarcar"));
         foreach (var linha in tela.FindAll(".wa-linha").Where(l => l.QuerySelector(".wa-etiqueta.tom-semdor") is not null))
-            linha.QuerySelector(".wa-linha-rodape .selo")!.ClassList.Should().Contain("tom-neutro");
+            linha.QuerySelectorAll(".wa-linha-previa .selo:not(.wa-etiqueta)").Where(selo => !selo.ClassList.Contains("tom-neutro")).Should().BeEmpty();
         Linha(tela, "Maria das Graças").QuerySelector(".wa-etiqueta").Should().BeNull("o selo da clínica já diz que ela não vem");
 
         var antes = (await Crm.AbrirConversaAsync(1, CrmDeMentira.Ids.Maria)).Messages.Length;
@@ -170,15 +170,5 @@ public sealed class SemDorNaTelaDoWhatsAppTests : IClassFixture<BancoDasTelas>, 
         public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);
         public Task<string?> PerguntarPastaAsync(string t) => Task.FromResult<string?>(null);
         public Task<string?> GravarArquivoAsync(string c, byte[] b) => Task.FromResult<string?>(null);
-    }
-
-    /// <summary>Dez/2026: sem "Tudo" — a lista abre em "A atender"; a conversa pode estar em outra aba (Resolvidos, Janela fechada).</summary>
-    private static void NaAbaDe(IRenderedComponent<Raiz> tela, string nome)
-    {
-        foreach (var aba in new[] { "A atender", "Janela fechada", "Resolvidos" })
-        {
-            if (tela.FindAll(".wa-linha").Any(e => e.TextContent.Contains(nome, StringComparison.Ordinal))) return;
-            tela.Clicar(() => tela.FindAll(".wa-abas-situacao button").First(b => b.TextContent.Trim().StartsWith(aba, StringComparison.Ordinal)));
-        }
     }
 }

@@ -66,23 +66,6 @@ public sealed record FichaDaConversa(EstadoFicha Estado, int Candidatas, string 
     public bool PedeConferir => Estado != EstadoFicha.Conferida;
 }
 
-/// <summary>
-/// Os filtros da lista de conversas. <see cref="SemResposta"/> (nov/2026, F1 da tela com cara de WhatsApp) é o modo
-/// da direção: TODAS as conversas abertas em que a última palavra é do paciente, de quem quer que estejam.
-/// Não há mais "Encerradas" (24/11/2026, pedido do dono): como no WhatsApp, a lista é UMA só, e a conversa que o CRM
-/// separou por inatividade aparece misturada às outras (e na busca). Escrever nela já a reabre no CRM.
-/// </summary>
-public enum FiltroDasConversas { Novas, Minhas, Todas, SemResposta }
-
-/// <summary>Os números do seletor e dos filtros da lista de conversas.</summary>
-public sealed record ContagemDasConversas(int Novas, int Minhas, int Todas, int NaoLidas, int SemResposta = 0);
-
-/// <summary>
-/// Uma pílula do topo da lista, como as do WhatsApp (Não lidas, Minhas, Sem resposta — dentro da aba): o filtro que ela liga e
-/// se ela pede só as não lidas.
-/// </summary>
-public sealed record PilulaDaLista(string Rotulo, FiltroDasConversas Filtro, bool SoNaoLidas = false);
-
 /// <summary>O que pede ação dentro da conversa (o aviso acima do campo de escrever).</summary>
 public enum TipoDaAcaoPedida
 {
@@ -95,11 +78,7 @@ public enum TipoDaAcaoPedida
     RetencaoAguardando,
     RetencaoSemAutorizacao,
     RetencaoNovoBsv,
-    RetencaoConvidar,
-    /// <summary>Alguém pediu para passar esta conversa a quem está vendo: aceitar ou recusar (R7, 25/10).</summary>
-    TransferenciaParaVoce,
-    /// <summary>Quem está vendo pediu para passar a conversa a outra pessoa, que ainda não aceitou.</summary>
-    TransferenciaAguardando
+    RetencaoConvidar
 }
 
 /// <summary>O que o botão faz — a tela liga cada valor a um serviço que já existe.</summary>
@@ -124,10 +103,7 @@ public enum BotaoDaAcao
     /// <summary>Abre o modelo do novo no BSV (<c>primeiro_contato</c>), preenchido pelo caso.</summary>
     PrepararMensagem,
     NotaInterna,
-    AtualizarTelefone,
-    AceitarTransferencia,
-    RecusarTransferencia,
-    CancelarTransferencia
+    AtualizarTelefone
 }
 
 /// <summary>Um botão do aviso: o que faz, o rótulo, o peso e, quando cabe, o horário ou o desfecho.</summary>
@@ -165,13 +141,12 @@ public sealed record CitacaoNaConversa(string Id, string Autor, string Trecho);
 /// <summary>
 /// O papel de um evento da trilha na limpeza da linha do tempo (25/10/2026,
 /// <see cref="ConversasNaTela.LinhaDoTempo"/>): o <see cref="Provisorio"/> ("…pendente") sai quando
-/// a agenda da clínica já disse o fim (<see cref="DaAgenda"/>); o <see cref="AoResponder"/> sai
-/// quando o balão ao lado é da mesma pessoa.
+/// a agenda da clínica já disse o fim (<see cref="DaAgenda"/>).
 /// </summary>
-public enum NaturezaDoEvento { Comum, Provisorio, DaAgenda, AoResponder }
+public enum NaturezaDoEvento { Comum, Provisorio, DaAgenda }
 
-/// <summary>Um evento da trilha do CRM, traduzido para a linha do tempo. <see cref="Ator"/> é o nome de quem fez, como a tela lê.</summary>
-public sealed record EventoDaTrilha(string Texto, string Tom, NaturezaDoEvento Natureza = NaturezaDoEvento.Comum, string? Ator = null);
+/// <summary>Um evento da trilha do CRM, traduzido para a linha do tempo.</summary>
+public sealed record EventoDaTrilha(string Texto, string Tom, NaturezaDoEvento Natureza = NaturezaDoEvento.Comum);
 
 /// <summary>
 /// O QUE A TELA "WHATSAPP DA CLÍNICA" AFIRMA (out/2026 — PR 2 do roteiro
@@ -384,56 +359,27 @@ public static partial class ConversasNaTela
     // ---------------------------------------------------------------- selo da linha
 
     /// <summary>
-    /// O selo da linha da conversa, na ordem do que pede ação:
+    /// O selo da linha, só quando a linha pede ação da recepção (caixa única, dez/2026: a linha mostra a prévia, a opção
+    /// da saudação e há quanto o paciente espera; a ficha e o Acompanhamento ficam no cabeçalho e na coluna da conversa):
     /// <list type="number">
-    /// <item>encerrada · o resultado (o rótulo vem de <c>AppWorkspace.Outcomes</c>; chave sem rótulo não aparece);</item>
-    /// <item>o aviso do sino do paciente da ficha conferida — Não vem — remarcar, Pediu para cancelar, Sem resposta · HH:mm
-    /// (o MESMO <see cref="AvisoDeConfirmacao"/>, nunca um segundo cálculo);</item>
-    /// <item>mensagem não entregue (o <c>DeliveryAttention</c> do CRM);</item>
-    /// <item>sem ficha conferida: N fichas, Ficha a conferir ou Sem ficha (curtos: o selo é o que não pode ser cortado na coluna da lista);</item>
-    /// <item>no menu de atendimento do CRM;</item>
-    /// <item>o caso do Acompanhamento: Respondeu ao convite, ou Acompanhamento · N dias;</item>
-    /// <item>Confirmou · HH:mm (notícia, não pede ação);</item>
-    /// <item>Aguardando paciente (a última foi da clínica), Em atendimento, ou Nova · sem responsável.</item>
+    /// <item>o aviso do sino do paciente da ficha conferida — Não vem — remarcar, Pediu para cancelar, Sem resposta · horário HH:mm
+    /// (o MESMO <see cref="AvisoDeConfirmacao"/>, nunca um segundo cálculo). O "horário" diz que a hora é a da SESSÃO, não a do
+    /// lembrete: sem ele "Sem resposta · 16:00" lia-se como o lembrete das 16h, e o selo se confundia com o "Aguardando" do
+    /// rodapé, que é o paciente esperando a recepção (QA da Design, dez/2026);</item>
+    /// <item>mensagem não entregue (o <c>DeliveryAttention</c> do CRM).</item>
     /// </list>
-    /// O pedido de transferência (R7, 25/10) entra em dois lugares: "Transferência para você" logo depois de encerrada (é
-    /// ação de quem está vendo) e "Aguardando aceite" depois dos avisos de confirmação (é espera, não ação).
+    /// Fora disso, nada: "Confirmou" é notícia e não pede ação, e a ficha a conferir é o aviso de dentro da conversa.
     /// </summary>
-    public static SeloDoWhatsApp Selo(AppConversationSummary c, IReadOnlyList<AvisoDeConfirmacao> avisosDoPaciente,
-        int fichasComOTelefone, LinhaAcompanhamento? caso, DateTimeOffset agora,
-        string? meuAgente = null, IReadOnlyDictionary<string, string>? agentes = null)
+    public static SeloDoWhatsApp? Selo(AppConversationSummary c, IReadOnlyList<AvisoDeConfirmacao> avisosDoPaciente, DateTimeOffset agora)
     {
-        // A conversa que o CRM separou por inatividade não leva selo de "encerrada" (24/11/2026): segue as regras de todas.
-        if (ParaMim(c.PendingTransfer, meuAgente)) return new("Transferência para você", "aviso");
-
         var aviso = c.PatientId is null ? null : Principal(avisosDoPaciente);
         switch (aviso?.Tipo)
         {
             case TipoAvisoConfirmacao.NaoVem: return new(RodadaDeConfirmacao.SeloNaoVem, "perigo");
             case TipoAvisoConfirmacao.PediuCancelar: return new(RodadaDeConfirmacao.SeloPediuCancelar, "perigo");
-            case TipoAvisoConfirmacao.SemResposta: return new($"{RodadaDeConfirmacao.SemResposta} · {HoraDaSessao(aviso.Sessao, agora)}", "aviso");
+            case TipoAvisoConfirmacao.SemResposta: return new($"{RodadaDeConfirmacao.SemResposta} · horário {HoraDaSessao(aviso.Sessao, agora)}", "aviso");
         }
-        if (PediMeu(c.PendingTransfer, meuAgente) is { } pedido)
-            return new($"Aguardando aceite · {MensagensDeContato.PrimeiroNome(NomeDaPessoa(pedido.To, agentes))}", "neutro");
-        if (c.DeliveryAttention) return new("Mensagem não entregue · conferir", "perigo");
-        if (c.PatientId is null)
-            return fichasComOTelefone switch
-            {
-                <= 0 => new("Sem ficha", "neutro"),
-                1 => new("Ficha a conferir", "info"),
-                var n => new($"{n} fichas", "info")
-            };
-        if (c.AwaitingMenu) return new("No menu de atendimento", "neutro");
-        if (CasoDaConversa(c.PatientId, caso) is { } l)
-            return RetencaoNaTela.Situacao(l, c.LastIncoming, agora) == SituacaoNaRetencao.Respondeu
-                ? new("Respondeu ao convite", "sucesso")
-                : new($"Acompanhamento · {ConversaDoAcompanhamento.TempoTexto(l)}", "info");
-        if (aviso is { Tipo: TipoAvisoConfirmacao.Confirmou })
-            return new($"Confirmou · {HoraDaSessao(aviso.Sessao, agora)}", "sucesso");
-        if (c.AgentId is null) return new("Nova · sem responsável", "neutro");
-        return string.Equals(c.PreviewDirection, "out", StringComparison.OrdinalIgnoreCase)
-            ? new("Aguardando paciente", "neutro")
-            : new("Em atendimento", "neutro");
+        return c.DeliveryAttention ? new("Mensagem não entregue · conferir", "perigo") : null;
     }
 
     /// <summary>O caso só vale para a conversa da MESMA ficha, aberto, e de quem trata.</summary>
@@ -459,27 +405,11 @@ public static partial class ConversasNaTela
     /// bloco de <see cref="RetencaoNaTela.Abertura"/>. <paramref name="conversa"/> nulo é o
     /// caso da retenção que ainda não tem conversa no CRM. Sem autorização, nenhum botão envia.
     /// </summary>
-    /// <remarks>
-    /// O pedido de transferência (R7, 25/10) vem antes de tudo para quem o RECEBE — é a decisão dela, e até aceitar a
-    /// conversa nem é dela — e depois dos avisos de confirmação para quem o FEZ (ela continua com a conversa e com o
-    /// paciente esperando). <paramref name="meuAgente"/> e <paramref name="agentes"/> são os da sessão do CRM.
-    /// </remarks>
     public static AcaoPedida? PedeAcao(AppConversation? conversa, IReadOnlyList<AvisoDeConfirmacao> avisosDoPaciente,
-        int fichasComOTelefone, LinhaAcompanhamento? caso, DateTimeOffset agora,
-        string? meuAgente = null, IReadOnlyDictionary<string, string>? agentes = null, FichaCandidata? fichaUnica = null)
+        int fichasComOTelefone, LinhaAcompanhamento? caso, DateTimeOffset agora, FichaCandidata? fichaUnica = null)
     {
         var nomeCompleto = conversa is null ? caso?.Paciente : NomeDaConversa(conversa);
         var nome = PrimeiroNomeOu(nomeCompleto, "A pessoa");
-
-        if (ParaMim(conversa?.PendingTransfer, meuAgente))
-        {
-            var pedido = conversa!.PendingTransfer!;
-            var de = NomeDaPessoa(pedido.From, agentes);
-            return new(TipoDaAcaoPedida.TransferenciaParaVoce, "atencao", $"{de} quer passar esta conversa para você.",
-                (string.IsNullOrWhiteSpace(pedido.Note) ? "" : $"Nota: {pedido.Note.Trim()} · ")
-                + $"Aceitar deixa a conversa com você; recusar pede o motivo e ela continua com {MensagensDeContato.PrimeiroNome(de)}.",
-                [new(BotaoDaAcao.AceitarTransferencia, "Aceitar", Primario: true), new(BotaoDaAcao.RecusarTransferencia, "Recusar")]);
-        }
 
         if ((conversa is null || conversa.PatientId is not null) && Principal(avisosDoPaciente) is { } a && a.PedeAcao)
         {
@@ -500,14 +430,6 @@ public static partial class ConversasNaTela
                     [new(BotaoDaAcao.ConfirmouPorTelefone, "Confirmar", Primario: true, AgendamentoId: a.AgendamentoId),
                      new(BotaoDaAcao.NaoVem, "Não vem", Perigo: true, AgendamentoId: a.AgendamentoId)])
             };
-        }
-
-        if (PediMeu(conversa?.PendingTransfer, meuAgente) is { } meu)
-        {
-            var para = NomeDaPessoa(meu.To, agentes);
-            return new(TipoDaAcaoPedida.TransferenciaAguardando, "info", $"Aguardando o aceite de {para}.",
-                $"A conversa continua com você até {MensagensDeContato.PrimeiroNome(para)} aceitar. Mudou de ideia? Cancele o pedido.",
-                [new(BotaoDaAcao.CancelarTransferencia, "Cancelar o pedido")]);
         }
 
         if (conversa is { PatientId: null })
@@ -575,148 +497,14 @@ public static partial class ConversasNaTela
     public static bool AvisoOferece(AcaoPedida? acao, BotaoDaAcao botao, int? agendamentoId = null)
         => acao is not null && acao.Botoes.Any(b => b.Acao == botao && (agendamentoId is null || b.AgendamentoId == agendamentoId));
 
-    // ---------------------------------------------------------------- a transferência (R7)
-
-    private static bool ParaMim(AppPendingTransfer? pedido, string? meuAgente)
-        => pedido is not null && !string.IsNullOrWhiteSpace(meuAgente) && pedido.To == meuAgente;
-
-    private static AppPendingTransfer? PediMeu(AppPendingTransfer? pedido, string? meuAgente)
-        => pedido is not null && !string.IsNullOrWhiteSpace(meuAgente) && pedido.From == meuAgente && pedido.To != meuAgente ? pedido : null;
+    // ---------------------------------------------------------------- a equipe do CRM
 
     /// <summary>O nome da pessoa da equipe do CRM (id → nome da sessão); id que a sessão não conhece vira "Alguém da equipe", nunca o id cru.</summary>
     public static string NomeDaPessoa(string? id, IReadOnlyDictionary<string, string>? agentes)
         => !string.IsNullOrWhiteSpace(id) && agentes is not null && agentes.TryGetValue(id, out var nome) && !string.IsNullOrWhiteSpace(nome)
             ? nome.Trim() : "Alguém da equipe";
 
-    /// <summary>
-    /// A frase depois de transferir (R3, 25/10): para uma PESSOA o pedido foi enviado e a conversa só passa quando ela
-    /// aceitar; para o setor (a fila), passou na hora. Antes a tela dizia "Conversa transferida" nos dois casos.
-    /// </summary>
-    public static string FraseDaTransferencia(AppConversation depois, IReadOnlyDictionary<string, string>? agentes)
-        => depois.PendingTransfer is { } p
-            ? $"Pedido enviado a {NomeDaPessoa(p.To, agentes)}. A conversa continua com você até a pessoa aceitar."
-            : $"Conversa encaminhada ao setor {depois.Queue}. Quem estiver nele assume.";
-
-    // ---------------------------------------------------------------- a lista
-
-    /// <summary>"Nova": aberta, sem responsável e fora do menu automático do CRM.</summary>
-    public static bool EhNova(AppConversationSummary c) => !c.Closed && c.AgentId is null && !c.AwaitingMenu;
-
-    // Na aba Resolvidos a conversa está concluída no CRM (marcar Resolvido conclui): "Minhas" não exige aberta ali.
-    private static bool NoFiltro(AppConversationSummary c, FiltroDasConversas filtro, string? meuAgente, bool resolvidas = false) => filtro switch
-    {
-        FiltroDasConversas.Novas => EhNova(c),
-        // "Minhas" é o que a pessoa tem aberto agora (e o que o "passar o turno" leva); a separada pelo CRM fica sem pílula e na busca.
-        FiltroDasConversas.Minhas => (!c.Closed || resolvidas) && meuAgente is not null && c.AgentId == meuAgente,
-        FiltroDasConversas.SemResposta => EsperaResposta(c),
-        _ => true // Nenhuma pílula: a aba inteira, com as que o CRM separou por inatividade misturadas (e achadas na busca).
-    };
-
-    /// <summary>
-    /// A conversa espera a clínica: aberta, fora do menu automático do CRM e com a ÚLTIMA fala do paciente — de quem quer
-    /// que ela seja (o "Sem resposta" da direção). É a regra de <see cref="PedemResposta"/> sem o filtro de dono e sem o
-    /// mínimo de minutos: o sino avisa depois de 5 min, a pílula mostra desde a primeira mensagem.
-    /// </summary>
-    public static bool EsperaResposta(AppConversationSummary c)
-        => !c.Closed && !c.AwaitingMenu && string.Equals(c.PreviewDirection, "in", StringComparison.OrdinalIgnoreCase)
-            && PacienteJaEscreveu(c.LastIncoming);
-
-    /// <summary>As pílulas do topo da lista, na ordem do WhatsApp.</summary>
-    public static readonly IReadOnlyList<PilulaDaLista> Pilulas =
-    [
-        // "Tudo" saiu (dez/2026, opção A): as abas A atender · Resolvidos · Janela fechada ficam em cima, e nenhuma pílula
-        // ligada (FiltroDasConversas.Todas) é "tudo da aba".
-        new("Não lidas", FiltroDasConversas.Todas, SoNaoLidas: true),
-        new("Minhas", FiltroDasConversas.Minhas),
-        new("Sem resposta", FiltroDasConversas.SemResposta)
-    ];
-
-    /// <summary>A pílula que corresponde ao filtro e ao "só não lidas" da tela .</summary>
-    public static PilulaDaLista? PilulaAtual(FiltroDasConversas filtro, bool soNaoLidas)
-        => Pilulas.FirstOrDefault(p => p.Filtro == filtro && p.SoNaoLidas == soNaoLidas)
-            ?? Pilulas.FirstOrDefault(p => p.Filtro == filtro && !p.SoNaoLidas);
-
-    /// <summary>
-    /// O número na pílula: só nas duas que pedem ação (Não lidas e Sem resposta), nada quando é zero, e "99+" acima de 99
-    /// para a pílula não crescer. "Minhas" não leva número: as pílulas cabem numa linha da coluna de
-    /// 1024 px, e "Minhas" já diz quantas na barra do turno ("4 conversas com você").
-    /// </summary>
-    public static string? ContagemDaPilula(PilulaDaLista p, ContagemDasConversas c)
-    {
-        int? n = p switch
-        {
-            { SoNaoLidas: true } => c.NaoLidas,
-            { Filtro: FiltroDasConversas.SemResposta } => c.SemResposta,
-            _ => null
-        };
-        return n switch { null or <= 0 => null, > 99 => "99+", var x => x.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) };
-    }
-
-    /// <summary>
-    /// A lista: o filtro, "só não lidas", e a busca pelo nome (da conversa ou da ficha, sem
-    /// caixa nem acento) ou pelos dígitos do telefone (a partir de <see cref="DigitosParaBuscarTelefone"/>).
-    /// A mais recente primeiro; em "Novas", a mais ANTIGA primeiro (é a fila: quem espera há mais tempo
-    /// é atendido antes — e <see cref="OrdenarAsNovas"/> põe na frente o que pede ação).
-    /// </summary>
-    public static IReadOnlyList<AppConversationSummary> Filtrar(IEnumerable<AppConversationSummary> conversas,
-        FiltroDasConversas filtro, string? meuAgente, string? busca = null, bool soNaoLidas = false,
-        SituacaoDaConversa? situacao = null, DateTimeOffset? agora = null)
-    {
-        var termo = busca?.Trim() ?? "";
-        var quando = agora ?? DateTimeOffset.UtcNow;
-        var resolvidas = situacao == SituacaoDaConversa.Resolvidas;
-        // A aba vem antes da pílula (dez/2026): a pílula filtra DENTRO da aba. Sem aba (null), a lista inteira, como antes.
-        conversas = situacao is { } aba ? conversas.Where(c => Situacao(c, quando) == aba) : conversas;
-        var digitos = Telefone.Normalizar(termo);
-        return conversas
-            // Com busca, a conversa que o CRM separou por inatividade entra em qualquer pílula (24/11: "não aparece na busca").
-            .Where(c => (NoFiltro(c, filtro, meuAgente, resolvidas) || termo.Length > 0 && c.Closed && NoFiltro(c with { Closed = false }, filtro, meuAgente))
-                && (!soNaoLidas || c.Unread > 0)
-                && (termo.Length == 0 || Contem(c.Name, termo) || Contem(c.PatientName, termo)
-                    || digitos.Length >= DigitosParaBuscarTelefone && Telefone.Normalizar(c.Contact).Contains(digitos, StringComparison.Ordinal)))
-            // "Sem resposta": quem espera há MAIS tempo primeiro (a última fala do paciente), como a fila do sino.
-            .OrderBy(c => filtro == FiltroDasConversas.SemResposta ? c.LastIncoming.UtcTicks
-                : filtro == FiltroDasConversas.Novas ? c.UpdatedAt.UtcTicks : -c.UpdatedAt.UtcTicks).ThenBy(c => c.Id, StringComparer.Ordinal)
-            .ToList();
-    }
-
-    /// <summary>Os números do seletor e dos filtros (não lidas = conversas com recebida não lida).</summary>
-    /// <remarks>Com <paramref name="situacao"/>, os números são os DA ABA (a pílula filtra dentro dela).</remarks>
-    public static ContagemDasConversas Contagens(IEnumerable<AppConversationSummary> conversas, string? meuAgente,
-        SituacaoDaConversa? situacao = null, DateTimeOffset? agora = null)
-    {
-        var quando = agora ?? DateTimeOffset.UtcNow;
-        var lista = (situacao is { } aba ? conversas.Where(c => Situacao(c, quando) == aba) : conversas).ToList();
-        var resolvidas = situacao == SituacaoDaConversa.Resolvidas;
-        return new(lista.Count(c => NoFiltro(c, FiltroDasConversas.Novas, meuAgente)),
-            lista.Count(c => NoFiltro(c, FiltroDasConversas.Minhas, meuAgente, resolvidas)),
-            lista.Count, lista.Count(c => c.Unread > 0), lista.Count(EsperaResposta));
-    }
-
-    public static string Rotulo(FiltroDasConversas f) => f switch
-    {
-        FiltroDasConversas.Novas => "Novas",
-        FiltroDasConversas.Minhas => "Minhas",
-        FiltroDasConversas.Todas => "Todas",
-        _ => "Sem resposta"
-    };
-
-    /// <summary>
-    /// O número ao lado da aba do filtro: só nas que pedem ação (Novas e Minhas), e "99+" acima de 99 — o
-    /// total de abertas ("Todas") não pede nada, e com dois dígitos nele a fileira passava da coluna da lista.
-    /// </summary>
-    public static string? ContagemDoFiltro(FiltroDasConversas f, ContagemDasConversas c)
-    {
-        int? n = f switch { FiltroDasConversas.Novas => c.Novas, FiltroDasConversas.Minhas => c.Minhas, _ => null };
-        return n switch { null => null, > 99 => "99+", var x => x.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) };
-    }
-
-    /// <summary>O vazio que separa "a busca não achou" de "não há nada" (as frases do mockup).</summary>
-    public static (string Titulo, string Texto) Vazio(FiltroDasConversas filtro, bool comBusca)
-        => comBusca ? ("Nenhuma conversa com esse nome", "Confira o nome ou o número.")
-            : filtro == FiltroDasConversas.Novas ? ("Nenhuma conversa nova", "Toda conversa já tem alguém cuidando dela.")
-            : filtro == FiltroDasConversas.SemResposta ? ("Ninguém esperando resposta", "Em toda conversa aberta, a última palavra é da clínica.")
-            : ("Nada por aqui", "As conversas aparecem aqui assim que chegam.");
+    // ---------------------------------------------------------------- a lista (a caixa única mora em ConversasNaTela.CaixaUnica.cs)
 
     /// <summary>A última mensagem recebida de cada ficha (pelas conversas com ficha conferida) — a entrada da retenção.</summary>
     public static IReadOnlyDictionary<int, DateTimeOffset> UltimaRecebidaPorPaciente(IEnumerable<AppConversationSummary> conversas)
@@ -824,7 +612,7 @@ public static partial class ConversasNaTela
             var seguida = item.Tipo is TipoNaLinhaDoTempo.Recebida or TipoNaLinhaDoTempo.Enviada or TipoNaLinhaDoTempo.Nota
                 && anterior is not null && anterior.Tipo == item.Tipo && anterior.Autor == item.Autor;
             var final = seguida ? item with { Seguida = true } : item;
-            // Dois eventos seguidos no mesmo minuto são UMA nota de rodapé ("Bruna assumiu a conversa. Bruna transferiu…").
+            // Dois eventos seguidos no mesmo minuto são UMA nota de rodapé ("Bruna pausou as respostas automáticas. Bruna ligou a ficha…").
             if (item.Tipo == TipoNaLinhaDoTempo.Evento && itens.Count > 0 && itens[^1] is { Tipo: TipoNaLinhaDoTempo.Evento } ultimo && ultimo.Hora == item.Hora)
             {
                 itens[^1] = ultimo with { Texto = ultimo.Texto + ". " + item.Texto, Tom = TomMaisForte(ultimo.Tom, item.Tom) };
@@ -896,11 +684,17 @@ public static partial class ConversasNaTela
 
     private static readonly RegraDaTrilha[] Regras =
     [
-        R(@"^Assumiu (o atendimento humano|o controle humano)", (_, a, _) => $"{a} assumiu a conversa"),
-        R(@"^Assumiu ao escrever para o paciente$", (_, a, _) => $"{a} assumiu a conversa ao responder"),
-        // Encerrar e reabrir não aparecem para a equipe (24/11/2026, pedido do dono): o CRM separa os atendimentos sozinho,
-        // por baixo (a Auditoria conta), e a conversa é uma só, como no WhatsApp. "Reabriu ao escrever" é o mesmo que assumir.
-        R(@"^Reabriu ao escrever para o paciente$", (_, a, _) => $"{a} assumiu a conversa ao responder"),
+        // Caixa única (dez/2026): ninguém é dono da conversa. O que o CRM grava por baixo ao responder ("assumiu" ou "reabriu
+        // ao escrever", "respondeu na conversa de…") não é notícia: o balão já diz quem respondeu. O "assumiu" feito na web do
+        // CRM continua, com o que ele faz de fato para quem lê.
+        R(@"^Assumiu (o atendimento humano|o controle humano)", (_, a, _) => $"{a} pausou as respostas automáticas"),
+        R(@"^((Assumiu|Reabriu) ao escrever para o paciente|Respondeu na conversa de .+)$", (_, _, _) => null),
+        // Resolver e Desfazer/Reabrir (caixa única, dez/2026): o que a secretaria fez à mão aparece, com o nome dela
+        // (SituacaoDaConversa.cs do CRM). O "não resolvido" é o Desfazer do aviso e o Reabrir da conversa achada na busca.
+        // Encerrar e reabrir sozinhos não aparecem (24/11/2026, pedido do dono): o CRM separa os atendimentos por baixo (a
+        // Auditoria conta), e a conversa é uma só, como no WhatsApp.
+        R(@"^Marcou como resolvido(?<ag> \(agendado\))?$", (m, a, _) => m.Groups["ag"].Success ? $"{a} marcou como resolvida (agendado)" : $"{a} marcou como resolvida"),
+        R(@"^Marcou como não resolvido$", (_, a, _) => $"{a} reabriu a conversa"),
         R(@"^(Reabriu e assumiu o atendimento humano|Reaberta após nova mensagem|Encerrou o atendimento|Encerr.*|Concluiu: .+)$", (_, _, _) => null),
         R(@"^Transferiu de (?<de>.+) para (?<para>.+)$", (m, a, _) => $"{a} transferiu de {m.Groups["de"].Value} para {m.Groups["para"].Value}"),
         R(@"^Encaminhou para (?<d>(o setor|a fila) .+)$", (m, a, _) => $"{a} encaminhou para {m.Groups["d"].Value}"),
@@ -945,7 +739,7 @@ public static partial class ConversasNaTela
     /// tabela não conhece vira "Movimentação registrada no CRM" — nunca o texto cru.
     /// </summary>
     public static EventoDaTrilha? Evento(AppAudit registro, DateTimeOffset agora)
-        => EventoCru(registro, agora) is { } e ? e with { Natureza = Natureza(registro), Ator = Ator(registro.Actor) } : null;
+        => EventoCru(registro, agora) is { } e ? e with { Natureza = Natureza(registro) } : null;
 
     private static EventoDaTrilha? EventoCru(AppAudit registro, DateTimeOffset agora)
     {

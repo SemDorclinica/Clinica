@@ -156,32 +156,11 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
         => ChamarAsync(usuarioId, Natureza.Escrita, () => Post(Conversa(conversaId, "unread"), JsonContent.Create(new { }, options: Json)),
             (_, _) => Task.FromResult(true), ct);
 
-    public Task<AppConversation> AssumirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "claim"), mudanca, ct);
-
-    public Task<AppConversation> TransferirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "transfer"), mudanca, ct);
-
-    // A ação vai no caminho, só as três que o CRM conhece: nada que a tela mande vira outro segmento de rota.
-    public Task<AppTransferDecided> DecidirTransferenciaAsync(int usuarioId, string pedidoId, string acao, AppTransferDecision decisao,
-        CancellationToken ct = default)
-    {
-        if (acao is not ("accept" or "reject" or "cancel"))
-            return Task.FromException<AppTransferDecided>(new ArgumentOutOfRangeException(nameof(acao), acao, "accept, reject ou cancel."));
-        return EscreverAsync<AppTransferDecided>(usuarioId, "/api/transfers/" + Uri.EscapeDataString(pedidoId) + "/" + acao, decisao, ct);
-    }
-
     public Task<AppConversation> ReabrirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "reopen"), mudanca, ct);
 
     public Task<AppConversation> MarcarResolvidaAsync(int usuarioId, string conversaId, AppResolved marcacao, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "resolved"), marcacao, ct);
-
-    public Task<AppConversation> DevolverAFilaAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "reassign"), mudanca, ct);
-
-    public Task<AppConversation> EncerrarAsync(int usuarioId, string conversaId, AppClose encerramento, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "close"), encerramento, ct);
 
     public Task<AppConversation> LigarFichaAsync(int usuarioId, string conversaId, AppPatientLink ficha, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "patient"), ficha, ct);

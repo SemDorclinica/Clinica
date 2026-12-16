@@ -499,7 +499,8 @@ sempre a tela nativa, e o painel só depende de o CRM ter endereço.
 
 Uma **gaveta à direita** (460 px; a tela inteira no celular) com a **mesma tela de conversa** da aba
 WhatsApp, no modo painel: sem a lista e sem a coluna da ficha (a tela de trás já é a ficha), direto
-na conversa do paciente. Fecha pelo X e pelo Esc; o Tab não sai dela. Trocar de tela pelo menu não
+na conversa do paciente. (Dez/2026: o painel do contato voltou à gaveta, por cima da conversa, porque
+o Agendar e o nome abriam um painel escondido — `docs/whatsapp-caixa-unica.md`.) Fecha pelo X e pelo Esc; o Tab não sai dela. Trocar de tela pelo menu não
 a fecha (a conversa é do paciente, não da tela), menos quando a aba WhatsApp fica à vista.
 
 | Peça | Onde | Teste |
@@ -744,7 +745,8 @@ não mostra Aceitar nem promete lembrete (o comportamento seguro).
 **Fotos** (relógio fixo, `FOTOS=60,61,62,63,64,65,66,67 node tools/PreviaBlazor/fotos-whatsapp.js`), em 1366 e 1024, em
 `docs/mockups/whatsapp-nativo/tela-real/`: `60-transferencia-para-voce`, `61-transferir-pessoa-ou-setor`,
 `62-aguardando-aceite`, `63-sem-resposta-uma-palavra`, `64-para-resolver`, `65-nome-no-whatsapp`,
-`66-retencao-sem-telefone` e `67-retencao-responsavel`. Três correções vieram delas: o rótulo "Responsável pelo
+`66-retencao-sem-telefone` e `67-retencao-responsavel` (a 60, a 61 e a 62 saíram em dez/2026 com a transferência, na
+caixa única). Três correções vieram delas: o rótulo "Responsável pelo
 acompanhamento" espremia os valores até uma letra por linha (a grade de pares passou a limitar o rótulo); a primeira
 versão do item 6 escondia o Cancelar do horário (passou a ser botão a botão); e, em 1024, o formulário de Transferir
 continuava aberto depois de gravar até a batida de 7 s — os formulários da tela a chamam por `Func`, e fechar não a
@@ -892,7 +894,8 @@ prévia com `CLINICA_NAVEGACAO` apontando para um `navegacao.json` com o app `re
 em 1366 e 1024, em `docs/mockups/whatsapp-nativo/tela-real/`: `70-marcar-horario`, `71-marcar-sem-horario`,
 `72-guardar-na-ficha`, `73-perguntar-acao`, `74-perguntar-ao-profissional`, `75-passar-o-turno-faixa`,
 `76-passar-o-turno-form`, `78-contador-no-menu`, `78-sino-esperando`; os fluxos executados (1366):
-`77-cancelou-rascunho` e `79-turno-passado`.
+`77-cancelou-rascunho` e `79-turno-passado`. (A 75, a 76 e a 79 saíram em dez/2026 com o turno, na caixa única:
+`docs/whatsapp-caixa-unica.md`.)
 
 ### Achados no caminho (corrigidos)
 

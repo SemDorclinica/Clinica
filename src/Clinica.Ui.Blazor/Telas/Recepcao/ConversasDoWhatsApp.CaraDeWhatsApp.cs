@@ -35,7 +35,7 @@ public partial class ConversasDoWhatsApp
     {
         FecharMenus();
         (_menuX, _menuY) = (e.ClientX, e.ClientY);
-        _menuDoCabecalho = MenuDoWhatsApp.DoCabecalho(c.Conversa, _painel?.Sessao.AgentId, c.Conversa?.Messages.Length ?? 0, AcessoDoMenu);
+        _menuDoCabecalho = MenuDoWhatsApp.DoCabecalho(c.Conversa, c.Conversa?.Messages.Length ?? 0, AcessoDoMenu);
     }
 
     /// <summary>Cada item é o botão que estava no cabeçalho: o MESMO handler, com as mesmas duas barreiras.</summary>
@@ -44,9 +44,6 @@ public partial class ConversasDoWhatsApp
         if (_aberta is not { } a) return;
         switch (acao)
         {
-            case AcaoNaConversa.Assumir: await AssumirAsync(); break;
-            case AcaoNaConversa.Devolver: await DevolverAsync(); break;
-            case AcaoNaConversa.Transferir: if (Exigir(Permissao.EditarAgenda, "transferir a conversa")) _form = Form.Transferir; break;
             case AcaoNaConversa.NotaInterna:
                 if (Exigir(Permissao.EditarAgenda, "escrever nota interna")) { Rascunho(a).Nota = true; _focarCampo = true; }
                 break;

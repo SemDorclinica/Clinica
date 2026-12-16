@@ -67,24 +67,6 @@ public interface IClienteDoCrm
     /// </summary>
     Task MarcarNaoLidaAsync(int usuarioId, string conversaId, CancellationToken ct = default);
 
-    /// <summary>POST …/{id}/claim — a pessoa assume a conversa.</summary>
-    Task<AppConversation> AssumirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default);
-
-    /// <summary>
-    /// POST …/{id}/transfer — para uma FILA (setor) a conversa passa na hora, sem responsável; para uma PESSOA ela
-    /// continua com quem pediu e nasce o pedido (<see cref="AppConversation.PendingTransfer"/>), que passa quando a
-    /// pessoa aceitar (<see cref="DecidirTransferenciaAsync"/>).
-    /// </summary>
-    Task<AppConversation> TransferirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default);
-
-    /// <summary>
-    /// POST /api/transfers/{pedidoId}/{acao} — <paramref name="acao"/> é <c>accept</c> ou <c>reject</c> (de quem recebe)
-    /// ou <c>cancel</c> (de quem pediu). Recusar exige o motivo (3 a 500 letras). Devolve a conversa que o pedido moveu;
-    /// repetir a mesma decisão (a resposta se perdeu) é inofensivo no CRM.
-    /// </summary>
-    Task<AppTransferDecided> DecidirTransferenciaAsync(int usuarioId, string pedidoId, string acao, AppTransferDecision decisao,
-        CancellationToken ct = default);
-
     /// <summary>POST …/{id}/reopen — reabre uma conversa encerrada.</summary>
     Task<AppConversation> ReabrirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default);
 
@@ -93,12 +75,6 @@ public interface IClienteDoCrm
     /// (reabre). Idempotente; 409 quando a versão é velha. A mensagem nova do paciente a devolve a "A atender" sozinha.
     /// </summary>
     Task<AppConversation> MarcarResolvidaAsync(int usuarioId, string conversaId, AppResolved marcacao, CancellationToken ct = default);
-
-    /// <summary>POST …/{id}/reassign — devolve à fila (<c>AgentId</c> nulo).</summary>
-    Task<AppConversation> DevolverAFilaAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default);
-
-    /// <summary>POST …/{id}/close — encerra com um resultado de <see cref="AppWorkspace.Outcomes"/>.</summary>
-    Task<AppConversation> EncerrarAsync(int usuarioId, string conversaId, AppClose encerramento, CancellationToken ct = default);
 
     /// <summary>POST …/{id}/patient — liga a ficha que a RECEPÇÃO conferiu (o telefone não é identidade).</summary>
     Task<AppConversation> LigarFichaAsync(int usuarioId, string conversaId, AppPatientLink ficha, CancellationToken ct = default);

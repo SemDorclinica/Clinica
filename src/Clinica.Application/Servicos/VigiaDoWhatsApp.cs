@@ -7,7 +7,7 @@ namespace Clinica.Application.Servicos;
 /// O que o vigia leu: quem espera a clínica agora e, entre eles, quem passou a esperar desde a leitura
 /// anterior (a notificação passageira sai UMA vez por espera). <see cref="Ligado"/> falso = o CRM não tem
 /// endereço nesta clínica: nada aparece, nem a seção do sino nem o número no menu. <see cref="NaoLidas"/> é o número do
-/// item "WhatsApp" no menu: o MESMO da aba "Conversas" dentro da tela (<see cref="ContagemDasConversas.NaoLidas"/>), para os
+/// item "WhatsApp" no menu: o MESMO do filtro "Não lidas" dentro da tela (<see cref="ContagemDaCaixa.NaoLidas"/>), para os
 /// dois nunca discordarem (26/10, pedido da direção: o vermelho não acompanhava o que a tela mostrava).
 /// </summary>
 public sealed record LeituraDaEspera(bool Ligado, IReadOnlyList<ConversaQueEspera> Esperando, IReadOnlyList<ConversaQueEspera> Novas, int NaoLidas = 0)
@@ -29,8 +29,7 @@ public sealed record MensagemQueChegou(string ConversaId, string Nome, DateTimeO
 /// FORA da aba WhatsApp — que para o próprio relógio quando sai de vista. Duas coisas, e só elas:
 /// <list type="bullet">
 /// <item><b>O pulso de presença</b> (<see cref="PulsarAsync"/>, decisão da direção: quem usa só o app conta
-/// como conectado): sem ele o CRM via toda secretária do app como "sem sinal", a distribuição automática
-/// nunca lhe entregava conversa e o painel da gestão era ruído.</item>
+/// como conectado): sem ele o CRM via toda secretária do app como "sem sinal", e o painel da gestão era ruído.</item>
 /// <item><b>Quem espera resposta</b> (<see cref="LerAsync"/>): a lista inteira na primeira leitura e a cada
 /// <see cref="LeituraInteira"/>, e no meio só o <c>?desde=</c> (o que mudou), juntado por <c>Id</c> como a aba
 /// faz (<see cref="WhatsAppDaRecepcaoService.Juntar"/>). A regra de quem espera é
@@ -52,7 +51,7 @@ public sealed class VigiaDoWhatsApp(IClienteDoCrm crm)
 
     /// <summary>
     /// A lista inteira volta a cada tanto: o <c>?desde=</c> não traz a conversa que saiu da visão da pessoa
-    /// (transferida para fora do que ela vê) — sem isso ela continuaria "esperando" no sino.
+    /// — sem isso ela continuaria "esperando" no sino.
     /// </summary>
     public static readonly TimeSpan LeituraInteira = TimeSpan.FromMinutes(10);
 
@@ -61,7 +60,6 @@ public sealed class VigiaDoWhatsApp(IClienteDoCrm crm)
     private readonly Dictionary<string, DateTimeOffset> _ultimaDoPaciente = new(StringComparer.Ordinal);
     private IReadOnlyList<AppConversationSummary>? _conversas;
     private DateTimeOffset _lidoEm, _ultimaInteira;
-    private string? _meuAgente;
 
     /// <summary>Verdadeiro depois de <see cref="Parar"/>: nada mais vai ao CRM.</summary>
     public bool Parado => _parada.IsCancellationRequested;
@@ -98,7 +96,6 @@ public sealed class VigiaDoWhatsApp(IClienteDoCrm crm)
             {
                 // O "desde" da próxima é o relógio de ANTES da leitura: o que mudar durante ela volta na seguinte.
                 var antes = DateTimeOffset.UtcNow;
-                _meuAgente = (await crm.SessaoAsync(usuarioId, ct)).AgentId;
                 _conversas = await crm.ListarConversasAsync(usuarioId, ct);
                 _lidoEm = antes;
                 _ultimaInteira = agora;
@@ -117,20 +114,20 @@ public sealed class VigiaDoWhatsApp(IClienteDoCrm crm)
             return LeituraDaEspera.Desligada;
         }
 
-        var esperando = ConversasNaTela.PedemResposta(_conversas, agora, ConversasNaTela.MinutosDeEspera, _meuAgente);
-        // Cada espera é anunciada UMA vez na vida da janela — mesmo que saia da lista e volte (assumida e
-        // devolvida sem resposta): a chave carrega a hora da recebida, então só uma mensagem NOVA anuncia de novo.
+        var esperando = ConversasNaTela.PedemResposta(_conversas, agora);
+        // Cada espera é anunciada UMA vez na vida da janela — mesmo que saia da lista e volte (resolvida e
+        // desfeita sem resposta): a chave carrega a hora da recebida, então só uma mensagem NOVA anuncia de novo.
         var novas = esperando.Where(e => _anunciadas.Add(e.Chave)).ToList();
         var chegaram = QueChegaram(_conversas, primeira, leituraAnterior);
-        return new LeituraDaEspera(true, esperando, primeira ? [] : novas, ConversasNaTela.Contagens(_conversas, _meuAgente).NaoLidas)
+        return new LeituraDaEspera(true, esperando, primeira ? [] : novas, ConversasNaTela.Contar(_conversas, []).NaoLidas)
             { Chegaram = chegaram };
     }
 
     /// <summary>
     /// O paciente escreveu desde a leitura anterior: conversa aberta cuja ÚLTIMA mensagem é dele e cuja hora da última
     /// recebida passou da que o vigia guardou. Conversa que o vigia ainda não conhecia só conta se a mensagem é de depois
-    /// da leitura anterior (<paramref name="leituraAnterior"/>): a conversa antiga que entra na visão da pessoa (uma
-    /// transferência, a leitura inteira de 10 em 10 min) não é mensagem nova. A mesma régua do número do menu: TODAS as
+    /// da leitura anterior (<paramref name="leituraAnterior"/>): a conversa antiga que entra na visão da pessoa (a
+    /// leitura inteira de 10 em 10 min) não é mensagem nova. A mesma régua do número do menu: TODAS as
     /// conversas que a pessoa vê, não só as dela — é o que faz o número subir. A primeira leitura só guarda as horas
     /// (abrir o app não é uma rajada de notificações).
     /// </summary>

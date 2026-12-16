@@ -17,7 +17,7 @@ namespace Clinica.Tests;
 /// </summary>
 public sealed class ContratosDoCrmTests
 {
-    const string Sha256DoContrato = "4dce95932f6bcdb2be4d01067f197d79562974758bc04e20102b83690bf2d964";
+    const string Sha256DoContrato = "31331f2b0084bdf5f68cfa649eabebc1e7f7f6d92acfafdb05cda0c76f7df34f";
 
     [Fact] public void O_contrato_e_identico_ao_do_CRM()
     {

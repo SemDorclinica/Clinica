@@ -18,8 +18,8 @@ namespace Clinica.Tests;
 /// <summary>
 /// O acabamento profissional da tela do WhatsApp (25/10/2026, docs/whatsapp-nativo-implementacao.md §15), na
 /// MESMA <see cref="Raiz"/> e com o MESMO CRM de mentira da prévia: o teclado do WhatsApp Web (Enter envia,
-/// Shift+Enter não, Esc fecha a busca e os popovers), o cabeçalho que diz a ação, o Transferir sem ninguém
-/// marcado, os botões do modelo sob o balão, a velocidade do áudio, o vazio por modo e a ligação que cai.
+/// Shift+Enter não, Esc fecha a busca e os popovers), o cabeçalho com Agendar e Resolver (caixa única, dez/2026),
+/// os botões do modelo sob o balão, a velocidade do áudio, o vazio por modo e a ligação que cai.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -74,8 +74,7 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
 
     private static void AbrirConversa(IRenderedComponent<Raiz> tela, string nome)
     {
-        NaAbaDe(tela, nome);
-        tela.Clicar(() => tela.FindAll(".wa-linha").First(e => e.TextContent.Contains(nome, StringComparison.Ordinal)));
+        ListaDoWhatsAppNaTela.Abrir(tela, nome);
         tela.WaitForAssertion(() => tela.Find(".wa-cab-quem h2").TextContent.Should().Contain(nome), Prazo);
     }
 
@@ -151,27 +150,20 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
     }
 
     [Fact]
-    public void O_cabecalho_diz_a_acao_e_o_Transferir_nao_vem_com_ninguem_marcado()
+    public void O_cabecalho_tem_Agendar_e_Resolver_a_vista_e_o_menu_nao_tem_mais_dono_da_conversa()
     {
         var tela = Abrir();
         AbrirConversa(tela, "Maria das Graças");
 
-        // O ⋮ do WhatsApp (F1): os botões escritos do cabeçalho viraram itens do menu, com a mesma regra.
-        tela.Find(".wa-cab-acoes").TextContent.Should().NotContain("Com você");
+        // A caixa única (dez/2026): Agendar e Resolver (o primário) no cabeçalho; o ⋮ fica com o resto, sem Transferir,
+        // Devolver nem Assumir, que saíram por inteiro com o dono da conversa.
+        tela.Find(".wa-cab-acoes").TextContent.Should().Contain("Agendar").And.Contain("Resolver").And.NotContain("Com você");
+        tela.Find(".wa-botao-resolver").ClassList.Should().Contain("primario");
         tela.Clicar(() => tela.Find("[data-acao=menu]"));
         tela.WaitForAssertion(() => tela.Find(".menu-contexto").GetAttribute("aria-label").Should().Be("Mais opções da conversa"), Prazo);
         tela.FindAll(".menu-contexto [role=menuitem]").Select(b => b.TextContent.Trim()).Should()
-            .Contain(["Devolver à fila", "Transferir…", "Nota para a equipe", "Buscar na conversa", "Dados do contato"]);
-
-        ItemDoMenu(tela, "Transferir…");
-        tela.WaitForAssertion(() => tela.Find(".modal"), Prazo);
-        tela.FindAll(".modal input[type=radio]").Should().NotBeEmpty().And.OnlyContain(r => !r.HasAttribute("checked"));
-        // O botão principal: "Transferir" para o setor, "Enviar o pedido" para uma pessoa (§14) — o rótulo muda com a escolha.
-        var transferir = () => tela.FindAll(".modal-rodape button.primario").Single();
-        transferir().HasAttribute("disabled").Should().BeTrue("um Enter não pode passar a conversa a quem não foi escolhido");
-        tela.InvokeAsync(() => tela.FindAll(".modal input[type=radio]")[0].Change(true)).GetAwaiter().GetResult();
-        tela.WaitForAssertion(() => transferir().HasAttribute("disabled").Should().BeFalse(), Prazo);
-        transferir().TextContent.Should().Contain("Enviar o pedido", "a primeira escolha é uma pessoa: vai o pedido, não a conversa");
+            .Contain(["Nota para a equipe", "Buscar na conversa", "Dados do contato", "Etiquetas…"])
+            .And.NotContain(["Devolver à fila", "Transferir…", "Assumir"]);
     }
 
     [Fact]
@@ -195,13 +187,13 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
 
         // Pedido do dono (24/11): o que a máquina mandou vira uma linha, com o que o paciente escolheu.
         tela.WaitForAssertion(() => tela.FindAll(".wa-auto").Select(b => b.TextContent).Should()
-            .Contain(t => t.Contains("Menu enviado · paciente escolheu Acupuntura")), Prazo);
+            .Contain(t => t.Contains("Menu enviado · paciente escolheu SemDor Acupuntura")), Prazo);
         tela.FindAll(".wa-auto").Should().OnlyContain(b => b.TextContent.Contains("Automático"));
 
-        // Aberta, a automática mostra *Acupuntura* em negrito, sem os asteriscos, e se recolhe de novo.
+        // Aberta, a automática mostra *SemDor Acupuntura* em negrito, sem os asteriscos, e se recolhe de novo.
         tela.Clicar(() => tela.FindAll(".wa-auto").First(b => b.TextContent.Contains("encaminhado")));
-        tela.WaitForAssertion(() => tela.FindAll(".wa-balao strong").Should().Contain(e => e.TextContent == "Acupuntura"), Prazo);
-        tela.FindAll(".wa-balao").Should().NotContain(e => e.TextContent.Contains("*Acupuntura*"));
+        tela.WaitForAssertion(() => tela.FindAll(".wa-balao strong").Should().Contain(e => e.TextContent == "SemDor Acupuntura"), Prazo);
+        tela.FindAll(".wa-balao").Should().NotContain(e => e.TextContent.Contains("*SemDor Acupuntura*"));
         tela.Clicar(() => tela.Find(".wa-auto-recolher"));
         tela.FindAll(".wa-auto-recolher").Should().BeEmpty();
     }
@@ -268,15 +260,5 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
         public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);
         public Task<string?> PerguntarPastaAsync(string t) => Task.FromResult<string?>(null);
         public Task<string?> GravarArquivoAsync(string c, byte[] b) => Task.FromResult<string?>(null);
-    }
-
-    /// <summary>Dez/2026: sem "Tudo" — a lista abre em "A atender"; a conversa pode estar em outra aba (Resolvidos, Janela fechada).</summary>
-    private static void NaAbaDe(IRenderedComponent<Raiz> tela, string nome)
-    {
-        foreach (var aba in new[] { "A atender", "Janela fechada", "Resolvidos" })
-        {
-            if (tela.FindAll(".wa-linha").Any(e => e.TextContent.Contains(nome, StringComparison.Ordinal))) return;
-            tela.Clicar(() => tela.FindAll(".wa-abas-situacao button").First(b => b.TextContent.Trim().StartsWith(aba, StringComparison.Ordinal)));
-        }
     }
 }

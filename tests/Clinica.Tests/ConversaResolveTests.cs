@@ -13,7 +13,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// A CONVERSA RESOLVE (25/10 — docs/whatsapp-nativo-implementacao.md §16): as frases do que a clínica fez
-/// (marcar e cancelar), a lista e o relato da passagem do turno, as regras de guardar na ficha e de perguntar
+/// (marcar e cancelar), as regras de guardar na ficha e de perguntar
 /// ao profissional — e os dois serviços sobre o app montado pelo DI e o SQLite da casa: o arquivo vai aos
 /// arquivos da ficha com a trilha e o operador de quem entrou, e a pergunta chega à direta do chat da equipe
 /// com o paciente anexado.
@@ -98,35 +98,6 @@ public sealed class ConversaResolveTests : IDisposable
         Assert.Contains("Nenhuma mensagem foi ao paciente", RascunhosDaConversa.DepoisDeCancelar(false));
         Assert.Contains("escolha um modelo", RascunhosDaConversa.DepoisDeMarcar(false, janelaFechada: true));
         Assert.Equal("Horário marcado na agenda.", RascunhosDaConversa.DepoisDeMarcar(false, false));
-    }
-
-    // ------------------------------------------------------------------ D12: passar o turno (as regras)
-
-    [Fact]
-    public void O_turno_leva_as_abertas_de_quem_sai_e_a_nota_e_obrigatoria()
-    {
-        AppConversationSummary L(string id, string? agente, bool encerrada = false) => new(id, id, "5522999990000", "whatsapp", "s", "Recepção",
-            agente, encerrada, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, "", 0, "", false, false, null, null);
-
-        var doTurno = TurnoNoWhatsApp.DoTurno([L("minha", "ana"), L("da-bruna", "bruna"), L("sem-dono", null), L("encerrada", "ana", true)], "ana");
-
-        Assert.Equal(["minha"], doTurno.Select(c => c.Id));
-        Assert.Empty(TurnoNoWhatsApp.DoTurno([L("minha", "ana")], null));
-        Assert.NotNull(TurnoNoWhatsApp.Impedimento("ok"));
-        Assert.NotNull(TurnoNoWhatsApp.Impedimento(new string('a', WhatsAppDaRecepcaoService.MaximoDoMotivoDeDevolver + 1)));
-        Assert.Null(TurnoNoWhatsApp.Impedimento("Fim do turno da manhã"));
-        Assert.Equal("Passar o turno (3)", TurnoNoWhatsApp.Rotulo(3));
-    }
-
-    [Fact]
-    public void O_relato_nao_esconde_a_conversa_que_ficou()
-    {
-        Assert.Equal("3 conversas voltaram à fila. Quem assumir cada uma lê a sua nota.",
-            TurnoNoWhatsApp.Relato(new(["a", "b", "c"], [])));
-        Assert.Equal("2 de 3 voltaram à fila. Ficaram com você: Maria (já não estava com você).",
-            TurnoNoWhatsApp.Relato(new(["a", "b"], [new("m", "Maria", TurnoNoWhatsApp.JaNaoEraSua)])));
-        Assert.Equal("Nenhuma conversa voltou à fila. Ficaram com você: João (Aguarde o envio em andamento).",
-            TurnoNoWhatsApp.Relato(new([], [new("j", "João", "Aguarde o envio em andamento.")])));
     }
 
     // ------------------------------------------------------------------ R9: guardar na ficha

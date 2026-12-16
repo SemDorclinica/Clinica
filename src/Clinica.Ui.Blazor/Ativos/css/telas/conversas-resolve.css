@@ -1,17 +1,6 @@
 /* A CONVERSA RESOLVE (25/10, docs/whatsapp-nativo-implementacao.md §16): marcar horário pela coluna do
-   paciente, guardar na ficha o arquivo recebido, perguntar ao profissional pelo chat da equipe e passar o
-   turno. Arquivo à parte do conversas.css (as outras frentes da tela mexem lá); só tokens, prefixo wa-. */
-
-/* ---------- Passar o turno: a faixa do filtro "Minhas" ---------- */
-.wa-turno{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;
-  margin:0 var(--space-3) var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-control);
-  background:var(--fundo);font-size:var(--text-small-size);color:var(--texto-secundario)}
-.wa-turno .botao.mini{white-space:nowrap}
-.wa-turno-lista{list-style:none;margin:0 0 var(--space-3);padding:0;display:flex;flex-direction:column;gap:var(--space-1);max-height:220px;overflow:auto}
-.wa-turno-lista li{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-2);border-radius:var(--radius-pequeno);background:var(--fundo)}
-.wa-turno-lista li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--texto-primario)}
-.wa-turno-lista li small{color:var(--texto-secundario);font-size:var(--text-small-size)}
-.wa-turno-lista .icone{width:14px;height:14px;color:var(--acento);flex:none}
+   paciente, guardar na ficha o arquivo recebido e perguntar ao profissional pelo chat da equipe (o "passar o
+   turno" saiu com a caixa única, dez/2026). Arquivo à parte do conversas.css; só tokens, prefixo wa-. */
 
 /* ---------- Marcar horário: no fim da seção Horários ---------- */
 .wa-marcar{margin-top:var(--space-2)}

@@ -46,7 +46,7 @@ public sealed class SementeConversasDoWhatsApp : ISemente
         var helena = db.Set<Profissional>().First(p => p.NomeCurto == "Dra. Helena");
         var marcos = db.Set<Profissional>().First(p => p.NomeCurto == "Dr. Marcos");
         var ana = db.Set<UsuarioSistema>().FirstOrDefault(u => u.Login == "ana.previa");
-        // A Bruna Reis do CRM de mentira (quem mandou os convites e pediu a transferência da Lúcia) é também quem cuida dos
+        // A Bruna Reis do CRM de mentira (quem mandou os convites e escreveu à Lúcia) é também quem cuida dos
         // casos dela no Acompanhamento: o mesmo nome nas duas colunas (item 15 da revisão — antes era "Bruno" de um lado).
         var bruna = db.Set<UsuarioSistema>().FirstOrDefault(u => u.Login == "bruna.previa");
         if (bruna is null && ana is not null)
@@ -112,8 +112,9 @@ public sealed class SementeConversasDoWhatsApp : ISemente
         });
 
         // ===================== as conversas
-        // A carteirinha vence em 20 dias: o "Para resolver" da coluna da conversa mostra o MESMO alerta da Ficha do balcão (R6).
-        var maria = P(Maria, new DateOnly(1968, 3, 12), true, documento: "12345678942", carteirinha: "0 064 1234 5678 9", validade: hoje.AddDays(20));
+        // Maria e Fernanda são particulares: são as das fotos de apresentação, e nelas não vai nome de convênio (QA da Design,
+        // dez/2026). O alerta da carteirinha que vence (R6) mora no João, logo abaixo.
+        var maria = P(Maria, new DateOnly(1968, 3, 12), true, particular: true, documento: "12345678942");
         Sessoes(maria, ModalidadeAtendimento.AcupunturaSimples, 5, 7);
         var hMaria = A(maria, R(0, 14, 0), ModalidadeAtendimento.AcupunturaSimples, helena);
         A(maria, R(13, 14, 0), ModalidadeAtendimento.AcupunturaSimples, helena);
@@ -132,7 +133,8 @@ public sealed class SementeConversasDoWhatsApp : ISemente
         var hCarlos = A(carlos, R(0, 16, 0), ModalidadeAtendimento.BsvComAcupuntura, marcos, duracao: 60);
         Confirmacao(hCarlos, StatusContato.Enviado, R(0, 6, 0)); // o automático das 06:00, sem resposta há mais de 3 h
 
-        var joao = P(Joao, new DateOnly(1958, 11, 2), true, documento: "66677788888", carteirinha: "0 064 9988 7766 5", validade: new DateOnly(hoje.Year + 1, 6, 30));
+        // A carteirinha vence em 20 dias: o "Para resolver" da coluna da conversa mostra o MESMO alerta da Ficha do balcão (R6).
+        var joao = P(Joao, new DateOnly(1958, 11, 2), true, documento: "66677788888", carteirinha: "0 064 9988 7766 5", validade: hoje.AddDays(20));
         Sessoes(joao, ModalidadeAtendimento.AcupunturaSimples, 8, 7);
         var hJoao = A(joao, R(0, 15, 0), ModalidadeAtendimento.AcupunturaSimples, helena);
         Confirmacao(hJoao, StatusContato.Respondido, R(0, 6, 0), R(0, 9, 40), RodadaDeConfirmacao.RespostaConfirmouPeloWhatsApp);
@@ -186,7 +188,7 @@ public sealed class SementeConversasDoWhatsApp : ISemente
         }
 
         // Fernanda: convidada ontem pelo WhatsApp (o modelo da conversa do CRM); aguardando a resposta.
-        var fernanda = P(Fernanda, new DateOnly(1987, 6, 8), true, documento: "55566677723", carteirinha: "0 064 5544 3322 1", validade: new DateOnly(hoje.Year + 1, 3, 31));
+        var fernanda = P(Fernanda, new DateOnly(1987, 6, 8), true, particular: true, documento: "55566677723");
         Sessoes(fernanda, ModalidadeAtendimento.AcupunturaSimples, 4, 20);
         var cFernanda = Caso(fernanda, TipoAcompanhamento.Recall, ModalidadeAtendimento.AcupunturaSimples, 20, bruna, 3, EtapaAcompanhamento.SemResposta);
         Contato(cFernanda, bruna, R(-1, 15, 10), CanalContato.WhatsApp, "Convite para voltar enviado pelo WhatsApp");

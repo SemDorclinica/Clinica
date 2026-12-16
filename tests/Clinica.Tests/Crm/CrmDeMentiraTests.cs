@@ -87,13 +87,12 @@ public sealed class CrmDeMentiraTests
         Assert.Empty(nada.Conversations);
 
         var terezinha = await crm.AbrirConversaAsync(Usuario, Ids.Terezinha);
-        var assumida = await crm.AssumirAsync(Usuario, Ids.Terezinha, new AppChange(terezinha.Version, CrmDeMentira.Eu, null));
-        await crm.EncerrarAsync(Usuario, Ids.Terezinha, new AppClose(assumida.Version, "information", "Confirmou que o Pedro vem amanhã."));
+        await crm.MarcarResolvidaAsync(Usuario, Ids.Terezinha, new AppResolved(terezinha.Version, Resolved: true));
 
         var depois = await crm.ListarDesdeAsync(Usuario, nada.Now);
         Assert.Equal([Ids.Terezinha], depois.Conversations.Select(c => c.Id));
         Assert.Equal([Ids.Terezinha], depois.Closed);
-        Assert.Equal("information", depois.Conversations[0].Resolution?.Outcome);
+        Assert.Equal("resolved", depois.Conversations[0].Resolution?.Outcome);
     }
 
     [Fact]
@@ -305,7 +304,7 @@ public sealed class SementeDoWhatsAppTests(BancoDasTelas banco) : IClassFixture<
         Assert.Equal(PessoasDoWhatsApp.Maria.Nome, maria.PatientName);
         var avisosDaMaria = ConversasNaTela.AvisosDaConversa(maria.PatientId, avisos, pacienteDoAgendamento);
         Assert.Contains(avisosDaMaria, a => a.Tipo == TipoAvisoConfirmacao.NaoVem);
-        Assert.Equal("Não vem — remarcar", ConversasNaTela.Selo(maria, avisosDaMaria, 1, null, DateTimeOffset.Now).Texto);
+        Assert.Equal(RodadaDeConfirmacao.SeloNaoVem, ConversasNaTela.Selo(maria, avisosDaMaria, DateTimeOffset.Now)!.Texto);
 
         // Carlos: o lembrete com link sem resposta há mais de 3 h.
         var carlos = lista.Single(c => c.Id == Ids.Carlos);
@@ -317,7 +316,8 @@ public sealed class SementeDoWhatsAppTests(BancoDasTelas banco) : IClassFixture<
         var telefones = await db.Pacientes.AsNoTracking().Select(p => p.Telefone).ToListAsync();
         var fichas = telefones.Count(t => ConversasNaTela.MesmoTelefone(t, terezinha.Contact));
         Assert.Equal(2, fichas);
-        Assert.Equal("2 fichas", ConversasNaTela.Selo(terezinha, [], fichas, null, DateTimeOffset.Now).Texto);
+        // Caixa única (dez/2026): as duas fichas aparecem ao abrir a conversa (o "É … ?" de dentro dela), não como selo na linha.
+        Assert.Null(ConversasNaTela.Selo(terezinha, [], DateTimeOffset.Now));
 
         // A retenção: Helena não autorizou (só ligar) e Alzira respondeu ao convite pelo CRM.
         var linhas = await escopo.ServiceProvider.GetRequiredService<IAcompanhamentoPacienteService>().ListarAsync(banco.Gerente.Id);

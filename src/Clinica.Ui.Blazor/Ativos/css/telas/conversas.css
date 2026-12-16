@@ -66,14 +66,6 @@
 .wa-lista-topo h1{font-size:var(--text-h3-size);font-weight:var(--text-h3-weight);margin:0;flex:1;min-width:0;display:flex;align-items:baseline;gap:var(--space-2)}
 .wa-lista-topo h1 small{font-size:var(--text-small-size);font-weight:500;color:var(--texto-secundario)}
 .wa-filtros{display:flex;flex-direction:column;gap:var(--space-2);padding:0 var(--space-3) var(--space-2)}
-.wa-filtros .segmentado{align-self:stretch}
-.wa-filtros .segmentado button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 6px;font-size:var(--text-table-size);white-space:nowrap}
-.wa-filtros .segmentado button b{font-weight:700;font-variant-numeric:tabular-nums}
-.wa-filtros .segmentado button[aria-pressed="true"] b{color:var(--texto-invertido)}
-.wa-filtros-linha{display:flex;align-items:center;gap:var(--space-2)}
-.wa-filtros-linha .busca{flex:1;min-width:0}
-.wa-filtros-linha .busca .campo{height:34px;min-height:34px;border-radius:var(--radius-pilula)}
-.wa-filtros-linha .chip{height:34px}
 .wa-linhas{flex:1;min-height:0;overflow-y:auto;border-top:1px solid var(--borda)}
 .wa-linha{display:grid;grid-template-columns:44px minmax(0,1fr);gap:var(--space-3);width:100%;padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   border:0;border-bottom:1px solid var(--cinza-100);background:transparent;text-align:left;font:inherit;color:var(--texto-primario);cursor:pointer;
@@ -82,7 +74,7 @@
 .wa-linha:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 .wa-linha[aria-current="true"]{background:var(--acento-suave)}
 /* O texto secundário da linha selecionada: o cinza secundário no azul suave ficava em 4,3:1 (item 19). */
-.wa-linha[aria-current="true"] :is(.wa-linha-previa,.wa-linha-hora:not(.tom-aviso),.wa-linha-tratamento,.wa-linha-quem:not(.minha)){color:var(--cinza-700)}
+.wa-linha[aria-current="true"] :is(.wa-linha-previa,.wa-linha-hora:not(.tom-aviso),.wa-linha-tratamento,.wa-linha-opcao){color:var(--cinza-700)}
 .wa-linha .avatar{width:44px;height:44px;font-size:14px}
 .wa-linha-corpo{display:flex;flex-direction:column;gap:2px;min-width:0}
 .wa-linha-topo{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
@@ -96,18 +88,8 @@
 .wa-nao-lidas{min-width:20px;height:20px;padding:0 6px;border-radius:var(--radius-pilula);background:var(--sucesso);color:var(--texto-invertido);
   font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .wa-linha-rodape{display:flex;align-items:center;gap:var(--space-2);margin-top:2px;min-height:18px}
-/* O selo é a informação: nunca encolhe (os textos são curtos — ConversasNaTela/RetencaoNaTela.Selo). Quem cede é o
-   responsável (25/10/2026, item 8 da revisão: "Novo contato · …" cortado em 1024). Sem responsável, a linha não diz
-   "Sem responsável": o selo ("Nova", "Sem ficha"…) e a aba "Novas" já dizem, e o texto só disputava lugar. */
+/* O selo é a informação: nunca encolhe (os textos são curtos — ConversasNaTela/RetencaoNaTela.Selo). */
 .wa-linha-rodape .selo{margin-left:0;white-space:nowrap;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.wa-linha-quem{font-size:var(--text-small-size);color:var(--texto-secundario);margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;
-  flex:0 1000 auto;min-width:0;overflow:hidden}
-.wa-linha-quem > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.wa-linha-quem .icone{flex:none}
-/* R4: quem espera a clínica ("há 2 h") e a janela que vai fechar ("fecha às 14:10") no canto da hora, como as caixas de
-   atendimento: a frase inteira está na dica. Laranja a partir de 1 h — também na linha não lida, que seria verde. */
-.wa-linha .wa-linha-hora.wa-espera.tom-aviso{color:var(--aviso-texto);font-weight:600}
-.wa-linha-quem.minha{color:var(--acento);font-weight:600}
 .wa-lista-rodape{padding:var(--space-2) var(--space-4);border-top:1px solid var(--borda);font-size:var(--text-small-size);color:var(--texto-secundario);
   display:flex;align-items:center;gap:var(--space-2)}
 .wa-ponto{width:8px;height:8px;border-radius:50%;background:var(--sucesso);flex:none}
@@ -130,8 +112,8 @@
 .wa-cab-acoes{display:flex;align-items:center;gap:var(--space-1);flex:none}
 .wa-cab-acoes .botao{height:34px}
 .wa-cab-acoes .botao.icone{width:34px}
-/* As ações escritas ("Devolver à fila", "Resumo", "Encerrar") numa coluna de ~720 px: botões mais compactos (25/10/2026). Antes
-   das regras que as reduzem ao ícone, que ganham por virem depois. E o nome com reticências de verdade (num h2 flex não há). */
+/* As ações escritas (Agendar, Resolver) numa coluna de ~720 px: botões compactos (25/10/2026). Antes das regras que as reduzem
+   ao ícone, que ganham por virem depois. E o nome com reticências de verdade (num h2 flex não há). */
 .wa-cab-acoes .botao:not(.icone){padding:0 var(--space-3);font-size:var(--text-table-size);gap:6px}
 .wa-cab-quem h2{display:block}
 .wa-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:6px var(--space-4);
@@ -165,7 +147,9 @@
 .wa-m.recebida{align-self:flex-start}
 .wa-m.enviada{align-self:flex-end;align-items:flex-end}
 .wa-m.nota{align-self:stretch;max-width:none;align-items:stretch}
-.wa-balao{position:relative;padding:6px 10px 6px 12px;border-radius:var(--radius-card);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;
+/* flow-root: o rodapé (autor e hora) flutua à direita; quando a última linha do texto não deixa lugar ele desce para uma linha
+   própria, e sem o flow-root essa linha caía FORA do balão (QA da Design, dez/2026: "Ana Lima · 10:05" sob o balão verde). */
+.wa-balao{display:flow-root;position:relative;padding:6px 10px 6px 12px;border-radius:var(--radius-card);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;
   background:var(--superficie);color:var(--texto-primario);box-shadow:var(--sombra-cartao);border:1px solid var(--borda)}
 .wa-m.recebida:not(.seguida) .wa-balao{border-top-left-radius:var(--radius-pequeno)}
 .wa-m.enviada .wa-balao{background:var(--verde-100);border-color:var(--verde-100)}
@@ -328,8 +312,6 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
   .wa-popover{left:var(--space-4);right:var(--space-4)}
   /* Sem a coluna da ficha, a bolinha do chat da equipe cai sobre o canto do Enviar: o rodapé deixa o lugar dela. */
   .wa-escrever-rodape,.wa-convite,.wa-janela-fechada{padding-right:calc(var(--space-12) + var(--space-8))}
-  /* A lista tem 300 px: os filtros apertam. */
-  .wa-filtros .segmentado button{padding:5px 4px;font-size:var(--text-small-size);white-space:nowrap}
 }
 /* Celular: um painel por vez — a lista, e a conversa por cima dela com "voltar". */
 .wa-voltar{display:none}
@@ -342,9 +324,12 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
   .wa-cab{padding-left:var(--space-2)}
   .wa-cab-acoes .botao:not(.icone) span{display:none}
   .wa-cab-acoes .botao:not(.icone){width:34px;padding:0;justify-content:center}
+  /* Resolver é o fim da conversa: no celular ele continua escrito (o Agendar fica no ícone). */
+  .wa-cab-acoes .botao.wa-botao-resolver{width:auto;padding:0 var(--space-3)}
+  .wa-cab-acoes .botao.wa-botao-resolver span{display:inline}
   .wa-m{max-width:88%}
   .wa-faixa{display:none}
-  /* Transferir, buscar e encerrar ficam como ícones: no celular a secretária também passa e encerra a conversa. */
+  /* O subtítulo numa linha só, sem o selo da ficha. */
   .wa-cab-meta .selo,.wa-cab-meta .selo + span{display:none}
   .wa-cab-meta{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
   /* A dica (número oficial / só a equipe vê) desce para a linha de baixo em vez de quebrar os botões. */
@@ -353,12 +338,12 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
   .wa-escrever-abas small{flex-basis:100%}
 }
 @media (max-width:480px){
-  /* Sem o avatar, o nome cabe ao lado das cinco ações. */
+  /* Sem o avatar (a lupa já saiu pelo @container do cabeçalho), o nome cabe ao lado de Agendar e Resolver. */
   .wa-cab > .avatar{display:none}
 }
 @media (prefers-reduced-motion:reduce){.wa-conversa,.wa-ficha{transition:none}.wa-m.nova .wa-balao,.wa-popover{animation:none}}
 
-/* ---------- Formulários (Modal da casa): conferir a ficha, transferir, encerrar, outras vagas, cancelar ---------- */
+/* ---------- Formulários (Modal da casa): conferir a ficha, outras vagas, cancelar ---------- */
 .wa-opcoes{display:flex;flex-direction:column;gap:var(--space-2)}
 .wa-escolha{display:grid;grid-template-columns:20px 40px minmax(0,1fr);gap:var(--space-3);align-items:start;padding:var(--space-3);
   border:1px solid var(--borda);border-radius:var(--radius-control);cursor:pointer;background:var(--superficie);transition:border-color var(--duracao-rapida),background var(--duracao-rapida)}
@@ -405,32 +390,25 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .pagina.wa-estado{display:flex;flex-direction:column;gap:var(--space-2);padding-bottom:var(--space-4)}
 
 /* ---------- O @SemDor das secretárias (24/10): a IA lê e redige; quem envia é a secretária ----------
-   A cor DELE é o azul de ação suave (a etiqueta, o ✨, o resumo) — o violeta saiu em nov/2026 (F1): o dono proibiu a cor
-   genérica de IA. O ✨ e o rótulo "@SemDor" continuam dizendo o que a IA leu.
+   A cor DELE é o azul de ação suave (a etiqueta, o lápis, o resumo) — o violeta saiu em nov/2026 (F1): o dono proibiu a cor
+   genérica de IA, e o ✨ saiu em dez/2026 pelo mesmo motivo (QA da Design): quem diz o que a IA leu é o rótulo "@SemDor"
+   (no resumo, nas sugestões, na dica do lápis) e, na etiqueta da linha, a dica e o texto do leitor de tela.
    Os seletores levam a classe do componente comum junto (.selo., .botao.): regra de tela com a MESMA
    especificidade de uma comum perde, porque o clinica.css vem depois dos @import (convencoes.md). */
-/* A etiqueta abre a linha da prévia: ela resume aquela mensagem, e o rodapé (situação + responsável) não tem
-   folga na coluna de 300 px. Quem encolhe é o texto da prévia, não o selo da situação. */
-.wa-linha-previa .selo.wa-etiqueta{flex:none;max-width:60%;margin-left:0;display:inline-flex;align-items:center;gap:3px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A etiqueta e o selo que pede ação abrem a linha da prévia: eles resumem aquela mensagem, e o rodapé (espera + opção)
+   não tem folga na coluna de 300 px. Quem encolhe é o texto da prévia, não o selo: o teto deixa só 48 px para ele, o que
+   cabe o "Sem resposta · horário 16:00" inteiro na lista mais estreita (275 px, em 1024) — com 60% ele virava "horário…". */
+.wa-linha-previa .selo{flex:none;max-width:calc(100% - var(--space-12));margin-left:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wa-linha-previa .selo.wa-etiqueta{display:inline-flex;align-items:center;gap:3px}
 .selo.wa-etiqueta.tom-semdor{background:var(--wa-acao-suave);color:var(--wa-acao)}
 .wa-escrever-rodape .botao.mini.wa-semdor-sugerir{min-width:30px;padding:0 var(--space-2);justify-content:center;gap:6px;color:var(--wa-acao)}
 .wa-escrever-rodape .botao.mini.wa-semdor-sugerir:hover:not(:disabled){background:var(--wa-acao-suave)}
 .wa-escrever-rodape .botao.mini.wa-semdor-sugerir.escrevendo{opacity:1;color:var(--wa-acao)}
 .wa-escrever-rodape .botao.mini.wa-semdor-desfazer{min-width:30px;padding:0 var(--space-2);justify-content:center;font-size:var(--text-body-size)}
-.wa-semdor-brilho{font-weight:400;line-height:1;font-size:var(--text-body-size)}
-.wa-cab-acoes .botao.wa-semdor-acao{color:var(--wa-acao);gap:6px}
-/* O rótulo "Resumo" só onde sobra cabeçalho (desde 25/10, a partir de 640 px: com "Devolver à fila" e "Encerrar" o
-   nome ainda cabe em 1366 e 1024 — item 5 da revisão; antes, 820 px, por causa das fotos 53). Abaixo
-   disso fica o ✨, do tamanho do buscar, com o nome inteiro na dica e no leitor de tela. O contêiner é o
-   CABEÇALHO (não a coluna): a contenção de leiaute não alcança os popovers nem a linha do tempo. */
+.wa-escrever-rodape .botao.mini.wa-semdor-sugerir .icone{width:16px;height:16px}
+/* O contêiner é o CABEÇALHO (não a coluna): a contenção de leiaute não alcança os popovers nem a linha do tempo. */
 .wa-cab{container-type:inline-size}
-/* Com "Devolver à fila", "Resumo" e "Encerrar" escritos, o Transferir fica no ícone (⇄, com a dica) abaixo de 820 px: em 1366
-   a coluna da conversa tem ~700 px e o nome do paciente precisa de lugar (25/10/2026). */
-@container (max-width:820px){.wa-cab-acoes .botao[data-acao=transferir] span{display:none}.wa-cab-acoes .botao[data-acao=transferir]{width:34px;padding:0;justify-content:center}}
 .wa-cab-meta > span{white-space:nowrap}
-@container (max-width:640px){.wa-cab-acoes .botao.wa-semdor-acao span{display:none}.wa-cab-acoes .botao.wa-semdor-acao{width:34px;padding:0;justify-content:center}}
-.wa-cab-acoes .botao.wa-semdor-acao:hover:not(:disabled){background:var(--wa-acao-suave)}
 /* "Escrevendo…": um ponto que pulsa — parado com movimento reduzido. */
 .wa-semdor-pensando{display:inline-block;width:8px;height:8px;border-radius:var(--radius-pilula);background:var(--wa-acao);flex:none;
   animation:wa-semdor-pulso 1s ease-in-out infinite}
@@ -438,7 +416,8 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .wa-semdor-resumo{margin:var(--space-2) var(--space-6) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--borda);border-radius:var(--radius-card);
   background:var(--wa-acao-suave);font-size:var(--text-table-size);color:var(--texto-primario);animation:wa-surgir var(--duracao-normal) ease-out}
 .wa-semdor-resumo header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-1)}
-.wa-semdor-resumo header strong{color:var(--wa-acao)}
+.wa-semdor-resumo header strong{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--wa-acao)}
+.wa-semdor-resumo header strong .icone{width:14px;height:14px;flex:none}
 .wa-semdor-resumo header .botao.icone{width:28px;height:28px}
 .wa-semdor-resumo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-1) var(--space-3);margin:0}
 .wa-semdor-resumo dt{color:var(--texto-secundario);font-weight:600;white-space:nowrap}
@@ -446,6 +425,7 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .wa-semdor-resumo small{display:block;margin-top:var(--space-2);color:var(--texto-secundario);font-size:var(--text-small-size)}
 .wa-semdor-aviso{display:flex;align-items:center;gap:var(--space-2);margin:0 var(--space-3) var(--space-2);padding:var(--space-2) var(--space-3);
   border-radius:var(--radius-control);background:var(--aviso-suave);color:var(--aviso-texto);font-size:var(--text-small-size);line-height:1.4}
+.wa-semdor-aviso > .icone{width:16px;height:16px;flex:none}
 .wa-semdor-aviso span:nth-child(2){flex:1;min-width:0}
 .wa-semdor-aviso .botao.icone{width:24px;height:24px;flex:none}
 @media (max-width:1180px){.wa-semdor-resumo{margin-left:var(--space-4);margin-right:var(--space-4)}}
@@ -466,8 +446,6 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .wa-sem-ligacao{display:flex;align-items:flex-start;gap:var(--space-2);padding:var(--space-2) var(--space-4);background:var(--aviso-suave);
   color:var(--aviso-texto);border-bottom:1px solid var(--laranja-100);font-size:var(--text-table-size);line-height:1.4}
 .wa-sem-ligacao .icone{width:16px;height:16px;flex:none;margin-top:2px}
-/* "Encerrar" com o nome a partir de 1180 px; abaixo, o ✓ com a dica (item 5). */
-@media (max-width:1180px){.wa-cab-acoes .botao.wa-encerrar span{display:none}.wa-cab-acoes .botao.wa-encerrar{width:34px;padding:0;justify-content:center}}
 /* Os botões do modelo aprovado (item 24): as etiquetas que a pessoa recebeu, sob o balão — não se clicam aqui. */
 .wa-m-botoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-1);margin-top:var(--space-1);max-width:100%}
 .wa-m-botoes span{padding:var(--space-1) var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-pilula);background:var(--superficie);
@@ -504,21 +482,25 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .pagina.wa .wa-filtros{gap:var(--space-2);padding:0 var(--space-3) var(--space-2)}
 .pagina.wa .wa-filtros .busca .campo{height:36px;min-height:36px;border-radius:var(--radius-control);border-color:transparent;background:var(--wa-faixa)}
 .pagina.wa .wa-filtros .busca .campo:focus{background:var(--superficie);border-color:var(--wa-acao)}
-/* Numa linha só, como no WhatsApp: a sobra rola para o lado sem barra (a coluna de 1024 é a mais estreita). */
-.wa-pilulas{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none}
-.wa-pilulas::-webkit-scrollbar{display:none}
+/* Uma pílula por opção da saudação (caixa única, dez/2026): são poucas e quebram a linha — nenhuma fica escondida para o lado. */
+.wa-pilulas{display:flex;flex-wrap:wrap;gap:6px}
 .wa-pilula{flex:none;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 8px;border:0;border-radius:var(--radius-pilula);
   background:var(--wa-faixa);color:var(--wa-cinza);font:inherit;font-size:var(--text-small-size);font-weight:600;cursor:pointer;white-space:nowrap;
   transition:background var(--duracao-rapida)}
 .wa-pilula:hover{background:var(--wa-linha)}
 .wa-pilula:focus-visible{outline:2px solid var(--wa-acao);outline-offset:2px}
-.wa-pilula[aria-pressed="true"]{background:var(--wa-acao-suave);color:var(--wa-acao)}
-.wa-pilula b{font-variant-numeric:tabular-nums;font-weight:700}
+/* A ligada: cheia no acento da aba, texto claro e o ✓ — o ✓ ocupa o lugar de parte do respiro, para a pílula crescer só 8 px
+   e não descer de linha ao ser escolhida. */
+.wa-pilula[aria-pressed="true"]{padding:0 var(--space-1);background:var(--wa-acao);color:var(--texto-invertido)}
+.wa-pilula[aria-pressed="true"]:hover{background:var(--wa-acao-hover)}
+.wa-pilula .icone{flex:none;width:12px;height:12px}
+.wa-pilula-rotulo{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wa-pilula b{flex:none;font-variant-numeric:tabular-nums;font-weight:700}
 .pagina.wa .wa-linhas{border-top:1px solid var(--wa-linha)}
 .pagina.wa .wa-linha{border-bottom-color:var(--wa-linha)}
 .pagina.wa .wa-linha:hover{background:var(--wa-faixa)}
 .pagina.wa .wa-linha[aria-current="true"]{background:var(--wa-faixa)}
-.pagina.wa .wa-linha[aria-current="true"] :is(.wa-linha-previa,.wa-linha-hora:not(.tom-aviso),.wa-linha-tratamento,.wa-linha-quem:not(.minha)){color:var(--wa-cinza)}
+.pagina.wa .wa-linha[aria-current="true"] :is(.wa-linha-previa,.wa-linha-hora:not(.tom-aviso),.wa-linha-tratamento,.wa-linha-opcao){color:var(--wa-cinza)}
 .pagina.wa .wa-linha.nao-lida .wa-linha-hora{color:var(--wa-verde-escuro)}
 .pagina.wa .wa-nao-lidas{background:var(--wa-verde-escuro)}
 .pagina.wa .wa-tick.lida{color:var(--wa-acao)}
@@ -571,7 +553,7 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .wa-balao-menu:focus-visible{outline:2px solid var(--wa-acao)}
 @media (hover:none){.wa-balao-menu{opacity:1}}
 
-/* ---------- O rodapé do WhatsApp: 😊 📎 [Mensagem] ✨ 🎙/➤ ---------- */
+/* ---------- O rodapé do WhatsApp: 😊 📎 [Mensagem] lápis do @SemDor 🎙/➤ ---------- */
 .pagina.wa .wa-escrever{margin:0;border:0;border-top:1px solid var(--wa-linha);border-radius:0;background:var(--wa-faixa);box-shadow:none}
 .pagina.wa .wa-escrever:focus-within{box-shadow:none;border-color:var(--wa-linha)}
 .pagina.wa .wa-escrever.nota{background:var(--wa-nota)}
@@ -647,31 +629,16 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
    endereço/contato, transcrição, "!" + "Tentar de novo", agendadas, pílulas do @SemDor, enviar mais tarde e saudação.
    ==================================================================================================================== */
 .wa-etiqueta-conversa{display:inline-flex;align-items:center;padding:1px 8px;border-radius:var(--radius-pilula);font-size:11px;font-weight:600;white-space:nowrap}
-:is(.wa-etiqueta-conversa,.wa-pilula-etiqueta).tom-laranja{--etq-fundo:var(--wa-etq-laranja);--etq-texto:var(--wa-etq-laranja-texto)}
-:is(.wa-etiqueta-conversa,.wa-pilula-etiqueta).tom-verde{--etq-fundo:var(--wa-etq-verde);--etq-texto:var(--wa-etq-verde-texto)}
-:is(.wa-etiqueta-conversa,.wa-pilula-etiqueta).tom-vermelho{--etq-fundo:var(--wa-etq-vermelho);--etq-texto:var(--wa-etq-vermelho-texto)}
-:is(.wa-etiqueta-conversa,.wa-pilula-etiqueta).tom-azul{--etq-fundo:var(--wa-acao-suave);--etq-texto:var(--wa-acao)}
-:is(.wa-etiqueta-conversa,.wa-pilula-etiqueta)[class*="tom-"]{background:var(--etq-fundo);color:var(--etq-texto)}
-.wa-pilula.wa-pilula-etiqueta[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
-/* Quem atende nunca é cortado (QA da Jade, 24/11): a etiqueta é que cede — o nome dela encolhe até sumir e fica o "+1". */
-.wa-linha-rodape .wa-linha-quem{flex:none}
-.wa-linha-rodape .wa-etiqueta-conversa{flex:0 1 auto;min-width:0;overflow:hidden}
-.wa-etiqueta-nome{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-/* Com "+n": o nome inteiro ou nenhum. O "+n" vem primeiro no HTML e, da direita para a esquerda com quebra, fica sempre na
-   linha; o nome que não cabe desce para a segunda linha, escondida — sobra o "+1" limpo, sem letra cortada. */
-.wa-linha-rodape .wa-etiqueta-conversa.com-mais{flex-direction:row-reverse;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;
-  height:18px;line-height:16px;gap:0 3px}
-.wa-linha-rodape .wa-etiqueta-conversa.com-mais .wa-etiqueta-nome{flex:none;overflow:visible}
-/* A cor fica nos pedaços (o "+1" e o nome), não na caixa: escondido o nome, não sobra rabo de pílula vazio. */
-.wa-linha-rodape .wa-etiqueta-conversa.com-mais[class*="tom-"]{background:transparent;padding:0}
-.wa-linha-rodape .wa-etiqueta-conversa.com-mais > *{padding:1px 8px;border-radius:var(--radius-pilula);background:var(--etq-fundo)}
-.wa-etiqueta-conversa small{flex:none}
-.wa-etiqueta-conversa small{font-size:inherit;font-weight:700;margin-left:2px}
+.wa-etiqueta-conversa.tom-laranja{--etq-fundo:var(--wa-etq-laranja);--etq-texto:var(--wa-etq-laranja-texto)}
+.wa-etiqueta-conversa.tom-verde{--etq-fundo:var(--wa-etq-verde);--etq-texto:var(--wa-etq-verde-texto)}
+.wa-etiqueta-conversa.tom-vermelho{--etq-fundo:var(--wa-etq-vermelho);--etq-texto:var(--wa-etq-vermelho-texto)}
+.wa-etiqueta-conversa.tom-azul{--etq-fundo:var(--wa-acao-suave);--etq-texto:var(--wa-acao)}
+.wa-etiqueta-conversa[class*="tom-"]{background:var(--etq-fundo);color:var(--etq-texto)}
 .wa-camada{display:contents}
 .wa-fixada{display:inline-flex;color:var(--wa-cinza);margin-left:auto;margin-right:4px}
 .wa-fixada .icone{width:14px;height:14px}
 .wa-rascunho{color:var(--wa-verde-escuro);font-weight:600}
-.wa-escrevendo{font-size:var(--text-small-size);font-weight:600;color:var(--wa-verde-escuro)}
+.wa-escrevendo{font-size:var(--text-small-size);font-weight:600;color:var(--wa-verde-escuro);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-escrevendo + .wa-cab-meta{display:none}
 .pagina.wa .wa-faixa .wa-etiqueta-conversa{margin-right:2px}
 
@@ -878,24 +845,74 @@ button.wa-citacao:focus-visible{outline:2px solid var(--wa-acao);outline-offset:
 .wa-ag-reservar-acoes{justify-content:flex-end}
 @media (max-width:760px){.wa-ag-campo .campo{font-size:16px}.wa-ag-reservar-acoes .botao{flex:1}}
 .wa-ag-reserva .botoes-linha{flex-wrap:wrap}.wa-ag-reserva .botao{white-space:nowrap}
-/* ===== A SITUAÇÃO DA CONVERSA (dez/2026, opção A aprovada pelo dono): as abas acima das pílulas e o "Não resolvido |
-   Resolvido" com um toque — ao lado de Agenda no computador, na linha da janela no celular (não aperta o nome). ===== */
-.wa-abas-situacao{display:flex;gap:2px;margin:var(--space-2) 0 6px;padding:2px;border:1px solid var(--borda);border-radius:999px;background:var(--superficie)}
-.wa-abas-situacao button{flex:1 1 auto;min-width:0;min-height:32px;padding:0 8px;border:0;border-radius:999px;background:transparent;
-  font:inherit;font-size:var(--text-small-size);font-weight:600;color:var(--texto-secundario);display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;overflow:hidden;cursor:pointer}
-.wa-abas-situacao button b{font-variant-numeric:tabular-nums;flex:none}
-.wa-abas-situacao button[aria-pressed="true"]{background:var(--wa-acao-suave);color:var(--wa-acao)}
-.wa-resolvido{display:inline-flex;padding:2px;border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--superficie);flex:none}
-.wa-resolvido button{min-height:32px;padding:0 12px;border:0;border-radius:calc(var(--radius-control) - 2px);background:transparent;font:inherit;font-size:var(--text-small-size);font-weight:600;color:var(--texto-secundario);white-space:nowrap;cursor:pointer}
-.wa-resolvido button[aria-pressed="true"]:first-child{background:var(--wa-acao-suave);color:var(--wa-acao)}
-.wa-resolvido button[aria-pressed="true"]:last-child{background:var(--sucesso);color:var(--texto-invertido)}
-.wa-resolvido button:disabled{cursor:default;opacity:.6}
-.wa-resolvido-estreito{display:none;margin-left:auto}
-@media (max-width:760px){
-  .wa-resolvido-largo{display:none}
-  .wa-faixa{flex-wrap:wrap;row-gap:6px}
-  .wa-resolvido-estreito{display:inline-flex}
-  .wa-abas-situacao button,.wa-resolvido button{min-height:44px}
+/* ===== A CAIXA ÚNICA (dez/2026, proposta "Conversas do WhatsApp" aprovada pelo dono): um lugar só, como o WhatsApp. Na lista,
+   o seletor Todas | Não lidas e as pílulas das opções da saudação; na linha, há quanto o paciente espera e a opção que ele
+   escolheu; no cabeçalho, a opção sob o nome e o Resolver; ao resolver, o aviso com Desfazer no pé da conversa. ===== */
+.wa-segmento{display:flex;gap:2px;padding:3px;border-radius:var(--radius-card);background:var(--wa-faixa)}
+.wa-segmento button{flex:1 1 0;min-width:0;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 var(--space-2);
+  border:0;border-radius:calc(var(--radius-card) - 3px);background:transparent;font-size:var(--text-table-size);font-weight:600;color:var(--wa-cinza);
+  white-space:nowrap;cursor:pointer;transition:background var(--duracao-rapida),color var(--duracao-rapida),box-shadow var(--duracao-rapida)}
+.wa-segmento button:hover{color:var(--texto-primario)}
+.wa-segmento button:focus-visible{outline:2px solid var(--wa-acao);outline-offset:1px}
+.wa-segmento button[aria-pressed="true"]{background:var(--superficie);color:var(--texto-primario);box-shadow:var(--sombra-tooltip)}
+.wa-segmento b{min-width:18px;height:18px;padding:0 5px;border-radius:var(--radius-pilula);background:var(--wa-linha);color:var(--wa-cinza);
+  font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;
+  transition:background var(--duracao-rapida),color var(--duracao-rapida)}
+.wa-segmento button[aria-pressed="true"] b{background:var(--wa-acao);color:var(--texto-invertido)}
+/* "Encontradas · 3": a busca mostra as abertas e as resolvidas juntas. */
+.wa-lista-rotulo{margin:0;padding:var(--space-1) var(--space-4) 6px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--wa-cinza)}
+/* O rodapé da linha numa linha só: "Aguardando · 27 min" (vermelho, com o ponto) nunca encolhe; quem cede, com reticências, é a
+   opção da saudação. */
+.wa-linha-rodape{overflow:hidden}
+.wa-aguardando{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:var(--text-small-size);font-weight:600;color:var(--erro-texto);white-space:nowrap}
+.wa-aguardando::before{content:"";width:6px;height:6px;border-radius:var(--radius-pilula);background:currentColor}
+.wa-sep{flex:none;width:3px;height:3px;border-radius:var(--radius-pilula);background:var(--borda-hover)}
+.wa-linha-opcao{flex:0 1 auto;min-width:0;font-size:var(--text-small-size);color:var(--wa-cinza);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A opção sob o nome, com o ponto verde do WhatsApp (o SMS não leva o ponto). */
+.wa-cab-texto{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wa-ponto-opcao{display:inline-block;vertical-align:middle;width:7px;height:7px;margin-right:6px;border-radius:var(--radius-pilula);background:var(--wa-verde)}
+.wa-cab-sep{margin:0 var(--space-2)}
+/* Cabeçalho estreito (1024, ou 1366 com os Dados do contato abertos): a opção numa linha só, como na proposta aprovada. Saem o
+   telefone e o "WhatsApp" quando a opção está lá (o ponto verde já diz o canal; o SMS fica) e o "Ficha conferida", que é estado:
+   os três estão nos Dados do contato. O selo que é AÇÃO (conferir, buscar a ficha) fica, na linha de baixo se não couber. */
+@container (max-width:720px){
+  .wa-cab-opcao ~ .wa-cab-tel,.wa-cab-opcao ~ .wa-cab-canal:not(.sms),.wa-cab-meta > span.selo.tom-sucesso{display:none}
 }
-/* O selo da situação é o segundo da linha: com pouco espaço, o rodapé quebra em vez de cortar o "Você" (dez/2026). */
-.wa-linha-rodape{flex-wrap:wrap;row-gap:4px}
+/* A conversa ao lado (a gaveta de 460px) e a janela estreita: sem a lupa (Buscar na conversa também está no ⋮), o nome
+   cabe ao lado de Agendar e Resolver — a mesma troca do celular, medida pela largura do cabeçalho e não da janela. */
+@container (max-width:520px){
+  .wa-cab-acoes .botao[data-acao="buscar"]{display:none}
+}
+.wa-cab-acoes .botao.wa-botao-resolver{white-space:nowrap}
+/* "Conversa resolvida / Maria das Graças [Desfazer]": no pé da coluna da conversa, acima do campo de escrever. É filho da página, não da
+   conversa — no celular a conversa desliza para fora com a transformação, e o aviso precisa ficar. O absoluto com grid-area
+   toma a área "conversa" como referência. */
+.wa-desfazer{position:absolute;grid-area:conversa;left:50%;bottom:calc(var(--space-16) + var(--space-6));transform:translateX(-50%);z-index:30;
+  display:flex;align-items:center;gap:var(--space-3);max-width:calc(100% - var(--space-8));padding:var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border:1px solid var(--borda);border-radius:var(--radius-card);background:var(--superficie);box-shadow:var(--sombra-popup);
+  font-size:var(--text-table-size);font-weight:600;color:var(--texto-primario);animation:wa-desfazer-entra var(--duracao-normal) ease-out}
+.wa-desfazer-ok{flex:none;width:24px;height:24px;border-radius:var(--radius-pilula);display:grid;place-items:center;background:var(--sucesso-suave);color:var(--sucesso)}
+.wa-desfazer-ok .icone{width:14px;height:14px}
+/* Duas linhas: o que aconteceu (inteiro) e o nome, que é quem cede com reticências numa tela estreita. */
+.wa-desfazer-texto{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.wa-desfazer-texto strong{font-weight:700;white-space:nowrap}
+.wa-desfazer-nome{font-size:var(--text-small-size);font-weight:400;color:var(--texto-secundario);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-desfazer-botao{flex:none;height:30px;padding:0 var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;
+  color:var(--wa-acao);font-weight:700;cursor:pointer}
+.wa-desfazer-botao:hover:not(:disabled){background:var(--wa-acao-suave)}
+.wa-desfazer-botao:focus-visible{outline:2px solid var(--wa-acao);outline-offset:1px}
+.wa-desfazer-botao:disabled{opacity:.5;cursor:not-allowed}
+@keyframes wa-desfazer-entra{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translateX(-50%)}}
+@media (max-width:760px){
+  /* Uma coluna só: o aviso fica sobre a lista, acima da bolinha do chat da equipe (a mesma folga das notificações). */
+  .wa-desfazer{grid-area:auto;bottom:calc(var(--space-6) + 56px + var(--space-4))}
+  /* O alvo de toque é de 48 px (o seletor, as pílulas e o Desfazer), e as pílulas vão em grade de duas colunas: 2 + 2, sem
+     3 + 1 e sem pular de linha quando um número muda (QA da Design, dez/2026). */
+  .wa-segmento button,.wa-desfazer-botao{min-height:var(--space-12)}
+  .wa-pilulas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+  .wa-pilula,.wa-pilula[aria-pressed="true"]{min-width:0;height:auto;min-height:var(--space-12);justify-content:center;padding:0 var(--space-2)}
+}
+@media (prefers-reduced-motion:reduce){
+  .wa-segmento button,.wa-segmento b{transition:none}
+  .wa-desfazer{animation:none}
+}

@@ -618,3 +618,5 @@ implementação PR a PR em `docs/whatsapp-nativo-implementacao.md` (a metade do 
 (publicar o CRM na VPS 2, depois os apps Recepção e Gerente, e conferir). Desde a fase 3 (out/2026)
 não há mais moldura nem escolha em Configurações: com o Endereço do CRM salvo, a aba WhatsApp é a
 tela nativa; voltar atrás é o `rollback` do CRM e o release anterior dos apps.
+Desde dez/2026 a aba é uma **caixa única** (sem dono da conversa, sem transferência nem turno; os filtros
+são Todas, Não lidas e as opções da saudação): `docs/whatsapp-caixa-unica.md`.

@@ -22,7 +22,6 @@ public partial class ConversasDoWhatsApp
     private AppLabel[] _etiquetas = [];
     private AppPins? _fixadas;
     private AppShareOptions? _compartilhar;
-    private string? _etiquetaDoFiltro;
     private readonly HashSet<string> _automaticasAbertas = new(StringComparer.Ordinal);
     private string? _reagindoA;
     private AcaoDoClipe? _escolhendo;
@@ -51,17 +50,13 @@ public partial class ConversasDoWhatsApp
         catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — WhatsApp: etiquetas e fixadas", ex); }
     }
 
-    /// <summary>As linhas da lista com as fixadas no topo (Tudo e Minhas) e o filtro da etiqueta escolhida.</summary>
-    private IReadOnlyList<LinhaDaConversa> LinhasComRecursos(IReadOnlyList<LinhaDaConversa> linhas, PainelDoWhatsApp painel)
-    {
-        if (_etiquetaDoFiltro is { } e)
-        {
-            var com = ConversasNaTela.IdsComEtiqueta(painel.Conversas, e);
-            linhas = linhas.Where(l => com.Contains(l.Id)).ToList();
-        }
-        return _fixadas is { } f && _filtro is FiltroDasConversas.Todas or FiltroDasConversas.Minhas
+    /// <summary>
+    /// As fixadas no topo, em qualquer filtro (como no WhatsApp). Na busca não: o achado vem do mais recente para o mais
+    /// antigo, abertas e resolvidas juntas (proposta aprovada, dez/2026).
+    /// </summary>
+    private IReadOnlyList<LinhaDaConversa> FixadasNoTopo(IReadOnlyList<LinhaDaConversa> linhas)
+        => _fixadas is { } f && string.IsNullOrWhiteSpace(_busca)
             ? ConversasNaTela.FixadasPrimeiro(linhas, l => l.Id, f.ConversationIds) : linhas;
-    }
 
     private bool Fixada(string id) => _fixadas?.ConversationIds.Contains(id) == true;
 

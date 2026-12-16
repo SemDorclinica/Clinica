@@ -18,11 +18,10 @@ namespace Clinica.Tests;
 /// <see cref="Raiz"/>, as mesmas sementes e o mesmo CRM de mentira de <see cref="TelasBlazorAbremTests"/>, clicando o
 /// que a secretária clica. Afirma o que a tela MOSTRA e o que chega ao CRM:
 /// <list type="bullet">
-/// <item>o pedido de transferência para quem recebe (selo na linha, aviso, Aceitar) e para quem pede (o formulário
-/// sem nada marcado, "Aguardando o aceite", Cancelar);</item>
 /// <item>uma palavra por estado ("Sem resposta" na linha, na coluna e no aviso) e uma porta por pergunta (o que o aviso
 /// oferece não se repete no horário da coluna);</item>
-/// <item>a conversa sem ficha conferida com o telefone no título e o nome do perfil rotulado.</item>
+/// <item>a conversa sem ficha conferida com o telefone no título e o nome do perfil rotulado;</item>
+/// <item>o botão direito da caixa única (dez/2026): sem Assumir, Devolver nem Transferir — ninguém é dono da conversa.</item>
 /// </list>
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
@@ -69,8 +68,8 @@ public sealed class RegrasDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, 
 
     private static IElement Linha(IRenderedComponent<Raiz> tela, string texto)
     {
-        NaAbaDe(tela, texto);
-        return tela.FindAll(".wa-linha").First(e => e.TextContent.Contains(texto, StringComparison.Ordinal));
+        ListaDoWhatsAppNaTela.Mostrar(tela, texto);
+        return ListaDoWhatsAppNaTela.Linha(tela, texto);
     }
 
     private static void AbrirConversa(IRenderedComponent<Raiz> tela, string daLinha, string noTitulo)
@@ -83,57 +82,19 @@ public sealed class RegrasDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, 
         => onde.FindAll(css).First(b => b.TextContent.Trim().EndsWith(rotulo, StringComparison.Ordinal));
 
     [Fact]
-    public void Quem_recebe_o_pedido_ve_o_selo_o_aviso_e_aceita_e_a_conversa_passa_a_ser_dela()
+    public void Sem_ficha_conferida_o_titulo_e_o_telefone_e_o_nome_do_perfil_vem_rotulado()
     {
         var tela = Abrir();
-        Linha(tela, PessoasDoWhatsApp.Lucia.Nome).QuerySelector(".wa-linha-rodape .selo")!.TextContent.Should().Be("Transferência para você");
-
-        // Sem ficha conferida (item 16): o título é o telefone e o nome do perfil vem rotulado.
+        // Item 16: sem ficha conferida, o título é o telefone e o nome do perfil vem rotulado.
         AbrirConversa(tela, PessoasDoWhatsApp.Lucia.Nome, "(22) 99588-1414");
         tela.Find(".wa-cab-meta").TextContent.Should().Contain($"{PessoasDoWhatsApp.Lucia.Nome} (nome no WhatsApp)");
-        tela.WaitForAssertion(() => tela.Find(".wa-acao strong").TextContent.Should().Be("Bruna Reis quer passar esta conversa para você."), Prazo);
-
-        tela.Clicar(() => Botao(tela, ".wa-acao button", "Aceitar"));
-
-        tela.WaitForAssertion(() => tela.FindAll(".wa-acao strong").Should().NotContain(e => e.TextContent.Contains("quer passar")), Prazo);
-        tela.Find(".wa-faixa").TextContent.Should().Contain("Com você");
-    }
-
-    [Fact]
-    public void Quem_pede_escolhe_sem_nada_marcado_e_ve_aguardando_o_aceite_ate_cancelar()
-    {
-        var tela = Abrir();
-        // O Roberto está com a Ana e não tem aviso de confirmação (o "não vem" da Maria viria antes da espera).
-        AbrirConversa(tela, PessoasDoWhatsApp.Roberto.Nome, PessoasDoWhatsApp.Roberto.Nome);
-        // Transferir mora no ⋮ do cabeçalho desde a F1 (nov/2026).
-        tela.Clicar(() => tela.Find("button[data-acao='menu']"));
-        tela.Clicar(() => ItemDoMenu(tela, "Transferir…"));
-        tela.WaitForAssertion(() => tela.Find(".modal .wa-opcoes"), Prazo);
-
-        // Nada vem marcado (item 20): sem escolher, o botão não transfere.
-        tela.FindAll(".modal input[type=radio]").Should().OnlyContain(r => !r.HasAttribute("checked"));
-        Botao(tela, ".modal-rodape button", "Transferir").HasAttribute("disabled").Should().BeTrue();
-        tela.InvokeAsync(() => tela.FindAll(".modal .wa-escolha").First(e => e.TextContent.Contains("Bruna Reis")).QuerySelector("input")!.Change(true))
-            .GetAwaiter().GetResult();
-        tela.Clicar(() => Botao(tela, ".modal-rodape button", "Enviar o pedido"));
-
-        // A conversa continua com quem pediu, e o aviso diz que espera o aceite (R3/R7).
-        tela.WaitForAssertion(() => tela.Find(".wa-acao strong").TextContent.Should().Be("Aguardando o aceite de Bruna Reis."), Prazo);
-        tela.Find(".wa-faixa").TextContent.Should().Contain("Com você");
-        tela.Clicar(() => tela.Find("button[data-acao='menu']"));
-        ItemDoMenu(tela, "Transferir…").GetAttribute("aria-disabled").Should().Be("true", "um pedido por vez");
-        ItemDoMenu(tela, "Transferir…").GetAttribute("title").Should().Contain("aguardando o aceite");
-        tela.InvokeAsync(() => tela.Find(".menu-contexto-fundo").Click()).GetAwaiter().GetResult();
-
-        tela.Clicar(() => Botao(tela, ".wa-acao button", "Cancelar o pedido"));
-        tela.WaitForAssertion(() => tela.FindAll(".wa-acao strong").Should().NotContain(e => e.TextContent.Contains("Aguardando o aceite")), Prazo);
     }
 
     [Fact]
     public void Sem_resposta_e_a_mesma_palavra_na_linha_na_coluna_e_no_aviso_e_o_aviso_nao_se_repete_no_horario()
     {
         var tela = Abrir();
-        Linha(tela, PessoasDoWhatsApp.Carlos.Nome).QuerySelector(".wa-linha-rodape .selo")!.TextContent.Should().StartWith("Sem resposta ·");
+        Linha(tela, PessoasDoWhatsApp.Carlos.Nome).QuerySelector(".wa-linha-previa .selo:not(.wa-etiqueta)")!.TextContent.Should().StartWith("Sem resposta ·");
 
         AbrirConversa(tela, PessoasDoWhatsApp.Carlos.Nome, PessoasDoWhatsApp.Carlos.Nome);
         tela.WaitForAssertion(() => tela.Find(".wa-acao strong").TextContent.Should().Contain("sem resposta ao lembrete"), Prazo);
@@ -169,9 +130,9 @@ public sealed class RegrasDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, 
         BotaoDireito(tela, () => Linha(tela, PessoasDoWhatsApp.Roberto.Nome));
 
         tela.WaitForAssertion(() => tela.Find(".menu-contexto").GetAttribute("aria-label").Should().Be("Ações da conversa"), Prazo);
-        // O Roberto está com quem vê: devolve, e o "Assumir" não aparece.
+        // A caixa única (dez/2026): a conversa não tem dono, então o menu não assume, não devolve e não transfere.
         var rotulos = tela.FindAll(".menu-contexto [role=menuitem]").Select(b => b.TextContent.Trim()).ToList();
-        rotulos.Should().Contain(["Abrir", "Devolver à fila", "Transferir…", "Copiar telefone", "Abrir a ficha"]).And.NotContain("Assumir");
+        rotulos.Should().Contain(["Abrir", "Copiar telefone", "Abrir a ficha"]).And.NotContain(["Assumir", "Devolver à fila", "Transferir…"]);
 
         tela.Clicar(() => ItemDoMenu(tela, "Marcar como não lida"));
 
@@ -220,15 +181,5 @@ public sealed class RegrasDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, 
         public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);
         public Task<string?> PerguntarPastaAsync(string t) => Task.FromResult<string?>(null);
         public Task<string?> GravarArquivoAsync(string c, byte[] b) => Task.FromResult<string?>(null);
-    }
-
-    /// <summary>Dez/2026: sem "Tudo" — a lista abre em "A atender"; a conversa pode estar em outra aba (Resolvidos, Janela fechada).</summary>
-    private static void NaAbaDe(IRenderedComponent<Raiz> tela, string nome)
-    {
-        foreach (var aba in new[] { "A atender", "Janela fechada", "Resolvidos" })
-        {
-            if (tela.FindAll(".wa-linha").Any(e => e.TextContent.Contains(nome, StringComparison.Ordinal))) return;
-            tela.Clicar(() => tela.FindAll(".wa-abas-situacao button").First(b => b.TextContent.Trim().StartsWith(aba, StringComparison.Ordinal)));
-        }
     }
 }

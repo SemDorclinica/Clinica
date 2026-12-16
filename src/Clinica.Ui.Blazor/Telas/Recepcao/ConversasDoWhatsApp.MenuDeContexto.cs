@@ -33,7 +33,7 @@ public partial class ConversasDoWhatsApp
         FecharMenus();
         _conversaDoMenu = conversaId;
         (_menuX, _menuY) = (e.ClientX, e.ClientY);
-        _menuDaConversa = MenuDoWhatsApp.DaConversa(c with { Pinned = Fixada(c.Id) }, _painel.Sessao.AgentId, AcessoDoMenu,
+        _menuDaConversa = MenuDoWhatsApp.DaConversa(c with { Pinned = Fixada(c.Id) }, AcessoDoMenu,
             _fixadas?.ConversationIds.Length ?? 0, _fixadas?.Max ?? 3);
         // Sem a leitura das fixadas (CRM antigo), o item some: não há o que fixar.
         if (_fixadas is null) _menuDaConversa = _menuDaConversa.Where(i => i.Acao is not (AcaoNaConversa.Fixar or AcaoNaConversa.Desafixar)).ToList();
@@ -46,7 +46,7 @@ public partial class ConversasDoWhatsApp
         _mensagemDoMenu = item;
         _selecaoDoMenu = item.Id is { } id ? await SelecaoNoBalaoAsync(id) : "";
         var fichaConferida = c.Conversa?.PatientId is not null;
-        _menuDaMensagem = MenuDoWhatsApp.DaMensagem(item, _selecaoDoMenu, c.Janela.PodeEscreverLivre, c.Sms, c.Minha, fichaConferida, AcessoDoMenu,
+        _menuDaMensagem = MenuDoWhatsApp.DaMensagem(item, _selecaoDoMenu, c.Janela.PodeEscreverLivre, c.Sms, fichaConferida, AcessoDoMenu,
             WhatsAppDaRecepcaoService.Agora);
     }
 
@@ -97,9 +97,6 @@ public partial class ConversasDoWhatsApp
         if (_aberta?.Id != id) return;
         switch (acao)
         {
-            case AcaoNaConversa.Assumir: await AssumirAsync(); break;
-            case AcaoNaConversa.Devolver: await DevolverAsync(); break;
-            case AcaoNaConversa.Transferir: if (Exigir(Permissao.EditarAgenda, "transferir a conversa")) _form = Form.Transferir; break;
             case AcaoNaConversa.NotaInterna when _aberta is { } a:
                 if (Exigir(Permissao.EditarAgenda, "escrever nota interna")) { Rascunho(a).Nota = true; _focarCampo = true; }
                 break;
@@ -180,7 +177,7 @@ public partial class ConversasDoWhatsApp
     private async Task ReenviarAsync(ConversaDoWhatsApp c, ItemDaConversa m)
     {
         if (!Exigir(Permissao.EditarAgenda, "reenviar a mensagem") || c.Conversa is not { } conversa) return;
-        if (MenuDoWhatsApp.MotivoParaNaoReenviar(m, c.Janela.PodeEscreverLivre, c.Minha) is { } motivo) { Recado(motivo, "info"); return; }
+        if (MenuDoWhatsApp.MotivoParaNaoReenviar(m, c.Janela.PodeEscreverLivre) is { } motivo) { Recado(motivo, "info"); return; }
         if (!await Dialogos.ConfirmarAsync("Reenviar a mensagem",
                 "Se a primeira chegou, a pessoa recebe duas vezes. Confira com ela antes, se puder. Reenviar agora?", confirmar: "Reenviar")) return;
         await GravarNoCrmAsync(s => s.ResponderAsync(conversa, m.Texto, null, Guid.NewGuid().ToString("D")), "Mensagem reenviada.", "reenviar a mensagem");

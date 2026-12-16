@@ -12,25 +12,24 @@ namespace Clinica.Ui.Blazor.Telas;
 /// <summary>
 /// A CONVERSA RESOLVE (25/10 — docs/whatsapp-nativo-implementacao.md §16): o que a secretária fazia saindo da
 /// aba e agora faz dentro dela. Num arquivo à parte, para as outras frentes da tela não esbarrarem; no Razor
-/// ficam só os pontos de ligação (a seção Horários, o balão recebido, o filtro Minhas e a camada dos formulários).
+/// ficam só os pontos de ligação (a seção Horários, o balão recebido e a camada dos formulários).
 /// <list type="bullet">
 /// <item><b>Marcar horário</b> (R5): o formulário da AGENDA com a ficha conferida travada; na volta, compara os
 /// horários como a remarcação faz e deixa "Marquei a sua …" no campo. Cancelar também deixa o rascunho.</item>
 /// <item><b>Guardar na ficha</b> (R9): a foto ou o PDF recebidos vão aos arquivos da ficha conferida, e a nota
-/// interna "Guardado na ficha por …" fica na conversa (quando a conversa é de quem guardou).</item>
+/// interna "Guardado na ficha por …" fica na conversa.</item>
 /// <item><b>Perguntar ao profissional</b> (R10): a mensagem do paciente vai a quem trata pelo chat da equipe — desde a F1
 /// (nov/2026) pelo menu do balão (a setinha ou o botão direito), não mais por um botão ao lado dele.</item>
-/// <item><b>Passar o turno</b> (D12): as conversas abertas de quem sai voltam à fila, com uma nota.</item>
 /// </list>
 /// Tudo o que a tela afirma vem da Application (<see cref="RascunhosDaConversa"/>, <see cref="GuardarNaFichaService"/>,
-/// <see cref="PerguntaAoProfissionalService"/>, <see cref="TurnoNoWhatsApp"/>); aqui, as duas barreiras, o escopo
+/// <see cref="PerguntaAoProfissionalService"/>); aqui, as duas barreiras, o escopo
 /// por operação e o desenho. Nada vai ao paciente sem o Enviar.
 /// </summary>
 public partial class ConversasDoWhatsApp
 {
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
 
-    /// <summary>A camada dos quatro formulários desta parte (no fim do Razor, ao lado da foto ampliada).</summary>
+    /// <summary>A camada dos três formulários desta parte (no fim do Razor, ao lado da foto ampliada).</summary>
     private RenderFragment FormulariosQueResolvem() => b =>
     {
         var seq = 0;
@@ -70,20 +69,10 @@ public partial class ConversasDoWhatsApp
             b.AddAttribute(seq++, nameof(PerguntarAoProfissionalForm.AoConfirmar), (Func<ProfissionalDoChat, string?, Task<string?>>)((q, x) => Redesenhando(PerguntarAsync(q, x))));
             b.CloseComponent();
         }
-        seq = 60;
-        if (_passandoTurno && _painel is not null)
-        {
-            b.OpenComponent<PassarOTurnoForm>(seq++);
-            b.AddAttribute(seq++, nameof(PassarOTurnoForm.Conversas), MinhasDoTurno);
-            b.AddAttribute(seq++, nameof(PassarOTurnoForm.Relato), _relatoDoTurno);
-            b.AddAttribute(seq++, nameof(PassarOTurnoForm.AoFechar), EventCallback.Factory.Create(this, () => _passandoTurno = false));
-            b.AddAttribute(seq++, nameof(PassarOTurnoForm.AoConfirmar), (Func<string, Task>)(n => Redesenhando(PassarOTurnoAsync(n))));
-            b.CloseComponent();
-        }
     };
 
     /// <summary>Um formulário desta parte está aberto (o Esc é dele, não do atalho Fechar da tela — F1b).</summary>
-    private bool FormularioQueResolveAberto => _marcando is not null || _guardando is not null || _perguntando is not null || _passandoTurno;
+    private bool FormularioQueResolveAberto => _marcando is not null || _guardando is not null || _perguntando is not null;
 
     /// <summary>
     /// Os formulários chamam a tela por <c>Func</c> (precisam da frase da recusa), e <c>Func</c> não redesenha a tela
@@ -204,9 +193,9 @@ public partial class ConversasDoWhatsApp
         if (Descartada) return null;
         _guardando = null;
         var paciente = a.Paciente?.Nome ?? a.Nome;
-        // A nota é de quem está com a conversa (regra do CRM): para os outros ela seria recusada, e a ficha já tem o arquivo.
+        // Nota interna não pede dono no CRM (caixa única, dez/2026): fica sempre que a conversa ainda está aberta na tela.
         var notaNaConversa = false;
-        if (a.Minha && _aberta?.Conversa is { } atual && atual.Id == conversa.Id)
+        if (_aberta?.Conversa is { } atual && atual.Id == conversa.Id)
         {
             var nota = GuardarNaFichaService.Nota(SessaoUsuario.Atual.Nome, titulo, data);
             notaNaConversa = await GravarNoCrmAsync(s => s.AnotarAsync(atual, nota, Guid.NewGuid().ToString("D")), null, "deixar a nota na conversa") is not null;
@@ -266,67 +255,5 @@ public partial class ConversasDoWhatsApp
         _perguntando = null;
         Notificacoes.Sucesso(PerguntaAoProfissionalService.Enviada(para.Nome));
         return null;
-    }
-
-    // ==================================================================== D12 — passar o turno
-
-    private bool _passandoTurno;
-    private string? _relatoDoTurno;
-
-    /// <summary>As conversas que passam: as abertas de quem está logado (o filtro "Minhas").</summary>
-    private IReadOnlyList<AppConversationSummary> MinhasDoTurno
-        => _painel is { } p ? TurnoNoWhatsApp.DoTurno(p.Conversas, p.Sessao.AgentId) : [];
-
-    /// <summary>A faixa do filtro "Minhas" com o "Passar o turno" (só quando há conversa com a pessoa).</summary>
-    private RenderFragment BarraDoTurno() => b =>
-    {
-        var quantas = MinhasDoTurno.Count;
-        if (quantas == 0) return;
-        b.OpenComponent<BarraDoTurno>(0);
-        b.AddAttribute(1, nameof(Componentes.BarraDoTurno.Quantas), quantas);
-        b.AddAttribute(2, nameof(Componentes.BarraDoTurno.Desabilitado), !PodeEscrever || _ocupado);
-        b.AddAttribute(3, nameof(Componentes.BarraDoTurno.Dica), PodeEscrever ? null : "Seu acesso não inclui o WhatsApp da clínica.");
-        b.AddAttribute(4, nameof(Componentes.BarraDoTurno.AoPassar), EventCallback.Factory.Create(this, AbrirPassagemDoTurno));
-        b.CloseComponent();
-    };
-
-    private void AbrirPassagemDoTurno()
-    {
-        if (!Exigir(Permissao.EditarAgenda, "passar o turno")) return;
-        _relatoDoTurno = null;
-        _passandoTurno = true;
-    }
-
-    /// <summary>
-    /// Devolve as conversas, uma a uma (o serviço não para no primeiro erro), relê e relata. Todas passaram:
-    /// fecha com a confirmação passageira. Alguma ficou: o formulário fica aberto com o relato e só as que ficaram.
-    /// </summary>
-    private async Task PassarOTurnoAsync(string nota)
-    {
-        if (!Exigir(Permissao.EditarAgenda, "passar o turno") || _painel is not { } painel || _ocupado) return;
-        var minhas = MinhasDoTurno;
-        ResultadoDaPassagem resultado;
-        _ocupado = true;
-        try
-        {
-            using var escopo = Escopo();
-            resultado = await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().PassarOTurnoAsync(minhas, nota, painel.Sessao.AgentId);
-        }
-        catch (InvalidOperationException ex) { _relatoDoTurno = ex.Message; return; }
-        catch (Exception ex)
-        {
-            Clinica.Application.Diagnostico.Registrar("Blazor — passar o turno no WhatsApp", ex);
-            _relatoDoTurno = "Não foi possível passar o turno agora. Confira em \"Minhas\" o que ficou com você e tente de novo.";
-            return;
-        }
-        finally { _ocupado = false; }
-        if (Descartada) return;
-        await ReleiaDepoisDoAtoAsync();
-        if (resultado.Falharam.Count == 0)
-        {
-            _passandoTurno = false;
-            Notificacoes.Sucesso(TurnoNoWhatsApp.Relato(resultado));
-        }
-        else _relatoDoTurno = TurnoNoWhatsApp.Relato(resultado);
     }
 }

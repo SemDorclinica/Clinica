@@ -70,8 +70,8 @@ public sealed partial class WhatsAppDaRecepcaoService
         => ComVersaoNovaAsync(c, v => crm.TentarDeNovoAsync(UsuarioId, c.Id, mensagemId, new AppRetry(v, Guid.NewGuid().ToString("D")), ct), ct);
 
     /// <summary>
-    /// "Resolvido / Não resolvido" com um toque (dez/2026): o CRM conclui (ou reabre) e a conversa muda de aba. Quando a pessoa
-    /// escreve de novo, o próprio CRM a devolve para "A atender". Mesmo caminho de versão do Tentar de novo.
+    /// Resolver, Reabrir e o Desfazer (caixa única, dez/2026): o CRM conclui (ou reabre) e a conversa sai da lista (ou volta
+    /// a ela). Quando o paciente escreve de novo, o próprio CRM a devolve à lista. Mesmo caminho de versão do Tentar de novo.
     /// </summary>
     public Task<AppConversation> MarcarResolvidaAsync(AppConversation c, bool resolvida, CancellationToken ct = default)
         => ComVersaoNovaAsync(c, v => crm.MarcarResolvidaAsync(UsuarioId, c.Id, new AppResolved(v, resolvida), ct), ct);
