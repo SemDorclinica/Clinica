@@ -86,6 +86,10 @@ public sealed class TravaDaConversaNaTelaTests : IClassFixture<BancoDasTelas>, I
         tela.Find(".wa-travada .wa-janela-texto").TextContent.Should().MatchRegex("Libera às \\d\\d:\\d\\d se parar de responder");
         tela.FindAll(".wa-escrever").Should().BeEmpty("o campo, o clipe, o microfone e o Enviar saem: nada vai ao paciente");
         tela.FindAll(".wa-travada button").Select(b => b.TextContent.Trim()).Should().Equal("Nota interna");
+        // O Resolver de quem não tem a trava não é o primário e diz que a trava continua (QA da Design, rodada 3).
+        var resolver = tela.Find(".wa-botao-resolver");
+        resolver.ClassList.Should().NotContain("primario");
+        resolver.GetAttribute("title").Should().Be("Tira a conversa da lista, mas não solta a trava: Bruna continua respondendo");
 
         // O menu do balão não leva nada ao paciente: Responder e Reagir dizem por quê.
         tela.Clicar(() => tela.FindAll(".wa-m.recebida .wa-balao-menu").Last());
@@ -101,6 +105,8 @@ public sealed class TravaDaConversaNaTelaTests : IClassFixture<BancoDasTelas>, I
         // A nota interna passa.
         tela.Clicar(() => tela.Find(".wa-travada button"));
         tela.WaitForAssertion(() => tela.Find(".wa-escrever.nota textarea"), Prazo);
+        // Na nota, a volta não promete "responder": com a trava de outra pessoa ela volta à faixa (QA da Design, rodada 3).
+        tela.FindAll(".wa-escrever-abas button").Select(b => b.TextContent.Trim()).Should().Contain("Voltar à conversa").And.NotContain("Voltar a responder");
         tela.Digitar(() => tela.Find(".wa-escrever.nota textarea"), "Bruna, ela quer voltar depois da viagem.");
         tela.Clicar(() => tela.Find(".wa-enviar"));
         tela.WaitForAssertion(() => tela.Find(".wa-travada"), Prazo); // guardada, a faixa volta

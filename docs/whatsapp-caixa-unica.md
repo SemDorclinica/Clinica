@@ -182,7 +182,11 @@ paciente, chega a Flávia e responde também, atravessando a Patrycia. Isso não
 
 - **A faixa** no lugar do campo, no mesmo desenho da "Janela de 24 h fechada": "Patrycia está respondendo
   esta conversa", embaixo "Libera às 14:32 se parar de responder" e um botão só, **Nota interna**. Com
-  rascunho, uma terceira linha: "Seu rascunho está guardado." Nenhum botão de furar.
+  rascunho, uma terceira linha: "Seu rascunho está guardado." Nenhum botão de furar. Na nota, a volta diz
+  **"Voltar à conversa"** (e não "Voltar a responder", que prometeria o proibido) e devolve a faixa.
+- **O Resolver de quem não tem a trava** deixa de ser o botão primário e a dica diz "Tira a conversa da lista,
+  mas não solta a trava: Patrycia continua respondendo" (QA da Design, rodada 3: o primário sugeria encerrar o
+  trabalho da colega). Agendar continua igual.
 - **O selo na lista**: "Patrycia respondendo", no começo do rodapé da linha e **no lugar do "Aguardando"**,
   inteiro em 1024 e 480. Os dois juntos espremiam a opção da saudação até uma letra em 1366; e o paciente já
   está sendo atendido (a trava só existe até 15 min depois de a pessoa escrever). Quem tem a trava continua

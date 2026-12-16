@@ -31,6 +31,7 @@ public sealed class TravaDaConversaNoAppTests
         Assert.Equal("Bruna está respondendo esta conversa", TravaDaConversaNoApp.Titulo(t));
         Assert.Equal("Libera às 14:33 se parar de responder", TravaDaConversaNoApp.Libera(t));
         Assert.Equal("Bruna respondendo", TravaDaConversaNoApp.Selo(t));
+        Assert.Equal("Tira a conversa da lista, mas não solta a trava: Bruna continua respondendo", TravaDaConversaNoApp.ResolverSemSoltar(t));
         Assert.Equal("14:32", TravaDaConversaNoApp.Hora(Agora.AddMinutes(12))); // em cima do minuto, não sobe
         Assert.Equal("Bruna está respondendo esta conversa. Libera às 14:33 se parar de responder. Use a nota interna para falar com a equipe.",
             TravaDaConversaNoApp.Frase(t));

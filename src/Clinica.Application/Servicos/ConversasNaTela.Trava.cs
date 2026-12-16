@@ -36,6 +36,12 @@ public static class TravaDaConversaNoApp
     /// <summary>"Patrycia respondendo" — o selo curto da linha da lista.</summary>
     public static string Selo(AppConversationLock trava) => $"{Quem(trava)} respondendo";
 
+    /// <summary>
+    /// A dica do Resolver de quem NÃO tem a trava (QA da Design, rodada 3): resolver tira a conversa da lista, mas a trava é
+    /// de quem responde e só o Resolver DELA a solta.
+    /// </summary>
+    public static string ResolverSemSoltar(AppConversationLock trava) => $"Tira a conversa da lista, mas não solta a trava: {Quem(trava)} continua respondendo";
+
     /// <summary>A frase do 409 quando a recusa não trouxe a própria (app novo, CRM antigo não manda trava; aqui é só a reserva).</summary>
     public static string Frase(AppConversationLock trava) => $"{Titulo(trava)}. {Libera(trava)}. Use a nota interna para falar com a equipe.";
 

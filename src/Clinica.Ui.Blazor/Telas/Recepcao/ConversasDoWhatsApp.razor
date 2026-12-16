@@ -215,7 +215,10 @@ else
                             else
                             {
                                 var enviando = ConversasNaTela.EnvioEmAndamento(conv);
-                                <button type="button" class="botao primario wa-botao-resolver" title="@(enviando ? "Aguarde a mensagem sair para resolver" : "Tira a conversa da lista. Se o paciente escrever de novo, ela volta sozinha")"
+                                @* Com a trava de OUTRA pessoa (QA da Design, rodada 3): o Resolver deixa de ser o primário, para não parecer
+                                   que encerra o trabalho da colega, e diz que a trava continua com ela. *@
+                                var travaDeOutra = TravaDe(c);
+                                <button type="button" class="botao @(travaDeOutra is null ? "primario" : null) wa-botao-resolver" title="@(enviando ? "Aguarde a mensagem sair para resolver" : travaDeOutra is { } t ? TravaDaConversaNoApp.ResolverSemSoltar(t) : "Tira a conversa da lista. Se o paciente escrever de novo, ela volta sozinha")"
                                         disabled="@(!PodeEscrever || _ocupado || enviando)" @onclick="ResolverAsync"><Icone Nome="check" /><span>Resolver</span></button>
                             }
                         }
@@ -388,7 +391,7 @@ else
                             @if (r.Nota)
                             {
                                 <div class="wa-escrever-abas"><Icone Nome="nota" /><small>Nota para a equipe · só a equipe vê, não vai ao paciente.</small>
-                                    <button type="button" class="botao mini fantasma" @onclick="() => { r.Nota = false; _focarCampo = true; }">Voltar a responder</button></div>
+                                    <button type="button" class="botao mini fantasma" @onclick="() => { r.Nota = false; _focarCampo = true; }">@(TravaDe(c) is null ? "Voltar a responder" : "Voltar à conversa")</button></div>
                             }
                             @if (!r.Nota && r.Anexo is { } anexo)
                             {
