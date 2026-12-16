@@ -446,7 +446,7 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
     /// </summary>
     private static async Task<bool> CsrfRecusadoAsync(HttpResponseMessage resposta, CancellationToken ct)
         => resposta.StatusCode == HttpStatusCode.BadRequest
-           && await FraseDoErroAsync(resposta, ct) == FraseDoCsrfRecusado;
+           && (await FraseDoErroAsync(resposta, ct)).Frase == FraseDoCsrfRecusado;
 
     private TimeSpan Prazo(Natureza n) => n switch
     {
@@ -480,10 +480,10 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
     {
         if (resposta.IsSuccessStatusCode) return await ler(resposta, ct);
         var status = (int)resposta.StatusCode;
-        var frase = await FraseDoErroAsync(resposta, ct);
+        var (frase, trava) = await FraseDoErroAsync(resposta, ct);
         // 408 e 429 não são "não" do CRM: são "agora não".
         if (status is >= 400 and < 500 and not 408 and not 429)
-            throw new RecusaDoCrm(frase ?? $"O CRM recusou o pedido (código {status}).", status);
+            throw new RecusaDoCrm(frase ?? $"O CRM recusou o pedido (código {status}).", status) { Trava = trava };
         throw new CrmIndisponivel(frase ?? ForaDoAr);
     }
 
@@ -500,17 +500,24 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
         }
     }
 
-    /// <summary>A frase de <c>{ "error": "…" }</c>, ou <c>null</c> quando o corpo não é isso (página do proxy, vazio).</summary>
-    private static async Task<string?> FraseDoErroAsync(HttpResponseMessage resposta, CancellationToken ct)
+    /// <summary>
+    /// A frase de <c>{ "error": "…" }</c>, ou <c>null</c> quando o corpo não é isso (página do proxy, vazio); e, no 409 da
+    /// TRAVA DA CONVERSA (<c>AppLockedError</c>, código "conversa-travada"), de quem é a trava e até quando.
+    /// </summary>
+    private static async Task<(string? Frase, AppConversationLock? Trava)> FraseDoErroAsync(HttpResponseMessage resposta, CancellationToken ct)
     {
         try
         {
             var texto = await resposta.Content.ReadAsStringAsync(ct);
-            if (string.IsNullOrWhiteSpace(texto)) return null;
+            if (string.IsNullOrWhiteSpace(texto)) return (null, null);
             var erro = JsonSerializer.Deserialize<AppError>(texto, Json);
-            return string.IsNullOrWhiteSpace(erro?.Error) ? null : erro.Error.Trim();
+            var frase = string.IsNullOrWhiteSpace(erro?.Error) ? null : erro.Error.Trim();
+            AppConversationLock? trava = null;
+            if (texto.Contains(TravaDaConversaNoApp.Codigo, StringComparison.Ordinal)
+                && JsonSerializer.Deserialize<AppLockedError>(texto, Json) is { Code: TravaDaConversaNoApp.Codigo, Lock: { } l }) trava = l;
+            return (frase, trava);
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return (null, null); }
     }
 
     private static async Task<byte[]> LerArquivoAsync(Stream arquivo, CancellationToken ct)
@@ -612,7 +619,7 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
                     if (status == 429) throw new AcessoNegado(TentativasDemais);
                     // 400 (csrf), 401 (bilhete), 403 e 409 (CRM sem o login do sistema): o acesso, não a rede.
                     if (status is >= 400 and < 500 and not 408) throw new AcessoNegado(CrmIndisponivel.AcessoRecusado);
-                    throw new CrmIndisponivel(await FraseDoErroAsync(resposta, ct) ?? ForaDoAr);
+                    throw new CrmIndisponivel((await FraseDoErroAsync(resposta, ct)).Frase ?? ForaDoAr);
                 }
             }
 

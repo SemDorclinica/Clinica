@@ -1,4 +1,4 @@
-// As fotos da tela real do WhatsApp nativo (out/2026): 24 estados × 1366 e 1024 (os cinco da mídia, 50–54, de 24/10), quatro no celular (480), e quatro fluxos
+// As fotos da tela real do WhatsApp nativo (out/2026; a trava da conversa, 96–99, de dez/2026): 24 estados × 1366 e 1024 (os cinco da mídia, 50–54, de 24/10), quatro no celular (480), e quatro fluxos
 // executados de verdade (enviar, a nota para a equipe, o áudio gravado e enviado, e o Resolver com o Desfazer da caixa única). Uso, com a prévia no relógio fixo de
 // docs/telas-blazor.md §5 (sexta 23/10, 10:12 — senão as horas da semente caem de madrugada):
 //   TZ=America/Sao_Paulo faketime -f '@2026-10-23 10:12:00' dotnet run --project tools/PreviaBlazor --urls http://127.0.0.1:5199
@@ -115,6 +115,26 @@ const ROTEIRO = [
       if (!await p.locator('.wa-linha .selo', { hasText: 'Resolvida' }).count()) falhas.push(`92-${p.viewportSize().width}: a resolvida sem o selo`); }],
   ['93-resolvida-pela-busca', async p => { await buscar(p, 'Fernanda'); await linha(p, 'Fernanda');
       if (!await botao(p, 'Reabrir').isVisible()) falhas.push(`93-${p.viewportSize().width}: a resolvida sem o Reabrir`); }],
+  // A TRAVA DA CONVERSA (dez/2026): na semente, a Bruna está respondendo a Alzira (por 15 min depois de a prévia subir — tire
+  // estas logo depois de subir, FOTOS=96,97,98,99). A faixa no lugar do campo, o selo na lista, a nota interna que passa e
+  // a trava que chega com o rascunho já escrito (a Bruna digita numa segunda aba, ?como=bruna).
+  ['96-travada-faixa', async p => { await linha(p, 'Alzira');
+      if (!await p.locator('.wa-travada', { hasText: 'Bruna está respondendo esta conversa' }).isVisible()) falhas.push(`96-${p.viewportSize().width}: sem a faixa da trava`);
+      if (await p.locator('.wa-escrever textarea').count()) falhas.push(`96-${p.viewportSize().width}: o campo continua com a trava`); }],
+  ['97-travada-selo-lista', async p => { await p.locator('.wa-linha', { hasText: 'Alzira' }).first().scrollIntoViewIfNeeded(); await pausa(400);
+      if (await p.locator('.wa-linha', { hasText: 'Alzira' }).locator('.wa-respondendo').innerText().catch(() => '') !== 'Bruna respondendo')
+        falhas.push(`97-${p.viewportSize().width}: sem o selo "Bruna respondendo"`); }],
+  ['98-travada-nota', async p => { await linha(p, 'Alzira'); await p.locator('.wa-travada button', { hasText: 'Nota interna' }).click({ timeout: 8000 }); await pausa(600);
+      await p.locator('.wa-escrever.nota textarea').fill('Bruna, ela perguntou se dá para remarcar para depois da viagem.'); await pausa(600); }],
+  // A resposta rápida põe o texto no campo sem "digitar" (não toma a trava); a Bruna digita na mesma conversa e a batida da
+  // tela traz a faixa com o "Seu rascunho está guardado". Uma conversa por largura: a trava da Bruna fica 15 min.
+  ['99-travada-com-rascunho', async p => { const w = p.viewportSize().width, nome = w >= 1366 ? 'Lúcia' : 'João Batista';
+      await linha(p, nome); await clipe(p, 'Respostas rápidas'); await p.locator('.wa-popover .wa-opcao').first().click({ timeout: 8000 }); await pausa(900);
+      const bruna = await p.context().browser().newPage({ viewport: p.viewportSize(), deviceScaleFactor: 1, locale: 'pt-BR' });
+      await bruna.goto(URL + '?como=bruna'); await bruna.waitForSelector('.wa-linha', { timeout: 90000 }); await pausa(1500);
+      await linha(bruna, nome); await bruna.locator('.wa-escrever textarea').first().fill('Já estou vendo com o profissional.'); await pausa(1500); await bruna.close();
+      if (!await p.locator('.wa-travada', { hasText: 'Seu rascunho está guardado' }).waitFor({ timeout: 16000 }).then(() => true, () => false))
+        falhas.push(`99-${w}: a faixa não chegou com o rascunho guardado`); await p.mouse.move(0, 0); await pausa(600); }],
 ];
 // Os Dados do contato (F1, nov/2026): o painel abre pelo nome no cabeçalho e tem as abas Contato e Agenda. Abre antes de
 // mexer nele (sem isso o scrollIntoView rolava a página de lado até o painel fechado).
@@ -158,7 +178,7 @@ const balaoServeSim = p => p.locator('.wa-m.recebida .wa-balao', { hasText: 'Ser
         // O selo da linha é a informação: cortado ("Novo contato · …") reprova (25/10/2026, item 8 da revisão).
         // E o corte pelo PAI conta (dez/2026: o selo no rodapé passava da borda da linha e espremia a opção até zero,
         // sem ele próprio transbordar). A opção da saudação precisa de largura para se ler.
-        const cortados = await p.evaluate(() => [...document.querySelectorAll('.wa-linha-previa .selo, .wa-linha-rodape .selo, .wa-aguardando')]
+        const cortados = await p.evaluate(() => [...document.querySelectorAll('.wa-linha-previa .selo, .wa-linha-rodape .selo, .wa-aguardando, .wa-respondendo')]
           .filter(s => { const pai = s.parentElement.getBoundingClientRect(), r = s.getBoundingClientRect();
             return s.scrollWidth > s.clientWidth + 1 || r.right > pai.right + 1; }).map(s => s.textContent.trim()));
         if (cortados.length) falhas.push(`${nome}-${w}: selo cortado na lista: ${[...new Set(cortados)].join(' | ')}`);
@@ -182,6 +202,11 @@ const balaoServeSim = p => p.locator('.wa-m.recebida .wa-balao', { hasText: 'Ser
     ['31-celular-conversa', async p => { await linha(p, 'Maria das Graças'); }],
     ['32-celular-ficha', async p => { await linha(p, 'Maria das Graças'); await painel(p, 'Contato'); }],
     ['33-celular-midia', async p => { await linha(p, 'Roberto Lima'); await mostrar(p, '.wa-midia-foto'); }],
+    ['96-travada-faixa', async p => { await linha(p, 'Alzira'); }],
+    ['97-travada-selo-lista', async p => { await p.locator('.wa-linha', { hasText: 'Alzira' }).first().scrollIntoViewIfNeeded(); await pausa(400);
+        const s = p.locator('.wa-linha', { hasText: 'Alzira' }).locator('.wa-respondendo');
+        if (await s.evaluate(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1).catch(() => true))
+          falhas.push('97-480: o selo "Bruna respondendo" cortado ou ausente'); }],
   ]) {
     if (!quer(nome)) continue;
     const p = await abrir(b, 480, 860);

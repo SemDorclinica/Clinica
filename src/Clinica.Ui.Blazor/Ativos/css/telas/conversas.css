@@ -249,6 +249,10 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
   display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-4);box-shadow:var(--sombra-cartao)}
 .wa-convite .wa-janela-ic{background:var(--verde-100);color:var(--sucesso-forte)}
 .wa-convite .wa-janela-texto strong{margin-bottom:2px}
+/* A TRAVA DA CONVERSA (dez/2026): outra pessoa está respondendo — a faixa da janela fechada, com a pessoa no ícone, no azul da aba. */
+.wa-travada .wa-janela-ic{background:var(--wa-acao-suave);color:var(--wa-acao)}
+.wa-travada .wa-janela-texto strong{margin-bottom:2px}
+.wa-travada-rascunho{display:block;margin-top:2px;font-size:var(--text-small-size);color:var(--texto-secundario)}
 @media (max-width:1180px){.wa-convite{margin-left:var(--space-4);margin-right:var(--space-4)}}
 
 /* ---------- Coluna 3: o paciente, lido do Clinica ---------- */
@@ -868,6 +872,9 @@ button.wa-citacao:focus-visible{outline:2px solid var(--wa-acao);outline-offset:
 .wa-linha-rodape{overflow:hidden}
 .wa-aguardando{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:var(--text-small-size);font-weight:600;color:var(--erro-texto);white-space:nowrap}
 .wa-aguardando::before{content:"";width:6px;height:6px;border-radius:var(--radius-pilula);background:currentColor}
+/* "Bruna respondendo" (a trava de outra pessoa): curto e sem encolher, como o "Aguardando"; quem cede é a opção. */
+.wa-respondendo{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:var(--text-small-size);font-weight:600;color:var(--wa-acao);white-space:nowrap}
+.wa-respondendo .icone{width:12px;height:12px}
 .wa-sep{flex:none;width:3px;height:3px;border-radius:var(--radius-pilula);background:var(--borda-hover)}
 .wa-linha-opcao{flex:0 1 auto;min-width:0;font-size:var(--text-small-size);color:var(--wa-cinza);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* A opção sob o nome, com o ponto verde do WhatsApp (o SMS não leva o ponto). */

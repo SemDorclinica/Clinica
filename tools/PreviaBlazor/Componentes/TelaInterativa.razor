@@ -1,5 +1,7 @@
 @implements IDisposable
 @inject PreviaBlazor.TrocaDeTelaDaPrevia Troca
+@inject PreviaBlazor.PessoaDaAba Pessoa
+@inject NavigationManager Nav
 @if (Tipo is null)
 {
     <p style="padding:24px">Tela "@Atual" não existe.</p>
@@ -19,7 +21,12 @@ else
     private Type? Tipo => typeof(Clinica.Ui.Blazor.Hospedagem.IHostDaTela).Assembly
         .GetType("Clinica.Ui.Blazor.Telas." + Atual);
 
-    protected override void OnInitialized() => Troca.Pediu += Trocar;
+    protected override void OnInitialized()
+    {
+        // Duas pessoas na prévia (PessoaDaAba.cs): ?como=bruna faz esta aba agir como a Bruna no CRM de mentira.
+        Pessoa.Como = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query).TryGetValue("como", out var como) ? como.ToString() : null;
+        Troca.Pediu += Trocar;
+    }
 
     private void Trocar(string nome)
     {

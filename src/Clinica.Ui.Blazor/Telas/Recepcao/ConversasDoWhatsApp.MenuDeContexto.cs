@@ -47,7 +47,7 @@ public partial class ConversasDoWhatsApp
         _selecaoDoMenu = item.Id is { } id ? await SelecaoNoBalaoAsync(id) : "";
         var fichaConferida = c.Conversa?.PatientId is not null;
         _menuDaMensagem = MenuDoWhatsApp.DaMensagem(item, _selecaoDoMenu, c.Janela.PodeEscreverLivre, c.Sms, fichaConferida, AcessoDoMenu,
-            WhatsAppDaRecepcaoService.Agora);
+            WhatsAppDaRecepcaoService.Agora, TravaDe(c) is { } trava ? TravaDaConversaNoApp.Titulo(trava) : null);
     }
 
     private void FecharMenus()
@@ -176,7 +176,7 @@ public partial class ConversasDoWhatsApp
     // pessoa recebe duas — por isso a pergunta, e por isso só depois de conferir com ela (a frase sob o balão).
     private async Task ReenviarAsync(ConversaDoWhatsApp c, ItemDaConversa m)
     {
-        if (!Exigir(Permissao.EditarAgenda, "reenviar a mensagem") || c.Conversa is not { } conversa) return;
+        if (!Exigir(Permissao.EditarAgenda, "reenviar a mensagem") || c.Conversa is not { } conversa || Travada(c)) return;
         if (MenuDoWhatsApp.MotivoParaNaoReenviar(m, c.Janela.PodeEscreverLivre) is { } motivo) { Recado(motivo, "info"); return; }
         if (!await Dialogos.ConfirmarAsync("Reenviar a mensagem",
                 "Se a primeira chegou, a pessoa recebe duas vezes. Confira com ela antes, se puder. Reenviar agora?", confirmar: "Reenviar")) return;

@@ -272,8 +272,16 @@ public sealed class RecusaDoCrm(string mensagem, int status) : InvalidOperationE
     /// <summary>O código HTTP da recusa.</summary>
     public int Status { get; } = status;
 
-    /// <summary>409: alguém mexeu na conversa antes (a <c>Version</c> mudou). A tela relê e avisa.</summary>
-    public bool Conflito => Status == 409;
+    /// <summary>409: alguém mexeu na conversa antes (a <c>Version</c> mudou). A tela relê e avisa. O 409 da trava NÃO é
+    /// conflito de versão (<see cref="Trava"/>): reler não resolve, e a frase dele diz quem está respondendo.</summary>
+    public bool Conflito => Status == 409 && Trava is null;
+
+    /// <summary>
+    /// O 409 da TRAVA DA CONVERSA (dez/2026, <c>AppLockedError</c>, código "conversa-travada"): outra pessoa está respondendo.
+    /// A frase do CRM é a <see cref="Exception.Message"/>; aqui vem de quem é e até quando, para a tela trocar o campo pela
+    /// faixa sem esperar a releitura. Nula nas demais recusas.
+    /// </summary>
+    public Clinica.Crm.Contracts.AppConversationLock? Trava { get; init; }
 }
 
 /// <summary>

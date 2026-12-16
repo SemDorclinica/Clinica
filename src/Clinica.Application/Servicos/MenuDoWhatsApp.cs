@@ -139,19 +139,24 @@ public static class MenuDoWhatsApp
 
     /// <summary>
     /// O menu de uma mensagem. <paramref name="selecao"/> é o texto selecionado DENTRO do balão no clique (vazio sem seleção);
-    /// <paramref name="janelaLivre"/>, se a janela de 24 h aceita texto livre; <paramref name="sms"/>, o canal.
+    /// <paramref name="janelaLivre"/>, se a janela de 24 h aceita texto livre; <paramref name="sms"/>, o canal;
+    /// <paramref name="travada"/>, o título da trava de OUTRA pessoa (<see cref="TravaDaConversaNoApp.Titulo"/>), que vira o motivo
+    /// de tudo o que iria ao paciente.
     /// </summary>
     public static IReadOnlyList<ItemDeMenu<AcaoNaMensagem>> DaMensagem(ItemDaConversa m, string? selecao, bool janelaLivre, bool sms,
-        bool fichaConferida, AcessoNoMenu acesso, DateTimeOffset? agora = null)
+        bool fichaConferida, AcessoNoMenu acesso, DateTimeOffset? agora = null, string? travada = null)
     {
         var enviada = m.Tipo == TipoNaLinhaDoTempo.Enviada;
         var semEscrever = acesso.PodeEscrever ? null : "Seu acesso não alcança escrever no WhatsApp";
+        // A TRAVA DA CONVERSA (dez/2026): com outra pessoa respondendo, nada que vá ao paciente — nem o que só leva ao campo
+        // (Responder, Usar como rascunho), que a faixa substituiu. A nota, a cópia e a ★ (só da equipe) continuam.
+        var semResponder = semEscrever ?? travada;
         var itens = new List<ItemDeMenu<AcaoNaMensagem>>();
 
         // Os quatro do balão (F1, nov/2026 — como o menu do WhatsApp): Responder, Copiar, Nota para a equipe e Perguntar ao
         // profissional. O resto vem depois da linha, sem sumir nada do que o botão direito já fazia.
         itens.Add(new(AcaoNaMensagem.Responder, "Responder", "mensagem",
-            semEscrever ?? (sms ? "O SMS não cita mensagens"
+            semResponder ?? (sms ? "O SMS não cita mensagens"
                 : !janelaLivre ? "Janela de 24 h fechada: só modelo, que não cita"
                 : string.IsNullOrEmpty(m.Id) ? "Esta mensagem ainda não tem o número do WhatsApp" : null)));
         var temTexto = !string.IsNullOrWhiteSpace(m.Texto);
@@ -164,7 +169,7 @@ public static class MenuDoWhatsApp
 
         // Reagir e ★ (F3, v3): a reação vai ao paciente (a Meta manda: janela aberta, até 30 dias); a ★ é só da equipe.
         itens.Add(new(AcaoNaMensagem.Reagir, "Reagir…", "emoji",
-            semEscrever ?? ConversasNaTela.MotivoParaNaoReagir(m, janelaLivre, sms, agora ?? DateTimeOffset.Now), GrupoNovo: true));
+            semResponder ?? ConversasNaTela.MotivoParaNaoReagir(m, janelaLivre, sms, agora ?? DateTimeOffset.Now), GrupoNovo: true));
         itens.Add(new(AcaoNaMensagem.Estrelar, m.Estrela ? "Tirar a estrela" : "Marcar como importante ★", "estrela",
             semEscrever ?? (string.IsNullOrEmpty(m.Id) ? "Esta mensagem ainda não tem o número do WhatsApp" : null)));
 
@@ -177,9 +182,9 @@ public static class MenuDoWhatsApp
         {
             if (m.Tick?.Estado is EstadoDaEntrega.Falhou)
                 itens.Add(new(AcaoNaMensagem.Reenviar, "Reenviar…", "atualizar",
-                    semEscrever ?? MotivoParaNaoReenviar(m, janelaLivre), GrupoNovo: true));
+                    semResponder ?? MotivoParaNaoReenviar(m, janelaLivre), GrupoNovo: true));
             itens.Add(new(AcaoNaMensagem.UsarComoRascunho, "Usar como rascunho", "editar",
-                semEscrever ?? (!temTexto || m.Modelo is not null ? "Só texto escrito vira rascunho (modelo se escolhe em Modelos)" : null),
+                semResponder ?? (!temTexto || m.Modelo is not null ? "Só texto escrito vira rascunho (modelo se escolhe em Modelos)" : null),
                 GrupoNovo: m.Tick?.Estado is not EstadoDaEntrega.Falhou));
         }
 

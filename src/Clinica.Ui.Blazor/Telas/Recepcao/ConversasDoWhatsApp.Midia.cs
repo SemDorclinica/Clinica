@@ -153,6 +153,7 @@ public partial class ConversasDoWhatsApp
         // O gravador chama por Func (precisa da resposta), não por EventCallback: quem redesenha a
         // tela é este método — sem isto a mensagem enviada e a frase da recusa só apareciam na
         // releitura de 7 s (foto 55).
+        if (Travada(c)) { StateHasChanged(); return false; }
         try { return await SubirEEnviarGravacaoAsync(c, g); }
         finally { if (!Descartada) StateHasChanged(); }
     }

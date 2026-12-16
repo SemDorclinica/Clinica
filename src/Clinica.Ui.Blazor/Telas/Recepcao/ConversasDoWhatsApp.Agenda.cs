@@ -383,7 +383,7 @@ public partial class ConversasDoWhatsApp
     /// <summary>"Enviar estes horários": cola as 3 próximas vagas na mensagem (a secretária revisa e envia).</summary>
     private void EnviarHorariosLivres(ConversaDoWhatsApp a)
     {
-        if (!PodeEscrever || _oQue is not { } o) return;
+        if (!PodeEscrever || _oQue is not { } o || Travada(a)) return;
         var proximas = AgendaDaConversa.Proximas(_vagas);
         if (AgendaDaConversa.HorariosLivres(a.Paciente?.Nome ?? a.Nome, o.Rotulo, proximas, Hoje, _profissionalDaAgenda is not null) is not { } texto) return;
         var r = Rascunho(a);

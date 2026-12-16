@@ -145,3 +145,102 @@ transferência, devolver à fila e encerrar.
   quando o resto da tela diz "Nota para a equipe". Ficam para um PR próprio.
 - **Etiquetas… no ⋯:** continua, porque as etiquetas manuais da clínica ainda existem e aparecem na faixa sob
   o cabeçalho.
+
+## A trava da conversa (dez/2026)
+
+Pedido da direção: **duas pessoas não respondem a mesma conversa.** A Patrycia está respondendo um
+paciente, chega a Flávia e responde também, atravessando a Patrycia. Isso não pode acontecer.
+
+### A regra (decidida pela direção; não muda sem ela)
+
+1. A conversa fica com quem **digitou ou enviou** ao paciente por último.
+2. A trava dura **15 minutos depois da última atividade** dessa pessoa; cada atividade renova os 15.
+3. **Ninguém fura.** Não há "Assumir", "Responder mesmo assim" nem exceção de perfil, nem para o Gerente.
+4. Com a trava de outra pessoa, quem não a tem lê a conversa normalmente, deixa **nota interna** e não envia
+   nada ao paciente, por caminho nenhum.
+5. Solta antes dos 15 minutos só quando quem a tem clica **Resolver**.
+6. Mensagem automática (saudação, lembretes, @SemDor) não toma nem respeita a trava. Mensagem do paciente não
+   a solta.
+7. Continua sem dono: nada de dono permanente, Assumir, Transferir ou turno.
+
+### Onde a regra mora
+
+- **No CRM** (`semdor-crm/src/Clinica.Crm/TravaDaConversa.cs`, ver `semdor-crm/docs/api-para-os-apps.md`,
+  "A trava da conversa"). Ela é guardada no banco do CRM, sobrevive ao reinício e é decidida **na mesma
+  escrita** do envio: de dois envios ao mesmo tempo, o segundo recebe **409** com o código
+  `conversa-travada` e a frase pronta. A caixa da web do CRM respeita a mesma trava.
+- **O contrato**: `AppConversationLock(AgentId, Name, Until)` no fim de `AppConversationSummary`,
+  `AppConversation` e `AppTyping` (só quando a trava é de OUTRA pessoa), e o `AppLockedError` do 409.
+  `ContratosDoCrm.cs` continua idêntico ao `ApiParaOsApps.cs` (o hash do teste mudou junto).
+- **No app**: `Application/Servicos/ConversasNaTela.Trava.cs` tem as frases (`TravaDaConversaNoApp`: título,
+  "Libera às", selo, frase do 409, com o primeiro nome e a hora da clínica arredondada para cima) e a memória
+  da tela (`TravasNaTela`, que só aceita a trava de linha que a releitura trouxe de novo). O cliente HTTP lê o
+  409 da trava para `RecusaDoCrm.Trava`; `RecusaDoCrm.Conflito` não a confunde com o "alguém mexeu".
+  A tela desenha em `ConversasDoWhatsApp.Trava.cs` e na faixa do `ConversasDoWhatsApp.razor`.
+
+### O que a tela faz
+
+- **A faixa** no lugar do campo, no mesmo desenho da "Janela de 24 h fechada": "Patrycia está respondendo
+  esta conversa", embaixo "Libera às 14:32 se parar de responder" e um botão só, **Nota interna**. Com
+  rascunho, uma terceira linha: "Seu rascunho está guardado." Nenhum botão de furar.
+- **O selo na lista**: "Patrycia respondendo", no começo do rodapé da linha e **no lugar do "Aguardando"**,
+  inteiro em 1024 e 480. Os dois juntos espremiam a opção da saudação até uma letra em 1366; e o paciente já
+  está sendo atendido (a trava só existe até 15 min depois de a pessoa escrever). Quem tem a trava continua
+  vendo o "Aguardando" na própria lista.
+- **Sozinha**: a faixa e o selo chegam e saem pela releitura que a tela já faz (a batida de 7 s e o pulso de
+  "escrevendo"), sem botão de atualizar.
+- **Todos os caminhos de envio** param na tela (botão desligado ou some) e na entrada do método: texto,
+  texto com anexo, áudio, modelo, compartilhar endereço/contato/serviço, reação, "Enviar mais tarde",
+  tentar de novo (no balão e no menu), "Responder" e "Usar como rascunho" do menu, "Enviar estes horários",
+  preparar convite/mensagem, o 📎 e o colar arquivo. A terceira barreira é o 409 do CRM.
+- **A corrida** (a trava chega no meio do envio): o balão local sai, o texto volta ao campo, a faixa aparece
+  com a frase do CRM e o rascunho fica guardado; não há balão de "Não enviada".
+- Vale na aba WhatsApp da Recepção e do Gerente, na gaveta da Agenda do dia e na Fila 360 (o mesmo
+  componente).
+
+### Quem é quem
+
+A trava é por `AgentId`. Com `CRM_CLINIC_LOGIN` (produção), o `AgentId` é o **login do sistema da clínica**
+(`UsuarioSistema.Login`): cada pessoa com o próprio login é uma pessoa para a trava. **Se duas secretárias
+entrarem com o mesmo login, o sistema as vê como uma só** e a trava não as separa. Isso não se confere pelo
+código; quem confere é a clínica, na tela de Acessos.
+
+### 🧑‍💻 UX
+
+- A Flávia abre a conversa que a Patrycia está respondendo e vê, no lugar do campo, quem está respondendo e
+  até quando. Lê tudo, deixa nota para a Patrycia e não tem como mandar nada ao paciente.
+- Ninguém perde o que escreveu: a trava que chega no meio da digitação ou do envio guarda o rascunho e diz
+  isso na faixa.
+- Na lista, o selo avisa antes de abrir. Os 15 minutos e o Resolver soltam sem ninguém clicar em nada.
+
+### 🛠️ DX
+
+- A regra mora no CRM, na mesma escrita do envio; o app só desenha o que o CRM manda e trata o 409.
+- Peças novas no app: `ConversasNaTela.Trava.cs` (Application, com `TravaDaConversaNoAppTests`),
+  `ConversasDoWhatsApp.Trava.cs` (tela, com `TravaDaConversaNaTelaTests` em bUnit: a faixa, o menu desligado,
+  a nota, a corrida no Enviar e no "Enviar mais tarde", e a volta do rascunho).
+- A prévia imita a trava (`tools/PreviaBlazor/CrmDeMentira.Trava.cs`): cada aba age como a pessoa do
+  endereço (`/tela/ConversasDoWhatsApp?como=bruna`), a Bruna começa respondendo a Alzira e
+  `POST /previa/passar-tempo?minutos=15` faz o relógio da trava andar.
+- Caminho de envio novo **tem de** chamar `Travada(c)` na entrada e desligar o botão com `TravaDe(c)`; o 409
+  do CRM segura de qualquer jeito, mas sem a guarda a pessoa só descobre depois de clicar.
+
+### 🤝 CX
+
+- Acaba a resposta dupla e contraditória ao mesmo paciente, que é o que parece pouco profissional.
+- Sem custo novo: nenhuma tabela nova (a trava fica na tabela `workspace` do CRM), nenhuma rota nova de
+  leitura, a mesma batida da tela.
+- **Ordem de publicação: o CRM primeiro.** O app antigo, diante do 409, mostra a frase do CRM no envio de
+  texto; nos outros caminhos ele trata como "alguém mexeu" e não envia nada. Depois os apps Recepção e
+  Gerente.
+
+### O que NÃO foi feito, e por quê
+
+- **Selo na lista da web do CRM:** a web do CRM respeita a trava (o campo e o Enviar ficam desligados, com a frase), mas a lista dela
+  não mostra o selo. A web é a porta de reserva; a mesa das secretárias é o app.
+- **A citação não volta na corrida:** quando o 409 chega no meio do envio, o texto volta ao campo, mas a
+  mensagem citada não. Refazer a citação é um clique; guardá-la pediria levar a citação junto do envio local.
+- **"Enviar mais tarde" de quem perdeu a trava depois de agendar:** se a trava mudar de mão entre o agendar e
+  a hora do envio, o CRM recusa na hora de mandar, com a frase da trava. O agendado não toma a trava de
+  ninguém.
+- **A frase diz "se parar de responder"**, sem "ela": o sistema não sabe o gênero de quem está respondendo.
