@@ -49,13 +49,19 @@ public sealed class TissExportService
     /// </summary>
     public static IReadOnlyList<string> BloqueiosDoLote(IEnumerable<CodigoFaturamento> codigos, DadosPrestador prestador)
     {
-        if (!codigos.Any(c => c.Baixado && c.Tipo == TipoCodigo.Eletroacupuntura)) return [];
-        var tuss = prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Trim();
-        var valido = tuss.Length == 8 && tuss.All(char.IsDigit) && tuss != "31601014" && tuss != "10101012";
-        return valido
-            ? []
-            : ["Código TUSS de Eletroacupuntura não configurado ou inválido: o lote com guia de eletro não é gerado " +
-               "enquanto ele não for informado em Parâmetros (8 números, diferente do código da acupuntura)."];
+        var eletros = codigos.Where(c => c.Baixado && c.Tipo == TipoCodigo.Eletroacupuntura).ToList();
+        if (eletros.Count == 0) return [];
+        var bloqueios = new List<string>();
+        if (!GuiaAnsNaBaixa.TussDaEletroValido(prestador.CodigoTuss(TipoCodigo.Eletroacupuntura)))
+            bloqueios.Add("Código TUSS de Eletroacupuntura não configurado ou inválido: o lote com guia de eletro não é gerado " +
+                          "enquanto ele não for informado em Parâmetros (8 números, diferente do código da acupuntura).");
+        // O código GRAVADO na guia também vale: guia salva antes da regra, ou editada à mão, com o TUSS da acupuntura.
+        var gravadas = eletros.Count(c => c.GuiaAns is { } g
+            && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento));
+        if (gravadas > 0)
+            bloqueios.Add($"{gravadas} guia(s) de eletroacupuntura estão gravadas com código de procedimento inválido " +
+                          "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de gerar o lote.");
+        return bloqueios;
     }
 
     /// <summary>Lote de guias (ENVIO_LOTE_GUIAS). Só entram guias já baixadas.</summary>

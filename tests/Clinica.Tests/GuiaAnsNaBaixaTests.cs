@@ -175,6 +175,28 @@ public class GuiaAnsNaBaixaTests : IDisposable
     public void Guia_completa_nao_tem_erro()
         => GuiaAnsNaBaixa.Validar(GuiaCompleta()).Should().BeEmpty();
 
+    [Theory]
+    [InlineData("31601014")]
+    [InlineData("10101012")]
+    [InlineData("123")]
+    [InlineData("3160101A")]
+    public void Eletro_com_codigo_da_acupuntura_da_consulta_ou_sem_8_digitos_e_recusada(string codigo)
+    {
+        var erros = GuiaAnsNaBaixa.Validar(GuiaCompleta() with { Tipo = TipoCodigo.Eletroacupuntura, CodigoProcedimento = codigo });
+
+        erros.Should().ContainKey(nameof(DadosGuiaConsultaAns.CodigoProcedimento));
+        erros[nameof(DadosGuiaConsultaAns.CodigoProcedimento)].Should().Contain("Código inválido para eletroacupuntura");
+    }
+
+    [Fact]
+    public void Eletro_com_TUSS_valido_passa_e_a_acupuntura_com_31601014_continua_passando()
+    {
+        GuiaAnsNaBaixa.Validar(GuiaCompleta() with { Tipo = TipoCodigo.Eletroacupuntura, CodigoProcedimento = "31602030" })
+            .Should().BeEmpty();
+        GuiaAnsNaBaixa.Validar(GuiaCompleta() with { Tipo = TipoCodigo.Acupuntura, CodigoProcedimento = "31601014" })
+            .Should().BeEmpty();
+    }
+
     [Fact]
     public void Guia_em_branco_acusa_cada_campo_obrigatorio_do_padrao_e_nenhum_opcional()
     {

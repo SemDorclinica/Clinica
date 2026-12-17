@@ -60,6 +60,28 @@ public class TissExportServiceTests
         TissExportService.BloqueiosDoLote([acupuntura], prestador).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("31601014")]
+    [InlineData("10101012")]
+    public void Lote_com_eletro_gravada_com_o_codigo_da_acupuntura_ou_da_consulta_e_bloqueado_mesmo_com_TUSS_do_prestador_valido(string gravado)
+    {
+        var (acupuntura, prestador) = CriarGuiaBaixada();
+        prestador.CodigosTuss[TipoCodigo.Eletroacupuntura] = "31602030";
+        var eletro = new CodigoFaturamento
+        {
+            Id = 101, AtendimentoId = 10, Atendimento = acupuntura.Atendimento,
+            Tipo = TipoCodigo.Eletroacupuntura, Ordem = OrdemCodigo.Segundo,
+            NumeroGuiaReal = "GUIA-124", DataBaixa = new DateOnly(2026, 7, 12),
+            GuiaAns = new GuiaTissConsulta { CodigoProcedimento = gravado }
+        };
+
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().ContainSingle(b => b.Contains("gravadas"));
+        var gerar = () => new TissExportService().GerarLoteXml([acupuntura, eletro], prestador, "9");
+        gerar.Should().Throw<InvalidOperationException>().WithMessage("*eletroacupuntura*");
+        eletro.GuiaAns.CodigoProcedimento = "31602030";
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().BeEmpty();
+    }
+
     [Fact]
     public void Lote_com_eletro_e_TUSS_proprio_gera_com_o_codigo_da_eletro()
     {

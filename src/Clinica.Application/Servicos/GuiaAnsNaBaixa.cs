@@ -36,6 +36,13 @@ public sealed record DadosGuiaConsultaAns
     public string CodigoTabela { get; init; } = string.Empty;
     public string TipoConsulta { get; init; } = string.Empty;
     public string CodigoProcedimento { get; init; } = string.Empty;
+
+    /// <summary>
+    /// O tipo do código de faturamento a que esta guia pertence (a Application o põe a partir do
+    /// código; o que vem do formulário não vale). Nulo = não informado: sem as regras por tipo.
+    /// </summary>
+    public TipoCodigo? Tipo { get; init; }
+
     public decimal? ValorProcedimento { get; init; }
     public string? Observacao { get; init; }
 
@@ -240,6 +247,17 @@ public static partial class GuiaAnsNaBaixa
                + ", e a guia não entra no lote. Confira a guia de novo com o token.";
     }
 
+    /// <summary>A recusa de um código que não serve à eletroacupuntura.</summary>
+    public const string CodigoInvalidoParaEletro =
+        "Código inválido para eletroacupuntura: não use o da acupuntura (31601014) nem o da consulta (10101012).";
+
+    /// <summary>TUSS próprio da eletro: 8 números, diferente do da acupuntura e do da consulta.</summary>
+    public static bool TussDaEletroValido(string? codigo)
+    {
+        var c = (codigo ?? string.Empty).Trim();
+        return c.Length == 8 && c.All(char.IsAsciiDigit) && c != "31601014" && c != "10101012";
+    }
+
     /// <summary>
     /// O que impede gravar a guia: campo → frase. Vazio = pode. São as exigências do XSD 4.01.00
     /// da guia de consulta (obrigatoriedade, tamanho e domínio); o que o padrão não exige, não
@@ -274,6 +292,11 @@ public static partial class GuiaAnsNaBaixa
         else if (d.DataAtendimento > DateOnly.FromDateTime(DateTime.Today))
             erros[nameof(d.DataAtendimento)] = "A data do atendimento não pode ser futura.";
         Texto(erros, nameof(d.CodigoProcedimento), d.CodigoProcedimento, 10, "Informe o código do procedimento");
+        // A eletro tem TUSS próprio: digitar o da acupuntura/consulta (ou algo que não é TUSS) iria
+        // para o PDF, a autorização e o lote, que leem o que ficou gravado na guia.
+        if (d.Tipo == TipoCodigo.Eletroacupuntura && !erros.ContainsKey(nameof(d.CodigoProcedimento))
+            && !TussDaEletroValido(d.CodigoProcedimento))
+            erros[nameof(d.CodigoProcedimento)] = CodigoInvalidoParaEletro;
         if (d.ValorProcedimento is not { } valor)
             erros[nameof(d.ValorProcedimento)] = "Informe o valor do procedimento.";
         else if (valor <= 0)
@@ -833,6 +856,9 @@ public sealed class GuiaAnsEmEdicao
     public string TipoConsulta { get; set; } = string.Empty;
     public string CodigoProcedimento { get; set; } = string.Empty;
 
+    /// <summary>O tipo do código de faturamento desta guia (a tela o põe ao abrir).</summary>
+    public TipoCodigo? Tipo { get; set; }
+
     /// <summary>O valor como está no campo: "139,00".</summary>
     public string ValorTexto { get; set; } = string.Empty;
 
@@ -954,6 +980,7 @@ public sealed class GuiaAnsEmEdicao
         CodigoTabela = d.CodigoTabela,
         TipoConsulta = d.TipoConsulta,
         CodigoProcedimento = d.CodigoProcedimento,
+        Tipo = d.Tipo,
         ValorTexto = d.ValorProcedimento is { } v ? v.ToString("N2", PtBr) : string.Empty,
         Observacao = d.Observacao
     };
@@ -983,6 +1010,7 @@ public sealed class GuiaAnsEmEdicao
         CodigoTabela = CodigoTabela,
         TipoConsulta = TipoConsulta,
         CodigoProcedimento = CodigoProcedimento.Trim(),
+        Tipo = Tipo,
         ValorProcedimento = LerValor(ValorTexto),
         Observacao = Observacao,
         Modelo = Modelo,

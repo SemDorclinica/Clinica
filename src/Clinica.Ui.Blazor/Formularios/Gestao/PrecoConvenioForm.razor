@@ -77,7 +77,7 @@
 
             @if (_tipo == TipoCodigo.Eletroacupuntura)
             {
-                <Aviso Tom="atencao" Texto="O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro (ex.: R$ 350,00) menos o da acupuntura (R$ 106,33) = R$ 243,67. Nunca cadastre os R$ 350,00 inteiros aqui: a sessão passaria a valer R$ 456,33 e o repasse e a previsão inflam." />
+                <Aviso Tom="atencao" Texto="@AvisoDoComplemento" />
             }
 
             <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (a conciliação só propõe preço ativo)</label>
@@ -115,6 +115,14 @@
     private string? _falhaAoAbrir, _mensagem, _erroConvenio, _erroValor;
     private bool _ocupado;
 
+    private IReadOnlyList<PrecoConvenio> _tabela = [];
+
+    private decimal? _precoDaAcupuntura => PrecoConvenioService
+        .Escolher(_tabela.Where(p => p.Ativo), _convenio, TipoCodigo.Acupuntura, DateOnly.FromDateTime(DateTime.Today))?.Valor;
+
+    /// <summary>O complemento da eletro: o preço da sessão com eletro (R$ 350,00) menos o da acupuntura DESTE convênio.</summary>
+    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(_precoDaAcupuntura);
+
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
 
     private static string? Vazio(ChangeEventArgs e) => e.Value?.ToString() is { Length: > 0 } v ? v : null;
@@ -128,10 +136,10 @@
             // Sequencial no mesmo escopo: é o mesmo DbContext.
             var catalogo = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             PrecoConvenio? existente = null;
+            _tabela = await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
             if (PrecoId != 0)
             {
-                existente = (await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync())
-                    .FirstOrDefault(p => p.Id == PrecoId);
+                existente = _tabela.FirstOrDefault(p => p.Id == PrecoId);
                 if (existente is null)
                 {
                     _falhaAoAbrir = "Preço não encontrado — ele pode ter sido excluído em outra máquina.";
