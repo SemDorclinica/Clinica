@@ -343,6 +343,42 @@ public sealed class ParametrosService
 
     private sealed record CoberturaGravada(string[]? Modalidades, string[]? Especialidades, int IntervaloDias);
 
+    // ---- Prazo de pagamento por operadora (dez/2026, Gerente #15) ----
+
+    /// <summary>
+    /// Em quantos dias cada operadora paga, e contados de quê. Nasce VAZIO: a clínica informa; sem
+    /// prazo a previsão fica "em aberto" e a Mesa mostra a pendência. Chave = código do convênio.
+    /// </summary>
+    public const string ChavePrazoDePagamento = "PrazoDePagamentoDosConveniosV1";
+
+    public static readonly string[] ReferenciasDoPrazo = ["Atendimento", "EnvioDoLote", "Competencia"];
+
+    public async Task<IReadOnlyDictionary<string, PrazoDePagamento>> PrazosDePagamentoAsync(CancellationToken ct = default)
+    {
+        var json = await _repo.ObterConfiguracaoAsync(ChavePrazoDePagamento, ct);
+        var vazio = new Dictionary<string, PrazoDePagamento>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(json)) return vazio;
+        try
+        {
+            var lido = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, PrazoDePagamento>>(json) ?? [];
+            return new Dictionary<string, PrazoDePagamento>(lido.Where(p => p.Value.Dias is > 0 and <= 365), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (System.Text.Json.JsonException) { return vazio; }
+    }
+
+    /// <summary>Grava o prazo do convênio; dias nulos ou zero REMOVE (volta a "em aberto").</summary>
+    public async Task DefinirPrazoDePagamentoAsync(string convenioCodigo, int? dias, string referencia, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(convenioCodigo)) throw new InvalidOperationException("Escolha o convênio.");
+        if (dias is < 0 or > 365) throw new InvalidOperationException("Informe um prazo entre 1 e 365 dias.");
+        if (!ReferenciasDoPrazo.Contains(referencia)) throw new InvalidOperationException("Escolha de quando o prazo conta.");
+        var todos = (await PrazosDePagamentoAsync(ct)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        if (dias is > 0) todos[convenioCodigo] = new PrazoDePagamento(dias.Value, referencia);
+        else todos.Remove(convenioCodigo);
+        await _repo.SalvarConfiguracaoAsync(ChavePrazoDePagamento, System.Text.Json.JsonSerializer.Serialize(todos), ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     // ---- Tela que o PACIENTE vê: REMOVIDA em out/2026 (decisão da direção) ----
     // A chave "TelaDoPacienteDispositivo" pode continuar gravada nas bases que a usaram:
     // ninguém mais a lê nem a grava, e apagá-la exigiria migration por nada. A coleta da
@@ -749,3 +785,6 @@ public sealed class ParametrosService
         await _repo.SalvarAsync(ct);
     }
 }
+
+/// <summary>Prazo de pagamento de uma operadora: dias e a referência de contagem (Atendimento, EnvioDoLote ou Competencia).</summary>
+public sealed record PrazoDePagamento(int Dias, string Referencia);
