@@ -363,7 +363,11 @@ public sealed class CatalogoDaGestaoTests
     {
         // A chave continua existindo (como aba ou item oculto), com tela, mesmo quando mudou de setor.
         foreach (var chave in new[] { "fluxo-caixa", "contas", "campanhas", "origens-pacientes", "comissao-recuperacao", "painel-recepcao", "agenda", "equipe", "estoque", "precos-convenio" })
-            Assert.NotNull(CatalogoV2.ItemDe(chave)?.Tela);
+        {
+            // A Agenda é um item de abas (cada aba abre a sua tela): sem componente próprio, com abas.
+            var item = CatalogoV2.ItemDe(chave);
+            Assert.True(item is not null && (item.Tela is not null || item.Abas.Length > 0), $"A chave antiga {chave} não abre nada.");
+        }
     }
 
     [Fact]
