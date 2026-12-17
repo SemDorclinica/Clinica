@@ -114,6 +114,6 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         p.SemPreco.Should().Be(1);
         p.Total.Should().Be(206.33m);
         p.Fecha.Should().BeTrue();
-        p.PorConvenio.Select(c => c.Convenio).Should().Contain(["Unimed", "Petrobras"].Select(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo));
+        p.PorConvenio.Select(c => c.Convenio).Should().Contain(new[] { "Unimed", "Petrobras" }.Select(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo));
     }
 }
