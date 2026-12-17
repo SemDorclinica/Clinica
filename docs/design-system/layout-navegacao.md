@@ -250,11 +250,13 @@ O que passou a valer, e é conferido por `tools/verificar-suite.py` (checagens 1
 Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente muda assim:
 
 - **Um grupo GESTÃO** (o rótulo que já existe; não há mais FINANCEIRO nem Direção, nem um segundo
-  grupo com o nome Gestão) reúne o que era a Direção, as coisas de gerente e o Financeiro. A **Mesa da
-  direção é o primeiro item**; depois vêm o setor **Agenda e recepção** (Início, as abas da Agenda,
-  Profissionais e salas e as de Minha agenda: mesmas telas, rótulos e permissões) e os setores
-  do Financeiro unificado (Desempenho, Conformidade, Administração, Resultado e projeção, Convênios,
-  Caixa, Contas, Recebimentos e conciliação, Guias e TISS, Repasse). Cada chave aparece uma vez só
+  grupo com o nome Gestão) reúne o que era a Direção, as coisas de gerente e o Financeiro, em setores
+  (mapa do Design de 17/12, 11:52): **Visão geral** (a Mesa é a primeira aba; Pendências, Conferência
+  do circuito, Indicadores, Produção, Tendências, Auditoria do atendimento), **Agenda e recepção**,
+  **Pacientes e campanhas**, **Receitas** (com Previsão por convênio e faixa e as guias e o TISS),
+  **Despesas**, **Caixa e bancos**, **Repasse** (Apuração, Repasses, Regras de repasse),
+  **Planejamento**, **Estoque e compras**, **Administração** e **Auditoria**. A fonte é
+  `NavegacaoGerenteV2.Mapa`. Cada chave aparece uma vez só
   (tabela 3.1.1 do mapa do Design): `direcao-dinheiro` sai, `precos` se divide entre Convênios
   (`precos-convenio`) e Repasse (`repasse-medico`), e o Particular (`particular`, `pacotes`,
   `precos-particular`, `pagamentos-recepcao`) volta a Paciente.
