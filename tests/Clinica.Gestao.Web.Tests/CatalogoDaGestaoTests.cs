@@ -151,6 +151,18 @@ public sealed class CatalogoDaGestaoTests
 
     [Theory]
     [InlineData(PerfilAcesso.Profissional)]
+    [InlineData(PerfilAcesso.Psicologia)]
+    public void Quem_atende_ve_so_a_area_do_app_Consultorio_e_abre_no_Hoje(PerfilAcesso perfil)
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(perfil), () => { });
+        Assert.Equal(["Clínico"], m.Barra.Select(g => g.Rotulo));
+        Assert.Equal("consultorio-meu-dia", m.ChaveAtual);
+        Assert.Null(m.FalhaDaTela);
+        Assert.False(m.Conhece("fila"));
+        Assert.False(m.Conhece("painel-direcao"));
+    }
+
+    [Theory]
     [InlineData(PerfilAcesso.Enfermagem)]
     [InlineData(PerfilAcesso.Financeiro)]
     public void Perfil_que_a_gestao_nao_mostra_nao_ve_area_nenhuma(PerfilAcesso perfil)

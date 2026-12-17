@@ -214,8 +214,8 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(PerfilAcesso.Profissional, "equipe", false, false)] // quem atende vai ao posto, não à gestão
-    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]
+    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]  // a enfermagem vai ao posto, não à gestão
+    [InlineData(PerfilAcesso.Profissional, "paciente", false, false)]   // médico, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Recepcao, "paciente", false, false)]   // recepção, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Gerente, "revogada", false, false)]  // saiu do portal
     [InlineData(PerfilAcesso.Gerente, "paciente", false, false)]  // tablet com o paciente
@@ -238,7 +238,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var sessao = new SessaoDoPortalNaGestao(db, TimeProvider.System);
         Assert.NotNull(await sessao.ReconferirAsync(id, default));
         var u = db.Usuarios.Single(x => x.Id == db.SessoesTablet.Single(t => t.Id == id).UsuarioId);
-        u.Perfil = PerfilAcesso.Profissional;   // a direção trocou o perfil na tela de Acessos
+        u.Perfil = PerfilAcesso.Enfermagem;   // a direção trocou o perfil na tela de Acessos
         await db.SaveChangesAsync();
         Assert.Null(await sessao.ReconferirAsync(id, default));
     }
