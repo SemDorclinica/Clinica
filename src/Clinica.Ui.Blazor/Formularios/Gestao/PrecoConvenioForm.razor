@@ -75,6 +75,11 @@
             </div>
             <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. A guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
 
+            @if (_tipo == TipoCodigo.Eletroacupuntura)
+            {
+                <Aviso Tom="atencao" Texto="Sessão com eletro = acupuntura + eletro. Confirme se R$ 350,00 é o valor da eletro ou da sessão inteira (nesse caso, o item eletro passa a valer R$ 243,67)." />
+            }
+
             <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (a conciliação só propõe preço ativo)</label>
 
             <Aviso Tom="erro" Texto="@_mensagem" />

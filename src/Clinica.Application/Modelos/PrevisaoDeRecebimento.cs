@@ -14,7 +14,8 @@ public sealed record GuiaNaPrevisao(
     decimal Recebido,
     decimal? ALancar,
     DateOnly? VencimentoLancado,
-    decimal? PrecoDeTabela);
+    decimal? PrecoDeTabela,
+    bool Eletro = false);
 
 /// <summary>Um horário ainda por vir, de paciente de convênio, até o fim do mês.</summary>
 public sealed record AgendadoNaPrevisao(string ConvenioCodigo, decimal? PrecoDeTabela);
@@ -38,7 +39,9 @@ public sealed record PrevisaoDeRecebimento(
     FaixaDaPrevisao SeTodosVierem,
     int ValidadoSemDataDePagamento,
     decimal? Meta,
-    IReadOnlyList<ConvenioNaPrevisao> PorConvenio)
+    IReadOnlyList<ConvenioNaPrevisao> PorConvenio,
+    FaixaDaPrevisao? EletroContada = null,
+    int EletroSemSegundoCodigo = 0)
 {
     /// <summary>O que entra na conta: recebido + validado a receber + a apurar com preço.</summary>
     public decimal Total => JaRecebido.Valor + ValidadoAReceber.Valor + AApurarComPreco.Valor;
@@ -72,10 +75,18 @@ public static class PrevisaoDeRecebimentoDoMes
         var porConvenio = new Dictionary<string, (decimal Rec, decimal Val, decimal Apu, int Sem)>(StringComparer.OrdinalIgnoreCase);
         decimal recebido = 0, validado = 0, apurar = 0;
         int nRecebido = 0, nValidado = 0, nApurar = 0, semPreco = 0, validadoSemData = 0;
+        // Eletro: item próprio, só conta com o 2º código obtido (baixado); sem ele não há item (#15).
+        decimal eletroValor = 0; int nEletro = 0, eletroSemSegundo = 0;
 
         foreach (var g in guias)
         {
+            if (g.Eletro && !g.Baixada && g.Recebido <= 0m)
+            {
+                eletroSemSegundo++;
+                continue;
+            }
             porConvenio.TryGetValue(g.ConvenioCodigo, out var c);
+            var antes = c.Rec + c.Val + c.Apu;
             if (g.Recebido > 0m)
             {
                 // Já entrou dinheiro nesta guia: a guia é do "recebido", seja qual for o resto.
@@ -98,6 +109,7 @@ public static class PrevisaoDeRecebimentoDoMes
             }
             else { semPreco++; c.Sem++; }
             porConvenio[g.ConvenioCodigo] = c;
+            if (g.Eletro && c.Rec + c.Val + c.Apu > antes) { eletroValor += c.Rec + c.Val + c.Apu - antes; nEletro++; }
         }
 
         var seVierem = agendados.Where(a => a.PrecoDeTabela is > 0m).ToList();
@@ -114,6 +126,8 @@ public static class PrevisaoDeRecebimentoDoMes
             new FaixaDaPrevisao(seVierem.Sum(a => a.PrecoDeTabela!.Value), seVierem.Count),
             validadoSemData,
             meta is > 0m ? meta : null,
-            linhas);
+            linhas,
+            new FaixaDaPrevisao(eletroValor, nEletro),
+            eletroSemSegundo);
     }
 }

@@ -45,7 +45,8 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
                 c.Id, codigoConvenio, c.Baixado, realizado,
                 previstos.Count == 0 ? null : previstos.Sum(l => l.Valor),
                 previstos.Select(l => l.DataVencimento).Where(d => d is not null).DefaultIfEmpty(null).Min(),
-                preco?.Valor);
+                preco?.Valor,
+                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura);
         }).ToList();
 
         var agora = hoje.ToDateTime(TimeOnly.MinValue);
