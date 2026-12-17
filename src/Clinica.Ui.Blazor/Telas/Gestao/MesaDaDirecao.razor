@@ -487,14 +487,14 @@
             var lerCrm = Tentar(() => Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa?>(
                 async s => await s.MesaAsync(hoje, agora)), "resumos do CRM não puderam ser lidos");
 
+            // A previsão corre junto com o painel (não espera por ele: a meta da régua entra depois).
+            var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
+                s => s.MesAsync(hoje, null)), "previsão de recebimento não pôde ser lida");
+
             PainelDirecao painel;
             using (var escopo = Escopo())
                 painel = await escopo.ServiceProvider.GetRequiredService<PainelDirecaoService>().MontarAsync(hoje, agora: agora);
             if (geracao != _geracao || Descartada) return;
-
-            // A previsão usa a meta da régua, por isso começa quando o painel chega.
-            var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
-                s => s.MesAsync(hoje, MesaDaDirecaoNaTela.Regua(painel).Meta)), "previsão de recebimento não pôde ser lida");
 
             // O que já chegou aparece: o painel é a régua, os números e a pauta.
             _agora = agora;
@@ -523,7 +523,8 @@
             _crm = crm;
             _crmFalhou = crmFalhou;
             _crmLido = true;
-            _previsao = previsao;
+            var metaDaRegua = MesaDaDirecaoNaTela.Regua(painel).Meta;
+            _previsao = previsao is null ? null : previsao with { Meta = metaDaRegua is > 0m ? metaDaRegua : null };
             _previsaoFalhou = previsaoFalhou;
             _previsaoLida = true;
         }
