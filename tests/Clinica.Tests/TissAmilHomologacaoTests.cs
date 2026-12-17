@@ -111,6 +111,47 @@ public sealed class TissAmilHomologacaoTests : IDisposable
     }
 
     [Fact]
+    public async Task A_eletroacupuntura_e_recusada_nos_dois_caminhos_com_o_TUSS_vazio_ou_o_da_acupuntura()
+    {
+        await ProntoAsync();
+        var carteira = TissBancoDeTeste.CarteiraFicticia;
+
+        // 1) --exemplo sem --procedimento e sem TUSS da eletro cadastrado
+        var (saida1, erro1) = (new StringWriter(), new StringWriter());
+        (await Executar(saida1, erro1, "testar-lote", Amil, "--exemplo", "--tipo", "eletroacupuntura", "--carteira", carteira, "--operador", Op)).Should().Be(1);
+        erro1.ToString().Should().Contain("TUSS da eletro ainda não foi informado");
+
+        // 2) --exemplo COM --procedimento 31601014 (o da acupuntura): era o furo
+        var (saida2, erro2) = (new StringWriter(), new StringWriter());
+        (await Executar(saida2, erro2, "testar-lote", Amil, "--exemplo", "--tipo", "eletroacupuntura", "--procedimento", "31601014",
+            "--carteira", carteira, "--operador", Op)).Should().Be(1);
+        erro2.ToString().Should().Contain("é o da acupuntura");
+
+        _rede.Idas.Should().BeEmpty("a guia de eletro recusada não vai à rede");
+    }
+
+    [Fact]
+    public async Task O_tipo_invalido_diz_que_a_eletroacupuntura_tambem_serve()
+    {
+        await ProntoAsync();
+        var (saida, erro) = (new StringWriter(), new StringWriter());
+        (await Executar(saida, erro, "testar-lote", Amil, "--exemplo", "--tipo", "xyz", "--carteira", TissBancoDeTeste.CarteiraFicticia, "--operador", Op)).Should().Be(2);
+        erro.ToString().Should().Contain("eletroacupuntura");
+    }
+
+    [Fact]
+    public void O_procedimento_da_eletro_recusa_vazio_31601014_e_o_que_nao_tem_8_numeros_e_aceita_o_proprio()
+    {
+        ComandosDoConector.ProcedimentoDaEletro(null, null).Recusa.Should().NotBeNull();
+        ComandosDoConector.ProcedimentoDaEletro(" ", null).Recusa.Should().NotBeNull();
+        ComandosDoConector.ProcedimentoDaEletro("31601014", null).Recusa.Should().Contain("acupuntura");
+        ComandosDoConector.ProcedimentoDaEletro(null, "31601014").Recusa.Should().Contain("acupuntura");
+        ComandosDoConector.ProcedimentoDaEletro("123", null).Recusa.Should().Contain("8 números");
+        ComandosDoConector.ProcedimentoDaEletro(null, "31602030").Tuss.Should().Be("31602030");
+        ComandosDoConector.ProcedimentoDaEletro("31602030", "99999999").Tuss.Should().Be("31602030");
+    }
+
+    [Fact]
     public async Task O_lote_de_exemplo_vai_a_homologacao_em_4_03_00_UTF_8_com_o_envio_desligado_mostra_o_protocolo_e_nao_grava_nada()
     {
         await ProntoAsync();

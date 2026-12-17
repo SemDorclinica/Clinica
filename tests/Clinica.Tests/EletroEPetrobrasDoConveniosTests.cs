@@ -67,6 +67,24 @@ public class EletroEPetrobrasDoConveniosTests : IDisposable
     }
 
     [Fact]
+    public async Task O_prestador_do_lote_real_nunca_leva_a_eletro_com_o_TUSS_da_acupuntura()
+    {
+        await _parametros.SalvarPrestadorAsync(new DadosPrestador
+        {
+            CodigosTuss = new() { [TipoCodigo.Acupuntura] = "31601014", [TipoCodigo.Eletroacupuntura] = "31601014" }
+        });
+        (await _parametros.ObterPrestadorAsync()).CodigoTuss(TipoCodigo.Eletroacupuntura).Should().BeEmpty("o lote acusa 'não configurado'");
+
+        await _parametros.SalvarPrestadorAsync(new DadosPrestador { CodigosTuss = new() { [TipoCodigo.Eletroacupuntura] = "abc" } });
+        (await _parametros.ObterPrestadorAsync()).CodigoTuss(TipoCodigo.Eletroacupuntura).Should().BeEmpty();
+
+        await _parametros.SalvarTussDaEletroAsync("31602030");
+        var prestador = await _parametros.ObterPrestadorAsync();
+        prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Should().Be("31602030");
+        prestador.CodigoTuss(TipoCodigo.Acupuntura).Should().NotBe("31602030");
+    }
+
+    [Fact]
     public void Petrobras_sem_preco_avisa_por_tipo_e_com_preco_nao_avisa()
     {
         var hoje = new DateOnly(2026, 12, 17);

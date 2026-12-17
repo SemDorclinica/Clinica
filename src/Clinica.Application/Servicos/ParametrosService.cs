@@ -794,6 +794,13 @@ public sealed class ParametrosService
     /// <summary>Dados do prestador salvos no banco (vazios se nunca configurados).</summary>
     public async Task<DadosPrestador> ObterPrestadorAsync(CancellationToken ct = default)
     {
+        var prestador = await LerPrestadorAsync(ct);
+        await AplicarTussDaEletroAsync(prestador, ct);
+        return prestador;
+    }
+
+    private async Task<DadosPrestador> LerPrestadorAsync(CancellationToken ct)
+    {
         var json = await _repo.ObterConfiguracaoAsync(ChavePrestador, ct);
         if (string.IsNullOrWhiteSpace(json))
             return new DadosPrestador();
@@ -809,6 +816,26 @@ public sealed class ParametrosService
             Diagnostico.Registrar("Parâmetros — dados do prestador corrompidos", ex);
             return new DadosPrestador();
         }
+    }
+
+    /// <summary>
+    /// O TUSS da eletro que o LOTE REAL, o PDF e a proposta da guia leem (todos passam por
+    /// <see cref="DadosPrestador.CodigoTuss"/>): vale o parâmetro próprio da eletro; sem ele, o da tela de
+    /// códigos do faturamento, MAS só se tiver 8 números e não for o da acupuntura. Do contrário fica vazio
+    /// e o lote acusa "Código TUSS de Eletroacupuntura não configurado": a eletro nunca sai com o código
+    /// da acupuntura nem com o da consulta (#15, 17/12/2026).
+    /// </summary>
+    private async Task AplicarTussDaEletroAsync(DadosPrestador prestador, CancellationToken ct)
+    {
+        var proprio = await ObterTussDaEletroAsync(ct);
+        var doFaturamento = prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Trim();
+        var valido = proprio is not null && proprio != TussDaAcupuntura && ConfiguracoesFaturamentoNaTela.CodigoTussServe(proprio)
+            ? proprio
+            : ConfiguracoesFaturamentoNaTela.CodigoTussServe(doFaturamento) && doFaturamento != TussDaAcupuntura
+                ? doFaturamento
+                : null;
+        if (valido is null) prestador.CodigosTuss.Remove(TipoCodigo.Eletroacupuntura);
+        else prestador.CodigosTuss[TipoCodigo.Eletroacupuntura] = valido;
     }
 
     public async Task SalvarPrestadorAsync(DadosPrestador dados, CancellationToken ct = default)

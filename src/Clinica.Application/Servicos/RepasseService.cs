@@ -33,7 +33,8 @@ public sealed record RepasseCalculado(
 ///    não vai guardar: é entidade do faturamento congelado). O agendamento guarda os
 ///    dois — profissional e o atendimento que ele gerou —, e é por essa ponte que a
 ///    produção de cada um é apurada.
-/// 2. <b>A receita considerada é a que ENTROU.</b> Repasse sobre o que foi faturado e
+/// 2. <b>Convênio: a base é o ATENDIDO a preço de tabela</b> (#15 v2) — ver a apuração abaixo.
+///    <b>Particular e o resto: a receita considerada é a que ENTROU.</b> Repasse sobre o que foi faturado e
 ///    não recebido faria a clínica pagar por dinheiro que não tem. Só entram lançamentos
 ///    de entrada não cancelados ligados àqueles atendimentos.
 /// </summary>
@@ -277,16 +278,36 @@ public sealed class RepasseService
             .GroupBy(l => l.AtendimentoId!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
 
-        // A sessão com eletro tem dois itens (#15, 17/12/2026): a eletro só entra na base do percentual
-        // quando o 2º código foi obtido (RepasseDaSessaoComEletro). O fixo já paga UMA vez por sessão.
+        // O repasse de CONVÊNIO sai do ATENDIDO, não do recebido (#15, v2, 17/12/2026): o recebimento do convênio
+        // chega semanas depois e nunca foi lançado por sessão, então a base pelo lançamento dava zero. Cada
+        // sessão vira seus itens (um por código válido, ao preço de tabela do convênio na data do atendimento) e
+        // a conta é a de RepasseDaSessaoComEletro: a eletro só entra com o 2º código obtido. Sessão sem item com
+        // preço (particular, convênio sem tabela) segue pelo lançamento que ENTROU, como sempre.
         var emitidos = atendimentoIds.Count == 0
             ? []
             : (await _repo.CodigosNoPeriodoAsync(inicio, fim, ct))
-                .Where(c => atendimentoIds.Contains(c.AtendimentoId))
+                .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null)
                 .ToList();
+        var tabela = emitidos.Count == 0
+            ? []
+            : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
+        var itensPorAtendimento = new Dictionary<int, List<ItemDaSessao>>();
+        foreach (var c in emitidos)
+        {
+            var paciente = c.Atendimento?.Paciente;
+            if (paciente is null) continue;
+            var preco = PrecoConvenioService.Escolher(
+                tabela, paciente.ConvenioCodigo ?? paciente.Convenio.ToString(), c.Tipo, c.Atendimento!.Data, c.Especialidade);
+            if (preco is null || preco.Valor <= 0m) continue; // sem preço: "a apurar", fora da base
+            if (!itensPorAtendimento.TryGetValue(c.AtendimentoId, out var itens))
+                itensPorAtendimento[c.AtendimentoId] = itens = [];
+            itens.Add(new ItemDaSessao(c.Tipo, preco.Valor, c.CodigoObtido));
+        }
+
+        // Sessão SEM item de tabela: a eletro sem 2º código continua fora da base do lançamento.
         var eletroSemCodigo = emitidos
-            .Where(c => RepasseDaSessaoComEletro.ItensQueContam(
-                [new ItemDaSessao(c.Tipo, 0m, c.CodigoObtido)]).Count == 0)
+            .Where(c => !itensPorAtendimento.ContainsKey(c.AtendimentoId)
+                        && RepasseDaSessaoComEletro.ItensQueContam([new ItemDaSessao(c.Tipo, 0m, c.CodigoObtido)]).Count == 0)
             .Select(c => c.Id)
             .ToHashSet();
         if (eletroSemCodigo.Count > 0)
@@ -311,14 +332,23 @@ public sealed class RepasseService
                 ? grupo.ToList()
                 : grupo.Where(a => AtendeAoFiltro(regra, a)).ToList();
 
-            var receita = doProfissional
-                .Where(a => a.AtendimentoId is not null)
+            // Sessões com itens de tabela (convênio) à parte das que seguem pelo lançamento (particular etc.).
+            var comItens = doProfissional
+                .Where(a => a.AtendimentoId is { } id && itensPorAtendimento.ContainsKey(id))
+                .GroupBy(a => a.AtendimentoId!.Value)
+                .Select(g => itensPorAtendimento[g.Key])
+                .ToList();
+            var porLancamento = doProfissional
+                .Where(a => a.AtendimentoId is not null && !itensPorAtendimento.ContainsKey(a.AtendimentoId.Value))
                 .Sum(a => receitaPorAtendimento.TryGetValue(a.AtendimentoId!.Value, out var v) ? v : 0m);
+            var receita = porLancamento
+                + comItens.Sum(itens => RepasseDaSessaoComEletro.ItensQueContam(itens).Sum(i => i.Valor));
 
             var valor = regra is null
                 ? 0m
                 : regra.Base == BaseRepasse.PercentualDaReceita
-                    ? Math.Round(receita * (regra.Percentual ?? 0m) / 100m, 2)
+                    ? Math.Round(porLancamento * (regra.Percentual ?? 0m) / 100m, 2)
+                      + comItens.Sum(itens => RepasseDaSessaoComEletro.Calcular(regra.Base, regra.Percentual, null, itens))
                     // O CASAL (dez/2026, fatia 1; decisão do dono: o casal particular é 1 item de
                     // repasse): o valor fixo conta o casal UMA vez — sem isto, pagaria em dobro.
                     : Math.Round((regra.ValorPorAtendimento ?? 0m) * Modelos.CasalNaAgenda.Consultas(doProfissional), 2);
