@@ -46,6 +46,9 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveEstoqueMateriais = "estoque-materiais";
     public const string ChaveEstoqueCusto = "estoque-custo";
     public const string ChaveEstoqueSaldos = "estoque-saldos";
+    public const string ChaveEstoqueMovimentos = "estoque-movimentos";
+    public const string ChaveEstoqueInventario = "estoque-inventario";
+    public const string ChaveEstoqueCompras = "estoque-compras";
     public const string ChaveContasAReceber = "contas-receber";
     public const string ChaveContasAPagar = "contas-pagar";
     public const string ChaveRepasses = "repasses";
@@ -153,6 +156,21 @@ public sealed class ModuloFinanceiro : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveEstoqueCusto, Rotulo = "Custo por sessão", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMovimentos, Rotulo = "Movimentos do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueInventario, Rotulo = "Inventário do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueCompras, Rotulo = "Compras do estoque", Glifo = "\uE7B8", Icone = "estoque",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
@@ -302,6 +320,9 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveEstoqueMinimo => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueAbaixoDoMinimo), servicos),
         ChaveEstoqueValidades => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueValidades), servicos),
         ChaveEstoqueMateriais => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueMateriais), servicos),
+        ChaveEstoqueMovimentos => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueMovimentos), servicos),
+        ChaveEstoqueInventario => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueInventario), servicos),
+        ChaveEstoqueCompras => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCompras), servicos),
         ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
         ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
         ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),

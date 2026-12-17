@@ -59,6 +59,10 @@
 
         @if (_aba == Aba.Itens)
         {
+            @if (DicaDoRecorte is { } dica)
+            {
+                <div class="cartao-corpo secao-aba"><p class="texto-secundario descricao-aba">@dica</p></div>
+            }
             <div class="filtros">
                 <Campo Rotulo="Buscar produto, código de barras, fabricante, grupo ou local" Classe="busca-larga">
                     <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25, armário 1" value="@_busca" @oninput="BuscaMudou" maxlength="120" /></div>
@@ -325,7 +329,16 @@
     /// </summary>
     [Parameter] public string? Foco { get; set; }
 
-    private bool SoAbaixoDoMinimo => Foco == "minimo";
+    private bool SoAbaixoDoMinimo => Foco is "minimo" or "compras";
+
+    /// <summary>A frase que diz o que o recorte faz (movimentos, inventário, compras); a tabela é a mesma dos itens.</summary>
+    private string? DicaDoRecorte => Foco switch
+    {
+        "movimentos" => "Use Movimentar para lançar entrada, saída de rotina ou perda, e o Extrato para conferir o saldo.",
+        "inventario" => "Use o botão de Inventário na linha do item para informar a quantidade contada.",
+        "compras" => "Itens no mínimo ou abaixo dele. Lista de compras baixa o que comprar, em CSV.",
+        _ => null
+    };
 
     private static readonly (ModoMateriais Modo, string Nome)[] ModosMateriais =
         [(ModoMateriais.Desativado, "Desativado"), (ModoMateriais.Gestao, "Somente gestão"), (ModoMateriais.Equipe, "Gestão e consultório")];

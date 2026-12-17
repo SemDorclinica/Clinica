@@ -838,6 +838,19 @@
     "componente": "Estoque"
    },
    {
+    "chave": "estoque-compras",
+    "rotulo": "Compras do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCompras"
+   },
+   {
     "chave": "estoque-custo",
     "rotulo": "Custo por sessão",
     "descricao": null,
@@ -849,6 +862,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "EstoqueCustoPorSessao"
+   },
+   {
+    "chave": "estoque-inventario",
+    "rotulo": "Inventário do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueInventario"
    },
    {
     "chave": "estoque-materiais",
@@ -875,6 +901,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "EstoqueAbaixoDoMinimo"
+   },
+   {
+    "chave": "estoque-movimentos",
+    "rotulo": "Movimentos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMovimentos"
    },
    {
     "chave": "estoque-saldos",

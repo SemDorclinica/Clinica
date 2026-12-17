@@ -825,6 +825,19 @@
     "componente": "Estoque"
    },
    {
+    "chave": "estoque-compras",
+    "rotulo": "Compras do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCompras"
+   },
+   {
     "chave": "estoque-custo",
     "rotulo": "Custo por sessão",
     "descricao": null,
@@ -836,6 +849,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "EstoqueCustoPorSessao"
+   },
+   {
+    "chave": "estoque-inventario",
+    "rotulo": "Inventário do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueInventario"
    },
    {
     "chave": "estoque-materiais",
@@ -862,6 +888,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "EstoqueAbaixoDoMinimo"
+   },
+   {
+    "chave": "estoque-movimentos",
+    "rotulo": "Movimentos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMovimentos"
    },
    {
     "chave": "estoque-saldos",
@@ -1928,7 +1967,7 @@
       "chave": "gestao-previsao-convenio"
      },
      {
-      "rotulo": "Preços",
+      "rotulo": "Tabela de preço",
       "chave": "precos-convenio"
      },
      {
@@ -2044,12 +2083,16 @@
       "chave": "estoque-validades"
      },
      {
-      "rotulo": "Materiais dos atendimentos",
-      "chave": "estoque-materiais"
+      "rotulo": "Movimentos",
+      "chave": "estoque-movimentos"
      },
      {
-      "rotulo": "Custo por sessão",
-      "chave": "estoque-custo"
+      "rotulo": "Inventário",
+      "chave": "estoque-inventario"
+     },
+     {
+      "rotulo": "Compras",
+      "chave": "estoque-compras"
      }
     ],
     "componente": null
@@ -2133,7 +2176,7 @@
    },
    {
     "chave": "v2-saidas",
-    "rotulo": "Saídas e pagamentos",
+    "rotulo": "Saídas",
     "descricao": null,
     "oculto": false,
     "requer": [],

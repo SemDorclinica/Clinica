@@ -347,7 +347,7 @@ public sealed class CatalogoDaGestaoTests
         // Rev. 6 (#15): dez setores na barra da Gestão, até seis abas cada, para caber em uma linha a 1366 e a 1024 px.
         var setores = CatalogoV2.Areas[0].Itens.Select(c => CatalogoV2.ItemDe(c)!).ToList();
         Assert.Equal(
-            ["Visão geral", "Agenda", "Entradas", "Saídas e pagamentos", "Guias", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
+            ["Visão geral", "Agenda", "Entradas", "Saídas", "Guias", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
             setores.Select(s => s.Rotulo));
         foreach (var setor in setores)
             Assert.True(setor.Abas.Length is >= 1 and <= 6, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
