@@ -34,8 +34,7 @@ builder.Services.AddScoped<ClinicDispatchBridge>();
 builder.Services.AddSingleton(new OpcoesDocumentoPeloWhatsApp(builder.Configuration["CRM_STAFF_DOCUMENTS_ENABLED"]=="true",
     builder.Configuration["CRM_STAFF_DOCUMENTS_PORTAL_URL"]??""));
 builder.Services.AddScoped<AssistenteWhatsAppService>();
-// O @SemDor com IA nos apps (Clinica#307): a fila de perguntas do chat dos apps e os avisos do CRM.
-builder.Services.AddScoped(sp=>new PerguntasAoSemDorService(sp.GetRequiredService<ClinicaDbContext>()));
+// O @SemDor nos apps (Clinica#307, sem IA): os avisos do CRM para o sino da Recepção.
 builder.Services.AddScoped<ClinicSemDorBridge>();
 // O lembrete de SMS 24h antes (LembreteSms__Ligado) SAIU na fase 3 Recepção×CRM (out/2026): a
 // confirmação é só a do WhatsApp no dia, pelo CRM, e quem manda SMS é só o CRM (CRM_SMS_*).
@@ -85,8 +84,6 @@ app.MapPost("/crm/v1/staff/notices/ack",async(StaffNoticeAck input,AssistenteWha
 // O @SemDor com IA nos apps (out/2026 — Clinica#307): o CRM lê a fila de perguntas do chat dos apps que as
 // regras não entenderam (a leitura é o pulso que os apps conferem), devolve a releitura da IA — e quem
 // responde é a clínica —, e manda a lista dos avisos "Atenção" para o sino da Recepção.
-app.MapGet("/crm/v1/staff/questions",(ClinicSemDorBridge bridge,CancellationToken ct)=>bridge.Questions(ct));
-app.MapPost("/crm/v1/staff/questions/answer",(StaffRewrite input,ClinicSemDorBridge bridge,CancellationToken ct)=>bridge.Answer(input,ct));
 app.MapPost("/crm/v1/semdor/alerts",(SemDorAlerts input,ClinicSemDorBridge bridge,CancellationToken ct)=>bridge.Alerts(input,ct));
 // A remarcação pedida pelo paciente (@SemDor, out/2026): a fila de mensagens ao paciente (ofertas com
 // botões e confirmações), o resultado de cada uma e o toque do paciente num horário. Sem chave de ligar

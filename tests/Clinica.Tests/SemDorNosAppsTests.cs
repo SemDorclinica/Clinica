@@ -160,7 +160,7 @@ public sealed class SemDorNosAppsTests : IDisposable
         (await db.SemDorNoCrm.AsNoTracking().SingleAsync()).PerguntasLidasEm.Should().Be(relogio);
     }
 
-    private ClinicSemDorBridge Ponte() => new(db, Fila());
+    private ClinicSemDorBridge Ponte() => new(db);
 
     private static SemDorAlert Aviso(string chave, string nome = "Maria José Fictícia", string link = "https://crm.exemplo/#inbox/c1")
         => new(chave, nome, "Sintoma grave", DateTimeOffset.UtcNow.AddMinutes(-3), link);
