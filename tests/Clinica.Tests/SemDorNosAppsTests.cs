@@ -76,15 +76,16 @@ public sealed class SemDorNosAppsTests : IDisposable
     }
 
     [Fact]
-    public async Task Com_o_CRM_passando_a_pergunta_entra_na_fila_e_a_resposta_diz_que_esta_relendo()
+    public async Task Com_o_CRM_passando_a_pergunta_nao_entra_na_fila_e_fica_a_ajuda_de_sempre()
     {
+        // #15: a releitura por IA saiu. Mesmo com o CRM "passando", nada vai à fila.
         await CrmPassou();
         await Chat().EnviarAsync(rayssa.Id, Sistema, new(NaoEntende));
 
-        (await Conversa(Sistema)).Last().Texto.Should().Be(SemDorNosAppsRegras.Relendo);
-        var p = await db.PerguntasAoSemDor.AsNoTracking().SingleAsync();
-        (p.UsuarioId, p.Conversa, p.Texto, p.Situacao).Should().Be((rayssa.Id, Sistema, NaoEntende, SemDorNosAppsRegras.Aguardando));
-        (await Fila().PendentesAsync()).Should().ContainSingle(x => x.Id == p.Id && x.Texto == NaoEntende);
+        var ultima = (await Conversa(Sistema)).Last();
+        ultima.Texto.Should().NotBe(SemDorNosAppsRegras.Relendo);
+        ultima.Texto.Should().Contain(SistemaEquipeRegras.TituloNaoEntendi);
+        (await db.PerguntasAoSemDor.CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -96,11 +97,17 @@ public sealed class SemDorNosAppsTests : IDisposable
         (await db.PerguntasAoSemDor.CountAsync()).Should().Be(0, "documento e pergunta conhecida não vão à IA");
     }
 
+    /// <summary>A releitura por IA deixou de ser chamada pelo chat (#15); o serviço da fila e a tabela ficam, e é por aqui que seguem cobertos.</summary>
+    private async Task EnfileiraDireto()
+    {
+        Fila().Enfileirar(rayssa.Id, Sistema, NaoEntende, relogio);
+        await db.SaveChangesAsync();
+    }
+
     [Fact]
     public async Task A_releitura_e_respondida_pela_clinica_uma_vez_so()
     {
-        await CrmPassou();
-        await Chat().EnviarAsync(rayssa.Id, Sistema, new(NaoEntende));
+        await EnfileiraDireto();
         var id = (await db.PerguntasAoSemDor.AsNoTracking().SingleAsync()).Id;
 
         (await Fila().ResponderAsync(id, "agenda de hoje")).Should().BeTrue();
@@ -118,8 +125,7 @@ public sealed class SemDorNosAppsTests : IDisposable
     [Fact]
     public async Task Quando_a_IA_nao_acha_pergunta_conhecida_vai_a_ajuda()
     {
-        await CrmPassou();
-        await Chat().EnviarAsync(rayssa.Id, Sistema, new(NaoEntende));
+        await EnfileiraDireto();
         var id = (await db.PerguntasAoSemDor.AsNoTracking().SingleAsync()).Id;
 
         await Fila().ResponderAsync(id, null);
@@ -131,8 +137,7 @@ public sealed class SemDorNosAppsTests : IDisposable
     [Fact]
     public async Task Pergunta_que_espera_demais_recebe_a_ajuda_e_sai_da_fila()
     {
-        await CrmPassou();
-        await Chat().EnviarAsync(rayssa.Id, Sistema, new(NaoEntende));
+        await EnfileiraDireto();
         relogio = relogio.Add(SemDorNosAppsRegras.Validade).AddSeconds(1);
 
         (await Fila().PendentesAsync()).Should().BeEmpty();
