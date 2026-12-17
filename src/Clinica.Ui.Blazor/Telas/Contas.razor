@@ -176,6 +176,9 @@
 @code {
     private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
     private int _horizonte = ContasDaTela.HorizontePadrao;
+    /// <summary>Que lado abre (Gerente v2, #15: "A receber" e "A pagar" são abas do menu novo): Entrada, Saida ou nulo para os dois.</summary>
+    [Parameter] public string? TipoInicial { get; set; }
+
     private TipoLancamento? _tipo;
     private IReadOnlyList<LancamentoFinanceiro> _abertas = [];
     private IReadOnlyList<LancamentoFinanceiro> Linhas = [];
@@ -201,7 +204,11 @@
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private string _tipoTexto => _tipo?.ToString() ?? string.Empty;
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _tipo = Enum.TryParse<TipoLancamento>(TipoInicial, out var inicial) ? inicial : null;
+        return CarregarAsync();
+    }
 
     protected override Task AoVoltarAsync() => CarregarAsync();
 

@@ -16,10 +16,13 @@
     <CabecalhoPagina Sobretitulo="Financeiro · Estoque" Titulo="Estoque"
                      Subtitulo="Materiais assistenciais, medicamentos e produtos de rotina. Acompanhe saldos, lotes, compras e consumos.">
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarTudoAsync"><Icone Nome="atualizar" /></button>
-        <button type="button" class="botao" @onclick="() => _validades = true" title="Lotes vencendo e itens abaixo do mínimo">
-            <Icone Nome="calendario" />Validades e mínimos
-            @if (_validadesLidas.Count + _faltando > 0) { <span class="contador-alerta">@(_validadesLidas.Count + _faltando)</span> }
-        </button>
+        @if (Foco is null)
+        {
+            <button type="button" class="botao" @onclick="() => _validades = true" title="Lotes vencendo e itens abaixo do mínimo">
+                <Icone Nome="calendario" />Validades e mínimos
+                @if (_validadesLidas.Count + _faltando > 0) { <span class="contador-alerta">@(_validadesLidas.Count + _faltando)</span> }
+            </button>
+        }
         <button type="button" class="botao" @onclick="ListaDeComprasAsync" title="O que está abaixo do mínimo e quanto comprar, em CSV"><Icone Nome="baixar" />Lista de compras</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(null)"
                 title="@(PodeEditar ? null : "Seu acesso não permite mexer no estoque.")"><Icone Nome="mais" />Novo item</button>
@@ -45,11 +48,14 @@
     }
 
     <section class="cartao lista-cartao">
-        <div class="abas abas-estoque" role="tablist">
-            <button type="button" role="tab" aria-selected="@(_aba == Aba.Itens ? "true" : "false")" @onclick="() => _aba = Aba.Itens">Itens</button>
-            <button type="button" role="tab" aria-selected="@(_aba == Aba.Materiais ? "true" : "false")" @onclick="() => _aba = Aba.Materiais">Materiais dos atendimentos</button>
-            <button type="button" role="tab" aria-selected="@(_aba == Aba.Custo ? "true" : "false")" @onclick="() => _aba = Aba.Custo">Custo por sessão</button>
-        </div>
+        @if (Foco is null)
+        {
+            <div class="abas abas-estoque" role="tablist">
+                <button type="button" role="tab" aria-selected="@(_aba == Aba.Itens ? "true" : "false")" @onclick="() => _aba = Aba.Itens">Itens</button>
+                <button type="button" role="tab" aria-selected="@(_aba == Aba.Materiais ? "true" : "false")" @onclick="() => _aba = Aba.Materiais">Materiais dos atendimentos</button>
+                <button type="button" role="tab" aria-selected="@(_aba == Aba.Custo ? "true" : "false")" @onclick="() => _aba = Aba.Custo">Custo por sessão</button>
+            </div>
+        }
 
         @if (_aba == Aba.Itens)
         {
@@ -74,7 +80,11 @@
             }
             else if (Itens.Count == 0)
             {
-                @if (_saldos.Count == 0)
+                @if (SoAbaixoDoMinimo && _saldos.Count > 0)
+                {
+                    <EstadoVazio Icone="ok" Titulo="Nenhum item abaixo do mínimo" Descricao="O estoque não pede reposição agora." />
+                }
+                else if (_saldos.Count == 0)
                 {
                     <EstadoVazio Icone="estoque" Titulo="Nenhum item cadastrado" Descricao="O saldo é a soma dos movimentos: cadastre o item e lance a entrada." />
                 }
@@ -125,6 +135,47 @@
                     </table>
                 </div>
                 <div class="rodape-lista">Itens com movimentação não se excluem: inative-os no cadastro para preservar o histórico. O saldo é a soma dos movimentos — o Extrato mostra quais.</div>
+            }
+        }
+        else if (_aba == Aba.Validades)
+        {
+            <div class="cartao-corpo secao-aba">
+                <div>
+                    <h2 class="titulo-aba">Validades</h2>
+                    <p class="texto-secundario descricao-aba">@($"Lotes vencidos ou a vencer nos próximos {EstoqueService.DiasAlertaValidade} dias, só dos itens que ainda têm saldo — alertar sobre item zerado seria barulho.")</p>
+                </div>
+            </div>
+            @if (_naoVerificado)
+            {
+                <FalhaDeLeitura Titulo="Não foi possível ler o estoque" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarTudoAsync" />
+            }
+            else if (Carregando && !_lido)
+            {
+                <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
+            }
+            else if (_validadesLidas.Count == 0)
+            {
+                <EstadoVazio Icone="ok" Titulo="Nada vencendo" Descricao="Nenhum lote vencido ou a vencer com saldo." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista compacta">
+                        <thead><tr><th>Item</th><th style="width:110px">Lote</th><th style="width:100px">Validade</th><th class="direita" style="width:90px">Quantidade</th><th style="width:150px">Situação</th></tr></thead>
+                        <tbody>
+                            @foreach (var v in _validadesLidas)
+                            {
+                                <tr>
+                                    <td><span class="principal">@v.Nome</span></td>
+                                    <td class="nao-quebra">@(string.IsNullOrWhiteSpace(v.Lote) ? "—" : v.Lote)</td>
+                                    <td class="nao-quebra">@Formato.Data(v.Validade)</td>
+                                    <td class="direita numero">@TelaDoEstoque.Quantidade(v.Quantidade)</td>
+                                    <td class="nao-quebra"><Selo Tom="@(v.Vencido(_hojeDaCarga) ? "perigo" : "aviso")">@TelaDoEstoque.SituacaoDoLote(v, _hojeDaCarga)</Selo></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             }
         }
         else if (_aba == Aba.Materiais)
@@ -265,7 +316,16 @@
 }
 
 @code {
-    private enum Aba { Itens, Materiais, Custo }
+    private enum Aba { Itens, Validades, Materiais, Custo }
+
+    /// <summary>
+    /// Qual recorte desta tela abre (Gerente v2, #15): saldos, minimo, validades, materiais ou custo.
+    /// Nulo é a tela inteira, com as abas de sempre. Cada recorte é uma aba do setor Estoque e compras
+    /// do menu novo, e a barra interna some para a aba não aparecer duas vezes.
+    /// </summary>
+    [Parameter] public string? Foco { get; set; }
+
+    private bool SoAbaixoDoMinimo => Foco == "minimo";
 
     private static readonly (ModoMateriais Modo, string Nome)[] ModosMateriais =
         [(ModoMateriais.Desativado, "Desativado"), (ModoMateriais.Gestao, "Somente gestão"), (ModoMateriais.Equipe, "Gestão e consultório")];
@@ -311,10 +371,20 @@
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private static bool PodeConfigurarMateriais => PodeEditar && SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente;
 
-    private List<SaldoItemEstoque> Itens => _saldos.Where(s => TelaDoEstoque.CasaBusca(s, _busca)).ToList();
+    private List<SaldoItemEstoque> Itens => _saldos.Where(s => TelaDoEstoque.CasaBusca(s, _busca) && (!SoAbaixoDoMinimo || (s.Ativo && s.AbaixoDoMinimo))).ToList();
     private IReadOnlyList<SaldoItemEstoque> AbaixoDoMinimo => _saldos.Where(s => s.Ativo && s.AbaixoDoMinimo).OrderBy(s => s.Saldo).ToList();
 
-    protected override Task OnInitializedAsync() => CarregarTudoAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _aba = Foco switch
+        {
+            "validades" => Aba.Validades,
+            "materiais" => Aba.Materiais,
+            "custo" => Aba.Custo,
+            _ => Aba.Itens
+        };
+        return CarregarTudoAsync();
+    }
 
     protected override Task AoVoltarAsync() => CarregarTudoAsync();
 

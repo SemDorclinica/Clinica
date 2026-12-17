@@ -57,27 +57,30 @@ public class NavegacaoGerenteV2Tests
         var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Gestao).ToList();
         Assert.Equal("v2-visao-geral", doGrupo[0].Chave);
         Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Abas[0].Chave);
-        Assert.Contains(doGrupo, i => i.Chave == "v2-planejamento");
-        Assert.Contains(doGrupo, i => i.Chave == "v2-caixa-bancos");
-        Assert.Contains(doGrupo, i => i.Chave == "v2-auditoria");
-        Assert.Contains(doGrupo, i => i.Chave == "v2-agenda-recepcao" && i.Rotulo == "Agenda e recepção");
     }
 
     [Fact]
-    public void Agenda_e_recepcao_junta_as_telas_de_hoje_sem_porta_dupla_e_sem_grupo_gestao_a_parte()
+    public void O_mapa_tem_dez_setores_de_ate_seis_abas_com_chaves_unicas()
+    {
+        Assert.Equal(10, NavegacaoGerenteV2.Mapa.Count);
+        Assert.All(NavegacaoGerenteV2.Mapa, d => Assert.InRange(d.Abas.Length, 1, 6));
+        var todas = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Concat(NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas.Select(a => a.Chave))).ToList();
+        Assert.Empty(todas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        Assert.Equal(10, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao));
+    }
+
+    [Fact]
+    public void Campanhas_e_as_telas_que_sairam_da_Gestao_viram_abas_do_Relacionamento()
     {
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
-        var setor = depois.Single(i => i.Chave == "v2-agenda-recepcao");
-        var chaves = setor.Abas.Select(a => a.Chave).ToList();
-        // Início, Agenda (Dia, Visão geral, Por tipo, Grade, Semana), Profissionais e salas e Minha agenda (Meu dia, Sem evolução).
-        foreach (var c in new[] { "painel-recepcao", "fila", "ocupacao-agenda", "agenda-recepcao", "consultorio-meu-dia", "consultorio-registros-pendentes" })
-            Assert.Contains(c, chaves);
-        // Os pais antigos não aparecem em linha própria; a tela continua navegável por chave.
-        foreach (var c in new[] { "agenda", "equipe", "consultorio-agenda", "painel-recepcao" })
-            Assert.True(depois.Single(i => i.Chave == c).Oculto, c);
-        // Particular e recebimentos do balcão voltam a Paciente.
-        foreach (var c in new[] { "particular", "pagamentos-recepcao" })
-            Assert.Equal(GrupoSidebar.Paciente, depois.Single(i => i.Chave == c).Grupo);
+        var rel = depois.Single(i => i.Chave == "relacionamento");
+        foreach (var c in new[] { "campanhas", "origens-pacientes", "comissao-recuperacao" })
+            Assert.Contains(rel.Abas, a => a.Chave == c);
+        // Início da recepção e Meu dia saem da Gestão (continuam navegáveis por chave).
+        var gestao = depois.Where(i => i.Grupo == GrupoSidebar.Gestao && !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToHashSet();
+        Assert.DoesNotContain("painel-recepcao", gestao);
+        Assert.DoesNotContain("consultorio-meu-dia", gestao);
     }
 
     [Fact]

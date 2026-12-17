@@ -26,6 +26,8 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveCusto = "custo-transacao";
     public const string ChaveRentabilidade = "rentabilidade-convenio";
     public const string ChavePrecos = "precos-convenio";
+    /// <summary>Prazo de pagamento por operadora: aba própria (#15), antes uma seção dentro da tela de preços.</summary>
+    public const string ChavePrazos = "prazos-convenio";
     /// <summary>O item composto "Tabela de preço": Convênios (deste módulo) · Particular (shell, via Recepção).</summary>
     public const string ChaveGrupoPrecos = "precos";
     public const string ChaveCampanhas = "campanhas";
@@ -172,6 +174,7 @@ public sealed class ModuloGerente : IModuloApp
             Abas =
             [
                 new AbaMenu("Convênios", ChavePrecos),
+                new AbaMenu("Prazos", ChavePrazos),
                 new AbaMenu("Particular", ChavesSuite.PrecosParticular),
                 new AbaMenu("Repasse m\u00E9dico", ChavesSuite.RepasseMedico)
             ]
@@ -233,6 +236,13 @@ public sealed class ModuloGerente : IModuloApp
         {
             Chave = ChavePrecos, Rotulo = "Tabela de pre\u00E7o por conv\u00EAnio", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
+        },
+        // O prazo de pagamento por operadora (#15): a seção que morava na tela de preços virou aba, e a
+        // chave é oculta para a navegação achar a tela pelo endereço e pela busca.
+        new ItemMenuModulo
+        {
+            Chave = ChavePrazos, Rotulo = "Prazo de pagamento por operadora", Glifo = "\uE8EF", Icone = "etiqueta",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         // A tela do shell, declarada também aqui e OCULTA: o composto acima a reivindica,
         // e declarar garante a aba mesmo num executável que não carregue a Recepção. No
@@ -375,7 +385,8 @@ public sealed class ModuloGerente : IModuloApp
         // e as abas vizinhas também são Blazor — mesmo navegador, sem flash entre elas.
         ChaveFaturamento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ResumoFaturamento), servicos),
         ChaveComissaoRecuperacao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ComissaoRecuperacao), servicos),
-        ChavePrecos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosPorConvenio), servicos),
+        ChavePrecos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosDoConvenio), servicos),
+        ChavePrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrazosPorConvenio), servicos),
         // Blazor desde out/2026 (a mesma tela que a Recepção publica pela mesma chave).
         ChavesSuite.PrecosParticular => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosDoParticular), servicos),
         // A mesma tela que o Financeiro publica pela mesma chave (nov/2026).

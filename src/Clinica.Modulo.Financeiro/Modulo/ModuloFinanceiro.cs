@@ -40,6 +40,14 @@ public sealed class ModuloFinanceiro : IModuloApp
     // atravessa módulo, e a dedupe do shell funde as duas linhas no Gerente.
     public const string ChavePacotes = ChavesSuite.Pacotes;
     public const string ChaveEstoque = "estoque";
+    // As abas do setor "Estoque e compras" e do "Entradas" / "Saídas" do Gerente v2 (#15): a mesma tela, um recorte por chave.
+    public const string ChaveEstoqueMinimo = "estoque-minimo";
+    public const string ChaveEstoqueValidades = "estoque-validades";
+    public const string ChaveEstoqueMateriais = "estoque-materiais";
+    public const string ChaveEstoqueCusto = "estoque-custo";
+    public const string ChaveEstoqueSaldos = "estoque-saldos";
+    public const string ChaveContasAReceber = "contas-receber";
+    public const string ChaveContasAPagar = "contas-pagar";
     public const string ChaveRepasses = "repasses";
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
@@ -120,6 +128,42 @@ public sealed class ModuloFinanceiro : IModuloApp
         {
             Chave = ChaveEstoque, Rotulo = "Estoque", Glifo = "\uE7B8", Icone = "estoque",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
+        },
+        // Recortes da mesma tela para as abas do Gerente v2 (#15): ocultos, para a busca e o endereço os acharem.
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueSaldos, Rotulo = "Saldos do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMinimo, Rotulo = "Abaixo do mínimo", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueValidades, Rotulo = "Validades", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMateriais, Rotulo = "Materiais dos atendimentos", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueCusto, Rotulo = "Custo por sessão", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasAReceber, Rotulo = "Contas a receber", Glifo = "\uE7B8", Icone = "lista",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasAPagar, Rotulo = "Contas a pagar", Glifo = "\uE7B8", Icone = "lista",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
         {
@@ -254,6 +298,13 @@ public sealed class ModuloFinanceiro : IModuloApp
         // Blazor desde out/2026 (a mesma tela que a Recepção publica pela mesma chave).
         ChavePacotes => Blazor(typeof(Clinica.Ui.Blazor.Telas.PacotesDaClinica), servicos),
         ChaveEstoque => Blazor(typeof(Clinica.Ui.Blazor.Telas.Estoque), servicos),
+        ChaveEstoqueSaldos => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueSaldos), servicos),
+        ChaveEstoqueMinimo => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueAbaixoDoMinimo), servicos),
+        ChaveEstoqueValidades => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueValidades), servicos),
+        ChaveEstoqueMateriais => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueMateriais), servicos),
+        ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
+        ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
+        ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
         ChaveRepasses => Blazor(typeof(Clinica.Ui.Blazor.Telas.Repasses), servicos),
         ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),

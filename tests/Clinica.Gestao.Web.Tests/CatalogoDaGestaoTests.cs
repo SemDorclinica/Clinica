@@ -342,19 +342,28 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
-    public void Nenhum_setor_do_v2_passa_de_cinco_abas_e_os_rotulos_dizem_o_que_tem_dentro()
+    public void O_v2_tem_dez_setores_de_ate_seis_abas_e_os_rotulos_dizem_o_que_tem_dentro()
     {
-        // QA de design (#63): 13 abas em Receitas quebravam em 3 linhas a 1024 px. Cinco cabem em uma.
-        // Só os três setores que nasceram do corte das 13 abas de Receitas; os demais setores do mapa do Design têm o tamanho que o mapa deu.
-        foreach (var setor in new[] { "v2-receitas", "v2-faturamento", "v2-guias" }.Select(c => CatalogoV2.ItemDe(c)!))
-            Assert.True(setor.Abas.Length <= 5, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
-        Assert.Equal("Receitas", CatalogoV2.ItemDe("v2-receitas")!.Rotulo);
-        Assert.Contains(CatalogoV2.ItemDe("v2-faturamento")!.Abas, a => a.Chave == "faturamento-tiss");
-        Assert.Contains(CatalogoV2.ItemDe("v2-guias")!.Abas, a => a.Chave == "faturamento-guias");
-        // O setor só tem Campanhas, De onde vêm e Comissão: o rótulo não promete a lista de pacientes.
-        Assert.Equal("Campanhas", CatalogoV2.ItemDe("v2-campanhas")!.Rotulo);
-        // Quem só tem VerDocumentos vê o setor com uma aba: o rótulo não promete só auditoria.
-        Assert.Equal("Documentos e auditoria", CatalogoV2.ItemDe("v2-auditoria")!.Rotulo);
+        // Rev. 6 (#15): dez setores na barra da Gestão, até seis abas cada, para caber em uma linha a 1366 e a 1024 px.
+        var setores = CatalogoV2.Areas[0].Itens.Select(c => CatalogoV2.ItemDe(c)!).ToList();
+        Assert.Equal(
+            ["Visão geral", "Agenda", "Entradas", "Saídas e pagamentos", "Guias", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
+            setores.Select(s => s.Rotulo));
+        foreach (var setor in setores)
+            Assert.True(setor.Abas.Length is >= 1 and <= 6, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
+        Assert.Contains(CatalogoV2.ItemDe("v2-guias")!.Abas, a => a.Chave == "faturamento-tiss");
+        Assert.Contains(CatalogoV2.ItemDe("v2-convenios")!.Abas, a => a.Chave == "prazos-convenio");
+        // Campanhas, De onde vêm e Comissão saíram da Gestão e moram no Relacionamento da Recepção.
+        Assert.Null(CatalogoV2.ItemDe("v2-campanhas"));
+        Assert.Contains(CatalogoV2.ItemDe("relacionamento")!.Abas, a => a.Chave == "campanhas");
+    }
+
+    [Fact]
+    public void Toda_chave_antiga_do_v2_abre_pela_busca_e_pelo_endereco()
+    {
+        // A chave continua existindo (como aba ou item oculto), com tela, mesmo quando mudou de setor.
+        foreach (var chave in new[] { "fluxo-caixa", "contas", "campanhas", "origens-pacientes", "comissao-recuperacao", "painel-recepcao", "agenda", "equipe", "estoque", "precos-convenio" })
+            Assert.NotNull(CatalogoV2.ItemDe(chave)?.Tela);
     }
 
     [Fact]

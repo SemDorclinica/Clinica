@@ -622,6 +622,32 @@
     "componente": "Contas"
    },
    {
+    "chave": "contas-pagar",
+    "rotulo": "Contas a pagar",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAPagar"
+   },
+   {
+    "chave": "contas-receber",
+    "rotulo": "Contas a receber",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAReceber"
+   },
+   {
     "chave": "custo-transacao",
     "rotulo": "Custo de taxas e impostos",
     "descricao": null,
@@ -810,6 +836,71 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Estoque"
+   },
+   {
+    "chave": "estoque-custo",
+    "rotulo": "Custo por sessão",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCustoPorSessao"
+   },
+   {
+    "chave": "estoque-materiais",
+    "rotulo": "Materiais dos atendimentos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMateriais"
+   },
+   {
+    "chave": "estoque-minimo",
+    "rotulo": "Abaixo do mínimo",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueAbaixoDoMinimo"
+   },
+   {
+    "chave": "estoque-saldos",
+    "rotulo": "Saldos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueSaldos"
+   },
+   {
+    "chave": "estoque-validades",
+    "rotulo": "Validades",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueValidades"
    },
    {
     "chave": "extrato-banco",
@@ -1450,6 +1541,19 @@
     "componente": "PlanoDeContas"
    },
    {
+    "chave": "prazos-convenio",
+    "rotulo": "Prazo de pagamento por operadora",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrazosPorConvenio"
+   },
+   {
     "chave": "precos",
     "rotulo": "Tabela de preços",
     "descricao": null,
@@ -1461,6 +1565,10 @@
      {
       "rotulo": "Convênios",
       "chave": "precos-convenio"
+     },
+     {
+      "rotulo": "Prazos",
+      "chave": "prazos-convenio"
      },
      {
       "rotulo": "Particular",
@@ -1484,7 +1592,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "PrecosPorConvenio"
+    "componente": "PrecosDoConvenio"
    },
    {
     "chave": "precos-particular",

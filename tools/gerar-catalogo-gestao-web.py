@@ -4,7 +4,7 @@
 A gestão no navegador mostra as MESMAS telas do app Gerente Geral. Dois catálogos saem daqui:
   · `catalogo-gestao.json` — o de SEMPRE, em quatro áreas (Gestão, Financeiro, Recepção, Clínico);
   · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Mesa da direção, a
-    gestão e as finanças, num grupo só —, Recepção e Clínico). Só abre para quem a chave
+    gestão e as finanças, num grupo só, em dez setores —, Recepção e Clínico). Só abre para quem a chave
     `GerenteV2Navegacao` da clínica alcança (a mesma do app); sem ela, vale o de sempre. O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
 lista escrita à mão — a que a próxima tela nova esquece —, este script LÊ os módulos:
@@ -61,7 +61,12 @@ def mapa_v2(consts):
     esc = t[t.index('Escondidos ='):]
     esc = esc[:esc.index('};')]
     escondidos = {resolver(x, consts) for x in re.findall(r'("[^"]+"|ChavesSuite\.\w+)', esc)}
-    return setores, escondidos
+    # As telas que saíram da Gestão e viram abas do Relacionamento da Recepção (rev. 6).
+    rel = t[t.index('AbasDoRelacionamento ='):]
+    rel = rel[:rel.index('];')]
+    abas_rel = [{'rotulo': texto(a), 'chave': c} for a, c in re.findall(r'\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"([^"]+)"\s*\)', rel)]
+    chave_rel = re.search(r'ChaveDoRelacionamento\s*=\s*"([^"]+)"', t).group(1)
+    return setores, escondidos, (chave_rel, abas_rel)
 
 
 def texto(s):
@@ -215,10 +220,13 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos = mapa_v2(consts)
+        setores, escondidos, (chave_rel, abas_rel) = mapa_v2(consts)
         for chave in escondidos:
             if chave in itens:
                 itens[chave]['oculto'] = True
+        if chave_rel in itens:
+            ja = {a['chave'] for a in itens[chave_rel]['abas']}
+            itens[chave_rel]['abas'] = itens[chave_rel]['abas'] + [a for a in abas_rel if a['chave'] in itens and a['chave'] not in ja]
         for st in setores:
             base = [itens[a['chave']] for a in st['abas'] if a['chave'] in itens]
             sem_exigencia = any(not (b['requer'] or b['requerAlgum']) for b in base)
