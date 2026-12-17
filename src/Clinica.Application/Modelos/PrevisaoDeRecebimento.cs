@@ -15,7 +15,8 @@ public sealed record GuiaNaPrevisao(
     decimal? ALancar,
     DateOnly? VencimentoLancado,
     decimal? PrecoDeTabela,
-    bool Eletro = false);
+    bool Eletro = false,
+    bool Obtido = false);
 
 /// <summary>Um horário ainda por vir, de paciente de convênio, até o fim do mês.</summary>
 public sealed record AgendadoNaPrevisao(string ConvenioCodigo, decimal? PrecoDeTabela);
@@ -42,7 +43,8 @@ public sealed record PrevisaoDeRecebimento(
     IReadOnlyList<ConvenioNaPrevisao> PorConvenio,
     FaixaDaPrevisao? EletroContada = null,
     int EletroSemSegundoCodigo = 0,
-    IReadOnlyList<string>? ConveniosSemPrazo = null)
+    IReadOnlyList<string>? ConveniosSemPrazo = null,
+    IReadOnlyList<string>? AvisosDePreco = null)
 {
     /// <summary>O que entra na conta: recebido + validado a receber + a apurar com preço.</summary>
     public decimal Total => JaRecebido.Valor + ValidadoAReceber.Valor + AApurarComPreco.Valor;
@@ -76,12 +78,12 @@ public static class PrevisaoDeRecebimentoDoMes
         var porConvenio = new Dictionary<string, (decimal Rec, decimal Val, decimal Apu, int Sem)>(StringComparer.OrdinalIgnoreCase);
         decimal recebido = 0, validado = 0, apurar = 0;
         int nRecebido = 0, nValidado = 0, nApurar = 0, semPreco = 0, validadoSemData = 0;
-        // Eletro: item próprio, só conta com o 2º código obtido (baixado); sem ele não há item (#15).
+        // Eletro: item próprio, só conta com o 2º código OBTIDO (baixa ou número real da guia); sem ele não há item (#15).
         decimal eletroValor = 0; int nEletro = 0, eletroSemSegundo = 0;
 
         foreach (var g in guias)
         {
-            if (g.Eletro && !g.Baixada && g.Recebido <= 0m)
+            if (g.Eletro && !g.Baixada && !g.Obtido && g.Recebido <= 0m)
             {
                 eletroSemSegundo++;
                 continue;

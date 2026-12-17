@@ -12,6 +12,7 @@
   linha moram em PrecosConvenioNaTela (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina precos-convenio @(Carregando && _todas.Count > 0 ? "carregando" : null)">
@@ -21,6 +22,14 @@
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")"><Icone Nome="mais" />Novo preço</button>
     </CabecalhoPagina>
+
+    @if (_avisosDePreco.Count > 0)
+    {
+        @foreach (var aviso in _avisosDePreco)
+        {
+            <Aviso Tom="atencao" Texto="@aviso" />
+        }
+    }
 
     <section class="cartao lista-cartao" aria-label="Preços cadastrados">
         <div class="cartao-titulo">
@@ -166,6 +175,23 @@
             <div class="rodape-lista">Deixe o prazo em branco e salve para voltar a "em aberto".</div>
         }
     </section>
+    <section class="cartao lista-cartao" aria-label="Código TUSS da eletroacupuntura">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Código TUSS da eletroacupuntura</h2>
+                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a guia de eletro não é gerada.</p>
+            </div>
+        </div>
+        <div class="cartao-corpo filtros">
+            <Campo Rotulo="TUSS da eletroacupuntura (8 números)">
+                <input class="campo" maxlength="8" inputmode="numeric" disabled="@(!PodeEditar)" aria-label="Código TUSS da eletroacupuntura"
+                       value="@_tussEletro" @onchange="e => _tussEletro = e.Value?.ToString()" />
+            </Campo>
+            <Selo Tom="@(_tussEletroGravado ? "sucesso" : "aviso")">@(_tussEletroGravado ? "Informado" : "Não informado")</Selo>
+            <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="SalvarTussEletroAsync"
+                    title="@(PodeEditar ? null : "Seu acesso não permite alterar o código.")"><Icone Nome="check" />Salvar</button>
+        </div>
+    </section>
 </div>
 
 @if (_editando is { } id)
@@ -185,6 +211,9 @@
     /// <summary>0 = preço novo; nulo = formulário fechado.</summary>
     private int? _editando;
     private readonly List<LinhaDePrazo> _prazos = [];
+    private IReadOnlyList<string> _avisosDePreco = [];
+    private string? _tussEletro;
+    private bool _tussEletroGravado;
 
     private sealed class LinhaDePrazo(string codigo, string nome, string? dias, string referencia, bool gravado)
     {
@@ -220,8 +249,14 @@
             var catalogo = await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
             // Sequencial no mesmo escopo: é o mesmo DbContext.
             var convenios = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
-            var prazos = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().PrazosDePagamentoAsync();
+            var parametros = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
+            var prazos = await parametros.PrazosDePagamentoAsync();
+            var tussEletro = await parametros.ObterTussDaEletroAsync();
             if (geracao != _geracao || Descartada) return;
+
+            _tussEletro = tussEletro;
+            _tussEletroGravado = tussEletro is not null;
+            _avisosDePreco = AvisosDePrecoDoConvenio.Montar(catalogo, hoje);
 
             _prazos.Clear();
             foreach (var c in convenios.Where(c => c.Ativo && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)))
@@ -276,6 +311,22 @@
         {
             l.Gravado = dias is not null;
             Notificacoes.Sucesso(dias is null ? $"Prazo de {l.Nome} voltou a \"em aberto\"." : $"Prazo de {l.Nome} gravado: {dias} dias.");
+        }
+    }
+
+    private async Task SalvarTussEletroAsync()
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "alterar o código TUSS da eletroacupuntura")) return;
+        var texto = _tussEletro?.Trim();
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<ParametrosService>().SalvarTussDaEletroAsync(texto);
+            }, "Blazor — TUSS da eletroacupuntura não pôde ser gravado"))
+        {
+            _tussEletro = string.IsNullOrEmpty(texto) ? null : texto;
+            _tussEletroGravado = _tussEletro is not null;
+            Notificacoes.Sucesso(_tussEletroGravado ? "Código TUSS da eletroacupuntura gravado." : "Código TUSS da eletroacupuntura voltou a \"não informado\".");
         }
     }
 

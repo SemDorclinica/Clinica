@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -275,6 +276,26 @@ public sealed class RepasseService
                         && l.AtendimentoId is not null)
             .GroupBy(l => l.AtendimentoId!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
+
+        // A sessão com eletro tem dois itens (#15, 17/12/2026): a eletro só entra na base do percentual
+        // quando o 2º código foi obtido (RepasseDaSessaoComEletro). O fixo já paga UMA vez por sessão.
+        var emitidos = atendimentoIds.Count == 0
+            ? []
+            : (await _repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+                .Where(c => atendimentoIds.Contains(c.AtendimentoId))
+                .ToList();
+        var eletroSemCodigo = emitidos
+            .Where(c => RepasseDaSessaoComEletro.ItensQueContam(
+                [new ItemDaSessao(c.Tipo, 0m, c.CodigoObtido)]).Count == 0)
+            .Select(c => c.Id)
+            .ToHashSet();
+        if (eletroSemCodigo.Count > 0)
+            receitaPorAtendimento = lancamentos
+                .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
+                            && l.AtendimentoId is not null
+                            && !(l.CodigoFaturamentoId is { } cid && eletroSemCodigo.Contains(cid)))
+                .GroupBy(l => l.AtendimentoId!.Value)
+                .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
 
         var regras = await _repo.RegrasRepasseAsync(null, ct);
         var apurados = await _repo.RepassesApuradosAsync(null, ct);

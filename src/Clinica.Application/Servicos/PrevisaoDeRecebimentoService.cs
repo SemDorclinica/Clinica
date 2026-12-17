@@ -60,7 +60,8 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta) with { ConveniosSemPrazo = semPrazo };
+        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta)
+            with { ConveniosSemPrazo = semPrazo, AvisosDePreco = AvisosDePrecoDoConvenio.Montar(tabela, hoje) };
     }
 
     /// <summary>
@@ -105,7 +106,8 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
                 previstos.Count == 0 ? null : previstos.Sum(l => l.Valor),
                 previstos.Select(l => l.DataVencimento).Where(d => d is not null).DefaultIfEmpty(null).Min(),
                 preco?.Valor,
-                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura);
+                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura,
+                Obtido: c.CodigoObtido);
             return new GuiaDetalhada(guia, c.Atendimento.Data, c.Atendimento.Paciente!.Nome,
                 c.Atendimento.LancadoPor, AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), c.DataPrevistaFaturamento);
         }).ToList();

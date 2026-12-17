@@ -254,6 +254,14 @@
                             <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
                         }
+                        @if (pv.AvisosDePreco is { Count: > 0 } semPreco)
+                        {
+                            @foreach (var aviso in semPreco)
+                            {
+                                <Aviso Tom="atencao" Texto="@aviso" />
+                            }
+                            <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
+                        }
                         <dl class="mesa-crm">
                             <div><dt>Já recebido</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.JaRecebido.Valor)<small> · @pv.JaRecebido.Guias guias</small></dd></div>
                             <div><dt title="Atendimento validado (guia baixada), ainda sem o dinheiro">Validado a receber</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.ValidadoAReceber.Valor)<small> · @pv.ValidadoAReceber.Guias guias@(pv.ValidadoSemDataDePagamento > 0 ? $" · {pv.ValidadoSemDataDePagamento} com data em aberto" : null)</small></dd></div>

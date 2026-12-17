@@ -173,8 +173,21 @@ public static class ComandosDoConector
                         var tipo = TipoCodigo.Consulta;
                         if (Opcao(args, "--tipo") is { } textoDoTipo && (!Enum.TryParse(textoDoTipo, ignoreCase: true, out tipo) || !Enum.IsDefined(tipo) || char.IsAsciiDigit(textoDoTipo.Trim()[0])))
                         { erro.WriteLine("--tipo inválido (consulta, acupuntura)."); return 2; }
+                        // Eletroacupuntura (dez/2026, #15): o TUSS é da clínica, vazio até ela informar; sem ele a guia
+                        // não sai, e nunca se empresta o da acupuntura.
+                        var procedimento = Opcao(args, "--procedimento");
+                        if (tipo == TipoCodigo.Eletroacupuntura && string.IsNullOrWhiteSpace(procedimento))
+                        {
+                            procedimento = await servicos.GetRequiredService<ParametrosService>().ObterTussDaEletroAsync();
+                            if (procedimento is null)
+                            {
+                                erro.WriteLine("A guia de eletroacupuntura não sai: o código TUSS da eletro ainda não foi informado. "
+                                               + "Cadastre em Parâmetros (TUSS da eletroacupuntura) depois de conferir com a operadora, ou passe --procedimento.");
+                                return 1;
+                            }
+                        }
                         exemplo = new GuiaDeExemploTiss(carteira, Opcao(args, "--senha"), Opcao(args, "--token"),
-                            Opcao(args, "--procedimento") ?? (tipo == TipoCodigo.Acupuntura ? "31601014" : "10101012"), valor.Value, cpfProfissional, tipo);
+                            procedimento ?? (tipo == TipoCodigo.Acupuntura ? "31601014" : "10101012"), valor.Value, cpfProfissional, tipo);
                     }
                     var ids = new List<int>();
                     foreach (var parte in (Opcao(args, "--guias") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

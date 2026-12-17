@@ -379,6 +379,38 @@ public sealed class ParametrosService
         await _repo.SalvarAsync(ct);
     }
 
+    // ---- TUSS da eletroacupuntura (dez/2026, Gerente #15) ----
+
+    /// <summary>
+    /// O código TUSS que a guia de eletroacupuntura leva. Nasce VAZIO e NUNCA herda o da acupuntura
+    /// (31601014): quem informa é a clínica, depois de conferir com a operadora. Enquanto vazio, a guia
+    /// de eletro não sai (o conector recusa com a frase para a tela).
+    /// </summary>
+    public const string ChaveTussDaEletro = "TussDaEletroacupunturaV1";
+
+    public const string TussDaAcupuntura = "31601014";
+
+    public async Task<string?> ObterTussDaEletroAsync(CancellationToken ct = default)
+    {
+        var valor = (await _repo.ObterConfiguracaoAsync(ChaveTussDaEletro, ct))?.Trim();
+        return string.IsNullOrEmpty(valor) ? null : valor;
+    }
+
+    /// <summary>Grava o TUSS da eletro (8 dígitos, diferente do da acupuntura); vazio REMOVE (volta a "não informado").</summary>
+    public async Task SalvarTussDaEletroAsync(string? tuss, CancellationToken ct = default)
+    {
+        var limpo = (tuss ?? string.Empty).Trim();
+        if (limpo.Length > 0)
+        {
+            if (limpo.Length != 8 || !limpo.All(char.IsAsciiDigit))
+                throw new InvalidOperationException("O código TUSS tem 8 números (ex.: 31601022). Confira com a operadora.");
+            if (limpo == TussDaAcupuntura)
+                throw new InvalidOperationException("Esse é o código da acupuntura. A eletroacupuntura tem o seu próprio: confira com a operadora.");
+        }
+        await _repo.SalvarConfiguracaoAsync(ChaveTussDaEletro, limpo, ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     // ---- Tela que o PACIENTE vê: REMOVIDA em out/2026 (decisão da direção) ----
     // A chave "TelaDoPacienteDispositivo" pode continuar gravada nas bases que a usaram:
     // ninguém mais a lê nem a grava, e apagá-la exigiria migration por nada. A coleta da
