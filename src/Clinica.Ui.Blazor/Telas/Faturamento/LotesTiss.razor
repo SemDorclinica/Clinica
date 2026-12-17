@@ -282,6 +282,13 @@
 
             // Pré-validação: operadoras rejeitam lotes com dados obrigatórios em branco.
             var dados = await parametros.ObterPrestadorAsync();
+            // Bloqueio (não é aviso): eletro sem o TUSS próprio não vai ao lote, e nenhum lote é criado.
+            if (TissExportService.BloqueiosDoLote(candidatas, dados) is { Count: > 0 } bloqueios)
+            {
+                await Dialogos.AvisoAsync("Lote bloqueado", string.Join("\n", bloqueios));
+                Mensagem("Exportação bloqueada — nenhum lote foi criado.", "atencao");
+                return;
+            }
             var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo))
                 .Concat(ExportacaoLoteTiss.CriticasDasGuias(candidatas)).ToList();
             if (pendencias.Count > 0 &&

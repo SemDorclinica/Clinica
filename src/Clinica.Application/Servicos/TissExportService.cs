@@ -42,9 +42,28 @@ public sealed class TissExportService
         return pendencias;
     }
 
+    /// <summary>
+    /// O que IMPEDE o lote (e não só avisa): guia de eletroacupuntura baixada com o TUSS da eletro vazio, inválido ou
+    /// igual ao da acupuntura (31601014) ou da consulta (10101012). Gerar assim mandaria à operadora um procedimento
+    /// que a clínica não escolheu. Vazio = pode gerar.
+    /// </summary>
+    public static IReadOnlyList<string> BloqueiosDoLote(IEnumerable<CodigoFaturamento> codigos, DadosPrestador prestador)
+    {
+        if (!codigos.Any(c => c.Baixado && c.Tipo == TipoCodigo.Eletroacupuntura)) return [];
+        var tuss = prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Trim();
+        var valido = tuss.Length == 8 && tuss.All(char.IsDigit) && tuss != "31601014" && tuss != "10101012";
+        return valido
+            ? []
+            : ["Código TUSS de Eletroacupuntura não configurado ou inválido: o lote com guia de eletro não é gerado " +
+               "enquanto ele não for informado em Parâmetros (8 números, diferente do código da acupuntura)."];
+    }
+
     /// <summary>Lote de guias (ENVIO_LOTE_GUIAS). Só entram guias já baixadas.</summary>
     public string GerarLoteXml(IReadOnlyList<CodigoFaturamento> codigos, DadosPrestador prestador, string numeroLote)
     {
+        if (BloqueiosDoLote(codigos, prestador) is { Count: > 0 } bloqueios)
+            throw new InvalidOperationException(string.Join(" ", bloqueios));
+
         var guias = codigos
             .Where(c => c.Baixado)
             .GroupBy(c => c.AtendimentoId)

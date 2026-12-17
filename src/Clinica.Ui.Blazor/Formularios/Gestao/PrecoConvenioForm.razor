@@ -77,7 +77,7 @@
 
             @if (_tipo == TipoCodigo.Eletroacupuntura)
             {
-                <Aviso Tom="atencao" Texto="Sessão com eletro = acupuntura + eletro. Confirme se R$ 350,00 é o valor da eletro ou da sessão inteira (nesse caso, o item eletro passa a valer R$ 243,67)." />
+                <Aviso Tom="atencao" Texto="O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro (ex.: R$ 350,00) menos o da acupuntura (R$ 106,33) = R$ 243,67. Nunca cadastre os R$ 350,00 inteiros aqui: a sessão passaria a valer R$ 456,33 e o repasse e a previsão inflam." />
             }
 
             <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (a conciliação só propõe preço ativo)</label>

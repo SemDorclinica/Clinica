@@ -286,7 +286,9 @@ public sealed class RepasseService
         var emitidos = atendimentoIds.Count == 0
             ? []
             : (await _repo.CodigosNoPeriodoAsync(inicio, fim, ct))
-                .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null)
+                // Código "não aplicável" ou "não conformidade" não foi faturado: fora da base.
+                .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
+                            && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
                 .ToList();
         var tabela = emitidos.Count == 0
             ? []

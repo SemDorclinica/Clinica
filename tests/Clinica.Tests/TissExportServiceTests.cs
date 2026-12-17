@@ -36,6 +36,47 @@ public class TissExportServiceTests
         return (codigo, prestador);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("31601014")]
+    [InlineData("10101012")]
+    [InlineData("123")]
+    public void Lote_com_guia_de_eletro_e_TUSS_da_eletro_vazio_ou_invalido_e_bloqueado_sem_XML(string? tussDaEletro)
+    {
+        var (acupuntura, prestador) = CriarGuiaBaixada();
+        var eletro = new CodigoFaturamento
+        {
+            Id = 101, AtendimentoId = 10, Atendimento = acupuntura.Atendimento,
+            Tipo = TipoCodigo.Eletroacupuntura, Ordem = OrdemCodigo.Segundo,
+            NumeroGuiaReal = "GUIA-124", DataBaixa = new DateOnly(2026, 7, 12)
+        };
+        if (tussDaEletro is not null) prestador.CodigosTuss[TipoCodigo.Eletroacupuntura] = tussDaEletro;
+        var servico = new TissExportService();
+
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().ContainSingle(b => b.Contains("Eletroacupuntura"));
+        var gerar = () => servico.GerarLoteXml([acupuntura, eletro], prestador, "9");
+        gerar.Should().Throw<InvalidOperationException>().WithMessage("*Eletroacupuntura*");
+        // A acupuntura sozinha segue gerando: o bloqueio é só da eletro.
+        TissExportService.BloqueiosDoLote([acupuntura], prestador).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Lote_com_eletro_e_TUSS_proprio_gera_com_o_codigo_da_eletro()
+    {
+        var (acupuntura, prestador) = CriarGuiaBaixada();
+        var eletro = new CodigoFaturamento
+        {
+            Id = 101, AtendimentoId = 10, Atendimento = acupuntura.Atendimento,
+            Tipo = TipoCodigo.Eletroacupuntura, Ordem = OrdemCodigo.Segundo,
+            NumeroGuiaReal = "GUIA-124", DataBaixa = new DateOnly(2026, 7, 12)
+        };
+        prestador.CodigosTuss[TipoCodigo.Eletroacupuntura] = "31602030";
+
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().BeEmpty();
+        var xml = new TissExportService().GerarLoteXml([acupuntura, eletro], prestador, "9");
+        xml.Should().NotContain("<ans:codigoProcedimento></ans:codigoProcedimento>");
+    }
+
     [Fact]
     public void GerarLoteXml_Padrao401_ComGuiaSpSadtEEpilogo()
     {

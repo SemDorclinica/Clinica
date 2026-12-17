@@ -44,7 +44,7 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         _db.AddRange(pac, pro);
         _db.PrecosConvenio.AddRange(
             new PrecoConvenio { ConvenioCodigo = Cod, Tipo = TipoCodigo.Acupuntura, Valor = 106.33m },
-            new PrecoConvenio { ConvenioCodigo = Cod, Tipo = TipoCodigo.Eletroacupuntura, Valor = 350m });
+            new PrecoConvenio { ConvenioCodigo = Cod, Tipo = TipoCodigo.Eletroacupuntura, Valor = 243.67m });
         await _db.SaveChangesAsync();
         (_paciente, _profissional) = (pac.Id, pro.Id);
         await _repasses.SalvarRegraAsync(new RegraRepasse
@@ -115,8 +115,46 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
 
         var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
 
-        r.ReceitaVinculada.Should().Be(456.33m);
-        r.Valor.Should().Be(228.17m); // (106,33 + 350) x 50% = 228,165 -> 228,17
+        // R$ 350,00 é a sessão inteira: acupuntura 106,33 + complemento da eletro 243,67.
+        r.ReceitaVinculada.Should().Be(350m);
+        r.Valor.Should().Be(175m);
+    }
+
+    [Fact]
+    public async Task Sessao_inteira_de_350_com_e_sem_o_segundo_codigo_a_50_por_cento()
+    {
+        await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
+        await SessaoAsync(eletro: true, eletroObtida: true);
+        var com = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        com.Valor.Should().Be(175m);
+
+        _db.ChangeTracker.Clear();
+        var eletro = await _db.Codigos.SingleAsync(c => c.Tipo == TipoCodigo.Eletroacupuntura);
+        eletro.Status = StatusCodigo.Aberto;
+        eletro.DataBaixa = null;
+        await _db.SaveChangesAsync();
+
+        var sem = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        sem.ReceitaVinculada.Should().Be(106.33m);
+        sem.Valor.Should().Be(53.17m);
+    }
+
+    [Theory]
+    [InlineData(StatusCodigo.NaoAplicavel)]
+    [InlineData(StatusCodigo.NaoConformidade)]
+    public async Task Codigo_nao_aplicavel_ou_nao_conformidade_fica_fora_da_base(StatusCodigo status)
+    {
+        await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
+        await SessaoAsync(eletro: false, eletroObtida: false);
+        var acupuntura = await _db.Codigos.SingleAsync();
+        acupuntura.Status = status;
+        acupuntura.DataBaixa = null;
+        await _db.SaveChangesAsync();
+
+        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+
+        r.ReceitaVinculada.Should().Be(0m);
+        r.Valor.Should().Be(0m);
     }
 
     [Fact]
