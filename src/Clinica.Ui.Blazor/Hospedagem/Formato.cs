@@ -42,6 +42,9 @@ public static class Formato
     /// <summary>"12/09/2026".</summary>
     public static string Data(DateOnly data) => data.ToString("dd/MM/yyyy", PtBr);
 
+    /// <summary>"12/09/2026", ou "—" quando não há data (nula ou a "data zero" 01/01/0001 que um registro sem data grava).</summary>
+    public static string DataOuTraco(DateOnly? data) => data is { } d && d != DateOnly.MinValue ? Data(d) : "—";
+
     /// <summary>"12/09".</summary>
     public static string DataCurta(DateOnly data) => data.ToString("dd/MM", PtBr);
 

@@ -264,6 +264,24 @@ public class LoteTissServiceTests : IDisposable
         c.MotivoGlosaCodigo.Should().Be("2006");
     }
 
+    [Fact]
+    public void Lote_vazio_nunca_vira_enviado_nem_na_entidade()
+    {
+        var lote = new LoteTiss { Numero = 7, DataGeracao = Hoje };
+        var erro = Assert.Throws<InvalidOperationException>(() => lote.MarcarEnviado(Hoje, "123"));
+        erro.Message.Should().Contain("vazio");
+        lote.Status.Should().Be(StatusLoteTiss.Gerado);
+        lote.DataEnvio.Should().BeNull();
+    }
+
+    [Fact]
+    public void Data_ausente_ou_zero_aparece_como_traco_e_nao_como_01_01_0001()
+    {
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(null).Should().Be("—");
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(default(DateOnly)).Should().Be("—");
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(new DateOnly(2026, 12, 17)).Should().Be("17/12/2026");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

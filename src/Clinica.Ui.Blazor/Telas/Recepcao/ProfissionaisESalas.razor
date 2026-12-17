@@ -171,7 +171,7 @@
                                                     title="@(PodeAgenda ? (pr.Ativo ? "Horário de atendimento e agenda fechada" : "Profissional inativo não recebe horários") : "Seu acesso não permite configurar a agenda.")" aria-label="Horário de atendimento"><Icone Nome="relogio" /></button>
                                             <button type="button" class="botao mini icone" disabled="@(!PodeFecharAgenda || !pr.Ativo)" @onclick="() => AbrirBloqueio(pr.Id, null)"
                                                     title="Fechar a agenda deste profissional (férias, folga)" aria-label="Fechar a agenda deste profissional"><Icone Nome="calendario" /></button>
-                                            <button type="button" class="botao mini icone contorno-perigo" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirProfissionalAsync(pr)"
+                                            <button type="button" class="botao mini icone contorno-perigo eq-excluir" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirProfissionalAsync(pr)"
                                                     title="Excluir (só quem nunca teve agenda; senão, desative)" aria-label="Excluir profissional"><Icone Nome="lixo" /></button>
                                         </div>
                                     </td>

@@ -60,8 +60,11 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
         // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
-        if (pedida is { } recusada && !Conhece(recusada) && ChaveAtual.Length > 0)
+        if (pedida is { } recusada && _catalogo.ItemDe(recusada) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
             AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(recusada)?.Rotulo, TituloTela);
+        // QA de design (#63): endereço de tela que não existe voltava à tela inicial CALADO.
+        else if (telaInicial is { Length: > 0 } && (pedida is null || _catalogo.ItemDe(pedida) is null) && ChaveAtual.Length > 0)
+            AvisoDeAbertura = AvisoDeTelaInexistente(TituloTela);
     }
 
     /// <summary>
@@ -83,6 +86,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         => (pedida is { Length: > 0 } p ? $"A tela “{p}” não está liberada para o seu acesso." : "Esse endereço não está liberado para o seu acesso.")
            + (aberta.Length > 0 ? (ficou ? $" Você continua em “{aberta}”." : $" Abrimos “{aberta}”.") : "")
            + " Se precisar dela, fale com a direção da clínica.";
+
+    /// <summary>O endereço pede uma tela que não existe no catálogo: o aviso diz isso e onde a pessoa está agora.</summary>
+    public static string AvisoDeTelaInexistente(string aberta)
+        => "Tela não encontrada." + (aberta.Length > 0 ? $" Abrimos “{aberta}”." : "");
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
     public string NomeDoApp => "Portal";
@@ -241,8 +248,11 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
         var alvo = resultado?.Alvo as string ?? ResultadosPesquisa.FirstOrDefault()?.Alvo as string;
+        // QA de design (#63): Enter sem resultado limpava o campo calado. Sem tela para abrir, o texto FICA e a
+        // moldura mostra "Nenhuma tela encontrada" (BuscaDeTelas.NadaEncontrado) — a pessoa corrige o que digitou.
+        if (alvo is null) { Mudou?.Invoke(); return; }
         _texto = "";
-        if (alvo is not null) Abrir(alvo); else Mudou?.Invoke();
+        Abrir(alvo);
     }
     public void FecharPesquisa()
     {

@@ -106,7 +106,7 @@
                             <tr @key="l.Id">
                                 <td class="direita numero nao-quebra">@l.Numero.ToString("000000")</td>
                                 <td><span class="principal" title="@l.Operadora">@l.Operadora</span></td>
-                                <td class="nao-quebra">@Formato.Data(l.DataGeracao)</td>
+                                <td class="nao-quebra">@Formato.DataOuTraco(l.DataGeracao)</td>
                                 <td class="direita numero">@l.Guias</td>
                                 <td>
                                     <Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo>
@@ -114,13 +114,13 @@
                                     @if (l.Guias == 0) { <Selo Tom="aviso">Lote vazio</Selo> }
                                 </td>
                                 <td>
-                                    @(l.DataEnvio is { } e ? Formato.Data(e) : "—")
+                                    @Formato.DataOuTraco(l.DataEnvio)
                                     @if (!string.IsNullOrWhiteSpace(l.Protocolo))
                                     {
                                         <span class="secundario fat-tiss-protocolo" title="@($"Protocolo da operadora: {l.Protocolo}")">@l.Protocolo</span>
                                     }
                                 </td>
-                                <td class="nao-quebra">@(l.DataRetorno is { } r ? Formato.Data(r) : "—")</td>
+                                <td class="nao-quebra">@Formato.DataOuTraco(l.DataRetorno)</td>
                                 <td class="direita numero"><span class="@(l.Glosadas > 0 ? "fat-tiss-glosadas" : null)">@l.Glosadas</span></td>
                                 <td class="direita">
                                     <div class="botoes-linha">

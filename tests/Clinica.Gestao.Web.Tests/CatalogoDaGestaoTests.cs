@@ -316,6 +316,45 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
+    public void Endereco_de_tela_que_nao_existe_abre_a_inicial_e_diz_Tela_nao_encontrada()
+    {
+        foreach (var errado in new[] { "tela-que-nao-existe", "TELA_ERRADA!" })
+        {
+            var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: errado);
+            Assert.NotNull(m.AvisoDeAbertura);
+            Assert.StartsWith("Tela não encontrada.", m.AvisoDeAbertura);
+        }
+        // Sem endereço pedido, ou com uma tela que existe e é alcançada, não há aviso.
+        Assert.Null(new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }).AvisoDeAbertura);
+    }
+
+    [Fact]
+    public void Busca_sem_resultado_mantem_o_texto_digitado_e_nao_abre_tela()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        var antes = m.ChaveAtual;
+        m.TextoPesquisa = "xyzxyz";
+        Assert.Empty(m.ResultadosPesquisa);
+        m.AbrirResultado(null);
+        Assert.Equal("xyzxyz", m.TextoPesquisa);
+        Assert.True(m.PesquisaAberta);
+        Assert.Equal(antes, m.ChaveAtual);
+    }
+
+    [Fact]
+    public void Nenhum_setor_do_v2_passa_de_cinco_abas_e_os_rotulos_dizem_o_que_tem_dentro()
+    {
+        // QA de design (#63): 13 abas em Receitas quebravam em 3 linhas a 1024 px. Cinco cabem em uma.
+        foreach (var setor in CatalogoV2.Todos.Where(i => i.Chave.StartsWith("v2-") && !i.Oculto))
+            Assert.True(setor.Abas.Length <= 5, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
+        Assert.Equal("Receitas", CatalogoV2.ItemDe("v2-receitas")!.Rotulo);
+        Assert.Contains(CatalogoV2.ItemDe("v2-faturamento")!.Abas, a => a.Chave == "faturamento-tiss");
+        Assert.Contains(CatalogoV2.ItemDe("v2-guias")!.Abas, a => a.Chave == "faturamento-guias");
+        // O setor só tem Campanhas, De onde vêm e Comissão: o rótulo não promete a lista de pacientes.
+        Assert.Equal("Campanhas", CatalogoV2.ItemDe("v2-campanhas")!.Rotulo);
+    }
+
+    [Fact]
     public void A_regra_da_chave_e_a_mesma_do_app()
     {
         Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(null, "ana"));

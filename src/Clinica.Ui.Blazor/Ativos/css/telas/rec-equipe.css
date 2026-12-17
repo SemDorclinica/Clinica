@@ -96,3 +96,8 @@
    encolhe nem quebra em três linhas ao lado da frase — a frase é que cede a largura. Só o
    encolher é fixado: em tela estreita o botão continua descendo para baixo do texto (clinica.css). */
 .eq-registro-guias .aviso > .botao{flex-shrink:0;white-space:nowrap}
+
+/* QA de design (#63): "Excluir" não fica colado em "Editar" — vai para o fim da linha, separado por um filete,
+   e só ganha o vermelho cheio ao passar o mouse (a confirmação perigosa continua no diálogo). */
+.rec-equipe .botoes-linha .eq-excluir{margin-left:var(--space-4);position:relative}
+.rec-equipe .botoes-linha .eq-excluir::before{content:"";position:absolute;left:calc(-1 * var(--space-2));top:20%;bottom:20%;border-left:1px solid var(--cinza-300)}

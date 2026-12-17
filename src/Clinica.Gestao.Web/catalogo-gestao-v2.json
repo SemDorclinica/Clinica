@@ -12,6 +12,8 @@
      "v2-agenda-recepcao",
      "v2-campanhas",
      "v2-receitas",
+     "v2-faturamento",
+     "v2-guias",
      "v2-despesas",
      "v2-caixa-bancos",
      "v2-repasse",
@@ -1855,7 +1857,7 @@
    },
    {
     "chave": "v2-campanhas",
-    "rotulo": "Pacientes e campanhas",
+    "rotulo": "Campanhas",
     "descricao": null,
     "oculto": false,
     "requer": [],
@@ -1921,6 +1923,68 @@
     "componente": null
    },
    {
+    "chave": "v2-faturamento",
+    "rotulo": "Faturamento de guias",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFaturamento"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Lotes e XML TISS",
+      "chave": "faturamento-tiss"
+     },
+     {
+      "rotulo": "Glosas e recursos",
+      "chave": "faturamento-glosas"
+     },
+     {
+      "rotulo": "Pendências e baixas",
+      "chave": "faturamento-pendencias"
+     },
+     {
+      "rotulo": "Não conformidades",
+      "chave": "faturamento-nc"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "v2-guias",
+    "rotulo": "Consulta de guias",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
+     "VerFaturamento",
+     "VerIndicadores"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Consultar guias",
+      "chave": "faturamento-guias"
+     },
+     {
+      "rotulo": "Faturados",
+      "chave": "faturamento-faturados"
+     },
+     {
+      "rotulo": "Relatórios de guias",
+      "chave": "faturamento-relatorios"
+     },
+     {
+      "rotulo": "Regras e catálogos TISS",
+      "chave": "faturamento-parametros"
+     }
+    ],
+    "componente": null
+   },
+   {
     "chave": "v2-planejamento",
     "rotulo": "Planejamento",
     "descricao": null,
@@ -1958,10 +2022,7 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "ConfigurarFaturamento",
-     "VerFaturamento",
-     "VerFinanceiro",
-     "VerIndicadores"
+     "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [
@@ -1980,38 +2041,6 @@
      {
       "rotulo": "Previsão por convênio e faixa",
       "chave": "gestao-previsao-convenio"
-     },
-     {
-      "rotulo": "Lotes e XML TISS",
-      "chave": "faturamento-tiss"
-     },
-     {
-      "rotulo": "Glosas e recursos",
-      "chave": "faturamento-glosas"
-     },
-     {
-      "rotulo": "Pendências e baixas",
-      "chave": "faturamento-pendencias"
-     },
-     {
-      "rotulo": "Consultar guias",
-      "chave": "faturamento-guias"
-     },
-     {
-      "rotulo": "Faturados",
-      "chave": "faturamento-faturados"
-     },
-     {
-      "rotulo": "Não conformidades",
-      "chave": "faturamento-nc"
-     },
-     {
-      "rotulo": "Relatórios de guias",
-      "chave": "faturamento-relatorios"
-     },
-     {
-      "rotulo": "Regras e catálogos TISS",
-      "chave": "faturamento-parametros"
      },
      {
       "rotulo": "Tabela de preço",
