@@ -88,7 +88,7 @@ public static class NavegacaoGerenteV2
         new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
             ("Profissionais e salas", "equipe"), ("Configurações", "configuracoes"), ("Acessos", "acessos"),
             ("Importar pacientes", "importar-pacientes")),
-        new("v2-auditoria", "Auditoria", GrupoSidebar.Gestao, "escudo",
+        new("v2-auditoria", "Documentos e auditoria", GrupoSidebar.Gestao, "escudo",
             ("Histórico de alterações", "auditoria"), ("Documentos emitidos", "documentos-emitidos"),
             ("Guarda do prontuário", "guarda-prontuario")),
     ];

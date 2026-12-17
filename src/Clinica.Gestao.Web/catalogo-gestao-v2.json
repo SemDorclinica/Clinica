@@ -1792,7 +1792,7 @@
    },
    {
     "chave": "v2-auditoria",
-    "rotulo": "Auditoria",
+    "rotulo": "Documentos e auditoria",
     "descricao": null,
     "oculto": false,
     "requer": [],

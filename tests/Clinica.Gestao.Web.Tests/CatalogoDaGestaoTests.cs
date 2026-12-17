@@ -352,6 +352,8 @@ public sealed class CatalogoDaGestaoTests
         Assert.Contains(CatalogoV2.ItemDe("v2-guias")!.Abas, a => a.Chave == "faturamento-guias");
         // O setor só tem Campanhas, De onde vêm e Comissão: o rótulo não promete a lista de pacientes.
         Assert.Equal("Campanhas", CatalogoV2.ItemDe("v2-campanhas")!.Rotulo);
+        // Quem só tem VerDocumentos vê o setor com uma aba: o rótulo não promete só auditoria.
+        Assert.Equal("Documentos e auditoria", CatalogoV2.ItemDe("v2-auditoria")!.Rotulo);
     }
 
     [Fact]

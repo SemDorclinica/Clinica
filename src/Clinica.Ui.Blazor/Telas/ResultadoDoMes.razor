@@ -141,52 +141,12 @@
     {
         @if (PodeVerMetas)
         {
-            <section class="cartao lista-cartao" aria-label="Metas do mês">
+            @* Uma linha só: a tela Metas é a única completa (o mesmo quadro em duas abas era duplicata). *@
+            <section class="cartao cartao-corpo resultado-metas-linha" aria-label="Metas do mês">
                 <div class="cartao-titulo resultado-teto-topo">
-                    <div>
-                        <h2>Metas · @Formato.Mes(Mes)</h2>
-                        <p>@(_metasNaoVerificadas ? "Não foi possível ler as metas deste mês." : _resumoMetas)</p>
-                    </div>
-                    <button type="button" class="botao" @onclick="IrParaMetasAsync"><Icone Nome="editar" />Editar metas</button>
+                    <p><strong>Metas · @Formato.Mes(Mes)</strong> — @(_metasNaoVerificadas ? "não foi possível ler as metas deste mês." : (string.IsNullOrWhiteSpace(_resumoMetas) ? "nenhuma meta definida." : _resumoMetas))</p>
+                    <button type="button" class="botao" @onclick="IrParaMetasAsync">Ver metas</button>
                 </div>
-                @if (_metasNaoVerificadas)
-                {
-                    <FalhaDeLeitura Titulo="Não foi possível ler as metas"
-                                    Detalhe="@($"A lista está vazia por falha de leitura, não por ausência de meta. {_erroMetas}")" AoTentarDeNovo="CarregarAsync" />
-                }
-                else if (_metas is null)
-                {
-                    <div class="cartao-corpo"><Esqueleto Altura="100" /></div>
-                }
-                else if (_metas.Count > 0)
-                {
-                    <div class="tabela-rolagem">
-                        <table class="lista">
-                            <thead>
-                                <tr>
-                                    <th>Meta</th>
-                                    <th class="direita" style="width:130px">Alvo</th>
-                                    <th style="width:220px">Realizado</th>
-                                    <th>Situação</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var l in _metas)
-                                {
-                                    <tr @key="l.MetaId">
-                                        <td><span class="principal">@l.Rotulo</span><span class="secundario">@l.Dono · @l.Recorte</span></td>
-                                        <td class="direita numero">@l.AlvoTexto</td>
-                                        <td>
-                                            <span class="numero">@l.RealizadoTexto</span>
-                                            @if (l.Fracao is { } f) { <div class="trilho resultado-trilho @ClasseMeta(l.Tom)"><i style="width:@N(Math.Max(f * 100, 1.5))%"></i></div> }
-                                        </td>
-                                        <td><Selo Tom="@SeloMeta(l.Tom)">@l.Situacao</Selo></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
             </section>
         }
 
@@ -274,7 +234,6 @@
     private bool _competenciaNaoVerificada;
     private string? _erroCompetencia;
 
-    private IReadOnlyList<LinhaMetaNaTela>? _metas;
     private string _resumoMetas = string.Empty;
     private int _metasEmRisco;
     private bool _metasNaoVerificadas;
@@ -386,7 +345,6 @@
         _competencia = competencia;
         _competenciaNaoVerificada = competencia is null;
         _erroCompetencia = erroCompetencia;
-        _metas = metas;
         _resumoMetas = resumoMetas;
         _metasEmRisco = metas?.Count(l => l.EmRisco) ?? 0;
         _metasNaoVerificadas = PodeVerMetas && metas is null;
@@ -489,21 +447,6 @@
         if (!await Host.NavegarAsync("metas"))
             Notificacoes.Info("A tela de Metas não está disponível para o seu acesso.");
     }
-
-    private static string SeloMeta(TomDaMeta t) => t switch
-    {
-        TomDaMeta.Sucesso => "sucesso",
-        TomDaMeta.Aviso => "aviso",
-        TomDaMeta.Perigo => "perigo",
-        _ => "neutro"
-    };
-
-    private static string ClasseMeta(TomDaMeta t) => t switch
-    {
-        TomDaMeta.Aviso => "atencao",
-        TomDaMeta.Perigo => "estourou",
-        _ => string.Empty
-    };
 
     private static string Classe(GravidadeDoTeto g) => g switch
     {
