@@ -74,6 +74,8 @@ builder.Services.AddTelasBlazor();
 builder.Services.AddScoped<IAssinaturaNaTela, AssinaturaNaGestao>();
 
 builder.Services.AddSingleton(CatalogoDaGestao.Embutido());
+// O catálogo do Gerente v2 (#15): a moldura só o usa para quem a chave GerenteV2Navegacao alcança.
+builder.Services.AddSingleton(new CatalogoDaGestaoV2(CatalogoDaGestao.EmbutidoV2()));
 // Convênios, modalidades e especialidades em memória: nos apps quem carrega é a abertura; aqui,
 // este serviço — na subida e de novo a cada poucos minutos (o processo vive semanas).
 builder.Services.AddHostedService<CatalogosDaGestao>();

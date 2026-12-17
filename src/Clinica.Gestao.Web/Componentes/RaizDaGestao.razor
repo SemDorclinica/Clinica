@@ -5,6 +5,7 @@
 @inject SessaoDaConexao Conexao
 @inject NavegacaoDaGestao Navegacao
 @inject CatalogoDaGestao Catalogo
+@inject CatalogoDaGestaoV2 CatalogoV2
 @inject IServiceScopeFactory Escopos
 @inject NavigationManager Navegador
 @inject TimeProvider Relogio
@@ -57,7 +58,9 @@ else
         Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
-        var moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
+        // O menu do Gerente v2 só para quem a chave da clínica alcança; sem ela (ou sem leitura), o de sempre.
+        var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login);
+        var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
         // R1-A5: a ficha do balcão do endereço só ganha o paciente se ESTE acesso a abriu (a moldura
         // decidiu); o pedido entra antes de a moldura aparecer, então a ficha nasce com a pessoa.
         if (PacienteInicial is { } id && NavegacaoDaGestao.LevaPaciente(moldura.ChaveAtual))
@@ -66,6 +69,23 @@ else
         Navegacao.Moldura = _moldura;
         _moldura.Mudou += AoMudarDeTela;
         PedidoDaFicha.Mudou += AoMudarDeTela;
+    }
+
+    private async Task<CatalogoDaGestao> EscolherCatalogoAsync(string? login)
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
+            var valor = await repo.ObterConfiguracaoAsync(Clinica.Application.Servicos.ChaveDoGerenteV2.ChaveDaClinica, default);
+            return Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(valor, login) ? CatalogoV2.Catalogo : Catalogo;
+        }
+        catch (Exception ex)
+        {
+            // A chave nunca tranca a clínica fora: sem leitura, fica o menu de sempre.
+            Clinica.Application.Diagnostico.Registrar("Gestão web — chave do Gerente v2", ex);
+            return Catalogo;
+        }
     }
 
     // ----- o histórico do navegador (homologação dez/2026) -----

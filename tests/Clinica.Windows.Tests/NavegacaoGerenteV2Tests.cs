@@ -46,32 +46,59 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
-    public void Direcao_gestao_e_financeiro_sao_um_grupo_so_com_a_Mesa_primeiro()
+    public void Direcao_gestao_e_financeiro_sao_um_grupo_so_chamado_Gestao_com_a_Mesa_primeiro()
     {
         var reorganizados = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
         var visiveis = reorganizados.Where(i => !i.Oculto).ToList();
 
-        // Nenhum item visível sobra no grupo da Direção: tudo o que era dela mora no FINANCEIRO.
+        // Nenhum item visível sobra na Direção nem no FINANCEIRO: tudo mora em GESTÃO (um grupo só, um nome só).
         Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Direcao);
-        var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Financeiro).ToList();
+        Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Financeiro);
+        var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Gestao).ToList();
         Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Chave);
         Assert.Contains(doGrupo, i => i.Chave == "v2-resultado");
         Assert.Contains(doGrupo, i => i.Chave == "financeiro-caixa");
         Assert.Contains(doGrupo, i => i.Chave == "conformidade");
+        Assert.Contains(doGrupo, i => i.Chave == "v2-agenda-recepcao" && i.Rotulo == "Agenda e recepção");
     }
 
     [Fact]
-    public void Recepcao_e_area_clinica_ficam_como_estao_hoje()
+    public void Agenda_e_recepcao_junta_as_telas_de_hoje_sem_porta_dupla_e_sem_grupo_gestao_a_parte()
+    {
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var setor = depois.Single(i => i.Chave == "v2-agenda-recepcao");
+        var chaves = setor.Abas.Select(a => a.Chave).ToList();
+        // Início, Agenda (Dia, Visão geral, Por tipo, Grade, Semana), Profissionais e salas e Minha agenda (Meu dia, Sem evolução).
+        foreach (var c in new[] { "painel-recepcao", "fila", "ocupacao-agenda", "agenda-recepcao", "equipe", "consultorio-meu-dia", "consultorio-registros-pendentes" })
+            Assert.Contains(c, chaves);
+        // Os pais antigos não aparecem em linha própria; a tela continua navegável por chave.
+        foreach (var c in new[] { "agenda", "equipe", "consultorio-agenda", "painel-recepcao" })
+            Assert.True(depois.Single(i => i.Chave == c).Oculto, c);
+        // Particular e recebimentos do balcão voltam a Paciente.
+        foreach (var c in new[] { "particular", "pagamentos-recepcao" })
+            Assert.Equal(GrupoSidebar.Paciente, depois.Single(i => i.Chave == c).Grupo);
+    }
+
+    [Fact]
+    public void Paciente_e_Atendimento_ficam_como_estao_hoje()
     {
         var antes = ItensDoGerente();
         var depois = NavegacaoGerenteV2.Aplicar(antes).ToDictionary(i => i.Chave);
-        // Gestão (agenda, equipe), Paciente e Atendimento: mesmo grupo, rótulo e sub-abas, na mesma ordem.
-        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento or GrupoSidebar.Gestao))
+        // Paciente e Atendimento: mesmo grupo, rótulo e sub-abas, na mesma ordem.
+        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento))
         {
             var d = depois[a.Chave];
             Assert.Equal(a.Grupo, d.Grupo);
             Assert.Equal(a.Rotulo, d.Rotulo);
             Assert.Equal(a.Oculto, d.Oculto);
+            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+        }
+        // As telas da Agenda e da Minha agenda mantêm rótulo, permissão e sub-abas (só mudam de porta).
+        foreach (var a in antes.Where(i => i.Grupo == GrupoSidebar.Gestao))
+        {
+            var d = depois[a.Chave];
+            Assert.Equal(a.Rotulo, d.Rotulo);
+            Assert.Equal(a.Requer, d.Requer);
             Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }
     }
