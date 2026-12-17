@@ -41,7 +41,8 @@ public sealed record PrevisaoDeRecebimento(
     decimal? Meta,
     IReadOnlyList<ConvenioNaPrevisao> PorConvenio,
     FaixaDaPrevisao? EletroContada = null,
-    int EletroSemSegundoCodigo = 0)
+    int EletroSemSegundoCodigo = 0,
+    IReadOnlyList<string>? ConveniosSemPrazo = null)
 {
     /// <summary>O que entra na conta: recebido + validado a receber + a apurar com preço.</summary>
     public decimal Total => JaRecebido.Valor + ValidadoAReceber.Valor + AApurarComPreco.Valor;

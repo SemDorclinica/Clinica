@@ -11,7 +11,7 @@ namespace Clinica.Application.Servicos;
 /// preços, e entrega a conta pronta de <see cref="PrevisaoDeRecebimentoDoMes"/>. Não depende da
 /// baixa da guia para ter número: guia sem baixa entra em "a apurar" pelo preço da tabela.
 /// </summary>
-public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, PrecoConvenioService precos)
+public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, PrecoConvenioService precos, ParametrosService parametros)
 {
     public async Task<PrevisaoDeRecebimento> MesAsync(DateOnly hoje, decimal? meta, CancellationToken ct = default)
     {
@@ -62,7 +62,18 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
                     x.Horario.PrimeiroCodigo ?? TipoCodigo.Acupuntura, DateOnly.FromDateTime(x.Horario.DataHora))?.Valor))
             .ToList();
 
-        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta);
+        // Pendência da Mesa: operadora com guia no mês e sem prazo de pagamento informado.
+        var prazos = await parametros.PrazosDePagamentoAsync(ct);
+        var semPrazo = guias.Select(g => g.Convenio)
+            .Where(c => !string.Equals(c, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(c, ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase)
+                        && !prazos.ContainsKey(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(c => Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo(c))
+            .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta) with { ConveniosSemPrazo = semPrazo };
     }
 
     private static string CodigoDoConvenio(Paciente p) => p.ConvenioCodigo ?? p.Convenio.ToString();

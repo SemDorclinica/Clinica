@@ -106,7 +106,7 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         var lancamento = await financeiro.LancarReceitaDaGuiaAsync(guia, 100m);
         await financeiro.RealizarAsync(lancamento.Id, Hoje.AddDays(-1));
 
-        var servico = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo));
+        var servico = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
         var p = await servico.MesAsync(Hoje, meta: 500m);
 
         p.JaRecebido.Valor.Should().Be(100m);
@@ -114,6 +114,8 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         p.SemPreco.Should().Be(1);
         p.Total.Should().Be(206.33m);
         p.Fecha.Should().BeTrue();
+        // Sem prazo cadastrado, as duas operadoras com guia no mês aparecem como pendência.
+        p.ConveniosSemPrazo.Should().HaveCount(2);
         p.PorConvenio.Select(c => c.Convenio).Should().Contain(new[] { "Unimed", "Petrobras" }.Select(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo));
     }
 }
