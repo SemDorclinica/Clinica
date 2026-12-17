@@ -115,6 +115,20 @@ public class NavegacaoGerenteV2Tests
         Assert.Empty(antes.Where(c => !depois.Contains(c)));
     }
 
+    [Fact]
+    public void Relatorios_de_guias_so_aparece_para_quem_tem_VerIndicadores()
+    {
+        // A régua do shell monta as abas só com o que a pessoa alcança (`AbasDisponiveis`): a aba some
+        // inteira, sem abrir "sem acesso" nem deixar buraco. Isso depende de a tela exigir a permissão.
+        var itens = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var relatorio = itens.Single(i => i.Chave == "faturamento-relatorios");
+        Assert.Equal(Clinica.Domain.Entities.Permissao.VerIndicadores, relatorio.Requer);
+        var convenios = itens.Single(i => i.Chave == "v2-convenios");
+        Assert.Contains(convenios.Abas, a => a.Chave == "faturamento-relatorios");
+        // As outras abas do setor não dependem dela: quem não vê Relatórios segue com as demais.
+        Assert.True(convenios.Abas.Count > 1);
+    }
+
     [Theory]
     [InlineData(null, "ana", false)]
     [InlineData("", "ana", false)]
