@@ -20,7 +20,9 @@
 .fat-guias th.col-mod{width:19%}
 .fat-guias th.col-guia{width:96px}
 .fat-guias th.col-situacao{width:208px} /* D3: o selo "A faturar em 08/12/2026" inteiro */
-.fat-guias th.col-acoes{width:240px} /* Dar baixa (D44) + Histórico + capa */
+.fat-guias th.col-acoes{width:268px} /* Dar baixa (D44) + Histórico + capa, numa linha só a 1366 */
+.fat-guias .botoes-linha{flex-wrap:nowrap}
+.fat-guias .botoes-linha .botao{white-space:nowrap}
 /* Dez/2026 (homologação A1) — em 1024 o paciente ficava com 86 px e o selo da situação cortado
    (medido na foto): o Histórico vira só ícone (o nome fica na dica e no aria-label), a situação
    ganha a largura do selo inteiro e convênio e modalidade cedem largura ao paciente. */
@@ -28,8 +30,9 @@
   .fat-guias th.col-conv{width:12%}
   .fat-guias th.col-mod{width:15%}
   .fat-guias th.col-situacao{width:208px}
-  .fat-guias th.col-acoes{width:144px}
-  .fat-guias .rotulo-largo{display:none}
+  /* Os botões MANTÊM o nome (QA #63): empilham em coluna em vez de virar só ícone. */
+  .fat-guias th.col-acoes{width:128px}
+  .fat-guias .botoes-linha{flex-direction:column;align-items:stretch}
 }
 /* Dez/2026 (homologação D3 e D56) — o nº da guia é o que a faturista procura: em vez de virar
    reticências (o de 25 dígitos em 1024), ele quebra a linha. Abaixo de 1000 px (1366 com o Windows

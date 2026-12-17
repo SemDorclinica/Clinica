@@ -18,10 +18,8 @@ só entra o que tem lançamento no financeiro.
   - A produção que ainda não tem valor no financeiro **não é somada a preço de tabela**. Ela é
     CONTADA (guias baixadas sem receita e sessões particulares sem pagamento), e um aviso diz
     que o número está abaixo do real. Se a contagem falhar, a tela diz que não conferiu.
-- **Resultado do mês → aba Metas e teto** (antes "Teto de gasto"). As metas do mês aparecem
-  acima dos tetos, lidas e montadas como na tela de Metas (`MetasNaTela.Montar`). Para editar,
-  o botão leva à tela de Metas: a porta de edição continua sendo uma só. A aba ganha o selo
-  "N em risco" ao lado do "N estourou".
+- **Resultado do mês → aba Teto de gasto.** As metas do mês moram só na tela Metas (QA #63:
+  uma porta por pergunta); aqui ficam o resultado, a competência e os tetos.
 - **Próximos 90 dias** (tela nova, `Telas/Gestao/CaixaDosProximosDias.razor`):
   - A linha do tempo é semana a semana, com o acumulado desde hoje. O acumulado é variação,
     **não saldo**: a clínica não cadastra saldo inicial, e a tela diz isso no subtítulo.
@@ -57,7 +55,7 @@ só entra o que tem lançamento no financeiro.
 - **Não há saldo em conta.** Continua sem saldo inicial cadastrado, como no Fluxo de caixa.
 - **O "A receber vencido" do mockup** (pacientes) já estava na régua como "Pacientes devendo".
 - **O "Gasto contra o teto" do mockup** não entrou na régua da Mesa. A régua já tinha cinco
-  números, e o teto continua no alerta da pauta ("Ver tetos") e na aba Metas e teto.
+  números, e o teto continua no alerta da pauta ("Ver tetos") e na aba Teto de gasto.
 
 ## 🧑‍💻 UX · 🛠️ DX · 🤝 CX
 
@@ -65,7 +63,7 @@ só entra o que tem lançamento no financeiro.
   - A direção vê, na mesma tela, quanto o mês sobrou no caixa e quanto ele produziu.
   - A diferença entre os dois resultados vem explicada em uma frase.
   - "Vai faltar dinheiro?" agora tem resposta semana a semana, com a origem de cada número.
-  - Metas e teto ficam juntos, sem uma porta de edição a mais.
+  - As metas aparecem em um só lugar (a tela Metas), sem repetição no Resultado do mês.
   - Fotografado em 1024 e 1366. Cada bloco falha sozinho e diz que não leu (terceiro estado).
 - 🛠️ **DX**:
   - Um serviço novo pequeno (`ProjecaoDeCaixaService`) e uma classe pura (`DinheiroNaTela`).

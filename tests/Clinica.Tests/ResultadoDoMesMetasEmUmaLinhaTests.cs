@@ -4,20 +4,19 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// QA de design (#63): o cartão "Metas do mês" dentro de Resultado do mês repetia a aba Metas.
-/// Agora o Resultado traz uma linha só (o resumo) com "Ver metas"; a tabela mora só em Metas.
+/// QA de design (#63): as metas apareciam no Resultado do mês e na tela Metas. Agora moram só
+/// em Metas; o Resultado do mês fica com a aba "Teto de gasto".
 /// </summary>
 public class ResultadoDoMesMetasEmUmaLinhaTests
 {
     [Fact]
-    public void Resultado_do_mes_mostra_so_o_resumo_das_metas_com_link_para_a_aba_Metas()
+    public void Resultado_do_mes_nao_repete_as_metas()
     {
         var razor = File.ReadAllText(Path.Combine(Raiz(), "src/Clinica.Ui.Blazor/Telas/ResultadoDoMes.razor"));
 
-        razor.Should().Contain("Ver metas").And.Contain("IrParaMetasAsync");
-        razor.Should().NotContain("Editar metas", "a edição é só na tela Metas");
-        razor.Should().NotContain("in _metas", "a tabela de metas não é mais desenhada aqui");
-        razor.Should().NotContain("<th>Meta</th>");
+        razor.Should().NotContain("IrParaMetasAsync").And.NotContain("Ver metas")
+            .And.NotContain("Editar metas").And.NotContain("in _metas").And.NotContain("<th>Meta</th>");
+        razor.Should().Contain("Teto de gasto");
     }
 
     private static string Raiz()

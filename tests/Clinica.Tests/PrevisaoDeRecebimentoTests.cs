@@ -123,5 +123,10 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         detalhadas.Should().HaveCount(3);
         detalhadas.Should().OnlyContain(d => d.Paciente.StartsWith("P "));
         PrevisaoPorFaixa.Montar(detalhadas, Hoje).Sum(l => l.Previsto).Should().Be(p.Total);
+
+        // A Previsão mostra os MESMOS avisos curtos da Mesa (prazo e preço).
+        var avisos = await servico.AvisosDasGuiasAsync(detalhadas, Hoje);
+        avisos.ConveniosSemPrazo.Should().BeEquivalentTo(p.ConveniosSemPrazo);
+        avisos.AvisosDePreco.Should().BeEquivalentTo(p.AvisosDePreco);
     }
 }

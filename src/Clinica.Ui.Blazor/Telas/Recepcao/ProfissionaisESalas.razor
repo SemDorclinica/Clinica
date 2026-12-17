@@ -167,10 +167,10 @@
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => AbrirProfissional(pr.Id)"
                                                     title="@(PodeGerenciar ? "Cadastro, duração e habilitações" : "Seu acesso não permite mexer no cadastro da equipe.")"><Icone Nome="editar" />Editar</button>
-                                            <button type="button" class="botao mini icone" disabled="@(!PodeAgenda || !pr.Ativo)" @onclick="() => AbrirHorario(pr.Id)"
-                                                    title="@(PodeAgenda ? (pr.Ativo ? "Horário de atendimento e agenda fechada" : "Profissional inativo não recebe horários") : "Seu acesso não permite configurar a agenda.")" aria-label="Horário de atendimento"><Icone Nome="relogio" /></button>
-                                            <button type="button" class="botao mini icone" disabled="@(!PodeFecharAgenda || !pr.Ativo)" @onclick="() => AbrirBloqueio(pr.Id, null)"
-                                                    title="Fechar a agenda deste profissional (férias, folga)" aria-label="Fechar a agenda deste profissional"><Icone Nome="calendario" /></button>
+                                            <button type="button" class="botao mini eq-acao" disabled="@(!PodeAgenda || !pr.Ativo)" @onclick="() => AbrirHorario(pr.Id)"
+                                                    title="@(PodeAgenda ? (pr.Ativo ? "Horário de atendimento e agenda fechada" : "Profissional inativo não recebe horários") : "Seu acesso não permite configurar a agenda.")" aria-label="Horário de atendimento"><Icone Nome="relogio" />Horário</button>
+                                            <button type="button" class="botao mini eq-acao" disabled="@(!PodeFecharAgenda || !pr.Ativo)" @onclick="() => AbrirBloqueio(pr.Id, null)"
+                                                    title="Fechar a agenda deste profissional (férias, folga)" aria-label="Fechar a agenda deste profissional"><Icone Nome="calendario" />Fechar agenda</button>
                                             <button type="button" class="botao mini icone contorno-perigo eq-excluir" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirProfissionalAsync(pr)"
                                                     title="Excluir (só quem nunca teve agenda; senão, desative)" aria-label="Excluir profissional"><Icone Nome="lixo" /></button>
                                         </div>
@@ -216,8 +216,8 @@
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => AbrirSala(s.Id)"
                                                     title="@(PodeGerenciar ? null : "Seu acesso não permite mexer no cadastro da equipe.")"><Icone Nome="editar" />Editar</button>
-                                            <button type="button" class="botao mini icone" disabled="@(!PodeFecharAgenda || !s.Ativa)" @onclick="() => AbrirBloqueio(null, s.Id)"
-                                                    title="Fechar a agenda desta sala (manutenção)" aria-label="Fechar a agenda desta sala"><Icone Nome="calendario" /></button>
+                                            <button type="button" class="botao mini eq-acao" disabled="@(!PodeFecharAgenda || !s.Ativa)" @onclick="() => AbrirBloqueio(null, s.Id)"
+                                                    title="Fechar a agenda desta sala (manutenção)" aria-label="Fechar a agenda desta sala"><Icone Nome="calendario" />Fechar agenda</button>
                                             <button type="button" class="botao mini icone contorno-perigo" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirSalaAsync(s)"
                                                     title="Excluir (só sala sem agenda; senão, desative)" aria-label="Excluir sala"><Icone Nome="lixo" /></button>
                                         </div>

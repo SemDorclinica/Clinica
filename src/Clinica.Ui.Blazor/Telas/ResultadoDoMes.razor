@@ -13,8 +13,8 @@
 
   Etapa "Dinheiro" do Gerente (out/2026): a COMPETÊNCIA ao lado do caixa (o que pertence ao
   mês, recebido ou não — só o que tem lançamento, e a produção sem valor é CONTADA, nunca
-  somada a preço de tabela), e as METAS do mês na mesma aba do teto. As metas são lidas e
-  montadas como na tela de Metas (MetasNaTela.Montar); editar continua sendo lá.
+  somada a preço de tabela).
+  As metas moram só na tela Metas (QA #63: uma porta por pergunta).
 *@
 @inherits TelaBase
 @using Clinica.Application.Modelos
@@ -28,8 +28,7 @@
     <div class="abas" role="tablist">
         <button type="button" role="tab" aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => _aba = 0">Resultado</button>
         <button type="button" role="tab" aria-selected="@(_aba == 1 ? "true" : "false")" @onclick="() => _aba = 1">
-            Metas e teto @if (_estourados > 0) { <Selo Tom="perigo">@_estourados estourou</Selo> }
-            @if (_metasEmRisco > 0) { <Selo Tom="aviso">@_metasEmRisco em risco</Selo> }
+            Teto de gasto @if (_estourados > 0) { <Selo Tom="perigo">@_estourados estourou</Selo> }
         </button>
     </div>
 
@@ -139,17 +138,6 @@
     }
     else
     {
-        @if (PodeVerMetas)
-        {
-            @* Uma linha só: a tela Metas é a única completa (o mesmo quadro em duas abas era duplicata). *@
-            <section class="cartao cartao-corpo resultado-metas-linha" aria-label="Metas do mês">
-                <div class="cartao-titulo resultado-teto-topo">
-                    <p><strong>Metas · @Formato.Mes(Mes)</strong> — @(_metasNaoVerificadas ? "não foi possível ler as metas deste mês." : (string.IsNullOrWhiteSpace(_resumoMetas) ? "nenhuma meta definida." : _resumoMetas))</p>
-                    <button type="button" class="botao" @onclick="IrParaMetasAsync">Ver metas</button>
-                </div>
-            </section>
-        }
-
         <section class="cartao lista-cartao">
             <div class="cartao-titulo resultado-teto-topo">
                 <div>
@@ -234,10 +222,6 @@
     private bool _competenciaNaoVerificada;
     private string? _erroCompetencia;
 
-    private string _resumoMetas = string.Empty;
-    private int _metasEmRisco;
-    private bool _metasNaoVerificadas;
-    private string? _erroMetas;
 
     private IReadOnlyList<OrcamentoApurado>? _tetos;
     private string _resumoTetos = string.Empty;
@@ -251,8 +235,6 @@
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
 
-    /// <summary>As metas são do bit de indicadores, como na tela de Metas; o teto é do financeiro.</summary>
-    private static bool PodeVerMetas => Pode(Permissao.VerIndicadores);
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 
@@ -313,42 +295,11 @@
         }
         if (geracao != _geracao || Descartada) return;
 
-        // As metas, lidas e montadas exatamente como na tela de Metas: a mesma pergunta não
-        // pode ter duas respostas em duas abas.
-        IReadOnlyList<LinhaMetaNaTela>? metas = null;
-        var resumoMetas = string.Empty;
-        string? erroMetas = null;
-        if (PodeVerMetas)
-        {
-            try
-            {
-                var hoje = DateOnly.FromDateTime(DateTime.Today);
-                using var escopo = Escopo();
-                var servico = escopo.ServiceProvider.GetRequiredService<MetaService>();
-                var doMes = (await servico.DoAnoAsync(ano)).Where(m => m.Mes == mes).ToList();
-                IReadOnlyList<MetaApurada> apuradas = [];
-                if (doMes.Count > 0 && MetasNaTela.ReferenciaDeApuracao(Mes, hoje) is { } referencia)
-                    apuradas = await servico.ApurarMesAsync(referencia);
-                metas = MetasNaTela.Montar(doMes, apuradas, Mes, hoje, apuracaoFalhou: false);
-                resumoMetas = MetasNaTela.Resumo(metas, Mes, apuracaoFalhou: false);
-            }
-            catch (Exception ex)
-            {
-                Clinica.Application.Diagnostico.Registrar("Blazor — metas do mês não puderam ser lidas no resultado", ex);
-                erroMetas = FalhaNaTela.Frase(ex);
-            }
-            if (geracao != _geracao || Descartada) return;
-        }
-
         // Tudo publicado depois do último await (parcela 62).
         _resultado = resultado;
         _competencia = competencia;
         _competenciaNaoVerificada = competencia is null;
         _erroCompetencia = erroCompetencia;
-        _resumoMetas = resumoMetas;
-        _metasEmRisco = metas?.Count(l => l.EmRisco) ?? 0;
-        _metasNaoVerificadas = PodeVerMetas && metas is null;
-        _erroMetas = erroMetas;
         _resultadoNaoVerificado = resultado is null;
         _erroResultado = erroResultado;
         _tetos = tetos;
@@ -440,12 +391,6 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — resultado não pôde ser exportado", ex);
             Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
-    }
-
-    private async Task IrParaMetasAsync()
-    {
-        if (!await Host.NavegarAsync("metas"))
-            Notificacoes.Info("A tela de Metas não está disponível para o seu acesso.");
     }
 
     private static string Classe(GravidadeDoTeto g) => g switch

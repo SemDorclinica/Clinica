@@ -51,7 +51,27 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
 
         // Pendência da Mesa: operadora com guia no mês e sem prazo de pagamento informado.
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
-        var semPrazo = guias.Select(g => g.ConvenioCodigo)
+        var semPrazo = ConveniosSemPrazo(guias.Select(g => g.ConvenioCodigo), prazos);
+
+        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta)
+            with { ConveniosSemPrazo = semPrazo, AvisosDePreco = AvisosDePrecoDoConvenio.Montar(tabela, hoje) };
+    }
+
+    /// <summary>
+    /// Os MESMOS avisos curtos da Mesa para a tela da Previsão (que lê as guias do mês por
+    /// <see cref="GuiasDoMesAsync"/>): operadora com guia e sem prazo, e preço faltando.
+    /// </summary>
+    public async Task<AvisosDaPrevisao> AvisosDasGuiasAsync(IReadOnlyList<GuiaDetalhada> doMes, DateOnly hoje, CancellationToken ct = default)
+    {
+        var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
+        var prazos = await parametros.PrazosDePagamentoAsync(ct);
+        return new AvisosDaPrevisao(
+            ConveniosSemPrazo(doMes.Select(g => g.Guia.ConvenioCodigo), prazos),
+            AvisosDePrecoDoConvenio.Montar(tabela, hoje));
+    }
+
+    private static List<string> ConveniosSemPrazo(IEnumerable<string> codigos, IReadOnlyDictionary<string, PrazoDePagamento> prazos)
+        => codigos
             .Where(c => !string.Equals(c, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(c, ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase)
                         && !prazos.ContainsKey(c))
@@ -59,10 +79,6 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .Select(c => Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo(c))
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-
-        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta)
-            with { ConveniosSemPrazo = semPrazo, AvisosDePreco = AvisosDePrecoDoConvenio.Montar(tabela, hoje) };
-    }
 
     /// <summary>
     /// As guias de um mês com o que as telas do Gerente v2 precisam para listar (data, paciente,

@@ -18,6 +18,9 @@ public sealed record GuiaNaPrevisao(
     bool Eletro = false,
     bool Obtido = false);
 
+/// <summary>Os avisos curtos da Mesa, repetidos na Previsão: prazo não informado e preço faltando.</summary>
+public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, IReadOnlyList<string> AvisosDePreco);
+
 /// <summary>Um horário ainda por vir, de paciente de convênio, até o fim do mês.</summary>
 public sealed record AgendadoNaPrevisao(string ConvenioCodigo, decimal? PrecoDeTabela);
 

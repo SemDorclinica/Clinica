@@ -101,3 +101,6 @@
    e só ganha o vermelho cheio ao passar o mouse (a confirmação perigosa continua no diálogo). */
 .rec-equipe .botoes-linha .eq-excluir{margin-left:var(--space-4);position:relative}
 .rec-equipe .botoes-linha .eq-excluir::before{content:"";position:absolute;left:calc(-1 * var(--space-2));top:20%;bottom:20%;border-left:1px solid var(--cinza-300)}
+
+/* QA de design (#63): relógio e calendário ganham o nome visível e o alvo de toque de 48 px. */
+.rec-equipe .botoes-linha .eq-acao,.rec-equipe .botoes-linha .eq-excluir{min-height:48px;min-width:48px}

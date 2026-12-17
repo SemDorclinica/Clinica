@@ -25,7 +25,7 @@ public class PrecosConvenioNaTelaTests
         comPreco.Should().Contain("230,00").And.Contain("120,00").And.NotContain("106,33").And.NotContain("243,67");
 
         foreach (var semPreco in new decimal?[] { null, 0m })
-            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(semPreco).Should().Contain("243,67").And.Contain("106,33");
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(semPreco).Should().NotContainAny("243,67", "106,33", "R$");
     }
 
     [Fact]

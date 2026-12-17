@@ -130,6 +130,12 @@
 @media (max-width:1300px){
   .moldura-nav{order:10;flex-basis:100%;padding-bottom:6px;flex-wrap:wrap}
 }
+/* QA de design (#63): a 1024 a barra Gestão/Recepção/Clínico fica numa linha só (sem quebrar em duas). */
+@media (min-width:641px) and (max-width:1100px){
+  .moldura-nav > ul{flex-wrap:nowrap}
+  .moldura-grupo > button{padding:0 var(--space-2)}
+  .moldura-grupo > button svg.icone{display:none}
+}
 @media (max-width:640px){
   .moldura-app,.moldura-separador,.moldura-usuario-nome{display:none}
 }

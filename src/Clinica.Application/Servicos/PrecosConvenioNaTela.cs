@@ -50,15 +50,17 @@ public static class PrecosConvenioNaTela
 
     /// <summary>
     /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (350,00 menos a acupuntura
-    /// DESTE convênio). Sem preço de acupuntura cadastrado, o exemplo usa 106,33 (Unimed Padrão).
+    /// DESTE convênio). Sem preço de acupuntura cadastrado, mostra só a regra, sem números.
     /// </summary>
     public static string AvisoDoComplementoDaEletro(decimal? precoDaAcupuntura)
     {
-        var acup = precoDaAcupuntura is > 0 ? precoDaAcupuntura.Value : 106.33m;
+        if (precoDaAcupuntura is not > 0)
+            return "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. " +
+                   "Cadastre primeiro o preço da acupuntura; nunca cadastre aqui o valor da sessão inteira.";
+        var acup = precoDaAcupuntura.Value;
         var complemento = SessaoComEletro - acup;
-        var origem = precoDaAcupuntura is > 0 ? "o da acupuntura deste convênio" : "o da acupuntura (exemplo: Unimed Padrão)";
         return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({SessaoComEletro.ToString("C", PtBr)}) " +
-               $"menos {origem} ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
+               $"menos o da acupuntura deste convênio ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
                $"Nunca cadastre os {SessaoComEletro.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
                $"{(SessaoComEletro + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
     }

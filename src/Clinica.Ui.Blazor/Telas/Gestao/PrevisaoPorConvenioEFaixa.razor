@@ -37,6 +37,20 @@
         var guias = visiveis.Sum(l => l.Guias);
         var semPreco = visiveis.Sum(l => l.SemPreco);
 
+        @if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
+        {
+            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
+            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+        }
+        @if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
+        {
+            @foreach (var aviso in semPrecoCadastrado)
+            {
+                <Aviso Tom="atencao" Texto="@aviso" />
+            }
+            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
+        }
+
         <section class="kpis" aria-label="Resumo da previsão">
             <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{guias} guias")" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso" />
@@ -147,6 +161,7 @@
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private IReadOnlyList<LinhaDaFaixa>? _linhas;
     private IReadOnlyList<PontoDoMes>? _serie;
+    private AvisosDaPrevisao? _avisos;
     private FaixaDeVencimento? _faixa;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -187,6 +202,7 @@
             var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
             // Leituras em FILA no mesmo DbContext: o mês pedido primeiro, a série do gráfico depois.
             var doMes = await servico.GuiasDoMesAsync(_mes);
+            _avisos = await servico.AvisosDasGuiasAsync(doMes, hoje);
             if (geracao != _geracao || Descartada) return;
             _linhas = PrevisaoPorFaixa.Montar(doMes, hoje);
             _naoVerificado = false;
