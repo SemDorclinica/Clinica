@@ -74,6 +74,21 @@ public partial class ConversasDoWhatsApp
             PerdeuLigacao(ex);
             erro = ConversasNaTela.FalhaNaEscrita(ex, "A mensagem não saiu.");
         }
+        catch (RecusaDoCrm travada) when (travada.Trava is not null)
+        {
+            // A TRAVA (corrida: a outra pessoa enviou antes): a mensagem NÃO saiu. Nada de balão "Não enviada · Reenviar" —
+            // reenviar daria no mesmo 409. O balão sai, o texto volta ao rascunho (o que a pessoa já tiver começado fica depois)
+            // e a faixa aparece com a frase do CRM.
+            if (Descartada) return;
+            TirarEnvio(conversa.Id, local.Id);
+            if (!_rascunhos.TryGetValue(conversa.Id, out var r)) _rascunhos[conversa.Id] = r = new RascunhoDaConversa();
+            if (!r.Texto.Contains(local.Text, StringComparison.Ordinal))
+                r.Texto = string.IsNullOrWhiteSpace(r.Texto) ? local.Text : local.Text + "\n" + r.Texto;
+            r.Nota = false;
+            SoubeDaTrava(conversa.Id, travada);
+            StateHasChanged();
+            return;
+        }
         catch (Exception ex) when (ex is RecusaDoCrm or InvalidOperationException) { erro = ex.Message; }
         if (Descartada) return;
         if (erro is not null) Trocar(conversa.Id, EnvioNaHora.Falhou(local, erro));

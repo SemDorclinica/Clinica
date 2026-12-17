@@ -17,9 +17,9 @@ namespace Clinica.Tests;
 /// <summary>
 /// A CONVERSA RESOLVE, NA TELA (25/10 — docs/whatsapp-nativo-implementacao.md §16), de ponta a ponta na MESMA
 /// <see cref="Raiz"/> e com o MESMO CRM de mentira da prévia: a foto do Roberto vai aos arquivos da ficha dele
-/// (e a nota fica na conversa), a mensagem da Lúcia vai ao profissional pelo chat da equipe, "Passar o turno"
-/// devolve todas as conversas da Ana à fila, o "Marcar horário" abre o formulário da agenda com a ficha
-/// travada, e cancelar deixa a mensagem do que a clínica fez no campo — nada sai sem o Enviar.
+/// (e a nota fica na conversa), a mensagem da Lúcia vai ao profissional pelo chat da equipe, Resolver tira a
+/// conversa da lista com o Desfazer à mão (caixa única, dez/2026), o "Marcar horário" abre o formulário da agenda
+/// com a ficha travada, e cancelar deixa a mensagem do que a clínica fez no campo — nada sai sem o Enviar.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -68,21 +68,14 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     {
         var tipo = typeof(IHostDaTela).Assembly.GetType("Clinica.Ui.Blazor.Telas.ConversasDoWhatsApp")!;
         var tela = _ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, tipo));
-        tela.WaitForAssertion(() => tela.FindAll(".wa-filtros button").Should().Contain(b => b.TextContent.Contains("Minhas")), Prazo);
+        tela.WaitForAssertion(() => tela.FindAll(".wa-linha").Should().NotBeEmpty(), Prazo);
         return tela;
     }
 
-    // Dez/2026: "Tudo" saiu — sem pílula ligada, a lista é a aba inteira ("A atender").
-    private static void Filtro(IRenderedComponent<Raiz> tela, string nome)
-    {
-        if (nome == "Tudo") return;
-        tela.Clicar(() => tela.FindAll(".wa-filtros button").First(b => b.TextContent.Contains(nome)));
-    }
-
+    /// <summary>A caixa única (dez/2026): uma lista só; a conversa fora dela vem pela busca.</summary>
     private static void Abrir(IRenderedComponent<Raiz> tela, string nome)
     {
-        tela.WaitForAssertion(() => tela.FindAll(".wa-linha").Should().Contain(l => l.TextContent.Contains(nome)), Prazo);
-        tela.Clicar(() => tela.FindAll(".wa-linha").First(l => l.TextContent.Contains(nome)));
+        ListaDoWhatsAppNaTela.Abrir(tela, nome);
         // Sem ficha conferida o título é o telefone e o nome vem como "nome no WhatsApp" (§14): o nome está no cabeçalho.
         tela.WaitForAssertion(() => tela.Find(".wa-cab").TextContent.Should().Contain(nome), Prazo);
     }
@@ -94,7 +87,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     public async Task A_foto_recebida_vai_aos_arquivos_da_ficha_e_a_nota_fica_na_conversa()
     {
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Roberto");
         tela.WaitForAssertion(() => tela.Find(".wa-foto img"), Prazo);
 
@@ -125,7 +117,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     public async Task A_mensagem_do_paciente_vai_ao_profissional_pelo_chat_da_equipe()
     {
         var tela = AbrirTela();
-        Filtro(tela, "Tudo");
         Abrir(tela, "Lúcia");
         // Desde a F1 (nov/2026) o "Perguntar ao profissional" é um item do menu do balão (a setinha), não um botão ao lado dele.
         tela.WaitForAssertion(() => tela.FindAll(".wa-m.recebida .wa-balao-menu").Should().NotBeEmpty(), Prazo);
@@ -149,31 +140,52 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     }
 
     [Fact]
-    public async Task Passar_o_turno_devolve_todas_as_conversas_da_pessoa_a_fila_com_a_nota()
+    public async Task Resolver_tira_a_conversa_da_lista_e_o_Desfazer_a_devolve_aberta()
     {
+        // A caixa única (dez/2026, proposta aprovada): Resolver tira da lista, o centro volta ao "Escolha uma conversa" e o
+        // aviso embaixo oferece o Desfazer.
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
-        tela.WaitForAssertion(() => tela.Find(".wa-turno").TextContent.Should().Contain("4 conversas com você"), Prazo);
+        Abrir(tela, "Roberto");
+        tela.WaitForAssertion(() => tela.Find(".wa-botao-resolver").HasAttribute("disabled").Should().BeFalse(), Prazo);
+        tela.Clicar(() => tela.Find(".wa-botao-resolver"));
 
-        tela.Clicar(() => tela.Find(".wa-turno button"));
-        tela.WaitForAssertion(() => tela.FindAll(".modal .wa-turno-lista li").Should().HaveCount(4), Prazo);
-        tela.FindAll(".modal-rodape button").Last().HasAttribute("disabled").Should().BeTrue("a nota é obrigatória");
-        tela.Digitar(() => tela.Find(".modal textarea"), "Fim do turno da manhã; a Maria espera o horário de terça.");
-        tela.Clicar(() => tela.FindAll(".modal-rodape button").Last());
+        tela.WaitForAssertion(() => tela.Find(".wa-desfazer").TextContent.Should().Contain("Roberto").And.Contain("resolvida"), NaHora);
+        tela.FindAll(".wa-linha").Should().NotContain(l => l.TextContent.Contains("Roberto"));
+        tela.Find(".wa-vazia").TextContent.Should().Contain("Escolha uma conversa").And.Contain("conversas abertas");
+        (await Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Roberto)).ResolvedAt.Should().NotBeNull();
 
-        tela.WaitForAssertion(() => tela.FindAll(".modal").Should().BeEmpty(), NaHora);
-        var lista = await Crm.ListarConversasAsync(0);
-        lista.Should().NotContain(c => !c.Closed && c.AgentId == CrmDeMentira.Eu);
-        var maria = await Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Maria);
-        maria.Notes.Should().Contain(n => n.Text.Contains("Fim do turno da manhã"));
-        tela.WaitForAssertion(() => tela.FindAll(".wa-turno").Should().BeEmpty(), NaHora);
+        // Desfazer: a conversa volta à lista e, com o centro vazio, abre de novo.
+        tela.Clicar(() => tela.Find(".wa-desfazer-botao"));
+        tela.WaitForAssertion(() => tela.FindAll(".wa-desfazer").Should().BeEmpty(), NaHora);
+        tela.WaitForAssertion(() => tela.FindAll(".wa-linha").Should().Contain(l => l.TextContent.Contains("Roberto")), Prazo);
+        tela.WaitForAssertion(() => tela.Find(".wa-cab").TextContent.Should().Contain("Roberto"), Prazo);
+        (await Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Roberto)).ResolvedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_busca_acha_a_resolvida_com_a_data_e_o_Reabrir_a_devolve_a_lista()
+    {
+        // A Fernanda foi resolvida ontem: fora da lista, a busca a acha com "Resolvida" no rodapé da linha.
+        var tela = AbrirTela();
+        tela.FindAll(".wa-linha").Should().NotContain(l => l.TextContent.Contains("Fernanda"));
+        tela.Digitar(() => tela.Find(".wa-filtros input[type=search]"), "fernanda");
+        tela.WaitForAssertion(() => tela.Find(".wa-lista-rotulo").TextContent.Should().Be("Encontradas · 1"), NaHora);
+        tela.Find(".wa-linha .wa-linha-rodape").TextContent.Should().Contain("Resolvida ");
+
+        Abrir(tela, "Fernanda");
+        tela.Find(".wa-botao-resolver").TextContent.Trim().Should().Be("Reabrir");
+        tela.Clicar(() => tela.Find(".wa-botao-resolver"));
+
+        tela.WaitForAssertion(() => tela.Find(".wa-botao-resolver").TextContent.Trim().Should().Be("Resolver"), NaHora);
+        (await Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Fernanda)).ResolvedAt.Should().BeNull();
+        tela.Digitar(() => tela.Find(".wa-filtros input[type=search]"), "");
+        tela.WaitForAssertion(() => tela.FindAll(".wa-linha").Should().Contain(l => l.TextContent.Contains("Fernanda")), Prazo);
     }
 
     [Fact]
     public void Marcar_horario_abre_o_formulario_da_agenda_com_a_ficha_travada()
     {
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Roberto");
         // A Agenda dentro da conversa (nov/2026): marcar é tocar numa vaga — o formulário da Agenda abre já preenchido.
         tela.WaitForAssertion(() => tela.FindAll(".wa-ag-vaga").Should().NotBeEmpty(), Prazo);
@@ -188,7 +200,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     public void Cancelar_pela_conversa_deixa_a_mensagem_do_que_a_clinica_fez_no_campo_sem_enviar()
     {
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Maria das Graças");
         tela.WaitForAssertion(() => tela.FindAll(".wa-horario").Should().NotBeEmpty(), Prazo);
         var enviadasAntes = Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Maria).GetAwaiter().GetResult().Messages.Length;
@@ -229,7 +240,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     {
         // Decisão do dono (dez/2026): cada pedido chamava a IA (~3 s) a cada conversa aberta.
         var tela = AbrirTela();
-        Filtro(tela, "Tudo");
         Abrir(tela, "Lúcia");
         tela.WaitForAssertion(() => tela.FindAll(".wa-sugestao").Should().Contain(b => b.TextContent.Contains("Sugestões do @SemDor")), Prazo);
         Crm.PedidosDeOpcoes.Should().Be(0, "abrir a conversa não chama a IA");
@@ -245,7 +255,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     {
         // O envio na hora (dez/2026): o POST de resposta espera a Meta (1,1 a 1,7 s); o balão não espera.
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Roberto");
         tela.WaitForAssertion(() => tela.Find(".wa-escrever textarea"), Prazo);
         var segura = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -286,7 +295,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
             await db.SaveChangesAsync();
         }
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Roberto");
         tela.WaitForAssertion(() => tela.FindAll(".wa-ag-dia").Should().NotBeEmpty(), Prazo);
         if (dia.Month != DateTime.Today.Month) tela.Clicar(() => tela.Find("[aria-label='Próximo mês']"));
@@ -310,7 +318,6 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     public void Encaixar_em_outro_horario_abre_o_formulario_no_dia_com_a_hora_a_escrever()
     {
         var tela = AbrirTela();
-        Filtro(tela, "Minhas");
         Abrir(tela, "Roberto");
         tela.WaitForAssertion(() => tela.FindAll(".wa-ag-dia.tem").Should().NotBeEmpty(), Prazo);
         tela.Clicar(() => tela.FindAll(".wa-ag-dia.tem").First());

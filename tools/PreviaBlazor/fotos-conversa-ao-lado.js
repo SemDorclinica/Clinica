@@ -53,10 +53,12 @@ const ROTEIRO = [
   // mãe — a conversa é do TELEFONE, sem ficha ligada, e a gaveta pede para conferir quem escreve.
   ['confirmacoes', 'ConfirmacoesDeAgenda', 'Pelo telefone da ficha', async p => {
     await linhaDe(p, 'tr', 'Pedro Henrique').locator('.conf-whats').click({ timeout: 10000 }); }],
-  // O Acompanhamento (toda a equipe): a Alzira respondeu ao convite (o "Como foi?" está na conversa).
+  // O Acompanhamento (toda a equipe): a Alzira respondeu ao convite (o "Como foi?" está na conversa). A Ficha 360 abre no
+  // Painel desde nov/2026: a linha dela está na Fila de hoje, e lá é um cartão, não uma linha de tabela.
   ['acompanhamento', 'Fila360', 'Alzira', async p => {
+    await p.locator('.f360-item', { hasText: 'Fila de hoje' }).first().click({ timeout: 10000 }); await pausa(1500);
     await p.getByRole('button', { name: 'Toda a equipe' }).click({ timeout: 10000 }); await pausa(1500);
-    await linhaDe(p, 'tr.acomp-linha', 'Alzira').locator('.wa-lado-abrir, .acomp-whats').first().click({ timeout: 10000 }); }],
+    await linhaDe(p, '.acomp-linha', 'Alzira').locator('.wa-lado-abrir, .acomp-whats').first().click({ timeout: 10000 }); }],
 ];
 
 (async () => {

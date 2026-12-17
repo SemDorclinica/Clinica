@@ -10,10 +10,16 @@ namespace Clinica.Application.Servicos;
 
 // ============================================================================ o que a tela desenha
 
-/// <summary>Uma linha da lista de conversas, pronta para desenhar.</summary>
+/// <summary>
+/// Uma linha da lista de conversas, pronta para desenhar (caixa única, dez/2026).
+/// </summary>
+/// <param name="Selo">Só o que pede ação da recepção (<see cref="ConversasNaTela.Selo"/>); nulo na maioria das linhas.</param>
+/// <param name="Opcao">A opção que o paciente escolheu na saudação, ou "Sem opção escolhida"; nulo com a saudação sem opções.</param>
+/// <param name="Aguardando">"27 min" quando o paciente espera a resposta (<see cref="ConversasNaTela.Aguardando"/>); nulo nas não lidas.</param>
+/// <param name="ForaDaCaixa">"Resolvida 28/11" ou "Encerrada 28/11": a conversa que só a busca mostra.</param>
 public sealed record LinhaDaConversa(string Id, string Nome, string Iniciais, string TomDoAvatar, bool Sms, string Hora,
-    string Previa, TickDaMensagem? Tick, int NaoLidas, SeloDoWhatsApp Selo, string Responsavel, bool Minha, bool TemResponsavel,
-    EtiquetaDoSemDor? SemDor = null, int? PacienteId = null, EsperaNaLinha? Espera = null);
+    string Previa, TickDaMensagem? Tick, int NaoLidas, SeloDoWhatsApp? Selo, string? Opcao, string? Aguardando,
+    EtiquetaDoSemDor? SemDor = null, int? PacienteId = null, SeloDoWhatsApp? ForaDaCaixa = null);
 
 /// <summary>
 /// A FOTOGRAFIA da aba: o que o CRM e o app responderam na última leitura inteira (ou na
@@ -21,13 +27,11 @@ public sealed record LinhaDaConversa(string Id, string Nome, string Iniciais, st
 /// dela; nada aqui é estado de tela (filtro, busca, rascunho).
 /// </summary>
 /// <param name="LidoEm">O <c>Now</c> do CRM na última leitura: é o <c>desde</c> da próxima releitura.</param>
-/// <param name="FichasPorConversa">Conversa sem ficha conferida → as fichas que têm aquele telefone.</param>
 /// <param name="Retencao">Os casos do Acompanhamento: ligam a conversa ao caso (a etiqueta, o "Como foi?", o convite).</param>
 /// <param name="RetencaoPermitida">O acesso de quem entrou alcança o Acompanhamento (sem ele, a conversa não mostra o caso).</param>
 public sealed record PainelDoWhatsApp(
     AppSession Sessao, AppWorkspace Area, IReadOnlyList<AppConversationSummary> Conversas, DateTimeOffset LidoEm,
     IReadOnlyList<AvisoDeConfirmacao> Avisos, IReadOnlyDictionary<int, int> PacienteDoAgendamento,
-    IReadOnlyDictionary<string, IReadOnlyList<FichaComTelefone>> FichasPorConversa,
     IReadOnlyList<LinhaAcompanhamento> Retencao, bool RetencaoPermitida)
 {
     /// <summary>Os nomes da equipe do CRM (id → nome), para a linha do tempo e o responsável.</summary>
@@ -39,6 +43,12 @@ public sealed record PainelDoWhatsApp(
 
     /// <summary>O estado do @SemDor na leitura inteira; nulo = não pôde ser lido (conta como desligado: <see cref="SemDorNaTela.Ligado"/>).</summary>
     public AppSemDorState? SemDor { get; init; }
+
+    /// <summary>
+    /// As opções da saudação automática, na ordem do menu: são os filtros da lista (caixa única, dez/2026).
+    /// Vazia com a saudação desligada, sem opções ou quando ela não pôde ser lida — a lista fica com Todas e Não lidas.
+    /// </summary>
+    public IReadOnlyList<OpcaoDoFiltro> Opcoes { get; init; } = [];
 }
 
 /// <summary>Uma ficha que tem o telefone da conversa, com o que a recepção pergunta para conferir.</summary>
@@ -76,11 +86,15 @@ public sealed record PassoDaConfirmacao(string Hora, string Texto);
 /// <param name="ParaResolver">O que resolver com o paciente da ficha conferida (os alertas da Ficha do balcão), lido
 /// DEPOIS de a conversa estar desenhada — nulo enquanto não foi lido (<see cref="WhatsAppDaRecepcaoService.ParaResolverAsync"/>).</param>
 public sealed record DadosDaConversa(AppConversation? Conversa, string Contato, string? NomeDoCaso,
-    IReadOnlyDictionary<string, string> Agentes, string? MeuAgente, int RecebidasJaLidas,
+    IReadOnlyDictionary<string, string> Agentes, int RecebidasJaLidas,
     IReadOnlyList<AvisoDeConfirmacao> Avisos, IReadOnlyList<FichaCandidata> Candidatas, CartaoDoPaciente? Paciente,
     IReadOnlyList<HorarioDoPaciente> Horarios, IReadOnlyList<PassoDaConfirmacao> Confirmacao,
     LinhaAcompanhamento? Caso, IReadOnlyList<ContatoAcompanhamento> Contatos, IReadOnlyDictionary<string, string> Resultados,
-    ParaResolverDoPaciente? ParaResolver = null);
+    ParaResolverDoPaciente? ParaResolver = null)
+{
+    /// <summary>As opções da saudação (<see cref="PainelDoWhatsApp.Opcoes"/>): dão o nome da opção sob o nome, no cabeçalho.</summary>
+    public IReadOnlyList<OpcaoDoFiltro> Opcoes { get; init; } = [];
+}
 
 /// <summary>
 /// "Para resolver" na coluna do paciente (R6, 25/10): os MESMOS alertas que a Ficha do balcão mostra
@@ -91,8 +105,10 @@ public sealed record DadosDaConversa(AppConversation? Conversa, string Contato, 
 public sealed record ParaResolverDoPaciente(int PacienteId, IReadOnlyList<FichaAdministrativaNaTela.Alerta> Alertas, bool Falhou = false);
 
 /// <summary>A conversa aberta, composta: o que as colunas 2 e 3 desenham.</summary>
+/// <param name="Opcao">A opção da saudação, sob o nome no cabeçalho (o ponto verde); nulo sem opções na saudação.</param>
+/// <param name="Resolvida">A conversa saiu da caixa como resolvida (aberta pela busca): o cabeçalho troca "Resolver" por "Reabrir".</param>
 public sealed record ConversaDoWhatsApp(DadosDaConversa Dados, string Id, string Nome, string Iniciais, string TomDoAvatar,
-    string Telefone, bool Sms, string Fila, string Responsavel, bool Minha,
+    string Telefone, bool Sms, string? Opcao, bool Resolvida,
     IReadOnlyList<ItemDaConversa> LinhaDoTempo, JanelaDaConversa Janela, FichaDaConversa Ficha,
     AcaoPedida? Acao, AberturaDaRetencao? Abertura, (string Titulo, string Texto)? CampoFechado)
 {
@@ -178,9 +194,10 @@ public sealed partial class WhatsAppDaRecepcaoService(
 
     /// <summary>
     /// A leitura INTEIRA da aba (ao abrir, e a cada poucos minutos): a sessão e a área de
-    /// trabalho do CRM, a lista de conversas, os avisos do sino (a MESMA lista dele) com o dono
-    /// de cada horário, as fichas dos telefones sem ficha conferida e a fila do Acompanhamento
-    /// com os dias do Gerente. Em fila, no mesmo escopo.
+    /// trabalho do CRM, as opções da saudação (os filtros da lista), a lista de conversas, os
+    /// avisos do sino (a MESMA lista dele) com o dono de cada horário e a fila do Acompanhamento
+    /// com os dias do Gerente. Em fila, no mesmo escopo. (As fichas do telefone sem ficha conferida
+    /// são da conversa aberta: a linha da lista não as mostra desde a caixa única.)
     /// </summary>
     public async Task<PainelDoWhatsApp> LerAsync(CancellationToken ct = default)
     {
@@ -188,14 +205,29 @@ public sealed partial class WhatsAppDaRecepcaoService(
         var sessao = await crm.SessaoAsync(u, ct);
         var area = await crm.AreaDeTrabalhoAsync(u, ct);
         var semdor = await EstadoDoSemDorAsync(u, ct);
+        var opcoes = await OpcoesDaSaudacaoAsync(u, ct);
         var conversas = await crm.ListarConversasAsync(u, ct);
         var agora = Agora;
         var lista = await avisos.ListarAsync(agora.DateTime, agora.Date, ct);
         var donos = await repo.PacientesDosAgendamentosAsync(lista.Select(a => a.AgendamentoId).Distinct().ToList(), ct);
-        var fichas = await FichasDasConversasAsync(conversas, ct);
         var dias = await parametros.ObterDiasInatividadeRecallAsync(ct);
         var (retencao, permitida) = await RetencaoAsync(dias, DateOnly.FromDateTime(agora.DateTime), ct);
-        return new PainelDoWhatsApp(sessao, area, conversas, agora, lista, donos, fichas, retencao, permitida) { SemDor = semdor };
+        return new PainelDoWhatsApp(sessao, area, conversas, agora, lista, donos, retencao, permitida) { SemDor = semdor, Opcoes = opcoes };
+    }
+
+    /// <summary>
+    /// As opções da saudação, que viram os filtros da lista. Os filtros são ajuda: se a saudação não vem, a aba abre
+    /// igual, com Todas e Não lidas. A recusa (o CRM de antes das opções) é silenciosa; a falha desta leitura vai ao log.
+    /// </summary>
+    private async Task<IReadOnlyList<OpcaoDoFiltro>> OpcoesDaSaudacaoAsync(int usuarioId, CancellationToken ct)
+    {
+        try { return ConversasNaTela.Opcoes(await crm.SaudacaoAsync(usuarioId, ct)); }
+        catch (RecusaDoCrm) { return []; }
+        catch (CrmIndisponivel e)
+        {
+            Diagnostico.Registrar("WhatsApp — as opções da saudação não puderam ser lidas (a lista segue sem os filtros delas)", e);
+            return [];
+        }
     }
 
     /// <summary>
@@ -216,21 +248,13 @@ public sealed partial class WhatsAppDaRecepcaoService(
     /// <summary>
     /// A releitura de 7 s: só o que mudou no CRM desde a última, JUNTADO por <c>Id</c> sobre a
     /// fotografia (o CRM devolve com margem: a mesma conversa pode vir de novo). As conversas
-    /// que fecharam ficam marcadas como fechadas; a telefone novo sem ficha conferida busca as
-    /// fichas só dele. O resto do painel (avisos, retenção) é da leitura inteira.
+    /// que fecharam ficam marcadas como fechadas. O resto do painel (avisos, retenção, opções da
+    /// saudação) é da leitura inteira.
     /// </summary>
     public async Task<PainelDoWhatsApp> AtualizarAsync(PainelDoWhatsApp painel, CancellationToken ct = default)
     {
         var desde = await crm.ListarDesdeAsync(UsuarioId, painel.LidoEm, ct);
-        var juntadas = Juntar(painel.Conversas, desde);
-        var semFicha = juntadas.Where(c => c.PatientId is null && !painel.FichasPorConversa.ContainsKey(c.Id)).ToList();
-        var fichas = painel.FichasPorConversa;
-        if (semFicha.Count > 0)
-        {
-            var novas = await FichasDasConversasAsync(semFicha, ct);
-            fichas = fichas.Concat(novas.Where(n => !fichas.ContainsKey(n.Key))).ToDictionary(k => k.Key, k => k.Value);
-        }
-        return painel with { Conversas = juntadas, LidoEm = desde.Now, FichasPorConversa = fichas };
+        return painel with { Conversas = Juntar(painel.Conversas, desde), LidoEm = desde.Now };
     }
 
     /// <summary>
@@ -306,17 +330,6 @@ public sealed partial class WhatsAppDaRecepcaoService(
             recallDoDia.Liberar(hoje);
             if (ex is not UnauthorizedAccessException) Diagnostico.Registrar("WhatsApp — a fila do recall não pôde ser renovada (a Retenção segue com a de antes)", ex);
         }
-    }
-
-    /// <summary>As fichas que têm o telefone de cada conversa sem ficha conferida — UMA consulta para todas.</summary>
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<FichaComTelefone>>> FichasDasConversasAsync(
-        IEnumerable<AppConversationSummary> conversas, CancellationToken ct)
-    {
-        var semFicha = conversas.Where(c => c.PatientId is null && !c.Closed).ToList();
-        var numeros = semFicha.SelectMany(c => Variantes(c.Contact)).Distinct().ToList();
-        var achadas = numeros.Count == 0 ? [] : await repo.FichasComTelefoneAsync(numeros, FichasNaConferencia * Math.Max(1, semFicha.Count), ct);
-        return semFicha.ToDictionary(c => c.Id,
-            c => (IReadOnlyList<FichaComTelefone>)achadas.Where(f => ConversasNaTela.MesmoTelefone(c.Contact, f.Telefone)).Take(FichasNaConferencia).ToList());
     }
 
     /// <summary>
@@ -428,8 +441,8 @@ public sealed partial class WhatsAppDaRecepcaoService(
             if (doCaso.Count > 0) doCaso = ComNomeDeQuemFez(doCaso, await repo.UsuariosAsync(ct));
         }
         var avisosDele = ConversasNaTela.AvisosDaConversa(conferida ? pacienteId : null, painel.Avisos, painel.PacienteDoAgendamento);
-        var dados = new DadosDaConversa(conversa, contato, caso?.Paciente, painel.Agentes, painel.Sessao.AgentId, jaLidas,
-            avisosDele, candidatas, cartao, horarios, confirmacao, caso, doCaso, painel.Resultados);
+        var dados = new DadosDaConversa(conversa, contato, caso?.Paciente, painel.Agentes, jaLidas,
+            avisosDele, candidatas, cartao, horarios, confirmacao, caso, doCaso, painel.Resultados) { Opcoes = painel.Opcoes };
         return Compor(dados, agora);
     }
 
@@ -453,16 +466,15 @@ public sealed partial class WhatsAppDaRecepcaoService(
         var ficha = c is null
             ? ConversasNaTela.EstadoDaFicha(d.Caso?.PacienteId, d.Caso?.Paciente, 1)
             : ConversasNaTela.EstadoDaFicha(c, d.Candidatas.Count);
-        var acao = ConversasNaTela.PedeAcao(c, d.Avisos, d.Candidatas.Count, d.Caso, agora, d.MeuAgente, d.Agentes,
+        var acao = ConversasNaTela.PedeAcao(c, d.Avisos, d.Candidatas.Count, d.Caso, agora,
             d.Candidatas is [var unica] ? unica : null);
         var abertura = d.Caso is { } caso && (c is null || c.Messages.Length == 0) ? RetencaoNaTela.Abertura(caso, c, agora) : null;
-        var minha = c?.AgentId is { } a && a == d.MeuAgente;
         // O avatar: o tom é da conversa (ou do caso, antes de a conversa existir); sem nome nenhum, cinza e "?".
         var semNome = c is not null && d.Paciente is null && c.PatientId is null && !TemLetra(c.Name);
         var chave = c is null ? "caso-" + d.Caso?.Id : semNome ? null : c.Id;
         return new ConversaDoWhatsApp(d, c?.Id ?? "", nome, semNome ? "?" : Iniciais(nome), TomDoAvatar(chave),
-            ConversasNaTela.TelefoneNaTela(d.Contato), sms, c?.Queue ?? "Recepção",
-            Responsavel(c?.AgentId, d.MeuAgente, d.Agentes), minha,
+            ConversasNaTela.TelefoneNaTela(d.Contato), sms,
+            c is null ? null : ConversasNaTela.TextoDaOpcao(c.Labels, d.Opcoes), c is not null && ConversasNaTela.EstaResolvida(c),
             // O caso sem conversa ainda não tem o que mostrar: nem o separador "Hoje" sozinho (foto 82 da revisão).
             c is null ? [] : ConversasNaTela.LinhaDoTempo(c, d.RecebidasJaLidas, agora, d.Agentes),
             janela, ficha, acao, abertura, ConversasNaTela.CampoFechado(janela, nomeNoWhatsApp ?? nome, agora))
@@ -470,43 +482,28 @@ public sealed partial class WhatsAppDaRecepcaoService(
     }
 
     /// <summary>
-    /// As linhas da lista de conversas, no filtro e na busca, com o selo de cada uma. Em "Novas", a fila:
-    /// o que pede ação na frente, e a mais antiga primeiro (<see cref="ConversasNaTela.OrdenarAsNovas"/>).
+    /// As linhas da lista (caixa única, dez/2026): o filtro (Todas, Não lidas ou uma opção da saudação) e a busca de
+    /// <see cref="ConversasNaTela.Filtrar"/> — sem busca, só o que está na caixa; com ela, também as resolvidas —,
+    /// a mais recente no topo e as fixadas antes de todas (a ordem da fixada é da tela, que sabe quais são).
     /// </summary>
-    public static IReadOnlyList<LinhaDaConversa> Linhas(PainelDoWhatsApp painel, FiltroDasConversas filtro, string? busca,
-        bool soNaoLidas, DateTimeOffset agora, SituacaoDaConversa? aba = null)
-    {
-        var linhas = ConversasNaTela.Filtrar(painel.Conversas, filtro, painel.Sessao.AgentId, busca, soNaoLidas, aba, agora)
-            .Select(c => Linha(painel, c, agora)).ToList();
-        return filtro == FiltroDasConversas.Novas ? ConversasNaTela.OrdenarAsNovas(linhas, l => l.Selo) : linhas;
-    }
+    public static IReadOnlyList<LinhaDaConversa> Linhas(PainelDoWhatsApp painel, FiltroDaCaixa filtro, string? busca, DateTimeOffset agora)
+        => ConversasNaTela.Filtrar(painel.Conversas, filtro, busca).Select(c => Linha(painel, c, agora)).ToList();
 
     public static LinhaDaConversa Linha(PainelDoWhatsApp painel, AppConversationSummary c, DateTimeOffset agora)
     {
         var avisosDele = ConversasNaTela.AvisosDaConversa(c.PatientId, painel.Avisos, painel.PacienteDoAgendamento);
-        var fichas = painel.FichasPorConversa.TryGetValue(c.Id, out var f) ? f.Count : 0;
-        var caso = ConversasNaTela.CasoDoPaciente(c.PatientId, painel.Retencao);
-        var selo = ConversasNaTela.Selo(c, avisosDele, fichas, caso, agora, painel.Sessao.AgentId, painel.Agentes);
+        var selo = ConversasNaTela.Selo(c, avisosDele, agora);
         var nome = ConversasNaTela.NomeDaConversa(c);
         var semNome = c.PatientId is null && !TemLetra(c.Name) && string.IsNullOrWhiteSpace(c.PatientName);
         return new LinhaDaConversa(c.Id, nome, semNome ? "?" : Iniciais(nome), TomDoAvatar(semNome ? null : c.Id),
             ConversasNaTela.EhSms(c.Channel), HoraDaLinha(c.UpdatedAt, agora),
             string.IsNullOrWhiteSpace(c.Preview) ? "Sem mensagens ainda" : MidiaDaConversa.PreviaDaLista(c.Preview), ConversasNaTela.TickDaPrevia(c),
-            Math.Max(0, c.Unread), selo, Responsavel(c.AgentId, painel.Sessao.AgentId, painel.Agentes),
-            c.AgentId is not null && c.AgentId == painel.Sessao.AgentId, c.AgentId is not null,
-            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.Espera(c, agora));
+            Math.Max(0, c.Unread), selo, ConversasNaTela.TextoDaOpcao(c.Labels, painel.Opcoes), ConversasNaTela.Aguardando(c, agora),
+            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.ForaDaCaixa(c, agora));
     }
 
-    /// <summary>Os números dos filtros da lista.</summary>
-    public static ContagemDasConversas Contagens(PainelDoWhatsApp painel, SituacaoDaConversa? aba = null, DateTimeOffset? agora = null)
-        => ConversasNaTela.Contagens(painel.Conversas, painel.Sessao.AgentId, aba, agora);
-
-    /// <summary>
-    /// Os números das três abas: a aba sem pílula (<see cref="ConversasNaTela.Filtrar"/> com <c>FiltroDasConversas.Todas</c>)
-    /// mostra exatamente o que <see cref="ConversasNaTela.Contar"/> conta — toda conversa cai em uma aba só.
-    /// </summary>
-    public static ContagemDaSituacao ContagemDasAbas(PainelDoWhatsApp painel, DateTimeOffset agora)
-        => ConversasNaTela.Contar(painel.Conversas, agora);
+    /// <summary>Os números do filtro: Todas, Não lidas e cada opção — sempre da caixa inteira, nunca da busca.</summary>
+    public static ContagemDaCaixa Contagens(PainelDoWhatsApp painel) => ConversasNaTela.Contar(painel.Conversas, painel.Opcoes);
 
     // ======================================================================== peças puras
 
@@ -536,12 +533,6 @@ public sealed partial class WhatsAppDaRecepcaoService(
 
     /// <summary>As duas iniciais do avatar; "?" quando o nome é só o telefone.</summary>
     public static string Iniciais(string? nome) => TemLetra(nome) ? ConversaDoAcompanhamento.Iniciais(nome!) : "?";
-
-    /// <summary>"Você", o nome de quem está com a conversa, "Equipe" para um id que a sessão não conhece, ou "Sem responsável".</summary>
-    public static string Responsavel(string? agenteId, string? meuAgente, IReadOnlyDictionary<string, string> agentes)
-        => string.IsNullOrWhiteSpace(agenteId) ? "Sem responsável"
-            : agenteId == meuAgente ? "Você"
-            : agentes.TryGetValue(agenteId, out var n) && !string.IsNullOrWhiteSpace(n) ? n : "Equipe";
 
     /// <summary>"final 42": só os dois últimos dígitos do documento, o que a recepção pergunta ao telefone.</summary>
     public static string FimDoDocumento(string? documento)
@@ -721,13 +712,13 @@ public sealed partial class WhatsAppDaRecepcaoService(
     // ======================================================================== o @SemDor (lê e redige; nada sai daqui)
 
     /// <summary>
-    /// O ✨: com o campo vazio, a sugestão de resposta; com texto, a revisão dele. Devolve o TEXTO para o campo —
+    /// O lápis do @SemDor: com o campo vazio, a sugestão de resposta; com texto, a revisão dele. Devolve o TEXTO para o campo —
     /// o envio continua sendo o Enviar da secretária. As falhas chegam com a frase do CRM (<see cref="SemDorNaTela.Falha"/>).
     /// </summary>
     public Task<AppSemDorSuggestion> SugerirComSemDorAsync(AppConversation c, string? rascunho, CancellationToken ct = default)
         => crm.SugerirComSemDorAsync(UsuarioId, c.Id, new AppSemDorRequest(SemDorNaTela.RascunhoDoPedido(rascunho)), ct);
 
-    /// <summary>O "✨ Resumo": o que o paciente quer, o que já foi feito e o que falta.</summary>
+    /// <summary>O "Resumo do @SemDor": o que o paciente quer, o que já foi feito e o que falta.</summary>
     public Task<AppSemDorSummary> ResumirComSemDorAsync(AppConversation c, CancellationToken ct = default)
         => crm.ResumirComSemDorAsync(UsuarioId, c.Id, ct);
 
@@ -774,8 +765,8 @@ public sealed partial class WhatsAppDaRecepcaoService(
     /// O envio e a nota no 409: a <c>Version</c> da conversa muda sozinha (o recibo de entrega de
     /// uma mensagem anterior avança o status), então o conflito é COMUM e não quer dizer que alguém
     /// mexeu. Relê a conversa e repete UMA vez com o MESMO Id — o Id torna o envio idempotente no
-    /// CRM, a mensagem não sai duas vezes. O segundo 409 sobe para a tela. (Assumir, transferir,
-    /// encerrar e devolver NÃO repetem sozinhos: ali o conflito pode ser outra pessoa.)
+    /// CRM, a mensagem não sai duas vezes. O segundo 409 sobe para a tela. (Resolver e reabrir NÃO
+    /// repetem sozinhos: ali o conflito pode ser outra pessoa — ou a mensagem ainda saindo.)
     /// </summary>
     private async Task<AppConversation> ComVersaoNovaAsync(AppConversation c, Func<int, Task<AppConversation>> ato, CancellationToken ct)
     {
@@ -794,77 +785,6 @@ public sealed partial class WhatsAppDaRecepcaoService(
     /// <summary>O arquivo de uma mensagem (foto, áudio, vídeo, documento), já pronto para a tela.</summary>
     public async Task<MidiaCarregada> MidiaAsync(MidiaDaMensagem midia, CancellationToken ct = default)
         => MidiaDaConversa.Preparar(midia, await crm.MidiaAsync(UsuarioId, midia.ConversaId, midia.Mensagem, ct));
-
-    public Task<AppConversation> AssumirAsync(AppConversation c, string? meuAgente, CancellationToken ct = default)
-        => crm.AssumirAsync(UsuarioId, c.Id, new AppChange(c.Version, meuAgente, c.Queue), ct);
-
-    /// <summary>O mínimo e o máximo do motivo de devolver à fila (a regra do CRM: 400 fora disso).</summary>
-    public const int MinimoDoMotivoDeDevolver = 5, MaximoDoMotivoDeDevolver = 2000;
-
-    /// <summary>Devolve à fila da Recepção, com o motivo (fica na conversa como nota e na trilha). A rota: <see cref="DevolverAsync(string, int, string, string, CancellationToken)"/>.</summary>
-    public Task<AppConversation> DevolverAsync(AppConversation c, string motivo, CancellationToken ct = default)
-        => DevolverAsync(c.Id, c.Version, c.Queue, motivo, c.PendingTransfer, ct);
-
-    /// <summary>
-    /// A devolução pela DONA da conversa: a transferência para a MESMA fila, sem responsável (o que o CRM web faz no
-    /// "Transferir" sem atendente — "Atendimento disponível para ser assumido pela equipe"). ⚠️ Não é o
-    /// <c>/reassign</c>: aquele é o "Reorganizar" da GESTÃO (recusa com 403 quem não é admin ou supervisora,
-    /// <c>ReceptionHandoffs.cs</c>), e era por ele que o "Com você → Devolver" ia — para a secretária comum, o botão
-    /// respondia "Somente a gestão pode reorganizar…" (achado em 25/10, no "Passar o turno", que usa este método).
-    /// Com um PEDIDO de transferência pendente (§14) o CRM recusa qualquer transferência ("Cancele antes de
-    /// solicitar outra"): devolver cancela o pedido antes — quem devolve desiste de passar a conversa a uma pessoa —
-    /// e relê a conversa para a Version nova. Sem isso a conversa ficava com quem saiu (achado na junção, foto 79).
-    /// </summary>
-    internal async Task<AppConversation> DevolverAsync(string conversaId, int versao, string fila, string motivo, AppPendingTransfer? pedido,
-        CancellationToken ct = default)
-    {
-        var m = motivo?.Trim() ?? "";
-        if (m.Length < MinimoDoMotivoDeDevolver || m.Length > MaximoDoMotivoDeDevolver)
-            throw new InvalidOperationException($"Diga por que a conversa volta à fila (de {MinimoDoMotivoDeDevolver} a {MaximoDoMotivoDeDevolver} letras).");
-        if (pedido is not null)
-        {
-            await crm.DecidirTransferenciaAsync(UsuarioId, pedido.Id, "cancel", new AppTransferDecision(), ct);
-            var atual = await crm.AbrirConversaAsync(UsuarioId, conversaId, ct);
-            (versao, fila) = (atual.Version, atual.Queue);
-        }
-        return await crm.TransferirAsync(UsuarioId, conversaId, new AppChange(versao, null, fila, m), ct);
-    }
-
-    public Task<AppConversation> TransferirAsync(AppConversation c, string? agenteId, string? fila, string? nota, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(agenteId) && string.IsNullOrWhiteSpace(fila)) throw new InvalidOperationException("Escolha para quem transferir.");
-        return crm.TransferirAsync(UsuarioId, c.Id, new AppChange(c.Version, string.IsNullOrWhiteSpace(agenteId) ? null : agenteId,
-            string.IsNullOrWhiteSpace(fila) ? c.Queue : fila, string.IsNullOrWhiteSpace(nota) ? null : nota.Trim()), ct);
-    }
-
-    // ---------------------------------------------------------------- o pedido de transferência (R7, 25/10)
-
-    /// <summary>O motivo de recusar uma transferência (a regra do CRM: 400 fora disso).</summary>
-    public const int MinimoDoMotivoDeRecusar = 3, MaximoDoMotivoDeRecusar = 500;
-
-    /// <summary>Quem recebe aceita o pedido: a conversa passa a ser dela. Devolve a conversa relida.</summary>
-    public Task<AppConversation> AceitarTransferenciaAsync(AppConversation c, CancellationToken ct = default)
-        => DecidirTransferenciaAsync(c, "accept", null, ct);
-
-    /// <summary>Quem recebe recusa, com o motivo (fica na trilha): a conversa continua com quem pediu.</summary>
-    public Task<AppConversation> RecusarTransferenciaAsync(AppConversation c, string motivo, CancellationToken ct = default)
-    {
-        var m = motivo?.Trim() ?? "";
-        if (m.Length < MinimoDoMotivoDeRecusar || m.Length > MaximoDoMotivoDeRecusar)
-            throw new InvalidOperationException($"Diga por que recusa (de {MinimoDoMotivoDeRecusar} a {MaximoDoMotivoDeRecusar} letras).");
-        return DecidirTransferenciaAsync(c, "reject", m, ct);
-    }
-
-    /// <summary>Quem pediu desiste: a conversa continua com ela, sem pedido pendente.</summary>
-    public Task<AppConversation> CancelarTransferenciaAsync(AppConversation c, CancellationToken ct = default)
-        => DecidirTransferenciaAsync(c, "cancel", null, ct);
-
-    private async Task<AppConversation> DecidirTransferenciaAsync(AppConversation c, string acao, string? motivo, CancellationToken ct)
-    {
-        if (c.PendingTransfer is not { } pedido) throw new InvalidOperationException("Esta conversa não tem pedido de transferência aguardando o aceite.");
-        var decidido = await crm.DecidirTransferenciaAsync(UsuarioId, pedido.Id, acao, new AppTransferDecision(motivo), ct);
-        return await crm.AbrirConversaAsync(UsuarioId, string.IsNullOrWhiteSpace(decidido.ConversationId) ? c.Id : decidido.ConversationId, ct);
-    }
 
     // ---------------------------------------------------------------- "Para resolver" (R6, 25/10)
 

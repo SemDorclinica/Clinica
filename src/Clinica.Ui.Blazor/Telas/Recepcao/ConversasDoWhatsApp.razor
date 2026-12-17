@@ -63,15 +63,13 @@ else if (_painel is not { } painel)
 else
 {
     var agora = WhatsAppDaRecepcaoService.Agora;
-    var contaConversas = WhatsAppDaRecepcaoService.Contagens(painel, _aba, agora);
-    var contaAbas = WhatsAppDaRecepcaoService.ContagemDasAbas(painel, agora);
-    var resumoPorId = painel.Conversas.ToDictionary(x => x.Id);
+    var conta = WhatsAppDaRecepcaoService.Contagens(painel);
     @* data-atalhos (F1b, nov/2026): Ctrl+F, Ctrl+Alt+N e Esc chegam a AoAtalhoAsync (ConversasDoWhatsApp.CaraDeWhatsApp.cs). *@
     <div class="pagina wa @ClasseAoLado @(SemConversaNoCentro ? "sem-conversa" : null) @(_fichaAberta && !SemConversaNoCentro ? "com-dados" : null)" data-atalhos="buscar nova fechar">
         @* ---------------- coluna 1: a lista ---------------- *@
         <aside class="wa-lista" aria-label="Conversas">
             <div class="wa-lista-topo">
-                <h1 class="wa-sr">WhatsApp da clínica · @contaConversas.Todas abertas</h1>
+                <h1 class="wa-sr">WhatsApp da clínica · @conta.Todas abertas</h1>
                 @* O modo Retenção saiu (nov/2026): a retenção é a Fila 360 — uma porta por pergunta. *@
                 <p class="wa-lista-titulo">Conversas</p>
                 @if (PodeSaudacao)
@@ -80,44 +78,42 @@ else
                 }
                 <button type="button" class="botao icone" title="Nova conversa" aria-label="Nova conversa" disabled="@(!PodeEscrever)" @onclick="AbrirNovaConversa"><Icone Nome="mais" /></button>
             </div>
-            @* A busca e as pílulas do WhatsApp (F1, nov/2026): Tudo, Não lidas, Minhas e Sem resposta (a direção vê quem espera,
-               de quem quer que seja). Qual pílula existe e o número dela vêm de ConversasNaTela. *@
+            @* A CAIXA ÚNICA (dez/2026, proposta aprovada pelo dono): a busca, o seletor Todas | Não lidas e uma pílula por opção
+               da saudação. Um filtro por vez: a opção liga com o seletor em Todas, e Não lidas desliga a opção. Os números são da
+               caixa inteira (ConversasNaTela.Contar), nunca do filtro ligado. *@
             <div class="wa-filtros">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Pesquisar nome ou telefone" @ref="_buscaListaEl"
+                <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Buscar nome, telefone ou mensagem" @ref="_buscaListaEl"
                                                                aria-label="Buscar" autocomplete="off" value="@_busca" @oninput="e => _busca = e.Value?.ToString() ?? string.Empty" /></div>
-                @* A SITUAÇÃO (dez/2026, opção A aprovada pelo dono): a aba vem antes; as pílulas filtram DENTRO dela. *@
-                <div class="wa-abas-situacao" role="group" aria-label="Situação">
-                    @foreach (var (aba, n) in new[] { (SituacaoDaConversa.AAtender, contaAbas.AAtender), (SituacaoDaConversa.Resolvidas, contaAbas.Resolvidas), (SituacaoDaConversa.JanelaFechada, contaAbas.JanelaFechada) })
-                    {
-                        <button type="button" aria-pressed="@Bool(_aba == aba)" @onclick="() => _aba = aba">@ConversasNaTela.Rotulo(aba) <b>@n</b></button>
-                    }
+                <div class="wa-segmento" role="group" aria-label="Quais conversas">
+                    <button type="button" aria-pressed="@Bool(!_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.Todas">Todas @if (ConversasNaTela.NumeroDoFiltro(conta.Todas) is { } todas) { <b>@todas</b> }</button>
+                    <button type="button" aria-pressed="@Bool(_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.NaoLidas">Não lidas @if (ConversasNaTela.NumeroDoFiltro(conta.NaoLidas) is { } naoLidas) { <b>@naoLidas</b> }</button>
                 </div>
-                <div class="wa-pilulas" role="group" aria-label="Quais conversas">
-                    @foreach (var pilula in ConversasNaTela.Pilulas)
-                    {
-                        var n = ConversasNaTela.ContagemDaPilula(pilula, contaConversas);
-                        <button type="button" class="wa-pilula" aria-pressed="@Bool(ConversasNaTela.PilulaAtual(_filtro, _soNaoLidas) == pilula && _etiquetaDoFiltro is null)" @onclick="() => { EscolherPilula(pilula); _etiquetaDoFiltro = null; }">@pilula.Rotulo @if (n is not null) { <b>@n</b> }</button>
-                    }
-                    @* As etiquetas viram pílula de filtro, como no WhatsApp Business (F3). A sobra rola para o lado. *@
-                    @foreach (var etiqueta in _etiquetas.Where(e => !e.Archived))
-                    {
-                        <button type="button" class="wa-pilula wa-pilula-etiqueta tom-@ConversasNaTela.TomDaEtiqueta(etiqueta.Id)" aria-pressed="@Bool(_etiquetaDoFiltro == etiqueta.Id)"
-                                @onclick="() => _etiquetaDoFiltro = _etiquetaDoFiltro == etiqueta.Id ? null : etiqueta.Id">@etiqueta.Name</button>
-                    }
-                </div>
+                @if (painel.Opcoes.Count > 0)
+                {
+                    <div class="wa-pilulas" role="group" aria-label="Opção escolhida na saudação">
+                        @foreach (var opcao in painel.Opcoes)
+                        {
+                            var n = ConversasNaTela.NumeroDoFiltro(conta.DaOpcao(opcao.EtiquetaId));
+                            var ligada = _filtroCaixa.Opcao == opcao.EtiquetaId;
+                            @* A ligada vai cheia e com o ✓: a marca não depende só da cor (QA da Design, dez/2026). *@
+                            <button type="button" class="wa-pilula" aria-pressed="@Bool(ligada)" @onclick="e => EscolherOpcao(opcao.EtiquetaId, e.Detail)">@if (ligada) { <Icone Nome="check" /> }<span class="wa-pilula-rotulo">@opcao.Rotulo</span> @if (n is not null) { <b>@n</b> }</button>
+                        }
+                    </div>
+                }
             </div>
-            @if (_filtro == FiltroDasConversas.Minhas) { @BarraDoTurno() }
             @if (!_avisoSemDorFechado && SemDorNaTela.AvisoDaGestao(painel.SemDor) is { } avisoSemDor)
             {
-                <div class="wa-semdor-aviso" role="status"><span aria-hidden="true">✨</span><span>@avisoSemDor</span>
+                <div class="wa-semdor-aviso" role="status"><Icone Nome="info" /><span>@avisoSemDor</span>
                     <button type="button" class="botao icone fantasma" aria-label="Fechar o aviso do @@SemDor" @onclick="() => _avisoSemDorFechado = true"><Icone Nome="x" /></button></div>
             }
+            @{ var comBusca = !string.IsNullOrWhiteSpace(_busca);
+               var linhas = FixadasNoTopo(WhatsAppDaRecepcaoService.Linhas(painel, _filtroCaixa, _busca, agora)); }
+            @* Na busca, as abertas e as resolvidas juntas, da mais recente para a mais antiga. *@
+            @if (comBusca && linhas.Count > 0) { <p class="wa-lista-rotulo" role="status">Encontradas · @linhas.Count</p> }
             <div class="wa-linhas" role="listbox" aria-label="Lista de conversas">
-                @{ var linhas = LinhasComRecursos(WhatsAppDaRecepcaoService.Linhas(painel, _filtro, _busca, _soNaoLidas, agora, _aba), painel);
-                   var resumoDaLinha = painel.Conversas.ToDictionary(x => x.Id); }
                 @if (linhas.Count == 0)
                 {
-                    var (titulo, texto) = ConversasNaTela.Vazio(_filtro, !string.IsNullOrWhiteSpace(_busca));
+                    var (titulo, texto) = ConversasNaTela.Vazio(_filtroCaixa, painel.Opcoes.FirstOrDefault(o => o.EtiquetaId == _filtroCaixa.Opcao)?.Rotulo, comBusca);
                     <EstadoVazio Titulo="@titulo" Descricao="@texto" />
                 }
                 @foreach (var l in linhas)
@@ -126,15 +122,15 @@ else
                             @onclick="() => AbrirConversaAsync(l.Id, l.NaoLidas, null)" @oncontextmenu="e => AbrirMenuDaConversa(l.Id, e)" @oncontextmenu:preventDefault="true">
                         @Avatar(l.PacienteId, l.Iniciais, l.TomDoAvatar, @<span class="wa-canal @(l.Sms ? "sms" : null)" title="@(l.Sms ? "SMS" : "WhatsApp")"><Icone Nome="@(l.Sms ? "sms" : "chat")" /></span>)
                         <span class="wa-linha-corpo">
-                            <span class="wa-linha-topo"><span class="wa-linha-nome">@l.Nome</span>@if (Fixada(l.Id)) { <span class="wa-fixada" title="Fixada no topo"><Icone Nome="fixado" /><span class="wa-sr">Fixada</span></span> }@if (l.Espera is { } espera) { <span class="wa-linha-hora wa-espera tom-@espera.Tom" title="@($"{espera.Texto} (a última mensagem: {l.Hora})")" aria-label="@espera.Texto">@espera.Curto</span> } else { <span class="wa-linha-hora">@l.Hora</span> }</span>
-                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
-                            <span class="wa-linha-rodape"><span class="selo tom-@l.Selo.Tom">@l.Selo.Texto</span>@if (resumoPorId.TryGetValue(l.Id, out var doCrm) && ConversasNaTela.SeloDaSituacao(doCrm, agora) is { } sit && sit.Texto != l.Selo.Texto) { <span class="selo tom-@sit.Tom">@sit.Texto</span> }
-                                @if (resumoDaLinha.TryGetValue(l.Id, out var resumo) && resumo.Labels is { Length: > 0 } ids)
-                                {
-                                    var dela = ConversasNaTela.EtiquetasDa(ids, _etiquetas);
-                                    @if (dela.Count > 0) { <span class="wa-etiqueta-conversa @(dela.Count > 1 ? "com-mais" : null) tom-@ConversasNaTela.TomDaEtiqueta(dela[0].Id)" title="@string.Join(", ", dela.Select(x => x.Name))">@if (dela.Count > 1) { <small>+@(dela.Count - 1)</small> }<span class="wa-etiqueta-nome">@dela[0].Name</span></span> }
-                                }
-                                @if (l.TemResponsavel) { <span class="wa-linha-quem @(l.Minha ? "minha" : null)" title="@l.Responsavel"><Icone Nome="pessoa" /><span>@l.Responsavel</span></span> }</span>
+                            <span class="wa-linha-topo"><span class="wa-linha-nome">@l.Nome</span>@if (Fixada(l.Id)) { <span class="wa-fixada" title="Fixada no topo"><Icone Nome="fixado" /><span class="wa-sr">Fixada</span></span> }<span class="wa-linha-hora">@l.Hora</span></span>
+                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (l.Selo is { } selo) { <span class="selo tom-@selo.Tom">@selo.Texto</span> }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
+                            @* O selo que pede ação (não vem, sem resposta, não entregue) abre a prévia, no lugar da etiqueta do @SemDor
+                               (as duas só se juntam na urgência): no rodapé, ele espremia a opção até sumir na coluna de 1024 e 1366.
+                               O rodapé (proposta aprovada): há quanto o paciente espera, a opção que ele escolheu e, na busca, "Resolvida 28/11". *@
+                            @* A trava de outra pessoa (dez/2026): "Bruna respondendo" no lugar do "Aguardando" — quem abre a lista vê quem já
+                               está naquela conversa antes de entrar nela, e o paciente já está sendo atendido (a trava só existe 15 min depois
+                               de a pessoa escrever). Os dois juntos espremiam a opção até uma letra em 1366 (a bateria das duas abas). *@
+                            <span class="wa-linha-rodape">@{ var travaDaLinha = TravaDaLinha(l.Id); var espera = travaDaLinha is null ? l.Aguardando : null; }@if (travaDaLinha is not null) { <span class="wa-respondendo" title="@TravaDaConversaNoApp.Titulo(travaDaLinha)"><Icone Nome="pessoa" />@TravaDaConversaNoApp.Selo(travaDaLinha)</span> }@if (espera is not null) { <span class="wa-aguardando">Aguardando · @espera</span> }@if (l.Opcao is { } escolhida) { @if (travaDaLinha is not null || espera is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="wa-linha-opcao">@escolhida</span> }@if (l.ForaDaCaixa is { } fora) { @if (travaDaLinha is not null || espera is not null || l.Opcao is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="selo tom-@fora.Tom">@fora.Texto</span> }</span>
                         </span>
                     </button>
                 }
@@ -152,7 +148,7 @@ else
         </aside>
 
         @* ---------------- coluna 2: a conversa ---------------- *@
-        <section class="wa-conversa @(_aberta is not null || _carregandoConversa ? "aberta" : null)" aria-label="Conversa">
+        <section class="wa-conversa @(_aberta is not null || _carregandoConversa ? "aberta" : null)" aria-label="Conversa" inert="@PainelCobreAConversa">
             @if (AoLado is { } aoLado) { <TopoDaConversaAoLado DoPaciente="@DoPacienteAoLado" Aberta="@_aberta?.Conversa?.Id" Nome="@aoLado.Nome" AoEscolher="EscolherAoLadoAsync" /> }
             @if (_erroConversa is not null)
             {
@@ -164,7 +160,7 @@ else
                 else if (AoLado is { } semConversa) { <SemConversaAoLado Nome="@semConversa.Nome" Pode="@PodeEscrever" Chegou="@(DoPacienteAoLado.Escolhida is not null)" AoComecar="ComecarAoLado" AoAbrir="AbrirChegadaAoLadoAsync" /> }
                 else
                 {
-                    var (tituloDoVazio, textoDoVazio) = ConversasNaTela.SemConversaAberta();
+                    var (tituloDoVazio, textoDoVazio) = ConversasNaTela.SemConversaAberta(conta.Todas, _filtroCaixa != FiltroDaCaixa.Todas || !string.IsNullOrWhiteSpace(_busca));
                     <div class="wa-vazia"><EstadoVazio Titulo="@tituloDoVazio" Icone="chat" Descricao="@textoDoVazio" /></div>
                 }
             }
@@ -175,12 +171,18 @@ else
                     <button type="button" class="botao icone fantasma wa-voltar" aria-label="Voltar à lista" @onclick="FecharConversa"><Icone Nome="esquerda" /></button>
                     @* Sem telefone não há WhatsApp: nem o selo do canal no avatar (item 15). *@
                     @Avatar(c.Conversa?.PatientId ?? c.Paciente?.Id, c.Iniciais, c.TomDoAvatar, c.SemTelefone ? null : @<span class="wa-canal @(c.Sms ? "sms" : null)"><Icone Nome="@(c.Sms ? "sms" : "chat")" /></span>)
-                    <div class="wa-cab-quem"><h2><button type="button" class="wa-cab-nome" title="Dados do contato" aria-expanded="@Bool(_fichaAberta)" @onclick="AlternarContato">@c.Nome</button></h2>
+                    <div class="wa-cab-quem"><h2><button type="button" class="wa-cab-nome" title="@($"{c.Nome} · Dados do contato")" aria-expanded="@Bool(_fichaAberta)" @ref="_nomeEl" @onclick="AlternarContato">@c.Nome</button></h2>
                         @if (ConversasNaTela.QuemEscreve(c.Conversa?.Typing, painel.Sessao.AgentId, painel.Agentes) is { } escrevendo)
                         {
                             <div class="wa-escrevendo" role="status">@escrevendo</div>
                         }
-                        <div class="wa-cab-meta">@* Sem nome, o título já é o telefone: não repete. Sem ficha conferida, o nome do perfil vai rotulado (item 16). *@@if (!string.IsNullOrWhiteSpace(c.Telefone) && c.Telefone != c.Nome) { <span>@c.Telefone</span><span>·</span> }@if (c.NomeDoPerfil is { } doPerfil) { <span title="O nome que a pessoa usa na conversa: ele não diz qual ficha é a dela">@doPerfil</span> }@if (!c.SemTelefone && (c.NomeDoPerfil is null || c.Sms)) { if (c.NomeDoPerfil is not null) { <span>·</span> } <span>@(c.Sms ? "SMS" : "WhatsApp")</span> }
+                        <div class="wa-cab-meta">@* A opção que o paciente escolheu na saudação abre a linha (caixa única, dez/2026). Sem nome, o título já é o telefone:
+                            não repete. Sem ficha conferida, o nome do perfil vai rotulado (item 16). O texto é UM trecho com reticências, e o selo
+                            da ficha desce para a linha de baixo quando não cabe. Cada parte leva o "·" de ANTES dela: no cabeçalho estreito o CSS
+                            esconde o telefone e o canal (estão nos Dados do contato) sem deixar um ponto sozinho. Numa linha só, de propósito:
+                            espaço entre as partes viraria texto. *@
+                            @{ var temAntes = false; }
+                            <span class="wa-cab-texto">@if (c.Opcao is { } opcaoDoCab) { temAntes = true; <span class="wa-cab-opcao">@if (!c.Sms) { <span class="wa-ponto-opcao" aria-hidden="true"></span> }@opcaoDoCab</span> }@if (!string.IsNullOrWhiteSpace(c.Telefone) && c.Telefone != c.Nome) { <span class="wa-cab-tel">@if (temAntes) { <span class="wa-cab-sep" aria-hidden="true">·</span> }@c.Telefone</span> temAntes = true; }@if (c.NomeDoPerfil is { } doPerfil) { <span class="wa-cab-perfil" title="O nome que a pessoa usa na conversa: ele não diz qual ficha é a dela">@if (temAntes) { <span class="wa-cab-sep" aria-hidden="true">·</span> }@doPerfil</span> temAntes = true; }@if (!c.SemTelefone && (c.NomeDoPerfil is null || c.Sms)) { <span class="wa-cab-canal @(c.Sms ? "sms" : null)">@if (temAntes) { <span class="wa-cab-sep" aria-hidden="true">·</span> }@(c.Sms ? "SMS" : "WhatsApp")</span> }</span>
                             @* O selo da ficha é o ESTADO; a ação (conferir, buscar) mora no aviso da conversa quando ele a oferece (item 6). *@
                             @if (c.Ficha.Estado == EstadoFicha.Conferida)
                             {
@@ -199,11 +201,27 @@ else
                                 <span class="selo tom-@c.Ficha.Tom" title="@c.Ficha.Dica">@c.Ficha.Texto</span>
                             }
                         </div></div>
-                    @* O ⋮ do WhatsApp (F1, nov/2026): Assumir/Devolver, Transferir, Nota, Buscar, Dados do contato e Resumo num
-                       menu só (MenuDoWhatsApp.DoCabecalho); à vista ficam a lupa e o ⋮, e o nome abre os Dados do contato. *@
+                    @* À vista, como na proposta aprovada (caixa única, dez/2026): Agendar, Resolver (o primário) e o ⋮ do WhatsApp, com a
+                       Nota, Buscar, Dados do contato e Resumo num menu só (MenuDoWhatsApp.DoCabecalho); o nome abre os Dados do contato.
+                       Aberta pela busca, a conversa resolvida troca Resolver por Reabrir. *@
                     <div class="wa-cab-acoes">
-                        @if (c.Conversa is { } conv) { @AlternarResolvido(conv, agora, "wa-resolvido-largo") }
-                        <button type="button" class="botao fantasma wa-botao-agenda" aria-pressed="@Bool(_fichaAberta && _abaDoPainel == AbaDoPainel.Agenda)" title="Agenda da paciente: vagas, marcar, remarcar e desmarcar sem sair da conversa" @onclick="AlternarAgenda"><Icone Nome="calendario" /><span class="wa-botao-agenda-rotulo">Agenda</span></button>
+                        <button type="button" class="botao fantasma wa-botao-agenda" aria-pressed="@Bool(_fichaAberta && _abaDoPainel == AbaDoPainel.Agenda)" title="Agenda da paciente: vagas, marcar, remarcar e desmarcar sem sair da conversa" @onclick="AlternarAgenda"><Icone Nome="calendario" /><span class="wa-botao-agenda-rotulo">Agendar</span></button>
+                        @if (c.Conversa is { } conv)
+                        {
+                            @if (c.Resolvida)
+                            {
+                                <button type="button" class="botao wa-botao-resolver" title="Volta para a lista de conversas abertas" disabled="@(!PodeEscrever || _ocupado)" @onclick="ReabrirAsync"><Icone Nome="historico" /><span>Reabrir</span></button>
+                            }
+                            else
+                            {
+                                var enviando = ConversasNaTela.EnvioEmAndamento(conv);
+                                @* Com a trava de OUTRA pessoa (QA da Design, rodada 3): o Resolver deixa de ser o primário, para não parecer
+                                   que encerra o trabalho da colega, e diz que a trava continua com ela. *@
+                                var travaDeOutra = TravaDe(c);
+                                <button type="button" class="botao @(travaDeOutra is null ? "primario" : null) wa-botao-resolver" title="@(enviando ? "Aguarde a mensagem sair para resolver" : travaDeOutra is { } t ? TravaDaConversaNoApp.ResolverSemSoltar(t) : "Tira a conversa da lista. Se o paciente escrever de novo, ela volta sozinha")"
+                                        disabled="@(!PodeEscrever || _ocupado || enviando)" @onclick="ResolverAsync"><Icone Nome="check" /><span>Resolver</span></button>
+                            }
+                        }
                         @if (c.Conversa is not null)
                         {
                             <button type="button" class="botao icone fantasma" data-acao="buscar" title="Buscar nesta conversa" aria-label="Buscar nesta conversa" aria-expanded="@Bool(_buscaConversa is not null)" @onclick="AlternarBusca"><Icone Nome="busca" /></button>
@@ -216,29 +234,12 @@ else
                 {
                     <div class="wa-sem-ligacao" role="alert"><Icone Nome="alerta" /><span>@ConversasNaTela.FaixaSemLigacao(semLigacao, agora)</span></div>
                 }
-                @* A faixa encolheu para o que muda a escrita (F1): com quem está e a janela de 24 h. A fila, o próximo horário e o caso
-                   estão nos Dados do contato; o que pede ação é a faixa fixada logo abaixo. *@
-                <div class="wa-faixa">
-                    @foreach (var e in ConversasNaTela.EtiquetasDa(c.Conversa?.Labels, _etiquetas)) { <span class="wa-etiqueta-conversa tom-@ConversasNaTela.TomDaEtiqueta(e.Id)">@e.Name</span> }
-                    <span>@if (c.Responsavel == "Sem responsável") { @c.Responsavel } else if (c.Minha) { <text>Com <b>você</b></text> } else { <text>Com <b>@c.Responsavel</b></text> }</span>
-                    @if (c.SemTelefone)
-                    {
-                        @* Sem telefone não há janela de 24 h a mostrar: o bloco de baixo já diz "Sem telefone no cadastro" (item 15). *@
-                    }
-                    else if (c.Janela.Estado == SituacaoDaJanela.SemJanela)
-                    {
-                        <span class="selo tom-neutro"><Icone Nome="sms" />@c.Janela.Texto</span>
-                    }
-                    else if (c.Janela.Estado == SituacaoDaJanela.Aberta)
-                    {
-                        <span class="selo tom-info" title="@c.Janela.Dica"><Icone Nome="relogio" />@c.Janela.Texto</span>
-                    }
-                    else
-                    {
-                        <span class="selo tom-neutro" title="@c.Janela.Dica"><Icone Nome="cadeado" />@c.Janela.Texto</span>
-                    }
-                    @if (c.Conversa is { } convEstreita) { @AlternarResolvido(convEstreita, agora, "wa-resolvido-estreito") }
-                </div>
+                @* A faixa ficou só com as etiquetas que a equipe pôs (caixa única, dez/2026): a da opção da saudação já está sob o nome,
+                   não há com quem a conversa está, e a janela de 24 h só avisa ao enviar (o campo de baixo troca para o modelo). *@
+                @if (ConversasNaTela.EtiquetasAlemDaOpcao(c.Conversa?.Labels, _etiquetas, painel.Opcoes) is { Count: > 0 } daFaixa)
+                {
+                    <div class="wa-faixa">@foreach (var e in daFaixa) { <span class="wa-etiqueta-conversa tom-@ConversasNaTela.TomDaEtiqueta(e.Id)">@e.Name</span> }</div>
+                }
                 @* O PRÓXIMO PASSO FIXADO (F1): o aviso que pede ação (ConversasNaTela.PedeAcao) vira a mensagem fixada do topo, com até
                    dois botões à vista; os outros ficam no "Mais" (ConversasNaTela.DividirBotoes) — nenhum some. *@
                 @if (c.Acao is { } acao)
@@ -259,7 +260,7 @@ else
                 @if (SemDorLigado && _resumoSemDor is { } resumoAberto && resumoAberto.Conversa == c.Conversa?.Id)
                 {
                     <section class="wa-semdor-resumo" aria-label="Resumo do @@SemDor">
-                        <header><strong><span aria-hidden="true">✨</span> Resumo do @@SemDor</strong>
+                        <header><strong><Icone Nome="raio" />Resumo do @@SemDor</strong>
                             <button type="button" class="botao icone fantasma" aria-label="Fechar o resumo" @onclick="() => _resumoSemDor = null"><Icone Nome="x" /></button></header>
                         <dl>@foreach (var (rotulo, texto) in SemDorNaTela.LinhasDoResumo(resumoAberto.Resumo)) { <dt>@rotulo</dt><dd>@texto</dd> }</dl>
                         <small>@SemDorNaTela.RodapeDoResumo</small>
@@ -322,7 +323,7 @@ else
                                         @if (item.TentarDeNovo)
                                         {
                                             <span class="wa-falhou-acao"><span>Não enviada</span>
-                                                <button type="button" class="link" disabled="@(!PodeEscrever || _ocupado)" @onclick="() => TentarDeNovoAsync(c, item)">Reenviar</button></span>
+                                                <button type="button" class="link" disabled="@(!PodeEscrever || _ocupado || TravaDe(c) is not null)" @onclick="() => TentarDeNovoAsync(c, item)">Reenviar</button></span>
                                         }
                                         @if (item.Reacoes is { Count: > 0 } reacoes)
                                         {
@@ -351,7 +352,17 @@ else
                     <div class="wa-recado"><Aviso Tom="@_recadoTom" Texto="@_recado" /></div>
                 }
                 <div class="wa-escrever-wrap">
-                    @if (c.Abertura is { } abertura && !r.Nota)
+                    @* A TRAVA DA CONVERSA (dez/2026, ConversasDoWhatsApp.Trava.cs): com outra pessoa respondendo, o campo vira esta faixa,
+                       no padrão da "Janela de 24 h fechada". Só a nota interna — nenhum botão fura a trava. O rascunho fica guardado. *@
+                    @if (TravaDe(c) is { } trava && !r.Nota)
+                    {
+                        <div class="wa-janela-fechada wa-travada" role="status"><span class="wa-janela-ic"><Icone Nome="pessoa" /></span>
+                            <div class="wa-janela-texto"><strong>@TravaDaConversaNoApp.Titulo(trava)</strong>@TravaDaConversaNoApp.Libera(trava)@if (r.TemConteudo) { <small class="wa-travada-rascunho">Seu rascunho está guardado.</small> }</div>
+                            <div class="botoes-linha">
+                                <button type="button" class="botao" disabled="@(!PodeEscrever)" @onclick="() => { r.Nota = true; _focarCampo = true; }"><Icone Nome="nota" />Nota interna</button>
+                            </div></div>
+                    }
+                    else if (c.Abertura is { } abertura && !r.Nota)
                     {
                         <div class="wa-convite"><span class="wa-janela-ic"><Icone Nome="coracao" /></span>
                             <div class="wa-janela-texto"><strong>@abertura.Titulo</strong>@abertura.Texto</div>
@@ -380,11 +391,7 @@ else
                             @if (r.Nota)
                             {
                                 <div class="wa-escrever-abas"><Icone Nome="nota" /><small>Nota para a equipe · só a equipe vê, não vai ao paciente.</small>
-                                    <button type="button" class="botao mini fantasma" @onclick="() => { r.Nota = false; _focarCampo = true; }">Voltar a responder</button></div>
-                            }
-                            else if (!c.Minha && c.Responsavel != "Sem responsável")
-                            {
-                                <div class="wa-escrever-abas"><small>Está com @c.Responsavel: você responde com o seu nome e a conversa continua com @c.Responsavel.</small></div>
+                                    <button type="button" class="botao mini fantasma" @onclick="() => { r.Nota = false; _focarCampo = true; }">@(TravaDe(c) is null ? "Voltar a responder" : "Voltar à conversa")</button></div>
                             }
                             @if (!r.Nota && r.Anexo is { } anexo)
                             {
@@ -398,7 +405,7 @@ else
                             }
                             @if (!r.Nota && PodePedirSugestoes(c))
                             {
-                                <div class="wa-sugestoes"><button type="button" class="wa-sugestao" disabled="@_pedindoSugestoes" @onclick="() => PedirSugestoesAsync(c)">✨ @(_pedindoSugestoes ? "Pensando…" : "Sugestões do @SemDor")</button></div>
+                                <div class="wa-sugestoes"><button type="button" class="wa-sugestao" disabled="@_pedindoSugestoes" @onclick="() => PedirSugestoesAsync(c)">@(_pedindoSugestoes ? "Pensando…" : "Sugestões do @SemDor")</button></div>
                             }
                             @if (!r.Nota && SugestoesDa(c) is { Length: > 0 } sugestoes)
                             {
@@ -589,12 +596,22 @@ else
                 </div>
             }
         </section>
+        @* Depois de Resolver (caixa única, dez/2026): o aviso com o Desfazer, embaixo e no meio da conversa — fora da coluna, porque
+           no celular a conversa desliza para fora e o aviso tem de ficar. Some sozinho (TempoDoDesfazer); a busca ainda acha a conversa. *@
+        @if (_resolvida is { } resolvida)
+        {
+            <div class="wa-desfazer" role="status" @key="resolvida.Conversa.Id"><span class="wa-desfazer-ok" aria-hidden="true"><Icone Nome="check" /></span><span class="wa-desfazer-texto"><strong>@resolvida.Titulo</strong><span class="wa-desfazer-nome">@resolvida.Nome</span></span>
+                <button type="button" class="wa-desfazer-botao" disabled="@(!PodeEscrever || _ocupado)" @onclick="DesfazerResolvidaAsync">Desfazer</button></div>
+        }
 
         @* ---------------- coluna 3: o paciente, lido do app ---------------- *@
-        <aside class="wa-ficha @(_fichaAberta ? "aberta" : null)" aria-label="Dados do contato: ficha, agenda e confirmação do paciente">
+        <aside class="wa-ficha @(_fichaAberta ? "aberta" : null)" aria-label="Dados do contato: ficha, agenda e confirmação do paciente"
+               @ref="_painelEl" @onkeydown="TeclaNoPainel" @onkeydown:stopPropagation="PainelCobreAConversa">
             @* DADOS DO CONTATO (F1, nov/2026): o painel do WhatsApp, que abre pelo nome ou pelo ⋮ e fecha no ✕ — no lugar da coluna
-               fixa. Tudo o que a coluna tinha continua aqui (caso, ficha, para resolver, horários com status e o "Como foi?"). *@
-            <div class="wa-ficha-topo"><button type="button" class="botao icone fantasma wa-ficha-fechar" aria-label="Fechar os dados do contato" @onclick="() => _fichaAberta = false"><Icone Nome="x" /></button>
+               fixa. Tudo o que a coluna tinha continua aqui (caso, ficha, para resolver, horários com status e o "Como foi?").
+               Na gaveta da Agenda do dia (dez/2026) ele cobre a conversa e o ✕ vira a seta "Voltar à conversa": o ✕ da gaveta
+               fica logo ao lado e fecha tudo, e dois ✕ juntos fazendo coisas diferentes confundem. *@
+            <div class="wa-ficha-topo"><button type="button" class="botao icone fantasma wa-ficha-fechar" aria-label="@(AoLado is null ? "Fechar os dados do contato" : "Voltar à conversa")" title="@(AoLado is null ? null : "Voltar à conversa")" @ref="_setaEl" @onclick="() => _fichaAberta = false"><Icone Nome="@(AoLado is null ? "x" : "esquerda")" /></button>
                 <div class="abas wa-abas-painel" role="tablist" aria-label="Painel do contato">
                     <button type="button" role="tab" aria-selected="@Bool(_abaDoPainel == AbaDoPainel.Contato)" @onclick="AbrirContato">Contato</button>
                     <button type="button" role="tab" aria-selected="@Bool(_abaDoPainel == AbaDoPainel.Agenda)" @onclick="() => AbrirAgenda()">Agenda</button>
@@ -605,7 +622,7 @@ else
                     @Avatar(quem.Conversa?.PatientId ?? quem.Paciente?.Id, quem.Iniciais, quem.TomDoAvatar)
                     <strong>@quem.Nome</strong>
                     @if (!string.IsNullOrWhiteSpace(quem.Telefone) && quem.Telefone != quem.Nome) { <span>@quem.Telefone</span> }
-                    <span class="wa-contato-meta">Fila @quem.Fila @if (quem.ProximoHorario is { } proximo) { <text> · próximo: @proximo.QuandoTexto</text> }</span>
+                    @if (quem.ProximoHorario is { } proximo) { <span class="wa-contato-meta">Próximo: @proximo.QuandoTexto</span> }
                     @if (quem.Caso is { } casoDoTopo) { <span class="selo tom-info"><Icone Nome="coracao" />@RetencaoNaTela.Etiqueta(casoDoTopo, SessaoUsuario.Atual.UsuarioId)</span> }
                 </div>
                 @* Etiquetas, mídia e ★ importantes (F3, v3): como o painel "Dados do contato" do WhatsApp. *@
@@ -735,10 +752,6 @@ else
     {
         @switch (_form)
         {
-            case Form.Transferir when aberta.Conversa is not null:
-                <TransferirConversaForm Nome="@aberta.Nome" Agentes="@painel.Sessao.Agents.Where(x => x.Id != painel.Sessao.AgentId).ToList()" Filas="@painel.Sessao.Queues"
-                                        AoFechar="FecharForm" AoConfirmar="TransferirAsync" />
-                break;
             case Form.ConferirFicha:
                 <ConferirFichaDaConversaForm Telefone="@aberta.Telefone" Candidatas="@aberta.Dados.Candidatas" AoFechar="FecharForm" AoConfirmar="LigarCandidataAsync" />
                 break;
@@ -938,7 +951,7 @@ else
                     @if (_vagas.Count == 0) { <p class="wa-dica">Sem vaga nos próximos 60 dias para esta escolha.</p> }
                     else
                     {
-                        <h4 class="wa-ag-sub">Próximas vagas <button type="button" class="link" disabled="@(!PodeEscrever)" @onclick="() => EnviarHorariosLivres(a)">Enviar estes horários</button></h4>
+                        <h4 class="wa-ag-sub">Próximas vagas <button type="button" class="link" disabled="@(!PodeEscrever || TravaDe(a) is not null)" title="@(TravaDe(a) is { } travaDaAgenda ? TravaDaConversaNoApp.Titulo(travaDaAgenda) : null)" @onclick="() => EnviarHorariosLivres(a)">Enviar estes horários</button></h4>
                         <div class="wa-ag-proximas">
                             @foreach (var v in AgendaDaConversa.Proximas(_vagas))
                             {
@@ -1008,39 +1021,96 @@ else
         => DateOnly.FromDateTime(quando) == Hoje ? $"hoje · {quando:HH:mm}" : $"{quando.ToString("ddd dd/MM", Formato.PtBr).Replace(".", "")} · {quando:HH:mm}";
 
     private enum Popover { Nenhum, Modelos, Rapidas, Emojis, Reacoes, Agendar, Compartilhar, Etiquetas }
-    private enum Form { Nenhum, Transferir, ConferirFicha, Cancelar, ComoFoi, Nova }
+    private enum Form { Nenhum, ConferirFicha, Cancelar, ComoFoi, Nova }
 
-    // Sem a aba "Novas": a conversa sem dona já aparece em "Tudo" com o selo, e o que falta ler a pílula "Não lidas" separa.
-    // As pílulas (F1, nov/2026) substituíram o segmentado e o chip "Não lidas": ConversasNaTela.Pilulas. Sem "Encerradas" (24/11): uma lista só.
-    // Dez/2026: sem "Tudo" — a pílula liga e, tocada de novo, desliga (a aba inteira volta).
-    private void EscolherPilula(PilulaDaLista p)
+    /// <summary>A pílula da opção liga com o seletor em Todas e, tocada de novo, desliga (Todas volta inteira).</summary>
+    /// <summary>
+    /// A pílula liga a opção; tocar de novo na ligada volta a Todas. O SEGUNDO clique de um clique duplo (<paramref name="clique"/> 2,
+    /// o <c>detail</c> do navegador) não desliga: quem clica duas vezes por hábito queria o filtro, não o filtro e o desfiltro
+    /// (bateria de uso leigo, dez/2026). O teclado (Enter, Espaço) chega com 0 e alterna como o clique simples.
+    /// </summary>
+    private void EscolherOpcao(string etiquetaId, long clique = 1)
     {
-        if (ConversasNaTela.PilulaAtual(_filtro, _soNaoLidas) == p) { _filtro = FiltroDasConversas.Todas; _soNaoLidas = false; return; }
-        _filtro = p.Filtro;
-        _soNaoLidas = p.SoNaoLidas;
+        if (_filtroCaixa.Opcao == etiquetaId && clique > 1) return;
+        _filtroCaixa = _filtroCaixa.Opcao == etiquetaId ? FiltroDaCaixa.Todas : FiltroDaCaixa.DaOpcao(etiquetaId);
     }
 
-    /// <summary>A aba da situação (abre em "A atender").</summary>
-    private SituacaoDaConversa _aba = SituacaoDaConversa.AAtender;
-
-    /// <summary>"Não resolvido | Resolvido" com um toque: ao lado de Agenda no computador; na linha da janela no celular.</summary>
-    private RenderFragment AlternarResolvido(AppConversation conv, DateTimeOffset agora, string onde)
+    /// <summary>
+    /// Resolver (caixa única, dez/2026): a conversa sai da lista, o centro volta ao "Escolha uma conversa" e o aviso com o
+    /// Desfazer aparece embaixo. Mensagem nova do paciente a devolve sozinha (regra do CRM); a busca ainda a acha.
+    /// </summary>
+    private async Task ResolverAsync()
     {
-        var resolvida = ConversasNaTela.Situacao(conv, agora) == SituacaoDaConversa.Resolvidas;
-        return @<span class="wa-resolvido @onde" role="group" aria-label="Situação da conversa">
-            <button type="button" aria-pressed="@Bool(!resolvida)" disabled="@(!PodeEscrever || _ocupado)" @onclick="() => MarcarResolvidaAsync(false)">Não resolvido</button>
-            <button type="button" aria-pressed="@Bool(resolvida)" disabled="@(!PodeEscrever || _ocupado)" @onclick="() => MarcarResolvidaAsync(true)">Resolvido</button>
-        </span>;
+        if (_aberta?.Conversa is not { } conv || _ocupado || ConversasNaTela.EstaResolvida(conv) || ConversasNaTela.EnvioEmAndamento(conv)) return;
+        if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, true), null, "resolver a conversa") is not { } nova) return;
+        FecharConversa();
+        MostrarDesfazer(nova);
+        await ReleiaDepoisDoAtoAsync();
     }
 
-    private async Task MarcarResolvidaAsync(bool resolvida)
+    /// <summary>Reabrir a resolvida que a busca trouxe: ela volta à lista e a conversa continua aberta.</summary>
+    private async Task ReabrirAsync()
     {
-        if (_aberta?.Conversa is not { } conv || _ocupado) return;
-        if (resolvida == (ConversasNaTela.Situacao(conv, WhatsAppDaRecepcaoService.Agora) == SituacaoDaConversa.Resolvidas)) return;
-        if (!Exigir(Permissao.EditarAgenda, "marcar a conversa")) return;
-        if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, resolvida),
-                resolvida ? "Marcada como resolvida. Se a pessoa escrever de novo, volta para A atender." : "Voltou para A atender.") is not null)
-            await ReleiaDepoisDoAtoAsync();
+        if (_aberta?.Conversa is not { } conv || _ocupado || !ConversasNaTela.EstaResolvida(conv)) return;
+        if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, false), "Conversa reaberta: ela voltou para a lista.", "reabrir a conversa") is null) return;
+        if (_resolvida?.Conversa.Id == conv.Id) { _resolvida = null; _geracaoDoDesfazer++; } // reaberta pela busca: o Desfazer dela já foi feito
+        await ReleiaDepoisDoAtoAsync();
+    }
+
+    /// <summary>Quanto tempo o aviso do Desfazer fica (depois dele, quem quiser desfazer acha a conversa pela busca e reabre).</summary>
+    private static readonly TimeSpan TempoDoDesfazer = TimeSpan.FromSeconds(8);
+
+    /// <summary>A conversa que acabou de ser resolvida (a versão que o CRM devolveu) e as duas linhas do aviso.</summary>
+    private (AppConversation Conversa, string Titulo, string Nome)? _resolvida;
+    private int _geracaoDoDesfazer;
+
+    private void MostrarDesfazer(AppConversation resolvida)
+    {
+        var (titulo, nome) = ConversasNaTela.AvisoDaResolvida(resolvida);
+        _resolvida = (resolvida, titulo, nome);
+        _ = SumirODesfazerAsync(++_geracaoDoDesfazer);
+    }
+
+    private async Task SumirODesfazerAsync(int geracao)
+    {
+        await Task.Delay(TempoDoDesfazer);
+        if (Descartada || geracao != _geracaoDoDesfazer || _resolvida is null) return;
+        _resolvida = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// O Desfazer do aviso: a conversa volta à lista e, com o centro vazio, abre de novo. É a mesma escrita do Reabrir, mas sem
+    /// conversa aberta — por isso não passa pelo <see cref="GravarNoCrmAsync"/> (que é da conversa aberta) e a falha vai ao aviso.
+    /// </summary>
+    private async Task DesfazerResolvidaAsync()
+    {
+        if (_resolvida is not { } feita || _ocupado || !Exigir(Permissao.EditarAgenda, "desfazer")) return;
+        _ocupado = true;
+        var voltou = false;
+        try
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().MarcarResolvidaAsync(feita.Conversa, false);
+            if (Descartada) return;
+            voltou = true;
+        }
+        catch (Exception ex) when (ex is RecusaDoCrm or InvalidOperationException)
+        {
+            Notificacoes.Erro($"Não deu para desfazer: {ex.Message} Procure a conversa pelo nome e use Reabrir.");
+        }
+        catch (CrmIndisponivel ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — o CRM não respondeu ao Desfazer do WhatsApp", ex);
+            PerdeuLigacao(ex);
+            Notificacoes.Erro(ConversasNaTela.FalhaNaEscrita(ex, "A conversa continua resolvida; tente de novo em instantes."));
+        }
+        finally { _ocupado = false; }
+        if (!voltou) return;
+        _resolvida = null;
+        _geracaoDoDesfazer++;
+        await LerTudoAsync(silencioso: true);
+        if (!Descartada && _aberta is null && !_carregandoConversa) await AbrirConversaAsync(feita.Conversa.Id, 0, null);
     }
 
     /// <summary>A releitura silenciosa: o que mudou no CRM, a cada 7 s.</summary>
@@ -1054,9 +1124,8 @@ else
     // Os rascunhos são da JANELA (RascunhosDoWhatsApp): a aba e a conversa ao lado dividem o mesmo, e fechar a gaveta não apaga.
     private RascunhosDoWhatsApp? _rascunhosDaJanela;
     private RascunhosDoWhatsApp _rascunhos => _rascunhosDaJanela ??= Servicos.GetService<RascunhosDoWhatsApp>() ?? new RascunhosDoWhatsApp();
-    private FiltroDasConversas _filtro = FiltroDasConversas.Todas;
+    private FiltroDaCaixa _filtroCaixa = FiltroDaCaixa.Todas;
     private string _busca = "";
-    private bool _soNaoLidas;
     private string? _buscaConversa;
     private bool _fichaAberta;
     private Popover _popover;
@@ -1096,9 +1165,6 @@ else
 
     private static bool PodeEscrever => Pode(Permissao.EditarAgenda);
 
-    /// <summary>A regra do CRM: nota, transferir e encerrar são de quem está com a conversa (responder assume sozinho).</summary>
-    // Todos escrevem (nov/2026, decisão da direção): responder, anexar e anotar valem para toda a equipe; só transferir e encerrar são de quem está com a conversa.
-    private const string SoComVoce = "Transferir é de quem está com a conversa. Responder e anotar, todos podem.";
     private static bool PodeAcompanhar => Pode(Permissao.VerFichaPaciente) && PodeAlgum(Permissao.GerenciarCampanhas | Permissao.VerFaturamento);
 
     private static string Bool(bool v) => v ? "true" : "false";
@@ -1181,6 +1247,7 @@ else
             if (g != _geracaoLista || Descartada) return;
             _naoConfigurado = false;
             _painel = painel;
+            _travas.DaLista(null, painel.Conversas);
             PedirFotos();
             _ultimaLeituraInteira = DateTimeOffset.Now;
             await LerRecursosAsync();
@@ -1214,6 +1281,7 @@ else
             var painel = await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().VoltarAsync(antes);
             if (g != _geracaoLista || Descartada || _ocupado) return;
             _painel = painel;
+            _travas.DaLista(antes.Conversas, painel.Conversas);
             PedirFotos();
             _semLigacaoDesde = null;
         }
@@ -1247,6 +1315,8 @@ else
                     var painel = await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().AtualizarAsync(antes);
                     if (g != _geracaoLista || Descartada || _ocupado) return;
                     _painel = painel;
+                    // A trava de outra pessoa chega (e sai) pela MESMA batida: o CRM põe no ?desde= a linha cuja trava mudou.
+                    _travas.DaLista(antes.Conversas, painel.Conversas);
                     PedirFotos();
                     _semLigacaoDesde = null;
                 }
@@ -1278,7 +1348,7 @@ else
         if (pedido.ConversaId is { Length: > 0 } exata)
         {
             var linha = painel.Conversas.FirstOrDefault(c => c.Id == exata);
-            _filtro = FiltroDasConversas.Todas;
+            _filtroCaixa = FiltroDaCaixa.Todas;
             await AbrirConversaAsync(exata, linha?.Unread ?? 0, null);
             return;
         }
@@ -1295,7 +1365,7 @@ else
                 Notificacoes.Info("Ainda não há conversa com este telefone: a primeira mensagem é um modelo aprovado. O texto sugerido ficou de fora.");
             return;
         }
-        _filtro = FiltroDasConversas.Todas;
+        _filtroCaixa = FiltroDaCaixa.Todas;
         await AbrirConversaAsync(conversa.Id, conversa.Unread, null);
         if (_aberta?.Conversa is { } aberta && aberta.PatientId is null && pedido.PacienteId is { } ficha && PodeEscrever)
             await GravarNoCrmAsync(s => s.LigarFichaAsync(aberta, ficha, pedido.Nome), "Ficha ligada à conversa.");
@@ -1351,6 +1421,7 @@ else
             if (g != _geracaoConversa || Descartada) return;
             var linhasAntes = _aberta?.LinhaDoTempo.Count ?? 0;
             _aberta = ComEnvios(aberta);
+            _travas.Souber(aberta.Conversa?.Id, aberta.Conversa?.Lock);
             PedirFotos();
             _erroConversa = null;
             if (trocou || aberta.LinhaDoTempo.Count != linhasAntes) _rolarAoFim = true;
@@ -1429,6 +1500,13 @@ else
             if (sucesso is not null) Notificacoes.Sucesso(sucesso);
             return nova;
         }
+        catch (RecusaDoCrm r) when (r.Trava is not null)
+        {
+            // A TRAVA (corrida: a outra pessoa enviou antes): a frase do CRM e a faixa já; o rascunho fica (quem chama só o
+            // esvazia com a conversa devolvida).
+            if (_aberta?.Conversa?.Id is { } travadaId) SoubeDaTrava(travadaId, r);
+            return null;
+        }
         catch (RecusaDoCrm r) when (r.Conflito)
         {
             Recado("Alguém mexeu nesta conversa agora há pouco. Relemos: confira e repita, se ainda for o caso.", "atencao");
@@ -1458,10 +1536,11 @@ else
     {
         if (_aberta is not { } a) return;
         var trocouDeConversa = a.Conversa?.Id != nova.Id;
+        _travas.Souber(nova.Id, nova.Lock);
         _aberta = ComEnvios(WhatsAppDaRecepcaoService.Compor(a.Dados with { Conversa = nova, RecebidasJaLidas = nova.Messages.Count(m => m.Direction == "in") }, WhatsAppDaRecepcaoService.Agora));
         _rolarAoFim = true;
         if (trocouDeConversa && a.Conversa is null && _rascunhos.Remove("caso-" + a.Caso?.Id, out var r)) _rascunhos[nova.Id] = r;
-        // A linha da lista acompanha na hora (responsável, encerrada, ficha); o resto chega na próxima releitura.
+        // A linha da lista acompanha na hora (resolvida, encerrada, ficha); o resto chega na próxima releitura.
         if (_painel is { } painel && painel.Conversas.Any(x => x.Id == nova.Id))
             _painel = painel with { Conversas = painel.Conversas.Select(x => x.Id != nova.Id ? x : ConversasNaTela.LinhaDepoisDaEscrita(x, nova)).ToList() };
     }
@@ -1470,6 +1549,7 @@ else
     {
         var r = Rascunho(c);
         if (!r.TemConteudo || c.Conversa is not { } conversa) return;
+        if (!r.Nota && Travada(c)) return;
         var nota = r.Nota;
         var texto = r.Texto;
         var anexo = r.Anexo?.Id;
@@ -1491,37 +1571,6 @@ else
         // não se trata aqui: é o atalho Fechar da tela (F1b), que fecha uma coisa por vez — tratar nos dois fechava duas.
         if (await TeclaDaBarraAsync(c, e)) return;
         if (EnviaPeloEnter(e)) await EnviarAsync(c);
-    }
-
-    // Só a conversa sem responsável se assume (a de outra pessoa passa pela transferência): a mesma condição que apaga o botão.
-    private Task AssumirAsync() => _aberta?.Conversa is { AgentId: null } c
-        ? GravarNoCrmAsync(s => s.AssumirAsync(c, _painel?.Sessao.AgentId), "A conversa é sua. Ela aparece em \"Minhas\".")
-        : Task.CompletedTask;
-
-    /// <summary>Devolver pede o motivo (o CRM o exige e o guarda na trilha). Cancelar a pergunta é null: nada acontece.</summary>
-    private async Task DevolverAsync()
-    {
-        if (_aberta?.Conversa is not { } c || !Exigir(Permissao.EditarAgenda, "devolver a conversa à fila")) return;
-        var motivo = await Dialogos.PerguntarTextoAsync("Devolver à fila da Recepção",
-            $"Por que a conversa volta à fila? Quem assumir depois lê o motivo ({WhatsAppDaRecepcaoService.MinimoDoMotivoDeDevolver} letras ou mais).");
-        if (motivo is null) return;
-        if (motivo.Trim().Length < WhatsAppDaRecepcaoService.MinimoDoMotivoDeDevolver)
-        {
-            Recado($"O motivo precisa de pelo menos {WhatsAppDaRecepcaoService.MinimoDoMotivoDeDevolver} letras. A conversa continua com você.", "erro");
-            return;
-        }
-        await GravarNoCrmAsync(s => s.DevolverAsync(c, motivo), "Devolvida à fila da Recepção.");
-    }
-
-    private async Task<string?> TransferirAsync(string? agente, string? fila, string? nota)
-    {
-        if (_aberta?.Conversa is not { } c) return "A conversa não está mais aberta.";
-        var nova = await GravarNoCrmAsync(s => s.TransferirAsync(c, agente, fila, nota), null, "transferir a conversa");
-        if (nova is null) return _recado;
-        // Para uma pessoa o pedido foi enviado; só o setor passa na hora (R3): a frase diz qual dos dois aconteceu.
-        Notificacoes.Sucesso(ConversasNaTela.FraseDaTransferencia(nova, _painel?.Agentes));
-        FecharForm();
-        return null;
     }
 
     private async Task<string?> LigarCandidataAsync(FichaCandidata f)
@@ -1569,7 +1618,7 @@ else
             var c = await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().NovaConversaAsync(remetente, telefone, nome, ficha?.Id, ficha?.Nome);
             if (Descartada) return null;
             FecharForm();
-            _filtro = FiltroDasConversas.Minhas;
+            _filtroCaixa = FiltroDaCaixa.Todas;
             await LerTudoAsync(silencioso: true);
             await AbrirConversaAsync(c.Id, 0, null);
             Notificacoes.Info("Conversa criada. Escolha o modelo da primeira mensagem.");
@@ -1585,7 +1634,7 @@ else
 
     private async Task AnexarAsync(ConversaDoWhatsApp c)
     {
-        if (!Exigir(Permissao.EditarAgenda, "anexar um arquivo") || c.Conversa is not { } conversa) return;
+        if (!Exigir(Permissao.EditarAgenda, "anexar um arquivo") || c.Conversa is not { } conversa || Travada(c)) return;
         var arquivo = await Host.EscolherArquivoAsync("Imagens, PDF e áudio|*.png;*.jpg;*.jpeg;*.pdf;*.mp3;*.ogg;*.mp4", "Anexar à conversa");
         if (arquivo is null) return;
         if (arquivo.Conteudo.Length > 16 * 1024 * 1024) { Recado("O arquivo passa de 16 MB, o limite do WhatsApp.", "erro"); return; }
@@ -1629,7 +1678,7 @@ else
     /// <param name="convite">"Preparar convite": já abre no modelo de convite que o CRM tem (o aprovado na Meta primeiro).</param>
     private async Task AbrirModelosAsync(bool convite)
     {
-        if (_aberta is not { } c || _painel is not { } painel) return;
+        if (_aberta is not { } c || _painel is not { } painel || Travada(c)) return;
         if (_popover == Popover.Modelos && !convite) { _popover = Popover.Nenhum; return; }
         _popover = Popover.Modelos;
         _modelo = null;
@@ -1678,7 +1727,7 @@ else
 
     private async Task EnviarModeloAsync(ConversaDoWhatsApp c, AppTemplate modelo)
     {
-        if (!Exigir(Permissao.EditarAgenda, "enviar pelo WhatsApp da clínica") || _ocupado || _painel is not { } painel) return;
+        if (!Exigir(Permissao.EditarAgenda, "enviar pelo WhatsApp da clínica") || _ocupado || _painel is not { } painel || Travada(c)) return;
         var remetente = c.Conversa?.Sender ?? painel.Sessao.Inboxes.FirstOrDefault()?.Sender ?? "";
         var r = Rascunho(c);
         var caso = WhatsAppDaRecepcaoService.CasoDoConvite(c, modelo);
@@ -1889,7 +1938,7 @@ else
     /// <summary>Cada <see cref="BotaoDaAcao"/> ligado ao que já existe (a regra de QUAL botão aparece é de ConversasNaTela/RetencaoNaTela).</summary>
     private RenderFragment Botao(ConversaDoWhatsApp c, BotaoPedido b, bool mini) => @<button type="button"
         class="botao @(mini ? "mini" : null) @(b.Primario ? "primario" : null) @(b.Perigo ? "contorno-perigo" : null)"
-        disabled="@(_ocupado || !PodeDoBotao(b))" @onclick="() => AcionarAsync(c, b)">@if (IconeDoBotao(b) is { } i) { <Icone Nome="@i" /> }@b.Rotulo</button>;
+        disabled="@(_ocupado || !PodeDoBotao(b) || b.Acao is BotaoDaAcao.PrepararConvite or BotaoDaAcao.PrepararMensagem && TravaDe(c) is not null)" @onclick="() => AcionarAsync(c, b)">@if (IconeDoBotao(b) is { } i) { <Icone Nome="@i" /> }@b.Rotulo</button>;
 
     private static bool PodeDoBotao(BotaoPedido b) => b.Acao switch
     {
@@ -1902,7 +1951,7 @@ else
     private static string? IconeDoBotao(BotaoPedido b) => b.Acao switch
     {
         BotaoDaAcao.Remarcar => "calendario",
-        BotaoDaAcao.ConfirmouPorTelefone or BotaoDaAcao.JaLiguei or BotaoDaAcao.AceitarTransferencia or BotaoDaAcao.LigarFicha => "check",
+        BotaoDaAcao.ConfirmouPorTelefone or BotaoDaAcao.JaLiguei or BotaoDaAcao.LigarFicha => "check",
         BotaoDaAcao.BuscarFicha => "busca",
         BotaoDaAcao.PrepararConvite or BotaoDaAcao.PrepararMensagem => "modelo",
         BotaoDaAcao.NotaInterna => "nota",
@@ -1952,15 +2001,6 @@ else
             case BotaoDaAcao.ColherAutorizacao:
                 if ((c.Paciente?.Id ?? c.Caso?.PacienteId) is { } pid) await AbrirFichaAsync(pid, "Colha a autorização de mensagens pelo termo, na ficha do paciente.");
                 break;
-            case BotaoDaAcao.AceitarTransferencia when c.Conversa is { } paraAceitar:
-                await GravarNoCrmAsync(s => s.AceitarTransferenciaAsync(paraAceitar), "A conversa é sua agora.", "aceitar a transferência");
-                break;
-            case BotaoDaAcao.RecusarTransferencia when c.Conversa is { } paraRecusar:
-                await RecusarTransferenciaAsync(paraRecusar);
-                break;
-            case BotaoDaAcao.CancelarTransferencia when c.Conversa is { } paraCancelar:
-                await GravarNoCrmAsync(s => s.CancelarTransferenciaAsync(paraCancelar), "Pedido cancelado. A conversa continua com você.", "cancelar o pedido de transferência");
-                break;
             case BotaoDaAcao.AtualizarTelefone:
                 if (!Exigir(Permissao.EditarPaciente, "atualizar a ficha")) return;
                 if (c.Caso?.PacienteId is { } paciente && Servicos.GetService<FormulariosDoPaciente>() is { Disponivel: true } formularios)
@@ -1970,21 +2010,6 @@ else
                 else Notificacoes.Erro(FormulariosDoPaciente.Indisponivel);
                 break;
         }
-    }
-
-    /// <summary>Recusar pede o motivo (o CRM o exige e o guarda na trilha). Cancelar a pergunta é null: nada acontece.</summary>
-    private async Task RecusarTransferenciaAsync(AppConversation c)
-    {
-        if (!Exigir(Permissao.EditarAgenda, "recusar a transferência")) return;
-        var motivo = await Dialogos.PerguntarTextoAsync("Recusar a transferência",
-            $"Por que você não pode ficar com a conversa? Quem pediu lê o motivo ({WhatsAppDaRecepcaoService.MinimoDoMotivoDeRecusar} letras ou mais).");
-        if (motivo is null) return;
-        if (motivo.Trim().Length < WhatsAppDaRecepcaoService.MinimoDoMotivoDeRecusar)
-        {
-            Recado($"O motivo precisa de pelo menos {WhatsAppDaRecepcaoService.MinimoDoMotivoDeRecusar} letras. O pedido continua aguardando.", "erro");
-            return;
-        }
-        await GravarNoCrmAsync(s => s.RecusarTransferenciaAsync(c, motivo), "Transferência recusada. A conversa continua com quem pediu.", "recusar a transferência");
     }
 
     private void AbrirConferirFicha()
@@ -2127,14 +2152,14 @@ else
 
     private bool SemDorLigado => SemDorNaTela.Ligado(_painel?.SemDor);
 
-    private RenderFragment SeloDoSemDor(EtiquetaDoSemDor e) => @<span class="selo wa-etiqueta @(e.Atencao ? "tom-perigo" : "tom-semdor")" title="@e.Dica"><span class="wa-sr">Assunto lido pelo @@SemDor: </span><span aria-hidden="true">✨</span>@e.Texto</span>;
+    private RenderFragment SeloDoSemDor(EtiquetaDoSemDor e) => @<span class="selo wa-etiqueta @(e.Atencao ? "tom-perigo" : "tom-semdor")" title="@e.Dica"><span class="wa-sr">Assunto lido pelo @@SemDor: </span>@e.Texto</span>;
 
     private RenderFragment BotoesDoSemDor(ConversaDoWhatsApp c, AppConversation conversa, RascunhoDaConversa r) => __builder =>
     {
         var escrevendo = _semdorPedindo == PedidoSemDor.Sugestao;
         <button type="button" class="botao mini wa-semdor-sugerir @(escrevendo ? "escrevendo" : null)" aria-label="@SemDorNaTela.NomeDoBotao(r.Texto, escrevendo)" title="@SemDorNaTela.DicaDoBotao(r.Texto, escrevendo)"
                 disabled="@(!PodeEscrever || _ocupado || _semdorPedindo != PedidoSemDor.Nenhum)" @onclick="() => SugerirComSemDorAsync(c)">
-            @if (escrevendo) { <b class="wa-semdor-pensando" aria-hidden="true"></b><span>Escrevendo…</span> } else { <span class="wa-semdor-brilho" aria-hidden="true">✨</span> }</button>
+            @if (escrevendo) { <b class="wa-semdor-pensando" aria-hidden="true"></b><span>Escrevendo…</span> } else { <Icone Nome="editar" /> }</button>
         @if (_desfazerSemDor.TryGetValue(conversa.Id, out var d) && SemDorNaTela.PodeDesfazer(d.DoSemDor, r.Texto))
         {
             <button type="button" class="botao mini wa-semdor-desfazer" aria-label="Voltar ao seu texto" title="Voltar ao texto que você escreveu antes do @@SemDor"
@@ -2142,7 +2167,7 @@ else
         }
     };
 
-    /// <summary>O ✨: a sugestão (ou a revisão) vai para o CAMPO. Nunca envia.</summary>
+    /// <summary>O lápis do @SemDor: a sugestão (ou a revisão) vai para o CAMPO. Nunca envia.</summary>
     private async Task SugerirComSemDorAsync(ConversaDoWhatsApp c)
     {
         if (!Exigir(Permissao.EditarAgenda, "pedir uma sugestão ao @SemDor") || _semdorPedindo != PedidoSemDor.Nenhum || c.Conversa is not { } conversa) return;
@@ -2178,7 +2203,7 @@ else
         if (SemDorNaTela.PodeDesfazer(d.DoSemDor, r.Texto)) r.Texto = d.Anterior;
     }
 
-    /// <summary>O "✨ Resumo": quer, feito e falta, num bloco fechável acima das mensagens.</summary>
+    /// <summary>O "Resumo do @SemDor": quer, feito e falta, num bloco fechável acima das mensagens.</summary>
     private async Task ResumirComSemDorAsync(ConversaDoWhatsApp c)
     {
         if (!Exigir(Permissao.EditarAgenda, "pedir o resumo ao @SemDor") || _semdorPedindo != PedidoSemDor.Nenhum || c.Conversa is not { } conversa) return;

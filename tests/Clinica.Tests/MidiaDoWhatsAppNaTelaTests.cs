@@ -57,13 +57,11 @@ public sealed class MidiaDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, I
 
     private CrmDeMentira Crm => (CrmDeMentira)_ctx.Services.GetRequiredService<IClienteDoCrm>();
 
-    /// <summary>Abre a tela, vai a "Minhas" e abre a conversa de quem tem o nome.</summary>
+    /// <summary>Abre a tela e a conversa de quem tem o nome (caixa única, dez/2026: uma lista só, sem aba a escolher).</summary>
     private IRenderedComponent<Raiz> AbrirConversa(string nome)
     {
         var tipo = typeof(IHostDaTela).Assembly.GetType("Clinica.Ui.Blazor.Telas.ConversasDoWhatsApp")!;
         var tela = _ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, tipo));
-        tela.WaitForAssertion(() => tela.FindAll(".wa-filtros button").Should().Contain(b => b.TextContent.Contains("Minhas")), Prazo);
-        tela.Clicar(() => tela.FindAll(".wa-filtros button").First(b => b.TextContent.Contains("Minhas")));
         tela.WaitForAssertion(() => tela.FindAll(".wa-linha").Should().Contain(l => l.TextContent.Contains(nome)), Prazo);
         tela.Clicar(() => tela.FindAll(".wa-linha").First(l => l.TextContent.Contains(nome)));
         tela.WaitForAssertion(() => tela.FindAll(".wa-m").Should().NotBeEmpty(), Prazo);
@@ -116,8 +114,7 @@ public sealed class MidiaDoWhatsAppNaTelaTests : IClassFixture<BancoDasTelas>, I
             tela.Find(".wa-pessoa .avatar.com-foto img").Should().NotBeNull();
         }, Prazo);
         tela.Find(".wa-cab .avatar.com-foto .wa-canal").Should().NotBeNull("o selo do canal continua sobre a foto");
-        // O Carlos (sem retrato) não escreve há mais de 24 h: está na aba "Janela fechada" (dez/2026).
-        tela.Clicar(() => tela.FindAll(".wa-abas-situacao button").First(b => b.TextContent.Trim().StartsWith("Janela fechada", StringComparison.Ordinal)));
+        // O Carlos (sem retrato) não escreve há mais de 24 h e continua na MESMA lista (caixa única, dez/2026).
         tela.WaitForAssertion(() => tela.FindAll(".wa-linha").First(l => l.TextContent.Contains("Carlos")).QuerySelector(".avatar.com-foto").Should().BeNull(), Prazo);
     }
 

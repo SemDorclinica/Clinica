@@ -248,7 +248,8 @@ verdade: tudo o que sai, sai pelo número oficial da clínica.
 | ✅ | O que conferir |
 |---|---|
 | ☐ | **Entra sem senha.** A lista aparece sem nenhuma tela de login do CRM. |
-| ☐ | **A lista aparece** com as conversas, os filtros Novas, Minhas, Todas e Encerradas, e as contagens. |
+| ☐ | **A lista aparece** numa caixa só (dez/2026, `docs/whatsapp-caixa-unica.md`): "Todas" e "Não lidas" com as contagens e um chip por opção da saudação (Clínica SemDor, SemDor Acupuntura, Clínica Mater Yang, Outras especialidades). Mande "oi" do seu celular, escolha uma opção na saudação e confira que a conversa aparece no chip dela. |
+| ☐ | **Resolver e Desfazer.** Na conversa de teste, "✓ Resolver" tira a conversa da lista e mostra "Conversa com … resolvida [Desfazer]"; Desfazer a devolve aberta. Resolva de novo e busque pelo nome: ela aparece com "Resolvida dd/mm", e "Reabrir" a devolve à lista. |
 | ☐ | **Envia.** Mande uma mensagem do seu celular para o número da clínica e responda pela tela. Com a janela de 24 h fechada, só aparece "Escolher modelo". |
 | ☐ | **O tick muda** de enviada para entregue e depois para lida, sem recarregar (a tela relê a cada poucos segundos). |
 | ☐ | **Remarcar** um horário do paciente de teste pela coluna da direita. A agenda do balcão mostra a mudança. Depois, desfaça. |
@@ -261,7 +262,7 @@ verdade: tudo o que sai, sai pelo número oficial da clínica.
 | ☐ | **Gravar áudio.** O microfone aparece só se o CRM tiver o conversor de gravações; o Windows pede permissão do microfone na primeira vez. Grave 3 s e envie ao seu celular. |
 | ☐ | **@SemDor** (se estiver ligado na VPS 2): ✨ com o campo vazio sugere a resposta; com texto, corrige, e ↶ volta. "✨ Resumo" mostra o resumo. |
 | ☐ | **Conversa ao lado.** Na Agenda do dia, o ícone do WhatsApp na linha do paciente de teste abre a conversa à direita; escreva algo, feche com Esc e abra de novo: o texto continua. |
-| ☐ | **Botão direito na lista.** Clique com o botão direito numa conversa: abre o menu dela (e não o do navegador, com "Voltar" e "Inspecionar"). Os itens que não cabem aparecem apagados e, com o mouse em cima, dizem por quê (ex.: numa conversa da fila, "Transferir…" diz "Só quem está com a conversa: assuma antes"). Esc, clique fora ou a rolagem fecham. "Copiar telefone" copia o número da conversa de teste. |
+| ☐ | **Botão direito na lista.** Clique com o botão direito numa conversa: abre o menu dela (e não o do navegador, com "Voltar" e "Inspecionar"). Os itens que não cabem aparecem apagados e, com o mouse em cima, dizem por quê. Não há Assumir, Devolver nem Transferir (caixa única). Esc, clique fora ou a rolagem fecham. "Copiar telefone" copia o número da conversa de teste. |
 | ☐ | **Botão direito na mensagem.** Clique com o botão direito num balão da conversa de teste: o menu traz "Responder citando", "Copiar o texto" e "Copiar com data e hora". Selecione um pedaço do texto do balão antes do clique: aparece "Copiar a seleção". |
 | ☐ | **Responder citando chega citada no celular.** Com a janela de 24 h aberta, botão direito numa mensagem do seu celular → **Responder citando**: a faixa "Respondendo a …" aparece acima do campo. Escreva e envie. No celular, a resposta chega **com a mensagem original citada em cima**, e na tela o balão enviado mostra a citação. |
 | ☐ | **Marcar como não lida.** Botão direito numa conversa lida → **Marcar como não lida**: a linha volta a ter o destaque de não lida (a hora em verde e o número), e se ela estava aberta a coluna do meio fecha. Abra de novo: ela volta a lida. Se aparecer erro dizendo que nada foi alterado, o CRM da VPS 2 está sem a rota `/unread` (parte 1). |

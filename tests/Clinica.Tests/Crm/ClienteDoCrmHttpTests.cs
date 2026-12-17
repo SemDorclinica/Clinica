@@ -94,7 +94,7 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
         crm.Rota = (p, _) => p.Caminho == "/api/conversations" ? Responder(Array.Empty<AppConversationSummary>()) : Responder(Conversa("c1"));
 
         Assert.Empty(await cliente.ListarConversasAsync(7));
-        await cliente.AssumirAsync(7, "c1", new AppChange(3, null, null));
+        await cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(3, true));
 
         Assert.Equal(
         [
@@ -102,7 +102,7 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
             "POST /api/login/ticket csrf=anon-1",
             "GET /api/session csrf=",
             "GET /api/conversations csrf=",
-            "POST /api/conversations/c1/claim csrf=csrf-s1",
+            "POST /api/conversations/c1/resolved csrf=csrf-s1",
         ], crm.Pedidos.Select(p => $"{p.Metodo} {p.Caminho} csrf={p.Csrf}"));
         Assert.Equal("u7", crm.Pedidos.Last().Agente);
         // O bilhete foi gasto pela conferência da ponte: uso único, e não serve de novo.
@@ -196,11 +196,11 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
     public async Task Erro_4xx_do_CRM_vira_RecusaDoCrm_com_a_frase_e_o_status(int status)
     {
         await Configurar(EnderecoA);
-        crm.Rota = (_, _) => Erro(status, "Esta conversa está com outra pessoa.");
+        crm.Rota = (_, _) => Erro(status, "Aguarde o envio em andamento.");
 
-        var e = await Assert.ThrowsAsync<RecusaDoCrm>(() => cliente.AssumirAsync(7, "c1", new AppChange(1, null, null)));
+        var e = await Assert.ThrowsAsync<RecusaDoCrm>(() => cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true)));
 
-        Assert.Equal("Esta conversa está com outra pessoa.", e.Message);
+        Assert.Equal("Aguarde o envio em andamento.", e.Message);
         Assert.Equal(status, e.Status);
         Assert.Equal(status == 409, e.Conflito);
         Assert.IsAssignableFrom<InvalidOperationException>(e); // recusa de regra, como as da Application
@@ -220,16 +220,16 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
     [Fact] public async Task Erro_5xx_vira_CrmIndisponivel_e_a_escrita_nao_e_repetida()
     {
         await Configurar(EnderecoA);
-        crm.Rota = (p, _) => p.Caminho.EndsWith("/close")
+        crm.Rota = (p, _) => p.Caminho.EndsWith("/resolved")
             ? Erro(503, "O CRM está reiniciando.")
             : new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>502</html>") };
 
         var semFrase = await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.ListarConversasAsync(7));
-        var comFrase = await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.EncerrarAsync(7, "c1", new AppClose(2, "resolved", "ok")));
+        var comFrase = await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(2, true)));
 
         Assert.Equal(ClienteDoCrmHttp.ForaDoAr, semFrase.Message);
         Assert.Equal("O CRM está reiniciando.", comFrase.Message);
-        Assert.Single(crm.Pedidos, p => p.Caminho == "/api/conversations/c1/close");
+        Assert.Single(crm.Pedidos, p => p.Caminho == "/api/conversations/c1/resolved");
     }
 
     [Fact] public async Task Demora_e_rede_caida_viram_CrmIndisponivel()
@@ -291,12 +291,8 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
         await cliente.ResponderAsync(7, "c1", new AppReply(1, IdDoEnvio, "Oi"));
         await cliente.AnotarAsync(7, "c1", new AppNoteRequest(1, IdDaNota, "Ligar depois"));
         await cliente.MarcarLidaAsync(7, "c1", new AppReadMarker(2));
-        await cliente.AssumirAsync(7, "c1", mudanca);
-        await cliente.TransferirAsync(7, "c1", mudanca);
         await cliente.ReabrirAsync(7, "c1", mudanca);
         await cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true, "scheduled")); // dez/2026
-        await cliente.DevolverAFilaAsync(7, "c1", mudanca with { AgentId = null });
-        await cliente.EncerrarAsync(7, "c1", new AppClose(1, "resolved", "Remarcado"));
         await cliente.LigarFichaAsync(7, "c1", new AppPatientLink(42, "Maria", 1));
         var anexo = await cliente.AnexarAsync(7, "c1", new MemoryStream([1, 2, 3]), "exame.pdf", "application/pdf");
         await cliente.ListarConversasAsync(7);
@@ -308,7 +304,7 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
 
         var depoisDaEntrada = crm.Pedidos.Skip(3).ToList();
         var escritas = depoisDaEntrada.Where(p => p.Metodo == "POST").ToList();
-        Assert.Equal(12, escritas.Count);
+        Assert.Equal(8, escritas.Count);
         Assert.All(escritas, p => Assert.Equal("csrf-s1", p.Csrf));
         Assert.All(depoisDaEntrada.Where(p => p.Metodo == "GET"), p => Assert.Equal("", p.Csrf));
         Assert.All(depoisDaEntrada, p => Assert.Equal(200, p.Status));
@@ -321,40 +317,8 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
         Assert.StartsWith("multipart/form-data", envio.TipoDoCorpo);
         Assert.Contains("filename=exame.pdf", envio.Corpo);
         Assert.Contains("name=file", envio.Corpo);
-        Assert.Contains("\"agentId\":null", escritas.Single(p => p.Caminho.EndsWith("/reassign")).Corpo);
         var resolvida = escritas.Single(p => p.Caminho == "/api/conversations/c1/resolved").Corpo;
         Assert.Contains("\"resolved\":true", resolvida); Assert.Contains("\"reason\":\"scheduled\"", resolvida); Assert.Contains("\"version\":1", resolvida);
-    }
-
-    // ---------- A transferência para uma pessoa: aceitar, recusar, cancelar (25/10) ----------
-
-    [Fact] public async Task A_decisao_da_transferencia_vai_pela_rota_do_pedido_com_o_csrf_e_o_motivo()
-    {
-        await Configurar(EnderecoA);
-        crm.Rota = (p, _) => p.Caminho.StartsWith("/api/transfers/", StringComparison.Ordinal)
-            ? Responder(new AppTransferDecided("c1"))
-            : new HttpResponseMessage(HttpStatusCode.NotFound);
-
-        var aceito = await cliente.DecidirTransferenciaAsync(7, "p 1", "accept", new AppTransferDecision());
-        await cliente.DecidirTransferenciaAsync(7, "p 1", "reject", new AppTransferDecision("Estou no caixa agora."));
-        await cliente.DecidirTransferenciaAsync(7, "p 1", "cancel", new AppTransferDecision());
-
-        Assert.Equal("c1", aceito.ConversationId);
-        var depois = crm.Pedidos.Skip(3).ToList();
-        Assert.Equal(["POST /api/transfers/p%201/accept csrf=csrf-s1", "POST /api/transfers/p%201/reject csrf=csrf-s1",
-            "POST /api/transfers/p%201/cancel csrf=csrf-s1"], depois.Select(p => $"{p.Metodo} {p.Caminho} csrf={p.Csrf}"));
-        Assert.Contains("\"reason\":\"Estou no caixa agora.\"", depois[1].Corpo);
-        // Ação que o CRM não conhece nem sai daqui (nada da tela vira outro segmento de rota).
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => cliente.DecidirTransferenciaAsync(7, "p1", "../reassign", new AppTransferDecision()));
-        Assert.Equal(3, crm.Pedidos.Skip(3).Count());
-    }
-
-    [Fact] public async Task A_recusa_da_transferencia_chega_com_a_frase_do_CRM()
-    {
-        await Configurar(EnderecoA);
-        crm.Rota = (_, _) => Erro(409, "Esta transferência não está mais pendente.");
-        var erro = await Assert.ThrowsAsync<RecusaDoCrm>(() => cliente.DecidirTransferenciaAsync(7, "p1", "accept", new AppTransferDecision()));
-        Assert.Equal(("Esta transferência não está mais pendente.", 409), (erro.Message, erro.Status));
     }
 
     // ---------- O @SemDor (24/10) ----------
@@ -418,7 +382,7 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
 
         crm.Demora = TimeSpan.FromSeconds(1);
         Assert.Equal("Olá!", (await curto.SugerirComSemDorAsync(7, "c1", new AppSemDorRequest(null))).Texto);
-        Assert.Equal(ClienteDoCrmHttp.Demorou, (await Assert.ThrowsAsync<CrmIndisponivel>(() => curto.AssumirAsync(7, "c1", new AppChange(1, null, null)))).Message);
+        Assert.Equal(ClienteDoCrmHttp.Demorou, (await Assert.ThrowsAsync<CrmIndisponivel>(() => curto.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true)))).Message);
     }
 
     // ---------- A auditoria do atendimento (26/10) ----------
@@ -796,11 +760,11 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
         await cliente.AbrirConversaAsync(7, "c1");
         crm.VencerCsrf();
 
-        await cliente.AssumirAsync(7, "c1", new AppChange(1, null, null));
+        await cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true));
 
-        var claims = crm.Pedidos.Where(p => p.Caminho == "/api/conversations/c1/claim").ToList();
-        Assert.Equal([400, 200], claims.Select(p => p.Status));
-        Assert.Equal(["csrf-s1", "csrf-s2"], claims.Select(p => p.Csrf));
+        var resolvidas = crm.Pedidos.Where(p => p.Caminho == "/api/conversations/c1/resolved").ToList();
+        Assert.Equal([400, 200], resolvidas.Select(p => p.Status));
+        Assert.Equal(["csrf-s1", "csrf-s2"], resolvidas.Select(p => p.Csrf));
         Assert.Equal(2, Bilhetes());
     }
 
@@ -811,12 +775,12 @@ public sealed class ClienteDoCrmHttpTests : IDisposable
         await cliente.AbrirConversaAsync(7, "c1");
         crm.RecusarCsrfSempre = true;
 
-        var e = await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.AssumirAsync(7, "c1", new AppChange(1, null, null)));
+        var e = await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true)));
 
         Assert.Equal(CrmIndisponivel.AcessoRecusado, e.Message);
         Assert.Equal(2, Bilhetes());
         var antes = crm.Pedidos.Count;
-        await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.AssumirAsync(7, "c1", new AppChange(1, null, null)));
+        await Assert.ThrowsAsync<CrmIndisponivel>(() => cliente.MarcarResolvidaAsync(7, "c1", new AppResolved(1, true)));
         Assert.Equal(antes, crm.Pedidos.Count);
     }
 

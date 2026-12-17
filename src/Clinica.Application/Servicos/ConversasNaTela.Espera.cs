@@ -20,20 +20,18 @@ public static partial class ConversasNaTela
     public const int MinutosDeEspera = 5;
 
     /// <summary>
-    /// Quem espera a clínica há <paramref name="minutos"/> ou mais: conversa ABERTA, fora do menu automático
-    /// do CRM, cuja última mensagem é do PACIENTE, e que é de ninguém ("Novas") ou de quem está logado
-    /// (<paramref name="meuAgente"/>). A conversa de outra pessoa é dela — avisar a todos ensinaria a ignorar o
-    /// aviso; quem saiu sem passar o turno aparece no painel "responsável sem sinal" do CRM, agora que o app
-    /// pulsa a presença. A espera conta da ÚLTIMA mensagem do paciente (é o que a lista traz): com três
+    /// Quem espera a clínica há <paramref name="minutos"/> ou mais: conversa NA CAIXA (aberta e não resolvida), fora do
+    /// menu automático do CRM e cuja última mensagem é do PACIENTE (a mensagem automática não conta como resposta: a
+    /// prévia do CRM a pula). Na caixa única (dez/2026) não há dono da conversa: uma secretária atende o WhatsApp
+    /// inteiro, então toda espera é dela. A espera conta da ÚLTIMA mensagem do paciente (é o que a lista traz): com três
     /// mensagens seguidas, o aviso sai cinco minutos depois da terceira. Quem espera há mais tempo vem primeiro.
     /// </summary>
     public static IReadOnlyList<ConversaQueEspera> PedemResposta(IEnumerable<AppConversationSummary> conversas,
-        DateTimeOffset agora, int minutos = MinutosDeEspera, string? meuAgente = null)
+        DateTimeOffset agora, int minutos = MinutosDeEspera)
     {
         var limite = TimeSpan.FromMinutes(Math.Max(0, minutos));
         return conversas
-            .Where(c => !c.Closed && !c.AwaitingMenu
-                && (c.AgentId is null || meuAgente is not null && c.AgentId == meuAgente)
+            .Where(c => EstaNaCaixa(c) && !c.AwaitingMenu
                 && string.Equals(c.PreviewDirection, "in", StringComparison.OrdinalIgnoreCase)
                 && PacienteJaEscreveu(c.LastIncoming)
                 && agora - c.LastIncoming >= limite)

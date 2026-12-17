@@ -5,7 +5,7 @@
 // e, numa prévia com CLINICA_PREVIA_CRM=semdor-desligado (ou semdor-falhando):
 //   node tools/PreviaBlazor/fotos-semdor.js desligado    → 56–57 (nada do @SemDor na tela)
 //   node tools/PreviaBlazor/fotos-semdor.js falhando     → 58 (o aviso da gestão e a frase do CRM no clique)
-// PREVIA_URL troca o endereço (padrão http://127.0.0.1:5199). Nada aqui grava no CRM de mentira: o ✨ e o resumo
+// PREVIA_URL troca o endereço (padrão http://127.0.0.1:5199). Nada aqui grava no CRM de mentira: o lápis e o resumo
 // só leem, e o rascunho vive na página — o roteiro pode rodar mais de uma vez na mesma prévia.
 // Reprova, como o fotos-whatsapp.js, página que rola para o lado e filho que vaza do grupo.
 const { chromium } = require('playwright');
@@ -25,7 +25,7 @@ async function abrir(b, w, h) {
 }
 async function filtro(p, nome) { await p.locator('.wa-filtros button', { hasText: nome }).first().click({ timeout: 8000 }); await pausa(900); }
 async function linha(p, texto) { await p.locator('.wa-linha', { hasText: texto }).first().click({ timeout: 8000 }); await pausa(1500); }
-// Depois do ✨, espera a notificação passar: ela cobre o rodapé do campo, que é o que a foto quer mostrar (o ↶).
+// Depois do lápis, espera a notificação passar: ela cobre o rodapé do campo, que é o que a foto quer mostrar (o ↶).
 async function brilho(p) { await p.locator('.wa-semdor-sugerir').first().click({ timeout: 8000 }); await pausa(1200);
   await p.locator('.notificacoes .notificacao').first().waitFor({ state: 'detached', timeout: 12000 }).catch(() => {}); await pausa(600); }
 async function escrever(p, texto) { await p.locator('.wa-escrever textarea').fill(texto); await pausa(500); }
@@ -37,7 +37,9 @@ const ROTEIROS = {
     ['52-semdor-revisao', async p => { await filtro(p, 'Todas'); await linha(p, 'Maria das Graças');
         await escrever(p, 'oi maria, vc pode vir amanha as 14h? confirma pra mim'); await brilho(p); }],
     ['53-semdor-resumo', async p => { await filtro(p, 'Todas'); await linha(p, 'Maria das Graças');
-        await p.locator('[data-acao=resumo]').click({ timeout: 8000 }); await pausa(1200); }],
+        // O Resumo mora no ⋯ do cabeçalho desde nov/2026 (MenuDoWhatsApp.DoCabecalho).
+        await p.locator('.wa-cab button[data-acao=menu]').first().click({ timeout: 8000 }); await pausa(600);
+        await p.getByRole('menuitem', { name: 'Resumo do @SemDor' }).click({ timeout: 8000 }); await pausa(1200); }],
   ],
   desligado: [
     ['56-semdor-desligado-lista', async p => { await filtro(p, 'Todas'); }],

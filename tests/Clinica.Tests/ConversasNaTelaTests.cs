@@ -185,10 +185,10 @@ public sealed class ConversasNaTelaTests
         [1] = 101, [2] = 102, [3] = 103, [4] = 104
     };
 
-    private static SeloDoWhatsApp SeloDe(int paciente, IReadOnlyList<AvisoDeConfirmacao> avisos)
+    private static SeloDoWhatsApp? SeloDe(int paciente, IReadOnlyList<AvisoDeConfirmacao> avisos)
     {
-        var resumo = WhatsAppDeTeste.Resumo(paciente: paciente, agente: "ana");
-        return ConversasNaTela.Selo(resumo, ConversasNaTela.AvisosDaConversa(paciente, avisos, PacienteDoAgendamento), 1, null, Agora);
+        var resumo = WhatsAppDeTeste.Resumo(paciente: paciente);
+        return ConversasNaTela.Selo(resumo, ConversasNaTela.AvisosDaConversa(paciente, avisos, PacienteDoAgendamento), Agora);
     }
 
     [Fact]
@@ -198,25 +198,26 @@ public sealed class ConversasNaTelaTests
         Assert.Equal(TipoAvisoConfirmacao.NaoVem, avisos.Single(a => a.AgendamentoId == 1).Tipo);
         Assert.Equal(new SeloDoWhatsApp("Não vem — remarcar", "perigo"), SeloDe(101, avisos));
         Assert.Equal(TipoAvisoConfirmacao.SemResposta, avisos.Single(a => a.AgendamentoId == 2).Tipo);
-        Assert.Equal(new SeloDoWhatsApp("Sem resposta · 16:00", "aviso"), SeloDe(102, avisos));
+        Assert.Equal(new SeloDoWhatsApp("Sem resposta · horário 16:00", "aviso"), SeloDe(102, avisos));
         Assert.Equal(TipoAvisoConfirmacao.Confirmou, avisos.Single(a => a.AgendamentoId == 3).Tipo);
-        Assert.Equal(new SeloDoWhatsApp("Confirmou · 15:00", "sucesso"), SeloDe(103, avisos));
+        Assert.Null(SeloDe(103, avisos)); // caixa única (dez/2026): "Confirmou" é notícia, a linha só leva selo que pede ação
         Assert.Equal(TipoAvisoConfirmacao.PediuCancelar, avisos.Single(a => a.AgendamentoId == 4).Tipo);
         Assert.Equal(new SeloDoWhatsApp("Pediu para cancelar", "perigo"), SeloDe(104, avisos));
     }
 
     [Fact]
-    public void Todo_tipo_de_aviso_do_sino_tem_um_selo_proprio()
+    public void Todo_aviso_do_sino_que_pede_acao_tem_um_selo_proprio()
     {
-        var textos = Enum.GetValues<TipoAvisoConfirmacao>().Select(tipo =>
+        var selos = Enum.GetValues<TipoAvisoConfirmacao>().ToDictionary(tipo => tipo, tipo =>
         {
             var aviso = new AvisoDeConfirmacao(1, "Maria", AgoraLocal.Date.AddDays(1).AddHours(8).AddMinutes(30), null, tipo, AgoraLocal);
-            return SeloDe(101, [aviso]).Texto;
-        }).ToList();
+            return SeloDe(101, [aviso])?.Texto;
+        });
+        Assert.Null(selos[TipoAvisoConfirmacao.Confirmou]);
+        var textos = selos.Where(s => s.Key != TipoAvisoConfirmacao.Confirmou).Select(s => s.Value).ToList();
+        Assert.All(textos, Assert.NotNull);
         Assert.Equal(textos.Count, textos.Distinct().Count());
-        Assert.Contains("Sem resposta · amanhã 08:30", textos);
-        Assert.Contains("Confirmou · amanhã 08:30", textos);
-        Assert.DoesNotContain("Em atendimento", textos);
+        Assert.Contains("Sem resposta · horário amanhã 08:30", textos);
     }
 
     [Fact]
@@ -228,45 +229,25 @@ public sealed class ConversasNaTelaTests
         Assert.Empty(ConversasNaTela.AvisosDaConversa(999, avisos, PacienteDoAgendamento));
         // Mesmo que a tela passe os avisos, conversa SEM ficha não ganha selo de confirmação.
         var semFicha = WhatsAppDeTeste.Resumo(paciente: null);
-        Assert.Equal("Sem ficha", ConversasNaTela.Selo(semFicha, avisos, 0, null, Agora).Texto);
+        Assert.Null(ConversasNaTela.Selo(semFicha, ConversasNaTela.AvisosDaConversa(101, avisos, PacienteDoAgendamento), Agora));
     }
 
     [Fact]
-    public void O_selo_segue_a_ordem_do_que_pede_acao()
+    public void A_linha_so_leva_selo_quando_pede_acao_e_o_aviso_vem_antes_da_entrega()
     {
-        // Sem selo de "encerrada" (24/11, pedido do dono): a conversa que o CRM separou segue as regras de todas.
-        var encerrada = WhatsAppDeTeste.Resumo(encerrada: true, paciente: 101, direcao: "out",
-            resultado: new AppResolution("scheduled", "Marcou o BSV", "bruna", Agora));
-        Assert.DoesNotContain("Encerrada", ConversasNaTela.Selo(encerrada, [], 1, null, Agora).Texto);
+        // Caixa única (dez/2026): a ficha, o menu, o Acompanhamento e "quem está com a conversa" saíram da linha.
+        var semAviso = new[]
+        {
+            WhatsAppDeTeste.Resumo(encerrada: true, paciente: 101, direcao: "out", resultado: new AppResolution("scheduled", "Marcou o BSV", "bruna", Agora)),
+            WhatsAppDeTeste.Resumo(), WhatsAppDeTeste.Resumo(paciente: 101, noMenu: true),
+            WhatsAppDeTeste.Resumo(paciente: 101, agente: "ana", direcao: "out", status: "seen"), WhatsAppDeTeste.Resumo(paciente: 101)
+        };
+        Assert.All(semAviso, c => Assert.Null(ConversasNaTela.Selo(c, [], Agora)));
 
-        Assert.Equal(new SeloDoWhatsApp("Mensagem não entregue · conferir", "perigo"),
-            ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(paciente: 101, falhaDeEntrega: true), [], 1, null, Agora));
-        Assert.Equal(new SeloDoWhatsApp("2 fichas", "info"), ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(), [], 2, null, Agora));
-        Assert.Equal(new SeloDoWhatsApp("Ficha a conferir", "info"), ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(), [], 1, null, Agora));
-        Assert.Equal(new SeloDoWhatsApp("Sem ficha", "neutro"), ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(), [], 0, null, Agora));
-        Assert.Equal("No menu de atendimento", ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(paciente: 101, noMenu: true), [], 1, null, Agora).Texto);
-
-        Assert.Equal(new SeloDoWhatsApp("Aguardando paciente", "neutro"),
-            ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(paciente: 101, agente: "ana", direcao: "out", status: "seen"), [], 1, null, Agora));
-        Assert.Equal("Em atendimento", ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(paciente: 101, agente: "ana"), [], 1, null, Agora).Texto);
-        Assert.Equal("Nova · sem responsável", ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(paciente: 101), [], 1, null, Agora).Texto);
-    }
-
-    [Fact]
-    public void O_caso_do_acompanhamento_aparece_na_linha_e_o_respondeu_vence_a_confirmacao()
-    {
-        var caso = WhatsAppDeTeste.Caso(paciente: 101, dias: 20, modalidade: ModalidadeAtendimento.AcupunturaSimples,
-            tentativas: 1, ultimoContato: new DateTime(2026, 10, 23, 15, 10, 0), proximo: new DateOnly(2026, 10, 30));
-        var aguardando = WhatsAppDeTeste.Resumo(paciente: 101, agente: "bruna", ultimaRecebida: WhatsAppDeTeste.Em(4, 10, 20));
-        Assert.Equal(new SeloDoWhatsApp("Acompanhamento · 20 dias", "info"), ConversasNaTela.Selo(aguardando, [], 1, caso, Agora));
-
-        var respondeu = aguardando with { LastIncoming = new DateTimeOffset(2026, 10, 23, 20, 40, 0, TimeSpan.Zero) }; // 17:40 em Brasília
-        Assert.Equal(new SeloDoWhatsApp("Respondeu ao convite", "sucesso"), ConversasNaTela.Selo(respondeu, [], 1, caso, Agora));
-
-        // O caso de OUTRA ficha, o fechado e o de consulta não aparecem.
-        Assert.Equal("Em atendimento", ConversasNaTela.Selo(aguardando, [], 1, caso with { PacienteId = 555 }, Agora).Texto);
-        Assert.Equal("Em atendimento", ConversasNaTela.Selo(aguardando, [], 1, caso with { Pendente = false }, Agora).Texto);
-        Assert.Equal("Em atendimento", ConversasNaTela.Selo(aguardando, [], 1, caso with { Modalidade = ModalidadeAtendimento.Consulta }, Agora).Texto);
+        var falhou = WhatsAppDeTeste.Resumo(paciente: 101, falhaDeEntrega: true);
+        Assert.Equal(new SeloDoWhatsApp("Mensagem não entregue · conferir", "perigo"), ConversasNaTela.Selo(falhou, [], Agora));
+        Assert.Equal(new SeloDoWhatsApp(RodadaDeConfirmacao.SeloNaoVem, "perigo"),
+            ConversasNaTela.Selo(falhou, ConversasNaTela.AvisosDaConversa(101, AvisosDoSino(), PacienteDoAgendamento), Agora));
     }
 
     [Fact]
@@ -360,48 +341,13 @@ public sealed class ConversasNaTelaTests
             ConversasNaTela.AvisosDaConversa(103, AvisosDoSino(), PacienteDoAgendamento), 1, null, Agora));
     }
 
-    // ------------------------------------------------------------ 25/10: a transferência (R7) e uma porta por pergunta (item 6)
+    // ------------------------------------------------------------ 25/10: uma porta por pergunta (item 6)
 
     [Fact]
-    public void O_pedido_de_transferencia_pede_acao_de_quem_recebe_antes_de_tudo_e_espera_de_quem_pediu()
+    public void A_pessoa_da_equipe_que_a_sessao_nao_conhece_nunca_aparece_pelo_id()
     {
-        var avisos = ConversasNaTela.AvisosDaConversa(101, AvisosDoSino(), PacienteDoAgendamento);
-        var paraAna = WhatsAppDeTeste.Conversa() with { AgentId = "bruna", PendingTransfer = new("p1", "bruna", "ana", "Quer o valor do pacote.", Agora) };
-
-        var recebe = ConversasNaTela.PedeAcao(paraAna, avisos, 1, null, Agora, "ana", WhatsAppDeTeste.Agentes)!;
-        Assert.Equal(TipoDaAcaoPedida.TransferenciaParaVoce, recebe.Tipo);
-        Assert.Equal("Bruna quer passar esta conversa para você.", recebe.Titulo);
-        Assert.StartsWith("Nota: Quer o valor do pacote. · ", recebe.Frase);
-        Assert.Equal([BotaoDaAcao.AceitarTransferencia, BotaoDaAcao.RecusarTransferencia], recebe.Botoes.Select(b => b.Acao));
-
-        // Quem pediu continua com a conversa: o "não vem" do paciente vem antes da espera dele.
-        var daAna = WhatsAppDeTeste.Conversa() with { PendingTransfer = new("p2", "ana", "bruna", "", Agora) };
-        Assert.Equal(TipoDaAcaoPedida.NaoVem, ConversasNaTela.PedeAcao(daAna, avisos, 1, null, Agora, "ana", WhatsAppDeTeste.Agentes)!.Tipo);
-        var espera = ConversasNaTela.PedeAcao(daAna, [], 1, null, Agora, "ana", WhatsAppDeTeste.Agentes)!;
-        Assert.Equal((TipoDaAcaoPedida.TransferenciaAguardando, "Aguardando o aceite de Bruna."), (espera.Tipo, espera.Titulo));
-        Assert.Equal(BotaoDaAcao.CancelarTransferencia, Assert.Single(espera.Botoes).Acao);
-        // Sem saber quem está vendo, ninguém é "você".
-        Assert.Null(ConversasNaTela.PedeAcao(daAna, [], 1, null, Agora));
-    }
-
-    [Fact]
-    public void O_selo_diz_transferencia_para_voce_e_aguardando_aceite()
-    {
-        var pedido = new AppPendingTransfer("p1", "bruna", "ana", "", Agora);
-        Assert.Equal(new SeloDoWhatsApp("Transferência para você", "aviso"),
-            ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(agente: "bruna", paciente: 101) with { PendingTransfer = pedido }, [], 1, null, Agora, "ana", WhatsAppDeTeste.Agentes));
-        Assert.Equal(new SeloDoWhatsApp("Aguardando aceite · Bruna", "neutro"),
-            ConversasNaTela.Selo(WhatsAppDeTeste.Resumo(agente: "ana", paciente: 101) with { PendingTransfer = pedido with { From = "ana", To = "bruna" } }, [], 1, null, Agora, "ana", WhatsAppDeTeste.Agentes));
-    }
-
-    [Fact]
-    public void A_frase_da_transferencia_diz_se_foi_pedido_ou_se_passou()
-    {
-        var pedido = WhatsAppDeTeste.Conversa() with { PendingTransfer = new("p1", "ana", "bruna", "", Agora) };
-        Assert.Equal("Pedido enviado a Bruna. A conversa continua com você até a pessoa aceitar.", ConversasNaTela.FraseDaTransferencia(pedido, WhatsAppDeTeste.Agentes));
-        Assert.Equal("Conversa encaminhada ao setor Agendamento. Quem estiver nele assume.",
-            ConversasNaTela.FraseDaTransferencia(WhatsAppDeTeste.Conversa() with { AgentId = null, Queue = "Agendamento" }, WhatsAppDeTeste.Agentes));
         Assert.Equal("Alguém da equipe", ConversasNaTela.NomeDaPessoa("x9", WhatsAppDeTeste.Agentes));
+        Assert.Equal("Alguém da equipe", ConversasNaTela.NomeDaPessoa(null, WhatsAppDeTeste.Agentes));
     }
 
     [Fact]
@@ -424,7 +370,8 @@ public sealed class ConversasNaTelaTests
         // Pedido do dono (24/11): encerrar some da tela. O "não vem" da Maria pede ação mesmo na conversa que o CRM separou.
         var avisos = ConversasNaTela.AvisosDaConversa(101, AvisosDoSino(), PacienteDoAgendamento);
         Assert.NotNull(ConversasNaTela.PedeAcao(WhatsAppDeTeste.Conversa(encerrada: true), avisos, 1, WhatsAppDeTeste.Caso(), Agora));
-        foreach (var acao in new[] { "Encerrou o atendimento", "Concluiu: Agendado", "Reaberta após nova mensagem", "Reabriu e assumiu o atendimento humano" })
+        foreach (var acao in new[] { "Encerrou o atendimento", "Concluiu: Agendado", "Reaberta após nova mensagem", "Reabriu e assumiu o atendimento humano",
+                                     "Assumiu ao escrever para o paciente", "Reabriu ao escrever para o paciente" })
             Assert.Null(ConversasNaTela.Evento(new AppAudit(Agora, "Bruna", acao), Agora));
     }
 
@@ -617,8 +564,7 @@ public sealed class ConversasNaTelaTests
     // ------------------------------------------------------------ a trilha do CRM
 
     [Theory]
-    [InlineData("Ana Paula", "Assumiu o atendimento humano; respostas automáticas suspensas", "Ana Paula assumiu a conversa")]
-    [InlineData("Ana Paula", "Assumiu ao escrever para o paciente", "Ana Paula assumiu a conversa ao responder")]
+    [InlineData("Ana Paula", "Assumiu o atendimento humano; respostas automáticas suspensas", "Ana Paula pausou as respostas automáticas")]
     [InlineData("Ana Paula", "Transferiu de Recepção / Ana Paula para Financeiro / fila sem responsável",
         "Ana Paula transferiu de Recepção / Ana Paula para Financeiro / fila sem responsável")]
     [InlineData("Ana Paula", "Identificou o paciente: ficha Pedro Henrique Souza (nº 2231).", "Ana Paula ligou a ficha de Pedro Henrique Souza a esta conversa")]
@@ -683,38 +629,24 @@ public sealed class ConversasNaTelaTests
     ];
 
     [Fact]
-    public void Os_filtros_e_as_contagens_da_lista()
+    public void A_lista_e_uma_so_a_mais_recente_no_topo_e_a_busca_acha_a_que_o_CRM_encerrou()
     {
-        Assert.Equal(["f", "a"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Novas, "ana").Select(c => c.Id)); // a fila: a mais antiga primeiro
-        Assert.Equal(["b"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Minhas, "ana").Select(c => c.Id));
-        Assert.Empty(ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Minhas, null));
-        // Uma lista só (24/11, pedido do dono): a encerrada pelo CRM ("d") aparece misturada, pela última mensagem.
-        Assert.Equal(["d", "a", "e", "b", "c", "f"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana").Select(c => c.Id));
-        Assert.Equal(["a", "d", "e"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", soNaoLidas: true).Select(c => c.Id).Order());
-        Assert.Equal(new ContagemDasConversas(2, 1, 6, 3, SemResposta: 4), ConversasNaTela.Contagens(Lista, "ana")); // sem resposta: a, b, e, f
-        Assert.Equal(["Novas", "Minhas", "Todas", "Sem resposta"], Enum.GetValues<FiltroDasConversas>().Select(ConversasNaTela.Rotulo));
+        // Caixa única (dez/2026): sem Novas nem Minhas. Só a encerrada pelo CRM ("d") fica fora; a do menu ("c") está na caixa.
+        Assert.Equal(["a", "e", "b", "c", "f"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas).Select(c => c.Id));
+        Assert.Equal(["a", "e"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.NaoLidas).Select(c => c.Id));
+        var n = ConversasNaTela.Contar(Lista, []);
+        Assert.Equal((5, 2), (n.Todas, n.NaoLidas));
         // A busca acha a conversa que o CRM encerrou (o pedido do dono: "não aparece na busca").
-        Assert.Equal(["d"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", "encerrado").Select(c => c.Id));
-    }
-
-    [Fact]
-    public void So_Novas_e_Minhas_levam_numero_e_acima_de_99_vira_99_mais()
-    {
-        var c = new ContagemDasConversas(3, 120, 250, 4);
-        Assert.Equal("3", ConversasNaTela.ContagemDoFiltro(FiltroDasConversas.Novas, c));
-        Assert.Equal("99+", ConversasNaTela.ContagemDoFiltro(FiltroDasConversas.Minhas, c));
-        Assert.Null(ConversasNaTela.ContagemDoFiltro(FiltroDasConversas.Todas, c));
+        Assert.Equal(["d"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas, "encerrado").Select(c => c.Id));
     }
 
     [Fact]
     public void A_busca_acha_pelo_nome_sem_acento_pela_ficha_e_pelos_digitos_do_telefone()
     {
-        Assert.Equal(["b"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", "antonio").Select(c => c.Id));
-        Assert.Equal(["f"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", "lucia").Select(c => c.Id));
-        Assert.Equal(["a"], ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", "99876-5432").Select(c => c.Id));
-        Assert.Empty(ConversasNaTela.Filtrar(Lista, FiltroDasConversas.Todas, "ana", "998")); // três dígitos não bastam
-        Assert.Equal(("Nenhuma conversa com esse nome", "Confira o nome ou o número."), ConversasNaTela.Vazio(FiltroDasConversas.Novas, true));
-        Assert.Equal("Nenhuma conversa nova", ConversasNaTela.Vazio(FiltroDasConversas.Novas, false).Titulo);
+        Assert.Equal(["b"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas, "antonio").Select(c => c.Id));
+        Assert.Equal(["f"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas, "lucia").Select(c => c.Id));
+        Assert.Equal(["a"], ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas, "99876-5432").Select(c => c.Id));
+        Assert.Empty(ConversasNaTela.Filtrar(Lista, FiltroDaCaixa.Todas, "998")); // três dígitos não bastam
     }
 
     [Fact]

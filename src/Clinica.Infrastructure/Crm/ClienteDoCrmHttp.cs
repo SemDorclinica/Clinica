@@ -156,32 +156,11 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
         => ChamarAsync(usuarioId, Natureza.Escrita, () => Post(Conversa(conversaId, "unread"), JsonContent.Create(new { }, options: Json)),
             (_, _) => Task.FromResult(true), ct);
 
-    public Task<AppConversation> AssumirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "claim"), mudanca, ct);
-
-    public Task<AppConversation> TransferirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "transfer"), mudanca, ct);
-
-    // A ação vai no caminho, só as três que o CRM conhece: nada que a tela mande vira outro segmento de rota.
-    public Task<AppTransferDecided> DecidirTransferenciaAsync(int usuarioId, string pedidoId, string acao, AppTransferDecision decisao,
-        CancellationToken ct = default)
-    {
-        if (acao is not ("accept" or "reject" or "cancel"))
-            return Task.FromException<AppTransferDecided>(new ArgumentOutOfRangeException(nameof(acao), acao, "accept, reject ou cancel."));
-        return EscreverAsync<AppTransferDecided>(usuarioId, "/api/transfers/" + Uri.EscapeDataString(pedidoId) + "/" + acao, decisao, ct);
-    }
-
     public Task<AppConversation> ReabrirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "reopen"), mudanca, ct);
 
     public Task<AppConversation> MarcarResolvidaAsync(int usuarioId, string conversaId, AppResolved marcacao, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "resolved"), marcacao, ct);
-
-    public Task<AppConversation> DevolverAFilaAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "reassign"), mudanca, ct);
-
-    public Task<AppConversation> EncerrarAsync(int usuarioId, string conversaId, AppClose encerramento, CancellationToken ct = default)
-        => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "close"), encerramento, ct);
 
     public Task<AppConversation> LigarFichaAsync(int usuarioId, string conversaId, AppPatientLink ficha, CancellationToken ct = default)
         => EscreverAsync<AppConversation>(usuarioId, Conversa(conversaId, "patient"), ficha, ct);
@@ -467,7 +446,7 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
     /// </summary>
     private static async Task<bool> CsrfRecusadoAsync(HttpResponseMessage resposta, CancellationToken ct)
         => resposta.StatusCode == HttpStatusCode.BadRequest
-           && await FraseDoErroAsync(resposta, ct) == FraseDoCsrfRecusado;
+           && (await FraseDoErroAsync(resposta, ct)).Frase == FraseDoCsrfRecusado;
 
     private TimeSpan Prazo(Natureza n) => n switch
     {
@@ -501,10 +480,10 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
     {
         if (resposta.IsSuccessStatusCode) return await ler(resposta, ct);
         var status = (int)resposta.StatusCode;
-        var frase = await FraseDoErroAsync(resposta, ct);
+        var (frase, trava) = await FraseDoErroAsync(resposta, ct);
         // 408 e 429 não são "não" do CRM: são "agora não".
         if (status is >= 400 and < 500 and not 408 and not 429)
-            throw new RecusaDoCrm(frase ?? $"O CRM recusou o pedido (código {status}).", status);
+            throw new RecusaDoCrm(frase ?? $"O CRM recusou o pedido (código {status}).", status) { Trava = trava };
         throw new CrmIndisponivel(frase ?? ForaDoAr);
     }
 
@@ -521,17 +500,24 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
         }
     }
 
-    /// <summary>A frase de <c>{ "error": "…" }</c>, ou <c>null</c> quando o corpo não é isso (página do proxy, vazio).</summary>
-    private static async Task<string?> FraseDoErroAsync(HttpResponseMessage resposta, CancellationToken ct)
+    /// <summary>
+    /// A frase de <c>{ "error": "…" }</c>, ou <c>null</c> quando o corpo não é isso (página do proxy, vazio); e, no 409 da
+    /// TRAVA DA CONVERSA (<c>AppLockedError</c>, código "conversa-travada"), de quem é a trava e até quando.
+    /// </summary>
+    private static async Task<(string? Frase, AppConversationLock? Trava)> FraseDoErroAsync(HttpResponseMessage resposta, CancellationToken ct)
     {
         try
         {
             var texto = await resposta.Content.ReadAsStringAsync(ct);
-            if (string.IsNullOrWhiteSpace(texto)) return null;
+            if (string.IsNullOrWhiteSpace(texto)) return (null, null);
             var erro = JsonSerializer.Deserialize<AppError>(texto, Json);
-            return string.IsNullOrWhiteSpace(erro?.Error) ? null : erro.Error.Trim();
+            var frase = string.IsNullOrWhiteSpace(erro?.Error) ? null : erro.Error.Trim();
+            AppConversationLock? trava = null;
+            if (texto.Contains(TravaDaConversaNoApp.Codigo, StringComparison.Ordinal)
+                && JsonSerializer.Deserialize<AppLockedError>(texto, Json) is { Code: TravaDaConversaNoApp.Codigo, Lock: { } l }) trava = l;
+            return (frase, trava);
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { return (null, null); }
     }
 
     private static async Task<byte[]> LerArquivoAsync(Stream arquivo, CancellationToken ct)
@@ -633,7 +619,7 @@ public sealed class ClienteDoCrmHttp : IClienteDoCrm, IDisposable
                     if (status == 429) throw new AcessoNegado(TentativasDemais);
                     // 400 (csrf), 401 (bilhete), 403 e 409 (CRM sem o login do sistema): o acesso, não a rede.
                     if (status is >= 400 and < 500 and not 408) throw new AcessoNegado(CrmIndisponivel.AcessoRecusado);
-                    throw new CrmIndisponivel(await FraseDoErroAsync(resposta, ct) ?? ForaDoAr);
+                    throw new CrmIndisponivel((await FraseDoErroAsync(resposta, ct)).Frase ?? ForaDoAr);
                 }
             }
 

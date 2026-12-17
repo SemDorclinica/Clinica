@@ -17,7 +17,7 @@ public sealed record ItemDeMenu<TAcao>(TAcao Acao, string Rotulo, string Icone, 
 /// <summary>O que o botão direito faz numa conversa da lista — e o ⋮ do cabeçalho da conversa aberta (Buscar, Dados do contato).</summary>
 public enum AcaoNaConversa
 {
-    Abrir, Assumir, Devolver, MarcarNaoLida, MarcarLida, Transferir, NotaInterna,
+    Abrir, MarcarNaoLida, MarcarLida, NotaInterna,
     CopiarTelefone, AbrirFicha, ConferirFicha, Resumir, Buscar, DadosDoContato, Fixar, Desafixar, Etiquetas
 }
 
@@ -46,32 +46,19 @@ public sealed record AcessoNoMenu(bool PodeEscrever, bool PodeVerFicha, bool Pod
 /// </summary>
 public static class MenuDoWhatsApp
 {
-    /// <summary>Todos escrevem (nov/2026, decisão da direção): responder, anotar e reenviar valem para toda a equipe;
-    /// transferir e encerrar continuam de quem está com a conversa.</summary>
-    public const string SoComVoce = "Só quem está com a conversa transfere";
-
     /// <summary>
-    /// O menu de uma conversa da lista. <paramref name="meuAgente"/> é o id da pessoa no CRM; <paramref name="fichaConferida"/>,
-    /// se a conversa já tem a ficha ligada.
+    /// O menu de uma conversa da lista. Na caixa única (dez/2026) não há dono da conversa: Assumir, Devolver à fila e
+    /// Transferir saíram por inteiro, e toda a equipe escreve e anota.
     /// </summary>
-    public static IReadOnlyList<ItemDeMenu<AcaoNaConversa>> DaConversa(AppConversationSummary c, string? meuAgente, AcessoNoMenu acesso,
+    public static IReadOnlyList<ItemDeMenu<AcaoNaConversa>> DaConversa(AppConversationSummary c, AcessoNoMenu acesso,
         int fixadas = 0, int maximoDeFixadas = 3)
     {
-        var minha = !string.IsNullOrWhiteSpace(meuAgente) && c.AgentId == meuAgente;
         var semEscrever = acesso.PodeEscrever ? null : "Seu acesso não alcança escrever no WhatsApp";
-        var itens = new List<ItemDeMenu<AcaoNaConversa>> { new(AcaoNaConversa.Abrir, "Abrir", "chat") };
-
-        if (minha)
-            itens.Add(new(AcaoNaConversa.Devolver, "Devolver à fila", "devolver", semEscrever, GrupoNovo: true));
-        else
-            itens.Add(new(AcaoNaConversa.Assumir, "Assumir", "pessoa",
-                semEscrever ?? (c.AgentId is not null ? "Está com outra pessoa: peça a transferência" : null), GrupoNovo: true));
-
+        var itens = new List<ItemDeMenu<AcaoNaConversa>>
         {
-            var pendente = c.PendingTransfer is not null ? "Já há um pedido de transferência aguardando o aceite" : null;
-            itens.Add(new(AcaoNaConversa.Transferir, "Transferir…", "transferir", semEscrever ?? (minha ? pendente : SoComVoce)));
-            itens.Add(new(AcaoNaConversa.NotaInterna, "Nota para a equipe", "nota", semEscrever));
-        }
+            new(AcaoNaConversa.Abrir, "Abrir", "chat"),
+            new(AcaoNaConversa.NotaInterna, "Nota para a equipe", "nota", semEscrever, GrupoNovo: true)
+        };
 
         // A marca de leitura é de quem vê, não da conversa: não pede o bit de escrever.
         itens.Add(c.Unread > 0
@@ -128,31 +115,19 @@ public static class MenuDoWhatsApp
     }
 
     /// <summary>
-    /// O ⋮ do cabeçalho da conversa aberta (nov/2026, F1 — como o do WhatsApp): o que antes eram cinco botões escritos
-    /// (Assumir/Devolver, Transferir, Resumo, Buscar, Encerrar) e o ícone da ficha, num menu só, com a MESMA regra do botão
-    /// direito da lista — quem não pode vê o item apagado com o motivo. <paramref name="conversa"/> nula é o caso da
+    /// O ⋮ do cabeçalho da conversa aberta (nov/2026, F1 — como o do WhatsApp): Nota, Buscar, Dados do contato,
+    /// Etiquetas e o Resumo, com a MESMA regra do botão direito da lista — quem não pode vê o item apagado com o motivo.
+    /// Resolver e Agendar são botões do cabeçalho (caixa única, dez/2026). <paramref name="conversa"/> nula é o caso da
     /// retenção sem conversa ainda: só os Dados do contato. <paramref name="mensagens"/> é quantas a conversa tem (sem
     /// nenhuma, o @SemDor não tem o que resumir).
     /// </summary>
-    public static IReadOnlyList<ItemDeMenu<AcaoNaConversa>> DoCabecalho(AppConversation? conversa, string? meuAgente, int mensagens,
-        AcessoNoMenu acesso)
+    public static IReadOnlyList<ItemDeMenu<AcaoNaConversa>> DoCabecalho(AppConversation? conversa, int mensagens, AcessoNoMenu acesso)
     {
         var dados = new ItemDeMenu<AcaoNaConversa>(AcaoNaConversa.DadosDoContato, "Dados do contato", "ficha");
         if (conversa is null) return [dados];
 
-        var minha = !string.IsNullOrWhiteSpace(meuAgente) && conversa.AgentId == meuAgente;
         var semEscrever = acesso.PodeEscrever ? null : "Seu acesso não alcança escrever no WhatsApp";
-        var itens = new List<ItemDeMenu<AcaoNaConversa>>();
-        {
-            if (minha)
-                itens.Add(new(AcaoNaConversa.Devolver, "Devolver à fila", "devolver", semEscrever));
-            else
-                itens.Add(new(AcaoNaConversa.Assumir, "Assumir", "pessoa",
-                    semEscrever ?? (conversa.AgentId is not null ? "Está com outra pessoa: peça a transferência" : null)));
-            var pendente = conversa.PendingTransfer is not null ? "Já há um pedido de transferência aguardando o aceite" : null;
-            itens.Add(new(AcaoNaConversa.Transferir, "Transferir…", "transferir", semEscrever ?? (minha ? pendente : SoComVoce)));
-            itens.Add(new(AcaoNaConversa.NotaInterna, "Nota para a equipe", "nota", semEscrever));
-        }
+        var itens = new List<ItemDeMenu<AcaoNaConversa>> { new(AcaoNaConversa.NotaInterna, "Nota para a equipe", "nota", semEscrever) };
         itens.Add(new(AcaoNaConversa.Buscar, "Buscar na conversa", "busca", GrupoNovo: true));
         itens.Add(dados);
         itens.Add(new(AcaoNaConversa.Etiquetas, "Etiquetas…", "etiqueta", semEscrever));
@@ -165,19 +140,23 @@ public static class MenuDoWhatsApp
     /// <summary>
     /// O menu de uma mensagem. <paramref name="selecao"/> é o texto selecionado DENTRO do balão no clique (vazio sem seleção);
     /// <paramref name="janelaLivre"/>, se a janela de 24 h aceita texto livre; <paramref name="sms"/>, o canal;
-    /// <paramref name="minha"/>, se a conversa está com quem vê.
+    /// <paramref name="travada"/>, o título da trava de OUTRA pessoa (<see cref="TravaDaConversaNoApp.Titulo"/>), que vira o motivo
+    /// de tudo o que iria ao paciente.
     /// </summary>
     public static IReadOnlyList<ItemDeMenu<AcaoNaMensagem>> DaMensagem(ItemDaConversa m, string? selecao, bool janelaLivre, bool sms,
-        bool minha, bool fichaConferida, AcessoNoMenu acesso, DateTimeOffset? agora = null)
+        bool fichaConferida, AcessoNoMenu acesso, DateTimeOffset? agora = null, string? travada = null)
     {
         var enviada = m.Tipo == TipoNaLinhaDoTempo.Enviada;
         var semEscrever = acesso.PodeEscrever ? null : "Seu acesso não alcança escrever no WhatsApp";
+        // A TRAVA DA CONVERSA (dez/2026): com outra pessoa respondendo, nada que vá ao paciente — nem o que só leva ao campo
+        // (Responder, Usar como rascunho), que a faixa substituiu. A nota, a cópia e a ★ (só da equipe) continuam.
+        var semResponder = semEscrever ?? travada;
         var itens = new List<ItemDeMenu<AcaoNaMensagem>>();
 
         // Os quatro do balão (F1, nov/2026 — como o menu do WhatsApp): Responder, Copiar, Nota para a equipe e Perguntar ao
         // profissional. O resto vem depois da linha, sem sumir nada do que o botão direito já fazia.
         itens.Add(new(AcaoNaMensagem.Responder, "Responder", "mensagem",
-            semEscrever ?? (sms ? "O SMS não cita mensagens"
+            semResponder ?? (sms ? "O SMS não cita mensagens"
                 : !janelaLivre ? "Janela de 24 h fechada: só modelo, que não cita"
                 : string.IsNullOrEmpty(m.Id) ? "Esta mensagem ainda não tem o número do WhatsApp" : null)));
         var temTexto = !string.IsNullOrWhiteSpace(m.Texto);
@@ -190,7 +169,7 @@ public static class MenuDoWhatsApp
 
         // Reagir e ★ (F3, v3): a reação vai ao paciente (a Meta manda: janela aberta, até 30 dias); a ★ é só da equipe.
         itens.Add(new(AcaoNaMensagem.Reagir, "Reagir…", "emoji",
-            semEscrever ?? ConversasNaTela.MotivoParaNaoReagir(m, janelaLivre, sms, agora ?? DateTimeOffset.Now), GrupoNovo: true));
+            semResponder ?? ConversasNaTela.MotivoParaNaoReagir(m, janelaLivre, sms, agora ?? DateTimeOffset.Now), GrupoNovo: true));
         itens.Add(new(AcaoNaMensagem.Estrelar, m.Estrela ? "Tirar a estrela" : "Marcar como importante ★", "estrela",
             semEscrever ?? (string.IsNullOrEmpty(m.Id) ? "Esta mensagem ainda não tem o número do WhatsApp" : null)));
 
@@ -203,9 +182,9 @@ public static class MenuDoWhatsApp
         {
             if (m.Tick?.Estado is EstadoDaEntrega.Falhou)
                 itens.Add(new(AcaoNaMensagem.Reenviar, "Reenviar…", "atualizar",
-                    semEscrever ?? MotivoParaNaoReenviar(m, janelaLivre, minha), GrupoNovo: true));
+                    semResponder ?? MotivoParaNaoReenviar(m, janelaLivre), GrupoNovo: true));
             itens.Add(new(AcaoNaMensagem.UsarComoRascunho, "Usar como rascunho", "editar",
-                semEscrever ?? (!temTexto || m.Modelo is not null ? "Só texto escrito vira rascunho (modelo se escolhe em Modelos)" : null),
+                semResponder ?? (!temTexto || m.Modelo is not null ? "Só texto escrito vira rascunho (modelo se escolhe em Modelos)" : null),
                 GrupoNovo: m.Tick?.Estado is not EstadoDaEntrega.Falhou));
         }
 
@@ -226,14 +205,14 @@ public static class MenuDoWhatsApp
 
     /// <summary>
     /// Por que esta mensagem não pode ser reenviada agora — nulo quando pode. Reenviar é um envio NOVO do mesmo texto
-    /// (o CRM nunca repete sozinho um envio incerto): só texto escrito, com a janela aberta e a conversa com quem vê.
+    /// (o CRM nunca repete sozinho um envio incerto): só texto escrito e com a janela aberta. Toda a equipe reenvia.
     /// </summary>
-    public static string? MotivoParaNaoReenviar(ItemDaConversa m, bool janelaLivre, bool minha)
+    public static string? MotivoParaNaoReenviar(ItemDaConversa m, bool janelaLivre)
         => m.Modelo is not null ? "Modelo se reenvia escolhendo de novo em Modelos"
             : m.Midia is not null || m.Anexo is not null ? "Arquivo se reenvia anexando de novo"
             : string.IsNullOrWhiteSpace(m.Texto) ? "A mensagem não tem texto"
             : !janelaLivre ? "Janela de 24 h fechada: só modelo"
-            : null; // todos escrevem (nov/2026): reenviar não pede ser o responsável
+            : null;
 
     /// <summary>"[21/10 07:34] Alice: Confirmar" — o que "Copiar com data e hora" põe na área de transferência.</summary>
     public static string ComDataEHora(ItemDaConversa m, string nomeDoPaciente, DateTimeOffset agora)

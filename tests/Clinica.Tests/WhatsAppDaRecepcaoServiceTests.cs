@@ -118,7 +118,7 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
     // ------------------------------------------------------------------ leituras
 
     [Fact]
-    public async Task Lista_liga_o_aviso_do_sino_a_ficha_conferida_e_acha_as_fichas_pelo_telefone_formatado()
+    public async Task Lista_liga_o_aviso_do_sino_a_ficha_conferida_e_a_ficha_a_conferir_fica_para_dentro_da_conversa()
     {
         HorarioComContato(_maria, StatusContato.Respondido, RodadaDeConfirmacao.RespostaRemarcar);
         _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432", pacienteId: _maria.Id, nomeDaFicha: _maria.Nome));
@@ -126,15 +126,70 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
         _crm.Pôr(Conversa("c-novo", "5522997120045", "5522997120045"));
 
         var painel = await Com(s => s.LerAsync());
-        var linhas = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDasConversas.Todas, null, false, WhatsAppDaRecepcaoService.Agora);
+        var linhas = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora);
 
-        Assert.Equal("Não vem — remarcar", linhas.Single(l => l.Id == "c-maria").Selo.Texto);
-        // O telefone gravado de três jeitos ("22 98811-2233", "+55 (22) 98811-2233") acha as duas fichas.
-        Assert.Equal(2, painel.FichasPorConversa["c-terezinha"].Count);
-        Assert.Equal("2 fichas", linhas.Single(l => l.Id == "c-terezinha").Selo.Texto);
-        Assert.Equal("Sem ficha", linhas.Single(l => l.Id == "c-novo").Selo.Texto);
+        Assert.Equal(RodadaDeConfirmacao.SeloNaoVem, linhas.Single(l => l.Id == "c-maria").Selo!.Texto);
+        // Caixa única (dez/2026): "2 fichas" e "Sem ficha" saíram da linha; quem acha as fichas pelo telefone é a conversa aberta
+        // (Conversa_sem_ficha_lista_as_candidatas…), e a lista não lê ficha nenhuma.
+        Assert.Null(linhas.Single(l => l.Id == "c-terezinha").Selo);
+        Assert.Null(linhas.Single(l => l.Id == "c-novo").Selo);
         Assert.Equal("?", linhas.Single(l => l.Id == "c-novo").Iniciais);
         Assert.True(painel.RetencaoPermitida);
+    }
+
+    // ------------------------------------------------------------------ dez/2026: a caixa única
+
+    [Fact]
+    public async Task As_opcoes_da_saudacao_viram_os_filtros_e_a_saudacao_que_nao_vem_so_tira_os_filtros()
+    {
+        _crm.Saudacao = () => new AppGreeting(true, "Olá! Sobre o que você quer falar?", 3,
+            [new("Clínica SemDor", "setor-clinica-semdor"), new("SemDor Acupuntura", "setor-semdor-acupuntura")]);
+        _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432") with { Labels = ["setor-semdor-acupuntura"] });
+        _crm.Pôr(Conversa("c-novo", "5522997120045", "5522997120045"));
+
+        var painel = await Com(s => s.LerAsync());
+
+        Assert.Equal(["Clínica SemDor", "SemDor Acupuntura"], painel.Opcoes.Select(o => o.Rotulo));
+        var acupuntura = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.DaOpcao("setor-semdor-acupuntura"), null, WhatsAppDaRecepcaoService.Agora);
+        Assert.Equal(("c-maria", "SemDor Acupuntura"), (Assert.Single(acupuntura).Id, acupuntura[0].Opcao));
+        var novo = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora).Single(l => l.Id == "c-novo");
+        Assert.Equal(ConversasNaTela.SemOpcao, novo.Opcao);
+        var n = WhatsAppDaRecepcaoService.Contagens(painel);
+        Assert.Equal((2, 1, 0), (n.Todas, n.DaOpcao("setor-semdor-acupuntura"), n.DaOpcao("setor-clinica-semdor")));
+
+        foreach (var falha in new Func<AppGreeting>[]
+                 {
+                     () => throw new RecusaDoCrm("O CRM recusou o pedido (código 404).", 404), // CRM de antes das opções
+                     () => throw new CrmIndisponivel("O CRM demorou demais para responder."),
+                 })
+        {
+            _crm.Saudacao = falha;
+            var semOpcoes = await Com(s => s.LerAsync());
+            Assert.Empty(semOpcoes.Opcoes);
+            var linhas = WhatsAppDaRecepcaoService.Linhas(semOpcoes, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora);
+            Assert.Equal(2, linhas.Count);
+            Assert.All(linhas, l => Assert.Null(l.Opcao)); // sem opções não há "Sem opção escolhida" para dizer
+        }
+    }
+
+    [Fact]
+    public async Task Resolver_tira_da_caixa_a_busca_ainda_acha_e_desfazer_devolve()
+    {
+        var maria = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432"));
+        _crm.Pôr(Conversa("c-joao", "João", "5522996501010"));
+
+        var resolvida = await Com(s => s.MarcarResolvidaAsync(maria, resolvida: true));
+        var painel = await Com(s => s.LerAsync());
+
+        Assert.Equal(["c-joao"], WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora).Select(l => l.Id));
+        var achada = Assert.Single(WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, "maria", WhatsAppDaRecepcaoService.Agora));
+        Assert.StartsWith("Resolvida ", achada.ForaDaCaixa!.Texto);
+        Assert.Equal(1, WhatsAppDaRecepcaoService.Contagens(painel).Todas);
+
+        await Com(s => s.MarcarResolvidaAsync(resolvida, resolvida: false));
+        var depois = await Com(s => s.LerAsync());
+        Assert.Equal(2, WhatsAppDaRecepcaoService.Contagens(depois).Todas);
+        Assert.Null(WhatsAppDaRecepcaoService.Linhas(depois, FiltroDaCaixa.Todas, "maria", WhatsAppDaRecepcaoService.Agora).Single().ForaDaCaixa);
     }
 
     [Fact]
@@ -520,79 +575,6 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
         Assert.Equal(("exame.pdf", "application/pdf", false), _crm.UltimoAnexo);
     }
 
-    [Fact]
-    public async Task Devolver_exige_o_motivo_que_o_CRM_pede()
-    {
-        var c = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432", pacienteId: _maria.Id));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Com(s => s.DevolverAsync(c, "ok")));
-        var depois = await Com(s => s.DevolverAsync(c, "Paciente quer falar com o financeiro"));
-        Assert.Null(depois.AgentId);
-        // A devolução da DONA é a transferência para a mesma fila, sem responsável — o /reassign é o "Reorganizar"
-        // da gestão e recusa a secretária comum com 403 (25/10).
-        var (rota, conversa, mudanca) = Assert.Single(_crm.Mudancas);
-        Assert.Equal(("transfer", "c-maria", null, "Recepção", "Paciente quer falar com o financeiro"),
-            (rota, conversa, mudanca.AgentId, mudanca.Queue, mudanca.Note));
-    }
-
-    // ------------------------------------------------------------------ passar o turno (25/10, D12)
-
-    private static AppConversationSummary NaLista(AppConversation c, int? versao = null, string? agente = "ana")
-        => new(c.Id, c.Name, c.Contact, c.Channel, c.Sender, c.Queue, agente, c.Closed, versao ?? c.Version, c.UpdatedAt, c.LastIncoming,
-            c.PatientId, c.PatientName, 0, "", false, false, null, null, PendingTransfer: c.PendingTransfer);
-
-    [Fact]
-    public async Task Devolver_e_passar_o_turno_cancelam_antes_o_pedido_de_transferencia_pendente()
-    {
-        // Com o pedido "aguardando aceite" o CRM recusa qualquer transferência, inclusive à fila (achado na junção, foto 79):
-        // quem devolve desiste do pedido, e a conversa não fica com quem saiu.
-        AppPendingTransfer Pedido(string id) => new("pedido-" + id, "ana", "bruna", "", DateTimeOffset.UtcNow);
-        var maria = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432") with { AgentId = "ana", PendingTransfer = Pedido("c-maria") });
-        var joao = _crm.Pôr(Conversa("c-joao", "João", "5522996501010") with { AgentId = "ana", PendingTransfer = Pedido("c-joao") });
-
-        var r = await Com(s => s.PassarOTurnoAsync([NaLista(maria)], "Fim do turno da manhã", "ana"));
-        var devolvido = await Com(s => s.DevolverAsync(joao, "Paciente quer falar com o financeiro"));
-
-        Assert.Equal(["Maria"], r.Passaram);
-        Assert.Empty(r.Falharam);
-        Assert.Null(devolvido.AgentId);
-        Assert.Equal([("pedido-c-maria", "cancel"), ("pedido-c-joao", "cancel")], _crm.Decisoes.Select(d => (d.Pedido, d.Acao)));
-        Assert.All(_crm.Mudancas, m => Assert.Null(m.Mudanca.AgentId));
-    }
-
-    [Fact]
-    public async Task Passar_o_turno_devolve_cada_conversa_com_a_mesma_nota_e_nao_para_no_primeiro_erro()
-    {
-        var maria = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432") with { AgentId = "ana" });
-        var pedro = _crm.Pôr(Conversa("c-pedro", "Pedro", "5522988112233") with { AgentId = "ana" });
-        var joao = _crm.Pôr(Conversa("c-joao", "João", "5522996501010") with { AgentId = "ana" });
-        _crm.RecusasNaTransferencia.Add("c-pedro");
-
-        var r = await Com(s => s.PassarOTurnoAsync([NaLista(maria), NaLista(pedro), NaLista(joao)], "Fim do turno da manhã", "ana"));
-
-        Assert.Equal(["Maria", "João"], r.Passaram);
-        var falha = Assert.Single(r.Falharam);
-        Assert.Equal(("c-pedro", "Escolha uma fila válida."), (falha.Id, falha.Motivo));
-        Assert.All(_crm.Mudancas, m => Assert.Equal(("transfer", null, "Fim do turno da manhã"), (m.Rota, m.Mudanca.AgentId, m.Mudanca.Note)));
-        Assert.Equal(["c-maria", "c-pedro", "c-joao"], _crm.Mudancas.Select(m => m.Conversa));
-    }
-
-    [Fact]
-    public async Task Passar_o_turno_no_409_rele_e_so_repete_se_a_conversa_ainda_e_de_quem_sai()
-    {
-        // A Version mudou sozinha (o recibo de entrega): ainda é da Ana, então repete com a nova e passa.
-        var maria = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432") with { AgentId = "ana" });
-        // A Bruna assumiu no meio: não se tira a conversa dela.
-        var pedro = _crm.Pôr(Conversa("c-pedro", "Pedro", "5522988112233") with { AgentId = "bruna" });
-
-        var r = await Com(s => s.PassarOTurnoAsync([NaLista(maria, versao: maria.Version - 1), NaLista(pedro, versao: pedro.Version - 1)],
-            "Fim do turno da manhã", "ana"));
-
-        Assert.Equal(["Maria"], r.Passaram);
-        Assert.Equal(("c-pedro", TurnoNoWhatsApp.JaNaoEraSua), (r.Falharam.Single().Id, r.Falharam.Single().Motivo));
-        Assert.Equal(["c-maria", "c-maria", "c-pedro"], _crm.Mudancas.Select(m => m.Conversa));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Com(s => s.PassarOTurnoAsync([NaLista(maria)], "ok", "ana")));
-    }
-
     // ------------------------------------------------------------------ 25/10: o lembrete conta no ENVIO (D11)
 
     private static readonly AppTemplate Lembrete = new("semdor_lembrete_sessao", "pt_BR", "APPROVED", "Olá, {{1}}! Sua sessão é {{2}}.", 2, true, "", [], "UTILITY");
@@ -640,50 +622,6 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
         Assert.Null(r.Pendencia);
         using var db = Db();
         Assert.Equal(SituacaoConfirmacao.PediuRemarcar, Situacao(db.Contatos.Single(x => x.Id == contato)));
-    }
-
-    // ------------------------------------------------------------------ 25/10: a transferência entre pessoas (R7)
-
-    [Fact]
-    public async Task Transferir_para_uma_pessoa_vira_pedido_e_quem_pediu_cancela_pelo_id_dele()
-    {
-        var c = _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432", pacienteId: _maria.Id) with { AgentId = "ana" });
-
-        var pedido = await Com(s => s.TransferirAsync(c, "bruna", null, "ver o pacote"));
-
-        Assert.Equal("ana", pedido.AgentId);
-        Assert.Equal(("bruna", "ver o pacote"), (pedido.PendingTransfer!.To, pedido.PendingTransfer.Note));
-        // Recusar sem motivo não sai daqui; cancelar vai ao CRM com o id do pedido.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Com(s => s.RecusarTransferenciaAsync(pedido, "ok")));
-        Assert.Empty(_crm.Decisoes);
-        var cancelada = await Com(s => s.CancelarTransferenciaAsync(pedido));
-        Assert.Equal(("pedido-c-maria", "cancel", (string?)null), _crm.Decisoes.Single());
-        Assert.Null(cancelada.PendingTransfer);
-        // Sem pedido, aceitar nem chega ao CRM.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Com(s => s.AceitarTransferenciaAsync(cancelada)));
-        // Para o setor passa na hora, sem responsável.
-        var setor = await Com(s => s.TransferirAsync(cancelada, null, "Agendamento", null));
-        Assert.Null(setor.AgentId);
-        Assert.Null(setor.PendingTransfer);
-    }
-
-    [Fact]
-    public async Task Quem_recebe_o_pedido_ve_o_aviso_e_o_selo_e_aceita()
-    {
-        _crm.Pôr(Conversa("c-maria", "Maria", "5522998765432", pacienteId: _maria.Id, nomeDaFicha: _maria.Nome)
-            with { AgentId = "bruna", PendingTransfer = new AppPendingTransfer("p-1", "bruna", "ana", "Ela quer o valor do pacote.", DateTimeOffset.UtcNow) });
-        var painel = await Com(s => s.LerAsync());
-
-        var linha = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDasConversas.Todas, null, false, WhatsAppDaRecepcaoService.Agora).Single();
-        Assert.Equal("Transferência para você", linha.Selo.Texto);
-        var aberta = await Com(s => s.AbrirAsync(painel, "c-maria", 0));
-        Assert.Equal(TipoDaAcaoPedida.TransferenciaParaVoce, aberta.Acao?.Tipo);
-        Assert.Equal("Bruna quer passar esta conversa para você.", aberta.Acao!.Titulo);
-
-        var aceita = await Com(s => s.AceitarTransferenciaAsync(aberta.Conversa!));
-        Assert.Equal(("p-1", "accept"), (_crm.Decisoes.Single().Pedido, _crm.Decisoes.Single().Acao));
-        Assert.Equal("ana", aceita.AgentId);
-        Assert.Null(aceita.PendingTransfer);
     }
 
     // ------------------------------------------------------------------ 25/10: "Para resolver" (R6)
@@ -790,7 +728,7 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
         _crm.Etiquetas["c-novo"] = new AppSemDorTag("valores", "Valores", false);
 
         var painel = await Com(s => s.LerAsync());
-        var linhas = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDasConversas.Todas, null, false, WhatsAppDaRecepcaoService.Agora);
+        var linhas = WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora);
 
         Assert.True(SemDorNaTela.Ligado(painel.SemDor));
         Assert.Equal(("Urgência clínica", true), (linhas.Single(l => l.Id == "c-maria").SemDor!.Texto, linhas.Single(l => l.Id == "c-maria").SemDor!.Atencao));
@@ -815,7 +753,7 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
             _crm.EstadoDoSemDor = estado;
             var painel = await Com(s => s.LerAsync());
             Assert.False(SemDorNaTela.Ligado(painel.SemDor));
-            Assert.Null(Assert.Single(WhatsAppDaRecepcaoService.Linhas(painel, FiltroDasConversas.Todas, null, false, WhatsAppDaRecepcaoService.Agora)).SemDor);
+            Assert.Null(Assert.Single(WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora)).SemDor);
         }
     }
 
@@ -912,7 +850,8 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
             => Task.FromResult(_conversas.Values.Select(c => new AppConversationSummary(c.Id, c.Name, c.Contact, c.Channel, c.Sender, c.Queue,
                 c.AgentId, c.Closed, c.Version, c.UpdatedAt, c.LastIncoming, c.PatientId, c.PatientName, _naoLidas.GetValueOrDefault(c.Id),
                 c.Messages.LastOrDefault()?.Text ?? "", false, false, null, c.ClosedAt, Semdor: Etiquetas.GetValueOrDefault(c.Id),
-                PendingTransfer: c.PendingTransfer)).ToArray());
+                Labels: c.Labels, InboxState: c.InboxState, ResolvedAt: c.ResolvedAt, ResolvedBy: c.ResolvedBy,
+                ResolvedReason: c.ResolvedReason)).ToArray());
 
         public Task<AppConversationsSince> ListarDesdeAsync(int usuarioId, DateTimeOffset desde, CancellationToken ct = default)
             => Task.FromResult(new AppConversationsSince([], [], DateTimeOffset.UtcNow));
@@ -964,40 +903,6 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<AppConversation> AssumirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-            => Task.FromResult(Trocar(conversaId, c => c with { AgentId = mudanca.AgentId }));
-
-        /// <summary>As mudanças de responsável que chegaram, com a rota (25/10: devolver é /transfer, não o /reassign da gestão).</summary>
-        public List<(string Rota, string Conversa, AppChange Mudanca)> Mudancas { get; } = [];
-        /// <summary>As conversas cuja transferência o CRM recusa (400): a passagem do turno segue para as outras.</summary>
-        public HashSet<string> RecusasNaTransferencia { get; } = [];
-
-        /// <summary>Como o CRM: para uma pessoa nasce o pedido (a conversa fica com quem pediu); para a fila, passa na hora.</summary>
-        public Task<AppConversation> TransferirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        {
-            Mudancas.Add(("transfer", conversaId, mudanca));
-            if (RecusasNaTransferencia.Contains(conversaId)) throw new RecusaDoCrm("Escolha uma fila válida.", 400);
-            if (mudanca.Version != _conversas[conversaId].Version) throw new RecusaDoCrm("A conversa mudou. Atualize e tente novamente.", 409);
-            // Como o CRM (ConversationWorkflow): com um pedido pendente, nenhuma transferência — nem à fila.
-            if (_conversas[conversaId].PendingTransfer is not null)
-                throw new RecusaDoCrm("Já existe uma transferência aguardando aceite. Cancele antes de solicitar outra.", 409);
-            return Task.FromResult(Trocar(conversaId, c => mudanca.AgentId is { } para
-                ? c with { PendingTransfer = new AppPendingTransfer("pedido-" + conversaId, "ana", para, mudanca.Note ?? "", DateTimeOffset.UtcNow) }
-                : c with { AgentId = null, Queue = mudanca.Queue ?? c.Queue }));
-        }
-
-        /// <summary>As decisões que chegaram: (pedido, ação, motivo).</summary>
-        public List<(string Pedido, string Acao, string? Motivo)> Decisoes { get; } = [];
-
-        public Task<AppTransferDecided> DecidirTransferenciaAsync(int usuarioId, string pedidoId, string acao, AppTransferDecision decisao,
-            CancellationToken ct = default)
-        {
-            Decisoes.Add((pedidoId, acao, decisao.Reason));
-            var c = _conversas.Values.Single(x => x.PendingTransfer?.Id == pedidoId);
-            Trocar(c.Id, x => acao == "accept" ? x with { AgentId = x.PendingTransfer!.To, PendingTransfer = null } : x with { PendingTransfer = null });
-            return Task.FromResult(new AppTransferDecided(c.Id));
-        }
-
         public Task<AppConversation> ReabrirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
             => Task.FromResult(Trocar(conversaId, c => c with { Closed = false, AgentId = mudanca.AgentId }));
 
@@ -1006,16 +911,7 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
                 ? c with { Closed = true, InboxState = "resolved", ResolvedAt = DateTimeOffset.UtcNow, ResolvedReason = marcacao.Reason }
                 : c with { Closed = false, InboxState = "attend", ResolvedAt = null, ResolvedBy = null, ResolvedReason = null }));
 
-        public Task<AppConversation> DevolverAFilaAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-        {
-            Mudancas.Add(("reassign", conversaId, mudanca));
-            return Task.FromResult(Trocar(conversaId, c => c with { AgentId = null }));
-        }
-
         public Task<AppPresence> PulsoDePresencaAsync(int usuarioId, CancellationToken ct = default) => Task.FromResult(new AppPresence(true, 120));
-
-        public Task<AppConversation> EncerrarAsync(int usuarioId, string conversaId, AppClose encerramento, CancellationToken ct = default)
-            => Task.FromResult(Trocar(conversaId, c => c with { Closed = true }));
 
         public Task<AppConversation> LigarFichaAsync(int usuarioId, string conversaId, AppPatientLink ficha, CancellationToken ct = default)
         {
@@ -1097,7 +993,9 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
         public Task<AppSemDorOptions> OpcoesDoSemDorAsync(int usuarioId, string conversaId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AppConversation> TranscreverAsync(int usuarioId, string conversaId, string mensagemId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AppConversation> TentarDeNovoAsync(int usuarioId, string conversaId, string mensagemId, AppRetry pedido, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<AppGreeting> SaudacaoAsync(int usuarioId, CancellationToken ct = default) => Task.FromResult(new AppGreeting(false, "Olá!", 0));
+        /// <summary>A saudação que o CRM devolve (ou a falha dele): as opções dela viram os filtros da lista.</summary>
+        public Func<AppGreeting> Saudacao { get; set; } = () => new AppGreeting(false, "Olá!", 0);
+        public Task<AppGreeting> SaudacaoAsync(int usuarioId, CancellationToken ct = default) => Task.FromResult(Saudacao());
         public Task<AppGreeting> SalvarSaudacaoAsync(int usuarioId, AppGreeting saudacao, CancellationToken ct = default) => throw new NotSupportedException();
         public void EsquecerSessao(int usuarioId) { }
     }

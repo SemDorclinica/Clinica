@@ -8,8 +8,8 @@ namespace Clinica.Ui.Blazor.Telas;
 /// <summary>
 /// O MODO PAINEL da tela de conversa (out/2026, fase 2 do WhatsApp nativo — "a conversa ao lado"): a
 /// MESMA tela da aba WhatsApp, aberta pela <c>CamadaDaConversaAoLado</c> à direita da Agenda do dia, da
-/// Ficha, das Confirmações e do Acompanhamento. Sem a lista e sem a coluna da ficha (o CSS as esconde:
-/// a tela de trás já é a ficha), e direto na conversa do paciente pedido. Fica num arquivo à parte para
+/// Ficha, das Confirmações e do Acompanhamento. Sem a lista, com o painel do contato (Contato e Agenda) por
+/// cima da conversa quando aberto (o CSS cuida dos dois), e direto na conversa do paciente pedido. Fica num arquivo à parte para
 /// a tela (que outras frentes também mexem) ganhar só o parâmetro e três pontos de ligação.
 /// </summary>
 public partial class ConversasDoWhatsApp

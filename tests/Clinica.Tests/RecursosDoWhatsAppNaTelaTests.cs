@@ -62,10 +62,10 @@ public sealed class RecursosDoWhatsAppNaTelaTests
         ConversasNaTela.MotivoParaNaoReagir(m with { At = Agora.AddDays(-31) }, true, false, Agora).Should().Contain("30 dias");
         ConversasNaTela.MotivoParaNaoReagir(m, true, sms: true, Agora).Should().Contain("SMS");
 
-        var menu = MenuDoWhatsApp.DaMensagem(m, "", janelaLivre: false, sms: false, minha: true, fichaConferida: true, Tudo, Agora);
+        var menu = MenuDoWhatsApp.DaMensagem(m, "", janelaLivre: false, sms: false, fichaConferida: true, Tudo, Agora);
         menu.Single(i => i.Acao == AcaoNaMensagem.Reagir).Motivo.Should().Contain("Janela de 24 h");
         menu.Single(i => i.Acao == AcaoNaMensagem.Estrelar).Rotulo.Should().Be("Marcar como importante ★");
-        MenuDoWhatsApp.DaMensagem(m with { Estrela = true }, "", true, false, true, true, Tudo, Agora)
+        MenuDoWhatsApp.DaMensagem(m with { Estrela = true }, "", true, false, true, Tudo, Agora)
             .Single(i => i.Acao == AcaoNaMensagem.Estrelar).Rotulo.Should().Be("Tirar a estrela");
     }
 
@@ -87,10 +87,10 @@ public sealed class RecursosDoWhatsAppNaTelaTests
         ConversasNaTela.MotivoParaNaoFixar(jaFixada: false, fixadas: 3, maximo: 3).Should().Contain("desafixe");
         ConversasNaTela.MotivoParaNaoFixar(jaFixada: true, fixadas: 3, maximo: 3).Should().BeNull();
 
-        var linha = new AppConversationSummary("c1", "Ana", "5522990000000", "whatsapp", "x", "Recepção", "eu", false, 1, Agora, Agora,
+        var linha = new AppConversationSummary("c1", "Ana", "5522990000000", "whatsapp", "x", "Recepção", null, false, 1, Agora, Agora,
             null, "", 0, "oi", false, false, null, null);
-        MenuDoWhatsApp.DaConversa(linha, "eu", Tudo, fixadas: 3, maximoDeFixadas: 3).Single(i => i.Acao == AcaoNaConversa.Fixar).Habilitado.Should().BeFalse();
-        MenuDoWhatsApp.DaConversa(linha with { Pinned = true }, "eu", Tudo).Should().Contain(i => i.Acao == AcaoNaConversa.Desafixar);
+        MenuDoWhatsApp.DaConversa(linha, Tudo, fixadas: 3, maximoDeFixadas: 3).Single(i => i.Acao == AcaoNaConversa.Fixar).Habilitado.Should().BeFalse();
+        MenuDoWhatsApp.DaConversa(linha with { Pinned = true }, Tudo).Should().Contain(i => i.Acao == AcaoNaConversa.Desafixar);
     }
 
     [Fact]

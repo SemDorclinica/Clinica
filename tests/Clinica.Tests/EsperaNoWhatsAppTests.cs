@@ -7,7 +7,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// O PACIENTE QUE ESPERA VIRA AVISO FORA DA ABA (25/10, R8) E O APP CONTA COMO CONECTADO (D12): a regra
-/// <see cref="ConversasNaTela.PedemResposta"/> (quem espera, de quem é, há quanto tempo) e o
+/// <see cref="ConversasNaTela.PedemResposta"/> (quem espera e há quanto tempo) e o
 /// <see cref="VigiaDoWhatsApp"/> sobre o MESMO CRM de mentira da prévia — a primeira leitura semeia, a
 /// espera nova é anunciada UMA vez, o pulso vai e PARA (depois de parar, nada mais chega ao CRM).
 /// </summary>
@@ -15,34 +15,34 @@ public sealed class EsperaNoWhatsAppTests
 {
     private static readonly DateTimeOffset Agora = new(2026, 10, 23, 13, 12, 0, TimeSpan.Zero);
 
-    private static AppConversationSummary Linha(string id, DateTimeOffset ultimaDoPaciente, string direcao = "in", string? agente = null,
-        bool encerrada = false, bool menu = false, string nome = "")
-        => new(id, nome, "5522999990000", "whatsapp", "5522333300000", "Recepção", agente, encerrada, 1, ultimaDoPaciente, ultimaDoPaciente,
-            null, "", 1, "oi", menu, false, null, null, PreviewDirection: direcao);
+    private static AppConversationSummary Linha(string id, DateTimeOffset ultimaDoPaciente, string direcao = "in", bool encerrada = false,
+        bool menu = false, string nome = "", bool resolvida = false)
+        => new(id, nome, "5522999990000", "whatsapp", "5522333300000", "Recepção", null, encerrada, 1, ultimaDoPaciente, ultimaDoPaciente,
+            null, "", 1, "oi", menu, false, null, null, PreviewDirection: direcao, InboxState: resolvida ? "resolved" : null);
 
     [Fact]
-    public void Espera_quem_escreveu_por_ultimo_ha_cinco_minutos_ou_mais_sem_resposta_e_e_novo_ou_meu()
+    public void Espera_quem_escreveu_por_ultimo_ha_cinco_minutos_ou_mais_e_esta_na_caixa()
     {
         var conversas = new[]
         {
             Linha("ha-6-min", Agora.AddMinutes(-6), nome: "Maria"),
             Linha("ha-4-min", Agora.AddMinutes(-4)),
             Linha("ja-respondida", Agora.AddMinutes(-30), direcao: "out"),
-            Linha("minha", Agora.AddMinutes(-40), agente: "ana", nome: "João"),
-            Linha("da-colega", Agora.AddMinutes(-50), agente: "bruna"),
+            Linha("ha-40-min", Agora.AddMinutes(-40), nome: "João"),
+            Linha("ha-50-min", Agora.AddMinutes(-50)),
             Linha("encerrada", Agora.AddMinutes(-50), encerrada: true),
+            Linha("resolvida", Agora.AddMinutes(-50), resolvida: true),
             Linha("no-menu", Agora.AddMinutes(-50), menu: true),
             Linha("nunca-escreveu", default),
         };
 
-        var esperando = ConversasNaTela.PedemResposta(conversas, Agora, ConversasNaTela.MinutosDeEspera, meuAgente: "ana");
+        var esperando = ConversasNaTela.PedemResposta(conversas, Agora);
 
-        // Quem espera há mais tempo vem primeiro; a de 4 min ainda não, a da colega é dela.
-        Assert.Equal(["minha", "ha-6-min"], esperando.Select(e => e.Id));
-        Assert.Equal((40, "João"), (esperando[0].Minutos, esperando[0].Nome));
-        Assert.Equal($"wa-espera:minha:{Agora.AddMinutes(-40).UtcTicks}", esperando[0].Chave);
-        // Sem a sessão do CRM (meuAgente nulo), só as sem responsável.
-        Assert.Equal(["ha-6-min"], ConversasNaTela.PedemResposta(conversas, Agora).Select(e => e.Id));
+        // Caixa única (dez/2026): sem dono, toda espera é da secretaria. Quem espera há mais tempo vem primeiro; a de 4 min
+        // ainda não; a resolvida e a encerrada saíram da caixa e não chamam ninguém.
+        Assert.Equal(["ha-50-min", "ha-40-min", "ha-6-min"], esperando.Select(e => e.Id));
+        Assert.Equal((40, "João"), (esperando[1].Minutos, esperando[1].Nome));
+        Assert.Equal($"wa-espera:ha-40-min:{Agora.AddMinutes(-40).UtcTicks}", esperando[1].Chave);
         // A borda: exatamente 5 minutos já pede.
         Assert.Single(ConversasNaTela.PedemResposta([Linha("borda", Agora.AddMinutes(-5))], Agora));
     }
@@ -86,34 +86,39 @@ public sealed class EsperaNoWhatsAppTests
         var vigia = new VigiaDoWhatsApp(crm);
         var agora = DateTimeOffset.Now;
 
-        // Na semente, o "novo contato" e a Terezinha (sem responsável) esperam desde cedo; a Maria é da Ana e respondeu há pouco.
+        // Na semente, o "novo contato" e a Terezinha esperam desde cedo, e a Alzira desde ontem (caixa única, dez/2026: a
+        // conversa que a Bruna tinha também chama a secretaria).
         var primeira = await vigia.LerAsync(7, agora);
         Assert.True(primeira.Ligado);
         Assert.Contains(primeira.Esperando, e => e.Id == CrmDeMentira.Ids.NovoContato);
         Assert.Contains(primeira.Esperando, e => e.Id == CrmDeMentira.Ids.Terezinha);
-        Assert.DoesNotContain(primeira.Esperando, e => e.Id == CrmDeMentira.Ids.Lucia); // é da Bruna
+        Assert.Contains(primeira.Esperando, e => e.Id == CrmDeMentira.Ids.Alzira);
+        // O João não: a última mensagem dele é da Ana. (A Maria e a Lúcia não servem aqui: escreveram às 10:09 e às 10:06,
+        // e conforme a hora em que a suíte começa os 7 min já passaram ou não.)
+        Assert.DoesNotContain(primeira.Esperando, e => e.Id == CrmDeMentira.Ids.Joao);
         Assert.Empty(primeira.Novas); // abrir o app não é uma rajada de avisos
-        // O número do menu é o MESMO da aba "Conversas" da tela: as abertas com mensagem não lida.
+        // O número do menu é o MESMO do filtro "Não lidas" da tela: as da caixa com mensagem não lida.
         var conversas = await crm.ListarConversasAsync(7);
-        Assert.Equal(ConversasNaTela.Contagens(conversas, (await crm.SessaoAsync(7)).AgentId).NaoLidas, primeira.NaoLidas);
+        Assert.Equal(ConversasNaTela.Contar(conversas, []).NaoLidas, primeira.NaoLidas);
         Assert.True(primeira.NaoLidas > 0);
 
-        // O Carlos (da Ana) escreve; dez minutos depois, a espera dele é nova — anunciada UMA vez.
-        crm.ChegouDoPaciente(CrmDeMentira.Ids.Carlos, "Vou sim, obrigado", DateTimeOffset.UtcNow);
+        // O João escreve; dez minutos depois, a espera dele é nova — anunciada UMA vez. (Não o Carlos: na caixa única ele
+        // já esperava na primeira leitura, desde o lembrete sem resposta.)
+        crm.ChegouDoPaciente(CrmDeMentira.Ids.Joao, "Vou sim, obrigado", DateTimeOffset.UtcNow);
         // A semente da prévia é relativa ao relógio (RelogioDaPrevia: o "10:12" do mockup cai até 30 min antes do
         // início da suíte). Conforme a hora em que a suíte roda, uma conversa da semente que ainda não chegara ao
         // limite na primeira leitura cruza os MinutosDeEspera nestes 10 min simulados — e ela também é espera nova,
-        // com razão. O que o teste prova é a REGRA, não a contagem: o Carlos é anunciado, nada que já esperava na
+        // com razão. O que o teste prova é a REGRA, não a contagem: o João é anunciado, nada que já esperava na
         // primeira leitura é anunciado, e nada é anunciado duas vezes. (Exigir "só um" reprovava às hh:43 e hh:13 UTC.)
         var depois = await vigia.LerAsync(7, agora.AddMinutes(10));
-        Assert.Contains(depois.Novas, e => e.Id == CrmDeMentira.Ids.Carlos);
+        Assert.Contains(depois.Novas, e => e.Id == CrmDeMentira.Ids.Joao);
         Assert.All(depois.Novas, n => Assert.DoesNotContain(primeira.Esperando, e => e.Id == n.Id));
-        Assert.Contains(depois.Esperando, e => e.Id == CrmDeMentira.Ids.Carlos);
+        Assert.Contains(depois.Esperando, e => e.Id == CrmDeMentira.Ids.Joao);
 
         var deNovo = await vigia.LerAsync(7, agora.AddMinutes(11));
-        Assert.DoesNotContain(deNovo.Novas, e => e.Id == CrmDeMentira.Ids.Carlos);
+        Assert.DoesNotContain(deNovo.Novas, e => e.Id == CrmDeMentira.Ids.Joao);
         Assert.All(deNovo.Novas, n => Assert.DoesNotContain(depois.Esperando, e => e.Id == n.Id));
-        Assert.Contains(deNovo.Esperando, e => e.Id == CrmDeMentira.Ids.Carlos);
+        Assert.Contains(deNovo.Esperando, e => e.Id == CrmDeMentira.Ids.Joao);
     }
 
     [Fact]

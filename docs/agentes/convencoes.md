@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (220 tópicos, na ordem do arquivo)
+## Índice (225 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -229,6 +229,11 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Busca sem acento por REPLACE encadeado: o SQLite estoura a pilha do analisador a partir de ~29 níveis
 - Parâmetro `string` de componente Blazor recebe o atributo como TEXTO: expressão vai com `@` (checagem 51)
 - Botão que emite no Blazor: a trava sobe ANTES do primeiro `await` (o clique duplo da declaração, dez/2026)
+- Painel que desliza: a sonda espera pelo ESTADO, e o foco só depois da transição (a gaveta do WhatsApp, dez/2026)
+- `.aviso > span` do celular estica todo `span` filho do aviso, ícone incluído (dez/2026)
+- Semente com PRAZO na prévia conta do nascimento do falso, não do início do processo (a trava da Alzira, dez/2026)
+- O 409 da trava não é o "alguém mexeu": `RecusaDoCrm.Conflito` exclui `Trava` (dez/2026)
+- Sonda que abre conversa confere a LINHA marcada, não o nome do cabeçalho (dez/2026)
 ---
 
 
@@ -5455,3 +5460,39 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   pergunta termina o 1º clique INTEIRO antes do 2º — o host do teste demora 300 ms para "abrir o PDF",
   senão o teste vê emissões seguidas e não juntas. Provado: com o `DocumentoForm` antigo, os testes da
   declaração reprovam (duas perguntas, dois documentos).
+
+- **Painel que desliza: a sonda espera pelo ESTADO, e o foco só depois da transição** (dez/2026, a gaveta do
+  WhatsApp — `docs/whatsapp-caixa-unica.md`). Uma sonda com a máquina sobrecarregada leu o painel do contato
+  "fora da gaveta" (`left` = largura da janela) e viu a seta "não fechar". Não era defeito: o clique vai ao
+  servidor, a classe `.aberta` volta e só então começa a transição; sob carga isso passou de 1 s, e a sonda, de
+  espera FIXA, mediu o `translateX(100%)` do painel ainda fechado e clicou na seta ainda escondida. Medido de
+  novo com a CPU do navegador a 6× e os núcleos ocupados, abre e fecha certo, só mais devagar. Sonda de coisa que
+  anima espera a condição (visível e na borda da coluna) com prazo, nunca um tempo fixo. E o foco que acompanha a
+  abertura vai DEPOIS da transição (`getAnimations()` + `finished`, no `js/conversa-do-whatsapp.js`), sempre com
+  `preventScroll`: o contêiner com `overflow:hidden` ainda rola por foco.
+
+- **`.aviso > span` do celular estica todo `span` filho do aviso, ícone incluído** (dez/2026). Em ≤ 760 px o
+  `clinica.css` dá `flex:1 1 0` ao `span` filho direto do `.aviso` (para o texto ocupar a linha). O ícone do aviso
+  da conversa (`span.wa-acao-ic`) é um `span` filho direto e virou uma faixa laranja larga em 480, mesmo com
+  `flex:none` na regra dele, que é menos específica. Ícone ou selo como filho direto de `.aviso` precisa do
+  `flex:none` com um seletor que vença `.aviso > span` (ou de outra tag). Só a foto em 480 mostrou.
+
+- **Semente com PRAZO na prévia conta do nascimento do falso, não do início do processo** (dez/2026, a trava
+  da conversa). O `CrmDeMentira` semeava a Bruna respondendo a Alzira "até `RelogioDaPrevia.Inicio` + 15 min".
+  Na prévia o início é o mesmo minuto em que o falso nasce; na suíte, é o do PROCESSO, e as famílias do WhatsApp
+  levam 16 min: o teste que abria a tela no fim achava a trava vencida (1 falha em 673, só numa rodada longa).
+  Prazo de semente conta de `DateTimeOffset.UtcNow` no construtor; e o carimbo de "mudou em" da semente é
+  `MinValue`, senão o `?desde=` logo depois de nascer a traz como novidade (`CrmDeMentiraTests.O_desde_…`).
+
+- **O 409 da trava não é o "alguém mexeu"** (dez/2026). O CRM responde 409 a duas coisas diferentes: a versão
+  velha (o "Conflito" de sempre, que relê e tenta de novo) e a trava de outra pessoa (`AppLockedError`, código
+  `conversa-travada`). O cliente HTTP lê a segunda para `RecusaDoCrm.Trava`, e `Conflito` é
+  `Status == 409 && Trava is null`: tratada como conflito, a trava virava "Alguém mexeu nesta conversa" e uma
+  releitura que não muda nada. Caminho de envio novo na tela chama `Travada(c)` na entrada e desliga o botão com
+  `TravaDe(c)`; o `catch (RecusaDoCrm r) when (r.Trava is not null)` vem ANTES do de conflito e guarda o rascunho.
+
+- **Sonda que abre conversa confere a LINHA marcada, não o nome do cabeçalho** (dez/2026, a bateria das duas
+  abas). Com duas fichas no telefone, o cabeçalho da Terezinha mostra "(22) 98811-2233", não o nome. A sonda que
+  esperava o nome no cabeçalho clicava de novo na linha e, em 480, a conversa aberta por cima interceptava o
+  clique: parecia que o "<" não voltava à lista. A conversa aberta é a `.wa-linha[aria-current="true"]`.
+

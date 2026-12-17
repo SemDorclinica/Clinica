@@ -46,6 +46,9 @@ builder.Services.AddScoped<IPostoDoConsultorio, PreviaBlazor.PostoDaAula>();
 builder.Services.AddScoped<IJanelasDaAgenda, PreviaBlazor.JanelasDaAgendaDaAula>();
 builder.Services.AddScoped<IMarcacaoDeHorario, PreviaBlazor.MarcacaoDaAula>();
 builder.Services.AddScoped<PreviaBlazor.TrocaDeTelaDaPrevia>();
+// Duas pessoas na prévia (a trava da conversa): ?como=bruna faz a aba agir no CRM de mentira como a Bruna (PessoaDaAba.cs).
+builder.Services.AddScoped<PreviaBlazor.PessoaDaAba>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, PreviaBlazor.AbaComPessoa>();
 builder.Services.AddScoped<IAgendaDaVisaoGeral, PreviaBlazor.AgendaDaVisaoGeralDaPrevia>();
 // A navegação de um app (navegacao.json), para a página da aula: a tela dentro da moldura, com o menu.
 builder.Services.AddSingleton<PreviaBlazor.NavegacaoDaPrevia>();
@@ -74,6 +77,13 @@ app.UseStaticFiles(new StaticFileOptions
 });
 app.UseAntiforgery();
 app.MapRazorComponents<PreviaBlazor.Componentes.App>().AddInteractiveServerRenderMode();
+// "15 minutos depois" da bateria da trava, sem esperar o relógio: as travas do CRM de mentira vencem já.
+app.MapPost("/previa/passar-tempo", (Clinica.Application.Abstracoes.IClienteDoCrm crm, int? minutos) =>
+{
+    if (crm is not PreviaBlazor.CrmDeMentira mentira) return Results.NotFound();
+    mentira.PassarTempo(TimeSpan.FromMinutes(minutos ?? 15));
+    return Results.Ok();
+}).DisableAntiforgery();
 app.Run();
 
 /// <summary>O hospedeiro da prévia: não há disco nem shell — cada pedido vira uma frase.</summary>

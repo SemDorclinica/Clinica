@@ -5,7 +5,7 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// A etiqueta ✨ do @SemDor na linha só quando acrescenta (25/10/2026, item 9 da revisão) e a falha dele sem a
+/// A etiqueta do @SemDor na linha só quando acrescenta (25/10/2026, item 9 da revisão) e a falha dele sem a
 /// frase do transporte (item 3).
 /// </summary>
 public sealed class SemDorNaLinhaTests
@@ -14,9 +14,11 @@ public sealed class SemDorNaLinhaTests
     private static readonly EtiquetaDoSemDor Atencao = new("Reação ao tratamento", true, SemDorNaTela.DicaDaAtencao);
 
     [Fact]
-    public void A_etiqueta_de_assunto_so_aparece_quando_o_selo_da_clinica_e_o_neutro()
+    public void A_etiqueta_de_assunto_so_aparece_sem_selo_ou_com_o_selo_neutro()
     {
-        // "✨ Remarcar" ao lado de "Não vem — remarcar", "✨ Confirmou" ao lado de "2 fichas": só repetiam.
+        // Caixa única (dez/2026): o selo só aparece quando pede ação, então a linha sem selo mostra o assunto.
+        Assert.Same(Assunto, SemDorNaTela.EtiquetaNaLinha(Assunto, null));
+        // "Remarcar" ao lado de "Não vem — remarcar", "Confirmou" ao lado de "2 fichas": só repetiam.
         Assert.Null(SemDorNaTela.EtiquetaNaLinha(Assunto, new SeloDoWhatsApp("Não vem — remarcar", "perigo")));
         Assert.Null(SemDorNaTela.EtiquetaNaLinha(Assunto, new SeloDoWhatsApp("2 fichas", "info")));
         Assert.Same(Assunto, SemDorNaTela.EtiquetaNaLinha(Assunto, new SeloDoWhatsApp("Nova", "neutro")));

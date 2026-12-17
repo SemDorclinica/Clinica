@@ -132,10 +132,6 @@ public static partial class ConversasNaTela
         return daClinica.Where(e => deLa.Contains(e.Id)).ToList();
     }
 
-    /// <summary>As conversas que têm a etiqueta (o filtro da pílula da etiqueta, como no WhatsApp Business).</summary>
-    public static IReadOnlySet<string> IdsComEtiqueta(IEnumerable<AppConversationSummary> conversas, string etiqueta)
-        => conversas.Where(c => c.Labels?.Contains(etiqueta) == true).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-
     /// <summary>
     /// A cor da etiqueta: uma das quatro do desenho aprovado (laranja, verde, vermelho, azul), estável pelo id — a clínica
     /// não escolhe a cor, para nunca sair do contraste medido.

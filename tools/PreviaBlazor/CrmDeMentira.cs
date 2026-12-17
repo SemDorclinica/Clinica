@@ -121,8 +121,8 @@ public static class RelogioDaPrevia
 /// <item>toda escrita confere a <c>Version</c> (velha = <see cref="RecusaDoCrm"/> 409 "A conversa
 /// mudou…"), incrementa a <c>Version</c> e carimba <c>UpdatedAt</c>;</item>
 /// <item>o <c>Id</c> do envio e da nota é Guid "D" (o "N" é 400) e torna o envio idempotente;</item>
-/// <item>escrever é assumir (sem dono assume; encerrada reabre; de outra pessoa é 409); nota,
-/// transferir e encerrar pedem a conversa com quem escreve; devolver à fila pede o motivo;</item>
+/// <item>escrever é assumir (sem dono assume; encerrada reabre; de outra pessoa, todos escrevem e ela segue com o
+/// responsável — <c>Store.TakeForSending</c>); a caixa única (dez/2026) não transfere, não devolve nem encerra;</item>
 /// <item>a janela de 24 h: texto livre fora dela é 409 (o modelo passa); SMS só texto, sem acento;</item>
 /// <item>o <c>?desde=</c> devolve o que mudou com 5 s de margem e o <c>Now</c> lido ANTES;</item>
 /// <item>"não lidas" por pessoa (<c>/read</c> só sobe, e não carimba <c>UpdatedAt</c>).</item>
@@ -166,7 +166,7 @@ public static class RelogioDaPrevia
 /// <c>QualityAudit.cs</c> do CRM e o salvar com as regras e as frases dele (impressão, versão, os cinco critérios). A
 /// propriedade <see cref="DaGestao"/> falsa faz as quatro rotas darem o 403 de quem não é supervisora.
 /// </summary>
-public sealed class CrmDeMentira : IClienteDoCrm
+public sealed partial class CrmDeMentira : IClienteDoCrm
 {
     /// <summary>A variável de ambiente que simula a falha: <c>fora-do-ar</c> ou <c>nao-configurado</c>.</summary>
     public const string VariavelDoModo = "CLINICA_PREVIA_CRM";
@@ -333,6 +333,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
             _ => ModoDoSemDor.Ligado
         };
         conversas = Semear();
+        SemearTrava();
         (entradasDaFila, avaliacoes) = SemearAuditoria();
         // Os anexos que a semente já "enviou" (o PDF das orientações): servidos como os que a tela sobe.
         foreach (var a in conversas.SelectMany(c => c.AnexosDaSemente)) anexos[a.Id] = a;
@@ -361,7 +362,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
     public async Task<AppSession> SessaoAsync(int usuarioId, CancellationToken ct = default)
     {
         await EntrarAsync(ct);
-        return new AppSession(Eu, "csrf-previa", Agentes, [new AppInbox(RemetenteWhatsApp, "WhatsApp da clínica")], Filas,
+        return new AppSession(QuemAge, "csrf-previa", Agentes, [new AppInbox(RemetenteWhatsApp, "WhatsApp da clínica")], Filas,
             AttachmentsEnabled: true, SendEnabled: true, WhatsappOff: false, Sms: new AppSms(true, "generic"), RecordingEnabled: true);
     }
 
@@ -383,7 +384,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
             AvancarEnvios(null);
             // Como o CRM: o "agora" é lido ANTES de filtrar — o que mudar depois volta na próxima.
             var agora = DateTimeOffset.UtcNow;
-            var mudaram = conversas.Where(c => c.UpdatedAt > desde - MargemDoDesde).OrderByDescending(c => c.UltimaAtividade).ToList();
+            var mudaram = conversas.Where(c => c.UpdatedAt > desde - MargemDoDesde || TravaMudouDesde(c, desde - MargemDoDesde)).OrderByDescending(c => c.UltimaAtividade).ToList();
             return new AppConversationsSince(mudaram.Select(c => Linha(c, usuarioId)).ToArray(),
                 mudaram.Where(c => c.Closed).Select(c => c.Id).ToArray(), agora);
         }
@@ -418,9 +419,13 @@ public sealed class CrmDeMentira : IClienteDoCrm
 
     // ---------- "Cara de WhatsApp", F2a (§15 do CRM): com as regras e as frases do RecursosDaConversa.cs ----------
 
-    /// <summary>As etiquetas da clínica: as quatro de partida do CRM (ids fixos).</summary>
+    /// <summary>
+    /// As etiquetas da clínica: as quatro de partida do CRM (ids fixos) e as das opções da saudação, que o CRM cria quando o
+    /// paciente escolhe (<c>EtiquetaDoSetor</c>: "setor-" + o nome sem acento).
+    /// </summary>
     public List<AppLabel> EtiquetasDaClinica { get; } =
-        [new("agendar", "Agendar", false, 0), new("convenio", "Convênio", false, 0), new("retorno", "Retorno", false, 0), new("novo-paciente", "Novo paciente", false, 0)];
+        [new("agendar", "Agendar", false, 0), new("convenio", "Convênio", false, 0), new("retorno", "Retorno", false, 0), new("novo-paciente", "Novo paciente", false, 0),
+         .. OpcoesDaSaudacao.Select(o => new AppLabel(o.LabelId, o.Label, false, 0))];
 
     /// <summary>Quem "está escrevendo" em cada conversa (a prévia mostra a Bruna escrevendo na conversa da Maria).</summary>
     public Dictionary<string, string[]> EscrevendoNaPrevia { get; } = new() { [Ids.Maria] = ["bruna"] };
@@ -499,6 +504,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         {
             var c = Achar(conversaId);
             if (c.Messages.Any(m => m.Id == envio.Id)) return Foto(c);
+            TravarParaResponder(c);
             if (c.Sender == RemetenteSms) throw new RecusaDoCrm("Endereço, contato e serviço só vão pelo WhatsApp.", 400);
             if (DateTimeOffset.UtcNow - c.LastIncoming >= ConversasNaTela.DuracaoDaJanela)
                 throw new RecusaDoCrm("A janela de 24 horas terminou. Use um modelo aprovado do WhatsApp ou continue por SMS.", 409);
@@ -506,13 +512,13 @@ public sealed class CrmDeMentira : IClienteDoCrm
             AppMessage mensagem = envio.Kind switch
             {
                 "location" => Clipe.Location is { } l
-                    ? new AppMessage(envio.Id, "out", "📍 " + l.Name + " — " + l.Address, "LOCATION", Eu, agora, "accepted", Location: l)
+                    ? new AppMessage(envio.Id, "out", "📍 " + l.Name + " — " + l.Address, "LOCATION", QuemAge, agora, "accepted", Location: l)
                     : throw new RecusaDoCrm("O endereço da clínica ainda não foi configurado (Configurações).", 409),
                 "contact" => Clipe.Contacts.FirstOrDefault(k => k.Id == envio.ItemId && !k.Archived) is { } k
-                    ? new AppMessage(envio.Id, "out", "👤 " + k.Name + " — " + k.Role, "CONTACTS", Eu, agora, "accepted", SharedContact: new AppSharedContact(k.Name, k.Phone, k.Role))
+                    ? new AppMessage(envio.Id, "out", "👤 " + k.Name + " — " + k.Role, "CONTACTS", QuemAge, agora, "accepted", SharedContact: new AppSharedContact(k.Name, k.Phone, k.Role))
                     : throw new RecusaDoCrm("Contato não encontrado.", 404),
                 "service" => Clipe.Services.FirstOrDefault(s => s.Id == envio.ItemId && !s.Archived) is { } s
-                    ? new AppMessage(envio.Id, "out", "*" + s.Title + "*\n" + s.Text, "TEXT", Eu, agora, "accepted")
+                    ? new AppMessage(envio.Id, "out", "*" + s.Title + "*\n" + s.Text, "TEXT", QuemAge, agora, "accepted")
                     : throw new RecusaDoCrm("Serviço não encontrado.", 404),
                 _ => throw new RecusaDoCrm("Escolha endereço, contato ou serviço.", 400),
             };
@@ -529,13 +535,14 @@ public sealed class CrmDeMentira : IClienteDoCrm
         {
             var c = Achar(conversaId);
             if (c.Agendadas.Any(a => a.Id == agendamento.Id)) return Foto(c);
+            ConferirTrava(c); // agendar não toma a trava (ainda não é escrever ao paciente); o disparo, sim
             var agora = DateTimeOffset.UtcNow;
             if (agendamento.At - agora < TimeSpan.FromMinutes(1) || agendamento.At - agora > TimeSpan.FromDays(30))
                 throw new RecusaDoCrm("Escolha um horário de 1 minuto a 30 dias à frente.", 400);
             if (agendamento.Template is null && c.Sender != RemetenteSms && agendamento.At >= c.LastIncoming + ConversasNaTela.DuracaoDaJanela)
                 throw new RecusaDoCrm("Nesse horário a janela de 24 horas já terá fechado. Agende até " +
                     (c.LastIncoming + ConversasNaTela.DuracaoDaJanela).ToLocalTime().ToString("dd/MM 'às' HH:mm") + " ou use um modelo aprovado.", 409);
-            c.Agendadas.Add(new AppScheduledMessage(agendamento.Id, Eu, agendamento.Text, agendamento.At, "agendada", agora, agendamento.AttachmentId, agendamento.Template));
+            c.Agendadas.Add(new AppScheduledMessage(agendamento.Id, QuemAge, agendamento.Text, agendamento.At, "agendada", agora, agendamento.AttachmentId, agendamento.Template));
             c.UpdatedAt = agora;
             return Foto(c);
         }
@@ -543,8 +550,27 @@ public sealed class CrmDeMentira : IClienteDoCrm
 
     // ---------- F2c (§17): opções do @SemDor, transcrição (desligada, como em produção), tentar de novo e saudação ----------
 
-    /// <summary>A saudação do menu na prévia.</summary>
-    public AppGreeting Saudacao { get; set; } = new(true, "Olá! Bem-vindo(a) à Clínica SemDor (fictícia). Como podemos ajudar?", 1);
+    /// <summary>
+    /// As opções da saudação, como a clínica as configurou no CRM (dez/2026, caixa única): a escolha do paciente põe a
+    /// etiqueta na conversa, e a lista da Recepção filtra por ela.
+    /// </summary>
+    public static readonly AppGreetingOption[] OpcoesDaSaudacao =
+    [
+        new("Clínica SemDor", "setor-clinica-semdor"), new("SemDor Acupuntura", "setor-semdor-acupuntura"),
+        new("Clínica Mater Yang", "setor-clinica-mater-yang"), new("Outras especialidades", "setor-outras-especialidades"),
+    ];
+
+    private const string TextoDaSaudacao = "Olá, seja bem-vindo(a)!\n\nPara direcionarmos seu atendimento corretamente, informe qual opção deseja:";
+
+    /// <summary>A saudação do menu na prévia: o texto de produção, com as quatro opções.</summary>
+    public AppGreeting Saudacao { get; set; } = new(true, TextoDaSaudacao, 1, OpcoesDaSaudacao);
+
+    /// <summary>A saudação como o paciente a recebe: o texto e as opções numeradas.</summary>
+    private static string SaudacaoComOpcoes()
+        => TextoDaSaudacao + "\n\n" + string.Join("\n", OpcoesDaSaudacao.Select((o, i) => $"{i + 1}. {o.Label}"));
+
+    /// <summary>A etiqueta da opção da saudação pelo nome (a semente escreve o nome, que lê melhor).</summary>
+    private static string Opcao(string rotulo) => OpcoesDaSaudacao.Single(o => o.Label == rotulo).LabelId;
 
     /// <summary>Quantas vezes as pílulas do @SemDor foram pedidas (o teste confere que abrir a conversa não pede).</summary>
     public int PedidosDeOpcoes => Volatile.Read(ref _pedidosDeOpcoes);
@@ -581,13 +607,14 @@ public sealed class CrmDeMentira : IClienteDoCrm
         {
             var c = Achar(conversaId);
             if (c.Messages.Any(m => m.Id == pedido.Id && m.RetryOf == mensagemId)) return Foto(c);
+            TravarParaResponder(c);
             var original = c.Messages.FirstOrDefault(m => m.Id == mensagemId && m.Direction == "out") ?? throw new RecusaDoCrm("Mensagem não encontrada nesta conversa.", 404);
             if (original.Status is not ("failed" or "uncertain")) throw new RecusaDoCrm("Esta mensagem não falhou.", 409);
             if (original.Status == "uncertain" && DateTimeOffset.UtcNow - original.At < TimeSpan.FromMinutes(10))
                 throw new RecusaDoCrm("Ainda não se sabe se esta mensagem saiu. Espere alguns minutos: se não aparecer como entregue, tente de novo.", 409);
             if (c.Messages.Any(m => m.RetryOf == mensagemId && m.Status != "failed")) throw new RecusaDoCrm("Esta mensagem já foi enviada de novo.", 409);
             var agora = DateTimeOffset.UtcNow;
-            c.Messages.Add(original with { Id = pedido.Id, AgentId = Eu, At = agora, Status = "accepted", Error = null, RetryOf = mensagemId, Reactions = null, Starred = false });
+            c.Messages.Add(original with { Id = pedido.Id, AgentId = QuemAge, At = agora, Status = "accepted", Error = null, RetryOf = mensagemId, Reactions = null, Starred = false });
             c.Version++; c.UpdatedAt = agora;
             return Foto(c);
         }
@@ -607,7 +634,8 @@ public sealed class CrmDeMentira : IClienteDoCrm
             if (!DaGestao) throw new RecusaDoCrm("Esta função está disponível para supervisores e administradores.", 403);
             if (saudacao.Version != Saudacao.Version) throw new RecusaDoCrm("A saudação mudou. Atualize antes de salvar.", 409);
             if ((saudacao.Text ?? "").Trim().Length is < 5 or > 700) throw new RecusaDoCrm("Escreva a saudação com 5 a 700 caracteres.", 400);
-            return Saudacao = new AppGreeting(saudacao.Enabled, saudacao.Text!.Trim(), Saudacao.Version + 1);
+            // As opções não se editam por aqui (como no CRM, o app só liga, desliga e muda o texto): continuam as mesmas.
+            return Saudacao = new AppGreeting(saudacao.Enabled, saudacao.Text!.Trim(), Saudacao.Version + 1, Saudacao.Options);
         }
     }
 
@@ -632,6 +660,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         lock (trava)
         {
             var c = Achar(conversaId);
+            TravarParaResponder(c);
             var emoji = (reacao.Emoji ?? "").Trim();
             if (emoji.Length > 20 || emoji.Any(char.IsAsciiLetterOrDigit)) throw new RecusaDoCrm("Escolha um emoji para reagir.", 400);
             var i = c.Messages.FindIndex(m => m.Id == reacao.MessageId);
@@ -639,7 +668,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
             if (DateTimeOffset.UtcNow - c.LastIncoming >= TimeSpan.FromHours(24)) throw new RecusaDoCrm("A janela de 24 horas terminou: a reação não chega ao paciente.", 409);
             var m = c.Messages[i];
             var reacoes = (m.Reactions ?? []).Where(r => r.FromPatient).ToList();
-            if (emoji.Length > 0) reacoes.Add(new AppReaction(emoji, Eu, false, DateTimeOffset.UtcNow));
+            if (emoji.Length > 0) reacoes.Add(new AppReaction(emoji, QuemAge, false, DateTimeOffset.UtcNow));
             c.Messages[i] = m with { Reactions = reacoes.ToArray() };
             c.UpdatedAt = DateTimeOffset.UtcNow;
             return Foto(c);
@@ -722,13 +751,13 @@ public sealed class CrmDeMentira : IClienteDoCrm
     public async Task<AppTyping> EscrevendoAsync(int usuarioId, string conversaId, CancellationToken ct = default)
     {
         await EntrarAsync(ct);
-        lock (trava) { _ = Achar(conversaId); return new AppTyping(EscrevendoNaPrevia.GetValueOrDefault(conversaId, [])); }
+        lock (trava) { var c = Achar(conversaId); return new AppTyping(EscrevendoNaPrevia.GetValueOrDefault(conversaId, []), PulsarTrava(c)); }
     }
 
     public async Task<AppTyping> QuemEscreveAsync(int usuarioId, string conversaId, CancellationToken ct = default)
     {
         await EntrarAsync(ct);
-        lock (trava) { _ = Achar(conversaId); return new AppTyping(EscrevendoNaPrevia.GetValueOrDefault(conversaId, [])); }
+        lock (trava) { var c = Achar(conversaId); return new AppTyping(EscrevendoNaPrevia.GetValueOrDefault(conversaId, []), TravaDeOutra(c)); }
     }
 
     public async Task ParouDeEscreverAsync(int usuarioId, string conversaId, CancellationToken ct = default)
@@ -749,8 +778,8 @@ public sealed class CrmDeMentira : IClienteDoCrm
     }
 
     /// <summary>
-    /// O paciente escreve (25/10, para os testes da espera e do turno): a mensagem entra como recebida, a
-    /// conversa encerrada reabre sem dono — como o CRM faz com a mensagem nova.
+    /// O paciente escreve (25/10, para os testes da espera): a mensagem entra como recebida, a conversa encerrada ou
+    /// resolvida volta à caixa sem dono — como o CRM faz com a mensagem nova.
     /// </summary>
     public void ChegouDoPaciente(string conversaId, string texto, DateTimeOffset? quando = null)
     {
@@ -1148,7 +1177,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
             N("followup", 1, "Falta confirmar o novo horário por escrito.", doPacienteMaria[^1]),
         ], "followup", "Boa condução; falta fechar a remarcação com a paciente.", "Confirmar à paciente o novo horário marcado na agenda.", T(0, 18, 0));
 
-        // ----- Lúcia / Bruna: relato de reação ao tratamento sem resposta; a transferência à Ana ainda não foi aceita.
+        // ----- Lúcia / Bruna: relato de reação ao tratamento sem resposta.
         var lucia = C(Ids.Lucia);
         var queixa = DoPaciente(lucia)[^1];
         fila.Add(new(lucia.Id, "bruna", "Espera longa"));
@@ -1157,7 +1186,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
             N("courtesy", 2, "A mensagem depois da sessão foi cordial e deixou o canal aberto.", Dela(lucia, "bruna")),
             N("understanding", 0, "A paciente relatou inchaço e dor depois da sessão e ainda não teve resposta.", queixa),
             N("clarity", -1, "Não há resposta da atendente à pergunta para avaliar."),
-            N("resolution", 1, "Pediu a transferência com o contexto, mas a paciente segue sem retorno.", queixa),
+            N("resolution", 1, "Deixou o canal aberto, mas a paciente segue sem retorno.", queixa),
             N("followup", 0, "Ninguém avisou a paciente de que o caso está sendo visto.", queixa),
         ], "followup", "Relato de reação ao tratamento sem resposta: conferir a espera.", "Responder à paciente com a orientação da Dra. Helena ainda hoje.", T(0, 12, 0));
 
@@ -1286,15 +1315,14 @@ public sealed class CrmDeMentira : IClienteDoCrm
             }
             if (conversas.Any(o => o.Id != c.Id && o.Messages.Any(m => m.Id == resposta.Id)))
                 throw new RecusaDoCrm("Identificador já utilizado em outra conversa.", 409);
+            TravarParaResponder(c); // antes da versão, como no CRM: "Bruna está respondendo" diz mais que "alguém mexeu"
             Conferir(c, resposta.Version);
             var agora = DateTimeOffset.UtcNow;
             // No CRM as recusas abaixo desfazem a transação; aqui elas vêm ANTES de mexer na conversa.
-            if (!c.Closed && c.AgentId is not null && c.AgentId != Eu)
-                throw new RecusaDoCrm($"Esta conversa está com {Nome(c.AgentId)}. Peça a transferência para escrever.", 409);
             if (resposta.Template is null && !sms && agora - c.LastIncoming >= ConversasNaTela.DuracaoDaJanela)
                 throw new RecusaDoCrm("A janela de 24 horas terminou. Use um modelo aprovado do WhatsApp ou continue por SMS.", 409);
             AssumirAoEscrever(c, agora);
-            c.Messages.Add(mensagem with { At = agora, AgentId = Eu, Status = "sending" });
+            c.Messages.Add(mensagem with { At = agora, AgentId = QuemAge, Status = "sending" });
             emVoo.Add(mensagem.Id);
             Gravar(c, agora);
             return Foto(c);
@@ -1312,14 +1340,13 @@ public sealed class CrmDeMentira : IClienteDoCrm
             var anterior = c.Notes.FirstOrDefault(n => n.Id == nota.Id);
             if (anterior is not null)
             {
-                if (anterior.AgentId != Eu || anterior.Text != nota.Text) throw new RecusaDoCrm("Identificador de nota já utilizado.", 409);
+                if (anterior.AgentId != QuemAge || anterior.Text != nota.Text) throw new RecusaDoCrm("Identificador de nota já utilizado.", 409);
                 return Foto(c);
             }
-            Conferir(c, nota.Version);
-            Dono(c);
+            Conferir(c, nota.Version); // Todos escrevem (CRM, nov/2026): a nota não pede ser o responsável.
             var agora = DateTimeOffset.UtcNow;
-            c.Notes.Add(new(nota.Id, nota.Text, Eu, agora));
-            c.Audit.Add(new(agora, Nome(Eu), "Adicionou uma nota interna"));
+            c.Notes.Add(new(nota.Id, nota.Text, QuemAge, agora));
+            c.Audit.Add(new(agora, Nome(QuemAge), "Adicionou uma nota interna"));
             Gravar(c, agora);
             return Foto(c);
         }
@@ -1350,93 +1377,6 @@ public sealed class CrmDeMentira : IClienteDoCrm
         }
     }
 
-    public async Task<AppConversation> AssumirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-    {
-        await EntrarAsync(ct);
-        lock (trava)
-        {
-            var c = Achar(conversaId);
-            Conferir(c, mudanca.Version);
-            if (c.Closed || c.AgentId is not null) throw new RecusaDoCrm("Esta conversa já tem responsável ou está encerrada.", 409);
-            c.AgentId = Eu;
-            var agora = DateTimeOffset.UtcNow;
-            c.Audit.Add(new(agora, Nome(Eu), "Assumiu o atendimento humano; respostas automáticas suspensas"));
-            Gravar(c, agora);
-            return Foto(c);
-        }
-    }
-
-    /// <summary>
-    /// Como o CRM (<c>Store.RequestTransfer</c>): para uma PESSOA a conversa não muda de mãos — nasce o pedido, que
-    /// passa quando ela aceitar; para a fila (o setor), passa na hora, sem responsável. Um pedido pendente por vez.
-    /// </summary>
-    public async Task<AppConversation> TransferirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-    {
-        await EntrarAsync(ct);
-        lock (trava)
-        {
-            var c = Achar(conversaId);
-            Conferir(c, mudanca.Version);
-            Dono(c);
-            if (mudanca.Queue is null || !Filas.Contains(mudanca.Queue)) throw new RecusaDoCrm("Escolha uma fila válida.", 400);
-            if (mudanca.AgentId is not null && (mudanca.AgentId == Eu || Agentes.All(a => a.Id != mudanca.AgentId)))
-                throw new RecusaDoCrm("Escolha outro atendente habilitado na fila de destino.", 400);
-            if (c.Pedido is not null) throw new RecusaDoCrm("Já existe uma transferência aguardando aceite. Cancele antes de solicitar outra.", 409);
-            var contexto = (mudanca.Note ?? "").Trim();
-            if (contexto.Length > 2000) throw new RecusaDoCrm("Confira a fila e o contexto opcional de até 2.000 caracteres.", 400);
-            var agora = DateTimeOffset.UtcNow;
-            if (mudanca.AgentId is { } para)
-            {
-                c.Pedir(new AppPendingTransfer(Guid.NewGuid().ToString("D"), Eu, para, contexto, agora), mudanca.Queue);
-                c.Audit.Add(new(agora, Nome(Eu), $"Solicitou transferência para {Nome(para)} / {mudanca.Queue}; aguardando aceite"));
-            }
-            else
-            {
-                if (contexto.Length > 0) c.Notes.Add(new(Guid.NewGuid().ToString("D"), "Encaminhamento à fila: " + contexto, Eu, agora));
-                c.AgentId = null;
-                c.Queue = mudanca.Queue;
-                c.Audit.Add(new(agora, Nome(Eu), $"Encaminhou para a fila {c.Queue}, sem responsável"));
-            }
-            Gravar(c, agora);
-            return Foto(c);
-        }
-    }
-
-    /// <summary>
-    /// Como o CRM (<c>Store.DecideTransfer</c>): aceitar e recusar são de quem recebe; cancelar, de quem pediu; recusar
-    /// pede o motivo (3 a 500 letras); repetir a mesma decisão é inofensivo. Aqui todo mundo é a <see cref="Eu"/>: ela
-    /// aceita o que pediram para ela e cancela o que ela pediu.
-    /// </summary>
-    public async Task<AppTransferDecided> DecidirTransferenciaAsync(int usuarioId, string pedidoId, string acao, AppTransferDecision decisao,
-        CancellationToken ct = default)
-    {
-        await EntrarAsync(ct);
-        lock (trava)
-        {
-            if (acao is not ("accept" or "reject" or "cancel")) throw new RecusaDoCrm("Ação inválida.", 400);
-            var c = conversas.FirstOrDefault(x => x.Pedido?.Id == pedidoId || x.Decididos.ContainsKey(pedidoId))
-                    ?? throw new RecusaDoCrm("Transferência não encontrada.", 404);
-            if (c.Decididos.TryGetValue(pedidoId, out var ja))
-                return ja == acao ? new AppTransferDecided(c.Id) : throw new RecusaDoCrm("Esta transferência não está mais pendente.", 409);
-            var pedido = c.Pedido!;
-            if (acao == "cancel" ? pedido.From != Eu : pedido.To != Eu) throw new RecusaDoCrm("Esta solicitação não pode ser alterada por você.", 403);
-            var motivo = (decisao.Reason ?? "").Trim();
-            if (motivo.Length > 500 || acao == "reject" && motivo.Length < 3) throw new RecusaDoCrm("Ao recusar, informe um motivo de 3 a 500 caracteres.", 400);
-            var agora = DateTimeOffset.UtcNow;
-            if (acao == "accept")
-            {
-                c.AgentId = Eu;
-                c.Queue = c.FilaDoPedido;
-                if (pedido.Note.Length > 0) c.Notes.Add(new(Guid.NewGuid().ToString("D"), "Transferência: " + pedido.Note, pedido.From, agora));
-            }
-            var verbo = acao == "accept" ? "Aceitou" : acao == "reject" ? "Recusou" : "Cancelou";
-            c.Audit.Add(new(agora, Nome(Eu), verbo + " a transferência" + (motivo.Length > 0 ? ": " + motivo : "")));
-            c.Decidir(acao);
-            Gravar(c, agora);
-            return new AppTransferDecided(c.Id);
-        }
-    }
-
     public async Task<AppConversation> ReabrirAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
     {
         await EntrarAsync(ct);
@@ -1463,76 +1403,27 @@ public sealed class CrmDeMentira : IClienteDoCrm
             // A regra do CRM (SituacaoDaConversa.cs, semdor-crm #73): idempotente; Resolvido conclui; Não resolvido reabre.
             var c = Achar(conversaId);
             if (marcacao.Reason is not (null or "scheduled")) throw new RecusaDoCrm("Motivo inválido.", 400);
+            if (marcacao.Resolved) LiberarTrava(c); // o Resolver de quem tem a trava a solta (o de outra pessoa, não)
             if (marcacao.Resolved ? c.ResolvedAt is not null && c.ResolvedReason == marcacao.Reason : c.ResolvedAt is null) return Foto(c);
             Conferir(c, marcacao.Version);
             var agora = DateTimeOffset.UtcNow;
             if (marcacao.Resolved)
             {
-                c.ResolvedAt = agora; c.ResolvedBy = Eu; c.ResolvedReason = marcacao.Reason;
+                if (c.Messages.Any(m => m.Status == "sending")) throw new RecusaDoCrm("Aguarde o envio em andamento.", 409);
+                c.ResolvedAt = agora; c.ResolvedBy = QuemAge; c.ResolvedReason = marcacao.Reason;
                 if (!c.Closed)
                 {
-                    c.Resolutions.Add(new(marcacao.Reason == "scheduled" ? "scheduled" : "resolved", "Marcado como resolvido na conversa.", Eu, agora));
+                    c.Resolutions.Add(new(marcacao.Reason == "scheduled" ? "scheduled" : "resolved", "Marcado como resolvido na conversa.", QuemAge, agora));
                     c.Closed = true; c.ClosedAt = agora;
                 }
-                c.Audit.Add(new(agora, Nome(Eu), "Marcou como resolvido"));
+                c.Audit.Add(new(agora, Nome(QuemAge), "Marcou como resolvido"));
             }
             else
             {
                 c.ResolvedAt = null; c.ResolvedBy = null; c.ResolvedReason = null;
                 c.Closed = false; c.ClosedAt = null;
-                c.Audit.Add(new(agora, Nome(Eu), "Marcou como não resolvido"));
+                c.Audit.Add(new(agora, Nome(QuemAge), "Marcou como não resolvido"));
             }
-            Gravar(c, agora);
-            return Foto(c);
-        }
-    }
-
-    public async Task<AppConversation> DevolverAFilaAsync(int usuarioId, string conversaId, AppChange mudanca, CancellationToken ct = default)
-    {
-        await EntrarAsync(ct);
-        lock (trava)
-        {
-            // O Reassign do CRM (ReceptionHandoffs.cs): só a gestão — a "ana" da prévia é supervisora.
-            var c = Achar(conversaId);
-            Conferir(c, mudanca.Version);
-            if (c.Closed || c.AgentId is null) throw new RecusaDoCrm("O atendimento já está encerrado ou sem responsável. Atualize a conversa.", 409);
-            if (mudanca.Queue is null || !Filas.Contains(mudanca.Queue)) throw new RecusaDoCrm("Escolha uma fila válida.", 400);
-            if (mudanca.AgentId is not null && Agentes.All(a => a.Id != mudanca.AgentId))
-                throw new RecusaDoCrm("O atendente não está habilitado na fila de destino.", 400);
-            if (mudanca.AgentId == c.AgentId && mudanca.Queue == c.Queue) throw new RecusaDoCrm("Escolha outro responsável ou outra fila.", 409);
-            var contexto = (mudanca.Note ?? "").Trim();
-            if (contexto.Length is < 5 or > 2000) throw new RecusaDoCrm("Registre o motivo e o próximo passo em 5 a 2.000 caracteres.", 400);
-            var agora = DateTimeOffset.UtcNow;
-            c.Notes.Add(new(Guid.NewGuid().ToString("D"), "Reorganização: " + contexto, Eu, agora));
-            var antes = $"{c.Queue} / {Pessoa(c.AgentId)}";
-            c.AgentId = mudanca.AgentId;
-            c.Queue = mudanca.Queue;
-            c.Audit.Add(new(agora, Nome(Eu), $"Reorganizou atendimento de {antes} para {c.Queue} / {Pessoa(c.AgentId)}"));
-            Gravar(c, agora);
-            return Foto(c);
-        }
-    }
-
-    public async Task<AppConversation> EncerrarAsync(int usuarioId, string conversaId, AppClose encerramento, CancellationToken ct = default)
-    {
-        await EntrarAsync(ct);
-        lock (trava)
-        {
-            var c = Achar(conversaId);
-            Conferir(c, encerramento.Version);
-            Dono(c);
-            if (!Resultados.TryGetValue(encerramento.Outcome ?? "", out var rotulo)) throw new RecusaDoCrm("Selecione o resultado do atendimento.", 400);
-            var resumo = encerramento.Summary?.Trim() ?? "";
-            if (resumo.Length is < 5 or > 1500) throw new RecusaDoCrm("Descreva o resultado em 5 a 1.500 caracteres.", 400);
-            var agora = DateTimeOffset.UtcNow;
-            var retorno = encerramento.Outcome == "followup";
-            if (retorno && ((encerramento.NextStep?.Trim().Length ?? 0) is < 5 or > 200
-                            || encerramento.DueAt is not { } prazo || prazo <= agora || prazo > agora.AddYears(1)))
-                throw new RecusaDoCrm("Informe o próximo passo e um prazo futuro de até um ano.", 400);
-            c.Resolutions.Add(new(encerramento.Outcome!, resumo, Eu, agora));
-            c.Closed = true;
-            c.ClosedAt = agora;
-            c.Audit.Add(new(agora, Nome(Eu), "Concluiu: " + rotulo + (retorno ? " · retorno registrado" : "")));
             Gravar(c, agora);
             return Foto(c);
         }
@@ -1581,8 +1472,6 @@ public sealed class CrmDeMentira : IClienteDoCrm
         {
             var c = Achar(conversaId);
             if (c.Sender == RemetenteSms) throw new RecusaDoCrm("SMS envia somente texto: sem modelos, anexos, botões ou citações.", 400);
-            if (!c.Closed && c.AgentId is { } dono && dono != Eu)
-                throw new RecusaDoCrm("Esta conversa está com outra pessoa. Peça a transferência para anexar.", 409);
             var tipo = string.IsNullOrWhiteSpace(mime) ? "application/octet-stream" : mime.Trim();
             if (gravacao && TipoDoAnexo(tipo) != "AUDIO") throw new RecusaDoCrm("A gravação precisa conter áudio.", 400);
             var nomeFinal = gravacao ? MidiaDaConversa.NomeDaGravacao(tipo) : string.IsNullOrWhiteSpace(nome) ? "arquivo" : nome.Trim();
@@ -1629,20 +1518,23 @@ public sealed class CrmDeMentira : IClienteDoCrm
         if (c.Version != versao) throw new RecusaDoCrm("A conversa mudou. Atualize e tente novamente.", 409);
     }
 
-    private static void Dono(Conversa c)
-    {
-        if (c.Closed || c.AgentId != Eu) throw new RecusaDoCrm("Assuma uma conversa aberta antes de alterar ou responder.", 409);
-    }
-
-    /// <summary>Escrever é assumir (TakeForSending do CRM): sem dono assume, encerrada reabre. A de outra pessoa já foi recusada antes.</summary>
+    /// <summary>
+    /// Escrever é assumir (TakeForSending do CRM): sem dono assume, encerrada reabre. A de outra pessoa continua com ela —
+    /// todos escrevem (nov/2026), e a trilha diz quem respondeu.
+    /// </summary>
     private static void AssumirAoEscrever(Conversa c, DateTimeOffset agora)
     {
-        if (!c.Closed && c.AgentId == Eu) return;
+        if (!c.Closed && c.AgentId == QuemAge) return;
+        if (!c.Closed && c.AgentId is not null)
+        {
+            c.Audit.Add(new(agora, Nome(QuemAge), "Respondeu na conversa de " + Nome(c.AgentId)));
+            return;
+        }
         var reabriu = c.Closed;
         c.Closed = false;
         c.ClosedAt = null;
-        c.AgentId = Eu;
-        c.Audit.Add(new(agora, Nome(Eu), reabriu ? "Reabriu ao escrever para o paciente" : "Assumiu ao escrever para o paciente"));
+        c.AgentId = QuemAge;
+        c.Audit.Add(new(agora, Nome(QuemAge), reabriu ? "Reabriu ao escrever para o paciente" : "Assumiu ao escrever para o paciente"));
     }
 
     /// <summary>A mensagem que vai sair: texto (o SMS sem acento), modelo preenchido ou anexo.</summary>
@@ -1655,16 +1547,16 @@ public sealed class CrmDeMentira : IClienteDoCrm
             var valores = escolha.Parameters ?? [];
             if (valores.Length != modelo.Parameters || valores.Any(string.IsNullOrWhiteSpace))
                 throw new RecusaDoCrm("Preencha todas as variáveis do modelo.", 400);
-            return new AppMessage(r.Id, "out", ModeloDoWhatsApp.Previa(modelo, valores), "TEMPLATE", Eu, default, "sending",
+            return new AppMessage(r.Id, "out", ModeloDoWhatsApp.Previa(modelo, valores), "TEMPLATE", QuemAge, default, "sending",
                 Template: escolha, ReplyToId: r.ReplyToId);
         }
         if (r.AttachmentId is { } anexoId)
         {
             if (!anexos.TryGetValue(anexoId, out var anexo) || anexo.ConversaId != c.Id) throw new RecusaDoCrm("Anexo não encontrado. Envie o arquivo de novo.", 400);
-            return new AppMessage(r.Id, "out", r.Text ?? "", TipoDoAnexo(anexo.Mime), Eu, default, "sending",
+            return new AppMessage(r.Id, "out", r.Text ?? "", TipoDoAnexo(anexo.Mime), QuemAge, default, "sending",
                 AttachmentId: anexo.Id, FileName: anexo.Nome, ReplyToId: r.ReplyToId);
         }
-        return new AppMessage(r.Id, "out", sms ? RelogioDaPrevia.SemAcento(r.Text) : r.Text, "TEXT", Eu, default, "sending", ReplyToId: r.ReplyToId);
+        return new AppMessage(r.Id, "out", sms ? RelogioDaPrevia.SemAcento(r.Text) : r.Text, "TEXT", QuemAge, default, "sending", ReplyToId: r.ReplyToId);
     }
 
     private static string TipoDoAnexo(string mime) => mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? "IMAGE"
@@ -1700,12 +1592,6 @@ public sealed class CrmDeMentira : IClienteDoCrm
 
     private static void Gravar(Conversa c, DateTimeOffset agora)
     {
-        // Como o CRM (NormalizeConversationWorkflow): encerrar, trocar o responsável ou a fila derruba o pedido pendente.
-        if (c.Pedido is not null && (c.Closed || c.AgentId != c.DonoDoPedido || c.Queue != c.FilaDeOrigem))
-        {
-            c.Audit.Add(new(agora, "Sistema", "Solicitação de transferência invalidada: O atendimento foi encerrado ou teve o responsável/fila alterado."));
-            c.Decidir("invalidated");
-        }
         c.Version++;
         c.UpdatedAt = agora;
     }
@@ -1717,8 +1603,6 @@ public sealed class CrmDeMentira : IClienteDoCrm
         => lidas.TryGetValue((usuarioId, c.Id), out var n) ? n : Math.Max(0, c.Recebidas - c.NaoLidasIniciais);
 
     private static string Nome(string? agente) => Agentes.FirstOrDefault(a => a.Id == agente)?.Name ?? agente ?? "";
-
-    private static string Pessoa(string? agente) => agente is null ? "fila sem responsável" : Nome(agente);
 
     // ==================================================================== entrada, falhas e fichas
 
@@ -1794,13 +1678,13 @@ public sealed class CrmDeMentira : IClienteDoCrm
 
     private AppConversation Foto(Conversa c) => new(c.Id, c.Name, c.Contact, c.Channel, c.Sender, c.Queue, c.AgentId, c.Closed,
         c.Version, c.UpdatedAt, c.LastIncoming, c.PatientId, c.PatientName, c.Messages.ToArray(), c.Notes.ToArray(),
-        c.Audit.OrderBy(a => a.At).ToArray(), c.Resolutions.ToArray(), c.ClosedAt, c.Pedido,
+        c.Audit.OrderBy(a => a.At).ToArray(), c.Resolutions.ToArray(), c.ClosedAt, null,
         Labels: c.Labels.ToArray(), Typing: EscrevendoNaPrevia.GetValueOrDefault(c.Id, []), Scheduled: c.Agendadas.ToArray(),
-        InboxState: c.Situacao, ResolvedAt: c.ResolvedAt, ResolvedBy: c.ResolvedBy, ResolvedReason: c.ResolvedReason);
+        InboxState: c.Situacao, ResolvedAt: c.ResolvedAt, ResolvedBy: c.ResolvedBy, ResolvedReason: c.ResolvedReason, Lock: TravaDeOutra(c));
 
     private AppConversationSummary Linha(Conversa c, int usuarioId)
     {
-        var ultima = c.Messages.LastOrDefault();
+        var ultima = Vitrine(c);
         var ultimaSaida = c.Messages.LastOrDefault(m => m.Direction == "out");
         return new AppConversationSummary(c.Id, c.Name, c.Contact, c.Channel, c.Sender, c.Queue, c.AgentId, c.Closed, c.Version,
             c.UpdatedAt, c.LastIncoming, c.PatientId, c.PatientName, Math.Max(0, c.Recebidas - Lidas(c, usuarioId)),
@@ -1810,8 +1694,23 @@ public sealed class CrmDeMentira : IClienteDoCrm
             PreviewDirection: ultima?.Direction ?? "in", PreviewStatus: ultima?.Status ?? "",
             // A regra do CRM (Program.cs): a etiqueta só vale enquanto o paciente espera a clínica.
             Semdor: SemDor != ModoDoSemDor.Desligado && !c.Closed && ultima?.Direction == "in" ? Etiquetas.GetValueOrDefault(c.Id) : null,
-            PendingTransfer: c.Pedido, Labels: c.Labels.ToArray(), Pinned: fixadas.Contains(c.Id),
-            InboxState: c.Situacao, ResolvedAt: c.ResolvedAt, ResolvedBy: c.ResolvedBy, ResolvedReason: c.ResolvedReason);
+            PendingTransfer: null, Labels: c.Labels.ToArray(), Pinned: fixadas.Contains(c.Id),
+            InboxState: c.Situacao, ResolvedAt: c.ResolvedAt, ResolvedBy: c.ResolvedBy, ResolvedReason: c.ResolvedReason, Lock: TravaDeOutra(c));
+    }
+
+    /// <summary>
+    /// A mensagem que a linha mostra, como o <c>VitrineDaLista</c> do CRM (dez/2026): a automática do FIM (o menu, o lembrete)
+    /// é pulada enquanto a última fala de gente é do paciente — ele ainda espera a recepção.
+    /// </summary>
+    private static AppMessage? Vitrine(Conversa c)
+    {
+        for (var i = c.Messages.Count - 1; i >= 0; i--)
+        {
+            var m = c.Messages[i];
+            if (m.Direction == "out" && (string.IsNullOrWhiteSpace(m.AgentId) || m.AgentId == "automation")) continue;
+            return m.Direction == "in" ? m : c.Messages[^1];
+        }
+        return c.Messages.LastOrDefault();
     }
 
     private sealed record Anexo(string Id, string ConversaId, string Nome, string Mime, byte[] Bytes);
@@ -1849,30 +1748,6 @@ public sealed class CrmDeMentira : IClienteDoCrm
         public List<string> Labels { get; } = new();
         /// <summary>"Enviar mais tarde" (§16), como o CRM devolve em AppConversation.Scheduled.</summary>
         public List<AppScheduledMessage> Agendadas { get; } = new();
-
-        /// <summary>O pedido de transferência para uma pessoa que espera o aceite (o AppPendingTransfer do CRM).</summary>
-        public AppPendingTransfer? Pedido { get; private set; }
-        /// <summary>Com quem e em que fila a conversa estava quando o pedido nasceu (mudou, o pedido cai), e para que fila ele leva.</summary>
-        public string? DonoDoPedido { get; private set; }
-        public string FilaDeOrigem { get; private set; } = "";
-        public string FilaDoPedido { get; private set; } = "";
-        /// <summary>Os pedidos já decididos (id → ação): repetir a mesma decisão é inofensivo, como no CRM.</summary>
-        public Dictionary<string, string> Decididos { get; } = new();
-
-        public void Pedir(AppPendingTransfer pedido, string fila)
-        {
-            Pedido = pedido;
-            DonoDoPedido = AgentId;
-            FilaDeOrigem = Queue;
-            FilaDoPedido = fila;
-        }
-
-        public void Decidir(string acao)
-        {
-            if (Pedido is null) return;
-            Decididos[Pedido.Id] = acao;
-            Pedido = null;
-        }
 
         /// <summary>A ficha que a recepção já conferiu (procurada no banco na primeira chamada).</summary>
         public PessoasDoWhatsApp.Pessoa? Ficha { get; set; }
@@ -1946,6 +1821,17 @@ public sealed class CrmDeMentira : IClienteDoCrm
             return Tocar(at);
         }
 
+        /// <summary>Marcada como resolvida (o que o <c>MarcarSituacao</c> do CRM grava): conclui e fecha.</summary>
+        public Conversa Resolvida(DateTimeOffset at, string agente)
+        {
+            ResolvedAt = at; ResolvedBy = agente; ResolvedReason = null;
+            Resolutions.Add(new AppResolution("resolved", "Marcado como resolvido na conversa.", agente, at));
+            Audit.Add(new AppAudit(at, Nome(agente), "Marcou como resolvido"));
+            Closed = true;
+            ClosedAt = at;
+            return Tocar(at);
+        }
+
         public Conversa Reaberta(DateTimeOffset at)
         {
             Closed = false;
@@ -1970,10 +1856,11 @@ public sealed class CrmDeMentira : IClienteDoCrm
         => ModeloDoWhatsApp.Previa(Modelos.Single(m => m.Name == nome), valores);
 
     /// <summary>
-    /// As nove conversas de <c>CONVERSAS</c> do mockup, nas horas do <see cref="RelogioDaPrevia"/>.
-    /// Os horários que as mensagens citam são OS DA AGENDA que a semente marca (a mesma conta).
-    /// Onde o mockup simplifica o que o CRM faz, vale o CRM: quem anotou ou escreveu é o dono da
-    /// conversa (escrever é assumir), e a conversa encerrada que recebe mensagem reabre sem dono.
+    /// As dez conversas da prévia, nas horas do <see cref="RelogioDaPrevia"/>. Os horários que as mensagens citam são OS DA
+    /// AGENDA que a semente marca (a mesma conta). A caixa única (dez/2026): cada conversa traz a etiqueta da opção que o
+    /// paciente escolheu na saudação (a da Terezinha, que respondeu ao lembrete, nenhuma); a Fernanda foi resolvida depois
+    /// do convite e o Antônio encerrado — os dois, só a busca acha. Os responsáveis antigos (AgentId) ficam como o CRM os
+    /// guardou: a tela não os mostra, e a auditoria do atendimento ainda os usa.
     /// </summary>
     private static List<Conversa> Semear()
     {
@@ -1989,6 +1876,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         var opcao2 = R(6, 9, 30);
         var maria = new Conversa(Ids.Maria, PessoasDoWhatsApp.Maria.Nome, PessoasDoWhatsApp.Maria.NoCrm, RemetenteWhatsApp)
             { Ficha = PessoasDoWhatsApp.Maria, NaoLidasIniciais = 1 };
+        maria.Labels.Add(Opcao("SemDor Acupuntura"));
         maria.Evento(T(-1, 16, 19), bruna, "Assumiu ao escrever para o paciente")
             .Enviada(T(-1, 16, 20), "bruna", $"Boa tarde, Maria! Lembrando que amanhã às {RelogioDaPrevia.Hora(sessaoMaria)} você tem acupuntura com a Dra. Helena. "
                 + "Qualquer coisa é só responder por aqui.", "seen")
@@ -2019,13 +1907,14 @@ public sealed class CrmDeMentira : IClienteDoCrm
         // ----- Novo contato: sem ficha, duas mensagens sem resposta.
         var novo = new Conversa(Ids.NovoContato, PessoasDoWhatsApp.NovoContato.NoCrm, PessoasDoWhatsApp.NovoContato.NoCrm, RemetenteWhatsApp)
             { NaoLidasIniciais = 2 };
-        // O menu automático do CRM antes de alguém entrar (F3, pedido do dono 24/11: a tela o mostra COMPACTO, numa linha).
-        novo.Enviada(T(0, 9, 26), "automation", "Olá! Para agilizar, escolha o atendimento:\n\n1. Clínica da dor\n_Bloqueios e infiltrações._\n\n"
-                + "2. Acupuntura\n_Sessões com hora marcada._\n\n3. Outras especialidades\n_Consultas com a equipe._", "seen")
+        // A saudação do CRM antes de alguém entrar (F3, pedido do dono 24/11: a tela a mostra COMPACTA, numa linha). O "2" põe a
+        // conversa no filtro SemDor Acupuntura (dez/2026): ninguém a recebe sozinho.
+        novo.Enviada(T(0, 9, 26), "automation", SaudacaoComOpcoes(), "seen")
             .Recebida(T(0, 9, 27), "2")
-            .Enviada(T(0, 9, 27), "automation", "Certo! Seu atendimento foi encaminhado para *Acupuntura*. Em instantes nossa equipe continua por aqui.", "seen")
+            .Enviada(T(0, 9, 27), "automation", "Certo! Seu atendimento foi encaminhado para *SemDor Acupuntura*. Em instantes nossa equipe continua por aqui.", "seen")
             .Recebida(T(0, 9, 29), "Bom dia, gostaria de saber o valor da acupuntura")
             .Recebida(T(0, 9, 30), "É para a minha mãe, 72 anos, dor no joelho");
+        novo.Labels.Add(Opcao("SemDor Acupuntura"));
         lista.Add(novo);
 
         // ----- Terezinha: o telefone está em DUAS fichas (ela e o filho Pedro); a conversa não tem ficha.
@@ -2041,6 +1930,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         var sessaoCarlos = R(0, 16, 0);
         var carlos = new Conversa(Ids.Carlos, PessoasDoWhatsApp.Carlos.Nome, PessoasDoWhatsApp.Carlos.NoCrm, RemetenteWhatsApp)
             { Ficha = PessoasDoWhatsApp.Carlos, AgentId = Eu };
+        carlos.Labels.Add(Opcao("Clínica SemDor"));
         carlos.Evento(T(-2, 10, 58), ana, "Assumiu ao escrever para o paciente")
             .Enviada(T(-2, 10, 58), Eu, $"Bom dia, Carlos! Sua próxima sessão de BSV ficou para {RelogioDaPrevia.Quando(sessaoCarlos)} com o Dr. Marcos, combinado?", "seen")
             .Recebida(T(-2, 11, 5), "Ok, obrigado")
@@ -2053,6 +1943,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         var sessaoJoao = R(0, 15, 0);
         var joao = new Conversa(Ids.Joao, PessoasDoWhatsApp.Joao.Nome, PessoasDoWhatsApp.Joao.NoCrm, RemetenteWhatsApp)
             { Ficha = PessoasDoWhatsApp.Joao, AgentId = Eu };
+        joao.Labels.Add(Opcao("Clínica SemDor"));
         joao.Enviada(T(0, 6, 0), "automation", Texto(ModeloLembrete, "João", "hoje às " + RelogioDaPrevia.Hora(sessaoJoao)), "seen",
                 Modelo(ModeloLembrete, "João", "hoje às " + RelogioDaPrevia.Hora(sessaoJoao)))
             // O pedido médico em PDF e um vídeo que o provedor não entregou (a foto do "Tentar de novo").
@@ -2069,6 +1960,7 @@ public sealed class CrmDeMentira : IClienteDoCrm
         var sessaoRoberto = R(6, 9, 30);
         var roberto = new Conversa(Ids.Roberto, PessoasDoWhatsApp.Roberto.Nome, PessoasDoWhatsApp.Roberto.NoCrm, RemetenteWhatsApp)
             { Ficha = PessoasDoWhatsApp.Roberto, AgentId = Eu };
+        roberto.Labels.Add(Opcao("Clínica SemDor"));
         roberto.Recebida(T(-1, 16, 48), "Boa tarde, preciso trocar a sessão da semana que vem, dá pra ser de manhã?")
             // A mídia (24/10): a foto do pedido e a nota de voz que o paciente mandou; o PDF que a Ana mandou.
             .RecebidaComMidia(T(-1, 16, 49), "IMAGE", "Esse é o pedido do médico", MidiaDeExemplo.Foto)
@@ -2086,7 +1978,8 @@ public sealed class CrmDeMentira : IClienteDoCrm
         roberto.Messages[serveSim] = roberto.Messages[serveSim] with { ReplyToId = oferta.Id };
         lista.Add(roberto);
 
-        // ----- Fernanda: retenção — o convite foi ontem, pelo modelo (a janela estava fechada desde a última sessão).
+        // ----- Fernanda: retenção — o convite foi ontem, pelo modelo (a janela estava fechada desde a última sessão), e a
+        // Bruna marcou a conversa como resolvida: saiu da caixa, a busca acha, e a resposta da Fernanda a traria de volta.
         var fernanda = new Conversa(Ids.Fernanda, PessoasDoWhatsApp.Fernanda.Nome, PessoasDoWhatsApp.Fernanda.NoCrm, RemetenteWhatsApp)
             { Ficha = PessoasDoWhatsApp.Fernanda };
         fernanda.Evento(T(-20, 10, 18), bruna, "Assumiu o atendimento humano; respostas automáticas suspensas");
@@ -2097,12 +1990,15 @@ public sealed class CrmDeMentira : IClienteDoCrm
         fernanda.Closed = false;
         fernanda.ClosedAt = null;
         fernanda.Enviada(T(-1, 15, 10, 5), "bruna", Texto(ModeloRecall, "Fernanda"), "delivered", Modelo(ModeloRecall, "Fernanda"));
+        fernanda.Labels.Add(Opcao("Clínica Mater Yang"));
+        fernanda.Resolvida(T(-1, 15, 11), "bruna");
         lista.Add(fernanda);
 
         // ----- Antônio: por SMS (sem acento) e encerrada com "Agendamento realizado".
         var sessaoAntonio = R(3, 10, 0);
         var antonio = new Conversa(Ids.Antonio, PessoasDoWhatsApp.Antonio.Nome, PessoasDoWhatsApp.Antonio.NoCrm, RemetenteSms)
             { Ficha = PessoasDoWhatsApp.Antonio, AgentId = "bruna" };
+        antonio.Labels.Add(Opcao("Clínica SemDor"));
         antonio.Recebida(T(-1, 11, 2), "Bom dia quero marcar o bloqueio")
             .Evento(T(-1, 11, 20), bruna, "Assumiu ao escrever para o paciente")
             .Enviada(T(-1, 11, 20, 5), "bruna", RelogioDaPrevia.SemAcento(
@@ -2118,18 +2014,16 @@ public sealed class CrmDeMentira : IClienteDoCrm
             .Enviada(T(-2, 15, 12), "bruna", Texto(ModeloRecall, "Alzira"), "seen", Modelo(ModeloRecall, "Alzira"))
             .Recebida(T(-1, 17, 40), "Oi Bruna, obrigada por lembrar. Eu quero voltar sim, mas só depois da viagem da minha filha, daqui a umas duas semanas")
             .Evento(T(-1, 17, 40, 10), "Recall", "Paciente respondeu ao recall; equipe deve acompanhar o retorno");
+        alzira.Labels.Add(Opcao("Outras especialidades"));
         lista.Add(alzira);
 
-        // ----- Lúcia: escreveu de um número sem ficha, com a Bruna; o @SemDor leu como reação ao tratamento (atenção já).
+        // ----- Lúcia: escreveu de um número sem ficha; o @SemDor leu como reação ao tratamento (atenção já).
         var lucia = new Conversa(Ids.Lucia, PessoasDoWhatsApp.Lucia.Nome, PessoasDoWhatsApp.Lucia.NoCrm, RemetenteWhatsApp)
             { AgentId = "bruna", NaoLidasIniciais = 1 };
         lucia.Evento(T(-1, 15, 40), bruna, "Assumiu ao escrever para o paciente")
             .Enviada(T(-1, 15, 40, 5), "bruna", "Boa tarde, Lúcia! Qualquer dúvida depois da sessão, é só escrever por aqui.", "seen")
-            .Recebida(T(0, 10, 6), "Bom dia. Depois da acupuntura de ontem o braço ficou inchado e vermelho onde colocaram a agulha, e está doendo. É normal?")
-            // A Bruna está no caixa e pediu para a Ana assumir (R7): a Ana vê "Bruna Reis quer passar esta conversa para você".
-            .Evento(T(0, 10, 9), bruna, "Solicitou transferência para " + ana + " / Recepção; aguardando aceite");
-        lucia.Pedir(new AppPendingTransfer("0f6a1e2b-7000-4c3d-9a10-000000000010", "bruna", Eu,
-            "Reação no braço depois da acupuntura de ontem. Estou no caixa: você vê com a Dra. Helena?", T(0, 10, 9)), "Recepção");
+            .Recebida(T(0, 10, 6), "Bom dia. Depois da acupuntura de ontem o braço ficou inchado e vermelho onde colocaram a agulha, e está doendo. É normal?");
+        lucia.Labels.Add(Opcao("SemDor Acupuntura"));
         lista.Add(lucia);
 
         return lista;

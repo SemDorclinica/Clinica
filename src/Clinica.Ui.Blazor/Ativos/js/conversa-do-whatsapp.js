@@ -104,3 +104,26 @@ export function mostrarHorariosDoDia() {
         if (el) el.scrollIntoView({ block: 'nearest' });
     }, 60);
 }
+
+// 7) O painel do contato na gaveta (dez/2026, docs/whatsapp-caixa-unica.md): ao abrir, o foco vai para a seta "Voltar à
+//    conversa" só DEPOIS de o painel terminar de deslizar. Ler o estilo inicia a transição que a classe .aberta pediu; sem
+//    transição (prefers-reduced-motion) o foco vai na hora. Se o painel fechar antes do fim, a animação é cancelada, a
+//    promessa recusa e o foco fica onde está. Sempre sem rolar: a .pagina.wa tem overflow:hidden, e o foco comum a rolaria.
+export function focarDepoisDaTransicao(painel, alvo) {
+    if (!painel || !alvo) return;
+    getComputedStyle(painel).transform;
+    const focar = () => {
+        if (painel.classList.contains('aberta') && getComputedStyle(painel).visibility === 'visible') alvo.focus({ preventScroll: true });
+    };
+    const animacoes = painel.getAnimations ? painel.getAnimations() : [];
+    if (animacoes.length === 0) { focar(); return; }
+    Promise.all(animacoes.map(a => a.finished)).then(focar, () => { });
+}
+
+// Ao voltar à conversa, o foco cai no nome, mas só se estava no painel (ou em lugar nenhum): não rouba o foco de quem já
+// clicou noutro lugar.
+export function voltarDoPainel(painel, nome) {
+    if (!nome) return;
+    const ativo = document.activeElement;
+    if (!ativo || ativo === document.body || (painel && painel.contains(ativo))) nome.focus({ preventScroll: true });
+}

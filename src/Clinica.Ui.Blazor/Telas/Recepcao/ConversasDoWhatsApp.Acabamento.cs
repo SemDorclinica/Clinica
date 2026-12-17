@@ -62,8 +62,51 @@ public partial class ConversasDoWhatsApp
                 Clinica.Application.Diagnostico.Registrar("Blazor — as teclas da conversa do WhatsApp não foram ligadas", ex);
             }
         }
+        var focou = _focarBusca || _focarCampo;
         if (_focarBusca) { _focarBusca = false; await FocarAsync(_buscaEl); }
         else if (_focarCampo) { _focarCampo = false; await FocarAsync(_campoEl); }
+        await FocoDoPainelAoLadoAsync(focou);
+    }
+
+    // ---------------------------------------------------------------- o painel do contato na gaveta: o teclado
+
+    private ElementReference _painelEl, _setaEl, _nomeEl;
+    private IJSObjectReference? _moduloDoFoco;
+
+    /// <summary>O painel aberto no último desenho (só no modo ao lado): o foco anda quando ele MUDA, não a cada desenho.</summary>
+    private bool _painelAbertoNoDesenho;
+
+    /// <summary>
+    /// Na gaveta (modo ao lado) o painel do contato cobre a conversa inteira: ela fica <c>inert</c> por trás (o Tab e o leitor
+    /// de tela não andam pelos botões escondidos), e o Esc dentro do painel volta à conversa em vez de fechar a gaveta.
+    /// Na aba o painel é uma coluna ao lado, e nada disso vale.
+    /// </summary>
+    private bool PainelCobreAConversa => AoLado is not null && _fichaAberta;
+
+    /// <summary>O Esc no painel da gaveta: o mesmo "fechar uma coisa" do atalho da aba (o que está por cima sai primeiro).</summary>
+    private void TeclaNoPainel(KeyboardEventArgs e)
+    {
+        if (PainelCobreAConversa && e.Key == "Escape") FecharUmaCoisa();
+    }
+
+    /// <summary>
+    /// Abriu o painel na gaveta: o foco vai para a seta "Voltar à conversa", mas só DEPOIS de o painel terminar de deslizar
+    /// (js: focarDepoisDaTransicao) — o foco no meio da transição não deve brigar com ela. Voltou (seta, Esc): o foco cai no
+    /// nome, se estava no painel (ou em lugar nenhum); se o próprio fechamento já pediu o campo ou a busca, quem ganha é ele.
+    /// </summary>
+    private async Task FocoDoPainelAoLadoAsync(bool jaFocou)
+    {
+        if (AoLado is null || _fichaAberta == _painelAbertoNoDesenho) return;
+        _painelAbertoNoDesenho = _fichaAberta;
+        if (jaFocou) return;
+        try
+        {
+            _moduloDoFoco ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuloDaConversa);
+            if (_moduloDoFoco is null) return; // o teste, sem navegador
+            if (_fichaAberta) await _moduloDoFoco.InvokeVoidAsync("focarDepoisDaTransicao", _painelEl, _setaEl);
+            else await _moduloDoFoco.InvokeVoidAsync("voltarDoPainel", _painelEl, _nomeEl);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
     }
 
     // O campo pode não estar na tela (janela fechada, encerrada): sem ele, o foco fica onde estava. SEM ROLAR: no

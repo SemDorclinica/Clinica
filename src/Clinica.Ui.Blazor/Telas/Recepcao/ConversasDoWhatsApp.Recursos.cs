@@ -22,7 +22,6 @@ public partial class ConversasDoWhatsApp
     private AppLabel[] _etiquetas = [];
     private AppPins? _fixadas;
     private AppShareOptions? _compartilhar;
-    private string? _etiquetaDoFiltro;
     private readonly HashSet<string> _automaticasAbertas = new(StringComparer.Ordinal);
     private string? _reagindoA;
     private AcaoDoClipe? _escolhendo;
@@ -51,17 +50,13 @@ public partial class ConversasDoWhatsApp
         catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — WhatsApp: etiquetas e fixadas", ex); }
     }
 
-    /// <summary>As linhas da lista com as fixadas no topo (Tudo e Minhas) e o filtro da etiqueta escolhida.</summary>
-    private IReadOnlyList<LinhaDaConversa> LinhasComRecursos(IReadOnlyList<LinhaDaConversa> linhas, PainelDoWhatsApp painel)
-    {
-        if (_etiquetaDoFiltro is { } e)
-        {
-            var com = ConversasNaTela.IdsComEtiqueta(painel.Conversas, e);
-            linhas = linhas.Where(l => com.Contains(l.Id)).ToList();
-        }
-        return _fixadas is { } f && _filtro is FiltroDasConversas.Todas or FiltroDasConversas.Minhas
+    /// <summary>
+    /// As fixadas no topo, em qualquer filtro (como no WhatsApp). Na busca não: o achado vem do mais recente para o mais
+    /// antigo, abertas e resolvidas juntas (proposta aprovada, dez/2026).
+    /// </summary>
+    private IReadOnlyList<LinhaDaConversa> FixadasNoTopo(IReadOnlyList<LinhaDaConversa> linhas)
+        => _fixadas is { } f && string.IsNullOrWhiteSpace(_busca)
             ? ConversasNaTela.FixadasPrimeiro(linhas, l => l.Id, f.ConversationIds) : linhas;
-    }
 
     private bool Fixada(string id) => _fixadas?.ConversationIds.Contains(id) == true;
 
@@ -101,6 +96,7 @@ public partial class ConversasDoWhatsApp
     private async Task ReagirAsync(ConversaDoWhatsApp c, string emoji)
     {
         if (_reagindoA is not { } id || c.Conversa is not { } conversa) return;
+        if (Travada(c)) { _reagindoA = null; return; }
         _popover = Popover.Nenhum;
         var jaTem = conversa.Messages.FirstOrDefault(m => m.Id == id)?.Reactions?.Any(r => !r.FromPatient && r.Emoji == emoji) == true;
         await GravarNoCrmAsync(s => s.ReagirAsync(conversa, id, jaTem ? "" : emoji), null, "reagir à mensagem");
@@ -121,12 +117,21 @@ public partial class ConversasDoWhatsApp
         _ = PulsarAsync(conversa.Id);
     }
 
+    /// <summary>
+    /// O pulso de "escrevendo" — e, desde dez/2026, o que TOMA ou RENOVA a trava da conversa no CRM (quem digita é quem
+    /// responde). A resposta diz se a trava é de outra pessoa: a faixa aparece já, sem esperar a batida, e o texto que a
+    /// pessoa digitava fica no rascunho.
+    /// </summary>
     private async Task PulsarAsync(string conversaId)
     {
         try
         {
             using var escopo = Escopo();
-            await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().EscrevendoAsync(conversaId);
+            var digitando = await escopo.ServiceProvider.GetRequiredService<WhatsAppDaRecepcaoService>().EscrevendoAsync(conversaId);
+            if (Descartada) return;
+            var antes = _travas.De(conversaId, WhatsAppDaRecepcaoService.Agora);
+            _travas.Souber(conversaId, digitando.Lock);
+            if (antes?.AgentId != _travas.De(conversaId, WhatsAppDaRecepcaoService.Agora)?.AgentId) StateHasChanged();
         }
         catch (Exception ex) when (ex is RecusaDoCrm or CrmIndisponivel or InvalidOperationException) { /* "escrevendo" é ajuda: falhou, segue */ }
     }
@@ -149,7 +154,7 @@ public partial class ConversasDoWhatsApp
 
     private Task CompartilharAsync(ConversaDoWhatsApp c, string tipo, string? itemId, string sucesso)
     {
-        if (c.Conversa is not { } conversa) return Task.CompletedTask;
+        if (c.Conversa is not { } conversa || Travada(c)) return Task.CompletedTask;
         _popover = Popover.Nenhum;
         _escolhendo = null;
         return GravarNoCrmAsync(s => s.CompartilharAsync(conversa, tipo, itemId, Guid.NewGuid().ToString("D")), sucesso, "enviar pelo WhatsApp da clínica");
@@ -164,7 +169,7 @@ public partial class ConversasDoWhatsApp
     private async Task AgendarAsync(ConversaDoWhatsApp c, DateTimeOffset quando)
     {
         var r = Rascunho(c);
-        if (c.Conversa is not { } conversa || !r.TemConteudo) return;
+        if (c.Conversa is not { } conversa || !r.TemConteudo || Travada(c)) return;
         var texto = r.Texto;
         var anexo = r.Anexo?.Id;
         var nova = await GravarNoCrmAsync(s => s.AgendarAsync(conversa, texto, quando, anexo, r.IdDoEnvio),
@@ -257,7 +262,8 @@ public partial class ConversasDoWhatsApp
     // ---------------------------------------------------------------- "Tentar de novo"
 
     private Task TentarDeNovoAsync(ConversaDoWhatsApp c, ItemDaConversa m)
-        => c.Conversa is { } conversa && m.Id is { } id && EnvioLocal(conversa.Id, id) is { } local
+        => Travada(c) ? Task.CompletedTask
+            : c.Conversa is { } conversa && m.Id is { } id && EnvioLocal(conversa.Id, id) is { } local
             ? ReenviarNaHoraAsync(conversa, local) // o balão que não chegou ao CRM: o MESMO Id (EnvioNaHora)
             : c.Conversa is { } conversa2 && m.Id is { } id2
             ? GravarNoCrmAsync(s => s.TentarDeNovoAsync(conversa2, id2), "Enviada de novo.", "enviar de novo")
@@ -270,7 +276,7 @@ public partial class ConversasDoWhatsApp
     public async Task ColarArquivo(string nome, string mime, IJSStreamReference arquivo)
     {
         if (_aberta is not { Conversa: { } conversa } c || c.Sms || _painel?.Sessao.AttachmentsEnabled != true
-            || !Exigir(Permissao.EditarAgenda, "anexar um arquivo")) return;
+            || !Exigir(Permissao.EditarAgenda, "anexar um arquivo") || Travada(c)) return;
         _ocupado = true;
         try
         {

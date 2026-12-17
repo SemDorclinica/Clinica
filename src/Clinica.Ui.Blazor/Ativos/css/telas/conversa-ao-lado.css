@@ -1,6 +1,7 @@
 /* A CONVERSA AO LADO (out/2026, fase 2 do WhatsApp nativo — docs/whatsapp-nativo-implementacao.md):
    a gaveta à direita (CamadaDaConversaAoLado) e o MODO PAINEL da tela de conversa (.pagina.wa.wa-ao-lado:
-   sem a lista e sem a coluna da ficha). Arquivo próprio para o conversas.css continuar sendo só da aba.
+   sem a lista; o painel do contato abre POR CIMA da conversa). Arquivo próprio para o conversas.css continuar
+   sendo só da aba.
 
    ⚠️ Os @media do conversas.css olham a JANELA, não a gaveta: numa janela de 1366 px a conversa da gaveta
    receberia as regras de tela larga numa coluna de 460 px. Por isso o modo painel repete aqui, com o
@@ -15,7 +16,7 @@
   animation:wa-lado-entra var(--duracao-normal) ease-out}
 /* No app a gaveta mora na área das telas (abaixo do cabeçalho da moldura), não na janela inteira. */
 .moldura-area .wa-lado{position:absolute}
-/* Um formulário aberto DE DENTRO da gaveta (nova conversa, transferir, o horário) cobre a janela toda,
+/* Um formulário aberto DE DENTRO da gaveta (nova conversa, o horário) cobre a janela toda,
    cabeçalho incluso: a gaveta sobe junto, ao nível dos formulários (o fundo deles é z 50). */
 .wa-lado:has(.modal-fundo){z-index:50}
 @keyframes wa-lado-entra{from{transform:translateX(var(--space-6));opacity:0}to{transform:none;opacity:1}}
@@ -47,8 +48,19 @@
 /* ---------- O modo painel da tela de conversa ---------- */
 .wa-lado .pagina.wa.wa-ao-lado{height:100%}
 .pagina.wa.wa-ao-lado{grid-template-columns:minmax(0,1fr);grid-template-areas:"conversa"}
-.wa-ao-lado .wa-lista,.wa-ao-lado .wa-ficha,.wa-ao-lado .wa-voltar,.wa-ao-lado .wa-so-estreito{display:none!important}
+.wa-ao-lado .wa-lista,.wa-ao-lado .wa-voltar,.wa-ao-lado .wa-so-estreito{display:none!important}
 .pagina.wa.wa-ao-lado .wa-conversa{position:relative;inset:auto;transform:none;z-index:auto}
+/* O painel do contato (Contato e Agenda) abre POR CIMA da conversa, na largura dela, e a seta dele volta à conversa. Antes ele
+   ficava escondido aqui ("a tela de trás já é a ficha"), o que deixava mortos o Agendar, o nome e o Remarcar
+   da gaveta: o clique abria um painel que não aparecia (QA da Design, dez/2026). Fechado, o visibility o tira
+   do Tab e do leitor de tela; a janela larga, que na aba o deixa sempre aberto, aqui não manda. */
+.pagina.wa.wa-ao-lado .wa-ficha{display:flex;grid-area:auto;position:absolute;inset:0;width:100%;border-left:0;z-index:25;
+  transform:translateX(100%);visibility:hidden;box-shadow:none;
+  transition:transform var(--duracao-normal) ease-out,visibility 0s linear var(--duracao-normal)}
+.pagina.wa.wa-ao-lado .wa-ficha.aberta{transform:none;visibility:visible;transition:transform var(--duracao-normal) ease-out}
+.pagina.wa.wa-ao-lado.sem-conversa .wa-ficha{display:none}
+.pagina.wa.wa-ao-lado .wa-ficha-fechar{display:inline-flex}
+@media (prefers-reduced-motion:reduce){.pagina.wa.wa-ao-lado .wa-ficha,.pagina.wa.wa-ao-lado .wa-ficha.aberta{transition:none}}
 
 /* O que o conversas.css faz numa coluna estreita (≤ 760 px), aqui pela largura da GAVETA. */
 .wa-ao-lado .wa-cab{padding-left:var(--space-3)}

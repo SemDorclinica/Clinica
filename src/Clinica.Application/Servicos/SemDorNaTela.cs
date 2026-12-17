@@ -3,10 +3,10 @@ using Clinica.Crm.Contracts;
 
 namespace Clinica.Application.Servicos;
 
-/// <summary>A etiqueta do @SemDor numa linha da lista: o assunto (sem o ✨, que a tela desenha), se pede atenção já e a dica.</summary>
+/// <summary>A etiqueta do @SemDor numa linha da lista: o assunto, se pede atenção já e a dica.</summary>
 public sealed record EtiquetaDoSemDor(string Texto, bool Atencao, string Dica);
 
-/// <summary>O que o ✨ faz com o campo: sugerir a resposta (campo vazio) ou melhorar o texto escrito.</summary>
+/// <summary>O que o lápis do @SemDor faz com o campo: sugerir a resposta (campo vazio) ou melhorar o texto escrito.</summary>
 public enum PedidoAoSemDor { Sugerir, Revisar }
 
 /// <summary>
@@ -21,7 +21,7 @@ public sealed record SugestaoNoCampo(bool Aplicada, string Texto, string? Anteri
 /// docs/whatsapp-nativo-implementacao.md §10). A IA mora no CRM (a chave fica num servidor só); aqui mora o que a
 /// tela AFIRMA sobre ela, num lugar só e com teste (<c>SemDorNaTelaTests</c>):
 /// <list type="bullet">
-/// <item><b>Desligada, sai inteira</b>: sem botão ✨, sem "Resumo", sem etiqueta (<see cref="Ligado"/>). Estado que
+/// <item><b>Desligada, sai inteira</b>: sem o lápis, sem "Resumo", sem etiqueta (<see cref="Ligado"/>). Estado que
 /// não pôde ser lido conta como desligado — a tela funciona como antes.</item>
 /// <item><b>Nada é enviado</b>: a sugestão vai para o CAMPO; quem revisa e envia é a secretária (regra 3 do CRM).
 /// Se ela continuou escrevendo enquanto a IA pensava, o texto dela vence (<see cref="Aplicar"/>).</item>
@@ -60,11 +60,11 @@ public static class SemDorNaTela
 
     /// <summary>
     /// A etiqueta que a LINHA mostra (25/10/2026): só quando acrescenta — a de atenção (sintoma, reação,
-    /// reclamação) sempre; a de assunto só quando o selo da clínica é o neutro (nova, em atendimento, sem
-    /// ficha…). Com "Não vem — remarcar" ou "2 fichas" no rodapé, "✨ Remarcar" e "✨ Confirmou" só repetiam.
+    /// reclamação) sempre; a de assunto só quando a linha não tem selo (caixa única, dez/2026: o selo só aparece
+    /// quando pede ação) ou o selo é o neutro. Com "Não vem — remarcar" no rodapé, a etiqueta "Remarcar" só repetia.
     /// </summary>
-    public static EtiquetaDoSemDor? EtiquetaNaLinha(EtiquetaDoSemDor? etiqueta, SeloDoWhatsApp selo)
-        => etiqueta is { Atencao: true } || selo.Tom == "neutro" ? etiqueta : null;
+    public static EtiquetaDoSemDor? EtiquetaNaLinha(EtiquetaDoSemDor? etiqueta, SeloDoWhatsApp? selo)
+        => etiqueta is { Atencao: true } || selo is null || selo.Tom == "neutro" ? etiqueta : null;
 
     /// <summary>A etiqueta depois de uma escrita da tela: respondeu ou encerrou, ela sai; nota interna não responde ao paciente, fica.</summary>
     public static AppSemDorTag? EtiquetaDepoisDaEscrita(AppSemDorTag? atual, AppConversation nova)
@@ -76,7 +76,7 @@ public static class SemDorNaTela
     /// <summary>O que vai no <see cref="AppSemDorRequest.Rascunho"/>: nulo para sugerir (é como o CRM entende "sugira"), o texto aparado para revisar.</summary>
     public static string? RascunhoDoPedido(string? rascunho) => string.IsNullOrWhiteSpace(rascunho) ? null : rascunho.Trim();
 
-    /// <summary>O nome inteiro do ✨ (a dica curta e o leitor de tela): o botão só mostra o ícone, do tamanho dos vizinhos.</summary>
+    /// <summary>O nome inteiro do lápis (a dica curta e o leitor de tela): o botão só mostra o ícone, do tamanho dos vizinhos.</summary>
     public static string NomeDoBotao(string? rascunho, bool escrevendo)
         => escrevendo ? "O @SemDor está escrevendo…"
             : Pedido(rascunho) == PedidoAoSemDor.Revisar ? "Melhorar o texto com o @SemDor" : "Sugerir resposta com o @SemDor";

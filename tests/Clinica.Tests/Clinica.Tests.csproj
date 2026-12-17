@@ -35,6 +35,7 @@
     <Compile Include="../../tools/PreviaBlazor/Sementes/*.cs" Link="PreviaBlazor/Sementes/%(Filename)%(Extension)" />
     <!-- E o CRM de mentira que a semente do WhatsApp acompanha (as fichas e o relógio são os mesmos). -->
     <Compile Include="../../tools/PreviaBlazor/CrmDeMentira.cs" Link="PreviaBlazor/CrmDeMentira.cs" />
+    <Compile Include="../../tools/PreviaBlazor/CrmDeMentira.Trava.cs" Link="PreviaBlazor/CrmDeMentira.Trava.cs" />
     <!-- E a mídia de exemplo que ele serve (a foto, a nota de voz e os PDFs das conversas). -->
     <Compile Include="../../tools/PreviaBlazor/MidiaDeExemplo.cs" Link="PreviaBlazor/MidiaDeExemplo.cs" />
     <!-- A trava contra o laço de atualização e o fluxo "instala ao fechar" (TravaDeAtualizacaoTests). -->
