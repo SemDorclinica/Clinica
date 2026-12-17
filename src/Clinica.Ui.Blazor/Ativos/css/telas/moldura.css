@@ -10,6 +10,7 @@
 .moldura{display:flex;flex-direction:column;height:100vh;overflow:hidden}
 .moldura-topo{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-3);min-height:68px;
   padding:0 var(--space-3);background:var(--superficie);border-bottom:1px solid var(--borda);flex:none;position:relative;z-index:30}
+.moldura-homologacao{flex:none;text-align:center;padding:var(--space-1) var(--space-3);background:var(--aviso-suave);color:var(--aviso-texto);border-bottom:1px solid var(--aviso);font-size:var(--text-body-size);font-weight:600}
 .moldura-area{position:relative;flex:1;min-height:0}
 .moldura-falha{position:absolute;inset:0;overflow:auto;background:var(--fundo);z-index:5}
 

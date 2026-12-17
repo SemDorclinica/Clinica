@@ -295,6 +295,19 @@ public sealed class MolduraBlazorTests : IDisposable
     }
 
     [Fact]
+    public void A_faixa_de_homologacao_aparece_so_no_endereco_de_homologacao()
+    {
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, new MolduraDeMentira()));
+        Assert.Empty(tela.FindAll(".moldura-homologacao")); // localhost e produção: sem faixa
+
+        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
+            .NavigateTo("https://homologacao.clinicasemdormacae.com.br/gestao/");
+        tela.Render();
+        Assert.Contains("pacientes fictícios", tela.Find(".moldura-homologacao").TextContent);
+    }
+
+    [Fact]
     public void A_moldura_desenha_o_menu_e_repassa_os_cliques_ao_shell()
     {
         using var ctx = Contexto();

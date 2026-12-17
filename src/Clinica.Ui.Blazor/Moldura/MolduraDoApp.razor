@@ -12,9 +12,14 @@
 @inject Dialogos Dialogos
 @inject Notificacoes Notificacoes
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Components.NavigationManager Navegacao
 @using Microsoft.JSInterop
 
 <div class="moldura">
+    @if (EmHomologacao)
+    {
+        <div class="moldura-homologacao" role="status">Homologação · pacientes fictícios · sem validade clínica</div>
+    }
     <header class="moldura-topo">
         <div class="moldura-marca">
             <img src="img/logo-cor.png" alt="Clínica SemDor" />
@@ -404,6 +409,10 @@
     [Parameter, EditorRequired] public IMolduraDoApp Moldura { get; set; } = default!;
 
     private string? _grupoAberto;
+
+    // Dez/2026 (#63): a equipe usa o endereço de homologação; a faixa vem do endereço, sem configuração
+    // nova no servidor, e nunca aparece na produção nem nos apps instalados (host local).
+    private bool EmHomologacao => Navegacao.ToAbsoluteUri(Navegacao.Uri).Host.StartsWith("homologacao.", StringComparison.OrdinalIgnoreCase);
 
     // ----- o sino (out/2026) -----
     // A aba abre em "Não lidas" quando há o que ler e em "Todas" quando não há — abrir num
