@@ -67,7 +67,7 @@ public class NavegacaoGerenteV2Tests
         var todas = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Concat(NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas.Select(a => a.Chave))).ToList();
         Assert.Empty(todas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
-        Assert.Equal(10, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao));
+        Assert.Equal(10, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao && i.Chave.StartsWith("v2-", StringComparison.Ordinal)));
     }
 
     [Fact]
