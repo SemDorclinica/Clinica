@@ -46,6 +46,37 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
+    public void Direcao_gestao_e_financeiro_sao_um_grupo_so_com_a_Mesa_primeiro()
+    {
+        var reorganizados = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var visiveis = reorganizados.Where(i => !i.Oculto).ToList();
+
+        // Nenhum item visível sobra no grupo da Direção: tudo o que era dela mora no FINANCEIRO.
+        Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Direcao);
+        var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Financeiro).ToList();
+        Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Chave);
+        Assert.Contains(doGrupo, i => i.Chave == "v2-resultado");
+        Assert.Contains(doGrupo, i => i.Chave == "financeiro-caixa");
+        Assert.Contains(doGrupo, i => i.Chave == "conformidade");
+    }
+
+    [Fact]
+    public void Recepcao_e_area_clinica_ficam_como_estao_hoje()
+    {
+        var antes = ItensDoGerente();
+        var depois = NavegacaoGerenteV2.Aplicar(antes).ToDictionary(i => i.Chave);
+        // Gestão (agenda, equipe), Paciente e Atendimento: mesmo grupo, rótulo e sub-abas, na mesma ordem.
+        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento or GrupoSidebar.Gestao))
+        {
+            var d = depois[a.Chave];
+            Assert.Equal(a.Grupo, d.Grupo);
+            Assert.Equal(a.Rotulo, d.Rotulo);
+            Assert.Equal(a.Oculto, d.Oculto);
+            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+        }
+    }
+
+    [Fact]
     public void Todo_item_do_menu_de_hoje_continua_navegavel_por_chave()
     {
         var antes = ItensDoGerente().Select(i => i.Chave).ToHashSet();

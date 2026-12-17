@@ -4,10 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Clinica.Desktop.Shell.Modulos;
 
 /// <summary>
-/// A navegação do Gerente v2 (dez/2026, #15, rev. 5 do Design): os MESMOS itens e telas de hoje,
-/// reagrupados nos sete grupos da barra (a Inteligência sai) e nas sub-abas por assunto. Não cria
-/// tela, ícone, token nem estilo: só decide em que grupo cada tela mora e qual item a compõe como
-/// aba. Fica atrás de uma chave por clínica (e por usuário), desligada por padrão: sem ela o
+/// A navegação do Gerente v2 (dez/2026, #15, rev. 5 do Design e decisão do Lucas de 17/12 às 11:48):
+/// os MESMOS itens e telas de hoje. A Recepção e a área clínica (Paciente e Atendimento) ficam como
+/// estão, sem reagrupar. A Direção, a Gestão do Gerente e o Financeiro viram UM grupo, FINANCEIRO
+/// (rótulo que já existe), com a Mesa da direção primeiro; a Inteligência sai. Não cria tela,
+/// ícone, token nem estilo: só decide em que grupo cada tela mora e qual item a compõe como aba. Fica atrás de uma chave por clínica (e por usuário), desligada por padrão: sem ela o
 /// <see cref="ShellViewModel"/> nem chama <see cref="Aplicar"/>.
 /// </summary>
 public static class NavegacaoGerenteV2
@@ -55,40 +56,20 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
     [
-        // DIREÇÃO
-        new("v2-desempenho", "Desempenho", GrupoSidebar.Direcao, "grafico",
+        // A MESA DA DIREÇÃO é o primeiro item do grupo (ver Aplicar); aqui, o resto do que era Direção.
+        new("v2-desempenho", "Desempenho", GrupoSidebar.Financeiro, "grafico",
             ("Indicadores", "indicadores"), ("Metas", "metas"), ("Produção", "producao"), ("Tendências", "tendencias"),
             ("Auditoria do atendimento", "auditoria-atendimento"), ("Meus números", "consultorio-meus-numeros")),
-        new("conformidade", "Conformidade", GrupoSidebar.Direcao, "escudo",
+        new("conformidade", "Conformidade", GrupoSidebar.Financeiro, "escudo",
             ("Auditoria", "auditoria"), ("Documentos emitidos", "documentos-emitidos"), ("Guarda do prontuário", "guarda-prontuario")),
-        new("direcao-administracao", "Administração", GrupoSidebar.Direcao, "engr",
+        new("direcao-administracao", "Administração", GrupoSidebar.Financeiro, "engr",
             ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Importar pacientes", "importar-pacientes")),
-        // GESTÃO
-        new("agenda", "Agenda", GrupoSidebar.Gestao, "cal",
-            ("Dia", "fila"), ("Semana por profissional", "consultorio-semana"), ("Ocupação", "ocupacao-agenda"),
-            ("Por tipo de atendimento", "ocupacao-especialidade")),
-        new("equipe", "Equipe", GrupoSidebar.Gestao, "equipe"),
-        // PACIENTE
-        new("pacientes", "Pacientes", GrupoSidebar.Paciente, "pessoa",
-            ("Cadastro", "pacientes-recepcao"), ("Em tratamento", "consultorio-pacientes")),
-        new("documentos", "Documentos", GrupoSidebar.Paciente, "documento"),
-        new("particular", "Particular e pacotes", GrupoSidebar.Paciente, "etiqueta",
-            ("Preço da sessão", "precos-particular"), ("Pacotes", "pacotes"), ("Pagamentos", "pagamentos-recepcao")),
-        // ATENDIMENTO
-        new("atendimento", "Marcar e lançar", GrupoSidebar.Atendimento, "cal",
-            ("Marcar horário", "marcar-horario"), ("Lançamentos", "lancamentos"), ("Consultas de convênio", "consultas")),
-        new("prontuario-geral", "Prontuário", GrupoSidebar.Atendimento, "ficha",
-            ("Por paciente", "prontuario"), ("Registros e pendências", "consultorio-prontuarios"), ("Exames", "consultorio-exames")),
-        new("receituario", "Prescrições", GrupoSidebar.Atendimento, "rx",
-            ("Receitas e documentos", "consultorio-prescricoes"), ("Infusão", "consultorio-prescricao-infusao"), ("Medicamentos", "consultorio-medicamentos")),
-        new("consultorio-enfermagem", "Infusões e enfermagem", GrupoSidebar.Atendimento, "gota",
-            ("Sala de infusão", "consultorio-sala-infusao"), ("Passagens", "enfermagem")),
         // RELACIONAMENTO
         new("relacionamento", "Relacionamento", GrupoSidebar.Relacionamento, "balao",
             ("Confirmações", "agenda-confirmacoes"), ("Fila 360", "retorno-pacientes"), ("Pedidos da enfermagem", "pedidos-enfermagem")),
         new("v2-campanhas", "Campanhas e origem", GrupoSidebar.Relacionamento, "mega",
             ("Campanhas", "campanhas"), ("De onde vêm", "origens-pacientes"), ("Comissão de recuperação", "comissao-recuperacao")),
-        // FINANCEIRO (o do Gerente e o do Financeiro numa porta só)
+        // FINANCEIRO (o do Gerente e o do Financeiro numa porta só, com o foco em previsão e provisão)
         new("v2-resultado", "Resultado e projeção", GrupoSidebar.Financeiro, "grafico",
             ("Resultado do mês", "resultado"), ("Próximos 90 dias", "projecao-caixa"), ("Fluxo de caixa", "fluxo-caixa"),
             ("Margem por sessão", "margem-por-sessao"), ("Rentabilidade por convênio", "rentabilidade-convenio"),
@@ -130,8 +111,9 @@ public static class NavegacaoGerenteV2
         {
             if (definidas.Contains(item.Chave)) continue; // refeito abaixo, com as abas e o grupo da v2
             var oculto = item.Oculto || Escondidos.Contains(item.Chave);
-            // A recepção do dia entra na barra (na v1 ela era a abertura do app da Recepção).
-            if (item.Chave == "painel-recepcao") resultado.Add(Copiar(item, "Recepção do dia", GrupoSidebar.Gestao, item.Icone, [], oculto: false));
+            // O que era Direção (a Mesa, a produção, a conformidade…) mora no grupo único.
+            if (item.Grupo == GrupoSidebar.Direcao)
+                resultado.Add(Copiar(item, item.Rotulo, GrupoSidebar.Financeiro, item.Icone, item.Abas, oculto));
             else if (oculto != item.Oculto) resultado.Add(Copiar(item, item.Rotulo, item.Grupo, item.Icone, item.Abas, oculto: true));
             else resultado.Add(item);
         }
@@ -158,8 +140,14 @@ public static class NavegacaoGerenteV2
                 Oculto = false
             });
         }
+        // A Mesa da direção abre o grupo: primeiro da lista, e o shell mantém a ordem dentro do grupo.
+        var mesa = resultado.FindIndex(i => i.Chave == ChaveDaMesa);
+        if (mesa > 0) { var m = resultado[mesa]; resultado.RemoveAt(mesa); resultado.Insert(0, m); }
         return resultado;
     }
+
+    /// <summary>A abertura do Gerente: a Mesa da direção, primeira do grupo único.</summary>
+    public const string ChaveDaMesa = ChavesSuite.PainelDirecao;
 
     private static ItemMenuModulo Copiar(ItemMenuModulo i, string rotulo, GrupoSidebar grupo, string? icone,
         IReadOnlyList<AbaMenu> abas, bool oculto) => new()

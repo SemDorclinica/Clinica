@@ -13,9 +13,11 @@ public sealed class CatalogoDaGestaoTests
         => SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = perfil });
 
     [Fact]
-    public void As_quatro_areas_na_ordem_pedida_e_toda_chave_tem_tela()
+    public void As_tres_areas_na_ordem_pedida_e_toda_chave_tem_tela()
     {
-        Assert.Equal(["Gestão", "Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
+        Assert.Equal(["Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
+        // Direção, gestão e finanças são um grupo só, com a Mesa da direção na frente (decisão de 17/12/2026).
+        Assert.Equal("painel-direcao", Catalogo.Areas[0].Itens[0]);
         foreach (var i in Catalogo.Todos)
             Assert.True(i.Tela is not null || i.Abas.Length > 0, $"A chave {i.Chave} não tem tela nem abas.");
         foreach (var a in Catalogo.Todos.SelectMany(i => i.Abas))
@@ -68,7 +70,7 @@ public sealed class CatalogoDaGestaoTests
     {
         // A recepção não tem VerIndicadores: nada da Gestão, e a chave da Mesa não abre.
         var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
-        Assert.DoesNotContain(m.Barra, g => g.Rotulo == "Gestão" && g.Itens.Any(i => i.Chave == "painel-direcao"));
+        Assert.DoesNotContain(m.Barra, g => g.Rotulo == "Financeiro" && g.Itens.Any(i => i.Chave == "painel-direcao"));
         Assert.False(m.Conhece("painel-direcao"));
         m.Navegar("painel-direcao");
         Assert.NotEqual("painel-direcao", m.ChaveAtual);

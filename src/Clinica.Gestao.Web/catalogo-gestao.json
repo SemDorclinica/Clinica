@@ -5,22 +5,10 @@
   "perfil": "Gerente",
   "barra": [
    {
-    "rotulo": "Gestão",
-    "direto": null,
-    "itens": [
-     "painel-direcao",
-     "direcao-dinheiro",
-     "direcao-producao",
-     "direcao-pacientes",
-     "precos",
-     "conformidade",
-     "direcao-administracao"
-    ]
-   },
-   {
     "rotulo": "Financeiro",
     "direto": null,
     "itens": [
+     "painel-direcao",
      "financeiro-caixa",
      "financeiro-contas",
      "financeiro-recebimentos",
@@ -28,7 +16,13 @@
      "repasses",
      "faturamento-gerencial",
      "faturamento-relatorios",
-     "faturamento-parametros"
+     "faturamento-parametros",
+     "direcao-dinheiro",
+     "direcao-producao",
+     "direcao-pacientes",
+     "precos",
+     "conformidade",
+     "direcao-administracao"
     ]
    },
    {

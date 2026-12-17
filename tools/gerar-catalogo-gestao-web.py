@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Gera o catálogo da GESTÃO WEB a partir do código dos módulos do Gerente Geral (nov/2026).
 
-A gestão no navegador mostra as MESMAS telas do app Gerente Geral, divididas em quatro áreas
-(Gestão, Financeiro com o Faturamento, Recepção e Clínico). O menu do app mora nos módulos WPF
+A gestão no navegador mostra as MESMAS telas do app Gerente Geral, divididas em três áreas
+(Financeiro — a Mesa da direção, a gestão e o Faturamento —, Recepção e Clínico). O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
 lista escrita à mão — a que a próxima tela nova esquece —, este script LÊ os módulos:
 
@@ -33,9 +33,9 @@ MODULOS = [
     ('Clinico', 'Clínico'),
     ('Financeiro', 'Financeiro'),
     ('Faturamento', 'Financeiro'),
-    ('Gerente', 'Gestão'),
+    ('Gerente', 'Financeiro'),
 ]
-AREAS = ['Gestão', 'Financeiro', 'Recepção', 'Clínico']
+AREAS = ['Financeiro', 'Recepção', 'Clínico']
 
 
 def texto(s):

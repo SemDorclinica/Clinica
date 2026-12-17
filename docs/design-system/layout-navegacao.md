@@ -212,3 +212,23 @@ O que passou a valer, e é conferido por `tools/verificar-suite.py` (checagens 1
 - 1366×768: recolher a sidebar (Ctrl+B) é o modo confortável; colunas `*` absorvem a diferença.
 - 2560/4K: conteúdo cresce pelas colunas `*`; cartões de formulário mantêm largura fixa legível.
 - Escala do Windows 100–175%: `UseLayoutRounding` + `SnapsToDevicePixels` no Window raiz mantêm bordas 1px nítidas.
+
+## Gerente v2: um grupo só para Direção, Gestão e Finanças (17/12/2026, #15)
+
+Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente muda assim:
+
+- **Um grupo FINANCEIRO** (rótulo que já existe) reúne o que era a Direção, as coisas de gerente e o
+  Financeiro. A **Mesa da direção é o primeiro item**; depois vêm os setores do Financeiro unificado
+  (Desempenho, Conformidade, Administração, Resultado e projeção, Convênios, Caixa, Contas,
+  Recebimentos e conciliação, Guias e TISS, Repasse). Nenhuma tela aparece em duas portas. O grupo
+  Direção deixa de existir na v2; a Inteligência já tinha saído.
+- **Recepção e área clínica ficam como hoje**: Agenda, Equipe, Pacientes, Documentos, Particular,
+  Marcar e lançar, Prontuário, Prescrições, Enfermagem têm o mesmo grupo, rótulo e sub-abas de antes.
+  Relacionamento segue o mapa da rev. 5.
+- Foco do grupo: previsão de recebimento por convênio, prazo por operadora e provisão do repasse.
+- Web (`catalogo-gestao.json`, gerado por `tools/gerar-catalogo-gestao-web.py`): três áreas, Financeiro
+  (com a Mesa primeiro), Recepção e Clínico.
+- Testes: `NavegacaoGerenteV2Tests` (cinco módulos reais) e `CatalogoDaGestaoTests`.
+
+**UX** menos grupos, a Mesa continua a abertura. **DX** o mapa só perdeu entradas; a regra mora num
+lugar (`NavegacaoGerenteV2`). **CX** nenhuma tela some e nada muda com a chave desligada.
