@@ -1,0 +1,182 @@
+using Clinica.Domain.Regras;
+
+namespace Clinica.Application.Modelos;
+
+/// <summary>
+/// Uma guia do mês como as telas do Gerente v2 a listam: a mesma <see cref="GuiaNaPrevisao"/> da
+/// previsão da Mesa, mais o que o olho precisa para reconhecê-la (data, paciente, quem lançou, tipo)
+/// e o prazo de faturamento. As contas moram aqui, puras e com teste; a tela só desenha.
+/// </summary>
+public sealed record GuiaDetalhada(
+    GuiaNaPrevisao Guia,
+    DateOnly Data,
+    string Paciente,
+    string? LancadoPor,
+    string Tipo,
+    DateOnly PrazoDeFaturamento)
+{
+    public string Convenio => CatalogoConvenios.NomeOuCodigo(Guia.ConvenioCodigo);
+
+    /// <summary>
+    /// A guia entra na conta da previsão? Eletro sem o 2º código não é item (fica fora, como na Mesa).
+    /// </summary>
+    public bool EntraNaConta => !(Guia.Eletro && !Guia.Baixada && Guia.Recebido <= 0m);
+
+    /// <summary>
+    /// O valor previsto da guia, nunca inventado: o que já entrou + o lançado a receber; sem lançamento,
+    /// o preço da tabela; sem preço, NULO (a guia é contada, o valor não é zero somado).
+    /// </summary>
+    public decimal? Previsto
+    {
+        get
+        {
+            var g = Guia;
+            if (g.Recebido > 0m) return g.Recebido + (g.ALancar ?? 0m);
+            var v = g.Baixada && g.ALancar is > 0m ? g.ALancar : g.PrecoDeTabela;
+            return v is > 0m ? v : null;
+        }
+    }
+
+    public bool SemPreco => Previsto is null;
+}
+
+/// <summary>A faixa de vencimento do que ainda falta receber. <see cref="Quitada"/>: nada em aberto.</summary>
+public enum FaixaDeVencimento { AVencer, De1a30, De31a60, De61Mais, Quitada }
+
+public sealed record LinhaDaFaixa(string Convenio, FaixaDeVencimento Faixa, int Guias, decimal Previsto, decimal Recebido, int SemPreco)
+{
+    public decimal Diferenca => Previsto - Recebido;
+}
+
+/// <summary>A previsão por convênio e faixa (Gerente v2, Financeiro › Convênios).</summary>
+public static class PrevisaoPorFaixa
+{
+    public static string Rotulo(FaixaDeVencimento f) => f switch
+    {
+        FaixaDeVencimento.AVencer => "A vencer",
+        FaixaDeVencimento.De1a30 => "1–30 dias",
+        FaixaDeVencimento.De31a60 => "31–60 dias",
+        FaixaDeVencimento.De61Mais => "61+ dias",
+        _ => "Recebida por inteiro"
+    };
+
+    /// <summary>
+    /// A faixa de uma guia: pelo vencimento lançado do que falta receber. Sem data de pagamento ela
+    /// fica em "A vencer" (nada venceu que alguém tenha prometido); guia sem nada em aberto é
+    /// "Recebida por inteiro" e só aparece na visão de todas as faixas.
+    /// </summary>
+    public static FaixaDeVencimento Faixa(GuiaDetalhada d, DateOnly hoje)
+    {
+        var g = d.Guia;
+        var emAberto = d.Previsto is { } p && p - g.Recebido > 0m;
+        if (g.Recebido > 0m && !emAberto) return FaixaDeVencimento.Quitada;
+        if (g.VencimentoLancado is not { } venc || venc >= hoje) return FaixaDeVencimento.AVencer;
+        var dias = hoje.DayNumber - venc.DayNumber;
+        return dias <= 30 ? FaixaDeVencimento.De1a30 : dias <= 60 ? FaixaDeVencimento.De31a60 : FaixaDeVencimento.De61Mais;
+    }
+
+    /// <summary>Uma linha por convênio e faixa; a soma de todas é o previsto e o recebido do mês.</summary>
+    public static IReadOnlyList<LinhaDaFaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
+        => guias.Where(d => d.EntraNaConta)
+            .GroupBy(d => (d.Convenio, Faixa: Faixa(d, hoje)))
+            .Select(g => new LinhaDaFaixa(g.Key.Convenio, g.Key.Faixa, g.Count(),
+                g.Sum(d => d.Previsto ?? 0m), g.Sum(d => d.Guia.Recebido), g.Count(d => d.SemPreco)))
+            .OrderBy(l => l.Convenio, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Faixa)
+            .ToList();
+}
+
+/// <summary>Uma etapa do circuito atendimento → guia → baixa → lançamento → recebimento.</summary>
+public sealed record EtapaDoCircuito(string Rotulo, int Guias, int FicaramParaTras, string? ChaveDaTela, string? Acao);
+
+public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco, int BaixadasSemLancamento)
+{
+    public EtapaDoCircuito Atendidas => Etapas[0];
+    public EtapaDoCircuito Baixadas => Etapas[1];
+    public EtapaDoCircuito Lancadas => Etapas[2];
+    public EtapaDoCircuito Recebidas => Etapas[3];
+
+    /// <summary>O invariante que o teste exige: cada etapa tem no máximo as guias da anterior.</summary>
+    public bool Fecha => Etapas.Zip(Etapas.Skip(1), (a, b) => b.Guias <= a.Guias).All(x => x);
+}
+
+/// <summary>A conferência do circuito: onde as guias do mês param pelo caminho.</summary>
+public static class ConferenciaDoCircuito
+{
+    public static CircuitoDoMes Montar(IReadOnlyList<GuiaDetalhada> guias)
+    {
+        var lista = guias.Where(d => d.EntraNaConta).ToList();
+        var baixadas = lista.Where(d => d.Guia.Baixada || d.Guia.Recebido > 0m).ToList();
+        // Lançada: tem lançamento a receber ou dinheiro que já entrou (e foi validada).
+        var lancadas = baixadas.Where(d => d.Guia.ALancar is > 0m || d.Guia.Recebido > 0m).ToList();
+        var recebidas = lancadas.Where(d => d.Guia.Recebido > 0m).ToList();
+        var etapas = new List<EtapaDoCircuito>
+        {
+            new("Atendidas com guia", lista.Count, 0, null, null),
+            new("Baixadas (validadas)", baixadas.Count, lista.Count - baixadas.Count, "faturamento-pendencias", "Dar baixa"),
+            new("Lançadas a receber", lancadas.Count, baixadas.Count - lancadas.Count, "faturamento-faturados", "Conferir lançamento"),
+            new("Com dinheiro recebido", recebidas.Count, lancadas.Count - recebidas.Count, "recebiveis", "Ver recebíveis")
+        };
+        return new CircuitoDoMes(etapas, lista.Count(d => d.SemPreco), baixadas.Count - lancadas.Count);
+    }
+}
+
+public enum JanelaDaPendencia { Hoje, Semana, Mes }
+
+public enum SituacaoDoPrazo { Vencida, Hoje, NoPrazo }
+
+public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo, int DiasDeAtraso);
+
+/// <summary>
+/// As pendências do mês: guias atendidas e ainda sem baixa, com o prazo de faturamento. A janela
+/// (hoje, semana, mês) diz até quando o prazo vence — "hoje" inclui o que já venceu.
+/// </summary>
+public static class PendenciasDoMes
+{
+    public static string Rotulo(JanelaDaPendencia j) => j switch
+    {
+        JanelaDaPendencia.Hoje => "Hoje",
+        JanelaDaPendencia.Semana => "Semana",
+        _ => "Mês"
+    };
+
+    public static DateOnly Limite(JanelaDaPendencia j, DateOnly hoje) => j switch
+    {
+        JanelaDaPendencia.Hoje => hoje,
+        JanelaDaPendencia.Semana => hoje.AddDays(7),
+        _ => new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(1).AddDays(-1)
+    };
+
+    public static IReadOnlyList<PendenciaDeBaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, JanelaDaPendencia janela, DateOnly hoje)
+    {
+        var ate = Limite(janela, hoje);
+        return guias.Where(d => d.EntraNaConta && !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
+            .Select(d => new PendenciaDeBaixa(d,
+                d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : d.PrazoDeFaturamento == hoje ? SituacaoDoPrazo.Hoje : SituacaoDoPrazo.NoPrazo,
+                Math.Max(0, hoje.DayNumber - d.PrazoDeFaturamento.DayNumber)))
+            .OrderBy(p => p.Guia.PrazoDeFaturamento).ThenBy(p => p.Guia.Paciente, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+}
+
+public enum VisaoDaApuracao { Fila, Todos, SemPreco }
+
+/// <summary>Atendimentos e apuração: a fila do que ainda não foi baixado, todos os horários e os sem preço.</summary>
+public static class ApuracaoDosAtendimentos
+{
+    public static string Rotulo(VisaoDaApuracao v) => v switch
+    {
+        VisaoDaApuracao.Fila => "Fila de apuração",
+        VisaoDaApuracao.Todos => "Todos os horários",
+        _ => "Sem preço"
+    };
+
+    public static IReadOnlyList<GuiaDetalhada> Filtrar(IReadOnlyList<GuiaDetalhada> guias, VisaoDaApuracao visao)
+        => guias.Where(d => d.EntraNaConta && visao switch
+            {
+                VisaoDaApuracao.Fila => !d.Guia.Baixada && d.Guia.Recebido <= 0m,
+                VisaoDaApuracao.SemPreco => d.SemPreco,
+                _ => true
+            })
+            .OrderByDescending(d => d.Data).ThenBy(d => d.Paciente, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+}

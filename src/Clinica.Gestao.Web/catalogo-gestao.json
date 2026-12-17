@@ -1118,6 +1118,58 @@
     "componente": "FluxoDeCaixa"
    },
    {
+    "chave": "gestao-apuracao",
+    "rotulo": "Apuração",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "AtendimentosEApuracao"
+   },
+   {
+    "chave": "gestao-circuito",
+    "rotulo": "Conferência do circuito",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CircuitoDaMesa"
+   },
+   {
+    "chave": "gestao-pendencias",
+    "rotulo": "Pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PendenciasDaMesa"
+   },
+   {
+    "chave": "gestao-previsao-convenio",
+    "rotulo": "Previsão por convênio e faixa",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorConvenioEFaixa"
+   },
+   {
     "chave": "guarda-prontuario",
     "rotulo": "Guarda do prontuário",
     "descricao": null,

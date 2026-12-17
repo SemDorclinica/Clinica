@@ -43,6 +43,25 @@ AREAS = ['Gestão', 'Financeiro', 'Recepção', 'Clínico']
 MODULOS_V2 = [(m, 'Gestão' if a in ('Financeiro', 'Gestão') else a) for m, a in MODULOS]
 AREAS_V2 = ['Gestão', 'Recepção', 'Clínico']
 SAIDA_V2 = SRC / 'Clinica.Gestao.Web' / 'catalogo-gestao-v2.json'
+NAVEGACAO_V2 = SRC / 'Clinica.Desktop.Shell' / 'Modulos' / 'NavegacaoGerenteV2.cs'
+
+
+def mapa_v2(consts):
+    """Os setores do Gerente v2 e os itens escondidos, lidos de `NavegacaoGerenteV2.cs` (a MESMA fonte do app)."""
+    t = NAVEGACAO_V2.read_text(encoding='utf-8')
+    t = re.sub(r'//[^\n]*', '', t)
+    consts = {**consts, 'ChaveDaMesa': '"painel-direcao"'}
+    corpo = t[t.index('Mapa ='):]
+    corpo = corpo[:corpo.index('\n    ];')]
+    setores = []
+    for m in re.finditer(r'new\("([^"]+)",\s*"((?:[^"\\]|\\.)*)",\s*GrupoSidebar\.(\w+),\s*"([^"]+)"((?:,\s*\([^)]*\))*)\)', corpo):
+        abas = [{'rotulo': texto(a), 'chave': resolver(c, consts)}
+                for a, c in re.findall(r'\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*([^)]+?)\s*\)', m.group(5))]
+        setores.append({'chave': m.group(1), 'rotulo': texto(m.group(2)), 'grupo': m.group(3), 'abas': abas})
+    esc = t[t.index('Escondidos ='):]
+    esc = esc[:esc.index('};')]
+    escondidos = {resolver(x, consts) for x in re.findall(r'("[^"]+"|ChavesSuite\.\w+)', esc)}
+    return setores, escondidos
 
 
 def texto(s):
@@ -194,9 +213,25 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                                      'requer': i['requer'], 'requerAlgum': i['requerAlgum'], 'perfilExclusivo': None,
                                      'abas': [], 'componente': componentes.get(a['chave'])}
                 area_de[a['chave']] = area_de[i['chave']]
+    if v2:
+        # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
+        setores, escondidos = mapa_v2(consts)
+        for chave in escondidos:
+            if chave in itens:
+                itens[chave]['oculto'] = True
+        for st in setores:
+            base = [itens[a['chave']] for a in st['abas'] if a['chave'] in itens]
+            sem_exigencia = any(not (b['requer'] or b['requerAlgum']) for b in base)
+            bits = sorted({x for b in base for x in b['requer'] + b['requerAlgum']})
+            itens[st['chave']] = {
+                'chave': st['chave'], 'rotulo': st['rotulo'], 'descricao': None, 'oculto': False,
+                'requer': [], 'requerAlgum': [] if sem_exigencia else bits, 'perfilExclusivo': None,
+                'abas': st['abas'], 'componente': None, '_inicial': st['chave'] == setores[0]['chave'],
+            }
+            area_de[st['chave']] = 'Gestão'
     # Na barra: o item visível que não é aba de outro item visível (a aba já aparece dentro do pai).
     visiveis = [i for i in itens.values() if not i['oculto']]
-    abas_de_visiveis = {a['chave'] for i in visiveis for a in i['abas'] if len(i['abas']) > 1}
+    abas_de_visiveis = {a['chave'] for i in visiveis for a in i['abas'] if len(i['abas']) > 1 or v2}
     barra = []
     for area in areas:
         # O item "Inicial" (o Início da Recepção, o Painel da direção) vem PRIMEIRO na área, como no shell
@@ -204,9 +239,9 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         lista = [i['chave'] for i in sorted(visiveis, key=lambda i: not i.get('_inicial'))
                  if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
         # No v2 a Mesa da direção abre o grupo único (a Direção deixa de ser um grupo à parte).
-        if v2 and 'painel-direcao' in lista:
-            lista.remove('painel-direcao')
-            lista.insert(0, 'painel-direcao')
+        if v2 and area == 'Gestão':
+            ordem = [st['chave'] for st in setores]
+            lista = ordem + [c for c in lista if c not in ordem]
         barra.append({'rotulo': area, 'direto': None, 'itens': lista})
     for i in itens.values():
         i.pop('_inicial', None)

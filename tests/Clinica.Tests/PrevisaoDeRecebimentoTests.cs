@@ -117,5 +117,11 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         // Sem prazo cadastrado, as duas operadoras com guia no mês aparecem como pendência.
         p.ConveniosSemPrazo.Should().HaveCount(2);
         p.PorConvenio.Select(c => c.Convenio).Should().Contain(new[] { "Unimed", "Petrobras" }.Select(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo));
+
+        // As telas do Gerente v2 leem as MESMAS guias: o total por faixa é o da Mesa.
+        var detalhadas = await servico.GuiasDoMesAsync(Hoje);
+        detalhadas.Should().HaveCount(3);
+        detalhadas.Should().OnlyContain(d => d.Paciente.StartsWith("P "));
+        PrevisaoPorFaixa.Montar(detalhadas, Hoje).Sum(l => l.Previsto).Should().Be(p.Total);
     }
 }

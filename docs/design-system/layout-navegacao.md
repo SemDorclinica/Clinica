@@ -1,5 +1,37 @@
 # Layout e navegação
 
+## Como é hoje (dez/2026): barra no topo, grupos com submenu e abas
+
+> **O que vale é esta seção.** O restante do arquivo (sidebar de 240 px, rail, acordeão de grupos) é
+> o registro de decisões anteriores e **não descreve mais o código**: a moldura atual é uma barra no
+> topo (`Moldura/MolduraDoApp.razor`, `telas/moldura.css`).
+
+- **Barra** (`.moldura-topo`, mínimo de 68 px): marca de 32 px, separador, nome do app, os grupos,
+  a busca (Ctrl+F), o sino, Assinaturas e a conta.
+- **Grupo** (`.moldura-grupo`): abre um submenu (`.moldura-submenu`, 240 a 340 px, rótulo e descrição
+  de cada item). Grupo com um item só vira atalho direto (`Direto`).
+- **Item › aba**: o item do submenu abre a tela com as abas declaradas em `ItemMenuModulo.Abas`
+  (`AbaMenu(rotulo, chave)`); aba única mostra a tela direto. A chave de cada aba é um item (oculto)
+  de algum módulo; a checagem 28 do `verificar-suite` garante isso.
+- **Busca**: indexa itens e abas ("Resultado do mês — em Planejamento").
+- **Cadastro abre em janela** (`Modal`, `CamadaDeJanelas`), nunca em gaveta; confirmação em
+  `CamadaDeDialogos`; resultado em `PilhaDeNotificacoes`.
+
+### Gerente v2 (chave `GerenteV2Navegacao`, desligada por padrão)
+
+A Direção, a Gestão e o Financeiro viram **um grupo só, Gestão**, em setores; Paciente, Atendimento e
+Relacionamento ficam como estão. A fonte única é `NavegacaoGerenteV2.Mapa` (o app lê dela, e o
+catálogo da gestão web, `catalogo-gestao-v2.json`, é gerado dela por `tools/gerar-catalogo-gestao-web.py`).
+Cada tela aparece uma vez só; as chaves antigas viram itens ocultos e continuam servindo de destino.
+
+**UX.** Menos portas: uma pergunta, uma tela. A gerente abre Gestão e cai na Visão geral, com a Mesa.
+**DX.** Mudar o menu é editar uma lista (`Mapa`) e rodar o gerador; o CI reprova catálogo defasado e aba sem tela.
+**CX.** Sem a chave, nada muda para a clínica; ligar é decisão do dono, por clínica ou por usuário.
+
+---
+
+## Histórico (superado)
+
 ⚠️ **Há DOIS shells**, e este documento descrevia só um. O do app de faturamento
 (`Clinica.Desktop/MainWindow.xaml`, congelado) e o da suíte
 (`Clinica.Desktop.Shell/Shell/ShellWindow.xaml`, que serve Recepção, Financeiro e Gerente).

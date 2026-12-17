@@ -1,0 +1,152 @@
+@*
+  PENDÊNCIAS (Gerente v2, Direção › Mesa da direção). A pergunta: "que guia está esperando a baixa e
+  já passou do prazo?". Lê as guias do mês (PrevisaoDeRecebimentoService.GuiasDoMesAsync) e deixa as
+  que ainda não foram baixadas, com o prazo de faturamento; a regra mora em PendenciasDoMes
+  (Application, com teste). A ação abre a tela de origem; esta tela não dá baixa.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina pendencias-da-mesa @(Carregando && _guias is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Direção · Mesa da direção" Titulo="Pendências"
+                     Subtitulo="Guias atendidas que esperam a baixa, com o prazo de faturamento.">
+        <div class="segmentado" role="group" aria-label="Prazo">
+            @foreach (var j in new[] { JanelaDaPendencia.Hoje, JanelaDaPendencia.Semana, JanelaDaPendencia.Mes })
+            {
+                var esta = j;
+                <button type="button" aria-pressed="@(esta == _janela ? "true" : "false")" @onclick="() => TrocarJanela(esta)">@PendenciasDoMes.Rotulo(esta)</button>
+            }
+        </div>
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler as pendências" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_guias is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var lista = PendenciasDoMes.Montar(_guias, _janela, hoje);
+        var vencidas = lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida);
+        var semPreco = lista.Count(p => p.Guia.SemPreco);
+        <section class="kpis" aria-label="Resumo das pendências">
+            <Kpi Rotulo="Para dar baixa" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@PendenciasDoMes.Rotulo(_janela)" />
+            <Kpi Rotulo="Vencidas" Valor="@vencidas.ToString(Formato.PtBr)" Icone="alerta" Tom="@(vencidas > 0 ? "perigo" : "neutro")" Nota="passaram do prazo" />
+            <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
+            <Kpi Rotulo="Operadoras sem prazo" Valor="@(_semPrazo?.Count.ToString(Formato.PtBr) ?? "—")" Icone="calendario" Tom="@(_semPrazo is { Count: > 0 } ? "aviso" : "neutro")" Nota="prazo de pagamento em aberto" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Guias pendentes">
+            <div class="cartao-titulo"><div><h2>Guias para dar baixa</h2><p>@Formato.Mes(_guias.Count > 0 ? _guias[0].Data : hoje) · até o prazo da janela escolhida</p></div></div>
+            @if (lista.Count == 0)
+            {
+                <EstadoVazio Icone="documento" Titulo="Nada para dar baixa neste prazo"
+                             Descricao="Quando uma guia atendida passar do prazo sem baixa, ela aparece aqui." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr><th>Atendimento</th><th>Paciente</th><th>Convênio</th><th>Tipo</th><th>Prazo</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in lista)
+                            {
+                                <tr @key="p.Guia.Guia.CodigoId">
+                                    <td class="nao-quebra">@p.Guia.Data.ToString("dd/MM", Formato.PtBr)</td>
+                                    <td><span class="principal">@p.Guia.Paciente</span></td>
+                                    <td>@p.Guia.Convenio@(p.Guia.SemPreco ? " · sem preço" : null)</td>
+                                    <td>@p.Guia.Tipo</td>
+                                    <td class="nao-quebra"><Selo Tom="@TomDoPrazo(p.Prazo)">@FraseDoPrazo(p)</Selo></td>
+                                    <td class="direita"><button type="button" class="link" @onclick='() => IrAsync("faturamento-pendencias")'>Abrir pendências<Icone Nome="direita" /></button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        @if (_semPrazo is { Count: > 0 } semPrazo)
+        {
+            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
+            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+        }
+    }
+</div>
+
+@code {
+    private JanelaDaPendencia _janela = JanelaDaPendencia.Hoje;
+    private IReadOnlyList<GuiaDetalhada>? _guias;
+    private IReadOnlyList<string>? _semPrazo;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private void TrocarJanela(JanelaDaPendencia j) => _janela = j;
+
+    private static string TomDoPrazo(SituacaoDoPrazo s) => s switch
+    {
+        SituacaoDoPrazo.Vencida => "perigo",
+        SituacaoDoPrazo.Hoje => "aviso",
+        _ => "neutro"
+    };
+
+    private static string FraseDoPrazo(PendenciaDeBaixa p) => p.Prazo switch
+    {
+        SituacaoDoPrazo.Vencida => p.DiasDeAtraso == 1 ? "1 dia de atraso" : $"{p.DiasDeAtraso} dias de atraso",
+        SituacaoDoPrazo.Hoje => "Vence hoje",
+        _ => $"Até {p.Guia.PrazoDeFaturamento:dd/MM}"
+    };
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!Exigir(Permissao.VerFaturamento, "ver as pendências")) return;
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            var guias = await servico.GuiasDoMesAsync(hoje);
+            var previsao = await servico.MesAsync(hoje, null);
+            if (geracao != _geracao || Descartada) return;
+            _guias = guias;
+            _semPrazo = previsao.ConveniosSemPrazo ?? [];
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — pendências da mesa falharam", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+}

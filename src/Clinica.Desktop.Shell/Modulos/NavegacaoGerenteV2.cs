@@ -48,48 +48,47 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
     [
-        // A MESA DA DIREÇÃO é o primeiro item do grupo (ver Aplicar); aqui, o resto do que era Direção.
-        // AGENDA E RECEPÇÃO: as telas de hoje da Agenda (Dia, Visão geral, Por tipo, Grade, Semana da
-        // equipe), o Início, Profissionais e salas e a Minha agenda do Consultório (Meu dia, Sem
-        // evolução). Mesmas telas e rótulos; a "Semana" da Minha agenda é a mesma chave da "Semana
-        // da equipe" e aparece uma vez só.
+        // A barra do Gerente v2 é o mapa do Design (17/12, 11:51): um grupo só, GESTÃO, em setores.
+        // Cada chave aparece UMA vez (regra 1 do CLAUDE.md). Só entra o que já tem tela e dado; as
+        // abas que pedem base nova (Fornecedores, Centro de custo, Orçado × realizado, Compras) e as
+        // sem dado novo ainda não construídas ficam para a etapa 2. A Agenda e recepção e os Pacientes
+        // e campanhas seguem como setores à parte: o shell não aninha abas dentro de aba.
+        new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
+            ("Mesa", ChaveDaMesa), ("Pendências", "gestao-pendencias"), ("Conferência do circuito", "gestao-circuito"),
+            ("Indicadores", "indicadores"), ("Produção", "producao"), ("Tendências", "tendencias"),
+            ("Auditoria do atendimento", "auditoria-atendimento")),
         new("v2-agenda-recepcao", "Agenda e recepção", GrupoSidebar.Gestao, "cal",
             ("Início", "painel-recepcao"), ("Dia", "fila"), ("Visão geral", "ocupacao-agenda"),
             ("Por tipo de atendimento", "ocupacao-especialidade"), ("Grade", "agenda-recepcao"),
-            ("Semana da equipe", "consultorio-semana"), ("Profissionais e salas", "equipe"),
-            ("Meu dia", "consultorio-meu-dia"), ("Sem evolução", "consultorio-registros-pendentes")),
-        new("v2-desempenho", "Desempenho", GrupoSidebar.Gestao, "grafico",
-            ("Indicadores", "indicadores"), ("Metas", "metas"), ("Produção", "producao"), ("Tendências", "tendencias"),
-            ("Auditoria do atendimento", "auditoria-atendimento"), ("Meus números", "consultorio-meus-numeros")),
-        new("conformidade", "Conformidade", GrupoSidebar.Gestao, "escudo",
-            ("Auditoria", "auditoria"), ("Documentos emitidos", "documentos-emitidos"), ("Guarda do prontuário", "guarda-prontuario")),
-        new("direcao-administracao", "Administração", GrupoSidebar.Gestao, "engr",
-            ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Importar pacientes", "importar-pacientes")),
-        // RELACIONAMENTO
-        new("relacionamento", "Relacionamento", GrupoSidebar.Relacionamento, "balao",
-            ("Confirmações", "agenda-confirmacoes"), ("Fila 360", "retorno-pacientes"), ("Pedidos da enfermagem", "pedidos-enfermagem")),
-        new("v2-campanhas", "Campanhas e origem", GrupoSidebar.Relacionamento, "mega",
+            ("Semana da equipe", "consultorio-semana"), ("Meu dia", "consultorio-meu-dia"),
+            ("Sem evolução", "consultorio-registros-pendentes")),
+        new("v2-campanhas", "Pacientes e campanhas", GrupoSidebar.Gestao, "mega",
             ("Campanhas", "campanhas"), ("De onde vêm", "origens-pacientes"), ("Comissão de recuperação", "comissao-recuperacao")),
-        // GESTÃO · finanças (o do Gerente e o do Financeiro numa porta só, com o foco em previsão e provisão)
-        new("v2-resultado", "Resultado e projeção", GrupoSidebar.Gestao, "grafico",
-            ("Resultado do mês", "resultado"), ("Próximos 90 dias", "projecao-caixa"), ("Fluxo de caixa", "fluxo-caixa"),
-            ("Margem por sessão", "margem-por-sessao"), ("Rentabilidade por convênio", "rentabilidade-convenio"),
-            ("Custo de receber e taxas", "custo-transacao")),
-        new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "etiqueta",
-            ("Tabela de preço por convênio", "precos-convenio")),
-        new("financeiro-caixa", "Caixa", GrupoSidebar.Gestao, "caixa",
-            ("Caixa do dia", "caixa"), ("Fechamento de caixa", "fechamento-caixa")),
-        new("financeiro-contas", "Contas", GrupoSidebar.Gestao, "cheque",
-            ("A pagar e a receber", "contas"), ("Quem me deve", "inadimplencia"), ("Plano de contas", "plano-contas")),
-        new("financeiro-recebimentos", "Recebimentos e conciliação", GrupoSidebar.Gestao, "cartao",
-            ("Recebíveis de cartão", "recebiveis"), ("Conciliação", "conciliacao"), ("Extrato do banco", "extrato-banco")),
-        new(ChavesSuite.FaturamentoTiss, "Guias e TISS", GrupoSidebar.Gestao, "recibo",
-            ("Resumo", "faturamento-resumo"), ("Pendências e baixas", "faturamento-pendencias"), ("Consultar guias", "faturamento-guias"),
-            ("Faturados", "faturamento-faturados"), ("Glosas e recursos", "faturamento-glosas"), ("Não conformidades", "faturamento-nc"),
-            ("Lotes e XML TISS", "faturamento-tiss"), ("Relatórios de guias", "faturamento-relatorios"),
-            ("Regras e catálogos TISS", "faturamento-parametros")),
+        new("v2-receitas", "Receitas", GrupoSidebar.Gestao, "cartao",
+            ("Quem me deve", "inadimplencia"), ("Cartão", "recebiveis"), ("Custo de receber", "custo-transacao"),
+            ("Previsão por convênio e faixa", "gestao-previsao-convenio"), ("Lotes e XML TISS", "faturamento-tiss"),
+            ("Glosas e recursos", "faturamento-glosas"), ("Pendências e baixas", "faturamento-pendencias"),
+            ("Consultar guias", "faturamento-guias"), ("Faturados", "faturamento-faturados"),
+            ("Não conformidades", "faturamento-nc"), ("Relatórios de guias", "faturamento-relatorios"),
+            ("Regras e catálogos TISS", "faturamento-parametros"), ("Tabela de preço", "precos-convenio")),
+        new("v2-despesas", "Despesas", GrupoSidebar.Gestao, "cheque",
+            ("A pagar e a receber", "contas"), ("Plano de contas", "plano-contas")),
+        new("v2-caixa-bancos", "Caixa e bancos", GrupoSidebar.Gestao, "caixa",
+            ("Caixa do dia", "caixa"), ("Fechamento de caixa", "fechamento-caixa"), ("Extrato do banco", "extrato-banco"),
+            ("Conciliação", "conciliacao"), ("Próximos 90 dias", "projecao-caixa"), ("Fluxo de caixa", "fluxo-caixa")),
         new("v2-repasse", "Repasse", GrupoSidebar.Gestao, "repasse",
-            ("Repasses", "repasses"), ("Regras de repasse", "repasse-medico")),
+            ("Apuração", "gestao-apuracao"), ("Repasses", "repasses"), ("Regras de repasse", "repasse-medico")),
+        new("v2-planejamento", "Planejamento", GrupoSidebar.Gestao, "grafico",
+            ("Resultado do mês", "resultado"), ("Metas", "metas"), ("Margem por sessão", "margem-por-sessao"),
+            ("Rentabilidade por convênio", "rentabilidade-convenio")),
+        new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
+            ("Estoque", "estoque")),
+        new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
+            ("Profissionais e salas", "equipe"), ("Configurações", "configuracoes"), ("Acessos", "acessos"),
+            ("Importar pacientes", "importar-pacientes")),
+        new("v2-auditoria", "Auditoria", GrupoSidebar.Gestao, "escudo",
+            ("Histórico de alterações", "auditoria"), ("Documentos emitidos", "documentos-emitidos"),
+            ("Guarda do prontuário", "guarda-prontuario")),
     ];
 
     /// <summary>
@@ -99,6 +98,9 @@ public static class NavegacaoGerenteV2
     private static readonly HashSet<string> Escondidos = new(StringComparer.Ordinal)
     {
         "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "precos", "marketing", "taxas",
+        // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
+        "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
+        ChavesSuite.FaturamentoTiss, "estoque", "faturamento-resumo",
         // Os pais antigos do setor "Agenda e recepção": a v2 mostra as telas deles como abas dele.
         "agenda", "painel-recepcao", "equipe", "consultorio-agenda"
     };
@@ -151,13 +153,15 @@ public static class NavegacaoGerenteV2
                 Requer = base_?.Requer ?? Clinica.Domain.Entities.Permissao.Nenhuma,
                 RequerAlgum = base_?.RequerAlgum ?? PermissaoDasAbas(def, porChave),
                 PerfilExclusivo = base_?.PerfilExclusivo,
+                // O primeiro setor (Visão geral, com a Mesa de primeira aba) abre o grupo.
+                Inicial = def.Chave == Mapa[0].Chave,
                 Abas = [.. def.Abas.Select(a => new AbaMenu(a.Rotulo, a.Chave))],
                 // Uma tela só (Equipe, Documentos) segue como tela, não como régua de uma aba.
                 Oculto = false
             });
         }
-        // A Mesa da direção abre o grupo: primeiro da lista, e o shell mantém a ordem dentro do grupo.
-        var mesa = resultado.FindIndex(i => i.Chave == ChaveDaMesa);
+        // A Visão geral (a Mesa da direção é a primeira aba) abre o grupo: primeira da lista, e o shell mantém a ordem dentro do grupo.
+        var mesa = resultado.FindIndex(i => i.Chave == Mapa[0].Chave);
         if (mesa > 0) { var m = resultado[mesa]; resultado.RemoveAt(mesa); resultado.Insert(0, m); }
         return resultado;
     }

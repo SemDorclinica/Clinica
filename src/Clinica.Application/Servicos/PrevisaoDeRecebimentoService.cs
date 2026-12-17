@@ -34,20 +34,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .GroupBy(l => l.CodigoFaturamentoId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var guias = codigos.Select(c =>
-        {
-            var doCodigo = porCodigo.GetValueOrDefault(c.Id) ?? [];
-            var realizado = doCodigo.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
-            var previstos = doCodigo.Where(l => l.Status == StatusLancamento.Previsto).ToList();
-            var codigoConvenio = CodigoDoConvenio(c.Atendimento!.Paciente!);
-            var preco = PrecoConvenioService.Escolher(tabela.Where(p => p.Ativo), codigoConvenio, c.Tipo, c.Atendimento.Data, c.Especialidade);
-            return new GuiaNaPrevisao(
-                c.Id, codigoConvenio, c.Baixado, realizado,
-                previstos.Count == 0 ? null : previstos.Sum(l => l.Valor),
-                previstos.Select(l => l.DataVencimento).Where(d => d is not null).DefaultIfEmpty(null).Min(),
-                preco?.Valor,
-                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura);
-        }).ToList();
+        var guias = Montar(codigos, porCodigo, tabela).Select(d => d.Guia).ToList();
 
         var agora = hoje.ToDateTime(TimeOnly.MinValue);
         var horarios = await repo.AgendamentosNoPeriodoParaLeituraAsync(agora, fim.ToDateTime(TimeOnly.MaxValue), ct);
@@ -74,6 +61,54 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .ToList();
 
         return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta) with { ConveniosSemPrazo = semPrazo };
+    }
+
+    /// <summary>
+    /// As guias de um mês com o que as telas do Gerente v2 precisam para listar (data, paciente,
+    /// quem lançou, tipo, prazo de faturamento). A MESMA montagem da previsão: a soma das linhas é o
+    /// número da Mesa. Só leitura; guia de eletro sem 2º código não entra, como na previsão.
+    /// </summary>
+    public async Task<IReadOnlyList<GuiaDetalhada>> GuiasDoMesAsync(DateOnly mes, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
+        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+            .Where(c => c.Atendimento?.Paciente is not null
+                        && c.Atendimento.EstornadoEm is null
+                        && c.Status != StatusCodigo.NaoAplicavel)
+            .ToList();
+        var lancamentos = codigos.Count == 0
+            ? []
+            : await repo.LancamentosDeCodigosAsync(codigos.Select(c => c.Id).ToList(), ct);
+        var porCodigo = lancamentos
+            .Where(l => l.CodigoFaturamentoId is not null && l.Tipo == TipoLancamento.Entrada)
+            .GroupBy(l => l.CodigoFaturamentoId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        return Montar(codigos, porCodigo, tabela);
+    }
+
+    private static List<GuiaDetalhada> Montar(
+        IReadOnlyList<CodigoFaturamento> codigos,
+        Dictionary<int, List<LancamentoFinanceiro>> porCodigo,
+        IReadOnlyList<PrecoConvenio> tabela)
+    {
+        return codigos.Select(c =>
+        {
+            var doCodigo = porCodigo.GetValueOrDefault(c.Id) ?? [];
+            var realizado = doCodigo.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
+            var previstos = doCodigo.Where(l => l.Status == StatusLancamento.Previsto).ToList();
+            var codigoConvenio = CodigoDoConvenio(c.Atendimento!.Paciente!);
+            var preco = PrecoConvenioService.Escolher(tabela.Where(p => p.Ativo), codigoConvenio, c.Tipo, c.Atendimento.Data, c.Especialidade);
+            var guia = new GuiaNaPrevisao(
+                c.Id, codigoConvenio, c.Baixado, realizado,
+                previstos.Count == 0 ? null : previstos.Sum(l => l.Valor),
+                previstos.Select(l => l.DataVencimento).Where(d => d is not null).DefaultIfEmpty(null).Min(),
+                preco?.Valor,
+                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura);
+            return new GuiaDetalhada(guia, c.Atendimento.Data, c.Atendimento.Paciente!.Nome,
+                c.Atendimento.LancadoPor, AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), c.DataPrevistaFaturamento);
+        }).ToList();
     }
 
     private static string CodigoDoConvenio(Paciente p) => p.ConvenioCodigo ?? p.Convenio.ToString();

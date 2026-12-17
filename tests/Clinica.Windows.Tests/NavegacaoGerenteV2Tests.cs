@@ -55,10 +55,11 @@ public class NavegacaoGerenteV2Tests
         Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Direcao);
         Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Financeiro);
         var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Gestao).ToList();
-        Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Chave);
-        Assert.Contains(doGrupo, i => i.Chave == "v2-resultado");
-        Assert.Contains(doGrupo, i => i.Chave == "financeiro-caixa");
-        Assert.Contains(doGrupo, i => i.Chave == "conformidade");
+        Assert.Equal("v2-visao-geral", doGrupo[0].Chave);
+        Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Abas[0].Chave);
+        Assert.Contains(doGrupo, i => i.Chave == "v2-planejamento");
+        Assert.Contains(doGrupo, i => i.Chave == "v2-caixa-bancos");
+        Assert.Contains(doGrupo, i => i.Chave == "v2-auditoria");
         Assert.Contains(doGrupo, i => i.Chave == "v2-agenda-recepcao" && i.Rotulo == "Agenda e recepção");
     }
 
@@ -69,7 +70,7 @@ public class NavegacaoGerenteV2Tests
         var setor = depois.Single(i => i.Chave == "v2-agenda-recepcao");
         var chaves = setor.Abas.Select(a => a.Chave).ToList();
         // Início, Agenda (Dia, Visão geral, Por tipo, Grade, Semana), Profissionais e salas e Minha agenda (Meu dia, Sem evolução).
-        foreach (var c in new[] { "painel-recepcao", "fila", "ocupacao-agenda", "agenda-recepcao", "equipe", "consultorio-meu-dia", "consultorio-registros-pendentes" })
+        foreach (var c in new[] { "painel-recepcao", "fila", "ocupacao-agenda", "agenda-recepcao", "consultorio-meu-dia", "consultorio-registros-pendentes" })
             Assert.Contains(c, chaves);
         // Os pais antigos não aparecem em linha própria; a tela continua navegável por chave.
         foreach (var c in new[] { "agenda", "equipe", "consultorio-agenda", "painel-recepcao" })
