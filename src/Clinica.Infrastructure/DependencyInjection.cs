@@ -137,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<CorrecaoLancadosGrdService>();
         services.AddScoped<CustoTransacaoService>();
         services.AddScoped<RentabilidadeConvenioService>();
+        services.AddScoped<PrevisaoDeRecebimentoService>();
         services.AddScoped<PrecoConvenioService>();
         services.AddScoped<AtendimentosPorProfissionalService>();
         services.AddScoped<RelatorioDeAtendimentosService>();

@@ -230,6 +230,49 @@
             </div>
 
             <div class="mesa-coluna">
+                @* ===== PREVISÃO DE RECEBIMENTO (F1 do #15: não depende da baixa da guia) ===== *@
+                <section class="cartao" aria-label="Previsão de recebimento">
+                    <header class="mesa-cab"><h2>Previsão de recebimento</h2><span>@NomeDoMes · convênios</span></header>
+                    @if (!_previsaoLida)
+                    {
+                        <Esqueleto Altura="140" />
+                    }
+                    else if (_previsaoFalhou || _previsao is null)
+                    {
+                        <div class="mesa-aviso-leitura"><Icone Nome="alerta" />A previsão de recebimento não pôde ser lida.</div>
+                    }
+                    else
+                    {
+                        var pv = _previsao;
+                        <div class="mesa-grande" title="Já recebido + validado a receber + a apurar com preço">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
+                        @if (pv.FracaoDaMeta is { } fm)
+                        {
+                            <p class="mesa-vazio">@($"{fm * 100:0}% da meta do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</p>
+                        }
+                        <dl class="mesa-crm">
+                            <div><dt>Já recebido</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.JaRecebido.Valor)<small> · @pv.JaRecebido.Guias guias</small></dd></div>
+                            <div><dt title="Atendimento validado (guia baixada), ainda sem o dinheiro">Validado a receber</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.ValidadoAReceber.Valor)<small> · @pv.ValidadoAReceber.Guias guias@(pv.ValidadoSemDataDePagamento > 0 ? $" · {pv.ValidadoSemDataDePagamento} com data em aberto" : null)</small></dd></div>
+                            <div><dt title="Atendido, ainda sem baixa; valor da tabela de preços">A apurar, com preço</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.AApurarComPreco.Valor)<small> · @pv.AApurarComPreco.Guias guias</small></dd></div>
+                            <div><dt title="Fora do total: sem preço cadastrado não há valor honesto para somar">Sem preço, a apurar</dt><dd>@pv.SemPreco guias<small> · fora do total</small></dd></div>
+                            <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
+                        </dl>
+                        @if (pv.PorConvenio.Count > 0)
+                        {
+                            <div class="mesa-barras">
+                                @foreach (var c in pv.PorConvenio.Take(5))
+                                {
+                                    <div class="mesa-linha-barra conv">
+                                        <span class="mesa-nome" title="@c.Convenio">@c.Convenio</span>
+                                        <span class="mesa-barra"><i style="width:@Pct(pv.Total > 0m ? (double)(c.Total / pv.Total) : 0)"></i></span>
+                                        <b>@MesaDaDirecaoNaTela.Dinheiro(c.Total)</b>
+                                        @if (c.SemPreco > 0) { <small>@c.SemPreco sem preço</small> }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </section>
+
                 @* ===== CONVÊNIOS ===== *@
                 <section class="cartao" aria-label="Convênios no mês">
                     <header class="mesa-cab"><h2>Convênios no mês</h2><span>bruto · líquido</span></header>
@@ -335,6 +378,8 @@
     private CrmNaMesa? _crm;
     private bool _crmFalhou;
     private bool _crmLido;
+    private PrevisaoDeRecebimento? _previsao;
+    private bool _previsaoFalhou, _previsaoLida;
     private const int PautaVisivel = 6;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -439,6 +484,10 @@
                 painel = await escopo.ServiceProvider.GetRequiredService<PainelDirecaoService>().MontarAsync(hoje, agora: agora);
             if (geracao != _geracao || Descartada) return;
 
+            // A previsão usa a meta da régua, por isso começa quando o painel chega.
+            var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
+                s => s.MesAsync(hoje, MesaDaDirecaoNaTela.Regua(painel).Meta)), "previsão de recebimento não pôde ser lida");
+
             // O que já chegou aparece: o painel é a régua, os números e a pauta.
             _agora = agora;
             _painel = painel;
@@ -449,6 +498,7 @@
             var (deHoje, hojeFalhou) = await lerHoje;
             var (convenios, conveniosFalhou) = await lerConvenios;
             var (crm, crmFalhou) = await lerCrm;
+            var (previsao, previsaoFalhou) = await lerPrevisao;
             if (geracao != _geracao || Descartada) return;
 
             _competencia = competencia;
@@ -465,6 +515,9 @@
             _crm = crm;
             _crmFalhou = crmFalhou;
             _crmLido = true;
+            _previsao = previsao;
+            _previsaoFalhou = previsaoFalhou;
+            _previsaoLida = true;
         }
         catch (Exception ex)
         {
