@@ -20,7 +20,7 @@ public class NavegacaoGerenteV2Tests
         var itens = new List<ItemMenuModulo>();
         foreach (var m in modulos)
             foreach (var i in m.Itens.Select(OrganizacaoNavegacao.Aplicar))
-                if (itens.All(x => x.Chave != i.Chave)) { i.ModuloNome = m.Nome; itens.Add(i); }
+                if (itens.All(x => x.Chave != i.Chave)) itens.Add(i);
         return itens;
     }
 
