@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Gera o catálogo da GESTÃO WEB a partir do código dos módulos do Gerente Geral (nov/2026).
 
-A gestão no navegador mostra as MESMAS telas do app Gerente Geral, divididas em quatro áreas
-(Gestão, Financeiro com o Faturamento, Recepção e Clínico). O menu do app mora nos módulos WPF
+A gestão no navegador mostra as MESMAS telas do app Gerente Geral. Dois catálogos saem daqui:
+  · `catalogo-gestao.json` — o de SEMPRE, em quatro áreas (Gestão, Financeiro, Recepção, Clínico);
+  · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Mesa da direção, a
+    gestão e as finanças, num grupo só —, Recepção e Clínico). Só abre para quem a chave
+    `GerenteV2Navegacao` da clínica alcança (a mesma do app); sem ela, vale o de sempre. O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
 lista escrita à mão — a que a próxima tela nova esquece —, este script LÊ os módulos:
 
@@ -36,6 +39,10 @@ MODULOS = [
     ('Gerente', 'Gestão'),
 ]
 AREAS = ['Gestão', 'Financeiro', 'Recepção', 'Clínico']
+# O catálogo do Gerente v2: Direção, gestão e finanças num grupo só, chamado Gestão (rótulo que já existe).
+MODULOS_V2 = [(m, 'Gestão' if a in ('Financeiro', 'Gestão') else a) for m, a in MODULOS]
+AREAS_V2 = ['Gestão', 'Recepção', 'Clínico']
+SAIDA_V2 = SRC / 'Clinica.Gestao.Web' / 'catalogo-gestao-v2.json'
 
 
 def texto(s):
@@ -156,10 +163,10 @@ def faturamento(arquivo, consts):
     return itens, {c: t for c, _, t, _ in destinos}
 
 
-def gerar():
+def gerar(modulos=MODULOS, areas=AREAS, v2=False):
     consts = constantes((SRC / 'Clinica.Desktop.Shell/Modulos/ChavesSuite.cs').read_text(encoding='utf-8'), 'ChavesSuite.')
     itens, componentes, area_de = {}, {}, {}
-    for modulo, area in MODULOS:
+    for modulo, area in modulos:
         arquivo = (SRC / f'Clinica.Modulo.{modulo}/Modulo/Modulo{modulo}.cs').read_text(encoding='utf-8')
         locais = {**consts, **constantes(arquivo)}
         # ChavesSuite.X aparece também como "ChavesSuite.X" dentro das constantes locais.
@@ -191,11 +198,15 @@ def gerar():
     visiveis = [i for i in itens.values() if not i['oculto']]
     abas_de_visiveis = {a['chave'] for i in visiveis for a in i['abas'] if len(i['abas']) > 1}
     barra = []
-    for area in AREAS:
+    for area in areas:
         # O item "Inicial" (o Início da Recepção, o Painel da direção) vem PRIMEIRO na área, como no shell
         # (ShellViewModel ordena pelo Inicial): antes, "Pagamentos" aparecia acima de "Início" (R1-D8).
         lista = [i['chave'] for i in sorted(visiveis, key=lambda i: not i.get('_inicial'))
                  if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
+        # No v2 a Mesa da direção abre o grupo único (a Direção deixa de ser um grupo à parte).
+        if v2 and 'painel-direcao' in lista:
+            lista.remove('painel-direcao')
+            lista.insert(0, 'painel-direcao')
         barra.append({'rotulo': area, 'direto': None, 'itens': lista})
     for i in itens.values():
         i.pop('_inicial', None)
@@ -206,17 +217,21 @@ def gerar():
 
 
 def main():
-    novo = json.dumps(gerar(), ensure_ascii=False, indent=1) + '\n'
+    pares = [(SAIDA, gerar()), (SAIDA_V2, gerar(MODULOS_V2, AREAS_V2, v2=True))]
     if '--conferir' in sys.argv:
-        atual = SAIDA.read_text(encoding='utf-8') if SAIDA.exists() else ''
-        if atual != novo:
-            print('catálogo da gestão web desatualizado: rode python3 tools/gerar-catalogo-gestao-web.py e faça o commit',
-                  file=sys.stderr)
-            return 1
-        return 0
-    SAIDA.parent.mkdir(parents=True, exist_ok=True)
-    SAIDA.write_text(novo, encoding='utf-8')
-    print(f'catálogo gravado: {SAIDA.relative_to(RAIZ)}')
+        ruim = 0
+        for caminho, dados in pares:
+            novo = json.dumps(dados, ensure_ascii=False, indent=1) + '\n'
+            atual = caminho.read_text(encoding='utf-8') if caminho.exists() else ''
+            if atual != novo:
+                print(f'catálogo da gestão web desatualizado ({caminho.name}): rode python3 tools/gerar-catalogo-gestao-web.py '
+                      'e faça o commit', file=sys.stderr)
+                ruim = 1
+        return ruim
+    for caminho, dados in pares:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(json.dumps(dados, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+        print(f'catálogo gravado: {caminho.relative_to(RAIZ)}')
     return 0
 
 

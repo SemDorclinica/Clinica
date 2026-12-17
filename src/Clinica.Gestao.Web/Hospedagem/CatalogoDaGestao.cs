@@ -43,11 +43,19 @@ public sealed class CatalogoDaGestao
             .ToDictionary(i => i.Chave);
     }
 
-    /// <summary>O catálogo embutido na DLL.</summary>
-    public static CatalogoDaGestao Embutido()
+    /// <summary>O catálogo de sempre, embutido na DLL.</summary>
+    public static CatalogoDaGestao Embutido() => Ler("catalogo-gestao.json");
+
+    /// <summary>
+    /// O catálogo do Gerente v2 (#15): Direção, gestão e finanças num grupo só. Só vale para quem a
+    /// chave <see cref="Clinica.Application.Servicos.ChaveDoGerenteV2"/> da clínica alcança.
+    /// </summary>
+    public static CatalogoDaGestao EmbutidoV2() => Ler("catalogo-gestao-v2.json");
+
+    private static CatalogoDaGestao Ler(string nome)
     {
-        using var s = typeof(CatalogoDaGestao).Assembly.GetManifestResourceStream("catalogo-gestao.json")
-                      ?? throw new InvalidOperationException("catalogo-gestao.json não está embutido.");
+        using var s = typeof(CatalogoDaGestao).Assembly.GetManifestResourceStream(nome)
+                      ?? throw new InvalidOperationException($"{nome} não está embutido.");
         using var r = new StreamReader(s);
         return new CatalogoDaGestao(r.ReadToEnd());
     }
@@ -76,3 +84,6 @@ public sealed class CatalogoDaGestao
         return t is not null && typeof(IComponent).IsAssignableFrom(t) ? t : null;
     }
 }
+
+/// <summary>O catálogo do Gerente v2, embrulhado para a injeção (o de sempre é o <see cref="CatalogoDaGestao"/> direto).</summary>
+public sealed record CatalogoDaGestaoV2(CatalogoDaGestao Catalogo);

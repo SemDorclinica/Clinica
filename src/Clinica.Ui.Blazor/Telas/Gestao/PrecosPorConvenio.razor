@@ -108,6 +108,64 @@
             <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: a guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
         }
     </section>
+    <section class="cartao lista-cartao" aria-label="Prazo de pagamento por operadora">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Prazo de pagamento por operadora</h2>
+                <p>Em quantos dias cada operadora paga. Sem prazo informado, a previsão da Mesa fica "em aberto" para aquela operadora.</p>
+            </div>
+        </div>
+        @if (!_lido)
+        {
+            <div class="cartao-corpo"><Esqueleto Altura="120" /></div>
+        }
+        else if (_prazos.Count == 0)
+        {
+            <EstadoVazio Icone="etiqueta" Titulo="Nenhuma operadora ativa" Descricao="Cadastre o convênio em Configurações para informar o prazo dele." />
+        }
+        else
+        {
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead>
+                        <tr>
+                            <th>Operadora</th>
+                            <th class="direita">Prazo (dias)</th>
+                            <th>Conta a partir de</th>
+                            <th>Situação</th>
+                            <th class="direita" aria-label="Ações"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in _prazos)
+                        {
+                            <tr @key="l.Codigo">
+                                <td><span class="principal">@l.Nome</span></td>
+                                <td class="direita">
+                                    <input class="campo" type="number" min="1" max="365" inputmode="numeric" aria-label="@($"Prazo de {l.Nome} em dias")"
+                                           disabled="@(!PodeEditar)" value="@l.Dias" @onchange="e => l.Dias = e.Value?.ToString()" />
+                                </td>
+                                <td>
+                                    <select class="campo" aria-label="@($"Referência do prazo de {l.Nome}")" disabled="@(!PodeEditar)"
+                                            value="@l.Referencia" @onchange="e => l.Referencia = e.Value?.ToString() ?? l.Referencia">
+                                        <option value="Atendimento">Atendimento</option>
+                                        <option value="EnvioDoLote">Envio do lote</option>
+                                        <option value="Competencia">Competência</option>
+                                    </select>
+                                </td>
+                                <td><Selo Tom="@(l.Gravado ? "sucesso" : "aviso")">@(l.Gravado ? "Informado" : "Em aberto")</Selo></td>
+                                <td class="direita">
+                                    <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => SalvarPrazoAsync(l)"
+                                            title="@(PodeEditar ? null : "Seu acesso não permite alterar o prazo.")"><Icone Nome="check" />Salvar</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rodape-lista">Deixe o prazo em branco e salve para voltar a "em aberto".</div>
+        }
+    </section>
 </div>
 
 @if (_editando is { } id)
@@ -126,6 +184,16 @@
     private int _geracao;
     /// <summary>0 = preço novo; nulo = formulário fechado.</summary>
     private int? _editando;
+    private readonly List<LinhaDePrazo> _prazos = [];
+
+    private sealed class LinhaDePrazo(string codigo, string nome, string? dias, string referencia, bool gravado)
+    {
+        public string Codigo { get; } = codigo;
+        public string Nome { get; } = nome;
+        public string? Dias { get; set; } = dias;
+        public string Referencia { get; set; } = referencia;
+        public bool Gravado { get; set; } = gravado;
+    }
 
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
@@ -150,7 +218,17 @@
             var hoje = DateOnly.FromDateTime(DateTime.Today);
             using var escopo = Escopo();
             var catalogo = await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
+            // Sequencial no mesmo escopo: é o mesmo DbContext.
+            var convenios = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+            var prazos = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().PrazosDePagamentoAsync();
             if (geracao != _geracao || Descartada) return;
+
+            _prazos.Clear();
+            foreach (var c in convenios.Where(c => c.Ativo && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)))
+            {
+                var tem = prazos.TryGetValue(c.Codigo, out var pz);
+                _prazos.Add(new LinhaDePrazo(c.Codigo, c.Nome, tem ? pz!.Dias.ToString() : null, tem ? pz!.Referencia : "Atendimento", tem));
+            }
 
             // Tudo publicado depois do último await, numa passada só.
             var linhas = catalogo.Select(p => PrecosConvenioNaTela.LinhaDe(p, hoje)).ToList();
@@ -174,6 +252,30 @@
         finally
         {
             if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private async Task SalvarPrazoAsync(LinhaDePrazo l)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "alterar o prazo de pagamento")) return;
+        int? dias = null;
+        if (!string.IsNullOrWhiteSpace(l.Dias))
+        {
+            if (!int.TryParse(l.Dias.Trim(), out var n) || n is < 1 or > 365)
+            {
+                Notificacoes.Erro("Informe o prazo em dias, de 1 a 365.");
+                return;
+            }
+            dias = n;
+        }
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<ParametrosService>().DefinirPrazoDePagamentoAsync(l.Codigo, dias, l.Referencia);
+            }, "Blazor — prazo de pagamento da operadora não pôde ser gravado"))
+        {
+            l.Gravado = dias is not null;
+            Notificacoes.Sucesso(dias is null ? $"Prazo de {l.Nome} voltou a \"em aberto\"." : $"Prazo de {l.Nome} gravado: {dias} dias.");
         }
     }
 

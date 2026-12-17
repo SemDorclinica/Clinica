@@ -1,0 +1,124 @@
+using Clinica.Desktop.Shell.Modulos;
+using Xunit;
+
+namespace Clinica.Windows.Tests;
+
+/// <summary>
+/// A navegação do Gerente v2 (#15) sobre os cinco módulos REAIS que o app Gerente carrega, na
+/// mesma ordem de <c>Clinica.Gerente/App.xaml.cs</c>. Tudo o que o menu promete tem de existir.
+/// </summary>
+public class NavegacaoGerenteV2Tests
+{
+    private static List<ItemMenuModulo> ItensDoGerente()
+    {
+        IModuloApp[] modulos =
+        [
+            new Clinica.Recepcao.Modulo.ModuloRecepcao(), new Clinica.Clinico.Modulo.ModuloClinico(),
+            new Clinica.Financeiro.Modulo.ModuloFinanceiro(), new Clinica.Faturamento.Modulo.ModuloFaturamento(),
+            new Clinica.Gerente.Modulo.ModuloGerente()
+        ];
+        var itens = new List<ItemMenuModulo>();
+        foreach (var m in modulos)
+            foreach (var i in m.Itens.Select(OrganizacaoNavegacao.Aplicar))
+                if (itens.All(x => x.Chave != i.Chave)) itens.Add(i);
+        return itens;
+    }
+
+    [Fact]
+    public void Toda_aba_do_mapa_e_uma_tela_que_existe_no_Gerente()
+    {
+        var chaves = ItensDoGerente().Select(i => i.Chave).ToHashSet();
+        var faltam = NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas).Where(a => !chaves.Contains(a.Chave)).Select(a => a.Chave).ToList();
+        Assert.True(faltam.Count == 0, "Abas sem tela: " + string.Join(", ", faltam));
+    }
+
+    [Fact]
+    public void Cada_tela_tem_uma_porta_so_e_a_Inteligencia_saiu()
+    {
+        var reorganizados = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var abas = reorganizados.Where(i => !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
+        var repetidas = abas.GroupBy(a => a).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.True(repetidas.Count == 0, "Tela em duas portas: " + string.Join(", ", repetidas));
+
+        var reivindicadas = abas.ToHashSet();
+        var visiveis = reorganizados.Where(i => !i.Oculto && !reivindicadas.Contains(i.Chave) && i.Chave != "consultorio-agenda").ToList();
+        Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Inteligencia);
+    }
+
+    [Fact]
+    public void Direcao_gestao_e_financeiro_sao_um_grupo_so_chamado_Gestao_com_a_Mesa_primeiro()
+    {
+        var reorganizados = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var visiveis = reorganizados.Where(i => !i.Oculto).ToList();
+
+        // Nenhum item visível sobra na Direção nem no FINANCEIRO: tudo mora em GESTÃO (um grupo só, um nome só).
+        Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Direcao);
+        Assert.DoesNotContain(visiveis, i => i.Grupo == GrupoSidebar.Financeiro);
+        var doGrupo = visiveis.Where(i => i.Grupo == GrupoSidebar.Gestao).ToList();
+        Assert.Equal(NavegacaoGerenteV2.ChaveDaMesa, doGrupo[0].Chave);
+        Assert.Contains(doGrupo, i => i.Chave == "v2-resultado");
+        Assert.Contains(doGrupo, i => i.Chave == "financeiro-caixa");
+        Assert.Contains(doGrupo, i => i.Chave == "conformidade");
+        Assert.Contains(doGrupo, i => i.Chave == "v2-agenda-recepcao" && i.Rotulo == "Agenda e recepção");
+    }
+
+    [Fact]
+    public void Agenda_e_recepcao_junta_as_telas_de_hoje_sem_porta_dupla_e_sem_grupo_gestao_a_parte()
+    {
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var setor = depois.Single(i => i.Chave == "v2-agenda-recepcao");
+        var chaves = setor.Abas.Select(a => a.Chave).ToList();
+        // Início, Agenda (Dia, Visão geral, Por tipo, Grade, Semana), Profissionais e salas e Minha agenda (Meu dia, Sem evolução).
+        foreach (var c in new[] { "painel-recepcao", "fila", "ocupacao-agenda", "agenda-recepcao", "equipe", "consultorio-meu-dia", "consultorio-registros-pendentes" })
+            Assert.Contains(c, chaves);
+        // Os pais antigos não aparecem em linha própria; a tela continua navegável por chave.
+        foreach (var c in new[] { "agenda", "equipe", "consultorio-agenda", "painel-recepcao" })
+            Assert.True(depois.Single(i => i.Chave == c).Oculto, c);
+        // Particular e recebimentos do balcão voltam a Paciente.
+        foreach (var c in new[] { "particular", "pagamentos-recepcao" })
+            Assert.Equal(GrupoSidebar.Paciente, depois.Single(i => i.Chave == c).Grupo);
+    }
+
+    [Fact]
+    public void Paciente_e_Atendimento_ficam_como_estao_hoje()
+    {
+        var antes = ItensDoGerente();
+        var depois = NavegacaoGerenteV2.Aplicar(antes).ToDictionary(i => i.Chave);
+        // Paciente e Atendimento: mesmo grupo, rótulo e sub-abas, na mesma ordem.
+        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento))
+        {
+            var d = depois[a.Chave];
+            Assert.Equal(a.Grupo, d.Grupo);
+            Assert.Equal(a.Rotulo, d.Rotulo);
+            Assert.Equal(a.Oculto, d.Oculto);
+            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+        }
+        // As telas da Agenda e da Minha agenda mantêm rótulo, permissão e sub-abas (só mudam de porta).
+        foreach (var a in antes.Where(i => i.Grupo == GrupoSidebar.Gestao))
+        {
+            var d = depois[a.Chave];
+            Assert.Equal(a.Rotulo, d.Rotulo);
+            Assert.Equal(a.Requer, d.Requer);
+            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+        }
+    }
+
+    [Fact]
+    public void Todo_item_do_menu_de_hoje_continua_navegavel_por_chave()
+    {
+        var antes = ItensDoGerente().Select(i => i.Chave).ToHashSet();
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Select(i => i.Chave).ToHashSet();
+        Assert.Empty(antes.Where(c => !depois.Contains(c)));
+    }
+
+    [Theory]
+    [InlineData(null, "ana", false)]
+    [InlineData("", "ana", false)]
+    [InlineData("todos", "ana", true)]
+    [InlineData("TODOS", null, true)]
+    [InlineData("ana; bia", "BIA", true)]
+    [InlineData("ana,bia", "caio", false)]
+    [InlineData("ana", null, false)]
+    public void A_chave_vale_para_quem_a_clinica_ligou(string? valor, string? login, bool esperado)
+        => Assert.Equal(esperado, NavegacaoGerenteV2.ValeParaUsuario(valor, login));
+}

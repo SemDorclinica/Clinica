@@ -157,7 +157,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// destino —, vale a regra de sempre.
     /// </param>
     public ShellViewModel(string titulo, IEnumerable<IModuloApp> modulos, IServiceProvider servicos,
-        string? chaveAbertura = null)
+        string? chaveAbertura = null, bool navegacaoV2 = false)
     {
         Titulo = titulo;
         _modulos = modulos.ToList();
@@ -198,6 +198,14 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         }
 
+        // Gerente v2 (#15): atrás da chave da clínica, só onde a Direção está carregada. Reagrupa os
+        // MESMOS itens nos sete grupos e sub-abas da rev. 5 (NavegacaoGerenteV2); nada de tela nova.
+        if (navegacaoV2 && _modulos.Any(m => m.Nome == "Direção"))
+        {
+            var reorganizados = NavegacaoGerenteV2.Aplicar(Itens.ToList());
+            Itens.Clear();
+            foreach (var i in reorganizados) Itens.Add(i);
+        }
 
         // Agrupa por SEÇÃO TEMÁTICA, não por módulo: no Gerente, que carrega os três,
         // agrupar por módulo daria cabeçalhos que explicam a arquitetura em vez do

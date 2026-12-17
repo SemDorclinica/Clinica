@@ -196,7 +196,9 @@ public static class SuiteApp
             return null;
 
         // Só depois da sessão gravada: o ShellViewModel lê a permissão ao ser construído.
-        janela.MostrarMoldura(new ShellViewModel(titulo, modulos, host.Services, chaveAbertura));
+        var navegacaoV2 = modulos.Any(m => m.Nome == "Direção")
+            && await NavegacaoGerenteV2.LigadaAsync(host.Services, host.Services.GetService<SessaoUsuario>()?.Login);
+        janela.MostrarMoldura(new ShellViewModel(titulo, modulos, host.Services, chaveAbertura, navegacaoV2));
         AtualizadorSuite.IniciarVerificacaoPeriodica();
         var conclusaoCancelamento = new CancellationTokenSource();
         janela.Closed += (_, _) => conclusaoCancelamento.Cancel();

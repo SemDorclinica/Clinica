@@ -267,4 +267,36 @@ public sealed class CatalogoDaGestaoTests
         Assert.Contains("auditoria-atendimento", alvos);
         Assert.Equal(alvos.Count, m.ResultadosPesquisa.Select(x => (x.Rotulo, x.Caminho)).Distinct().Count());
     }
+
+    // ----- o catálogo do Gerente v2 (#15): atrás da chave GerenteV2Navegacao -----
+
+    private static readonly CatalogoDaGestao CatalogoV2 = CatalogoDaGestao.EmbutidoV2();
+
+    [Fact]
+    public void O_catalogo_v2_tem_tres_areas_com_a_Mesa_primeiro_e_toda_chave_tem_tela()
+    {
+        Assert.Equal(["Gestão", "Recepção", "Clínico"], CatalogoV2.Areas.Select(a => a.Rotulo));
+        Assert.Equal("painel-direcao", CatalogoV2.Areas[0].Itens[0]);
+        foreach (var i in CatalogoV2.Todos)
+            Assert.True(i.Tela is not null || i.Abas.Length > 0, $"A chave {i.Chave} não tem tela nem abas.");
+        foreach (var a in CatalogoV2.Todos.SelectMany(i => i.Abas))
+            Assert.NotNull(CatalogoV2.ItemDe(a.Chave)?.Tela);
+    }
+
+    [Fact]
+    public void Os_dois_catalogos_tem_as_mesmas_telas_so_a_barra_muda()
+    {
+        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).OrderBy(c => c), CatalogoV2.Todos.Select(i => i.Chave).OrderBy(c => c));
+        // Quem não liga a chave segue com a Gestão e o Financeiro de sempre.
+        Assert.Equal(["Gestão", "Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
+    }
+
+    [Fact]
+    public void A_regra_da_chave_e_a_mesma_do_app()
+    {
+        Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(null, "ana"));
+        Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("todos", "ana"));
+        Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana; bia", "BIA"));
+        Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana", "caio"));
+    }
 }

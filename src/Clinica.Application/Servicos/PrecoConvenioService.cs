@@ -132,8 +132,20 @@ public sealed class PrecoConvenioService
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(convenioCodigo)) return null;
+        return Escolher(await AtivosAsync(ct), convenioCodigo, tipo, dia, especialidade);
+    }
 
-        var candidatos = (await AtivosAsync(ct))
+    /// <summary>
+    /// A regra de escolha, pura: quem tem a tabela na mão (a previsão de recebimento da Mesa lê o
+    /// catálogo UMA vez para centenas de guias) chama daqui, e o preço sai igual ao do balcão.
+    /// </summary>
+    public static PrecoConvenio? Escolher(
+        IEnumerable<PrecoConvenio> ativos, string? convenioCodigo, TipoCodigo tipo, DateOnly dia,
+        Especialidade? especialidade = null)
+    {
+        if (string.IsNullOrWhiteSpace(convenioCodigo)) return null;
+
+        var candidatos = ativos
             .Where(p => string.Equals(p.ConvenioCodigo, convenioCodigo, StringComparison.OrdinalIgnoreCase))
             .Where(p => p.Tipo == tipo)
             .Where(p => p.VigenteEm(dia))

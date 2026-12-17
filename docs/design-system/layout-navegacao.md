@@ -212,3 +212,29 @@ O que passou a valer, e é conferido por `tools/verificar-suite.py` (checagens 1
 - 1366×768: recolher a sidebar (Ctrl+B) é o modo confortável; colunas `*` absorvem a diferença.
 - 2560/4K: conteúdo cresce pelas colunas `*`; cartões de formulário mantêm largura fixa legível.
 - Escala do Windows 100–175%: `UseLayoutRounding` + `SnapsToDevicePixels` no Window raiz mantêm bordas 1px nítidas.
+
+## Gerente v2: um grupo só para Direção, Gestão e Finanças (17/12/2026, #15)
+
+Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente muda assim:
+
+- **Um grupo GESTÃO** (o rótulo que já existe; não há mais FINANCEIRO nem Direção, nem um segundo
+  grupo com o nome Gestão) reúne o que era a Direção, as coisas de gerente e o Financeiro. A **Mesa da
+  direção é o primeiro item**; depois vêm o setor **Agenda e recepção** (Início, as abas da Agenda,
+  Profissionais e salas e as de Minha agenda: mesmas telas, rótulos e permissões) e os setores
+  do Financeiro unificado (Desempenho, Conformidade, Administração, Resultado e projeção, Convênios,
+  Caixa, Contas, Recebimentos e conciliação, Guias e TISS, Repasse). Cada chave aparece uma vez só
+  (tabela 3.1.1 do mapa do Design): `direcao-dinheiro` sai, `precos` se divide entre Convênios
+  (`precos-convenio`) e Repasse (`repasse-medico`), e o Particular (`particular`, `pacotes`,
+  `precos-particular`, `pagamentos-recepcao`) volta a Paciente.
+- **Paciente e Atendimento ficam como hoje**: Pacientes, Documentos, Marcar e lançar, Prontuário,
+  Prescrições, Enfermagem têm o mesmo grupo, rótulo e sub-abas de antes. Relacionamento segue o mapa.
+- Foco do grupo: previsão de recebimento por convênio, prazo por operadora e provisão do repasse.
+- **Web — dois catálogos.** `catalogo-gestao.json` (o de sempre: Gestão, Financeiro, Recepção, Clínico)
+  segue valendo para todos; `catalogo-gestao-v2.json` (Gestão com a Mesa primeiro, Recepção, Clínico),
+  ambos gerados por `tools/gerar-catalogo-gestao-web.py`, só é usado para quem a MESMA chave
+  `GerenteV2Navegacao` alcança (regra única em `ChaveDoGerenteV2`). Sem a chave, a produção não muda.
+- Testes: `NavegacaoGerenteV2Tests` (cinco módulos reais) e `CatalogoDaGestaoTests`.
+
+**UX** um grupo, um nome; a Mesa continua a abertura e a agenda fica num setor só. **DX** o mapa só
+perdeu entradas; a regra mora num lugar (`NavegacaoGerenteV2`) e a chave é lida igual no app e na web.
+**CX** nenhuma tela some e nada muda com a chave desligada, nem na web.

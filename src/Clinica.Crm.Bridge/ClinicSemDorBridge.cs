@@ -6,29 +6,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinica.Crm.Bridge;
 
 /// <summary>
-/// O @SemDor com IA nos apps (out/2026 — Clinica#307). Duas rotas, um lado cada:
-/// <list type="bullet">
-/// <item>a fila de perguntas do chat dos apps: o CRM lê (é o pulso) e devolve a releitura da IA;
-///   quem grava a resposta é <see cref="PerguntasAoSemDorService"/>, com as regras do chat;</item>
-/// <item>os avisos "Atenção" do CRM: a lista inteira dos que valem agora substitui a anterior —
-///   o que saiu dela sai do sino da Recepção.</item>
-/// </list>
-/// Sem chave de ligar aqui: quem decide é o CRM (a fila só é lida com a IA ligada).
+/// O @SemDor nos apps (Clinica#307), SEM IA desde 17/12/2026: a ponte só recebe os avisos "Atenção" do
+/// CRM — a lista inteira dos que valem agora substitui a anterior, e o que saiu dela sai do sino da
+/// Recepção. A releitura de perguntas do chat saiu (as rotas de fila foram removidas; a tabela
+/// PerguntasAoSemDor fica, sem uso). Sem chave de ligar aqui: quem decide é o CRM.
 /// </summary>
-public sealed class ClinicSemDorBridge(ClinicaDbContext db, PerguntasAoSemDorService perguntas)
+public sealed class ClinicSemDorBridge(ClinicaDbContext db)
 {
     static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
     /// <summary>Teto da lista: o sino mostra poucos, e um envio com centenas não é um dia normal.</summary>
     public const int MaximoDeAvisos = 50;
-
-    public async Task<StaffQuestion[]> Questions(CancellationToken ct)
-        => (await perguntas.PendentesAsync(10, ct)).Select(p => new StaffQuestion(p.Id, p.Texto)).ToArray();
-
-    public async Task<ClinicDecisionResult> Answer(StaffRewrite input, CancellationToken ct)
-        => await perguntas.ResponderAsync(input.Id, input.Rewritten, ct)
-            ? new("answered", "Resposta gravada no chat da equipe")
-            : new("stale", "A pergunta já não aguardava releitura");
 
     public Task<ClinicDecisionResult> Alerts(SemDorAlerts input, CancellationToken ct)
         => TransacaoDaPonte.Executar(db, () => AlertsCore(input, DateTimeOffset.UtcNow, ct), ct);
