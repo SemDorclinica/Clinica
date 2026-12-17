@@ -64,7 +64,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
 
         // Pendência da Mesa: operadora com guia no mês e sem prazo de pagamento informado.
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
-        var semPrazo = guias.Select(g => g.Convenio)
+        var semPrazo = guias.Select(g => g.ConvenioCodigo)
             .Where(c => !string.Equals(c, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(c, ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase)
                         && !prazos.ContainsKey(c))
