@@ -16,7 +16,7 @@ namespace Clinica.Application.Servicos;
 /// <param name="Selo">Só o que pede ação da recepção (<see cref="ConversasNaTela.Selo"/>); nulo na maioria das linhas.</param>
 /// <param name="Opcao">A opção que o paciente escolheu na saudação, ou "Sem opção escolhida"; nulo com a saudação sem opções.</param>
 /// <param name="Aguardando">"27 min" quando o paciente espera a resposta (<see cref="ConversasNaTela.Aguardando"/>); nulo nas não lidas.</param>
-/// <param name="ForaDaCaixa">"Resolvida 28/11" ou "Encerrada 28/11": a conversa que só a busca mostra.</param>
+/// <param name="ForaDaCaixa">"Resolvido" ou "Encerrada" (a data e quem vão na dica): a conversa que só a busca mostra.</param>
 public sealed record LinhaDaConversa(string Id, string Nome, string Iniciais, string TomDoAvatar, bool Sms, string Hora,
     string Previa, TickDaMensagem? Tick, int NaoLidas, SeloDoWhatsApp? Selo, string? Opcao, string? Aguardando,
     EtiquetaDoSemDor? SemDor = null, int? PacienteId = null, SeloDoWhatsApp? ForaDaCaixa = null);
@@ -499,7 +499,7 @@ public sealed partial class WhatsAppDaRecepcaoService(
             ConversasNaTela.EhSms(c.Channel), HoraDaLinha(c.UpdatedAt, agora),
             string.IsNullOrWhiteSpace(c.Preview) ? "Sem mensagens ainda" : MidiaDaConversa.PreviaDaLista(c.Preview), ConversasNaTela.TickDaPrevia(c),
             Math.Max(0, c.Unread), selo, ConversasNaTela.TextoDaOpcao(c.Labels, painel.Opcoes), ConversasNaTela.Aguardando(c, agora),
-            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.ForaDaCaixa(c, agora));
+            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.ForaDaCaixa(c, agora, painel.Agentes));
     }
 
     /// <summary>Os números do filtro: Todas, Não lidas e cada opção — sempre da caixa inteira, nunca da busca.</summary>
