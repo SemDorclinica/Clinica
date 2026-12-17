@@ -132,6 +132,9 @@ public static class NavegacaoGerenteV2
             else if (item.Grupo == GrupoSidebar.Financeiro)
                 resultado.Add(Copiar(item, item.Rotulo, DoPaciente.Contains(item.Chave) ? GrupoSidebar.Paciente : GrupoSidebar.Gestao,
                     item.Icone, item.Abas, oculto));
+            // "Meus números" é da própria pessoa que atende, não do Gerente: sai da Inteligência (que a v2 não tem) e fica no ATENDIMENTO.
+            else if (item.Chave == ChavesSuite.ConsultorioMeusNumeros)
+                resultado.Add(Copiar(item, item.Rotulo, GrupoSidebar.Atendimento, item.Icone, item.Abas, oculto));
             else if (oculto != item.Oculto) resultado.Add(Copiar(item, item.Rotulo, item.Grupo, item.Icone, item.Abas, oculto: true));
             else resultado.Add(item);
         }
