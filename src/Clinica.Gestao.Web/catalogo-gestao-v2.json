@@ -1249,6 +1249,19 @@
     "componente": "FolgasEFerias"
    },
    {
+    "chave": "fornecedores",
+    "rotulo": "Fornecedores",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Fornecedores"
+   },
+   {
     "chave": "gestao-apuracao",
     "rotulo": "Apuração",
     "descricao": null,
@@ -2219,6 +2232,10 @@
      {
       "rotulo": "Conciliação",
       "chave": "conciliacao"
+     },
+     {
+      "rotulo": "Fornecedores",
+      "chave": "fornecedores"
      }
     ],
     "componente": null
