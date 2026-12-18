@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -18,7 +19,30 @@ public sealed record AtendimentoDeConvenio(
     IReadOnlyList<int> CodigoIds,
     decimal ValorTabela,
     bool SemPreco,
-    bool ComGlosa);
+    bool ComGlosa)
+{
+    /// <summary>
+    /// As guias deste atendimento que não acharam preço na tabela — o que falta CADASTRAR
+    /// (<see cref="ProducaoPorAtendimentoService.PrecosQueFaltam"/>). Vazia quando <see cref="SemPreco"/> é falso.
+    /// </summary>
+    public IReadOnlyList<(TipoCodigo Tipo, Especialidade? Especialidade)> TiposSemPreco { get; init; } = [];
+}
+
+/// <summary>
+/// Um preço que falta na tabela de convênio: atendimentos REALIZADOS no período cuja guia daquele
+/// tipo (e, na consulta, daquela especialidade) não achou preço vigente na data. É a lista do que
+/// a direção precisa cadastrar para a previsão e a rentabilidade deixarem de ter "sem preço".
+/// </summary>
+public sealed record PrecoQueFalta(
+    string ConvenioCodigo,
+    string Convenio,
+    TipoCodigo Tipo,
+    Especialidade? Especialidade,
+    int Atendimentos,
+    DateOnly UltimoAtendimento)
+{
+    public string Descricao => PrecosConvenioNaTela.Descricao(Tipo, Especialidade);
+}
 
 /// <summary>
 /// A produção de um mês da Gestão: quantos atendimentos de convênio foram realizados e quanto
@@ -78,7 +102,10 @@ public sealed class ProducaoPorAtendimentoService
 
         foreach (var a in atendimentos)
         {
-            if (a.RealizadoEm is null || a.Particular || a.Paciente is null) continue;
+            // Particular é a pergunta de SessaoParticular: a sessão marcada assim OU a ficha cujo
+            // convênio não gera guia (o PARTICULAR do catálogo). Só olhar a marca deixava a ficha
+            // particular com guia antiga contar como "convênio Particular, sem preço na tabela".
+            if (a.RealizadoEm is null || a.Paciente is null || SessaoParticular.Eh(a.Paciente, a.Particular)) continue;
 
             var codigos = a.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
             if (codigos.Count == 0) continue;
@@ -87,13 +114,20 @@ public sealed class ProducaoPorAtendimentoService
             // na tabela deixa o atendimento marcado, sem inventar valor para ela.
             decimal valor = 0m;
             var semPreco = false;
+            var tiposSemPreco = new List<(TipoCodigo, Especialidade?)>();
             foreach (var c in codigos)
             {
                 // A MESMA chave que agrupa o convênio (ChaveDoConvenio): paciente sem código
                 // gravado, só com o enum, tem preço pela tabela do enum e não fica "sem preço".
                 var preco = await _precos.ResolverAsync(
                     ChaveDoConvenio(a.Paciente), c.Tipo, a.Data, a.EspecialidadeConsulta, ct);
-                if (preco is null) semPreco = true;
+                if (preco is null)
+                {
+                    semPreco = true;
+                    // A especialidade só distingue a CONSULTA: é nela que o preço pode ser por especialidade.
+                    var esp = c.Tipo is TipoCodigo.Consulta or TipoCodigo.ConsultaEspecialidade ? a.EspecialidadeConsulta : null;
+                    if (!tiposSemPreco.Contains((c.Tipo, esp))) tiposSemPreco.Add((c.Tipo, esp));
+                }
                 else valor += preco.Valor;
             }
 
@@ -104,7 +138,7 @@ public sealed class ProducaoPorAtendimentoService
                 codigos.Select(c => c.Id).ToList(),
                 valor,
                 semPreco,
-                codigos.Any(c => c.Glosa != StatusGlosa.SemGlosa)));
+                codigos.Any(c => c.Glosa != StatusGlosa.SemGlosa)) { TiposSemPreco = tiposSemPreco });
         }
 
         return resultado;
@@ -142,6 +176,32 @@ public sealed class ProducaoPorAtendimentoService
 
         return lista;
     }
+
+    /// <summary>
+    /// O que falta cadastrar na tabela de convênio, pelos atendimentos REALIZADOS do período: uma
+    /// linha por convênio e tipo de guia (na consulta, também pela especialidade), com quantos
+    /// atendimentos ficaram sem preço e o mais recente. Do que mais aparece para o que menos.
+    /// </summary>
+    public async Task<IReadOnlyList<PrecoQueFalta>> PrecosQueFaltamAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => PrecosQueFaltam(await LerAsync(inicio, fim, ct));
+
+    /// <summary>A regra de agrupar, pura: o mesmo atendimento conta uma vez por tipo que lhe falta.</summary>
+    public static IReadOnlyList<PrecoQueFalta> PrecosQueFaltam(IEnumerable<AtendimentoDeConvenio> atendimentos)
+        => atendimentos
+            .SelectMany(a => a.TiposSemPreco.Select(t => (a.ConvenioChave, t.Tipo, t.Especialidade, a.Data)))
+            .GroupBy(x => (Chave: x.ConvenioChave.ToUpperInvariant(), x.Tipo, x.Especialidade))
+            .Select(g => new PrecoQueFalta(
+                g.First().ConvenioChave,
+                CatalogoConvenios.Nome(g.First().ConvenioChave),
+                g.Key.Tipo,
+                g.Key.Especialidade,
+                g.Count(),
+                g.Max(x => x.Data)))
+            .OrderByDescending(f => f.Atendimentos)
+            .ThenBy(f => f.Convenio)
+            .ThenBy(f => f.Descricao)
+            .ToList();
 
     private static readonly System.Globalization.CultureInfo PtBr =
         System.Globalization.CultureInfo.GetCultureInfo("pt-BR");

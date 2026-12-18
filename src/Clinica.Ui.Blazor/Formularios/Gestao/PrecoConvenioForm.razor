@@ -99,6 +99,8 @@
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
+    /// <summary>Preço novo vindo de "Faltam na tabela": convênio, tipo e especialidade já escolhidos.</summary>
+    [Parameter] public PrecoQueFalta? Sugestao { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private IReadOnlyList<ConvenioCadastro> _convenios = [];
@@ -159,6 +161,13 @@
                 _vigenteAte = p.VigenteAte;
                 _ativo = p.Ativo;
                 _observacoes = p.Observacoes;
+            }
+            else if (Sugestao is { } f)
+            {
+                _convenio = _convenios.FirstOrDefault(c =>
+                    string.Equals(c.Codigo, f.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))?.Codigo;
+                _tipo = f.Tipo;
+                _especialidade = f.Especialidade;
             }
         }
         catch (Exception ex)

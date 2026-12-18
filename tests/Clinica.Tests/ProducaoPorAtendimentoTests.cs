@@ -125,6 +125,20 @@ public class ProducaoPorAtendimentoTests : IDisposable
     }
 
     [Fact]
+    public async Task Ficha_no_convenio_particular_nao_e_producao_de_convenio_mesmo_com_guia_antiga()
+    {
+        // A ficha do PARTICULAR do catálogo (não gera guia) com uma guia que não está
+        // NaoAplicavel — a lançada antes de a ficha mudar. Contar a sessão punha "Particular"
+        // na Rentabilidade por convênio, com "sem preço na tabela" (o preço dele é outra tabela).
+        var at = await SessaoAsync(ConvenioCadastro.CodigoParticular, Hoje);
+        at.Codigos.Should().NotBeEmpty("sem guia o teste passaria pelo motivo errado");
+        foreach (var c in at.Codigos) c.Status = StatusCodigo.Aberto;
+        await _repo.SalvarAsync();
+
+        (await _producao.LerAsync(new DateOnly(2025, 9, 1), new DateOnly(2025, 9, 30))).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Sem_preco_na_tabela_conta_na_quantidade_e_fica_fora_do_valor()
     {
         await CriarPrecoAsync("Unimed", 145m);
@@ -139,6 +153,47 @@ public class ProducaoPorAtendimentoTests : IDisposable
         setembro.ComPreco.Should().Be(1);
         setembro.Valor.Should().Be(145m, "sem preço não se inventa valor");
         setembro.ValorMedio.Should().Be(145m);
+    }
+
+    [Fact]
+    public async Task Precos_que_faltam_dizem_convenio_e_tipo_de_guia_e_contam_cada_atendimento_uma_vez()
+    {
+        await CriarPrecoAsync("Unimed", 145m);
+        await SessaoAsync("Unimed", Hoje);                // tem preço: não falta nada
+        await SessaoAsync("Amil", Hoje.AddDays(-3));
+        await SessaoAsync("Amil", Hoje);                  // a mais recente
+        await SessaoAsync("Amil", Hoje, realizada: false); // marcada para depois não é atendimento
+
+        var faltam = await _producao.PrecosQueFaltamAsync(new DateOnly(2025, 9, 1), new DateOnly(2025, 9, 30));
+
+        var amil = faltam.Should().ContainSingle().Subject;
+        amil.ConvenioCodigo.Should().Be("Amil");
+        amil.Tipo.Should().Be(TipoCodigo.Acupuntura);
+        amil.Especialidade.Should().BeNull("a especialidade só distingue a consulta");
+        amil.Atendimentos.Should().Be(2, "a sessão com 1º e 2º código conta uma vez, e a não realizada não conta");
+        amil.UltimoAtendimento.Should().Be(Hoje);
+        amil.Descricao.Should().Be("Acupuntura");
+    }
+
+    [Fact]
+    public void Precos_que_faltam_vem_do_que_mais_aparece_para_o_que_menos()
+    {
+        AtendimentoDeConvenio At(string conv, TipoCodigo tipo, Especialidade? esp = null) =>
+            new(1, Hoje, conv, [1], 0m, true, false) { TiposSemPreco = [(tipo, esp)] };
+
+        var faltam = ProducaoPorAtendimentoService.PrecosQueFaltam(
+        [
+            At("Petrobras", TipoCodigo.ConsultaEspecialidade, Especialidade.Geriatria),
+            At("Amil", TipoCodigo.Consulta),
+            At("Amil", TipoCodigo.Consulta),
+            At("Petrobras", TipoCodigo.ConsultaEspecialidade, Especialidade.Psiquiatria),
+        ]);
+
+        faltam.Select(f => (f.ConvenioCodigo, f.Atendimentos)).Should().Equal(
+            ("Amil", 2), ("Petrobras", 1), ("Petrobras", 1));
+        faltam.Skip(1).Select(f => f.Especialidade).Should().BeEquivalentTo(
+            new Especialidade?[] { Especialidade.Geriatria, Especialidade.Psiquiatria },
+            "na consulta a especialidade separa as linhas: o preço pode ser por especialidade");
     }
 
     [Fact]
