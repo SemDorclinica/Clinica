@@ -150,3 +150,29 @@ esta rodada remove código sem uso e não altera o faturamento nem a assinatura.
 3. Item 3: página Razor para erro de partida (≈ 1 dia, com teste de partida sem banco).
 4. Item 4 e 2a: decisão do dono (faturamento e SafeID ficam fora desta frente sem autorização).
 5. Item 5: decisão do dono sobre a caixa de arquivo do Windows.
+
+## 7. Rodada 3: usos síncronos do IDialogoService e Documentos
+
+**Usos síncronos de `IDialogoService` (levantamento completo, `src/`, `tests/`, `tools/`):**
+
+| Uso | Situação |
+|---|---|
+| `Componentes/AcoesDoDocumento.cs` (Cancelar, Tirar do ar) | Convertido na rodada 2: a tela pergunta pelo `Dialogos` assíncrono |
+| `Componentes/ArquivosDaFicha.cs` (`CancelarAsync` com `PerguntarTexto`) | Helper WPF SEM nenhum chamador. Removido na rodada 3. As três portas de anexo (Blazor) já conferem e registram por conta própria (`ArquivoDaFichaForm`, `SecaoExamesEAnexos`, `PainelDeEnfermagem`) |
+| `Shell/MolduraDaSuite.cs` (guarda o `DialogoService` para ligar a moldura) | Só liga e desliga; nenhuma pergunta sai por ele |
+
+Resultado: **nenhum chamador de pergunta síncrona sobrou no Gerente**. O que resta é a infraestrutura
+(`IDialogoService`, `DialogoService`, `PromptWindow`, `MessageBox`) sem uso. Retirá-la exige tocar os
+fakes de `tools/ValidarLayoutWindows` (`DialogoTeste`, `TrocasBlazor.cs`), `tools/verificar-editor-clinico`,
+`tools/Clinica.Verificacao.Desktop` e a checagem do `verificar-suite.py` que confere o `PromptWindow` (linha ~3394).
+Fica como próxima etapa, com a estimativa de meio dia.
+
+**Segunda via e Renovar link de Documentos:**
+
+- *Renovar link* não tem pergunta nenhuma: a ponte só republica e avisa pelo snackbar (Blazor). Nada a mudar.
+- *Segunda via* tem uma única caixa: o "Salvar como" do Windows (item 5 da seção 3). A tela Blazor já
+  abre a mesma caixa, pelo `IHostDaTela.SalvarEAbrirAsync`, na reimpressão financeira. Não foi movida
+  nesta rodada, porque o mesmo `DocumentosDaRecepcao` é usado pela Gestão web, cujo `SegundaVia` hoje
+  abre uma PRÉVIA (`AbrirPreviaAsync`): trocar para salvar mudaria o gesto da gestão. A decisão é do dono:
+  (a) manter o "Salvar como" do Windows, ou (b) prévia/abrir no app e na web, como a emissão já faz.
+- `AssinarAsync` e o SafeID: intocados.

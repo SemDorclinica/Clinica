@@ -3245,9 +3245,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   em vez de percorrer o catálogo — **asserção que enumera à mão é asserção que a próxima
   natureza não alcança**. A porta que eu tinha construído (a região no Consultório) era a
   do app do MÉDICO; quem confere a importação abre a ficha no Gerente/Recepção. Agora o
-  arquivo entra no montador, e abrir/cancelar passam por UM ponto do shell
-  (`ArquivosDaFicha`), porque são três portas e a cópia que ficasse para trás abriria o
-  PDF sem registrar quem leu.
+  arquivo entra no montador. Abrir e cancelar são conferidos e registrados em cada uma das
+  três portas (Blazor, com `Exigir` e a trilha de leitura); o helper WPF que era ponto único
+  (`ArquivosDaFicha`) saiu sem uso no Gerente v2 (dez/2026). Cópia que ficar para trás abriria o
+  PDF sem registrar quem leu, então ao mexer numa porta confira as outras duas.
   ⚠️ **Snapshot escrito à mão: no 1:1, o bloco de relacionamento do lado DEPENDENTE (o
   que declara `WithOne("Arquivo")`) vem ANTES do principal que chama `Navigation("Arquivo")`**
   — o `BuildModel` roda os blocos em sequência, e a navegação só existe depois do
