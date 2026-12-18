@@ -168,6 +168,53 @@ homologação, aba por aba, está em [`gerente-v2-roteiro-de-homologacao.md`](ge
 | Sem WPF: diálogos, partida e componentes mortos | `4d311591` `869da0f2` `4644f568` `8df5832f` `592d08c4` `7e116597` `d1438025` `5b37b7db` | Documentos, partida, suíte |
 | Varredura a 1024 das 106 abas | `bd3f2c13` `56b4f580` | Grade da agenda |
 | Correção do job postgres do CI (semente da sala × bloqueio) | `39fd0ea6` `f1e4850f` | Prévia, convenções |
+| Foco e cor das linhas de tabela; chat flutuante sobre a tabela (decisão da direção) | `db646698` `80b97d02` | Gestão, tabelas |
+
+Fotos a 1366 de cada assunto da noite (Margem por sessão e Documentos emitidos ainda não têm foto a 1366):
+
+**Mesa e valor pelo atendimento**
+
+![](mockups/gerente-v2-etapa-b/mesa-1366.png)
+
+**Previsão por convênio**
+
+![](mockups/gerente-v2-etapa-b/previsao-1366.png)
+
+**Repasse do mês**
+
+![](mockups/gerente-v2-etapa-b/repasse-do-mes-1366.png)
+
+**Regras de repasse**
+
+![](mockups/gerente-v2-etapa-b/regras-de-repasse-1366.png)
+
+**Rentabilidade por convênio**
+
+![](mockups/gerente-v2-etapa-b/rentabilidade-convenio-1366.png)
+
+**Produção pela tabela**
+
+![](mockups/gerente-v2-etapa-b/producao-atendimento-1366.png)
+
+**DRE gerencial (Resultado do mês)**
+
+![](mockups/gerente-v2-etapa-b/resultado-dre-1366.png)
+
+**Saúde dos pacientes**
+
+![](mockups/gerente-v2-etapa-b/saude-pacientes-1366.png)
+
+**Ocupação por sala (Indicadores)**
+
+![](mockups/gerente-v2-etapa-b/ocupacao-por-sala-1366.png)
+
+**Faltas por convênio (Indicadores)**
+
+![](mockups/gerente-v2-etapa-b/faltas-por-convenio-1366.png)
+
+**Barra do topo**
+
+![](mockups/gerente-v2-etapa-b/topbar-1366.png)
 
 O que ficou de propósito: a Segunda via de documento segue com a caixa "Salvar como" do Windows
 (a Gestão web abre a prévia, e mudar trocaria o gesto); o Financeiro mantém o fechamento por guia

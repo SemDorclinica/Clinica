@@ -6,7 +6,9 @@ citados são da branch `agentes/raio-x-do-codigo/gerente-v2` (desde `bc03d39b`);
 estão nela são marcados como pendentes.
 
 Regra que atravessa tudo: o número da Gestão sai do ATENDIMENTO e do preço dele. A guia não é base
-de valor em nenhuma aba.
+de valor em nenhuma aba. Os nomes de setor e de aba abaixo são os do `NavegacaoGerenteV2.Mapa`
+(`src/Clinica.Desktop.Shell/Modulos/NavegacaoGerenteV2.cs`); a tela de cada aba é a da foto em
+`docs/mockups/gerente-v2-etapa-b/`.
 
 ## Visão geral
 
@@ -18,29 +20,32 @@ de valor em nenhuma aba.
 - Risco: o cartão depende da lista de Pendências; se ela falhar, o cartão mostra falha sozinho.
 
 **Saúde dos pacientes** (`Visão geral > Saúde dos pacientes`, commits `dc115e12`, `d1dee49e`)
-- Conferir: a retenção e o "Sem retorno" com um paciente que você sabe que sumiu (confira a data da última sessão na ficha).
-- Número real: o ticket médio do mês = receita do mês ÷ sessões com valor; confira com um mês fechado.
+- Conferir: a "Retenção" e o "Sem retorno" com um paciente que você sabe que sumiu (confira a data da última sessão na ficha).
+- Número real: o "Ticket médio" do mês = receita do atendimento ÷ atendimentos com preço, no mês escolhido;
+  confira com um mês fechado. O "LTV por paciente" usa a mesma base.
 - Não deve aparecer: "guia" em nenhum número; sessão sem preço fica "a apurar", nunca zero.
 - Risco: o LTV lê 24 meses de sessões; numa clínica grande pode demorar. Não medi tempo aqui.
 
-**Indicadores** (`Visão geral > Indicadores`, commits `bc9b4cf4`, faltas por convênio pendente de
-integração: `bb114cea` e o doc `8397b699`, branch `gerente-v2-lacunas`)
+**Indicadores** (`Visão geral > Indicadores`, commits `bc9b4cf4`, faltas por convênio em `68dfe2dc` e
+`157309f1`, já nesta branch)
 - Ocupação por sala: confira uma sala com a agenda do mês. Coluna "Dias com agenda" tem que bater
-  com os dias em que a sala aparece na Agenda. Horário sem sala fica de fora e aparece como rodapé.
-- Faltas por convênio: em "Atendidos por convênio", conte as faltas de um convênio na agenda do mês e
+  com os dias em que a sala aparece na Agenda. A ocupação é sobre a jornada padrão × capacidade da sala
+  (a tela diz isso no subtítulo); sala sem jornada própria usa a da clínica.
+- Faltas por convênio: na tabela da aba, conte as faltas de um convênio na agenda do mês e
   compare com a coluna Faltas. A taxa é faltas ÷ (atendidos + faltas); cancelamento avisado não entra.
-- Não deve aparecer: traço vira zero em sala ou convênio sem horário fechado.
-- Risco: o convênio da faltas é o da ficha de hoje, não o da data do horário.
+- Não deve aparecer: traço (—) vira zero em sala ou convênio sem horário fechado.
+- Risco: o convênio da falta é o da ficha de hoje, não o da data do horário.
 
 ## Entradas, Saídas, Guias, Agenda, Estoque
 
 Sem mudança desta noite de conteúdo; só o contador da barra (ver "Barra do topo"). Homologue como
-antes, sem nada novo a conferir.
+antes, sem nada novo a conferir. Os setores são `Entradas`, `Saídas`, `Guias`, `Agenda` e
+`Estoque e compras`.
 
 ## Convênios
 
-**Rentabilidade por convênio** (`Convênios > Rentabilidade`, commits `53cb48c1`, `3bc3f2a7`)
-- Conferir: o recebido de um convênio no mês é o que foi registrado em Demonstrativos, não a baixa de guia.
+**Rentabilidade** (`Convênios > Rentabilidade`, commits `53cb48c1`, `3bc3f2a7`)
+- Conferir: o recebido de um convênio no mês é o que foi registrado em Demonstrativos (`Convênios > Demonstrativos`), não a baixa de guia.
 - Número real: some o previsto (tabela × atendimentos) de um convênio e compare com a coluna do previsto.
 - Não deve aparecer: "baixada" ou "guia recebida" como base do recebido.
 - Risco: a leitura do pagamento agora é a mesma da Previsão; se um pagamento foi lançado no mês
@@ -60,15 +65,16 @@ antes, sem nada novo a conferir.
 - Conferir: a faixa "Sessões sem regra" conta sessões do mês que não têm regra, por médico, convênio
   e tipo. O chip "Cadastrar regra" abre o formulário já preenchido.
 - Número real: a contagem da faixa bate com as sessões do profissional sem regra na Agenda.
-- Não deve aparecer: valor "por guia"; a regra e o reajuste são por sessão (R$ 65,00 por sessão de exemplo).
+- Não deve aparecer: valor "por guia"; a regra e o reajuste são por sessão, com o valor que a regra cadastrada define.
 - Risco: a regra e o reajuste viraram por sessão só na Gestão; o Financeiro segue por guia e não muda.
 
 ## Resultados e projeções
 
-**Resultado do mês / DRE gerencial** (`Resultados > Resultado do mês`, commits `cbcce5ae`, `6b6ea541`,
+**Resultado do mês / DRE gerencial** (`Resultados e projeções > Resultado do mês`, commits `cbcce5ae`, `6b6ea541`,
 `76383ec7`, `19f91337`, `70249086`, variação `718a3488`, `f455d98b`)
-- Bloco "Gestão pelo atendimento": Produzido, (−) Repasse, Margem, (−) Despesas do mês (competência) com as
-  categorias, Resultado de gestão e Ponto de equilíbrio (sessões).
+- Bloco "Gestão pelo atendimento": "Produzido pelo atendimento (tabela ou balcão)", "(−) Repasse dos profissionais",
+  "Margem de contribuição", "(−) Despesas do mês (competência)" com as categorias, "Resultado de gestão" e
+  "Ponto de equilíbrio" (sessões para as despesas do mês).
 - Conferir: Produzido = soma da tabela dos atendimentos realizados do mês. Escolha uma sessão e veja o preço da tabela.
 - Número real: as despesas por categoria batem com o plano de contas do mês (competência, não caixa).
 - Variação: as notas "+12% sobre nov" / "−5% sobre nov" / "igual a nov" comparam com o mês anterior;
@@ -78,14 +84,14 @@ antes, sem nada novo a conferir.
   Base negativa no mês anterior não mostra nota (é a regra escolhida). Na prévia o número sai absurdo
   (1153 sessões) porque os dados de exemplo quase não têm preço; não é defeito de dado real.
 
-**Produção pela tabela** (`Resultados > Produção pela tabela`, commits `ab0c3d91`, `53971b3a`, `5878f613`, `3bc3f2a7`)
+**Produção pela tabela** (`Resultados e projeções > Produção pela tabela`, commits `ab0c3d91`, `53971b3a`, `5878f613`, `3bc3f2a7`)
 - Conferir: a evolução mês a mês mostra repasse e recebido por mês; compare um mês com a Previsão.
 - Número real: o produzido de um mês = soma da tabela das sessões desse mês.
-- Não deve aparecer: a Produção de guias no setor Resultados (ela segue no Financeiro).
+- Não deve aparecer: a Produção de guias no setor Resultados e projeções (ela segue no Financeiro).
 - Risco: a evolução de 12 meses lê um mês de cada vez; é a tela mais pesada desta noite. Homologue o
   tempo de abertura com a janela de 12 meses.
 
-**Margem por sessão** (`Resultados > Margem por sessão`, commit `1abbac40`)
+**Margem por sessão** (`Resultados e projeções > Margem por sessão`, commit `1abbac40`)
 - Conferir: a receita e o repasse de cada sessão vêm dos itens do Repasse do mês, sem rateio.
 - Número real: some a receita de uma sessão e veja o repasse dela na aba Repasse do mês.
 - Não deve aparecer: o rateio por receita lançada (saiu).
