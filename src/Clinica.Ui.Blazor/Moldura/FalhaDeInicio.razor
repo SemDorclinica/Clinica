@@ -1,0 +1,33 @@
+@*
+  A FALHA DA PARTIDA (out/2026 — eram as MessageBox do SuiteApp). O banco não respondeu, ou a
+  conexão gravada não pôde ser lida de volta. A pessoa escolhe com um botão o que acontece:
+  tentar de novo, informar outra conexão ou sair. A mensagem explica o estado da configuração
+  (ela continua salva ou não), para nenhum botão apagar a conexão por engano.
+*@
+
+<div class="entrada entrada-tela">
+    <div class="entrada-cartao">
+        <div class="entrada-form">
+            <h1>@Porta.Titulo</h1>
+            <p class="entrada-subtitulo" style="white-space: pre-line">@Porta.Mensagem</p>
+
+            <div class="entrada-botoes">
+                @if (Porta.PodeTentarDeNovo)
+                {
+                    <button type="button" class="botao primario" @onclick="() => Escolher(EscolhaDeFalha.TentarDeNovo)">Tentar de novo</button>
+                }
+                @if (Porta.PodeInformarOutraConexao)
+                {
+                    <button type="button" class="botao" @onclick="() => Escolher(EscolhaDeFalha.InformarOutraConexao)">Informar outra conexão</button>
+                }
+                <button type="button" class="botao fantasma" @onclick="() => Escolher(EscolhaDeFalha.Sair)">Sair</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IFalhaDeInicio Porta { get; set; } = default!;
+
+    private void Escolher(EscolhaDeFalha escolha) => Porta.Escolheu(escolha);
+}

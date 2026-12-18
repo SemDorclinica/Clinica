@@ -241,6 +241,29 @@ public interface IConfiguracaoDoBanco
     void Concluir(bool salvou);
 }
 
+/// <summary>A escolha da pessoa diante de uma falha na partida do app.</summary>
+public enum EscolhaDeFalha { TentarDeNovo, InformarOutraConexao, Sair }
+
+/// <summary>
+/// Uma falha que impede a partida (o banco não respondeu, a conexão gravada não pôde ser lida). É
+/// uma PERGUNTA com botões no navegador da janela — o que era caixa nativa (MessageBox) antes da
+/// partida: a mesma cara das telas, e nenhum "Sim/Não" sem contexto.
+/// </summary>
+public interface IFalhaDeInicio
+{
+    string NomeDoApp { get; }
+    string Titulo { get; }
+    string Mensagem { get; }
+
+    /// <summary>Oferece "Tentar de novo" (falha de rede, que a configuração não causou).</summary>
+    bool PodeTentarDeNovo { get; }
+
+    /// <summary>Oferece "Informar outra conexão" (a configuração gravada pode estar errada).</summary>
+    bool PodeInformarOutraConexao { get; }
+
+    void Escolheu(EscolhaDeFalha escolha);
+}
+
 /// <summary>
 /// O que a janela nativa está mostrando agora. Uma janela só para a vida inteira do app: a
 /// entrada e depois a moldura trocam DENTRO do mesmo navegador — criar um segundo navegador é
@@ -249,8 +272,15 @@ public interface IConfiguracaoDoBanco
 public sealed class EstadoDaJanela
 {
     public IConfiguracaoDoBanco? Configuracao { get; private set; }
+    public IFalhaDeInicio? Falha { get; private set; }
     public IEntradaDoApp? Entrada { get; private set; }
     public IMolduraDoApp? Moldura { get; private set; }
+
+    public void MostrarFalha(IFalhaDeInicio falha)
+    {
+        Falha = falha;
+        Mudou?.Invoke();
+    }
 
     public event Action? Mudou;
 
