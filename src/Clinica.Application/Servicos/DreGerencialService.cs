@@ -50,7 +50,8 @@ public sealed class DreGerencialService(
             else semPreco++;
         }
 
-        var repassePeriodo = await repasse.CalcularAsync(inicio, fim, ct);
+        // O repasse do mês pelo atendimento, com a regra escolhida item a item (a mesma conta da aba Repasse do mês).
+        var repassePeriodo = await repasse.DoMesAsync(new DateOnly(ano, mes, 1), ct);
         var despesas = (await resultado.CompetenciaDoMesAsync(ano, mes, ct)).Despesas;
 
         return new DreGerencial(ano, mes, produzido, comPreco, semPreco, repassePeriodo.Sum(r => r.Valor), despesas);
