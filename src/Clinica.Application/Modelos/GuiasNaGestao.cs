@@ -20,7 +20,7 @@ public sealed record GuiaDetalhada(
     /// <summary>
     /// A guia entra na conta da previsão? Eletro sem o 2º código não é item (fica fora, como na Mesa).
     /// </summary>
-    public bool EntraNaConta => !(Guia.Eletro && !Guia.Baixada && Guia.Recebido <= 0m);
+    public bool EntraNaConta => !(Guia.Eletro && !Guia.Baixada && !Guia.Obtido && Guia.Recebido <= 0m); // a mesma regra da Mesa (PrevisaoDeRecebimento)
 
     /// <summary>
     /// O valor previsto da guia, nunca inventado: o que já entrou + o lançado a receber; sem lançamento,
@@ -32,7 +32,7 @@ public sealed record GuiaDetalhada(
         {
             var g = Guia;
             if (g.Recebido > 0m) return g.Recebido + (g.ALancar ?? 0m);
-            var v = g.Baixada && g.ALancar is > 0m ? g.ALancar : g.PrecoDeTabela;
+            var v = g.ALancar is > 0m ? g.ALancar : g.PrecoDeTabela;
             return v is > 0m ? v : null;
         }
     }
@@ -86,37 +86,40 @@ public static class PrevisaoPorFaixa
 }
 
 /// <summary>Uma etapa do circuito atendimento → guia → baixa → lançamento → recebimento.</summary>
-public sealed record EtapaDoCircuito(string Rotulo, int Guias, int FicaramParaTras, string? ChaveDaTela, string? Acao);
+public sealed record EtapaDoCircuito(string Rotulo, int Atendimentos, int FicaramParaTras, string? ChaveDaTela, string? Acao);
 
-public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco, int BaixadasSemLancamento)
+/// <summary>O circuito do mês, em três etapas: atendido, com preço e pago pelo convênio. Nenhuma depende de guia.</summary>
+public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco)
 {
-    public EtapaDoCircuito Atendidas => Etapas[0];
-    public EtapaDoCircuito Baixadas => Etapas[1];
-    public EtapaDoCircuito Lancadas => Etapas[2];
-    public EtapaDoCircuito Recebidas => Etapas[3];
+    public EtapaDoCircuito Atendidos => Etapas[0];
+    public EtapaDoCircuito ComPreco => Etapas[1];
+    public EtapaDoCircuito Pagos => Etapas[2];
 
-    /// <summary>O invariante que o teste exige: cada etapa tem no máximo as guias da anterior.</summary>
-    public bool Fecha => Etapas.Zip(Etapas.Skip(1), (a, b) => b.Guias <= a.Guias).All(x => x);
+    /// <summary>O invariante que o teste exige: cada etapa tem no máximo os atendimentos da anterior.</summary>
+    public bool Fecha => Etapas.Zip(Etapas.Skip(1), (a, b) => b.Atendimentos <= a.Atendimentos).All(x => x);
 }
 
-/// <summary>A conferência do circuito: onde as guias do mês param pelo caminho.</summary>
+/// <summary>
+/// A conferência do circuito pelo ATENDIMENTO (decisão da direção, 18/12/2026: a guia não decide nada na
+/// Gestão; ela só serve para cobrar do paciente a guia que ele ficou devendo). Atendido → tem preço na
+/// tabela → o convênio já pagou o mês (pagamento registrado em Demonstrativos, ou dinheiro ligado ao
+/// atendimento). Cada etapa que deixou alguém para trás leva à tela que resolve.
+/// </summary>
 public static class ConferenciaDoCircuito
 {
-    public static CircuitoDoMes Montar(IReadOnlyList<GuiaDetalhada> guias)
+    public static CircuitoDoMes Montar(IReadOnlyList<GuiaDetalhada> atendimentos, IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
-        var lista = guias.Where(d => d.EntraNaConta).ToList();
-        var baixadas = lista.Where(d => d.Guia.Baixada || d.Guia.Recebido > 0m).ToList();
-        // Lançada: tem lançamento a receber ou dinheiro que já entrou (e foi validada).
-        var lancadas = baixadas.Where(d => d.Guia.ALancar is > 0m || d.Guia.Recebido > 0m).ToList();
-        var recebidas = lancadas.Where(d => d.Guia.Recebido > 0m).ToList();
+        var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lista = atendimentos.Where(d => d.EntraNaConta).ToList();
+        var comPreco = lista.Where(d => !d.SemPreco).ToList();
+        var pagos = comPreco.Where(d => d.Guia.Recebido > 0m || pagaram.Contains(d.Guia.ConvenioCodigo)).ToList();
         var etapas = new List<EtapaDoCircuito>
         {
-            new("Atendidas com guia", lista.Count, 0, null, null),
-            new("Baixadas (validadas)", baixadas.Count, lista.Count - baixadas.Count, "faturamento-pendencias", "Dar baixa"),
-            new("Lançadas a receber", lancadas.Count, baixadas.Count - lancadas.Count, "faturamento-faturados", "Conferir lançamento"),
-            new("Com dinheiro recebido", recebidas.Count, lancadas.Count - recebidas.Count, "recebiveis", "Ver recebíveis")
+            new("Atendidos de convênio", lista.Count, 0, null, null),
+            new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço"),
+            new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento")
         };
-        return new CircuitoDoMes(etapas, lista.Count(d => d.SemPreco), baixadas.Count - lancadas.Count);
+        return new CircuitoDoMes(etapas, lista.Count - comPreco.Count);
     }
 }
 
@@ -160,23 +163,30 @@ public static class PendenciasDoMes
 
 public enum VisaoDaApuracao { Fila, Todos, SemPreco }
 
-/// <summary>Atendimentos e apuração: a fila do que ainda não foi baixado, todos os horários e os sem preço.</summary>
+/// <summary>
+/// Atendimentos e apuração: o que ainda espera pagamento, todos os horários e os sem preço. "A receber" é o
+/// atendimento sem dinheiro ligado a ele e cujo convênio ainda não pagou o mês — nunca a baixa da guia.
+/// </summary>
 public static class ApuracaoDosAtendimentos
 {
     public static string Rotulo(VisaoDaApuracao v) => v switch
     {
-        VisaoDaApuracao.Fila => "Fila de apuração",
+        VisaoDaApuracao.Fila => "A receber",
         VisaoDaApuracao.Todos => "Todos os horários",
         _ => "Sem preço"
     };
 
-    public static IReadOnlyList<GuiaDetalhada> Filtrar(IReadOnlyList<GuiaDetalhada> guias, VisaoDaApuracao visao)
-        => guias.Where(d => d.EntraNaConta && visao switch
+    public static IReadOnlyList<GuiaDetalhada> Filtrar(IReadOnlyList<GuiaDetalhada> guias, VisaoDaApuracao visao,
+        IEnumerable<PagamentoDoConvenio>? pagamentos = null)
+    {
+        var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return guias.Where(d => d.EntraNaConta && visao switch
             {
-                VisaoDaApuracao.Fila => !d.Guia.Baixada && d.Guia.Recebido <= 0m,
+                VisaoDaApuracao.Fila => d.Guia.Recebido <= 0m && !pagaram.Contains(d.Guia.ConvenioCodigo),
                 VisaoDaApuracao.SemPreco => d.SemPreco,
                 _ => true
             })
             .OrderByDescending(d => d.Data).ThenBy(d => d.Paciente, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
 }

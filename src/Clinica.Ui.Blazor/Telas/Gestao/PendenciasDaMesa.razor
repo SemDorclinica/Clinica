@@ -1,6 +1,7 @@
 @*
-  PENDÊNCIAS (Gerente v2, Direção › Mesa da direção). A pergunta: "que guia está esperando a baixa e
-  já passou do prazo?". Lê as guias do mês (PrevisaoDeRecebimentoService.GuiasDoMesAsync) e deixa as
+  PENDÊNCIAS (Gerente v2, Direção › Mesa da direção). A pergunta: "de quem ainda falta pedir a guia?" —
+  na SemDor a guia só serve para cobrar do paciente a que ele ficou devendo (atendido sem a guia na
+  hora); ela não decide valor nenhum na Gestão (decisão da direção, 18/12/2026). Lê as guias do mês (PrevisaoDeRecebimentoService.GuiasDoMesAsync) e deixa as
   que ainda não foram baixadas, com o prazo de faturamento; a regra mora em PendenciasDoMes
   (Application, com teste). A ação abre a tela de origem; esta tela não dá baixa.
 *@
@@ -10,7 +11,7 @@
 
 <div class="pagina pendencias-da-mesa @(Carregando && _guias is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Mesa da direção" Titulo="Pendências"
-                     Subtitulo="Guias atendidas que esperam a baixa, com o prazo de faturamento.">
+                     Subtitulo="Peça a guia aos pacientes atendidos sem ela.">
         <div class="segmentado" role="group" aria-label="Prazo">
             @foreach (var j in new[] { JanelaDaPendencia.Hoje, JanelaDaPendencia.Semana, JanelaDaPendencia.Mes })
             {
@@ -41,18 +42,18 @@
         var vencidas = lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida);
         var semPreco = lista.Count(p => p.Guia.SemPreco);
         <section class="kpis" aria-label="Resumo das pendências">
-            <Kpi Rotulo="Para dar baixa" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@PendenciasDoMes.Rotulo(_janela)" />
+            <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@PendenciasDoMes.Rotulo(_janela)" />
             <Kpi Rotulo="Vencidas" Valor="@vencidas.ToString(Formato.PtBr)" Icone="alerta" Tom="@(vencidas > 0 ? "perigo" : "neutro")" Nota="passaram do prazo" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
             <Kpi Rotulo="Operadoras sem prazo" Valor="@(_semPrazo?.Count.ToString(Formato.PtBr) ?? "—")" Icone="calendario" Tom="@(_semPrazo is { Count: > 0 } ? "aviso" : "neutro")" Nota="prazo de pagamento em aberto" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Guias pendentes">
-            <div class="cartao-titulo"><div><h2>Guias para dar baixa</h2><p>@Formato.Mes(_guias.Count > 0 ? _guias[0].Data : hoje) · até o prazo da janela escolhida</p></div></div>
+            <div class="cartao-titulo"><div><h2>Guias a pedir ao paciente</h2><p>@Formato.Mes(_guias.Count > 0 ? _guias[0].Data : hoje) · até o prazo da janela escolhida</p></div></div>
             @if (lista.Count == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nada para dar baixa neste prazo"
-                             Descricao="Quando uma guia atendida passar do prazo sem baixa, ela aparece aqui." />
+                <EstadoVazio Icone="documento" Titulo="Nenhuma guia a pedir neste prazo"
+                             Descricao="Quando um paciente for atendido sem a guia, ele aparece aqui até a guia chegar." />
             }
             else
             {

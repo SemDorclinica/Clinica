@@ -99,16 +99,12 @@ public static class PrevisaoDeRecebimentoDoMes
                 // Já entrou dinheiro nesta guia: a guia é do "recebido", seja qual for o resto.
                 recebido += g.Recebido; nRecebido++; c.Rec += g.Recebido;
             }
-            else if (g.Baixada)
+            else if (g.ALancar is > 0m)
             {
-                // Validada (baixada): o valor lançado a receber vale mais que a tabela, que é a proposta.
-                var v = g.ALancar is > 0m ? g.ALancar : g.PrecoDeTabela;
-                if (v is > 0m)
-                {
-                    validado += v.Value; nValidado++; c.Val += v.Value;
-                    if (g.ALancar is > 0m ? g.VencimentoLancado is null : true) validadoSemData++;
-                }
-                else { semPreco++; c.Sem++; }
+                // Lançado a receber (o valor combinado vale mais que a tabela, que é a proposta). Não depende
+                // de baixa de guia: a guia não decide nada na Gestão (decisão da direção, 18/12/2026).
+                validado += g.ALancar.Value; nValidado++; c.Val += g.ALancar.Value;
+                if (g.VencimentoLancado is null) validadoSemData++;
             }
             else if (g.PrecoDeTabela is > 0m)
             {

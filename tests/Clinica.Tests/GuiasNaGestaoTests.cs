@@ -42,18 +42,23 @@ public class GuiasNaGestaoTests
     }
 
     [Fact]
-    public void Circuito_nunca_tem_etapa_maior_que_a_anterior()
+    public void Circuito_e_pelo_atendimento_e_nunca_tem_etapa_maior_que_a_anterior()
     {
         var c = ConferenciaDoCircuito.Montar(Mes());
 
-        c.Etapas.Should().HaveCount(4);
+        c.Etapas.Should().HaveCount(3);
         c.Fecha.Should().BeTrue();
-        c.Atendidas.Guias.Should().Be(5);
-        c.Baixadas.Guias.Should().Be(3);
-        c.Lancadas.Guias.Should().Be(3);
-        c.Recebidas.Guias.Should().Be(1);
-        c.Baixadas.FicaramParaTras.Should().Be(2);
+        c.Atendidos.Atendimentos.Should().Be(5);
+        c.ComPreco.Atendimentos.Should().Be(4);
+        c.Pagos.Atendimentos.Should().Be(1, "só o que tem dinheiro ligado; ninguém pagou o mês ainda");
         c.SemPreco.Should().Be(1);
+
+        // A Amil registra o pagamento do mês em Demonstrativos: os atendimentos dela passam a "pagos",
+        // sem que nenhuma guia tenha sido baixada.
+        var amil = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 80m, null, "gerente");
+        var depois = ConferenciaDoCircuito.Montar(Mes(), [amil]);
+        depois.Pagos.Atendimentos.Should().Be(2);
+        depois.Fecha.Should().BeTrue();
     }
 
     [Fact]
@@ -74,7 +79,9 @@ public class GuiasNaGestaoTests
     public void Apuracao_separa_fila_todos_e_sem_preco()
     {
         var guias = Mes();
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila).Should().HaveCount(2);
+        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila).Should().HaveCount(4, "a receber: sem dinheiro ligado, baixada ou não");
+        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila,
+            [new PagamentoDoConvenio(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, 300m, null, null)]).Should().HaveCount(2);
         ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Todos).Should().HaveCount(5);
         ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.SemPreco).Should().ContainSingle()
             .Which.Guia.ConvenioCodigo.Should().Be("Petrobras");

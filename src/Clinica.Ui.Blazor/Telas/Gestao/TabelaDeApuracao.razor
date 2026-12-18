@@ -1,5 +1,5 @@
 @*
-  A tabela de "Atendimentos e apuração" (Gerente v2). Três abas do menu — Fila de apuração, Todos os
+  A tabela de "Atendimentos e apuração" (Gerente v2). Três abas do menu — A receber, Todos os
   horários e Sem preço — são esta MESMA tabela com a visão trocada pelo .segmentado; o pai só diz
   qual visão abre primeiro. A regra de cada visão mora em ApuracaoDosAtendimentos (Application, com teste).
   Coluna "Lançado por": o atendimento guarda quem o lançou, não o profissional.
@@ -36,7 +36,7 @@
     }
     else
     {
-        var lista = ApuracaoDosAtendimentos.Filtrar(_guias, _visao);
+        var lista = ApuracaoDosAtendimentos.Filtrar(_guias, _visao, _pagamentos);
         <section class="cartao lista-cartao" aria-label="Atendimentos">
             <div class="cartao-titulo"><div><h2>@ApuracaoDosAtendimentos.Rotulo(_visao)</h2><p>@Formato.Mes(_mes) · @lista.Count @(lista.Count == 1 ? "atendimento" : "atendimentos")</p></div></div>
             @if (lista.Count == 0)
@@ -75,6 +75,7 @@
 </div>
 
 @code {
+    private IReadOnlyList<PagamentoDoConvenio> _pagamentos = [];
     [Parameter] public VisaoDaApuracao VisaoInicial { get; set; } = VisaoDaApuracao.Fila;
 
     private VisaoDaApuracao _visao;
@@ -104,9 +105,12 @@
         try
         {
             using var escopo = Escopos.CreateScope();
-            var guias = await escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>().GuiasDoMesAsync(_mes);
+            var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
+            var guias = await servico.GuiasDoMesAsync(_mes);
+            var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao) return;
             _guias = guias;
+            _pagamentos = pagos;
             _naoVerificado = false;
             _erro = null;
         }

@@ -1,8 +1,8 @@
 @*
-  CONFERÊNCIA DO CIRCUITO (Gerente v2, Direção › Mesa da direção). A pergunta: "as guias do mês estão
-  passando por todas as etapas, do atendimento ao dinheiro?". Conta, nas guias do mês, quantas chegam
-  a cada etapa e onde as demais pararam; a conta mora em ConferenciaDoCircuito (Application, com teste,
-  inclusive o invariante de que nenhuma etapa tem mais guias que a anterior).
+  CONFERÊNCIA DO CIRCUITO (Gerente v2, Visão geral). A pergunta: "do atendimento ao dinheiro, onde cada
+  valor parou?". Atendido → com preço na tabela → convênio já pagou o mês. Nenhuma etapa depende de guia
+  (decisão da direção, 18/12/2026). A conta mora em ConferenciaDoCircuito (Application, com teste,
+  inclusive o invariante de que nenhuma etapa tem mais atendimentos que a anterior).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -10,7 +10,7 @@
 
 <div class="pagina circuito-do-mes @(Carregando && _circuito is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Mesa da direção" Titulo="Conferência do circuito"
-                     Subtitulo="Do atendimento ao dinheiro: onde as guias do mês pararam pelo caminho.">
+                     Subtitulo="Do atendimento ao dinheiro: veja onde cada valor parou.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -32,17 +32,16 @@
     {
         var c = _circuito;
         <section class="kpis" aria-label="Etapas do circuito">
-            <Kpi Rotulo="Atendidas com guia" Valor="@c.Atendidas.Guias.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" Nota="@Formato.Mes(_mes)" />
-            <Kpi Rotulo="Baixadas" Valor="@c.Baixadas.Guias.ToString(Formato.PtBr)" Icone="documento" Tom="@(c.Baixadas.FicaramParaTras > 0 ? "aviso" : "sucesso")" Nota="@($"{c.Baixadas.FicaramParaTras} sem baixa")" />
-            <Kpi Rotulo="Lançadas a receber" Valor="@c.Lancadas.Guias.ToString(Formato.PtBr)" Icone="cofre" Tom="@(c.Lancadas.FicaramParaTras > 0 ? "aviso" : "sucesso")" Nota="@($"{c.Lancadas.FicaramParaTras} sem lançamento")" />
-            <Kpi Rotulo="Com dinheiro recebido" Valor="@c.Recebidas.Guias.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso" Nota="@($"{c.Recebidas.FicaramParaTras} ainda a receber")" />
+            <Kpi Rotulo="Atendidos de convênio" Valor="@c.Atendidos.Atendimentos.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" Nota="@Formato.Mes(_mes)" />
+            <Kpi Rotulo="Com preço na tabela" Valor="@c.ComPreco.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="@(c.ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso")" Nota="@($"{c.ComPreco.FicaramParaTras} sem preço")" />
+            <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso" Nota="@($"{c.Pagos.FicaramParaTras} ainda a receber")" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Etapas">
-            <div class="cartao-titulo"><div><h2>Etapa por etapa</h2><p>@(c.SemPreco == 0 ? "Todas as guias têm preço cadastrado." : $"{c.SemPreco} guias sem preço: contadas aqui, fora dos valores.")</p></div></div>
-            @if (c.Atendidas.Guias == 0)
+            <div class="cartao-titulo"><div><h2>Etapa por etapa</h2><p>@(c.SemPreco == 0 ? "Todos os atendimentos têm preço na tabela." : $"{c.SemPreco} atendimentos sem preço: contados aqui, fora dos valores.")</p></div></div>
+            @if (c.Atendidos.Atendimentos == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nenhuma guia neste mês"
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio neste mês"
                              Descricao="Escolha outro mês para conferir o circuito." />
             }
             else
@@ -50,14 +49,14 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Etapa</th><th class="direita">Guias</th><th class="direita">Ficaram para trás</th><th>Situação</th><th></th></tr>
+                            <tr><th>Etapa</th><th class="direita">Atendimentos</th><th class="direita">Ficaram para trás</th><th>Situação</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var e in c.Etapas)
                             {
                                 <tr @key="e.Rotulo">
                                     <td><span class="principal">@e.Rotulo</span></td>
-                                    <td class="direita numero">@e.Guias</td>
+                                    <td class="direita numero">@e.Atendimentos</td>
                                     <td class="direita numero">@e.FicaramParaTras</td>
                                     <td><Selo Tom="@(e.FicaramParaTras == 0 ? "sucesso" : "aviso")">@(e.FicaramParaTras == 0 ? "Em dia" : "Parou aqui")</Selo></td>
                                     <td class="direita">
@@ -102,9 +101,11 @@
         try
         {
             using var escopo = Escopo();
-            var guias = await escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>().GuiasDoMesAsync(_mes);
+            var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
+            var guias = await servico.GuiasDoMesAsync(_mes);
+            var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao || Descartada) return;
-            _circuito = ConferenciaDoCircuito.Montar(guias);
+            _circuito = ConferenciaDoCircuito.Montar(guias, pagos);
             _naoVerificado = false;
             _erro = null;
         }

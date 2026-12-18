@@ -39,7 +39,7 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         {
             new(1, "Unimed", Baixada: true, Recebido: 100m, ALancar: null, VencimentoLancado: null, PrecoDeTabela: 106.33m),
             new(2, "Unimed", true, 0m, 106.33m, new DateOnly(2027, 1, 10), 106.33m),
-            new(3, "Unimed", true, 0m, null, null, 106.33m),       // validada sem lançamento: vale a tabela, data em aberto
+            new(3, "Unimed", true, 0m, null, null, 106.33m),       // guia baixada sem lançamento: a baixa não decide nada, vale a tabela
             new(4, "Amil", false, 0m, null, null, 80m),            // a apurar com preço
             new(5, "Petrobras", false, 0m, null, null, null),      // sem preço: só conta
             new(6, "Petrobras", true, 0m, null, null, null),       // validada sem preço: só conta
@@ -49,10 +49,10 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         var p = PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta: 1000m);
 
         p.JaRecebido.Valor.Should().Be(100m);
-        p.ValidadoAReceber.Valor.Should().Be(212.66m);
-        p.ValidadoAReceber.Guias.Should().Be(2);
-        p.ValidadoSemDataDePagamento.Should().Be(1);
-        p.AApurarComPreco.Valor.Should().Be(80m);
+        p.ValidadoAReceber.Valor.Should().Be(106.33m, "só o lançado a receber; a baixa da guia não conta");
+        p.ValidadoAReceber.Guias.Should().Be(1);
+        p.ValidadoSemDataDePagamento.Should().Be(0);
+        p.AApurarComPreco.Valor.Should().Be(186.33m);
         p.SemPreco.Should().Be(2);
         p.SeTodosVierem.Valor.Should().Be(106.33m);
 

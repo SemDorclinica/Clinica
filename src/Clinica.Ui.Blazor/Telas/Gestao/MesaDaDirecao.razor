@@ -263,17 +263,17 @@
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
                         }
                         <dl class="mesa-crm">
-                            <div><dt>Já recebido</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.JaRecebido.Valor)<small> · @pv.JaRecebido.Guias guias</small></dd></div>
-                            <div><dt title="Atendimento validado (guia baixada), ainda sem o dinheiro">Validado a receber</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.ValidadoAReceber.Valor)<small> · @pv.ValidadoAReceber.Guias guias@(pv.ValidadoSemDataDePagamento > 0 ? $" · {pv.ValidadoSemDataDePagamento} com data em aberto" : null)</small></dd></div>
-                            <div><dt title="Atendido, ainda sem baixa; valor da tabela de preços">A apurar, com preço</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.AApurarComPreco.Valor)<small> · @pv.AApurarComPreco.Guias guias</small></dd></div>
-                            <div><dt title="Fora do total: sem preço cadastrado não há valor honesto para somar">Sem preço, a apurar</dt><dd>@pv.SemPreco guias<small> · fora do total</small></dd></div>
+                            <div><dt>Já recebido</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.JaRecebido.Valor)</dd></div>
+                            <div><dt title="Atendimento com valor lançado a receber, ainda sem o dinheiro">Lançado a receber</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.ValidadoAReceber.Valor)<small> · @pv.ValidadoAReceber.Guias atendimentos@(pv.ValidadoSemDataDePagamento > 0 ? $" · {pv.ValidadoSemDataDePagamento} com data em aberto" : null)</small></dd></div>
+                            <div><dt title="Atendido, ainda sem pagamento; valor da tabela de preços">A receber pela tabela</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.AApurarComPreco.Valor)<small> · @pv.AApurarComPreco.Guias atendimentos</small></dd></div>
+                            <div><dt title="Fora do total: sem preço cadastrado não há valor honesto para somar">Sem preço, a apurar</dt><dd>@pv.SemPreco atendimentos<small> · fora do total</small></dd></div>
                             @if (pv.EletroContada is { Guias: > 0 })
                             {
-                                <div><dt title="Item eletro das Unimed, já dentro do total, com o 2º código obtido">Eletro com 2º código</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.EletroContada.Valor)<small> · @pv.EletroContada.Guias guias · já no total</small></dd></div>
+                                <div><dt title="Item eletro das Unimed, já dentro do total, com o 2º código obtido">Eletro com 2º código</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.EletroContada.Valor)<small> · @pv.EletroContada.Guias atendimentos · já no total</small></dd></div>
                             }
                             @if (pv.EletroSemSegundoCodigo > 0)
                             {
-                                <div><dt title="Sem o 2º código não há item de eletro; fora do total">Eletro sem 2º código</dt><dd>@pv.EletroSemSegundoCodigo guias<small> · fora do total</small></dd></div>
+                                <div><dt title="Sem o 2º código não há item de eletro; fora do total">Eletro sem 2º código</dt><dd>@pv.EletroSemSegundoCodigo atendimentos<small> · fora do total</small></dd></div>
                             }
                             <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
                         </dl>

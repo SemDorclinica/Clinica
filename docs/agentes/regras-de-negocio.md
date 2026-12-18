@@ -5316,3 +5316,13 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     a apurar e depois do validado). Teste: `DemonstrativosDoMesTests`.
   - Não use `Baixado`, lote ou número de guia como condição para ter VALOR na Gestão. Guia/TISS ficam
     no setor Guias. Direção completa em `docs/gerente-v2-direcao.md`.
+  - **A guia, na SemDor, serve só para COBRAR o paciente** de trazê-la (às vezes atende-se sem ela):
+    a fila "Guias a pedir ao paciente" (`PendenciasDoMes`) é lembrete, não dinheiro. A Mesa conta como
+    "lançado a receber" só o que tem `ALancar` — a baixa não move valor de faixa (`PrevisaoDeRecebimentoDoMes`);
+    a Conferência do circuito é Atendidos → Com preço → Convênio já pagou; a Apuração "A receber" é o
+    atendimento sem dinheiro cujo convênio não registrou o pagamento do mês.
+  - ⚠️ A eletro segue a regra do 2º código (`Obtido` = baixa OU número real), e o MESMO filtro vale na
+    Mesa e em `GuiaDetalhada.EntraNaConta` — antes um usava baixa e o outro `Obtido`, e as duas telas
+    davam totais diferentes. Ainda dependem do fluxo da guia: o repasse por guia recebida
+    (`FechamentoRepasseService`, pela receita do código), o "Recebido (bruto)" da Rentabilidade (soma
+    também o previsto) e as contagens de Produção — pendentes de decisão da direção.
