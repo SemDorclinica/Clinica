@@ -510,7 +510,7 @@ public sealed class RepasseService
                         : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
                     itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
                         CatalogoConvenios.NomeOuCodigo(convenio), Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo),
-                        preco, valor, regra?.Descricao));
+                        preco, valor, regra?.Descricao, convenio, c.Tipo));
                 }
                 continue;
             }
@@ -525,7 +525,8 @@ public sealed class RepasseService
             var regraP = FechamentoRepasseService.EscolherRegra(regras, profissionalId, dia, codigosDaRegra, null, modalidade);
             itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente?.Nome ?? "—",
                 FechamentoRepasseService.NomeParticular, CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista),
-                recebido, regraP is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regraP, recebido, false), regraP?.Descricao));
+                recebido, regraP is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regraP, recebido, false), regraP?.Descricao,
+                FechamentoRepasseService.CodigoParticular, null));
         }
 
         return itensPorProfissional

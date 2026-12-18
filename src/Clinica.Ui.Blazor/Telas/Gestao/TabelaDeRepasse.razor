@@ -34,15 +34,15 @@
 
     @if (_semRegraFalhou)
     {
-        <div class="tabrep-faixa"><Aviso Tom="atencao" Texto="Não foi possível conferir se há guia paga sem regra nesta competência — a tabela abaixo está completa; só essa conferência ficou de fora." /></div>
+        <div class="tabrep-faixa"><Aviso Tom="atencao" Texto="Não foi possível conferir se há sessão sem regra neste mês — a tabela abaixo está completa; só essa conferência ficou de fora." /></div>
     }
     else if (_semRegra.Count > 0)
     {
-        <section class="cartao lista-cartao tabrep-sem-regra" aria-label="Guias pagas sem regra">
+        <section class="cartao lista-cartao tabrep-sem-regra" aria-label="Sessões sem regra">
             <div class="cartao-titulo">
                 <div>
-                    <h2><Icone Nome="alerta" /> Guias pagas sem regra</h2>
-                    <p>Guias que o convênio já pagou e não entram no repasse porque nenhuma regra as alcança. Cadastre e elas ficam prontas para fechar.</p>
+                    <h2><Icone Nome="alerta" /> Sessões sem regra</h2>
+                    <p>Sessões do mês que não entram no repasse porque nenhuma regra as alcança. Cadastre a regra e elas passam a contar.</p>
                 </div>
             </div>
             <div class="cartao-corpo">
@@ -53,9 +53,9 @@
                         <div class="tabrep-chips">
                             @foreach (var c in m.Convenios)
                             {
-                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.TipoGuia)"
+                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.Tipo)"
                                         title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de guia" : "Seu acesso não permite mexer nos repasses.")"
-                                        aria-label="@($"Cadastrar regra de {m.Profissional} para {RepasseNaTela.RotuloSemRegra(c)}")"><Icone Nome="mais" />@RepasseNaTela.RotuloSemRegra(c)</button>
+                                        aria-label="@($"Cadastrar regra de {m.Profissional} para {SessoesSemRegraNaTela.Rotulo(c)}")"><Icone Nome="mais" />@SessoesSemRegraNaTela.Rotulo(c)</button>
                             }
                         </div>
                     </div>
@@ -174,7 +174,7 @@
     private IReadOnlyList<LinhaDaRegraRepasse> _linhas = [];
     private IReadOnlyList<string> _opcoesProfissional = [RepasseNaTela.TodosOsProfissionais];
     private IReadOnlyList<string> _opcoesConvenio = [RepasseNaTela.TodosOsConvenios];
-    private IReadOnlyList<ConveniosSemRegra> _semRegra = [];
+    private IReadOnlyList<SessoesSemRegraDoMedico> _semRegra = [];
     private string _profissional = RepasseNaTela.TodosOsProfissionais;
     private string _convenio = RepasseNaTela.TodosOsConvenios;
     private bool _soVigentes;
@@ -211,7 +211,7 @@
         Carregando = true;
         var hoje = DateOnly.FromDateTime(DateTime.Today);
         IReadOnlyList<RegraRepasse>? regras = null;
-        IReadOnlyList<PreviaRepasseProfissional>? previas = null;
+        IReadOnlyList<LinhaDoRepasseDoMes>? sessoes = null;
         string? erro = null;
 
         using (var escopo = Escopo())
@@ -229,12 +229,12 @@
 
             try
             {
-                previas = await escopo.ServiceProvider.GetRequiredService<FechamentoRepasseService>()
-                    .PreviaAsync(new DateOnly(hoje.Year, hoje.Month, 1));
+                sessoes = await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                    .DoMesAsync(new DateOnly(hoje.Year, hoje.Month, 1));
             }
             catch (Exception ex)
             {
-                Clinica.Application.Diagnostico.Registrar("Blazor — guias pagas sem regra não puderam ser conferidas", ex);
+                Clinica.Application.Diagnostico.Registrar("Blazor — sessões sem regra não puderam ser conferidas", ex);
             }
             if (geracao != _geracao || Descartada) return;
         }
@@ -248,8 +248,8 @@
         if (!_opcoesProfissional.Contains(_profissional)) _profissional = RepasseNaTela.TodosOsProfissionais;
         if (!_opcoesConvenio.Contains(_convenio)) _convenio = RepasseNaTela.TodosOsConvenios;
         Refiltrar();
-        _semRegraFalhou = previas is null;
-        _semRegra = previas is null ? [] : RepasseNaTela.SemRegra(previas);
+        _semRegraFalhou = sessoes is null;
+        _semRegra = sessoes is null ? [] : SessoesSemRegraNaTela.Agrupar(sessoes);
         _lido = true;
         Carregando = false;
     }

@@ -1,3 +1,4 @@
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Modelos;
@@ -11,7 +12,8 @@ public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado }
 /// </summary>
 public sealed record ItemDoRepasseDoMes(
     int AtendimentoId, DateOnly Data, string Paciente, string Convenio, string Tipo,
-    decimal Base, decimal Valor, string? Regra);
+    decimal Base, decimal Valor, string? Regra,
+    string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null);
 
 /// <summary>
 /// Um profissional no repasse do mês (Gerente v2, 18/12/2026: "repasse por atendimento"). A regra é

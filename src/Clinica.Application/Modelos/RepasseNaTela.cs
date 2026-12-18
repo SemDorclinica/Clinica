@@ -61,14 +61,6 @@ public sealed record LinhaDaRegraRepasse(
     bool ValendoHoje);
 
 /// <summary>Convênios em que um profissional tem guia PAGA sem regra que a alcance.</summary>
-public sealed record ConveniosSemRegra(
-    int ProfissionalId,
-    string Profissional,
-    IReadOnlyList<ConvenioSemRegra> Convenios);
-
-/// <summary>Um convênio (+ tipo de guia) sem regra, com quantas guias pagas esperam por ela.</summary>
-public sealed record ConvenioSemRegra(string ConvenioCodigo, string Convenio, TipoCodigo? TipoGuia, int Guias);
-
 public static class RepasseNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
@@ -390,18 +382,6 @@ public static class RepasseNaTela
     /// Por profissional, os convênios (e tipos de guia) em que ele tem guia PAGA e conciliada
     /// esperando por uma regra — lido da prévia do repasse, a mesma conta da tela de fechamento.
     /// </summary>
-    public static IReadOnlyList<ConveniosSemRegra> SemRegra(IEnumerable<PreviaRepasseProfissional> previas)
-        => previas
-            .Select(p => new ConveniosSemRegra(p.ProfissionalId, p.Profissional,
-                p.Itens.Where(i => i.Bloqueio == BloqueioItemRepasse.SemRegra && i.Natureza == NaturezaItemRepasse.Credito)
-                    .GroupBy(i => (i.ConvenioCodigo, i.ConvenioNome, i.TipoGuia))
-                    .Select(g => new ConvenioSemRegra(g.Key.ConvenioCodigo, g.Key.ConvenioNome, g.Key.TipoGuia, g.Count()))
-                    .OrderBy(c => c.Convenio, StringComparer.Create(PtBr, true))
-                    .ToList()))
-            .Where(p => p.Convenios.Count > 0)
-            .OrderBy(p => p.Profissional, StringComparer.Create(PtBr, true))
-            .ToList();
-
     /// <summary>"3 valendo hoje · 5 no total · 2 no filtro".</summary>
     public static string ResumoDaTabela(IReadOnlyCollection<LinhaDaRegraRepasse> todas, int noFiltro, bool filtroAtivo)
         => $"{todas.Count(l => l.ValendoHoje).ToString(PtBr)} valendo hoje · {Plural(todas.Count, "regra", "regras")} no total"
@@ -410,10 +390,6 @@ public static class RepasseNaTela
     public static string PerguntaDeDesativar(LinhaDaRegraRepasse l)
         => $"Desativar a regra de {l.Profissional} ({l.Convenio} · {l.TipoGuia} · {l.Valor})? Ela deixa de pagar as guias que ainda não "
            + "foram fechadas; o que já foi fechado não muda. Dá para reativar depois.";
-
-    /// <summary>"Amil · Consulta (3 guias)".</summary>
-    public static string RotuloSemRegra(ConvenioSemRegra c)
-        => $"{c.Convenio}{(c.TipoGuia is { } t ? $" · {RotulosEnum.De(t)}" : "")} ({Plural(c.Guias, "guia", "guias")})";
 
     /// <summary>A pergunta do reajuste, que deixa claro o que ele NÃO muda.</summary>
     public static string ExplicacaoDoReajuste(RegraRepasse r, DateOnly aPartirDe)

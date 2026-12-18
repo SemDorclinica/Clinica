@@ -223,19 +223,6 @@ public class RepasseNaTelaTests
     }
 
     [Fact]
-    public void Sem_regra_lista_por_medico_os_convenios_com_guia_paga_esperando()
-    {
-        var semRegra = RepasseNaTela.SemRegra([
-            Previa([Item(0m, "Sul América", bloqueio: BloqueioItemRepasse.SemRegra),
-                    Item(0m, "Sul América", bloqueio: BloqueioItemRepasse.SemRegra),
-                    Item(65m, "Amil")]),
-            new PreviaRepasseProfissional(2, "Dr. Marcos", null, [Item(80m, "Petrobras")], [], [])]);
-        semRegra.Should().ContainSingle();
-        semRegra[0].Convenios.Should().ContainSingle().Which.Guias.Should().Be(2);
-        RepasseNaTela.RotuloSemRegra(semRegra[0].Convenios[0]).Should().Be("Sul América · Consulta (2 guias)");
-    }
-
-    [Fact]
     public void Reajuste_diz_o_que_nao_muda()
         => SobInvariante(() => RepasseNaTela.ExplicacaoDoReajuste(Regra(65m), new DateOnly(2026, 12, 1)))
             .Should().Contain("até 30/11/2026").And.Contain("começa em 01/12/2026").And.Contain("O que já foi fechado não muda");
