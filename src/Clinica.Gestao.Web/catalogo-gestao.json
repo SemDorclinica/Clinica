@@ -1245,7 +1245,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "FluxoDeCaixa"
+    "componente": "FluxoNaProjecao"
    },
    {
     "chave": "folgas-ferias",
@@ -1697,7 +1697,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "CaixaDosProximosDias"
+    "componente": "ProjecaoEFluxo"
    },
    {
     "chave": "prontuario",

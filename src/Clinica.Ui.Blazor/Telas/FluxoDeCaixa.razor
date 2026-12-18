@@ -22,6 +22,7 @@
                 O previsto aparece hachurado e nunca se soma ao que já aconteceu.</p>
         </div>
         <div class="acoes">
+            @Alternador
             <div class="segmentado" role="group" aria-label="Período">
                 @foreach (var j in Janelas)
                 {
@@ -196,6 +197,9 @@
 </div>
 
 @code {
+    /// <summary>A troca "Próximos 90 dias | Mês a mês" da Projeção (Gerente v2, #108): quem a desenha é <see cref="ProjecaoEFluxo"/>.</summary>
+    [Parameter] public RenderFragment? Alternador { get; set; }
+
     private static readonly int[] Janelas = [3, 6, 12, 24];
     private static readonly string[] NomesMes =
         ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];

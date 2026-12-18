@@ -301,7 +301,8 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveCaixa => Blazor(typeof(Clinica.Ui.Blazor.Telas.Caixa), servicos),
         ChaveContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.Contas), servicos),
         ChaveInadimplencia => Blazor(typeof(Clinica.Ui.Blazor.Telas.QuemMeDeve), servicos),
-        ChaveFluxo => Blazor(typeof(Clinica.Ui.Blazor.Telas.FluxoDeCaixa), servicos),
+        // Gerente v2 (#108): o Fluxo de caixa abre dentro da Projeção, já no mês a mês.
+        ChaveFluxo => Blazor(typeof(Clinica.Ui.Blazor.Telas.FluxoNaProjecao), servicos),
         ChaveResultado => Blazor(typeof(Clinica.Ui.Blazor.Telas.ResultadoDoMes), servicos),
         ChaveFechamento => Blazor(typeof(Clinica.Ui.Blazor.Telas.FechamentoDeCaixa), servicos),
         ChaveRecebiveis => Blazor(typeof(Clinica.Ui.Blazor.Telas.Recebiveis), servicos),
