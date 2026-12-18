@@ -716,7 +716,7 @@ public sealed class PainelDirecaoService
             if (sessoes.Count > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.PagamentosPendentes,
                     Contar(sessoes.Count, "sessão particular sem cobrança", "sessões particulares sem cobrança"),
-                    "Atendidas neste mês, sem pagamento nem conta a receber registrados. Confira a conciliação do particular.",
+                    "Atendidas neste mês, sem pagamento nem conta a receber registrados. Registre em Pagamentos.",
                     GravidadeDirecao.Perigo));
             var banco = await lerBanco();
             var parcelasBanco = await lerParcelasBanco();

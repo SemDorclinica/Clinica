@@ -3,7 +3,7 @@
 
   Responde "o que tenho a fechar e a pagar a cada médico nesta competência, e de onde saiu cada
   centavo?". A regra que a clínica pediu, por escrito: o repasse só conta DEPOIS de a guia ser
-  conciliada — alguém afirmou na Conciliação que o convênio PAGOU (receita realizada ligada à
+  conciliada — alguém afirmou que o convênio PAGOU (receita realizada ligada à
   guia). Guia faturada e não paga aparece como "aguardando o convênio": informada, nunca somada.
 
   O fluxo, na ordem da tela:
@@ -120,7 +120,6 @@
                 <h2>A fechar em @Formato.Mes(_competencia)</h2>
                 <p>Recebimentos ainda não fechados até o fim da competência — o que ficou de meses anteriores entra aqui.</p>
             </div>
-            <button type="button" class="botao" @onclick="IrParaConciliacaoAsync" title="Conciliar as guias que o convênio já pagou"><Icone Nome="banco" />Conciliação</button>
         </div>
 
         @if (_naoVerificado)
@@ -585,12 +584,6 @@
     {
         if (!await Host.NavegarAsync("repasse-medico"))
             Notificacoes.Info("A tela Repasse médico não está disponível neste aplicativo para o seu acesso.");
-    }
-
-    private async Task IrParaConciliacaoAsync()
-    {
-        if (!await Host.NavegarAsync("conciliacao"))
-            Notificacoes.Info("A Conciliação não está disponível neste aplicativo para o seu acesso.");
     }
 
     // ==================== Fechamentos ====================

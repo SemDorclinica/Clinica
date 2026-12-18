@@ -1159,6 +1159,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   prévia traz TODO recebimento histórico ainda sem item — o que foi pago à mão aparece pronto
   para fechar. Por isso `FecharAsync` **recusa** sem o marco (`MensagemSemMarco`) e a tela
   Repasses mostra o campo antes do primeiro fechamento: motor sem porta é garantia aparente.
+  ⛔ **Dez/2026: a Conciliação por guia SAIU INTEIRA** (decisão da direção: o dinheiro vem do
+  atendimento × tabela, nunca da guia baixada). Saíram a tela, a chave `conciliacao` dos menus,
+  o `ConciliacaoNaTela` e o botão dos Repasses; os serviços (`LancarReceitaDaGuiaAsync`,
+  `ReceitaGlosadaService`, `SessoesParticularesSemReceitaAsync`) ficam, porque a Mesa e os
+  testes de outros fluxos os usam, e o dado já gravado fica no banco. O alerta de sessão
+  particular sem cobrança leva a Pagamentos; o de receita glosada, ao Caixa. O histórico abaixo
+  é do tempo em que ela existia.
   ⚠️ **A Conciliação lançava a receita da guia SEMPRE como prevista** — o "recebi" só
   existia no Caixa, e nenhuma guia viraria repasse sem um segundo passo que ninguém lembraria.
   `LancarReceitaDaGuiaAsync(recebidoEm:)` (campo "Recebido em" do lote, ao lado do GRD) faz

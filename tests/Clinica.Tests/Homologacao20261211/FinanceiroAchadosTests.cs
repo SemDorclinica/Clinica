@@ -673,21 +673,6 @@ public class FinanceiroAchadosTests : IDisposable
         categorias.Where(c => c.Tipo == TipoLancamento.Entrada).Sum(c => c.Total).Should().Be(200).And.Be(mes.EntradasRealizadas);
     }
 
-    // ---------- A15: valor da guia com um dígito a mais ----------
-
-    [Theory]
-    [InlineData(1300, 130, true)]
-    [InlineData(130, 130, false)]
-    [InlineData(1200, 130, false)]
-    [InlineData(15000, 0, true)]
-    [InlineData(9000, 0, false)]
-    public void A15_valor_muito_acima_da_tabela_pede_confirmacao(int valor, int tabela, bool pergunta)
-    {
-        var frase = ConciliacaoNaTela.PerguntaDeValorFora(valor, tabela == 0 ? null : tabela);
-        if (pergunta) frase.Should().Contain("sobrou um dígito");
-        else frase.Should().BeNull();
-    }
-
     // ---------- A34: guia sem regra porque a regra começa depois do atendimento ----------
 
     [Fact]

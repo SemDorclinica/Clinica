@@ -55,7 +55,6 @@ public static class BuscaDeTelas
         ["taxas"] = ["maquininha", "taxa do cartao", "imposto", "mdr"],
         ["custo-transacao"] = ["maquininha", "taxa do cartao"],
         ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
-        ["conciliacao"] = ["ofx", "banco", "conferir banco"],
         ["documentos-emitidos"] = ["recibo", "segunda via"],
         ["comissao-recuperacao"] = ["comissao"],
         ["repasses"] = ["comissao", "repasse", "pagar medico"],

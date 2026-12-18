@@ -130,13 +130,15 @@ public static class MesaDaDirecaoNaTela
     public static (string Chave, string Acao, string Modulo) Destino(AssuntoDirecao assunto) => assunto switch
     {
         AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Financeiro"),
-        AssuntoDirecao.PagamentosPendentes => ("conciliacao", "Conferir cobranças", "Financeiro"),
+        // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos, e a
+        // receita de guia glosada se cancela no Caixa, com motivo.
+        AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
         AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Financeiro"),
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Financeiro"),
         AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Financeiro"),
         AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Financeiro"),
         AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Financeiro"),
-        AssuntoDirecao.ReceitaGlosada => ("conciliacao", "Ver glosadas", "Financeiro"),
+        AssuntoDirecao.ReceitaGlosada => ("caixa", "Ver no caixa", "Financeiro"),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Dinheiro"),
         AssuntoDirecao.ProntuarioEmAberto => ("consultorio-meu-dia", "Ver sessões", "Consultório"),

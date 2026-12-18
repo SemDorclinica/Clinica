@@ -29,11 +29,10 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveResultado = ChavesSuite.Resultado;
     public const string ChaveFechamento = ChavesSuite.FechamentoCaixa;
     public const string ChaveRecebiveis = ChavesSuite.Recebiveis;
-    public const string ChaveConciliacao = ChavesSuite.Conciliacao;
 
-    // Conciliação BANCÁRIA (parcela 63). Chave própria e não a de cima: aquela casa
-    // GUIA com receita (faturamento → financeiro), esta casa o que o sistema diz que
-    // entrou com o que o BANCO diz que entrou. São duas conferências diferentes.
+    // Conciliação BANCÁRIA (parcela 63): casa o que o sistema diz que entrou com o que o
+    // BANCO diz que entrou. A Conciliação por GUIA (chave "conciliacao") saiu em dez/2026:
+    // o dinheiro da gestão vem do atendimento × tabela, não da guia baixada.
     public const string ChaveExtrato = "extrato-banco";
     public const string ChaveProducao = ChavesSuite.Producao;
     // A MESMA chave que a Recepção publica (parcela 60) — vem de ChavesSuite porque
@@ -115,7 +114,6 @@ public sealed class ModuloFinanceiro : IModuloApp
             Abas =
             [
                 new AbaMenu("Receb\u00EDveis de cart\u00E3o", ChaveRecebiveis),
-                new AbaMenu("Concilia\u00E7\u00E3o", ChaveConciliacao),
                 new AbaMenu("Extrato do banco", ChaveExtrato),
                 new AbaMenu("Taxas e impostos", ChaveTaxas)
             ]
@@ -245,11 +243,6 @@ public sealed class ModuloFinanceiro : IModuloApp
         },
         new ItemMenuModulo
         {
-            Chave = ChaveConciliacao, Rotulo = "Concilia\u00e7\u00e3o", Glifo = "\uE8AB", Icone = "cheque",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
-        },
-        new ItemMenuModulo
-        {
             Chave = ChaveExtrato, Rotulo = "Extrato do banco", Glifo = "\uE8C7", Icone = "recibo",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
@@ -306,7 +299,6 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveResultado => Blazor(typeof(Clinica.Ui.Blazor.Telas.ResultadoDoMes), servicos),
         ChaveFechamento => Blazor(typeof(Clinica.Ui.Blazor.Telas.FechamentoDeCaixa), servicos),
         ChaveRecebiveis => Blazor(typeof(Clinica.Ui.Blazor.Telas.Recebiveis), servicos),
-        ChaveConciliacao => Blazor(typeof(Clinica.Ui.Blazor.Telas.Conciliacao), servicos),
         ChaveExtrato => Blazor(typeof(Clinica.Ui.Blazor.Telas.ExtratoDoBanco), servicos),
         ChaveProducao => Blazor(typeof(Clinica.Ui.Blazor.Telas.Producao), servicos),
         ChavesSuite.Tendencias => Blazor(typeof(Clinica.Ui.Blazor.Telas.TendenciasDeAtendimento), servicos),

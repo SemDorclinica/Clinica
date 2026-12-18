@@ -243,7 +243,7 @@ public sealed class CatalogoDaGestaoTests
     {
         var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { });
         m.TextoPesquisa = "ofx";
-        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo is "extrato-banco" or "conciliacao");
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo == "extrato-banco");
     }
 
     [Fact]

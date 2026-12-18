@@ -46,9 +46,6 @@ public static class ChavesSuite
     /// <summary>Fechamento de caixa (Financeiro).</summary>
     public const string FechamentoCaixa = "fechamento-caixa";
 
-    /// <summary>Conciliação guia × caixa (Financeiro).</summary>
-    public const string Conciliacao = "conciliacao";
-
     /// <summary>Resultado do mês e teto de gasto (Financeiro).</summary>
     public const string Resultado = "resultado";
 

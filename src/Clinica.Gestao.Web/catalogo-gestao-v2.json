@@ -226,19 +226,6 @@
     "componente": "ComissaoRecuperacao"
    },
    {
-    "chave": "conciliacao",
-    "rotulo": "Conciliação",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Conciliacao"
-   },
-   {
     "chave": "configuracoes",
     "rotulo": "Configurações da clínica",
     "descricao": null,
@@ -1219,10 +1206,6 @@
      {
       "rotulo": "Recebíveis de cartão",
       "chave": "recebiveis"
-     },
-     {
-      "rotulo": "Conciliação",
-      "chave": "conciliacao"
      },
      {
       "rotulo": "Extrato do banco",
@@ -2280,10 +2263,6 @@
      {
       "rotulo": "Extrato do banco",
       "chave": "extrato-banco"
-     },
-     {
-      "rotulo": "Conciliação",
-      "chave": "conciliacao"
      },
      {
       "rotulo": "Fornecedores",

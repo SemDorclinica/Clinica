@@ -6,7 +6,8 @@
   quando não há filtro — e diz isso. Com filtro a lista vem COMPLETA, porque "não achei"
   sobre um mês pela metade se lê como "não existe".
 
-  Receita de guia do convênio não nasce aqui: ela entra pela Conciliação, já vinculada, e
+  Receita de guia do convênio não nasce aqui (a Conciliação por guia saiu em dez/2026); a que
+  já foi lançada antes continua vinculada, e
   a linha diz "Guia do faturamento" para o elo entre os módulos ficar visível.
 *@
 @inherits TelaBase
@@ -114,7 +115,7 @@
         else if (Linhas.Count == 0)
         {
             <EstadoVazio Titulo="@(FiltroAtivo ? "Nenhum lançamento bate com o filtro" : (_soHoje ? "Nenhum lançamento hoje" : "Nenhum lançamento neste mês"))"
-                         Descricao="@(FiltroAtivo ? "Limpe o filtro para ver o período inteiro." : "Receita de guia entra pela Conciliação, já vinculada. O resto entra por Novo lançamento.")" />
+                         Descricao="@(FiltroAtivo ? "Limpe o filtro para ver o período inteiro." : "O que entrou ou saiu entra por Novo lançamento.")" />
         }
         else
         {

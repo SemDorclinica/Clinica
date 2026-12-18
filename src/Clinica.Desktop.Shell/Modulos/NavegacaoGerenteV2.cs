@@ -63,7 +63,7 @@ public static class NavegacaoGerenteV2
             ("Custo de receber", "custo-transacao"), ("Caixa do dia", "caixa"), ("Fechamento de caixa", "fechamento-caixa")),
         new("v2-saidas", "Saídas", GrupoSidebar.Gestao, "cheque",
             ("A pagar", "contas-pagar"), ("Plano de contas", "plano-contas"), ("Extrato do banco", "extrato-banco"),
-            ("Conciliação", "conciliacao"), ("Fornecedores", "fornecedores"), ("Taxas e impostos", "taxas")),
+            ("Fornecedores", "fornecedores"), ("Taxas e impostos", "taxas")),
         new("v2-guias", "Guias", GrupoSidebar.Gestao, "doc",
             ("Consultar guias", "faturamento-guias"), ("Pendências e baixas", "faturamento-pendencias"),
             ("Lotes e XML TISS", "faturamento-tiss"), ("Glosas e recursos", "faturamento-glosas"),
