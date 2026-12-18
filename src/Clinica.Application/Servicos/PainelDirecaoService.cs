@@ -168,6 +168,12 @@ public sealed record PainelDirecao(
 {
     /// <summary>O que entrou menos o que saiu no mês, realizado. BRUTO, como o resto do sistema.</summary>
     public decimal TaxasMes { get; init; }
+
+    /// <summary>
+    /// A pagar a vencer só nos próximos 7 dias (a mesma leitura de 30 dias do painel, recortada). Nulo =
+    /// a leitura de contas falhou e o recorte não foi medido.
+    /// </summary>
+    public decimal? APagarEm7Dias { get; init; }
     public decimal ImpostosMes { get; init; }
     public decimal EntradasLiquidasMes => EntradasMes - TaxasMes - ImpostosMes;
     public decimal SaldoMes => EntradasLiquidasMes - SaidasMes;
@@ -350,10 +356,12 @@ public sealed class PainelDirecaoService
         // aluguel que a clínica não pagou com a sessão que o paciente não pagou são dois
         // problemas opostos — um se resolve pagando, o outro cobrando.
         var contas = new ResumoContas(0m, 0m, 0m, 0m, 0);
+        decimal? aPagarEm7Dias = null;
         try
         {
             var abertas = await lerContas();
             contas = ContasService.Resumir(abertas, hoje);
+            aPagarEm7Dias = ContasService.Resumir(ContasService.Ate(abertas, hoje.AddDays(7)), hoje).APagarAVencer;
             var aPagar = abertas.Where(l => l.Tipo == TipoLancamento.Saida && l.EstaVencido(hoje)).ToList();
 
             if (aPagar.Count > 0)
@@ -742,7 +750,7 @@ public sealed class PainelDirecaoService
             alertas.OrderByDescending(a => a.Gravidade).ThenBy(a => a.Assunto).ToList(),
             naoVerificados)
         {
-            TaxasMes = taxas, ImpostosMes = impostos,
+            TaxasMes = taxas, ImpostosMes = impostos, APagarEm7Dias = aPagarEm7Dias,
             PacientesNaoVem = naoVem, LembretesSemResposta = semResposta
         };
     }

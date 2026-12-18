@@ -119,7 +119,7 @@
                 <div>
                     <div class="mesa-rotulo">Contas a pagar vencidas</div>
                     <div class="mesa-valor @(p.Contas.APagarVencido > 0 ? "tom-perigo" : null)">@MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarVencido)</div>
-                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarAVencer)</div>
+                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarAVencer)@(p.APagarEm7Dias is { } d7 ? $" · {MesaDaDirecaoNaTela.Dinheiro(d7)} nos próximos 7 dias" : null)</div>
                 </div>
                 <div>
                     <div class="mesa-rotulo">Pacientes devendo</div>

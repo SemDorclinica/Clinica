@@ -468,3 +468,50 @@ public class ContasServiceTests : IDisposable
         GC.SuppressFinalize(this);
     }
 }
+
+/// <summary>
+/// A janela de contas a pagar da Mesa (Gerente v2, dez/2026): o recorte de 7 dias sai da MESMA lista,
+/// sem consulta nova. Vencido fica fora da janela (tem o próprio cartão); a conta de hoje entra.
+/// </summary>
+public class ContasAteJanelaTests
+{
+    private static readonly DateOnly Hoje = new(2026, 8, 15);
+
+    private static LancamentoFinanceiro Conta(TipoLancamento tipo, decimal valor, DateOnly? vencimento) => new()
+    {
+        Tipo = tipo, Valor = valor, DataVencimento = vencimento, Status = StatusLancamento.Previsto
+    };
+
+    [Fact]
+    public void A_janela_de_7_dias_soma_so_o_que_vence_ate_o_limite_e_nao_passou()
+    {
+        var lista = new[]
+        {
+            Conta(TipoLancamento.Saida, 100m, Hoje.AddDays(3)),   // dentro
+            Conta(TipoLancamento.Saida, 200m, Hoje.AddDays(7)),   // no limite, entra
+            Conta(TipoLancamento.Saida, 400m, Hoje.AddDays(8)),   // um dia depois, fica de fora
+            Conta(TipoLancamento.Saida, 800m, Hoje.AddDays(-5)),  // vencido: tem o próprio cartão
+            Conta(TipoLancamento.Saida, 50m, null),               // sem data não cabe em janela
+            Conta(TipoLancamento.Entrada, 500m, Hoje.AddDays(1)) // a receber não entra no a pagar
+        };
+
+        var janela = ContasService.Resumir(ContasService.Ate(lista, Hoje.AddDays(7)), Hoje);
+
+        janela.APagarAVencer.Should().Be(300m, "o vencido de 800 não entra no a vencer da janela");
+    }
+
+    [Fact]
+    public void Ate_mantem_o_vencido_para_o_resumo_separar_e_descarta_sem_data()
+    {
+        var lista = new[]
+        {
+            Conta(TipoLancamento.Saida, 800m, Hoje.AddDays(-5)),
+            Conta(TipoLancamento.Saida, 50m, null)
+        };
+
+        var ate = ContasService.Ate(lista, Hoje.AddDays(7));
+
+        ate.Should().HaveCount(1);
+        ate[0].Valor.Should().Be(800m);
+    }
+}

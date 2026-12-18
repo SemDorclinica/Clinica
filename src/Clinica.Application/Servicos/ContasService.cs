@@ -95,6 +95,14 @@ public sealed partial class ContasService
     }
 
     /// <summary>Totais sobre a mesma leitura da tela, antes de aplicar seu filtro de tipo.</summary>
+    /// <summary>
+    /// As contas em aberto que vencem até <paramref name="ate"/> (inclusive). Quem não tem vencimento
+    /// fica de fora: sem data não cabe em janela nenhuma. O vencido também entra aqui, e o
+    /// <see cref="Resumir"/> separa: a janela de "a vencer" só soma o que ainda não passou do prazo.
+    /// </summary>
+    public static IReadOnlyList<LancamentoFinanceiro> Ate(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly ate)
+        => abertas.Where(l => l.DataVencimento is { } v && v <= ate).ToList();
+
     public static ResumoContas Resumir(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly hoje)
     {
         decimal Somar(TipoLancamento tipo, bool vencido) => abertas
