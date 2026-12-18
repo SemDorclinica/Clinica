@@ -26,16 +26,21 @@
 .moldura-grupo{position:relative}
 .moldura-grupo > button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 var(--space-3);
   border:0;border-radius:var(--radius-control);background:transparent;color:var(--texto-primario);font-weight:500;cursor:pointer;
-  white-space:nowrap;transition:background var(--duracao-rapida),color var(--duracao-rapida)}
+  white-space:nowrap;transition:background var(--duracao-normal) var(--ease-padrao),color var(--duracao-normal) var(--ease-padrao)}
 .moldura-grupo > button:hover,.moldura-grupo > button[aria-expanded="true"]{background:var(--superficie-hover)}
-.moldura-grupo.ativo > button{color:var(--acento);background:var(--acento-suave)}
+/* O setor ativo é a pílula azul e o rótulo em negrito: quem chega vê onde está sem ler a barra inteira. */
+.moldura-grupo.ativo > button{color:var(--acento);background:var(--acento-suave);font-weight:600}
+.moldura-grupo.ativo > button:hover{background:var(--acento-tint)}
+.moldura-grupo > button .moldura-contador{margin-left:2px;font-variant-numeric:tabular-nums}
 .moldura-grupo > button svg.icone{width:14px;height:14px;color:var(--texto-secundario)}
 .moldura-submenu{position:absolute;left:0;top:100%;z-index:40;min-width:240px;max-width:340px;list-style:none;margin:0;
   padding:var(--space-1);background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);
-  box-shadow:var(--sombra-popup)}
+  box-shadow:var(--sombra-popup);animation:moldura-desce var(--duracao-transicao) var(--ease-padrao)}
 .moldura-submenu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;background:transparent;
-  text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario)}
+  text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario);
+  transition:background var(--duracao-rapida) var(--ease-padrao)}
 .moldura-submenu button:hover{background:var(--fundo)}
+.moldura-submenu button.ativo{background:var(--acento-suave)}
 .moldura-submenu button.ativo .moldura-item-rotulo{color:var(--acento);font-weight:600}
 .moldura-item-descricao{font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1.35}
 
@@ -54,8 +59,10 @@
 .moldura-acoes{display:flex;align-items:center;gap:var(--space-2);flex:none}
 .moldura-atualizando{font-size:var(--text-small-size);color:var(--texto-secundario);white-space:nowrap}
 .moldura-contador{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--radius-pilula);
-  background:var(--erro);color:var(--texto-invertido);font-size:11px;font-weight:700;line-height:1}
-.moldura-contador.sobre{position:absolute;top:2px;right:0;pointer-events:none}
+  background:var(--erro);color:var(--texto-invertido);font-size:11px;font-weight:700;line-height:1;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+/* Sobre o sino: um anel da cor do cabeçalho separa o número do desenho, e "99+" cresce para a direita sem cortar. */
+.moldura-contador.sobre{position:absolute;top:0;right:-2px;pointer-events:none;box-shadow:0 0 0 2px var(--superficie)}
 /* O número de quem espera resposta no item "WhatsApp" do menu (25/10): ao lado do rótulo, também no submenu. */
 .moldura-item-rotulo .moldura-contador{margin-left:var(--space-2);vertical-align:1px}
 .moldura-sino,.moldura-conta{position:relative}
@@ -113,7 +120,8 @@
 .sino-rodape .link{font-size:var(--text-small-size);font-weight:600}
 .moldura-usuario{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 var(--space-2);border:0;background:transparent;
   border-radius:var(--radius-control);cursor:pointer;color:var(--texto-primario)}
-.moldura-usuario:hover{background:var(--superficie-hover)}
+.moldura-usuario{transition:background var(--duracao-normal) var(--ease-padrao)}
+.moldura-usuario:hover,.moldura-usuario[aria-expanded="true"]{background:var(--superficie-hover)}
 .moldura-usuario-nome{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .moldura-usuario svg.icone{width:14px;height:14px;color:var(--texto-secundario)}
 .avatar.pequeno{width:24px;height:24px;font-size:10px}
@@ -124,17 +132,29 @@
 
 /* ---------- Abas da tela composta ---------- */
 .moldura-abas{flex:none;background:var(--superficie);padding:0 var(--space-6);flex-wrap:wrap}
+.moldura-abas button{transition:color var(--duracao-normal) var(--ease-padrao),border-color var(--duracao-normal) var(--ease-padrao)}
+
+/* Movimento (150–200 ms, ease): a tela que entra sobe 4 px e aparece; o menu desce do cabeçalho.
+   A regra global de prefers-reduced-motion (clinica.css) zera tudo isto. */
+@keyframes moldura-desce{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes moldura-entra{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.moldura-area .palco-tela:not([hidden]){animation:moldura-entra var(--duracao-transicao) var(--ease-padrao)}
+.moldura-popover{animation:moldura-desce var(--duracao-transicao) var(--ease-padrao)}
 
 /* Janela estreita: o menu desce para uma segunda linha inteira, e a busca, o sino e a conta
    continuam na primeira (o mesmo que o cabeçalho WPF fazia abaixo de 1300 px). */
 @media (max-width:1300px){
   .moldura-nav{order:10;flex-basis:100%;padding-bottom:6px;flex-wrap:wrap}
 }
-/* QA de design (#63): a 1024 a barra Gestão/Recepção/Clínico fica numa linha só (sem quebrar em duas). */
+/* QA de design (#63): a 1024 a barra Gestão/Recepção/Clínico fica numa linha só (sem quebrar em duas).
+   Compacta (1024): rótulo menor e padding menor, mas o chevron fica — é o que diz "abre um menu". As abas
+   que não cabem rolam de lado numa linha só, em vez de quebrar e empurrar o palco para baixo. */
 @media (min-width:641px) and (max-width:1100px){
   .moldura-nav > ul{flex-wrap:nowrap}
-  .moldura-grupo > button{padding:0 var(--space-2)}
-  .moldura-grupo > button svg.icone{display:none}
+  .moldura-grupo > button{padding:0 var(--space-2);font-size:var(--text-small-size);gap:4px}
+  .moldura-busca{flex-basis:220px;max-width:260px}
+  .moldura-abas{flex-wrap:nowrap;overflow-x:auto;padding:0 var(--space-3);scrollbar-width:none}
+  .moldura-abas button{flex:none;white-space:nowrap}
 }
 @media (max-width:640px){
   .moldura-app,.moldura-separador,.moldura-usuario-nome{display:none}
