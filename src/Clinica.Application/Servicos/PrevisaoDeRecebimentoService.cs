@@ -20,7 +20,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
 
         // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório).
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
-        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => c.Atendimento?.Paciente is not null
                         && c.Atendimento.EstornadoEm is null
                         && c.Status != StatusCodigo.NaoAplicavel)
@@ -74,6 +74,26 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     }
 
     /// <summary>
+    /// Os avisos de <see cref="AvisosDasGuiasAsync"/> para o mês de <paramref name="hoje"/>, sem montar as
+    /// guias: quem só precisa dos avisos (o contador da barra do Gerente v2) não lê o dinheiro de cada
+    /// guia. Os convênios são os das MESMAS guias de <see cref="GuiasDoMesAsync"/> (mesmo filtro); o
+    /// teste compara as duas formas.
+    /// </summary>
+    public async Task<AvisosDaPrevisao> AvisosDoMesAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
+        var convenios = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct))
+            .Where(c => c.Atendimento?.Paciente is not null
+                        && c.Atendimento.EstornadoEm is null
+                        && c.Status != StatusCodigo.NaoAplicavel)
+            .Select(c => CodigoDoConvenio(c.Atendimento!.Paciente!))
+            .ToList();
+        var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
+        var prazos = await parametros.PrazosDePagamentoAsync(ct);
+        return new AvisosDaPrevisao(ConveniosSemPrazo(convenios, prazos), AvisosDePrecoDoConvenio.Montar(tabela, hoje));
+    }
+
+    /// <summary>
     /// O que os convênios pagaram PELO MÊS de atendimento sem guia (o crédito registrado em
     /// Demonstrativos): entrada REALIZADA, com convênio, competência no mês e sem vínculo com atendimento,
     /// código, horário ou pacote — o que tem vínculo já está no recebido do próprio atendimento.
@@ -116,7 +136,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
-        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => c.Atendimento?.Paciente is not null
                         && c.Atendimento.EstornadoEm is null
                         && c.Status != StatusCodigo.NaoAplicavel)

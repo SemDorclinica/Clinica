@@ -285,7 +285,7 @@ public sealed class RepasseService
         // preço (particular, convênio sem tabela) segue pelo lançamento que ENTROU, como sempre.
         var emitidos = atendimentoIds.Count == 0
             ? []
-            : (await _repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+            : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
                 // Código "não aplicável" ou "não conformidade" não foi faturado: fora da base.
                 .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
                             && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
@@ -468,7 +468,7 @@ public sealed class RepasseService
             .ToList();
         var ids = porAtendimento.Select(a => a.AtendimentoId!.Value).ToHashSet();
 
-        var codigos = (ids.Count == 0 ? [] : (await _repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+        var codigos = (ids.Count == 0 ? [] : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
                         && c.Status != StatusCodigo.NaoConformidade)
             .ToList())

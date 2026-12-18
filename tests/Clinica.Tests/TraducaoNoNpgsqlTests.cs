@@ -246,6 +246,24 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Codigos_do_periodo_para_leitura_traduz_ficha_leve_sem_foto()
+    {
+        // Dez/2026 (Gerente v2): a leitura do mês da Previsão, dos Demonstrativos e do Repasse do mês.
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaCodigosNoPeriodo(new(2026, 12, 1), new(2026, 12, 31)).ToQueryString();
+        sql.Should().Contain("\"Nome\"").And.Contain("\"Data\"").And.NotContain("FotoMiniatura").And.NotContain("\"Observacoes\" AS");
+    }
+
+    [Fact]
+    public void Sessoes_realizadas_do_repasse_traduzem_sem_foto_do_paciente()
+    {
+        // Dez/2026 (Gerente v2): o alimentador do Repasse do mês, da Margem e dos atendimentos por profissional.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaAgendamentosComAtendimento(new(2026, 12, 1), new(2026, 12, 31))
+            .ToQueryString().Should().NotContain("FotoMiniatura").And.Contain("\"NomeCurto\"").And.Contain("ProfissionalId");
+    }
+
+    [Fact]
     public void Agendamentos_para_leitura_traduz_sem_foto_do_paciente()
     {
         using var db = Postgres();

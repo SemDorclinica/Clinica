@@ -1,3 +1,4 @@
+using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 
@@ -26,7 +27,7 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public sealed class ContadoresDosSetoresService(
     PendenciaService pendencias, ParametrosService parametros, PrevisaoDeRecebimentoService previsao,
-    ContasService contas, EstoqueService estoque)
+    ContasService contas, EstoqueService estoque, ILeituraParalela? paralela = null)
 {
     /// <summary>A chave do setor Guias no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
     public const string SetorGuias = "v2-guias";
@@ -40,28 +41,66 @@ public sealed class ContadoresDosSetoresService(
     /// <summary>Todos os setores que podem ter contador (o teste do mapa confere que cada um existe).</summary>
     public static readonly IReadOnlyList<string> Setores = [SetorEntradas, SetorSaidas, SetorGuias, SetorConvenios, SetorEstoque];
 
-    /// <summary>Lê os dois contadores, em FILA (mesmo repositório). Setor sem nada a resolver fica fora do dicionário.</summary>
+    /// <summary>
+    /// Lê os contadores. São quatro blocos independentes (guias, convênios, contas, estoque), ~12 idas ao
+    /// banco na abertura do Gerente e a cada cinco minutos de troca de tela. Com <see cref="ILeituraParalela"/>
+    /// (o app) cada bloco corre no seu escopo e a espera é a do bloco mais lento; sem ela (os testes), em
+    /// FILA no mesmo repositório. O resultado é o mesmo (<c>LeiturasDaGestaoTests</c> compara as duas formas).
+    /// Setor sem nada a resolver fica fora do dicionário.
+    /// </summary>
     public async Task<IReadOnlyDictionary<string, int>> LerAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var lerGuias = Antecipar(s => s.GuiasParadasAsync(hoje, ct));
+        var lerConvenios = Antecipar(s => s.ConveniosAsync(hoje, ct));
+        var lerContas = Antecipar(s => s.ContasVencidasAsync(hoje, ct));
+        var lerEstoque = Antecipar(s => s.EstoqueAsync(hoje, ct));
+
+        var guias = await lerGuias();
+        var convenios = await lerConvenios();
+        var (aReceber, aPagar) = await lerContas();
+        var repor = await lerEstoque();
+        return Montar(guias, convenios, aReceber, aPagar, repor);
+    }
+
+    /// <summary>
+    /// Com <see cref="ILeituraParalela"/> a leitura do bloco COMEÇA agora, num escopo próprio (o serviço é
+    /// resolvido de novo lá dentro), e só é esperada na vez dele; sem ela, roda na vez do bloco, em fila.
+    /// </summary>
+    private Func<Task<T>> Antecipar<T>(Func<ContadoresDosSetoresService, Task<T>> leitura)
+    {
+        if (paralela is null) return () => leitura(this);
+        var tarefa = paralela.LerAsync(leitura);
+        // A falha é de quem espera o bloco; isto só evita exceção "não observada" se um bloco anterior falhar.
+        _ = tarefa.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        return () => tarefa;
+    }
+
+    private async Task<int> GuiasParadasAsync(DateOnly hoje, CancellationToken ct)
     {
         var prazo = await parametros.ObterIntervaloRodadaPendenciasAsync(ct);
         var ativacao = await parametros.ObterInicioRodadaPrazoAsync(ct);
         var paradas = await pendencias.CodigosVencidosParaDecisaoAsync(hoje, prazo, ativacao, ct);
         var consultas = await pendencias.ConsultasAVencerAsync(hoje, ct);
         var recursos = await pendencias.GlosasARecorrerAsync(hoje, ct);
-        var guias = PendenciaService.TotalParaBadge(paradas.Count, consultas.Count, recursos.Select(r => r.Urgencia));
+        return PendenciaService.TotalParaBadge(paradas.Count, consultas.Count, recursos.Select(r => r.Urgencia));
+    }
 
-        var doMes = await previsao.GuiasDoMesAsync(hoje, ct);
-        var avisos = await previsao.AvisosDasGuiasAsync(doMes, hoje, ct);
-        var convenios = ContarConvenios(avisos);
+    // Os MESMOS avisos da Previsão, sem ler o dinheiro de cada guia: o contador só precisa dos convênios atendidos.
+    private async Task<int> ConveniosAsync(DateOnly hoje, CancellationToken ct)
+        => ContarConvenios(await previsao.AvisosDoMesAsync(hoje, ct));
 
+    private async Task<(int AReceber, int APagar)> ContasVencidasAsync(DateOnly hoje, CancellationToken ct)
+    {
         var vencidas = await contas.VencidasAsync(hoje, ct: ct);
-        var aReceber = vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada);
-        var aPagar = vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Saida);
+        return (vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada),
+            vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Saida));
+    }
 
+    private async Task<int> EstoqueAsync(DateOnly hoje, CancellationToken ct)
+    {
         var repor = (await estoque.AbaixoDoMinimoAsync(ct)).Count;
         var lotesVencidos = (await estoque.ValidadesAsync(hoje, ct: ct)).Count(v => v.Vencido(hoje));
-
-        return Montar(guias, convenios, aReceber, aPagar, repor + lotesVencidos);
+        return repor + lotesVencidos;
     }
 
     /// <summary>Preço faltando (um por convênio × tipo) mais operadora sem prazo.</summary>

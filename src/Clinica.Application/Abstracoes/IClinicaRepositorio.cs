@@ -49,6 +49,14 @@ public interface IClinicaRepositorio
     /// <summary>Códigos cujo atendimento ocorreu no período [inicio, fim], com paciente carregado (usado nos relatórios).</summary>
     Task<IReadOnlyList<CodigoFaturamento>> CodigosNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
+    /// <summary>
+    /// Os MESMOS códigos de <see cref="CodigosNoPeriodoAsync"/>, só para LER (Gestão: Previsão, Demonstrativos,
+    /// Repasse do mês, Margem, contador da barra): sem rastreio, a ficha só com nome, convênio, telefone,
+    /// carteirinha e categoria, e a mesma pergunta repetida no escopo volta da memória até a próxima gravação.
+    /// Quem altera o código ou a ficha lê pela outra.
+    /// </summary>
+    Task<IReadOnlyList<CodigoFaturamento>> CodigosNoPeriodoParaLeituraAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
     /// <summary>Pacientes com seus atendimentos carregados (usado para calcular renovação de consulta).</summary>
     Task<IReadOnlyList<Paciente>> PacientesComAtendimentosAsync(CancellationToken ct = default);
 

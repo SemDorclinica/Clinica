@@ -28,7 +28,7 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
         var tabela = (await precos.CatalogoAsync(somenteAtivos: true, ct)).Where(p => p.Ativo).ToList();
-        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => c.Atendimento?.Paciente is not null && c.Atendimento.EstornadoEm is null && c.Status != StatusCodigo.NaoAplicavel)
             .ToList();
         var lancamentos = codigos.Count == 0 ? [] : await repo.LancamentosDeCodigosAsync(codigos.Select(c => c.Id).ToList(), ct);

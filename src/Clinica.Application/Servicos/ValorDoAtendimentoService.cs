@@ -22,7 +22,7 @@ public sealed class ValorDoAtendimentoService(IClinicaRepositorio repo, PrecoCon
         if (atendimentoIds.Count == 0) return valores;
 
         var ids = atendimentoIds.ToHashSet();
-        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
+        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
                         && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
             .ToList();

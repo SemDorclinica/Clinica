@@ -36,6 +36,26 @@ anteriores enquanto relê, o que é mudança de comportamento e não foi feito.
 | Workspace do paciente (Consultório) | Capa carregada duas vezes ao abrir a ficha | Uma vez |
 | Agenda (sobreposição) | Varria todo o histórico de agendamentos | Piso de 7 dias antes, indexável |
 
+## Gestão v2 (dez/2026)
+
+As telas novas do Gerente perguntam o MÊS inteiro (Previsão, Demonstrativos, Repasse do mês, Margem,
+DRE, o contador da barra). Mesmas regras, mesmos números; menos idas e menos bytes:
+
+| Onde | Antes | Depois |
+|---|---|---|
+| Códigos do mês (Previsão, Demonstrativos, Repasse do mês, valor pela tabela) | Ficha inteira do paciente (foto, observações importadas), rastreada, relida por cada leitor da carga | `CodigosNoPeriodoParaLeituraAsync`: ficha leve, sem rastreio, uma vez por carga |
+| Sessões realizadas (Repasse do mês, Margem, atendimentos por profissional) | Ficha inteira de cada horário; a Margem lia o período e de novo o mês | Ficha leve (nome e convênio), uma vez por carga |
+| Tabela de preços e dinheiro das guias | Relidos por cada leitor (a Mesa pede guias do mês e previsão do mês: 2× cada) | Uma vez por carga |
+| Contador da barra (abertura e a cada 5 min) | ~12 idas em fila; lia o dinheiro de cada guia do mês só para saber os convênios | Quatro blocos simultâneos (`ILeituraParalela`); só os convênios atendidos |
+
+"Uma vez por carga" é a memória de 5 s do repositório (apagada em qualquer gravação). A rede é
+`LeiturasDaGestaoTests` (mesmo resultado, número de consultas) e `TraducaoNoNpgsqlTests`.
+
+- 🧑‍💻 UX: a Mesa, a Previsão e a barra do Gerente respondem com menos espera; nada muda na tela.
+- 🛠️ DX: leitura nova da Gestão sobre o mês usa a versão `...ParaLeitura` (quem GRAVA código ou
+  ficha lê pela rastreada); bloco independente vai por `ILeituraParalela`, com teste que compara.
+- 🤝 CX: menos tráfego até a VPS em cada posto do Gerente; nenhum número muda.
+
 ## Pedidos da enfermagem
 
 - O cabeçalho confere a cada **15 s** (era 30) com uma marca de alteração (o último evento),
