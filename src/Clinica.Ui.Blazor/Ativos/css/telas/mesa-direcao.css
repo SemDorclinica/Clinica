@@ -78,7 +78,9 @@
 /* ---------- Listas com barra ---------- */
 .mesa-barras{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-1) var(--space-6) var(--space-4)}
 .mesa-linha-barra{display:grid;grid-template-columns:140px minmax(0,1fr) 52px;gap:var(--space-3);align-items:center;font-size:var(--text-table-size)}
-.mesa-linha-barra.conv{grid-template-columns:130px minmax(0,1fr) 76px 96px}
+/* O nome do convênio QUEBRA em vez de cortar: "Unimed Costa do S…" duas vezes não diz qual é qual. */
+.mesa-linha-barra.conv{grid-template-columns:170px minmax(0,1fr) 76px auto}
+.mesa-linha-barra.conv .mesa-nome{white-space:normal;line-height:1.25}
 .mesa-linha-barra.conv small{white-space:normal;line-height:1.2}
 .mesa-linha-barra.meta{grid-template-columns:170px minmax(0,1fr) 48px}
 .mesa-linha-barra b{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
