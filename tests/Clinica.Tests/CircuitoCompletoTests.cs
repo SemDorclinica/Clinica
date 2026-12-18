@@ -413,11 +413,6 @@ public class CircuitoCompletoTests : IDisposable
         await _faturamento.DarBaixaAsync(codigo.Id, Dia, "100004", "secretaria", null);
         await _repo.SalvarAsync();
 
-        // A guia baixada e ainda sem receita é o que a direção precisa ver primeiro.
-        var antes = await MontarPainel().MontarAsync(Dia);
-        antes.GuiasSemReceita.Should().BeGreaterThan(0,
-            "guia efetivada sem receita lançada é dinheiro que a clínica ainda não contou");
-
         var guia = (await _financeiro.GuiasSemLancamentoAsync(Dia.AddDays(-30), Dia.AddDays(30)))
             .Single(g => g.CodigoId == codigo.Id);
         await _financeiro.LancarReceitaDaGuiaAsync(
@@ -427,7 +422,6 @@ public class CircuitoCompletoTests : IDisposable
 
         depois.EntradasMes.Should().Be(150m,
             "a receita lançada no Financeiro é a mesma que a direção lê — mesmo banco, sem sincronização");
-        depois.GuiasSemReceita.Should().Be(antes.GuiasSemReceita - 1);
     }
 
     /// <summary>
@@ -474,7 +468,6 @@ public class CircuitoCompletoTests : IDisposable
         var painel = await MontarPainel().MontarAsync(Dia);
 
         painel.EntradasMes.Should().Be(0m);
-        painel.GuiasSemReceita.Should().Be(0);
         painel.NaoVerificados.Should().BeEmpty(
             "base vazia não é falha de leitura — nenhum bloco pode se declarar não verificado");
     }

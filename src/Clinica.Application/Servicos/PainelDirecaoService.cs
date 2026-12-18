@@ -28,7 +28,6 @@ public enum AssuntoDirecao
     PacientesDevendo,
     DepositoAtrasado,
     CaixaNaoConferido,
-    GuiasSemReceita,
 
     /// <summary>
     /// Guia glosada que ainda conta receita no caixa (parcela 27) — dinheiro que a
@@ -120,7 +119,6 @@ public sealed record PainelDirecao(
     decimal EspecieNaoConferida,
     int PacientesDevendo,
     decimal TotalDevidoPorPacientes,
-    int GuiasSemReceita,
 
     /// <summary>Guias glosadas que ainda contam receita prevista, e quanto elas somam.</summary>
     int GuiasComReceitaGlosada,
@@ -317,7 +315,6 @@ public sealed class PainelDirecaoService
         var lerInadimplencia = Antecipar(s => s.ResumoAsync(hoje, ct), _inadimplencia);
         var lerRecebiveis = Antecipar(s => s.ResumoAsync(hoje, hoje.AddDays(HorizonteDias), ct), _recebiveis);
         var lerCaixa = Antecipar(s => s.NaoConferidosAsync(hoje.AddDays(-JanelaConferenciaDias), hoje, ct), _fechamento);
-        var lerGuiasSemReceita = Antecipar(s => s.GuiasSemLancamentoAsync(inicioMes, hoje, ct), _financeiro);
         var lerGlosadas = Antecipar(s => s.ResumoPrevistoAsync(inicioMes, hoje, ct), _receitaGlosada);
         var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
         var lerTetos = Antecipar(s => s.ApurarMesAsync(hoje.Year, hoje.Month, ct), _orcamentos);
@@ -455,26 +452,6 @@ public sealed class PainelDirecaoService
         {
             Diagnostico.Registrar("Painel da direção — fechamentos de caixa não puderam ser lidos", ex);
             naoVerificados.Add("Fechamento de caixa");
-        }
-
-        // ---- Guia baixada que não virou receita ----
-        var guiasSemReceita = 0;
-        try
-        {
-            // O período é o do MÊS, igual ao resto do painel: guia baixada há seis meses
-            // e nunca lançada é problema de conciliação histórica, não da manhã de hoje.
-            guiasSemReceita = (await lerGuiasSemReceita()).Count;
-            if (guiasSemReceita > 0)
-                alertas.Add(new AlertaDirecao(
-                    AssuntoDirecao.GuiasSemReceita,
-                    Contar(guiasSemReceita, "guia sem receita no caixa", "guias sem receita no caixa"),
-                    "Foram efetivadas no convênio neste mês e o dinheiro delas não foi lançado.",
-                    GravidadeDirecao.Aviso));
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Painel da direção — conciliação de guias não pôde ser lida", ex);
-            naoVerificados.Add("Guias sem receita");
         }
 
         // ---- Receita que a glosa derrubou e ninguém tirou do caixa (parcela 27) ----
@@ -785,7 +762,6 @@ public sealed class PainelDirecaoService
             contas, recebiveis,
             diasCaixa, especieNaoConferida,
             pacientesDevendo, totalDevido,
-            guiasSemReceita,
             guiasGlosadas, valorGlosado,
             metas,
             sessoesSemEvolucao, sessoesSemEvolucaoComGuia,

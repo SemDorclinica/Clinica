@@ -330,7 +330,6 @@ public class PainelDirecaoTests : IDisposable
         p.EntradasMes.Should().Be(0m);
         p.VariacaoEntradas.Should().BeNull();
         p.PendenciasEmAberto.Should().Be(0);
-        p.GuiasSemReceita.Should().Be(0);
         await Task.CompletedTask;
     }
 

@@ -17,7 +17,7 @@ public sealed class MesaDaDirecaoTests
         IReadOnlyList<AlertaDirecao>? alertas = null, decimal? anterior = 75_000m) =>
         new(Hoje, entradas, 62_840m, anterior,
             new ResumoContas(0, 0, 0, 0, 0), new ResumoRecebiveis(0, 0, 0, null),
-            0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0,
             metas ?? [], 0, 0, 0, 0, 0, 0, 0, 0,
             alertas ?? [], []);
 
@@ -172,4 +172,33 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal(0.0, MesaDaDirecaoNaTela.Barra(mista[1], mista), 3);
         Assert.StartsWith("R$", mista[0].Valor);
     }
+
+    /// <summary>
+    /// O cartão "Guias a pedir ao paciente" conta a MESMA lista da aba Pendências (janela do mês): a
+    /// guia atendida, sem baixa e sem valor recebido, com prazo até o fim do mês. Guia com prazo que
+    /// cai depois do mês fica para o próximo; guia já recebida não é pedida ao paciente.
+    /// </summary>
+    [Fact]
+    public void Guias_a_pedir_contam_a_lista_da_aba_pendencias_do_mes()
+    {
+        var hoje = new DateOnly(2026, 12, 17);
+        var guias = new List<GuiaDetalhada>
+        {
+            G(1, false, 0m, hoje.AddDays(-3)),          // a pedir, prazo vencido
+            G(2, false, 0m, hoje.AddDays(2)),           // a pedir, no prazo
+            G(3, false, 0m, hoje.AddDays(20)),          // prazo depois do mês: fora
+            G(4, false, 100m, hoje.AddDays(-1)),        // já recebida: fora
+        };
+
+        var conta = MesaDaDirecaoNaTela.GuiasAPedir(guias, hoje);
+
+        Assert.Equal(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje).Count, conta.Total);
+        Assert.Equal(2, conta.Total);
+        Assert.Equal(1, conta.ComPrazoVencido);
+        Assert.Equal("1 com prazo vencido", conta.Nota);
+    }
+
+    private static GuiaDetalhada G(int id, bool baixada, decimal recebido, DateOnly prazo) =>
+        new(new GuiaNaPrevisao(id, "Unimed", baixada, recebido, null, null, 80m),
+            new DateOnly(2026, 12, 10), "Paciente Fictício", "recepcao", "Sessão", prazo);
 }

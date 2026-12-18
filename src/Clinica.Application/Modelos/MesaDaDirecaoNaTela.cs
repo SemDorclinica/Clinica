@@ -60,6 +60,15 @@ public sealed record ReguaDoMes(
     public bool SeloEmRisco => TemMeta && Recebido < Meta && Projecao is { } p && p < Meta;
 }
 
+/// <summary>
+/// O cartão "Guias a pedir ao paciente" (decisão da direção, 18/12/2026: sempre atendimento, nunca guia;
+/// a guia só serve para cobrar do paciente o que ele ficou devendo). Conta a MESMA lista da aba Pendências.
+/// </summary>
+public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido)
+{
+    public string Nota => ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
+}
+
 /// <summary>A ocupação de um profissional hoje, para a lista "Hoje na agenda".</summary>
 public sealed record OcupacaoNaMesa(string Profissional, double? Ocupacao, int Atendidos, int Marcados);
 
@@ -139,7 +148,6 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Financeiro"),
         AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Financeiro"),
         AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Financeiro"),
-        AssuntoDirecao.GuiasSemReceita => ("conciliacao", "Ver conciliação", "Financeiro"),
         AssuntoDirecao.ReceitaGlosada => ("conciliacao", "Ver glosadas", "Financeiro"),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Dinheiro"),
@@ -152,6 +160,16 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-gerencial", "Ver glosas", "Faturamento"),
         _ => ("faturamento-gerencial", "Ver faturamento", "Faturamento")
     };
+
+    /// <summary>
+    /// As guias a pedir ao paciente no mês: a lista da aba Pendências (<see cref="PendenciasDoMes"/>, janela do
+    /// mês), contada e com a parte de prazo vencido. Nada de baixa nem de receita entra aqui.
+    /// </summary>
+    public static GuiasAPedirNaMesa GuiasAPedir(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
+    {
+        var lista = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
+        return new GuiasAPedirNaMesa(lista.Count, lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida));
+    }
 
     /// <summary>A frase da variação contra o mesmo trecho do mês anterior. Nula sem base.</summary>
     public static string? FraseVariacao(double? variacao) => variacao switch
