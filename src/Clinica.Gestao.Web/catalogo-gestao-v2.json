@@ -1235,6 +1235,20 @@
     "componente": "FluxoDeCaixa"
    },
    {
+    "chave": "folgas-ferias",
+    "rotulo": "Folgas e férias",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FolgasEFerias"
+   },
+   {
     "chave": "gestao-apuracao",
     "rotulo": "Apuração",
     "descricao": null,
@@ -2034,6 +2048,7 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
+     "EditarAgenda",
      "GerenciarEquipe",
      "VerFaturamento",
      "VerFinanceiro"
@@ -2055,6 +2070,10 @@
      {
       "rotulo": "Regras de repasse",
       "chave": "repasse-medico"
+     },
+     {
+      "rotulo": "Folgas e férias",
+      "chave": "folgas-ferias"
      }
     ],
     "componente": null

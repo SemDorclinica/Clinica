@@ -102,6 +102,10 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveApuracao = "gestao-apuracao";
     public const string ChavePrevisaoConvenio = "gestao-previsao-convenio";
 
+    // As telas da etapa B do Gerente v2 (#108). Também ocultas: são abas dos setores.
+    /// <summary>Folgas e férias da equipe: o fechamento de agenda de cada profissional, lido por pessoa e por ano.</summary>
+    public const string ChaveFolgasFerias = "folgas-ferias";
+
     public string Nome => "Direção";
 
     public IReadOnlyList<ItemMenuModulo> Itens { get; } =
@@ -359,6 +363,12 @@ public sealed class ModuloGerente : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
+        new ItemMenuModulo
+        {
+            Chave = ChaveFolgasFerias, Rotulo = "Folgas e férias", Glifo = "\uE787", Icone = "cal",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarEquipe | Permissao.EditarAgenda, Oculto = true
+        },
+
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
         new ItemMenuModulo
@@ -411,6 +421,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveCircuito => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CircuitoDaMesa), servicos),
         ChaveApuracao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AtendimentosEApuracao), servicos),
         ChavePrevisaoConvenio => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), servicos),
+        ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };
 }

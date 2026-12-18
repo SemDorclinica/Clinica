@@ -1,0 +1,5 @@
+/* Estilo PRÓPRIO das telas novas do Gerente v2 (dez/2026, #108 etapa B): Folgas e férias, Fornecedores e
+   Demonstrativos. O comum mora em ../clinica.css; aqui só o que as três dividem. */
+.gestao-v2-suave,.folgas-ferias .suave,.fornecedores .suave,.demonstrativos .suave{color:var(--texto-secundario)}
+.folgas-ferias tr.suave .principal{color:var(--texto-secundario);font-weight:500}
+.folgas-ferias td:first-child .selo{margin-left:var(--space-2);vertical-align:middle}

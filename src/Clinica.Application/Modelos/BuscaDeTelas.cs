@@ -61,6 +61,8 @@ public static class BuscaDeTelas
         ["repasses"] = ["comissao", "repasse", "pagar medico"],
         ["repasse-medico"] = ["comissao", "repasse"],
         ["resultado"] = ["receita", "despesa", "lucro", "dre"],
+        // As telas da etapa B do Gerente v2 (#108).
+        ["folgas-ferias"] = ["ferias", "folga", "ausencia", "afastamento", "escala", "quem esta fora"],
     };
 
     /// <summary>O texto sem acento, minúsculo e sem espaço sobrando — a forma em que tudo é comparado.</summary>

@@ -74,7 +74,7 @@ public static class NavegacaoGerenteV2
             ("Regras TISS", "faturamento-parametros")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
             ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasses", "repasses"),
-            ("Regras de repasse", "repasse-medico")),
+            ("Regras de repasse", "repasse-medico"), ("Folgas e férias", "folgas-ferias")),
         new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
             ("Saldos", "estoque-saldos"), ("Abaixo do mínimo", "estoque-minimo"), ("Validades", "estoque-validades"),
             ("Movimentos", "estoque-movimentos"), ("Inventário", "estoque-inventario"), ("Compras", "estoque-compras")),
