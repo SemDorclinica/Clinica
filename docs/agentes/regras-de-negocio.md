@@ -5325,4 +5325,13 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     Mesa e em `GuiaDetalhada.EntraNaConta` — antes um usava baixa e o outro `Obtido`, e as duas telas
     davam totais diferentes. Ainda dependem do fluxo da guia: o repasse por guia recebida
     (`FechamentoRepasseService`, pela receita do código), o "Recebido (bruto)" da Rentabilidade (soma
-    também o previsto) e as contagens de Produção — pendentes de decisão da direção.
+    também o previsto) e as contagens de Produção.
+  - **Atualização 18/12/2026 (noite) — eletro e repasse pelo ATENDIMENTO**: a eletro conta sem o 2º
+    código em todas as contas. O **Repasse do mês** (`RepasseService.DoMesAsync`/`ApurarDoMesAsync`,
+    aba em Equipe e repasse) faz um item por código de convênio (atendimento × tabela) ou por sessão
+    particular (o que ENTROU), e escolhe a regra ITEM A ITEM com `FechamentoRepasseService.EscolherRegra`
+    (convênio, tipo, modalidade, vigência no dia) — as regras da clínica são por convênio. ⚠️ O
+    `CalcularAsync` antigo escolhe UMA regra por profissional e descarta as sessões que ela não alcança;
+    não use para o mês. Fixo: uma vez por sessão quando os itens caem na mesma regra. A apuração
+    recusa o mês se uma sessão já entrou num fechamento por guia recebida vivo (e o fechamento já
+    recusava período apurado): é a trava entre os dois modelos.

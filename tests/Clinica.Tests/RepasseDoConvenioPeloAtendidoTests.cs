@@ -188,15 +188,21 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
 
         var linha = (await _repasses.DoMesAsync(Inicio)).Single();
         linha.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.AApurar);
-        linha.Valor.Should().Be(175m, "acupuntura + eletro pelo atendimento, a 50%");
-        Clinica.Application.Modelos.ContaDoRepasseDoMes.Resumir([linha]).AApurar.Should().Be(175m);
+        linha.Sessoes.Should().Be(1);
+        linha.Itens.Should().HaveCount(2, "acupuntura e eletro, cada uma ao seu preço, sem esperar o 2º código");
+        linha.Base.Should().Be(350m);
+        linha.Valor.Should().Be(175.01m, "53,17 + 121,84: cada item arredondado, como no fechamento");
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.Resumir([linha]).AApurar.Should().Be(175.01m);
 
-        var apurado = await _repasses.ApurarAsync(_profissional, Inicio, Fim, null, "gerente");
+        var apurado = await _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
+        apurado.Valor.Should().Be(175.01m);
+        (await _db.Lancamentos.SingleAsync()).Status.Should().Be(StatusLancamento.Previsto);
         _db.ChangeTracker.Clear();
         var depois = (await _repasses.DoMesAsync(Inicio)).Single();
         depois.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.Apurado);
-        depois.Valor.Should().Be(175m);
         depois.PodeApurar.Should().BeFalse();
+        var deNovoNoMes = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
+        await deNovoNoMes.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Já existe repasse apurado*");
 
         await _repasses.CancelarApuracaoAsync(apurado.Id, "lançado errado", "gerente");
         _db.ChangeTracker.Clear();
@@ -213,7 +219,31 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         });
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
-        var deNovo = () => _repasses.ApurarAsync(_profissional, Inicio, Fim, null, "gerente");
+        var deNovo = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
         await deNovo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*fechamento de repasse por guia recebida*");
+    }
+
+    [Fact]
+    public async Task Repasse_do_mes_escolhe_a_regra_por_convenio_item_a_item_e_paga_o_fixo_uma_vez_por_sessao()
+    {
+        await PrepararAsync(BaseRepasse.ValorPorAtendimento, 60m);
+        // Uma regra só da eletro, por tipo: ela paga à parte; a acupuntura segue a geral de R$ 60.
+        await _repasses.SalvarRegraAsync(new RegraRepasse
+        {
+            ProfissionalId = _profissional, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 25m,
+            Ativa = true, VigenteDe = Inicio, ConvenioCodigo = Cod, TipoGuia = TipoCodigo.Eletroacupuntura
+        }, "teste");
+        await SessaoAsync(eletro: true, eletroObtida: false);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+        linha.Itens.Select(i => i.Valor).Should().BeEquivalentTo([60m, 25m]);
+        linha.Valor.Should().Be(85m);
+
+        // Sem a regra da eletro, as duas caem na geral: o fixo é pago UMA vez na sessão.
+        var daEletro = await _db.RegrasRepasse.SingleAsync(r => r.TipoGuia == TipoCodigo.Eletroacupuntura);
+        _db.RegrasRepasse.Remove(daEletro);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        (await _repasses.DoMesAsync(Inicio)).Single().Valor.Should().Be(60m);
     }
 }

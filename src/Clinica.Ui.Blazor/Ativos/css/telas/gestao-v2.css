@@ -1,11 +1,11 @@
 /* Estilo PRÓPRIO das telas novas do Gerente v2 (dez/2026, #108 etapa B): Folgas e férias, Fornecedores e
    Demonstrativos. O comum mora em ../clinica.css; aqui só o que as três dividem. */
-.gestao-v2-suave,.folgas-ferias .suave,.fornecedores .suave,.demonstrativos .suave{color:var(--texto-secundario)}
+.gestao-v2-suave,.folgas-ferias .suave,.fornecedores .suave,.demonstrativos .suave,.repasse-do-mes .suave{color:var(--texto-secundario)}
 .folgas-ferias tr.suave .principal{color:var(--texto-secundario);font-weight:500}
 .folgas-ferias td:first-child .selo{margin-left:var(--space-2);vertical-align:middle}
 .fornecedores td.direita .selo{display:block;width:max-content;margin:var(--space-1) 0 0 auto}
 
 /* Demonstrativos: as guias do lote abrem embaixo da linha, num recuo leve. */
-.demonstrativos tr.demonstrativo-guias > td{background:var(--fundo);padding:var(--space-2) var(--space-3) var(--space-3) var(--space-6)}
-.demonstrativos tr.demonstrativo-guias .lista{margin:0}
+.demonstrativos tr.demonstrativo-guias > td,.repasse-do-mes tr.demonstrativo-guias > td{background:var(--fundo);padding:var(--space-2) var(--space-3) var(--space-3) var(--space-6)}
+.demonstrativos tr.demonstrativo-guias .lista,.repasse-do-mes tr.demonstrativo-guias .lista{margin:0}
 .demonstrativos td .selo{margin-left:var(--space-1);vertical-align:middle}

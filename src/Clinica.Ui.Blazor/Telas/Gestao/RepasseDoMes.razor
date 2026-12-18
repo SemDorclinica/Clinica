@@ -2,8 +2,9 @@
   REPASSE DO MÊS (Gerente v2, Equipe e repasse), pelo ATENDIMENTO — decisão da direção, 18/12/2026:
   "repasse por atendimento, sempre atendimento, nada de guia". Cada profissional com as sessões do mês,
   a base (convênio ao preço da tabela, eletro incluída; particular pelo que entrou), a regra e o valor.
-  "Apurar" grava a apuração e a saída prevista no caixa (RepasseService.ApurarAsync, que recusa o que o
-  fechamento por guia recebida já pagou). A regra mora em RepasseService/RepasseDoMes, com teste.
+  A regra é escolhida item a item (convênio, tipo, modalidade), como no fechamento. "Apurar" grava a
+  apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que o fechamento por
+  guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -33,12 +34,12 @@
     {
         var r = ContaDoRepasseDoMes.Resumir(_linhas);
         <section class="kpis" aria-label="Resumo do repasse do mês">
-            <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@($"{r.Atendimentos} sessões atendidas")" />
+            <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@($"{r.Sessoes} sessões atendidas")" />
             <Kpi Rotulo="Apurado" Valor="@Formato.Dinheiro(r.Apurado)" Icone="ok" Tom="neutro" Nota="já lançado a pagar no caixa" />
             <Kpi Rotulo="A apurar" Valor="@Formato.Dinheiro(r.AApurar)" Icone="relogio" Tom="@(r.AApurar > 0m ? "aviso" : "neutro")" Nota="calculado, ainda não lançado" />
             <Kpi Rotulo="Sem regra" Valor="@r.SemRegra.ToString(Formato.PtBr)" Icone="alerta"
                  Tom="@(r.SemRegra > 0 ? "perigo" : "neutro")" ClasseValor="@(r.SemRegra > 0 ? "tom-perigo" : null)"
-                 Nota="@(r.SemRegra > 0 ? "profissionais sem regra: repasse zero" : "todos com regra")" />
+                 Nota="@(r.SemRegra > 0 ? "profissionais com sessão sem regra" : "toda sessão com regra")" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Repasse por profissional">
@@ -65,12 +66,18 @@
                         <tbody>
                             @foreach (var l in _linhas)
                             {
-                                var c = l.Calculo;
-                                <tr @key="c.ProfissionalId">
-                                    <td><span class="principal">@c.Profissional</span></td>
-                                    <td class="direita numero">@c.Atendimentos.ToString(Formato.PtBr)</td>
-                                    <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? c.ReceitaVinculada)</td>
-                                    <td class="suave">@(l.Apuracao?.RegraDescricao ?? c.RegraDescricao)</td>
+                                var aberta = _abertos.Contains(l.ProfissionalId);
+                                <tr @key="l.ProfissionalId">
+                                    <td>
+                                        <span class="principal">@l.Profissional</span>
+                                        @if (l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
+                                        {
+                                            <div class="suave tom-perigo">@l.ItensSemRegra sem regra, fora do valor</div>
+                                        }
+                                    </td>
+                                    <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
+                                    <td class="suave">@l.RegraDescricao</td>
                                     <td class="direita numero">@(l.Situacao == SituacaoDoRepasseDoMes.SemRegra ? "—" : Formato.Dinheiro(l.Valor))</td>
                                     <td class="nao-quebra"><Selo Tom="@ContaDoRepasseDoMes.Tom(l.Situacao)">@ContaDoRepasseDoMes.Rotulo(l.Situacao)</Selo></td>
                                     <td class="direita nao-quebra">
@@ -86,8 +93,33 @@
                                                     title="@(Pode(Permissao.EditarFinanceiro) ? "Lança o repasse a pagar no caixa" : "Seu acesso não permite mexer nos repasses.")"
                                                     @onclick="() => ApurarAsync(l)">Apurar</button>
                                         }
+                                        <button type="button" class="botao fantasma" aria-expanded="@(aberta ? "true" : "false")"
+                                                aria-label="@(aberta ? "Esconder as sessões" : "Ver as sessões")" title="@(aberta ? "Esconder as sessões" : "Ver as sessões")"
+                                                @onclick="() => Alternar(l.ProfissionalId)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
                                     </td>
                                 </tr>
+                                @if (aberta)
+                                {
+                                    <tr class="demonstrativo-guias"><td colspan="7">
+                                        <table class="lista">
+                                            <thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Tipo</th><th class="direita">Base</th><th>Regra</th><th class="direita">Repasse</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var i in l.Itens)
+                                                {
+                                                    <tr>
+                                                        <td class="nao-quebra">@i.Data.ToString("dd/MM", Formato.PtBr)</td>
+                                                        <td>@i.Paciente</td>
+                                                        <td>@i.Convenio</td>
+                                                        <td>@i.Tipo</td>
+                                                        <td class="direita numero">@(i.Base > 0m ? Formato.Dinheiro(i.Base) : "sem preço")</td>
+                                                        <td class="@(i.Regra is null ? "tom-perigo" : "suave")">@(i.Regra ?? "sem regra")</td>
+                                                        <td class="direita numero">@Formato.Dinheiro(i.Valor)</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </td></tr>
+                                }
                             }
                         </tbody>
                     </table>
@@ -100,7 +132,13 @@
 @code {
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private IReadOnlyList<LinhaDoRepasseDoMes>? _linhas;
+    private readonly HashSet<int> _abertos = [];
     private bool Carregando, _naoVerificado, _ocupado;
+
+    private void Alternar(int profissionalId)
+    {
+        if (!_abertos.Remove(profissionalId)) _abertos.Add(profissionalId);
+    }
     private string? _erro;
     private int _geracao;
 
@@ -142,12 +180,11 @@
     private async Task ApurarAsync(LinhaDoRepasseDoMes l)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
-        var c = l.Calculo;
+        var mes = _mes;
         if (!await Dialogos.ConfirmarAsync("Apurar repasse",
-                $"Lançar {Formato.Dinheiro(c.Valor)} a pagar para {c.Profissional}, pelas {c.Atendimentos} sessões de {Formato.Mes(_mes)}?",
+                $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.Sessoes} sessões de {Formato.Mes(mes)}?"
+                + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null),
                 confirmar: "Apurar")) return;
-        var inicio = _mes;
-        var fim = _mes.AddMonths(1).AddDays(-1);
         _ocupado = true;
         try
         {
@@ -155,7 +192,7 @@
                 {
                     using var escopo = Escopo();
                     await escopo.ServiceProvider.GetRequiredService<RepasseService>()
-                        .ApurarAsync(c.ProfissionalId, inicio, fim, null, Operador);
+                        .ApurarDoMesAsync(l.ProfissionalId, mes, Operador);
                 }, "Blazor — repasse do mês não pôde ser apurado", "Repasse apurado e lançado a pagar."))
                 await CarregarAsync();
         }
@@ -166,7 +203,7 @@
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         var motivo = await Dialogos.PerguntarTextoAsync("Cancelar apuração",
-            $"Por que a apuração de {l.Calculo.Profissional} está sendo cancelada? A saída prevista no caixa é cancelada junto.");
+            $"Por que a apuração de {l.Profissional} está sendo cancelada? A saída prevista no caixa é cancelada junto.");
         if (string.IsNullOrWhiteSpace(motivo)) return;
         _ocupado = true;
         try
