@@ -15,7 +15,7 @@ namespace Clinica.Application.Servicos;
 ///   entra aqui: a Gestão não espera guia.
 /// Sem preço, a sessão fica "a apurar" e a média a deixa de fora.
 /// </summary>
-public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, PrecoConvenioService precos)
+public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, ValorDoAtendimentoService valores)
 {
     public async Task<SaudeDosPacientesDoPeriodo> CalcularAsync(
         DateOnly hoje, int diasDeCorte, DateOnly mes, CancellationToken ct = default)
@@ -45,21 +45,19 @@ public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, PrecoConv
             .Distinct()
             .ToList();
 
-        var valorConvenio = await ValorDaTabelaAsync(idsDeAtendimento, inicioLeitura, fimLeitura, ct);
+        var valorConvenio = await valores.TabelaAsync(idsDeAtendimento, inicioLeitura, fimLeitura, ct);
 
-        // Particular: o que entrou ligado ao atendimento. Só para quem não tem preço de tabela.
+        // Particular: o que entrou no balcão. Só para quem não tem preço de tabela.
+        // Só o PARTICULAR: convênio sem preço de tabela fica a apurar, e a baixa da guia nunca vira valor.
         var particularesSemTabela = realizados
-            .Select(a => (Id: a.AtendimentoId ?? a.AtendimentoSubstitutoId, a))
-            .Where(x => x.Id is not null && !valorConvenio.ContainsKey(x.Id.Value) && SessaoParticular.Eh(x.a))
-            .Select(x => x.Id!.Value)
+            .Where(a => SessaoParticular.Eh(a))
+            .Select(a => a.AtendimentoId ?? a.AtendimentoSubstitutoId)
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .Where(id => !valorConvenio.ContainsKey(id))
             .Distinct()
             .ToList();
-        var valorBalcao = particularesSemTabela.Count == 0
-            ? new Dictionary<int, decimal>()
-            : (await repo.LancamentosDosAtendimentosAsync(particularesSemTabela, ct))
-                .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado && l.AtendimentoId is not null)
-                .GroupBy(l => l.AtendimentoId!.Value)
-                .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
+        var valorBalcao = await valores.BalcaoAsync(particularesSemTabela, ct);
 
         var sessoes = realizados
             .Select(a =>
@@ -76,32 +74,5 @@ public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, PrecoConv
             .ToList();
 
         return SaudeDosPacientesNaTela.Montar(hoje, diasDeCorte, mes, sessoes, comHorarioMarcado);
-    }
-
-    /// <summary>Soma o preço de tabela de cada código faturado de atendimento convênio. Uma ida ao banco por tabela e por códigos.</summary>
-    private async Task<Dictionary<int, decimal>> ValorDaTabelaAsync(
-        IReadOnlyList<int> idsDeAtendimento, DateOnly inicio, DateOnly fim, CancellationToken ct)
-    {
-        var valores = new Dictionary<int, decimal>();
-        if (idsDeAtendimento.Count == 0) return valores;
-
-        var ids = idsDeAtendimento.ToHashSet();
-        var codigos = (await repo.CodigosNoPeriodoAsync(inicio, fim, ct))
-            .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
-                        && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
-            .ToList();
-        if (codigos.Count == 0) return valores;
-
-        var tabela = (await precos.CatalogoAsync(somenteAtivos: true, ct)).Where(p => p.Ativo).ToList();
-        foreach (var c in codigos)
-        {
-            var paciente = c.Atendimento?.Paciente;
-            if (paciente is null) continue;
-            var preco = PrecoConvenioService.Escolher(
-                tabela, paciente.ConvenioCodigo ?? paciente.Convenio.ToString(), c.Tipo, c.Atendimento!.Data, c.Especialidade);
-            if (preco is null || preco.Valor <= 0m) continue;
-            valores[c.AtendimentoId] = valores.GetValueOrDefault(c.AtendimentoId) + preco.Valor;
-        }
-        return valores;
     }
 }

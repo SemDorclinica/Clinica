@@ -180,7 +180,9 @@ public static class DependencyInjection
         services.AddScoped<RelatorioRepasseService>();
         services.AddScoped<EstoqueService>();
         services.AddScoped<MargemService>();
+        services.AddScoped<ValorDoAtendimentoService>();
         services.AddScoped<SaudeDosPacientesService>();
+        services.AddScoped<DreGerencialService>();
         services.AddScoped<CrmNaDirecaoService>();
         // A ponte Recepção → Financeiro: depende de quatro serviços acima, e por isso
         // vem depois deles.

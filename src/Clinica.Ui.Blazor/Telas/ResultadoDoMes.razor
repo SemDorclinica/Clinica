@@ -124,6 +124,45 @@
                 }
             </section>
 
+            <section class="cartao cartao-corpo" aria-label="DRE gerencial pelo atendimento">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Gestão pelo atendimento</h2>
+                        <p>O que a clínica produziu, menos o repasse, menos as despesas do mês. Nunca depende da guia.</p>
+                    </div>
+                </div>
+                @if (_dreNaoVerificada)
+                {
+                    <FalhaDeLeitura Titulo="Não foi possível montar a DRE do mês"
+                                    Detalhe="@($"O resultado de caixa acima continua valendo. {_erroDre}")" AoTentarDeNovo="CarregarAsync" />
+                }
+                else if (_dre is { } d)
+                {
+                    <div class="tabela-rolagem">
+                        <table class="lista dre-tabela">
+                            <tbody>
+                                <tr><th>Produzido pelo atendimento (tabela ou balcão)</th><td class="direita numero">@Formato.Dinheiro(d.Produzido)</td></tr>
+                                <tr><th>(−) Repasse dos profissionais</th><td class="direita numero">@Formato.Dinheiro(d.Repasse)</td></tr>
+                                <tr><th>Margem de contribuição <span class="secundario">@(d.Produzido > 0m ? DreGerencialNaTela.MargemSobreProduzido(d) + " do produzido" : "sem produção no mês")</span></th>
+                                    <td class="direita numero"><span class="@(d.MargemDeContribuicao < 0 ? "negativo" : null)">@Formato.Dinheiro(d.MargemDeContribuicao)</span></td></tr>
+                                <tr><th>(−) Despesas do mês (competência)</th><td class="direita numero">@Formato.Dinheiro(d.Despesas)</td></tr>
+                                <tr><th>Resultado de gestão</th>
+                                    <td class="direita numero"><span class="@(d.Resultado < 0 ? "negativo" : "positivo")">@Formato.Dinheiro(d.Resultado)</span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (DreGerencialNaTela.SemPreco(d) is { } semPreco)
+                    {
+                        <div class="rodape-lista">@semPreco</div>
+                    }
+                    <div class="rodape-lista">Fora desta conta: insumo e taxa de convênio (estão na Margem por sessão).</div>
+                }
+                else
+                {
+                    <div class="cartao-corpo"><Esqueleto Altura="140" /></div>
+                }
+            </section>
+
             <section class="duas-colunas">
                 <div class="cartao cartao-corpo">
                     <div class="cartao-titulo"><div><h2>De onde veio</h2><p>Entradas realizadas por categoria · @Formato.Mes(Mes)</p></div></div>
@@ -218,6 +257,9 @@
     private bool _resultadoNaoVerificado;
     private string? _erroResultado;
 
+    private DreGerencial? _dre;
+    private bool _dreNaoVerificada;
+    private string? _erroDre;
     private ResultadoPorCompetencia? _competencia;
     private bool _competenciaNaoVerificada;
     private string? _erroCompetencia;
@@ -295,8 +337,25 @@
         }
         if (geracao != _geracao || Descartada) return;
 
+        DreGerencial? dre = null;
+        string? erroDre = null;
+        try
+        {
+            using var escopo = Escopo();
+            dre = await escopo.ServiceProvider.GetRequiredService<DreGerencialService>().CalcularAsync(ano, mes);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — DRE pelo atendimento não pôde ser montada", ex);
+            erroDre = FalhaNaTela.Frase(ex);
+        }
+        if (geracao != _geracao || Descartada) return;
+
         // Tudo publicado depois do último await (parcela 62).
         _resultado = resultado;
+        _dre = dre;
+        _dreNaoVerificada = dre is null;
+        _erroDre = erroDre;
         _competencia = competencia;
         _competenciaNaoVerificada = competencia is null;
         _erroCompetencia = erroCompetencia;

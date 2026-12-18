@@ -183,7 +183,7 @@ public class SaudeDosPacientesServicoTests : IDisposable
         _db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
         _db.Database.EnsureCreated();
         var repo = new ClinicaRepositorio(_db);
-        _servico = new SaudeDosPacientesService(repo, new PrecoConvenioService(repo));
+        _servico = new SaudeDosPacientesService(repo, new ValorDoAtendimentoService(repo, new PrecoConvenioService(repo)));
         _paciente = new Paciente { Nome = "Maria Souza", Convenio = Convenio.UnimedIntercambio, ConvenioCodigo = "UnimedIntercambio" };
         _quem = new Profissional { Nome = "Dra. Agulha", Ativo = true };
         _db.AddRange(_paciente, _quem);
