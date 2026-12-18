@@ -258,8 +258,9 @@ public sealed class MolduraBlazorTests : IDisposable
         public bool AtualizandoTela => false;
         public string TextoPesquisa { get; set; } = "";
         public bool PesquisaAberta => TextoPesquisa.Length > 0;
+        public IReadOnlyList<ResultadoDaPesquisa>? Achados { get; set; }
         public IReadOnlyList<ResultadoDaPesquisa> ResultadosPesquisa =>
-            TextoPesquisa.Length > 0 ? [new ResultadoDaPesquisa("Fechamento", "Caixa", "alvo")] : [];
+            TextoPesquisa.Length > 0 ? Achados ?? [new ResultadoDaPesquisa("Fechamento", "Caixa", "alvo")] : [];
         public void AbrirResultado(ResultadoDaPesquisa? resultado) => Navegou.Add("resultado:" + (resultado?.Rotulo ?? "primeiro"));
         public void FecharPesquisa() => TextoPesquisa = "";
         public void Navegar(string chave) => Navegou.Add(chave);
@@ -343,6 +344,44 @@ public sealed class MolduraBlazorTests : IDisposable
         Assert.Contains("— em Caixa", tela.Find(".moldura-resultados").TextContent);
         tela.Find("#pesquisa-global").KeyDown("Enter");
         Assert.Contains("resultado:primeiro", moldura.Navegou);
+    }
+
+    /// <summary>
+    /// As setas na busca (dez/2026, Gerente v2): marcam a linha, dão a volta nas pontas, e o Enter abre a
+    /// MARCADA. Antes só o Enter funcionava, e sempre na primeira.
+    /// </summary>
+    [Fact]
+    public void A_busca_anda_com_as_setas_e_Enter_abre_a_linha_marcada()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            Achados = [new("Entradas", null, "v2-entradas"), new("Quem me deve", "Entradas", "inadimplencia"), new("Cartão", "Entradas", "cartao")]
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        var campo = tela.Find("#pesquisa-global");
+        campo.Input("entr");
+        tela.Render();
+        string Marcada() => tela.Find(".moldura-resultados button.marcado").TextContent;
+        Assert.Contains("Entradas", Marcada());
+        Assert.Equal("pesquisa-r0", tela.Find("#pesquisa-global").GetAttribute("aria-activedescendant"));
+
+        tela.Find("#pesquisa-global").KeyDown("ArrowUp"); // da primeira, a seta para cima vai à última
+        Assert.Contains("Cartão", Marcada());
+        tela.Find("#pesquisa-global").KeyDown("ArrowDown");
+        tela.Find("#pesquisa-global").KeyDown("ArrowDown");
+        Assert.Contains("Quem me deve", Marcada());
+        Assert.Equal("true", tela.Find(".moldura-resultados button.marcado").GetAttribute("aria-selected"));
+
+        tela.Find("#pesquisa-global").KeyDown("Enter");
+        Assert.Equal("resultado:Quem me deve", moldura.Navegou.Last());
+
+        // Uma letra a mais muda a lista: a marca volta à primeira, e o Enter segue o caminho de sempre.
+        tela.Find("#pesquisa-global").Input("entra");
+        tela.Render();
+        Assert.Contains("Entradas", Marcada());
+        tela.Find("#pesquisa-global").KeyDown("Enter");
+        Assert.Equal("resultado:primeiro", moldura.Navegou.Last());
     }
 
     [Fact]

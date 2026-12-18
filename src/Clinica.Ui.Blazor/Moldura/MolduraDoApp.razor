@@ -76,17 +76,26 @@
                 <Icone Nome="busca" />
                 <input id="pesquisa-global" class="campo" type="search" placeholder="Buscar tela (Ctrl+F)"
                        aria-label="Buscar tela" autocomplete="off" spellcheck="false"
+                       role="combobox" aria-autocomplete="list" aria-controls="pesquisa-resultados"
+                       aria-expanded="@(Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0 ? "true" : "false")"
+                       aria-activedescendant="@(IndiceDaBusca(Moldura.ResultadosPesquisa.Count) is int ativo ? $"pesquisa-r{ativo}" : null)"
                        @bind:get="Moldura.TextoPesquisa" @bind:set="AoDigitarBusca" @bind:event="oninput"
                        @onkeydown="TeclaDaBusca" />
             </div>
             @if (Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0)
             {
-                <ul class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
-                    @foreach (var r in Moldura.ResultadosPesquisa)
+                var resultados = Moldura.ResultadosPesquisa;
+                var marcado = IndiceDaBusca(resultados.Count);
+                <ul id="pesquisa-resultados" class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
+                    @for (var n = 0; n < resultados.Count; n++)
                     {
-                        var res = r;
+                        var res = resultados[n];
+                        var esta = n == marcado;
                         <li>
-                            <button type="button" role="option" @onmousedown:preventDefault="true"
+                            @* As setas marcam a linha e o Enter abre a MARCADA (antes o Enter só abria a primeira,
+                               e as setas não faziam nada). O botão não leva o foco: quem digita continua no campo. *@
+                            <button type="button" role="option" id="pesquisa-r@(n)" tabindex="-1" class="@(esta ? "marcado" : null)"
+                                    aria-selected="@(esta ? "true" : "false")" @onmousedown:preventDefault="true"
                                     @onclick="() => AbrirResultado(res)">
                                 <span>@res.Rotulo</span>
                                 @if (res.Caminho is { } caminho)
@@ -476,6 +485,13 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_rolarMarcado)
+        {
+            // A lista rola sozinha até a linha marcada (são até 12, e a caixa mostra umas nove).
+            _rolarMarcado = false;
+            try { await JS.InvokeVoidAsync("clinicaMoldura.mostrarMarcado"); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — rolar a busca da moldura", ex); }
+        }
         if (!firstRender) return;
         try
         {
@@ -492,6 +508,15 @@
         _grupoAberto = null;
         _contaAberta = false;
         Moldura.FecharSobreposicoes();
+        StateHasChanged();
+    });
+
+    /// <summary>O foco saiu do menu do topo (Tab para a busca): só a lista fecha — o sino e a conta não.</summary>
+    [JSInvokable]
+    public Task FecharMenu() => InvokeAsync(() =>
+    {
+        if (_grupoAberto is null) return;
+        _grupoAberto = null;
         StateHasChanged();
     });
 
@@ -515,12 +540,44 @@
 
     // Dez/2026 (homologação D47, reteste): com value= + @oninput, o Blazor regravava o campo no meio
     // da digitação e engolia letras ("inadimplencia" virava "a"). Com @bind o navegador manda no texto.
-    private void AoDigitarBusca(string? texto) => Moldura.TextoPesquisa = texto ?? "";
+    private void AoDigitarBusca(string? texto)
+    {
+        _marcadoNaBusca = 0;
+        Moldura.TextoPesquisa = texto ?? "";
+    }
+
+    // A linha marcada pelas setas (dez/2026, Gerente v2). Começa na primeira — o Enter de sempre abre a
+    // primeira — e volta a ela a cada letra digitada, porque a lista muda.
+    private int _marcadoNaBusca;
+    private bool _rolarMarcado;
+
+    /// <summary>O índice marcado dentro da lista à vista; nulo quando não há lista.</summary>
+    private int? IndiceDaBusca(int total)
+        => Moldura.PesquisaAberta && total > 0 ? Math.Clamp(_marcadoNaBusca, 0, total - 1) : null;
 
     private void TeclaDaBusca(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") Moldura.AbrirResultado(null);
-        else if (e.Key == "Escape") Moldura.FecharPesquisa();
+        var resultados = Moldura.ResultadosPesquisa;
+        switch (e.Key)
+        {
+            case "ArrowDown" or "ArrowUp" when IndiceDaBusca(resultados.Count) is int atual:
+                // Dá a volta nas pontas, como a lista de escolha do sistema.
+                var passo = e.Key == "ArrowDown" ? 1 : -1;
+                _marcadoNaBusca = (atual + passo + resultados.Count) % resultados.Count;
+                _rolarMarcado = true;
+                break;
+            case "Enter":
+                // A primeira continua indo como "nulo" — o caminho de sempre de cada moldura (o shell escolhe
+                // a primeira, e a gestão mantém o texto quando não há nada); só a marcada pelas setas vai nomeada.
+                var escolhido = IndiceDaBusca(resultados.Count) is int i and > 0 ? resultados[i] : null;
+                _marcadoNaBusca = 0;
+                Moldura.AbrirResultado(escolhido);
+                break;
+            case "Escape":
+                _marcadoNaBusca = 0;
+                Moldura.FecharPesquisa();
+                break;
+        }
     }
 
     private void AbrirResultado(ResultadoDaPesquisa r) => Moldura.AbrirResultado(r);
