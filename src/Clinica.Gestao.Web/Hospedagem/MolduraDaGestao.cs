@@ -263,13 +263,31 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     }
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
-        var alvo = resultado?.Alvo as string ?? ResultadosPesquisa.FirstOrDefault()?.Alvo as string;
+        var escolhido = resultado ?? ResultadosPesquisa.FirstOrDefault();
+        var alvo = escolhido?.Alvo as string;
         // QA de design (#63): Enter sem resultado limpava o campo calado. Sem tela para abrir, o texto FICA e a
         // moldura mostra "Nenhuma tela encontrada" (BuscaDeTelas.NadaEncontrado) — a pessoa corrige o que digitou.
         if (alvo is null) { Mudou?.Invoke(); return; }
         _texto = "";
+        // Gerente v2 (dez/2026): a mesma tela é aba de dois lugares ("Ocupação" da Agenda da Gestão é a "Visão
+        // geral" da Agenda da Recepção). O resultado diz "Ocupação — em Agenda" e abria na Recepção, com outra
+        // aba acesa e outra área marcada na barra. Abre no lugar que o resultado NOMEIA.
+        if (PaiDoResultado(escolhido!, alvo) is { } pai)
+        {
+            var abas = AbasVisiveis(pai).ToList();
+            _pai = pai;
+            _aba = abas.FindIndex(a => a.Chave == alvo);
+            Mostrar(alvo);
+            return;
+        }
         Abrir(alvo);
     }
+
+    /// <summary>O item da barra em que a busca achou a aba (o do caminho e do rótulo do resultado); nulo fora de aba.</summary>
+    private CatalogoDaGestao.Item? PaiDoResultado(ResultadoDaPesquisa r, string alvo)
+        => r.Caminho is null || !Conhece(alvo) ? null
+            : Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>()
+                .FirstOrDefault(i => i.Rotulo == r.Caminho && AbasVisiveis(i).Any(a => a.Chave == alvo && a.Rotulo == r.Rotulo));
     public void FecharPesquisa()
     {
         if (_texto.Length == 0) return;
