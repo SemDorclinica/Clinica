@@ -110,7 +110,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var c in _linhas)
+                        @foreach (var c in LinhasDaPagina)
                         {
                             var (situacao, tom) = ConsultaDeGuiasNaTela.Situacao(c);
                             var glosa = ConsultaDeGuiasNaTela.Glosa(c.Glosa);
@@ -160,6 +160,14 @@
                     </tbody>
                 </table>
             </div>
+            @if (TotalDePaginas > 1)
+            {
+                <nav class="rodape-lista paginacao" aria-label="Páginas da lista de guias">
+                    <button type="button" class="botao mini" disabled="@(_pagina <= 1)" @onclick="() => _pagina--">Anterior</button>
+                    <span>Página @_pagina de @TotalDePaginas · guias @((_pagina - 1) * GuiasPorPagina + 1) a @Math.Min(_pagina * GuiasPorPagina, _linhas.Count) de @_linhas.Count</span>
+                    <button type="button" class="botao mini" disabled="@(_pagina >= TotalDePaginas)" @onclick="() => _pagina++">Próxima</button>
+                </nav>
+            }
             @if (_linhas.Count >= ConsultaDeGuiasNaTela.Limite)
             {
                 <div class="rodape-lista">Mostrando as @ConsultaDeGuiasNaTela.Limite guias mais recentes pelo atendimento. Estreite o filtro para achar uma guia antiga.</div>
@@ -192,6 +200,12 @@
     /// <summary>O filtro com que a lista à vista foi buscada — é dele que o resumo fala.</summary>
     private FiltroConsultaGuias _aplicado = new();
     private List<CodigoFaturamento> _linhas = [];
+
+    /// <summary>Guias por página: a lista de até 500 não vira uma página de milhares de linhas.</summary>
+    private const int GuiasPorPagina = 50;
+    private int _pagina = 1;
+    private int TotalDePaginas => Math.Max(1, (_linhas.Count + GuiasPorPagina - 1) / GuiasPorPagina);
+    private IEnumerable<CodigoFaturamento> LinhasDaPagina => _linhas.Skip((_pagina - 1) * GuiasPorPagina).Take(GuiasPorPagina);
     private string? _resumo;
     private bool _carregou;
     private bool Carregando;
@@ -270,6 +284,8 @@
             if (g != _geracao || Descartada) return;
 
             _linhas = lista.ToList();
+            if (!silenciosa) _pagina = 1;
+            else _pagina = Math.Min(_pagina, TotalDePaginas);
             _aplicado = filtro;
             _resumo = ConsultaDeGuiasNaTela.Resumo(filtro, lista.Count);
             _naoVerificado = false;
