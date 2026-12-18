@@ -193,11 +193,11 @@ public interface IMolduraDoApp
     TextosDeSaida Saida => TextosDeSaida.DoApp;
 
     /// <summary>
-    /// A moldura entrega ao hospedeiro os diálogos e as notificações DESTE navegador: os avisos
-    /// das telas WPF que ainda abrem por cima (o snackbar) e as perguntas do <c>IDialogoService</c>
-    /// passam a sair em HTML, aqui.
+    /// A moldura entrega ao hospedeiro as NOTIFICAÇÕES deste navegador: os avisos das telas WPF que
+    /// ainda abrem por cima (o snackbar) saem aqui, em HTML. As perguntas são do <c>Dialogos</c>, que
+    /// as telas Blazor pedem diretamente.
     /// </summary>
-    void Ligar(Dialogos dialogos, Notificacoes notificacoes);
+    void Ligar(Notificacoes notificacoes);
 
     /// <summary>Algo do cabeçalho mudou — a moldura redesenha.</summary>
     event Action? Mudou;

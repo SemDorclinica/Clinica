@@ -28,7 +28,6 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 {
     private readonly ShellViewModel _vm;
     private readonly SnackbarService? _snackbar;
-    private readonly DialogoService? _dialogos;
     private readonly Window _janela;
     private Notificacoes? _notificacoes;
     private TelaComAbas? _abasEscutadas;
@@ -39,7 +38,6 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
         _vm = vm;
         _janela = janela;
         _snackbar = servicos.GetService<SnackbarService>();
-        _dialogos = servicos.GetService<IDialogoService>() as DialogoService;
 
         _vm.PropertyChanged += MudouNoViewModel;
         _vm.ResultadosPesquisa.CollectionChanged += MudouColecao;
@@ -236,10 +234,9 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 
     public void TrocarUsuario() => _vm.ReabrirParaTrocarUsuario();
 
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes)
+    public void Ligar(Notificacoes notificacoes)
     {
         _notificacoes = notificacoes;
-        _dialogos?.LigarMoldura(dialogos, _janela);
     }
 
     // ==================== o palco segue o ViewModel ====================
@@ -335,6 +332,5 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
             _snackbar.PropertyChanged -= MudouNoViewModel;
         }
         if (_abasEscutadas is not null) _abasEscutadas.Mudou -= MudouAba;
-        _dialogos?.Desligar();
     }
 }

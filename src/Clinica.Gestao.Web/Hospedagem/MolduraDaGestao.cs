@@ -316,7 +316,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>"Trocar usuário" na web é SAIR: encerra a sessão do portal e volta ao login.</summary>
     public void TrocarUsuario() => _sair();
 
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes)
+    public void Ligar(Notificacoes notificacoes)
     {
         _notificacoes = notificacoes;
         if (AvisoDeAbertura is { } aviso) notificacoes.Erro(aviso);

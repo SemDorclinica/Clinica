@@ -46,7 +46,7 @@ public sealed class HomologacaoRecepcaoR2NavegacaoGestaoTests
 
         // O voltar do navegador para a tela proibida avisa de novo, sem sair de onde está.
         var avisos = new Notificacoes();
-        m.Ligar(new Dialogos(), avisos);
+        m.Ligar(avisos);
         var antes = m.ChaveAtual;
         m.AvisarForaDoPerfil(chave);
         Assert.Equal(antes, m.ChaveAtual);

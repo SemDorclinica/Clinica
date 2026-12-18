@@ -468,9 +468,8 @@
     protected override void OnInitialized()
     {
         Moldura.Mudou += Redesenhar;
-        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) e as perguntas do
-        // IDialogoService passam a sair em HTML, neste navegador.
-        Moldura.Ligar(Dialogos, Notificacoes);
+        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) saem em HTML, neste navegador.
+        Moldura.Ligar(Notificacoes);
     }
 
     private void Redesenhar() => _ = InvokeAsync(StateHasChanged);

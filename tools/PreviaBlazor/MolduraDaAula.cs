@@ -167,7 +167,7 @@ public sealed class MolduraDaAula : IMolduraDoApp
         Mudou?.Invoke();
     }
     public void TrocarUsuario() { }
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes) { }
+    public void Ligar(Notificacoes notificacoes) { }
 
     public event Action? Mudou;
 }

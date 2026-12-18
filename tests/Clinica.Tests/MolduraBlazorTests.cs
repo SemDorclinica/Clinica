@@ -290,7 +290,7 @@ public sealed class MolduraBlazorTests : IDisposable
         public void AbrirConfirmacoes() { }
         public void FecharSobreposicoes() { SinoAberto = false; }
         public void TrocarUsuario() => TrocouUsuario = true;
-        public void Ligar(Dialogos dialogos, Notificacoes notificacoes) => Ligou = true;
+        public void Ligar(Notificacoes notificacoes) => Ligou = true;
         public event Action? Mudou;
     }
 
