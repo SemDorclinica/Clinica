@@ -4,7 +4,7 @@
   da Mesa (PrevisaoDeRecebimentoService.AtendimentosDoMesAsync: atendimento × tabela, nunca a guia), então
   o total daqui é o número de lá e o da Produção pela tabela. A faixa vem do prazo do convênio; a conta
   mora em PrevisaoPorFaixa (Application, com teste). A parte sem preço é CONTADA, nunca somada como
-  zero. Só componentes que já existem: sem classe nem token novo.
+  zero. Só componentes que já existem; o leiaute dos gráficos mora em telas/previsao-convenio.css.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -129,9 +129,12 @@
             }
         </section>
 
-        <section class="cartao" aria-label="Previsto e recebido mês a mês">
-            <div class="cartao-titulo"><div><h2>Previsto</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
+        @* Os dois gráficos lado a lado: sozinho na largura toda, o SVG (que escala com a largura) fica
+           com a altura de meia tela e o texto do eixo em corpo de título. *@
+        <div class="previsao-graficos">
+        <section class="cartao" aria-label="Previsto mês a mês">
             <div class="cartao-corpo">
+                <div class="cartao-titulo"><div><h2>Previsto</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
                 @if (_serie is null)
                 {
                     <Esqueleto Altura="140" />
@@ -144,8 +147,8 @@
             </div>
         </section>
         <section class="cartao" aria-label="Recebido mês a mês">
-            <div class="cartao-titulo"><div><h2>Recebido</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
             <div class="cartao-corpo">
+                <div class="cartao-titulo"><div><h2>Recebido</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
                 @if (_serie is null)
                 {
                     <Esqueleto Altura="140" />
@@ -157,6 +160,7 @@
                 }
             </div>
         </section>
+        </div>
     }
 </div>
 
