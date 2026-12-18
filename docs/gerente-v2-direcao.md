@@ -223,3 +223,21 @@ tabela de ocupação e o botão "Assumir" da Fila 360 nas fotos, como cobriria n
 
 **UX · DX · CX**: UX, o botão deixa de partir a ação em duas linhas; DX, uma regra CSS no
 arquivo da tela, só tokens; CX, nenhuma mudança de dado nem de regra de negócio.
+
+## Chat flutuante sobre a tabela (1366 e 1024)
+
+A bolinha do chat é da moldura do app (`MolduraDoApp` → `ChatDaEquipe`), não só da aula: o que se vê
+nas fotos `varredura-chat-*-antes-*.png` acontece no app. Ela cobre a última coluna da tabela (ocupação
+por tipo) e o botão à direita de uma faixa de alerta (Fila 360 / agenda do dia) enquanto essa linha
+está no pé da primeira tela. O que já existe: o `.pagina` reserva o pé da rolagem
+(`body:has(.chat-flutuante) .pagina`) e a bolinha sobe acima dos rodapés de formulário. Não mudou nada
+nesta rodada: reservar faixa à direita em todas as telas custaria largura do conteúdo em todas elas
+para um caso que só aparece no topo da rolagem. A decisão fica com a direção.
+
+## Acabamento das tabelas da Gestão
+
+- Foco de teclado marca a linha como o hover (`tbody tr:focus-within td`) e a troca de cor usa
+  `--duracao-transicao` e `--ease-padrao` (`gestao-v2.css`). O reduced-motion de `clinica.css` zera a transição.
+- Não feito: esqueleto com a altura do conteúdo. Os carregamentos das telas usam alturas fixas (220, 260,
+  320 px) escolhidas tela a tela; corrigir exige medir cada uma com dado real, o que não coube nesta rodada.
+- Nota de copy encontrada e não mexida: a agenda do dia ainda diz "com guia vencida" no alerta de vencidos.
