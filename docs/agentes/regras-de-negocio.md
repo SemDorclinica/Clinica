@@ -1208,6 +1208,14 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   oferece no lugar do ICP-Brasil**, então não podia continuar sem tela onde digitar; e
   **modelo e protocolo se apagam mesmo** — não são registro do que aconteceu, e as sessões
   e documentos feitos com eles não mudam porque aplicar **copia**, nunca referencia.
+- **A meta de produção é o ATENDIMENTO × tabela** (direção, 18/12/2026: "nada se baseia por guia").
+  O indicador `Faturamento` (rótulo "Produção pela tabela") e o produzido da DRE do Resultado do mês
+  saem de `ProducaoPeloAtendimento`: a base são os **atendimentos lançados com presença confirmada**
+  (não os horários "Realizado" da agenda), o convênio pela MESMA regra da aba Produção pela tabela
+  (`ProducaoPorAtendimentoService.DeConvenioAsync`) e o particular pelo que entrou no balcão ligado ao
+  atendimento. Sem preço não soma e é dito ("N atendimentos sem preço"); o horário da agenda só diz
+  quem atendeu (recorte por profissional). `MetasTests.Convenio_da_meta_e_o_mesmo_numero_da_producao_pela_tabela`
+  fixa a igualdade.
 - **Meta e teto são a mesma ideia aplicada aos dois lados** (`MetaService` parcela 28,
   `OrcamentoService` parcela 31): antes das duas, o painel comparava tudo com o **mês
   anterior** — e variação responde "melhorou?", nunca "chegamos onde a gente disse que ia

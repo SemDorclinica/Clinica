@@ -96,8 +96,16 @@ public sealed class ProducaoPorAtendimentoService
     /// </summary>
     public async Task<IReadOnlyList<AtendimentoDeConvenio>> LerAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await DeConvenioAsync(await _repo.AtendimentosNoPeriodoAsync(inicio, fim, ct), ct);
+
+    /// <summary>
+    /// A mesma regra sobre atendimentos JÁ LIDOS (com códigos e paciente): quem precisa do valor de
+    /// convênio ao lado de outra coisa — a meta de produção e a DRE (<see cref="ProducaoPeloAtendimento"/>) —
+    /// não lê o mês duas vezes, e o número sai igual ao desta aba.
+    /// </summary>
+    public async Task<IReadOnlyList<AtendimentoDeConvenio>> DeConvenioAsync(
+        IEnumerable<Atendimento> atendimentos, CancellationToken ct = default)
     {
-        var atendimentos = await _repo.AtendimentosNoPeriodoAsync(inicio, fim, ct);
         var resultado = new List<AtendimentoDeConvenio>();
 
         foreach (var a in atendimentos)
@@ -105,7 +113,7 @@ public sealed class ProducaoPorAtendimentoService
             // Particular é a pergunta de SessaoParticular: a sessão marcada assim OU a ficha cujo
             // convênio não gera guia (o PARTICULAR do catálogo). Só olhar a marca deixava a ficha
             // particular com guia antiga contar como "convênio Particular, sem preço na tabela".
-            if (a.RealizadoEm is null || a.Paciente is null || SessaoParticular.Eh(a.Paciente, a.Particular)) continue;
+            if (a.RealizadoEm is null || a.EstornadoEm is not null || a.Paciente is null || SessaoParticular.Eh(a.Paciente, a.Particular)) continue;
 
             var codigos = a.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
             if (codigos.Count == 0) continue;

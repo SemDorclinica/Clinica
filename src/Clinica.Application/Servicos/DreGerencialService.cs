@@ -20,10 +20,11 @@ public sealed class DreGerencialService(
         var inicio = new DateOnly(ano, mes, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
 
-        // O valor de cada sessão realizada mora em ProducaoPeloAtendimento (o mesmo da meta de produção).
+        // O valor de cada atendimento realizado mora em ProducaoPeloAtendimento (o mesmo da meta de produção
+        // e, no convênio, o da aba Produção pela tabela).
         var sessoes = await ProducaoPeloAtendimento.LerAsync(repo, valores, inicio, fim, ct);
-        var produzido = sessoes.Sum(s => s.Valor ?? 0m);
-        var comPreco = sessoes.Count(s => s.Valor is not null);
+        var produzido = sessoes.Sum(s => s.Valor);
+        var comPreco = sessoes.Count(s => !s.SemPreco);
         var semPreco = sessoes.Count - comPreco;
 
         // O repasse do mês pelo atendimento, com a regra escolhida item a item (a mesma conta da aba Repasse do mês).

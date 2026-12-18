@@ -34,7 +34,7 @@ public class DreGerencialTests
     {
         var d = new DreGerencial(2026, 12, 1_000m, 10, 3, 0m, 0m);
 
-        DreGerencialNaTela.SemPreco(d).Should().Be("3 atendimentos sem preço apurado ficaram de fora do produzido.");
+        DreGerencialNaTela.SemPreco(d).Should().Be("3 atendimentos sem preço apurado: o que falta não entra no produzido.");
         DreGerencialNaTela.SemPreco(new DreGerencial(2026, 12, 1_000m, 10, 0, 0m, 0m)).Should().BeNull();
     }
 

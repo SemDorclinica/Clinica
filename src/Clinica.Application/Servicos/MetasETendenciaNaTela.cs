@@ -198,12 +198,12 @@ public static class MetasNaTela
     }
 
     /// <summary>
-    /// Na meta de produção, as sessões sem preço ficam fora do realizado — e a linha diz quantas, para a
+    /// Na meta de produção, os atendimentos sem preço (guia sem preço na tabela, particular sem nada no balcão) não somam o que falta — e a linha diz quantas, para a
     /// meta não parecer mais longe do que está sem motivo. Nula quando todas têm preço.
     /// </summary>
     public static string? NotaSemPreco(MetaApurada? a)
         => a is not { Indicador: IndicadorMeta.Faturamento, SemPreco: > 0 } ? null
-           : a.SemPreco == 1 ? "1 sessão sem preço, fora da conta" : $"{a.SemPreco} sessões sem preço, fora da conta";
+           : a.SemPreco == 1 ? "1 atendimento sem preço, fora da conta" : $"{a.SemPreco} atendimentos sem preço, fora da conta";
 
     private static (string Texto, TomDaMeta Tom) Situacao(MetaApurada? a, bool futuro, bool falhou, bool emCurso)
     {

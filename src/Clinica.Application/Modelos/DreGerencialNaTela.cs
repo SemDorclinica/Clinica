@@ -39,12 +39,13 @@ public static class DreGerencialNaTela
     public static string MargemSobreProduzido(DreGerencial d)
         => d.Produzido > 0m ? (d.MargemDeContribuicao / d.Produzido).ToString("P0", PtBr) : "—";
 
-    /// <summary>O que ficou de fora do produzido, em uma frase; nulo quando nada ficou.</summary>
+    /// <summary>O que ficou de fora do produzido, em uma frase; nulo quando nada ficou. Convênio com uma guia sem
+    /// preço entra com o que tem preço (como na Produção pela tabela), por isso "o que falta".</summary>
     public static string? SemPreco(DreGerencial d)
         => d.AtendimentosSemPreco == 0 ? null
             : d.AtendimentosSemPreco == 1
-                ? "1 atendimento sem preço apurado ficou de fora do produzido."
-                : $"{d.AtendimentosSemPreco} atendimentos sem preço apurado ficaram de fora do produzido.";
+                ? "1 atendimento sem preço apurado: o que falta não entra no produzido."
+                : $"{d.AtendimentosSemPreco} atendimentos sem preço apurado: o que falta não entra no produzido.";
 }
 
 /// <summary>Uma categoria de despesa do mês, pela competência.</summary>
