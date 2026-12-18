@@ -138,9 +138,9 @@ public sealed class MesaDaDirecaoTests
     {
         var lista = MesaDaDirecaoNaTela.Convenios(
         [
-            new RentabilidadeConvenio("amil", "Amil", 10, 10, 9_540m, 860m, 1, 30),
-            new RentabilidadeConvenio("unimed", "Unimed", 30, 28, 24_400m, 1_400m, 2, 40),
-            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0, 0m, 0m, 0, null)
+            new RentabilidadeConvenio("amil", "Amil", 10, 0m, 0, 9_540m, 860m, 1, 10 - 10),
+            new RentabilidadeConvenio("unimed", "Unimed", 30, 0m, 0, 24_400m, 1_400m, 2, 30 - 28),
+            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0m, 0, 0m, 0m, 0, 0 - 0)
         ]);
         Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
         Assert.Equal(23_000m / 24_400m, (decimal)lista[0].FracaoLiquida!.Value, 3);
@@ -152,9 +152,9 @@ public sealed class MesaDaDirecaoTests
         // Rodada 2 (R9-A7): 90 guias "A faturar" sem preço viravam "Nenhuma guia de convênio atendida".
         var lista = MesaDaDirecaoNaTela.Convenios(
         [
-            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("amil", "Amil", 1, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0, 0m, 0m, 0, null)
+            new RentabilidadeConvenio("unimed", "Unimed", 90, 0m, 0, 0m, 0m, 0, 90 - 0),
+            new RentabilidadeConvenio("amil", "Amil", 1, 0m, 0, 0m, 0m, 0, 1 - 0),
+            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0m, 0, 0m, 0m, 0, 0 - 0)
         ]);
         Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
         Assert.Equal("90 guias sem valor", lista[0].Valor);
@@ -165,8 +165,8 @@ public sealed class MesaDaDirecaoTests
         // Com bruto, o bruto manda na ordem e na barra; quem não tem valor fica depois, com a barra vazia.
         var mista = MesaDaDirecaoNaTela.Convenios(
         [
-            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("amil", "Amil", 10, 10, 9_540m, 860m, 1, 30)
+            new RentabilidadeConvenio("unimed", "Unimed", 90, 0m, 0, 0m, 0m, 0, 90 - 0),
+            new RentabilidadeConvenio("amil", "Amil", 10, 0m, 0, 9_540m, 860m, 1, 10 - 10)
         ]);
         Assert.Equal(["Amil", "Unimed"], mista.Select(c => c.Convenio));
         Assert.Equal(0.0, MesaDaDirecaoNaTela.Barra(mista[1], mista), 3);

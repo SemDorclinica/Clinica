@@ -3637,6 +3637,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebimentosDeConvenioSemGuiaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada
+                     && l.Status == StatusLancamento.Realizado
+                     && l.CodigoFaturamentoId == null
+                     && (l.Convenio != null || l.ConvenioCodigo != null)
+                     && l.Data >= inicio && l.Data <= fim)
+            .ToListAsync(ct);
+
     // ---- Custo de transacao, visao da direcao (parcela 17) ----
 
     public async Task<IReadOnlyList<Clinica.Application.Modelos.RecebimentoComDeducao>>

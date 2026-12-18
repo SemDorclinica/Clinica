@@ -6,43 +6,38 @@ using Clinica.Domain.Regras;
 namespace Clinica.Application.Servicos;
 
 /// <summary>
-/// Quanto um convênio rendeu no período.
+/// Quanto um convênio rendeu no período, pela ótica da GESTÃO (dez/2026): tudo se conta pelo
+/// ATENDIMENTO realizado e pelo preço da tabela; o dinheiro é só o que já entrou.
 ///
-/// Os quatro números não são o mesmo dinheiro em estágios: são perguntas diferentes.
-/// <paramref name="Guias"/> é o que foi efetivado no convênio; <paramref name="Bruto"/> é
-/// o que virou receita lançada; <paramref name="Retido"/> é o que a operadora tirou antes
-/// de depositar; e o líquido é o que sobrou. A distância entre a primeira e a segunda é a
-/// conciliação que ninguém fez.
+/// <paramref name="Atendimentos"/> são as sessões realizadas de convênio; <paramref name="Producao"/>
+/// é o que elas valem pela tabela (o que deveria ter entrado); <paramref name="Bruto"/> é só o
+/// recebimento REALIZADO; <paramref name="Retido"/> é o que a operadora tirou antes de depositar.
+/// A distância entre a produção e o recebido é o que ainda não entrou — ou não será.
 /// </summary>
 public sealed record RentabilidadeConvenio(
     string Codigo,
     string Convenio,
-    int Guias,
-    int GuiasComReceita,
+    int Atendimentos,
+    decimal Producao,
+    int SemPreco,
     decimal Bruto,
     decimal Retido,
-    int Glosadas,
-    double? PrazoMedioDias)
+    int ComGlosa,
+    int SemRecebimento)
 {
     /// <summary>O que de fato sobrou depois da retenção da operadora.</summary>
     public decimal Liquido => Bruto - Retido;
 
     /// <summary>
-    /// Quanto rende cada guia efetivada, em líquido. É o número que responde "vale a pena
-    /// atender este convênio?" — e o único comparável entre operadoras que pagam valores e
-    /// volumes diferentes. Null sem guia com receita: média sobre zero é invenção.
+    /// Quanto rende cada atendimento, em líquido. É o número que responde "vale a pena atender
+    /// este convênio?" — o único comparável entre operadoras de volumes e valores diferentes.
+    /// Null sem atendimento: média sobre zero é invenção.
     /// </summary>
-    public decimal? LiquidoPorGuia =>
-        GuiasComReceita > 0 ? Math.Round(Liquido / GuiasComReceita, 2) : null;
+    public decimal? LiquidoPorAtendimento =>
+        Atendimentos > 0 ? Math.Round(Liquido / Atendimentos, 2) : null;
 
     /// <summary>
-    /// Guias efetivadas que ainda não viraram receita lançada. É trabalho já feito e não
-    /// cobrado — a fila da conciliação, vista por convênio.
-    /// </summary>
-    public int SemReceita => Math.Max(Guias - GuiasComReceita, 0);
-
-    /// <summary>
-    /// Percentual do bruto que a operadora reteve. Null sem receita — e null não é zero:
+    /// Percentual do bruto que a operadora reteve. Null sem recebimento — e null não é zero:
     /// "não reteve nada" e "não recebeu nada" são diagnósticos diferentes.
     /// </summary>
     public decimal? PercentualRetido => Bruto > 0m ? Retido / Bruto * 100m : null;
@@ -53,10 +48,11 @@ public sealed record RentabilidadeConvenio(
 
 /// <summary>O retrato do período, somando todos os convênios.</summary>
 public sealed record ResumoRentabilidade(
-    int Guias,
+    int Atendimentos,
+    decimal Producao,
     decimal Bruto,
     decimal Retido,
-    int Glosadas,
+    int ComGlosa,
     RentabilidadeConvenio? MaisRentavel,
     RentabilidadeConvenio? MenosRentavel)
 {
@@ -64,99 +60,90 @@ public sealed record ResumoRentabilidade(
 
     public decimal? PercentualRetido => Bruto > 0m ? Retido / Bruto * 100m : null;
 
-    /// <summary>Percentual das guias efetivadas que a operadora glosou.</summary>
-    public double? TaxaGlosa => Guias > 0 ? Math.Round(Glosadas * 100.0 / Guias, 1) : null;
+    /// <summary>Percentual dos atendimentos de convênio com alguma glosa.</summary>
+    public double? TaxaGlosa => Atendimentos > 0 ? Math.Round(ComGlosa * 100.0 / Atendimentos, 1) : null;
 }
 
 /// <summary>
-/// Rentabilidade por convênio (parcela 19).
-///
-/// A clínica fatura muito convênio e não tinha como responder à pergunta mais básica da
-/// direção: **qual operadora vale a pena?**. O faturamento sabe quantas guias saíram e o
-/// financeiro sabe quanto entrou, mas os dois números nunca se encontravam por convênio —
-/// e é o encontro deles que revela a operadora que paga pouco, paga tarde ou glosa muito.
+/// Rentabilidade por convênio (parcela 19, refeita para a Gestão em dez/2026).
 ///
 /// Três leituras que só existem aqui:
 ///
-/// 1. **Líquido por guia.** O único número comparável entre operadoras que pagam valores e
-///    volumes diferentes. "A Unimed faturou mais" não diz nada se ela precisou de três
-///    vezes mais atendimentos para isso.
-/// 2. **Prazo médio de pagamento.** Da baixa da guia ao dinheiro no caixa. Uma operadora
-///    que paga 10% a mais em 90 dias pode ser pior que outra que paga menos em 30.
-/// 3. **Guias sem receita.** Trabalho já feito e não cobrado, visto por convênio — a fila
-///    da conciliação com nome de quem está devendo.
+/// 1. **Líquido por atendimento.** O único número comparável entre operadoras que pagam
+///    valores e volumes diferentes.
+/// 2. **Produção x recebido.** O que a tabela diz que o convênio deveria pagar contra o que
+///    entrou de fato. Só entra no recebido o que está REALIZADO: promessa de pagamento não é
+///    dinheiro, e a operadora que atrasa não pode aparecer melhor do que é.
+/// 3. **Atendimento sem recebimento.** Trabalho feito e ainda sem dinheiro vinculado, por
+///    convênio.
 ///
-/// Só lê. Nada aqui escreve no faturamento congelado.
+/// O período é o do ATENDIMENTO. O recebimento vinculado a uma guia entra pelo atendimento
+/// dela; o pagamento em lote da operadora (sem guia) entra pela competência. Só lê.
 /// </summary>
 public sealed class RentabilidadeConvenioService
 {
     private readonly IClinicaRepositorio _repo;
+    private readonly ProducaoPorAtendimentoService _producao;
 
-    public RentabilidadeConvenioService(IClinicaRepositorio repo) => _repo = repo;
+    public RentabilidadeConvenioService(IClinicaRepositorio repo, ProducaoPorAtendimentoService producao)
+    {
+        _repo = repo;
+        _producao = producao;
+    }
 
     /// <summary>
     /// Rentabilidade de cada convênio no período, do mais rentável para o menos.
-    ///
-    /// O período é o do ATENDIMENTO da guia, não o do recebimento: a pergunta é "o que
-    /// este convênio rendeu do que eu atendi em setembro", e casar pelo recebimento
-    /// misturaria guias de meses diferentes no mesmo balanço.
     /// </summary>
     public async Task<IReadOnlyList<RentabilidadeConvenio>> PorConvenioAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
     {
-        var codigos = await _repo.CodigosNoPeriodoAsync(inicio, fim, ct);
+        var atendimentos = await _producao.LerAsync(inicio, fim, ct);
 
-        var guias = codigos
-            .Where(c => c.Atendimento?.Paciente is not null)
+        var convenioDoCodigo = atendimentos
+            .SelectMany(a => a.CodigoIds.Select(id => (Id: id, Chave: a.ConvenioChave)))
+            .ToDictionary(x => x.Id, x => x.Chave);
+
+        // Dinheiro ligado a uma guia: só o REALIZADO e só entrada. A guia é a ponte até o
+        // atendimento — o número que aparece na tela é o do atendimento.
+        var vinculados = (await _repo.LancamentosDeCodigosAsync(convenioDoCodigo.Keys.ToList(), ct))
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
+                        && l.CodigoFaturamentoId is { } cid && convenioDoCodigo.ContainsKey(cid))
             .ToList();
-        if (guias.Count == 0) return [];
 
-        var lancamentos = await _repo.LancamentosDeCodigosAsync(
-            guias.Select(c => c.Id).ToList(), ct);
+        // Pagamento de convênio sem guia, pela competência do mês.
+        var semGuia = await _repo.RecebimentosDeConvenioSemGuiaAsync(inicio, fim, ct);
 
-        // Indexa o dinheiro pela guia: um lançamento por guia é o caminho normal, mas a
-        // clínica pode ter lançado em duas parcelas, e somar é o que fecha com o caixa.
-        var porCodigo = lancamentos
-            .GroupBy(l => l.CodigoFaturamentoId!.Value)
-            .ToDictionary(g => g.Key, g => g.ToList());
+        var chavesDoRecebimento = vinculados
+            .Select(l => convenioDoCodigo[l.CodigoFaturamentoId!.Value])
+            .Concat(semGuia.Select(l => l.ConvenioCodigo ?? l.Convenio!.Value.ToString()));
 
-        var linhas = guias
-            // Agrupa pelo CÓDIGO, não pelo nome exibido: o código é a identidade e o nome
-            // é apresentação. Duas operadoras da mesma família que ainda não estejam no
-            // catálogo resolvem para o MESMO nome padrão, e agrupar por ele as fundiria
-            // num grupo só — apagando justamente a distinção que a retenção da parcela 18
-            // usa para reter percentuais diferentes.
-            .GroupBy(c => CodigoDoConvenio(c.Atendimento!.Paciente!))
-            .Select(g =>
-            {
-                var doGrupo = g.ToList();
-                var comDinheiro = doGrupo
-                    .Where(c => porCodigo.ContainsKey(c.Id))
-                    .ToList();
+        var codigosComRecebimento = vinculados.Select(l => l.CodigoFaturamentoId!.Value).ToHashSet();
 
-                var recebidos = comDinheiro.SelectMany(c => porCodigo[c.Id]).ToList();
-
-                // Prazo: da baixa da guia ao pagamento efetivo. Só entra o que JÁ foi pago
-                // — incluir o previsto mediria uma promessa, e é exatamente a operadora
-                // que atrasa que teria o melhor número.
-                var prazos = comDinheiro
-                    .Where(c => c.DataBaixa is not null)
-                    .SelectMany(c => porCodigo[c.Id]
-                        .Where(l => l.Status == StatusLancamento.Realizado && l.DataPagamento is not null)
-                        .Select(l => (double)(l.DataPagamento!.Value.DayNumber - c.DataBaixa!.Value.DayNumber)))
-                    .ToList();
-
-                return new RentabilidadeConvenio(
-                    g.Key,
-                    CatalogoConvenios.Nome(g.Key),
-                    doGrupo.Count,
-                    comDinheiro.Count,
-                    recebidos.Sum(l => l.Valor),
-                    recebidos.Sum(l => l.ValorImposto ?? 0m),
-                    doGrupo.Count(c => c.Glosa != StatusGlosa.SemGlosa),
-                    prazos.Count > 0 ? Math.Round(prazos.Average(), 1) : null);
-            })
+        var chaves = atendimentos.Select(a => a.ConvenioChave)
+            .Concat(chavesDoRecebimento)
+            .Distinct()
             .ToList();
+        if (chaves.Count == 0) return [];
+
+        var linhas = chaves.Select(chave =>
+        {
+            var ats = atendimentos.Where(a => a.ConvenioChave == chave).ToList();
+            var recebidos = vinculados
+                .Where(l => convenioDoCodigo[l.CodigoFaturamentoId!.Value] == chave)
+                .Concat(semGuia.Where(l => (l.ConvenioCodigo ?? l.Convenio!.Value.ToString()) == chave))
+                .ToList();
+
+            return new RentabilidadeConvenio(
+                chave,
+                CatalogoConvenios.Nome(chave),
+                ats.Count,
+                ats.Sum(a => a.ValorTabela),
+                ats.Count(a => a.SemPreco),
+                recebidos.Sum(l => l.Valor),
+                recebidos.Sum(l => l.ValorImposto ?? 0m),
+                ats.Count(a => a.ComGlosa),
+                ats.Count(a => !a.CodigoIds.Any(codigosComRecebimento.Contains)));
+        }).ToList();
 
         var totalLiquido = linhas.Sum(l => l.Liquido);
 
@@ -172,33 +159,23 @@ public sealed class RentabilidadeConvenioService
 
     /// <summary>
     /// Retrato do período: totais, a operadora mais rentável e a menos — esta última pelo
-    /// LÍQUIDO POR GUIA, não pelo total. A menos rentável não é a que rendeu menos dinheiro
-    /// (pode ser só a de menor volume), é a que rende menos por atendimento.
+    /// LÍQUIDO POR ATENDIMENTO, não pelo total.
     /// </summary>
     public async Task<ResumoRentabilidade> ResumoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
-    {
-        var linhas = await PorConvenioAsync(inicio, fim, ct);
-        return Resumir(linhas);
-    }
+        => Resumir(await PorConvenioAsync(inicio, fim, ct));
 
     public static ResumoRentabilidade Resumir(IReadOnlyList<RentabilidadeConvenio> linhas)
     {
-        var comMedia = linhas.Where(l => l.LiquidoPorGuia is not null).ToList();
+        var comMedia = linhas.Where(l => l.LiquidoPorAtendimento is not null).ToList();
 
         return new ResumoRentabilidade(
-            linhas.Sum(l => l.Guias),
+            linhas.Sum(l => l.Atendimentos),
+            linhas.Sum(l => l.Producao),
             linhas.Sum(l => l.Bruto),
             linhas.Sum(l => l.Retido),
-            linhas.Sum(l => l.Glosadas),
-            comMedia.OrderByDescending(l => l.LiquidoPorGuia).FirstOrDefault(),
-            comMedia.Count > 1 ? comMedia.OrderBy(l => l.LiquidoPorGuia).First() : null);
+            linhas.Sum(l => l.ComGlosa),
+            comMedia.OrderByDescending(l => l.LiquidoPorAtendimento).FirstOrDefault(),
+            comMedia.Count > 1 ? comMedia.OrderBy(l => l.LiquidoPorAtendimento).First() : null);
     }
-
-    /// <summary>
-    /// A identidade do convênio: o código do catálogo, caindo na família quando o paciente
-    /// é antigo e não tem código — como o resto do sistema já faz.
-    /// </summary>
-    private static string CodigoDoConvenio(Paciente p)
-        => p.ConvenioCodigo ?? p.Convenio.ToString();
 }

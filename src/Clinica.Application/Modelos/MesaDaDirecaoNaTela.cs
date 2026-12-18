@@ -201,11 +201,11 @@ public static class MesaDaDirecaoNaTela
     /// mesa dizia "Nenhuma guia de convênio atendida" com 90 guias a faturar no dia.
     /// </summary>
     public static IReadOnlyList<ConvenioNaMesa> Convenios(IEnumerable<RentabilidadeConvenio> lista, int maximo = 5) =>
-        lista.Where(r => r.Bruto > 0m || r.Guias > 0)
+        lista.Where(r => r.Bruto > 0m || r.Atendimentos > 0)
             .OrderByDescending(r => r.Bruto)
-            .ThenByDescending(r => r.Guias)
+            .ThenByDescending(r => r.Atendimentos)
             .Take(maximo)
-            .Select(r => new ConvenioNaMesa(r.Convenio, r.Bruto, r.Liquido, r.Guias))
+            .Select(r => new ConvenioNaMesa(r.Convenio, r.Bruto, r.Liquido, r.Atendimentos))
             .ToList();
 
     /// <summary>A largura da barra: pelo bruto; sem bruto em nenhum, pelo número de guias (nunca divide por zero).</summary>

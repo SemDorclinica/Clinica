@@ -1462,6 +1462,14 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDeCodigosAsync(
         IReadOnlyCollection<int> codigoIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// Recebimentos de convênio REALIZADOS por competência que não têm guia (o pagamento em
+    /// lote da operadora, lançado à mão). A rentabilidade da Gestão precisa deles: sem eles o
+    /// que a operadora pagou em bloco não aparece em nenhum convênio.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> RecebimentosDeConvenioSemGuiaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
     // ---- Custo de transacao, visao da direcao (parcela 17) ----
 
     /// <summary>
