@@ -96,6 +96,12 @@ public interface IMolduraDoApp
 {
     /// <summary>"Recepção", "Consultório"… — ao lado da logo.</summary>
     string NomeDoApp { get; }
+
+    /// <summary>
+    /// O menu do Gerente v2 (barra por setores) está ligado. Em telas estreitas a marca deixa de
+    /// repetir o nome do setor ativo. Quem não tem a v2 não precisa dizer nada: vale o padrão.
+    /// </summary>
+    bool NavegacaoV2 => false;
     string UsuarioRotulo { get; }
     string DataHoje { get; }
 

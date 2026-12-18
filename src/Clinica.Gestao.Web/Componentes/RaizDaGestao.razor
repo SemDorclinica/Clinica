@@ -60,7 +60,10 @@ else
             : null;
         // O menu do Gerente v2 só para quem a chave da clínica alcança; sem ela (ou sem leitura), o de sempre.
         var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login);
-        var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
+        var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial)
+        {
+            NavegacaoV2 = ReferenceEquals(catalogo, CatalogoV2.Catalogo)
+        };
         // R1-A5: a ficha do balcão do endereço só ganha o paciente se ESTE acesso a abriu (a moldura
         // decidiu); o pedido entra antes de a moldura aparecer, então a ficha nasce com a pessoa.
         if (PacienteInicial is { } id && NavegacaoDaGestao.LevaPaciente(moldura.ChaveAtual))

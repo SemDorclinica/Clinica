@@ -159,6 +159,10 @@
 @media (max-width:640px){
   .moldura-app,.moldura-separador,.moldura-usuario-nome{display:none}
 }
+/* Gerente v2 (18/12/2026): a marca não repete o setor ativo que já está logo ao lado, numa tela de até 1280 px. */
+@media (max-width:1280px){
+  .moldura-topo.navegacao-v2 .moldura-app,.moldura-topo.navegacao-v2 .moldura-separador{display:none}
+}
 
 /* Celular (nov/2026, a gestão no navegador). Os apps do computador nunca chegam a 640 px; quem
    chega é o portal no celular. O cabeçalho fica numa linha (marca, busca, conta), as ÁREAS descem

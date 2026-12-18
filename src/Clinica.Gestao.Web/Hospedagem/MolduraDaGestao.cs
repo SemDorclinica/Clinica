@@ -93,6 +93,9 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
     public string NomeDoApp => "Portal";
+
+    /// <summary>Ligado pela tela que escolhe o catálogo v2 (a chave GerenteV2Navegacao alcança a pessoa).</summary>
+    public bool NavegacaoV2 { get; init; }
     public string UsuarioRotulo => _sessao.Rotulo;
     public string DataHoje { get; } = DateTime.Today.ToString("ddd, dd/MM/yyyy", new CultureInfo("pt-BR"));
     public Palco Palco { get; } = new();
