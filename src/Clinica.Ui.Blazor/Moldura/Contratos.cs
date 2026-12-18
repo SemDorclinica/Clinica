@@ -31,8 +31,12 @@ public sealed record GrupoDaBarra(string Rotulo, ItemDaBarra? Direto, IReadOnlyL
 {
     public bool Ativo => Direto?.Ativo ?? Itens.Any(i => i.Ativo);
 
-    /// <summary>O número da entrada: o do item direto, ou o do item do submenu que o tem (o submenu fechado não esconde a espera).</summary>
-    public string? Contador => Direto is not null ? Direto.Contador : Itens.Select(i => i.Contador).FirstOrDefault(c => c is not null);
+    /// <summary>
+    /// O número da entrada: o do item direto, ou a SOMA dos itens do submenu (o submenu fechado não esconde a
+    /// espera; acima de 99, "99+" — Gerente v2, #108). A regra mora em <see cref="Clinica.Application.Servicos.ContadoresDosSetoresService.SomaDoGrupo"/>.
+    /// </summary>
+    public string? Contador => Direto is not null ? Direto.Contador
+        : Clinica.Application.Servicos.ContadoresDosSetoresService.SomaDoGrupo(Itens.Select(i => i.Contador));
 }
 
 /// <summary>Uma aba da tela composta à vista ("Caixa" → Movimento, Fechamento…).</summary>

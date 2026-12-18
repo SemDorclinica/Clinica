@@ -33,6 +33,14 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
+    public void Os_contadores_de_pendencia_apontam_para_setores_do_mapa()
+    {
+        var setores = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).ToHashSet();
+        Assert.Contains(Clinica.Application.Servicos.ContadoresDosSetoresService.SetorGuias, setores);
+        Assert.Contains(Clinica.Application.Servicos.ContadoresDosSetoresService.SetorConvenios, setores);
+    }
+
+    [Fact]
     public void Cada_tela_tem_uma_porta_so_e_a_Inteligencia_saiu()
     {
         var reorganizados = NavegacaoGerenteV2.Aplicar(ItensDoGerente());

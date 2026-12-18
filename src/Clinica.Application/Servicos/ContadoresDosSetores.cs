@@ -1,0 +1,81 @@
+using Clinica.Application.Modelos;
+using Clinica.Domain;
+
+namespace Clinica.Application.Servicos;
+
+/// <summary>
+/// O número ao lado de cada setor do Gerente v2 (dez/2026, #108, etapa B item 5). Regra fixa, sem IA:
+/// cada contador reusa a regra que JÁ decide a pendência noutra tela, e nenhum prazo novo nasce aqui.
+/// <list type="bullet">
+/// <item><b>Guias</b> ("guias paradas"): o código aberto cujo prazo da rodada venceu (data prevista +
+/// intervalo da rodada, padrão 10 dias, com a carência da ativação), a glosa com recurso que aperta
+/// (amarela ou vermelha) e a consulta a vencer na janela do alerta. A soma é a de
+/// <see cref="PendenciaService.TotalParaBadge"/>. Não conformidade NÃO conta: ela está documentada.</item>
+/// <item><b>Convênios</b> ("preço ou prazo faltando"): os pares convênio × tipo sem preço vigente
+/// (<see cref="AvisosDePrecoDoConvenio"/>) e as operadoras com guia no mês e sem prazo de pagamento —
+/// os MESMOS avisos da Previsão. Guia não conta aqui.</item>
+/// </list>
+/// "Lote enviado sem retorno" e "guia baixada fora de lote" não têm regra de prazo no sistema, e por
+/// isso não entram: inventar o prazo seria uma garantia aparente.
+/// </summary>
+public sealed class ContadoresDosSetoresService(
+    PendenciaService pendencias, ParametrosService parametros, PrevisaoDeRecebimentoService previsao)
+{
+    /// <summary>A chave do setor Guias no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
+    public const string SetorGuias = "v2-guias";
+
+    /// <summary>A chave do setor Convênios no mapa v2.</summary>
+    public const string SetorConvenios = "v2-convenios";
+
+    /// <summary>Lê os dois contadores, em FILA (mesmo repositório). Setor sem nada a resolver fica fora do dicionário.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> LerAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var prazo = await parametros.ObterIntervaloRodadaPendenciasAsync(ct);
+        var ativacao = await parametros.ObterInicioRodadaPrazoAsync(ct);
+        var paradas = await pendencias.CodigosVencidosParaDecisaoAsync(hoje, prazo, ativacao, ct);
+        var consultas = await pendencias.ConsultasAVencerAsync(hoje, ct);
+        var recursos = await pendencias.GlosasARecorrerAsync(hoje, ct);
+        var guias = PendenciaService.TotalParaBadge(paradas.Count, consultas.Count, recursos.Select(r => r.Urgencia));
+
+        var doMes = await previsao.GuiasDoMesAsync(hoje, ct);
+        var avisos = await previsao.AvisosDasGuiasAsync(doMes, hoje, ct);
+        var convenios = ContarConvenios(avisos);
+
+        return Montar(guias, convenios);
+    }
+
+    /// <summary>Preço faltando (um por convênio × tipo) mais operadora sem prazo.</summary>
+    public static int ContarConvenios(AvisosDaPrevisao avisos)
+        => avisos.AvisosDePreco.Count + avisos.ConveniosSemPrazo.Count;
+
+    /// <summary>Só entra o setor que tem algo a resolver: contador zero não aparece.</summary>
+    public static IReadOnlyDictionary<string, int> Montar(int guias, int convenios)
+    {
+        var d = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (guias > 0) d[SetorGuias] = guias;
+        if (convenios > 0) d[SetorConvenios] = convenios;
+        return d;
+    }
+
+    /// <summary>O texto do contador: nada quando zero; "99+" acima de 99.</summary>
+    public static string? Rotulo(int n) => n <= 0 ? null : n > 99 ? "99+" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// O número do GRUPO: a soma dos setores dele (com o teto de "99+"). Um contador que não é número
+    /// (o "!" de falha, o "…" de leitura) não entra na soma; se só houver desses, vale o primeiro.
+    /// </summary>
+    public static string? SomaDoGrupo(IEnumerable<string?> contadores)
+    {
+        var lista = contadores.Where(c => !string.IsNullOrEmpty(c)).ToList();
+        if (lista.Count == 0) return null;
+        var soma = 0;
+        var algumNumero = false;
+        foreach (var c in lista)
+        {
+            if (c == "99+") { soma += 100; algumNumero = true; }
+            else if (int.TryParse(c, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+            { soma += n; algumNumero = true; }
+        }
+        return algumNumero ? Rotulo(soma) : lista[0];
+    }
+}

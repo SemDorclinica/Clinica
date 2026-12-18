@@ -104,11 +104,24 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
     public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas.Where(DoPerfil)
         .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
-            .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave)).ToList()))
+            .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave,
+                _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null)).ToList()))
         .Where(g => g.Itens.Count > 0)
         .Concat(_abrirPosto is null ? Array.Empty<GrupoDaBarra>() : new[] { new GrupoDaBarra("Meu dia",
             new ItemDaBarra(ChaveDoPosto, "Meu dia", "Seus pacientes no portal de atendimento", false), []) })
         .ToList();
+
+    private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
+
+    /// <summary>
+    /// Os contadores de pendência por setor (Gerente v2): chave do item → quantos há para resolver. Quem lê é
+    /// a raiz (<see cref="Clinica.Application.Servicos.ContadoresDosSetoresService"/>); aqui só se desenha.
+    /// </summary>
+    public void DefinirContadores(IReadOnlyDictionary<string, int> contadores)
+    {
+        _contadores = contadores;
+        Mudou?.Invoke();
+    }
 
     private bool Visivel(CatalogoDaGestao.Item i) => CatalogoDaGestao.Alcanca(i, _sessao)
         && (i.Tela is not null || AbasVisiveis(i).Any());

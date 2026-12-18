@@ -69,6 +69,36 @@ else
         Navegacao.Moldura = _moldura;
         _moldura.Mudou += AoMudarDeTela;
         PedidoDaFicha.Mudou += AoMudarDeTela;
+        _comContadores = ReferenceEquals(catalogo, CatalogoV2.Catalogo);
+        if (_comContadores) _ = LerContadoresAsync();
+    }
+
+    // ----- os contadores de pendência dos setores (Gerente v2, #108) -----
+    // Lidos na abertura e, depois, na troca de tela quando a última leitura tem mais de cinco
+    // minutos: o número acompanha o dia sem ir ao banco a cada clique. Falha fica no log e o
+    // menu segue sem número (nunca um número velho apresentado como de agora).
+    private bool _comContadores;
+    private DateTimeOffset _contadoresLidosEm = DateTimeOffset.MinValue;
+    private int _lendoContadores;
+
+    private async Task LerContadoresAsync()
+    {
+        if (_moldura is not { } moldura || Interlocked.Exchange(ref _lendoContadores, 1) == 1) return;
+        try
+        {
+            _contadoresLidosEm = Relogio.GetUtcNow();
+            using var escopo = Escopos.CreateScope();
+            var hoje = DateOnly.FromDateTime(Relogio.GetLocalNow().DateTime);
+            var contadores = await escopo.ServiceProvider
+                .GetRequiredService<Clinica.Application.Servicos.ContadoresDosSetoresService>().LerAsync(hoje);
+            await InvokeAsync(() => moldura.DefinirContadores(contadores));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Gestão web — contadores dos setores", ex);
+            await InvokeAsync(() => moldura.DefinirContadores(new Dictionary<string, int>()));
+        }
+        finally { Interlocked.Exchange(ref _lendoContadores, 0); }
     }
 
     private async Task<CatalogoDaGestao> EscolherCatalogoAsync(string? login)
@@ -108,6 +138,7 @@ else
 
     private void AoMudarDeTela()
     {
+        if (_comContadores && Relogio.GetUtcNow() - _contadoresLidosEm > TimeSpan.FromMinutes(5)) _ = LerContadoresAsync();
         if (!_historicoLigado || _moldura is null || _voltando) return;
         var chave = _moldura.ChaveAtual;
         var marca = Marca(chave);

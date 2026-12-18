@@ -1,0 +1,130 @@
+using Clinica.Application.Modelos;
+using Clinica.Application.Servicos;
+using Clinica.Domain;
+using Clinica.Domain.Entities;
+using Clinica.Infrastructure;
+using FluentAssertions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace Clinica.Tests;
+
+/// <summary>
+/// O contador de pendências dos setores do Gerente v2 (#108, etapa B item 5): só regra que já existe,
+/// soma no grupo, "99+" acima de 99 e nada quando não há o que resolver.
+/// </summary>
+public class ContadoresDosSetoresTests : IDisposable
+{
+    private readonly SqliteConnection _conn;
+    private readonly ClinicaDbContext _db;
+    private readonly ClinicaRepositorio _repo;
+    private readonly ParametrosService _parametros;
+    private readonly ContadoresDosSetoresService _servico;
+
+    public ContadoresDosSetoresTests()
+    {
+        _conn = new SqliteConnection("DataSource=:memory:");
+        _conn.Open();
+        _db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
+        _db.Database.EnsureCreated();
+        _repo = new ClinicaRepositorio(_db);
+        _parametros = new ParametrosService(_repo);
+        _servico = new ContadoresDosSetoresService(new PendenciaService(_repo, _parametros), _parametros,
+            new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), _parametros));
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(-3, null)]
+    [InlineData(1, "1")]
+    [InlineData(99, "99")]
+    [InlineData(100, "99+")]
+    [InlineData(4321, "99+")]
+    public void Rotulo_some_no_zero_e_para_em_99_mais(int n, string? esperado)
+        => ContadoresDosSetoresService.Rotulo(n).Should().Be(esperado);
+
+    [Fact]
+    public void Grupo_soma_os_setores_e_respeita_o_teto()
+    {
+        ContadoresDosSetoresService.SomaDoGrupo([null, "3", "4"]).Should().Be("7");
+        ContadoresDosSetoresService.SomaDoGrupo(["60", "50"]).Should().Be("99+");
+        ContadoresDosSetoresService.SomaDoGrupo(["99+", "1"]).Should().Be("99+");
+        ContadoresDosSetoresService.SomaDoGrupo([null, null]).Should().BeNull("sem nada a resolver, o grupo não mostra número");
+        ContadoresDosSetoresService.SomaDoGrupo(["!"]).Should().Be("!", "a falha de leitura continua à vista");
+        ContadoresDosSetoresService.SomaDoGrupo(["!", "2"]).Should().Be("2");
+    }
+
+    [Fact]
+    public void Montar_deixa_de_fora_o_setor_zerado()
+    {
+        ContadoresDosSetoresService.Montar(0, 0).Should().BeEmpty();
+        var d = ContadoresDosSetoresService.Montar(5, 0);
+        d.Should().ContainKey(ContadoresDosSetoresService.SetorGuias).And.NotContainKey(ContadoresDosSetoresService.SetorConvenios);
+    }
+
+    [Fact]
+    public void Convenios_conta_preco_faltando_e_prazo_faltando_e_nao_guia()
+        => ContadoresDosSetoresService.ContarConvenios(new AvisosDaPrevisao(["Unimed", "Amil"], ["Petrobras · Acupuntura"]))
+            .Should().Be(3);
+
+    [Fact]
+    public async Task Guia_parada_so_conta_depois_do_intervalo_da_rodada_e_nao_conformidade_nao_conta()
+    {
+        var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
+        _db.Pacientes.Add(p);
+        await _db.SaveChangesAsync();
+        var dia = new DateOnly(2026, 7, 10);
+        var r = await new AtendimentoService(_repo).LancarAsync(p.Id, dia, ModalidadeAtendimento.AcupunturaComEletro);
+        var aberto = r.Atendimento.Codigos.Where(c => c.Status == StatusCodigo.Aberto).OrderBy(c => c.DataPrevistaFaturamento).First();
+
+        // Antes do intervalo (padrão 10 dias desde a data prevista) a guia ainda não está "parada".
+        var cedo = await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(ParametrosService.IntervaloRodadaPendenciasPadrao - 1));
+        cedo.GetValueOrDefault(ContadoresDosSetoresService.SetorGuias).Should().Be(0);
+
+        var tarde = await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(ParametrosService.IntervaloRodadaPendenciasPadrao));
+        tarde[ContadoresDosSetoresService.SetorGuias].Should().BeGreaterThan(0);
+
+        foreach (var c in r.Atendimento.Codigos.Where(c => c.Status == StatusCodigo.Aberto))
+            c.MarcarNaoConformidade("Guia não obtida");
+        await _db.SaveChangesAsync();
+        (await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(30)))
+            .Should().NotContainKey(ContadoresDosSetoresService.SetorGuias, "não conformidade é guia documentada, não parada");
+    }
+
+    [Fact]
+    public async Task Carencia_da_ativacao_adia_a_guia_antiga()
+    {
+        var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
+        _db.Pacientes.Add(p);
+        await _db.SaveChangesAsync();
+        var dia = new DateOnly(2026, 7, 10);
+        var r = await new AtendimentoService(_repo).LancarAsync(p.Id, dia, ModalidadeAtendimento.AcupunturaSimples);
+        var hoje = dia.AddDays(60);
+        // A rodada começou ontem: o backlog conta o prazo a partir daí.
+        await _parametros.SalvarInicioRodadaPrazoAsync(hoje.AddDays(-1));
+
+        (await _servico.LerAsync(hoje)).Should().NotContainKey(ContadoresDosSetoresService.SetorGuias);
+        r.Atendimento.Codigos.Should().Contain(c => c.Status == StatusCodigo.Aberto);
+    }
+
+    [Fact]
+    public async Task Convenios_conta_operadora_com_guia_no_mes_sem_prazo_e_o_preco_da_Petrobras()
+    {
+        var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
+        _db.Pacientes.Add(p);
+        await _db.SaveChangesAsync();
+        var hoje = new DateOnly(2026, 7, 20);
+        await new AtendimentoService(_repo).LancarAsync(p.Id, hoje.AddDays(-2), ModalidadeAtendimento.AcupunturaSimples);
+
+        var contadores = await _servico.LerAsync(hoje);
+
+        // Tabela vazia: os dois avisos da Petrobras (consulta e acupuntura) e a Unimed sem prazo.
+        contadores[ContadoresDosSetoresService.SetorConvenios].Should().Be(3);
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _conn.Dispose();
+    }
+}
