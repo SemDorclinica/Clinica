@@ -22,6 +22,8 @@ detalhe, então "quem tem" vem dos artigos delas.
 | Resultado do mês por categoria | Salte, Amplimed | Sim: Resultado do mês (caixa e competência) | — |
 | DRE gerencial: produzido (atendimento × tabela), repasse, despesas, resultado | Salte | Sim, desde esta etapa: bloco Gestão pelo atendimento em Resultado do mês (sem insumo e taxa de convênio, que ficam na Margem por sessão) | Médio. Feito |
 | DRE: despesas por categoria (competência) e ponto de equilíbrio em sessões (despesas ÷ margem média por sessão) | Salte | Sim, no mesmo bloco Gestão pelo atendimento; despesas da competência, mesma leitura do Teto de gasto | Baixo. Feito |
+| Faltas por convênio (taxa de falta do pagador) | Feegow, Salte | Sim: Indicadores > Atendidos por convênio ganha Faltas e Taxa de falta (mesmo pagador da sessão; cancelamento avisado fica de fora). Sem migration | Baixo. Feito |
+| Inadimplência do particular, contas a pagar, aniversariantes | Salte, Amplimed | Já respondidos: Entradas > Quem me deve, Saídas > A pagar e Mesa (vencidas e a vencer), Campanhas / relacionamento | — |
 | Ocupação por sala | Amplimed | Sim, desde esta etapa: bloco Ocupação por sala em Indicadores (dias com agenda × jornada × capacidade) | Baixo. Feito |
 | Percentual de glosa | iClinic, Salte (meta abaixo de 5%) | Sim: Guias e Glosas | — |
 | NFS-e, link de pagamento, agendamento online | Salte | Não (depende de integração externa) | Alto, fora deste escopo |
