@@ -4,13 +4,17 @@
   hora); ela não decide valor nenhum na Gestão (decisão da direção, 18/12/2026). Lê as guias do mês (PrevisaoDeRecebimentoService.GuiasDoMesAsync) e deixa as
   que ainda não foram baixadas, com o prazo de faturamento; a regra mora em PendenciasDoMes
   (Application, com teste). A ação abre a tela de origem; esta tela não dá baixa.
+
+  Abre na janela do MÊS (dez/2026): é a mesma conta do cartão "Guias a pedir ao paciente" da Mesa, que
+  leva até aqui — antes a aba abria em "Hoje" e o número mudava no clique (51 na Mesa, 50 aqui). A lista
+  já vem com as vencidas primeiro; "Hoje" e "Semana" estreitam.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina pendencias-da-mesa @(Carregando && _guias is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Mesa da direção" Titulo="Pendências"
+    <CabecalhoPagina Sobretitulo="Gestão · Visão geral" Titulo="Pendências"
                      Subtitulo="Peça a guia aos pacientes atendidos sem ela.">
         <div class="segmentado" role="group" aria-label="Prazo">
             @foreach (var j in new[] { JanelaDaPendencia.Hoje, JanelaDaPendencia.Semana, JanelaDaPendencia.Mes })
@@ -42,14 +46,21 @@
         var vencidas = lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida);
         var semPreco = lista.Count(p => p.Guia.SemPreco);
         <section class="kpis" aria-label="Resumo das pendências">
-            <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@PendenciasDoMes.Rotulo(_janela)" />
+            <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@(_janela switch { JanelaDaPendencia.Hoje => "prazo até hoje", JanelaDaPendencia.Semana => "prazo nos próximos 7 dias", _ => "prazo até o fim do mês" })" />
             <Kpi Rotulo="Vencidas" Valor="@vencidas.ToString(Formato.PtBr)" Icone="alerta" Tom="@(vencidas > 0 ? "perigo" : "neutro")" Nota="passaram do prazo" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
             <Kpi Rotulo="Operadoras sem prazo" Valor="@(_semPrazo?.Count.ToString(Formato.PtBr) ?? "—")" Icone="calendario" Tom="@(_semPrazo is { Count: > 0 } ? "aviso" : "neutro")" Nota="prazo de pagamento em aberto" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Guias pendentes">
-            <div class="cartao-titulo"><div><h2>Guias a pedir ao paciente</h2><p>@Formato.Mes(_guias.Count > 0 ? _guias[0].Data : hoje) · até o prazo da janela escolhida</p></div></div>
+            <div class="cartao-titulo">
+                <div><h2>Guias a pedir ao paciente</h2><p>@Formato.Mes(_guias.Count > 0 ? _guias[0].Data : hoje) · até o prazo da janela escolhida</p></div>
+                @* A guia que chegou se registra em Pendências e baixas: uma porta para a lista toda, não um link repetido em cada linha. *@
+                @if (lista.Count > 0)
+                {
+                    <button type="button" class="link" @onclick='() => IrAsync("faturamento-pendencias")'>Registrar a guia que chegou<Icone Nome="direita" /></button>
+                }
+            </div>
             @if (lista.Count == 0)
             {
                 <EstadoVazio Icone="documento" Titulo="Nenhuma guia a pedir neste prazo"
@@ -60,7 +71,7 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Atendimento</th><th>Paciente</th><th>Convênio</th><th>Tipo</th><th>Prazo</th><th></th></tr>
+                            <tr><th>Atendimento</th><th>Paciente</th><th>Convênio</th><th>Tipo</th><th>Prazo</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var p in lista)
@@ -71,7 +82,6 @@
                                     <td>@p.Guia.Convenio@(p.Guia.SemPreco ? " · sem preço" : null)</td>
                                     <td>@p.Guia.Tipo</td>
                                     <td class="nao-quebra"><Selo Tom="@TomDoPrazo(p.Prazo)">@FraseDoPrazo(p)</Selo></td>
-                                    <td class="direita"><button type="button" class="link" @onclick='() => IrAsync("faturamento-pendencias")'>Abrir pendências<Icone Nome="direita" /></button></td>
                                 </tr>
                             }
                         </tbody>
@@ -88,7 +98,7 @@
 </div>
 
 @code {
-    private JanelaDaPendencia _janela = JanelaDaPendencia.Hoje;
+    private JanelaDaPendencia _janela = JanelaDaPendencia.Mes;
     private IReadOnlyList<GuiaDetalhada>? _guias;
     private IReadOnlyList<string>? _semPrazo;
     private bool Carregando, _naoVerificado;
