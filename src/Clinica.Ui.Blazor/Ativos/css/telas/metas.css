@@ -41,7 +41,10 @@
      situação cedem o que faltava, e os dois botões da linha ficam lado a lado sem quebrar. */
   .metas-col-progresso{width:130px}
   .metas-corta{max-width:130px}
-  .metas-situacao{min-width:120px}
+  /* Dez/2026 (homologação v2): com 120 px a frase da situação descia em quatro linhas. O rótulo
+     do indicador ("Produção pela tabela") pode quebrar e cede a largura para ela. */
+  .metas-situacao{min-width:160px}
+  .metas table.lista.metas-tabela td.nao-quebra:first-child{white-space:normal}
   .metas-tabela .botoes-linha{flex-wrap:nowrap}
   .metas-corrigir-texto{display:none}
   .metas-tabela .botoes-linha .botao.mini{width:28px;padding:0;justify-content:center}
