@@ -101,7 +101,8 @@ public class NavegacaoGerenteV2Tests
         {
             var d = depois[a.Chave];
             Assert.Equal(a.Grupo, d.Grupo);
-            Assert.Equal(a.Rotulo, d.Rotulo);
+            // Só o rótulo que a v2 troca de propósito ("Marcar" → "Marcar atendimento", 18/12/2026).
+            Assert.Equal(NavegacaoGerenteV2.Rotulos.GetValueOrDefault(a.Chave, a.Rotulo), d.Rotulo);
             Assert.Equal(a.Oculto, d.Oculto);
             Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }

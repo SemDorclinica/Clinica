@@ -126,6 +126,28 @@ public static class NavegacaoGerenteV2
     };
 
     /// <summary>
+    /// Na GESTÃO WEB as áreas são por módulo, e a Recepção volta a mostrar a Agenda dela (Lucas, 18/12/2026:
+    /// "Volte a agenda para o grupo recepção também"): o gerente acha o dia do balcão onde a recepção o acha.
+    /// No app não há área Recepção (os grupos são temáticos) e a Agenda da recepção cairia em GESTÃO, ao lado
+    /// do setor Agenda — duas linhas "Agenda" no mesmo grupo —, então lá ela segue em <see cref="Escondidos"/>.
+    /// Quem lê isto é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NaRecepcaoDaWeb = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "agenda"
+    };
+
+    /// <summary>
+    /// Rótulos que a v2 troca (o item e a tela são os de sempre). "Marcar" sozinho não dizia o quê
+    /// (Lucas, 18/12/2026: "está faltando marcar atendimento"): no v2 o item diz "Marcar atendimento",
+    /// como a aba da agenda do Consultório. O app Recepção segue com "Marcar" na barra dele.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Rotulos = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        { "atendimento", "Marcar atendimento" }
+    };
+
+    /// <summary>
     /// O Particular e os recebimentos do balcão são do paciente (tabela 3.1.1): saem do FINANCEIRO
     /// de hoje e voltam ao grupo PACIENTE, para o grupo fundido não ter dois nomes.
     /// </summary>
@@ -145,6 +167,11 @@ public static class NavegacaoGerenteV2
         {
             if (definidas.Contains(item.Chave)) continue; // refeito abaixo, com as abas e o grupo da v2
             var oculto = item.Oculto || Escondidos.Contains(item.Chave);
+            if (Rotulos.TryGetValue(item.Chave, out var rotulo))
+            {
+                resultado.Add(Copiar(item, rotulo, item.Grupo, item.Icone, item.Abas, oculto));
+                continue;
+            }
             // O que era Direção (a Mesa, a produção, a conformidade…) mora no grupo único.
             if (item.Grupo == GrupoSidebar.Direcao)
                 resultado.Add(Copiar(item, item.Rotulo, GrupoSidebar.Gestao, item.Icone, item.Abas, oculto));

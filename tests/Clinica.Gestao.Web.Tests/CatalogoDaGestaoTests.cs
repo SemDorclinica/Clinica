@@ -308,7 +308,9 @@ public sealed class CatalogoDaGestaoTests
     [Fact]
     public void O_catalogo_v2_tem_as_telas_novas_como_abas_e_cada_tela_numa_porta_so()
     {
-        var abas = CatalogoV2.Todos.Where(i => !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
+        // A Agenda da Recepção é a única segunda porta, e é pedida (Lucas, 18/12/2026: "Volte a agenda para o
+        // grupo recepção também"): o dia do balcão aparece na Recepção e no setor Agenda da Gestão.
+        var abas = CatalogoV2.Todos.Where(i => !i.Oculto && i.Chave != "agenda").SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
         foreach (var nova in new[] { "gestao-pendencias", "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
             Assert.Contains(nova, abas);
         Assert.Empty(abas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
@@ -369,7 +371,7 @@ public sealed class CatalogoDaGestaoTests
         var soPelaBusca = new Dictionary<string, string>
         {
             // Os compostos antigos: cada aba deles virou aba de um setor v2.
-            ["agenda"] = "composto", ["conformidade"] = "composto", ["consultorio-agenda"] = "composto",
+            ["conformidade"] = "composto", ["consultorio-agenda"] = "composto",
             ["direcao-administracao"] = "composto", ["direcao-dinheiro"] = "composto", ["direcao-pacientes"] = "composto",
             ["direcao-producao"] = "composto", ["estoque"] = "composto", ["faturamento-gerencial"] = "composto",
             ["financeiro-caixa"] = "composto", ["financeiro-contas"] = "composto", ["financeiro-recebimentos"] = "composto",
@@ -389,6 +391,20 @@ public sealed class CatalogoDaGestaoTests
         Assert.True(sumiram.Count == 0, "Sem lugar no menu v2: " + string.Join(", ", sumiram));
         foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "taxas" })
             Assert.Contains(chave, agora);
+    }
+
+    [Fact]
+    public void A_recepcao_do_v2_tem_agenda_marcar_atendimento_e_whatsapp()
+    {
+        // Lucas, 18/12/2026: "Volte a agenda para o grupo recepção também e no grupo da recepção está
+        // faltando marcar atendimento e o WhatsApp". A Agenda fica nos dois lugares (Recepção e Gestão).
+        var recepcao = CatalogoV2.Areas.Single(a => a.Rotulo == "Recepção").Itens;
+        foreach (var chave in new[] { "agenda", "atendimento", "whatsapp-crm" })
+            Assert.Contains(chave, recepcao);
+        Assert.Equal("Marcar atendimento", CatalogoV2.ItemDe("atendimento")!.Rotulo);
+        Assert.Contains("v2-agenda", CatalogoV2.Areas.Single(a => a.Rotulo == "Gestão").Itens);
+        // A Agenda da recepção abre o Dia primeiro, como no app Recepção.
+        Assert.Equal("fila", CatalogoV2.ItemDe("agenda")!.Abas[0].Chave);
     }
 
     [Fact]

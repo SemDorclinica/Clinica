@@ -26,6 +26,7 @@
     "itens": [
      "painel-recepcao",
      "pagamentos-recepcao",
+     "agenda",
      "pacientes",
      "atendimento",
      "relacionamento",
@@ -66,7 +67,7 @@
     "chave": "agenda",
     "rotulo": "Agenda",
     "descricao": null,
-    "oculto": true,
+    "oculto": false,
     "requer": [
      "VerAgenda"
     ],
@@ -135,7 +136,7 @@
    },
    {
     "chave": "atendimento",
-    "rotulo": "Marcar",
+    "rotulo": "Marcar atendimento",
     "descricao": null,
     "oculto": false,
     "requer": [

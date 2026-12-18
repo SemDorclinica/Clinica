@@ -66,7 +66,15 @@ def mapa_v2(consts):
     rel = rel[:rel.index('];')]
     abas_rel = [{'rotulo': texto(a), 'chave': c} for a, c in re.findall(r'\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"([^"]+)"\s*\)', rel)]
     chave_rel = re.search(r'ChaveDoRelacionamento\s*=\s*"([^"]+)"', t).group(1)
-    return setores, escondidos, (chave_rel, abas_rel)
+    # Na gestão web a Recepção mostra de novo a Agenda dela (no app ela segue escondida: ver o C#).
+    rec = t[t.index('NaRecepcaoDaWeb ='):]
+    rec = rec[:rec.index('};')]
+    na_recepcao = set(re.findall(r'"([^"]+)"', rec))
+    # Os rótulos que a v2 troca ("Marcar" → "Marcar atendimento").
+    rot = t[t.index('Rotulos ='):]
+    rot = rot[:rot.index('};')]
+    rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
+    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos
 
 
 def texto(s):
@@ -221,10 +229,13 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel) = mapa_v2(consts)
+        setores, escondidos, (chave_rel, abas_rel), rotulos = mapa_v2(consts)
         for chave in escondidos:
             if chave in itens:
                 itens[chave]['oculto'] = True
+        for chave, rotulo in rotulos.items():
+            if chave in itens:
+                itens[chave]['rotulo'] = rotulo
         if chave_rel in itens:
             ja = {a['chave'] for a in itens[chave_rel]['abas']}
             itens[chave_rel]['abas'] = itens[chave_rel]['abas'] + [a for a in abas_rel if a['chave'] in itens and a['chave'] not in ja]
