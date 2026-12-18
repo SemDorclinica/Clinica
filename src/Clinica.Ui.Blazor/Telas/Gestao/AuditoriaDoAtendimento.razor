@@ -127,7 +127,8 @@
                                 <dt>Esperando agora</dt><dd class="@(a.WaitingNow > 0 ? "tom-texto-aviso" : null)">@a.WaitingNow</dd>
                                 <dt>Resolvidas</dt><dd>@a.Resolved</dd>
                                 <dt>Sem retorno do paciente</dt><dd>@a.NoResponse</dd>
-                                <dt>Transferências</dt><dd>@a.Transfers</dd>
+                                @* "Transferências" saiu (dez/2026): a caixa única do WhatsApp não tem dono nem transferência
+                                   (docs/whatsapp-caixa-unica.md), e a contagem do CRM ficaria sempre num zero sem sentido. *@
                             </dl>
                             <button type="button" class="botao mini aa-sec-filtrar" aria-pressed="@(_filtro == id ? "true" : "false")"
                                     @onclick="() => Filtrar(id)">

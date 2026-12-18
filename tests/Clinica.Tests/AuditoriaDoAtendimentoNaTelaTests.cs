@@ -79,7 +79,9 @@ public sealed class AuditoriaDoAtendimentoNaTelaTests : IClassFixture<BancoDasTe
 
         tela.Find(".aa-faixa").TextContent.Should().Contain(AuditoriaNaTela.FaixaDaNota).And.Contain(AuditoriaNaTela.FaixaDaTransparencia);
         tela.FindAll(".aa-sec").Should().NotBeEmpty();
-        tela.Find(".aa-sec").TextContent.Should().Contain("no prazo").And.Contain("Sem retorno do paciente").And.Contain("Transferências");
+        tela.Find(".aa-sec").TextContent.Should().Contain("no prazo").And.Contain("Sem retorno do paciente");
+        // A caixa única do WhatsApp não tem transferência (dez/2026): o número saiu do cartão.
+        tela.Find(".aa-sec").TextContent.Should().NotContain("Transferências");
 
         var situacoes = tela.FindAll(".aa-fila tbody tr").Select(tr => tr.TextContent.Contains("Para conferir") ? 0 : 1).ToList();
         situacoes.Should().BeInAscendingOrder("as que esperam a gerente vêm antes das avaliadas");
