@@ -89,8 +89,10 @@ public sealed class ProducaoPorAtendimentoService
             var semPreco = false;
             foreach (var c in codigos)
             {
+                // A MESMA chave que agrupa o convênio (ChaveDoConvenio): paciente sem código
+                // gravado, só com o enum, tem preço pela tabela do enum e não fica "sem preço".
                 var preco = await _precos.ResolverAsync(
-                    a.Paciente.ConvenioCodigo, c.Tipo, a.Data, a.EspecialidadeConsulta, ct);
+                    ChaveDoConvenio(a.Paciente), c.Tipo, a.Data, a.EspecialidadeConsulta, ct);
                 if (preco is null) semPreco = true;
                 else valor += preco.Valor;
             }

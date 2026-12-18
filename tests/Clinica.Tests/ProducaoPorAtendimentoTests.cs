@@ -90,6 +90,21 @@ public class ProducaoPorAtendimentoTests : IDisposable
     }
 
     [Fact]
+    public async Task Paciente_sem_codigo_de_convenio_gravado_usa_a_tabela_do_mesmo_convenio_que_o_agrupa()
+    {
+        // Paciente legado: só o enum (UnimedPadrao), sem ConvenioCodigo. A produção o agrupa por
+        // "UnimedPadrao" (ChaveDoConvenio); o preço tem de sair da MESMA chave, não ficar "sem preço".
+        await CriarPrecoAsync("UnimedPadrao", 100m);
+        await SessaoAsync(null!, new DateOnly(2025, 9, 10));
+
+        var meses = await _producao.ComparativoMensalAsync(new DateOnly(2025, 9, 18), 1);
+
+        meses.Single().Atendimentos.Should().Be(1);
+        meses.Single().SemPreco.Should().Be(0);
+        meses.Single().Valor.Should().Be(100m);
+    }
+
+    [Fact]
     public async Task Sessao_marcada_para_depois_nao_e_producao()
     {
         await CriarPrecoAsync("Unimed", 145m);
