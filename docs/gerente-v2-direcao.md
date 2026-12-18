@@ -170,6 +170,9 @@ homologação, aba por aba, está em [`gerente-v2-roteiro-de-homologacao.md`](ge
 | Sem WPF: diálogos, partida e componentes mortos | `4d311591` `869da0f2` `4644f568` `8df5832f` `592d08c4` `7e116597` `d1438025` `5b37b7db` | Documentos, partida, suíte |
 | Varredura a 1024 das 106 abas | `bd3f2c13` `56b4f580` | Grade da agenda |
 | Correção do job postgres do CI (semente da sala × bloqueio) | `39fd0ea6` `f1e4850f` | Prévia, convenções |
+| Mesa: contas a pagar nos próximos 7 dias, pela mesma leitura | `1c5d29b6` `0265acb2` | Mesa e pauta |
+| Produção pela tabela: paciente sem código de convênio achava preço nenhum (defeito); semente com tabela da Unimed | `7301b673` `a4a50f06` `11d086ef` | Produção pela tabela, prévia |
+| Roteiro de homologação e esta seção, conferidos com o mapa e as telas | `1fdbde25` `cd76816f` `3f0a0808` | docs |
 | Foco e cor das linhas de tabela; chat flutuante sobre a tabela (decisão da direção) | `db646698` `80b97d02` | Gestão, tabelas |
 
 Fotos a 1366 de cada assunto da noite (Margem por sessão e Documentos emitidos ainda não têm foto a 1366):
