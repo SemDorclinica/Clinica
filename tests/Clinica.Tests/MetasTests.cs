@@ -18,7 +18,7 @@ namespace Clinica.Tests;
 ///
 /// O que estes testes protegem:
 ///
-/// 1. **O realizado vem do serviço dono do indicador**, não de conta refeita aqui — dois
+/// 1. **O realizado vem do serviço dono do indicador** (a produção, do atendimento × tabela), não de conta refeita aqui — dois
 ///    números para a mesma pergunta é como a direção perde a confiança na tela.
 /// 2. **Não se projeta o mês com dois dias.** Projetar cedo multiplica ruído: um único
 ///    dia forte diria que a clínica vai fechar o dobro.
@@ -54,6 +54,48 @@ public class MetasTests : IDisposable
     private Task EntradaAsync(DateOnly dia, decimal valor)
         => _financeiro.LancarAsync(dia, TipoLancamento.Entrada, "Sessão", valor,
             StatusLancamento.Realizado, FormaPagamento.Dinheiro);
+
+    private const string Unimed = "UnimedPadrao";
+
+    /// <summary>
+    /// Uma sessão REALIZADA. Sem convênio, o horário vai marcado como particular e vale o que entrou no balcão
+    /// ligado a ele; com convênio, um código de acupuntura que vale o preço da tabela.
+    /// </summary>
+    private async Task<Atendimento> SessaoAsync(DateOnly dia, decimal? pagoNoBalcao = null, bool convenio = false,
+        int? profissionalId = null)
+    {
+        var paciente = new Paciente
+        {
+            Nome = $"Paciente {dia:dd} {Guid.NewGuid():N}"[..20], Sexo = Sexo.Feminino,
+            Convenio = convenio ? Domain.Convenio.UnimedPadrao : Domain.Convenio.Amil,
+            ConvenioCodigo = convenio ? Unimed : null
+        };
+        _db.Pacientes.Add(paciente);
+        await _db.SaveChangesAsync();
+        var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+        _db.Atendimentos.Add(atendimento);
+        await _db.SaveChangesAsync();
+        _db.Agendamentos.Add(new Agendamento
+        {
+            PacienteId = paciente.Id, ProfissionalId = profissionalId, AtendimentoId = atendimento.Id, Particular = !convenio,
+            DataHora = dia.ToDateTime(new TimeOnly(10, 0)), Status = StatusAgendamento.Realizado,
+            ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples
+        });
+        if (convenio)
+            _db.Codigos.Add(new CodigoFaturamento
+            {
+                AtendimentoId = atendimento.Id, Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro,
+                DataPrevistaFaturamento = dia, Status = StatusCodigo.Aberto
+            });
+        if (pagoNoBalcao is { } v)
+            _db.Lancamentos.Add(new LancamentoFinanceiro
+            {
+                Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Valor = v, Data = dia, DataPagamento = dia,
+                Descricao = "Sessão particular", AtendimentoId = atendimento.Id
+            });
+        await _db.SaveChangesAsync();
+        return atendimento;
+    }
 
     // ==================== Cadastro ====================
 
@@ -168,26 +210,64 @@ public class MetasTests : IDisposable
     }
 
     [Fact]
-    public async Task Faturamento_realizado_vem_do_financeiro()
+    public async Task Producao_vem_do_atendimento_pela_tabela_e_nao_do_caixa()
     {
+        // Direção, 18/12/2026: a meta "Faturamento" é a PRODUÇÃO — sessão realizada × preço da tabela.
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = Unimed, Tipo = TipoCodigo.Acupuntura, Valor = 145m });
+        await _db.SaveChangesAsync();
         await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 30000m);
-        await EntradaAsync(new DateOnly(2026, 8, 2), 4000m);
-        await EntradaAsync(new DateOnly(2026, 8, 9), 6000m);
-        // Fora do recorte: mês anterior não entra.
-        await EntradaAsync(new DateOnly(2026, 7, 30), 9000m);
+        await SessaoAsync(new DateOnly(2026, 8, 2), convenio: true);            // convênio: 145 pela tabela, sem pagamento
+        await SessaoAsync(new DateOnly(2026, 8, 3), pagoNoBalcao: 200m);        // particular: o que entrou no balcão
+        await SessaoAsync(new DateOnly(2026, 8, 4));                            // particular sem nada lançado: sem preço
+        await SessaoAsync(new DateOnly(2026, 7, 30), pagoNoBalcao: 900m);       // mês anterior: fora
+        // Dinheiro que entrou no caixa sem atendimento (pagamento de convênio, por exemplo) não é produção.
+        await EntradaAsync(new DateOnly(2026, 8, 5), 9000m);
 
-        var apuradas = await _metas.ApurarMesAsync(Hoje);
+        var apurada = (await _metas.ApurarMesAsync(Hoje)).Single();
 
-        apuradas.Should().ContainSingle();
-        apuradas[0].Realizado.Should().Be(10000m);
-        apuradas[0].Atingida.Should().BeFalse();
+        apurada.Realizado.Should().Be(345m);
+        apurada.SemPreco.Should().Be(1);
+        MetasNaTela.NotaSemPreco(apurada).Should().Be("1 sessão sem preço, fora da conta");
+        apurada.Rotulo.Should().Be("Produção pela tabela");
+    }
+
+    [Fact]
+    public async Task Convenio_sem_preco_na_tabela_nao_soma_e_fica_dito()
+    {
+        await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 1000m);
+        await SessaoAsync(new DateOnly(2026, 8, 2), convenio: true);
+        await SessaoAsync(new DateOnly(2026, 8, 3), convenio: true);
+
+        var apurada = (await _metas.ApurarMesAsync(Hoje)).Single();
+
+        apurada.Realizado.Should().Be(0m);
+        apurada.SemPreco.Should().Be(2);
+        MetasNaTela.NotaSemPreco(apurada).Should().Be("2 sessões sem preço, fora da conta");
+    }
+
+    [Fact]
+    public async Task Meta_de_producao_de_um_profissional_soma_so_as_sessoes_dele()
+    {
+        var ana = new Profissional { Nome = "Ana", RegistroConselho = "CRM-SP 1" };
+        var bia = new Profissional { Nome = "Bia", RegistroConselho = "CRM-SP 2" };
+        _db.Profissionais.AddRange(ana, bia);
+        await _db.SaveChangesAsync();
+        await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 1000m, ana.Id);
+        await SessaoAsync(new DateOnly(2026, 8, 2), pagoNoBalcao: 300m, profissionalId: ana.Id);
+        await SessaoAsync(new DateOnly(2026, 8, 3), profissionalId: ana.Id);
+        await SessaoAsync(new DateOnly(2026, 8, 3), pagoNoBalcao: 700m, profissionalId: bia.Id);
+
+        var apurada = (await _metas.ApurarMesAsync(Hoje)).Single();
+
+        apurada.Realizado.Should().Be(300m);
+        apurada.SemPreco.Should().Be(1);
     }
 
     [Fact]
     public async Task Projecao_usa_o_ritmo_do_mes_e_acusa_o_risco()
     {
         await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 40000m);
-        await EntradaAsync(new DateOnly(2026, 8, 5), 10000m);
+        await SessaoAsync(new DateOnly(2026, 8, 5), pagoNoBalcao: 10000m);
 
         var apurada = (await _metas.ApurarMesAsync(Hoje))[0];
 
@@ -201,7 +281,7 @@ public class MetasTests : IDisposable
     public async Task Mes_com_poucos_dias_nao_e_projetado()
     {
         await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 40000m);
-        await EntradaAsync(new DateOnly(2026, 8, 1), 3000m);
+        await SessaoAsync(new DateOnly(2026, 8, 1), pagoNoBalcao: 3000m);
 
         // No dia 2, projetar seria multiplicar ruído por quinze — um único dia forte
         // diria que a clínica vai fechar o dobro.
@@ -215,7 +295,7 @@ public class MetasTests : IDisposable
     public async Task Meta_batida_nao_entra_em_risco()
     {
         await _metas.DefinirAsync(2026, 8, IndicadorMeta.Faturamento, 5000m);
-        await EntradaAsync(new DateOnly(2026, 8, 3), 8000m);
+        await SessaoAsync(new DateOnly(2026, 8, 3), pagoNoBalcao: 8000m);
 
         var apurada = (await _metas.ApurarMesAsync(Hoje))[0];
 

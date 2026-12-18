@@ -49,7 +49,7 @@
         @* ===== O MÊS ===== *@
         <section class="cartao mesa-regua" aria-label="O mês">
             <div class="mesa-regua-topo">
-                <div><div class="mesa-rotulo">Recebido em @NomeDoMes</div><div class="mesa-grande">@MesaDaDirecaoNaTela.Dinheiro(r.Recebido)</div></div>
+                <div><div class="mesa-rotulo">@(r.TemMeta ? "Produção pela tabela em" : "Recebido em") @NomeDoMes</div><div class="mesa-grande">@MesaDaDirecaoNaTela.Dinheiro(r.Recebido)</div></div>
                 @if (r.TemMeta)
                 {
                     <div><div class="mesa-rotulo">Projeção para @($"{r.DiasNoMes}/{p.Hoje.Month:00}")</div>
@@ -62,13 +62,13 @@
                 }
                 else if (!r.TemMeta)
                 {
-                    <span class="mesa-sem-meta">Sem meta de faturamento para @NomeDoMes.
+                    <span class="mesa-sem-meta">Sem meta de produção para @NomeDoMes.
                         <button type="button" class="link" @onclick='() => IrAsync("metas")'>Definir a meta</button></span>
                 }
             </div>
 
             <div class="mesa-trilho" role="img"
-                 aria-label="@($"Dia {r.Dia} de {r.DiasNoMes}. Recebido {MesaDaDirecaoNaTela.Dinheiro(r.Recebido)}" + (r.TemMeta ? $" de uma meta de {MesaDaDirecaoNaTela.Dinheiro(r.Meta!.Value)}" : ""))">
+                 aria-label="@($"Dia {r.Dia} de {r.DiasNoMes}. {(r.TemMeta ? "Produção pela tabela" : "Recebido")} {MesaDaDirecaoNaTela.Dinheiro(r.Recebido)}" + (r.TemMeta ? $" de uma meta de {MesaDaDirecaoNaTela.Dinheiro(r.Meta!.Value)}" : ""))">
                 @if (r.TemMeta)
                 {
                     @if (r.FracaoProjecao is { } fp) { <span class="mesa-proj" style="width:@Pct(fp)"></span> }
@@ -85,7 +85,7 @@
                 <span class="mesa-legenda">
                     @if (r.TemMeta)
                     {
-                        <span><i class="cor-feito"></i>recebido</span>
+                        <span><i class="cor-feito"></i>produção</span>
                         @if (r.FracaoProjecao is not null) { <span><i class="cor-proj"></i>projeção</span> }
                         <span><i class="cor-meta"></i>meta</span>
                     }
@@ -416,7 +416,7 @@
     {
         var indicador = m.Indicador switch
         {
-            IndicadorMeta.Faturamento => "Faturamento",
+            IndicadorMeta.Faturamento => "Produção pela tabela",
             IndicadorMeta.Sessoes => "Sessões",
             IndicadorMeta.Retornos => "Voltaram (retenção)",
             _ => "Ocupação"
