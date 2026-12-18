@@ -72,6 +72,8 @@ atendimento, nada de guia."* Na SemDor a guia serve só para cobrar o paciente d
   `ContaDoRepasseDoMes`, com teste (`RepasseDoConvenioPeloAtendidoTests`). 🤝 CX: o repasse sai do
   que foi atendido, sem esperar convênio nem faturista; o risco de pagar em dobro tem trava no serviço.
 
+- **Jul/2026 da prévia (repasse R$ 1.160 contra produção de R$ 415 antes da correção):** o repasse estava certo, a produção não. A regra paga por sessão (fixa ou % do recebido) mesmo sem preço na tabela. O defeito era de produção: paciente só com o enum do convênio (sem `ConvenioCodigo`) era agrupado por essa chave, mas o preço era buscado pelo código em branco, então toda sessão dele virava "sem preço" (corrigido, com teste). A semente também não tinha tabela para a Unimed; agora tem. Jul passa a R$ 3.527,50 pela tabela, com 5 sessões sem preço.
+
 ### Folgas e férias, Fornecedores, Projeção
 
 ![Folgas e férias](mockups/gerente-v2-etapa-b/folgas-1366.png)
