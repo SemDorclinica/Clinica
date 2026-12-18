@@ -19,7 +19,7 @@ detalhe, então "quem tem" vem dos artigos delas.
 | LTV por paciente | Feegow, Salte (conceito geral) | **Não** | Médio. Feito agora (janela de 24 meses) |
 | Margem de contribuição por sessão | Salte | Sim: Margem por sessão | — |
 | Resultado do mês por categoria | Salte, Amplimed | Sim: Resultado do mês (caixa e competência) | — |
-| DRE gerencial: produzido (atendimento × tabela), repasse, despesas, resultado | Salte | **Parcial**: falta a linha de produzido pela tabela e o repasse no resultado | Médio. Próxima etapa |
+| DRE gerencial: produzido (atendimento × tabela), repasse, despesas, resultado | Salte | Sim, desde esta etapa: bloco Gestão pelo atendimento em Resultado do mês (sem insumo e taxa de convênio, que ficam na Margem por sessão) | Médio. Feito |
 | Ocupação por sala | Amplimed | Parcial (ocupação por profissional e por tipo) | Baixo |
 | Percentual de glosa | iClinic, Salte (meta abaixo de 5%) | Sim: Guias e Glosas | — |
 | NFS-e, link de pagamento, agendamento online | Salte | Não (depende de integração externa) | Alto, fora deste escopo |
@@ -49,6 +49,8 @@ projeção, e a tela avisa que quem começou há pouco tem LTV baixo. Nenhum dad
 
 ## Próximos passos
 
-1. DRE gerencial pelo atendimento na tela Resultado do mês (produzido pela tabela, repasse, despesas
-   por categoria). Já há a base em `ResultadoMensalService` e `RepasseService`.
+1. A DRE ainda não separa as despesas por categoria no bloco de gestão (a divisão por categoria está logo
+   abaixo, em Para onde foi, pelo caixa). Separar pela competência é o próximo passo.
 2. Ocupação por sala no mês, se a clínica pedir (hoje a Agenda mostra por profissional e por tipo).
+3. Na prévia, o repasse ficou quase igual ao produzido porque as sessões de exemplo quase não têm preço
+   de tabela. Vale conferir com dados reais antes de tomar decisão sobre o número.
