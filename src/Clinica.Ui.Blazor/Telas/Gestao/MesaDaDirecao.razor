@@ -4,7 +4,9 @@
   e projeção) e o que precisa da direção hoje (a pauta, cada item com a porta que o resolve).
 
   Os números vêm dos serviços DONOS (PainelDirecaoService, IndicadoresService,
-  RentabilidadeConvenioService): nada é recalculado aqui. O que a tela afirma — a régua, a
+  PrevisaoDeRecebimentoService): nada é recalculado aqui. O convênio aparece UMA vez, na
+  previsão, pelo atendimento × tabela (dez/2026: o bloco "Convênios no mês" lia o recebido por
+  guia e dizia "16 atendimentos sem valor" ao lado da previsão que os valorava). O que a tela afirma — a régua, a
   ordem da pauta, o destino de cada alerta, as frases — mora em MesaDaDirecao, puro e com
   teste.
 
@@ -151,7 +153,9 @@
             <Kpi Rotulo="Sessões sem evolução" Icone="historico" Tom="@(p.SessoesSemEvolucao > 0 ? "aviso" : null)"
                  Valor="@p.SessoesSemEvolucao.ToString(Formato.PtBr)"
                  Nota="@(p.SessoesSemEvolucaoComGuia == 0 ? "nenhuma com guia emitida" : $"{p.SessoesSemEvolucaoComGuia} já com guia emitida")">
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("consultorio-meu-dia")'>Ver sessões<Icone Nome="direita" /></button>
+                @* A lista da CLÍNICA (aba "Sem evolução" da Agenda), não o Meu dia de quem está logado:
+                   o número é da clínica inteira, e o Meu dia da gerente mostraria só as sessões dela. *@
+                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("consultorio-registros-pendentes")'>Ver sessões<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Não vêm ou sem resposta" Icone="pessoas" Tom="@(p.PacientesNaoVem > 0 ? "aviso" : null)"
                  Valor="@((p.PacientesNaoVem + p.LembretesSemResposta).ToString(Formato.PtBr))"
@@ -245,11 +249,13 @@
                     else
                     {
                         var pv = _previsao;
-                        <div class="mesa-grande" title="Já recebido + validado a receber + a apurar com preço">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
-                        @if (pv.FracaoDaMeta is { } fm)
-                        {
-                            <p class="mesa-vazio">@($"{fm * 100:0}% da meta do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</p>
-                        }
+                        <div class="mesa-previsao-topo">
+                            <div class="mesa-grande" title="Já recebido + lançado a receber + a receber pela tabela">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
+                            @if (pv.FracaoDaMeta is { } fm)
+                            {
+                                <div class="mesa-nota">@($"{fm * 100:0}% da meta do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</div>
+                            }
+                        </div>
                         @if (pv.ConveniosSemPrazo is { Count: > 0 } semPrazo)
                         {
                             <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
@@ -288,37 +294,7 @@
                                 }
                             </div>
                         }
-                    }
-                </section>
-
-                @* ===== CONVÊNIOS ===== *@
-                <section class="cartao" aria-label="Convênios no mês">
-                    <header class="mesa-cab"><h2>Convênios no mês</h2><span>bruto · líquido</span></header>
-                    @if (!_conveniosLidos)
-                    {
-                        <Esqueleto Altura="120" />
-                    }
-                    else if (_conveniosFalhou)
-                    {
-                        <div class="mesa-aviso-leitura"><Icone Nome="alerta" />A rentabilidade não pôde ser lida.</div>
-                    }
-                    else if (_convenios.Count == 0)
-                    {
-                        <p class="mesa-vazio">Nenhum atendimento de convênio neste mês ainda.</p>
-                    }
-                    else
-                    {
-                        <div class="mesa-barras">
-                            @foreach (var c in _convenios)
-                            {
-                                <div class="mesa-linha-barra conv">
-                                    <span class="mesa-nome" title="@c.Convenio">@c.Convenio</span>
-                                    <span class="mesa-barra"><i style="width:@Pct(MesaDaDirecaoNaTela.Barra(c, _convenios))"></i></span>
-                                    <b>@c.Valor</b>
-                                    <small title="O que sobra depois da retenção da operadora">@(c.FracaoLiquida is { } f ? $"{f * 100:0}%" : "—")</small>
-                                </div>
-                            }
-                        </div>
+                        @* O convênio por inteiro (produção, recebido, retenção) mora na Rentabilidade: uma porta. *@
                         <button type="button" class="link mesa-mais" @onclick='() => IrAsync("rentabilidade-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
                     }
                 </section>
@@ -384,13 +360,12 @@
     private PainelDirecao? _painel;
     private IndicadoresAgenda? _agenda;
     private IReadOnlyList<OcupacaoNaMesa> _hoje = [];
-    private IReadOnlyList<ConvenioNaMesa> _convenios = [];
     private ResultadoPorCompetencia? _competencia;
-    private bool _hojeFalhou, _conveniosFalhou, _pautaInteira;
+    private bool _hojeFalhou, _pautaInteira;
     // Já houve uma leitura de cada bloco? Até lá o lugar dele mostra o esqueleto — nunca um
     // "ninguém marcado" ou "nenhuma guia" que ainda não foi lido. Na releitura (Atualizar,
     // voltar à aba) continuam verdadeiros: a tela segue com o que mostrava até o novo chegar.
-    private bool _competenciaLida, _agendaLida, _conveniosLidos;
+    private bool _competenciaLida, _agendaLida;
 
     [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
     private CrmNaMesa? _crm;
@@ -494,8 +469,6 @@
                 s => s.AgendaAsync(inicioMes, hoje)), "agenda não pôde ser lida");
             var lerHoje = Tentar(() => Paralela.LerAsync<IndicadoresService, IReadOnlyList<OcupacaoNaMesa>>(
                 async s => MesaDaDirecaoNaTela.AgendaDeHoje(await s.ProdutividadeAsync(hoje, hoje))), "agenda não pôde ser lida");
-            var lerConvenios = Tentar(() => Paralela.LerAsync<RentabilidadeConvenioService, IReadOnlyList<ConvenioNaMesa>>(
-                async s => MesaDaDirecaoNaTela.Convenios(await s.PorConvenioAsync(inicioMes, hoje))), "rentabilidade não pôde ser lida");
             var lerCrm = Tentar(() => Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa?>(
                 async s => await s.MesaAsync(hoje, agora)), "resumos do CRM não puderam ser lidos");
 
@@ -519,7 +492,6 @@
             var (competencia, _) = await lerCompetencia;
             var (agenda, agendaFalhou) = await lerAgenda;
             var (deHoje, hojeFalhou) = await lerHoje;
-            var (convenios, conveniosFalhou) = await lerConvenios;
             var (crm, crmFalhou) = await lerCrm;
             var (previsao, previsaoFalhou) = await lerPrevisao;
             var (guiasDoMes, guiasDoMesFalharam) = await lerGuiasDoMes;
@@ -533,9 +505,6 @@
             _hoje = agendaFalhou ? [] : deHoje ?? [];
             _hojeFalhou = agendaFalhou || hojeFalhou;
             _agendaLida = true;
-            _convenios = convenios ?? [];
-            _conveniosFalhou = conveniosFalhou;
-            _conveniosLidos = true;
             _crm = crm;
             _crmFalhou = crmFalhou;
             _crmLido = true;
