@@ -2,13 +2,36 @@ using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
+/// <summary>Um item faturável do atendimento (sessão, eletro, consulta…) e quantas vezes ele aparece.</summary>
+public sealed record ItemDoAtendimento(string Rotulo, int Quantidade);
+
 /// <summary>
-/// Um atendimento do mês como o demonstrativo o conta: o que a tabela do convênio previa por ele e o
-/// dinheiro que já entrou LIGADO a ele (o recebimento de guia de antes, quando houve). Não depende de
-/// baixa, número de guia nem lote: atendeu, conta.
+/// UM ATENDIMENTO do mês como o demonstrativo o conta (decisão da direção, 18/12/2026: uma linha por
+/// atendimento, com os itens dentro): o que a tabela do convênio previa por ele — a MESMA conta da
+/// Produção pela tabela (<see cref="Clinica.Application.Servicos.ProducaoPorAtendimentoService.DeConvenioAsync"/>: a soma
+/// dos itens com preço) — e o dinheiro que já entrou LIGADO a ele (o recebimento de antes, quando
+/// houve). <paramref name="SemPreco"/> diz que algum item não achou preço: o valor dele fica fora da
+/// soma. Não depende de baixa, número de guia nem lote: atendeu, conta.
 /// </summary>
 public sealed record AtendimentoNoDemonstrativo(
-    int CodigoId, string ConvenioCodigo, string Paciente, DateOnly Data, string Tipo, decimal? Previsto, decimal RecebidoVinculado);
+    int AtendimentoId, string ConvenioCodigo, string Paciente, DateOnly Data, IReadOnlyList<ItemDoAtendimento> Itens,
+    decimal Previsto, bool SemPreco, decimal RecebidoVinculado)
+{
+    public int QuantidadeDeItens => Itens.Sum(i => i.Quantidade);
+
+    /// <summary>"Acupuntura + Eletroacupuntura (2 itens)"; o item repetido vai como "Eletroacupuntura ×2".</summary>
+    public string Descricao
+    {
+        get
+        {
+            var nomes = string.Join(" + ", Itens.Select(i => i.Quantidade > 1 ? $"{i.Rotulo} ×{i.Quantidade}" : i.Rotulo));
+            return QuantidadeDeItens > 1 ? $"{nomes} ({QuantidadeDeItens} itens)" : nomes;
+        }
+    }
+
+    /// <summary>O que a coluna do valor diz quando falta preço: tudo ("sem preço") ou parte ("parte sem preço").</summary>
+    public string? NotaDePreco => !SemPreco ? null : Previsto > 0m ? "parte sem preço" : "sem preço";
+}
 
 /// <summary>
 /// O que o convênio pagou pelo mês, registrado de uma vez (o crédito na conta), sem guia: o
@@ -25,9 +48,10 @@ public sealed record LinhaDoDemonstrativo(
     SituacaoDoDemonstrativo Situacao)
 {
     public string Convenio => CatalogoConvenios.NomeOuCodigo(ConvenioCodigo);
-    public decimal Previsto => Atendimentos.Sum(a => a.Previsto ?? 0m);
+    public decimal Previsto => Atendimentos.Sum(a => a.Previsto);
     public decimal Recebido => Atendimentos.Sum(a => a.RecebidoVinculado) + Pagamentos.Sum(p => p.Valor);
-    public int SemPreco => Atendimentos.Count(a => a.Previsto is null);
+    /// <summary>Atendimentos com algum item sem preço (o valor desse item fica fora do previsto).</summary>
+    public int SemPreco => Atendimentos.Count(a => a.SemPreco);
 
     /// <summary>Recebido menos previsto; sem nada recebido não há diferença, há espera.</summary>
     public decimal? Diferenca => Recebido > 0m ? Recebido - Previsto : null;
@@ -44,7 +68,7 @@ public sealed record ResumoDoDemonstrativo(decimal Previsto, decimal Recebido, d
 /// 18/12/2026: "não iremos nos basear nas guias"). Por convênio e mês de atendimento: o PREVISTO é a
 /// soma do preço da tabela de cada atendimento; o RECEBIDO é o pagamento do convênio registrado para o
 /// mês mais o que já tinha entrado ligado a um atendimento. Ninguém precisa dar baixa em guia para o
-/// número existir. Atendimento sem preço é contado e fica fora do previsto. Pura, com teste.
+/// número existir. Uma linha por ATENDIMENTO; o item sem preço é contado e fica fora do previsto. Pura, com teste.
 /// </summary>
 public static class DemonstrativosDoMes
 {

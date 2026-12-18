@@ -8,8 +8,8 @@ namespace Clinica.Application.Servicos;
 
 /// <summary>
 /// As leituras e o registro da aba Demonstrativos (Gerente v2, Convênios, #108), pelo ATENDIMENTO: não
-/// há baixa de guia nem lote no caminho. Leituras em FILA. O previsto de cada atendimento é o preço da
-/// tabela do convênio (a mesma escolha da Previsão); a eletro só conta com o 2º código obtido, como lá.
+/// há baixa de guia nem lote no caminho. Leituras em FILA. Uma linha por atendimento; o previsto dele é
+/// o da Produção pela tabela (a soma dos itens com preço na tabela do convênio).
 /// O recebido é o pagamento do convênio registrado pelo mês (<see cref="PrevisaoDeRecebimentoService.PagamentosDoConvenioAsync"/>,
 /// a fonte única) mais o que já tinha entrado ligado ao atendimento. A conta é de <see cref="DemonstrativosDoMes"/>.
 /// </summary>
@@ -23,32 +23,42 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
         return DemonstrativosDoMes.Montar(atendimentos, pagamentos);
     }
 
+    /// <summary>
+    /// Os atendimentos de convênio REALIZADOS no mês, UM POR LINHA (decisão da direção, 18/12/2026), com
+    /// os itens dentro. O valor é o de <see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/> — a
+    /// mesma leitura da Produção pela tabela, da Previsão e da Mesa —, então o total do mês bate com o
+    /// convênio de lá. O recebido vinculado é o que entrou ligado a qualquer item do atendimento.
+    /// </summary>
     public async Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
-        var tabela = (await precos.CatalogoAsync(somenteAtivos: true, ct)).Where(p => p.Ativo).ToList();
-        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
-            .Where(c => c.Atendimento?.Paciente is not null && c.Atendimento.EstornadoEm is null && c.Status != StatusCodigo.NaoAplicavel)
+        var lidos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
+            .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
             .ToList();
-        var lancamentos = codigos.Count == 0 ? [] : await repo.LancamentosDeCodigosAsync(codigos.Select(c => c.Id).ToList(), ct);
+        if (lidos.Count == 0) return [];
+        var porId = lidos.ToDictionary(a => a.Id);
+        // Leituras em FILA no mesmo repositório.
+        var deConvenio = await new ProducaoPorAtendimentoService(repo, precos).DeConvenioAsync(lidos, ct);
+        var codigoIds = deConvenio.SelectMany(c => c.CodigoIds).ToList();
+        var lancamentos = codigoIds.Count == 0 ? [] : await repo.LancamentosDeCodigosAsync(codigoIds, ct);
         var recebidoPorCodigo = lancamentos
             .Where(l => l.CodigoFaturamentoId is not null && l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado)
             .GroupBy(l => l.CodigoFaturamentoId!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
 
-        var lista = new List<AtendimentoNoDemonstrativo>();
-        foreach (var c in codigos)
-        {
-            var recebido = recebidoPorCodigo.GetValueOrDefault(c.Id);
-            var paciente = c.Atendimento!.Paciente!;
-            var convenio = paciente.ConvenioCodigo ?? paciente.Convenio.ToString();
-            if (string.Equals(convenio, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)) continue;
-            var preco = PrecoConvenioService.Escolher(tabela, convenio, c.Tipo, c.Atendimento.Data, c.Especialidade)?.Valor;
-            lista.Add(new AtendimentoNoDemonstrativo(c.Id, convenio, paciente.Nome, c.Atendimento.Data,
-                AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), preco is > 0m ? preco : null, recebido));
-        }
-        return lista;
+        return deConvenio.Select(c =>
+            {
+                var a = porId[c.AtendimentoId];
+                var itens = a.Codigos.Where(x => c.CodigoIds.Contains(x.Id))
+                    .GroupBy(x => x.Tipo)
+                    .OrderBy(g => g.Min(x => x.Id))
+                    .Select(g => new ItemDoAtendimento(AtendimentoDoBalcaoNaTela.RotularTipo(g.Key), g.Count()))
+                    .ToList();
+                return new AtendimentoNoDemonstrativo(c.AtendimentoId, c.ConvenioChave, a.Paciente!.Nome, c.Data, itens,
+                    c.ValorTabela, c.SemPreco, c.CodigoIds.Sum(id => recebidoPorCodigo.GetValueOrDefault(id)));
+            })
+            .ToList();
     }
 
     /// <summary>

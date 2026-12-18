@@ -19,7 +19,21 @@ public class DemonstrativosDoMesTests : IDisposable
     private static readonly DateOnly Hoje = new(2026, 12, 17);
 
     private static AtendimentoNoDemonstrativo Atendimento(int id, decimal? previsto, string convenio = "Unimed", decimal vinculado = 0m)
-        => new(id, convenio, $"Paciente {id}", Hoje.AddDays(-id), "Acupuntura", previsto, vinculado);
+        => new(id, convenio, $"Paciente {id}", Hoje.AddDays(-id), [new ItemDoAtendimento("Acupuntura", 1)],
+            previsto ?? 0m, previsto is null, vinculado);
+
+    [Fact]
+    public void O_atendimento_descreve_os_itens_e_diz_quando_falta_preco()
+    {
+        var a = new AtendimentoNoDemonstrativo(1, "Unimed", "P", Hoje,
+            [new ItemDoAtendimento("Acupuntura", 1), new ItemDoAtendimento("Eletroacupuntura", 1)], 106.33m, false, 0m);
+        a.Descricao.Should().Be("Acupuntura + Eletroacupuntura (2 itens)");
+        a.NotaDePreco.Should().BeNull();
+        (a with { Itens = [new ItemDoAtendimento("Acupuntura", 1)] }).Descricao.Should().Be("Acupuntura");
+        (a with { Itens = [new ItemDoAtendimento("Eletroacupuntura", 2)] }).Descricao.Should().Be("Eletroacupuntura ×2 (2 itens)");
+        (a with { SemPreco = true }).NotaDePreco.Should().Be("parte sem preço");
+        (a with { SemPreco = true, Previsto = 0m }).NotaDePreco.Should().Be("sem preço");
+    }
 
     private static PagamentoDoConvenio Pagamento(decimal valor, string convenio = "Unimed", string? referencia = "Dep. 55")
         => new(1, convenio, new DateOnly(2026, 12, 1), Hoje, valor, referencia, "gerente");
@@ -123,6 +137,7 @@ public class DemonstrativosDoMesTests : IDisposable
 
         var antes = (await servico.MesAsync(Hoje)).Single();
         antes.Atendimentos.Should().HaveCount(3);
+        antes.Atendimentos.Should().OnlyContain(a => a.Descricao == "Acupuntura");
         antes.Previsto.Should().Be(318.99m);
         antes.Situacao.Should().Be(SituacaoDoDemonstrativo.Aguardando);
 
@@ -153,5 +168,79 @@ public class DemonstrativosDoMesTests : IDisposable
         var faixas = DemonstrativosDoMes.AplicarNaPrevisao(
             PrevisaoPorFaixa.Montar(await previsao.AtendimentosDoMesAsync(Hoje), Hoje), await previsao.PagamentosDoConvenioAsync(Hoje));
         faixas.Sum(l => l.Recebido).Should().Be(depois.Recebido);
+    }
+
+    /// <summary>
+    /// Uma linha por ATENDIMENTO (decisão da direção, 18/12/2026), com os itens dentro: o total do mês —
+    /// pela tabela e o recebido — é o MESMO da conta item a item de antes, e o pela tabela é o convênio
+    /// da Produção pela tabela. O item sem preço fica fora da soma e marca o atendimento.
+    /// </summary>
+    [Fact]
+    public async Task Uma_linha_por_atendimento_com_os_itens_e_o_total_nao_muda_e_bate_com_a_producao()
+    {
+        _db.PrecosConvenio.AddRange(
+            new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 106.33m },
+            new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Eletroacupuntura, Valor = 40m },
+            new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Acupuntura, Valor = 80m });
+        await _db.SaveChangesAsync();
+        var lancar = new AtendimentoService(_repo);
+
+        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia, bool eletro)
+        {
+            var paciente = new Paciente { Nome = $"P {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
+            await _repo.AdicionarPacienteAsync(paciente);
+            await _repo.SalvarAsync();
+            var r = await lancar.LancarAsync(paciente.Id, Hoje.AddDays(-3), ModalidadeAtendimento.AcupunturaSimples);
+            foreach (var c in r.Atendimento.Codigos.Skip(1)) c.Status = StatusCodigo.NaoAplicavel;
+            if (eletro) r.Atendimento.Codigos.Add(new CodigoFaturamento { Tipo = TipoCodigo.Eletroacupuntura, Ordem = OrdemCodigo.Segundo, Status = StatusCodigo.Aberto, DataPrevistaFaturamento = Hoje });
+            await _repo.SalvarAsync();
+            return r.Atendimento;
+        }
+
+        await AtendeAsync("Unimed", Convenio.UnimedPadrao, eletro: false);
+        var comEletro = await AtendeAsync("Unimed", Convenio.UnimedPadrao, eletro: true);
+        await AtendeAsync("Amil", Convenio.Amil, eletro: true);            // a eletro da Amil sem preço: parte sem preço
+        await AtendeAsync("Petrobras", Convenio.Petrobras, eletro: false); // nada com preço
+
+        // Dinheiro que entrou ligado a um item do atendimento (o recebimento de antes).
+        var eletroId = comEletro.Codigos.Single(c => c.Tipo == TipoCodigo.Eletroacupuntura).Id;
+        _db.Lancamentos.Add(new LancamentoFinanceiro { Descricao = "Eletro", Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado,
+            Valor = 40m, Data = Hoje, DataPagamento = Hoje, CodigoFaturamentoId = eletroId });
+        await _db.SaveChangesAsync();
+
+        var precos = new PrecoConvenioService(_repo);
+        var previsao = new PrevisaoDeRecebimentoService(_repo, precos, new ParametrosService(_repo));
+        var servico = new DemonstrativosService(_repo, precos, previsao, new FinanceiroService(_repo));
+        await servico.RegistrarPagamentoAsync("Unimed", Hoje, Hoje, 200m, null, "gerente", Hoje);
+
+        var atendimentos = await servico.AtendimentosDoMesAsync(Hoje);
+        atendimentos.Should().HaveCount(4, "uma linha por atendimento, não por item");
+        var linhaComEletro = atendimentos.Single(a => a.AtendimentoId == comEletro.Id);
+        linhaComEletro.Descricao.Should().Be("Acupuntura + Eletroacupuntura (2 itens)");
+        linhaComEletro.Previsto.Should().Be(146.33m);
+        linhaComEletro.RecebidoVinculado.Should().Be(40m);
+        var amil = atendimentos.Single(a => a.ConvenioCodigo == "Amil");
+        (amil.Previsto, amil.NotaDePreco).Should().Be((80m, "parte sem preço"));
+        var petrobras = atendimentos.Single(a => a.ConvenioCodigo == "Petrobras");
+        (petrobras.Previsto, petrobras.NotaDePreco).Should().Be((0m, "sem preço"));
+
+        // A conta item a item (como a aba contava antes): cada item com o seu preço, cada lançamento pelo seu item.
+        var itens = (await _repo.AtendimentosNoPeriodoAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)))
+            .SelectMany(a => a.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).Select(c => (a, c))).ToList();
+        var porItem = 0m;
+        foreach (var (a, c) in itens)
+            porItem += (await precos.ResolverAsync(a.Paciente!.ConvenioCodigo, c.Tipo, a.Data, a.EspecialidadeConsulta))?.Valor ?? 0m;
+        var recebidoPorItem = (await _repo.LancamentosDeCodigosAsync(itens.Select(x => x.c.Id).ToList()))
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
+
+        var r = DemonstrativosDoMes.Resumir(await servico.MesAsync(Hoje));
+        porItem.Should().Be(332.66m);
+        r.Previsto.Should().Be(porItem, "agrupar por atendimento não muda o total pela tabela");
+        r.Recebido.Should().Be(recebidoPorItem + 200m, "nem o recebido");
+        r.Atendimentos.Should().Be(4);
+        r.SemPreco.Should().Be(2);
+
+        var producao = await new ProducaoPorAtendimentoService(_repo, precos).LerAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        r.Previsto.Should().Be(producao.Sum(a => a.ValorTabela), "é o convênio da Produção pela tabela");
     }
 }

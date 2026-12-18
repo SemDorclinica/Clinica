@@ -3,7 +3,7 @@
   18/12/2026: a clínica não tem faturista para dar baixa em guia). A pergunta: "o convênio pagou o que
   os atendimentos do mês valiam?". O previsto é o preço da tabela de cada atendimento; o recebido é o
   pagamento do convênio registrado aqui pelo mês (mais o que já entrara ligado a um atendimento) — a
-  MESMA fonte do Recebido da Previsão. A regra mora em DemonstrativosDoMes (Application, com teste).
+  MESMA fonte do Recebido da Previsão. Uma linha por ATENDIMENTO, com os itens dentro. A regra mora em DemonstrativosDoMes (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -36,7 +36,7 @@
         var r = DemonstrativosDoMes.Resumir(_linhas);
         <section class="kpis" aria-label="Resumo dos demonstrativos">
             <Kpi Rotulo="Previsto pelos atendimentos" Valor="@Formato.Dinheiro(r.Previsto)" Icone="documento" Tom="neutro"
-                 Nota="@(r.SemPreco > 0 ? $"{r.Atendimentos} atendimentos · {r.SemPreco} sem preço, fora da soma" : $"{r.Atendimentos} atendimentos pela tabela")" />
+                 Nota="@(r.SemPreco > 0 ? $"{r.Atendimentos} atendimentos · {r.SemPreco} com parte sem preço, fora da soma" : $"{r.Atendimentos} atendimentos pela tabela")" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(r.Recebido)" Icone="entrada" Tom="neutro" Nota="o mesmo da Previsão" />
             <Kpi Rotulo="Abaixo do previsto" Valor="@Formato.Dinheiro(r.AbaixoDoPrevisto)" Icone="alerta"
                  Tom="@(r.AbaixoDoPrevisto > 0m ? "perigo" : "neutro")" ClasseValor="@(r.AbaixoDoPrevisto > 0m ? "tom-perigo" : null)"
@@ -68,7 +68,7 @@
                                         <span class="principal">@l.Convenio</span>
                                         @if (l.Referencias.Count > 0) { <div class="suave">@string.Join(", ", l.Referencias)</div> }
                                     </td>
-                                    <td class="direita numero">@l.Atendimentos.Count@(l.SemPreco > 0 ? $" · {l.SemPreco} sem preço" : null)</td>
+                                    <td class="direita numero">@l.Atendimentos.Count@(l.SemPreco > 0 ? $" · {l.SemPreco} com parte sem preço" : null)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
                                     <td class="direita numero">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
                                     <td class="direita numero @(l.Diferenca is < 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")</td>
@@ -102,15 +102,23 @@
                                             </table>
                                         }
                                         <table class="lista">
-                                            <thead><tr><th>Atendimento</th><th>Paciente</th><th>Tipo</th><th class="direita">Previsto</th></tr></thead>
+                                            <thead><tr><th>Atendimento</th><th>Paciente</th><th>Itens</th><th class="direita">Pela tabela</th><th class="direita">Recebido</th></tr></thead>
                                             <tbody>
                                                 @foreach (var a in l.Atendimentos)
                                                 {
-                                                    <tr @key="a.CodigoId">
+                                                    <tr @key="a.AtendimentoId">
                                                         <td class="nao-quebra">@a.Data.ToString("dd/MM", Formato.PtBr)</td>
                                                         <td>@a.Paciente</td>
-                                                        <td>@a.Tipo</td>
-                                                        <td class="direita numero">@(a.Previsto is { } pv ? Formato.Dinheiro(pv) : "sem preço")</td>
+                                                        <td>@a.Descricao</td>
+                                                        <td class="direita numero">
+                                                            @if (a.SemPreco && a.Previsto <= 0m) { <span class="suave">@a.NotaDePreco</span> }
+                                                            else
+                                                            {
+                                                                @Formato.Dinheiro(a.Previsto)
+                                                                @if (a.NotaDePreco is { } nota) { <div class="suave">@nota</div> }
+                                                            }
+                                                        </td>
+                                                        <td class="direita numero">@(a.RecebidoVinculado > 0m ? Formato.Dinheiro(a.RecebidoVinculado) : "—")</td>
                                                     </tr>
                                                 }
                                             </tbody>
