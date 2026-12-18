@@ -142,10 +142,11 @@
                  Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }
             </Kpi>
-            <Kpi Rotulo="Guias por liberar" Icone="documento" Tom="@(p.PendenciasVencidas > 0 ? "aviso" : null)"
-                 Valor="@p.PendenciasEmAberto.ToString(Formato.PtBr)"
-                 Nota="@(p.PendenciasVencidas == 0 ? "nenhuma com prazo vencido" : $"{p.PendenciasVencidas} com prazo vencido")">
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("faturamento-gerencial")'>Ver pendências<Icone Nome="direita" /></button>
+            @* Guias a pedir ao paciente (18/12/2026): a lista da aba Pendências, nunca baixa de guia. *@
+            <Kpi Rotulo="Guias a pedir ao paciente" Icone="documento" Tom="@(_aPedir is { ComPrazoVencido: > 0 } ? "aviso" : null)"
+                 Valor="@(_aPedir is { } ap ? ap.Total.ToString(Formato.PtBr) : "—")"
+                 Nota="@(!_aPedirLido ? "lendo as guias…" : _aPedirFalhou ? "as guias não puderam ser lidas" : _aPedir?.Nota ?? "")">
+                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("gestao-pendencias")'>Ver pendências<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Sessões sem evolução" Icone="historico" Tom="@(p.SessoesSemEvolucao > 0 ? "aviso" : null)"
                  Valor="@p.SessoesSemEvolucao.ToString(Formato.PtBr)"
@@ -397,6 +398,8 @@
     private bool _crmLido;
     private PrevisaoDeRecebimento? _previsao;
     private bool _previsaoFalhou, _previsaoLida;
+    private GuiasAPedirNaMesa? _aPedir;
+    private bool _aPedirFalhou, _aPedirLido;
     private const int PautaVisivel = 6;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -499,6 +502,9 @@
             // A previsão corre junto com o painel (não espera por ele: a meta da régua entra depois).
             var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
                 s => s.MesAsync(hoje, null)), "previsão de recebimento não pôde ser lida");
+            // As guias do mês, da MESMA leitura que a aba Pendências faz: o cartão conta essa lista.
+            var lerGuiasDoMes = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, IReadOnlyList<GuiaDetalhada>>(
+                s => s.GuiasDoMesAsync(hoje)), "guias a pedir ao paciente não puderam ser lidas");
 
             PainelDirecao painel;
             using (var escopo = Escopo())
@@ -516,6 +522,7 @@
             var (convenios, conveniosFalhou) = await lerConvenios;
             var (crm, crmFalhou) = await lerCrm;
             var (previsao, previsaoFalhou) = await lerPrevisao;
+            var (guiasDoMes, guiasDoMesFalharam) = await lerGuiasDoMes;
             if (geracao != _geracao || Descartada) return;
 
             _competencia = competencia;
@@ -536,6 +543,9 @@
             _previsao = previsao is null ? null : previsao with { Meta = metaDaRegua is > 0m ? metaDaRegua : null };
             _previsaoFalhou = previsaoFalhou;
             _previsaoLida = true;
+            _aPedir = guiasDoMesFalharam || guiasDoMes is null ? null : MesaDaDirecaoNaTela.GuiasAPedir(guiasDoMes, hoje);
+            _aPedirFalhou = guiasDoMesFalharam;
+            _aPedirLido = true;
         }
         catch (Exception ex)
         {
