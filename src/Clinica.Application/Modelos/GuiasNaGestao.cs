@@ -189,29 +189,33 @@ public static class PendenciasDoMes
 public enum VisaoDaApuracao { Fila, Todos, SemPreco }
 
 /// <summary>
-/// Atendimentos e apuração: o que ainda espera pagamento, todos os horários e os sem preço. "A receber" é o
-/// atendimento sem dinheiro ligado a ele e cujo convênio ainda não pagou o mês — nunca a baixa da guia.
+/// Atendimentos e apuração, uma linha por ATENDIMENTO de convênio realizado (os mesmos da Previsão e da
+/// Produção pela tabela; nunca a guia). "A receber" é o atendimento cujo convênio ainda não registrou o
+/// pagamento do mês em Demonstrativos; "Sem preço", o que tem alguma parte sem preço na tabela.
 /// </summary>
 public static class ApuracaoDosAtendimentos
 {
     public static string Rotulo(VisaoDaApuracao v) => v switch
     {
         VisaoDaApuracao.Fila => "A receber",
-        VisaoDaApuracao.Todos => "Todos os horários",
+        VisaoDaApuracao.Todos => "Todos os atendimentos",
         _ => "Sem preço"
     };
 
-    public static IReadOnlyList<GuiaDetalhada> Filtrar(IReadOnlyList<GuiaDetalhada> guias, VisaoDaApuracao visao,
+    public static IReadOnlyList<AtendimentoNaPrevisao> Filtrar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, VisaoDaApuracao visao,
         IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
         var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return guias.Where(d => visao switch
+        return atendimentos.Where(a => visao switch
             {
-                VisaoDaApuracao.Fila => d.Guia.Recebido <= 0m && !pagaram.Contains(d.Guia.ConvenioCodigo),
-                VisaoDaApuracao.SemPreco => d.SemPreco,
+                VisaoDaApuracao.Fila => !pagaram.Contains(a.ConvenioCodigo),
+                VisaoDaApuracao.SemPreco => a.SemPreco,
                 _ => true
             })
-            .OrderByDescending(d => d.Data).ThenBy(d => d.Paciente, StringComparer.CurrentCultureIgnoreCase)
+            .OrderByDescending(a => a.Data).ThenBy(a => a.Paciente, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>O valor da linha: o que tem preço; sem preço nenhum, nulo ("sem preço", nunca R$ 0,00).</summary>
+    public static decimal? Valor(AtendimentoNaPrevisao a) => a.SemPreco && a.Valor <= 0m ? null : a.Valor;
 }

@@ -113,14 +113,18 @@ public class GuiasNaGestaoTests
     }
 
     [Fact]
-    public void Apuracao_separa_fila_todos_e_sem_preco()
+    public void Apuracao_e_uma_linha_por_atendimento_e_separa_fila_todos_e_sem_preco()
     {
-        var guias = Mes();
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila).Should().HaveCount(5, "a receber: sem dinheiro ligado, baixada ou não");
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila,
+        var atendimentos = Atendimentos();
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila).Should().HaveCount(5, "nenhum convênio registrou o pagamento do mês");
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila,
             [new PagamentoDoConvenio(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, 300m, null, null)]).Should().HaveCount(3);
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Todos).Should().HaveCount(6);
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.SemPreco).Should().ContainSingle()
-            .Which.Guia.ConvenioCodigo.Should().Be("Petrobras");
+        var todos = ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Todos);
+        todos.Should().HaveCount(5);
+        todos.Sum(a => a.Valor).Should().Be(PrevisaoPorFaixa.Montar(atendimentos, Hoje).Sum(l => l.Previsto), "a soma é a da Previsão e da Produção");
+        var semPreco = ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.SemPreco);
+        semPreco.Select(a => a.ConvenioCodigo).Should().BeEquivalentTo(["Petrobras", "Amil"]);
+        ApuracaoDosAtendimentos.Valor(semPreco.Single(a => a.ConvenioCodigo == "Petrobras")).Should().BeNull("sem preço nenhum não é R$ 0,00");
+        ApuracaoDosAtendimentos.Valor(semPreco.Single(a => a.ConvenioCodigo == "Amil")).Should().Be(30m, "a parte com preço aparece");
     }
 }

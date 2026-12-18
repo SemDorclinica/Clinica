@@ -2,7 +2,9 @@
   A tabela de "Atendimentos e apuração" (Gerente v2). Três abas do menu — A receber, Todos os
   horários e Sem preço — são esta MESMA tabela com a visão trocada pelo .segmentado; o pai só diz
   qual visão abre primeiro. A regra de cada visão mora em ApuracaoDosAtendimentos (Application, com teste).
-  Coluna "Lançado por": o atendimento guarda quem o lançou, não o profissional.
+  Cada linha é um ATENDIMENTO de convênio realizado × tabela (PrevisaoDeRecebimentoService.
+  AtendimentosDoMesAsync, os mesmos da Mesa e da Produção pela tabela), nunca uma guia. O profissional
+  vem do horário ligado ao atendimento.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -10,7 +12,7 @@
 @inject IServiceScopeFactory Escopos
 @inject Notificacoes Notificacoes
 
-<div class="pagina apuracao @(Carregando && _guias is not null ? "carregando" : null)">
+<div class="pagina apuracao @(Carregando && _atendimentos is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Atendimento · Atendimentos e apuração" Titulo="@ApuracaoDosAtendimentos.Rotulo(_visao)"
                      Subtitulo="O que foi atendido no mês, o que ainda espera a apuração e o que está sem preço.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
@@ -30,13 +32,13 @@
             <FalhaDeLeitura Titulo="Não foi possível ler os atendimentos" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
         </section>
     }
-    else if (_guias is null)
+    else if (_atendimentos is null)
     {
         <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
     }
     else
     {
-        var lista = ApuracaoDosAtendimentos.Filtrar(_guias, _visao, _pagamentos);
+        var lista = ApuracaoDosAtendimentos.Filtrar(_atendimentos, _visao, _pagamentos);
         <section class="cartao lista-cartao" aria-label="Atendimentos">
             <div class="cartao-titulo"><div><h2>@ApuracaoDosAtendimentos.Rotulo(_visao)</h2><p>@Formato.Mes(_mes) · @lista.Count @(lista.Count == 1 ? "atendimento" : "atendimentos")</p></div></div>
             @if (lista.Count == 0)
@@ -49,24 +51,33 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Data</th><th>Paciente</th><th>Lançado por</th><th>Tipo</th><th>Convênio</th><th class="direita">Valor</th></tr>
+                            <tr><th>Data</th><th>Paciente</th><th>Profissional</th><th>Convênio</th><th class="direita">Valor pela tabela</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var d in lista)
                             {
-                                <tr @key="d.Guia.CodigoId">
+                                <tr @key="d.AtendimentoId">
                                     <td class="nao-quebra">@d.Data.ToString("dd/MM", Formato.PtBr)</td>
                                     <td><span class="principal">@d.Paciente</span></td>
-                                    <td>@(d.LancadoPor ?? "—")</td>
-                                    <td>@d.Tipo</td>
+                                    <td>@(d.Profissional ?? "—")</td>
                                     <td>@d.Convenio</td>
                                     <td class="direita numero">
-                                        @if (d.Previsto is { } valor) { @Formato.Dinheiro(valor) }
+                                        @if (ApuracaoDosAtendimentos.Valor(d) is { } valor)
+                                        {
+                                            @Formato.Dinheiro(valor)
+                                            @if (d.SemPreco) { <span class="secundario">parte sem preço</span> }
+                                        }
                                         else { <Selo Tom="aviso">Sem preço</Selo> }
                                     </td>
                                 </tr>
                             }
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="4">Total pela tabela</th>
+                                <th class="direita numero">@Formato.Dinheiro(lista.Sum(a => a.Valor))</th>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             }
@@ -80,7 +91,7 @@
 
     private VisaoDaApuracao _visao;
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
-    private IReadOnlyList<GuiaDetalhada>? _guias;
+    private IReadOnlyList<AtendimentoNaPrevisao>? _atendimentos;
     private bool Carregando, _naoVerificado;
     private string? _erro;
     private int _geracao;
@@ -106,10 +117,10 @@
         {
             using var escopo = Escopos.CreateScope();
             var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
-            var guias = await servico.GuiasDoMesAsync(_mes);
+            var atendimentos = await servico.AtendimentosDoMesAsync(_mes);
             var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao) return;
-            _guias = guias;
+            _atendimentos = atendimentos;
             _pagamentos = pagos;
             _naoVerificado = false;
             _erro = null;
