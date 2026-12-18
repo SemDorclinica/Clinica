@@ -46,7 +46,8 @@ DRE, o contador da barra). Mesmas regras, mesmos números; menos idas e menos by
 | Códigos do mês (Previsão, Demonstrativos, Repasse do mês, valor pela tabela) | Ficha inteira do paciente (foto, observações importadas), rastreada, relida por cada leitor da carga | `CodigosNoPeriodoParaLeituraAsync`: ficha leve, sem rastreio, uma vez por carga |
 | Sessões realizadas (Repasse do mês, Margem, atendimentos por profissional) | Ficha inteira de cada horário; a Margem lia o período e de novo o mês | Ficha leve (nome e convênio), uma vez por carga |
 | Tabela de preços e dinheiro das guias | Relidos por cada leitor (a Mesa pede guias do mês e previsão do mês: 2× cada) | Uma vez por carga |
-| Contador da barra (abertura e a cada 5 min) | ~12 idas em fila; lia o dinheiro de cada guia do mês só para saber os convênios | Quatro blocos simultâneos (`ILeituraParalela`); só os convênios atendidos |
+| Contador da barra (abertura e a cada 5 min) | ~12 idas em fila; lia o dinheiro de cada guia do mês só para saber os convênios, e cada conta vencida com a ficha do paciente só para contá-la | Quatro blocos simultâneos (`ILeituraParalela`); só os convênios atendidos; as vencidas contadas no banco (`ContasVencidasPorTipoAsync`) |
+| Fornecedores (Saídas) | O ano inteiro de lançamentos (as entradas de cada sessão incluídas), rastreado, com ficha e categoria | Só as saídas pagas do ano, sem rastreio (`SaidasPagasNoPeriodoAsync`) |
 
 "Uma vez por carga" é a memória de 5 s do repositório (apagada em qualquer gravação). A rede é
 `LeiturasDaGestaoTests` (mesmo resultado, número de consultas) e `TraducaoNoNpgsqlTests`.

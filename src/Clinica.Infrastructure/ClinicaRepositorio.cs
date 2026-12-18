@@ -4496,6 +4496,26 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyDictionary<TipoLancamento, int>> ContasVencidasPorTipoAsync(DateOnly hoje, CancellationToken ct = default)
+        => await ConsultaContasVencidasPorTipo(hoje).ToDictionaryAsync(x => x.Tipo, x => x.Quantas, ct);
+
+    internal sealed record ContagemPorTipo(TipoLancamento Tipo, int Quantas);
+
+    internal IQueryable<ContagemPorTipo> ConsultaContasVencidasPorTipo(DateOnly hoje)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Status == StatusLancamento.Previsto && l.DataVencimento != null && l.DataVencimento < hoje)
+            .GroupBy(l => l.Tipo)
+            .Select(g => new ContagemPorTipo(g.Key, g.Count()));
+
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> SaidasPagasNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSaidasPagasNoPeriodo(inicio, fim).ToListAsync(ct);
+
+    internal IQueryable<LancamentoFinanceiro> ConsultaSaidasPagasNoPeriodo(DateOnly inicio, DateOnly fim)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Saida && l.Status == StatusLancamento.Realizado
+                        && (l.DataPagamento ?? l.Data) >= inicio && (l.DataPagamento ?? l.Data) <= fim)
+            .OrderByDescending(l => l.DataPagamento ?? l.Data).ThenByDescending(l => l.Id);
+
     public async Task<IReadOnlyList<string>> OrigensRecorrenciaExistentesAsync(
         IReadOnlyCollection<string> origens, CancellationToken ct = default)
     {

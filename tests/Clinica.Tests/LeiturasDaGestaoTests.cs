@@ -169,6 +169,59 @@ public sealed class LeiturasDaGestaoTests : IDisposable
         _medidor.Consultas.Count(q => q.Contains("FROM \"PrecosConvenio\"")).Should().Be(1);
     }
 
+    private void Conta(TipoLancamento tipo, StatusLancamento status, DateOnly vencimento, string? quem = null, DateOnly? pago = null)
+        => _db.Lancamentos.Add(new LancamentoFinanceiro
+        {
+            Tipo = tipo, Status = status, Valor = 100m, Descricao = "Conta fictícia", Contraparte = quem,
+            Data = vencimento, DataVencimento = vencimento, DataPagamento = pago
+        });
+
+    [Fact]
+    public async Task Contas_vencidas_contadas_no_banco_sao_as_mesmas_da_lista()
+    {
+        Conta(TipoLancamento.Entrada, StatusLancamento.Previsto, Dia.AddDays(-20));
+        Conta(TipoLancamento.Entrada, StatusLancamento.Previsto, Dia.AddDays(-1));
+        Conta(TipoLancamento.Entrada, StatusLancamento.Previsto, Dia);                 // vence hoje: não é atraso
+        Conta(TipoLancamento.Entrada, StatusLancamento.Realizado, Dia.AddDays(-9), pago: Dia.AddDays(-9));
+        Conta(TipoLancamento.Saida, StatusLancamento.Previsto, Dia.AddDays(-3));
+        Conta(TipoLancamento.Saida, StatusLancamento.Cancelado, Dia.AddDays(-3));
+        Conta(TipoLancamento.Saida, StatusLancamento.Previsto, Dia.AddDays(5));
+        await _db.SaveChangesAsync();
+
+        var contas = new ContasService(_repo);
+        var lista = await contas.VencidasAsync(Dia);
+        var contadas = await contas.ContarVencidasAsync(Dia);
+
+        contadas.Should().BeEquivalentTo(lista.GroupBy(l => l.Tipo).ToDictionary(g => g.Key, g => g.Count()));
+        contadas[TipoLancamento.Entrada].Should().Be(2);
+        contadas[TipoLancamento.Saida].Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Fornecedores_leem_so_as_saidas_pagas_e_o_quadro_nao_muda()
+    {
+        var ano = Dia.Year;
+        Conta(TipoLancamento.Saida, StatusLancamento.Realizado, new DateOnly(ano, 3, 5), "Fornecedor Fictício", new DateOnly(ano, 3, 6));
+        Conta(TipoLancamento.Saida, StatusLancamento.Realizado, new DateOnly(ano - 1, 12, 20), "Fornecedor Fictício", new DateOnly(ano, 1, 4));
+        Conta(TipoLancamento.Saida, StatusLancamento.Realizado, new DateOnly(ano, 12, 28), "Outro Fornecedor", new DateOnly(ano + 1, 1, 2));
+        Conta(TipoLancamento.Saida, StatusLancamento.Previsto, new DateOnly(ano, 10, 1), "Outro Fornecedor");
+        Conta(TipoLancamento.Saida, StatusLancamento.Cancelado, new DateOnly(ano, 4, 1), "Fornecedor Fictício", new DateOnly(ano, 4, 1));
+        Conta(TipoLancamento.Entrada, StatusLancamento.Realizado, new DateOnly(ano, 5, 1), "Paciente fictícia", new DateOnly(ano, 5, 1));
+        await _db.SaveChangesAsync();
+
+        // A composição de antes: o ano inteiro de lançamentos, filtrado em memória.
+        var doAno = await _repo.LancamentosNoPeriodoAsync(new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31));
+        var abertas = (await _repo.LancamentosComVencimentoAteAsync(Dia.AddYears(2), TipoLancamento.Saida))
+            .Where(l => l.Status == StatusLancamento.Previsto);
+        var esperado = Clinica.Application.Modelos.FornecedoresDaClinica.Montar(ano,
+            doAno.Where(l => l.Status == StatusLancamento.Realizado).Concat(abertas),
+            await _repo.MovimentosNoPeriodoAsync(new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31)), [], Dia);
+
+        var pagas = await _repo.SaidasPagasNoPeriodoAsync(new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31));
+        pagas.Should().HaveCount(2).And.OnlyContain(l => l.Tipo == TipoLancamento.Saida && l.Status == StatusLancamento.Realizado);
+        (await new FornecedoresService(_repo).QuadroAsync(ano, Dia)).Should().BeEquivalentTo(esperado);
+    }
+
     private static ContadoresDosSetoresService Contadores(ClinicaRepositorio repo, Clinica.Application.Abstracoes.ILeituraParalela? paralela = null)
     {
         var parametros = new ParametrosService(repo);

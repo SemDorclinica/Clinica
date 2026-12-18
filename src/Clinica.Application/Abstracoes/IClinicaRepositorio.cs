@@ -1947,6 +1947,20 @@ public interface IClinicaRepositorio
         DateOnly ate, TipoLancamento? tipo = null, CancellationToken ct = default, int? pacienteId = null);
 
     /// <summary>
+    /// QUANTAS contas estão vencidas em <paramref name="hoje"/>, por tipo (entrada = a receber, saída = a
+    /// pagar): a regra de <c>LancamentoFinanceiro.EstaVencido</c> (prevista, vencimento antes de hoje),
+    /// contada no banco. É o contador da barra do Gerente v2: ele só precisa do número.
+    /// </summary>
+    Task<IReadOnlyDictionary<TipoLancamento, int>> ContasVencidasPorTipoAsync(DateOnly hoje, CancellationToken ct = default);
+
+    /// <summary>
+    /// As SAÍDAS pagas no período, pela data do pagamento (<c>DataPagamento ?? Data</c>, a do fluxo), sem
+    /// rastreio e sem ficha nem categoria: o que a aba Fornecedores soma. A leitura do ano inteiro de
+    /// lançamentos (entradas incluídas) que ela fazia era para usar só estas.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> SaidasPagasNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    /// <summary>
     /// Quais das origens de recorrência informadas já existem. É a checagem de
     /// idempotência da geração: uma consulta em bloco em vez de uma por ocorrência.
     /// </summary>

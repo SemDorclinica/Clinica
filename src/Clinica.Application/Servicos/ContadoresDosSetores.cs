@@ -89,11 +89,12 @@ public sealed class ContadoresDosSetoresService(
     private async Task<int> ConveniosAsync(DateOnly hoje, CancellationToken ct)
         => ContarConvenios(await previsao.AvisosDoMesAsync(hoje, ct));
 
+    // A MESMA regra de A receber e A pagar (ContasService.VencidasAsync), contada no banco.
     private async Task<(int AReceber, int APagar)> ContasVencidasAsync(DateOnly hoje, CancellationToken ct)
     {
-        var vencidas = await contas.VencidasAsync(hoje, ct: ct);
-        return (vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada),
-            vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Saida));
+        var vencidas = await contas.ContarVencidasAsync(hoje, ct);
+        return (vencidas.GetValueOrDefault(Clinica.Domain.Entities.TipoLancamento.Entrada),
+            vencidas.GetValueOrDefault(Clinica.Domain.Entities.TipoLancamento.Saida));
     }
 
     private async Task<int> EstoqueAsync(DateOnly hoje, CancellationToken ct)

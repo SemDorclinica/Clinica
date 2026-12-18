@@ -264,6 +264,17 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
+    {
+        // Dez/2026 (Gerente v2): o contador de Entradas/Saídas conta no banco; Fornecedores lê só as saídas pagas.
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        repo.ConsultaContasVencidasPorTipo(new(2026, 12, 18)).ToQueryString().Should().Contain("count(*)").And.Contain("GROUP BY");
+        repo.ConsultaSaidasPagasNoPeriodo(new(2026, 1, 1), new(2026, 12, 31)).ToQueryString()
+            .Should().Contain("COALESCE").And.NotContain("FotoMiniatura");
+    }
+
+    [Fact]
     public void Agendamentos_para_leitura_traduz_sem_foto_do_paciente()
     {
         using var db = Postgres();
