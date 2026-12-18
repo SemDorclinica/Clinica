@@ -15,6 +15,9 @@
                      Subtitulo="Quanto cada profissional recebe pelas sessões que atendeu.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao" disabled="@(!Pode(Permissao.VerFinanceiro) || _linhas is not { Count: > 0 })"
+                title="@(Pode(Permissao.VerFinanceiro) ? "Cada sessão do mês, com a base, a regra e o repasse" : "Seu acesso não permite exportar dados financeiros.")"
+                @onclick="ExportarAsync"><Icone Nome="baixar" />Exportar CSV</button>
     </CabecalhoPagina>
 
     @if (_naoVerificado)
@@ -203,6 +206,24 @@
     }
 
     private Task IrParaRegrasAsync() => Host.NavegarAsync("repasse-medico");
+
+    // A planilha que vai ao profissional e ao contador: as sessões do mês e o total de cada um.
+    private async Task ExportarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "exportar o repasse do mês")) return;
+        if (_linhas is not { Count: > 0 } linhas) return;
+        try
+        {
+            var erro = await Host.ExportarCsvAsync(ContaDoRepasseDoMes.CabecalhoCsv, ContaDoRepasseDoMes.LinhasCsv(linhas),
+                $"repasse-{_mes:yyyy-MM}.csv");
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês não pôde ser exportado", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
 
     private async Task ApurarAsync(LinhaDoRepasseDoMes l)
     {

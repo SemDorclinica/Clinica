@@ -1,3 +1,4 @@
+using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 
@@ -71,6 +72,36 @@ public static class ContaDoRepasseDoMes
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.AApurar).Sum(l => l.Valor),
         linhas.Sum(l => l.Sessoes),
         linhas.Count(l => l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.Apurado));
+
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    public static readonly IReadOnlyList<string> CabecalhoCsv =
+        ["Profissional", "Data", "Paciente", "Convênio", "Tipo", "Base", "Regra", "Repasse", "Situação"];
+
+    /// <summary>
+    /// A planilha do repasse do mês: uma linha por item (o que se confere com o profissional) e, depois
+    /// dos itens de cada um, a linha "Total" com as sessões e o valor que a clínica deve — o APURADO
+    /// quando a apuração existe (o gravado manda, mesmo que a tabela tenha mudado depois), senão o
+    /// calculado. Item sem regra sai com "sem regra" e repasse zero, como na tela. Base zero é
+    /// "sem preço": convênio sem preço na tabela não é atendimento de valor zero.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<string>> LinhasCsv(IEnumerable<LinhaDoRepasseDoMes> linhas)
+    {
+        var saida = new List<IReadOnlyList<string>>();
+        foreach (var l in linhas)
+        {
+            var situacao = Rotulo(l.Situacao);
+            foreach (var i in l.Itens.OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCulture))
+                saida.Add([l.Profissional, i.Data.ToString("dd/MM/yyyy", PtBr), i.Paciente, i.Convenio, i.Tipo,
+                    i.Base > 0m ? Dinheiro(i.Base) : "sem preço", i.Regra ?? "sem regra", Dinheiro(i.Valor), situacao]);
+            saida.Add([l.Profissional, "Total", $"{l.Sessoes.ToString(PtBr)} sessões", "", "",
+                Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base), l.RegraDescricao,
+                l.Situacao == SituacaoDoRepasseDoMes.SemRegra ? "—" : Dinheiro(l.Valor), situacao]);
+        }
+        return saida;
+    }
+
+    private static string Dinheiro(decimal v) => v.ToString("C", PtBr);
 
     public static string Rotulo(SituacaoDoRepasseDoMes s) => s switch
     {
