@@ -68,7 +68,8 @@
                                         <span class="principal">@l.Convenio</span>
                                         @if (l.Referencias.Count > 0) { <div class="suave">@string.Join(", ", l.Referencias)</div> }
                                     </td>
-                                    <td class="direita numero">@l.Atendimentos.Count@(l.SemPreco > 0 ? $" · {l.SemPreco} com parte sem preço" : null)</td>
+                                    <td class="direita numero">@(l.Atendimentos.Count)
+                                        @if (l.SemPreco > 0) { <span class="secundario">@l.SemPreco com parte sem preço</span> }</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
                                     <td class="direita numero">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
                                     <td class="direita numero @(l.Diferenca is < 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")</td>
