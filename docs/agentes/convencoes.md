@@ -5,7 +5,7 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (225 tópicos, na ordem do arquivo)
+## Índice (226 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -192,6 +192,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
 - Três armadilhas de XAML que a releitura do próprio diff pegou
 - Classe de tela Blazor nova leva o PREFIXO da tela: `entrada`, `saida` e `dica` já são do comum
 - Arquivo novo da prévia que uma SEMENTE usa entra também no `ValidarLayoutWindows.csproj`
+- Semente que ALTERA agendamento passa pela trava da agenda protegida no Postgres
 - `textarea` herda a fonte da casa pela regra COMUM, não por remendo de tela
 - Parâmetro `string` de componente Razor recebe expressão com `@`; sem ela recebe o TEXTO
 - Semente com data relativa a "hoje" respeita a JORNADA de quem tem agenda protegida
@@ -5031,6 +5032,14 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e le
   `compilar-sombra` acusou. E o validador não tem `using System.IO` implícito. Antes de commitar
   uma semente que usa arquivo de fora de `Sementes/`: `grep -rn "PreviaBlazor/Sementes" --include=*.csproj`
   e inclua o arquivo em todos.
+
+- **Semente que ALTERA agendamento passa pela trava da agenda protegida no Postgres** (dez/2026,
+  ocupação por sala). A semente da prévia distribuía salas pelos horários sem sala; no SQLite passou,
+  e no job `postgres` do CI o gatilho da agenda protegida reconferiu cada linha alterada e recusou
+  as que cruzavam um bloqueio ("existe um bloqueio neste intervalo") — e como `BancoDasTelas` semeia
+  tudo de uma vez, caíram TODAS as classes que usam o banco das telas. Semente que mexe em
+  `Agendamentos` filtra os que cruzam `BloqueiosAgenda` e roda uma família com
+  `CLINICA_TESTES_POSTGRES` antes do push.
 
 - **`textarea` herda a fonte da casa pela regra COMUM, não por remendo de tela** (out/2026,
   WhatsApp nativo). O `clinica.css` fazia `button,select,input{font:inherit}` e deixava o
