@@ -36,8 +36,8 @@ public class NavegacaoGerenteV2Tests
     public void Os_contadores_de_pendencia_apontam_para_setores_do_mapa()
     {
         var setores = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).ToHashSet();
-        Assert.Contains(Clinica.Application.Servicos.ContadoresDosSetoresService.SetorGuias, setores);
-        Assert.Contains(Clinica.Application.Servicos.ContadoresDosSetoresService.SetorConvenios, setores);
+        foreach (var setor in Clinica.Application.Servicos.ContadoresDosSetoresService.Setores)
+            Assert.Contains(setor, setores);
     }
 
     [Fact]

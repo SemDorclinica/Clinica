@@ -30,7 +30,8 @@ public class ContadoresDosSetoresTests : IDisposable
         _repo = new ClinicaRepositorio(_db);
         _parametros = new ParametrosService(_repo);
         _servico = new ContadoresDosSetoresService(new PendenciaService(_repo, _parametros), _parametros,
-            new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), _parametros));
+            new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), _parametros),
+            new ContasService(_repo), new EstoqueService(_repo));
     }
 
     [Theory]
@@ -120,6 +121,34 @@ public class ContadoresDosSetoresTests : IDisposable
 
         // Tabela vazia: os dois avisos da Petrobras (consulta e acupuntura) e a Unimed sem prazo.
         contadores[ContadoresDosSetoresService.SetorConvenios].Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Entradas_saidas_e_estoque_contam_so_o_que_ja_venceu_ou_falta()
+    {
+        var Hoje = new DateOnly(2026, 7, 20);
+        // Contas: vencida ontem conta; vence hoje, paga e cancelada não.
+        _db.Lancamentos.AddRange(
+            new LancamentoFinanceiro { Descricao = "Luz", Tipo = TipoLancamento.Saida, Status = StatusLancamento.Previsto, Valor = 120, Data = Hoje, DataVencimento = Hoje.AddDays(-1) },
+            new LancamentoFinanceiro { Descricao = "Água", Tipo = TipoLancamento.Saida, Status = StatusLancamento.Previsto, Valor = 80, Data = Hoje, DataVencimento = Hoje },
+            new LancamentoFinanceiro { Descricao = "Aluguel", Tipo = TipoLancamento.Saida, Status = StatusLancamento.Realizado, Valor = 900, Data = Hoje, DataVencimento = Hoje.AddDays(-5), DataPagamento = Hoje.AddDays(-5) },
+            new LancamentoFinanceiro { Descricao = "Sessão", Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Previsto, Valor = 150, Data = Hoje, DataVencimento = Hoje.AddDays(-10) },
+            new LancamentoFinanceiro { Descricao = "Sessão cancelada", Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Cancelado, Valor = 150, Data = Hoje, DataVencimento = Hoje.AddDays(-10) });
+        await _db.SaveChangesAsync();
+
+        // Estoque: um item abaixo do mínimo, um lote vencido, e um lote que só VENCE em 30 dias (não conta).
+        var estoque = new EstoqueService(_repo);
+        var agulha = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Agulha", Unidade = "un", EstoqueMinimo = 100m, Ativo = true }, "gerente");
+        await estoque.EntrarAsync(agulha.Id, 50m, data: Hoje.AddDays(-30));
+        var moxa = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Moxa", Unidade = "un", EstoqueMinimo = 0m, Ativo = true }, "gerente");
+        await estoque.EntrarAsync(moxa.Id, 10m, validade: Hoje.AddDays(-2), data: Hoje.AddDays(-40), lote: "V1");
+        await estoque.EntrarAsync(moxa.Id, 10m, validade: Hoje.AddDays(30), data: Hoje.AddDays(-40), lote: "V2");
+
+        var lidos = await _servico.LerAsync(Hoje);
+
+        lidos[ContadoresDosSetoresService.SetorSaidas].Should().Be(1);
+        lidos[ContadoresDosSetoresService.SetorEntradas].Should().Be(1);
+        lidos[ContadoresDosSetoresService.SetorEstoque].Should().Be(2);
     }
 
     public void Dispose()

@@ -56,7 +56,7 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
         }
         Sincronizar();
         _servicos = servicos;
-        _comContadores = _vm.Itens.Any(i => i.Chave is ContadoresDosSetoresService.SetorGuias or ContadoresDosSetoresService.SetorConvenios);
+        _comContadores = _vm.Itens.Any(i => ContadoresDosSetoresService.Setores.Contains(i.Chave));
         if (_comContadores) _ = LerContadoresAsync();
     }
 

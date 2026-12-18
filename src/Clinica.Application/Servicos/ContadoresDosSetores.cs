@@ -14,18 +14,31 @@ namespace Clinica.Application.Servicos;
 /// <item><b>Convênios</b> ("preço ou prazo faltando"): os pares convênio × tipo sem preço vigente
 /// (<see cref="AvisosDePrecoDoConvenio"/>) e as operadoras com guia no mês e sem prazo de pagamento —
 /// os MESMOS avisos da Previsão. Guia não conta aqui.</item>
+/// <item><b>Entradas</b> e <b>Saídas</b>: a conta a receber e a conta a pagar VENCIDAS — a regra é a do
+/// próprio lançamento (<c>LancamentoFinanceiro.EstaVencido</c>: prevista, vencimento antes de hoje), a
+/// mesma que pinta a linha em A receber e A pagar. Vence hoje ainda não é atraso.</item>
+/// <item><b>Estoque</b>: o item ativo no mínimo ou abaixo dele (<c>SaldoItemEstoque.AbaixoDoMinimo</c>)
+/// e o lote com saldo e validade JÁ vencida. O lote que vence nos próximos 60 dias é aviso da aba
+/// Validades, não pendência: não conta.</item>
 /// </list>
 /// "Lote enviado sem retorno" e "guia baixada fora de lote" não têm regra de prazo no sistema, e por
 /// isso não entram: inventar o prazo seria uma garantia aparente.
 /// </summary>
 public sealed class ContadoresDosSetoresService(
-    PendenciaService pendencias, ParametrosService parametros, PrevisaoDeRecebimentoService previsao)
+    PendenciaService pendencias, ParametrosService parametros, PrevisaoDeRecebimentoService previsao,
+    ContasService contas, EstoqueService estoque)
 {
     /// <summary>A chave do setor Guias no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
     public const string SetorGuias = "v2-guias";
 
     /// <summary>A chave do setor Convênios no mapa v2.</summary>
     public const string SetorConvenios = "v2-convenios";
+
+    /// <summary>As chaves de Entradas, Saídas e Estoque no mapa v2.</summary>
+    public const string SetorEntradas = "v2-entradas", SetorSaidas = "v2-saidas", SetorEstoque = "v2-estoque";
+
+    /// <summary>Todos os setores que podem ter contador (o teste do mapa confere que cada um existe).</summary>
+    public static readonly IReadOnlyList<string> Setores = [SetorEntradas, SetorSaidas, SetorGuias, SetorConvenios, SetorEstoque];
 
     /// <summary>Lê os dois contadores, em FILA (mesmo repositório). Setor sem nada a resolver fica fora do dicionário.</summary>
     public async Task<IReadOnlyDictionary<string, int>> LerAsync(DateOnly hoje, CancellationToken ct = default)
@@ -41,7 +54,14 @@ public sealed class ContadoresDosSetoresService(
         var avisos = await previsao.AvisosDasGuiasAsync(doMes, hoje, ct);
         var convenios = ContarConvenios(avisos);
 
-        return Montar(guias, convenios);
+        var vencidas = await contas.VencidasAsync(hoje, ct: ct);
+        var aReceber = vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada);
+        var aPagar = vencidas.Count(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Saida);
+
+        var repor = (await estoque.AbaixoDoMinimoAsync(ct)).Count;
+        var lotesVencidos = (await estoque.ValidadesAsync(hoje, ct: ct)).Count(v => v.Vencido(hoje));
+
+        return Montar(guias, convenios, aReceber, aPagar, repor + lotesVencidos);
     }
 
     /// <summary>Preço faltando (um por convênio × tipo) mais operadora sem prazo.</summary>
@@ -49,11 +69,14 @@ public sealed class ContadoresDosSetoresService(
         => avisos.AvisosDePreco.Count + avisos.ConveniosSemPrazo.Count;
 
     /// <summary>Só entra o setor que tem algo a resolver: contador zero não aparece.</summary>
-    public static IReadOnlyDictionary<string, int> Montar(int guias, int convenios)
+    public static IReadOnlyDictionary<string, int> Montar(int guias, int convenios, int entradas = 0, int saidas = 0, int estoque = 0)
     {
         var d = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (entradas > 0) d[SetorEntradas] = entradas;
+        if (saidas > 0) d[SetorSaidas] = saidas;
         if (guias > 0) d[SetorGuias] = guias;
         if (convenios > 0) d[SetorConvenios] = convenios;
+        if (estoque > 0) d[SetorEstoque] = estoque;
         return d;
     }
 
