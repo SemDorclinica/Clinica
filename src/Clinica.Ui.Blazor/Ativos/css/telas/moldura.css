@@ -40,6 +40,9 @@
   text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario);
   transition:background var(--duracao-rapida) var(--ease-padrao)}
 .moldura-submenu button:hover{background:var(--fundo)}
+/* Pelo teclado (setas, dez/2026) o item com foco marca como o hover, com o anel por dentro: o de fora
+   encostava no item vizinho e na borda da lista. */
+.moldura-submenu button:focus-visible{background:var(--fundo);outline:2px solid var(--foco);outline-offset:-2px}
 .moldura-submenu button.ativo{background:var(--acento-suave)}
 .moldura-submenu button.ativo .moldura-item-rotulo{color:var(--acento);font-weight:600}
 .moldura-item-descricao{font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1.35}
@@ -52,7 +55,9 @@
   max-height:360px;overflow-y:auto;min-width:260px}
 .moldura-resultados button{width:100%;border:0;background:transparent;text-align:left;padding:var(--space-2) var(--space-3);
   border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario)}
-.moldura-resultados button:hover{background:var(--acento-suave)}
+.moldura-resultados button:hover{background:var(--fundo)}
+/* A linha marcada pelas setas é a que o Enter abre: a mesma pílula azul do item ativo do menu. */
+.moldura-resultados button.marcado{background:var(--acento-suave)}
 .moldura-sem-resultado{padding:var(--space-2) var(--space-3);color:var(--texto-secundario)}
 
 /* ---------- Ações à direita ---------- */
@@ -162,6 +167,18 @@
 /* Gerente v2 (18/12/2026): a marca não repete o setor ativo que já está logo ao lado, numa tela de até 1280 px. */
 @media (max-width:1280px){
   .moldura-topo.navegacao-v2 .moldura-app,.moldura-topo.navegacao-v2 .moldura-separador{display:none}
+}
+/* Gerente v2 (18/12/2026): a barra tem três áreas, não as dez do menu antigo — cabe na MESMA linha da marca
+   e da busca até 1024 px. A segunda linha só gastava 42 px de altura do palco para três botões. */
+@media (min-width:641px) and (max-width:1300px){
+  .moldura-topo.navegacao-v2{flex-wrap:nowrap}
+  .moldura-topo.navegacao-v2 .moldura-nav{order:initial;flex-basis:auto;padding-bottom:0}
+  .moldura-topo.navegacao-v2 .moldura-busca{min-width:160px}
+}
+/* Na linha única de 1024 px, um nome longo ("Maria Aparecida dos Santos") não empurra a busca para fora:
+   corta com reticências, e o nome inteiro continua no title do botão da conta. */
+@media (min-width:641px) and (max-width:1100px){
+  .moldura-topo.navegacao-v2 .moldura-usuario-nome{max-width:120px}
 }
 
 /* Celular (nov/2026, a gestão no navegador). Os apps do computador nunca chegam a 640 px; quem
