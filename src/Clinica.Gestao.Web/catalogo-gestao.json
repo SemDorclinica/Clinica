@@ -661,6 +661,19 @@
     "componente": "CustoDeTaxasEImpostos"
    },
    {
+    "chave": "demonstrativos-convenio",
+    "rotulo": "Demonstrativos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Demonstrativos"
+   },
+   {
     "chave": "direcao-administracao",
     "rotulo": "Administração",
     "descricao": null,

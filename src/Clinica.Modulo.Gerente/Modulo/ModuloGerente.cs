@@ -107,6 +107,7 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveFolgasFerias = "folgas-ferias";
     /// <summary>Fornecedores: o nome das contas a pagar e das compras do estoque, com o que está em aberto e o pago no ano.</summary>
     public const string ChaveFornecedores = "fornecedores";
+    public const string ChaveDemonstrativos = "demonstrativos-convenio";
 
     public string Nome => "Direção";
 
@@ -377,6 +378,12 @@ public sealed class ModuloGerente : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
+        new ItemMenuModulo
+        {
+            Chave = ChaveDemonstrativos, Rotulo = "Demonstrativos", Glifo = "\uE9F9", Icone = "doc",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
         new ItemMenuModulo
@@ -430,6 +437,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveApuracao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AtendimentosEApuracao), servicos),
         ChavePrevisaoConvenio => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), servicos),
         ChaveFornecedores => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fornecedores), servicos),
+        ChaveDemonstrativos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Demonstrativos), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };

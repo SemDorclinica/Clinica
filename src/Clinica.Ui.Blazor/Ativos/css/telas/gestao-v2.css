@@ -4,3 +4,8 @@
 .folgas-ferias tr.suave .principal{color:var(--texto-secundario);font-weight:500}
 .folgas-ferias td:first-child .selo{margin-left:var(--space-2);vertical-align:middle}
 .fornecedores td.direita .selo{display:block;width:max-content;margin:var(--space-1) 0 0 auto}
+
+/* Demonstrativos: as guias do lote abrem embaixo da linha, num recuo leve. */
+.demonstrativos tr.demonstrativo-guias > td{background:var(--fundo);padding:var(--space-2) var(--space-3) var(--space-3) var(--space-6)}
+.demonstrativos tr.demonstrativo-guias .lista{margin:0}
+.demonstrativos td .selo{margin-left:var(--space-1);vertical-align:middle}

@@ -1,0 +1,171 @@
+@*
+  DEMONSTRATIVOS (Gerente v2, Convênios, #108 etapa B item 4). A pergunta: "o convênio pagou o que
+  devia, lote a lote?". O previsto é o preço da tabela; o recebido é o MESMO da Previsão (a entrada
+  realizada ligada à guia), com a referência do pagamento que o lançamento guarda. O que pede ação
+  (pago a menor, pago em parte, esperando) vem primeiro. A regra mora em DemonstrativosDoMes
+  (Application, com teste); esta tela não lança pagamento: ela leva a A receber.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina demonstrativos @(Carregando && _linhas is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Demonstrativos"
+                     Subtitulo="Confira o que cada convênio pagou contra a tabela.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao primario" @onclick='() => IrAsync("contas-receber")'><Icone Nome="entrada" />Abrir A receber</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler os demonstrativos" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_linhas is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="60%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var r = DemonstrativosDoMes.Resumir(_linhas);
+        <section class="kpis" aria-label="Resumo dos demonstrativos">
+            <Kpi Rotulo="Previsto pela tabela" Valor="@Formato.Dinheiro(r.Previsto)" Icone="documento" Tom="neutro"
+                 Nota="@(r.SemPreco > 0 ? $"{r.SemPreco} guia(s) sem preço, fora da soma" : $"{r.Guias} guia(s) com baixa")" />
+            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(r.Recebido)" Icone="entrada" Tom="neutro" Nota="o mesmo da Previsão" />
+            <Kpi Rotulo="Pago a menor" Valor="@Formato.Dinheiro(r.PagoAMenor)" Icone="alerta"
+                 Tom="@(r.PagoAMenor > 0m ? "perigo" : "neutro")" ClasseValor="@(r.PagoAMenor > 0m ? "tom-perigo" : null)"
+                 Nota="@(r.PagoAMenor > 0m ? "nas guias já pagas" : "nada pago abaixo da tabela")" />
+            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(r.FaltaReceber)"
+                 Icone="relogio" Tom="neutro" Nota="guias sem pagamento, fora as glosadas" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Lotes e guias">
+            <div class="cartao-titulo"><div><h2>Por lote</h2><p>@Formato.Mes(_mes) · guias atendidas no mês, com baixa ou pagamento</p></div></div>
+            @if (_linhas.Count == 0)
+            {
+                <EstadoVazio Icone="documento" Titulo="Nenhuma guia com baixa neste mês"
+                             Descricao="Quando a guia do mês tiver número e entrar em lote, o lote aparece aqui para conferir o pagamento." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr><th>Lote</th><th>Convênio</th><th class="direita">Guias</th><th class="direita">Previsto</th>
+                                <th class="direita">Recebido</th><th class="direita">Diferença</th><th>Referência</th><th>Situação</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _linhas)
+                            {
+                                var aberta = _abertas.Contains(l.Chave);
+                                <tr @key="l.Chave">
+                                    <td class="nao-quebra">
+                                        <span class="principal">@(l.LoteNumero is { } n ? $"Lote {n}" : "Sem lote")</span>
+                                        @if (l.EnviadoEm is { } e) { <div class="suave">enviado @e.ToString("dd/MM", Formato.PtBr)</div> }
+                                    </td>
+                                    <td>@l.Convenio</td>
+                                    <td class="direita numero">@l.Guias.Count@(l.Glosadas > 0 ? $" · {l.Glosadas} glosada(s)" : null)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
+                                    <td class="direita numero">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
+                                    <td class="direita numero @(l.Diferenca is < 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")</td>
+                                    <td>@(l.Referencias.Count > 0 ? string.Join(", ", l.Referencias) : "—")</td>
+                                    <td class="nao-quebra"><Selo Tom="@DemonstrativosDoMes.Tom(l.Situacao)">@DemonstrativosDoMes.Rotulo(l.Situacao)</Selo></td>
+                                    <td class="direita">
+                                        <button type="button" class="botao fantasma" aria-expanded="@(aberta ? "true" : "false")"
+                                                aria-label="@(aberta ? "Esconder as guias" : "Ver as guias")" title="@(aberta ? "Esconder as guias" : "Ver as guias")"
+                                                @onclick="() => Alternar(l.Chave)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
+                                    </td>
+                                </tr>
+                                @if (aberta)
+                                {
+                                    <tr class="demonstrativo-guias"><td colspan="9">
+                                        <table class="lista">
+                                            <thead><tr><th>Atendimento</th><th>Paciente</th><th>Guia</th><th>Tipo</th><th class="direita">Previsto</th><th class="direita">Recebido</th><th class="direita">Diferença</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var g in l.Guias)
+                                                {
+                                                    <tr @key="g.CodigoId">
+                                                        <td class="nao-quebra">@g.Data.ToString("dd/MM", Formato.PtBr)</td>
+                                                        <td>@g.Paciente</td>
+                                                        <td class="nao-quebra">@(g.NumeroGuia ?? "—")@if (g.Glosada) { <Selo Tom="perigo">glosada</Selo> }</td>
+                                                        <td>@g.Tipo</td>
+                                                        <td class="direita numero">@(g.Previsto is { } p ? Formato.Dinheiro(p) : "sem preço")</td>
+                                                        <td class="direita numero">@(g.Recebido > 0m ? Formato.Dinheiro(g.Recebido) : "—")</td>
+                                                        <td class="direita numero @(g.Diferenca is < 0m ? "tom-perigo" : null)">@(g.Diferenca is { } dg ? Formato.DinheiroComSinal(dg) : "—")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private IReadOnlyList<LinhaDoDemonstrativo>? _linhas;
+    private readonly HashSet<string> _abertas = [];
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private void Alternar(string chave)
+    {
+        if (!_abertas.Remove(chave)) _abertas.Add(chave);
+    }
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = new DateOnly(mes.Year, mes.Month, 1);
+        _abertas.Clear();
+        return CarregarAsync();
+    }
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "ver os demonstrativos")) return;
+        var geracao = ++_geracao;
+        var mes = _mes;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var guias = await escopo.ServiceProvider.GetRequiredService<DemonstrativosService>().GuiasDoMesAsync(mes);
+            if (geracao != _geracao || Descartada) return;
+            _linhas = DemonstrativosDoMes.Montar(guias);
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — demonstrativos falharam", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+}

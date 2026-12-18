@@ -53,7 +53,9 @@
 
         <section class="kpis" aria-label="Resumo da previsão">
             <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{guias} guias")" />
-            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso" />
+            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso">
+                <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver lote a lote<Icone Nome="direita" /></button>
+            </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(previsto - recebido)" Icone="cofre" Tom="@(previsto - recebido > 0m ? "aviso" : "sucesso")" Nota="ainda a receber" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="contadas, fora dos valores" />
         </section>

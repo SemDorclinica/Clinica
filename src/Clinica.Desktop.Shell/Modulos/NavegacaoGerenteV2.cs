@@ -69,9 +69,9 @@ public static class NavegacaoGerenteV2
             ("Lotes e XML TISS", "faturamento-tiss"), ("Glosas e recursos", "faturamento-glosas"),
             ("Não conformidades", "faturamento-nc"), ("Faturados", "faturamento-faturados")),
         new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "cartao",
-            ("Previsão e recebimento", "gestao-previsao-convenio"), ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
-            ("Rentabilidade", "rentabilidade-convenio"), ("Relatórios de guias", "faturamento-relatorios"),
-            ("Regras TISS", "faturamento-parametros")),
+            ("Previsão e recebimento", "gestao-previsao-convenio"), ("Demonstrativos", "demonstrativos-convenio"),
+            ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
+            ("Rentabilidade", "rentabilidade-convenio"), ("Relatórios de guias", "faturamento-relatorios")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
             ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasses", "repasses"),
             ("Regras de repasse", "repasse-medico"), ("Folgas e férias", "folgas-ferias")),
@@ -82,7 +82,7 @@ public static class NavegacaoGerenteV2
             ("Resultado do mês", "resultado"), ("Produção", "producao"), ("Tendências", "tendencias"),
             ("Margem por sessão", "margem-por-sessao"), ("Metas", "metas"), ("Projeção 90 dias", "projecao-caixa")),
         new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
-            ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Importar pacientes", "importar-pacientes"),
+            ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Regras TISS", "faturamento-parametros"),
             ("Documentos emitidos", "documentos-emitidos"), ("Histórico de alterações", "auditoria"),
             ("Guarda do prontuário", "guarda-prontuario")),
     ];
@@ -114,7 +114,10 @@ public static class NavegacaoGerenteV2
         "contas", "fluxo-caixa",
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
-        "agenda", "equipe", "consultorio-agenda"
+        "agenda", "equipe", "consultorio-agenda",
+        // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
+        // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca.
+        "importar-pacientes"
     };
 
     /// <summary>

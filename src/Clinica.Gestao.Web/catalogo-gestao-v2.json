@@ -648,6 +648,19 @@
     "componente": "CustoDeTaxasEImpostos"
    },
    {
+    "chave": "demonstrativos-convenio",
+    "rotulo": "Demonstrativos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Demonstrativos"
+   },
+   {
     "chave": "direcao-administracao",
     "rotulo": "Administração",
     "descricao": null,
@@ -1330,7 +1343,7 @@
     "chave": "importar-pacientes",
     "rotulo": "Importar pacientes",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "EditarPaciente"
     ],
@@ -1903,7 +1916,7 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "EditarPaciente",
+     "ConfigurarFaturamento",
      "GerenciarUsuarios",
      "VerAuditoria",
      "VerDocumentos"
@@ -1919,8 +1932,8 @@
       "chave": "acessos"
      },
      {
-      "rotulo": "Importar pacientes",
-      "chave": "importar-pacientes"
+      "rotulo": "Regras TISS",
+      "chave": "faturamento-parametros"
      },
      {
       "rotulo": "Documentos emitidos",
@@ -1983,7 +1996,6 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "ConfigurarFaturamento",
      "VerFinanceiro",
      "VerIndicadores"
     ],
@@ -1992,6 +2004,10 @@
      {
       "rotulo": "Previsão e recebimento",
       "chave": "gestao-previsao-convenio"
+     },
+     {
+      "rotulo": "Demonstrativos",
+      "chave": "demonstrativos-convenio"
      },
      {
       "rotulo": "Tabela de preço",
@@ -2008,10 +2024,6 @@
      {
       "rotulo": "Relatórios de guias",
       "chave": "faturamento-relatorios"
-     },
-     {
-      "rotulo": "Regras TISS",
-      "chave": "faturamento-parametros"
      }
     ],
     "componente": null

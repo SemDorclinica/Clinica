@@ -272,3 +272,21 @@ Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente
 **UX** um grupo, um nome; a Mesa continua a abertura e a agenda fica num setor só. **DX** o mapa só
 perdeu entradas; a regra mora num lugar (`NavegacaoGerenteV2`) e a chave é lida igual no app e na web.
 **CX** nenhuma tela some e nada muda com a chave desligada, nem na web.
+
+### Etapa B (18/12/2026, #108): as abas novas e o contador
+
+O mapa é o da rev. 6 (dez setores, até seis abas). A etapa B acrescentou, sem cadastro novo:
+
+- **Equipe e repasse → Folgas e férias** (`folgas-ferias`): o bloqueio de agenda POR PROFISSIONAL, lido
+  como ausência (férias, folga, outra) e com as sessões a remarcar.
+- **Saídas → Fornecedores** (`fornecedores`): o nome da conta a pagar e da compra do estoque, agrupado.
+- **Resultados → Projeção 90 dias** abre também o Fluxo de caixa mês a mês (o alternador no topo); a
+  chave `fluxo-caixa` leva para lá.
+- **Convênios → Demonstrativos** (`demonstrativos-convenio`): o pago por lote contra a tabela. Convênios
+  já tinha seis abas: **Regras TISS** (configuração) foi para a **Administração**, no lugar de
+  **Importar pacientes**, que é de uma vez só e continua pela busca e pelo endereço.
+- **Contador por setor** só em Guias e Convênios (regra em `ContadoresDosSetoresService`, com teste): o
+  grupo mostra a soma e acima de 99 aparece "99+".
+
+**UX** cada pergunta nova ganhou uma aba onde a pessoa já procura. **DX** nenhuma tabela nova; toda
+conta mora na Application com teste. **CX** nada disso aparece com a chave `GerenteV2Navegacao` desligada.
