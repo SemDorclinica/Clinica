@@ -25,7 +25,11 @@ public class AcabamentoDeDesignDaRodadaTests
     [Fact]
     public void Equipe_tem_botoes_com_nome_visivel_e_alvo_de_48px()
     {
-        Ler("src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor").Should().Contain("/>Horário</button>").And.Contain("/>Fechar agenda</button>");
+        // O nome aparece em tela larga; a 1280 e abaixo o botão fica só com o ícone (QA #63, rodada 2) e
+        // o nome continua no aria-label, então leitor de tela e dica seguem dizendo o que ele faz.
+        Ler("src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor").Should()
+            .Contain("aria-label=\"Horário de atendimento\"><Icone Nome=\"relogio\" /><span class=\"rotulo-largo\">Horário</span></button>")
+            .And.Contain("aria-label=\"Fechar a agenda deste profissional\"><Icone Nome=\"calendario\" /><span class=\"rotulo-largo\">Fechar agenda</span></button>");
         Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-equipe.css").Should().Contain("min-height:48px");
     }
 
