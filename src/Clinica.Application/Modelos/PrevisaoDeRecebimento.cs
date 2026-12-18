@@ -15,8 +15,7 @@ public sealed record GuiaNaPrevisao(
     decimal? ALancar,
     DateOnly? VencimentoLancado,
     decimal? PrecoDeTabela,
-    bool Eletro = false,
-    bool Obtido = false);
+    bool Eletro = false);
 
 /// <summary>Os avisos curtos da Mesa, repetidos na Previsão: prazo não informado e preço faltando.</summary>
 public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, IReadOnlyList<string> AvisosDePreco);
@@ -45,7 +44,6 @@ public sealed record PrevisaoDeRecebimento(
     decimal? Meta,
     IReadOnlyList<ConvenioNaPrevisao> PorConvenio,
     FaixaDaPrevisao? EletroContada = null,
-    int EletroSemSegundoCodigo = 0,
     IReadOnlyList<string>? ConveniosSemPrazo = null,
     IReadOnlyList<string>? AvisosDePreco = null)
 {
@@ -82,16 +80,11 @@ public static class PrevisaoDeRecebimentoDoMes
         var porConvenio = new Dictionary<string, (decimal Rec, decimal Val, decimal Apu, int Sem)>(StringComparer.OrdinalIgnoreCase);
         decimal recebido = 0, validado = 0, apurar = 0;
         int nRecebido = 0, nValidado = 0, nApurar = 0, semPreco = 0, validadoSemData = 0;
-        // Eletro: item próprio, só conta com o 2º código OBTIDO (baixa ou número real da guia); sem ele não há item (#15).
-        decimal eletroValor = 0; int nEletro = 0, eletroSemSegundo = 0;
+        // Eletro: item próprio, conta pelo atendimento como os outros (18/12/2026); só se mostra à parte.
+        decimal eletroValor = 0; int nEletro = 0;
 
         foreach (var g in guias)
         {
-            if (g.Eletro && !g.Baixada && !g.Obtido && g.Recebido <= 0m)
-            {
-                eletroSemSegundo++;
-                continue;
-            }
             porConvenio.TryGetValue(g.ConvenioCodigo, out var c);
             var antes = c.Rec + c.Val + c.Apu;
             if (g.Recebido > 0m)
@@ -144,7 +137,6 @@ public static class PrevisaoDeRecebimentoDoMes
             validadoSemData,
             meta is > 0m ? meta : null,
             linhas,
-            new FaixaDaPrevisao(eletroValor, nEletro),
-            eletroSemSegundo);
+            new FaixaDaPrevisao(eletroValor, nEletro));
     }
 }

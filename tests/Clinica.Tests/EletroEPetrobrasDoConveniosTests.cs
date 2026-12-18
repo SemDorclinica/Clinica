@@ -27,17 +27,16 @@ public class EletroEPetrobrasDoConveniosTests : IDisposable
 
     public void Dispose() { _db.Dispose(); _conn.Dispose(); }
 
-    private static GuiaNaPrevisao Eletro(bool baixada, bool obtido) =>
-        new(1, "UNIMED", baixada, 0m, null, null, 350m, Eletro: true, Obtido: obtido);
+    private static GuiaNaPrevisao Eletro(bool baixada) =>
+        new(1, "UNIMED", baixada, 0m, null, null, 350m, Eletro: true);
 
     [Fact]
-    public void Eletro_obtida_e_nao_baixada_entra_a_apurar_e_a_sem_codigo_fica_de_fora()
+    public void Eletro_conta_pelo_atendimento_sem_esperar_o_segundo_codigo()
     {
-        var p = PrevisaoDeRecebimentoDoMes.Montar([Eletro(false, true), Eletro(false, false)], [], null);
+        var p = PrevisaoDeRecebimentoDoMes.Montar([Eletro(false), Eletro(true)], [], null);
 
-        p.AApurarComPreco.Valor.Should().Be(350m);
-        p.EletroSemSegundoCodigo.Should().Be(1);
-        p.EletroContada!.Guias.Should().Be(1);
+        p.AApurarComPreco.Valor.Should().Be(700m);
+        p.EletroContada!.Guias.Should().Be(2);
         p.Fecha.Should().BeTrue();
     }
 

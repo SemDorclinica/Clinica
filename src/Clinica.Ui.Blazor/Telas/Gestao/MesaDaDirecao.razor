@@ -269,11 +269,7 @@
                             <div><dt title="Fora do total: sem preço cadastrado não há valor honesto para somar">Sem preço, a apurar</dt><dd>@pv.SemPreco atendimentos<small> · fora do total</small></dd></div>
                             @if (pv.EletroContada is { Guias: > 0 })
                             {
-                                <div><dt title="Item eletro das Unimed, já dentro do total, com o 2º código obtido">Eletro com 2º código</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.EletroContada.Valor)<small> · @pv.EletroContada.Guias atendimentos · já no total</small></dd></div>
-                            }
-                            @if (pv.EletroSemSegundoCodigo > 0)
-                            {
-                                <div><dt title="Sem o 2º código não há item de eletro; fora do total">Eletro sem 2º código</dt><dd>@pv.EletroSemSegundoCodigo atendimentos<small> · fora do total</small></dd></div>
+                                <div><dt title="Item eletro das Unimed, já dentro do total, contado pelo atendimento">Eletro</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.EletroContada.Valor)<small> · @pv.EletroContada.Guias atendimentos · já no total</small></dd></div>
                             }
                             <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
                         </dl>

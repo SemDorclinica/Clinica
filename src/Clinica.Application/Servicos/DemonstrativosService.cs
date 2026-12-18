@@ -41,8 +41,6 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
         foreach (var c in codigos)
         {
             var recebido = recebidoPorCodigo.GetValueOrDefault(c.Id);
-            // A eletro é item próprio e só existe com o 2º código obtido (regra da Previsão, #15).
-            if (c.Tipo == TipoCodigo.Eletroacupuntura && !c.Baixado && !c.CodigoObtido && recebido <= 0m) continue;
             var paciente = c.Atendimento!.Paciente!;
             var convenio = paciente.ConvenioCodigo ?? paciente.Convenio.ToString();
             if (string.Equals(convenio, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)) continue;

@@ -11,7 +11,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// #15 v2 (17/12/2026): o repasse de convênio sai do ATENDIDO a preço de tabela, não do recebido.
-/// Sem nenhum lançamento de entrada, a sessão de convênio paga repasse; a eletro só entra com o 2º código.
+/// Sem nenhum lançamento de entrada, a sessão de convênio paga repasse; a eletro conta pelo atendimento, sem esperar o 2º código.
 /// </summary>
 public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
 {
@@ -96,15 +96,15 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
     }
 
     [Fact]
-    public async Task Eletro_sem_segundo_codigo_fica_fora_da_base()
+    public async Task Eletro_sem_segundo_codigo_conta_pelo_atendimento()
     {
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: false);
 
         var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
 
-        r.ReceitaVinculada.Should().Be(106.33m);
-        r.Valor.Should().Be(53.17m);
+        r.ReceitaVinculada.Should().Be(350m, "sempre atendimento, nada de guia (18/12/2026)");
+        r.Valor.Should().Be(175m);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
     }
 
     [Fact]
-    public async Task Sessao_inteira_de_350_com_e_sem_o_segundo_codigo_a_50_por_cento()
+    public async Task Sessao_inteira_de_350_vale_o_mesmo_com_e_sem_o_segundo_codigo()
     {
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: true);
@@ -135,8 +135,8 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await _db.SaveChangesAsync();
 
         var sem = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
-        sem.ReceitaVinculada.Should().Be(106.33m);
-        sem.Valor.Should().Be(53.17m);
+        sem.ReceitaVinculada.Should().Be(350m);
+        sem.Valor.Should().Be(175m);
     }
 
     [Theory]

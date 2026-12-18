@@ -6,12 +6,11 @@ using FluentAssertions;
 
 namespace Clinica.Tests;
 
-/// <summary>A eletro das Unimed (#15): dois itens por sessão, eletro só com o 2º código, fixo uma vez.</summary>
+/// <summary>A eletro das Unimed (#15): dois itens por sessão, a eletro conta pelo atendimento, fixo uma vez.</summary>
 public class RepasseDaSessaoComEletroTests
 {
-    private static readonly ItemDaSessao Acu = new(TipoCodigo.Acupuntura, 106.33m, true);
-    private static readonly ItemDaSessao Eletro = new(TipoCodigo.Eletroacupuntura, 350m, true);
-    private static readonly ItemDaSessao EletroSemCodigo = new(TipoCodigo.Eletroacupuntura, 350m, false);
+    private static readonly ItemDaSessao Acu = new(TipoCodigo.Acupuntura, 106.33m);
+    private static readonly ItemDaSessao Eletro = new(TipoCodigo.Eletroacupuntura, 350m);
 
     [Fact]
     public void Percentual_incide_sobre_a_soma_dos_dois_itens()
@@ -28,14 +27,6 @@ public class RepasseDaSessaoComEletroTests
     }
 
     [Fact]
-    public void Eletro_sem_segundo_codigo_fica_fora_do_repasse()
-    {
-        RepasseDaSessaoComEletro.Calcular(BaseRepasse.PercentualDaReceita, 50m, null, [Acu, EletroSemCodigo])
-            .Should().Be(53.17m); // só a acupuntura: 106,33 x 50% = 53,165 -> 53,17
-        RepasseDaSessaoComEletro.ItensQueContam([Acu, EletroSemCodigo]).Should().ContainSingle(i => i.Tipo == TipoCodigo.Acupuntura);
-    }
-
-    [Fact]
     public void Ordem_invertida_dos_codigos_da_o_mesmo_resultado()
     {
         var a = RepasseDaSessaoComEletro.Calcular(BaseRepasse.PercentualDaReceita, 40m, null, [Acu, Eletro]);
@@ -44,18 +35,17 @@ public class RepasseDaSessaoComEletroTests
     }
 
     [Fact]
-    public void Previsao_so_conta_a_eletro_com_o_segundo_codigo_e_separa_as_que_faltam()
+    public void Previsao_conta_a_eletro_pelo_atendimento_com_ou_sem_baixa()
     {
         var guias = new List<GuiaNaPrevisao>
         {
-            new(1, "UnimedPadrao", true, 0m, null, null, 106.33m),                   // acupuntura, 1º código
-            new(2, "UnimedPadrao", true, 0m, null, null, 350m, Eletro: true),       // eletro com 2º código
-            new(3, "UnimedPadrao", false, 0m, null, null, 350m, Eletro: true),      // eletro sem 2º código
+            new(1, "UnimedPadrao", true, 0m, null, null, 106.33m),                   // acupuntura
+            new(2, "UnimedPadrao", true, 0m, null, null, 350m, Eletro: true),       // eletro, guia baixada
+            new(3, "UnimedPadrao", false, 0m, null, null, 350m, Eletro: true),      // eletro, guia não baixada: conta igual
         };
         var p = PrevisaoDeRecebimentoDoMes.Montar(guias, [], null);
-        p.Total.Should().Be(456.33m);
-        p.EletroContada.Should().Be(new FaixaDaPrevisao(350m, 1));
-        p.EletroSemSegundoCodigo.Should().Be(1);
+        p.Total.Should().Be(806.33m);
+        p.EletroContada.Should().Be(new FaixaDaPrevisao(700m, 2));
         p.Fecha.Should().BeTrue();
     }
 }

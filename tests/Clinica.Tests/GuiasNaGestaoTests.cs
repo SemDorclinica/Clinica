@@ -23,7 +23,7 @@ public class GuiasNaGestaoTests
         G(3, "Unimed", true, 0m, 106.33m, new DateOnly(2026, 11, 20), 106.33m),          // venceu há 27 dias
         G(4, "Amil", false, 0m, null, null, 80m, Hoje.AddDays(-3)),                      // a apurar, atrasada
         G(5, "Petrobras", false, 0m, null, null, null, Hoje.AddDays(2)),                 // sem preço, no prazo
-        G(6, "Amil", false, 0m, null, null, 80m, eletro: true),                          // eletro sem 2º código: fora da conta
+        G(6, "Amil", false, 0m, null, null, 80m, Hoje.AddDays(20), eletro: true),        // eletro sem baixa: conta pelo atendimento
     ];
 
     [Fact]
@@ -32,8 +32,8 @@ public class GuiasNaGestaoTests
         var guias = Mes();
         var linhas = PrevisaoPorFaixa.Montar(guias, Hoje);
 
-        linhas.Sum(l => l.Guias).Should().Be(5, "a eletro sem o 2º código não entra na conta");
-        linhas.Sum(l => l.Previsto).Should().Be(guias.Where(g => g.EntraNaConta).Sum(g => g.Previsto ?? 0m));
+        linhas.Sum(l => l.Guias).Should().Be(6, "a eletro conta pelo atendimento, com ou sem guia");
+        linhas.Sum(l => l.Previsto).Should().Be(guias.Sum(g => g.Previsto ?? 0m));
         linhas.Sum(l => l.SemPreco).Should().Be(1);
         linhas.Where(l => l.Convenio == "Petrobras").Sum(l => l.Previsto).Should().Be(0m);
         linhas.Should().OnlyContain(l => l.Diferenca == l.Previsto - l.Recebido);
@@ -48,8 +48,8 @@ public class GuiasNaGestaoTests
 
         c.Etapas.Should().HaveCount(3);
         c.Fecha.Should().BeTrue();
-        c.Atendidos.Atendimentos.Should().Be(5);
-        c.ComPreco.Atendimentos.Should().Be(4);
+        c.Atendidos.Atendimentos.Should().Be(6);
+        c.ComPreco.Atendimentos.Should().Be(5);
         c.Pagos.Atendimentos.Should().Be(1, "só o que tem dinheiro ligado; ninguém pagou o mês ainda");
         c.SemPreco.Should().Be(1);
 
@@ -57,7 +57,7 @@ public class GuiasNaGestaoTests
         // sem que nenhuma guia tenha sido baixada.
         var amil = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 80m, null, "gerente");
         var depois = ConferenciaDoCircuito.Montar(Mes(), [amil]);
-        depois.Pagos.Atendimentos.Should().Be(2);
+        depois.Pagos.Atendimentos.Should().Be(3);
         depois.Fecha.Should().BeTrue();
     }
 
@@ -79,10 +79,10 @@ public class GuiasNaGestaoTests
     public void Apuracao_separa_fila_todos_e_sem_preco()
     {
         var guias = Mes();
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila).Should().HaveCount(4, "a receber: sem dinheiro ligado, baixada ou não");
+        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila).Should().HaveCount(5, "a receber: sem dinheiro ligado, baixada ou não");
         ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Fila,
-            [new PagamentoDoConvenio(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, 300m, null, null)]).Should().HaveCount(2);
-        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Todos).Should().HaveCount(5);
+            [new PagamentoDoConvenio(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, 300m, null, null)]).Should().HaveCount(3);
+        ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.Todos).Should().HaveCount(6);
         ApuracaoDosAtendimentos.Filtrar(guias, VisaoDaApuracao.SemPreco).Should().ContainSingle()
             .Which.Guia.ConvenioCodigo.Should().Be("Petrobras");
     }

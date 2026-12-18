@@ -281,7 +281,7 @@ public sealed class RepasseService
         // O repasse de CONVÊNIO sai do ATENDIDO, não do recebido (#15, v2, 17/12/2026): o recebimento do convênio
         // chega semanas depois e nunca foi lançado por sessão, então a base pelo lançamento dava zero. Cada
         // sessão vira seus itens (um por código válido, ao preço de tabela do convênio na data do atendimento) e
-        // a conta é a de RepasseDaSessaoComEletro: a eletro só entra com o 2º código obtido. Sessão sem item com
+        // a conta é a de RepasseDaSessaoComEletro: a eletro conta pelo atendimento (18/12/2026). Sessão sem item com
         // preço (particular, convênio sem tabela) segue pelo lançamento que ENTROU, como sempre.
         var emitidos = atendimentoIds.Count == 0
             ? []
@@ -303,22 +303,8 @@ public sealed class RepasseService
             if (preco is null || preco.Valor <= 0m) continue; // sem preço: "a apurar", fora da base
             if (!itensPorAtendimento.TryGetValue(c.AtendimentoId, out var itens))
                 itensPorAtendimento[c.AtendimentoId] = itens = [];
-            itens.Add(new ItemDaSessao(c.Tipo, preco.Valor, c.CodigoObtido));
+            itens.Add(new ItemDaSessao(c.Tipo, preco.Valor));
         }
-
-        // Sessão SEM item de tabela: a eletro sem 2º código continua fora da base do lançamento.
-        var eletroSemCodigo = emitidos
-            .Where(c => !itensPorAtendimento.ContainsKey(c.AtendimentoId)
-                        && RepasseDaSessaoComEletro.ItensQueContam([new ItemDaSessao(c.Tipo, 0m, c.CodigoObtido)]).Count == 0)
-            .Select(c => c.Id)
-            .ToHashSet();
-        if (eletroSemCodigo.Count > 0)
-            receitaPorAtendimento = lancamentos
-                .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
-                            && l.AtendimentoId is not null
-                            && !(l.CodigoFaturamentoId is { } cid && eletroSemCodigo.Contains(cid)))
-                .GroupBy(l => l.AtendimentoId!.Value)
-                .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
 
         var regras = await _repo.RegrasRepasseAsync(null, ct);
         var apurados = await _repo.RepassesApuradosAsync(null, ct);
@@ -344,7 +330,7 @@ public sealed class RepasseService
                 .Where(a => a.AtendimentoId is not null && !itensPorAtendimento.ContainsKey(a.AtendimentoId.Value))
                 .Sum(a => receitaPorAtendimento.TryGetValue(a.AtendimentoId!.Value, out var v) ? v : 0m);
             var receita = porLancamento
-                + comItens.Sum(itens => RepasseDaSessaoComEletro.ItensQueContam(itens).Sum(i => i.Valor));
+                + comItens.Sum(itens => itens.Sum(i => i.Valor));
 
             var valor = regra is null
                 ? 0m

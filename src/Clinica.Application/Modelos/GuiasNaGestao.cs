@@ -17,10 +17,6 @@ public sealed record GuiaDetalhada(
 {
     public string Convenio => CatalogoConvenios.NomeOuCodigo(Guia.ConvenioCodigo);
 
-    /// <summary>
-    /// A guia entra na conta da previsão? Eletro sem o 2º código não é item (fica fora, como na Mesa).
-    /// </summary>
-    public bool EntraNaConta => !(Guia.Eletro && !Guia.Baixada && !Guia.Obtido && Guia.Recebido <= 0m); // a mesma regra da Mesa (PrevisaoDeRecebimento)
 
     /// <summary>
     /// O valor previsto da guia, nunca inventado: o que já entrou + o lançado a receber; sem lançamento,
@@ -77,7 +73,7 @@ public static class PrevisaoPorFaixa
 
     /// <summary>Uma linha por convênio e faixa; a soma de todas é o previsto e o recebido do mês.</summary>
     public static IReadOnlyList<LinhaDaFaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
-        => guias.Where(d => d.EntraNaConta)
+        => guias
             .GroupBy(d => (d.Convenio, Faixa: Faixa(d, hoje)))
             .Select(g => new LinhaDaFaixa(g.Key.Convenio, g.Key.Faixa, g.Count(),
                 g.Sum(d => d.Previsto ?? 0m), g.Sum(d => d.Guia.Recebido), g.Count(d => d.SemPreco)))
@@ -110,7 +106,7 @@ public static class ConferenciaDoCircuito
     public static CircuitoDoMes Montar(IReadOnlyList<GuiaDetalhada> atendimentos, IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
         var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var lista = atendimentos.Where(d => d.EntraNaConta).ToList();
+        var lista = atendimentos.ToList();
         var comPreco = lista.Where(d => !d.SemPreco).ToList();
         var pagos = comPreco.Where(d => d.Guia.Recebido > 0m || pagaram.Contains(d.Guia.ConvenioCodigo)).ToList();
         var etapas = new List<EtapaDoCircuito>
@@ -152,7 +148,7 @@ public static class PendenciasDoMes
     public static IReadOnlyList<PendenciaDeBaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, JanelaDaPendencia janela, DateOnly hoje)
     {
         var ate = Limite(janela, hoje);
-        return guias.Where(d => d.EntraNaConta && !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
+        return guias.Where(d => !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
             .Select(d => new PendenciaDeBaixa(d,
                 d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : d.PrazoDeFaturamento == hoje ? SituacaoDoPrazo.Hoje : SituacaoDoPrazo.NoPrazo,
                 Math.Max(0, hoje.DayNumber - d.PrazoDeFaturamento.DayNumber)))
@@ -180,7 +176,7 @@ public static class ApuracaoDosAtendimentos
         IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
         var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return guias.Where(d => d.EntraNaConta && visao switch
+        return guias.Where(d => visao switch
             {
                 VisaoDaApuracao.Fila => d.Guia.Recebido <= 0m && !pagaram.Contains(d.Guia.ConvenioCodigo),
                 VisaoDaApuracao.SemPreco => d.SemPreco,
