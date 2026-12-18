@@ -278,7 +278,7 @@ public class FinanceiroRodada2Tests : IDisposable
         TelaDoEstoque.SugestaoDeCompra(agulha).Should().Be(899m);
         TelaDoEstoque.SugestaoEmEmbalagens(agulha).Should().Be("9 cx (100 un cada)");
         TelaDoEstoque.SugestaoEmEmbalagens(semEmbalagem).Should().BeNull();
-        TelaDoEstoque.ListaDeCompras([agulha]).Single()[5].Should().Be("9 cx (100 un cada)");
+        PrevisaoDoEstoque.LinhasCsv([new PrevisaoDeConsumo(agulha, 0m, null)]).Single()[7].Should().Be("9 cx (100 un cada)");
     }
 
     // ---------- D34: a referência do Pix como vai no código ----------

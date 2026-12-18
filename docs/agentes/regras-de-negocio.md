@@ -1177,6 +1177,12 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   campo — total guardado é como o estoque para de bater. A **validade fica no movimento
   de entrada** (o lote), não no item, senão o lote que vence primeiro some. Saída maior
   que o saldo é recusada e perda exige motivo escrito.
+  - **Compras pelo consumo médio** (Gerente v2, 18/12/2026, `PrevisaoDoEstoque`): a aba Compras
+    deixou de repetir "Abaixo do mínimo". Entra o item ativo no mínimo OU que acaba em até 30 dias
+    pela SAÍDA média dos últimos 90 (perda e acerto não são consumo; item mais novo divide pelo tempo
+    que existe; menos de 14 dias de histórico não vira média; movimento com data futura fica fora).
+    Sugestão = o maior entre a regra de sempre (máximo, ou 2× o mínimo) e 60 dias de consumo. A Lista
+    de compras (CSV) é esta mesma tabela, nas três portas.
 - **Capacidade sem porta** (parcela 25): a quinta rodada do defeito recorrente do projeto,
   e a mais discreta — não é dado gravado sem leitor, é **serviço testado que nenhuma tela
   chama**. Seis capacidades estavam assim, todas com teste verde: o custo por sessão

@@ -80,24 +80,15 @@ public static class TelaDoEstoque
     /// caixa. Null quando o item não tem embalagem de compra (fator 1 ou sem unidade de compra)
     /// ou não há o que comprar.
     /// </summary>
-    public static string? SugestaoEmEmbalagens(SaldoItemEstoque s)
+    public static string? SugestaoEmEmbalagens(SaldoItemEstoque s) => EmEmbalagens(s, SugestaoDeCompra(s));
+
+    /// <summary>Uma quantidade de consumo na embalagem de compra do item (a mesma conta, para qualquer sugestão).</summary>
+    public static string? EmEmbalagens(SaldoItemEstoque s, decimal quantidade)
     {
-        var sugestao = SugestaoDeCompra(s);
-        if (sugestao <= 0 || s.FatorCompra <= 1 || string.IsNullOrWhiteSpace(s.UnidadeCompra)) return null;
-        var embalagens = Math.Ceiling(sugestao / s.FatorCompra);
+        if (quantidade <= 0 || s.FatorCompra <= 1 || string.IsNullOrWhiteSpace(s.UnidadeCompra)) return null;
+        var embalagens = Math.Ceiling(quantidade / s.FatorCompra);
         return $"{Quantidade(embalagens)} {s.UnidadeCompra.Trim()} ({QuantidadeComUnidade(s.FatorCompra, s.Unidade)} cada)";
     }
-
-    /// <summary>As linhas do CSV da lista de compras (o papel que vai ao fornecedor).</summary>
-    public static IReadOnlyList<IReadOnlyList<string>> ListaDeCompras(IEnumerable<SaldoItemEstoque> faltando)
-        => faltando.Select(s => (IReadOnlyList<string>)
-        [
-            s.Nome, s.Unidade, Quantidade(s.Saldo), Quantidade(s.EstoqueMinimo),
-            Quantidade(SugestaoDeCompra(s)), SugestaoEmEmbalagens(s) ?? "—", CustoMedio(s)
-        ]).ToList();
-
-    public static readonly IReadOnlyList<string> CabecalhoListaDeCompras =
-        ["Item", "Unidade", "Saldo", "Mínimo", "Sugestão de compra", "Em embalagens de compra", "Custo médio"];
 
     // ==================== Inventário ====================
 
