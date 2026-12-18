@@ -1,10 +1,11 @@
 @*
   MARGEM POR SESSÃO (out/2026, etapa "Produção e margem" do Gerente).
 
-  A pergunta: "quanto sobra de cada sessão, e onde sobra mais?". Receita realizada menos taxa,
-  imposto, insumo e repasse, por modalidade, profissional ou pagador.
+  A pergunta: "quanto sobra de cada sessão, e onde sobra mais?". Receita pelo ATENDIMENTO (convênio
+  ao preço da tabela, particular pelo que entrou) menos taxa, imposto, insumo e repasse, por
+  modalidade, profissional ou pagador.
 
-  A sessão sem receita lançada (guia que o convênio ainda não pagou, particular a receber) fica
+  A sessão sem receita (convênio sem preço na tabela, particular a receber) fica
   FORA da conta e é dita no rodapé: entrar com receita zero e custo cheio daria uma margem
   negativa que não aconteceu.
 
@@ -16,7 +17,7 @@
 
 <div class="pagina @(Carregando && _margem is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Margem por sessão"
-                     Subtitulo="Receita que entrou menos taxa, imposto, insumo e repasse. Só conta a sessão que já tem receita lançada.">
+                     Subtitulo="Convênio pela tabela e particular pelo que entrou, menos taxa, imposto, insumo e repasse.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_margem is null || _margem.Total.Sessoes == 0 || !Pode(Permissao.VerFinanceiro))"><Icone Nome="baixar" />Exportar CSV</button>
@@ -40,7 +41,7 @@
     {
         <section class="cartao">
             <EstadoVazio Icone="grafico" Titulo="Nenhuma sessão realizada no mês"
-                         Descricao="A margem nasce da sessão que aconteceu e teve receita lançada. Escolha outro mês." />
+                         Descricao="A margem nasce da sessão que aconteceu e tem receita. Escolha outro mês." />
         </section>
     }
     else
@@ -54,7 +55,7 @@
                  Nota="@($"taxa e imposto {Formato.Dinheiro(t.Deducoes)} · insumo {Formato.Dinheiro(t.Insumo)} · repasse {Formato.Dinheiro(t.Repasse)}")" />
             <Kpi Rotulo="Margem" Valor="@Formato.Dinheiro(t.Margem)" Icone="resultado"
                  Tom="@(t.Margem < 0 ? "perigo" : "sucesso")" ClasseValor="@(t.Margem < 0 ? "negativo" : "positivo")"
-                 Nota="@($"{MargemNaTela.Percentual(t.FracaoDaReceita)} de cada real que entrou")" />
+                 Nota="@($"{MargemNaTela.Percentual(t.FracaoDaReceita)} de cada real da receita")" />
             <Kpi Rotulo="Margem por sessão" Valor="@(t.MargemPorSessao is { } ms ? Formato.Dinheiro(ms) : "—")" Icone="margem" Tom="neutro"
                  Nota="@(t.MargemPorSessao is null ? "Sem sessão com receita, não há média — não é zero" : "Média das sessões com receita")" />
         </section>

@@ -146,8 +146,8 @@ public static class MargemNaTela
         var partes = new List<string>();
         if (m.SessoesSemReceita > 0)
             partes.Add(m.SessoesSemReceita == 1
-                ? "1 sessão realizada ainda não tem receita lançada (atendimento sem preço na tabela ou particular em aberto) e ficou fora da conta"
-                : $"{m.SessoesSemReceita} sessões realizadas ainda não têm receita lançada (atendimento sem preço na tabela ou particular em aberto) e ficaram fora da conta");
+                ? "1 sessão realizada ainda não tem receita (convênio sem preço na tabela ou particular em aberto) e ficou fora da conta"
+                : $"{m.SessoesSemReceita} sessões realizadas ainda não têm receita (convênio sem preço na tabela ou particular em aberto) e ficaram fora da conta");
         if (m.SessoesComInsumoIncompleto > 0)
             partes.Add(m.SessoesComInsumoIncompleto == 1
                 ? "1 sessão usou insumo sem custo cadastrado — a margem dela está um pouco acima da real"
