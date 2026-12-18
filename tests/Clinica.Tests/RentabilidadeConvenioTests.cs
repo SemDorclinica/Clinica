@@ -9,15 +9,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinica.Tests;
 
 /// <summary>
-/// Rentabilidade por convênio, pela ótica da Gestão (dez/2026): tudo pelo ATENDIMENTO realizado
-/// e pelo preço da tabela; o dinheiro é só o que já entrou.
+/// Rentabilidade por convênio, pela ótica da Gestão (dez/2026 — "nada, nada se baseia por guia"):
+/// o valor é o ATENDIMENTO realizado × preço da tabela, o mesmo número da Produção pela tabela.
 ///
 /// O que estes testes protegem:
 /// 1. **Produção pela tabela** — a sessão realizada vale o preço do convênio, e a sem preço
 ///    fica marcada em vez de receber um valor inventado.
-/// 2. **Recebido só REALIZADO.** Promessa de pagamento não é dinheiro: o previsto não entra.
-/// 3. **Pagamento em lote sem guia** entra pela competência, e nenhum atendimento o perde.
-/// 4. **Líquido por atendimento** — o número comparável entre operadoras.
+/// 2. **A guia não muda nada**: baixa e dinheiro ligado ao código não entram.
+/// 3. **O pago pelo convênio** é o registrado pela competência (Demonstrativos), à parte.
+/// 4. **Valor por atendimento** — o número comparável entre operadoras.
 /// </summary>
 public class RentabilidadeConvenioTests : IDisposable
 {
@@ -168,49 +168,39 @@ public class RentabilidadeConvenioTests : IDisposable
         (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().BeEmpty();
     }
 
-    // ---------------- Recebido: só o realizado ----------------
+    // ---------------- A guia não muda nada ----------------
 
     [Fact]
-    public async Task Recebido_so_conta_o_realizado_nao_a_promessa()
+    public async Task Baixar_a_guia_e_lancar_dinheiro_nela_nao_mudam_a_rentabilidade()
     {
         await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
         var at = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        await ReceberAsync(at, 100m);   // previsto: a operadora ainda não pagou
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
+        var antes = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Single();
 
-        var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
+        await ReceberAsync(at, 100m, retido: 6.15m, pagamento: Dia.AddDays(20));
+        var depois = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Single();
 
-        linha.Bruto.Should().Be(0m, "promessa de pagamento não é dinheiro");
-        linha.SemRecebimento.Should().Be(1, "o atendimento ainda não tem recebimento realizado");
+        depois.Should().BeEquivalentTo(antes);
+        depois.Producao.Should().Be(290m);
+        depois.Recebido.Should().Be(0m, "dinheiro ligado à guia não é o pagamento do convênio pelo mês");
+
+        // E o número é o convênio da aba Produção pela tabela.
+        var producao = await new ProducaoPorAtendimentoService(_repo, _precos).LerAsync(Inicio, Fim);
+        depois.Producao.Should().Be(producao.Sum(a => a.ValorTabela));
     }
 
     [Fact]
-    public async Task Recebido_realizado_entra_com_o_retido_e_o_liquido()
-    {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        var at1 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var at2 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        await ReceberAsync(at1, 100m, retido: 6.15m, pagamento: Dia.AddDays(20));
-        await ReceberAsync(at2, 200m, retido: 12.30m, pagamento: Dia.AddDays(25));
-
-        var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
-
-        linha.Bruto.Should().Be(300m);
-        linha.Retido.Should().Be(18.45m);
-        linha.Liquido.Should().Be(281.55m);
-        linha.SemRecebimento.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task Pagamento_em_lote_sem_guia_entra_pela_competencia()
+    public async Task Pagamento_do_mes_entra_a_parte_com_o_retido_e_nao_se_soma_a_producao()
     {
         await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
         await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
         await _repo.AdicionarLancamentoAsync(new LancamentoFinanceiro
         {
-            Data = new DateOnly(2025, 9, 30),
+            Data = new DateOnly(2025, 9, 1),
             Tipo = TipoLancamento.Entrada,
             Status = StatusLancamento.Realizado,
-            Descricao = "Repasse Unimed de setembro",
+            Descricao = "Unimed — pagamento de setembro",
             Valor = 500m,
             ValorImposto = 30.75m,
             DataPagamento = new DateOnly(2025, 10, 5),
@@ -221,13 +211,15 @@ public class RentabilidadeConvenioTests : IDisposable
 
         var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
 
-        linha.Bruto.Should().Be(500m);
+        linha.Producao.Should().Be(145m, "o pago não se soma à produção");
+        linha.Recebido.Should().Be(500m);
         linha.Retido.Should().Be(30.75m);
+        linha.RecebidoLiquido.Should().Be(469.25m);
         linha.Atendimentos.Should().Be(1);
     }
 
     [Fact]
-    public async Task Convenio_so_com_pagamento_em_lote_aparece_sem_atendimento()
+    public async Task Convenio_so_com_pagamento_aparece_sem_atendimento_e_sem_media()
     {
         await _repo.AdicionarLancamentoAsync(new LancamentoFinanceiro
         {
@@ -245,107 +237,42 @@ public class RentabilidadeConvenioTests : IDisposable
         var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
 
         linha.Atendimentos.Should().Be(0);
-        linha.Bruto.Should().Be(300m);
-        linha.LiquidoPorAtendimento.Should().BeNull("média sobre zero atendimento é invenção");
+        linha.Recebido.Should().Be(300m);
+        linha.ProducaoPorAtendimento.Should().BeNull("média sobre zero atendimento é invenção");
     }
 
-    // ---------------- Líquido por atendimento ----------------
+    // ---------------- Valor por atendimento ----------------
 
     [Fact]
-    public async Task LiquidoPorAtendimento_e_o_que_torna_os_convenios_comparaveis()
+    public async Task Valor_por_atendimento_pela_tabela_torna_os_convenios_comparaveis()
     {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        await CriarPrecoAsync("Amil", TipoCodigo.Acupuntura, 145m);
-        // Unimed: 2 sessões, 300 líquido → 150 por sessão. Amil: 1 sessão, 140 → 140.
-        var u1 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var u2 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var a1 = await SessaoAsync(Convenio.Amil, "Amil");
-        await ReceberAsync(u1, 160m, pagamento: Dia);
-        await ReceberAsync(u2, 140m, pagamento: Dia);
-        await ReceberAsync(a1, 140m, pagamento: Dia);
+        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 100m);
+        await CriarPrecoAsync("Amil", TipoCodigo.Acupuntura, 120m);
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
+        await SessaoAsync(Convenio.Amil, "Amil");
 
         var linhas = await _rentabilidade.PorConvenioAsync(Inicio, Fim);
-
-        linhas.Single(l => l.Codigo == "Unimed").LiquidoPorAtendimento.Should().Be(150m);
-        linhas.Single(l => l.Codigo == "Amil").LiquidoPorAtendimento.Should().Be(140m);
-        linhas.Select(l => l.Codigo).Should().ContainInOrder("Unimed", "Amil");   // ordenado pelo líquido total
-    }
-
-    [Fact]
-    public async Task Resumo_aponta_mais_e_menos_rentavel_pelo_liquido_por_atendimento()
-    {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        await CriarPrecoAsync("Amil", TipoCodigo.Acupuntura, 145m);
-        var u1 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var u2 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var u3 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var a1 = await SessaoAsync(Convenio.Amil, "Amil");
-        await ReceberAsync(u1, 100m, pagamento: Dia);
-        await ReceberAsync(u2, 100m, pagamento: Dia);
-        await ReceberAsync(u3, 100m, pagamento: Dia);   // 300 em três sessões: 100 por sessão
-        await ReceberAsync(a1, 120m, pagamento: Dia);   // 120 em uma: o melhor por atendimento
+        linhas.Select(l => l.Codigo).Should().ContainInOrder("Unimed", "Amil");   // pela produção total
+        linhas.Single(l => l.Codigo == "Unimed").ProducaoPorAtendimento.Should().Be(100m);
 
         var resumo = await _rentabilidade.ResumoAsync(Inicio, Fim);
-
         resumo.MaisRentavel!.Codigo.Should().Be("Amil");
         resumo.MenosRentavel!.Codigo.Should().Be("Unimed");
         resumo.Atendimentos.Should().Be(4);
+        resumo.Producao.Should().Be(420m);
     }
 
-    // ---------------- Glosa e sem recebimento ----------------
+    // ---------------- Período ----------------
 
     [Fact]
-    public async Task Glosa_e_contada_por_atendimento_realizado()
+    public async Task Periodo_e_o_do_atendimento()
     {
         await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        var at1 = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        at1.Codigos.First().Glosa = StatusGlosa.Glosada;
-        await _repo.SalvarAsync();
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed", dia: new DateOnly(2025, 8, 20));
 
-        var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
-
-        linha.ComGlosa.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task SemRecebimento_conta_o_atendimento_sem_dinheiro_vinculado()
-    {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        var pago = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        await ReceberAsync(pago, 145m, pagamento: Dia);
-
-        var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
-
-        linha.SemRecebimento.Should().Be(1);
-    }
-
-    // ---------------- Período e cancelamento ----------------
-
-    [Fact]
-    public async Task Periodo_e_o_do_atendimento_e_nao_o_do_recebimento()
-    {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        var sessao = await SessaoAsync(Convenio.UnimedPadrao, "Unimed", dia: new DateOnly(2025, 8, 20));
-        await ReceberAsync(sessao, 145m, pagamento: new DateOnly(2025, 9, 15));
-
-        (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().BeEmpty(
-            "a sessão é de agosto; o dinheiro de setembro não a traz para o balanço de setembro");
-    }
-
-    [Fact]
-    public async Task Lancamento_cancelado_nao_conta()
-    {
-        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
-        var sessao = await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
-        var lancamento = await ReceberAsync(sessao, 145m, pagamento: Dia);
-        lancamento.Status = StatusLancamento.Cancelado;
-        await _repo.SalvarAsync();
-
-        var linha = (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().ContainSingle().Subject;
-
-        linha.Bruto.Should().Be(0m);
+        (await _rentabilidade.PorConvenioAsync(Inicio, Fim)).Should().BeEmpty("a sessão é de agosto");
     }
 
     [Fact]
@@ -355,7 +282,7 @@ public class RentabilidadeConvenioTests : IDisposable
 
         resumo.Atendimentos.Should().Be(0);
         resumo.MaisRentavel.Should().BeNull();
-        resumo.TaxaGlosa.Should().BeNull();
+        resumo.ProducaoPorAtendimento.Should().BeNull();
     }
 
     public void Dispose()

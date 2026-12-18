@@ -13,9 +13,9 @@ public class RentabilidadeECustoNaTelaTests
 {
     private static readonly (DateOnly, DateOnly) Periodo = (new DateOnly(2026, 5, 1), new DateOnly(2026, 10, 31));
 
-    private static RentabilidadeConvenio Conv(string nome, int atendimentos, decimal producao, decimal bruto, decimal retido,
-        int semPreco = 0, int semRecebimento = 0, int glosas = 0, double fracao = 0)
-        => new(nome, nome, atendimentos, producao, semPreco, bruto, retido, glosas, semRecebimento) { Fracao = fracao };
+    private static RentabilidadeConvenio Conv(string nome, int atendimentos, decimal producao, decimal recebido = 0m, decimal retido = 0m,
+        int semPreco = 0, double fracao = 0)
+        => new(nome, nome, atendimentos, producao, semPreco, recebido, retido) { Fracao = fracao };
 
     [Fact]
     public void Janela_inclui_o_mes_corrente_inteiro()
@@ -29,37 +29,35 @@ public class RentabilidadeECustoNaTelaTests
     [Fact]
     public void Linha_nao_inventa_zero_nem_media()
     {
-        var l = RentabilidadeNaTela.LinhaDe(Conv("Amil", 3, 0m, 0m, 0m, semRecebimento: 3));
+        var l = RentabilidadeNaTela.LinhaDe(Conv("Amil", 3, 0m, semPreco: 3));
         l.Retido.Should().Be("—");
+        l.Recebido.Should().Be("—");
         l.Producao.Should().Be("—", "sem produção pela tabela não há o que mostrar como zero");
-        l.PorAtendimento.Should().Be("R$ 0,00", "três atendimentos e nada recebido é zero de fato");
-        l.Pendencias.Should().Be("3 sem recebimento");
+        l.PorAtendimento.Should().Be("—", "nenhum atendimento com preço: média seria invenção");
+        l.Pendencias.Should().Be("3 sem preço na tabela · sem pagamento registrado");
         l.TemPendencia.Should().BeTrue();
 
-        var semAtendimento = RentabilidadeNaTela.LinhaDe(Conv("Amil", 0, 0m, 300m, 0m));
-        semAtendimento.PorAtendimento.Should().Be("—", "média sobre nenhum atendimento é invenção");
+        RentabilidadeNaTela.LinhaDe(Conv("Amil", 2, 290m)).PorAtendimento.Should().Be("R$ 145,00");
     }
 
     [Fact]
-    public void Pendencias_juntam_sem_preco_sem_recebimento_e_glosa()
+    public void Pendencias_juntam_sem_preco_e_sem_pagamento()
     {
-        RentabilidadeNaTela.Pendencias(Conv("X", 4, 580m, 580m, 0m)).Should().Be("—");
-        RentabilidadeNaTela.Pendencias(Conv("X", 4, 580m, 580m, 0m, glosas: 1)).Should().Be("1 com glosa");
-        RentabilidadeNaTela.Pendencias(Conv("X", 4, 580m, 290m, 0m, semRecebimento: 2, glosas: 1)).Should().Be("2 sem recebimento · 1 com glosa");
-        RentabilidadeNaTela.Pendencias(Conv("X", 4, 435m, 290m, 0m, semPreco: 1)).Should().Be("1 sem preço na tabela");
+        RentabilidadeNaTela.Pendencias(Conv("X", 4, 580m, 580m)).Should().Be("—");
+        RentabilidadeNaTela.Pendencias(Conv("X", 4, 580m)).Should().Be("sem pagamento registrado");
+        RentabilidadeNaTela.Pendencias(Conv("X", 4, 435m, 290m, semPreco: 1)).Should().Be("1 sem preço na tabela");
+        RentabilidadeNaTela.Pendencias(Conv("X", 0, 0m, 300m)).Should().Be("—");
     }
 
     [Fact]
-    public void Comparacao_so_com_duas_operadoras_de_liquido_diferente()
+    public void Comparacao_so_com_duas_operadoras_de_valor_diferente()
     {
-        var uma = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 0m, 300m, 0m)], Periodo);
-        uma.MelhorEPior.Should().BeNull();
+        RentabilidadeNaTela.Montar([Conv("Unimed", 2, 300m)], Periodo).MelhorEPior.Should().BeNull();
 
-        // Empate no líquido por atendimento: o serviço devolve a MESMA operadora nas duas pontas.
-        var empate = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 0m, 290m, 0m), Conv("Amil", 1, 0m, 145m, 0m)], Periodo);
+        var empate = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 290m), Conv("Amil", 1, 145m)], Periodo);
         empate.MelhorEPior.Should().BeNull("«rende mais: X · rende menos: X» não diz nada");
 
-        var duas = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 0m, 400m, 0m), Conv("Amil", 1, 0m, 120m, 0m)], Periodo);
+        var duas = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 400m), Conv("Amil", 1, 120m)], Periodo);
         duas.MelhorEPior.Should().Be("Rende mais por atendimento: Unimed (R$ 200,00) · rende menos: Amil (R$ 120,00)");
     }
 
@@ -67,9 +65,9 @@ public class RentabilidadeECustoNaTelaTests
     public void Resumo_diz_quantos_tem_pendencia()
     {
         RentabilidadeNaTela.Montar([], Periodo).Resumo.Should().Be("Nenhum atendimento de convênio no período.");
-        RentabilidadeNaTela.Montar([Conv("A", 2, 0m, 200m, 0m)], Periodo).Resumo.Should().Be("1 convênio(s) no período.");
-        RentabilidadeNaTela.Montar([Conv("A", 2, 0m, 200m, 0m, semRecebimento: 1), Conv("B", 1, 0m, 90m, 0m)], Periodo).Resumo
-            .Should().Be("2 convênio(s) · 1 com atendimento sem preço ou sem recebimento.");
+        RentabilidadeNaTela.Montar([Conv("A", 2, 200m, 200m)], Periodo).Resumo.Should().Be("1 convênio(s) no período.");
+        RentabilidadeNaTela.Montar([Conv("A", 2, 200m), Conv("B", 1, 90m, 90m)], Periodo).Resumo
+            .Should().Be("2 convênio(s) · 1 com atendimento sem preço ou sem pagamento registrado.");
     }
 
     [Fact]
@@ -77,9 +75,10 @@ public class RentabilidadeECustoNaTelaTests
     {
         var painel = RentabilidadeNaTela.Montar([Conv("Unimed", 2, 290m, 300m, 13.95m)], Periodo);
         var (cab, linhas) = RentabilidadeNaTela.Csv(painel);
-        cab.Should().Equal("Convenio", "Atendimentos", "Producao tabela", "Recebido", "Retido", "Liquido", "Liquido/atendimento", "Pendencias");
-        linhas.Single().Should().Equal("Unimed", "2", "R$ 290,00", "R$ 300,00", "R$ 13,95", "R$ 286,05", "R$ 143,02", "—");
+        cab.Should().Equal("Convenio", "Atendimentos", "Producao tabela", "Producao/atendimento", "Recebido (Demonstrativos)", "Retido", "Pendencias");
+        linhas.Single().Should().Equal("Unimed", "2", "R$ 290,00", "R$ 145,00", "R$ 300,00", "R$ 13,95", "—");
         painel.PercentualRetido.Should().Be("4,65%");
+        painel.Producao.Should().Be("R$ 290,00");
     }
 
     // ==================== Custo de taxas e impostos ====================

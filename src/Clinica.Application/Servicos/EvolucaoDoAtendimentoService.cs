@@ -22,7 +22,7 @@ public sealed record MesDaEvolucao(ProducaoDoMes Producao, decimal Repasse, deci
 /// <summary>
 /// Evolução mês a mês da Gestão (Produção pela tabela). Lê a produção pela tabela, o repasse
 /// calculado (<see cref="RepasseService.DoMesAsync"/>, só convênio) e o recebido realizado
-/// (<see cref="RentabilidadeConvenioService.ResumoAsync"/>, a mesma regra da Rentabilidade),
+/// (o pagamento do convênio pela competência, <see cref="RentabilidadeConvenioService.ResumoAsync"/>),
 /// um mês de cada vez: são leituras SEQUENCIAIS sobre o mesmo repositório — nada de
 /// <c>Task.WhenAll</c>. Cada mês custa uma ida ao banco por fonte; a janela de 12 meses são
 /// 12 rodadas dessas leituras a cada troca de período.
@@ -59,7 +59,7 @@ public sealed class EvolucaoDoAtendimentoService
             repasse[(m.Ano, m.Mes)] = Repasse(linhas.SelectMany(l => l.Itens));
 
             var resumo = await _rentabilidade.ResumoAsync(inicio, fim, ct);
-            recebido[(m.Ano, m.Mes)] = resumo.Bruto;
+            recebido[(m.Ano, m.Mes)] = resumo.Recebido;
         }
 
         return Compor(producao, repasse, recebido);

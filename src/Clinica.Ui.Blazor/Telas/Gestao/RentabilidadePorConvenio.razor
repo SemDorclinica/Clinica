@@ -1,20 +1,20 @@
 @*
   RENTABILIDADE POR CONVÊNIO (out/2026, etapa 6 do Gerente — saiu do WPF para o Blazor). A
   pergunta: "qual operadora vale a pena?". As sessões de convênio dizem o que a
-  clínica atendeu; o financeiro diz o que entrou. É o encontro dos dois, por convênio, que
-  revela quem paga pouco e quem glosa muito.
+  clínica atendeu e quanto cada uma vale pela tabela do convênio.
 
-  Tudo se conta pelo ATENDIMENTO realizado e pelo preço da tabela (Gestão, dez/2026): a
-  produção é o que as sessões valem pela tabela, e o recebido é só o que já entrou. O LÍQUIDO
-  POR ATENDIMENTO é o número comparável entre operadoras. As frases e o CSV moram em
-  RentabilidadeNaTela (Application, com teste).
+  O VALOR é o atendimento realizado × preço da tabela (decisão da direção, dez/2026: "nada se
+  baseia por guia"), o mesmo número da Produção pela tabela, da Mesa e da meta. O VALOR POR
+  ATENDIMENTO é o número comparável entre operadoras. O pagamento registrado em Demonstrativos
+  aparece ao lado, sem se somar à produção. As frases e o CSV moram em RentabilidadeNaTela
+  (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
 <div class="pagina rentabilidade @(Carregando && _painel is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Rentabilidade por convênio"
-                     Subtitulo="Qual operadora vale a pena: o que as sessões valem pela tabela, o que já entrou e o que sobrou.">
+                     Subtitulo="Qual operadora vale a pena: o que os atendimentos valem pela tabela e quanto vale cada um.">
         <div class="segmentado" role="group" aria-label="Meses">
             @foreach (var j in RentabilidadeNaTela.Janelas)
             {
@@ -46,10 +46,11 @@
         var p = _painel;
         <section class="kpis rent-kpis" aria-label="Resumo do período">
             <Kpi Rotulo="Atendimentos" Valor="@p.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@p.Periodo" />
-            <Kpi Rotulo="Produção pela tabela" Valor="@p.Producao" Icone="barras" Tom="neutro" Nota="O que as sessões valem pelo preço do convênio" />
-            <Kpi Rotulo="Recebido" Valor="@p.Bruto" Icone="entrada" Tom="sucesso" Nota="@($"Já entrou · retido na fonte {p.Retido}")" />
-            <Kpi Rotulo="Sobrou (líquido)" Valor="@p.Liquido" Icone="cofre" Tom="sucesso" ClasseValor="positivo" Nota="@($"{p.PercentualRetido} do recebido retido")" />
-            <Kpi Rotulo="Glosa" Valor="@p.TaxaGlosa" Icone="cancelar" Tom="perigo" Nota="dos atendimentos de convênio" />
+            <Kpi Rotulo="Produção pela tabela" Valor="@p.Producao" Icone="barras" Tom="neutro"
+                 Nota="@(p.SemPreco > 0 ? $"{p.SemPreco} com parte sem preço, fora da soma" : "atendimentos × preço do convênio")" />
+            <Kpi Rotulo="Por atendimento" Valor="@p.PorAtendimento" Icone="cofre" Tom="sucesso" Nota="média pela tabela" />
+            <Kpi Rotulo="Pago pelo convênio" Valor="@p.Recebido" Icone="entrada" Tom="neutro" Nota="@($"em Demonstrativos, à parte · retido {p.Retido}")" />
+            <Kpi Rotulo="Retido na fonte" Valor="@p.PercentualRetido" Icone="documento" Tom="neutro" Nota="do pago pelo convênio" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Por convênio">
@@ -76,12 +77,11 @@
                             <tr>
                                 <th>Convênio</th>
                                 <th class="direita">Atendimentos</th>
-                                <th class="direita">Produção</th>
-                                <th class="direita">Recebido</th>
-                                <th class="direita">Retido</th>
-                                <th class="direita">Líquido</th>
+                                <th class="direita">Produção pela tabela</th>
                                 <th class="direita" title="O número que responde «vale a pena?»">Por atendimento</th>
-                                <th class="rent-col-fracao">Fatia do líquido</th>
+                                <th class="direita" title="Pagamento registrado em Demonstrativos; não se soma à produção">Pago pelo convênio</th>
+                                <th class="direita">Retido</th>
+                                <th class="rent-col-fracao">Fatia da produção</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -93,13 +93,12 @@
                                         <span class="secundario @(l.TemPendencia ? "rent-pendente" : null)">@l.Pendencias</span>
                                     </td>
                                     <td class="direita numero">@l.Atendimentos</td>
-                                    <td class="direita numero suave">@l.Producao</td>
-                                    <td class="direita numero suave">@l.Bruto</td>
-                                    <td class="direita numero suave">@l.Retido</td>
-                                    <td class="direita numero"><b>@l.Liquido</b></td>
+                                    <td class="direita numero"><b>@l.Producao</b></td>
                                     <td class="direita numero"><b>@l.PorAtendimento</b></td>
+                                    <td class="direita numero suave">@l.Recebido</td>
+                                    <td class="direita numero suave">@l.Retido</td>
                                     <td class="rent-col-fracao">
-                                        <div class="trilho" role="img" aria-label="@($"{l.Convenio}: fatia do líquido")"><i style="@Largura(l.Fracao)"></i></div>
+                                        <div class="trilho" role="img" aria-label="@($"{l.Convenio}: fatia da produção")"><i style="@Largura(l.Fracao)"></i></div>
                                     </td>
                                 </tr>
                             }
@@ -107,7 +106,7 @@
                     </table>
                 </div>
             }
-            <div class="rodape-lista">O LÍQUIDO POR ATENDIMENTO é o único número comparável entre operadoras: faturar mais não quer dizer nada se foi preciso o triplo de atendimentos. O RECEBIDO conta só o que já foi pago; a PRODUÇÃO é o que a tabela diz que deveria ter entrado.</div>
+            <div class="rodape-lista">O VALOR POR ATENDIMENTO é o número comparável entre operadoras: produzir mais não quer dizer nada se foi preciso o triplo de atendimentos. A PRODUÇÃO é o atendimento × preço da tabela, o mesmo número da Produção e da Mesa; o PAGO PELO CONVÊNIO é o registrado em Demonstrativos e fica ao lado, sem se somar.</div>
         </section>
     }
 </div>
