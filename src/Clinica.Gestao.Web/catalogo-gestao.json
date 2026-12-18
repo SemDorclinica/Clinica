@@ -25,7 +25,7 @@
      "financeiro-contas",
      "financeiro-recebimentos",
      "estoque",
-     "repasses",
+     "repasse-do-mes",
      "producao",
      "faturamento-gerencial",
      "faturamento-relatorios",
@@ -1830,7 +1830,7 @@
     "chave": "repasse-do-mes",
     "rotulo": "Repasse do mês",
     "descricao": null,
-    "oculto": true,
+    "oculto": false,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1851,19 +1851,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "TabelaDeRepasse"
-   },
-   {
-    "chave": "repasses",
-    "rotulo": "Repasses",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Repasses"
    },
    {
     "chave": "resultado",

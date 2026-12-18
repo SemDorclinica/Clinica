@@ -27,7 +27,6 @@ public static class AuditoriaDeConfiguracao
         ParametrosService.ChaveUltimoBackup,
         ParametrosService.ChaveInicioRodadaPrazo,
         ParametrosService.ChaveProximoLoteTiss,
-        FechamentoRepasseService.ChaveRecebidosDesde,
         PoliticaConclusaoService.Chave,
         PoliticaMateriaisService.Chave,
     };

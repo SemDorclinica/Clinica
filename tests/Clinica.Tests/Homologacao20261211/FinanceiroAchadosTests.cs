@@ -312,31 +312,6 @@ public class FinanceiroAchadosTests : IDisposable
         (await _repo.UltimoRecebimentoDoPacienteAsync(p.Id))!.Valor.Should().Be(150m);
     }
 
-    // ---------- A16: Fechar e conferir com repasse maior que o recebido ----------
-
-    private static ItemRepasseElegivel GuiaPaga(string chave, decimal recebido, decimal repasse) => new(
-        chave, OrigemItemRepasse.Convenio, NaturezaItemRepasse.Credito, ProfissionalId: 1, AtendimentoId: 1,
-        CodigoFaturamentoId: 1, LancamentoReceitaId: 1, ItemEstornadoId: null, PacienteId: 1, Paciente: "Paciente Ficticio",
-        DataAtendimento: new DateOnly(2026, 12, 1), ConvenioCodigo: "ficticio", ConvenioNome: "Convenio Ficticio",
-        TipoGuia: null, Descricao: "Sessão", NumeroGuia: "990001", ReferenciaPagamento: null,
-        DataRecebimento: new DateOnly(2026, 12, 5), ValorRecebido: recebido, RegraRepasseId: 1,
-        RegraDescricao: "R$ 8.000,00 por guia", Valor: repasse, Bloqueio: BloqueioItemRepasse.Nenhum);
-
-    [Fact]
-    public void A16_fechamento_lista_as_guias_e_avisa_quando_o_repasse_passa_do_recebido()
-    {
-        var errada = new PreviaRepasseProfissional(1, "Profissional Ficticio", null,
-            [GuiaPaga("a", 300m, 8000m), GuiaPaga("b", 300m, 8000m)], [], []);
-
-        RepasseNaTela.GuiasDoFechamento(errada).Should().HaveCount(2);
-        RepasseNaTela.AvisoAcimaDoRecebido(errada).Should()
-            .Contain("2 guias têm repasse MAIOR").And.Contain("16.000,00").And.Contain("600,00 recebidos");
-
-        var certa = new PreviaRepasseProfissional(1, "Profissional Ficticio", null,
-            [GuiaPaga("a", 300m, 80m)], [], []);
-        RepasseNaTela.AvisoAcimaDoRecebido(certa).Should().BeNull();
-    }
-
     // ---------- A43: receitas automáticas "Sem categoria" e sem como trocar ----------
 
     [Fact]
@@ -498,17 +473,6 @@ public class FinanceiroAchadosTests : IDisposable
         await vazia.Should().ThrowAsync<InvalidOperationException>().WithMessage("*data*");
         (await _financeiro.LancarAsync(Hoje.AddDays(10), TipoLancamento.Entrada, "Sessão", 100m, StatusLancamento.Previsto))
             .Status.Should().Be(StatusLancamento.Previsto);
-    }
-
-    // ---------- A12/A21: marco do repasse no futuro ----------
-
-    [Fact]
-    public async Task A12_marco_do_repasse_no_futuro_e_recusado()
-    {
-        var servico = new FechamentoRepasseService(_repo);
-        var futuro = () => servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(5), "hml.gerente");
-        await futuro.Should().ThrowAsync<InvalidOperationException>().WithMessage("*marco do repasse*");
-        await servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(-30), "hml.gerente");
     }
 
     // ---------- A2: o mesmo número de guia em atendimentos diferentes ----------
@@ -673,23 +637,6 @@ public class FinanceiroAchadosTests : IDisposable
         categorias.Where(c => c.Tipo == TipoLancamento.Entrada).Sum(c => c.Total).Should().Be(200).And.Be(mes.EntradasRealizadas);
     }
 
-    // ---------- A34: guia sem regra porque a regra começa depois do atendimento ----------
-
-    [Fact]
-    public void A34_guia_fora_da_vigencia_diz_o_periodo_da_regra()
-    {
-        var regra = new RegraRepasse
-        {
-            ProfissionalId = 7, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 80,
-            ConvenioCodigo = "particular", VigenteDe = new DateOnly(2026, 12, 11), Ativa = true
-        };
-        var frase = FechamentoRepasseService.SemRegraNoDia([regra], 7, new DateOnly(2026, 11, 20), ["particular"], null, null);
-        frase.Should().Contain("a partir de 11/12/2026").And.Contain("20/11/2026").And.Contain("ajuste a vigência");
-
-        FechamentoRepasseService.SemRegraNoDia([regra], 8, new DateOnly(2026, 11, 20), ["particular"], null, null)
-            .Should().Be("Sem regra de repasse");
-    }
-
     // ---------- A35: dinheiro em dia já conferido ----------
 
     [Fact]
@@ -733,13 +680,6 @@ public class FinanceiroAchadosTests : IDisposable
     public void D19_receita_da_guia_usa_o_nome_de_exibicao_do_convenio()
     {
         CatalogoConvenios.Nome(null, Convenio.UnimedPadrao).Should().NotBe(nameof(Convenio.UnimedPadrao));
-    }
-
-    [Fact]
-    public async Task D21_pagamento_de_repasse_sem_data_e_recusado()
-    {
-        var acao = () => new FechamentoRepasseService(_repo).RegistrarPagamentoAsync(1, default, FormaPagamento.Pix, "hml.gerente");
-        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("Informe a data do pagamento.");
     }
 
     [Theory]

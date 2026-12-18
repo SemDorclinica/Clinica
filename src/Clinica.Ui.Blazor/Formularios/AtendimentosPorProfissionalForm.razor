@@ -3,13 +3,13 @@
   atendimentos por médico, com os respectivos valores, para auxiliar na elaboração da folha
   de pagamento e dos repasses").
 
-  Abre da tela de Repasses — a porta da pergunta "quanto cada um produziu" já é ela (regra
-  1 de tela: uma porta por pergunta). O Repasses mostra o TOTAL que a regra calcula; este
+  Abre do Repasse do mês — a porta da pergunta "quanto cada um produziu" já é ela (regra
+  1 de tela: uma porta por pergunta). O Repasse do mês mostra o TOTAL que a regra calcula; este
   mostra cada atendimento, com o valor de tabela do convênio e o que entrou no caixa, lado a
   lado. O que a tela afirma (quem atendeu, o que vale, a lacuna do preço não cadastrado) mora
   no AtendimentosPorProfissionalService, na Application, com teste; aqui só se desenha.
 
-  Barreira: sai nome de paciente e valor — VerFinanceiro, a mesma do CSV dos Repasses.
+  Barreira: sai nome de paciente e valor — VerFinanceiro, a mesma do CSV do Repasse do mês.
 *@
 @using Clinica.Application.Modelos
 @inject IServiceScopeFactory Escopos
@@ -174,7 +174,7 @@
 </Modal>
 
 @code {
-    /// <summary>O período com que abre — o mês que a tela de Repasses está mostrando.</summary>
+    /// <summary>O período com que abre — o mês que o Repasse do mês está mostrando.</summary>
     [Parameter] public DateOnly Inicio { get; set; }
     [Parameter] public DateOnly Fim { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }

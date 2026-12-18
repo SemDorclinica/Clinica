@@ -19,7 +19,7 @@ public sealed record ItemDoRepasseDoMes(
 /// <summary>
 /// Um profissional no repasse do mês (Gerente v2, 18/12/2026: "repasse por atendimento"). A regra é
 /// escolhida ITEM A ITEM — convênio, tipo e modalidade, vigente no dia do atendimento, a mesma escolha
-/// do fechamento (<c>FechamentoRepasseService.EscolherRegra</c>) —, porque as regras da clínica são por
+/// do repasse (<c>RegraDoRepasse.EscolherRegra</c>) —, porque as regras da clínica são por
 /// convênio. A apuração, quando já feita, é a que vale: o valor gravado não muda.
 /// </summary>
 public sealed record LinhaDoRepasseDoMes(

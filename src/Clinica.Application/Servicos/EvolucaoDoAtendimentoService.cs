@@ -70,7 +70,7 @@ public sealed class EvolucaoDoAtendimentoService
     /// tem o próprio circuito (pacote, caixa) e não entra na produção de convênio.
     /// </summary>
     public static decimal Repasse(IEnumerable<Modelos.ItemDoRepasseDoMes> itens)
-        => itens.Where(i => !string.Equals(i.ConvenioCodigo, FechamentoRepasseService.CodigoParticular, StringComparison.OrdinalIgnoreCase))
+        => itens.Where(i => !string.Equals(i.ConvenioCodigo, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase))
             .Sum(i => i.Valor);
 
     /// <summary>Junta as três fontes mês a mês. Mês sem repasse ou sem recebido vale zero.</summary>

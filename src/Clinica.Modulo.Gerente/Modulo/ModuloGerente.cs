@@ -117,7 +117,7 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveFornecedores = "fornecedores";
     public const string ChaveDemonstrativos = "demonstrativos-convenio";
     /// <summary>Repasse do mês pelo ATENDIMENTO (18/12/2026): sessões × regra, apurar e cancelar.</summary>
-    public const string ChaveRepasseDoMes = "repasse-do-mes";
+    public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
 
     public string Nome => "Direção";
 
@@ -278,7 +278,7 @@ public sealed class ModuloGerente : IModuloApp
         },
         // Repasse médico (nov/2026): a mesma regra do item acima — tela do shell, declarada
         // OCULTA, que o composto "Tabela de preços" reivindica. O Financeiro publica a MESMA
-        // chave (destino do botão da tela de Repasses); no Gerente Geral a dedupe mantém uma.
+        // chave (destino do botão "Regras de repasse" do Repasse do mês); no Gerente Geral a dedupe mantém uma.
         new ItemMenuModulo
         {
             Chave = ChavesSuite.RepasseMedico, Rotulo = "Repasse m\u00E9dico", Glifo = "\uE8EF", Icone = "etiqueta",

@@ -57,11 +57,10 @@ public static class BuscaDeTelas
         ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
         ["documentos-emitidos"] = ["recibo", "segunda via"],
         ["comissao-recuperacao"] = ["comissao"],
-        ["repasses"] = ["comissao", "repasse", "pagar medico"],
         ["repasse-medico"] = ["comissao", "repasse"],
         ["resultado"] = ["receita", "despesa", "lucro", "dre"],
         // As telas da etapa B do Gerente v2 (#108).
-        ["repasse-do-mes"] = ["repasse", "apurar repasse", "pagamento do médico", "produção do profissional", "comissão"],
+        ["repasse-do-mes"] = ["repasse", "apurar repasse", "pagamento do médico", "pagar medico", "produção do profissional", "comissão"],
         ["demonstrativos-convenio"] = ["demonstrativo", "pago a menor", "valor pago", "lote pago", "retorno do convênio"],
         ["fornecedores"] = ["fornecedor", "credor", "compra", "quem eu devo", "pagar fornecedor"],
         ["folgas-ferias"] = ["ferias", "folga", "ausencia", "afastamento", "escala", "quem esta fora"],

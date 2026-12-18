@@ -5345,15 +5345,23 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     atendimento sem dinheiro cujo convênio não registrou o pagamento do mês.
   - ⚠️ A eletro segue a regra do 2º código (`Obtido` = baixa OU número real), e o MESMO filtro vale na
     Mesa e em `GuiaDetalhada.EntraNaConta` — antes um usava baixa e o outro `Obtido`, e as duas telas
-    davam totais diferentes. Ainda dependem do fluxo da guia: o repasse por guia recebida
-    (`FechamentoRepasseService`, pela receita do código), o "Recebido (bruto)" da Rentabilidade (soma
-    também o previsto) e as contagens de Produção.
+    davam totais diferentes. Ainda dependem do fluxo da guia: o "Recebido (bruto)" da Rentabilidade
+    (soma também o previsto) e as contagens de Produção. (O repasse por guia recebida saiu — ver abaixo.)
   - **Atualização 18/12/2026 (noite) — eletro e repasse pelo ATENDIMENTO**: a eletro conta sem o 2º
     código em todas as contas. O **Repasse do mês** (`RepasseService.DoMesAsync`/`ApurarDoMesAsync`,
     aba em Equipe e repasse) faz um item por código de convênio (atendimento × tabela) ou por sessão
-    particular (o que ENTROU), e escolhe a regra ITEM A ITEM com `FechamentoRepasseService.EscolherRegra`
+    particular (o que ENTROU), e escolhe a regra ITEM A ITEM com `RegraDoRepasse.EscolherRegra`
     (convênio, tipo, modalidade, vigência no dia) — as regras da clínica são por convênio. ⚠️ O
     `CalcularAsync` antigo escolhe UMA regra por profissional e descarta as sessões que ela não alcança;
     não use para o mês. Fixo: uma vez por sessão quando os itens caem na mesma regra. A apuração
     recusa o mês se uma sessão já entrou num fechamento por guia recebida vivo (e o fechamento já
     recusava período apurado): é a trava entre os dois modelos.
+  - **A tela "Repasses" por guia recebida SAIU INTEIRA (18/12/2026)** — direção: "os repasses e metas são
+    contados a partir dos atendimentos e não guias! Nada, nada se baseia por guia". Saíram a tela, o
+    fechamento/pagamento/cancelamento, o demonstrativo e o relatório para os médicos em PDF/CSV, o marco
+    "recebidos desde", as apurações antigas e as leituras do repositório que só eles usavam. O Financeiro
+    publica o **Repasse do mês** (a MESMA chave `ChavesSuite.RepasseDoMes` do Gerente), que ganhou as portas
+    "Regras de repasse" e "Atendimentos por profissional". FICAM, sem migration: as tabelas
+    `RepassesFechamentos`/`ItensRepasse` (guarda), a trava de não pagar duas vezes
+    (`RecusarSeJaFechadoPorGuiaAsync`), a regra em uso que não se exclui, o estorno que recusa sessão já
+    fechada e o marcador de saída de repasse no Caixa.

@@ -10,13 +10,13 @@ namespace Clinica.Financeiro.Modulo;
 /// conferência da gaveta), Recebíveis de cartão (o que a maquininha ainda deve
 /// depositar), Conciliação (guias efetivadas que ainda não viraram receita),
 /// Produção (volume do faturamento), Pacotes (o que a clínica vende), Estoque (insumos),
-/// Repasses (o que cada profissional tem a receber), Taxas e impostos, e o Plano de contas.
+/// Repasse do mês (o que cada profissional tem a receber, pelo atendimento), Taxas e impostos, e o Plano de contas.
 ///
 /// A ordem é a do dia de trabalho: primeiro o dinheiro que entra e sai (Caixa), depois o
 /// que ainda VAI entrar ou sair e quando (Contas), a tendência ao longo dos meses (Fluxo),
 /// a conferência da gaveta no fim do expediente (Fechamento), o que já foi efetivado no
 /// convênio e não entrou (Conciliação), o volume (Produção), o que foi vendido (Pacotes),
-/// o que se gasta (Estoque), o que se paga (Repasses), o que descontam de cada recebimento
+/// o que se gasta (Estoque), o que se paga (Repasse do mês), o que descontam de cada recebimento
 /// (Taxas) e, por último, o cadastro que classifica tudo — que se mexe raramente.
 /// </summary>
 public sealed class ModuloFinanceiro : IModuloApp
@@ -50,7 +50,8 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveEstoqueCompras = "estoque-compras";
     public const string ChaveContasAReceber = "contas-receber";
     public const string ChaveContasAPagar = "contas-pagar";
-    public const string ChaveRepasses = "repasses";
+    /// <summary>O repasse do mês pelo atendimento — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
+    public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
     public const string ChaveTaxas = "taxas";
@@ -183,11 +184,13 @@ public sealed class ModuloFinanceiro : IModuloApp
         },
         new ItemMenuModulo
         {
-            Chave = ChaveRepasses, Rotulo = "Repasses", Glifo = "\uE72D", Icone = "repasse",
+            // 18/12/2026: o Repasse do mês (sessões × regra, pelo ATENDIMENTO) substitui a tela "Repasses"
+            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção).
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do m\u00EAs", Glifo = "\uE72D", Icone = "repasse",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
         // Repasse médico (nov/2026): sem linha própria no menu do Financeiro — chega-se a ela pelo
-        // botão "Repasse médico" da tela de Repasses (uma porta por pergunta: o financeiro
+        // botão "Regras de repasse" do Repasse do mês (uma porta por pergunta: o financeiro
         // pergunta "quanto pagar", e a tabela é o porquê do número). `Oculto` não bloqueia a
         // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
         new ItemMenuModulo
@@ -319,7 +322,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
         ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
         ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
-        ChaveRepasses => Blazor(typeof(Clinica.Ui.Blazor.Telas.Repasses), servicos),
+        ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),
         ChavePlanoContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.PlanoDeContas), servicos),

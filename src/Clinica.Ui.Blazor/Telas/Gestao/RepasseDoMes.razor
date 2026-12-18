@@ -2,22 +2,29 @@
   REPASSE DO MÊS (Gerente v2, Equipe e repasse), pelo ATENDIMENTO — decisão da direção, 18/12/2026:
   "repasse por atendimento, sempre atendimento, nada de guia". Cada profissional com as sessões do mês,
   a base (convênio ao preço da tabela, eletro incluída; particular pelo que entrou), a regra e o valor.
-  A regra é escolhida item a item (convênio, tipo, modalidade), como no fechamento. "Apurar" grava a
-  apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que o fechamento por
-  guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
+  A regra é escolhida item a item (convênio, tipo, modalidade — RegraDoRepasse). "Apurar" grava a
+  apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que um fechamento
+  antigo por guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
+  Publicada no Gerente e no Financeiro, no lugar da tela "Repasses" por guia, que saiu inteira em
+  18/12/2026; daqui saem as regras (Repasse médico) e o relatório de atendimentos por profissional.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina repasse-do-mes @(Carregando && _linhas is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Gestão · Equipe e repasse" Titulo="Repasse do mês"
+    <CabecalhoPagina Sobretitulo="Equipe e repasse" Titulo="Repasse do mês"
                      Subtitulo="Quanto cada profissional recebe pelas sessões que atendeu.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
         <button type="button" class="botao" disabled="@(!Pode(Permissao.VerFinanceiro) || _linhas is not { Count: > 0 })"
                 title="@(Pode(Permissao.VerFinanceiro) ? "Cada sessão do mês, com a base, a regra e o repasse" : "Seu acesso não permite exportar dados financeiros.")"
                 @onclick="ExportarAsync"><Icone Nome="baixar" />Exportar CSV</button>
+        <button type="button" class="botao" disabled="@(!Pode(Permissao.VerFinanceiro))"
+                title="@(Pode(Permissao.VerFinanceiro) ? "Cada atendimento realizado, por profissional, com o valor de tabela e o que entrou — PDF e planilha" : "Seu acesso não permite emitir relatórios do financeiro.")"
+                @onclick="AbrirRelatorio"><Icone Nome="imprimir" />Atendimentos por profissional</button>
+        <button type="button" class="botao" title="Quanto cada profissional recebe por convênio, tipo de atendimento e modalidade"
+                @onclick="IrParaRegrasAsync"><Icone Nome="etiqueta" />Regras de repasse</button>
     </CabecalhoPagina>
 
     @if (_naoVerificado)
@@ -132,13 +139,23 @@
     }
 </div>
 
+@if (_relatorioAberto)
+{
+    <AtendimentosPorProfissionalForm Inicio="_mes" Fim="_mes.AddMonths(1).AddDays(-1)" AoFechar="() => _relatorioAberto = false" />
+}
+
 @code {
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private IReadOnlyList<LinhaDoRepasseDoMes>? _linhas;
     private decimal? _totalAnterior;
     private DateOnly _mesAnterior;
     private readonly HashSet<int> _abertos = [];
-    private bool Carregando, _naoVerificado, _ocupado;
+    private bool Carregando, _naoVerificado, _ocupado, _relatorioAberto;
+
+    private void AbrirRelatorio()
+    {
+        if (Exigir(Permissao.VerFinanceiro, "emitir o relatório de atendimentos por profissional")) _relatorioAberto = true;
+    }
 
     private void Alternar(int profissionalId)
     {

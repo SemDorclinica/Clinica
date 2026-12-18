@@ -232,7 +232,7 @@ public sealed class CatalogoDaGestaoTests
         var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
         m.TextoPesquisa = "comissao";
         Assert.Equal("comissao-recuperacao", m.ResultadosPesquisa.First().Alvo);
-        Assert.Contains(m.ResultadosPesquisa, r => (string?)r.Alvo == "repasses");
+        Assert.Contains(m.ResultadosPesquisa, r => (string?)r.Alvo == "repasse-do-mes");
         m.TextoPesquisa = "zzqx";
         Assert.Empty(m.ResultadosPesquisa);
         Assert.DoesNotContain("acesso", Clinica.Application.Modelos.BuscaDeTelas.NadaEncontrado);
@@ -379,7 +379,7 @@ public sealed class CatalogoDaGestaoTests
             // Recortes: a tela inteira virou abas (A receber, A pagar) ou mora dentro de outra (o fluxo na Projeção).
             ["contas"] = "A receber e A pagar", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
             // Segunda porta da mesma pergunta pela guia: a Gestão mostra pelo atendimento.
-            ["repasses"] = "Repasse do mês", ["producao"] = "Produção pela tabela", ["faturamento-resumo"] = "Consultar guias",
+            ["producao"] = "Produção pela tabela", ["faturamento-resumo"] = "Consultar guias",
             // Uma vez só, na implantação.
             ["importar-pacientes"] = "uso de uma vez",
         };

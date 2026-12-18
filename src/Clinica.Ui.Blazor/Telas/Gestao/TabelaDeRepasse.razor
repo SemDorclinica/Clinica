@@ -1,22 +1,20 @@
 @*
-  REPASSE MÉDICO — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por guia
-  paga, em cada convênio e tipo de guia?" — o que a clínica escrevia à mão no rodapé do
-  demonstrativo ("Amil R$ 65, Petrobras R$ 80, SulAmérica R$ 72 por consulta").
+  REPASSE MÉDICO — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por sessão
+  atendida, em cada convênio, tipo de atendimento e modalidade?" — o que a clínica escrevia à mão no
+  rodapé do demonstrativo ("Amil R$ 65, Petrobras R$ 80, SulAmérica R$ 72 por consulta").
 
   Quem negocia valor com o médico é a DIREÇÃO (o perfil Gerente tem todas as permissões); quem
   fecha e paga é o FINANCEIRO. Por isso a tela é UMA, publicada pela MESMA chave
   (ChavesSuite.RepasseMedico) nos dois lugares: aba "Repasse médico" da Tabela de preços, no
-  Gerente, e destino do botão "Repasse médico" da tela de Repasses, no Financeiro. No Gerente
+  Gerente, e destino do botão "Regras de repasse" do Repasse do mês, no Financeiro. No Gerente
   Geral, que carrega os dois módulos, a dedupe por chave mantém uma só.
 
   Reajuste não é edição: "Reajustar" encerra a regra atual no dia anterior e cria a nova
-  (RepasseService.ReajustarRegraAsync). O que já foi fechado não muda — cada item fechado guarda
-  a regra que valia quando entrou. Regra não se exclui daqui: DESATIVA-se (a linha fica, e o
-  item fechado que aponta para ela continua explicado).
+  (RepasseService.ReajustarRegraAsync). O que já foi apurado não muda. Regra não se exclui daqui:
+  DESATIVA-se (a linha fica, e a apuração ou o fechamento antigo que aponta para ela continua explicado).
 
-  Embaixo do cabeçalho, por médico, os convênios em que ele tem guia PAGA e conciliada sem regra
-  que a alcance (lido da prévia do repasse da competência corrente, a mesma conta da tela de
-  Repasses): é o cadastro que falta para o fechamento andar, a um clique, já preenchido.
+  Embaixo do cabeçalho, por médico, as sessões atendidas sem regra que as alcance (a mesma conta do
+  Repasse do mês): é o cadastro que falta, a um clique, já preenchido.
 
   As frases, o filtro e a situação de cada linha moram em RepasseNaTela (Application, com teste).
 *@
@@ -161,7 +159,7 @@
 
 @if (_formulario)
 {
-    <RegraRepasseForm Gestao="true" Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
+    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
                       AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
 }
 @if (_reajustando is { } linha)

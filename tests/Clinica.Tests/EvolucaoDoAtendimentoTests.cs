@@ -43,7 +43,7 @@ public class EvolucaoDoAtendimentoTests
         {
             Item(1, 80m, "AMIL", null),
             Item(2, 65m, "AMIL", null),
-            Item(3, 200m, FechamentoRepasseService.CodigoParticular, null),
+            Item(3, 200m, RegraDoRepasse.CodigoParticular, null),
             Item(4, 40m, "SULAMERICA", "Regra geral")
         };
 

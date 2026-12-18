@@ -133,26 +133,6 @@ public class FinanceiroRodada2Tests : IDisposable
         (await _financeiro.LancamentosDeRepasseAsync([])).Should().BeEmpty();
     }
 
-    // ---------- D46: "Apurações antigas" só quando há apuração antiga ----------
-
-    [Fact]
-    public async Task D46_existe_apuracao_antiga_so_com_repasse_apurado_gravado()
-    {
-        var repasses = new RepasseService(_repo);
-        (await repasses.ExisteApuracaoAntigaAsync()).Should().BeFalse();
-
-        var prof = new Profissional { Nome = "Dra. Ficticia" };
-        _db.Profissionais.Add(prof);
-        await _db.SaveChangesAsync();
-        _db.RepassesApurados.Add(new RepasseApurado
-        {
-            ProfissionalId = prof.Id, Inicio = new DateOnly(2026, 8, 1), Fim = new DateOnly(2026, 8, 31), Valor = 100m
-        });
-        await _db.SaveChangesAsync();
-
-        (await repasses.ExisteApuracaoAntigaAsync()).Should().BeTrue();
-    }
-
     // ---------- D50: o recibo que já existe é dito antes de perguntar o nome ----------
 
     [Fact]
@@ -246,25 +226,6 @@ public class FinanceiroRodada2Tests : IDisposable
         m.LancamentoId.Should().Be(conta.Id);
         m.Operador.Should().Be("hml.gerente");
         m.Mudanca.Should().Be("10/12/2026 → 20/12/2026");
-    }
-
-    // ---------- D53: saída do repasse cancelada no Caixa ----------
-
-    [Fact]
-    public void D53_fechamento_com_saida_cancelada_no_caixa_nao_conta_e_avisa()
-    {
-        var vivo = new RepasseFechamento { Valor = 100m, Lancamento = new LancamentoFinanceiro { Status = StatusLancamento.Previsto } };
-        var semSaida = new RepasseFechamento { Valor = 160m, Lancamento = new LancamentoFinanceiro { Status = StatusLancamento.Cancelado } };
-
-        var totais = RepasseNaTela.Totais([], [vivo, semSaida]);
-        totais.Fechamentos.Should().Be(1);
-
-        RepasseNaTela.SaidaCanceladaNoCaixa(semSaida).Should().BeTrue();
-        RepasseNaTela.SituacaoDoFechamento(semSaida).Should().Be("Saída cancelada no Caixa — cancele o fechamento");
-        RepasseNaTela.TomDoFechamento(semSaida).Should().Be("aviso");
-        RepasseNaTela.PodeRegistrarPagamento(semSaida).Should().BeFalse();
-        RepasseNaTela.PodeCancelar(semSaida).Should().BeTrue();
-        RepasseNaTela.SituacaoDoFechamento(vivo).Should().Be("Conferido");
     }
 
     // ---------- D14b: a lista de compras na embalagem de compra ----------

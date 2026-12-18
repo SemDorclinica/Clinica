@@ -89,9 +89,9 @@ public sealed record RelatorioAtendimentosPorProfissional(DateOnly Inicio, DateO
 /// RELATÓRIO DE ATENDIMENTOS POR MÉDICO, COM VALORES (nov/2026, pedido da gerência: "para
 /// auxiliar na elaboração da folha de pagamento e dos repasses").
 ///
-/// O Repasses responde "quanto pagar" segundo a regra cadastrada; este responde "o que cada
+/// O Repasse do mês responde "quanto pagar" segundo a regra cadastrada; este responde "o que cada
 /// um atendeu, atendimento por atendimento, e quanto aquilo vale" — a conferência nominal
-/// que a folha precisa e que o total do Repasses não mostra.
+/// que a folha precisa e que o total do Repasse do mês não mostra.
 ///
 /// Três decisões, todas herdadas de onde a regra já mora:
 ///

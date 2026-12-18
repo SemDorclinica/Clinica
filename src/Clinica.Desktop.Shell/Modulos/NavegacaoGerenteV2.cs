@@ -119,10 +119,7 @@ public static class NavegacaoGerenteV2
         "agenda", "equipe", "consultorio-agenda",
         // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
         // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca.
-        "importar-pacientes",
-        // Repasse por ATENDIMENTO (18/12/2026): o Repasse do mês substitui, na Gestão, os Repasses por guia
-        // recebida — uma porta por pergunta. A tela antiga continua no app do Financeiro e pela chave.
-        "repasses"
+        "importar-pacientes"
     };
 
     /// <summary>
