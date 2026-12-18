@@ -94,27 +94,36 @@ Telas que o Gerente alcança por outras portas (Recepção inteira, Financeiro i
 são Blazor pelo `CriarTela` de cada módulo. Fora do mapa, a Recepção mantém o item "Documentos"
 (`DocumentosDaRecepcao`), que é Blazor mas abre atos WPF (seção 3, item 2).
 
-## 3. O que ainda é WPF e o Gerente alcança
+## 3. O que ainda é WPF e o Gerente alcança (atualizado na rodada 2)
 
-| # | Onde (arquivo) | Quando aparece para o Gerente | Por que ainda existe | Estimativa |
+| # | Onde (arquivo) | Quando aparece para o Gerente | Situação | Estimativa / motivo |
 |---|---|---|---|---|
-| 1 | `Shell/Controls/Dialogo.cs` (`DialogoService`): `MessageBox` e `PromptWindow` | Pergunta feita por código sync (`IDialogoService`) de dentro de janela WPF ou no meio de evento do Blazor | Contrato síncrono; o próprio `DialogoService` cai na caixa nativa de propósito (ver o comentário da classe). Trocar exige tirar o contrato síncrono dos ViewModels WPF | Média-grande: depende de remover o último `IDialogoService` das telas Blazor e dos atos (itens 2) |
-| 2 | `Desktop.Blazor/DocumentosNoAplicativoWpf.cs` + `Shell/Componentes/AcoesDoDocumento.cs` | Recepção → Documentos (a tela Blazor abre "Segunda via", "Cancelar", "Tirar do ar", "Renovar link", "Assinar") | Os atos ainda são os ViewModels WPF; `Cancelar` e `Tirar do ar` pedem motivo pela caixa do item 1 | Média: formulários Blazor para cancelar/tirar do ar/renovar (≈ 3 `Modal`); segunda via por PDF no navegador |
-| 2a | `AcoesDoDocumento.AssinarAsync` (SafeID) | Mesmo caminho do item 2 | **Área congelada** (`docs/safeid-congelado.md`). A autorização de 19/10 cobre a tela de certificado, coleta do termo, prescrição de infusão, folha de execução e evolução de enfermagem — **não** a assinatura de documento | Não mexer sem autorização expressa do dono |
-| 3 | `Shell/Shell/SuiteApp.cs` (4 `MessageBox`) | Erro inesperado, falha de conexão na partida, reconfiguração | Acontecem antes de a janela e o navegador existirem | Pequena se a caixa de partida virar uma página Razor de "estado do app", mas é outra arquitetura de partida: pendente |
-| 4 | `Modulo.Faturamento/Alertas/AvisoPendenciasWindow.xaml`, `RodadaPendenciasWindow.xaml` | Só o app do Faturamento (`src/Clinica.Desktop/App.xaml.cs`) abre essas janelas; o Gerente não as chama | É o faturamento, em produção. Regra do CLAUDE.md: não mexer em `src/Clinica.Desktop` | Pendente de decisão do dono (faturamento) |
-| 5 | Diálogos nativos do Windows: `OpenFileDialog`, `SaveFileDialog`, `FolderBrowserDialog` (`Shell/Componentes/ImpressaoPdf.cs`, `Desktop.Blazor/TelaBlazor.cs`, `Modulo.Faturamento/Configuracao/CapaImpressao.cs`) | Escolher arquivo, salvar PDF, escolher pasta | São caixas do sistema operacional, não desenho XAML. O `IHostDaTela` já as chama para as telas Blazor | Manter; é decisão do dono se "sem WPF" inclui a caixa do Windows |
-| 6 | `Shell/Styles/*.xaml` e `Modulo.Faturamento/Styles/*.xaml` (dicionários de recurso) | Não aparecem; são carregados pelos `App.xaml` | Os recursos são usados por telas WPF que ainda existem nos outros apps (Recepção, Financeiro, Clínico) | Só sai junto com as telas WPF que servem |
-| 7 | `Shell/Controls/SnackbarPopup.cs` (`Popup`) | Não é instanciado em lugar nenhum | Sobrou de uma rodada; o `docs/evidencias/prescricoes-2026-10-09/jev.json` guarda o hash do arquivo | Removível depois de atualizar o registro de evidência; deixado de fora desta rodada |
-| 8 | `Shell/Controls/PromptWindow.xaml` | Só pelo item 1 | É a caixa de texto do item 1 | Sai com o item 1 |
+| 1 | `Shell/Controls/Dialogo.cs` (`DialogoService`): `MessageBox` e `PromptWindow` | Pergunta sync (`IDialogoService`) feita de dentro de janela WPF ou no meio de evento do Blazor | Os atos de Documento (Cancelar, Tirar do ar) SAÍRAM daqui na rodada 2. Restam os usos WPF que ainda pedem sync | Trocar o contrato síncrono dos ViewModels restantes; a caixa nativa fica para o caso de dentro de janela WPF modal (comentário da classe) |
+| 2 | `Desktop.Blazor/DocumentosNoAplicativoWpf.cs` + `Shell/Componentes/AcoesDoDocumento.cs` | Recepção → Documentos | Cancelar e Tirar do ar: a PERGUNTA é da tela (`Dialogos` assíncrono, motivo obrigatório; desistir = null = nada grava). Segunda via e Renovar link seguem na ponte | Segunda via por PDF no navegador: pendente |
+| 2a | `AcoesDoDocumento.AssinarAsync` (SafeID) | Mesmo caminho do item 2 | **Área congelada** (`docs/safeid-congelado.md`). Não tocado | Só com autorização expressa do dono |
+| 3 | `Shell/Shell/SuiteApp.cs` (caixas de partida e de erro) | Falha do banco (tentar de novo / informar conexão / sair), conexão gravada que não pôde ser lida, erro não tratado | Os três diálogos da partida VIRARAM `FalhaDeInicio` (Razor, `Moldura/`), num navegador próprio aberto por `JanelaDoApp.PerguntarFalhaDeInicioAsync`, como a configuração do banco. O erro não tratado vai para o snackbar (sino) quando o host já existe | Caixa nativa mantida APENAS para erro não tratado ANTES de o host existir: não há navegador de telas nesse instante, e o `ShowDialog` nativo é a única forma de avisar. O erro de criar o próprio navegador (WebView2 ausente) não tem caixa a trocar: já falha antes, no runtime |
+| 4 | `Modulo.Faturamento/Alertas/AvisoPendenciasWindow.xaml`, `RodadaPendenciasWindow.xaml` | Só o app do Faturamento (`src/Clinica.Desktop/App.xaml.cs`) abre essas janelas; o Gerente não as chama | Intocado | É o faturamento, em produção (regra do CLAUDE.md). Decisão do dono |
+| 5 | Diálogos nativos do Windows: `OpenFileDialog`, `SaveFileDialog`, `FolderBrowserDialog` (`Shell/Componentes/ImpressaoPdf.cs`, `Desktop.Blazor/TelaBlazor.cs`, `Modulo.Faturamento/Configuracao/CapaImpressao.cs`) | Escolher arquivo, salvar PDF, escolher pasta | Intocado: são caixas do sistema operacional, não XAML | Decisão do dono se "sem WPF" inclui a caixa do Windows |
+| 6 | `Shell/Styles/*.xaml` e `Modulo.Faturamento/Styles/*.xaml` (dicionários de recurso) | Não aparecem; são carregados pelos `App.xaml` | Intocado | Usados por telas WPF que ainda existem nos outros apps |
+| 7 | `Shell/Controls/SnackbarPopup.cs` (`Popup`) | Não aparecia | REMOVIDO na rodada 2 (nada o instanciava). O registro `docs/evidencias/prescricoes-2026-10-09/jev.json` ganhou a nota de remoção e manteve o hash revisado | Feito |
+| 8 | `Shell/Controls/PromptWindow.xaml` | Só pelo item 1 | Intocado | Sai com o item 1 |
 
-## 4. Mudanças desta rodada
+## 4. Mudanças
 
-- Removidos `Shell/Controls/EditorTextoClinico.cs` e `Shell/Controls/BuscaMedicamento.cs`
-  (UserControls WPF sem nenhuma referência no repositório).
+Rodada 1:
+- Removidos `Shell/Controls/EditorTextoClinico.cs` e `Shell/Controls/BuscaMedicamento.cs` (sem referência).
 - Este documento.
-- Nenhuma tela foi trocada: o mapa já está em Blazor. Nenhuma chave, grupo ou catálogo mudou,
-  então `tools/gerar-catalogo-gestao-web.py` não precisou ser rodado.
+
+Rodada 2:
+- Cancelar e Tirar do ar de Documentos: a pergunta é da tela (`Dialogos`, em HTML), feita antes da
+  ponte. `IDocumentosDaRecepcao.ExecutarAsync` ganhou `motivo` (opcional). A ponte WPF só executa;
+  a ponte da Gestão web usa o motivo recebido e, sem ele, pergunta como antes. A permissão é
+  conferida ANTES da pergunta (`Exigir` na tela), e a frase do cancelamento e a do tirar do ar
+  moram na Application (`EmissaoDeDocumentoNaTela`).
+- Partida: `EstadoDaJanela.Falha` + `FalhaDeInicio.razor` (Razor) + `JanelaDoApp.PerguntarFalhaDeInicioAsync`.
+  Os três diálogos da partida e a caixa de "conexão não lida" saíram do `SuiteApp`.
+- Erro não tratado: snackbar quando o host existe; caixa nativa só antes dele.
+- `SnackbarPopup.cs` removido (nada o instanciava); `jev.json` guarda o hash revisado e a nota.
 
 ## 5. UX · DX · CX
 
@@ -134,9 +143,9 @@ Gerente. O custo que ainda existe está nos atos de documento e nas caixas de pa
 e eles pedem decisão (itens 2a, 4 e 5) antes de qualquer mudança. Nenhum risco novo em produção:
 esta rodada remove código sem uso e não altera o faturamento nem a assinatura.
 
-## 6. Pendências com a estimativa
+## 6. Pendências com a estimativa (rodada 2)
 
-1. Item 2: formulários Blazor de Cancelar, Tirar do ar e Renovar link (≈ 1 a 2 dias).
+1. Item 2: Segunda via e Renovar link no navegador (Cancelar e Tirar do ar já são da tela).
 2. Item 1: tirar o `IDialogoService` síncrono das telas Blazor restantes (depende do item 2).
 3. Item 3: página Razor para erro de partida (≈ 1 dia, com teste de partida sem banco).
 4. Item 4 e 2a: decisão do dono (faturamento e SafeID ficam fora desta frente sem autorização).
