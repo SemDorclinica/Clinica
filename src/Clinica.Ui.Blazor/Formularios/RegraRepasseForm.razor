@@ -19,7 +19,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(Regra is null ? "Nova regra de repasse" : "Editar regra de repasse")"
-       Subtitulo="Quanto o médico recebe por guia paga — por convênio, tipo de guia e modalidade." Largura="medio" AoFechar="AoFechar">
+       Subtitulo="@(Gestao ? "Quanto o médico recebe por sessão realizada — por convênio, tipo de atendimento e modalidade." : "Quanto o médico recebe por guia paga — por convênio, tipo de guia e modalidade.")" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
         {
@@ -48,8 +48,8 @@
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Tipo de guia">
-                    <select class="campo" aria-label="Tipo de guia" value="@(_tipoGuia?.ToString() ?? "")"
+                <Campo Rotulo="@RotuloTipo">
+                    <select class="campo" aria-label="@RotuloTipo" value="@(_tipoGuia?.ToString() ?? "")"
                             @onchange="e => _tipoGuia = Enum.TryParse<TipoCodigo>(e.Value?.ToString(), out var t) ? t : null">
                         <option value="">Todos os tipos</option>
                         @foreach (var t in Enum.GetValues<TipoCodigo>())
@@ -70,22 +70,22 @@
                 <span class="campo-dica largo">Deixe em “Todos” o que não muda o valor. A regra mais específica vence: “Amil · Consulta” paga a consulta da Amil mesmo que exista uma regra geral do médico.</span>
                 <Campo Rotulo="Como se calcula" Classe="largo">
                     <div class="segmentado repasse-base" role="group" aria-label="Como se calcula">
-                        <button type="button" aria-pressed="@(!EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.ValorPorAtendimento">Valor fixo por guia</button>
+                        <button type="button" aria-pressed="@(!EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.ValorPorAtendimento">@(Gestao ? "Valor fixo por atendimento" : "Valor fixo por guia")</button>
                         <button type="button" aria-pressed="@(EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.PercentualDaReceita">Percentual do recebido</button>
                     </div>
                 </Campo>
                 @if (EhPercentual)
                 {
                     <Campo Rotulo="Percentual (%)" Obrigatorio="true" Classe="largo"
-                           Dica="Incide sobre o que o convênio PAGOU pela guia (a receita conciliada) — não sobre o faturado.">
+                           Dica="@(Gestao ? "Incide sobre o que o convênio PAGOU pelo atendimento (a receita conciliada) — não sobre o faturado." : "Incide sobre o que o convênio PAGOU pela guia (a receita conciliada) — não sobre o faturado.")">
                         <input class="campo valor repasse-campo-curto" aria-label="Percentual (%)" @bind="_percentual" @bind:event="oninput" maxlength="6" inputmode="decimal" placeholder="40" />
                     </Campo>
                 }
                 else
                 {
-                    <Campo Rotulo="Valor por guia" Obrigatorio="true" Classe="largo"
-                           Dica="Valor fixo por guia paga e conciliada, qualquer que tenha sido o valor pago pelo convênio.">
-                        <input class="campo valor repasse-campo-curto" aria-label="Valor por guia" @bind="_valorPorGuia" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="65,00" />
+                    <Campo Rotulo="@(Gestao ? "Valor por atendimento" : "Valor por guia")" Obrigatorio="true" Classe="largo"
+                           Dica="@(Gestao ? "Valor fixo por atendimento realizado e conciliado, qualquer que tenha sido o valor pago pelo convênio." : "Valor fixo por guia paga e conciliada, qualquer que tenha sido o valor pago pelo convênio.")">
+                        <input class="campo valor repasse-campo-curto" aria-label="@(Gestao ? "Valor por atendimento" : "Valor por guia")" @bind="_valorPorGuia" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="65,00" />
                     </Campo>
                 }
                 <Campo Rotulo="Vigente de">
@@ -97,7 +97,7 @@
                 <span class="campo-dica largo">Deixe o fim em branco para a regra valer daqui em diante. Mudou o valor? Use “Reajustar” na tabela: a regra antiga se encerra e o que já foi fechado não muda.</span>
                 @if (Regra is not null)
                 {
-                    <label class="alternar largo"><input type="checkbox" @bind="_ativa" /> Ativa (regra desativada não paga nenhuma guia)</label>
+                    <label class="alternar largo"><input type="checkbox" @bind="_ativa" /> @(Gestao ? "Ativa (regra desativada não paga nenhum atendimento)" : "Ativa (regra desativada não paga nenhuma guia)")</label>
                 }
                 <Campo Rotulo="Observações" Classe="largo">
                     <textarea class="campo" aria-label="Observações" rows="2" @bind="_observacoes" maxlength="500"></textarea>
@@ -120,6 +120,9 @@
     [Parameter] public RegraRepasse? Regra { get; set; }
     /// <summary>Pré-preenchimento da regra nova (o atalho da guia paga sem regra).</summary>
     [Parameter] public int? ProfissionalId { get; set; }
+    /// <summary>Quem abre é a tela de Gestão (Regras de repasse): o vocabulário é o do atendimento. O Financeiro (Repasses) segue com "guia".</summary>
+    [Parameter] public bool Gestao { get; set; }
+    private string RotuloTipo => Gestao ? "Tipo de atendimento" : "Tipo de guia";
     [Parameter] public string? ConvenioCodigo { get; set; }
     [Parameter] public TipoCodigo? TipoGuia { get; set; }
     /// <summary>

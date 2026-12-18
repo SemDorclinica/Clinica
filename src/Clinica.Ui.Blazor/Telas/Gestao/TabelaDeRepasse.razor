@@ -26,7 +26,7 @@
 
 <div class="pagina tabela-repasse @(Carregando && _lido ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Repasse médico"
-                     Subtitulo="Quanto cada médico recebe por guia paga — por convênio, tipo de guia e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
+                     Subtitulo="Quanto cada médico recebe por sessão realizada — por convênio, tipo de atendimento e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Nova()"
                 title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")"><Icone Nome="mais" />Nova regra</button>
@@ -54,7 +54,7 @@
                             @foreach (var c in m.Convenios)
                             {
                                 <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.Tipo)"
-                                        title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de guia" : "Seu acesso não permite mexer nos repasses.")"
+                                        title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de atendimento" : "Seu acesso não permite mexer nos repasses.")"
                                         aria-label="@($"Cadastrar regra de {m.Profissional} para {SessoesSemRegraNaTela.Rotulo(c)}")"><Icone Nome="mais" />@SessoesSemRegraNaTela.Rotulo(c)</button>
                             }
                         </div>
@@ -102,7 +102,7 @@
         else if (_linhas.Count == 0)
         {
             <EstadoVazio Icone="etiqueta" Titulo="@(FiltroAtivo ? "Nenhuma regra no filtro" : "Nenhuma regra de repasse cadastrada")"
-                         Descricao="@(FiltroAtivo ? "Mude o filtro ou limpe-o para ver a tabela inteira." : "Sem regra, a guia paga não entra no repasse. Comece por “Nova regra”: médico, convênio, tipo de guia e o valor por guia.")">
+                         Descricao="@(FiltroAtivo ? "Mude o filtro ou limpe-o para ver a tabela inteira." : "Sem regra, a sessão realizada não entra no repasse. Comece por “Nova regra”: médico, convênio, tipo de atendimento e o valor por atendimento.")">
                 @if (FiltroAtivo) { <button type="button" class="botao" @onclick="LimparFiltro"><Icone Nome="x" />Limpar filtro</button> }
             </EstadoVazio>
         }
@@ -114,7 +114,7 @@
                         <tr>
                             <th>Médico</th>
                             <th>Convênio</th>
-                            <th>Tipo de guia</th>
+                            <th>Tipo de atendimento</th>
                             <th>Modalidade</th>
                             <th class="direita">Repasse</th>
                             <th>Vigência</th>
@@ -145,7 +145,7 @@
                                                 title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Novo valor a partir de uma data — o que já foi fechado não muda" : "Reative a regra para reajustá-la.")"
                                                 aria-label="@($"Reajustar a regra de {l.Profissional} ({l.Convenio}, {l.TipoGuia})")"><Icone Nome="percentual" /></button>
                                         <button type="button" class="botao mini icone @(l.Regra.Ativa ? "contorno-perigo" : null)" disabled="@(!PodeEditar)" @onclick="() => AlternarAtivaAsync(l)"
-                                                title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Desativar: a regra deixa de pagar guias novas; o que já foi fechado não muda" : "Reativar a regra")"
+                                                title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Desativar: a regra deixa de pagar sessões novas; o que já foi fechado não muda" : "Reativar a regra")"
                                                 aria-label="@($"{(l.Regra.Ativa ? "Desativar" : "Reativar")} a regra de {l.Profissional} ({l.Convenio}, {l.TipoGuia})")"><Icone Nome="@(l.Regra.Ativa ? "cadeado" : "destravar")" /></button>
                                     </div>
                                 </td>
@@ -154,14 +154,14 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">A regra mais específica vence (médico + convênio + tipo de guia antes da regra geral do médico). Reajuste entra com a data em que passou a valer e encerra a anterior no dia de antes; o que já foi fechado guarda a regra que valia e nunca muda.</div>
+            <div class="rodape-lista">A regra mais específica vence (médico + convênio + tipo de atendimento antes da regra geral do médico). Reajuste entra com a data em que passou a valer e encerra a anterior no dia de antes; o que já foi fechado guarda a regra que valia e nunca muda.</div>
         }
     </section>
 </div>
 
 @if (_formulario)
 {
-    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
+    <RegraRepasseForm Gestao="true" Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
                       AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
 }
 @if (_reajustando is { } linha)
