@@ -80,6 +80,12 @@ public sealed class ModuloGerente : IModuloApp
     // menu no app dono (ver o comentário da tela órfã no ShellViewModel).
     public const string ChaveGrupoDinheiro = "direcao-dinheiro";
     public const string ChaveGrupoProducao = "direcao-producao";
+    /// <summary>
+    /// A produção DA GESTÃO (dez/2026): sessões de convênio realizadas e o que valem pela tabela.
+    /// Chave própria, e não a do Financeiro (<see cref="ChavesSuite.Producao"/>), que conta guias
+    /// baixadas para a conferência do balcão. São duas perguntas, então são duas portas.
+    /// </summary>
+    public const string ChaveProducaoAtendimento = "producao-atendimento";
     public const string ChaveGrupoPacientes = "direcao-pacientes";
     public const string ChaveGrupoConformidade = "conformidade";
 
@@ -158,10 +164,17 @@ public sealed class ModuloGerente : IModuloApp
             [
                 new AbaMenu("Indicadores", ChaveIndicadores),
                 new AbaMenu("Tendências", ChavesSuite.Tendencias),
-                new AbaMenu("Produção", ChavesSuite.Producao),
+                new AbaMenu("Produção pela tabela", ChaveProducaoAtendimento),
                 new AbaMenu("Metas", ChaveMetas),
                 new AbaMenu("Atendimento", ChaveAuditoriaAtendimento)
             ]
+        },
+        // A produção pela tabela (dez/2026) é aba do Desempenho. O item existe para a aba achar a tela;
+        // quem a mostra no menu é o pai. Valor em reais: VerFinanceiro, como a Produção do Financeiro.
+        new ItemMenuModulo
+        {
+            Chave = ChaveProducaoAtendimento, Rotulo = "Produ\u00e7\u00e3o pela tabela", Glifo = "\uE9D2", Icone = "barras",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         // O Acompanhamento NÃO entra aqui: ele é aba do "Relacionamento" da Recepção, e dois
         // compostos com a mesma tela seriam dois caminhos para o mesmo lugar.
@@ -426,6 +439,7 @@ public sealed class ModuloGerente : IModuloApp
         ChavesSuite.RepasseMedico => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
         ChaveCusto => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CustoDeTaxasEImpostos), servicos),
         ChaveRentabilidade => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RentabilidadePorConvenio), servicos),
+        ChaveProducaoAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProducaoPorAtendimento), servicos),
         ChaveCampanhas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CampanhasDaClinica), servicos),
         ChaveAuditoria => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.TrilhaDeAuditoria), servicos),
         ChaveGuarda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.GuardaDoProntuario), servicos),

@@ -210,7 +210,8 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
             area_de[i['chave']] = area
     for i in itens.values():
         i['componente'] = componentes.get(i['chave'])
-    for i in itens.values():
+    # Sobre uma CÓPIA: a aba que não é item cria um item oculto dentro do próprio dicionário.
+    for i in list(itens.values()):
         for a in i['abas']:
             if a['chave'] not in itens:
                 # Aba cuja chave não é item de menu (só destino): vira item oculto, para a navegação a achar.

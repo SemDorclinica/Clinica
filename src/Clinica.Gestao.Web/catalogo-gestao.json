@@ -26,6 +26,7 @@
      "financeiro-recebimentos",
      "estoque",
      "repasses",
+     "producao",
      "faturamento-gerencial",
      "faturamento-relatorios",
      "faturamento-parametros"
@@ -771,8 +772,8 @@
       "chave": "tendencias"
      },
      {
-      "rotulo": "Produção",
-      "chave": "producao"
+      "rotulo": "Produção pela tabela",
+      "chave": "producao-atendimento"
      },
      {
       "rotulo": "Metas",
@@ -1698,6 +1699,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Producao"
+   },
+   {
+    "chave": "producao-atendimento",
+    "rotulo": "Produção pela tabela",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProducaoPorAtendimento"
    },
    {
     "chave": "projecao-caixa",
