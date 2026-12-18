@@ -282,7 +282,9 @@ O mapa é o da rev. 6 (dez setores, até seis abas). A etapa B acrescentou, sem 
 - **Saídas → Fornecedores** (`fornecedores`): o nome da conta a pagar e da compra do estoque, agrupado.
 - **Resultados → Projeção 90 dias** abre também o Fluxo de caixa mês a mês (o alternador no topo); a
   chave `fluxo-caixa` leva para lá.
-- **Convênios → Demonstrativos** (`demonstrativos-convenio`): o pago por lote contra a tabela. Convênios
+- **Convênios → Demonstrativos** (`demonstrativos-convenio`): por convênio e mês de ATENDIMENTO, o
+  previsto (atendimentos × tabela, sem baixa de guia) contra o pagamento do convênio registrado ali
+  mesmo ("Registrar pagamento"); esse registro é o Recebido da Previsão e da Mesa. Convênios
   já tinha seis abas: **Regras TISS** (configuração) foi para a **Administração**, no lugar de
   **Importar pacientes**, que é de uma vez só e continua pela busca e pelo endereço.
 - **Contador por setor** só em Guias e Convênios (regra em `ContadoresDosSetoresService`, com teste): o

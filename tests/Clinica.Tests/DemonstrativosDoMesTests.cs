@@ -10,77 +10,80 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinica.Tests;
 
 /// <summary>
-/// Demonstrativos (Gerente v2, Convênios, #108 etapa B item 4): o pago por lote contra o previsto. As
-/// regras: diferença só das guias PAGAS (a que não entrou é espera), tolerância de centavos, guia sem
-/// preço contada e fora do previsto, e o recebido é o MESMO da Previsão de recebimento.
+/// Demonstrativos (Gerente v2, Convênios, #108 etapa B item 4), pelo ATENDIMENTO (decisão da direção,
+/// 18/12/2026): previsto = atendimentos × tabela, sem depender de baixa de guia; recebido = o pagamento
+/// do convênio registrado pelo mês. A mesma fonte vira o Recebido da Previsão e da Mesa.
 /// </summary>
 public class DemonstrativosDoMesTests : IDisposable
 {
     private static readonly DateOnly Hoje = new(2026, 12, 17);
 
-    private static GuiaNoDemonstrativo Guia(int id, decimal? previsto, decimal recebido, int? lote = 1, bool enviado = true,
-        string convenio = "Unimed", bool glosada = false)
-        => new(id, convenio, $"Paciente {id}", $"G{id}", Hoje.AddDays(-id), "Acupuntura",
-            lote, lote, enviado ? Hoje.AddDays(-1) : null, enviado, previsto, recebido, recebido > 0 ? ["GRD 55"] : [], glosada);
+    private static AtendimentoNoDemonstrativo Atendimento(int id, decimal? previsto, string convenio = "Unimed", decimal vinculado = 0m)
+        => new(id, convenio, $"Paciente {id}", Hoje.AddDays(-id), "Acupuntura", previsto, vinculado);
+
+    private static PagamentoDoConvenio Pagamento(decimal valor, string convenio = "Unimed", string? referencia = "Dep. 55")
+        => new(1, convenio, new DateOnly(2026, 12, 1), Hoje, valor, referencia, "gerente");
 
     [Fact]
-    public void Lote_pago_inteiro_dentro_da_tolerancia_e_pago()
+    public void Convenio_que_pagou_dentro_da_tolerancia_esta_pago()
     {
-        var linha = DemonstrativosDoMes.Montar([Guia(1, 106.33m, 106.30m), Guia(2, 106.33m, 106.33m)]).Single();
-        linha.Situacao.Should().Be(SituacaoDoDemonstrativo.Pago);
-        linha.Referencias.Should().Equal("GRD 55");
+        var l = DemonstrativosDoMes.Montar([Atendimento(1, 106.33m), Atendimento(2, 106.33m)], [Pagamento(212.62m)]).Single();
+        l.Situacao.Should().Be(SituacaoDoDemonstrativo.Pago);
+        l.Referencias.Should().Equal("Dep. 55");
     }
 
     [Fact]
-    public void Pago_a_menor_vem_primeiro_e_a_diferenca_e_so_das_pagas()
+    public void Abaixo_do_previsto_vem_primeiro_e_sem_pagamento_e_espera()
     {
-        var linhas = DemonstrativosDoMes.Montar([
-            Guia(1, 100m, 100m, lote: 1), Guia(2, 100m, 100m, lote: 1),
-            Guia(3, 100m, 80m, lote: 2), Guia(4, 100m, 100m, lote: 2)]);
-        linhas[0].LoteNumero.Should().Be(2);
-        linhas[0].Situacao.Should().Be(SituacaoDoDemonstrativo.PagoAMenor);
-        linhas[0].Diferenca.Should().Be(-20m);
+        var linhas = DemonstrativosDoMes.Montar(
+            [Atendimento(1, 100m, "Unimed"), Atendimento(2, 100m, "Unimed"), Atendimento(3, 300m, "Amil"), Atendimento(4, 50m, "Petrobras")],
+            [Pagamento(150m, "Unimed"), Pagamento(50m, "Petrobras")]);
+        linhas.Select(l => l.ConvenioCodigo).Should().Equal("Unimed", "Amil", "Petrobras");
+        linhas[0].Situacao.Should().Be(SituacaoDoDemonstrativo.AbaixoDoPrevisto);
+        linhas[0].Diferenca.Should().Be(-50m);
+        linhas[1].Situacao.Should().Be(SituacaoDoDemonstrativo.Aguardando);
+        linhas[1].Diferenca.Should().BeNull();
 
-        var emParte = DemonstrativosDoMes.Montar([Guia(1, 100m, 100m), Guia(2, 100m, 0m)]).Single();
-        emParte.Situacao.Should().Be(SituacaoDoDemonstrativo.PagoEmParte);
-        emParte.Diferenca.Should().Be(0m, "a guia que não entrou é espera, não diferença");
-    }
-
-    [Fact]
-    public void O_resumo_nao_compensa_pago_a_menor_com_pago_a_mais_e_glosada_nao_falta()
-    {
-        var linhas = DemonstrativosDoMes.Montar([
-            Guia(1, 100m, 80m, lote: 1), Guia(2, 100m, 130m, lote: 2),
-            Guia(3, 100m, 0m, lote: 3), Guia(4, 100m, 0m, lote: 3, glosada: true), Guia(5, null, 0m, lote: 3)]);
         var r = DemonstrativosDoMes.Resumir(linhas);
-        r.PagoAMenor.Should().Be(20m);
-        r.FaltaReceber.Should().Be(100m);
-        r.Recebido.Should().Be(210m);
-        r.Previsto.Should().Be(400m);
-        r.SemPreco.Should().Be(1);
-        r.Guias.Should().Be(5);
+        r.Previsto.Should().Be(550m);
+        r.Recebido.Should().Be(200m);
+        r.AbaixoDoPrevisto.Should().Be(50m);
+        r.FaltaReceber.Should().Be(300m, "só o convênio que não pagou nada no mês");
+        r.Atendimentos.Should().Be(4);
     }
 
     [Fact]
-    public void Sem_pagamento_a_situacao_diz_onde_a_guia_esta()
+    public void Sem_preco_e_contado_fora_do_previsto_e_pagamento_sem_atendimento_aparece()
     {
-        DemonstrativosDoMes.Montar([Guia(1, 100m, 0m, lote: null)]).Single().Situacao.Should().Be(SituacaoDoDemonstrativo.ForaDeLote);
-        DemonstrativosDoMes.Montar([Guia(1, 100m, 0m, enviado: false)]).Single().Situacao.Should().Be(SituacaoDoDemonstrativo.LoteNaoEnviado);
-        DemonstrativosDoMes.Montar([Guia(1, 100m, 0m)]).Single().Situacao.Should().Be(SituacaoDoDemonstrativo.Aguardando);
-        DemonstrativosDoMes.Montar([Guia(1, 100m, 0m)]).Single().Diferenca.Should().BeNull();
+        var linhas = DemonstrativosDoMes.Montar([Atendimento(1, null), Atendimento(2, 100m)], [Pagamento(80m, "Amil")]);
+        var unimed = linhas.Single(l => l.ConvenioCodigo == "Unimed");
+        unimed.SemPreco.Should().Be(1);
+        unimed.Previsto.Should().Be(100m);
+        var amil = linhas.Single(l => l.ConvenioCodigo == "Amil");
+        amil.Situacao.Should().Be(SituacaoDoDemonstrativo.AcimaDoPrevisto);
     }
 
     [Fact]
-    public void Guia_glosada_nao_deixa_o_lote_em_parte_e_sem_preco_fica_fora_do_previsto()
+    public void Na_previsao_o_pagamento_quita_o_mais_antigo_e_o_previsto_nao_muda()
     {
-        var linha = DemonstrativosDoMes.Montar([Guia(1, 100m, 100m), Guia(2, 100m, 0m, glosada: true), Guia(3, null, 0m, glosada: true)]).Single();
-        linha.Situacao.Should().Be(SituacaoDoDemonstrativo.Pago);
-        linha.SemPreco.Should().Be(1);
-        linha.Previsto.Should().Be(200m);
-        linha.Glosadas.Should().Be(2);
+        var nome = Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Unimed");
+        IReadOnlyList<LinhaDaFaixa> faixas =
+        [
+            new(nome, FaixaDeVencimento.AVencer, 2, 200m, 0m, 0),
+            new(nome, FaixaDeVencimento.De61Mais, 1, 100m, 0m, 0)
+        ];
+        var depois = DemonstrativosDoMes.AplicarNaPrevisao(faixas, [Pagamento(150m)]);
+        depois.Sum(l => l.Previsto).Should().Be(300m);
+        depois.Sum(l => l.Recebido).Should().Be(150m);
+        depois.Single(l => l.Faixa == FaixaDeVencimento.De61Mais).Recebido.Should().Be(100m);
+        depois.Single(l => l.Faixa == FaixaDeVencimento.AVencer).Recebido.Should().Be(50m);
+
+        var aMais = DemonstrativosDoMes.AplicarNaPrevisao(faixas, [Pagamento(400m)]);
+        aMais.Sum(l => l.Recebido).Should().Be(400m);
+        aMais.Single(l => l.Faixa == FaixaDeVencimento.Quitada).Recebido.Should().Be(100m);
     }
 
-    // ---- O serviço, contra o banco: o recebido é o da Previsão ----
+    // ---- O serviço, contra o banco ----
 
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
@@ -98,45 +101,57 @@ public class DemonstrativosDoMesTests : IDisposable
     public void Dispose() { _db.Dispose(); _conn.Dispose(); }
 
     [Fact]
-    public async Task O_recebido_do_demonstrativo_e_o_recebido_da_previsao()
+    public async Task Sem_baixa_de_guia_o_atendimento_conta_e_o_pagamento_registrado_e_o_recebido_da_previsao()
     {
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
         await _db.SaveChangesAsync();
         var atendimentos = new AtendimentoService(_repo);
-        var financeiro = new FinanceiroService(_repo);
-
-        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia, bool baixar)
+        for (var i = 0; i < 3; i++)
         {
-            var paciente = new Paciente { Nome = $"P {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
+            var paciente = new Paciente { Nome = $"P {i} {Guid.NewGuid():N}", Convenio = Convenio.UnimedPadrao, ConvenioCodigo = "Unimed" };
             await _repo.AdicionarPacienteAsync(paciente);
             await _repo.SalvarAsync();
             var r = await atendimentos.LancarAsync(paciente.Id, Hoje.AddDays(-3), ModalidadeAtendimento.AcupunturaSimples);
             foreach (var c in r.Atendimento.Codigos.Skip(1)) c.Status = StatusCodigo.NaoAplicavel;
-            if (baixar)
-            {
-                r.Atendimento.Codigos[0].Status = StatusCodigo.Baixado;
-                r.Atendimento.Codigos[0].DataBaixa = Hoje.AddDays(-2);
-            }
-            await _repo.SalvarAsync();
-            return r.Atendimento;
+            await _repo.SalvarAsync();   // NENHUMA baixa: ninguém deu baixa em guia
         }
 
-        var paga = await AtendeAsync("Unimed", Convenio.UnimedPadrao, baixar: true);
-        await AtendeAsync("Unimed", Convenio.UnimedPadrao, baixar: true);    // baixada, esperando
-        await AtendeAsync("Unimed", Convenio.UnimedPadrao, baixar: false);   // sem número: não está em demonstrativo
-
-        var guia = (await financeiro.GuiasSemLancamentoAsync(Hoje.AddDays(-3), Hoje)).First(g => g.CodigoId == paga.Codigos[0].Id);
-        var lancamento = await financeiro.LancarReceitaDaGuiaAsync(guia, 100m);
-        await financeiro.RealizarAsync(lancamento.Id, Hoje.AddDays(-1));
-
         var precos = new PrecoConvenioService(_repo);
-        var demonstrativo = await new DemonstrativosService(_repo, precos).GuiasDoMesAsync(Hoje);
-        var previsao = await new PrevisaoDeRecebimentoService(_repo, precos, new ParametrosService(_repo)).GuiasDoMesAsync(Hoje);
+        var parametros = new ParametrosService(_repo);
+        var previsao = new PrevisaoDeRecebimentoService(_repo, precos, parametros);
+        var servico = new DemonstrativosService(_repo, precos, previsao, new FinanceiroService(_repo));
 
-        demonstrativo.Should().HaveCount(2);
-        demonstrativo.Sum(g => g.Recebido).Should().Be(previsao.Sum(g => g.Guia.Recebido)).And.Be(100m);
-        var linha = DemonstrativosDoMes.Montar(demonstrativo).Single();
-        linha.Situacao.Should().Be(SituacaoDoDemonstrativo.PagoEmParte);
-        linha.Diferenca.Should().Be(100m - 106.33m);
+        var antes = (await servico.MesAsync(Hoje)).Single();
+        antes.Atendimentos.Should().HaveCount(3);
+        antes.Previsto.Should().Be(318.99m);
+        antes.Situacao.Should().Be(SituacaoDoDemonstrativo.Aguardando);
+
+        // Recusas: valor zerado, crédito no futuro, particular.
+        await FluentActions.Awaiting(() => servico.RegistrarPagamentoAsync("Unimed", Hoje, Hoje, 0m, null, "gerente", Hoje))
+            .Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => servico.RegistrarPagamentoAsync("Unimed", Hoje, Hoje.AddDays(1), 10m, null, "gerente", Hoje))
+            .Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => servico.RegistrarPagamentoAsync(ConvenioCadastro.CodigoParticular, Hoje, Hoje, 10m, null, "gerente", Hoje))
+            .Should().ThrowAsync<InvalidOperationException>();
+
+        // A competência é o mês de atendimento: dezembro pago em janeiro continua sendo dezembro.
+        var lancado = await servico.RegistrarPagamentoAsync("Unimed", Hoje, Hoje.AddDays(-1), 300m, " Dep. 77 ", "gerente", Hoje);
+        lancado.Data.Should().Be(new DateOnly(2026, 12, 1));
+        lancado.DocumentoReferencia.Should().Be("Dep. 77");
+
+        var depois = (await servico.MesAsync(Hoje)).Single();
+        depois.Recebido.Should().Be(300m);
+        depois.Situacao.Should().Be(SituacaoDoDemonstrativo.AbaixoDoPrevisto);
+        depois.Pagamentos.Single().Operador.Should().Be("gerente");
+        (await servico.MesAsync(Hoje.AddMonths(-1))).Should().BeEmpty("o pagamento é do mês de atendimento, não de outro");
+
+        // A Mesa e a Previsão leem o MESMO recebido.
+        var mesa = await previsao.MesAsync(Hoje, meta: null);
+        mesa.JaRecebido.Valor.Should().Be(300m);
+        mesa.Total.Should().Be(318.99m, "o pagamento quita o a apurar; o total só cresce pelo que passar do previsto");
+        mesa.Fecha.Should().BeTrue();
+        var faixas = DemonstrativosDoMes.AplicarNaPrevisao(
+            PrevisaoPorFaixa.Montar(await previsao.GuiasDoMesAsync(Hoje), Hoje), await previsao.PagamentosDoConvenioAsync(Hoje));
+        faixas.Sum(l => l.Recebido).Should().Be(depois.Recebido);
     }
 }

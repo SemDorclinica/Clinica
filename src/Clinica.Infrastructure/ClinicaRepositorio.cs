@@ -4218,6 +4218,17 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<LancamentoFinanceiro?> ObterLancamentoAsync(int lancamentoId, CancellationToken ct = default)
         => await _db.Lancamentos.FirstOrDefaultAsync(l => l.Id == lancamentoId, ct);
 
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> PagamentosDeConvenioPorCompetenciaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
+                        && l.Data >= inicio && l.Data <= fim
+                        && l.ConvenioCodigo != null
+                        && l.CodigoFaturamentoId == null && l.AtendimentoId == null
+                        && l.AgendamentoId == null && l.PacotePacienteId == null)
+            .OrderBy(l => l.DataPagamento ?? l.Data).ThenBy(l => l.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default)
     {

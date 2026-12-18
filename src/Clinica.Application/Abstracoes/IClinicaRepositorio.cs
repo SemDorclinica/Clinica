@@ -1823,6 +1823,14 @@ public interface IClinicaRepositorio
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default);
 
     /// <summary>
+    /// O pagamento do convênio registrado PELO MÊS, sem guia (Demonstrativos, dez/2026): entrada
+    /// realizada com convênio, COMPETÊNCIA entre as datas e sem vínculo com código, atendimento,
+    /// horário ou pacote. Pela competência, não pelo dia do crédito: novembro pago em janeiro é novembro.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> PagamentosDeConvenioPorCompetenciaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    /// <summary>
     /// Lançamentos NÃO cancelados com alguma data (competência, vencimento ou pagamento) antes de
     /// <paramref name="limite"/> — gravados com 01/01/0001 antes da trava das datas (B9,
     /// 11/12/2026), que nenhum mês do Caixa alcança. Com categoria e paciente.

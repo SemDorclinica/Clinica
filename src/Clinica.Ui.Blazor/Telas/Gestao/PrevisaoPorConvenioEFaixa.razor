@@ -52,9 +52,9 @@
         }
 
         <section class="kpis" aria-label="Resumo da previsão">
-            <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{guias} guias")" />
+            <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{guias} atendimentos")" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso">
-                <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver lote a lote<Icone Nome="direita" /></button>
+                <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(previsto - recebido)" Icone="cofre" Tom="@(previsto - recebido > 0m ? "aviso" : "sucesso")" Nota="ainda a receber" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="contadas, fora dos valores" />
@@ -78,7 +78,7 @@
             @if (visiveis.Count == 0)
             {
                 <EstadoVazio Icone="documento" Titulo="Nenhuma guia nesta faixa"
-                             Descricao="Escolha outra faixa ou outro mês para ver as guias dos convênios." />
+                             Descricao="Escolha outra faixa ou outro mês para ver os atendimentos dos convênios." />
             }
             else
             {
@@ -88,7 +88,7 @@
                             <tr>
                                 <th>Convênio</th>
                                 <th>Faixa</th>
-                                <th class="direita">Guias</th>
+                                <th class="direita">Atendimentos</th>
                                 <th class="direita">Previsto</th>
                                 <th class="direita">Recebido</th>
                                 <th class="direita">Diferença</th>
@@ -205,8 +205,10 @@
             // Leituras em FILA no mesmo DbContext: o mês pedido primeiro, a série do gráfico depois.
             var doMes = await servico.GuiasDoMesAsync(_mes);
             _avisos = await servico.AvisosDasGuiasAsync(doMes, hoje);
+            // O Recebido vem dos Demonstrativos: o pagamento do convênio pelo mês, sem guia, quita o mais antigo primeiro.
+            var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao || Descartada) return;
-            _linhas = PrevisaoPorFaixa.Montar(doMes, hoje);
+            _linhas = DemonstrativosDoMes.AplicarNaPrevisao(PrevisaoPorFaixa.Montar(doMes, hoje), pagos);
             _naoVerificado = false;
             _erro = null;
             Carregando = false;
@@ -216,8 +218,8 @@
             for (var i = MesesNoGrafico - 1; i >= 0; i--)
             {
                 var mes = _mes.AddMonths(-i);
-                var guias = i == 0 ? doMes : await servico.GuiasDoMesAsync(mes);
-                var linhas = PrevisaoPorFaixa.Montar(guias, hoje);
+                var linhas = i == 0 ? _linhas : DemonstrativosDoMes.AplicarNaPrevisao(
+                    PrevisaoPorFaixa.Montar(await servico.GuiasDoMesAsync(mes), hoje), await servico.PagamentosDoConvenioAsync(mes));
                 serie.Add(new PontoDoMes(mes.ToString("MMM/yy", Formato.PtBr), linhas.Sum(l => l.Previsto), linhas.Sum(l => l.Recebido)));
             }
             if (geracao != _geracao || Descartada) return;

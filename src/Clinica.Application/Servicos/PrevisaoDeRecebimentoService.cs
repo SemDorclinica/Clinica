@@ -53,7 +53,10 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
         var semPrazo = ConveniosSemPrazo(guias.Select(g => g.ConvenioCodigo), prazos);
 
-        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta)
+        var pagamentos = await PagamentosDoConvenioAsync(hoje, ct);
+        return PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta,
+                pagamentos.GroupBy(p => p.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.Sum(p => p.Valor), StringComparer.OrdinalIgnoreCase))
             with { ConveniosSemPrazo = semPrazo, AvisosDePreco = AvisosDePrecoDoConvenio.Montar(tabela, hoje) };
     }
 
@@ -69,6 +72,29 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             ConveniosSemPrazo(doMes.Select(g => g.Guia.ConvenioCodigo), prazos),
             AvisosDePrecoDoConvenio.Montar(tabela, hoje));
     }
+
+    /// <summary>
+    /// O que os convênios pagaram PELO MÊS de atendimento sem guia (o crédito registrado em
+    /// Demonstrativos): entrada REALIZADA, com convênio, competência no mês e sem vínculo com atendimento,
+    /// código, horário ou pacote — o que tem vínculo já está no recebido do próprio atendimento.
+    /// É a fonte única do "Recebido" que a Previsão, a Mesa e os Demonstrativos mostram.
+    /// </summary>
+    public async Task<IReadOnlyList<PagamentoDoConvenio>> PagamentosDoConvenioAsync(DateOnly mes, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        var lancamentos = await repo.PagamentosDeConvenioPorCompetenciaAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct);
+        return lancamentos
+            .Where(EhPagamentoDoConvenio)
+            .Select(l => new PagamentoDoConvenio(l.Id, l.ConvenioCodigo!, l.Data, l.DataPagamento, l.Valor, l.DocumentoReferencia, l.CriadoPor))
+            .ToList();
+    }
+
+    /// <summary>A regra do pagamento do convênio sem guia (ver <see cref="PagamentosDoConvenioAsync"/>).</summary>
+    public static bool EhPagamentoDoConvenio(LancamentoFinanceiro l)
+        => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
+           && !string.IsNullOrWhiteSpace(l.ConvenioCodigo)
+           && !string.Equals(l.ConvenioCodigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+           && l.CodigoFaturamentoId is null && l.AtendimentoId is null && l.AgendamentoId is null && l.PacotePacienteId is null;
 
     private static List<string> ConveniosSemPrazo(IEnumerable<string> codigos, IReadOnlyDictionary<string, PrazoDePagamento> prazos)
         => codigos

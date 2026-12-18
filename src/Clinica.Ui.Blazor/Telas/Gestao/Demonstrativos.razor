@@ -1,9 +1,9 @@
 @*
-  DEMONSTRATIVOS (Gerente v2, Convênios, #108 etapa B item 4). A pergunta: "o convênio pagou o que
-  devia, lote a lote?". O previsto é o preço da tabela; o recebido é o MESMO da Previsão (a entrada
-  realizada ligada à guia), com a referência do pagamento que o lançamento guarda. O que pede ação
-  (pago a menor, pago em parte, esperando) vem primeiro. A regra mora em DemonstrativosDoMes
-  (Application, com teste); esta tela não lança pagamento: ela leva a A receber.
+  DEMONSTRATIVOS (Gerente v2, Convênios, #108 etapa B item 4), pelo ATENDIMENTO (decisão da direção,
+  18/12/2026: a clínica não tem faturista para dar baixa em guia). A pergunta: "o convênio pagou o que
+  os atendimentos do mês valiam?". O previsto é o preço da tabela de cada atendimento; o recebido é o
+  pagamento do convênio registrado aqui pelo mês (mais o que já entrara ligado a um atendimento) — a
+  MESMA fonte do Recebido da Previsão. A regra mora em DemonstrativosDoMes (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -11,10 +11,11 @@
 
 <div class="pagina demonstrativos @(Carregando && _linhas is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Demonstrativos"
-                     Subtitulo="Confira o que cada convênio pagou contra a tabela.">
+                     Subtitulo="Registre o que cada convênio pagou e compare com os atendimentos do mês.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
-        <button type="button" class="botao primario" @onclick='() => IrAsync("contas-receber")'><Icone Nome="entrada" />Abrir A receber</button>
+        <button type="button" class="botao primario" @onclick="() => AbrirPagamento(null)" disabled="@(!Pode(Permissao.EditarFinanceiro))"
+                title="@(Pode(Permissao.EditarFinanceiro) ? null : "Seu acesso não permite lançar no caixa.")"><Icone Nome="entrada" />Registrar pagamento</button>
     </CabecalhoPagina>
 
     @if (_naoVerificado)
@@ -34,69 +35,82 @@
     {
         var r = DemonstrativosDoMes.Resumir(_linhas);
         <section class="kpis" aria-label="Resumo dos demonstrativos">
-            <Kpi Rotulo="Previsto pela tabela" Valor="@Formato.Dinheiro(r.Previsto)" Icone="documento" Tom="neutro"
-                 Nota="@(r.SemPreco > 0 ? $"{r.SemPreco} guia(s) sem preço, fora da soma" : $"{r.Guias} guia(s) com baixa")" />
+            <Kpi Rotulo="Previsto pelos atendimentos" Valor="@Formato.Dinheiro(r.Previsto)" Icone="documento" Tom="neutro"
+                 Nota="@(r.SemPreco > 0 ? $"{r.Atendimentos} atendimentos · {r.SemPreco} sem preço, fora da soma" : $"{r.Atendimentos} atendimentos pela tabela")" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(r.Recebido)" Icone="entrada" Tom="neutro" Nota="o mesmo da Previsão" />
-            <Kpi Rotulo="Pago a menor" Valor="@Formato.Dinheiro(r.PagoAMenor)" Icone="alerta"
-                 Tom="@(r.PagoAMenor > 0m ? "perigo" : "neutro")" ClasseValor="@(r.PagoAMenor > 0m ? "tom-perigo" : null)"
-                 Nota="@(r.PagoAMenor > 0m ? "nas guias já pagas" : "nada pago abaixo da tabela")" />
-            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(r.FaltaReceber)"
-                 Icone="relogio" Tom="neutro" Nota="guias sem pagamento, fora as glosadas" />
+            <Kpi Rotulo="Abaixo do previsto" Valor="@Formato.Dinheiro(r.AbaixoDoPrevisto)" Icone="alerta"
+                 Tom="@(r.AbaixoDoPrevisto > 0m ? "perigo" : "neutro")" ClasseValor="@(r.AbaixoDoPrevisto > 0m ? "tom-perigo" : null)"
+                 Nota="@(r.AbaixoDoPrevisto > 0m ? "nos convênios que já pagaram" : "nenhum convênio pagou a menos")" />
+            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(r.FaltaReceber)" Icone="relogio" Tom="neutro" Nota="convênios que ainda não pagaram o mês" />
         </section>
 
-        <section class="cartao lista-cartao" aria-label="Lotes e guias">
-            <div class="cartao-titulo"><div><h2>Por lote</h2><p>@Formato.Mes(_mes) · guias atendidas no mês, com baixa ou pagamento</p></div></div>
+        <section class="cartao lista-cartao" aria-label="Convênios do mês">
+            <div class="cartao-titulo"><div><h2>Por convênio</h2><p>@Formato.Mes(_mes) · atendimentos do mês e o que cada convênio pagou</p></div></div>
             @if (_linhas.Count == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nenhuma guia com baixa neste mês"
-                             Descricao="Quando a guia do mês tiver número e entrar em lote, o lote aparece aqui para conferir o pagamento." />
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio neste mês"
+                             Descricao="Quando houver atendimento de convênio, ele aparece aqui com o valor da tabela." />
             }
             else
             {
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Lote</th><th>Convênio</th><th class="direita">Guias</th><th class="direita">Previsto</th>
-                                <th class="direita">Recebido</th><th class="direita">Diferença</th><th>Referência</th><th>Situação</th><th></th></tr>
+                            <tr><th>Convênio</th><th class="direita">Atendimentos</th><th class="direita">Previsto</th>
+                                <th class="direita">Recebido</th><th class="direita">Diferença</th><th>Situação</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var l in _linhas)
                             {
-                                var aberta = _abertas.Contains(l.Chave);
-                                <tr @key="l.Chave">
-                                    <td class="nao-quebra">
-                                        <span class="principal">@(l.LoteNumero is { } n ? $"Lote {n}" : "Sem lote")</span>
-                                        @if (l.EnviadoEm is { } e) { <div class="suave">enviado @e.ToString("dd/MM", Formato.PtBr)</div> }
+                                var aberta = _abertas.Contains(l.ConvenioCodigo);
+                                <tr @key="l.ConvenioCodigo">
+                                    <td>
+                                        <span class="principal">@l.Convenio</span>
+                                        @if (l.Referencias.Count > 0) { <div class="suave">@string.Join(", ", l.Referencias)</div> }
                                     </td>
-                                    <td>@l.Convenio</td>
-                                    <td class="direita numero">@l.Guias.Count@(l.Glosadas > 0 ? $" · {l.Glosadas} glosada(s)" : null)</td>
+                                    <td class="direita numero">@l.Atendimentos.Count@(l.SemPreco > 0 ? $" · {l.SemPreco} sem preço" : null)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
                                     <td class="direita numero">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
                                     <td class="direita numero @(l.Diferenca is < 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")</td>
-                                    <td>@(l.Referencias.Count > 0 ? string.Join(", ", l.Referencias) : "—")</td>
                                     <td class="nao-quebra"><Selo Tom="@DemonstrativosDoMes.Tom(l.Situacao)">@DemonstrativosDoMes.Rotulo(l.Situacao)</Selo></td>
-                                    <td class="direita">
+                                    <td class="direita nao-quebra">
+                                        <button type="button" class="botao fantasma" @onclick="() => AbrirPagamento(l.ConvenioCodigo)"
+                                                disabled="@(!Pode(Permissao.EditarFinanceiro))">Registrar</button>
                                         <button type="button" class="botao fantasma" aria-expanded="@(aberta ? "true" : "false")"
-                                                aria-label="@(aberta ? "Esconder as guias" : "Ver as guias")" title="@(aberta ? "Esconder as guias" : "Ver as guias")"
-                                                @onclick="() => Alternar(l.Chave)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
+                                                aria-label="@(aberta ? "Esconder os atendimentos" : "Ver os atendimentos")" title="@(aberta ? "Esconder os atendimentos" : "Ver os atendimentos")"
+                                                @onclick="() => Alternar(l.ConvenioCodigo)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
                                     </td>
                                 </tr>
                                 @if (aberta)
                                 {
-                                    <tr class="demonstrativo-guias"><td colspan="9">
+                                    <tr class="demonstrativo-guias"><td colspan="7">
+                                        @if (l.Pagamentos.Count > 0)
+                                        {
+                                            <table class="lista">
+                                                <thead><tr><th>Pagamento</th><th>Referência</th><th>Registrado por</th><th class="direita">Valor</th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var p in l.Pagamentos)
+                                                    {
+                                                        <tr @key="p.LancamentoId">
+                                                            <td class="nao-quebra">@((p.RecebidoEm ?? p.Competencia).ToString("dd/MM/yyyy", Formato.PtBr))</td>
+                                                            <td>@(p.Referencia ?? "—")</td>
+                                                            <td>@(p.Operador ?? "—")</td>
+                                                            <td class="direita numero">@Formato.Dinheiro(p.Valor)</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        }
                                         <table class="lista">
-                                            <thead><tr><th>Atendimento</th><th>Paciente</th><th>Guia</th><th>Tipo</th><th class="direita">Previsto</th><th class="direita">Recebido</th><th class="direita">Diferença</th></tr></thead>
+                                            <thead><tr><th>Atendimento</th><th>Paciente</th><th>Tipo</th><th class="direita">Previsto</th></tr></thead>
                                             <tbody>
-                                                @foreach (var g in l.Guias)
+                                                @foreach (var a in l.Atendimentos)
                                                 {
-                                                    <tr @key="g.CodigoId">
-                                                        <td class="nao-quebra">@g.Data.ToString("dd/MM", Formato.PtBr)</td>
-                                                        <td>@g.Paciente</td>
-                                                        <td class="nao-quebra">@(g.NumeroGuia ?? "—")@if (g.Glosada) { <Selo Tom="perigo">glosada</Selo> }</td>
-                                                        <td>@g.Tipo</td>
-                                                        <td class="direita numero">@(g.Previsto is { } p ? Formato.Dinheiro(p) : "sem preço")</td>
-                                                        <td class="direita numero">@(g.Recebido > 0m ? Formato.Dinheiro(g.Recebido) : "—")</td>
-                                                        <td class="direita numero @(g.Diferenca is < 0m ? "tom-perigo" : null)">@(g.Diferenca is { } dg ? Formato.DinheiroComSinal(dg) : "—")</td>
+                                                    <tr @key="a.CodigoId">
+                                                        <td class="nao-quebra">@a.Data.ToString("dd/MM", Formato.PtBr)</td>
+                                                        <td>@a.Paciente</td>
+                                                        <td>@a.Tipo</td>
+                                                        <td class="direita numero">@(a.Previsto is { } pv ? Formato.Dinheiro(pv) : "sem preço")</td>
                                                     </tr>
                                                 }
                                             </tbody>
@@ -112,12 +126,19 @@
     }
 </div>
 
+@if (_pagamentoAberto)
+{
+    <PagamentoDoConvenioForm Mes="_mes" Convenios="_convenios" ConvenioInicial="_convenioDoPagamento"
+                             AoConcluir="PagamentoRegistradoAsync" AoFechar="() => _pagamentoAberto = false" />
+}
+
 @code {
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private IReadOnlyList<LinhaDoDemonstrativo>? _linhas;
-    private readonly HashSet<string> _abertas = [];
-    private bool Carregando, _naoVerificado;
-    private string? _erro;
+    private IReadOnlyList<(string Codigo, string Nome)> _convenios = [];
+    private readonly HashSet<string> _abertas = new(StringComparer.OrdinalIgnoreCase);
+    private bool Carregando, _naoVerificado, _pagamentoAberto;
+    private string? _erro, _convenioDoPagamento;
     private int _geracao;
 
     protected override Task OnInitializedAsync() => CarregarAsync();
@@ -136,9 +157,25 @@
         return CarregarAsync();
     }
 
-    private async Task IrAsync(string chave)
+    private void AbrirPagamento(string? convenio)
     {
-        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar pagamento do convênio")) return;
+        // Os convênios do mês primeiro; depois os demais ativos (um convênio pode pagar o mês sem atendimento listado).
+        var doMes = (_linhas ?? []).Select(l => (l.ConvenioCodigo, l.Convenio));
+        var ativos = Clinica.Domain.Regras.CatalogoConvenios.Ativos
+            .Where(c => !string.Equals(c.Codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(c.Codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase))
+            .Select(c => (c.Codigo, c.Nome));
+        _convenios = doMes.Concat(ativos).DistinctBy(c => c.Item1, StringComparer.OrdinalIgnoreCase).ToList();
+        _convenioDoPagamento = convenio;
+        _pagamentoAberto = true;
+    }
+
+    private async Task PagamentoRegistradoAsync()
+    {
+        _pagamentoAberto = false;
+        Notificacoes.Sucesso("Pagamento registrado.");
+        await CarregarAsync();
     }
 
     private async Task CarregarAsync()
@@ -150,9 +187,9 @@
         try
         {
             using var escopo = Escopo();
-            var guias = await escopo.ServiceProvider.GetRequiredService<DemonstrativosService>().GuiasDoMesAsync(mes);
+            var linhas = await escopo.ServiceProvider.GetRequiredService<DemonstrativosService>().MesAsync(mes);
             if (geracao != _geracao || Descartada) return;
-            _linhas = DemonstrativosDoMes.Montar(guias);
+            _linhas = linhas;
             _naoVerificado = false;
             _erro = null;
         }

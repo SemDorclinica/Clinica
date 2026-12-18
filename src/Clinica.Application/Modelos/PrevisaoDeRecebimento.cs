@@ -76,7 +76,8 @@ public sealed record ConvenioNaPrevisao(
 public static class PrevisaoDeRecebimentoDoMes
 {
     public static PrevisaoDeRecebimento Montar(
-        IReadOnlyList<GuiaNaPrevisao> guias, IReadOnlyList<AgendadoNaPrevisao> agendados, decimal? meta)
+        IReadOnlyList<GuiaNaPrevisao> guias, IReadOnlyList<AgendadoNaPrevisao> agendados, decimal? meta,
+        IReadOnlyDictionary<string, decimal>? pagamentosDoConvenio = null)
     {
         var porConvenio = new Dictionary<string, (decimal Rec, decimal Val, decimal Apu, int Sem)>(StringComparer.OrdinalIgnoreCase);
         decimal recebido = 0, validado = 0, apurar = 0;
@@ -116,6 +117,20 @@ public static class PrevisaoDeRecebimentoDoMes
             else { semPreco++; c.Sem++; }
             porConvenio[g.ConvenioCodigo] = c;
             if (g.Eletro && c.Rec + c.Val + c.Apu > antes) { eletroValor += c.Rec + c.Val + c.Apu - antes; nEletro++; }
+        }
+
+        // O pagamento do convênio registrado pelo mês (Demonstrativos, sem guia): quita primeiro o que
+        // estava "a apurar", depois o validado; o que sobrar é recebido a mais. O total só cresce pelo excedente.
+        foreach (var (codigo, pago) in pagamentosDoConvenio ?? new Dictionary<string, decimal>())
+        {
+            if (pago <= 0m) continue;
+            porConvenio.TryGetValue(codigo, out var c);
+            var doApurar = Math.Min(c.Apu, pago);
+            var doValidado = Math.Min(c.Val, pago - doApurar);
+            c.Apu -= doApurar; apurar -= doApurar;
+            c.Val -= doValidado; validado -= doValidado;
+            c.Rec += pago; recebido += pago;
+            porConvenio[codigo] = c;
         }
 
         var seVierem = agendados.Where(a => a.PrecoDeTabela is > 0m).ToList();
