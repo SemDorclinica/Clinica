@@ -5,12 +5,13 @@ sessão). O texto é o MESMO, sem reescrita: design system, WPF/XAML, Blazor, EF
 `verificar-suite`, assinatura digital, impressão, CRM e as rodadas de UI, cada uma com o defeito que a
 originou. Antes de escrever uma tela, uma consulta ou uma checagem, procure aqui a lição da área.
 
-## Índice (226 tópicos, na ordem do arquivo)
+## Índice (227 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/convencoes.md`) e leia o tópico inteiro antes de mexer nela.
 
 - ⛔ TELA, BARRA OU BOX NOVO SEGUE O DESIGN SYSTEM — SEMPRE
 - Nada rola para o lado no celular (360/390/430) — e o CI confere no WebKit
+- Marca que só cresce: grave o conjunto inteiro, não a mudança, e renove o que volta à vista
 - Degradação silenciosa tem que deixar rastro.
 - A sidebar da suíte é agrupada por TEMA, não por módulo
 - O circuito entre os módulos é testado de PONTA A PONTA
@@ -5504,4 +5505,22 @@ portal (clinica-site), o equivalente é `ferramentas/testar-portal-responsivo.mj
   abas). Com duas fichas no telefone, o cabeçalho da Terezinha mostra "(22) 98811-2233", não o nome. A sonda que
   esperava o nome no cabeçalho clicava de novo na linha e, em 480, a conversa aberta por cima interceptava o
   clique: parecia que o "<" não voltava à lista. A conversa aberta é a `.wa-linha[aria-current="true"]`.
+
+## Marca que só cresce: grave o conjunto inteiro, não a mudança, e renove o que volta à vista
+
+Dez/2026, o sino do app "sempre está com notificação, e abrir não zera". Três defeitos, nenhum
+visível em teste, porque cada um precisava de tempo ou de duas coisas ao mesmo tempo:
+
+1. **Gravar a mudança, e não o conjunto, perde marcas.** Cada gravação lia o banco, somava a
+   mudança da vez e escrevia; duas ao mesmo tempo (abrir o sino enquanto uma lista estreia) liam o
+   mesmo banco, e a segunda apagava a primeira. Pior: a volta da gravação SUBSTITUÍA o que a máquina
+   tinha (`_marcas = gravadas`), e o visto recém-dado sumia na hora. Marca que só cresce se grava
+   UNIDA (`MarcasDoSino.Unir`, `LeituraDoSinoService.UnirAsync`) e a volta se junta ao local.
+2. **Teto por ordem de ENTRADA derruba o que ainda está ativo.** O conjunto corta no mais antigo; a
+   chave já presente não mudava de lugar. Com o dia girando chaves (cada mensagem do WhatsApp gera
+   uma), a espera aberta há dias saía pelo teto e voltava como novidade. Rever a chave a leva ao fim,
+   e abrir o sino renova tudo o que está nele.
+3. **Ação que dispara releitura vê ANTES da resposta chegar.** Abrir o sino marcava visto e, na mesma
+   linha, relia as seis listas; o que voltava depois acendia o número com o pop-up aberto. Enquanto
+   ele está aberto, o que chega já está à vista (`VerSeAberto`, e o snackbar idem).
 

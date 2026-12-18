@@ -528,7 +528,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void AbrirAvisos()
     {
         AvisosAbertos = !AvisosAbertos;
-        if (AvisosAbertos) { Snackbar?.MarcarLidos(); VerSino(); }
+        if (AvisosAbertos) { Snackbar?.MarcarLidos(); VerSino(renovar: true); }
         if (AvisosAbertos) { _ = AtualizarPedidosGlobaisAsync(); _ = CarregarPedidosDoSinoAsync(); _ = AtualizarConfirmacoesAsync(); _ = AtualizarAvisosDoSemDorAsync(); _ = AtualizarSemChegadaAsync(); _ = BaterWhatsAppAsync(lerEspera: true); }
     }
 

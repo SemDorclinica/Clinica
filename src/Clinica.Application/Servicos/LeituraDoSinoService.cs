@@ -49,6 +49,14 @@ public sealed class LeituraDoSinoService(IClinicaRepositorio repo)
     public Task<MarcasDoSino> LerAsync(int usuarioId, IEnumerable<string> chaves, CancellationToken ct = default)
         => AplicarAsync(usuarioId, m => m.LerTodas(chaves), ct);
 
+    /// <summary>
+    /// Grava TUDO o que a máquina sabe (dez/2026), somado ao que o banco tem. Gravar só a mudança da vez
+    /// perdia marcas: duas gravações ao mesmo tempo (abrir o sino enquanto uma lista estreia) liam o mesmo
+    /// banco, e a segunda escrevia por cima da primeira o que ela não sabia — o visto sumia e o número voltava.
+    /// </summary>
+    public Task<MarcasDoSino> UnirAsync(int usuarioId, MarcasDoSino daMaquina, CancellationToken ct = default)
+        => AplicarAsync(usuarioId, m => m.Unir(daMaquina), ct);
+
     private async Task<MarcasDoSino> AplicarAsync(int usuarioId, Func<MarcasDoSino, MarcasDoSino> mudar, CancellationToken ct)
     {
         var atual = await ObterAsync(usuarioId, ct) ?? MarcasDoSino.Vazias;
