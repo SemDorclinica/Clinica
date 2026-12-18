@@ -42,8 +42,7 @@
         <div class="cartao-titulo">
             <div>
                 <h2>Usuários</h2>
-                <p>Todos os aplicativos da suíte — Recepção, Financeiro, Faturamento, Consultório e Gerente Geral — exigem usuário.
-                   Quem já entrou não se exclui: desative em Editar, para a auditoria continuar dizendo quem fez o quê.</p>
+                <p>Quem já entrou não se exclui: desative em Editar, e a auditoria continua dizendo quem fez o quê.</p>
             </div>
             @if (AcessosNaTela.RotuloMostrarInativos(_linhas) is { } rotuloInativos)
             {
@@ -121,6 +120,49 @@
             </div>
         }
     </section>
+
+    <section class="cartao lista-cartao" aria-label="O que cada perfil pode">
+        <div class="cartao-titulo">
+            <div>
+                <h2>O que cada perfil pode</h2>
+                <p>O padrão de cada perfil; o ajuste à mão de uma pessoa aparece na linha dela.</p>
+            </div>
+        </div>
+        <div class="tabela-rolagem">
+            <table class="lista ac-perfis">
+                <thead>
+                    <tr>
+                        <th>Perfil</th>
+                        @foreach (var assunto in _mapa.FirstOrDefault()?.Alcances ?? [])
+                        {
+                            <th>@assunto.Assunto</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in _mapa)
+                    {
+                        <tr @key="p.Perfil">
+                            <td><span class="principal">@p.Nome</span></td>
+                            @foreach (var a in p.Alcances)
+                            {
+                                <td>
+                                    @if (a.Tem == 0)
+                                    {
+                                        <span class="ac-sem" title="@a.Detalhe">—</span>
+                                    }
+                                    else
+                                    {
+                                        <Selo Tom="@(a.Tem == a.Total ? "sucesso" : "info")" Dica="@a.Detalhe">@a.Rotulo</Selo>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 
 @if (_editando is { } id)
@@ -136,6 +178,8 @@
     private const string SemPermissao = "Seu acesso não permite gerenciar usuários.";
 
     private IReadOnlyList<LinhaDeAcesso> _linhas = [];
+    /// <summary>Não lê o banco: o padrão dos perfis é do domínio.</summary>
+    private static readonly IReadOnlyList<PerfilNaTela> _mapa = AcessosNaTela.MapaDosPerfis();
     /// <summary>G2-D1: a lista abre só com os ativos; a caixinha traz os desativados de volta.</summary>
     private bool _mostrarInativos;
     private ResumoDeAcessos? _resumo;
