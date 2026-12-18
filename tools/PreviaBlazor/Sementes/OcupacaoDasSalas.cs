@@ -28,7 +28,12 @@ public sealed class SementeOcupacaoDasSalas : ISemente
             db.SaveChanges();
         }
 
-        var semSala = db.Set<Agendamento>().Where(a => a.SalaId == null).OrderBy(a => a.Id).ToList();
+        // Horário que cruza um bloqueio fica sem sala: no Postgres, a trava da agenda protegida confere
+        // os bloqueios a cada alteração do agendamento, e a semente não pode reprovar nela.
+        var bloqueios = db.Set<BloqueioAgenda>().Select(b => new { b.Inicio, b.Fim }).ToList();
+        var semSala = db.Set<Agendamento>().Where(a => a.SalaId == null).OrderBy(a => a.Id).ToList()
+            .Where(a => !bloqueios.Any(b => b.Inicio < a.DataHora.AddHours(3) && b.Fim > a.DataHora.AddHours(-1)))
+            .ToList();
         for (var i = 0; i < semSala.Count; i++)
             semSala[i].SalaId = salas[i % salas.Count].Id;
         db.SaveChanges();
