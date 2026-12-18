@@ -1,9 +1,10 @@
 @*
   PREVISÃO POR CONVÊNIO E FAIXA (Gerente v2, Financeiro › Convênios). A pergunta: "de cada operadora,
-  quanto está previsto, quanto já entrou e o que está atrasado?". Lê as MESMAS guias da previsão da
-  Mesa (PrevisaoDeRecebimentoService.GuiasDoMesAsync), então o total daqui é o número de lá. A conta das
-  faixas mora em PrevisaoPorFaixa (Application, com teste). Guia sem preço é CONTADA, nunca somada
-  como zero. Só componentes que já existem: sem classe nem token novo.
+  quanto está previsto, quanto já entrou e o que está atrasado?". Lê os MESMOS atendimentos da previsão
+  da Mesa (PrevisaoDeRecebimentoService.AtendimentosDoMesAsync: atendimento × tabela, nunca a guia), então
+  o total daqui é o número de lá e o da Produção pela tabela. A faixa vem do prazo do convênio; a conta
+  mora em PrevisaoPorFaixa (Application, com teste). A parte sem preço é CONTADA, nunca somada como
+  zero. Só componentes que já existem: sem classe nem token novo.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -34,7 +35,7 @@
         var visiveis = _linhas.Where(l => _faixa is null || l.Faixa == _faixa).ToList();
         var previsto = visiveis.Sum(l => l.Previsto);
         var recebido = visiveis.Sum(l => l.Recebido);
-        var guias = visiveis.Sum(l => l.Guias);
+        var atendimentos = visiveis.Sum(l => l.Atendimentos);
         var semPreco = visiveis.Sum(l => l.SemPreco);
 
         @if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
@@ -55,23 +56,23 @@
         }
 
         <section class="kpis" aria-label="Resumo da previsão">
-            <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{guias} atendimentos")" />
+            <Kpi Rotulo="Previsto" Valor="@Formato.Dinheiro(previsto)" Icone="calendario" Tom="neutro" Nota="@($"{atendimentos} atendimentos")" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso">
                 <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(previsto - recebido)" Icone="cofre" Tom="@(previsto - recebido > 0m ? "aviso" : "sucesso")" Nota="ainda a receber" />
-            <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="contadas, fora dos valores" />
+            <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="atendimentos; a parte sem preço fica fora" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Por convênio e faixa">
             <div class="cartao-titulo">
                 <div>
                     <h2>Por convênio</h2>
-                    <p>@Formato.Mes(_mes) · faixa pelo vencimento lançado; sem data de pagamento o atendimento fica em A vencer.</p>
+                    <p>@Formato.Mes(_mes) · atendimentos × tabela; a faixa vem do prazo de pagamento do convênio.</p>
                 </div>
                 <div class="segmentado" role="group" aria-label="Faixa de vencimento">
                     <button type="button" aria-pressed="@(_faixa is null ? "true" : "false")" @onclick="() => TrocarFaixa(null)">Todas</button>
-                    @foreach (var f in new[] { FaixaDeVencimento.AVencer, FaixaDeVencimento.De1a30, FaixaDeVencimento.De31a60, FaixaDeVencimento.De61Mais })
+                    @foreach (var f in new[] { FaixaDeVencimento.SemPrazo, FaixaDeVencimento.AVencer, FaixaDeVencimento.De1a30, FaixaDeVencimento.De31a60, FaixaDeVencimento.De61Mais })
                     {
                         var esta = f;
                         <button type="button" aria-pressed="@(_faixa == esta ? "true" : "false")" @onclick="() => TrocarFaixa(esta)">@PrevisaoPorFaixa.Rotulo(esta)</button>
@@ -105,18 +106,18 @@
                                     <td><span class="principal" title="@l.Convenio">@l.Convenio</span>
                                         @if (l.SemPreco > 0) { <span class="secundario">@l.SemPreco sem preço</span> }</td>
                                     <td><Selo Tom="@TomDaFaixa(l.Faixa)">@PrevisaoPorFaixa.Rotulo(l.Faixa)</Selo></td>
-                                    <td class="direita numero">@l.Guias</td>
+                                    <td class="direita numero">@l.Atendimentos</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
                                     <td class="direita numero"><b>@Formato.Dinheiro(l.Diferenca)</b></td>
-                                    <td class="direita"><button type="button" class="link" @onclick='() => IrAsync("faturamento-guias")'>Abrir guias<Icone Nome="direita" /></button></td>
+                                    <td class="direita"><button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Demonstrativos<Icone Nome="direita" /></button></td>
                                 </tr>
                             }
                         </tbody>
                         <tfoot>
                             <tr>
                                 <th colspan="2">Total</th>
-                                <th class="direita numero">@guias</th>
+                                <th class="direita numero">@atendimentos</th>
                                 <th class="direita numero">@Formato.Dinheiro(previsto)</th>
                                 <th class="direita numero">@Formato.Dinheiro(recebido)</th>
                                 <th class="direita numero">@Formato.Dinheiro(previsto - recebido)</th>
@@ -181,6 +182,7 @@
 
     private static string TomDaFaixa(FaixaDeVencimento f) => f switch
     {
+        FaixaDeVencimento.SemPrazo => "neutro",
         FaixaDeVencimento.AVencer => "info",
         FaixaDeVencimento.De1a30 => "aviso",
         FaixaDeVencimento.De31a60 or FaixaDeVencimento.De61Mais => "perigo",
@@ -206,9 +208,9 @@
             using var escopo = Escopo();
             var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
             // Leituras em FILA no mesmo DbContext: o mês pedido primeiro, a série do gráfico depois.
-            var doMes = await servico.GuiasDoMesAsync(_mes);
-            _avisos = await servico.AvisosDasGuiasAsync(doMes, hoje);
-            // O Recebido vem dos Demonstrativos: o pagamento do convênio pelo mês, sem guia, quita o mais antigo primeiro.
+            var doMes = await servico.AtendimentosDoMesAsync(_mes);
+            _avisos = await servico.AvisosDosAtendimentosAsync(doMes, hoje);
+            // O Recebido vem dos Demonstrativos: o pagamento do convênio pelo mês quita o mais atrasado primeiro.
             var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao || Descartada) return;
             _linhas = DemonstrativosDoMes.AplicarNaPrevisao(PrevisaoPorFaixa.Montar(doMes, hoje), pagos);
@@ -222,7 +224,7 @@
             {
                 var mes = _mes.AddMonths(-i);
                 var linhas = i == 0 ? _linhas : DemonstrativosDoMes.AplicarNaPrevisao(
-                    PrevisaoPorFaixa.Montar(await servico.GuiasDoMesAsync(mes), hoje), await servico.PagamentosDoConvenioAsync(mes));
+                    PrevisaoPorFaixa.Montar(await servico.AtendimentosDoMesAsync(mes), hoje), await servico.PagamentosDoConvenioAsync(mes));
                 serie.Add(new PontoDoMes(mes.ToString("MMM/yy", Formato.PtBr), linhas.Sum(l => l.Previsto), linhas.Sum(l => l.Recebido)));
             }
             if (geracao != _geracao || Descartada) return;

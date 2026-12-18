@@ -1216,6 +1216,14 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   atendimento. Sem preço não soma e é dito ("N atendimentos sem preço"); o horário da agenda só diz
   quem atendeu (recorte por profissional). `MetasTests.Convenio_da_meta_e_o_mesmo_numero_da_producao_pela_tabela`
   fixa a igualdade.
+- **A previsão de recebimento da Mesa é o ATENDIMENTO × tabela** (dez/2026, mesma decisão). O cartão,
+  a Previsão por convênio e faixa e o Circuito leem `PrevisaoDeRecebimentoService.AtendimentosDoMesAsync`
+  (`ProducaoPorAtendimentoService.DeConvenioAsync`, o convênio da Produção pela tabela): o total é a
+  produção, a data vem do prazo do convênio (do atendimento ou do fim do mês; do envio do lote não há
+  data, e sem prazo a tela diz "sem prazo") e o que o convênio pagou pelo mês (Demonstrativos) aparece
+  À PARTE, nunca somado. Guia baixada e dinheiro ligado ao código não mudam o número
+  (`PrevisaoDeRecebimentoTests`). O "% da meta" é produção dos convênios ÷ meta de produção. As guias
+  como DOCUMENTO (o que pedir ao paciente) continuam em `GuiasDoMesAsync`, só para Pendências.
 - **Meta e teto são a mesma ideia aplicada aos dois lados** (`MetaService` parcela 28,
   `OrcamentoService` parcela 31): antes das duas, o painel comparava tudo com o **mês
   anterior** — e variação responde "melhorou?", nunca "chegamos onde a gente disse que ia

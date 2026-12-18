@@ -1,21 +1,30 @@
-using Clinica.Domain.Entities;
+using Clinica.Application.Servicos;
 using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
 /// <summary>
-/// Uma guia do mês como a previsão a enxerga: já com o dinheiro que entrou, o que está lançado a
-/// receber e o preço da tabela. Montada pelo serviço; a conta mora aqui, pura e com teste.
+/// Um ATENDIMENTO de convênio realizado no mês como a previsão o enxerga (dez/2026 — decisão da
+/// direção: "nada, nada se baseia por guia"). <see cref="Valor"/> é o atendimento × preço da tabela,
+/// a MESMA leitura da aba Produção pela tabela (<see cref="ProducaoPorAtendimentoService"/>): o que
+/// tem preço entra, e <see cref="SemPreco"/> marca o atendimento que tem alguma parte sem preço
+/// (contado, a parte sem preço fora da soma). <see cref="RecebimentoPrevisto"/> vem do prazo de
+/// pagamento do convênio; nulo quando não há prazo informado ou quando ele conta do envio do lote.
+/// A guia, a baixa e o lançamento ligado ao código não entram aqui.
 /// </summary>
-public sealed record GuiaNaPrevisao(
-    int CodigoId,
+public sealed record AtendimentoNaPrevisao(
+    int AtendimentoId,
+    DateOnly Data,
+    string Paciente,
+    string? Profissional,
+    string? LancadoPor,
     string ConvenioCodigo,
-    bool Baixada,
-    decimal Recebido,
-    decimal? ALancar,
-    DateOnly? VencimentoLancado,
-    decimal? PrecoDeTabela,
-    bool Eletro = false);
+    decimal Valor,
+    bool SemPreco,
+    DateOnly? RecebimentoPrevisto)
+{
+    public string Convenio => CatalogoConvenios.NomeOuCodigo(ConvenioCodigo);
+}
 
 /// <summary>Os avisos curtos da Mesa, repetidos na Previsão: prazo não informado e preço faltando.</summary>
 public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, IReadOnlyList<string> AvisosDePreco);
@@ -23,120 +32,125 @@ public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, I
 /// <summary>Um horário ainda por vir, de paciente de convênio, até o fim do mês.</summary>
 public sealed record AgendadoNaPrevisao(string ConvenioCodigo, decimal? PrecoDeTabela);
 
-/// <summary>
-/// O valor de uma faixa para um convênio. <see cref="Quantidade"/> conta guias; nas faixas sem
-/// preço ela é a ÚNICA coisa dita — valor desconhecido nunca vira zero somado.
-/// </summary>
-public sealed record FaixaDoConvenio(string Convenio, decimal Valor, int Quantidade);
+/// <summary>Um valor e quantos atendimentos o formam.</summary>
+public sealed record FaixaDaPrevisao(decimal Valor, int Atendimentos);
 
 /// <summary>
-/// A previsão do mês em faixas que NUNCA se sobrepõem: cada guia cai em exatamente uma. O total é
-/// a soma das três faixas com valor; as outras duas (sem preço e agendado) ficam fora dele, de
-/// propósito, e a tela as mostra à parte. <see cref="Fecha"/> é o que o teste do CI exige.
+/// Um convênio na previsão: o que os atendimentos do mês valem pela tabela, quantos foram, quantos têm
+/// parte sem preço, o que o convênio já pagou pelo mês (à parte: NUNCA somado ao produzido) e quando
+/// o dinheiro deve chegar pelo prazo informado.
+/// </summary>
+public sealed record ConvenioNaPrevisao(
+    string ConvenioCodigo,
+    string Convenio,
+    decimal Produzido,
+    int Atendimentos,
+    int SemPreco,
+    decimal Recebido,
+    string Prazo,
+    DateOnly? RecebimentoPrevisto)
+{
+    /// <summary>A frase curta de quando recebe: "recebe até 17/01", "45 dias do envio do lote" ou "sem prazo".</summary>
+    public string Quando => RecebimentoPrevisto is { } d
+        ? $"recebe até {d:dd/MM}"
+        : Prazo;
+}
+
+/// <summary>
+/// A previsão do mês dos convênios: a produção pela tabela dos atendimentos realizados (o total), o que
+/// já foi pago pelo mês (informação à parte) e o agendado até o fim do mês (fora do total).
+/// <see cref="Fecha"/> é o invariante que o teste exige: o total é a soma dos convênios.
 /// </summary>
 public sealed record PrevisaoDeRecebimento(
-    FaixaDaPrevisao JaRecebido,
-    FaixaDaPrevisao ValidadoAReceber,
-    FaixaDaPrevisao AApurarComPreco,
+    decimal Produzido,
+    int Atendimentos,
     int SemPreco,
+    decimal RecebidoDoMes,
     FaixaDaPrevisao SeTodosVierem,
-    int ValidadoSemDataDePagamento,
     decimal? Meta,
     IReadOnlyList<ConvenioNaPrevisao> PorConvenio,
-    FaixaDaPrevisao? EletroContada = null,
     IReadOnlyList<string>? ConveniosSemPrazo = null,
     IReadOnlyList<string>? AvisosDePreco = null)
 {
-    /// <summary>O que entra na conta: recebido + validado a receber + a apurar com preço.</summary>
-    public decimal Total => JaRecebido.Valor + ValidadoAReceber.Valor + AApurarComPreco.Valor;
+    /// <summary>O número do cartão: a produção pela tabela dos convênios no mês.</summary>
+    public decimal Total => Produzido;
 
-    /// <summary>Quanto da meta o total cobre, de 0 a 1+ (nulo sem meta).</summary>
-    public double? FracaoDaMeta => Meta is > 0m ? (double)(Total / Meta.Value) : null;
+    /// <summary>
+    /// Quanto da meta de PRODUÇÃO a produção dos convênios cobre, de 0 a 1+ (nulo sem meta). Produção com
+    /// produção: a meta é a da régua (atendimento × tabela), nunca comparada com dinheiro recebido.
+    /// </summary>
+    public double? FracaoDaMeta => Meta is > 0m ? (double)(Produzido / Meta.Value) : null;
 
-    /// <summary>O invariante da tela: o total, a soma por convênio e a soma das faixas são o MESMO número.</summary>
     public bool Fecha =>
-        Total == PorConvenio.Sum(c => c.Total)
-        && JaRecebido.Valor == PorConvenio.Sum(c => c.JaRecebido)
-        && ValidadoAReceber.Valor == PorConvenio.Sum(c => c.ValidadoAReceber)
-        && AApurarComPreco.Valor == PorConvenio.Sum(c => c.AApurarComPreco)
-        && SemPreco == PorConvenio.Sum(c => c.SemPreco);
+        Produzido == PorConvenio.Sum(c => c.Produzido)
+        && Atendimentos == PorConvenio.Sum(c => c.Atendimentos)
+        && SemPreco == PorConvenio.Sum(c => c.SemPreco)
+        && RecebidoDoMes == PorConvenio.Sum(c => c.Recebido);
 }
 
-public sealed record FaixaDaPrevisao(decimal Valor, int Guias);
-
-public sealed record ConvenioNaPrevisao(
-    string Convenio, decimal JaRecebido, decimal ValidadoAReceber, decimal AApurarComPreco, int SemPreco)
-{
-    public decimal Total => JaRecebido + ValidadoAReceber + AApurarComPreco;
-}
-
-/// <summary>A regra das faixas, pura (sem banco, sem tela).</summary>
+/// <summary>A regra da previsão, pura (sem banco, sem tela).</summary>
 public static class PrevisaoDeRecebimentoDoMes
 {
-    public static PrevisaoDeRecebimento Montar(
-        IReadOnlyList<GuiaNaPrevisao> guias, IReadOnlyList<AgendadoNaPrevisao> agendados, decimal? meta,
-        IReadOnlyDictionary<string, decimal>? pagamentosDoConvenio = null)
+    /// <summary>"sem prazo", "30 dias do atendimento", "45 dias do fim do mês", "30 dias do envio do lote".</summary>
+    public static string DescreverPrazo(PrazoDePagamento? prazo) => prazo switch
     {
-        var porConvenio = new Dictionary<string, (decimal Rec, decimal Val, decimal Apu, int Sem)>(StringComparer.OrdinalIgnoreCase);
-        decimal recebido = 0, validado = 0, apurar = 0;
-        int nRecebido = 0, nValidado = 0, nApurar = 0, semPreco = 0, validadoSemData = 0;
-        // Eletro: item próprio, conta pelo atendimento como os outros (18/12/2026); só se mostra à parte.
-        decimal eletroValor = 0; int nEletro = 0;
+        null => "sem prazo",
+        { Referencia: "Competencia" } => $"{prazo.Dias} dias do fim do mês",
+        { Referencia: "EnvioDoLote" } => $"{prazo.Dias} dias do envio do lote",
+        _ => $"{prazo.Dias} dias do atendimento"
+    };
 
-        foreach (var g in guias)
-        {
-            porConvenio.TryGetValue(g.ConvenioCodigo, out var c);
-            var antes = c.Rec + c.Val + c.Apu;
-            if (g.Recebido > 0m)
-            {
-                // Já entrou dinheiro nesta guia: a guia é do "recebido", seja qual for o resto.
-                recebido += g.Recebido; nRecebido++; c.Rec += g.Recebido;
-            }
-            else if (g.ALancar is > 0m)
-            {
-                // Lançado a receber (o valor combinado vale mais que a tabela, que é a proposta). Não depende
-                // de baixa de guia: a guia não decide nada na Gestão (decisão da direção, 18/12/2026).
-                validado += g.ALancar.Value; nValidado++; c.Val += g.ALancar.Value;
-                if (g.VencimentoLancado is null) validadoSemData++;
-            }
-            else if (g.PrecoDeTabela is > 0m)
-            {
-                apurar += g.PrecoDeTabela.Value; nApurar++; c.Apu += g.PrecoDeTabela.Value;
-            }
-            else { semPreco++; c.Sem++; }
-            porConvenio[g.ConvenioCodigo] = c;
-            if (g.Eletro && c.Rec + c.Val + c.Apu > antes) { eletroValor += c.Rec + c.Val + c.Apu - antes; nEletro++; }
-        }
+    /// <summary>
+    /// Quando o atendimento deve ser pago pelo prazo do convênio: da data do atendimento ou do fim do mês
+    /// dele. Do envio do lote não há data honesta a afirmar aqui (o lote é do faturamento), e sem prazo
+    /// também não: nos dois casos, nulo.
+    /// </summary>
+    public static DateOnly? RecebimentoPrevisto(DateOnly atendimento, PrazoDePagamento? prazo) => prazo switch
+    {
+        null => null,
+        { Referencia: "EnvioDoLote" } => null,
+        { Referencia: "Competencia" } => new DateOnly(atendimento.Year, atendimento.Month, 1).AddMonths(1).AddDays(-1).AddDays(prazo.Dias),
+        _ => atendimento.AddDays(prazo.Dias)
+    };
 
-        // O pagamento do convênio registrado pelo mês (Demonstrativos, sem guia): quita primeiro o que
-        // estava "a apurar", depois o validado; o que sobrar é recebido a mais. O total só cresce pelo excedente.
-        foreach (var (codigo, pago) in pagamentosDoConvenio ?? new Dictionary<string, decimal>())
-        {
-            if (pago <= 0m) continue;
-            porConvenio.TryGetValue(codigo, out var c);
-            var doApurar = Math.Min(c.Apu, pago);
-            var doValidado = Math.Min(c.Val, pago - doApurar);
-            c.Apu -= doApurar; apurar -= doApurar;
-            c.Val -= doValidado; validado -= doValidado;
-            c.Rec += pago; recebido += pago;
-            porConvenio[codigo] = c;
-        }
-
-        var seVierem = agendados.Where(a => a.PrecoDeTabela is > 0m).ToList();
-        var linhas = porConvenio
-            .Select(kv => new ConvenioNaPrevisao(CatalogoConvenios.NomeOuCodigo(kv.Key), kv.Value.Rec, kv.Value.Val, kv.Value.Apu, kv.Value.Sem))
-            .OrderByDescending(l => l.Total).ThenByDescending(l => l.SemPreco).ThenBy(l => l.Convenio)
+    public static PrevisaoDeRecebimento Montar(
+        IReadOnlyList<AtendimentoNaPrevisao> atendimentos,
+        IReadOnlyList<AgendadoNaPrevisao> agendados,
+        decimal? meta,
+        IReadOnlyDictionary<string, decimal>? pagamentosDoConvenio = null,
+        IReadOnlyDictionary<string, PrazoDePagamento>? prazos = null)
+    {
+        var pagos = pagamentosDoConvenio ?? new Dictionary<string, decimal>();
+        var codigos = atendimentos.Select(a => a.ConvenioCodigo)
+            .Concat(pagos.Where(p => p.Value > 0m).Select(p => p.Key))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        var linhas = codigos.Select(codigo =>
+            {
+                var doConvenio = atendimentos.Where(a => string.Equals(a.ConvenioCodigo, codigo, StringComparison.OrdinalIgnoreCase)).ToList();
+                var prazo = prazos?.GetValueOrDefault(codigo);
+                return new ConvenioNaPrevisao(
+                    codigo,
+                    CatalogoConvenios.NomeOuCodigo(codigo),
+                    doConvenio.Sum(a => a.Valor),
+                    doConvenio.Count,
+                    doConvenio.Count(a => a.SemPreco),
+                    pagos.Where(p => string.Equals(p.Key, codigo, StringComparison.OrdinalIgnoreCase) && p.Value > 0m).Sum(p => p.Value),
+                    DescreverPrazo(prazo),
+                    doConvenio.Select(a => a.RecebimentoPrevisto).Where(d => d is not null).DefaultIfEmpty(null).Max());
+            })
+            .OrderByDescending(l => l.Produzido).ThenByDescending(l => l.SemPreco).ThenBy(l => l.Convenio)
+            .ToList();
+
+        var seVierem = agendados.Where(a => a.PrecoDeTabela is > 0m).ToList();
         return new PrevisaoDeRecebimento(
-            new FaixaDaPrevisao(recebido, nRecebido),
-            new FaixaDaPrevisao(validado, nValidado),
-            new FaixaDaPrevisao(apurar, nApurar),
-            semPreco,
+            linhas.Sum(l => l.Produzido),
+            linhas.Sum(l => l.Atendimentos),
+            linhas.Sum(l => l.SemPreco),
+            linhas.Sum(l => l.Recebido),
             new FaixaDaPrevisao(seVierem.Sum(a => a.PrecoDeTabela!.Value), seVierem.Count),
-            validadoSemData,
             meta is > 0m ? meta : null,
-            linhas,
-            new FaixaDaPrevisao(eletroValor, nEletro));
+            linhas);
     }
 }

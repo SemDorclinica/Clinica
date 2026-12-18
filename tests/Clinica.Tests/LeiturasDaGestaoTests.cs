@@ -140,7 +140,7 @@ public sealed class LeiturasDaGestaoTests : IDisposable
     [Fact]
     public async Task Pendencias_da_Mesa_leem_codigos_dinheiro_e_tabela_uma_vez_e_a_conta_nao_muda()
     {
-        // O que PendenciasDaMesa faz numa carga: as guias do mês e a previsão do mês, no mesmo escopo.
+        // O que PendenciasDaMesa faz numa carga: as guias do mês (o documento a pedir) e os avisos, no mesmo escopo.
         await PacienteComSessaoAsync("Paciente fictícia", Dia);
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.UnimedIntercambio), Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
         await _db.SaveChangesAsync();
@@ -153,19 +153,18 @@ public sealed class LeiturasDaGestaoTests : IDisposable
         using var outro = Contexto();
         var semMemoria = new PrevisaoDeRecebimentoService(new ClinicaRepositorio(outro), new PrecoConvenioService(new ClinicaRepositorio(outro)), new ParametrosService(new ClinicaRepositorio(outro)));
         var esperadoGuias = await semMemoria.GuiasDoMesAsync(Dia);
-        var esperadoMes = await semMemoria.MesAsync(Dia, null);
+        var esperadoAvisos = await semMemoria.AvisosDoMesAsync(Dia);
 
         var previsao = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
         _medidor.Consultas.Clear();
         var guias = await previsao.GuiasDoMesAsync(Dia);
-        var mes = await previsao.MesAsync(Dia, null);
+        var avisos = await previsao.AvisosDoMesAsync(Dia);
 
         guias.Should().BeEquivalentTo(esperadoGuias);
-        mes.Should().BeEquivalentTo(esperadoMes);
+        avisos.Should().BeEquivalentTo(esperadoAvisos);
         guias.Should().Contain(g => g.Guia.PrecoDeTabela == 106.33m);
-        _medidor.Consultas.Count(q => q.Contains("FROM \"Codigos\"")).Should().Be(1);
-        _medidor.Consultas.Count(q => q.Contains("FROM \"Lancamentos\"")).Should().Be(2,
-            "o dinheiro dos códigos uma vez, e o pagamento do convênio pelo mês (só a previsão pergunta)");
+        _medidor.Consultas.Count(q => q.Contains("FROM \"Lancamentos\"")).Should().Be(1,
+            "o dinheiro dos códigos uma vez; os avisos não leem dinheiro nenhum");
         _medidor.Consultas.Count(q => q.Contains("FROM \"PrecosConvenio\"")).Should().Be(1);
     }
 
@@ -281,20 +280,20 @@ public sealed class LeiturasDaGestaoTests : IDisposable
     }
 
     [Fact]
-    public async Task Avisos_do_mes_sao_os_mesmos_da_previsao_sem_ler_os_lancamentos_das_guias()
+    public async Task Avisos_do_mes_sao_os_mesmos_da_previsao_sem_ler_dinheiro()
     {
         await SementeDosContadoresAsync();
         var parametros = new ParametrosService(_repo);
         var previsao = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), parametros);
 
-        var pelaPrevisao = await previsao.AvisosDasGuiasAsync(await previsao.GuiasDoMesAsync(Dia), Dia);
+        var pelaPrevisao = await previsao.AvisosDosAtendimentosAsync(await previsao.AtendimentosDoMesAsync(Dia), Dia);
         _medidor.Consultas.Clear();
         var doMes = await previsao.AvisosDoMesAsync(Dia);
 
         pelaPrevisao.ConveniosSemPrazo.Should().NotBeEmpty();
         doMes.ConveniosSemPrazo.Should().Equal(pelaPrevisao.ConveniosSemPrazo);
         doMes.AvisosDePreco.Should().Equal(pelaPrevisao.AvisosDePreco);
-        _medidor.Consultas.Should().NotContain(q => q.Contains("FROM \"Lancamentos\""), "o contador não precisa do dinheiro de cada guia");
+        _medidor.Consultas.Should().NotContain(q => q.Contains("FROM \"Lancamentos\""), "o contador não precisa de dinheiro nenhum");
     }
 
     private sealed class Medidor : DbCommandInterceptor

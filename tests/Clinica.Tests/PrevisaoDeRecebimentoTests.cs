@@ -10,9 +10,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinica.Tests;
 
 /// <summary>
-/// A previsão de recebimento do mês na Mesa (#15, F1). O invariante que o CI exige: o total é a
-/// soma das faixas com valor, e a soma por convênio fecha com ele. Guia sem preço só é CONTADA,
-/// nunca somada; o agendado fica fora do total.
+/// A previsão de recebimento do mês na Mesa, pelos ATENDIMENTOS × tabela (dez/2026 — decisão da direção:
+/// "nada, nada se baseia por guia"). O total é a soma dos convênios e é o MESMO número do convênio da aba
+/// Produção pela tabela; guia baixada, guia sem baixa e dinheiro ligado ao código não mudam nada; o que o
+/// convênio pagou pelo mês é mostrado à parte e nunca somado; o agendado fica fora do total.
 /// </summary>
 public class PrevisaoDeRecebimentoTests : IDisposable
 {
@@ -32,40 +33,57 @@ public class PrevisaoDeRecebimentoTests : IDisposable
 
     public void Dispose() { _db.Dispose(); _conn.Dispose(); }
 
+    private static AtendimentoNaPrevisao A(int id, string convenio, decimal valor, bool semPreco = false, DateOnly? recebe = null)
+        => new(id, Hoje.AddDays(-id), $"P{id}", null, null, convenio, valor, semPreco, recebe);
+
     [Fact]
-    public void Cada_guia_cai_numa_faixa_so_e_o_total_fecha_com_as_faixas_e_os_convenios()
+    public void O_total_e_a_producao_dos_convenios_e_o_pago_fica_a_parte()
     {
-        var guias = new List<GuiaNaPrevisao>
+        var atendimentos = new List<AtendimentoNaPrevisao>
         {
-            new(1, "Unimed", Baixada: true, Recebido: 100m, ALancar: null, VencimentoLancado: null, PrecoDeTabela: 106.33m),
-            new(2, "Unimed", true, 0m, 106.33m, new DateOnly(2027, 1, 10), 106.33m),
-            new(3, "Unimed", true, 0m, null, null, 106.33m),       // guia baixada sem lançamento: a baixa não decide nada, vale a tabela
-            new(4, "Amil", false, 0m, null, null, 80m),            // a apurar com preço
-            new(5, "Petrobras", false, 0m, null, null, null),      // sem preço: só conta
-            new(6, "Petrobras", true, 0m, null, null, null),       // validada sem preço: só conta
+            A(1, "Unimed", 106.33m, recebe: new DateOnly(2027, 1, 10)),
+            A(2, "Unimed", 106.33m, recebe: new DateOnly(2027, 1, 12)),
+            A(3, "Amil", 80m),
+            A(4, "Petrobras", 0m, semPreco: true),        // sem preço nenhum: contado, nada somado
+            A(5, "Petrobras", 50m, semPreco: true),       // parte com preço: entra com o que tem preço, como na Produção
         };
         var agendados = new List<AgendadoNaPrevisao> { new("Unimed", 106.33m), new("Petrobras", null) };
+        var prazos = new Dictionary<string, PrazoDePagamento>(StringComparer.OrdinalIgnoreCase) { ["Unimed"] = new(30, "Atendimento") };
 
-        var p = PrevisaoDeRecebimentoDoMes.Montar(guias, agendados, meta: 1000m);
+        var p = PrevisaoDeRecebimentoDoMes.Montar(atendimentos, agendados, meta: 1000m,
+            new Dictionary<string, decimal> { ["Unimed"] = 150m, ["Bradesco"] = 40m }, prazos);
 
-        p.JaRecebido.Valor.Should().Be(100m);
-        p.ValidadoAReceber.Valor.Should().Be(106.33m, "só o lançado a receber; a baixa da guia não conta");
-        p.ValidadoAReceber.Guias.Should().Be(1);
-        p.ValidadoSemDataDePagamento.Should().Be(0);
-        p.AApurarComPreco.Valor.Should().Be(186.33m);
+        p.Total.Should().Be(342.66m, "o pago pelo mês e o agendado não entram no total");
+        p.Atendimentos.Should().Be(5);
         p.SemPreco.Should().Be(2);
+        p.RecebidoDoMes.Should().Be(190m);
         p.SeTodosVierem.Valor.Should().Be(106.33m);
-
-        p.Total.Should().Be(p.JaRecebido.Valor + p.ValidadoAReceber.Valor + p.AApurarComPreco.Valor);
-        p.Total.Should().Be(392.66m, "o agendado e o sem preço ficam fora do total");
+        p.FracaoDaMeta.Should().BeApproximately(0.34266, 1e-9, "produção comparada com a meta de produção");
         p.Fecha.Should().BeTrue();
-        p.FracaoDaMeta.Should().BeApproximately(0.39266, 1e-9);
-        (p.JaRecebido.Guias + p.ValidadoAReceber.Guias + p.AApurarComPreco.Guias + p.SemPreco)
-            .Should().Be(guias.Count, "cada guia está em exatamente uma faixa");
+
+        var unimed = p.PorConvenio.Single(c => c.ConvenioCodigo == "Unimed");
+        unimed.Produzido.Should().Be(212.66m);
+        unimed.Recebido.Should().Be(150m);
+        unimed.RecebimentoPrevisto.Should().Be(new DateOnly(2027, 1, 12));
+        unimed.Quando.Should().Be("recebe até 12/01");
+        p.PorConvenio.Single(c => c.ConvenioCodigo == "Amil").Quando.Should().Be("sem prazo");
+        p.PorConvenio.Single(c => c.ConvenioCodigo == "Bradesco").Produzido.Should().Be(0m, "pagamento sem atendimento não vira produção");
     }
 
     [Fact]
-    public void Sem_guias_nada_e_inventado()
+    public void O_prazo_conta_do_atendimento_ou_do_fim_do_mes_e_do_lote_nao_ha_data()
+    {
+        var dia = new DateOnly(2026, 12, 5);
+        PrevisaoDeRecebimentoDoMes.RecebimentoPrevisto(dia, new PrazoDePagamento(30, "Atendimento")).Should().Be(new DateOnly(2027, 1, 4));
+        PrevisaoDeRecebimentoDoMes.RecebimentoPrevisto(dia, new PrazoDePagamento(30, "Competencia")).Should().Be(new DateOnly(2027, 1, 30));
+        PrevisaoDeRecebimentoDoMes.RecebimentoPrevisto(dia, new PrazoDePagamento(30, "EnvioDoLote")).Should().BeNull();
+        PrevisaoDeRecebimentoDoMes.RecebimentoPrevisto(dia, null).Should().BeNull();
+        PrevisaoDeRecebimentoDoMes.DescreverPrazo(new PrazoDePagamento(45, "EnvioDoLote")).Should().Be("45 dias do envio do lote");
+        PrevisaoDeRecebimentoDoMes.DescreverPrazo(null).Should().Be("sem prazo");
+    }
+
+    [Fact]
+    public void Sem_atendimentos_nada_e_inventado()
     {
         var p = PrevisaoDeRecebimentoDoMes.Montar([], [], meta: null);
         p.Total.Should().Be(0m);
@@ -74,59 +92,70 @@ public class PrevisaoDeRecebimentoTests : IDisposable
     }
 
     [Fact]
-    public async Task O_servico_le_o_banco_e_o_total_fecha_com_as_faixas()
+    public async Task O_servico_conta_atendimentos_e_a_guia_baixada_ou_o_dinheiro_da_guia_nao_mudam_o_numero()
     {
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Eletroacupuntura, Valor = 350m });
         await _db.SaveChangesAsync();
         var atendimentos = new AtendimentoService(_repo);
         var financeiro = new FinanceiroService(_repo);
+        var parametros = new ParametrosService(_repo);
+        await parametros.DefinirPrazoDePagamentoAsync("Unimed", 30, "Atendimento");
 
-        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia, bool baixar)
+        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia, bool eletro = false)
         {
             var paciente = new Paciente { Nome = $"P {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
             await _repo.AdicionarPacienteAsync(paciente);
             await _repo.SalvarAsync();
             var r = await atendimentos.LancarAsync(paciente.Id, Hoje.AddDays(-3), ModalidadeAtendimento.AcupunturaSimples);
             foreach (var c in r.Atendimento.Codigos.Skip(1)) c.Status = StatusCodigo.NaoAplicavel;
-            if (baixar)
-            {
-                r.Atendimento.Codigos[0].Status = StatusCodigo.Baixado;
-                r.Atendimento.Codigos[0].DataBaixa = Hoje.AddDays(-2);
-            }
+            if (eletro) r.Atendimento.Codigos.Add(new CodigoFaturamento { Tipo = TipoCodigo.Eletroacupuntura, Ordem = OrdemCodigo.Segundo, Status = StatusCodigo.Aberto, DataPrevistaFaturamento = Hoje });
             await _repo.SalvarAsync();
             return r.Atendimento;
         }
 
-        var recebida = await AtendeAsync("Unimed", Convenio.UnimedPadrao, baixar: true);
-        await AtendeAsync("Unimed", Convenio.UnimedPadrao, baixar: false);   // a apurar, tabela
-        await AtendeAsync("Petrobras", Convenio.Petrobras, baixar: false);   // sem preço
+        var comGuia = await AtendeAsync("Unimed", Convenio.UnimedPadrao);
+        await AtendeAsync("Unimed", Convenio.UnimedPadrao, eletro: true);   // acupuntura + eletro, a eletro sem 2º código
+        await AtendeAsync("Petrobras", Convenio.Petrobras);                 // sem preço
 
-        var guia = (await financeiro.GuiasSemLancamentoAsync(Hoje.AddDays(-3), Hoje))
-            .First(g => g.CodigoId == recebida.Codigos[0].Id);
+        var servico = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), parametros);
+        var antes = await servico.MesAsync(Hoje, meta: 1000m);
+
+        antes.Total.Should().Be(562.66m);
+        antes.Atendimentos.Should().Be(3);
+        antes.SemPreco.Should().Be(1);
+        antes.Fecha.Should().BeTrue();
+        antes.ConveniosSemPrazo.Should().ContainSingle().Which.Should().Be(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Petrobras"));
+        antes.PorConvenio.Single(c => c.ConvenioCodigo == "Unimed").RecebimentoPrevisto.Should().Be(Hoje.AddDays(27));
+
+        // O número é o convênio da aba Produção pela tabela.
+        var producao = await new ProducaoPorAtendimentoService(_repo, new PrecoConvenioService(_repo))
+            .LerAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        antes.Total.Should().Be(producao.Sum(a => a.ValorTabela));
+
+        // Baixar a guia e lançar dinheiro ligado a ela não muda nada da previsão.
+        comGuia.Codigos[0].Status = StatusCodigo.Baixado;
+        comGuia.Codigos[0].DataBaixa = Hoje.AddDays(-2);
+        await _repo.SalvarAsync();
+        var guia = (await financeiro.GuiasSemLancamentoAsync(Hoje.AddDays(-3), Hoje)).First(g => g.CodigoId == comGuia.Codigos[0].Id);
         var lancamento = await financeiro.LancarReceitaDaGuiaAsync(guia, 100m);
         await financeiro.RealizarAsync(lancamento.Id, Hoje.AddDays(-1));
 
-        var servico = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
-        var p = await servico.MesAsync(Hoje, meta: 500m);
+        var depois = await servico.MesAsync(Hoje, meta: 1000m);
+        depois.Total.Should().Be(antes.Total);
+        depois.RecebidoDoMes.Should().Be(0m, "o recebido é o pagamento do convênio pelo mês, nunca o dinheiro da guia");
+        depois.PorConvenio.Should().BeEquivalentTo(antes.PorConvenio);
 
-        p.JaRecebido.Valor.Should().Be(100m);
-        p.AApurarComPreco.Valor.Should().Be(106.33m);
-        p.SemPreco.Should().Be(1);
-        p.Total.Should().Be(206.33m);
-        p.Fecha.Should().BeTrue();
-        // Sem prazo cadastrado, as duas operadoras com guia no mês aparecem como pendência.
-        p.ConveniosSemPrazo.Should().HaveCount(2);
-        p.PorConvenio.Select(c => c.Convenio).Should().Contain(new[] { "Unimed", "Petrobras" }.Select(Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo));
+        // As telas do Gerente v2 leem os MESMOS atendimentos: a soma por faixa e o circuito são o número da Mesa.
+        var doMes = await servico.AtendimentosDoMesAsync(Hoje);
+        doMes.Should().HaveCount(3);
+        PrevisaoPorFaixa.Montar(doMes, Hoje).Sum(l => l.Previsto).Should().Be(depois.Total);
+        ConferenciaDoCircuito.Montar(doMes).Atendidos.Valor.Should().Be(depois.Total);
 
-        // As telas do Gerente v2 leem as MESMAS guias: o total por faixa é o da Mesa.
-        var detalhadas = await servico.GuiasDoMesAsync(Hoje);
-        detalhadas.Should().HaveCount(3);
-        detalhadas.Should().OnlyContain(d => d.Paciente.StartsWith("P "));
-        PrevisaoPorFaixa.Montar(detalhadas, Hoje).Sum(l => l.Previsto).Should().Be(p.Total);
-
-        // A Previsão mostra os MESMOS avisos curtos da Mesa (prazo e preço).
-        var avisos = await servico.AvisosDasGuiasAsync(detalhadas, Hoje);
-        avisos.ConveniosSemPrazo.Should().BeEquivalentTo(p.ConveniosSemPrazo);
-        avisos.AvisosDePreco.Should().BeEquivalentTo(p.AvisosDePreco);
+        // A Previsão mostra os MESMOS avisos curtos da Mesa (prazo e preço), e o contador da barra também.
+        var avisos = await servico.AvisosDosAtendimentosAsync(doMes, Hoje);
+        avisos.ConveniosSemPrazo.Should().BeEquivalentTo(depois.ConveniosSemPrazo);
+        avisos.AvisosDePreco.Should().BeEquivalentTo(depois.AvisosDePreco);
+        (await servico.AvisosDoMesAsync(Hoje)).ConveniosSemPrazo.Should().BeEquivalentTo(depois.ConveniosSemPrazo);
     }
 }

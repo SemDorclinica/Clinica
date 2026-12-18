@@ -145,13 +145,13 @@ public class DemonstrativosDoMesTests : IDisposable
         depois.Pagamentos.Single().Operador.Should().Be("gerente");
         (await servico.MesAsync(Hoje.AddMonths(-1))).Should().BeEmpty("o pagamento é do mês de atendimento, não de outro");
 
-        // A Mesa e a Previsão leem o MESMO recebido.
+        // A Mesa e a Previsão leem o MESMO recebido, à parte da produção (que o pagamento não muda).
         var mesa = await previsao.MesAsync(Hoje, meta: null);
-        mesa.JaRecebido.Valor.Should().Be(300m);
-        mesa.Total.Should().Be(318.99m, "o pagamento quita o a apurar; o total só cresce pelo que passar do previsto");
+        mesa.RecebidoDoMes.Should().Be(300m);
+        mesa.Total.Should().Be(318.99m, "o total é a produção pela tabela; o pago pelo mês não se soma a ela");
         mesa.Fecha.Should().BeTrue();
         var faixas = DemonstrativosDoMes.AplicarNaPrevisao(
-            PrevisaoPorFaixa.Montar(await previsao.GuiasDoMesAsync(Hoje), Hoje), await previsao.PagamentosDoConvenioAsync(Hoje));
+            PrevisaoPorFaixa.Montar(await previsao.AtendimentosDoMesAsync(Hoje), Hoje), await previsao.PagamentosDoConvenioAsync(Hoje));
         faixas.Sum(l => l.Recebido).Should().Be(depois.Recebido);
     }
 }

@@ -141,10 +141,10 @@
             var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
             var hoje = DateOnly.FromDateTime(DateTime.Today);
             var guias = await servico.GuiasDoMesAsync(hoje);
-            var previsao = await servico.MesAsync(hoje, null);
+            var avisos = await servico.AvisosDoMesAsync(hoje);
             if (geracao != _geracao || Descartada) return;
             _guias = guias;
-            _semPrazo = previsao.ConveniosSemPrazo ?? [];
+            _semPrazo = avisos.ConveniosSemPrazo;
             _naoVerificado = false;
             _erro = null;
         }

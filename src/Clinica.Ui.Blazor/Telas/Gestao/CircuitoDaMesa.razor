@@ -43,7 +43,7 @@
                aqui o valor é o que esses atendimentos valem pela tabela, e a nota diz isso. *@
             <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso"
                  Nota="@($"atendimentos · {Formato.Dinheiro(c.Pagos.Valor)} pela tabela")" />
-            @* O valor de cada atendimento é o mesmo da Previsão (GuiaDetalhada.Previsto: o lançado, senão a tabela). *@
+            @* O valor de cada atendimento é o mesmo da Previsão e da Produção pela tabela (AtendimentoNaPrevisao.Valor). *@
             <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(c.Pagos.ValorParaTras ?? 0m)" Icone="relogio" Tom="@(c.Pagos.FicaramParaTras > 0 ? "aviso" : "sucesso")"
                  Nota="@(c.Pagos.FicaramParaTras == 0 ? "nada em aberto" : $"{c.Pagos.FicaramParaTras} atendimentos sem pagamento do convênio")" />
         </section>
@@ -115,10 +115,10 @@
         {
             using var escopo = Escopo();
             var servico = escopo.ServiceProvider.GetRequiredService<PrevisaoDeRecebimentoService>();
-            var guias = await servico.GuiasDoMesAsync(_mes);
+            var atendimentos = await servico.AtendimentosDoMesAsync(_mes);
             var pagos = await servico.PagamentosDoConvenioAsync(_mes);
             if (geracao != _geracao || Descartada) return;
-            _circuito = ConferenciaDoCircuito.Montar(guias, pagos);
+            _circuito = ConferenciaDoCircuito.Montar(atendimentos, pagos);
             _naoVerificado = false;
             _erro = null;
         }

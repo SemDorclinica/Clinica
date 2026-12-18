@@ -4,8 +4,8 @@ using FluentAssertions;
 namespace Clinica.Tests;
 
 /// <summary>
-/// As contas das telas novas do Gerente v2 (#15): previsão por convênio e faixa, circuito, pendências
-/// e apuração. Puras, sobre as mesmas guias da previsão da Mesa.
+/// As contas das telas novas do Gerente v2 (#15): previsão por convênio e faixa e circuito (pelos
+/// ATENDIMENTOS × tabela, os mesmos da Mesa), pendências (a guia como documento a pedir) e apuração.
 /// </summary>
 public class GuiasNaGestaoTests
 {
@@ -26,60 +26,76 @@ public class GuiasNaGestaoTests
         G(6, "Amil", false, 0m, null, null, 80m, Hoje.AddDays(20), eletro: true),        // eletro sem baixa: conta pelo atendimento
     ];
 
-    [Fact]
-    public void Previsao_por_faixa_fecha_com_a_soma_das_guias_e_nunca_soma_o_sem_preco()
-    {
-        var guias = Mes();
-        var linhas = PrevisaoPorFaixa.Montar(guias, Hoje);
+    private static AtendimentoNaPrevisao A(int id, string conv, decimal valor, DateOnly? recebe, bool semPreco = false)
+        => new(id, new DateOnly(2026, 12, 10), $"Paciente {id}", "Dra. Fictícia", "recepcao", conv, valor, semPreco, recebe);
 
-        linhas.Sum(l => l.Guias).Should().Be(6, "a eletro conta pelo atendimento, com ou sem guia");
-        linhas.Sum(l => l.Previsto).Should().Be(guias.Sum(g => g.Previsto ?? 0m));
-        linhas.Sum(l => l.SemPreco).Should().Be(1);
-        linhas.Where(l => l.Convenio == "Petrobras").Sum(l => l.Previsto).Should().Be(0m);
-        linhas.Should().OnlyContain(l => l.Diferenca == l.Previsto - l.Recebido);
-        linhas.Should().Contain(l => l.Faixa == FaixaDeVencimento.Quitada && l.Recebido == 100m);
-        linhas.Should().Contain(l => l.Faixa == FaixaDeVencimento.De1a30);
+    /// <summary>Os atendimentos de convênio do mês × tabela; nenhum campo de guia.</summary>
+    private static List<AtendimentoNaPrevisao> Atendimentos() =>
+    [
+        A(1, "Unimed", 106.33m, new DateOnly(2027, 1, 10)),       // a vencer
+        A(2, "Unimed", 106.33m, new DateOnly(2026, 11, 20)),      // venceu há 27 dias
+        A(3, "Amil", 80m, null),                                  // convênio sem prazo
+        A(4, "Petrobras", 0m, Hoje.AddDays(2), semPreco: true),   // sem preço nenhum
+        A(5, "Amil", 30m, null, semPreco: true),                  // parte com preço: entra com ela, como na Produção
+    ];
+
+    [Fact]
+    public void Previsao_por_faixa_e_a_producao_pela_tabela_e_a_faixa_vem_do_prazo()
+    {
+        var atendimentos = Atendimentos();
+        var linhas = PrevisaoPorFaixa.Montar(atendimentos, Hoje);
+
+        linhas.Sum(l => l.Atendimentos).Should().Be(5);
+        linhas.Sum(l => l.Previsto).Should().Be(322.66m).And.Be(atendimentos.Sum(a => a.Valor));
+        linhas.Sum(l => l.SemPreco).Should().Be(2);
+        linhas.Sum(l => l.Recebido).Should().Be(0m, "o recebido vem do pagamento do convênio pelo mês, não da guia");
+        linhas.Should().Contain(l => l.Faixa == FaixaDeVencimento.SemPrazo && l.Convenio == "Amil" && l.Previsto == 110m);
+        linhas.Should().Contain(l => l.Faixa == FaixaDeVencimento.De1a30 && l.Previsto == 106.33m);
+        linhas.Should().Contain(l => l.Faixa == FaixaDeVencimento.AVencer);
+
+        // O pagamento do mês quita o mais atrasado primeiro; o previsto não muda.
+        var pagos = DemonstrativosDoMes.AplicarNaPrevisao(linhas,
+            [new PagamentoDoConvenio(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, 150m, null, "gerente")]);
+        pagos.Sum(l => l.Previsto).Should().Be(322.66m);
+        pagos.Single(l => l.Faixa == FaixaDeVencimento.De1a30).Recebido.Should().Be(106.33m);
     }
 
     [Fact]
     public void Circuito_e_pelo_atendimento_e_nunca_tem_etapa_maior_que_a_anterior()
     {
-        var c = ConferenciaDoCircuito.Montar(Mes());
+        var c = ConferenciaDoCircuito.Montar(Atendimentos());
 
         c.Etapas.Should().HaveCount(3);
         c.Fecha.Should().BeTrue();
-        c.Atendidos.Atendimentos.Should().Be(6);
-        c.ComPreco.Atendimentos.Should().Be(5);
-        c.Pagos.Atendimentos.Should().Be(1, "só o que tem dinheiro ligado; ninguém pagou o mês ainda");
-        c.SemPreco.Should().Be(1);
+        c.Atendidos.Atendimentos.Should().Be(5);
+        c.ComPreco.Atendimentos.Should().Be(3);
+        c.Pagos.Atendimentos.Should().Be(0, "ninguém registrou pagamento do mês");
+        c.SemPreco.Should().Be(2);
 
-        // A Amil registra o pagamento do mês em Demonstrativos: os atendimentos dela passam a "pagos",
-        // sem que nenhuma guia tenha sido baixada.
+        // A Amil registra o pagamento do mês em Demonstrativos: o atendimento com preço dela passa a "pago".
         var amil = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 80m, null, "gerente");
-        var depois = ConferenciaDoCircuito.Montar(Mes(), [amil]);
-        depois.Pagos.Atendimentos.Should().Be(3);
+        var depois = ConferenciaDoCircuito.Montar(Atendimentos(), [amil]);
+        depois.Pagos.Atendimentos.Should().Be(1);
         depois.Fecha.Should().BeTrue();
     }
 
     [Fact]
     public void Circuito_diz_quanto_vale_cada_etapa_pelo_atendimento_e_nunca_soma_o_sem_preco()
     {
-        var guias = Mes();
-        var c = ConferenciaDoCircuito.Montar(guias);
+        var atendimentos = Atendimentos();
+        var c = ConferenciaDoCircuito.Montar(atendimentos);
 
-        // 100 (já entrou) + 106,33 + 106,33 (lançado) + 80 + 80 (tabela); a Petrobras sem preço fica fora.
-        c.Atendidos.Valor.Should().Be(472.66m);
-        c.Atendidos.Valor.Should().Be(guias.Sum(g => g.Previsto ?? 0m));
-        c.ComPreco.Valor.Should().Be(c.Atendidos.Valor);
+        c.Atendidos.Valor.Should().Be(322.66m, "a produção pela tabela: o que tem parte sem preço entra com o que tem preço");
+        c.ComPreco.Valor.Should().Be(292.66m);
         c.ComPreco.ValorParaTras.Should().BeNull("sem preço não há valor honesto para somar");
-        c.Pagos.Valor.Should().Be(100m);
-        c.Pagos.ValorParaTras.Should().Be(372.66m);
-        (c.Pagos.Valor + c.Pagos.ValorParaTras).Should().Be(c.ComPreco.Valor, "o pago e o que falta fecham com o que tem preço");
+        c.Pagos.Valor.Should().Be(0m);
+        c.Pagos.ValorParaTras.Should().Be(292.66m);
 
         var amil = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 80m, null, "gerente");
-        var depois = ConferenciaDoCircuito.Montar(guias, [amil]);
-        depois.Pagos.Valor.Should().Be(260m);
+        var depois = ConferenciaDoCircuito.Montar(atendimentos, [amil]);
+        depois.Pagos.Valor.Should().Be(80m);
         depois.Pagos.ValorParaTras.Should().Be(212.66m);
+        (depois.Pagos.Valor + depois.Pagos.ValorParaTras).Should().Be(depois.ComPreco.Valor);
     }
 
     [Fact]

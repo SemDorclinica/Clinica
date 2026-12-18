@@ -33,19 +33,4 @@ public class RepasseDaSessaoComEletroTests
         var b = RepasseDaSessaoComEletro.Calcular(BaseRepasse.PercentualDaReceita, 40m, null, [Eletro, Acu]);
         b.Should().Be(a);
     }
-
-    [Fact]
-    public void Previsao_conta_a_eletro_pelo_atendimento_com_ou_sem_baixa()
-    {
-        var guias = new List<GuiaNaPrevisao>
-        {
-            new(1, "UnimedPadrao", true, 0m, null, null, 106.33m),                   // acupuntura
-            new(2, "UnimedPadrao", true, 0m, null, null, 350m, Eletro: true),       // eletro, guia baixada
-            new(3, "UnimedPadrao", false, 0m, null, null, 350m, Eletro: true),      // eletro, guia não baixada: conta igual
-        };
-        var p = PrevisaoDeRecebimentoDoMes.Montar(guias, [], null);
-        p.Total.Should().Be(806.33m);
-        p.EletroContada.Should().Be(new FaixaDaPrevisao(700m, 2));
-        p.Fecha.Should().BeTrue();
-    }
 }

@@ -4,7 +4,7 @@
   e projeção) e o que precisa da direção hoje (a pauta, cada item com a porta que o resolve).
 
   Os números vêm dos serviços DONOS (PainelDirecaoService, IndicadoresService,
-  PrevisaoDeRecebimentoService): nada é recalculado aqui. O convênio aparece UMA vez, na
+  PrevisaoDeRecebimentoService, pelos atendimentos × tabela): nada é recalculado aqui. O convênio aparece UMA vez, na
   previsão, pelo atendimento × tabela (dez/2026: o bloco "Convênios no mês" lia o recebido por
   guia e dizia "16 atendimentos sem valor" ao lado da previsão que os valorava). O que a tela afirma — a régua, a
   ordem da pauta, o destino de cada alerta, as frases — mora em MesaDaDirecao, puro e com
@@ -235,7 +235,7 @@
             </div>
 
             <div class="mesa-coluna">
-                @* ===== PREVISÃO DE RECEBIMENTO (F1 do #15: não depende da baixa da guia) ===== *@
+                @* ===== PREVISÃO DE RECEBIMENTO: os atendimentos de convênio do mês × tabela, nunca a guia ===== *@
                 <section class="cartao" aria-label="Previsão de recebimento">
                     <header class="mesa-cab"><h2>Previsão de recebimento</h2><span>@NomeDoMes · convênios</span></header>
                     @if (!_previsaoLida)
@@ -250,15 +250,15 @@
                     {
                         var pv = _previsao;
                         <div class="mesa-previsao-topo">
-                            <div class="mesa-grande" title="Já recebido + lançado a receber + a receber pela tabela">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
+                            <div class="mesa-grande" title="Atendimentos de convênio realizados no mês × preço da tabela (o mesmo número da Produção pela tabela)">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
                             @if (pv.FracaoDaMeta is { } fm)
                             {
-                                <div class="mesa-nota">@($"{fm * 100:0}% da meta do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</div>
+                                <div class="mesa-nota">@($"Os convênios somam {fm * 100:0}% da meta de produção do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</div>
                             }
                         </div>
                         @if (pv.ConveniosSemPrazo is { Count: > 0 } semPrazo)
                         {
-                            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
+                            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. Sem prazo, a data de recebimento fica em aberto.")" />
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
                         }
                         @if (pv.AvisosDePreco is { Count: > 0 } semPreco)
@@ -270,14 +270,8 @@
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
                         }
                         <dl class="mesa-crm">
-                            <div><dt>Já recebido</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.JaRecebido.Valor)</dd></div>
-                            <div><dt title="Atendimento com valor lançado a receber, ainda sem o dinheiro">Lançado a receber</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.ValidadoAReceber.Valor)<small> · @pv.ValidadoAReceber.Guias atendimentos@(pv.ValidadoSemDataDePagamento > 0 ? $" · {pv.ValidadoSemDataDePagamento} com data em aberto" : null)</small></dd></div>
-                            <div><dt title="Atendido, ainda sem pagamento; valor da tabela de preços">A receber pela tabela</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.AApurarComPreco.Valor)<small> · @pv.AApurarComPreco.Guias atendimentos</small></dd></div>
-                            <div><dt title="Fora do total: sem preço cadastrado não há valor honesto para somar">Sem preço, a apurar</dt><dd>@pv.SemPreco atendimentos<small> · fora do total</small></dd></div>
-                            @if (pv.EletroContada is { Guias: > 0 })
-                            {
-                                <div><dt title="Item eletro das Unimed, já dentro do total, contado pelo atendimento">Eletro</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.EletroContada.Valor)<small> · @pv.EletroContada.Guias atendimentos · já no total</small></dd></div>
-                            }
+                            <div><dt title="Atendimentos de convênio com presença confirmada no mês">Atendimentos</dt><dd>@pv.Atendimentos<small>@(pv.SemPreco > 0 ? $" · {pv.SemPreco} com parte sem preço, fora da soma" : null)</small></dd></div>
+                            <div><dt title="Pagamento do convênio registrado pelo mês em Demonstrativos; mostrado à parte, não somado">Já pago pelo mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.RecebidoDoMes)<small> · em Demonstrativos</small></dd></div>
                             <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
                         </dl>
                         @if (pv.PorConvenio.Count > 0)
@@ -285,11 +279,11 @@
                             <div class="mesa-barras">
                                 @foreach (var c in pv.PorConvenio.Take(5))
                                 {
-                                    <div class="mesa-linha-barra conv">
-                                        <span class="mesa-nome" title="@c.Convenio">@c.Convenio</span>
-                                        <span class="mesa-barra"><i style="width:@Pct(pv.Total > 0m ? (double)(c.Total / pv.Total) : 0)"></i></span>
-                                        <b>@MesaDaDirecaoNaTela.Dinheiro(c.Total)</b>
-                                        @if (c.SemPreco > 0) { <small>@c.SemPreco sem preço</small> }
+                                    <div class="mesa-linha-barra conv" title="@($"{c.Convenio}: {c.Atendimentos} atendimentos" + (c.SemPreco > 0 ? $", {c.SemPreco} com parte sem preço" : ""))">
+                                        <span class="mesa-nome">@c.Convenio</span>
+                                        <span class="mesa-barra"><i style="width:@Pct(pv.Total > 0m ? (double)(c.Produzido / pv.Total) : 0)"></i></span>
+                                        <b>@MesaDaDirecaoNaTela.Dinheiro(c.Produzido)</b>
+                                        <small>@c.Quando</small>
                                     </div>
                                 }
                             </div>

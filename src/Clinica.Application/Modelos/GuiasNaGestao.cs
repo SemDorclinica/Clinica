@@ -3,9 +3,23 @@ using Clinica.Domain.Regras;
 namespace Clinica.Application.Modelos;
 
 /// <summary>
-/// Uma guia do mês como as telas do Gerente v2 a listam: a mesma <see cref="GuiaNaPrevisao"/> da
-/// previsão da Mesa, mais o que o olho precisa para reconhecê-la (data, paciente, quem lançou, tipo)
-/// e o prazo de faturamento. As contas moram aqui, puras e com teste; a tela só desenha.
+/// Uma guia do mês como DOCUMENTO: o que a recepção ainda precisa pedir ao paciente (Pendências e o
+/// cartão "a pedir" da Mesa). Nenhum valor da Gestão sai daqui — a previsão, o circuito e a apuração
+/// contam ATENDIMENTOS (<see cref="AtendimentoNaPrevisao"/>), decisão da direção de dez/2026.
+/// </summary>
+public sealed record GuiaNaPrevisao(
+    int CodigoId,
+    string ConvenioCodigo,
+    bool Baixada,
+    decimal Recebido,
+    decimal? ALancar,
+    DateOnly? VencimentoLancado,
+    decimal? PrecoDeTabela,
+    bool Eletro = false);
+
+/// <summary>
+/// Uma guia do mês como a aba Pendências a lista: a <see cref="GuiaNaPrevisao"/> mais o que o olho
+/// precisa para reconhecê-la (data, paciente, quem lançou, tipo) e o prazo de faturamento.
 /// </summary>
 public sealed record GuiaDetalhada(
     GuiaNaPrevisao Guia,
@@ -36,19 +50,28 @@ public sealed record GuiaDetalhada(
     public bool SemPreco => Previsto is null;
 }
 
-/// <summary>A faixa de vencimento do que ainda falta receber. <see cref="Quitada"/>: nada em aberto.</summary>
-public enum FaixaDeVencimento { AVencer, De1a30, De31a60, De61Mais, Quitada }
+/// <summary>
+/// A faixa de vencimento de um atendimento pela data prevista de recebimento (o prazo do convênio).
+/// <see cref="SemPrazo"/>: o convênio não tem prazo informado, ou ele conta do envio do lote.
+/// <see cref="Quitada"/>: só o que o convênio pagou além do previsto.
+/// </summary>
+public enum FaixaDeVencimento { SemPrazo, AVencer, De1a30, De31a60, De61Mais, Quitada }
 
-public sealed record LinhaDaFaixa(string Convenio, FaixaDeVencimento Faixa, int Guias, decimal Previsto, decimal Recebido, int SemPreco)
+public sealed record LinhaDaFaixa(string Convenio, FaixaDeVencimento Faixa, int Atendimentos, decimal Previsto, decimal Recebido, int SemPreco)
 {
     public decimal Diferenca => Previsto - Recebido;
 }
 
-/// <summary>A previsão por convênio e faixa (Gerente v2, Financeiro › Convênios).</summary>
+/// <summary>
+/// A previsão por convênio e faixa (Gerente v2, Financeiro › Convênios), pelos ATENDIMENTOS do mês ×
+/// tabela — os mesmos da Mesa (<see cref="AtendimentoNaPrevisao"/>). O recebido entra depois, pelo
+/// pagamento do convênio registrado pelo mês (<see cref="DemonstrativosDoMes.AplicarNaPrevisao"/>).
+/// </summary>
 public static class PrevisaoPorFaixa
 {
     public static string Rotulo(FaixaDeVencimento f) => f switch
     {
+        FaixaDeVencimento.SemPrazo => "Sem prazo",
         FaixaDeVencimento.AVencer => "A vencer",
         FaixaDeVencimento.De1a30 => "1–30 dias",
         FaixaDeVencimento.De31a60 => "31–60 dias",
@@ -56,34 +79,28 @@ public static class PrevisaoPorFaixa
         _ => "Recebida por inteiro"
     };
 
-    /// <summary>
-    /// A faixa de uma guia: pelo vencimento lançado do que falta receber. Sem data de pagamento ela
-    /// fica em "A vencer" (nada venceu que alguém tenha prometido); guia sem nada em aberto é
-    /// "Recebida por inteiro" e só aparece na visão de todas as faixas.
-    /// </summary>
-    public static FaixaDeVencimento Faixa(GuiaDetalhada d, DateOnly hoje)
+    /// <summary>A faixa de um atendimento: pela data prevista de recebimento; sem data, "Sem prazo".</summary>
+    public static FaixaDeVencimento Faixa(AtendimentoNaPrevisao a, DateOnly hoje)
     {
-        var g = d.Guia;
-        var emAberto = d.Previsto is { } p && p - g.Recebido > 0m;
-        if (g.Recebido > 0m && !emAberto) return FaixaDeVencimento.Quitada;
-        if (g.VencimentoLancado is not { } venc || venc >= hoje) return FaixaDeVencimento.AVencer;
+        if (a.RecebimentoPrevisto is not { } venc) return FaixaDeVencimento.SemPrazo;
+        if (venc >= hoje) return FaixaDeVencimento.AVencer;
         var dias = hoje.DayNumber - venc.DayNumber;
         return dias <= 30 ? FaixaDeVencimento.De1a30 : dias <= 60 ? FaixaDeVencimento.De31a60 : FaixaDeVencimento.De61Mais;
     }
 
-    /// <summary>Uma linha por convênio e faixa; a soma de todas é o previsto e o recebido do mês.</summary>
-    public static IReadOnlyList<LinhaDaFaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
-        => guias
-            .GroupBy(d => (d.Convenio, Faixa: Faixa(d, hoje)))
+    /// <summary>Uma linha por convênio e faixa; a soma de todas é a produção pela tabela do mês.</summary>
+    public static IReadOnlyList<LinhaDaFaixa> Montar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, DateOnly hoje)
+        => atendimentos
+            .GroupBy(a => (a.Convenio, Faixa: Faixa(a, hoje)))
             .Select(g => new LinhaDaFaixa(g.Key.Convenio, g.Key.Faixa, g.Count(),
-                g.Sum(d => d.Previsto ?? 0m), g.Sum(d => d.Guia.Recebido), g.Count(d => d.SemPreco)))
+                g.Sum(a => a.Valor), 0m, g.Count(a => a.SemPreco)))
             .OrderBy(l => l.Convenio, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Faixa)
             .ToList();
 }
 
 /// <summary>
 /// Uma etapa do circuito (atendido → com preço → convênio pagou). <paramref name="Valor"/> é o que os
-/// atendimentos que CHEGARAM à etapa valem pelo atendimento × tabela (<see cref="GuiaDetalhada.Previsto"/>);
+/// atendimentos que CHEGARAM à etapa valem pelo atendimento × tabela (<see cref="AtendimentoNaPrevisao.Valor"/>);
 /// <paramref name="ValorParaTras"/> é o que os que ficaram para trás valem — nulo quando eles não têm valor
 /// honesto para somar (sem preço na tabela).
 /// </summary>
@@ -102,27 +119,26 @@ public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int Se
 }
 
 /// <summary>
-/// A conferência do circuito pelo ATENDIMENTO (decisão da direção, 18/12/2026: a guia não decide nada na
-/// Gestão; ela só serve para cobrar do paciente a guia que ele ficou devendo). Atendido → tem preço na
-/// tabela → o convênio já pagou o mês (pagamento registrado em Demonstrativos, ou dinheiro ligado ao
-/// atendimento). Cada etapa que deixou alguém para trás leva à tela que resolve.
+/// A conferência do circuito pelo ATENDIMENTO (decisão da direção, dez/2026: nada se baseia por guia).
+/// Atendido → preço inteiro na tabela → o convênio já pagou o mês (pagamento registrado em
+/// Demonstrativos). O valor dos atendidos é a produção pela tabela (o atendimento com parte sem preço
+/// entra com o que tem preço, como na aba Produção). Cada etapa que deixou alguém para trás leva à
+/// tela que resolve.
 /// </summary>
 public static class ConferenciaDoCircuito
 {
-    public static CircuitoDoMes Montar(IReadOnlyList<GuiaDetalhada> atendimentos, IEnumerable<PagamentoDoConvenio>? pagamentos = null)
+    public static CircuitoDoMes Montar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
         var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var lista = atendimentos.ToList();
-        var comPreco = lista.Where(d => !d.SemPreco).ToList();
-        var pagos = comPreco.Where(d => d.Guia.Recebido > 0m || pagaram.Contains(d.Guia.ConvenioCodigo)).ToList();
-        // O valor de cada etapa é o do ATENDIMENTO (tabela, ou o lançado): a tela promete "onde cada valor
-        // parou", e contar só atendimentos deixava a pergunta sem o número que ela pede.
-        static decimal Soma(IEnumerable<GuiaDetalhada> l) => l.Sum(d => d.Previsto ?? 0m);
+        var comPreco = lista.Where(a => !a.SemPreco).ToList();
+        var pagos = comPreco.Where(a => pagaram.Contains(a.ConvenioCodigo)).ToList();
+        static decimal Soma(IEnumerable<AtendimentoNaPrevisao> l) => l.Sum(a => a.Valor);
         var valorComPreco = Soma(comPreco);
         var valorPago = Soma(pagos);
         var etapas = new List<EtapaDoCircuito>
         {
-            new("Atendidos de convênio", lista.Count, 0, null, null, valorComPreco, 0m),
+            new("Atendidos de convênio", lista.Count, 0, null, null, Soma(lista), 0m),
             new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço",
                 valorComPreco, null),
             new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento",
