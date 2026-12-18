@@ -165,7 +165,7 @@
                 <div class="cartao-titulo">
                     <div>
                         <h2>Atendidos por convênio</h2>
-                        <p>Cada atendimento conta para quem PAGA aquela sessão: a consulta particular de quem tem plano entra em "Particular", não no plano da ficha.</p>
+                        <p>Cada atendimento conta para quem PAGA aquela sessão: a consulta particular de quem tem plano entra em "Particular", não no plano da ficha. A taxa de falta é sobre os horários que chegaram ao fim (atendidos + faltas).</p>
                     </div>
                 </div>
                 <div class="tabela-rolagem">
@@ -176,6 +176,8 @@
                                 <th class="direita">Atendidos</th>
                                 <th class="direita">Pacientes</th>
                                 <th class="direita" title="Parte dos atendidos do período">% do período</th>
+                                <th class="direita" title="Horários que chegaram ao fim e não foram atendidos">Faltas</th>
+                                <th class="direita" title="Faltas sobre atendidos + faltas">Taxa de falta</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -186,6 +188,8 @@
                                     <td class="direita numero">@c.Atendidos</td>
                                     <td class="direita numero">@c.Pacientes</td>
                                     <td class="direita numero">@c.Parte</td>
+                                    <td class="direita numero">@c.Faltas</td>
+                                    <td class="direita numero">@c.TaxaDeFalta</td>
                                 </tr>
                             }
                         </tbody>
