@@ -70,4 +70,25 @@ public class FornecedoresDaClinicaTests
         f.PagoNoAno.Should().Be(120m);
         f.UltimoMovimento.Should().Be(Hoje);
     }
+
+    [Fact]
+    public void Vencido_diz_desde_quando_e_competencia_futura_nao_e_ultimo_movimento()
+    {
+        var contas = new[]
+        {
+            Conta("Clima Frio", 640m, StatusLancamento.Previsto, Hoje.AddDays(-2)),
+            Conta("Clima Frio", 300m, StatusLancamento.Previsto, Hoje.AddDays(-9)),
+            Conta("Seguradora", 500m, StatusLancamento.Previsto, Hoje.AddDays(40)),
+        };
+        var q = FornecedoresDaClinica.Montar(2026, contas, [], [], Hoje);
+
+        var clima = q.Fornecedores.Single(f => f.Nome == "Clima Frio");
+        clima.VencidoDesde.Should().Be(Hoje.AddDays(-9), "é o vencimento mais antigo sem pagar");
+        clima.ProximoVencimento.Should().BeNull();
+        clima.UltimoMovimento.Should().Be(Hoje.AddDays(-2));
+
+        var seguradora = q.Fornecedores.Single(f => f.Nome == "Seguradora");
+        seguradora.VencidoDesde.Should().BeNull();
+        seguradora.UltimoMovimento.Should().BeNull("a competência dela ainda não chegou");
+    }
 }

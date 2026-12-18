@@ -3,10 +3,15 @@ using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Modelos;
 
-/// <summary>Uma linha de fornecedor: o que está em aberto com ele, o que já foi pago no ano e a última compra.</summary>
+/// <summary>
+/// Uma linha de fornecedor: o que está em aberto com ele, o que já foi pago no ano e a última compra.
+/// <see cref="VencidoDesde"/> é o vencimento mais antigo que passou sem pagar — quando tudo está
+/// vencido, é a data que a coluna mostra no lugar do "próximo".
+/// </summary>
 public sealed record FornecedorNaTela(
     string Nome, decimal EmAberto, decimal Vencido, int ContasEmAberto, DateOnly? ProximoVencimento,
-    decimal PagoNoAno, int ContasPagasNoAno, int EntradasNoEstoque, DateOnly? UltimoMovimento)
+    decimal PagoNoAno, int ContasPagasNoAno, int EntradasNoEstoque, DateOnly? UltimoMovimento,
+    DateOnly? VencidoDesde = null)
 {
     public bool TemVencido => Vencido > 0;
 }
@@ -62,9 +67,15 @@ public static class FornecedoresDaClinica
             var venc = l.DataVencimento ?? l.Data;
             a.EmAberto += l.Valor;
             a.ContasEmAberto++;
-            if (venc < hoje) a.Vencido += l.Valor;
+            if (venc < hoje)
+            {
+                a.Vencido += l.Valor;
+                if (a.VencidoDesde is null || venc < a.VencidoDesde) a.VencidoDesde = venc;
+            }
             else if (a.ProximoVencimento is null || venc < a.ProximoVencimento) a.ProximoVencimento = venc;
-            a.Ultimo = Max(a.Ultimo, l.Data);
+            // A conta em aberto é movimento só pela data que JÁ passou: a competência de uma conta
+            // lançada para março não é "último movimento" em dezembro (a coluna mostrava data futura).
+            if (l.Data <= hoje) a.Ultimo = Max(a.Ultimo, l.Data);
         }
         foreach (var l in pagasNoAno.Where(l => Valido(l.Contraparte, daEquipe)))
         {
@@ -82,7 +93,7 @@ public static class FornecedoresDaClinica
 
         var lista = grupos.Values
             .Select(a => new FornecedorNaTela(a.Nome, a.EmAberto, a.Vencido, a.ContasEmAberto, a.ProximoVencimento,
-                a.PagoNoAno, a.ContasPagas, a.Entradas, a.Ultimo))
+                a.PagoNoAno, a.ContasPagas, a.Entradas, a.Ultimo, a.VencidoDesde))
             .OrderByDescending(f => f.Vencido)
             .ThenByDescending(f => f.EmAberto)
             .ThenByDescending(f => f.PagoNoAno)
@@ -114,6 +125,6 @@ public static class FornecedoresDaClinica
         public string Nome { get; } = nome;
         public decimal EmAberto, Vencido, PagoNoAno;
         public int ContasEmAberto, ContasPagas, Entradas;
-        public DateOnly? ProximoVencimento, Ultimo;
+        public DateOnly? ProximoVencimento, Ultimo, VencidoDesde;
     }
 }

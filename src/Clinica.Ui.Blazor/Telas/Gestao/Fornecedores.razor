@@ -62,7 +62,7 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Fornecedor</th><th class="direita">Em aberto</th><th>Próximo vencimento</th>
+                            <tr><th>Fornecedor</th><th class="direita">Em aberto</th><th>Vencimento</th>
                                 <th class="direita">Pago no ano</th><th class="direita">Compras do estoque</th><th>Último movimento</th></tr>
                         </thead>
                         <tbody>
@@ -74,7 +74,11 @@
                                         <span class="numero">@(f.EmAberto > 0 ? Formato.Dinheiro(f.EmAberto) : "—")</span>
                                         @if (f.TemVencido) { <Selo Tom="perigo">@($"{Formato.Dinheiro(f.Vencido)} vencido")</Selo> }
                                     </td>
-                                    <td class="nao-quebra">@(f.ProximoVencimento?.ToString("dd/MM/yyyy", Formato.PtBr) ?? "—")</td>
+                                    <td class="nao-quebra">
+                                        @if (f.ProximoVencimento is { } proximo) { <span>@proximo.ToString("dd/MM/yyyy", Formato.PtBr)</span> }
+                                        else if (f.VencidoDesde is null) { <span>—</span> }
+                                        @if (f.VencidoDesde is { } desde) { <span class="secundario fornecedor-vencido">@($"vencido desde {desde.ToString("dd/MM", Formato.PtBr)}")</span> }
+                                    </td>
                                     <td class="direita numero">@(f.PagoNoAno > 0 ? Formato.Dinheiro(f.PagoNoAno) : "—")</td>
                                     <td class="direita numero">@(f.EntradasNoEstoque > 0 ? f.EntradasNoEstoque.ToString(Formato.PtBr) : "—")</td>
                                     <td class="nao-quebra suave">@(f.UltimoMovimento?.ToString("dd/MM/yyyy", Formato.PtBr) ?? "—")</td>
