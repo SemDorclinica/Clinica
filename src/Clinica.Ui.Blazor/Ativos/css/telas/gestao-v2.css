@@ -9,3 +9,9 @@
 .demonstrativos tr.demonstrativo-guias > td,.repasse-do-mes tr.demonstrativo-guias > td{background:var(--fundo);padding:var(--space-2) var(--space-3) var(--space-3) var(--space-6)}
 .demonstrativos tr.demonstrativo-guias .lista,.repasse-do-mes tr.demonstrativo-guias .lista{margin:0}
 .demonstrativos td .selo{margin-left:var(--space-1);vertical-align:middle}
+
+/* Acabamento das tabelas (dez/2026): a linha com foco do teclado marca como o mouse marca no hover, e a
+   troca de cor é suave pelos tokens de duração e curva. Sem animação nova: o reduced-motion de clinica.css
+   já zera as transições. */
+tbody tr:focus-within td{background:var(--cinza-50)}
+tbody tr td{transition:background-color var(--duracao-transicao) var(--ease-padrao)}
