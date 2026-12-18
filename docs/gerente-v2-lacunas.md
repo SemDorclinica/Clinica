@@ -1,0 +1,54 @@
+# Gerente v2: lacunas de gestão (dez/2026)
+
+Pesquisa rápida (cerca de 15 min) de indicadores e funções de gestão em Salte, Amplimed, Feegow,
+iClinic e materiais de referência do setor, comparadas ao que já existe nas telas de Gestão.
+Fontes consultadas: blog de Salte (indicadores de gestão de clínica), iClinic e Feegow (indicadores de
+desempenho), Amplimed (indicadores e produtividade). Os sites das plataformas não descrevem telas com
+detalhe, então "quem tem" vem dos artigos delas.
+
+## Tabela
+
+| Função / indicador | Quem tem (referência) | Temos? | Esforço |
+|---|---|---|---|
+| Taxa de faltas (no-show) | iClinic, Feegow, Salte (meta comum abaixo de 10%) | Sim: Indicadores (faltas e no-show por profissional) | — |
+| Ocupação da agenda | iClinic, Amplimed, Salte | Sim: Indicadores e Agenda > Ocupação | — |
+| Produtividade por profissional | Amplimed, iClinic | Sim: Indicadores | — |
+| Retenção de pacientes (quem voltou) | Feegow, iClinic (retorno) | **Não** | Médio. Feito agora |
+| Abandono de tratamento (sem sessão há X dias) | Feegow (permanência) | **Não** | Médio. Feito agora |
+| Ticket médio por atendimento | Salte, iClinic | **Não** | Médio. Feito agora |
+| LTV por paciente | Feegow, Salte (conceito geral) | **Não** | Médio. Feito agora (janela de 24 meses) |
+| Margem de contribuição por sessão | Salte | Sim: Margem por sessão | — |
+| Resultado do mês por categoria | Salte, Amplimed | Sim: Resultado do mês (caixa e competência) | — |
+| DRE gerencial: produzido (atendimento × tabela), repasse, despesas, resultado | Salte | **Parcial**: falta a linha de produzido pela tabela e o repasse no resultado | Médio. Próxima etapa |
+| Ocupação por sala | Amplimed | Parcial (ocupação por profissional e por tipo) | Baixo |
+| Percentual de glosa | iClinic, Salte (meta abaixo de 5%) | Sim: Guias e Glosas | — |
+| NFS-e, link de pagamento, agendamento online | Salte | Não (depende de integração externa) | Alto, fora deste escopo |
+
+## UX
+
+A pergunta de cada aba continua sendo uma só. A Saúde dos pacientes responde "quem está voltando e
+quem sumiu" na Visão geral, com a mesma barra de mês e prazo que as outras telas usam. O prazo de
+abandono é escolhido na própria tela (30, 60, 90 ou 180 dias), com padrão de 60 dias, e a tela diz
+o prazo que está em uso. Quem tem horário marcado depois de hoje não entra na lista de abandono.
+A lista mostra 10 pacientes, os que saíram há menos tempo, e cada linha leva à ficha.
+
+## DX
+
+A conta mora em `SaudeDosPacientesNaTela` (Application, pura, com teste). A leitura fica em
+`SaudeDosPacientesService`, que só usa consultas já existentes do repositório: agendamentos para leitura,
+códigos do período, preços do convênio e lançamentos do balcão. Nenhuma tabela nova, nenhuma migration.
+Os testes cobrem os casos de borda (base vazia, mês sem preço, sessão futura, horário marcado, prazo
+fora da faixa) e a leitura executa contra o SQLite dos testes.
+
+## CX
+
+Os números não dependem de guia, então a clínica vê retenção e ticket no mesmo dia do atendimento. Não
+há cálculo escondido: a tela diz de onde vem cada número, que o ticket e o LTV usam o preço da tabela e
+que a sessão sem preço fica "a apurar" e não vira zero. O LTV é receita observada em 24 meses, não
+projeção, e a tela avisa que quem começou há pouco tem LTV baixo. Nenhum dado sai da clínica.
+
+## Próximos passos
+
+1. DRE gerencial pelo atendimento na tela Resultado do mês (produzido pela tabela, repasse, despesas
+   por categoria). Já há a base em `ResultadoMensalService` e `RepasseService`.
+2. Ocupação por sala no mês, se a clínica pedir (hoje a Agenda mostra por profissional e por tipo).

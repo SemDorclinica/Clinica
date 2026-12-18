@@ -1,0 +1,168 @@
+@*
+  SAÚDE DOS PACIENTES (Gerente v2, Visão geral, dez/2026). A pergunta: "quem está voltando, quem sumiu e
+  quanto vale cada atendimento?".
+
+  Retenção, abandono, ticket médio e LTV saem do ATENDIMENTO realizado e do preço da tabela. A guia não
+  entra. A conta mora em SaudeDosPacientesNaTela e a leitura em SaudeDosPacientesService (Application, com
+  teste); esta tela só escolhe o mês e o prazo e desenha.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@inherits TelaBase
+@using Clinica.Application.Modelos
+
+<div class="pagina @(Carregando && _saude is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Visão geral" Titulo="Saúde dos pacientes"
+                     Subtitulo="Quem voltou, quem sumiu e quanto vale cada atendimento.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <div class="segmentado" role="group" aria-label="Prazo sem retorno">
+            @foreach (var p in SaudeDosPacientesNaTela.PrazosDisponiveis)
+            {
+                var este = p;
+                <button type="button" aria-pressed="@(este == _prazo ? "true" : "false")" @onclick="() => TrocarPrazoAsync(este)">@este dias</button>
+            }
+        </div>
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível montar a saúde dos pacientes"
+                            Detalhe="@($"Os números não estão zerados — eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_saude is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="240" /></div>
+    }
+    else
+    {
+        var s = _saude;
+        <section class="kpis" aria-label="Resumo da saúde dos pacientes">
+            <Kpi Rotulo="Retenção" Valor="@SaudeDosPacientesNaTela.Percentual(s.TaxaRetencao)" Icone="pessoas" Tom="sucesso"
+                 Nota="@SaudeDosPacientesNaTela.ResumoRetencao(s)" Dica="Voltaram às sessões nos últimos prazos, entre quem tinha sessão antes do prazo." />
+            <Kpi Rotulo="Sem retorno" Valor="@s.SemRetorno.ToString(Formato.PtBr)" Icone="cancelar" Tom="aviso"
+                 Nota="@SaudeDosPacientesNaTela.NotaAbandono(s)" />
+            <Kpi Rotulo="Ticket médio" Valor="@(s.TicketMedio is { } t ? Formato.Dinheiro(t) : "—")" Icone="entrada" Tom="neutro"
+                 Nota="@SaudeDosPacientesNaTela.NotaTicket(s)" Dica="Receita do atendimento ÷ atendimentos com preço, no mês escolhido." />
+            <Kpi Rotulo="LTV por paciente" Valor="@(s.LtvMedio is { } l ? Formato.Dinheiro(l) : "—")" Icone="grafico" Tom="neutro"
+                 Nota="@SaudeDosPacientesNaTela.NotaLtv(s)" Dica="Receita observada em 24 meses por paciente atendido." />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Pacientes sem retorno">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Sem retorno há mais de @s.DiasDeCorte dias</h2>
+                    <p>Os que saíram há menos tempo aparecem primeiro. Quem já tem horário marcado não entra aqui.</p>
+                </div>
+            </div>
+            @if (s.SemRetorno == 0)
+            {
+                <EstadoVazio Icone="pessoas" Titulo="Ninguém parado neste prazo"
+                             Descricao="Todos os pacientes com sessão recente ou com horário marcado. Mude o prazo para ver mais ou menos." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista saude-tabela">
+                        <thead>
+                            <tr>
+                                <th>Paciente</th>
+                                <th class="direita">Sessões</th>
+                                <th class="direita">Última sessão</th>
+                                <th class="direita">Dias sem sessão</th>
+                                <th class="direita">Ficha</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in s.MaisRecentesSemRetorno)
+                            {
+                                <tr @key="p.PacienteId">
+                                    <td><span class="principal" title="@p.Nome">@p.Nome</span></td>
+                                    <td class="direita numero">@p.Sessoes.ToString(Formato.PtBr)</td>
+                                    <td class="direita numero">@Formato.Data(p.Ultima)</td>
+                                    <td class="direita numero">@p.DiasSemSessao.ToString(Formato.PtBr)</td>
+                                    <td class="direita">
+                                        <button type="button" class="botao mini" @onclick="() => AbrirFichaAsync(p.PacienteId)">Abrir ficha</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (s.SemRetorno > s.MaisRecentesSemRetorno.Count)
+                {
+                    <div class="rodape-lista">Mostrando @s.MaisRecentesSemRetorno.Count de @s.SemRetorno. A lista completa está na ficha de cada paciente.</div>
+                }
+            }
+        </section>
+
+        <div class="rodape-lista">
+            Ticket e LTV usam o preço da tabela do convênio na data do atendimento; o particular, o que entrou no balcão. Sessão sem preço fica a apurar e não entra na média.
+            A guia não entra em nenhuma conta desta tela.
+        </div>
+    }
+</div>
+
+@code {
+    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private int _prazo = SaudeDosPacientesNaTela.PrazoPadrao;
+    private SaudeDosPacientesDoPeriodo? _saude;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes) { _mes = mes; return CarregarAsync(); }
+    private Task TrocarPrazoAsync(int prazo) { _prazo = prazo; return CarregarAsync(); }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var saude = await escopo.ServiceProvider.GetRequiredService<SaudeDosPacientesService>()
+                .CalcularAsync(_hoje, _prazo, _mes);
+            if (geracao != _geracao || Descartada) return;
+
+            // Tudo publicado depois do último await.
+            _saude = saude;
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — saúde dos pacientes não pôde ser calculada", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private async Task AbrirFichaAsync(int pacienteId)
+    {
+        try
+        {
+            await Host.AbrirFichaDoPacienteAsync(pacienteId);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ficha a partir da saúde dos pacientes", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+}

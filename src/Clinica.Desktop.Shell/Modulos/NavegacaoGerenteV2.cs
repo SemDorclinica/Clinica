@@ -53,7 +53,7 @@ public static class NavegacaoGerenteV2
     [
         new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
             ("Mesa", ChaveDaMesa), ("Pendências", "gestao-pendencias"), ("Conferência do circuito", "gestao-circuito"),
-            ("Indicadores", "indicadores"), ("Auditoria do atendimento", "auditoria-atendimento")),
+            ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"), ("Auditoria do atendimento", "auditoria-atendimento")),
         new("v2-agenda", "Agenda", GrupoSidebar.Gestao, "cal",
             ("Dia", "fila"), ("Grade", "agenda-recepcao"), ("Semana da equipe", "consultorio-semana"),
             ("Ocupação", "ocupacao-agenda"), ("Ocupação por tipo", "ocupacao-especialidade"),

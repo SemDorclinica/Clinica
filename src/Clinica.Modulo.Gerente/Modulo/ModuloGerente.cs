@@ -46,6 +46,8 @@ public sealed class ModuloGerente : IModuloApp
     /// <summary>Caixa dos próximos 90 dias (etapa "Dinheiro", out/2026), aba do Dinheiro.</summary>
     public const string ChaveProjecaoCaixa = "projecao-caixa";
     public const string ChaveMargem = "margem-por-sessao";
+    /// <summary>Saúde dos pacientes (dez/2026): retenção, abandono, ticket médio e LTV, pelo atendimento.</summary>
+    public const string ChaveSaudePacientes = "saude-pacientes";
     public const string ChaveOrigens = "origens-pacientes";
 
     /// <summary>
@@ -294,6 +296,11 @@ public sealed class ModuloGerente : IModuloApp
         },
         new ItemMenuModulo
         {
+            Chave = ChaveSaudePacientes, Rotulo = "Saúde dos pacientes", Glifo = "\uE77B", Icone = "pessoas",
+            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerIndicadores, Oculto = true
+        },
+        new ItemMenuModulo
+        {
             Chave = ChaveMetas, Rotulo = "Metas", Glifo = "\uE7C1", Icone = "alvo",
             Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerIndicadores
         },
@@ -449,6 +456,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveAuditoriaAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AuditoriaDoAtendimento), servicos),
         ChaveProjecaoCaixa => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProjecaoEFluxo), servicos),
         ChaveMargem => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MargemPorSessao), servicos),
+        ChaveSaudePacientes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SaudeDosPacientes), servicos),
         ChaveDocumentosEmitidos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.DocumentosEmitidos), servicos),
         ChaveOrigens => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.OrigensDosPacientes), servicos),
         ChaveImportacao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ImportacaoDePacientes), servicos),

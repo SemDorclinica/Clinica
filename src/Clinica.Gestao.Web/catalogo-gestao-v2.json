@@ -1910,6 +1910,19 @@
     "componente": "Fila360"
    },
    {
+    "chave": "saude-pacientes",
+    "rotulo": "Saúde dos pacientes",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SaudeDosPacientes"
+   },
+   {
     "chave": "taxas",
     "rotulo": "Taxas e impostos",
     "descricao": null,
@@ -2306,6 +2319,10 @@
      {
       "rotulo": "Indicadores",
       "chave": "indicadores"
+     },
+     {
+      "rotulo": "Saúde dos pacientes",
+      "chave": "saude-pacientes"
      },
      {
       "rotulo": "Auditoria do atendimento",
