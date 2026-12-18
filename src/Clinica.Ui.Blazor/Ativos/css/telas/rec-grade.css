@@ -76,7 +76,10 @@
 /* ---------- O cartão central ---------- */
 .rg-centro{display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden}
 .rg-barra{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3);border-bottom:1px solid var(--borda)}
-.rg-data{width:150px}
+/* `.campo` (clinica.css) vem DEPOIS de todo CSS de tela e o `input[type=date].campo` do responsivo
+   comum tem (0,2,1): seletor de UMA classe aqui perde o empate e o campo fica com 100% da linha —
+   a data empurrava as setas para linhas próprias e cada combo ocupava uma linha (dez/2026). */
+.rg-barra .campo.rg-data{width:150px}
 .rg-atualizar{margin-left:auto}
 .rg-pedidos{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
   margin:var(--space-3) var(--space-3) 0;padding:var(--space-2) var(--space-3);
@@ -85,7 +88,7 @@
 .rg-busca{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);border-bottom:1px solid var(--borda)}
 .rg-busca-linha{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 .rg-campo-busca{flex:1 1 220px;min-width:0}
-.rg-combo{width:230px;max-width:100%}
+.campo.rg-combo{width:230px;max-width:100%}
 .rg-situacoes{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .rg-pilula{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 var(--space-3);border-radius:var(--radius-pilula);
   border:1px solid var(--borda);background:var(--superficie);color:var(--cinza-700);font-weight:500;cursor:pointer;
