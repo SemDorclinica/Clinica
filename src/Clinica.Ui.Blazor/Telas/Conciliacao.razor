@@ -18,7 +18,7 @@
 
 <div class="pagina conciliacao @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Conciliação" Titulo="Conciliação"
-                     Subtitulo="Guias efetivadas no convênio e sessões particulares que ainda não viraram dinheiro no caixa — e as receitas que o convênio recusou depois.">
+                     Subtitulo="Guias e sessões particulares que ainda não viraram receita no caixa, e as glosadas.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
