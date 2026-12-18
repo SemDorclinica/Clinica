@@ -124,6 +124,8 @@
                             <hr />
                             <div class="linha"><span>Atendimentos</span><b>@Numero(m.Atendimentos)</b></div>
                             <div class="linha"><span>Valor pela tabela</span><b>@Dinheiro(m.Valor)</b></div>
+                            <div class="linha"><span>Repasse calculado</span><b>@Dinheiro(m.Repasse)</b></div>
+                            <div class="linha"><span>Recebido realizado</span><b>@Dinheiro(m.Recebido)</b></div>
                         </div>
                     }
                 </div>
@@ -137,6 +139,8 @@
                                 <th>Mês</th>
                                 <th class="direita">Atendimentos</th>
                                 <th class="direita">Valor pela tabela</th>
+                                <th class="direita">Repasse calculado</th>
+                                <th class="direita">Recebido realizado</th>
                                 <th class="direita">Sem preço</th>
                                 <th class="direita">Média por atendimento</th>
                             </tr>
@@ -149,6 +153,8 @@
                                     <td class="nao-quebra"><span class="principal">@m.Rotulo</span>@if (atual) {<span class="selo">em curso</span>}</td>
                                     <td class="direita numero">@Numero(m.Atendimentos)</td>
                                     <td class="direita numero">@Dinheiro(m.Valor)</td>
+                                    <td class="direita numero">@Dinheiro(m.Repasse)</td>
+                                    <td class="direita numero">@Dinheiro(m.Recebido)</td>
                                     <td class="direita numero">@Numero(m.SemPreco)</td>
                                     <td class="direita numero">@(m.ValorMedio is { } media ? Dinheiro(media) : "—")</td>
                                 </tr>
@@ -156,7 +162,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">A sessão conta na data do atendimento, pelo preço da tabela do convênio. Sessão sem preço cadastrado não recebe valor inventado: ela aparece na contagem e fica fora do total em reais.</div>
+                <div class="rodape-lista">A sessão conta na data do atendimento, pelo preço da tabela do convênio. Sessão sem preço cadastrado não recebe valor inventado: ela aparece na contagem e fica fora do total em reais. O repasse é o calculado pelas regras para as sessões de convênio do mês; o recebido é o que o convênio pagou por elas, já realizado.</div>
             </section>
         }
     }
@@ -169,7 +175,7 @@
     private const double L = 1000, A = 260, Esq = 48, Dir = 8, Topo = 12, Base = 232;
 
     private int _janela = 6;
-    private IReadOnlyList<ProducaoDoMes> _meses = [];
+    private IReadOnlyList<MesDaEvolucao> _meses = [];
     private IReadOnlyList<int> _marcas = [0];
     private int _maximo = 1;
     private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
@@ -202,8 +208,8 @@
         {
             var hoje = DateOnly.FromDateTime(DateTime.Today);
             using var escopo = Escopo();
-            var meses = await escopo.ServiceProvider.GetRequiredService<ProducaoPorAtendimentoService>()
-                .ComparativoMensalAsync(hoje, _janela);
+            var meses = await escopo.ServiceProvider.GetRequiredService<EvolucaoDoAtendimentoService>()
+                .MontarAsync(hoje, _janela);
             if (geracao != _geracao || Descartada) return;
 
             _hoje = hoje;
@@ -244,7 +250,7 @@
 
     private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private RenderFragment Pilha(double x, double largura, ProducaoDoMes m) => __builder =>
+    private RenderFragment Pilha(double x, double largura, MesDaEvolucao m) => __builder =>
     {
         var y = Base;
         foreach (var (valor, classe) in new[]
