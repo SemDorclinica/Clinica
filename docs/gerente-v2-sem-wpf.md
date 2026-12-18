@@ -98,7 +98,7 @@ são Blazor pelo `CriarTela` de cada módulo. Fora do mapa, a Recepção mantém
 
 | # | Onde (arquivo) | Quando aparece para o Gerente | Situação | Estimativa / motivo |
 |---|---|---|---|---|
-| 1 | `Shell/Controls/Dialogo.cs` (`DialogoService`): `MessageBox` e `PromptWindow` | Pergunta sync (`IDialogoService`) feita de dentro de janela WPF ou no meio de evento do Blazor | Os atos de Documento (Cancelar, Tirar do ar) SAÍRAM daqui na rodada 2. Restam os usos WPF que ainda pedem sync | Trocar o contrato síncrono dos ViewModels restantes; a caixa nativa fica para o caso de dentro de janela WPF modal (comentário da classe) |
+| 1 | (retirado na rodada 4) `Shell/Controls/Dialogo.cs`: `MessageBox` e `PromptWindow` | Pergunta sync (`IDialogoService`) feita de dentro de janela WPF ou no meio de evento do Blazor | Os atos de Documento (Cancelar, Tirar do ar) SAÍRAM daqui na rodada 2. Restam os usos WPF que ainda pedem sync | Trocar o contrato síncrono dos ViewModels restantes; a caixa nativa fica para o caso de dentro de janela WPF modal (comentário da classe) |
 | 2 | `Desktop.Blazor/DocumentosNoAplicativoWpf.cs` + `Shell/Componentes/AcoesDoDocumento.cs` | Recepção → Documentos | Cancelar e Tirar do ar: a PERGUNTA é da tela (`Dialogos` assíncrono, motivo obrigatório; desistir = null = nada grava). Segunda via e Renovar link seguem na ponte | Segunda via por PDF no navegador: pendente |
 | 2a | `AcoesDoDocumento.AssinarAsync` (SafeID) | Mesmo caminho do item 2 | **Área congelada** (`docs/safeid-congelado.md`). Não tocado | Só com autorização expressa do dono |
 | 3 | `Shell/Shell/SuiteApp.cs` (caixas de partida e de erro) | Falha do banco (tentar de novo / informar conexão / sair), conexão gravada que não pôde ser lida, erro não tratado | Os três diálogos da partida VIRARAM `FalhaDeInicio` (Razor, `Moldura/`), num navegador próprio aberto por `JanelaDoApp.PerguntarFalhaDeInicioAsync`, como a configuração do banco. O erro não tratado vai para o snackbar (sino) quando o host já existe | Caixa nativa mantida APENAS para erro não tratado ANTES de o host existir: não há navegador de telas nesse instante, e o `ShowDialog` nativo é a única forma de avisar. O erro de criar o próprio navegador (WebView2 ausente) não tem caixa a trocar: já falha antes, no runtime |
@@ -176,3 +176,29 @@ Fica como próxima etapa, com a estimativa de meio dia.
   abre uma PRÉVIA (`AbrirPreviaAsync`): trocar para salvar mudaria o gesto da gestão. A decisão é do dono:
   (a) manter o "Salvar como" do Windows, ou (b) prévia/abrir no app e na web, como a emissão já faz.
 - `AssinarAsync` e o SafeID: intocados.
+
+## 8. Rodada 4: infraestrutura de diálogo WPF retirada
+
+Levantamento (`src/`, `tests/`, `tools/`): depois da rodada 3 nenhum app da suíte tinha chamador
+de `IDialogoService`. Retirado:
+
+- `Shell/Controls/Dialogo.cs` (`IDialogoService`, `DialogoService`, `MessageBox` de Sim/Não e de aviso) e
+  `Shell/Controls/PromptWindow.xaml(.cs)`.
+- O registro em `ShellBootstrap` e a ligação em `MolduraDaSuite` (`Ligar` perde o parâmetro `Dialogos`:
+  a moldura só entrega as notificações; as perguntas são do `Dialogos` Blazor, que as telas pedem direto).
+- Fakes de `tools/ValidarLayoutWindows` (`DialogoTeste`, em `Program.cs` e `TrocasBlazor.cs`),
+  `tools/verificar-editor-clinico` e o registro em `tools/Clinica.Verificacao.Desktop`. Esses três
+  projetos são Windows-only e não compilam no Linux: a mudança ali é só remoção de registro e classe.
+
+**Checagem 39 (`tools/verificar-suite.py`)**: a varredura só olhava `PerguntarTexto(` (síncrono), e
+o perigo da regra é o mesmo no `Dialogos` Blazor. A varredura passou a casar `PerguntarTexto(Async)?`,
+a checagem 39 continua valendo (e o autoteste dela continua), e nenhum chamador atual quebrou.
+
+**Ainda MessageBox na suíte (decisão registrada):**
+
+- `Shell/Shell/SuiteApp.cs`: erro não tratado ANTES de o host existir. Não há navegador de telas nesse
+  instante; a caixa nativa é a única forma de avisar. Depois do host, vai ao snackbar.
+- `Modulo.Faturamento/Alertas/RodadaPendenciasFluxo.cs` e `RodadaPendenciasWindow.xaml.cs`: são do
+  faturamento e só o app do Faturamento abre (`src/Clinica.Desktop`). Fora desta frente, por regra.
+
+**Fora de escopo, sem mudança:** `Clinica.Desktop` (faturamento) e Assinatura/SafeID.
