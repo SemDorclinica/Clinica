@@ -3,13 +3,16 @@
   valor parou?". Atendido → com preço na tabela → convênio já pagou o mês. Nenhuma etapa depende de guia
   (decisão da direção, 18/12/2026). A conta mora em ConferenciaDoCircuito (Application, com teste,
   inclusive o invariante de que nenhuma etapa tem mais atendimentos que a anterior).
+
+  Cada etapa diz também quanto VALE (dez/2026): o atendimento × tabela de quem chegou a ela e de quem
+  ficou para trás. Antes a tela prometia "onde cada valor parou" e só contava atendimentos.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina circuito-do-mes @(Carregando && _circuito is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Mesa da direção" Titulo="Conferência do circuito"
+    <CabecalhoPagina Sobretitulo="Gestão · Visão geral" Titulo="Conferência do circuito"
                      Subtitulo="Do atendimento ao dinheiro: veja onde cada valor parou.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
@@ -32,9 +35,17 @@
     {
         var c = _circuito;
         <section class="kpis" aria-label="Etapas do circuito">
-            <Kpi Rotulo="Atendidos de convênio" Valor="@c.Atendidos.Atendimentos.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" Nota="@Formato.Mes(_mes)" />
-            <Kpi Rotulo="Com preço na tabela" Valor="@c.ComPreco.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="@(c.ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso")" Nota="@($"{c.ComPreco.FicaramParaTras} sem preço")" />
-            <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso" Nota="@($"{c.Pagos.FicaramParaTras} ainda a receber")" />
+            <Kpi Rotulo="Atendidos de convênio" Valor="@c.Atendidos.Atendimentos.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro"
+                 Nota="@($"{Formato.Dinheiro(c.Atendidos.Valor)} pela tabela")" />
+            <Kpi Rotulo="Com preço na tabela" Valor="@c.ComPreco.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="@(c.ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso")"
+                 Nota="@(c.ComPreco.FicaramParaTras == 0 ? "todos com preço" : $"{c.ComPreco.FicaramParaTras} sem preço, fora dos valores")" />
+            @* O número é a CONTAGEM: o dinheiro que entrou é o "Já recebido" da Previsão e dos Demonstrativos;
+               aqui o valor é o que esses atendimentos valem pela tabela, e a nota diz isso. *@
+            <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso"
+                 Nota="@($"atendimentos · {Formato.Dinheiro(c.Pagos.Valor)} pela tabela")" />
+            @* O valor de cada atendimento é o mesmo da Previsão (GuiaDetalhada.Previsto: o lançado, senão a tabela). *@
+            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(c.Pagos.ValorParaTras ?? 0m)" Icone="relogio" Tom="@(c.Pagos.FicaramParaTras > 0 ? "aviso" : "sucesso")"
+                 Nota="@(c.Pagos.FicaramParaTras == 0 ? "nada em aberto" : $"{c.Pagos.FicaramParaTras} atendimentos sem pagamento do convênio")" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Etapas">
@@ -49,7 +60,7 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Etapa</th><th class="direita">Atendimentos</th><th class="direita">Ficaram para trás</th><th>Situação</th><th></th></tr>
+                            <tr><th>Etapa</th><th class="direita">Atendimentos</th><th class="direita">Valor pela tabela</th><th class="direita">Ficaram para trás</th><th class="direita">Valor parado</th><th>Situação</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var e in c.Etapas)
@@ -57,7 +68,9 @@
                                 <tr @key="e.Rotulo">
                                     <td><span class="principal">@e.Rotulo</span></td>
                                     <td class="direita numero">@e.Atendimentos</td>
+                                    <td class="direita numero nao-quebra">@Formato.Dinheiro(e.Valor)</td>
                                     <td class="direita numero">@e.FicaramParaTras</td>
+                                    <td class="direita numero nao-quebra">@(e.FicaramParaTras == 0 ? "—" : e.ValorParaTras is { } v ? Formato.Dinheiro(v) : "sem preço")</td>
                                     <td><Selo Tom="@(e.FicaramParaTras == 0 ? "sucesso" : "aviso")">@(e.FicaramParaTras == 0 ? "Em dia" : "Parou aqui")</Selo></td>
                                     <td class="direita">
                                         @if (e.ChaveDaTela is { } chave && e.FicaramParaTras > 0)

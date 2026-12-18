@@ -62,6 +62,27 @@ public class GuiasNaGestaoTests
     }
 
     [Fact]
+    public void Circuito_diz_quanto_vale_cada_etapa_pelo_atendimento_e_nunca_soma_o_sem_preco()
+    {
+        var guias = Mes();
+        var c = ConferenciaDoCircuito.Montar(guias);
+
+        // 100 (já entrou) + 106,33 + 106,33 (lançado) + 80 + 80 (tabela); a Petrobras sem preço fica fora.
+        c.Atendidos.Valor.Should().Be(472.66m);
+        c.Atendidos.Valor.Should().Be(guias.Sum(g => g.Previsto ?? 0m));
+        c.ComPreco.Valor.Should().Be(c.Atendidos.Valor);
+        c.ComPreco.ValorParaTras.Should().BeNull("sem preço não há valor honesto para somar");
+        c.Pagos.Valor.Should().Be(100m);
+        c.Pagos.ValorParaTras.Should().Be(372.66m);
+        (c.Pagos.Valor + c.Pagos.ValorParaTras).Should().Be(c.ComPreco.Valor, "o pago e o que falta fecham com o que tem preço");
+
+        var amil = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 80m, null, "gerente");
+        var depois = ConferenciaDoCircuito.Montar(guias, [amil]);
+        depois.Pagos.Valor.Should().Be(260m);
+        depois.Pagos.ValorParaTras.Should().Be(212.66m);
+    }
+
+    [Fact]
     public void Pendencias_respeitam_a_janela_e_marcam_o_atraso()
     {
         var hoje = PendenciasDoMes.Montar(Mes(), JanelaDaPendencia.Hoje, Hoje);

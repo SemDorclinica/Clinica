@@ -81,8 +81,14 @@ public static class PrevisaoPorFaixa
             .ToList();
 }
 
-/// <summary>Uma etapa do circuito atendimento → guia → baixa → lançamento → recebimento.</summary>
-public sealed record EtapaDoCircuito(string Rotulo, int Atendimentos, int FicaramParaTras, string? ChaveDaTela, string? Acao);
+/// <summary>
+/// Uma etapa do circuito (atendido → com preço → convênio pagou). <paramref name="Valor"/> é o que os
+/// atendimentos que CHEGARAM à etapa valem pelo atendimento × tabela (<see cref="GuiaDetalhada.Previsto"/>);
+/// <paramref name="ValorParaTras"/> é o que os que ficaram para trás valem — nulo quando eles não têm valor
+/// honesto para somar (sem preço na tabela).
+/// </summary>
+public sealed record EtapaDoCircuito(string Rotulo, int Atendimentos, int FicaramParaTras, string? ChaveDaTela, string? Acao,
+    decimal Valor = 0m, decimal? ValorParaTras = null);
 
 /// <summary>O circuito do mês, em três etapas: atendido, com preço e pago pelo convênio. Nenhuma depende de guia.</summary>
 public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco)
@@ -109,11 +115,18 @@ public static class ConferenciaDoCircuito
         var lista = atendimentos.ToList();
         var comPreco = lista.Where(d => !d.SemPreco).ToList();
         var pagos = comPreco.Where(d => d.Guia.Recebido > 0m || pagaram.Contains(d.Guia.ConvenioCodigo)).ToList();
+        // O valor de cada etapa é o do ATENDIMENTO (tabela, ou o lançado): a tela promete "onde cada valor
+        // parou", e contar só atendimentos deixava a pergunta sem o número que ela pede.
+        static decimal Soma(IEnumerable<GuiaDetalhada> l) => l.Sum(d => d.Previsto ?? 0m);
+        var valorComPreco = Soma(comPreco);
+        var valorPago = Soma(pagos);
         var etapas = new List<EtapaDoCircuito>
         {
-            new("Atendidos de convênio", lista.Count, 0, null, null),
-            new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço"),
-            new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento")
+            new("Atendidos de convênio", lista.Count, 0, null, null, valorComPreco, 0m),
+            new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço",
+                valorComPreco, null),
+            new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento",
+                valorPago, valorComPreco - valorPago)
         };
         return new CircuitoDoMes(etapas, lista.Count - comPreco.Count);
     }
