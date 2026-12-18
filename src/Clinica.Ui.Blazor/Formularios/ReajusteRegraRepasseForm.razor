@@ -30,7 +30,7 @@
                        @onchange="e => { if (DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d)) _aPartirDe = d; }" />
             </Campo>
         </div>
-        <Aviso Tom="info" Texto="@RepasseNaTela.ExplicacaoDoReajuste(Linha.Regra, _aPartirDe)" />
+        <Aviso Tom="info" Texto="@RepasseNaTela.ExplicacaoDoReajuste(Linha.Regra, _aPartirDe, RepasseNaTela.UnidadeDaSessao)" />
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>

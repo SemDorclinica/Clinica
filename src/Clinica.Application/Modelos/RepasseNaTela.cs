@@ -319,7 +319,11 @@ public static class RepasseNaTela
 
     // ==================== Tabela de repasse (regras) ====================
 
-    public static LinhaDaRegraRepasse LinhaDe(RegraRepasse r, DateOnly hoje)
+    /// <summary>A unidade de uma regra na tela: "guia" no Financeiro; a Gestão lê "sessão" (o atendimento realizado).</summary>
+    public const string UnidadeDaGuia = "guia";
+    public const string UnidadeDaSessao = "sessão";
+
+    public static LinhaDaRegraRepasse LinhaDe(RegraRepasse r, DateOnly hoje, string unidade = UnidadeDaGuia)
     {
         var (situacao, tom) = SituacaoDaRegra(r, hoje);
         return new LinhaDaRegraRepasse(
@@ -328,16 +332,16 @@ public static class RepasseNaTela
             string.IsNullOrWhiteSpace(r.ConvenioCodigo) ? TodosOsConvenios : CatalogoConvenios.NomeOuCodigo(r.ConvenioCodigo),
             r.TipoGuia is { } t ? RotulosEnum.De(t) : "Todos os tipos",
             string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? "Todas" : CatalogoModalidades.Nome(r.ModalidadeCodigo),
-            ValorDaRegra(r),
+            ValorDaRegra(r, unidade),
             LeituraDosRepasses.Vigencia(r.VigenteDe, r.VigenteAte),
             situacao, tom,
             r.VigenteEm(hoje));
     }
 
     /// <summary>"R$ 65,00 por guia" ou "40% do recebido" — como se lê na conversa com o médico.</summary>
-    public static string ValorDaRegra(RegraRepasse r) => r.Base == BaseRepasse.PercentualDaReceita
+    public static string ValorDaRegra(RegraRepasse r, string unidade = UnidadeDaGuia) => r.Base == BaseRepasse.PercentualDaReceita
         ? string.Format(PtBr, "{0:0.##}% do recebido", r.Percentual ?? 0m)
-        : string.Format(PtBr, "{0:C} por guia", r.ValorPorAtendimento ?? 0m);
+        : string.Format(PtBr, "{0:C} por {1}", r.ValorPorAtendimento ?? 0m, unidade);
 
     public static (string Texto, string Tom) SituacaoDaRegra(RegraRepasse r, DateOnly hoje)
     {
@@ -388,12 +392,12 @@ public static class RepasseNaTela
            + (filtroAtivo ? $" · {noFiltro.ToString(PtBr)} no filtro" : "");
 
     public static string PerguntaDeDesativar(LinhaDaRegraRepasse l)
-        => $"Desativar a regra de {l.Profissional} ({l.Convenio} · {l.TipoGuia} · {l.Valor})? Ela deixa de pagar as guias que ainda não "
+        => $"Desativar a regra de {l.Profissional} ({l.Convenio} · {l.TipoGuia} · {l.Valor})? Ela deixa de pagar as sessões que ainda não "
            + "foram fechadas; o que já foi fechado não muda. Dá para reativar depois.";
 
     /// <summary>A pergunta do reajuste, que deixa claro o que ele NÃO muda.</summary>
-    public static string ExplicacaoDoReajuste(RegraRepasse r, DateOnly aPartirDe)
-        => $"A regra atual ({ValorDaRegra(r)}) passa a valer até {Data(aPartirDe.AddDays(-1))} e a nova começa em {Data(aPartirDe)}. "
+    public static string ExplicacaoDoReajuste(RegraRepasse r, DateOnly aPartirDe, string unidade = UnidadeDaGuia)
+        => $"A regra atual ({ValorDaRegra(r, unidade)}) passa a valer até {Data(aPartirDe.AddDays(-1))} e a nova começa em {Data(aPartirDe)}. "
            + "O que já foi fechado não muda: cada item fechado guarda a regra que valia quando entrou.";
 
     // ==================== Conciliação: a referência do pagamento ====================

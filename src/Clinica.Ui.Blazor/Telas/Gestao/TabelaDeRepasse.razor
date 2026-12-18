@@ -241,7 +241,7 @@
 
         _naoVerificado = regras is null;
         _erro = erro;
-        _todas = RepasseNaTela.Ordenar((regras ?? []).Select(r => RepasseNaTela.LinhaDe(r, hoje)));
+        _todas = RepasseNaTela.Ordenar((regras ?? []).Select(r => RepasseNaTela.LinhaDe(r, hoje, RepasseNaTela.UnidadeDaSessao)));
         _opcoesProfissional = RepasseNaTela.OpcoesDeProfissional(_todas);
         _opcoesConvenio = RepasseNaTela.OpcoesDeConvenio(_todas);
         // Atualizar não desfaz o filtro de quem está trabalhando na tabela.

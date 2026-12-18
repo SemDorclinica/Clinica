@@ -182,6 +182,17 @@ public class RepasseNaTelaTests
     }
 
     [Fact]
+    public void Valor_da_regra_na_gestao_fala_em_sessao_e_o_financeiro_segue_com_guia()
+    {
+        SobInvariante(() => RepasseNaTela.ValorDaRegra(Regra(65m), RepasseNaTela.UnidadeDaSessao)).Should().Be("R$ 65,00 por sessão");
+        SobInvariante(() => RepasseNaTela.ValorDaRegra(Regra(65m))).Should().Be("R$ 65,00 por guia");
+        SobInvariante(() => RepasseNaTela.LinhaDe(Regra(65m), new DateOnly(2026, 12, 1), RepasseNaTela.UnidadeDaSessao).Valor)
+            .Should().Be("R$ 65,00 por sessão");
+        SobInvariante(() => RepasseNaTela.LinhaDe(Regra(65m), new DateOnly(2026, 12, 1)).Valor)
+            .Should().Be("R$ 65,00 por guia");
+    }
+
+    [Fact]
     public void Situacao_da_regra()
     {
         var hoje = new DateOnly(2026, 11, 20);
