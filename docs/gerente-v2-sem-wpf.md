@@ -1,0 +1,143 @@
+# Gerente v2 sem WPF: o que a direção ainda vê de WPF (dez/2026)
+
+> Pedido do dono: "É proibido WPF no projeto da SemDor" — nenhuma tela, diálogo ou janela
+> desenhada em XAML pode aparecer para quem usa o Gerente Geral. A janela continua sendo o host
+> WPF de UM navegador Blazor (`JanelaDoApp` + `BlazorWebView`): é infraestrutura e não aparece.
+>
+> Base: branch `agentes/raio-x-do-codigo/gerente-v2` (onde mora `NavegacaoGerenteV2`).
+
+## 1. Resultado do inventário
+
+- **Todas as telas do mapa do Gerente v2 já são Blazor.** Cada chave de `NavegacaoGerenteV2.Mapa`
+  resolve, pelo `CriarTela` do módulo dono, para `HospedagemBlazor.Tela(typeof(Telas.X))` ou
+  para `Blazor(typeof(Telas.X))`. Nenhuma chave devolve um `UserControl` ou `Window` de XAML.
+  Por isso **não houve troca de ligação a fazer** no passo 2 do pedido.
+- O XAML que a direção **ainda encontra** não é tela de menu: são diálogos de pergunta/aviso,
+  as janelas de Documentos (pela ponte `DocumentosNoAplicativoWpf`) e a caixa de erro da partida.
+  Estão na seção 3, cada uma com o motivo de ainda não ter saído.
+- Foram removidos os dois UserControls WPF sem nenhum uso no repositório:
+  `src/Clinica.Desktop.Shell/Controls/EditorTextoClinico.cs` (o editor de texto clínico é o
+  componente Razor `Componentes/EditorTextoClinico.razor`) e
+  `src/Clinica.Desktop.Shell/Controls/BuscaMedicamento.cs` (a busca é `Formularios/Infusao/BuscaDeMedicamento.razor`).
+
+## 2. Tabela: chave do mapa, tela e tecnologia
+
+Módulo de origem entre parênteses quando não é `ModuloGerente`. "Quem mais usa" lista os
+outros apps que alcançam a mesma tela pela mesma chave.
+
+| Setor (mapa) | Chave | Tela | Tecnologia | Quem mais usa |
+|---|---|---|---|---|
+| Visão geral | `painel` (Mesa) | `MesaDaDirecao` | Blazor | — |
+| Visão geral | `gestao-pendencias` | `PendenciasDaMesa` | Blazor | — |
+| Visão geral | `gestao-circuito` | `CircuitoDaMesa` | Blazor | — |
+| Visão geral | `indicadores` | `IndicadoresDaClinica` | Blazor | — |
+| Visão geral | `auditoria-atendimento` | `AuditoriaDoAtendimento` | Blazor | — |
+| Agenda | `fila` (Dia) | `AgendaDoDia` (Recepção) | Blazor | Recepção |
+| Agenda | `agenda-recepcao` (Grade) | `GradeDaAgenda` (Recepção) | Blazor | Recepção |
+| Agenda | `consultorio-semana` | `MinhaSemana` (Clínico) | Blazor | Clínico |
+| Agenda | `ocupacao-agenda` | `VisaoGeralDaAgenda` (Recepção) | Blazor | Recepção |
+| Agenda | `ocupacao-especialidade` | `OcupacaoPorEspecialidade` (Recepção) | Blazor | Recepção |
+| Agenda | `consultorio-registros-pendentes` | `SessoesSemEvolucao` (Clínico) | Blazor | Clínico |
+| Entradas | `contas-receber` | `ContasAReceber` (Financeiro) | Blazor | Financeiro |
+| Entradas | `inadimplencia` | `QuemMeDeve` (Financeiro) | Blazor | Financeiro |
+| Entradas | `recebiveis` | `Recebiveis` (Financeiro) | Blazor | Financeiro |
+| Entradas | `custo-transacao` | `CustoDeTaxasEImpostos` | Blazor | — |
+| Entradas | `caixa` | `Caixa` (Financeiro) | Blazor | Financeiro |
+| Entradas | `fechamento-caixa` | `FechamentoDeCaixa` (Financeiro) | Blazor | Financeiro |
+| Saídas | `contas-pagar` | `ContasAPagar` (Financeiro) | Blazor | Financeiro |
+| Saídas | `plano-contas` | `PlanoDeContas` (Financeiro) | Blazor | Financeiro |
+| Saídas | `extrato-banco` | `ExtratoDoBanco` (Financeiro) | Blazor | Financeiro |
+| Saídas | `conciliacao` | `Conciliacao` (Financeiro) | Blazor | Financeiro |
+| Saídas | `fornecedores` | `Fornecedores` | Blazor | — |
+| Guias | `faturamento-guias` | `ConsultaDeGuias` (Faturamento) | Blazor | Faturamento |
+| Guias | `faturamento-pendencias` | `PendenciasFaturamento` (Faturamento) | Blazor | Faturamento |
+| Guias | `faturamento-tiss` | `LotesTiss` (Faturamento) | Blazor | Faturamento |
+| Guias | `faturamento-glosas` | `GlosasERecursos` (Faturamento) | Blazor | Faturamento |
+| Guias | `faturamento-nc` | `NaoConformidadesFaturamento` (Faturamento) | Blazor | Faturamento |
+| Guias | `faturamento-faturados` | `GuiasFaturadas` (Faturamento) | Blazor | Faturamento |
+| Convênios | `gestao-previsao-convenio` | `PrevisaoPorConvenioEFaixa` | Blazor | — |
+| Convênios | `demonstrativos-convenio` | `Demonstrativos` | Blazor | — |
+| Convênios | `precos-convenio` | `PrecosDoConvenio` | Blazor | — |
+| Convênios | `prazos-convenio` | `PrazosPorConvenio` | Blazor | — |
+| Convênios | `rentabilidade-convenio` | `RentabilidadePorConvenio` | Blazor | — |
+| Convênios | `faturamento-relatorios` | `RelatoriosDeGuias` (Faturamento) | Blazor | Faturamento |
+| Equipe e repasse | `equipe` | `ProfissionaisESalas` (Recepção) | Blazor | Recepção |
+| Equipe e repasse | `gestao-apuracao` | `AtendimentosEApuracao` | Blazor | — |
+| Equipe e repasse | `repasses` | `Repasses` (Financeiro) | Blazor | Financeiro |
+| Equipe e repasse | `repasse-medico` | `TabelaDeRepasse` (Financeiro) | Blazor | Financeiro |
+| Equipe e repasse | `folgas-ferias` | `FolgasEFerias` | Blazor | — |
+| Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-minimo` | `EstoqueAbaixoDoMinimo` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-validades` | `EstoqueValidades` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-movimentos` | `EstoqueMovimentos` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-inventario` | `EstoqueInventario` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-compras` | `EstoqueCompras` (Financeiro) | Blazor | Financeiro |
+| Resultados | `resultado` | `ResultadoDoMes` (Financeiro) | Blazor | Financeiro |
+| Resultados | `producao` | `Producao` (Financeiro) | Blazor | Financeiro |
+| Resultados | `tendencias` | `TendenciasDeAtendimento` | Blazor | Financeiro, Faturamento |
+| Resultados | `margem-por-sessao` | `MargemPorSessao` | Blazor | — |
+| Resultados | `metas` | `MetasDaClinica` | Blazor | — |
+| Resultados | `projecao-caixa` | `ProjecaoEFluxo` | Blazor | — |
+| Administração | `configuracoes` | `ConfiguracoesDaClinica` | Blazor | — |
+| Administração | `acessos` | `AcessosDaClinica` | Blazor | — |
+| Administração | `faturamento-parametros` | `ConfiguracoesFaturamento` (Faturamento) | Blazor | Faturamento |
+| Administração | `documentos-emitidos` | `DocumentosEmitidos` | Blazor | — |
+| Administração | `auditoria` | `TrilhaDeAuditoria` | Blazor | — |
+| Administração | `guarda-prontuario` | `GuardaDoProntuario` | Blazor | — |
+| Relacionamento | `campanhas` | `CampanhasDaClinica` | Blazor | — |
+| Relacionamento | `origens-pacientes` | `OrigensDosPacientes` | Blazor | — |
+| Relacionamento | `comissao-recuperacao` | `ComissaoRecuperacao` | Blazor | — |
+| Escondida | `importar-pacientes` | `ImportacaoDePacientes` | Blazor | — |
+| Rodapé | `ajuda` | `AjudaESuporte` | Blazor | todos |
+
+Telas que o Gerente alcança por outras portas (Recepção inteira, Financeiro inteiro, Clínico) também
+são Blazor pelo `CriarTela` de cada módulo. Fora do mapa, a Recepção mantém o item "Documentos"
+(`DocumentosDaRecepcao`), que é Blazor mas abre atos WPF (seção 3, item 2).
+
+## 3. O que ainda é WPF e o Gerente alcança
+
+| # | Onde (arquivo) | Quando aparece para o Gerente | Por que ainda existe | Estimativa |
+|---|---|---|---|---|
+| 1 | `Shell/Controls/Dialogo.cs` (`DialogoService`): `MessageBox` e `PromptWindow` | Pergunta feita por código sync (`IDialogoService`) de dentro de janela WPF ou no meio de evento do Blazor | Contrato síncrono; o próprio `DialogoService` cai na caixa nativa de propósito (ver o comentário da classe). Trocar exige tirar o contrato síncrono dos ViewModels WPF | Média-grande: depende de remover o último `IDialogoService` das telas Blazor e dos atos (itens 2) |
+| 2 | `Desktop.Blazor/DocumentosNoAplicativoWpf.cs` + `Shell/Componentes/AcoesDoDocumento.cs` | Recepção → Documentos (a tela Blazor abre "Segunda via", "Cancelar", "Tirar do ar", "Renovar link", "Assinar") | Os atos ainda são os ViewModels WPF; `Cancelar` e `Tirar do ar` pedem motivo pela caixa do item 1 | Média: formulários Blazor para cancelar/tirar do ar/renovar (≈ 3 `Modal`); segunda via por PDF no navegador |
+| 2a | `AcoesDoDocumento.AssinarAsync` (SafeID) | Mesmo caminho do item 2 | **Área congelada** (`docs/safeid-congelado.md`). A autorização de 19/10 cobre a tela de certificado, coleta do termo, prescrição de infusão, folha de execução e evolução de enfermagem — **não** a assinatura de documento | Não mexer sem autorização expressa do dono |
+| 3 | `Shell/Shell/SuiteApp.cs` (4 `MessageBox`) | Erro inesperado, falha de conexão na partida, reconfiguração | Acontecem antes de a janela e o navegador existirem | Pequena se a caixa de partida virar uma página Razor de "estado do app", mas é outra arquitetura de partida: pendente |
+| 4 | `Modulo.Faturamento/Alertas/AvisoPendenciasWindow.xaml`, `RodadaPendenciasWindow.xaml` | Só o app do Faturamento (`src/Clinica.Desktop/App.xaml.cs`) abre essas janelas; o Gerente não as chama | É o faturamento, em produção. Regra do CLAUDE.md: não mexer em `src/Clinica.Desktop` | Pendente de decisão do dono (faturamento) |
+| 5 | Diálogos nativos do Windows: `OpenFileDialog`, `SaveFileDialog`, `FolderBrowserDialog` (`Shell/Componentes/ImpressaoPdf.cs`, `Desktop.Blazor/TelaBlazor.cs`, `Modulo.Faturamento/Configuracao/CapaImpressao.cs`) | Escolher arquivo, salvar PDF, escolher pasta | São caixas do sistema operacional, não desenho XAML. O `IHostDaTela` já as chama para as telas Blazor | Manter; é decisão do dono se "sem WPF" inclui a caixa do Windows |
+| 6 | `Shell/Styles/*.xaml` e `Modulo.Faturamento/Styles/*.xaml` (dicionários de recurso) | Não aparecem; são carregados pelos `App.xaml` | Os recursos são usados por telas WPF que ainda existem nos outros apps (Recepção, Financeiro, Clínico) | Só sai junto com as telas WPF que servem |
+| 7 | `Shell/Controls/SnackbarPopup.cs` (`Popup`) | Não é instanciado em lugar nenhum | Sobrou de uma rodada; o `docs/evidencias/prescricoes-2026-10-09/jev.json` guarda o hash do arquivo | Removível depois de atualizar o registro de evidência; deixado de fora desta rodada |
+| 8 | `Shell/Controls/PromptWindow.xaml` | Só pelo item 1 | É a caixa de texto do item 1 | Sai com o item 1 |
+
+## 4. Mudanças desta rodada
+
+- Removidos `Shell/Controls/EditorTextoClinico.cs` e `Shell/Controls/BuscaMedicamento.cs`
+  (UserControls WPF sem nenhuma referência no repositório).
+- Este documento.
+- Nenhuma tela foi trocada: o mapa já está em Blazor. Nenhuma chave, grupo ou catálogo mudou,
+  então `tools/gerar-catalogo-gestao-web.py` não precisou ser rodado.
+
+## 5. UX · DX · CX
+
+**UX (quem usa o Gerente).** Hoje a direção quase não vê WPF: as telas, a barra, a moldura e as
+abas são todas Blazor. O que ainda aparece é a caixa de pergunta nativa (item 1) quando alguém
+cancela um documento ou tira um link do ar — ela tem outra cara e outro botão de "Sim" e "Não".
+Os diálogos de Windows (item 5) são esperados por quem salva um PDF. A correção de maior efeito
+para a direção é o item 2: a ação de cancelar documento deixaria de sair da janela WPF.
+
+**DX (quem mantém).** A regra para tela nova já é Blazor (`docs/telas-blazor.md`). O que sobra é
+dívida conhecida e isolada: `DialogoService` (um lugar), `DocumentosNoAplicativoWpf` (uma ponte) e
+`SuiteApp` (partida). Os dois UserControls removidos eram código morto que confundia a busca.
+Não se criou nenhuma tela nova, então não há semente de prévia nem foto para gerar.
+
+**CX (a clínica).** Quem atende e quem dirige a clínica não encontra mais tela de WPF no menu do
+Gerente. O custo que ainda existe está nos atos de documento e nas caixas de partida e de erro,
+e eles pedem decisão (itens 2a, 4 e 5) antes de qualquer mudança. Nenhum risco novo em produção:
+esta rodada remove código sem uso e não altera o faturamento nem a assinatura.
+
+## 6. Pendências com a estimativa
+
+1. Item 2: formulários Blazor de Cancelar, Tirar do ar e Renovar link (≈ 1 a 2 dias).
+2. Item 1: tirar o `IDialogoService` síncrono das telas Blazor restantes (depende do item 2).
+3. Item 3: página Razor para erro de partida (≈ 1 dia, com teste de partida sem banco).
+4. Item 4 e 2a: decisão do dono (faturamento e SafeID ficam fora desta frente sem autorização).
+5. Item 5: decisão do dono sobre a caixa de arquivo do Windows.
