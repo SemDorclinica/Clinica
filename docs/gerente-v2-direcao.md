@@ -67,7 +67,8 @@ atendimento, nada de guia."* Na SemDor a guia serve só para cobrar o paciente d
   sessão já entrou num fechamento por guia recebida — é a trava contra pagar duas vezes entre os
   dois modelos (o fechamento por guia já recusava período apurado).
 - 🧑‍💻 UX: uma tela, um botão por linha, a mesma frase do cálculo no diálogo de confirmação.
-  🛠️ DX: reaproveita `RepasseService.CalcularAsync`/`ApurarAsync`; a conta da linha mora em
+  🛠️ DX: `RepasseService.DoMesAsync` escolhe a regra ITEM A ITEM (convênio, tipo, modalidade; o fixo
+  paga uma vez por sessão) e `ApurarDoMesAsync` grava; a conta da linha mora em
   `ContaDoRepasseDoMes`, com teste (`RepasseDoConvenioPeloAtendidoTests`). 🤝 CX: o repasse sai do
   que foi atendido, sem esperar convênio nem faturista; o risco de pagar em dobro tem trava no serviço.
 
