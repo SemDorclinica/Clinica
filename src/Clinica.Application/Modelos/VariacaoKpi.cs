@@ -46,6 +46,25 @@ public sealed record VariacaoKpi(string Texto, LeituraKpi Leitura, string Rotulo
         return Montar(pct, $"{Math.Abs(pct):0}%", rotuloDaBase, detalheDaBase, melhorQuandoMenor);
     }
 
+    /// <summary>
+    /// Nota de uma variação contra o MÊS ANTERIOR, para a linha de apoio do cartão:
+    /// "+12% sobre nov", "−5% sobre nov" ou "igual a nov". Sem base no mês anterior (nulo ou zero)
+    /// não há nota: nunca "∞" nem "0%". Mesma régua de <see cref="Relativa"/>.
+    /// </summary>
+    public static string? NotaSobreMesAnterior(decimal atual, decimal? anterior, DateOnly mesAnterior)
+    {
+        if (anterior is not > 0m) return null;
+
+        var pct = Math.Round((atual - anterior.Value) / anterior.Value * 100m, 0, MidpointRounding.AwayFromZero);
+        var mes = MesCurto(mesAnterior);
+        if (pct == 0m) return $"igual a {mes}";
+        return $"{(pct > 0m ? "+" : "−")}{Math.Abs(pct):0}% sobre {mes}";
+    }
+
+    /// <summary>Mês abreviado em português, minúsculo ("nov"), para as notas de variação.</summary>
+    public static string MesCurto(DateOnly mes) =>
+        new[] { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" }[mes.Month - 1];
+
     /// <summary>Variação de uma TAXA, em pontos percentuais (10% → 12% = "↑ 2 p.p.").</summary>
     public static VariacaoKpi? EmPontos(
         double? atualPercentual, double? anteriorPercentual, string rotuloDaBase,
