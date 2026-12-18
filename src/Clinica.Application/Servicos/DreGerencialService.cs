@@ -38,6 +38,7 @@ public sealed class DreGerencialService(
         return new DreGerencial(ano, mes, produzido, comPreco, semPreco, repassePeriodo.Sum(r => r.Valor), despesas)
         {
             SessoesRealizadas = sessoes.Count,
+            AtendimentosComGuiaEmNaoConformidade = sessoes.Count(s => GuiaEmNaoConformidade.Tem(s.Atendimento)),
             Categorias = categorias
         };
     }

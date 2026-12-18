@@ -10,7 +10,7 @@ namespace Clinica.Application.Servicos;
 /// Lê o que a tela Saúde dos pacientes precisa e entrega a conta a <see cref="SaudeDosPacientesNaTela"/>.
 /// Só LÊ. O valor de cada atendimento segue a mesma regra do repasse, que já está em produção:
 /// - convênio: o preço da TABELA do convênio na data do atendimento, por código (<see cref="PrecoConvenioService.Escolher"/>);
-///   código não aplicável ou não conformidade não foi faturado e fica de fora;
+///   código não aplicável fica de fora; a NÃO CONFORMIDADE conta (é problema da guia) e é avisada à parte;
 /// - particular: o que entrou no balcão ligado ao atendimento (lançamento que ENTROU). A baixa de guia nunca
 ///   entra aqui: a Gestão não espera guia.
 /// Sem preço, a sessão fica "a apurar" e a média a deixa de fora.
@@ -45,7 +45,8 @@ public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, ValorDoAt
             .Distinct()
             .ToList();
 
-        var valorConvenio = await valores.TabelaAsync(idsDeAtendimento, inicioLeitura, fimLeitura, ct);
+        var tabelaDoPeriodo = await valores.TabelaDoPeriodoAsync(idsDeAtendimento, inicioLeitura, fimLeitura, ct);
+        var valorConvenio = tabelaDoPeriodo.Valores;
 
         // Particular: o que entrou no balcão. Só para quem não tem preço de tabela.
         // Só o PARTICULAR: convênio sem preço de tabela fica a apurar, e a baixa da guia nunca vira valor.
@@ -73,6 +74,16 @@ public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, ValorDoAt
             })
             .ToList();
 
-        return SaudeDosPacientesNaTela.Montar(hoje, diasDeCorte, mes, sessoes, comHorarioMarcado);
+        // O mesmo recorte do ticket do mês (sessão do mês até hoje): quantos atendimentos têm guia em não conformidade.
+        var ateHoje = fimDoMes < hoje ? fimDoMes : hoje;
+        var comNaoConformidade = realizados
+            .Where(a => DateOnly.FromDateTime(a.DataHora) is var dia && dia >= inicioDoMes && dia <= ateHoje)
+            .Select(a => a.AtendimentoId ?? a.AtendimentoSubstitutoId)
+            .Where(id => id is { } k && tabelaDoPeriodo.ComGuiaEmNaoConformidade.Contains(k))
+            .Distinct()
+            .Count();
+
+        return SaudeDosPacientesNaTela.Montar(hoje, diasDeCorte, mes, sessoes, comHorarioMarcado)
+            with { AtendimentosComGuiaEmNaoConformidadeNoMes = comNaoConformidade };
     }
 }

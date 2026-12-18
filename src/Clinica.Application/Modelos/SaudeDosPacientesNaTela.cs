@@ -31,7 +31,11 @@ public sealed record SaudeDosPacientesDoPeriodo(
     decimal? TicketMedio,
     int PacientesNoHistorico,
     decimal ReceitaNoHistorico,
-    decimal? LtvMedio);
+    decimal? LtvMedio)
+{
+    /// <summary>Atendimentos do mês (até hoje) com guia em não conformidade: o valor deles conta, e a tela avisa à parte.</summary>
+    public int AtendimentosComGuiaEmNaoConformidadeNoMes { get; init; }
+}
 
 /// <summary>
 /// A conta da saúde dos pacientes, PURA (o serviço só lê o banco e chama <see cref="Montar"/>). Três

@@ -139,15 +139,13 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         sem.Valor.Should().Be(175m);
     }
 
-    [Theory]
-    [InlineData(StatusCodigo.NaoAplicavel)]
-    [InlineData(StatusCodigo.NaoConformidade)]
-    public async Task Codigo_nao_aplicavel_ou_nao_conformidade_fica_fora_da_base(StatusCodigo status)
+    [Fact]
+    public async Task Codigo_nao_aplicavel_fica_fora_da_base()
     {
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: false, eletroObtida: false);
         var acupuntura = await _db.Codigos.SingleAsync();
-        acupuntura.Status = status;
+        acupuntura.Status = StatusCodigo.NaoAplicavel;
         acupuntura.DataBaixa = null;
         await _db.SaveChangesAsync();
 
@@ -155,6 +153,26 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
 
         r.ReceitaVinculada.Should().Be(0m);
         r.Valor.Should().Be(0m);
+        (await _repasses.DoMesAsync(Inicio)).Should().BeEmpty("sem código que conte e sem entrada, não há item");
+    }
+
+    /// <summary>18/12/2026: a não conformidade é problema da GUIA; o atendimento aconteceu e o repasse sai igual.</summary>
+    [Fact]
+    public async Task Nao_conformidade_da_guia_conta_na_base_como_se_nao_houvesse()
+    {
+        await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
+        await SessaoAsync(eletro: true, eletroObtida: true);
+        var semNc = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var doMesSemNc = (await _repasses.DoMesAsync(Inicio)).Single();
+
+        _db.ChangeTracker.Clear();
+        foreach (var c in _db.Codigos) { c.Status = StatusCodigo.NaoConformidade; c.DataBaixa = null; }
+        await _db.SaveChangesAsync();
+
+        var comNc = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        comNc.ReceitaVinculada.Should().Be(semNc.ReceitaVinculada).And.Be(350m);
+        comNc.Valor.Should().Be(semNc.Valor);
+        (await _repasses.DoMesAsync(Inicio)).Single().Calculado.Should().Be(doMesSemNc.Calculado).And.BeGreaterThan(0m);
     }
 
     [Fact]

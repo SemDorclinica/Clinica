@@ -286,9 +286,10 @@ public sealed class RepasseService
         var emitidos = atendimentoIds.Count == 0
             ? []
             : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
-                // Código "não aplicável" ou "não conformidade" não foi faturado: fora da base.
+                // Código "não aplicável" fica fora da base. A NÃO CONFORMIDADE conta: é problema da guia, o
+                // atendimento aconteceu (18/12/2026) — a mesma base da Produção pela tabela.
                 .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
-                            && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
+                            && c.Status != StatusCodigo.NaoAplicavel)
                 .ToList();
         var tabela = emitidos.Count == 0
             ? []
@@ -469,8 +470,9 @@ public sealed class RepasseService
         var ids = porAtendimento.Select(a => a.AtendimentoId!.Value).ToHashSet();
 
         var codigos = (ids.Count == 0 ? [] : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
+            // A mesma base da Produção pela tabela: fora só o "não aplicável"; a não conformidade é da guia e conta.
             .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
-                        && c.Status != StatusCodigo.NaoConformidade)
+                        && c.Status != StatusCodigo.NaoAplicavel)
             .ToList())
             .ToLookup(c => c.AtendimentoId);
         var tabela = ids.Count == 0 ? [] : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();

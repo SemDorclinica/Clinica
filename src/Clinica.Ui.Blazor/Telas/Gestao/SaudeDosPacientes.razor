@@ -51,6 +51,7 @@
             <Kpi Rotulo="LTV por paciente" Valor="@(s.LtvMedio is { } l ? Formato.Dinheiro(l) : "—")" Icone="grafico" Tom="neutro"
                  Nota="@SaudeDosPacientesNaTela.NotaLtv(s)" Dica="Receita observada em 24 meses por paciente atendido." />
         </section>
+        <Aviso Tom="info" Texto="@GuiaEmNaoConformidade.Aviso(s.AtendimentosComGuiaEmNaoConformidadeNoMes)" />
 
         <section class="cartao lista-cartao" aria-label="Pacientes sem retorno">
             <div class="cartao-titulo">

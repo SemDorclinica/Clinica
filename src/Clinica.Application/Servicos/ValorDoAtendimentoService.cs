@@ -7,7 +7,8 @@ namespace Clinica.Application.Servicos;
 /// <summary>
 /// O valor de um ATENDIMENTO realizado, pela regra da gestão (Gerente v2): nunca pela guia.
 /// - convênio: o preço da TABELA do convênio na data do atendimento, por código (<see cref="PrecoConvenioService.Escolher"/>).
-///   Código não aplicável ou não conformidade não foi faturado e fica de fora (a mesma base do repasse);
+///   Código não aplicável fica de fora; a NÃO CONFORMIDADE conta (é problema da guia, o atendimento aconteceu —
+///   18/12/2026), a mesma base da Produção pela tabela (<see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/>);
 /// - particular (e o que não tem preço de tabela): o que entrou no balcão, ligado ao atendimento.
 /// Atendimento sem nenhum dos dois não tem valor: a conta o deixa "a apurar", nunca zero.
 /// Só LÊ. Quem chama já escolheu o período e os atendimentos.
@@ -17,16 +18,26 @@ public sealed class ValorDoAtendimentoService(IClinicaRepositorio repo, PrecoCon
     /// <summary>Preço de tabela por atendimento (só os que têm preço > 0).</summary>
     public async Task<Dictionary<int, decimal>> TabelaAsync(
         IReadOnlyCollection<int> atendimentoIds, DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => (await TabelaDoPeriodoAsync(atendimentoIds, inicio, fim, ct)).Valores;
+
+    /// <summary>
+    /// O preço de tabela por atendimento e, da MESMA leitura, quais atendimentos têm guia em não conformidade
+    /// (o valor deles conta; a tela avisa à parte com <see cref="Modelos.GuiaEmNaoConformidade.Aviso"/>).
+    /// </summary>
+    public async Task<ValorDeTabelaDoPeriodo> TabelaDoPeriodoAsync(
+        IReadOnlyCollection<int> atendimentoIds, DateOnly inicio, DateOnly fim, CancellationToken ct = default)
     {
         var valores = new Dictionary<int, decimal>();
-        if (atendimentoIds.Count == 0) return valores;
+        if (atendimentoIds.Count == 0) return new ValorDeTabelaDoPeriodo(valores, new HashSet<int>());
 
         var ids = atendimentoIds.ToHashSet();
         var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
             .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
-                        && c.Status is not (StatusCodigo.NaoAplicavel or StatusCodigo.NaoConformidade))
+                        && c.Status != StatusCodigo.NaoAplicavel)
             .ToList();
-        if (codigos.Count == 0) return valores;
+        var comNaoConformidade = codigos.Where(c => c.Status == StatusCodigo.NaoConformidade)
+            .Select(c => c.AtendimentoId).ToHashSet();
+        if (codigos.Count == 0) return new ValorDeTabelaDoPeriodo(valores, comNaoConformidade);
 
         var tabela = (await precos.CatalogoAsync(somenteAtivos: true, ct)).Where(p => p.Ativo).ToList();
         foreach (var c in codigos)
@@ -38,7 +49,7 @@ public sealed class ValorDoAtendimentoService(IClinicaRepositorio repo, PrecoCon
             if (preco is null || preco.Valor <= 0m) continue;
             valores[c.AtendimentoId] = valores.GetValueOrDefault(c.AtendimentoId) + preco.Valor;
         }
-        return valores;
+        return new ValorDeTabelaDoPeriodo(valores, comNaoConformidade);
     }
 
     /// <summary>O que entrou no balcão, ligado ao atendimento (lançamento de entrada realizado, com valor > 0).</summary>
@@ -52,3 +63,6 @@ public sealed class ValorDoAtendimentoService(IClinicaRepositorio repo, PrecoCon
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
     }
 }
+
+/// <summary>O preço de tabela por atendimento e os atendimentos com guia em não conformidade, da mesma leitura.</summary>
+public sealed record ValorDeTabelaDoPeriodo(Dictionary<int, decimal> Valores, IReadOnlySet<int> ComGuiaEmNaoConformidade);
