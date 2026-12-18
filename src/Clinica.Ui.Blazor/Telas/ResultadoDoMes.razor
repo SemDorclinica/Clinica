@@ -141,8 +141,10 @@
                     <div class="tabela-rolagem">
                         <table class="lista dre-tabela">
                             <tbody>
-                                <tr><th>Produzido pelo atendimento (tabela ou balcão)</th><td class="direita numero">@Formato.Dinheiro(d.Produzido)</td></tr>
-                                <tr><th>(−) Repasse dos profissionais</th><td class="direita numero">@Formato.Dinheiro(d.Repasse)</td></tr>
+                                <tr><th>Produzido pelo atendimento (tabela ou balcão)</th><td class="direita numero">@Formato.Dinheiro(d.Produzido)
+                                        @if (NotaDoMesAnterior(d.Produzido, x => x.Produzido) is { } nP) { <span class="secundario">@nP</span> }</td></tr>
+                                <tr><th>(−) Repasse dos profissionais</th><td class="direita numero">@Formato.Dinheiro(d.Repasse)
+                                        @if (NotaDoMesAnterior(d.Repasse, x => x.Repasse) is { } nR) { <span class="secundario">@nR</span> }</td></tr>
                                 <tr><th>Margem de contribuição <span class="secundario">@(d.Produzido > 0m ? DreGerencialNaTela.MargemSobreProduzido(d) + " do produzido" : "sem produção no mês")</span></th>
                                     <td class="direita numero"><span class="@(d.MargemDeContribuicao < 0 ? "negativo" : null)">@Formato.Dinheiro(d.MargemDeContribuicao)</span></td></tr>
                                 <tr><th>(−) Despesas do mês (competência)</th><td class="direita numero">@Formato.Dinheiro(d.Despesas)</td></tr>
@@ -151,11 +153,12 @@
                                     <tr class="resultado-categoria"><th>@c.Categoria</th><td class="direita numero">@Formato.Dinheiro(c.Valor)</td></tr>
                                 }
                                 <tr><th>Resultado de gestão</th>
-                                    <td class="direita numero"><span class="@(d.Resultado < 0 ? "negativo" : "positivo")">@Formato.Dinheiro(d.Resultado)</span></td></tr>
+                                    <td class="direita numero"><span class="@(d.Resultado < 0 ? "negativo" : "positivo")">@Formato.Dinheiro(d.Resultado)</span>
+                                        @if (NotaDoMesAnterior(d.Resultado, x => x.Resultado) is { } nRes) { <span class="secundario">@nRes</span> }</td></tr>
                                 @{ var pe = PontoDeEquilibrioNaTela.Montar(d); }
                                 <tr><th>Ponto de equilíbrio <span class="secundario">sessões para as despesas do mês</span></th>
                                     <td class="direita numero">@PontoDeEquilibrioNaTela.Sessoes(pe.SessoesParaEmpatar)
-                                        <span class="secundario">· @pe.SessoesRealizadas realizadas</span></td></tr>
+                                        <span class="secundario">· @pe.SessoesRealizadas realizadas@(NotaDoMesAnterior(d.SessoesRealizadas, x => x.SessoesRealizadas) is { } nSes ? $" · {nSes}" : null)</span></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -267,6 +270,11 @@
     private string? _erroResultado;
 
     private DreGerencial? _dre;
+    private DreGerencial? _dreAnterior;
+
+    // Nota de variação contra o mês anterior: sem a DRE de novembro (ou sem base), não há nota.
+    private string? NotaDoMesAnterior(decimal atual, Func<DreGerencial, decimal> campo) =>
+        _dreAnterior is null ? null : VariacaoKpi.NotaSobreMesAnterior(atual, campo(_dreAnterior), Mes.AddMonths(-1));
     private bool _dreNaoVerificada;
     private string? _erroDre;
     private ResultadoPorCompetencia? _competencia;
@@ -360,9 +368,27 @@
         }
         if (geracao != _geracao || Descartada) return;
 
+        // A DRE do mês anterior, pelo MESMO serviço e em sequência; se falhar, some só a nota de variação.
+        DreGerencial? dreAnterior = null;
+        if (dre is not null)
+        {
+            var anterior = Mes.AddMonths(-1);
+            try
+            {
+                using var escopo = Escopo();
+                dreAnterior = await escopo.ServiceProvider.GetRequiredService<DreGerencialService>().CalcularAsync(anterior.Year, anterior.Month);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — DRE do mês anterior não pôde ser lida; a variação some", ex);
+            }
+            if (geracao != _geracao || Descartada) return;
+        }
+
         // Tudo publicado depois do último await (parcela 62).
         _resultado = resultado;
         _dre = dre;
+        _dreAnterior = dreAnterior;
         _dreNaoVerificada = dre is null;
         _erroDre = erroDre;
         _competencia = competencia;

@@ -34,7 +34,7 @@
     {
         var r = ContaDoRepasseDoMes.Resumir(_linhas);
         <section class="kpis" aria-label="Resumo do repasse do mês">
-            <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@($"{r.Sessoes} sessões atendidas")" />
+            <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@NotaDoTotal(r)" />
             <Kpi Rotulo="Apurado" Valor="@Formato.Dinheiro(r.Apurado)" Icone="ok" Tom="neutro" Nota="já lançado a pagar no caixa" />
             <Kpi Rotulo="A apurar" Valor="@Formato.Dinheiro(r.AApurar)" Icone="relogio" Tom="@(r.AApurar > 0m ? "aviso" : "neutro")" Nota="calculado, ainda não lançado" />
             <Kpi Rotulo="Sem regra" Valor="@r.SemRegra.ToString(Formato.PtBr)" Icone="alerta"
@@ -132,6 +132,8 @@
 @code {
     private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private IReadOnlyList<LinhaDoRepasseDoMes>? _linhas;
+    private decimal? _totalAnterior;
+    private DateOnly _mesAnterior;
     private readonly HashSet<int> _abertos = [];
     private bool Carregando, _naoVerificado, _ocupado;
 
@@ -168,11 +170,36 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês não pôde ser calculado", ex);
             erro = FalhaNaTela.Frase(ex);
         }
+        // O mês anterior pelo MESMO serviço, em sequência; se falhar, some só a nota de variação.
+        var mesAnterior = _mes.AddMonths(-1);
+        IReadOnlyList<LinhaDoRepasseDoMes>? anterior = null;
+        if (linhas is not null)
+        {
+            try
+            {
+                using var escopo = Escopo();
+                anterior = await escopo.ServiceProvider.GetRequiredService<RepasseService>().DoMesAsync(mesAnterior);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês anterior não pôde ser calculado; a variação some", ex);
+            }
+        }
         if (geracao != _geracao || Descartada) return;
         _naoVerificado = linhas is null;
         _erro = erro;
         if (linhas is not null) _linhas = linhas;
+        _totalAnterior = anterior is null ? null : ContaDoRepasseDoMes.Resumir(anterior).Total;
+        _mesAnterior = mesAnterior;
         Carregando = false;
+    }
+
+    // Sessões do mês, e a variação do total contra o mês anterior quando há base (sem base, só a contagem).
+    private string NotaDoTotal(ResumoDoRepasseDoMes r)
+    {
+        var sessoes = $"{r.Sessoes} sessões atendidas";
+        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mesAnterior);
+        return variacao is null ? sessoes : $"{sessoes} · {variacao}";
     }
 
     private Task IrParaRegrasAsync() => Host.NavegarAsync("repasse-medico");
