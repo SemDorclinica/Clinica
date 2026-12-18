@@ -24,6 +24,7 @@ detalhe, então "quem tem" vem dos artigos delas.
 | DRE: despesas por categoria (competência) e ponto de equilíbrio em sessões (despesas ÷ margem média por sessão) | Salte | Sim, no mesmo bloco Gestão pelo atendimento; despesas da competência, mesma leitura do Teto de gasto | Baixo. Feito |
 | Faltas por convênio (taxa de falta do pagador) | Feegow, Salte | Sim: Indicadores > Atendidos por convênio ganha Faltas e Taxa de falta (mesmo pagador da sessão; cancelamento avisado fica de fora). Sem migration | Baixo. Feito |
 | Inadimplência do particular, contas a pagar, aniversariantes | Salte, Amplimed | Já respondidos: Entradas > Quem me deve, Saídas > A pagar e Mesa (vencidas e a vencer), Campanhas / relacionamento | — |
+| Contas a pagar dos próximos 7 e 30 dias | Salte | Já respondido: Saídas > A pagar tem o Horizonte (7, 15, 30, 60 e 90 dias); o cartão "A pagar a vencer" é o total da janela de hoje até o horizonte, com o vencido fora (o vencido tem o próprio cartão). Não houve código novo | — |
 | Ocupação por sala | Amplimed | Sim, desde esta etapa: bloco Ocupação por sala em Indicadores (dias com agenda × jornada × capacidade) | Baixo. Feito |
 | Percentual de glosa | iClinic, Salte (meta abaixo de 5%) | Sim: Guias e Glosas | — |
 | NFS-e, link de pagamento, agendamento online | Salte | Não (depende de integração externa) | Alto, fora deste escopo |
