@@ -165,3 +165,24 @@ produção não muda. O faturamento continua igual para quem um dia voltar a dar
 - A suíte contra o Postgres (a consulta nova é um `Where` simples em colunas).
 - Os testes Windows (`NavegacaoGerenteV2Tests`, que recebeu o teste dos setores com contador). Quem
   roda os dois é o CI do PR.
+
+## Varredura 1024
+
+Varredura das abas do `catalogo-gestao-v2.json` a 1024×768 (106 telas, fotografadas pela prévia).
+A maior parte do que o rastreio marcou como "cortado" é reticência intencional em linha de lista
+com o nome completo no `title`; não é defeito. Corrigido só o que apareceu na tela:
+
+- **Grade de horários (Recepção · Agenda)**: o botão "Ver mais dias e horários" quebrava em duas
+  linhas na coluna de próximas vagas (264 px). Passou a ocupar a largura da coluna, sem quebra
+  (`rec-grade.css`, `.rg-vagas>.botao`). Fotos: `docs/mockups/gerente-v2-etapa-b/varredura-grade-agenda-antes-1024.png`
+  e `varredura-grade-agenda-depois-1024.png`.
+
+Vistos e sem defeito a 1024: Painel da direção, Mesa, Metas, Caixa dos próximos 90 dias, Pendências
+de faturamento, Equipe, Ocupação por tipo, Fila 360, Retorno de pacientes.
+
+Não é defeito da tela, fica anotado: na prévia, a conversa do WhatsApp termina antes do pé da
+janela (é a moldura da aula, não o palco do app); o chat flutuante cobre a última coluna da
+tabela de ocupação e o botão "Assumir" da Fila 360 nas fotos, como cobriria no app.
+
+**UX · DX · CX**: UX, o botão deixa de partir a ação em duas linhas; DX, uma regra CSS no
+arquivo da tela, só tokens; CX, nenhuma mudança de dado nem de regra de negócio.
