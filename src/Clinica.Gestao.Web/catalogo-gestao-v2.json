@@ -2287,6 +2287,10 @@
      {
       "rotulo": "Fornecedores",
       "chave": "fornecedores"
+     },
+     {
+      "rotulo": "Taxas e impostos",
+      "chave": "taxas"
      }
     ],
     "componente": null

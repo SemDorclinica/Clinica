@@ -358,6 +358,39 @@ public sealed class CatalogoDaGestaoTests
         Assert.Contains(CatalogoV2.ItemDe("relacionamento")!.Abas, a => a.Chave == "campanhas");
     }
 
+    /// <summary>
+    /// Homologação 18/12/2026: "não temos mais as configurações, acessos, auditoria e outros que tinha".
+    /// Toda tela que tinha lugar no menu de antes tem lugar no v2 — como setor ou aba —, ou está aqui,
+    /// com o motivo de só abrir pela busca. Sem isto, "Taxas e impostos" sumiu do menu e nenhuma rede viu.
+    /// </summary>
+    [Fact]
+    public void Toda_tela_que_tinha_lugar_no_menu_continua_com_lugar_no_v2()
+    {
+        var soPelaBusca = new Dictionary<string, string>
+        {
+            // Os compostos antigos: cada aba deles virou aba de um setor v2.
+            ["agenda"] = "composto", ["conformidade"] = "composto", ["consultorio-agenda"] = "composto",
+            ["direcao-administracao"] = "composto", ["direcao-dinheiro"] = "composto", ["direcao-pacientes"] = "composto",
+            ["direcao-producao"] = "composto", ["estoque"] = "composto", ["faturamento-gerencial"] = "composto",
+            ["financeiro-caixa"] = "composto", ["financeiro-contas"] = "composto", ["financeiro-recebimentos"] = "composto",
+            ["precos"] = "composto",
+            // Recortes: a tela inteira virou abas (A receber, A pagar) ou mora dentro de outra (o fluxo na Projeção).
+            ["contas"] = "A receber e A pagar", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // Segunda porta da mesma pergunta pela guia: a Gestão mostra pelo atendimento.
+            ["repasses"] = "Repasse do mês", ["producao"] = "Produção pela tabela", ["faturamento-resumo"] = "Consultar guias",
+            // Uma vez só, na implantação.
+            ["importar-pacientes"] = "uso de uma vez",
+        };
+        static HashSet<string> NoMenu(CatalogoDaGestao c) => c.Todos.Where(i => !i.Oculto)
+            .SelectMany(i => i.Abas.Select(a => a.Chave).Prepend(i.Chave)).ToHashSet();
+        var antes = NoMenu(Catalogo);
+        var agora = NoMenu(CatalogoV2);
+        var sumiram = antes.Where(c => !agora.Contains(c) && !soPelaBusca.ContainsKey(c)).OrderBy(c => c).ToList();
+        Assert.True(sumiram.Count == 0, "Sem lugar no menu v2: " + string.Join(", ", sumiram));
+        foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "taxas" })
+            Assert.Contains(chave, agora);
+    }
+
     [Fact]
     public void Toda_chave_antiga_do_v2_abre_pela_busca_e_pelo_endereco()
     {
