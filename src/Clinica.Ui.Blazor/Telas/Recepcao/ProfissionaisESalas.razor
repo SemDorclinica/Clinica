@@ -166,11 +166,11 @@
                                     <td class="direita">
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => AbrirProfissional(pr.Id)"
-                                                    title="@(PodeGerenciar ? "Cadastro, duração e habilitações" : "Seu acesso não permite mexer no cadastro da equipe.")"><Icone Nome="editar" />Editar</button>
+                                                    title="@(PodeGerenciar ? "Cadastro, duração e habilitações" : "Seu acesso não permite mexer no cadastro da equipe.")" aria-label="Editar profissional"><Icone Nome="editar" /><span class="rotulo-fixo">Editar</span></button>
                                             <button type="button" class="botao mini eq-acao" disabled="@(!PodeAgenda || !pr.Ativo)" @onclick="() => AbrirHorario(pr.Id)"
-                                                    title="@(PodeAgenda ? (pr.Ativo ? "Horário de atendimento e agenda fechada" : "Profissional inativo não recebe horários") : "Seu acesso não permite configurar a agenda.")" aria-label="Horário de atendimento"><Icone Nome="relogio" />Horário</button>
+                                                    title="@(PodeAgenda ? (pr.Ativo ? "Horário de atendimento e agenda fechada" : "Profissional inativo não recebe horários") : "Seu acesso não permite configurar a agenda.")" aria-label="Horário de atendimento"><Icone Nome="relogio" /><span class="rotulo-largo">Horário</span></button>
                                             <button type="button" class="botao mini eq-acao" disabled="@(!PodeFecharAgenda || !pr.Ativo)" @onclick="() => AbrirBloqueio(pr.Id, null)"
-                                                    title="Fechar a agenda deste profissional (férias, folga)" aria-label="Fechar a agenda deste profissional"><Icone Nome="calendario" />Fechar agenda</button>
+                                                    title="Fechar a agenda deste profissional (férias, folga)" aria-label="Fechar a agenda deste profissional"><Icone Nome="calendario" /><span class="rotulo-largo">Fechar agenda</span></button>
                                             <button type="button" class="botao mini icone contorno-perigo eq-excluir" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirProfissionalAsync(pr)"
                                                     title="Excluir (só quem nunca teve agenda; senão, desative)" aria-label="Excluir profissional"><Icone Nome="lixo" /></button>
                                         </div>
@@ -215,9 +215,9 @@
                                     <td class="direita">
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeGerenciar)" @onclick="() => AbrirSala(s.Id)"
-                                                    title="@(PodeGerenciar ? null : "Seu acesso não permite mexer no cadastro da equipe.")"><Icone Nome="editar" />Editar</button>
+                                                    title="@(PodeGerenciar ? null : "Seu acesso não permite mexer no cadastro da equipe.")" aria-label="Editar sala"><Icone Nome="editar" /><span class="rotulo-fixo">Editar</span></button>
                                             <button type="button" class="botao mini eq-acao" disabled="@(!PodeFecharAgenda || !s.Ativa)" @onclick="() => AbrirBloqueio(null, s.Id)"
-                                                    title="Fechar a agenda desta sala (manutenção)" aria-label="Fechar a agenda desta sala"><Icone Nome="calendario" />Fechar agenda</button>
+                                                    title="Fechar a agenda desta sala (manutenção)" aria-label="Fechar a agenda desta sala"><Icone Nome="calendario" /><span class="rotulo-largo">Fechar agenda</span></button>
                                             <button type="button" class="botao mini icone contorno-perigo" disabled="@(!PodeGerenciar)" @onclick="() => ExcluirSalaAsync(s)"
                                                     title="Excluir (só sala sem agenda; senão, desative)" aria-label="Excluir sala"><Icone Nome="lixo" /></button>
                                         </div>

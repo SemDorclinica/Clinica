@@ -114,3 +114,17 @@
 @media (max-width:1180px){ .rec-equipe .eq-col-horario{width:210px} }
 .rec-equipe td .botoes-linha{flex-wrap:wrap;row-gap:var(--space-1)}
 .rec-equipe td .botoes-linha .botao{flex-shrink:0;white-space:nowrap;min-height:48px}
+
+/* QA #63 (rodada 2): as ações da linha NUNCA quebram em duas linhas. Acima de 1280 px os quatro botões cabem com nome
+   (a coluna ganha a largura deles); até 1280 só o "Editar" mantém o nome e "Horário" e "Fechar agenda" viram ícone de
+   48 px, com a dica e o nome acessível que já tinham. */
+@media (min-width:1281px){
+  .rec-equipe .eq-col-acoes{width:400px}
+  .rec-equipe .eq-col-horario{width:250px}
+  .rec-equipe td .botoes-linha{flex-wrap:nowrap}
+}
+@media (max-width:1280px){
+  .rec-equipe .eq-col-acoes{width:268px}
+  .rec-equipe td .botoes-linha{flex-wrap:nowrap}
+  .rec-equipe td .botoes-linha .rotulo-largo{display:none}
+}

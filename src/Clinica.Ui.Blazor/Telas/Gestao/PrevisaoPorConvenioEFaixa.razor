@@ -38,21 +38,35 @@
         var atendimentos = visiveis.Sum(l => l.Atendimentos);
         var semPreco = visiveis.Sum(l => l.SemPreco);
 
-        @if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
+        // QA #63 (rodada 2): prazo e preço faltando eram até três faixas laranja empurrando os KPIs; agora é UM aviso.
+        var pendencias = new List<(string Texto, string Chave, string Acao)>();
+        if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
         {
-            @* O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum. *@
-            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")">
-                <button type="button" class="link" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
-            </Aviso>
+            // O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum.
+            pendencias.Add(($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.", "prazos-convenio", "Informar o prazo"));
         }
-        @if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
+        if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
         {
-            @foreach (var aviso in semPrecoCadastrado)
-            {
-                <Aviso Tom="atencao" Texto="@aviso">
-                    <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
-                </Aviso>
-            }
+            foreach (var aviso in semPrecoCadastrado) pendencias.Add((aviso, "precos-convenio", "Cadastrar o preço"));
+        }
+        @if (pendencias.Count > 0)
+        {
+            <details class="aviso atencao aviso-agrupado">
+                <summary>
+                    <Icone Nome="alerta" />
+                    <span>@(pendencias.Count == 1 ? "1 pendência de cadastro muda esta previsão" : $"{pendencias.Count} pendências de cadastro mudam esta previsão")</span>
+                    <span class="aviso-dica">ver quais</span>
+                </summary>
+                <ul>
+                    @foreach (var (texto, chave, acao) in pendencias)
+                    {
+                        <li>
+                            <span>@texto</span>
+                            <button type="button" class="link" @onclick="() => IrAsync(chave)">@acao<Icone Nome="direita" /></button>
+                        </li>
+                    }
+                </ul>
+            </details>
         }
 
         <section class="kpis" aria-label="Resumo da previsão">

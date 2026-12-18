@@ -34,10 +34,12 @@
                        @bind:get="_observacao" @bind:set="@(v => TextoMudou(() => _observacao = v))" @bind:event="oninput" @onkeydown="Enter" />
             </Campo>
             <Campo Rotulo="De (atendimento)" Classe="data">
-                <input type="date" class="campo" value="@Iso(_inicio)" @onchange="@(e => Mudou(() => _inicio = Data(e)))" />
+                <input type="text" inputmode="numeric" class="campo" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-label="Atendimento a partir de (dia/mês/ano)"
+                       value="@Br(_inicio)" @onchange="@(e => Mudou(() => _inicio = Data(e)))" />
             </Campo>
             <Campo Rotulo="Até" Classe="data">
-                <input type="date" class="campo" value="@Iso(_fim)" @onchange="@(e => Mudou(() => _fim = Data(e)))" />
+                <input type="text" inputmode="numeric" class="campo" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-label="Atendimento até (dia/mês/ano)"
+                       value="@Br(_fim)" @onchange="@(e => Mudou(() => _fim = Data(e)))" />
             </Campo>
             <Campo Rotulo="Situação" Classe="estreito">
                 <select class="campo" value="@_status" @onchange="@(e => Mudou(() => _status = Enum.TryParse<FiltroStatusGuia>(e.Value?.ToString(), out var s) ? s : FiltroStatusGuia.Todos))">
@@ -368,10 +370,16 @@
         finally { _gerandoCapa = false; }
     }
 
-    private static string Iso(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+    // As datas do filtro são texto dia/mês/ano com a cultura pt-BR fixa: o <input type="date"> mostra o formato
+    // do NAVEGADOR (mm/dd/yyyy num Chrome em inglês) e a clínica lê dia primeiro. QA #63 (18/12/2026).
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+    private static readonly string[] FormatosDeData = ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "ddMMyyyy"];
 
+    private static string Br(DateOnly? d) => d?.ToString("dd/MM/yyyy", PtBr) ?? string.Empty;
+
+    /// <summary>Texto vazio ou que não é data limpa o filtro; a caixa volta a mostrar o que de fato filtra.</summary>
     private static DateOnly? Data(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        => DateOnly.TryParseExact(e.Value?.ToString()?.Trim(), FormatosDeData, PtBr, DateTimeStyles.None, out var d) ? d : null;
 
     public override void Dispose()
     {
