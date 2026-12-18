@@ -24,7 +24,8 @@ public sealed record SessaoProduzida(Atendimento Atendimento, Agendamento? Horar
 public static class ProducaoPeloAtendimento
 {
     public static async Task<IReadOnlyList<SessaoProduzida>> LerAsync(
-        IClinicaRepositorio repo, ValorDoAtendimentoService valores, DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        IClinicaRepositorio repo, ValorDoAtendimentoService valores, DateOnly inicio, DateOnly fim,
+        bool comHorarios = true, CancellationToken ct = default)
     {
         var atendimentos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
             .Where(a => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null)
@@ -38,7 +39,8 @@ public static class ProducaoPeloAtendimento
         var balcao = await valores.BalcaoAsync(particulares, ct);
 
         // O horário só diz QUEM atendeu: o recorte por profissional da meta. O mais recente ganha, como no repasse.
-        var horarios = (await repo.AgendamentosNoPeriodoParaLeituraAsync(
+        // Quem não recorta (a DRE, a meta da clínica inteira) não paga essa ida: a Mesa a fazia em fila na abertura.
+        var horarios = !comHorarios ? new Dictionary<int, Agendamento>() : (await repo.AgendamentosNoPeriodoParaLeituraAsync(
                 inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct))
             .Select(h => (Id: h.AtendimentoId ?? h.AtendimentoSubstitutoId, Horario: h))
             .Where(x => x.Id is not null)

@@ -22,7 +22,7 @@ public sealed class DreGerencialService(
 
         // O valor de cada atendimento realizado mora em ProducaoPeloAtendimento (o mesmo da meta de produção
         // e, no convênio, o da aba Produção pela tabela).
-        var sessoes = await ProducaoPeloAtendimento.LerAsync(repo, valores, inicio, fim, ct);
+        var sessoes = await ProducaoPeloAtendimento.LerAsync(repo, valores, inicio, fim, comHorarios: false, ct: ct);
         var produzido = sessoes.Sum(s => s.Valor);
         var comPreco = sessoes.Count(s => !s.SemPreco);
         var semPreco = sessoes.Count - comPreco;

@@ -250,7 +250,8 @@ public sealed class MetaService
         // balcão, no particular). A meta da clínica e as de recorte saem da MESMA leitura.
         IReadOnlyList<SessaoProduzida>? producao = null;
         if (metas.Any(m => m.Indicador == IndicadorMeta.Faturamento))
-            producao = await ProducaoPeloAtendimento.LerAsync(_repo, _valores, inicio, ate, ct);
+            producao = await ProducaoPeloAtendimento.LerAsync(_repo, _valores, inicio, ate,
+                comHorarios: metas.Any(m => m.Indicador == IndicadorMeta.Faturamento && m.Segmentada), ct: ct);
 
         if (metas.Any(m => m.Indicador is IndicadorMeta.Sessoes or IndicadorMeta.Ocupacao))
         {
