@@ -3,6 +3,12 @@ using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Servicos;
 
+/// <summary>Os totais de um lado só das contas (a pagar OU a receber), com a contagem de cada um.</summary>
+public sealed record ResumoDoLado(
+    decimal Vencido, int QuantasVencidas,
+    decimal NaSemana, int QuantasNaSemana,
+    decimal AVencer, int QuantasAVencer);
+
 /// <summary>
 /// O que a tela de Contas a pagar e a receber AFIRMA (out/2026, migração para Blazor).
 ///
@@ -87,6 +93,30 @@ public static class ContasDaTela
             ? $"{lista.Count} conta(s) {oQue} · {vencidas} JÁ VENCIDA(S)."
             : $"{lista.Count} conta(s) {oQue}, nenhuma vencida.";
     }
+
+    /// <summary>Quantos dias a "semana" do cartão alcança: de hoje até hoje + 7, inclusive.</summary>
+    public const int DiasDaSemana = 7;
+
+    /// <summary>
+    /// Os três números de UM lado (Gerente v2: "A receber" e "A pagar" são abas separadas, e
+    /// cada uma mostra só o seu). Vencido é o que passou do prazo; "na semana" é o que vence
+    /// de hoje até <see cref="DiasDaSemana"/> dias, a pergunta de segunda-feira; "a vencer" é
+    /// todo o não vencido do horizonte, a semana incluída. Sem vencimento não entra em janela.
+    /// </summary>
+    public static ResumoDoLado Lado(IReadOnlyList<LancamentoFinanceiro> abertas, TipoLancamento tipo, DateOnly hoje)
+    {
+        var doLado = abertas.Where(l => l.Tipo == tipo && l.DataVencimento is not null).ToList();
+        var vencidas = doLado.Where(l => l.EstaVencido(hoje)).ToList();
+        var aVencer = doLado.Where(l => !l.EstaVencido(hoje)).ToList();
+        var semana = aVencer.Where(l => l.DiasAteVencer(hoje) is >= 0 and <= DiasDaSemana).ToList();
+        return new ResumoDoLado(
+            vencidas.Sum(l => l.Valor), vencidas.Count,
+            semana.Sum(l => l.Valor), semana.Count,
+            aVencer.Sum(l => l.Valor), aVencer.Count);
+    }
+
+    /// <summary>"3 conta(s)" ou "nenhuma conta" — a nota do cartão.</summary>
+    public static string Quantas(int n) => n == 0 ? "nenhuma conta" : n == 1 ? "1 conta" : $"{n} contas";
 
     /// <summary>"de 05/01/2026 até 05/12/2026" ou "desde 05/01/2026, sem prazo".</summary>
     public static string Vigencia(LancamentoRecorrente r) =>

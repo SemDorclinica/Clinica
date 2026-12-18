@@ -28,3 +28,13 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 
 /* Celular: o corpo do Modal tem 16 px de respiro (clinica.css), e a tabela-cartão sangra só isso. */
 @media (max-width:480px){.contas-fixas-tabela{margin:0 calc(-1 * var(--space-4))}}
+
+/* Aba de UM lado (A receber, A pagar): três cartões, que cabem lado a lado até 1024. */
+.pagina-contas.um-lado .kpis,
+.pagina-contas.um-lado .kpis > *,
+.pagina-contas.um-lado .kpis > :nth-child(-n+2){grid-column:auto}
+.pagina-contas.um-lado .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.pagina-contas.um-lado .kpis{grid-template-columns:1fr}}
+/* "venceu faz 200 dia(s)" numa linha só: o selo partido em dois parece outro estado. */
+.pagina-contas td .selo{white-space:nowrap}
+.pagina-contas .secundario > .contas-contexto:first-child{margin-left:0}
