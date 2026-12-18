@@ -287,6 +287,8 @@ td.vazio{color:var(--cinza-300)}
 .aviso.erro{border-color:#FECACA;background:var(--erro-suave);color:var(--erro-texto)}
 .aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--azul-700)}
 .aviso svg{flex:none;width:18px;height:18px;margin-top:2px}
+/* O link de ação DENTRO do aviso ("Informar o prazo", "Cadastrar o preço"): à direita, numa linha só. */
+.aviso > .link{flex:none;margin-left:auto;white-space:nowrap}
 .vazio-estado{padding:var(--space-10) var(--space-6);text-align:center;color:var(--texto-secundario)}
 .vazio-estado strong{display:block;color:var(--texto-primario);font-size:15px;margin-bottom:4px}
 .esqueleto{background:linear-gradient(90deg,var(--cinza-100),var(--cinza-50),var(--cinza-100));background-size:200% 100%;
@@ -378,6 +380,9 @@ table.lista th.direita,table.lista td.direita{text-align:right}
 table.lista th.centro,table.lista td.centro{text-align:center}
 table.lista th{background:var(--cinza-50);text-transform:none}
 table.lista td{white-space:normal;vertical-align:middle}
+/* Dinheiro não quebra entre o "R$" e o número (Demonstrativos em 1024 mostrava "R$ / 1.890,00"):
+   a regra de cima vence o .numero por especificidade. Só nas telas de convênio, por enquanto. */
+.demonstrativos table.lista td.numero{white-space:nowrap}
 table.lista td.nao-quebra{white-space:nowrap}
 table.lista th:first-child,table.lista td:first-child{padding-left:var(--space-6)}
 table.lista th:last-child,table.lista td:last-child{padding-right:var(--space-6)}

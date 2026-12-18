@@ -39,16 +39,19 @@
 
         @if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
         {
-            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
-            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+            @* O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum. *@
+            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")">
+                <button type="button" class="link" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+            </Aviso>
         }
         @if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
         {
             @foreach (var aviso in semPrecoCadastrado)
             {
-                <Aviso Tom="atencao" Texto="@aviso" />
+                <Aviso Tom="atencao" Texto="@aviso">
+                    <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
+                </Aviso>
             }
-            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
         }
 
         <section class="kpis" aria-label="Resumo da previsão">
