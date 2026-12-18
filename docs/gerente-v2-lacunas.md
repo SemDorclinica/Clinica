@@ -12,6 +12,7 @@ detalhe, então "quem tem" vem dos artigos delas.
 |---|---|---|---|
 | Taxa de faltas (no-show) | iClinic, Feegow, Salte (meta comum abaixo de 10%) | Sim: Indicadores (faltas e no-show por profissional) | — |
 | Ocupação da agenda | iClinic, Amplimed, Salte | Sim: Indicadores e Agenda > Ocupação | — |
+| Orçamento / teto de despesa por categoria (previsto × realizado) | Salte, Amplimed | Sim: Resultado do mês > Teto de gasto | — |
 | Produtividade por profissional | Amplimed, iClinic | Sim: Indicadores | — |
 | Retenção de pacientes (quem voltou) | Feegow, iClinic (retorno) | **Não** | Médio. Feito agora |
 | Abandono de tratamento (sem sessão há X dias) | Feegow (permanência) | **Não** | Médio. Feito agora |
@@ -20,7 +21,7 @@ detalhe, então "quem tem" vem dos artigos delas.
 | Margem de contribuição por sessão | Salte | Sim: Margem por sessão | — |
 | Resultado do mês por categoria | Salte, Amplimed | Sim: Resultado do mês (caixa e competência) | — |
 | DRE gerencial: produzido (atendimento × tabela), repasse, despesas, resultado | Salte | Sim, desde esta etapa: bloco Gestão pelo atendimento em Resultado do mês (sem insumo e taxa de convênio, que ficam na Margem por sessão) | Médio. Feito |
-| Ocupação por sala | Amplimed | Parcial (ocupação por profissional e por tipo) | Baixo |
+| Ocupação por sala | Amplimed | Sim, desde esta etapa: bloco Ocupação por sala em Indicadores (dias com agenda × jornada × capacidade) | Baixo. Feito |
 | Percentual de glosa | iClinic, Salte (meta abaixo de 5%) | Sim: Guias e Glosas | — |
 | NFS-e, link de pagamento, agendamento online | Salte | Não (depende de integração externa) | Alto, fora deste escopo |
 
@@ -51,6 +52,6 @@ projeção, e a tela avisa que quem começou há pouco tem LTV baixo. Nenhum dad
 
 1. A DRE ainda não separa as despesas por categoria no bloco de gestão (a divisão por categoria está logo
    abaixo, em Para onde foi, pelo caixa). Separar pela competência é o próximo passo.
-2. Ocupação por sala no mês, se a clínica pedir (hoje a Agenda mostra por profissional e por tipo).
+2. Jornada própria por sala, se a clínica passar a cadastrar (hoje a base usa a jornada padrão da clínica).
 3. Na prévia, o repasse ficou quase igual ao produzido porque as sessões de exemplo quase não têm preço
    de tabela. Vale conferir com dados reais antes de tomar decisão sobre o número.

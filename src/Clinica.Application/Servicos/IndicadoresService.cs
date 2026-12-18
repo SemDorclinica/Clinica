@@ -66,6 +66,16 @@ public sealed class IndicadoresService
         return ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
     }
 
+    /// <summary>A ocupação de cada SALA no período (mesma base do profissional, com a capacidade da sala).</summary>
+    public async Task<OcupacaoDasSalas> OcupacaoDasSalasAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
+        if (fim < inicio) (inicio, fim) = (fim, inicio);
+        var jornada = await _parametros.ObterJornadaDiariaAsync(ct);
+        var agendamentos = await AgendamentosAsync(inicio, fim, ct);
+        var salas = await _repo.SalasAsync(ct);
+        return OcupacaoDasSalasNaTela.Montar(agendamentos, salas, jornada);
+    }
+
     /// <summary>Só a produtividade, para quem já tem o período na tela.</summary>
     public async Task<IReadOnlyList<ProdutividadeProfissional>> ProdutividadeAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
