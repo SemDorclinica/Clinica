@@ -92,7 +92,7 @@
         @if (_semPrazo is { Count: > 0 } semPrazo)
         {
             <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.")" />
-            <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+            <button type="button" class="link" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
         }
     }
 </div>
