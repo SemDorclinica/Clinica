@@ -47,7 +47,6 @@ public enum AssuntoDirecao
     /// </summary>
     OrcamentoEstourado,
 
-    PendenciasVencidas,
     GlosasVencidas,
     GlosasAVencer,
 
@@ -157,8 +156,6 @@ public sealed record PainelDirecao(
     /// </summary>
     int FolhasInfusaoSemAssinatura,
 
-    int PendenciasVencidas,
-    int PendenciasEmAberto,
     int GlosasVencidas,
     int GlosasAVencer,
     IReadOnlyList<AlertaDirecao> Alertas,
@@ -239,7 +236,6 @@ public sealed class PainelDirecaoService
     private readonly ContasService _contas;
     private readonly RecebiveisService _recebiveis;
     private readonly FechamentoCaixaService _fechamento;
-    private readonly RodadaPendenciasService _rodada;
     private readonly PendenciaService _pendencias;
     private readonly InadimplenciaService _inadimplencia;
     private readonly ReceitaGlosadaService _receitaGlosada;
@@ -271,7 +267,6 @@ public sealed class PainelDirecaoService
         ContasService contas,
         RecebiveisService recebiveis,
         FechamentoCaixaService fechamento,
-        RodadaPendenciasService rodada,
         PendenciaService pendencias,
         InadimplenciaService inadimplencia,
         ReceitaGlosadaService receitaGlosada,
@@ -292,7 +287,6 @@ public sealed class PainelDirecaoService
         _contas = contas;
         _recebiveis = recebiveis;
         _fechamento = fechamento;
-        _rodada = rodada;
         _pendencias = pendencias;
         _inadimplencia = inadimplencia;
     }
@@ -318,7 +312,6 @@ public sealed class PainelDirecaoService
         var lerGlosadas = Antecipar(s => s.ResumoPrevistoAsync(inicioMes, hoje, ct), _receitaGlosada);
         var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
         var lerTetos = Antecipar(s => s.ApurarMesAsync(hoje.Year, hoje.Month, ct), _orcamentos);
-        var lerRodada = Antecipar(s => s.ObterStatusAsync(hoje, ct), _rodada);
         var lerProntuario = Antecipar(s => s.RegistrosPendentesAsync(hoje, null, ct), _consultorio);
         var lerInfusaoAguardando = Antecipar(s => s.PendentesDoDiaAsync(hoje, null, ct), _checagens);
         var lerInfusaoSemAssinatura = Antecipar(s => s.AguardandoAssinaturaAsync(null, ct), _checagens);
@@ -541,30 +534,6 @@ public sealed class PainelDirecaoService
             naoVerificados.Add("Teto de gasto");
         }
 
-        // ---- Pendências de faturamento com prazo vencido ----
-        int pendenciasVencidas = 0, pendenciasAbertas = 0;
-        try
-        {
-            // Pelo serviço da rodada, que já resolve o prazo configurado e a carência de
-            // 1ª execução. Recontar aqui daria um número diferente do que o faturamento
-            // mostra, sobre a mesma guia.
-            var status = await lerRodada();
-            pendenciasVencidas = status.GuiasParaDecisao;
-            pendenciasAbertas = status.GuiasPendentes;
-
-            if (pendenciasVencidas > 0)
-                alertas.Add(new AlertaDirecao(
-                    AssuntoDirecao.PendenciasVencidas,
-                    Contar(pendenciasVencidas, "guia com prazo de decisão vencido", "guias com prazo de decisão vencido"),
-                    $"Passaram de {status.PrazoDias} dias pendentes sem baixa nem não conformidade.",
-                    GravidadeDirecao.Perigo));
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Painel da direção — rodada de pendências não pôde ser lida", ex);
-            naoVerificados.Add("Pendências de faturamento");
-        }
-
         // ---- Prontuário em aberto (parcela 36) ----
         //
         // A direção é a única que enxerga a clínica INTEIRA: o profissional vê as
@@ -767,7 +736,6 @@ public sealed class PainelDirecaoService
             sessoesSemEvolucao, sessoesSemEvolucaoComGuia,
             folhasInfusaoAguardando,
             folhasInfusaoSemAssinatura,
-            pendenciasVencidas, pendenciasAbertas,
             glosasVencidas, glosasAVencer,
             // Perigo primeiro. O painel é lido de cima para baixo, e a ordem é a única
             // forma de dizer o que vem antes sem escrever "prioridade 1" em cada linha.

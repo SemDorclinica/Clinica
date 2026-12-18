@@ -18,7 +18,7 @@ public sealed class MesaDaDirecaoTests
         new(Hoje, entradas, 62_840m, anterior,
             new ResumoContas(0, 0, 0, 0, 0), new ResumoRecebiveis(0, 0, 0, null),
             0, 0, 0, 0, 0, 0,
-            metas ?? [], 0, 0, 0, 0, 0, 0, 0, 0,
+            metas ?? [], 0, 0, 0, 0, 0, 0,
             alertas ?? [], []);
 
     private static MetaApurada MetaFaturamento(decimal alvo, decimal? realizado, decimal? projecao, int? profissional = null, string? segmento = null) =>
@@ -157,8 +157,8 @@ public sealed class MesaDaDirecaoTests
             new RentabilidadeConvenio("nada", "Sem movimento", 0, 0m, 0, 0m, 0m, 0, 0 - 0)
         ]);
         Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
-        Assert.Equal("90 guias sem valor", lista[0].Valor);
-        Assert.Equal("1 guia sem valor", lista[1].Valor);
+        Assert.Equal("90 atendimentos sem valor", lista[0].Valor);
+        Assert.Equal("1 atendimento sem valor", lista[1].Valor);
         Assert.Equal(1.0, MesaDaDirecaoNaTela.Barra(lista[0], lista), 3);
         Assert.Equal(1.0 / 90, MesaDaDirecaoNaTela.Barra(lista[1], lista), 3);
 

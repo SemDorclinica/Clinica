@@ -81,7 +81,7 @@ public sealed record ConvenioNaMesa(string Convenio, decimal Bruto, decimal Liqu
     /// <summary>O número da linha: o bruto, ou — guia atendida que ainda não tem preço — quantas são.</summary>
     public string Valor => Bruto > 0m || Guias == 0
         ? MesaDaDirecaoNaTela.Dinheiro(Bruto)
-        : Guias == 1 ? "1 guia sem valor" : $"{Guias} guias sem valor";
+        : Guias == 1 ? "1 atendimento sem valor" : $"{Guias} atendimentos sem valor";
 }
 
 /// <summary>
@@ -156,7 +156,6 @@ public static class MesaDaDirecaoNaTela
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),
         AssuntoDirecao.LembretesSemResposta => ("agenda-confirmacoes", "Ver confirmações", "Recepção"),
-        AssuntoDirecao.PendenciasVencidas => ("faturamento-gerencial", "Ver pendências", "Faturamento"),
         AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-gerencial", "Ver glosas", "Faturamento"),
         _ => ("faturamento-gerencial", "Ver faturamento", "Faturamento")
     };
