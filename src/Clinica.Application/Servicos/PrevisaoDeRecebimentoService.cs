@@ -25,12 +25,16 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
 
         // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório).
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
-        var atendimentos = await LerAtendimentosAsync(inicio, fim, prazos, ct);
+        // Os horários do MÊS uma vez só: dizem quem atendeu (os realizados) e o que ainda vem (de hoje ao fim).
+        // Eram duas idas ao banco com o mesmo filtro, uma contida na outra, na abertura da Mesa.
+        var horariosDoMes = await repo.AgendamentosNoPeriodoParaLeituraAsync(
+            inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct);
+        var atendimentos = await LerAtendimentosAsync(inicio, fim, prazos, ct, horariosDoMes);
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
 
         var agora = hoje.ToDateTime(TimeOnly.MinValue);
-        var horarios = await repo.AgendamentosNoPeriodoParaLeituraAsync(agora, fim.ToDateTime(TimeOnly.MaxValue), ct);
-        var agendados = horarios
+        var agendados = horariosDoMes
+            .Where(a => a.DataHora >= agora)
             .Where(a => a.Status == StatusAgendamento.Agendado && !a.Particular && a.Paciente is not null)
             .Select(a => (Codigo: CodigoDoConvenio(a.Paciente!), Horario: a))
             .Where(x => !string.Equals(x.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
@@ -97,7 +101,8 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     }
 
     private async Task<IReadOnlyList<AtendimentoNaPrevisao>> LerAtendimentosAsync(
-        DateOnly inicio, DateOnly fim, IReadOnlyDictionary<string, PrazoDePagamento> prazos, CancellationToken ct)
+        DateOnly inicio, DateOnly fim, IReadOnlyDictionary<string, PrazoDePagamento> prazos, CancellationToken ct,
+        IReadOnlyList<Agendamento>? horariosDoPeriodo = null)
     {
         var lidos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
             .Where(a => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null)
@@ -107,7 +112,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
         var deConvenio = await new ProducaoPorAtendimentoService(repo, precos).DeConvenioAsync(lidos, ct);
 
         // O horário só diz QUEM atendeu (o mais recente ganha, como na meta e no repasse).
-        var profissionais = (await repo.AgendamentosNoPeriodoParaLeituraAsync(
+        var profissionais = (horariosDoPeriodo ?? await repo.AgendamentosNoPeriodoParaLeituraAsync(
                 inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct))
             .Select(h => (Id: h.AtendimentoId ?? h.AtendimentoSubstitutoId, Horario: h))
             .Where(x => x.Id is not null)
