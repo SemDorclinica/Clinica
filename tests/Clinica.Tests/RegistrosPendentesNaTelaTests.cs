@@ -36,6 +36,15 @@ public class RegistrosPendentesNaTelaTests
     }
 
     [Fact]
+    public void A_opcao_do_combo_diz_quantas_sessoes_sao_de_cada_um()
+    {
+        var linhas = new[] { L(1, "Ana", "Dr. Marcos", 1), L(2, "Bia", "Dra. Helena", 2), L(3, "Caio", "", 3), L(4, "Davi", "Dr. Marcos", 4) };
+        Assert.Equal("Todos os profissionais · 4", RegistrosPendentesNaTela.RotuloDaOpcao(RegistrosPendentesNaTela.TodosProfissionais, linhas));
+        Assert.Equal("Dr. Marcos · 2", RegistrosPendentesNaTela.RotuloDaOpcao("Dr. Marcos", linhas));
+        Assert.Equal("Dra. Helena · 1", RegistrosPendentesNaTela.RotuloDaOpcao("Dra. Helena", linhas));
+    }
+
+    [Fact]
     public void A_escolha_que_saiu_da_lista_volta_a_todos()
     {
         string[] opcoes = [RegistrosPendentesNaTela.TodosProfissionais, "Dr. Marcos"];
