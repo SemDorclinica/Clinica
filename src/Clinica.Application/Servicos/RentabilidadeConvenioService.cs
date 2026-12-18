@@ -110,12 +110,15 @@ public sealed class RentabilidadeConvenioService
                         && l.CodigoFaturamentoId is { } cid && convenioDoCodigo.ContainsKey(cid))
             .ToList();
 
-        // Pagamento de convênio sem guia, pela competência do mês.
-        var semGuia = await _repo.RecebimentosDeConvenioSemGuiaAsync(inicio, fim, ct);
+        // Pagamento do convênio sem guia, pela competência: a MESMA regra da Previsão e do
+        // Demonstrativo (PrevisaoDeRecebimentoService.EhPagamentoDoConvenio).
+        var semGuia = (await _repo.PagamentosDeConvenioPorCompetenciaAsync(inicio, fim, ct))
+            .Where(PrevisaoDeRecebimentoService.EhPagamentoDoConvenio)
+            .ToList();
 
         var chavesDoRecebimento = vinculados
             .Select(l => convenioDoCodigo[l.CodigoFaturamentoId!.Value])
-            .Concat(semGuia.Select(l => l.ConvenioCodigo ?? l.Convenio!.Value.ToString()));
+            .Concat(semGuia.Select(l => l.ConvenioCodigo!));
 
         var codigosComRecebimento = vinculados.Select(l => l.CodigoFaturamentoId!.Value).ToHashSet();
 
@@ -130,7 +133,7 @@ public sealed class RentabilidadeConvenioService
             var ats = atendimentos.Where(a => a.ConvenioChave == chave).ToList();
             var recebidos = vinculados
                 .Where(l => convenioDoCodigo[l.CodigoFaturamentoId!.Value] == chave)
-                .Concat(semGuia.Where(l => (l.ConvenioCodigo ?? l.Convenio!.Value.ToString()) == chave))
+                .Concat(semGuia.Where(l => l.ConvenioCodigo == chave))
                 .ToList();
 
             return new RentabilidadeConvenio(

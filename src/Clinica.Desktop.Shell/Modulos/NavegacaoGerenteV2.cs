@@ -79,7 +79,7 @@ public static class NavegacaoGerenteV2
             ("Saldos", "estoque-saldos"), ("Abaixo do mínimo", "estoque-minimo"), ("Validades", "estoque-validades"),
             ("Movimentos", "estoque-movimentos"), ("Inventário", "estoque-inventario"), ("Compras", "estoque-compras")),
         new("v2-resultados", "Resultados e projeções", GrupoSidebar.Gestao, "grafico",
-            ("Resultado do mês", "resultado"), ("Produção", "producao"), ("Tendências", "tendencias"),
+            ("Resultado do mês", "resultado"), ("Produção pela tabela", "producao-atendimento"), ("Tendências", "tendencias"),
             ("Margem por sessão", "margem-por-sessao"), ("Metas", "metas"), ("Projeção 90 dias", "projecao-caixa")),
         new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
             ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Regras TISS", "faturamento-parametros"),
@@ -108,6 +108,8 @@ public static class NavegacaoGerenteV2
         "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "precos", "marketing", "taxas",
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
         "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
+        // A produção que conta GUIAS baixadas (conferência do balcão): a Gestão mostra a "Produção pela tabela".
+        "producao",
         ChavesSuite.FaturamentoTiss, "estoque", "faturamento-resumo",
         // As telas inteiras de antes, cujos recortes viraram abas (A receber e A pagar, os recortes do Estoque):
         // a chave segue abrindo a tela, só não ganha linha própria.

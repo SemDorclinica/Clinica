@@ -758,8 +758,8 @@
       "chave": "tendencias"
      },
      {
-      "rotulo": "Produção",
-      "chave": "producao"
+      "rotulo": "Produção pela tabela",
+      "chave": "producao-atendimento"
      },
      {
       "rotulo": "Metas",
@@ -1677,7 +1677,7 @@
     "chave": "producao",
     "rotulo": "Produção",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1685,6 +1685,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Producao"
+   },
+   {
+    "chave": "producao-atendimento",
+    "rotulo": "Produção pela tabela",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProducaoPorAtendimento"
    },
    {
     "chave": "projecao-caixa",
@@ -2209,8 +2222,8 @@
       "chave": "resultado"
      },
      {
-      "rotulo": "Produção",
-      "chave": "producao"
+      "rotulo": "Produção pela tabela",
+      "chave": "producao-atendimento"
      },
      {
       "rotulo": "Tendências",
