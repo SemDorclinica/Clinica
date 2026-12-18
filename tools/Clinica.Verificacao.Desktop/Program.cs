@@ -105,7 +105,7 @@ internal static partial class Program
             var s = new ServiceCollection(); s.AddClinica("Host=127.0.0.1;Port=1;Database=never_used");
             s.AddScoped<ClinicaDbContext>(_ => new ClinicaDbContext(options));
             s.AddSingleton<SessaoUsuario>(); s.AddSingleton<SnackbarService>();
-            s.AddSingleton<ISnackbarService>(sp => sp.GetRequiredService<SnackbarService>()); s.AddSingleton<IDialogoService,DialogoService>();
+            s.AddSingleton<ISnackbarService>(sp => sp.GetRequiredService<SnackbarService>());
             foreach(var modulo in modulos) modulo.Registrar(s);
             // O provedor vive até o FIM da verificação, como vive o app inteiro na clínica: o
             // navegador de uma janela já fechada ainda pode se ligar à página depois, e descartar o

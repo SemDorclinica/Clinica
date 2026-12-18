@@ -59,7 +59,6 @@ static class TrocasBlazor
         services.AddScoped(_ => new ClinicaDbContext(options));
         services.AddSingleton<SessaoUsuario>();
         services.AddSingleton<SnackbarService>(); services.AddSingleton<ISnackbarService>(s => s.GetRequiredService<SnackbarService>());
-        services.AddSingleton<IDialogoService, DialogoTeste>();
         foreach (var m in modulos) m.Registrar(services);
         using var sp = services.BuildServiceProvider();
         using (var scope = sp.CreateScope())

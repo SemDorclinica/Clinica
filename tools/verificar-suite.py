@@ -3391,8 +3391,10 @@ for _cenario, _razor, _esperado in (
 
 # --------------------------------------------------------------- checagem 39
 #
-# `PromptWindow` RECUSA resposta em branco por padrão — e está certo: quase toda pergunta
-# dele é o motivo de um cancelamento, que não pode ser registrado sem explicação. O defeito
+# O `Dialogos` (Blazor, `PerguntarTextoAsync`) RECUSA resposta em branco por padrão — e está
+# certo: quase toda pergunta dele é o motivo de um cancelamento, que não pode ser registrado sem
+# explicação. A janela WPF `PromptWindow`, que tinha a mesma regra, saiu na rodada do Gerente v2
+# (dez/2026), e a checagem passou a cobrir o `Dialogos`. O defeito
 # nasce quando a PERGUNTA anuncia o campo como opcional ("se quiser", "deixe em branco") e
 # a janela continua exigindo: a pessoa clica Confirmar, leva um erro em vermelho, e a ÚNICA
 # saída que lhe resta é o **Cancelar** — que o chamador lê como "siga em frente".
@@ -3459,7 +3461,8 @@ def _perguntas_de_texto(texto: str) -> list[dict]:
     """
     limpo = _sem_comentarios(texto)
     achados: list[dict] = []
-    for m in re.finditer(r"PerguntarTexto\s*\(", limpo):
+    # Cobre a forma síncrona (legado) e a assíncrona do `Dialogos` Blazor (`PerguntarTextoAsync`).
+    for m in re.finditer(r"PerguntarTexto(?:Async)?\s*\(", limpo):
         args, fim = _corpo_da_chamada(limpo, m.end() - 1)
         literais = " ".join(
             re.findall(r'"((?:[^"\\]|\\.)*)"', args)
