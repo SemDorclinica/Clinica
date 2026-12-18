@@ -136,7 +136,8 @@ public class NavegacaoGerenteV2Tests
     {
         var antes = ItensDoGerente().Select(i => i.Chave).ToHashSet();
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Select(i => i.Chave).ToHashSet();
-        Assert.Empty(antes.Where(c => !depois.Contains(c)));
+        // Só sai o que a direção tirou da v2 de propósito (ForaDaV2: a produção por guia, dez/2026).
+        Assert.Empty(antes.Where(c => !depois.Contains(c) && !NavegacaoGerenteV2.ForaDaV2.Contains(c)));
     }
 
     [Fact]
