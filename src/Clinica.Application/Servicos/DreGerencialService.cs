@@ -1,20 +1,19 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
-using Clinica.Domain.Regras;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
 /// <summary>
 /// Monta a DRE gerencial do mês pelo atendimento. Produzido e repasse saem do atendimento realizado (o mesmo
 /// valor da Saúde dos pacientes, via <see cref="ValorDoAtendimentoService"/>); despesas são as da competência
-/// (<see cref="ResultadoMensalService.CompetenciaDoMesAsync"/>). Só LÊ.
+/// separadas por categoria pela competência (a leitura de lançamentos datados do Teto de gasto). Só LÊ.
 /// </summary>
 public sealed class DreGerencialService(
     IClinicaRepositorio repo,
     ValorDoAtendimentoService valores,
-    RepasseService repasse,
-    ResultadoMensalService resultado)
+    RepasseService repasse)
 {
     public async Task<DreGerencial> CalcularAsync(int ano, int mes, CancellationToken ct = default)
     {
@@ -52,8 +51,16 @@ public sealed class DreGerencialService(
 
         // O repasse do mês pelo atendimento, com a regra escolhida item a item (a mesma conta da aba Repasse do mês).
         var repassePeriodo = await repasse.DoMesAsync(new DateOnly(ano, mes, 1), ct);
-        var despesas = (await resultado.CompetenciaDoMesAsync(ano, mes, ct)).Despesas;
+        // As despesas vêm da MESMA leitura de lançamentos datados que o Teto de gasto usa (OrcamentoService),
+        // separadas pela competência; o total é a soma das categorias, para a conta fechar na tela.
+        var categorias = PontoDeEquilibrioNaTela.DespesasDaCompetencia(
+            await repo.LancamentosDatadosNoPeriodoAsync(inicio, fim, ct), inicio, fim);
+        var despesas = categorias.Sum(c => c.Valor);
 
-        return new DreGerencial(ano, mes, produzido, comPreco, semPreco, repassePeriodo.Sum(r => r.Valor), despesas);
+        return new DreGerencial(ano, mes, produzido, comPreco, semPreco, repassePeriodo.Sum(r => r.Valor), despesas)
+        {
+            SessoesRealizadas = realizados.Count,
+            Categorias = categorias
+        };
     }
 }
