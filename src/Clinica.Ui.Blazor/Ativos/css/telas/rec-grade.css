@@ -31,6 +31,15 @@
 .rg-campo{display:flex;flex-direction:column;gap:var(--space-1);width:200px;min-width:0}
 .rg-largo{width:260px}
 .rg-curto{width:110px}
+/* A 1024 os quatro campos e o "Próximas vagas" passavam da linha por ~30 px e o botão caía sozinho
+   para baixo (dez/2026). Abaixo de 960 px de cartão os campos encolhem; abaixo de ~850 a quebra é a
+   de sempre. A pergunta é ao CARTÃO, e não à janela: no app a navegação lateral come a largura. */
+.rg-filtros{container:rg-filtros / inline-size}
+@container rg-filtros (max-width:960px){
+  .rg-campo{width:170px}
+  .rg-largo{width:220px}
+  .rg-curto{width:96px}
+}
 
 /* ---------- As faixas de aviso (disponibilidade não verificada; filtro sem resultado) ---------- */
 .rg-faixa{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
