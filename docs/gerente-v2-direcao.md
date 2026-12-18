@@ -1,0 +1,147 @@
+# Gerente v2: a direção (18/12/2026, PR #108)
+
+Este documento faz duas coisas: diz o que a etapa B entregou e propõe para onde a Gestão vai. As
+imagens são da prévia (`tools/PreviaBlazor`, dados fictícios). As propostas usam a moldura e o
+`clinica.css` do próprio app. Nenhuma imagem é ilustração.
+
+## A regra que manda em tudo daqui para frente
+
+**O dinheiro da gestão sai do ATENDIMENTO e do preço dele, nunca da guia.** A clínica não tem
+faturista para dar baixa e conferir guia (decisão da direção, 18/12/2026). Os números da Gestão
+precisam existir no dia em que o atendimento acontece:
+
+- **Previsto** = atendimento × preço da tabela do convênio (ou o preço do particular).
+- **Recebido** = o que o convênio pagou **pelo mês de atendimento** (registrado em Demonstrativos)
+  mais o que entrou no balcão. A baixa de guia não entra nessa conta.
+- **Repasse** = sobre o atendido, fixo por sessão.
+- A guia, o lote e o TISS ficam no setor **Guias**, para quando houver quem fature. Nada na Gestão
+  espera por eles.
+
+## O que a etapa B entregou (commits do PR #108)
+
+| Commit | O quê | Onde |
+|---|---|---|
+| `e3dd5e2` | Contador de pendências por setor (Guias, Convênios), soma no grupo, "99+" | barra da Gestão |
+| `ce873ca` | Folgas e férias: o bloqueio de agenda de cada profissional, com as sessões a remarcar | Equipe e repasse |
+| `5f55496` | Fornecedores: o que se deve e o que se pagou a cada um, junto com as compras do estoque | Saídas |
+| `97dd179` | Fluxo de caixa abre dentro da Projeção 90 dias (um alternador, uma porta) | Resultados |
+| `8c0a4a3` | Demonstrativos em Convênios; Regras TISS vai para a Administração | Convênios |
+| `f026947` | Contador também em Entradas, Saídas (contas vencidas) e Estoque (repor, lote vencido) | barra da Gestão |
+| `7eece1b` | **Demonstrativos pelo atendimento**: o convênio paga o mês e o Recebido da Previsão e da Mesa sai daí | Convênios |
+
+O item 6 (lote com TUSS da eletro vazio e a recusa de 31601014/10101012 digitados à mão) já estava
+no código com teste (`GuiaAnsNaBaixaTests`, `TissExportServiceTests`). Não precisou de mudança.
+
+### Demonstrativos: o convênio pagou o que os atendimentos valiam?
+
+![Demonstrativos a 1366](mockups/gerente-v2-etapa-b/demonst-1366.png)
+
+Uma linha por convênio no mês. O previsto é a soma da tabela de cada atendimento. O recebido é o
+crédito que a gerente registra em **Registrar pagamento** (valor, dia do crédito, referência). O
+crédito fica na competência do mês atendido, então dezembro pago em janeiro continua em dezembro.
+O que pagou abaixo do previsto aparece primeiro.
+
+![Registrar pagamento](mockups/gerente-v2-etapa-b/demonst-registrar-1366.png)
+![Atendimentos do convênio](mockups/gerente-v2-etapa-b/demonst-aberto-1280.png)
+![Demonstrativos a 1024](mockups/gerente-v2-etapa-b/demonst-1024.png)
+
+A **Previsão** usa esse mesmo registro: o pagamento quita primeiro o que está em aberto há mais
+tempo, e o previsto não muda. A **Mesa** move o valor de "a apurar" para "recebido". A regra mora
+em `DemonstrativosDoMes` e `PrevisaoDeRecebimentoService.PagamentosDoConvenioAsync`, com teste que
+compara as três somas.
+
+![Previsão](mockups/gerente-v2-etapa-b/previsao-1366.png)
+
+### Folgas e férias, Fornecedores, Projeção
+
+![Folgas e férias](mockups/gerente-v2-etapa-b/folgas-1366.png)
+![Fornecedores](mockups/gerente-v2-etapa-b/fornecedores-1366.png)
+![Projeção 90 dias](mockups/gerente-v2-etapa-b/projecao-90.png)
+![Fluxo mês a mês a 1024](mockups/gerente-v2-etapa-b/projecao-mes-1024.png)
+
+### O contador da barra
+
+Ele aparece só onde há algo a resolver, e cada número reusa uma regra que já existe:
+
+- **Entradas / Saídas**: conta a receber ou a pagar **vencida** (`EstaVencido`; a que vence hoje não conta).
+- **Guias**: código aberto depois do intervalo da rodada (padrão 10 dias, com carência), glosa com
+  recurso que aperta e consulta a vencer. Não conformidade não conta.
+- **Convênios**: preço faltando (convênio × tipo) e convênio sem prazo de pagamento.
+- **Estoque**: item no mínimo ou abaixo, mais lote com validade vencida.
+
+"Lote enviado sem retorno" e "guia baixada fora de lote" não entraram: o sistema não tem prazo para
+eles, e inventar um prazo daria uma garantia que não existe.
+
+## Para onde vamos: três caminhos
+
+O alvo é a Gestão do Salte: finanças, atendimento, relacionamento e WhatsApp no mesmo lugar. Um
+agente comparou o Salte e o Amplimed com o nosso código. Já temos repasse, metas, conciliação OFX,
+estoque com lote, campanhas, confirmação, NPS, aniversariantes e produção por profissional. Temos em
+parte: Pix (sem link de pagamento), resultado do mês (sem DRE por categoria), pacotes (sem conta
+corrente do paciente), orçamento (sem aceite) e escala (sem ponto). Não temos: NFS-e, centro de
+custo, ticket médio, LTV, agendamento online e senha extra para ação financeira.
+
+| | A. Copiar o Salte inteiro | **B. Gestão pelo atendimento (recomendado)** | C. Só polir o que existe |
+|---|---|---|---|
+| O que é | Funil de CRM, IA, portal do paciente, NFS-e, link de pagamento | Todo número da Gestão nasce do atendimento × preço; fechar as lacunas de finanças que dependem só disso | Ajustar telas e textos, sem nada novo |
+| 🧑‍💻 UX | Muitas telas novas de uma vez; a gerente aprende tudo junto | Os números aparecem no dia do atendimento; cada tela responde uma pergunta | Nada novo para aprender, e os números continuam esperando a baixa |
+| 🛠️ DX | Integrações externas (prefeitura, PSP de pagamento, IA), muito código novo | Reusa os serviços que já existem (tabela de preço, lançamentos, agenda); sem tabela nova | Baixo custo, sem ganho de produto |
+| 🤝 CX | Custo e risco altos; IA no Gerente contraria a regra fixa da casa | Parece profissional já na primeira semana e não exige contratar faturista | A clínica continua sem o número do mês |
+
+**Recomendação: B.** É a decisão de hoje levada a todas as telas. Ela dá o número certo sem depender
+de ninguém conferindo guia, e cada passo cabe num PR pequeno.
+
+### Ondas do caminho B
+
+**Onda 1 (próximo PR): o mês inteiro pelo atendimento**
+
+1. **Resultado do mês pelo atendimento** (Resultados): o que foi produzido (atendimentos × tabela),
+   o que foi recebido e as despesas pelo plano de contas, na competência do mês.
+
+   ![Proposta: Resultado do mês](mockups/gerente-v2-etapa-b/proposta-A-1366.png)
+   ![Proposta: Resultado do mês a 1024](mockups/gerente-v2-etapa-b/proposta-A-1024.png)
+
+2. **Apuração com ticket médio e faltas por profissional** (Equipe e repasse): o que cada um
+   produziu, o ticket médio, as faltas, o repasse fixo por sessão e o que fica na clínica.
+
+   ![Proposta: Apuração](mockups/gerente-v2-etapa-b/proposta-B-1366.png)
+
+3. **Conferência do circuito sem o passo "baixada"** (Visão geral): atendido → com preço → convênio
+   pagou o mês. Só o que tem ação aparece, e cada linha leva à tela que resolve.
+
+   ![Proposta: Conferência do circuito](mockups/gerente-v2-etapa-b/proposta-C-1366.png)
+
+4. Tirar da Previsão a faixa "validado (baixada)": com o pagamento por mês ela perde o sentido.
+
+**Onda 2: o paciente como cliente**
+
+- Conta corrente do paciente: pacotes, créditos e o que ele deve, numa linha do tempo só.
+- Orçamento de tratamento com aceite (o PDF já existe, falta o aceite).
+- Link de pagamento ou Pix com confirmação. O Pix copia-e-cola já existe no Caixa.
+- Ticket médio, retorno e LTV por origem, em Indicadores (regra fixa, sem IA).
+
+**Onda 3: controle**
+
+- Centro de custo (sala, especialidade) nas despesas e no resultado.
+- Senha extra para estornar, cancelar recebimento e mudar preço (como o PIN do Salte).
+- NFS-e: depende de integração com a prefeitura. É decisão comercial antes de ser código.
+
+## 🧑‍💻 UX · 🛠️ DX · 🤝 CX desta etapa
+
+**UX**: cada aba nova abre com uma frase curta do que fazer. A gerente registra o pagamento do
+convênio numa tela só, e a Previsão e a Mesa mudam juntas. As telas foram fotografadas a 1366, 1280
+e 1024.
+
+**DX**: nenhuma tabela nem migration nova. O pagamento do convênio é um `LancamentoFinanceiro` com
+convênio e competência. Toda conta mora na Application com teste (`DemonstrativosDoMesTests`,
+`ContadoresDosSetoresTests`, `FolgasDaEquipeTests`, `FornecedoresDaClinicaTests`). A consulta nova
+(`PagamentosDeConvenioPorCompetenciaAsync`) só filtra colunas, sem navegação nem agregação.
+
+**CX**: tudo fica atrás da chave `GerenteV2Navegacao`, ligada só para o usuário de homologação. A
+produção não muda. O faturamento continua igual para quem um dia voltar a dar baixa em guia.
+
+## O que não rodou aqui
+
+- A suíte contra o Postgres (a consulta nova é um `Where` simples em colunas).
+- Os testes Windows (`NavegacaoGerenteV2Tests`, que recebeu o teste dos setores com contador). Quem
+  roda os dois é o CI do PR.
