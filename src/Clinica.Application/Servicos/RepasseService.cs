@@ -387,6 +387,16 @@ public sealed class RepasseService
             throw new InvalidOperationException(
                 "O repasse calculado ficou em zero — não há o que pagar neste período.");
 
+        // Nunca pagar duas vezes (18/12/2026): sessão do período que já entrou num fechamento por guia
+        // recebida (o modelo de nov/2026, ainda vivo na tela de Repasses) não pode ser apurada de novo.
+        var jaFechado = (await _repo.FechamentosRepasseAsync(null, profissionalId, ct))
+            .Where(f => !f.Cancelado)
+            .SelectMany(f => f.Itens)
+            .Any(i => i.CanceladoEm is null && i.Natureza == NaturezaItemRepasse.Credito
+                      && i.DataAtendimento >= inicio && i.DataAtendimento <= fim);
+        if (jaFechado)
+            throw new InvalidOperationException(MensagemJaFechadoPorGuia);
+
         var lancamento = new LancamentoFinanceiro
         {
             Data = fim,
@@ -430,6 +440,27 @@ public sealed class RepasseService
         // caixa (ou o contrário) seria pior do que não ter apurado.
         await _repo.SalvarAsync(ct);
         return apurado;
+    }
+
+    /// <summary>A recusa de apurar sessões que o fechamento por guia recebida já pagou.</summary>
+    public const string MensagemJaFechadoPorGuia =
+        "Parte das sessões deste mês já entrou num fechamento de repasse por guia recebida. "
+        + "Cancele aquele fechamento antes de apurar o mês pelo atendimento — senão o profissional recebe duas vezes.";
+
+    /// <summary>
+    /// O repasse do MÊS pelo atendimento (Gerente v2, 18/12/2026): o cálculo de cada profissional e a
+    /// apuração viva que cobre o mês, quando houver. Leituras em fila (mesmo DbContext).
+    /// </summary>
+    public async Task<IReadOnlyList<Modelos.LinhaDoRepasseDoMes>> DoMesAsync(DateOnly mes, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        var calculados = await CalcularAsync(inicio, fim, ct);
+        var apurados = (await _repo.RepassesApuradosAsync(null, ct)).Where(r => !r.Cancelado && r.Sobrepoe(inicio, fim)).ToList();
+        return calculados
+            .Select(c => new Modelos.LinhaDoRepasseDoMes(c,
+                apurados.Where(a => a.ProfissionalId == c.ProfissionalId).OrderByDescending(a => a.CriadoEm).FirstOrDefault()))
+            .ToList();
     }
 
     /// <summary>Há apuração do modelo antigo? Sem nenhuma, a tela nem mostra o botão (D46).</summary>

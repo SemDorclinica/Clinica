@@ -52,6 +52,25 @@ compara as três somas.
 
 ![Previsão](mockups/gerente-v2-etapa-b/previsao-1366.png)
 
+### Repasse do mês e eletro: sempre atendimento (18/12/2026, noite)
+
+A direção fechou a questão: *"Repasse por atendimento, eletro conta pelo atendimento. Sempre
+atendimento, nada de guia."* Na SemDor a guia serve só para cobrar o paciente de trazê-la.
+
+- **Eletro** conta pelo atendimento em todas as contas — Previsão, Demonstrativos, Mesa e repasse.
+  Saiu inteira a exigência do 2º código (baixa ou número real): `Obtido`, "Eletro sem 2º código",
+  `ItensQueContam`, `EntraNaConta`.
+- **Repasse do mês** (aba nova em Equipe e repasse, no lugar de "Repasses", que segue no app do
+  Financeiro): por profissional, as sessões do mês, a base (convênio ao preço da tabela, eletro
+  incluída; particular pelo que entrou), a regra e o valor. **Apurar** lança a saída prevista no
+  caixa; **Cancelar** pede o motivo e desfaz a saída junto. A apuração RECUSA o mês se alguma
+  sessão já entrou num fechamento por guia recebida — é a trava contra pagar duas vezes entre os
+  dois modelos (o fechamento por guia já recusava período apurado).
+- 🧑‍💻 UX: uma tela, um botão por linha, a mesma frase do cálculo no diálogo de confirmação.
+  🛠️ DX: reaproveita `RepasseService.CalcularAsync`/`ApurarAsync`; a conta da linha mora em
+  `ContaDoRepasseDoMes`, com teste (`RepasseDoConvenioPeloAtendidoTests`). 🤝 CX: o repasse sai do
+  que foi atendido, sem esperar convênio nem faturista; o risco de pagar em dobro tem trava no serviço.
+
 ### Folgas e férias, Fornecedores, Projeção
 
 ![Folgas e férias](mockups/gerente-v2-etapa-b/folgas-1366.png)

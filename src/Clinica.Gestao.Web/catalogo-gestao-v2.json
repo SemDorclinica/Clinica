@@ -1829,6 +1829,19 @@
     "componente": "RentabilidadePorConvenio"
    },
    {
+    "chave": "repasse-do-mes",
+    "rotulo": "Repasse do mês",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RepasseDoMes"
+   },
+   {
     "chave": "repasse-medico",
     "rotulo": "Repasse médico",
     "descricao": null,
@@ -1845,7 +1858,7 @@
     "chave": "repasses",
     "rotulo": "Repasses",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -2089,8 +2102,8 @@
       "chave": "gestao-apuracao"
      },
      {
-      "rotulo": "Repasses",
-      "chave": "repasses"
+      "rotulo": "Repasse do mês",
+      "chave": "repasse-do-mes"
      },
      {
       "rotulo": "Regras de repasse",

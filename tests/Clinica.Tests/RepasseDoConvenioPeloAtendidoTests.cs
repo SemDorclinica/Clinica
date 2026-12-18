@@ -179,4 +179,41 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         r.ReceitaVinculada.Should().Be(0m);
         r.Valor.Should().Be(0m);
     }
+
+    [Fact]
+    public async Task Repasse_do_mes_apura_cancela_e_nao_paga_duas_vezes_o_que_o_fechamento_por_guia_pagou()
+    {
+        await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
+        await SessaoAsync(eletro: true, eletroObtida: false);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+        linha.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.AApurar);
+        linha.Valor.Should().Be(175m, "acupuntura + eletro pelo atendimento, a 50%");
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.Resumir([linha]).AApurar.Should().Be(175m);
+
+        var apurado = await _repasses.ApurarAsync(_profissional, Inicio, Fim, null, "gerente");
+        _db.ChangeTracker.Clear();
+        var depois = (await _repasses.DoMesAsync(Inicio)).Single();
+        depois.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.Apurado);
+        depois.Valor.Should().Be(175m);
+        depois.PodeApurar.Should().BeFalse();
+
+        await _repasses.CancelarApuracaoAsync(apurado.Id, "lançado errado", "gerente");
+        _db.ChangeTracker.Clear();
+        (await _repasses.DoMesAsync(Inicio)).Single().Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.AApurar);
+
+        // Um fechamento por guia recebida (modelo de nov/2026) já pagou uma sessão do mês: apurar de novo é recusado.
+        var atendimento = await _db.Atendimentos.SingleAsync();
+        _db.Add(new RepasseFechamento
+        {
+            ProfissionalId = _profissional, Competencia = Inicio, RecebidosAte = Fim, ProfissionalNome = "Dra. Ana",
+            Quantidade = 1, Valor = 53.17m, ConferidoPor = "financeiro",
+            Itens = [new ItemRepasse { Origem = OrigemItemRepasse.Convenio, Chave = "G:1", AtendimentoId = atendimento.Id,
+                PacienteId = _paciente, PacienteNome = "Maria Teste", DataAtendimento = Dia, ConvenioCodigo = Cod, ConvenioNome = "Unimed" }]
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        var deNovo = () => _repasses.ApurarAsync(_profissional, Inicio, Fim, null, "gerente");
+        await deNovo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*fechamento de repasse por guia recebida*");
+    }
 }

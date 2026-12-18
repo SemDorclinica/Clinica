@@ -73,7 +73,7 @@ public static class NavegacaoGerenteV2
             ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
             ("Rentabilidade", "rentabilidade-convenio"), ("Relatórios de guias", "faturamento-relatorios")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
-            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasses", "repasses"),
+            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse do mês", "repasse-do-mes"),
             ("Regras de repasse", "repasse-medico"), ("Folgas e férias", "folgas-ferias")),
         new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
             ("Saldos", "estoque-saldos"), ("Abaixo do mínimo", "estoque-minimo"), ("Validades", "estoque-validades"),
@@ -117,7 +117,10 @@ public static class NavegacaoGerenteV2
         "agenda", "equipe", "consultorio-agenda",
         // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
         // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca.
-        "importar-pacientes"
+        "importar-pacientes",
+        // Repasse por ATENDIMENTO (18/12/2026): o Repasse do mês substitui, na Gestão, os Repasses por guia
+        // recebida — uma porta por pergunta. A tela antiga continua no app do Financeiro e pela chave.
+        "repasses"
     };
 
     /// <summary>
