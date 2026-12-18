@@ -332,11 +332,13 @@
                                     }
                                 </section>
                             }
-                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0)
+                            @* "Horários sem chegada" (nov/2026) entrou no sino e ficou fora das duas frases de vazio: com só ele
+                               não lido, o sino mostrava a linha E "Você está em dia" logo embaixo. *@
+                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="check" /><p>Você está em dia. Nada novo desde a última vez.</p></div>
                             }
-                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && Moldura.Historico.Count == 0)
+                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0 && Moldura.Historico.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="sino" /><p>Nenhum aviso desde que você entrou.</p></div>
                             }

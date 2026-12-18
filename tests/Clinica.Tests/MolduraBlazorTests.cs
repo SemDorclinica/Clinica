@@ -275,7 +275,8 @@ public sealed class MolduraBlazorTests : IDisposable
         public SecaoDoSino<PedidoNoSino> Pedidos => new(true, "1 novo", [new PedidoNoSino(7, "Até 1 atendimento a mais · BSV", "hoje 14:00–15:00", "Joana", true, PedidoNaoLido)], "");
         public SecaoDoSino<RespostaNoSino> Respostas { get; set; } = SecaoDoSino<RespostaNoSino>.Oculta;
         public IReadOnlyList<AvisoDaSessao> Historico => [new AvisoDaSessao("Salvo.", TomNotificacao.Sucesso, "09:12")];
-        public int NaoLidas => (PedidoNaoLido ? 1 : 0) + Respostas.Linhas.Count(r => r.NaoLida);
+        public SecaoDoSino<SemChegadaNoSino> HorariosSemChegada { get; set; } = SecaoDoSino<SemChegadaNoSino>.Oculta;
+        public int NaoLidas => (PedidoNaoLido ? 1 : 0) + Respostas.Linhas.Count(r => r.NaoLida) + HorariosSemChegada.Linhas.Count(r => r.NaoLida);
         public int MarcouTodas { get; private set; }
         public void MarcarTodasComoLidas() { MarcouTodas++; PedidoNaoLido = false; Mudou?.Invoke(); }
         public void AlternarSino() { SinoAberto = !SinoAberto; Mudou?.Invoke(); }
@@ -382,6 +383,25 @@ public sealed class MolduraBlazorTests : IDisposable
         Assert.Contains("Entradas", Marcada());
         tela.Find("#pesquisa-global").KeyDown("Enter");
         Assert.Equal("resultado:primeiro", moldura.Navegou.Last());
+    }
+
+    /// <summary>
+    /// "Horários sem chegada" é o único não lido: o sino mostra a linha e NÃO diz "Você está em dia"
+    /// logo embaixo (a frase de vazio não contava essa seção).
+    /// </summary>
+    [Fact]
+    public void Sino_so_com_horario_sem_chegada_nao_diz_que_esta_em_dia()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            HorariosSemChegada = new(true, "2", [new SemChegadaNoSino("k", "Dra. Bia · 2 horários sem chegada", "desde 18/12 09:00", NaoLida: true)], "")
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        tela.Find(".moldura-sino button").Click();
+        tela.WaitForAssertion(() => Assert.NotEmpty(tela.FindAll(".moldura-popover.sino")));
+        Assert.Contains("Dra. Bia", tela.Find(".sino-lista").TextContent);
+        Assert.DoesNotContain("Você está em dia", tela.Find(".sino-lista").TextContent);
     }
 
     [Fact]
