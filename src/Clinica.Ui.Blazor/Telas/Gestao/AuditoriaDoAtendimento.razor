@@ -1,7 +1,8 @@
 @*
   AUDITORIA DO ATENDIMENTO (26/10, pedido da direção). A pergunta: "como as secretárias estão atendendo no
-  WhatsApp?". O @SemDor pré-avalia uma amostra semanal por secretária, citando as mensagens; a gerente lê, confirma
-  ou corrige — A NOTA QUE VALE É SEMPRE A DELA. Tudo mora no CRM (/api/quality); a tela lê e grava pelo
+  WhatsApp?". O CRM separa uma amostra semanal de conversas por secretária; a gerente lê e dá a nota — o Gerente
+  não usa IA, e a nota sugerida pelo @SemDor saiu inteira da tela (dez/2026, decisão da direção): nem coluna, nem
+  selo, nem nota pré-preenchida no formulário, nem rascunho dele no histórico. Tudo mora no CRM (/api/quality); a tela lê e grava pelo
   AuditoriaDoAtendimentoService, e o que ela afirma (rótulos, tons, frases, a ordem da fila, o formulário e o que
   falta para concluir) vem de AuditoriaNaTela (Application, com teste). Aqui só se desenha.
 
@@ -44,7 +45,7 @@
 
     <div class="aa-faixa" role="note" id="aa-topo">
         <Icone Nome="info" />
-        <p><strong>@AuditoriaNaTela.FaixaDaNota</strong> <span>@AuditoriaNaTela.FaixaDaTransparencia</span></p>
+        <p>@AuditoriaNaTela.FaixaDaTransparencia</p>
     </div>
 
     @if (!Pode(Permissao.VerAuditoria))
@@ -86,7 +87,7 @@
     {
         @if (!painel.Painel.SemDorEnabled)
         {
-            <Aviso Tom="info" Texto="@("O @SemDor não está pré-avaliando a amostra agora: nada novo entra para conferir. As avaliações já feitas continuam aqui, e a amostra semanal é ligada no CRM (fale com o suporte).")" />
+            <Aviso Tom="info" Texto="@("A amostra semanal está desligada no CRM: nada novo entra para conferir. As avaliações já feitas continuam aqui (para ligar, fale com o suporte).")" />
         }
 
         <section class="aa-bloco" aria-label="Por secretária">
@@ -113,7 +114,7 @@
                                 <h3 title="@a.Name">@a.Name</h3>
                                 @if (a.ToReview > 0)
                                 {
-                                    <Selo Tom="aviso" Dica="@("Rascunhos do @SemDor esperando a sua conferência")">@a.ToReview para conferir</Selo>
+                                    <Selo Tom="aviso" Dica="Conversas da amostra esperando a sua avaliação">@a.ToReview para conferir</Selo>
                                 }
                             </header>
                             <div class="aa-sec-nota">
@@ -169,7 +170,7 @@
             {
                 <EstadoVazio Titulo="@(_filtro is null ? "Nada para auditar agora" : "Nada desta secretária na fila")" Icone="ok"
                              Descricao="@(_filtro is null
-                                 ? (painel.Painel.SemDorEnabled ? "Toda semana o @SemDor escolhe algumas conversas encerradas de cada secretária — reclamações e esperas longas primeiro — e elas aparecem aqui." : "A fila se enche quando a amostra semanal do @SemDor está ligada no CRM.")
+                                 ? (painel.Painel.SemDorEnabled ? "Toda semana o CRM separa algumas conversas encerradas de cada secretária — reclamações e esperas longas primeiro — e elas aparecem aqui." : "A fila se enche quando a amostra semanal está ligada no CRM.")
                                  : "É um filtro: escolha Todas para ver a fila inteira.")" />
             }
             else
@@ -183,7 +184,6 @@
                                 <th>Paciente</th>
                                 <th>Motivo</th>
                                 <th>Situação</th>
-                                <th class="direita" title="A nota que o rascunho do @@SemDor daria">@@SemDor</th>
                                 <th class="direita">Nota final</th>
                                 <th class="direita"><span class="aa-sr">Ação</span></th>
                             </tr>
@@ -204,7 +204,6 @@
                                             <Selo Tom="info" Dica="Chegaram mensagens depois da última avaliação: confira de novo.">mudou depois</Selo>
                                         }
                                     </td>
-                                    <td class="direita numero">@AuditoriaNaTela.NotaFinal(i.SuggestedScore)</td>
                                     <td class="direita numero"><span class="aa-nota mini tom-@AuditoriaNaTela.TomDaNotaFinal(i.Score)">@AuditoriaNaTela.NotaFinal(i.Score)</span></td>
                                     <td class="direita">
                                         <button type="button" class="botao mini @(i.State == AuditoriaNaTela.ParaConferir ? "primario" : null)"
@@ -314,10 +313,6 @@
                         {
                             <Aviso Tom="info" Texto="Você já concluiu esta avaliação. Gravar de novo guarda uma nova versão; a anterior fica no histórico." />
                         }
-                        else if (form.PartiuDoSemDor)
-                        {
-                            <Aviso Tom="info" Texto="@("As notas abaixo são a sugestão do @SemDor. Leia a conversa, confirme ou corrija cada uma — a nota que vale é a sua.")" />
-                        }
 
                         @if (det.Detalhe.Findings.Length > 0)
                         {
@@ -351,14 +346,6 @@
                                 <article class="aa-criterio @(focado ? "em-foco" : null)" @key="r.Criterio.Id" @onclick="() => Focar(resp)">
                                     <header>
                                         <h4>@r.Criterio.Title</h4>
-                                        @if (r.ComoOSemDorSugeriu)
-                                        {
-                                            <Selo Tom="info">Sugestão do @@SemDor</Selo>
-                                        }
-                                        else if (r.SugestaoDoSemDor is { } s)
-                                        {
-                                            <Selo Tom="neutro" Dica="@s.Reason">O @@SemDor sugeriu: @AuditoriaNaTela.RotuloDaNota(s.Score)</Selo>
-                                        }
                                     </header>
                                     <p class="aa-guia">@r.Criterio.Guide</p>
                                     <div class="aa-opcoes" role="radiogroup" aria-label="@("Nota de " + r.Criterio.Title)">
@@ -678,7 +665,7 @@
         }
     }
 
-    /// <summary>Abre um item da fila: a conversa composta e o formulário (do rascunho do @SemDor quando a última versão é dele).</summary>
+    /// <summary>Abre um item da fila: a conversa composta e o formulário (em branco quando ainda não há avaliação da gerente).</summary>
     private async Task AbrirAsync(AppQualityItem item)
     {
         if (_painel is not { } painel) return;

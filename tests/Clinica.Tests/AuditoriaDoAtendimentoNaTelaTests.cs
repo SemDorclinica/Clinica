@@ -15,8 +15,8 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// A tela da auditoria do atendimento (26/10), na MESMA <see cref="Raiz"/> e com o MESMO CRM de mentira da prévia:
-/// abre com os cartões por secretária e a fila (o que espera a gerente primeiro), o detalhe nasce da sugestão do
-/// @SemDor, concluir sem o resultado fica INLINE, o rascunho grava e entra no histórico, e os estados do 403 e do
+/// abre com os cartões por secretária e a fila (o que espera a gerente primeiro), o detalhe nasce EM BRANCO (o
+/// Gerente não usa IA: nada da nota sugerida pelo @SemDor), concluir sem nota fica INLINE, o rascunho grava e entra no histórico, e os estados do 403 e do
 /// CRM sem endereço.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
@@ -77,7 +77,10 @@ public sealed class AuditoriaDoAtendimentoNaTelaTests : IClassFixture<BancoDasTe
     {
         var tela = Abrir();
 
-        tela.Find(".aa-faixa").TextContent.Should().Contain(AuditoriaNaTela.FaixaDaNota).And.Contain(AuditoriaNaTela.FaixaDaTransparencia);
+        tela.Find(".aa-faixa").TextContent.Should().Contain(AuditoriaNaTela.FaixaDaTransparencia);
+        // O Gerente não usa IA (dez/2026): nenhuma nota sugerida pelo @SemDor na tela.
+        tela.Markup.Should().NotContain("@SemDor só sugere").And.NotContain("Sugestão do @SemDor").And.NotContain("sugeriu");
+        tela.FindAll(".aa-fila th").Select(th => th.TextContent.Trim()).Should().NotContain("@SemDor");
         tela.FindAll(".aa-sec").Should().NotBeEmpty();
         tela.Find(".aa-sec").TextContent.Should().Contain("no prazo").And.Contain("Sem retorno do paciente");
         // A caixa única do WhatsApp não tem transferência (dez/2026): o número saiu do cartão.
@@ -88,17 +91,20 @@ public sealed class AuditoriaDoAtendimentoNaTelaTests : IClassFixture<BancoDasTe
     }
 
     [Fact]
-    public void O_detalhe_nasce_da_sugestao_do_SemDor_e_concluir_sem_resultado_fica_inline()
+    public void O_detalhe_nasce_em_branco_sem_a_nota_do_SemDor_e_concluir_sem_nota_fica_inline()
     {
         var tela = Abrir();
         AbrirOPrimeiroParaConferir(tela);
 
         tela.Find(".aa-conversa").TextContent.Should().NotBeEmpty();
         tela.FindAll(".aa-m.da-avaliada").Should().NotBeEmpty("as mensagens da secretária avaliada ficam destacadas");
-        tela.Markup.Should().Contain("Sugestão do @SemDor");
+        tela.Markup.Should().NotContain("Sugestão do @SemDor").And.NotContain("sugeriu");
+        tela.FindAll(".aa-opcao[aria-checked='true']").Should().BeEmpty("o rascunho do @SemDor não preenche nota nenhuma");
+        tela.FindAll(".aa-historico li").Select(li => li.TextContent).Should().NotContain(t => t.Contains("@SemDor"));
 
         tela.Clicar(() => tela.FindAll(".aa-botoes button").First(b => b.TextContent.Contains("Confirmar avaliação")));
-        tela.WaitForAssertion(() => tela.Find(".aa-fecho .aviso").TextContent.Should().Contain("resultado"), Prazo);
+        // Em branco, a primeira coisa que falta é a nota do primeiro critério — dita inline, sem gravar nada.
+        tela.WaitForAssertion(() => tela.Find(".aa-fecho .aviso").TextContent.Should().Contain("Dê a nota de"), Prazo);
     }
 
     [Fact]
