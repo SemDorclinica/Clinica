@@ -247,10 +247,10 @@ public sealed class DocumentosDaGestao(
             Cancelar: !doc.Cancelado && pode);
     }
 
-    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc) => ato switch
+    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null) => ato switch
     {
         AtoDoDocumento.SegundaVia => SegundaViaAsync(doc),
-        AtoDoDocumento.Cancelar => CancelarAsync(doc),
+        AtoDoDocumento.Cancelar => CancelarAsync(doc, motivo),
         AtoDoDocumento.NovaVersao => Task.FromResult(new ResultadoDoAto(Frase: "A nova versão do laudo abre na própria tela de Documentos.", EhErro: true)),
         AtoDoDocumento.Enviar => Task.FromResult(new ResultadoDoAto(Frase: "O envio ao paciente é feito pelo formulário da própria tela.", EhErro: true)),
         // Recusa explícita, e não o braço padrão: cair no `_` CANCELARIA o documento.
@@ -287,7 +287,7 @@ public sealed class DocumentosDaGestao(
         }
     }
 
-    private async Task<ResultadoDoAto> CancelarAsync(DocumentoEmitido doc)
+    private async Task<ResultadoDoAto> CancelarAsync(DocumentoEmitido doc, string? motivoDaTela)
     {
         if (doc.Cancelado) return new ResultadoDoAto(Frase: $"{doc.Numero} já está cancelado.", EhErro: true);
         try
@@ -295,7 +295,8 @@ public sealed class DocumentosDaGestao(
             // Cancelar é do mesmo peso de emitir, e cobra o mesmo bit do TIPO.
             SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico");
 
-            var motivo = await dialogos.PerguntarTextoAsync("Cancelar documento",
+            // O motivo vem da tela quando ela já perguntou; sem ele, a pergunta é feita aqui.
+            var motivo = motivoDaTela ?? await dialogos.PerguntarTextoAsync("Cancelar documento",
                 EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
             // Motivo OBRIGATÓRIO: nulo é desistência, e o vazio não é resposta.
             if (string.IsNullOrWhiteSpace(motivo)) return new ResultadoDoAto(Silencioso: true);

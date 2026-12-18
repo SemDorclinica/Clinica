@@ -38,8 +38,14 @@ public interface IDocumentosDaRecepcao
     /// <summary>
     /// Executa um dos atos sobre o documento clínico. A <see cref="AtoDoDocumento.NovaVersao"/> não
     /// chega aqui: a tela a abre no <c>DocumentoForm</c>.
+    /// <para>
+    /// As perguntas dos atos destrutivos são da TELA, em HTML (<c>Dialogos</c>), e chegam prontas:
+    /// <see cref="AtoDoDocumento.Cancelar"/> recebe o <paramref name="motivo"/> (obrigatório — nulo ou em
+    /// branco é desistência e não grava) e <see cref="AtoDoDocumento.TirarDoAr"/> já foi confirmado. Sem
+    /// motivo, a ponte que ainda pergunta por conta própria (a da Gestão web) faz a pergunta dela.
+    /// </para>
     /// </summary>
-    Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc);
+    Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null);
 }
 
 /// <summary>Um documento CLÍNICO já emitido, como os atos precisam vê-lo.</summary>
@@ -132,5 +138,5 @@ public sealed class DocumentosDaRecepcaoIndisponiveis : IDocumentosDaRecepcao
             false, false, false, false, !doc.Cancelado && pode);
     }
 
-    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc) => Task.FromResult(ResultadoDoAto.Indisponivel);
+    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null) => Task.FromResult(ResultadoDoAto.Indisponivel);
 }

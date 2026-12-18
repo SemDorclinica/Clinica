@@ -38,6 +38,17 @@ public static class EmissaoDeDocumentoNaTela
         => $"Por que o documento {numero} ({rotulo}) está sendo cancelado? "
            + "Ele continua na lista, marcado como cancelado — a via impressa não desaparece por ser apagada do sistema.";
 
+    /// <summary>
+    /// A confirmação de "Tirar do ar" (o par do "Renovar link"): o QR impresso que o paciente levou
+    /// para de abrir na hora, e o documento continua guardado. Mora aqui para a tela Blazor e a ponte
+    /// não terem duas frases.
+    /// </summary>
+    public static string PerguntaDoTirarDoAr(string numero)
+        => $"Tirar do ar o link de {numero}?\n\n"
+           + "O QR impresso que o paciente levou para a farmácia para de abrir "
+           + "imediatamente. O documento e a assinatura continuam guardados, e o "
+           + "link pode voltar depois pelo \"Renovar link\".";
+
     /// <summary>Os tipos que se escrevem à mão — a régua de abas do topo da folha.</summary>
     public static IReadOnlyList<TipoDocumentoClinico> Tipos { get; } =
     [
