@@ -300,7 +300,9 @@ public sealed class CatalogoDaGestaoTests
     [Fact]
     public void Os_dois_catalogos_tem_as_mesmas_telas_so_a_barra_muda()
     {
-        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).OrderBy(c => c), CatalogoV2.Todos.Select(i => i.Chave).Where(c => !c.StartsWith("v2-")).OrderBy(c => c));
+        // Menos a produção por GUIAS baixadas, que a v2 não carrega (dez/2026: "nada se baseia por guia").
+        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).Where(c => c != "producao").OrderBy(c => c),
+            CatalogoV2.Todos.Select(i => i.Chave).Where(c => !c.StartsWith("v2-")).OrderBy(c => c));
         // Quem não liga a chave segue com a Gestão e o Financeiro de sempre.
         Assert.Equal(["Gestão", "Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
     }
@@ -379,7 +381,9 @@ public sealed class CatalogoDaGestaoTests
             // Recortes: a tela inteira virou abas (A receber, A pagar) ou mora dentro de outra (o fluxo na Projeção).
             ["contas"] = "A receber e A pagar", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
             // Segunda porta da mesma pergunta pela guia: a Gestão mostra pelo atendimento.
-            ["producao"] = "Produção pela tabela", ["faturamento-resumo"] = "Consultar guias",
+            ["faturamento-resumo"] = "Consultar guias",
+            // A produção por GUIAS baixadas nem existe na v2 (dez/2026): a Gestão mede pela "Produção pela tabela".
+            ["producao"] = "fora da v2",
             // Uma vez só, na implantação.
             ["importar-pacientes"] = "uso de uma vez",
         };
@@ -391,6 +395,20 @@ public sealed class CatalogoDaGestaoTests
         Assert.True(sumiram.Count == 0, "Sem lugar no menu v2: " + string.Join(", ", sumiram));
         foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "taxas" })
             Assert.Contains(chave, agora);
+    }
+
+    /// <summary>
+    /// Direção, dez/2026: "nada, nada se baseia por guia". A produção por guias baixadas não abre na
+    /// gestão v2 nem pela busca nem pelo endereço; o catálogo de antes (e o app Faturamento) a mantêm.
+    /// </summary>
+    [Fact]
+    public void A_producao_por_guias_nao_abre_na_v2_nem_pela_busca()
+    {
+        Assert.Null(CatalogoV2.ItemDe("producao"));
+        Assert.DoesNotContain(CatalogoV2.Todos.SelectMany(i => i.Abas), a => a.Chave == "producao");
+        Assert.NotNull(Catalogo.ItemDe("producao"));
+        // A porta da Gestão para a produção é a do atendimento × tabela.
+        Assert.NotNull(CatalogoV2.ItemDe("producao-atendimento"));
     }
 
     [Fact]

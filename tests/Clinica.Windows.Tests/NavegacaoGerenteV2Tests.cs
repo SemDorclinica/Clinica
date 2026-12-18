@@ -32,6 +32,21 @@ public class NavegacaoGerenteV2Tests
         Assert.True(faltam.Count == 0, "Abas sem tela: " + string.Join(", ", faltam));
     }
 
+    /// <summary>
+    /// Direção, dez/2026: na Gestão "nada se baseia por guia". A produção por guias baixadas
+    /// (<c>producao</c>) não existe na v2 — nem como item oculto, que ainda abriria pela chave e pela
+    /// busca. O app Faturamento a mantém (o módulo do Financeiro segue declarando o item).
+    /// </summary>
+    [Fact]
+    public void A_producao_por_guias_nao_existe_na_v2_nem_pela_chave()
+    {
+        var itens = ItensDoGerente();
+        Assert.Contains(itens, i => i.Chave == ChavesSuite.Producao);
+        var reorganizados = NavegacaoGerenteV2.Aplicar(itens);
+        Assert.DoesNotContain(reorganizados, i => i.Chave == ChavesSuite.Producao);
+        Assert.DoesNotContain(reorganizados.SelectMany(i => i.Abas), a => a.Chave == ChavesSuite.Producao);
+    }
+
     [Fact]
     public void Os_contadores_de_pendencia_apontam_para_setores_do_mapa()
     {

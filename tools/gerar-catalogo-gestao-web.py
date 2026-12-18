@@ -71,10 +71,14 @@ def mapa_v2(consts):
     rec = rec[:rec.index('};')]
     na_recepcao = set(re.findall(r'"([^"]+)"', rec))
     # Os rótulos que a v2 troca ("Marcar" → "Marcar atendimento").
+    # As telas que a v2 não carrega (nem busca, nem endereço).
+    fora = t[t.index('ForaDaV2 ='):]
+    fora = fora[:fora.index('};')]
+    fora_da_v2 = {resolver(x, consts) for x in re.findall(r'("[^"]+"|ChavesSuite\.\w+)', fora)}
     rot = t[t.index('Rotulos ='):]
     rot = rot[:rot.index('};')]
     rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
-    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos
+    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2
 
 
 def texto(s):
@@ -229,7 +233,11 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel), rotulos = mapa_v2(consts)
+        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2 = mapa_v2(consts)
+        for chave in fora_da_v2:
+            itens.pop(chave, None)
+            for i in itens.values():
+                i['abas'] = [a for a in i['abas'] if a['chave'] != chave]
         for chave in escondidos:
             if chave in itens:
                 itens[chave]['oculto'] = True

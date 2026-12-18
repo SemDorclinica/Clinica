@@ -1658,19 +1658,6 @@
     "componente": "PrecosDoParticular"
    },
    {
-    "chave": "producao",
-    "rotulo": "Produção",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Producao"
-   },
-   {
     "chave": "producao-atendimento",
     "rotulo": "Produção pela tabela",
     "descricao": null,

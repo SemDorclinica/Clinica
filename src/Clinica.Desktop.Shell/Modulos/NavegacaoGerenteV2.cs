@@ -108,8 +108,6 @@ public static class NavegacaoGerenteV2
         "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "precos", "marketing", "taxas",
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
         "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
-        // A produção que conta GUIAS baixadas (conferência do balcão): a Gestão mostra a "Produção pela tabela".
-        "producao",
         ChavesSuite.FaturamentoTiss, "estoque", "faturamento-resumo",
         // As telas inteiras de antes, cujos recortes viraram abas (A receber e A pagar, os recortes do Estoque):
         // a chave segue abrindo a tela, só não ganha linha própria.
@@ -120,6 +118,18 @@ public static class NavegacaoGerenteV2
         // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
         // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca.
         "importar-pacientes"
+    };
+
+    /// <summary>
+    /// As telas que a v2 NÃO carrega: nem linha, nem aba, nem busca, nem endereço. Diferente de
+    /// <see cref="Escondidos"/> (sem linha, mas abre pela chave). A "producao" conta GUIAS baixadas, e a
+    /// direção decidiu (dez/2026) que na Gestão "nada se baseia por guia": o número de produção é a
+    /// "Produção pela tabela" (atendimento × tabela). No app Faturamento ela segue como está.
+    /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ForaDaV2 = new HashSet<string>(StringComparer.Ordinal)
+    {
+        ChavesSuite.Producao
     };
 
     /// <summary>
@@ -163,6 +173,7 @@ public static class NavegacaoGerenteV2
         foreach (var item in itens)
         {
             if (definidas.Contains(item.Chave)) continue; // refeito abaixo, com as abas e o grupo da v2
+            if (ForaDaV2.Contains(item.Chave)) continue;   // nem pela chave: a v2 não tem esta tela
             var oculto = item.Oculto || Escondidos.Contains(item.Chave);
             if (Rotulos.TryGetValue(item.Chave, out var rotulo))
             {
