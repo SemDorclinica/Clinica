@@ -90,6 +90,17 @@ public sealed class ProducaoPorAtendimentoService
     public static string ChaveDoConvenio(Paciente p) => p.ConvenioCodigo ?? p.Convenio.ToString();
 
     /// <summary>
+    /// O atendimento entra na produção de convênio? Realizado (presença confirmada), não estornado,
+    /// não particular (<see cref="SessaoParticular"/>) e com alguma sessão que conte (nem todas
+    /// NaoAplicavel). A pergunta num lugar só: quem só CONTA (os avisos da Mesa, o "sem valor" do
+    /// Resultado do mês) usa a mesma resposta que <see cref="DeConvenioAsync"/> valora.
+    /// </summary>
+    public static bool ContaComoConvenio(Atendimento a)
+        => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null
+           && !SessaoParticular.Eh(a.Paciente, a.Particular)
+           && a.Codigos.Any(c => c.Status != StatusCodigo.NaoAplicavel);
+
+    /// <summary>
     /// Os atendimentos de convênio realizados no período, pela data do ATENDIMENTO. Fica de
     /// fora o que não é realização de convênio: sem presença confirmada, estornado, atendido
     /// como particular ou sem nenhuma guia que conte (todas NaoAplicavel).
@@ -113,10 +124,8 @@ public sealed class ProducaoPorAtendimentoService
             // Particular é a pergunta de SessaoParticular: a sessão marcada assim OU a ficha cujo
             // convênio não gera guia (o PARTICULAR do catálogo). Só olhar a marca deixava a ficha
             // particular com guia antiga contar como "convênio Particular, sem preço na tabela".
-            if (a.RealizadoEm is null || a.EstornadoEm is not null || a.Paciente is null || SessaoParticular.Eh(a.Paciente, a.Particular)) continue;
-
+            if (!ContaComoConvenio(a)) continue;
             var codigos = a.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
-            if (codigos.Count == 0) continue;
 
             // Cada guia do atendimento tem o seu preço (consulta, preventivo…). Uma sem preço
             // na tabela deixa o atendimento marcado, sem inventar valor para ela.

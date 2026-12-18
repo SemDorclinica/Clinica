@@ -95,9 +95,12 @@ public sealed class DinheiroNaTelaTests : IDisposable
     {
         var com = new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, 3, 1);
         DinheiroNaTela.ProducaoSemValor(com).Should()
-            .Be("3 guias baixadas e 1 sessão particular do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.");
+            .Be("3 atendimentos de convênio e 1 atendimento particular do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.");
 
-        var sem = com with { GuiasSemReceita = 0, SessoesParticularesSemReceita = 0 };
+        DinheiroNaTela.ProducaoSemValor(com with { SessoesParticularesSemReceita = 0, AtendimentosDeConvenioSemValor = 1 }).Should()
+            .Be("1 atendimento de convênio do mês ainda sem valor lançado — fica fora deste número, que está abaixo do real.");
+
+        var sem = com with { AtendimentosDeConvenioSemValor = 0, SessoesParticularesSemReceita = 0 };
         DinheiroNaTela.ProducaoSemValor(sem).Should().BeNull();
     }
 
@@ -221,8 +224,42 @@ public sealed class DinheiroNaTelaTests : IDisposable
         c.ReceitaRecebida.Should().Be(300m);
         c.ReceitaAReceber.Should().Be(500m);
         c.Despesas.Should().Be(0m);
-        c.GuiasSemReceita.Should().Be(0);
+        c.AtendimentosDeConvenioSemValor.Should().Be(0);
         c.SessoesParticularesSemReceita.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Producao_sem_valor_conta_atendimentos_e_a_baixa_da_guia_nao_muda_a_conta()
+    {
+        var atendimentos = new AtendimentoService(_repo);
+        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia)
+        {
+            var paciente = new Paciente { Nome = $"P {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
+            await _repo.AdicionarPacienteAsync(paciente);
+            await _repo.SalvarAsync();
+            var r = await atendimentos.LancarAsync(paciente.Id, new DateOnly(2026, 10, 5), ModalidadeAtendimento.AcupunturaSimples);
+            return r.Atendimento;
+        }
+        var unimed = await AtendeAsync("Unimed", Convenio.UnimedPadrao);
+        await AtendeAsync("Unimed", Convenio.UnimedPadrao);
+        await AtendeAsync("Amil", Convenio.Amil);
+        var servico = new ResultadoMensalService(_repo);
+
+        (await servico.CompetenciaDoMesAsync(2026, 10)).AtendimentosDeConvenioSemValor.Should().Be(3);
+
+        // Baixar a guia não dá valor a ninguém: a conta é do atendimento e do dinheiro.
+        foreach (var c in unimed.Codigos) { c.Status = StatusCodigo.Baixado; c.DataBaixa = new DateOnly(2026, 10, 6); }
+        await _repo.SalvarAsync();
+        (await servico.CompetenciaDoMesAsync(2026, 10)).AtendimentosDeConvenioSemValor.Should().Be(3);
+
+        // O convênio registrou o pagamento do mês (Demonstrativos): os atendimentos dele têm valor.
+        var financeiro = new FinanceiroService(_repo);
+        await new DemonstrativosService(_repo, new PrecoConvenioService(_repo),
+                new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo)), financeiro)
+            .RegistrarPagamentoAsync("Unimed", new DateOnly(2026, 10, 1), Hoje, 200m, null, "gerente", Hoje);
+        var c1 = await servico.CompetenciaDoMesAsync(2026, 10);
+        c1.AtendimentosDeConvenioSemValor.Should().Be(1);
+        DinheiroNaTela.ProducaoSemValor(c1).Should().StartWith("1 atendimento de convênio do mês ainda sem valor lançado");
     }
 
     [Fact]

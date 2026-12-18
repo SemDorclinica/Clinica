@@ -134,14 +134,15 @@ public static class DinheiroNaTela
     /// </summary>
     public static string? ProducaoSemValor(ResultadoPorCompetencia c)
     {
-        if (c.GuiasSemReceita is not { } guias || c.SessoesParticularesSemReceita is not { } sessoes)
+        if (c.AtendimentosDeConvenioSemValor is not { } convenio || c.SessoesParticularesSemReceita is not { } sessoes)
             return "Não foi possível conferir se há produção do mês sem valor lançado.";
-        if (guias == 0 && sessoes == 0) return null;
+        if (convenio == 0 && sessoes == 0) return null;
 
         var partes = new List<string>(2);
-        if (guias > 0) partes.Add(guias == 1 ? "1 guia baixada" : $"{guias} guias baixadas");
-        if (sessoes > 0) partes.Add(sessoes == 1 ? "1 sessão particular" : $"{sessoes} sessões particulares");
-        return $"{string.Join(" e ", partes)} do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.";
+        if (convenio > 0) partes.Add(convenio == 1 ? "1 atendimento de convênio" : $"{convenio} atendimentos de convênio");
+        if (sessoes > 0) partes.Add(sessoes == 1 ? "1 atendimento particular" : $"{sessoes} atendimentos particulares");
+        var total = convenio + sessoes;
+        return $"{string.Join(" e ", partes)} do mês ainda sem valor lançado — {(total == 1 ? "fica" : "ficam")} fora deste número, que está abaixo do real.";
     }
 
     /// <summary>

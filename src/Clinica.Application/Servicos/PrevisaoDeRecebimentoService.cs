@@ -82,28 +82,19 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     /// Os avisos de <see cref="AvisosDosAtendimentosAsync"/> para o mês de <paramref name="hoje"/>, sem
     /// valorar os atendimentos: quem só precisa dos avisos (o contador da barra do Gerente v2) não
     /// resolve preço. Os convênios são os dos MESMOS atendimentos de <see cref="AtendimentosDoMesAsync"/>
-    /// (mesmo filtro, <see cref="ContaComoConvenio"/>); o teste compara as duas formas.
+    /// (mesmo filtro, <see cref="ProducaoPorAtendimentoService.ContaComoConvenio"/>); o teste compara as duas formas.
     /// </summary>
     public async Task<AvisosDaPrevisao> AvisosDoMesAsync(DateOnly hoje, CancellationToken ct = default)
     {
         var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
         var convenios = (await repo.AtendimentosNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct))
-            .Where(ContaComoConvenio)
+            .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
             .Select(a => ProducaoPorAtendimentoService.ChaveDoConvenio(a.Paciente!))
             .ToList();
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
         return new AvisosDaPrevisao(ConveniosSemPrazo(convenios, prazos), AvisosDePrecoDoConvenio.Montar(tabela, hoje));
     }
-
-    /// <summary>
-    /// O filtro de <see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/> sem a parte do preço:
-    /// realizado, não estornado, de convênio e com alguma sessão que conte.
-    /// </summary>
-    private static bool ContaComoConvenio(Atendimento a)
-        => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null
-           && !SessaoParticular.Eh(a.Paciente, a.Particular)
-           && a.Codigos.Any(c => c.Status != StatusCodigo.NaoAplicavel);
 
     private async Task<IReadOnlyList<AtendimentoNaPrevisao>> LerAtendimentosAsync(
         DateOnly inicio, DateOnly fim, IReadOnlyDictionary<string, PrazoDePagamento> prazos, CancellationToken ct)
