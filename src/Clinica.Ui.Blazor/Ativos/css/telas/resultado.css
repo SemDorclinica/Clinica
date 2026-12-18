@@ -37,3 +37,6 @@
   .resultado-passo b{overflow:visible;text-overflow:clip}
   .resultado-operador{padding:var(--space-1) 0;font-size:var(--text-body-size)}
 }
+/* Linha de categoria dentro da DRE: recuada e miúda, sem o bloco do .secundario (que é display:block). */
+.resultado-categoria th{padding-left:var(--space-4);font-weight:400;color:var(--texto-secundario)}
+.resultado-categoria td{font-size:var(--text-small-size);color:var(--texto-secundario)}
