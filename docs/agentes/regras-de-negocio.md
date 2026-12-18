@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (201 tópicos, na ordem do arquivo)
+## Índice (202 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -212,6 +212,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números (dez/2026)
 - Financeiro e faturamento depois da homologação de 11/12/2026: datas digitadas, data do fluxo, categoria da origem e as travas de gravação dupla
 - Sexo "a conferir" da importação trava só a guia do convênio (G6-A1, decisão do dono 12/12/2026)
+- Gestão pelo atendimento, não pela guia: previsto, recebido do convênio por competência e repasse (dez/2026)
 
 ---
 
@@ -5300,3 +5301,18 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     não recalcula o código já gerado.
   - **Não implementado (R8-A3, recusado pelo dono em 12/12/2026):** travar a guia sem número de
     carteirinha. Aguarda a decisão final; não implemente.
+
+- **Gestão pelo atendimento, não pela guia: previsto, recebido do convênio por competência e repasse (dez/2026)** — decisão da direção, 18/12/2026: a clínica não tem faturista para dar baixa e conferir
+  guia, então nenhum número da Gestão espera por ela.
+  - **Previsto** = atendimento × preço da tabela (`PrecoConvenioService.Escolher`); a eletro só conta
+    com o 2º código obtido; atendimento sem preço é contado e fica fora da soma.
+  - **Recebido do convênio** = o crédito registrado em Demonstrativos ("Registrar pagamento"): uma
+    entrada REALIZADA com `ConvenioCodigo`, `Data` = 1º dia do mês ATENDIDO (competência) e sem vínculo
+    com código, atendimento, horário ou pacote (`PrevisaoDeRecebimentoService.EhPagamentoDoConvenio`).
+    ⚠️ Lê-se por COMPETÊNCIA (`PagamentosDeConvenioPorCompetenciaAsync`), não pelo dia do crédito: o
+    `LancamentosNoPeriodoAsync` filtra o realizado pelo PAGAMENTO e jogaria dezembro em janeiro.
+  - É a fonte ÚNICA do Recebido: Demonstrativos, Previsão (`DemonstrativosDoMes.AplicarNaPrevisao`,
+    quita o mais antigo primeiro, previsto intocado) e Mesa (`PrevisaoDeRecebimentoDoMes.Montar`, tira do
+    a apurar e depois do validado). Teste: `DemonstrativosDoMesTests`.
+  - Não use `Baixado`, lote ou número de guia como condição para ter VALOR na Gestão. Guia/TISS ficam
+    no setor Guias. Direção completa em `docs/gerente-v2-direcao.md`.
