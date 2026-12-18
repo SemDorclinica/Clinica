@@ -64,7 +64,7 @@
             <div class="cartao-titulo">
                 <div>
                     <h2>Por convênio</h2>
-                    <p>@Formato.Mes(_mes) · faixa pelo vencimento lançado; sem data de pagamento a guia fica em A vencer.</p>
+                    <p>@Formato.Mes(_mes) · faixa pelo vencimento lançado; sem data de pagamento o atendimento fica em A vencer.</p>
                 </div>
                 <div class="segmentado" role="group" aria-label="Faixa de vencimento">
                     <button type="button" aria-pressed="@(_faixa is null ? "true" : "false")" @onclick="() => TrocarFaixa(null)">Todas</button>
@@ -77,7 +77,7 @@
             </div>
             @if (visiveis.Count == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nenhuma guia nesta faixa"
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento nesta faixa"
                              Descricao="Escolha outra faixa ou outro mês para ver os atendimentos dos convênios." />
             }
             else
