@@ -146,6 +146,43 @@ de ninguém conferindo guia, e cada passo cabe num PR pequeno.
 - Senha extra para estornar, cancelar recebimento e mudar preço (como o PIN do Salte).
 - NFS-e: depende de integração com a prefeitura. É decisão comercial antes de ser código.
 
+## A noite de 18/12/2026: tudo pelo atendimento, sem WPF
+
+A direção pediu, antes de dormir: *"Repasse por atendimento, eletro conta pelo atendimento. Sempre
+atendimento, nada de guia"*, a top bar melhor e nenhum sinal de WPF. O roteiro do que conferir em
+homologação, aba por aba, está em [`gerente-v2-roteiro-de-homologacao.md`](gerente-v2-roteiro-de-homologacao.md).
+
+| Assunto | Commits | Onde |
+|---|---|---|
+| Valor pelo atendimento, guia só lembrete ao paciente | `bc03d39b` `726fe9be` | Previsão, Demonstrativos, Mesa, Pendências |
+| Repasse do mês (apurar e cancelar, regra item a item) | `de3bf95c` `f3936125` | Equipe e repasse |
+| Sessões sem regra e vocabulário de sessão nas Regras de repasse | `08ffcb12` `b34f2f73` `92593332` `c1eba87c` `a153df01` | Equipe e repasse |
+| Margem por sessão pelos itens do repasse, sem rateio | `1abbac40` | Resultados |
+| Rentabilidade por convênio e Produção pela tabela | `53cb48c1` `ab0c3d91` `3bc3f2a7` `5878f613` | Resultados |
+| Evolução mês a mês (produção, repasse, recebido) | `53971b3a` | Produção pela tabela |
+| DRE gerencial, despesas por categoria, ponto de equilíbrio, variação sobre o mês anterior | `cbcce5ae` `6b6ea541` `76383ec7` `19f91337` `718a3488` `f455d98b` | Resultado do mês, Repasse do mês |
+| Saúde dos pacientes (retenção, abandono, ticket médio, LTV) | `dc115e12` `d1dee49e` | Visão geral |
+| Ocupação por sala e faltas por convênio | `bc9b4cf4` `68dfe2dc` `157309f1` | Indicadores |
+| Mesa: guias a pedir ao paciente; saem os alertas de guia sem receita e de prazo vencido | `860d0954` `f17ec13b` `94f36680` `5e26b831` `97925a39` `90ecb70a` | Mesa e pauta |
+| Barra do topo (hierarquia, foco, transição; marca sem setor repetido até 1280) | `c50d357b` `a40ca3c7` `11b12a3e` | Moldura |
+| Sem WPF: diálogos, partida e componentes mortos | `4d311591` `869da0f2` `4644f568` `8df5832f` `592d08c4` `7e116597` `d1438025` `5b37b7db` | Documentos, partida, suíte |
+| Varredura a 1024 das 106 abas | `bd3f2c13` `56b4f580` | Grade da agenda |
+| Correção do job postgres do CI (semente da sala × bloqueio) | `39fd0ea6` `f1e4850f` | Prévia, convenções |
+
+O que ficou de propósito: a Segunda via de documento segue com a caixa "Salvar como" do Windows
+(a Gestão web abre a prévia, e mudar trocaria o gesto); o Financeiro mantém o fechamento por guia
+recebida e o texto "por guia" (é outra tela, outro app); o cálculo antigo `RepasseService.CalcularAsync`
+não tem mais tela que o chame, mas ainda tem testes, e sai numa rodada própria.
+
+🧑‍💻 **UX**: as telas mostram o que foi ATENDIDO no mês, sem esperar baixa. Toda tela nova ou mexida
+foi fotografada a 1366 e 1024 (várias também a 1280), em `mockups/gerente-v2-etapa-b/`. Percentual
+sem base sai como traço, nunca zero; base do mês anterior zero ou negativa não gera nota.
+🛠️ **DX**: uma conta só para o repasse (`RepasseService.DoMesAsync`), que a Margem, a DRE, a evolução e as
+Regras de repasse leem; nenhuma migration nova; regra pura na Application com teste em cada peça.
+🤝 **CX**: tudo atrás da chave `GerenteV2Navegacao` (só o usuário de homologação). Nada em produção,
+nenhum release. Os números da prévia (ponto de equilíbrio absurdo, repasse perto da produção) vêm dos
+dados fictícios, que quase não têm preço de tabela: conferir com os números reais na homologação.
+
 ## 🧑‍💻 UX · 🛠️ DX · 🤝 CX desta etapa
 
 **UX**: cada aba nova abre com uma frase curta do que fazer. A gerente registra o pagamento do
