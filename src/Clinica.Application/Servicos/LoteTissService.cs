@@ -59,11 +59,15 @@ public sealed class LoteTissService
     /// operadora única e para os testes do fluxo legado.
     /// </summary>
     public async Task<LoteTiss?> CriarAsync(DateOnly inicio, DateOnly fim, string? registroAnsOperadora,
-        string? operador = null, string? convenioCodigo = null, CancellationToken ct = default)
+        string? operador = null, string? convenioCodigo = null, CancellationToken ct = default,
+        IReadOnlyCollection<int>? somenteCodigos = null)
     {
         var codigos = await _repo.CodigosBaixadosSemLoteAsync(inicio, fim, ct);
         if (convenioCodigo is not null)
             codigos = codigos.Where(c => ConvenioDaGuia(c) == convenioCodigo).ToList();
+        // D56: o lote de UM modelo de guia (consulta ou SP/SADT) da operadora — a tela separa.
+        if (somenteCodigos is not null)
+            codigos = codigos.Where(c => somenteCodigos.Contains(c.Id)).ToList();
         if (codigos.Count == 0)
             return null;
 

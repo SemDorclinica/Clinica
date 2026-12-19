@@ -331,7 +331,8 @@
             {
                 // O registro ANS é o DA OPERADORA quando o catálogo o tem; sem ele, o global.
                 var registro = CatalogoConvenios.RegistroAns(grupo.ConvenioCodigo) ?? dados.RegistroAnsOperadora;
-                var lote = await lotes.CriarAsync(_inicio, _fim, registro, Operador, convenioCodigo: grupo.ConvenioCodigo);
+                var lote = await lotes.CriarAsync(_inicio, _fim, registro, Operador, convenioCodigo: grupo.ConvenioCodigo,
+                    somenteCodigos: grupo.Modelo is null ? null : grupo.Guias.Select(g => g.Id).ToHashSet());
                 if (lote is null) continue; // outra máquina exportou estas guias no meio-tempo
 
                 var xml = tiss.GerarLoteXml(lote.Codigos.ToList(), dados.ComRegistroAns(registro), lote.Numero.ToString());

@@ -273,6 +273,29 @@ public sealed class TissExportService
     }
 
     /// <summary>
+    /// D56: as guias separadas pelo MODELO em que saem no XML. O <c>guiasTISS</c> do padrão leva
+    /// um tipo de guia só (consulta OU SP/SADT): consulta e SP/SADT da mesma operadora no mesmo
+    /// período viram dois lotes. A separação é a MESMA de <see cref="GerarLoteXml"/> (por
+    /// atendimento, consultas à parte, conferidas uma a uma), e o modelo, o mesmo de CriarGuia.
+    /// </summary>
+    public static IReadOnlyList<(ModeloDaGuiaTiss Modelo, IReadOnlyList<CodigoFaturamento> Codigos)> SepararPorModelo(
+        IEnumerable<CodigoFaturamento> codigos)
+        => codigos
+            .GroupBy(c => c.AtendimentoId)
+            .SelectMany(g => SepararGuias(g))
+            .SelectMany(SepararConferidas)
+            .GroupBy(ModeloDaGuia)
+            .OrderBy(g => g.Key)
+            .Select(g => (g.Key, (IReadOnlyList<CodigoFaturamento>)g.SelectMany(x => x).ToList()))
+            .ToList();
+
+    /// <summary>O modelo em que <see cref="CriarGuia"/> escreve a guia.</summary>
+    private static ModeloDaGuiaTiss ModeloDaGuia(IReadOnlyList<CodigoFaturamento> grupo)
+        => grupo is [{ GuiaAns: { } ans }]
+            ? GuiaAnsNaBaixa.ModeloDe(ans)
+            : grupo.All(c => EhConsulta(c.Tipo)) ? ModeloDaGuiaTiss.Consulta : ModeloDaGuiaTiss.SpSadt;
+
+    /// <summary>
     /// Consulta pura vira guia de consulta; qualquer procedimento (acupuntura, eletro, BSV,
     /// preventivo) vira guia SP/SADT, como as operadoras esperam no 4.01.
     /// </summary>

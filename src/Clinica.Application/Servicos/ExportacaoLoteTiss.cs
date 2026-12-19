@@ -22,24 +22,42 @@ public static class ExportacaoLoteTiss
     /// <summary>Quantos problemas de validação por lote entram no aviso.</summary>
     public const int ProblemasPorLote = 6;
 
-    /// <summary>As guias candidatas de UMA operadora — um lote, um XML.</summary>
-    public sealed record GrupoDeOperadora(string ConvenioCodigo, string Nome, IReadOnlyList<CodigoFaturamento> Guias);
+    /// <summary>As guias candidatas de UMA operadora (e de um modelo de guia) — um lote, um XML.</summary>
+    public sealed record GrupoDeOperadora(string ConvenioCodigo, string Nome, IReadOnlyList<CodigoFaturamento> Guias)
+    {
+        /// <summary>D56: o modelo, quando a operadora tem guias dos dois no período (o nome diz qual).</summary>
+        public ModeloDaGuiaTiss? Modelo { get; init; }
+    }
 
     /// <summary>
     /// UM LOTE POR OPERADORA (parcela 60): o XML tem um destino só. Agrupa pela MESMA
     /// resolução do serviço (<see cref="LoteTissService.ConvenioDaGuia"/>) e ordena pelo nome
     /// do catálogo — o que a confirmação lista e a ordem em que os lotes nascem.
+    /// D56: e UM LOTE POR MODELO DE GUIA — o <c>guiasTISS</c> do padrão leva um tipo só, então a
+    /// operadora com consulta e SP/SADT no período sai em dois lotes ("— consultas", "— SP/SADT").
     /// </summary>
     public static IReadOnlyList<GrupoDeOperadora> Agrupar(IEnumerable<CodigoFaturamento> candidatas)
         => candidatas
             .GroupBy(LoteTissService.ConvenioDaGuia)
-            .Select(g => new GrupoDeOperadora(g.Key, CatalogoConvenios.Nome(g.Key), g.ToList()))
+            .SelectMany(g =>
+            {
+                var nome = CatalogoConvenios.Nome(g.Key);
+                var modelos = TissExportService.SepararPorModelo(g);
+                return modelos.Count <= 1
+                    ? [new GrupoDeOperadora(g.Key, nome, g.ToList())]
+                    : modelos.Select(m => new GrupoDeOperadora(g.Key, $"{nome} — {NomeDoModelo(m.Modelo)}", m.Codigos) { Modelo = m.Modelo });
+            })
             .OrderBy(g => g.Nome, StringComparer.CurrentCulture)
             .ToList();
 
+    private static string NomeDoModelo(ModeloDaGuiaTiss modelo)
+        => modelo == ModeloDaGuiaTiss.SpSadt ? "SP/SADT" : "consultas";
+
     /// <summary>A pergunta "Um lote por operadora" — só existe com duas ou mais.</summary>
     public static string ConfirmacaoDeOperadoras(IReadOnlyList<GrupoDeOperadora> grupos)
-        => "As guias do período são de " + grupos.Count + " operadoras — sai um lote (e um XML) para cada uma:\n\n• " +
+        => (grupos.Any(g => g.Modelo is not null)
+               ? $"As guias do período saem em {grupos.Count} lotes — um por operadora e por modelo de guia (consulta ou SP/SADT), cada um com o seu XML:\n\n• "
+               : "As guias do período são de " + grupos.Count + " operadoras — sai um lote (e um XML) para cada uma:\n\n• ") +
            string.Join("\n• ", grupos.Select(g => $"{g.Nome}: {g.Guias.Count} guia(s)")) +
            "\n\nGerar os lotes?";
 

@@ -72,6 +72,22 @@ public class LoteTissServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task D56_lote_de_um_modelo_so_leva_so_as_guias_pedidas_e_as_outras_continuam_candidatas()
+    {
+        await CriarCodigoBaixadoAsync("9001", Convenio.UnimedIntercambio);
+        await CriarCodigoBaixadoAsync("9002", Convenio.UnimedIntercambio);
+        var inicio = new DateOnly(2026, 7, 1);
+        var fim = new DateOnly(2026, 7, 31);
+        var candidatas = await _lotes.CandidatasAsync(inicio, fim);
+        var primeira = candidatas.OrderBy(c => c.Id).First().Id;
+
+        var lote = await _lotes.CriarAsync(inicio, fim, "326305", convenioCodigo: "UnimedIntercambio", somenteCodigos: [primeira]);
+
+        lote!.Codigos.Select(c => c.Id).Should().Equal(primeira);
+        (await _lotes.CandidatasAsync(inicio, fim)).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task CriarLote_PorOperadora_SeparaAsGuias_ENaoPrendeAsDasOutras()
     {
         // O defeito que isto fixa: o "lote do período" engolia as guias de TODAS as
