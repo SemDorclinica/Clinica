@@ -153,9 +153,10 @@
             <Kpi Rotulo="Sessões sem evolução" Icone="historico" Tom="@(p.SessoesSemEvolucao > 0 ? "aviso" : null)"
                  Valor="@p.SessoesSemEvolucao.ToString(Formato.PtBr)"
                  Nota="@(p.SessoesSemEvolucaoComGuia == 0 ? "nenhuma com guia emitida" : $"{p.SessoesSemEvolucaoComGuia} já com guia emitida")">
-                @* A lista da CLÍNICA (aba "Sem evolução" da Agenda), não o Meu dia de quem está logado:
-                   o número é da clínica inteira, e o Meu dia da gerente mostraria só as sessões dela. *@
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("consultorio-registros-pendentes")'>Ver sessões<Icone Nome="direita" /></button>
+                @* A lista da CLÍNICA (aba "Sem evolução" da Agenda, a porta da equipe), não o Meu dia de quem
+                   está logado: o número é da clínica inteira, e a lista do Clínico da gerente com médico ligado
+                   mostrava só as sessões dela (D69: o cartão dizia 177 e a lista abria 53). *@
+                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("agenda-sem-evolucao")'>Ver sessões<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Não vêm ou sem resposta" Icone="pessoas" Tom="@(p.PacientesNaoVem > 0 ? "aviso" : null)"
                  Valor="@((p.PacientesNaoVem + p.LembretesSemResposta).ToString(Formato.PtBr))"

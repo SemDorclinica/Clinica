@@ -15,7 +15,8 @@
 @inherits TelaBase
 
 <div class="pagina con-pendentes @(_carregando && _carregou ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Consultório · Minha agenda" Titulo="Sessões sem evolução"
+    @* Pela porta da equipe (SessoesSemEvolucaoDaEquipe), o sobretítulo não diz "Minha agenda" (D69). *@
+    <CabecalhoPagina Sobretitulo="@(PortaDaEquipe ? MinhaSemanaNaTela.SobretituloSemEvolucaoDaEquipe : "Consultório · Minha agenda")" Titulo="Sessões sem evolução"
                      Subtitulo="@(_carregou ? _resumo : "O que foi atendido e continua sem evolução escrita.")">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -118,6 +119,14 @@
 
     private IPostoDoConsultorio Posto => Servicos.GetService<IPostoDoConsultorio>() ?? PostoDoConsultorioIndisponivel.Instancia;
 
+    /// <summary>
+    /// Aberta pela porta DA EQUIPE (Agenda › Sem evolução e o "Ver sessões" da Mesa): quem não atende vê
+    /// a dívida da clínica inteira, a mesma que o cartão da Mesa conta, mesmo com médico ligado (D69).
+    /// </summary>
+    [Parameter] public bool EntradaDaEquipe { get; set; }
+
+    private bool PortaDaEquipe => MinhaSemanaNaTela.ListaDaEquipe(SessaoUsuario.Atual.Perfil, EntradaDaEquipe);
+
     protected override Task OnInitializedAsync() => CarregarAsync();
 
     /// <summary>Voltou à aba (ou de uma evolução escrita): relê por trás, sem apagar a lista.</summary>
@@ -138,8 +147,8 @@
         try
         {
             var sessao = SessaoUsuario.Atual;
-            var profissionalId = PostoDoConsultorioNaTela.ProfissionalDaLista(sessao);
-            var motivo = PostoDoConsultorioNaTela.MotivoDaLista(sessao);
+            var profissionalId = MinhaSemanaNaTela.ProfissionalDaLista(sessao, EntradaDaEquipe);
+            var motivo = MinhaSemanaNaTela.MotivoDaLista(sessao, EntradaDaEquipe);
             var hoje = DateOnly.FromDateTime(DateTime.Today);
 
             IReadOnlyList<RegistroPendente> pendentes;

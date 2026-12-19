@@ -123,6 +123,15 @@ public static class ChavesSuite
     /// <summary>Minha semana (Consultório).</summary>
     public const string ConsultorioSemana = "consultorio-semana";
 
+    /// <summary>
+    /// A Semana DA EQUIPE (Recepção › Agenda e Gestão › Agenda): a mesma tela da Minha semana, pela porta
+    /// da equipe — quem não atende vê a clínica inteira mesmo com médico ligado ao acesso (D69).
+    /// </summary>
+    public const string AgendaSemanaDaEquipe = "agenda-semana-equipe";
+
+    /// <summary>As sessões sem evolução da EQUIPE (Gestão › Agenda e o "Ver sessões" da Mesa), D69.</summary>
+    public const string AgendaSemEvolucao = "agenda-sem-evolucao";
+
     /// <summary>Pacientes — a carteira de TRATAMENTO da clínica (Consultório).</summary>
     /// <remarks>
     /// O valor da chave continua dizendo "consultorio-pacientes" e o rótulo deixou de

@@ -35,7 +35,10 @@ public static class BuscaDeTelas
         ["whatsapp-crm"] = ["mensagem", "conversa", "zap"],
         ["pacotes"] = ["pacote", "sessões", "sessoes compradas"],
         ["precos-particular"] = ["preço", "valor", "tabela de preço", "valor da sessao"],
-        ["consultorio-semana"] = ["semana", "semana da equipe", "profissional"],
+        ["consultorio-semana"] = ["semana", "minha semana", "profissional"],
+        // A porta da equipe da mesma tela (D69): "semana da equipe" acha a que mostra a clínica inteira.
+        ["agenda-semana-equipe"] = ["semana", "semana da equipe", "equipe"],
+        ["agenda-sem-evolucao"] = ["sem evolução", "evolução pendente", "equipe"],
         ["ajuda"] = ["dúvida", "suporte", "como fazer", "férias"],
         // As da direção (G3-D1, homologação de 11/12/2026).
         ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],

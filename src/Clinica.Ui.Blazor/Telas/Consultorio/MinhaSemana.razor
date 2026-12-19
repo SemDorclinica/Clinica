@@ -15,7 +15,8 @@
 
 <div class="pagina con-semana @(_carregando && _carregou ? "carregando" : null)">
     @* Recepção e gerência sem vínculo veem a SEMANA DA EQUIPE (R1-D24/R9-D1): o título não diz
-       "minha" e o aviso de vincular o acesso não aparece — para elas não há nada a corrigir. *@
+       "minha" e o aviso de vincular o acesso não aparece — para elas não há nada a corrigir. Pela
+       porta da equipe (SemanaDaEquipe), a direção com médico ligado também vê a equipe (D69). *@
     <CabecalhoPagina Sobretitulo="@(_daEquipe ? MinhaSemanaNaTela.SobretituloDaEquipe : "Consultório · Minha agenda")"
                      Titulo="@(_daEquipe ? MinhaSemanaNaTela.TituloDaEquipe : "Minha semana")"
                      Subtitulo="@(_carregou ? $"{_profissional} · {_periodo}" : "Quando eu tenho espaço? A carga dos sete dias, com férias e feriados escritos.")">
@@ -174,10 +175,16 @@
 
     private IPostoDoConsultorio Posto => Servicos.GetService<IPostoDoConsultorio>() ?? PostoDoConsultorioIndisponivel.Instancia;
 
+    /// <summary>
+    /// Aberta pela porta DA EQUIPE (Agenda › Semana da equipe, <see cref="SemanaDaEquipe"/>): quem não
+    /// atende vê a clínica inteira mesmo com médico ligado ao acesso (D69). Pelo Clínico, falso.
+    /// </summary>
+    [Parameter] public bool EntradaDaEquipe { get; set; }
+
     protected override Task OnInitializedAsync()
     {
         var sessao = SessaoUsuario.Atual;
-        _daEquipe = MinhaSemanaNaTela.DaEquipe(sessao);
+        _daEquipe = MinhaSemanaNaTela.DaEquipe(sessao, EntradaDaEquipe);
         _acaoDoCartao = MinhaSemanaNaTela.AcaoDoCartao(sessao.Efetivas);
         return CarregarAsync();
     }
@@ -201,8 +208,8 @@
         try
         {
             var sessao = SessaoUsuario.Atual;
-            var profissionalId = PostoDoConsultorioNaTela.ProfissionalDaLista(sessao);
-            var motivo = PostoDoConsultorioNaTela.MotivoDaLista(sessao);
+            var profissionalId = MinhaSemanaNaTela.ProfissionalDaLista(sessao, EntradaDaEquipe);
+            var motivo = MinhaSemanaNaTela.MotivoDaLista(sessao, EntradaDaEquipe);
 
             using var escopo = Escopo();
             var semana = await escopo.ServiceProvider.GetRequiredService<ConsultorioService>().DaSemanaAsync(referencia, profissionalId);

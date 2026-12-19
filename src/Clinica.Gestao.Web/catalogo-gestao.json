@@ -105,7 +105,7 @@
      },
      {
       "rotulo": "Semana da equipe",
-      "chave": "consultorio-semana"
+      "chave": "agenda-semana-equipe"
      }
     ],
     "componente": null
@@ -135,6 +135,32 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "GradeDaAgenda"
+   },
+   {
+    "chave": "agenda-sem-evolucao",
+    "rotulo": "Sessões sem evolução da equipe",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SessoesSemEvolucaoDaEquipe"
+   },
+   {
+    "chave": "agenda-semana-equipe",
+    "rotulo": "Semana da equipe",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SemanaDaEquipe"
    },
    {
     "chave": "ajuda",
