@@ -170,6 +170,36 @@ public sealed class EvolucaoQueNaoSePerdeTests : IClassFixture<BancoDasTelas>, I
         Assert.False(db.Evolucoes.Any(e => e.PacienteId == paciente.Id));
     }
 
+    /// <summary>
+    /// D145 (homologação 19/12, F8.2): a frase vermelha da recusa do Salvar ficava no rodapé com a EVA e a evolução já
+    /// preenchidas, até o próximo Salvar. Agora sai na primeira conferência depois de a folha mudar.
+    /// </summary>
+    [Fact]
+    public async Task A_frase_da_recusa_do_Salvar_sai_quando_a_pessoa_preenche_a_folha()
+    {
+        var (paciente, agendamento) = Semear();
+        using var ctx = Contexto();
+        Modulo(ctx);
+        var tela = new TelaFalsa();
+        var secao = Renderizar(ctx, ContextoDe(paciente, agendamento), tela);
+        Esperar(() => Botao(secao, "Salvar sessão") is { } b && !b.HasAttribute("disabled"));
+        var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+
+        Botao(secao, "Salvar sessão")!.Click();
+        Esperar(() => folha.MensagemEhErro && secao.Markup.Contains("Registre ao menos a dor (EVA)"));
+
+        // A conferência sem mudança não tira a frase: ela ainda vale.
+        await secao.InvokeAsync(() => folha.ConferirRascunhoAsync());
+        Assert.Contains("Registre ao menos a dor (EVA)", secao.Markup);
+
+        folha.Rascunho.EvaAntes = 6;
+        folha.Rascunho.EvaDepois = 3;
+        await secao.InvokeAsync(() => folha.ConferirRascunhoAsync());
+        Esperar(() => !secao.Markup.Contains("Registre ao menos a dor (EVA)"));
+        Assert.Null(folha.Mensagem);
+        Assert.False(folha.MensagemEhErro);
+    }
+
     // ==================== Apoio ====================
 
     private static BunitJSModuleInterop Modulo(TestContext ctx)

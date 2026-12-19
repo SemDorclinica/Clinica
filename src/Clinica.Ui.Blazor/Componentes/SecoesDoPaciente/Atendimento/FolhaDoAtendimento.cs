@@ -98,6 +98,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     /// </summary>
     public bool TemAlteracaoNaoGravada => Carregada && PodeEditarProntuario && _semAlteracao is not null && ConteudoAtual() != _semAlteracao;
     private string? _conferenciaAnterior;
+    // D145: a folha como estava quando o Salvar recusou; mudou o que está nela, a frase da recusa sai.
+    private string? _conteudoDaRecusa;
     private DateTime? _ultimaGuarda;
     private int? _horasDoPrazo;
     private bool _guardando;
@@ -164,6 +166,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
         if (!Carregada || Carregando || _salvando || _guardando || Contexto.PacienteId == 0 || !PodeEditarProntuario)
             return;
         var atual = ConteudoAtual();
+        if (LargarARecusaSeMudou(atual)) RascunhoGuardado?.Invoke(); // só o rodapé se redesenha
         var deve = forcar
             ? atual != _guardado
             : RascunhoAutomatico.DeveGuardar(atual, _guardado, _conferenciaAnterior, DateTime.Now, _ultimaGuarda);
@@ -187,6 +190,20 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             Clinica.Application.Diagnostico.Registrar("Consultório — rascunho automático não pôde ser guardado; tenta de novo", ex);
         }
         finally { _guardando = false; }
+    }
+
+    /// <summary>
+    /// D145 (homologação 19/12, F8.2): "Registre ao menos a dor (EVA)…" ficava no rodapé com a EVA e a evolução
+    /// já preenchidas, até o próximo Salvar. A frase da recusa do Salvar sai quando a folha muda depois dela.
+    /// </summary>
+    private bool LargarARecusaSeMudou(string atual)
+    {
+        if (_conteudoDaRecusa is not { } naRecusa || atual == naRecusa) return false;
+        _conteudoDaRecusa = null;
+        if (!MensagemEhErro) return false;
+        Mensagem = null;
+        MensagemEhErro = false;
+        return true;
     }
 
     public int EvolucaoId => Rascunho.EvolucaoId;
@@ -246,6 +263,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
         NaoVerificado = false;
         Mensagem = null;
         MensagemEhErro = false;
+        _conteudoDaRecusa = null;
         // Zerado ANTES da leitura: a lista do paciente anterior não pode ficar na tela com o
         // "2ª via" apontando para o documento de outra pessoa enquanto esta carga corre.
         SaiuHoje.Clear();
@@ -693,6 +711,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             Clinica.Application.Diagnostico.Registrar("Consultório — sessão não pôde ser salva", ex);
             Mensagem = ex.Message;
             MensagemEhErro = true;
+            _conteudoDaRecusa = ConteudoAtual();
             Avisar();
             return false;
         }
