@@ -402,8 +402,13 @@
 
     // ==================== os atos (as duas barreiras em cada um) ====================
 
-    private async Task ExecutarPassoAsync(LinhaAcompanhamento l, PassoAcompanhamento passo)
+    // D91: quando o Assumir foi clicado (a linha e a hora), para o segundo clique do clique duplo não abrir o WhatsApp.
+    private (int LinhaId, DateTime Em)? _assumiu;
+
+    private async Task ExecutarPassoAsync(LinhaAcompanhamento l, PassoAcompanhamento passo, long detalhe = 1)
     {
+        if (AcompanhamentoNaTela.SegundoCliqueDoAssumir(passo, detalhe, l.Id, _assumiu, DateTime.UtcNow)) return;
+        if (passo == PassoAcompanhamento.Assumir) _assumiu = (l.Id, DateTime.UtcNow);
         switch (passo)
         {
             case PassoAcompanhamento.Assumir: await AssumirAsync(l); break;
@@ -966,7 +971,7 @@
             PassoAcompanhamento.AcompanharPlano => ("", "historico", PodeAcompanhar, "Registrar a resposta do plano"),
             _ => ("", "abrir", true, "Abrir a Ficha 360")
         };
-        return @<button type="button" class="botao mini @classe" disabled="@(!pode)" title="@dica" @onclick="() => ExecutarPassoAsync(l, passo)"><Icone Nome="@icone" />@rotulo</button>;
+        return @<button type="button" class="botao mini @classe" disabled="@(!pode)" title="@dica" @onclick="e => ExecutarPassoAsync(l, passo, e.Detail)"><Icone Nome="@icone" />@rotulo</button>;
     }
 
     /// <summary>A linha da tarefa é um botão para o teclado também: Enter e espaço abrem a Ficha 360.</summary>

@@ -153,6 +153,27 @@ public sealed class AcompanhamentoNaTelaTests
     }
 
     [Fact]
+    public void O_segundo_clique_do_Assumir_nao_abre_o_WhatsApp_que_nasce_no_mesmo_lugar()
+    {
+        // D91: dois cliques rápidos em Assumir. O segundo cai no "Falar no WhatsApp" da mesma linha.
+        var agora = new DateTime(2026, 12, 19, 3, 32, 0, DateTimeKind.Utc);
+        var assumiu = (LinhaId: 37, Em: agora);
+        Assert.True(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 37, assumiu, agora.AddMilliseconds(300)));
+        Assert.True(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 2, 37, null, agora));
+        // Depois da janela, ou em outra linha, o clique vale; o próprio Assumir sempre passa (o serviço grava uma vez).
+        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 37, assumiu, agora.AddSeconds(2)));
+        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 38, assumiu, agora.AddMilliseconds(300)));
+        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Assumir, 2, 37, assumiu, agora));
+        // O teclado (Enter, Espaço) chega com detail 0 e funciona como clique simples.
+        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 0, 37, null, agora));
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        var razor = File.ReadAllText(Path.Combine(d!.FullName, "src", "Clinica.Ui.Blazor", "Telas", "Relacionamento", "Fila360.razor"));
+        Assert.Contains("@onclick=\"e => ExecutarPassoAsync(l, passo, e.Detail)\"", razor);
+        Assert.Contains("if (AcompanhamentoNaTela.SegundoCliqueDoAssumir(passo, detalhe, l.Id, _assumiu, DateTime.UtcNow)) return;", razor);
+    }
+
+    [Fact]
     public void Mais_filtros_conta_quantos_estao_ligados()
         => Assert.Equal(3, new FiltroAcompanhamento(TipoAcompanhamento.Recall, false, Convenio: "Unimed",
             SoPacoteComSaldo: true, ResponsavelId: 4).Extras);

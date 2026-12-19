@@ -108,6 +108,19 @@ public static class AcompanhamentoNaTela
         };
     }
 
+    /// <summary>Quanto tempo depois do clique no Assumir um segundo clique ainda é o mesmo clique duplo (D91).</summary>
+    public static readonly TimeSpan JanelaDoCliqueDuplo = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>
+    /// D91: o segundo clique de um clique duplo no Assumir cai no botão que nasce no mesmo lugar ("Falar no WhatsApp")
+    /// e abria o wa.me. Esse segundo clique é ignorado: o <c>detail</c> do navegador maior que 1 (o mesmo clique duplo)
+    /// ou outro passo da MESMA linha logo depois do Assumir. O próprio Assumir passa (o serviço grava uma vez só).
+    /// </summary>
+    public static bool SegundoCliqueDoAssumir(PassoAcompanhamento passo, long detalhe, int linhaId,
+        (int LinhaId, DateTime Em)? assumiu, DateTime agora)
+        => passo != PassoAcompanhamento.Assumir
+           && (detalhe > 1 || assumiu is { } a && a.LinhaId == linhaId && agora - a.Em < JanelaDoCliqueDuplo);
+
     public static string Rotulo(PassoAcompanhamento p) => p switch
     {
         PassoAcompanhamento.Assumir => "Assumir",
