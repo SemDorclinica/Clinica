@@ -68,12 +68,10 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
 
-        var agendamentos = (await repo.AgendamentosComAtendimentoAsync(inicio, fim, ct))
-            .Where(a => a.AtendimentoId is not null)
-            .GroupBy(a => a.AtendimentoId!.Value)
-            .Select(g => g.OrderBy(a => a.DataHora).First())
-            .ToList();
-        var ids = agendamentos.Select(a => a.AtendimentoId!.Value).ToList();
+        // D38: as MESMAS sessões da DRE, da Mesa, dos Indicadores e do Repasse do mês, de uma leitura só; a
+        // sessão sem horário na agenda entra como "Sem profissional", em vez de sumir da margem.
+        var sessoesDoPeriodo = await ProducaoPeloAtendimento.SessoesAsync(repo, inicio, fim, ct: ct);
+        var ids = sessoesDoPeriodo.Select(s => s.Atendimento.Id).ToList();
 
         var lancamentos = ids.Count == 0 ? [] : await repo.LancamentosDosAtendimentosAsync(ids, ct);
         var deducoes = lancamentos
@@ -96,15 +94,15 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
                 }
 
         var sessoes = new List<SessaoParaMargem>();
-        foreach (var a in agendamentos)
+        foreach (var (a, h) in sessoesDoPeriodo)
         {
-            var id = a.AtendimentoId!.Value;
+            var id = a.Id;
             var temReceita = itens.TryGetValue(id, out var it) && it.Base > 0m;
             insumo.TryGetValue(id, out var custo);
             sessoes.Add(new SessaoParaMargem(
                 id,
-                a.Profissional?.Rotulo ?? "Sem profissional",
-                CatalogoModalidades.Nome(a.ModalidadeCodigo ?? a.ModalidadePrevista.ToString()),
+                h?.Profissional?.Rotulo ?? "Sem profissional",
+                CatalogoModalidades.Nome(h?.ModalidadeCodigo ?? (h?.ModalidadePrevista ?? a.Modalidade).ToString()),
                 a.Paciente?.ConvenioNome ?? "Sem convênio",
                 temReceita ? it.Base : 0m,
                 temReceita ? deducoes.GetValueOrDefault(id) : 0m,

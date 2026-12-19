@@ -58,7 +58,10 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
     /// <summary>Uma sessão com acupuntura e, se pedido, eletro (obtida ou não). Nenhum lançamento de entrada.</summary>
     private async Task SessaoAsync(bool eletro, bool eletroObtida)
     {
-        var atendimento = new Atendimento { PacienteId = _paciente, Data = Dia, Modalidade = ModalidadeAtendimento.AcupunturaComEletro };
+        var atendimento = new Atendimento
+        {
+            PacienteId = _paciente, Data = Dia, Modalidade = ModalidadeAtendimento.AcupunturaComEletro, RealizadoEm = Dia.ToDateTime(new TimeOnly(9, 30))
+        };
         _db.Atendimentos.Add(atendimento);
         await _db.SaveChangesAsync();
         _db.Codigos.Add(new CodigoFaturamento

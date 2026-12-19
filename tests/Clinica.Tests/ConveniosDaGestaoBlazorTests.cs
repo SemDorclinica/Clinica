@@ -451,7 +451,10 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         await db.SaveChangesAsync();
         foreach (var dia in dias.Distinct())
         {
-            var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+            var atendimento = new Atendimento
+            {
+                PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples, RealizadoEm = dia.ToDateTime(new TimeOnly(9, 30))
+            };
             db.Atendimentos.Add(atendimento);
             await db.SaveChangesAsync();
             db.Codigos.Add(new CodigoFaturamento

@@ -1159,6 +1159,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   prévia traz TODO recebimento histórico ainda sem item — o que foi pago à mão aparece pronto
   para fechar. Por isso `FecharAsync` **recusa** sem o marco (`MensagemSemMarco`) e a tela
   Repasses mostra o campo antes do primeiro fechamento: motor sem porta é garantia aparente.
+  **Dez/2026 (D51): o Repasse do mês pelo atendimento lê o MESMO marco**, pela data da SESSÃO
+  (`RepasseService.ChaveRecebidosDesde`, a produção tem 2026-10-01): a sessão anterior fica na
+  lista, com R$ 0,00 e o motivo "Antes de dd/mm/aaaa: repassada fora do sistema", não entra na
+  base nem nos itens gravados, e o pagamento atrasado dela não entra em mês nenhum. Mês só com
+  sessões anteriores não oferece Apurar, e `ApurarDoMesAsync` recusa com a frase da main ("o que
+  foi recebido antes disso já foi repassado fora do sistema e não pode ser pago de novo"). Sem a
+  configuração, não há piso.
   ⛔ **Dez/2026: a Conciliação por guia SAIU INTEIRA** (decisão da direção: o dinheiro vem do
   atendimento × tabela, nunca da guia baixada). Saíram a tela, a chave `conciliacao` dos menus,
   o `ConciliacaoNaTela` e o botão dos Repasses; os serviços (`LancarReceitaDaGuiaAsync`,

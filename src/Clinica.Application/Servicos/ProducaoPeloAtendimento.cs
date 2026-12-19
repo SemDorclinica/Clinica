@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
@@ -23,6 +24,46 @@ public sealed record SessaoProduzida(Atendimento Atendimento, Agendamento? Horar
 /// </summary>
 public static class ProducaoPeloAtendimento
 {
+    /// <summary>
+    /// A sessão que conta como REALIZADA em toda tela da gestão (D38, dez/2026): presença confirmada, não
+    /// estornada, com paciente, e particular ou com alguma guia que conte (convênio só com "não aplicável" não
+    /// é produção). É a mesma pergunta da DRE, da Mesa, dos Indicadores, da Margem e do Repasse do mês.
+    /// </summary>
+    public static bool ContaComoSessao(Atendimento a)
+        => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null
+           && (SessaoParticular.Eh(a.Paciente, a.Particular) || ProducaoPorAtendimentoService.ContaComoConvenio(a));
+
+    /// <summary>
+    /// As sessões realizadas do período, com o horário que diz quem atendeu (<see cref="QuemAtendeu"/>), sem
+    /// calcular valor: a leitura única da contagem de sessões (D38). Só LÊ, em fila no mesmo repositório.
+    /// </summary>
+    public static async Task<IReadOnlyList<(Atendimento Atendimento, Agendamento? Horario)>> SessoesAsync(
+        IClinicaRepositorio repo, DateOnly inicio, DateOnly fim, bool comHorarios = true, CancellationToken ct = default)
+    {
+        var atendimentos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct)).Where(ContaComoSessao).ToList();
+        if (atendimentos.Count == 0) return [];
+        var horarios = !comHorarios ? new Dictionary<int, Agendamento>() : QuemAtendeu(await repo.AgendamentosNoPeriodoParaLeituraAsync(
+            inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct));
+        return atendimentos.Select(a => (a, horarios.GetValueOrDefault(a.Id))).ToList();
+    }
+
+    /// <summary>
+    /// O horário que diz QUEM ATENDEU cada atendimento, como a main fazia no repasse (FechamentoRepasseService,
+    /// D38): o que aponta pelo <c>AtendimentoId</c> antes do substituído (<c>AtendimentoSubstitutoId</c>), o
+    /// realizado antes do outro, o com profissional antes do sem, e o mais novo.
+    /// </summary>
+    public static Dictionary<int, Agendamento> QuemAtendeu(IEnumerable<Agendamento> horarios)
+        => horarios
+            .Select(h => (Id: h.AtendimentoId ?? h.AtendimentoSubstitutoId, Substituido: h.AtendimentoId is null, Horario: h))
+            .Where(x => x.Id is not null)
+            .GroupBy(x => x.Id!.Value)
+            .ToDictionary(g => g.Key, g => g
+                .OrderBy(x => x.Horario.ProfissionalId is null)
+                .ThenBy(x => x.Substituido)
+                .ThenBy(x => x.Horario.Status != StatusAgendamento.Realizado)
+                .ThenByDescending(x => x.Horario.Id)
+                .First().Horario);
+
     public static async Task<IReadOnlyList<SessaoProduzida>> LerAsync(
         IClinicaRepositorio repo, ValorDoAtendimentoService valores, DateOnly inicio, DateOnly fim,
         bool comHorarios = true, CancellationToken ct = default)
@@ -40,12 +81,8 @@ public static class ProducaoPeloAtendimento
 
         // O horário só diz QUEM atendeu: o recorte por profissional da meta. O mais recente ganha, como no repasse.
         // Quem não recorta (a DRE, a meta da clínica inteira) não paga essa ida: a Mesa a fazia em fila na abertura.
-        var horarios = !comHorarios ? new Dictionary<int, Agendamento>() : (await repo.AgendamentosNoPeriodoParaLeituraAsync(
-                inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct))
-            .Select(h => (Id: h.AtendimentoId ?? h.AtendimentoSubstitutoId, Horario: h))
-            .Where(x => x.Id is not null)
-            .GroupBy(x => x.Id!.Value)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Horario.Id).First().Horario);
+        var horarios = !comHorarios ? new Dictionary<int, Agendamento>() : QuemAtendeu(await repo.AgendamentosNoPeriodoParaLeituraAsync(
+                inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct));
 
         var lista = new List<SessaoProduzida>(atendimentos.Count);
         foreach (var a in atendimentos)

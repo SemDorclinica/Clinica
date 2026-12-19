@@ -46,6 +46,11 @@ lembrar de conferir.
 1. **Marco da virada.** Antes do primeiro fechamento, a tela pede *a partir de quando* o
    repasse por guia vale: o que foi recebido antes já foi repassado à mão. Sem essa data o
    serviço recusa fechar — senão a primeira prévia traria todo o histórico pronto para pagar.
+   **Dez/2026 (D51):** o Repasse do mês pelo atendimento lê o mesmo marco
+   (`Repasse.GuiaRecebida.RecebidosDesde`), pela data da sessão. A sessão anterior a ele aparece
+   na lista com R$ 0,00 e o motivo, fica fora da base e da apuração, e o mês só com sessões
+   anteriores não oferece Apurar: "o que foi recebido antes disso já foi repassado fora do
+   sistema e não pode ser pago de novo". Sem a configuração, não há piso.
 2. **Cada recebimento é um item, e entra uma única vez.** Guia paga → item `G:{guia}`;
    sessão particular paga → item `P:{atendimento}`. O índice único em `ItensRepasse.Chave`
    (entre itens não cancelados) é a trava: dois postos fechando o mesmo médico ao mesmo tempo

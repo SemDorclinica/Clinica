@@ -90,6 +90,51 @@ public sealed class RepasseDoMesParticularTests : IDisposable
         return atendimento;
     }
 
+    /// <summary>O marco da virada (D51), como a produção o tem gravado na configuração.</summary>
+    private async Task MarcoAsync(DateOnly marco)
+        => await new ClinicaRepositorio(_db).SalvarConfiguracaoAsync(RepasseService.ChaveRecebidosDesde, marco.ToString("yyyy-MM-dd"));
+
+    [Fact]
+    public async Task D51_sessao_de_antes_do_marco_da_virada_fica_na_lista_fora_do_valor_e_a_apuracao_nao_a_grava()
+    {
+        await PrepararAsync();
+        await MarcoAsync(new DateOnly(2026, 12, 10));
+        var antes = await SessaoAsync("Eva Antes", new DateOnly(2026, 12, 3), pago: 200m);
+        var depois = await SessaoAsync("Flor Depois", new DateOnly(2026, 12, 15), pago: 300m);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+
+        var item = linha.Itens.Single(i => i.AtendimentoId == antes.Id);
+        item.AntesDoMarco.Should().BeTrue();
+        item.Valor.Should().Be(0m);
+        item.Motivo.Should().Be("Antes de 10/12/2026: repassada fora do sistema");
+        linha.SessoesAntesDoMarco.Should().Be(1);
+        linha.Sessoes.Should().Be(2, "a sessão continua contada com as outras telas");
+        linha.SessoesNoValor.Should().Be(1);
+        linha.Base.Should().Be(300m);
+        linha.Calculado.Should().Be(150m);
+
+        var apurado = await _repasses.ApurarDoMesAsync(_profissional, Inicio, "teste");
+        apurado.Itens.Should().ContainSingle().Which.AtendimentoId.Should().Be(depois.Id);
+        apurado.BaseCalculo.Should().Be(300m);
+    }
+
+    [Fact]
+    public async Task D51_mes_inteiro_antes_do_marco_nao_oferece_apurar_e_diz_por_que()
+    {
+        await PrepararAsync();
+        await MarcoAsync(new DateOnly(2027, 1, 1));
+        await SessaoAsync("Gina Antes", new DateOnly(2026, 12, 3), pago: 200m);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+
+        linha.PodeApurar.Should().BeFalse();
+        linha.Calculado.Should().Be(0m);
+        var apurar = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "teste");
+        await apurar.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("1 sessão é de antes de 01/01/2027*já foi repassado fora do sistema e não pode ser pago de novo.");
+    }
+
     [Fact]
     public async Task Particular_atendida_e_nao_paga_aparece_aguardando_pagamento_com_a_regra_que_a_alcancaria()
     {
@@ -147,7 +192,7 @@ public sealed class RepasseDoMesParticularTests : IDisposable
     }
 
     [Fact]
-    public async Task O_parceiro_do_casal_fica_fora_e_o_card_bate_com_o_relatorio_menos_o_parceiro()
+    public async Task O_parceiro_do_casal_fica_fora_dos_itens_e_o_card_conta_a_sessao_dele_no_titular()
     {
         await PrepararAsync();
         var dia = new DateOnly(2026, 12, 10);
@@ -166,7 +211,11 @@ public sealed class RepasseDoMesParticularTests : IDisposable
             .GerarAsync(Inicio, Fim);
         var noRelatorio = relatorio.Profissionais.Single(p => p.ProfissionalId == _profissional).Quantidade;
         noRelatorio.Should().Be(4);
-        ContaDoRepasseDoMes.Resumir(linhas).Sessoes.Should().Be(noRelatorio - 1, "o card é o relatório menos o parceiro do casal");
+        // D38: o card conta as mesmas sessões do relatório, e diz que a do parceiro vai no repasse do titular.
+        var resumo = ContaDoRepasseDoMes.Resumir(linhas);
+        resumo.Sessoes.Should().Be(noRelatorio, "o card conta as mesmas sessões realizadas das outras telas");
+        resumo.ParceirosDoCasal.Should().Be(1);
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().Contain("1 do parceiro do casal, no repasse do titular");
     }
 
     [Fact]

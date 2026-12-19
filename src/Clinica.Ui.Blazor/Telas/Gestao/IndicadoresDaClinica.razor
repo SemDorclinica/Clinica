@@ -43,8 +43,8 @@
     {
         var p = _painel;
         <section class="kpis ind-kpis" aria-label="Resumo do período">
-            <Kpi Rotulo="Atendidos" Valor="@p.Atendidos.ToString(Formato.PtBr)" Icone="check" Tom="sucesso" ClasseValor="positivo"
-                 Nota="@($"de {p.Agendados} horário(s) agendado(s)")">@Variacao(p.VariacaoAtendidos)</Kpi>
+            <Kpi Rotulo="Atendidos" Valor="@((p.SessoesRealizadas ?? p.Atendidos).ToString(Formato.PtBr))" Icone="check" Tom="sucesso" ClasseValor="positivo"
+                 Nota="@($"de {p.Agendados} horário(s) agendado(s)" + (p.NotaSemHorario is { } sh ? $" · {sh}" : ""))">@Variacao(p.VariacaoAtendidos)</Kpi>
             <Kpi Rotulo="Faltas (no-show)" Valor="@p.NoShow" Icone="cancelar" Tom="perigo" ClasseValor="negativo"
                  Nota="@($"{p.Faltas} falta(s) sem aviso")">@Variacao(p.VariacaoNoShow)</Kpi>
             <Kpi Rotulo="Ocupação" Valor="@p.Ocupacao" Icone="calendario" Nota="@p.NotaOcupacao" Dica="@p.DicaOcupacao" />

@@ -5,7 +5,7 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Modelos;
 
 /// <summary>A situação do repasse de um profissional no mês, pelo ATENDIMENTO.</summary>
-public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado }
+public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado, SemProfissional }
 
 /// <summary>
 /// Um item do repasse do mês: um código de convênio (atendimento × tipo, ao preço da tabela) ou uma
@@ -17,7 +17,7 @@ public sealed record ItemDoRepasseDoMes(
     decimal Base, decimal Valor, string? Regra,
     string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null,
     string? Motivo = null, IReadOnlyList<ParteDoItemDoRepasse>? Partes = null, string? Nota = null,
-    bool DeOutroMes = false)
+    bool DeOutroMes = false, bool AntesDoMarco = false)
 {
     /// <summary>
     /// O que a apuração grava deste item (D94): o código de convênio, cada pagamento particular ou a sessão
@@ -48,8 +48,27 @@ public sealed record ParteDoItemDoRepasse(string Chave, int? CodigoFaturamentoId
 /// convênio. A apuração, quando já feita, é a que vale: o valor gravado não muda.
 /// </summary>
 public sealed record LinhaDoRepasseDoMes(
-    int ProfissionalId, string Profissional, IReadOnlyList<ItemDoRepasseDoMes> Itens, RepasseApurado? Apuracao)
+    int ProfissionalId, string Profissional, IReadOnlyList<ItemDoRepasseDoMes> Itens, RepasseApurado? Apuracao,
+    int ParceirosDoCasal = 0, DateOnly? RecebidosDesde = null)
 {
+    /// <summary>
+    /// As sessões de antes do marco da virada (D51, <c>Repasse.GuiaRecebida.RecebidosDesde</c>): ficam na lista,
+    /// fora do valor, porque o que foi recebido antes do marco já foi repassado fora do sistema.
+    /// </summary>
+    public int SessoesAntesDoMarco => Itens.Where(i => i.AntesDoMarco).Select(i => i.AtendimentoId).Distinct().Count();
+
+    /// <summary>
+    /// A linha de pendência das sessões sem profissional no horário (D38): elas entram no mês, para o Repasse
+    /// contar as mesmas sessões das outras telas, mas não têm de quem ser o repasse e não se apuram.
+    /// </summary>
+    public bool SemProfissional => ProfissionalId == 0;
+
+    /// <summary>
+    /// As sessões realizadas deste profissional no mês, as mesmas da DRE e da Mesa (D38): as dos itens e as do
+    /// parceiro do casal, que não é item (o repasse do casal vai no titular).
+    /// </summary>
+    public int SessoesRealizadas => Sessoes + ParceirosDoCasal;
+
     /// <summary>As sessões ATENDIDAS no mês: o pagamento de sessão de mês já apurado conta à parte (D94).</summary>
     public int Sessoes => Itens.Where(i => !i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
 
@@ -61,7 +80,8 @@ public sealed record LinhaDoRepasseDoMes(
 
     /// <summary>As sessões de pacote que ficam com R$ 0,00 porque a regra não tem valor por sessão (D94).</summary>
     public int SessoesDePacoteSemValor => Itens.Count(i => i.Motivo == ContaDoRepasseDoMes.MotivoSessaoDePacote);
-    public decimal Base => Itens.Sum(i => i.Base);
+    /// <summary>A base do que o Apurar paga: a sessão de antes do marco mostra o preço dela, fora da base (D51).</summary>
+    public decimal Base => NoValor.Sum(i => i.Base);
     public decimal Calculado => Itens.Sum(i => i.Valor);
     public int ItensSemRegra => NoValor.Count(i => i.Regra is null);
 
@@ -93,7 +113,8 @@ public sealed record LinhaDoRepasseDoMes(
     }
 
     public SituacaoDoRepasseDoMes Situacao =>
-        Apuracao is not null ? SituacaoDoRepasseDoMes.Apurado
+        SemProfissional ? SituacaoDoRepasseDoMes.SemProfissional
+        : Apuracao is not null ? SituacaoDoRepasseDoMes.Apurado
         : NoValor.Any() && ItensSemRegra == NoValor.Count() ? SituacaoDoRepasseDoMes.SemRegra
         : Calculado <= 0m ? SituacaoDoRepasseDoMes.SemValor
         : SituacaoDoRepasseDoMes.AApurar;
@@ -104,7 +125,12 @@ public sealed record LinhaDoRepasseDoMes(
     public bool PodeApurar => Situacao == SituacaoDoRepasseDoMes.AApurar;
 }
 
-public sealed record ResumoDoRepasseDoMes(decimal Total, decimal Apurado, decimal AApurar, int Sessoes, int SemRegra);
+/// <param name="Sessoes">As sessões realizadas do mês, as mesmas da DRE, da Mesa e dos Indicadores (D38).</param>
+/// <param name="SemProfissional">Sessões sem profissional no horário: a pendência que a linha do fim mostra (D38).</param>
+/// <param name="ParceirosDoCasal">Das sessões, as do parceiro do casal, que vão no repasse do titular.</param>
+/// <param name="DeMesesApurados">Pagamentos de sessões de meses já apurados que entram no mês (D94).</param>
+public sealed record ResumoDoRepasseDoMes(decimal Total, decimal Apurado, decimal AApurar, int Sessoes, int SemRegra,
+    int SemProfissional = 0, int ParceirosDoCasal = 0, int DeMesesApurados = 0);
 
 public static class ContaDoRepasseDoMes
 {
@@ -119,11 +145,48 @@ public static class ContaDoRepasseDoMes
             : Math.Round(baseDoItem * (regra.Percentual ?? 0m) / 100m, 2, MidpointRounding.AwayFromZero);
 
     public static ResumoDoRepasseDoMes Resumir(IReadOnlyList<LinhaDoRepasseDoMes> linhas) => new(
-        linhas.Sum(l => l.Valor),
+        linhas.Where(l => !l.SemProfissional).Sum(l => l.Valor),
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.Apurado).Sum(l => l.Valor),
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.AApurar).Sum(l => l.Valor),
-        linhas.Sum(l => l.Sessoes),
-        linhas.Count(l => l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.Apurado));
+        linhas.Sum(l => l.SessoesRealizadas),
+        linhas.Count(l => !l.SemProfissional && l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.Apurado),
+        linhas.Where(l => l.SemProfissional).Sum(l => l.Sessoes),
+        linhas.Sum(l => l.ParceirosDoCasal),
+        linhas.Sum(l => l.SessoesDeMesesApurados));
+
+    /// <summary>O nome da linha de pendência das sessões sem profissional no horário (D38, como a main).</summary>
+    public const string NomeSemProfissional = "Sem profissional no horário";
+
+    /// <summary>A recusa do Apurar na linha sem profissional, dita também na linha (D38).</summary>
+    public const string MensagemSemProfissional =
+        "Estas sessões não têm profissional no horário da agenda, e o repasse não tem de quem ser. "
+        + "Diga na agenda quem atendeu: a sessão passa para a linha do profissional.";
+
+    /// <summary>
+    /// A nota do cartão do total (D38): de quais sessões ele fala, as mesmas da DRE e da Mesa, e o que dentro
+    /// delas não é repasse de ninguém ainda ou vai junto com outra. "228 sessões realizadas no mês · 4 sem
+    /// profissional no horário · 3 do parceiro do casal, no repasse do titular".
+    /// </summary>
+    public static string SessoesDoCartao(ResumoDoRepasseDoMes r)
+    {
+        var partes = new List<string> { r.Sessoes == 1 ? "1 sessão realizada no mês" : $"{r.Sessoes} sessões realizadas no mês" };
+        if (r.SemProfissional > 0) partes.Add($"{r.SemProfissional} sem profissional no horário");
+        if (r.ParceirosDoCasal > 0) partes.Add($"{r.ParceirosDoCasal} do parceiro do casal, no repasse do titular");
+        if (r.DeMesesApurados > 0) partes.Add(PagasDepoisDaApuracao(r.DeMesesApurados));
+        return string.Join(" · ", partes);
+    }
+
+    /// <summary>O motivo do item da sessão de antes do marco da virada (D51).</summary>
+    public static string MotivoAntesDoMarco(DateOnly marco) => $"Antes de {marco:dd/MM/yyyy}: repassada fora do sistema";
+
+    /// <summary>
+    /// O aviso da linha e a recusa do Apurar para as sessões de antes do marco da virada (D51), com a frase da
+    /// main: o que foi recebido antes disso já foi repassado fora do sistema e não pode ser pago de novo.
+    /// </summary>
+    public static string AntesDoMarco(int sessoes, DateOnly marco)
+        => (sessoes == 1 ? "1 sessão é de antes de " : $"{sessoes} sessões são de antes de ")
+           + $"{marco:dd/MM/yyyy}, quando o repasse passou a ser feito no sistema: o que foi recebido antes disso "
+           + "já foi repassado fora do sistema e não pode ser pago de novo.";
 
     /// <summary>O aviso da linha: "1 sessão de convênio sem preço na tabela" (D98).</summary>
     public static string SemPreco(int sessoes)
@@ -224,6 +287,7 @@ public static class ContaDoRepasseDoMes
 
     public static string Rotulo(SituacaoDoRepasseDoMes s) => s switch
     {
+        SituacaoDoRepasseDoMes.SemProfissional => "Sem profissional",
         SituacaoDoRepasseDoMes.Apurado => "Apurado",
         SituacaoDoRepasseDoMes.SemRegra => "Sem regra",
         SituacaoDoRepasseDoMes.SemValor => "Sem valor",
@@ -232,6 +296,7 @@ public static class ContaDoRepasseDoMes
 
     public static string Tom(SituacaoDoRepasseDoMes s) => s switch
     {
+        SituacaoDoRepasseDoMes.SemProfissional => "perigo",
         SituacaoDoRepasseDoMes.Apurado => "sucesso",
         SituacaoDoRepasseDoMes.SemRegra => "perigo",
         SituacaoDoRepasseDoMes.SemValor => "neutro",

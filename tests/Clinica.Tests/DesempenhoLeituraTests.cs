@@ -267,7 +267,11 @@ public sealed class DesempenhoLeituraTests : IDisposable
         var completo = await servico.GerarAsync(_dia, _dia);
         _medidor.Consultas.Clear();
         var agenda = await servico.AgendaAsync(_dia, _dia);
-        agenda.Should().BeEquivalentTo(completo.Agenda);
+        // As sessões realizadas (D38) só vêm quando pedidas: a Mesa e os Indicadores as pedem; as Metas, não.
+        agenda.Should().BeEquivalentTo(completo.Agenda, o => o
+            .Excluding(a => a.SessoesRealizadas).Excluding(a => a.SessoesSemHorario)
+            .Excluding(a => a.SessoesNaTela).Excluding(a => a.NotaSemHorario));
+        agenda.SessoesRealizadas.Should().BeNull();
         // Duas: a jornada configurada já veio na leitura única de configurações do escopo
         // (out/2026), feita pela carga completa logo acima.
         _medidor.Consultas.Should().HaveCount(2).And.NotContain(q => q.Contains("FROM \"Evolucoes\""));

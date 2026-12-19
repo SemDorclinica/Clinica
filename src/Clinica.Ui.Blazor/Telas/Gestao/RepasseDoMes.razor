@@ -80,7 +80,12 @@
                                 <tr @key="l.ProfissionalId">
                                     <td>
                                         <span class="principal">@l.Profissional</span>
-                                        @if (l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
+                                        @if (l.SemProfissional)
+                                        {
+                                            @* D38: a sessão realizada sem profissional no horário é pendência, não some do repasse. *@
+                                            <div class="suave tom-perigo">@ContaDoRepasseDoMes.MensagemSemProfissional</div>
+                                        }
+                                        else if (l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
                                         {
                                             <div class="suave tom-perigo">@l.ItensSemRegra sem regra, fora do valor</div>
                                         }
@@ -105,6 +110,11 @@
                                                 <button type="button" class="link" @onclick="IrParaRegrasAsync">Regras de repasse</button>
                                             </div>
                                         }
+                                        @if (l.SessoesAntesDoMarco > 0 && l.RecebidosDesde is { } marco && l.Apuracao is null)
+                                        {
+                                            @* D51: antes do marco da virada, o repasse já foi feito fora do sistema; não se apura de novo. *@
+                                            <div class="suave">@ContaDoRepasseDoMes.AntesDoMarco(l.SessoesAntesDoMarco, marco)</div>
+                                        }
                                         @if (l.SessoesDeMesesApurados > 0)
                                         {
                                             @* D94: pagamento que chegou depois da apuração do mês da sessão entra aqui, uma vez só. *@
@@ -114,7 +124,7 @@
                                     <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
                                     <td class="suave">@l.RegraDescricao</td>
-                                    <td class="direita numero">@(l.Situacao == SituacaoDoRepasseDoMes.SemRegra ? "—" : Formato.Dinheiro(l.Valor))</td>
+                                    <td class="direita numero">@(l.Situacao is SituacaoDoRepasseDoMes.SemRegra or SituacaoDoRepasseDoMes.SemProfissional ? "—" : Formato.Dinheiro(l.Valor))</td>
                                     <td class="nao-quebra"><Selo Tom="@ContaDoRepasseDoMes.Tom(l.Situacao)">@ContaDoRepasseDoMes.Rotulo(l.Situacao)</Selo></td>
                                     <td class="direita nao-quebra">
                                         @if (l.Apuracao is { } ap)
@@ -249,7 +259,7 @@
     // Sessões do mês, e a variação do total contra o mês anterior quando há base (sem base, só a contagem).
     private string NotaDoTotal(ResumoDoRepasseDoMes r)
     {
-        var sessoes = $"{r.Sessoes} sessões atendidas";
+        var sessoes = ContaDoRepasseDoMes.SessoesDoCartao(r);
         var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mesAnterior);
         return variacao is null ? sessoes : $"{sessoes} · {variacao}";
     }

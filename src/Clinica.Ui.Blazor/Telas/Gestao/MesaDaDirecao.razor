@@ -140,8 +140,8 @@
         @* ===== OS QUATRO NÚMEROS ===== *@
         <section class="kpis" aria-label="Números do mês">
             <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual)"
-                 Valor="@(_agenda is { } ag ? ag.Atendidos.ToString(Formato.PtBr) : "—")"
-                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
+                 Valor="@(_agenda is { } ag ? ag.SessoesNaTela.ToString(Formato.PtBr) : "—")"
+                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") + (a2.NotaSemHorario is { } sh ? $" · {sh}" : "") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }
             </Kpi>
             @* Guias a pedir ao paciente (18/12/2026): a lista da aba Pendências, nunca baixa de guia. *@
@@ -461,7 +461,7 @@
                 async s => await s.CompetenciaDoMesAsync(hoje.Year, hoje.Month)), "competência não pôde ser lida");
             // A agenda do mês e a de hoje: duas leituras independentes, cada uma no seu escopo.
             var lerAgenda = Tentar(() => Paralela.LerAsync<IndicadoresService, IndicadoresAgenda>(
-                s => s.AgendaAsync(inicioMes, hoje)), "agenda não pôde ser lida");
+                s => s.AgendaAsync(inicioMes, hoje, comSessoes: true)), "agenda não pôde ser lida");
             var lerHoje = Tentar(() => Paralela.LerAsync<IndicadoresService, IReadOnlyList<OcupacaoNaMesa>>(
                 async s => MesaDaDirecaoNaTela.AgendaDeHoje(await s.ProdutividadeAsync(hoje, hoje))), "agenda não pôde ser lida");
             var lerCrm = Tentar(() => Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa?>(

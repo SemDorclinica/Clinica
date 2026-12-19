@@ -37,6 +37,11 @@ public sealed class IndicadoresService
     /// <summary>Painel completo do período: agenda, produtividade e série mensal.</summary>
     public async Task<PainelGerencial> GerarAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await GerarAsync(inicio, fim, comSessoes: true, ct);
+
+    /// <param name="comSessoes">Lê também as sessões realizadas (D38); a produtividade de um dia dispensa.</param>
+    private async Task<PainelGerencial> GerarAsync(
+        DateOnly inicio, DateOnly fim, bool comSessoes, CancellationToken ct)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
 
@@ -50,6 +55,7 @@ public sealed class IndicadoresService
         // saía pela metade do que ele de fato trabalhou.
         var porId = profissionais.ToDictionary(p => p.Id);
         var agenda = ResumirAgenda(agendamentos, jornada, porId);
+        if (comSessoes) agenda = await ComSessoesAsync(agenda, inicio, fim, ct);
         var produtividade = Produtividade(agendamentos, evolucoes, profissionais, jornada);
         var serie = Serie(agendamentos, jornada, porId);
 
@@ -58,12 +64,31 @@ public sealed class IndicadoresService
 
     /// <summary>Somente indicadores da agenda; metas não precisam transferir as evoluções clínicas.</summary>
     public async Task<IndicadoresAgenda> AgendaAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await AgendaAsync(inicio, fim, comSessoes: false, ct);
+
+    /// <param name="comSessoes">Lê também as sessões realizadas (D38), como a Mesa mostra.</param>
+    public async Task<IndicadoresAgenda> AgendaAsync(DateOnly inicio, DateOnly fim, bool comSessoes, CancellationToken ct = default)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
         var jornada = await _parametros.ObterJornadaDiariaAsync(ct);
         var agendamentos = await AgendamentosAsync(inicio, fim, ct);
         var profissionais = await _repo.ProfissionaisAsync(ct);
-        return ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
+        var agenda = ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
+        return comSessoes ? await ComSessoesAsync(agenda, inicio, fim, ct) : agenda;
+    }
+
+    /// <summary>
+    /// As sessões realizadas pela leitura única da gestão (D38): a Mesa e os Indicadores dizem o mesmo número da
+    /// DRE, da Margem e do Repasse do mês, e quantas delas não têm horário com profissional na agenda.
+    /// </summary>
+    private async Task<IndicadoresAgenda> ComSessoesAsync(IndicadoresAgenda agenda, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    {
+        var sessoes = await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fim, ct: ct);
+        return agenda with
+        {
+            SessoesRealizadas = sessoes.Count,
+            SessoesSemHorario = sessoes.Count(s => s.Horario?.ProfissionalId is null)
+        };
     }
 
     /// <summary>A ocupação de cada SALA no período (mesma base do profissional, com a capacidade da sala).</summary>
@@ -79,7 +104,7 @@ public sealed class IndicadoresService
     /// <summary>Só a produtividade, para quem já tem o período na tela.</summary>
     public async Task<IReadOnlyList<ProdutividadeProfissional>> ProdutividadeAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
-        => (await GerarAsync(inicio, fim, ct)).Produtividade;
+        => (await GerarAsync(inicio, fim, comSessoes: false, ct)).Produtividade;
 
     private async Task<IReadOnlyList<Agendamento>> AgendamentosAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct)

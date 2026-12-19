@@ -681,7 +681,10 @@ public class FinanceiroAchadosTests : IDisposable
         _db.AddRange(medica, paciente);
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Consulta, Valor = 120m });
         await _db.SaveChangesAsync();
-        var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+        var atendimento = new Atendimento
+        {
+            PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples, RealizadoEm = dia.ToDateTime(new TimeOnly(14, 30))
+        };
         _db.Atendimentos.Add(atendimento);
         await _db.SaveChangesAsync();
         _db.Codigos.Add(new CodigoFaturamento

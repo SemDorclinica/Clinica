@@ -41,7 +41,6 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
     // Convênio do mês = 145 (sem guia baixada) + 225 (eletro Unimed) + 145 (baixada) + 145 (não conformidade)
     //                 + 120 (Amil, parte sem preço) + 0 (Petrobras) + 145 (sem horário na agenda) + 200 (consulta de Ginecologia).
     private const decimal ConvenioDoMes = 1125m;
-    private const decimal SemHorarioNaAgenda = 145m;
     private const int AtendimentosDeConvenio = 8;
     private const int SemPreco = 2;
     private const decimal ParticularDoMes = 200m;
@@ -194,7 +193,8 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
         IReadOnlyDictionary<string, decimal> ComParticular,
         decimal RepasseConvenio,
         IReadOnlyList<int> RepasseAtendimentos,
-        IReadOnlyList<int> ProducaoComHorario);
+        IReadOnlyList<int> ProducaoAtendimentos,
+        IReadOnlyDictionary<string, int> Sessoes);
 
     private async Task<Numeros> LerAsync()
     {
@@ -202,7 +202,8 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
         var atendimentos = new Dictionary<string, int>();
         var semPreco = new Dictionary<string, int>();
         var comParticular = new Dictionary<string, decimal>();
-        IReadOnlyList<int> producaoComHorario;
+        IReadOnlyList<int> producaoAtendimentos;
+        var sessoes = new Dictionary<string, int>();
 
         await using (var db = Contexto())
         {
@@ -211,10 +212,7 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
             convenio["Produção pela tabela"] = producao.Sum(a => a.ValorTabela);
             atendimentos["Produção pela tabela"] = producao.Count;
             semPreco["Produção pela tabela"] = producao.Count(a => a.SemPreco);
-            var comHorario = (await db.Agendamentos.AsNoTracking()
-                    .Where(h => h.Status == StatusAgendamento.Realizado && h.AtendimentoId != null && h.ProfissionalId != null)
-                    .Select(h => h.AtendimentoId!.Value).ToListAsync()).ToHashSet();
-            producaoComHorario = producao.Select(a => a.AtendimentoId).Where(comHorario.Contains).Order().ToList();
+            producaoAtendimentos = producao.Select(a => a.AtendimentoId).Order().ToList();
         }
         await using (var db = Contexto())
         {
@@ -286,19 +284,40 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
             var dre = await new DreGerencialService(repo, new ValorDoAtendimentoService(repo, new PrecoConvenioService(repo)), new RepasseService(repo))
                 .CalcularAsync(Inicio.Year, Inicio.Month);
             comParticular["Resultado do mês (DRE)"] = dre.Produzido;
+            sessoes["Resultado do mês (DRE)"] = dre.SessoesRealizadas;
+        }
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
+            var margem = await new MargemService(repo, new EstoqueService(repo), new RepasseService(repo)).CalcularAsync(Inicio, Fim);
+            sessoes["Margem"] = margem.Total.Sessoes;
+        }
+        await using (var db = Contexto())
+        {
+            // A Mesa lê a agenda do mês com as sessões (MesaDaDirecao.razor), e mostra SessoesNaTela.
+            var repo = new ClinicaRepositorio(db);
+            var agenda = await new IndicadoresService(repo, new ParametrosService(repo)).AgendaAsync(Inicio, Fim, comSessoes: true);
+            sessoes["Mesa"] = agenda.SessoesNaTela;
+        }
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
+            var painel = await new IndicadoresService(repo, new ParametrosService(repo)).GerarAsync(Inicio, Fim);
+            sessoes["Indicadores"] = painel.Agenda.SessoesNaTela;
         }
 
         decimal repasseConvenio;
         IReadOnlyList<int> repasseAtendimentos;
         await using (var db = Contexto())
         {
-            var itens = (await new RepasseService(new ClinicaRepositorio(db)).DoMesAsync(Inicio))
-                .SelectMany(l => l.Itens).Where(i => i.ConvenioCodigo != RegraDoRepasse.CodigoParticular).ToList();
+            var linhas = await new RepasseService(new ClinicaRepositorio(db)).DoMesAsync(Inicio);
+            sessoes["Repasse do mês"] = ContaDoRepasseDoMes.Resumir(linhas).Sessoes;
+            var itens = linhas.SelectMany(l => l.Itens).Where(i => i.ConvenioCodigo != RegraDoRepasse.CodigoParticular).ToList();
             repasseConvenio = itens.Sum(i => i.Base);
             repasseAtendimentos = itens.Select(i => i.AtendimentoId).Distinct().Order().ToList();
         }
 
-        return new Numeros(convenio, atendimentos, semPreco, comParticular, repasseConvenio, repasseAtendimentos, producaoComHorario);
+        return new Numeros(convenio, atendimentos, semPreco, comParticular, repasseConvenio, repasseAtendimentos, producaoAtendimentos, sessoes);
     }
 
     private static PrevisaoDeRecebimentoService Previsao(ClinicaRepositorio repo)
@@ -338,14 +357,54 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
     [Fact]
     public async Task Repasse_do_mes_tem_a_mesma_base_da_producao()
     {
-        // O repasse é por profissional: entra o atendimento com horário realizado na agenda (o avulso, sem horário,
-        // não tem de quem ser). Sobre ESSES, a base é a da Produção — não aplicável fora, não conformidade dentro.
+        // D38: o repasse conta TODO atendimento da Produção. O avulso, sem horário na agenda, não tem de quem ser
+        // e vai para a linha "Sem profissional no horário", como pendência; não some. A base é a da Produção —
+        // não aplicável fora, não conformidade dentro.
         await MontarMesAsync();
 
         var numeros = await LerAsync();
 
-        numeros.RepasseAtendimentos.Should().Equal(numeros.ProducaoComHorario, "o repasse e a produção contam os mesmos atendimentos");
-        numeros.RepasseConvenio.Should().Be(ConvenioDoMes - SemHorarioNaAgenda, "a base do repasse é o atendimento × tabela da Produção");
+        numeros.RepasseAtendimentos.Should().Equal(numeros.ProducaoAtendimentos, "o repasse e a produção contam os mesmos atendimentos");
+        numeros.RepasseConvenio.Should().Be(ConvenioDoMes, "a base do repasse é o atendimento × tabela da Produção");
+    }
+
+    [Fact]
+    public async Task Sessoes_realizadas_sao_o_mesmo_numero_na_Mesa_DRE_Margem_Indicadores_e_Repasse()
+    {
+        // D38: mais um avulso sem horário, e o estornado continua "Realizado" na agenda. Pela agenda a Mesa
+        // contava o estornado e deixava os avulsos de fora; pela leitura única, toda tela conta as mesmas sessões.
+        await MontarMesAsync();
+        await SessaoAsync("Outro sem horario", Convenio.UnimedPadrao, Unimed, new(2026, 11, 19), null, TipoCodigo.Acupuntura);
+
+        var numeros = await LerAsync();
+
+        numeros.Sessoes.Should().HaveCount(5);
+        string.Join(" | ", Divergentes(numeros.Sessoes, AtendimentosDeConvenio + 1 + 1))
+            .Should().BeEmpty("8 de convênio, o particular e o avulso novo: as mesmas sessões em toda tela");
+    }
+
+    [Fact]
+    public async Task Sessao_sem_profissional_no_horario_aparece_no_repasse_como_pendencia_e_nao_se_apura()
+    {
+        await MontarMesAsync();
+
+        await using var db = Contexto();
+        var repasse = new RepasseService(new ClinicaRepositorio(db));
+        var linhas = await repasse.DoMesAsync(Inicio);
+
+        var pendencia = linhas.Single(l => l.SemProfissional);
+        pendencia.Profissional.Should().Be(ContaDoRepasseDoMes.NomeSemProfissional);
+        pendencia.Situacao.Should().Be(SituacaoDoRepasseDoMes.SemProfissional);
+        pendencia.PodeApurar.Should().BeFalse();
+        pendencia.Itens.Select(i => i.Paciente).Should().Equal("Sem horario");
+        linhas.Last().Should().BeSameAs(pendencia, "a pendência vem no fim da lista, depois dos profissionais");
+
+        var resumo = ContaDoRepasseDoMes.Resumir(linhas);
+        resumo.SemProfissional.Should().Be(1);
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().Be("9 sessões realizadas no mês · 1 sem profissional no horário");
+
+        var recusa = async () => await repasse.ApurarDoMesAsync(RepasseService.SemProfissional, Inicio, "gerente");
+        (await recusa.Should().ThrowAsync<InvalidOperationException>()).WithMessage(ContaDoRepasseDoMes.MensagemSemProfissional);
     }
 
     [Fact(Skip = DivergenciaDaEspecialidade)]
@@ -369,7 +428,7 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
         var divergentes = Divergentes(numeros.Convenio, ConvenioDoMes + 90m)
             .Concat(Divergentes(numeros.ComParticular, ConvenioDoMes + 90m + ParticularDoMes))
             .Concat(Divergentes(new Dictionary<string, decimal> { ["Repasse do mês (base de convênio)"] = numeros.RepasseConvenio },
-                ConvenioDoMes - SemHorarioNaAgenda + 90m));
+                ConvenioDoMes + 90m));
         string.Join(" | ", divergentes).Should().BeEmpty("a especialidade da guia Petrobras escolhe o preço em toda tela");
     }
 

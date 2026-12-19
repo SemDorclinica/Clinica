@@ -54,12 +54,16 @@ public sealed class MargemTests : IDisposable
 
     private async Task<int> SessaoAsync(int paciente, int profissional, DateOnly dia, ModalidadeAtendimento modalidade = ModalidadeAtendimento.AcupunturaSimples)
     {
-        var atendimento = new Atendimento { PacienteId = paciente, Data = dia, Modalidade = modalidade };
+        // Sessão particular realizada (presença confirmada): a mesma que a DRE e o Repasse do mês contam (D38).
+        var atendimento = new Atendimento
+        {
+            PacienteId = paciente, Data = dia, Modalidade = modalidade, Particular = true, RealizadoEm = dia.ToDateTime(new TimeOnly(14, 30))
+        };
         _db.Atendimentos.Add(atendimento);
         await _db.SaveChangesAsync();
         _db.Agendamentos.Add(new Agendamento
         {
-            PacienteId = paciente, ProfissionalId = profissional, AtendimentoId = atendimento.Id,
+            PacienteId = paciente, ProfissionalId = profissional, AtendimentoId = atendimento.Id, Particular = true,
             DataHora = dia.ToDateTime(new TimeOnly(14, 0)), Status = StatusAgendamento.Realizado,
             ModalidadePrevista = modalidade
         });
@@ -72,7 +76,7 @@ public sealed class MargemTests : IDisposable
     {
         var (paciente, profissional) = await BaseAsync();
         var paga = await SessaoAsync(paciente, profissional, Inicio.AddDays(3));
-        await SessaoAsync(paciente, profissional, Inicio.AddDays(4)); // guia ainda não paga
+        await SessaoAsync(paciente, profissional, Inicio.AddDays(4)); // particular ainda não paga
         await _financeiro.LancarAsync(Inicio.AddDays(3), TipoLancamento.Entrada, "sessão", 200m,
             StatusLancamento.Realizado, atendimentoId: paga);
         await _repasses.SalvarRegraAsync(new RegraRepasse

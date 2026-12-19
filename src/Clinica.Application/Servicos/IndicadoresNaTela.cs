@@ -58,7 +58,9 @@ public static class IndicadoresNaTela
             NotaOcupacao: LeituraDaOcupacao.NotaCurta(a.OcupacaoPercentual) is { } nota
                 ? $"{Um(a.MinutosOcupados / 60.0)} h ocupadas · {nota}"
                 : $"{Um(a.MinutosOcupados / 60.0)} h ocupadas",
-            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual));
+            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual),
+            SessoesRealizadas: a.SessoesRealizadas,
+            NotaSemHorario: a.NotaSemHorario);
     }
 
     /// <summary>
@@ -209,4 +211,6 @@ public sealed record PainelDeIndicadores(
     IReadOnlyList<MesDosIndicadores> Meses,
     string? MensagemVazio,
     string NotaOcupacao = "",
-    string? DicaOcupacao = null);
+    string? DicaOcupacao = null,
+    int? SessoesRealizadas = null,
+    string? NotaSemHorario = null);

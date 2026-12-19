@@ -25,6 +25,8 @@ public static class SessoesSemRegraNaTela
 
     public static IReadOnlyList<SessoesSemRegraDoMedico> Agrupar(IEnumerable<LinhaDoRepasseDoMes> linhas)
         => linhas
+            // A sessão sem profissional no horário não é regra que falta, é o horário (D38): fica na linha dela.
+            .Where(l => !l.SemProfissional)
             .Select(l => new SessoesSemRegraDoMedico(l.ProfissionalId, l.Profissional,
                 l.Itens.Where(i => i.Regra is null && i.Motivo is null)
                     .GroupBy(i => (i.ConvenioCodigo, i.Convenio, i.TipoCodigo))

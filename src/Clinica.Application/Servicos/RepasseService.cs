@@ -498,7 +498,12 @@ public sealed class RepasseService
     public async Task<IReadOnlyList<Modelos.LinhaDoRepasseDoMes>> DoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
         var (inicio, fim) = MesInteiro(mes);
-        var porAtendimento = UmHorarioPorAtendimento(await _repo.AgendamentosComAtendimentoAsync(inicio, fim, ct));
+        // D38: as MESMAS sessões da DRE, da Mesa, dos Indicadores e da Margem (ProducaoPeloAtendimento), com quem
+        // atendeu pelo horário (o substituído conta o profissional dele). Sem profissional, a sessão entra numa
+        // linha de pendência, "Sem profissional no horário", como a main fazia, em vez de sumir.
+        var porAtendimento = (await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fim, ct: ct))
+            .Select(s => ComoHorario(s.Atendimento, s.Horario))
+            .ToList();
         var ids = porAtendimento.Select(a => a.AtendimentoId!.Value).ToHashSet();
 
         var codigos = (ids.Count == 0 ? [] : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
@@ -514,14 +519,17 @@ public sealed class RepasseService
         var semRecebimento = ids.Where(id => pagamentos[id].Sum(l => l.Valor) <= 0m).ToList();
         var dePacote = (semRecebimento.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semRecebimento, ct)).ToHashSet();
         var regras = await _repo.RegrasRepasseAsync(null, ct);
+        var marco = await RecebidosDesdeAsync(ct);
         var cobertura = new CoberturaDoRepasse((await _repo.RepassesApuradosAsync(null, ct)).Where(r => !r.Cancelado).ToList());
 
         var itensPorProfissional = new Dictionary<int, List<Modelos.ItemDoRepasseDoMes>>();
         var nomes = new Dictionary<int, string>();
+        var parceiros = new Dictionary<int, int>();
         List<Modelos.ItemDoRepasseDoMes> ItensDe(Agendamento ag)
         {
             var profissionalId = ag.ProfissionalId!.Value;
-            nomes[profissionalId] = ag.Profissional?.Rotulo ?? $"Profissional {profissionalId}";
+            nomes[profissionalId] = profissionalId == SemProfissional ? Modelos.ContaDoRepasseDoMes.NomeSemProfissional
+                : ag.Profissional?.Rotulo ?? $"Profissional {profissionalId}";
             if (!itensPorProfissional.TryGetValue(profissionalId, out var itens))
                 itensPorProfissional[profissionalId] = itens = [];
             return itens;
@@ -562,8 +570,12 @@ public sealed class RepasseService
                 continue;
             }
 
-            // Particular: o parceiro do casal não é item (o casal particular é UM item).
-            if (Modelos.CasalNaAgenda.EhParceiro(ag)) continue;
+            // Particular: o parceiro do casal não é item (o casal particular é UM item); a linha conta quantos (D38).
+            if (Modelos.CasalNaAgenda.EhParceiro(ag))
+            {
+                parceiros[profissionalId] = parceiros.GetValueOrDefault(profissionalId) + 1;
+                continue;
+            }
             var regraP = RegraDaSessaoParticular(regras, ag, profissionalId, dia, modalidade);
 
             // Passos 2 e 3: cada pagamento entra uma vez só. O que outra apuração viva já pagou fica lá; com o
@@ -605,6 +617,8 @@ public sealed class RepasseService
                 var profissionalId = ag.ProfissionalId!.Value;
                 var atendimentoId = ag.AtendimentoId!.Value;
                 var dia = DateOnly.FromDateTime(ag.DataHora);
+                // O pagamento atrasado de sessão de antes do marco não entra em mês nenhum (D51).
+                if (marco is { } m && dia < m) continue;
                 var daSessao = cobertura.DaSessao(profissionalId, dia)!;
                 var apuracao = cobertura.DoMes(profissionalId, inicio, fim);
                 var pagos = new List<LancamentoFinanceiro>();
@@ -636,13 +650,64 @@ public sealed class RepasseService
         }
 
         return itensPorProfissional
-            .Where(kv => kv.Value.Count > 0)
+            .Where(kv => kv.Value.Count > 0 || parceiros.ContainsKey(kv.Key))
             .Select(kv => new Modelos.LinhaDoRepasseDoMes(kv.Key, nomes[kv.Key],
-                kv.Value.OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCultureIgnoreCase).ToList(),
-                cobertura.DoMes(kv.Key, inicio, fim)))
-            .OrderByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
+                kv.Value.Select(i => ForaSeAntesDoMarco(i, marco))
+                    .OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                kv.Key == SemProfissional ? null : cobertura.DoMes(kv.Key, inicio, fim), parceiros.GetValueOrDefault(kv.Key), marco))
+            // A pendência "Sem profissional no horário" vai para o fim: é cadastro que falta, não repasse.
+            .OrderBy(l => l.SemProfissional)
+            .ThenByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>
+    /// Configuração (aaaa-MM-dd): o marco da virada (D51, como a main lia em FechamentoRepasseService). Sessão
+    /// ANTERIOR a esta data não entra no repasse do mês: o que foi recebido antes já foi repassado fora do sistema.
+    /// Sem a configuração, não há piso.
+    /// </summary>
+    public const string ChaveRecebidosDesde = "Repasse.GuiaRecebida.RecebidosDesde";
+
+    /// <summary>O marco da virada (<see cref="ChaveRecebidosDesde"/>); nulo quando não configurado ou ilegível.</summary>
+    public async Task<DateOnly?> RecebidosDesdeAsync(CancellationToken ct = default)
+        => DateOnly.TryParseExact(await _repo.ObterConfiguracaoAsync(ChaveRecebidosDesde, ct), "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+            ? d
+            : null;
+
+    /// <summary>
+    /// A sessão de antes do marco da virada, pela data da SESSÃO (D51): fica na lista, com o motivo e R$ 0,00,
+    /// e sem nada para gravar — nem ela, nem pagamento dela que chegue depois.
+    /// </summary>
+    private static Modelos.ItemDoRepasseDoMes ForaSeAntesDoMarco(Modelos.ItemDoRepasseDoMes item, DateOnly? marco)
+        => marco is { } m && item.Data < m
+            ? item with { Valor = 0m, Motivo = Modelos.ContaDoRepasseDoMes.MotivoAntesDoMarco(m), Nota = null, Partes = null, AntesDoMarco = true }
+            : item;
+
+    /// <summary>O "profissional" da linha de pendência das sessões sem profissional no horário (D38).</summary>
+    public const int SemProfissional = 0;
+
+    /// <summary>
+    /// A sessão realizada como o resto do Repasse do mês a lê: um horário com o atendimento, o profissional de quem
+    /// atendeu (ou <see cref="SemProfissional"/>), o paciente e o dia do ATENDIMENTO. É uma cópia: o horário lido
+    /// não é alterado.
+    /// </summary>
+    private static Agendamento ComoHorario(Atendimento a, Agendamento? h) => new()
+    {
+        Id = h?.Id ?? 0,
+        AtendimentoId = a.Id,
+        ProfissionalId = h?.ProfissionalId ?? SemProfissional,
+        Profissional = h?.Profissional,
+        PacienteId = a.PacienteId,
+        Paciente = a.Paciente,
+        DataHora = a.Data.ToDateTime(h is null ? TimeOnly.MinValue : TimeOnly.FromDateTime(h.DataHora)),
+        Status = StatusAgendamento.Realizado,
+        ModalidadeCodigo = h?.ModalidadeCodigo,
+        ModalidadePrevista = h?.ModalidadePrevista ?? a.Modalidade,
+        Particular = a.Particular || h?.Particular == true,
+        CasalId = h?.CasalId,
+        CasalTitular = h?.CasalTitular
+    };
 
     private static readonly ILookup<int, LancamentoFinanceiro> EntradasVazias =
         Array.Empty<LancamentoFinanceiro>().ToLookup(l => l.AtendimentoId ?? 0);
@@ -748,6 +813,8 @@ public sealed class RepasseService
         int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
     {
         var (inicio, fim) = MesInteiro(mes);
+        if (profissionalId == SemProfissional)
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemProfissional);
         var linha = (await DoMesAsync(mes, ct)).FirstOrDefault(l => l.ProfissionalId == profissionalId)
             ?? throw new InvalidOperationException("Este profissional não tem sessão atendida neste mês.");
         if (linha.Apuracao is { } existente)
@@ -758,6 +825,8 @@ public sealed class RepasseService
             throw new InvalidOperationException("Cadastre a regra de repasse deste profissional antes de apurar.");
         if (linha.SessoesSemPrecoNoPercentual > 0)
             throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(linha.SessoesSemPrecoNoPercentual));
+        if (linha.SessoesNoValor == 0 && linha.SessoesAntesDoMarco > 0 && linha.RecebidosDesde is { } marco)
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.AntesDoMarco(linha.SessoesAntesDoMarco, marco));
         if (linha.Calculado <= 0m)
             throw new InvalidOperationException("O repasse calculado ficou em zero — não há o que pagar neste mês.");
         await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);
