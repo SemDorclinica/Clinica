@@ -337,7 +337,9 @@ svg.icone{width:16px;height:16px;flex:none}
 .campo{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--borda);border-radius:var(--radius-control);
   background:var(--superficie);transition:border-color var(--duracao-rapida)}
 .campo:hover{border-color:var(--borda-hover)}
-.campo:focus{outline:none;border-color:var(--foco);box-shadow:0 0 0 3px var(--acento-tint)}
+/* D147: o mesmo anel de 2 px em --foco dos botões, fora do campo (acessibilidade.md). O halo em --acento-tint
+   tinha 1,29:1 com o branco e quase não se via: quem usa só Tab perdia o foco ao passar do botão ao campo. */
+.campo:focus{outline:2px solid var(--foco);outline-offset:2px;border-color:var(--foco)}
 .campo:disabled,.campo[readonly]{background:var(--cinza-100);color:var(--texto-secundario)}
 textarea.campo{resize:vertical;min-height:72px;line-height:1.45}
 select.campo{appearance:none;padding-right:32px;cursor:pointer;
@@ -539,7 +541,7 @@ td .selo{margin-left:0}
 .quem-contexto{margin:calc(-1 * var(--space-2)) 0 0;color:var(--texto-secundario)}
 .quem-campo .campo{min-height:var(--space-12);font-size:var(--text-h3-size);padding-left:40px;padding-right:84px;border-radius:var(--radius-card)}
 .quem-campo .icone{left:var(--space-4);width:18px;height:18px}
-.quem-campo .campo:focus{outline:none;border-color:var(--acento);box-shadow:0 0 0 3px var(--acento-suave)}
+.quem-campo .campo:focus{outline:2px solid var(--foco);outline-offset:2px;border-color:var(--acento)}
 .quem-limpar{position:absolute;right:var(--space-2);top:50%;transform:translateY(-50%)}
 .quem-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .quem-novo{margin-left:auto}

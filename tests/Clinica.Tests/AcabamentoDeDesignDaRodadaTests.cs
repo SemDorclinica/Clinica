@@ -16,6 +16,18 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().NotContain(".fat-guias .rotulo-largo{display:none}");
     }
 
+    // D147 (homologação do PR 108, F8.2): no campo, o foco era só a borda de 1 px e um halo de 1,29:1; nos botões,
+    // o anel de 2 px. Todo controle tem o mesmo anel de 2 px em --foco, fora dele (docs/design-system/acessibilidade.md).
+    [Fact]
+    public void Campo_com_foco_tem_o_mesmo_anel_de_2px_dos_botoes()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/clinica.css");
+        css.Should().Contain(":focus-visible{outline:2px solid var(--foco);outline-offset:2px}");
+        css.Should().Contain(".campo:focus{outline:2px solid var(--foco);outline-offset:2px;");
+        css.Should().NotContain(".campo:focus{outline:none");
+        css.Should().NotContain(".quem-campo .campo:focus{outline:none");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
