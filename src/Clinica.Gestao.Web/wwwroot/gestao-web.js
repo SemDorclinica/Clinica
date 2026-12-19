@@ -293,10 +293,168 @@ window.gestaoWeb = {
     cortado = sobra > 0 ? sobra : 0;
   }, true);
   document.addEventListener('input', e => {
-    if (!limite(e.target)) return;
+    // Só o campo em que a pessoa escreve: o reenvio da reconexão (D71, abaixo) dispara 'input' em campo sem foco.
+    if (!limite(e.target) || e.target !== document.activeElement) return;
     if (e.inputType !== 'insertFromPaste') cortado = 0;
     mostrar(e.target);
   }, true);
   document.addEventListener('focusout', e => { if (e.target === campoAtual) esconder(); }, true);
   window.addEventListener('scroll', () => { if (campoAtual) mostrar(campoAtual); }, true);
+})();
+
+// D71 (homologação do PR 108, 19/12/2026, #246): depois de uma queda, o formulário mostrava campos que o
+// servidor não tinha recebido e gravava sem eles ("Paciente cadastrado." sem o nascimento e a modalidade).
+// O Blazor leva o valor de um campo no 'input' ou no 'change'. O que muda com a conexão caída — também nos
+// segundos antes de o aviso aparecer, quando a mensagem sai e se perde no caminho — fica na tela e não chega
+// ao servidor. Por isso, para cada campo, fica guardado o último envio que o servidor ainda não respondeu
+// (e tudo o que muda com o aviso na tela); na volta, esses eventos são disparados de novo, na ordem, ANTES
+// de o aviso sair. O Blazor relê o valor da tela, e reenviar um valor que já tinha chegado não muda nada.
+// Clique não se repete (um Marcar em dobro é pior que um perdido): o clique feito com o aviso na tela não
+// sai, e o que saiu sem resposta e não mudou nada na tela até a volta ganha o aviso para clicar de novo.
+// Quem entrega a reconexão do Blazor a este objeto é o inicio-da-gestao.js.
+(() => {
+  const naoEhCampo = ['file', 'button', 'submit', 'reset', 'image', 'hidden'];
+  const campo = el => el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
+    || (el instanceof HTMLInputElement && !naoEhCampo.includes(el.type));
+  // O que não é a tela: a caixa de reconexão, os avisos desta queda e o contador de letras (acima).
+  const doAviso = no => {
+    const el = no && (no.nodeType === 1 ? no : no.parentElement);
+    return !!(el && el.closest('#components-reconnect-modal, .aviso-da-queda, .limite-de-texto'));
+  };
+  let caido = false, rastreando = false, despachou = false, sequencia = 0;
+  let perdeuClique = false, mudouNaQueda = false, ultimaMudanca = 0;
+  const pendentes = new Map(); // campo → { input: n, change: n }: o último envio de cada tipo ainda sem resposta
+  const cliques = new Set(); // { alvo, mudou }: clique que saiu e o servidor ainda não respondeu
+  const marcar = (el, tipo) => {
+    const p = pendentes.get(el) || {};
+    p[tipo] = ++sequencia;
+    pendentes.set(el, p);
+    return p[tipo];
+  };
+
+  // Mudou algo na tela depois do clique (fora dos avisos)? Então o servidor respondeu a ele, mesmo que a
+  // resposta da chamada tenha se perdido na queda: o redesenho que não chegou é reenviado na volta.
+  const observador = new MutationObserver(registros => {
+    const daTela = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].some(n => !doAviso(n)) : !doAviso(r.target);
+    if (registros.some(daTela)) cliques.forEach(c => { c.mudou = true; });
+  });
+  const soltarClique = clique => { cliques.delete(clique); if (!cliques.size) observador.disconnect(); };
+
+  // Cada evento que o Blazor manda ao servidor passa pelo DispatchEventAsync de um DotNetObject do
+  // blazor.web.js; a resposta dele é o servidor dizendo que recebeu e tratou o evento.
+  const ligarRastreio = () => {
+    const prototipo = window.DotNet && window.DotNet.DotNetObject && window.DotNet.DotNetObject.prototype;
+    if (rastreando || !prototipo || typeof prototipo.invokeMethodAsync !== 'function') return;
+    const original = prototipo.invokeMethodAsync;
+    prototipo.invokeMethodAsync = function (metodo, ...argumentos) {
+      const e = metodo === 'DispatchEventAsync' ? window.event : null;
+      const alvo = e && e.target;
+      let respondeu = null;
+      if (alvo && (e.type === 'input' || e.type === 'change') && campo(alvo)) {
+        despachou = true;
+        const tipo = e.type, n = marcar(alvo, tipo);
+        respondeu = () => {
+          const p = pendentes.get(alvo);
+          if (!p || p[tipo] !== n) return;
+          delete p[tipo];
+          if (!p.input && !p.change) pendentes.delete(alvo);
+        };
+      } else if (alvo && (e.type === 'click' || e.type === 'submit') && !campo(alvo) && !doAviso(alvo)) {
+        const clique = { alvo, mudou: false };
+        cliques.add(clique);
+        observador.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+        respondeu = () => soltarClique(clique);
+      }
+      const resposta = original.call(this, metodo, ...argumentos);
+      if (respondeu) Promise.resolve(resposta).then(respondeu, () => { /* sem resposta: a volta decide */ });
+      return resposta;
+    };
+    rastreando = true;
+  };
+
+  const mudanca = e => {
+    if (!campo(e.target) || doAviso(e.target)) return;
+    ultimaMudanca = Date.now();
+    if (!caido) return;
+    marcar(e.target, e.type);
+    mudouNaQueda = true;
+  };
+  window.addEventListener('input', mudanca, true);
+  window.addEventListener('change', mudanca, true);
+  // Com o aviso na tela, o clique (o Enter num botão atrás dele, ou o Enter que salva o formulário) não sai.
+  window.addEventListener('click', e => {
+    if (!caido || doAviso(e.target) || campo(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    perdeuClique = true;
+  }, true);
+
+  const reenviar = () => {
+    const fila = [];
+    pendentes.forEach((p, el) => { for (const tipo of ['input', 'change']) if (p[tipo]) fila.push({ el, tipo, n: p[tipo] }); });
+    pendentes.clear();
+    fila.sort((a, b) => a.n - b.n);
+    const enviados = new Set();
+    for (const { el, tipo } of fila) {
+      if (!el.isConnected) continue;
+      despachou = false;
+      el.dispatchEvent(new Event(tipo, { bubbles: true }));
+      if (despachou) enviados.add(el);
+    }
+    return [...enviados];
+  };
+
+  // O aviso tem a cara das notificações das telas (PilhaDeNotificacoes, tom de erro) e entra na mesma pilha.
+  const avisar = texto => {
+    let pilha = document.querySelector('.notificacoes');
+    if (!pilha) {
+      pilha = document.createElement('div');
+      pilha.className = 'notificacoes';
+      document.body.append(pilha);
+    }
+    if ([...pilha.querySelectorAll('.aviso-da-queda span')].some(s => s.textContent === texto)) return;
+    const aviso = document.createElement('div');
+    aviso.className = 'notificacao erro aviso-da-queda';
+    aviso.setAttribute('role', 'alert');
+    aviso.innerHTML = '<svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>'
+      + '<span></span><button type="button" class="fechar" aria-label="Fechar">×</button>';
+    aviso.querySelector('span').textContent = texto;
+    const fechar = () => aviso.remove();
+    aviso.querySelector('.fechar').addEventListener('click', fechar);
+    setTimeout(fechar, 8000); // o tempo da notificação de erro das telas (Notificacoes.Erro)
+    pilha.append(aviso);
+  };
+
+  window.gestaoWeb.reconexao = () => {
+    ligarRastreio();
+    // Sem o rastreio (um blazor.web.js diferente), a caixa não promete o reenvio que não vai acontecer.
+    const tentando = document.querySelector('#components-reconnect-modal .reconexao-tentando');
+    if (!rastreando && tentando) tentando.textContent = 'Tentando reconectar… Quando voltar, confira o que você preencheu antes de salvar.';
+    const padrao = () => window.Blazor.defaultReconnectionHandler;
+    return {
+      onConnectionDown(opcoes, erro) {
+        caido = true;
+        return padrao().onConnectionDown(opcoes, erro);
+      },
+      onConnectionUp() {
+        // O veredito do clique vem ANTES do reenvio: o que o reenvio redesenha não é resposta ao clique.
+        const cliquePerdido = perdeuClique || [...cliques].some(c => !c.mudou && c.alvo.isConnected);
+        cliques.clear();
+        observador.disconnect();
+        perdeuClique = false;
+        caido = false;
+        const enviados = reenviar();
+        const mudou = mudouNaQueda || Date.now() - ultimaMudanca < 30000;
+        mudouNaQueda = false;
+        padrao().onConnectionUp();
+        if (cliquePerdido) avisar('A conexão caiu e o clique não chegou. Clique de novo.');
+        setTimeout(() => {
+          if (caido) return; // caiu de novo: o que ficou sem resposta vai na próxima volta
+          const semResposta = enviados.some(el => el.isConnected && pendentes.has(el));
+          const semRastreio = !rastreando && mudou && window.gestaoWeb.trabalhoPendente();
+          if (semResposta || semRastreio) avisar('A conexão caiu enquanto você preenchia. Confira os campos antes de salvar.');
+        }, 5000);
+      }
+    };
+  };
 })();
