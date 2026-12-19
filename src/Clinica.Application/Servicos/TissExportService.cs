@@ -65,6 +65,19 @@ public sealed class TissExportService
         return bloqueios;
     }
 
+    /// <summary>
+    /// D65: a guia de eletro gravada com código de procedimento inválido (conferida antes da regra,
+    /// ou corrigida à mão) não sai por porta nenhuma — o lote em arquivo já a barrava
+    /// (<see cref="BloqueiosDoLote"/>); o envio pelo web service, o preparo do conector e o teste
+    /// do conector recusam com a mesma frase. Nula quando a guia serve.
+    /// </summary>
+    public static string? RecusaDoCodigoDaEletro(CodigoFaturamento codigo)
+        => codigo.Tipo == TipoCodigo.Eletroacupuntura && codigo.GuiaAns is { } g
+           && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento)
+            ? "A guia de eletroacupuntura está gravada com código de procedimento inválido "
+              + "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de enviar."
+            : null;
+
     /// <summary>Lote de guias (ENVIO_LOTE_GUIAS). Só entram guias já baixadas.</summary>
     public string GerarLoteXml(IReadOnlyList<CodigoFaturamento> codigos, DadosPrestador prestador, string numeroLote)
     {
