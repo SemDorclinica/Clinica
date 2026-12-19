@@ -470,9 +470,9 @@
             // A previsão corre junto com o painel (não espera por ele: a meta da régua entra depois).
             var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
                 s => s.MesAsync(hoje, null)), "previsão de recebimento não pôde ser lida");
-            // As guias do mês, da MESMA leitura que a aba Pendências faz: o cartão conta essa lista.
+            // As guias a pedir, da MESMA leitura que a aba Pendências e Pendências e baixas fazem (D152): o número é o de Hoje.
             var lerGuiasDoMes = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, IReadOnlyList<GuiaDetalhada>>(
-                s => s.GuiasDoMesAsync(hoje)), "guias a pedir ao paciente não puderam ser lidas");
+                s => s.GuiasAPedirAsync(hoje)), "guias a pedir ao paciente não puderam ser lidas");
 
             PainelDirecao painel;
             using (var escopo = Escopo())

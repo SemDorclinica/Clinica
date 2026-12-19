@@ -140,7 +140,7 @@ public sealed class LeiturasDaGestaoTests : IDisposable
     [Fact]
     public async Task Pendencias_da_Mesa_leem_codigos_dinheiro_e_tabela_uma_vez_e_a_conta_nao_muda()
     {
-        // O que PendenciasDaMesa faz numa carga: as guias do mês (o documento a pedir) e os avisos, no mesmo escopo.
+        // O que PendenciasDaMesa faz numa carga: as guias a pedir (o documento, D152) e os avisos, no mesmo escopo.
         await PacienteComSessaoAsync("Paciente fictícia", Dia);
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.UnimedIntercambio), Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
         await _db.SaveChangesAsync();
@@ -152,12 +152,12 @@ public sealed class LeiturasDaGestaoTests : IDisposable
 
         using var outro = Contexto();
         var semMemoria = new PrevisaoDeRecebimentoService(new ClinicaRepositorio(outro), new PrecoConvenioService(new ClinicaRepositorio(outro)), new ParametrosService(new ClinicaRepositorio(outro)));
-        var esperadoGuias = await semMemoria.GuiasDoMesAsync(Dia);
+        var esperadoGuias = await semMemoria.GuiasAPedirAsync(Dia);
         var esperadoAvisos = await semMemoria.AvisosDoMesAsync(Dia);
 
         var previsao = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
         _medidor.Consultas.Clear();
-        var guias = await previsao.GuiasDoMesAsync(Dia);
+        var guias = await previsao.GuiasAPedirAsync(Dia);
         var avisos = await previsao.AvisosDoMesAsync(Dia);
 
         guias.Should().BeEquivalentTo(esperadoGuias);

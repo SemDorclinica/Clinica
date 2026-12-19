@@ -62,9 +62,9 @@ public sealed record ReguaDoMes(
 
 /// <summary>
 /// O cartão "Guias a pedir ao paciente" (decisão da direção, 18/12/2026: sempre atendimento, nunca guia;
-/// a guia só serve para cobrar do paciente o que ele ficou devendo). Conta a MESMA lista da aba Pendências.
-/// <paramref name="AindaNoPrazo"/> é a parte que Guias › Pendências e baixas ainda não conta (D44): o total
-/// menos ela é o número de lá.
+/// a guia só serve para cobrar do paciente o que ele ficou devendo). <paramref name="Total"/> é o de HOJE, o
+/// mesmo de Guias › Pendências e baixas e da Gestão › Pendências em Hoje (D152); <paramref name="AindaNoPrazo"/>
+/// é o que o Mês acrescenta, de prazo futuro, e fica fora do total.
 /// </summary>
 public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido, int AindaNoPrazo = 0)
 {
@@ -73,7 +73,13 @@ public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido, int Ainda
         get
         {
             var vencidas = ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
-            return PendenciasDoMes.FraseAindaNoPrazo(AindaNoPrazo) is { } noPrazo ? $"{vencidas}, {noPrazo}" : vencidas;
+            // O número é o de hoje (D152); a de prazo futuro não está nele, e a nota diz quantas o mês acrescenta.
+            return AindaNoPrazo switch
+            {
+                <= 0 => vencidas,
+                1 => $"{vencidas} · mais 1 no prazo até o fim do mês",
+                var n => $"{vencidas} · mais {n} no prazo até o fim do mês"
+            };
         }
     }
 }
@@ -160,14 +166,16 @@ public static class MesaDaDirecaoNaTela
     };
 
     /// <summary>
-    /// As guias a pedir ao paciente no mês: a lista da aba Pendências (<see cref="PendenciasDoMes"/>, janela do
-    /// mês), contada, com a parte de prazo vencido e a que ainda está no prazo. Nada de baixa nem de receita entra aqui.
+    /// As guias a pedir ao paciente (D152): o número principal é o de HOJE — o mesmo de Faturamento › Pendências
+    /// e baixas e da Gestão › Pendências em Hoje, de todos os meses —, com a parte de prazo vencido; a nota diz
+    /// quantas o Mês ainda acrescenta, de prazo futuro. Nada de baixa nem de receita entra aqui.
     /// </summary>
     public static GuiasAPedirNaMesa GuiasAPedir(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
     {
-        var lista = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
-        return new GuiasAPedirNaMesa(lista.Count, lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida),
-            PendenciasDoMes.AindaNoPrazo(lista, hoje));
+        var deHoje = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje);
+        var doMes = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
+        return new GuiasAPedirNaMesa(deHoje.Count, deHoje.Count(p => p.Prazo == SituacaoDoPrazo.Vencida),
+            PendenciasDoMes.AindaNoPrazo(doMes, hoje));
     }
 
     /// <summary>A frase da variação contra o mesmo trecho do mês anterior. Nula sem base.</summary>

@@ -152,7 +152,11 @@ public enum JanelaDaPendencia { Hoje, Semana, Mes }
 
 public enum SituacaoDoPrazo { Vencida, Hoje, NoPrazo }
 
-public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo, int DiasDeAtraso);
+public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo, int DiasDeAtraso)
+{
+    /// <summary>O convênio já pagou e a guia continua sem baixa (D152: "Paga · falta a baixa").</summary>
+    public bool Paga => Guia.Guia.Recebido > 0m;
+}
 
 /// <summary>
 /// As pendências do mês: guias atendidas e ainda sem baixa, com o prazo de faturamento. A janela
@@ -174,10 +178,24 @@ public static class PendenciasDoMes
         _ => new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(1).AddDays(-1)
     };
 
+    /// <summary>Até onde a leitura das guias a pedir vai: o maior limite das três janelas (a semana pode passar do mês).</summary>
+    public static DateOnly LimiteDaLeitura(DateOnly hoje)
+    {
+        var semana = Limite(JanelaDaPendencia.Semana, hoje);
+        var mes = Limite(JanelaDaPendencia.Mes, hoje);
+        return semana > mes ? semana : mes;
+    }
+
+    /// <summary>
+    /// A lista da janela, sobre as guias de <c>PrevisaoDeRecebimentoService.GuiasAPedirAsync</c> (D152): Hoje é
+    /// exatamente Faturamento › Pendências e baixas (vencidas e as que vencem hoje, de todos os meses); Semana e
+    /// Mês só acrescentam as de prazo futuro, marcadas No prazo. A guia paga sem baixa continua, como "Paga ·
+    /// falta a baixa" — ela também está em Pendências e baixas.
+    /// </summary>
     public static IReadOnlyList<PendenciaDeBaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, JanelaDaPendencia janela, DateOnly hoje)
     {
         var ate = Limite(janela, hoje);
-        return guias.Where(d => !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
+        return guias.Where(d => !d.Guia.Baixada && d.PrazoDeFaturamento <= ate)
             .Select(d => new PendenciaDeBaixa(d,
                 d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : AindaNoPrazo(d.PrazoDeFaturamento, hoje) ? SituacaoDoPrazo.NoPrazo : SituacaoDoPrazo.Hoje,
                 Math.Max(0, hoje.DayNumber - d.PrazoDeFaturamento.DayNumber)))
@@ -199,6 +217,22 @@ public static class PendenciasDoMes
 
     /// <summary>"1 ainda no prazo", "3 ainda no prazo"; nula quando nenhuma.</summary>
     public static string? FraseAindaNoPrazo(int n) => n <= 0 ? null : $"{n} ainda no prazo";
+
+    /// <summary>O selo do prazo na lista (D152): a paga sem baixa diz isso antes do prazo.</summary>
+    public static string FraseDoPrazo(PendenciaDeBaixa p) => p.Paga ? FrasePagaSemBaixa : p.Prazo switch
+    {
+        SituacaoDoPrazo.Vencida => p.DiasDeAtraso == 1 ? "1 dia de atraso" : $"{p.DiasDeAtraso} dias de atraso",
+        SituacaoDoPrazo.Hoje => "Vence hoje",
+        _ => $"No prazo · até {p.Guia.PrazoDeFaturamento:dd/MM}"
+    };
+
+    public const string FrasePagaSemBaixa = "Paga · falta a baixa";
+
+    /// <summary>O chip amarelo de Faturamento › Pendências e baixas (D152): a lista só traz prazo até hoje.</summary>
+    public const string ChipVenceHoje = "Vence hoje";
+
+    public const string DicaDoChipVenceHoje =
+        "A data prevista é hoje (semáforo amarelo): a guia ainda está no prazo. As de prazo futuro aparecem em Gestão › Pendências, na Semana e no Mês.";
 }
 
 public enum VisaoDaApuracao { Fila, Todos, SemPreco }

@@ -14,7 +14,7 @@ namespace Clinica.Application.Servicos;
 /// recebimento pelo prazo do convênio ("sem prazo" quando não há). O que o convênio já pagou pelo mês
 /// (Demonstrativos) é mostrado à parte e nunca somado ao produzido. Guia, baixa e lançamento ligado ao
 /// código não mudam número nenhum daqui; as guias como documento (o que pedir ao paciente) continuam em
-/// <see cref="GuiasDoMesAsync"/>.
+/// <see cref="GuiasAPedirAsync"/>.
 /// </summary>
 public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, PrecoConvenioService precos, ParametrosService parametros)
 {
@@ -166,19 +166,19 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .ToList();
 
     /// <summary>
-    /// As guias de um mês como DOCUMENTO (data, paciente, quem lançou, tipo, prazo de faturamento): o que
-    /// a aba Pendências e o cartão "a pedir" da Mesa listam para a recepção pedir ao paciente. Nenhum valor
-    /// da Gestão sai daqui — a previsão conta atendimentos (<see cref="AtendimentosDoMesAsync"/>).
+    /// As guias a pedir ao paciente que a Mesa e a Gestão › Pendências contam (homologação do PR 108, D152):
+    /// a MESMA leitura e a mesma regra de Faturamento › Pendências e baixas (<see cref="PendenciaService.Pendentes"/>,
+    /// sobre <c>CodigosEmAbertoAsync</c>), de TODOS os meses, até o maior limite das janelas (a semana pode
+    /// passar do fim do mês). <see cref="PendenciasDoMes.Montar"/> recorta Hoje, Semana e Mês. Antes a Gestão
+    /// lia só as guias do mês corrente e não tirava a não conformidade: em 01/01 as de dezembro sumiam dela e
+    /// continuavam no Faturamento.
     /// </summary>
-    public async Task<IReadOnlyList<GuiaDetalhada>> GuiasDoMesAsync(DateOnly mes, CancellationToken ct = default)
+    public async Task<IReadOnlyList<GuiaDetalhada>> GuiasAPedirAsync(DateOnly hoje, CancellationToken ct = default)
     {
-        var inicio = new DateOnly(mes.Year, mes.Month, 1);
-        var fim = inicio.AddMonths(1).AddDays(-1);
+        var ate = PendenciasDoMes.LimiteDaLeitura(hoje);
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
-        var codigos = (await repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
-            .Where(c => c.Atendimento?.Paciente is not null
-                        && c.Atendimento.EstornadoEm is null
-                        && c.Status != StatusCodigo.NaoAplicavel)
+        var codigos = PendenciaService.Pendentes(await repo.CodigosEmAbertoAsync(ct), ate)
+            .Where(c => c.Atendimento?.Paciente is not null)
             .ToList();
         var lancamentos = codigos.Count == 0
             ? []
