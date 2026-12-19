@@ -340,8 +340,13 @@ public static class PacotesNaTela
         return (pacote, para, resumo);
     }
 
+    /// <summary>D139: o subtítulo das Sessões do pacote, na língua de quem está no balcão.</summary>
+    public const string SubtituloDasSessoes =
+        "Aqui ficam as sessões já usadas. Devolver uma sessão ao saldo pede um motivo, e ela continua na lista, marcada como devolvida.";
+
+    // D139: dois pacotes de mesmo nome do mesmo paciente se distinguem pela compra (e pelo saldo).
     public static string PerguntaDeUsarSessao(LinhaDePacoteVendido l)
-        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
+        => $"Debitar uma sessão de \"{l.Nome}\", comprado em {l.Compra} ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
            + "Se for engano, você mesmo pode devolvê-la hoje em Sessões do pacote.";
 
     public static string PerguntaDeCancelar(LinhaDePacoteVendido l)

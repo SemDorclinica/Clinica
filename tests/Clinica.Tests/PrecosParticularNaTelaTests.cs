@@ -31,10 +31,26 @@ public class PrecosParticularNaTelaTests
     }
 
     [Fact]
+    public void D139_preco_futuro_diz_a_partir_de_quando_e_os_textos_do_pacote_falam_a_lingua_da_recepcao()
+    {
+        PrecosParticularNaTela.Situacao(new PrecoParticular { Ativo = true, VigenteDe = new DateOnly(2027, 12, 31) }, Hoje)
+            .Should().Be("a partir de 31/12/2027");
+
+        // Dois pacotes de mesmo nome: a pergunta de usar a sessão diz de qual compra e com que saldo.
+        var maio = new LinhaDePacoteVendido(1, 7, "Fictícia D139", "Acupuntura 10", "8 de 10 sessões", "Ativo", "R$ 1.000,00",
+            "10/05/2026", true, "pago", false, 8);
+        var junho = maio with { Id = 2, Compra = "10/06/2026", Saldo = "10 de 10 sessões", SaldoSessoes = 10 };
+        PacotesNaTela.PerguntaDeUsarSessao(maio).Should().Contain("comprado em 10/05/2026").And.Contain("8 de 10 sessões");
+        PacotesNaTela.PerguntaDeUsarSessao(junho).Should().NotBe(PacotesNaTela.PerguntaDeUsarSessao(maio));
+
+        PacotesNaTela.SubtituloDasSessoes.Should().NotContain("CANCELAR").And.NotContain("consumo").And.Contain("motivo");
+    }
+
+    [Fact]
     public void Situacao_diz_por_que_o_preco_esta_fora_de_vigencia()
     {
         PrecosParticularNaTela.Situacao(new PrecoParticular { Ativo = false }, Hoje).Should().Be("inativo");
-        PrecosParticularNaTela.Situacao(new PrecoParticular { VigenteDe = Hoje.AddDays(1) }, Hoje).Should().Be("ainda não vale");
+        PrecosParticularNaTela.Situacao(new PrecoParticular { VigenteDe = Hoje.AddDays(1) }, Hoje).Should().Be("a partir de 19/10/2026");
         PrecosParticularNaTela.Situacao(new PrecoParticular { VigenteAte = Hoje.AddDays(-1) }, Hoje).Should().Be("vigência encerrada");
         PrecosParticularNaTela.Situacao(new PrecoParticular { VigenteAte = Hoje }, Hoje).Should().Be("valendo agora");
     }
@@ -99,7 +115,7 @@ public class PrecosParticularNaTelaTests
 
         var (frase, desligar) = PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: true, novo: true);
         desligar.Should().BeTrue();
-        frase.Should().Be("Preço cadastrado. Ele ainda não vale (01/01/2099 a 31/12/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.");
+        frase.Should().Be("Preço cadastrado. Ele só vale a partir de 01/01/2099 (01/01/2099 a 31/12/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.");
 
         // Sem o filtro, ou com o preço já valendo, a frase é a de sempre.
         PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: false, novo: true).Should().Be((PrecosParticularNaTela.Cadastrado, false));
