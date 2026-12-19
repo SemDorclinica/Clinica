@@ -5,7 +5,7 @@
   As regras que vieram junto (parcela 30):
   - pede a quantidade CONTADA, nunca a diferença: quem está com a caixa na mão conta
     "tenho 37" — o sistema faz a conta que a pessoa erra;
-  - o motivo é OBRIGATÓRIO: diferença sem explicação é indistinguível de erro de digitação
+  - o motivo é OBRIGATÓRIO quando há diferença (D25: contagem que bate não pede motivo): diferença sem explicação é indistinguível de erro de digitação
     seis meses depois;
   - não é perda: a contagem que acha A MAIS não é perda nenhuma;
   - contagem igual ao saldo NÃO vira movimento (o serviço devolve nada, e a tela diz);
@@ -102,19 +102,26 @@
             _mensagem = "Informe a quantidade contada (não pode ser negativa).";
             return;
         }
-        if (string.IsNullOrWhiteSpace(_motivo))
-        {
-            _mensagem = "Diferença de inventário sem motivo é indistinguível de erro de digitação seis meses depois. Escreva o que você encontrou.";
-            return;
-        }
-        if (_pedeLote && string.IsNullOrWhiteSpace(_lote)) { _mensagem = "Informe o lote responsável pela diferença."; return; }
-        if (_pedeValidade && _validade is null) { _mensagem = "Informe uma data de validade válida."; return; }
         try
         {
             _salvando = true;
             SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "acertar o inventário");
             using var escopo = Escopos.CreateScope();
-            var movimento = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().AjustarInventarioAsync(
+            var estoque = escopo.ServiceProvider.GetRequiredService<EstoqueService>();
+            // D25: contagem que bate não registra nada, então não pede motivo nem lote.
+            if (quantidade >= 0m && await estoque.ContagemBateAsync(ItemId, quantidade))
+            {
+                await AoConcluir.InvokeAsync(null);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(_motivo))
+            {
+                _mensagem = "Diferença de inventário sem motivo é indistinguível de erro de digitação seis meses depois. Escreva o que você encontrou.";
+                return;
+            }
+            if (_pedeLote && string.IsNullOrWhiteSpace(_lote)) { _mensagem = "Informe o lote responsável pela diferença."; return; }
+            if (_pedeValidade && _validade is null) { _mensagem = "Informe uma data de validade válida."; return; }
+            var movimento = await estoque.AjustarInventarioAsync(
                 ItemId, quantidade, _motivo!, SessaoUsuario.Atual.Operador,
                 lote: _pedeLote ? _lote!.Trim() : null, validade: _pedeValidade ? _validade : null);
             await AoConcluir.InvokeAsync(movimento);

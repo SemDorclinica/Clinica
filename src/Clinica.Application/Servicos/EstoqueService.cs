@@ -392,28 +392,45 @@ public sealed partial class EstoqueService
     /// 3. **Contagem igual ao saldo não vira movimento.** Registrar um ajuste de zero
     ///    sujaria o extrato com linhas que não mudam nada.
     /// </summary>
+    /// <summary>A recusa do acerto de inventário com diferença e sem motivo.</summary>
+    public const string MensagemInventarioSemMotivo =
+        "Escreva por que a contagem não bateu. Diferença de inventário sem motivo "
+        + "é indistinguível de erro de digitação seis meses depois.";
+
+    /// <summary>
+    /// D25: a contagem bate com o saldo do sistema? O formulário pergunta antes de exigir
+    /// motivo e lote — "se a contagem bater, nada é registrado", como ele mesmo diz.
+    /// </summary>
+    public async Task<bool> ContagemBateAsync(int itemId, decimal quantidadeContada, CancellationToken ct = default)
+        => quantidadeContada == await SaldoDoItemAsync(itemId, ct);
+
+    private async Task<decimal> SaldoDoItemAsync(int itemId, CancellationToken ct)
+    {
+        var saldos = await _repo.SaldosEstoqueAsync(ct);
+        return saldos.TryGetValue(itemId, out var atual) ? atual : 0m;
+    }
+
     public Task<MovimentoEstoque?> AjustarInventarioAsync(
         int itemId, decimal quantidadeContada, string motivo,
         string? operador = null, DateOnly? data = null, CancellationToken ct = default,
         string? lote = null, DateOnly? validade = null)
         => _repo.ExecutarGestaoAtomicaAsync<MovimentoEstoque?>(async () =>
     {
-        if (string.IsNullOrWhiteSpace(motivo))
-            throw new InvalidOperationException(
-                "Escreva por que a contagem não bateu. Diferença de inventário sem motivo "
-                + "é indistinguível de erro de digitação seis meses depois.");
-
         if (quantidadeContada < 0m)
             throw new InvalidOperationException("A contagem não pode ser negativa.");
 
         var item = await _repo.ObterItemEstoqueAsync(itemId, ct)
             ?? throw new InvalidOperationException("Item de estoque não encontrado.");
 
-        var saldos = await _repo.SaldosEstoqueAsync(ct);
-        var saldo = saldos.TryGetValue(itemId, out var atual) ? atual : 0m;
+        var saldo = await SaldoDoItemAsync(itemId, ct);
 
+        // D25: a contagem que bate não registra nada — e por isso não pede motivo. O motivo
+        // explica uma diferença; sem diferença, não há o que explicar.
         var diferenca = quantidadeContada - saldo;
         if (diferenca == 0m) return null;
+
+        if (string.IsNullOrWhiteSpace(motivo))
+            throw new InvalidOperationException(MensagemInventarioSemMotivo);
 
         return await MovimentarAsync(new MovimentoEstoque
         {
