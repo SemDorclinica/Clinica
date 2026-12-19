@@ -215,6 +215,27 @@ app.Use(async (ctx, next) =>
 app.UseStaticFiles(new StaticFileOptions { FileProvider = new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos") });
 app.UseStaticFiles();
 app.UseAntiforgery();
+
+// D17 (homologação do PR 108, #223): o Sair e a pergunta "a sessão ainda vale?" vão por HTTP, fora do circuito.
+// Com o túnel que recusa o WebSocket (D14), o Blazor cai no long polling e cada ida dele passa pela porta:
+// revogada a sessão DENTRO do circuito, a ida seguinte já voltava 401, o aviso de saída não chegava e a aba
+// ficava em "Tentando reconectar…" com a tela à vista. Aqui quem leva ao login é a resposta do próprio pedido
+// (gestaoWeb.sair). Os dois passam pela porta: sem sessão, 401; o POST, só com a Origin da própria gestão (o
+// fetch a manda; um <form> sob o no-referrer manda "null").
+app.MapPost("/sair", async (HttpContext ctx, SessaoDoPortalNaGestao portal) =>
+{
+    var valida = (SessaoDoPortalNaGestao.Valida)ctx.Items[GestaoNaRequisicao.Chave]!;
+    try { await portal.RevogarAsync(valida.SessaoId, ctx.RequestAborted); }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        // A sessão continua valendo: o navegador diz que não saiu (RaizDaGestao.FraseSairFalhou), não fecha calado.
+        Clinica.Application.Diagnostico.Registrar("Gestão web — Sair não conseguiu encerrar a sessão", ex);
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    return Results.NoContent();
+});
+app.MapGet("/sessao", () => Results.NoContent());
+
 app.MapRazorComponents<Clinica.Gestao.Web.Componentes.App>().AddInteractiveServerRenderMode();
 app.Run();
 return 0;

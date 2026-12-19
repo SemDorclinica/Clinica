@@ -253,6 +253,11 @@ jobs:
       - name: Queda da conexão no meio do formulário (Chromium)
         run: node tools/responsivo/reconexao-da-gestao.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # D17 (dez/2026, #223): o Sair vai por HTTP e leva ao login sem a caixa de reconexão; a aba caída
+      # que perdeu a sessão vai ao login sozinha. Página mínima com o gestao-web.js de verdade, sem prévia.
+      - name: Sair da gestão vai ao login sem a caixa de reconexão (Chromium)
+        run: node tools/responsivo/sair-da-gestao.mjs
+
       - name: Fotos das falhas
         if: failure()
         uses: actions/upload-artifact@v4

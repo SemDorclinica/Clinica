@@ -425,6 +425,50 @@ window.gestaoWeb = {
     pilha.append(aviso);
   };
 
+  // D17 (homologação do PR 108, #223): o Sair ficava em "Tentando reconectar…" com a tela à vista. No long
+  // polling (o túnel do D14), revogar a sessão dentro do circuito fazia a ida seguinte do Blazor voltar 401 e o
+  // aviso de saída se perdia. Agora a sessão é encerrada por um pedido próprio (POST sair, na porta da gestão) e
+  // a aba vai ao login pela resposta dele. 401 também é saída: a sessão já tinha acabado (o Sair noutra aba).
+  // Falhou a rede ou o banco: a sessão continua aberta, e a tela diz isso. Quem chama é a raiz (RaizDaGestao.SairAsync).
+  const destinoAoEncerrar = '/profissional/?gestao=encerrada'; // RaizDaGestao.DestinoAoEncerrar
+  let saindo = false, quedaAoSair = null, vigia = 0;
+  // A sessão acabou com a aba aberta (Sair noutra aba, usuário desativado) e a conexão caiu por isso: no long
+  // polling o aviso do servidor não chega, e a reconexão insistiria por minutos numa sessão que não existe mais.
+  // Com a caixa na tela, a aba pergunta ao servidor; 401 é sessão encerrada. Sem rede, ou com o servidor fora,
+  // a pergunta falha e a reconexão segue como sempre.
+  const vigiarSessao = () => {
+    if (vigia) return;
+    const perguntar = () => fetch('sessao', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => { if (r.status === 401 && caido && !saindo) window.gestaoWeb.sessaoEncerrada(destinoAoEncerrar); })
+      .catch(() => { /* sem rede: a reconexão segue */ });
+    vigia = setInterval(() => {
+      if (caido) { perguntar(); return; }
+      clearInterval(vigia);
+      vigia = 0;
+    }, 5000);
+    perguntar();
+  };
+  const cair = (opcoes, erro) => {
+    vigiarSessao();
+    return window.Blazor.defaultReconnectionHandler.onConnectionDown(opcoes, erro);
+  };
+  window.gestaoWeb.sair = (destino, fraseFalhou) => {
+    if (saindo) return;
+    saindo = true;
+    fetch('sair', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+      .then(r => {
+        if (r.status === 204 || r.status === 401) { window.gestaoWeb.sessaoEncerrada(destino); return; }
+        throw new Error('Sair recusado: ' + r.status);
+      })
+      .catch(() => {
+        saindo = false;
+        avisar(fraseFalhou);
+        // A conexão caiu enquanto o Sair estava a caminho: a caixa de reconexão que ficou guardada aparece agora.
+        if (quedaAoSair && caido) cair(...quedaAoSair);
+        quedaAoSair = null;
+      });
+  };
+
   window.gestaoWeb.reconexao = () => {
     ligarRastreio();
     // Sem o rastreio (um blazor.web.js diferente), a caixa não promete o reenvio que não vai acontecer.
@@ -434,7 +478,9 @@ window.gestaoWeb = {
     return {
       onConnectionDown(opcoes, erro) {
         caido = true;
-        return padrao().onConnectionDown(opcoes, erro);
+        // Com o Sair a caminho, a queda é a própria sessão acabando: a aba já vai ao login, sem a caixa.
+        if (saindo) { quedaAoSair = [opcoes, erro]; return; }
+        return cair(opcoes, erro);
       },
       onConnectionUp() {
         // O veredito do clique vem ANTES do reenvio: o que o reenvio redesenha não é resposta ao clique.
@@ -443,6 +489,7 @@ window.gestaoWeb = {
         observador.disconnect();
         perdeuClique = false;
         caido = false;
+        quedaAoSair = null;
         const enviados = reenviar();
         const mudou = mudouNaQueda || Date.now() - ultimaMudanca < 30000;
         mudouNaQueda = false;
