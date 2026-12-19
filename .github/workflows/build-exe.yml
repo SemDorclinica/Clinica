@@ -253,6 +253,11 @@ jobs:
       - name: Queda da conexão no meio do formulário (Chromium)
         run: node tools/responsivo/reconexao-da-gestao.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # D155 (dez/2026, #276): na folha do médico da prévia, o Voltar no meio da digitação e a queda do
+      # circuito segundos depois de digitar; o Histórico confere o que o servidor gravou (nada cortado).
+      - name: A evolução não se perde no Voltar nem na queda (Chromium)
+        run: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 artifacts/responsivo
+
       # D17 (dez/2026, #223): o Sair vai por HTTP e leva ao login sem a caixa de reconexão; a aba caída
       # que perdeu a sessão vai ao login sozinha. Página mínima com o gestao-web.js de verdade, sem prévia.
       - name: Sair da gestão vai ao login sem a caixa de reconexão (Chromium)

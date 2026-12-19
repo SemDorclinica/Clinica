@@ -432,6 +432,8 @@
             // A folha do médico, mesmo que a seção não esteja à vista: ela sabe se já há evolução.
             var folha = Guardado(FolhaDoAtendimento.Chave, () => new FolhaDoAtendimento(Escopos, ctx));
             if (!folha.Carregada) await folha.CarregarAsync();
+            // D155: o que se decide gravar é o texto da TELA, relido agora (numa queda, o último aviso pode não ter chegado).
+            if (await folha.ConferirOEscritoNaTelaAsync() is { } recusa) { Avisar(recusa, erro: true); return; }
 
             // QUEM finaliza decide COMO (dez/2026): o Gerente no próprio horário é o médico — grava e conclui no mesmo
             // clique; no de outro, o texto não salvo é gravado antes ou a conclusão é recusada. Nunca fica para trás.

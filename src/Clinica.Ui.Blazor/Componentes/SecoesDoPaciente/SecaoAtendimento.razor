@@ -126,7 +126,10 @@
                         </div>
 
                         <div class="at-editor">
-                            <EditorTextoClinico @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                            @* D155: a cópia local da aba (por usuário e sessão) até salvar; a mais nova que a do servidor volta. *@
+                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                                                ChaveDaCopia="@(PodeEditar ? f.ChaveDaCopiaLocal : null)" GravadoNoServidorEm="@f.TextoDoServidorEm"
+                                                AoRecuperarCopia="f.CopiaLocalRecuperada"
                                                 Desabilitado="@(!PodeEditar)" Linhas="20" Rotulo="Evolução da sessão"
                                                 TextoDeAjuda="Escreva a sessão como você escreveria no papel. É esta a evolução que entra no prontuário, na ficha impressa e na busca." />
                         </div>
@@ -346,6 +349,7 @@
     };
 
     private FolhaDoAtendimento? _folha;
+    private EditorTextoClinico? _editor;
     private IReadOnlyList<FolhaParaEntregar> _cartoes = [];
     private HerancaDaSessao? _herancaMontada;
     private bool _historicoAberto;
@@ -428,7 +432,12 @@
         _cartoes = FolhasParaEntregar.Montar(heranca, SessaoUsuario.Atual.Efetivas);
     }
 
-    protected override void OnAfterRender(bool firstRender) => MontarCartoesSeMudou();
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // D155: o Salvar (o desta seção e o "Salvar e finalizar" do cabeçalho) relê o campo neste editor.
+        if (_folha is not null && _editor is not null) _folha.Editor = _editor;
+        MontarCartoesSeMudou();
+    }
 
     private void MontarCartoesSeMudou()
     {
@@ -756,6 +765,7 @@
         {
             _folha.Mudou -= AoMudarFolha;
             _folha.RascunhoGuardado -= AoGuardarRascunho;
+            if (ReferenceEquals(_folha.Editor, _editor)) _folha.Editor = null;
             // Saindo da seção (outra seção, outro paciente): guarda o que falta, sem esperar.
             _ = _folha.ConferirRascunhoAsync(forcar: true);
         }

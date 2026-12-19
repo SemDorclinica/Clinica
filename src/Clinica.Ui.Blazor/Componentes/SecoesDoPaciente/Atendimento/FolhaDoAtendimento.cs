@@ -110,6 +110,43 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     // O horário da evolução aberta: a aberta pela busca pode já estar ligada a um.
     private int? _horarioDaEvolucao;
 
+    /// <summary>
+    /// O editor da evolução à vista (D155), posto pela seção: o Salvar relê o campo nele antes de
+    /// gravar, e apaga a cópia local depois. Nulo com a seção fora da tela (o rail em outra seção).
+    /// </summary>
+    public EditorTextoClinico? Editor { get; set; }
+
+    /// <summary>A chave da cópia local do editor (D155): por usuário e por sessão, como o rascunho do servidor.</summary>
+    public string ChaveDaCopiaLocal => string.Join(':', SessaoUsuario.Atual.UsuarioId, Contexto.PacienteId,
+        Contexto.AgendamentoId?.ToString() ?? "-", Contexto.DiaDaSessao.ToString("yyyy-MM-dd"));
+
+    /// <summary>Quando o texto que a folha abriu foi gravado no servidor (rascunho ou evolução); nulo = nada.</summary>
+    public DateTime? TextoDoServidorEm { get; private set; }
+
+    // A folha abriu com um rascunho com texto (do servidor ou da aba): o Salvar não grava o vazio por cima (D155).
+    private bool _rascunhoComTexto;
+
+    /// <summary>A cópia local da aba voltou para a folha (D155): o aviso "Rascunho recuperado".</summary>
+    public void CopiaLocalRecuperada(DateTime escritoEm)
+    {
+        _rascunhoComTexto = true;
+        Mensagem = RascunhoAutomatico.RecuperadoDoNavegador(escritoEm);
+        MensagemEhErro = false;
+        Avisar();
+    }
+
+    /// <summary>
+    /// ANTES DE GRAVAR (D155): o texto da evolução é o que está NA TELA, relido pelo editor — e o
+    /// vazio não vai por cima de um rascunho com texto. Nulo = pode gravar; senão, a frase da recusa.
+    /// </summary>
+    public async Task<string?> ConferirOEscritoNaTelaAsync()
+    {
+        if (Editor is { } editor && await editor.ConferirAntesDeGravarAsync() is { } recusa) return recusa;
+        if (string.IsNullOrWhiteSpace(Rascunho.TextoEvolucao) && (_rascunhoComTexto || Editor?.CopiaComTexto == true))
+            return RascunhoAutomatico.EvolucaoVaziaComRascunho;
+        return null;
+    }
+
     private ChaveDoRascunho ChaveDoRascunho => new(Contexto.PacienteId, SessaoUsuario.Atual.ProfissionalId,
         Contexto.AgendamentoId, Contexto.DiaDaSessao);
 
@@ -354,6 +391,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 RascunhoGuardadoEm = aberto.AtualizadoEm;
                 recuperado = true;
             }
+            _rascunhoComTexto = recuperado && !string.IsNullOrWhiteSpace(Rascunho.TextoEvolucao);
+            TextoDoServidorEm = recuperado ? aberto!.AtualizadoEm : doHorario is null ? null : doHorario.AtualizadoEm ?? doHorario.CriadoEm;
             _guardado = ConteudoAtual();
             _semAlteracao = _guardado;
             _conferenciaAnterior = _guardado;
@@ -567,6 +606,10 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             if (SessaoUsuario.Atual.ProfissionalId is null)
                 throw new InvalidOperationException(FraseSemProfissional);
 
+            // D155: o que vai é o que está na tela, relido agora — não o último aviso que chegou.
+            if (await ConferirOEscritoNaTelaAsync() is { } recusa)
+                throw new InvalidOperationException(recusa);
+
             Evolucao salva;
             _enviadoAoSalvar = ConteudoAtual();
             using (var escopo = escopos.CreateScope())
@@ -584,6 +627,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             GravouNaUltimaTentativa = true;
             _semAlteracao = ConteudoAtual();
             UltimaGravacao = $"Última gravação às {DateTime.Now:HH':'mm}";
+            // No prontuário: a cópia local da aba sai (só se ainda for o texto salvo).
+            if (Editor is { } editorSalvo) await editorSalvo.ApagarCopiaAsync(salva.TextoEvolucao);
             // Foi para o prontuário: o rascunho encerra. Se falhar, o rascunho fica mais VELHO que
             // a gravação, e a rotina do prazo o encerra sem regravar (RascunhoEvolucao.Superado).
             try
