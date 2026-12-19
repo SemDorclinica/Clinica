@@ -119,11 +119,12 @@
 
     private IReadOnlyList<PrecoConvenio> _tabela = [];
 
+    // D125: a acupuntura da vigência que se edita (o "valendo de"), não a de hoje.
     private decimal? _precoDaAcupuntura => PrecoConvenioService
-        .Escolher(_tabela.Where(p => p.Ativo), _convenio, TipoCodigo.Acupuntura, DateOnly.FromDateTime(DateTime.Today))?.Valor;
+        .Escolher(_tabela.Where(p => p.Ativo), _convenio, TipoCodigo.Acupuntura, _vigenteDe ?? DateOnly.FromDateTime(DateTime.Today))?.Valor;
 
-    /// <summary>O complemento da eletro: o preço da sessão com eletro (R$ 350,00) menos o da acupuntura DESTE convênio.</summary>
-    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(_precoDaAcupuntura);
+    /// <summary>O complemento da eletro: a sessão com eletro DESTE convênio menos a acupuntura dele (D125).</summary>
+    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(_convenio, _precoDaAcupuntura);
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
 

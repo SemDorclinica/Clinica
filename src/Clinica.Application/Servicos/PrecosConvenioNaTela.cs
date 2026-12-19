@@ -49,20 +49,35 @@ public static class PrecosConvenioNaTela
     public const decimal SessaoComEletro = 350.00m;
 
     /// <summary>
-    /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (350,00 menos a acupuntura
-    /// DESTE convênio). Sem preço de acupuntura cadastrado, mostra só a regra, sem números.
+    /// D125: o valor da sessão inteira com eletro DESTE convênio. Só o da Unimed (Padrão) é conhecido (R$ 350,00);
+    /// para os outros — o Intercâmbio inclusive — o sistema não tem esse número, e o aviso dá só a regra, nunca o
+    /// número da Unimed. A família vem do catálogo (ou do próprio código do embutido); código desconhecido não é Unimed.
     /// </summary>
-    public static string AvisoDoComplementoDaEletro(decimal? precoDaAcupuntura)
+    public static decimal? SessaoComEletroDo(string? convenioCodigo)
     {
-        if (precoDaAcupuntura is not > 0)
+        var codigo = convenioCodigo?.Trim();
+        if (string.IsNullOrEmpty(codigo)) return null;
+        var familia = CatalogoConvenios.Ativos.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Familia
+                      ?? (Enum.TryParse<Convenio>(codigo, out var embutido) ? embutido : (Convenio?)null);
+        return familia == Convenio.UnimedPadrao ? SessaoComEletro : null;
+    }
+
+    /// <summary>
+    /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (a sessão com eletro DESTE convênio menos a
+    /// acupuntura dele, na vigência que se edita). Sem um dos dois — ou com a acupuntura já maior que a sessão —, mostra
+    /// só a regra, sem números (D125).
+    /// </summary>
+    public static string AvisoDoComplementoDaEletro(string? convenioCodigo, decimal? precoDaAcupuntura)
+    {
+        if (precoDaAcupuntura is not > 0 || SessaoComEletroDo(convenioCodigo) is not { } sessao || precoDaAcupuntura >= sessao)
             return "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. " +
                    "Cadastre primeiro o preço da acupuntura; nunca cadastre aqui o valor da sessão inteira.";
         var acup = precoDaAcupuntura.Value;
-        var complemento = SessaoComEletro - acup;
-        return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({SessaoComEletro.ToString("C", PtBr)}) " +
+        var complemento = sessao - acup;
+        return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({sessao.ToString("C", PtBr)}) " +
                $"menos o da acupuntura deste convênio ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
-               $"Nunca cadastre os {SessaoComEletro.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
-               $"{(SessaoComEletro + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
+               $"Nunca cadastre os {sessao.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
+               $"{(sessao + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
     }
 
     public static LinhaDePrecoConvenio LinhaDe(PrecoConvenio p, DateOnly hoje) => new(

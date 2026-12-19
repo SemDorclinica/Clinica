@@ -21,11 +21,26 @@ public class PrecosConvenioNaTelaTests
     [Fact]
     public void Aviso_do_complemento_da_eletro_usa_o_preco_da_acupuntura_do_convenio_e_o_106_33_so_sem_preco()
     {
-        var comPreco = PrecosConvenioNaTela.AvisoDoComplementoDaEletro(120.00m);
+        var comPreco = PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 120.00m);
         comPreco.Should().Contain("230,00").And.Contain("120,00").And.NotContain("106,33").And.NotContain("243,67");
 
         foreach (var semPreco in new decimal?[] { null, 0m })
-            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(semPreco).Should().NotContainAny("243,67", "106,33", "R$");
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", semPreco).Should().NotContainAny("243,67", "106,33", "R$");
+    }
+
+    [Fact]
+    public void D125_o_complemento_usa_a_sessao_com_eletro_deste_convenio_e_sem_ela_da_so_a_regra()
+    {
+        // A Unimed continua dando 243,67.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 106.33m).Should().Contain("243,67").And.Contain("350,00");
+
+        // Outro convênio: o sistema não tem a sessão com eletro dele — nada do número da Unimed.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("Petrobras", 120.00m).Should().NotContainAny("R$", "350,00", "230,00");
+
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedIntercambio", 120.00m).Should().NotContain("R$");
+
+        // Acupuntura acima da sessão: nunca um complemento negativo.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 380.00m).Should().NotContainAny("R$", "-");
     }
 
     [Fact]
