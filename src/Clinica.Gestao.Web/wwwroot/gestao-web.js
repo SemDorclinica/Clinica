@@ -11,7 +11,8 @@ const recargas = 'gestao-recargas-sem-abrir';
 // Antes de recarregar, pergunta ao servidor se o acesso ainda vale: acesso salvo vencido volta ao
 // login, em vez de recarregar para a mesma mensagem (R8-A10). E duas recargas seguidas sem a
 // gestão abrir também levam ao login — "recarregar não resolveu" não pode virar um laço.
-document.getElementById('reconexao-recarregar')?.addEventListener('click', async () => {
+// O mesmo botão está no aviso do circuito que caiu por erro (blazor-error-ui, D110 e D144).
+const recarregarAGestao = async () => {
   let vezes = 0;
   try { vezes = Number(sessionStorage.getItem(recargas) || '0') + 1; sessionStorage.setItem(recargas, String(vezes)); } catch { /* sem armazenamento */ }
   try {
@@ -23,7 +24,9 @@ document.getElementById('reconexao-recarregar')?.addEventListener('click', async
     }
   } catch { /* sem rede: o recarregar mostra o erro do próprio navegador */ }
   location.reload();
-});
+};
+for (const id of ['reconexao-recarregar', 'erro-da-tela-recarregar'])
+  document.getElementById(id)?.addEventListener('click', recarregarAGestao);
 
 // G3-D2 (homologação 11/12): o blazor.web.js do .NET 8 avisa o servidor da saída com um ouvinte de
 // 'unload', que o Chrome já recusa ("Permissions policy violation: unload is not allowed") em toda tela.

@@ -208,6 +208,10 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         // e o arranque é do arquivo da gestão (sem navegação aprimorada, que relia a página no voltar).
         Assert.Contains("id=\"components-reconnect-modal\"", html);
         Assert.Contains("Tentando reconectar", html);
+        // D110 e D144: o circuito que cai por ERRO avisa e oferece Recarregar (sem o elemento, a tela parava calada).
+        Assert.Contains("id=\"blazor-error-ui\"", html);
+        Assert.Contains("A tela parou por um erro", html);
+        Assert.Contains("id=\"erro-da-tela-recarregar\"", html);
         Assert.Contains("autostart=\"false\"", html);
         Assert.Contains("src=\"inicio-da-gestao.js\"", html);
         Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);

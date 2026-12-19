@@ -1,0 +1,105 @@
+// Clique duplo em "Fechar a agenda" (D144, homologação do PR 108, 19/12/2026, #270).
+// Põe a gestão de verdade (gestao-web.js, inicio-da-gestao.js, a caixa de reconexão e o aviso de erro do
+// App.razor) sobre a prévia (dados fictícios) e, em Profissionais e salas, dá CLIQUE DUPLO no "Fechar a agenda"
+// da sala e do profissional. Confere, como quem atende:
+//   - grava uma agenda fechada só, fecha o diálogo, mostra "Agenda fechada no período." e abre a aba Agenda fechada;
+//   - a tela continua respondendo depois (as abas trocam) e o aviso de erro do circuito não aparece;
+//   - o aviso de erro (blazor-error-ui) está na página, escondido, com o Recarregar.
+// Uso: node tools/responsivo/fechar-agenda-duplo-clique.mjs http://127.0.0.1:5199 [pasta da foto da falha]
+//      (MOTOR=webkit|chromium, padrão chromium)
+import { mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import * as pw from 'playwright';
+
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const gestao = path.join(aqui, '..', '..', 'src', 'Clinica.Gestao.Web');
+const scripts = path.join(gestao, 'wwwroot');
+const app = readFileSync(path.join(gestao, 'Componentes', 'App.razor'), 'utf8');
+const caixa = app.match(/<div id="components-reconnect-modal"[\s\S]*?<\/div>\s*<\/div>/)[0];
+const erro = (app.match(/<div id="blazor-error-ui"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0];
+const base = (process.argv[2] || 'http://127.0.0.1:5199').replace(/\/$/, '');
+const fotos = process.argv[3] || '.';
+const motor = pw[process.env.MOTOR || 'chromium'];
+
+const falhas = [];
+const conferir = (ok, nome) => { console.log((ok ? 'ok   ' : 'FALHA') + ' ' + nome); if (!ok) falhas.push(nome); };
+
+const navegador = await motor.launch(process.env.MOTOR && process.env.MOTOR !== 'chromium' ? {}
+  : { args: ['--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,BlockInsecurePrivateNetworkRequests'] });
+const pagina = await navegador.newPage({ viewport: { width: 1366, height: 900 }, locale: 'pt-BR' });
+pagina.setDefaultTimeout(20000);
+const errosDoNavegador = [];
+pagina.on('pageerror', e => errosDoNavegador.push(e.message));
+
+// A página da prévia com a gestão por cima, na ordem do App.razor.
+let montou = false;
+await pagina.route(`${base}/aula/**`, async rota => {
+  const resposta = await rota.fetch();
+  const original = await resposta.text();
+  const html = original.replace('<script src="_framework/blazor.web.js"></script>', caixa + erro
+    + '<script src="gestao-web.js"></script><script src="_framework/blazor.web.js" autostart="false"></script><script src="inicio-da-gestao.js"></script>');
+  montou = html !== original;
+  await rota.fulfill({ response: resposta, body: html });
+});
+for (const arquivo of ['gestao-web.js', 'inicio-da-gestao.js'])
+  await pagina.route(`${base}/${arquivo}`, rota => rota.fulfill({ path: path.join(scripts, arquivo), contentType: 'text/javascript' }));
+
+const aba = nome => pagina.getByRole('tab', { name: new RegExp('^' + nome) });
+const contagemDaAgendaFechada = async () => Number((await aba('Agenda fechada').locator('.eq-contagem').innerText()).trim());
+const erroNaTela = () => pagina.locator('#blazor-error-ui').isVisible().catch(() => false);
+// Um dia livre, longe de tudo o que a prévia tem: a agenda recusa faixas sobrepostas.
+const dia = desloca => {
+  const d = new Date(); d.setDate(d.getDate() + desloca);
+  return d.toISOString().slice(0, 10);
+};
+
+const fecharComCliqueDuplo = async (nomeDaAba, rotuloDoBotao, data, motivo) => {
+  await aba(nomeDaAba).click();
+  await pagina.getByRole('button', { name: rotuloDoBotao }).first().click();
+  const form = pagina.locator('.modal').filter({ hasText: 'Fechar a agenda' });
+  await form.waitFor();
+  const antes = await contagemDaAgendaFechada();
+  await form.locator('input[maxlength="200"]').fill(motivo);
+  const datas = form.locator('input[type="date"]');
+  await datas.nth(0).fill(data);
+  await datas.nth(1).fill(data);
+  await pagina.waitForTimeout(400);
+  await form.getByRole('button', { name: 'Fechar a agenda' }).dblclick();
+
+  conferir(await form.waitFor({ state: 'detached', timeout: 15000 }).then(() => true, () => false), `${nomeDaAba}: o diálogo fecha depois do clique duplo`);
+  conferir(await pagina.getByText('Agenda fechada no período.').first().waitFor({ timeout: 10000 }).then(() => true, () => false), `${nomeDaAba}: mostra "Agenda fechada no período."`);
+  conferir(await aba('Agenda fechada').getAttribute('aria-selected') === 'true', `${nomeDaAba}: abre a aba Agenda fechada`);
+  await pagina.waitForTimeout(800);
+  const depois = await contagemDaAgendaFechada();
+  conferir(depois === antes + 1, `${nomeDaAba}: grava uma agenda fechada só (${antes} → ${depois})`);
+  conferir(!(await erroNaTela()), `${nomeDaAba}: o aviso de erro do circuito não aparece`);
+  // A tela continua respondendo: a aba troca.
+  await aba(nomeDaAba).click();
+  conferir(await pagina.waitForFunction(n => [...document.querySelectorAll('[role="tab"]')]
+    .some(t => t.textContent.trim().startsWith(n) && t.getAttribute('aria-selected') === 'true'), nomeDaAba, { timeout: 8000 })
+    .then(() => true, () => false), `${nomeDaAba}: a tela continua respondendo depois (a aba troca)`);
+};
+
+try {
+  await pagina.goto(`${base}/aula/gestao/equipe`, { waitUntil: 'load' });
+  conferir(montou && await pagina.evaluate(() => typeof window.gestaoWeb?.reconexao === 'function'), 'a gestão (caixa, gestao-web.js e inicio-da-gestao.js) está na página');
+  conferir(erro !== '' && await pagina.locator('#blazor-error-ui #erro-da-tela-recarregar').count() === 1 && !(await erroNaTela()),
+    'o aviso de erro do circuito está na página, escondido, com o Recarregar');
+  await aba('Salas').waitFor({ timeout: 45000 });
+  await pagina.waitForTimeout(1500);
+
+  const marca = Math.floor(Math.random() * 1e6);
+  await fecharComCliqueDuplo('Salas', 'Fechar a agenda desta sala', dia(230), `TESTE D144 sala ${marca}`);
+  await fecharComCliqueDuplo('Profissionais', 'Fechar a agenda deste profissional', dia(231), `TESTE D144 profissional ${marca}`);
+  conferir(errosDoNavegador.length === 0, `nenhum erro de script na página (${errosDoNavegador.slice(0, 2).join(' | ') || 'nenhum'})`);
+} catch (e) {
+  conferir(false, 'o roteiro andou até o fim: ' + e.message.split('\n')[0]);
+  mkdirSync(fotos, { recursive: true });
+  await pagina.screenshot({ path: path.join(fotos, 'fechar-agenda-duplo-clique-falha.png') }).catch(() => {});
+} finally {
+  await navegador.close();
+}
+
+if (falhas.length) { console.log(`\n${falhas.length} falha(s).`); process.exit(1); }
+console.log('\nClique duplo em Fechar a agenda: tudo certo.');

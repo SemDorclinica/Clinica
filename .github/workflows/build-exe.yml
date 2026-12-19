@@ -258,6 +258,11 @@ jobs:
       - name: A evolução não se perde no Voltar nem na queda (Chromium)
         run: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # D144 (dez/2026, #270): clique duplo no Fechar a agenda da sala e do profissional, na prévia, com o
+      # gestao-web.js e o aviso de erro do circuito de verdade; grava uma vez só e a tela continua respondendo.
+      - name: Clique duplo em Fechar a agenda (Chromium)
+        run: node tools/responsivo/fechar-agenda-duplo-clique.mjs http://127.0.0.1:5199 artifacts/responsivo
+
       # D17 (dez/2026, #223): o Sair vai por HTTP e leva ao login sem a caixa de reconexão; a aba caída
       # que perdeu a sessão vai ao login sozinha. Página mínima com o gestao-web.js de verdade, sem prévia.
       - name: Sair da gestão vai ao login sem a caixa de reconexão (Chromium)
