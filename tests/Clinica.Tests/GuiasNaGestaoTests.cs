@@ -166,4 +166,37 @@ public class GuiasNaGestaoTests
         ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Unimed(212.60m)])
             .Should().HaveCount(5, "seis centavos abaixo já é abaixo do previsto no Demonstrativos");
     }
+
+    /// <summary>
+    /// D95, a ponta do sem preço (como o D112): o convênio com atendimento sem preço no mês não sai de
+    /// "A receber" pelo pagamento, e o rodapé faz a conta convênio a convênio.
+    /// </summary>
+    [Fact]
+    public void D95_convenio_com_atendimento_sem_preco_fica_em_A_receber_e_o_rodape_nao_abate_um_convenio_com_outro()
+    {
+        var atendimentos = Atendimentos();
+        static PagamentoDoConvenio Pago(string convenio, decimal valor) => new(9, convenio, new DateOnly(2026, 12, 1), Hoje, valor, null, null);
+
+        // Só sem preço (a Petrobras soma R$ 0,00 pela tabela): qualquer pagamento a tirava da fila.
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Pago("Petrobras", 10m)])
+            .Should().Contain(a => a.ConvenioCodigo == "Petrobras", "sem preço não há previsto para o pagamento cobrir");
+        // Com preço e sem preço (a Amil tem R$ 110,00 na parte com preço), paga por inteiro no que tem preço.
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Pago("Amil", 110m)])
+            .Count(a => a.ConvenioCodigo == "Amil").Should().Be(2, "a parte sem preço ainda não tem valor");
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Pago("Unimed", 212.66m)])
+            .Should().NotContain(a => a.ConvenioCodigo == "Unimed", "o convênio todo com preço continua saindo quando recebe o previsto");
+
+        // A Amil pagou R$ 90,00 além do previsto, a Petrobras R$ 50,00 sem preço para comparar, e a Unimed nada.
+        PagamentoDoConvenio[] pagos = [Pago("Amil", 200m), Pago("Petrobras", 50m)];
+        var fila = ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, pagos);
+        fila.Should().HaveCount(5);
+        var rodape = ApuracaoDosAtendimentos.Rodape(fila, pagos);
+        rodape.Should().Be(new RodapeDaFila(Total: 322.66m, Recebido: 250m, PagoAlemDoPrevisto: 140m, FaltaReceber: 212.66m),
+            "o que sobrou da Amil e da Petrobras não abate os R$ 212,66 da Unimed");
+        (rodape.Total - rodape.Recebido + rodape.PagoAlemDoPrevisto).Should().Be(rodape.FaltaReceber);
+
+        // Só quem pagou além na fila: o que falta é zero, nunca negativo.
+        ApuracaoDosAtendimentos.Rodape(fila.Where(a => a.ConvenioCodigo == "Petrobras").ToList(), pagos)
+            .FaltaReceber.Should().Be(0m);
+    }
 }
