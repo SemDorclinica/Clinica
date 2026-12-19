@@ -364,6 +364,23 @@ public sealed class PacoteService
             : Descrever(escolhido, dia);
     }
 
+    /// <summary>
+    /// D135: o pacote que o FECHAMENTO da sessão vai usar — a MESMA escolha do <see cref="ConsumirPorAtendimentoAsync"/>.
+    /// Com sessão debitada à mão no dia (A37), é o pacote DESSE débito, que o concluir liga ao atendimento sem
+    /// debitar de novo; a proposta diz que ele já foi debitado. Sem débito manual, o que vence primeiro.
+    /// </summary>
+    public async Task<(SaldoPacote? Pacote, bool JaDebitadoAMao)> DoFechamentoAsync(
+        int pacienteId, DateOnly dia, CancellationToken ct = default)
+    {
+        var pacotes = await _repo.PacotesDoPacienteAsync(pacienteId, ct);
+        if (DebitoManualDoDia(pacotes, dia) is { } manual
+            && pacotes.FirstOrDefault(p => p.Id == manual.PacotePacienteId) is { } doManual)
+            return ((await DescreverComPagamentoAsync([doManual], dia, ct))[0], true);
+        return PacotePaciente.ADebitar(pacotes, dia) is { } escolhido
+            ? ((await DescreverComPagamentoAsync([escolhido], dia, ct))[0], false)
+            : (null, false);
+    }
+
     public async Task<IReadOnlyList<SaldoPacote>> DoPacienteAsync(
         int pacienteId, DateOnly? hoje = null, CancellationToken ct = default)
     {

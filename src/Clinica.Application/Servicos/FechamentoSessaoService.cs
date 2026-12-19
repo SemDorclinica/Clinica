@@ -59,6 +59,12 @@ public sealed record PropostaFechamento(
     public IReadOnlyList<decimal>? PartesDoCasal { get; init; }
 
     /// <summary>
+    /// D135: a sessão JÁ FOI debitada à mão hoje, pela tela de Pacotes, do <see cref="PacoteADebitar"/>. O concluir
+    /// liga esse débito ao atendimento e nada mais sai do saldo — a janela diz isso em vez de propor outro débito.
+    /// </summary>
+    public bool PacoteJaDebitadoAMao { get; init; }
+
+    /// <summary>
     /// O aviso (com o nome da TITULAR particular) quando esta é a sessão do PARCEIRO e a entrada do casal ainda não nasceu
     /// (dez/2026): o casal paga UMA vez, na sessão dela, quando ela for concluída. Aqui não se cobra — cobrar o
     /// parceiro agora criaria uma entrada só dele e, depois, a do casal: duas vezes. Nulo fora desse caso.
@@ -252,7 +258,7 @@ public sealed class FechamentoSessaoService
         // entra por aqui — a de convênio entra pela conciliação da guia.
         var ehParticular = SessaoParticular.Eh(ag);
 
-        var pacote = await PacoteADebitarAsync(ag.PacienteId, dia, ct);
+        var (pacote, jaDebitadoAMao) = await PacoteADebitarAsync(ag.PacienteId, dia, ct);
         var (valor, procedencia, forma) = await ValorSugeridoAsync(ag.PacienteId, ehParticular, ct);
 
         // PAGO AO MARCAR (nov/2026): o dinheiro desta sessão já está no caixa, preso ao horário.
@@ -312,6 +318,7 @@ public sealed class FechamentoSessaoService
             Insumos: insumos,
             EhParticular: ehParticular)
         {
+            PacoteJaDebitadoAMao = jaDebitadoAMao,
             EntradaSemForma = semForma is null ? null : new EntradaSemFormaNoCaixa(semForma.Id, semForma.Valor),
             PartesDoCasal = partes,
             CaixaDoCasalNaTitular = caixaNaTitular ? CasalPagaNaTitular(titularDoCasal!.Paciente?.Nome) : null
@@ -628,24 +635,23 @@ public sealed class FechamentoSessaoService
 
     /// <summary>
     /// Qual pacote seria debitado — a MESMA escolha do
-    /// <see cref="PacoteService.ConsumirPorAtendimentoAsync"/> (o que vence primeiro),
-    /// para a tela não prometer um pacote e o serviço debitar outro.
+    /// <see cref="PacoteService.ConsumirPorAtendimentoAsync"/>, para a tela não prometer um pacote e o serviço
+    /// debitar outro. D135: com sessão debitada à mão no dia, é o pacote desse débito (o concluir só o liga ao
+    /// atendimento); sem ele, o que vence primeiro.
     /// </summary>
-    private async Task<SaldoPacote?> PacoteADebitarAsync(
+    private async Task<(SaldoPacote? Pacote, bool JaDebitadoAMao)> PacoteADebitarAsync(
         int pacienteId, DateOnly dia, CancellationToken ct)
     {
         try
         {
             // A escolha e a leitura moram no PacoteService (set/2026): a regra estava
-            // copiada aqui, e a cópia ainda lia os pacotes DUAS vezes (as entidades para
-            // escolher, os saldos para descrever) — a proposta não usa a situação de
-            // pagamento do pacote, só o saldo de sessões.
-            return await _pacotes.ADebitarAsync(pacienteId, dia, ct, comPagamento: true);
+            // copiada aqui, e a cópia ainda lia os pacotes DUAS vezes.
+            return await _pacotes.DoFechamentoAsync(pacienteId, dia, ct);
         }
         catch (Exception ex)
         {
             Diagnostico.Registrar("Fechamento da sessão — pacotes do paciente não puderam ser lidos", ex);
-            return null;
+            return (null, false);
         }
     }
 

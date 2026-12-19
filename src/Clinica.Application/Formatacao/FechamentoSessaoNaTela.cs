@@ -116,6 +116,13 @@ public static class FechamentoSessaoNaTela
     public static string? RotuloDoPacote(PropostaFechamento p)
         => p.PacoteADebitar is { } pacote ? $"{pacote.Nome} — {pacote.SaldoRotulo}" : null;
 
+    /// <summary>D135: a frase do pacote quando a sessão já foi debitada à mão hoje — e de qual pacote.</summary>
+    public static string? JaDebitadoAMao(PropostaFechamento p)
+        => p.PacoteJaDebitadoAMao && p.PacoteADebitar is { } pacote
+            ? $"Esta sessão já foi debitada hoje pela tela de Pacotes, do {pacote.Nome}. Ao concluir, esse débito fica ligado "
+              + "a este atendimento e nada mais sai do saldo."
+            : null;
+
     /// <summary>O valor sugerido no formato do campo ("120,00"); vazio quando não há sugestão.</summary>
     public static string? ValorInicial(PropostaFechamento p) => p.ValorSugerido?.ToString("0.00", PtBr);
 
