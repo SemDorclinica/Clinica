@@ -1,5 +1,6 @@
 using Clinica.Domain.Entities;
 using Clinica.Gestao.Web.Hospedagem;
+using Clinica.Ui.Blazor.Moldura;
 using Xunit;
 
 namespace Clinica.Gestao.Web.Tests;
@@ -38,6 +39,18 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal("painel-direcao", m.ChaveAtual);
         Assert.Null(m.FalhaDaTela);
         Assert.Equal("Sair", m.Saida.Botao);
+    }
+
+    /// <summary>
+    /// D18 (dez/2026): o Sair da gestão pergunta o mesmo que o Sair do posto (clinica-site,
+    /// portal/profissional/clinico.js: confirmar('Sair do portal', …, 'Sair'), com Voltar para desistir).
+    /// </summary>
+    [Fact]
+    public void O_Sair_da_gestao_pergunta_como_o_Sair_do_posto()
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        Assert.Equal(new TextosDeSaida("Sair", "Sair do portal",
+            "Sua sessão no portal será encerrada. Salve o que estiver editando antes de continuar.", "Sair", "Voltar"), m.Saida);
     }
 
     /// <summary>

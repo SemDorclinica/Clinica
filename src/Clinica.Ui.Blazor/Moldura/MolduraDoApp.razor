@@ -606,7 +606,7 @@
     private async Task TrocarUsuarioAsync()
     {
         var saida = Moldura.Saida;
-        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar))
+        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar, voltar: saida.Voltar))
             return;
         Moldura.TrocarUsuario();
     }

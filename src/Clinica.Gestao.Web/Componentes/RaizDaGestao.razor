@@ -215,9 +215,21 @@ else
     /// Sair: revoga a sessão do portal e leva a aba ao login. Se a revogação FALHA (conexão com o banco
     /// caída), a sessão continua valendo — encerrar só esta aba faria o portal reabrir a gestão com o
     /// mesmo acesso. Então a tela DIZ que não saiu, em vez de fechar calada (homologação R2, R5-D3).
+    /// D17 (homologação do PR 108, #223): quem revoga é o pedido do navegador (gestaoWeb.sair → POST sair), e a
+    /// resposta dele leva ao login. Revogar aqui, no circuito, deixava a aba em "Tentando reconectar…" no long
+    /// polling: a ida seguinte do Blazor já voltava 401 e o aviso de saída não chegava.
     /// </summary>
     private async Task SairAsync()
     {
+        try
+        {
+            await JS.InvokeVoidAsync("gestaoWeb.sair", TimeSpan.FromSeconds(5), DestinoAoSair, FraseSairFalhou);
+            return;
+        }
+        // Aba com o gestao-web.js antigo em cache (sem a função): o Sair de antes, pelo circuito.
+        catch (JSException) { }
+        // A resposta da chamada se perdeu com a própria saída: o navegador já está indo ao login.
+        catch (Exception e) when (e is TaskCanceledException or OperationCanceledException or JSDisconnectedException) { return; }
         _saiuNestaAba = true;
         try
         {

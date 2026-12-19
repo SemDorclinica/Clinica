@@ -361,8 +361,12 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     }
 
     public bool TemSino => false;
-    public TextosDeSaida Saida { get; } = new("Sair", "Sair da gestão",
-        "Sua sessão no portal será encerrada. Salve o que estiver editando antes de continuar.", "Sair");
+    /// <summary>
+    /// D18 (dez/2026): o mesmo diálogo do Sair do posto (clinica-site, portal/profissional/clinico.js), com o mesmo
+    /// título e os mesmos botões. A sessão é uma só, e a pessoa que sai de um lugar não pode ler outra pergunta no outro.
+    /// </summary>
+    public TextosDeSaida Saida { get; } = new("Sair", "Sair do portal",
+        "Sua sessão no portal será encerrada. Salve o que estiver editando antes de continuar.", "Sair", "Voltar");
 
     public event Action? Mudou;
 }

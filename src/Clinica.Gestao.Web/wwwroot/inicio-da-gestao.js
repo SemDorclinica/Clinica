@@ -4,4 +4,8 @@
 // disableDomPreservation: sem a navegação "aprimorada" do Blazor. Ela relia a página inteira a
 // cada voltar/avançar do navegador; com o histórico de telas (gestao-web.js, ?tela=chave), o
 // voltar precisa só trocar a tela no palco, sem recarregar nada.
-Blazor.start({ ssr: { disableDomPreservation: true } });
+//
+// reconnectionHandler (D71, #246): a reconexão passa pelo gestao-web.js, que na volta reenvia ao
+// servidor o que a queda deixou só na tela e avisa quando um clique não chegou. A caixa e as
+// tentativas continuam as do Blazor.
+Blazor.start({ ssr: { disableDomPreservation: true }, circuit: { reconnectionHandler: gestaoWeb.reconexao() } });
