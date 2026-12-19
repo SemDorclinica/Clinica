@@ -162,8 +162,13 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     /// horário (o da tela ou o da evolução aberta), a mesma conta do <see cref="TentarSalvarAsync"/>.
     /// Aberta pela busca, sem horário, ele só grava, e o botão não promete a conclusão.
     /// </summary>
-    public bool ConcluiAoSalvar => SessaoUsuario.Atual.Perfil == PerfilAcesso.Profissional
+    public bool ConcluiAoSalvar
+        => FinalizacaoDaSessao.SalvarConclui(SessaoUsuario.Atual.Perfil, SessaoUsuario.Atual.ProfissionalId, ProfissionalDoHorario(Contexto.AgendamentoId ?? _horarioDaEvolucao))
         && (Contexto.AgendamentoId ?? _horarioDaEvolucao) is not null;
+
+    // D161: de quem é o horário desta folha (o Gerente no próprio horário conclui ao salvar, como o médico).
+    private int? _profissionalDoHorario;
+    private int? ProfissionalDoHorario(int? horario) => horario is not null && horario == Contexto.AgendamentoId ? _profissionalDoHorario : null;
 
     /// <summary>A última tentativa gravou a evolução, mesmo que a conclusão tenha falhado depois.</summary>
     public bool GravouNaUltimaTentativa { get; private set; }
@@ -380,9 +385,11 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             _dataHoraDaSessao = null;
             _chegada = null;
             _saida = null;
+            _profissionalDoHorario = null;
             if (ctx.AgendamentoId is { } idHorario && doDia.FirstOrDefault(x => x.Id == idHorario) is { } horario)
             {
                 _dataHoraDaSessao = horario.DataHora;
+                _profissionalDoHorario = horario.ProfissionalId;
                 _chegada = horario.ChegadaEm is { } chegou ? TimeOnly.FromDateTime(chegou) : null;
                 // A saída só existe depois de encerrar: escrever "agora" numa declaração
                 // afirmaria um fato que ainda não aconteceu.
@@ -594,7 +601,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             MensagemEhErro = false;
 
             var concluiu = true;
-            if (salva.AgendamentoId is { } horario && SessaoUsuario.Atual.Perfil == PerfilAcesso.Profissional)
+            if (salva.AgendamentoId is { } horario
+                && FinalizacaoDaSessao.SalvarConclui(SessaoUsuario.Atual.Perfil, SessaoUsuario.Atual.ProfissionalId, ProfissionalDoHorario(horario)))
             {
                 try
                 {
