@@ -104,6 +104,7 @@ public sealed class ProntuarioService
             throw ErroFormularioTablet.Criar(recusaDoDia);
 
         Evolucao destino;
+        VersaoEvolucao? anterior = null;
         var novo = dados.Id == 0;
         if (novo)
         {
@@ -142,7 +143,11 @@ public sealed class ProntuarioService
             // registro dizia. Sem isto a auditoria gravava "EvolucaoAlterada" e o texto
             // anterior sumia — trilha que diz QUE mudou sem dizer O QUE mudou não responde
             // a única pergunta que se faz a um prontuário eletrônico numa perícia.
-            GuardarVersao(destino, operador, motivoDaCorrecao);
+            //
+            // D79/D136: a versão só entra se a gravação MUDAR o conteúdo. O clique duplo em "Salvar e
+            // concluir" e o salvar sem mudança gravavam uma "correção" idêntica à versão atual, e o
+            // histórico mostrava uma correção que não houve. A foto é tirada aqui e conferida no fim.
+            anterior = Fotografar(destino, operador, motivoDaCorrecao);
 
             destino.AtualizadoEm = DateTime.Now;
         }
@@ -217,6 +222,11 @@ public sealed class ProntuarioService
             await new MapaCorporalService(_repo).PrepararGravacaoAsync(destino, mapa.Pontos,
                 mapa.Observacoes, operador, mapa.ProtocoloOrigemId, ignorarNovoVazio: true, ct);
 
+        // D79/D136: guarda a versão anterior só quando algo do conteúdo mudou.
+        var semMudanca = anterior is not null && MesmoConteudo(anterior, Fotografar(destino, operador, null));
+        if (anterior is not null && !semMudanca)
+            destino.Versoes.Add(anterior);
+
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
@@ -225,7 +235,9 @@ public sealed class ProntuarioService
                       + (destino.TemParEva ? $" — EVA {destino.EvaAntes}→{destino.EvaDepois}" : string.Empty)
                       // A trilha diz que existe versão anterior guardada, e qual. Sem esta
                       // frase, quem lê a auditoria não sabe que dá para recuperar o texto.
-                      + (novo ? string.Empty : $" — versão anterior guardada (v{destino.Versoes.Count})")
+                      + (novo ? string.Empty
+                          : semMudanca ? " — salva sem mudança no conteúdo (nenhuma versão nova)"
+                          : $" — versão anterior guardada (v{destino.Versoes.Count})")
                       + (string.IsNullOrWhiteSpace(motivoDaCorrecao)
                           ? string.Empty
                           : $" — motivo: {motivoDaCorrecao.Trim()}"),
@@ -287,7 +299,25 @@ public sealed class ProntuarioService
     /// divergiriam no primeiro caminho que gravasse a versão sem incrementar o contador.
     /// </summary>
     private static void GuardarVersao(Evolucao atual, string? operador, string? motivo)
-        => atual.Versoes.Add(new VersaoEvolucao
+        => atual.Versoes.Add(Fotografar(atual, operador, motivo));
+
+    /// <summary>
+    /// D79/D136: o conteúdo de duas fotos é o mesmo? Compara o que a versão guarda da sessão (os campos
+    /// clínicos, o retorno, o encaminhamento, os campos personalizados e o profissional), nunca quando ou
+    /// por quem foi substituída.
+    /// </summary>
+    internal static bool MesmoConteudo(VersaoEvolucao a, VersaoEvolucao b)
+        => a.Data == b.Data && a.EvaAntes == b.EvaAntes && a.EvaDepois == b.EvaDepois
+           && a.QueixaPrincipal == b.QueixaPrincipal && a.HistoriaDoencaAtual == b.HistoriaDoencaAtual
+           && a.ExameFisico == b.ExameFisico && a.HipoteseDiagnostica == b.HipoteseDiagnostica
+           && a.CidSessao == b.CidSessao && a.Conduta == b.Conduta && a.TextoEvolucao == b.TextoEvolucao
+           && a.TextoEvolucaoFormatado == b.TextoEvolucaoFormatado && a.Orientacoes == b.Orientacoes
+           && a.PlanoTerapeutico == b.PlanoTerapeutico && a.RetornoSugeridoEm == b.RetornoSugeridoEm
+           && a.RetornoSugeridoNota == b.RetornoSugeridoNota && a.Encaminhamento == b.Encaminhamento
+           && a.CamposPersonalizados == b.CamposPersonalizados && a.ProfissionalId == b.ProfissionalId;
+
+    private static VersaoEvolucao Fotografar(Evolucao atual, string? operador, string? motivo)
+        => new()
         {
             EvolucaoId = atual.Id,
             Versao = atual.Versoes.Count + 1,
@@ -317,7 +347,7 @@ public sealed class ProntuarioService
             SubstituidaEm = DateTime.Now,
             SubstituidaPor = operador,
             Motivo = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim()
-        });
+        };
 
     /// <summary>
     /// Troca os valores dos campos personalizados da sessão pelos que a tela mandou.

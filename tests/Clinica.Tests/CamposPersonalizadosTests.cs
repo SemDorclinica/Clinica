@@ -75,6 +75,44 @@ public class CamposPersonalizadosTests : IDisposable
             CamposPersonalizados = valores?.ToList() ?? []
         };
 
+    /// <summary>
+    /// D79/D136: o clique duplo em "Salvar e concluir" e o salvar sem mudança gravavam uma correção igual à
+    /// versão atual ("1 correção", "Correção sem motivo informado"). Salvar igual não cria versão; mudar o
+    /// texto ou um campo personalizado cria uma, como antes.
+    /// </summary>
+    [Fact]
+    public async Task D79_D136_salvar_sem_mudanca_nao_cria_versao_e_mudar_cria()
+    {
+        var campo = await CampoAsync();
+        var doze = CampoPersonalizadoService.Montar([campo], new Dictionary<int, string?> { [campo.Id] = "12" });
+        var e = await _prontuario.SalvarAsync(Sessao(doze), "medico");
+
+        // Dois cliques e um terceiro salvar, nada mudado.
+        for (var i = 0; i < 3; i++)
+            await _prontuario.SalvarAsync(
+                Sessao(CampoPersonalizadoService.Montar([campo], new Dictionary<int, string?> { [campo.Id] = "12" }), e.Id),
+                "medico");
+        (await _prontuario.VersoesAsync(e.Id)).Should().BeEmpty("nada mudou, então não houve correção");
+
+        // Mudar o campo personalizado guarda uma versão.
+        await _prontuario.SalvarAsync(
+            Sessao(CampoPersonalizadoService.Montar([campo], new Dictionary<int, string?> { [campo.Id] = "13" }), e.Id),
+            "medico");
+        (await _prontuario.VersoesAsync(e.Id)).Should().HaveCount(1);
+
+        // Mudar o texto guarda outra; salvar igual de novo, nenhuma.
+        var comTexto = Sessao(CampoPersonalizadoService.Montar([campo], new Dictionary<int, string?> { [campo.Id] = "13" }), e.Id);
+        comTexto.TextoEvolucao = "Melhora da dor ao final";
+        await _prontuario.SalvarAsync(comTexto, "medico");
+        var igual = Sessao(CampoPersonalizadoService.Montar([campo], new Dictionary<int, string?> { [campo.Id] = "13" }), e.Id);
+        igual.TextoEvolucao = "Melhora da dor ao final";
+        await _prontuario.SalvarAsync(igual, "medico");
+
+        var versoes = await _prontuario.VersoesAsync(e.Id);
+        versoes.Select(v => v.Versao).Should().Equal(1, 2);
+        versoes[1].TextoEvolucao.Should().BeNull("a versão 2 é a de antes do texto novo");
+    }
+
     // ==================== A cópia ====================
 
     [Fact]
