@@ -126,7 +126,7 @@ public sealed class Dialogos
         if (confirmou && d.Tipo == TipoDialogo.Escolha) return;
         if (confirmou && d.Tipo == TipoDialogo.Texto && d.Obrigatorio && string.IsNullOrWhiteSpace(d.Texto))
         {
-            d.Erro = $"Escreva a resposta para continuar, ou toque em “{d.RotuloCancelar}”.";
+            d.Erro = d.FraseDoVazio;
             Mudou?.Invoke();
             return;
         }
@@ -152,6 +152,20 @@ public sealed class DialogoAberto(TipoDialogo tipo, string titulo, string mensag
     public IReadOnlyList<string> Opcoes { get; init; } = [];
     public string Texto { get; set; } = string.Empty;
     public string? Erro { get; set; }
+
+    /// <summary>
+    /// A recusa da resposta vazia com os nomes da própria pergunta (D58, homologação 19/12/2026): "o motivo"
+    /// quando a pergunta pede um motivo, e o botão de voltar pelo nome dele ("Manter o horário") — o
+    /// "ou cancele" de antes se lia como cancelar o horário.
+    /// </summary>
+    public string FraseDoVazio
+        => $"Escreva {(Mensagem.Contains("motivo", StringComparison.OrdinalIgnoreCase) ? "o motivo" : "a resposta")} para continuar, ou clique em “{RotuloCancelar}”.";
+
+    /// <summary>Chamado a cada letra: a recusa da resposta vazia sai assim que há texto (D58).</summary>
+    public void Escreveu()
+    {
+        if (!string.IsNullOrWhiteSpace(Texto)) Erro = null;
+    }
     internal TaskCompletionSource<string?> Resposta { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

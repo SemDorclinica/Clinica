@@ -47,6 +47,37 @@ public class TelasBlazorBaseTests
         Assert.Null(d.Atual);
     }
 
+    // D58 (homologação 19/12, F10.3): com o motivo vazio, a recusa dizia "Escreva a resposta para continuar —
+    // ou cancele", e "cancele" se lia como cancelar o horário. Agora usa os nomes da pergunta e sai ao escrever.
+    [Fact]
+    public async Task Motivo_vazio_do_Cancelar_horario_usa_os_nomes_da_pergunta_e_sai_quando_se_escreve()
+    {
+        var d = new Dialogos();
+        var resposta = d.PerguntarTextoAsync(Clinica.Application.Modelos.CancelamentoNaAgenda.Titulo,
+            Clinica.Application.Modelos.CancelamentoNaAgenda.Mensagem("Cancelar o horário de Ana Teste (sábado, 19/12/2026, 10:00–10:30)?", null),
+            confirmar: Clinica.Application.Modelos.CancelamentoNaAgenda.RotuloConfirmar,
+            voltar: Clinica.Application.Modelos.CancelamentoNaAgenda.RotuloVoltar, perigoso: true);
+        var aberto = d.Atual!;
+        aberto.Texto = "   ";
+        d.Responder(aberto, confirmou: true);
+        Assert.Equal("Escreva o motivo para continuar, ou clique em “Manter o horário”.", aberto.Erro);
+
+        aberto.Texto = "Paciente pediu";
+        aberto.Escreveu();
+        Assert.Null(aberto.Erro);
+        d.Responder(aberto, confirmou: true);
+        Assert.Equal("Paciente pediu", await resposta);
+    }
+
+    [Fact]
+    public void A_caixa_do_dialogo_avisa_a_cada_letra()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        Assert.Contains("@bind:after=\"d.Escreveu\"",
+            File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Ui.Blazor/Componentes/CamadaDeDialogos.razor")));
+    }
+
     // D114 (homologação 19/12, F10.7): as 13 perguntas do motivo de um cancelamento gravavam num
     // "Confirmar" azul ao lado de um "Cancelar" que desiste. Agora o botão que grava tem o nome do ato,
     // em vermelho, e o que desiste diz "Voltar".
