@@ -137,6 +137,39 @@ public class QuemCancelaODocumentoTests : IDisposable
         QuemCancelaODocumento.Assina(new SessaoUsuario(), null).Should().BeFalse();
     }
 
+    /// <summary>
+    /// D173: o menu do aplicativo Windows (<c>DocumentoNaTela</c>) lê estas duas perguntas, e
+    /// não só o bit do tipo — o "⋯" oferecia Assinar e Cancelar no documento de outro profissional.
+    /// </summary>
+    [Fact]
+    public void O_menu_oferece_Cancelar_e_Assinar_pela_mesma_regra_do_servico()
+    {
+        const TipoDocumentoClinico Receita = TipoDocumentoClinico.Receita;
+
+        // O profissional, na receita da Dra. emitida por ela: tem o bit, mas o documento não é dele.
+        QuemCancelaODocumento.OfereceCancelar(Profissional, Receita, false, "hml.medica", DaMedica, false, null)
+            .Should().BeFalse("o documento é de outro profissional");
+        QuemCancelaODocumento.OfereceAssinar(Profissional, Receita, false, false, DaMedica)
+            .Should().BeFalse("só o profissional do documento assina");
+
+        // A própria Dra.
+        QuemCancelaODocumento.OfereceCancelar(Medica, Receita, false, "hml.medica", DaMedica, false, null).Should().BeTrue();
+        QuemCancelaODocumento.OfereceAssinar(Medica, Receita, false, false, DaMedica).Should().BeTrue();
+
+        // A chefia cancela, mas não assina por outro.
+        QuemCancelaODocumento.OfereceCancelar(Gerente, Receita, false, "hml.medica", DaMedica, true, 11).Should().BeTrue();
+        QuemCancelaODocumento.OfereceAssinar(Gerente, Receita, false, false, DaMedica).Should().BeFalse();
+
+        // O estado continua valendo: cancelado não se cancela nem se assina; assinado não se reassina.
+        QuemCancelaODocumento.OfereceCancelar(Medica, Receita, true, "hml.medica", DaMedica, false, null).Should().BeFalse();
+        QuemCancelaODocumento.OfereceAssinar(Medica, Receita, false, true, DaMedica).Should().BeFalse();
+
+        // E o bit do tipo também: a recepção não tem Prescrever, então não cancela a receita que emitiu.
+        QuemCancelaODocumento.OfereceCancelar(Recepcao, Receita, false, "hml.recepcao", DaMedica, false, null).Should().BeFalse();
+        QuemCancelaODocumento.OfereceCancelar(Recepcao, TipoDocumentoClinico.Comparecimento, false, "hml.recepcao", DaMedica, false, null)
+            .Should().BeTrue("a declaração que ela emitiu");
+    }
+
     [Fact]
     public async Task O_servico_recusa_o_profissional_no_documento_de_outro_e_a_chefia_cancela_com_motivo()
     {

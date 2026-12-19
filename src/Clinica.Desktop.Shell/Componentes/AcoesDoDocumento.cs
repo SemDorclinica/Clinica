@@ -51,6 +51,17 @@ public sealed record DocumentoNaTela
     public bool LinkNoAr { get; init; }
 
     /// <summary>
+    /// Quem emitiu (o login), o profissional do documento e quem o assinou — o que a
+    /// <see cref="QuemCancelaODocumento"/> lê para decidir Cancelar e Assinar (D26, D27 e D173).
+    /// Opcionais: sem eles o menu fica mais fechado, nunca mais aberto.
+    /// </summary>
+    public string? CriadoPor { get; init; }
+
+    public int? ProfissionalId { get; init; }
+
+    public int? AssinadoPorUsuarioId { get; init; }
+
+    /// <summary>
     /// Já teve link algum dia — ou seja, tem token e um PDF assinado que o carrega no QR.
     /// É o que separa "dá para republicar" de "nunca houve link": republicar reusa o MESMO
     /// token, então o QR que o paciente já tem impresso volta a funcionar.
@@ -94,8 +105,12 @@ public sealed record DocumentoNaTela
     // o corredor sem saída da parcela 69 (o Consultório apagava o botão por
     // `EditarProntuario` e o comando exigia o bit do tipo).
 
-    /// <summary>Oferecer "Assinar com o e-CPF" nesta linha.</summary>
-    public bool OferecerAssinar => PodeAssinar && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+    /// <summary>
+    /// Oferecer "Assinar com o e-CPF" nesta linha — só ao profissional do documento (D27/D173),
+    /// a mesma regra da gestão web.
+    /// </summary>
+    public bool OferecerAssinar
+        => QuemCancelaODocumento.OfereceAssinar(SessaoUsuario.Atual, Tipo, Cancelado, Assinado, ProfissionalId);
 
     /// <summary>Oferecer "Enviar ao paciente".</summary>
     public bool OferecerEnviar => PodeEnviar && SessaoUsuario.Atual.Pode(AcessoParaMexer);
@@ -103,12 +118,17 @@ public sealed record DocumentoNaTela
     /// <summary>
     /// Oferecer "Alterar (nova versão)" — só no papel que se altera assim (o laudo) e só
     /// enquanto ele vale: o cancelado não tem o que substituir.
+    /// A nova versão CANCELA o anterior, então segue a regra de quem cancela (D172).
     /// </summary>
-    public bool OferecerNovaVersao => TipoDocumentoInfo.PermiteNovaVersao(Tipo) && !Cancelado
-        && PacienteId is not null && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+    public bool OferecerNovaVersao => TipoDocumentoInfo.PermiteNovaVersao(Tipo) && PacienteId is not null
+        && OferecerCancelar;
 
-    /// <summary>Oferecer "Cancelar" — cancelar duas vezes não existe.</summary>
-    public bool OferecerCancelar => !Cancelado && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+    /// <summary>
+    /// Oferecer "Cancelar" — cancelar duas vezes não existe, e cancela quem emitiu, o
+    /// profissional do documento ou a chefia (D26/D173), como o serviço confere.
+    /// </summary>
+    public bool OferecerCancelar => QuemCancelaODocumento.OfereceCancelar(
+        SessaoUsuario.Atual, Tipo, Cancelado, CriadoPor, ProfissionalId, Assinado, AssinadoPorUsuarioId);
 
     /// <summary>
     /// Oferecer "Renovar o link": só para o que JÁ teve link e saiu do ar. Documento
@@ -141,7 +161,10 @@ public sealed record DocumentoNaTela
         Cancelado = d.Cancelado,
         Assinado = d.AssinadoEletronicamente,
         LinkNoAr = d.LinkNoAr(DateOnly.FromDateTime(DateTime.Today)),
-        JaTeveLink = !string.IsNullOrWhiteSpace(d.TokenPublicacao)
+        JaTeveLink = !string.IsNullOrWhiteSpace(d.TokenPublicacao),
+        CriadoPor = d.CriadoPor,
+        ProfissionalId = d.ProfissionalId,
+        AssinadoPorUsuarioId = d.AssinadoPorUsuarioId
     };
 }
 

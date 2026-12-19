@@ -56,6 +56,27 @@ public static class QuemCancelaODocumento
     /// </summary>
     public static bool Assina(SessaoUsuario sessao, int? profissionalId) => EDoProfissional(sessao, profissionalId);
 
+    /// <summary>
+    /// D173: o menu do documento oferece Cancelar só a quem o serviço deixa cancelar — o bit do
+    /// tipo e esta regra, juntos. É o que o aplicativo Windows (<c>DocumentoNaTela</c>) e a
+    /// gestão web leem, para o menu não oferecer o que a recusa desfaria depois do motivo digitado.
+    /// </summary>
+    public static bool OfereceCancelar(
+        SessaoUsuario sessao, TipoDocumentoClinico tipo, bool cancelado,
+        string? criadoPor, int? profissionalId, bool assinado, int? assinadoPorUsuarioId)
+        => !cancelado && sessao.Pode(CentralDocumentosService.AcessoParaEmitir(tipo))
+           && Recusa(sessao, criadoPor, profissionalId, assinado, assinadoPorUsuarioId) is null;
+
+    /// <summary>
+    /// D173: Assinar só aparece no documento que ainda se assina, para quem tem o bit do tipo e
+    /// é o profissional do documento (D27).
+    /// </summary>
+    public static bool OfereceAssinar(
+        SessaoUsuario sessao, TipoDocumentoClinico tipo, bool cancelado, bool assinado, int? profissionalId)
+        => Clinica.Application.Modelos.AssinaturaDeDocumentoNaTela.PodeAssinar(tipo, cancelado, assinado)
+           && sessao.Pode(CentralDocumentosService.AcessoParaEmitir(tipo))
+           && Assina(sessao, profissionalId);
+
     private static bool EDoProfissional(SessaoUsuario sessao, int? profissionalId)
         => sessao.Autenticado && sessao.ProfissionalId is { } meu && meu == profissionalId;
 }

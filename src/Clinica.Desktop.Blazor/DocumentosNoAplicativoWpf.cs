@@ -74,7 +74,10 @@ public class DocumentosNoAplicativoWpf(
         Cancelado = doc.Cancelado,
         Assinado = doc.Assinado,
         LinkNoAr = doc.LinkNoAr,
-        JaTeveLink = doc.JaTeveLink
+        JaTeveLink = doc.JaTeveLink,
+        CriadoPor = doc.CriadoPor,
+        ProfissionalId = doc.ProfissionalId,
+        AssinadoPorUsuarioId = doc.AssinadoPorUsuarioId
     };
 
     protected static Task<T> NaInterface<T>(Func<Task<T>> acao)
