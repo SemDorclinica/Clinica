@@ -189,6 +189,23 @@ public class GradeDaAgendaNaTelaTests
         Assert.True(bloco.Bloqueado);
     }
 
+    // D64 (homologação 19/12/2026): sem jornada declarada, as horas antes das 07:00 e a partir das 20:00 (a grade estica
+    // pelo que existe) diziam "Não cabe 30 min" sem nada marcado. Fora da janela da clínica, a hora diz isso.
+    [Fact]
+    public void Sem_jornada_a_hora_fora_da_janela_da_clinica_diz_fora_do_horario_e_nao_que_nao_cabe()
+    {
+        var amanha = Dia.AddDays(1);
+        var grade = GradeDaAgendaNaTela.Montar(Leitura([Ag(5, prof: Helena, dia: amanha), Ag(20, 30, prof: Helena, dia: amanha)]),
+            Filtro(profissional: Helena.Id, dia: amanha), Agora);
+        var vaos = grade.ColunasVisuais[0].Blocos.Where(b => b.TemVao).ToList();
+        string Rotulo(int h, int m) => vaos.Single(b => b.Celula!.Quando == amanha.ToDateTime(new TimeOnly(h, m))).Rotulo;
+
+        Assert.Equal(GradeDaAgendaNaTela.ForaDoHorarioDaClinica, Rotulo(6, 0));
+        Assert.Equal(GradeDaAgendaNaTela.ForaDoHorarioDaClinica, Rotulo(20, 0));
+        Assert.Equal("Disponível · 30 min", Rotulo(7, 0));
+        Assert.DoesNotContain(vaos, b => b.Rotulo.StartsWith("Não cabe", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Desde_setembro_o_vao_fechado_continua_clicavel_salvo_a_trava_do_profissional()
     {

@@ -660,6 +660,16 @@ public static class GradeDaAgendaNaTela
         return faixas;
     }
 
+    /// <summary>O rótulo da hora fora da janela padrão da clínica, para quem não tem jornada declarada (D64).</summary>
+    public const string ForaDoHorarioDaClinica = "Fora do horário da clínica";
+
+    /// <summary>A hora começa antes da abertura ou a partir do fechamento padrão (<see cref="HorarioEfetivo"/>).</summary>
+    public static bool ForaDaJanelaDaClinica(DateTime inicio)
+    {
+        var hora = TimeOnly.FromDateTime(inicio);
+        return hora < HorarioEfetivo.Abertura || hora >= HorarioEfetivo.Fechamento;
+    }
+
     /// <summary>O fechamento que alcança este vão — pelo recurso da COLUNA (o da sala 2 não fecha o vão da Ana).</summary>
     private static string? BloqueioDe(IReadOnlyList<BloqueioAgenda> bloqueios, DateTime inicio, int? profissionalId, int? salaId)
     {
@@ -758,6 +768,9 @@ public static class GradeDaAgendaNaTela
                     : profissional is { } donoDoDia && !BuscaDeVagas.AtendeNoDia(donoDoDia, coluna.Data.DayOfWeek)
                         ? "Sem jornada para este dia"
                     : salaId is not null && sala is null ? "Sala indisponível"
+                    // D64 (homologação 19/12/2026): sem jornada declarada vale a janela da clínica; antes das 07:00
+                    // e a partir das 20:00 a hora dizia "Não cabe 30 min" sem nada marcado.
+                    : !livre && profissional is { JornadaDeclarada: false } && ForaDaJanelaDaClinica(celula.Quando) ? ForaDoHorarioDaClinica
                     : livre ? $"Disponível · {duracao} min"
                     : salaOcupada ? "Sala ocupada"
                     : profissional is null ? "Consultar horário"
