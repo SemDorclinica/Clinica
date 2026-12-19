@@ -100,6 +100,12 @@
 
     private void Alterou() => _alterado = true;
 
+    /// <summary>
+    /// O formulário gravou e continua aberto (o Salvar rascunho da prescrição, D162): o que estava digitado
+    /// já está gravado, e o Fechar, o × e o Esc deixam de perguntar até a pessoa mudar algo de novo.
+    /// </summary>
+    public void MarcarGravado() => _alterado = false;
+
     private Task Tecla(KeyboardEventArgs e) => e.Key == "Escape" ? PedirParaFecharAsync() : Task.CompletedTask;
 
     /// <summary>

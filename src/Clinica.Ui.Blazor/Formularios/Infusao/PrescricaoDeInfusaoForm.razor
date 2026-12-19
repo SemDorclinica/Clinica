@@ -17,7 +17,7 @@
 @inherits TelaBase
 @inject IAssinaturaNaTela Assinatura
 
-<Modal Titulo="Prescrição de infusão" Subtitulo="@($"{_editor.Paciente} · {_editor.Numero}")" Largura="largo" Maximizavel="true" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="Prescrição de infusão" Subtitulo="@($"{_editor.Paciente} · {_editor.Numero}")" Largura="largo" Maximizavel="true" AoFechar="FecharAsync">
     <ChildContent>
         <div class="pre-topo">
             <button type="button" class="botao" disabled="@(!_editor.PodeCopiarUltimaPrescricao)" @onclick="CopiarUltimaAsync"
@@ -183,9 +183,9 @@
         <Aviso Texto="@_editor.Mensagem" Tom="@(_editor.MensagemEhErro ? "erro" : "info")" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao fantasma" @onclick="FecharAsync">Fechar</button>
+        <button type="button" class="botao fantasma" @onclick="FecharPeloRodapeAsync">Fechar</button>
         <span class="secundario pre-rodape-dica">Salvar rascunho mantém a prescrição em edição.</span>
-        <button type="button" class="botao" disabled="@(!_editor.PodeCopiarUltimaPrescricao)" @onclick="_editor.SalvarRascunhoAsync">Salvar rascunho</button>
+        <button type="button" class="botao" disabled="@(!_editor.PodeCopiarUltimaPrescricao)" @onclick="SalvarRascunhoAsync">Salvar rascunho</button>
         <button type="button" class="botao primario" disabled="@(!_editor.PodeAssinar)" @onclick="AssinarAsync">@_editor.RotuloLiberacao</button>
     </Rodape>
 </Modal>
@@ -241,6 +241,24 @@
     // Enquanto uma gravação está no ar o formulário não fecha: fechar no meio deixaria a pessoa sem
     // saber se a folha foi gravada.
     private Task FecharAsync() => _editor.Ocupado ? Task.CompletedTask : AoConcluir.InvokeAsync(_editor.Assinou);
+
+    private Modal? _modal;
+
+    /// <summary>
+    /// D162 (homologação do PR 108, F11.10): o Fechar do rodapé fechava sem perguntar e a edição se perdia; o × do
+    /// mesmo formulário perguntava. Agora pergunta como o × e o Esc ("Descartar o que foi digitado?").
+    /// </summary>
+    private Task FecharPeloRodapeAsync() => _editor.Ocupado ? Task.CompletedTask
+        : _modal is not null ? _modal.PedirParaFecharAsync() : FecharAsync();
+
+    /// <summary>Gravado o rascunho, fechar logo depois não pergunta: nada ficou por gravar.</summary>
+    private async Task SalvarRascunhoAsync()
+    {
+        await _editor.SalvarRascunhoAsync();
+        // A frase do SalvarRascunhoAsync que gravou ("Rascunho salvo. Use …"); recusa e falha deixam outra.
+        if (!_editor.MensagemEhErro && _editor.Mensagem?.StartsWith("Rascunho salvo", StringComparison.Ordinal) == true)
+            _modal?.MarcarGravado();
+    }
 
     public override void Dispose()
     {
