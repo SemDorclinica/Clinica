@@ -161,8 +161,9 @@
 .tp-aviso-conclusao{flex-basis:100%;margin:0;color:var(--texto-secundario);font-size:var(--text-small-size);text-align:right}
 
 /* Na folha do médico com a tela na altura da janela (tela-paciente.css): a folha ocupa o resto da
-   altura e o EDITOR leva o que sobra — rola por dentro, e a página não rola. */
-@media (min-height:500px){
+   altura e o EDITOR leva o que sobra — rola por dentro, e a página não rola. Até 900 px de largura (celular e
+   tablet em pé) a página rola inteira (D148). */
+@media (min-width:901px) and (min-height:500px){
   .na-folha .at-folha-pagina{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
   .na-folha .at-coluna-folha{min-height:0}
   /* Rola por DENTRO quando a janela é baixa demais para o piso do editor: cortar seria pior. O

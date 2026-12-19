@@ -28,6 +28,19 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().NotContain(".quem-campo .campo:focus{outline:none");
     }
 
+    // D148 (homologação do PR 108, F8.4): no celular a 390, a folha do médico ficava presa na altura da tela e o
+    // cartão rolava por dentro com ~130 px à vista. Até 900 px a página rola inteira; acima, a folha fica como era.
+    [Fact]
+    public void No_celular_a_folha_do_medico_rola_com_a_pagina()
+    {
+        var tela = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/tela-paciente.css");
+        var folha = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/atendimento.css");
+        tela.Should().Contain("@media (min-width:901px) and (max-width:1100px) and (min-height:500px){\n  .tela-paciente.na-folha{height:100%");
+        tela.Should().NotContain("@media (max-width:1100px) and (min-height:500px){");
+        folha.Should().Contain("@media (min-width:901px) and (min-height:500px){\n  .na-folha .at-folha-pagina{flex:1 1 auto");
+        folha.Should().NotContain("@media (min-height:500px){");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
