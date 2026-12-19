@@ -102,12 +102,10 @@
         @if (PacotesNaTela.EhCartao(_forma))
         {
             <div class="campos tres">
-                <Campo Rotulo="Maquininha / contrato">
-                    <input class="campo" @bind="_adquirente" @bind:event="oninput" maxlength="60" />
-                </Campo>
-                <Campo Rotulo="Bandeira">
-                    <input class="campo" @bind="_bandeira" @bind:event="oninput" maxlength="40" />
-                </Campo>
+                @* D137: a maquininha e a bandeira saem da MESMA lista do Financeiro que o Receber e o Concluir
+                   atendimento usam (EscolhaDaMaquininha); o texto livre gravava um nome que a taxa não achava. *@
+                <EscolhaDaMaquininha Catalogo="_maquininhas" Data="_dataCompra"
+                                     @bind-Adquirente="_adquirente" @bind-Bandeira="_bandeira" />
                 @if (PacotesNaTela.EhCredito(_forma))
                 {
                     <Campo Rotulo="Parcelas na maquininha">
@@ -152,6 +150,7 @@
     private Paciente? _paciente;
     private IReadOnlyList<OpcaoDePacote> _opcoes = [];
     private OpcaoDePacote? _pacote;
+    private IReadOnlyList<TaxaCartao>? _maquininhas;
     private bool _lendoCatalogo = true, _catalogoVazio, _cadastrando;
     private DateOnly _dataCompra = DateOnly.FromDateTime(DateTime.Today);
     private string? _valorCobrado, _observacoes, _entrada, _adquirente, _bandeira;
@@ -174,6 +173,16 @@
     {
         _paciente = Paciente;
         await LerCatalogoAsync();
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            _maquininhas = await escopo.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
+        }
+        catch (Exception ex)
+        {
+            // Sem a lista, volta o texto livre: a leitura auxiliar não trava a venda.
+            Clinica.Application.Diagnostico.Registrar("Blazor — venda de pacote: maquininhas do Financeiro não puderam ser lidas", ex);
+        }
     }
 
     private async Task LerCatalogoAsync()
