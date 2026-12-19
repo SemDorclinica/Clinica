@@ -104,9 +104,11 @@ public sealed class ContadoresDosSetoresService(
         return repor + lotesVencidos;
     }
 
-    /// <summary>Preço faltando (um por convênio × tipo) mais operadora sem prazo.</summary>
-    public static int ContarConvenios(AvisosDaPrevisao avisos)
-        => avisos.AvisosDePreco.Count + avisos.ConveniosSemPrazo.Count;
+    /// <summary>
+    /// Preço faltando (um por convênio × tipo) mais operadora sem prazo: a conta de
+    /// <see cref="AvisosDaPrevisao.Pendencias"/>, a mesma da frase da Previsão por convênio e faixa (D45).
+    /// </summary>
+    public static int ContarConvenios(AvisosDaPrevisao avisos) => avisos.Pendencias;
 
     /// <summary>Só entra o setor que tem algo a resolver: contador zero não aparece.</summary>
     public static IReadOnlyDictionary<string, int> Montar(int guias, int convenios, int entradas = 0, int saidas = 0, int estoque = 0)

@@ -136,7 +136,8 @@ public sealed class MesaDaDirecaoTests
     /// <summary>
     /// O cartão "Guias a pedir ao paciente" conta a MESMA lista da aba Pendências (janela do mês): a
     /// guia atendida, sem baixa e sem valor recebido, com prazo até o fim do mês. Guia com prazo que
-    /// cai depois do mês fica para o próximo; guia já recebida não é pedida ao paciente.
+    /// cai depois do mês fica para o próximo; guia já recebida não é pedida ao paciente. A nota diz
+    /// quantas ainda estão no prazo, a parte que Guias › Pendências e baixas não conta (D44).
     /// </summary>
     [Fact]
     public void Guias_a_pedir_contam_a_lista_da_aba_pendencias_do_mes()
@@ -155,7 +156,8 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje).Count, conta.Total);
         Assert.Equal(2, conta.Total);
         Assert.Equal(1, conta.ComPrazoVencido);
-        Assert.Equal("1 com prazo vencido", conta.Nota);
+        Assert.Equal(1, conta.AindaNoPrazo);
+        Assert.Equal("1 com prazo vencido, 1 ainda no prazo", conta.Nota);
     }
 
     private static GuiaDetalhada G(int id, bool baixada, decimal recebido, DateOnly prazo) =>

@@ -46,7 +46,7 @@
         var vencidas = lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida);
         var semPreco = lista.Count(p => p.Guia.SemPreco);
         <section class="kpis" aria-label="Resumo das pendências">
-            <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@(_janela switch { JanelaDaPendencia.Hoje => "prazo até hoje", JanelaDaPendencia.Semana => "prazo nos próximos 7 dias", _ => "prazo até o fim do mês" })" />
+            <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@NotaDaJanela(PendenciasDoMes.AindaNoPrazo(lista, hoje))" />
             <Kpi Rotulo="Vencidas" Valor="@vencidas.ToString(Formato.PtBr)" Icone="alerta" Tom="@(vencidas > 0 ? "perigo" : "neutro")" Nota="passaram do prazo" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
             <Kpi Rotulo="Operadoras sem prazo" Valor="@(_semPrazo?.Count.ToString(Formato.PtBr) ?? "—")" Icone="calendario" Tom="@(_semPrazo is { Count: > 0 } ? "aviso" : "neutro")" Nota="prazo de pagamento em aberto" />
@@ -110,6 +110,13 @@
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
 
     private void TrocarJanela(JanelaDaPendencia j) => _janela = j;
+
+    // A parte ainda no prazo é a que Guias › Pendências e baixas ainda não conta (D44).
+    private string NotaDaJanela(int aindaNoPrazo)
+    {
+        var janela = _janela switch { JanelaDaPendencia.Hoje => "prazo até hoje", JanelaDaPendencia.Semana => "prazo nos próximos 7 dias", _ => "prazo até o fim do mês" };
+        return PendenciasDoMes.FraseAindaNoPrazo(aindaNoPrazo) is { } noPrazo ? $"{janela}, {noPrazo}" : janela;
+    }
 
     private static string TomDoPrazo(SituacaoDoPrazo s) => s switch
     {

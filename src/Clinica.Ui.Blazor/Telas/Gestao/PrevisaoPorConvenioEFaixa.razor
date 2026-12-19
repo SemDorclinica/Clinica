@@ -39,11 +39,12 @@
         var semPreco = visiveis.Sum(l => l.SemPreco);
 
         // QA #63 (rodada 2): prazo e preço faltando eram até três faixas laranja empurrando os KPIs; agora é UM aviso.
+        // A frase conta cada operadora sem prazo, como o setor Convênios (AvisosDaPrevisao.Pendencias, D45).
         var pendencias = new List<(string Texto, string Chave, string Acao)>();
-        if (_avisos is { ConveniosSemPrazo: { Count: > 0 } semPrazo })
+        if (_avisos?.LinhaDoPrazo is { } linhaDoPrazo)
         {
             // O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum.
-            pendencias.Add(($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo.", "prazos-convenio", "Informar o prazo"));
+            pendencias.Add((linhaDoPrazo, "prazos-convenio", "Informar o prazo"));
         }
         if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
         {
@@ -54,7 +55,7 @@
             <details class="aviso atencao aviso-agrupado">
                 <summary>
                     <Icone Nome="alerta" />
-                    <span>@(pendencias.Count == 1 ? "1 pendência de cadastro muda esta previsão" : $"{pendencias.Count} pendências de cadastro mudam esta previsão")</span>
+                    <span>@_avisos!.Frase</span>
                     <span class="aviso-dica">ver quais</span>
                 </summary>
                 <ul>

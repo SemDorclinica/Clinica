@@ -63,10 +63,19 @@ public sealed record ReguaDoMes(
 /// <summary>
 /// O cartão "Guias a pedir ao paciente" (decisão da direção, 18/12/2026: sempre atendimento, nunca guia;
 /// a guia só serve para cobrar do paciente o que ele ficou devendo). Conta a MESMA lista da aba Pendências.
+/// <paramref name="AindaNoPrazo"/> é a parte que Guias › Pendências e baixas ainda não conta (D44): o total
+/// menos ela é o número de lá.
 /// </summary>
-public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido)
+public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido, int AindaNoPrazo = 0)
 {
-    public string Nota => ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
+    public string Nota
+    {
+        get
+        {
+            var vencidas = ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
+            return PendenciasDoMes.FraseAindaNoPrazo(AindaNoPrazo) is { } noPrazo ? $"{vencidas}, {noPrazo}" : vencidas;
+        }
+    }
 }
 
 /// <summary>A ocupação de um profissional hoje, para a lista "Hoje na agenda".</summary>
@@ -152,12 +161,13 @@ public static class MesaDaDirecaoNaTela
 
     /// <summary>
     /// As guias a pedir ao paciente no mês: a lista da aba Pendências (<see cref="PendenciasDoMes"/>, janela do
-    /// mês), contada e com a parte de prazo vencido. Nada de baixa nem de receita entra aqui.
+    /// mês), contada, com a parte de prazo vencido e a que ainda está no prazo. Nada de baixa nem de receita entra aqui.
     /// </summary>
     public static GuiasAPedirNaMesa GuiasAPedir(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
     {
         var lista = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
-        return new GuiasAPedirNaMesa(lista.Count, lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida));
+        return new GuiasAPedirNaMesa(lista.Count, lista.Count(p => p.Prazo == SituacaoDoPrazo.Vencida),
+            PendenciasDoMes.AindaNoPrazo(lista, hoje));
     }
 
     /// <summary>A frase da variação contra o mesmo trecho do mês anterior. Nula sem base.</summary>

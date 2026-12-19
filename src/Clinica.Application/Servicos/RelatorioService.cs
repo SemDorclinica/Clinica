@@ -20,7 +20,13 @@ public sealed class RelatorioService
     {
         var codigos = await _repo.CodigosNoPeriodoAsync(inicio, fim, ct);
 
-        var resumo = Resumir(codigos);
+        // As pendentes do período contam também a guia cujo prazo ainda não chegou; Guias ›
+        // Pendências e baixas e o envelhecimento não. A tela diz quantas são (D44).
+        var resumo = Resumir(codigos) with
+        {
+            AindaNoPrazo = codigos.Count(c => !c.Baixado && !c.EmNaoConformidade
+                                              && PendenciasDoMes.AindaNoPrazo(c.DataPrevistaFaturamento, referencia))
+        };
 
         // Agrupa por OPERADORA (código do catálogo), não pela família de regra. Com a
         // família, todas as operadoras que a clínica cadastrou caíam na mesma linha —

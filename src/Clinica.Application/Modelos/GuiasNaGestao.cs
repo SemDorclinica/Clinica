@@ -179,11 +179,26 @@ public static class PendenciasDoMes
         var ate = Limite(janela, hoje);
         return guias.Where(d => !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
             .Select(d => new PendenciaDeBaixa(d,
-                d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : d.PrazoDeFaturamento == hoje ? SituacaoDoPrazo.Hoje : SituacaoDoPrazo.NoPrazo,
+                d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : AindaNoPrazo(d.PrazoDeFaturamento, hoje) ? SituacaoDoPrazo.NoPrazo : SituacaoDoPrazo.Hoje,
                 Math.Max(0, hoje.DayNumber - d.PrazoDeFaturamento.DayNumber)))
             .OrderBy(p => p.Guia.PrazoDeFaturamento).ThenBy(p => p.Guia.Paciente, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>
+    /// A guia cujo prazo de faturamento ainda não chegou. A Mesa, a Visão geral (Semana e Mês) e o
+    /// "Pendentes" dos Relatórios de guias contam essa guia; Guias › Pendências e baixas e o envelhecimento
+    /// só contam a que já chegou à data (<c>CodigoFaturamento.EstaPendente</c>). Cada tela que conta mais
+    /// diz quantas ainda estão no prazo (homologação do PR 108, D44: Mesa 164, Pendências e baixas 163).
+    /// </summary>
+    public static bool AindaNoPrazo(DateOnly prazoDeFaturamento, DateOnly hoje) => prazoDeFaturamento > hoje;
+
+    /// <summary>Quantas guias da lista ainda estão no prazo (<see cref="AindaNoPrazo(DateOnly, DateOnly)"/>).</summary>
+    public static int AindaNoPrazo(IEnumerable<PendenciaDeBaixa> lista, DateOnly hoje)
+        => lista.Count(p => AindaNoPrazo(p.Guia.PrazoDeFaturamento, hoje));
+
+    /// <summary>"1 ainda no prazo", "3 ainda no prazo"; nula quando nenhuma.</summary>
+    public static string? FraseAindaNoPrazo(int n) => n <= 0 ? null : $"{n} ainda no prazo";
 }
 
 public enum VisaoDaApuracao { Fila, Todos, SemPreco }
