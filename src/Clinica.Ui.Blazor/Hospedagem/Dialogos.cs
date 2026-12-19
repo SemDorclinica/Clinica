@@ -18,6 +18,13 @@ public sealed class Dialogos
     /// <summary>O diálogo no ar, ou null.</summary>
     public DialogoAberto? Atual => _fila.Count > 0 ? _fila.Peek() : null;
 
+    /// <summary>O botão que desiste quando o que grava já se chama "Cancelar …" (D114).</summary>
+    public const string RotuloVoltar = "Voltar";
+
+    /// <summary>O ato é um cancelamento: o rótulo começa com "Cancelar " (D114).</summary>
+    private static bool EhCancelamento(string rotulo) =>
+        rotulo.StartsWith("Cancelar ", StringComparison.Ordinal);
+
     /// <summary>A camada se redesenha quando abre ou fecha um diálogo.</summary>
     public event Action? Mudou;
 
@@ -26,11 +33,12 @@ public sealed class Dialogos
     public Task<bool> ConfirmarAsync(string titulo, string mensagem, bool perigoso = false,
         string? confirmar = null, string? voltar = null)
     {
+        var rotulo = confirmar ?? (perigoso ? "Sim, continuar" : "Confirmar");
         var d = new DialogoAberto(TipoDialogo.Confirmacao, titulo, mensagem)
         {
             Perigoso = perigoso,
-            RotuloConfirmar = confirmar ?? (perigoso ? "Sim, continuar" : "Confirmar"),
-            RotuloCancelar = voltar ?? "Cancelar"
+            RotuloConfirmar = rotulo,
+            RotuloCancelar = voltar ?? (EhCancelamento(rotulo) ? RotuloVoltar : "Cancelar")
         };
         return Abrir(d).ContinueWith(t => t.Result is not null, TaskScheduler.Default);
     }
@@ -42,13 +50,18 @@ public sealed class Dialogos
         string? textoInicial = null, bool obrigatorio = true,
         string? confirmar = null, string? voltar = null, bool perigoso = false)
     {
+        // D114: a pergunta do motivo de um cancelamento ("Cancelar conta", "Cancelar documento"…) grava
+        // num botão vermelho com o nome do ato, ao lado de "Voltar" — "Confirmar" ao lado de "Cancelar"
+        // deixava a pessoa sem saber qual dos dois cancela a conta.
+        var cancelamento = confirmar is null && EhCancelamento(titulo);
+        var rotulo = confirmar ?? (cancelamento ? titulo : "Confirmar");
         var d = new DialogoAberto(TipoDialogo.Texto, titulo, pergunta)
         {
             Texto = textoInicial ?? string.Empty,
             Obrigatorio = obrigatorio,
-            Perigoso = perigoso,
-            RotuloConfirmar = confirmar ?? "Confirmar",
-            RotuloCancelar = voltar ?? "Cancelar"
+            Perigoso = perigoso || cancelamento,
+            RotuloConfirmar = rotulo,
+            RotuloCancelar = voltar ?? (EhCancelamento(rotulo) ? RotuloVoltar : "Cancelar")
         };
         return Abrir(d);
     }
@@ -113,7 +126,7 @@ public sealed class Dialogos
         if (confirmou && d.Tipo == TipoDialogo.Escolha) return;
         if (confirmou && d.Tipo == TipoDialogo.Texto && d.Obrigatorio && string.IsNullOrWhiteSpace(d.Texto))
         {
-            d.Erro = "Escreva a resposta para continuar — ou cancele.";
+            d.Erro = $"Escreva a resposta para continuar, ou toque em “{d.RotuloCancelar}”.";
             Mudou?.Invoke();
             return;
         }

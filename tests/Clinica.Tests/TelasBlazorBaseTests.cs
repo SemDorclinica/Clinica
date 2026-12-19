@@ -47,6 +47,56 @@ public class TelasBlazorBaseTests
         Assert.Null(d.Atual);
     }
 
+    // D114 (homologação 19/12, F10.7): as 13 perguntas do motivo de um cancelamento gravavam num
+    // "Confirmar" azul ao lado de um "Cancelar" que desiste. Agora o botão que grava tem o nome do ato,
+    // em vermelho, e o que desiste diz "Voltar".
+    [Theory]
+    [InlineData("Cancelar documento")]
+    [InlineData("Cancelar prescrição")]
+    [InlineData("Cancelar conta")]
+    [InlineData("Cancelar apuração")]
+    [InlineData("Cancelar pacote")]
+    [InlineData("Cancelar lançamento")]
+    [InlineData("Cancelar avaliação")]
+    [InlineData("Cancelar medida")]
+    [InlineData("Cancelar resultado de exame")]
+    [InlineData("Cancelar arquivo da ficha")]
+    [InlineData("Cancelar infusão ou prescrição")]
+    public async Task O_motivo_de_um_cancelamento_grava_no_botao_vermelho_com_o_nome_do_ato_e_desiste_no_Voltar(string titulo)
+    {
+        var d = new Dialogos();
+        var resposta = d.PerguntarTextoAsync(titulo, "Por quê?");
+        var aberto = d.Atual!;
+        Assert.Equal(titulo, aberto.RotuloConfirmar);
+        Assert.True(aberto.Perigoso);
+        Assert.Equal("Voltar", aberto.RotuloCancelar);
+
+        d.Responder(aberto, confirmou: true);
+        Assert.Contains("“Voltar”", aberto.Erro);
+        d.Responder(aberto, confirmou: false);
+        Assert.Null(await resposta);
+    }
+
+    [Fact]
+    public async Task Confirmacao_de_cancelamento_desiste_no_Voltar_e_as_outras_perguntas_nao_mudam()
+    {
+        var d = new Dialogos();
+        var pedido = d.ConfirmarAsync("Cancelar pedido", "Cancelar o pedido?", confirmar: "Cancelar pedido", perigoso: true);
+        Assert.Equal("Voltar", d.Atual!.RotuloCancelar);
+        d.Responder(d.Atual!, confirmou: false);
+        Assert.False(await pedido);
+
+        var recibo = d.PerguntarTextoAsync("Recibo", "Para quem?", obrigatorio: false);
+        Assert.Equal(("Confirmar", "Cancelar", false), (d.Atual!.RotuloConfirmar, d.Atual.RotuloCancelar, d.Atual.Perigoso));
+        d.Responder(d.Atual!, confirmou: false);
+        await recibo;
+
+        var casal = d.PerguntarTextoAsync("Cancelar só Talita", "Por quê?", confirmar: "Cancelar só Talita", voltar: "Manter");
+        Assert.Equal("Manter", d.Atual!.RotuloCancelar);
+        d.Responder(d.Atual!, confirmou: false);
+        await casal;
+    }
+
     [Fact]
     public async Task Um_dialogo_por_vez_o_segundo_espera_o_primeiro()
     {
