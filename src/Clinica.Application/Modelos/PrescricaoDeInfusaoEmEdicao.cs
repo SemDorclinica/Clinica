@@ -523,8 +523,11 @@ public sealed class PrescricaoDeInfusaoEmEdicao
 
         if (await GravarAsync() is null) return;
         // R2-D1 (homologação 11/12/2026): a frase citava um botão que não estava na tela.
-        Falar($"Rascunho salvo. Use {RotuloLiberacao} para enviar à sala.", false);
+        Falar(FraseDoRascunho(RotuloLiberacao), false);
     }
+
+    /// <summary>D106: a frase curta, sem repetir "enviar à sala" (o rótulo do botão já diz para onde vai).</summary>
+    public static string FraseDoRascunho(string rotuloLiberacao) => $"Rascunho salvo. Para enviar, use {rotuloLiberacao}.";
 
     /// <summary>
     /// Confere, pede confirmação se houver alergia, escolhe o certificado e assina — a ORDEM

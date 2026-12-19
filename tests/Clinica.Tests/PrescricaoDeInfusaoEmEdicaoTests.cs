@@ -204,8 +204,18 @@ public sealed class PrescricaoDeInfusaoEmEdicaoTests : IDisposable
         await editor.SalvarRascunhoAsync();
 
         editor.MensagemEhErro.Should().BeFalse(editor.Mensagem);
-        editor.Mensagem.Should().Be($"Rascunho salvo. Use {editor.RotuloLiberacao} para enviar à sala.");
+        editor.Mensagem.Should().Be($"Rascunho salvo. Para enviar, use {editor.RotuloLiberacao}.");
         editor.Mensagem.Should().Contain("Assinar e enviar à sala");
+    }
+
+    /// <summary>D106 (homologação 19/12/2026): "Use Assinar e enviar à sala para enviar à sala." repetia o destino.</summary>
+    [Fact]
+    public void A_frase_do_rascunho_nao_repete_enviar_a_sala_com_a_chave_ligada_ou_desligada()
+    {
+        PrescricaoDeInfusaoEmEdicao.FraseDoRascunho("Assinar e enviar à sala")
+            .Should().Be("Rascunho salvo. Para enviar, use Assinar e enviar à sala.");
+        PrescricaoDeInfusaoEmEdicao.FraseDoRascunho("Liberar para enfermagem")
+            .Should().Be("Rascunho salvo. Para enviar, use Liberar para enfermagem.");
     }
 
     // ==================== Apoio ====================
