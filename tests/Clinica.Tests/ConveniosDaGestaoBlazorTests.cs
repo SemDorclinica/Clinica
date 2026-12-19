@@ -259,6 +259,59 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.False(leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id), "nada foi apurado com R$ 0,00 calado");
     }
 
+    [Fact]
+    public async Task D98_no_valor_fixo_o_apurar_avisa_o_sem_preco_e_deixa_apurar_ou_ir_a_tabela_sem_gravar()
+    {
+        // Regra de valor fixo: as duas sessões de um código sem preço pagam o fixo do mesmo jeito. A
+        // confirmação avisa e dá as duas saídas: Cadastrar o preço leva à tabela sem gravar; Apurar grava.
+        var primeiro = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var semPreco = $"SP{Guid.NewGuid().ToString("N")[..6]}";
+        var medico = await SessoesSemRegraAsync("Dr. D98 Fixo", semPreco, Convenio.UnimedPadrao, TipoCodigo.Acupuntura, primeiro, primeiro.AddDays(1));
+        using (var db = Db())
+            await new RepasseService(new ClinicaRepositorio(db)).SalvarRegraAsync(new RegraRepasse
+            {
+                ProfissionalId = medico.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 40m, Ativa = true, VigenteDe = primeiro
+            }, "teste");
+
+        var host = new HostMudo();
+        using var ctx = Contexto(host);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
+        Assentar(tela);
+        Assert.Contains("2 sessões de convênio sem preço na tabela", LinhaDoRepasse(tela, medico).TextContent);
+
+        AbrirOApurar(tela, medico);
+        var aviso = tela.Find(".modal").TextContent;
+        Assert.Contains($"Lançar {Formato.Dinheiro(80m)} a pagar para {medico.Nome}", aviso);
+        Assert.Contains("2 sessões de convênio sem preço na tabela: o valor fixo não depende do preço.", aviso);
+        Assert.Equal(new[] { "Apurar", "Cadastrar o preço" }, OpcoesDoDialogo(tela).Select(b => b.TextContent.Trim()));
+        OpcoesDoDialogo(tela).Single(b => b.TextContent.Trim() == "Cadastrar o preço").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0 && host.Navegacoes.Count == 1);
+        Assert.Equal(new[] { "precos-convenio" }, host.Navegacoes);
+        using (var leitura = Db())
+            Assert.False(leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id), "Cadastrar o preço não apura");
+
+        AbrirOApurar(tela, medico);
+        OpcoesDoDialogo(tela).Single(b => b.TextContent.Trim() == "Apurar").Click();
+        Esperar(() => { using var leitura = Db(); return leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id); });
+        Assentar(tela);
+
+        using var depois = Db();
+        var apurado = depois.RepassesApurados.Single(r => r.ProfissionalId == medico.Id);
+        Assert.Equal(80m, apurado.Valor);
+        Assert.Equal(2, apurado.Atendimentos);
+        Assert.Equal(new[] { "precos-convenio" }, host.Navegacoes);
+    }
+
+    private static void AbrirOApurar(IRenderedComponent<Raiz> tela, Profissional medico)
+    {
+        LinhaDoRepasse(tela, medico).QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Apurar").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 1);
+    }
+
+    /// <summary>As respostas do diálogo de escolha, no corpo dele (o Cancelar fica no rodapé).</summary>
+    private static List<AngleSharp.Dom.IElement> OpcoesDoDialogo(IRenderedComponent<Raiz> tela)
+        => tela.FindAll(".modal .dialogo-opcoes button").ToList();
+
     private static AngleSharp.Dom.IElement LinhaDoRepasse(IRenderedComponent<Raiz> tela, Profissional medico)
         => tela.FindAll("section[aria-label='Repasse por profissional'] tbody tr")
             .Single(l => l.QuerySelector("span.principal")?.TextContent.Contains(medico.Nome, StringComparison.Ordinal) == true);

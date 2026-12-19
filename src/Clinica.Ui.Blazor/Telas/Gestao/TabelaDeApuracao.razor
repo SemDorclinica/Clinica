@@ -77,16 +77,24 @@
                                 <th colspan="4">Total pela tabela</th>
                                 <th class="direita numero">@Formato.Dinheiro(lista.Sum(a => a.Valor))</th>
                             </tr>
-                            @* O pagamento parcial fica na fila e é descontado aqui: o que falta é o do Demonstrativos (D95). *@
-                            @if (_visao == VisaoDaApuracao.Fila && ApuracaoDosAtendimentos.RecebidoNaFila(lista, _pagamentos) is > 0m and var recebido)
+                            @* O pagamento parcial fica na fila e é descontado aqui, convênio a convênio: o que um pagou
+                               além do previsto não abate o que falta dos outros (D95). *@
+                            @if (_visao == VisaoDaApuracao.Fila && ApuracaoDosAtendimentos.Rodape(lista, _pagamentos) is { Recebido: > 0m } rodape)
                             {
                                 <tr>
                                     <th colspan="4">Já recebido destes convênios no mês</th>
-                                    <th class="direita numero">@Formato.Dinheiro(recebido)</th>
+                                    <th class="direita numero">@Formato.Dinheiro(rodape.Recebido)</th>
                                 </tr>
+                                @if (rodape.PagoAlemDoPrevisto > 0m)
+                                {
+                                    <tr>
+                                        <th colspan="4">Pago além do previsto</th>
+                                        <th class="direita numero">@Formato.Dinheiro(rodape.PagoAlemDoPrevisto)</th>
+                                    </tr>
+                                }
                                 <tr>
                                     <th colspan="4">Falta receber</th>
-                                    <th class="direita numero">@Formato.Dinheiro(lista.Sum(a => a.Valor) - recebido)</th>
+                                    <th class="direita numero">@Formato.Dinheiro(rodape.FaltaReceber)</th>
                                 </tr>
                             }
                         </tfoot>

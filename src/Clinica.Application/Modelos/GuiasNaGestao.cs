@@ -188,6 +188,9 @@ public static class PendenciasDoMes
 
 public enum VisaoDaApuracao { Fila, Todos, SemPreco }
 
+/// <summary>O rodapé de "A receber" (D95): o total pela tabela, o que entrou, o pago além do previsto e o que falta.</summary>
+public sealed record RodapeDaFila(decimal Total, decimal Recebido, decimal PagoAlemDoPrevisto, decimal FaltaReceber);
+
 /// <summary>
 /// Atendimentos e apuração, uma linha por ATENDIMENTO de convênio realizado (os mesmos da Previsão e da
 /// Produção pela tabela; nunca a guia). "A receber" é o atendimento cujo convênio ainda não recebeu no mês
@@ -220,26 +223,43 @@ public static class ApuracaoDosAtendimentos
     /// <summary>
     /// Os convênios que já receberam no mês o previsto pela tabela, com a tolerância do Demonstrativos (o
     /// Pago e o Acima do previsto de lá). O pagamento parcial não tira o convênio da fila, e quem não pagou
-    /// nada fica nela, mesmo sem preço nenhum (homologação do PR 108, D95).
+    /// nada fica nela, mesmo sem preço nenhum (homologação do PR 108, D95). O convênio com algum atendimento
+    /// sem preço no mês também fica, pague o que pagar: sem o preço não há previsto para o pagamento cobrir,
+    /// e o sem preço somava R$ 0,00 e saía da fila com qualquer pagamento (D95, como o D112).
     /// </summary>
     public static HashSet<string> ConveniosQuitados(IReadOnlyList<AtendimentoNaPrevisao> atendimentos,
         IEnumerable<PagamentoDoConvenio>? pagamentos)
     {
         var pago = PagoPorConvenio(pagamentos);
         return atendimentos.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
-            .Where(g => pago.TryGetValue(g.Key, out var p) && p >= g.Sum(a => a.Valor) - DemonstrativosDoMes.Tolerancia)
+            .Where(g => !g.Any(a => a.SemPreco)
+                        && pago.TryGetValue(g.Key, out var p) && p >= g.Sum(a => a.Valor) - DemonstrativosDoMes.Tolerancia)
             .Select(g => g.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// O que já entrou no mês dos convênios que continuam em "A receber". O total pela tabela menos isto é
-    /// o que falta receber, o mesmo do Demonstrativos e da Previsão.
-    /// </summary>
+    /// <summary>O que já entrou no mês dos convênios que continuam em "A receber".</summary>
     public static decimal RecebidoNaFila(IReadOnlyList<AtendimentoNaPrevisao> fila, IEnumerable<PagamentoDoConvenio>? pagamentos)
+        => Rodape(fila, pagamentos).Recebido;
+
+    /// <summary>
+    /// O rodapé de "A receber", com a conta feita convênio a convênio (homologação do PR 108, D95): o que um
+    /// convênio pagou além do previsto não abate o que falta dos outros, e o que falta nunca fica negativo.
+    /// Total menos Recebido mais Pago além do previsto dá o Falta receber.
+    /// </summary>
+    public static RodapeDaFila Rodape(IReadOnlyList<AtendimentoNaPrevisao> fila, IEnumerable<PagamentoDoConvenio>? pagamentos)
     {
-        var naFila = fila.Select(a => a.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return PagoPorConvenio(pagamentos).Where(kv => naFila.Contains(kv.Key)).Sum(kv => kv.Value);
+        var pago = PagoPorConvenio(pagamentos);
+        decimal recebido = 0m, alem = 0m, falta = 0m;
+        foreach (var g in fila.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase))
+        {
+            var previsto = g.Sum(a => a.Valor);
+            var entrou = pago.GetValueOrDefault(g.Key);
+            recebido += entrou;
+            alem += Math.Max(0m, entrou - previsto);
+            falta += Math.Max(0m, previsto - entrou);
+        }
+        return new RodapeDaFila(fila.Sum(a => a.Valor), recebido, alem, falta);
     }
 
     private static Dictionary<string, decimal> PagoPorConvenio(IEnumerable<PagamentoDoConvenio>? pagamentos)
