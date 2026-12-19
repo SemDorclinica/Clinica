@@ -234,7 +234,8 @@
 
     private async Task AssinarAsync()
     {
-        await _editor.AssinarAsync(ConfirmarPerigo, Assinatura.EscolherCertificadoAsync);
+        await _editor.AssinarAsync(ConfirmarPerigo, Assinatura.EscolherCertificadoAsync,
+            Assinatura.AssinaInfusao ? null : InfusaoSemAssinaturaNesteAcesso.Prescricao); // D101
         if (_editor.Liberou) await AoConcluir.InvokeAsync(_editor.Assinou);
     }
 

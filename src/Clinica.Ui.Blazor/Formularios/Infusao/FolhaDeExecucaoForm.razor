@@ -414,7 +414,12 @@
                     Assinatura.EscolherCertificadoAsync,
                     SessaoUsuario.Atual.UsuarioId, SessaoUsuario.Atual.Operador));
 
-            if (desfecho.Desistiu) return;   // seletor fechado: sair calado é o certo
+            if (desfecho.Desistiu)
+            {
+                // Seletor fechado: sair calado é o certo — menos onde a infusão não se assina (D101, a gestão web).
+                if (!Assinatura.AssinaInfusao) Falar(InfusaoSemAssinaturaNesteAcesso.Execucao, true);
+                return;
+            }
 
             await CarregarAsync();
             var (frase, erro) = AssinaturaDaPrescricaoNaTela.MensagemDaExecucao(_folha.OrigemEnfermagem, desfecho);

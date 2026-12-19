@@ -534,9 +534,12 @@ public sealed class PrescricaoDeInfusaoEmEdicao
     /// mora em <see cref="AssinaturaDaPrescricaoNaTela.LiberarDoEditorAsync"/>; aqui ficam as
     /// guardas e as frases do WPF.
     /// </summary>
+    /// <param name="semAssinaturaNesteAcesso">D101: a frase a dizer quando o seletor devolve nulo porque esta porta não
+    /// assina a infusão (a gestão web). Nulo = o Consultório: fechar o seletor é desistir, e sair calado é o certo.</param>
     public async Task AssinarAsync(
         Func<string, string, Task<bool>> confirmarPerigo,
-        Func<string, Task<Clinica.Application.Assinatura.CertificadoAssinatura?>> escolher)
+        Func<string, Task<Clinica.Application.Assinatura.CertificadoAssinatura?>> escolher,
+        string? semAssinaturaNesteAcesso = null)
     {
         if (!Exigir(Permissao.Prescrever, "assinar a prescrição de infusão")) return;
 
@@ -578,7 +581,10 @@ public sealed class PrescricaoDeInfusaoEmEdicao
                     Assinou = true;
                     Liberou = true;
                     break;
-                // Desistiu no seletor: sair calado é o certo.
+                // Desistiu no seletor: sair calado é o certo — menos quando a porta não assina (D101).
+                case DesfechoDaLiberacao.Desistiu when semAssinaturaNesteAcesso is not null:
+                    Falar(semAssinaturaNesteAcesso, true);
+                    break;
             }
         }
         catch (Exception ex)
