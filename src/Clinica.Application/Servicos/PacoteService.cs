@@ -55,8 +55,9 @@ public sealed record SaldoPacote(
             if (!TemLancamento) return "sem lançamento no caixa";
             if (ValorAReceber == 0m) return "pago";
 
-            var vencidas = ParcelasVencidas > 0 ? $", {ParcelasVencidas} vencida(s)" : string.Empty;
-            return $"{ValorAReceber:C} a receber ({ParcelasEmAberto} parcela(s){vencidas})";
+            // D10: o número decide o plural, sem "(s)".
+            var vencidas = ParcelasVencidas switch { 0 => string.Empty, 1 => ", 1 vencida", var n => $", {n} vencidas" };
+            return $"{ValorAReceber:C} a receber ({(ParcelasEmAberto == 1 ? "1 parcela" : $"{ParcelasEmAberto} parcelas")}{vencidas})";
         }
     }
 
@@ -330,7 +331,7 @@ public sealed class PacoteService
             Acao = "PacoteCancelado",
             Detalhe = $"{pacote.Nome} — {motivo.Trim()}"
                       + (previstas.Count > 0
-                          ? $" — {previstas.Count} parcela(s) prevista(s) cancelada(s)"
+                          ? (previstas.Count == 1 ? " — 1 parcela prevista cancelada" : $" — {previstas.Count} parcelas previstas canceladas")
                           : string.Empty),
             PacienteId = pacote.PacienteId
         }, ct);

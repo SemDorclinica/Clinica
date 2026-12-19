@@ -190,7 +190,7 @@ public static class PacotesNaTela
         if (pacote?.ValidadeDias is not { } dias) return null;
         var validoAte = dataCompra.AddDays(dias);
         if (validoAte >= hoje) return null;
-        return $"Com a compra em {dataCompra:dd/MM/yyyy} e validade de {dias} dia(s), este pacote venceu em " +
+        return $"Com a compra em {dataCompra:dd/MM/yyyy} e validade de {Contar(dias, "dia", "dias")}, este pacote venceu em " +
                $"{validoAte:dd/MM/yyyy}: ele já nasce \"Expirado\", sem poder ser usado, e a cobrança fica em aberto. " +
                "Confira a data da compra. Vender assim mesmo?";
     }
@@ -314,10 +314,14 @@ public static class PacotesNaTela
     {
         var ativos = todos.Count(v => v.Ativo);
         var emSaldo = todos.Where(v => v.Ativo).Sum(v => v.SaldoSessoes ?? 0);
+        // D10: o número decide o plural ("1 pacote vendido", "2 ativos"), sem "(s)".
         return filtroAtivo
-            ? $"{noFiltro} de {todos.Count} pacote(s) no filtro · {ativos} ativo(s) no total"
-            : $"{todos.Count} pacote(s) vendidos · {ativos} ativo(s) · {emSaldo} sessão(ões) em saldo";
+            ? $"{noFiltro} de {Contar(todos.Count, "pacote", "pacotes")} no filtro · {Contar(ativos, "ativo", "ativos")} no total"
+            : $"{Contar(todos.Count, "pacote vendido", "pacotes vendidos")} · {Contar(ativos, "ativo", "ativos")} · "
+              + $"{Contar(emSaldo, "sessão", "sessões")} em saldo";
     }
+
+    private static string Contar(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n.ToString(PtBr)} {varios}";
 
     /// <summary>"Nenhum pacote vendido" e "nenhum bate com o filtro" são respostas diferentes.</summary>
     public static string Vazio(bool filtroAtivo) => filtroAtivo ? VazioComFiltro : VazioSemFiltro;
@@ -391,8 +395,8 @@ public static class PacotesNaTela
 
         var resumo = pacote.Consumos.Count == 0
             ? "Este pacote ainda não debitou nenhuma sessão."
-            : $"{usadas} sessão(ões) usada(s)"
-              + (devolvidas > 0 ? $" · {devolvidas} devolvida(s) ao saldo" : string.Empty)
+            : Contar(usadas, "sessão usada", "sessões usadas")
+              + (devolvidas > 0 ? $" · {Contar(devolvidas, "devolvida", "devolvidas")} ao saldo" : string.Empty)
               + $" · situação hoje: {RotulosEnum.De(pacote.Situacao(hoje)).ToLower(PtBr)}.";
 
         return new SessoesDoPacote(linhas, saldo, resumo);

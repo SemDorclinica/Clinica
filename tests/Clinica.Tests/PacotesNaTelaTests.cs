@@ -116,6 +116,18 @@ public class PacotesNaTelaTests
     // ---------------------------------------------------------------- vendidos
 
     [Fact]
+    public void D10_o_pagamento_do_pacote_conta_parcelas_sem_parenteses()
+    {
+        SaldoPacote Com(int abertas, int vencidas) => new(5, 7, "Fictícia", "10 sessões", TipoPacote.Sessoes, StatusPacote.Ativo,
+            10, 3, 7, 1500m, new DateOnly(2026, 9, 1), null)
+        { ValorPago = 500m, ValorAReceber = 1000m, ParcelasEmAberto = abertas, ParcelasVencidas = vencidas };
+
+        Com(1, 1).PagamentoRotulo.Should().EndWith("a receber (1 parcela, 1 vencida)");
+        Com(2, 0).PagamentoRotulo.Should().EndWith("a receber (2 parcelas)");
+        Com(3, 2).PagamentoRotulo.Should().EndWith("a receber (3 parcelas, 2 vencidas)");
+    }
+
+    [Fact]
     public void Linha_vendida_escreve_situacao_pelo_rotulo_e_marca_parcela_vencida()
     {
         var saldo = new SaldoPacote(5, 7, "Maria", "10 sessões", TipoPacote.Sessoes, StatusPacote.Ativo,
@@ -145,8 +157,10 @@ public class PacotesNaTelaTests
     public void Resumo_diz_que_esta_filtrado_e_os_totais_sao_os_da_carteira()
     {
         var todos = new[] { Vendido("A", true, 3, 1), Vendido("B", true, null, 2), Vendido("C", false, 9, 3) };
-        PacotesNaTela.Resumo(todos, 3, false).Should().Be("3 pacote(s) vendidos · 2 ativo(s) · 3 sessão(ões) em saldo");
-        PacotesNaTela.Resumo(todos, 1, true).Should().Be("1 de 3 pacote(s) no filtro · 2 ativo(s) no total");
+        PacotesNaTela.Resumo(todos, 3, false).Should().Be("3 pacotes vendidos · 2 ativos · 3 sessões em saldo");
+        PacotesNaTela.Resumo(todos, 1, true).Should().Be("1 de 3 pacotes no filtro · 2 ativos no total");
+        // D10: um só, no singular.
+        PacotesNaTela.Resumo(todos.Take(1).ToList(), 1, false).Should().Be("1 pacote vendido · 1 ativo · 3 sessões em saldo");
     }
 
     [Fact]
@@ -180,7 +194,7 @@ public class PacotesNaTelaTests
         s.Linhas[1].Situacao.Should().Be("devolvida ao saldo — não veio");
         s.Linhas[2].Origem.Should().Be("atendimento #77 · por ana");
         s.Saldo.Should().Be("8 de 10 sessões");
-        s.Resumo.Should().Be("2 sessão(ões) usada(s) · 1 devolvida(s) ao saldo · situação hoje: ativo.");
+        s.Resumo.Should().Be("2 sessões usadas · 1 devolvida ao saldo · situação hoje: ativo.");
         s.Resumo.Should().NotContain("Ativo", "o enum cru não vai para a tela (o WPF escrevia 'situação hoje: Ativo')");
     }
 
