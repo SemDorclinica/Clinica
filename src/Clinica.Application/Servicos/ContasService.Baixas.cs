@@ -47,8 +47,12 @@ public sealed partial class ContasService
         if (conta.Status != StatusLancamento.Previsto || valorPago <= 0 || valorPago > conta.Valor || decimal.Round(valorPago, 2) != valorPago)
             throw new InvalidOperationException("O valor da baixa deve ser positivo, em reais e centavos, e não pode superar o saldo em aberto.");
         if (valorPago == conta.Valor) return;
-        var vencimento = vencimentoSaldo ?? conta.DataVencimento
-            ?? throw new InvalidOperationException("Informe o vencimento do saldo que continuará em aberto.");
+        // D134 (homologação da 108, 19/12/2026): o campo apagado chegava como 01/01/0001 e o
+        // saldo era gravado vencido nessa data. Vale para a Recepção e para o Financeiro.
+        // Vencimento no passado continua aceito: a parcela vencida paga em parte abre com o dela.
+        Clinica.Domain.Regras.DatasDigitadas.Exigir(vencimentoSaldo, "o novo vencimento do saldo",
+            DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
+        var vencimento = vencimentoSaldo!.Value;
         var anterior = conta.Valor;
         conta.GrupoObrigacao ??= Guid.NewGuid();
         conta.ValorOriginalObrigacao ??= anterior;

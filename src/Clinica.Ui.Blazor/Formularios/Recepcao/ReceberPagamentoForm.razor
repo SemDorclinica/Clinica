@@ -89,7 +89,7 @@
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
     private FormaPagamento? _forma;
     private string _valorRecebido = string.Empty;
-    private DateOnly _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today); // D134: apagado chega vazio, não 01/01/0001
     private string? _adquirente;
     private string? _bandeira;
     private IReadOnlyList<TaxaCartao>? _maquininhas;
