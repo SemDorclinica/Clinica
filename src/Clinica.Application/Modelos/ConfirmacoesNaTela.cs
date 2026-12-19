@@ -259,6 +259,14 @@ public static class ConfirmacoesNaTela
         : "Todas as sessões deste dia já foram avisadas.";
 
     /// <summary>A frase do "Gerar rodada": "nada a fazer" e "não rodou" precisam ser distinguíveis.</summary>
+    /// <summary>
+    /// D86: a linha do resultado da geração ("5 sessão(ões) para avisar.") vale só enquanto o placar é o mesmo de
+    /// quando ela foi dita. Depois da primeira ação (confirmar, dispensar, avisar — aqui ou na conversa ao lado) o
+    /// placar muda e a linha some: o placar ao lado já diz o que falta.
+    /// </summary>
+    public static bool ResultadoDaGeracaoAindaVale(PlacarDaRodada? naGeracao, PlacarDaRodada agora)
+        => naGeracao is not null && naGeracao == agora;
+
     public static string ResultadoDaGeracao(int gerados, int jaExistiam) => gerados > 0
         ? $"{gerados} sessão(ões) para avisar." + (jaExistiam > 0 ? $" {jaExistiam} já estavam na rodada." : string.Empty)
         : jaExistiam > 0
