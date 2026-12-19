@@ -196,7 +196,7 @@ public static class VisaoGeralDaAgendaNaTela
 
     /// <summary>A lista do período com a DATA no horário — num período de vários dias a hora sozinha não diz nada.</summary>
     public static IReadOnlyList<LinhaHorarioOcupacao> HorariosDoPeriodo(OcupacaoAgenda d)
-        => d.Horarios.OrderBy(h => h.Inicio).ThenBy(h => h.Profissional, StringComparer.Create(PtBr, true))
+        => DoPeriodo(d).OrderBy(h => h.Inicio).ThenBy(h => h.Profissional, StringComparer.Create(PtBr, true))
             .Select(h => new LinhaHorarioOcupacao(h, h.Inicio.ToString("dd/MM HH:mm", PtBr),
                 $"{h.Inicio.ToString("ddd", PtBr)} · até {h.Fim.ToString("HH:mm", PtBr)}")).ToList();
 
@@ -287,7 +287,7 @@ public static class VisaoGeralDaAgendaNaTela
         if (d is null || d.Resumo.SemJornada == 0) return null;
         var incompletos = d.Profissionais.Where(p => p.Resumo.SemJornada > 0).Select(p => p.Nome).ToList();
         var texto = incompletos.Count > 0 ? $"Sem horário de atendimento cadastrado: {string.Join(", ", incompletos)}. " : "";
-        if (d.Horarios.Any(h => h.Ocupa && h.ProfissionalId is null)) texto += "Há atendimentos sem profissional vinculado. ";
+        if (DoPeriodo(d).Any(h => h.Ocupa && h.ProfissionalId is null)) texto += "Há atendimentos sem profissional vinculado. ";
         return texto + "Os atendimentos continuam visíveis.";
     }
 
@@ -302,8 +302,20 @@ public static class VisaoGeralDaAgendaNaTela
 
     // ==================== listas ====================
 
+    /// <summary>
+    /// Os horários que COMEÇAM no período consultado (D143). A consulta traz também o que começou
+    /// na véspera e atravessa a meia-noite — para a linha do tempo marcar o trecho ocupado —, mas
+    /// cada horário conta e aparece nas listas só no dia em que começa, como a Agenda do dia e a Grade.
+    /// </summary>
+    public static IEnumerable<HorarioOcupacao> DoPeriodo(OcupacaoAgenda d)
+    {
+        var de = d.Inicio.ToDateTime(TimeOnly.MinValue);
+        var ate = d.Fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return d.Horarios.Where(h => h.Inicio >= de && h.Inicio < ate);
+    }
+
     public static IReadOnlyList<LinhaHorarioOcupacao> HorariosDoDia(OcupacaoAgenda d)
-        => d.Horarios.Select(h => new LinhaHorarioOcupacao(h, h.Inicio.ToString("HH:mm", PtBr),
+        => DoPeriodo(d).Select(h => new LinhaHorarioOcupacao(h, h.Inicio.ToString("HH:mm", PtBr),
             $"até {h.Fim.ToString("HH:mm", PtBr)}" + (h.Fim.Date != h.Inicio.Date ? " · dia seguinte" : ""))).ToList();
 
 

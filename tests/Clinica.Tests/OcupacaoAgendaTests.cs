@@ -61,10 +61,46 @@ public sealed class OcupacaoAgendaTests : IDisposable
     {
         db.Agendamentos.AddRange(Horario(23, 120, dias: -1), Horario(8, dias: 1)); await db.SaveChangesAsync();
         var r = await svc.ConsultarAsync(recepcao.Id, Segunda, Segunda.AddDays(1));
-        Assert.Equal(2, r.Resumo.Atendimentos); Assert.Equal(2, r.Resumo.ForaDaJornada);
+        // D143: o das 23:00 de domingo começou ANTES do período — conta no domingo, não na segunda.
+        Assert.Equal(1, r.Resumo.Atendimentos); Assert.Equal(1, r.Resumo.ForaDaJornada);
         Assert.Equal(240, r.Resumo.MinutosDisponiveis); Assert.Equal(0, r.Resumo.MinutosOcupados);
-        Assert.Null(r.Dias[1].Resumo.Percentual); Assert.Equal(1, r.Dias[0].Resumo.Atendimentos);
+        Assert.Null(r.Dias[1].Resumo.Percentual); Assert.Equal(0, r.Dias[0].Resumo.Atendimentos);
         Assert.Equal(1, r.Dias[1].Resumo.Atendimentos);
+    }
+
+    // D143 (F10.9): o horário das 23:35 às 00:05 conta só no dia em que começa, a soma dos dias
+    // bate com a semana, e a linha do tempo do dia seguinte marca o trecho como da véspera, sem
+    // contar e sem trazer o cancelado de outro dia.
+    [Fact] public async Task Horario_das_23_35_as_00_05_conta_so_no_dia_em_que_comeca()
+    {
+        profissional.DiasDeAtendimento = Profissional.BitDe(DayOfWeek.Monday) | Profissional.BitDe(DayOfWeek.Tuesday);
+        var virada = new Agendamento { PacienteId = paciente.Id, ProfissionalId = profissional.Id,
+            DataHora = Segunda.ToDateTime(new(23, 35)), DuracaoMinutos = 30, Status = StatusAgendamento.Agendado };
+        var canceladoNaVirada = new Agendamento { PacienteId = paciente.Id, ProfissionalId = profissional.Id,
+            DataHora = Segunda.ToDateTime(new(23, 50)), DuracaoMinutos = 30, Status = StatusAgendamento.Cancelado };
+        db.Agendamentos.AddRange(virada, canceladoNaVirada, Horario(8, dias: 1)); await db.SaveChangesAsync();
+
+        var semana = await svc.ConsultarAsync(recepcao.Id, Segunda, Segunda.AddDays(6));
+        Assert.Equal(1, semana.Dias[0].Resumo.Atendimentos);
+        Assert.Equal(1, semana.Dias[1].Resumo.Atendimentos);
+        Assert.Equal(semana.Resumo.Atendimentos, semana.Dias.Sum(x => x.Resumo.Atendimentos));
+        Assert.Equal(semana.Resumo.Cancelados, semana.Dias.Sum(x => x.Resumo.Cancelados));
+        var dele = Assert.Single(semana.Profissionais);
+        Assert.Equal(dele.Resumo.Atendimentos, dele.Dias.Sum(x => x.Resumo.Atendimentos));
+        var matriz = Clinica.Application.Formatacao.VisaoGeralDaAgendaDesenho.Matriz(semana, Segunda);
+        Assert.Equal(semana.Resumo.Atendimentos, matriz.Totais.Sum(t => t.Atendimentos));
+        Assert.Equal(dele.Resumo.Atendimentos, matriz.Linhas.Single().Celulas.Sum(c => c.Atendimentos));
+
+        var terca = await svc.ConsultarAsync(recepcao.Id, Segunda.AddDays(1), Segunda.AddDays(1));
+        Assert.Equal(1, terca.Resumo.Atendimentos); Assert.Equal(0, terca.Resumo.Cancelados);
+        Assert.DoesNotContain(Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.HorariosDoDia(terca), l => l.Horario.Id == virada.Id);
+        var tempo = Clinica.Application.Formatacao.VisaoGeralDaAgendaDesenho.LinhaDoTempo(terca, Segunda.AddDays(1), Segunda.ToDateTime(new(7, 0)));
+        var linha = Assert.Single(tempo.Linhas);
+        Assert.Equal(1, linha.Total);
+        Assert.DoesNotContain(linha.Atendimentos, b => b.Horario?.Id == canceladoNaVirada.Id);
+        var daVespera = Assert.Single(linha.Atendimentos, b => b.Horario?.Id == virada.Id);
+        Assert.True(daVespera.DaVespera);
+        Assert.StartsWith(Clinica.Application.Formatacao.VisaoGeralDaAgendaDesenho.TextoDaVespera, daVespera.Texto);
     }
 
     // R9-A2 (homologação R2): sem horário cadastrado vale o horário padrão da clínica
