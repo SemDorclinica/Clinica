@@ -236,8 +236,10 @@ public sealed class AmilSeguradaNasTelasTests : IClassFixture<BancoDasTelas>, ID
         Assert.Empty(tela.FindAll("[data-guia-sp-sadt]"));
         Assert.Empty(tela.FindAll("[data-enviar-e-baixar]"));
         Assert.Empty(tela.FindAll("[data-conferir-para-envio]"));
-        Assert.DoesNotContain("Token", tela.Markup);
-        Assert.DoesNotContain("90 dias", tela.Markup);
+        // Só a janela da baixa: a lista atrás dela tem "atrasada há 190 dias" conforme a data do relógio.
+        var janela = tela.Find(".modal").OuterHtml;
+        Assert.DoesNotContain("Token", janela);
+        Assert.DoesNotContain("90 dias", janela);
 
         tela.Find("input.numero-guia").Input("AMX445566");
         Assentar(tela);
