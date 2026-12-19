@@ -894,12 +894,22 @@ public sealed class RascunhoDeDocumento
         return documento;
     }
 
-    private static TimeOnly? LerHora(string? texto, string qual)
+    /// <summary>
+    /// D124 (homologação 19/12/2026): Chegada e Saída entendem a hora como o Marcar entende ("1100", "14", "14h30",
+    /// "9:5"), pela mesma <see cref="AtendimentoDoBalcaoNaTela.NormalizarHora"/>. "25:99" continua recusado com a frase.
+    /// </summary>
+    public static TimeOnly? LerHora(string? texto, string qual)
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
-        if (TimeOnly.TryParse(texto, out var hora)) return hora;
+        if (AtendimentoDoBalcaoNaTela.NormalizarHora(texto) is { } normal
+            && TimeOnly.TryParseExact(normal, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var hora))
+            return hora;
         throw new InvalidOperationException($"A hora de {qual} não foi entendida — use 14:30.");
     }
+
+    /// <summary>D124: ao sair do campo, a hora digitada vira HH:mm; o que não é hora fica como está (a emissão diz por quê).</summary>
+    public static string? HoraAoSairDoCampo(string? texto) => AtendimentoDoBalcaoNaTela.NormalizarHora(texto) ?? texto;
 
     // ===================== os modelos =====================
 

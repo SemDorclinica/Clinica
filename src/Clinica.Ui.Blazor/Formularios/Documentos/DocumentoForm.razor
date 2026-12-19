@@ -208,10 +208,10 @@
                                     <input class="campo" type="date" value="@Iso(r.PeriodoInicio)" @onchange="e => r.PeriodoInicio = LerData(e)" />
                                 </Campo>
                                 <Campo Rotulo="Chegada">
-                                    <input class="campo" value="@r.HoraChegadaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraChegadaTexto = e.Value?.ToString()" />
+                                    <input class="campo" value="@r.HoraChegadaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraChegadaTexto = e.Value?.ToString()" @onchange="() => r.HoraChegadaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraChegadaTexto)" />
                                 </Campo>
                                 <Campo Rotulo="Saída">
-                                    <input class="campo" value="@r.HoraSaidaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraSaidaTexto = e.Value?.ToString()" />
+                                    <input class="campo" value="@r.HoraSaidaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraSaidaTexto = e.Value?.ToString()" @onchange="() => r.HoraSaidaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraSaidaTexto)" />
                                 </Campo>
                             </div>
                             @if (r.HorasVieramDaSessao)
