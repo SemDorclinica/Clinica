@@ -104,24 +104,31 @@
                     <div class="at-registro">
                         <div class="at-registro-barra">
                             <b>Registro clínico</b>
-                            @* A dor na linha do Registro clínico, antes das ferramentas da escrita (pedido da clínica). *@
-                            <div class="at-eva" aria-label="Dor da sessão">
-                                @EvaSelect("EVA antes", r.EvaAntes, v => r.EvaAntes = v)
-                                @EvaSelect("EVA depois", r.EvaDepois, v => r.EvaDepois = v)
-                                @if (r.SentidoDaEva is { } sentido)
-                                {
-                                    <span class="at-eva-resultado @(sentido > 0 ? "melhora" : sentido < 0 ? "piora" : null)">@r.ResultadoDaEva</span>
-                                }
-                            </div>
+                            @* A dor na linha do Registro clínico, antes das ferramentas da escrita (pedido da clínica).
+                               D180: a Psicologia não usa a EVA nem o mapa corporal (TelaDoPacienteNaTela.UsaDorEMapaCorporal). *@
+                            @if (UsaDorEMapa)
+                            {
+                                <div class="at-eva" aria-label="Dor da sessão">
+                                    @EvaSelect("EVA antes", r.EvaAntes, v => r.EvaAntes = v)
+                                    @EvaSelect("EVA depois", r.EvaDepois, v => r.EvaDepois = v)
+                                    @if (r.SentidoDaEva is { } sentido)
+                                    {
+                                        <span class="at-eva-resultado @(sentido > 0 ? "melhora" : sentido < 0 ? "piora" : null)">@r.ResultadoDaEva</span>
+                                    }
+                                </div>
+                            }
                             <div class="botoes-linha">
                                 <button type="button" class="botao mini fantasma" disabled="@(!PodeCopiar)" @onclick="CopiarUltimaAsync"
                                         title="Copia a última evolução deste paciente para revisar nesta sessão, preservando EVA, sinais vitais e datas da sessão atual.">
                                     <Icone Nome="copiar" />Copiar última evolução</button>
                                 <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar)" @onclick="AbrirModelos">
                                     <Icone Nome="documento" />Usar modelo</button>
-                                <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar || f.Mapa is null)" @onclick="AbrirMapa"
-                                        title="Marque os pontos da sessão no corpo">
-                                    <Icone Nome="pessoa" />Mapa corporal@(f.Mapa is { Pontos.Count: > 0 } m ? $" ({m.Pontos.Count})" : "")</button>
+                                @if (UsaDorEMapa)
+                                {
+                                    <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar || f.Mapa is null)" @onclick="AbrirMapa"
+                                            title="Marque os pontos da sessão no corpo">
+                                        <Icone Nome="pessoa" />Mapa corporal@(f.Mapa is { Pontos.Count: > 0 } m ? $" ({m.Pontos.Count})" : "")</button>
+                                }
                             </div>
                         </div>
 
@@ -360,6 +367,7 @@
     private bool _mapaAberto;
     private (TipoDocumentoClinico Tipo, string Rotulo, HerancaDaSessao Heranca)? _papelAberto;
     private bool _ocupado;
+    private static bool UsaDorEMapa => TelaDoPacienteNaTela.UsaDorEMapaCorporal(SessaoUsuario.Atual.Perfil);
     private PapelDeHoje? _enviando;
     private int _registroParaVincular;
 

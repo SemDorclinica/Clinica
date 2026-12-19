@@ -169,7 +169,7 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             Faturamento = await ResumoFaturamentoAsync(a, ct),
             MateriaisHabilitados = await MateriaisHabilitadosAsync(a, ct),
             ExigeConferenciaEnfermagem = await agenda.ExigeConferenciaEnfermagemAsync(a.Id, ct),
-            OrientacaoConclusao = (await new PoliticaConclusaoService(repo).ObterAsync(ct)).OrientacaoAoSalvar,
+            OrientacaoConclusao = (await new PoliticaConclusaoService(repo).ObterAsync(ct)).OrientacaoAoSalvarPara(u.Perfil),
             PendenciaConclusao = await agenda.PendenciaEnfermagemAsync(a.Id, ct) ?? (await new ConclusaoAutomaticaService(db, repo, agenda, new(repo))
                 .PendenciasAsync(ConclusaoAutomaticaService.Agora, a.Id, ct)).FirstOrDefault()?.Motivo,
             Profissional = u.Profissional!.Nome, PodePrescrever = u.Pode(Permissao.Prescrever), PodeConcluir = u.Pode(Permissao.LancarAtendimento),

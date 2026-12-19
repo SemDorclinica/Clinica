@@ -59,6 +59,8 @@ public static class BuscaDeTelas
         ["custo-transacao"] = ["maquininha", "taxa do cartao"],
         ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
         ["documentos-emitidos"] = ["recibo", "segunda via"],
+        // D180 (F10.23): quem atende procura o papel pelo nome dele — "atestado" não achava nada para a Psicologia.
+        ["consultorio-prescricoes"] = ["atestado", "declaração", "declaracao", "comparecimento", "relatório", "receita", "documento"],
         ["comissao-recuperacao"] = ["comissao"],
         ["repasse-medico"] = ["comissao", "repasse"],
         ["resultado"] = ["receita", "despesa", "lucro", "dre"],

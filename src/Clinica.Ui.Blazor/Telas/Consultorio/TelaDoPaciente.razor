@@ -398,7 +398,7 @@
                 if (horario.FimAtendimentoEm is null)
                     aviso ??= GerenteDeOutro
                         ? FinalizacaoDaSessao.OrientacaoGerente
-                        : (await p.GetRequiredService<PoliticaConclusaoService>().ObterAsync()).OrientacaoAoSalvar;
+                        : (await p.GetRequiredService<PoliticaConclusaoService>().ObterAsync()).OrientacaoAoSalvarPara(SessaoUsuario.Atual.Perfil);
             }
             catch (Exception ex)
             {

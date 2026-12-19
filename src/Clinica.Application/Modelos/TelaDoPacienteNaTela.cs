@@ -88,6 +88,12 @@ public static class TelaDoPacienteNaTela
         return [.. SecoesDoPaciente.Select((nome, i) => new SecaoDoRail(nome, GruposDoPaciente[i]))];
     }
 
+    /// <summary>
+    /// D180 (F10.23): a dor (EVA) e o mapa corporal são da sessão de acupuntura e da médica. A Psicologia não os
+    /// usa: a folha dela e os Meus números não os mostram (o que já estiver gravado continua na evolução).
+    /// </summary>
+    public static bool UsaDorEMapaCorporal(PerfilAcesso perfil) => perfil != PerfilAcesso.Psicologia;
+
     /// <summary>O índice da seção pelo nome; nome desconhecido cai na primeira (o Atendimento).</summary>
     public static int IndiceDe(string secao)
     {
