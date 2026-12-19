@@ -97,6 +97,19 @@
                                             @* D94: a sessão particular não paga aparece com R$ 0,00, fora do valor. *@
                                             <div class="suave">@ContaDoRepasseDoMes.AguardandoPagamento(l.SessoesAguardandoPagamento)</div>
                                         }
+                                        @if (l.SessoesDePacoteSemValor > 0 && l.Apuracao is null)
+                                        {
+                                            @* D94: a sessão de pacote só tem repasse pela regra de valor fixo por sessão, que o gerente configura. *@
+                                            <div class="suave">
+                                                @ContaDoRepasseDoMes.SessoesDePacoteSemValor(l.SessoesDePacoteSemValor) ·
+                                                <button type="button" class="link" @onclick="IrParaRegrasAsync">Regras de repasse</button>
+                                            </div>
+                                        }
+                                        @if (l.SessoesDeMesesApurados > 0)
+                                        {
+                                            @* D94: pagamento que chegou depois da apuração do mês da sessão entra aqui, uma vez só. *@
+                                            <div class="suave">@ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados)</div>
+                                        }
                                     </td>
                                     <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
@@ -133,14 +146,14 @@
                                                         <td class="nao-quebra">@i.Data.ToString("dd/MM", Formato.PtBr)</td>
                                                         <td>
                                                             @i.Paciente
-                                                            @if (i.Motivo is { } motivo)
+                                                            @if ((i.Motivo ?? i.Nota) is { } motivo)
                                                             {
                                                                 <div class="suave">@motivo</div>
                                                             }
                                                         </td>
                                                         <td>@i.Convenio</td>
                                                         <td>@i.Tipo</td>
-                                                        <td class="direita numero">@(i.Motivo is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
+                                                        <td class="direita numero">@(i.Motivo is null && i.Nota is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
                                                         <td class="@(i.Regra is null && i.Motivo is null ? "tom-perigo" : "suave")">@(i.Regra ?? "sem regra")</td>
                                                         <td class="direita numero">@Formato.Dinheiro(i.Valor)</td>
                                                     </tr>
@@ -275,7 +288,8 @@
                 await IrParaTabelaDePrecoAsync();
             return;
         }
-        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.SessoesNoValor} sessões de {Formato.Mes(mes)}?"
+        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.SessoesNoValor - l.SessoesDeMesesApurados} sessões de {Formato.Mes(mes)}"
+                       + (l.SessoesDeMesesApurados > 0 ? $" e {ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados)}?" : "?")
                        + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null)
                        + (l.SessoesAguardandoPagamento > 0 ? $" {ContaDoRepasseDoMes.AguardandoPagamentoNoApurar(l.SessoesAguardandoPagamento)}" : null);
         if (l.SessoesSemPreco > 0)

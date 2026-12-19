@@ -3214,12 +3214,15 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         int? profissionalId = null, CancellationToken ct = default)
         => await _db.RepassesApurados.AsNoTracking()
             .Include(r => r.Profissional)
+            // D94: o que cada apuração pagou, para o mesmo dinheiro não entrar em dois repasses.
+            .Include(r => r.Itens)
             .Where(r => profissionalId == null || r.ProfissionalId == profissionalId)
             .OrderByDescending(r => r.Inicio).ThenByDescending(r => r.Id)
             .ToListAsync(ct);
 
     public Task<RepasseApurado?> ObterRepasseApuradoAsync(int repasseId, CancellationToken ct = default)
-        => _db.RepassesApurados.FirstOrDefaultAsync(r => r.Id == repasseId, ct);
+        // Com os itens (D94): cancelar a apuração marca cada um, no mesmo SaveChanges.
+        => _db.RepassesApurados.Include(r => r.Itens).FirstOrDefaultAsync(r => r.Id == repasseId, ct);
 
     public async Task AdicionarRepasseApuradoAsync(RepasseApurado repasse, CancellationToken ct = default)
         => await _db.RepassesApurados.AddAsync(repasse, ct);
