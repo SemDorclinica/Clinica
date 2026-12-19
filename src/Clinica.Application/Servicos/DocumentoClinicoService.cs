@@ -152,6 +152,11 @@ public sealed class DocumentoClinicoService
                 $"A nova versão de {anterior.Numero} tem de ser um(a) "
                 + $"{TipoDocumentoInfo.Rotular(anterior.Tipo).ToLowerInvariant()}.");
 
+        // D172 (homologação do PR 108): substituir CANCELA o anterior, então vale a mesma
+        // regra do cancelamento comum (D26) — quem emitiu, o profissional do documento ou a
+        // chefia. Antes de numerar: a recusa não pode gastar número nem deixar nada no contexto.
+        QuemCancelaODocumento.Exigir(SessaoUsuario.Atual, anterior);
+
         var novo = await PrepararEmissaoAsync(dados, operador, ct);
 
         anterior.CanceladoEm = DateTime.Now;

@@ -167,6 +167,57 @@ public class QuemCancelaODocumentoTests : IDisposable
         _db.Auditoria.Any(e => e.Acao == "DocumentoClinicoCancelado" && e.Operador == "hml.diretor").Should().BeTrue();
     }
 
+    private Task<DocumentoClinico> LaudoAsync(int paciente, int profissional, string emitidoPor)
+        => _clinicos.EmitirAsync(LaudoNovo(paciente, profissional, "Texto fictício da primeira versão."), emitidoPor);
+
+    private static DocumentoClinico LaudoNovo(int paciente, int profissional, string corpo) => new()
+    {
+        Tipo = TipoDocumentoClinico.LaudoMedico,
+        PacienteId = paciente,
+        ProfissionalId = profissional,
+        Data = Dia,
+        Titulo = "Laudo fictício",
+        Corpo = corpo
+    };
+
+    /// <summary>
+    /// D172: a nova versão CANCELA o anterior ("Substituído pela nova versão"), então só a
+    /// emite quem pode cancelá-lo. A recusa não gasta número nem cancela o anterior.
+    /// </summary>
+    [Fact]
+    public async Task A_nova_versao_segue_a_regra_de_quem_cancela()
+    {
+        var c = await CadastroAsync();
+        var daMedica = await LaudoAsync(c.Paciente, c.DaMedica, "hml.medica");
+        var antes = _db.DocumentosClinicos.Count();
+
+        using (SessaoUsuario.UsarNesteFluxo(c.Profissional))
+        {
+            var deOutro = () => _clinicos.EmitirNovaVersaoAsync(
+                daMedica.Id, LaudoNovo(c.Paciente, c.DoProfissional, "Texto fictício alterado."), "hml.profissional");
+            (await deOutro.Should().ThrowAsync<InvalidOperationException>())
+                .WithMessage(QuemCancelaODocumento.EmitidoPorOutraPessoa);
+        }
+        _db.ChangeTracker.Clear();
+        (await _repo.ObterDocumentoAsync(daMedica.Id))!.Cancelado.Should().BeFalse("a recusa não cancela o anterior");
+        _db.DocumentosClinicos.Count().Should().Be(antes, "a recusa não gasta número");
+
+        // O autor substitui o seu.
+        DocumentoClinico daAutora;
+        using (SessaoUsuario.UsarNesteFluxo(c.Medica))
+            daAutora = await _clinicos.EmitirNovaVersaoAsync(
+                daMedica.Id, LaudoNovo(c.Paciente, c.DaMedica, "Texto fictício corrigido."), "hml.medica");
+        _db.ChangeTracker.Clear();
+        (await _repo.ObterDocumentoAsync(daMedica.Id))!.MotivoCancelamento.Should().Contain(daAutora.Numero);
+
+        // A chefia substitui o de outro profissional.
+        using (SessaoUsuario.UsarNesteFluxo(Gerente))
+            await _clinicos.EmitirNovaVersaoAsync(
+                daAutora.Id, LaudoNovo(c.Paciente, c.DaMedica, "Texto fictício da chefia."), "hml.gerente");
+        _db.ChangeTracker.Clear();
+        (await _repo.ObterDocumentoAsync(daAutora.Id))!.Cancelado.Should().BeTrue("a chefia substitui o de outro");
+    }
+
     [Fact]
     public async Task A_lista_e_os_atos_leem_a_mesma_regra()
     {
