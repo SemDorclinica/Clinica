@@ -141,6 +141,18 @@ public sealed class AcompanhamentoNaTelaTests
     }
 
     [Fact]
+    public void Pediu_outra_data_num_caso_com_sessao_cancelada_mostra_o_passo_novo_e_o_cancelamento_fica_no_risco()
+    {
+        // D93: "Pediu outra data" para 29/12 depois de uma sessão cancelada.
+        var caso = L(etapa: EtapaAcompanhamento.RetornarNaData, tentativas: 1, proximo: new DateOnly(2026, 12, 29),
+            situacao: "Cancelou", cancelou: true);
+        Assert.Equal(("Retornar em 29/12", "info"), AcompanhamentoNaTela.Selo(caso, Hoje));
+        Assert.Contains(Fila360NaTela.Risco(caso).Motivos, m => m.Texto == "Cancelou a sessão");
+        // Sem passo combinado, a sessão cancelada continua sendo o que a Situação diz.
+        Assert.Equal(("Cancelou a sessão", "aviso"), AcompanhamentoNaTela.Selo(L(situacao: "Cancelou", cancelou: true), Hoje));
+    }
+
+    [Fact]
     public void Mais_filtros_conta_quantos_estao_ligados()
         => Assert.Equal(3, new FiltroAcompanhamento(TipoAcompanhamento.Recall, false, Convenio: "Unimed",
             SoPacoteComSaldo: true, ResponsavelId: 4).Extras);

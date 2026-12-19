@@ -153,10 +153,18 @@ public static class AcompanhamentoNaTela
         }
         if (string.IsNullOrWhiteSpace(l.Telefone)) return ("Sem telefone", "aviso");
         if (!l.Consentimento) return ("Mensagem não autorizada", "aviso");
+        // D93: o passo que o paciente combinou no contato ("Pediu outra data", "Quer marcar", "Aguardando o plano")
+        // é o que a Situação mostra; a sessão cancelada ou a falta continuam no risco da Ficha 360.
+        if (l.Etapa is EtapaAcompanhamento.RetornarNaData or EtapaAcompanhamento.ProntoParaAgendar or EtapaAcompanhamento.AguardandoPlano)
+            return SeloDaEtapa(l, hoje);
         if (l.Cancelou) return ("Cancelou a sessão", "aviso");
         if (l.Faltou) return ("Faltou à sessão", "aviso");
         if (l.Situacao == "Conferir comparecimento") return ("Conferir comparecimento", "aviso");
-        return l.Etapa switch
+        return SeloDaEtapa(l, hoje);
+    }
+
+    private static (string Texto, string Tom) SeloDaEtapa(LinhaAcompanhamento l, DateOnly hoje)
+        => l.Etapa switch
         {
             EtapaAcompanhamento.ProntoParaAgendar => ("Quer marcar", "sucesso"),
             EtapaAcompanhamento.AguardandoPlano => ("Aguardando o plano", "info"),
@@ -164,7 +172,6 @@ public static class AcompanhamentoNaTela
             EtapaAcompanhamento.SemResposta => ($"Sem resposta · {l.Tentativas}ª tentativa", "info"),
             _ => ("A contatar", "")
         };
-    }
 
     /// <summary>A frase de contexto da linha: modalidade, convênio e o que destaca o paciente.</summary>
     public static string Contexto(LinhaAcompanhamento l)
