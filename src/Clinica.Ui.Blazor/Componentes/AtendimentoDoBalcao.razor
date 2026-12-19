@@ -858,6 +858,9 @@
         if (Janelas.HaPedido(Marcar))
         {
             await AplicarPedidoAsync(Janelas.ConsumirPedido(Marcar), daAbertura: false);
+            // D60 (homologação 19/12/2026): o vão da grade sem paciente volta à busca, e a lista "Com horário
+            // hoje" ficava com a leitura da abertura — o horário cancelado na outra aba seguia ali.
+            if (_paciente is null && _busca is { } busca) await busca.RelerAsync();
             return;
         }
         // O que já foi gravado e visto NÃO fica esperando quem volta (bateria leiga, dez/2026): a
@@ -944,7 +947,10 @@
         }
         else if (!daAbertura)
         {
+            // D61 (homologação 19/12/2026): o Trocar() apaga a frase "Para … com …" — ela é deste pedido e fica.
+            var contexto = _contextoDoPedido;
             Trocar();
+            _contextoDoPedido = contexto;
         }
         Disparar(MontarHorasAsync);
         Disparar(ConferirConflitosAsync);
