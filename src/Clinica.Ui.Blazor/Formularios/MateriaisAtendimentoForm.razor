@@ -60,7 +60,7 @@
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="Fechar">Fechar</button>
-        @if (_falha is null)
+        @if (_falha is null && _rotuloConfirmar is not null)
         {
             <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_carregando || _salvando || !_podeConfirmar)">
                 <Icone Nome="check" />@(_salvando ? "Gravando…" : _rotuloConfirmar)
@@ -78,7 +78,7 @@
     private string? _busca, _contexto, _falha, _mensagem;
     private bool _carregando = true, _salvando, _semConsumo, _podeEditar = true, _podeConfirmar = true;
     private string _situacao = "Não informado. O atendimento e as guias já estão concluídos.";
-    private string _rotuloConfirmar = "Registrar materiais";
+    private string? _rotuloConfirmar = "Registrar materiais";
     private PedidoConsumoProcedimento? _pedido;
     private bool _gravou;
 
@@ -90,35 +90,7 @@
     {
         try
         {
-            using var escopo = Escopos.CreateScope();
-            var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
-            var estoque = escopo.ServiceProvider.GetRequiredService<EstoqueService>();
-            var horario = await repo.ObterAgendamentoAsync(AgendamentoId)
-                ?? throw new InvalidOperationException("Horário não encontrado.");
-            await new PoliticaMateriaisService(repo).ExigirRegistroAsync(AgendamentoId, SessaoUsuario.Atual.UsuarioId);
-            var registro = await estoque.ConferenciaDoProcedimentoAsync(horario.AtendimentoId!.Value);
-            var saldos = await estoque.SaldosAsync(somenteAtivos: true);
-
-            // Baixas antigas são apresentadas para conferência; o serviço impede repeti-las.
-            var registrados = registro is not null ? EstoqueService.MateriaisRegistrados(registro) : [];
-            if (registrados.Count == 0 && registro?.SemConsumo != true)
-                registrados = (await repo.MovimentosDoAtendimentoAsync(horario.AtendimentoId.Value))
-                    .Where(m => m.Tipo == TipoMovimentoEstoque.Saida)
-                    .Select(m => new MaterialConsumidoProcedimento(m.ItemEstoqueId, m.Quantidade, m.Lote)).ToArray();
-
-            var nomes = new Dictionary<int, string>();
-            foreach (var id in registrados.Select(r => r.ItemId).Distinct()
-                         .Where(id => saldos.All(s => s.ItemId != id || s.Uso == UsoEstoque.Rotina)))
-                nomes[id] = (await estoque.ObterItemAsync(id))?.Nome ?? $"Item #{id}";
-
-            _linhas = TelaDoEstoque.LinhasDosMateriais(saldos, registrados, nomes);
-            _contexto = $"{horario.Paciente?.Nome} · {Formato.DataHora(horario.DataHora)}";
-            if (registro is not null)
-            {
-                _semConsumo = registro.SemConsumo;
-                _pedido = new PedidoConsumoProcedimento(EstoqueService.MateriaisRegistrados(registro), registro.SemConsumo);
-                MostrarRegistro(registro);
-            }
+            await CarregarAsync();
         }
         catch (Exception ex)
         {
@@ -128,11 +100,48 @@
         finally { _carregando = false; }
     }
 
+    /// <summary>
+    /// Lê o registro e os saldos. Também roda depois da gravação (D16): o "Disponível" de cada
+    /// linha tem de mostrar o saldo já com a baixa, não o de antes.
+    /// </summary>
+    private async Task CarregarAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
+        var estoque = escopo.ServiceProvider.GetRequiredService<EstoqueService>();
+        var horario = await repo.ObterAgendamentoAsync(AgendamentoId)
+            ?? throw new InvalidOperationException("Horário não encontrado.");
+        await new PoliticaMateriaisService(repo).ExigirRegistroAsync(AgendamentoId, SessaoUsuario.Atual.UsuarioId);
+        var registro = await estoque.ConferenciaDoProcedimentoAsync(horario.AtendimentoId!.Value);
+        var saldos = await estoque.SaldosAsync(somenteAtivos: true);
+
+        // Baixas antigas são apresentadas para conferência; o serviço impede repeti-las.
+        var registrados = registro is not null ? EstoqueService.MateriaisRegistrados(registro) : [];
+        if (registrados.Count == 0 && registro?.SemConsumo != true)
+            registrados = (await repo.MovimentosDoAtendimentoAsync(horario.AtendimentoId.Value))
+                .Where(m => m.Tipo == TipoMovimentoEstoque.Saida)
+                .Select(m => new MaterialConsumidoProcedimento(m.ItemEstoqueId, m.Quantidade, m.Lote)).ToArray();
+
+        var nomes = new Dictionary<int, string>();
+        foreach (var id in registrados.Select(r => r.ItemId).Distinct()
+                     .Where(id => saldos.All(s => s.ItemId != id || s.Uso == UsoEstoque.Rotina)))
+            nomes[id] = (await estoque.ObterItemAsync(id))?.Nome ?? $"Item #{id}";
+
+        _linhas = TelaDoEstoque.LinhasDosMateriais(saldos, registrados, nomes);
+        _contexto = $"{horario.Paciente?.Nome} · {Formato.DataHora(horario.DataHora)}";
+        if (registro is not null)
+        {
+            _semConsumo = registro.SemConsumo;
+            _pedido = new PedidoConsumoProcedimento(EstoqueService.MateriaisRegistrados(registro), registro.SemConsumo);
+            MostrarRegistro(registro);
+        }
+    }
+
     private void MostrarRegistro(ConferenciaConsumoProcedimento r)
     {
         _podeEditar = false;
         _podeConfirmar = r.BaixadoEm is null;
-        _rotuloConfirmar = "Tentar baixa novamente";
+        _rotuloConfirmar = TelaDoEstoque.AcaoDoRegistro(r);
         _situacao = TelaDoEstoque.SituacaoDoRegistro(r);
     }
 
@@ -155,6 +164,7 @@
                 .RegistrarMateriaisAsync(AgendamentoId, SessaoUsuario.Atual.UsuarioId, _pedido!);
             MostrarRegistro(registro);
             _gravou = true;
+            await RelerDepoisDeGravarAsync();
         }
         catch (Exception ex)
         {
@@ -162,6 +172,20 @@
             _mensagem = ex.Message;
         }
         finally { _salvando = false; }
+    }
+
+    /// <summary>
+    /// D16: depois da baixa, o formulário relê saldos e registro. Se a releitura falhar, a
+    /// gravação já valeu: fica a situação gravada e um aviso de que o saldo não foi relido.
+    /// </summary>
+    private async Task RelerDepoisDeGravarAsync()
+    {
+        try { await CarregarAsync(); }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — saldos dos materiais não puderam ser relidos", ex);
+            _mensagem = "Materiais gravados. Não foi possível reler o saldo; feche e abra de novo para ver o atualizado.";
+        }
     }
 
     /// <summary>Fechar depois de gravar avisa a tela de trás: o saldo e a lista mudaram.</summary>

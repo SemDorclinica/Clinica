@@ -325,7 +325,7 @@
             <div class="cartao-corpo secao-aba">
                 <div>
                     <h2 class="titulo-aba">Quanto custa uma sessão</h2>
-                    <p class="texto-secundario descricao-aba">Só entra saída ligada a um atendimento — a baixa digitada à mão não pertence a sessão nenhuma, e rateá-la daria a cada sessão um custo que ela não teve. A baixa por sessão sai do fechamento do atendimento, na Recepção.</p>
+                    <p class="texto-secundario descricao-aba">Só entra saída ligada a um atendimento — a baixa digitada à mão não pertence a sessão nenhuma, e rateá-la daria a cada sessão um custo que ela não teve. @TelaDoEstoque.OndeSeRegistraABaixa</p>
                 </div>
                 <div class="linha-controles">
                     <Campo Rotulo="De"><input type="date" class="campo" value="@_custoInicio.ToString("yyyy-MM-dd")" @onchange="e => TrocarCustoAsync(LerData(e, _custoInicio), _custoFim)" /></Campo>

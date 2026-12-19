@@ -192,6 +192,25 @@ public class TelaDoEstoqueTests
     }
 
     [Fact]
+    public void D16_quantidade_e_sem_consumo_juntos_tem_frase_propria_e_o_custo_diz_onde_se_registra()
+    {
+        var linha = new LinhaMaterialDaSessao { ItemId = 1, Nome = "Agulha", Quantidade = "2" };
+        var ambos = () => TelaDoEstoque.PedidoDosMateriais([linha], semConsumo: true);
+        ambos.Should().Throw<InvalidOperationException>()
+            .WithMessage("Você informou quantidade e também marcou que não houve consumo.*");
+        linha.Quantidade = null;
+        var nada = () => TelaDoEstoque.PedidoDosMateriais([linha], semConsumo: false);
+        nada.Should().Throw<InvalidOperationException>().WithMessage("Informe os materiais usados ou marque que não houve consumo.");
+
+        var frase = TelaDoEstoque.ResumoDeCusto(new ResumoCustoSessoes(0, 0m, null, null)).Frase;
+        frase.Should().NotContain("Recepção").And.Contain("Materiais dos atendimentos").And.Contain("Registrar materiais");
+
+        TelaDoEstoque.AcaoDoRegistro(new ConferenciaConsumoProcedimento { BaixadoEm = DateTime.Now }).Should().BeNull();
+        TelaDoEstoque.AcaoDoRegistro(new ConferenciaConsumoProcedimento { MotivoPendencia = "Saldo insuficiente." })
+            .Should().Be("Tentar baixa novamente");
+    }
+
+    [Fact]
     public void Lista_de_compras_sai_em_pt_BR()
     {
         var linhas = PrevisaoDoEstoque.LinhasCsv([new PrevisaoDeConsumo(Saldo(1.5m, 10), 0m, null)]);
