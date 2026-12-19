@@ -74,6 +74,14 @@
 .rd-col-prof{width:190px}
 .rd-col-status{width:200px}
 .rd-col-acoes{width:1%}
+/* D6 (homologação do PR 108, F7.2): a linha com pedido de cancelamento leva seis botões (Aceitar cancelamento, Paciente
+   manteve o horário, o passo, Editar, a conversa e o ⋯) sem quebra, e a coluna Ações passava do cartão em TODAS as
+   linhas, com o ⋯ cortado. Fora do celular, os botões da linha ocupam no máximo 320 px e quebram em duas linhas
+   quando não cabem; as linhas comuns continuam numa linha só. */
+@media (min-width:641px){
+  .rd-tabela td.rd-col-acoes{white-space:normal}
+  .rd-tabela td.rd-col-acoes .botoes-linha{flex-wrap:wrap;width:max-content;max-width:320px}
+}
 .rd-hora{display:block;font-family:var(--font-num);font-size:var(--text-h3-size);font-weight:700;
   font-variant-numeric:tabular-nums;line-height:1.2;color:var(--texto-primario)}
 .rd-paciente{display:flex;align-items:flex-start;gap:var(--space-3);min-width:0}

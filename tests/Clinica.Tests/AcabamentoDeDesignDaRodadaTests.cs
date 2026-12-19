@@ -71,6 +71,16 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().Contain(".pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}");
     }
 
+    // D6 (homologação do PR 108, F7.2): na Agenda › Dia, a linha com pedido de cancelamento empurrava a coluna Ações
+    // para fora do cartão em todas as linhas. Os botões da linha quebram em duas linhas a partir de 320 px.
+    [Fact]
+    public void Agenda_do_dia_quebra_os_botoes_da_linha_com_pedido_de_cancelamento()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-dia.css");
+        css.Should().Contain(".rd-tabela td.rd-col-acoes{white-space:normal}");
+        css.Should().Contain(".rd-tabela td.rd-col-acoes .botoes-linha{flex-wrap:wrap;width:max-content;max-width:320px}");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
