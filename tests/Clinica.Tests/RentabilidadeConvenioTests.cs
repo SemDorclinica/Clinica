@@ -1,6 +1,7 @@
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -239,6 +240,36 @@ public class RentabilidadeConvenioTests : IDisposable
         linha.Atendimentos.Should().Be(0);
         linha.Recebido.Should().Be(300m);
         linha.ProducaoPorAtendimento.Should().BeNull("média sobre zero atendimento é invenção");
+    }
+
+    [Fact]
+    public async Task D111_codigo_fora_do_cadastro_aparece_pelo_codigo_e_nao_pelo_nome_da_familia()
+    {
+        // Homologação do PR 108: o pagamento gravado no texto "_convenioDoPagamento" (D67) virava uma
+        // segunda linha com o nome da Unimed padrão, afirmando a operadora errada. A Previsão e os
+        // Demonstrativos mostram o mesmo pagamento pelo código.
+        await CriarPrecoAsync("Unimed", TipoCodigo.Acupuntura, 145m);
+        await SessaoAsync(Convenio.UnimedPadrao, "Unimed");
+        await _repo.AdicionarLancamentoAsync(new LancamentoFinanceiro
+        {
+            Data = Dia,
+            Tipo = TipoLancamento.Entrada,
+            Status = StatusLancamento.Realizado,
+            Descricao = "pagamento de teste",
+            Valor = 10m,
+            Convenio = Convenio.UnimedPadrao,
+            ConvenioCodigo = "_convenioDoPagamento",
+            DataPagamento = Dia
+        });
+        await _repo.SalvarAsync();
+
+        var linhas = await _rentabilidade.PorConvenioAsync(Inicio, Fim);
+
+        var semCadastro = linhas.Single(l => l.Codigo == "_convenioDoPagamento");
+        semCadastro.Convenio.Should().Be("_convenioDoPagamento");
+        semCadastro.Convenio.Should().NotBe(CatalogoConvenios.Nome("_convenioDoPagamento"), "o nome da família seria outra operadora");
+        semCadastro.Recebido.Should().Be(10m);
+        linhas.Single(l => l.Codigo == "Unimed").Atendimentos.Should().Be(1);
     }
 
     // ---------------- Valor por atendimento ----------------

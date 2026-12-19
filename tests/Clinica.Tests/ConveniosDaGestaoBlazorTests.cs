@@ -3,6 +3,7 @@ using Clinica.Application;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using Clinica.Ui.Blazor.Componentes;
 using Clinica.Ui.Blazor.Hospedagem;
@@ -16,7 +17,8 @@ namespace Clinica.Tests;
 /// Homologação do PR 108, Gestão › Convênios clicada de verdade (bUnit, sobre os serviços do app e as
 /// sementes da prévia), afirmando o BANCO. D67: o Registrar pagamento abria com a caixa Convênio em branco
 /// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83: o atalho
-/// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje.
+/// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje. D110: a
+/// Rentabilidade parava a sessão na segunda pintura quando dois códigos tinham o mesmo nome.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -159,6 +161,69 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.Equal(primeira, regra.VigenteDe);
         Assert.Empty(AtalhosDe(tela, medico));
     }
+
+    [Fact]
+    public async Task D110_a_rentabilidade_troca_o_periodo_atualiza_e_volta_com_dois_codigos_de_mesmo_nome()
+    {
+        // Duas entradas do cadastro com o MESMO nome. Com o nome como chave da linha, a primeira pintura
+        // passava, e a segunda (1 mês, 3 meses, 12 meses, Atualizar ou o Voltar do navegador vindo da
+        // Tabela de preço) parava a sessão inteira, sem mensagem.
+        var a = $"CS{Guid.NewGuid().ToString("N")[..6]}";
+        var b = $"CS{Guid.NewGuid().ToString("N")[..6]}";
+        await AtendimentoDeHojeAsync(a, Convenio.UnimedPadrao);
+        await AtendimentoDeHojeAsync(b, Convenio.UnimedPadrao);
+        CatalogoConvenios.Atualizar([
+            new EntradaConvenio(a, NomeRepetido, Convenio.UnimedPadrao, true),
+            new EntradaConvenio(b, NomeRepetido, Convenio.UnimedPadrao, true)]);
+        try
+        {
+            using var ctx = Contexto();
+            var sinal = new SinalDeVolta();
+            var tela = ctx.RenderComponent<Raiz>(p => p
+                .Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RentabilidadePorConvenio))
+                .Add(x => x.Sinal, sinal));
+            Assentar(tela);
+            Assert.Equal(2, LinhasDeNomeRepetido(tela));
+
+            foreach (var meses in new[] { 1, 3, 12, 6 })
+            {
+                var rotulo = meses == 1 ? "1 mês" : $"{meses} meses";
+                Janela(tela, rotulo).Click();
+                var periodo = RentabilidadeNaTela.RotuloDoPeriodo(RentabilidadeNaTela.Intervalo(Hoje, meses));
+                Esperar(() => tela.Find(".rent-kpis .kpi-nota").TextContent.Trim() == periodo);
+                Assentar(tela);
+                Assert.Equal("true", Janela(tela, rotulo).GetAttribute("aria-pressed"));
+                Assert.Equal(2, LinhasDeNomeRepetido(tela));
+            }
+
+            tela.FindAll(".cabecalho .acoes button").Single(x => x.TextContent.Trim() == "Atualizar").Click();
+            Assentar(tela);
+            Assert.Equal(2, LinhasDeNomeRepetido(tela));
+
+            // O Voltar do navegador: a tela continua montada e relê ao voltar à vista (F5.4).
+            sinal.Avisar();
+            Assentar(tela);
+            Assert.Equal(2, LinhasDeNomeRepetido(tela));
+
+            // E a tela continua respondendo depois disso.
+            Janela(tela, "1 mês").Click();
+            var mes = RentabilidadeNaTela.RotuloDoPeriodo(RentabilidadeNaTela.Intervalo(Hoje, 1));
+            Esperar(() => tela.Find(".rent-kpis .kpi-nota").TextContent.Trim() == mes);
+        }
+        finally
+        {
+            CatalogoConvenios.Atualizar([]);
+        }
+    }
+
+    private const string NomeRepetido = "Unimed Costa do Sol D110";
+
+    private static AngleSharp.Dom.IElement Janela(IRenderedComponent<Raiz> tela, string rotulo)
+        => tela.FindAll("[aria-label='Meses'] button").Single(x => x.TextContent.Trim() == rotulo);
+
+    private static int LinhasDeNomeRepetido(IRenderedComponent<Raiz> tela)
+        => tela.FindAll("section[aria-label='Por convênio'] tbody tr span.principal")
+            .Count(s => s.TextContent.Trim() == NomeRepetido);
 
     private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
 

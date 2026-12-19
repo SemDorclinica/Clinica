@@ -65,7 +65,10 @@ public static class RentabilidadeNaTela
     }
 
     public static LinhaDeRentabilidade LinhaDe(RentabilidadeConvenio c) => new(
-        // `Convenio` JÁ vem resolvido pelo serviço (CatalogoConvenios.Nome(codigo)).
+        // A chave da linha na tela: o nome se repete (duas entradas do cadastro com o mesmo nome), e
+        // chave repetida derrubava a sessão na segunda pintura (homologação do PR 108, D110).
+        Codigo: c.Codigo,
+        // `Convenio` JÁ vem resolvido pelo serviço (CatalogoConvenios.NomeOuCodigo(codigo)).
         Convenio: c.Convenio,
         Atendimentos: c.Atendimentos,
         Producao: c.Producao > 0m ? Dinheiro(c.Producao) : Travessao,
@@ -101,7 +104,7 @@ public static class RentabilidadeNaTela
 }
 
 public sealed record LinhaDeRentabilidade(
-    string Convenio, int Atendimentos, string Producao, string PorAtendimento, string Recebido, string Retido,
+    string Codigo, string Convenio, int Atendimentos, string Producao, string PorAtendimento, string Recebido, string Retido,
     string Pendencias, bool TemPendencia, double Fracao);
 
 public sealed record PainelDeRentabilidade(
