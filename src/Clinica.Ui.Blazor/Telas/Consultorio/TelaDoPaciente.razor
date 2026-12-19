@@ -24,10 +24,11 @@
     {
         <section class="cartao">
             <div class="cartao-corpo">
-                <EstadoVazio Titulo="Nenhum paciente aberto" Icone="pessoa"
-                             Descricao="Escolha um paciente em Meu dia ou em Pacientes para abrir o prontuário.">
-                    <button type="button" class="botao primario" @onclick="IrParaPacientesAsync"><Icone Nome="pessoas" />Ir para Pacientes</button>
+                @{ var saida = SaidaDoVazio; }
+                <EstadoVazio Titulo="Nenhum paciente aberto" Icone="pessoa" Descricao="@saida.Descricao">
+                    <button type="button" class="botao primario" @onclick="IrParaPacientesAsync"><Icone Nome="@saida.Icone" />@saida.Rotulo</button>
                 </EstadoVazio>
+                <Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "sucesso")" />
             </div>
         </section>
     }
@@ -566,10 +567,20 @@
         await IrParaPacientesAsync();
     }
 
+    /// <summary>
+    /// D154: a saída do "Nenhum paciente aberto" vai para uma tela que o perfil abre. Quem não tem
+    /// Pacientes no menu (o Profissional na gestão) vai para o Meu dia; o app que não diz quais telas
+    /// tem continua oferecendo Pacientes, e a recusa vira frase.
+    /// </summary>
+    private (string Chave, string Rotulo, string Icone, string Descricao) SaidaDoVazio
+        => !Host.TemTela("consultorio-pacientes") && Host.TemTela("consultorio-meu-dia")
+            ? ("consultorio-meu-dia", "Ir para Meu dia", "calendario", "Escolha um paciente em Meu dia para abrir o prontuário.")
+            : ("consultorio-pacientes", "Ir para Pacientes", "pessoas", "Escolha um paciente em Meu dia ou em Pacientes para abrir o prontuário.");
+
     private async Task IrParaPacientesAsync()
     {
-        if (!await Host.NavegarAsync("consultorio-pacientes"))
-            Avisar(PostoDoConsultorioIndisponivel.Frase, erro: true);
+        if (!await Host.NavegarAsync(SaidaDoVazio.Chave))
+            Avisar(_contexto is null ? "Essa tela não está disponível para o seu acesso." : PostoDoConsultorioIndisponivel.Frase, erro: true);
     }
 
     private void Avisar(string texto, bool erro)
