@@ -232,6 +232,24 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
         }
     }
 
+    /// <summary>D139 (homologação do PR 108): a ficha não tinha "Vender pacote…". Agora abre a venda já com este paciente.</summary>
+    [Fact]
+    public void D139_vender_pacote_da_ficha_abre_a_venda_com_o_paciente_ja_escolhido()
+    {
+        var paciente = Semear();
+        using var ctx = Contexto();
+        ctx.Services.GetRequiredService<PedidoDaFichaDoBalcao>().Definir(paciente.Id, paciente.Nome);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao)));
+        Esperar(() => tela.Markup.Contains(paciente.Nome) && tela.Markup.Contains("Paciente desde"));
+
+        Clicar(tela, "Pacotes e pagamentos");
+        Clicar(tela, "Vender pacote…");
+        ExigirSemQuebra(tela, "Vender pacote…");
+
+        Esperar(() => tela.FindAll(".modal .seletor-escolhido").Count == 1);
+        Assert.Equal(paciente.Nome, tela.Find(".modal .seletor-escolhido .principal").TextContent.Trim());
+    }
+
     [Fact]
     public void Sem_pedido_a_ficha_diz_que_nao_ha_paciente_aberto()
     {
