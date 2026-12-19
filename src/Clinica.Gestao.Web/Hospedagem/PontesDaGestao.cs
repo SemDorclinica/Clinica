@@ -244,7 +244,8 @@ public sealed class DocumentosDaGestao(
             Enviar: EnvioAoPacienteService.PodeEnviar(doc.Tipo, doc.Assinado, doc.Cancelado) && pode,
             RenovarLink: false,
             TirarDoAr: false,
-            Cancelar: !doc.Cancelado && pode);
+            // D26: cancela quem emitiu, o profissional do documento ou a chefia — a mesma regra do serviço.
+            Cancelar: !doc.Cancelado && pode && doc.RecusaCancelar(SessaoUsuario.Atual) is null);
     }
 
     public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null) => ato switch

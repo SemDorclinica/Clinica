@@ -48,10 +48,15 @@ public interface IDocumentosDaRecepcao
     Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null);
 }
 
-/// <summary>Um documento CLÍNICO já emitido, como os atos precisam vê-lo.</summary>
+/// <summary>
+/// Um documento CLÍNICO já emitido, como os atos precisam vê-lo. Quem emitiu, o profissional e
+/// quem assinou (D26, 19/12/2026) são o que <see cref="QuemCancelaODocumento"/> lê para
+/// decidir o Cancelar; opcionais, para nenhum chamador existente precisar mudar.
+/// </summary>
 public sealed record DocumentoEmitido(
     int DocumentoId, int? PacienteId, string Numero, TipoDocumentoClinico Tipo, string Rotulo,
-    bool Cancelado, bool Assinado, bool LinkNoAr, bool JaTeveLink)
+    bool Cancelado, bool Assinado, bool LinkNoAr, bool JaTeveLink,
+    string? CriadoPor = null, int? ProfissionalId = null, int? AssinadoPorUsuarioId = null)
 {
     /// <summary>A linha da lista, quando ela é de um documento clínico do catálogo.</summary>
     public static DocumentoEmitido? De(FolhaEmitida e, DateOnly hoje)
@@ -59,13 +64,19 @@ public sealed record DocumentoEmitido(
         if (e.Natureza != NaturezaFolha.Clinico) return null;
         if (CentralDocumentosService.Folha(e.Chave)?.TipoClinico is not { } tipo) return null;
         return new DocumentoEmitido(e.DocumentoId, e.PacienteId, e.Numero, tipo, e.FolhaRotulo,
-            e.Cancelado, e.Assinado, e.PublicadoAte is { } ate && ate >= hoje, e.JaTeveLink);
+            e.Cancelado, e.Assinado, e.PublicadoAte is { } ate && ate >= hoje, e.JaTeveLink,
+            e.CriadoPor, e.ProfissionalId, e.AssinadoPorUsuarioId);
     }
 
     /// <summary>O documento recém-emitido (montada do prontuário), para a 2ª via sem esperar a lista.</summary>
     public static DocumentoEmitido De(DocumentoClinico d, string rotulo, DateOnly hoje) => new(
         d.Id, d.PacienteId, d.Numero, d.Tipo, rotulo, d.Cancelado, d.AssinadoEletronicamente,
-        d.LinkNoAr(hoje), !string.IsNullOrWhiteSpace(d.TokenPublicacao));
+        d.LinkNoAr(hoje), !string.IsNullOrWhiteSpace(d.TokenPublicacao),
+        d.CriadoPor, d.ProfissionalId, d.AssinadoPorUsuarioId);
+
+    /// <summary>Por que esta sessão não cancela o documento (D26) — nulo quando a regra deixa.</summary>
+    public string? RecusaCancelar(SessaoUsuario sessao)
+        => QuemCancelaODocumento.Recusa(sessao, CriadoPor, ProfissionalId, Assinado, AssinadoPorUsuarioId);
 }
 
 public enum AtoDoDocumento { SegundaVia, NovaVersao, Assinar, Enviar, RenovarLink, TirarDoAr, Cancelar }
@@ -129,13 +140,14 @@ public sealed class DocumentosDaRecepcaoIndisponiveis : IDocumentosDaRecepcao
 
     /// <summary>
     /// A nova versão do laudo (Blazor, a tela a abre) e o cancelamento são oferecidos — pelo
-    /// estado E pelo bit do tipo, a mesma resolução do <c>DocumentoNaTela</c> do shell.
+    /// estado E pelo bit do tipo, a mesma resolução do <c>DocumentoNaTela</c> do shell; o
+    /// cancelamento, também por quem é o documento (D26).
     /// </summary>
     public AtosDoDocumento Atos(DocumentoEmitido doc)
     {
         var pode = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
         return new(TipoDocumentoInfo.PermiteNovaVersao(doc.Tipo) && !doc.Cancelado && doc.PacienteId is not null && pode,
-            false, false, false, false, !doc.Cancelado && pode);
+            false, false, false, false, !doc.Cancelado && pode && doc.RecusaCancelar(SessaoUsuario.Atual) is null);
     }
 
     public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null) => Task.FromResult(ResultadoDoAto.Indisponivel);

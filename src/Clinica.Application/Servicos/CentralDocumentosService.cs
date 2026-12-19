@@ -209,6 +209,12 @@ public sealed record FolhaEmitida(
     public int? AssinadoPorUsuarioId { get; init; }
 
     /// <summary>
+    /// O profissional em nome de quem o papel clínico saiu (D26, 19/12/2026): é ele quem cancela
+    /// além de quem emitiu (<see cref="QuemCancelaODocumento"/>). Nulo no financeiro.
+    /// </summary>
+    public int? ProfissionalId { get; init; }
+
+    /// <summary>
     /// O papel é dos que o PACIENTE assina (termo) e ele ainda não assinou nem recusou — homologação
     /// R2, R1-A8: a lista escrevia "Válida" num termo que ninguém assinou. A tela escreve
     /// "Aguardando assinatura". Falso no financeiro e no cancelado.
@@ -553,6 +559,7 @@ public sealed class CentralDocumentosService
         JaTeveLink = !string.IsNullOrWhiteSpace(d.TokenPublicacao),
         Assinado = d.AssinaturaTipo is not null,
         AssinadoPorUsuarioId = d.AssinadoPorUsuarioId,
+        ProfissionalId = d.ProfissionalId,
         AguardaAssinaturaDoPaciente = d.AguardaAssinaturaDoPaciente,
         Chave = Catalogo.FirstOrDefault(f => f.TipoClinico == d.Tipo)?.Chave ?? string.Empty
     };
