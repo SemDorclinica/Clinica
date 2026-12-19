@@ -83,7 +83,7 @@ else
                caixa inteira (ConversasNaTela.Contar), nunca do filtro ligado. *@
             <div class="wa-filtros">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Buscar nome, telefone ou mensagem" @ref="_buscaListaEl"
-                                                               aria-label="Buscar" autocomplete="off" value="@_busca" @oninput="e => _busca = e.Value?.ToString() ?? string.Empty" /></div>
+                                                               aria-label="Buscar" autocomplete="off" @bind="_busca" @bind:event="oninput" /></div>
                 <div class="wa-segmento" role="group" aria-label="Quais conversas">
                     <button type="button" aria-pressed="@Bool(!_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.Todas">Todas @if (ConversasNaTela.NumeroDoFiltro(conta.Todas) is { } todas) { <b>@todas</b> }</button>
                     <button type="button" aria-pressed="@Bool(_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.NaoLidas">Não lidas @if (ConversasNaTela.NumeroDoFiltro(conta.NaoLidas) is { } naoLidas) { <b>@naoLidas</b> }</button>
@@ -270,7 +270,7 @@ else
                 {
                     <div class="wa-busca-conversa">
                         <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Buscar nesta conversa e nas notas" aria-label="Buscar nesta conversa" autocomplete="off"
-                                                                       value="@_buscaConversa" @oninput="e => { _buscaConversa = e.Value?.ToString() ?? string.Empty; _achadoAtual = 0; }"
+                                                                       @bind:get="_buscaConversa" @bind:set="TrocarBuscaConversa" @bind:event="oninput"
                                                                        @ref="_buscaEl" /></div>
                         <small>@Achados(c)</small>
                         <button type="button" class="botao icone fantasma" aria-label="Achado anterior" disabled="@(_contaAchados == 0)" @onclick="() => IrAoAchadoAsync(-1, _contaAchados)"><Icone Nome="entrada" /></button>
@@ -577,7 +577,7 @@ else
                                         {
                                             var indice = i;
                                             <Campo Rotulo="@_variaveis[indice].Rotulo" Obrigatorio="true">
-                                                <input class="campo" value="@_valores[indice]" maxlength="200" @oninput="e => _valores[indice] = e.Value?.ToString() ?? string.Empty" />
+                                                <input class="campo" @bind="_valores[indice]" @bind:event="oninput" maxlength="200" />
                                             </Campo>
                                         }
                                     </div>
@@ -829,7 +829,7 @@ else
             <dt>O quê</dt><dd>@(oque?.Rotulo ?? "—")</dd>
         </dl>
         <label class="wa-ag-campo">Nome
-            <input class="campo" maxlength="@ReservaDeHorario.NomeMaximo" value="@_nomeDaReserva" @oninput="e => _nomeDaReserva = e.Value?.ToString() ?? string.Empty" autocomplete="off" />
+            <input class="campo" maxlength="@ReservaDeHorario.NomeMaximo" @bind="_nomeDaReserva" @bind:event="oninput" autocomplete="off" />
             <small>Como a pessoa se apresentou no WhatsApp. Dá para corrigir.</small>
         </label>
         <div class="wa-ag-campo">Atendimento
@@ -1127,6 +1127,9 @@ else
     private FiltroDaCaixa _filtroCaixa = FiltroDaCaixa.Todas;
     private string _busca = "";
     private string? _buscaConversa;
+
+    // D15: a busca da conversa ligada por @bind:get/@bind:set; trocar o termo volta ao primeiro achado.
+    private void TrocarBuscaConversa(string? termo) { _buscaConversa = termo ?? string.Empty; _achadoAtual = 0; }
     private bool _fichaAberta;
     private Popover _popover;
     private AppTemplate[]? _modelos;

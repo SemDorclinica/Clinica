@@ -97,7 +97,7 @@
         <div class="filtros rd-filtros">
             <label class="busca rd-busca">
                 <Icone Nome="busca" />
-                <input class="campo" type="search" placeholder="Buscar paciente" aria-label="Buscar paciente pelo nome" value="@_filtro.Busca" @oninput="Buscar" maxlength="80" />
+                <input class="campo" type="search" placeholder="Buscar paciente" aria-label="Buscar paciente pelo nome" @bind:get="_filtro.Busca" @bind:set="Buscar" @bind:event="oninput" maxlength="80" />
             </label>
             <select class="campo rd-combo" aria-label="Modalidade" value="@(_filtro.Modalidade ?? AgendaDoDiaNaTela.TodasModalidades)" @onchange="EscolherModalidade">
                 @foreach (var m in _recorte.Modalidades) { <option value="@m">@m</option> }
@@ -635,7 +635,8 @@
         _avisoDaData = DataDaAgenda.ForaDoIntervalo;
     }
 
-    private void Buscar(ChangeEventArgs e) { _filtro = _filtro with { Busca = e.Value?.ToString() ?? string.Empty }; Remontar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Buscar(string? busca) { _filtro = _filtro with { Busca = busca ?? string.Empty }; Remontar(); }
     private void EscolherModalidade(ChangeEventArgs e) { _filtro = _filtro with { Modalidade = e.Value?.ToString() }; Remontar(); }
 
     /// <summary>A pílula já marcada não desmarca — "Todos" é a pílula de limpar.</summary>

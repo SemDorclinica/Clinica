@@ -67,7 +67,7 @@
         </label>
         <label class="rg-campo rg-curto">
             <span class="campo-rotulo">Duração (min)</span>
-            <input class="campo" inputmode="numeric" maxlength="3" aria-label="Duração para consultar vagas" value="@_duracao" @oninput="TrocarDuracao" />
+            <input class="campo" inputmode="numeric" maxlength="3" aria-label="Duração para consultar vagas" @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" />
         </label>
         <label class="rg-campo">
             <span class="campo-rotulo">Sala</span>
@@ -143,7 +143,7 @@
                 <div class="rg-busca-linha">
                     <label class="busca rg-campo-busca">
                         <Icone Nome="busca" />
-                        <input class="campo" type="search" placeholder="Digite o nome do paciente" aria-label="Buscar paciente pelo nome" value="@_filtro.Busca" @oninput="Buscar" maxlength="80" />
+                        <input class="campo" type="search" placeholder="Digite o nome do paciente" aria-label="Buscar paciente pelo nome" @bind:get="_filtro.Busca" @bind:set="Buscar" @bind:event="oninput" maxlength="80" />
                     </label>
                     <select class="campo rg-combo" aria-label="Filtrar por modalidade" value="@(_filtro.Modalidade ?? AgendaDoDiaNaTela.TodasModalidades)" @onchange="FiltrarModalidade">
                         @foreach (var nomeMod in _recorte.Modalidades) { <option value="@nomeMod">@nomeMod</option> }
@@ -838,14 +838,15 @@
         InvalidarVagas();
     }
 
-    private void TrocarDuracao(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void TrocarDuracao(string? duracao)
     {
-        _duracao = e.Value?.ToString() ?? string.Empty;
+        _duracao = duracao ?? string.Empty;
         InvalidarVagas();
         Remontar();
     }
 
-    private void Buscar(ChangeEventArgs e) { _filtro = _filtro with { Busca = e.Value?.ToString() ?? string.Empty }; Recortar(); }
+    private void Buscar(string? busca) { _filtro = _filtro with { Busca = busca ?? string.Empty }; Recortar(); }
     private void FiltrarModalidade(ChangeEventArgs e) { _filtro = _filtro with { Modalidade = e.Value?.ToString() }; Recortar(); }
 
     /// <summary>A pílula já marcada não desmarca — "Todos" é a pílula de limpar.</summary>

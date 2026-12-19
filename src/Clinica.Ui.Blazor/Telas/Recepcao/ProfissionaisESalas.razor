@@ -81,7 +81,7 @@
         {
             <div class="filtros">
                 <Campo Rotulo="Buscar por nome, registro ou especialidade" Classe="eq-busca">
-                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: Helena, CRM, psiquiatria" value="@_busca" @oninput="e => _busca = e.Value?.ToString() ?? string.Empty" maxlength="80" /></div>
+                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: Helena, CRM, psiquiatria" @bind="_busca" @bind:event="oninput" maxlength="80" /></div>
                 </Campo>
                 <div class="segmentado" role="group" aria-label="Situação">
                     <button type="button" aria-pressed="@(_situacao == Situacao.Todos ? "true" : "false")" @onclick="() => _situacao = Situacao.Todos">Todos</button>

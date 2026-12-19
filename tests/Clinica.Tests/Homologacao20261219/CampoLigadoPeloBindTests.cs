@@ -26,6 +26,28 @@ public sealed class CampoLigadoPeloBindTests
         ValorComOnInput.IsMatch(texto).Should().BeFalse($"{arquivo} não deve ter campo com value + @oninput");
     }
 
+    /// <summary>
+    /// D15 por área: os arquivos já trocados não voltam a ter campo com value + @oninput. O número ao lado é o que ficou
+    /// de propósito no arquivo (o datetime-local do WhatsApp: o @bind desse tipo pede DateTime, e o campo é texto).
+    /// </summary>
+    [Theory]
+    // Recepção, agenda e WhatsApp
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/AgendaDoDia.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ConsultasDeConvenio.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ConversasDoWhatsApp.razor", 1)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/GradeDaAgenda.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/LancamentosDoBalcao.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Recepcao/AgendamentoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Recepcao/ElegibilidadeDaAgendaForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Recepcao/ProfissionalForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/WhatsApp/NovaConversaForm.razor", 0)]
+    public void D15_a_area_ja_trocada_nao_volta_a_value_e_oninput(string arquivo, int restantes)
+    {
+        var texto = File.ReadAllText(Path.Combine(Raiz(), arquivo));
+        ValorComOnInput.Matches(texto).Count.Should().Be(restantes, $"{arquivo} já foi trocado para @bind (D15)");
+    }
+
     [Fact]
     public void Campo_novo_nao_entra_com_value_e_oninput()
     {
@@ -34,7 +56,8 @@ public sealed class CampoLigadoPeloBindTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Sum(f => ValorComOnInput.Matches(File.ReadAllText(f)).Count);
         // Eram 75 em 19/12/2026 (a busca do Estoque, a hora e a duração do Marcar já saíram). Ao trocar outro, baixe o teto.
-        achados.Should().BeLessThanOrEqualTo(72);
+        // Recepção, agenda e WhatsApp: 72 → 57.
+        achados.Should().BeLessThanOrEqualTo(57);
     }
 
     private static string Raiz()

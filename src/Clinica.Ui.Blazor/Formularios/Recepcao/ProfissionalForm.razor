@@ -90,7 +90,7 @@
                     <Campo Rotulo="Número no conselho" Erro="@ErroDoRegistro(nameof(Profissional.NumeroConselho))"
                            Dica="Só letras e números, como no portal da operadora.">
                         <input id="pf-NumeroConselho" class="campo" maxlength="20" autocomplete="off"
-                               value="@_numeroConselho" @oninput="e => _numeroConselho = Texto(e)" />
+                               @bind="_numeroConselho" @bind:event="oninput" />
                     </Campo>
                     <Campo Rotulo="UF do conselho" Erro="@ErroDoRegistro(nameof(Profissional.UfConselho))">
                         <select id="pf-UfConselho" class="campo" value="@_ufConselho" @onchange="e => _ufConselho = Texto(e)">

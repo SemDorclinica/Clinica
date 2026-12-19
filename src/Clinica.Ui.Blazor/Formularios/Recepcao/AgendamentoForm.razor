@@ -158,11 +158,11 @@
                     </Campo>
                     <Campo Rotulo="Hora">
                         <input id="agf-hora" class="campo" maxlength="5" inputmode="numeric" placeholder="HH:mm"
-                               value="@_hora" @oninput="e => TrocarHora(e.Value?.ToString())" />
+                               @bind:get="_hora" @bind:set="TrocarHora" @bind:event="oninput" />
                     </Campo>
                     <Campo Rotulo="Duração (min)" Dica="@AgendamentoNaTela.DicaDuracao">
                         <input id="agf-duracao" class="campo" maxlength="4" inputmode="numeric"
-                               value="@_duracao" @oninput="e => TrocarDuracao(e.Value?.ToString())" />
+                               @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" />
                     </Campo>
                 </div>
 
