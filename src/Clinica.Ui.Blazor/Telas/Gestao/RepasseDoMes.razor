@@ -6,14 +6,15 @@
   apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que um fechamento
   antigo por guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
   Publicada no Gerente e no Financeiro, no lugar da tela "Repasses" por guia, que saiu inteira em
-  18/12/2026; daqui saem as regras (Repasse médico) e o relatório de atendimentos por profissional.
+  18/12/2026; daqui saem as regras (Regras de repasse) e o relatório de atendimentos por profissional.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina repasse-do-mes @(Carregando && _linhas is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Equipe e repasse" Titulo="Repasse do mês"
+    @* D99: na v1 o Repasse do mês mora no Financeiro (nos dois módulos que o publicam); na v2 o sobretítulo diz o setor (D48). *@
+    <CabecalhoPagina Sobretitulo="Financeiro · Repasse" Titulo="Repasse do mês"
                      Subtitulo="Quanto cada profissional recebe pelas sessões que atendeu.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>

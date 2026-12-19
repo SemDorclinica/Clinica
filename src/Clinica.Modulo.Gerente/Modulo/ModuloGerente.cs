@@ -200,7 +200,7 @@ public sealed class ModuloGerente : IModuloApp
                 new AbaMenu("Convênios", ChavePrecos),
                 new AbaMenu("Prazos", ChavePrazos),
                 new AbaMenu("Particular", ChavesSuite.PrecosParticular),
-                new AbaMenu("Repasse m\u00E9dico", ChavesSuite.RepasseMedico)
+                new AbaMenu("Regras de repasse", ChavesSuite.RepasseMedico)
             ]
         },
         // As perguntas de quem fiscaliza: quem MEXEU (auditoria), o que SAIU (documentos) e o
@@ -276,12 +276,12 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChavesSuite.PrecosParticular, Rotulo = "Pre\u00E7os do particular", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
-        // Repasse médico (nov/2026): a mesma regra do item acima — tela do shell, declarada
+        // Regras de repasse (nov/2026; até o D99 se chamava "Repasse médico"): a mesma regra do item acima — tela do shell, declarada
         // OCULTA, que o composto "Tabela de preços" reivindica. O Financeiro publica a MESMA
         // chave (destino do botão "Regras de repasse" do Repasse do mês); no Gerente Geral a dedupe mantém uma.
         new ItemMenuModulo
         {
-            Chave = ChavesSuite.RepasseMedico, Rotulo = "Repasse m\u00E9dico", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChavesSuite.RepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo

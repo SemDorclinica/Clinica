@@ -1,11 +1,11 @@
 @*
-  REPASSE MÉDICO — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por sessão
+  REGRAS DE REPASSE (até o D99, "Repasse médico") — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por sessão
   atendida, em cada convênio, tipo de atendimento e modalidade?" — o que a clínica escrevia à mão no
   rodapé do demonstrativo ("Amil R$ 65, Petrobras R$ 80, SulAmérica R$ 72 por consulta").
 
   Quem negocia valor com o médico é a DIREÇÃO (o perfil Gerente tem todas as permissões); quem
   fecha e paga é o FINANCEIRO. Por isso a tela é UMA, publicada pela MESMA chave
-  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Repasse médico" da Tabela de preços, no
+  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Regras de repasse" da Tabela de preços, no
   Gerente, e destino do botão "Regras de repasse" do Repasse do mês, no Financeiro. No Gerente
   Geral, que carrega os dois módulos, a dedupe por chave mantém uma só.
 
@@ -23,7 +23,9 @@
 @using Clinica.Application.Modelos
 
 <div class="pagina tabela-repasse @(Carregando && _lido ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Repasse médico"
+    @* D99: o título é o nome do botão e da aba que abrem a tela ("Regras de repasse"), nas duas barras. Na v2 o
+       sobretítulo diz o setor (D48); na v1 a tela mora na Tabela de preços. *@
+    <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Regras de repasse"
                      Subtitulo="Quanto cada médico recebe por sessão realizada — por convênio, tipo de atendimento e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Nova()"

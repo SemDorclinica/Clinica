@@ -1678,7 +1678,7 @@
       "chave": "precos-particular"
      },
      {
-      "rotulo": "Repasse médico",
+      "rotulo": "Regras de repasse",
       "chave": "repasse-medico"
      }
     ],
@@ -1880,7 +1880,7 @@
    },
    {
     "chave": "repasse-medico",
-    "rotulo": "Repasse médico",
+    "rotulo": "Regras de repasse",
     "descricao": null,
     "oculto": true,
     "requer": [

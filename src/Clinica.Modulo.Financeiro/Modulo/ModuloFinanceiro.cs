@@ -195,7 +195,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
         new ItemMenuModulo
         {
-            Chave = ChaveRepasseMedico, Rotulo = "Repasse m\u00E9dico", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChaveRepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
