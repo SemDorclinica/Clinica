@@ -198,6 +198,52 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         r.Valor.Should().Be(0m);
     }
 
+    /// <summary>
+    /// D98 (homologação do PR 108): o código de convênio sem preço na tabela não sai R$ 0,00 calado. Na regra de
+    /// percentual o Apurar recusa e diz quantas sessões; com o preço cadastrado, a mesma sessão apura inteira.
+    /// </summary>
+    [Fact]
+    public async Task D98_percentual_com_sessao_sem_preco_recusa_o_apurar_e_apura_depois_do_preco()
+    {
+        await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
+        _db.PrecosConvenio.RemoveRange(_db.PrecosConvenio.Where(p => p.Tipo == TipoCodigo.Eletroacupuntura));
+        await _db.SaveChangesAsync();
+        await SessaoAsync(eletro: true, eletroObtida: false);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+        linha.PodeApurar.Should().BeTrue("a acupuntura tem preço e soma 53,17");
+        linha.SessoesSemPreco.Should().Be(1);
+        linha.SessoesSemPrecoNoPercentual.Should().Be(1);
+
+        var apurar = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
+        await apurar.Should().ThrowAsync<InvalidOperationException>().WithMessage(
+            "1 sessão de convênio está sem preço na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por ela. "
+            + "Cadastre o preço antes de apurar.");
+        _db.ChangeTracker.Clear();
+        (await _db.RepassesApurados.CountAsync()).Should().Be(0);
+        (await _db.Lancamentos.CountAsync()).Should().Be(0);
+
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = Cod, Tipo = TipoCodigo.Eletroacupuntura, Valor = 243.67m });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        (await _repasses.DoMesAsync(Inicio)).Single().SessoesSemPreco.Should().Be(0);
+        (await _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente")).Valor.Should().Be(175.01m);
+    }
+
+    [Fact]
+    public async Task D98_valor_fixo_com_sessao_sem_preco_conta_a_sessao_e_apura_o_fixo()
+    {
+        await PrepararAsync(BaseRepasse.ValorPorAtendimento, 80m);
+        _db.PrecosConvenio.RemoveRange(_db.PrecosConvenio);
+        await _db.SaveChangesAsync();
+        await SessaoAsync(eletro: false, eletroObtida: false);
+
+        var linha = (await _repasses.DoMesAsync(Inicio)).Single();
+        linha.SessoesSemPreco.Should().Be(1);
+        linha.SessoesSemPrecoNoPercentual.Should().Be(0, "o valor fixo não depende do preço");
+        (await _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente")).Valor.Should().Be(80m);
+    }
+
     [Fact]
     public async Task Repasse_do_mes_apura_cancela_e_nao_paga_duas_vezes_o_que_o_fechamento_por_guia_pagou()
     {

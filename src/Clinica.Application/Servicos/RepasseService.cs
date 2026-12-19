@@ -525,7 +525,7 @@ public sealed class RepasseService
                         : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
                     itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
                         CatalogoConvenios.NomeOuCodigo(convenio), Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo),
-                        preco, valor, regra?.Descricao, convenio, c.Tipo));
+                        preco, valor, regra?.Descricao, convenio, c.Tipo, regra?.Base));
                 }
                 continue;
             }
@@ -555,8 +555,9 @@ public sealed class RepasseService
 
     /// <summary>
     /// Apura o repasse do MÊS de um profissional pelo atendimento: grava a apuração e a saída PREVISTA
-    /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, sessão que o fechamento por guia recebida já
-    /// pagou, e valor zero.
+    /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, código de convênio sem preço na tabela numa
+    /// regra de percentual (sairia R$ 0,00 e o mês fecharia assim, D98), valor zero e sessão que o
+    /// fechamento por guia recebida já pagou.
     /// </summary>
     public async Task<RepasseApurado> ApurarDoMesAsync(
         int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
@@ -570,6 +571,8 @@ public sealed class RepasseService
                 + "Cancele-o antes de apurar de novo.");
         if (linha.Situacao == Modelos.SituacaoDoRepasseDoMes.SemRegra)
             throw new InvalidOperationException("Cadastre a regra de repasse deste profissional antes de apurar.");
+        if (linha.SessoesSemPrecoNoPercentual > 0)
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(linha.SessoesSemPrecoNoPercentual));
         if (linha.Calculado <= 0m)
             throw new InvalidOperationException("O repasse calculado ficou em zero — não há o que pagar neste mês.");
         await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);

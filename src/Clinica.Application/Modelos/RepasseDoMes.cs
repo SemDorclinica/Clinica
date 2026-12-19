@@ -9,12 +9,17 @@ public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado }
 
 /// <summary>
 /// Um item do repasse do mês: um código de convênio (atendimento × tipo, ao preço da tabela) ou uma
-/// sessão particular (pelo que entrou). <see cref="Regra"/> nula = nenhuma regra alcança o item.
+/// sessão particular (pelo que entrou). <see cref="Regra"/> nula = nenhuma regra alcança o item;
+/// <see cref="BaseDaRegra"/> é a base da regra que o alcançou.
 /// </summary>
 public sealed record ItemDoRepasseDoMes(
     int AtendimentoId, DateOnly Data, string Paciente, string Convenio, string Tipo,
     decimal Base, decimal Valor, string? Regra,
-    string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null);
+    string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null)
+{
+    /// <summary>Código de convênio sem preço na tabela na data: base zero não é atendimento de valor zero.</summary>
+    public bool SemPreco => TipoCodigo is not null && Base <= 0m;
+}
 
 /// <summary>
 /// Um profissional no repasse do mês (Gerente v2, 18/12/2026: "repasse por atendimento"). A regra é
@@ -29,6 +34,14 @@ public sealed record LinhaDoRepasseDoMes(
     public decimal Base => Itens.Sum(i => i.Base);
     public decimal Calculado => Itens.Sum(i => i.Valor);
     public int ItensSemRegra => Itens.Count(i => i.Regra is null);
+
+    /// <summary>As sessões de convênio com código sem preço na tabela: a linha e o Apurar dizem quantas (D98).</summary>
+    public int SessoesSemPreco => Itens.Where(i => i.SemPreco).Select(i => i.AtendimentoId).Distinct().Count();
+
+    /// <summary>Das sessões sem preço, as que a regra de percentual pagaria com R$ 0,00: o Apurar recusa (D98).</summary>
+    public int SessoesSemPrecoNoPercentual => Itens
+        .Where(i => i.SemPreco && i.BaseDaRegra == BaseRepasse.PercentualDaReceita)
+        .Select(i => i.AtendimentoId).Distinct().Count();
 
     public string RegraDescricao
     {
@@ -72,6 +85,19 @@ public static class ContaDoRepasseDoMes
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.AApurar).Sum(l => l.Valor),
         linhas.Sum(l => l.Sessoes),
         linhas.Count(l => l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.Apurado));
+
+    /// <summary>O aviso da linha: "1 sessão de convênio sem preço na tabela" (D98).</summary>
+    public static string SemPreco(int sessoes)
+        => sessoes == 1 ? "1 sessão de convênio sem preço na tabela" : $"{sessoes} sessões de convênio sem preço na tabela";
+
+    /// <summary>
+    /// A recusa do Apurar, dita também na tela antes dele: a regra de percentual sobre um código sem preço
+    /// pagaria R$ 0,00, e a apuração fecha o mês do profissional (D98).
+    /// </summary>
+    public static string MensagemSemPrecoNoPercentual(int sessoes)
+        => (sessoes == 1 ? "1 sessão de convênio está sem preço" : $"{sessoes} sessões de convênio estão sem preço")
+           + " na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por "
+           + (sessoes == 1 ? "ela" : "elas") + ". Cadastre o preço antes de apurar.";
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 

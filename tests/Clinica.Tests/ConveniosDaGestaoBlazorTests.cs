@@ -18,7 +18,8 @@ namespace Clinica.Tests;
 /// sementes da prévia), afirmando o BANCO. D67: o Registrar pagamento abria com a caixa Convênio em branco
 /// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83: o atalho
 /// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje. D110: a
-/// Rentabilidade parava a sessão na segunda pintura quando dois códigos tinham o mesmo nome.
+/// Rentabilidade parava a sessão na segunda pintura quando dois códigos tinham o mesmo nome. D98: o Repasse
+/// do mês não dizia as sessões de convênio sem preço, e o Apurar as lançava com R$ 0,00 calado.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -216,6 +217,52 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         }
     }
 
+    [Fact]
+    public async Task D98_o_repasse_do_mes_diz_as_sessoes_sem_preco_na_linha_e_no_apurar_e_leva_a_tabela()
+    {
+        // Regra de percentual: uma sessão de convênio com preço (a linha fica "A apurar") e duas de um
+        // código sem preço, que o Apurar lançaria com R$ 0,00 sem dizer nada.
+        var primeiro = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var comPreco = $"CP{Guid.NewGuid().ToString("N")[..6]}";
+        var semPreco = $"SP{Guid.NewGuid().ToString("N")[..6]}";
+        var medico = await SessoesSemRegraAsync("Dra. D98", semPreco, Convenio.UnimedPadrao, TipoCodigo.Acupuntura, primeiro, primeiro.AddDays(1));
+        await SessoesDoMedicoAsync(medico, comPreco, Convenio.UnimedPadrao, TipoCodigo.Acupuntura, primeiro.AddDays(2));
+        using (var db = Db())
+        {
+            db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = comPreco, Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+            await db.SaveChangesAsync();
+            await new RepasseService(new ClinicaRepositorio(db)).SalvarRegraAsync(new RegraRepasse
+            {
+                ProfissionalId = medico.Id, Base = BaseRepasse.PercentualDaReceita, Percentual = 50m, Ativa = true, VigenteDe = primeiro
+            }, "teste");
+        }
+
+        var host = new HostMudo();
+        using var ctx = Contexto(host);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
+        Assentar(tela);
+
+        var linha = LinhaDoRepasse(tela, medico);
+        Assert.Contains("2 sessões de convênio sem preço na tabela", linha.TextContent);
+        linha.QuerySelectorAll("button.link").Single(b => b.TextContent.Trim() == "Cadastrar o preço").Click();
+        Assert.Equal(new[] { "precos-convenio" }, host.Navegacoes);
+
+        LinhaDoRepasse(tela, medico).QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Apurar").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 1);
+        Assert.Contains("2 sessões de convênio estão sem preço na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por elas.",
+            tela.Find(".modal").TextContent);
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assert.Equal(new[] { "precos-convenio", "precos-convenio" }, host.Navegacoes);
+
+        using var leitura = Db();
+        Assert.False(leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id), "nada foi apurado com R$ 0,00 calado");
+    }
+
+    private static AngleSharp.Dom.IElement LinhaDoRepasse(IRenderedComponent<Raiz> tela, Profissional medico)
+        => tela.FindAll("section[aria-label='Repasse por profissional'] tbody tr")
+            .Single(l => l.QuerySelector("span.principal")?.TextContent.Contains(medico.Nome, StringComparison.Ordinal) == true);
+
     private const string NomeRepetido = "Unimed Costa do Sol D110";
 
     private static AngleSharp.Dom.IElement Janela(IRenderedComponent<Raiz> tela, string rotulo)
@@ -246,10 +293,22 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     /// </summary>
     private async Task<Profissional> SessoesSemRegraAsync(string nome, string codigo, Convenio familia, TipoCodigo tipo, params DateOnly[] dias)
     {
-        using var db = Db();
         var medico = new Profissional { Nome = $"{nome} {Guid.NewGuid().ToString("N")[..6]}" };
+        using (var db = Db())
+        {
+            db.Add(medico);
+            await db.SaveChangesAsync();
+        }
+        await SessoesDoMedicoAsync(medico, codigo, familia, tipo, dias);
+        return medico;
+    }
+
+    /// <summary>Sessões REALIZADAS de um paciente novo do convênio pedido, atendidas pelo médico, nos dias pedidos.</summary>
+    private async Task SessoesDoMedicoAsync(Profissional medico, string codigo, Convenio familia, TipoCodigo tipo, params DateOnly[] dias)
+    {
+        using var db = Db();
         var paciente = new Paciente { Nome = $"Paciente {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
-        db.AddRange(medico, paciente);
+        db.Add(paciente);
         await db.SaveChangesAsync();
         foreach (var dia in dias.Distinct())
         {
@@ -269,7 +328,6 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
             });
             await db.SaveChangesAsync();
         }
-        return medico;
     }
 
     /// <summary>Um atendimento de convênio HOJE, para o mês corrente ter a linha que o teste clica.</summary>
@@ -288,7 +346,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
 
     private ClinicaDbContext Db() => new(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_banco.Conexao).Options);
 
-    private TestContext Contexto()
+    private TestContext Contexto(HostMudo? host = null)
     {
         var ctx = new TestContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -300,7 +358,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
             ctx.Services.Remove(d);
         ctx.Services.AddDbContext<ClinicaDbContext>(o => o.UseSqlite(_banco.Conexao));
         ctx.Services.AddTelasBlazor();
-        ctx.Services.AddSingleton<IHostDaTela>(new HostMudo());
+        ctx.Services.AddSingleton<IHostDaTela>(host ?? new HostMudo());
         return ctx;
     }
 
@@ -340,7 +398,9 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         public Task<string?> SalvarEAbrirAsync(byte[] c, string n, string f, string e) => Task.FromResult<string?>(null);
         public Task<ArquivoEscolhido?> EscolherArquivoAsync(string f, string t) => Task.FromResult<ArquivoEscolhido?>(null);
         public Task<bool> CopiarAsync(string texto) => Task.FromResult(true);
-        public Task<bool> NavegarAsync(string chave) => Task.FromResult(false);
+        /// <summary>As telas que a tela pediu para abrir, em ordem.</summary>
+        public List<string> Navegacoes { get; } = [];
+        public Task<bool> NavegarAsync(string chave) { Navegacoes.Add(chave); return Task.FromResult(false); }
         public Task<bool> AbrirEnderecoAsync(string url) => Task.FromResult(false);
         public Task<bool> AbrirFichaDoPacienteAsync(int pacienteId) => Task.FromResult(false);
         public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);

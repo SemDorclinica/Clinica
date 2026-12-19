@@ -84,6 +84,14 @@
                                         {
                                             <div class="suave tom-perigo">@l.ItensSemRegra sem regra, fora do valor</div>
                                         }
+                                        @if (l.SessoesSemPreco > 0 && l.Apuracao is null)
+                                        {
+                                            @* D98: base zero é preço que falta; no percentual, o repasse delas sairia R$ 0,00. *@
+                                            <div class="suave @(l.SessoesSemPrecoNoPercentual > 0 ? "tom-perigo" : null)">
+                                                @ContaDoRepasseDoMes.SemPreco(l.SessoesSemPreco) ·
+                                                <button type="button" class="link" @onclick="IrParaTabelaDePrecoAsync">Cadastrar o preço</button>
+                                            </div>
+                                        }
                                     </td>
                                     <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
@@ -224,6 +232,8 @@
 
     private Task IrParaRegrasAsync() => Host.NavegarAsync("repasse-medico");
 
+    private Task IrParaTabelaDePrecoAsync() => Host.NavegarAsync("precos-convenio");
+
     // A planilha que vai ao profissional e ao contador: as sessões do mês e o total de cada um.
     private async Task ExportarAsync()
     {
@@ -246,10 +256,26 @@
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         var mes = _mes;
-        if (!await Dialogos.ConfirmarAsync("Apurar repasse",
-                $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.Sessoes} sessões de {Formato.Mes(mes)}?"
-                + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null),
-                confirmar: "Apurar")) return;
+        // D98: no percentual, o código sem preço sairia R$ 0,00 e o serviço recusa; a tela diz antes e leva à tabela.
+        if (l.SessoesSemPrecoNoPercentual > 0)
+        {
+            if (await Dialogos.ConfirmarAsync("Apurar repasse", ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(l.SessoesSemPrecoNoPercentual),
+                    confirmar: "Cadastrar o preço", voltar: "Voltar"))
+                await IrParaTabelaDePrecoAsync();
+            return;
+        }
+        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.Sessoes} sessões de {Formato.Mes(mes)}?"
+                       + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null);
+        if (l.SessoesSemPreco > 0)
+        {
+            // Sem preço só em regra de valor fixo: o repasse não muda, e a confirmação leva à tabela também.
+            var escolha = await Dialogos.EscolherAsync("Apurar repasse",
+                $"{pergunta} {ContaDoRepasseDoMes.SemPreco(l.SessoesSemPreco)}: o valor fixo não depende do preço.",
+                ["Apurar", "Cadastrar o preço"]);
+            if (escolha == 1) await IrParaTabelaDePrecoAsync();
+            if (escolha != 0) return;
+        }
+        else if (!await Dialogos.ConfirmarAsync("Apurar repasse", pergunta, confirmar: "Apurar")) return;
         _ocupado = true;
         try
         {
