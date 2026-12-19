@@ -288,4 +288,17 @@ public static class CentralDeDocumentosNaTela
             noAr,
             PodeMexer(e, acessos));
     }
+    /// <summary>D175: a pergunta de quem é a folha montada, quando o login não tem profissional (recepção, direção).</summary>
+    public const string DeQuemEAMontada = "De quem é este documento? Ele sai com o nome do profissional escolhido.";
+
+    /// <summary>
+    /// D175 (F10.12): o relatório de evolução e a anamnese montados pela central saíam como "balcão", sem o profissional,
+    /// mesmo emitidos por ele. A folha sai no nome do <paramref name="profissionalId"/> — o da sessão, como a ficha do
+    /// atendimento e o posto já fazem; sem profissional no login, a tela pergunta de quem é antes de chamar aqui.
+    /// </summary>
+    public static Task<DocumentoClinico> EmitirMontadaAsync(
+        DocumentoClinicoService servico, TipoDocumentoClinico tipo, int pacienteId, int? profissionalId, string? operador)
+        => tipo == TipoDocumentoClinico.RelatorioEvolucao
+            ? servico.EmitirRelatorioEvolucaoAsync(pacienteId, profissionalId, operador: operador)
+            : servico.EmitirAnamneseAsync(pacienteId, profissionalId, operador: operador);
 }

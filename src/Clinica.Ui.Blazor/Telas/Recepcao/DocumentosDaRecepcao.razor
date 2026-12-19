@@ -788,17 +788,29 @@
         if (!Exigir(folha.PermissaoEmitir, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
         if (_paciente is not { } p || folha.TipoClinico is not { } tipo || Previa is not { } pr) return;
 
+        // D175: a folha sai no nome de quem a emite (o profissional da sessão); sem profissional no login, pergunta.
+        var profissionalId = SessaoUsuario.Atual.ProfissionalId;
+        if (profissionalId is null)
+        {
+            IReadOnlyList<Profissional> ativos;
+            using (var escopo = Escopo())
+                ativos = await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
+            if (ativos.Count > 0)
+            {
+                var escolha = await Dialogos.EscolherAsync(folha.Rotulo, CentralDeDocumentosNaTela.DeQuemEAMontada,
+                    ativos.Select(a => a.Nome).ToList());
+                if (escolha is not { } i) return;
+                profissionalId = ativos[i].Id;
+            }
+        }
+
         if (!await Dialogos.ConfirmarAsync(folha.Rotulo, $"Para: {pr.ParaQuem}\n\n{pr.OQueAcontece}\n\n{pr.Garantias}",
                 confirmar: "Emitir")) return;
 
         DocumentoClinico emitido;
         using (var escopo = Escopo())
-        {
-            var servico = escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>();
-            emitido = tipo == TipoDocumentoClinico.RelatorioEvolucao
-                ? await servico.EmitirRelatorioEvolucaoAsync(p.Id, operador: Operador)
-                : await servico.EmitirAnamneseAsync(p.Id, operador: Operador);
-        }
+            emitido = await CentralDeDocumentosNaTela.EmitirMontadaAsync(
+                escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>(), tipo, p.Id, profissionalId, Operador);
 
         await CarregarAsync();
         Notificacoes.Sucesso($"{folha.Rotulo} {emitido.Numero} emitido(a).");
