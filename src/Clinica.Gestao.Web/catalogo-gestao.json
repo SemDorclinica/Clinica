@@ -15,6 +15,12 @@
      "precos",
      "conformidade",
      "direcao-administracao"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    },
    {
@@ -30,6 +36,12 @@
      "faturamento-gerencial",
      "faturamento-relatorios",
      "faturamento-parametros"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    },
    {
@@ -59,6 +71,25 @@
      "receituario",
      "consultorio-enfermagem",
      "consultorio-meus-numeros"
+    ],
+    "doApp": [
+     {
+      "chave": "pacientes",
+      "abas": [
+       "consultorio-pacientes"
+      ]
+     },
+     {
+      "chave": "prontuario-geral",
+      "abas": [
+       "consultorio-prontuarios",
+       "consultorio-exames"
+      ]
+     },
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    }
   ],

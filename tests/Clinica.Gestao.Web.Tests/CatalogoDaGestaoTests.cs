@@ -175,6 +175,31 @@ public sealed class CatalogoDaGestaoTests
         Assert.False(m.Conhece("painel-direcao"));
     }
 
+    // D156 (F10.11): o "Prontuário › Registros e pendências" do app Consultório não existia no Clínico da web —
+    // a chave do composto é a da Recepção, e a dedupe do Gerente o punha só lá. Quem vê só o Clínico recebe o
+    // item com as abas do app (sem o "Por paciente" da Recepção); o Gerente continua com uma linha só.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void D156_quem_atende_tem_o_Prontuario_do_app_Consultorio_com_as_abas_do_app(bool v2)
+    {
+        var catalogo = v2 ? CatalogoDaGestao.EmbutidoV2() : Catalogo;
+        var m = new MolduraDaGestao(catalogo, Sessao(PerfilAcesso.Profissional), () => { });
+        var clinico = Assert.Single(m.Barra);
+        Assert.Contains(clinico.Itens, i => i.Chave == "prontuario-geral" && i.Rotulo == "Prontuário");
+        Assert.True(m.Conhece("consultorio-prontuarios"));
+        Assert.True(m.Conhece("consultorio-exames"));
+        Assert.False(m.Conhece("prontuario"));
+        m.Navegar("prontuario-geral");
+        Assert.Null(m.FalhaDaTela);
+        Assert.Equal(["Registros e pendências", "Exames"], m.Abas.Select(a => a.Rotulo));
+
+        var gerente = new MolduraDaGestao(catalogo, Sessao(PerfilAcesso.Gerente), () => { });
+        Assert.Single(gerente.Barra.SelectMany(g => g.Itens), i => i.Chave == "prontuario-geral");
+        gerente.Navegar("prontuario-geral");
+        Assert.Contains("Por paciente", gerente.Abas.Select(a => a.Rotulo));
+    }
+
     [Theory]
     [InlineData(PerfilAcesso.Enfermagem)]
     [InlineData(PerfilAcesso.Financeiro)]

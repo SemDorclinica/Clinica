@@ -22,7 +22,15 @@ public sealed class CatalogoDaGestao
     /// </param>
     public sealed record Item(string Chave, string Rotulo, string? Descricao, bool Oculto,
         Permissao Requer, Permissao RequerAlgum, PerfilAcesso? PerfilExclusivo, Aba[] Abas, Type? Tela, Aba[] Atalhos);
-    public sealed record Area(string Rotulo, string[] Itens);
+    /// <param name="DoApp">
+    /// D156: os itens que o app desta área também publica, mas que a dedupe do Gerente pôs noutra área (o
+    /// "Prontuário" e os "Pacientes" do Consultório moram na Recepção). Só quem vê APENAS esta área os recebe
+    /// na barra, com as abas que o app dá a eles.
+    /// </param>
+    public sealed record Area(string Rotulo, string[] Itens, ItemDoApp[] DoApp);
+
+    /// <summary>Um item do app da área que mora noutra área do catálogo, com as abas do app (D156).</summary>
+    public sealed record ItemDoApp(string Chave, string[] Abas);
 
     public IReadOnlyList<Area> Areas { get; }
     private readonly Dictionary<string, Item> _itens;
@@ -32,7 +40,11 @@ public sealed class CatalogoDaGestao
         using var doc = JsonDocument.Parse(json);
         var app = doc.RootElement[0];
         Areas = app.GetProperty("barra").EnumerateArray()
-            .Select(g => new Area(g.GetProperty("rotulo").GetString()!, g.GetProperty("itens").EnumerateArray().Select(x => x.GetString()!).ToArray()))
+            .Select(g => new Area(g.GetProperty("rotulo").GetString()!, g.GetProperty("itens").EnumerateArray().Select(x => x.GetString()!).ToArray(),
+                g.TryGetProperty("doApp", out var doApp)
+                    ? doApp.EnumerateArray().Select(d => new ItemDoApp(d.GetProperty("chave").GetString()!,
+                        d.GetProperty("abas").EnumerateArray().Select(x => x.GetString()!).ToArray())).ToArray()
+                    : []))
             .ToList();
         _itens = app.GetProperty("itens").EnumerateArray().Select(i => new Item(
                 i.GetProperty("chave").GetString()!,

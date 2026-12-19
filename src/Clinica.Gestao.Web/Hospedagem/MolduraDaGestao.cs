@@ -31,6 +31,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private readonly AcessoAoPortal.GestaoDoPerfil? _perfil;
     private readonly HashSet<string> _daArea;
     private readonly HashSet<string> _abas;
+    // D156: os itens do app da área que moram noutra área (o Prontuário do Consultório), com as abas do app.
+    private readonly Dictionary<string, HashSet<string>> _doApp;
     private CatalogoDaGestao.Item? _pai;
     private int _aba;
     private Notificacoes? _notificacoes;
@@ -58,6 +60,16 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
+        // D156: só quem vê UMA área recebe os itens do app dela que a dedupe pôs noutra (o Gerente já os tem).
+        _doApp = _perfil is { Area: not null }
+            ? _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.DoApp).Where(d => !_daArea.Contains(d.Chave))
+                .GroupBy(d => d.Chave).ToDictionary(g => g.Key, g => g.SelectMany(d => d.Abas).ToHashSet())
+            : [];
+        foreach (var (chave, abas) in _doApp)
+        {
+            _daArea.Add(chave);
+            _daArea.UnionWith(abas);
+        }
         // As chaves que são aba de algum composto: elas são do composto, não da navegação (NoPerfil).
         _abas = _catalogo.Todos.SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var pedida = NavegacaoDaGestao.ChaveValida(telaInicial);
@@ -110,7 +122,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     // O gerente que também atende (nov/2026): o portal o traz à gestão primeiro, e o "Meu dia" é a
     // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
     public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas.Where(DoPerfil)
-        .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
+        .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Concat(a.DoApp.Select(d => d.Chave).Where(_doApp.ContainsKey))
+            .Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
             .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave,
                 _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null)).ToList()))
         .Where(g => g.Itens.Count > 0)
@@ -148,7 +161,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     // Cada aba passa também pelo perfil (D21), não só pelos bits.
     private IEnumerable<CatalogoDaGestao.Aba> AbasVisiveis(CatalogoDaGestao.Item i)
-        => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && NoPerfil(d) && CatalogoDaGestao.Alcanca(d, _sessao));
+        => i.Abas.Where(a => (!_doApp.TryGetValue(i.Chave, out var doApp) || doApp.Contains(a.Chave))
+            && _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && NoPerfil(d) && CatalogoDaGestao.Alcanca(d, _sessao));
 
     // A tela inicial do perfil (a Recepção abre na Agenda do dia) — se os bits dela a alcançam;
     // senão, a primeira do menu, como para o Gerente.

@@ -18,6 +18,12 @@
      "v2-estoque",
      "v2-resultados",
      "v2-administracao"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    },
    {
@@ -48,6 +54,25 @@
      "receituario",
      "consultorio-enfermagem",
      "consultorio-meus-numeros"
+    ],
+    "doApp": [
+     {
+      "chave": "pacientes",
+      "abas": [
+       "consultorio-pacientes"
+      ]
+     },
+     {
+      "chave": "prontuario-geral",
+      "abas": [
+       "consultorio-prontuarios",
+       "consultorio-exames"
+      ]
+     },
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    }
   ],

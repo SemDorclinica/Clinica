@@ -206,6 +206,9 @@ def faturamento(arquivo, consts):
 def gerar(modulos=MODULOS, areas=AREAS, v2=False):
     consts = constantes((SRC / 'Clinica.Desktop.Shell/Modulos/ChavesSuite.cs').read_text(encoding='utf-8'), 'ChavesSuite.')
     itens, componentes, area_de = {}, {}, {}
+    # D156: o item que o módulo publica e cuja chave já é de OUTRA área (a dedupe do Gerente). O Gerente vê
+    # a linha uma vez só; quem só tem esta área (o Profissional no Clínico) precisa dele, com as abas do módulo.
+    do_app = {}
     for modulo, area in modulos:
         arquivo = (SRC / f'Clinica.Modulo.{modulo}/Modulo/Modulo{modulo}.cs').read_text(encoding='utf-8')
         locais = {**consts, **constantes(arquivo)}
@@ -221,6 +224,8 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         for i in lista:
             # Como o shell do Gerente: a mesma chave publicada por dois módulos vira UMA linha (a do primeiro).
             if i['chave'] in itens:
+                if area_de[i['chave']] != area and not i['oculto']:
+                    do_app.setdefault(area, []).append((i['chave'], [a['chave'] for a in i['abas']]))
                 continue
             itens[i['chave']] = i
             area_de[i['chave']] = area
@@ -282,7 +287,16 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         if v2 and area == 'Gestão':
             ordem = [st['chave'] for st in setores]
             lista = ordem + [c for c in lista if c not in ordem]
-        barra.append({'rotulo': area, 'direto': None, 'itens': lista})
+        grupo = {'rotulo': area, 'direto': None, 'itens': lista}
+        proprios = []
+        for c, abas in do_app.get(area, []):
+            # A aba de um item visível já aparece dentro do pai (a mesma regra da barra), e a chave entra uma vez.
+            if c in itens and not itens[c]['oculto'] and c not in lista and c not in abas_de_visiveis \
+                    and c not in {x['chave'] for x in proprios}:
+                proprios.append({'chave': c, 'abas': [a for a in abas if a in itens]})
+        if proprios:
+            grupo['doApp'] = proprios
+        barra.append(grupo)
     for i in itens.values():
         i.pop('_inicial', None)
     return [{
