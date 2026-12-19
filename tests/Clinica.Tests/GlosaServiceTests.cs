@@ -59,6 +59,33 @@ public class GlosaServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task D75_glosa_sobre_glosa_em_aberto_so_troca_com_confirmacao_e_sem_ela_nada_muda()
+    {
+        var codigo = await CriarCodigoBaixadoAsync();
+        var glosas = new GlosaService(_repo);
+        await glosas.RegistrarAsync(codigo.Id, new DateOnly(2026, 7, 20), null, "1810");
+
+        // F1.5: o formulário mostra a glosa em aberto antes de trocar.
+        var frase = await glosas.GlosaEmAbertoAsync(codigo.Id);
+        frase.Should().Contain("1810").And.Contain("20/07/2026");
+
+        // Sem confirmar, a 1810 continua, com a data e o prazo dela.
+        await FluentActions.Awaiting(() => glosas.RegistrarAsync(codigo.Id, new DateOnly(2026, 7, 25), null, "2001")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage("*1810*confirme a troca*");
+        _db.ChangeTracker.Clear();
+        var depoisDaRecusa = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == codigo.Id);
+        depoisDaRecusa.MotivoGlosaCodigo.Should().Be("1810");
+        depoisDaRecusa.DataGlosa.Should().Be(new DateOnly(2026, 7, 20));
+
+        // Com a confirmação, troca, e a trilha guarda a anterior.
+        await glosas.RegistrarAsync(codigo.Id, new DateOnly(2026, 7, 25), null, "2001", "gerente", trocarAGlosaEmAberto: true);
+        _db.ChangeTracker.Clear();
+        (await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == codigo.Id)).MotivoGlosaCodigo.Should().Be("2001");
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "Glosa").OrderBy(e => e.Id).ToListAsync())
+            .Last().Detalhe.Should().Contain("trocou a glosa anterior (motivo 1810, de 20/07/2026)");
+    }
+
+    [Fact]
     public async Task NaoPodeGlosarGuiaNaoFaturada()
     {
         var p = new Paciente { Nome = "P", Convenio = Convenio.Amil, Sexo = Sexo.Masculino };
