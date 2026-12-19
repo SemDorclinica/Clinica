@@ -31,6 +31,10 @@ const pagina = await navegador.newPage({ viewport: { width: 1366, height: 900 },
 pagina.setDefaultTimeout(20000);
 const errosDoNavegador = [];
 pagina.on('pageerror', e => errosDoNavegador.push(e.message));
+const consoleComErro = [];
+pagina.on('console', m => { if (m.type() === 'error') consoleComErro.push(m.text().slice(0, 300)); });
+// O passo em que o roteiro está: numa falha, diz onde parou (a foto do artefato nem sempre se baixa).
+let passo = 'abrir a tela';
 // A /aula vem pré-renderizada: as abas e os botões já estão no HTML antes de o circuito existir, e um
 // clique dado nessa hora não faz nada (foi a falha do CI de 19/12/2026). O que diz que a tela responde
 // é o primeiro desenho que o circuito manda pelo WebSocket.
@@ -53,6 +57,7 @@ for (const arquivo of ['gestao-web.js', 'inicio-da-gestao.js'])
 const aba = nome => pagina.getByRole('tab', { name: new RegExp('^' + nome) });
 // Clica na aba até ela ficar marcada: um clique que chega antes de o circuito responder se perde calado.
 const abrirAba = async nome => {
+  passo = `abrir a aba ${nome}`;
   for (let tentativa = 0; tentativa < 10; tentativa++) {
     await aba(nome).click();
     if (await pagina.waitForFunction(n => [...document.querySelectorAll('[role="tab"]')]
@@ -71,7 +76,10 @@ const dia = desloca => {
 
 const fecharComCliqueDuplo = async (nomeDaAba, rotuloDoBotao, data, motivo) => {
   await abrirAba(nomeDaAba);
-  await pagina.getByRole('button', { name: rotuloDoBotao }).first().click();
+  passo = `clicar em "${rotuloDoBotao}"`;
+  // O primeiro botão LIGADO: o de uma sala ou profissional inativo nasce desligado.
+  await pagina.locator(`button[aria-label="${rotuloDoBotao}"]:not([disabled])`).first().click();
+  passo = `${nomeDaAba}: preencher o diálogo`;
   const form = pagina.locator('.modal').filter({ hasText: 'Fechar a agenda' });
   await form.waitFor();
   const antes = await contagemDaAgendaFechada();
@@ -111,7 +119,27 @@ try {
   await fecharComCliqueDuplo('Profissionais', 'Fechar a agenda deste profissional', dia(231), `TESTE D144 profissional ${marca}`);
   conferir(errosDoNavegador.length === 0, `nenhum erro de script na página (${errosDoNavegador.slice(0, 2).join(' | ') || 'nenhum'})`);
 } catch (e) {
-  conferir(false, 'o roteiro andou até o fim: ' + e.message.split('\n')[0]);
+  conferir(false, `o roteiro andou até o fim (parou em: ${passo}): ` + e.message.split('\n')[0]);
+  const estado = await pagina.evaluate(() => {
+    const erroUi = document.getElementById('blazor-error-ui');
+    const abaSalas = [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.trim().startsWith('Salas'));
+    const r = abaSalas?.getBoundingClientRect();
+    const porCima = r ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null;
+    const botoes = [...document.querySelectorAll('button[aria-label^="Fechar a agenda"]')];
+    const quem = el => { if (!el) return 'nada'; const b = el.getBoundingClientRect();
+      const p = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return p ? `${p.tagName}#${p.id}.${String(p.className).slice(0, 60)} em ${Math.round(b.x)},${Math.round(b.y)}` : `fora da janela em ${Math.round(b.x)},${Math.round(b.y)}`; };
+    return {
+      avisoDeErro: erroUi ? getComputedStyle(erroUi).display : 'ausente',
+      caixaDeReconexao: document.getElementById('components-reconnect-modal')?.className ?? 'ausente',
+      porCimaDaAba: porCima ? `${porCima.tagName}#${porCima.id}.${String(porCima.className).slice(0, 60)}` : 'nada',
+      abas: [...document.querySelectorAll('[role="tab"]')].map(t => `${t.textContent.trim().slice(0, 25)}=${t.getAttribute('aria-selected')}`).join(' | '),
+      porCimaDoBotao: quem(botoes.find(b => !b.disabled && b.getAttribute('aria-label') !== 'Fechar a agenda')),
+      botoes: botoes.map(b => `${b.getAttribute('aria-label')}${b.disabled ? ' (desligado)' : ''}`).slice(0, 6).join(' | ') || 'nenhum',
+    };
+  }).catch(x => ({ falhou: x.message }));
+  console.log('      estado da tela: ' + JSON.stringify(estado));
+  console.log('      erros do console: ' + (consoleComErro.slice(0, 5).join(' | ') || 'nenhum'));
   mkdirSync(fotos, { recursive: true });
   await pagina.screenshot({ path: path.join(fotos, 'fechar-agenda-duplo-clique-falha.png') }).catch(() => {});
 } finally {
