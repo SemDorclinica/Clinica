@@ -13,7 +13,7 @@ public sealed partial class PostoTabletService
             Permissao.RegistrarEvolucaoEnfermagem, async u => {
                 if (p.AgendamentoId <= 0 || p.Observacoes is not { Length: >= 1 and <= 20 })
                     throw ErroFormularioTablet.Criar("Escolha a sessão e informe de 1 a 20 observações por envio.");
-                var autor = new IdentificacaoExecutante(u.Id, u.Nome, u.Profissional!.RegistroConselho);
+                var autor = new IdentificacaoExecutante(u.Id, IdentificacaoExecutante.NomeNoRegistro(u.Nome, u.Profissional?.Nome), u.Profissional!.RegistroConselho);
                 autor.Exigir("registrar as observações de enfermagem");
                 var servico = new EvolucaoEnfermagemService(repo);
                 var ids = new List<int>();
@@ -117,7 +117,7 @@ public sealed partial class PostoTabletService
             var agendamento = p.AgendamentoId ?? (p.RetificaId is {} anteriorId
                 ? await db.EvolucoesEnfermagem.Where(e => e.Id == anteriorId && e.PacienteId == paciente).Select(e => e.AgendamentoId).SingleOrDefaultAsync(ct) : null);
             Textos(4000,p.Texto);Textos(300,p.AlergiaObservada);Textos(500,p.Motivo);
-            var autor=new IdentificacaoExecutante(u.Id,u.Nome,u.Profissional!.RegistroConselho);autor.Exigir("registrar a evolução de enfermagem");
+            var autor=new IdentificacaoExecutante(u.Id,IdentificacaoExecutante.NomeNoRegistro(u.Nome,u.Profissional?.Nome),u.Profissional!.RegistroConselho);autor.Exigir("registrar a evolução de enfermagem");
             var servico=new EvolucaoEnfermagemService(repo);
             EvolucaoEnfermagem e;
             if(p.RetificaId is {} id) {

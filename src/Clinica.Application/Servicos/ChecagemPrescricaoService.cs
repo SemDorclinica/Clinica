@@ -14,6 +14,14 @@ namespace Clinica.Application.Servicos;
 public sealed record IdentificacaoExecutante(int? UsuarioId, string Nome, string? Conselho = null, string? Cpf = null)
 {
     /// <summary>
+    /// D103 (homologação 19/12/2026): o nome que o registro leva. Com profissional vinculado, o nome DELE (o mesmo da
+    /// prescrição, do PDF e da gestão, ao lado do conselho); sem vínculo, o da conta. Antes o posto assinava com o nome
+    /// da conta ("Gerente Teste…") e a gestão com o do profissional, e quem lia não sabia que era a mesma pessoa.
+    /// </summary>
+    public static string NomeNoRegistro(string nomeDaConta, string? nomeDoProfissional)
+        => string.IsNullOrWhiteSpace(nomeDoProfissional) ? nomeDaConta : nomeDoProfissional.Trim();
+
+    /// <summary>
     /// ⚠️ RECUSA sem o registro no conselho (parcela 72) — COFEN 429/2012.
     ///
     /// Por que isto é uma recusa e não um aviso

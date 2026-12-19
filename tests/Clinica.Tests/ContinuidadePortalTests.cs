@@ -41,7 +41,7 @@ public sealed partial class AtendimentoTabletTests
         Assert.Equal(original,await Posto.RegistrarEnfermagemAsync(sessao,horario.PacienteId,p,default));
         var r=await Posto.RegistrarEnfermagemAsync(sessao,horario.PacienteId,p with {Idempotencia=Guid.NewGuid(),Texto="Observação corrigida",RetificaId=original.Id,Motivo="Correção de teste"},default);
         var antigo=await db.EvolucoesEnfermagem.SingleAsync(e=>e.Id==original.Id);Assert.Equal("Observação fictícia",antigo.Texto);
-        var novo=await db.EvolucoesEnfermagem.SingleAsync(e=>e.Id==r.Id);Assert.Equal(original.Id,novo.RetificaEvolucaoId);Assert.Equal(usuario.Nome,novo.AutorNome);Assert.Equal(120,novo.PressaoSistolica);
+        var novo=await db.EvolucoesEnfermagem.SingleAsync(e=>e.Id==r.Id);Assert.Equal(original.Id,novo.RetificaEvolucaoId);Assert.Equal(usuario.Profissional!.Nome,novo.AutorNome);/* D103: o nome do profissional */Assert.Equal(120,novo.PressaoSistolica);
         await Posto.RegistrarExameAsync(sessao,horario.PacienteId,new(Guid.NewGuid(),data,"Exame fictício","Não reagente",null,null,null,null),default);
         Assert.Single(await db.ResultadosExame.ToListAsync());
     }

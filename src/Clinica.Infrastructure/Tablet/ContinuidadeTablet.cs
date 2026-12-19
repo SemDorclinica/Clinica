@@ -41,7 +41,7 @@ public sealed partial class PostoTabletService
             .SingleOrDefaultAsync(ct) ?? throw new RecursoClinicoIndisponivel();
         return await Escrever(s, paciente, pedido.Idempotencia, new { id, pedido }, "TabletExecucaoSemAssinatura",
             Permissao.ChecarPrescricao, async u => {
-                new IdentificacaoExecutante(u.Id, u.Nome, u.Profissional!.RegistroConselho, u.Profissional.Cpf)
+                new IdentificacaoExecutante(u.Id, IdentificacaoExecutante.NomeNoRegistro(u.Nome, u.Profissional?.Nome), u.Profissional!.RegistroConselho, u.Profissional.Cpf)
                     .Exigir("concluir a execução");
                 if (!await ContinuidadeSemAssinatura.HabilitadaAsync(repo, ct))
                     throw ErroFormularioTablet.Criar("O modo temporário não está habilitado.");
