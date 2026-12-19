@@ -163,4 +163,22 @@ public class PrecosConvenioNaTelaTests
         PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null).Select(c => c.Codigo).Should().Equal("Amil");
         PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, "velha").Select(c => c.Codigo).Should().Equal("Amil", "Velha");
     }
+
+    [Fact]
+    public void D127_o_preco_novo_lista_so_convenio_que_gera_guia_e_a_regra_de_repasse_segue_com_o_particular()
+    {
+        var catalogo = new[]
+        {
+            new ConvenioCadastro { Codigo = "Amil", Nome = "Amil", Ativo = true },
+            ConvenioCadastro.Particular(),
+            ConvenioCadastro.ADefinir(),
+        };
+
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null, soQuemGeraGuia: true).Select(c => c.Codigo).Should().Equal("Amil");
+        // O Editar de um preço antigo do convênio sem guia abre com o convênio dele, para encerrar a vigência.
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, "ADefinir", soQuemGeraGuia: true).Select(c => c.Codigo)
+            .Should().Equal("Amil", "ADefinir");
+        // A Regra de repasse continua oferecendo o Particular.
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null).Should().Contain(c => c.Codigo == ConvenioCadastro.CodigoParticular);
+    }
 }

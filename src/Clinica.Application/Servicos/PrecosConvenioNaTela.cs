@@ -170,10 +170,16 @@ public static class PrecosConvenioNaTela
     /// preço quando ele foi desligado depois. O WPF oferecia só os ativos, e o preço de uma
     /// operadora desligada abria com o convênio em branco e recusava o Salvar ("Escolha o
     /// convênio"), sem jeito de corrigir nem de encerrar a vigência dele.
+    ///
+    /// D127: com <paramref name="soQuemGeraGuia"/> (o formulário de PREÇO), só o convênio que gera guia, como a aba
+    /// Prazos: o preço do Particular e do "A definir" nunca é usado (a sessão deles nasce com o código Não aplicável).
+    /// A Regra de repasse não passa o filtro: lá o Particular faz sentido. O do próprio preço continua oferecido.
     /// </summary>
     public static IReadOnlyList<ConvenioCadastro> ConveniosDoFormulario(
-        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual)
-        => catalogo.Where(c => c.Ativo
+        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual, bool soQuemGeraGuia = false)
+        => catalogo.Where(c => (c.Ativo
+                                && (!soQuemGeraGuia
+                                    || (c.GeraGuia && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase))))
                                || (codigoAtual is not null
                                    && string.Equals(c.Codigo, codigoAtual, StringComparison.OrdinalIgnoreCase)))
             .ToList();

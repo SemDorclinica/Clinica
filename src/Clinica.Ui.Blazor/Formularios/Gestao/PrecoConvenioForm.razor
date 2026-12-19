@@ -150,7 +150,7 @@
                 }
             }
 
-            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo);
+            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo, soQuemGeraGuia: true);
             if (existente is { } p)
             {
                 _convenio = _convenios.FirstOrDefault(c =>
