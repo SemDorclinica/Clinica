@@ -77,6 +77,14 @@ public sealed record DocumentoEmitido(
     /// <summary>Por que esta sessão não cancela o documento (D26) — nulo quando a regra deixa.</summary>
     public string? RecusaCancelar(SessaoUsuario sessao)
         => QuemCancelaODocumento.Recusa(sessao, CriadoPor, ProfissionalId, Assinado, AssinadoPorUsuarioId);
+
+    /// <summary>
+    /// D172: "Alterar (emitir nova versão)" CANCELA o anterior, então só aparece para quem o
+    /// cancela (o estado, o bit do tipo e a regra do D26) — a mesma pergunta do serviço.
+    /// </summary>
+    public bool OfereceNovaVersao(SessaoUsuario sessao)
+        => TipoDocumentoInfo.PermiteNovaVersao(Tipo) && PacienteId is not null
+           && QuemCancelaODocumento.OfereceCancelar(sessao, Tipo, Cancelado, CriadoPor, ProfissionalId, Assinado, AssinadoPorUsuarioId);
 }
 
 public enum AtoDoDocumento { SegundaVia, NovaVersao, Assinar, Enviar, RenovarLink, TirarDoAr, Cancelar }
@@ -146,7 +154,7 @@ public sealed class DocumentosDaRecepcaoIndisponiveis : IDocumentosDaRecepcao
     public AtosDoDocumento Atos(DocumentoEmitido doc)
     {
         var pode = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
-        return new(TipoDocumentoInfo.PermiteNovaVersao(doc.Tipo) && !doc.Cancelado && doc.PacienteId is not null && pode,
+        return new(doc.OfereceNovaVersao(SessaoUsuario.Atual),
             false, false, false, false, !doc.Cancelado && pode && doc.RecusaCancelar(SessaoUsuario.Atual) is null);
     }
 

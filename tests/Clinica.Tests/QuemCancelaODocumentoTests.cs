@@ -251,6 +251,22 @@ public class QuemCancelaODocumentoTests : IDisposable
         (await _repo.ObterDocumentoAsync(daAutora.Id))!.Cancelado.Should().BeTrue("a chefia substitui o de outro");
     }
 
+    /// <summary>D172: o menu só oferece "Alterar (emitir nova versão)" a quem pode substituir.</summary>
+    [Fact]
+    public async Task O_menu_so_oferece_a_nova_versao_a_quem_cancela_o_laudo()
+    {
+        var c = await CadastroAsync();
+        var laudo = DocumentoEmitido.De(await LaudoAsync(c.Paciente, c.DaMedica, "hml.medica"), "Laudo médico", Dia);
+
+        laudo.OfereceNovaVersao(c.Profissional).Should().BeFalse("o laudo é de outro profissional");
+        laudo.OfereceNovaVersao(c.Medica).Should().BeTrue();
+        laudo.OfereceNovaVersao(Gerente).Should().BeTrue("a chefia substitui");
+        using (SessaoUsuario.UsarNesteFluxo(c.Profissional))
+            DocumentosDaRecepcaoIndisponiveis.Instancia.Atos(laudo).NovaVersao.Should().BeFalse();
+        using (SessaoUsuario.UsarNesteFluxo(c.Medica))
+            DocumentosDaRecepcaoIndisponiveis.Instancia.Atos(laudo).NovaVersao.Should().BeTrue();
+    }
+
     [Fact]
     public async Task A_lista_e_os_atos_leem_a_mesma_regra()
     {

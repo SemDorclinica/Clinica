@@ -235,7 +235,8 @@ public sealed class DocumentosDaGestao(
     {
         var pode = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
         return new AtosDoDocumento(
-            NovaVersao: TipoDocumentoInfo.PermiteNovaVersao(doc.Tipo) && !doc.Cancelado && doc.PacienteId is not null && pode,
+            // D172: a nova versão cancela o anterior — só para quem o cancela.
+            NovaVersao: doc.OfereceNovaVersao(SessaoUsuario.Atual),
             // Nov/2026 (autorização do dono): a gestão ASSINA receitas e documentos — SafeID ou A1, pelas rotas do
             // Consultório (AssinaturaNaGestao). Só quem assina vê: bit de prescrever, um tipo que o profissional
             // assina e, desde o D27 (19/12/2026), o documento ser DELE; a autoria a API confere de novo.
