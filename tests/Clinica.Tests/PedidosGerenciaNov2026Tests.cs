@@ -318,7 +318,10 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         a.GuiasSemPreco.Should().Be(1);
         AtendimentosPorProfissionalService.ValorDeTabela(a).Should().Be("R$ 60,00 + parte sem preço");
         r.SemPreco.Should().Be(1);
-        AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should().Contain("Preços por convênio");
+        // D97: o caminho citado existe nos dois menus da Gestão.
+        AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should()
+            .Contain("Gestão › Convênios › Tabela de preço").And.Contain("Gestão › Tabela de preços › Convênios")
+            .And.NotContain("Preços por convênio");
         System.Text.Encoding.ASCII.GetString(AtendimentosPorProfissionalService.Pdf(r, null, "Clínica"), 0, 4).Should().Be("%PDF");
     }
 

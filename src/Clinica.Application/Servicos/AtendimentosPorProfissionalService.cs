@@ -313,7 +313,7 @@ public sealed class AtendimentosPorProfissionalService
     /// </summary>
     public static string? RessalvaSemPreco(int semPreco)
         => semPreco == 0 ? null
-            : $"{semPreco} atendimento(s) de convênio com parte sem preço cadastrado — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em Gerente › Preços por convênio.";
+            : $"{semPreco} atendimento(s) de convênio com parte sem preço cadastrado — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
         ["Profissional", "Data", "Hora", "Paciente", "Convênio", "Procedimento", "Guias", "Valor de tabela", "Recebido no caixa", "Nº atendimento",
