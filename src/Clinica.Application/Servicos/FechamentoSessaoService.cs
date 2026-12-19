@@ -501,6 +501,8 @@ public sealed class FechamentoSessaoService
 
         if (decisao.GerarLancamento)
         {
+            // D80: a falha ao gravar a FORMA de uma entrada que já está no caixa não é "o dinheiro não entrou".
+            var entradaJaNoCaixa = false;
             try
             {
                 if (decisao.Valor is not { } valor || valor <= 0)
@@ -514,6 +516,7 @@ public sealed class FechamentoSessaoService
                 var jaNoCaixa = await EntradasDaSessaoAsync(ag, titularDoCasal, ct);
                 if (jaNoCaixa.FirstOrDefault(l => l.Status == StatusLancamento.Realizado && l.FormaPagamento is null) is { } semForma)
                 {
+                    entradaJaNoCaixa = true;
                     // Dez/2026 (bateria leiga da homologação): a pergunta "como foi pago?" agora GRAVA, na MESMA
                     // entrada — nunca uma segunda. O valor e o "a receber" não mudam por aqui: a entrada já é recebida.
                     if (decisao.FicaAReceber)
@@ -614,7 +617,9 @@ public sealed class FechamentoSessaoService
             catch (Exception ex)
             {
                 Diagnostico.Registrar("Fechamento da sessão — lançamento não pôde ser gravado", ex);
-                avisos.Add(decisao.FicaAReceber
+                avisos.Add(entradaJaNoCaixa
+                    ? $"{AvisoDaFormaNaoGravada} {ex.Message}"
+                    : decisao.FicaAReceber
                     ? $"A conta a receber NÃO foi registrada: {ex.Message}"
                     : $"O dinheiro NÃO entrou no caixa: {ex.Message}");
             }
@@ -632,6 +637,10 @@ public sealed class FechamentoSessaoService
     }
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>D80: o dinheiro já está no caixa; o que não gravou foi a forma. Lançar de novo seria cobrar duas vezes.</summary>
+    public const string AvisoDaFormaNaoGravada =
+        "O dinheiro desta sessão já está no caixa; a forma de pagamento não foi gravada:";
 
     /// <summary>
     /// Qual pacote seria debitado — a MESMA escolha do

@@ -151,6 +151,24 @@ public class FechamentoSessaoNaTelaTests
     }
 
     [Fact]
+    public void D80_os_textos_da_sessao_ja_no_caixa_dizem_o_que_a_tela_mostra()
+    {
+        // (1) O topo: a sessão já está no caixa; não "só entra no sistema por aqui".
+        FechamentoSessaoNaTela.TextoDoParticular(jaNoCaixaSemForma: true).Should().Contain("já está no caixa")
+            .And.NotContain("só entra no sistema por aqui");
+        FechamentoSessaoNaTela.TextoDoParticular(jaNoCaixaSemForma: false).Should().Be(FechamentoSessaoNaTela.TextoParticular);
+
+        // (2) Sem a forma: o "fica a receber" está desligado ali, então não é citado.
+        FechamentoSessaoNaTela.Montar(Entrada(forma: null) with { JaNoCaixaSemForma = true }, out var erro).Should().BeNull();
+        erro.Should().Be(FechamentoSessaoNaTela.ErroSemFormaJaNoCaixa).And.NotContain("fica a receber");
+
+        // (3) Quem não tem o Financeiro não é mandado para ele.
+        FechamentoSessaoNaTela.RodapeDosAvisosDe(podeVerFinanceiro: false).Should().NotContain("módulo Financeiro")
+            .And.Contain("não lance o dinheiro de novo");
+        FechamentoSessaoNaTela.RodapeDosAvisosDe(podeVerFinanceiro: true).Should().Be(FechamentoSessaoNaTela.RodapeDosAvisos);
+    }
+
+    [Fact]
     public void Pago_agora_sem_forma_e_recusado_e_fica_a_receber_nao_pede_forma()
     {
         FechamentoSessaoNaTela.Montar(Entrada(forma: null), out var erro).Should().BeNull();
