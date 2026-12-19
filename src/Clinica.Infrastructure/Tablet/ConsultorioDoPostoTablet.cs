@@ -200,7 +200,7 @@ public sealed partial class PostoTabletService
                 i.Codigo, i.Nome, i.Descricao, i.Fonte, i.Janela, i.Unidade, i.PontuacaoMaxima, i.AceitaItemOmitido,
                 Itens = i.Itens.Select(x => new { x.Codigo, x.Enunciado, Opcoes = x.Opcoes.Select(o => new { o.Valor, o.Rotulo }) })
             }),
-            Aplicadas = aplicadas.Select(a => new { Linha = AvaliacoesNaTela.LinhaDe(a), Cancelada = a.CanceladaEm != null, Versao = VersaoAvaliacao(a) })
+            Aplicadas = aplicadas.Select(a => new { Linha = AvaliacoesNaTela.LinhaDe(a), Versao = VersaoAvaliacao(a) })
         };
     }
 

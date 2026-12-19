@@ -9,7 +9,7 @@ namespace Clinica.Assinaturas.Tests;
 
 /// <summary>
 /// As rotas das telas do Consultório no portal (dez/2026, issue #196), pela porta HTTP de verdade:
-/// sem sessão é 401, a médica da demonstração lê cada tela, aplica uma escala com dois toques e
+/// sem sessão é 401, a médica da demonstração lê cada tela, aplica e cancela uma escala com dois toques e
 /// a enfermeira não abre o cadastro de medicamentos.
 /// </summary>
 public sealed class ConsultorioNoPortalHttpTests
@@ -61,6 +61,19 @@ public sealed class ConsultorioNoPortalHttpTests
             var vazia = await client.PostAsJsonAsync($"/api/posto/pacientes/{paciente}/avaliacoes",
                 new { idempotencia = Guid.NewGuid(), instrumentoCodigo = codigo, respostas = new Dictionary<string, int>(), data = DateOnly.FromDateTime(DateTime.Today) });
             Assert.Equal(HttpStatusCode.BadRequest, vazia.StatusCode);
+
+            // Cancelar, como no app: sai da lista (e da curva) e fica guardada; o toque duplo cancela uma vez.
+            var id = (int)JsonNode.Parse(await primeira.Content.ReadAsStringAsync())!["id"]!;
+            var aplicada = (await Get($"/api/posto/pacientes/{paciente}/avaliacoes"))["aplicadas"]!.AsArray()
+                .First(a => (int)a!["linha"]!["avaliacaoId"]! == id)!;
+            var cancelar = new { idempotencia = Guid.NewGuid(), versao = (string)aplicada["versao"]!, motivo = "Aplicada no paciente errado (fictício)" };
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/posto/pacientes/{paciente}/avaliacoes/{id}/cancelar", cancelar)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/posto/pacientes/{paciente}/avaliacoes/{id}/cancelar", cancelar)).StatusCode);
+            Assert.DoesNotContain((await Get($"/api/posto/pacientes/{paciente}/avaliacoes"))["aplicadas"]!.AsArray(),
+                a => (int)a!["linha"]!["avaliacaoId"]! == id);
+            var semMotivo = await client.PostAsJsonAsync($"/api/posto/pacientes/{paciente}/avaliacoes/{id}/cancelar",
+                new { idempotencia = Guid.NewGuid(), versao = (string)aplicada["versao"]!, motivo = "" });
+            Assert.NotEqual(HttpStatusCode.OK, semMotivo.StatusCode);
 
             await Login("enfermagem.demo");
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/posto/medicamentos")).StatusCode);
