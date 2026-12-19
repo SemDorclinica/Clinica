@@ -107,6 +107,27 @@ internal static class RotasPostoTablet
             =>Results.Ok(await svc.CancelarInfusaoAsync(await sessao(c,portal),id,pedido,c.RequestAborted)));
         g.MapPost("/infusoes/{id:int}/devolver",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,DevolverInfusaoTablet pedido)
             =>Results.Ok(await svc.DevolverInfusaoAsync(await sessao(c,portal),id,pedido,c.RequestAborted)));
+        // As telas do Consultório no portal (dez/2026, issue #196): mesmas regras do app, ver ConsultorioDoPostoTablet.
+        g.MapGet("/semana",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,DateOnly? data)
+            =>Results.Ok(await svc.SemanaAsync(await sessao(c,portal),data,c.RequestAborted)));
+        g.MapGet("/numeros",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,string? periodo)
+            =>Results.Ok(await svc.NumerosAsync(await sessao(c,portal),periodo,c.RequestAborted)));
+        g.MapGet("/exames",async(HttpContext c,PortalTabletService portal,PostoTabletService svc)
+            =>Results.Ok(await svc.PedidosDeExameAsync(await sessao(c,portal),c.RequestAborted)));
+        g.MapGet("/prontuarios",async(HttpContext c,PortalTabletService portal,PostoTabletService svc)
+            =>Results.Ok(await svc.ProntuariosAsync(await sessao(c,portal),c.RequestAborted)));
+        g.MapGet("/medicamentos",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,string? busca)
+            =>Results.Ok(await svc.MedicamentosAsync(await sessao(c,portal),busca,c.RequestAborted)));
+        g.MapPost("/medicamentos",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,MedicamentoTablet p)
+            =>Results.Ok(await svc.SalvarMedicamentoAsync(await sessao(c,portal),p,c.RequestAborted)));
+        g.MapGet("/pacientes/{id:int}/evolucao-dor",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id)
+            =>Results.Ok(await svc.EvolucaoDaDorAsync(await sessao(c,portal),id,c.RequestAborted)));
+        g.MapGet("/pacientes/{id:int}/avaliacoes",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,string? instrumento,bool? todos)
+            =>Results.Ok(await svc.AvaliacoesAsync(await sessao(c,portal),id,instrumento,todos??false,c.RequestAborted)));
+        g.MapPost("/pacientes/{id:int}/avaliacoes",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,AvaliacaoTablet p)
+            =>Results.Ok(await svc.AplicarAvaliacaoAsync(await sessao(c,portal),id,p,c.RequestAborted)));
+        g.MapPost("/pacientes/{id:int}/avaliacoes/{avaliacao:int}/cancelar",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,int avaliacao,CancelarRegistroTablet p)
+            =>Results.Ok(await svc.CancelarAvaliacaoAsync(await sessao(c,portal),id,avaliacao,p,c.RequestAborted)));
         g.MapPost("/infusoes/{id:int}/horarios",async(HttpContext c,PortalTabletService portal,PostoTabletService svc,int id,CorrigirHorariosInfusaoTablet pedido)
             =>Results.Ok(await svc.CorrigirHorariosInfusaoAsync(await sessao(c,portal),id,pedido,c.RequestAborted)));
     }
