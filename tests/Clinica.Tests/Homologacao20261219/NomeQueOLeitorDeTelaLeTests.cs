@@ -38,6 +38,20 @@ public class NomeQueOLeitorDeTelaLeTests
         Ler("src/Clinica.Ui.Blazor/Telas/Recepcao/GradeDaAgenda.razor").Should().Contain("aria-label=\"@b.NomeAcessivel\"");
     }
 
+    // D59 (F10.3): o cartão cancelado da Grade só mudava de cor; o nome lido não dizia o status.
+    [Fact]
+    public void Cartao_cancelado_da_Grade_diz_o_status_e_sai_riscado()
+    {
+        GradeDaAgendaNaTela.RotuloDoCartao("Ana Teste", [], Clinica.Domain.Entities.StatusAgendamento.Cancelado)
+            .Should().Be("Abrir o horário de Ana Teste, cancelado");
+        GradeDaAgendaNaTela.RotuloDoCartao("Ana Teste", [], Clinica.Domain.Entities.StatusAgendamento.Faltou)
+            .Should().Be("Abrir o horário de Ana Teste, faltou");
+        GradeDaAgendaNaTela.RotuloDoCartao("Ana Teste", [], Clinica.Domain.Entities.StatusAgendamento.Agendado)
+            .Should().Be("Abrir o horário de Ana Teste");
+        Ler("src/Clinica.Ui.Blazor/Telas/Recepcao/GradeDaAgenda.razor").Should().Contain("RotuloDoCartao(c.Paciente, selosVencido, c.Situacao)");
+        Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-grade.css").Should().Contain(".rg-cartao.grupo-cancelado .rg-titulo{text-decoration:line-through}");
+    }
+
     private static string Ler(string rel)
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);

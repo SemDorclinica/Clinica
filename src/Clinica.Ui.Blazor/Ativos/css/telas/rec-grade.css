@@ -12,6 +12,8 @@
 .rec-grade .grupo-em-atendimento{--cor-grupo:var(--acento);--fundo-grupo:var(--acento-suave)}
 .rec-grade .grupo-atendido{--cor-grupo:var(--sucesso-forte);--fundo-grupo:var(--sucesso-suave)}
 .rec-grade .grupo-cancelado,.rec-grade .grupo-faltou{--cor-grupo:var(--erro);--fundo-grupo:var(--erro-suave)}
+/* D59 (homologação 19/12/2026): o cancelado não pode depender só da cor — o nome sai riscado, como no Dia. */
+.rec-grade .rg-cartao.grupo-cancelado .rg-titulo{text-decoration:line-through}
 .rec-grade .grupo-substituido{--cor-grupo:var(--texto-secundario);--fundo-grupo:var(--superficie-hover)}
 
 /* ---------- O "Mais ações" do cabeçalho ---------- */

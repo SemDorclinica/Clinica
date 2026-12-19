@@ -371,8 +371,20 @@ public static class GradeDaAgendaNaTela
     /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
     /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
     /// </summary>
-    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos)
-        => selos.Count == 0 ? $"Abrir o horário de {paciente}" : $"Abrir o horário de {paciente} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+    /// <remarks>
+    /// D59 (homologação 19/12/2026): o cartão cancelado só mudava de COR; quem não distingue o rosa do laranja não
+    /// sabia qual dos dois das 10:00 estava de pé. Cancelado e falta entram no nome ("…, cancelado").
+    /// </remarks>
+    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos, StatusAgendamento? situacao = null)
+    {
+        var nome = $"Abrir o horário de {paciente}" + situacao switch
+        {
+            StatusAgendamento.Cancelado => ", cancelado",
+            StatusAgendamento.Faltou => ", faltou",
+            _ => "",
+        };
+        return selos.Count == 0 ? nome : $"{nome} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+    }
 
     /// <summary>A dica do cartão: as frases dos vencidos primeiro, depois o contexto de sempre.</summary>
     public static string DicaDoCartao(IReadOnlyList<SeloDeVencido> selos, string contexto)
