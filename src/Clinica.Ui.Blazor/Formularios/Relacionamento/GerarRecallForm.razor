@@ -13,7 +13,7 @@
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Sem vir há (dias)" Obrigatorio="true" Erro="@_erroDias" Dica="De 1 a 3650 dias.">
-                <input class="campo" type="number" min="1" max="3650" value="@_dias" @oninput="e => _dias = e.Value?.ToString()" />
+                <input class="campo" type="number" min="1" max="3650" @bind="_dias" @bind:event="oninput" />
             </Campo>
             <Campo Rotulo="Modalidade">
                 <select class="campo" value="@(_modalidade?.ToString() ?? "")" @onchange="e => _modalidade = Enum.TryParse<ModalidadeAtendimento>(e.Value?.ToString(), out var m) ? m : null">

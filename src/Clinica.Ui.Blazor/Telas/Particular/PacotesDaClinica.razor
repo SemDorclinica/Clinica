@@ -50,7 +50,7 @@
                     <div class="busca">
                         <Icone Nome="busca" />
                         <input class="campo" placeholder="Nome — o acento não atrapalha" maxlength="80"
-                               value="@_filtroPaciente" @oninput="TrocarFiltroPaciente" />
+                               @bind:get="_filtroPaciente" @bind:set="TrocarFiltroPaciente" @bind:event="oninput" />
                     </div>
                 </Campo>
                 <label class="alternar pacotes-alternar" title="Só os pacotes com saldo valendo — cancelados, esgotados e vencidos ficam de fora">
@@ -232,9 +232,10 @@
 
     private void Refiltrar() => _linhas = PacotesNaTela.Filtrar(_todos, _filtroPaciente, _soAtivos);
 
-    private void TrocarFiltroPaciente(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void TrocarFiltroPaciente(string? filtro)
     {
-        _filtroPaciente = e.Value?.ToString() ?? string.Empty;
+        _filtroPaciente = filtro ?? string.Empty;
         Refiltrar();
     }
 

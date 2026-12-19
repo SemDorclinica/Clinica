@@ -51,7 +51,7 @@
                     <ul class="acomp-motivos">@foreach (var m in _config.Motivos) { <li>@m.Nome</li> }</ul>
                 }
                 <div class="acomp-novo-motivo">
-                    <input class="campo" maxlength="100" placeholder="Novo motivo" aria-label="Nome do novo motivo" value="@_novoMotivo" @oninput="e => _novoMotivo = e.Value?.ToString()" />
+                    <input class="campo" maxlength="100" placeholder="Novo motivo" aria-label="Nome do novo motivo" @bind="_novoMotivo" @bind:event="oninput" />
                     <button type="button" class="botao" disabled="@_ocupado" @onclick="CadastrarMotivoAsync"><Icone Nome="mais" />Cadastrar motivo</button>
                 </div>
             </div>

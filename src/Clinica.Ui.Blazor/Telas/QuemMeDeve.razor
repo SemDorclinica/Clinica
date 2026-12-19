@@ -72,7 +72,7 @@
     <section class="cartao lista-cartao">
         <div class="filtros">
             <Campo Rotulo="Paciente">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Parte do nome" title="Parte do nome — o acento não atrapalha" value="@_filtroPaciente" @oninput="FiltroMudou" maxlength="80" /></div>
+                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Parte do nome" title="Parte do nome — o acento não atrapalha" @bind:get="_filtroPaciente" @bind:set="FiltroMudou" @bind:event="oninput" maxlength="80" /></div>
             </Campo>
             <Campo Rotulo="Cobrar por">
                 <select class="campo" value="@_ordem" @onchange="OrdemMudouAsync">
@@ -233,9 +233,10 @@
     /// <summary>O filtro é em memória: os KPIs e as faixas continuam sendo do TODO.</summary>
     private void Refiltrar() => _filtrados = QuemMeDeveTela.Filtrar(_todos, _filtroPaciente, _soCriticos);
 
-    private void FiltroMudou(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void FiltroMudou(string? filtro)
     {
-        _filtroPaciente = e.Value?.ToString() ?? string.Empty;
+        _filtroPaciente = filtro ?? string.Empty;
         Refiltrar();
     }
 

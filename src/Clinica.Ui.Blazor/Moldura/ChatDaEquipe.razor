@@ -116,7 +116,7 @@ else
         {
             <div class="chat-busca" role="search">
                 <input class="campo" type="search" placeholder="Procurar nas mensagens…" aria-label="Procurar nas mensagens"
-                       value="@_termoBusca" @oninput="AoDigitarBuscaAsync" @ref="_campoBusca" />
+                       @bind:get="_termoBusca" @bind:set="AoDigitarBuscaAsync" @bind:event="oninput" @ref="_campoBusca" />
                 <div class="chat-busca-res" aria-live="polite">
                     @if (_falhaBusca is { } fb) { <p class="chat-carregando">@fb</p> }
                     else if (_termoBusca.Trim().Length < 2) { <p class="chat-carregando">Escreva pelo menos uma palavra de 2 letras. Procura em todas as conversas que você vê, sem acento e sem diferença de maiúscula.</p> }
@@ -404,7 +404,7 @@ else
                             }
                             <textarea class="campo chat-campo" rows="@(_ampliado ? 14 : 2)" aria-label="Mensagem"
                                       placeholder="@(NoSistema ? "Pergunte: agenda de amanhã, quem não confirmou, paciente Maria…" : _ampliado ? "Escreva o recado ou o laudo — o texto não tem limite." : $"Escreva para {_aberta.Titulo}…")"
-                                      value="@_texto" @oninput="AoDigitarAsync"></textarea>
+                                      @bind:get="_texto" @bind:set="AoDigitarAsync" @bind:event="oninput"></textarea>
                             <div class="chat-linha">
                                 @if (!NoSistema)
                                 {
@@ -495,8 +495,8 @@ else
                 }
                 <label class="chat-pedido-campo">
                     <span>O que a recepção deve fazer @(pf.Paciente is null ? "" : "(opcional)")</span>
-                    <textarea class="campo" rows="3" maxlength="@PedidosRecepcaoRegras.DetalheMaximo" value="@pf.Detalhe"
-                              placeholder="Ex.: para a semana que vem, de manhã" @oninput="MudarDetalheDoPedido"></textarea>
+                    <textarea class="campo" rows="3" maxlength="@PedidosRecepcaoRegras.DetalheMaximo" @bind:get="pf.Detalhe" @bind:set="MudarDetalheDoPedido" @bind:event="oninput"
+                              placeholder="Ex.: para a semana que vem, de manhã"></textarea>
                 </label>
                 @if (pf.Erro is { } pe) { <p class="chat-erro" role="alert">@pe</p> }
                 <div class="chat-pedido-acoes">
@@ -1223,9 +1223,10 @@ else
         if (_buscando) _focarBusca = true;
     }
 
-    private async Task AoDigitarBuscaAsync(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private async Task AoDigitarBuscaAsync(string? termo)
     {
-        _termoBusca = e.Value?.ToString() ?? "";
+        _termoBusca = termo ?? "";
         _falhaBusca = null;
         var geracao = ++_geracaoBusca;
         if (ChatEquipeRegras.PalavrasDaBusca(_termoBusca).Count == 0) { _resultados = []; return; }
@@ -1294,9 +1295,9 @@ else
     }
 
     // ---------------------------------------------------------------- escrever
-    private async Task AoDigitarAsync(ChangeEventArgs e)
+    private async Task AoDigitarAsync(string? texto)
     {
-        _texto = e.Value?.ToString() ?? "";
+        _texto = texto ?? "";
         _erro = null;
         // A sugestão de @ sai das pessoas da conversa (vieram na abertura): nenhuma ida ao banco.
         var antes = _sugestoes;
@@ -1540,9 +1541,9 @@ else
         }
     }
 
-    private void MudarDetalheDoPedido(ChangeEventArgs e)
+    private void MudarDetalheDoPedido(string? detalhe)
     {
-        if (_pedido is not null) _pedido = _pedido with { Detalhe = e.Value?.ToString() ?? "" };
+        if (_pedido is not null) _pedido = _pedido with { Detalhe = detalhe ?? "" };
     }
 
     private async Task EnviarPedidoAsync()

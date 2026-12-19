@@ -382,7 +382,8 @@
     private void AlternarMais(GrupoDeHoje g) { if (!_expandidos.Remove(g)) _expandidos.Add(g); }
     private void AlternarGrupo(GrupoDeHoje g) { if (!_recolhidos.Remove(g)) _recolhidos.Add(g); }
     private void TrocarVisao(VisaoDaCarteira v) { _visao = v; Refiltrar(); }
-    private void Buscar(ChangeEventArgs e) { _busca = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Buscar(string? busca) { _busca = busca ?? string.Empty; Refiltrar(); }
     private void LimparFiltros()
     {
         _busca = string.Empty;
@@ -902,7 +903,7 @@
                 </div>
                 @DeQuem
                 <label class="busca f360-busca"><Icone Nome="busca" />
-                    <input class="campo" type="search" placeholder="Nome, telefone ou convênio" aria-label="Buscar por nome, telefone ou convênio" value="@_busca" @oninput="Buscar" /></label>
+                    <input class="campo" type="search" placeholder="Nome, telefone ou convênio" aria-label="Buscar por nome, telefone ou convênio" @bind:get="_busca" @bind:set="Buscar" @bind:event="oninput" /></label>
                 <button type="button" class="botao @(Extras > 0 ? "acomp-com-filtro" : null)" @onclick="AbrirFiltros" title="Modalidade, convênio, profissional, responsável, motivo, tentativas, último contato, dias sem vir…">
                     <Icone Nome="filtro" />Mais filtros@(Extras > 0 ? $" ({Extras})" : "")</button>
                 @if (Filtrada || _visao != VisaoDaCarteira.Todos) { <button type="button" class="botao fantasma mini" @onclick="LimparFiltros">Limpar filtros</button> }

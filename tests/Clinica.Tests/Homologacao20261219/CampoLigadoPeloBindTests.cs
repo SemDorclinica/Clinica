@@ -58,6 +58,18 @@ public sealed class CampoLigadoPeloBindTests
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/InfusaoExternaForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/PrescricaoDeInfusaoForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Documentos/CompradorDoReceituarioForm.razor", 0)]
+    // Financeiro, particular, gestão, relacionamento e moldura (chat da equipe e configuração do banco)
+    [InlineData("src/Clinica.Ui.Blazor/Telas/QuemMeDeve.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Relacionamento/Fila360.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Gestao/DocumentosEmitidos.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Particular/PacotesDaClinica.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Componentes/EscolhaDaMaquininha.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/ModelosTermoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConfigurarAcompanhamentoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/GerarRecallForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Faturamento/WebServiceDoConvenioForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Moldura/ChatDaEquipe.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Moldura/ConfiguracaoDoBanco.razor", 0)]
     public void D15_a_area_ja_trocada_nao_volta_a_value_e_oninput(string arquivo, int restantes)
     {
         var texto = File.ReadAllText(Path.Combine(Raiz(), arquivo));
@@ -72,8 +84,11 @@ public sealed class CampoLigadoPeloBindTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Sum(f => ValorComOnInput.Matches(File.ReadAllText(f)).Count);
         // Eram 75 em 19/12/2026 (a busca do Estoque, a hora e a duração do Marcar já saíram). Ao trocar outro, baixe o teto.
-        // Recepção, agenda e WhatsApp: 72 → 57. Consultório, prontuário, enfermagem e infusão: 57 → 30.
-        achados.Should().BeLessThanOrEqualTo(30);
+        // Recepção, agenda e WhatsApp: 72 → 57. Consultório, prontuário, enfermagem e infusão: 57 → 30. Financeiro,
+        // gestão, relacionamento e moldura: 30 → 16. Os 16 que ficam: DocumentoForm (10) e DocumentosDaRecepcao (2),
+        // mexidos por outra frente na mesma rodada; EscolherCertificadoForm (1) e AssinaturaDoPacienteForm (2), da
+        // assinatura (congelada); e o datetime-local do WhatsApp (1).
+        achados.Should().BeLessThanOrEqualTo(16);
     }
 
     private static string Raiz()
