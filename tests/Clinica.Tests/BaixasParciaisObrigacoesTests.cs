@@ -35,6 +35,19 @@ public sealed partial class ParcelamentoContasProfissionalTests
     }
 
     [Fact]
+    public async Task D13_baixa_acima_do_saldo_diz_que_passou_e_quanto_e_o_saldo()
+    {
+        var financeiro = new FinanceiroService(new ClinicaRepositorio(_db));
+        var conta = await _contas.LancarContaAsync(TipoLancamento.Saida, "Conta fictícia", 23.45m, new(2026, 8, 10));
+
+        var acima = () => financeiro.RealizarAsync(conta.Id, formaPagamento: FormaPagamento.Pix, valorConferido: 23.45m,
+            valorPago: 30m, vencimentoSaldo: new(2026, 8, 10));
+
+        (await acima.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("O valor passa do saldo em aberto desta conta, que é R$ 23,45.");
+    }
+
+    [Fact]
     public async Task Recepcao_baixa_parte_emite_recibo_do_pago_e_estorno_cancela_o_recibo()
     {
         var repo = new ClinicaRepositorio(_db);

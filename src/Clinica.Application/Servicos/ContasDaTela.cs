@@ -29,6 +29,22 @@ public static class ContasDaTela
     public const int HorizontePadrao = 30;
 
     /// <summary>
+    /// O aviso depois da baixa (D11): a quitação diz que a conta foi quitada; a baixa parcial diz quanto ficou em
+    /// aberto. "Eventual saldo restante" não diz nada a quem acabou de quitar.
+    /// </summary>
+    public static string MensagemDaBaixa(TipoLancamento tipo, decimal saldoRestante) => saldoRestante <= 0m
+        ? tipo == TipoLancamento.Saida ? "Conta paga por inteiro: quitada." : "Conta recebida por inteiro: quitada."
+        : $"Baixa parcial registrada. Ficam em aberto {saldoRestante.ToString("C", PtBr)}.";
+
+    /// <summary>O rótulo da data na baixa (D12): "Data do recebimento" na conta a receber, "Data do pagamento" na a pagar.</summary>
+    public static string RotuloDaDataDaBaixa(TipoLancamento tipo)
+        => tipo == TipoLancamento.Entrada ? "Data do recebimento" : "Data do pagamento";
+
+    /// <summary>O rótulo do valor na baixa (D12): "Valor recebido" na conta a receber, "Valor efetivamente pago" na a pagar.</summary>
+    public static string RotuloDoValorDaBaixa(TipoLancamento tipo)
+        => tipo == TipoLancamento.Entrada ? "Valor recebido" : "Valor efetivamente pago";
+
+    /// <summary>
     /// O prazo em palavras, porque é assim que se pensa nele no balcão: ninguém calcula
     /// "10/08 menos hoje", pensa "venceu faz cinco dias".
     /// </summary>

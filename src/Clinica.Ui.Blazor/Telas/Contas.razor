@@ -184,7 +184,7 @@
 }
 @if (_baixar is { } idBaixar)
 {
-    <RecebimentoForm LancamentoId="idBaixar" AoFechar="() => _baixar = null" AoConcluir="BaixadaAsync" />
+    <RecebimentoForm LancamentoId="idBaixar" AoFechar="() => _baixar = null" AoBaixar="v => _saldoDaBaixa = v" AoConcluir="BaixadaAsync" />
 }
 @if (_historico is { } idHistorico)
 {
@@ -341,13 +341,20 @@
     /// <summary>Dá baixa: a conta e o lançamento são a mesma coisa — é o RecebimentoForm do Caixa.</summary>
     private void Baixar(LancamentoFinanceiro l)
     {
-        if (Exigir(Permissao.EditarFinanceiro, "dar baixa em conta")) _baixar = l.Id;
+        if (!Exigir(Permissao.EditarFinanceiro, "dar baixa em conta")) return;
+        _baixar = l.Id;
+        _tipoDaBaixa = l.Tipo;
+        _saldoDaBaixa = 0m;
     }
+
+    // D11: o que ficou em aberto da conta baixada, para o aviso dizer "quitada" ou quanto falta.
+    private decimal _saldoDaBaixa;
+    private TipoLancamento _tipoDaBaixa = TipoLancamento.Saida;
 
     private async Task BaixadaAsync()
     {
         _baixar = null;
-        Notificacoes.Sucesso("Baixa registrada. Eventual saldo restante continua em aberto.");
+        Notificacoes.Sucesso(ContasDaTela.MensagemDaBaixa(_tipoDaBaixa, _saldoDaBaixa));
         await CarregarAsync();
     }
 

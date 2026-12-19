@@ -140,4 +140,16 @@ public class ContasDaTelaTests
         Assert.Equal("1 conta", ContasDaTela.Quantas(1));
         Assert.Equal("4 contas", ContasDaTela.Quantas(4));
     }
+
+    [Fact]
+    public void D11_D12_a_baixa_diz_se_quitou_e_a_conta_a_receber_fala_de_recebimento()
+    {
+        Assert.Equal("Conta paga por inteiro: quitada.", ContasDaTela.MensagemDaBaixa(TipoLancamento.Saida, 0m));
+        Assert.Equal("Conta recebida por inteiro: quitada.", ContasDaTela.MensagemDaBaixa(TipoLancamento.Entrada, 0m));
+        Assert.Equal("Baixa parcial registrada. Ficam em aberto R$ 6,55.", ContasDaTela.MensagemDaBaixa(TipoLancamento.Saida, 6.55m));
+        Assert.Equal("Data do recebimento", ContasDaTela.RotuloDaDataDaBaixa(TipoLancamento.Entrada));
+        Assert.Equal("Valor recebido", ContasDaTela.RotuloDoValorDaBaixa(TipoLancamento.Entrada));
+        Assert.Equal("Data do pagamento", ContasDaTela.RotuloDaDataDaBaixa(TipoLancamento.Saida));
+        Assert.Equal("Valor efetivamente pago", ContasDaTela.RotuloDoValorDaBaixa(TipoLancamento.Saida));
+    }
 }
