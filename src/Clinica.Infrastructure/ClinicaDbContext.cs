@@ -676,8 +676,9 @@ public class ClinicaDbContext : DbContext
             e.Property(p => p.Cbos).HasMaxLength(6);
             // Só dígitos — é comparado com o CPF extraído do e-CPF ICP-Brasil (parcela 42).
             e.Property(p => p.Cpf).HasMaxLength(11);
-            // Índice NÃO ÚNICO de propósito (parcela 45): a entrada por certificado procura
-            // o profissional por este valor, então ele precisa ser indexado. Único ele NÃO
+            // Índice NÃO ÚNICO de propósito (parcela 45): a assinatura confere o profissional
+            // por este valor, e a entrada por certificado, que é plano (docs/safeid-assinatura-
+            // em-nuvem.md), vai procurá-lo por ele. Único ele NÃO
             // pode ser — a migration roda no MigrateAsync da abertura, inclusive do
             // faturamento em produção, e falharia se a base já tivesse duplicata. A recusa
             // de CPF repetido mora em EquipeService, na escrita, onde ela pode explicar.

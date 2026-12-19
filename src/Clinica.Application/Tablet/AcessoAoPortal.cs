@@ -49,13 +49,16 @@ public static class AcessoAoPortal
     /// <summary>
     /// A gestão por perfil (dez/2026, pedido do dono: "liberar o acesso da recepção no portal").
     /// O Gerente vê tudo e abre na Mesa da direção; a Recepção vê o menu do app Recepção e abre
-    /// na Agenda do dia. Os demais perfis não entram (nulo): o posto é o lugar deles.
+    /// na Agenda do dia. Profissional e Psicologia entram DE PROPÓSITO, também na produção, para
+    /// atender à distância (decisão da direção de 19/12/2026): veem a área Clínico, como no app
+    /// Consultório, e abrem no Hoje. Os demais perfis não entram (nulo): o posto é o lugar deles.
     /// </summary>
     public static GestaoDoPerfil? NaGestao(PerfilAcesso perfil) => perfil switch
     {
         PerfilAcesso.Gerente => new GestaoDoPerfil(null, null),
         PerfilAcesso.Recepcao => new GestaoDoPerfil(AreaDaRecepcao, AgendaDoDia),
-        // Homologação (dez/2026): quem atende abre a web como abriria o app Consultório (área Clínico), no "Hoje".
+        // Quem atende abre a web como abriria o app Consultório (área Clínico), no "Hoje" — na homologação e na
+        // produção, para atender à distância (decisão de 19/12/2026).
         PerfilAcesso.Profissional or PerfilAcesso.Psicologia => new GestaoDoPerfil(AreaDoConsultorio, MeuDiaDoConsultorio),
         _ => null,
     };
