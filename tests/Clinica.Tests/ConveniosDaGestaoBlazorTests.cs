@@ -19,7 +19,8 @@ namespace Clinica.Tests;
 /// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83: o atalho
 /// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje. D110: a
 /// Rentabilidade parava a sessão na segunda pintura quando dois códigos tinham o mesmo nome. D98: o Repasse
-/// do mês não dizia as sessões de convênio sem preço, e o Apurar as lançava com R$ 0,00 calado.
+/// do mês não dizia as sessões de convênio sem preço, e o Apurar as lançava com R$ 0,00 calado. D94: a sessão
+/// particular atendida e não paga sumia do Repasse do mês.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -300,6 +301,91 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.Equal(80m, apurado.Valor);
         Assert.Equal(2, apurado.Atendimentos);
         Assert.Equal(new[] { "precos-convenio" }, host.Navegacoes);
+    }
+
+    [Fact]
+    public async Task D94_a_particular_nao_paga_aparece_com_o_motivo_e_o_apurar_diz_que_ela_fica_de_fora()
+    {
+        // Duas sessões particulares, uma paga e uma não: a linha e a lista mostram a não paga com R$ 0,00 e o
+        // motivo, sem "sem regra"; o Apurar paga só a que entrou dinheiro e diz que a outra fica de fora.
+        var primeiro = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var medico = new Profissional { Nome = $"Dra. D94 {Guid.NewGuid().ToString("N")[..6]}" };
+        using (var db = Db())
+        {
+            db.Add(medico);
+            await db.SaveChangesAsync();
+            await new RepasseService(new ClinicaRepositorio(db)).SalvarRegraAsync(new RegraRepasse
+            {
+                ProfissionalId = medico.Id, Base = BaseRepasse.PercentualDaReceita, Percentual = 50m, Ativa = true, VigenteDe = primeiro
+            }, "teste");
+        }
+        await SessaoParticularAsync(medico, primeiro, pago: 200m);
+        var naoPaga = await SessaoParticularAsync(medico, primeiro.AddDays(1), pago: null);
+
+        var host = new HostMudo();
+        using var ctx = Contexto(host);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
+        Assentar(tela);
+        var linha = LinhaDoRepasse(tela, medico);
+        Assert.Contains("1 sessão particular aguardando pagamento", linha.TextContent);
+
+        linha.QuerySelector("button[aria-label='Ver as sessões']")!.Click();
+        Assentar(tela);
+        var celulas = tela.FindAll("tr.demonstrativo-guias tbody tr")
+            .Single(t => t.TextContent.Contains(naoPaga, StringComparison.Ordinal)).QuerySelectorAll("td");
+        Assert.Contains("Aguardando pagamento", celulas[1].TextContent);
+        Assert.Equal(Formato.Dinheiro(0m), celulas[4].TextContent.Trim());
+        Assert.DoesNotContain("tom-perigo", celulas[5].ClassName ?? "");
+        Assert.NotEqual("sem regra", celulas[5].TextContent.Trim());
+
+        AbrirOApurar(tela, medico);
+        var aviso = tela.Find(".modal").TextContent;
+        Assert.Contains($"Lançar {Formato.Dinheiro(100m)} a pagar para {medico.Nome}, pelas 1 sessões", aviso);
+        Assert.Contains("1 sessão particular aguardando pagamento fica de fora.", aviso);
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => { using var leitura = Db(); return leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id); });
+
+        using var depois = Db();
+        var apurado = depois.RepassesApurados.Single(r => r.ProfissionalId == medico.Id);
+        Assert.Equal(100m, apurado.Valor);
+        Assert.Equal(1, apurado.Atendimentos);
+    }
+
+    /// <summary>Uma sessão particular REALIZADA de um paciente novo, atendida pelo médico; com o recebimento, se pedido. Devolve o nome do paciente.</summary>
+    private async Task<string> SessaoParticularAsync(Profissional medico, DateOnly dia, decimal? pago)
+    {
+        using var db = Db();
+        var paciente = new Paciente
+        {
+            Nome = $"Particular D94 {Guid.NewGuid():N}", Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoParticular
+        };
+        db.Add(paciente);
+        await db.SaveChangesAsync();
+        var atendimento = new Atendimento
+        {
+            PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples, RealizadoEm = dia.ToDateTime(new TimeOnly(9, 30))
+        };
+        db.Atendimentos.Add(atendimento);
+        await db.SaveChangesAsync();
+        db.Codigos.Add(new CodigoFaturamento
+        {
+            AtendimentoId = atendimento.Id, Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro,
+            DataPrevistaFaturamento = dia, Status = StatusCodigo.NaoAplicavel
+        });
+        db.Agendamentos.Add(new Agendamento
+        {
+            PacienteId = paciente.Id, ProfissionalId = medico.Id, AtendimentoId = atendimento.Id,
+            DataHora = dia.ToDateTime(new TimeOnly(9, 0)), Status = StatusAgendamento.Realizado,
+            ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples
+        });
+        if (pago is { } valor)
+            db.Lancamentos.Add(new LancamentoFinanceiro
+            {
+                Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Valor = valor, Data = dia, DataPagamento = dia,
+                Descricao = "Sessão particular", AtendimentoId = atendimento.Id, FormaPagamento = FormaPagamento.Pix
+            });
+        await db.SaveChangesAsync();
+        return paciente.Nome;
     }
 
     private static void AbrirOApurar(IRenderedComponent<Raiz> tela, Profissional medico)

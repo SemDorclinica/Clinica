@@ -493,6 +493,9 @@ public sealed class RepasseService
             .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado && l.AtendimentoId is not null)
             .GroupBy(l => l.AtendimentoId!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
+        // A sessão sem recebimento que debitou pacote não está aguardando pagamento (D94).
+        var semRecebimento = ids.Where(id => entrou.GetValueOrDefault(id) <= 0m).ToList();
+        var dePacote = (semRecebimento.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semRecebimento, ct)).ToHashSet();
         var regras = await _repo.RegrasRepasseAsync(null, ct);
         var apurados = (await _repo.RepassesApuradosAsync(null, ct)).Where(r => !r.Cancelado && r.Sobrepoe(inicio, fim)).ToList();
 
@@ -530,18 +533,18 @@ public sealed class RepasseService
                 continue;
             }
 
-            // Particular: o parceiro do casal não é item (o casal particular é UM item); só conta o que ENTROU.
+            // Particular: o parceiro do casal não é item (o casal particular é UM item).
             if (Modelos.CasalNaAgenda.EhParceiro(ag)) continue;
-            if (!entrou.TryGetValue(atendimentoId, out var recebido) || recebido <= 0m) continue;
             var ficha = paciente?.ConvenioCodigo ?? paciente?.Convenio.ToString() ?? RegraDoRepasse.CodigoParticular;
             string[] codigosDaRegra = CatalogoConvenios.GeraGuia(ficha)
                 ? [RegraDoRepasse.CodigoParticular]
                 : [RegraDoRepasse.CodigoParticular, ficha];
             var regraP = RegraDoRepasse.EscolherRegra(regras, profissionalId, dia, codigosDaRegra, null, modalidade);
-            itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente?.Nome ?? "—",
-                RegraDoRepasse.NomeParticular, CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista),
-                recebido, regraP is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regraP, recebido, false), regraP?.Descricao,
-                RegraDoRepasse.CodigoParticular, null));
+            if (ItemParticular(atendimentoId, dia, paciente?.Nome ?? "—",
+                    CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regraP,
+                    entrou.GetValueOrDefault(atendimentoId), SessaoParticular.Eh(paciente, ag.Particular),
+                    dePacote.Contains(atendimentoId)) is { } item)
+                itens.Add(item);
         }
 
         return itensPorProfissional
@@ -551,6 +554,26 @@ public sealed class RepasseService
                 apurados.Where(a => a.ProfissionalId == kv.Key).OrderByDescending(a => a.CriadoEm).FirstOrDefault()))
             .OrderByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>
+    /// A regra do item particular do Repasse do mês, num lugar só, para poder trocar sem mexer no resto (D94).
+    /// A sessão entra pelo que ENTROU dela. A particular sem recebimento entra do mesmo jeito, para não sumir
+    /// da lista: base e valor R$ 0,00, a regra que a alcançaria e o motivo — "Aguardando pagamento", ou
+    /// "Sessão de pacote" quando ela debitou um pacote (o dinheiro mora nele, não na sessão). Não é sem regra
+    /// nem sem preço. A sessão de convênio sem código que conte e sem recebimento continua fora, como sempre.
+    /// </summary>
+    private static Modelos.ItemDoRepasseDoMes? ItemParticular(int atendimentoId, DateOnly dia, string paciente,
+        string tipo, RegraRepasse? regra, decimal recebido, bool particular, bool dePacote)
+    {
+        if (recebido > 0m)
+            return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
+                recebido, regra is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regra, recebido, false), regra?.Descricao,
+                RegraDoRepasse.CodigoParticular, null);
+        if (!particular) return null;
+        return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
+            0m, 0m, regra?.Descricao, RegraDoRepasse.CodigoParticular, null,
+            Motivo: dePacote ? Modelos.ContaDoRepasseDoMes.MotivoSessaoDePacote : Modelos.ContaDoRepasseDoMes.MotivoAguardandoPagamento);
     }
 
     /// <summary>
@@ -577,7 +600,8 @@ public sealed class RepasseService
             throw new InvalidOperationException("O repasse calculado ficou em zero — não há o que pagar neste mês.");
         await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);
 
-        return await GravarApuracaoAsync(profissionalId, linha.Profissional, inicio, fim, linha.Sessoes,
+        // A apuração grava as sessões que ela paga: a aguardando pagamento fica de fora (D94).
+        return await GravarApuracaoAsync(profissionalId, linha.Profissional, inicio, fim, linha.SessoesNoValor,
             linha.Base, linha.Calculado, linha.RegraDescricao, null, operador, ct);
     }
 

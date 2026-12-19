@@ -1375,6 +1375,13 @@ public interface IClinicaRepositorio
     /// </summary>
     Task<ConsumoPacote?> ConsumoDoAtendimentoAsync(int atendimentoId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Quais destes atendimentos debitaram sessão de pacote (consumo VIVO), em lote. O Repasse do mês
+    /// pergunta para não dizer "Aguardando pagamento" da sessão cujo dinheiro mora no pacote (D94).
+    /// </summary>
+    Task<IReadOnlyList<int>> AtendimentosComPacoteAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
+
     // ---- Repasse por profissional ----
 
     Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(

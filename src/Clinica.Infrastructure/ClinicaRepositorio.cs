@@ -3174,6 +3174,20 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => _db.ConsumosPacote.AsNoTracking()
             .FirstOrDefaultAsync(c => c.AtendimentoId == atendimentoId && c.CanceladoEm == null, ct);
 
+    public async Task<IReadOnlyList<int>> AtendimentosComPacoteAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(atendimentoIds);
+        if (atendimentoIds.Count == 0) return [];
+        var ids = atendimentoIds.Distinct().ToList();
+        // A COLUNA `CanceladoEm`, e não a derivada `Cancelado` — o EF recusa a segunda.
+        return await _db.ConsumosPacote.AsNoTracking()
+            .Where(c => c.AtendimentoId != null && ids.Contains(c.AtendimentoId!.Value) && c.CanceladoEm == null)
+            .Select(c => c.AtendimentoId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
     // ---- Repasse por profissional ----
 
     public async Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(

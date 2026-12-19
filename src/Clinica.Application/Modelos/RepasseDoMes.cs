@@ -15,10 +15,17 @@ public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado }
 public sealed record ItemDoRepasseDoMes(
     int AtendimentoId, DateOnly Data, string Paciente, string Convenio, string Tipo,
     decimal Base, decimal Valor, string? Regra,
-    string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null)
+    string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null,
+    string? Motivo = null)
 {
     /// <summary>Código de convênio sem preço na tabela na data: base zero não é atendimento de valor zero.</summary>
     public bool SemPreco => TipoCodigo is not null && Base <= 0m;
+
+    /// <summary>
+    /// Sessão particular atendida e ainda não paga: aparece com R$ 0,00 (D94). O item com <see cref="Motivo"/>
+    /// está na lista para a sessão não sumir, fora do valor: não é sem regra nem sem preço.
+    /// </summary>
+    public bool AguardandoPagamento => Motivo == ContaDoRepasseDoMes.MotivoAguardandoPagamento;
 }
 
 /// <summary>
@@ -33,10 +40,19 @@ public sealed record LinhaDoRepasseDoMes(
     public int Sessoes => Itens.Select(i => i.AtendimentoId).Distinct().Count();
     public decimal Base => Itens.Sum(i => i.Base);
     public decimal Calculado => Itens.Sum(i => i.Valor);
-    public int ItensSemRegra => Itens.Count(i => i.Regra is null);
+    public int ItensSemRegra => NoValor.Count(i => i.Regra is null);
+
+    /// <summary>Os itens que o Apurar paga: fora os que só estão na lista pelo motivo (D94).</summary>
+    private IEnumerable<ItemDoRepasseDoMes> NoValor => Itens.Where(i => i.Motivo is null);
+
+    /// <summary>As sessões que o Apurar paga e grava na apuração: as do mês, menos as que só estão na lista pelo motivo (D94).</summary>
+    public int SessoesNoValor => NoValor.Select(i => i.AtendimentoId).Distinct().Count();
 
     /// <summary>As sessões de convênio com código sem preço na tabela: a linha e o Apurar dizem quantas (D98).</summary>
     public int SessoesSemPreco => Itens.Where(i => i.SemPreco).Select(i => i.AtendimentoId).Distinct().Count();
+
+    /// <summary>As sessões particulares atendidas e ainda não pagas: a linha e o Apurar dizem quantas (D94).</summary>
+    public int SessoesAguardandoPagamento => Itens.Where(i => i.AguardandoPagamento).Select(i => i.AtendimentoId).Distinct().Count();
 
     /// <summary>Das sessões sem preço, as que a regra de percentual pagaria com R$ 0,00: o Apurar recusa (D98).</summary>
     public int SessoesSemPrecoNoPercentual => Itens
@@ -48,14 +64,14 @@ public sealed record LinhaDoRepasseDoMes(
         get
         {
             if (Apuracao?.RegraDescricao is { Length: > 0 } gravada) return gravada;
-            var regras = Itens.Where(i => i.Regra is not null).Select(i => i.Regra!).Distinct().ToList();
+            var regras = NoValor.Where(i => i.Regra is not null).Select(i => i.Regra!).Distinct().ToList();
             return regras.Count switch { 0 => "—", 1 => regras[0], _ => $"{regras.Count} regras" };
         }
     }
 
     public SituacaoDoRepasseDoMes Situacao =>
         Apuracao is not null ? SituacaoDoRepasseDoMes.Apurado
-        : Itens.Count > 0 && ItensSemRegra == Itens.Count ? SituacaoDoRepasseDoMes.SemRegra
+        : NoValor.Any() && ItensSemRegra == NoValor.Count() ? SituacaoDoRepasseDoMes.SemRegra
         : Calculado <= 0m ? SituacaoDoRepasseDoMes.SemValor
         : SituacaoDoRepasseDoMes.AApurar;
 
@@ -90,6 +106,23 @@ public static class ContaDoRepasseDoMes
     public static string SemPreco(int sessoes)
         => sessoes == 1 ? "1 sessão de convênio sem preço na tabela" : $"{sessoes} sessões de convênio sem preço na tabela";
 
+    /// <summary>O motivo do item da sessão particular atendida e ainda não paga (D94).</summary>
+    public const string MotivoAguardandoPagamento = "Aguardando pagamento";
+
+    /// <summary>
+    /// O motivo do item da sessão debitada de pacote, sem recebimento ligado a ela: o dinheiro mora no
+    /// pacote, e o repasse não o divide por sessão (D94).
+    /// </summary>
+    public const string MotivoSessaoDePacote = "Sessão de pacote";
+
+    /// <summary>O aviso da linha: "1 sessão particular aguardando pagamento" (D94).</summary>
+    public static string AguardandoPagamento(int sessoes)
+        => sessoes == 1 ? "1 sessão particular aguardando pagamento" : $"{sessoes} sessões particulares aguardando pagamento";
+
+    /// <summary>A frase da confirmação do Apurar: "2 sessões particulares aguardando pagamento ficam de fora." (D94).</summary>
+    public static string AguardandoPagamentoNoApurar(int sessoes)
+        => $"{AguardandoPagamento(sessoes)} {(sessoes == 1 ? "fica" : "ficam")} de fora.";
+
     /// <summary>
     /// A recusa do Apurar, dita também na tela antes dele: a regra de percentual sobre um código sem preço
     /// pagaria R$ 0,00, e a apuração fecha o mês do profissional (D98).
@@ -108,8 +141,9 @@ public static class ContaDoRepasseDoMes
     /// A planilha do repasse do mês: uma linha por item (o que se confere com o profissional) e, depois
     /// dos itens de cada um, a linha "Total" com as sessões e o valor que a clínica deve — o APURADO
     /// quando a apuração existe (o gravado manda, mesmo que a tabela tenha mudado depois), senão o
-    /// calculado. Item sem regra sai com "sem regra" e repasse zero, como na tela. Base zero é
-    /// "sem preço": convênio sem preço na tabela não é atendimento de valor zero.
+    /// calculado. Item sem regra sai com "sem regra" e repasse zero, como na tela. Base zero de convênio
+    /// é "sem preço": convênio sem preço na tabela não é atendimento de valor zero. O item com motivo
+    /// (a sessão particular aguardando pagamento, D94) leva o motivo na Situação.
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<string>> LinhasCsv(IEnumerable<LinhaDoRepasseDoMes> linhas)
     {
@@ -119,7 +153,7 @@ public static class ContaDoRepasseDoMes
             var situacao = Rotulo(l.Situacao);
             foreach (var i in l.Itens.OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCulture))
                 saida.Add([l.Profissional, i.Data.ToString("dd/MM/yyyy", PtBr), i.Paciente, i.Convenio, i.Tipo,
-                    i.Base > 0m ? Dinheiro(i.Base) : "sem preço", i.Regra ?? "sem regra", Dinheiro(i.Valor), situacao]);
+                    i.Motivo is null && i.Base <= 0m ? "sem preço" : Dinheiro(i.Base), i.Regra ?? "sem regra", Dinheiro(i.Valor), i.Motivo ?? situacao]);
             saida.Add([l.Profissional, "Total", $"{l.Sessoes.ToString(PtBr)} sessões", "", "",
                 Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base), l.RegraDescricao,
                 l.Situacao == SituacaoDoRepasseDoMes.SemRegra ? "—" : Dinheiro(l.Valor), situacao]);
