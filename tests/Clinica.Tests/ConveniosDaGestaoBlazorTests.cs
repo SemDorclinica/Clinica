@@ -253,7 +253,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.Contains("2 sessões de convênio estão sem preço na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por elas.",
             tela.Find(".modal").TextContent);
         tela.Find(".modal-rodape button.botao.primario").Click();
-        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Esperar(() => tela.FindAll(".modal").Count == 0 && host.Navegacoes.Count == 2);
         Assert.Equal(new[] { "precos-convenio", "precos-convenio" }, host.Navegacoes);
 
         using var leitura = Db();
