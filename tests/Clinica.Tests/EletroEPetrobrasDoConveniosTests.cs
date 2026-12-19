@@ -99,4 +99,19 @@ public class EletroEPetrobrasDoConveniosTests : IDisposable
         };
         AvisosDePrecoDoConvenio.Montar(completo, hoje).Should().BeEmpty();
     }
+
+    [Fact]
+    public void D126_os_avisos_usam_o_nome_do_catalogo_o_mesmo_da_lista_de_convenios()
+    {
+        // F5.4: o catálogo chama a operadora de "Petrobras"; os avisos diziam "Saúde Petrobras".
+        Clinica.Domain.Regras.CatalogoConvenios.Atualizar(
+            [new Clinica.Domain.Regras.EntradaConvenio("Petrobras", "Petrobras", Convenio.Petrobras, true)]);
+        try
+        {
+            var avisos = AvisosDePrecoDoConvenio.Montar([], new DateOnly(2026, 12, 17));
+            avisos.Should().HaveCount(2).And.OnlyContain(a => a.StartsWith("Petrobras · "));
+            avisos.Should().NotContain(a => a.Contains("Saúde Petrobras"));
+        }
+        finally { Clinica.Domain.Regras.CatalogoConvenios.Atualizar([]); }
+    }
 }
