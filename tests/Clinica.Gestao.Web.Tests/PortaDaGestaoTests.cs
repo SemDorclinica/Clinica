@@ -380,6 +380,65 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
     }
 
+    [Fact]
+    public async Task O_429_diz_quando_tentar_de_novo_e_mostra_a_pagina_em_portugues_que_volta_sozinha()
+    {
+        // D115 (homologação 19/12, F10.7): estourado o limite, o Chrome mostrava o "HTTP ERROR 429" cru, em inglês.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        HttpResponseMessage r = null!;
+        for (var i = 0; i <= LimiteDaGestao.PorMinuto; i++)
+            r = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode);
+        var espera = r.Headers.RetryAfter?.Delta;
+        Assert.NotNull(espera);
+        Assert.InRange(espera!.Value.TotalSeconds, 1, 60);
+        var html = await r.Content.ReadAsStringAsync();
+        Assert.Contains(LimiteDaGestao.TituloDaEspera, html);
+        Assert.Contains($"<meta http-equiv=\"refresh\" content=\"{(int)espera.Value.TotalSeconds}\" />", html);
+        Assert.Contains("lang=\"pt-BR\"", html);
+
+        // Quem não é página (o envio de um formulário, por exemplo) recebe o Retry-After e a frase curta.
+        var post = new HttpRequestMessage(HttpMethod.Post, "/gestao/sair");
+        post.Headers.Add("Accept", "*/*");
+        post.Headers.Add("Origin", Origem);
+        var recusa = await cliente.SendAsync(post);
+        Assert.Equal(HttpStatusCode.TooManyRequests, recusa.StatusCode);
+        Assert.NotNull(recusa.Headers.RetryAfter);
+        Assert.Contains("Tente de novo", await recusa.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task O_vaivem_do_circuito_aberto_nao_gasta_o_limite_das_paginas()
+    {
+        // D115: no long polling (o túnel do D14), cada tecla vira duas ou três idas ao /_blazor?id=…; no balde
+        // de 300 por minuto, uma pessoa digitando estourava o limite e o 429 derrubava o circuito.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        for (var i = 0; i < LimiteDaGestao.PorMinuto + 30; i++)
+        {
+            var ida = await cliente.SendAsync(Pedido($"/gestao/_blazor?id=conexao-{i % 3}", s, origem: Origem, accept: "*/*"));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, ida.StatusCode);
+        }
+        var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/_blazor", "?id=abc", true)]
+    [InlineData("/_blazor", "", false)]
+    [InlineData("/_blazor/negotiate", "?negotiateVersion=1", false)]
+    [InlineData("/_blazor/initializers", "", false)]
+    [InlineData("/", "?id=abc", false)]
+    public void So_o_vaivem_do_circuito_aberto_vai_ao_balde_do_circuito(string caminho, string consulta, bool doCircuito)
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = caminho;
+        ctx.Request.QueryString = new Microsoft.AspNetCore.Http.QueryString(consulta);
+        Assert.Equal(doCircuito, LimiteDaGestao.TransporteDoCircuito(ctx));
+    }
+
     [Theory]
     [InlineData("GET", "/clinica.css", true)]
     [InlineData("HEAD", "/_framework/blazor.web.js", true)]

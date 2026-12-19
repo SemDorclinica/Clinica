@@ -123,11 +123,10 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
     // Arquivo estático fora do balde: senão o 3º F5 do minuto (≈100 arquivos cada) deixava a tela em branco (429).
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => LimiteDaGestao.ArquivoEstatico(ctx)
-        ? RateLimitPartition.GetNoLimiter("gestao:estatico")
-        : RateLimitPartition.GetFixedWindowLimiter(
-            "gestao:" + OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket)),
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = LimiteDaGestao.PorMinuto, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // D115: o vaivém do circuito aberto tem balde próprio, e o 429 diz quando tentar de novo, em português.
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        LimiteDaGestao.Particao(ctx, OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket))));
+    o.OnRejected = LimiteDaGestao.ResponderRecusaAsync;
 });
 
 // Nunca registrar corpo, cookie ou exceção com dado de saúde.
