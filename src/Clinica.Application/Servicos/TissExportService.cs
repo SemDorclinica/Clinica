@@ -42,9 +42,34 @@ public sealed class TissExportService
         return pendencias;
     }
 
+    /// <summary>
+    /// O que IMPEDE o lote (e não só avisa): guia de eletroacupuntura baixada com o TUSS da eletro vazio, inválido ou
+    /// igual ao da acupuntura (31601014) ou da consulta (10101012). Gerar assim mandaria à operadora um procedimento
+    /// que a clínica não escolheu. Vazio = pode gerar.
+    /// </summary>
+    public static IReadOnlyList<string> BloqueiosDoLote(IEnumerable<CodigoFaturamento> codigos, DadosPrestador prestador)
+    {
+        var eletros = codigos.Where(c => c.Baixado && c.Tipo == TipoCodigo.Eletroacupuntura).ToList();
+        if (eletros.Count == 0) return [];
+        var bloqueios = new List<string>();
+        if (!GuiaAnsNaBaixa.TussDaEletroValido(prestador.CodigoTuss(TipoCodigo.Eletroacupuntura)))
+            bloqueios.Add("Código TUSS de Eletroacupuntura não configurado ou inválido: o lote com guia de eletro não é gerado " +
+                          "enquanto ele não for informado em Parâmetros (8 números, diferente do código da acupuntura).");
+        // O código GRAVADO na guia também vale: guia salva antes da regra, ou editada à mão, com o TUSS da acupuntura.
+        var gravadas = eletros.Count(c => c.GuiaAns is { } g
+            && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento));
+        if (gravadas > 0)
+            bloqueios.Add($"{gravadas} guia(s) de eletroacupuntura estão gravadas com código de procedimento inválido " +
+                          "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de gerar o lote.");
+        return bloqueios;
+    }
+
     /// <summary>Lote de guias (ENVIO_LOTE_GUIAS). Só entram guias já baixadas.</summary>
     public string GerarLoteXml(IReadOnlyList<CodigoFaturamento> codigos, DadosPrestador prestador, string numeroLote)
     {
+        if (BloqueiosDoLote(codigos, prestador) is { Count: > 0 } bloqueios)
+            throw new InvalidOperationException(string.Join(" ", bloqueios));
+
         var guias = codigos
             .Where(c => c.Baixado)
             .GroupBy(c => c.AtendimentoId)

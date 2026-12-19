@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 
@@ -93,6 +94,14 @@ public sealed class ProntuarioService
         if (!TemRegistro(dados) && (mapa is null || (mapa.Pontos.Count == 0 && string.IsNullOrWhiteSpace(mapa.Observacoes))))
             throw new InvalidOperationException(
                 "Registre ao menos a dor (EVA) ou um dos campos da evolução.");
+
+        // D132: o prontuário registra o que já aconteceu. Nem a data da evolução nem o horário a que
+        // ela se prende podem ser de um dia que ainda não chegou, por nenhuma porta (a folha, o tablet,
+        // a rotina do rascunho vencido). Confere antes de criar o registro.
+        var horarioVinculado = dados.AgendamentoId is { } idDoHorario
+            ? (await _repo.ObterAgendamentoAsync(idDoHorario, ct))?.DataHora : null;
+        if (RegraDoDiaDaSessao.RecusaDaEvolucao(dados.Data, horarioVinculado, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
+            throw ErroFormularioTablet.Criar(recusaDoDia);
 
         Evolucao destino;
         var novo = dados.Id == 0;

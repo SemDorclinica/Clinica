@@ -1,0 +1,323 @@
+@*
+  REPASSE DO MÊS (Gerente v2, Equipe e repasse), pelo ATENDIMENTO — decisão da direção, 18/12/2026:
+  "repasse por atendimento, sempre atendimento, nada de guia". Cada profissional com as sessões do mês,
+  a base (convênio ao preço da tabela, eletro incluída; particular pelo que entrou), a regra e o valor.
+  A regra é escolhida item a item (convênio, tipo, modalidade — RegraDoRepasse). "Apurar" grava a
+  apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que um fechamento
+  antigo por guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
+  Publicada no Gerente e no Financeiro, no lugar da tela "Repasses" por guia, que saiu inteira em
+  18/12/2026; daqui saem as regras (Repasse médico) e o relatório de atendimentos por profissional.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina repasse-do-mes @(Carregando && _linhas is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Equipe e repasse" Titulo="Repasse do mês"
+                     Subtitulo="Quanto cada profissional recebe pelas sessões que atendeu.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao" disabled="@(!Pode(Permissao.VerFinanceiro) || _linhas is not { Count: > 0 })"
+                title="@(Pode(Permissao.VerFinanceiro) ? "Cada sessão do mês, com a base, a regra e o repasse" : "Seu acesso não permite exportar dados financeiros.")"
+                @onclick="ExportarAsync"><Icone Nome="baixar" />Exportar CSV</button>
+        <button type="button" class="botao" disabled="@(!Pode(Permissao.VerFinanceiro))"
+                title="@(Pode(Permissao.VerFinanceiro) ? "Cada atendimento realizado, por profissional, com o valor de tabela e o que entrou — PDF e planilha" : "Seu acesso não permite emitir relatórios do financeiro.")"
+                @onclick="AbrirRelatorio"><Icone Nome="imprimir" />Atendimentos por profissional</button>
+        <button type="button" class="botao" title="Quanto cada profissional recebe por convênio, tipo de atendimento e modalidade"
+                @onclick="IrParaRegrasAsync"><Icone Nome="etiqueta" />Regras de repasse</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível calcular o repasse" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_linhas is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="60%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var r = ContaDoRepasseDoMes.Resumir(_linhas);
+        <section class="kpis" aria-label="Resumo do repasse do mês">
+            <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@NotaDoTotal(r)" />
+            <Kpi Rotulo="Apurado" Valor="@Formato.Dinheiro(r.Apurado)" Icone="ok" Tom="neutro" Nota="já lançado a pagar no caixa" />
+            <Kpi Rotulo="A apurar" Valor="@Formato.Dinheiro(r.AApurar)" Icone="relogio" Tom="@(r.AApurar > 0m ? "aviso" : "neutro")" Nota="calculado, ainda não lançado" />
+            <Kpi Rotulo="Sem regra" Valor="@r.SemRegra.ToString(Formato.PtBr)" Icone="alerta"
+                 Tom="@(r.SemRegra > 0 ? "perigo" : "neutro")" ClasseValor="@(r.SemRegra > 0 ? "tom-perigo" : null)"
+                 Nota="@(r.SemRegra > 0 ? "profissionais com sessão sem regra" : "toda sessão com regra")" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Repasse por profissional">
+            <div class="cartao-titulo">
+                <div><h2>Por profissional</h2><p>@Formato.Mes(_mes) · sessões do mês, convênio pela tabela</p></div>
+                @if (r.SemRegra > 0)
+                {
+                    <button type="button" class="botao fantasma" @onclick="IrParaRegrasAsync"><Icone Nome="ajustes" />Cadastrar regra</button>
+                }
+            </div>
+            @if (_linhas.Count == 0)
+            {
+                <EstadoVazio Icone="pessoas" Titulo="Nenhuma sessão atendida neste mês"
+                             Descricao="Quando um horário for atendido, o profissional aparece aqui com o repasse." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr><th>Profissional</th><th class="direita">Sessões</th><th class="direita">Base</th><th>Regra</th>
+                                <th class="direita">Repasse</th><th>Situação</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _linhas)
+                            {
+                                var aberta = _abertos.Contains(l.ProfissionalId);
+                                <tr @key="l.ProfissionalId">
+                                    <td>
+                                        <span class="principal">@l.Profissional</span>
+                                        @if (l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
+                                        {
+                                            <div class="suave tom-perigo">@l.ItensSemRegra sem regra, fora do valor</div>
+                                        }
+                                        @if (l.SessoesSemPreco > 0 && l.Apuracao is null)
+                                        {
+                                            @* D98: base zero é preço que falta; no percentual, o repasse delas sairia R$ 0,00. *@
+                                            <div class="suave @(l.SessoesSemPrecoNoPercentual > 0 ? "tom-perigo" : null)">
+                                                @ContaDoRepasseDoMes.SemPreco(l.SessoesSemPreco) ·
+                                                <button type="button" class="link" @onclick="IrParaTabelaDePrecoAsync">Cadastrar o preço</button>
+                                            </div>
+                                        }
+                                        @if (l.SessoesAguardandoPagamento > 0)
+                                        {
+                                            @* D94: a sessão particular não paga aparece com R$ 0,00, fora do valor. *@
+                                            <div class="suave">@ContaDoRepasseDoMes.AguardandoPagamento(l.SessoesAguardandoPagamento)</div>
+                                        }
+                                    </td>
+                                    <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
+                                    <td class="suave">@l.RegraDescricao</td>
+                                    <td class="direita numero">@(l.Situacao == SituacaoDoRepasseDoMes.SemRegra ? "—" : Formato.Dinheiro(l.Valor))</td>
+                                    <td class="nao-quebra"><Selo Tom="@ContaDoRepasseDoMes.Tom(l.Situacao)">@ContaDoRepasseDoMes.Rotulo(l.Situacao)</Selo></td>
+                                    <td class="direita nao-quebra">
+                                        @if (l.Apuracao is { } ap)
+                                        {
+                                            <button type="button" class="botao fantasma" disabled="@(!Pode(Permissao.EditarFinanceiro) || _ocupado)"
+                                                    title="@(Pode(Permissao.EditarFinanceiro) ? "Desfaz a apuração e a saída prevista no caixa" : "Seu acesso não permite mexer nos repasses.")"
+                                                    @onclick="() => CancelarAsync(l, ap)">Cancelar</button>
+                                        }
+                                        else if (l.PodeApurar)
+                                        {
+                                            <button type="button" class="botao" disabled="@(!Pode(Permissao.EditarFinanceiro) || _ocupado)"
+                                                    title="@(Pode(Permissao.EditarFinanceiro) ? "Lança o repasse a pagar no caixa" : "Seu acesso não permite mexer nos repasses.")"
+                                                    @onclick="() => ApurarAsync(l)">Apurar</button>
+                                        }
+                                        <button type="button" class="botao fantasma" aria-expanded="@(aberta ? "true" : "false")"
+                                                aria-label="@(aberta ? "Esconder as sessões" : "Ver as sessões")" title="@(aberta ? "Esconder as sessões" : "Ver as sessões")"
+                                                @onclick="() => Alternar(l.ProfissionalId)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
+                                    </td>
+                                </tr>
+                                @if (aberta)
+                                {
+                                    <tr class="demonstrativo-guias"><td colspan="7">
+                                        <table class="lista">
+                                            <thead><tr><th>Data</th><th>Paciente</th><th>Convênio</th><th>Tipo</th><th class="direita">Base</th><th>Regra</th><th class="direita">Repasse</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var i in l.Itens)
+                                                {
+                                                    <tr>
+                                                        <td class="nao-quebra">@i.Data.ToString("dd/MM", Formato.PtBr)</td>
+                                                        <td>
+                                                            @i.Paciente
+                                                            @if (i.Motivo is { } motivo)
+                                                            {
+                                                                <div class="suave">@motivo</div>
+                                                            }
+                                                        </td>
+                                                        <td>@i.Convenio</td>
+                                                        <td>@i.Tipo</td>
+                                                        <td class="direita numero">@(i.Motivo is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
+                                                        <td class="@(i.Regra is null && i.Motivo is null ? "tom-perigo" : "suave")">@(i.Regra ?? "sem regra")</td>
+                                                        <td class="direita numero">@Formato.Dinheiro(i.Valor)</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@if (_relatorioAberto)
+{
+    <AtendimentosPorProfissionalForm Inicio="_mes" Fim="_mes.AddMonths(1).AddDays(-1)" AoFechar="() => _relatorioAberto = false" />
+}
+
+@code {
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private IReadOnlyList<LinhaDoRepasseDoMes>? _linhas;
+    private decimal? _totalAnterior;
+    private DateOnly _mesAnterior;
+    private readonly HashSet<int> _abertos = [];
+    private bool Carregando, _naoVerificado, _ocupado, _relatorioAberto;
+
+    private void AbrirRelatorio()
+    {
+        if (Exigir(Permissao.VerFinanceiro, "emitir o relatório de atendimentos por profissional")) _relatorioAberto = true;
+    }
+
+    private void Alternar(int profissionalId)
+    {
+        if (!_abertos.Remove(profissionalId)) _abertos.Add(profissionalId);
+    }
+    private string? _erro;
+    private int _geracao;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private async Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = mes;
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        IReadOnlyList<LinhaDoRepasseDoMes>? linhas = null;
+        string? erro = null;
+        try
+        {
+            using var escopo = Escopo();
+            linhas = await escopo.ServiceProvider.GetRequiredService<RepasseService>().DoMesAsync(_mes);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês não pôde ser calculado", ex);
+            erro = FalhaNaTela.Frase(ex);
+        }
+        // O mês anterior pelo MESMO serviço, em sequência; se falhar, some só a nota de variação.
+        var mesAnterior = _mes.AddMonths(-1);
+        IReadOnlyList<LinhaDoRepasseDoMes>? anterior = null;
+        if (linhas is not null)
+        {
+            try
+            {
+                using var escopo = Escopo();
+                anterior = await escopo.ServiceProvider.GetRequiredService<RepasseService>().DoMesAsync(mesAnterior);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês anterior não pôde ser calculado; a variação some", ex);
+            }
+        }
+        if (geracao != _geracao || Descartada) return;
+        _naoVerificado = linhas is null;
+        _erro = erro;
+        if (linhas is not null) _linhas = linhas;
+        _totalAnterior = anterior is null ? null : ContaDoRepasseDoMes.Resumir(anterior).Total;
+        _mesAnterior = mesAnterior;
+        Carregando = false;
+    }
+
+    // Sessões do mês, e a variação do total contra o mês anterior quando há base (sem base, só a contagem).
+    private string NotaDoTotal(ResumoDoRepasseDoMes r)
+    {
+        var sessoes = $"{r.Sessoes} sessões atendidas";
+        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mesAnterior);
+        return variacao is null ? sessoes : $"{sessoes} · {variacao}";
+    }
+
+    private Task IrParaRegrasAsync() => Host.NavegarAsync("repasse-medico");
+
+    private Task IrParaTabelaDePrecoAsync() => Host.NavegarAsync("precos-convenio");
+
+    // A planilha que vai ao profissional e ao contador: as sessões do mês e o total de cada um.
+    private async Task ExportarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "exportar o repasse do mês")) return;
+        if (_linhas is not { Count: > 0 } linhas) return;
+        try
+        {
+            var erro = await Host.ExportarCsvAsync(ContaDoRepasseDoMes.CabecalhoCsv, ContaDoRepasseDoMes.LinhasCsv(linhas),
+                $"repasse-{_mes:yyyy-MM}.csv");
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês não pôde ser exportado", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private async Task ApurarAsync(LinhaDoRepasseDoMes l)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
+        var mes = _mes;
+        // D98: no percentual, o código sem preço sairia R$ 0,00 e o serviço recusa; a tela diz antes e leva à tabela.
+        if (l.SessoesSemPrecoNoPercentual > 0)
+        {
+            if (await Dialogos.ConfirmarAsync("Apurar repasse", ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(l.SessoesSemPrecoNoPercentual),
+                    confirmar: "Cadastrar o preço", voltar: "Voltar"))
+                await IrParaTabelaDePrecoAsync();
+            return;
+        }
+        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.SessoesNoValor} sessões de {Formato.Mes(mes)}?"
+                       + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null)
+                       + (l.SessoesAguardandoPagamento > 0 ? $" {ContaDoRepasseDoMes.AguardandoPagamentoNoApurar(l.SessoesAguardandoPagamento)}" : null);
+        if (l.SessoesSemPreco > 0)
+        {
+            // Sem preço só em regra de valor fixo: o repasse não muda, e a confirmação leva à tabela também.
+            var escolha = await Dialogos.EscolherAsync("Apurar repasse",
+                $"{pergunta} {ContaDoRepasseDoMes.SemPreco(l.SessoesSemPreco)}: o valor fixo não depende do preço.",
+                ["Apurar", "Cadastrar o preço"]);
+            if (escolha == 1) await IrParaTabelaDePrecoAsync();
+            if (escolha != 0) return;
+        }
+        else if (!await Dialogos.ConfirmarAsync("Apurar repasse", pergunta, confirmar: "Apurar")) return;
+        _ocupado = true;
+        try
+        {
+            if (await ExecutarAsync(async () =>
+                {
+                    using var escopo = Escopo();
+                    await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                        .ApurarDoMesAsync(l.ProfissionalId, mes, Operador);
+                }, "Blazor — repasse do mês não pôde ser apurado", "Repasse apurado e lançado a pagar."))
+                await CarregarAsync();
+        }
+        finally { _ocupado = false; }
+    }
+
+    private async Task CancelarAsync(LinhaDoRepasseDoMes l, Clinica.Domain.Entities.RepasseApurado ap)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
+        var motivo = await Dialogos.PerguntarTextoAsync("Cancelar apuração",
+            $"Por que a apuração de {l.Profissional} está sendo cancelada? A saída prevista no caixa é cancelada junto.");
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+        _ocupado = true;
+        try
+        {
+            if (await ExecutarAsync(async () =>
+                {
+                    using var escopo = Escopo();
+                    await escopo.ServiceProvider.GetRequiredService<RepasseService>().CancelarApuracaoAsync(ap.Id, motivo, Operador);
+                }, "Blazor — apuração do repasse não pôde ser cancelada", "Apuração cancelada."))
+                await CarregarAsync();
+        }
+        finally { _ocupado = false; }
+    }
+}

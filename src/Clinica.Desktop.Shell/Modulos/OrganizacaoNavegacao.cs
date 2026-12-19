@@ -66,7 +66,6 @@ public static class OrganizacaoNavegacao
             case ChavesSuite.ConfirmacoesAgenda: rotulo = "Confirmações"; grupo = GrupoSidebar.Relacionamento; break;
             case "producao": case "consultorio-meus-numeros": grupo = GrupoSidebar.Inteligencia; break;
             case "resultado": grupo = GrupoSidebar.Inteligencia; rotulo = "Resultado e teto de despesas"; break;
-            case "conciliacao": rotulo = "Conciliação de receitas"; break;
             case "extrato-banco": rotulo = "Conciliação bancária"; break;
         }
         return new ItemMenuModulo { Chave = item.Chave, Rotulo = rotulo, Grupo = grupo,

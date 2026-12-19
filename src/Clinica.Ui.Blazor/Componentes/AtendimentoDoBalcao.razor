@@ -825,7 +825,9 @@
         : _modalidade is not null && _consequencias.TryGetValue(_modalidade.Codigo, out var c)
         ? $"{c.QuantasGuias.Replace(" guias", "").Replace(" guia", "")} · {c.Quando}" : AtendimentoDoBalcaoNaTela.Travessao;
 
-    private string? ContextoDaBusca => _contextoDoPedido ?? AtendimentoDoBalcaoNaTela.Subtitulo(Marcar);
+    // Só o contexto do PEDIDO (o vão da grade, a conversa): o subtítulo do cabeçalho já diz o que a
+    // tela faz, e repeti-lo sob "Quem vai ser marcado?" punha a mesma frase duas vezes (dez/2026).
+    private string? ContextoDaBusca => _contextoDoPedido;
 
     private RenderFragment Passo(string numero, string titulo, bool feito = false) => __builder =>
     {

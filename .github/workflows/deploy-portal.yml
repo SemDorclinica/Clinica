@@ -50,6 +50,10 @@ on:
         type: choice
         options: [producao, homologacao, site]
         default: producao
+      site_ref:
+        description: 'Só com alvo "homologacao": branch, tag ou commit do clinica-site cujas telas do portal serão publicadas (padrão main). Com alvo "producao" só vale main: qualquer outro valor faz o workflow falhar logo no início'
+        type: string
+        default: main
       urgencia:
         description: 'Só para a produção entre 07h e 18h (seg–sex): o motivo da urgência'
         type: string
@@ -86,8 +90,17 @@ jobs:
         id: versoes
         env:
           SITE_TOKEN: ${{ secrets.SITE_READ_TOKEN || github.token }}
+          SITE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.site_ref || 'main' }}
+          ALVO_DO_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.alvo || github.event_name == 'push' && 'homologacao' || 'site' }}
         run: |
           set -euo pipefail
+          SITE_REF="${SITE_REF:-main}"
+          # As telas do portal de outro ponto do clinica-site (um PR em teste) só vão à HOMOLOGAÇÃO:
+          # a produção promove o pacote que a homologação aceitou e nunca compila telas de outro lugar.
+          if [ "$SITE_REF" != "main" ] && [ "$ALVO_DO_RUN" != "homologacao" ]; then
+            echo "::error::site_ref=$SITE_REF só vale com alvo=homologacao (alvo atual: $ALVO_DO_RUN). Produção e site público só usam a main do clinica-site; rode de novo sem site_ref ou com site_ref=main." >&2
+            exit 1
+          fi
           # O clinica-site é do MESMO dono do repositório (conta pessoal ou organização SemDorclinica).
           # Na conta pessoal ele é PRIVADO e se lê com o secret SITE_READ_TOKEN (só leitura); na
           # organização ele é público e, sem o secret, basta o token do próprio Actions.
@@ -95,6 +108,18 @@ jobs:
           if [ -n "$SITE_TOKEN" ]; then
             refs=$(git ls-remote "https://x-access-token:${SITE_TOKEN}@github.com/${{ github.repository_owner }}/clinica-site.git" refs/heads/main refs/heads/publicado)
             site=$(awk '$2=="refs/heads/main"{print $1}' <<< "$refs")
+            if [ "$SITE_REF" != "main" ]; then
+              # Branch, tag ou commit (inteiro ou abreviado) -> sha completo, para o checkout e o Resumo.
+              url="https://x-access-token:${SITE_TOKEN}@github.com/${{ github.repository_owner }}/clinica-site.git"
+              if [[ "$SITE_REF" =~ ^[a-f0-9]{7,40}$ ]]; then
+                d=$(mktemp -d); git clone -q --bare --filter=blob:none "$url" "$d"
+                site=$(git -C "$d" rev-parse --verify "$SITE_REF^{commit}" 2>/dev/null) || { echo "::error::commit $SITE_REF não existe no clinica-site" >&2; exit 1; }
+              else
+                site=$(git ls-remote "$url" "refs/heads/$SITE_REF" "refs/tags/$SITE_REF" | awk 'NR==1{print $1}')
+              fi
+              [[ "$site" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::site_ref=$SITE_REF não encontrado no clinica-site" >&2; exit 1; }
+              echo "### Telas do portal: clinica-site \`$SITE_REF\` ($site), não a main." >> "$GITHUB_STEP_SUMMARY"
+            fi
             [[ "$site" =~ ^[a-f0-9]{40}$ ]] || { echo "main do clinica-site não encontrada (token sem acesso?)" >&2; exit 1; }
             # O site público: o último pacote que passou no portão do clinica-site.
             p=$(awk '$2=="refs/heads/publicado"{print $1}' <<< "$refs"); [[ "$p" =~ ^[a-f0-9]{40}$ ]] && publicado=$p
@@ -381,6 +406,7 @@ jobs:
             echo "- Portal: \`$(basename "${{ steps.portal.outputs.pacote }}")\` · sha256 \`${{ steps.portal.outputs.sha256 }}\`"
             echo "- Gestão (vai junto na promoção): \`$(basename "${{ steps.gestao.outputs.pacote }}")\` · na homologação: ${{ steps.gestao_hml.outputs.resultado || 'não rodou' }}"
             echo "- Branch: \`$GITHUB_REF_NAME\` · commit \`$GITHUB_SHA\`"
+            echo "- Telas do portal (clinica-site): commit \`${{ needs.pronto.outputs.site }}\` · site_ref pedido: \`${{ github.event_name == 'workflow_dispatch' && inputs.site_ref || 'main' }}\`"
             echo "Verde = publicado na homologação E aceite HTTP aprovado. Para a produção (só aceites da main): Run workflow, alvo \"producao\"."
           } >> "$GITHUB_STEP_SUMMARY"
 

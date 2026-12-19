@@ -78,7 +78,8 @@ public sealed partial class ShellViewModel
     private void PedidosNovosMudaram(IEnumerable<int> ids)
     {
         _chavesPedidosNovos = ids.Select(LeituraDoSino.ChavePedido).ToList();
-        if (_semearPedidos && _marcasCarregadas) { _semearPedidos = false; Persistir(s => s.LerAsync(Usuario, _chavesPedidosNovos), m => m.LerTodas(_chavesPedidosNovos)); }
+        if (_semearPedidos && _marcasCarregadas) { _semearPedidos = false; Persistir(m => m.LerTodas(_chavesPedidosNovos)); }
+        VerSeAberto();
         NotificarSino();
     }
 
@@ -86,7 +87,8 @@ public sealed partial class ShellViewModel
     private void RespostasMudaram(IEnumerable<AvisoDeConfirmacao> avisos)
     {
         _chavesRespostas = avisos.Select(a => LeituraDoSino.ChaveResposta(a.AgendamentoId, a.Tipo)).ToList();
-        if (_semearRespostas && _marcasCarregadas) { _semearRespostas = false; Persistir(s => s.LerAsync(Usuario, _chavesRespostas), m => m.LerTodas(_chavesRespostas)); }
+        if (_semearRespostas && _marcasCarregadas) { _semearRespostas = false; Persistir(m => m.LerTodas(_chavesRespostas)); }
+        VerSeAberto();
         NotificarSino();
     }
 
@@ -94,7 +96,8 @@ public sealed partial class ShellViewModel
     private void AvisosDoSemDorMudaram(IEnumerable<string> chaves)
     {
         _chavesSemDor = chaves.ToList();
-        if (_semearSemDor && _marcasCarregadas) { _semearSemDor = false; Persistir(s => s.LerAsync(Usuario, _chavesSemDor), m => m.LerTodas(_chavesSemDor)); }
+        if (_semearSemDor && _marcasCarregadas) { _semearSemDor = false; Persistir(m => m.LerTodas(_chavesSemDor)); }
+        VerSeAberto();
         NotificarSino();
     }
 
@@ -102,7 +105,8 @@ public sealed partial class ShellViewModel
     private void EsperasMudaram(IEnumerable<string> chaves)
     {
         _chavesEspera = chaves.ToList();
-        if (_semearEspera && _marcasCarregadas) { _semearEspera = false; Persistir(s => s.LerAsync(Usuario, _chavesEspera), m => m.LerTodas(_chavesEspera)); }
+        if (_semearEspera && _marcasCarregadas) { _semearEspera = false; Persistir(m => m.LerTodas(_chavesEspera)); }
+        VerSeAberto();
         NotificarSino();
     }
 
@@ -110,19 +114,34 @@ public sealed partial class ShellViewModel
     private void SemChegadaMudou(IEnumerable<string> chaves)
     {
         _chavesSemChegada = chaves.ToList();
-        if (_semearSemChegada && _marcasCarregadas) { _semearSemChegada = false; Persistir(s => s.LerAsync(Usuario, _chavesSemChegada), m => m.LerTodas(_chavesSemChegada)); }
+        if (_semearSemChegada && _marcasCarregadas) { _semearSemChegada = false; Persistir(m => m.LerTodas(_chavesSemChegada)); }
+        VerSeAberto();
         NotificarSino();
     }
 
     private IReadOnlyList<string> ChavesDoSino => _chavesPedidosNovos.Concat(_chavesRespostas).Concat(_chavesSemDor).Concat(_chavesEspera).Concat(_chavesSemChegada).Distinct().ToList();
 
-    /// <summary>Abrir o sino: tudo o que está nele passa a VISTO — o número some.</summary>
-    private void VerSino()
+    /// <summary>
+    /// Abrir o sino: tudo o que está nele passa a VISTO — o número some. <paramref name="renovar"/> (a abertura)
+    /// grava mesmo sem novidade: é o que leva as chaves ainda ativas para o fim do conjunto e as livra do teto.
+    /// </summary>
+    private void VerSino(bool renovar = false)
     {
         if (!_marcasCarregadas) return;
         var chaves = ChavesDoSino;
-        if (_marcas.NaoVistas(chaves) == 0) return;
-        Persistir(s => s.VerAsync(Usuario, chaves), m => m.Ver(chaves));
+        if (!renovar && _marcas.NaoVistas(chaves) == 0) return;
+        Persistir(m => m.Ver(chaves));
+    }
+
+    /// <summary>
+    /// Com o sino ABERTO, o que chega já está à vista (dez/2026): abrir dispara a releitura de todas as listas,
+    /// e a resposta delas chegava DEPOIS do "visto" — o número voltava com o sino aberto, e abrir não zerava.
+    /// </summary>
+    private void VerSeAberto()
+    {
+        if (!AvisosAbertos) return;
+        VerSino();
+        if (Snackbar is { NaoLidos: > 0 } s) s.MarcarLidos();
     }
 
     /// <summary>"Marcar todas como lidas": o destaque some de tudo o que está no sino.</summary>
@@ -132,14 +151,14 @@ public sealed partial class ShellViewModel
         Snackbar?.MarcarLidos();
         if (!_marcasCarregadas) return;
         var chaves = ChavesDoSino;
-        Persistir(s => s.LerAsync(Usuario, chaves), m => m.LerTodas(chaves));
+        Persistir(m => m.LerTodas(chaves));
     }
 
     /// <summary>Clicar num aviso: só ele vira lido.</summary>
     private void LerAviso(string chave)
     {
         if (!_marcasCarregadas || _marcas.Lido(chave)) return;
-        Persistir(s => s.LerAsync(Usuario, [chave]), m => m.Ler(chave));
+        Persistir(m => m.Ler(chave));
     }
 
     private int Usuario => _sessaoClinica?.UsuarioId ?? 0;
@@ -150,12 +169,16 @@ public sealed partial class ShellViewModel
     /// ao gravar não desfaz o que a pessoa vê: na próxima abertura do app o aviso volta como
     /// não visto — e isso fica no log.
     /// </summary>
-    private void Persistir(Func<LeituraDoSinoService, Task<MarcasDoSino>> gravar, Func<MarcasDoSino, MarcasDoSino> local)
+    private void Persistir(Func<MarcasDoSino, MarcasDoSino> local)
     {
         _marcas = local(_marcas);
         NotificarSino();
         if (_sessaoClinica is not { Autenticado: true }) return;
         var usuario = Usuario;
+        // Grava TUDO o que esta máquina sabe (UnirAsync), não só a mudança: duas gravações no mesmo instante
+        // não apagam uma à outra. E a volta se JUNTA ao que já está aqui — o que foi marcado enquanto esta
+        // gravação ia ao banco não some (antes, `_marcas = gravadas` desfazia o visto e o número voltava).
+        var daMaquina = _marcas;
         _ = GravarAsync();
 
         async Task GravarAsync()
@@ -163,9 +186,9 @@ public sealed partial class ShellViewModel
             try
             {
                 using var scope = _servicos.CreateScope();
-                var gravadas = await gravar(scope.ServiceProvider.GetRequiredService<LeituraDoSinoService>());
+                var gravadas = await scope.ServiceProvider.GetRequiredService<LeituraDoSinoService>().UnirAsync(usuario, daMaquina);
                 if (usuario != Usuario) return;
-                _marcas = gravadas;
+                _marcas = gravadas.Unir(_marcas);
                 NotificarSino();
             }
             catch (Exception ex)

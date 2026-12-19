@@ -178,6 +178,32 @@ public class TelaDoPacienteNaTelaTests
     }
 
     [Fact]
+    public void D132_horario_de_dia_que_nao_chegou_nao_inicia_e_a_pilula_diz_o_dia()
+    {
+        var futuro = Horario();
+        futuro.DataHora = new DateTime(2026, 10, 22, 15, 0, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(futuro, Agora);
+
+        s.PodeIniciar.Should().BeFalse();
+        s.Situacao.Should().Be("Sessão de 22/10/2026 às 15:00 — o dia ainda não chegou");
+    }
+
+    [Fact]
+    public void D132_horario_de_dia_passado_nao_inicia_diz_o_dia_e_ainda_conclui()
+    {
+        var passado = Horario();
+        passado.DataHora = new DateTime(2026, 10, 16, 9, 30, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(passado, Agora);
+
+        s.PodeIniciar.Should().BeFalse();
+        s.Situacao.Should().Be("Sessão de 16/10/2026 às 09:30 — o paciente não entrou na sala");
+        // A pendência de dia passado continua concluindo: o Finalizar não depende do Iniciar.
+        SessaoDoAtendimentoNaTela.PodeFinalizar(passado, podeConcluirComAcesso: true).Should().BeTrue();
+    }
+
+    [Fact]
     public void Em_atendimento_a_pilula_nao_repete_o_tempo_e_o_cronometro_corre()
     {
         var s = SessaoDoAtendimentoNaTela.De(Horario(inicio: Agora.AddMinutes(-12)), Agora);

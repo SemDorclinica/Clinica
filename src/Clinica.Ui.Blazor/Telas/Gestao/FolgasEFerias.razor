@@ -1,0 +1,209 @@
+@*
+  FOLGAS E FÉRIAS (Gerente v2, Equipe e repasse, #108 etapa B item 1). A pergunta: "quem está fora,
+  quando volta e quantos dias cada um ficou fora no ano?". NÃO há cadastro novo: a ausência é o
+  fechamento de agenda de UM profissional (o mesmo que a agenda já recusa e que a recepção lança em
+  Profissionais e salas). O botão abre o MESMO formulário de fechar a agenda. A conta dos dias e a
+  natureza (pelo motivo) moram em FolgasDaEquipe (Application, com teste).
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina folgas-ferias @(Carregando && _quadro is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Equipe e repasse" Titulo="Folgas e férias"
+                     Subtitulo="Lance a ausência antes de a agenda encher: quem tem sessão marcada dentro aparece para remarcar.">
+        <div class="segmentado" role="group" aria-label="Ano">
+            <button type="button" aria-label="Ano anterior" @onclick="() => TrocarAnoAsync(-1)"><Icone Nome="esquerda" /></button>
+            <button type="button" aria-pressed="true">@_ano</button>
+            <button type="button" aria-label="Próximo ano" @onclick="() => TrocarAnoAsync(1)"><Icone Nome="direita" /></button>
+        </div>
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao primario" disabled="@(!PodeLancar)" @onclick="() => _lancando = true"
+                title="@(PodeLancar ? "Fecha a agenda do profissional no período" : "Seu acesso não permite fechar a agenda.")">
+            <Icone Nome="mais" />Lançar folga ou férias
+        </button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler as ausências" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_quadro is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="60%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var q = _quadro;
+        var ferias = q.PorProfissional.Sum(p => p.DiasDeFerias);
+        var folgas = q.PorProfissional.Sum(p => p.DiasDeFolga);
+        <section class="kpis" aria-label="Resumo das ausências">
+            <Kpi Rotulo="Fora hoje" Valor="@q.ForaHoje.ToString(Formato.PtBr)" Icone="pessoa" Tom="neutro"
+                 Nota="@(q.ForaHoje == 0 ? "Equipe inteira atendendo." : "com a agenda fechada agora")" />
+            <Kpi Rotulo="Começam em 30 dias" Valor="@q.ProximosTrintaDias.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" Nota="ausências lançadas" />
+            <Kpi Rotulo="Sessões a remarcar" Valor="@q.SessoesARemarcar.ToString(Formato.PtBr)" Icone="alerta"
+                 Tom="@(q.SessoesARemarcar > 0 ? "aviso" : "neutro")" ClasseValor="@(q.SessoesARemarcar > 0 ? "tom-aviso" : null)"
+                 Nota="@(q.SessoesARemarcar > 0 ? "marcadas dentro de uma ausência" : "nada marcado dentro")" />
+            <Kpi Rotulo="Dias fora no ano" Valor="@((ferias + folgas).ToString(Formato.PtBr))" Icone="relogio" Tom="neutro"
+                 Nota="@($"{ferias} de férias · {folgas} de folga")" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Por profissional">
+            <div class="cartao-titulo"><div><h2>Por profissional</h2><p>@q.Ano · dias de calendário com a agenda fechada</p></div></div>
+            @if (q.PorProfissional.Count == 0)
+            {
+                <EstadoVazio Icone="pessoas" Titulo="Nenhum profissional cadastrado"
+                             Descricao="Cadastre a equipe em Profissionais e salas para lançar folgas e férias." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr><th>Profissional</th><th>Agora</th><th>Próxima ausência</th>
+                                <th class="direita">Férias</th><th class="direita">Folgas</th><th class="direita">Outros</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in q.PorProfissional)
+                            {
+                                <tr @key="p.ProfissionalId">
+                                    <td><span class="principal">@p.Nome</span>@if (!p.Ativo) { <Selo>inativo</Selo> }</td>
+                                    <td class="nao-quebra">
+                                        @if (p.EmCurso is { } e)
+                                        {
+                                            <Selo Tom="aviso">@FolgasDaEquipe.Rotulo(e.Natureza) até @FolgasDaEquipe.UltimoDia(e.Inicio, e.Fim).ToString("dd/MM", Formato.PtBr)</Selo>
+                                        }
+                                        else { <span class="suave">atendendo</span> }
+                                    </td>
+                                    <td>@(p.Proxima is { } x ? $"{FolgasDaEquipe.Rotulo(x.Natureza)} · {x.Periodo}" : "—")</td>
+                                    <td class="direita numero">@Dias(p.DiasDeFerias)</td>
+                                    <td class="direita numero">@Dias(p.DiasDeFolga)</td>
+                                    <td class="direita numero">@Dias(p.DiasOutros)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Períodos do ano">
+            <div class="cartao-titulo"><div><h2>Períodos</h2><p>Lançados em @q.Ano, do mais antigo ao mais novo</p></div></div>
+            @if (q.Periodos.Count == 0)
+            {
+                <EstadoVazio Icone="calendario" Titulo="Nenhuma folga ou férias neste ano"
+                             Descricao="Quando a agenda de um profissional for fechada, o período aparece aqui." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Profissional</th><th>Tipo</th><th>Período</th><th>Motivo</th><th>Agenda</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in q.Periodos)
+                            {
+                                <tr @key="a.BloqueioId" class="@(a.EmCurso || a.Futura ? null : "suave")">
+                                    <td><span class="principal">@a.Profissional</span></td>
+                                    <td class="nao-quebra"><Selo Tom="@(a.Natureza == NaturezaDaAusencia.Ferias ? "info" : "neutro")">@FolgasDaEquipe.Rotulo(a.Natureza)</Selo></td>
+                                    <td class="nao-quebra">@a.Periodo</td>
+                                    <td>@a.Motivo</td>
+                                    <td class="nao-quebra">
+                                        @if (!a.EmCurso && !a.Futura) { <span class="suave">passou</span> }
+                                        else if (a.MarcadosDentro > 0)
+                                        {
+                                            <button type="button" class="link" @onclick='() => IrAsync("equipe")'>@SituacaoDaAgenda(a.MarcadosDentro)<Icone Nome="direita" /></button>
+                                        }
+                                        else { <span class="suave">nada marcado dentro</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@if (_lancando)
+{
+    <BloqueioForm AoFechar="() => _lancando = false" AoConcluir="LancadoAsync" />
+}
+
+@code {
+    private int _ano = DateTime.Today.Year;
+    private QuadroDeAusencias? _quadro;
+    private bool Carregando, _naoVerificado, _lancando;
+    private string? _erro;
+    private int _geracao;
+
+    private static bool PodeLancar => PodeAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private static string Dias(int n) => n == 0 ? "—" : n == 1 ? "1 dia" : $"{n} dias";
+
+    private static string SituacaoDaAgenda(int n) => n == 1 ? "1 sessão a remarcar" : $"{n} sessões a remarcar";
+
+    private Task TrocarAnoAsync(int delta)
+    {
+        _ano += delta;
+        return CarregarAsync();
+    }
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private async Task LancadoAsync(IReadOnlyList<string> avisos)
+    {
+        _lancando = false;
+        Notificacoes.Sucesso(avisos.Count > 0 ? string.Join(" ", avisos) : "Ausência lançada: a agenda do profissional está fechada no período.");
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!ExigirAlgum(Permissao.GerenciarEquipe | Permissao.EditarAgenda, "ver as folgas e férias")) return;
+        var geracao = ++_geracao;
+        var ano = _ano;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var equipe = await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAsync();
+            var bloqueios = escopo.ServiceProvider.GetRequiredService<BloqueioAgendaService>();
+            var doAno = (await bloqueios.NoPeriodoAsync(new DateTime(ano, 1, 1), new DateTime(ano + 1, 1, 1)))
+                .Where(b => b.ProfissionalId is not null).ToList();
+            // Só o que ainda não passou precisa da contagem de quem está marcado dentro.
+            var agora = DateTime.Now;
+            var abertos = doAno.Where(b => b.Fim > agora).ToList();
+            var marcados = abertos.Count == 0
+                ? new Dictionary<int, int>()
+                : (await bloqueios.MarcadosDentroDeCadaAsync(abertos)).ToDictionary(k => k.Key, v => v.Value.Count);
+            if (geracao != _geracao || Descartada) return;
+            _quadro = FolgasDaEquipe.Montar(ano, equipe, doAno, marcados, agora);
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — folgas e férias falharam", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+}

@@ -1,0 +1,13 @@
+@* Atendimentos e apuração (Gerente v2, Repasse › Apuração): a tabela comum, aberta na fila. A visão troca no .segmentado.
+   Ao voltar à tela o @key muda e a tabela nasce de novo: relê o banco, como toda tela do palco. *@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<TabelaDeApuracao @key="_volta" VisaoInicial="VisaoDaApuracao.Fila" />
+
+@code {
+    private int _volta;
+
+    protected override Task AoVoltarAsync() { _volta++; return Task.CompletedTask; }
+}

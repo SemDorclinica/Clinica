@@ -246,6 +246,35 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Codigos_do_periodo_para_leitura_traduz_ficha_leve_sem_foto()
+    {
+        // Dez/2026 (Gerente v2): a leitura do mês da Previsão, dos Demonstrativos e do Repasse do mês.
+        using var db = Postgres();
+        var sql = new ClinicaRepositorio(db).ConsultaCodigosNoPeriodo(new(2026, 12, 1), new(2026, 12, 31)).ToQueryString();
+        sql.Should().Contain("\"Nome\"").And.Contain("\"Data\"").And.NotContain("FotoMiniatura").And.NotContain("\"Observacoes\" AS");
+    }
+
+    [Fact]
+    public void Sessoes_realizadas_do_repasse_traduzem_sem_foto_do_paciente()
+    {
+        // Dez/2026 (Gerente v2): o alimentador do Repasse do mês, da Margem e dos atendimentos por profissional.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaAgendamentosComAtendimento(new(2026, 12, 1), new(2026, 12, 31))
+            .ToQueryString().Should().NotContain("FotoMiniatura").And.Contain("\"NomeCurto\"").And.Contain("ProfissionalId");
+    }
+
+    [Fact]
+    public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
+    {
+        // Dez/2026 (Gerente v2): o contador de Entradas/Saídas conta no banco; Fornecedores lê só as saídas pagas.
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        repo.ConsultaContasVencidasPorTipo(new(2026, 12, 18)).ToQueryString().Should().Contain("count(*)").And.Contain("GROUP BY");
+        repo.ConsultaSaidasPagasNoPeriodo(new(2026, 1, 1), new(2026, 12, 31)).ToQueryString()
+            .Should().Contain("COALESCE").And.NotContain("FotoMiniatura");
+    }
+
+    [Fact]
     public void Agendamentos_para_leitura_traduz_sem_foto_do_paciente()
     {
         using var db = Postgres();
@@ -1192,37 +1221,5 @@ public class TraducaoNoNpgsqlTests
         sql.Should().Contain("\"GuiasTissConsulta\"").And.Contain("\"Pacientes\"").And.Contain("NOT EXISTS")
             .And.Contain("\"TransacoesTissGuias\"").And.Contain("\"DataBaixa\" IS NULL").And.Contain("LIMIT");
         sql.Should().NotContain("FotoMiniatura");
-    }
-    [Fact]
-    public void Leituras_do_repasse_por_guia_recebida_traduzem_no_postgres()
-    {
-        using var db = Postgres();
-        var repo = new ClinicaRepositorio(db);
-        var ate = new DateOnly(2026, 9, 30);
-
-        var guias = repo.ConsultaReceitasDeGuiaParaRepasse(new DateOnly(2026, 1, 1), ate).ToQueryString();
-        var particulares = repo.ConsultaReceitasParticularesParaRepasse(null, ate).ToQueryString();
-        var estornos = repo.ConsultaCreditosRepasseSemReceita().ToQueryString();
-        var aguardando = repo.ConsultaGuiasBaixadasSemRecebimento(new DateOnly(2025, 10, 1), ate).ToQueryString();
-
-        guias.Should().Contain("\"ItensRepasse\"").And.Contain("NOT EXISTS").And.Contain("COALESCE").And.Contain("\"Lotes");
-        particulares.Should().Contain("\"ItensRepasse\"").And.Contain("\"Codigos\"").And.Contain("\"EstornadoEm\" IS NULL");
-        estornos.Should().Contain("\"ItemEstornadoId\"").And.Contain("\"Lancamentos").And.Contain("\"Atendimentos\"");
-        aguardando.Should().Contain("\"DataBaixa\"").And.Contain("EXISTS").And.Contain("ORDER BY");
-    }
-    [Theory]
-    [InlineData(SituacaoNoRelatorioRepasse.ConferidosEPagos)]
-    [InlineData(SituacaoNoRelatorioRepasse.SoPagos)]
-    [InlineData(SituacaoNoRelatorioRepasse.SoAPagar)]
-    [InlineData(SituacaoNoRelatorioRepasse.IncluirCancelados)]
-    public void Relatorio_de_repasse_traduz_todos_os_filtros_no_postgres(SituacaoNoRelatorioRepasse situacao)
-    {
-        using var db = Postgres();
-        var sql = new ClinicaRepositorio(db).ConsultaRelatorioRepasse(new FiltroRelatorioRepasse(
-            new DateOnly(2026, 9, 1), new DateOnly(2026, 11, 1), 3, "Amil", situacao, "José")).ToQueryString();
-
-        sql.Should().Contain("\"ItensRepasse\"").And.Contain("\"RepassesFechamentos\"").And.Contain("\"Competencia\"")
-            .And.Contain("\"ProfissionalId\"").And.Contain("\"ConvenioCodigo\"").And.Contain("LIKE").And.Contain("lower(");
-        if (situacao != SituacaoNoRelatorioRepasse.IncluirCancelados) sql.Should().Contain("\"CanceladoEm\" IS NULL");
     }
 }

@@ -1,16 +1,17 @@
 @*
   Cadastro e correção de UMA regra de repasse (o que no WPF era a RegraRepasseWindow /
-  RegraRepasseViewModel). Desde nov/2026 a regra tem ALCANCE: médico × convênio × tipo de guia ×
-  modalidade → valor fixo por guia ou percentual do que o convênio pagou, com vigência. "Amil ·
+  RegraRepasseViewModel). Desde nov/2026 a regra tem ALCANCE: médico × convênio × tipo de atendimento ×
+  modalidade → valor fixo por sessão ou percentual do valor dela (tabela no convênio, o que entrou no
+  particular — o Repasse do mês, pelo atendimento), com vigência. "Amil ·
   Consulta · R$ 65,00" é escolher três coisas e digitar um número.
 
   Abre de três jeitos: regra nova em branco, regra nova PRÉ-PREENCHIDA (o atalho "Cadastrar regra"
-  de uma guia paga sem regra traz médico, convênio e tipo de guia) e EDIÇÃO (Regra != null).
+  de uma sessão sem regra traz médico, convênio, tipo e o início da vigência) e EDIÇÃO (Regra != null).
 
   Quem não edita, PRESERVA: a edição carrega TODOS os campos da regra (observações, modalidade,
   ativa) e devolve todos — o RepasseService.SalvarRegraAsync copia campo a campo. Reajuste de valor
   não é edição: é o "Reajustar" da tabela, que encerra a regra antiga e cria a nova (o que já foi
-  fechado guarda a regra que valia).
+  apurado não muda).
 
   As validações de valor e vigência são do RepasseService.SalvarRegraAsync; aqui só se lê o que a
   pessoa digitou (LeituraDeValores, a mesma do WPF) e se mostra o erro INLINE.
@@ -19,7 +20,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(Regra is null ? "Nova regra de repasse" : "Editar regra de repasse")"
-       Subtitulo="Quanto o médico recebe por guia paga — por convênio, tipo de guia e modalidade." Largura="medio" AoFechar="AoFechar">
+       Subtitulo="Quanto o médico recebe por sessão realizada — por convênio, tipo de atendimento e modalidade." Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
         {
@@ -35,57 +36,59 @@
                         @if (_profissionais.Count == 0) { <option value="">(nenhum profissional ativo)</option> }
                         @foreach (var p in _profissionais)
                         {
-                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)">@p.Nome</option>
+                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)" selected="@(p.Id == _profissionalId)">@p.Nome</option>
                         }
                     </select>
                 </Campo>
+                @* "selected" em cada opção: o value da caixa chega antes das opções, e o que o atalho
+                   preencheu tem de aparecer escolhido (D82). *@
                 <Campo Rotulo="Convênio">
                     <select class="campo" aria-label="Convênio" value="@(_convenio ?? "")" @onchange="e => _convenio = Vazio(e)">
-                        <option value="">@RepasseNaTela.TodosOsConvenios</option>
+                        <option value="" selected="@(_convenio is null)">@RepasseNaTela.TodosOsConvenios</option>
                         @foreach (var c in _convenios)
                         {
-                            <option value="@c.Codigo">@(c.Ativo ? c.Nome : $"{c.Nome} (desativado)")</option>
+                            <option value="@c.Codigo" selected="@string.Equals(c.Codigo, _convenio, StringComparison.OrdinalIgnoreCase)">@(c.Ativo ? c.Nome : $"{c.Nome} (desativado)")</option>
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Tipo de guia">
-                    <select class="campo" aria-label="Tipo de guia" value="@(_tipoGuia?.ToString() ?? "")"
+                <Campo Rotulo="@RotuloTipo">
+                    <select class="campo" aria-label="@RotuloTipo" value="@(_tipoGuia?.ToString() ?? "")"
                             @onchange="e => _tipoGuia = Enum.TryParse<TipoCodigo>(e.Value?.ToString(), out var t) ? t : null">
-                        <option value="">Todos os tipos</option>
+                        <option value="" selected="@(_tipoGuia is null)">Todos os tipos</option>
                         @foreach (var t in Enum.GetValues<TipoCodigo>())
                         {
-                            <option value="@t">@RotulosEnum.De(t)</option>
+                            <option value="@t" selected="@(t == _tipoGuia)">@RotulosEnum.De(t)</option>
                         }
                     </select>
                 </Campo>
                 <Campo Rotulo="Modalidade" Classe="largo">
                     <select class="campo" aria-label="Modalidade" value="@(_modalidade ?? "")" @onchange="e => _modalidade = Vazio(e)">
-                        <option value="">Todas</option>
+                        <option value="" selected="@(_modalidade is null)">Todas</option>
                         @foreach (var m in _modalidades)
                         {
-                            <option value="@m.Codigo">@(m.Ativo ? m.Nome : $"{m.Nome} (desativada)")</option>
+                            <option value="@m.Codigo" selected="@string.Equals(m.Codigo, _modalidade, StringComparison.OrdinalIgnoreCase)">@(m.Ativo ? m.Nome : $"{m.Nome} (desativada)")</option>
                         }
                     </select>
                 </Campo>
                 <span class="campo-dica largo">Deixe em “Todos” o que não muda o valor. A regra mais específica vence: “Amil · Consulta” paga a consulta da Amil mesmo que exista uma regra geral do médico.</span>
                 <Campo Rotulo="Como se calcula" Classe="largo">
                     <div class="segmentado repasse-base" role="group" aria-label="Como se calcula">
-                        <button type="button" aria-pressed="@(!EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.ValorPorAtendimento">Valor fixo por guia</button>
-                        <button type="button" aria-pressed="@(EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.PercentualDaReceita">Percentual do recebido</button>
+                        <button type="button" aria-pressed="@(!EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.ValorPorAtendimento">Valor fixo por atendimento</button>
+                        <button type="button" aria-pressed="@(EhPercentual ? "true" : "false")" @onclick="() => _base = BaseRepasse.PercentualDaReceita">Percentual do valor da sessão</button>
                     </div>
                 </Campo>
                 @if (EhPercentual)
                 {
                     <Campo Rotulo="Percentual (%)" Obrigatorio="true" Classe="largo"
-                           Dica="Incide sobre o que o convênio PAGOU pela guia (a receita conciliada) — não sobre o faturado.">
+                           Dica="Incide sobre o valor do atendimento: no convênio, o preço da tabela; no particular, o que entrou no balcão.">
                         <input class="campo valor repasse-campo-curto" aria-label="Percentual (%)" @bind="_percentual" @bind:event="oninput" maxlength="6" inputmode="decimal" placeholder="40" />
                     </Campo>
                 }
                 else
                 {
-                    <Campo Rotulo="Valor por guia" Obrigatorio="true" Classe="largo"
-                           Dica="Valor fixo por guia paga e conciliada, qualquer que tenha sido o valor pago pelo convênio.">
-                        <input class="campo valor repasse-campo-curto" aria-label="Valor por guia" @bind="_valorPorGuia" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="65,00" />
+                    <Campo Rotulo="Valor por atendimento" Obrigatorio="true" Classe="largo"
+                           Dica="Valor fixo por atendimento realizado, qualquer que seja o preço da tabela.">
+                        <input class="campo valor repasse-campo-curto" aria-label="Valor por atendimento" @bind="_valorPorGuia" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="65,00" />
                     </Campo>
                 }
                 <Campo Rotulo="Vigente de">
@@ -94,10 +97,10 @@
                 <Campo Rotulo="Vigente até">
                     <input type="date" class="campo" aria-label="Vigente até" value="@(_vigenteAte?.ToString("yyyy-MM-dd") ?? "")" @onchange="e => _vigenteAte = LerData(e)" />
                 </Campo>
-                <span class="campo-dica largo">Deixe o fim em branco para a regra valer daqui em diante. Mudou o valor? Use “Reajustar” na tabela: a regra antiga se encerra e o que já foi fechado não muda.</span>
+                <span class="campo-dica largo">Deixe o fim em branco para a regra valer daqui em diante. Mudou o valor? Use “Reajustar” na tabela: a regra antiga se encerra e o que já foi apurado não muda.</span>
                 @if (Regra is not null)
                 {
-                    <label class="alternar largo"><input type="checkbox" @bind="_ativa" /> Ativa (regra desativada não paga nenhuma guia)</label>
+                    <label class="alternar largo"><input type="checkbox" @bind="_ativa" /> Ativa (regra desativada não paga nenhum atendimento)</label>
                 }
                 <Campo Rotulo="Observações" Classe="largo">
                     <textarea class="campo" aria-label="Observações" rows="2" @bind="_observacoes" maxlength="500"></textarea>
@@ -118,14 +121,16 @@
 @code {
     /// <summary>A regra a editar; nulo = regra nova.</summary>
     [Parameter] public RegraRepasse? Regra { get; set; }
-    /// <summary>Pré-preenchimento da regra nova (o atalho da guia paga sem regra).</summary>
+    /// <summary>Pré-preenchimento da regra nova (o atalho da sessão sem regra).</summary>
     [Parameter] public int? ProfissionalId { get; set; }
+    private const string RotuloTipo = "Tipo de atendimento";
     [Parameter] public string? ConvenioCodigo { get; set; }
     [Parameter] public TipoCodigo? TipoGuia { get; set; }
     /// <summary>
-    /// A34 (homologação 11/12/2026): o atalho "Cadastrar regra" de uma guia sem regra começa a
-    /// vigência no dia do ATENDIMENTO dela — o fechamento escolhe a regra por esse dia, e a regra
-    /// que começava hoje nunca alcançava a guia que a pediu.
+    /// A34 (homologação 11/12/2026): o atalho "Cadastrar regra" de uma sessão sem regra começa a
+    /// vigência no dia do ATENDIMENTO dela — o repasse escolhe a regra por esse dia, e a regra
+    /// que começava hoje nunca alcançava a sessão que a pediu. A Tabela de repasse passa o dia da
+    /// primeira sessão sem regra do grupo no mês (D83: ela tinha deixado de passar).
     /// </summary>
     [Parameter] public DateOnly? VigenteDe { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
@@ -190,7 +195,14 @@
             _profissionais = await sp.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
             var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
+            // O atalho traz o código como a sessão o tem ("PARTICULAR" no particular): a caixa usa o
+            // do cadastro, senão nenhuma opção bate e ela abre em branco (D82).
+            _convenio = convenios.FirstOrDefault(c => string.Equals(c.Codigo, _convenio?.Trim(), StringComparison.OrdinalIgnoreCase))?.Codigo ?? _convenio;
             _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(convenios, _convenio);
+            // O particular do repasse aparece mesmo onde o particular do cadastro tem outro código.
+            if (string.Equals(_convenio, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                && !_convenios.Any(c => string.Equals(c.Codigo, _convenio, StringComparison.OrdinalIgnoreCase)))
+                _convenios = [.. _convenios, new ConvenioCadastro { Codigo = RegraDoRepasse.CodigoParticular, Nome = RegraDoRepasse.NomeParticular, Ativo = true }];
             _modalidades = modalidades.Where(m => m.Ativo
                 || string.Equals(m.Codigo, _modalidade, StringComparison.OrdinalIgnoreCase)).ToList();
             _profissionalId ??= _profissionais.FirstOrDefault()?.Id;
@@ -225,7 +237,7 @@
             else
             {
                 if (!LeituraDeValores.TentarLerDecimal(_valorPorGuia, out var lido))
-                    throw new InvalidOperationException("Informe o valor por guia (ex.: 65,00).");
+                    throw new InvalidOperationException("Informe o valor por atendimento (ex.: 65,00).");
                 porGuia = lido;
             }
 

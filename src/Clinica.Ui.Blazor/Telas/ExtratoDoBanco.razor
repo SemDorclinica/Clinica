@@ -16,7 +16,7 @@
 
 <div class="pagina extrato @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Extrato do banco" Titulo="Extrato do banco"
-                     Subtitulo="Compare o extrato OFX que o banco exporta com os lançamentos realizados e confirme as correspondências. Nada é conciliado sozinho.">
+                     Subtitulo="Confira o extrato OFX do banco com os lançamentos realizados, um a um.">
         @if (_conteudo is not null)
         {
             <button type="button" class="botao" @onclick="CruzarAsync" disabled="@Carregando"

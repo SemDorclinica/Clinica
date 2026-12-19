@@ -103,6 +103,7 @@ public sealed class FaturamentoService
                 throw new InvalidOperationException(GuiaAnsNaBaixa.RecusaSemGuia);
             // As regras da OPERADORA (token, carteira) valem pelo catálogo, não pelo que veio do formulário.
             guiaAns = GuiaAnsNaBaixa.ComRegrasDa(guiaAns, GuiaAnsNaBaixa.OperadoraDa(codigo));
+            guiaAns = guiaAns with { Tipo = codigo.Tipo };
             var erros = GuiaAnsNaBaixa.Validar(guiaAns);
             if (erros.Count > 0)
                 throw new InvalidOperationException("A guia ANS não pode ser gravada: " + string.Join(" ", erros.Values));
@@ -191,6 +192,7 @@ public sealed class FaturamentoService
         if (SexoTravaAGuia(codigo))
             throw new InvalidOperationException(RecusaSexoAConferir(codigo.Atendimento?.Paciente?.Nome));
         guia = GuiaAnsNaBaixa.ComRegrasDa(guia, GuiaAnsNaBaixa.OperadoraDa(codigo));
+        guia = guia with { Tipo = codigo.Tipo };
         var erros = GuiaAnsNaBaixa.Validar(guia);
         if (erros.Count > 0)
             throw new InvalidOperationException("A guia ANS não pode ser gravada: " + string.Join(" ", erros.Values));

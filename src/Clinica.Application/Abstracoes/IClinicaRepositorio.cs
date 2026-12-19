@@ -49,6 +49,14 @@ public interface IClinicaRepositorio
     /// <summary>Códigos cujo atendimento ocorreu no período [inicio, fim], com paciente carregado (usado nos relatórios).</summary>
     Task<IReadOnlyList<CodigoFaturamento>> CodigosNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
+    /// <summary>
+    /// Os MESMOS códigos de <see cref="CodigosNoPeriodoAsync"/>, só para LER (Gestão: Previsão, Demonstrativos,
+    /// Repasse do mês, Margem, contador da barra): sem rastreio, a ficha só com nome, convênio, telefone,
+    /// carteirinha e categoria, e a mesma pergunta repetida no escopo volta da memória até a próxima gravação.
+    /// Quem altera o código ou a ficha lê pela outra.
+    /// </summary>
+    Task<IReadOnlyList<CodigoFaturamento>> CodigosNoPeriodoParaLeituraAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
     /// <summary>Pacientes com seus atendimentos carregados (usado para calcular renovação de consulta).</summary>
     Task<IReadOnlyList<Paciente>> PacientesComAtendimentosAsync(CancellationToken ct = default);
 
@@ -1367,6 +1375,13 @@ public interface IClinicaRepositorio
     /// </summary>
     Task<ConsumoPacote?> ConsumoDoAtendimentoAsync(int atendimentoId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Quais destes atendimentos debitaram sessão de pacote (consumo VIVO), em lote. O Repasse do mês
+    /// pergunta para não dizer "Aguardando pagamento" da sessão cujo dinheiro mora no pacote (D94).
+    /// </summary>
+    Task<IReadOnlyList<int>> AtendimentosComPacoteAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
+
     // ---- Repasse por profissional ----
 
     Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(
@@ -1376,68 +1391,20 @@ public interface IClinicaRepositorio
     Task AdicionarRegraRepasseAsync(RegraRepasse regra, CancellationToken ct = default);
     Task RemoverRegraRepasseAsync(int regraId, CancellationToken ct = default);
 
-    /// <summary>Há alguma apuração de repasse do modelo antigo (D46: o botão só aparece se houver).</summary>
-    Task<bool> ExisteRepasseApuradoAsync(CancellationToken ct = default);
-
     /// <summary>Apurações de repasse, opcionalmente de um profissional.</summary>
     Task<IReadOnlyList<RepasseApurado>> RepassesApuradosAsync(
         int? profissionalId = null, CancellationToken ct = default);
 
     Task<RepasseApurado?> ObterRepasseApuradoAsync(int repasseId, CancellationToken ct = default);
 
-    // ---- Repasse por guia recebida (nov/2026) — ver RepasseFechamento ----
-
-    /// <summary>
-    /// Receitas de GUIA realizadas e vivas, recebidas entre <paramref name="desde"/> (nulo =
-    /// sem piso) e <paramref name="ate"/>, de atendimento não estornado, cuja guia ainda não
-    /// tem crédito de repasse vivo.
-    /// </summary>
-    Task<IReadOnlyList<ReceitaParaRepasse>> ReceitasDeGuiaParaRepasseAsync(
-        DateOnly? desde, DateOnly ate, CancellationToken ct = default);
-
-    /// <summary>
-    /// Receitas realizadas e vivas de sessão PARTICULAR (todos os códigos NaoAplicavel, não
-    /// estornada), sem guia, cujo atendimento ainda não tem crédito de repasse vivo. Uma
-    /// linha por lançamento: o serviço soma por atendimento.
-    /// </summary>
-    Task<IReadOnlyList<ReceitaParaRepasse>> ReceitasParticularesParaRepasseAsync(
-        DateOnly? desde, DateOnly ate, CancellationToken ct = default);
-
-    /// <summary>
-    /// Créditos de repasse vivos cuja receita deixou de existir (nenhuma receita realizada
-    /// viva da guia / da sessão, ou atendimento estornado) e que ainda não têm estorno vivo.
-    /// Vêm com o fechamento (para saber o profissional).
-    /// </summary>
-    Task<IReadOnlyList<ItemRepasse>> CreditosRepasseSemReceitaAsync(CancellationToken ct = default);
-
-    /// <summary>Horários que apontam para os atendimentos (por AtendimentoId ou AtendimentoSubstitutoId).</summary>
-    Task<IReadOnlyList<HorarioDoAtendimento>> HorariosDosAtendimentosAsync(
-        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
-
-    /// <summary>Guias baixadas no intervalo, faturáveis, de atendimento vivo, sem receita realizada viva.</summary>
-    Task<IReadOnlyList<GuiaBaixadaSemRecebimento>> GuiasBaixadasSemRecebimentoAsync(
-        DateOnly de, DateOnly ate, CancellationToken ct = default);
+    // ---- Fechamentos por guia recebida (nov/2026): só leitura desde 18/12/2026 — ver RepasseFechamento ----
 
     /// <summary>Fechamentos (com itens e lançamento), do mais novo ao mais antigo. Somente leitura.</summary>
     Task<IReadOnlyList<RepasseFechamento>> FechamentosRepasseAsync(
         DateOnly? competencia = null, int? profissionalId = null, CancellationToken ct = default);
 
-    /// <summary>Fechamento RASTREADO (com itens e lançamento), para cancelar ou pagar.</summary>
-    Task<RepasseFechamento?> ObterFechamentoRepasseAsync(int fechamentoId, CancellationToken ct = default);
-
-    Task AdicionarFechamentoRepasseAsync(RepasseFechamento fechamento, CancellationToken ct = default);
-
     /// <summary>A regra já está num item de repasse vivo (não pode ser excluída, só desativada).</summary>
     Task<bool> RegraRepasseEmUsoAsync(int regraId, CancellationToken ct = default);
-
-    /// <summary>
-    /// As linhas do relatório de repasse (itens de fechamentos GRAVADOS), filtradas no banco:
-    /// competência (de/até, primeiro dia do mês), médico, convênio, situação e trecho do
-    /// paciente (LIKE tolerante a acento — um SUPERCONJUNTO; o serviço confere o trecho exato).
-    /// Sem ordem garantida: quem ordena é o serviço (pt-BR).
-    /// </summary>
-    Task<IReadOnlyList<LinhaRelatorioRepasse>> RelatorioRepasseAsync(
-        FiltroRelatorioRepasse filtro, CancellationToken ct = default);
 
     // ---- Taxas de cartao e imposto (parcela 9) ----
 
@@ -1823,6 +1790,14 @@ public interface IClinicaRepositorio
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default);
 
     /// <summary>
+    /// O pagamento do convênio registrado PELO MÊS, sem guia (Demonstrativos, dez/2026): entrada
+    /// realizada com convênio, COMPETÊNCIA entre as datas e sem vínculo com código, atendimento,
+    /// horário ou pacote. Pela competência, não pelo dia do crédito: novembro pago em janeiro é novembro.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> PagamentosDeConvenioPorCompetenciaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    /// <summary>
     /// Lançamentos NÃO cancelados com alguma data (competência, vencimento ou pagamento) antes de
     /// <paramref name="limite"/> — gravados com 01/01/0001 antes da trava das datas (B9,
     /// 11/12/2026), que nenhum mês do Caixa alcança. Com categoria e paciente.
@@ -1929,6 +1904,20 @@ public interface IClinicaRepositorio
 
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosComVencimentoAteAsync(
         DateOnly ate, TipoLancamento? tipo = null, CancellationToken ct = default, int? pacienteId = null);
+
+    /// <summary>
+    /// QUANTAS contas estão vencidas em <paramref name="hoje"/>, por tipo (entrada = a receber, saída = a
+    /// pagar): a regra de <c>LancamentoFinanceiro.EstaVencido</c> (prevista, vencimento antes de hoje),
+    /// contada no banco. É o contador da barra do Gerente v2: ele só precisa do número.
+    /// </summary>
+    Task<IReadOnlyDictionary<TipoLancamento, int>> ContasVencidasPorTipoAsync(DateOnly hoje, CancellationToken ct = default);
+
+    /// <summary>
+    /// As SAÍDAS pagas no período, pela data do pagamento (<c>DataPagamento ?? Data</c>, a do fluxo), sem
+    /// rastreio e sem ficha nem categoria: o que a aba Fornecedores soma. A leitura do ano inteiro de
+    /// lançamentos (entradas incluídas) que ela fazia era para usar só estas.
+    /// </summary>
+    Task<IReadOnlyList<LancamentoFinanceiro>> SaidasPagasNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
 
     /// <summary>
     /// Quais das origens de recorrência informadas já existem. É a checagem de

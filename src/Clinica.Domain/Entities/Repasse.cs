@@ -41,7 +41,7 @@ public class RegraRepasse
     /// <summary>
     /// Restringe a regra a um tipo de guia (nov/2026): a mesma operadora paga a consulta e a
     /// sessão de acupuntura por valores diferentes, e o repasse acompanha. Null = todos.
-    /// Só vale no repasse por guia recebida (<see cref="RepasseFechamento"/>).
+    /// Vale item a item no Repasse do mês: o tipo do código do atendimento de convênio.
     /// </summary>
     public TipoCodigo? TipoGuia { get; set; }
 

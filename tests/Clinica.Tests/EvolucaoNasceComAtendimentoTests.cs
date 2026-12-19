@@ -140,8 +140,9 @@ public class EvolucaoNasceComAtendimentoTests : IDisposable
         var pacienteId = await CriarPacienteAsync();
         var ag = await _agenda.AgendarAsync(
             pacienteId, HojeAs9, ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profissionalId);
+        // O outro horário é da semana passada: sessão de dia que ainda não chegou não ganha evolução (D132).
         var outro = await _agenda.AgendarAsync(
-            pacienteId, HojeAs9.AddDays(7), ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profissionalId);
+            pacienteId, HojeAs9.AddDays(-7), ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profissionalId);
 
         var cancelada = await EscreverSessaoAsync(pacienteId, ag.Id, _profissionalId);
         await _prontuario.CancelarAsync(cancelada.Id, motivo: "registrada no paciente errado", operador: "medica");
@@ -153,7 +154,7 @@ public class EvolucaoNasceComAtendimentoTests : IDisposable
         evolucoes.Single(e => e.Id == cancelada.Id).AtendimentoId.Should().BeNull(
             "registro desdito não sustenta guia nenhuma");
         evolucoes.Single(e => e.Id == deOutroHorario.Id).AtendimentoId.Should().BeNull(
-            "a sessão da semana que vem não é deste atendimento");
+            "a sessão da semana passada não é deste atendimento");
     }
 
     public void Dispose()

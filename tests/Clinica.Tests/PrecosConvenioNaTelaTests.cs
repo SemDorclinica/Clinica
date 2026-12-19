@@ -19,6 +19,16 @@ public class PrecosConvenioNaTelaTests
         => new(id, convenio, "Acupuntura", "R$ 145,00", "sem prazo", valendo, valendo ? "valendo agora" : "inativo");
 
     [Fact]
+    public void Aviso_do_complemento_da_eletro_usa_o_preco_da_acupuntura_do_convenio_e_o_106_33_so_sem_preco()
+    {
+        var comPreco = PrecosConvenioNaTela.AvisoDoComplementoDaEletro(120.00m);
+        comPreco.Should().Contain("230,00").And.Contain("120,00").And.NotContain("106,33").And.NotContain("243,67");
+
+        foreach (var semPreco in new decimal?[] { null, 0m })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(semPreco).Should().NotContainAny("243,67", "106,33", "R$");
+    }
+
+    [Fact]
     public void Linha_escreve_o_rotulo_do_enum_e_o_valor_em_pt_BR()
     {
         var p = new PrecoConvenio

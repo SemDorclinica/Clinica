@@ -61,6 +61,9 @@
         "src/Clinica.Desktop.Shell/Controls/Snackbar.cs": "e050a697c55241fe6431c9ee7d08c61519b0b9699b76679fe1860a36011c35b1",
         "tools/validar-notificacao-web/Program.cs": "734fddaa053d0f8a0e338d79b45ff695b73fda65c2bf8b7373452239530bd0f5",
         "tools/validar-notificacao-web/README.md": "a14b67a9cbae041f88163e9345e06486cc9222651b7f26a85992772707b312fe"
+      },
+      "fontes_removidas": {
+        "src/Clinica.Desktop.Shell/Controls/SnackbarPopup.cs": "removido em 2026-12-18 (Gerente v2 sem WPF): nada o instanciava; o aviso passou a ser o Notificacoes do navegador. O hash acima é o do arquivo revisado nesta evidência."
       }
     }
   }

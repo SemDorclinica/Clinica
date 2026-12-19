@@ -150,4 +150,19 @@ public class IndicadoresNaTelaTests
         linhas[0].Should().Equal("Mes", "09/2026", "0", "0", "0", "—", "—", "—");
         linhas[1].Should().Equal("Profissional", "Ana", "3", "1", "0", "25", "12,5", "0");
     }
+
+    [Fact]
+    public void Taxa_de_falta_do_pagador_e_faltas_sobre_o_que_chegou_ao_fim()
+    {
+        // Faltas sobre atendidos + faltas: o cancelamento avisado nem chega aqui.
+        IndicadoresNaTela.TaxaDeFaltaDoPagador(8, 2).Should().Be("20%");
+        IndicadoresNaTela.TaxaDeFaltaDoPagador(2, 1).Should().Be("33,3%");
+        IndicadoresNaTela.TaxaDeFaltaDoPagador(9, 1).Should().Be("10%");
+    }
+
+    [Fact]
+    public void Taxa_de_falta_sem_horario_fechado_e_traco_nunca_zero()
+    {
+        IndicadoresNaTela.TaxaDeFaltaDoPagador(0, 0).Should().Be("—");
+    }
 }

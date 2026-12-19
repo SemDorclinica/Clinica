@@ -199,4 +199,32 @@ public class AcessosNaTelaTests
         AcessosNaTela.AjudaDaSenha(novo: true).Should().Be($"Mínimo de {HashSenha.TamanhoMinimoSenha} caracteres.");
         AcessosNaTela.AjudaDaSenha(novo: false).Should().Be("Deixe em branco para manter a senha atual.");
     }
+    [Fact]
+    public void Mapa_dos_perfis_traz_todo_perfil_com_os_assuntos_do_formulario()
+    {
+        var mapa = AcessosNaTela.MapaDosPerfis();
+        var assuntos = AcessosNaTela.Grupos().Select(g => g.Assunto).ToList();
+
+        mapa.Select(m => m.Perfil).Should().Equal(Enum.GetValues<PerfilAcesso>());
+        mapa.Should().OnlyContain(m => m.Alcances.Select(a => a.Assunto).SequenceEqual(assuntos));
+    }
+
+    [Fact]
+    public void Mapa_dos_perfis_conta_pelo_padrao_e_separa_o_dado_de_saude()
+    {
+        var mapa = AcessosNaTela.MapaDosPerfis().ToDictionary(m => m.Perfil);
+
+        // A direção tem tudo; o balcão não lê prontuário (parcela 49).
+        mapa[PerfilAcesso.Gerente].Alcances.Should().OnlyContain(a => a.Rotulo == "Tudo");
+        var clinicoDaRecepcao = mapa[PerfilAcesso.Recepcao].Alcances.Single(a => a.Assunto == "Clínico (dado sensível)");
+        clinicoDaRecepcao.Tem.Should().Be(0);
+        clinicoDaRecepcao.Rotulo.Should().Be("—");
+
+        var agenda = mapa[PerfilAcesso.Recepcao].Alcances.Single(a => a.Assunto == "Agenda e balcão");
+        agenda.Rotulo.Should().Be("Tudo");
+        agenda.Detalhe.Should().Contain(PerfisAcesso.Rotular(Permissao.EditarAgenda));
+
+        var parcial = new AlcanceDoPerfil("X", 2, 5, "a · b");
+        parcial.Rotulo.Should().Be("2 de 5");
+    }
 }

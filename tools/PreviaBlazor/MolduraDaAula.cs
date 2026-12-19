@@ -24,6 +24,8 @@ public sealed class MolduraDaAula : IMolduraDoApp
     }
 
     public string NomeDoApp => _app.Nome;
+    // A prévia acende a v2 quando o catálogo que ela lê é o do Gerente v2 (CLINICA_NAVEGACAO).
+    public bool NavegacaoV2 => (Environment.GetEnvironmentVariable("CLINICA_NAVEGACAO") ?? "").Contains("v2", StringComparison.OrdinalIgnoreCase);
     public string UsuarioRotulo { get; }
     public string DataHoje { get; } = DateTime.Today.ToString("ddd, dd/MM/yyyy", new System.Globalization.CultureInfo("pt-BR"));
     public Palco Palco { get; } = new();
@@ -165,7 +167,7 @@ public sealed class MolduraDaAula : IMolduraDoApp
         Mudou?.Invoke();
     }
     public void TrocarUsuario() { }
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes) { }
+    public void Ligar(Notificacoes notificacoes) { }
 
     public event Action? Mudou;
 }

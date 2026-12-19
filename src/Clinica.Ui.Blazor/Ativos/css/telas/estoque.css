@@ -23,6 +23,12 @@
 .estoque .resumo-aba{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size);line-height:1.5}
 .estoque .secao-aba .kpis{margin-top:0}
 
+/* Atalhos do recorte Movimentos (D23): as telas do setor que não cabem nas abas, no desenho dos atalhos da Mesa. */
+.estoque .estoque-atalhos{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);font-size:var(--text-table-size)}
+.estoque .estoque-atalhos .link{display:inline-flex;align-items:center;gap:var(--space-1)}
+.estoque .estoque-atalhos svg{width:14px;height:14px}
+@media (pointer:coarse){.estoque .estoque-atalhos .link{min-height:calc(var(--space-10) + var(--space-1))}}
+
 /* Formulários do estoque. */
 .marcas{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6)}
 .inventario-saldo{padding:var(--space-3) var(--space-4);background:var(--cinza-50);border:1px solid var(--borda);

@@ -101,13 +101,6 @@ public sealed class MargemTests : IDisposable
         m.Total.FracaoDaReceita.Should().BeNull();
     }
 
-    [Fact]
-    public void O_rateio_do_repasse_segue_a_receita_e_a_soma_bate()
-    {
-        MargemNaTela.RatearRepasse(100m, [200m, 100m, 0m]).Should().Equal(66.67m, 33.33m, 0m);
-        MargemNaTela.RatearRepasse(100m, [0m, 0m, 0m]).Should().Equal(33.33m, 33.33m, 33.34m);
-        MargemNaTela.RatearRepasse(0m, []).Should().BeEmpty();
-    }
 
     [Fact]
     public void Os_recortes_somam_o_total_e_ordenam_pela_margem()

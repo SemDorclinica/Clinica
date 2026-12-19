@@ -45,6 +45,26 @@ public static class PrecosConvenioNaTela
 
     public const string Excluido = "Preço excluído.";
 
+    /// <summary>Preço da sessão inteira da Unimed com eletro (acupuntura + eletro).</summary>
+    public const decimal SessaoComEletro = 350.00m;
+
+    /// <summary>
+    /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (350,00 menos a acupuntura
+    /// DESTE convênio). Sem preço de acupuntura cadastrado, mostra só a regra, sem números.
+    /// </summary>
+    public static string AvisoDoComplementoDaEletro(decimal? precoDaAcupuntura)
+    {
+        if (precoDaAcupuntura is not > 0)
+            return "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. " +
+                   "Cadastre primeiro o preço da acupuntura; nunca cadastre aqui o valor da sessão inteira.";
+        var acup = precoDaAcupuntura.Value;
+        var complemento = SessaoComEletro - acup;
+        return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({SessaoComEletro.ToString("C", PtBr)}) " +
+               $"menos o da acupuntura deste convênio ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
+               $"Nunca cadastre os {SessaoComEletro.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
+               $"{(SessaoComEletro + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
+    }
+
     public static LinhaDePrecoConvenio LinhaDe(PrecoConvenio p, DateOnly hoje) => new(
         PrecoId: p.Id,
         // O NOME da operadora na tela, o código no cadastro: o nome é o que a direção

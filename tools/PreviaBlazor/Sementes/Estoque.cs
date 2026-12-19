@@ -7,7 +7,7 @@ namespace PreviaBlazor.Sementes;
 
 /// <summary>
 /// O estoque de uma clínica de acupuntura: agulhas por medida, algodão, álcool, luvas,
-/// eletrodos, moxa. Tem de tudo o que a tela mostra — um item abaixo do mínimo, um lote
+/// eletrodos, moxa. Tem de tudo o que a tela mostra — um item abaixo do mínimo, um acabando pelo consumo médio, um lote
 /// VENCIDO e um vencendo, saídas ligadas a sessões (o custo por sessão), uma perda com o
 /// motivo escrito, um acerto de inventário e um item inativo.
 /// </summary>
@@ -46,6 +46,9 @@ public sealed class SementeEstoque : ISemente
             "Armário 1 — sala de procedimentos");
         var esparadrapo = Item("PV-ESP", "Esparadrapo 10 cm × 4,5 m", "rl", 3, GrupoEstoque.MaterialAssistencial, UsoEstoque.Ambos,
             "Armário 2 — enfermagem");
+        // Acima do mínimo, mas acabando pelo consumo médio: é o que a aba Compras mostra antes do alerta do mínimo.
+        var gaze = Item("PV-GAZE", "Gaze estéril 7,5 × 7,5 cm", "pct", 20, GrupoEstoque.MaterialAssistencial, UsoEstoque.Ambos,
+            "Armário 2 — enfermagem", compra: "cx", fator: 10);
         Item("PV-VENT", "Ventosa de vidro nº 3", "un", 0, GrupoEstoque.Instrumental, UsoEstoque.Procedimentos,
             "Armário 3", ativo: false);
         db.SaveChanges();
@@ -75,6 +78,7 @@ public sealed class SementeEstoque : ISemente
         M(eletrodo, TipoMovimentoEstoque.Entrada, 40, 200, 1.15m, "EL-0918", hoje.AddDays(-12)); // VENCIDO
         M(moxa, TipoMovimentoEstoque.Entrada, 30, 60, 3.60m);
         M(esparadrapo, TipoMovimentoEstoque.Entrada, 6, 50, 7.40m);
+        M(gaze, TipoMovimentoEstoque.Entrada, 120, 45, 2.10m);
         db.SaveChanges();
 
         // Sessões que consumiram insumo — o custo por sessão vem daqui.
@@ -96,6 +100,9 @@ public sealed class SementeEstoque : ISemente
 
         // Rotina, perda com o motivo escrito e um acerto de inventário.
         M(luvas, TipoMovimentoEstoque.Saida, 40, 10, 0.42m, setor: "Enfermagem");
+        M(gaze, TipoMovimentoEstoque.Saida, 30, 40, 2.10m, setor: "Enfermagem");
+        M(gaze, TipoMovimentoEstoque.Saida, 30, 25, 2.10m, setor: "Enfermagem");
+        M(gaze, TipoMovimentoEstoque.Saida, 25, 10, 2.10m, setor: "Enfermagem");
         M(alcool, TipoMovimentoEstoque.Saida, 2, 9, 9.80m, "AL-0425", setor: "Recepção");
         M(moxa, TipoMovimentoEstoque.Perda, 3, 8, 3.60m, obs: "Bastões úmidos — vazamento no armário 1 durante a chuva");
         M(esparadrapo, TipoMovimentoEstoque.Ajuste, 1, 2, 7.40m, paraCima: false,

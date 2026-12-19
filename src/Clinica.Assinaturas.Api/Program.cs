@@ -411,8 +411,13 @@ app.MapPost("/api/sair",async(HttpContext ctx,PortalTabletService svc,ClinicaDbC
 {
     var s=await Sessao(ctx,svc,false);
     if(s.Modo=="paciente") await svc.EncerrarAsync(s,false,null,ctx.RequestAborted);
-    s.Modo="revogada"; s.ExpiraEm=svc.Agora;
-    await db.SaveChangesAsync(ctx.RequestAborted); ctx.Response.Cookies.Delete(cookieSessao,Cookie(0));
+    // D81 (dez/2026): revogar grava pelo Id, sem conferir a Versao lida, porque o pedido é o mesmo de quem ganhou a
+    // corrida. Dois Sair juntos da mesma sessão (o clique repetido, o Sair por inatividade em duas abas) davam 409 e
+    // "Falha de persistência do portal" no registro ao segundo, para uma sessão que o primeiro já tinha encerrado.
+    var agora=svc.Agora; var versao=Guid.NewGuid();
+    await db.SessoesTablet.Where(x=>x.Id==s.Id).ExecuteUpdateAsync(x=>x.SetProperty(p=>p.Modo,"revogada")
+        .SetProperty(p=>p.ExpiraEm,agora).SetProperty(p=>p.Versao,versao),ctx.RequestAborted);
+    ctx.Response.Cookies.Delete(cookieSessao,Cookie(0));
     return Results.NoContent();
 });
 app.MapPost("/api/retornar-equipe",async(HttpContext ctx,PortalTabletService svc)=>

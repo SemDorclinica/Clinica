@@ -12,10 +12,15 @@
 @inject Dialogos Dialogos
 @inject Notificacoes Notificacoes
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Components.NavigationManager Navegacao
 @using Microsoft.JSInterop
 
 <div class="moldura">
-    <header class="moldura-topo">
+    @if (EmHomologacao)
+    {
+        <div class="moldura-homologacao" role="status">Homologação · pacientes fictícios · sem validade clínica</div>
+    }
+    <header class="moldura-topo @(Moldura.NavegacaoV2 ? "navegacao-v2" : null)">
         <div class="moldura-marca">
             <img src="img/logo-cor.png" alt="Clínica SemDor" />
             <span class="moldura-separador" aria-hidden="true"></span>
@@ -71,17 +76,26 @@
                 <Icone Nome="busca" />
                 <input id="pesquisa-global" class="campo" type="search" placeholder="Buscar tela (Ctrl+F)"
                        aria-label="Buscar tela" autocomplete="off" spellcheck="false"
+                       role="combobox" aria-autocomplete="list" aria-controls="pesquisa-resultados"
+                       aria-expanded="@(Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0 ? "true" : "false")"
+                       aria-activedescendant="@(IndiceDaBusca(Moldura.ResultadosPesquisa.Count) is int ativo ? $"pesquisa-r{ativo}" : null)"
                        @bind:get="Moldura.TextoPesquisa" @bind:set="AoDigitarBusca" @bind:event="oninput"
                        @onkeydown="TeclaDaBusca" />
             </div>
             @if (Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0)
             {
-                <ul class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
-                    @foreach (var r in Moldura.ResultadosPesquisa)
+                var resultados = Moldura.ResultadosPesquisa;
+                var marcado = IndiceDaBusca(resultados.Count);
+                <ul id="pesquisa-resultados" class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
+                    @for (var n = 0; n < resultados.Count; n++)
                     {
-                        var res = r;
+                        var res = resultados[n];
+                        var esta = n == marcado;
                         <li>
-                            <button type="button" role="option" @onmousedown:preventDefault="true"
+                            @* As setas marcam a linha e o Enter abre a MARCADA (antes o Enter só abria a primeira,
+                               e as setas não faziam nada). O botão não leva o foco: quem digita continua no campo. *@
+                            <button type="button" role="option" id="pesquisa-r@(n)" tabindex="-1" class="@(esta ? "marcado" : null)"
+                                    aria-selected="@(esta ? "true" : "false")" @onmousedown:preventDefault="true"
                                     @onclick="() => AbrirResultado(res)">
                                 <span>@res.Rotulo</span>
                                 @if (res.Caminho is { } caminho)
@@ -318,11 +332,13 @@
                                     }
                                 </section>
                             }
-                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0)
+                            @* "Horários sem chegada" (nov/2026) entrou no sino e ficou fora das duas frases de vazio: com só ele
+                               não lido, o sino mostrava a linha E "Você está em dia" logo embaixo. *@
+                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="check" /><p>Você está em dia. Nada novo desde a última vez.</p></div>
                             }
-                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && Moldura.Historico.Count == 0)
+                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0 && Moldura.Historico.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="sino" /><p>Nenhum aviso desde que você entrou.</p></div>
                             }
@@ -405,6 +421,10 @@
 
     private string? _grupoAberto;
 
+    // Dez/2026 (#63): a equipe usa o endereço de homologação; a faixa vem do endereço, sem configuração
+    // nova no servidor, e nunca aparece na produção nem nos apps instalados (host local).
+    private bool EmHomologacao => Navegacao.ToAbsoluteUri(Navegacao.Uri).Host.StartsWith("homologacao.", StringComparison.OrdinalIgnoreCase);
+
     // ----- o sino (out/2026) -----
     // A aba abre em "Não lidas" quando há o que ler e em "Todas" quando não há — abrir num
     // vazio esconderia a pendência ("12 para ligar") atrás de um clique. Reabrir o sino volta
@@ -459,15 +479,21 @@
     protected override void OnInitialized()
     {
         Moldura.Mudou += Redesenhar;
-        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) e as perguntas do
-        // IDialogoService passam a sair em HTML, neste navegador.
-        Moldura.Ligar(Dialogos, Notificacoes);
+        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) saem em HTML, neste navegador.
+        Moldura.Ligar(Notificacoes);
     }
 
     private void Redesenhar() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_rolarMarcado)
+        {
+            // A lista rola sozinha até a linha marcada (são até 12, e a caixa mostra umas nove).
+            _rolarMarcado = false;
+            try { await JS.InvokeVoidAsync("clinicaMoldura.mostrarMarcado"); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — rolar a busca da moldura", ex); }
+        }
         if (!firstRender) return;
         try
         {
@@ -484,6 +510,15 @@
         _grupoAberto = null;
         _contaAberta = false;
         Moldura.FecharSobreposicoes();
+        StateHasChanged();
+    });
+
+    /// <summary>O foco saiu do menu do topo (Tab para a busca): só a lista fecha — o sino e a conta não.</summary>
+    [JSInvokable]
+    public Task FecharMenu() => InvokeAsync(() =>
+    {
+        if (_grupoAberto is null) return;
+        _grupoAberto = null;
         StateHasChanged();
     });
 
@@ -507,12 +542,44 @@
 
     // Dez/2026 (homologação D47, reteste): com value= + @oninput, o Blazor regravava o campo no meio
     // da digitação e engolia letras ("inadimplencia" virava "a"). Com @bind o navegador manda no texto.
-    private void AoDigitarBusca(string? texto) => Moldura.TextoPesquisa = texto ?? "";
+    private void AoDigitarBusca(string? texto)
+    {
+        _marcadoNaBusca = 0;
+        Moldura.TextoPesquisa = texto ?? "";
+    }
+
+    // A linha marcada pelas setas (dez/2026, Gerente v2). Começa na primeira — o Enter de sempre abre a
+    // primeira — e volta a ela a cada letra digitada, porque a lista muda.
+    private int _marcadoNaBusca;
+    private bool _rolarMarcado;
+
+    /// <summary>O índice marcado dentro da lista à vista; nulo quando não há lista.</summary>
+    private int? IndiceDaBusca(int total)
+        => Moldura.PesquisaAberta && total > 0 ? Math.Clamp(_marcadoNaBusca, 0, total - 1) : null;
 
     private void TeclaDaBusca(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") Moldura.AbrirResultado(null);
-        else if (e.Key == "Escape") Moldura.FecharPesquisa();
+        var resultados = Moldura.ResultadosPesquisa;
+        switch (e.Key)
+        {
+            case "ArrowDown" or "ArrowUp" when IndiceDaBusca(resultados.Count) is int atual:
+                // Dá a volta nas pontas, como a lista de escolha do sistema.
+                var passo = e.Key == "ArrowDown" ? 1 : -1;
+                _marcadoNaBusca = (atual + passo + resultados.Count) % resultados.Count;
+                _rolarMarcado = true;
+                break;
+            case "Enter":
+                // A primeira continua indo como "nulo" — o caminho de sempre de cada moldura (o shell escolhe
+                // a primeira, e a gestão mantém o texto quando não há nada); só a marcada pelas setas vai nomeada.
+                var escolhido = IndiceDaBusca(resultados.Count) is int i and > 0 ? resultados[i] : null;
+                _marcadoNaBusca = 0;
+                Moldura.AbrirResultado(escolhido);
+                break;
+            case "Escape":
+                _marcadoNaBusca = 0;
+                Moldura.FecharPesquisa();
+                break;
+        }
     }
 
     private void AbrirResultado(ResultadoDaPesquisa r) => Moldura.AbrirResultado(r);
@@ -539,7 +606,7 @@
     private async Task TrocarUsuarioAsync()
     {
         var saida = Moldura.Saida;
-        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar))
+        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar, voltar: saida.Voltar))
             return;
         Moldura.TrocarUsuario();
     }

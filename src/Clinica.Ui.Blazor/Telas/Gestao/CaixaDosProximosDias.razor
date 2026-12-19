@@ -18,6 +18,7 @@
 
 <div class="pagina @(Carregando && _projecao is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Caixa dos próximos 90 dias" Subtitulo="@DinheiroNaTela.NaoESaldo">
+        @Alternador
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_projecao is null || !Pode(Permissao.VerFinanceiro))"><Icone Nome="baixar" />Exportar CSV</button>
     </CabecalhoPagina>
@@ -137,7 +138,7 @@
                 </div>
                 <div class="cartao cartao-corpo">
                     <div class="cartao-titulo"><div><h2>Sem data prometida</h2>
-                        <p>Previstos sem vencimento — sobretudo guias a receber: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
+                        <p>Previstos sem vencimento — sobretudo do convênio: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
                     @if (p.SemData.Count == 0) { <div class="vazio-estado">Nada sem data.</div> }
                     else
                     {
@@ -156,6 +157,9 @@
 </div>
 
 @code {
+    /// <summary>A troca "Próximos 90 dias | Mês a mês" da Projeção (Gerente v2, #108): quem a desenha é <see cref="ProjecaoEFluxo"/>.</summary>
+    [Parameter] public RenderFragment? Alternador { get; set; }
+
     private ProjecaoDeCaixa? _projecao;
     private readonly HashSet<DateOnly> _abertas = [];
     private const int ItensVisiveis = 8;

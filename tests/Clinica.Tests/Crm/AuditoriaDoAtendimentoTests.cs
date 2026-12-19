@@ -215,17 +215,18 @@ public sealed class AuditoriaDoAtendimentoTests
     }
 
     [Fact]
-    public void Historico_so_da_secretaria_avaliada_e_o_mais_novo_primeiro()
+    public void Historico_so_da_secretaria_avaliada_o_mais_novo_primeiro_e_sem_o_rascunho_do_SemDor()
     {
-        var d = AuditoriaNaTela.Detalhe(Detalhe(Revisao(1, "semdor", "draft"), Revisao(2, "ger", "final", score: 90m), Revisao(1, "semdor", "draft", "bia")),
+        // O Gerente não usa IA (dez/2026): a nota sugerida pelo @SemDor não aparece nem no histórico.
+        var d = AuditoriaNaTela.Detalhe(Detalhe(Revisao(1, "semdor", "draft"), Revisao(2, "ger", "final", score: 90m),
+                Revisao(3, "ger", "draft", nota: 1), Revisao(1, "semdor", "draft", "bia")),
             Item("c1", "avaliada", 1), Nomes, Agora);
-        Assert.Equal([2, 1], d.Historico.Select(v => v.Versao));
-        Assert.Equal("Concluída", d.Historico[0].Estado);
-        Assert.Equal("90", d.Historico[0].Nota);
-        Assert.Equal("sucesso", d.Historico[0].Tom);
-        Assert.True(d.Historico[1].DoSemDor);
-        Assert.Equal("@SemDor", d.Historico[1].Quem);
-        Assert.Equal("50", d.Historico[1].Nota); // rascunho: a nota que as notas dele dariam
+        Assert.Equal([3, 2], d.Historico.Select(v => v.Versao));
+        Assert.DoesNotContain(d.Historico, v => v.Quem.Contains("SemDor"));
+        Assert.Equal("Rascunho", d.Historico[0].Estado);
+        Assert.Equal("Concluída", d.Historico[1].Estado);
+        Assert.Equal("90", d.Historico[1].Nota);
+        Assert.Equal("sucesso", d.Historico[1].Tom);
     }
 
     [Fact]
@@ -246,28 +247,25 @@ public sealed class AuditoriaDoAtendimentoTests
         Assert.Equal(0, f.Versao);
         Assert.Equal("impressao-1", f.Impressao);
         Assert.Equal(Criterios.Select(k => k.Id), f.Criterios.Select(r => r.Criterio.Id));
-        Assert.All(f.Criterios, r => { Assert.Null(r.Nota); Assert.Empty(r.Evidencias); Assert.Null(r.SugestaoDoSemDor); });
-        Assert.False(f.PartiuDoSemDor);
+        Assert.All(f.Criterios, r => { Assert.Null(r.Nota); Assert.Empty(r.Evidencias); });
     }
 
     [Fact]
-    public void Ultima_versao_do_SemDor_preenche_e_marca_a_sugestao_mas_nao_escolhe_o_resultado()
+    public void Rascunho_do_SemDor_nao_preenche_nada_mas_a_versao_e_a_dele()
     {
+        // O Gerente não usa IA (dez/2026): o formulário nasce em branco; só a versão é a do CRM, que ele confere ao gravar.
         var f = AuditoriaNaTela.Formulario(Detalhe(Revisao(1, "semdor", "draft", nota: 2), Revisao(3, "ger", "final", "bia")), "ana");
 
-        Assert.True(f.PartiuDoSemDor);
         Assert.Equal(1, f.Versao);
         Assert.All(f.Criterios, r =>
         {
-            Assert.Equal(2, r.Nota);
-            Assert.Equal(["m2"], r.Evidencias);
-            Assert.True(r.ComoOSemDorSugeriu);
+            Assert.Null(r.Nota);
+            Assert.Equal("", r.Justificativa);
+            Assert.Empty(r.Evidencias);
         });
-        Assert.Equal("", f.Resultado); // o "inconclusive" do rascunho é só o padrão do CRM
-
-        f.Criterios[0].Nota = 1; // a gerente corrigiu
-        Assert.False(f.Criterios[0].ComoOSemDorSugeriu);
-        Assert.Equal(2, f.Criterios[0].SugestaoDoSemDor!.Score);
+        Assert.Equal("", f.Resultado);
+        Assert.Equal("", f.Devolutiva);
+        Assert.False(f.JaConcluida);
     }
 
     [Fact]
@@ -277,14 +275,12 @@ public sealed class AuditoriaDoAtendimentoTests
         var f = AuditoriaNaTela.Formulario(Detalhe(Revisao(1, "semdor", "draft"),
             Revisao(2, "ger", "final", outcome: "followup", action: "Ligar para a paciente", due: prazo, score: 50m)), "ana");
 
-        Assert.False(f.PartiuDoSemDor);
         Assert.True(f.JaConcluida);
         Assert.Equal(2, f.Versao);
         Assert.Equal("followup", f.Resultado);
         Assert.Equal("Muito bem", f.Devolutiva);
         Assert.Equal("Ligar para a paciente", f.PlanoDeAcao);
         Assert.Equal(DateOnly.FromDateTime(prazo.LocalDateTime), f.Prazo);
-        Assert.NotNull(f.Criterios[0].SugestaoDoSemDor); // a sugestão do @SemDor continua à vista
     }
 
     [Fact]

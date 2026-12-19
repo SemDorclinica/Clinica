@@ -107,4 +107,37 @@ public class ContasDaTelaTests
         Assert.Equal((false, "Nenhuma conta fixa ativa com vencimento no período."),
             ContasDaTela.DesfechoDaGeracao(new ResultadoGeracaoContas(0, 0, []), ate));
     }
+
+    [Fact]
+    public void O_lado_separa_vencido_semana_e_a_vencer_sem_misturar_o_outro_lado()
+    {
+        var semVencimento = Conta(TipoLancamento.Saida, 0, 999m);
+        semVencimento.DataVencimento = null;
+        var abertas = new[]
+        {
+            Conta(TipoLancamento.Saida, -3, 50m),   // vencida
+            Conta(TipoLancamento.Saida, 0, 10m),    // vence hoje: semana, não vencida
+            Conta(TipoLancamento.Saida, 7, 20m),    // último dia da semana
+            Conta(TipoLancamento.Saida, 8, 40m),    // fora da semana, ainda a vencer
+            Conta(TipoLancamento.Entrada, -1, 500m), // o outro lado não entra
+            semVencimento
+        };
+
+        var r = ContasDaTela.Lado(abertas, TipoLancamento.Saida, Hoje);
+
+        Assert.Equal(50m, r.Vencido);
+        Assert.Equal(1, r.QuantasVencidas);
+        Assert.Equal(30m, r.NaSemana);
+        Assert.Equal(2, r.QuantasNaSemana);
+        Assert.Equal(70m, r.AVencer);   // a semana está dentro do a vencer
+        Assert.Equal(3, r.QuantasAVencer);
+    }
+
+    [Fact]
+    public void A_nota_conta_em_palavras()
+    {
+        Assert.Equal("nenhuma conta", ContasDaTela.Quantas(0));
+        Assert.Equal("1 conta", ContasDaTela.Quantas(1));
+        Assert.Equal("4 contas", ContasDaTela.Quantas(4));
+    }
 }

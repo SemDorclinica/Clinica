@@ -59,7 +59,6 @@ static class TrocasBlazor
         services.AddScoped(_ => new ClinicaDbContext(options));
         services.AddSingleton<SessaoUsuario>();
         services.AddSingleton<SnackbarService>(); services.AddSingleton<ISnackbarService>(s => s.GetRequiredService<SnackbarService>());
-        services.AddSingleton<IDialogoService, DialogoTeste>();
         foreach (var m in modulos) m.Registrar(services);
         using var sp = services.BuildServiceProvider();
         using (var scope = sp.CreateScope())
@@ -129,7 +128,7 @@ static class TrocasBlazor
         foreach (var (ms, img) in atrasadas) Guardar(fotos, ms, img, recorteFinal);
 
         string[] blazor = [ChavesSuite.Caixa, ChavesSuite.FechamentoCaixa, "fluxo-caixa", ChavesSuite.Contas, ChavesSuite.Inadimplencia,
-            "plano-contas", ChavesSuite.Recebiveis, ChavesSuite.Conciliacao, "extrato-banco", "taxas", "estoque", "repasses",
+            "plano-contas", ChavesSuite.Recebiveis, "extrato-banco", "taxas", "estoque", "repasse-do-mes",
             ChavesSuite.Resultado, ChavesSuite.Producao,
             // Faturamento de guias (out/2026)
             "faturamento-pendencias", "faturamento-guias", "faturamento-faturados", "faturamento-glosas",

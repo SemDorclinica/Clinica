@@ -669,6 +669,7 @@
             // publicar o código, para o formulário não piscar da baixa comum para a baixa com guia.
             var proposta = await escopo.ServiceProvider.GetRequiredService<GuiaAnsNaBaixaService>().PrepararAsync(CodigoId);
             _guia = proposta.Exige && proposta.Dados is not null ? GuiaAnsEmEdicao.De(proposta.Dados) : null;
+            if (_guia is not null) _guia.Tipo = codigo.Tipo;
             _avisosDaGuia = proposta.Avisos;
             _alertaDePrazo = proposta.AlertaDePrazo;
             // O envio pelo web service: só se pergunta para a guia que pede a guia ANS, e antes de

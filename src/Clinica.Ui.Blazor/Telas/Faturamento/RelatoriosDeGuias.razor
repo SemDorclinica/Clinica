@@ -48,7 +48,8 @@
         <section class="kpis fat-rel-kpis" aria-label="Resumo do período">
             <Kpi Rotulo="Códigos gerados" Valor="@r.TotalCodigos.ToString(Formato.PtBr)" Icone="documento" />
             <Kpi Rotulo="Baixados" Valor="@r.Baixados.ToString(Formato.PtBr)" Icone="check" Tom="sucesso" ClasseValor="positivo" />
-            <Kpi Rotulo="Pendentes" Valor="@r.Pendentes.ToString(Formato.PtBr)" Icone="relogio" Tom="perigo" ClasseValor="@(r.Pendentes > 0 ? "negativo" : null)" />
+            <Kpi Rotulo="Pendentes" Valor="@r.Pendentes.ToString(Formato.PtBr)" Icone="relogio" Tom="perigo" ClasseValor="@(r.Pendentes > 0 ? "negativo" : null)"
+                 Nota="@PendenciasDoMes.FraseAindaNoPrazo(r.AindaNoPrazo)" />
             <Kpi Rotulo="Taxa de baixa" Valor="@($"{CsvRelatorioFaturamento.Taxa(r.TaxaBaixa)}%")" Icone="percentual"
                  Nota="Das guias geradas no período, quantas já foram baixadas" />
             <Kpi Rotulo="Taxa de glosa" Valor="@($"{CsvRelatorioFaturamento.Taxa(r.TaxaGlosa)}%")" Icone="alerta" Tom="aviso"

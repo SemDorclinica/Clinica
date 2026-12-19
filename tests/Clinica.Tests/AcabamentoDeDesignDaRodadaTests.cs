@@ -1,0 +1,54 @@
+using FluentAssertions;
+using Xunit;
+
+namespace Clinica.Tests;
+
+/// <summary>Acabamento de design da rodada Gerente v2 (#63): textos e CSS conferidos na fonte.</summary>
+public class AcabamentoDeDesignDaRodadaTests
+{
+    private static string Ler(string rel) => File.ReadAllText(Path.Combine(Raiz(), rel));
+
+    [Fact]
+    public void Guias_mantem_o_nome_das_acoes_a_1024_e_nao_quebra_a_linha_a_1366()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/fat-guias.css");
+        css.Should().Contain(".fat-guias .botoes-linha{flex-wrap:nowrap}");
+        css.Should().NotContain(".fat-guias .rotulo-largo{display:none}");
+    }
+
+    [Fact]
+    public void Barra_da_moldura_fica_numa_linha_a_1024()
+    {
+        Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/moldura.css").Should().Contain(".moldura-nav > ul{flex-wrap:nowrap}");
+    }
+
+    [Fact]
+    public void Equipe_tem_botoes_com_nome_visivel_e_alvo_de_48px()
+    {
+        // O nome aparece em tela larga; a 1280 e abaixo o botão fica só com o ícone (QA #63, rodada 2) e
+        // o nome continua no aria-label, então leitor de tela e dica seguem dizendo o que ele faz.
+        Ler("src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor").Should()
+            .Contain("aria-label=\"Horário de atendimento\"><Icone Nome=\"relogio\" /><span class=\"rotulo-largo\">Horário</span></button>")
+            .And.Contain("aria-label=\"Fechar a agenda deste profissional\"><Icone Nome=\"calendario\" /><span class=\"rotulo-largo\">Fechar agenda</span></button>");
+        Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-equipe.css").Should().Contain("min-height:48px");
+    }
+
+    [Fact]
+    public void Grafico_com_tudo_zero_nao_mostra_o_eixo_em_1_real()
+    {
+        Ler("src/Clinica.Ui.Blazor/Componentes/GraficoLinha.razor").Should().Contain("_soZero");
+    }
+
+    [Fact]
+    public void Lote_vazio_nao_pode_ser_marcado_como_enviado()
+    {
+        Ler("src/Clinica.Ui.Blazor/Telas/Faturamento/LotesTiss.razor").Should().Contain("l.Guias == 0)\"");
+    }
+
+    private static string Raiz()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        return d?.FullName ?? throw new InvalidOperationException("Clinica.sln não encontrado.");
+    }
+}

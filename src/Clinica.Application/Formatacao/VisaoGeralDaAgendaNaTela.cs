@@ -76,6 +76,9 @@ public sealed record LinhaProfissionalOcupacao(ProfissionalOcupacao Profissional
     public string Livres => Profissional.Resumo.SemJornada > 0 ? "Sem horário cadastrado"
         : Profissional.Resumo.MinutosDisponiveis > 0 ? $"{VisaoGeralDaAgendaNaTela.Tempo(Profissional.Resumo.MinutosLivres)} livres"
         : "Não atende no período";
+    /// <summary>As faltas e os cancelamentos dele no período (dez/2026, Gestão · Agenda); nulo quando não houve.</summary>
+    public string? Ausencias => VisaoGeralDaAgendaNaTela.Ausencias(Profissional.Resumo);
+    public bool TemFalta => Profissional.Resumo.Faltas > 0;
 }
 
 /// <summary>
@@ -257,6 +260,24 @@ public static class VisaoGeralDaAgendaNaTela
     public static string LivreDetalhe(MedidaOcupacao? r) => r?.SemJornada > 0 ? "Cadastre os horários de atendimento para calcular" : "Somado entre os profissionais";
 
     public static string BloqueadoTexto(MedidaOcupacao? r) => r is null ? "—" : Tempo(r.MinutosBloqueados);
+
+    /// <summary>
+    /// As faltas e os cancelamentos de um profissional no período (dez/2026, pedido da gestão: "faltas do
+    /// mês por profissional"). A porcentagem é das faltas sobre o que tinha de acontecer — os atendimentos
+    /// (que já excluem falta e cancelamento) mais as faltas; o cancelamento avisado não entra na base,
+    /// porque o horário foi devolvido à agenda. Nulo quando não houve nenhum dos dois.
+    /// </summary>
+    public static string? Ausencias(MedidaOcupacao r)
+    {
+        var partes = new List<string>(2);
+        if (r.Faltas > 0)
+        {
+            var taxa = Math.Round(100m * r.Faltas / (r.Atendimentos + r.Faltas), 1);
+            partes.Add($"{r.Faltas} {(r.Faltas == 1 ? "falta" : "faltas")} ({Percentual(taxa)})");
+        }
+        if (r.Cancelados > 0) partes.Add($"{r.Cancelados} {(r.Cancelados == 1 ? "cancelamento" : "cancelamentos")}");
+        return partes.Count == 0 ? null : string.Join(" · ", partes);
+    }
 
     public static string BloqueadoDetalhe(MedidaOcupacao? r) => r is null ? "" : $"{r.Cancelados} cancelados · {r.Faltas} faltas";
 

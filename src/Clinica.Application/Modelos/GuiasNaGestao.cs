@@ -1,0 +1,287 @@
+using Clinica.Domain.Regras;
+
+namespace Clinica.Application.Modelos;
+
+/// <summary>
+/// Uma guia do mês como DOCUMENTO: o que a recepção ainda precisa pedir ao paciente (Pendências e o
+/// cartão "a pedir" da Mesa). Nenhum valor da Gestão sai daqui — a previsão, o circuito e a apuração
+/// contam ATENDIMENTOS (<see cref="AtendimentoNaPrevisao"/>), decisão da direção de dez/2026.
+/// </summary>
+public sealed record GuiaNaPrevisao(
+    int CodigoId,
+    string ConvenioCodigo,
+    bool Baixada,
+    decimal Recebido,
+    decimal? ALancar,
+    DateOnly? VencimentoLancado,
+    decimal? PrecoDeTabela,
+    bool Eletro = false);
+
+/// <summary>
+/// Uma guia do mês como a aba Pendências a lista: a <see cref="GuiaNaPrevisao"/> mais o que o olho
+/// precisa para reconhecê-la (data, paciente, quem lançou, tipo) e o prazo de faturamento.
+/// </summary>
+public sealed record GuiaDetalhada(
+    GuiaNaPrevisao Guia,
+    DateOnly Data,
+    string Paciente,
+    string? LancadoPor,
+    string Tipo,
+    DateOnly PrazoDeFaturamento)
+{
+    public string Convenio => CatalogoConvenios.NomeOuCodigo(Guia.ConvenioCodigo);
+
+
+    /// <summary>
+    /// O valor previsto da guia, nunca inventado: o que já entrou + o lançado a receber; sem lançamento,
+    /// o preço da tabela; sem preço, NULO (a guia é contada, o valor não é zero somado).
+    /// </summary>
+    public decimal? Previsto
+    {
+        get
+        {
+            var g = Guia;
+            if (g.Recebido > 0m) return g.Recebido + (g.ALancar ?? 0m);
+            var v = g.ALancar is > 0m ? g.ALancar : g.PrecoDeTabela;
+            return v is > 0m ? v : null;
+        }
+    }
+
+    public bool SemPreco => Previsto is null;
+}
+
+/// <summary>
+/// A faixa de vencimento de um atendimento pela data prevista de recebimento (o prazo do convênio).
+/// <see cref="SemPrazo"/>: o convênio não tem prazo informado, ou ele conta do envio do lote.
+/// <see cref="Quitada"/>: só o que o convênio pagou além do previsto.
+/// </summary>
+public enum FaixaDeVencimento { SemPrazo, AVencer, De1a30, De31a60, De61Mais, Quitada }
+
+public sealed record LinhaDaFaixa(string Convenio, FaixaDeVencimento Faixa, int Atendimentos, decimal Previsto, decimal Recebido, int SemPreco)
+{
+    public decimal Diferenca => Previsto - Recebido;
+}
+
+/// <summary>
+/// A previsão por convênio e faixa (Gerente v2, Financeiro › Convênios), pelos ATENDIMENTOS do mês ×
+/// tabela — os mesmos da Mesa (<see cref="AtendimentoNaPrevisao"/>). O recebido entra depois, pelo
+/// pagamento do convênio registrado pelo mês (<see cref="DemonstrativosDoMes.AplicarNaPrevisao"/>).
+/// </summary>
+public static class PrevisaoPorFaixa
+{
+    public static string Rotulo(FaixaDeVencimento f) => f switch
+    {
+        FaixaDeVencimento.SemPrazo => "Sem prazo",
+        FaixaDeVencimento.AVencer => "A vencer",
+        FaixaDeVencimento.De1a30 => "1–30 dias",
+        FaixaDeVencimento.De31a60 => "31–60 dias",
+        FaixaDeVencimento.De61Mais => "61+ dias",
+        _ => "Recebida por inteiro"
+    };
+
+    /// <summary>A faixa de um atendimento: pela data prevista de recebimento; sem data, "Sem prazo".</summary>
+    public static FaixaDeVencimento Faixa(AtendimentoNaPrevisao a, DateOnly hoje)
+    {
+        if (a.RecebimentoPrevisto is not { } venc) return FaixaDeVencimento.SemPrazo;
+        if (venc >= hoje) return FaixaDeVencimento.AVencer;
+        var dias = hoje.DayNumber - venc.DayNumber;
+        return dias <= 30 ? FaixaDeVencimento.De1a30 : dias <= 60 ? FaixaDeVencimento.De31a60 : FaixaDeVencimento.De61Mais;
+    }
+
+    /// <summary>Uma linha por convênio e faixa; a soma de todas é a produção pela tabela do mês.</summary>
+    public static IReadOnlyList<LinhaDaFaixa> Montar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, DateOnly hoje)
+        => atendimentos
+            .GroupBy(a => (a.Convenio, Faixa: Faixa(a, hoje)))
+            .Select(g => new LinhaDaFaixa(g.Key.Convenio, g.Key.Faixa, g.Count(),
+                g.Sum(a => a.Valor), 0m, g.Count(a => a.SemPreco)))
+            .OrderBy(l => l.Convenio, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Faixa)
+            .ToList();
+}
+
+/// <summary>
+/// Uma etapa do circuito (atendido → com preço → convênio pagou). <paramref name="Valor"/> é o que os
+/// atendimentos que CHEGARAM à etapa valem pelo atendimento × tabela (<see cref="AtendimentoNaPrevisao.Valor"/>);
+/// <paramref name="ValorParaTras"/> é o que os que ficaram para trás valem — nulo quando eles não têm valor
+/// honesto para somar (sem preço na tabela).
+/// </summary>
+public sealed record EtapaDoCircuito(string Rotulo, int Atendimentos, int FicaramParaTras, string? ChaveDaTela, string? Acao,
+    decimal Valor = 0m, decimal? ValorParaTras = null);
+
+/// <summary>O circuito do mês, em três etapas: atendido, com preço e pago pelo convênio. Nenhuma depende de guia.</summary>
+public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco)
+{
+    public EtapaDoCircuito Atendidos => Etapas[0];
+    public EtapaDoCircuito ComPreco => Etapas[1];
+    public EtapaDoCircuito Pagos => Etapas[2];
+
+    /// <summary>O invariante que o teste exige: cada etapa tem no máximo os atendimentos da anterior.</summary>
+    public bool Fecha => Etapas.Zip(Etapas.Skip(1), (a, b) => b.Atendimentos <= a.Atendimentos).All(x => x);
+}
+
+/// <summary>
+/// A conferência do circuito pelo ATENDIMENTO (decisão da direção, dez/2026: nada se baseia por guia).
+/// Atendido → preço inteiro na tabela → o convênio já pagou o mês (pagamento registrado em
+/// Demonstrativos). O valor dos atendidos é a produção pela tabela (o atendimento com parte sem preço
+/// entra com o que tem preço, como na aba Produção). Cada etapa que deixou alguém para trás leva à
+/// tela que resolve.
+/// </summary>
+public static class ConferenciaDoCircuito
+{
+    public static CircuitoDoMes Montar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, IEnumerable<PagamentoDoConvenio>? pagamentos = null)
+    {
+        var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lista = atendimentos.ToList();
+        var comPreco = lista.Where(a => !a.SemPreco).ToList();
+        var pagos = comPreco.Where(a => pagaram.Contains(a.ConvenioCodigo)).ToList();
+        static decimal Soma(IEnumerable<AtendimentoNaPrevisao> l) => l.Sum(a => a.Valor);
+        var valorComPreco = Soma(comPreco);
+        var valorPago = Soma(pagos);
+        var etapas = new List<EtapaDoCircuito>
+        {
+            new("Atendidos de convênio", lista.Count, 0, null, null, Soma(lista), 0m),
+            new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço",
+                valorComPreco, null),
+            new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento",
+                valorPago, valorComPreco - valorPago)
+        };
+        return new CircuitoDoMes(etapas, lista.Count - comPreco.Count);
+    }
+}
+
+public enum JanelaDaPendencia { Hoje, Semana, Mes }
+
+public enum SituacaoDoPrazo { Vencida, Hoje, NoPrazo }
+
+public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo, int DiasDeAtraso);
+
+/// <summary>
+/// As pendências do mês: guias atendidas e ainda sem baixa, com o prazo de faturamento. A janela
+/// (hoje, semana, mês) diz até quando o prazo vence — "hoje" inclui o que já venceu.
+/// </summary>
+public static class PendenciasDoMes
+{
+    public static string Rotulo(JanelaDaPendencia j) => j switch
+    {
+        JanelaDaPendencia.Hoje => "Hoje",
+        JanelaDaPendencia.Semana => "Semana",
+        _ => "Mês"
+    };
+
+    public static DateOnly Limite(JanelaDaPendencia j, DateOnly hoje) => j switch
+    {
+        JanelaDaPendencia.Hoje => hoje,
+        JanelaDaPendencia.Semana => hoje.AddDays(7),
+        _ => new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(1).AddDays(-1)
+    };
+
+    public static IReadOnlyList<PendenciaDeBaixa> Montar(IReadOnlyList<GuiaDetalhada> guias, JanelaDaPendencia janela, DateOnly hoje)
+    {
+        var ate = Limite(janela, hoje);
+        return guias.Where(d => !d.Guia.Baixada && d.Guia.Recebido <= 0m && d.PrazoDeFaturamento <= ate)
+            .Select(d => new PendenciaDeBaixa(d,
+                d.PrazoDeFaturamento < hoje ? SituacaoDoPrazo.Vencida : AindaNoPrazo(d.PrazoDeFaturamento, hoje) ? SituacaoDoPrazo.NoPrazo : SituacaoDoPrazo.Hoje,
+                Math.Max(0, hoje.DayNumber - d.PrazoDeFaturamento.DayNumber)))
+            .OrderBy(p => p.Guia.PrazoDeFaturamento).ThenBy(p => p.Guia.Paciente, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// A guia cujo prazo de faturamento ainda não chegou. A Mesa, a Visão geral (Semana e Mês) e o
+    /// "Pendentes" dos Relatórios de guias contam essa guia; Guias › Pendências e baixas e o envelhecimento
+    /// só contam a que já chegou à data (<c>CodigoFaturamento.EstaPendente</c>). Cada tela que conta mais
+    /// diz quantas ainda estão no prazo (homologação do PR 108, D44: Mesa 164, Pendências e baixas 163).
+    /// </summary>
+    public static bool AindaNoPrazo(DateOnly prazoDeFaturamento, DateOnly hoje) => prazoDeFaturamento > hoje;
+
+    /// <summary>Quantas guias da lista ainda estão no prazo (<see cref="AindaNoPrazo(DateOnly, DateOnly)"/>).</summary>
+    public static int AindaNoPrazo(IEnumerable<PendenciaDeBaixa> lista, DateOnly hoje)
+        => lista.Count(p => AindaNoPrazo(p.Guia.PrazoDeFaturamento, hoje));
+
+    /// <summary>"1 ainda no prazo", "3 ainda no prazo"; nula quando nenhuma.</summary>
+    public static string? FraseAindaNoPrazo(int n) => n <= 0 ? null : $"{n} ainda no prazo";
+}
+
+public enum VisaoDaApuracao { Fila, Todos, SemPreco }
+
+/// <summary>O rodapé de "A receber" (D95): o total pela tabela, o que entrou, o pago além do previsto e o que falta.</summary>
+public sealed record RodapeDaFila(decimal Total, decimal Recebido, decimal PagoAlemDoPrevisto, decimal FaltaReceber);
+
+/// <summary>
+/// Atendimentos e apuração, uma linha por ATENDIMENTO de convênio realizado (os mesmos da Previsão e da
+/// Produção pela tabela; nunca a guia). "A receber" é o atendimento cujo convênio ainda não recebeu no mês
+/// o previsto pela tabela (pagamentos registrados em Demonstrativos); "Sem preço", o que tem alguma parte
+/// sem preço na tabela.
+/// </summary>
+public static class ApuracaoDosAtendimentos
+{
+    public static string Rotulo(VisaoDaApuracao v) => v switch
+    {
+        VisaoDaApuracao.Fila => "A receber",
+        VisaoDaApuracao.Todos => "Todos os atendimentos",
+        _ => "Sem preço"
+    };
+
+    public static IReadOnlyList<AtendimentoNaPrevisao> Filtrar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, VisaoDaApuracao visao,
+        IEnumerable<PagamentoDoConvenio>? pagamentos = null)
+    {
+        var quitados = visao == VisaoDaApuracao.Fila ? ConveniosQuitados(atendimentos, pagamentos) : [];
+        return atendimentos.Where(a => visao switch
+            {
+                VisaoDaApuracao.Fila => !quitados.Contains(a.ConvenioCodigo),
+                VisaoDaApuracao.SemPreco => a.SemPreco,
+                _ => true
+            })
+            .OrderByDescending(a => a.Data).ThenBy(a => a.Paciente, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Os convênios que já receberam no mês o previsto pela tabela, com a tolerância do Demonstrativos (o
+    /// Pago e o Acima do previsto de lá). O pagamento parcial não tira o convênio da fila, e quem não pagou
+    /// nada fica nela, mesmo sem preço nenhum (homologação do PR 108, D95). O convênio com algum atendimento
+    /// sem preço no mês também fica, pague o que pagar: sem o preço não há previsto para o pagamento cobrir,
+    /// e o sem preço somava R$ 0,00 e saía da fila com qualquer pagamento (D95, como o D112).
+    /// </summary>
+    public static HashSet<string> ConveniosQuitados(IReadOnlyList<AtendimentoNaPrevisao> atendimentos,
+        IEnumerable<PagamentoDoConvenio>? pagamentos)
+    {
+        var pago = PagoPorConvenio(pagamentos);
+        return atendimentos.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .Where(g => !g.Any(a => a.SemPreco)
+                        && pago.TryGetValue(g.Key, out var p) && p >= g.Sum(a => a.Valor) - DemonstrativosDoMes.Tolerancia)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>O que já entrou no mês dos convênios que continuam em "A receber".</summary>
+    public static decimal RecebidoNaFila(IReadOnlyList<AtendimentoNaPrevisao> fila, IEnumerable<PagamentoDoConvenio>? pagamentos)
+        => Rodape(fila, pagamentos).Recebido;
+
+    /// <summary>
+    /// O rodapé de "A receber", com a conta feita convênio a convênio (homologação do PR 108, D95): o que um
+    /// convênio pagou além do previsto não abate o que falta dos outros, e o que falta nunca fica negativo.
+    /// Total menos Recebido mais Pago além do previsto dá o Falta receber.
+    /// </summary>
+    public static RodapeDaFila Rodape(IReadOnlyList<AtendimentoNaPrevisao> fila, IEnumerable<PagamentoDoConvenio>? pagamentos)
+    {
+        var pago = PagoPorConvenio(pagamentos);
+        decimal recebido = 0m, alem = 0m, falta = 0m;
+        foreach (var g in fila.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase))
+        {
+            var previsto = g.Sum(a => a.Valor);
+            var entrou = pago.GetValueOrDefault(g.Key);
+            recebido += entrou;
+            alem += Math.Max(0m, entrou - previsto);
+            falta += Math.Max(0m, previsto - entrou);
+        }
+        return new RodapeDaFila(fila.Sum(a => a.Valor), recebido, alem, falta);
+    }
+
+    private static Dictionary<string, decimal> PagoPorConvenio(IEnumerable<PagamentoDoConvenio>? pagamentos)
+        => (pagamentos ?? []).Where(p => p.Valor > 0m)
+            .GroupBy(p => p.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Valor), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>O valor da linha: o que tem preço; sem preço nenhum, nulo ("sem preço", nunca R$ 0,00).</summary>
+    public static decimal? Valor(AtendimentoNaPrevisao a) => a.SemPreco && a.Valor <= 0m ? null : a.Valor;
+}

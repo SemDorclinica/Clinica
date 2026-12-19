@@ -77,6 +77,8 @@
     /// <summary>Gravou: o argumento diz se foi a pagar (true) ou a receber (false).</summary>
     [Parameter] public EventCallback<bool> AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
+    /// <summary>De que lado o formulário abre: a aba "A receber" abre em A receber. Só o ponto de partida; a pessoa ainda troca.</summary>
+    [Parameter] public bool ComecaComoSaida { get; set; } = true;
 
     private readonly Guid _idempotencia = Guid.NewGuid();
     private bool _ehSaida = true;
@@ -98,6 +100,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _ehSaida = ComecaComoSaida;
         try
         {
             using var escopo = Escopos.CreateScope();

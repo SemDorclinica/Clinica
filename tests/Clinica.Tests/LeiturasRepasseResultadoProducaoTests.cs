@@ -26,8 +26,7 @@ public class LeiturasRepasseResultadoProducaoTests
         finally { CultureInfo.CurrentCulture = anterior; }
     }
 
-    // ==================== Repasses ====================
-    // (o "Apurar" por período saiu da tela em nov/2026 — ver RepasseNaTelaTests)
+    // ==================== Repasse médico (a vigência da regra) ====================
 
     [Theory]
     [InlineData(null, null, "sempre")]
@@ -35,16 +34,8 @@ public class LeiturasRepasseResultadoProducaoTests
     [InlineData(null, "2026-06-30", "até 30/06/2026")]
     [InlineData("2026-01-01", "2026-06-30", "01/01/2026 a 30/06/2026")]
     public void Vigencia_por_extenso(string? de, string? ate, string esperado)
-        => LeituraDosRepasses.Vigencia(de is null ? null : DateOnly.Parse(de, CultureInfo.InvariantCulture),
+        => RepasseNaTela.Vigencia(de is null ? null : DateOnly.Parse(de, CultureInfo.InvariantCulture),
             ate is null ? null : DateOnly.Parse(ate, CultureInfo.InvariantCulture)).Should().Be(esperado);
-
-    [Fact]
-    public void Apuracao_cancelada_diz_quando()
-    {
-        LeituraDosRepasses.SituacaoDaApuracao(new RepasseApurado()).Should().Be("Apurado");
-        LeituraDosRepasses.SituacaoDaApuracao(new RepasseApurado { CanceladoEm = new DateTime(2026, 9, 12, 10, 0, 0) })
-            .Should().Be("Cancelado em 12/09/2026");
-    }
 
     [Fact]
     public void Descricao_da_regra_e_gravada_em_pt_BR_fixo()

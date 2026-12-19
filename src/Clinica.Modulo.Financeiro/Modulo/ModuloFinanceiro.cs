@@ -10,13 +10,13 @@ namespace Clinica.Financeiro.Modulo;
 /// conferência da gaveta), Recebíveis de cartão (o que a maquininha ainda deve
 /// depositar), Conciliação (guias efetivadas que ainda não viraram receita),
 /// Produção (volume do faturamento), Pacotes (o que a clínica vende), Estoque (insumos),
-/// Repasses (o que cada profissional tem a receber), Taxas e impostos, e o Plano de contas.
+/// Repasse do mês (o que cada profissional tem a receber, pelo atendimento), Taxas e impostos, e o Plano de contas.
 ///
 /// A ordem é a do dia de trabalho: primeiro o dinheiro que entra e sai (Caixa), depois o
 /// que ainda VAI entrar ou sair e quando (Contas), a tendência ao longo dos meses (Fluxo),
 /// a conferência da gaveta no fim do expediente (Fechamento), o que já foi efetivado no
 /// convênio e não entrou (Conciliação), o volume (Produção), o que foi vendido (Pacotes),
-/// o que se gasta (Estoque), o que se paga (Repasses), o que descontam de cada recebimento
+/// o que se gasta (Estoque), o que se paga (Repasse do mês), o que descontam de cada recebimento
 /// (Taxas) e, por último, o cadastro que classifica tudo — que se mexe raramente.
 /// </summary>
 public sealed class ModuloFinanceiro : IModuloApp
@@ -29,18 +29,29 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveResultado = ChavesSuite.Resultado;
     public const string ChaveFechamento = ChavesSuite.FechamentoCaixa;
     public const string ChaveRecebiveis = ChavesSuite.Recebiveis;
-    public const string ChaveConciliacao = ChavesSuite.Conciliacao;
 
-    // Conciliação BANCÁRIA (parcela 63). Chave própria e não a de cima: aquela casa
-    // GUIA com receita (faturamento → financeiro), esta casa o que o sistema diz que
-    // entrou com o que o BANCO diz que entrou. São duas conferências diferentes.
+    // Conciliação BANCÁRIA (parcela 63): casa o que o sistema diz que entrou com o que o
+    // BANCO diz que entrou. A Conciliação por GUIA (chave "conciliacao") saiu em dez/2026:
+    // o dinheiro da gestão vem do atendimento × tabela, não da guia baixada.
     public const string ChaveExtrato = "extrato-banco";
     public const string ChaveProducao = ChavesSuite.Producao;
     // A MESMA chave que a Recepção publica (parcela 60) — vem de ChavesSuite porque
     // atravessa módulo, e a dedupe do shell funde as duas linhas no Gerente.
     public const string ChavePacotes = ChavesSuite.Pacotes;
     public const string ChaveEstoque = "estoque";
-    public const string ChaveRepasses = "repasses";
+    // As abas do setor "Estoque e compras" e do "Entradas" / "Saídas" do Gerente v2 (#15): a mesma tela, um recorte por chave.
+    public const string ChaveEstoqueMinimo = "estoque-minimo";
+    public const string ChaveEstoqueValidades = "estoque-validades";
+    public const string ChaveEstoqueMateriais = "estoque-materiais";
+    public const string ChaveEstoqueCusto = "estoque-custo";
+    public const string ChaveEstoqueSaldos = "estoque-saldos";
+    public const string ChaveEstoqueMovimentos = "estoque-movimentos";
+    public const string ChaveEstoqueInventario = "estoque-inventario";
+    public const string ChaveEstoqueCompras = "estoque-compras";
+    public const string ChaveContasAReceber = "contas-receber";
+    public const string ChaveContasAPagar = "contas-pagar";
+    /// <summary>O repasse do mês pelo atendimento — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
+    public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
     public const string ChaveTaxas = "taxas";
@@ -104,7 +115,6 @@ public sealed class ModuloFinanceiro : IModuloApp
             Abas =
             [
                 new AbaMenu("Receb\u00EDveis de cart\u00E3o", ChaveRecebiveis),
-                new AbaMenu("Concilia\u00E7\u00E3o", ChaveConciliacao),
                 new AbaMenu("Extrato do banco", ChaveExtrato),
                 new AbaMenu("Taxas e impostos", ChaveTaxas)
             ]
@@ -121,13 +131,66 @@ public sealed class ModuloFinanceiro : IModuloApp
             Chave = ChaveEstoque, Rotulo = "Estoque", Glifo = "\uE7B8", Icone = "estoque",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
+        // Recortes da mesma tela para as abas do Gerente v2 (#15): ocultos, para a busca e o endereço os acharem.
         new ItemMenuModulo
         {
-            Chave = ChaveRepasses, Rotulo = "Repasses", Glifo = "\uE72D", Icone = "repasse",
+            Chave = ChaveEstoqueSaldos, Rotulo = "Saldos do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMinimo, Rotulo = "Abaixo do mínimo", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueValidades, Rotulo = "Validades", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMateriais, Rotulo = "Materiais dos atendimentos", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueCusto, Rotulo = "Custo por sessão", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueMovimentos, Rotulo = "Movimentos do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueInventario, Rotulo = "Inventário do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveEstoqueCompras, Rotulo = "Compras do estoque", Glifo = "\uE7B8", Icone = "estoque",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasAReceber, Rotulo = "Contas a receber", Glifo = "\uE7B8", Icone = "lista",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasAPagar, Rotulo = "Contas a pagar", Glifo = "\uE7B8", Icone = "lista",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            // 18/12/2026: o Repasse do mês (sessões × regra, pelo ATENDIMENTO) substitui a tela "Repasses"
+            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção).
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do m\u00EAs", Glifo = "\uE72D", Icone = "repasse",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
         // Repasse médico (nov/2026): sem linha própria no menu do Financeiro — chega-se a ela pelo
-        // botão "Repasse médico" da tela de Repasses (uma porta por pergunta: o financeiro
+        // botão "Regras de repasse" do Repasse do mês (uma porta por pergunta: o financeiro
         // pergunta "quanto pagar", e a tabela é o porquê do número). `Oculto` não bloqueia a
         // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
         new ItemMenuModulo
@@ -183,11 +246,6 @@ public sealed class ModuloFinanceiro : IModuloApp
         },
         new ItemMenuModulo
         {
-            Chave = ChaveConciliacao, Rotulo = "Concilia\u00e7\u00e3o", Glifo = "\uE8AB", Icone = "cheque",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
-        },
-        new ItemMenuModulo
-        {
             Chave = ChaveExtrato, Rotulo = "Extrato do banco", Glifo = "\uE8C7", Icone = "recibo",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
@@ -239,11 +297,11 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveCaixa => Blazor(typeof(Clinica.Ui.Blazor.Telas.Caixa), servicos),
         ChaveContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.Contas), servicos),
         ChaveInadimplencia => Blazor(typeof(Clinica.Ui.Blazor.Telas.QuemMeDeve), servicos),
-        ChaveFluxo => Blazor(typeof(Clinica.Ui.Blazor.Telas.FluxoDeCaixa), servicos),
+        // Gerente v2 (#108): o Fluxo de caixa abre dentro da Projeção, já no mês a mês.
+        ChaveFluxo => Blazor(typeof(Clinica.Ui.Blazor.Telas.FluxoNaProjecao), servicos),
         ChaveResultado => Blazor(typeof(Clinica.Ui.Blazor.Telas.ResultadoDoMes), servicos),
         ChaveFechamento => Blazor(typeof(Clinica.Ui.Blazor.Telas.FechamentoDeCaixa), servicos),
         ChaveRecebiveis => Blazor(typeof(Clinica.Ui.Blazor.Telas.Recebiveis), servicos),
-        ChaveConciliacao => Blazor(typeof(Clinica.Ui.Blazor.Telas.Conciliacao), servicos),
         ChaveExtrato => Blazor(typeof(Clinica.Ui.Blazor.Telas.ExtratoDoBanco), servicos),
         ChaveProducao => Blazor(typeof(Clinica.Ui.Blazor.Telas.Producao), servicos),
         ChavesSuite.Tendencias => Blazor(typeof(Clinica.Ui.Blazor.Telas.TendenciasDeAtendimento), servicos),
@@ -254,7 +312,17 @@ public sealed class ModuloFinanceiro : IModuloApp
         // Blazor desde out/2026 (a mesma tela que a Recepção publica pela mesma chave).
         ChavePacotes => Blazor(typeof(Clinica.Ui.Blazor.Telas.PacotesDaClinica), servicos),
         ChaveEstoque => Blazor(typeof(Clinica.Ui.Blazor.Telas.Estoque), servicos),
-        ChaveRepasses => Blazor(typeof(Clinica.Ui.Blazor.Telas.Repasses), servicos),
+        ChaveEstoqueSaldos => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueSaldos), servicos),
+        ChaveEstoqueMinimo => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueAbaixoDoMinimo), servicos),
+        ChaveEstoqueValidades => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueValidades), servicos),
+        ChaveEstoqueMateriais => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueMateriais), servicos),
+        ChaveEstoqueMovimentos => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueMovimentos), servicos),
+        ChaveEstoqueInventario => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueInventario), servicos),
+        ChaveEstoqueCompras => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCompras), servicos),
+        ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
+        ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
+        ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
+        ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),
         ChavePlanoContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.PlanoDeContas), servicos),

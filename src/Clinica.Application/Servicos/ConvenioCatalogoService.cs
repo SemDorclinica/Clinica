@@ -67,6 +67,19 @@ public sealed class ConvenioCatalogoService
         return salvos.Values.OrderBy(c => c.Nome).ToList();
     }
 
+    /// <summary>
+    /// A entrada do catálogo com este código (embutidos e particular garantidos incluídos), ou nulo
+    /// quando nenhuma porta o conhece. Quem GRAVA um código de convênio confere aqui (homologação da
+    /// 108, D67 e D82): o código que não existe passava, e o pagamento ou a regra ficava num
+    /// convênio que nenhuma tela escolhe.
+    /// </summary>
+    public async Task<ConvenioCadastro?> BuscarAsync(string? codigo, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(codigo)) return null;
+        var procurado = codigo.Trim();
+        return (await ListarAsync(ct)).FirstOrDefault(c => string.Equals(c.Codigo, procurado, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>Recarrega o cache em memória a partir do banco (chamar no start e após salvar).</summary>
     public async Task RecarregarCacheAsync(CancellationToken ct = default)
     {

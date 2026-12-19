@@ -5,6 +5,8 @@
   A lista traz tudo o que está PREVISTO com vencimento até o horizonte — inclusive o que já
   venceu, que é justamente o que mais importa. Os cartões são o retrato do horizonte e NÃO
   encolhem com o filtro de tipo (mudariam de significado); a lista e a frase acima dela, sim.
+  Aberta como aba de UM lado (TipoInicial, Gerente v2), a tela é só daquele lado: três cartões
+  (vencido, vence em 7 dias, a vencer — ContasDaTela.Lado), sem o seletor "Mostrar".
 
   As CONTAS FIXAS são o molde, não a conta: moram atrás de um botão (ContasFixasForm), e
   "Gerar fixas" é um CLIQUE — conta nascendo sozinha enquanto alguém abre a tela é escrita
@@ -15,9 +17,8 @@
 *@
 @inherits TelaBase
 
-<div class="pagina pagina-contas @(Carregando && _abertas.Count > 0 ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Financeiro · Contas" Titulo="Contas a pagar e a receber"
-                     Subtitulo="Vencimentos, pagamentos e recebimentos previstos. Nada nasce pago: a conta entra prevista e vira realizada na baixa.">
+<div class="pagina pagina-contas @(_ladoFixo is not null ? "um-lado" : null) @(Carregando && _abertas.Count > 0 ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Financeiro · Contas" Titulo="@Titulo" Subtitulo="@Subtitulo">
         <button type="button" class="botao" @onclick="() => _contasFixas = true" title="Os moldes que geram a conta prevista de cada mês"><Icone Nome="calendario" />Contas fixas…</button>
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(Linhas.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
         <button type="button" class="botao primario" @onclick="NovaConta" disabled="@(!PodeEditar)"
@@ -27,7 +28,21 @@
     @if (Resumo is null && Carregando)
     {
         <section class="kpis">
-            @for (var i = 0; i < 5; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+            @for (var i = 0; i < (_ladoFixo is null ? 5 : 3); i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+    }
+    else if (Resumo is not null && _ladoFixo is { } lado && _resumoDoLado is { } rl)
+    {
+        var aPagar = lado == TipoLancamento.Saida;
+        <section class="kpis" aria-label="Totais do horizonte">
+            <Kpi Rotulo="Vencido" Valor="@Formato.Dinheiro(rl.Vencido)" Icone="alerta"
+                 Tom="@(rl.Vencido > 0 ? "perigo" : "neutro")" ClasseValor="@(rl.Vencido > 0 ? "negativo" : null)"
+                 Nota="@(rl.QuantasVencidas == 0 ? "Nada passou do prazo" : $"{ContasDaTela.Quantas(rl.QuantasVencidas)} {(aPagar ? "sem pagar" : "sem entrar")}")" />
+            <Kpi Rotulo="@($"Vence em {ContasDaTela.DiasDaSemana} dias")" Valor="@Formato.Dinheiro(rl.NaSemana)" Icone="calendario"
+                 Tom="@(rl.NaSemana > 0 ? "aviso" : "neutro")"
+                 Nota="@($"{ContasDaTela.Quantas(rl.QuantasNaSemana)}, de hoje a {Formato.Data(_hoje.AddDays(ContasDaTela.DiasDaSemana))}")" />
+            <Kpi Rotulo="A vencer" Valor="@Formato.Dinheiro(rl.AVencer)" Icone="@(aPagar ? "saida" : "entrada")" Tom="@(aPagar ? "saida" : "sucesso")"
+                 Nota="@($"{ContasDaTela.Quantas(rl.QuantasAVencer)} nos próximos {_horizonte} dias")" />
         </section>
     }
     else if (Resumo is { } r)
@@ -60,6 +75,8 @@
             </div>
         </div>
         <div class="filtros">
+            @if (_ladoFixo is null)
+            {
             <Campo Rotulo="Mostrar">
                 <select class="campo" value="@_tipoTexto" @onchange="TipoMudou">
                     <option value="">Pagar e receber</option>
@@ -67,6 +84,7 @@
                     <option value="@TipoLancamento.Entrada">Só a receber</option>
                 </select>
             </Campo>
+            }
             <Campo Rotulo="Horizonte">
                 <select class="campo" value="@_horizonte" @onchange="HorizonteMudouAsync">
                     @foreach (var h in ContasDaTela.Horizontes) { <option value="@h">Próximos @h dias</option> }
@@ -105,7 +123,7 @@
                         <tr>
                             <th style="width:104px">Vencimento</th>
                             <th>Conta</th>
-                            <th style="width:150px">Prazo</th>
+                            <th style="width:176px">Prazo</th>
                             <th class="direita" style="width:140px">Valor</th>
                             <th class="direita" style="width:208px">Ações</th>
                         </tr>
@@ -121,7 +139,7 @@
                                 <td class="contas-conta">
                                     <span class="principal">@ContasDaTela.Descricao(l)</span>
                                     <span class="secundario">
-                                        <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo>
+                                        @if (_ladoFixo is null) { <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo> }
                                         @if (ContasDaTela.DeContaFixa(l)) { <Selo Tom="">Conta fixa</Selo> }
                                         @if (contexto.Length > 0) { <span class="contas-contexto">@contexto</span> }
                                     </span>
@@ -162,7 +180,7 @@
 }
 @if (_nova)
 {
-    <ContaForm AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
+    <ContaForm ComecaComoSaida="@(_ladoFixo != TipoLancamento.Entrada)" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
 }
 @if (_baixar is { } idBaixar)
 {
@@ -176,7 +194,13 @@
 @code {
     private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
     private int _horizonte = ContasDaTela.HorizontePadrao;
+    /// <summary>Que lado abre (Gerente v2, #15: "A receber" e "A pagar" são abas do menu novo): Entrada, Saida ou nulo para os dois.</summary>
+    [Parameter] public string? TipoInicial { get; set; }
+
     private TipoLancamento? _tipo;
+    /// <summary>A aba é de UM lado (A receber ou A pagar): os cartões e a lista ficam só nele, sem o seletor "Mostrar".</summary>
+    private TipoLancamento? _ladoFixo;
+    private ResumoDoLado? _resumoDoLado;
     private IReadOnlyList<LancamentoFinanceiro> _abertas = [];
     private IReadOnlyList<LancamentoFinanceiro> Linhas = [];
     private IReadOnlyList<LancamentoRecorrente> _recorrentes = [];
@@ -200,8 +224,25 @@
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private string _tipoTexto => _tipo?.ToString() ?? string.Empty;
+    private string Titulo => _ladoFixo switch
+    {
+        TipoLancamento.Entrada => "A receber",
+        TipoLancamento.Saida => "A pagar",
+        _ => "Contas a pagar e a receber"
+    };
+    private string Subtitulo => _ladoFixo switch
+    {
+        TipoLancamento.Entrada => "O que deve entrar, pelo vencimento. A conta vira recebida na baixa.",
+        TipoLancamento.Saida => "O que a clínica deve pagar, pelo vencimento. A conta vira paga na baixa.",
+        _ => "Vencimentos, pagamentos e recebimentos previstos. Nada nasce pago: a conta entra prevista e vira realizada na baixa."
+    };
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _tipo = Enum.TryParse<TipoLancamento>(TipoInicial, out var inicial) ? inicial : null;
+        _ladoFixo = _tipo;
+        return CarregarAsync();
+    }
 
     protected override Task AoVoltarAsync() => CarregarAsync();
 
@@ -242,6 +283,7 @@
             _recorrentes = recorrentes;
             _recorrentesFalharam = recorrentesFalharam;
             Resumo = ContasService.Resumir(abertas, hoje);
+            _resumoDoLado = _ladoFixo is { } lado ? ContasDaTela.Lado(abertas, lado, hoje) : null;
             Refiltrar();
         }
         catch (Exception ex)
@@ -251,6 +293,7 @@
             _naoVerificado = true;
             _erroLeitura = FalhaNaTela.Frase(ex);
             Resumo = null;
+            _resumoDoLado = null;
             _abertas = [];
             Linhas = [];
         }

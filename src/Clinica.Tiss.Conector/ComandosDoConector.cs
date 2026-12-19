@@ -35,7 +35,7 @@ public static class ComandosDoConector
           Clinica.Tiss.Conector testar-elegibilidade CONVENIO --carteira N [--operador NOME]
               na Saúde Petrobras (que não tem homologação) roda em PRODUÇÃO: uma consulta, nada gravado
           Clinica.Tiss.Conector testar-lote CONVENIO --guias ID[,ID...] --operador NOME
-          Clinica.Tiss.Conector testar-lote CONVENIO --exemplo --carteira N [--senha S] [--token T] [--cpf-profissional CPF] [--procedimento TUSS] [--valor 1,00] [--tipo consulta|acupuntura] --operador NOME
+          Clinica.Tiss.Conector testar-lote CONVENIO --exemplo --carteira N [--senha S] [--token T] [--cpf-profissional CPF] [--procedimento TUSS] [--valor 1,00] [--tipo consulta|acupuntura|eletroacupuntura] --operador NOME
           Clinica.Tiss.Conector testar-protocolo CONVENIO --protocolo N --operador NOME
           Clinica.Tiss.Conector testar-autorizacao CONVENIO --carteira N [--procedimento TUSS] [--cpf-profissional CPF] [--crm N] [--uf 33] [--cbo 225125] --operador NOME
               os testes só rodam com o convênio em HOMOLOGAÇÃO, fazem UMA ida e não gravam nada nas
@@ -48,6 +48,25 @@ public static class ComandosDoConector
         "codigo" escolhe o que vai em codigoPrestadorNaOperadora: o CNPJ da clínica, o login do web service,
         um código de até 14 caracteres, ou "padrao" para voltar à regra da operadora (Petrobras: CNPJ; Amil: login).
         """;
+
+    /// <summary>
+    /// O TUSS que a guia de eletroacupuntura leva no teste do conector: o informado em --procedimento ou, na falta
+    /// dele, o do parâmetro da clínica. Vazio é recusado; o da acupuntura (31601014) também, e o que não tem 8 números.
+    /// Devolve (TUSS, null) quando serve ou (null, frase para a tela) quando a guia não pode sair.
+    /// </summary>
+    public static (string? Tuss, string? Recusa) ProcedimentoDaEletro(string? informado, string? doParametro)
+    {
+        var tuss = (string.IsNullOrWhiteSpace(informado) ? doParametro : informado)?.Trim();
+        if (string.IsNullOrEmpty(tuss))
+            return (null, "A guia de eletroacupuntura não sai: o código TUSS da eletro ainda não foi informado. "
+                          + "Cadastre em Parâmetros (TUSS da eletroacupuntura) depois de conferir com a operadora, ou passe --procedimento.");
+        if (tuss == ParametrosService.TussDaAcupuntura)
+            return (null, $"A guia de eletroacupuntura não sai com o código {ParametrosService.TussDaAcupuntura}: esse é o da acupuntura. "
+                          + "A eletro tem o seu próprio código; confira com a operadora.");
+        if (!ConfiguracoesFaturamentoNaTela.CodigoTussServe(tuss))
+            return (null, "O código TUSS da eletroacupuntura tem 8 números. Confira com a operadora.");
+        return (tuss, null);
+    }
 
     public static async Task<int> ExecutarAsync(string[] args, IServiceProvider servicos, TextWriter saida, TextWriter erro,
         TextReader? entrada = null, Func<string, string?>? ambiente = null)
@@ -172,9 +191,21 @@ public static class ComandosDoConector
                         // --tipo consulta|acupuntura (dez/2026): o modelo da guia na operadora que tem um por tipo (SulAmérica).
                         var tipo = TipoCodigo.Consulta;
                         if (Opcao(args, "--tipo") is { } textoDoTipo && (!Enum.TryParse(textoDoTipo, ignoreCase: true, out tipo) || !Enum.IsDefined(tipo) || char.IsAsciiDigit(textoDoTipo.Trim()[0])))
-                        { erro.WriteLine("--tipo inválido (consulta, acupuntura)."); return 2; }
+                        { erro.WriteLine("--tipo inválido (consulta, acupuntura, eletroacupuntura)."); return 2; }
+                        // Eletroacupuntura (dez/2026, #15): o TUSS é da clínica, vazio até ela informar. Vale nos DOIS
+                        // caminhos (com ou sem --procedimento): sem ele a guia não sai, e nunca se empresta o da acupuntura.
+                        var procedimento = Opcao(args, "--procedimento");
+                        if (tipo == TipoCodigo.Eletroacupuntura)
+                        {
+                            var doParametro = string.IsNullOrWhiteSpace(procedimento)
+                                ? await servicos.GetRequiredService<ParametrosService>().ObterTussDaEletroAsync()
+                                : null;
+                            var (tussDaEletro, recusa) = ProcedimentoDaEletro(procedimento, doParametro);
+                            if (recusa is not null) { erro.WriteLine(recusa); return 1; }
+                            procedimento = tussDaEletro;
+                        }
                         exemplo = new GuiaDeExemploTiss(carteira, Opcao(args, "--senha"), Opcao(args, "--token"),
-                            Opcao(args, "--procedimento") ?? (tipo == TipoCodigo.Acupuntura ? "31601014" : "10101012"), valor.Value, cpfProfissional, tipo);
+                            procedimento ?? (tipo == TipoCodigo.Acupuntura ? "31601014" : "10101012"), valor.Value, cpfProfissional, tipo);
                     }
                     var ids = new List<int>();
                     foreach (var parte in (Opcao(args, "--guias") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

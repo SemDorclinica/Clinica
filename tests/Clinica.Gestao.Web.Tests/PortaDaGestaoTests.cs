@@ -214,8 +214,8 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(PerfilAcesso.Profissional, "equipe", false, false)] // quem atende vai ao posto, não à gestão
-    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]
+    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]  // a enfermagem vai ao posto, não à gestão
+    [InlineData(PerfilAcesso.Profissional, "paciente", false, false)]   // médico, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Recepcao, "paciente", false, false)]   // recepção, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Gerente, "revogada", false, false)]  // saiu do portal
     [InlineData(PerfilAcesso.Gerente, "paciente", false, false)]  // tablet com o paciente
@@ -238,7 +238,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var sessao = new SessaoDoPortalNaGestao(db, TimeProvider.System);
         Assert.NotNull(await sessao.ReconferirAsync(id, default));
         var u = db.Usuarios.Single(x => x.Id == db.SessoesTablet.Single(t => t.Id == id).UsuarioId);
-        u.Perfil = PerfilAcesso.Profissional;   // a direção trocou o perfil na tela de Acessos
+        u.Perfil = PerfilAcesso.Enfermagem;   // a direção trocou o perfil na tela de Acessos
         await db.SaveChangesAsync();
         Assert.Null(await sessao.ReconferirAsync(id, default));
     }
@@ -285,6 +285,47 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(conexao.Sessao.Pode(Permissao.VerAgenda));
         // Atividade seguinte da mesma aba: continua recusada, sem ir de novo ao banco.
         Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+    }
+
+    /// <summary>
+    /// D17 (homologação do PR 108, #223): o Sair da gestão ficava em "Tentando reconectar…" com a ficha à vista.
+    /// No long polling (o túnel do D14), a sessão revogada dentro do circuito fazia a ida seguinte do Blazor voltar
+    /// 401 nesta porta, e o aviso de saída não chegava. Agora o navegador encerra a sessão por um pedido próprio e
+    /// vai ao login pela resposta; e a aba cuja conexão caiu pergunta se a sessão ainda vale.
+    /// </summary>
+    [Fact]
+    public async Task Sair_encerra_a_sessao_pelo_proprio_pedido_e_a_aba_caida_sabe_que_ela_acabou()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        var cliente = Cliente();
+        HttpRequestMessage Sair(string? origem)
+        {
+            var r = Pedido("/gestao/sair", s, origem, accept: "*/*");
+            r.Method = HttpMethod.Post;
+            r.Content = new StringContent("");
+            return r;
+        }
+        Task<HttpResponseMessage> Pergunta() => cliente.SendAsync(Pedido("/gestao/sessao", s, accept: "*/*"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+        // Sem Origin, com "null" (o <form> sob o no-referrer) ou de outra origem: a porta recusa e a sessão continua.
+        foreach (var origem in new[] { null, "null", "https://atacante.invalid" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.SendAsync(Sair(origem))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+
+        // O Sair do navegador (fetch, Origin da gestão): 204, a sessão revogada e a saída na auditoria.
+        Assert.Equal(HttpStatusCode.NoContent, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            Assert.Equal("revogada", db.SessoesTablet.Single(t => t.Id == ContratoTablet.Hash(s.Token)).Modo);
+            Assert.Single(db.Auditoria.Where(a => a.Acao == "GestaoWebSaiu"));
+        }
+        // A outra aba pergunta e ouve 401 (a sessão acabou); o segundo Sair também é 401, que o gestaoWeb.sair
+        // trata como saída feita; e a página leva ao login.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Pergunta()).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await cliente.SendAsync(Pedido("/gestao/", s))).StatusCode);
     }
 
     [Fact]

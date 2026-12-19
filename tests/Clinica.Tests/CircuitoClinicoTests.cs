@@ -272,7 +272,6 @@ public class CircuitoClinicoTests : IDisposable
             contas,
             new RecebiveisService(_repo),
             new FechamentoCaixaService(_repo),
-            new RodadaPendenciasService(_repo, pendencias, parametros),
             pendencias,
             new InadimplenciaService(_repo, financeiro),
             new ReceitaGlosadaService(_repo, financeiro),

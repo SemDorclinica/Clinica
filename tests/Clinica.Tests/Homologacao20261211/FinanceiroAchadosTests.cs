@@ -312,31 +312,6 @@ public class FinanceiroAchadosTests : IDisposable
         (await _repo.UltimoRecebimentoDoPacienteAsync(p.Id))!.Valor.Should().Be(150m);
     }
 
-    // ---------- A16: Fechar e conferir com repasse maior que o recebido ----------
-
-    private static ItemRepasseElegivel GuiaPaga(string chave, decimal recebido, decimal repasse) => new(
-        chave, OrigemItemRepasse.Convenio, NaturezaItemRepasse.Credito, ProfissionalId: 1, AtendimentoId: 1,
-        CodigoFaturamentoId: 1, LancamentoReceitaId: 1, ItemEstornadoId: null, PacienteId: 1, Paciente: "Paciente Ficticio",
-        DataAtendimento: new DateOnly(2026, 12, 1), ConvenioCodigo: "ficticio", ConvenioNome: "Convenio Ficticio",
-        TipoGuia: null, Descricao: "Sessão", NumeroGuia: "990001", ReferenciaPagamento: null,
-        DataRecebimento: new DateOnly(2026, 12, 5), ValorRecebido: recebido, RegraRepasseId: 1,
-        RegraDescricao: "R$ 8.000,00 por guia", Valor: repasse, Bloqueio: BloqueioItemRepasse.Nenhum);
-
-    [Fact]
-    public void A16_fechamento_lista_as_guias_e_avisa_quando_o_repasse_passa_do_recebido()
-    {
-        var errada = new PreviaRepasseProfissional(1, "Profissional Ficticio", null,
-            [GuiaPaga("a", 300m, 8000m), GuiaPaga("b", 300m, 8000m)], [], []);
-
-        RepasseNaTela.GuiasDoFechamento(errada).Should().HaveCount(2);
-        RepasseNaTela.AvisoAcimaDoRecebido(errada).Should()
-            .Contain("2 guias têm repasse MAIOR").And.Contain("16.000,00").And.Contain("600,00 recebidos");
-
-        var certa = new PreviaRepasseProfissional(1, "Profissional Ficticio", null,
-            [GuiaPaga("a", 300m, 80m)], [], []);
-        RepasseNaTela.AvisoAcimaDoRecebido(certa).Should().BeNull();
-    }
-
     // ---------- A43: receitas automáticas "Sem categoria" e sem como trocar ----------
 
     [Fact]
@@ -500,17 +475,6 @@ public class FinanceiroAchadosTests : IDisposable
             .Status.Should().Be(StatusLancamento.Previsto);
     }
 
-    // ---------- A12/A21: marco do repasse no futuro ----------
-
-    [Fact]
-    public async Task A12_marco_do_repasse_no_futuro_e_recusado()
-    {
-        var servico = new FechamentoRepasseService(_repo);
-        var futuro = () => servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(5), "hml.gerente");
-        await futuro.Should().ThrowAsync<InvalidOperationException>().WithMessage("*marco do repasse*");
-        await servico.DefinirRecebidosDesdeAsync(Hoje.AddDays(-30), "hml.gerente");
-    }
-
     // ---------- A2: o mesmo número de guia em atendimentos diferentes ----------
 
     private async Task<int> CodigoAbertoAsync(string nome, Convenio convenio)
@@ -627,9 +591,41 @@ public class FinanceiroAchadosTests : IDisposable
 
         // Outro convênio não conflita; o reajuste encerra a anterior e não é barrado.
         var outroConvenio = Regra(90, new DateOnly(2026, 1, 1));
-        outroConvenio.ConvenioCodigo = "unimed";
+        outroConvenio.ConvenioCodigo = "UnimedPadrao";
         await repasse.SalvarRegraAsync(outroConvenio, "hml.gerente");
         await repasse.ReajustarRegraAsync(primeira.Id, 90, null, new DateOnly(2026, 6, 1), "hml.gerente");
+    }
+
+    // ---------- D82 (PR 108): regra que paga tem convênio do cadastro ----------
+
+    [Fact]
+    public async Task D82_regra_ativa_com_convenio_fora_do_cadastro_e_recusada_e_a_do_cadastro_grava_o_codigo_dele()
+    {
+        var medica = new Profissional { Nome = "Dra. Teste HML" };
+        _db.Profissionais.Add(medica);
+        await _db.SaveChangesAsync();
+        var repasse = new RepasseService(_repo);
+        RegraRepasse Regra(string convenio, TipoCodigo? tipo = TipoCodigo.Consulta, bool ativa = true) => new()
+        {
+            ProfissionalId = medica.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 70,
+            ConvenioCodigo = convenio, TipoGuia = tipo, VigenteDe = new DateOnly(2026, 12, 1), Ativa = ativa
+        };
+
+        // O texto que o atalho gravava (D82) não é convênio nenhum.
+        await FluentActions.Awaiting(() => repasse.SalvarRegraAsync(Regra("_preConvenio"), "hml.gerente"))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*_preConvenio*não está no cadastro*");
+        (await _repo.RegrasRepasseAsync(medica.Id)).Should().BeEmpty();
+
+        // O código vem como a sessão o tem ("PARTICULAR"); a regra grava o do cadastro.
+        (await repasse.SalvarRegraAsync(Regra("PARTICULAR"), "hml.gerente")).ConvenioCodigo.Should().Be(ConvenioCadastro.CodigoParticular);
+
+        // Onde o particular do cadastro foi criado à mão com outro código, o particular do repasse continua valendo.
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "PART", Nome = "Particular", Familia = Convenio.Personalizado, Ativo = true });
+        await _db.SaveChangesAsync();
+        (await repasse.SalvarRegraAsync(Regra("PARTICULAR", tipo: null), "hml.gerente")).ConvenioCodigo.Should().Be(RegraDoRepasse.CodigoParticular);
+
+        // A regra errada que já existe ainda sai de cena: desativada, ela grava.
+        (await repasse.SalvarRegraAsync(Regra("_preConvenio", ativa: false), "hml.gerente")).Ativa.Should().BeFalse();
     }
 
     // ---------- A14 / A36: Caixa e Fluxo de caixa pela mesma data ----------
@@ -673,36 +669,53 @@ public class FinanceiroAchadosTests : IDisposable
         categorias.Where(c => c.Tipo == TipoLancamento.Entrada).Sum(c => c.Total).Should().Be(200).And.Be(mes.EntradasRealizadas);
     }
 
-    // ---------- A15: valor da guia com um dígito a mais ----------
-
-    [Theory]
-    [InlineData(1300, 130, true)]
-    [InlineData(130, 130, false)]
-    [InlineData(1200, 130, false)]
-    [InlineData(15000, 0, true)]
-    [InlineData(9000, 0, false)]
-    public void A15_valor_muito_acima_da_tabela_pede_confirmacao(int valor, int tabela, bool pergunta)
-    {
-        var frase = ConciliacaoNaTela.PerguntaDeValorFora(valor, tabela == 0 ? null : tabela);
-        if (pergunta) frase.Should().Contain("sobrou um dígito");
-        else frase.Should().BeNull();
-    }
-
-    // ---------- A34: guia sem regra porque a regra começa depois do atendimento ----------
+    // ---------- A34 (volta no D83): a regra do atalho começa no dia da sessão sem regra ----------
 
     [Fact]
-    public void A34_guia_fora_da_vigencia_diz_o_periodo_da_regra()
+    public async Task A34_regra_que_comeca_depois_da_sessao_nao_a_alcanca_e_a_do_atalho_tira_o_grupo_de_sessoes_sem_regra()
     {
-        var regra = new RegraRepasse
+        var mes = new DateOnly(2026, 11, 1);
+        var dia = new DateOnly(2026, 11, 20);
+        var medica = new Profissional { Nome = "Dra. Teste HML" };
+        var paciente = new Paciente { Nome = "Paciente Ficticio", Convenio = Convenio.Amil, ConvenioCodigo = "Amil" };
+        _db.AddRange(medica, paciente);
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Consulta, Valor = 120m });
+        await _db.SaveChangesAsync();
+        var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+        _db.Atendimentos.Add(atendimento);
+        await _db.SaveChangesAsync();
+        _db.Codigos.Add(new CodigoFaturamento
         {
-            ProfissionalId = 7, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 80,
-            ConvenioCodigo = "particular", VigenteDe = new DateOnly(2026, 12, 11), Ativa = true
-        };
-        var frase = FechamentoRepasseService.SemRegraNoDia([regra], 7, new DateOnly(2026, 11, 20), ["particular"], null, null);
-        frase.Should().Contain("a partir de 11/12/2026").And.Contain("20/11/2026").And.Contain("ajuste a vigência");
+            AtendimentoId = atendimento.Id, Tipo = TipoCodigo.Consulta, Ordem = OrdemCodigo.Primeiro,
+            DataPrevistaFaturamento = dia, Status = StatusCodigo.Baixado, DataBaixa = dia
+        });
+        _db.Agendamentos.Add(new Agendamento
+        {
+            PacienteId = paciente.Id, ProfissionalId = medica.Id, AtendimentoId = atendimento.Id,
+            DataHora = dia.ToDateTime(new TimeOnly(14, 0)), Status = StatusAgendamento.Realizado,
+            ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples
+        });
+        await _db.SaveChangesAsync();
+        var repasse = new RepasseService(_repo);
+        async Task<IReadOnlyList<SessoesSemRegraDoMedico>> SemRegraAsync() => SessoesSemRegraNaTela.Agrupar(await repasse.DoMesAsync(mes));
 
-        FechamentoRepasseService.SemRegraNoDia([regra], 8, new DateOnly(2026, 11, 20), ["particular"], null, null)
-            .Should().Be("Sem regra de repasse");
+        var grupo = (await SemRegraAsync()).Single().Convenios.Single();
+        grupo.PrimeiraSessao.Should().Be(dia);
+
+        RegraRepasse Regra(DateOnly de, int id = 0) => new()
+        {
+            Id = id, ProfissionalId = medica.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 80,
+            ConvenioCodigo = grupo.ConvenioCodigo, TipoGuia = grupo.Tipo, VigenteDe = de, Ativa = true
+        };
+
+        // A regra que começa "hoje" (11/12, o dia da homologação) não alcança a sessão de 20/11: o grupo continua.
+        var deHoje = await repasse.SalvarRegraAsync(Regra(new DateOnly(2026, 12, 11)), "hml.gerente");
+        (await SemRegraAsync()).Should().ContainSingle();
+
+        // Começando na primeira sessão do grupo, como o atalho abre, a sessão entra no repasse e o grupo sai.
+        await repasse.SalvarRegraAsync(Regra(grupo.PrimeiraSessao, deHoje.Id), "hml.gerente");
+        (await SemRegraAsync()).Should().BeEmpty();
+        (await repasse.DoMesAsync(mes)).Single().Itens.Single().Valor.Should().Be(80m);
     }
 
     // ---------- A35: dinheiro em dia já conferido ----------
@@ -748,13 +761,6 @@ public class FinanceiroAchadosTests : IDisposable
     public void D19_receita_da_guia_usa_o_nome_de_exibicao_do_convenio()
     {
         CatalogoConvenios.Nome(null, Convenio.UnimedPadrao).Should().NotBe(nameof(Convenio.UnimedPadrao));
-    }
-
-    [Fact]
-    public async Task D21_pagamento_de_repasse_sem_data_e_recusado()
-    {
-        var acao = () => new FechamentoRepasseService(_repo).RegistrarPagamentoAsync(1, default, FormaPagamento.Pix, "hml.gerente");
-        await acao.Should().ThrowAsync<InvalidOperationException>().WithMessage("Informe a data do pagamento.");
     }
 
     [Theory]

@@ -55,12 +55,15 @@ public static class BuscaDeTelas
         ["taxas"] = ["maquininha", "taxa do cartao", "imposto", "mdr"],
         ["custo-transacao"] = ["maquininha", "taxa do cartao"],
         ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
-        ["conciliacao"] = ["ofx", "banco", "conferir banco"],
         ["documentos-emitidos"] = ["recibo", "segunda via"],
         ["comissao-recuperacao"] = ["comissao"],
-        ["repasses"] = ["comissao", "repasse", "pagar medico"],
         ["repasse-medico"] = ["comissao", "repasse"],
         ["resultado"] = ["receita", "despesa", "lucro", "dre"],
+        // As telas da etapa B do Gerente v2 (#108).
+        ["repasse-do-mes"] = ["repasse", "apurar repasse", "pagamento do médico", "pagar medico", "produção do profissional", "comissão"],
+        ["demonstrativos-convenio"] = ["demonstrativo", "pago a menor", "valor pago", "lote pago", "retorno do convênio"],
+        ["fornecedores"] = ["fornecedor", "credor", "compra", "quem eu devo", "pagar fornecedor"],
+        ["folgas-ferias"] = ["ferias", "folga", "ausencia", "afastamento", "escala", "quem esta fora"],
     };
 
     /// <summary>O texto sem acento, minúsculo e sem espaço sobrando — a forma em que tudo é comparado.</summary>

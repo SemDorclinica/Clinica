@@ -101,6 +101,14 @@ public class CodigoFaturamento
     /// <summary>True quando a baixa já foi registrada.</summary>
     public bool Baixado => DataBaixa.HasValue;
 
+    /// <summary>
+    /// O código JÁ FOI OBTIDO? Hoje é a baixa (<see cref="DataBaixa"/>) OU o número real da guia
+    /// preenchido: o 2º código da eletro é obtido +24h depois (<see cref="DataPrevistaFaturamento"/>)
+    /// e nem sempre baixado no mesmo ato. Só leitura, derivado (sem coluna, sem migration): previsão
+    /// de recebimento e repasse da sessão com eletro leem por aqui (#15, 17/12/2026).
+    /// </summary>
+    public bool CodigoObtido => DataBaixa.HasValue || !string.IsNullOrWhiteSpace(NumeroGuiaReal);
+
     /// <summary>Glosas ativas (glosada ou reapresentada, ainda não recuperadas).</summary>
     public bool GlosaEmAberto => Glosa is StatusGlosa.Glosada or StatusGlosa.Reapresentada;
 

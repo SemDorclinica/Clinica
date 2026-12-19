@@ -3,24 +3,24 @@ using System.Globalization;
 namespace Clinica.Application.Servicos;
 
 /// <summary>
-/// O que a tela de RENTABILIDADE POR CONVÊNIO AFIRMA (out/2026, etapa 6 — a tela saiu do WPF
-/// para o Blazor). Era o <c>RentabilidadeConvenioViewModel</c> com a <c>LinhaConvenio</c>: a
-/// janela de meses, as frases de pendência, a comparação "rende mais / rende menos" e o CSV.
-/// Quem lê o banco é a tela, com o MESMO <see cref="RentabilidadeConvenioService"/>.
+/// O que a tela de RENTABILIDADE POR CONVÊNIO da Gestão AFIRMA. Quem lê o banco é o
+/// <see cref="RentabilidadeConvenioService"/>; aqui ficam a janela de meses, as frases de
+/// pendência, a comparação "rende mais / rende menos" e o CSV. O valor é o atendimento × preço da
+/// tabela; o recebido (Demonstrativos) fica ao lado, sem se somar — nenhuma frase fala de guia.
 /// </summary>
 public static class RentabilidadeNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
     private const string Travessao = "—";
 
-    /// <summary>As janelas oferecidas, em meses — as mesmas do WPF.</summary>
+    /// <summary>As janelas oferecidas, em meses.</summary>
     public static IReadOnlyList<int> Janelas { get; } = [1, 3, 6, 12];
 
     public const int JanelaPadrao = 6;
 
     /// <summary>
     /// Do primeiro dia do mês (N−1 meses atrás) ao último dia do mês corrente — o período é o
-    /// do ATENDIMENTO, e o mês corrente entra inteiro (a guia de hoje pode já ter sido baixada).
+    /// do ATENDIMENTO, e o mês corrente entra inteiro.
     /// </summary>
     public static (DateOnly Inicio, DateOnly Fim) Intervalo(DateOnly hoje, int meses)
     {
@@ -40,68 +40,74 @@ public static class RentabilidadeNaTela
 
         return new PainelDeRentabilidade(
             Periodo: RotuloDoPeriodo(periodo),
-            Guias: r.Guias,
-            Bruto: Dinheiro(r.Bruto),
+            Atendimentos: r.Atendimentos,
+            SemPreco: r.SemPreco,
+            Producao: Dinheiro(r.Producao),
+            PorAtendimento: r.ProducaoPorAtendimento is { } m ? Dinheiro(m) : Travessao,
+            Recebido: Dinheiro(r.Recebido),
             Retido: Dinheiro(r.Retido),
-            Liquido: Dinheiro(r.Liquido),
             PercentualRetido: r.PercentualRetido is { } p ? $"{p.ToString("0.##", PtBr)}%" : Travessao,
-            TaxaGlosa: r.TaxaGlosa is { } g ? $"{g.ToString("0.#", PtBr)}%" : Travessao,
-            // A comparação só aparece com DUAS operadoras medidas: comparar uma consigo mesma
-            // não diz nada, e escrever "a melhor é a única" seria ruído. E com EMPATE no líquido
-            // por guia o serviço devolve a mesma operadora nas duas pontas — "rende mais: X ·
-            // rende menos: X" é a mesma frase sem informação nenhuma.
+            // A comparação só aparece com DUAS operadoras medidas, e com empate no valor por
+            // atendimento o serviço devolve a mesma operadora nas duas pontas — sem diferença a
+            // dizer, a frase não se escreve.
             MelhorEPior: r.MaisRentavel is { } melhor && r.MenosRentavel is { } pior
-                         && melhor.LiquidoPorGuia != pior.LiquidoPorGuia
-                ?$"Rende mais por atendimento: {melhor.Convenio} ({Dinheiro(melhor.LiquidoPorGuia!.Value)}/guia) · "
-                  + $"rende menos: {pior.Convenio} ({Dinheiro(pior.LiquidoPorGuia!.Value)}/guia)"
+                         && melhor.ProducaoPorAtendimento != pior.ProducaoPorAtendimento
+                ? $"Rende mais por atendimento: {melhor.Convenio} ({Dinheiro(melhor.ProducaoPorAtendimento!.Value)}) · "
+                  + $"rende menos: {pior.Convenio} ({Dinheiro(pior.ProducaoPorAtendimento!.Value)})"
                 : null,
             Resumo: linhas.Count == 0
-                ? "Nenhuma guia no período."
+                ? "Nenhum atendimento de convênio no período."
                 : pendentes == 0
                     ? $"{linhas.Count} convênio(s) no período."
-                    : $"{linhas.Count} convênio(s) · {pendentes} com guia efetivada e SEM receita lançada.",
+                    : $"{linhas.Count} convênio(s) · {pendentes} com atendimento sem preço ou sem pagamento registrado.",
             ComPendencia: pendentes,
             Linhas: linhas);
     }
 
     public static LinhaDeRentabilidade LinhaDe(RentabilidadeConvenio c) => new(
-        // `Convenio` JÁ vem resolvido pelo serviço (CatalogoConvenios.Nome(codigo)): resolver de
-        // novo devolveria a família padrão para toda operadora.
+        // A chave da linha na tela: o nome se repete (duas entradas do cadastro com o mesmo nome), e
+        // chave repetida derrubava a sessão na segunda pintura (homologação do PR 108, D110).
+        Codigo: c.Codigo,
+        // `Convenio` JÁ vem resolvido pelo serviço (CatalogoConvenios.NomeOuCodigo(codigo)).
         Convenio: c.Convenio,
-        Guias: c.Guias,
-        Bruto: Dinheiro(c.Bruto),
+        Atendimentos: c.Atendimentos,
+        Producao: c.Producao > 0m ? Dinheiro(c.Producao) : Travessao,
+        // Média sobre nenhum atendimento com preço é invenção.
+        PorAtendimento: c.ProducaoPorAtendimento is { } m ? Dinheiro(m) : Travessao,
+        Recebido: c.Recebido > 0m ? Dinheiro(c.Recebido) : Travessao,
         // Zero retido vira "—": a operadora que não retém e a que não pagou nada apareceriam
         // iguais escritas como "R$ 0,00".
         Retido: c.Retido > 0m ? Dinheiro(c.Retido) : Travessao,
-        Liquido: Dinheiro(c.Liquido),
-        // Média sobre nenhuma guia recebida é invenção.
-        PorGuia: c.LiquidoPorGuia is { } m ? Dinheiro(m) : Travessao,
-        Prazo: c.PrazoMedioDias is { } d ? $"{d.ToString("0.#", PtBr)} dias" : Travessao,
         Pendencias: Pendencias(c),
-        TemPendencia: c.SemReceita > 0,
+        TemPendencia: c.SemPreco > 0 || (c.Atendimentos > 0 && c.Recebido <= 0m),
         Fracao: Math.Clamp(c.Fracao, 0, 1));
 
-    /// <summary>Guia efetivada sem receita é trabalho feito e não cobrado; glosa vem ao lado.</summary>
-    public static string Pendencias(RentabilidadeConvenio c) => c.SemReceita == 0
-        ? (c.Glosadas == 0 ? Travessao : $"{c.Glosadas} glosada(s)")
-        : c.Glosadas == 0
-            ? $"{c.SemReceita} sem receita"
-            : $"{c.SemReceita} sem receita · {c.Glosadas} glosada(s)";
+    /// <summary>
+    /// O que falta para o número fechar: atendimento com parte sem preço na tabela e convênio que
+    /// ainda não registrou o pagamento do período em Demonstrativos.
+    /// </summary>
+    public static string Pendencias(RentabilidadeConvenio c)
+    {
+        var partes = new List<string>();
+        if (c.SemPreco > 0) partes.Add($"{c.SemPreco} sem preço na tabela");
+        if (c.Atendimentos > 0 && c.Recebido <= 0m) partes.Add("sem pagamento registrado");
+        return partes.Count == 0 ? Travessao : string.Join(" · ", partes);
+    }
 
-    /// <summary>O CSV com os MESMOS cabeçalhos do WPF — é com ele que a clínica renegocia tabela.</summary>
+    /// <summary>O CSV que a clínica usa para renegociar tabela com a operadora.</summary>
     public static (IReadOnlyList<string> Cabecalho, IReadOnlyList<IReadOnlyList<string>> Linhas) Csv(PainelDeRentabilidade painel)
-        => (["Convenio", "Guias", "Bruto", "Retido", "Liquido", "Liquido/guia", "Prazo medio", "Pendencias"],
+        => (["Convenio", "Atendimentos", "Producao tabela", "Producao/atendimento", "Recebido (Demonstrativos)", "Retido", "Pendencias"],
             painel.Linhas.Select(c => (IReadOnlyList<string>)
-                [c.Convenio, c.Guias.ToString(PtBr), c.Bruto, c.Retido, c.Liquido, c.PorGuia, c.Prazo, c.Pendencias]).ToList());
+                [c.Convenio, c.Atendimentos.ToString(PtBr), c.Producao, c.PorAtendimento, c.Recebido, c.Retido, c.Pendencias]).ToList());
 
     private static string Dinheiro(decimal v) => v.ToString("C", PtBr);
 }
 
 public sealed record LinhaDeRentabilidade(
-    string Convenio, int Guias, string Bruto, string Retido, string Liquido, string PorGuia,
-    string Prazo, string Pendencias, bool TemPendencia, double Fracao);
+    string Codigo, string Convenio, int Atendimentos, string Producao, string PorAtendimento, string Recebido, string Retido,
+    string Pendencias, bool TemPendencia, double Fracao);
 
 public sealed record PainelDeRentabilidade(
-    string Periodo, int Guias, string Bruto, string Retido, string Liquido,
-    string PercentualRetido, string TaxaGlosa, string? MelhorEPior, string Resumo,
+    string Periodo, int Atendimentos, int SemPreco, string Producao, string PorAtendimento, string Recebido, string Retido,
+    string PercentualRetido, string? MelhorEPior, string Resumo,
     int ComPendencia, IReadOnlyList<LinhaDeRentabilidade> Linhas);

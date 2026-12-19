@@ -26,17 +26,19 @@ public static class MinhaSemanaNaTela
 
     /// <summary>
     /// A tela é a SEMANA DA EQUIPE, e não "a minha" (R1-D24/R9-D1, homologação R2): quem abre
-    /// não atende (recepção, gerência sem vínculo) — a lista da clínica inteira é o que essa
-    /// pessoa veio ver, e não um cadastro a corrigir. Por isso o aviso "Seu acesso não está
-    /// vinculado a um profissional" não aparece para ela; continua aparecendo para quem
-    /// ESCREVE prontuário sem vínculo (esse sim é cadastro faltando).
+    /// não atende (recepção, financeiro, direção ou gerência sem vínculo) — a lista da clínica
+    /// inteira é o que essa pessoa veio ver, e não um cadastro a corrigir. Por isso o aviso "Seu
+    /// acesso não está vinculado a um profissional" não aparece para ela; continua aparecendo para
+    /// o perfil que ATENDE (profissional, enfermagem, psicologia) sem vínculo — esse sim é cadastro
+    /// faltando. Decisão da direção de 18/12/2026: a direção vê a equipe mesmo podendo escrever
+    /// prontuário (antes, ter <c>EditarProntuario</c> bastava para cair na "Minha semana" com o aviso).
+    /// A LISTA é a mesma nos dois casos (sem vínculo é sempre a da clínica); muda o título e o aviso.
     /// </summary>
-    public static bool DaEquipe(PerfilAcesso perfil, Permissao efetivas, int? profissionalId)
+    public static bool DaEquipe(PerfilAcesso perfil, int? profissionalId)
         => profissionalId is null
-        && perfil is not (PerfilAcesso.Profissional or PerfilAcesso.Enfermagem)
-        && (efetivas & Permissao.EditarProntuario) == 0;
+        && perfil is not (PerfilAcesso.Profissional or PerfilAcesso.Enfermagem or PerfilAcesso.Psicologia);
 
-    public static bool DaEquipe(SessaoUsuario s) => DaEquipe(s.Perfil, s.Efetivas, s.ProfissionalId);
+    public static bool DaEquipe(SessaoUsuario s) => DaEquipe(s.Perfil, s.ProfissionalId);
 
     /// <summary>
     /// O que o clique no cartão faz (R9-D3): com prontuário, abre o paciente; sem ele e com a

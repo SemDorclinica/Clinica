@@ -290,7 +290,7 @@
 
 @if (_editandoAutorizacao)
 {
-    <AutorizacaoForm PacienteId="PacienteId" AutorizacaoId="_autorizacaoEmEdicao" ConvenioPadrao="_convenioCodigo"
+    <AutorizacaoForm PacienteId="PacienteId" AutorizacaoId="_autorizacaoEmEdicao" ConvenioPadrao="@_convenioCodigo"
                      AoFechar="() => _editandoAutorizacao = false" AoConcluir="GravouAutorizacaoAsync" />
 }
 @if (_recebendoDivida)
@@ -371,7 +371,7 @@
                     if (p is null) return;
                     _nome = p.Nome;
                     _telefone = string.IsNullOrWhiteSpace(p.Telefone) ? null : p.Telefone;
-                    _convenioCodigo = p.ConvenioCodigo;
+                    _convenioCodigo = p.ConvenioCodigo ?? p.Convenio.ToString(); // D142: o embutido (nulo) também abre marcado
                     _origem = FichaAdministrativaNaTela.Origem(p);
                 };
             }, () => { }),

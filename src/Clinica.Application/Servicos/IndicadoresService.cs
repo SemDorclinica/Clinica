@@ -66,6 +66,16 @@ public sealed class IndicadoresService
         return ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
     }
 
+    /// <summary>A ocupação de cada SALA no período (mesma base do profissional, com a capacidade da sala).</summary>
+    public async Task<OcupacaoDasSalas> OcupacaoDasSalasAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
+        if (fim < inicio) (inicio, fim) = (fim, inicio);
+        var jornada = await _parametros.ObterJornadaDiariaAsync(ct);
+        var agendamentos = await AgendamentosAsync(inicio, fim, ct);
+        var salas = await _repo.SalasAsync(ct);
+        return OcupacaoDasSalasNaTela.Montar(agendamentos, salas, jornada);
+    }
+
     /// <summary>Só a produtividade, para quem já tem o período na tela.</summary>
     public async Task<IReadOnlyList<ProdutividadeProfissional>> ProdutividadeAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
@@ -100,17 +110,23 @@ public sealed class IndicadoresService
     }
 
     /// <summary>
-    /// Os atendidos por PAGADOR. A pergunta "é particular?" é a do domínio
+    /// Os atendidos e as faltas por PAGADOR. A pergunta "é particular?" é a do domínio
     /// (<see cref="SessaoParticular"/>): a marca do horário OU o convênio da ficha — todo
     /// particular soma numa linha só, "Particular", qualquer que seja o nome do cadastro.
+    /// A falta é do mesmo pagador: a taxa de falta de cada convênio sai desta mesma conta.
     /// </summary>
     private static IReadOnlyList<AtendidosPorPagador> PorPagador(IReadOnlyList<Agendamento> agendamentos)
         => agendamentos
-            .Where(a => a.Status == StatusAgendamento.Realizado)
+            .Where(a => a.Status is StatusAgendamento.Realizado or StatusAgendamento.Faltou)
             .Select(a => (Particular: SessaoParticular.Eh(a), a.PacienteId,
+                Realizado: a.Status == StatusAgendamento.Realizado,
                 Nome: SessaoParticular.Eh(a) ? "Particular" : a.Paciente?.ConvenioNome ?? "(sem ficha)"))
             .GroupBy(x => (x.Particular, x.Nome))
-            .Select(g => new AtendidosPorPagador(g.Key.Nome, g.Key.Particular, g.Count(), g.Select(x => x.PacienteId).Distinct().Count()))
+            .Select(g => new AtendidosPorPagador(
+                g.Key.Nome, g.Key.Particular,
+                g.Count(x => x.Realizado),
+                g.Where(x => x.Realizado).Select(x => x.PacienteId).Distinct().Count(),
+                g.Count(x => !x.Realizado)))
             .OrderByDescending(p => p.Atendidos).ThenBy(p => p.Pagador, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
             .ToList();
 

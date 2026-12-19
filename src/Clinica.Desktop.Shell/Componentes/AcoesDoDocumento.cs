@@ -370,8 +370,7 @@ public static class AcoesDoDocumento
     /// o paciente errado, o documento errado — não espera o prazo de 30 ou 180 dias.
     /// </summary>
     public static async Task<ResultadoAcaoDocumento> TirarDoArAsync(
-        DocumentoNaTela doc, IServiceScopeFactory escopos, IDialogoService dialogo,
-        ISnackbarService snackbar)
+        DocumentoNaTela doc, IServiceScopeFactory escopos, ISnackbarService snackbar)
     {
         try
         {
@@ -381,13 +380,7 @@ public static class AcoesDoDocumento
             if (!doc.LinkNoAr)
                 return ResultadoAcaoDocumento.Erro($"{doc.Numero} não tem link no ar para tirar.");
 
-            if (!dialogo.Confirmar("Tirar o link do ar",
-                    $"Tirar do ar o link de {doc.Numero}?\n\n"
-                    + "O QR impresso que o paciente levou para a farmácia para de abrir "
-                    + "imediatamente. O documento e a assinatura continuam guardados, e o "
-                    + "link pode voltar depois pelo \"Renovar link\"."))
-                return ResultadoAcaoDocumento.Desistiu;
-
+            // A confirmação é da tela Blazor (Dialogos) antes de chegar aqui: esta rotina só executa.
             using var escopo = escopos.CreateScope();
             var documentos = escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>();
 
@@ -423,8 +416,7 @@ public static class AcoesDoDocumento
     /// sistema (ponto 1 do compromisso de conformidade).
     /// </summary>
     public static async Task<ResultadoAcaoDocumento> CancelarAsync(
-        DocumentoNaTela doc, IServiceScopeFactory escopos, IDialogoService dialogo,
-        ISnackbarService snackbar)
+        DocumentoNaTela doc, IServiceScopeFactory escopos, string? motivo, ISnackbarService snackbar)
     {
         if (doc.Cancelado)
             return ResultadoAcaoDocumento.Erro($"{doc.Numero} já está cancelado.");
@@ -434,12 +426,8 @@ public static class AcoesDoDocumento
             // Cancelar é do mesmo peso de emitir, e cobra o mesmo bit do TIPO.
             SessaoUsuario.Atual.Exigir(doc.AcessoParaMexer, "cancelar documento clínico");
 
-            var motivo = dialogo.PerguntarTexto(
-                "Cancelar documento",
-                EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
-
-            // Motivo OBRIGATÓRIO: `PerguntarTexto` devolve nulo quando a pessoa desiste, e
-            // aqui o vazio não é resposta (checagem 39).
+            // Motivo OBRIGATÓRIO e vindo da tela (Dialogos, pergunta assíncrona): nulo é desistência,
+            // e aqui o vazio não é resposta (checagem 39).
             if (string.IsNullOrWhiteSpace(motivo)) return ResultadoAcaoDocumento.Desistiu;
 
             using var escopo = escopos.CreateScope();

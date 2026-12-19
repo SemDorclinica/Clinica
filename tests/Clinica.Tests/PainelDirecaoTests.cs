@@ -56,7 +56,6 @@ public class PainelDirecaoTests : IDisposable
             _contas,
             new RecebiveisService(_repo),
             new FechamentoCaixaService(_repo),
-            new RodadaPendenciasService(_repo, pendencias, parametros),
             pendencias,
             new InadimplenciaService(_repo, _financeiro),
             new ReceitaGlosadaService(_repo, _financeiro),
@@ -329,8 +328,6 @@ public class PainelDirecaoTests : IDisposable
         p.TemNaoVerificado.Should().BeFalse();
         p.EntradasMes.Should().Be(0m);
         p.VariacaoEntradas.Should().BeNull();
-        p.PendenciasEmAberto.Should().Be(0);
-        p.GuiasSemReceita.Should().Be(0);
         await Task.CompletedTask;
     }
 

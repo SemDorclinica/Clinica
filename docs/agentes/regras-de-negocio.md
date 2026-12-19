@@ -6,7 +6,7 @@ mora o código. Mexer numa área? Leia antes o tópico dela — vários registra
 teste pega. Lição nova de uma área entra aqui, no tópico dela; regra que vale para TODA mudança
 continua no `CLAUDE.md`.
 
-## Índice (201 tópicos, na ordem do arquivo)
+## Índice (202 tópicos, na ordem do arquivo)
 
 Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md`) e leia o tópico inteiro antes de mexer nela.
 
@@ -212,6 +212,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
 - Três recusas de dado errado na escrita: baixa com data futura, validade de pacote ≤ 0 e CNPJ da clínica sem 14 números (dez/2026)
 - Financeiro e faturamento depois da homologação de 11/12/2026: datas digitadas, data do fluxo, categoria da origem e as travas de gravação dupla
 - Sexo "a conferir" da importação trava só a guia do convênio (G6-A1, decisão do dono 12/12/2026)
+- Gestão pelo atendimento, não pela guia: previsto, recebido do convênio por competência e repasse (dez/2026)
 
 ---
 
@@ -1158,6 +1159,13 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   prévia traz TODO recebimento histórico ainda sem item — o que foi pago à mão aparece pronto
   para fechar. Por isso `FecharAsync` **recusa** sem o marco (`MensagemSemMarco`) e a tela
   Repasses mostra o campo antes do primeiro fechamento: motor sem porta é garantia aparente.
+  ⛔ **Dez/2026: a Conciliação por guia SAIU INTEIRA** (decisão da direção: o dinheiro vem do
+  atendimento × tabela, nunca da guia baixada). Saíram a tela, a chave `conciliacao` dos menus,
+  o `ConciliacaoNaTela` e o botão dos Repasses; os serviços (`LancarReceitaDaGuiaAsync`,
+  `ReceitaGlosadaService`, `SessoesParticularesSemReceitaAsync`) ficam, porque a Mesa e os
+  testes de outros fluxos os usam, e o dado já gravado fica no banco. O alerta de sessão
+  particular sem cobrança leva a Pagamentos; o de receita glosada, ao Caixa. O histórico abaixo
+  é do tempo em que ela existia.
   ⚠️ **A Conciliação lançava a receita da guia SEMPRE como prevista** — o "recebi" só
   existia no Caixa, e nenhuma guia viraria repasse sem um segundo passo que ninguém lembraria.
   `LancarReceitaDaGuiaAsync(recebidoEm:)` (campo "Recebido em" do lote, ao lado do GRD) faz
@@ -1176,6 +1184,12 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   campo — total guardado é como o estoque para de bater. A **validade fica no movimento
   de entrada** (o lote), não no item, senão o lote que vence primeiro some. Saída maior
   que o saldo é recusada e perda exige motivo escrito.
+  - **Compras pelo consumo médio** (Gerente v2, 18/12/2026, `PrevisaoDoEstoque`): a aba Compras
+    deixou de repetir "Abaixo do mínimo". Entra o item ativo no mínimo OU que acaba em até 30 dias
+    pela SAÍDA média dos últimos 90 (perda e acerto não são consumo; item mais novo divide pelo tempo
+    que existe; menos de 14 dias de histórico não vira média; movimento com data futura fica fora).
+    Sugestão = o maior entre a regra de sempre (máximo, ou 2× o mínimo) e 60 dias de consumo. A Lista
+    de compras (CSV) é esta mesma tabela, nas três portas.
 - **Capacidade sem porta** (parcela 25): a quinta rodada do defeito recorrente do projeto,
   e a mais discreta — não é dado gravado sem leitor, é **serviço testado que nenhuma tela
   chama**. Seis capacidades estavam assim, todas com teste verde: o custo por sessão
@@ -1194,6 +1208,22 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   oferece no lugar do ICP-Brasil**, então não podia continuar sem tela onde digitar; e
   **modelo e protocolo se apagam mesmo** — não são registro do que aconteceu, e as sessões
   e documentos feitos com eles não mudam porque aplicar **copia**, nunca referencia.
+- **A meta de produção é o ATENDIMENTO × tabela** (direção, 18/12/2026: "nada se baseia por guia").
+  O indicador `Faturamento` (rótulo "Produção pela tabela") e o produzido da DRE do Resultado do mês
+  saem de `ProducaoPeloAtendimento`: a base são os **atendimentos lançados com presença confirmada**
+  (não os horários "Realizado" da agenda), o convênio pela MESMA regra da aba Produção pela tabela
+  (`ProducaoPorAtendimentoService.DeConvenioAsync`) e o particular pelo que entrou no balcão ligado ao
+  atendimento. Sem preço não soma e é dito ("N atendimentos sem preço"); o horário da agenda só diz
+  quem atendeu (recorte por profissional). `MetasTests.Convenio_da_meta_e_o_mesmo_numero_da_producao_pela_tabela`
+  fixa a igualdade.
+- **A previsão de recebimento da Mesa é o ATENDIMENTO × tabela** (dez/2026, mesma decisão). O cartão,
+  a Previsão por convênio e faixa e o Circuito leem `PrevisaoDeRecebimentoService.AtendimentosDoMesAsync`
+  (`ProducaoPorAtendimentoService.DeConvenioAsync`, o convênio da Produção pela tabela): o total é a
+  produção, a data vem do prazo do convênio (do atendimento ou do fim do mês; do envio do lote não há
+  data, e sem prazo a tela diz "sem prazo") e o que o convênio pagou pelo mês (Demonstrativos) aparece
+  À PARTE, nunca somado. Guia baixada e dinheiro ligado ao código não mudam o número
+  (`PrevisaoDeRecebimentoTests`). O "% da meta" é produção dos convênios ÷ meta de produção. As guias
+  como DOCUMENTO (o que pedir ao paciente) continuam em `GuiasDoMesAsync`, só para Pendências.
 - **Meta e teto são a mesma ideia aplicada aos dois lados** (`MetaService` parcela 28,
   `OrcamentoService` parcela 31): antes das duas, o painel comparava tudo com o **mês
   anterior** — e variação responde "melhorou?", nunca "chegamos onde a gente disse que ia
@@ -3244,9 +3274,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   em vez de percorrer o catálogo — **asserção que enumera à mão é asserção que a próxima
   natureza não alcança**. A porta que eu tinha construído (a região no Consultório) era a
   do app do MÉDICO; quem confere a importação abre a ficha no Gerente/Recepção. Agora o
-  arquivo entra no montador, e abrir/cancelar passam por UM ponto do shell
-  (`ArquivosDaFicha`), porque são três portas e a cópia que ficasse para trás abriria o
-  PDF sem registrar quem leu.
+  arquivo entra no montador. Abrir e cancelar são conferidos e registrados em cada uma das
+  três portas (Blazor, com `Exigir` e a trilha de leitura); o helper WPF que era ponto único
+  (`ArquivosDaFicha`) saiu sem uso no Gerente v2 (dez/2026). Cópia que ficar para trás abriria o
+  PDF sem registrar quem leu, então ao mexer numa porta confira as outras duas.
   ⚠️ **Snapshot escrito à mão: no 1:1, o bloco de relacionamento do lado DEPENDENTE (o
   que declara `WithOne("Arquivo")`) vem ANTES do principal que chama `Navigation("Arquivo")`**
   — o `BuildModel` roda os blocos em sequência, e a navegação só existe depois do
@@ -5300,3 +5331,50 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     não recalcula o código já gerado.
   - **Não implementado (R8-A3, recusado pelo dono em 12/12/2026):** travar a guia sem número de
     carteirinha. Aguarda a decisão final; não implemente.
+
+- **Gestão pelo atendimento, não pela guia: previsto, recebido do convênio por competência e repasse (dez/2026)** — decisão da direção, 18/12/2026: a clínica não tem faturista para dar baixa e conferir
+  guia, então nenhum número da Gestão espera por ela.
+  - **Previsto** = atendimento × preço da tabela (`PrecoConvenioService.Escolher`); a eletro só conta
+    com o 2º código obtido; atendimento sem preço é contado e fica fora da soma.
+  - **Recebido do convênio** = o crédito registrado em Demonstrativos ("Registrar pagamento"): uma
+    entrada REALIZADA com `ConvenioCodigo`, `Data` = 1º dia do mês ATENDIDO (competência) e sem vínculo
+    com código, atendimento, horário ou pacote (`PrevisaoDeRecebimentoService.EhPagamentoDoConvenio`).
+    ⚠️ Lê-se por COMPETÊNCIA (`PagamentosDeConvenioPorCompetenciaAsync`), não pelo dia do crédito: o
+    `LancamentosNoPeriodoAsync` filtra o realizado pelo PAGAMENTO e jogaria dezembro em janeiro.
+  - É a fonte ÚNICA do Recebido: Demonstrativos, Previsão (`DemonstrativosDoMes.AplicarNaPrevisao`,
+    quita o mais antigo primeiro, previsto intocado) e Mesa (`PrevisaoDeRecebimentoDoMes.Montar`, tira do
+    a apurar e depois do validado). Teste: `DemonstrativosDoMesTests`.
+  - Não use `Baixado`, lote ou número de guia como condição para ter VALOR na Gestão. Guia/TISS ficam
+    no setor Guias. Direção completa em `docs/gerente-v2-direcao.md`.
+  - **A guia, na SemDor, serve só para COBRAR o paciente** de trazê-la (às vezes atende-se sem ela):
+    a fila "Guias a pedir ao paciente" (`PendenciasDoMes`) é lembrete, não dinheiro. A Mesa conta como
+    "lançado a receber" só o que tem `ALancar` — a baixa não move valor de faixa (`PrevisaoDeRecebimentoDoMes`);
+    a Conferência do circuito é Atendidos → Com preço → Convênio já pagou; a Apuração "A receber" é o
+    atendimento sem dinheiro cujo convênio não registrou o pagamento do mês.
+  - ⚠️ A eletro segue a regra do 2º código (`Obtido` = baixa OU número real), e o MESMO filtro vale na
+    Mesa e em `GuiaDetalhada.EntraNaConta` — antes um usava baixa e o outro `Obtido`, e as duas telas
+    davam totais diferentes. Ainda dependem do fluxo da guia: o "Recebido (bruto)" da Rentabilidade
+    (soma também o previsto) e as contagens de Produção. (O repasse por guia recebida saiu — ver abaixo.)
+  - **Atualização 18/12/2026 (noite) — eletro e repasse pelo ATENDIMENTO**: a eletro conta sem o 2º
+    código em todas as contas. O **Repasse do mês** (`RepasseService.DoMesAsync`/`ApurarDoMesAsync`,
+    aba em Equipe e repasse) faz um item por código de convênio (atendimento × tabela) ou por sessão
+    particular (o que ENTROU), e escolhe a regra ITEM A ITEM com `RegraDoRepasse.EscolherRegra`
+    (convênio, tipo, modalidade, vigência no dia) — as regras da clínica são por convênio. ⚠️ O
+    `CalcularAsync` antigo escolhe UMA regra por profissional e descarta as sessões que ela não alcança;
+    não use para o mês. Fixo: uma vez por sessão quando os itens caem na mesma regra. A apuração
+    recusa o mês se uma sessão já entrou num fechamento por guia recebida vivo (e o fechamento já
+    recusava período apurado): é a trava entre os dois modelos.
+  - **A tela "Repasses" por guia recebida SAIU INTEIRA (18/12/2026)** — direção: "os repasses e metas são
+    contados a partir dos atendimentos e não guias! Nada, nada se baseia por guia". Saíram a tela, o
+    fechamento/pagamento/cancelamento, o demonstrativo e o relatório para os médicos em PDF/CSV, o marco
+    "recebidos desde", as apurações antigas e as leituras do repositório que só eles usavam. O Financeiro
+    publica o **Repasse do mês** (a MESMA chave `ChavesSuite.RepasseDoMes` do Gerente), que ganhou as portas
+    "Regras de repasse" e "Atendimentos por profissional". FICAM, sem migration: as tabelas
+    `RepassesFechamentos`/`ItensRepasse` (guarda), a trava de não pagar duas vezes
+    (`RecusarSeJaFechadoPorGuiaAsync`), a regra em uso que não se exclui, o estorno que recusa sessão já
+    fechada e o marcador de saída de repasse no Caixa.
+  - **A NÃO CONFORMIDADE CONTA no valor (18/12/2026)** — ela é problema da GUIA; o atendimento aconteceu.
+    Produção pela tabela, meta, DRE, Saúde dos pacientes (`ValorDoAtendimentoService`) e repasse
+    (`RepasseService.CalcularAsync`/`DoMesAsync`) excluem só o código `NaoAplicavel` e o atendimento
+    estornado. A guia é avisada à parte, numa frase e só quando houver (`GuiaEmNaoConformidade.Aviso`).
+    Teste: `NaoConformidadeContaNoValorTests`. O fluxo da guia (rodada, pendências, GRD) não muda.

@@ -14,8 +14,9 @@ namespace Clinica.Gestao.Web.Hospedagem;
 ///
 /// O PERFIL decide as áreas (<see cref="AcessoAoPortal.NaGestao"/>, dez/2026): o Gerente vê as
 /// quatro; a Recepção, só a área Recepção — o menu do app Recepção — e, fora dela, só as telas
-/// ocultas que o app também abre por navegação (a ficha). Dentro da área, os BITS decidem tela a
-/// tela, como sempre (<see cref="CatalogoDaGestao.Alcanca"/>), e a tela confere de novo (Exigir).
+/// ocultas que o app também abre por navegação (a ficha), nunca um composto nem a aba de um. Dentro
+/// da área, os BITS decidem tela a tela, como sempre (<see cref="CatalogoDaGestao.Alcanca"/>), e a
+/// tela confere de novo (Exigir).
 ///
 /// O que depende da máquina da clínica ou do shell WPF fica quieto aqui, e a tela diz isso
 /// quando é o caso: o sino (pedidos e respostas são vigiados pelo ShellViewModel do app),
@@ -29,6 +30,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private readonly Action? _abrirPosto;
     private readonly AcessoAoPortal.GestaoDoPerfil? _perfil;
     private readonly HashSet<string> _daArea;
+    private readonly HashSet<string> _abas;
     private CatalogoDaGestao.Item? _pai;
     private int _aba;
     private Notificacoes? _notificacoes;
@@ -56,12 +58,17 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
+        // As chaves que são aba de algum composto: elas são do composto, não da navegação (NoPerfil).
+        _abas = _catalogo.Todos.SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var pedida = NavegacaoDaGestao.ChaveValida(telaInicial);
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
         // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
-        if (pedida is { } recusada && !Conhece(recusada) && ChaveAtual.Length > 0)
+        if (pedida is { } recusada && _catalogo.ItemDe(recusada) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
             AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(recusada)?.Rotulo, TituloTela);
+        // QA de design (#63): endereço de tela que não existe voltava à tela inicial CALADO.
+        else if (telaInicial is { Length: > 0 } && (pedida is null || _catalogo.ItemDe(pedida) is null) && ChaveAtual.Length > 0)
+            AvisoDeAbertura = AvisoDeTelaInexistente(TituloTela);
     }
 
     /// <summary>
@@ -84,8 +91,15 @@ public sealed class MolduraDaGestao : IMolduraDoApp
            + (aberta.Length > 0 ? (ficou ? $" Você continua em “{aberta}”." : $" Abrimos “{aberta}”.") : "")
            + " Se precisar dela, fale com a direção da clínica.";
 
+    /// <summary>O endereço pede uma tela que não existe no catálogo: o aviso diz isso e onde a pessoa está agora.</summary>
+    public static string AvisoDeTelaInexistente(string aberta)
+        => "Tela não encontrada." + (aberta.Length > 0 ? $" Abrimos “{aberta}”." : "");
+
     // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
     public string NomeDoApp => "Portal";
+
+    /// <summary>Ligado pela tela que escolhe o catálogo v2 (a chave GerenteV2Navegacao alcança a pessoa).</summary>
+    public bool NavegacaoV2 { get; init; }
     public string UsuarioRotulo => _sessao.Rotulo;
     public string DataHoje { get; } = DateTime.Today.ToString("ddd, dd/MM/yyyy", new CultureInfo("pt-BR"));
     public Palco Palco { get; } = new();
@@ -97,11 +111,24 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
     public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas.Where(DoPerfil)
         .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
-            .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave)).ToList()))
+            .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave,
+                _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null)).ToList()))
         .Where(g => g.Itens.Count > 0)
         .Concat(_abrirPosto is null ? Array.Empty<GrupoDaBarra>() : new[] { new GrupoDaBarra("Meu dia",
             new ItemDaBarra(ChaveDoPosto, "Meu dia", "Seus pacientes no portal de atendimento", false), []) })
         .ToList();
+
+    private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
+
+    /// <summary>
+    /// Os contadores de pendência por setor (Gerente v2): chave do item → quantos há para resolver. Quem lê é
+    /// a raiz (<see cref="Clinica.Application.Servicos.ContadoresDosSetoresService"/>); aqui só se desenha.
+    /// </summary>
+    public void DefinirContadores(IReadOnlyDictionary<string, int> contadores)
+    {
+        _contadores = contadores;
+        Mudou?.Invoke();
+    }
 
     private bool Visivel(CatalogoDaGestao.Item i) => CatalogoDaGestao.Alcanca(i, _sessao)
         && (i.Tela is not null || AbasVisiveis(i).Any());
@@ -112,11 +139,16 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>
     /// A chave está ao alcance do PERFIL: o Gerente, tudo; a Recepção, a árvore da área dela e as
     /// telas ocultas (abertas só por navegação, como no app Recepção). Os bits vêm depois.
+    /// Homologação do PR 108 (D21): a exceção do oculto é só da tela com conteúdo PRÓPRIO que não é aba
+    /// de nada (a ficha, a tela do paciente). A v2 esconde da barra os compostos antigos (Preços, Pacientes
+    /// da direção) e as abas deles, e a exceção abria essas telas da direção pelo endereço para a Recepção.
     /// </summary>
-    private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p && (p.Area is null || i.Oculto || _daArea.Contains(i.Chave));
+    private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p
+        && (p.Area is null || _daArea.Contains(i.Chave) || (i.Oculto && i.Tela is not null && !_abas.Contains(i.Chave)));
 
+    // Cada aba passa também pelo perfil (D21), não só pelos bits.
     private IEnumerable<CatalogoDaGestao.Aba> AbasVisiveis(CatalogoDaGestao.Item i)
-        => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && CatalogoDaGestao.Alcanca(d, _sessao));
+        => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && NoPerfil(d) && CatalogoDaGestao.Alcanca(d, _sessao));
 
     // A tela inicial do perfil (a Recepção abre na Agenda do dia) — se os bits dela a alcançam;
     // senão, a primeira do menu, como para o Gerente.
@@ -161,11 +193,13 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             Mostrar(abas[0].Chave);
             return;
         }
-        // A chave é aba de um item da barra? Abre o pai, na aba certa.
+        // A chave é aba de um item da barra? Abre o pai, na aba certa. É atalho de um setor (D23)? Abre com o setor
+        // aceso e NENHUMA aba ativa (índice -1): a tela não é uma das abas, e acender uma diria que é.
         var visiveis = Barra.SelectMany(g => g.Itens).Select(i => i.Chave).ToHashSet();
         _pai = _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && AbasVisiveis(p).Any(a => a.Chave == chave))
+               ?? _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && p.Atalhos.Any(a => a.Chave == chave))
                ?? (visiveis.Contains(chave) ? item : null);
-        _aba = _pai is null ? 0 : Math.Max(0, AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave));
+        _aba = _pai is null ? 0 : AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave);
         Mostrar(chave);
     }
 
@@ -231,6 +265,15 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                     else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
                         porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
                 }
+                // Homologação do PR 108 (D23): a tela do setor que não cabe nas abas (Materiais dos atendimentos,
+                // Custo por sessão) só abria pelo endereço. O atalho se acha como a aba, com o setor no caminho.
+                foreach (var a in i.Atalhos.Where(a => Conhece(a.Chave)))
+                {
+                    if (Casa(a.Rotulo) && vistas.Add(a.Chave))
+                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                    else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
+                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                }
             }
             // Quem casou pelo NOME vem antes de quem casou por uma palavra do balcão.
             resultados.AddRange(porNome);
@@ -240,10 +283,31 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     }
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
-        var alvo = resultado?.Alvo as string ?? ResultadosPesquisa.FirstOrDefault()?.Alvo as string;
+        var escolhido = resultado ?? ResultadosPesquisa.FirstOrDefault();
+        var alvo = escolhido?.Alvo as string;
+        // QA de design (#63): Enter sem resultado limpava o campo calado. Sem tela para abrir, o texto FICA e a
+        // moldura mostra "Nenhuma tela encontrada" (BuscaDeTelas.NadaEncontrado) — a pessoa corrige o que digitou.
+        if (alvo is null) { Mudou?.Invoke(); return; }
         _texto = "";
-        if (alvo is not null) Abrir(alvo); else Mudou?.Invoke();
+        // Gerente v2 (dez/2026): a mesma tela é aba de dois lugares ("Ocupação" da Agenda da Gestão é a "Visão
+        // geral" da Agenda da Recepção). O resultado diz "Ocupação — em Agenda" e abria na Recepção, com outra
+        // aba acesa e outra área marcada na barra. Abre no lugar que o resultado NOMEIA.
+        if (PaiDoResultado(escolhido!, alvo) is { } pai)
+        {
+            var abas = AbasVisiveis(pai).ToList();
+            _pai = pai;
+            _aba = abas.FindIndex(a => a.Chave == alvo);
+            Mostrar(alvo);
+            return;
+        }
+        Abrir(alvo);
     }
+
+    /// <summary>O item da barra em que a busca achou a aba (o do caminho e do rótulo do resultado); nulo fora de aba.</summary>
+    private CatalogoDaGestao.Item? PaiDoResultado(ResultadoDaPesquisa r, string alvo)
+        => r.Caminho is null || !Conhece(alvo) ? null
+            : Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>()
+                .FirstOrDefault(i => i.Rotulo == r.Caminho && AbasVisiveis(i).Any(a => a.Chave == alvo && a.Rotulo == r.Rotulo));
     public void FecharPesquisa()
     {
         if (_texto.Length == 0) return;
@@ -290,15 +354,19 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>"Trocar usuário" na web é SAIR: encerra a sessão do portal e volta ao login.</summary>
     public void TrocarUsuario() => _sair();
 
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes)
+    public void Ligar(Notificacoes notificacoes)
     {
         _notificacoes = notificacoes;
         if (AvisoDeAbertura is { } aviso) notificacoes.Erro(aviso);
     }
 
     public bool TemSino => false;
-    public TextosDeSaida Saida { get; } = new("Sair", "Sair da gestão",
-        "Sua sessão no portal será encerrada. Salve o que estiver editando antes de continuar.", "Sair");
+    /// <summary>
+    /// D18 (dez/2026): o mesmo diálogo do Sair do posto (clinica-site, portal/profissional/clinico.js), com o mesmo
+    /// título e os mesmos botões. A sessão é uma só, e a pessoa que sai de um lugar não pode ler outra pergunta no outro.
+    /// </summary>
+    public TextosDeSaida Saida { get; } = new("Sair", "Sair do portal",
+        "Sua sessão no portal será encerrada. Salve o que estiver editando antes de continuar.", "Sair", "Voltar");
 
     public event Action? Mudou;
 }

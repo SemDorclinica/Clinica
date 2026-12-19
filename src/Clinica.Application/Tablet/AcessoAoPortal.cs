@@ -55,8 +55,16 @@ public static class AcessoAoPortal
     {
         PerfilAcesso.Gerente => new GestaoDoPerfil(null, null),
         PerfilAcesso.Recepcao => new GestaoDoPerfil(AreaDaRecepcao, AgendaDoDia),
+        // Homologação (dez/2026): quem atende abre a web como abriria o app Consultório (área Clínico), no "Hoje".
+        PerfilAcesso.Profissional or PerfilAcesso.Psicologia => new GestaoDoPerfil(AreaDoConsultorio, MeuDiaDoConsultorio),
         _ => null,
     };
+
+    /// <summary>A área da gestão que é o menu do app Consultório (o rótulo que o catálogo gerado dá ao módulo).</summary>
+    public const string AreaDoConsultorio = "Clínico";
+
+    /// <summary>Clínico › Minha agenda › Hoje, a primeira tela de quem atende.</summary>
+    public const string MeuDiaDoConsultorio = "consultorio-meu-dia";
 
     /// <summary>Colher assinatura de paciente no tablet (a coleta dos termos).</summary>
     public static bool PodeColher(UsuarioSistema u) => u.Ativo && !u.DeveTrocarSenha

@@ -26,8 +26,7 @@ namespace Clinica.Desktop.Blazor;
 /// </summary>
 public class DocumentosNoAplicativoWpf(
     IServiceScopeFactory escopos,
-    ISnackbarService snackbar,
-    IDialogoService dialogo) : IDocumentosDaRecepcao
+    ISnackbarService snackbar) : IDocumentosDaRecepcao
 {
     public bool Disponivel => true;
 
@@ -36,7 +35,6 @@ public class DocumentosNoAplicativoWpf(
 
     /// <summary>Para quem sobrescreve: a fábrica de escopos e o despachante.</summary>
     protected IServiceScopeFactory Escopos => escopos;
-    protected IDialogoService Dialogo => dialogo;
 
     public AtosDoDocumento Atos(DocumentoEmitido doc)
     {
@@ -45,7 +43,7 @@ public class DocumentosNoAplicativoWpf(
             d.OferecerRenovarLink, d.OferecerTirarDoAr, d.OferecerCancelar);
     }
 
-    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc) => NaInterface(async () =>
+    public Task<ResultadoDoAto> ExecutarAsync(AtoDoDocumento ato, DocumentoEmitido doc, string? motivo = null) => NaInterface(async () =>
     {
         var d = Converter(doc);
         var r = ato switch
@@ -58,8 +56,10 @@ public class DocumentosNoAplicativoWpf(
             // padrão: cair no `_` CANCELARIA o documento.
             AtoDoDocumento.Enviar => ResultadoAcaoDocumento.Erro("O envio ao paciente é feito pelo formulário da própria tela."),
             AtoDoDocumento.RenovarLink => await AcoesDoDocumento.RenovarLinkAsync(d, escopos, snackbar),
-            AtoDoDocumento.TirarDoAr => await AcoesDoDocumento.TirarDoArAsync(d, escopos, dialogo, snackbar),
-            _ => await AcoesDoDocumento.CancelarAsync(d, escopos, dialogo, snackbar)
+            // A tela Blazor já confirmou (Dialogos): a ponte só executa.
+            AtoDoDocumento.TirarDoAr => await AcoesDoDocumento.TirarDoArAsync(d, escopos, snackbar),
+            // O motivo vem da tela (Dialogos): sem ele, nada é gravado.
+            _ => await AcoesDoDocumento.CancelarAsync(d, escopos, motivo, snackbar)
         };
         return new ResultadoDoAto(r.Mudou, r.Inline, r.EhErro, r.Silencioso);
     });

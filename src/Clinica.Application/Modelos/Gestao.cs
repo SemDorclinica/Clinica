@@ -5,7 +5,7 @@ namespace Clinica.Application.Modelos;
 // ==================== BI (feature 12) ====================
 
 /// <summary>Quantos atendimentos um pagador (convênio, ou "Particular") teve no período, e quantos pacientes.</summary>
-public sealed record AtendidosPorPagador(string Pagador, bool Particular, int Atendidos, int Pacientes);
+public sealed record AtendidosPorPagador(string Pagador, bool Particular, int Atendidos, int Pacientes, int Faltas = 0);
 
 /// <summary>
 /// Números da agenda num período. Ocupação e no-show são as duas perguntas que a

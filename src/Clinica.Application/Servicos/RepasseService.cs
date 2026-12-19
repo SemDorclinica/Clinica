@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -32,7 +33,8 @@ public sealed record RepasseCalculado(
 ///    não vai guardar: é entidade do faturamento congelado). O agendamento guarda os
 ///    dois — profissional e o atendimento que ele gerou —, e é por essa ponte que a
 ///    produção de cada um é apurada.
-/// 2. <b>A receita considerada é a que ENTROU.</b> Repasse sobre o que foi faturado e
+/// 2. <b>Convênio: a base é o ATENDIDO a preço de tabela</b> (#15 v2) — ver a apuração abaixo.
+///    <b>Particular e o resto: a receita considerada é a que ENTROU.</b> Repasse sobre o que foi faturado e
 ///    não recebido faria a clínica pagar por dinheiro que não tem. Só entram lançamentos
 ///    de entrada não cancelados ligados àqueles atendimentos.
 /// </summary>
@@ -70,6 +72,19 @@ public sealed class RepasseService
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
             throw new InvalidOperationException("Tipo de guia inválido.");
 
+        // D82 (homologação do PR 108): o atalho "Cadastrar regra" gravava o TEXTO "_preConvenio" como
+        // convênio, e a regra não alcançava sessão nenhuma. Regra que paga tem convênio do cadastro, com
+        // o código como o cadastro o escreve. A desativada passa: é assim que a regra errada sai de cena.
+        // O particular do repasse vale sempre: é o código de toda sessão particular (DoMesAsync), mesmo
+        // onde o particular do cadastro foi criado à mão com outro código.
+        var convenioCodigo = Limpar(dados.ConvenioCodigo);
+        if (dados.Ativa && convenioCodigo is not null)
+            convenioCodigo = (await new ConvenioCatalogoService(_repo).BuscarAsync(convenioCodigo, ct))?.Codigo
+                ?? (string.Equals(convenioCodigo, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                    ? RegraDoRepasse.CodigoParticular : null)
+                ?? throw new InvalidOperationException(
+                    $"O convênio \"{convenioCodigo}\" não está no cadastro de convênios. Escolha um convênio da lista ou \"Todos os convênios\".");
+
         // A31 (homologação 11/12/2026): a MESMA regra (médico, convênio, tipo, modalidade) com
         // outro valor e vigência sobreposta gravava sem aviso, e o fechamento escolhia uma das
         // duas. Mudar o valor a partir de uma data é o Reajuste, que encerra a anterior.
@@ -77,7 +92,7 @@ public sealed class RepasseService
         {
             var igual = (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).FirstOrDefault(r =>
                 r.Id != dados.Id && r.Ativa
-                && string.Equals(Limpar(r.ConvenioCodigo), Limpar(dados.ConvenioCodigo), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Limpar(r.ConvenioCodigo), convenioCodigo, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
                 && r.TipoGuia == dados.TipoGuia
                 && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
@@ -104,7 +119,7 @@ public sealed class RepasseService
         destino.ValorPorAtendimento =
             dados.Base == BaseRepasse.ValorPorAtendimento ? dados.ValorPorAtendimento : null;
         destino.ModalidadeCodigo = Limpar(dados.ModalidadeCodigo);
-        destino.ConvenioCodigo = Limpar(dados.ConvenioCodigo);
+        destino.ConvenioCodigo = convenioCodigo;
         // Lugar 3 do CLAUDE.md: a cópia é campo a campo, e o que não estiver aqui é apagado
         // na primeira EDIÇÃO (a criação funciona, o que esconde o defeito).
         destino.TipoGuia = dados.TipoGuia;
@@ -276,6 +291,35 @@ public sealed class RepasseService
             .GroupBy(l => l.AtendimentoId!.Value)
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
 
+        // O repasse de CONVÊNIO sai do ATENDIDO, não do recebido (#15, v2, 17/12/2026): o recebimento do convênio
+        // chega semanas depois e nunca foi lançado por sessão, então a base pelo lançamento dava zero. Cada
+        // sessão vira seus itens (um por código válido, ao preço de tabela do convênio na data do atendimento) e
+        // a conta é a de RepasseDaSessaoComEletro: a eletro conta pelo atendimento (18/12/2026). Sessão sem item com
+        // preço (particular, convênio sem tabela) segue pelo lançamento que ENTROU, como sempre.
+        var emitidos = atendimentoIds.Count == 0
+            ? []
+            : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
+                // Código "não aplicável" fica fora da base. A NÃO CONFORMIDADE conta: é problema da guia, o
+                // atendimento aconteceu (18/12/2026) — a mesma base da Produção pela tabela.
+                .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
+                            && c.Status != StatusCodigo.NaoAplicavel)
+                .ToList();
+        var tabela = emitidos.Count == 0
+            ? []
+            : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
+        var itensPorAtendimento = new Dictionary<int, List<ItemDaSessao>>();
+        foreach (var c in emitidos)
+        {
+            var paciente = c.Atendimento?.Paciente;
+            if (paciente is null) continue;
+            var preco = PrecoConvenioService.Escolher(
+                tabela, paciente.ConvenioCodigo ?? paciente.Convenio.ToString(), c.Tipo, c.Atendimento!.Data, c.Especialidade);
+            if (preco is null || preco.Valor <= 0m) continue; // sem preço: "a apurar", fora da base
+            if (!itensPorAtendimento.TryGetValue(c.AtendimentoId, out var itens))
+                itensPorAtendimento[c.AtendimentoId] = itens = [];
+            itens.Add(new ItemDaSessao(c.Tipo, preco.Valor));
+        }
+
         var regras = await _repo.RegrasRepasseAsync(null, ct);
         var apurados = await _repo.RepassesApuradosAsync(null, ct);
 
@@ -290,14 +334,23 @@ public sealed class RepasseService
                 ? grupo.ToList()
                 : grupo.Where(a => AtendeAoFiltro(regra, a)).ToList();
 
-            var receita = doProfissional
-                .Where(a => a.AtendimentoId is not null)
+            // Sessões com itens de tabela (convênio) à parte das que seguem pelo lançamento (particular etc.).
+            var comItens = doProfissional
+                .Where(a => a.AtendimentoId is { } id && itensPorAtendimento.ContainsKey(id))
+                .GroupBy(a => a.AtendimentoId!.Value)
+                .Select(g => itensPorAtendimento[g.Key])
+                .ToList();
+            var porLancamento = doProfissional
+                .Where(a => a.AtendimentoId is not null && !itensPorAtendimento.ContainsKey(a.AtendimentoId.Value))
                 .Sum(a => receitaPorAtendimento.TryGetValue(a.AtendimentoId!.Value, out var v) ? v : 0m);
+            var receita = porLancamento
+                + comItens.Sum(itens => itens.Sum(i => i.Valor));
 
             var valor = regra is null
                 ? 0m
                 : regra.Base == BaseRepasse.PercentualDaReceita
-                    ? Math.Round(receita * (regra.Percentual ?? 0m) / 100m, 2)
+                    ? Math.Round(porLancamento * (regra.Percentual ?? 0m) / 100m, 2)
+                      + comItens.Sum(itens => RepasseDaSessaoComEletro.Calcular(regra.Base, regra.Percentual, null, itens))
                     // O CASAL (dez/2026, fatia 1; decisão do dono: o casal particular é 1 item de
                     // repasse): o valor fixo conta o casal UMA vez — sem isto, pagaria em dobro.
                     : Math.Round((regra.ValorPorAtendimento ?? 0m) * Modelos.CasalNaAgenda.Consultas(doProfissional), 2);
@@ -348,17 +401,30 @@ public sealed class RepasseService
             throw new InvalidOperationException(
                 "O repasse calculado ficou em zero — não há o que pagar neste período.");
 
+        // Nunca pagar duas vezes: sessão que um fechamento antigo por guia recebida (a tela saiu em 18/12/2026) já pagou.
+        await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);
+
+        return await GravarApuracaoAsync(profissionalId, calculo.Profissional, inicio, fim, calculo.Atendimentos,
+            calculo.ReceitaVinculada, calculo.Valor, calculo.RegraDescricao, categoriaId, operador, ct);
+    }
+
+    /// <summary>A apuração e a saída prevista no caixa, com a auditoria, no MESMO SaveChanges.</summary>
+    private async Task<RepasseApurado> GravarApuracaoAsync(
+        int profissionalId, string profissional, DateOnly inicio, DateOnly fim, int atendimentos,
+        decimal baseCalculo, decimal valor, string regraDescricao, int? categoriaId, string? operador, CancellationToken ct)
+    {
+
         var lancamento = new LancamentoFinanceiro
         {
             Data = fim,
             Tipo = TipoLancamento.Saida,
-            Descricao = $"Repasse {calculo.Profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
-            Valor = calculo.Valor,
+            Descricao = $"Repasse {profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
+            Valor = valor,
             Status = StatusLancamento.Previsto,
             // A43: sem escolha, a categoria "REPASSE" do Plano de contas (quando cadastrada).
             CategoriaFinanceiraId = categoriaId
                 ?? await _repo.CategoriaAtivaPorCodigoAsync(Domain.Regras.CategoriaPorOrigem.Repasse, TipoLancamento.Saida, ct),
-            Observacoes = $"{calculo.Atendimentos} atendimento(s) · {calculo.RegraDescricao}",
+            Observacoes = $"{atendimentos} atendimento(s) · {regraDescricao}",
             CriadoEm = DateTime.Now,
             CriadoPor = operador
         };
@@ -369,10 +435,10 @@ public sealed class RepasseService
             ProfissionalId = profissionalId,
             Inicio = inicio,
             Fim = fim,
-            Atendimentos = calculo.Atendimentos,
-            BaseCalculo = calculo.ReceitaVinculada,
-            Valor = calculo.Valor,
-            RegraDescricao = calculo.RegraDescricao,
+            Atendimentos = atendimentos,
+            BaseCalculo = baseCalculo,
+            Valor = valor,
+            RegraDescricao = regraDescricao,
             Lancamento = lancamento,
             CriadoEm = DateTime.Now,
             CriadoPor = operador
@@ -383,7 +449,7 @@ public sealed class RepasseService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = "RepasseApurado",
-            Detalhe = $"{calculo.Profissional} — {calculo.Valor:C} "
+            Detalhe = $"{profissional} — {valor:C} "
                       + $"({inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy})"
         }, ct);
 
@@ -393,13 +459,168 @@ public sealed class RepasseService
         return apurado;
     }
 
-    /// <summary>Há apuração do modelo antigo? Sem nenhuma, a tela nem mostra o botão (D46).</summary>
-    public Task<bool> ExisteApuracaoAntigaAsync(CancellationToken ct = default)
-        => _repo.ExisteRepasseApuradoAsync(ct);
+    /// <summary>A recusa de apurar sessões que o fechamento por guia recebida já pagou.</summary>
+    public const string MensagemJaFechadoPorGuia =
+        "Parte das sessões deste mês já entrou num fechamento de repasse por guia recebida. "
+        + "Cancele aquele fechamento antes de apurar o mês pelo atendimento — senão o profissional recebe duas vezes.";
 
-    public Task<IReadOnlyList<RepasseApurado>> ApuradosAsync(
-        int? profissionalId = null, CancellationToken ct = default)
-        => _repo.RepassesApuradosAsync(profissionalId, ct);
+    /// <summary>
+    /// O repasse do MÊS pelo ATENDIMENTO (Gerente v2, 18/12/2026: "repasse por atendimento, nada de guia").
+    /// Cada sessão REALIZADA do mês (o horário diz quem atendeu) vira itens: um por código de convênio,
+    /// ao preço da tabela na data (eletro incluída, sem esperar o 2º código), ou um item particular pelo
+    /// que ENTROU. A regra é escolhida item a item — convênio, tipo e modalidade, vigente no dia —, a
+    /// mesma escolha do fechamento por guia, porque as regras da clínica são por convênio. Leituras em fila.
+    /// </summary>
+    public async Task<IReadOnlyList<Modelos.LinhaDoRepasseDoMes>> DoMesAsync(DateOnly mes, CancellationToken ct = default)
+    {
+        var (inicio, fim) = MesInteiro(mes);
+        var agendamentos = await _repo.AgendamentosComAtendimentoAsync(inicio, fim, ct);
+        var porAtendimento = agendamentos
+            .Where(a => a.AtendimentoId is not null && a.ProfissionalId is not null)
+            .GroupBy(a => a.AtendimentoId!.Value)
+            .Select(g => g.OrderByDescending(a => a.Id).First())
+            .ToList();
+        var ids = porAtendimento.Select(a => a.AtendimentoId!.Value).ToHashSet();
+
+        var codigos = (ids.Count == 0 ? [] : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
+            // A mesma base da Produção pela tabela: fora só o "não aplicável"; a não conformidade é da guia e conta.
+            .Where(c => ids.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
+                        && c.Status != StatusCodigo.NaoAplicavel)
+            .ToList())
+            .ToLookup(c => c.AtendimentoId);
+        var tabela = ids.Count == 0 ? [] : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
+        var entrou = ids.Count == 0 ? new Dictionary<int, decimal>() : (await _repo.LancamentosDosAtendimentosAsync(ids.ToList(), ct))
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado && l.AtendimentoId is not null)
+            .GroupBy(l => l.AtendimentoId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
+        // A sessão sem recebimento que debitou pacote não está aguardando pagamento (D94).
+        var semRecebimento = ids.Where(id => entrou.GetValueOrDefault(id) <= 0m).ToList();
+        var dePacote = (semRecebimento.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semRecebimento, ct)).ToHashSet();
+        var regras = await _repo.RegrasRepasseAsync(null, ct);
+        var apurados = (await _repo.RepassesApuradosAsync(null, ct)).Where(r => !r.Cancelado && r.Sobrepoe(inicio, fim)).ToList();
+
+        var itensPorProfissional = new Dictionary<int, List<Modelos.ItemDoRepasseDoMes>>();
+        var nomes = new Dictionary<int, string>();
+        foreach (var ag in porAtendimento)
+        {
+            var profissionalId = ag.ProfissionalId!.Value;
+            nomes[profissionalId] = ag.Profissional?.Rotulo ?? $"Profissional {profissionalId}";
+            if (!itensPorProfissional.TryGetValue(profissionalId, out var itens))
+                itensPorProfissional[profissionalId] = itens = [];
+            var atendimentoId = ag.AtendimentoId!.Value;
+            var paciente = ag.Paciente;
+            var dia = DateOnly.FromDateTime(ag.DataHora);
+            var modalidade = ag.ModalidadeCodigo ?? ag.ModalidadePrevista.ToString();
+            var doAtendimento = codigos[atendimentoId].OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToList();
+
+            if (doAtendimento.Count > 0)
+            {
+                // Convênio: um item por código, ao preço da tabela; fixo uma vez por sessão e regra.
+                var fixosPagos = new HashSet<int>();
+                foreach (var c in doAtendimento)
+                {
+                    var pac = c.Atendimento!.Paciente;
+                    var convenio = pac?.ConvenioCodigo ?? pac?.Convenio.ToString() ?? string.Empty;
+                    var data = c.Atendimento.Data;
+                    var preco = PrecoConvenioService.Escolher(tabela, convenio, c.Tipo, data, c.Especialidade)?.Valor ?? 0m;
+                    var regra = RegraDoRepasse.EscolherRegra(regras, profissionalId, data, [convenio], c.Tipo, modalidade);
+                    var valor = regra is null ? 0m
+                        : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
+                    itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
+                        CatalogoConvenios.NomeOuCodigo(convenio), Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo),
+                        preco, valor, regra?.Descricao, convenio, c.Tipo, regra?.Base));
+                }
+                continue;
+            }
+
+            // Particular: o parceiro do casal não é item (o casal particular é UM item).
+            if (Modelos.CasalNaAgenda.EhParceiro(ag)) continue;
+            var ficha = paciente?.ConvenioCodigo ?? paciente?.Convenio.ToString() ?? RegraDoRepasse.CodigoParticular;
+            string[] codigosDaRegra = CatalogoConvenios.GeraGuia(ficha)
+                ? [RegraDoRepasse.CodigoParticular]
+                : [RegraDoRepasse.CodigoParticular, ficha];
+            var regraP = RegraDoRepasse.EscolherRegra(regras, profissionalId, dia, codigosDaRegra, null, modalidade);
+            if (ItemParticular(atendimentoId, dia, paciente?.Nome ?? "—",
+                    CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regraP,
+                    entrou.GetValueOrDefault(atendimentoId), SessaoParticular.Eh(paciente, ag.Particular),
+                    dePacote.Contains(atendimentoId)) is { } item)
+                itens.Add(item);
+        }
+
+        return itensPorProfissional
+            .Where(kv => kv.Value.Count > 0)
+            .Select(kv => new Modelos.LinhaDoRepasseDoMes(kv.Key, nomes[kv.Key],
+                kv.Value.OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                apurados.Where(a => a.ProfissionalId == kv.Key).OrderByDescending(a => a.CriadoEm).FirstOrDefault()))
+            .OrderByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// A regra do item particular do Repasse do mês, num lugar só, para poder trocar sem mexer no resto (D94).
+    /// A sessão entra pelo que ENTROU dela. A particular sem recebimento entra do mesmo jeito, para não sumir
+    /// da lista: base e valor R$ 0,00, a regra que a alcançaria e o motivo — "Aguardando pagamento", ou
+    /// "Sessão de pacote" quando ela debitou um pacote (o dinheiro mora nele, não na sessão). Não é sem regra
+    /// nem sem preço. A sessão de convênio sem código que conte e sem recebimento continua fora, como sempre.
+    /// </summary>
+    private static Modelos.ItemDoRepasseDoMes? ItemParticular(int atendimentoId, DateOnly dia, string paciente,
+        string tipo, RegraRepasse? regra, decimal recebido, bool particular, bool dePacote)
+    {
+        if (recebido > 0m)
+            return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
+                recebido, regra is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regra, recebido, false), regra?.Descricao,
+                RegraDoRepasse.CodigoParticular, null);
+        if (!particular) return null;
+        return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
+            0m, 0m, regra?.Descricao, RegraDoRepasse.CodigoParticular, null,
+            Motivo: dePacote ? Modelos.ContaDoRepasseDoMes.MotivoSessaoDePacote : Modelos.ContaDoRepasseDoMes.MotivoAguardandoPagamento);
+    }
+
+    /// <summary>
+    /// Apura o repasse do MÊS de um profissional pelo atendimento: grava a apuração e a saída PREVISTA
+    /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, código de convênio sem preço na tabela numa
+    /// regra de percentual (sairia R$ 0,00 e o mês fecharia assim, D98), valor zero e sessão que o
+    /// fechamento por guia recebida já pagou.
+    /// </summary>
+    public async Task<RepasseApurado> ApurarDoMesAsync(
+        int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
+    {
+        var (inicio, fim) = MesInteiro(mes);
+        var linha = (await DoMesAsync(mes, ct)).FirstOrDefault(l => l.ProfissionalId == profissionalId)
+            ?? throw new InvalidOperationException("Este profissional não tem sessão atendida neste mês.");
+        if (linha.Apuracao is { } existente)
+            throw new InvalidOperationException(
+                $"Já existe repasse apurado para este profissional de {existente.Inicio:dd/MM/yyyy} a {existente.Fim:dd/MM/yyyy}. "
+                + "Cancele-o antes de apurar de novo.");
+        if (linha.Situacao == Modelos.SituacaoDoRepasseDoMes.SemRegra)
+            throw new InvalidOperationException("Cadastre a regra de repasse deste profissional antes de apurar.");
+        if (linha.SessoesSemPrecoNoPercentual > 0)
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(linha.SessoesSemPrecoNoPercentual));
+        if (linha.Calculado <= 0m)
+            throw new InvalidOperationException("O repasse calculado ficou em zero — não há o que pagar neste mês.");
+        await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);
+
+        // A apuração grava as sessões que ela paga: a aguardando pagamento fica de fora (D94).
+        return await GravarApuracaoAsync(profissionalId, linha.Profissional, inicio, fim, linha.SessoesNoValor,
+            linha.Base, linha.Calculado, linha.RegraDescricao, null, operador, ct);
+    }
+
+    private static (DateOnly Inicio, DateOnly Fim) MesInteiro(DateOnly mes)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        return (inicio, inicio.AddMonths(1).AddDays(-1));
+    }
+
+    /// <summary>Nunca pagar duas vezes: sessão do período que já entrou num fechamento por guia recebida vivo.</summary>
+    private async Task RecusarSeJaFechadoPorGuiaAsync(int profissionalId, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    {
+        var jaFechado = (await _repo.FechamentosRepasseAsync(null, profissionalId, ct))
+            .Where(f => !f.Cancelado)
+            .SelectMany(f => f.Itens)
+            .Any(i => i.CanceladoEm is null && i.Natureza == NaturezaItemRepasse.Credito
+                      && i.DataAtendimento >= inicio && i.DataAtendimento <= fim);
+        if (jaFechado) throw new InvalidOperationException(MensagemJaFechadoPorGuia);
+    }
 
     /// <summary>
     /// Cancela a apuração e, junto, a saída prevista no caixa — deixar o lançamento vivo
@@ -447,8 +668,8 @@ public sealed class RepasseService
     private static RegraRepasse? EscolherRegra(
         IReadOnlyList<RegraRepasse> regras, int profissionalId, DateOnly dia)
         => regras
-            // A regra por TIPO DE GUIA só vale no repasse por guia recebida
-            // (FechamentoRepasseService): aqui não há guia, e ela viraria "geral" sem querer.
+            // A regra por TIPO só vale item a item (RegraDoRepasse, no Repasse do mês): aqui não
+            // há item, e ela viraria "geral" sem querer.
             .Where(r => r.ProfissionalId == profissionalId && r.VigenteEm(dia) && r.TipoGuia == null)
             .OrderByDescending(r => r.ModalidadeCodigo is not null || r.ConvenioCodigo is not null)
             .ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)

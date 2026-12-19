@@ -22,9 +22,12 @@
 .rd-navegador{display:flex;align-items:center;gap:var(--space-2)}
 .rd-dia-titulo{display:flex;flex-direction:column;align-items:center;min-width:150px}
 .rd-dia-titulo strong{font-size:var(--text-h3-size);font-weight:700;line-height:1.2;white-space:nowrap}
-.rd-data{min-height:0;height:24px;padding:0 var(--space-2);border-color:transparent;background:transparent;
+/* `.campo` (clinica.css) vem DEPOIS de todo CSS de tela e o `input[type=date].campo` do responsivo
+   comum tem (0,2,1): seletor de UMA classe aqui perde o empate e o campo fica com 100% da linha —
+   a data empurrava as setas para linhas próprias e cada combo ocupava uma linha (dez/2026). */
+.rd-dia-titulo .campo.rd-data{min-height:0;height:24px;padding:0 var(--space-2);border-color:transparent;background:transparent;
   color:var(--texto-secundario);font-size:var(--text-small-size);text-align:center;cursor:pointer}
-.rd-data:hover{border-color:var(--borda)}
+.rd-dia-titulo .campo.rd-data:hover{border-color:var(--borda)}
 .rd-situacoes{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1;min-width:0}
 .rd-pilula{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 var(--space-3);border-radius:var(--radius-pilula);
   border:1px solid var(--borda);background:var(--superficie);color:var(--cinza-700);font-weight:500;cursor:pointer;
@@ -46,7 +49,7 @@
 /* ---------- Filtros da lista ---------- */
 .rd-filtros{align-items:center}
 .rd-busca{flex:1 1 220px;max-width:320px}
-.rd-combo{width:auto;min-width:200px;max-width:260px}
+.campo.rd-combo{width:auto;min-width:200px;max-width:260px}
 
 /* ---------- A lista ---------- */
 .rd-lista{container-type:inline-size}

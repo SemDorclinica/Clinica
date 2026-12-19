@@ -46,9 +46,6 @@ public static class ChavesSuite
     /// <summary>Fechamento de caixa (Financeiro).</summary>
     public const string FechamentoCaixa = "fechamento-caixa";
 
-    /// <summary>Conciliação guia × caixa (Financeiro).</summary>
-    public const string Conciliacao = "conciliacao";
-
     /// <summary>Resultado do mês e teto de gasto (Financeiro).</summary>
     public const string Resultado = "resultado";
 
@@ -230,11 +227,18 @@ public static class ChavesSuite
     /// <summary>
     /// Repasse médico — a tabela de regras de repasse (nov/2026). Tela do shell publicada pelo
     /// Gerente (aba da Tabela de preços, onde a direção negocia o valor com o médico) e pelo
-    /// Financeiro (destino do botão "Repasse médico" da tela de Repasses, onde se fecha e paga).
+    /// Financeiro (destino do botão "Regras de repasse" do Repasse do mês, onde se apura e paga).
     /// Mora aqui pela razão do PrecosParticular: chave diferente faria o Gerente Geral mostrar a
     /// tela duas vezes. A tela Blazor navega para ela pelo literal ("repasse-medico").
     /// </summary>
     public const string RepasseMedico = "repasse-medico";
+
+    /// <summary>
+    /// Repasse do mês pelo ATENDIMENTO (18/12/2026) — sessões × regra, apurar e cancelar. Publicado pelo
+    /// Gerente (aba de Equipe e repasse) e pelo Financeiro, no lugar da tela "Repasses" por guia recebida,
+    /// que saiu inteira (direção: "nada se baseia por guia"). Chave única para a dedupe do shell.
+    /// </summary>
+    public const string RepasseDoMes = "repasse-do-mes";
 
     /// <summary>
     /// Importar pacientes do sistema anterior: a tela é do Gerente, e o "Importar" da lista

@@ -33,6 +33,18 @@ public sealed record PermissaoNaTela(Permissao Valor, string Rotulo, string Expl
 /// <summary>As caixinhas de um ASSUNTO, na ordem em que o assunto aparece no enum.</summary>
 public sealed record GrupoDePermissoes(string Assunto, IReadOnlyList<PermissaoNaTela> Itens);
 
+/// <summary>
+/// Quanto de um ASSUNTO o padrão de um perfil alcança: <paramref name="Tem"/> das
+/// <paramref name="Total"/> permissões, e quais (<paramref name="Detalhe"/>, para a dica).
+/// </summary>
+public sealed record AlcanceDoPerfil(string Assunto, int Tem, int Total, string Detalhe)
+{
+    public string Rotulo => Tem == 0 ? "—" : Tem == Total ? "Tudo" : $"{Tem} de {Total}";
+}
+
+/// <summary>Uma linha do mapa "o que cada perfil pode": o perfil e o alcance dele em cada assunto.</summary>
+public sealed record PerfilNaTela(PerfilAcesso Perfil, string Nome, IReadOnlyList<AlcanceDoPerfil> Alcances);
+
 /// <summary>Um profissional no seletor de vínculo. <c>Id</c> nulo é "— nenhum —".</summary>
 public sealed record OpcaoDeVinculo(int? Id, string Nome, string? EspecialidadeCodigo);
 
@@ -160,6 +172,30 @@ public static class AcessosNaTela
             .GroupBy(x => x.Assunto)
             .Select(g => new GrupoDePermissoes(g.Key, g.Select(x => x.Item).ToList()))
             .ToList();
+
+    /// <summary>
+    /// "Quem pode o quê", por PERFIL: o padrão de cada um, assunto por assunto, na mesma
+    /// ordem e com os mesmos assuntos do formulário (<see cref="Grupos"/>). É o padrão — o
+    /// ajuste à mão de uma pessoa aparece na linha dela, não aqui.
+    /// </summary>
+    public static IReadOnlyList<PerfilNaTela> MapaDosPerfis()
+    {
+        var grupos = Grupos();
+        return Enum.GetValues<PerfilAcesso>()
+            .Select(perfil =>
+            {
+                var padrao = PerfisAcesso.Padrao(perfil);
+                return new PerfilNaTela(perfil, PerfisAcesso.Rotular(perfil), grupos
+                    .Select(g =>
+                    {
+                        var tem = g.Itens.Where(i => Tem(padrao, i.Valor)).Select(i => i.Rotulo).ToList();
+                        return new AlcanceDoPerfil(g.Assunto, tem.Count, g.Itens.Count,
+                            tem.Count == 0 ? "Nada deste assunto." : string.Join(" · ", tem));
+                    })
+                    .ToList());
+            })
+            .ToList();
+    }
 
     /// <summary>
     /// De onde veio a decisão — "isto é o padrão da função ou alguém mexeu?", a pergunta da

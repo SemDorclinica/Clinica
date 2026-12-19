@@ -226,8 +226,12 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
         var regra = await politica.ObterAsync(ct);
         if (!regra.Automatica) return [];
         var limite = agora.AddHours(-regra.Horas);
+        // D132: o rascunho de uma sessão de dia que ainda não chegou espera o dia; gravá-lo agora
+        // criaria no prontuário uma evolução de data futura (e o prontuário recusa).
+        var hoje = DateOnly.FromDateTime(agora);
         return await db.RascunhosEvolucao.AsNoTracking()
-            .Where(r => r.Id > depois && r.EncerradoEm == null && r.AtualizadoEm >= regra.AtivadaEm && r.AtualizadoEm <= limite)
+            .Where(r => r.Id > depois && r.EncerradoEm == null && r.AtualizadoEm >= regra.AtivadaEm && r.AtualizadoEm <= limite
+                && r.Dia <= hoje)
             .OrderBy(r => r.Id).Select(r => r.Id).Take(100).ToArrayAsync(ct);
     }
 
@@ -256,6 +260,11 @@ public sealed class ConclusaoAutomaticaService(ClinicaDbContext db, IClinicaRepo
         var conteudo = ConteudoDoRascunho.Ler(r.Conteudo);
         var definicoes = await new CampoPersonalizadoService(repo).DaSessaoAsync(horario?.ModalidadeCodigo, ct);
         var dados = conteudo?.ParaEvolucao(r.EvolucaoId ?? 0, r.PacienteId, r.ProfissionalId, r.AgendamentoId, definicoes);
+        // D132: sessão (ou data escrita na folha) de um dia que ainda não chegou: o rascunho fica aberto
+        // e é gravado no prazo, depois do dia. Sem isto o laço tentaria a cada minuto e o prontuário recusaria.
+        if (r.Dia > DateOnly.FromDateTime(agora)
+            || (dados is not null && RegraDoDiaDaSessao.RecusaDaEvolucao(dados.Data, horario?.DataHora, agora) is not null))
+            return false;
         r.EncerradoEm = agora;
         // Salvo DEPOIS da última alteração (outra estação, o tablet, um Salvar cujo encerramento
         // do rascunho falhou): o prontuário já tem o mais novo, e regravar o velho o desdiria.

@@ -1,0 +1,280 @@
+@*
+  PRODUÇÃO DA GESTÃO (dez/2026) — variante da Produção do faturamento, feita para a direção.
+
+  Responde "quantas sessões de convênio a clínica realizou e quanto elas valem pela tabela?".
+  Conta o ATENDIMENTO com presença confirmada e o preço da tabela do convênio. A guia não entra
+  nos números: ela é só o lembrete de pedir ao paciente. A regra mora em
+  ProducaoPorAtendimentoService (Application, com teste); esta tela só desenha.
+
+  A Produção do faturamento (Modulo.Financeiro, Producao.razor) continua contando guias baixadas
+  e não muda por causa desta.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@inherits TelaBase
+@using Clinica.Application.Servicos
+
+<div class="pagina @(Carregando && _meses.Count > 0 ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Direção · Desempenho" Titulo="Produção"
+                     Subtitulo="Sessões de convênio realizadas e o que valem pela tabela. Conta o atendimento, não a guia.">
+        <div class="segmentado" role="group" aria-label="Período">
+            @foreach (var j in Janelas)
+            {
+                var esta = j;
+                <button type="button" aria-pressed="@(esta == _janela ? "true" : "false")" @onclick="() => TrocarJanelaAsync(esta)">Últimos @esta meses</button>
+            }
+        </div>
+    </CabecalhoPagina>
+
+    @if (!Pode(Permissao.VerFinanceiro))
+    {
+        <section class="cartao">
+            <EstadoVazio Icone="cofre" Titulo="Sem acesso ao financeiro"
+                         Descricao="A produção pela tabela mostra valores em reais. Quem tem acesso ao financeiro a consulta." />
+        </section>
+    }
+    else if (_naoVerificado)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível carregar a produção"
+                            Detalhe="@($"Os números não estão zerados — eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_meses.Count == 0)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+    }
+    else
+    {
+        var atendimentos = _meses.Sum(m => m.Atendimentos);
+        var semPreco = _meses.Sum(m => m.SemPreco);
+        var valor = _meses.Sum(m => m.Valor);
+        var comPreco = atendimentos - semPreco;
+
+        <section class="kpis" aria-label="Resumo do período">
+            <Kpi Rotulo="Atendimentos realizados" Valor="@Numero(atendimentos)" Icone="documento"
+                 Nota="@($"Presença confirmada · últimos {_janela} meses")" />
+            <Kpi Rotulo="Valor pela tabela" Valor="@Dinheiro(valor)" Icone="barras" Tom="sucesso"
+                 Nota="Sessões com preço cadastrado no convênio" />
+            <Kpi Rotulo="Sem preço na tabela" Valor="@Numero(semPreco)" Icone="relogio" Tom="@(semPreco > 0 ? "aviso" : "neutro")"
+                 Nota="Entram na contagem, mas o valor delas não entra no total" />
+            <Kpi Rotulo="Valor médio por atendimento" Valor="@(comPreco > 0 ? Dinheiro(valor / comPreco) : "—")" Icone="percentual" Tom="neutro"
+                 Nota="@(comPreco > 0 ? "Sobre os atendimentos com preço" : "Sem atendimento com preço, não há média")" />
+        </section>
+
+        @if (atendimentos == 0)
+        {
+            <section class="cartao">
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio no período"
+                             Descricao="A produção nasce das sessões realizadas no convênio. Sem sessão registrada nestes meses, não há produção a medir." />
+            </section>
+        }
+        else
+        {
+            <section class="cartao cartao-corpo">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Atendimentos por mês</h2>
+                        <p>Passe o mouse sobre um mês para ver os números.</p>
+                    </div>
+                    <div class="legenda" aria-hidden="true">
+                        <span><i class="amostra producao-efetivado"></i>Com preço na tabela</span>
+                        <span><i class="amostra producao-pendente"></i>Sem preço na tabela</span>
+                    </div>
+                </div>
+                <div class="grafico">
+                    <svg viewBox="0 0 @N(L) @N(A)" role="img" aria-label="Gráfico de atendimentos realizados por mês. Os números estão na tabela abaixo.">
+                        <g class="grade eixo">
+                            @foreach (var m in _marcas)
+                            {
+                                var y = Y(m);
+                                <line x1="@N(Esq)" x2="@N(L - Dir)" y1="@N(y)" y2="@N(y)" class="@(m == 0 ? "zero" : null)" />
+                                @Texto(Esq - 10, y + 4, "end", null, Numero(m))
+                            }
+                        </g>
+                        @for (var i = 0; i < _meses.Count; i++)
+                        {
+                            var indice = i;
+                            var mes = _meses[i];
+                            var col = (L - Esq - Dir) / _meses.Count;
+                            var x0 = Esq + i * col;
+                            var largura = Math.Min(col * 0.56, 44);
+                            var xb = x0 + (col - largura) / 2;
+                            var atual = mes.Ano == _hoje.Year && mes.Mes == _hoje.Month;
+                            <g class="mes @(_ativo == indice ? "ativo" : null) @(atual ? "atual" : null)"
+                               @onmouseenter="() => _ativo = indice" @onmouseleave="() => _ativo = null">
+                                <rect class="alvo" x="@N(x0 + 2)" y="@N(Topo)" width="@N(col - 4)" height="@N(Base - Topo)" rx="6" />
+                                @Pilha(xb, largura, mes)
+                                @Texto(x0 + col / 2, A - 6, "middle", "rotulo-mes", mes.Rotulo)
+                            </g>
+                        }
+                    </svg>
+                    @if (_ativo is { } a && a < _meses.Count)
+                    {
+                        var m = _meses[a];
+                        var direita = a < _meses.Count / 2;
+                        var col = (L - Esq - Dir) / _meses.Count;
+                        var x = (Esq + (direita ? a + 1 : a) * col) / L * 100;
+                        <div class="dica @(direita ? "direita" : "esquerda")" style="left:@N(x)%">
+                            <strong>@m.Rotulo</strong>
+                            <div class="linha"><span><i class="amostra producao-efetivado"></i>Com preço</span><b>@Numero(m.ComPreco)</b></div>
+                            <div class="linha"><span><i class="amostra producao-pendente"></i>Sem preço</span><b>@Numero(m.SemPreco)</b></div>
+                            <hr />
+                            <div class="linha"><span>Atendimentos</span><b>@Numero(m.Atendimentos)</b></div>
+                            <div class="linha"><span>Valor pela tabela</span><b>@Dinheiro(m.Valor)</b></div>
+                            <div class="linha"><span>Repasse calculado</span><b>@Dinheiro(m.Repasse)</b></div>
+                            <div class="linha"><span>Recebido realizado</span><b>@Dinheiro(m.Recebido)</b></div>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="cartao lista-cartao">
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr>
+                                <th>Mês</th>
+                                <th class="direita">Atendimentos</th>
+                                <th class="direita">Valor pela tabela</th>
+                                <th class="direita">Repasse calculado</th>
+                                <th class="direita">Recebido realizado</th>
+                                <th class="direita">Sem preço</th>
+                                <th class="direita">Média por atendimento</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in _meses)
+                            {
+                                var atual = m.Ano == _hoje.Year && m.Mes == _hoje.Month;
+                                <tr @key="(m.Ano * 100 + m.Mes)" class="@(atual ? "atual" : null)">
+                                    <td class="nao-quebra"><span class="principal">@m.Rotulo</span>@if (atual) {<span class="selo">em curso</span>}</td>
+                                    <td class="direita numero">@Numero(m.Atendimentos)</td>
+                                    <td class="direita numero">@Dinheiro(m.Valor)</td>
+                                    <td class="direita numero">@Dinheiro(m.Repasse)</td>
+                                    <td class="direita numero">@Dinheiro(m.Recebido)</td>
+                                    <td class="direita numero">@Numero(m.SemPreco)</td>
+                                    <td class="direita numero">@(m.ValorMedio is { } media ? Dinheiro(media) : "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rodape-lista">A sessão conta na data do atendimento, pelo preço da tabela do convênio. Sessão sem preço cadastrado não recebe valor inventado: ela aparece na contagem e fica fora do total em reais. O repasse é o calculado pelas regras para as sessões de convênio do mês; o recebido é o que o convênio pagou por elas, já realizado.</div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private static readonly int[] Janelas = [6, 12];
+
+    // A geometria do desenho (viewBox), como a da Produção do faturamento.
+    private const double L = 1000, A = 260, Esq = 48, Dir = 8, Topo = 12, Base = 232;
+
+    private int _janela = 6;
+    private IReadOnlyList<MesDaEvolucao> _meses = [];
+    private IReadOnlyList<int> _marcas = [0];
+    private int _maximo = 1;
+    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
+    private bool Carregando;
+    private bool _naoVerificado;
+    private string? _erro;
+    private int? _ativo;
+    private int _geracao;
+
+    // Valor em reais: sem VerFinanceiro a tela nem lê o banco (o grupo do menu não exige a permissão).
+    protected override Task OnInitializedAsync() => Pode(Permissao.VerFinanceiro) ? CarregarAsync() : Task.CompletedTask;
+
+    protected override Task AoVoltarAsync() => Pode(Permissao.VerFinanceiro) ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarJanelaAsync(int meses)
+    {
+        if (meses == _janela) return Task.CompletedTask;
+        _janela = meses;
+        return CarregarAsync();
+    }
+
+    /// <summary>Descarte de resposta fora de ordem: 6 ↔ 12 meses rápido não pode deixar uma janela sob o botão da outra.</summary>
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        _naoVerificado = false;
+        _ativo = null;
+        try
+        {
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            using var escopo = Escopo();
+            var meses = await escopo.ServiceProvider.GetRequiredService<EvolucaoDoAtendimentoService>()
+                .MontarAsync(hoje, _janela);
+            if (geracao != _geracao || Descartada) return;
+
+            _hoje = hoje;
+            _meses = meses;
+            (_maximo, _marcas) = Escala(meses.Count == 0 ? 0 : meses.Max(m => m.Atendimentos));
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — produção da gestão não pôde ser carregada", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+            _meses = [];
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    /// <summary>Teto "redondo" do eixo e as marcas (zero incluso) — a escala só é desenho.</summary>
+    private static (int Maximo, IReadOnlyList<int> Marcas) Escala(int maior)
+    {
+        if (maior <= 0) return (1, [0]);
+        var bruto = maior / 4.0;
+        var potencia = Math.Pow(10, Math.Floor(Math.Log10(bruto)));
+        var passo = (int)Math.Max(1, new[] { 1, 2, 5, 10 }.Select(f => f * potencia).First(p => p >= bruto));
+        var maximo = (int)Math.Ceiling(maior / (double)passo) * passo;
+        return (maximo, Enumerable.Range(0, maximo / passo + 1).Select(i => i * passo).ToList());
+    }
+
+    private double Altura(int valor) => valor <= 0 ? 0 : (double)valor / _maximo * (Base - Topo);
+    private double Y(int valor) => Base - Altura(valor);
+
+    private static string Numero(int n) => n.ToString("N0", Formato.PtBr);
+
+    private static string Dinheiro(decimal v) => v.ToString("C", Formato.PtBr);
+
+    private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private RenderFragment Pilha(double x, double largura, MesDaEvolucao m) => __builder =>
+    {
+        var y = Base;
+        foreach (var (valor, classe) in new[]
+                 {
+                     (m.ComPreco, "producao-barra-efetivado"),
+                     (m.SemPreco, "producao-barra-pendente")
+                 })
+        {
+            var h = Altura(valor);
+            if (h <= 0) continue;
+            y -= h;
+            <rect class="@classe" x="@N(x)" y="@N(y)" width="@N(largura)" height="@N(h)" />
+        }
+    };
+
+    // `<text>` é palavra reservada do Razor, então o texto do SVG sai pelo construtor da árvore.
+    private static RenderFragment Texto(double x, double y, string ancora, string? classe, string conteudo) => b =>
+    {
+        b.OpenElement(0, "text");
+        b.AddAttribute(1, "x", N(x));
+        b.AddAttribute(2, "y", N(y));
+        b.AddAttribute(3, "text-anchor", ancora);
+        if (classe is not null) b.AddAttribute(4, "class", classe);
+        b.AddContent(5, conteudo);
+        b.CloseElement();
+    };
+}

@@ -262,7 +262,7 @@
  "Clinica.Tests.PublicacaoDocumentoTests": 6.28,
  "Clinica.Tests.QuadroDaFilaTests": 0.63,
  "Clinica.Tests.QuemMeDeveTelaTests": 0.01,
- "Clinica.Tests.RecebiveisEConciliacaoNaTelaTests": 0.03,
+ "Clinica.Tests.RecebiveisNaTelaTests": 0.03,
  "Clinica.Tests.RecebiveisServiceTests": 2.08,
  "Clinica.Tests.ReceituarioLivreTests": 1.29,
  "Clinica.Tests.RecepcaoBlazorNaTelaTests": 0.04,

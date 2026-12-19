@@ -1,0 +1,47 @@
+/* Estilo PRÓPRIO das telas novas do Gerente v2 (dez/2026, #108 etapa B): Folgas e férias, Fornecedores e
+   Demonstrativos. O comum mora em ../clinica.css; aqui só o que as três dividem. */
+.gestao-v2-suave,.folgas-ferias .suave,.fornecedores .suave,.demonstrativos .suave,.repasse-do-mes .suave{color:var(--texto-secundario)}
+.folgas-ferias tr.suave .principal{color:var(--texto-secundario);font-weight:500}
+.folgas-ferias td:first-child .selo{margin-left:var(--space-2);vertical-align:middle}
+.fornecedores td.direita .selo{display:block;width:max-content;margin:var(--space-1) 0 0 auto}
+.fornecedores .fornecedor-vencido{color:var(--erro-texto);font-weight:600}
+
+/* Demonstrativos: as guias do lote abrem embaixo da linha, num recuo leve. */
+.demonstrativos tr.demonstrativo-guias > td,.repasse-do-mes tr.demonstrativo-guias > td{background:var(--fundo);padding:var(--space-2) var(--space-3) var(--space-3) var(--space-6)}
+.demonstrativos tr.demonstrativo-guias .lista,.repasse-do-mes tr.demonstrativo-guias .lista{margin:0}
+.demonstrativos td .selo{margin-left:var(--space-1);vertical-align:middle}
+
+/* Acabamento das tabelas (dez/2026): a linha com foco do teclado marca como o mouse marca no hover, e a
+   troca de cor é suave pelos tokens de duração e curva. Sem animação nova: o reduced-motion de clinica.css
+   já zera as transições. */
+tbody tr:focus-within td{background:var(--cinza-50)}
+tbody tr td{transition:background-color var(--duracao-transicao) var(--ease-padrao)}
+
+/* ===== QA de design #63, rodada 2 (18/12/2026) — só no menu novo (a moldura marca .navegacao-v2) ===== */
+
+/* O botão do chat não cobre mais o canto da página: ele fica menor, encostado na borda, e a página reserva a
+   coluna dele à direita. Assim o card "Não vêm ou sem resposta" (Mesa) e a lixeira (Estoque, Equipe) ficam livres. */
+body:has(.navegacao-v2) .chat-flutuante{right:var(--space-2)}
+body:has(.navegacao-v2) .chat-flutuante .chat-bola{width:48px;height:48px}
+body:has(.navegacao-v2) .chat-flutuante .chat-bola svg.icone{width:22px;height:22px}
+body:has(.navegacao-v2) .chat-flutuante .chat-contador{top:-6px;right:-6px}
+body:has(.navegacao-v2):has(.chat-flutuante) .pagina{padding-right:calc(48px + var(--space-4))}
+
+/* Ação de linha com área de toque de 48 px (o botão mini continua pequeno nas barras e nos rodapés dos pop-outs). */
+body:has(.navegacao-v2) table.lista td .botoes-linha .botao,
+body:has(.navegacao-v2) table.lista td > .botao.mini{min-height:48px}
+body:has(.navegacao-v2) table.lista td .botoes-linha .botao.icone,
+body:has(.navegacao-v2) table.lista td .botao.mini.icone{min-width:48px}
+
+/* Convênios: as pendências de cadastro (prazo e preço) são UM aviso, fechado por padrão — uma linha só, e as
+   linhas de baixo não descem quando ele está fechado nem trocam de lugar com o clique. */
+.aviso.aviso-agrupado{display:block;padding:var(--space-3) var(--space-4)}
+.aviso-agrupado > summary{display:flex;align-items:center;gap:var(--space-3);cursor:pointer;list-style:none;min-height:var(--space-6)}
+.aviso-agrupado > summary::-webkit-details-marker{display:none}
+.aviso-agrupado > summary:focus-visible{outline:3px solid var(--foco);outline-offset:2px;border-radius:var(--radius-pequeno)}
+.aviso-agrupado > summary .aviso-dica{margin-left:auto;font-size:var(--text-small-size);white-space:nowrap;text-decoration:underline}
+.aviso-agrupado[open] > summary .aviso-dica{text-decoration:none}
+.aviso-agrupado > ul{list-style:none;margin:var(--space-3) 0 0;padding:0;display:grid;gap:var(--space-2)}
+.aviso-agrupado > ul > li{display:flex;align-items:flex-start;gap:var(--space-3);padding-top:var(--space-2);border-top:1px solid var(--laranja-100)}
+.aviso-agrupado > ul > li > span{flex:1 1 auto;min-width:0}
+.aviso-agrupado > ul > li > .link{flex:none;margin-left:auto;white-space:nowrap}

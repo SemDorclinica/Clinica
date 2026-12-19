@@ -22,8 +22,9 @@ namespace Clinica.Application.Servicos;
 ///
 /// ⚠️ A regra mora AQUI e vale nas DUAS barreiras: a tela usa <see cref="RecusaCancelar"/>
 /// para desligar o item do menu com a frase, e os serviços de cancelamento chamam
-/// <see cref="ExigirCancelarClinico"/> e <see cref="ExigirCancelarFinanceiro"/>. Sem sessão
-/// autenticada (testes, tablet) a regra não se aplica — quem decide ali é o bit.
+/// <see cref="QuemCancelaODocumento.Exigir"/> (o papel clínico, que leva esta regra para a
+/// recepção) e <see cref="ExigirCancelarFinanceiro"/>. Sem sessão autenticada (testes,
+/// tablet) a regra não se aplica — quem decide ali é o bit.
 /// </summary>
 public static class PapeisDaRecepcao
 {
@@ -69,26 +70,21 @@ public static class PapeisDaRecepcao
     public static string? RecusaCancelarFinanceiro(SessaoUsuario sessao, TipoDocumentoFinanceiro tipo)
         => ValePara(sessao) && tipo == TipoDocumentoFinanceiro.Orcamento ? OrcamentoEDoGerente : null;
 
-    /// <summary>A frase do item desligado no menu ⋯ da lista "o que já saiu".</summary>
+    /// <summary>
+    /// A frase do item desligado no menu ⋯ da lista "o que já saiu". O papel clínico vai pela
+    /// regra de todos os perfis (<see cref="QuemCancelaODocumento"/>, D26), que traz esta.
+    /// </summary>
     public static string? RecusaCancelar(SessaoUsuario sessao, FolhaEmitida folha)
     {
         if (folha.Cancelado) return null;
         return folha.Natureza switch
         {
-            NaturezaFolha.Clinico => RecusaCancelarClinico(
-                sessao, folha.CriadoPor, folha.Assinado, folha.AssinadoPorUsuarioId),
+            NaturezaFolha.Clinico => QuemCancelaODocumento.Recusa(
+                sessao, folha.CriadoPor, folha.ProfissionalId, folha.Assinado, folha.AssinadoPorUsuarioId),
             NaturezaFolha.Financeiro when EhOrcamento(folha) =>
                 RecusaCancelarFinanceiro(sessao, TipoDocumentoFinanceiro.Orcamento),
             _ => null
         };
-    }
-
-    /// <summary>A barreira do serviço — lança com a frase que a tela já mostrava.</summary>
-    public static void ExigirCancelarClinico(SessaoUsuario sessao, DocumentoClinico documento)
-    {
-        if (RecusaCancelarClinico(sessao, documento.CriadoPor, documento.AssinaturaTipo is not null,
-                documento.AssinadoPorUsuarioId) is { } recusa)
-            throw new InvalidOperationException(recusa);
     }
 
     /// <summary>A barreira do serviço financeiro.</summary>

@@ -258,8 +258,9 @@ public sealed class MolduraBlazorTests : IDisposable
         public bool AtualizandoTela => false;
         public string TextoPesquisa { get; set; } = "";
         public bool PesquisaAberta => TextoPesquisa.Length > 0;
+        public IReadOnlyList<ResultadoDaPesquisa>? Achados { get; set; }
         public IReadOnlyList<ResultadoDaPesquisa> ResultadosPesquisa =>
-            TextoPesquisa.Length > 0 ? [new ResultadoDaPesquisa("Fechamento", "Caixa", "alvo")] : [];
+            TextoPesquisa.Length > 0 ? Achados ?? [new ResultadoDaPesquisa("Fechamento", "Caixa", "alvo")] : [];
         public void AbrirResultado(ResultadoDaPesquisa? resultado) => Navegou.Add("resultado:" + (resultado?.Rotulo ?? "primeiro"));
         public void FecharPesquisa() => TextoPesquisa = "";
         public void Navegar(string chave) => Navegou.Add(chave);
@@ -274,7 +275,8 @@ public sealed class MolduraBlazorTests : IDisposable
         public SecaoDoSino<PedidoNoSino> Pedidos => new(true, "1 novo", [new PedidoNoSino(7, "Até 1 atendimento a mais · BSV", "hoje 14:00–15:00", "Joana", true, PedidoNaoLido)], "");
         public SecaoDoSino<RespostaNoSino> Respostas { get; set; } = SecaoDoSino<RespostaNoSino>.Oculta;
         public IReadOnlyList<AvisoDaSessao> Historico => [new AvisoDaSessao("Salvo.", TomNotificacao.Sucesso, "09:12")];
-        public int NaoLidas => (PedidoNaoLido ? 1 : 0) + Respostas.Linhas.Count(r => r.NaoLida);
+        public SecaoDoSino<SemChegadaNoSino> HorariosSemChegada { get; set; } = SecaoDoSino<SemChegadaNoSino>.Oculta;
+        public int NaoLidas => (PedidoNaoLido ? 1 : 0) + Respostas.Linhas.Count(r => r.NaoLida) + HorariosSemChegada.Linhas.Count(r => r.NaoLida);
         public int MarcouTodas { get; private set; }
         public void MarcarTodasComoLidas() { MarcouTodas++; PedidoNaoLido = false; Mudou?.Invoke(); }
         public void AlternarSino() { SinoAberto = !SinoAberto; Mudou?.Invoke(); }
@@ -290,8 +292,22 @@ public sealed class MolduraBlazorTests : IDisposable
         public void AbrirConfirmacoes() { }
         public void FecharSobreposicoes() { SinoAberto = false; }
         public void TrocarUsuario() => TrocouUsuario = true;
-        public void Ligar(Dialogos dialogos, Notificacoes notificacoes) => Ligou = true;
+        public TextosDeSaida Saida { get; set; } = TextosDeSaida.DoApp;
+        public void Ligar(Notificacoes notificacoes) => Ligou = true;
         public event Action? Mudou;
+    }
+
+    [Fact]
+    public void A_faixa_de_homologacao_aparece_so_no_endereco_de_homologacao()
+    {
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, new MolduraDeMentira()));
+        Assert.Empty(tela.FindAll(".moldura-homologacao")); // localhost e produção: sem faixa
+
+        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
+            .NavigateTo("https://homologacao.clinicasemdormacae.com.br/gestao/");
+        tela.Render();
+        Assert.Contains("pacientes fictícios", tela.Find(".moldura-homologacao").TextContent);
     }
 
     [Fact]
@@ -330,6 +346,63 @@ public sealed class MolduraBlazorTests : IDisposable
         Assert.Contains("— em Caixa", tela.Find(".moldura-resultados").TextContent);
         tela.Find("#pesquisa-global").KeyDown("Enter");
         Assert.Contains("resultado:primeiro", moldura.Navegou);
+    }
+
+    /// <summary>
+    /// As setas na busca (dez/2026, Gerente v2): marcam a linha, dão a volta nas pontas, e o Enter abre a
+    /// MARCADA. Antes só o Enter funcionava, e sempre na primeira.
+    /// </summary>
+    [Fact]
+    public void A_busca_anda_com_as_setas_e_Enter_abre_a_linha_marcada()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            Achados = [new("Entradas", null, "v2-entradas"), new("Quem me deve", "Entradas", "inadimplencia"), new("Cartão", "Entradas", "cartao")]
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        var campo = tela.Find("#pesquisa-global");
+        campo.Input("entr");
+        tela.Render();
+        string Marcada() => tela.Find(".moldura-resultados button.marcado").TextContent;
+        Assert.Contains("Entradas", Marcada());
+        Assert.Equal("pesquisa-r0", tela.Find("#pesquisa-global").GetAttribute("aria-activedescendant"));
+
+        tela.Find("#pesquisa-global").KeyDown("ArrowUp"); // da primeira, a seta para cima vai à última
+        Assert.Contains("Cartão", Marcada());
+        tela.Find("#pesquisa-global").KeyDown("ArrowDown");
+        tela.Find("#pesquisa-global").KeyDown("ArrowDown");
+        Assert.Contains("Quem me deve", Marcada());
+        Assert.Equal("true", tela.Find(".moldura-resultados button.marcado").GetAttribute("aria-selected"));
+
+        tela.Find("#pesquisa-global").KeyDown("Enter");
+        Assert.Equal("resultado:Quem me deve", moldura.Navegou.Last());
+
+        // Uma letra a mais muda a lista: a marca volta à primeira, e o Enter segue o caminho de sempre.
+        tela.Find("#pesquisa-global").Input("entra");
+        tela.Render();
+        Assert.Contains("Entradas", Marcada());
+        tela.Find("#pesquisa-global").KeyDown("Enter");
+        Assert.Equal("resultado:primeiro", moldura.Navegou.Last());
+    }
+
+    /// <summary>
+    /// "Horários sem chegada" é o único não lido: o sino mostra a linha e NÃO diz "Você está em dia"
+    /// logo embaixo (a frase de vazio não contava essa seção).
+    /// </summary>
+    [Fact]
+    public void Sino_so_com_horario_sem_chegada_nao_diz_que_esta_em_dia()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            HorariosSemChegada = new(true, "2", [new SemChegadaNoSino("k", "Dra. Bia · 2 horários sem chegada", "desde 18/12 09:00", NaoLida: true)], "")
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        tela.Find(".moldura-sino button").Click();
+        tela.WaitForAssertion(() => Assert.NotEmpty(tela.FindAll(".moldura-popover.sino")));
+        Assert.Contains("Dra. Bia", tela.Find(".sino-lista").TextContent);
+        Assert.DoesNotContain("Você está em dia", tela.Find(".sino-lista").TextContent);
     }
 
     [Fact]
@@ -503,8 +576,30 @@ public sealed class MolduraBlazorTests : IDisposable
         tela.FindAll("button").Single(b => b.TextContent.Trim() == "Trocar usuário").Click();
         tela.WaitForAssertion(() => Assert.Contains("O sistema vai fechar", tela.Markup));
         Assert.False(moldura.TrocouUsuario);
+        Assert.Contains(tela.FindAll(".modal-rodape button"), b => b.TextContent.Trim() == "Cancelar");
         tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Contains("Fechar e trocar")).Click();
         tela.WaitForAssertion(() => Assert.True(moldura.TrocouUsuario));
+    }
+
+    /// <summary>
+    /// D18 (dez/2026): a gestão web sai com o diálogo do posto, "Sair do portal" com Voltar e Sair. O botão que
+    /// desiste vem dos textos de saída; no app continua o Cancelar de todo diálogo (teste acima).
+    /// </summary>
+    [Fact]
+    public void Sair_usa_o_botao_de_voltar_dos_textos_de_saida()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            Saida = new("Sair", "Sair do portal", "Sua sessão no portal será encerrada.", "Sair", "Voltar")
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        tela.FindAll("button").Single(b => b.TextContent.Trim() == "Sair").Click();
+        tela.WaitForAssertion(() => Assert.Contains("Sair do portal", tela.Markup));
+        Assert.Equal(["Voltar", "Sair"], tela.FindAll(".modal-rodape button").Select(b => b.TextContent.Trim()));
+        tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Trim() == "Voltar").Click();
+        tela.WaitForAssertion(() => Assert.DoesNotContain("Sair do portal", tela.Markup));
+        Assert.False(moldura.TrocouUsuario);
     }
 
     // ==================== a raiz da janela ====================

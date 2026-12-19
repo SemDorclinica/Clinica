@@ -27,7 +27,7 @@
 
 <div class="pagina configuracoes @(_carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Administração" Titulo="Configurações da clínica"
-                     Subtitulo="O que vale para a clínica inteira. Cada bloco tem o próprio Salvar — são assuntos diferentes.">
+                     Subtitulo="O que vale para a clínica inteira; cada bloco tem o próprio Salvar.">
         @if (Pendente)
         {
             <Selo Tom="aviso" Dica="Há mudanças nesta tela que ainda não foram gravadas.">Alterações não salvas</Selo>
@@ -105,7 +105,7 @@
 
     private RenderFragment AbaClinica => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Dados da clínica e do prestador", "Saem impressos na capa de lote, na guia TISS e nos documentos clínicos — errado aqui é errado em todo papel que o paciente leva.", _pendClinica)
+            @Cabeca("Dados da clínica e do prestador", "Saem na capa de lote, na guia TISS e nos documentos clínicos.", _pendClinica)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Identificação</h3>
@@ -154,7 +154,7 @@
 
     private RenderFragment AbaAtendimento => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Conclusão automática das sessões", "O médico usa apenas Salvar sessão; o sistema conclui a sessão sozinho depois do prazo, e as guias são geradas uma única vez.", _pendConclusao)
+            @Cabeca("Conclusão automática das sessões", "O médico só salva a sessão; o sistema a conclui depois do prazo e gera as guias uma vez.", _pendConclusao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_conclusaoAutomatica ? null : "pendente")">@ConfiguracoesDaClinicaNaTela.SituacaoConclusao(_conclusaoAutomatica)</p>
                 <label class="marcar"><input type="checkbox" checked="@_ligarConclusao"
@@ -203,7 +203,7 @@
         </section>
 
         <section class="cfg-bloco">
-            @Cabeca("Sessões que precisam de atenção", "As sessões com o prazo de conclusão vencido — e o motivo de cada uma não ter sido concluída.", false)
+            @Cabeca("Sessões que precisam de atenção", "Sessões com o prazo vencido e o motivo de não terem sido concluídas.", false)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_pendencias.Count > 0 ? "pendente" : null)">@_resumoPendencias</p>
                 @if (_pendencias.Count > 0)
@@ -241,7 +241,7 @@
 
     private RenderFragment AbaOperacao => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Operação", "Os números que os indicadores e a fila de recall usam, a guia na marcação e o carimbo do tempo das assinaturas.", _pendOperacao)
+            @Cabeca("Operação", "Jornada dos indicadores, recall, guia na marcação e carimbo do tempo.", _pendOperacao)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Indicadores e recall</h3>
@@ -290,7 +290,7 @@
         </section>
 
         <section class="cfg-bloco">
-            @Cabeca("Termos assinados pelo paciente", "O consentimento e as declarações (jejum, medicações) que o paciente responde e assina antes do procedimento. Diga qual procedimento exige qual termo — o balcão passa a cobrá-lo a cada sessão.", false)
+            @Cabeca("Termos assinados pelo paciente", "Qual termo cada procedimento exige; o balcão passa a cobrá-lo a cada sessão.", false)
             <div class="cfg-bloco-campos cfg-atalho">
                 <span class="campo-dica">Os termos são escritos e amarrados aos procedimentos num formulário próprio; cada um grava ali mesmo.</span>
                 <button type="button" class="botao" @onclick="() => _termos = true"><Icone Nome="documento" />Escrever termos…</button>
@@ -298,7 +298,7 @@
         </section>
 
         <section class="cfg-bloco">
-            @Cabeca("Campos personalizados do prontuário", "O que ESTA clínica anota em cada sessão além dos campos do sistema — “nº de agulhas”, “aparelho usado”, “carga do exercício”.", false)
+            @Cabeca("Campos personalizados do prontuário", "O que esta clínica anota em cada sessão além dos campos do sistema.", false)
             <div class="cfg-bloco-campos cfg-atalho">
                 <span class="campo-dica">Dado dentro do texto livre não se compara entre sessões nem vira coluna de relatório; aqui ele vira campo.</span>
                 <button type="button" class="botao" @onclick="() => _campos = true"><Icone Nome="lista" />Campos do prontuário…</button>
@@ -308,7 +308,7 @@
 
     private RenderFragment AbaFaturamento => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Regras de faturamento", "Os prazos que o painel de pendências e a rodada usam — os mesmos no Gerente e no Faturamento.", _pendFaturamento)
+            @Cabeca("Regras de faturamento", "Prazos das pendências e da rodada, os mesmos no Gerente e no Faturamento.", _pendFaturamento)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Prazos (em dias)</h3>
@@ -349,7 +349,7 @@
 
     private RenderFragment AbaIntegracoes => @<text>
         <section class="cfg-bloco">
-            @Cabeca("WhatsApp da clínica (CRM)", "O endereço do CRM. Com ele preenchido, a Recepção ganha a aba WhatsApp: as conversas abrem dentro do app, já com a pessoa logada, sem outra senha.", _pendCrm)
+            @Cabeca("WhatsApp da clínica (CRM)", "Com o endereço do CRM, a Recepção ganha a aba WhatsApp.", _pendCrm)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Endereço do CRM</h3>
@@ -408,7 +408,7 @@
 
 
         <section class="cfg-bloco">
-            @Cabeca("Publicação de documentos assinados", "Receita, atestado, pedido de exame e declaração assinados digitalmente ganham um QR Code que o farmacêutico abre com a câmera. Prontuário NUNCA é publicado.", _pendPublicacao)
+            @Cabeca("Publicação de documentos assinados", "Documento assinado ganha QR Code para conferência. Prontuário nunca é publicado.", _pendPublicacao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao">@_situacaoPublicacao</p>
                 <div class="cfg-grupo">
@@ -495,7 +495,7 @@
             </div>
         }
         <section class="cfg-bloco">
-            @Cabeca("Cópia automática", "Uma cópia de tudo — pacientes, prontuário, agenda, financeiro, estoque e acessos —, gravada na abertura do Gerente quando o prazo vence. Guarde FORA desta máquina.", _pendBackup)
+            @Cabeca("Cópia automática", "Cópia de tudo, gravada na abertura do Gerente quando o prazo vence. Guarde fora desta máquina.", _pendBackup)
             <div class="cfg-bloco-campos">
                 @* Desligada, quem fala é a faixa do topo — a mesma frase duas vezes seriam duas respostas. *@
                 @if (!_backupDesligado)
@@ -535,7 +535,7 @@
         </section>
 
         <section class="cfg-bloco">
-            @Cabeca("Copiar e conferir agora", "Uma cópia fora do prazo, um arquivo para levar no pendrive, ou a conferência de um backup existente.", false)
+            @Cabeca("Copiar e conferir agora", "Cópia fora do prazo, arquivo para o pendrive ou conferência de um backup.", false)
             <div class="cfg-bloco-campos">
                 <div class="cfg-acoes">
                     <button type="button" class="botao" @onclick="CopiarAgoraAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="baixar" />Copiar agora</button>

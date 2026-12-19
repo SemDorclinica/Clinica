@@ -57,6 +57,9 @@ public class LoteTiss
     {
         if (Status == StatusLoteTiss.Processado)
             throw new InvalidOperationException("O lote já foi processado — não é possível alterar o envio.");
+        // QA de design (#63): lote sem guia nunca vira "Enviado" (não há o que a operadora receba).
+        if (Codigos.Count == 0)
+            throw new InvalidOperationException($"O lote nº {Numero} está vazio. Não há o que enviar.");
         Status = StatusLoteTiss.Enviado;
         DataEnvio = data;
         ProtocoloOperadora = protocolo;

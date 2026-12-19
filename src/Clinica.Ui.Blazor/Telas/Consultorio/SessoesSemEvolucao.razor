@@ -37,7 +37,7 @@
             {
                 @* Só no modo SEM VÍNCULO: com vínculo a lista já é de um profissional, e a caixinha não recortaria nada. *@
                 <select class="campo cp-combo" aria-label="Profissional" value="@_profissional" @onchange="EscolherProfissional">
-                    @foreach (var p in _profissionais) { <option value="@p">@p</option> }
+                    @foreach (var p in _profissionais) { <option value="@p">@RegistrosPendentesNaTela.RotuloDaOpcao(p, _todas)</option> }
                 </select>
             }
             <button type="button" class="botao" disabled="@(!FiltroAtivo)" @onclick="LimparFiltro">Limpar filtro</button>

@@ -1,3 +1,4 @@
+using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
@@ -228,7 +229,10 @@ public sealed record SessaoDoAtendimentoNaTela(
         var concluida = horario.Status == StatusAgendamento.Realizado && encerrada;
         var emAtendimento = horario.InicioAtendimentoEm is not null && !encerrada
                             && horario.Status == StatusAgendamento.Agendado;
-        var podeIniciar = horario.InicioAtendimentoEm is null && horario.Status == StatusAgendamento.Agendado;
+        var aguardando = horario.InicioAtendimentoEm is null && horario.Status == StatusAgendamento.Agendado;
+        // D132: o paciente só entra na sala no dia do horário. Aberto pela Semana, o horário de outro
+        // dia não oferece "Iniciar", e a pílula diz qual é o dia, porque "Horário de 15:00" não diz.
+        var podeIniciar = aguardando && horario.DataHora.Date == agora.Date;
 
         string situacao;
         if (concluida)
@@ -245,6 +249,11 @@ public sealed record SessaoDoAtendimentoNaTela(
             situacao = "Em atendimento";
         else if (podeIniciar)
             situacao = $"Horário de {horario.DataHora:HH\\:mm} — o paciente ainda não entrou na sala";
+        else if (aguardando)
+            situacao = RegraDoDiaDaSessao.Rotulo(horario.DataHora)
+                       + (RegraDoDiaDaSessao.AindaNaoChegou(horario.DataHora, agora)
+                           ? " — o dia ainda não chegou"
+                           : " — o paciente não entrou na sala");
         else
             situacao = horario.Status switch
             {

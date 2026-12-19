@@ -5,6 +5,7 @@
 @inject SessaoDaConexao Conexao
 @inject NavegacaoDaGestao Navegacao
 @inject CatalogoDaGestao Catalogo
+@inject CatalogoDaGestaoV2 CatalogoV2
 @inject IServiceScopeFactory Escopos
 @inject NavigationManager Navegador
 @inject TimeProvider Relogio
@@ -57,7 +58,12 @@ else
         Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
-        var moldura = new MolduraDaGestao(Catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial);
+        // O menu do Gerente v2 só para o Gerente que a chave da clínica alcança (D21); sem ela (ou sem leitura), o de sempre.
+        var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login, valida.Usuario.Perfil);
+        var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial)
+        {
+            NavegacaoV2 = ReferenceEquals(catalogo, CatalogoV2.Catalogo)
+        };
         // R1-A5: a ficha do balcão do endereço só ganha o paciente se ESTE acesso a abriu (a moldura
         // decidiu); o pedido entra antes de a moldura aparecer, então a ficha nasce com a pessoa.
         if (PacienteInicial is { } id && NavegacaoDaGestao.LevaPaciente(moldura.ChaveAtual))
@@ -66,6 +72,53 @@ else
         Navegacao.Moldura = _moldura;
         _moldura.Mudou += AoMudarDeTela;
         PedidoDaFicha.Mudou += AoMudarDeTela;
+        _comContadores = ReferenceEquals(catalogo, CatalogoV2.Catalogo);
+        if (_comContadores) _ = LerContadoresAsync();
+    }
+
+    // ----- os contadores de pendência dos setores (Gerente v2, #108) -----
+    // Lidos na abertura e, depois, na troca de tela quando a última leitura tem mais de cinco
+    // minutos: o número acompanha o dia sem ir ao banco a cada clique. Falha fica no log e o
+    // menu segue sem número (nunca um número velho apresentado como de agora).
+    private bool _comContadores;
+    private DateTimeOffset _contadoresLidosEm = DateTimeOffset.MinValue;
+    private int _lendoContadores;
+
+    private async Task LerContadoresAsync()
+    {
+        if (_moldura is not { } moldura || Interlocked.Exchange(ref _lendoContadores, 1) == 1) return;
+        try
+        {
+            _contadoresLidosEm = Relogio.GetUtcNow();
+            using var escopo = Escopos.CreateScope();
+            var hoje = DateOnly.FromDateTime(Relogio.GetLocalNow().DateTime);
+            var contadores = await escopo.ServiceProvider
+                .GetRequiredService<Clinica.Application.Servicos.ContadoresDosSetoresService>().LerAsync(hoje);
+            await InvokeAsync(() => moldura.DefinirContadores(contadores));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Gestão web — contadores dos setores", ex);
+            await InvokeAsync(() => moldura.DefinirContadores(new Dictionary<string, int>()));
+        }
+        finally { Interlocked.Exchange(ref _lendoContadores, 0); }
+    }
+
+    private async Task<CatalogoDaGestao> EscolherCatalogoAsync(string? login, Clinica.Domain.Entities.PerfilAcesso perfil)
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
+            var valor = await repo.ObterConfiguracaoAsync(Clinica.Application.Servicos.ChaveDoGerenteV2.ChaveDaClinica, default);
+            return Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(valor, login, perfil) ? CatalogoV2.Catalogo : Catalogo;
+        }
+        catch (Exception ex)
+        {
+            // A chave nunca tranca a clínica fora: sem leitura, fica o menu de sempre.
+            Clinica.Application.Diagnostico.Registrar("Gestão web — chave do Gerente v2", ex);
+            return Catalogo;
+        }
     }
 
     // ----- o histórico do navegador (homologação dez/2026) -----
@@ -88,6 +141,7 @@ else
 
     private void AoMudarDeTela()
     {
+        if (_comContadores && Relogio.GetUtcNow() - _contadoresLidosEm > TimeSpan.FromMinutes(5)) _ = LerContadoresAsync();
         if (!_historicoLigado || _moldura is null || _voltando) return;
         var chave = _moldura.ChaveAtual;
         var marca = Marca(chave);
@@ -161,9 +215,21 @@ else
     /// Sair: revoga a sessão do portal e leva a aba ao login. Se a revogação FALHA (conexão com o banco
     /// caída), a sessão continua valendo — encerrar só esta aba faria o portal reabrir a gestão com o
     /// mesmo acesso. Então a tela DIZ que não saiu, em vez de fechar calada (homologação R2, R5-D3).
+    /// D17 (homologação do PR 108, #223): quem revoga é o pedido do navegador (gestaoWeb.sair → POST sair), e a
+    /// resposta dele leva ao login. Revogar aqui, no circuito, deixava a aba em "Tentando reconectar…" no long
+    /// polling: a ida seguinte do Blazor já voltava 401 e o aviso de saída não chegava.
     /// </summary>
     private async Task SairAsync()
     {
+        try
+        {
+            await JS.InvokeVoidAsync("gestaoWeb.sair", TimeSpan.FromSeconds(5), DestinoAoSair, FraseSairFalhou);
+            return;
+        }
+        // Aba com o gestao-web.js antigo em cache (sem a função): o Sair de antes, pelo circuito.
+        catch (JSException) { }
+        // A resposta da chamada se perdeu com a própria saída: o navegador já está indo ao login.
+        catch (Exception e) when (e is TaskCanceledException or OperationCanceledException or JSDisconnectedException) { return; }
         _saiuNestaAba = true;
         try
         {

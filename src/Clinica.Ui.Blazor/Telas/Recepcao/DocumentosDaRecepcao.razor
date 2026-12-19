@@ -957,11 +957,30 @@
                     await AbrirNovaVersaoAsync(doc);
                     return;
                 }
+                // As perguntas dos atos destrutivos são DESTA tela (Dialogos, em HTML), feitas antes da ponte:
+                // a barreira de permissão vem antes da pergunta, e desistir não grava nada.
+                string? motivo = null;
+                if (ato == AtoDoDocumento.Cancelar)
+                {
+                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico")) return;
+                    motivo = await Dialogos.PerguntarTextoAsync("Cancelar documento",
+                        EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
+                    if (string.IsNullOrWhiteSpace(motivo)) return;
+                }
+                else if (ato == AtoDoDocumento.TirarDoAr)
+                {
+                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo),
+                            $"tirar do ar o link de {doc.Rotulo.ToLowerInvariant()}")) return;
+                    if (!await Dialogos.ConfirmarAsync("Tirar o link do ar",
+                            EmissaoDeDocumentoNaTela.PerguntaDoTirarDoAr(doc.Numero), perigoso: true,
+                            confirmar: "Tirar do ar")) return;
+                }
+
                 // Assinar com o A1 é formulário Blazor desde out/2026 (IAssinaturaNaTela — o MESMO
                 // serviço e a MESMA ordem do WPF); os outros atos seguem pela ponte.
                 var r = ato == AtoDoDocumento.Assinar && Servicos.GetService<IAssinaturaNaTela>() is { } assinatura
                     ? await assinatura.AssinarDocumentoAsync(doc)
-                    : await Ponte.ExecutarAsync(ato, doc);
+                    : await Ponte.ExecutarAsync(ato, doc, motivo);
                 r = ComAvisoDeCancelado(ato, doc, r);
                 if (!r.Silencioso) Dizer(r.Frase, r.EhErro);
                 if (r.PedeReler) await CarregarAsync();
