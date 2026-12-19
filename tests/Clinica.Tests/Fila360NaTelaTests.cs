@@ -12,7 +12,7 @@ public sealed class Fila360NaTelaTests
     [Fact]
     public void O_risco_soma_os_sinais_e_cada_ponto_tem_o_seu_motivo()
     {
-        var l = Caso(dias: 99, totalSessoes: 33, tentativas: 2, atrasado: true) with { PacoteComSaldo = true, Faltou = true };
+        var l = Caso(dias: 99, totalSessoes: 33, tentativas: 2, atrasado: true) with { PacoteComSaldo = true, Faltou = true, SemResposta = 2 };
 
         var r = Fila360NaTela.Risco(l);
 
@@ -23,6 +23,17 @@ public sealed class Fila360NaTelaTests
         Assert.Equal(r.Pontos, r.Motivos.Sum(m => m.Pontos));
         Assert.Contains(r.Motivos, m => m.Texto == "Tratamento longo (33 sessões)" && m.Pontos == 15);
         Assert.Contains(r.Motivos, m => m.Texto == "2 tentativas sem resposta");
+    }
+
+    [Fact]
+    public void Contato_em_que_o_paciente_respondeu_nao_conta_como_tentativa_sem_resposta()
+    {
+        // D89: um contato com canal que terminou em "Pediu outra data" (etapa Retornar na data combinada).
+        var respondeu = Caso(dias: 40, tentativas: 1) with { Etapa = EtapaAcompanhamento.RetornarNaData, SemResposta = 0 };
+        Assert.DoesNotContain(Fila360NaTela.Risco(respondeu).Motivos, m => m.Texto.Contains("sem resposta"));
+
+        var doisSemResposta = Caso(dias: 40, tentativas: 3) with { Etapa = EtapaAcompanhamento.SemResposta, SemResposta = 2 };
+        Assert.Contains(Fila360NaTela.Risco(doisSemResposta).Motivos, m => m.Texto == "2 tentativas sem resposta" && m.Pontos == 10);
     }
 
     [Theory]

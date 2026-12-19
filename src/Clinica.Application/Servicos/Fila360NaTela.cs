@@ -94,8 +94,9 @@ public static class Fila360NaTela
         if (l.PacoteComSaldo) m.Add(new("Pacote com saldo parado", 15));
         if (l.Faltou) m.Add(new("Faltou à sessão", 15));
         if (l.Cancelou) m.Add(new("Cancelou a sessão", 10));
-        if (l.Tentativas >= 2) m.Add(new($"{l.Tentativas.ToString(PtBr)} tentativas sem resposta", 10));
-        else if (l.Tentativas == 1) m.Add(new("1 tentativa sem resposta", 5));
+        // D89: só conta o contato que o paciente não respondeu; "Pediu outra data" não é tentativa sem resposta.
+        if (l.SemResposta >= 2) m.Add(new($"{l.SemResposta.ToString(PtBr)} tentativas sem resposta", 10));
+        else if (l.SemResposta == 1) m.Add(new("1 tentativa sem resposta", 5));
         if (l.Atrasado) m.Add(new("Contato atrasado", 10));
         if (l.Etapa == EtapaAcompanhamento.ProntoParaAgendar) m.Add(new("Disse que quer marcar", -15));
         if (l.AgendadoPara is not null) m.Add(new("Já tem sessão marcada", -30));

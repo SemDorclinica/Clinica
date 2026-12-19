@@ -309,6 +309,23 @@ public sealed class AcompanhamentoPacienteTests : IDisposable
             recepcao.Id, null, EtapaAcompanhamento.AContatar, null, "", Encerrar: true, MotivoId: motivo.Id)));
     }
 
+    [Fact] public async Task So_o_contato_sem_resposta_conta_como_tentativa_sem_resposta()
+    {
+        // D89: "Pediu outra data" é contato com canal (Tentativas), mas o paciente respondeu (SemResposta fica 0).
+        await svc.IndicarBsvAsync(medico.Id, consulta.Id); await Consentir(); var linha = await Linha();
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(5)), EtapaAcompanhamento.RetornarNaData, CanalContato.Presencial, ""));
+        linha = await Linha();
+        Assert.Equal((1, 0), (linha.Tentativas, linha.SemResposta));
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(2)), EtapaAcompanhamento.SemResposta, CanalContato.WhatsApp, ""));
+        linha = await Linha();
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(2)), EtapaAcompanhamento.SemResposta, CanalContato.WhatsApp, ""));
+        linha = await Linha();
+        Assert.Equal((3, 2), (linha.Tentativas, linha.SemResposta));
+    }
+
     [Fact] public async Task A_linha_diz_quando_o_paciente_voltou()
     {
         await svc.IndicarBsvAsync(medico.Id, consulta.Id);

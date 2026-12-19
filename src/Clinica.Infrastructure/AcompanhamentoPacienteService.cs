@@ -202,8 +202,10 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
             .Select(a => new { a.PacienteId, a.Modalidade, a.Data, a.RealizadoEm }).ToListAsync(ct));
         var lerHorarios = Antecipar((d, _) => d.Agendamentos.AsNoTracking().Where(a => ids.Contains(a.PacienteId) && a.DataHora >= menorData)
             .Select(a => new { a.Id, a.PacienteId, a.ModalidadePrevista, a.DataHora, a.Status, a.ProfissionalId }).ToListAsync(ct));
+        // D89: o desfecho gravado no contato é o rótulo da etapa; "Sem resposta" é a tentativa que o paciente não respondeu.
+        var semRespostaTexto = RegrasAcompanhamento.Rotulo(EtapaAcompanhamento.SemResposta);
         var lerContatos = Antecipar((d, _) => d.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= c.AcompanhamentoPaciente!.ReferenciaEm)
-            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
+            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), SemResposta = g.Count(c => c.Resultado == semRespostaTexto), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
         // Só quem RECUSOU fica sem mensagem; sem registro conta como autorizado (termo do BSV, out/2026).
         var lerConsentidos = Antecipar((_, r) => r.PacientesComMensagensLiberadasAsync(ids, ct));
         var lerPacotes = Antecipar((_, r) => r.PacotesDosPacientesAsync(ids, ct));
@@ -251,7 +253,7 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
                 Hoje.DayNumber - DateOnly.FromDateTime(c.ReferenciaEm).DayNumber, situacao, pendente, pendente && c.ProximoContato < Hoje,
                 c.ProximoContato, c.Etapa, contato?.Total ?? 0, contato?.Ultimo, null, consentidos.Contains(c.PacienteId), comPacote.Contains(c.PacienteId),
                 agendado?.DataHora, cancelou, faltou, c.Versao, c.MotivoEncerramento, c.Motivo?.Nome,
-                totalSessoes.GetValueOrDefault(c.PacienteId), voltou));
+                totalSessoes.GetValueOrDefault(c.PacienteId), voltou, contato?.SemResposta ?? 0));
         }
         return resultado.OrderByDescending(x => x.Atrasado).ThenBy(x => x.ProximoContato).ThenBy(x => x.Paciente).ToList();
     }
