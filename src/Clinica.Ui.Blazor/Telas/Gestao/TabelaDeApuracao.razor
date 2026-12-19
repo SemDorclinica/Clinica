@@ -77,6 +77,18 @@
                                 <th colspan="4">Total pela tabela</th>
                                 <th class="direita numero">@Formato.Dinheiro(lista.Sum(a => a.Valor))</th>
                             </tr>
+                            @* O pagamento parcial fica na fila e é descontado aqui: o que falta é o do Demonstrativos (D95). *@
+                            @if (_visao == VisaoDaApuracao.Fila && ApuracaoDosAtendimentos.RecebidoNaFila(lista, _pagamentos) is > 0m and var recebido)
+                            {
+                                <tr>
+                                    <th colspan="4">Já recebido destes convênios no mês</th>
+                                    <th class="direita numero">@Formato.Dinheiro(recebido)</th>
+                                </tr>
+                                <tr>
+                                    <th colspan="4">Falta receber</th>
+                                    <th class="direita numero">@Formato.Dinheiro(lista.Sum(a => a.Valor) - recebido)</th>
+                                </tr>
+                            }
                         </tfoot>
                     </table>
                 </div>
