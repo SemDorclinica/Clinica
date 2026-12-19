@@ -43,7 +43,7 @@ pagina.on('websocket', ws => ws.on('framereceived', f => { if (String(f.payload)
 
 // A página da prévia com a gestão por cima, na ordem do App.razor.
 let montou = false;
-await pagina.route(`${base}/aula/**`, async rota => {
+await pagina.route(u => u.pathname.startsWith("/aula/"), async rota => {
   const resposta = await rota.fetch();
   const original = await resposta.text();
   const html = original.replace('<script src="_framework/blazor.web.js"></script>', caixa + erro
@@ -105,7 +105,10 @@ const fecharComCliqueDuplo = async (nomeDaAba, rotuloDoBotao, data, motivo) => {
 };
 
 try {
-  await pagina.goto(`${base}/aula/gestao/equipe`, { waitUntil: 'load' });
+  // Entra como a direção da prévia (Otávio, perfil Gerente). A sessão da prévia é do PROCESSO: o robô da
+  // evolução, que roda antes, deixa o médico entrado, e o médico não fecha agenda — os botões nasciam
+  // desligados (foi o que o diagnóstico do CI de 71c1413 mostrou).
+  await pagina.goto(`${base}/aula/gestao/equipe?usuario=otavio.previa`, { waitUntil: 'load' });
   conferir(montou && await pagina.evaluate(() => typeof window.gestaoWeb?.reconexao === 'function'), 'a gestão (caixa, gestao-web.js e inicio-da-gestao.js) está na página');
   conferir(erro !== '' && await pagina.locator('#blazor-error-ui #erro-da-tela-recarregar').count() === 1 && !(await erroNaTela()),
     'o aviso de erro do circuito está na página, escondido, com o Recarregar');
