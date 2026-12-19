@@ -208,6 +208,12 @@
     private static readonly string[] Situacoes = [Todas, "Previsto", "Realizado", "Cancelado"];
 
     private DateOnly Mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    /// <summary>
+    /// Abre só no dia de hoje (D47): a aba "Caixa do dia" da v2 (<see cref="CaixaDoDia"/>) liga, e o Mês e o Hoje
+    /// continuam trocando dentro da tela. Sem ela, o Caixa abre no mês, como sempre.
+    /// </summary>
+    [Parameter] public bool AbrirEmHoje { get; set; }
+
     /// <summary>Só o dia de hoje (Gerente v2, "Caixa do dia"): o mesmo caixa num período de um dia.</summary>
     private bool _soHoje;
     private PeriodoDoCaixa Periodo => CaixaNaTela.Periodo(Mes, _soHoje, DateOnly.FromDateTime(DateTime.Today));
@@ -239,7 +245,11 @@
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private bool FiltroAtivo => _filtroSituacao != Todas || !string.IsNullOrWhiteSpace(_filtroTexto);
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _soHoje = AbrirEmHoje;
+        return CarregarAsync();
+    }
 
     protected override Task AoVoltarAsync() => CarregarAsync();
 

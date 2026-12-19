@@ -60,7 +60,7 @@ public static class NavegacaoGerenteV2
             ("Sem evolução", "agenda-sem-evolucao")),
         new("v2-entradas", "Entradas", GrupoSidebar.Gestao, "caixa",
             ("A receber", "contas-receber"), ("Quem me deve", "inadimplencia"), ("Cartão", "recebiveis"),
-            ("Custo de receber", "custo-transacao"), ("Caixa do dia", "caixa"), ("Fechamento de caixa", "fechamento-caixa")),
+            ("Custo de receber", "custo-transacao"), ("Caixa do dia", "caixa-do-dia"), ("Fechamento de caixa", "fechamento-caixa")),
         new("v2-saidas", "Saídas", GrupoSidebar.Gestao, "cheque",
             ("A pagar", "contas-pagar"), ("Plano de contas", "plano-contas"), ("Extrato do banco", "extrato-banco"),
             ("Fornecedores", "fornecedores"), ("Taxas e impostos", "taxas")),
@@ -123,6 +123,8 @@ public static class NavegacaoGerenteV2
         // As telas inteiras de antes, cujos recortes viraram abas (A receber e A pagar, os recortes do Estoque):
         // a chave segue abrindo a tela, só não ganha linha própria.
         "contas", "fluxo-caixa",
+        // O Caixa abre pela aba "Caixa do dia" (D47), no Hoje; o Mês é um clique dentro dela.
+        "caixa",
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",

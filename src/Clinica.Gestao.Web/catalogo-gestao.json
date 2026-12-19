@@ -270,6 +270,19 @@
     "componente": "Caixa"
    },
    {
+    "chave": "caixa-do-dia",
+    "rotulo": "Caixa do dia",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CaixaDoDia"
+   },
+   {
     "chave": "campanhas",
     "rotulo": "Campanhas",
     "descricao": null,

@@ -22,6 +22,8 @@ namespace Clinica.Financeiro.Modulo;
 public sealed class ModuloFinanceiro : IModuloApp
 {
     public const string ChaveCaixa = ChavesSuite.Caixa;
+    // A aba "Caixa do dia" do Gerente v2 (D47): o mesmo Caixa, aberto em Hoje.
+    public const string ChaveCaixaDoDia = "caixa-do-dia";
     public const string ChaveContas = ChavesSuite.Contas;
     public const string ChaveInadimplencia = ChavesSuite.Inadimplencia;
     public const string ChaveFluxo = "fluxo-caixa";
@@ -132,6 +134,11 @@ public sealed class ModuloFinanceiro : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
         // Recortes da mesma tela para as abas do Gerente v2 (#15): ocultos, para a busca e o endereço os acharem.
+        new ItemMenuModulo
+        {
+            Chave = ChaveCaixaDoDia, Rotulo = "Caixa do dia", Glifo = "\uE8C7", Icone = "cofre",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
         new ItemMenuModulo
         {
             Chave = ChaveEstoqueSaldos, Rotulo = "Saldos do estoque", Glifo = "\uE7B8", Icone = "estoque",
@@ -295,6 +302,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         // HTML/CSS sobre os MESMOS serviços; o WPF só hospeda. As telas WPF antigas foram
         // removidas — o Financeiro é só Blazor.
         ChaveCaixa => Blazor(typeof(Clinica.Ui.Blazor.Telas.Caixa), servicos),
+        ChaveCaixaDoDia => Blazor(typeof(Clinica.Ui.Blazor.Telas.CaixaDoDia), servicos),
         ChaveContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.Contas), servicos),
         ChaveInadimplencia => Blazor(typeof(Clinica.Ui.Blazor.Telas.QuemMeDeve), servicos),
         // Gerente v2 (#108): o Fluxo de caixa abre dentro da Projeção, já no mês a mês.

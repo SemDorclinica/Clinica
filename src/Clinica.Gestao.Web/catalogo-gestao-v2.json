@@ -243,7 +243,7 @@
     "chave": "caixa",
     "rotulo": "Caixa",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -251,6 +251,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Caixa"
+   },
+   {
+    "chave": "caixa-do-dia",
+    "rotulo": "Caixa do dia",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CaixaDoDia"
    },
    {
     "chave": "campanhas",
@@ -2113,7 +2126,7 @@
      },
      {
       "rotulo": "Caixa do dia",
-      "chave": "caixa"
+      "chave": "caixa-do-dia"
      },
      {
       "rotulo": "Fechamento de caixa",
