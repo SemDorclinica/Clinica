@@ -128,7 +128,7 @@ public static class SelosDaFila
                     _ => ("Penúltima do pacote", TomDoSelo.Aviso)
                 };
                 selos.Add(new SeloFila(texto, tom,
-                    $"Pacote {usadas}/{contratadas} — "
+                    $"Pacote: {Math.Max(restantes, 0)} de {contratadas} sessões — "
                     + (restantes <= 0
                         ? "a sessão de hoje já não está coberta; combine a renovação"
                         : "combine a próxima compra com o paciente no próximo contato")));

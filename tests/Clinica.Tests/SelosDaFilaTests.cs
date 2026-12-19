@@ -91,7 +91,8 @@ public class SelosDaFilaTests
         var selo = Assert.Single(selos);
         Assert.Equal(texto, selo.Texto);
         Assert.Equal(tom, selo.Tom);
-        Assert.Contains($"{usadas}/{contratadas}", selo.Dica);
+        // D141: a dica fala do SALDO, como a tela de Pacotes.
+        Assert.Contains($"Pacote: {Math.Max(contratadas - usadas, 0)} de {contratadas} sessões", selo.Dica);
     }
 
     [Fact]

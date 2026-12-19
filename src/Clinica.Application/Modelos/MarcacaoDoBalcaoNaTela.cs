@@ -134,8 +134,9 @@ public static class MarcacaoDoBalcaoNaTela
     /// ("usar o pacote ou cobrar avulso") JÁ EXISTE, no Finalizar — a marcação não debita nada.
     /// </summary>
     public const string NotaDoPacote =
-        "Atendimento particular com pacote: nada é debitado agora. No Finalizar da sessão, “Debitar 1 sessão do pacote” "
-        + "vem marcado — desmarque para cobrar avulso.";
+        // D141: não há botão "Finalizar"; depois da sessão, o passo da Agenda se chama "Debitar pacote".
+        "Atendimento particular com pacote: nada é debitado agora. Depois da sessão, no “Debitar pacote” da Agenda, "
+        + "“Debitar 1 sessão do pacote” vem marcado — desmarque para cobrar avulso.";
 
     /// <summary>A nota sob o botão do Marcar: pacote, particular ou guia — uma frase só, coerente com "O pagamento".</summary>
     public static string NotaSobOBotao(bool particular, bool debitaDoPacote, bool guiaNaMarcacao)

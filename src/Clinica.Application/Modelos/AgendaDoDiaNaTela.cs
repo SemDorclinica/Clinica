@@ -184,6 +184,17 @@ public sealed record LinhaAgendaDoDia
     public bool TemSala => !string.IsNullOrWhiteSpace(Sala);
     public bool TemPacote => PacoteUsadas is not null && PacoteContratadas is not null;
 
+    /// <summary>
+    /// D141: o SALDO do pacote, na mesma conta e nas mesmas palavras da tela de Pacotes
+    /// (<c>PacoteVendido.SaldoRotulo</c>): "pacote 0/10" eram as sessões USADAS, e a recepção lia como saldo zero.
+    /// </summary>
+    public string? SaldoDoPacote => TemPacote
+        ? $"{Math.Max(PacoteContratadas!.Value - PacoteUsadas!.Value, 0)} de {PacoteContratadas} sessões"
+        : null;
+
+    /// <summary>D141: a sessão é particular (sem guia) — o menu não fala em convênio para ela.</summary>
+    public bool EhParticular { get; init; }
+
     /// <summary>Cancelado, falta ou substituído: a linha FICA, apagada (a regra da folha do dia).</summary>
     public bool ForaDaFila => StatusDaFila.ForaDaFila(Situacao);
 
@@ -213,7 +224,7 @@ public sealed record LinhaAgendaDoDia
     {
         Modalidade,
         Convenio.Length == 0 ? null : Convenio,
-        TemPacote ? $"pacote {PacoteUsadas}/{PacoteContratadas}" : null
+        TemPacote ? $"pacote: {SaldoDoPacote}" : null
     }.Where(l => !string.IsNullOrEmpty(l)));
 
     /// <summary>O passo seguinte — um só por linha.</summary>
@@ -243,7 +254,7 @@ public sealed record LinhaAgendaDoDia
     {
         $"{Horario} · {Modalidade}",
         TemSala ? $"{Profissional} · sala {Sala}" : Profissional,
-        TemPacote ? $"Pacote {PacoteUsadas}/{PacoteContratadas} (o que vence primeiro é o que a sessão debita)" : null,
+        TemPacote ? $"Pacote: {SaldoDoPacote} (o que vence primeiro é o que a sessão debita)" : null,
         EhEncaixe ? "Encaixe — marcado por cima de um horário ocupado" : null,
         Confirmacao switch
         {
@@ -455,6 +466,7 @@ public static class AgendaDoDiaNaTela
             ParceiroDoCasal = CasalNaAgenda.OutroDoCasal(a, d.Horarios)?.Paciente?.Nome,
             PacoteUsadas = pacote?.Usadas,
             PacoteContratadas = pacote?.Contratadas,
+            EhParticular = SessaoParticular.Eh(a),
             TemGuiaPendente = guia,
             // Só a sessão concluída, só enquanto o fechamento não aconteceu, e só quando há
             // PACOTE — ou quando é PARTICULAR (o caixa É o único dinheiro daquela sessão).
@@ -656,13 +668,18 @@ public static class AgendaDoDiaNaTela
     {
         AcaoDaLinhaAgenda.Ficha => "Ficha do paciente…",
         AcaoDaLinhaAgenda.FecharSessao => "Fechar sessão (pacote, insumo, caixa)…",
-        AcaoDaLinhaAgenda.ConferirConvenio => "Conferir convênio e cota…",
+        // D141: particular não tem convênio a conferir; a mesma conferência fala de pacote e avisos.
+        AcaoDaLinhaAgenda.ConferirConvenio => l.EhParticular ? "Conferir pacote e avisos…" : "Conferir convênio e cota…",
         AcaoDaLinhaAgenda.MarcarFalta => "Marcar falta",
         AcaoDaLinhaAgenda.Cancelar => l.PediuCancelar ? "Aceitar o cancelamento pedido" : "Cancelar o horário",
         AcaoDaLinhaAgenda.DesfazerChegada => RegraDoNoLocal.RotuloDesfazerChegada,
         AcaoDaLinhaAgenda.AbrirHorario => l.ForaDaFila ? "Abrir o horário (reabrir ou remarcar)…" : "Abrir o horário…",
         _ => string.Empty
     };
+
+    /// <summary>D141: o título do aviso da conferência — o mesmo assunto do item do menu.</summary>
+    public static string TituloDaConferencia(LinhaAgendaDoDia l)
+        => $"{l.Paciente} — " + (l.EhParticular ? "pacote e avisos" : "convênio e cota");
 
     /// <summary>A metade visível do botão do passo — o bit de CADA passo.</summary>
     public static bool PodeDarOPasso(LinhaAgendaDoDia l, PermissoesDaAgendaDoDia p) => l.Passo switch

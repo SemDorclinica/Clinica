@@ -940,7 +940,7 @@
             Clinica.Application.Diagnostico.Registrar("Recepção — elegibilidade não pôde ser conferida", ex);
             falhou = true;
         }
-        await Dialogos.AvisoAsync($"{l.Paciente} — convênio e cota",
+        await Dialogos.AvisoAsync(AgendaDoDiaNaTela.TituloDaConferencia(l),
             AgendaDoDiaNaTela.FraseDaElegibilidade(l.TemGuiaPendente, alertas, falhou));
         return false;
     }, "conferência de convênio e cota");

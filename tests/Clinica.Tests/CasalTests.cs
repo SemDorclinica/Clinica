@@ -785,7 +785,7 @@ public class CasalTests : IDisposable
         var renovacao = AtendimentoService.PrefixoRenovacao + " a consulta vale 30 dias.";
         CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular, renovacao, AtendimentoService.AvisoParticular],
                 "Cecília Moura Brandão", "Rafael Teles Brandão", true, true)
-            .Should().Equal("Atendimento particular para os dois: não há guia a faturar. O registro das sessões fica, e a cobrança é no caixa.", renovacao);
+            .Should().Equal("Atendimento particular para os dois: não há guia a faturar. O registro das sessões fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.", renovacao);
         CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular], "Cecília", "Rafael Teles", false, true).Single()
             .Should().StartWith("Atendimento particular para Rafael:");
         AtendimentoDoBalcaoNaTela.TomDoAviso(renovacao).Should().Be("tom-info");
