@@ -52,6 +52,32 @@ public class NomeQueOLeitorDeTelaLeTests
         Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-grade.css").Should().Contain(".rg-cartao.grupo-cancelado .rg-titulo{text-decoration:line-through}");
     }
 
+    // D92 (F10.6): o <label> do Campo em volta de um grupo de botões dá ao PRIMEIRO botão o nome do rótulo
+    // ("Por onde foi Canal do contato"). O grupo leva o nome; cada botão, só o canal.
+    [Fact]
+    public void Grupo_de_botoes_nao_fica_dentro_do_label_do_Campo()
+    {
+        var conversa = Ler("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConversaDoPacienteForm.razor");
+        conversa.Should().NotContain("<Campo Rotulo=\"Por onde foi\"");
+        conversa.Should().Contain("role=\"group\" aria-label=\"Por onde foi\"");
+
+        // Catraca: o único que sobra é o da Regra de repasse (área do repasse, fora deste lote). Não pode surgir outro.
+        var raiz = CaminhoDe("");
+        var comGrupo = Directory.GetFiles(Path.Combine(raiz, "src"), "*.razor", SearchOption.AllDirectories)
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"<Campo\b.*?</Campo>", System.Text.RegularExpressions.RegexOptions.Singleline)
+                .Where(m => m.Value.Contains("role=\"group\"") || m.Value.Contains("role=\"radiogroup\""))
+                .Select(_ => Path.GetFileName(f)))
+            .ToList();
+        comGrupo.Should().BeEquivalentTo(["RegraRepasseForm.razor"]);
+    }
+
+    private static string CaminhoDe(string rel)
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        return Path.Combine(d?.FullName ?? throw new InvalidOperationException("Clinica.sln não encontrado."), rel);
+    }
+
     private static string Ler(string rel)
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);
