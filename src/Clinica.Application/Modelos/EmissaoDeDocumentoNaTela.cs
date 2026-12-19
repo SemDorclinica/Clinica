@@ -155,6 +155,13 @@ public static class EmissaoDeDocumentoNaTela
             : "Nº gerado ao emitir";
 
     /// <summary>
+    /// D117 (homologação 19/12/2026): a janela fica aberta depois de Emitir, e a folha continuava "Nº gerado ao emitir".
+    /// Emitido, o cabeçalho mostra o número dado; "Novo documento" e "Com o mesmo texto" voltam ao "Nº gerado ao emitir".
+    /// </summary>
+    public static string NumeroDaFolha(string? numeroAnterior, string? numeroEmitido)
+        => numeroEmitido is { Length: > 0 } ? $"Nº {numeroEmitido}" : NumeroDaFolha(numeroAnterior);
+
+    /// <summary>
     /// "Paciente · da sessão de hoje, 14h00 · nova versão do 2026/0003 — ele será cancelado ao
     /// emitir": de quem é o papel, de onde ele vem e — na nova versão — o que acontece com o
     /// anterior. Quem altera precisa ler, ANTES de emitir, que o anterior vai ser cancelado.

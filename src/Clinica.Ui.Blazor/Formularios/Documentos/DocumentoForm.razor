@@ -131,7 +131,7 @@
                                 }
                             </div>
                             <div class="df-numero">
-                                <span class="df-rotulo-numero">@r.NumeroDaFolha</span>
+                                <span class="df-rotulo-numero">@EmissaoDeDocumentoNaTela.NumeroDaFolha(r.VersaoDe?.Numero, _jaEmitido)</span>
                                 <span class="secundario">Data @r.DataDaFolha</span>
                             </div>
                         </header>
