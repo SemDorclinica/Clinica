@@ -139,7 +139,10 @@
                         {
                             <div id="ra-alvo-Especialidade" class="@Destaque(OndeFalta.Especialidade)">
                             <Campo Rotulo="Especialidade da consulta" Dica="Fica registrada na guia e nos relatórios." Obrigatorio="true">
-                                <select class="campo" value="@(_especialidade?.Codigo ?? "")" @onchange="TrocarEspecialidade">
+                                @* D72 (homologação 19/12/2026): trocando o profissional, as opções se redesenham e o navegador
+                                   ficava com outra escolhida (Acupuntura) enquanto o resumo e a gravação diziam Psicologia — o
+                                   value não mudou e o Blazor não o reaplica. Com @key a caixa nasce de novo com as opções novas. *@
+                                <select @key="ChaveDasEspecialidades" class="campo" value="@(_especialidade?.Codigo ?? "")" @onchange="TrocarEspecialidade">
                                     <option value="">Escolha…</option>
                                     @foreach (var e in _especialidades)
                                     {
@@ -1007,6 +1010,9 @@
         DefinirModalidade(nova, prever: false);
         if (_ultimaPrevia is { } ultima) AplicarNasLinhas(ultima);
     }
+
+    /// <summary>Muda quando as opções da caixa Especialidade mudam (D72): a caixa é refeita com a escolha certa.</summary>
+    private string ChaveDasEspecialidades => string.Join(",", _especialidades.Select(e => e.Codigo));
 
     private void FiltrarEspecialidades()
     {

@@ -40,6 +40,18 @@ public class MarcarFalaComOsNomesDaTelaTests
         AtendimentoDoBalcaoNaTela.QuandoPorExtenso(new DateOnly(2026, 12, 19), digitado).Should().EndWith("às 14:30");
     }
 
+    // D72 (F11.0): trocando o profissional, a caixa Especialidade da consulta mostrava outra (Acupuntura) e o
+    // resumo e a gravação diziam Psicologia. A caixa é refeita quando as opções mudam.
+    [Fact]
+    public void A_caixa_Especialidade_e_refeita_quando_as_opcoes_mudam()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        var razor = File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Ui.Blazor/Componentes/AtendimentoDoBalcao.razor"));
+        razor.Should().Contain("<select @key=\"ChaveDasEspecialidades\" class=\"campo\" value=\"@(_especialidade?.Codigo ?? \"\")\" @onchange=\"TrocarEspecialidade\">")
+            .And.Contain("private string ChaveDasEspecialidades => string.Join(\",\", _especialidades.Select(e => e.Codigo));");
+    }
+
     private static PendenciaDoBalcao? Falta(bool marcar, bool duracaoInvalida)
         => AtendimentoDoBalcaoNaTela.OQueFalta(marcar, precisaResponderForma: false, temModalidade: true,
             consultaSemEspecialidade: false, infertilidadeSemGuia: false, horaValida: true, semProfissional: false,
