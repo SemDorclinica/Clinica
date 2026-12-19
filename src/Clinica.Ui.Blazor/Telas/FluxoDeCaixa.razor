@@ -66,7 +66,7 @@
             <Kpi Rotulo="Saiu" Valor="@Formato.Dinheiro(Resumo?.Saidas ?? 0m)" Icone="saida" Tom="saida" Nota="@(MaiorSaidaTexto ?? "Nenhuma despesa no período")" />
             <Kpi Rotulo="Resultado" Valor="@Formato.Dinheiro(Resumo?.Resultado ?? 0m)" Icone="resultado"
                  Tom="@(ResultadoNegativo ? "perigo" : "sucesso")" ClasseValor="@(ResultadoNegativo ? "negativo" : "positivo")"
-                 Nota="Entradas menos saídas realizadas" />
+                 Nota="@(Serie.Sum(m => m.TaxasRealizadas) is > 0m and var taxas ? $"Entradas menos saídas, antes de {Formato.Dinheiro(taxas)} de taxas (o Mês a mês já desconta)" : "Entradas menos saídas realizadas")" />
             @* Sem receita a margem não é 0% — ela não existe ("—"), como na tela WPF. *@
             <Kpi Rotulo="Margem" Valor="@(Resumo?.Margem is { } margem ? Formato.Porcentagem(margem) : "—")" Icone="margem" Tom="neutro"
                  Nota="De cada real que entrou, quanto sobrou" />
@@ -168,13 +168,13 @@
                 <div class="cartao-titulo">
                     <div>
                         <h2>Mês a mês</h2>
-                        <p>A última coluna é a variação acumulada desde o início do período — <b>não é o saldo da conta</b>, porque a clínica não cadastrou saldo inicial.</p>
+                        <p>O resultado já desconta as taxas da maquininha e o imposto retido nos recebimentos, como o Resultado do mês. A última coluna é a variação acumulada desde o início do período — <b>não é o saldo da conta</b>, porque a clínica não cadastrou saldo inicial.</p>
                     </div>
                 </div>
             </div>
             <div class="tabela-rolagem">
                 <table>
-                    <thead><tr><th>Mês</th><th>Entrou</th><th>Saiu</th><th>Resultado</th><th>Previsto</th><th>Variação acumulada</th></tr></thead>
+                    <thead><tr><th>Mês</th><th>Entrou</th><th>Taxas</th><th>Saiu</th><th>Resultado</th><th>Previsto</th><th>Variação acumulada</th></tr></thead>
                     <tbody>
                         @foreach (var (m, acumulado) in Acumulado)
                         {
@@ -182,6 +182,7 @@
                             <tr class="@(atual ? "atual" : null)">
                                 <td>@NomeDoMes(m)@if (atual) {<span class="selo">em curso</span>} else if (new DateOnly(m.Ano, m.Mes, 1) > Hoje) {<span class="selo">a vencer</span>}</td>
                                 <td>@Formato.Dinheiro(m.EntradasRealizadas)</td>
+                                @if (m.TaxasRealizadas == 0m) { <td class="vazio">—</td> } else { <td>@Formato.Dinheiro(m.TaxasRealizadas)</td> }
                                 <td>@Formato.Dinheiro(m.SaidasRealizadas)</td>
                                 <td class="@(m.Realizado < 0 ? "negativo" : null)">@Formato.Dinheiro(m.Realizado)</td>
                                 @* "R$ 0,00" num mês fechado sugeriria que ainda há algo por vir. *@
@@ -308,19 +309,9 @@
         Exportando = true;
         try
         {
-
-            var linhas = new List<IReadOnlyList<string>>();
-            foreach (var (m, acumulado) in Acumulado)
-                linhas.Add(["Mes", m.Rotulo, Formato.Dinheiro(m.EntradasRealizadas), Formato.Dinheiro(m.SaidasRealizadas),
-                    Formato.Dinheiro(m.Realizado), m.Previsto == 0m ? "—" : Formato.Dinheiro(m.Previsto), Formato.Dinheiro(acumulado)]);
-            foreach (var c in Entradas)
-                linhas.Add(["Entrada", c.Categoria, Formato.Dinheiro(c.Total), "", "", "", ""]);
-            foreach (var c in Saidas)
-                linhas.Add(["Saida", c.Categoria, "", Formato.Dinheiro(c.Total), "", "", ""]);
-
-            var erro = await Host.ExportarCsvAsync(
-                ["Tipo", "Rotulo", "Entradas", "Saidas", "Resultado", "Previsto", "Acumulado"],
-                linhas, $"fluxo-caixa-{DateTime.Today:yyyy-MM-dd}.csv");
+            // D159: o CSV e o quadro "Mês a mês" saem da mesma conta, com a coluna das taxas.
+            var linhas = FluxoCaixaService.LinhasCsv(Acumulado, Entradas, Saidas, Formato.Dinheiro);
+            var erro = await Host.ExportarCsvAsync(FluxoCaixaService.CabecalhoCsv, linhas, $"fluxo-caixa-{DateTime.Today:yyyy-MM-dd}.csv");
             Mensagem = erro;
             MensagemEhErro = erro is not null;
         }
