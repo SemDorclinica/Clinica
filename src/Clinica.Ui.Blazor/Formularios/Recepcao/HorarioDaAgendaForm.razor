@@ -140,7 +140,7 @@
                        lugar de cancelar sumia com o cartão, e a única porta para reabrir era o app do
                        faturamento. Remarcar devolve o horário à agenda (Status = Agendado). *@
                     <p class="secundario gh-texto">Este horário está fechado. Reabrir devolve o paciente à agenda — escolha a data e a hora, que podem ser as mesmas.</p>
-                    <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado)" @onclick="Remarcar"
+                    <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado)" @onclick="Reabrir"
                             title="@(PodeEditar ? null : "Seu acesso não permite mexer na agenda.")">Reabrir este horário</button>
                 }
                 @if (!c.EmAberto && !c.ForaDoDia)
@@ -239,7 +239,8 @@ else if (_modo == Modo.Juntar && _cartao is { } jc)
 }
 else if (_modo == Modo.Remarcar && _cartao is { } r)
 {
-    <AgendamentoForm AgendamentoId="r.AgendamentoId" SoEsteDoCasal="_soEste" AoFechar="FecharEsperaAsync" AoConcluir="RemarcouAsync" />
+    <AgendamentoForm AgendamentoId="r.AgendamentoId" SoEsteDoCasal="_soEste" TituloDaEdicao="@(_reabrindo ? AgendamentoNaTela.TituloReabrir : null)"
+                     AoFechar="FecharEsperaAsync" AoConcluir="RemarcouAsync" />
 }
 else if (_modo == Modo.Espera && _cartao is { } e)
 {
@@ -568,14 +569,32 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
         _soEste = false;
+        _reabrindo = false;
         _modo = Modo.Remarcar;
+    }
+
+    /// <summary>D62: o mesmo formulário do Remarcar, com o nome do botão que o abriu.</summary>
+    private bool _reabrindo;
+
+    private void Reabrir()
+    {
+        Remarcar();
+        _reabrindo = _modo == Modo.Remarcar;
     }
 
     private async Task RemarcouAsync(IReadOnlyList<string> avisos)
     {
         // O que aconteceu com as GUIAS ao salvar (a regeração por modalidade nova) vem escrito
         // do serviço — a porta irmã (o "Editar" da lista do dia) diz o mesmo.
-        Notificacoes.Sucesso(avisos.Count == 0 ? "Agenda atualizada." : $"Agenda atualizada — {string.Join(" ", avisos)}");
+        // D62: diz de quem e para quando, como o lápis do Dia; o aviso genérico da agenda não dizia o horário novo.
+        DateTime? novo = null;
+        try
+        {
+            using var escopo = Escopo();
+            novo = (await escopo.ServiceProvider.GetRequiredService<AgendaService>().ObterAsync(AgendamentoId))?.DataHora;
+        }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Recepção — horário remarcado não pôde ser relido para o aviso", ex); }
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoRemarcado(_cartao?.Paciente, novo, avisos));
         await FecharMudandoAsync();
     }
 
@@ -760,6 +779,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         if (!await Dialogos.ConfirmarAsync(CasalNaTela.RotuloRemarcarSo(c.Paciente, _parDoCasal), CasalNaTela.PerguntaRemarcarSo(c.Paciente, _parDoCasal, valores),
                 perigoso: false, confirmar: "Escolher a nova data", voltar: CasalNaTela.RotuloVoltar)) return;
         _soEste = true;
+        _reabrindo = false;
         _modo = Modo.Remarcar;
     }, "remarcar só um do casal");
 

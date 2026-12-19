@@ -1007,8 +1007,8 @@
         AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var dataHora);
         // R1-A6/R2-A1/R31-A1: dia que já passou pede confirmação (só quando a data é nova ou mudou).
         if ((_estadoAoAbrir is null || _estadoAoAbrir.DataHora.Date != dataHora.Date)
-            && LimitesDaMarcacao.PerguntaDataPassada(dataHora, HoraDaClinica.Agora()) is { } perguntaPassada
-            && !await Dialogos.ConfirmarAsync("Data que já passou", perguntaPassada, confirmar: "Marcar mesmo assim", voltar: "Corrigir a data"))
+            && LimitesDaMarcacao.PerguntaDataPassada(dataHora, HoraDaClinica.Agora(), remarcar: Edicao) is { } perguntaPassada
+            && !await Dialogos.ConfirmarAsync("Data que já passou", perguntaPassada, confirmar: LimitesDaMarcacao.RotuloDataPassada(Edicao), voltar: "Corrigir a data"))
             return;
         var duracao = AgendamentoNaTela.DuracaoInformada(_duracao);
         var especialidade = EhConsulta ? _especialidade?.Codigo : null;

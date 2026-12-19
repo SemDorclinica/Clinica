@@ -16,6 +16,20 @@ public static class AgendamentoNaTela
     public const string TituloNovo = "Novo horário";
     public const string TituloRemarcar = "Remarcar horário";
 
+    /// <summary>O formulário do "Reabrir este horário" (D62, homologação 19/12/2026): era "Remarcar horário".</summary>
+    public const string TituloReabrir = "Reabrir horário";
+
+    /// <summary>
+    /// O aviso do fim do Remarcar pela janela do horário (D62): era só "Agenda atualizada.", e o lápis do Dia
+    /// dizia de quem era o horário. Agora as duas portas dizem de quem e para quando.
+    /// </summary>
+    public static string AvisoRemarcado(string? paciente, DateTime? novo, IReadOnlyList<string> avisos)
+    {
+        var frase = $"Horário{(string.IsNullOrWhiteSpace(paciente) ? "" : $" de {paciente}")}"
+            + (novo is { } q ? $" remarcado para {q:dd/MM/yyyy} às {q:HH:mm}" : " atualizado");
+        return avisos.Count == 0 ? frase + "." : $"{frase} — {string.Join(" ", avisos)}";
+    }
+
     /// <summary>
     /// O título vem da PORTA: horário novo usa o título de quem abriu ("Chamar Fulano da lista
     /// de espera") ou "Novo horário"; horário que já existe usa o da edição ("Editar o horário",
