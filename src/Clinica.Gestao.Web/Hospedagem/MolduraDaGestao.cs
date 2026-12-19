@@ -14,8 +14,9 @@ namespace Clinica.Gestao.Web.Hospedagem;
 ///
 /// O PERFIL decide as áreas (<see cref="AcessoAoPortal.NaGestao"/>, dez/2026): o Gerente vê as
 /// quatro; a Recepção, só a área Recepção — o menu do app Recepção — e, fora dela, só as telas
-/// ocultas que o app também abre por navegação (a ficha). Dentro da área, os BITS decidem tela a
-/// tela, como sempre (<see cref="CatalogoDaGestao.Alcanca"/>), e a tela confere de novo (Exigir).
+/// ocultas que o app também abre por navegação (a ficha), nunca um composto nem a aba de um. Dentro
+/// da área, os BITS decidem tela a tela, como sempre (<see cref="CatalogoDaGestao.Alcanca"/>), e a
+/// tela confere de novo (Exigir).
 ///
 /// O que depende da máquina da clínica ou do shell WPF fica quieto aqui, e a tela diz isso
 /// quando é o caso: o sino (pedidos e respostas são vigiados pelo ShellViewModel do app),
@@ -29,6 +30,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private readonly Action? _abrirPosto;
     private readonly AcessoAoPortal.GestaoDoPerfil? _perfil;
     private readonly HashSet<string> _daArea;
+    private readonly HashSet<string> _abas;
     private CatalogoDaGestao.Item? _pai;
     private int _aba;
     private Notificacoes? _notificacoes;
@@ -56,6 +58,8 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A árvore da área do perfil: os itens do menu dela e as abas deles (nula = o catálogo inteiro).
         _daArea = _catalogo.Areas.Where(DoPerfil).SelectMany(a => a.Itens)
             .SelectMany(c => (_catalogo.ItemDe(c)?.Abas.Select(x => x.Chave) ?? []).Prepend(c)).ToHashSet();
+        // As chaves que são aba de algum composto: elas são do composto, não da navegação (NoPerfil).
+        _abas = _catalogo.Todos.SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var pedida = NavegacaoDaGestao.ChaveValida(telaInicial);
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
@@ -135,11 +139,16 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>
     /// A chave está ao alcance do PERFIL: o Gerente, tudo; a Recepção, a árvore da área dela e as
     /// telas ocultas (abertas só por navegação, como no app Recepção). Os bits vêm depois.
+    /// Homologação do PR 108 (D21): a exceção do oculto é só da tela com conteúdo PRÓPRIO que não é aba
+    /// de nada (a ficha, a tela do paciente). A v2 esconde da barra os compostos antigos (Preços, Pacientes
+    /// da direção) e as abas deles, e a exceção abria essas telas da direção pelo endereço para a Recepção.
     /// </summary>
-    private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p && (p.Area is null || i.Oculto || _daArea.Contains(i.Chave));
+    private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p
+        && (p.Area is null || _daArea.Contains(i.Chave) || (i.Oculto && i.Tela is not null && !_abas.Contains(i.Chave)));
 
+    // Cada aba passa também pelo perfil (D21), não só pelos bits.
     private IEnumerable<CatalogoDaGestao.Aba> AbasVisiveis(CatalogoDaGestao.Item i)
-        => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && CatalogoDaGestao.Alcanca(d, _sessao));
+        => i.Abas.Where(a => _catalogo.ItemDe(a.Chave) is { } d && d.Tela is not null && NoPerfil(d) && CatalogoDaGestao.Alcanca(d, _sessao));
 
     // A tela inicial do perfil (a Recepção abre na Agenda do dia) — se os bits dela a alcançam;
     // senão, a primeira do menu, como para o Gerente.

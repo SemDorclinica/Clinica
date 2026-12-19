@@ -1,3 +1,6 @@
+using Clinica.Application.Tablet;
+using Clinica.Domain.Entities;
+
 namespace Clinica.Application.Servicos;
 
 /// <summary>
@@ -19,4 +22,14 @@ public static class ChaveDoGerenteV2
             .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Contains(login.Trim(), StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// A v2 na gestão web: a chave alcança o login E o perfil é o que vê a gestão inteira, o Gerente
+    /// (<see cref="AcessoAoPortal.NaGestao"/> sem área). É a regra do app, que só liga a v2 no Gerente
+    /// Geral (o app com o módulo Direção). Homologação do PR 108 (D21): com a chave em "todos", a web
+    /// dava a v2 também à Recepção e a quem atende, e o menu do Gerente abria para eles telas que o
+    /// menu do perfil recusa (Preços, Pacientes da direção, Conformidade).
+    /// </summary>
+    public static bool ValeNaGestaoWeb(string? valor, string? login, PerfilAcesso perfil)
+        => AcessoAoPortal.NaGestao(perfil) is { Area: null } && ValeParaUsuario(valor, login);
 }

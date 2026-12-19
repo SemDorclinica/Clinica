@@ -445,4 +445,69 @@ public sealed class CatalogoDaGestaoTests
         Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana; bia", "BIA"));
         Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana", "caio"));
     }
+
+    /// <summary>
+    /// Homologação do PR 108 (D21): a v2 é o menu do Gerente. Na web ela vale só para o perfil que vê a gestão
+    /// inteira, como no app (só o Gerente Geral liga a v2), mesmo com a chave em "todos".
+    /// </summary>
+    [Fact]
+    public void A_v2_na_web_vale_so_para_o_gerente_que_a_chave_alcanca()
+    {
+        foreach (var perfil in Enum.GetValues<PerfilAcesso>())
+        {
+            var gerente = perfil == PerfilAcesso.Gerente;
+            Assert.Equal(gerente, Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("todos", "ana", perfil));
+            Assert.Equal(gerente, Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("ana; bia", "ANA", perfil));
+            Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(null, "ana", perfil));
+            Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("bia", "ana", perfil));
+        }
+    }
+
+    /// <summary>
+    /// Homologação do PR 108 (D21): com a chave ligada para todos, a v2 abria pelo endereço, para a Recepção e
+    /// para quem atende, telas da direção que o menu deles recusa, sem aviso. A web já não dá a v2 a eles, e a
+    /// moldura, mesmo com a v2, não abre composto oculto nem aba de composto fora da área do perfil. Para cada
+    /// perfil que não é o Gerente e cada chave dos dois catálogos: a v2 não abre o que a v1 recusa, e o
+    /// endereço recusado traz o aviso e fica na tela inicial do perfil.
+    /// </summary>
+    [Fact]
+    public void A_v2_nunca_abre_para_quem_nao_e_gerente_o_que_a_v1_recusa()
+    {
+        // Abas que a v2 levou da Gestão para o Relacionamento da Recepção: são da área (e a v2 não chega à Recepção).
+        var relacionamentoDaV2 = new HashSet<string> { "campanhas", "origens-pacientes" };
+        var chaves = Catalogo.Todos.Concat(CatalogoV2.Todos).Select(i => i.Chave).Distinct().OrderBy(c => c).ToList();
+        foreach (var perfil in Enum.GetValues<PerfilAcesso>().Where(p => p != PerfilAcesso.Gerente))
+        {
+            var sessao = Sessao(perfil);
+            var v1 = new MolduraDaGestao(Catalogo, sessao, () => { });
+            var v2 = new MolduraDaGestao(CatalogoV2, sessao, () => { });
+            foreach (var chave in chaves.Where(c => !v1.Conhece(c)))
+            {
+                if (perfil == PerfilAcesso.Recepcao && relacionamentoDaV2.Contains(chave)) continue;
+                Assert.False(v2.Conhece(chave), $"{perfil}: a v2 abre {chave}, que a v1 recusa.");
+                // Perfil sem gestão nem chega à moldura (o login o leva ao posto): não há tela inicial para ficar.
+                if (Clinica.Application.Tablet.AcessoAoPortal.NaGestao(perfil) is null) continue;
+                var pedida = new MolduraDaGestao(CatalogoV2, sessao, () => { }, telaInicial: chave);
+                Assert.True(pedida.AvisoDeAbertura is not null, $"{perfil}: ?tela={chave} abriu {pedida.ChaveAtual} sem aviso.");
+                Assert.Equal(v2.ChaveAtual, pedida.ChaveAtual);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(PerfilAcesso.Recepcao, "conformidade")]
+    [InlineData(PerfilAcesso.Recepcao, "direcao-administracao")]
+    [InlineData(PerfilAcesso.Recepcao, "importar-pacientes")]
+    [InlineData(PerfilAcesso.Recepcao, "direcao-pacientes")]
+    [InlineData(PerfilAcesso.Recepcao, "precos")]
+    [InlineData(PerfilAcesso.Profissional, "conformidade")]
+    public void Tela_da_direcao_pelo_endereco_nao_abre_na_v2_para_quem_atende(PerfilAcesso perfil, string tela)
+    {
+        // Os seis casos da homologação (F2.5): o aviso aparece e a pessoa fica na tela inicial dela.
+        var m = new MolduraDaGestao(CatalogoV2, Sessao(perfil), () => { }, telaInicial: tela);
+        Assert.NotNull(m.AvisoDeAbertura);
+        Assert.Equal(Clinica.Application.Tablet.AcessoAoPortal.NaGestao(perfil)!.TelaInicial, m.ChaveAtual);
+        // O Gerente abre a mesma tela, sem aviso.
+        Assert.Null(new MolduraDaGestao(CatalogoV2, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: tela).AvisoDeAbertura);
+    }
 }

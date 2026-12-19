@@ -58,8 +58,8 @@ else
         Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
             : null;
-        // O menu do Gerente v2 só para quem a chave da clínica alcança; sem ela (ou sem leitura), o de sempre.
-        var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login);
+        // O menu do Gerente v2 só para o Gerente que a chave da clínica alcança (D21); sem ela (ou sem leitura), o de sempre.
+        var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login, valida.Usuario.Perfil);
         var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial)
         {
             NavegacaoV2 = ReferenceEquals(catalogo, CatalogoV2.Catalogo)
@@ -104,14 +104,14 @@ else
         finally { Interlocked.Exchange(ref _lendoContadores, 0); }
     }
 
-    private async Task<CatalogoDaGestao> EscolherCatalogoAsync(string? login)
+    private async Task<CatalogoDaGestao> EscolherCatalogoAsync(string? login, Clinica.Domain.Entities.PerfilAcesso perfil)
     {
         try
         {
             using var escopo = Escopos.CreateScope();
             var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
             var valor = await repo.ObterConfiguracaoAsync(Clinica.Application.Servicos.ChaveDoGerenteV2.ChaveDaClinica, default);
-            return Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(valor, login) ? CatalogoV2.Catalogo : Catalogo;
+            return Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(valor, login, perfil) ? CatalogoV2.Catalogo : Catalogo;
         }
         catch (Exception ex)
         {
