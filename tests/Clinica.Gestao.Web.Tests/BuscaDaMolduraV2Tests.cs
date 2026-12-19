@@ -157,6 +157,8 @@ public sealed class BuscaDaMolduraV2Tests
         {
             // As telas inteiras de antes: os recortes delas são abas, e o nome de cada recorte acha a aba.
             ["contas"] = "A receber e A pagar", ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // D47: "caixa" acha a aba Caixa do dia, que abre o mesmo Caixa em Hoje com o Mês a um clique.
+            ["caixa"] = "Caixa do dia",
             // Segunda porta da pergunta de Consultar guias (regra 1): a Gestão mostra pelo atendimento.
             ["faturamento-resumo"] = "Consultar guias",
         };

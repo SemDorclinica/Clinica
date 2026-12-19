@@ -418,6 +418,8 @@ public sealed class CatalogoDaGestaoTests
             ["precos"] = "composto",
             // Recortes: a tela inteira virou abas (A receber, A pagar) ou mora dentro de outra (o fluxo na Projeção).
             ["contas"] = "A receber e A pagar", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // D47: a aba "Caixa do dia" abre o mesmo Caixa em Hoje; o Mês é um clique dentro dela.
+            ["caixa"] = "dentro do Caixa do dia",
             // Segunda porta da mesma pergunta pela guia: a Gestão mostra pelo atendimento.
             ["faturamento-resumo"] = "Consultar guias",
             // A produção por GUIAS baixadas nem existe na v2 (dez/2026): a Gestão mede pela "Produção pela tabela".
