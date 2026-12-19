@@ -103,7 +103,8 @@
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
-    private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    // D76: anulável, para o campo apagado ficar vazio (e não 01/01/0001); o serviço pede a data ao gravar.
+    private DateOnly? _data = DateOnly.FromDateTime(DateTime.Today);
     private string _motivoCodigo = string.Empty;
     private string? _complemento;
     private string _buscaGuia = string.Empty;
@@ -159,7 +160,7 @@
             SessaoUsuario.Atual.Exigir(Permissao.RegistrarGlosa, "registrar glosa");
             using var escopo = Escopos.CreateScope();
             await escopo.ServiceProvider.GetRequiredService<GlosaService>().RegistrarAsync(
-                CodigoId, _data,
+                CodigoId, _data ?? default,
                 string.IsNullOrWhiteSpace(_complemento) ? null : _complemento.Trim(),
                 string.IsNullOrEmpty(_motivoCodigo) ? null : _motivoCodigo,
                 SessaoUsuario.Atual.Operador, trocarAGlosaEmAberto: _trocar);

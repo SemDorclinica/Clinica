@@ -51,7 +51,8 @@
 
     protected override void OnInitialized() => _protocolo = ProtocoloAtual;
 
-    private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    // D76: anulável, para o campo apagado ficar vazio (e não 01/01/0001); o serviço pede a data ao gravar.
+    private DateOnly? _data = DateOnly.FromDateTime(DateTime.Today);
     private string? _protocolo;
     private string? _mensagem;
     private bool _ocupado;
@@ -71,7 +72,7 @@
             using var escopo = Escopos.CreateScope();
             var lotes = escopo.ServiceProvider.GetRequiredService<LoteTissService>();
             if (SoProtocolo) await lotes.CorrigirProtocoloAsync(LoteId, protocolo, SessaoUsuario.Atual.Operador);
-            else await lotes.MarcarEnviadoAsync(LoteId, _data, protocolo, SessaoUsuario.Atual.Operador);
+            else await lotes.MarcarEnviadoAsync(LoteId, _data ?? default, protocolo, SessaoUsuario.Atual.Operador);
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex)
