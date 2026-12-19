@@ -260,7 +260,8 @@
     private string NotaDoTotal(ResumoDoRepasseDoMes r)
     {
         var sessoes = ContaDoRepasseDoMes.SessoesDoCartao(r);
-        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mesAnterior);
+        // D164: só em mês fechado; o mês em andamento não se compara com o anterior inteiro.
+        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mes, DateOnly.FromDateTime(DateTime.Today));
         return variacao is null ? sessoes : $"{sessoes} · {variacao}";
     }
 

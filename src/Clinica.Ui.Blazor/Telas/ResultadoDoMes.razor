@@ -273,9 +273,10 @@
     private DreGerencial? _dre;
     private DreGerencial? _dreAnterior;
 
-    // Nota de variação contra o mês anterior: sem a DRE de novembro (ou sem base), não há nota.
+    // Nota de variação contra o mês anterior: sem a DRE de novembro (ou sem base), não há nota; e só em mês
+    // fechado (D164) — o mês em andamento e o que nem começou não se comparam com um mês inteiro.
     private string? NotaDoMesAnterior(decimal atual, Func<DreGerencial, decimal> campo) =>
-        _dreAnterior is null ? null : VariacaoKpi.NotaSobreMesAnterior(atual, campo(_dreAnterior), Mes.AddMonths(-1));
+        _dreAnterior is null ? null : VariacaoKpi.NotaSobreMesAnterior(atual, campo(_dreAnterior), Mes, DateOnly.FromDateTime(DateTime.Today));
     private bool _dreNaoVerificada;
     private string? _erroDre;
     private ResultadoPorCompetencia? _competencia;

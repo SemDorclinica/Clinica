@@ -161,6 +161,20 @@ public class TrechoAnteriorTests
     }
 
     [Fact]
+    public void D164_nota_sobre_o_mes_anterior_so_em_mes_fechado()
+    {
+        var dez = new DateOnly(2026, 12, 1);
+        var jan = new DateOnly(2027, 1, 1);
+        // Mês fechado: o mês inteiro contra o anterior inteiro.
+        Assert.Equal("+12% sobre nov", VariacaoKpi.NotaSobreMesAnterior(112m, 100m, dez, new DateOnly(2027, 1, 5)));
+        // Mês em andamento (até o último dia dele): sem nota.
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(40m, 100m, dez, new DateOnly(2026, 12, 19)));
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(40m, 100m, dez, new DateOnly(2026, 12, 31)));
+        // Mês que nem começou: janeiro de 2027 visto em dezembro dizia "−100% sobre dez".
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(0m, 100m, jan, new DateOnly(2026, 12, 19)));
+    }
+
+    [Fact]
     public void Mes_curto_em_portugues()
     {
         Assert.Equal("jan", VariacaoKpi.MesCurto(new DateOnly(2026, 1, 1)));

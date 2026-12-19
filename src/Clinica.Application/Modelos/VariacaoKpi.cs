@@ -61,6 +61,20 @@ public sealed record VariacaoKpi(string Texto, LeituraKpi Leitura, string Rotulo
         return $"{(pct > 0m ? "+" : "−")}{Math.Abs(pct):0}% sobre {mes}";
     }
 
+    /// <summary>
+    /// A nota contra o mês anterior só para MÊS FECHADO (D164): o mês inteiro contra o mês anterior inteiro. O mês
+    /// em andamento, e o que nem começou, ficam sem nota: comparar dez dias de janeiro com dezembro inteiro dizia
+    /// "−100% sobre dez" de um mês que ainda não aconteceu.
+    /// </summary>
+    /// <param name="mes">O mês que a tela mostra (qualquer dia dele).</param>
+    /// <param name="hoje">O dia de hoje: o mês está fechado quando o último dia dele já passou.</param>
+    public static string? NotaSobreMesAnterior(decimal atual, decimal? anterior, DateOnly mes, DateOnly hoje)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        if (hoje <= inicio.AddMonths(1).AddDays(-1)) return null;
+        return NotaSobreMesAnterior(atual, anterior, inicio.AddMonths(-1));
+    }
+
     /// <summary>Mês abreviado em português, minúsculo ("nov"), para as notas de variação.</summary>
     public static string MesCurto(DateOnly mes) =>
         new[] { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" }[mes.Month - 1];
