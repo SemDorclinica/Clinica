@@ -430,7 +430,8 @@
 
     // Dez/2026 (#63): a equipe usa o endereço de homologação; a faixa vem do endereço, sem configuração
     // nova no servidor, e nunca aparece na produção nem nos apps instalados (host local).
-    private bool EmHomologacao => Navegacao.ToAbsoluteUri(Navegacao.Uri).Host.StartsWith("homologacao.", StringComparison.OrdinalIgnoreCase);
+    // D177: a MESMA regra que o servidor usa para não mandar nada ao paciente (AmbienteDoServidor).
+    private bool EmHomologacao => Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(Navegacao.ToAbsoluteUri(Navegacao.Uri).Host);
 
     // ----- o sino (out/2026) -----
     // A aba abre em "Não lidas" quando há o que ler e em "Todas" quando não há — abrir num

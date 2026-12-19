@@ -52,6 +52,9 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 
 builder.Services.AddClinica(conexao);
 builder.Services.AddSingleton(TimeProvider.System);
+// D177: a homologação se reconhece pelo endereço público, a mesma regra da faixa da moldura; nela, nada vai ao paciente.
+builder.Services.AddSingleton(new Clinica.Application.Servicos.AmbienteDoServidor(
+    Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(origemUri.Host)));
 builder.Services.AddScoped<SessaoDoPortalNaGestao>();
 // Desligada por padrão: o gerente entra só com a senha até ativar o segundo fator no portal.
 // Ligue (Gestao__ExigirSegundoFator=true) para a gestão abrir só para quem já ativou.
