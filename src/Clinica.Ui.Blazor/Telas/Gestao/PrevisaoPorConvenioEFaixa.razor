@@ -79,7 +79,7 @@
             </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(falta)" Icone="cofre" Tom="@(falta > 0m ? "aviso" : "sucesso")"
                  Nota="@(alem > 0m ? $"ainda a receber · {Formato.Dinheiro(alem)} pago além do previsto, à parte" : "ainda a receber")" />
-            <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="atendimentos; a parte sem preço fica fora" />
+            <Kpi Rotulo="@DemonstrativosDoMes.RotuloSemPreco" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a parte sem preço fica fora da previsão" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Por convênio e faixa">

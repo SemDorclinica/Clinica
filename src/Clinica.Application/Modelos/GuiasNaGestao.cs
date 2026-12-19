@@ -164,6 +164,13 @@ public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo,
 /// </summary>
 public static class PendenciasDoMes
 {
+    /// <summary>
+    /// D46: o cartão conta GUIAS a pedir sem preço. A Previsão tem um cartão parecido que conta
+    /// ATENDIMENTOS (<see cref="DemonstrativosDoMes.RotuloSemPreco"/>): com o mesmo nome, quem
+    /// compara as duas telas achava que uma delas errou.
+    /// </summary>
+    public const string RotuloSemPreco = "Guias sem preço";
+
     public static string Rotulo(JanelaDaPendencia j) => j switch
     {
         JanelaDaPendencia.Hoje => "Hoje",

@@ -50,7 +50,7 @@
         <section class="kpis" aria-label="Resumo das pendências">
             <Kpi Rotulo="Guias a pedir" Valor="@lista.Count.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@NotaDaJanela(PendenciasDoMes.AindaNoPrazo(lista, hoje))" />
             <Kpi Rotulo="Vencidas" Valor="@vencidas.ToString(Formato.PtBr)" Icone="alerta" Tom="@(vencidas > 0 ? "perigo" : "neutro")" Nota="passaram do prazo" />
-            <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
+            <Kpi Rotulo="@PendenciasDoMes.RotuloSemPreco" Valor="@semPreco.ToString(Formato.PtBr)" Icone="etiqueta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="a apurar" />
             <Kpi Rotulo="Operadoras sem prazo" Valor="@(_semPrazo?.Count.ToString(Formato.PtBr) ?? "—")" Icone="calendario" Tom="@(_semPrazo is { Count: > 0 } ? "aviso" : "neutro")" Nota="prazo de pagamento em aberto" />
         </section>
 

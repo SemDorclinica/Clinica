@@ -72,6 +72,9 @@ public sealed record ResumoDoDemonstrativo(decimal Previsto, decimal Recebido, d
 /// </summary>
 public static class DemonstrativosDoMes
 {
+    /// <summary>D46: o cartão da Previsão conta ATENDIMENTOS sem preço (as Pendências contam guias).</summary>
+    public const string RotuloSemPreco = "Atendimentos sem preço";
+
     /// <summary>Tolerância de centavos: arredondamento da operadora não vira "abaixo do previsto".</summary>
     public const decimal Tolerancia = 0.05m;
 
