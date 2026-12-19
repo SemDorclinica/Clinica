@@ -16,7 +16,8 @@ public sealed record SessoesSemRegraDoMedico(int ProfissionalId, string Profissi
 /// A conta da faixa "Sessões sem regra" da tela de Regras de repasse (Gestão, dez/2026). A fonte é o
 /// repasse do mês pelo ATENDIMENTO (<see cref="LinhaDoRepasseDoMes.Itens"/>): cada item sem regra é uma
 /// conta do item, e a sessão conta uma vez por grupo (médico, convênio e tipo), mesmo que tenha mais de
-/// um código. Não fala de guia: a regra pergunta quanto o médico recebe por sessão.
+/// um código. Não fala de guia: a regra pergunta quanto o médico recebe por sessão. O item que só está na
+/// lista pelo motivo (a sessão particular aguardando pagamento, D94) não conta como sem regra.
 /// </summary>
 public static class SessoesSemRegraNaTela
 {
@@ -25,7 +26,7 @@ public static class SessoesSemRegraNaTela
     public static IReadOnlyList<SessoesSemRegraDoMedico> Agrupar(IEnumerable<LinhaDoRepasseDoMes> linhas)
         => linhas
             .Select(l => new SessoesSemRegraDoMedico(l.ProfissionalId, l.Profissional,
-                l.Itens.Where(i => i.Regra is null)
+                l.Itens.Where(i => i.Regra is null && i.Motivo is null)
                     .GroupBy(i => (i.ConvenioCodigo, i.Convenio, i.TipoCodigo))
                     .Select(g => new SessoesSemRegraDeConvenio(g.Key.ConvenioCodigo, g.Key.Convenio, g.Key.TipoCodigo,
                         g.Select(i => i.AtendimentoId).Distinct().Count(), g.Min(i => i.Data)))
