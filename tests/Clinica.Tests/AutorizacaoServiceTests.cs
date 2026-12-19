@@ -296,6 +296,92 @@ public class AutorizacaoServiceTests : IDisposable
         evento.PacienteId.Should().Be(pacienteId);
     }
 
+    // D142 (homologação do PR 108): a Nova autorização da ficha mandava o TEXTO "_convenioCodigo"
+    // como convênio, e o serviço gravava. A senha em aberto só grava convênio do cadastro.
+    [Fact]
+    public async Task D142_codigo_fora_do_cadastro_na_senha_em_aberto_e_recusado_sem_gravar()
+    {
+        var pacienteId = await CriarPacienteAsync();
+
+        var acao = async () => await _autorizacoes.SalvarAsync(new AutorizacaoSessoes
+        {
+            PacienteId = pacienteId,
+            ConvenioCodigo = "_convenioCodigo",
+            DataEmissao = Emissao,
+            DataValidade = Validade,
+            QuantidadeAutorizada = 10
+        }, "recepcao");
+
+        await acao.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("O convênio \"_convenioCodigo\" não está no cadastro de convênios. Escolha o convênio do paciente na lista.");
+        _db.ChangeTracker.Clear();
+        (await _db.Autorizacoes.CountAsync()).Should().Be(0);
+        (await _db.Auditoria.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task D142_codigo_do_cadastro_escrito_de_outro_jeito_grava_como_o_cadastro_escreve_e_com_a_familia_dele()
+    {
+        var pacienteId = await CriarPacienteAsync();
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "CassiD142", Nome = "Cassi D142", Familia = Convenio.Personalizado, Ativo = true });
+        await _db.SaveChangesAsync();
+
+        foreach (var digitado in new[] { " petrobras ", "cassid142" })
+            await _autorizacoes.SalvarAsync(new AutorizacaoSessoes
+            {
+                PacienteId = pacienteId,
+                ConvenioCodigo = digitado,
+                Convenio = Convenio.UnimedPadrao, // a família que a tela manda não vale: vale a do cadastro
+                DataEmissao = Emissao,
+                DataValidade = Validade,
+                QuantidadeAutorizada = 10
+            });
+
+        _db.ChangeTracker.Clear();
+        (await _db.Autorizacoes.AsNoTracking().OrderBy(a => a.Id).ToListAsync())
+            .Select(a => (a.ConvenioCodigo, a.Convenio))
+            .Should().Equal(("Petrobras", Convenio.Petrobras), ("CassiD142", Convenio.Personalizado));
+    }
+
+    [Fact]
+    public async Task D142_editar_a_senha_que_ja_existe_continua_igual_e_a_gravada_errada_so_sai_encerrada()
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var amil = await CriarAutorizacaoAsync(pacienteId);
+        var errada = await CriarAutorizacaoAsync(pacienteId);
+        amil.Convenio = Convenio.Amil;
+        amil.ConvenioCodigo = "Amil";
+        errada.ConvenioCodigo = "_convenioCodigo"; // como ficou gravada desde 11/12
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        AutorizacaoSessoes Edicao(AutorizacaoSessoes a, int quantidade, bool encerrada = false) => new()
+        {
+            Id = a.Id,
+            PacienteId = pacienteId,
+            Numero = a.Numero,
+            Convenio = a.Convenio,
+            ConvenioCodigo = a.ConvenioCodigo,
+            DataEmissao = Emissao,
+            DataValidade = Validade,
+            QuantidadeAutorizada = quantidade,
+            Encerrada = encerrada
+        };
+
+        await _autorizacoes.SalvarAsync(Edicao(amil, 20));
+        var reaberta = async () => await _autorizacoes.SalvarAsync(Edicao(errada, 12));
+        await reaberta.Should().ThrowAsync<InvalidOperationException>().WithMessage("*não está no cadastro de convênios*");
+        _db.ChangeTracker.Clear();
+        await _autorizacoes.SalvarAsync(Edicao(errada, 10, encerrada: true));
+
+        _db.ChangeTracker.Clear();
+        var gravadas = await _db.Autorizacoes.AsNoTracking().ToDictionaryAsync(a => a.Id);
+        gravadas[amil.Id].Should().Match<AutorizacaoSessoes>(a =>
+            a.QuantidadeAutorizada == 20 && a.ConvenioCodigo == "Amil" && a.Convenio == Convenio.Amil && !a.Encerrada);
+        gravadas[errada.Id].Should().Match<AutorizacaoSessoes>(a =>
+            a.QuantidadeAutorizada == 10 && a.ConvenioCodigo == "_convenioCodigo" && a.Encerrada);
+    }
+
     public void Dispose()
     {
         _db.Dispose();
