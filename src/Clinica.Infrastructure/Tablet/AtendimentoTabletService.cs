@@ -252,7 +252,8 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             if (anterior is not null && anterior.ProfissionalId != u.ProfissionalId) throw new RecursoClinicoIndisponivel();
             var atual = Fotografar(anterior, anterior is null ? null : await Mapa(anterior.Id, ct));
             if (pedido.Evolucao.Id != atual.Id || pedido.Evolucao.Versao != atual.Versao)
-                throw new ConflitoClinicoTablet("O atendimento mudou em outro acesso. Seu texto continua na tela; confira a versão atual antes de salvar.");
+                throw new ConflitoClinicoTablet("O atendimento mudou em outro acesso. Seu texto continua na tela; confira a versão atual antes de salvar.",
+                    versaoAtual: atual);
             var p = pedido.Evolucao;
             ValidarTextos(20_000, p.HistoriaDoencaAtual, p.ExameFisico, p.Conduta, p.TextoEvolucao);
             ValidarTextos(1000,p.QueixaPrincipal,p.HipoteseDiagnostica,p.PlanoTerapeutico);

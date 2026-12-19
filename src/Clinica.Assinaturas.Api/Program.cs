@@ -256,7 +256,7 @@ app.Use(async(ctx,next)=>
         if(e is DbUpdateException persistencia)
             app.Logger.LogError("Falha de persistência do portal. Código {Codigo}; referência {Referencia}.",
                 FalhaPersistenciaTablet.Codigo(persistencia) ?? "indisponivel",ctx.TraceIdentifier);
-        await ctx.Response.WriteAsJsonAsync(new {erro=e switch {
+        await ctx.Response.WriteAsJsonAsync(CorpoDoErroTablet.De(e switch {
             // Rodada 2 (R7-D1): fora do login não houve senha nenhuma digitada; "usuário ou senha não conferem" fazia
             // quem voltou ao posto com o acesso vencido achar que errou a senha.
             UnauthorizedAccessException when !ctx.Request.Path.StartsWithSegments("/api/entrar")=>"Seu acesso expirou ou foi encerrado. Entre de novo.",
@@ -267,7 +267,7 @@ app.Use(async(ctx,next)=>
             AntiforgeryValidationException=>"A proteção da página expirou. Atualize antes de continuar.",
             DbUpdateException falha=>FalhaPersistenciaTablet.Mensagem(falha),
             InvalidOperationException validacao when ErroFormularioTablet.EhPublico(validacao)=>validacao.Message,
-            _=>"Confira os dados informados."}});
+            _=>"Confira os dados informados."}, e));
     }
     catch(Exception) when(!ctx.RequestAborted.IsCancellationRequested)
     {

@@ -149,6 +149,18 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         await Preparar();var p=await Pedido();await svc.SalvarAsync(sessao,horario.Id,p,default);
         await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.SalvarAsync(sessao,horario.Id,p with {Idempotencia=Guid.NewGuid()},default));
     }
+    // D165 (F11.4): a mesma sessão gravada antes noutro acesso — o conflito devolve a versão atual junto do erro,
+    // para o posto mostrar onde conferir (antes: "confira a versão atual" e nada para conferir).
+    [Fact] public async Task D165_conflito_de_versao_devolve_a_versao_atual_junto_do_erro()
+    {
+        await Preparar();var p=await Pedido();await svc.SalvarAsync(sessao,horario.Id,p,default);
+        var erro=await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.SalvarAsync(sessao,horario.Id,
+            p with {Idempotencia=Guid.NewGuid(),Evolucao=p.Evolucao with {TextoEvolucao="Texto do posto, escrito depois"}},default));
+        var atual=Assert.IsType<EvolucaoClinicaTablet>(erro.VersaoAtual);
+        Assert.Equal(p.Evolucao.TextoEvolucao,atual.TextoEvolucao);
+        Assert.Equal((await db.Evolucoes.SingleAsync()).Id,atual.Id);
+        Assert.NotEqual(p.Evolucao.Versao,atual.Versao);
+    }
     [Fact] public async Task Finalizacao_amarra_evolucao_atendimento_e_guias_sem_duplicar()
     {
         await Preparar();var p=(await Pedido()) with {Finalizar=true,HouveEnfermagem=false};
