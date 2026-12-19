@@ -64,9 +64,10 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
     /// <summary>
     /// Registra o que o convênio pagou PELO MÊS de atendimento (o crédito na conta), sem guia: uma
     /// entrada realizada com o convênio, a competência no 1º dia do mês e a referência do pagamento.
-    /// Recusa valor zerado, crédito no futuro e o particular.
+    /// Recusa valor zerado, crédito no futuro, o particular e o código que o catálogo não conhece
+    /// (homologação da 108, D67: o texto "_convenioDoPagamento" virava um convênio no caixa).
     /// </summary>
-    public Task<LancamentoFinanceiro> RegistrarPagamentoAsync(string convenioCodigo, DateOnly mes, DateOnly recebidoEm,
+    public async Task<LancamentoFinanceiro> RegistrarPagamentoAsync(string convenioCodigo, DateOnly mes, DateOnly recebidoEm,
         decimal valor, string? referencia, string? operador, DateOnly hoje, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(convenioCodigo)
@@ -74,18 +75,20 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
             throw new InvalidOperationException("Escolha o convênio que pagou.");
         if (valor <= 0m) throw new InvalidOperationException("Informe o valor que entrou na conta.");
         if (recebidoEm > hoje) throw new InvalidOperationException("A data do crédito está no futuro: registre quando o dinheiro entrar.");
+        var codigo = (await new ConvenioCatalogoService(repo).BuscarAsync(convenioCodigo, ct))?.Codigo
+            ?? throw new InvalidOperationException("Escolha o convênio que pagou.");
         var competencia = new DateOnly(mes.Year, mes.Month, 1);
-        var nome = CatalogoConvenios.NomeOuCodigo(convenioCodigo);
+        var nome = CatalogoConvenios.NomeOuCodigo(codigo);
         var refe = string.IsNullOrWhiteSpace(referencia) ? null : referencia.Trim();
-        return financeiro.LancarAsync(
+        return await financeiro.LancarAsync(
             data: competencia,
             tipo: TipoLancamento.Entrada,
             descricao: $"{nome} — pagamento dos atendimentos de {competencia.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)}",
             valor: valor,
             status: StatusLancamento.Realizado,
             formaPagamento: FormaPagamento.Convenio,
-            convenio: CatalogoConvenios.Familia(convenioCodigo),
-            convenioCodigo: convenioCodigo,
+            convenio: CatalogoConvenios.Familia(codigo),
+            convenioCodigo: codigo,
             dataPagamento: recebidoEm,
             operador: operador,
             ct: ct,

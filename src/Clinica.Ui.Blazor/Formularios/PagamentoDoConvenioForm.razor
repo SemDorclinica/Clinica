@@ -12,10 +12,11 @@
         <div class="campos">
             <Campo Rotulo="Convênio" Obrigatorio="true">
                 <select class="campo" aria-label="Convênio" value="@(_convenio ?? "")" @onchange="e => _convenio = e.Value?.ToString()">
-                    <option value="">Escolha</option>
+                    @* "selected" no próprio option: o value do select chega antes das opções e deixava a caixa em branco (D67). *@
+                    <option value="" selected="@string.IsNullOrEmpty(_convenio)">Escolha</option>
                     @foreach (var c in Convenios)
                     {
-                        <option value="@c.Codigo">@c.Nome</option>
+                        <option value="@c.Codigo" selected="@string.Equals(c.Codigo, _convenio, StringComparison.OrdinalIgnoreCase)">@c.Nome</option>
                     }
                 </select>
             </Campo>
