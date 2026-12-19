@@ -128,7 +128,19 @@
         {
             @if (DicaDoRecorte is { } dica)
             {
-                <div class="cartao-corpo secao-aba"><p class="texto-secundario descricao-aba">@dica</p></div>
+                <div class="cartao-corpo secao-aba">
+                    <p class="texto-secundario descricao-aba">@dica</p>
+                    @if (_atalhos.Count > 0)
+                    {
+                        @* Homologação do PR 108 (D23): as telas do setor que não cabem nas seis abas. Só aparece o que este app abre. *@
+                        <div class="estoque-atalhos">
+                            @foreach (var atalho in _atalhos)
+                            {
+                                <button type="button" class="link" @onclick="() => IrAsync(atalho.Chave)">@atalho.Rotulo<Icone Nome="direita" /></button>
+                            }
+                        </div>
+                    }
+                </div>
             }
             <div class="filtros">
                 <Campo Rotulo="Buscar produto, código de barras, fabricante, grupo ou local" Classe="busca-larga">
@@ -411,6 +423,15 @@
                 _ => null
     };
 
+    /// <summary>
+    /// As telas do setor Estoque e compras que não cabem nas seis abas do Gerente v2 (homologação do PR 108, D23):
+    /// sem elas no recorte de Movimentos, só abriam pelo endereço. Os rótulos são os do menu.
+    /// </summary>
+    private static readonly (string Chave, string Rotulo)[] AtalhosDosMovimentos =
+        [("estoque-materiais", "Materiais dos atendimentos"), ("estoque-custo", "Custo por sessão")];
+
+    private List<(string Chave, string Rotulo)> _atalhos = [];
+
     private static readonly (ModoMateriais Modo, string Nome)[] ModosMateriais =
         [(ModoMateriais.Desativado, "Desativado"), (ModoMateriais.Gestao, "Somente gestão"), (ModoMateriais.Equipe, "Gestão e consultório")];
 
@@ -467,10 +488,16 @@
             "custo" => Aba.Custo,
             _ => Aba.Itens
         };
+        _atalhos = Foco == "movimentos" ? AtalhosDosMovimentos.Where(a => Host.TemTela(a.Chave)).ToList() : [];
         return CarregarTudoAsync();
     }
 
     protected override Task AoVoltarAsync() => CarregarTudoAsync();
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
 
     private async Task CarregarTudoAsync()
     {

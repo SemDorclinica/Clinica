@@ -15,8 +15,13 @@ namespace Clinica.Gestao.Web.Hospedagem;
 public sealed class CatalogoDaGestao
 {
     public sealed record Aba(string Rotulo, string Chave);
+
+    /// <param name="Atalhos">
+    /// As telas do setor que não cabem nas abas (Gerente v2, D23): a busca as acha com o setor no caminho e elas
+    /// abrem com o setor aceso. Só os setores do v2 têm.
+    /// </param>
     public sealed record Item(string Chave, string Rotulo, string? Descricao, bool Oculto,
-        Permissao Requer, Permissao RequerAlgum, PerfilAcesso? PerfilExclusivo, Aba[] Abas, Type? Tela);
+        Permissao Requer, Permissao RequerAlgum, PerfilAcesso? PerfilExclusivo, Aba[] Abas, Type? Tela, Aba[] Atalhos);
     public sealed record Area(string Rotulo, string[] Itens);
 
     public IReadOnlyList<Area> Areas { get; }
@@ -38,10 +43,14 @@ public sealed class CatalogoDaGestao
                 Bits(i.GetProperty("requerAlgum")),
                 i.GetProperty("perfilExclusivo").ValueKind == JsonValueKind.String
                     ? Enum.Parse<PerfilAcesso>(i.GetProperty("perfilExclusivo").GetString()!) : null,
-                i.GetProperty("abas").EnumerateArray().Select(a => new Aba(a.GetProperty("rotulo").GetString()!, a.GetProperty("chave").GetString()!)).ToArray(),
-                Tipo(i.GetProperty("componente").ValueKind == JsonValueKind.String ? i.GetProperty("componente").GetString() : null)))
+                ListaDeAbas(i.GetProperty("abas")),
+                Tipo(i.GetProperty("componente").ValueKind == JsonValueKind.String ? i.GetProperty("componente").GetString() : null),
+                i.TryGetProperty("atalhos", out var atalhos) ? ListaDeAbas(atalhos) : []))
             .ToDictionary(i => i.Chave);
     }
+
+    private static Aba[] ListaDeAbas(JsonElement lista)
+        => lista.EnumerateArray().Select(a => new Aba(a.GetProperty("rotulo").GetString()!, a.GetProperty("chave").GetString()!)).ToArray();
 
     /// <summary>O catálogo de sempre, embutido na DLL.</summary>
     public static CatalogoDaGestao Embutido() => Ler("catalogo-gestao.json");

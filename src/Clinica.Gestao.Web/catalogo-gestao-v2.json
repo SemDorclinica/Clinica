@@ -1945,7 +1945,13 @@
       "chave": "guarda-prontuario"
      }
     ],
-    "componente": null
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Importar pacientes",
+      "chave": "importar-pacientes"
+     }
+    ]
    },
    {
     "chave": "v2-agenda",
@@ -2136,7 +2142,17 @@
       "chave": "estoque-compras"
      }
     ],
-    "componente": null
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Materiais dos atendimentos",
+      "chave": "estoque-materiais"
+     },
+     {
+      "rotulo": "Custo por sessão",
+      "chave": "estoque-custo"
+     }
+    ]
    },
    {
     "chave": "v2-guias",

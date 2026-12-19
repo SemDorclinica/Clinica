@@ -78,7 +78,11 @@ def mapa_v2(consts):
     rot = t[t.index('Rotulos ='):]
     rot = rot[:rot.index('};')]
     rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
-    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2
+    # As telas de um setor que não cabem nas seis abas (D23): a busca as acha com o setor no caminho.
+    ata = t[t.index('Atalhos ='):]
+    ata = ata[:ata.index('];')]
+    atalhos = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', ata)
+    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos
 
 
 def texto(s):
@@ -233,7 +237,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2 = mapa_v2(consts)
+        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos = mapa_v2(consts)
         for chave in fora_da_v2:
             itens.pop(chave, None)
             for i in itens.values():
@@ -247,6 +251,11 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         if chave_rel in itens:
             ja = {a['chave'] for a in itens[chave_rel]['abas']}
             itens[chave_rel]['abas'] = itens[chave_rel]['abas'] + [a for a in abas_rel if a['chave'] in itens and a['chave'] not in ja]
+        # O atalho é de uma tela que existe, sem linha na barra e que não é aba de setor: senão seria a segunda porta.
+        das_abas = {a['chave'] for st in setores for a in st['abas']}
+        for setor, chave in atalhos:
+            if setor not in {st['chave'] for st in setores} or chave not in itens or not itens[chave]['oculto'] or chave in das_abas:
+                raise ValueError(f'Atalho inválido em NavegacaoGerenteV2.Atalhos: ({setor}, {chave})')
         for st in setores:
             base = [itens[a['chave']] for a in st['abas'] if a['chave'] in itens]
             sem_exigencia = any(not (b['requer'] or b['requerAlgum']) for b in base)
@@ -256,6 +265,9 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 'requer': [], 'requerAlgum': [] if sem_exigencia else bits, 'perfilExclusivo': None,
                 'abas': st['abas'], 'componente': None, '_inicial': st['chave'] == setores[0]['chave'],
             }
+            do_setor = [{'rotulo': itens[c]['rotulo'], 'chave': c} for s, c in atalhos if s == st['chave']]
+            if do_setor:
+                itens[st['chave']]['atalhos'] = do_setor
             area_de[st['chave']] = 'Gestão'
     # Na barra: o item visível que não é aba de outro item visível (a aba já aparece dentro do pai).
     visiveis = [i for i in itens.values() if not i['oculto']]

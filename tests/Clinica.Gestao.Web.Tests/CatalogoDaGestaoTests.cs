@@ -384,7 +384,7 @@ public sealed class CatalogoDaGestaoTests
             ["faturamento-resumo"] = "Consultar guias",
             // A produção por GUIAS baixadas nem existe na v2 (dez/2026): a Gestão mede pela "Produção pela tabela".
             ["producao"] = "fora da v2",
-            // Uma vez só, na implantação.
+            // Uma vez só, na implantação: atalho da Administração (D23).
             ["importar-pacientes"] = "uso de uma vez",
         };
         static HashSet<string> NoMenu(CatalogoDaGestao c) => c.Todos.Where(i => !i.Oculto)
@@ -435,6 +435,27 @@ public sealed class CatalogoDaGestaoTests
             var item = CatalogoV2.ItemDe(chave);
             Assert.True(item is not null && (item.Tela is not null || item.Abas.Length > 0), $"A chave antiga {chave} não abre nada.");
         }
+    }
+
+    /// <summary>
+    /// Homologação do PR 108 (D23): o atalho é de uma tela que existe e não tem linha nem aba (senão seria a segunda
+    /// porta, regra 1), mora num setor da barra e leva o nome da própria tela. O catálogo de antes não tem atalho.
+    /// </summary>
+    [Fact]
+    public void Os_atalhos_do_v2_sao_telas_sem_linha_nem_aba_num_setor_da_barra()
+    {
+        var abas = CatalogoV2.Todos.Where(i => !i.Oculto).SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
+        var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos.Select(a => (Setor: i, Atalho: a))).ToList();
+        Assert.Equal(["estoque-custo", "estoque-materiais", "importar-pacientes"], atalhos.Select(x => x.Atalho.Chave).Order());
+        foreach (var (setor, atalho) in atalhos)
+        {
+            var tela = CatalogoV2.ItemDe(atalho.Chave)!;
+            Assert.True(tela.Oculto && tela.Tela is not null, $"{atalho.Chave} não é tela sem linha na barra.");
+            Assert.Equal(tela.Rotulo, atalho.Rotulo);
+            Assert.DoesNotContain(atalho.Chave, abas);
+            Assert.Contains(setor.Chave, CatalogoV2.Areas[0].Itens);
+        }
+        Assert.Empty(Catalogo.Todos.SelectMany(i => i.Atalhos));
     }
 
     [Fact]

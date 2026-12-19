@@ -87,6 +87,17 @@ public static class NavegacaoGerenteV2
             ("Guarda do prontuário", "guarda-prontuario")),
     ];
 
+    /// <summary>
+    /// As telas de um setor que não cabem nas seis abas (homologação do PR 108, D23: Materiais dos atendimentos e
+    /// Custo por sessão só abriam pelo endereço, e a Importação de pacientes, que "segue pela busca", a busca não
+    /// achava). Na gestão web a busca as acha com o setor no caminho, e elas abrem com o setor aceso e nenhuma aba
+    /// ativa; o rótulo é o da própria tela. Quem lê isto é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Setor, string Chave)> Atalhos =
+    [
+        ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"), ("v2-administracao", "importar-pacientes")
+    ];
+
     /// <summary>A chave do composto Relacionamento da Recepção (<c>ModuloRecepcao.ChaveGrupoRelacionamento</c>).</summary>
     public const string ChaveDoRelacionamento = "relacionamento";
 
@@ -116,7 +127,8 @@ public static class NavegacaoGerenteV2
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",
         // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
-        // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca.
+        // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca
+        // (um dos Atalhos da Administração).
         "importar-pacientes"
     };
 

@@ -193,11 +193,13 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             Mostrar(abas[0].Chave);
             return;
         }
-        // A chave é aba de um item da barra? Abre o pai, na aba certa.
+        // A chave é aba de um item da barra? Abre o pai, na aba certa. É atalho de um setor (D23)? Abre com o setor
+        // aceso e NENHUMA aba ativa (índice -1): a tela não é uma das abas, e acender uma diria que é.
         var visiveis = Barra.SelectMany(g => g.Itens).Select(i => i.Chave).ToHashSet();
         _pai = _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && AbasVisiveis(p).Any(a => a.Chave == chave))
+               ?? _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && p.Atalhos.Any(a => a.Chave == chave))
                ?? (visiveis.Contains(chave) ? item : null);
-        _aba = _pai is null ? 0 : Math.Max(0, AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave));
+        _aba = _pai is null ? 0 : AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave);
         Mostrar(chave);
     }
 
@@ -259,6 +261,15 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                     // a busca levaria a uma aba da gestão com o nome de outro lugar.
                     var nomeVale = !Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase));
                     if ((Casa(a.Rotulo) || (nomeVale && Casa(nome))) && vistas.Add(a.Chave))
+                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                    else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
+                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                }
+                // Homologação do PR 108 (D23): a tela do setor que não cabe nas abas (Materiais dos atendimentos,
+                // Custo por sessão) só abria pelo endereço. O atalho se acha como a aba, com o setor no caminho.
+                foreach (var a in i.Atalhos.Where(a => Conhece(a.Chave)))
+                {
+                    if (Casa(a.Rotulo) && vistas.Add(a.Chave))
                         porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
                     else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
                         porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
