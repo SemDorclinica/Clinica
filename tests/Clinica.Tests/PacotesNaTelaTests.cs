@@ -283,6 +283,30 @@ public class PacotesNaTelaTests
     }
 
     [Fact]
+    public void D138_vender_pacote_diz_o_que_falta_de_uma_vez_e_a_previa_diz_total_parcela_e_forma()
+    {
+        var ptBr = new System.Globalization.CultureInfo("pt-BR");
+        var antes = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = ptBr;
+        try
+        {
+            // Os campos que faltam aparecem juntos.
+            PacotesNaTela.ConferirVenda(null, null, false, null, Hoje, AVista(), out _, out _, out var erro).Should().BeFalse();
+            erro.Should().Contain("Escolha o paciente").And.Contain("Escolha o pacote");
+
+            // A prévia diz o valor de cada parcela, o total e a forma do que é pago agora.
+            PacotesNaTela.Previa("1000", null, Hoje, APrazo(null, "2")).Should()
+                .Contain("2 parcelas de R$ 500,00 (total R$ 1.000,00)");
+            PacotesNaTela.Previa("1", null, Hoje, AVista(FormaPagamento.Pix)).Should().Be("Vai gravar: à vista, R$ 1,00, em PIX.");
+
+            // A dica bate com o campo.
+            PacotesNaTela.DicaDoValor(null, 1000m).Should().Be("Em branco, vale o de tabela.");
+            PacotesNaTela.DicaDoValor("1000,00", 1000m).Should().NotContain("Em branco").And.Contain("R$ 1.000,00");
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = antes; }
+    }
+
+    [Fact]
     public void Venda_confere_na_ordem_do_WPF_paciente_pacote_valor_e_pagamento()
     {
         var opcao = new OpcaoDePacote(1, "Pacote", 1000m);

@@ -549,9 +549,11 @@ public static class PacotesNaTela
             if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra", DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
                 return dataRuim;
             var desenho = ParcelasDaVenda.Desenhar(valor.Value, dataCompra, Pagamento(escolha));
+            // D138: a prévia diz também a forma do que é pago agora ("à vista, R$ 1,00, no Pix").
+            var forma = desenho.Any(p => p.PagaAgora) && escolha.Forma is { } f ? $", em {RotulosEnum.De(f)}" : "";
             return desenho.Count == 0
                 ? "Pacote sem valor: nada a receber."
-                : "Vai gravar: " + ParcelasDaVenda.Resumir(desenho) + ".";
+                : "Vai gravar: " + ParcelasDaVenda.Resumir(desenho) + forma + ".";
         }
         catch (InvalidOperationException ex)
         {
@@ -571,23 +573,22 @@ public static class PacotesNaTela
     {
         valor = null;
         pagamento = null;
-        if (pacienteId is null)
-        {
-            erro = "Escolha o paciente que está comprando.";
-            return false;
-        }
+        // D138: o que falta de paciente, pacote e data aparece DE UMA VEZ, não um erro por clique.
+        var faltas = new List<string>();
+        if (pacienteId is null) faltas.Add("Escolha o paciente que está comprando.");
         if (pacote is null)
         {
             // Catálogo vazio não é "escolha o pacote": é "não há pacote para escolher".
-            erro = catalogoVazio
+            faltas.Add(catalogoVazio
                 ? "Não há pacote no catálogo para vender. Cadastre o primeiro — o botão está aí em cima."
-                : "Escolha o pacote.";
-            return false;
+                : "Escolha o pacote.");
         }
         if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra",
                 DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
+            faltas.Add(dataRuim);
+        if (faltas.Count > 0 || pacote is null)
         {
-            erro = dataRuim;
+            erro = string.Join(" ", faltas);
             return false;
         }
         try
@@ -610,6 +611,15 @@ public static class PacotesNaTela
         erro = null;
         return true;
     }
+
+    /// <summary>
+    /// D138: a dica do "Valor cobrado" bate com o campo — em branco vale o de tabela; preenchido, diz qual é o de
+    /// tabela, para a pessoa saber se mudou.
+    /// </summary>
+    public static string DicaDoValor(string? valorCobrado, decimal? valorDeTabela)
+        => string.IsNullOrWhiteSpace(valorCobrado) || valorDeTabela is null
+            ? "Em branco, vale o de tabela."
+            : $"O de tabela é {valorDeTabela.Value.ToString("C", PtBr)}; mude só se a venda for por outro valor.";
 
     /// <summary>O valor de tabela no campo, quando o pacote é escolhido (continua editável).</summary>
     public static string ParaCampo(decimal valor) => valor.ToString("0.00", PtBr);

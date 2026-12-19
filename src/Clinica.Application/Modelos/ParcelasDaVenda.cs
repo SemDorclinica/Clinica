@@ -190,7 +190,10 @@ public static class ParcelasDaVenda
 
         var parcelas = previstas.Count == 1
             ? $"1 parcela de {previstas[0].Valor:C} vencendo {previstas[0].Vencimento:dd/MM/yyyy}"
-            : $"{previstas.Count} parcelas ({previstas.Sum(p => p.Valor):C}) a partir de {previstas[0].Vencimento:dd/MM/yyyy}";
+            // D138: "2 parcelas (R$ 1.000,00)" não dizia que era o total; agora diz o valor de cada uma e o total.
+            : previstas.All(p => p.Valor == previstas[0].Valor)
+                ? $"{previstas.Count} parcelas de {previstas[0].Valor:C} (total {previstas.Sum(p => p.Valor):C}) a partir de {previstas[0].Vencimento:dd/MM/yyyy}"
+                : $"{previstas.Count} parcelas, total {previstas.Sum(p => p.Valor):C}, a partir de {previstas[0].Vencimento:dd/MM/yyyy}";
 
         return agora > 0m ? $"entrada {agora:C} + {parcelas}" : parcelas;
     }

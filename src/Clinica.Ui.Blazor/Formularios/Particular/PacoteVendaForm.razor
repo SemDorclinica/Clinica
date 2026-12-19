@@ -63,7 +63,7 @@
             <Campo Rotulo="Data da compra">
                 <input type="date" class="campo" @bind="_dataCompra" />
             </Campo>
-            <Campo Rotulo="Valor cobrado" Dica="Em branco, vale o de tabela.">
+            <Campo Rotulo="Valor cobrado" Dica="@PacotesNaTela.DicaDoValor(_valorCobrado, _pacote?.Valor)">
                 <input class="campo valor" @bind="_valorCobrado" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="Ex.: 1.500,00" />
             </Campo>
         </div>
