@@ -253,6 +253,9 @@ public sealed class DinheiroNaTelaTests : IDisposable
         (await servico.CompetenciaDoMesAsync(2026, 10)).AtendimentosDeConvenioSemValor.Should().Be(3);
 
         // O convênio registrou o pagamento do mês (Demonstrativos): os atendimentos dele têm valor.
+        // O "Unimed" entra no catálogo: o pagamento recusa o código que ele não conhece (D67).
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "Unimed", Nome = "Unimed Costa do Sol", Familia = Convenio.UnimedPadrao, Ativo = true });
+        await _db.SaveChangesAsync();
         var financeiro = new FinanceiroService(_repo);
         await new DemonstrativosService(_repo, new PrecoConvenioService(_repo),
                 new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo)), financeiro)

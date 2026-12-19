@@ -72,6 +72,19 @@ public sealed class RepasseService
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
             throw new InvalidOperationException("Tipo de guia inválido.");
 
+        // D82 (homologação do PR 108): o atalho "Cadastrar regra" gravava o TEXTO "_preConvenio" como
+        // convênio, e a regra não alcançava sessão nenhuma. Regra que paga tem convênio do cadastro, com
+        // o código como o cadastro o escreve. A desativada passa: é assim que a regra errada sai de cena.
+        // O particular do repasse vale sempre: é o código de toda sessão particular (DoMesAsync), mesmo
+        // onde o particular do cadastro foi criado à mão com outro código.
+        var convenioCodigo = Limpar(dados.ConvenioCodigo);
+        if (dados.Ativa && convenioCodigo is not null)
+            convenioCodigo = (await new ConvenioCatalogoService(_repo).BuscarAsync(convenioCodigo, ct))?.Codigo
+                ?? (string.Equals(convenioCodigo, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                    ? RegraDoRepasse.CodigoParticular : null)
+                ?? throw new InvalidOperationException(
+                    $"O convênio \"{convenioCodigo}\" não está no cadastro de convênios. Escolha um convênio da lista ou \"Todos os convênios\".");
+
         // A31 (homologação 11/12/2026): a MESMA regra (médico, convênio, tipo, modalidade) com
         // outro valor e vigência sobreposta gravava sem aviso, e o fechamento escolhia uma das
         // duas. Mudar o valor a partir de uma data é o Reajuste, que encerra a anterior.
@@ -79,7 +92,7 @@ public sealed class RepasseService
         {
             var igual = (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).FirstOrDefault(r =>
                 r.Id != dados.Id && r.Ativa
-                && string.Equals(Limpar(r.ConvenioCodigo), Limpar(dados.ConvenioCodigo), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Limpar(r.ConvenioCodigo), convenioCodigo, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
                 && r.TipoGuia == dados.TipoGuia
                 && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
@@ -106,7 +119,7 @@ public sealed class RepasseService
         destino.ValorPorAtendimento =
             dados.Base == BaseRepasse.ValorPorAtendimento ? dados.ValorPorAtendimento : null;
         destino.ModalidadeCodigo = Limpar(dados.ModalidadeCodigo);
-        destino.ConvenioCodigo = Limpar(dados.ConvenioCodigo);
+        destino.ConvenioCodigo = convenioCodigo;
         // Lugar 3 do CLAUDE.md: a cópia é campo a campo, e o que não estiver aqui é apagado
         // na primeira EDIÇÃO (a criação funciona, o que esconde o defeito).
         destino.TipoGuia = dados.TipoGuia;
@@ -512,7 +525,7 @@ public sealed class RepasseService
                         : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
                     itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
                         CatalogoConvenios.NomeOuCodigo(convenio), Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo),
-                        preco, valor, regra?.Descricao, convenio, c.Tipo));
+                        preco, valor, regra?.Descricao, convenio, c.Tipo, regra?.Base));
                 }
                 continue;
             }
@@ -542,8 +555,9 @@ public sealed class RepasseService
 
     /// <summary>
     /// Apura o repasse do MÊS de um profissional pelo atendimento: grava a apuração e a saída PREVISTA
-    /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, sessão que o fechamento por guia recebida já
-    /// pagou, e valor zero.
+    /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, código de convênio sem preço na tabela numa
+    /// regra de percentual (sairia R$ 0,00 e o mês fecharia assim, D98), valor zero e sessão que o
+    /// fechamento por guia recebida já pagou.
     /// </summary>
     public async Task<RepasseApurado> ApurarDoMesAsync(
         int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
@@ -557,6 +571,8 @@ public sealed class RepasseService
                 + "Cancele-o antes de apurar de novo.");
         if (linha.Situacao == Modelos.SituacaoDoRepasseDoMes.SemRegra)
             throw new InvalidOperationException("Cadastre a regra de repasse deste profissional antes de apurar.");
+        if (linha.SessoesSemPrecoNoPercentual > 0)
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemPrecoNoPercentual(linha.SessoesSemPrecoNoPercentual));
         if (linha.Calculado <= 0m)
             throw new InvalidOperationException("O repasse calculado ficou em zero — não há o que pagar neste mês.");
         await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);

@@ -127,4 +127,43 @@ public class GuiasNaGestaoTests
         ApuracaoDosAtendimentos.Valor(semPreco.Single(a => a.ConvenioCodigo == "Petrobras")).Should().BeNull("sem preço nenhum não é R$ 0,00");
         ApuracaoDosAtendimentos.Valor(semPreco.Single(a => a.ConvenioCodigo == "Amil")).Should().Be(30m, "a parte com preço aparece");
     }
+
+    /// <summary>
+    /// Homologação do PR 108, D95: os R$ 10,00 de teste do F1.4 esvaziavam A receber, com a Unimed ainda
+    /// devendo quase tudo. O convênio só sai da fila quando o recebido do mês cobre o previsto pela tabela.
+    /// </summary>
+    [Fact]
+    public void D95_pagamento_parcial_deixa_o_convenio_em_A_receber_e_o_que_falta_bate_com_o_Demonstrativos_e_a_Previsao()
+    {
+        var atendimentos = Atendimentos();
+        static PagamentoDoConvenio Unimed(decimal valor) => new(9, "Unimed", new DateOnly(2026, 12, 1), Hoje, valor, null, null);
+
+        PagamentoDoConvenio[] parcial = [Unimed(10m)];
+        var fila = ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, parcial);
+        fila.Should().HaveCount(5, "R$ 10,00 de R$ 212,66 não tiram a Unimed da fila");
+        fila.Should().Contain(a => a.ConvenioCodigo == "Petrobras", "quem não pagou nada fica, mesmo sem preço nenhum");
+        var recebido = ApuracaoDosAtendimentos.RecebidoNaFila(fila, parcial);
+        recebido.Should().Be(10m);
+        var falta = fila.Sum(a => a.Valor) - recebido;
+        falta.Should().Be(312.66m);
+
+        // O mesmo que falta no Demonstrativos (abaixo do previsto mais o de quem não pagou) e na Previsão.
+        var demonstrativo = DemonstrativosDoMes.Resumir(DemonstrativosDoMes.Montar(
+            atendimentos.Select(a => new AtendimentoNoDemonstrativo(a.AtendimentoId, a.ConvenioCodigo, a.Paciente, a.Data, [],
+                a.Valor, a.SemPreco, 0m)),
+            parcial));
+        (demonstrativo.AbaixoDoPrevisto + demonstrativo.FaltaReceber).Should().Be(falta);
+        DemonstrativosDoMes.AplicarNaPrevisao(PrevisaoPorFaixa.Montar(atendimentos, Hoje), parcial)
+            .Sum(l => l.Diferenca).Should().Be(falta);
+
+        // Inteiro, inclusive na tolerância de centavos do Demonstrativos: a Unimed sai, e só ela.
+        foreach (var inteiro in new[] { 212.66m, 212.62m, 300m })
+        {
+            var quitada = ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Unimed(inteiro)]);
+            quitada.Select(a => a.ConvenioCodigo).Should().BeEquivalentTo(["Amil", "Petrobras", "Amil"], $"R$ {inteiro} cobre a Unimed");
+            ApuracaoDosAtendimentos.RecebidoNaFila(quitada, [Unimed(inteiro)]).Should().Be(0m, "o que saiu da fila não desconta de quem ficou");
+        }
+        ApuracaoDosAtendimentos.Filtrar(atendimentos, VisaoDaApuracao.Fila, [Unimed(212.60m)])
+            .Should().HaveCount(5, "seis centavos abaixo já é abaixo do previsto no Demonstrativos");
+    }
 }

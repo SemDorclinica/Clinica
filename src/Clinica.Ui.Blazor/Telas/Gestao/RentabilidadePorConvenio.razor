@@ -87,7 +87,8 @@
                         <tbody>
                             @foreach (var l in p.Linhas)
                             {
-                                <tr @key="l.Convenio">
+                                @* A chave é o CÓDIGO: o nome se repete, e chave repetida derrubava a sessão na segunda pintura (D110). *@
+                                <tr @key="l.Codigo">
                                     <td>
                                         <span class="principal" title="@l.Convenio">@l.Convenio</span>
                                         <span class="secundario @(l.TemPendencia ? "rent-pendente" : null)">@l.Pendencias</span>

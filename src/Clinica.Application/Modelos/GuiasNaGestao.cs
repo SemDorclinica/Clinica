@@ -190,8 +190,9 @@ public enum VisaoDaApuracao { Fila, Todos, SemPreco }
 
 /// <summary>
 /// Atendimentos e apuração, uma linha por ATENDIMENTO de convênio realizado (os mesmos da Previsão e da
-/// Produção pela tabela; nunca a guia). "A receber" é o atendimento cujo convênio ainda não registrou o
-/// pagamento do mês em Demonstrativos; "Sem preço", o que tem alguma parte sem preço na tabela.
+/// Produção pela tabela; nunca a guia). "A receber" é o atendimento cujo convênio ainda não recebeu no mês
+/// o previsto pela tabela (pagamentos registrados em Demonstrativos); "Sem preço", o que tem alguma parte
+/// sem preço na tabela.
 /// </summary>
 public static class ApuracaoDosAtendimentos
 {
@@ -205,16 +206,46 @@ public static class ApuracaoDosAtendimentos
     public static IReadOnlyList<AtendimentoNaPrevisao> Filtrar(IReadOnlyList<AtendimentoNaPrevisao> atendimentos, VisaoDaApuracao visao,
         IEnumerable<PagamentoDoConvenio>? pagamentos = null)
     {
-        var pagaram = (pagamentos ?? []).Where(p => p.Valor > 0m).Select(p => p.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var quitados = visao == VisaoDaApuracao.Fila ? ConveniosQuitados(atendimentos, pagamentos) : [];
         return atendimentos.Where(a => visao switch
             {
-                VisaoDaApuracao.Fila => !pagaram.Contains(a.ConvenioCodigo),
+                VisaoDaApuracao.Fila => !quitados.Contains(a.ConvenioCodigo),
                 VisaoDaApuracao.SemPreco => a.SemPreco,
                 _ => true
             })
             .OrderByDescending(a => a.Data).ThenBy(a => a.Paciente, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>
+    /// Os convênios que já receberam no mês o previsto pela tabela, com a tolerância do Demonstrativos (o
+    /// Pago e o Acima do previsto de lá). O pagamento parcial não tira o convênio da fila, e quem não pagou
+    /// nada fica nela, mesmo sem preço nenhum (homologação do PR 108, D95).
+    /// </summary>
+    public static HashSet<string> ConveniosQuitados(IReadOnlyList<AtendimentoNaPrevisao> atendimentos,
+        IEnumerable<PagamentoDoConvenio>? pagamentos)
+    {
+        var pago = PagoPorConvenio(pagamentos);
+        return atendimentos.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .Where(g => pago.TryGetValue(g.Key, out var p) && p >= g.Sum(a => a.Valor) - DemonstrativosDoMes.Tolerancia)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// O que já entrou no mês dos convênios que continuam em "A receber". O total pela tabela menos isto é
+    /// o que falta receber, o mesmo do Demonstrativos e da Previsão.
+    /// </summary>
+    public static decimal RecebidoNaFila(IReadOnlyList<AtendimentoNaPrevisao> fila, IEnumerable<PagamentoDoConvenio>? pagamentos)
+    {
+        var naFila = fila.Select(a => a.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return PagoPorConvenio(pagamentos).Where(kv => naFila.Contains(kv.Key)).Sum(kv => kv.Value);
+    }
+
+    private static Dictionary<string, decimal> PagoPorConvenio(IEnumerable<PagamentoDoConvenio>? pagamentos)
+        => (pagamentos ?? []).Where(p => p.Valor > 0m)
+            .GroupBy(p => p.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Valor), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>O valor da linha: o que tem preço; sem preço nenhum, nulo ("sem preço", nunca R$ 0,00).</summary>
     public static decimal? Valor(AtendimentoNaPrevisao a) => a.SemPreco && a.Valor <= 0m ? null : a.Valor;

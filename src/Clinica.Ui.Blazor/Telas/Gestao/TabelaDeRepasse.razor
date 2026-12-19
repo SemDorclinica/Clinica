@@ -51,7 +51,7 @@
                         <div class="tabrep-chips">
                             @foreach (var c in m.Convenios)
                             {
-                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.Tipo)"
+                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.Tipo, c.PrimeiraSessao)"
                                         title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de atendimento" : "Seu acesso não permite mexer nos repasses.")"
                                         aria-label="@($"Cadastrar regra de {m.Profissional} para {SessoesSemRegraNaTela.Rotulo(c)}")"><Icone Nome="mais" />@SessoesSemRegraNaTela.Rotulo(c)</button>
                             }
@@ -159,8 +159,9 @@
 
 @if (_formulario)
 {
-    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
-                      AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
+    @* "@" no ConvenioCodigo: num parâmetro string, sem ele o Razor passa o TEXTO "_preConvenio" (D82). *@
+    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="@_preConvenio" TipoGuia="_preTipo"
+                      VigenteDe="_preVigenteDe" AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
 }
 @if (_reajustando is { } linha)
 {
@@ -186,6 +187,7 @@
     private int? _preProfissional;
     private string? _preConvenio;
     private TipoCodigo? _preTipo;
+    private DateOnly? _preVigenteDe;
     private LinhaDaRegraRepasse? _reajustando;
 
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
@@ -262,13 +264,19 @@
         Refiltrar();
     }
 
-    private void Nova(int? profissionalId = null, string? convenioCodigo = null, TipoCodigo? tipo = null)
+    /// <summary>
+    /// A Nova regra abre em branco. O atalho das Sessões sem regra abre com o médico, o convênio e o
+    /// tipo do grupo, e a vigência começa no dia da primeira sessão dele no mês (D83): começando hoje,
+    /// a regra não alcançava as sessões que pediram o atalho.
+    /// </summary>
+    private void Nova(int? profissionalId = null, string? convenioCodigo = null, TipoCodigo? tipo = null, DateOnly? vigenteDe = null)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         _editando = null;
         _preProfissional = profissionalId;
         _preConvenio = convenioCodigo;
         _preTipo = tipo;
+        _preVigenteDe = vigenteDe;
         _formulario = true;
     }
 
@@ -279,6 +287,7 @@
         _preProfissional = null;
         _preConvenio = null;
         _preTipo = null;
+        _preVigenteDe = null;
         _formulario = true;
     }
 

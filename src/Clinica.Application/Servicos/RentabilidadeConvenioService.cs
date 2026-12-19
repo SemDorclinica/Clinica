@@ -99,9 +99,12 @@ public sealed class RentabilidadeConvenioService
         {
             var ats = atendimentos.Where(a => string.Equals(a.ConvenioChave, chave, StringComparison.OrdinalIgnoreCase)).ToList();
             var pagos = pagamentos.Where(l => string.Equals(l.ConvenioCodigo, chave, StringComparison.OrdinalIgnoreCase)).ToList();
+            // O código que o cadastro não conhece aparece como está, como na Previsão e nos
+            // Demonstrativos: o Nome() o chamaria pela família padrão e afirmaria a operadora errada
+            // (homologação do PR 108, D111).
             return new RentabilidadeConvenio(
                 chave,
-                CatalogoConvenios.Nome(chave),
+                CatalogoConvenios.NomeOuCodigo(chave),
                 ats.Count,
                 ats.Sum(a => a.ValorTabela),
                 ats.Count(a => a.SemPreco),

@@ -137,7 +137,8 @@
 
 @if (_pagamentoAberto)
 {
-    <PagamentoDoConvenioForm Mes="_mes" Convenios="_convenios" ConvenioInicial="_convenioDoPagamento"
+    @* "@" no ConvenioInicial: num parâmetro string, sem ele o Razor passa o TEXTO "_convenioDoPagamento" (D67). *@
+    <PagamentoDoConvenioForm Mes="_mes" Convenios="_convenios" ConvenioInicial="@_convenioDoPagamento"
                              AoConcluir="PagamentoRegistradoAsync" AoFechar="() => _pagamentoAberto = false" />
 }
 

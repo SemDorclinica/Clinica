@@ -109,10 +109,34 @@ public class DemonstrativosDoMesTests : IDisposable
         _conn.Open();
         _db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
         _db.Database.EnsureCreated();
+        // O "Unimed" destes testes está no catálogo: o pagamento recusa o código que ele não conhece (D67).
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "Unimed", Nome = "Unimed Costa do Sol", Familia = Convenio.UnimedPadrao, Ativo = true });
+        _db.SaveChanges();
         _repo = new ClinicaRepositorio(_db);
     }
 
     public void Dispose() { _db.Dispose(); _conn.Dispose(); }
+
+    /// <summary>
+    /// Homologação do PR 108 (D67): o formulário mandava o TEXTO "_convenioDoPagamento" como convênio, e o
+    /// serviço gravava o pagamento nele. Código que o catálogo não conhece é recusado sem lançar nada; o
+    /// conhecido entra com o código como está no catálogo.
+    /// </summary>
+    [Fact]
+    public async Task Pagamento_em_codigo_fora_do_catalogo_e_recusado_e_nada_entra_no_caixa()
+    {
+        var precos = new PrecoConvenioService(_repo);
+        var previsao = new PrevisaoDeRecebimentoService(_repo, precos, new ParametrosService(_repo));
+        var servico = new DemonstrativosService(_repo, precos, previsao, new FinanceiroService(_repo));
+
+        await FluentActions.Awaiting(() => servico.RegistrarPagamentoAsync("_convenioDoPagamento", Hoje, Hoje, 120m, null, "gerente", Hoje))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("Escolha o convênio que pagou.");
+        (await _db.Lancamentos.CountAsync()).Should().Be(0);
+
+        var lancado = await servico.RegistrarPagamentoAsync(" unimed ", Hoje, Hoje, 120m, null, "gerente", Hoje);
+        lancado.ConvenioCodigo.Should().Be("Unimed");
+        (await previsao.PagamentosDoConvenioAsync(Hoje)).Should().ContainSingle().Which.ConvenioCodigo.Should().Be("Unimed");
+    }
 
     [Fact]
     public async Task Sem_baixa_de_guia_o_atendimento_conta_e_o_pagamento_registrado_e_o_recebido_da_previsao()
