@@ -242,18 +242,38 @@ window.gestaoWeb = {
     if (proximo) proximo.focus();
   }, false);
 
-  let origem = null; // { modal, botao }
+  // D146 (homologação do PR 108, F8.2): o botão que abriu pode sumir com o que o formulário gravou (o "Fechar
+  // sessão" sai da linha quando a sessão fecha), às vezes no desenho seguinte ao que fecha o formulário. Aí o foco
+  // fica na MESMA linha da lista, no último controle dela (o "⋯"), e o próximo Tab segue para a linha seguinte.
+  const focaveis = 'button:not([disabled]), a[href], input:not([disabled]):not([type=hidden]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const semFoco = () => document.activeElement === document.body || !document.activeElement;
+  let origem = null; // { modal, botao, linha }
+  let devolvido = null; // { botao, linha, ate }: o foco devolvido, vigiado por um instante
+  const naLinha = linha => {
+    const opcoes = linha && linha.isConnected ? [...linha.querySelectorAll(focaveis)] : [];
+    const ultimo = opcoes[opcoes.length - 1];
+    if (ultimo) ultimo.focus();
+  };
   document.addEventListener('focusin', e => {
     const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
     if (!modal || (origem && origem.modal === modal)) return;
     const antes = e.relatedTarget;
-    if (antes && !antes.closest('.modal')) origem = { modal, botao: antes };
+    if (antes && !antes.closest('.modal')) origem = { modal, botao: antes, linha: antes.closest('tr, li, [role=row]') };
   });
   new MutationObserver(() => {
+    if (devolvido && !devolvido.botao.isConnected) {
+      const { linha, ate } = devolvido;
+      devolvido = null;
+      if (Date.now() < ate && semFoco()) naLinha(linha);
+    }
     if (!origem || origem.modal.isConnected) return;
-    const { botao } = origem;
+    const { botao, linha } = origem;
     origem = null;
-    if (botao.isConnected && (document.activeElement === document.body || !document.activeElement)) botao.focus();
+    if (!semFoco()) return;
+    if (botao.isConnected) {
+      botao.focus();
+      devolvido = { botao, linha, ate: Date.now() + 3000 };
+    } else naLinha(linha);
   }).observe(document.body, { childList: true, subtree: true });
 })();
 
