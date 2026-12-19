@@ -240,13 +240,15 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
         using var ctx = Contexto();
         ctx.Services.GetRequiredService<PedidoDaFichaDoBalcao>().Definir(paciente.Id, paciente.Nome);
         var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao)));
-        Esperar(() => tela.Markup.Contains(paciente.Nome) && tela.Markup.Contains("Paciente desde"));
+        // Espera a ficha terminar de carregar, como o teste das abas: cada bloco que chega redesenha a
+        // tela e troca o número do clique dos botões. O Click síncrono do bUnit não espera o despacho,
+        // então um clique dado no meio dessa troca se perde sem erro (CI postgres 3/4 de 19/12/2026).
+        Esperar(() => tela.Markup.Contains(paciente.Nome) && tela.Markup.Contains("Paciente desde") && !tela.Markup.Contains("class=\"esqueleto\""));
 
-        Clicar(tela, "Pacotes e pagamentos");
-        Clicar(tela, "Vender pacote…");
+        ClicarAte(tela, "Pacotes e pagamentos", () => tela.Markup.Contains("7 de 10 usadas"));
+        ClicarAte(tela, "Vender pacote…", () => tela.FindAll(".modal .seletor-escolhido").Count == 1);
         ExigirSemQuebra(tela, "Vender pacote…");
 
-        Esperar(() => tela.FindAll(".modal .seletor-escolhido").Count == 1);
         Assert.Equal(paciente.Nome, tela.Find(".modal .seletor-escolhido .principal").TextContent.Trim());
     }
 
@@ -386,6 +388,27 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
         Esperar(() => tela.FindAll("button").Any(b => b.TextContent.Trim().EndsWith(rotulo, StringComparison.Ordinal) && !b.HasAttribute("disabled")));
         tela.FindAll("button").First(b => b.TextContent.Trim().EndsWith(rotulo, StringComparison.Ordinal)).Click();
         Thread.Sleep(80);
+    }
+
+    /// <summary>
+    /// Clica e confere o efeito; se o clique caiu numa troca de desenho (o número do evento mudou
+    /// entre achar o botão e despachar), clica de novo. Só para cliques que se podem repetir.
+    /// </summary>
+    private static void ClicarAte(IRenderedFragment tela, string rotulo, Func<bool> efeito)
+    {
+        var prazo = DateTime.UtcNow + Prazo;
+        while (DateTime.UtcNow < prazo)
+        {
+            Clicar(tela, rotulo);
+            var tentativa = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+            while (DateTime.UtcNow < tentativa)
+            {
+                try { if (efeito()) return; }
+                catch (ElementNotFoundException) { }
+                Thread.Sleep(25);
+            }
+        }
+        throw new TimeoutException($"Clicar em «{rotulo}» não teve efeito a tempo.");
     }
 
     private void ExigirSemQuebra(IRenderedFragment tela, string rotulo)
