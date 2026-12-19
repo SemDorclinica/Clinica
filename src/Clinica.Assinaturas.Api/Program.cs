@@ -324,6 +324,9 @@ app.MapPost("/api/entrar",async(HttpContext ctx,Entrada pedido,AcessoService ace
     // Homologação 11/12/2026 (G2-A4): com a senha CERTA e a troca pendente, a resposta era a mesma
     // da senha errada — a direção achava que tinha digitado errado e a pessoa nova não entrava.
     if(resultado.Sucesso && resultado.Usuario is { DeveTrocarSenha: true }) return Results.Json(new {erro=AcessoAoPortal.SenhaProvisoria},statusCode:403);
+    // D22 (homologação 18/12/2026): senha CERTA de um perfil sem porta no portal (ex.: Financeiro) recebia
+    // a mesma resposta da senha errada. A senha errada continua sem revelar nada.
+    if(resultado.Sucesso && resultado.Usuario is { } semPorta && !svc.PodeEntrar(semPorta)) return Results.Json(new {erro=AcessoAoPortal.SemPortaNoPortal},statusCode:403);
     if(!resultado.Sucesso || resultado.Usuario is not { } u || !svc.PodeEntrar(u)) throw new UnauthorizedAccessException();
     // O aparelho ganha identidade aqui; ela sozinha não abre nada — é a âncora da sessão e da confiança.
     var dispositivo=DispositivoRegistrado(ctx);

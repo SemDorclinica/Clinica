@@ -21,6 +21,15 @@ public static class AcessoAoPortal
     /// </summary>
     public const string SenhaProvisoria =
         "Senha certa, mas ela é provisória e precisa ser trocada antes de entrar no portal. Entre uma vez no programa da clínica no computador para escolher a sua senha, ou peça à direção para, em Acessos › Editar, desmarcar \"Exigir troca de senha no próximo acesso\".";
+
+    /// <summary>
+    /// A resposta do login quando a senha confere mas o perfil não tem porta no portal (D22,
+    /// homologação 18/12/2026): o Financeiro, ou quem atende sem o cadastro que o posto pede, ouvia
+    /// "senha não confere" e achava que tinha errado. Como na <see cref="SenhaProvisoria"/>, a resposta
+    /// diz onde a pessoa trabalha; não abre sessão nenhuma.
+    /// </summary>
+    public const string SemPortaNoPortal =
+        "Senha certa, mas o seu acesso não abre nenhuma tela no portal. Use o programa da clínica no computador, ou peça à direção para conferir o seu perfil em Acessos › Editar.";
     public const string Gestao = "gestao";
 
     /// <summary>
