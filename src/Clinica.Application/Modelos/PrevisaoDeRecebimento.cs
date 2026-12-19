@@ -27,7 +27,32 @@ public sealed record AtendimentoNaPrevisao(
 }
 
 /// <summary>Os avisos curtos da Mesa, repetidos na Previsão: prazo não informado e preço faltando.</summary>
-public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, IReadOnlyList<string> AvisosDePreco);
+public sealed record AvisosDaPrevisao(IReadOnlyList<string> ConveniosSemPrazo, IReadOnlyList<string> AvisosDePreco)
+{
+    /// <summary>
+    /// As pendências de cadastro que mudam a previsão: cada operadora sem prazo e cada par convênio × tipo
+    /// sem preço. É o número do setor Convênios (<see cref="ContadoresDosSetoresService.ContarConvenios"/>) e
+    /// o da frase da Previsão por convênio e faixa, que juntava as operadoras sem prazo numa linha e contava
+    /// uma só (homologação do PR 108, D45: contador 6, tela 3).
+    /// </summary>
+    public int Pendencias => ConveniosSemPrazo.Count + AvisosDePreco.Count;
+
+    /// <summary>A frase do aviso da Previsão, com o número do contador.</summary>
+    public string Frase => Pendencias == 1
+        ? "1 pendência de cadastro muda esta previsão"
+        : $"{Pendencias} pendências de cadastro mudam esta previsão";
+
+    /// <summary>
+    /// A linha das operadoras sem prazo: uma só, porque a aba Prazos resolve todas, e com quantas são, para a
+    /// lista fechar com a frase. Nula quando todas têm prazo.
+    /// </summary>
+    public string? LinhaDoPrazo => ConveniosSemPrazo.Count switch
+    {
+        0 => null,
+        1 => $"Prazo de pagamento não informado: {ConveniosSemPrazo[0]}. A data de recebimento fica em aberto até a direção informar o prazo.",
+        var n => $"Prazo de pagamento não informado em {n} operadoras: {string.Join(", ", ConveniosSemPrazo)}. A data de recebimento fica em aberto até a direção informar o prazo."
+    };
+}
 
 /// <summary>Um horário ainda por vir, de paciente de convênio, até o fim do mês.</summary>
 public sealed record AgendadoNaPrevisao(string ConvenioCodigo, decimal? PrecoDeTabela);

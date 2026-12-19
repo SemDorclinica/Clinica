@@ -69,6 +69,46 @@ public class ContadoresDosSetoresTests : IDisposable
             .Should().Be(3);
 
     [Fact]
+    public void A_frase_da_Previsao_conta_cada_operadora_sem_prazo_e_a_linha_diz_quantas_sao()
+    {
+        var uma = new AvisosDaPrevisao(["Amil"], []);
+        uma.Frase.Should().Be("1 pendência de cadastro muda esta previsão");
+        uma.LinhaDoPrazo.Should().Be("Prazo de pagamento não informado: Amil. A data de recebimento fica em aberto até a direção informar o prazo.");
+
+        var seis = new AvisosDaPrevisao(["Amil", "Cassi", "Petrobras", "Unimed"], ["Petrobras · Consulta", "Petrobras · Acupuntura"]);
+        seis.Frase.Should().Be("6 pendências de cadastro mudam esta previsão", "a homologação viu 6 no setor e 3 na frase (D45)");
+        seis.LinhaDoPrazo.Should().StartWith("Prazo de pagamento não informado em 4 operadoras: Amil, Cassi, Petrobras, Unimed.");
+        ContadoresDosSetoresService.ContarConvenios(seis).Should().Be(seis.Pendencias);
+
+        new AvisosDaPrevisao([], ["Petrobras · Consulta"]).LinhaDoPrazo.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task D45_o_numero_do_setor_Convenios_e_o_da_frase_da_Previsao_pelos_mesmos_avisos_da_tela()
+    {
+        var hoje = new DateOnly(2026, 7, 20);
+        foreach (var convenio in new[] { Convenio.UnimedIntercambio, Convenio.Amil, Convenio.Petrobras })
+        {
+            var p = new Paciente { Nome = $"Paciente {convenio}", Convenio = convenio, Sexo = Sexo.Feminino };
+            _db.Pacientes.Add(p);
+            await _db.SaveChangesAsync();
+            await new AtendimentoService(_repo).LancarAsync(p.Id, hoje.AddDays(-2), ModalidadeAtendimento.AcupunturaSimples);
+        }
+
+        var contador = (await _servico.LerAsync(hoje))[ContadoresDosSetoresService.SetorConvenios];
+
+        // O que a tela Previsão por convênio e faixa lê: os atendimentos do mês e os avisos deles.
+        var previsao = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), _parametros);
+        var daTela = await previsao.AvisosDosAtendimentosAsync(await previsao.AtendimentosDoMesAsync(hoje), hoje);
+
+        daTela.ConveniosSemPrazo.Should().HaveCount(3);
+        contador.Should().Be(5, "as três operadoras sem prazo contam uma cada, mais os dois preços da Petrobras");
+        daTela.Pendencias.Should().Be(contador);
+        daTela.Frase.Should().Be($"{contador} pendências de cadastro mudam esta previsão");
+        daTela.LinhaDoPrazo.Should().Contain("em 3 operadoras");
+    }
+
+    [Fact]
     public async Task Guia_parada_so_conta_depois_do_intervalo_da_rodada_e_nao_conformidade_nao_conta()
     {
         var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
