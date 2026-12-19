@@ -112,7 +112,7 @@
                 .GerarAsync(documento.Id, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
 
             // O documento JÁ está emitido: falha daqui para a frente é de impressão.
-            var erro = await Host.SalvarEAbrirAsync(pdf, $"Orcamento-{documento.Numero.Replace('/', '-')}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+            var erro = await Host.SalvarEAbrirAsync(pdf, CentralDeDocumentosNaTela.NomeDoArquivoDoOrcamento(documento.Numero), "PDF (*.pdf)|*.pdf", ".pdf");
             if (erro is not null) Notificacoes.Erro($"{erro} O orçamento {documento.Numero} está emitido.");
             else Notificacoes.Sucesso($"Orçamento {documento.Numero} emitido.");
             await AoFechar.InvokeAsync();

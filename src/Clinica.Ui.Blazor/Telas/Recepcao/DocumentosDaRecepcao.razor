@@ -1025,7 +1025,7 @@
                 pdf = await sp.GetRequiredService<DocumentosFinanceirosPdfService>()
                     .GerarAsync(l.Folha.DocumentoId, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
             }
-            var erro = await Host.SalvarEAbrirAsync(pdf, $"{l.Folha.FolhaRotulo}-{l.Folha.Numero.Replace('/', '-')}.pdf",
+            var erro = await Host.SalvarEAbrirAsync(pdf, CentralDeDocumentosNaTela.NomeDoArquivo(l.Folha.FolhaRotulo, l.Folha.Numero),
                 "PDF (*.pdf)|*.pdf", ".pdf");
             // R6-D9: a via do cancelado sai com tarja — e a tela diz.
             Dizer(erro ?? (l.Folha.Cancelado ? CentralDeDocumentosNaTela.FraseDaViaCancelada(l.Folha.Numero) : null), erro is not null);
