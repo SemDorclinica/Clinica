@@ -543,7 +543,7 @@ public sealed class FechamentoSessaoService
                 var descricao = FinanceiroService.DescricaoDaSessao(
                     atendimento.Data,
                     CatalogoModalidades.Nome(atendimento.ModalidadeCodigo, atendimento.Modalidade),
-                    atendimento.Paciente?.Nome ?? "(paciente removido)");
+                    atendimento.Paciente?.Nome ?? "(paciente removido)", TimeOnly.FromDateTime(ag.DataHora));
 
                 var pedidoBase = new
                 {

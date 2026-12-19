@@ -620,10 +620,12 @@ public sealed class FinanceiroService
             throw new InvalidOperationException(
                 $"A sessão de {sessao.Paciente} já tem dinheiro registrado — atualize a conciliação.");
 
+        var horario = await _repo.AgendamentoDoAtendimentoAsync(sessao.AtendimentoId, ct);
         return await LancarAsync(
             data: sessao.Data,
             tipo: TipoLancamento.Entrada,
-            descricao: DescricaoDaSessao(sessao.Data, sessao.ModalidadeNome, sessao.Paciente),
+            descricao: DescricaoDaSessao(sessao.Data, sessao.ModalidadeNome, sessao.Paciente,
+                horario is null ? null : TimeOnly.FromDateTime(horario.DataHora)),
             valor: valor,
             status: aReceber ? StatusLancamento.Previsto : StatusLancamento.Realizado,
             // A parcela prevista não tem forma — ela é decidida no dia em que o paciente
@@ -647,10 +649,15 @@ public sealed class FinanceiroService
     /// A descrição da receita de uma sessão — a MESMA para o fechamento no balcão e para a
     /// conciliação depois. Até set/2026 ela era "Sessão de dd/MM/yyyy", e dez sessões do
     /// mesmo dia eram dez linhas idênticas no extrato do Caixa. Cabe nos 200 da coluna.
+    /// D120 (homologação 19/12/2026): com a HORA do horário, quando a sessão tem um — duas sessões do
+    /// mesmo paciente no mesmo dia davam duas linhas iguais em Pagamentos, e a recepção não sabia de
+    /// qual sairia o recibo. O texto é só rótulo: nada casa lançamento por ele (a guarda contra a
+    /// segunda entrada é pelo atendimento e pelo horário).
     /// </summary>
-    public static string DescricaoDaSessao(DateOnly data, string modalidade, string paciente)
+    public static string DescricaoDaSessao(DateOnly data, string modalidade, string paciente, TimeOnly? hora = null)
     {
-        var texto = $"Sessão de {data:dd/MM/yyyy} — {modalidade} ({paciente})";
+        var quando = hora is { } h ? $"{data:dd/MM/yyyy} às {h:HH\\:mm}" : $"{data:dd/MM/yyyy}";
+        var texto = $"Sessão de {quando} — {modalidade} ({paciente})";
         return texto.Length <= 200 ? texto : texto[..200];
     }
 

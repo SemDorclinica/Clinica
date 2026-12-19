@@ -84,7 +84,7 @@ public sealed class PagamentoNaMarcacaoService
             TipoLancamento.Entrada,
             FinanceiroService.DescricaoDaSessao(sessao,
                 CatalogoModalidades.NomeComEspecialidade(ag.ModalidadeCodigo, ag.ModalidadePrevista, ag.EspecialidadeConsultaCodigo),
-                ag.Paciente?.Nome ?? "(paciente removido)"),
+                ag.Paciente?.Nome ?? "(paciente removido)", TimeOnly.FromDateTime(ag.DataHora)),
             pagamento.Valor,
             formaPagamento: pagamento.Forma,
             pacienteId: ag.PacienteId,
