@@ -170,10 +170,21 @@ public static class ConfirmacoesNaTela
             RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario),
             c.Canal,
             enviado,
-            enviado ? RodadaDeConfirmacao.Canal(c.Canal) : "Não avisado",
+            RespondeuSemAviso(c) ? RespostaSemAviso : enviado ? RodadaDeConfirmacao.Canal(c.Canal) : "Não avisado",
             Detalhe(c),
             c.Comentario);
     }
+
+    /// <summary>O aviso da linha quando a resposta entrou sem aviso nenhum ter saído (D85).</summary>
+    public const string RespostaSemAviso = "Resposta registrada sem aviso";
+
+    /// <summary>
+    /// D85 (homologação 19/12/2026): "Confirmou" clicado sem ter avisado antes. O serviço preenche o EnviadoEm com a
+    /// hora da resposta (para a rodada contar a sessão como resolvida) e o Canal fica no padrão (WhatsApp), então a
+    /// linha dizia "WhatsApp enviado" sem nada ter saído. O aviso de verdade grava quem enviou; a cópia, não.
+    /// </summary>
+    public static bool RespondeuSemAviso(ContatoCampanha c)
+        => c.EnviadoEm is { } enviado && c.RespondidoEm == enviado && string.IsNullOrWhiteSpace(c.EnviadoPor);
 
     /// <summary>
     /// A frase sob o aviso: QUANDO saiu (e por quem), quando respondeu, ou — no dispensado — o
