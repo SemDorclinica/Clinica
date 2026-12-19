@@ -31,6 +31,11 @@ const pagina = await navegador.newPage({ viewport: { width: 1366, height: 900 },
 pagina.setDefaultTimeout(20000);
 const errosDoNavegador = [];
 pagina.on('pageerror', e => errosDoNavegador.push(e.message));
+// A /aula vem pré-renderizada: as abas e os botões já estão no HTML antes de o circuito existir, e um
+// clique dado nessa hora não faz nada (foi a falha do CI de 19/12/2026). O que diz que a tela responde
+// é o primeiro desenho que o circuito manda pelo WebSocket.
+let lotes = 0;
+pagina.on('websocket', ws => ws.on('framereceived', f => { if (String(f.payload).includes('JS.RenderBatch')) lotes++; }));
 
 // A página da prévia com a gestão por cima, na ordem do App.razor.
 let montou = false;
@@ -46,6 +51,16 @@ for (const arquivo of ['gestao-web.js', 'inicio-da-gestao.js'])
   await pagina.route(`${base}/${arquivo}`, rota => rota.fulfill({ path: path.join(scripts, arquivo), contentType: 'text/javascript' }));
 
 const aba = nome => pagina.getByRole('tab', { name: new RegExp('^' + nome) });
+// Clica na aba até ela ficar marcada: um clique que chega antes de o circuito responder se perde calado.
+const abrirAba = async nome => {
+  for (let tentativa = 0; tentativa < 10; tentativa++) {
+    await aba(nome).click();
+    if (await pagina.waitForFunction(n => [...document.querySelectorAll('[role="tab"]')]
+      .some(t => t.textContent.trim().startsWith(n) && t.getAttribute('aria-selected') === 'true'), nome, { timeout: 2000 })
+      .then(() => true, () => false)) return;
+  }
+  throw new Error(`a aba ${nome} não abriu depois de 10 cliques`);
+};
 const contagemDaAgendaFechada = async () => Number((await aba('Agenda fechada').locator('.eq-contagem').innerText()).trim());
 const erroNaTela = () => pagina.locator('#blazor-error-ui').isVisible().catch(() => false);
 // Um dia livre, longe de tudo o que a prévia tem: a agenda recusa faixas sobrepostas.
@@ -55,7 +70,7 @@ const dia = desloca => {
 };
 
 const fecharComCliqueDuplo = async (nomeDaAba, rotuloDoBotao, data, motivo) => {
-  await aba(nomeDaAba).click();
+  await abrirAba(nomeDaAba);
   await pagina.getByRole('button', { name: rotuloDoBotao }).first().click();
   const form = pagina.locator('.modal').filter({ hasText: 'Fechar a agenda' });
   await form.waitFor();
@@ -87,6 +102,8 @@ try {
   conferir(erro !== '' && await pagina.locator('#blazor-error-ui #erro-da-tela-recarregar').count() === 1 && !(await erroNaTela()),
     'o aviso de erro do circuito está na página, escondido, com o Recarregar');
   await aba('Salas').waitFor({ timeout: 45000 });
+  for (let i = 0; i < 450 && !lotes; i++) await pagina.waitForTimeout(100);
+  if (!lotes) throw new Error('o circuito do Blazor não desenhou a tela em 45 s');
   await pagina.waitForTimeout(1500);
 
   const marca = Math.floor(Math.random() * 1e6);
