@@ -179,6 +179,53 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
         Assert.False(FinalizacaoDaSessao.SalvarConclui(PerfilAcesso.Gerente, null, null));
     }
 
+    // D170 (F11.4): o clique duplo no "Salvar e finalizar" concluía uma vez, mas o 2º clique (que chega depois de o
+    // botão sumir) trocava "Sessão concluída" por "Não há atendimento em curso para finalizar.".
+    [Fact(Timeout = 120_000)]
+    public async Task D170_segundo_clique_depois_de_concluir_nao_vira_erro_e_nao_conclui_de_novo()
+    {
+        var (paciente, agendamento, profissionalId) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+
+        tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar e finalizar") is { } b && !b.HasAttribute("disabled")), Prazo);
+        await DigitarAsync(tela, "Sessão do clique duplo.");
+        Botao(tela, "Salvar e finalizar")!.Click();
+        tela.WaitForAssertion(() => Assert.Contains("Sessão concluída", tela.Markup), Prazo);
+
+        // O 2º clique, já com a sessão concluída neste circuito. O Blazor Server ainda entrega o evento ao botão que
+        // sumiu até o navegador confirmar o desenho que o tirou: é o handler sendo chamado de novo, e a tela redesenha.
+        await tela.InvokeAsync(() => tela.Instance.FinalizarSessaoAsync());
+        tela.Render();
+        Assert.Contains("Sessão concluída", tela.Markup);
+        Assert.DoesNotContain(FinalizacaoDaSessao.SemAtendimento, tela.Markup);
+        using var db = Db();
+        Assert.Single(db.Atendimentos.AsNoTracking().Where(a => a.PacienteId == paciente.Id));
+    }
+
+    // D170: durante a conclusão o botão de finalizar da SEÇÃO também fica desligado (a ocupação era só a da seção,
+    // e quem conclui é a tela): com a pergunta do gerente aberta, um 2º clique não tem onde cair.
+    [Fact(Timeout = 120_000)]
+    public async Task D170_botao_concluir_da_secao_fica_desligado_durante_a_conclusao()
+    {
+        var (paciente, agendamento, _) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId: OutroProfissional()));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+
+        // O da seção (embaixo da folha), não o do cabeçalho: o do cabeçalho já ficava desligado.
+        AngleSharp.Dom.IElement? DaSecao() => tela.FindAll(".at-folha-pagina button").FirstOrDefault(b => b.TextContent.Trim() == "Concluir sessão");
+        tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+        DaSecao()!.Click();
+        tela.WaitForAssertion(() => Assert.NotNull(dialogos.Atual), Prazo);
+        tela.WaitForAssertion(() => Assert.True(DaSecao()!.HasAttribute("disabled")), Prazo);
+
+        await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, false));
+        tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+    }
+
     private int OutroProfissional()
     {
         using var db = Db();

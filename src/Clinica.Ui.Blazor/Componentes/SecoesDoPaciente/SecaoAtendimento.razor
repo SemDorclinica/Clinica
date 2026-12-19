@@ -231,7 +231,7 @@
                                     @* Quem não é o médico (o Gerente) conclui pelo MESMO caminho do cabeçalho, aqui embaixo. *@
                                     <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
                                             title="Grava a evolução no prontuário (Ctrl+S).">Salvar sessão</button>
-                                    <button type="button" class="botao primario" disabled="@_ocupado" @onclick="Tela.FinalizarSessaoAsync"
+                                    <button type="button" class="botao primario" disabled="@_ocupado" @onclick="FinalizarAsync"
                                             title="Grava a evolução, encerra o atendimento e gera as guias aplicáveis.">
                                         <Icone Nome="check" />@Tela.RotuloFinalizarSessao</button>
                                 }
@@ -444,6 +444,18 @@
         if (_folha is null || _folha.Heranca() == _herancaMontada) return;
         MontarCartoes();
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// D170 (F11.4): o finalizar é da tela, mas o botão é desta seção — ele fica desligado enquanto a tela conclui,
+    /// como o do cabeçalho. O segundo clique que ainda assim chegar a tela recusa em silêncio (ela está ocupada).
+    /// </summary>
+    private async Task FinalizarAsync()
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try { await Tela.FinalizarSessaoAsync(); }
+        finally { _ocupado = false; }
     }
 
     protected override async Task AoAtalhoAsync(AtalhoDeTela atalho)
