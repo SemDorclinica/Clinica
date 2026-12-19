@@ -37,6 +37,8 @@
         var recebido = visiveis.Sum(l => l.Recebido);
         var atendimentos = visiveis.Sum(l => l.Atendimentos);
         var semPreco = visiveis.Sum(l => l.SemPreco);
+        // D112: o que falta receber, convênio a convênio e nunca negativo (a regra do rodapé do D95).
+        var (falta, alem) = DemonstrativosDoMes.FaltaNaPrevisao(visiveis);
 
         // QA #63 (rodada 2): prazo e preço faltando eram até três faixas laranja empurrando os KPIs; agora é UM aviso.
         // A frase conta cada operadora sem prazo, como o setor Convênios (AvisosDaPrevisao.Pendencias, D45).
@@ -75,7 +77,8 @@
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(recebido)" Icone="entrada" Tom="sucesso">
                 <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
             </Kpi>
-            <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(previsto - recebido)" Icone="cofre" Tom="@(previsto - recebido > 0m ? "aviso" : "sucesso")" Nota="ainda a receber" />
+            <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(falta)" Icone="cofre" Tom="@(falta > 0m ? "aviso" : "sucesso")"
+                 Nota="@(alem > 0m ? $"ainda a receber · {Formato.Dinheiro(alem)} pago além do previsto, à parte" : "ainda a receber")" />
             <Kpi Rotulo="Sem preço" Valor="@semPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(semPreco > 0 ? "aviso" : "neutro")" Nota="atendimentos; a parte sem preço fica fora" />
         </section>
 
@@ -122,9 +125,10 @@
                                         @if (l.SemPreco > 0) { <span class="secundario">@l.SemPreco sem preço</span> }</td>
                                     <td><Selo Tom="@TomDaFaixa(l.Faixa)">@PrevisaoPorFaixa.Rotulo(l.Faixa)</Selo></td>
                                     <td class="direita numero">@l.Atendimentos</td>
-                                    <td class="direita numero">@Formato.Dinheiro(l.Previsto)</td>
+                                    @* D112: o atendimento sem preço não é previsto de R$ 0,00. *@
+                                    <td class="direita numero">@(DemonstrativosDoMes.SoSemPreco(l) ? "sem preço" : Formato.Dinheiro(l.Previsto))</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Recebido)</td>
-                                    <td class="direita numero"><b>@Formato.Dinheiro(l.Diferenca)</b></td>
+                                    <td class="direita numero"><b>@(DemonstrativosDoMes.SoSemPreco(l) ? "sem preço" : Formato.Dinheiro(l.Diferenca))</b></td>
                                     <td class="direita"><button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Demonstrativos<Icone Nome="direita" /></button></td>
                                 </tr>
                             }
@@ -135,7 +139,7 @@
                                 <th class="direita numero">@atendimentos</th>
                                 <th class="direita numero">@Formato.Dinheiro(previsto)</th>
                                 <th class="direita numero">@Formato.Dinheiro(recebido)</th>
-                                <th class="direita numero">@Formato.Dinheiro(previsto - recebido)</th>
+                                <th class="direita numero">@Formato.Dinheiro(falta)</th>
                                 <th></th>
                             </tr>
                         </tfoot>

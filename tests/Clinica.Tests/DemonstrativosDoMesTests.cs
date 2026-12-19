@@ -97,6 +97,36 @@ public class DemonstrativosDoMesTests : IDisposable
         aMais.Single(l => l.Faixa == FaixaDeVencimento.Quitada).Recebido.Should().Be(100m);
     }
 
+    [Fact]
+    public void D112_o_pagamento_do_sem_preco_fica_na_linha_do_convenio_e_nao_abate_o_que_falta_dos_outros()
+    {
+        // F1.7: a Unimed com 100 previstos e 10 pagos; a Amil só com um atendimento sem preço e 10 pagos.
+        var unimed = Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Unimed");
+        var amil = Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Amil");
+        IReadOnlyList<LinhaDaFaixa> faixas =
+        [
+            new(unimed, FaixaDeVencimento.AVencer, 1, 100m, 0m, 0),
+            new(amil, FaixaDeVencimento.SemPrazo, 1, 0m, 0m, 1)
+        ];
+
+        var linhas = DemonstrativosDoMes.AplicarNaPrevisao(faixas, [Pagamento(10m, "Unimed"), Pagamento(10m, "Amil")]);
+
+        linhas.Should().NotContain(l => l.Faixa == FaixaDeVencimento.Quitada, "o pagamento do sem preço fica na linha do convênio");
+        var daAmil = linhas.Single(l => l.Convenio == amil);
+        daAmil.Recebido.Should().Be(10m);
+        DemonstrativosDoMes.SoSemPreco(daAmil).Should().BeTrue("a tela diz \"sem preço\" no previsto e na diferença, não R$ 0,00");
+        DemonstrativosDoMes.SoSemPreco(linhas.Single(l => l.Convenio == unimed)).Should().BeFalse();
+        var (falta, alem) = DemonstrativosDoMes.FaltaNaPrevisao(linhas);
+        falta.Should().Be(90m, "os 10 da Amil não abatem o que falta da Unimed");
+        alem.Should().Be(10m);
+
+        // No Demonstrativos, o convênio só com sem preço não está "Acima do previsto": não há previsto para comparar.
+        var demonstrativo = DemonstrativosDoMes.Montar([Atendimento(1, 100m, "Unimed"), Atendimento(2, null, "Amil")],
+            [Pagamento(10m, "Unimed"), Pagamento(10m, "Amil")]);
+        demonstrativo.Single(l => l.ConvenioCodigo == "Amil").Situacao.Should().Be(SituacaoDoDemonstrativo.SemPrecoParaComparar);
+        DemonstrativosDoMes.Rotulo(SituacaoDoDemonstrativo.SemPrecoParaComparar).Should().Be("Sem preço para comparar");
+    }
+
     // ---- O serviço, contra o banco ----
 
     private readonly SqliteConnection _conn;

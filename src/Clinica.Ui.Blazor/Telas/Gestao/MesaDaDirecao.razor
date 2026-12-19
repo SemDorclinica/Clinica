@@ -286,7 +286,8 @@
                                     <div class="mesa-linha-barra conv" title="@($"{c.Convenio}: {c.Atendimentos} atendimentos" + (c.SemPreco > 0 ? $", {c.SemPreco} com parte sem preço" : ""))">
                                         <span class="mesa-nome">@c.Convenio</span>
                                         <span class="mesa-barra"><i style="width:@Pct(pv.Total > 0m ? (double)(c.Produzido / pv.Total) : 0)"></i></span>
-                                        <b>@MesaDaDirecaoNaTela.Dinheiro(c.Produzido)</b>
+                                        @* D112: o convênio só com atendimento sem preço não produziu R$ 0. *@
+                                        <b>@(c.Produzido <= 0m && c.SemPreco > 0 ? "sem preço" : MesaDaDirecaoNaTela.Dinheiro(c.Produzido))</b>
                                         <small>@c.Quando</small>
                                     </div>
                                 }

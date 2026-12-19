@@ -40,7 +40,7 @@ public sealed record AtendimentoNoDemonstrativo(
 public sealed record PagamentoDoConvenio(int LancamentoId, string ConvenioCodigo, DateOnly Competencia, DateOnly? RecebidoEm,
     decimal Valor, string? Referencia, string? Operador);
 
-public enum SituacaoDoDemonstrativo { Aguardando, AbaixoDoPrevisto, Pago, AcimaDoPrevisto }
+public enum SituacaoDoDemonstrativo { Aguardando, AbaixoDoPrevisto, Pago, AcimaDoPrevisto, SemPrecoParaComparar }
 
 /// <summary>Um convênio no mês: os atendimentos, o previsto pela tabela, o que entrou e a diferença.</summary>
 public sealed record LinhaDoDemonstrativo(
@@ -99,6 +99,8 @@ public static class DemonstrativosDoMes
     private static SituacaoDoDemonstrativo Situacao(LinhaDoDemonstrativo l) => l.Diferenca switch
     {
         null => SituacaoDoDemonstrativo.Aguardando,
+        // D112: com atendimento sem preço, o que entrou a mais pode ser o preço que falta; não é "acima do previsto".
+        > Tolerancia when l.SemPreco > 0 => SituacaoDoDemonstrativo.SemPrecoParaComparar,
         < -Tolerancia => SituacaoDoDemonstrativo.AbaixoDoPrevisto,
         > Tolerancia => SituacaoDoDemonstrativo.AcimaDoPrevisto,
         _ => SituacaoDoDemonstrativo.Pago
@@ -122,6 +124,7 @@ public static class DemonstrativosDoMes
     {
         SituacaoDoDemonstrativo.AbaixoDoPrevisto => 0,
         SituacaoDoDemonstrativo.Aguardando => 1,
+        SituacaoDoDemonstrativo.SemPrecoParaComparar => 1,
         SituacaoDoDemonstrativo.AcimaDoPrevisto => 2,
         _ => 3
     };
@@ -131,6 +134,7 @@ public static class DemonstrativosDoMes
         SituacaoDoDemonstrativo.Aguardando => "Aguardando pagamento",
         SituacaoDoDemonstrativo.AbaixoDoPrevisto => "Abaixo do previsto",
         SituacaoDoDemonstrativo.AcimaDoPrevisto => "Acima do previsto",
+        SituacaoDoDemonstrativo.SemPrecoParaComparar => "Sem preço para comparar",
         _ => "Pago"
     };
 
@@ -138,6 +142,7 @@ public static class DemonstrativosDoMes
     {
         SituacaoDoDemonstrativo.AbaixoDoPrevisto => "perigo",
         SituacaoDoDemonstrativo.Aguardando => "aviso",
+        SituacaoDoDemonstrativo.SemPrecoParaComparar => "aviso",
         SituacaoDoDemonstrativo.Pago => "sucesso",
         _ => "neutro"
     };
@@ -166,6 +171,16 @@ public static class DemonstrativosDoMes
                 resultado[i] = l with { Recebido = l.Recebido + usa };
                 resta -= usa;
             }
+            // D112: o convênio com atendimento sem preço fica com o pagamento na linha dele — o que sobra pode ser o
+            // preço que falta —, em vez de uma linha "Recebida por inteiro" com previsto R$ 0,00.
+            var comSemPreco = resta > 0m
+                ? resultado.FindIndex(l => l.Convenio == porConvenio.Key && l.Faixa != FaixaDeVencimento.Quitada && l.SemPreco > 0)
+                : -1;
+            if (comSemPreco >= 0)
+            {
+                resultado[comSemPreco] = resultado[comSemPreco] with { Recebido = resultado[comSemPreco].Recebido + resta };
+                resta = 0m;
+            }
             if (resta > 0m)
             {
                 var q = resultado.FindIndex(l => l.Convenio == porConvenio.Key && l.Faixa == FaixaDeVencimento.Quitada);
@@ -175,4 +190,24 @@ public static class DemonstrativosDoMes
         }
         return resultado.OrderBy(l => l.Convenio, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Faixa).ToList();
     }
+
+    /// <summary>
+    /// O que falta receber nas linhas da Previsão, com a regra do rodapé do D95 (D112): a conta é feita convênio a
+    /// convênio e nunca fica negativa, e o que um convênio pagou além do previsto (o sem preço, por exemplo) fica à
+    /// parte, sem abater o que falta dos outros.
+    /// </summary>
+    public static (decimal FaltaReceber, decimal PagoAlemDoPrevisto) FaltaNaPrevisao(IEnumerable<LinhaDaFaixa> linhas)
+    {
+        decimal falta = 0m, alem = 0m;
+        foreach (var g in linhas.GroupBy(l => l.Convenio, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var diferenca = g.Sum(l => l.Previsto) - g.Sum(l => l.Recebido);
+            if (diferenca > 0m) falta += diferenca;
+            else alem -= diferenca;
+        }
+        return (falta, alem);
+    }
+
+    /// <summary>A célula de previsto e de diferença da linha da Previsão: "sem preço" quando nada nela tem preço (D112).</summary>
+    public static bool SoSemPreco(LinhaDaFaixa l) => l.Previsto <= 0m && l.SemPreco > 0;
 }
