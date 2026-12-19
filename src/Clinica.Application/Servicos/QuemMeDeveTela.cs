@@ -74,6 +74,18 @@ public static class QuemMeDeveTela
             .Select(f => resumo.Faixas.FirstOrDefault(x => x.Faixa == f) ?? new FaixaInadimplencia(f, 0, 0m))
             .ToList();
 
+    /// <summary>A faixa de mais de 90 dias só fica em vermelho quando tem dívida: R$ 0,00 não é alarme (D2).</summary>
+    public static bool FaixaCritica(FaixaInadimplencia faixa)
+        => faixa.Faixa == FaixasInadimplencia.Acima90 && faixa.Valor > 0m;
+
+    /// <summary>"ninguém", "1 paciente", "3 pacientes" — a nota da faixa, com o plural certo (D4).</summary>
+    public static string PacientesDaFaixa(FaixaInadimplencia faixa) => faixa.Pacientes switch
+    {
+        0 => "ninguém",
+        1 => "1 paciente",
+        var n => $"{n} pacientes"
+    };
+
     /// <summary>"R$ 1.200,00 · 3" — o valor e quantos pacientes; sem paciente, só o valor.</summary>
     public static string ValorDaFaixa(FaixaInadimplencia faixa) => faixa.Pacientes > 0
         ? $"{Moeda(faixa.Valor)} · {faixa.Pacientes}"

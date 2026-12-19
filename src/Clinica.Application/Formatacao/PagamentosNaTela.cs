@@ -42,7 +42,16 @@ public static class PagamentosNaTela
 
     public static int EmAbertoContagem(IEnumerable<LancamentoFinanceiro> itens) => itens.Count(EmAberto);
 
-    /// <summary>"R$ 180,00 a receber · 2 cobrança(s) em aberto".</summary>
-    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens)
-        => $"{AReceber(itens).ToString("C", PtBr)} a receber · {EmAbertoContagem(itens)} cobrança(s) em aberto";
+    /// <summary>"Nenhuma cobrança em aberto", "1 cobrança em aberto", "2 cobranças em aberto" (D3).</summary>
+    public static string CobrancasEmAberto(IEnumerable<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) switch
+    {
+        0 => "Nenhuma cobrança em aberto",
+        1 => "1 cobrança em aberto",
+        var n => $"{n} cobranças em aberto"
+    };
+
+    /// <summary>"R$ 180,00 a receber · 2 cobranças em aberto"; sem nada em aberto, "Nenhuma cobrança em aberto" (D3).</summary>
+    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) == 0
+        ? CobrancasEmAberto(itens)
+        : $"{AReceber(itens).ToString("C", PtBr)} a receber · {CobrancasEmAberto(itens).ToLower(PtBr)}";
 }

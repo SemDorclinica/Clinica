@@ -192,7 +192,10 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.StartsWith("Recebido em 14/10/2026 · ", PagamentosNaTela.Situacao(paga, Hoje));
         Assert.True(PagamentosNaTela.Vencido(vencida, Hoje));
         Assert.False(PagamentosNaTela.Vencido(paga, Hoje));
-        Assert.Equal("R$ 300,50 a receber · 2 cobrança(s) em aberto", PagamentosNaTela.Resumo([vencida, aReceber, paga]));
+        Assert.Equal("R$ 300,50 a receber · 2 cobranças em aberto", PagamentosNaTela.Resumo([vencida, aReceber, paga]));
+        // D3: sem cobrança em aberto, a frase não diz "0 cobrança(s)".
+        Assert.Equal("Nenhuma cobrança em aberto", PagamentosNaTela.Resumo([paga]));
+        Assert.Equal("1 cobrança em aberto", PagamentosNaTela.CobrancasEmAberto([vencida, paga]));
         Assert.True(PagamentosNaTela.QuemRecebe.HasFlag(Permissao.VenderPacote));
         Assert.True(PagamentosNaTela.QuemRecebe.HasFlag(Permissao.EditarFinanceiro));
         Assert.True(PagamentosNaTela.QuemRecebe.HasFlag(Permissao.LancarAtendimento));

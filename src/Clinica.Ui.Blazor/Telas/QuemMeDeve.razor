@@ -58,10 +58,10 @@
             <ul class="qmd-faixas">
                 @foreach (var f in QuemMeDeveTela.FaixasDoEnvelhecimento(r))
                 {
-                    <li class="@(f.Faixa == FaixasInadimplencia.Acima90 ? "critica" : null)">
+                    <li class="@(QuemMeDeveTela.FaixaCritica(f) ? "critica" : null)">
                         <span class="qmd-faixa-rotulo">@f.Faixa</span>
                         <span class="qmd-faixa-valor numero" title="@QuemMeDeveTela.ValorDaFaixa(f)">@Formato.Dinheiro(f.Valor)</span>
-                        <span class="qmd-faixa-nota">@(f.Pacientes == 0 ? "ninguém" : $"{f.Pacientes} paciente(s)") · @Formato.Porcentagem(f.Fracao)</span>
+                        <span class="qmd-faixa-nota">@QuemMeDeveTela.PacientesDaFaixa(f) · @Formato.Porcentagem(f.Fracao)</span>
                         <span class="trilho" aria-hidden="true"><i style="width:@(Largura(f.Fracao))"></i></span>
                     </li>
                 }

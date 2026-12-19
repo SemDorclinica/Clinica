@@ -171,7 +171,8 @@ public static class MesaDaDirecaoNaTela
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),
         AssuntoDirecao.LembretesSemResposta => ("agenda-confirmacoes", "Ver confirmações", "Recepção"),
-        AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-gerencial", "Ver glosas", "Faturamento"),
+        // D1: "Ver glosas" abre Glosas e recursos, não o Resumo do faturamento.
+        AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-glosas", "Ver glosas", "Faturamento"),
         _ => ("faturamento-gerencial", "Ver faturamento", "Faturamento")
     };
 
