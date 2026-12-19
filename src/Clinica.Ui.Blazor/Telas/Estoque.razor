@@ -144,7 +144,7 @@
             }
             <div class="filtros">
                 <Campo Rotulo="Buscar produto, código de barras, fabricante, grupo ou local" Classe="busca-larga">
-                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25, armário 1" value="@_busca" @oninput="BuscaMudou" maxlength="120" /></div>
+                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25, armário 1" @bind:get="_busca" @bind:set="BuscaMudou" @bind:event="oninput" maxlength="120" /></div>
                 </Campo>
                 @if (!string.IsNullOrWhiteSpace(_busca))
                 {
@@ -570,7 +570,9 @@
         }
     }
 
-    private void BuscaMudou(ChangeEventArgs e) => _busca = e.Value?.ToString() ?? string.Empty;
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o que chegou do navegador a cada tecla; com
+    // value + @oninput, um desenho atrasado (o long polling do D14) apagava letras: "TESTE 108" virava "TT8".
+    private void BuscaMudou(string? texto) => _busca = texto ?? string.Empty;
 
     private static DateOnly LerData(ChangeEventArgs e, DateOnly atual)
         => DateOnly.TryParse(e.Value?.ToString(), Formato.PtBr, out var d)

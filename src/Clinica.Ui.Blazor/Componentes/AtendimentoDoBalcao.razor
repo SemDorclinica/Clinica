@@ -255,14 +255,14 @@
 
                     <div id="ra-alvo-Hora" class="ra-linha-hora @Destaque(OndeFalta.Hora)">
                         <Campo Rotulo="@AtendimentoDoBalcaoNaTela.RotuloHora(Marcar)" Erro="@MarcacaoDoBalcaoNaTela.ErroDaHora(_hora)">
-                            <input class="campo ra-hora-campo" maxlength="5" value="@_hora" @oninput="e => TrocarHora(e.Value?.ToString() ?? string.Empty)" @onchange="NormalizarHoraDigitada" placeholder="ex.: 14:00"
+                            <input class="campo ra-hora-campo" maxlength="5" @bind:get="_hora" @bind:set="TrocarHora" @bind:event="oninput" @onchange="NormalizarHoraDigitada" placeholder="ex.: 14:00"
                                    title="Hora da sessão — qualquer hora, mesmo fora das pílulas." />
                         </Campo>
                         @if (Marcar)
                         {
                             <Campo Rotulo="Duração (min)" Erro="@(AtendimentoDoBalcaoNaTela.DuracaoInvalida(_duracao) ? AtendimentoDoBalcaoNaTela.RecusaDuracao : null)">
-                                <input class="campo ra-duracao" maxlength="3" value="@_duracao" placeholder="@($"{AtendimentoDoBalcaoNaTela.DuracaoEfetiva(null, _profissional)}")"
-                                       @oninput="e => TrocarDuracao(e.Value?.ToString() ?? string.Empty)" title="Vazio usa a duração padrão do profissional." />
+                                <input class="campo ra-duracao" maxlength="3" @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" placeholder="@($"{AtendimentoDoBalcaoNaTela.DuracaoEfetiva(null, _profissional)}")"
+                                       title="Vazio usa a duração padrão do profissional." />
                             </Campo>
                             <button type="button" class="botao ra-vagas-botao" disabled="@(_profissional is null)" @onclick="ProximasVagasAsync"
                                     title="@(_profissional is null ? "Escolha quem atende para buscar as vagas dele." : "Lista os próximos horários livres de quem atende; escolher um preenche a data e a hora")">
@@ -1265,15 +1265,16 @@
         Disparar(ConferirConflitosAsync);
     }
 
-    private void TrocarHora(string hora)
+    // D15: a hora e a duração ligadas por @bind:get/@bind:set (o Blazor confere o campo com o navegador a cada tecla).
+    private void TrocarHora(string? hora)
     {
-        _hora = hora.Trim();
+        _hora = (hora ?? string.Empty).Trim();
         Disparar(ConferirConflitosAsync);
     }
 
-    private void TrocarDuracao(string duracao)
+    private void TrocarDuracao(string? duracao)
     {
-        _duracao = duracao.Trim();
+        _duracao = (duracao ?? string.Empty).Trim();
         Disparar(ConferirConflitosAsync);
         Disparar(MontarHorasAsync);
     }
