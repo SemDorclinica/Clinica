@@ -36,7 +36,7 @@
         else
         {
             <div class="campos">
-                <Campo Rotulo="Pacote" Obrigatorio="true" Classe="largo" Erro="@_erroPacote">
+                <Campo Rotulo="Pacote" Obrigatorio="true" Classe="largo" Erro="@_erroPacote" Dica="@PacotesNaTela.DicaDoPacoteEscolhido(_opcoes, _pacoteId)">
                     <select class="campo" value="@(_pacoteId?.ToString() ?? "")"
                             @onchange="e => { _pacoteId = int.TryParse(e.Value?.ToString(), out var id) ? id : null; _erroPacote = null; }">
                         <option value="">Escolha o pacote…</option>

@@ -165,6 +165,13 @@ public static class PacotesNaTela
     }
 
     /// <summary>Rótulo do pacote na lista da venda: "10 sessões — 10 sessões — R$ 1.500,00".</summary>
+    /// <summary>
+    /// D121 (homologação 19/12/2026): a 1280 o select do Orçamento corta a linha do pacote, e o preço some antes de
+    /// emitir. Abaixo do campo, o pacote escolhido aparece inteiro (nome, sessões e preço), quebrando a linha se preciso.
+    /// </summary>
+    public static string? DicaDoPacoteEscolhido(IEnumerable<OpcaoDePacote> opcoes, int? escolhido)
+        => escolhido is { } id && opcoes.FirstOrDefault(o => o.Id == id) is { } o ? o.Rotulo : null;
+
     public static OpcaoDePacote OpcaoDe(PacoteCatalogo p) => new(
         p.Id,
         p.SessoesIncluidas is { } n
