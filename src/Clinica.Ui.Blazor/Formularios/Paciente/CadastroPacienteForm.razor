@@ -63,8 +63,11 @@
                             <input class="campo" @bind="_dados.Nome" @bind:event="oninput" maxlength="120" />
                         </Campo>
                         <Campo Rotulo="CPF" Obrigatorio="true" Erro="@_erroDocumento">
-                            <input class="campo" @bind="_dados.Documento" @bind:event="oninput" @bind:after="() => _erroDocumento = null"
-                                   maxlength="14" aria-label="CPF obrigatório" />
+                            @* D35: teclado numérico no celular e a máscara ao sair do campo (a ficha já mostra assim depois
+                               de gravar). D30: mudar o CPF apaga a recusa do CPF repetido e o botão da ficha do outro. *@
+                            <input class="campo" @bind="_dados.Documento" @bind:event="oninput" @bind:after="MudouOCpf"
+                                   @onfocusout="FormatarCpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00"
+                                   aria-label="CPF obrigatório" />
                         </Campo>
                         <Campo Rotulo="Data de nascimento">
                             <input class="campo" type="date" min="1900-01-01" @bind="_dados.DataNascimento" aria-label="Data de nascimento" />
@@ -87,7 +90,8 @@
                     <h3>Contato e endereço</h3>
                     <div class="campos">
                         <Campo Rotulo="Telefone / WhatsApp">
-                            <input class="campo" @bind="_dados.Telefone" maxlength="20" />
+                            <input class="campo" type="tel" inputmode="tel" @bind="_dados.Telefone" @bind:after="FormatarTelefone"
+                                   maxlength="20" placeholder="(00) 00000-0000" aria-label="Telefone / WhatsApp" />
                         </Campo>
                         <Campo Rotulo="E-mail">
                             <input class="campo" type="email" @bind="_dados.Email" maxlength="120" />
@@ -172,7 +176,10 @@
         <div id="cad-pac-mensagem"><Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "info")" /></div>
         @if (_fichaDoCpf is { } dono && Pode(Permissao.VerFichaPaciente))
         {
-            <button type="button" class="botao" data-abrir-ficha-do-cpf @onclick="AbrirFichaDoCpfAsync">Abrir a ficha de @dono.Nome</button>
+            @* D31: dentro de .acoes o botão fica do tamanho dos do rodapé, sem esticar na largura do formulário. *@
+            <div class="acoes">
+                <button type="button" class="botao" data-abrir-ficha-do-cpf @onclick="AbrirFichaDoCpfAsync">Abrir a ficha de @dono.Nome</button>
+            </div>
         }
     </ChildContent>
     <Rodape>
@@ -273,6 +280,32 @@
     private Clinica.Application.Servicos.CpfJaCadastradoException? _fichaDoCpf;
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
+
+    /// <summary>D30: a recusa do CPF repetido e o botão da ficha do outro valem para o CPF recusado; mudou o CPF, saem.</summary>
+    private void MudouOCpf()
+    {
+        _erroDocumento = null;
+        if (_fichaDoCpf is not null && Clinica.Domain.Cpf.Normalizar(_dados.Documento) != Clinica.Domain.Cpf.Normalizar(_cpfRecusado))
+        {
+            _fichaDoCpf = null;
+            _mensagem = null;
+        }
+    }
+
+    /// <summary>D35: com os 11 dígitos, o CPF ganha a máscara ao sair do campo.</summary>
+    private void FormatarCpf()
+    {
+        if (Clinica.Domain.Cpf.Normalizar(_dados.Documento).Length == 11) _dados.Documento = Clinica.Domain.Cpf.Formatar(_dados.Documento);
+    }
+
+    /// <summary>D35: telefone com 10 ou 11 dígitos ganha a máscara ao sair do campo; o resto fica como foi digitado.</summary>
+    private void FormatarTelefone()
+    {
+        if (Clinica.Domain.Telefone.Normalizar(_dados.Telefone).Length is 10 or 11)
+            _dados.Telefone = Clinica.Domain.Telefone.Formatar(_dados.Telefone);
+    }
+
+    private string? _cpfRecusado;
 
     private async Task AbrirFichaDoCpfAsync()
     {
@@ -394,6 +427,7 @@
         catch (Clinica.Application.Servicos.CpfJaCadastradoException ex)
         {
             _fichaDoCpf = ex;
+            _cpfRecusado = _dados.Documento;
             _erroDocumento = "CPF já cadastrado em outra ficha.";
             Erro(ex.Message);
         }

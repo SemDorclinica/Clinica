@@ -42,7 +42,7 @@
         case 0:
             <div class="cartao-corpo">
                 <h3>Pode ser atendido hoje?</h3>
-                <p class="secundario">Carteirinha, cota de sessões do convênio e consentimento LGPD. Conferir aqui evita a glosa que só apareceria depois da sessão.</p>
+                <p class="secundario">@FichaAdministrativaNaTela.ExplicacaoDaConferencia</p>
                 @if (_alertas is null && !_elegibilidadeFalhou)
                 {
                     <Esqueleto Altura="60" />
@@ -53,7 +53,7 @@
                 }
                 else if (_alertas!.Count == 0)
                 {
-                    <p>Sem pendências: carteirinha, cota e consentimento em ordem.</p>
+                    <p>@FichaAdministrativaNaTela.SemPendencias</p>
                 }
                 else
                 {

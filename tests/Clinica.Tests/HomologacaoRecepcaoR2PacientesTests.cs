@@ -146,6 +146,78 @@ public sealed class HomologacaoRecepcaoR2PacientesTests : IDisposable
         cadastro.IsCompleted.Should().BeFalse("nada foi gravado e o formulário continua aberto");
     }
 
+    /// <summary>
+    /// D30 e D31 (PR 108, F10.5): corrigido o CPF depois da recusa do repetido, o aviso e o botão "Abrir a ficha
+    /// de …" do CPF antigo saem; e o botão fica dentro de .acoes, do tamanho dos do rodapé, sem esticar.
+    /// </summary>
+    [Fact]
+    public async Task D30_D31_mudar_o_CPF_apaga_a_recusa_do_repetido_e_o_botao_tem_o_tamanho_dos_outros()
+    {
+        await PacienteAsync("Maria Dona do CPF", CpfValido);
+        var camada = _ctx.RenderComponent<CamadaDoPaciente>();
+        _ = Formularios.CadastrarAsync();
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain("Novo paciente"), Prazo);
+
+        PreencherNovo(camada, "Outra Pessoa", CpfValido);
+        Botao(camada, "Salvar cadastro").Click();
+        camada.WaitForAssertion(() => camada.FindAll("button[data-abrir-ficha-do-cpf]").Should().ContainSingle(), Prazo);
+        camada.Find("button[data-abrir-ficha-do-cpf]").ParentElement!.ClassList.Should().Contain("acoes");
+
+        camada.Find("input[aria-label='CPF obrigatório']").Input("529.982.247-25");
+
+        camada.WaitForAssertion(() =>
+        {
+            camada.FindAll("button[data-abrir-ficha-do-cpf]").Should().BeEmpty();
+            camada.Markup.Should().NotContain("já está cadastrado para Maria Dona do CPF");
+        }, Prazo);
+    }
+
+    /// <summary>D35 (PR 108, F10.5): CPF e telefone pedem teclado numérico e ganham a máscara ao sair do campo.</summary>
+    [Fact]
+    public void D35_CPF_e_telefone_com_teclado_numerico_e_mascara()
+    {
+        var camada = _ctx.RenderComponent<CamadaDoPaciente>();
+        _ = Formularios.CadastrarAsync();
+        camada.WaitForAssertion(() => camada.Markup.Should().Contain("Novo paciente"), Prazo);
+
+        var cpf = camada.Find("input[aria-label='CPF obrigatório']");
+        cpf.GetAttribute("inputmode").Should().Be("numeric");
+        cpf.Input("52998224725");
+        camada.Find("input[aria-label='CPF obrigatório']").FocusOut();
+        camada.WaitForAssertion(() =>
+            camada.Find("input[aria-label='CPF obrigatório']").GetAttribute("value").Should().Be("529.982.247-25"), Prazo);
+
+        var fone = camada.Find("input[aria-label='Telefone / WhatsApp']");
+        fone.GetAttribute("type").Should().Be("tel");
+        fone.Change("22998887766");
+        camada.WaitForAssertion(() =>
+            camada.Find("input[aria-label='Telefone / WhatsApp']").GetAttribute("value").Should().Be("(22) 99888-7766"), Prazo);
+    }
+
+    /// <summary>
+    /// D32 (PR 108, F10.5): o "Pode ser atendido hoje?" confere carteirinha e cota; o consentimento LGPD saiu da
+    /// conferência em out/2026. Nenhum dos textos diz mais que conferiu o consentimento.
+    /// </summary>
+    [Fact]
+    public void D32_o_pode_ser_atendido_hoje_nao_diz_que_conferiu_o_consentimento()
+    {
+        foreach (var frase in new[]
+                 {
+                     FichaAdministrativaNaTela.ExplicacaoDaConferencia, FichaAdministrativaNaTela.SemPendencias,
+                     FichaAdministrativaNaTela.ConferenciaFalhouNoBalcao
+                 })
+            frase.Should().NotContainEquivalentOf("consentimento");
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz is not null && !File.Exists(Path.Combine(raiz.FullName, "Clinica.sln"))) raiz = raiz.Parent;
+        foreach (var arquivo in new[]
+                 {
+                     "src/Clinica.Ui.Blazor/Componentes/SecoesDoPaciente/FichaAdministrativa.razor",
+                     "src/Clinica.Ui.Blazor/Telas/Recepcao/FichaDoBalcao.razor"
+                 })
+            File.ReadAllText(Path.Combine(raiz!.FullName, arquivo)).Should()
+                .NotContain("cota e consentimento").And.NotContain("convênio e consentimento LGPD");
+    }
+
     [Fact]
     public async Task R1_D6_o_servico_diz_quem_e_o_dono_do_CPF()
     {
