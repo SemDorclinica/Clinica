@@ -32,6 +32,8 @@ public sealed class ConversaDoAcompanhamentoTests
         var (pedido, impedimento) = ConversaDoAcompanhamento.Pedido(L(), DesfechoContato.NaoRespondeu, Hoje, null, null, null, null, 7, Guid.NewGuid());
         Assert.Null(pedido);
         Assert.Contains("por onde", impedimento);
+        // D90: o erro cita os canais que a tela oferece, e não o Telefone que saiu.
+        Assert.Equal("Diga por onde foi o contato: WhatsApp, presencial ou e-mail.", impedimento);
     }
 
     [Fact]

@@ -89,7 +89,8 @@ public static class ConversaDoAcompanhamento
         if (desfecho is not { } d) return (null, "Escolha como foi o contato.");
         if (linha.MotivoEncerramento is not null) return (null, "Este acompanhamento está encerrado — reabra-o antes de registrar.");
         var obs = observacao?.Trim() ?? string.Empty;
-        if (ExigeCanal(d) && canal is null) return (null, "Diga por onde foi o contato (WhatsApp, telefone ou presencial).");
+        // D90: as opções que a tela mostra (o contato novo não tem Telefone desde nov/2026).
+        if (ExigeCanal(d) && canal is null) return (null, "Diga por onde foi o contato: WhatsApp, presencial ou e-mail.");
         if (d == DesfechoContato.NaoQuerVoltar)
         {
             if (motivoId is null) return (null, "Escolha o motivo do encerramento.");
