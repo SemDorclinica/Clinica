@@ -41,6 +41,15 @@ public class AcabamentoDeDesignDaRodadaTests
         folha.Should().NotContain("@media (min-height:500px){");
     }
 
+    // Homologação do PR 108 (F11.10, sem número): o .aviso.info usava --azul-700, cor proibida no design system.
+    [Fact]
+    public void Aviso_de_informacao_usa_o_token_de_acento_e_nao_o_azul_700()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/clinica.css");
+        css.Should().Contain(".aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--acento)}");
+        css.Should().NotContain("--azul-700");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
