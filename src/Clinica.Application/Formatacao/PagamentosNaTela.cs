@@ -38,6 +38,13 @@ public static class PagamentosNaTela
         _ => l.EstaVencido(hoje) ? "Vencido" : "A receber"
     };
 
+    /// <summary>
+    /// D140: a linha sob o selo — só quando diz algo a MAIS que ele ("Recebido em 19/12/2026 · PIX").
+    /// "A receber" e "Vencido" já estão no selo; repetidos, o leitor de tela lia a situação duas vezes.
+    /// </summary>
+    public static string? DetalheDaSituacao(LancamentoFinanceiro l, DateOnly hoje)
+        => Recebido(l) ? Situacao(l, hoje) : null;
+
     public static decimal AReceber(IEnumerable<LancamentoFinanceiro> itens) => itens.Where(EmAberto).Sum(l => l.Valor);
 
     public static int EmAbertoContagem(IEnumerable<LancamentoFinanceiro> itens) => itens.Count(EmAberto);

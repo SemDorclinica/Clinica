@@ -115,7 +115,7 @@
                                         else if (vencido) { <Selo Tom="perigo">Vencido</Selo> }
                                         else if (PagamentosNaTela.EmAberto(l)) { <Selo Tom="aviso">A receber</Selo> }
                                         else { <Selo Tom="neutro">Cancelado</Selo> }
-                                        <span class="secundario">@PagamentosNaTela.Situacao(l, Hoje)</span>
+                                        @if (PagamentosNaTela.DetalheDaSituacao(l, Hoje) is { } detalhe) { <span class="secundario">@detalhe</span> }
                                     </td>
                                     <td class="direita"><div class="rec-pag-acoes">
                                         @if (PagamentosNaTela.EmAberto(l))

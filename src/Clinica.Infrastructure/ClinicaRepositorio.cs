@@ -137,7 +137,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(l => l.PacienteId == pacienteId && l.Tipo == TipoLancamento.Entrada
                      && l.CodigoFaturamentoId == null && l.FormaPagamento != FormaPagamento.Convenio
                      && l.Status != StatusLancamento.Cancelado)
-            .OrderBy(l => l.Status).ThenByDescending(l => l.Data).ThenByDescending(l => l.Id)
+            // D140: as parcelas da MESMA venda (mesma data) saem na ordem do vencimento — a 1/2 antes da 2/2.
+            .OrderBy(l => l.Status).ThenByDescending(l => l.Data).ThenBy(l => l.DataVencimento).ThenBy(l => l.Id)
             ;
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosQueSobrepoemAsync(
