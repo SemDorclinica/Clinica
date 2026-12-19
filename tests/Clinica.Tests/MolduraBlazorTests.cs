@@ -292,6 +292,7 @@ public sealed class MolduraBlazorTests : IDisposable
         public void AbrirConfirmacoes() { }
         public void FecharSobreposicoes() { SinoAberto = false; }
         public void TrocarUsuario() => TrocouUsuario = true;
+        public TextosDeSaida Saida { get; set; } = TextosDeSaida.DoApp;
         public void Ligar(Notificacoes notificacoes) => Ligou = true;
         public event Action? Mudou;
     }
@@ -575,8 +576,30 @@ public sealed class MolduraBlazorTests : IDisposable
         tela.FindAll("button").Single(b => b.TextContent.Trim() == "Trocar usuário").Click();
         tela.WaitForAssertion(() => Assert.Contains("O sistema vai fechar", tela.Markup));
         Assert.False(moldura.TrocouUsuario);
+        Assert.Contains(tela.FindAll(".modal-rodape button"), b => b.TextContent.Trim() == "Cancelar");
         tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Contains("Fechar e trocar")).Click();
         tela.WaitForAssertion(() => Assert.True(moldura.TrocouUsuario));
+    }
+
+    /// <summary>
+    /// D18 (dez/2026): a gestão web sai com o diálogo do posto, "Sair do portal" com Voltar e Sair. O botão que
+    /// desiste vem dos textos de saída; no app continua o Cancelar de todo diálogo (teste acima).
+    /// </summary>
+    [Fact]
+    public void Sair_usa_o_botao_de_voltar_dos_textos_de_saida()
+    {
+        using var ctx = Contexto();
+        var moldura = new MolduraDeMentira
+        {
+            Saida = new("Sair", "Sair do portal", "Sua sessão no portal será encerrada.", "Sair", "Voltar")
+        };
+        var tela = ctx.RenderComponent<MolduraDoApp>(p => p.Add(x => x.Moldura, moldura));
+        tela.FindAll("button").Single(b => b.TextContent.Trim() == "Sair").Click();
+        tela.WaitForAssertion(() => Assert.Contains("Sair do portal", tela.Markup));
+        Assert.Equal(["Voltar", "Sair"], tela.FindAll(".modal-rodape button").Select(b => b.TextContent.Trim()));
+        tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Trim() == "Voltar").Click();
+        tela.WaitForAssertion(() => Assert.DoesNotContain("Sair do portal", tela.Markup));
+        Assert.False(moldura.TrocouUsuario);
     }
 
     // ==================== a raiz da janela ====================

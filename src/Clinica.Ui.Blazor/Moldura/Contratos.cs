@@ -315,8 +315,11 @@ public sealed class EstadoDaJanela
     }
 }
 
-/// <summary>Os textos do botão de sair e da confirmação (ver <see cref="IMolduraDoApp.Saida"/>).</summary>
-public sealed record TextosDeSaida(string Botao, string Titulo, string Texto, string Confirmar)
+/// <summary>
+/// Os textos do botão de sair e da confirmação (ver <see cref="IMolduraDoApp.Saida"/>). <paramref name="Voltar"/>
+/// é o botão que desiste; sem ele, o "Cancelar" de todo diálogo.
+/// </summary>
+public sealed record TextosDeSaida(string Botao, string Titulo, string Texto, string Confirmar, string? Voltar = null)
 {
     public static TextosDeSaida DoApp { get; } = new("Trocar usuário", "Trocar usuário",
         "O sistema vai fechar e abrir de novo na tela de entrada. Salve o que estiver editando antes de continuar.", "Fechar e trocar");
