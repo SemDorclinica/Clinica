@@ -73,6 +73,11 @@
                     @if (!string.IsNullOrWhiteSpace(_codigo.Descricao)) { <span class="secundario">@_codigo.Descricao</span> }
                     <span class="secundario">@_convenio · prevista para @Formato.Data(_codigo.DataPrevistaFaturamento)@(string.IsNullOrWhiteSpace(_codigo.Atendimento?.Numero) ? null : $" · atendimento nº {_codigo.Atendimento!.Numero}")</span>
                 </div>
+                @* D28: o 2º código da eletro ainda não liberado — o formulário diz antes de qualquer clique. *@
+                @if (!_codigo.Baixado && FaturamentoService.SegundoCodigoAindaNaoLiberado(_codigo, DateOnly.FromDateTime(DateTime.Today)))
+                {
+                    <Aviso Tom="atencao" Texto="@FaturamentoService.RecusaSegundoCodigoAntesDaLiberacao(_codigo.DataPrevistaFaturamento)" />
+                }
                 @* G6-A1: paciente importado sem sexo — a guia espera a recepção; o atalho abre o cadastro aqui mesmo. *@
                 @if (_sexoAConferir)
                 {
@@ -601,6 +606,8 @@
     {
         if (DateOnly.TryParse(e.Value?.ToString(), out var d)) { _data = d; _semData = false; }
         else _semData = true;
+        // D29: a recusa da tentativa anterior falava da data antiga; com a data trocada, ela sai.
+        _mensagem = null;
     }
 
     /// <summary>Conferir para envio não pede número: só a guia completa e o acesso de quem dá baixa.</summary>
@@ -745,7 +752,12 @@
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
         if (_semData) { _mensagem = FraseSemData; return; }
-        if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
+        // D29: futura, antes do atendimento ou 2º código antes da liberação — dito aqui, antes da pergunta.
+        if (FaturamentoService.ConferirDataDaBaixa(_codigo, _data, DateOnly.FromDateTime(DateTime.Today)) is { } recusaDaData)
+        {
+            _mensagem = recusaDaData;
+            return;
+        }
 
         var numero = _numero.Trim();
         // A data vai escrita na pergunta (D35): é o último lugar onde a data errada ainda se corrige.
