@@ -374,6 +374,11 @@
                                 <span class="df-meio @(m.Disponivel ? "ok" : "falta")"><b>@m.Meio</b> @m.Estado</span>
                             }
                         </span>
+                        @if (RecusaDeAssinar is { } semMeio)
+                        {
+                            @* D174: sem A1 nem SafeID, o "Emitir e assinar" fica desligado e a folha diz por quê. *@
+                            <span class="df-quem-assina-frase">@semMeio</span>
+                        }
                     }
                 </div>
             }
@@ -420,8 +425,8 @@
                     @onclick="PreverAsync">@(_gerandoPrevia ? "Gerando a prévia…" : "Pré-visualizar")</button>
             @* Assinar na hora (A1 ou SafeID, out/2026): emite, abre o seletor e entrega o PDF ASSINADO.
                Desistir no seletor entrega a via de sempre; a assinatura fica para a central. *@
-            <button type="button" class="botao @(AssinarEhPrimaria ? "primario" : "df-secundaria")" disabled="@(!PodeEmitir || !QuemAssinaAgora.LogadoAssina)"
-                    title="@(QuemAssinaAgora.LogadoAssina ? "Emite e assina com o seu certificado (A1 ou SafeID)" : QuemAssinaAgora.Frase)"
+            <button type="button" class="botao @(AssinarEhPrimaria ? "primario" : "df-secundaria")" disabled="@(!PodeEmitir || RecusaDeAssinar is not null)"
+                    title="@(RecusaDeAssinar ?? "Emite e assina com o seu certificado (A1 ou SafeID)")"
                     @onclick="() => EmitirAsync(assinar: true)">Emitir e assinar</button>
             <button type="button" class="botao @(AssinarEhPrimaria ? "df-secundaria" : "primario")" disabled="@(!PodeEmitir)" @onclick="() => EmitirAsync(assinar: false)">@(_emitindo ? "Emitindo…" : _carregando ? "Carregando…" : "Emitir e imprimir")</button>
         }
@@ -730,8 +735,11 @@
     /// <summary>A direção (ou quem não tem profissional ligado ao login) troca o emitente; o profissional emite como ele mesmo.</summary>
     private static bool PodeEscolherOutro => EmitenteDoDocumento.PodeEscolherOutro(SessaoUsuario.Atual.Perfil, SessaoUsuario.Atual.ProfissionalId);
 
-    /// <summary>"Emitir e assinar" é a ação primária quando quem está logado é o emitente (e há o que emitir).</summary>
-    private bool AssinarEhPrimaria => QuemAssinaAgora.LogadoAssina;
+    /// <summary>"Emitir e assinar" é a ação primária quando quem está logado é o emitente e tem com o que assinar (D174).</summary>
+    private bool AssinarEhPrimaria => RecusaDeAssinar is null;
+
+    /// <summary>D174: por que "Emitir e assinar" está desligado (nulo = ligado). Sem A1 nem SafeID, diz a frase.</summary>
+    private string? RecusaDeAssinar => EmitenteDoDocumento.RecusaDeAssinarAgora(QuemAssinaAgora, _meiosLidos ? MeiosDoEmitente : null);
 
     private string RotuloNova => _r is not null && TipoDocumentoInfo.EhReceita(_r.Tipo) ? "Nova receita" : "Novo documento";
 
@@ -769,6 +777,9 @@
     private DateTime? _validadeDoA1;
     private bool _safeIdHabilitado;
 
+    /// <summary>Os meios foram lidos de verdade: só então a falta deles desliga o "Emitir e assinar" (D174).</summary>
+    private bool _meiosLidos;
+
     /// <summary>
     /// O A1 do emitente ("Meu certificado": só a validade, o arquivo não sai do banco) e o SafeID da clínica. Falhar aqui não
     /// impede emitir: o bloco diz "não cadastrado", e o seletor de certificado continua decidindo na hora de assinar.
@@ -776,6 +787,7 @@
     private async Task LerMeiosDoEmitenteAsync()
     {
         _validadeDoA1 = null;
+        _meiosLidos = false;
         if (_r?.Profissional is not { } emitente) return;
         try
         {
@@ -783,6 +795,7 @@
             _validadeDoA1 = await escopo.ServiceProvider.GetRequiredService<EquipeService>().ValidadeDoA1Async(emitente.Id);
             _safeIdHabilitado = await Clinica.Application.Assinatura.SafeID.BuscaNoSafeID.ConfiguradoAsync(
                 escopo.ServiceProvider.GetService<IServiceScopeFactory>());
+            _meiosLidos = true;
         }
         catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Documento clínico — o certificado do emitente não pôde ser lido", ex); }
     }
