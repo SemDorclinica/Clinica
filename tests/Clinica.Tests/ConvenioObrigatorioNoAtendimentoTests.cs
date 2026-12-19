@@ -181,9 +181,10 @@ public class ConvenioObrigatorioNoAtendimentoTests : IDisposable
         var pacienteId = await PacienteSemConvenioAsync();
 
         // A chave fica DESLIGADA: sem ela a marcação não cria atendimento, e é o check-in
-        // que monta — que é justamente o vão que este teste cobre.
+        // que monta — que é justamente o vão que este teste cobre. Uma hora atrás: presença de
+        // dia que ainda não chegou é recusada antes (D132), e o que se prova aqui é o convênio.
         var ag = await _agenda.AgendarAsync(
-            pacienteId, SemanaQueVem, ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profPadrao);
+            pacienteId, HoraDaClinica.Agora().AddHours(-1), ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: _profPadrao);
 
         await Assert.ThrowsAsync<ConvenioNaoDefinidoException>(
             () => _agenda.ConfirmarPresencaAsync(ag.Id));
