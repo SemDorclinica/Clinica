@@ -111,13 +111,14 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
         var porId = lidos.ToDictionary(a => a.Id);
         var deConvenio = await new ProducaoPorAtendimentoService(repo, precos).DeConvenioAsync(lidos, ct);
 
-        // O horário só diz QUEM atendeu (o mais recente ganha, como na meta e no repasse).
+        // O horário só diz QUEM atendeu (o mais recente ganha, como na meta e no repasse). D96: pelo Rotulo (o nome
+        // curto, senão o completo), o mesmo nome do Repasse do mês, das Regras de repasse e do relatório.
         var profissionais = (horariosDoPeriodo ?? await repo.AgendamentosNoPeriodoParaLeituraAsync(
                 inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct))
             .Select(h => (Id: h.AtendimentoId ?? h.AtendimentoSubstitutoId, Horario: h))
             .Where(x => x.Id is not null)
             .GroupBy(x => x.Id!.Value)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Horario.Id).First().Horario.Profissional?.Nome);
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Horario.Id).First().Horario.Profissional?.Rotulo);
 
         return deConvenio
             .Select(c =>

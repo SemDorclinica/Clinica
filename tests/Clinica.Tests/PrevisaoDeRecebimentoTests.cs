@@ -92,6 +92,27 @@ public class PrevisaoDeRecebimentoTests : IDisposable
     }
 
     [Fact]
+    public async Task D96_a_apuracao_mostra_o_profissional_pelo_mesmo_nome_do_repasse()
+    {
+        // F1.6: a Apuração dizia "Dra. Teste Homologação (fictícia)" e o Repasse do mês "Dra. Teste HML".
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
+        var pro = new Profissional { Nome = "Dra. Teste Homologação (fictícia)", NomeCurto = "Dra. Teste HML", Ativo = true };
+        _db.Profissionais.Add(pro);
+        var paciente = new Paciente { Nome = "Fictícia D96", Convenio = Convenio.UnimedPadrao, ConvenioCodigo = "Unimed" };
+        _db.Pacientes.Add(paciente);
+        await _db.SaveChangesAsync();
+        var r = await new AtendimentoService(_repo).LancarAsync(paciente.Id, Hoje.AddDays(-3), ModalidadeAtendimento.AcupunturaSimples);
+        _db.Agendamentos.Add(new Agendamento { PacienteId = paciente.Id, ProfissionalId = pro.Id, AtendimentoId = r.Atendimento.Id,
+            DataHora = Hoje.AddDays(-3).ToDateTime(new TimeOnly(9, 0)), Status = StatusAgendamento.Realizado });
+        await _db.SaveChangesAsync();
+
+        var servico = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
+        var doMes = await servico.AtendimentosDoMesAsync(Hoje);
+
+        doMes.Should().ContainSingle().Which.Profissional.Should().Be(pro.Rotulo, "o Repasse do mês, as Regras e o relatório usam o Rotulo");
+    }
+
+    [Fact]
     public async Task O_servico_conta_atendimentos_e_a_guia_baixada_ou_o_dinheiro_da_guia_nao_mudam_o_numero()
     {
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });

@@ -36,7 +36,7 @@
                         @if (_profissionais.Count == 0) { <option value="">(nenhum profissional ativo)</option> }
                         @foreach (var p in _profissionais)
                         {
-                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)" selected="@(p.Id == _profissionalId)">@p.Nome</option>
+                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)" selected="@(p.Id == _profissionalId)">@p.Rotulo</option>
                         }
                     </select>
                 </Campo>
