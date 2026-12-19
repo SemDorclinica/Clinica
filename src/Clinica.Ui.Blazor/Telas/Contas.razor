@@ -180,7 +180,7 @@
 }
 @if (_nova)
 {
-    <ContaForm ComecaComoSaida="@(_ladoFixo != TipoLancamento.Entrada)" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
+    <ContaForm ComecaComoSaida="@(_ladoFixo != TipoLancamento.Entrada)" TipoFixo="@(_ladoFixo is not null)" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
 }
 @if (_baixar is { } idBaixar)
 {

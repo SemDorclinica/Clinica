@@ -349,6 +349,17 @@ public sealed class FinanceiroRodada2BlazorTests : IDisposable
         form.Markup.Should().Contain("Vai no código como HMLR9ficticio (até 25 letras/números, sem espaços).");
     }
 
+    [Fact]
+    public void D24_conta_nova_aberta_de_um_lado_so_nao_deixa_trocar_o_lado()
+    {
+        var fixa = _ctx.RenderComponent<ContaForm>(p => p.Add(f => f.ComecaComoSaida, true).Add(f => f.TipoFixo, true));
+        fixa.FindAll("button").Should().NotContain(b => b.TextContent.Trim() == "A receber");
+        fixa.Markup.Should().Contain("Conta a pagar nova");
+
+        var livre = _ctx.RenderComponent<ContaForm>(p => p.Add(f => f.ComecaComoSaida, true));
+        livre.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "A receber");
+    }
+
     private sealed class HostMudo : IHostDaTela
     {
         public Task<string?> ExportarCsvAsync(IReadOnlyList<string> c, IReadOnlyList<IReadOnlyList<string>> l, string n) => Task.FromResult<string?>(null);

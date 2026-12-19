@@ -12,12 +12,15 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Conta nova" Subtitulo="Nada nasce pago: a conta entra como PREVISTA e vira realizada na baixa. O sistema sabe que ela vence, não que foi quitada." Largura="grande" AoFechar="AoFechar">
+<Modal Titulo="@(TipoFixo ? (_ehSaida ? "Conta a pagar nova" : "Conta a receber nova") : "Conta nova")" Subtitulo="Nada nasce pago: a conta entra como PREVISTA e vira realizada na baixa. O sistema sabe que ela vence, não que foi quitada." Largura="grande" AoFechar="AoFechar">
     <ChildContent>
-        <div class="segmentado" role="group" aria-label="Tipo">
-            <button type="button" aria-pressed="@(_ehSaida ? "true" : "false")" @onclick="() => _ehSaida = true"><Icone Nome="saida" /> A pagar</button>
-            <button type="button" aria-pressed="@(!_ehSaida ? "true" : "false")" @onclick="() => _ehSaida = false"><Icone Nome="entrada" /> A receber</button>
-        </div>
+        @if (!TipoFixo)
+        {
+            <div class="segmentado" role="group" aria-label="Tipo">
+                <button type="button" aria-pressed="@(_ehSaida ? "true" : "false")" @onclick="() => _ehSaida = true"><Icone Nome="saida" /> A pagar</button>
+                <button type="button" aria-pressed="@(!_ehSaida ? "true" : "false")" @onclick="() => _ehSaida = false"><Icone Nome="entrada" /> A receber</button>
+            </div>
+        }
         <div class="campos">
             <Campo Rotulo="Descrição" Obrigatorio="true" Classe="largo">
                 <input class="campo" @bind="_descricao" @bind:event="oninput" maxlength="200"
@@ -79,6 +82,11 @@
     [Parameter] public EventCallback AoFechar { get; set; }
     /// <summary>De que lado o formulário abre: a aba "A receber" abre em A receber. Só o ponto de partida; a pessoa ainda troca.</summary>
     [Parameter] public bool ComecaComoSaida { get; set; } = true;
+    /// <summary>
+    /// D24: aberta de uma aba de um lado só (A pagar ou A receber da navegação nova), a conta
+    /// fica nesse lado — sem o seletor, a conta não some para a outra aba depois de gravada.
+    /// </summary>
+    [Parameter] public bool TipoFixo { get; set; }
 
     private readonly Guid _idempotencia = Guid.NewGuid();
     private bool _ehSaida = true;
