@@ -442,7 +442,9 @@
         if (!Exigir(Permissao.EditarAgenda, l.PediuCancelar ? "aceitar o cancelamento" : "remarcar o horário")) return;
         var quando = $"{l.Quando.ToString("HH:mm", Formato.PtBr)} de {l.Quando.ToString("dd/MM", Formato.PtBr)}";
         // A agenda abre NO DIA da sessão — o pedido de cancelamento se aceita na linha do horário.
-        using (var escopo = Escopo()) escopo.ServiceProvider.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(l.Quando), null);
+        // D84 (homologação 19/12/2026): o pedido é do NAVEGADOR (Scoped por circuito na gestão web); num escopo novo a
+        // Agenda lia outro objeto e abria hoje. Do provedor da tela, como a Visão geral da agenda já faz.
+        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(l.Quando), null);
         if (await Host.NavegarAsync("agenda-recepcao"))
             Notificacoes.Info(l.PediuCancelar
                 ? $"Aceite o cancelamento de {l.Paciente} ({quando}) no menu do horário."

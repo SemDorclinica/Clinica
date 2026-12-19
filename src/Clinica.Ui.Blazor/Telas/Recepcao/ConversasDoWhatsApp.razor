@@ -2039,7 +2039,8 @@ else
     private async Task AbrirAgendaAsync()
     {
         if (_aberta?.ProximoHorario is not { } h) return;
-        using (var escopo = Escopo()) escopo.ServiceProvider.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
+        // D84: do provedor da tela (o pedido é do navegador), e não de um escopo novo — na gestão web ele é por circuito.
+        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
         if (!await Host.NavegarAsync("agenda-recepcao"))
             Notificacoes.Info("A agenda não está disponível neste aplicativo.");
     }
