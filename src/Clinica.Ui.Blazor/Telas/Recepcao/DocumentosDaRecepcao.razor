@@ -306,7 +306,7 @@
                                                 <button type="button" class="botao mini" disabled="@_ocupado" @onclick="() => AgirAsync(AtoDoDocumento.Assinar, l)"
                                                         title="Assinar com SafeID ou A1">Assinar</button>
                                             }
-                                            <span class="rd-menu">
+                                            <span class="rd-menu" @onkeydown="TeclaNoMenu">
                                                 <button type="button" class="botao mini icone" aria-haspopup="menu" aria-expanded="@Bool(_menu == Chave(f))"
                                                         title="Mais ações" aria-label="Mais ações de @f.Numero" @onclick="e => AlternarMenu(f, e)">⋯</button>
                                             </span>
@@ -328,7 +328,7 @@
        debaixo do fundo que fecha o menu — o toque caía no fundo e o ⋯ "não fazia nada" no iPhone. Aqui o fundo e o
        menu são irmãos (25 < 30), a posição vem do toque e, na tela estreita, o menu vira uma folha no rodapé. *@
     <div class="rd-menu-fundo" @onclick="() => _menu = null"></div>
-    <span class="rd-menu-lista dc-menu-folha" role="menu" aria-label="Ações de @linhaDoMenu.Folha.Numero" style="@_estiloDoMenu">
+    <span class="rd-menu-lista dc-menu-folha" role="menu" aria-label="Ações de @linhaDoMenu.Folha.Numero" style="@_estiloDoMenu" @onkeydown="TeclaNoMenu">
         @foreach (var a in AtosDe(linhaDoMenu))
         {
             var ato = a;
@@ -902,6 +902,12 @@
     }
 
     private string? _estiloDoMenu;
+
+    /// <summary>D168 (F10.23): Esc e Tab fecham o ⋯, como em todo menu (o da Agenda › Dia, D17).</summary>
+    private void TeclaNoMenu(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Tab") _menu = null;
+    }
 
     /// <summary>Abre o ⋯ junto do toque: abaixo do botão, ou acima quando falta espaço (a folha do celular é o CSS).</summary>
     private void AlternarMenu(FolhaEmitida f, MouseEventArgs e)

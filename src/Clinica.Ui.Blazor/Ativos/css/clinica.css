@@ -196,7 +196,7 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.1
 .kpi-menu-botao{border:0;background:transparent;color:var(--texto-secundario);cursor:pointer;border-radius:var(--radius-pequeno);
   padding:0 var(--space-2);font-size:var(--text-body-size);line-height:1.4}
 .kpi-menu-botao:hover,.kpi-menu-botao[aria-expanded=true]{background:var(--fundo);color:var(--texto-primario)}
-.kpi-menu-lista{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;min-width:200px;
+.kpi-menu-lista{position:absolute;right:0;top:100%;z-index:56;display:flex;flex-direction:column;min-width:200px;
   background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);box-shadow:var(--sombra-popup);padding:var(--space-1)}
 .kpi-menu-lista button{border:0;background:transparent;text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);
   font:inherit;font-weight:400;color:var(--texto-primario);cursor:pointer;white-space:nowrap}
