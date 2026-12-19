@@ -3,8 +3,8 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Servicos;
 
 /// <summary>
-/// Quem cancela um documento clínico já emitido (homologação do PR 108, 19/12/2026 — D26):
-/// cancela quem o emitiu, o profissional do documento ou a chefia.
+/// Quem cancela um documento clínico já emitido, e quem o assina (homologação do PR 108,
+/// 19/12/2026 — D26 e D27): cancela quem o emitiu, o profissional do documento ou a chefia.
 ///
 /// <para>
 /// É o princípio 2 de <c>docs/permissoes-por-perfil.md</c>: o ato apaga o trabalho de outra
@@ -49,6 +49,12 @@ public static class QuemCancelaODocumento
         if (Recusa(sessao, documento) is { } recusa)
             throw new InvalidOperationException(recusa);
     }
+
+    /// <summary>
+    /// D27: o Assinar só aparece para o profissional do documento — a assinatura é dele, e o
+    /// servidor recusaria depois. Vale também para o gerente: ele cancela, mas não assina por outro.
+    /// </summary>
+    public static bool Assina(SessaoUsuario sessao, int? profissionalId) => EDoProfissional(sessao, profissionalId);
 
     private static bool EDoProfissional(SessaoUsuario sessao, int? profissionalId)
         => sessao.Autenticado && sessao.ProfissionalId is { } meu && meu == profissionalId;

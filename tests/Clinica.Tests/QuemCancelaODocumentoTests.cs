@@ -10,10 +10,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Clinica.Tests;
 
 /// <summary>
-/// D26 (homologação do PR 108, caso F2.3, 19/12/2026): o profissional cancelava o documento de
-/// OUTRO profissional. Uma regra só (<see cref="QuemCancelaODocumento"/>): cancela quem emitiu,
-/// o profissional do documento ou a chefia; a recepção, só o que ela emitiu. Provada nas duas
-/// barreiras: a frase que a tela mostra e o serviço que recusa. Dados fictícios.
+/// D26 e D27 (homologação do PR 108, caso F2.3, 19/12/2026): o profissional cancelava e via
+/// Assinar no documento de OUTRO profissional. Uma regra só (<see cref="QuemCancelaODocumento"/>):
+/// cancela quem emitiu, o profissional do documento ou a chefia; a recepção, só o que ela emitiu;
+/// e só o profissional do documento vê Assinar. Provada nas duas barreiras: a frase que a tela
+/// mostra e o serviço que recusa. Dados fictícios.
 /// </summary>
 public class QuemCancelaODocumentoTests : IDisposable
 {
@@ -122,6 +123,18 @@ public class QuemCancelaODocumentoTests : IDisposable
             .Should().Be(PapeisDaRecepcao.EmitidoPorOutraPessoa, "a frase da recepção não muda");
         QuemCancelaODocumento.Recusa(Recepcao, "hml.recepcao", DaMedica, true, 11)
             .Should().Be(PapeisDaRecepcao.AssinadoPorOutraPessoa);
+    }
+
+    [Fact]
+    public void So_o_profissional_do_documento_ve_Assinar()
+    {
+        QuemCancelaODocumento.Assina(Medica, DaMedica).Should().BeTrue();
+        QuemCancelaODocumento.Assina(Profissional, DaMedica).Should().BeFalse();
+        QuemCancelaODocumento.Assina(GerenteMedico, DoProfissional).Should().BeTrue("o documento é dele");
+        QuemCancelaODocumento.Assina(GerenteMedico, DaMedica).Should().BeFalse("a chefia cancela, mas não assina por outro");
+        QuemCancelaODocumento.Assina(Gerente, DaMedica).Should().BeFalse();
+        QuemCancelaODocumento.Assina(Gerente, null).Should().BeFalse("sem vínculo não casa com documento sem profissional");
+        QuemCancelaODocumento.Assina(new SessaoUsuario(), null).Should().BeFalse();
     }
 
     [Fact]

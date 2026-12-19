@@ -50,8 +50,8 @@ public interface IDocumentosDaRecepcao
 
 /// <summary>
 /// Um documento CLÍNICO já emitido, como os atos precisam vê-lo. Quem emitiu, o profissional e
-/// quem assinou (D26, 19/12/2026) são o que <see cref="QuemCancelaODocumento"/> lê para
-/// decidir o Cancelar; opcionais, para nenhum chamador existente precisar mudar.
+/// quem assinou (D26 e D27, 19/12/2026) são o que <see cref="QuemCancelaODocumento"/> lê para
+/// decidir o Cancelar e o Assinar; opcionais, para nenhum chamador existente precisar mudar.
 /// </summary>
 public sealed record DocumentoEmitido(
     int DocumentoId, int? PacienteId, string Numero, TipoDocumentoClinico Tipo, string Rotulo,

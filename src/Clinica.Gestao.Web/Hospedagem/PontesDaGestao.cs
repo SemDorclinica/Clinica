@@ -237,10 +237,10 @@ public sealed class DocumentosDaGestao(
         return new AtosDoDocumento(
             NovaVersao: TipoDocumentoInfo.PermiteNovaVersao(doc.Tipo) && !doc.Cancelado && doc.PacienteId is not null && pode,
             // Nov/2026 (autorização do dono): a gestão ASSINA receitas e documentos — SafeID ou A1, pelas rotas do
-            // Consultório (AssinaturaNaGestao). Só quem assina vê: bit de prescrever, profissional vinculado e um
-            // tipo que o profissional assina; a autoria a API confere de novo.
+            // Consultório (AssinaturaNaGestao). Só quem assina vê: bit de prescrever, um tipo que o profissional
+            // assina e, desde o D27 (19/12/2026), o documento ser DELE; a autoria a API confere de novo.
             Assinar: !doc.Assinado && !doc.Cancelado && Clinica.Domain.Regras.DocumentosParaAssinar.Tipos.Contains(doc.Tipo)
-                     && SessaoUsuario.Atual.ProfissionalId is not null && SessaoUsuario.Atual.Pode(Permissao.Prescrever),
+                     && QuemCancelaODocumento.Assina(SessaoUsuario.Atual, doc.ProfissionalId) && SessaoUsuario.Atual.Pode(Permissao.Prescrever),
             Enviar: EnvioAoPacienteService.PodeEnviar(doc.Tipo, doc.Assinado, doc.Cancelado) && pode,
             RenovarLink: false,
             TirarDoAr: false,

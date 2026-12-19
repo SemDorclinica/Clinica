@@ -209,8 +209,9 @@ public sealed record FolhaEmitida(
     public int? AssinadoPorUsuarioId { get; init; }
 
     /// <summary>
-    /// O profissional em nome de quem o papel clínico saiu (D26, 19/12/2026): é ele quem cancela
-    /// além de quem emitiu (<see cref="QuemCancelaODocumento"/>). Nulo no financeiro.
+    /// O profissional em nome de quem o papel clínico saiu (D26 e D27, 19/12/2026): é ele quem
+    /// cancela além de quem emitiu (<see cref="QuemCancelaODocumento"/>), e só ele vê Assinar.
+    /// Nulo no financeiro.
     /// </summary>
     public int? ProfissionalId { get; init; }
 
