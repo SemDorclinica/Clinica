@@ -37,8 +37,8 @@
         <section class="kpis" aria-label="Etapas do circuito">
             <Kpi Rotulo="Atendidos de convênio" Valor="@c.Atendidos.Atendimentos.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro"
                  Nota="@($"{Formato.Dinheiro(c.Atendidos.Valor)} pela tabela")" />
-            <Kpi Rotulo="Com preço na tabela" Valor="@c.ComPreco.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="@(c.ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso")"
-                 Nota="@(c.ComPreco.FicaramParaTras == 0 ? "todos com preço" : $"{c.ComPreco.FicaramParaTras} sem preço, fora dos valores")" />
+            <Kpi Rotulo="Com preço na tabela" Valor="@c.ComPreco.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="@c.TomDoComPreco"
+                 Nota="@c.NotaDoComPreco" />
             @* O número é a CONTAGEM: o dinheiro que entrou é o "Já recebido" da Previsão e dos Demonstrativos;
                aqui o valor é o que esses atendimentos valem pela tabela, e a nota diz isso. *@
             <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso"
@@ -49,7 +49,7 @@
         </section>
 
         <section class="cartao lista-cartao" aria-label="Etapas">
-            <div class="cartao-titulo"><div><h2>Etapa por etapa</h2><p>@(c.SemPreco == 0 ? "Todos os atendimentos têm preço na tabela." : $"{c.SemPreco} atendimentos sem preço: contados aqui, fora dos valores.")</p></div></div>
+            <div class="cartao-titulo"><div><h2>Etapa por etapa</h2>@if (c.FraseDasEtapas is { } frase) { <p>@frase</p> }</div></div>
             @if (c.Atendidos.Atendimentos == 0)
             {
                 <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio neste mês"

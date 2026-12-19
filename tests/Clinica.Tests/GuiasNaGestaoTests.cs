@@ -61,6 +61,23 @@ public class GuiasNaGestaoTests
     }
 
     [Fact]
+    public void D113_mes_sem_atendimento_de_convenio_nao_diz_todos_com_preco_nem_manda_trocar_de_faixa()
+    {
+        var vazio = ConferenciaDoCircuito.Montar([]);
+        vazio.NotaDoComPreco.Should().NotContain("todos com preço");
+        vazio.TomDoComPreco.Should().NotBe("sucesso");
+        vazio.FraseDasEtapas.Should().BeNull("nada se afirma sobre zero atendimentos");
+
+        var dezembro = ConferenciaDoCircuito.Montar(Atendimentos());
+        dezembro.FraseDasEtapas.Should().Be("2 atendimentos sem preço: contados aqui, fora dos valores.");
+        dezembro.NotaDoComPreco.Should().Be("2 sem preço, fora dos valores");
+
+        PrevisaoPorFaixa.Vazio(null).Titulo.Should().Be("Nenhum atendimento de convênio neste mês");
+        PrevisaoPorFaixa.Vazio(null).Descricao.Should().NotContain("faixa");
+        PrevisaoPorFaixa.Vazio(FaixaDeVencimento.SemPrazo).Descricao.Should().Contain("outra faixa");
+    }
+
+    [Fact]
     public void Circuito_e_pelo_atendimento_e_nunca_tem_etapa_maior_que_a_anterior()
     {
         var c = ConferenciaDoCircuito.Montar(Atendimentos());

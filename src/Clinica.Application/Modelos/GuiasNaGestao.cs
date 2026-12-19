@@ -87,6 +87,14 @@ public static class PrevisaoPorFaixa
     };
 
     /// <summary>
+    /// O vazio da tabela (D113): com "Todas" marcada, o mês não teve atendimento de convênio e não adianta trocar de
+    /// faixa; com uma faixa marcada, a faixa é que está vazia.
+    /// </summary>
+    public static (string Titulo, string Descricao) Vazio(FaixaDeVencimento? faixa) => faixa is null
+        ? ("Nenhum atendimento de convênio neste mês", "Escolha outro mês para ver os atendimentos dos convênios.")
+        : ("Nenhum atendimento nesta faixa", "Escolha outra faixa ou outro mês para ver os atendimentos dos convênios.");
+
+    /// <summary>
     /// Os números da tela (D68): a faixa marcada filtra só a TABELA; os cartões são sempre do mês inteiro, para o
     /// filtro não tirar do Recebido um pagamento que entrou noutra faixa.
     /// </summary>
@@ -140,6 +148,22 @@ public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int Se
 
     /// <summary>O invariante que o teste exige: cada etapa tem no máximo os atendimentos da anterior.</summary>
     public bool Fecha => Etapas.Zip(Etapas.Skip(1), (a, b) => b.Atendimentos <= a.Atendimentos).All(x => x);
+
+    /// <summary>D113: o mês sem atendimento de convênio não afirma "todos com preço" sobre zero atendimentos.</summary>
+    public bool SemAtendimento => Atendidos.Atendimentos == 0;
+
+    /// <summary>A nota do cartão "Com preço na tabela" (D113: nada a dizer sobre zero atendimentos).</summary>
+    public string NotaDoComPreco => SemAtendimento ? "nenhum atendimento no mês"
+        : ComPreco.FicaramParaTras == 0 ? "todos com preço"
+        : $"{ComPreco.FicaramParaTras} sem preço, fora dos valores";
+
+    /// <summary>O tom do cartão "Com preço na tabela": neutro sem atendimento, aviso com sem preço.</summary>
+    public string TomDoComPreco => SemAtendimento ? "neutro" : ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso";
+
+    /// <summary>A frase de "Etapa por etapa" (D113: no mês vazio, nenhuma; o vazio da lista já diz o que houve).</summary>
+    public string? FraseDasEtapas => SemAtendimento ? null
+        : SemPreco == 0 ? "Todos os atendimentos têm preço na tabela."
+        : $"{SemPreco} atendimentos sem preço: contados aqui, fora dos valores.";
 }
 
 /// <summary>

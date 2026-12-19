@@ -100,8 +100,8 @@
             </div>
             @if (visiveis.Count == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento nesta faixa"
-                             Descricao="Escolha outra faixa ou outro mês para ver os atendimentos dos convênios." />
+                var (tituloVazio, descricaoVazio) = PrevisaoPorFaixa.Vazio(_faixa);
+                <EstadoVazio Icone="documento" Titulo="@tituloVazio" Descricao="@descricaoVazio" />
             }
             else
             {
