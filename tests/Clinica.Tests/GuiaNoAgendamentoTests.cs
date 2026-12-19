@@ -387,7 +387,8 @@ public class GuiaNoAgendamentoTests : IDisposable
         await _db.SaveChangesAsync();
         await LigarChaveAsync();
 
-        var quando = SemanaQueVem;
+        // Uma hora atrás: sessão de dia que ainda não chegou não se conclui (D132), e o que se prova aqui é a presença.
+        var quando = HoraDaClinica.Agora().AddHours(-1);
         var ag = await _agenda.AgendarAsync(
             pacienteId, quando, ModalidadeAtendimento.AcupunturaComEletro, null,
             profissionalId: prof.Id);
