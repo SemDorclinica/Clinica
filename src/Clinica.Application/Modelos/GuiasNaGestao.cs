@@ -57,6 +57,12 @@ public sealed record GuiaDetalhada(
 /// </summary>
 public enum FaixaDeVencimento { SemPrazo, AVencer, De1a30, De31a60, De61Mais, Quitada }
 
+/// <summary>Os totais de um conjunto de linhas da Previsão (D68).</summary>
+public sealed record TotaisDaPrevisao(int Atendimentos, decimal Previsto, decimal Recebido, int SemPreco, decimal FaltaReceber, decimal PagoAlemDoPrevisto);
+
+/// <summary>A tabela filtrada pela faixa, com os totais dela, e os cartões do mês inteiro (D68).</summary>
+public sealed record ResumoDaPrevisao(IReadOnlyList<LinhaDaFaixa> Tabela, TotaisDaPrevisao DaTabela, TotaisDaPrevisao DoMes);
+
 public sealed record LinhaDaFaixa(string Convenio, FaixaDeVencimento Faixa, int Atendimentos, decimal Previsto, decimal Recebido, int SemPreco)
 {
     public decimal Diferenca => Previsto - Recebido;
@@ -76,8 +82,26 @@ public static class PrevisaoPorFaixa
         FaixaDeVencimento.De1a30 => "1–30 dias",
         FaixaDeVencimento.De31a60 => "31–60 dias",
         FaixaDeVencimento.De61Mais => "61+ dias",
-        _ => "Recebida por inteiro"
+        // D68: a faixa Quitada é só o que o convênio pagou além do previsto; não é "recebida por inteiro".
+        _ => "Pago além do previsto"
     };
+
+    /// <summary>
+    /// Os números da tela (D68): a faixa marcada filtra só a TABELA; os cartões são sempre do mês inteiro, para o
+    /// filtro não tirar do Recebido um pagamento que entrou noutra faixa.
+    /// </summary>
+    public static ResumoDaPrevisao Resumir(IReadOnlyList<LinhaDaFaixa> linhas, FaixaDeVencimento? faixa)
+    {
+        var tabela = linhas.Where(l => faixa is null || l.Faixa == faixa).ToList();
+        return new ResumoDaPrevisao(tabela, Somar(tabela), Somar(linhas));
+    }
+
+    private static TotaisDaPrevisao Somar(IReadOnlyList<LinhaDaFaixa> linhas)
+    {
+        var (falta, alem) = DemonstrativosDoMes.FaltaNaPrevisao(linhas);
+        return new TotaisDaPrevisao(linhas.Sum(l => l.Atendimentos), linhas.Sum(l => l.Previsto), linhas.Sum(l => l.Recebido),
+            linhas.Sum(l => l.SemPreco), falta, alem);
+    }
 
     /// <summary>A faixa de um atendimento: pela data prevista de recebimento; sem data, "Sem prazo".</summary>
     public static FaixaDeVencimento Faixa(AtendimentoNaPrevisao a, DateOnly hoje)

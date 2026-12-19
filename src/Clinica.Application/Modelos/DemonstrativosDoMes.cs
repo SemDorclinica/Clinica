@@ -152,7 +152,7 @@ public static class DemonstrativosDoMes
 
     /// <summary>
     /// Aplica os pagamentos do convênio às faixas da Previsão: o pagamento quita primeiro o que está em
-    /// aberto há mais tempo (61+ dias … a vencer) e o que sobra entra como recebido por inteiro. O
+    /// aberto há mais tempo (61+ dias … a vencer) e o que sobra entra como pago além do previsto. O
     /// PREVISTO não muda; só o RECEBIDO. É assim que o demonstrativo vira a fonte do "Recebido" da Previsão.
     /// </summary>
     public static IReadOnlyList<LinhaDaFaixa> AplicarNaPrevisao(

@@ -127,6 +127,32 @@ public class DemonstrativosDoMesTests : IDisposable
         DemonstrativosDoMes.Rotulo(SituacaoDoDemonstrativo.SemPrecoParaComparar).Should().Be("Sem preço para comparar");
     }
 
+    [Fact]
+    public void D68_o_pago_alem_do_previsto_diz_o_que_e_e_o_filtro_de_faixa_nao_tira_dinheiro_do_recebido()
+    {
+        // F1.4: a Unimed com 40 previstos em 1–30 dias e 100 pagos (60 além do previsto); a Amil com um atendimento
+        // sem preço e 10 pagos.
+        var unimed = Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Unimed");
+        var amil = Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo("Amil");
+        IReadOnlyList<LinhaDaFaixa> faixas =
+        [
+            new(unimed, FaixaDeVencimento.De1a30, 1, 40m, 0m, 0),
+            new(amil, FaixaDeVencimento.SemPrazo, 1, 0m, 0m, 1)
+        ];
+        var linhas = DemonstrativosDoMes.AplicarNaPrevisao(faixas, [Pagamento(100m, "Unimed"), Pagamento(10m, "Amil")]);
+
+        PrevisaoPorFaixa.Rotulo(FaixaDeVencimento.Quitada).Should().Be("Pago além do previsto");
+        linhas.Single(l => l.Faixa == FaixaDeVencimento.Quitada).Recebido.Should().Be(60m);
+
+        var todas = PrevisaoPorFaixa.Resumir(linhas, null);
+        var semPrazo = PrevisaoPorFaixa.Resumir(linhas, FaixaDeVencimento.SemPrazo);
+        todas.DoMes.Recebido.Should().Be(110m);
+        semPrazo.DoMes.Recebido.Should().Be(110m, "o filtro de faixa não tira dinheiro recebido do cartão Recebido");
+        semPrazo.DoMes.Should().Be(todas.DoMes);
+        semPrazo.Tabela.Should().ContainSingle().Which.Convenio.Should().Be(amil);
+        semPrazo.DaTabela.Recebido.Should().Be(10m, "a tabela, ela sim, mostra só a faixa marcada");
+    }
+
     // ---- O serviço, contra o banco ----
 
     private readonly SqliteConnection _conn;
