@@ -110,6 +110,15 @@ public class AcabamentoDeDesignDaRodadaTests
         Ler("src/Clinica.Ui.Blazor/Telas/Faturamento/LotesTiss.razor").Should().Contain("l.Guias == 0)\"");
     }
 
+    [Fact]
+    public void Cartao_de_proxima_vaga_vence_a_altura_fixa_do_botao()
+    {
+        // D41: ".rg-vaga" e ".botao" têm o mesmo peso e o clinica.css vem depois; a altura de 36px
+        // cortava a segunda linha do cartão. Só o seletor mais forte deixa a altura automática valer.
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/rec-grade.css");
+        css.Should().MatchRegex(@"\.botao\.rg-vaga\{[^}]*height:auto");
+    }
+
     private static string Raiz()
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);

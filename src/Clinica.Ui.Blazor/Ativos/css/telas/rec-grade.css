@@ -208,7 +208,9 @@
 /* ---------- Próximas vagas ---------- */
 .rg-vagas h2{margin:0;font-size:var(--text-h3-size)}
 .rg-vagas-lista{display:flex;flex-direction:column;gap:var(--space-2);margin:var(--space-2) 0}
-.rg-vaga{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:var(--space-2) var(--space-3);text-align:left}
+/* D41 (homologação 19/12/2026): com o mesmo peso, a .botao (altura 36px) do clinica.css vencia e a
+   segunda linha ("Até … · escolher horário") saía do cartão. Preso à .botao, o cartão cresce com as duas. */
+.botao.rg-vaga{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:var(--space-2) var(--space-3);text-align:left}
 .rg-estado-vagas{font-size:var(--text-small-size)}
 /* Varredura 1024 (dez/2026): o "Ver mais dias e horários" quebrava em duas linhas na coluna de 264 px. */
 .rg-vagas>.botao{width:100%;justify-content:center;white-space:nowrap}
