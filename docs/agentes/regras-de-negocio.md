@@ -5382,6 +5382,6 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     fechada e o marcador de saída de repasse no Caixa.
   - **A NÃO CONFORMIDADE CONTA no valor (18/12/2026)** — ela é problema da GUIA; o atendimento aconteceu.
     Produção pela tabela, meta, DRE, Saúde dos pacientes (`ValorDoAtendimentoService`) e repasse
-    (`RepasseService.CalcularAsync`/`DoMesAsync`) excluem só o código `NaoAplicavel` e o atendimento
+    (`RepasseService.DoMesAsync`) excluem só o código `NaoAplicavel` e o atendimento
     estornado. A guia é avisada à parte, numa frase e só quando houver (`GuiaEmNaoConformidade.Aviso`).
     Teste: `NaoConformidadeContaNoValorTests`. O fluxo da guia (rodada, pendências, GRD) não muda.

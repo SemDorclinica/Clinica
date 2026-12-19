@@ -224,7 +224,7 @@ Fotos a 1366 de cada assunto da noite (Margem por sessão e Documentos emitidos 
 O que ficou de propósito: a Segunda via de documento segue com a caixa "Salvar como" do Windows
 (a Gestão web abre a prévia, e mudar trocaria o gesto); o Financeiro mantém o fechamento por guia
 recebida e o texto "por guia" (é outra tela, outro app); o cálculo antigo `RepasseService.CalcularAsync`
-não tem mais tela que o chame, mas ainda tem testes, e sai numa rodada própria.
+(e o `ApurarAsync` por período) saiu em dez/2026 (D39): a única conta de repasse é a do `DoMesAsync`/`ApurarDoMesAsync`.
 
 🧑‍💻 **UX**: as telas mostram o que foi ATENDIDO no mês, sem esperar baixa. Toda tela nova ou mexida
 foi fotografada a 1366 e 1024 (várias também a 1280), em `mockups/gerente-v2-etapa-b/`. Percentual

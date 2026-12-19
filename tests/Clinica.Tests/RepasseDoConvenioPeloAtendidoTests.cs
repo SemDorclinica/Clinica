@@ -92,10 +92,10 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: false, eletroObtida: false);
 
-        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var r = (await _repasses.DoMesAsync(Inicio)).Single();
 
-        r.ReceitaVinculada.Should().Be(106.33m);
-        r.Valor.Should().Be(53.17m); // 106,33 x 50% = 53,165 -> 53,17
+        r.Base.Should().Be(106.33m);
+        r.Calculado.Should().Be(53.17m); // 106,33 x 50% = 53,165 -> 53,17
     }
 
     [Fact]
@@ -104,10 +104,10 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: false);
 
-        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var r = (await _repasses.DoMesAsync(Inicio)).Single();
 
-        r.ReceitaVinculada.Should().Be(350m, "sempre atendimento, nada de guia (18/12/2026)");
-        r.Valor.Should().Be(175m);
+        r.Base.Should().Be(350m, "sempre atendimento, nada de guia (18/12/2026)");
+        r.Calculado.Should().Be(175.01m, "53,17 + 121,84: cada item arredondado, a conta da tela");
     }
 
     [Fact]
@@ -116,11 +116,11 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: true);
 
-        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var r = (await _repasses.DoMesAsync(Inicio)).Single();
 
         // R$ 350,00 é a sessão inteira: acupuntura 106,33 + complemento da eletro 243,67.
-        r.ReceitaVinculada.Should().Be(350m);
-        r.Valor.Should().Be(175m);
+        r.Base.Should().Be(350m);
+        r.Calculado.Should().Be(175.01m);
     }
 
     [Fact]
@@ -128,8 +128,8 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
     {
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: true);
-        var com = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
-        com.Valor.Should().Be(175m);
+        var com = (await _repasses.DoMesAsync(Inicio)).Single();
+        com.Calculado.Should().Be(175.01m);
 
         _db.ChangeTracker.Clear();
         var eletro = await _db.Codigos.SingleAsync(c => c.Tipo == TipoCodigo.Eletroacupuntura);
@@ -137,9 +137,9 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         eletro.DataBaixa = null;
         await _db.SaveChangesAsync();
 
-        var sem = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
-        sem.ReceitaVinculada.Should().Be(350m);
-        sem.Valor.Should().Be(175m);
+        var sem = (await _repasses.DoMesAsync(Inicio)).Single();
+        sem.Base.Should().Be(350m);
+        sem.Calculado.Should().Be(175.01m);
     }
 
     [Fact]
@@ -152,10 +152,6 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         acupuntura.DataBaixa = null;
         await _db.SaveChangesAsync();
 
-        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
-
-        r.ReceitaVinculada.Should().Be(0m);
-        r.Valor.Should().Be(0m);
         (await _repasses.DoMesAsync(Inicio)).Should().BeEmpty("sem código que conte e sem entrada, não há item");
     }
 
@@ -165,16 +161,16 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
     {
         await PrepararAsync(BaseRepasse.PercentualDaReceita, 50m);
         await SessaoAsync(eletro: true, eletroObtida: true);
-        var semNc = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var semNc = (await _repasses.DoMesAsync(Inicio)).Single();
         var doMesSemNc = (await _repasses.DoMesAsync(Inicio)).Single();
 
         _db.ChangeTracker.Clear();
         foreach (var c in _db.Codigos) { c.Status = StatusCodigo.NaoConformidade; c.DataBaixa = null; }
         await _db.SaveChangesAsync();
 
-        var comNc = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
-        comNc.ReceitaVinculada.Should().Be(semNc.ReceitaVinculada).And.Be(350m);
-        comNc.Valor.Should().Be(semNc.Valor);
+        var comNc = (await _repasses.DoMesAsync(Inicio)).Single();
+        comNc.Base.Should().Be(semNc.Base).And.Be(350m);
+        comNc.Calculado.Should().Be(semNc.Calculado);
         (await _repasses.DoMesAsync(Inicio)).Single().Calculado.Should().Be(doMesSemNc.Calculado).And.BeGreaterThan(0m);
     }
 
@@ -184,7 +180,7 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await PrepararAsync(BaseRepasse.ValorPorAtendimento, 80m);
         await SessaoAsync(eletro: true, eletroObtida: true);
 
-        (await _repasses.CalcularAsync(Inicio, Fim)).Single().Valor.Should().Be(80m);
+        (await _repasses.DoMesAsync(Inicio)).Single().Calculado.Should().Be(80m);
     }
 
     [Fact]
@@ -195,10 +191,10 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await _db.SaveChangesAsync();
         await SessaoAsync(eletro: false, eletroObtida: false);
 
-        var r = (await _repasses.CalcularAsync(Inicio, Fim)).Single();
+        var r = (await _repasses.DoMesAsync(Inicio)).Single();
 
-        r.ReceitaVinculada.Should().Be(0m);
-        r.Valor.Should().Be(0m);
+        r.Base.Should().Be(0m);
+        r.Calculado.Should().Be(0m);
     }
 
     /// <summary>

@@ -5,25 +5,6 @@ using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
-/// <summary>O que um profissional produziu no período e quanto disso é repasse dele.</summary>
-public sealed record RepasseCalculado(
-    int ProfissionalId,
-    string Profissional,
-    int Atendimentos,
-    decimal ReceitaVinculada,
-    decimal Valor,
-    string RegraDescricao,
-    bool TemRegra,
-    bool JaApurado)
-{
-    /// <summary>Sem regra cadastrada não há repasse a pagar — e a tela precisa dizer isso.</summary>
-    public string Situacao => !TemRegra
-        ? "Sem regra de repasse cadastrada"
-        : JaApurado
-            ? "Já apurado neste período"
-            : "A apurar";
-}
-
 /// <summary>
 /// Repasse por profissional — a metade que faltava da feature 09.
 ///
@@ -263,152 +244,6 @@ public sealed class RepasseService
         => texto is null ? null : texto.Length <= maximo ? texto : texto[..maximo];
 
     // ==================== Apuração ====================
-
-    /// <summary>
-    /// Calcula, sem gravar nada, quanto cada profissional tem a receber no período.
-    /// Profissional sem regra aparece na lista com valor zero e a situação dizendo o
-    /// porquê — sumir com ele esconderia justamente o cadastro que falta fazer.
-    /// </summary>
-    public async Task<IReadOnlyList<RepasseCalculado>> CalcularAsync(
-        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
-    {
-        if (fim < inicio) throw new InvalidOperationException("O fim do período é anterior ao início.");
-
-        var agendamentos = await _repo.AgendamentosComAtendimentoAsync(inicio, fim, ct);
-        var atendimentoIds = agendamentos
-            .Where(a => a.AtendimentoId is not null)
-            .Select(a => a.AtendimentoId!.Value)
-            .Distinct()
-            .ToList();
-
-        var lancamentos = await _repo.LancamentosDosAtendimentosAsync(atendimentoIds, ct);
-        var receitaPorAtendimento = lancamentos
-            // Só o que ENTROU (set/2026): a sessão particular que "fica a receber" é uma
-            // entrada PREVISTA ligada ao atendimento, e repassar sobre ela pagaria o
-            // profissional por dinheiro que o paciente ainda não trouxe.
-            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
-                        && l.AtendimentoId is not null)
-            .GroupBy(l => l.AtendimentoId!.Value)
-            .ToDictionary(g => g.Key, g => g.Sum(l => l.Valor));
-
-        // O repasse de CONVÊNIO sai do ATENDIDO, não do recebido (#15, v2, 17/12/2026): o recebimento do convênio
-        // chega semanas depois e nunca foi lançado por sessão, então a base pelo lançamento dava zero. Cada
-        // sessão vira seus itens (um por código válido, ao preço de tabela do convênio na data do atendimento) e
-        // a conta é a de RepasseDaSessaoComEletro: a eletro conta pelo atendimento (18/12/2026). Sessão sem item com
-        // preço (particular, convênio sem tabela) segue pelo lançamento que ENTROU, como sempre.
-        var emitidos = atendimentoIds.Count == 0
-            ? []
-            : (await _repo.CodigosNoPeriodoParaLeituraAsync(inicio, fim, ct))
-                // Código "não aplicável" fica fora da base. A NÃO CONFORMIDADE conta: é problema da guia, o
-                // atendimento aconteceu (18/12/2026) — a mesma base da Produção pela tabela.
-                .Where(c => atendimentoIds.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null
-                            && c.Status != StatusCodigo.NaoAplicavel)
-                .ToList();
-        var tabela = emitidos.Count == 0
-            ? []
-            : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
-        var itensPorAtendimento = new Dictionary<int, List<ItemDaSessao>>();
-        foreach (var c in emitidos)
-        {
-            var paciente = c.Atendimento?.Paciente;
-            if (paciente is null) continue;
-            var preco = PrecoConvenioService.Escolher(
-                tabela, paciente.ConvenioCodigo ?? paciente.Convenio.ToString(), c.Tipo, c.Atendimento!.Data, c.Especialidade);
-            if (preco is null || preco.Valor <= 0m) continue; // sem preço: "a apurar", fora da base
-            if (!itensPorAtendimento.TryGetValue(c.AtendimentoId, out var itens))
-                itensPorAtendimento[c.AtendimentoId] = itens = [];
-            itens.Add(new ItemDaSessao(c.Tipo, preco.Valor));
-        }
-
-        var regras = await _repo.RegrasRepasseAsync(null, ct);
-        var apurados = await _repo.RepassesApuradosAsync(null, ct);
-
-        var resultado = new List<RepasseCalculado>();
-
-        foreach (var grupo in agendamentos.GroupBy(a => a.ProfissionalId!.Value))
-        {
-            var profissional = grupo.First().Profissional;
-            var regra = EscolherRegra(regras, grupo.Key, fim);
-
-            var doProfissional = regra is null
-                ? grupo.ToList()
-                : grupo.Where(a => AtendeAoFiltro(regra, a)).ToList();
-
-            // Sessões com itens de tabela (convênio) à parte das que seguem pelo lançamento (particular etc.).
-            var comItens = doProfissional
-                .Where(a => a.AtendimentoId is { } id && itensPorAtendimento.ContainsKey(id))
-                .GroupBy(a => a.AtendimentoId!.Value)
-                .Select(g => itensPorAtendimento[g.Key])
-                .ToList();
-            var porLancamento = doProfissional
-                .Where(a => a.AtendimentoId is not null && !itensPorAtendimento.ContainsKey(a.AtendimentoId.Value))
-                .Sum(a => receitaPorAtendimento.TryGetValue(a.AtendimentoId!.Value, out var v) ? v : 0m);
-            var receita = porLancamento
-                + comItens.Sum(itens => itens.Sum(i => i.Valor));
-
-            var valor = regra is null
-                ? 0m
-                : regra.Base == BaseRepasse.PercentualDaReceita
-                    ? Math.Round(porLancamento * (regra.Percentual ?? 0m) / 100m, 2)
-                      + comItens.Sum(itens => RepasseDaSessaoComEletro.Calcular(regra.Base, regra.Percentual, null, itens))
-                    // O CASAL (dez/2026, fatia 1; decisão do dono: o casal particular é 1 item de
-                    // repasse): o valor fixo conta o casal UMA vez — sem isto, pagaria em dobro.
-                    : Math.Round((regra.ValorPorAtendimento ?? 0m) * Modelos.CasalNaAgenda.Consultas(doProfissional), 2);
-
-            resultado.Add(new RepasseCalculado(
-                grupo.Key,
-                profissional?.Rotulo ?? $"Profissional {grupo.Key}",
-                doProfissional.Count,
-                receita,
-                valor,
-                regra?.Descricao ?? "—",
-                regra is not null,
-                apurados.Any(r => !r.Cancelado && r.ProfissionalId == grupo.Key && r.Sobrepoe(inicio, fim))));
-        }
-
-        return resultado.OrderByDescending(r => r.Valor).ThenBy(r => r.Profissional).ToList();
-    }
-
-    /// <summary>
-    /// Fecha o repasse do período: grava a apuração e cria a saída no caixa (prevista,
-    /// porque o pagamento ainda vai acontecer).
-    ///
-    /// Recusa apurar duas vezes o mesmo período — pagar repasse em duplicidade é dinheiro
-    /// que sai e não volta, e sem este registro nada impediria duas máquinas de gerar o
-    /// mesmo mês.
-    /// </summary>
-    public async Task<RepasseApurado> ApurarAsync(
-        int profissionalId, DateOnly inicio, DateOnly fim, int? categoriaId = null,
-        string? operador = null, CancellationToken ct = default)
-    {
-        var calculados = await CalcularAsync(inicio, fim, ct);
-        var calculo = calculados.FirstOrDefault(c => c.ProfissionalId == profissionalId)
-            ?? throw new InvalidOperationException(
-                "Este profissional não tem atendimento registrado no período.");
-
-        if (!calculo.TemRegra)
-            throw new InvalidOperationException(
-                "Cadastre a regra de repasse deste profissional antes de apurar.");
-
-        var jaApurados = await _repo.RepassesApuradosAsync(profissionalId, ct);
-        if (jaApurados.FirstOrDefault(r => !r.Cancelado && r.Sobrepoe(inicio, fim)) is { } existente)
-            throw new InvalidOperationException(
-                $"Já existe repasse apurado para este profissional de "
-                + $"{existente.Inicio:dd/MM/yyyy} a {existente.Fim:dd/MM/yyyy}. "
-                + "Cancele-o antes de apurar de novo.");
-
-        if (calculo.Valor <= 0)
-            throw new InvalidOperationException(
-                "O repasse calculado ficou em zero — não há o que pagar neste período.");
-
-        // Nunca pagar duas vezes: sessão que um fechamento antigo por guia recebida (a tela saiu em 18/12/2026) já pagou.
-        await RecusarSeJaFechadoPorGuiaAsync(profissionalId, inicio, fim, ct);
-
-        // A apuração por PERÍODO não grava itens: ela cobre as sessões do período e os pagamentos até o
-        // CriadoEm, como as apurações antigas (D94, passo 4).
-        return await GravarApuracaoAsync(profissionalId, calculo.Profissional, inicio, fim, calculo.Atendimentos,
-            calculo.ReceitaVinculada, calculo.Valor, calculo.RegraDescricao, categoriaId, operador, [], ct);
-    }
 
     /// <summary>
     /// A apuração, os itens que ela paga (D94), a saída prevista no caixa e a auditoria, no MESMO SaveChanges.
@@ -897,29 +732,6 @@ public sealed class RepasseService
 
         await _repo.SalvarAsync(ct);
     }
-
-    /// <summary>
-    /// A regra que vale para o profissional no fim do período. Havendo mais de uma
-    /// vigente, ganha a mais específica (com filtro) e depois a que começou por último.
-    /// </summary>
-    private static RegraRepasse? EscolherRegra(
-        IReadOnlyList<RegraRepasse> regras, int profissionalId, DateOnly dia)
-        => regras
-            // A regra por TIPO só vale item a item (RegraDoRepasse, no Repasse do mês): aqui não
-            // há item, e ela viraria "geral" sem querer.
-            .Where(r => r.ProfissionalId == profissionalId && r.VigenteEm(dia) && r.TipoGuia == null)
-            .OrderByDescending(r => r.ModalidadeCodigo is not null || r.ConvenioCodigo is not null)
-            .ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)
-            .ThenByDescending(r => r.Id)
-            .FirstOrDefault();
-
-    private static bool AtendeAoFiltro(RegraRepasse regra, Agendamento agendamento)
-        => (regra.ModalidadeCodigo is null
-            || string.Equals(regra.ModalidadeCodigo, agendamento.ModalidadeCodigo,
-                StringComparison.OrdinalIgnoreCase))
-           && (regra.ConvenioCodigo is null
-               || string.Equals(regra.ConvenioCodigo, agendamento.Paciente?.ConvenioCodigo,
-                   StringComparison.OrdinalIgnoreCase));
 
     private static string? Limpar(string? valor)
         => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
