@@ -61,6 +61,16 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().NotContain(".quem-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}");
     }
 
+    // D169 (homologação do PR 108, F7.4): Contas › Em aberto a 768 deixava a coluna Conta com ~60 px e os botões de
+    // ícone com ~28 px. Na janela média a tabela rola dentro do cartão e os botões de ícone têm alvo de 48 px.
+    [Fact]
+    public void Contas_a_768_rola_a_tabela_e_os_botoes_de_icone_tem_48px()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/contas.css");
+        css.Should().Contain("@media (min-width:641px) and (max-width:1180px){\n  .pagina-contas .tabela-rolagem > table.lista{min-width:880px}");
+        css.Should().Contain(".pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
