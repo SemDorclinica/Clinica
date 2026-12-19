@@ -254,6 +254,12 @@ public sealed record BlocoDaGrade(double Topo, double Altura, string Rotulo,
     public bool TemVao => Celula is not null;
     public bool Bloqueado => Celula is { Bloqueada: true } or { Expediente: true };
     public bool PodeSobrepor => Encaixe?.PodeSobrepor == true;
+
+    /// <summary>
+    /// O nome que o leitor de tela lê num vão (D42, homologação 19/12/2026): toda vaga dizia
+    /// "Disponível · 30 min", sem a hora — a hora só se via pela posição na régua.
+    /// </summary>
+    public string NomeAcessivel => Celula is { } c ? $"{c.Quando:HH:mm}, {Rotulo.Replace(" · ", ", ")}" : Rotulo;
 }
 
 public sealed record ColunaVisualDaGrade(string Nome, string Resumo, string Fechamentos, DateOnly Data, IReadOnlyList<BlocoDaGrade> Blocos);

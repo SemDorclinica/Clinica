@@ -123,7 +123,9 @@ public static class AtendimentoDoBalcaoNaTela
     public static string QuandoPorExtenso(DateOnly data, string? hora)
     {
         var dia = $"{RodadaDeConfirmacao.TituloDoDia(data, DateOnly.MinValue)}/{data.Year:0000}";
-        return TimeOnly.TryParse(hora, out var h) ? $"{dia} às {h:HH:mm}" : dia;
+        // D43 (homologação 19/12/2026): "1430" digitado ainda no campo deixava o botão sem hora até sair
+        // dele. A hora do botão é lida como a do campo ("14h30", "1430"), pela mesma régua do HoraOk.
+        return NormalizarHora(hora) is { } normal && TimeOnly.TryParse(normal, out var h) ? $"{dia} às {h:HH:mm}" : dia;
     }
 
     /// <summary>Duração digitada válida (minutos &gt; 0), ou nulo = a padrão do profissional.</summary>
@@ -433,7 +435,7 @@ public static class AtendimentoDoBalcaoNaTela
            + "ou marque este atendimento como Particular (a escolha \u201CAtendimento por\u201D), se ele paga do bolso.";
 
     public const string SemProfissionalNaMarcacao =
-        "Sem profissional: o horário não aparece no quadro de ninguém e fica fora do repasse. Escolha em \"Quem atende\" — o sistema não sorteia.";
+        "Sem profissional: o horário não aparece no quadro de ninguém e fica fora do repasse. Escolha no campo \"Profissional\" — o sistema não sorteia.";
 
     public const string RecusaSemProfissional =
         "Escolha quem vai atender: o horário marcado precisa de dono para aparecer na agenda do profissional e entrar no repasse.";
@@ -483,15 +485,18 @@ public static class AtendimentoDoBalcaoNaTela
     /// </summary>
     public static PendenciaDoBalcao? OQueFalta(bool marcar, bool precisaResponderForma, bool temModalidade,
         bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
-        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal = null)
+        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal = null, bool duracaoInvalida = false)
     {
+        // D43 (homologação 19/12/2026): a duração inválida ("abc") só se via no campo; o botão seguia "Marcar …"
+        // e o clique era recusado. Ela entra no "Falta: …" como os outros campos, logo depois da hora.
+        duracaoInvalida &= marcar;
         var primeira = PrimeiraFalta(marcar, precisaResponderForma, temModalidade, consultaSemEspecialidade,
-            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal);
+            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal, duracaoInvalida);
         if (primeira is null || casal is null) return primeira;
         // No CASAL (QA do Design, dez/2026) o botão diz TODAS as faltas: são duas pessoas e uma tabela a mais, e
         // dizer só a primeira escondia o profissional atrás do "classificar Rafael". A frase do clique é a da primeira.
         var todas = FaltasCurtas(marcar, precisaResponderForma, temModalidade, consultaSemEspecialidade,
-            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal);
+            infertilidadeSemGuia, horaValida, semProfissional, preventivoSemVaga, travado, casal, duracaoInvalida);
         // Cada item com espaços que não quebram: a linha só vira entre os itens, nunca no meio de "quem atende" (QA do Design).
         return todas.Count <= 1 ? primeira
             : primeira with { Botao = "Falta: " + string.Join(" · ", todas.Select(i => i.Replace(' ', '\u00A0'))) };
@@ -500,7 +505,7 @@ public static class AtendimentoDoBalcaoNaTela
     /// <summary>As faltas na ordem da tela, em poucas palavras — o rótulo do botão do casal.</summary>
     private static List<string> FaltasCurtas(bool marcar, bool precisaResponderForma, bool temModalidade,
         bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
-        bool preventivoSemVaga, bool travado, FaltasDoCasal casal)
+        bool preventivoSemVaga, bool travado, FaltasDoCasal casal, bool duracaoInvalida)
     {
         var l = new List<string>();
         if (precisaResponderForma) l.Add("plano ou particular");
@@ -511,6 +516,7 @@ public static class AtendimentoDoBalcaoNaTela
         if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular, casal.Parceiro));
         if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular, casal.Titular));
         if (!horaValida) l.Add(marcar ? "horário" : "hora");
+        if (duracaoInvalida) l.Add("duração");
         if (semProfissional) l.Add("quem atende");
         if (preventivoSemVaga) l.Add("outro dia para a coleta");
         if (travado) l.Add("trava do convênio");
@@ -519,7 +525,7 @@ public static class AtendimentoDoBalcaoNaTela
 
     private static PendenciaDoBalcao? PrimeiraFalta(bool marcar, bool precisaResponderForma, bool temModalidade,
         bool consultaSemEspecialidade, bool infertilidadeSemGuia, bool horaValida, bool semProfissional,
-        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal)
+        bool preventivoSemVaga, bool travado, FaltasDoCasal? casal, bool duracaoInvalida)
     {
         if (precisaResponderForma)
             return new(OndeFalta.Forma, "Falta: diga se é pelo plano ou particular", FormaDeAtendimentoNaTela.FaltaResponder);
@@ -543,6 +549,8 @@ public static class AtendimentoDoBalcaoNaTela
         if (!horaValida)
             return new(OndeFalta.Hora, marcar ? "Falta: escolha o horário" : "Falta: a hora da sessão",
                 RecusaSemHora(marcar));
+        if (duracaoInvalida)
+            return new(OndeFalta.Hora, "Falta: a duração em minutos", RecusaDuracao);
         if (semProfissional)
             return new(OndeFalta.Profissional, "Falta: escolha quem atende", RecusaSemProfissional);
         if (preventivoSemVaga)

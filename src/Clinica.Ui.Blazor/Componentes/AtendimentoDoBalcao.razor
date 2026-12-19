@@ -243,7 +243,7 @@
                                 @foreach (var h in _horas)
                                 {
                                     <button type="button" class="ra-hora @(h.Ocupada ? "ocupada" : null) @(h.Rotulo == _hora ? "escolhida" : null)"
-                                            title="@h.Dica" aria-pressed="@(h.Rotulo == _hora ? "true" : "false")" @onclick="() => TrocarHora(h.Rotulo)">@h.Rotulo</button>
+                                            title="@h.Dica" aria-label="@h.NomeAcessivel" aria-pressed="@(h.Rotulo == _hora ? "true" : "false")" @onclick="() => TrocarHora(h.Rotulo)">@h.Rotulo</button>
                                 }
                             </div>
                         }
@@ -718,7 +718,8 @@
         EhConsulta && _especialidade is null, !UsarHorarioDoDia && !EmCasal && GuiaDaInfertilidade is { Length: 0 }, HoraOk,
         SemProfissionalEscolhido, PreventivoSemVaga, Travado,
         casal: EmCasal ? new FaltasDoCasal(_parceiro is null, p.Nome, TitularParticular, GuiaDaInfertilidade is { Length: 0 },
-            _parceiro?.Nome, ParceiroParticular, _parceiro is not null && string.IsNullOrEmpty(_parceiroGuiaDe)) : null);
+            _parceiro?.Nome, ParceiroParticular, _parceiro is not null && string.IsNullOrEmpty(_parceiroGuiaDe)) : null,
+        duracaoInvalida: AtendimentoDoBalcaoNaTela.DuracaoInvalida(_duracao));
 
     /// <summary>A pendência que o último clique apontou: o campo dela ganha o destaque até ser resolvida.</summary>
     private OndeFalta? _destaque;

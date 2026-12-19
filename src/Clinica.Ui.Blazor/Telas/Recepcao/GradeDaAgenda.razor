@@ -243,7 +243,7 @@
                                                     var pode = PodeMarcarNoVao(cel);
                                                     <button type="button" class="rg-vao @(b.Disponivel ? "disponivel" : null) @(b.Bloqueado ? "bloqueado" : null)"
                                                             style="@Posicao(b)" disabled="@(!pode)"
-                                                            title="@(pode ? cel.DicaDoVao : b.Detalhe ?? b.Rotulo)" @onclick="() => AgendarNaFaixaAsync(cel)">
+                                                            title="@(pode ? cel.DicaDoVao : b.Detalhe ?? b.Rotulo)" aria-label="@b.NomeAcessivel" @onclick="() => AgendarNaFaixaAsync(cel)">
                                                         <span>@b.Rotulo</span>
                                                     </button>
                                                 }
