@@ -89,7 +89,8 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal([AssuntoDirecao.GlosasAVencer, AssuntoDirecao.ProntuarioEmAberto, AssuntoDirecao.MetaEmRisco],
             pauta.Select(i => i.Assunto));
         Assert.Equal("faturamento-gerencial", pauta[0].ChaveDestino);
-        Assert.Equal("consultorio-meu-dia", pauta[1].ChaveDestino);
+        // D153: a pauta leva à mesma lista do cartão "Sessões sem evolução" (a da clínica).
+        Assert.Equal("agenda-sem-evolucao", pauta[1].ChaveDestino);
         Assert.Equal("metas", pauta[2].ChaveDestino);
     }
 

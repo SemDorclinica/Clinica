@@ -32,6 +32,13 @@ public sealed class LinhaSalaInfusao
     /// </summary>
     public required bool AguardaAssinatura { get; init; }
 
+    /// <summary>
+    /// D153: a folha espera a assinatura de OUTRA pessoa da enfermagem (o registro externo que ela
+    /// fez e ainda não assinou). Quem olha não assina por ela, mas a folha está na fila — é a que o
+    /// alerta da Mesa conta — e a linha diz o que falta.
+    /// </summary>
+    public bool AguardaAssinaturaDeOutraPessoa { get; init; }
+
     /// <summary>A assinatura está registrada, mas o documento principal está indisponível.</summary>
     public required bool RegistroPendente { get; init; }
 
@@ -102,15 +109,44 @@ public static class SalaDeInfusaoNaTela
     {
         var linhas = new List<LinhaSalaInfusao>();
         var vistas = new HashSet<int>();
-        foreach (var folha in doDia.Concat(aguardandoAssinatura))
+        var aguardando = aguardandoAssinatura as IReadOnlyCollection<PrescricaoInterna> ?? aguardandoAssinatura.ToList();
+        var esperamAssinatura = aguardando.Select(f => f.Id).ToHashSet();
+        foreach (var folha in doDia.Concat(aguardando))
         {
             if (!podeChecar && folha.OrigemEnfermagem) continue;
             var deOutraPessoa = folha.OrigemEnfermagem && folha.AssinadaEm is null && folha.RegistradaPorUsuarioId != usuarioId;
-            if (deOutraPessoa && !(incluirEncerradas && folha.Situacao == SituacaoPrescricao.Encerrada)) continue;
-            if (vistas.Add(folha.Id)) linhas.Add(LinhaSalaInfusao.De(folha, hoje, deOutraPessoa));
+            // D153: a folha que ESPERA ASSINATURA entra sempre — é a que o alerta da Mesa conta; antes, a de
+            // outra pessoa só aparecia marcando "Mostrar encerradas", e a sala abria vazia.
+            var espera = esperamAssinatura.Contains(folha.Id);
+            if (deOutraPessoa && !espera && !(incluirEncerradas && folha.Situacao == SituacaoPrescricao.Encerrada)) continue;
+            if (!vistas.Add(folha.Id)) continue;
+            var linha = LinhaSalaInfusao.De(folha, hoje, deOutraPessoa);
+            linhas.Add(deOutraPessoa && espera && folha.DevolvidaEm is null
+                ? CopiaComAssinaturaDeOutraPessoa(linha) : linha);
         }
         return linhas;
     }
+
+    private static LinhaSalaInfusao CopiaComAssinaturaDeOutraPessoa(LinhaSalaInfusao l) => new()
+    {
+        PrescricaoId = l.PrescricaoId, PacienteId = l.PacienteId, Paciente = l.Paciente, Numero = l.Numero, Hora = l.Hora,
+        Prescritor = l.Prescritor, Progresso = l.Progresso, Itens = l.Itens, TemPendencia = l.TemPendencia,
+        Encerrada = l.Encerrada, Devolvida = l.Devolvida, AguardaAssinatura = l.AguardaAssinatura,
+        RegistroPendente = l.RegistroPendente, Dia = l.Dia, RegistroExterno = l.RegistroExterno, Etapas = l.Etapas,
+        AguardaAssinaturaDeOutraPessoa = true
+    };
+
+    /// <summary>A marca da folha que espera a assinatura de quem a registrou (D153).</summary>
+    public const string SeloAssinaturaDeOutraPessoa = "Falta a assinatura de quem registrou";
+
+    /// <summary>
+    /// A frase da sala vazia (D153): não chama de "concluídas" as folhas encerradas e diz que nenhuma
+    /// espera assinatura — a folha que espera entra na fila sempre.
+    /// </summary>
+    public static string Vazia(bool incluirEncerradas) => incluirEncerradas
+        ? "Nenhuma prescrição de infusão hoje, nem encerrada, e nenhuma folha esperando a assinatura da enfermagem."
+        : "Nenhuma prescrição de infusão aguardando hoje e nenhuma folha esperando a assinatura da enfermagem. "
+          + "Marque “Mostrar encerradas” para ver também as de hoje já encerradas.";
 
     /// <summary>
     /// O resumo da fila. O contador da ASSINATURA é separado do de itens aguardando: um se resolve
@@ -120,7 +156,7 @@ public static class SalaDeInfusaoNaTela
     {
         if (folhas.Count == 0) return "Nenhuma prescrição de infusão para hoje.";
         var pendentes = folhas.Count(f => f.TemPendencia);
-        var semAssinar = folhas.Count(f => f.AguardaAssinatura);
+        var semAssinar = folhas.Count(f => f.AguardaAssinatura || f.AguardaAssinaturaDeOutraPessoa);
         var semRegistro = folhas.Count(f => f.RegistroPendente);
         var devolvidas = folhas.Count(f => f.Devolvida);
         var recado = (semAssinar > 0 ? $" · {semAssinar} aguardando a assinatura da enfermagem" : string.Empty)

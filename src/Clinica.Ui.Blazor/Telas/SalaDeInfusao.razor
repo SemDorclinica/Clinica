@@ -69,7 +69,7 @@
         else if (_folhas.Count == 0)
         {
             <EstadoVazio Titulo="Nenhuma folha na sala" Icone="vazio"
-                         Descricao="@(_incluirEncerradas ? "Nenhuma prescrição de infusão hoje, nem encerrada." : "Nenhuma prescrição de infusão aguardando hoje. Marque “Mostrar encerradas” para ver as concluídas.")" />
+                         Descricao="@SalaDeInfusaoNaTela.Vazia(_incluirEncerradas)" />
         }
         else
         {
@@ -88,6 +88,7 @@
                             @if (!string.IsNullOrWhiteSpace(f.Itens)) { <span class="secundario">@f.Itens</span> }
                             <span class="sala-selos">
                                 @if (f.AguardaAssinatura) { <Selo Tom="aviso">Falta a assinatura eletrônica da enfermagem</Selo> }
+                                @if (f.AguardaAssinaturaDeOutraPessoa) { <Selo Tom="aviso">@SalaDeInfusaoNaTela.SeloAssinaturaDeOutraPessoa</Selo> }
                                 @if (f.RegistroPendente) { <Selo Tom="perigo">Documento assinado indisponível · contate o suporte</Selo> }
                                 @if (f.Devolvida) { <Selo Tom="aviso">Devolvida</Selo> }
                                 @if (f.RegistroExterno) { <Selo Tom="info">Registro externo da enfermagem</Selo> }

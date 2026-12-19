@@ -156,7 +156,9 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.ReceitaGlosada => ("caixa", "Ver no caixa", "Financeiro"),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Dinheiro"),
-        AssuntoDirecao.ProntuarioEmAberto => ("consultorio-meu-dia", "Ver sessões", "Consultório"),
+        // D153: a MESMA lista do cartão "Sessões sem evolução" — a da clínica inteira (a porta da equipe,
+        // D69) —, não o Meu dia de quem olha: o número do alerta é o da clínica.
+        AssuntoDirecao.ProntuarioEmAberto => ("agenda-sem-evolucao", "Ver sessões", "Agenda"),
         AssuntoDirecao.InfusaoAguardando or AssuntoDirecao.InfusaoSemAssinatura
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),

@@ -45,6 +45,25 @@ public class SalaDeInfusaoNaTelaTests
         Assert.Empty(SalaDeInfusaoNaTela.Montar([externo], [], podeChecar: false, usuarioId: 6, Hoje, incluirEncerradas: true));
     }
 
+    // D153 (F10.16): o "Abrir a sala" da Mesa leva às folhas que esperam assinatura — inclusive o registro
+    // externo de outra pessoa da enfermagem, que antes só aparecia marcando "Mostrar encerradas".
+    [Fact]
+    public void D153_a_folha_que_espera_assinatura_de_outra_pessoa_entra_na_fila_sem_mostrar_encerradas()
+    {
+        var externo = Folha(1, origemEnfermagem: true, registradaPor: 5);
+        externo.Situacao = SituacaoPrescricao.Encerrada; externo.Data = Hoje.AddDays(-2);
+        var linha = Assert.Single(SalaDeInfusaoNaTela.Montar([], [externo], podeChecar: true, usuarioId: 6, Hoje));
+        Assert.True(linha.AguardaAssinaturaDeOutraPessoa);
+        Assert.False(linha.AguardaAssinatura);
+        Assert.True(linha.DeOutroDia);
+        Assert.Contains("1 aguardando a assinatura da enfermagem", SalaDeInfusaoNaTela.Resumo([linha]));
+        // Quem registrou vê a assinatura como dela, sem a marca de outra pessoa.
+        var dela = Assert.Single(SalaDeInfusaoNaTela.Montar([], [externo], podeChecar: true, usuarioId: 5, Hoje));
+        Assert.True(dela.AguardaAssinatura); Assert.False(dela.AguardaAssinaturaDeOutraPessoa);
+        Assert.DoesNotContain("concluídas", SalaDeInfusaoNaTela.Vazia(false));
+        Assert.DoesNotContain("concluídas", SalaDeInfusaoNaTela.Vazia(true));
+    }
+
     [Fact]
     public void Resumo_separa_o_que_se_resolve_administrando_do_que_se_resolve_assinando()
     {
