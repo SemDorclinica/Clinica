@@ -298,4 +298,13 @@ public sealed class DinheiroNaTelaTests : IDisposable
 
         lista.Select(l => l.Descricao).Should().Equal("Sem data");
     }
+
+    [Fact]
+    public void D167_as_duas_respostas_a_quanto_vou_receber_dizem_o_que_contam_e_apontam_a_outra()
+    {
+        // A projeção não conta os convênios pela tabela e diz onde eles estão.
+        DinheiroNaTela.ConveniosFicamNaMesa.Should().Contain("convênios do mês pela tabela").And.Contain("Previsão de recebimento da Mesa");
+        // A Previsão de recebimento da Mesa conta só eles e aponta o Próximos 90 dias para o que tem data.
+        MesaDaDirecaoNaTela.OQueAPrevisaoConta.Should().Contain("convênio do mês × tabela").And.Contain("Próximos 90 dias");
+    }
 }

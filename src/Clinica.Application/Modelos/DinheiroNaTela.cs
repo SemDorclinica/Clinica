@@ -253,6 +253,14 @@ public static class DinheiroNaTela
         return $"Até {Data(p.Ate)} devem entrar {Dinheiro(p.Entradas)} e sair {Dinheiro(p.Saidas)}: o caixa {direcao} {Dinheiro(Math.Abs(p.Variacao))}.";
     }
 
+    /// <summary>
+    /// O que a projeção NÃO conta (D167): os convênios do mês pela tabela ainda não têm data de entrada e moram na
+    /// Previsão de recebimento da Mesa. As duas respostas a "quanto vou receber" dizem o que cada uma conta.
+    /// </summary>
+    public const string ConveniosFicamNaMesa =
+        "Conta só o que o Financeiro já lançou: contas, contas fixas e depósitos de cartão. Os convênios do mês "
+        + "pela tabela ainda não têm data de entrada e ficam na Previsão de recebimento da Mesa.";
+
     /// <summary>O pior momento, quando o acumulado fica negativo — é a semana que pede providência.</summary>
     public static string? PiorMomento(ProjecaoDeCaixa p) => p.PiorSemana is { } s
         ? $"O ponto mais baixo é a semana de {Data(s.Inicio)}: {Dinheiro(Math.Abs(s.Acumulado))} abaixo de hoje, se nada mais entrar."

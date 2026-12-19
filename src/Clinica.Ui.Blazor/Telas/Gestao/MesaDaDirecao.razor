@@ -270,6 +270,9 @@
                             }
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
                         }
+                        @* D167: o que esta previsão conta, e onde está a outra resposta a "quanto vou receber". *@
+                        <div class="mesa-nota">@MesaDaDirecaoNaTela.OQueAPrevisaoConta</div>
+                        <button type="button" class="link mesa-mais" @onclick='() => IrAsync("projecao-caixa")'>Próximos 90 dias<Icone Nome="direita" /></button>
                         <dl class="mesa-crm">
                             <div><dt title="Atendimentos de convênio com presença confirmada no mês">Atendimentos</dt><dd>@pv.Atendimentos<small>@(pv.SemPreco > 0 ? $" · {pv.SemPreco} com parte sem preço, fora da soma" : null)</small></dd></div>
                             <div><dt title="Pagamento do convênio registrado pelo mês em Demonstrativos; mostrado à parte, não somado">Já pago pelo mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.RecebidoDoMes)<small> · em Demonstrativos</small></dd></div>

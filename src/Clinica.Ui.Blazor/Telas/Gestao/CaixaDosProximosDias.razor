@@ -65,6 +65,9 @@
                 <div>
                     <h2>Semana a semana</h2>
                     <p>@DinheiroNaTela.ResumoDaProjecao(p)</p>
+                    @* D167: a outra resposta a "quanto vou receber" mora na Mesa; cada tela diz o que conta. *@
+                    <p class="suave">@DinheiroNaTela.ConveniosFicamNaMesa
+                        <button type="button" class="link" @onclick='() => IrParaAsync("painel-direcao")'>Previsão de recebimento</button></p>
                 </div>
             </div>
             <Aviso Tom="atencao" Texto="@DinheiroNaTela.PiorMomento(p)" />
@@ -161,6 +164,12 @@
     [Parameter] public RenderFragment? Alternador { get; set; }
 
     private ProjecaoDeCaixa? _projecao;
+
+    private async Task IrParaAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave))
+            Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
     private readonly HashSet<DateOnly> _abertas = [];
     private const int ItensVisiveis = 8;
     private bool _todasAtrasadas, _todasSemData;

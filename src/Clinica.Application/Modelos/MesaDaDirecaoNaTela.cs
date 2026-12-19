@@ -99,6 +99,14 @@ public static class MesaDaDirecaoNaTela
     public static string Dinheiro(decimal valor) =>
         valor.ToString("C0", PtBr);
 
+    /// <summary>
+    /// O que a Previsão de recebimento conta (D167), e onde está o resto: a outra resposta a "quanto vou
+    /// receber" é o Próximos 90 dias, que conta só o que já tem data.
+    /// </summary>
+    public const string OQueAPrevisaoConta =
+        "Atendimentos de convênio do mês × tabela, ainda sem data de entrada. Contas, contas fixas e depósitos de "
+        + "cartão, que já têm data, estão em Próximos 90 dias.";
+
     /// <summary>"Bom dia" / "Boa tarde" / "Boa noite" pela hora (a regra mora em <see cref="SaudacaoPelaHora"/>).</summary>
     public static string Saudacao(int hora) => SaudacaoPelaHora.Parte(hora);
 
