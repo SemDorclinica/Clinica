@@ -17,6 +17,26 @@ public sealed class BuscaDaMolduraV2Tests
         => new(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
             () => { }) { NavegacaoV2 = true };
 
+    /// <summary>
+    /// D70 (homologação 19/12/2026, F11.3): na v2, quem também atende via dois "Meu dia" na barra — o do Clínico,
+    /// que abre a tela da gestão, e a porta que sai para o posto. A porta passa a se chamar "Consultório".
+    /// </summary>
+    [Fact]
+    public void Na_v2_a_porta_do_posto_se_chama_Consultorio_e_o_Meu_dia_fica_so_no_Clinico()
+    {
+        var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente });
+        var v2 = new MolduraDaGestao(CatalogoV2, sessao, () => { }, () => { }) { NavegacaoV2 = true };
+        var porta = v2.Barra[^1];
+        Assert.Equal("Consultório", porta.Rotulo);
+        Assert.Equal("Consultório", porta.Direto?.Rotulo);
+        Assert.Equal(MolduraDaGestao.ChaveDoPosto, porta.Direto?.Chave);
+        Assert.DoesNotContain(v2.Barra, g => g.Direto?.Rotulo == "Meu dia");
+
+        // Na navegação de sempre a porta segue "Meu dia".
+        var v1 = new MolduraDaGestao(CatalogoDaGestao.Embutido(), sessao, () => { }, () => { });
+        Assert.Equal("Meu dia", v1.Barra[^1].Rotulo);
+    }
+
     [Fact]
     public void Todo_setor_da_barra_se_acha_pelo_rotulo_e_abre_na_primeira_aba()
     {

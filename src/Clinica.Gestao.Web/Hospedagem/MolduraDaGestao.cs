@@ -127,9 +127,16 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave,
                 _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null)).ToList()))
         .Where(g => g.Itens.Count > 0)
-        .Concat(_abrirPosto is null ? Array.Empty<GrupoDaBarra>() : new[] { new GrupoDaBarra("Meu dia",
-            new ItemDaBarra(ChaveDoPosto, "Meu dia", "Seus pacientes no portal de atendimento", false), []) })
+        .Concat(_abrirPosto is null ? Array.Empty<GrupoDaBarra>() : new[] { new GrupoDaBarra(RotuloDaPorta,
+            new ItemDaBarra(ChaveDoPosto, RotuloDaPorta, "Seus pacientes no portal de atendimento", false), []) })
         .ToList();
+
+    /// <summary>
+    /// O nome da porta do posto (D70, homologação 19/12/2026): na v2 o Clínico já tem "Meu dia" (a tela da gestão),
+    /// e dois "Meu dia" na barra levavam a lugares diferentes. Na v2 a porta se chama "Consultório"; na navegação
+    /// de sempre o item do Clínico é "Minha agenda" e a porta continua "Meu dia".
+    /// </summary>
+    public string RotuloDaPorta => NavegacaoV2 ? "Consultório" : "Meu dia";
 
     private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
 
