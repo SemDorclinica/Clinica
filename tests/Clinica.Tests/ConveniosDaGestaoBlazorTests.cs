@@ -15,7 +15,8 @@ namespace Clinica.Tests;
 /// <summary>
 /// Homologação do PR 108, Gestão › Convênios clicada de verdade (bUnit, sobre os serviços do app e as
 /// sementes da prévia), afirmando o BANCO. D67: o Registrar pagamento abria com a caixa Convênio em branco
-/// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum.
+/// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83: o atalho
+/// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -99,6 +100,111 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         using var db = Db();
         Assert.False(db.Lancamentos.Any(l => l.DocumentoReferencia == "D67-topo"));
         Assert.False(db.Lancamentos.Any(l => l.ConvenioCodigo == "_convenioDoPagamento"));
+    }
+
+    [Fact]
+    public async Task D82_a_nova_regra_abre_com_todos_os_convenios_e_a_vigencia_de_hoje()
+    {
+        var medico = await SessoesSemRegraAsync("Dr. D82 Nova", "Amil", Convenio.Amil, TipoCodigo.Consulta);
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse)));
+        Assentar(tela);
+
+        tela.FindAll("button").Single(b => b.TextContent.Trim() == "Nova regra").Click();
+        Assentar(tela);
+        Assert.Equal("", Escolhida(tela, "Convênio"));
+        Assert.Equal("", Escolhida(tela, "Tipo de atendimento"));
+        Assert.Equal(Hoje.ToString("yyyy-MM-dd"), tela.Find("input[aria-label='Vigente de']").GetAttribute("value"));
+
+        tela.Find("select[aria-label='Profissional']").Change(medico.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        tela.Find("input[aria-label='Valor por atendimento']").Input("65,00");
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+
+        using var db = Db();
+        var regra = db.RegrasRepasse.Single(r => r.ProfissionalId == medico.Id);
+        Assert.Null(regra.ConvenioCodigo);
+        Assert.Null(regra.TipoGuia);
+        Assert.Equal(Hoje, regra.VigenteDe);
+        Assert.False(db.RegrasRepasse.Any(r => r.ConvenioCodigo == "_preConvenio"));
+    }
+
+    [Fact]
+    public async Task D82_D83_o_atalho_abre_com_o_grupo_e_a_primeira_sessao_e_a_regra_salva_tira_o_grupo()
+    {
+        var primeira = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var medico = await SessoesSemRegraAsync("Dra. D83 Atalho", "Amil", Convenio.Amil, TipoCodigo.Consulta, primeira, Hoje);
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse)));
+        Assentar(tela);
+
+        Assert.Single(AtalhosDe(tela, medico)).Click();
+        Assentar(tela);
+        Assert.Equal(medico.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Escolhida(tela, "Profissional"));
+        Assert.Equal("Amil", Escolhida(tela, "Convênio"));
+        Assert.Equal(nameof(TipoCodigo.Consulta), Escolhida(tela, "Tipo de atendimento"));
+        Assert.Equal(primeira.ToString("yyyy-MM-dd"), tela.Find("input[aria-label='Vigente de']").GetAttribute("value"));
+
+        // Salvar sem mexer no convênio, no tipo nem na vigência.
+        tela.Find("input[aria-label='Valor por atendimento']").Input("70,00");
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+
+        using var db = Db();
+        var regra = db.RegrasRepasse.Single(r => r.ProfissionalId == medico.Id);
+        Assert.Equal("Amil", regra.ConvenioCodigo);
+        Assert.Equal(TipoCodigo.Consulta, regra.TipoGuia);
+        Assert.Equal(primeira, regra.VigenteDe);
+        Assert.Empty(AtalhosDe(tela, medico));
+    }
+
+    private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>O value da opção escolhida na caixa do formulário — a que o navegador mostra.</summary>
+    private static string? Escolhida(IRenderedComponent<Raiz> tela, string caixa)
+    {
+        var escolhidas = tela.FindAll($".modal select[aria-label='{caixa}'] option[selected]");
+        Assert.True(escolhidas.Count == 1, $"{caixa}: {string.Join(" | ", escolhidas.Select(o => o.OuterHtml))}");
+        return escolhidas[0].GetAttribute("value");
+    }
+
+    private static List<AngleSharp.Dom.IElement> AtalhosDe(IRenderedComponent<Raiz> tela, Profissional medico)
+        => tela.FindAll("section[aria-label='Sessões sem regra'] button")
+            .Where(b => b.GetAttribute("aria-label")?.StartsWith($"Cadastrar regra de {medico.Nome} para ", StringComparison.Ordinal) == true)
+            .ToList();
+
+    /// <summary>
+    /// Um médico novo e as sessões REALIZADAS dele, de convênio e sem regra nenhuma, nos dias pedidos (o
+    /// horário diz quem atendeu, como no Repasse do mês).
+    /// </summary>
+    private async Task<Profissional> SessoesSemRegraAsync(string nome, string codigo, Convenio familia, TipoCodigo tipo, params DateOnly[] dias)
+    {
+        using var db = Db();
+        var medico = new Profissional { Nome = $"{nome} {Guid.NewGuid().ToString("N")[..6]}" };
+        var paciente = new Paciente { Nome = $"Paciente {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
+        db.AddRange(medico, paciente);
+        await db.SaveChangesAsync();
+        foreach (var dia in dias.Distinct())
+        {
+            var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+            db.Atendimentos.Add(atendimento);
+            await db.SaveChangesAsync();
+            db.Codigos.Add(new CodigoFaturamento
+            {
+                AtendimentoId = atendimento.Id, Tipo = tipo, Ordem = OrdemCodigo.Primeiro,
+                DataPrevistaFaturamento = dia, Status = StatusCodigo.Baixado, DataBaixa = dia
+            });
+            db.Agendamentos.Add(new Agendamento
+            {
+                PacienteId = paciente.Id, ProfissionalId = medico.Id, AtendimentoId = atendimento.Id,
+                DataHora = dia.ToDateTime(new TimeOnly(9, 0)), Status = StatusAgendamento.Realizado,
+                ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples
+            });
+            await db.SaveChangesAsync();
+        }
+        return medico;
     }
 
     /// <summary>Um atendimento de convênio HOJE, para o mês corrente ter a linha que o teste clica.</summary>

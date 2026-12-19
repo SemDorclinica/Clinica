@@ -6,7 +6,7 @@
   Consulta · R$ 65,00" é escolher três coisas e digitar um número.
 
   Abre de três jeitos: regra nova em branco, regra nova PRÉ-PREENCHIDA (o atalho "Cadastrar regra"
-  de uma sessão sem regra traz médico, convênio e tipo) e EDIÇÃO (Regra != null).
+  de uma sessão sem regra traz médico, convênio, tipo e o início da vigência) e EDIÇÃO (Regra != null).
 
   Quem não edita, PRESERVA: a edição carrega TODOS os campos da regra (observações, modalidade,
   ativa) e devolve todos — o RepasseService.SalvarRegraAsync copia campo a campo. Reajuste de valor
@@ -36,35 +36,37 @@
                         @if (_profissionais.Count == 0) { <option value="">(nenhum profissional ativo)</option> }
                         @foreach (var p in _profissionais)
                         {
-                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)">@p.Nome</option>
+                            <option value="@p.Id.ToString(CultureInfo.InvariantCulture)" selected="@(p.Id == _profissionalId)">@p.Nome</option>
                         }
                     </select>
                 </Campo>
+                @* "selected" em cada opção: o value da caixa chega antes das opções, e o que o atalho
+                   preencheu tem de aparecer escolhido (D82). *@
                 <Campo Rotulo="Convênio">
                     <select class="campo" aria-label="Convênio" value="@(_convenio ?? "")" @onchange="e => _convenio = Vazio(e)">
-                        <option value="">@RepasseNaTela.TodosOsConvenios</option>
+                        <option value="" selected="@(_convenio is null)">@RepasseNaTela.TodosOsConvenios</option>
                         @foreach (var c in _convenios)
                         {
-                            <option value="@c.Codigo">@(c.Ativo ? c.Nome : $"{c.Nome} (desativado)")</option>
+                            <option value="@c.Codigo" selected="@string.Equals(c.Codigo, _convenio, StringComparison.OrdinalIgnoreCase)">@(c.Ativo ? c.Nome : $"{c.Nome} (desativado)")</option>
                         }
                     </select>
                 </Campo>
                 <Campo Rotulo="@RotuloTipo">
                     <select class="campo" aria-label="@RotuloTipo" value="@(_tipoGuia?.ToString() ?? "")"
                             @onchange="e => _tipoGuia = Enum.TryParse<TipoCodigo>(e.Value?.ToString(), out var t) ? t : null">
-                        <option value="">Todos os tipos</option>
+                        <option value="" selected="@(_tipoGuia is null)">Todos os tipos</option>
                         @foreach (var t in Enum.GetValues<TipoCodigo>())
                         {
-                            <option value="@t">@RotulosEnum.De(t)</option>
+                            <option value="@t" selected="@(t == _tipoGuia)">@RotulosEnum.De(t)</option>
                         }
                     </select>
                 </Campo>
                 <Campo Rotulo="Modalidade" Classe="largo">
                     <select class="campo" aria-label="Modalidade" value="@(_modalidade ?? "")" @onchange="e => _modalidade = Vazio(e)">
-                        <option value="">Todas</option>
+                        <option value="" selected="@(_modalidade is null)">Todas</option>
                         @foreach (var m in _modalidades)
                         {
-                            <option value="@m.Codigo">@(m.Ativo ? m.Nome : $"{m.Nome} (desativada)")</option>
+                            <option value="@m.Codigo" selected="@string.Equals(m.Codigo, _modalidade, StringComparison.OrdinalIgnoreCase)">@(m.Ativo ? m.Nome : $"{m.Nome} (desativada)")</option>
                         }
                     </select>
                 </Campo>
@@ -127,7 +129,8 @@
     /// <summary>
     /// A34 (homologação 11/12/2026): o atalho "Cadastrar regra" de uma sessão sem regra começa a
     /// vigência no dia do ATENDIMENTO dela — o repasse escolhe a regra por esse dia, e a regra
-    /// que começava hoje nunca alcançava a sessão que a pediu.
+    /// que começava hoje nunca alcançava a sessão que a pediu. A Tabela de repasse passa o dia da
+    /// primeira sessão sem regra do grupo no mês (D83: ela tinha deixado de passar).
     /// </summary>
     [Parameter] public DateOnly? VigenteDe { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
@@ -192,7 +195,14 @@
             _profissionais = await sp.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
             var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
+            // O atalho traz o código como a sessão o tem ("PARTICULAR" no particular): a caixa usa o
+            // do cadastro, senão nenhuma opção bate e ela abre em branco (D82).
+            _convenio = convenios.FirstOrDefault(c => string.Equals(c.Codigo, _convenio?.Trim(), StringComparison.OrdinalIgnoreCase))?.Codigo ?? _convenio;
             _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(convenios, _convenio);
+            // O particular do repasse aparece mesmo onde o particular do cadastro tem outro código.
+            if (string.Equals(_convenio, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                && !_convenios.Any(c => string.Equals(c.Codigo, _convenio, StringComparison.OrdinalIgnoreCase)))
+                _convenios = [.. _convenios, new ConvenioCadastro { Codigo = RegraDoRepasse.CodigoParticular, Nome = RegraDoRepasse.NomeParticular, Ativo = true }];
             _modalidades = modalidades.Where(m => m.Ativo
                 || string.Equals(m.Codigo, _modalidade, StringComparison.OrdinalIgnoreCase)).ToList();
             _profissionalId ??= _profissionais.FirstOrDefault()?.Id;

@@ -290,7 +290,7 @@
 
 @if (_editandoAutorizacao)
 {
-    <AutorizacaoForm PacienteId="PacienteId" AutorizacaoId="_autorizacaoEmEdicao" ConvenioPadrao="_convenioCodigo"
+    <AutorizacaoForm PacienteId="PacienteId" AutorizacaoId="_autorizacaoEmEdicao" ConvenioPadrao="@_convenioCodigo"
                      AoFechar="() => _editandoAutorizacao = false" AoConcluir="GravouAutorizacaoAsync" />
 }
 @if (_recebendoDivida)

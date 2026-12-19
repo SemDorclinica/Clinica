@@ -3,8 +3,11 @@ using Clinica.Domain;
 
 namespace Clinica.Application.Modelos;
 
-/// <summary>Sessões do mês de um convênio (e tipo) que o repasse não consegue pagar: nenhuma regra as alcança.</summary>
-public sealed record SessoesSemRegraDeConvenio(string ConvenioCodigo, string Convenio, TipoCodigo? Tipo, int Sessoes);
+/// <summary>
+/// Sessões do mês de um convênio (e tipo) que o repasse não consegue pagar: nenhuma regra as alcança.
+/// <see cref="PrimeiraSessao"/> é o dia da primeira delas, de onde a regra do atalho começa a valer (D83).
+/// </summary>
+public sealed record SessoesSemRegraDeConvenio(string ConvenioCodigo, string Convenio, TipoCodigo? Tipo, int Sessoes, DateOnly PrimeiraSessao);
 
 /// <summary>Um médico com sessões sem regra no mês, por convênio e tipo.</summary>
 public sealed record SessoesSemRegraDoMedico(int ProfissionalId, string Profissional, IReadOnlyList<SessoesSemRegraDeConvenio> Convenios);
@@ -25,7 +28,7 @@ public static class SessoesSemRegraNaTela
                 l.Itens.Where(i => i.Regra is null)
                     .GroupBy(i => (i.ConvenioCodigo, i.Convenio, i.TipoCodigo))
                     .Select(g => new SessoesSemRegraDeConvenio(g.Key.ConvenioCodigo, g.Key.Convenio, g.Key.TipoCodigo,
-                        g.Select(i => i.AtendimentoId).Distinct().Count()))
+                        g.Select(i => i.AtendimentoId).Distinct().Count(), g.Min(i => i.Data)))
                     .OrderBy(c => c.Convenio, StringComparer.Create(PtBr, true))
                     .ThenBy(c => c.Tipo?.ToString(), StringComparer.Ordinal)
                     .ToList()))

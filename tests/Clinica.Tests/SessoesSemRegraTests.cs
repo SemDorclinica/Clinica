@@ -12,8 +12,8 @@ public class SessoesSemRegraTests
 {
     private static readonly DateOnly Dia = new(2026, 12, 10);
 
-    private static ItemDoRepasseDoMes Item(int atendimento, string convenio, string codigo, TipoCodigo? tipo, string? regra = null)
-        => new(atendimento, Dia, "Paciente", convenio, tipo?.ToString() ?? "Particular", 100m, regra is null ? 0m : 50m,
+    private static ItemDoRepasseDoMes Item(int atendimento, string convenio, string codigo, TipoCodigo? tipo, string? regra = null, DateOnly? dia = null)
+        => new(atendimento, dia ?? Dia, "Paciente", convenio, tipo?.ToString() ?? "Particular", 100m, regra is null ? 0m : 50m,
             regra, codigo, tipo);
 
     private static LinhaDoRepasseDoMes Linha(int id, string nome, params ItemDoRepasseDoMes[] itens)
@@ -36,7 +36,7 @@ public class SessoesSemRegraTests
         grupos.Should().HaveCount(2);
         var ana = grupos.Single(g => g.ProfissionalId == 1);
         ana.Convenios.Should().ContainSingle()
-            .Which.Should().Be(new SessoesSemRegraDeConvenio("SULAMERICA", "Sul América", TipoCodigo.Consulta, 2),
+            .Which.Should().Be(new SessoesSemRegraDeConvenio("SULAMERICA", "Sul América", TipoCodigo.Consulta, 2, Dia),
                 "a Amil tem regra e não entra; as duas sessões da Sul América são o grupo");
         grupos.Single(g => g.ProfissionalId == 2).Convenios.Should().ContainSingle()
             .Which.Sessoes.Should().Be(1);
@@ -91,11 +91,25 @@ public class SessoesSemRegraTests
     }
 
     [Fact]
+    public void D83_o_grupo_guarda_o_dia_da_primeira_sessao_sem_regra()
+    {
+        // O atalho começa a vigência nesse dia: a sessão com regra (dia 2) não puxa o início para trás.
+        var grupos = SessoesSemRegraNaTela.Agrupar([
+            Linha(1, "Dra. Ana",
+                Item(10, "Amil", "AMIL", TipoCodigo.Consulta, dia: new DateOnly(2026, 12, 18)),
+                Item(11, "Amil", "AMIL", TipoCodigo.Consulta, dia: new DateOnly(2026, 12, 4)),
+                Item(12, "Amil", "AMIL", TipoCodigo.Consulta, regra: "Amil · consulta", dia: new DateOnly(2026, 12, 2)))
+        ]);
+
+        grupos.Single().Convenios.Single().PrimeiraSessao.Should().Be(new DateOnly(2026, 12, 4));
+    }
+
+    [Fact]
     public void Rotulo_nao_fala_de_guia_e_pluraliza_pelas_sessoes()
     {
-        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("SULAMERICA", "Sul América", TipoCodigo.Consulta, 2))
+        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("SULAMERICA", "Sul América", TipoCodigo.Consulta, 2, Dia))
             .Should().Be("Sul América · Consulta (2 sessões)");
-        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("AMIL", "Amil", null, 1))
+        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("AMIL", "Amil", null, 1, Dia))
             .Should().Be("Amil (1 sessão)");
     }
 }

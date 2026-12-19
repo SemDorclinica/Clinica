@@ -72,6 +72,19 @@ public sealed class RepasseService
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
             throw new InvalidOperationException("Tipo de guia inválido.");
 
+        // D82 (homologação do PR 108): o atalho "Cadastrar regra" gravava o TEXTO "_preConvenio" como
+        // convênio, e a regra não alcançava sessão nenhuma. Regra que paga tem convênio do cadastro, com
+        // o código como o cadastro o escreve. A desativada passa: é assim que a regra errada sai de cena.
+        // O particular do repasse vale sempre: é o código de toda sessão particular (DoMesAsync), mesmo
+        // onde o particular do cadastro foi criado à mão com outro código.
+        var convenioCodigo = Limpar(dados.ConvenioCodigo);
+        if (dados.Ativa && convenioCodigo is not null)
+            convenioCodigo = (await new ConvenioCatalogoService(_repo).BuscarAsync(convenioCodigo, ct))?.Codigo
+                ?? (string.Equals(convenioCodigo, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                    ? RegraDoRepasse.CodigoParticular : null)
+                ?? throw new InvalidOperationException(
+                    $"O convênio \"{convenioCodigo}\" não está no cadastro de convênios. Escolha um convênio da lista ou \"Todos os convênios\".");
+
         // A31 (homologação 11/12/2026): a MESMA regra (médico, convênio, tipo, modalidade) com
         // outro valor e vigência sobreposta gravava sem aviso, e o fechamento escolhia uma das
         // duas. Mudar o valor a partir de uma data é o Reajuste, que encerra a anterior.
@@ -79,7 +92,7 @@ public sealed class RepasseService
         {
             var igual = (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).FirstOrDefault(r =>
                 r.Id != dados.Id && r.Ativa
-                && string.Equals(Limpar(r.ConvenioCodigo), Limpar(dados.ConvenioCodigo), StringComparison.OrdinalIgnoreCase)
+                && string.Equals(Limpar(r.ConvenioCodigo), convenioCodigo, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
                 && r.TipoGuia == dados.TipoGuia
                 && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
@@ -106,7 +119,7 @@ public sealed class RepasseService
         destino.ValorPorAtendimento =
             dados.Base == BaseRepasse.ValorPorAtendimento ? dados.ValorPorAtendimento : null;
         destino.ModalidadeCodigo = Limpar(dados.ModalidadeCodigo);
-        destino.ConvenioCodigo = Limpar(dados.ConvenioCodigo);
+        destino.ConvenioCodigo = convenioCodigo;
         // Lugar 3 do CLAUDE.md: a cópia é campo a campo, e o que não estiver aqui é apagado
         // na primeira EDIÇÃO (a criação funciona, o que esconde o defeito).
         destino.TipoGuia = dados.TipoGuia;

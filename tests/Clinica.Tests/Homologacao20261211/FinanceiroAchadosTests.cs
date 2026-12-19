@@ -591,9 +591,41 @@ public class FinanceiroAchadosTests : IDisposable
 
         // Outro convênio não conflita; o reajuste encerra a anterior e não é barrado.
         var outroConvenio = Regra(90, new DateOnly(2026, 1, 1));
-        outroConvenio.ConvenioCodigo = "unimed";
+        outroConvenio.ConvenioCodigo = "UnimedPadrao";
         await repasse.SalvarRegraAsync(outroConvenio, "hml.gerente");
         await repasse.ReajustarRegraAsync(primeira.Id, 90, null, new DateOnly(2026, 6, 1), "hml.gerente");
+    }
+
+    // ---------- D82 (PR 108): regra que paga tem convênio do cadastro ----------
+
+    [Fact]
+    public async Task D82_regra_ativa_com_convenio_fora_do_cadastro_e_recusada_e_a_do_cadastro_grava_o_codigo_dele()
+    {
+        var medica = new Profissional { Nome = "Dra. Teste HML" };
+        _db.Profissionais.Add(medica);
+        await _db.SaveChangesAsync();
+        var repasse = new RepasseService(_repo);
+        RegraRepasse Regra(string convenio, TipoCodigo? tipo = TipoCodigo.Consulta, bool ativa = true) => new()
+        {
+            ProfissionalId = medica.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 70,
+            ConvenioCodigo = convenio, TipoGuia = tipo, VigenteDe = new DateOnly(2026, 12, 1), Ativa = ativa
+        };
+
+        // O texto que o atalho gravava (D82) não é convênio nenhum.
+        await FluentActions.Awaiting(() => repasse.SalvarRegraAsync(Regra("_preConvenio"), "hml.gerente"))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*_preConvenio*não está no cadastro*");
+        (await _repo.RegrasRepasseAsync(medica.Id)).Should().BeEmpty();
+
+        // O código vem como a sessão o tem ("PARTICULAR"); a regra grava o do cadastro.
+        (await repasse.SalvarRegraAsync(Regra("PARTICULAR"), "hml.gerente")).ConvenioCodigo.Should().Be(ConvenioCadastro.CodigoParticular);
+
+        // Onde o particular do cadastro foi criado à mão com outro código, o particular do repasse continua valendo.
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "PART", Nome = "Particular", Familia = Convenio.Personalizado, Ativo = true });
+        await _db.SaveChangesAsync();
+        (await repasse.SalvarRegraAsync(Regra("PARTICULAR", tipo: null), "hml.gerente")).ConvenioCodigo.Should().Be(RegraDoRepasse.CodigoParticular);
+
+        // A regra errada que já existe ainda sai de cena: desativada, ela grava.
+        (await repasse.SalvarRegraAsync(Regra("_preConvenio", ativa: false), "hml.gerente")).Ativa.Should().BeFalse();
     }
 
     // ---------- A14 / A36: Caixa e Fluxo de caixa pela mesma data ----------
@@ -635,6 +667,55 @@ public class FinanceiroAchadosTests : IDisposable
         var mes = (await fluxo.ProjecaoAsync(Hoje, 1)).Single();
 
         categorias.Where(c => c.Tipo == TipoLancamento.Entrada).Sum(c => c.Total).Should().Be(200).And.Be(mes.EntradasRealizadas);
+    }
+
+    // ---------- A34 (volta no D83): a regra do atalho começa no dia da sessão sem regra ----------
+
+    [Fact]
+    public async Task A34_regra_que_comeca_depois_da_sessao_nao_a_alcanca_e_a_do_atalho_tira_o_grupo_de_sessoes_sem_regra()
+    {
+        var mes = new DateOnly(2026, 11, 1);
+        var dia = new DateOnly(2026, 11, 20);
+        var medica = new Profissional { Nome = "Dra. Teste HML" };
+        var paciente = new Paciente { Nome = "Paciente Ficticio", Convenio = Convenio.Amil, ConvenioCodigo = "Amil" };
+        _db.AddRange(medica, paciente);
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Consulta, Valor = 120m });
+        await _db.SaveChangesAsync();
+        var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+        _db.Atendimentos.Add(atendimento);
+        await _db.SaveChangesAsync();
+        _db.Codigos.Add(new CodigoFaturamento
+        {
+            AtendimentoId = atendimento.Id, Tipo = TipoCodigo.Consulta, Ordem = OrdemCodigo.Primeiro,
+            DataPrevistaFaturamento = dia, Status = StatusCodigo.Baixado, DataBaixa = dia
+        });
+        _db.Agendamentos.Add(new Agendamento
+        {
+            PacienteId = paciente.Id, ProfissionalId = medica.Id, AtendimentoId = atendimento.Id,
+            DataHora = dia.ToDateTime(new TimeOnly(14, 0)), Status = StatusAgendamento.Realizado,
+            ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples
+        });
+        await _db.SaveChangesAsync();
+        var repasse = new RepasseService(_repo);
+        async Task<IReadOnlyList<SessoesSemRegraDoMedico>> SemRegraAsync() => SessoesSemRegraNaTela.Agrupar(await repasse.DoMesAsync(mes));
+
+        var grupo = (await SemRegraAsync()).Single().Convenios.Single();
+        grupo.PrimeiraSessao.Should().Be(dia);
+
+        RegraRepasse Regra(DateOnly de, int id = 0) => new()
+        {
+            Id = id, ProfissionalId = medica.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 80,
+            ConvenioCodigo = grupo.ConvenioCodigo, TipoGuia = grupo.Tipo, VigenteDe = de, Ativa = true
+        };
+
+        // A regra que começa "hoje" (11/12, o dia da homologação) não alcança a sessão de 20/11: o grupo continua.
+        var deHoje = await repasse.SalvarRegraAsync(Regra(new DateOnly(2026, 12, 11)), "hml.gerente");
+        (await SemRegraAsync()).Should().ContainSingle();
+
+        // Começando na primeira sessão do grupo, como o atalho abre, a sessão entra no repasse e o grupo sai.
+        await repasse.SalvarRegraAsync(Regra(grupo.PrimeiraSessao, deHoje.Id), "hml.gerente");
+        (await SemRegraAsync()).Should().BeEmpty();
+        (await repasse.DoMesAsync(mes)).Single().Itens.Single().Valor.Should().Be(80m);
     }
 
     // ---------- A35: dinheiro em dia já conferido ----------
