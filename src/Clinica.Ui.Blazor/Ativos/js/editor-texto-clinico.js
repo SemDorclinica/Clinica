@@ -160,7 +160,18 @@ export function ligar(campo, ponte, trechos, somenteLeitura, chave, agoraNoServi
     if (campo.dataset.ligado) return copia;
     campo.dataset.ligado = '1';
 
-    campo.addEventListener('input', () => { avisar(campo); marcarBarra(campo); });
+    campo.addEventListener('input', e => {
+        // O 'input' que não veio da pessoa é o reenvio da volta da conexão (gestao-web.js, D71/D171): o texto não
+        // mudou, então não há sequência nova nem cópia nova — vai de novo, já, o que o servidor ainda não
+        // confirmou, e nada se o servidor já tem tudo. Assim o reenvio da volta e o do relógio são o mesmo envio.
+        if (!e.isTrusted) {
+            const estado = estados.get(campo);
+            if (estado && estado.confirmada < estado.sequencia) enviar(campo, estado);
+            return;
+        }
+        avisar(campo);
+        marcarBarra(campo);
+    });
     for (const evento of ['keyup', 'mouseup', 'focus', 'blur']) campo.addEventListener(evento, () => marcarBarra(campo));
     campo.addEventListener('keydown', e => {
         const k = (e.key || '').toLowerCase();

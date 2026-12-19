@@ -337,8 +337,13 @@ window.gestaoWeb = {
 // Quem entrega a reconexão do Blazor a este objeto é o inicio-da-gestao.js.
 (() => {
   const naoEhCampo = ['file', 'button', 'submit', 'reset', 'image', 'hidden'];
+  // D171: o editor da evolução (editor-texto-clinico.js) é um contenteditable, e o que se digitava nele durante
+  // a queda ficava fora da fila. Ele também é campo: o clique dentro dele (também num <b> ou <i> do texto) não é
+  // barrado, e o 'input' que a volta redispara faz o editor reenviar AGORA o que o servidor não confirmou — pela
+  // sequência dele (D155), uma vez só, sem esperar o relógio de reenvio do editor.
   const campo = el => el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
-    || (el instanceof HTMLInputElement && !naoEhCampo.includes(el.type));
+    || (el instanceof HTMLInputElement && !naoEhCampo.includes(el.type))
+    || (el instanceof Element && !!el.closest('[contenteditable="true"]'));
   // O que não é a tela: a caixa de reconexão, os avisos desta queda e o contador de letras (acima).
   const doAviso = no => {
     const el = no && (no.nodeType === 1 ? no : no.parentElement);

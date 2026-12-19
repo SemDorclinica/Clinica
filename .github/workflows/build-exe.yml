@@ -258,6 +258,11 @@ jobs:
       - name: A evolução não se perde no Voltar nem na queda (Chromium)
         run: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # D171 (dez/2026, #246): o editor da evolução (contenteditable) na fila do D71. Página mínima com o
+      # gestao-web.js e o editor-texto-clinico.js de verdade: o digitado na queda volta já, uma vez só.
+      - name: Editor da evolução na volta da conexão (Chromium)
+        run: node tools/responsivo/editor-na-reconexao.mjs
+
       # D144 (dez/2026, #270): clique duplo no Fechar a agenda da sala e do profissional, na prévia, com o
       # gestao-web.js e o aviso de erro do circuito de verdade; grava uma vez só e a tela continua respondendo.
       - name: Clique duplo em Fechar a agenda (Chromium)
