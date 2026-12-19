@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -1559,6 +1560,9 @@ public sealed class AgendaService
                 "Este horário foi encerrado porque a sessão dele já está lançada por fora "
                 + "(conciliação da agenda). Concluir aqui criaria um segundo jogo de guias para a "
                 + "mesma sessão. Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
+        // D132: presença é de quem veio. Confirmar a de um dia que ainda não chegou gera as guias antes da sessão.
+        if (RegraDoDiaDaSessao.RecusaAoConcluir(ag, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
+            throw ErroFormularioTablet.Criar(recusaDoDia);
 
         return await ConfirmarNucleoAsync(ag, operador, ct);
     }
@@ -1597,6 +1601,10 @@ public sealed class AgendaService
         if (ag.Status == StatusAgendamento.Realizado && ag.AtendimentoId is null)
             throw new InvalidOperationException("Este horário está realizado, mas não tem atendimento vinculado. "
                 + "Confira o lançamento original antes de concluir; não crie outro atendimento.");
+        // D132: concluir confirma a presença e gera as guias. Sessão de um dia que ainda não chegou
+        // não se conclui por nenhuma porta (a folha, o tablet, o gerente, a rotina do prazo).
+        if (RegraDoDiaDaSessao.RecusaAoConcluir(ag, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
+            throw ErroFormularioTablet.Criar(recusaDoDia);
 
         if (permitirEnfermagemPosterior && await ExigeConferenciaEnfermagemAsync(agendamentoId, ct)
             && !await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(agendamentoId, ct))
