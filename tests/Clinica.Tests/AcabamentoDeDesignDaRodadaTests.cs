@@ -50,6 +50,17 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().NotContain("--azul-700");
     }
 
+    // D158 (homologação do PR 108, F11.10): no celular a 390 a busca de paciente dividia a linha meio a meio entre
+    // o nome e o CPF, e os nomes cortados pareciam iguais. Abaixo de 640 px: uma coluna, o nome inteiro, o documento embaixo.
+    [Fact]
+    public void No_celular_a_busca_de_paciente_mostra_o_nome_inteiro_e_o_documento_embaixo()
+    {
+        var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/clinica.css");
+        css.Should().Contain("@media (max-width:640px){.quem-cab,.quem-linha{grid-template-columns:minmax(0,1fr);");
+        css.Should().Contain(".quem-nome-texto .principal{white-space:normal;");
+        css.Should().NotContain(".quem-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}");
+    }
+
     [Fact]
     public void Barra_da_moldura_fica_numa_linha_a_1024()
     {
