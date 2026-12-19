@@ -188,6 +188,18 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     }
 
     [Fact]
+    public void D19_um_agendado_e_uma_outra_modalidade_no_singular()
+    {
+        var inicio = new DateTime(2026, 10, 20, 14, 0, 0);
+        var p = L(7, inicio, "Visto", true) with { TotalReferencia = 1 };
+        var periodo = new ResumoPeriodoEnfermagem(inicio, inicio.AddHours(2), 1, 0, 0, 1, "ref", DateTime.Now, [], [], 0, false);
+        var detalhe = new DetalheSolicitacaoEnfermagem(p, periodo, true, []);
+
+        Assert.Equal("1 agendado · 0 BSV · 0 BSV + acupuntura · 1 outra modalidade", PedidosDaEnfermagemTela.ResumoPeriodo(periodo));
+        Assert.StartsWith("Havia 1 agendado; agora há 1.", PedidosDaEnfermagemTela.TextoAgendaAlterada(detalhe));
+    }
+
+    [Fact]
     public void Linha_e_detalhe_escrevem_as_frases_da_tela()
     {
         var inicio = new DateTime(2026, 10, 20, 14, 0, 0);

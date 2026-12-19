@@ -135,11 +135,15 @@ public static class PedidosDaEnfermagemTela
                : string.Empty);
 
     /// <summary>A agenda do período mudou desde o envio — e a quantidade NÃO é vaga reservada.</summary>
+    /// <remarks>D19 (homologação do PR 108): "Havia 1 agendados" — o plural estava fixo no texto.</remarks>
     public static string TextoAgendaAlterada(DetalheSolicitacaoEnfermagem d)
-        => $"Havia {d.Pedido.TotalReferencia} agendados; agora há {d.Periodo.Total}. Confira horários, modalidades e bloqueios antes de marcar. A quantidade solicitada não representa vagas reservadas.";
+        => $"Havia {Agendados(d.Pedido.TotalReferencia)}; agora há {d.Periodo.Total}. Confira horários, modalidades e bloqueios antes de marcar. A quantidade solicitada não representa vagas reservadas.";
 
     public static string ResumoPeriodo(ResumoPeriodoEnfermagem p)
-        => $"{p.Total} agendados · {p.Bsv} BSV · {p.BsvAcupuntura} BSV + acupuntura · {p.OutrasModalidades} outras modalidades";
+        => $"{Agendados(p.Total)} · {p.Bsv} BSV · {p.BsvAcupuntura} BSV + acupuntura · "
+           + (p.OutrasModalidades == 1 ? "1 outra modalidade" : $"{p.OutrasModalidades} outras modalidades");
+
+    private static string Agendados(int n) => n == 1 ? "1 agendado" : $"{n} agendados";
 
     public static IReadOnlyList<string> Bloqueios(ResumoPeriodoEnfermagem p)
         => p.Bloqueios.Select(b => $"{b.Inicio.ToString("HH:mm", PtBr)}–{b.Fim.ToString("HH:mm", PtBr)} · {b.Recurso}").ToList();
