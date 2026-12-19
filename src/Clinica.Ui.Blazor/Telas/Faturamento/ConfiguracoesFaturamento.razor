@@ -348,8 +348,10 @@
             <div class="campos tres">
                 @foreach (var (tipo, rotulo) in ConfiguracoesFaturamentoNaTela.CodigosTussDaTela)
                 {
-                    <Campo Rotulo="@rotulo">
-                        <input class="campo" maxlength="20" disabled="@(!PodeConfigurar)"
+                    @* D36: uma porta só para o TUSS da eletro — aqui ele só aparece, e diz onde se informa. *@
+                    var soLeitura = tipo == TipoCodigo.Eletroacupuntura;
+                    <Campo Rotulo="@rotulo" Dica="@(soLeitura ? ParametrosService.OndeSeInformaOTussDaEletro : null)">
+                        <input class="campo" maxlength="20" disabled="@(!PodeConfigurar || soLeitura)"
                                @bind:get="_tuss.GetValueOrDefault(tipo)" @bind:set="@(v => { _tuss[tipo] = v; MarcarPendente(); })" @bind:event="oninput" />
                     </Campo>
                 }

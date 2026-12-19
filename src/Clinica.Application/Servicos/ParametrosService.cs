@@ -390,6 +390,16 @@ public sealed class ParametrosService
 
     public const string TussDaAcupuntura = "31601014";
 
+    /// <summary>
+    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Não há
+    /// tela "Parâmetros" nem "Configurações" no menu; é a única porta para esse código.
+    /// </summary>
+    public const string OndeSeInformaOTussDaEletro =
+        "Informe em Tabela de preços › Convênios › Código TUSS da eletroacupuntura (no menu novo: Convênios › Tabela de preço).";
+
+    /// <summary>D36: onde ficam os dados do prestador e os outros códigos TUSS, com o nome da tela.</summary>
+    public const string OndeFicamPrestadorECodigosTuss = "Regras e catálogos TISS (abas Clínica / prestador e Códigos TUSS)";
+
     public async Task<string?> ObterTussDaEletroAsync(CancellationToken ct = default)
     {
         var valor = (await _repo.ObterConfiguracaoAsync(ChaveTussDaEletro, ct))?.Trim();
@@ -404,8 +414,11 @@ public sealed class ParametrosService
         {
             if (limpo.Length != 8 || !limpo.All(char.IsAsciiDigit))
                 throw new InvalidOperationException("O código TUSS tem 8 números (ex.: 31601022). Confira com a operadora.");
-            if (limpo == TussDaAcupuntura)
-                throw new InvalidOperationException("Esse é o código da acupuntura. A eletroacupuntura tem o seu próprio: confira com a operadora.");
+            // D33: a mesma regra da baixa e do lote (GuiaAnsNaBaixa.TussDaEletroValido): nem o da
+            // acupuntura nem o da consulta. Gravar aqui o que a baixa recusa deixava a autorização e
+            // o PDF da guia saírem com o código errado.
+            if (!GuiaAnsNaBaixa.TussDaEletroValido(limpo))
+                throw new InvalidOperationException(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
         }
         await _repo.SalvarConfiguracaoAsync(ChaveTussDaEletro, limpo, ct);
         await _repo.SalvarAsync(ct);
@@ -829,9 +842,10 @@ public sealed class ParametrosService
     {
         var proprio = await ObterTussDaEletroAsync(ct);
         var doFaturamento = prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Trim();
-        var valido = proprio is not null && proprio != TussDaAcupuntura && ConfiguracoesFaturamentoNaTela.CodigoTussServe(proprio)
+        // D33: a regra é a da baixa e do lote — 8 números, nem o da acupuntura nem o da consulta.
+        var valido = GuiaAnsNaBaixa.TussDaEletroValido(proprio)
             ? proprio
-            : ConfiguracoesFaturamentoNaTela.CodigoTussServe(doFaturamento) && doFaturamento != TussDaAcupuntura
+            : GuiaAnsNaBaixa.TussDaEletroValido(doFaturamento)
                 ? doFaturamento
                 : null;
         if (valido is null) prestador.CodigosTuss.Remove(TipoCodigo.Eletroacupuntura);

@@ -71,6 +71,22 @@ public class EletroEPetrobrasDoConveniosTests : IDisposable
     }
 
     [Fact]
+    public async Task D33_o_codigo_da_consulta_nao_vira_TUSS_da_eletro_em_nenhuma_porta()
+    {
+        var consulta = () => _parametros.SalvarTussDaEletroAsync("10101012");
+        await consulta.Should().ThrowAsync<InvalidOperationException>().WithMessage(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
+        (await _parametros.ObterTussDaEletroAsync()).Should().BeNull();
+
+        // Pela tela de códigos do faturamento, a reserva: a autorização e o PDF leem o prestador.
+        await _parametros.SalvarPrestadorAsync(new DadosPrestador { CodigosTuss = new() { [TipoCodigo.Eletroacupuntura] = "10101012" } });
+        (await _parametros.ObterPrestadorAsync()).CodigoTuss(TipoCodigo.Eletroacupuntura).Should().BeEmpty();
+
+        // O teste do conector (testar-lote --exemplo --tipo eletroacupuntura) também recusa.
+        Clinica.Tiss.Conector.ComandosDoConector.ProcedimentoDaEletro("10101012", null).Recusa
+            .Should().Be(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
+    }
+
+    [Fact]
     public void Petrobras_sem_preco_avisa_por_tipo_e_com_preco_nao_avisa()
     {
         var hoje = new DateOnly(2026, 12, 17);

@@ -105,6 +105,26 @@ public class ExportacaoLoteTissTests
     }
 
     [Fact]
+    public void D37_na_web_o_lote_diz_baixado_sem_a_marca_interna_e_o_aviso_cita_o_botao_da_linha()
+    {
+        ExportacaoLoteTiss.MensagemDeGerados([ExportacaoLoteTiss.LoteGerado(14, "Unimed Costa do Sol (Padrão)", 1)], "download:TISS-Lote-000014.xml")
+            .Should().Be("Lote nº 14 — Unimed Costa do Sol (Padrão), 1 guia: TISS-Lote-000014.xml baixado");
+        ExportacaoLoteTiss.LoteGerado(5, "Amil", 2).Should().Be("nº 5 — Amil, 2 guias");
+        ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], "download:TISS").Should().StartWith("2 lotes gerados e baixados:").And.NotContain("download:");
+
+        var aviso = ExportacaoLoteTiss.AvisoDeValidacao(["Lote nº 14: falta o CBO."]);
+        aviso.Should().Contain("\"Baixar novamente o XML deste lote (2ª via)\"").And.NotContain("\"XML\"").And.NotContain("Configurações");
+    }
+
+    [Fact]
+    public void D36_as_frases_do_lote_dizem_a_tela_pelo_nome_que_ela_tem()
+    {
+        ExportacaoLoteTiss.ConfirmacaoDePendencias(["CNPJ"]).Should().Contain("Regras e catálogos TISS").And.NotContain("Configurações");
+        Clinica.Tiss.Conector.ComandosDoConector.ProcedimentoDaEletro(null, null).Recusa
+            .Should().Contain(ParametrosService.OndeSeInformaOTussDaEletro).And.NotContain("Parâmetros");
+    }
+
+    [Fact]
     public void Ressalvas_da_importacao_so_aparecem_quando_ha_e_sem_sobra_de_linha()
     {
         var limpa = new ResultadoImportacaoRetorno([], [], [], null);

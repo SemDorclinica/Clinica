@@ -59,12 +59,15 @@ public static class ComandosDoConector
         var tuss = (string.IsNullOrWhiteSpace(informado) ? doParametro : informado)?.Trim();
         if (string.IsNullOrEmpty(tuss))
             return (null, "A guia de eletroacupuntura não sai: o código TUSS da eletro ainda não foi informado. "
-                          + "Cadastre em Parâmetros (TUSS da eletroacupuntura) depois de conferir com a operadora, ou passe --procedimento.");
+                          + ParametrosService.OndeSeInformaOTussDaEletro + " Confira antes com a operadora, ou passe --procedimento.");
         if (tuss == ParametrosService.TussDaAcupuntura)
             return (null, $"A guia de eletroacupuntura não sai com o código {ParametrosService.TussDaAcupuntura}: esse é o da acupuntura. "
                           + "A eletro tem o seu próprio código; confira com a operadora.");
         if (!ConfiguracoesFaturamentoNaTela.CodigoTussServe(tuss))
             return (null, "O código TUSS da eletroacupuntura tem 8 números. Confira com a operadora.");
+        // D33: nem o da consulta — a mesma regra da baixa e do lote.
+        if (!GuiaAnsNaBaixa.TussDaEletroValido(tuss))
+            return (null, GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
         return (tuss, null);
     }
 

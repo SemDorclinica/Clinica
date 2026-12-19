@@ -54,6 +54,9 @@ public class TissExportServiceTests
         var servico = new TissExportService();
 
         TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().ContainSingle(b => b.Contains("Eletroacupuntura"));
+        // D36: o aviso diz a tela pelo nome que ela tem — não há "Parâmetros" no menu.
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Single()
+            .Should().Contain("Tabela de preços › Convênios › Código TUSS da eletroacupuntura").And.NotContain("Parâmetros");
         var gerar = () => servico.GerarLoteXml([acupuntura, eletro], prestador, "9");
         gerar.Should().Throw<InvalidOperationException>().WithMessage("*Eletroacupuntura*");
         // A acupuntura sozinha segue gerando: o bloqueio é só da eletro.

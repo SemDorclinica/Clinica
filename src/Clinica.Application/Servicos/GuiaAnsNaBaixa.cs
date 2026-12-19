@@ -632,7 +632,7 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
         {
             codigoNaOperadora = codigoNaOperadora.Length > 14 ? string.Empty : codigoNaOperadora;
             avisos.Add(regra == CodigoDoPrestadorTiss.CnpjDaClinica
-                ? "O CNPJ da clínica não está em Configurações do faturamento: informe o código do contratado na operadora."
+                ? "O CNPJ da clínica não está em Regras e catálogos TISS (aba Clínica / prestador): informe o código do contratado na operadora."
                 : "O código do contratado na operadora não está cadastrado no servidor de envio: informe-o.");
         }
         // O registro ANS: o do cadastro do convênio, o da operadora no catálogo e só então o da clínica.
@@ -643,7 +643,7 @@ public sealed class GuiaAnsNaBaixaService(IClinicaRepositorio repo, ParametrosSe
         // ---- procedimento e valor ----
         var tuss = prestador.CodigoTuss(codigo.Tipo);
         if (tuss.Length == 0)
-            avisos.Add("O código do procedimento desta consulta não está em Configurações do faturamento: informe-o.");
+            avisos.Add("O código do procedimento desta consulta não está em Regras e catálogos TISS (aba Códigos TUSS): informe-o.");
         if (preco is null)
             avisos.Add("Não há preço cadastrado para esta consulta neste convênio: informe o valor da guia.");
         if (string.IsNullOrWhiteSpace(paciente.Carteirinha))
