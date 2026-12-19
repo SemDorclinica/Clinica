@@ -858,7 +858,7 @@
         if (!s.PodeMensagem) { Notificacoes.Info("Sem telefone ou sem autorização de mensagem: a pergunta não sai por aqui."); return; }
         var texto = EscutaNaTela.Pergunta(s.Paciente, s.Motivo, _nomeClinica);
         if (await ConversaAoLado.AbrirAsync(Servicos, Host, new PedidoDeConversa(s.Telefone ?? "", s.Paciente, s.PacienteId, texto))) return;
-        var link = PainelPendenciasFaturamento.LinkWhatsApp(s.Telefone, texto, _nomeClinica);
+        var link = EscutaNaTela.LinkDaPergunta(s.Telefone, s.Paciente, s.Motivo, _nomeClinica);
         if (link is null) { await Dialogos.AvisoAsync("WhatsApp", PainelPendenciasFaturamento.SemTelefone(s.Paciente)); return; }
         if (!await Host.AbrirEnderecoAsync(link))
             Notificacoes.Erro(await Host.CopiarAsync(link)

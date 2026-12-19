@@ -103,6 +103,13 @@ public static class EscutaNaTela
             : $"Oi, {nome}! Aqui é {de}. Como você está depois da sua primeira sessão?";
     }
 
+    /// <summary>
+    /// O link do wa.me da pergunta (D87). A <see cref="Pergunta"/> já diz "Aqui é da {clínica}", então o link
+    /// não assina de novo (o LinkWhatsApp poria "— {clínica}" no fim): o nome da clínica aparece uma vez.
+    /// </summary>
+    public static string? LinkDaPergunta(string? telefone, string paciente, MotivoDaEscuta motivo, string? clinica)
+        => PainelPendenciasFaturamento.LinkWhatsApp(telefone, Pergunta(paciente, motivo, clinica), null);
+
     /// <summary>"Melhorou · 18/11 · pela retenção" — a linha de uma escuta na Ficha 360 e no documento do titular.</summary>
     public static string Linha(EscutaPosSessao e)
         => $"{Rotulo(e.Como)} · sessão de {e.SessaoEm.ToString("dd/MM/yyyy", PtBr)} ({RotulosEnum.De(e.Modalidade)}) · {Rotulo(e.Motivo).ToLowerInvariant()}"
