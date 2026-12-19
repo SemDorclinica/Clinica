@@ -10,7 +10,8 @@
 --sidebar-width:240px;--sidebar-width-recolhida:56px;--sidebar-item-height:40px;--topbar-height:56px;
 /* Movimento: microinterações ≤150ms */
 --duracao-rapida:100ms;--duracao-normal:150ms;
-/* Transição de tela e de sobreposição (150–200 ms): entrar devagar demais parece travado. */
---duracao-transicao:180ms;--ease-padrao:cubic-bezier(.2,0,0,1);
+/* Curva das transições. A transição de tela e de sobreposição usa --duracao-normal (D49, homologação
+   19/12/2026): os 180 ms passavam do teto de 150 ms do tokens.md e não tinham espelho no Tokens.xaml. */
+--ease-padrao:cubic-bezier(.2,0,0,1);
 /* Flat: cartões usam borda 1px; sombra apenas em popups/snackbar. */
 }

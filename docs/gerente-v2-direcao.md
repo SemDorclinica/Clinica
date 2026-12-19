@@ -289,7 +289,7 @@ para um caso que só aparece no topo da rolagem. A decisão fica com a direção
 ## Acabamento das tabelas da Gestão
 
 - Foco de teclado marca a linha como o hover (`tbody tr:focus-within td`) e a troca de cor usa
-  `--duracao-transicao` e `--ease-padrao` (`gestao-v2.css`). O reduced-motion de `clinica.css` zera a transição.
+  `--duracao-normal` e `--ease-padrao` (`gestao-v2.css`; o `--duracao-transicao` de 180 ms saiu no D49). O reduced-motion de `clinica.css` zera a transição.
 - Não feito: esqueleto com a altura do conteúdo. Os carregamentos das telas usam alturas fixas (220, 260,
   320 px) escolhidas tela a tela; corrigir exige medir cada uma com dado real, o que não coube nesta rodada.
 - Nota de copy encontrada e não mexida: a agenda do dia ainda diz "com guia vencida" no alerta de vencidos.

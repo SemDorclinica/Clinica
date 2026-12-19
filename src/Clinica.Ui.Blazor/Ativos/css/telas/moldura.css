@@ -35,7 +35,7 @@
 .moldura-grupo > button svg.icone{width:14px;height:14px;color:var(--texto-secundario)}
 .moldura-submenu{position:absolute;left:0;top:100%;z-index:40;min-width:240px;max-width:340px;list-style:none;margin:0;
   padding:var(--space-1);background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);
-  box-shadow:var(--sombra-popup);animation:moldura-desce var(--duracao-transicao) var(--ease-padrao)}
+  box-shadow:var(--sombra-popup);animation:moldura-desce var(--duracao-normal) var(--ease-padrao)}
 .moldura-submenu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;background:transparent;
   text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);cursor:pointer;color:var(--texto-primario);
   transition:background var(--duracao-rapida) var(--ease-padrao)}
@@ -143,8 +143,8 @@
    A regra global de prefers-reduced-motion (clinica.css) zera tudo isto. */
 @keyframes moldura-desce{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes moldura-entra{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.moldura-area .palco-tela:not([hidden]){animation:moldura-entra var(--duracao-transicao) var(--ease-padrao)}
-.moldura-popover{animation:moldura-desce var(--duracao-transicao) var(--ease-padrao)}
+.moldura-area .palco-tela:not([hidden]){animation:moldura-entra var(--duracao-normal) var(--ease-padrao)}
+.moldura-popover{animation:moldura-desce var(--duracao-normal) var(--ease-padrao)}
 
 /* Janela estreita: o menu desce para uma segunda linha inteira, e a busca, o sino e a conta
    continuam na primeira (o mesmo que o cabeçalho WPF fazia abaixo de 1300 px). */

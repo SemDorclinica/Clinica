@@ -15,7 +15,7 @@
    troca de cor é suave pelos tokens de duração e curva. Sem animação nova: o reduced-motion de clinica.css
    já zera as transições. */
 tbody tr:focus-within td{background:var(--cinza-50)}
-tbody tr td{transition:background-color var(--duracao-transicao) var(--ease-padrao)}
+tbody tr td{transition:background-color var(--duracao-normal) var(--ease-padrao)}
 
 /* ===== QA de design #63, rodada 2 (18/12/2026) — só no menu novo (a moldura marca .navegacao-v2) ===== */
 

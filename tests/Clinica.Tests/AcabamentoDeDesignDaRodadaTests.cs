@@ -119,6 +119,19 @@ public class AcabamentoDeDesignDaRodadaTests
         css.Should().MatchRegex(@"\.botao\.rg-vaga\{[^}]*height:auto");
     }
 
+    [Fact]
+    public void Movimento_da_web_fica_nos_tokens_de_ate_150ms()
+    {
+        // D49: o --duracao-transicao (180 ms) passava do teto do tokens.md e não existia no Tokens.xaml.
+        var tokens = Ler("tokens/layout.css");
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(tokens, @"--duracao-[a-z-]+:(\d+)ms"))
+            int.Parse(m.Groups[1].Value).Should().BeLessThanOrEqualTo(150, m.Value);
+        var css = Directory.GetFiles(Path.Combine(Raiz(), "src"), "*.css", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)
+                     && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar));
+        css.Where(f => File.ReadAllText(f).Contains("--duracao-transicao")).Should().BeEmpty();
+    }
+
     private static string Raiz()
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);
