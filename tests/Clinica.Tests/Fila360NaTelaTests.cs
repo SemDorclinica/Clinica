@@ -283,6 +283,35 @@ public sealed class Fila360NaTelaTests
         Assert.Equal(["Fechado"], Nomes(VisaoDaCarteira.Encerrados));
     }
 
+    [Fact]
+    public void Os_dias_do_recall_recortam_so_a_Carteira_e_a_Fila_de_hoje_continua_com_o_dia()
+    {
+        // D88: depois de "Gerar recall" com 60 dias, o _extra fica com DiasMinimos = 60. A Fila de hoje não pode cair a 0.
+        var semDono = Caso(1, nome: "Sem Dono Fictício", dias: 31) with { ResponsavelId = null, Responsavel = "" };
+        var antigo = Caso(2, nome: "Antigo Fictício", dias: 90) with { ResponsavelId = null, Responsavel = "" };
+        var filtro = new FiltroAcompanhamento(TipoAcompanhamento.Recall, false);
+        var doRecall = FiltroExtraAcompanhamento.Nenhum with { DiasMinimos = 60 };
+
+        var hoje = Fila360NaTela.Hoje(Fila360NaTela.RecorteDeHoje([semDono, antigo], filtro, doRecall, 7, Hoje), Hoje);
+        var carteira = Fila360NaTela.Carteira([semDono, antigo], filtro, VisaoDaCarteira.Todos, 7, Hoje).Where(doRecall.Aceita);
+
+        Assert.Equal(["Antigo Fictício", "Sem Dono Fictício"], hoje.SelectMany(g => g.Linhas).Select(l => l.Paciente).Order());
+        Assert.Equal(["Antigo Fictício"], carteira.Select(l => l.Paciente));
+        // Os outros "Mais filtros" continuam valendo na Fila de hoje (só os dias saem).
+        var comTentativas = doRecall with { TentativasMinimas = 1 };
+        Assert.Empty(Fila360NaTela.RecorteDeHoje([semDono, antigo], filtro, comTentativas, 7, Hoje));
+        // A tela usa este recorte (e não o _extra inteiro) para montar a Fila de hoje.
+        var razor = File.ReadAllText(Path.Combine(RaizDoRepositorio(), "src", "Clinica.Ui.Blazor", "Telas", "Relacionamento", "Fila360.razor"));
+        Assert.Contains("Fila360NaTela.RecorteDeHoje(_todos, FiltroAtual, _extra, UsuarioId, hoje)", razor);
+    }
+
+    private static string RaizDoRepositorio()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        return d?.FullName ?? throw new InvalidOperationException("Clinica.sln não encontrado.");
+    }
+
     private static LinhaAcompanhamento Caso(int id = 1, int paciente = 101, string nome = "Sebastião Ramos",
         TipoAcompanhamento tipo = TipoAcompanhamento.Recall, int dias = 32, bool pendente = true, bool consentimento = true,
         DateOnly? proximo = null, int tentativas = 0, DateTime? ultimoContato = null, int totalSessoes = 6, bool atrasado = false,

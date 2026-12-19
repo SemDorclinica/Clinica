@@ -343,9 +343,8 @@
     private void Refiltrar()
     {
         var hoje = HojeData;
-        var doRecorte = new[] { TipoAcompanhamento.Recall, TipoAcompanhamento.NovoBsv }
-            .SelectMany(t => AcompanhamentoNaTela.Filtrar(_todos, FiltroAtual with { Tipo = t, Faixa = null }, UsuarioId, hoje))
-            .Where(_extra.Aceita).ToList();
+        // D88: os dias sem vir (os do Gerar recall) recortam só a Carteira; a Fila de hoje segue com o trabalho do dia.
+        var doRecorte = Fila360NaTela.RecorteDeHoje(_todos, FiltroAtual, _extra, UsuarioId, hoje);
         _grupos = Fila360NaTela.Hoje(doRecorte, hoje, _conversas.Where(c => c.Respondeu).Select(c => c.Linha.Id).ToHashSet());
         _carteira = Fila360NaTela.Carteira(_todos, FiltroAtual, _visao, UsuarioId, hoje).Where(_extra.Aceita).ToList();
         _numeros = Fila360NaTela.Numeros(_todos, _grupos, _minha, UsuarioId, hoje);

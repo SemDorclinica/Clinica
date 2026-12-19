@@ -107,6 +107,21 @@ public static class Fila360NaTela
     }
 
     /// <summary>
+    /// O que entra na Fila de hoje (D88): as duas filas pela busca, de quem e "Mais filtros", MENOS os dias sem vir.
+    /// Os dias (os que o Gerar recall deixa, ou os escolhidos à mão) recortam só a Carteira: a Fila de hoje é o
+    /// trabalho do dia e não some porque a busca do recall pediu 60 dias.
+    /// </summary>
+    public static IReadOnlyList<LinhaAcompanhamento> RecorteDeHoje(IEnumerable<LinhaAcompanhamento> linhas, FiltroAcompanhamento filtro,
+        FiltroExtraAcompanhamento extra, int usuarioId, DateOnly hoje)
+    {
+        var lista = linhas.ToList();
+        var semDias = extra with { DiasMinimos = null, DiasMaximos = null };
+        return new[] { TipoAcompanhamento.Recall, TipoAcompanhamento.NovoBsv }
+            .SelectMany(t => AcompanhamentoNaTela.Filtrar(lista, filtro with { Tipo = t, Faixa = null }, usuarioId, hoje))
+            .Where(semDias.Aceita).ToList();
+    }
+
+    /// <summary>
     /// A aba HOJE: o que pede ação hoje (sem dono, ou com o próximo contato vencido ou para hoje),
     /// agrupado pela ação, cada grupo do maior risco para o menor. Grupo vazio não aparece.
     /// "Responder" é de quem o paciente respondeu ao convite e espera a clínica (<paramref name="responderam"/>,
