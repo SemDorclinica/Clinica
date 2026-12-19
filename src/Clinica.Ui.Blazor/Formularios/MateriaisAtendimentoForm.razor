@@ -28,7 +28,7 @@
         {
             <p class="texto-secundario">Informe as quantidades na unidade de consumo e os lotes utilizados. Materiais já registrados aparecem preenchidos para conferência.</p>
             <Campo Rotulo="Buscar produto por nome ou código" Dica="O filtro mantém as quantidades preenchidas. Use Outro lote quando o mesmo produto veio de mais de um lote.">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" value="@_busca" @oninput="e => _busca = e.Value?.ToString()" maxlength="120" /></div>
+                <div class="busca"><Icone Nome="busca" /><input class="campo" @bind="_busca" @bind:event="oninput" maxlength="120" /></div>
             </Campo>
             @if (Filtradas.Count == 0)
             {

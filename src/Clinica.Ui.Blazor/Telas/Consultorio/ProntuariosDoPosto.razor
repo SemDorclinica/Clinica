@@ -37,7 +37,7 @@
             <label class="busca">
                 <Icone Nome="busca" />
                 <input class="campo" type="search" placeholder="Buscar por paciente…" aria-label="Buscar prontuários por paciente"
-                       value="@_termo" @oninput="Buscar" maxlength="80" />
+                       @bind:get="_termo" @bind:set="Buscar" @bind:event="oninput" maxlength="80" />
             </label>
             <button type="button" class="botao @(_soAssinar ? "primario" : null)" aria-pressed="@(_soAssinar ? "true" : "false")"
                     @onclick="AlternarAssinar">@ProntuariosNaTela.RotuloPendentes(_todas)</button>
@@ -220,7 +220,8 @@
         _resumo = ProntuariosNaTela.Resumo(_todas.Count, _visiveis.Count, FiltroAtivo, PoliticaRegistroPendente.DataInicio);
     }
 
-    private void Buscar(ChangeEventArgs e) { _termo = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Buscar(string? termo) { _termo = termo ?? string.Empty; Refiltrar(); }
 
     private void AlternarAssinar() { _soAssinar = !_soAssinar; Refiltrar(); }
 

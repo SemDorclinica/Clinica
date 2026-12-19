@@ -29,7 +29,7 @@
 
     <div class="sala-barra">
         <input class="campo sala-codigo" placeholder="Código impresso na folha (ex.: K7Q2M3)" aria-label="Código de conferência"
-               value="@_codigo" @oninput="e => _codigo = e.Value?.ToString()" @onkeydown="CodigoTeclaAsync" maxlength="20" />
+               @bind="_codigo" @bind:event="oninput" @onkeydown="CodigoTeclaAsync" maxlength="20" />
         <button type="button" class="botao" disabled="@_ocupado" @onclick="AbrirPorCodigoAsync">Abrir pelo código</button>
         <label class="marcar"><input type="checkbox" checked="@_incluirEncerradas" @onchange="TrocarEncerradasAsync" /> Mostrar encerradas</label>
     </div>

@@ -21,25 +21,25 @@
             @if (Falta(ReceituarioControleEspecialRegras.Rg))
             {
                 <Campo Rotulo="RG" Obrigatorio="true">
-                    <input class="campo" value="@_rg" maxlength="20" autocomplete="off" @oninput="e => _rg = e.Value?.ToString()" />
+                    <input class="campo" @bind="_rg" @bind:event="oninput" maxlength="20" autocomplete="off" />
                 </Campo>
             }
             @if (Falta(ReceituarioControleEspecialRegras.OrgaoEmissor))
             {
                 <Campo Rotulo="Órgão emissor" Dica="Ex.: DETRAN-RJ, SSP-SP" Obrigatorio="true">
-                    <input class="campo" value="@_orgao" maxlength="20" autocomplete="off" @oninput="e => _orgao = e.Value?.ToString()" />
+                    <input class="campo" @bind="_orgao" @bind:event="oninput" maxlength="20" autocomplete="off" />
                 </Campo>
             }
             @if (Falta(ReceituarioControleEspecialRegras.Endereco))
             {
                 <Campo Rotulo="Endereço completo" Dica="Rua, número, complemento e bairro" Classe="largo" Obrigatorio="true">
-                    <input class="campo" value="@_endereco" maxlength="300" @oninput="e => _endereco = e.Value?.ToString()" />
+                    <input class="campo" @bind="_endereco" @bind:event="oninput" maxlength="300" />
                 </Campo>
             }
             @if (Falta(ReceituarioControleEspecialRegras.Cidade))
             {
                 <Campo Rotulo="Cidade" Obrigatorio="true">
-                    <input class="campo" value="@_cidade" maxlength="100" @oninput="e => _cidade = e.Value?.ToString()" />
+                    <input class="campo" @bind="_cidade" @bind:event="oninput" maxlength="100" />
                 </Campo>
             }
             @if (Falta(ReceituarioControleEspecialRegras.Uf))
@@ -54,7 +54,7 @@
             @if (Falta(ReceituarioControleEspecialRegras.Telefone))
             {
                 <Campo Rotulo="Telefone" Obrigatorio="true">
-                    <input class="campo" value="@_telefone" maxlength="20" inputmode="tel" @oninput="e => _telefone = e.Value?.ToString()" />
+                    <input class="campo" @bind="_telefone" @bind:event="oninput" maxlength="20" inputmode="tel" />
                 </Campo>
             }
         </div>

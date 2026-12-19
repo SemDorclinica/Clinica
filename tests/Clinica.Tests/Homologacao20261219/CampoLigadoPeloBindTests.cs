@@ -42,6 +42,22 @@ public sealed class CampoLigadoPeloBindTests
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Recepcao/ElegibilidadeDaAgendaForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Recepcao/ProfissionalForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/WhatsApp/NovaConversaForm.razor", 0)]
+    // Consultório, prontuário, enfermagem e infusão
+    [InlineData("src/Clinica.Ui.Blazor/Telas/SalaDeInfusao.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Consultorio/Medicamentos.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Consultorio/ProntuariosDoPosto.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Consultorio/SessoesSemEvolucao.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Componentes/FiltroDaAgendaDoPosto.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Componentes/SecoesDoPaciente/FichaAnamnese.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Componentes/SecoesDoPaciente/SecaoHistorico.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Componentes/SecoesDoPaciente/Enfermagem/CatalogoDeEnfermagemForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/MateriaisAtendimentoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Atendimento/BuscaCidForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/BuscaDeMedicamento.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/FolhaDeExecucaoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/InfusaoExternaForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/PrescricaoDeInfusaoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Documentos/CompradorDoReceituarioForm.razor", 0)]
     public void D15_a_area_ja_trocada_nao_volta_a_value_e_oninput(string arquivo, int restantes)
     {
         var texto = File.ReadAllText(Path.Combine(Raiz(), arquivo));
@@ -56,8 +72,8 @@ public sealed class CampoLigadoPeloBindTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Sum(f => ValorComOnInput.Matches(File.ReadAllText(f)).Count);
         // Eram 75 em 19/12/2026 (a busca do Estoque, a hora e a duração do Marcar já saíram). Ao trocar outro, baixe o teto.
-        // Recepção, agenda e WhatsApp: 72 → 57.
-        achados.Should().BeLessThanOrEqualTo(57);
+        // Recepção, agenda e WhatsApp: 72 → 57. Consultório, prontuário, enfermagem e infusão: 57 → 30.
+        achados.Should().BeLessThanOrEqualTo(30);
     }
 
     private static string Raiz()

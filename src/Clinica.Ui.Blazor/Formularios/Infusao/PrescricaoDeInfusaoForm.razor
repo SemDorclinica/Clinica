@@ -58,7 +58,7 @@
                         <div class="busca">
                             <Icone Nome="busca" />
                             <input class="campo" placeholder="Buscar modelo pelo nome" aria-label="Buscar modelo"
-                                   value="@_editor.BuscaModelo" @oninput="e => _editor.BuscaModelo = e.Value?.ToString() ?? string.Empty" />
+                                   @bind="_editor.BuscaModelo" @bind:event="oninput" />
                         </div>
                         <div class="pre-modelos">
                             @foreach (var m in _editor.ModelosVisiveis)
@@ -105,7 +105,7 @@
                         <div class="aviso info pre-salvar-modelo">
                             <Campo Rotulo="Nome do modelo" Classe="largo">
                                 <input class="campo" maxlength="100" placeholder="Nome para encontrar depois" aria-label="Nome do modelo"
-                                       value="@g.NomeDoModelo" @oninput="e => g.NomeDoModelo = e.Value?.ToString() ?? string.Empty" />
+                                       @bind="g.NomeDoModelo" @bind:event="oninput" />
                             </Campo>
                             <p class="secundario">Guarda o preparo e os medicamentos desta infusão, sem dados do paciente ou horário.</p>
                             <span class="botoes-linha">
@@ -116,8 +116,8 @@
                     }
 
                     <div class="pre-preparo">
-                        <Campo Rotulo="Diluente"><input class="campo" maxlength="120" aria-label="Diluente da infusão" value="@g.Diluente" @oninput="e => g.Diluente = e.Value?.ToString()" /></Campo>
-                        <Campo Rotulo="Volume (mL)"><input class="campo" maxlength="60" aria-label="Volume total da infusão em mL" value="@g.Volume" @oninput="e => g.Volume = e.Value?.ToString()" /></Campo>
+                        <Campo Rotulo="Diluente"><input class="campo" maxlength="120" aria-label="Diluente da infusão" @bind="g.Diluente" @bind:event="oninput" /></Campo>
+                        <Campo Rotulo="Volume (mL)"><input class="campo" maxlength="60" aria-label="Volume total da infusão em mL" @bind="g.Volume" @bind:event="oninput" /></Campo>
                         <Campo Rotulo="Via">
                             <select class="campo" aria-label="Via de administração" value="@g.Via" @onchange="e => g.Via = Enum.Parse<ViaAdministracao>(e.Value!.ToString()!)">
                                 @foreach (var v in _editor.Vias)
@@ -126,8 +126,8 @@
                                 }
                             </select>
                         </Campo>
-                        <Campo Rotulo="Tempo"><input class="campo" maxlength="60" aria-label="Tempo de infusão" value="@g.Tempo" @oninput="e => g.Tempo = e.Value?.ToString()" /></Campo>
-                        <Campo Rotulo="Horário (opcional)"><input class="campo" maxlength="5" placeholder="HH:mm" title="Opcional, no formato HH:mm" aria-label="Horário previsto da infusão" value="@g.Horario" @oninput="e => g.Horario = e.Value?.ToString()" /></Campo>
+                        <Campo Rotulo="Tempo"><input class="campo" maxlength="60" aria-label="Tempo de infusão" @bind="g.Tempo" @bind:event="oninput" /></Campo>
+                        <Campo Rotulo="Horário (opcional)"><input class="campo" maxlength="5" placeholder="HH:mm" title="Opcional, no formato HH:mm" aria-label="Horário previsto da infusão" @bind="g.Horario" @bind:event="oninput" /></Campo>
                     </div>
 
                     <div class="pre-itens">
@@ -138,7 +138,7 @@
                                 <div class="pre-item-linha">
                                     <BuscaDeMedicamento Texto="@i.Descricao" TextoChanged="v => i.Descricao = v" Catalogo="_editor.CatalogoMedicamentos" />
                                     <input class="campo" maxlength="60" placeholder="@i.DicaDose" aria-label="Quantidade ou dose com unidade"
-                                           title="Informe a quantidade junto da medida, por exemplo: 1 ampola." value="@i.Dose" @oninput="e => i.Dose = e.Value?.ToString()" />
+                                           title="Informe a quantidade junto da medida, por exemplo: 1 ampola." @bind="i.Dose" @bind:event="oninput" />
                                     <label class="marcar pre-sos" title="Se necessário (SOS)"><input type="checkbox" checked="@i.SeNecessario" @onchange="e => i.SeNecessario = e.Value is true" /><span>SOS</span></label>
                                     <button type="button" class="botao mini contorno-perigo" aria-label="Remover medicamento" @onclick="() => _editor.RemoverItem(i)">Remover</button>
                                 </div>
@@ -168,7 +168,7 @@
                     </Campo>
                     <Campo Rotulo="Hora da prescrição">
                         <input class="campo fol-curto" maxlength="5" placeholder="HH:mm" aria-label="Hora da prescrição"
-                               value="@_editor.HoraPrescricao" @oninput="e => _editor.HoraPrescricao = e.Value?.ToString() ?? string.Empty" />
+                               @bind="_editor.HoraPrescricao" @bind:event="oninput" />
                     </Campo>
                     <button type="button" class="botao" title="Relê os medicamentos cadastrados sem fechar a prescrição" @onclick="_editor.RecarregarMedicamentosAsync">Atualizar catálogo de medicamentos</button>
                 </div>

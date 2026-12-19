@@ -19,7 +19,7 @@
     <ChildContent>
         <div class="busca">
             <Icone Nome="busca" />
-            <input class="campo" value="@_busca" @oninput="Buscar" maxlength="80"
+            <input class="campo" @bind:get="_busca" @bind:set="Buscar" @bind:event="oninput" maxlength="80"
                    placeholder="@(DeDiagnosticos ? "Buscar por diagnóstico ou causa" : "Buscar cuidado")"
                    aria-label="Buscar no catálogo" />
         </div>
@@ -81,9 +81,10 @@
     private IReadOnlyList<ItemDoCatalogoEnfermagem> Ler(string? termo)
         => DeDiagnosticos ? PassagemDeEnfermagemNaTela.Diagnosticos(termo) : PassagemDeEnfermagemNaTela.Cuidados(termo);
 
-    private void Buscar(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Buscar(string? busca)
     {
-        _busca = e.Value?.ToString() ?? string.Empty;
+        _busca = busca ?? string.Empty;
         _itens = Ler(_busca);
     }
 

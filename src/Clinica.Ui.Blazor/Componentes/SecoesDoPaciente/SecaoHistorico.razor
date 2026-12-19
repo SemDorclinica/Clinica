@@ -12,8 +12,8 @@
     <div class="cartao-corpo acp-topo">
         <div class="filtros">
             <Campo Rotulo="Buscar no prontuário" Classe="busca">
-                <input class="campo" placeholder="Uma palavra da queixa, da conduta, da evolução…" value="@_termo"
-                       @oninput="e => { _termo = e.Value?.ToString(); Filtrar(); }" maxlength="80" />
+                <input class="campo" placeholder="Uma palavra da queixa, da conduta, da evolução…" @bind:get="_termo" @bind:set="TrocarTermo" @bind:event="oninput"
+                       maxlength="80" />
             </Campo>
         </div>
         <button type="button" class="botao mini" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar histórico</button>
@@ -151,6 +151,9 @@
             _erro = ex.Message;
         }
     }
+
+    // D15: a busca ligada por @bind:get/@bind:set; cada tecla refiltra.
+    private void TrocarTermo(string? termo) { _termo = termo; Filtrar(); }
 
     private void Filtrar()
     {

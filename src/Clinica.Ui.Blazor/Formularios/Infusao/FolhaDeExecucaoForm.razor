@@ -56,7 +56,7 @@
                            value="@_dataRealizacao?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="TrocarData" />
                 </Campo>
                 <Campo Rotulo="Hora para os itens">
-                    <input class="campo fol-curto" disabled="@(!_folha.PodeMexer)" value="@_hora" @oninput="e => _hora = e.Value?.ToString() ?? string.Empty" maxlength="5" />
+                    <input class="campo fol-curto" disabled="@(!_folha.PodeMexer)" @bind="_hora" @bind:event="oninput" maxlength="5" />
                 </Campo>
                 <p class="secundario">Escreva o horário em que o item foi de fato administrado. O sistema guarda ao lado a hora em que você registrou.</p>
             </div>

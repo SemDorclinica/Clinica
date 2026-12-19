@@ -23,11 +23,11 @@
                 <Campo Rotulo="Data da execução">
                     <input class="campo" type="date" value="@Dia(_estado.Data)" @onchange="TrocarDataAsync" />
                 </Campo>
-                <Campo Rotulo="Hora da execução"><input class="campo" value="@_estado.Hora" @oninput="e => _estado.Hora = e.Value?.ToString() ?? string.Empty" maxlength="5" /></Campo>
+                <Campo Rotulo="Hora da execução"><input class="campo" @bind="_estado.Hora" @bind:event="oninput" maxlength="5" /></Campo>
                 <Campo Rotulo="Data da prescrição">
                     <input class="campo" type="date" value="@Dia(_estado.DataPrescricao)" @onchange="e => _estado.DataPrescricao = Ler(e)" />
                 </Campo>
-                <Campo Rotulo="Hora da prescrição"><input class="campo" value="@_estado.HoraPrescricao" @oninput="e => _estado.HoraPrescricao = e.Value?.ToString() ?? string.Empty" maxlength="5" /></Campo>
+                <Campo Rotulo="Hora da prescrição"><input class="campo" @bind="_estado.HoraPrescricao" @bind:event="oninput" maxlength="5" /></Campo>
                 <Campo Rotulo="Diluente"><input class="campo" @bind="_estado.Diluente" maxlength="120" /></Campo>
                 <Campo Rotulo="Volume"><input class="campo" @bind="_estado.Volume" maxlength="60" /></Campo>
                 <Campo Rotulo="Tempo"><input class="campo" @bind="_estado.Tempo" maxlength="60" /></Campo>

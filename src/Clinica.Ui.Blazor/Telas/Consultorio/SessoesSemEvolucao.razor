@@ -32,7 +32,7 @@
             <label class="busca cp-busca">
                 <Icone Nome="busca" />
                 <input class="campo" type="search" placeholder="Parte do nome — o acento não atrapalha" aria-label="Filtrar pelo paciente"
-                       value="@_paciente" @oninput="BuscarPaciente" maxlength="80" />
+                       @bind:get="_paciente" @bind:set="BuscarPaciente" @bind:event="oninput" maxlength="80" />
             </label>
             @if (_listaDaClinica)
             {
@@ -194,7 +194,8 @@
         _resumo = RegistrosPendentesNaTela.Resumo(_todas.Count, _visiveis.Count, FiltroAtivo);
     }
 
-    private void BuscarPaciente(ChangeEventArgs e) { _paciente = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void BuscarPaciente(string? paciente) { _paciente = paciente ?? string.Empty; Refiltrar(); }
 
     private void EscolherProfissional(ChangeEventArgs e)
     {
