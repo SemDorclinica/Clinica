@@ -136,6 +136,13 @@
                                                     title="@(PodeGerenciar ? "Registrar o demonstrativo de análise da operadora" : "Seu acesso não permite registrar o retorno do lote.")"
                                                     @onclick="() => AbrirRetorno(l)" aria-label="Registrar retorno"><Icone Nome="entrada" /><span class="rotulo-largo">Registrar retorno</span></button>
                                         }
+                                        @* D74: o lote enviado (também o processado) pode ter o protocolo corrigido, com auditoria. *@
+                                        @if (l.Status != StatusLoteTiss.Gerado)
+                                        {
+                                            <button type="button" class="botao mini icone" disabled="@(!PodeGerenciar)"
+                                                    title="@(PodeGerenciar ? "Corrigir o protocolo da operadora" : "Seu acesso não permite corrigir o protocolo do lote.")"
+                                                    aria-label="Corrigir o protocolo da operadora" @onclick="() => AbrirProtocolo(l)"><Icone Nome="editar" /></button>
+                                        }
                                         <button type="button" class="botao mini icone" title="@ExportacaoLoteTiss.RotuloDaSegundaVia"
                                                 aria-label="@ExportacaoLoteTiss.RotuloDaSegundaVia" disabled="@(_baixando == l.Id)"
                                                 @onclick="() => BaixarXmlAsync(l)"><Icone Nome="baixar" /></button>
@@ -154,6 +161,11 @@
 @if (_envio is { } envio)
 {
     <EnvioLoteForm LoteId="envio.Id" NumeroLote="envio.Numero" AoFechar="() => _envio = null" AoConcluir="EnviadoAsync" />
+}
+@if (_protocolo is { } corrigir)
+{
+    <EnvioLoteForm LoteId="corrigir.Id" NumeroLote="corrigir.Numero" SoProtocolo="true" ProtocoloAtual="@corrigir.Protocolo"
+                   AoFechar="() => _protocolo = null" AoConcluir="ProtocoloCorrigidoAsync" />
 }
 @if (_retorno is { } retorno)
 {
@@ -182,6 +194,7 @@
     private int _geracao;
 
     private LinhaLote? _envio;
+    private LinhaLote? _protocolo;
     private LinhaLote? _retorno;
 
     /// <summary>Metade VISÍVEL da permissão: o lote é o que SAI da clínica para a operadora.</summary>
@@ -417,6 +430,19 @@
     private void AbrirEnvio(LinhaLote l)
     {
         if (Exigir(Permissao.GerenciarLotesTiss, "registrar o envio do lote")) _envio = l;
+    }
+
+    private void AbrirProtocolo(LinhaLote l)
+    {
+        if (Exigir(Permissao.GerenciarLotesTiss, "corrigir o protocolo do lote")) _protocolo = l;
+    }
+
+    private async Task ProtocoloCorrigidoAsync()
+    {
+        var numero = _protocolo?.Numero;
+        _protocolo = null;
+        Notificacoes.Sucesso($"Protocolo do lote nº {numero} corrigido.");
+        await CarregarAsync();
     }
 
     private async Task EnviadoAsync()

@@ -65,6 +65,16 @@ public class LoteTiss
         ProtocoloOperadora = protocolo;
     }
 
+    /// <summary>
+    /// D74: corrige o protocolo de um lote já enviado (também depois do retorno). A data do envio e o status não mudam.
+    /// </summary>
+    public void CorrigirProtocolo(string protocolo)
+    {
+        if (Status == StatusLoteTiss.Gerado)
+            throw new InvalidOperationException("O lote ainda não foi enviado: informe o protocolo em Marcar enviado.");
+        ProtocoloOperadora = protocolo;
+    }
+
     /// <summary>Registra o retorno (demonstrativo) da operadora.</summary>
     public void RegistrarRetorno(DateOnly data, string? observacao)
     {

@@ -99,7 +99,7 @@ public sealed class SementeFaturamento : ISemente
         var lotes = new LoteTissService(repo, new ParametrosService(repo));
         var lote = lotes.CriarAsync(hoje.AddDays(-60), hoje, "123456", "Prévia", "UnimedIntercambio").GetAwaiter().GetResult();
         if (lote is not null)
-            lotes.MarcarEnviadoAsync(lote.Id, hoje, "PROT-2026-0042", "Prévia").GetAwaiter().GetResult();
+            lotes.MarcarEnviadoAsync(lote.Id, hoje, "20260042", "Prévia").GetAwaiter().GetResult();
         db.ChangeTracker.Clear();
     }
 }

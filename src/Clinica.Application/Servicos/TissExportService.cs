@@ -71,6 +71,15 @@ public sealed class TissExportService
     /// (<see cref="BloqueiosDoLote"/>); o envio pelo web service, o preparo do conector e o teste
     /// do conector recusam com a mesma frase. Nula quando a guia serve.
     /// </summary>
+    /// <summary>
+    /// D74: o protocolo da operadora, como o recurso de glosa TISS exige (só número, até 12 dígitos). Vazio passa (é
+    /// opcional no envio); fora do formato, a frase é a mesma que o recurso dá, para o envio recusar antes.
+    /// </summary>
+    public static string? RecusaDoProtocolo(int numeroLote, string? protocolo)
+        => string.IsNullOrWhiteSpace(protocolo) || System.Text.RegularExpressions.Regex.IsMatch(protocolo.Trim(), "^[0-9]{1,12}$")
+            ? null
+            : $"Lote {numeroLote}: o protocolo \"{protocolo.Trim()}\" não é só número (até 12 dígitos), como o padrão TISS exige. Confira no portal da operadora.";
+
     public static string? RecusaDoCodigoDaEletro(CodigoFaturamento codigo)
         => codigo.Tipo == TipoCodigo.Eletroacupuntura && codigo.GuiaAns is { } g
            && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento)
@@ -153,7 +162,7 @@ public sealed class TissExportService
             if (!System.Text.RegularExpressions.Regex.IsMatch(lote.ProtocoloOperadora?.Trim() ?? "", "^[0-9]{1,12}$"))
                 problemas.Add(string.IsNullOrWhiteSpace(lote.ProtocoloOperadora)
                     ? $"Lote {lote.Numero}: falta o protocolo que a operadora deu ao receber o lote. Em Lotes e XML TISS, use Marcar enviado e informe o protocolo."
-                    : $"Lote {lote.Numero}: o protocolo \"{lote.ProtocoloOperadora}\" não é só número (até 12 dígitos), como o padrão TISS exige. Confira no portal da operadora.");
+                    : RecusaDoProtocolo(lote.Numero, lote.ProtocoloOperadora)!);
         }
         return problemas.Distinct().ToList();
     }
