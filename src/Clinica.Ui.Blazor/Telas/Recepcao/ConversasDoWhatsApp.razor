@@ -123,14 +123,14 @@ else
                         @Avatar(l.PacienteId, l.Iniciais, l.TomDoAvatar, @<span class="wa-canal @(l.Sms ? "sms" : null)" title="@(l.Sms ? "SMS" : "WhatsApp")"><Icone Nome="@(l.Sms ? "sms" : "chat")" /></span>)
                         <span class="wa-linha-corpo">
                             <span class="wa-linha-topo"><span class="wa-linha-nome">@l.Nome</span>@if (Fixada(l.Id)) { <span class="wa-fixada" title="Fixada no topo"><Icone Nome="fixado" /><span class="wa-sr">Fixada</span></span> }<span class="wa-linha-hora">@l.Hora</span></span>
-                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (l.Selo is { } selo) { <span class="selo tom-@selo.Tom">@selo.Texto</span> }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
+                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (l.Selo is { } selo) { <span class="selo tom-@selo.Tom">@selo.Texto</span> }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.ForaDaCaixa is { } fora) { <span class="selo wa-selo-situacao tom-@fora.Tom" title="@fora.Dica">@if (fora.Icone is { } icone) { <Icone Nome="@icone" /> }@fora.Texto<span class="wa-sr">: @fora.Dica</span></span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
                             @* O selo que pede ação (não vem, sem resposta, não entregue) abre a prévia, no lugar da etiqueta do @SemDor
                                (as duas só se juntam na urgência): no rodapé, ele espremia a opção até sumir na coluna de 1024 e 1366.
                                O rodapé (proposta aprovada): há quanto o paciente espera, a opção que ele escolheu e, na busca, "Resolvida 28/11". *@
                             @* A trava de outra pessoa (dez/2026): "Bruna respondendo" no lugar do "Aguardando" — quem abre a lista vê quem já
                                está naquela conversa antes de entrar nela, e o paciente já está sendo atendido (a trava só existe 15 min depois
                                de a pessoa escrever). Os dois juntos espremiam a opção até uma letra em 1366 (a bateria das duas abas). *@
-                            <span class="wa-linha-rodape">@{ var travaDaLinha = TravaDaLinha(l.Id); var espera = travaDaLinha is null ? l.Aguardando : null; }@if (travaDaLinha is not null) { <span class="wa-respondendo" title="@TravaDaConversaNoApp.Titulo(travaDaLinha)"><Icone Nome="pessoa" />@TravaDaConversaNoApp.Selo(travaDaLinha)</span> }@if (espera is not null) { <span class="wa-aguardando">Aguardando · @espera</span> }@if (l.Opcao is { } escolhida) { @if (travaDaLinha is not null || espera is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="wa-linha-opcao">@escolhida</span> }@if (l.ForaDaCaixa is { } fora) { @if (travaDaLinha is not null || espera is not null || l.Opcao is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="selo tom-@fora.Tom">@fora.Texto</span> }</span>
+                            <span class="wa-linha-rodape">@{ var travaDaLinha = TravaDaLinha(l.Id); var espera = travaDaLinha is null ? l.Aguardando : null; }@if (travaDaLinha is not null) { <span class="wa-respondendo" title="@TravaDaConversaNoApp.Titulo(travaDaLinha)"><Icone Nome="pessoa" />@TravaDaConversaNoApp.Selo(travaDaLinha)</span> }@if (espera is not null) { <span class="wa-aguardando">Aguardando · @espera</span> }@if (l.Opcao is { } escolhida) { @if (travaDaLinha is not null || espera is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="wa-linha-opcao">@escolhida</span> }</span>
                         </span>
                     </button>
                 }
@@ -604,6 +604,15 @@ else
                 <button type="button" class="wa-desfazer-botao" disabled="@(!PodeEscrever || _ocupado)" @onclick="DesfazerResolvidaAsync">Desfazer</button></div>
         }
 
+        @* Nota que diz "resolvido" (dez/2026): a nota só guarda texto, não muda a situação da conversa. Depois de guardá-la, o aviso
+           oferece o clique que de fato resolve — antes, a nota "resolvido" ficava no lugar do Resolver e a conversa seguia na lista. *@
+        @if (_ofertaDeResolver is { } oferta && _resolvida is null && _aberta?.Conversa is { } daOferta && daOferta.Id == oferta && !ConversasNaTela.EstaResolvida(daOferta))
+        {
+            <div class="wa-desfazer wa-oferta-resolver" role="status" @key="@("oferta-" + oferta)"><span class="wa-desfazer-ok" aria-hidden="true"><Icone Nome="info" /></span><span class="wa-desfazer-texto"><strong>Marcar esta conversa como resolvida?</strong><span class="wa-desfazer-nome">A nota guardou o texto, mas a conversa continua aberta.</span></span>
+                <button type="button" class="wa-desfazer-botao" disabled="@(!PodeEscrever || _ocupado)" @onclick="ResolverAsync">Marcar como resolvida</button>
+                <button type="button" class="wa-desfazer-botao wa-oferta-fechar" aria-label="Fechar o aviso" @onclick="FecharOfertaDeResolver"><Icone Nome="x" /></button></div>
+        }
+
         @* ---------------- coluna 3: o paciente, lido do app ---------------- *@
         <aside class="wa-ficha @(_fichaAberta ? "aberta" : null)" aria-label="Dados do contato: ficha, agenda e confirmação do paciente"
                @ref="_painelEl" @onkeydown="TeclaNoPainel" @onkeydown:stopPropagation="PainelCobreAConversa">
@@ -1043,6 +1052,7 @@ else
     {
         if (_aberta?.Conversa is not { } conv || _ocupado || ConversasNaTela.EstaResolvida(conv) || ConversasNaTela.EnvioEmAndamento(conv)) return;
         if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, true), null, "resolver a conversa") is not { } nova) return;
+        FecharOfertaDeResolver();
         FecharConversa();
         MostrarDesfazer(nova);
         await ReleiaDepoisDoAtoAsync();
@@ -1055,6 +1065,26 @@ else
         if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, false), "Conversa reaberta: ela voltou para a lista.", "reabrir a conversa") is null) return;
         if (_resolvida?.Conversa.Id == conv.Id) { _resolvida = null; _geracaoDoDesfazer++; } // reaberta pela busca: o Desfazer dela já foi feito
         await ReleiaDepoisDoAtoAsync();
+    }
+
+    /// <summary>A conversa cuja nota acabou de dizer "resolvido": o aviso "Resolver agora" aparece enquanto ela estiver aberta (e some em 20 s).</summary>
+    private string? _ofertaDeResolver;
+    private int _geracaoDaOferta;
+
+    private void FecharOfertaDeResolver() { _ofertaDeResolver = null; _geracaoDaOferta++; }
+
+    private void OferecerResolver(string conversaId)
+    {
+        _ofertaDeResolver = conversaId;
+        _ = SumirAOfertaAsync(++_geracaoDaOferta);
+    }
+
+    private async Task SumirAOfertaAsync(int geracao)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        if (Descartada || geracao != _geracaoDaOferta || _ofertaDeResolver is null) return;
+        _ofertaDeResolver = null;
+        await InvokeAsync(StateHasChanged);
     }
 
     /// <summary>Quanto tempo o aviso do Desfazer fica (depois dele, quem quiser desfazer acha a conversa pela busca e reabre).</summary>
@@ -1565,6 +1595,7 @@ else
         if (nova is null) return;
         r.Saiu();
         _popover = Popover.Nenhum;
+        if (nota && ConversasNaTela.NotaDizResolvido(texto) && !ConversasNaTela.EstaResolvida(nova)) OferecerResolver(nova.Id);
     }
 
     /// <summary>A tecla no campo: Enter envia (a nota, guarda), Shift+Enter quebra a linha — a quebra o js/conversa-do-whatsapp.js impede; Esc fecha o popover.</summary>

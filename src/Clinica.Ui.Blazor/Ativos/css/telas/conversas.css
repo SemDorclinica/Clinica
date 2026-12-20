@@ -383,6 +383,25 @@ mark.wa-achado{background:var(--aviso-suave);color:inherit;border-radius:2px;fon
 .wa-cab-quem h2 .selo{font-size:11px}
 .wa-modelo-form .campos{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .wa-escrever textarea{field-sizing:content}
+/* A etiqueta da situação (Design, dez/2026): pílula de 24px no canto direito da prévia, antes do número de não lidas; a prévia cede
+   com reticências e a etiqueta nunca corta. "Resolvido"/"Agendado" no verde das etiquetas (5,78:1); "Encerrada" neutra, sem ícone. */
+.wa-linha-previa .selo.wa-selo-situacao{display:inline-flex;align-items:center;gap:var(--space-1);flex:none;max-width:none;height:24px;margin-left:0;padding:0 var(--space-2);
+  border-radius:var(--radius-pilula);font-size:12px;font-weight:600;line-height:1}
+.wa-linha-previa .selo.wa-selo-situacao .icone{width:16px;height:16px}
+.wa-linha-previa .selo.wa-selo-situacao.tom-sucesso{background:var(--wa-etq-verde);color:var(--wa-etq-verde-texto)}
+.wa-linha-previa .selo.wa-selo-situacao.tom-neutro{background:var(--superficie-hover);color:var(--cinza-700)}
+/* O aviso depois da nota "resolvido": o mesmo balão do Desfazer, com o botão na cor da marca e alvo de 48px. */
+.wa-oferta-resolver .wa-desfazer-botao{min-height:48px;color:var(--brand)}
+.wa-oferta-resolver .wa-desfazer-botao:focus-visible{outline-width:3px}
+.wa-oferta-resolver .wa-oferta-fechar{min-width:48px;padding:0;display:grid;place-items:center;color:var(--texto-secundario)}
+/* TELA CHEIA COM O CHAT FLUTUANTE (dez/2026): o chat-equipe.css dá 96px de respiro embaixo a toda .pagina para o botão não cobrir o
+   fim da lista — e a WhatsApp, que é grade de altura total e rola por dentro, ficava 96px mais curta, com a faixa branca
+   embaixo. Aqui o respiro é zero (especificidade acima do body:has(.chat-flutuante) .pagina) e o botão ganha o lugar dele DENTRO
+   do rodapé: com a ficha fechada, a coluna da conversa vai até a borda e o Enviar não pode ficar sob a bolinha. */
+body:has(.chat-flutuante) .pagina.wa{padding-bottom:0}
+@media (min-width:1181px){
+.pagina.wa:not(.com-dados) .wa-escrever-rodape,.pagina.wa:not(.com-dados) .wa-convite,.pagina.wa:not(.com-dados) .wa-janela-fechada{padding-right:calc(var(--space-12) + var(--space-8))}
+}
 /* No app a tela mora no palco (absoluto, altura da área); fora dele (a prévia, /tela/…) ocupa a janela. */
 .pagina.wa{height:100vh}
 .palco-tela .pagina.wa{height:100%}
