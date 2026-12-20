@@ -675,7 +675,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                             usuarioId: SessaoUsuario.Atual.UsuarioId, permitirEnfermagemPosterior: true);
                     _atendimentoId = fim.Atendimento.Id;
                     var quantidade = fim.Atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel);
-                    Mensagem = $"Sessão salva e concluída; {quantidade} guia(s) aplicável(is)."
+                    Mensagem = "Sessão salva e concluída" + (quantidade switch { 0 => ".", 1 => "; 1 guia aplicável.", _ => $"; {quantidade} guias aplicáveis." })
                                + " A enfermagem pode registrar depois na mesma sessão."
                                + (fim.Avisos.Count > 0 ? " " + string.Join(" · ", fim.Avisos) : string.Empty);
                 }

@@ -24,8 +24,9 @@ public class HistoricoDoPacienteNaTelaTests
         var linhas = HistoricoClinicoNaTela.Filtrar(sessoes, "lombalgia", vazio, vazio, "Maria");
 
         linhas.Select(l => l.EvolucaoId).Should().Equal(1, 3);
-        HistoricoClinicoNaTela.Resumo(3, linhas.Count, "lombalgia").Should().Be("2 de 3 sessão(ões) contêm “lombalgia”.");
-        HistoricoClinicoNaTela.Resumo(3, 3, "  ").Should().Be("3 sessão(ões) no prontuário.");
+        HistoricoClinicoNaTela.Resumo(3, linhas.Count, "lombalgia").Should().Be("2 de 3 sessões contêm “lombalgia”.");
+        HistoricoClinicoNaTela.Resumo(1, 1, "lombalgia").Should().Be("1 de 1 sessão contém “lombalgia”.");
+        HistoricoClinicoNaTela.Resumo(3, 3, "  ").Should().Be("3 sessões no prontuário.");
     }
 
     [Fact]
