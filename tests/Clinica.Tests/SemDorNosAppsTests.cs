@@ -162,6 +162,18 @@ public sealed class SemDorNosAppsTests : IDisposable
 
     private ClinicSemDorBridge Ponte() => new(db);
 
+    // Transição (homologação 20/12/2026): o CRM sem o semdor-crm#3 ainda lê a fila; a rota não pode sumir
+    // (a rodada dele falharia antes de mandar os avisos do sino), então responde vazia e não grava nada.
+    [Fact]
+    public async Task A_fila_descontinuada_responde_vazia_e_a_resposta_nao_grava_nada()
+    {
+        ClinicSemDorBridge.FilaDescontinuada().Should().BeEmpty();
+        var antes = await db.PerguntasAoSemDor.CountAsync();
+        var r = ClinicSemDorBridge.RespostaDescontinuada(new StaffRewrite(42, "texto relido"));
+        r.Status.Should().Be("stale");
+        (await db.PerguntasAoSemDor.CountAsync()).Should().Be(antes);
+    }
+
     private static SemDorAlert Aviso(string chave, string nome = "Maria José Fictícia", string link = "https://crm.exemplo/#inbox/c1")
         => new(chave, nome, "Sintoma grave", DateTimeOffset.UtcNow.AddMinutes(-3), link);
 

@@ -18,6 +18,18 @@ public sealed class ClinicSemDorBridge(ClinicaDbContext db)
     /// <summary>Teto da lista: o sino mostra poucos, e um envio com centenas não é um dia normal.</summary>
     public const int MaximoDeAvisos = 50;
 
+    /// <summary>
+    /// Transição (20/12/2026): o CRM ainda sem o semdor-crm#3 continua lendo a fila de perguntas a cada
+    /// 5 s, e na MESMA rodada manda os avisos do sino da Recepção. Se a rota sumisse, a rodada falharia
+    /// antes dos avisos e o sino pararia. Por isso a fila responde sempre vazia (nada mais entra nela
+    /// desde 17/12). Sai num PR próprio, depois do CRM #3 publicado ("expandir e depois contrair").
+    /// </summary>
+    public static StaffQuestion[] FilaDescontinuada() => [];
+
+    /// <summary>Transição: nada a gravar; "stale" é a resposta que o CRM antigo já trata sem erro.</summary>
+    public static ClinicDecisionResult RespostaDescontinuada(StaffRewrite _)
+        => new("stale", "A releitura do chat saiu em 17/12/2026; nada foi gravado");
+
     public Task<ClinicDecisionResult> Alerts(SemDorAlerts input, CancellationToken ct)
         => TransacaoDaPonte.Executar(db, () => AlertsCore(input, DateTimeOffset.UtcNow, ct), ct);
 

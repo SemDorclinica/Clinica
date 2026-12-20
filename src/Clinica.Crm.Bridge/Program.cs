@@ -84,6 +84,10 @@ app.MapPost("/crm/v1/staff/notices/ack",async(StaffNoticeAck input,AssistenteWha
 // O @SemDor com IA nos apps (out/2026 — Clinica#307): o CRM lê a fila de perguntas do chat dos apps que as
 // regras não entenderam (a leitura é o pulso que os apps conferem), devolve a releitura da IA — e quem
 // responde é a clínica —, e manda a lista dos avisos "Atenção" para o sino da Recepção.
+// TRANSIÇÃO (20/12/2026): as duas rotas da fila ficam, respondendo vazio, até o CRM #3 (que para de
+// chamá-las) estar publicado; depois saem num PR próprio. Ver ClinicSemDorBridge.FilaDescontinuada.
+app.MapGet("/crm/v1/staff/questions",()=>ClinicSemDorBridge.FilaDescontinuada());
+app.MapPost("/crm/v1/staff/questions/answer",(StaffRewrite input)=>ClinicSemDorBridge.RespostaDescontinuada(input));
 app.MapPost("/crm/v1/semdor/alerts",(SemDorAlerts input,ClinicSemDorBridge bridge,CancellationToken ct)=>bridge.Alerts(input,ct));
 // A remarcação pedida pelo paciente (@SemDor, out/2026): a fila de mensagens ao paciente (ofertas com
 // botões e confirmações), o resultado de cada uma e o toque do paciente num horário. Sem chave de ligar

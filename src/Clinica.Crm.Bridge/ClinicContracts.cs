@@ -118,6 +118,13 @@ public sealed record PatientMessageAck(string Id, bool Delivered, string? Reason
 public sealed record PatientChoice(string Phone, string Payload, string MessageId);
 public sealed record PatientChoiceAnswer(bool Offer, string? Reply = null);
 
+// DESCONTINUADO (20/12/2026, homologação do PR 108): a releitura das perguntas do chat dos apps saiu em
+// 17/12, mas o CRM em produção ainda lê a fila até receber o semdor-crm#3. Os dois contratos ficam só
+// para as rotas de transição responderem "fila vazia" sem quebrar o CRM antigo; saem num PR próprio
+// depois que o CRM #3 estiver publicado.
+public sealed record StaffQuestion(int Id, string Text);
+public sealed record StaffRewrite(int Id, string? Rewritten);
+
 // O aviso "Atenção" do sino do CRM (ReceptionNotices.DoSemDor) vai também ao sino da Recepção dos apps: a
 // lista INTEIRA dos que valem agora (o que sai dela sai lá). Só o primeiro nome e o assunto; Link abre a
 // conversa no CRM (https).
