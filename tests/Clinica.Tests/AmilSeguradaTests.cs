@@ -237,7 +237,9 @@ public sealed class AmilSeguradaNasTelasTests : IClassFixture<BancoDasTelas>, ID
         Assert.Empty(tela.FindAll("[data-enviar-e-baixar]"));
         Assert.Empty(tela.FindAll("[data-conferir-para-envio]"));
         Assert.DoesNotContain("Token", tela.Markup);
-        Assert.DoesNotContain("90 dias", tela.Markup);
+        // O prazo se procura na janela da baixa: na página inteira, a lista diz "atrasada há 290 dias" das
+        // guias da semente com data fixa, e o teste quebrava conforme o dia em que rodava (20/12/2026).
+        Assert.DoesNotContain("90 dias", tela.Find("[role='dialog'][aria-label^='Dar baixa']").OuterHtml);
 
         tela.Find("input.numero-guia").Input("AMX445566");
         Assentar(tela);
