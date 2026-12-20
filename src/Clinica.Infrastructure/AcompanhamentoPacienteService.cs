@@ -378,6 +378,14 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
             Resultado = anterior == null ? "Assumiu o acompanhamento" : "Assumiu o acompanhamento de outra pessoa",
             ResponsavelId = u.Id, ProximoContato = caso.ProximoContato });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir."); }
+        catch (DbUpdateConcurrencyException)
+        {
+            // D91 na tela (20/12): o clique duplo manda dois pedidos juntos; os dois leem o caso sem dono e o segundo
+            // perde a corrida. Se quem ganhou foi o mesmo usuário, o caso já é dele — não há "outra pessoa".
+            var atual = await db.Acompanhamentos.AsNoTracking().Where(c => c.Id == id)
+                .Select(c => new { c.ResponsavelId, c.EncerradoEm }).SingleAsync(ct);
+            if (atual.ResponsavelId == u.Id && atual.EncerradoEm == null) return;
+            throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
+        }
     }
 }

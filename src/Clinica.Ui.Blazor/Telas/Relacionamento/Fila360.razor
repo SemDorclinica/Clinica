@@ -422,7 +422,17 @@
     }
 
     /// <summary>Assumir com UM clique, sem texto: a trilha grava quem assumiu e quando.</summary>
+    private readonly HashSet<int> _assumindo = [];
+
     private async Task AssumirAsync(LinhaAcompanhamento l)
+    {
+        // D91 na tela (20/12): enquanto o pedido deste caso roda, o segundo clique não manda outro.
+        if (!_assumindo.Add(l.Id)) return;
+        try { await AssumirUmaVezAsync(l); }
+        finally { _assumindo.Remove(l.Id); }
+    }
+
+    private async Task AssumirUmaVezAsync(LinhaAcompanhamento l)
     {
         if (!Exigir(Permissao.VerFichaPaciente, "assumir o acompanhamento")
             || !ExigirAlgum(Permissao.GerenciarCampanhas | Permissao.VerFaturamento, "assumir o acompanhamento")) return;
