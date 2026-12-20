@@ -200,6 +200,15 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     }
 
     [Fact]
+    public void Um_atendimento_adicional_fica_no_singular_na_lista_e_no_detalhe()
+    {
+        var p = L(8, new DateTime(2026, 12, 23, 8, 0, 0), "Novo", true) with { Quantidade = 1 };
+
+        Assert.Equal($"Até 1 atendimento adicional · {p.Modalidade}", new LinhaPedidoDaEnfermagem(p).Titulo);
+        Assert.Equal($"Até 1 atendimento adicional · {p.Modalidade}", PedidosDaEnfermagemTela.DetalheQuantidade(p));
+    }
+
+    [Fact]
     public void Linha_e_detalhe_escrevem_as_frases_da_tela()
     {
         var inicio = new DateTime(2026, 10, 20, 14, 0, 0);
