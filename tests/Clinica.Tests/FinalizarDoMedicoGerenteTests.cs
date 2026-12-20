@@ -151,9 +151,11 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
         using (var ctx = Contexto())
         {
             var tela = Abrir(ctx, paciente, agendamento);
-            tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar sessão") is { } b && !b.HasAttribute("disabled")), Prazo);
+            // Homologação 20/12: no próprio horário fica UM botão — o "Salvar sessão" fazia o mesmo e saiu.
+            tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar e finalizar") is { } b && !b.HasAttribute("disabled")), Prazo);
+            Assert.Null(Botao(tela, "Salvar sessão"));
             await DigitarAsync(tela, "Sessão do próprio médico-gerente.");
-            Botao(tela, "Salvar sessão")!.Click();
+            Botao(tela, "Salvar e finalizar")!.Click();
             tela.WaitForAssertion(() => Assert.Contains("Sessão salva e concluída", tela.Markup), Prazo);
         }
         using (var db = Db())

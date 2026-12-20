@@ -235,9 +235,17 @@
                                 }
                                 else
                                 {
-                                    @* Quem não é o médico (o Gerente) conclui pelo MESMO caminho do cabeçalho, aqui embaixo. *@
-                                    <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
-                                            title="Grava a evolução no prontuário (Ctrl+S).">Salvar sessão</button>
+                                    @* Quem não é o médico (o Gerente) conclui pelo MESMO caminho do cabeçalho, aqui embaixo.
+                                       Homologação 20/12 (Lucas): no PRÓPRIO horário o Salvar do médico-gerente já conclui
+                                       (D161), então "Salvar sessão" e "Salvar e finalizar" faziam o mesmo — fica um botão só,
+                                       como o do médico; o texto já se guarda sozinho a cada mudança (rascunho no servidor).
+                                       No horário de OUTRO profissional os dois fazem coisas diferentes (só gravar o
+                                       complemento × concluir a sessão dele), e os dois ficam. *@
+                                    @if (!f.ConcluiAoSalvar)
+                                    {
+                                        <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
+                                                title="Grava a evolução no prontuário sem concluir a sessão (Ctrl+S).">Salvar sessão</button>
+                                    }
                                     <button type="button" class="botao primario" disabled="@_ocupado" @onclick="FinalizarAsync"
                                             title="Grava a evolução, encerra o atendimento e gera as guias aplicáveis.">
                                         <Icone Nome="check" />@Tela.RotuloFinalizarSessao</button>
