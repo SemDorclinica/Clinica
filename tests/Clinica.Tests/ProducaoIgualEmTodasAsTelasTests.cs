@@ -384,6 +384,43 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
     }
 
     [Fact]
+    public async Task D38_Mesa_e_Indicadores_lidos_ate_hoje_contam_as_sessoes_do_mes_inteiro_como_o_Repasse()
+    {
+        // Homologação do PR 108 (20/12): a Mesa lê de 1º até hoje e mostrava 235 sessões; o Repasse, o mês
+        // inteiro, 236 (uma sessão lançada como realizada no dia 22). Decisão: a Mesa conta o mês inteiro.
+        await MontarMesAsync();
+        var meioDoMes = new DateOnly(2026, 11, 15);
+
+        int doMesInteiro, mesa, indicadores;
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
+            doMesInteiro = (await ProducaoPeloAtendimento.SessoesAsync(repo, Inicio, Fim)).Count;
+        }
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
+            mesa = (await new IndicadoresService(repo, new ParametrosService(repo)).AgendaAsync(Inicio, meioDoMes, comSessoes: true)).SessoesNaTela;
+        }
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
+            indicadores = (await new IndicadoresService(repo, new ParametrosService(repo)).GerarAsync(Inicio, meioDoMes)).Agenda.SessoesNaTela;
+        }
+
+        (await SessoesDepoisDoDia15Async()).Should().BeGreaterThan(0, "o caso só prova algo com sessão depois do dia lido");
+        mesa.Should().Be(doMesInteiro);
+        indicadores.Should().Be(doMesInteiro);
+    }
+
+    private async Task<int> SessoesDepoisDoDia15Async()
+    {
+        await using var db = Contexto();
+        var repo = new ClinicaRepositorio(db);
+        return (await ProducaoPeloAtendimento.SessoesAsync(repo, new DateOnly(2026, 11, 16), Fim)).Count;
+    }
+
+    [Fact]
     public async Task Sessao_sem_profissional_no_horario_aparece_no_repasse_como_pendencia_e_nao_se_apura()
     {
         await MontarMesAsync();

@@ -83,7 +83,12 @@ public sealed class IndicadoresService
     /// </summary>
     private async Task<IndicadoresAgenda> ComSessoesAsync(IndicadoresAgenda agenda, DateOnly inicio, DateOnly fim, CancellationToken ct)
     {
-        var sessoes = await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fim, ct: ct);
+        // D38 (homologação do PR 108, 20/12, decisão do Lucas): a Mesa e os Indicadores contam o MÊS INTEIRO,
+        // como a DRE, o Repasse e a Margem. Lidos "até hoje", deixavam de fora a sessão lançada como realizada
+        // num dia seguinte do mês, e a Mesa mostrava uma sessão a menos que o Repasse. A agenda (ocupação,
+        // faltas) segue no período pedido; só a contagem de sessões vai até o fim do mês de "fim".
+        var fimDoMes = new DateOnly(fim.Year, fim.Month, DateTime.DaysInMonth(fim.Year, fim.Month));
+        var sessoes = await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fimDoMes, ct: ct);
         return agenda with
         {
             SessoesRealizadas = sessoes.Count,
