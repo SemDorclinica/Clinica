@@ -33,6 +33,15 @@ public class RemarcarFalaComOVerboCertoTests
     }
 
     [Fact]
+    public void O_aviso_do_Reabrir_diz_reaberto_e_nao_remarcado()
+    {
+        AgendamentoNaTela.AvisoRemarcado("Ana Teste", new DateTime(2026, 12, 22, 10, 0, 0), [], reaberto: true)
+            .Should().Be("Horário de Ana Teste reaberto para 22/12/2026 às 10:00.");
+        Ler("src/Clinica.Ui.Blazor/Formularios/Recepcao/HorarioDaAgendaForm.razor").Should()
+            .Contain("AvisoRemarcado(_cartao?.Paciente, novo, avisos, _reabrindo)");
+    }
+
+    [Fact]
     public void O_dia_passado_pergunta_com_o_verbo_do_formulario()
     {
         var agora = new DateTime(2026, 12, 19, 10, 0, 0);

@@ -44,8 +44,8 @@
             <Kpi Rotulo="Convênio já pagou" Valor="@c.Pagos.Atendimentos.ToString(Formato.PtBr)" Icone="entrada" Tom="sucesso"
                  Nota="@($"atendimentos · {Formato.Dinheiro(c.Pagos.Valor)} pela tabela")" />
             @* O valor de cada atendimento é o mesmo da Previsão e da Produção pela tabela (AtendimentoNaPrevisao.Valor). *@
-            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(c.Pagos.ValorParaTras ?? 0m)" Icone="relogio" Tom="@(c.Pagos.FicaramParaTras > 0 ? "aviso" : "sucesso")"
-                 Nota="@(c.Pagos.FicaramParaTras == 0 ? "nada em aberto" : $"{c.Pagos.FicaramParaTras} atendimentos sem pagamento do convênio")" />
+            <Kpi Rotulo="Falta receber" Valor="@Formato.Dinheiro(c.Pagos.ValorParaTras ?? 0m)" Icone="relogio" Tom="@((c.Pagos.ValorParaTras ?? 0m) > 0m ? "aviso" : "sucesso")"
+                 Nota="@c.NotaDoFaltaReceber" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Etapas">
@@ -70,10 +70,10 @@
                                     <td class="direita numero">@e.Atendimentos</td>
                                     <td class="direita numero nao-quebra">@Formato.Dinheiro(e.Valor)</td>
                                     <td class="direita numero">@e.FicaramParaTras</td>
-                                    <td class="direita numero nao-quebra">@(e.FicaramParaTras == 0 ? "—" : e.ValorParaTras is { } v ? Formato.Dinheiro(v) : "sem preço")</td>
-                                    <td><Selo Tom="@(e.FicaramParaTras == 0 ? "sucesso" : "aviso")">@(e.FicaramParaTras == 0 ? "Em dia" : "Parou aqui")</Selo></td>
+                                    <td class="direita numero nao-quebra">@(!e.Parou ? "—" : e.ValorParaTras is { } v ? Formato.Dinheiro(v) : "sem preço")</td>
+                                    <td><Selo Tom="@(e.Parou ? "aviso" : "sucesso")">@(e.Parou ? "Parou aqui" : "Em dia")</Selo></td>
                                     <td class="direita">
-                                        @if (e.ChaveDaTela is { } chave && e.FicaramParaTras > 0)
+                                        @if (e.ChaveDaTela is { } chave && e.Parou)
                                         {
                                             <button type="button" class="link" @onclick="() => IrAsync(chave)">@e.Acao<Icone Nome="direita" /></button>
                                         }

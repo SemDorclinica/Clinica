@@ -594,7 +594,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
             novo = (await escopo.ServiceProvider.GetRequiredService<AgendaService>().ObterAsync(AgendamentoId))?.DataHora;
         }
         catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Recepção — horário remarcado não pôde ser relido para o aviso", ex); }
-        Notificacoes.Sucesso(AgendamentoNaTela.AvisoRemarcado(_cartao?.Paciente, novo, avisos));
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoRemarcado(_cartao?.Paciente, novo, avisos, _reabrindo));
         await FecharMudandoAsync();
     }
 

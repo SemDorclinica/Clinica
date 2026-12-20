@@ -365,9 +365,11 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
     {
         var u = await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
         var caso = await db.Acompanhamentos.SingleAsync(c => c.Id == id, ct);
+        // Homologação da 108 (D91): o segundo clique do mesmo usuário chega com a versão antiga; o caso já é dele,
+        // então não há "outra pessoa" — nada a fazer.
+        if (caso.ResponsavelId == u.Id && caso.EncerradoEm == null) return;
         if (caso.Versao != versao) throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
         if (caso.EncerradoEm != null) throw new InvalidOperationException("Este acompanhamento está encerrado — reabra-o antes de assumir.");
-        if (caso.ResponsavelId == u.Id) return;
         var anterior = caso.ResponsavelId;
         caso.ResponsavelId = u.Id;
         if (caso.ProximoContato < Hoje) caso.ProximoContato = Hoje;

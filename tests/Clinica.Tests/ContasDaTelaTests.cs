@@ -26,8 +26,10 @@ public class ContasDaTelaTests
     [InlineData(null, "sem vencimento")]
     [InlineData(0, "vence HOJE")]
     [InlineData(1, "vence amanhã")]
-    [InlineData(-5, "venceu faz 5 dia(s)")]
-    [InlineData(12, "em 12 dia(s)")]
+    [InlineData(-5, "venceu faz 5 dias")]
+    [InlineData(-1, "venceu ontem")]
+    [InlineData(-739969, "data de vencimento inválida")]
+    [InlineData(12, "em 12 dias")]
     public void O_prazo_sai_em_palavras(int? dias, string esperado)
         => Assert.Equal(esperado, ContasDaTela.Prazo(dias));
 
@@ -69,15 +71,15 @@ public class ContasDaTelaTests
         var aPagar = ContasDaTela.Filtrar(abertas, TipoLancamento.Saida);
         Assert.Equal(2, aPagar.Count);
         // A receber vencida não pode aparecer na frase de "só a pagar".
-        Assert.Equal("2 conta(s) a pagar · 1 JÁ VENCIDA(S).", ContasDaTela.Resumo(aPagar, TipoLancamento.Saida, 30, Hoje));
-        Assert.Equal("4 conta(s) em aberto · 3 JÁ VENCIDA(S).", ContasDaTela.Resumo(abertas, null, 30, Hoje));
+        Assert.Equal("2 contas a pagar · 1 JÁ VENCIDA.", ContasDaTela.Resumo(aPagar, TipoLancamento.Saida, 30, Hoje));
+        Assert.Equal("4 contas em aberto · 3 JÁ VENCIDAS.", ContasDaTela.Resumo(abertas, null, 30, Hoje));
     }
 
     [Fact]
     public void O_resumo_diz_nenhuma_vencida_e_diz_o_recorte_quando_esta_vazio()
     {
         var abertas = new[] { Conta(TipoLancamento.Saida, 4) };
-        Assert.Equal("1 conta(s) em aberto, nenhuma vencida.", ContasDaTela.Resumo(abertas, null, 30, Hoje));
+        Assert.Equal("1 conta em aberto, nenhuma vencida.", ContasDaTela.Resumo(abertas, null, 30, Hoje));
         Assert.Equal("Nada a receber vencendo nos próximos 15 dias.",
             ContasDaTela.Resumo(ContasDaTela.Filtrar(abertas, TipoLancamento.Entrada), TipoLancamento.Entrada, 15, Hoje));
         Assert.Equal("Nada em aberto vencendo nos próximos 7 dias.", ContasDaTela.Resumo([], null, 7, Hoje));

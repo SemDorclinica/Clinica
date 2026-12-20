@@ -295,6 +295,9 @@ public sealed class AcompanhamentoPacienteTests : IDisposable
         Assert.Contains(trilha, c => c.Resultado.EndsWith("Assumiu o acompanhamento") && c.Operador == recepcao.Login);
         // Com a versão velha, a outra máquina leva a frase — não toma o caso de quem pegou primeiro.
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AssumirAsync(gestora.Id, linha.Id, linha.Versao));
+        // D91 (homologação da 108): o segundo clique de quem já assumiu, com a mesma versão velha, não diz "outra pessoa".
+        await svc.AssumirAsync(recepcao.Id, linha.Id, linha.Versao);
+        Assert.Single(await svc.HistoricoAsync(gestora.Id, linha.Id), c => c.Resultado.EndsWith("Assumiu o acompanhamento"));
     }
 
     [Fact] public async Task Desfecho_de_rotina_grava_sem_observacao_mas_encerrar_continua_pedindo_justificativa()

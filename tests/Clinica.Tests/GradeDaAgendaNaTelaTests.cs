@@ -59,7 +59,7 @@ public class GradeDaAgendaNaTelaTests
 
         Assert.Equal(["Dra. Helena", "Dr. Marcos", "Dra. Joana (inativo)", "Sem profissional"], grade.Colunas.Select(c => c.Nome));
         // O cancelado não ocupa: o cabeçalho conta o que a agenda TEM.
-        Assert.Equal("3 horário(s) no dia · 4 coluna(s)", grade.Resumo);
+        Assert.Equal("3 horários no dia · 4 colunas", grade.Resumo);
         Assert.Equal(4, grade.ColunasVisuais.Count);
     }
 
@@ -69,7 +69,7 @@ public class GradeDaAgendaNaTelaTests
         var grade = GradeDaAgendaNaTela.Montar(Leitura([Ag(9, prof: Helena), Ag(10, prof: Marcos), Ag(11)]), Filtro(profissional: Helena.Id), Agora);
 
         Assert.Equal(["Dra. Helena"], grade.Colunas.Select(c => c.Nome));
-        Assert.Equal("1 horário(s) no dia · 1 coluna(s)", grade.Resumo);
+        Assert.Equal("1 horário no dia · 1 coluna", grade.Resumo);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class GradeDaAgendaNaTelaTests
         Assert.Equal(7, grade.Colunas.Count);
         Assert.Equal("seg 12/10", grade.Colunas[0].Nome);
         Assert.Equal("dom 18/10", grade.Colunas[6].Nome);
-        Assert.Equal("2 horário(s) na semana de 12/10 a 18/10", grade.Resumo);
+        Assert.Equal("2 horários na semana de 12/10 a 18/10", grade.Resumo);
         Assert.All(grade.Colunas, c => Assert.Null(c.ProfissionalId));
     }
 

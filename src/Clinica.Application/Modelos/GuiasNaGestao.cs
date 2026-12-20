@@ -137,7 +137,11 @@ public static class PrevisaoPorFaixa
 /// honesto para somar (sem preço na tabela).
 /// </summary>
 public sealed record EtapaDoCircuito(string Rotulo, int Atendimentos, int FicaramParaTras, string? ChaveDaTela, string? Acao,
-    decimal Valor = 0m, decimal? ValorParaTras = null);
+    decimal Valor = 0m, decimal? ValorParaTras = null)
+{
+    /// <summary>A etapa deixou atendimento para trás, ou dinheiro parado (o pagamento menor que a tabela).</summary>
+    public bool Parou => FicaramParaTras > 0 || ValorParaTras > 0m;
+}
 
 /// <summary>O circuito do mês, em três etapas: atendido, com preço e pago pelo convênio. Nenhuma depende de guia.</summary>
 public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int SemPreco)
@@ -159,6 +163,11 @@ public sealed record CircuitoDoMes(IReadOnlyList<EtapaDoCircuito> Etapas, int Se
 
     /// <summary>O tom do cartão "Com preço na tabela": neutro sem atendimento, aviso com sem preço.</summary>
     public string TomDoComPreco => SemAtendimento ? "neutro" : ComPreco.FicaramParaTras > 0 ? "aviso" : "sucesso";
+
+    /// <summary>A nota do cartão "Falta receber": quem ficou sem pagamento, ou o pagamento menor que a tabela.</summary>
+    public string NotaDoFaltaReceber => Pagos.FicaramParaTras > 0 ? $"{Pagos.FicaramParaTras} atendimentos sem pagamento do convênio"
+        : (Pagos.ValorParaTras ?? 0m) > 0m ? "o convênio pagou menos que a tabela"
+        : "nada em aberto";
 
     /// <summary>A frase de "Etapa por etapa" (D113: no mês vazio, nenhuma; o vazio da lista já diz o que houve).</summary>
     public string? FraseDasEtapas => SemAtendimento ? null
@@ -184,13 +193,21 @@ public static class ConferenciaDoCircuito
         static decimal Soma(IEnumerable<AtendimentoNaPrevisao> l) => l.Sum(a => a.Valor);
         var valorComPreco = Soma(comPreco);
         var valorPago = Soma(pagos);
+        // Homologação da 108: o que falta receber é dinheiro, a mesma conta da Previsão (previsto pela
+        // tabela menos o que o convênio pagou, por convênio, sem o que pagou além). Um pagamento
+        // parcial não zera o "Falta receber" só porque o convênio registrou algum pagamento.
+        var pagoPorConvenio = (pagamentos ?? []).Where(p => p.Valor > 0m)
+            .GroupBy(p => p.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Valor), StringComparer.OrdinalIgnoreCase);
+        var faltaReceber = comPreco.GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .Sum(g => Math.Max(0m, Soma(g) - pagoPorConvenio.GetValueOrDefault(g.Key)));
         var etapas = new List<EtapaDoCircuito>
         {
             new("Atendidos de convênio", lista.Count, 0, null, null, Soma(lista), 0m),
             new("Com preço na tabela", comPreco.Count, lista.Count - comPreco.Count, "precos-convenio", "Cadastrar o preço",
                 valorComPreco, null),
             new("Convênio já pagou o mês", pagos.Count, comPreco.Count - pagos.Count, "demonstrativos-convenio", "Registrar pagamento",
-                valorPago, valorComPreco - valorPago)
+                valorPago, faltaReceber)
         };
         return new CircuitoDoMes(etapas, lista.Count - comPreco.Count);
     }

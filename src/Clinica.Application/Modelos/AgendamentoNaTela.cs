@@ -23,10 +23,11 @@ public static class AgendamentoNaTela
     /// O aviso do fim do Remarcar pela janela do horário (D62): era só "Agenda atualizada.", e o lápis do Dia
     /// dizia de quem era o horário. Agora as duas portas dizem de quem e para quando.
     /// </summary>
-    public static string AvisoRemarcado(string? paciente, DateTime? novo, IReadOnlyList<string> avisos)
+    public static string AvisoRemarcado(string? paciente, DateTime? novo, IReadOnlyList<string> avisos, bool reaberto = false)
     {
+        // Homologação da 108: o horário que a recepção REABRIU não foi remarcado; o aviso diz o verbo do botão.
         var frase = $"Horário{(string.IsNullOrWhiteSpace(paciente) ? "" : $" de {paciente}")}"
-            + (novo is { } q ? $" remarcado para {q:dd/MM/yyyy} às {q:HH:mm}" : " atualizado");
+            + (novo is { } q ? $" {(reaberto ? "reaberto" : "remarcado")} para {q:dd/MM/yyyy} às {q:HH:mm}" : reaberto ? " reaberto" : " atualizado");
         return avisos.Count == 0 ? frase + "." : $"{frase} — {string.Join(" ", avisos)}";
     }
 

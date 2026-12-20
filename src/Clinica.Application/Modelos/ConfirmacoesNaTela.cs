@@ -268,7 +268,7 @@ public static class ConfirmacoesNaTela
         => naGeracao is not null && naGeracao == agora;
 
     public static string ResultadoDaGeracao(int gerados, int jaExistiam) => gerados > 0
-        ? $"{gerados} sessão(ões) para avisar." + (jaExistiam > 0 ? $" {jaExistiam} já estavam na rodada." : string.Empty)
+        ? $"{(gerados == 1 ? "1 sessão" : $"{gerados} sessões")} para avisar." + (jaExistiam > 0 ? $" {jaExistiam} já estavam na rodada." : string.Empty)
         : jaExistiam > 0
             ? $"Nada novo — as {jaExistiam} sessão(ões) do dia já estavam na rodada."
             : "Nenhuma sessão marcada para este dia.";

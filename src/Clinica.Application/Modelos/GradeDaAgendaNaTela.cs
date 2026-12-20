@@ -501,7 +501,7 @@ public static class GradeDaAgendaNaTela
             var semSala = doDia.Where(a => a.SalaId is null).ToList();
             if (semSala.Count > 0) colunas.Add(Coluna(null, "Sem sala", f.Dia, semSala, l.Confirmacoes, l.Consultas));
 
-            resumo = $"{doDia.Count(a => a.OcupaAgenda)} horário(s) no dia · {colunas.Count} coluna(s)";
+            resumo = $"{Horarios(doDia.Count(a => a.OcupaAgenda))} no dia · {Colunas(colunas.Count)}";
         }
         else
         {
@@ -532,7 +532,7 @@ public static class GradeDaAgendaNaTela
             var ocupando = meu is null
                 ? horarios.Count(a => a.OcupaAgenda)
                 : horarios.Count(a => a.OcupaAgenda && a.ProfissionalId == meu);
-            resumo = $"{ocupando} horário(s) no dia · {colunas.Count} coluna(s)";
+            resumo = $"{Horarios(ocupando)} no dia · {Colunas(colunas.Count)}";
         }
 
         var faixas = Faixas(colunas, l.Bloqueios, profissionalDoFiltro, f, agora);
@@ -569,7 +569,7 @@ public static class GradeDaAgendaNaTela
                 fechamentos: FechamentosDaAgenda.Descrever(l.Bloqueios, quando.ToDateTime(TimeOnly.MinValue), dono?.Id)));
         }
 
-        return (colunas, $"{ocupando} horário(s) na semana de {segunda:dd'/'MM} a {segunda.AddDays(6):dd'/'MM}");
+        return (colunas, $"{Horarios(ocupando)} na semana de {segunda:dd'/'MM} a {segunda.AddDays(6):dd'/'MM}");
     }
 
     private static ColunaDaGrade Coluna(
@@ -587,7 +587,7 @@ public static class GradeDaAgendaNaTela
             Fechamentos = fechamentos,
             Nome = nome,
             Data = data,
-            Resumo = $"{lista.Count(a => a.OcupaAgenda)} horário(s)",
+            Resumo = Horarios(lista.Count(a => a.OcupaAgenda)),
             Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas, lista)).ToList()
         };
     }
@@ -925,7 +925,12 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>A linha dos pedidos da enfermagem no alto da grade (a caixa inteira, e o dia aberto).</summary>
     public static string ResumoDosPedidos(int novos, int noDia, int abertos)
-        => $"{novos} novos · {noDia} neste dia · {abertos} em aberto";
+        => $"{novos} {(novos == 1 ? "novo" : "novos")} · {noDia} neste dia · {abertos} em aberto";
+
+    /// <summary>Homologação da 108: "1 horário", "3 horários" — sem o "(s)".</summary>
+    public static string Horarios(int n) => n == 1 ? "1 horário" : $"{n} horários";
+
+    private static string Colunas(int n) => n == 1 ? "1 coluna" : $"{n} colunas";
 
     /// <summary>"Dra. Helena · 30 minutos" — o que a grade e o painel de vagas estão consultando.</summary>
     public static string ResumoDoPlanejamento(string? profissional, string duracao)

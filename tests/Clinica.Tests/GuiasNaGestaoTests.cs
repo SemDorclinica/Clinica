@@ -116,6 +116,26 @@ public class GuiasNaGestaoTests
     }
 
     [Fact]
+    public void Circuito_com_pagamento_parcial_diz_quanto_falta_receber_como_a_previsao()
+    {
+        // Homologação da 108: R$ 10,00 registrados contra R$ 10.832,36 deixavam "Falta receber R$ 0,00".
+        var atendimentos = Atendimentos();
+        var c = ConferenciaDoCircuito.Montar(atendimentos);
+        var amilPrevisto = atendimentos.Where(a => !a.SemPreco && a.ConvenioCodigo == "Amil").Sum(a => a.Valor);
+        var parcial = new PagamentoDoConvenio(9, "Amil", new DateOnly(2026, 12, 1), Hoje, 10m, null, "gerente");
+
+        var depois = ConferenciaDoCircuito.Montar(atendimentos, [parcial]);
+
+        depois.Pagos.ValorParaTras.Should().Be(c.ComPreco.Valor - 10m);
+        depois.Pagos.Parou.Should().BeTrue();
+        depois.NotaDoFaltaReceber.Should().NotBe("nada em aberto");
+
+        var alem = new PagamentoDoConvenio(10, "Amil", new DateOnly(2026, 12, 1), Hoje, amilPrevisto + 50m, null, "gerente");
+        ConferenciaDoCircuito.Montar(atendimentos, [alem]).Pagos.ValorParaTras
+            .Should().Be(c.ComPreco.Valor - amilPrevisto, "o que um convênio paga além não cobre o de outro");
+    }
+
+    [Fact]
     public void Pendencias_respeitam_a_janela_e_marcam_o_atraso()
     {
         var hoje = PendenciasDoMes.Montar(Mes(), JanelaDaPendencia.Hoje, Hoje);

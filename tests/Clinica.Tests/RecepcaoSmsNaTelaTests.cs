@@ -116,7 +116,7 @@ public class RecepcaoSmsNaTelaTests
     [Fact]
     public void Gerar_distingue_nada_novo_de_nada_marcado()
     {
-        ConfirmacoesNaTela.ResultadoDaGeracao(2, 1).Should().Be("2 sessão(ões) para avisar. 1 já estavam na rodada.");
+        ConfirmacoesNaTela.ResultadoDaGeracao(2, 1).Should().Be("2 sessões para avisar. 1 já estavam na rodada.");
         ConfirmacoesNaTela.ResultadoDaGeracao(0, 4).Should().StartWith("Nada novo");
         ConfirmacoesNaTela.ResultadoDaGeracao(0, 0).Should().Be("Nenhuma sessão marcada para este dia.");
     }

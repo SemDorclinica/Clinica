@@ -53,8 +53,11 @@ public static class ContasDaTela
         null => "sem vencimento",
         0 => "vence HOJE",
         1 => "vence amanhã",
-        < 0 and var d => $"venceu faz {-d} dia(s)",
-        var d => $"em {d} dia(s)"
+        // Homologação da 108: o vencimento gravado errado (01/01/0001) dizia "venceu faz 739969 dia(s)".
+        < -36500 => "data de vencimento inválida",
+        -1 => "venceu ontem",
+        < 0 and var d => $"venceu faz {-d} dias",
+        var d => $"em {d} dias"
     };
 
     /// <summary>A descrição com a parcela do parcelamento ("Reforma — 2/6").</summary>
@@ -106,8 +109,9 @@ public static class ContasDaTela
         if (lista.Count == 0) return $"Nada {oQue} vencendo nos próximos {horizonteDias} dias.";
         var vencidas = lista.Count(l => l.EstaVencido(hoje));
         return vencidas > 0
-            ? $"{lista.Count} conta(s) {oQue} · {vencidas} JÁ VENCIDA(S)."
-            : $"{lista.Count} conta(s) {oQue}, nenhuma vencida.";
+            ? $"{Contas(lista.Count)} {oQue} · {vencidas} JÁ {(vencidas == 1 ? "VENCIDA" : "VENCIDAS")}."
+            : $"{Contas(lista.Count)} {oQue}, nenhuma vencida.";
+        static string Contas(int n) => n == 1 ? "1 conta" : $"{n} contas";
     }
 
     /// <summary>Quantos dias a "semana" do cartão alcança: de hoje até hoje + 7, inclusive.</summary>
