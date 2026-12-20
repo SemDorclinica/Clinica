@@ -421,8 +421,8 @@
 </div>
 
 @code {
-    /// <summary>O setor ativo da barra da v2 (D48); nulo fora da v2 ou numa tela que não está na barra.</summary>
-    private string? SetorDaNavegacao => Moldura.NavegacaoV2 ? Moldura.Barra.FirstOrDefault(g => g.Ativo)?.Rotulo : null;
+    /// <summary>O setor ativo da barra da v2 (D48, D99); nulo fora da v2 ou numa tela que não está na barra.</summary>
+    private string? SetorDaNavegacao => SetorDaBarra.Do(Moldura.NavegacaoV2, Moldura.Barra);
 
     [Parameter, EditorRequired] public IMolduraDoApp Moldura { get; set; } = default!;
 

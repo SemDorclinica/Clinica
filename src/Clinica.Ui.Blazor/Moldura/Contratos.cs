@@ -39,6 +39,18 @@ public sealed record GrupoDaBarra(string Rotulo, ItemDaBarra? Direto, IReadOnlyL
         : Clinica.Application.Servicos.ContadoresDosSetoresService.SomaDoGrupo(Itens.Select(i => i.Contador));
 }
 
+/// <summary>
+/// O setor que o sobretítulo da v2 mostra (D48 e D99, homologação 20/12/2026): o ITEM ativo do grupo ativo
+/// ("Entradas", "Equipe e repasse"), e não o nome do grupo da barra ("Gestão"), que é o mesmo em todos os
+/// setores. Grupo de item direto, ou sem item ativo, diz o nome do grupo. Fora da v2, nulo: vale o da tela.
+/// </summary>
+public static class SetorDaBarra
+{
+    public static string? Do(bool navegacaoV2, IEnumerable<GrupoDaBarra> barra)
+        => !navegacaoV2 || barra.FirstOrDefault(g => g.Ativo) is not { } grupo ? null
+           : grupo.Itens.FirstOrDefault(i => i.Ativo)?.Rotulo ?? grupo.Rotulo;
+}
+
 /// <summary>Uma aba da tela composta à vista ("Caixa" → Movimento, Fechamento…).</summary>
 public sealed record AbaDaTela(string Rotulo, bool Ativa);
 

@@ -28,7 +28,9 @@
     /// </summary>
     [CascadingParameter(Name = SetorDaNavegacao)] public string? Setor { get; set; }
 
-    private string? SobretituloAVista => string.IsNullOrWhiteSpace(Setor) ? Sobretitulo : Setor;
+    // O setor que repete o título ("Agenda" sobre "Agenda") não diz nada: vale o sobretítulo da tela (D48).
+    private string? SobretituloAVista => string.IsNullOrWhiteSpace(Setor)
+        || string.Equals(Setor.Trim(), Titulo.Trim(), StringComparison.CurrentCultureIgnoreCase) ? Sobretitulo : Setor;
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
     [Parameter] public string? Subtitulo { get; set; }
     /// <summary>As ações da página (botões, período), à direita do título.</summary>

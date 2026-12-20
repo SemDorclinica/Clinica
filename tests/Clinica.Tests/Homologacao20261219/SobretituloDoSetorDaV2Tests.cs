@@ -1,5 +1,6 @@
 using Bunit;
 using Clinica.Ui.Blazor.Componentes;
+using Clinica.Ui.Blazor.Moldura;
 using FluentAssertions;
 using Xunit;
 
@@ -36,6 +37,38 @@ public class SobretituloDoSetorDaV2Tests : TestContext
         while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
         var moldura = File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Ui.Blazor/Moldura/MolduraDoApp.razor"));
         moldura.Should().Contain("<CascadingValue Name=\"@CabecalhoPagina.SetorDaNavegacao\" Value=\"@SetorDaNavegacao\">")
-            .And.Contain("Moldura.NavegacaoV2 ? Moldura.Barra.FirstOrDefault(g => g.Ativo)?.Rotulo : null");
+            .And.Contain("SetorDaBarra.Do(Moldura.NavegacaoV2, Moldura.Barra)");
+    }
+
+    // D48 e D99 (homologação 20/12/2026): a moldura mandava o nome do GRUPO ("Gestão") em todo setor.
+    private static GrupoDaBarra Gestao(string? ativo) => new("Gestão", null,
+        new[] { "Visão geral", "Entradas", "Equipe e repasse" }.Select(r => new ItemDaBarra(r, r, null, r == ativo)).ToList());
+
+    [Theory]
+    [InlineData("Entradas")]
+    [InlineData("Equipe e repasse")]
+    public void Na_v2_o_setor_e_o_item_ativo_do_grupo_e_nao_o_nome_do_grupo(string setor)
+        => SetorDaBarra.Do(true, new[] { Gestao(setor), new GrupoDaBarra("Recepção", null, [new ItemDaBarra("agenda", "Agenda", null, false)]) })
+            .Should().Be(setor);
+
+    [Fact]
+    public void Grupo_de_item_direto_diz_o_nome_do_grupo()
+        => SetorDaBarra.Do(true, new[] { Gestao(null), new GrupoDaBarra("Consultório", new ItemDaBarra("posto", "Consultório", null, true), []) })
+            .Should().Be("Consultório");
+
+    [Fact]
+    public void Fora_da_v2_ou_sem_grupo_ativo_nao_ha_setor()
+    {
+        SetorDaBarra.Do(false, new[] { Gestao("Entradas") }).Should().BeNull();
+        SetorDaBarra.Do(true, new[] { Gestao(null) }).Should().BeNull();
+    }
+
+    [Fact]
+    public void O_setor_que_repete_o_titulo_cede_ao_sobretitulo_da_tela()
+    {
+        var c = RenderComponent<CabecalhoPagina>(p => p
+            .Add(x => x.Sobretitulo, "Recepção").Add(x => x.Titulo, "Agenda")
+            .AddCascadingValue(CabecalhoPagina.SetorDaNavegacao, "Agenda"));
+        c.Find(".sobretitulo").TextContent.Should().Be("Recepção");
     }
 }
