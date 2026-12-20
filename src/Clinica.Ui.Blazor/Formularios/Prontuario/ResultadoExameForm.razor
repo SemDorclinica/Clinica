@@ -25,7 +25,7 @@
             <Campo Rotulo="Referência"><input class="campo" @bind="_referencia" maxlength="160" /></Campo>
             <Campo Rotulo="Laboratório"><input class="campo" @bind="_laboratorio" maxlength="160" /></Campo>
             <Campo Rotulo="Observações" Classe="largo"><textarea class="campo" rows="2" @bind="_observacoes" maxlength="2000"></textarea></Campo>
-            <Campo Rotulo="Laudo em arquivo (opcional)" Classe="largo" Dica="PDF ou imagem. O laudo sozinho já é um registro completo.">
+            <Campo Rotulo="Laudo em arquivo (opcional)" Classe="largo" Dica="@($"{Clinica.Domain.Regras.TiposDeArquivo.Documentos.Frase} O laudo sozinho já é um registro completo.")">
                 <div class="botoes-linha">
                     @if (_laudoNome is not null)
                     {
@@ -84,12 +84,13 @@
 
     private async Task EscolherLaudoAsync()
     {
-        var arquivo = await Host.EscolherArquivoAsync("Laudos (*.pdf;*.jpg;*.jpeg;*.png)|*.pdf;*.jpg;*.jpeg;*.png|Todos os arquivos (*.*)|*.*",
-            "Anexar o laudo do exame");
+        var arquivo = await Host.EscolherArquivoAsync(Clinica.Domain.Regras.TiposDeArquivo.Documentos.Filtro, "Anexar o laudo do exame");
         if (arquivo is null) return;
+        // D186: a recusa aparece na hora da escolha; o serviço confere de novo ao registrar.
+        _erro = Clinica.Domain.Regras.TiposDeArquivo.Documentos.Recusa(arquivo.Nome, arquivo.Conteudo);
+        if (_erro is not null) return;
         _laudo = arquivo.Conteudo;
         _laudoNome = arquivo.Nome;
-        _erro = null;
     }
 
     private void RemoverLaudo()

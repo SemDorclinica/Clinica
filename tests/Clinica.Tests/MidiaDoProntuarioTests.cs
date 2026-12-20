@@ -65,7 +65,8 @@ public class MidiaDoProntuarioTests : IDisposable
         return e.Id;
     }
 
-    private static byte[] Bytes(int tamanho) => new byte[tamanho];
+    // O conteúdo leva a assinatura do formato do nome: o serviço confere os primeiros bytes (D186).
+    private static byte[] Bytes(string nome, int tamanho) => ArquivosDeTeste.Para(nome, tamanho);
 
     // ==================== A decisão: banco × armazenamento ====================
 
@@ -77,7 +78,7 @@ public class MidiaDoProntuarioTests : IDisposable
         var evolucaoId = await SessaoAsync();
 
         var anexo = await _prontuario.AnexarAsync(
-            evolucaoId, "laudo.pdf", Bytes(1024), TipoAnexo.Documento,
+            evolucaoId, "laudo.pdf", Bytes("laudo.pdf", 1024), TipoAnexo.Documento,
             tipoConteudo: "application/pdf", midia: _midia);
 
         anexo.CaminhoRemoto.Should().BeNull();
@@ -91,7 +92,7 @@ public class MidiaDoProntuarioTests : IDisposable
         var evolucaoId = await SessaoAsync();
 
         var anexo = await _prontuario.AnexarAsync(
-            evolucaoId, "marcha.mp4", Bytes(MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
+            evolucaoId, "marcha.mp4", Bytes("marcha.mp4", MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
             tipoConteudo: "video/mp4", midia: _midia);
 
         anexo.CaminhoRemoto.Should().NotBeNull();
@@ -112,7 +113,7 @@ public class MidiaDoProntuarioTests : IDisposable
         var evolucaoId = await SessaoAsync();
 
         var anexo = await _prontuario.AnexarAsync(
-            evolucaoId, "marcha.mp4", Bytes(MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
+            evolucaoId, "marcha.mp4", Bytes("marcha.mp4", MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
             tipoConteudo: "video/mp4", midia: _midia);
 
         _armazenamento.Privados.Should().Contain(anexo.CaminhoRemoto!);
@@ -127,7 +128,7 @@ public class MidiaDoProntuarioTests : IDisposable
         _armazenamento.Quebrado = true;
 
         var acao = () => _prontuario.AnexarAsync(
-            evolucaoId, "marcha.mp4", Bytes(MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
+            evolucaoId, "marcha.mp4", Bytes("marcha.mp4", MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
             tipoConteudo: "video/mp4", midia: _midia);
 
         await acao.Should().ThrowAsync<InvalidOperationException>()
@@ -143,7 +144,7 @@ public class MidiaDoProntuarioTests : IDisposable
         var evolucaoId = await SessaoAsync();
 
         var acao = () => _prontuario.AnexarAsync(
-            evolucaoId, "cirurgia.mp4", Bytes(MidiaClinica.TamanhoMaximo + 1), TipoAnexo.Video,
+            evolucaoId, "cirurgia.mp4", Bytes("cirurgia.mp4", MidiaClinica.TamanhoMaximo + 1), TipoAnexo.Video,
             tipoConteudo: "video/mp4", midia: _midia);
 
         await acao.Should().ThrowAsync<InvalidOperationException>()
@@ -159,7 +160,7 @@ public class MidiaDoProntuarioTests : IDisposable
         var evolucaoId = await SessaoAsync();
 
         var acao = () => _prontuario.AnexarAsync(
-            evolucaoId, "marcha.mp4", Bytes(ProntuarioService.TamanhoMaximoAnexo + 1));
+            evolucaoId, "marcha.mp4", Bytes("marcha.mp4", ProntuarioService.TamanhoMaximoAnexo + 1));
 
         await acao.Should().ThrowAsync<InvalidOperationException>();
     }
@@ -170,7 +171,7 @@ public class MidiaDoProntuarioTests : IDisposable
     public async Task Ler_devolve_os_bytes_do_ARMAZENAMENTO_quando_e_de_la_que_ele_veio()
     {
         var evolucaoId = await SessaoAsync();
-        var conteudo = Bytes(MidiaClinica.LimiteDoBanco + 7);
+        var conteudo = Bytes("marcha.mp4", MidiaClinica.LimiteDoBanco + 7);
         conteudo[0] = 42;
 
         var anexo = await _prontuario.AnexarAsync(
@@ -188,7 +189,7 @@ public class MidiaDoProntuarioTests : IDisposable
     public async Task Ler_devolve_os_bytes_do_BANCO_quando_o_anexo_e_pequeno()
     {
         var evolucaoId = await SessaoAsync();
-        var conteudo = new byte[] { 1, 2, 3 };
+        var conteudo = ArquivosDeTeste.Pdf();
 
         var anexo = await _prontuario.AnexarAsync(
             evolucaoId, "laudo.pdf", conteudo, TipoAnexo.Documento, midia: _midia);
@@ -204,11 +205,12 @@ public class MidiaDoProntuarioTests : IDisposable
     public async Task O_arquivo_da_FICHA_segue_a_mesma_regra()
     {
         // Os dois lados foram feitos no MESMO commit de propósito: a cópia que fica para
-        // trás é onde a capacidade some — e aqui ela sumiria no vídeo que o paciente
-        // mandou por WhatsApp, que não pertence a sessão nenhuma.
+        // trás é onde a capacidade some — e aqui ela sumiria no exame escaneado que o
+        // paciente mandou por WhatsApp, que não pertence a sessão nenhuma. (A ficha só
+        // aceita documento desde o D186: o arquivo grande dela é o PDF de muitas páginas.)
         var anexo = await _anexos.AnexarAsync(
-            _pacienteId, Dia, "Vídeo da marcha", "marcha.mp4",
-            Bytes(MidiaClinica.LimiteDoBanco + 1), tipoConteudo: "video/mp4", midia: _midia);
+            _pacienteId, Dia, "Ressonância escaneada", "ressonancia.pdf",
+            Bytes("ressonancia.pdf", MidiaClinica.LimiteDoBanco + 1), tipoConteudo: "application/pdf", midia: _midia);
 
         anexo.CaminhoRemoto.Should().NotBeNull();
         _armazenamento.Privados.Should().Contain(anexo.CaminhoRemoto!);
@@ -222,11 +224,31 @@ public class MidiaDoProntuarioTests : IDisposable
     public async Task Arquivo_da_ficha_no_armazenamento_nao_grava_bytes_no_banco()
     {
         var anexo = await _anexos.AnexarAsync(
-            _pacienteId, Dia, "Vídeo da marcha", "marcha.mp4",
-            Bytes(MidiaClinica.LimiteDoBanco + 1), tipoConteudo: "video/mp4", midia: _midia);
+            _pacienteId, Dia, "Ressonância escaneada", "ressonancia.pdf",
+            Bytes("ressonancia.pdf", MidiaClinica.LimiteDoBanco + 1), tipoConteudo: "application/pdf", midia: _midia);
 
         var noBanco = await _repo.ConteudoDoAnexoPacienteAsync(anexo.Id);
         noBanco.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Executavel_e_recusado_ANTES_de_subir_ao_armazenamento()
+    {
+        // D186: a conferência do tipo vem antes do envio — um .exe grande não pode ficar no
+        // armazenamento sem linha nenhuma que o aponte.
+        var evolucaoId = await SessaoAsync();
+
+        var naSessao = () => _prontuario.AnexarAsync(
+            evolucaoId, "marcha.mp4", ArquivosDeTeste.Exe(MidiaClinica.LimiteDoBanco + 1), TipoAnexo.Video,
+            tipoConteudo: "video/mp4", midia: _midia);
+        var naFicha = () => _anexos.AnexarAsync(
+            _pacienteId, Dia, "Exame", "exame.pdf.exe",
+            ArquivosDeTeste.Pdf(MidiaClinica.LimiteDoBanco + 1), tipoConteudo: "application/pdf", midia: _midia);
+
+        await naSessao.Should().ThrowAsync<InvalidOperationException>().WithMessage("*não é de um vídeo ou áudio*");
+        await naFicha.Should().ThrowAsync<InvalidOperationException>().WithMessage("*só valem PDF, JPG ou PNG*");
+        _armazenamento.Objetos.Should().BeEmpty();
+        (await _repo.AnexosDaEvolucaoAsync(evolucaoId)).Should().BeEmpty();
     }
 
     // ==================== O tipo e o caminho ====================

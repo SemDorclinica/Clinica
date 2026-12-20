@@ -3,6 +3,7 @@ using System.Text;
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -110,6 +111,14 @@ public sealed class ImportacaoAnexosSmartClinicService
                         ? "arquivo vazio no ZIP"
                         : $"arquivo passa de {ProntuarioService.TamanhoMaximoAnexo / (1024 * 1024)} MB",
                     null, arquivo.Value.Nome));
+                numero++; continue;
+            }
+            // D186: a mesma lista fechada da ficha, com o nome que a ficha vai gravar (o arquivo
+            // sem extensão no ZIP vira .pdf, e então precisa SER um PDF).
+            if (TiposDeArquivo.Documentos.MotivoCurto(NomeDoArquivo(titulo, arquivo.Value.Nome), arquivo.Value.Bytes) is { } tipoRecusado)
+            {
+                invalidos++;
+                linhas.Add(Linha(DestinoAnexo.Invalido, tipoRecusado, null, arquivo.Value.Nome));
                 numero++; continue;
             }
 

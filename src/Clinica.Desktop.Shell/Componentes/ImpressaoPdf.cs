@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Desktop.Shell.Componentes;
 
@@ -38,9 +39,24 @@ public static class ImpressaoPdf
         };
         if (dialogo.ShowDialog() != true) return null;
 
+        return await GravarEAbrirAsync(conteudo, dialogo.FileName);
+    }
+
+    /// <summary>
+    /// Grava no caminho escolhido e só então ABRE — e só abre o que é para ler (D186, dez/2026).
+    /// </summary>
+    /// <remarks>
+    /// O "Abrir" de um anexo entregava qualquer arquivo ao Windows, e um .exe anexado à ficha rodava
+    /// no posto de quem clicasse. Agora o Windows só recebe o que <see cref="TiposDeArquivo.AbreNoLeitor"/>
+    /// aceita, pela extensão do caminho GRAVADO (a que decide o programa); o resto fica salvo, e a
+    /// frase diz onde. Nunca executa programa. <paramref name="abrir"/> existe para o teste: na
+    /// suíte é o Windows.
+    /// </remarks>
+    public static async Task<string?> GravarEAbrirAsync(byte[] conteudo, string caminho, Action<string>? abrir = null)
+    {
         try
         {
-            await File.WriteAllBytesAsync(dialogo.FileName, conteudo);
+            await File.WriteAllBytesAsync(caminho, conteudo);
         }
         catch (Exception ex)
         {
@@ -48,19 +64,26 @@ public static class ImpressaoPdf
             return $"Não foi possível salvar o arquivo: {ex.Message}";
         }
 
+        if (!TiposDeArquivo.AbreNoLeitor(caminho))
+            return $"O arquivo foi salvo em {caminho}, mas não foi aberto: o sistema só abre sozinho PDF, "
+                   + "imagem, vídeo, áudio, planilha e texto. Abra pela pasta só se você confia em quem mandou.";
+
         try
         {
-            Process.Start(new ProcessStartInfo(dialogo.FileName) { UseShellExecute = true });
+            (abrir ?? AbrirNoWindows)(caminho);
         }
         catch (Exception ex)
         {
             // Degradação com rastro: o arquivo está gravado, só o programa não abriu.
             Clinica.Application.Diagnostico.Registrar("Suíte — arquivo não pôde ser aberto", ex);
-            return $"O arquivo foi salvo em {dialogo.FileName}, mas não foi possível abri-lo.";
+            return $"O arquivo foi salvo em {caminho}, mas não foi possível abri-lo.";
         }
 
         return null;
     }
+
+    private static void AbrirNoWindows(string caminho)
+        => Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
 
     /// <summary>
     /// Grava um arquivo escolhido pelo usuário e NÃO o abre. Devolve o caminho gravado,
