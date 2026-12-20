@@ -340,7 +340,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
 
         AbrirOApurar(tela, medico);
         var aviso = tela.Find(".modal").TextContent;
-        Assert.Contains($"Lançar {Formato.Dinheiro(100m)} a pagar para {medico.Nome}, pelas 1 sessões", aviso);
+        Assert.Contains($"Lançar {Formato.Dinheiro(100m)} a pagar para {medico.Nome}, por 1 sessão de ", aviso);
         Assert.Contains("1 sessão particular aguardando pagamento fica de fora.", aviso);
         tela.Find(".modal-rodape button.botao.primario").Click();
         Esperar(() => { using var leitura = Db(); return leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id); });

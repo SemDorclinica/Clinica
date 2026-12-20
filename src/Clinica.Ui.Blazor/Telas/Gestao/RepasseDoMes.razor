@@ -300,7 +300,7 @@
                 await IrParaTabelaDePrecoAsync();
             return;
         }
-        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, pelas {l.SessoesNoValor - l.SessoesDeMesesApurados} sessões de {Formato.Mes(mes)}"
+        var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, por {l.SessoesPagasNoApurar} {(l.SessoesPagasNoApurar == 1 ? "sessão" : "sessões")} de {Formato.Mes(mes)}"
                        + (l.SessoesDeMesesApurados > 0 ? $" e {ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados)}?" : "?")
                        + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null)
                        + (l.SessoesAguardandoPagamento > 0 ? $" {ContaDoRepasseDoMes.AguardandoPagamentoNoApurar(l.SessoesAguardandoPagamento)}" : null);

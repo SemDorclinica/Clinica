@@ -257,6 +257,9 @@ public sealed class RepasseService
         var lancamento = new LancamentoFinanceiro
         {
             Data = fim,
+            // D94 (homologação 20/12/2026): sem vencimento, o repasse apurado sumia do A pagar e caía em "sem
+            // data" nos próximos 90 dias, embora o cartão diga "já lançado a pagar". Vence no fim do mês apurado.
+            DataVencimento = fim,
             Tipo = TipoLancamento.Saida,
             Descricao = $"Repasse {profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
             Valor = valor,

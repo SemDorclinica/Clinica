@@ -91,6 +91,14 @@ public sealed record LinhaDoRepasseDoMes(
     /// <summary>As sessões que o Apurar paga e grava na apuração: as do mês, menos as que só estão na lista pelo motivo (D94).</summary>
     public int SessoesNoValor => NoValor.Select(i => i.AtendimentoId).Distinct().Count();
 
+    /// <summary>
+    /// As sessões do mês que o valor do Apurar paga (D94, homologação 20/12/2026): com regra, sem as de mês já
+    /// apurado. A pergunta do Apurar falava das <see cref="SessoesNoValor"/>, que contam também as sem regra,
+    /// e dizia "5 sessões" para um repasse de uma sessão só.
+    /// </summary>
+    public int SessoesPagasNoApurar => NoValor.Where(i => i.Regra is not null && !i.DeOutroMes)
+        .Select(i => i.AtendimentoId).Distinct().Count();
+
     /// <summary>As sessões de convênio com código sem preço na tabela: a linha e o Apurar dizem quantas (D98).</summary>
     public int SessoesSemPreco => Itens.Where(i => i.SemPreco).Select(i => i.AtendimentoId).Distinct().Count();
 

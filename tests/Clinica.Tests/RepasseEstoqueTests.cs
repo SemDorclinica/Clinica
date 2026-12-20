@@ -199,6 +199,10 @@ public class RepasseEstoqueTests : IDisposable
         lancamento!.Tipo.Should().Be(TipoLancamento.Saida);
         lancamento.Status.Should().Be(StatusLancamento.Previsto);
         lancamento.Valor.Should().Be(150m);
+        // D94 (homologação 20/12/2026): com vencimento no fim do mês, ele aparece no A pagar e nos 90 dias.
+        lancamento.DataVencimento.Should().Be(lancamento.Data);
+        (await new ContasService(_repo).EmAbertoAsync(lancamento.Data, TipoLancamento.Saida))
+            .Should().Contain(l => l.Id == lancamento.Id);
 
         // Repasse pago duas vezes é dinheiro que não volta.
         var deNovo = () => _repasses.ApurarDoMesAsync(profissionalId, Inicio);
