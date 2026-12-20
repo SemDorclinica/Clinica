@@ -1,3 +1,4 @@
+using System.IO;
 using Clinica.Desktop.Shell.Componentes;
 using Xunit;
 
