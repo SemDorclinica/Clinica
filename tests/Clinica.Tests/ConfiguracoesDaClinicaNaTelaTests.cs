@@ -21,8 +21,8 @@ public class ConfiguracoesDaClinicaNaTelaTests
     [InlineData("contato@clinica.com.br", " 326305 ", null)]
     [InlineData("isto-nao-e-email", null, "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.")]
     [InlineData("maria@clinica", null, "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.")]
-    [InlineData(null, "ABC123", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.")]
-    [InlineData(null, "12345", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.")]
+    [InlineData(null, "ABC123", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai no arquivo TISS do convênio). Corrija ou deixe em branco.")]
+    [InlineData(null, "12345", "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai no arquivo TISS do convênio). Corrija ou deixe em branco.")]
     public void Dados_da_clinica_recusam_email_invalido_e_registro_ANS_fora_do_padrao(string? email, string? ans, string? esperado)
         // Homologação dez/2026: os dois eram salvos sem reclamar. Vazio continua sendo "não tem".
         => ConfiguracoesDaClinicaNaTela.ConferirDadosDaClinica(email, ans).Should().Be(esperado);
@@ -181,7 +181,7 @@ public class ConfiguracoesDaClinicaNaTelaTests
         ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: true, ligadaNoBanco: false).Should().BeTrue();
         ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: true, ligadaNoBanco: true).Should().BeFalse();
         ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar: false, ligadaNoBanco: true).Should().BeFalse();
-        ConfiguracoesDaClinicaNaTela.PerguntaLigarConclusao(24).Should().Contain("24 horas").And.Contain("guias");
+        ConfiguracoesDaClinicaNaTela.PerguntaLigarConclusao(24).Should().Contain("24 horas").And.Contain("registrado").And.NotContain("guia");
         ConfiguracoesDaClinicaNaTela.FraseConclusaoSalva(24, ligada: false).Should().Contain("desligada");
         ConfiguracoesDaClinicaNaTela.SituacaoConclusao(true).Should().Contain("desligar");
     }

@@ -105,7 +105,7 @@
 
     private RenderFragment AbaClinica => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Dados da clínica e do prestador", "Saem na capa de lote, na guia TISS e nos documentos clínicos.", _pendClinica)
+            @Cabeca("Dados da clínica e do prestador", "Saem na capa de lote, no arquivo TISS do convênio e nos documentos clínicos.", _pendClinica)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Identificação</h3>
@@ -154,7 +154,7 @@
 
     private RenderFragment AbaAtendimento => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Conclusão automática das sessões", "O médico só salva a sessão; o sistema a conclui depois do prazo e gera as guias uma vez.", _pendConclusao)
+            @Cabeca("Conclusão automática das sessões", "O médico só salva a sessão; o sistema a conclui depois do prazo, uma vez só.", _pendConclusao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_conclusaoAutomatica ? null : "pendente")">@ConfiguracoesDaClinicaNaTela.SituacaoConclusao(_conclusaoAutomatica)</p>
                 <label class="marcar"><input type="checkbox" checked="@_ligarConclusao"
@@ -241,7 +241,7 @@
 
     private RenderFragment AbaOperacao => @<text>
         <section class="cfg-bloco">
-            @Cabeca("Operação", "Jornada dos indicadores, recall, guia na marcação e carimbo do tempo.", _pendOperacao)
+            @Cabeca("Operação", "Jornada dos indicadores, recall, registro na marcação e carimbo do tempo.", _pendOperacao)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
                     <h3>Indicadores e recall</h3>
@@ -256,9 +256,9 @@
                 </div>
                 <div class="cfg-grupo">
                     <h3>Faturamento na marcação</h3>
-                    <label class="alternar"><input type="checkbox" @bind="_guiaNoAgendamento" @bind:after="MudouOperacao" /> A guia nasce quando o atendimento entra no sistema (marcação ou avulso)</label>
-                    <span class="campo-dica">Ligada, marcar um horário já gera o atendimento e as guias — a faturista pode efetivar no portal com antecedência, e cancelamento/falta suspende as guias sozinho (reabrir devolve). Guia de sessão futura não entra no painel de pendências até a data chegar.</span>
-                    <Aviso Tom="atencao" Texto="LIGUE SÓ DEPOIS DE ATUALIZAR TODAS AS MÁQUINAS da clínica: um programa antigo confirmando presença de um horário marcado pelo novo geraria guia em dobro. A chave só é regravada quando muda — ligar dispara a recontagem das sessões realizadas." />
+                    <label class="alternar"><input type="checkbox" @bind="_guiaNoAgendamento" @bind:after="MudouOperacao" /> O procedimento é registrado quando o atendimento entra no sistema (marcação ou avulso)</label>
+                    <span class="campo-dica">Ligada, marcar um horário já registra o atendimento e os procedimentos dele; cancelamento ou falta suspende o registro sozinho (reabrir devolve). Sessão futura não entra nas pendências até a data chegar.</span>
+                    <Aviso Tom="atencao" Texto="LIGUE SÓ DEPOIS DE ATUALIZAR TODAS AS MÁQUINAS da clínica: um programa antigo confirmando presença de um horário marcado pelo novo registraria o procedimento em dobro. A chave só é regravada quando muda, e ligar dispara a recontagem das sessões realizadas." />
                 </div>
                 <div class="cfg-grupo">
                     <h3>Trava de consulta dos convênios</h3>
@@ -323,7 +323,7 @@
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_rodada" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                     </div>
-                    <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
+                    <span class="campo-dica">O prazo de decisão conta da data prevista de faturamento, não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria uma decisão que ninguém tinha como tomar ainda.</span>
                 </div>
                 <div class="cfg-grupo">
                     <h3>Rodada de pendências</h3>
@@ -1056,10 +1056,10 @@
             Dizer(Aba.Operacao, erro!, erro: true);
             return;
         }
-        // LIGAR a guia no agendamento depende de uma ordem FORA da tela (todas as máquinas
+        // LIGAR o registro na marcação depende de uma ordem FORA da tela (todas as máquinas
         // atualizadas): a pergunta vem antes de gravar qualquer coisa do bloco.
         if (ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarGuia(_guiaNoAgendamento, _guiaGravada)
-            && !await Dialogos.ConfirmarAsync("Ligar a guia na marcação",
+            && !await Dialogos.ConfirmarAsync("Ligar o registro na marcação",
                 ConfiguracoesDaClinicaNaTela.PerguntaLigarGuiaNoAgendamento, perigoso: true, confirmar: "Ligar"))
             return;
 
