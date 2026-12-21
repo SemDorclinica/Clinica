@@ -411,3 +411,29 @@ a aba única de Repasse e a ausência do faturamento de guias.
 
 **CX**: o desktop só muda com um release novo do Gerente; a gestão web muda no deploy. Quem precisar do
 menu antigo põe "desligado" na chave `GerenteV2Navegacao`. O app Faturamento e os dados não mudam.
+
+## Nova Gestão: Convênios e Equipe e repasse (21/12/2026)
+
+Cinco telas no lugar de onze abas. As chaves antigas continuam abrindo.
+
+| Tela | Chave | O que ela junta |
+|---|---|---|
+| A receber | `convenios-a-receber` | Previsão por convênio, Conferência do circuito e Demonstrativos |
+| Preços e prazos | `precos-e-prazos` | Tabela de preço, Preços do particular e Prazos |
+| Repasse do mês | `repasse-do-mes` | Repasse e a parte de repasse da Apuração |
+| Valores do repasse | `valores-do-repasse` | A grade que ficava dentro do Repasse |
+| Profissionais | `profissionais` | Profissionais e salas, Folgas e férias |
+
+- **A receber**: uma linha por convênio e mês. O pagamento é registrado na linha. O que veio a menos fica em aberto até alguém
+  marcar glosa ou perda, e isso não muda o repasse.
+- **Preços e prazos**: o preço novo vale desde um dia; o histórico fica. A gaveta mostra preço, repasse e o que fica para a clínica.
+- **Repasse do mês**: fecha um ou vários com prévia, e o vencimento escolhido nunca nasce no passado. Mês fechado não é recalculado.
+- **Profissionais**: a sala é um filtro, e sai da agenda dos trinta dias em volta de hoje.
+
+### 🧑‍💻 UX · 🛠️ DX · 🤝 CX
+
+**UX**: a gerente resolve o preço que falta e o repasse sem sair da tela, e vê num lugar só quanto cada convênio deve.
+
+**DX**: nenhuma migration e nenhuma tabela. A conta de cada tela é pura na Application, com teste. A glosa mora em Configuração.
+
+**CX**: nada do que já foi calculado muda. O desktop recebe as telas no próximo release do Gerente; a web, no deploy.

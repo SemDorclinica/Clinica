@@ -1,0 +1,13 @@
+/* Estilo PRÓPRIO de Equipe e repasse › Profissionais (nova Gestão, 21/12/2026). O avatar é o de rec-equipe.css. Só tokens. */
+.profissionais-gestao .suave{color:var(--texto-secundario)}
+.profissionais-gestao .filtros .eq-busca{flex:1 1 280px;max-width:440px}
+.profissionais-gestao .filtros .marcar,.profissionais-gestao .filtros > .link{align-self:flex-end;min-height:36px}
+.profissionais-tabela td .secundario{display:block}
+.profissionais-tabela td{vertical-align:top}
+.profissionais-sala{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);margin:0 var(--space-4) var(--space-3);
+  padding:var(--space-3) var(--space-4);border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--cinza-50)}
+.profissionais-sala .repasse-acoes{margin-left:auto}
+@media (max-width:480px){
+  .profissionais-sala{flex-direction:column;align-items:flex-start}
+  .profissionais-sala .repasse-acoes{margin-left:0}
+}

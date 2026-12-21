@@ -1786,6 +1786,20 @@
     "componente": "ProducaoPorAtendimento"
    },
    {
+    "chave": "profissionais",
+    "rotulo": "Profissionais",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProfissionaisDaClinica"
+   },
+   {
     "chave": "projecao-caixa",
     "rotulo": "Caixa dos próximos 90 dias",
     "descricao": null,

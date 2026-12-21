@@ -171,6 +171,36 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public async Task Profissionais_a_sala_filtra_a_lista_e_o_resumo_do_repasse_leva_aos_valores()
+    {
+        using (var db = Db())
+        {
+            var sala = new Sala { Nome = "Sala do filtro" };
+            var dela = new Profissional { Nome = "Dra. Filtro Da Sala" };
+            var paciente = new Paciente { Nome = $"Paciente {Guid.NewGuid():N}", Convenio = Convenio.Amil, ConvenioCodigo = "Amil" };
+            db.AddRange(sala, dela, paciente);
+            await db.SaveChangesAsync();
+            db.Add(new Agendamento { PacienteId = paciente.Id, ProfissionalId = dela.Id, SalaId = sala.Id, DataHora = Hoje.ToDateTime(new TimeOnly(9, 0)), DuracaoMinutos = 30 });
+            await db.SaveChangesAsync();
+        }
+        using var ctx = Contexto();
+        var host = (HostMudo)ctx.Services.GetRequiredService<IHostDaTela>();
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.ProfissionaisDaClinica)));
+        Assentar(tela);
+        IReadOnlyList<AngleSharp.Dom.IElement> Linhas() => tela.FindAll("section[aria-label='Profissionais'] tbody tr").ToList();
+        Assert.True(Linhas().Count > 1, "sem filtro, a equipe inteira");
+
+        var opcao = tela.FindAll("select[aria-label='Sala'] option").Single(o => o.TextContent.Trim() == "Sala do filtro");
+        tela.Find("select[aria-label='Sala']").Change(opcao.GetAttribute("value"));
+        Assentar(tela);
+        var linha = Assert.Single(Linhas());
+        Assert.Contains("Dra. Filtro Da Sala", linha.TextContent);
+
+        linha.QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "sem valor").Click();
+        Assert.Equal("valores-do-repasse", Assert.Single(host.Navegacoes));
+    }
+
+    [Fact]
     public async Task Grade_o_valor_padrao_da_celula_vale_para_todos_os_convenios_desde_o_dia_1o()
     {
         // Dez/2026: a tabela de regras saiu; o valor mora na célula da grade (médico × tipo). Herda do D82 que nada

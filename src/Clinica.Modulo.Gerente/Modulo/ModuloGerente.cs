@@ -131,6 +131,8 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveConveniosAReceber = "convenios-a-receber";
     /// <summary>A tabela do particular e dos convênios numa grade só, com o prazo no cabeçalho.</summary>
     public const string ChavePrecosEPrazos = "precos-e-prazos";
+    /// <summary>Os profissionais, as salas e as folgas e férias numa tela só.</summary>
+    public const string ChaveProfissionais = "profissionais";
 
     public string Nome => "Direção";
 
@@ -444,6 +446,11 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChavePrecosEPrazos, Rotulo = "Preços e prazos", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
+        new ItemMenuModulo
+        {
+            Chave = ChaveProfissionais, Rotulo = "Profissionais", Glifo = "\uE716", Icone = "pessoas",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarEquipe | Permissao.EditarAgenda, Oculto = true
+        },
 
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
@@ -504,6 +511,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveValoresDoRepasse => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
         ChaveConveniosAReceber => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConveniosAReceber), servicos),
         ChavePrecosEPrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosEPrazos), servicos),
+        ChaveProfissionais => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProfissionaisDaClinica), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };
