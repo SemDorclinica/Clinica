@@ -235,7 +235,7 @@ public class RecepcaoNovaUiTests
         };
 
     [Fact]
-    public void Ficha_conta_so_sessao_que_aconteceu_e_diz_as_guias()
+    public void Ficha_conta_so_sessao_que_aconteceu_e_nao_fala_de_guia()
     {
         var atendimentos = new[]
         {
@@ -249,9 +249,7 @@ public class RecepcaoNovaUiTests
         FichaDoBalcao.PacienteDesde([]).Should().Be("nenhuma sessão realizada ainda");
         var sessoes = FichaDoBalcao.Sessoes(atendimentos);
         sessoes.Select(x => x.Data).Should().Equal(new DateOnly(2026, 10, 8), new DateOnly(2023, 5, 2));
-        sessoes[0].Guias.Should().Be("1 de 2 guias baixadas");
-        sessoes[1].Guias.Should().Be("guias 1 e 2 baixadas");
-        FichaDoBalcao.Guias([new CodigoFaturamento { Status = StatusCodigo.NaoAplicavel }]).Should().Be("sem guia a faturar");
+        sessoes.Should().OnlyContain(x => !x.Atendimento.Contains("guia"));
     }
 
     [Fact]
@@ -274,6 +272,7 @@ public class RecepcaoNovaUiTests
         linha[1].QuandoTexto.Should().Be("07/10 10:12");
         linha[1].Detalhe.Should().Be("WhatsApp · ana");
         linha[0].QuandoTexto.Should().Be("08/10");
+        linha[0].Detalhe.Should().NotContain("guia");
         FichaDoBalcao.DiaDoHorario(hoje, hoje).Should().Be(("HOJE", "15"));
         FichaDoBalcao.DiaDoHorario(new DateOnly(2026, 10, 22), hoje).Should().Be(("QUI", "22"));
     }

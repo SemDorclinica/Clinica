@@ -117,18 +117,6 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
     }
 
     [Fact]
-    public void Guias_em_aberto_nao_contam_o_particular_nem_o_estornado()
-    {
-        var atendimentos = new[]
-        {
-            new Atendimento { Codigos = [new() { Status = StatusCodigo.Aberto }, new() { Status = StatusCodigo.Baixado, DataBaixa = Hoje }] },
-            new Atendimento { Codigos = [new() { Status = StatusCodigo.NaoAplicavel }] },
-            new Atendimento { EstornadoEm = DateTime.Today, Codigos = [new() { Status = StatusCodigo.Aberto }] }
-        };
-        FichaDoBalcao.GuiasEmAberto(atendimentos).Should().Be(1);
-    }
-
-    [Fact]
     public void Comunicacao_le_o_consentimento_de_mensagens()
     {
         FichaDoBalcao.Comunicacao([]).Should().Be("—");

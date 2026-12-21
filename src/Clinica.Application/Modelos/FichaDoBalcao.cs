@@ -13,7 +13,7 @@ public sealed record ItemLinhaDoTempoBalcao(DateTime Quando, bool TemHora, strin
 }
 
 /// <summary>Uma sessão que aconteceu, na aba "Agenda e sessões".</summary>
-public sealed record SessaoDaFicha(DateOnly Data, string Atendimento, string Guias);
+public sealed record SessaoDaFicha(DateOnly Data, string Atendimento);
 
 /// <summary>
 /// O que a FICHA DO BALCÃO afirma (out/2026, mockup aprovado "4 · Ficha"). Pura, pela
@@ -52,27 +52,13 @@ public static class FichaDoBalcao
         return (sigla, dia.Day.ToString(CultureInfo.InvariantCulture));
     }
 
-    /// <summary>As sessões realizadas, da mais recente, com a situação das guias.</summary>
+    /// <summary>As sessões realizadas, da mais recente. Sem guia (dez/2026): o que conta é a sessão ter acontecido.</summary>
     public static IReadOnlyList<SessaoDaFicha> Sessoes(IEnumerable<Atendimento> atendimentos)
         => Realizadas(atendimentos)
             .OrderByDescending(a => a.Data).ThenByDescending(a => a.Id)
             .Select(a => new SessaoDaFicha(a.Data,
-                CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo),
-                Guias(a.Codigos)))
+                CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo)))
             .ToList();
-
-    /// <summary>"guias 1 e 2 baixadas" · "1 de 2 guias baixadas" · "sem guia (particular)".</summary>
-    public static string Guias(IEnumerable<CodigoFaturamento> codigos)
-    {
-        var faturaveis = codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
-        if (faturaveis.Count == 0) return "sem guia a faturar";
-        var baixadas = faturaveis.Count(c => c.DataBaixa is not null);
-        if (baixadas == faturaveis.Count)
-            return faturaveis.Count == 1 ? "guia baixada" : faturaveis.Count == 2 ? "guias 1 e 2 baixadas" : $"{baixadas} guias baixadas";
-        return baixadas == 0
-            ? (faturaveis.Count == 1 ? "guia a baixar" : $"{faturaveis.Count} guias a baixar")
-            : $"{baixadas} de {faturaveis.Count} guias baixadas";
-    }
 
     /// <summary>
     /// A linha do tempo: sessões, contatos e documentos, do mais recente, cortada em
@@ -88,7 +74,7 @@ public static class FichaDoBalcao
         foreach (var a in Realizadas(atendimentos))
             itens.Add(new ItemLinhaDoTempoBalcao(a.Data.ToDateTime(TimeOnly.MinValue), false,
                 $"Sessão de {CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo).ToLower(PtBr)}",
-                Guias(a.Codigos), "sessao"));
+                string.IsNullOrWhiteSpace(a.Numero) ? "realizada" : $"atendimento nº {a.Numero}", "sessao"));
 
         foreach (var c in contatos.Where(c => c.EnviadoEm is not null || c.RespondidoEm is not null))
         {
@@ -189,16 +175,6 @@ public static class FichaDoBalcao
             { Vigente: true } => "Mensagens autorizadas",
             var c => c.Situacao
         };
-
-    /// <summary>
-    /// Guias a FATURAR ainda sem baixa, nas sessões que aconteceram. ⚠️ A ficha WPF contava todo
-    /// código sem baixa — inclusive o `NaoAplicavel` do particular e o do atendimento estornado,
-    /// que nunca serão baixados: o número acusava pendência onde não há nenhuma.
-    /// </summary>
-    public static int GuiasEmAberto(IEnumerable<Atendimento> atendimentos)
-        => atendimentos.Where(a => !a.Estornado)
-            .SelectMany(a => a.Codigos)
-            .Count(c => c.Status != StatusCodigo.NaoAplicavel && c.DataBaixa is null);
 
     /// <summary>
     /// Um papel emitido na linha do tempo do balcão: o tipo, o número e quem assinou. O CANCELADO
