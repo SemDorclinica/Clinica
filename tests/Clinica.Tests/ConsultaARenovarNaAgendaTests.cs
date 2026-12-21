@@ -263,8 +263,8 @@ public class ConsultaARenovarNaAgendaTests : IDisposable
         InicioRecepcaoTela.ConsultasARenovarHoje(doisHorariosDoMesmo).Should().Be(1);
         InicioRecepcaoTela.ConsultasARenovarHoje(null).Should().BeNull();
 
-        var lido = InicioRecepcaoTela.ItensDoBalcao(0, null, 0, consultas: 1).Single(i => i.Chave == "consultas");
-        var falhou = InicioRecepcaoTela.ItensDoBalcao(0, null, 0, consultas: null).Single(i => i.Chave == "consultas");
+        var lido = InicioRecepcaoTela.ItensDoBalcao(null, 0, consultas: 1).Single(i => i.Chave == "consultas");
+        var falhou = InicioRecepcaoTela.ItensDoBalcao(null, 0, consultas: null).Single(i => i.Chave == "consultas");
         lido.Valor.Should().Be("1");
         lido.Detalhe.Should().Be("de pacientes que vêm hoje pelo convênio");
         falhou.Valor.Should().Be("—");
