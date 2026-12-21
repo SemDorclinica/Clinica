@@ -10,8 +10,7 @@ public sealed record NumerosDoMes(
     int DepositosSemConfirmar, decimal ValorDosDepositos,
     int ConveniosEmAberto, decimal ValorDosConvenios,
     int SemCategoria,
-    int ContasAPagarVencidas, decimal ValorAPagar,
-    int DiasDeCaixaSemConferir);
+    int ContasAPagarVencidas, decimal ValorAPagar);
 
 /// <summary>
 /// O LEITOR ÚNICO do dinheiro da Gestão (Contas a pagar/receber, dez/2026). As abas Hoje, Contas e Conferir perguntam
@@ -89,8 +88,6 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
 
         var depositos = (await new RecebiveisService(repo).EsperadosAsync(fim, ct))
             .Where(d => d.Previsao >= inicio && d.Previsao <= hoje).ToList();
-        var ultimoDia = fim < hoje ? fim : hoje;
-        var diasDeCaixa = ultimoDia < inicio ? [] : await new FechamentoCaixaService(repo).NaoConferidosAsync(inicio, ultimoDia, ct);
 
         return new NumerosDoMes(inicio,
             entradas.Sum(l => l.Valor), realizados.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor),
@@ -99,7 +96,6 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
             depositos.Count, depositos.Sum(d => d.Liquido),
             convenios.Count, convenios.Sum(c => c.Falta),
             realizados.Count(l => l.CategoriaFinanceiraId is null),
-            aPagar.Count, aPagar.Sum(l => l.Valor),
-            diasDeCaixa.Count);
+            aPagar.Count, aPagar.Sum(l => l.Valor));
     }
 }

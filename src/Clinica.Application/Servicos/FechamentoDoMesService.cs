@@ -7,7 +7,7 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Servicos;
 
 /// <summary>Para onde o "Ver" de uma pendência leva.</summary>
-public enum OndeResolver { CartaoAqui, Contas, Lancamentos, Caixa }
+public enum OndeResolver { CartaoAqui, Contas, Lancamentos }
 
 /// <summary>Um item do "Antes de fechar": está certo, ou o que falta e onde resolver. Avisa, não trava.</summary>
 public sealed record ItemDaConferencia(string Titulo, string Detalhe, bool Ok, OndeResolver Onde);
@@ -160,7 +160,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
             return glosa;
         }, ct);
 
-    /// <summary>O "Antes de fechar", puro: cinco perguntas, sempre as mesmas, com o que falta em cada uma.</summary>
+    /// <summary>O "Antes de fechar", puro: quatro perguntas, sempre as mesmas, com o que falta em cada uma.</summary>
     public static IReadOnlyList<ItemDaConferencia> Conferencia(NumerosDoMes n)
     {
         string Quantos(int q, string um, string varios) => q == 1 ? $"1 {um}" : $"{q.ToString(PtBr)} {varios}";
@@ -177,10 +177,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
                 n.ContasAPagarVencidas == 0, OndeResolver.Contas),
             new("Categorias", n.SemCategoria == 0 ? "Todos os lançamentos têm categoria"
                 : $"{Quantos(n.SemCategoria, "lançamento", "lançamentos")} sem categoria",
-                n.SemCategoria == 0, OndeResolver.Lancamentos),
-            new("Caixa em dinheiro", n.DiasDeCaixaSemConferir == 0 ? "Todos os dias com dinheiro foram conferidos"
-                : $"{Quantos(n.DiasDeCaixaSemConferir, "dia", "dias")} com dinheiro sem conferência",
-                n.DiasDeCaixaSemConferir == 0, OndeResolver.Caixa)
+                n.SemCategoria == 0, OndeResolver.Lancamentos)
         ];
     }
 

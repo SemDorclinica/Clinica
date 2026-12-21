@@ -397,10 +397,10 @@ public class ResumoDoDinheiroTests : IDisposable
     [Fact]
     public void A_conferencia_diz_o_que_falta_e_a_recusa_fala_com_quem_pode_ou_nao_reabrir()
     {
-        var limpo = new NumerosDoMes(Novembro, 0m, 0m, 0m, 0m, 0m, 0m, 0, 0m, 0, 0m, 0, 0, 0m, 0);
-        FechamentoDoMesService.Conferencia(limpo).Should().HaveCount(5).And.OnlyContain(i => i.Ok);
-        FechamentoDoMesService.Conferencia(limpo with { DiasDeCaixaSemConferir = 1, SemCategoria = 2 }).Where(i => !i.Ok).Select(i => i.Detalhe)
-            .Should().Equal("2 lançamentos sem categoria", "1 dia com dinheiro sem conferência");
+        var limpo = new NumerosDoMes(Novembro, 0m, 0m, 0m, 0m, 0m, 0m, 0, 0m, 0, 0m, 0, 0, 0m);
+        FechamentoDoMesService.Conferencia(limpo).Should().HaveCount(4).And.OnlyContain(i => i.Ok);
+        FechamentoDoMesService.Conferencia(limpo with { SemCategoria = 2 }).Where(i => !i.Ok).Select(i => i.Detalhe)
+            .Should().Equal("2 lançamentos sem categoria");
         FechamentoDoMesService.RecusaMesFechado(Novembro, true).Should().Contain("reabra o mês");
         FechamentoDoMesService.RecusaMesFechado(Novembro, false).Should().Contain("peça à gestão");
     }

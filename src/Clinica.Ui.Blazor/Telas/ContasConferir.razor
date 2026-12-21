@@ -307,12 +307,7 @@
 
     private async Task VerAsync(ItemDaConferencia item)
     {
-        var (chave, nome) = item.Onde switch
-        {
-            OndeResolver.Contas => ("contas", "Contas"),
-            OndeResolver.Caixa => ("fechamento-caixa", "Fechamento de caixa"),
-            _ => ("caixa", "Caixa")
-        };
+        var (chave, nome) = item.Onde == OndeResolver.Contas ? ("contas", "Contas") : ("caixa", "Caixa");
         if (!await Host.NavegarAsync(chave)) Notificacoes.Info($"Abra \"{nome}\" pelo menu.");
     }
 }
