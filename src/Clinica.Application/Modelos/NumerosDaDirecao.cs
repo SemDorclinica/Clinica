@@ -35,7 +35,8 @@ public static class NumerosDaDirecao
         "Quantas sessões o mês precisa para a margem média de cada uma pagar as despesas do mês.";
 
     public const string CaixaDoMes =
-        "O dinheiro que entrou menos o que saiu no mês, pela data do pagamento. Serve de conferência: não é o resultado.";
+        "O dinheiro que entrou menos o que saiu no mês, pela data do pagamento. O cartão conta no dia da venda; na "
+        + "Previsão de recebimento, conta no dia do depósito. Serve de conferência: não é o resultado.";
 
     public const string Ocupacao =
         "Minutos com paciente marcado sobre os minutos da jornada cadastrada, de 1º até hoje. Sem agenda no período, fica sem número.";

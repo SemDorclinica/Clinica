@@ -79,6 +79,8 @@ public class DreDoMesNaTelaTests
 
         DreDoMesNaTela.Resumo(d).Should().Contain("250,00").And.Contain("25%");
         DreDoMesNaTela.Resumo(Mes(12, 0m, 0m, ("Aluguel", 400m))).Should().Contain("vermelho");
+        DreDoMesNaTela.Resumo(d, emAndamento: true).Should().StartWith("Até hoje").And.Contain("250,00").And.NotContain("fecha");
+        DreDoMesNaTela.Resumo(Mes(12, 0m, 0m, ("Aluguel", 400m)), emAndamento: true).Should().Contain("faltam").And.NotContain("vermelho");
         DreDoMesNaTela.ResultadoContraCaixa(d, new ResultadoMensal(2026, 12, 100m, 0m, 0m, [], [])).Should().Contain("150,00").And.Contain("maior");
         DreDoMesNaTela.Csv(DreDoMesNaTela.Linhas(d, [])).Should().OnlyContain(l => l.Count == DreDoMesNaTela.CabecalhoDoCsv.Count);
     }

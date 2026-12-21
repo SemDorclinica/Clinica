@@ -14,7 +14,7 @@
 @using Clinica.Application.Modelos
 
 <div class="pagina @(Carregando && _dre is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Resultados" Titulo="Resultado do mês" Subtitulo="@(_dre is { } topo && !_dozeMeses ? DreDoMesNaTela.Resumo(topo) : "Quanto a clínica produziu, quanto custou e quanto sobrou.")">
+    <CabecalhoPagina Sobretitulo="Resultados" Titulo="Resultado do mês" Subtitulo="@(_dre is { } topo && !_dozeMeses ? DreDoMesNaTela.Resumo(topo, EmAndamento) : "Quanto a clínica produziu, quanto custou e quanto sobrou.")">
         <div class="segmentado" role="group" aria-label="Período">
             <button type="button" aria-pressed="@(!_dozeMeses ? "true" : "false")" @onclick="() => TrocarPeriodoAsync(false)">Mês</button>
             <button type="button" aria-pressed="@(_dozeMeses ? "true" : "false")" @onclick="() => TrocarPeriodoAsync(true)">12 meses</button>
@@ -157,6 +157,10 @@
                 {
                     <div class="rodape-lista">Algum mês anterior não pôde ser lido: a comparação fica incompleta.</div>
                 }
+                @if (EmAndamento)
+                {
+                    <div class="rodape-lista">@DreDoMesNaTela.MesEmAndamento</div>
+                }
                 <div class="rodape-lista">
                     @DreDoMesNaTela.ForaDaConta(d)
                     @if (d.AtendimentosSemPreco > 0 && Host.TemTela("precos-convenio"))
@@ -214,6 +218,7 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="rodape-lista">@DreDoMesNaTela.MargemSemInsumo</div>
             }
         </section>
     }
@@ -252,7 +257,16 @@
     protected override Task AoVoltarAsync() => CarregarAsync();
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
 
-    private Task TrocarMesAsync(DateOnly mes) { Mes = mes; return CarregarAsync(); }
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        Mes = mes;
+        // Número de outro mês não fica na tela com o nome do mês novo.
+        _dre = null;
+        _erroDre = null;
+        _ano = null;
+        _erroAno = null;
+        return CarregarAsync();
+    }
 
     private Task TrocarPeriodoAsync(bool dozeMeses)
     {

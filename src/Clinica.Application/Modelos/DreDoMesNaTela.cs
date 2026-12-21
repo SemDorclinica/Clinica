@@ -89,10 +89,22 @@ public static class DreDoMesNaTela
     /// <summary>"38%", ou "—" sem receita: percentual sobre zero não existe.</summary>
     public static string Percentual(decimal? fracao) => fracao is { } f ? f.ToString("P0", PtBr) : "—";
 
-    /// <summary>A frase de cima: o mês em uma linha.</summary>
-    public static string Resumo(DreGerencial d)
+    /// <summary>
+    /// O aviso do mês de hoje: a receita vai até hoje e as despesas são as do mês todo, e as colunas ao lado são de meses
+    /// fechados. Sem ele, todo começo de mês pareceria prejuízo.
+    /// </summary>
+    public const string MesEmAndamento =
+        "Mês em andamento: a receita vai até hoje, e as despesas já são as lançadas para o mês todo. O mês anterior e a "
+        + "média são de meses inteiros.";
+
+    /// <summary>A frase de cima: o mês em uma linha. O mês de hoje ainda não fechou, e a frase não diz que fechou.</summary>
+    public static string Resumo(DreGerencial d, bool emAndamento = false)
     {
         if (d.Vazio) return "Nada produzido e nenhuma despesa lançada neste mês.";
+        if (emAndamento)
+            return d.Resultado < 0m
+                ? $"Até hoje, faltam {Dinheiro(-d.Resultado)} para cobrir as despesas do mês."
+                : $"Até hoje, o mês cobre as despesas e sobram {Dinheiro(d.Resultado)}.";
         if (d.Resultado < 0m) return $"O mês fecha {Dinheiro(-d.Resultado)} no vermelho.";
         return $"O mês fecha com {Dinheiro(d.Resultado)}" + (d.MargemDoResultado is { } m ? $", {Percentual(m)} da receita." : ".");
     }
@@ -113,6 +125,10 @@ public static class DreDoMesNaTela
     public static string ForaDaConta(DreGerencial d)
         => (DreGerencialNaTela.SemPreco(d) is { } s ? s + " " : string.Empty)
            + "O material usado nas sessões não é descontado aqui: a compra dele já está nas despesas do mês em que foi feita.";
+
+    /// <summary>Por que a margem por sessão daqui é maior que a de Indicadores e metas.</summary>
+    public const string MargemSemInsumo =
+        "Esta margem por sessão não desconta o insumo. A de Indicadores e metas desconta, por isso é menor.";
 
     /// <summary>As linhas do CSV para o contador: a mesma tabela da tela.</summary>
     public static IReadOnlyList<IReadOnlyList<string>> Csv(IReadOnlyList<LinhaDaDre> linhas)
