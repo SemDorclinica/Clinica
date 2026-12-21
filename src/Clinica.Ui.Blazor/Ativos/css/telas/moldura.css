@@ -47,6 +47,15 @@
 .moldura-submenu button.ativo .moldura-item-rotulo{color:var(--acento);font-weight:600}
 .moldura-item-descricao{font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1.35}
 
+/* O menu Gestão em quatro colunas por área (21/12/2026): os mesmos itens, com o título da área em cima. */
+.moldura-submenu.em-colunas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);
+  width:min(980px,calc(100vw - 190px));max-width:none;padding:var(--space-3)}
+.moldura-coluna ul{list-style:none;margin:0;padding:0}
+.moldura-coluna-titulo{display:block;padding:0 var(--space-3) var(--space-1);font-size:var(--text-small-size);font-weight:600;color:var(--texto-secundario)}
+.moldura-colunas-rodape{grid-column:1/-1;border-top:1px solid var(--borda);padding:var(--space-2) var(--space-3) 0;
+  font-size:var(--text-small-size);color:var(--texto-secundario)}
+.moldura-colunas-rodape kbd{font:inherit;padding:0 4px;border:1px solid var(--borda);border-radius:var(--radius-pequeno);background:var(--fundo)}
+
 /* ---------- Busca de telas (Ctrl+F) ---------- */
 .moldura-busca{position:relative;flex:1 1 160px;min-width:120px;max-width:320px;margin-left:auto}
 .moldura-busca .campo{border-radius:var(--radius-pilula);height:36px}
@@ -58,6 +67,8 @@
 .moldura-resultados button:hover{background:var(--fundo)}
 /* A linha marcada pelas setas é a que o Enter abre: a mesma pílula azul do item ativo do menu. */
 .moldura-resultados button.marcado{background:var(--acento-suave)}
+/* Ctrl K: "Fazer" e "Ir para" separam as ações das telas. */
+.moldura-resultados-grupo{padding:var(--space-2) var(--space-3) var(--space-1);font-size:var(--text-small-size);font-weight:600;color:var(--texto-secundario)}
 .moldura-sem-resultado{padding:var(--space-2) var(--space-3);color:var(--texto-secundario)}
 
 /* ---------- Ações à direita ---------- */
@@ -181,6 +192,10 @@
   .moldura-topo.navegacao-v2 .moldura-usuario-nome{max-width:120px}
 }
 
+@media (min-width:641px) and (max-width:960px){
+  .moldura-submenu.em-colunas{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 /* Celular (nov/2026, a gestão no navegador). Os apps do computador nunca chegam a 640 px; quem
    chega é o portal no celular. O cabeçalho fica numa linha (marca, busca, conta), as ÁREAS descem
    para uma barra fixa embaixo — ao alcance do polegar — e as abas deslizam de lado numa linha só. */
@@ -202,6 +217,9 @@
   .moldura-submenu{position:fixed;left:var(--space-2);right:var(--space-2);top:auto;
     bottom:calc(64px + env(safe-area-inset-bottom,0px));max-width:none;max-height:60dvh;overflow-y:auto}
   .moldura-submenu button{min-height:44px}
+  /* Em colunas no celular: uma embaixo da outra, com o título de cada área, e a lista rola. */
+  .moldura-submenu.em-colunas{grid-template-columns:1fr;width:auto;padding:var(--space-2);max-height:70dvh}
+  .moldura-submenu.em-colunas .moldura-colunas-rodape{display:none}
   .moldura-corpo{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
   .moldura-abas{flex-wrap:nowrap;overflow-x:auto;padding:0 var(--space-2);scrollbar-width:none}
   .moldura-abas button{flex:none;white-space:nowrap}

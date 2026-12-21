@@ -46,7 +46,7 @@ window.clinicaAtalhos = {
         return false;
     }
 };
-// A MOLDURA (out/2026): Ctrl+F põe o cursor na busca de telas, Ctrl+B leva o foco ao
+// A MOLDURA (out/2026): Ctrl+F e Ctrl+K (21/12/2026, "Ir para ou fazer") põem o cursor na busca de telas, Ctrl+B leva o foco ao
 // menu do topo e Esc fecha o que estiver sobreposto (menu, sino, conta, busca). Os
 // mesmos atalhos que a janela WPF tinha — com o navegador em foco, só a página os ouve.
 window.clinicaMoldura = {
@@ -54,7 +54,7 @@ window.clinicaMoldura = {
         var self = this;
         document.addEventListener('keydown', function (e) {
             var k = (e.key || '').toLowerCase();
-            if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'f') {
+            if ((e.ctrlKey || (e.metaKey && k === 'k')) && !e.altKey && !e.shiftKey && (k === 'f' || k === 'k')) {
                 var campo = document.getElementById('pesquisa-global');
                 if (campo) { e.preventDefault(); campo.focus(); campo.select(); }
             } else if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'b') {

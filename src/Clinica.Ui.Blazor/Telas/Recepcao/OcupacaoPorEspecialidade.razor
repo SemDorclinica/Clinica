@@ -16,8 +16,8 @@
 @using Clinica.Application.Servicos
 @inherits TelaBase
 
-<div class="pagina rec-ocesp @(Carregando && _mapa is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="Ocupação por tipo de atendimento"
+<div class="pagina @(Embutida ? "embutida" : null) rec-ocesp @(Carregando && _mapa is not null ? "carregando" : null)">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Recepção · Agenda" Titulo="Ocupação por tipo de atendimento"
                      Subtitulo="Quantos horários sobram em cada tipo de atendimento, dia a dia — e quantas coletas de preventivo ainda cabem.">
         <span class="rec-ocesp-periodo">
             <button type="button" class="botao icone" @onclick="() => MudarSemanaAsync(-1)" title="Duas semanas antes" aria-label="Duas semanas antes"><Icone Nome="esquerda" /></button>
@@ -167,6 +167,9 @@
 </div>
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+
     private sealed record Escolha(string Tipo, string Dia, string? Quem, CelulaDeOcupacao? Celula,
         VagasDePreventivoNoDia? Preventivo, IReadOnlyList<ColetaMarcada> Coletas, IReadOnlyList<VagasDePreventivoNoDia> Proximos);
 

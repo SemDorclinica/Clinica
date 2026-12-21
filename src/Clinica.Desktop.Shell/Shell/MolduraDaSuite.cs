@@ -106,9 +106,11 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 
     // O "WhatsApp" leva o número de quem espera resposta (25/10, R8 — EsperaNoWhatsAppShell).
     private ItemDaBarra Item(ItemMenuModulo i)
-        => new(i.Chave, i.Rotulo, string.IsNullOrWhiteSpace(i.DescricaoMenu) ? null : i.DescricaoMenu, i.EstaAtivo,
+        => new(i.Chave, i.Rotulo, NavegacaoGerenteV2.ColunaDe(i.Chave)?.Descricao
+                ?? (string.IsNullOrWhiteSpace(i.DescricaoMenu) ? null : i.DescricaoMenu), i.EstaAtivo,
             i.Chave == Clinica.Application.Servicos.ConversaNoCrm.ChaveDaAba ? _vm.ContadorDoWhatsApp
-            : _contadores.TryGetValue(i.Chave, out var n) ? ContadoresDosSetoresService.Rotulo(n) : null);
+            : _contadores.TryGetValue(i.Chave, out var n) ? ContadoresDosSetoresService.Rotulo(n) : null,
+            NavegacaoGerenteV2.ColunaDe(i.Chave)?.Coluna);
 
     public IReadOnlyList<AbaDaTela> Abas => _vm.TelaAtual is TelaComAbas abas
         ? abas.Rotulos.Select((r, i) => new AbaDaTela(r, i == abas.Selecionada)).ToList()
@@ -126,7 +128,8 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
     }
     public bool PesquisaAberta => _vm.PesquisaAberta;
     public IReadOnlyList<ResultadoDaPesquisa> ResultadosPesquisa => _vm.ResultadosPesquisa
-        .Select(r => new ResultadoDaPesquisa(r.Rotulo, r.Caminho, r)).ToList();
+        .Select(r => new ResultadoDaPesquisa(r.Rotulo, r.Caminho, r, NavegacaoGerenteV2.ColunaDe(r.Item.Chave)?.Coluna, r.Acao is not null)).ToList();
+    public bool BuscaComAcoes => _vm.BuscaComAcoes;
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
         => _vm.NavegarResultadoCommand.Execute(resultado?.Alvo as ResultadoPesquisa);
     public void FecharPesquisa() => _vm.FecharPesquisaCommand.Execute(null);

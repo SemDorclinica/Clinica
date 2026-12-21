@@ -76,19 +76,6 @@
   ],
   "itens": [
    {
-    "chave": "acessos",
-    "rotulo": "Acessos",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "GerenciarUsuarios"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "AcessosDaClinica"
-   },
-   {
     "chave": "agenda",
     "rotulo": "Agenda",
     "descricao": null,
@@ -106,10 +93,6 @@
      {
       "rotulo": "Visão geral",
       "chave": "ocupacao-agenda"
-     },
-     {
-      "rotulo": "Por tipo de atendimento",
-      "chave": "ocupacao-especialidade"
      },
      {
       "rotulo": "Grade",
@@ -136,6 +119,20 @@
     "componente": "ConfirmacoesDeAgenda"
    },
    {
+    "chave": "agenda-pendencias",
+    "rotulo": "Faltas e pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAgenda",
+     "VerProntuario"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FaltasEPendencias"
+   },
+   {
     "chave": "agenda-recepcao",
     "rotulo": "Agenda",
     "descricao": null,
@@ -147,19 +144,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "GradeDaAgenda"
-   },
-   {
-    "chave": "agenda-sem-evolucao",
-    "rotulo": "Sessões sem evolução da equipe",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerProntuario"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "SessoesSemEvolucaoDaEquipe"
    },
    {
     "chave": "agenda-semana-equipe",
@@ -210,19 +194,6 @@
      }
     ],
     "componente": null
-   },
-   {
-    "chave": "auditoria",
-    "rotulo": "Auditoria",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerAuditoria"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "TrilhaDeAuditoria"
    },
    {
     "chave": "auditoria-atendimento",
@@ -281,10 +252,11 @@
     "rotulo": "Configurações da clínica",
     "descricao": null,
     "oculto": false,
-    "requer": [
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
      "GerenciarUsuarios"
     ],
-    "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ConfiguracoesDaClinica"
@@ -297,20 +269,7 @@
     "requer": [],
     "requerAlgum": [],
     "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Auditoria",
-      "chave": "auditoria"
-     },
-     {
-      "rotulo": "Documentos emitidos",
-      "chave": "documentos-emitidos"
-     },
-     {
-      "rotulo": "Guarda do prontuário",
-      "chave": "guarda-prontuario"
-     }
-    ],
+    "abas": [],
     "componente": null
    },
    {
@@ -700,10 +659,6 @@
       "chave": "configuracoes"
      },
      {
-      "rotulo": "Acessos",
-      "chave": "acessos"
-     },
-     {
       "rotulo": "Importar pacientes",
       "chave": "importar-pacientes"
      }
@@ -814,19 +769,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "DocumentosDaRecepcao"
-   },
-   {
-    "chave": "documentos-emitidos",
-    "rotulo": "Documentos emitidos",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerDocumentos"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "DocumentosEmitidos"
    },
    {
     "chave": "enfermagem",
@@ -985,19 +927,6 @@
     "componente": "ExtratoDoBanco"
    },
    {
-    "chave": "faturamento-parametros",
-    "rotulo": "Regras e catálogos TISS",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "ConfigurarFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ConfiguracoesFaturamento"
-   },
-   {
     "chave": "ficha-balcao",
     "rotulo": "Ficha do paciente",
     "descricao": null,
@@ -1103,20 +1032,6 @@
     "componente": "FluxoNaProjecao"
    },
    {
-    "chave": "folgas-ferias",
-    "rotulo": "Folgas e férias",
-    "descricao": null,
-    "oculto": true,
-    "requer": [],
-    "requerAlgum": [
-     "EditarAgenda",
-     "GerenciarEquipe"
-    ],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "FolgasEFerias"
-   },
-   {
     "chave": "fornecedores",
     "rotulo": "Fornecedores",
     "descricao": null,
@@ -1167,19 +1082,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "PrevisaoPorConvenioEFaixa"
-   },
-   {
-    "chave": "guarda-prontuario",
-    "rotulo": "Guarda do prontuário",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerAuditoria"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "GuardaDoProntuario"
    },
    {
     "chave": "importar-pacientes",
@@ -1271,19 +1173,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "VisaoGeralDaAgenda"
-   },
-   {
-    "chave": "ocupacao-especialidade",
-    "rotulo": "Ocupação por tipo de atendimento",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerAgenda"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "OcupacaoPorEspecialidade"
    },
    {
     "chave": "origens-pacientes",
@@ -1421,6 +1310,20 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "PedidosDaEnfermagem"
+   },
+   {
+    "chave": "pessoas-acessos",
+    "rotulo": "Pessoas e acessos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PessoasEAcessos"
    },
    {
     "chave": "plano-contas",
@@ -1603,6 +1506,20 @@
     "componente": null
    },
    {
+    "chave": "registros",
+    "rotulo": "Registros",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAuditoria",
+     "VerDocumentos"
+    ],
+    "perfilExclusivo": "Gerente",
+    "abas": [],
+    "componente": "Registros"
+   },
+   {
     "chave": "relacionamento",
     "rotulo": "Relacionamento",
     "descricao": null,
@@ -1737,11 +1654,13 @@
    {
     "chave": "v2-administracao",
     "rotulo": "Administração",
-    "descricao": null,
+    "descricao": "Pessoas e acessos, configurações e registros",
+    "coluna": "Operação",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
      "ConfigurarFaturamento",
+     "GerenciarEquipe",
      "GerenciarUsuarios",
      "VerAuditoria",
      "VerDocumentos"
@@ -1749,28 +1668,16 @@
     "perfilExclusivo": null,
     "abas": [
      {
+      "rotulo": "Pessoas e acessos",
+      "chave": "pessoas-acessos"
+     },
+     {
       "rotulo": "Configurações",
       "chave": "configuracoes"
      },
      {
-      "rotulo": "Acessos",
-      "chave": "acessos"
-     },
-     {
-      "rotulo": "Regras TISS",
-      "chave": "faturamento-parametros"
-     },
-     {
-      "rotulo": "Documentos emitidos",
-      "chave": "documentos-emitidos"
-     },
-     {
-      "rotulo": "Histórico de alterações",
-      "chave": "auditoria"
-     },
-     {
-      "rotulo": "Guarda do prontuário",
-      "chave": "guarda-prontuario"
+      "rotulo": "Registros",
+      "chave": "registros"
      }
     ],
     "componente": null,
@@ -1784,7 +1691,8 @@
    {
     "chave": "v2-agenda",
     "rotulo": "Agenda",
-    "descricao": null,
+    "descricao": "Ocupação, a equipe na semana, faltas e pendências",
+    "coluna": "Operação",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -1794,28 +1702,16 @@
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Dia",
-      "chave": "fila"
-     },
-     {
-      "rotulo": "Grade",
-      "chave": "agenda-recepcao"
-     },
-     {
-      "rotulo": "Semana da equipe",
-      "chave": "agenda-semana-equipe"
-     },
-     {
       "rotulo": "Ocupação",
       "chave": "ocupacao-agenda"
      },
      {
-      "rotulo": "Ocupação por tipo",
-      "chave": "ocupacao-especialidade"
+      "rotulo": "Equipe na semana",
+      "chave": "agenda-semana-equipe"
      },
      {
-      "rotulo": "Sem evolução",
-      "chave": "agenda-sem-evolucao"
+      "rotulo": "Faltas e pendências",
+      "chave": "agenda-pendencias"
      }
     ],
     "componente": null
@@ -1823,7 +1719,8 @@
    {
     "chave": "v2-contas",
     "rotulo": "Contas a pagar/receber",
-    "descricao": null,
+    "descricao": "O que pagar, o que receber e o que conferir",
+    "coluna": "Dinheiro",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -1859,7 +1756,8 @@
    {
     "chave": "v2-convenios",
     "rotulo": "Convênios",
-    "descricao": null,
+    "descricao": "O que cada convênio deve, preços e prazos",
+    "coluna": "Convênios e repasse",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -1898,11 +1796,11 @@
    {
     "chave": "v2-equipe-repasse",
     "rotulo": "Equipe e repasse",
-    "descricao": null,
+    "descricao": "Fechar o repasse do mês, valores e profissionais",
+    "coluna": "Convênios e repasse",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "EditarAgenda",
      "GerenciarEquipe",
      "VerFaturamento",
      "VerFinanceiro"
@@ -1920,10 +1818,6 @@
      {
       "rotulo": "Repasse",
       "chave": "repasse-do-mes"
-     },
-     {
-      "rotulo": "Folgas e férias",
-      "chave": "folgas-ferias"
      }
     ],
     "componente": null
@@ -1931,7 +1825,8 @@
    {
     "chave": "v2-estoque",
     "rotulo": "Estoque e compras",
-    "descricao": null,
+    "descricao": "O que falta, o que vence e o que comprar",
+    "coluna": "Operação",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -1979,7 +1874,8 @@
    {
     "chave": "v2-resultados",
     "rotulo": "Resultados e projeções",
-    "descricao": null,
+    "descricao": "Resultado do mês, previsão, indicadores e metas",
+    "coluna": "Direção",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -2018,7 +1914,8 @@
    {
     "chave": "v2-visao-geral",
     "rotulo": "Visão geral",
-    "descricao": null,
+    "descricao": "Quanto entra e o que precisa de você hoje",
+    "coluna": "Direção",
     "oculto": false,
     "requer": [],
     "requerAlgum": [
@@ -2061,11 +1958,112 @@
    }
   ],
   "substituidas": {
+   "acessos": "pessoas-acessos",
+   "agenda-sem-evolucao": "agenda-pendencias",
+   "auditoria": "registros",
    "caixa-do-dia": "contas",
    "custo-transacao": "contas",
+   "documentos-emitidos": "registros",
+   "faturamento-parametros": "configuracoes",
    "fechamento-caixa": "contas",
+   "folgas-ferias": "agenda-semana-equipe",
+   "guarda-prontuario": "registros",
    "inadimplencia": "contas",
+   "ocupacao-especialidade": "ocupacao-agenda",
    "taxas": "contas"
-  }
+  },
+  "acoes": [
+   {
+    "id": "receber-compra",
+    "rotulo": "Receber compra",
+    "tela": "estoque-compras",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "compra",
+     "nota",
+     "fornecedor",
+     "entrada",
+     "insumo",
+     "estoque"
+    ]
+   },
+   {
+    "id": "lancar-movimento",
+    "rotulo": "Lançar movimento do estoque",
+    "tela": "estoque-movimentos",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "saída",
+     "perda",
+     "entrada",
+     "baixa",
+     "insumo"
+    ]
+   },
+   {
+    "id": "contar-estoque",
+    "rotulo": "Contar estoque",
+    "tela": "estoque-movimentos",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "inventário",
+     "contagem",
+     "acerto"
+    ]
+   },
+   {
+    "id": "nova-pessoa",
+    "rotulo": "Nova pessoa",
+    "tela": "pessoas-acessos",
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "palavras": [
+     "usuário",
+     "login",
+     "funcionário",
+     "profissional",
+     "cadastrar",
+     "acesso",
+     "senha"
+    ]
+   },
+   {
+    "id": "lancar-folga",
+    "rotulo": "Lançar folga ou férias",
+    "tela": "agenda-semana-equipe",
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "palavras": [
+     "ausência",
+     "afastamento",
+     "férias",
+     "folga",
+     "atestado"
+    ]
+   },
+   {
+    "id": "importar-pacientes",
+    "rotulo": "Importar pacientes",
+    "tela": "importar-pacientes",
+    "requerAlgum": [
+     "EditarPaciente"
+    ],
+    "palavras": [
+     "planilha",
+     "csv",
+     "importação"
+    ]
+   }
+  ]
  }
 ]

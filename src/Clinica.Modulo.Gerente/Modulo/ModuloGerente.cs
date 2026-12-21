@@ -123,6 +123,12 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveDemonstrativos = "demonstrativos-convenio";
     /// <summary>Repasse do mês pelo ATENDIMENTO (18/12/2026): sessões × regra, apurar e cancelar.</summary>
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
+    /// <summary>Gestão nova (21/12/2026): faltas, confirmações e sessões sem evolução numa página.</summary>
+    public const string ChavePendenciasDaAgenda = "agenda-pendencias";
+    /// <summary>Gestão nova (21/12/2026): login e cadastro de atendimento da mesma pessoa na mesma ficha.</summary>
+    public const string ChavePessoas = "pessoas-acessos";
+    /// <summary>Gestão nova (21/12/2026): alterações, documentos emitidos e guarda do prontuário num filtro só.</summary>
+    public const string ChaveRegistros = "registros";
 
     public string Nome => "Direção";
 
@@ -255,7 +261,7 @@ public sealed class ModuloGerente : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveConfiguracoes, Rotulo = "Configurações da clínica", Glifo = "\uE713", Icone = "engr",
-            Grupo = GrupoSidebar.Direcao, Requer = Permissao.GerenciarUsuarios
+            Grupo = GrupoSidebar.Direcao, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento
         },
         new ItemMenuModulo
         {
@@ -421,6 +427,26 @@ public sealed class ModuloGerente : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
+        new ItemMenuModulo
+        {
+            Chave = ChavePendenciasDaAgenda, Rotulo = "Faltas e pendências", Glifo = "\uE787", Icone = "cal",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.VerAgenda | Permissao.VerProntuario, Oculto = true
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChavePessoas, Rotulo = "Pessoas e acessos", Glifo = "\uE716", Icone = "pessoas",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe, Oculto = true
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChaveRegistros, Rotulo = "Registros", Glifo = "\uE8F1", Icone = "doc",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.VerAuditoria | Permissao.VerDocumentos, Oculto = true,
+            // É tela da direção (os documentos da clínica INTEIRA): a Recepção tem VerDocumentos e não a alcança pelo endereço.
+            PerfilExclusivo = PerfilAcesso.Gerente
+        },
+
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
         new ItemMenuModulo
@@ -477,6 +503,9 @@ public sealed class ModuloGerente : IModuloApp
         ChaveFornecedores => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fornecedores), servicos),
         ChaveDemonstrativos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Demonstrativos), servicos),
         ChaveRepasseDoMes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
+        ChavePendenciasDaAgenda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FaltasEPendencias), servicos),
+        ChavePessoas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PessoasEAcessos), servicos),
+        ChaveRegistros => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Registros), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };

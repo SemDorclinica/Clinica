@@ -4,7 +4,7 @@ using System.Text;
 namespace Clinica.Application.Modelos;
 
 /// <summary>
-/// A régua do "Buscar tela (Ctrl+F)" da moldura (homologação R2, dez/2026 — R2-D1 e R2-D2).
+/// A régua da busca da moldura, "Ir para ou fazer" (Ctrl K; no aplicativo também Ctrl+F) (homologação R2, dez/2026 — R2-D1 e R2-D2).
 ///
 /// - SEM ACENTO e sem caixa: "convenio" acha "Consultas de convênio"; "ferias" acha o que fala de férias.
 ///   Quem digita no balcão não para para pôr acento.
@@ -23,7 +23,7 @@ public static class BuscaDeTelas
         ["documentos"] = ["recibo", "declaração", "declaracao", "atestado", "comprovante", "termo", "documento", "nota", "segunda via"],
         ["pagamentos-recepcao"] = ["caixa", "receber", "recebimento", "pagamento", "pix", "cartão", "dinheiro", "recibo", "cobrar"],
         ["agenda-recepcao"] = ["férias", "feriado", "folga", "fechar agenda", "fechar a agenda", "bloquear", "bloqueio", "horários e travas", "grade"],
-        ["ocupacao-agenda"] = ["férias", "feriado", "fechar agenda", "ocupação", "semana"],
+        ["ocupacao-agenda"] = ["férias", "feriado", "fechar agenda", "ocupação", "semana", "tipo de atendimento", "por especialidade"],
         ["fila"] = ["hoje", "chegada", "chegou", "fila", "recepcionar"],
         ["pacientes-recepcao"] = ["cadastro", "ficha", "paciente", "cadastrar"],
         ["marcar-horario"] = ["agendar", "marcar", "marcação", "encaixe", "horário"],
@@ -37,12 +37,19 @@ public static class BuscaDeTelas
         ["precos-particular"] = ["preço", "valor", "tabela de preço", "valor da sessao"],
         ["consultorio-semana"] = ["semana", "minha semana", "profissional"],
         // A porta da equipe da mesma tela (D69): "semana da equipe" acha a que mostra a clínica inteira.
-        ["agenda-semana-equipe"] = ["semana", "semana da equipe", "equipe"],
+        ["agenda-semana-equipe"] = ["semana", "semana da equipe", "equipe", "ferias", "folga", "ausencia", "afastamento", "escala", "quem esta fora"],
+        ["agenda-pendencias"] = ["sem evolução", "evolução pendente", "faltas", "faltou", "cancelamento", "confirmação", "sem confirmação", "equipe"],
         ["agenda-sem-evolucao"] = ["sem evolução", "evolução pendente", "equipe"],
         ["ajuda"] = ["dúvida", "suporte", "como fazer", "férias"],
         // As da direção (G3-D1, homologação de 11/12/2026).
         ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],
-        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social"],
+        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social", "tiss", "tuss", "códigos", "regras do convênio", "integrações"],
+        // A Administração da Gestão nova (21/12/2026): as palavras das telas que viraram uma só.
+        ["pessoas-acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador", "acessos", "profissional", "funcionário", "equipe"],
+        ["registros"] = ["auditoria", "histórico", "histórico de alterações", "log", "quem fez", "trilha", "documentos emitidos", "recibo", "segunda via", "guarda do prontuário", "prontuário"],
+        ["estoque-saldos"] = ["insumo", "material", "validade", "vencido", "lote", "mínimo"],
+        ["estoque-movimentos"] = ["inventário", "contagem", "contar estoque", "entrada", "saida", "perda", "estornar"],
+        ["estoque-compras"] = ["compra", "repor", "nota de compra", "fornecedor", "receber compra"],
         ["importar-pacientes"] = ["planilha", "csv", "importação"],
         ["auditoria"] = ["histórico", "log", "quem fez", "trilha"],
         ["metas"] = ["objetivo", "meta"],

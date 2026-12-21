@@ -5,7 +5,7 @@ using Xunit;
 namespace Clinica.Gestao.Web.Tests;
 
 /// <summary>
-/// A busca da moldura (Ctrl+F) no Gerente v2 (dez/2026): os setores e as abas ganharam rótulos novos
+/// A busca da moldura ("Ir para ou fazer", Ctrl K e Ctrl+F) no Gerente v2 (dez/2026): os setores e as abas ganharam rótulos novos
 /// ("Contas a pagar/receber", "Em aberto", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
 /// menu MOSTRA — senão a pessoa lê o rótulo na barra, digita e não encontra.
 /// </summary>
@@ -19,22 +19,100 @@ public sealed class BuscaDaMolduraV2Tests
 
     /// <summary>
     /// D70 (homologação 19/12/2026, F11.3): na v2, quem também atende via dois "Meu dia" na barra — o do Clínico,
-    /// que abre a tela da gestão, e a porta que sai para o posto. A porta passa a se chamar "Consultório".
+    /// que abre a tela da gestão, e a porta que sai para o posto. Desde 21/12/2026 (nova Gestão) a porta é a PRIMEIRA
+    /// linha do Clínico, "Abrir o consultório": a barra fica com as três áreas, numa linha só.
     /// </summary>
     [Fact]
-    public void Na_v2_a_porta_do_posto_se_chama_Consultorio_e_o_Meu_dia_fica_so_no_Clinico()
+    public void Na_v2_a_porta_do_posto_e_a_primeira_linha_do_Clinico_e_o_Meu_dia_fica_so_no_Clinico()
     {
         var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente });
-        var v2 = new MolduraDaGestao(CatalogoV2, sessao, () => { }, () => { }) { NavegacaoV2 = true };
-        var porta = v2.Barra[^1];
-        Assert.Equal("Consultório", porta.Rotulo);
-        Assert.Equal("Consultório", porta.Direto?.Rotulo);
-        Assert.Equal(MolduraDaGestao.ChaveDoPosto, porta.Direto?.Chave);
-        Assert.DoesNotContain(v2.Barra, g => g.Direto?.Rotulo == "Meu dia");
+        var abriu = 0;
+        var v2 = new MolduraDaGestao(CatalogoV2, sessao, () => { }, () => abriu++) { NavegacaoV2 = true };
+        Assert.Equal(["Gestão", "Recepção", "Clínico"], v2.Barra.Select(g => g.Rotulo));
+        var porta = v2.Barra[^1].Itens[0];
+        Assert.Equal("Abrir o consultório", porta.Rotulo);
+        Assert.Equal(MolduraDaGestao.ChaveDoPosto, porta.Chave);
+        Assert.DoesNotContain(v2.Barra, g => g.Direto is not null);
+        v2.Navegar(MolduraDaGestao.ChaveDoPosto);
+        Assert.Equal(1, abriu);
+        // Sem o posto, a linha não existe.
+        Assert.DoesNotContain(Gerente().Barra.SelectMany(g => g.Itens), i => i.Chave == MolduraDaGestao.ChaveDoPosto);
 
-        // Na navegação de sempre a porta segue "Meu dia".
+        // Na navegação de sempre a porta segue "Meu dia", no fim da barra.
         var v1 = new MolduraDaGestao(CatalogoDaGestao.Embutido(), sessao, () => { }, () => { });
         Assert.Equal("Meu dia", v1.Barra[^1].Rotulo);
+    }
+
+    /// <summary>Nova Gestão (21/12/2026): o menu Gestão em quatro colunas, cada setor numa só, com a linha do que há dentro.</summary>
+    [Fact]
+    public void O_menu_Gestao_tem_quatro_colunas_e_so_ele()
+    {
+        var m = Gerente();
+        var gestao = m.Barra.Single(g => g.Rotulo == "Gestão");
+        Assert.Equal(new[] { "Convênios e repasse", "Dinheiro", "Direção", "Operação" }.Order(), gestao.Itens.Select(i => i.Coluna!).Distinct().Order());
+        Assert.All(gestao.Itens, i => Assert.False(string.IsNullOrWhiteSpace(i.Coluna) || string.IsNullOrWhiteSpace(i.Descricao), i.Rotulo));
+        Assert.Equal(["v2-agenda", "v2-estoque", "v2-administracao"], gestao.Itens.Where(i => i.Coluna == "Operação").Select(i => i.Chave));
+        Assert.All(m.Barra.Where(g => g.Rotulo != "Gestão").SelectMany(g => g.Itens), i => Assert.Null(i.Coluna));
+    }
+
+    /// <summary>Ctrl K: a ação aparece em cima, abre a tela que a resolve e leva o pedido do formulário.</summary>
+    [Theory]
+    [InlineData("receber compra", "receber-compra", "estoque-compras")]
+    [InlineData("compra", "receber-compra", "estoque-compras")]
+    [InlineData("contagem", "contar-estoque", "estoque-movimentos")]
+    [InlineData("perda", "lancar-movimento", "estoque-movimentos")]
+    [InlineData("funcionario", "nova-pessoa", "pessoas-acessos")]
+    [InlineData("ferias", "lancar-folga", "agenda-semana-equipe")]
+    public void A_busca_acha_a_acao_e_abre_a_tela_com_o_pedido(string busca, string acao, string tela)
+    {
+        string? pedido = null;
+        var m = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }) { NavegacaoV2 = true, PedirAcao = id => pedido = id };
+        Assert.True(m.BuscaComAcoes);
+        m.TextoPesquisa = busca;
+        var achada = m.ResultadosPesquisa.First(r => r.Acao && r.Alvo is CatalogoDaGestao.Acao a && a.Id == acao);
+        m.AbrirResultado(achada);
+        Assert.Equal(tela, m.ChaveAtual);
+        Assert.Equal(acao, pedido);
+        Assert.Equal("", m.TextoPesquisa);
+        Assert.Null(m.FalhaDaTela);
+    }
+
+    [Fact]
+    public void Acao_sem_permissao_nao_aparece_e_toda_acao_tem_tela_numa_aba_ou_atalho()
+    {
+        // Quem não alcança o Estoque nem as Pessoas não vê "Receber compra" nem "Nova pessoa".
+        var recepcao = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 8, Nome = "Balcão", Login = "balcao", Perfil = PerfilAcesso.Recepcao }),
+            () => { }) { NavegacaoV2 = true };
+        foreach (var busca in new[] { "receber compra", "nova pessoa", "importar pacientes" })
+        {
+            recepcao.TextoPesquisa = busca;
+            Assert.DoesNotContain(recepcao.ResultadosPesquisa, r => r.Acao);
+        }
+        Assert.NotEmpty(CatalogoV2.Acoes);
+        foreach (var a in CatalogoV2.Acoes) Assert.NotNull(CatalogoV2.ItemDe(a.Tela)?.Tela);
+        Assert.Empty(CatalogoDaGestao.Embutido().Acoes);
+    }
+
+    /// <summary>As telas que viraram parte de outra (21/12/2026, área Operação): o endereço antigo abre a aba nova, com o recado.</summary>
+    [Theory]
+    [InlineData("acessos", "pessoas-acessos", "Administração", "Pessoas e acessos")]
+    [InlineData("auditoria", "registros", "Administração", "Registros")]
+    [InlineData("documentos-emitidos", "registros", "Administração", "Registros")]
+    [InlineData("guarda-prontuario", "registros", "Administração", "Registros")]
+    [InlineData("faturamento-parametros", "configuracoes", "Administração", "Configurações")]
+    [InlineData("ocupacao-especialidade", "ocupacao-agenda", "Agenda", "Ocupação")]
+    [InlineData("agenda-sem-evolucao", "agenda-pendencias", "Agenda", "Faltas e pendências")]
+    [InlineData("folgas-ferias", "agenda-semana-equipe", "Agenda", "Equipe na semana")]
+    public void O_endereco_antigo_da_Operacao_abre_a_aba_nova(string antiga, string nova, string setor, string aba)
+    {
+        var m = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }, telaInicial: antiga) { NavegacaoV2 = true };
+        Assert.Equal(nova, m.ChaveAtual);
+        Assert.Null(m.AvisoDeAbertura);
+        Assert.Equal(setor, m.TituloTela);
+        Assert.Equal(aba, Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu(setor, aba), m.RecadoDeAbertura);
     }
 
     [Fact]
@@ -45,7 +123,7 @@ public sealed class BuscaDaMolduraV2Tests
         {
             var setor = CatalogoV2.ItemDe(chave)!;
             m.TextoPesquisa = setor.Rotulo;
-            var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+            var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == chave);
             Assert.True(achado is not null, $"A busca por “{setor.Rotulo}” não acha o setor.");
             m.AbrirResultado(achado);
             Assert.Equal(setor.Rotulo, m.TituloTela);
@@ -65,7 +143,7 @@ public sealed class BuscaDaMolduraV2Tests
             {
                 m.TextoPesquisa = aba.Rotulo;
                 // A mesma tela pode ser aba de dois setores (a Agenda); vale achá-la com UM deles no caminho.
-                var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == aba.Chave);
+                var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == aba.Chave);
                 if (achado is null || achado.Caminho is null) { faltaram.Add($"{setor.Rotulo} › {aba.Rotulo}"); continue; }
                 m.AbrirResultado(achado);
                 Assert.Equal(aba.Chave, m.ChaveAtual);
@@ -97,7 +175,7 @@ public sealed class BuscaDaMolduraV2Tests
     {
         var m = Gerente();
         m.TextoPesquisa = busca;
-        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == chave);
         Assert.True(achado is not null, $"A busca por “{busca}” não acha {chave}.");
         Assert.Equal("Estoque e compras", achado.Caminho);
         m.AbrirResultado(achado);
@@ -125,7 +203,7 @@ public sealed class BuscaDaMolduraV2Tests
     {
         var m = Gerente();
         m.TextoPesquisa = busca;
-        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == chave);
         Assert.True(achado is not null, $"A busca por “{busca}” não acha {chave}.");
         Assert.Equal("Contas a pagar/receber", achado.Caminho);
         m.AbrirResultado(achado);
@@ -165,7 +243,7 @@ public sealed class BuscaDaMolduraV2Tests
     {
         var m = Gerente();
         m.TextoPesquisa = "Importar pacientes";
-        var achado = Assert.Single(m.ResultadosPesquisa, r => (string?)r.Alvo == "importar-pacientes");
+        var achado = Assert.Single(m.ResultadosPesquisa, r => (r.Alvo as string) == "importar-pacientes");
         Assert.Equal("Administração", achado.Caminho);
         m.AbrirResultado(achado);
         Assert.Equal("importar-pacientes", m.ChaveAtual);
@@ -202,7 +280,7 @@ public sealed class BuscaDaMolduraV2Tests
             // A tela do paciente e a ficha abrem COM um paciente (da lista, da agenda): sozinhas não mostram nada.
             if (item.Tela!.Name is "TelaDoPaciente" or "FichaDoBalcao" || foraDaBusca.ContainsKey(item.Chave)) continue;
             m.TextoPesquisa = item.Rotulo;
-            if (!m.ResultadosPesquisa.Any(r => (string?)r.Alvo == item.Chave)) faltaram.Add($"{item.Rotulo} ({item.Chave})");
+            if (!m.ResultadosPesquisa.Any(r => (r.Alvo as string) == item.Chave)) faltaram.Add($"{item.Rotulo} ({item.Chave})");
         }
         Assert.True(faltaram.Count == 0, "A busca não acha: " + string.Join("; ", faltaram));
     }
@@ -222,7 +300,7 @@ public sealed class BuscaDaMolduraV2Tests
     {
         var m = Gerente();
         m.TextoPesquisa = nome;
-        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo == chave || r.Rotulo == nome);
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (r.Alvo as string) == chave || r.Rotulo == nome);
         Assert.DoesNotContain(m.Barra.SelectMany(g => g.Itens), x => x.Rotulo == nome);
         Assert.Null(CatalogoV2.ItemDe(chave));
         Assert.Equal("contas", CatalogoV2.Destino(chave));
@@ -239,7 +317,7 @@ public sealed class BuscaDaMolduraV2Tests
             () => { }, telaInicial: chave) { NavegacaoV2 = true };
         Assert.Equal("contas", peloEndereco.ChaveAtual);
         Assert.Null(peloEndereco.AvisoDeAbertura);
-        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu("Contas a pagar/receber"), peloEndereco.RecadoDeAbertura);
+        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu("Contas a pagar/receber", "Em aberto"), peloEndereco.RecadoDeAbertura);
         Assert.Contains("Em aberto", peloEndereco.RecadoDeAbertura);
     }
 

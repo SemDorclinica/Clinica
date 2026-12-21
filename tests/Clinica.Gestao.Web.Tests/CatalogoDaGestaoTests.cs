@@ -343,7 +343,9 @@ public sealed class CatalogoDaGestaoTests
         // faturamento de guias inteiro (21/12/2026: "Guias não é baseamento para nada"; segue no app Faturamento).
         var foraDaV2 = new HashSet<string> { "producao", "faturamento-gerencial", "faturamento-resumo", "faturamento-pendencias",
             "faturamento-guias", "faturamento-faturados", "faturamento-glosas", "faturamento-nc", "faturamento-tiss", "faturamento-relatorios" };
-        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).Where(c => !foraDaV2.Contains(c)).OrderBy(c => c),
+        // Nem as telas que viraram parte de outra: a chave delas abre o destino, que existe na v2 (21/12/2026).
+        Assert.All(Catalogo.Todos.Where(i => CatalogoV2.Saiu(i.Chave)), i => Assert.NotNull(CatalogoV2.ItemDe(CatalogoV2.Destino(i.Chave))));
+        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).Where(c => !foraDaV2.Contains(c) && !CatalogoV2.Saiu(c)).OrderBy(c => c),
             CatalogoV2.Todos.Select(i => i.Chave).Where(c => !c.StartsWith("v2-")).OrderBy(c => c));
         // Quem não liga a chave segue com a Gestão e o Financeiro de sempre.
         Assert.Equal(["Gestão", "Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
@@ -353,7 +355,7 @@ public sealed class CatalogoDaGestaoTests
     public void O_catalogo_v2_tem_as_telas_novas_como_abas_e_cada_tela_numa_porta_so()
     {
         // A Agenda da Recepção é a única segunda porta, e é pedida (Lucas, 18/12/2026: "Volte a agenda para o
-        // grupo recepção também"): o dia do balcão aparece na Recepção e no setor Agenda da Gestão.
+        // grupo recepção também"): a ocupação e a semana da equipe aparecem na Recepção e no setor Agenda da Gestão.
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto && i.Chave != "agenda").SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
         foreach (var nova in new[] { "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
             Assert.Contains(nova, abas);
@@ -411,8 +413,16 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal(["contas", "recebiveis", "extrato-banco"], contas.Abas.Select(a => a.Chave));
         Assert.Equal(["plano-contas", "fornecedores"], contas.Atalhos.Select(a => a.Chave));
         // Equipe e repasse: "Repasse do mês" e "Regras de repasse" viraram uma aba só, "Repasse".
-        Assert.Equal(["Profissionais e salas", "Apuração", "Repasse", "Folgas e férias"],
+        // As folgas moram na Equipe na semana (setor Agenda) desde a nova Gestão.
+        Assert.Equal(["Profissionais e salas", "Apuração", "Repasse"],
             CatalogoV2.ItemDe("v2-equipe-repasse")!.Abas.Select(a => a.Rotulo));
+        // Nova Gestão, área Operação: três abas em cada setor.
+        Assert.Equal([("Ocupação", "ocupacao-agenda"), ("Equipe na semana", "agenda-semana-equipe"), ("Faltas e pendências", "agenda-pendencias")],
+            CatalogoV2.ItemDe("v2-agenda")!.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.Equal([("Estoque", "estoque-saldos"), ("Movimentos", "estoque-movimentos"), ("Compras", "estoque-compras")],
+            CatalogoV2.ItemDe("v2-estoque")!.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.Equal([("Pessoas e acessos", "pessoas-acessos"), ("Configurações", "configuracoes"), ("Registros", "registros")],
+            CatalogoV2.ItemDe("v2-administracao")!.Abas.Select(a => (a.Rotulo, a.Chave)));
         Assert.Contains(CatalogoV2.ItemDe("v2-convenios")!.Abas, a => a.Chave == "prazos-convenio");
         // Campanhas, De onde vêm e Comissão saíram da Gestão e moram no Relacionamento da Recepção.
         Assert.Null(CatalogoV2.ItemDe("v2-campanhas"));
@@ -454,6 +464,10 @@ public sealed class CatalogoDaGestaoTests
             ["faturamento-relatorios"] = "fora da v2",
             // Uma vez só, na implantação: atalho da Administração (D23).
             ["importar-pacientes"] = "uso de uma vez",
+            // Nova Gestão (21/12/2026): viraram parte de outra tela; a chave abre o destino (conferido abaixo).
+            ["acessos"] = "pessoas-acessos", ["auditoria"] = "registros", ["documentos-emitidos"] = "registros",
+            ["guarda-prontuario"] = "registros", ["faturamento-parametros"] = "configuracoes",
+            ["ocupacao-especialidade"] = "ocupacao-agenda",
         };
         static HashSet<string> NoMenu(CatalogoDaGestao c) => c.Todos.Where(i => !i.Oculto)
             .SelectMany(i => i.Abas.Select(a => a.Chave).Prepend(i.Chave)).ToHashSet();
@@ -461,8 +475,9 @@ public sealed class CatalogoDaGestaoTests
         var agora = NoMenu(CatalogoV2);
         var sumiram = antes.Where(c => !agora.Contains(c) && !soPelaBusca.ContainsKey(c)).OrderBy(c => c).ToList();
         Assert.True(sumiram.Count == 0, "Sem lugar no menu v2: " + string.Join(", ", sumiram));
-        foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "contas" })
-            Assert.Contains(chave, agora);
+        foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "contas",
+                     "faturamento-parametros", "ocupacao-especialidade", "agenda-sem-evolucao", "folgas-ferias" })
+            Assert.Contains(CatalogoV2.Destino(chave), agora);
         // O que saiu só da barra continua no catálogo: a chave abre a tela (pelo endereço, pelo atalho).
         foreach (var chave in new[] { "caixa", "plano-contas" })
             Assert.NotNull(CatalogoV2.ItemDe(chave));
@@ -508,7 +523,9 @@ public sealed class CatalogoDaGestaoTests
         // A chave continua existindo (como aba ou item oculto), com tela, mesmo quando mudou de setor.
         // 21/12/2026: as abas que saíram de Entradas e Saídas (A receber, A pagar, Caixa do dia, Quem me deve, Custo de receber).
         foreach (var chave in new[] { "fluxo-caixa", "contas", "campanhas", "origens-pacientes", "comissao-recuperacao", "painel-recepcao", "agenda", "equipe", "estoque", "precos-convenio",
-                     "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao", "fechamento-caixa" })
+                     "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao", "fechamento-caixa",
+                     "acessos", "auditoria", "documentos-emitidos", "guarda-prontuario", "faturamento-parametros", "ocupacao-especialidade",
+                     "agenda-sem-evolucao", "folgas-ferias" })
         {
             // A Agenda é um item de abas (cada aba abre a sua tela): sem componente próprio, com abas.
             // A que saiu da Gestão (Caixa do dia, Quem me deve…) abre o destino, Contas a pagar/receber › Em aberto.

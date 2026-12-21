@@ -53,6 +53,18 @@
                 @onclick="AgendarAsync"><Icone Nome="mais" />Marcar atendimento</button>
     </CabecalhoPagina>
 
+    @* 21/12/2026: a mesma pergunta por dois lados. "Por tipo" era uma aba (Ocupação por tipo de atendimento). *@
+    <div class="segmentado rec-oc-lado" role="group" aria-label="Ver a ocupação">
+        <button type="button" aria-pressed="@Bool(!_porTipo)" @onclick="() => _porTipo = false">Por profissional</button>
+        <button type="button" aria-pressed="@Bool(_porTipo)" @onclick="() => _porTipo = true">Por tipo de atendimento</button>
+    </div>
+
+    @if (_porTipo)
+    {
+        <OcupacaoPorEspecialidade Embutida="true" />
+    }
+    else
+    {
     @if (!string.IsNullOrWhiteSpace(_mensagem))
     {
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "info")" Texto="@_mensagem" />
@@ -469,6 +481,7 @@
             @Equipe("O mesmo mês, com o horário de atendimento de cada um.")
         }
     }
+    }
 </div>
 
 @if (_horarioAberto)
@@ -537,6 +550,8 @@
     private string? _mensagem;
     private bool _mensagemEhErro;
     private bool _menuAberto;
+    /// <summary>O mapa por tipo de atendimento no lugar da visão por profissional.</summary>
+    private bool _porTipo;
     private int _geracao;
     private readonly int _usuario = SessaoUsuario.Atual.UsuarioId;
     private System.Threading.Timer? _relogio;
