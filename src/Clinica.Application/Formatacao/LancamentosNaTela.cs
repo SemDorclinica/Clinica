@@ -21,11 +21,6 @@ public sealed record LinhaLancamentoBalcao
     public required string Modalidade { get; init; }
     public required string Convenio { get; init; }
     public required string Numero { get; init; }
-    public required string Guias { get; init; }
-    /// <summary>Quantas guias faturáveis o atendimento gerou (o "sem guia" é zero).</summary>
-    public required int QuantidadeGuias { get; init; }
-    public required string Pendencia { get; init; }
-    public required bool TemPendencia { get; init; }
     /// <summary>"por Ana às 14:32" — quem LANÇOU (parcela 58).</summary>
     public required string Lancamento { get; init; }
     /// <summary>A chave de filtro de "quem lançou": o operador cru, sem a frase em volta.</summary>
@@ -35,14 +30,17 @@ public sealed record LinhaLancamentoBalcao
     /// efetivamente atendidos no período" — o nome não serve, dois pacientes podem ter o mesmo.
     /// </summary>
     public int PacienteId { get; init; }
-    /// <summary>Os números das guias do atendimento — é por eles que a busca acha "a guia 12345" (nov/2026).</summary>
+    /// <summary>
+    /// Os números de guia gravados no atendimento: a busca por número ainda os acha (nov/2026), mas a tela
+    /// não fala mais de guia (dez/2026, pedido do dono).
+    /// </summary>
     public IReadOnlyList<string> NumerosDasGuias { get; init; } = [];
     /// <summary>Só a busca por número traz estornado (o período os esconde): a linha diz, e o Estornar some.</summary>
     public bool Estornado { get; init; }
 }
 
 /// <summary>
-/// Um horário MARCADO no período (out/2026): o que a recepção fez no balcão. Com a guia
+/// Um horário MARCADO no período (out/2026): o que a recepção fez no balcão. Com o atendimento
 /// nascendo só quando o profissional finaliza, marcar não cria atendimento — sem esta lista a
 /// conferência do balcão ficava vazia o dia inteiro, e a secretária não via o próprio trabalho.
 /// </summary>
@@ -69,17 +67,17 @@ public sealed record LinhaMarcacaoBalcao
 }
 
 /// <summary>O recorte dos filtros da conferência. Nulo ou <see cref="LancamentosNaTela.Todos"/> = sem filtro.</summary>
-public sealed record FiltroLancamentos(string? Convenio, string? Modalidade, string? Operador, bool SomenteComPendencia)
+public sealed record FiltroLancamentos(string? Convenio, string? Modalidade, string? Operador)
 {
-    public static readonly FiltroLancamentos Nenhum = new(null, null, null, false);
+    public static readonly FiltroLancamentos Nenhum = new(null, null, null);
 
     public bool Ativo => !LancamentosNaTela.Livre(Convenio) || !LancamentosNaTela.Livre(Modalidade)
-                         || !LancamentosNaTela.Livre(Operador) || SomenteComPendencia;
+                         || !LancamentosNaTela.Livre(Operador);
 }
 
 /// <summary>
 /// O que a tela "Lançamentos" AFIRMA (out/2026, migrado do <c>LancamentosViewModel</c> WPF
-/// para a tela Blazor). Pura, para o <c>dotnet test</c> alcançar: a frase da guia, a
+/// para a tela Blazor). Pura, para o <c>dotnet test</c> alcançar: a
 /// pendência, a autoria, o teto do período e o recorte dos filtros.
 /// </summary>
 public static class LancamentosNaTela
@@ -152,15 +150,6 @@ public static class LancamentosNaTela
 
     public static LinhaLancamentoBalcao Montar(Atendimento atendimento)
     {
-        var faturaveis = atendimento.Codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
-
-        // A guia que só libera depois é o assunto do produto. O corte é pela data da PRÓPRIA
-        // linha: numa lista de período, "depois" significa depois do atendimento.
-        var depois = faturaveis
-            .Where(c => !c.Baixado && c.DataPrevistaFaturamento > atendimento.Data)
-            .OrderBy(c => c.DataPrevistaFaturamento)
-            .ToList();
-
         var paciente = atendimento.Paciente;
         return new LinhaLancamentoBalcao
         {
@@ -179,17 +168,8 @@ public static class LancamentosNaTela
                 ? "—"
                 : CatalogoConvenios.Nome(paciente.ConvenioCodigo ?? paciente.Convenio.ToString()),
             Numero = atendimento.Numero ?? $"#{atendimento.Id}",
-            // "0 guias · todas liberadas" seria afirmação falsa sobre zero guias.
-            QuantidadeGuias = faturaveis.Count,
-            Guias = faturaveis.Count switch { 0 => "sem guia", 1 => "1 guia", var n => $"{n} guias" },
             Lancamento = DescreverLancamento(atendimento),
-            Operador = string.IsNullOrWhiteSpace(atendimento.LancadoPor) ? SemRegistroDeOperador : atendimento.LancadoPor!,
-            TemPendencia = depois.Count > 0,
-            Pendencia = faturaveis.Count == 0
-                ? "nada vai ao convênio"
-                : depois.Count == 0
-                    ? "todas liberadas"
-                    : $"{depois.Count} libera(m) a partir de {depois[0].DataPrevistaFaturamento.ToString("dd/MM", PtBr)}"
+            Operador = string.IsNullOrWhiteSpace(atendimento.LancadoPor) ? SemRegistroDeOperador : atendimento.LancadoPor!
         };
     }
 
@@ -228,7 +208,7 @@ public static class LancamentosNaTela
         };
     }
 
-    /// <summary>O mesmo recorte dos atendimentos, sem o "só com guia por liberar" (marcação não tem guia).</summary>
+    /// <summary>O mesmo recorte dos atendimentos.</summary>
     public static bool Passa(LinhaMarcacaoBalcao l, FiltroLancamentos f)
         => (Livre(f.Convenio) || l.Convenio == f.Convenio)
            && (Livre(f.Modalidade) || l.Modalidade == f.Modalidade)
@@ -250,8 +230,7 @@ public static class LancamentosNaTela
     public static bool Passa(LinhaLancamentoBalcao l, FiltroLancamentos f)
         => (Livre(f.Convenio) || l.Convenio == f.Convenio)
            && (Livre(f.Modalidade) || l.Modalidade == f.Modalidade)
-           && (Livre(f.Operador) || l.Operador == f.Operador)
-           && (!f.SomenteComPendencia || l.TemPendencia);
+           && (Livre(f.Operador) || l.Operador == f.Operador);
 
     /// <summary>
     /// As opções de um combo, tiradas do que FOI CARREGADO (não do catálogo — o combo existe
@@ -286,19 +265,16 @@ public static class LancamentosNaTela
         => linhas.Select(l => l.PacienteId).Distinct().Count();
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
-        ["Data", "Paciente", "Convênio", "Modalidade", "Guias", "Situação das guias", "Nº atendimento", "Lançado por"];
+        ["Data", "Paciente", "Convênio", "Modalidade", "Nº atendimento", "Lançado por"];
 
     /// <summary>Uma linha do CSV dos atendimentos — as palavras da tela, a data inteira.</summary>
     public static IReadOnlyList<string> LinhaCsv(LinhaLancamentoBalcao l) =>
     [
-        l.Data.ToString("dd/MM/yyyy", PtBr), l.Paciente, l.Convenio, l.Modalidade, l.Guias, l.Pendencia, l.Numero, l.Operador
+        l.Data.ToString("dd/MM/yyyy", PtBr), l.Paciente, l.Convenio, l.Modalidade, l.Numero, l.Operador
     ];
 
     public static string NomeArquivoCsv(DateOnly de, DateOnly ate)
         => $"Atendimentos-{de:yyyy-MM-dd}-a-{ate:yyyy-MM-dd}.csv";
-
-    /// <summary>Quantas linhas pedem atenção (guia que só libera depois) — o número do cartão.</summary>
-    public static int ComPendencia(IEnumerable<LinhaLancamentoBalcao> linhas) => linhas.Count(l => l.TemPendencia);
 
     /// <summary>O recado depois do estorno, com os avisos das reversões de fora — eles não podem sumir com a janela.</summary>
     public static string RecadoDoEstorno(string numero, IReadOnlyList<string> avisos)
