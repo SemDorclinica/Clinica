@@ -1,0 +1,143 @@
+@*
+  RECEBER COMPRA (21/12/2026): a nota inteira de uma vez. Cada linha é um item que chegou; ao gravar, todas as entradas e UMA
+  conta a pagar entram juntas, ou nada entra (EstoqueService.ReceberCompraAsync). A leitura das linhas é de LinhaDaCompraDigitada.
+*@
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Receber compra" Subtitulo="Os itens entram no estoque e a nota vira uma conta a pagar só." Largura="largo" AoFechar="AoFechar"
+       Alterado="@(_linhas.Any(l => !l.Vazia) || !string.IsNullOrWhiteSpace(_fornecedor))" PerguntaAoFechar="true">
+    <ChildContent>
+        <div class="campos tres">
+            <Campo Rotulo="Fornecedor" Obrigatorio="true"><input class="campo" @bind="_fornecedor" maxlength="100" placeholder="Quem vendeu" /></Campo>
+            <Campo Rotulo="Nota ou recibo"><input class="campo" @bind="_documento" maxlength="80" placeholder="Ex.: NF 1234" /></Campo>
+            <Campo Rotulo="Recebida em" Obrigatorio="true">
+                <input type="date" class="campo" value="@_data.ToString("yyyy-MM-dd")" @onchange="e => _data = Ler(e, _data)" />
+            </Campo>
+        </div>
+
+        <section class="secao-form compra-itens">
+            <h3>Itens</h3>
+            @for (var n = 0; n < _linhas.Count; n++)
+            {
+                var linha = _linhas[n];
+                var item = Itens.FirstOrDefault(i => i.ItemId == linha.ItemId);
+                <div class="compra-linha" role="group" aria-label="@($"Item {n + 1} da compra")" @key="linha">
+                    <Campo Rotulo="Item" Classe="compra-item">
+                        <select class="campo" value="@(linha.ItemId?.ToString() ?? "")" @onchange="e => TrocarItem(linha, e)">
+                            <option value="">Escolha o item</option>
+                            @foreach (var i in Ativos) { <option value="@i.ItemId">@i.Nome</option> }
+                        </select>
+                    </Campo>
+                    <Campo Rotulo="Quantidade"><input class="campo valor" @bind="linha.Quantidade" @bind:event="oninput" maxlength="10" inputmode="decimal" placeholder="0" /></Campo>
+                    <Campo Rotulo="Medida">
+                        <select class="campo" value="@(linha.Embalagem ? "1" : "0")" disabled="@(!TemEmbalagem(item))" @onchange="e => linha.Embalagem = EhUm(e)">
+                            <option value="0">@(item?.Unidade ?? "un")</option>
+                            @if (TemEmbalagem(item)) { <option value="1">@item!.UnidadeCompra (@item.FatorCompra.ToString("0.###", Formato.PtBr) @item.Unidade)</option> }
+                        </select>
+                    </Campo>
+                    <Campo Rotulo="Custo de cada"><input class="campo valor" @bind="linha.Custo" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="0,00" /></Campo>
+                    <Campo Rotulo="Lote"><input class="campo" @bind="linha.Lote" maxlength="60" /></Campo>
+                    <Campo Rotulo="Validade"><input type="date" class="campo" value="@(linha.Validade?.ToString("yyyy-MM-dd"))" @onchange="e => linha.Validade = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null" /></Campo>
+                    <button type="button" class="botao icone fantasma" title="Tirar esta linha" aria-label="@($"Tirar o item {n + 1}")" disabled="@(_linhas.Count == 1)" @onclick="() => _linhas.Remove(linha)"><Icone Nome="x" /></button>
+                </div>
+            }
+            <button type="button" class="botao" disabled="@(_linhas.Count >= EstoqueService.MaximoDeItensDaCompra)" @onclick="() => _linhas.Add(new())"><Icone Nome="mais" />Outro item</button>
+            <p class="campo-dica">Medicamento e item com controle de lote pedem lote e validade. O mesmo item em dois lotes são duas linhas.</p>
+        </section>
+
+        <section class="secao-form">
+            <h3>Pagamento</h3>
+            <div class="campos tres">
+                <Campo Rotulo="Vencimento" Obrigatorio="true">
+                    <input type="date" class="campo" value="@_vencimento.ToString("yyyy-MM-dd")" @onchange="e => _vencimento = Ler(e, _vencimento)" />
+                </Campo>
+                <Campo Rotulo="Situação">
+                    <select class="campo" value="@(_paga ? "1" : "0")" @onchange="e => _paga = EhUm(e)">
+                        <option value="0">A pagar</option>
+                        <option value="1">Já paga</option>
+                    </select>
+                </Campo>
+                @if (_paga)
+                {
+                    <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
+                        <select class="campo" value="@(_forma?.ToString() ?? "")" @onchange="e => _forma = Enum.TryParse<FormaPagamento>(e.Value?.ToString(), out var f) ? f : null">
+                            <option value="">Escolha</option>
+                            @foreach (var f in Formas) { <option value="@f">@RotulosEnum.De(f)</option> }
+                        </select>
+                    </Campo>
+                }
+            </div>
+            <Campo Rotulo="Observação"><input class="campo" @bind="_observacao" maxlength="200" /></Campo>
+        </section>
+        <p class="compra-total" aria-live="polite">Total da compra: <b>@TelaDoEstoque.Dinheiro(Total)</b></p>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite registrar compras.")"><Icone Nome="check" />@(_salvando ? "Gravando…" : "Receber compra")</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public IReadOnlyList<SaldoItemEstoque> Itens { get; set; } = [];
+    /// <summary>O item que já entra na primeira linha ("Receber" na lista do que comprar); nulo abre em branco.</summary>
+    [Parameter] public int? ItemInicial { get; set; }
+    /// <summary>Recebe o valor da conta criada.</summary>
+    [Parameter] public EventCallback<decimal> AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private static readonly FormaPagamento[] Formas = Enum.GetValues<FormaPagamento>().Where(f => f != FormaPagamento.Convenio).ToArray();
+
+    private readonly List<LinhaDaCompraDigitada> _linhas = [new()];
+    private string? _fornecedor, _documento, _observacao, _mensagem;
+    private DateOnly _data = DateOnly.FromDateTime(DateTime.Today), _vencimento = DateOnly.FromDateTime(DateTime.Today);
+    private bool _paga, _salvando;
+    private FormaPagamento? _forma;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private IEnumerable<SaldoItemEstoque> Ativos => Itens.Where(i => i.Ativo).OrderBy(i => i.Nome, StringComparer.CurrentCultureIgnoreCase);
+    private decimal Total => _linhas.Sum(l => l.Ler(out _)?.Total ?? 0m);
+
+    protected override void OnInitialized()
+    {
+        if (ItemInicial is not { } id) return;
+        _linhas[0].ItemId = id;
+        _linhas[0].Embalagem = TemEmbalagem(Itens.FirstOrDefault(i => i.ItemId == id));
+    }
+
+    private static bool TemEmbalagem(SaldoItemEstoque? i) => i is { FatorCompra: > 0m } && !string.IsNullOrWhiteSpace(i.UnidadeCompra);
+    private static DateOnly Ler(ChangeEventArgs e, DateOnly atual) => DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : atual;
+
+    private static bool EhUm(ChangeEventArgs e) => e.Value?.ToString() == "1";
+
+    private void TrocarItem(LinhaDaCompraDigitada linha, ChangeEventArgs e)
+    {
+        linha.ItemId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        linha.Embalagem = TemEmbalagem(Itens.FirstOrDefault(i => i.ItemId == linha.ItemId));
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_salvando) return;
+        _mensagem = null;
+        _salvando = true;
+        try
+        {
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "movimentar estoque e registrar compras");
+            var (itens, recusa) = LinhaDaCompraDigitada.LerTodas(_linhas);
+            if (recusa is not null) throw new InvalidOperationException(recusa);
+            LancamentoFinanceiro conta;
+            using (var escopo = Escopos.CreateScope())
+                conta = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().ReceberCompraAsync(itens, _fornecedor ?? string.Empty,
+                    _documento, _data, _vencimento, _paga, _forma, _observacao, SessaoUsuario.Atual.Operador);
+            await AoConcluir.InvokeAsync(conta.Valor);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — compra não pôde ser recebida", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _salvando = false; }
+    }
+}
