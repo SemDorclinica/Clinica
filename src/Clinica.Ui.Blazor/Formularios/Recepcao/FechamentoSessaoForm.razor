@@ -4,8 +4,8 @@
   CONCLUIR ATENDIMENTO — o fechamento da sessão (parcela 6; out/2026, migrado da
   FechamentoSessaoWindow / FechamentoSessaoViewModel do WPF da Recepção).
 
-  Concluir são QUATRO fatos do mesmo ato: a guia nasce, o pacote debita, o insumo sai e o
-  dinheiro entra no caixa. Quando este formulário abre, a GUIA já existe (parcela 65) — o que
+  Concluir são QUATRO fatos do mesmo ato: o atendimento é registrado, o pacote debita, o insumo sai e o
+  dinheiro entra no caixa. Quando este formulário abre, o ATENDIMENTO já está registrado (parcela 65) — o que
   sobra para decidir é o resto, e tudo é PROPOSTA confirmada, nunca automática: o pacote que
   vence primeiro, o insumo da última sessão, o valor da última entrada COM a procedência.
 
@@ -15,7 +15,7 @@
     AVISO — e o formulário FICA ABERTO dizendo o quê (sai por "Fechar", que é AoFechar). Só o
     fechamento que saiu inteiro chama AoConcluir (era o DialogResult=true da janela);
   - os RECADOS do lançamento (NC reaberta, 2º código) ficam SEPARADOS dos avisos;
-  - depois de concluir não há segundo "Concluir": repetir criaria outra guia para a sessão;
+  - depois de concluir não há segundo "Concluir": repetir registraria a sessão em dobro;
   - barreiras: EditarAgenda para concluir; LancarAtendimento OU EditarFinanceiro para o caixa.
 *@
 
@@ -241,7 +241,7 @@
 
     private string? _mensagem;
     private bool _ocupado;
-    /// <summary>O atendimento já foi concluído aqui: não há segundo "Concluir" (seria outra guia).</summary>
+    /// <summary>O atendimento já foi concluído aqui: não há segundo "Concluir" (registraria a sessão em dobro).</summary>
     private bool _concluida;
     private ResultadoFechamento? _resultado;
 
@@ -353,7 +353,7 @@
         }
 
         // O atendimento existe a partir daqui, tenha o resto dado certo ou não: concluir de
-        // novo criaria uma segunda guia para a mesma sessão.
+        // novo registraria a mesma sessão em dobro.
         _concluida = true;
         _resultado = resultado;
         if (resultado.TudoCerto)

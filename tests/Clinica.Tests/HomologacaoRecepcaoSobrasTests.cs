@@ -162,7 +162,7 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
         FechamentoSessaoNaTela.TituloDosAvisosDe(ehParticular: true).Should().NotContainEquivalentOf("guia");
         FechamentoSessaoNaTela.MensagemDosAvisos(r, ehParticular: true).Should()
             .StartWith("O atendimento particular foi concluído, MAS:").And.NotContainEquivalentOf("guia existe");
-        FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().StartWith("O atendimento foi concluído e a guia existe, MAS:");
+        FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().StartWith("O atendimento foi concluído e está registrado, MAS:");
     }
 
     // ───────────── 5. O botão do Marcar diz o ano ─────────────

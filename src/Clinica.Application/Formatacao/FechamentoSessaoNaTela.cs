@@ -37,8 +37,8 @@ public sealed record EntradaDoFechamento(
 /// - o PACOTE que vence primeiro é o que o serviço debitaria sozinho — a tela não promete outro;
 /// - o PARTICULAR é perguntado SEMPRE sobre o dinheiro, e a pergunta tem DUAS respostas:
 ///   pago agora, ou fica a receber com vencimento (set/2026);
-/// - a forma de pagamento nunca é "Convênio" (o dinheiro do convênio entra pela guia);
-/// - o resumo NÃO promete gerar a guia (parcela 65): quando o formulário abre ela já existe.
+/// - a forma de pagamento nunca é "Convênio" (o dinheiro do convênio entra pela conciliação do pagamento);
+/// - o resumo NÃO promete registrar o atendimento (parcela 65): quando o formulário abre ele já está registrado.
 ///
 /// A leitura do que se digita é a MESMA do WPF (<see cref="LeituraDeValores"/>): valor por
 /// <c>TentarLerDecimal</c>, quantidade de insumo por <c>TentarLerQuantidade</c>.
@@ -59,7 +59,7 @@ public static class FechamentoSessaoNaTela
 
     public const string Titulo = "Concluir atendimento";
 
-    /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela guia.</summary>
+    /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela conciliação do pagamento.</summary>
     public static IReadOnlyList<FormaPagamento> Formas { get; } = Enum.GetValues<FormaPagamento>()
         .Where(f => f != FormaPagamento.Convenio).ToArray();
 
@@ -84,14 +84,14 @@ public static class FechamentoSessaoNaTela
         "Sugerido a partir do que a última sessão gastou. Corrija o que for diferente; em branco não baixa nada.";
 
     public const string TextoParticular =
-        "Atendimento PARTICULAR, sem guia: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela fica na Conciliação do Financeiro (aba Particulares) e o balcão é avisado na próxima visita.";
+        "Atendimento PARTICULAR: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela fica na Conciliação do Financeiro (aba Particulares) e o balcão é avisado na próxima visita.";
 
     /// <summary>
     /// D80: a sessão particular que já entrou no caixa (recebida, sem forma). O texto de cima dizia que o dinheiro
     /// "só entra no sistema por aqui", e o valor logo abaixo dizia que ele já estava no caixa.
     /// </summary>
     public const string TextoParticularJaNoCaixa =
-        "Atendimento PARTICULAR, sem guia: esta sessão já está no caixa, como recebida. Falta só dizer como o paciente pagou.";
+        "Atendimento PARTICULAR: esta sessão já está no caixa, como recebida. Falta só dizer como o paciente pagou.";
 
     /// <summary>D80: o texto do particular conforme a sessão já esteja ou não no caixa.</summary>
     public static string TextoDoParticular(bool jaNoCaixaSemForma) => jaNoCaixaSemForma ? TextoParticularJaNoCaixa : TextoParticular;
@@ -106,15 +106,15 @@ public static class FechamentoSessaoNaTela
     public const string TextoVencimento =
         "Vira conta a receber do paciente; vencida, aparece em “Quem me deve” e no aviso do balcão.";
 
-    public const string TituloDosAvisos = "O atendimento foi concluído e a guia existe, MAS:";
+    public const string TituloDosAvisos = "O atendimento foi concluído e está registrado, MAS:";
 
     /// <summary>
-    /// O PARTICULAR não tem guia (homologação 11/12/2026, 2ª rodada): "a guia existe" num particular
-    /// fazia a recepção procurar uma guia que nunca vai existir.
+    /// O PARTICULAR tem o título dele (homologação 11/12/2026, 2ª rodada): o do convênio fazia a
+    /// recepção procurar algo que o particular não tem.
     /// </summary>
     public const string TituloDosAvisosParticular = "O atendimento particular foi concluído, MAS:";
 
-    /// <summary>O título dos avisos certo para a sessão: com guia (convênio) ou sem (particular).</summary>
+    /// <summary>O título dos avisos certo para a sessão: convênio ou particular.</summary>
     public static string TituloDosAvisosDe(bool ehParticular) => ehParticular ? TituloDosAvisosParticular : TituloDosAvisos;
 
     public const string RodapeDosAvisos = "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.";
@@ -203,19 +203,18 @@ public static class FechamentoSessaoNaTela
     public static bool EhCartao(FormaPagamento? forma) => forma is FormaPagamento.CartaoCredito or FormaPagamento.CartaoDebito;
 
     /// <summary>
-    /// Uma frase com o que o botão vai fazer — lida ANTES do clique. Não promete gerar a guia
-    /// (parcela 65): a guia já está no faturamento quando o formulário abre.
+    /// Uma frase com o que o botão vai fazer, lida ANTES do clique. Não promete registrar o atendimento
+    /// (parcela 65): ele já está registrado quando o formulário abre.
     ///
-    /// PARTICULAR não tem guia (dez/2026, bateria leiga da homologação): a frase da guia era mentira para ele, e
-    /// vira "Particular · lançado no caixa" quando a entrada já está lá, ou "Particular, sem guia" quando ainda
-    /// não. O texto do convênio continua o mesmo.
+    /// O PARTICULAR tem a frase dele (dez/2026, bateria leiga da homologação): "Particular · lançado no caixa"
+    /// quando a entrada já está lá, ou "Particular." quando ainda não. Desde dez/2026 nenhuma das frases fala de guia.
     /// </summary>
     public static string Resumo(bool temPacote, bool debitarPacote, bool gerarLancamento, bool ficaAReceber,
         bool particular = false, bool jaNoCaixaSemForma = false)
     {
-        var abertura = !particular ? "A guia já está no faturamento."
+        var abertura = !particular ? "O atendimento já está registrado."
             : jaNoCaixaSemForma ? "Particular · lançado no caixa."
-            : "Particular, sem guia.";
+            : "Particular.";
         var partes = new List<string>();
         if (temPacote && debitarPacote) partes.Add("debita 1 sessão do pacote");
         if (gerarLancamento)

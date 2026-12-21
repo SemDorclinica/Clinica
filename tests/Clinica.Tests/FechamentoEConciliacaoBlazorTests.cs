@@ -179,7 +179,7 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
         form.Find("input[type=date]").Change(DateOnly.FromDateTime(Sessao).AddDays(-10).ToString("yyyy-MM-dd"));
         Botao(form, "Concluir sessão").Click();
 
-        form.WaitForAssertion(() => form.Markup.Should().Contain("O atendimento foi concluído e a guia existe, MAS:"), Prazo);
+        form.WaitForAssertion(() => form.Markup.Should().Contain("O atendimento foi concluído e está registrado, MAS:"), Prazo);
         form.Markup.Should().Contain("A conta a receber NÃO foi registrada");
         concluido.Should().BeNull("o fechamento com aviso não é o que a janela devolvia como concluído");
         fechou.Should().BeFalse("o formulário fica aberto dizendo o que falhou");
@@ -189,7 +189,7 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
         using (var leitura = Db())
         {
             var ag = leitura.Agendamentos.Single(a => a.Id == agendamentoId);
-            ag.Status.Should().Be(StatusAgendamento.Realizado, "o atendimento aconteceu e a guia existe");
+            ag.Status.Should().Be(StatusAgendamento.Realizado, "o atendimento aconteceu e está registrado");
             leitura.Lancamentos.Count(l => l.AtendimentoId == ag.AtendimentoId).Should().Be(0);
         }
 
