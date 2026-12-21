@@ -140,6 +140,8 @@ public static class DependencyInjection
         services.AddScoped<EvolucaoDoAtendimentoService>();
         services.AddScoped<RentabilidadeConvenioService>();
         services.AddScoped<PrevisaoDeRecebimentoService>();
+        services.AddScoped<LeituraDaPrevisaoService>();
+        services.AddScoped<PautaDaDirecaoService>();
         services.AddScoped<ContadoresDosSetoresService>();
         services.AddScoped<FornecedoresService>();
         services.AddScoped<DemonstrativosService>();
@@ -181,6 +183,7 @@ public static class DependencyInjection
         services.AddScoped<RepasseService>();
         services.AddScoped<EstoqueService>();
         services.AddScoped<MargemService>();
+        services.AddScoped<IndicadoresPorRecorteService>();
         services.AddScoped<ValorDoAtendimentoService>();
         services.AddScoped<SaudeDosPacientesService>();
         services.AddScoped<DreGerencialService>();

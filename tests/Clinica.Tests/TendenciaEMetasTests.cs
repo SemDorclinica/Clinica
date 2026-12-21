@@ -59,14 +59,31 @@ public class TendenciaEMetasTests : IDisposable
         StatusAgendamento status = StatusAgendamento.Realizado, string? especialidadeDaConsulta = null)
     {
         for (var i = 0; i < quantas; i++)
+        {
+            // A sessão realizada é o ATENDIMENTO com presença confirmada (ContaComoSessao); o horário diz quem atendeu.
+            // A falta só existe na agenda.
+            var atendimento = status == StatusAgendamento.Realizado ? Atendido(dia, modalidade, especialidadeDaConsulta) : null;
             _db.Agendamentos.Add(new Agendamento
             {
-                PacienteId = _paciente.Id, ProfissionalId = quem.Id,
+                PacienteId = _paciente.Id, ProfissionalId = quem.Id, Atendimento = atendimento,
                 DataHora = dia.ToDateTime(new TimeOnly(8, 0)).AddMinutes(30 * i),
                 Status = status, ModalidadePrevista = CatalogoBase(modalidade), ModalidadeCodigo = modalidade,
                 EspecialidadeConsultaCodigo = especialidadeDaConsulta
             });
+        }
         _db.SaveChanges();
+    }
+
+    private Atendimento Atendido(DateOnly dia, string modalidade, string? especialidade = null)
+    {
+        var atendimento = new Atendimento
+        {
+            PacienteId = _paciente.Id, Data = dia, RealizadoEm = dia.ToDateTime(new TimeOnly(8, 30)),
+            Modalidade = CatalogoBase(modalidade), ModalidadeCodigo = modalidade, EspecialidadeConsultaCodigo = especialidade
+        };
+        atendimento.Codigos.Add(new CodigoFaturamento { Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, DataPrevistaFaturamento = dia });
+        _db.Atendimentos.Add(atendimento);
+        return atendimento;
     }
 
     private static ModalidadeAtendimento CatalogoBase(string codigo)
@@ -152,6 +169,24 @@ public class TendenciaEMetasTests : IDisposable
         TendenciaAtendimentos.Resumo(p).Should().Contain("Em alta").And.Contain("Em baixa");
         acup.SerieMensal.Should().HaveCount(TendenciaAtendimentos.MesesDaSerie);
         acup.SerieMensal[^1].Should().Be(12);
+    }
+
+    [Fact]
+    public async Task Sessao_sem_horario_na_agenda_conta_e_horario_sem_atendimento_nao()
+    {
+        // 21/12/2026: a Visão geral dizia 327 sessões e a Tendência 322 no mesmo mês. A regra é uma só: o atendimento.
+        Sessoes(3, new(2026, 8, 3), "Acupuntura", _acupunturista);
+        Atendido(new(2026, 8, 4), "Acupuntura");
+        _db.Agendamentos.Add(new Agendamento { PacienteId = _paciente.Id, ProfissionalId = _acupunturista.Id, Status = StatusAgendamento.Realizado,
+            DataHora = new DateTime(2026, 8, 5, 9, 0, 0), ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples });
+        _db.SaveChanges();
+        await _metas.DefinirAsync(2026, 8, IndicadorMeta.Sessoes, 20);
+
+        var tendencia = await _tendencia.MontarAsync(new FiltroTendencia(new(2026, 8, 1), new(2026, 8, 31)));
+        var meta = (await _metas.ApurarMesAsync(new DateOnly(2026, 8, 31))).Single();
+
+        tendencia.TotalAtual.Should().Be(4);
+        meta.Realizado.Should().Be(4);
     }
 
     [Fact]

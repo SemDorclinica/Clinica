@@ -384,15 +384,18 @@ nomes de sistema de gestão (contas a pagar e a receber); nada muda no app Finan
 | Tabela de preços: 4 abas | Convênios · Prazos · Particular (Regras de repasse saiu: mora no Repasse do mês) |
 | Pacientes e campanhas, Conformidade, Administração: 3 abas | iguais |
 
-### A Mesa abre na previsão de recebimento
+### A Visão geral (dez/2026)
 
-A régua mostra **quanto deve entrar no mês**: particular (o que entrou mais o que ainda vence até o fim
-do mês; o atrasado fica em Quem me deve) e convênio (o que já pagou mais os atendimentos × tabela cujo
-prazo cai neste mês, menos o que esse convênio já pagou, nunca abaixo de zero). O trilho mostra o que
-já entrou sobre o total, com o marcador de hoje; a meta de produção segue ao lado, com o selo. A regra
-é pura: `EntradaDoMes.Montar` (`PrevisaoDeEntradaDoMesTests`), lida por
-`PrevisaoDeRecebimentoService.EntradaDoMesAsync`. Nada vem de guia: a receita prevista ligada a código de
-faturamento não entra.
+A Mesa da direção virou a **Visão geral**, na mesma chave (`painel-direcao`), sem abas. Abre em **quanto entra no mês**, por
+origem (particular, cartão, convênio), ao lado do que entra e do que sai. Não há conta bancária nem saldo (decisão de
+21/12/2026). O atrasado fica fora do número e aparece à parte. A regra é uma só, pura: `RegraDaPrevisao.Montar`
+(`PrevisaoPorOrigemTests`, `PrevisaoDeEntradaDoMesTests`), lida por `LeituraDaPrevisaoService`, a mesma da aba Previsão de
+recebimento. Nada vem de guia: a receita prevista ligada a código de faturamento não entra.
+
+Embaixo, quatro números (resultado, produção com a meta, sessões, ocupação), a pauta e as próximas quatro semanas. Cada item
+da pauta pode ser **adiado** (até 60 dias) ou **dispensado** com motivo (volta quando o problema muda ou em 30 dias); se
+piorar, volta na hora. A decisão vale para a clínica, mora na configuração `PautaDaDirecaoV1` e vai para a auditoria
+(`RegraDaPauta`, `PautaDaDirecaoService`, `PautaDaDirecaoTests`).
 
 Saíram da Mesa: o cartão "Guias a pedir ao paciente", a nota "já com guia emitida" das sessões sem
 evolução (o alerta é o mesmo aviso com ou sem guia), os alertas de glosa e de receita glosada, e o

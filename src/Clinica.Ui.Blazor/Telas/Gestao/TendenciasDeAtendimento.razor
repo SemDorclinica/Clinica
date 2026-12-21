@@ -225,7 +225,7 @@
                 <div class="rodape-lista">
                     @(m == MetricaTendencia.Receita
                         ? "Receita realizada ligada a atendimento, pela data do pagamento (regime de caixa). Previsto e estornado não entram."
-                        : "Sessões realizadas pelos horários da agenda, pelo dia do horário (a Mesa da Direção conta os atendimentos com presença confirmada, inclusive os sem horário na agenda). A especialidade é a da consulta, ou a de quem atendeu.")
+                        : "Atendimentos com presença confirmada, no dia do atendimento, com ou sem horário na agenda. A especialidade é a da consulta, ou a de quem atendeu.")
                     @if (!AceitaMetaNaDimensao) { <text> Metas por recorte existem para categoria e especialidade.</text> }
                 </div>
             </section>

@@ -281,6 +281,17 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
         await using (var db = Contexto())
         {
             var repo = new ClinicaRepositorio(db);
+            var metas = new MetaService(repo, new FinanceiroService(repo), new IndicadoresService(repo, new ParametrosService(repo)));
+            sessoes["Metas (meta de sessões)"] = (int)((await metas.ApurarMesAsync(Fim)).Single(m => m.Indicador == IndicadorMeta.Sessoes).Realizado ?? -1m);
+        }
+        await using (var db = Contexto())
+        {
+            var fatos = await new TendenciaAtendimentosService(new ClinicaRepositorio(db)).MontarFatosAsync(MetricaTendencia.Sessoes, Inicio, Fim);
+            sessoes["Tendências"] = fatos.Count;
+        }
+        await using (var db = Contexto())
+        {
+            var repo = new ClinicaRepositorio(db);
             var dre = await new DreGerencialService(repo, new ValorDoAtendimentoService(repo, new PrecoConvenioService(repo)), new RepasseService(repo))
                 .CalcularAsync(Inicio.Year, Inicio.Month);
             comParticular["Resultado do mês (DRE)"] = dre.Produzido;
@@ -327,8 +338,9 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
     {
         await using var db = Contexto();
         var repo = new ClinicaRepositorio(db);
-        await new MetaService(repo, new FinanceiroService(repo), new IndicadoresService(repo, new ParametrosService(repo)))
-            .DefinirAsync(Inicio.Year, Inicio.Month, IndicadorMeta.Faturamento, 10000m);
+        var metas = new MetaService(repo, new FinanceiroService(repo), new IndicadoresService(repo, new ParametrosService(repo)));
+        await metas.DefinirAsync(Inicio.Year, Inicio.Month, IndicadorMeta.Faturamento, 10000m);
+        await metas.DefinirAsync(Inicio.Year, Inicio.Month, IndicadorMeta.Sessoes, 100m);
     }
 
     /// <summary>As telas que não dão o número esperado, com o que deram — vazio quando todas batem.</summary>
@@ -378,7 +390,7 @@ public sealed class ProducaoIgualEmTodasAsTelasTests : IDisposable
 
         var numeros = await LerAsync();
 
-        numeros.Sessoes.Should().HaveCount(5);
+        numeros.Sessoes.Should().HaveCount(7);
         string.Join(" | ", Divergentes(numeros.Sessoes, AtendimentosDeConvenio + 1 + 1))
             .Should().BeEmpty("8 de convênio, o particular e o avulso novo: as mesmas sessões em toda tela");
     }

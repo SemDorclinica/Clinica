@@ -212,7 +212,7 @@ public static class PrecosConvenioNaTela
     // ---------------- Prazos (homologação 21/12/2026) ----------------
 
     /// <summary>
-    /// O subtítulo da aba Prazos, com a MESMA regra que a Mesa diz (<c>MesaDaDirecaoNaTela.AvisoDoSemPrazo</c>): sem
+    /// O subtítulo da aba Prazos, com a MESMA regra que a Visão geral e a Previsão de recebimento dizem: sem
     /// prazo, a previsão conta o atendimento como a receber no próprio mês — não "fica em aberto".
     /// </summary>
     public const string SubtituloDosPrazos =

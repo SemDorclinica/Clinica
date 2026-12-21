@@ -67,7 +67,8 @@ public sealed record MetaApurada(
 ///    (o indicador `Faturamento`) é o ATENDIMENTO × preço da tabela de
 ///    <see cref="ProducaoPeloAtendimento"/> — o mesmo número da DRE do Resultado do mês (e, no convênio, da
 ///    aba Produção pela tabela), nunca o
-///    dinheiro que entrou nem a guia (direção, 18/12/2026); sessões e ocupação são o `IndicadoresService`. Recontar
+///    dinheiro que entrou nem a guia (direção, 18/12/2026); sessões são as de
+///    <see cref="ProducaoPeloAtendimento.ContaComoSessao"/> e ocupação é o `IndicadoresService`. Recontar
 ///    daria um segundo número para a mesma pergunta, e a direção veria a meta batida numa
 ///    tela e não batida na outra — foi por isso que o painel da parcela 22 já nasceu
 ///    delegando tudo.
@@ -246,17 +247,26 @@ public sealed class MetaService
         decimal? sessoes = null;
         decimal? ocupacao = null;
 
-        // A produção pelo ATENDIMENTO: cada atendimento realizado até `ate` com o valor da tabela (ou do
-        // balcão, no particular). A meta da clínica e as de recorte saem da MESMA leitura.
+        // A produção pelo ATENDIMENTO: cada atendimento realizado do mês com o valor da tabela (ou do balcão, no
+        // particular). O mês INTEIRO, como o Resultado, a Visão geral e o Repasse (D38): só o já realizado conta.
+        // A meta da clínica e as de recorte saem da MESMA leitura.
         IReadOnlyList<SessaoProduzida>? producao = null;
         if (metas.Any(m => m.Indicador == IndicadorMeta.Faturamento))
-            producao = await ProducaoPeloAtendimento.LerAsync(_repo, _valores, inicio, ate,
+            producao = await ProducaoPeloAtendimento.LerAsync(_repo, _valores, inicio, fimDoMes,
                 comHorarios: metas.Any(m => m.Indicador == IndicadorMeta.Faturamento && m.Segmentada), ct: ct);
 
-        if (metas.Any(m => m.Indicador is IndicadorMeta.Sessoes or IndicadorMeta.Ocupacao))
+        // As sessões pela regra ÚNICA (ProducaoPeloAtendimento.ContaComoSessao), da clínica e de cada recorte, da mesma
+        // leitura. Até 21/12/2026 a meta contava os horários da agenda e divergia da Visão geral.
+        IReadOnlyList<FatoTendencia>? fatosSessoes = null;
+        if (metas.Any(m => m.Indicador == IndicadorMeta.Sessoes))
+        {
+            fatosSessoes = await _tendencia.MontarFatosAsync(MetricaTendencia.Sessoes, inicio, fimDoMes, ct);
+            sessoes = fatosSessoes.Count;
+        }
+
+        if (metas.Any(m => m.Indicador == IndicadorMeta.Ocupacao))
         {
             var agenda = await _indicadores.AgendaAsync(inicio, ate, ct);
-            sessoes = agenda.Atendidos;
             // Nulo quando não houve agenda: 0% de ocupação e "não medido" são coisas
             // diferentes, e a segunda não pode virar meta perdida.
             ocupacao = agenda.OcupacaoPercentual is { } o ? (decimal)o : null;
@@ -277,19 +287,14 @@ public sealed class MetaService
         // CLÍNICA INTEIRA — a tela mostrava a meta dele "batida" com o trabalho de todos.
         // Ocupação por profissional continua pelo indicador da clínica: ela não se recorta
         // sem a jornada de cada um, e a tela diz isso.
-        IReadOnlyList<FatoTendencia>? fatosSessoes = null;
-        var segmentadas = metas.Where(m => m.Segmentada && m.Indicador != IndicadorMeta.Ocupacao).ToList();
-        if (segmentadas.Any(m => m.Indicador == IndicadorMeta.Sessoes))
-            fatosSessoes = (await _tendencia.MontarFatosAsync(MetricaTendencia.Sessoes, inicio, ate, ct));
-
         decimal? DoRecorte(MetaMensal m, IReadOnlyList<FatoTendencia>? fatos)
         {
             if (fatos is null) return null;
-            var filtro = new FiltroTendencia(inicio, ate,
+            var filtro = new FiltroTendencia(inicio, fimDoMes,
                 ProfissionalId: m.ProfissionalId,
                 ModalidadeCodigo: m.ModalidadeCodigo.Length > 0 ? m.ModalidadeCodigo : null,
                 EspecialidadeCodigo: m.EspecialidadeCodigo.Length > 0 ? m.EspecialidadeCodigo : null);
-            return fatos.Where(f => f.Dia >= inicio && f.Dia <= ate && TendenciaAtendimentos.Passa(f, filtro)).Sum(f => f.Valor);
+            return fatos.Where(f => f.Dia >= inicio && f.Dia <= fimDoMes && TendenciaAtendimentos.Passa(f, filtro)).Sum(f => f.Valor);
         }
 
         // As sessões produzidas do recorte da meta (todas, na meta da clínica), com e sem preço.
@@ -297,11 +302,12 @@ public sealed class MetaService
         {
             if (producao is null) return [];
             if (!m.Segmentada) return producao.ToList();
-            var filtro = new FiltroTendencia(inicio, ate,
+            var filtro = new FiltroTendencia(inicio, fimDoMes,
                 ProfissionalId: m.ProfissionalId,
                 ModalidadeCodigo: m.ModalidadeCodigo.Length > 0 ? m.ModalidadeCodigo : null,
                 EspecialidadeCodigo: m.EspecialidadeCodigo.Length > 0 ? m.EspecialidadeCodigo : null);
-            return producao.Where(s => TendenciaAtendimentos.Passa(FatoDe(s), filtro)).ToList();
+            return producao.Where(s => TendenciaAtendimentos.Passa(
+                TendenciaAtendimentosService.FatoDoAtendimento(s.Atendimento, s.Horario, s.Valor), filtro)).ToList();
         }
 
         return metas
@@ -348,17 +354,6 @@ public sealed class MetaService
         if (!string.IsNullOrWhiteSpace(modalidadeCodigo)) partes.Add(Clinica.Domain.Regras.CatalogoModalidades.Nome(modalidadeCodigo));
         if (!string.IsNullOrWhiteSpace(especialidadeCodigo)) partes.Add(Clinica.Domain.Regras.CatalogoEspecialidades.Nome(especialidadeCodigo));
         return partes.Count == 0 ? string.Empty : " · " + string.Join(" · ", partes);
-    }
-
-    /// <summary>O atendimento no formato do filtro da tendência (profissional pelo horário, modalidade e especialidade do atendimento).</summary>
-    private static FatoTendencia FatoDe(SessaoProduzida s)
-    {
-        var a = s.Atendimento;
-        var h = s.Horario;
-        return new FatoTendencia(a.Data, s.Valor, a.PacienteId,
-            a.Modalidade, a.ModalidadeCodigo ?? h?.ModalidadeCodigo,
-            a.EspecialidadeConsultaCodigo ?? h?.EspecialidadeConsultaCodigo ?? h?.Profissional?.EspecialidadeCodigo,
-            h?.ProfissionalId, h?.Profissional?.Rotulo, a.Paciente?.ConvenioCodigo, a.Paciente?.Convenio ?? default);
     }
 
     private static decimal? Projetar(

@@ -6,8 +6,8 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// A mesa da direção (out/2026): a régua do mês, a pauta e as listas. O que a tela afirma
-/// mora em <see cref="MesaDaDirecaoNaTela"/>, puro — a tela só desenha.
+/// A Visão geral (dez/2026, antes Mesa da direção): a meta de produção, as notas dos números e a pauta. O que a tela
+/// afirma mora em <see cref="MesaDaDirecaoNaTela"/>, puro: a tela só desenha.
 /// </summary>
 public sealed class MesaDaDirecaoTests
 {
@@ -25,55 +25,49 @@ public sealed class MesaDaDirecaoTests
         new(IndicadorMeta.Faturamento, 2026, 10, alvo, realizado, projecao, profissional, profissional is null ? null : "Dra. Ana", segmento);
 
     [Fact]
-    public void Sem_meta_a_regua_nao_inventa_alvo_e_mostra_o_recebido()
+    public void Sem_meta_o_cartao_nao_inventa_alvo()
     {
-        var r = MesaDaDirecaoNaTela.Regua(Painel());
-        Assert.False(r.TemMeta);
-        Assert.Null(r.Selo);
-        Assert.Equal(84_320m, r.Recebido);
-        Assert.Equal(19, r.Dia);
-        Assert.Equal(31, r.DiasNoMes);
+        Assert.Null(MesaDaDirecaoNaTela.MetaDeProducao(Painel()));
+        Assert.Null(MesaDaDirecaoNaTela.MetaDeProducao(Painel(metas: [MetaFaturamento(0m, 9_000m, null)])));
+        Assert.Equal("sem meta para este mês", MesaDaDirecaoNaTela.NotaDaProducao(null));
     }
 
     [Fact]
-    public void A_regua_usa_a_meta_de_faturamento_da_clinica_inteira_e_nao_a_de_um_profissional()
+    public void A_producao_usa_a_meta_da_clinica_inteira_e_nao_a_de_um_profissional_ou_recorte()
     {
-        var r = MesaDaDirecaoNaTela.Regua(Painel(metas:
+        var meta = MesaDaDirecaoNaTela.MetaDeProducao(Painel(metas:
         [
             MetaFaturamento(30_000m, 20_000m, 32_000m, profissional: 7),
             MetaFaturamento(50_000m, 30_000m, 45_000m, segmento: "BSV"),
             MetaFaturamento(140_000m, 84_320m, 131_600m)
         ]));
-        Assert.Equal(140_000m, r.Meta);
-        Assert.Equal(131_600m, r.Projecao);
-        Assert.True(r.SeloEmRisco);
-        Assert.Equal("Projeção R$ 8.400 abaixo da meta", r.Selo);
+
+        Assert.Equal(140_000m, meta!.Alvo);
+        var conta = CalculoDaMeta.De(meta, Hoje);
+        Assert.True(conta.EmRisco); // no ritmo do mês, fecha em 131.600
+        Assert.StartsWith("60% da meta de ", MesaDaDirecaoNaTela.NotaDaProducao(conta));
+        Assert.EndsWith("por dia útil (10 dias úteis)", MesaDaDirecaoNaTela.NotaDaProducao(conta));
     }
 
     [Fact]
-    public void Meta_batida_e_antes_do_quinto_dia_o_selo_diz_so_o_que_sabe()
+    public void Meta_batida_e_antes_do_quinto_dia_a_nota_diz_so_o_que_sabe()
     {
-        var batida = MesaDaDirecaoNaTela.Regua(Painel(metas: [MetaFaturamento(80_000m, 84_320m, 120_000m)]));
-        Assert.Equal("Meta do mês batida", batida.Selo);
-        Assert.False(batida.SeloEmRisco);
+        var batida = CalculoDaMeta.De(MetaFaturamento(80_000m, 84_320m, 120_000m), Hoje);
+        Assert.EndsWith("meta batida", MesaDaDirecaoNaTela.NotaDaProducao(batida));
+        Assert.False(batida.EmRisco);
 
         // Sem projeção (o serviço não projeta antes do dia 5): nada a afirmar sobre o fim do mês.
-        var cedo = MesaDaDirecaoNaTela.Regua(Painel(metas: [MetaFaturamento(140_000m, 9_000m, null)]));
-        Assert.Null(cedo.Selo);
-        Assert.Null(cedo.FracaoProjecao);
+        var cedo = CalculoDaMeta.De(MetaFaturamento(140_000m, 9_000m, null), Hoje);
+        Assert.False(cedo.EmRisco);
+        Assert.Null(cedo.Selo());
+        Assert.Equal("ainda não foi possível medir", MesaDaDirecaoNaTela.NotaDaProducao(CalculoDaMeta.De(MetaFaturamento(140_000m, null, null), Hoje)));
     }
 
     [Fact]
-    public void A_escala_da_regua_e_a_meta_ou_a_projecao_quando_ela_passa_da_meta()
+    public void A_barra_da_meta_vai_ate_o_fim_e_nao_passa()
     {
-        var abaixo = MesaDaDirecaoNaTela.Regua(Painel(metas: [MetaFaturamento(100_000m, 50_000m, 80_000m)]));
-        Assert.Equal(0.5, abaixo.FracaoRecebida, 3);
-        Assert.Equal(0.8, abaixo.FracaoProjecao!.Value, 3);
-        Assert.Equal(1.0, abaixo.FracaoMeta!.Value, 3);
-
-        var acima = MesaDaDirecaoNaTela.Regua(Painel(metas: [MetaFaturamento(100_000m, 50_000m, 125_000m)]));
-        Assert.Equal(1.0, acima.FracaoProjecao!.Value, 3);
-        Assert.Equal(0.8, acima.FracaoMeta!.Value, 3);
+        Assert.Equal(0.5, CalculoDaMeta.De(MetaFaturamento(100_000m, 50_000m, 80_000m), Hoje).Fracao, 3);
+        Assert.Equal(1.0, CalculoDaMeta.De(MetaFaturamento(100_000m, 125_000m, 150_000m), Hoje).Fracao, 3);
     }
 
     [Fact]
@@ -92,7 +86,7 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal("Contas a pagar/receber", pauta[0].Modulo); // 21/12/2026: o setor da direção (Entradas e Saídas viraram um), nunca "Financeiro"
         // D153: a pauta leva à mesma lista do cartão "Sessões sem evolução" (a da clínica).
         Assert.Equal("agenda-sem-evolucao", pauta[1].ChaveDestino);
-        Assert.Equal("metas", pauta[2].ChaveDestino);
+        Assert.Equal("indicadores-metas", pauta[2].ChaveDestino); // dez/2026: as metas moram na aba de Resultados
     }
 
     [Fact]
@@ -130,28 +124,43 @@ public sealed class MesaDaDirecaoTests
     }
 
     /// <summary>
-    /// Homologação 21/12/2026: a Mesa dizia 329 sessões e Tendências 324 no mesmo mês. As regras são diferentes de
-    /// propósito (atendimento com presença × horário da agenda), e cada tela diz a sua e aponta a outra.
+    /// 21/12/2026: a Mesa dizia 329 sessões e Tendências 324 no mesmo mês. Agora a regra é uma só, e as telas dizem a
+    /// mesma coisa em vez de apontar uma para a outra.
     /// </summary>
     [Fact]
-    public void As_sessoes_da_Mesa_e_de_Tendencias_dizem_o_que_contam()
+    public void As_sessoes_dizem_a_mesma_regra_em_toda_tela()
     {
-        var dica = MesaDaDirecaoNaTela.DicaDasSessoes(null);
-        Assert.Contains("Atendimentos com presença confirmada", dica);
-        Assert.Contains("Tendências de atendimento conta os horários da agenda", dica);
-        Assert.EndsWith("entra aqui e não lá.", dica);
-        Assert.EndsWith(" Ocupação X.", MesaDaDirecaoNaTela.DicaDasSessoes("Ocupação X."));
+        Assert.Contains("Atendimentos com presença confirmada", NumerosDaDirecao.Sessoes);
 
-        Assert.Contains("horários da agenda", TendenciaNaTela.NotaDasSessoes);
-        Assert.Contains("A Mesa da Direção", TendenciaNaTela.DicaDasSessoes);
+        Assert.Contains("Atendimentos com presença confirmada", TendenciaNaTela.NotaDasSessoes);
+        Assert.DoesNotContain("horários da agenda", TendenciaNaTela.DicaDasSessoes);
     }
 
-    /// <summary>Homologação 21/12/2026: "R$ 8.414" na Mesa e "R$ 8.414,30" em Contas pareciam dois valores.</summary>
     [Fact]
-    public void O_dinheiro_que_se_confere_em_outra_tela_tem_centavos()
+    public void As_sessoes_e_a_ocupacao_dizem_o_que_falta_em_vez_de_zero()
     {
-        Assert.Equal("R$ 8.414,30", MesaDaDirecaoNaTela.DinheiroExato(8_414.30m));
-        Assert.Equal("R$ 8.414", MesaDaDirecaoNaTela.Dinheiro(8_414.30m)); // o número grande segue redondo
+        var agenda = new IndicadoresAgenda(40, 27, 3, 2, 1, 20, 600, 1_200) { SessoesRealizadas = 29, SessoesSemHorario = 2 };
+        Assert.Equal("3 faltas (10%) · 2 sem horário na agenda", MesaDaDirecaoNaTela.NotaDasSessoes(agenda));
+        Assert.Equal("da jornada, de 1º até hoje", MesaDaDirecaoNaTela.NotaDaOcupacao(agenda));
+
+        var semJornada = new IndicadoresAgenda(0, 0, 0, 0, 0, 0, 0, 0);
+        Assert.Equal("sem horário fechado no mês", MesaDaDirecaoNaTela.NotaDasSessoes(semJornada));
+        Assert.Equal("sem jornada cadastrada", MesaDaDirecaoNaTela.NotaDaOcupacao(semJornada));
+
+        Assert.Equal("a agenda não pôde ser lida", MesaDaDirecaoNaTela.NotaDasSessoes(null));
+        Assert.Equal("a agenda não pôde ser lida", MesaDaDirecaoNaTela.NotaDaOcupacao(null));
+    }
+
+    /// <summary>Decisão de 21/12/2026: sem conta bancária e saldo na Gestão. A pauta não pode voltar a cobrar o extrato.</summary>
+    [Fact]
+    public void Nenhum_assunto_da_pauta_leva_a_banco_ou_saldo()
+    {
+        foreach (var assunto in Enum.GetValues<AssuntoDirecao>())
+        {
+            var (chave, acao, _) = MesaDaDirecaoNaTela.Destino(assunto);
+            Assert.DoesNotContain("banc", (assunto + chave + acao).ToLowerInvariant());
+            Assert.DoesNotContain("saldo", (assunto + chave + acao).ToLowerInvariant());
+        }
     }
 
     [Theory]
@@ -164,52 +173,4 @@ public sealed class MesaDaDirecaoTests
     [Fact]
     public void Sem_base_de_comparacao_nao_ha_frase_de_variacao() =>
         Assert.Null(MesaDaDirecaoNaTela.FraseVariacao(null));
-
-    [Fact]
-    public void Agenda_de_hoje_ordena_pela_ocupacao_e_nao_inventa_zero_para_quem_nao_tem_jornada()
-    {
-        var lista = MesaDaDirecaoNaTela.AgendaDeHoje(
-        [
-            new ProdutividadeProfissional(1, "Dra. Marta", 3, 0, 0, 0, 0, 3, 120, 1, 480, 0, null),
-            new ProdutividadeProfissional(2, "Dr. Paulo", 4, 2, 0, 0, 0, 6, 360, 1, 480, 2, null),
-            new ProdutividadeProfissional(3, "Enf. Joana", 2, 1, 0, 0, 0, 3, 90, 1, 0, 0, null),
-            new ProdutividadeProfissional(null, "Sem profissional", 1, 0, 0, 0, 0, 1, 30, 1, 0, 0, null),
-            new ProdutividadeProfissional(4, "Dra. Ana", 0, 0, 0, 2, 0, 0, 0, 0, 480, 0, null)
-        ]);
-
-        Assert.Equal(["Dr. Paulo", "Dra. Marta", "Enf. Joana"], lista.Select(o => o.Profissional));
-        Assert.Equal(0.75, lista[0].Ocupacao!.Value, 3);
-        Assert.Null(lista[2].Ocupacao);
-    }
-
-    /// <summary>
-    /// Homologação 21/12/2026: a lista "Convênios no mês" mostrava "_convenioDoPagamento R$ 0 sem prazo" — um
-    /// pagamento velho de teste gravado com o nome da variável no lugar do código (D67, já corrigido). Linha sem
-    /// atendimento no mês sai da lista; o pagamento continua no "Já pago pelo mês"; o convênio real só com
-    /// atendimento sem preço continua (a tela mostra "sem preço").
-    /// </summary>
-    [Fact]
-    public void A_lista_de_convenios_mostra_so_quem_teve_atendimento_no_mes()
-    {
-        var dia = new DateOnly(2026, 12, 10);
-        var p = PrevisaoDeRecebimentoDoMes.Montar(
-            [
-                new AtendimentoNaPrevisao(1, dia, "P1", null, null, "Unimed", 120m, false, null),
-                new AtendimentoNaPrevisao(2, dia, "P2", null, null, "Amil", 0m, true, null)
-            ],
-            [], meta: null,
-            pagamentosDoConvenio: new Dictionary<string, decimal> { ["_convenioDoPagamento"] = 50m, ["Unimed"] = 20m });
-
-        var lista = MesaDaDirecaoNaTela.ConveniosDaLista(p);
-
-        Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.ConvenioCodigo));
-        Assert.Equal(70m, p.RecebidoDoMes);
-        Assert.True(p.Fecha);
-    }
-
-    [Fact]
-    public void O_aviso_do_sem_prazo_diz_que_a_previsao_conta_o_atendimento_no_mes() =>
-        Assert.Equal(
-            "Prazo de pagamento não informado: Amil, Petrobras. Até ele ser informado, a previsão conta estes atendimentos como a receber neste mês.",
-            MesaDaDirecaoNaTela.AvisoDoSemPrazo(["Amil", "Petrobras"]));
 }

@@ -1110,6 +1110,19 @@
     "componente": "IndicadoresDaClinica"
    },
    {
+    "chave": "indicadores-metas",
+    "rotulo": "Indicadores e metas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "IndicadoresEMetas"
+   },
+   {
     "chave": "lancamentos",
     "rotulo": "Lançamentos",
     "descricao": null,
@@ -1400,6 +1413,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "PrecosDoParticular"
+   },
+   {
+    "chave": "previsao-recebimento",
+    "rotulo": "Previsão de recebimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorMesEOrigem"
    },
    {
     "chave": "producao-atendimento",

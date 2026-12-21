@@ -1,0 +1,412 @@
+@*
+  INDICADORES E METAS (nova Gestão, dez/2026): "chegamos onde combinamos, e o que vale mais?".
+
+  Em cima, as metas do mês com o que falta e o ritmo por dia útil. No meio, quatro números de apoio. Embaixo, uma tabela
+  só, por tipo de atendimento, profissional ou convênio: sessões, tendência, produção e margem. Substitui Metas,
+  Tendências, Margem por sessão, Relatórios/BI e Saúde dos pacientes.
+
+  Cada bloco lê sozinho e falha sozinho. As contas moram em CalculoDaMeta e PainelPorRecorte, puras e com teste.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@using Clinica.Domain.Entities
+@using System.Globalization
+@inherits TelaBase
+
+<div class="pagina @(Carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Resultados" Titulo="Indicadores e metas" Subtitulo="As metas do mês, a tendência e o que vale mais.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_painel is null)"><Icone Nome="baixar" />Exportar CSV</button>
+        @if (Pode(Permissao.DefinirMetas)) { <button type="button" class="botao primario" @onclick="DefinirMeta"><Icone Nome="mais" />Definir meta</button> }
+    </CabecalhoPagina>
+
+    @if (!Pode(Permissao.VerIndicadores))
+    {
+        <section class="cartao">
+            <EstadoVazio Icone="cadeado" Titulo="Seu acesso não alcança os indicadores" Descricao="Fale com a direção da clínica para liberar esta tela." />
+        </section>
+    }
+    else
+    {
+        <section aria-label="Metas do mês">
+            @if (_erroMetas is not null)
+            {
+                <div class="cartao"><FalhaDeLeitura Titulo="Não foi possível ler as metas" Detalhe="@_erroMetas" AoTentarDeNovo="CarregarAsync" /></div>
+            }
+            else if (_metas is null)
+            {
+                <div class="ind-metas">@for (var i = 0; i < 3; i++) { <div class="cartao ind-meta"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="60%" /></div> }</div>
+            }
+            else if (_metas.Count == 0)
+            {
+                <div class="cartao">
+                    <EstadoVazio Icone="grafico" Titulo="@($"Nenhuma meta para {NomeDoMes}")" Descricao="Com uma meta de produção, sessões ou ocupação, a tela mostra quanto falta e quanto precisa por dia útil.">
+                        @if (Pode(Permissao.DefinirMetas)) { <button type="button" class="botao primario" @onclick="DefinirMeta">Definir a primeira meta</button> }
+                    </EstadoVazio>
+                </div>
+            }
+            else
+            {
+                @if (_erroApuracao is not null) { <Aviso Tom="erro" Texto="@($"As metas estão aqui, mas o realizado não pôde ser lido. {_erroApuracao}")" /> }
+                <div class="ind-metas">
+                    @foreach (var m in _metas)
+                    {
+                        var esta = m;
+                        <div class="cartao ind-meta" @key="m.Linha.MetaId">
+                            <div class="ind-meta-topo">
+                                <span class="kpi-rotulo-texto">@m.Linha.Rotulo</span>
+                                @if (m.Conta?.Selo() is { } selo) { <Selo Tom="@Tom(selo.Tom)">@selo.Texto</Selo> }
+                                else { <Selo Tom="neutro">@(m.Conta is null ? m.Linha.Situacao : "ainda é cedo")</Selo> }
+                            </div>
+                            @if (Recorte(m.Linha) is { } recorte) { <div class="ind-meta-recorte">@recorte</div> }
+                            <div class="ind-meta-valor">@(m.Conta?.Percentual is { } p ? $"{p}%" : "—")</div>
+                            <div class="trilho" aria-hidden="true"><i style="width:@Largura(m.Conta?.Fracao ?? 0)"></i></div>
+                            <p class="ind-meta-nota"><b>@m.Linha.RealizadoTexto</b> de @m.Linha.AlvoTexto</p>
+                            @if (m.Conta is { } conta) { <p class="ind-meta-nota">@conta.Frase()</p> }
+                            @if (m.Conta is { Atingida: false } && m.Linha.ProjecaoTexto != "—") { <p class="ind-meta-nota">no ritmo de hoje fecha em @m.Linha.ProjecaoTexto</p> }
+                            @if (m.Linha.Nota is { } nota) { <p class="ind-meta-nota">@nota</p> }
+                            @if (Pode(Permissao.DefinirMetas))
+                            {
+                                <div class="ind-meta-acoes">
+                                    <button type="button" class="link" @onclick="() => _editando = esta.Linha.MetaId">Mudar</button>
+                                    <button type="button" class="link" @onclick="() => ExcluirAsync(esta.Linha)">Excluir</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+                <Explica Texto="@NumerosDaDirecao.Meta" />
+            }
+        </section>
+
+        <section class="kpis" aria-label="Números de apoio">
+            <Kpi Rotulo="Faltas" Icone="cancelar" Tom="aviso" Valor="@(_agenda is { } a ? PainelPorRecorteNaTela.Faltas(a.Agora) : "—")"
+                 Nota="@(_erroAgenda ?? (_agenda is { } b ? PainelPorRecorteNaTela.FaltasAntes(b.Antes) : Lendo))"><Explica Texto="@NumerosDaDirecao.Faltas" /></Kpi>
+            <Kpi Rotulo="Valor médio por sessão" Icone="entrada" Tom="neutro" Valor="@(_painel?.Total.PorSessao is { } v ? Formato.Dinheiro(v) : "—")"
+                 Nota="@(_erro is not null ? "não pôde ser lido" : _painel is null ? Lendo : PainelPorRecorteNaTela.SemPreco(_painel.Total) ?? "todas as sessões têm preço")"><Explica Texto="@NumerosDaDirecao.ValorMedio" /></Kpi>
+            <Kpi Rotulo="@($"Voltaram em {SaudeDosPacientesNaTela.PrazoPadrao} dias")" Icone="pessoas" Tom="sucesso" Valor="@(_saude is { } s ? SaudeDosPacientesNaTela.Percentual(s.TaxaRetencao) : "—")"
+                 Nota="@(_erroSaude ?? (_saude is { } t ? SaudeDosPacientesNaTela.ResumoRetencao(t) : Lendo))">
+                @if (_saude is { SemRetorno: > 0 } u) { <button type="button" class="link kpi-ir" @onclick="() => _verSemRetorno = true">Ver @(u.SemRetorno.ToString("N0", Formato.PtBr)) sem retorno</button> }
+            </Kpi>
+            <Kpi Rotulo="Resposta no WhatsApp" Icone="mensagem" Tom="neutro" Valor="@(_crm is { } c ? CrmNaTela.Duracao(c.RespostaTipicaSegundos) : "—")"
+                 Nota="@(_erroCrm ?? (_crm is { } d ? d.SemDados ? "o CRM ainda não mandou resumo" : $"tempo típico em 7 dias · {d.Conversas.ToString("N0", Formato.PtBr)} conversas" : Lendo))" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="O que vale mais">
+            <div class="cartao-titulo">
+                <div><h2>O que vale mais</h2><p>@(_painel is null ? "Sessões, produção e margem do mês." : PainelPorRecorteNaTela.Comparacao(_painel))</p></div>
+                <div class="segmentado" role="group" aria-label="Agrupar por">
+                    @foreach (var r in PainelPorRecorteNaTela.Recortes)
+                    {
+                        var este = r;
+                        <button type="button" @key="r" aria-pressed="@(r == _recorte ? "true" : "false")" @onclick="() => _recorte = este">@PainelPorRecorteNaTela.Nome(r)</button>
+                    }
+                </div>
+            </div>
+            @if (_erro is not null)
+            {
+                <FalhaDeLeitura Titulo="Não foi possível montar a tabela" Detalhe="@($"Os números não estão zerados, eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+            }
+            else if (_painel is null)
+            {
+                <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
+            }
+            else if (_painel.NaoComecou || (_painel.DoMes.Count == 0 && _painel.DoTrechoAnterior.Count == 0))
+            {
+                <EstadoVazio Icone="grafico" Titulo="@(_painel.NaoComecou ? "O mês ainda não começou" : "Nenhuma sessão realizada")"
+                             Descricao="Aqui entram os atendimentos com presença confirmada no mês." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista ind-tabela">
+                        <thead>
+                            <tr>
+                                <th>@PainelPorRecorteNaTela.Nome(_recorte)</th><th class="direita">Sessões</th><th class="direita">Variação</th>
+                                <th class="direita">Produção</th><th class="direita">Por sessão</th>
+                                @if (VeMargem) { <th class="direita">Margem por sessão</th> }
+                                <th>Situação</th>
+                                @if (PodeCriarMeta) { <th aria-label="Ação"></th> }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _painel.Linhas(_recorte))
+                            {
+                                var esta = l;
+                                <tr @key="@($"{_recorte}-{l.Chave}")">
+                                    <td><span class="principal">@l.Nome</span>@if (PainelPorRecorteNaTela.SemPreco(l) is { } sem) { <span class="secundario">@sem</span> }</td>
+                                    <td class="direita numero">@l.Sessoes.ToString("N0", Formato.PtBr)</td>
+                                    <td class="direita numero @ClasseDaVariacao(l)">@TendenciaNaTela.Variacao(l.Variacao)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(l.Producao)</td>
+                                    <td class="direita numero">@DinheiroOuTraco(l.PorSessao)</td>
+                                    @if (VeMargem) { <td class="direita numero @(l.MargemPorSessao < 0m ? "negativo" : null)">@DinheiroOuTraco(l.MargemPorSessao)</td> }
+                                    <td><Selo Tom="@Tom(l.Situacao)" Dica="@TendenciaNaTela.Dica(l.Situacao, MetricaTendencia.Sessoes)">@TendenciaNaTela.Rotulo(l.Situacao)</Selo></td>
+                                    @if (PodeCriarMeta)
+                                    {
+                                        <td class="direita">@if (PainelPorRecorteNaTela.AceitaMeta(_recorte, l)) { <button type="button" class="link" @onclick="() => CriarMeta(esta)">Criar meta</button> }</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td>Total</td><td class="direita numero">@_painel.Total.Sessoes.ToString("N0", Formato.PtBr)</td>
+                                <td class="direita numero">@TendenciaNaTela.Variacao(_painel.Total.Variacao)</td>
+                                <td class="direita numero">@Formato.Dinheiro(_painel.Total.Producao)</td>
+                                <td class="direita numero">@DinheiroOuTraco(_painel.Total.PorSessao)</td>
+                                @if (VeMargem) { <td class="direita numero">@DinheiroOuTraco(_painel.Total.MargemPorSessao)</td> }
+                                <td></td>
+                                @if (PodeCriarMeta) { <td></td> }
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="rodape-lista"><Explica Texto="@Regras" /></div>
+            }
+        </section>
+    }
+</div>
+
+@if (_nova is { } nova)
+{
+    <MetaForm Ano="nova.Mes.Year" Mes="nova.Mes.Month" Indicador="nova.Indicador" ProfissionalId="nova.ProfissionalId" ModalidadeCodigo="@nova.Modalidade"
+              Referencia="@nova.Referencia" AoFechar="() => _nova = null" AoConcluir="GravouAsync" />
+}
+@if (_editando is { } id)
+{
+    <MetaForm MetaId="id" Ano="_mes.Year" Mes="_mes.Month" AoFechar="() => _editando = null" AoConcluir="GravouAsync" />
+}
+@if (_verSemRetorno && _saude is { } saude)
+{
+    <Modal Titulo="@($"Sem retorno há mais de {saude.DiasDeCorte} dias")" Subtitulo="Quem saiu há menos tempo aparece primeiro. Quem já tem horário marcado não entra." Largura="grande" AoFechar="() => _verSemRetorno = false">
+        <ChildContent>
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead><tr><th>Paciente</th><th class="direita">Sessões</th><th class="direita">Última sessão</th><th aria-label="Ação"></th></tr></thead>
+                    <tbody>
+                        @foreach (var x in saude.MaisRecentesSemRetorno)
+                        {
+                            <tr @key="x.PacienteId">
+                                <td class="principal">@x.Nome</td><td class="direita numero">@x.Sessoes.ToString(Formato.PtBr)</td>
+                                <td class="direita numero">@Formato.Data(x.Ultima)</td>
+                                <td class="direita"><button type="button" class="botao mini" @onclick="() => AbrirFichaAsync(x.PacienteId)">Abrir ficha</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (saude.SemRetorno > saude.MaisRecentesSemRetorno.Count) { <div class="rodape-lista">Mostrando @saude.MaisRecentesSemRetorno.Count de @saude.SemRetorno.</div> }
+        </ChildContent>
+    </Modal>
+}
+
+@code {
+    [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
+
+    private const string Lendo = "lendo…";
+    private const string Regras = NumerosDaDirecao.Sessoes + " " + NumerosDaDirecao.Producao + " " + NumerosDaDirecao.Variacao + " " + NumerosDaDirecao.MargemPorSessao;
+
+    /// <summary>A meta como a tela mostra: a frase pronta e a conta. Sem conta, o mês não começou ou não foi apurado.</summary>
+    private sealed record MetaNaTela(LinhaMetaNaTela Linha, CalculoDaMeta? Conta);
+    private sealed record NovaMeta(DateOnly Mes, IndicadorMeta Indicador, int? ProfissionalId = null, string? Modalidade = null, string? Referencia = null);
+    private sealed record LeituraDasMetas(IReadOnlyList<MetaMensal> DoMes, IReadOnlyList<MetaApurada> Apuradas, string? Erro);
+
+    private DateOnly _hoje, _mes;
+    private IReadOnlyList<MetaNaTela>? _metas;
+    private PainelPorRecorte? _painel;
+    private (IndicadoresAgenda Agora, IndicadoresAgenda Antes)? _agenda;
+    private SaudeDosPacientesDoPeriodo? _saude;
+    private CrmNaMesa? _crm;
+    private string? _erro, _erroMetas, _erroApuracao, _erroAgenda, _erroSaude, _erroCrm;
+    private RecorteDosIndicadores _recorte = RecorteDosIndicadores.Tipo;
+    private NovaMeta? _nova;
+    private int? _editando;
+    private bool Carregando, _verSemRetorno;
+    private int _geracao;
+
+    private bool VeMargem => Pode(Permissao.VerFinanceiro);
+    private bool PodeCriarMeta => _recorte != RecorteDosIndicadores.Convenio && Pode(Permissao.DefinirMetas);
+    private string NomeDoMes => Formato.Mes(_mes).ToLower(Formato.PtBr);
+
+    protected override Task OnInitializedAsync()
+    {
+        _hoje = DateOnly.FromDateTime(DateTime.Today);
+        _mes = new DateOnly(_hoje.Year, _hoje.Month, 1);
+        return CarregarAsync();
+    }
+
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = new DateOnly(mes.Year, mes.Month, 1);
+        // Número de outro mês não fica na tela com o nome do mês novo.
+        _metas = null;
+        _painel = null;
+        _agenda = null;
+        return CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!Pode(Permissao.VerIndicadores)) return;
+        var geracao = ++_geracao;
+        Carregando = true;
+        _hoje = DateOnly.FromDateTime(DateTime.Today);
+        var (hoje, mes, comMargem) = (_hoje, _mes, VeMargem);
+        try
+        {
+            // Cinco leituras que não dependem uma da outra, cada uma no seu escopo: a que falha não derruba as outras.
+            await Task.WhenAll(
+                Bloco(geracao, "metas", Paralela.LerAsync<MetaService, LeituraDasMetas>(s => LerMetasAsync(s, mes, hoje)), r =>
+                {
+                    _metas = MontarMetas(r, mes, hoje);
+                    _erroApuracao = r.Erro;
+                }, e => _erroMetas = e),
+                Bloco(geracao, "tabela", Paralela.LerAsync<IndicadoresPorRecorteService, PainelPorRecorte>(s => s.LerAsync(mes, hoje, comMargem)), r => _painel = r, e => _erro = e),
+                Bloco(geracao, "faltas", Paralela.LerAsync<IndicadoresService, (IndicadoresAgenda, IndicadoresAgenda)>(s => LerAgendaAsync(s, mes, hoje)), r => _agenda = r, e => _erroAgenda = e),
+                Bloco(geracao, "retorno dos pacientes", Paralela.LerAsync<SaudeDosPacientesService, SaudeDosPacientesDoPeriodo>(s => s.CalcularAsync(hoje, SaudeDosPacientesNaTela.PrazoPadrao, mes)), r => _saude = r, e => _erroSaude = e),
+                Bloco(geracao, "resumo do CRM", Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa>(s => s.MesaAsync(hoje, DateTime.Now)), r => _crm = r, e => _erroCrm = e));
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    /// <summary>Publica o bloco assim que ele chega; se falhar, diz em vez de mostrar zero.</summary>
+    private async Task Bloco<T>(int geracao, string nome, Task<T> leitura, Action<T> publicar, Action<string?> falhar)
+    {
+        try
+        {
+            var lido = await leitura;
+            if (geracao != _geracao || Descartada) return;
+            publicar(lido);
+            falhar(null);
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao || Descartada) return;
+            Clinica.Application.Diagnostico.Registrar($"Blazor — indicadores e metas: {nome} não pôde ser lido", ex);
+            falhar(FalhaNaTela.Frase(ex));
+        }
+        StateHasChanged();
+    }
+
+    private static async Task<LeituraDasMetas> LerMetasAsync(MetaService servico, DateOnly mes, DateOnly hoje)
+    {
+        var doMes = (await servico.DoAnoAsync(mes.Year)).Where(m => m.Mes == mes.Month).ToList();
+        if (doMes.Count == 0 || MetasNaTela.ReferenciaDeApuracao(mes, hoje) is not { } referencia) return new(doMes, [], null);
+        try
+        {
+            return new(doMes, await servico.ApurarMesAsync(referencia), null);
+        }
+        catch (Exception ex)
+        {
+            // A lista de metas continua na tela, dizendo que o realizado não foi lido.
+            Clinica.Application.Diagnostico.Registrar("Blazor — apuração das metas do mês falhou", ex);
+            return new(doMes, [], FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private static IReadOnlyList<MetaNaTela> MontarMetas(LeituraDasMetas r, DateOnly mes, DateOnly hoje)
+        => MetasNaTela.Montar(r.DoMes, r.Apuradas, mes, hoje, r.Erro is not null)
+            .Select(l => new MetaNaTela(l, r.Apuradas.FirstOrDefault(a => a.MetaId == l.MetaId) is { } a ? CalculoDaMeta.De(a, hoje) : null))
+            .ToList();
+
+    private static async Task<(IndicadoresAgenda, IndicadoresAgenda)> LerAgendaAsync(IndicadoresService servico, DateOnly mes, DateOnly hoje)
+    {
+        var fim = mes.AddMonths(1).AddDays(-1);
+        var (antesDe, antesAte) = TendenciaAtendimentos.PeriodoAnterior(mes, fim, hoje);
+        var agora = await servico.AgendaAsync(mes, TendenciaAtendimentos.AtualAte(mes, fim, hoje));
+        return (agora, await servico.AgendaAsync(antesDe, antesAte));
+    }
+
+    private void DefinirMeta()
+    {
+        if (!Exigir(Permissao.DefinirMetas, "definir metas")) return;
+        _nova = new NovaMeta(_mes, IndicadorMeta.Faturamento);
+    }
+
+    private void CriarMeta(LinhaDoRecorte l)
+    {
+        if (!Exigir(Permissao.DefinirMetas, "definir metas")) return;
+        int? profissional = _recorte == RecorteDosIndicadores.Profissional && int.TryParse(l.Chave, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : null;
+        _nova = new NovaMeta(TendenciaNaTela.MesSugeridoParaMeta(_mes, _hoje), IndicadorMeta.Sessoes, profissional,
+            _recorte == RecorteDosIndicadores.Tipo ? l.Chave : null, PainelPorRecorteNaTela.Referencia(l));
+    }
+
+    private async Task GravouAsync()
+    {
+        _nova = null;
+        _editando = null;
+        Notificacoes.Sucesso("Meta gravada.");
+        await CarregarAsync();
+    }
+
+    private async Task ExcluirAsync(LinhaMetaNaTela l)
+    {
+        if (!Exigir(Permissao.DefinirMetas, "excluir metas")) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir meta",
+                $"Apagar a meta de {l.Rotulo} ({l.Dono} · {l.Recorte}) de {l.Mes:00}/{l.Ano}?\n\nO mês fica sem alvo. Se a decisão é que o alvo seja zero, mude o valor para zero em vez de excluir.",
+                perigoso: true)) return;
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<MetaService>().ExcluirAsync(l.MetaId, Operador);
+            }, "Blazor — meta não pôde ser excluída", "Meta excluída."))
+            await CarregarAsync();
+    }
+
+    private async Task AbrirFichaAsync(int pacienteId)
+    {
+        try
+        {
+            await Host.AbrirFichaDoPacienteAsync(pacienteId);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ficha a partir de indicadores e metas", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private async Task ExportarAsync()
+    {
+        if (!Exigir(Permissao.VerIndicadores, "exportar os indicadores") || _painel is not { } p) return;
+        try
+        {
+            var erro = await Host.ExportarCsvAsync(PainelPorRecorteNaTela.CabecalhoDoCsv(VeMargem), PainelPorRecorteNaTela.Csv(p, VeMargem), $"indicadores-{p.Mes:yyyy-MM}.csv");
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — indicadores não puderam ser exportados", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    /// <summary>De quem é a meta, quando não é da clínica inteira.</summary>
+    private static string? Recorte(LinhaMetaNaTela l)
+        => l.ProfissionalId is null && l.ModalidadeCodigo.Length == 0 && l.EspecialidadeCodigo.Length == 0 ? null
+           : l.ModalidadeCodigo.Length == 0 && l.EspecialidadeCodigo.Length == 0 ? l.Dono
+           : l.ProfissionalId is null ? l.Recorte : $"{l.Dono} · {l.Recorte}";
+
+    private static string DinheiroOuTraco(decimal? v) => v is { } x ? Formato.Dinheiro(x) : "—";
+    private static string Largura(double fracao) => (fracao * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    private static string? ClasseDaVariacao(LinhaDoRecorte l) => l.Situacao switch
+    {
+        SituacaoTendencia.EmAlta => "positivo",
+        SituacaoTendencia.EmBaixa => "negativo",
+        _ => null
+    };
+    private static string Tom(TomDaMeta t) => t switch { TomDaMeta.Sucesso => "sucesso", TomDaMeta.Aviso => "aviso", TomDaMeta.Perigo => "perigo", _ => "neutro" };
+    private static string Tom(SituacaoTendencia s) => s switch
+    {
+        SituacaoTendencia.EmAlta or SituacaoTendencia.Nova => "sucesso",
+        SituacaoTendencia.EmBaixa or SituacaoTendencia.Sumiu => "aviso",
+        _ => "neutro"
+    };
+}

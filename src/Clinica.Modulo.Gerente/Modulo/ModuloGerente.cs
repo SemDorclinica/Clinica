@@ -114,6 +114,10 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveCircuito = "gestao-circuito";
     public const string ChaveApuracao = "gestao-apuracao";
     public const string ChavePrevisaoConvenio = "gestao-previsao-convenio";
+    /// <summary>Resultados › Previsão de recebimento (nova Gestão, dez/2026): o que entra por mês e por origem, sem saldo.</summary>
+    public const string ChavePrevisaoRecebimento = "previsao-recebimento";
+    /// <summary>Resultados › Indicadores e metas (nova Gestão, dez/2026): metas, tendência, margem e retorno numa tela.</summary>
+    public const string ChaveIndicadoresMetas = "indicadores-metas";
 
     // As telas da etapa B do Gerente v2 (#108). Também ocultas: são abas dos setores.
     /// <summary>Folgas e férias da equipe: o fechamento de agenda de cada profissional, lido por pessoa e por ano.</summary>
@@ -402,6 +406,16 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChavePrevisaoConvenio, Rotulo = "Previsão por convênio e faixa", Glifo = "\uE787", Icone = "cal",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
+        new ItemMenuModulo
+        {
+            Chave = ChavePrevisaoRecebimento, Rotulo = "Previsão de recebimento", Glifo = "\uE787", Icone = "cal",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveIndicadoresMetas, Rotulo = "Indicadores e metas", Glifo = "\uE9D2", Icone = "grafico",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Oculto = true
+        },
 
         new ItemMenuModulo
         {
@@ -489,6 +503,8 @@ public sealed class ModuloGerente : IModuloApp
         ChaveConfiguracoes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConfiguracoesDaClinica), servicos),
         ChaveMetas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MetasDaClinica), servicos),
         ChaveAuditoriaAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AuditoriaDoAtendimento), servicos),
+        ChavePrevisaoRecebimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorMesEOrigem), servicos),
+        ChaveIndicadoresMetas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.IndicadoresEMetas), servicos),
         ChaveProjecaoCaixa => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProjecaoEFluxo), servicos),
         ChaveMargem => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MargemPorSessao), servicos),
         ChaveSaudePacientes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SaudeDosPacientes), servicos),
