@@ -88,7 +88,7 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
     public void R2_D1_a_busca_ignora_acento_e_maiuscula(string digitado, string normalizado)
     {
         Assert.Equal(normalizado, BuscaDeTelas.Normalizar(digitado));
-        Assert.True(BuscaDeTelas.Contem("Guias de convênio", BuscaDeTelas.Normalizar("convenio")));
+        Assert.True(BuscaDeTelas.Contem("Consultas de convênio", BuscaDeTelas.Normalizar("convenio")));
     }
 
     [Theory]
