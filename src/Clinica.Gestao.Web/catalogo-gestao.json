@@ -1368,19 +1368,6 @@
     "componente": "CircuitoDaMesa"
    },
    {
-    "chave": "gestao-pendencias",
-    "rotulo": "Pendências",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PendenciasDaMesa"
-   },
-   {
     "chave": "gestao-previsao-convenio",
     "rotulo": "Previsão por convênio e faixa",
     "descricao": null,
