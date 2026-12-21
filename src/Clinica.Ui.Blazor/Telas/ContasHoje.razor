@@ -93,6 +93,8 @@
             </section>
         }
 
+        // Os quatro grupos somam o "já deviam ter entrado": o que não é paciente, convênio nem cartão também está atrasado.
+        var outrosAtrasados = d.Aberto.Contas.Where(c => c.Grupo == GrupoDaConta.OutrosAReceber && c.Atrasada(d.Aberto.Hoje)).ToList();
         <section class="dinheiro-dois">
             <div class="cartao">
                 <div class="cartao-titulo">
@@ -101,7 +103,7 @@
                         <p>@(f.AtrasadoAReceber > 0m ? $"{Formato.Dinheiro(f.AtrasadoAReceber)} já deviam ter entrado" : "Ninguém está atrasado")</p>
                     </div>
                 </div>
-                @if (d.PacientesAtrasados.Count + d.ConveniosAtrasados.Count + d.CartaoAtrasado.Count == 0)
+                @if (d.PacientesAtrasados.Count + d.ConveniosAtrasados.Count + d.CartaoAtrasado.Count + outrosAtrasados.Count == 0)
                 {
                     <EstadoVazio Titulo="Nenhum atraso" Descricao="Pacientes, convênios e cartão estão em dia." Icone="ok" />
                 }
@@ -123,8 +125,13 @@
                         {
                             @LinhaAtrasada(c.Quem, c.OQue, c.Falta, c)
                         }
+                        @Grupo("Outros", outrosAtrasados.Count, outrosAtrasados.Sum(c => c.Falta))
+                        @foreach (var c in outrosAtrasados.Take(PorGrupo))
+                        {
+                            @LinhaAtrasada(c.Quem, ContasDaTela.Prazo(c.Vence!.Value.DayNumber - d.Aberto.Hoje.DayNumber), c.Falta, c)
+                        }
                     </ul>
-                    @if (d.PacientesAtrasados.Count > PorGrupo || d.ConveniosAtrasados.Count > PorGrupo || d.CartaoAtrasado.Count > PorGrupo)
+                    @if (d.PacientesAtrasados.Count > PorGrupo || d.ConveniosAtrasados.Count > PorGrupo || d.CartaoAtrasado.Count > PorGrupo || outrosAtrasados.Count > PorGrupo)
                     {
                         <div class="rodape-lista"><button type="button" class="link" @onclick="@(() => IrAsync(ChaveContas, "Contas"))">Ver todos em Contas</button></div>
                     }
@@ -257,7 +264,7 @@
         switch (acao.Tipo)
         {
             case TipoDeAcao.FecharMes: return IrAsync("contas-conferir", "Conferir");
-            case TipoDeAcao.InformarPrazo: return IrAsync("prazos-convenio", "Prazos dos convênios");
+            case TipoDeAcao.InformarPrazo: return IrAsync("precos-e-prazos", "Preços e prazos");
             case TipoDeAcao.VerContas: return IrAsync(ChaveContas, "Contas");
         }
         if (acao.Conta is { } conta) _acoes?.Abrir(conta);

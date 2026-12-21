@@ -44,7 +44,7 @@ public sealed record ContaDaClinica(
     /// Venceu e ainda falta. O convênio que já pagou uma parte não está "atrasado": ele pagou a menos, e a pergunta é
     /// outra (<see cref="PagouAMenos"/>).
     /// </summary>
-    public bool Atrasada(DateOnly hoje) => Falta > 0m && Vence is { } v && v < hoje;
+    public bool Atrasada(DateOnly hoje) => Falta > 0m && !PagouAMenos && Vence is { } v && v < hoje;
 
     /// <summary>O convênio pagou, mas menos do que os atendimentos valem pela tabela.</summary>
     public bool PagouAMenos => Convenio is not null && JaPago > 0m && Falta > DemonstrativosDoMes.Tolerancia;
