@@ -59,13 +59,13 @@
                             <tr><th scope="row"><i class="amostra saida"></i>Sai</th><td class="direita numero">@Formato.Dinheiro(pv.MesAtual.Saiu)</td><td class="direita numero">@Formato.Dinheiro(pv.MesAtual.ASair)</td></tr>
                         </tbody>
                     </table>
-                    @if (MesaDaDirecaoNaTela.FraseVariacao(_painel?.VariacaoEntradas) is { } variacao)
+                    @if (MesaDaDirecaoNaTela.FraseVariacao(pv.VariacaoDoQueEntrou) is { } variacao)
                     {
-                        <div class="quanto-nota">Entradas: @variacao.</div>
+                        <div class="quanto-nota">O que já entrou está @variacao.</div>
                     }
-                    @if (_painel?.APagarEm7Dias is { } em7 && em7 > 0m)
+                    @if (pv.Semanas(1)[0].Sai is var em7 && em7 > 0m)
                     {
-                        <div class="quanto-nota">Vence nos próximos 7 dias: <b>@Formato.Dinheiro(em7)</b></div>
+                        <div class="quanto-nota">Sai nos próximos 7 dias, com hoje: <b>@Formato.Dinheiro(em7)</b></div>
                     }
                     @if (pv.AtrasadoAPagar > 0m)
                     {
