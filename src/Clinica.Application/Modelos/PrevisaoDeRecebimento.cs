@@ -244,7 +244,8 @@ public static class EntradaDoMes
     public static bool EhDeConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
         => CodigoDoConvenio(l) is not null || l.FormaPagamento == Clinica.Domain.Entities.FormaPagamento.Convenio;
 
-    private static string? CodigoDoConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
+    /// <summary>O código do convênio que pagou, ou nulo quando o lançamento não diz (particular, a definir, sem código).</summary>
+    public static string? CodigoDoConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
     {
         var codigo = l.ConvenioCodigo ?? l.Convenio?.ToString();
         return string.IsNullOrWhiteSpace(codigo)

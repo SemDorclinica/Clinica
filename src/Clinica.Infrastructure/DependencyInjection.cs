@@ -140,6 +140,7 @@ public static class DependencyInjection
         services.AddScoped<EvolucaoDoAtendimentoService>();
         services.AddScoped<RentabilidadeConvenioService>();
         services.AddScoped<PrevisaoDeRecebimentoService>();
+        services.AddScoped<LeituraDaPrevisaoService>();
         services.AddScoped<ContadoresDosSetoresService>();
         services.AddScoped<FornecedoresService>();
         services.AddScoped<DemonstrativosService>();

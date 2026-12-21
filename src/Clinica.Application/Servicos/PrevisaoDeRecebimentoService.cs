@@ -158,7 +158,7 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
         // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório). A Mesa
         // lê as duas metades em escopos separados, em paralelo (AberturaDosAppsTests conta as idas em série).
         var lancamentos = await LancamentosDaEntradaAsync(hoje, ct);
-        var atendimentos = await AtendimentosDaEntradaAsync(hoje, ct);
+        var atendimentos = await AtendimentosDaEntradaAsync(hoje, ct: ct);
         return EntradaDoMes.Montar(hoje, lancamentos, atendimentos);
     }
 
@@ -170,13 +170,15 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     }
 
     /// <summary>Os atendimentos de convênio que a previsão do mês lê, pela janela do maior prazo (metade de <see cref="EntradaDoMesAsync"/>).</summary>
-    public async Task<IReadOnlyList<AtendimentoNaPrevisao>> AtendimentosDaEntradaAsync(DateOnly hoje, CancellationToken ct = default)
+    /// <param name="hoje">O dia da leitura: os atendimentos vão até o fim do mês dele.</param>
+    /// <param name="desde">O primeiro recebimento que interessa; sem ele, o começo do mês de <paramref name="hoje"/>.</param>
+    public async Task<IReadOnlyList<AtendimentoNaPrevisao>> AtendimentosDaEntradaAsync(DateOnly hoje, DateOnly? desde = null, CancellationToken ct = default)
     {
         var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
         return await LerAtendimentosAsync(
-            inicio.AddDays(-EntradaDoMes.JanelaDosAtendimentos(prazos.Values)), fim, prazos, ct, horariosDoPeriodo: []);
+            (desde ?? inicio).AddDays(-EntradaDoMes.JanelaDosAtendimentos(prazos.Values)), fim, prazos, ct, horariosDoPeriodo: []);
     }
 
     /// <summary>

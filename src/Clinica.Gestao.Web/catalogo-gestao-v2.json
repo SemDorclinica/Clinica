@@ -1499,6 +1499,19 @@
     "componente": "PrecosDoParticular"
    },
    {
+    "chave": "previsao-recebimento",
+    "rotulo": "Previsão de recebimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorMesEOrigem"
+   },
+   {
     "chave": "producao-atendimento",
     "rotulo": "Produção pela tabela",
     "descricao": null,
