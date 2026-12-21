@@ -180,6 +180,7 @@ window.gestaoWeb = {
 // descartados pelo servidor. Quem chama é a raiz (RaizDaGestao.AoEncerrar).
 (() => {
   let formularioAlterado = null;
+  let ultimaDigitacao = 0;
   let sessaoEncerrada = false;
   window.gestaoWeb.sessaoEncerrada = destino => {
     sessaoEncerrada = true;
@@ -188,15 +189,19 @@ window.gestaoWeb = {
   };
   document.addEventListener('input', e => {
     const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
-    if (modal) formularioAlterado = modal;
+    if (modal) { formularioAlterado = modal; ultimaDigitacao = Date.now(); }
   }, true);
   // Trabalho que se perde ao sair: formulário (Modal) alterado e ainda aberto, ou uma tela que se
   // marcou com data-nao-salvo (a prévia pronta da importação, G17-D1).
   window.gestaoWeb.trabalhoPendente = () => {
     if (sessaoEncerrada) return false;
     if (formularioAlterado && !formularioAlterado.isConnected) formularioAlterado = null;
+    // Homologação de 21/12/2026: o formulário que grava sem fechar (Termos, Campos do prontuário, Cobertura) diz
+    // o que falta gravar em data-alterado. "nao" depois do Salvar desliga a pergunta; o segundo e meio de folga
+    // cobre o F5 dado antes de o servidor redesenhar o que acabou de ser digitado.
+    if (formularioAlterado && formularioAlterado.dataset.alterado === 'nao' && Date.now() - ultimaDigitacao > 1500) formularioAlterado = null;
     // Clínico R1-D17: a evolução da sessão (fora de Modal) marca a página com data-nao-gravado="sim".
-    return !!formularioAlterado || !!document.querySelector('[data-nao-salvo], [data-nao-gravado="sim"]');
+    return !!formularioAlterado || !!document.querySelector('[data-nao-salvo], [data-nao-gravado="sim"], .modal[data-alterado="sim"]');
   };
   window.addEventListener('beforeunload', e => {
     if (sessaoEncerrada) return;

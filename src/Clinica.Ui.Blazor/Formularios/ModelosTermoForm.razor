@@ -18,7 +18,7 @@
 @inject Notificacoes Notificacoes
 @using Clinica.Domain.Regras
 
-<Modal Titulo="Termos do procedimento" Largura="largo" AoFechar="AoFechar"
+<Modal Titulo="Termos do procedimento" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
        Subtitulo="Escreva o texto que o paciente vai ler e assinar, e as declarações que ele responde (jejum, medicações, alergias). Depois diga qual procedimento passa a exigi-lo. Por padrão o termo vale a partir da assinatura; a validade por sessão é escolha de cada amarração.">
     <ChildContent>
         <div class="cfg-termos">
@@ -175,6 +175,10 @@
 
     /// <summary>Metade VISÍVEL (o bit do ViewModel WPF); a conferência no comando impede e DIZ por quê.</summary>
     private static bool PodeConfigurar => SessaoUsuario.Atual.Pode(Permissao.ConfigurarFaturamento);
+
+    /// <summary>O termo em foco tem texto não gravado: só aí o × e o Esc perguntam antes de fechar (o Salvar não fecha).</summary>
+    private bool NaoGravado => AlteracoesDosFormulariosDaClinica.TermoAlterado(_nome, _titulo, _corpo, _declaracoes.Select(d => d.Texto),
+        _novaDeclaracao, _modelos.FirstOrDefault(m => m.Id == _selecionadoId));
 
     private const string SemPermissao = "Você não tem permissão para configurar os termos.";
 
