@@ -13,7 +13,7 @@ public sealed record SessoesSemRegraDeConvenio(string ConvenioCodigo, string Con
 public sealed record SessoesSemRegraDoMedico(int ProfissionalId, string Profissional, IReadOnlyList<SessoesSemRegraDeConvenio> Convenios);
 
 /// <summary>
-/// A conta da faixa "Sessões sem regra" da tela de Regras de repasse (Gestão, dez/2026). A fonte é o
+/// As sessões sem regra do mês (dez/2026): marcam as células sem valor da grade da tela Repasse (<see cref="ValoresDoRepasseNaTela"/>). A fonte é o
 /// repasse do mês pelo ATENDIMENTO (<see cref="LinhaDoRepasseDoMes.Itens"/>): cada item sem regra é uma
 /// conta do item, e a sessão conta uma vez por grupo (médico, convênio e tipo), mesmo que tenha mais de
 /// um código. Não fala de guia: a regra pergunta quanto o médico recebe por sessão. O item que só está na
@@ -38,9 +38,4 @@ public static class SessoesSemRegraNaTela
             .Where(m => m.Convenios.Count > 0)
             .OrderBy(m => m.Profissional, StringComparer.Create(PtBr, true))
             .ToList();
-
-    /// <summary>"Amil · Consulta (3 sessões)". Sem tipo (particular), só o convênio.</summary>
-    public static string Rotulo(SessoesSemRegraDeConvenio c)
-        => $"{c.Convenio}{(c.Tipo is { } t ? $" · {RotulosEnum.De(t)}" : "")} "
-           + $"({c.Sessoes.ToString(PtBr)} {(c.Sessoes == 1 ? "sessão" : "sessões")})";
 }

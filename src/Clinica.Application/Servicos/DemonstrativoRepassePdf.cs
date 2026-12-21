@@ -1,0 +1,237 @@
+using System.Globalization;
+using Clinica.Application.Modelos;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace Clinica.Application.Servicos;
+
+/// <summary>Uma linha do resumo do demonstrativo: o convênio (e o tipo, quando o convênio tem mais de um).</summary>
+public sealed record ResumoDoDemonstrativo(string Convenio, int Atendimentos, string RepassePorAtendimento, decimal Total);
+
+/// <summary>Um atendimento no detalhe do demonstrativo.</summary>
+public sealed record AtendimentoDoDemonstrativo(int Numero, string Paciente, DateOnly Data, string Tipo, decimal Valor);
+
+/// <summary>O detalhe de um convênio: os atendimentos e o total dele.</summary>
+public sealed record ConvenioDoDemonstrativo(string Convenio, IReadOnlyList<AtendimentoDoDemonstrativo> Atendimentos, decimal Total);
+
+/// <summary>
+/// O demonstrativo de repasse de um profissional num mês, já escrito: o que o PDF desenha. Sai do Repasse do mês
+/// (<see cref="RepasseService.DoMesAsync"/>), pelo ATENDIMENTO — nada de guia.
+/// </summary>
+public sealed record DemonstrativoDeRepasse(
+    string Profissional, DateOnly Competencia, DateOnly Conferencia, string Responsavel,
+    IReadOnlyList<ResumoDoDemonstrativo> Resumo, string Observacao, IReadOnlyList<ConvenioDoDemonstrativo> Convenios)
+{
+    public int Atendimentos => Resumo.Sum(r => r.Atendimentos);
+    public decimal Total => Resumo.Sum(r => r.Total);
+}
+
+/// <summary>
+/// "Demonstrativo de Repasse Médico" (dez/2026, no modelo que a clínica já entregava ao médico): cabeçalho com o
+/// profissional, a competência, a data e o responsável pela conferência; o resumo por convênio (número de
+/// atendimentos, repasse por atendimento, total e total geral); a observação com os valores por convênio; o
+/// detalhe de cada convênio com os atendimentos; o espaço da assinatura; e o rodapé com o profissional e a página.
+///
+/// A decisão do que entra mora em <see cref="Montar"/> (pura, com teste); <see cref="Gerar"/> só desenha.
+/// </summary>
+public static class DemonstrativoRepassePdf
+{
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+    private const string TextoPrimario = "#111827";
+    private const string TextoSecundario = "#6B7280";
+    private const string Borda = "#E5E7EB";
+    private const string FundoCabecalhoTabela = "#F1F5F9";
+
+    /// <summary>
+    /// O demonstrativo de uma linha do Repasse do mês. Entram os atendimentos que o repasse paga (com regra e sem
+    /// motivo, os mesmos do Apurar). No resumo, uma linha por convênio; quando o convênio tem tipos diferentes no
+    /// mês (consulta e acupuntura), uma linha por convênio e tipo.
+    /// </summary>
+    public static DemonstrativoDeRepasse Montar(LinhaDoRepasseDoMes linha, DateOnly mes, DateOnly conferencia, string responsavel)
+    {
+        var pagos = linha.Itens.Where(i => i.Motivo is null && i.Regra is not null).ToList();
+        var cmp = StringComparer.Create(PtBr, true);
+        var porConvenio = pagos.GroupBy(i => i.Convenio).OrderBy(g => g.Key, cmp).ToList();
+
+        var resumo = new List<ResumoDoDemonstrativo>();
+        foreach (var g in porConvenio)
+        {
+            var tipos = g.GroupBy(i => i.Tipo).OrderBy(t => t.Key, cmp).ToList();
+            foreach (var t in tipos)
+                resumo.Add(new ResumoDoDemonstrativo(tipos.Count == 1 ? g.Key : $"{g.Key} · {t.Key}",
+                    t.Select(i => i.AtendimentoId).Distinct().Count(), PorAtendimento(t), t.Sum(i => i.Valor)));
+        }
+
+        var valores = resumo.Where(r => r.RepassePorAtendimento != Variavel)
+            .Select(r => $"{r.Convenio} {r.RepassePorAtendimento}").ToList();
+        var observacao = valores.Count == 0 ? "Sem atendimentos com repasse neste mês."
+            : $"Valores de repasse por atendimento: {string.Join("; ", valores)}.";
+
+        var convenios = porConvenio.Select(g =>
+        {
+            var n = 0;
+            var atendimentos = g.OrderBy(i => i.Data).ThenBy(i => i.Paciente, cmp)
+                .Select(i => new AtendimentoDoDemonstrativo(++n, i.Paciente, i.Data, i.Tipo, i.Valor)).ToList();
+            return new ConvenioDoDemonstrativo(g.Key, atendimentos, g.Sum(i => i.Valor));
+        }).ToList();
+
+        return new DemonstrativoDeRepasse(linha.Profissional, new DateOnly(mes.Year, mes.Month, 1), conferencia,
+            string.IsNullOrWhiteSpace(responsavel) ? "—" : responsavel.Trim(), resumo, observacao, convenios);
+    }
+
+    /// <summary>O repasse por atendimento quando os itens variam (regra de percentual).</summary>
+    public const string Variavel = "variável";
+
+    private static string PorAtendimento(IEnumerable<ItemDoRepasseDoMes> itens)
+    {
+        var distintos = itens.Select(i => i.Valor).Distinct().ToList();
+        return distintos.Count == 1 ? Dinheiro(distintos[0]) : Variavel;
+    }
+
+    public static string NomeArquivo(string profissional, DateOnly mes)
+    {
+        var limpo = new string(profissional.Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray()).Trim().Replace(' ', '-');
+        return $"demonstrativo-repasse-{(limpo.Length == 0 ? "profissional" : limpo.ToLowerInvariant())}-{mes:yyyy-MM}.pdf";
+    }
+
+    public static byte[] Gerar(DemonstrativoDeRepasse d, string? nomeClinica = null)
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(1.5f, Unit.Centimetre);
+                page.DefaultTextStyle(t => t.FontSize(9).FontColor(TextoPrimario));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Row(row =>
+                    {
+                        if (MarcaSemDor.Logo is { } logo)
+                            row.ConstantItem(100).PaddingRight(12).AlignMiddle().Image(logo);
+                        row.RelativeItem().Column(c =>
+                        {
+                            if (!string.IsNullOrWhiteSpace(nomeClinica))
+                                c.Item().Text(nomeClinica).Bold().FontSize(11).FontColor(MarcaSemDor.Navy);
+                            c.Item().Text("Demonstrativo de Repasse Médico").Bold().FontSize(14).FontColor(MarcaSemDor.Azul);
+                        });
+                    });
+                    col.Item().PaddingTop(6).LineHorizontal(1).LineColor(Borda);
+                });
+
+                page.Content().PaddingTop(8).Column(col =>
+                {
+                    col.Spacing(10);
+                    col.Item().Table(t =>
+                    {
+                        t.ColumnsDefinition(c => { c.RelativeColumn(1); c.RelativeColumn(2); });
+                        void Par(string rotulo, string valor)
+                        {
+                            t.Cell().PaddingVertical(2).Text(rotulo).FontColor(TextoSecundario);
+                            t.Cell().PaddingVertical(2).Text(valor).Bold();
+                        }
+                        Par("Profissional", d.Profissional);
+                        Par("Competência", d.Competencia.ToString("MM/yyyy", PtBr));
+                        Par("Data de conferência", d.Conferencia.ToString("dd/MM/yyyy", PtBr));
+                        Par("Responsável pela conferência", d.Responsavel);
+                    });
+
+                    col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                    col.Item().Table(t =>
+                    {
+                        t.ColumnsDefinition(c => { c.RelativeColumn(3); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
+                        Cabecalho(t, "Convênio", "Nº de atendimentos", "Repasse por atendimento", "Total");
+                        foreach (var r in d.Resumo)
+                        {
+                            Celula(t, r.Convenio);
+                            Celula(t, r.Atendimentos.ToString(PtBr), direita: true);
+                            Celula(t, r.RepassePorAtendimento, direita: true);
+                            Celula(t, Dinheiro(r.Total), direita: true);
+                        }
+                        Rodape(t, "Total geral", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
+                    });
+
+                    col.Item().Text(t =>
+                    {
+                        t.Span("Observação: ").Bold();
+                        t.Span(d.Observacao);
+                    });
+
+                    foreach (var c in d.Convenios)
+                    {
+                        col.Item().Column(sec =>
+                        {
+                            sec.Item().PaddingBottom(3).Text(c.Convenio).Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                            sec.Item().Table(t =>
+                            {
+                                t.ColumnsDefinition(cd => { cd.ConstantColumn(28); cd.RelativeColumn(3); cd.RelativeColumn(1.4f); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.2f); });
+                                Cabecalho(t, "Nº", "Paciente", "Data do atendimento", "Tipo", "Valor");
+                                foreach (var a in c.Atendimentos)
+                                {
+                                    Celula(t, a.Numero.ToString(PtBr));
+                                    Celula(t, a.Paciente);
+                                    Celula(t, a.Data.ToString("dd/MM/yyyy", PtBr));
+                                    Celula(t, a.Tipo);
+                                    Celula(t, Dinheiro(a.Valor), direita: true);
+                                }
+                                Rodape(t, "", $"Total {c.Convenio}", "", "", Dinheiro(c.Total));
+                            });
+                        });
+                    }
+
+                    col.Item().PaddingTop(30).Row(row =>
+                    {
+                        row.RelativeItem().Column(c =>
+                        {
+                            c.Item().LineHorizontal(1).LineColor(TextoSecundario);
+                            c.Item().PaddingTop(2).Text("Responsável pela conferência").FontSize(8).FontColor(TextoSecundario);
+                        });
+                        row.ConstantItem(40);
+                        row.ConstantItem(140).Column(c =>
+                        {
+                            c.Item().LineHorizontal(1).LineColor(TextoSecundario);
+                            c.Item().PaddingTop(2).Text("Data").FontSize(8).FontColor(TextoSecundario);
+                        });
+                    });
+                });
+
+                page.Footer().AlignCenter().Text(t =>
+                {
+                    t.Span($"{d.Profissional} · Página ").FontSize(7.5f).FontColor(TextoSecundario);
+                    t.CurrentPageNumber().FontSize(7.5f).FontColor(TextoSecundario);
+                    t.Span(" de ").FontSize(7.5f).FontColor(TextoSecundario);
+                    t.TotalPages().FontSize(7.5f).FontColor(TextoSecundario);
+                });
+            });
+        }).GeneratePdf();
+    }
+
+    private static void Cabecalho(TableDescriptor t, params string[] textos)
+    {
+        t.Header(h =>
+        {
+            foreach (var texto in textos)
+                h.Cell().Background(FundoCabecalhoTabela).Padding(4).Text(texto).Bold().FontSize(8).FontColor(TextoSecundario);
+        });
+    }
+
+    private static void Celula(TableDescriptor t, string texto, bool direita = false)
+    {
+        var c = t.Cell().BorderBottom(1).BorderColor(Borda).Padding(4);
+        (direita ? c.AlignRight() : c).Text(texto).FontSize(8.5f);
+    }
+
+    private static void Rodape(TableDescriptor t, params string[] textos)
+    {
+        for (var i = 0; i < textos.Length; i++)
+        {
+            var c = t.Cell().Background(FundoCabecalhoTabela).Padding(4);
+            (i == textos.Length - 1 ? c.AlignRight() : c).Text(textos[i]).Bold().FontSize(8.5f);
+        }
+    }
+
+    private static string Dinheiro(decimal v) => v.ToString("C", PtBr);
+}

@@ -1902,7 +1902,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "TabelaDeRepasse"
+    "componente": "RepasseDoMes"
    },
    {
     "chave": "resultado",

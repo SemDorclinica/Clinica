@@ -443,7 +443,7 @@ public sealed class ModuloGerente : IModuloApp
         // Blazor desde out/2026 (a mesma tela que a Recepção publica pela mesma chave).
         ChavesSuite.PrecosParticular => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosDoParticular), servicos),
         // A mesma tela que o Financeiro publica pela mesma chave (nov/2026).
-        ChavesSuite.RepasseMedico => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
+        ChavesSuite.RepasseMedico => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveCusto => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CustoDeTaxasEImpostos), servicos),
         ChaveRentabilidade => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RentabilidadePorConvenio), servicos),
         ChaveProducaoAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProducaoPorAtendimento), servicos),

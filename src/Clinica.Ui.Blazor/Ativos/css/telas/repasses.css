@@ -1,7 +1,6 @@
-/* Estilo PRÓPRIO do repasse: a tabela de regras (Repasse médico), o formulário da regra e o relatório de
-   atendimentos por profissional. A tela "Repasses" por guia recebida saiu inteira em 18/12/2026. Só tokens. */
+/* Estilo PRÓPRIO do repasse: a grade de valores por profissional (tela Repasse), o formulário do valor e o
+   relatório de atendimentos por profissional. A tabela de regras saiu em dez/2026. Só tokens. */
 .repasse-campo-curto{max-width:200px}
-.repasse-base{align-self:flex-start}
 /* Atendimentos por profissional (nov/2026): os filtros sem a moldura da página, a lista rola por
    dentro com o cabeçalho preso, e o total fica no pé da tabela. */
 .rel-prof-filtros{padding:0 0 var(--space-3);border-bottom:0}
@@ -13,18 +12,28 @@
 /* nov/2026 — com os quadros por tipo abaixo da tabela, o corpo do formulário (coluna flexível)
    espremia a tabela dos profissionais até uma linha. Nenhum dos dois encolhe: quem rola é o corpo. */
 .tabela-rolagem:has(> .rel-prof-tabela),.rel-prof-contagens{flex-shrink:0}
-/* ===== Repasse médico — a tabela de regras (nov/2026) ===== */
-.tabela-repasse .tabrep-faixa{margin-bottom:var(--space-4)}
-.tabrep-sem-regra{margin-bottom:var(--space-4)}
-.tabrep-sem-regra h2{display:flex;align-items:center;gap:var(--space-2);color:var(--aviso-texto)}
-.tabrep-medico{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
-.tabrep-medico:last-child{border-bottom:0}
-.tabrep-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.tabela-repasse .tabrep-alternar{padding-bottom:var(--space-2)}
-.tabrep-tabela td.numero{white-space:nowrap}
-/* Fora de vigência fica legível, mas recua: a pergunta da tela é "quanto paga HOJE". */
-.tabrep-tabela tr.tabrep-fora td:not(:last-child){color:var(--texto-secundario)}
-.tabrep-situacao .selo{white-space:nowrap}
-.tabrep-tabela .botoes-linha{justify-content:flex-end;flex-wrap:nowrap}
-.tabrep-vigencia{min-width:110px}
-.tabrep-sem-regra .cartao-corpo{padding-top:0}
+/* ===== Repasse (dez/2026): a grade "Dr. Lucas 150,00 80,00 40,00 30,00", cada valor um botão ===== */
+.repasse-valores{margin-bottom:var(--space-4)}
+.repasse-grade td.repasse-celula{padding:var(--space-1) var(--space-2)}
+.repasse-grade th.repasse-coluna{text-align:right;white-space:nowrap}
+.repasse-valor{display:inline-flex;flex-direction:column;align-items:flex-end;gap:0;width:100%;min-width:96px;
+  padding:var(--space-2);border:1px solid var(--borda);border-radius:var(--radius-control);background:transparent;
+  color:var(--texto-primario);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;text-align:right}
+.repasse-valor:hover:not(:disabled){border-color:var(--acento);background:var(--cinza-50)}
+.repasse-valor:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.repasse-valor:disabled{cursor:default;opacity:.7}
+.repasse-valor .repasse-numero{font-weight:600}
+.repasse-valor.vazio .repasse-numero{color:var(--texto-secundario);font-weight:400}
+.repasse-valor.antiga .repasse-numero{color:var(--texto-secundario);font-weight:400;font-style:italic}
+.repasse-valor.falta{border-color:var(--erro);border-style:dashed}
+.repasse-valor .selo{font-size:var(--text-small-size)}
+.repasse-antigas{margin-top:var(--space-1);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.repasse-aviso-mes{margin:0 var(--space-4) var(--space-3)}
+/* O formulário do valor: o tipo da consulta, o padrão e as exceções por convênio. */
+.repasse-tipo{display:flex;flex-direction:column;gap:var(--space-1);margin-bottom:var(--space-3)}
+.repasse-tipo .rotulo{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.repasse-excecoes{margin-top:var(--space-3)}
+.repasse-excecoes summary{cursor:pointer;color:var(--texto-secundario);padding:var(--space-1) 0}
+.repasse-excecao{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
+.repasse-excecao:last-child{border-bottom:0}
+.repasse-excecao .repasse-convenio{flex:1 1 180px;min-width:160px}
