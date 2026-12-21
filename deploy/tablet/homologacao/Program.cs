@@ -53,6 +53,20 @@ if(args[0]=="migrar")
     await hml.Database.MigrateAsync();
     var ultima=(await hml.Database.GetAppliedMigrationsAsync()).LastOrDefault()??"nenhuma";
     Console.WriteLine($"HOMOLOGACAO_MIGRADA; aplicadas_agora={pendentes.Count}; ultima={ultima}");
+    // Dados financeiros fictícios para o teste de UX (21/12/2026, branch agentes/simplificar/dados-teste-hml):
+    // uma vez só (a marca em Configuracoes) e nunca derruba o ensaio — a falha sai no log e o deploy segue.
+    try
+    {
+        var hojeSp=DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow,"America/Sao_Paulo").DateTime);
+        await using var txSemente=await hml.Database.BeginTransactionAsync();
+        var resumo=PrepararHomologacao.SementeFinanceiraDeTeste.Semear(hml,hojeSp);
+        await txSemente.CommitAsync();
+        Console.WriteLine(resumo is null ? "HOMOLOGACAO_SEMENTE_FINANCEIRA; ja_existia" : $"HOMOLOGACAO_SEMENTE_FINANCEIRA; {resumo}");
+    }
+    catch(Exception e)
+    {
+        Console.WriteLine($"HOMOLOGACAO_SEMENTE_FINANCEIRA_FALHOU; {e.GetType().Name}: {e.Message} | {e.InnerException?.Message}");
+    }
     return;
 }
 

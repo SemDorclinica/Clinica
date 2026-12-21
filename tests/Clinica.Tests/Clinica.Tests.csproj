@@ -32,6 +32,7 @@
     <Compile Include="../../src/Clinica.Desktop.Shell/Atualizacao/FonteAtualizacao.cs" Link="Atualizacao/FonteAtualizacao.cs" />
     <!-- As MESMAS sementes fictícias da prévia: o teste das telas abre cada uma com os dados que
          foram fotografados (TelasBlazorAbremTests). -->
+    <Compile Include="../../deploy/tablet/homologacao/SementeFinanceiraDeTeste.cs" Link="Homologacao/SementeFinanceiraDeTeste.cs" />
     <Compile Include="../../tools/PreviaBlazor/Sementes/*.cs" Link="PreviaBlazor/Sementes/%(Filename)%(Extension)" />
     <!-- E o CRM de mentira que a semente do WhatsApp acompanha (as fichas e o relógio são os mesmos). -->
     <Compile Include="../../tools/PreviaBlazor/CrmDeMentira.cs" Link="PreviaBlazor/CrmDeMentira.cs" />
