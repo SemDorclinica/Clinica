@@ -1,6 +1,6 @@
 @*
-  A FICHA DO ATENDIMENTO (nov/2026) — abrir uma linha dos Lançamentos e ver o que foi feito,
-  as guias e o que foi cobrado. Tudo isso já estava no banco e só aparecia na janela de
+  A FICHA DO ATENDIMENTO (nov/2026) — abrir uma linha dos Lançamentos e ver o que foi feito
+  e o que foi cobrado. Tudo isso já estava no banco e só aparecia na janela de
   ESTORNO, que é para desfazer; a recepção tinha o paciente e o nº do atendimento e não tinha
   onde perguntar o resto.
 
@@ -35,25 +35,6 @@
                             <dd>@c.Valor</dd>
                         }
                     </dl>
-                </section>
-
-                <section class="secao-form">
-                    <h3>Guias</h3>
-                    @if (f.Guias.Count == 0)
-                    {
-                        <p class="campo-dica">Este atendimento não gerou guia.</p>
-                    }
-                    @foreach (var g in f.Guias)
-                    {
-                        <div class="rec-atd-item">
-                            <div class="rec-atd-item-topo">
-                                <span class="principal">@g.Titulo</span>
-                                <span class="numero">@g.Numero</span>
-                                <Selo Tom="@g.Tom">@g.Situacao</Selo>
-                            </div>
-                            @foreach (var d in g.Detalhes) { <span class="secundario">@d</span> }
-                        </div>
-                    }
                 </section>
 
                 <section class="secao-form">
