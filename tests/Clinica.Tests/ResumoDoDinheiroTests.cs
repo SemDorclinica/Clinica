@@ -198,7 +198,7 @@ public class ResumoDoDinheiroTests : IDisposable
 
         acoes.Count(a => a.Verbo == "Pagar").Should().Be(DinheiroDaClinica.MaximoPorTipoDeAcao);
         acoes.Single(a => a.Tipo == TipoDeAcao.VerContas).Should().Match<AcaoDoDinheiro>(a => a.Titulo == "Mais 2 a pagar" && a.Valor == 20m);
-        acoes.Select(a => a.Verbo).Distinct().Should().Equal("Pagar", "Ver", "Caiu", "Resolver", "Fechar", "Informar prazo");
+        acoes.Select(a => a.Verbo).Distinct().Should().Equal("Pagar", "Ver", "Resolver", "Fechar", "Informar prazo");
         DinheiroDaClinica.PedeVoce(new DinheiroEmAberto(Hoje, [], []), null).Should().BeEmpty();
     }
 
@@ -229,11 +229,54 @@ public class ResumoDoDinheiroTests : IDisposable
     [Fact]
     public void O_recibo_da_parte_diz_valor_pago_e_falta()
     {
-        DinheiroDaClinica.LinhaDoRecibo(100m, 100m, 0m).Should().BeNull();
-        var parte = DinheiroDaClinica.LinhaDoRecibo(220m, 100m, 120m)!;
-        parte.Should().StartWith("Valor da conta").And.Contain("220,00").And.Contain("pago agora").And.Contain("100,00").And.Contain("falta").And.Contain("120,00")
-            .And.NotContain("já pago antes");
-        DinheiroDaClinica.LinhaDoRecibo(220m, 120m, 0m).Should().Contain("já pago antes").And.EndWith("conta quitada");
+        DinheiroDaClinica.LinhaDoRecibo(100m, 100m, 0m, 0m).Should().BeNull();
+        var parte = DinheiroDaClinica.LinhaDoRecibo(220m, 100m, 0m, 120m)!;
+        parte.Should().StartWith("Valor da conta").And.Contain("220,00").And.Contain("pago neste recibo").And.Contain("100,00").And.Contain("falta").And.Contain("120,00")
+            .And.NotContain("outros pagamentos");
+        DinheiroDaClinica.LinhaDoRecibo(220m, 120m, 100m, 0m).Should().Contain("outros pagamentos").And.EndWith("conta quitada");
+        DinheiroDaClinica.LinhaDoRecibo(220m, 100m, 0m, 0m).Should().NotContain("quitada", "o resto foi cancelado, não pago");
+    }
+
+    [Fact]
+    public async Task Receber_uma_parte_deixa_o_resto_na_lista_e_o_recibo_diz_quanto_falta()
+    {
+        var paciente = new Paciente { Nome = "Ana Teste", Convenio = Convenio.Particular };
+        await _repo.AdicionarPacienteAsync(paciente);
+        await _repo.SalvarAsync();
+        var conta = new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Valor = 220m, Data = Hoje, DataVencimento = Hoje,
+            Status = StatusLancamento.Previsto, Descricao = "Sessões", PacienteId = paciente.Id };
+        _db.Lancamentos.Add(conta);
+        await _db.SaveChangesAsync();
+
+        await new FinanceiroService(_repo).RealizarAsync(conta.Id, Hoje, FormaPagamento.Pix, "ana", valorPago: 100m, vencimentoSaldo: Hoje.AddDays(10));
+        var c = (await _resumo.EmAbertoAsync(Hoje)).Contas.Single();
+        (c.Grupo, c.Quem, c.Valor, c.JaPago, c.Falta).Should().Be((GrupoDaConta.Pacientes, "Ana Teste", 220m, 100m, 120m));
+
+        var recibo = await new DocumentoFinanceiroService(_repo).EmitirReciboDoLancamentoAsync(conta.Id, operador: "ana");
+        recibo.Observacoes.Should().Be(DinheiroDaClinica.LinhaDoRecibo(220m, 100m, 0m, 120m));
+    }
+
+    [Fact]
+    public void O_menu_mostra_so_o_que_cabe_em_cada_conta_e_diz_por_que_nao_pode()
+    {
+        var conta = Montar([Conta(1, 10m, Hoje)]).Single();
+        MenuDaConta.Itens(conta, true).Select(i => i.Acao).Should().Equal(AcaoNaConta.VerDetalhe, AcaoNaConta.Adiar, AcaoNaConta.Historico, AcaoNaConta.Cancelar);
+        MenuDaConta.Itens(conta, false).Where(i => !i.Habilitado).Should().HaveCount(2).And.OnlyContain(i => i.Motivo == MenuDaConta.SemAcesso);
+        var convenio = Montar(convenios: [(Novembro, Linha("Unimed", 200m, 150m))]).Single();
+        DinheiroDaClinica.Verbo(convenio).Should().Be("Resolver");
+        MenuDaConta.Itens(convenio, true).Select(i => i.Acao).Should().Equal(AcaoNaConta.VerDetalhe, AcaoNaConta.OutroPagamento, AcaoNaConta.MarcarGlosa);
+    }
+
+    [Fact]
+    public void Depois_da_baixa_parcial_o_detalhe_segue_no_saldo_e_a_ordem_da_lista_nao_pula()
+    {
+        var saldo = Conta(9, 50m, Hoje);
+        saldo.GrupoObrigacao = Guid.NewGuid();
+        saldo.OrigemDesdobramentoId = 3;
+        var contas = Montar([Conta(1, 10m, Hoje.AddDays(1)), saldo]);
+        DinheiroDaClinica.Reencontrar(contas, Montar([Conta(3, 100m, Hoje)]).Single())!.Lancamento!.Id.Should().Be(9);
+        DinheiroDaClinica.Reencontrar(contas, Montar([Conta(4, 100m, Hoje)]).Single()).Should().BeNull();
+        DinheiroDaClinica.ManterOrdem(contas, ["lancamento:1", "lancamento:9"]).Select(c => c.Lancamento!.Id).Should().Equal(1, 9);
     }
 
     // ---------------- Com o banco ----------------

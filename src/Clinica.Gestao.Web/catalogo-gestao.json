@@ -682,6 +682,32 @@
     "componente": "Contas"
    },
    {
+    "chave": "contas-conferir",
+    "rotulo": "Conferir cartão e fechar o mês",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasConferir"
+   },
+   {
+    "chave": "contas-hoje",
+    "rotulo": "Dinheiro de hoje",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasHoje"
+   },
+   {
     "chave": "contas-pagar",
     "rotulo": "Contas a pagar",
     "descricao": null,

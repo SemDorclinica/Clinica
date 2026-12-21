@@ -79,7 +79,7 @@ public sealed record FluxoDosProximosDias(
 /// <summary>O que já se moveu hoje. A venda no cartão só conta quando o depósito cai.</summary>
 public sealed record MovimentoDeHoje(decimal Entrou, decimal Saiu, decimal AindaEntra, decimal AindaSai);
 
-public enum TipoDeAcao { Pagar, ConfirmarDeposito, RegistrarPagamento, ResolverDiferenca, FecharMes, InformarPrazo, VerContas }
+public enum TipoDeAcao { Pagar, ResolverDiferenca, FecharMes, InformarPrazo, VerContas }
 
 /// <summary>Uma linha do "Pede você": o que é, quanto é e o verbo do botão.</summary>
 public sealed record AcaoDoDinheiro(TipoDeAcao Tipo, string Titulo, string Detalhe, decimal? Valor, string Verbo, bool Urgente)
@@ -98,6 +98,33 @@ public sealed record DinheiroDeHoje(
     DinheiroEmAberto Aberto, FluxoDosProximosDias Fluxo, MovimentoDeHoje Movimento,
     IReadOnlyList<QuemDeve> PacientesAtrasados, IReadOnlyList<ContaDaClinica> ConveniosAtrasados, IReadOnlyList<ContaDaClinica> CartaoAtrasado,
     IReadOnlyList<AcaoDoDinheiro> PedeVoce);
+
+/// <summary>O que o "⋯" de uma conta faz, além do botão da linha.</summary>
+public enum AcaoNaConta { VerDetalhe, OutroPagamento, MarcarGlosa, Adiar, Historico, Cancelar }
+
+/// <summary>Quais itens o "⋯" mostra para cada tipo de conta.</summary>
+public static class MenuDaConta
+{
+    public const string SemAcesso = "Seu acesso não permite mexer nas contas.";
+
+    public static IReadOnlyList<ItemDeMenu<AcaoNaConta>> Itens(ContaDaClinica c, bool podeEditar)
+    {
+        var motivo = podeEditar ? null : SemAcesso;
+        var itens = new List<ItemDeMenu<AcaoNaConta>> { new(AcaoNaConta.VerDetalhe, "Ver detalhes", "lista") };
+        if (c.Convenio is not null)
+        {
+            if (c.PagouAMenos) itens.Add(new(AcaoNaConta.OutroPagamento, "Registrar outro pagamento", "entrada", motivo));
+            if (c.Falta > 0m) itens.Add(new(AcaoNaConta.MarcarGlosa, "Marcar glosa…", "percentual", motivo));
+        }
+        else if (c.Lancamento is not null)
+        {
+            itens.Add(new(AcaoNaConta.Adiar, "Adiar 7 dias", "relogio", motivo));
+            itens.Add(new(AcaoNaConta.Historico, "Histórico da conta", "historico"));
+            itens.Add(new(AcaoNaConta.Cancelar, "Cancelar conta…", "cancelar", motivo, Perigo: true, GrupoNovo: true));
+        }
+        return itens;
+    }
+}
 
 /// <summary>
 /// As regras do dinheiro da Gestão, puras (sem banco e sem tela). Quem lê o banco é o <see cref="ResumoDoDinheiro"/>.
@@ -290,7 +317,27 @@ public static class DinheiroDaClinica
     }
 
     /// <summary>O verbo do botão da linha.</summary>
-    public static string Verbo(ContaDaClinica c) => c.Deposito is not null ? "Caiu" : c.Tipo == TipoLancamento.Saida ? "Pagar" : "Receber";
+    public static string Verbo(ContaDaClinica c) => c.Deposito is not null ? "Caiu" : c.PagouAMenos ? "Resolver" : c.Tipo == TipoLancamento.Saida ? "Pagar" : "Receber";
+
+    /// <summary>
+    /// A lista na ordem em que a pessoa a via: depois do "Adiar", a conta não pula para baixo do cursor (homologação
+    /// 21/12/2026). O que é novo vai para o fim.
+    /// </summary>
+    public static IReadOnlyList<ContaDaClinica> ManterOrdem(IReadOnlyList<ContaDaClinica> contas, IReadOnlyList<string> chaves)
+    {
+        var posicao = chaves.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i, StringComparer.Ordinal);
+        return contas.OrderBy(c => posicao.GetValueOrDefault(c.Chave, int.MaxValue)).ToList();
+    }
+
+    /// <summary>
+    /// A mesma conta depois de reler: pela chave; e, na que teve baixa parcial, pelo saldo que nasceu dela (outro
+    /// lançamento, mesma obrigação). Nula quando ela saiu da lista.
+    /// </summary>
+    public static ContaDaClinica? Reencontrar(IReadOnlyCollection<ContaDaClinica> contas, ContaDaClinica antes)
+        => contas.FirstOrDefault(c => c.Chave == antes.Chave)
+           ?? (antes.Lancamento is not { } l ? null
+               : contas.FirstOrDefault(c => c.Lancamento is { } n
+                   && (n.OrigemDesdobramentoId == l.Id || (l.GrupoObrigacao is { } g && n.GrupoObrigacao == g))));
 
     /// <summary>"12 contas · falta receber R$ 3.450,00 · 4 atrasadas, R$ 980,00".</summary>
     public static string Rodape(IReadOnlyList<ContaDaClinica> lista, TipoLancamento lado, DateOnly hoje)
@@ -378,9 +425,9 @@ public static class DinheiroDaClinica
         .OrderByDescending(q => q.Total).ThenBy(q => q.DesdeQuando).ToList();
 
     /// <summary>
-    /// O que pede ação hoje, do mais urgente para o menos: o que a clínica deve e já venceu, o que vence hoje, o depósito
-    /// que não caiu, o convênio que não pagou no prazo ou pagou a menos, o mês anterior ainda aberto e o convênio sem prazo.
-    /// Paciente devendo não entra aqui: tem o próprio quadro.
+    /// O que pede ação hoje, do mais urgente para o menos: o que a clínica deve e já venceu, o que vence hoje, o convênio
+    /// que pagou a menos, o mês anterior ainda aberto e o convênio sem prazo. Quem está atrasado com a clínica (paciente,
+    /// convênio, cartão) não se repete aqui: tem o próprio quadro, com o próprio botão.
     /// </summary>
     public static IReadOnlyList<AcaoDoDinheiro> PedeVoce(DinheiroEmAberto aberto, DateOnly? mesParaFechar)
     {
@@ -402,16 +449,9 @@ public static class DinheiroDaClinica
         Juntar(aPagar, "a pagar", c => new AcaoDoDinheiro(TipoDeAcao.Pagar, c.Quem,
             Junto(c.OQue, Situacao(c, hoje).Texto.ToLower(PtBr)), c.Falta, "Pagar", c.Atrasada(hoje)) { Conta = c });
 
-        Juntar(aberto.Contas.Where(c => c.Deposito is not null && c.Atrasada(hoje)).ToList(), "depósitos de cartão atrasados",
-            c => new AcaoDoDinheiro(TipoDeAcao.ConfirmarDeposito, $"Depósito da {c.Quem}", c.OQue, c.Falta, "Caiu", true) { Conta = c });
-
         Juntar(aberto.Contas.Where(c => c.PagouAMenos).ToList(), "convênios que pagaram a menos",
             c => new AcaoDoDinheiro(TipoDeAcao.ResolverDiferenca, $"{c.Quem} pagou a menos",
                 $"{MesPorExtenso(c.Convenio!.Mes)} · pagou {Reais(c.JaPago)} de {Reais(c.Valor)}", c.Falta, "Resolver", false) { Conta = c });
-
-        Juntar(aberto.Contas.Where(c => c.Convenio is not null && !c.PagouAMenos && c.Atrasada(hoje)).ToList(), "convênios que não pagaram",
-            c => new AcaoDoDinheiro(TipoDeAcao.RegistrarPagamento, $"{c.Quem} ainda não pagou",
-                Junto(c.OQue, Situacao(c, hoje).Texto.ToLower(PtBr)), c.Falta, "Receber", true) { Conta = c });
 
         if (mesParaFechar is { } mes)
             acoes.Add(new AcaoDoDinheiro(TipoDeAcao.FecharMes, $"{MesPorExtenso(mes)} ainda está aberto",
@@ -440,17 +480,15 @@ public static class DinheiroDaClinica
     private static string Junto(params string?[] partes) => string.Join(" · ", partes.Where(p => !string.IsNullOrWhiteSpace(p)));
 
     /// <summary>
-    /// A linha honesta do recibo quando o pagamento não quitou a conta (ou quando quitou uma conta paga em partes): "Valor
-    /// da conta R$ 220,00 · pago agora R$ 100,00 · falta R$ 120,00". Nula no pagamento único que quita: aí o recibo já diz
-    /// tudo com o valor.
+    /// A linha honesta do recibo de uma conta paga em partes: "Valor da conta R$ 220,00 · pago neste recibo R$ 100,00 ·
+    /// falta R$ 120,00". Nula no pagamento único que quita: aí o valor do recibo já diz tudo.
     /// </summary>
-    public static string? LinhaDoRecibo(decimal valorDaConta, decimal pagoAgora, decimal falta)
+    public static string? LinhaDoRecibo(decimal valorDaConta, decimal pagoAqui, decimal outrosPagamentos, decimal falta)
     {
-        if (valorDaConta <= pagoAgora) return null;
-        var antes = valorDaConta - pagoAgora - falta;
-        return $"Valor da conta {Reais(valorDaConta)}"
-               + (antes > 0m ? $" · já pago antes {Reais(antes)}" : null)
-               + $" · pago agora {Reais(pagoAgora)}"
-               + (falta > 0m ? $" · falta {Reais(falta)}" : " · conta quitada");
+        if (valorDaConta <= pagoAqui) return null;
+        var fim = falta > 0m ? $" · falta {Reais(falta)}"
+            : pagoAqui + outrosPagamentos >= valorDaConta ? " · conta quitada" : null; // o resto cancelado não foi pago
+        return $"Valor da conta {Reais(valorDaConta)} · pago neste recibo {Reais(pagoAqui)}"
+               + (outrosPagamentos > 0m ? $" · outros pagamentos {Reais(outrosPagamentos)}" : null) + fim;
     }
 }

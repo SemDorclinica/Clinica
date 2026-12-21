@@ -63,7 +63,7 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
             DinheiroDaClinica.Fluxo(aberto, dias),
             DinheiroDaClinica.Movimento(aberto, doDia, caiuHoje),
             DinheiroDaClinica.PacientesQueDevem(aberto),
-            aberto.Contas.Where(c => c.Grupo == GrupoDaConta.Convenios && c.Atrasada(hoje)).ToList(),
+            aberto.Contas.Where(c => c.Grupo == GrupoDaConta.Convenios && !c.PagouAMenos && c.Atrasada(hoje)).ToList(),
             aberto.Contas.Where(c => c.Grupo == GrupoDaConta.Cartao && c.Atrasada(hoje)).ToList(),
             DinheiroDaClinica.PedeVoce(aberto, fechado ? null : anterior));
     }

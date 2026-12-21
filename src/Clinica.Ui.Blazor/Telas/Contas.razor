@@ -1,104 +1,47 @@
 @*
-  CONTAS A PAGAR E A RECEBER (out/2026, migrado do ContasView/ContasViewModel do WPF).
+  CONTAS (Contas a pagar/receber da Gestão, dez/2026; a mesma tela do app Financeiro).
 
-  Responde a pergunta que o financeiro faz toda segunda-feira: "o que vence esta semana?".
-  A lista traz tudo o que está PREVISTO com vencimento até o horizonte — inclusive o que já
-  venceu, que é justamente o que mais importa. Os cartões são o retrato do horizonte e NÃO
-  encolhem com o filtro de tipo (mudariam de significado); a lista e a frase acima dela, sim.
-  Aberta como aba de UM lado (TipoInicial, Gerente v2), a tela é só daquele lado: três cartões
-  (vencido, vence em 7 dias, a vencer — ContasDaTela.Lado), sem o seletor "Mostrar".
+  Uma lista só do que está em aberto, um lado de cada vez: quem, o quê, quando vence, quanto vale, quanto já entrou (ou já
+  foi pago) e quanto falta. O convênio é uma linha por convênio e mês de atendimento; o cartão, uma por depósito. Cada linha
+  tem UM botão, com o verbo, e o resto no "⋯". Clicar no nome abre o detalhe ao lado, sem sair da lista.
 
-  As CONTAS FIXAS são o molde, não a conta: moram atrás de um botão (ContasFixasForm), e
-  "Gerar fixas" é um CLIQUE — conta nascendo sozinha enquanto alguém abre a tela é escrita
-  que o balcão não vê acontecer. Nada nasce pago: a baixa é o RecebimentoForm do Caixa.
-
-  O que a tela afirma (prazo em palavras, a frase do resumo, a do "Gerar") mora em
-  ContasDaTela, na Application, com teste.
+  De onde vêm os números: ResumoDoDinheiro (o leitor único) e DinheiroDaClinica (as regras, puras e testadas). Não há saldo
+  nem conta de banco (decisão da direção, 21/12/2026). As CONTAS FIXAS são o molde: moram atrás de um botão, e "Gerar
+  fixas" é um clique. Aberta com TipoInicial (contas-receber, contas-pagar), a tela é só daquele lado.
 *@
+@using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina pagina-contas @(_ladoFixo is not null ? "um-lado" : null) @(Carregando && _abertas.Count > 0 ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Financeiro · Contas" Titulo="@Titulo" Subtitulo="@Subtitulo">
-        <button type="button" class="botao" @onclick="() => _contasFixas = true" title="Os moldes que geram a conta prevista de cada mês"><Icone Nome="calendario" />Contas fixas…</button>
-        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(Linhas.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
+<div class="pagina pagina-contas @(_carregando && _contas.Count > 0 ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Contas a pagar/receber" Titulo="@Titulo" Subtitulo="Tudo o que está em aberto. Clique em uma conta para ver o que já aconteceu com ela.">
+        <button type="button" class="botao" @onclick="() => _contasFixas = true" title="Aluguel, contador e o que mais se repete todo mês"><Icone Nome="calendario" />Contas fixas…</button>
+        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_linhas.Count == 0)"><Icone Nome="baixar" />Exportar</button>
         <button type="button" class="botao primario" @onclick="NovaConta" disabled="@(!PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite lançar conta.")"><Icone Nome="mais" />Nova conta</button>
     </CabecalhoPagina>
 
-    @if (Resumo is null && Carregando)
-    {
-        <section class="kpis">
-            @for (var i = 0; i < (_ladoFixo is null ? 5 : 3); i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
-        </section>
-    }
-    else if (Resumo is not null && _ladoFixo is { } lado && _resumoDoLado is { } rl)
-    {
-        var aPagar = lado == TipoLancamento.Saida;
-        <section class="kpis" aria-label="Totais do horizonte">
-            <Kpi Rotulo="Vencido" Valor="@Formato.Dinheiro(rl.Vencido)" Icone="alerta"
-                 Tom="@(rl.Vencido > 0 ? "perigo" : "neutro")" ClasseValor="@(rl.Vencido > 0 ? "negativo" : null)"
-                 Nota="@(rl.QuantasVencidas == 0 ? "Nada passou do prazo" : $"{ContasDaTela.Quantas(rl.QuantasVencidas)} {(aPagar ? "sem pagar" : "sem entrar")}")" />
-            <Kpi Rotulo="@($"Vence em {ContasDaTela.DiasDaSemana} dias")" Valor="@Formato.Dinheiro(rl.NaSemana)" Icone="calendario"
-                 Tom="@(rl.NaSemana > 0 ? "aviso" : "neutro")"
-                 Nota="@($"{ContasDaTela.Quantas(rl.QuantasNaSemana)}, de hoje a {Formato.Data(_hoje.AddDays(ContasDaTela.DiasDaSemana))}")" />
-            <Kpi Rotulo="A vencer" Valor="@Formato.Dinheiro(rl.AVencer)" Icone="@(aPagar ? "saida" : "entrada")" Tom="@(aPagar ? "saida" : "sucesso")"
-                 Nota="@($"{ContasDaTela.Quantas(rl.QuantasAVencer)} nos próximos {_horizonte} dias")" />
-        </section>
-    }
-    else if (Resumo is { } r)
-    {
-        @* Com "Só a pagar"/"Só a receber" os cartões seguem o retrato dos dois lados; os do outro lado ficam apagados e a
-           nota diz por quê (homologação 21/12/2026: o filtro parecia não funcionar). *@
-        <section class="kpis @(_tipo switch { TipoLancamento.Saida => "so-a-pagar", TipoLancamento.Entrada => "so-a-receber", _ => null })" aria-label="Totais do horizonte">
-            <Kpi Rotulo="A pagar vencido" Valor="@Formato.Dinheiro(r.APagarVencido)" Icone="alerta"
-                 Tom="@(r.APagarVencido > 0 ? "perigo" : "neutro")" ClasseValor="@(r.APagarVencido > 0 ? "negativo" : null)"
-                 Nota="Já passou do vencimento e não foi pago" />
-            <Kpi Rotulo="A pagar a vencer" Valor="@Formato.Dinheiro(r.APagarAVencer)" Icone="saida" Tom="saida"
-                 Nota="@($"Vence nos próximos {_horizonte} dias")" />
-            <Kpi Rotulo="A receber vencido" Valor="@Formato.Dinheiro(r.AReceberVencido)" Icone="relogio"
-                 Tom="@(r.AReceberVencido > 0 ? "aviso" : "neutro")" ClasseValor="@(r.AReceberVencido > 0 ? "tom-aviso" : null)"
-                 Nota="Deveria ter entrado e não entrou" />
-            <Kpi Rotulo="A receber a vencer" Valor="@Formato.Dinheiro(r.AReceberAVencer)" Icone="entrada" Tom="sucesso"
-                 Nota="@($"Vence nos próximos {_horizonte} dias")" />
-            <Kpi Rotulo="Saldo previsto" Valor="@Formato.Dinheiro(r.SaldoPrevisto)" Icone="resultado"
-                 Tom="@(r.SaldoPrevisto < 0 ? "perigo" : "")" ClasseValor="@(r.SaldoPrevisto < 0 ? "negativo" : "positivo")"
-                 Nota="A receber menos a pagar, vencidos incluídos" />
-        </section>
-        @if (ContasDaTela.NotaDosCartoes(_tipo) is { } notaDosCartoes)
-        {
-            <p class="contas-nota-cartoes texto-secundario">@notaDosCartoes</p>
-        }
-    }
-
     <section class="cartao lista-cartao">
-        <div class="cartao-titulo">
-            <div>
-                <h2>Em aberto</h2>
-                @if (!_naoVerificado && Resumo is not null)
-                {
-                    <p class="@(_temVencidaNaLista ? "contas-resumo-vencido" : null)">@_frase</p>
-                }
-            </div>
-        </div>
         <div class="filtros">
             @if (_ladoFixo is null)
             {
-            <Campo Rotulo="Mostrar">
-                <select class="campo" value="@_tipoTexto" @onchange="TipoMudou">
-                    <option value="">Pagar e receber</option>
-                    <option value="@TipoLancamento.Saida">Só a pagar</option>
-                    <option value="@TipoLancamento.Entrada">Só a receber</option>
-                </select>
-            </Campo>
+                <div class="segmentado" role="group" aria-label="Lado das contas">
+                    <button type="button" aria-pressed="@Texto(_lado == TipoLancamento.Entrada)" @onclick="() => TrocarLado(TipoLancamento.Entrada)">A receber</button>
+                    <button type="button" aria-pressed="@Texto(_lado == TipoLancamento.Saida)" @onclick="() => TrocarLado(TipoLancamento.Saida)">A pagar</button>
+                </div>
             }
-            <Campo Rotulo="Horizonte">
-                <select class="campo" value="@_horizonte" @onchange="HorizonteMudouAsync">
-                    @foreach (var h in ContasDaTela.Horizontes) { <option value="@h">Próximos @h dias</option> }
+            <div class="busca contas-busca">
+                <Icone Nome="busca" />
+                <input class="campo" type="search" aria-label="Buscar conta" placeholder="Buscar por nome, descrição ou documento" @bind="_busca" @bind:event="oninput" @bind:after="Refiltrar" />
+            </div>
+            <Campo Rotulo="Vencem">
+                <select class="campo" @bind="_periodo" @bind:after="Refiltrar">
+                    <option value="0">Em qualquer data</option>
+                    @foreach (var h in ContasDaTela.Horizontes) { <option value="@h">Nos próximos @h dias</option> }
                 </select>
             </Campo>
             <div class="contas-acoes-lista">
                 <button type="button" class="botao" @onclick="GerarAsync" disabled="@(!PodeEditar || _gerando)"
-                        title="Cria as previsões das contas fixas até o horizonte escolhido, sem duplicar nem marcar como pagas.">
+                        title="@($"Cria as contas fixas que vencem nos próximos {DiasDeGerar} dias, sem repetir nem marcar como pagas.")">
                     <Icone Nome="repasse" />@(_gerando ? "Gerando…" : "Gerar fixas")</button>
                 <button type="button" class="botao icone" title="Atualizar" aria-label="Atualizar" @onclick="AtualizarAsync"><Icone Nome="atualizar" /></button>
             </div>
@@ -112,81 +55,62 @@
         {
             <FalhaDeLeitura Titulo="Não foi possível ler as contas" Detalhe="@_erroLeitura" AoTentarDeNovo="() => CarregarAsync()" />
         }
-        else if (Carregando && _abertas.Count == 0)
+        else if (!_carregou)
         {
-            <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
-        }
-        else if (Linhas.Count == 0)
-        {
-            <EstadoVazio Titulo="Nada em aberto no horizonte escolhido"
-                         Descricao="@(_tipo is null ? "Registre uma conta por Nova conta, ou use Gerar fixas para criar as previsões das contas fixas." : "Mude o filtro para ver o outro lado das contas.")" />
+            <div class="cartao-corpo"><Esqueleto Altura="260" /></div>
         }
         else
         {
-            <div class="tabela-rolagem">
-                <table class="lista">
-                    <thead>
-                        <tr>
-                            <th style="width:104px">Vencimento</th>
-                            <th>Conta</th>
-                            <th style="width:176px">Prazo</th>
-                            <th class="direita" style="width:140px">Valor</th>
-                            <th class="direita contas-col-acoes">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in _linhasDaTabela)
-                        {
-                            if (item.Conta is { } l)
-                            {
-                                @LinhaDaConta(l, false)
-                            }
-                            else if (item.Grupo is { } g)
-                            {
-                                var aberto = _gruposAbertos.Contains(g.Chave);
-                                var vencido = g.Contas[0].EstaVencido(_hoje);
-                                int? diasGrupo = g.Contas[0].DiasAteVencer(_hoje);
-                                <tr @key="g.Chave" class="contas-grupo @(vencido ? "contas-vencida" : null) @(aberto ? "aberto" : null)">
-                                    <td class="nao-quebra">@Formato.Data(g.Vencimento)</td>
-                                    <td class="contas-conta">
-                                        <span class="principal">@ContasDaTela.TituloDoGrupo(g)</span>
-                                        <span class="secundario">
-                                            @if (_ladoFixo is null) { <Selo Tom="info">A receber</Selo> }
-                                            <span class="contas-contexto">@ContasDaTela.DetalheDoGrupo(g)</span>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        @if (vencido) { <Selo Tom="perigo">@ContasDaTela.Prazo(diasGrupo)</Selo> }
-                                        else if (diasGrupo is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(diasGrupo)</Selo> }
-                                        else { <span class="texto-secundario">@ContasDaTela.Prazo(diasGrupo)</span> }
-                                    </td>
-                                    <td class="direita numero"><span class="valor-entrada">@Formato.DinheiroComSinal(g.Total)</span></td>
-                                    <td class="direita">
-                                        <div class="botoes-linha">
-                                            <button type="button" class="botao mini" aria-expanded="@(aberto ? "true" : "false")"
-                                                    aria-label="@(aberto ? $"Esconder as {g.Contas.Count} contas de {g.Convenio}" : $"Ver as {g.Contas.Count} contas de {g.Convenio}")"
-                                                    title="@(aberto ? "Esconder as contas do grupo" : "Ver as contas do grupo, cada uma com a sua baixa")"
-                                                    @onclick="() => AlternarGrupo(g.Chave)"><Icone Nome="@(aberto ? "abaixo" : "direita")" />@(aberto ? "Esconder" : $"Ver as {g.Contas.Count}")</button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                @if (aberto)
-                                {
-                                    foreach (var c in g.Contas) { @LinhaDaConta(c, true) }
-                                }
-                            }
-                        }
-                    </tbody>
-                </table>
+            <div class="contas-pilulas" role="group" aria-label="De quem">
+                @Pilula(null, "Todos")
+                @foreach (var g in _lado == TipoLancamento.Entrada ? DinheiroDaClinica.GruposAReceber : DinheiroDaClinica.GruposAPagar)
+                {
+                    @Pilula(g, DinheiroDaClinica.Rotulo(g))
+                }
             </div>
-            <div class="rodape-lista">"Adiar" soma 7 dias ao vencimento (ou a hoje, se a conta já venceu). "Baixar" aceita pagamento parcial: o saldo continua em aberto com o novo vencimento. As contas de um convênio que vencem no mesmo dia ficam numa linha só: "Ver" abre cada uma, com a sua baixa.</div>
+            @if (_linhas.Count == 0)
+            {
+                <EstadoVazio Titulo="@(_doLado.Count == 0 ? (_lado == TipoLancamento.Entrada ? "Nada a receber" : "Nada a pagar") : "Nenhuma conta com estes filtros")"
+                             Descricao="@(_doLado.Count == 0 ? "O que for lançado aparece aqui até ser resolvido." : "Mude a busca, o grupo ou a data para ver as outras.")" />
+            }
+            else
+            {
+                <div class="contas-corpo @(_aberta is not null ? "com-detalhe" : null)">
+                    <div class="tabela-rolagem">
+                        <table class="lista">
+                            <thead>
+                                <tr>
+                                    <th>Quem</th>
+                                    <th style="width:104px">Vence</th>
+                                    <th class="direita" style="width:118px">Valor da conta</th>
+                                    <th class="direita" style="width:112px">@(_lado == TipoLancamento.Entrada ? "Já entrou" : "Já pago")</th>
+                                    <th class="direita" style="width:118px">Falta</th>
+                                    <th style="width:160px">Situação</th>
+                                    <th class="direita contas-col-acoes"><span class="contas-oculto">Ações</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in _linhas) { @Linha(c) }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (_aberta is { } a)
+                    {
+                        @Detalhe(a)
+                    }
+                </div>
+                <div class="rodape-lista">@DinheiroDaClinica.Rodape(_linhas, _lado, _hoje)</div>
+            }
         }
     </section>
 </div>
 
+<MenuDeContexto TAcao="AcaoNaConta" Itens="_menu" X="_menuX" Y="_menuY" Rotulo="Mais ações da conta" AoEscolher="EscolherAsync" AoFechar="() => _menu = null" />
+<AcoesDaConta @ref="_acoes" AoMudar="() => CarregarAsync()" />
+
 @if (_contasFixas)
 {
-    <ContasFixasForm Recorrentes="_recorrentes" Falhou="_recorrentesFalharam" Carregando="Carregando"
+    <ContasFixasForm Recorrentes="_recorrentes" Falhou="_recorrentesFalharam" Carregando="_carregando"
                      AoNova="() => AbrirRecorrente(0)" AoEditar="AbrirRecorrente" AoFechar="() => _contasFixas = false" />
 }
 @if (_recorrente is { } idRecorrente)
@@ -195,11 +119,7 @@
 }
 @if (_nova)
 {
-    <ContaForm ComecaComoSaida="@(_ladoFixo != TipoLancamento.Entrada)" TipoFixo="@(_ladoFixo is not null)" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
-}
-@if (_baixar is { } idBaixar)
-{
-    <RecebimentoForm LancamentoId="idBaixar" AoFechar="() => _baixar = null" AoBaixar="v => _saldoDaBaixa = v" AoConcluir="BaixadaAsync" />
+    <ContaForm ComecaComoSaida="@(_lado == TipoLancamento.Saida)" TipoFixo="@(_ladoFixo is not null)" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
 }
 @if (_historico is { } idHistorico)
 {
@@ -207,98 +127,83 @@
 }
 
 @code {
-    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
-    private int _horizonte = ContasDaTela.HorizontePadrao;
-    /// <summary>
-    /// Que lado abre: Entrada, Saida ou nulo para os dois. As chaves "contas-receber" e "contas-pagar" abrem um lado só;
-    /// desde 21/12/2026 a aba do Gerente v2 (Contas a pagar/receber > Em aberto) é a tela inteira, com o filtro Mostrar.
-    /// </summary>
+    /// <summary>Que lado abre: Entrada, Saida ou nulo para os dois, com o seletor. As chaves "contas-receber" e "contas-pagar" abrem um só.</summary>
     [Parameter] public string? TipoInicial { get; set; }
 
-    private TipoLancamento? _tipo;
-    /// <summary>A aba é de UM lado (A receber ou A pagar): os cartões e a lista ficam só nele, sem o seletor "Mostrar".</summary>
+    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
+    private TipoLancamento _lado = TipoLancamento.Entrada;
     private TipoLancamento? _ladoFixo;
-    private ResumoDoLado? _resumoDoLado;
-    private IReadOnlyList<LancamentoFinanceiro> _abertas = [];
-    private IReadOnlyList<LancamentoFinanceiro> Linhas = [];
-    /// <summary>As linhas como a tabela as desenha: as contas de um convênio no mesmo vencimento viram um grupo (ContasDaTela.Agrupar).</summary>
-    private IReadOnlyList<LinhaEmAberto> _linhasDaTabela = [];
-    /// <summary>Os grupos abertos, pela chave (convênio + vencimento): sobrevivem à recarga depois de uma baixa dentro do grupo.</summary>
-    private readonly HashSet<string> _gruposAbertos = [];
+    private GrupoDaConta? _grupo;
+    private string? _busca;
+    private int _periodo;
+
+    private IReadOnlyList<ContaDaClinica> _contas = [];
+    /// <summary>O lado, a busca e a data, antes da pílula: é o que as pílulas somam.</summary>
+    private IReadOnlyList<ContaDaClinica> _doLado = [];
+    private IReadOnlyList<ContaDaClinica> _linhas = [];
+    private IReadOnlyList<string>? _ordemFixada;
+    private bool _carregando, _carregou, _naoVerificado;
+    private string? _erroLeitura;
+    private int _geracao;
+
+    // O detalhe ao lado.
+    private ContaDaClinica? _aberta;
+    private IReadOnlyList<LancamentoFinanceiro> _historia = [];
+    private IReadOnlyList<AlteracaoDeVencimento> _mudancas = [];
+    private bool _historiaFalhou;
+    private int _geracaoDoDetalhe;
+
     private IReadOnlyList<LancamentoRecorrente> _recorrentes = [];
     private bool _recorrentesFalharam;
-    private ResumoContas? Resumo;
-    private string _frase = string.Empty;
-    private bool _temVencidaNaLista;
-    private bool Carregando;
-    private bool _naoVerificado;
-    private string? _erroLeitura;
     private string? _mensagemGeracao;
     private bool _gerando;
-    private int _geracao;
-    /// <summary>
-    /// A ordem da lista congelada depois do "Adiar" (ContasDaTela.ManterOrdem): a conta adiada não pula para baixo do
-    /// cursor. Sai ao trocar o filtro ou o horizonte, no Atualizar e em qualquer outra ação.
-    /// </summary>
-    private IReadOnlyList<int>? _ordemFixada;
 
-    // Formulários abertos.
+    private AcoesDaConta? _acoes;
+    private IReadOnlyList<ItemDeMenu<AcaoNaConta>>? _menu;
+    private ContaDaClinica? _contaDoMenu;
+    private double _menuX, _menuY;
     private bool _contasFixas;
     private int? _recorrente;
     private bool _nova;
-    private int? _baixar;
     private int? _historico;
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
-    private string _tipoTexto => _tipo?.ToString() ?? string.Empty;
+    private int DiasDeGerar => _periodo > 0 ? _periodo : ContasDaTela.HorizontePadrao;
     private string Titulo => _ladoFixo switch
     {
         TipoLancamento.Entrada => "A receber",
         TipoLancamento.Saida => "A pagar",
-        _ => "Contas a pagar e a receber"
+        _ => "Contas"
     };
-    private string Subtitulo => _ladoFixo switch
-    {
-        TipoLancamento.Entrada => "O que deve entrar, pelo vencimento. A conta vira recebida na baixa.",
-        TipoLancamento.Saida => "O que a clínica deve pagar, pelo vencimento. A conta vira paga na baixa.",
-        _ => "Vencimentos, pagamentos e recebimentos previstos. Nada nasce pago: a conta entra prevista e vira realizada na baixa."
-    };
+
+    private static string Texto(bool b) => b ? "true" : "false";
 
     protected override Task OnInitializedAsync()
     {
-        _tipo = Enum.TryParse<TipoLancamento>(TipoInicial, out var inicial) ? inicial : null;
-        _ladoFixo = _tipo;
+        _ladoFixo = Enum.TryParse<TipoLancamento>(TipoInicial, out var inicial) ? inicial : null;
+        _lado = _ladoFixo ?? TipoLancamento.Entrada;
         return CarregarAsync();
     }
 
     protected override Task AoVoltarAsync() => CarregarAsync();
 
-    /// <summary>
-    /// Descarte de resposta fora de ordem (parcela 50): trocar o horizonte duas vezes
-    /// rápido deixaria a lista de um recorte sob os totais do outro. Tudo é PUBLICADO
-    /// depois do último await.
-    /// </summary>
+    /// <summary>Resposta fora de ordem é descartada: tudo é publicado depois do último await.</summary>
     private async Task CarregarAsync(bool manterOrdem = false)
     {
-        _ordemFixada = manterOrdem ? (_ordemFixada ?? Linhas.Select(l => l.Id).ToList()) : null;
+        _ordemFixada = manterOrdem ? _ordemFixada ?? _linhas.Select(c => c.Chave).ToList() : null;
         var geracao = ++_geracao;
-        Carregando = true;
-        _naoVerificado = false;
+        _carregando = true;
         try
         {
             var hoje = DateOnly.FromDateTime(DateTime.Today);
-            var ate = hoje.AddDays(Math.Max(_horizonte, 0));
-
             using var escopo = Escopo();
-            var contas = escopo.ServiceProvider.GetRequiredService<ContasService>();
-            var abertas = await contas.EmAbertoAsync(ate);
+            var aberto = await escopo.ServiceProvider.GetRequiredService<ResumoDoDinheiro>().EmAbertoAsync(hoje);
             if (geracao != _geracao || Descartada) return;
 
-            // As fixas falham SOZINHAS: a lista do que vence não some porque o catálogo de
-            // moldes não pôde ser lido — a janela das fixas diz o terceiro estado dela.
+            // As fixas falham sozinhas: a lista do que vence não some porque os moldes não puderam ser lidos.
             IReadOnlyList<LancamentoRecorrente> recorrentes = [];
             var recorrentesFalharam = false;
-            try { recorrentes = await contas.RecorrentesAsync(); }
+            try { recorrentes = await escopo.ServiceProvider.GetRequiredService<ContasService>().RecorrentesAsync(); }
             catch (Exception ex)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — contas fixas não puderam ser lidas", ex);
@@ -307,12 +212,18 @@
             if (geracao != _geracao || Descartada) return;
 
             _hoje = hoje;
-            _abertas = abertas;
+            _contas = aberto.Contas;
             _recorrentes = recorrentes;
             _recorrentesFalharam = recorrentesFalharam;
-            Resumo = ContasService.Resumir(abertas, hoje);
-            _resumoDoLado = _ladoFixo is { } lado ? ContasDaTela.Lado(abertas, lado, hoje) : null;
+            _naoVerificado = false;
+            _carregou = true;
             Refiltrar();
+            if (_aberta is { } a)
+            {
+                var agora = DinheiroDaClinica.Reencontrar(_contas, a);
+                if (agora is null) FecharDetalhe();
+                else await AbrirDetalheAsync(agora);
+            }
         }
         catch (Exception ex)
         {
@@ -320,93 +231,268 @@
             Clinica.Application.Diagnostico.Registrar("Blazor — contas não puderam ser lidas", ex);
             _naoVerificado = true;
             _erroLeitura = FalhaNaTela.Frase(ex);
-            Resumo = null;
-            _resumoDoLado = null;
-            _abertas = [];
-            Linhas = [];
-            _linhasDaTabela = [];
+            _contas = [];
+            _doLado = [];
+            _linhas = [];
+            FecharDetalhe();
         }
         finally
         {
-            if (geracao == _geracao) Carregando = false;
+            if (geracao == _geracao) _carregando = false;
         }
     }
 
-    /// <summary>O recorte por tipo, em memória: a carga já traz os dois lados.</summary>
     private void Refiltrar()
     {
-        Linhas = ContasDaTela.Filtrar(_abertas, _tipo);
-        if (_ordemFixada is { } ordem) Linhas = ContasDaTela.ManterOrdem(Linhas, ordem);
-        _linhasDaTabela = ContasDaTela.Agrupar(Linhas);
-        _frase = ContasDaTela.Resumo(Linhas, _tipo, _horizonte, _hoje);
-        _temVencidaNaLista = Linhas.Any(l => l.EstaVencido(_hoje));
+        DateOnly? ate = _periodo > 0 ? _hoje.AddDays(_periodo) : null;
+        _doLado = DinheiroDaClinica.Filtrar(_contas, _lado, null, _busca, ate);
+        _linhas = _grupo is { } g ? _doLado.Where(c => c.Grupo == g).ToList() : _doLado;
+        if (_ordemFixada is { } ordem) _linhas = DinheiroDaClinica.ManterOrdem(_linhas, ordem);
     }
 
-    private void AlternarGrupo(string chave)
+    private void TrocarLado(TipoLancamento lado)
     {
-        if (!_gruposAbertos.Remove(chave)) _gruposAbertos.Add(chave);
+        if (_lado == lado) return;
+        _lado = lado;
+        _grupo = null;
+        _ordemFixada = null;
+        FecharDetalhe();
+        Refiltrar();
     }
 
-    /// <summary>
-    /// Uma conta na tabela — sozinha ou dentro de um grupo de convênio aberto (doGrupo: recuada, sem o selo "A receber"
-    /// que a linha do grupo já mostra). Os botões têm NOME visível (homologação 21/12/2026: três ícones sem
-    /// nome ao lado do Baixar); na janela estreita Adiar e Histórico ficam só no ícone, com a dica e o nome
-    /// acessível, e Cancelar — o que tira a conta da lista — segue escrito.
-    /// </summary>
-    private RenderFragment LinhaDaConta(LancamentoFinanceiro l, bool doGrupo) => __builder =>
+    private void TrocarGrupo(GrupoDaConta? grupo)
     {
-        var vencida = l.EstaVencido(_hoje);
-        var dias = l.DiasAteVencer(_hoje);
-        var contexto = ContasDaTela.Contexto(l);
-        <tr @key="l.Id" class="@(vencida ? "contas-vencida" : null) @(doGrupo ? "contas-do-grupo" : null)">
-            <td class="nao-quebra">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
+        _grupo = grupo;
+        _ordemFixada = null;
+        Refiltrar();
+        if (_aberta is { } a && _linhas.All(c => c.Chave != a.Chave)) FecharDetalhe();
+    }
+
+    private Task AtualizarAsync()
+    {
+        _mensagemGeracao = null;
+        return CarregarAsync();
+    }
+
+    // ---------------- Desenho ----------------
+
+    private RenderFragment Pilula(GrupoDaConta? grupo, string rotulo) => __builder =>
+    {
+        var contas = grupo is { } g ? _doLado.Where(c => c.Grupo == g).ToList() : _doLado;
+        // O grupo sem conta não ocupa lugar; o escolhido fica, para a pessoa ver por que a lista está vazia.
+        if (grupo is null || contas.Count > 0 || _grupo == grupo)
+        {
+            <button type="button" class="chip" aria-pressed="@Texto(_grupo == grupo)" @onclick="() => TrocarGrupo(grupo)">
+                @rotulo <b class="numero">@Formato.Dinheiro(contas.Sum(c => c.Falta))</b></button>
+        }
+    };
+
+    private RenderFragment Linha(ContaDaClinica c) => __builder =>
+    {
+        var (situacao, tom) = DinheiroDaClinica.Situacao(c, _hoje);
+        var escolhida = _aberta?.Chave == c.Chave;
+        <tr @key="c.Chave" class="@(escolhida ? "contas-escolhida" : null)">
             <td class="contas-conta">
-                <span class="principal">@ContasDaTela.Descricao(l)</span>
-                <span class="secundario">
-                    @if (_ladoFixo is null && !doGrupo) { <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo> }
-                    @if (ContasDaTela.DeContaFixa(l)) { <Selo Tom="">Conta fixa</Selo> }
-                    @if (contexto.Length > 0) { <span class="contas-contexto">@contexto</span> }
-                    @if (ContasDaTela.BaixaParcial(l, _abertas) is { } jaBaixado) { <span class="contas-contexto">@jaBaixado</span> }
-                </span>
+                <button type="button" class="contas-abrir" aria-expanded="@Texto(escolhida)" title="Ver o que já aconteceu com esta conta" @onclick="() => AlternarDetalheAsync(c)">
+                    <span class="principal">@c.Quem</span>
+                </button>
+                @if (c.OQue.Length > 0) { <span class="secundario">@c.OQue</span> }
             </td>
-            <td>
-                @if (vencida) { <Selo Tom="perigo">@ContasDaTela.Prazo(dias)</Selo> }
-                else if (dias is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(dias)</Selo> }
-                else { <span class="texto-secundario">@ContasDaTela.Prazo(dias)</span> }
-            </td>
-            <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
+            <td class="nao-quebra">@(c.Vence is { } v ? Formato.Data(v) : "—")</td>
+            <td class="direita numero">@Formato.Dinheiro(c.Valor)</td>
+            <td class="direita numero texto-secundario">@(c.JaPago > 0m ? Formato.Dinheiro(c.JaPago) : "—")</td>
+            <td class="direita numero"><strong>@Formato.Dinheiro(c.Falta)</strong></td>
+            <td><Selo Tom="@tom">@situacao</Selo></td>
             <td class="direita">
                 <div class="botoes-linha">
-                    <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Baixar(l)"
-                            title="@(l.Tipo == TipoLancamento.Saida ? "Registrar o pagamento" : "Registrar o recebimento")"><Icone Nome="check" />Baixar</button>
-                    <button type="button" class="botao mini" title="Adiar 7 dias (a partir do vencimento, ou de hoje se já venceu)" aria-label="Adiar 7 dias"
-                            disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(l)"><Icone Nome="relogio" /><span class="rotulo-largo">Adiar</span></button>
-                    <button type="button" class="botao mini" title="Histórico da obrigação: o valor original, as baixas parciais e as mudanças de vencimento" aria-label="Histórico da obrigação"
-                            @onclick="() => _historico = l.Id"><Icone Nome="historico" /><span class="rotulo-largo">Histórico</span></button>
-                    <button type="button" class="botao mini contorno-perigo" title="Cancelar a conta: ela sai da lista e dos totais, e fica no histórico" aria-label="Cancelar conta"
-                            disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" />Cancelar</button>
+                    <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" aria-label="@($"{DinheiroDaClinica.Verbo(c)}: {c.Quem}, {Formato.Dinheiro(c.Falta)}")"
+                            title="@(PodeEditar ? null : MenuDaConta.SemAcesso)" @onclick="() => _acoes?.Abrir(c)">@DinheiroDaClinica.Verbo(c)</button>
+                    <button type="button" class="botao mini icone" title="Mais ações" aria-label="@($"Mais ações: {c.Quem}")" aria-haspopup="menu"
+                            aria-expanded="@Texto(_menu is not null && _contaDoMenu?.Chave == c.Chave)" @onclick="e => AbrirMenu(c, e)"><Icone Nome="pontos" /></button>
                 </div>
             </td>
         </tr>
     };
 
-    private void TipoMudou(ChangeEventArgs e)
+    private RenderFragment Detalhe(ContaDaClinica c) => __builder =>
     {
-        _tipo = Enum.TryParse<TipoLancamento>(e.Value?.ToString(), out var t) ? t : null;
-        _ordemFixada = null;
-        Refiltrar();
+        var entra = c.Tipo == TipoLancamento.Entrada;
+        <aside class="contas-detalhe" aria-label="@($"Detalhe da conta de {c.Quem}")">
+            <header>
+                <div>
+                    <h2>@c.Quem</h2>
+                    <p>@c.OQue</p>
+                </div>
+                <button type="button" class="fechar" aria-label="Fechar o detalhe" title="Fechar" @onclick="FecharDetalhe">×</button>
+            </header>
+            <dl class="contas-tres">
+                <div><dt>@(c.Convenio is not null ? "Pela tabela" : "Valor da conta")</dt><dd>@Formato.Dinheiro(c.Valor)</dd></div>
+                <div><dt>@(entra ? "Já entrou" : "Já pago")</dt><dd>@Formato.Dinheiro(c.JaPago)</dd></div>
+                <div class="falta"><dt>Falta</dt><dd>@Formato.Dinheiro(c.Falta)</dd></div>
+            </dl>
+            <div class="contas-barra" role="img" aria-label="@($"{c.Fracao.ToString("P0", Formato.PtBr)} da conta resolvida")"><i style="width:@((c.Fracao * 100).ToString("0", CultureInfo.InvariantCulture))%"></i></div>
+
+            <h3>O que aconteceu</h3>
+            @if (c.Convenio is { } convenio) { @HistoriaDoConvenio(convenio) }
+            else if (c.Deposito is { } deposito) { @VendasDoDeposito(deposito) }
+            else if (c.Lancamento is { } l) { @HistoriaDaConta(l) }
+
+            <div class="contas-detalhe-acoes">
+                <button type="button" class="botao primario" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)" @onclick="() => _acoes?.Abrir(c)">
+                    @(c.JaPago > 0m && c.Convenio is null ? (entra ? "Receber o resto" : "Pagar o resto") : DinheiroDaClinica.Verbo(c))</button>
+                @if (c.Lancamento is { } adiavel)
+                {
+                    <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(adiavel)">Adiar 7 dias</button>
+                }
+                @if (c.Convenio is not null && !c.PagouAMenos && c.Falta > 0m)
+                {
+                    <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => _acoes?.MarcarGlosa(c)">Marcar glosa…</button>
+                }
+            </div>
+        </aside>
+    };
+
+    private RenderFragment HistoriaDaConta(LancamentoFinanceiro l) => __builder =>
+    {
+        if (_historiaFalhou)
+        {
+            <p class="texto-secundario">Não foi possível ler a história desta conta. Feche e abra de novo.</p>
+            return;
+        }
+        <ol class="contas-historia">
+            <li><span>Conta lançada</span><small>@Formato.Data(DateOnly.FromDateTime(l.CriadoEm))@(string.IsNullOrWhiteSpace(l.CriadoPor) ? null : $" · {l.CriadoPor}")</small></li>
+            @foreach (var m in _mudancas)
+            {
+                <li><span>Vencimento mudou: @m.Mudanca</span><small>@Formato.Data(DateOnly.FromDateTime(m.Quando)) · @m.Operador</small></li>
+            }
+            @foreach (var p in _historia.Where(x => x.Status == StatusLancamento.Realizado))
+            {
+                <li class="feito">
+                    <span>@(p.Tipo == TipoLancamento.Entrada ? "Entrou" : "Pago") @Formato.Dinheiro(p.Valor)</span>
+                    <small>@Formato.Data(p.DataPagamento ?? p.Data)@(p.FormaPagamento is { } f ? $" · {RotulosEnum.De(f)}" : null)
+                        @if (p.Tipo == TipoLancamento.Entrada && !DocumentoFinanceiroService.ReceitaDeConvenio(p))
+                        {
+                            <button type="button" class="link" disabled="@(!PodeEditar)" @onclick="() => ReciboAsync(p)">Recibo</button>
+                        }
+                    </small>
+                </li>
+            }
+            <li class="falta"><span>Falta @Formato.Dinheiro(l.Valor)</span><small>@ContasDaTela.Prazo(l.DiasAteVencer(_hoje))</small></li>
+        </ol>
+        @if (!string.IsNullOrWhiteSpace(l.DocumentoReferencia)) { <p class="texto-secundario">Documento: @l.DocumentoReferencia</p> }
+        @if (!string.IsNullOrWhiteSpace(l.Observacoes)) { <p class="texto-secundario">@l.Observacoes</p> }
+    };
+
+    private RenderFragment HistoriaDoConvenio(ConvenioNoMes c) => __builder =>
+    {
+        <ol class="contas-historia">
+            <li><span>@DinheiroDaClinica.Atendimentos(c.Atendimentos.Count) em @DinheiroDaClinica.MesPorExtenso(c.Mes)</span>
+                @if (c.SemPreco > 0) { <small>@(c.SemPreco == 1 ? "1 atendimento está sem preço na tabela e não entrou na soma" : $"{c.SemPreco} atendimentos estão sem preço na tabela e não entraram na soma")</small> }</li>
+            @foreach (var p in c.Pagamentos)
+            {
+                <li class="feito"><span>Entrou @Formato.Dinheiro(p.Valor)</span>
+                    <small>@(p.RecebidoEm is { } d ? Formato.Data(d) : "—")@(string.IsNullOrWhiteSpace(p.Referencia) ? null : $" · {p.Referencia}")@(string.IsNullOrWhiteSpace(p.Operador) ? null : $" · {p.Operador}")</small></li>
+            }
+            @foreach (var g in c.Glosas)
+            {
+                <li><span>Glosa de @Formato.Dinheiro(g.Valor): @g.Motivo</span>
+                    <small>@Formato.Data(DateOnly.FromDateTime(g.CriadaEm))@(string.IsNullOrWhiteSpace(g.CriadaPor) ? null : $" · {g.CriadaPor}")
+                        <button type="button" class="link" disabled="@(!PodeEditar)" @onclick="() => DesfazerGlosaAsync(g)">Desfazer</button></small></li>
+            }
+        </ol>
+        @if (DinheiroDaClinica.NotaDasLancadas(c) is { } nota) { <p class="texto-secundario">@nota</p> }
+        <details class="contas-atendimentos">
+            <summary>Ver os atendimentos</summary>
+            <ul>
+                @foreach (var a in c.Atendimentos)
+                {
+                    <li><span>@Formato.DataCurta(a.Data) · @a.Paciente</span><b class="numero">@(a.SemPreco && a.Previsto <= 0m ? "sem preço" : Formato.Dinheiro(a.Previsto))</b></li>
+                }
+            </ul>
+        </details>
+    };
+
+    private static RenderFragment VendasDoDeposito(DepositoEsperado d) => __builder =>
+    {
+        <p class="texto-secundario">@Formato.Dinheiro(d.Bruto) em vendas, menos @Formato.Dinheiro(d.Taxa) de taxa.</p>
+        <ul class="contas-vendas">
+            @foreach (var v in d.Creditos)
+            {
+                <li><span>@Formato.DataCurta(v.Venda) · @RecebiveisNaTela.QuemDoCredito(v)<small>@RecebiveisNaTela.ParcelaDoCredito(v)</small></span><b class="numero">@Formato.Dinheiro(v.Liquido)</b></li>
+            }
+        </ul>
+    };
+
+    // ---------------- Detalhe ----------------
+
+    private Task AlternarDetalheAsync(ContaDaClinica c)
+    {
+        if (_aberta?.Chave != c.Chave) return AbrirDetalheAsync(c);
+        FecharDetalhe();
+        return Task.CompletedTask;
     }
 
-    private Task AtualizarAsync() => CarregarAsync();
-
-    private Task HorizonteMudouAsync(ChangeEventArgs e)
+    private void FecharDetalhe()
     {
-        _horizonte = int.TryParse(e.Value?.ToString(), out var h) ? h : ContasDaTela.HorizontePadrao;
-        _mensagemGeracao = null;
-        return CarregarAsync();
+        _geracaoDoDetalhe++;
+        _aberta = null;
+        _historia = [];
+        _mudancas = [];
+        _historiaFalhou = false;
     }
 
-    // ---------------- Conta avulsa ----------------
+    private async Task AbrirDetalheAsync(ContaDaClinica c)
+    {
+        var geracao = ++_geracaoDoDetalhe;
+        if (_aberta?.Chave != c.Chave) { _historia = []; _mudancas = []; }
+        _aberta = c;
+        _historiaFalhou = false;
+        if (c.Lancamento is not { } l) return;
+        try
+        {
+            using var escopo = Escopo();
+            var contas = escopo.ServiceProvider.GetRequiredService<ContasService>();
+            var historia = await contas.HistoricoObrigacaoAsync(l.Id);
+            var mudancas = await contas.AlteracoesDeVencimentoAsync(historia.Select(x => x.Id));
+            if (geracao != _geracaoDoDetalhe || Descartada) return;
+            _historia = historia;
+            _mudancas = mudancas;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracaoDoDetalhe) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — história da conta não pôde ser lida", ex);
+            _historiaFalhou = true;
+        }
+    }
+
+    private Task ReciboAsync(LancamentoFinanceiro l) => _acoes?.EmitirReciboAsync(l) ?? Task.CompletedTask;
+    private Task DesfazerGlosaAsync(GlosaDoConvenioNoMes g) => _acoes?.DesfazerGlosaAsync(g) ?? Task.CompletedTask;
+
+    // ---------------- Ações ----------------
+
+    private void AbrirMenu(ContaDaClinica c, MouseEventArgs e)
+    {
+        _contaDoMenu = c;
+        _menuX = e.ClientX;
+        _menuY = e.ClientY;
+        _menu = MenuDaConta.Itens(c, PodeEditar);
+    }
+
+    private Task EscolherAsync(AcaoNaConta acao)
+    {
+        if (_contaDoMenu is not { } c) return Task.CompletedTask;
+        switch (acao)
+        {
+            case AcaoNaConta.VerDetalhe: return AbrirDetalheAsync(c);
+            case AcaoNaConta.OutroPagamento: _acoes?.RegistrarPagamento(c); break;
+            case AcaoNaConta.MarcarGlosa: _acoes?.MarcarGlosa(c); break;
+            case AcaoNaConta.Historico: _historico = c.Lancamento?.Id; break;
+            case AcaoNaConta.Adiar when c.Lancamento is { } l: return AdiarAsync(l);
+            case AcaoNaConta.Cancelar when c.Lancamento is { } l: return CancelarAsync(l);
+        }
+        return Task.CompletedTask;
+    }
 
     private void NovaConta()
     {
@@ -417,26 +503,6 @@
     {
         _nova = false;
         Notificacoes.Sucesso(ehSaida ? "Conta a pagar registrada." : "Conta a receber registrada.");
-        await CarregarAsync();
-    }
-
-    /// <summary>Dá baixa: a conta e o lançamento são a mesma coisa — é o RecebimentoForm do Caixa.</summary>
-    private void Baixar(LancamentoFinanceiro l)
-    {
-        if (!Exigir(Permissao.EditarFinanceiro, "dar baixa em conta")) return;
-        _baixar = l.Id;
-        _tipoDaBaixa = l.Tipo;
-        _saldoDaBaixa = 0m;
-    }
-
-    // D11: o que ficou em aberto da conta baixada, para o aviso dizer "quitada" ou quanto falta.
-    private decimal _saldoDaBaixa;
-    private TipoLancamento _tipoDaBaixa = TipoLancamento.Saida;
-
-    private async Task BaixadaAsync()
-    {
-        _baixar = null;
-        Notificacoes.Sucesso(ContasDaTela.MensagemDaBaixa(_tipoDaBaixa, _saldoDaBaixa));
         await CarregarAsync();
     }
 
@@ -548,7 +614,7 @@
         _mensagemGeracao = null;
         try
         {
-            var ate = DateOnly.FromDateTime(DateTime.Today).AddDays(Math.Max(_horizonte, 0));
+            var ate = DateOnly.FromDateTime(DateTime.Today).AddDays(DiasDeGerar);
             ResultadoGeracaoContas r;
             using (var escopo = Escopo())
                 r = await escopo.ServiceProvider.GetRequiredService<ContasService>().GerarAsync(ate, Operador);
@@ -568,27 +634,23 @@
         finally { _gerando = false; }
     }
 
-    /// <summary>
-    /// O que vence, em CSV — a lista da reunião com o contador. O PRAZO vai escrito, não só
-    /// a data: a planilha que só traz 10/08 obriga quem lê a refazer a conta.
-    /// </summary>
+    /// <summary>A lista como está na tela, em planilha.</summary>
     private async Task ExportarAsync()
     {
-        if (Linhas.Count == 0) { Notificacoes.Info("Não há conta para exportar neste recorte."); return; }
+        if (_linhas.Count == 0) { Notificacoes.Info("Não há conta para exportar com estes filtros."); return; }
         if (!Exigir(Permissao.VerFinanceiro, "exportar as contas")) return;
         try
         {
-            var linhas = Linhas.Select(l => (IReadOnlyList<string>)
+            var linhas = _linhas.Select(c => (IReadOnlyList<string>)
             [
-                ContasDaTela.Descricao(l), ContasDaTela.Contexto(l),
-                l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber",
-                Formato.Dinheiro(l.Valor),
-                l.DataVencimento is { } v ? Formato.Data(v) : "—",
-                ContasDaTela.Prazo(l.DiasAteVencer(_hoje)),
-                ContasDaTela.DeContaFixa(l) ? "conta fixa" : "avulsa"
+                c.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber",
+                DinheiroDaClinica.Rotulo(c.Grupo), c.Quem, c.OQue,
+                c.Vence is { } v ? Formato.Data(v) : "—",
+                Formato.Dinheiro(c.Valor), Formato.Dinheiro(c.JaPago), Formato.Dinheiro(c.Falta),
+                DinheiroDaClinica.Situacao(c, _hoje).Texto
             ]).ToList();
             var erro = await Host.ExportarCsvAsync(
-                ["Descrição", "Categoria/Paciente", "Tipo", "Valor", "Vencimento", "Prazo", "Origem"], linhas,
+                ["Lado", "Grupo", "Quem", "O quê", "Vence", "Valor da conta", "Já pago", "Falta", "Situação"], linhas,
                 $"contas-{DateTime.Today:yyyy-MM-dd}.csv");
             if (erro is not null) Notificacoes.Erro(erro);
         }
