@@ -67,7 +67,15 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
     public async Task<MargemDoPeriodo> CalcularAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
+        return MargemNaTela.Montar(inicio, fim, await SessoesAsync(inicio, fim, ct));
+    }
 
+    /// <summary>
+    /// Cada sessão do período com o que sobrou dela. Indicadores e metas agrupa daqui (pela chave da tendência) e chega à
+    /// mesma margem desta tela, sem casar linha por nome.
+    /// </summary>
+    public async Task<IReadOnlyList<SessaoParaMargem>> SessoesAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
         // D38: as MESMAS sessões da DRE, da Mesa, dos Indicadores e do Repasse do mês, de uma leitura só; a
         // sessão sem horário na agenda entra como "Sem profissional", em vez de sumir da margem.
         var sessoesDoPeriodo = await ProducaoPeloAtendimento.SessoesAsync(repo, inicio, fim, ct: ct);
@@ -112,7 +120,7 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
                 temReceita));
         }
 
-        return MargemNaTela.Montar(inicio, fim, sessoes);
+        return sessoes;
     }
 }
 

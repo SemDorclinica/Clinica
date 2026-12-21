@@ -180,6 +180,7 @@ public static class DependencyInjection
         services.AddScoped<RepasseService>();
         services.AddScoped<EstoqueService>();
         services.AddScoped<MargemService>();
+        services.AddScoped<IndicadoresPorRecorteService>();
         services.AddScoped<ValorDoAtendimentoService>();
         services.AddScoped<SaudeDosPacientesService>();
         services.AddScoped<DreGerencialService>();

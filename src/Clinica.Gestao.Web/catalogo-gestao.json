@@ -1443,6 +1443,19 @@
     "componente": "IndicadoresDaClinica"
    },
    {
+    "chave": "indicadores-metas",
+    "rotulo": "Indicadores e metas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "IndicadoresEMetas"
+   },
+   {
     "chave": "lancamentos",
     "rotulo": "Lançamentos",
     "descricao": null,

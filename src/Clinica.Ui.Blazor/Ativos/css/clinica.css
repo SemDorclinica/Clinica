@@ -109,6 +109,7 @@
 @import url("telas/reconexao.css");
 @import url("telas/gestao-v2.css");
 @import url("telas/previsao.css");
+@import url("telas/indicadores-metas.css");
 
 :root{
   /* A fonte da casa é a Segoe UI; a Variable é a que o Windows 11 desenha nos apps novos.
