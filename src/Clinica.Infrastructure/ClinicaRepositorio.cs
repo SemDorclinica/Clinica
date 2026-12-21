@@ -1655,10 +1655,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.EspecialidadeConsulta, a.EspecialidadeConsultaCodigo,
                 a.Profissional == null ? null : (a.Profissional.NomeCurto ?? a.Profissional.Nome),
                 a.Status,
-                a.Atendimento == null ? null : a.Atendimento.Numero,
-                a.Atendimento == null
-                    ? new List<GuiaDoRelatorio>()
-                    : a.Atendimento.Codigos.Select(c => new GuiaDoRelatorio(c.Tipo, c.Ordem, c.Status, c.NumeroGuiaReal, c.DataBaixa)).ToList()));
+                a.Atendimento == null ? null : a.Atendimento.Numero));
     }
 
     public async Task<IReadOnlyList<LinhaBrutaRelatorioAtendimento>> RelatorioDeAtendimentosAsync(FiltroRelatorioAtendimentos filtro, CancellationToken ct = default)

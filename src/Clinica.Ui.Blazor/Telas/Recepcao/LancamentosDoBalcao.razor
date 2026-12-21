@@ -336,7 +336,6 @@
                             <th style="width:150px">Profissional</th>
                             <th class="nao-quebra" style="width:110px">Situação</th>
                             <th class="nao-quebra" style="width:120px">Atendimento</th>
-                            <th style="width:220px">Guias · baixa</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -355,10 +354,6 @@
                                 <td>@(l.Profissional ?? "—")</td>
                                 <td><Selo Tom="@(l.Situacao switch { StatusAgendamento.Realizado => "sucesso", StatusAgendamento.Faltou => "aviso", StatusAgendamento.Cancelado => "neutro", _ => "info" })">@l.SituacaoTexto</Selo></td>
                                 <td class="nao-quebra numero">@(l.NumeroAtendimento ?? "—")</td>
-                                <td>
-                                    <span>@(l.GuiasTexto.Length > 0 ? l.GuiasTexto : "—")</span>
-                                    @if (l.BaixaTexto.Length > 0) { <span class="secundario">@l.BaixaTexto</span> }
-                                </td>
                             </tr>
                         }
                     </tbody>
@@ -368,7 +363,7 @@
         }
     </text>;
 
-    private static readonly FiltroLancamentos FiltroInicial = new(LancamentosNaTela.Todos, LancamentosNaTela.Todos, LancamentosNaTela.Todos, false);
+    private static readonly FiltroLancamentos FiltroInicial = new(LancamentosNaTela.Todos, LancamentosNaTela.Todos, LancamentosNaTela.Todos);
 
     private DateOnly _de = Hoje;
     private DateOnly _ate = Hoje;
