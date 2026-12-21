@@ -29,10 +29,18 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
     /// mesma leitura da Produção pela tabela, da Previsão e da Mesa —, então o total do mês bate com o
     /// convênio de lá. O recebido vinculado é o que entrou ligado a qualquer item do atendimento.
     /// </summary>
-    public async Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoMesAsync(DateOnly mes, CancellationToken ct = default)
+    public Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
-        var fim = inicio.AddMonths(1).AddDays(-1);
+        return AtendimentosDoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct);
+    }
+
+    /// <summary>
+    /// A MESMA leitura de <see cref="AtendimentosDoMesAsync"/> para um período qualquer: o a receber dos convênios lê doze
+    /// meses de uma vez, em vez de repetir as idas ao banco mês a mês.
+    /// </summary>
+    public async Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
         var lidos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
             .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
             .ToList();

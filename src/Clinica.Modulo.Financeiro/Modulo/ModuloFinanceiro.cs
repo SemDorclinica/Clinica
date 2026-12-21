@@ -59,6 +59,8 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
+    /// <summary>A grade de valores do repasse (21/12/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
+    public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
     public const string ChaveTaxas = "taxas";
     public const string ChavePlanoContas = "plano-contas";
 
@@ -218,6 +220,13 @@ public sealed class ModuloFinanceiro : IModuloApp
             Chave = ChaveRepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
+        // Valores do repasse (21/12/2026): a grade saiu da tela Repasse e virou tela própria. Aqui ela não ocupa
+        // linha no menu: abre pelo botão "Mais" do Repasse.
+        new ItemMenuModulo
+        {
+            Chave = ChaveValoresDoRepasse, Rotulo = "Valores do repasse", Glifo = "\uE8EF", Icone = "repasse",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
 
         // ===== Sub-telas =====
         // Elas continuam sendo ITENS, e é isso que faz `NavegacaoSuite.Ir("caixa")`,
@@ -346,6 +355,7 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveContasHoje => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasHoje), servicos),
         ChaveContasConferir => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasConferir), servicos),
         ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
+        ChaveValoresDoRepasse => Blazor(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
         // As regras de repasse moram no Repasse do mês (21/12/2026): a chave antiga abre a MESMA tela.
         ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),

@@ -136,12 +136,21 @@ public sealed class PrecoParticularService
         DateOnly dia,
         CancellationToken ct = default,
         int? profissionalId = null)
+        => Escolher(await AtivosAsync(ct), modalidadeCodigo, familia, especialidadeCodigo, dia, profissionalId);
+
+    /// <summary>
+    /// A regra de escolha, pura: quem tem a tabela na mão (a grade Preços e prazos) chama daqui, e o preço sai igual ao
+    /// do balcão.
+    /// </summary>
+    public static PrecoParticular? Escolher(
+        IEnumerable<PrecoParticular> ativos, string? modalidadeCodigo, ModalidadeAtendimento familia, string? especialidadeCodigo,
+        DateOnly dia, int? profissionalId = null)
     {
         var codigo = string.IsNullOrWhiteSpace(modalidadeCodigo) ? familia.ToString() : modalidadeCodigo;
         var codigoDaFamilia = familia.ToString();
         var especialidade = string.IsNullOrWhiteSpace(especialidadeCodigo) ? null : especialidadeCodigo;
 
-        var candidatos = (await AtivosAsync(ct))
+        var candidatos = ativos
             .Where(p => p.VigenteEm(dia))
             .Select(p => (Preco: p, Pontos: Pontuar(p, codigo, codigoDaFamilia, especialidade, profissionalId)))
             .Where(c => c.Pontos >= 0)

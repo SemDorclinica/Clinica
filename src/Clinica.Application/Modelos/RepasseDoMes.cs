@@ -59,6 +59,12 @@ public sealed record LinhaDoRepasseDoMes(
     int ProfissionalId, string Profissional, IReadOnlyList<ItemDoRepasseDoMes> Itens, RepasseApurado? Apuracao,
     int ParceirosDoCasal = 0, DateOnly? RecebidosDesde = null, ContaDaApuracao? Conta = null)
 {
+    /// <summary>O vencimento da conta a pagar da apuração (21/12/2026, a coluna "Conta a pagar"); nulo sem conta.</summary>
+    public DateOnly? ContaVenceEm { get; init; }
+
+    /// <summary>O dia em que a conta da apuração foi paga; nulo enquanto está em aberto.</summary>
+    public DateOnly? ContaPagaEm { get; init; }
+
     /// <summary>
     /// A apuração existe, mas a conta a pagar dela não está no caixa (cancelada fora do Repasse, ou sumiu): o "já lançado
     /// a pagar" deixa de ser verdade, e a linha diz isso e o caminho (desfazer a apuração e apurar de novo).
@@ -232,8 +238,8 @@ public static class ContaDoRepasseDoMes
     /// </summary>
     public static string? AvisoDaConta(ContaDaApuracao? conta) => conta switch
     {
-        ContaDaApuracao.Cancelada => "A conta a pagar deste repasse foi cancelada fora daqui. Desfaça a apuração e apure de novo para lançar a conta outra vez.",
-        ContaDaApuracao.SemConta => "Esta apuração não tem conta a pagar no caixa. Desfaça a apuração e apure de novo para lançar a conta.",
+        ContaDaApuracao.Cancelada => "A conta a pagar deste repasse foi cancelada fora daqui. Estorne o fechamento e feche de novo para lançar a conta outra vez.",
+        ContaDaApuracao.SemConta => "Este fechamento não tem conta a pagar no caixa. Estorne e feche de novo para lançar a conta.",
         _ => null
     };
 
@@ -241,8 +247,8 @@ public static class ContaDoRepasseDoMes
     public static string NotaDoApurado(ResumoDoRepasseDoMes r) => r.ApuradosSemConta switch
     {
         0 => "já lançado a pagar no caixa",
-        1 => "1 apuração sem conta a pagar: veja a linha",
-        var n => $"{n.ToString(PtBr)} apurações sem conta a pagar: veja as linhas"
+        1 => "1 fechamento sem conta a pagar: veja a linha",
+        var n => $"{n.ToString(PtBr)} fechamentos sem conta a pagar: veja as linhas"
     };
 
     /// <summary>
@@ -256,6 +262,13 @@ public static class ContaDoRepasseDoMes
         var vencimento = new DateOnly(seguinte.Year, seguinte.Month, DiaDoPagamento);
         return vencimento < hoje ? hoje : vencimento;
     }
+
+    /// <summary>A recusa do vencimento que já passou (21/12/2026): a conta do repasse nunca nasce vencida.</summary>
+    public const string MensagemVencimentoNoPassado = "O vencimento já passou. Escolha hoje ou uma data adiante.";
+
+    /// <summary>A recusa de estornar o repasse cuja conta já foi paga.</summary>
+    public const string MensagemEstornoJaPago =
+        "A conta deste repasse já foi paga. Desfaça o pagamento em Contas a pagar antes de estornar o fechamento.";
 
     /// <summary>O dia do mês seguinte em que a conta do repasse vence (<see cref="VencimentoDaConta"/>).</summary>
     public const int DiaDoPagamento = 10;
@@ -363,8 +376,8 @@ public static class ContaDoRepasseDoMes
 
     /// <summary>O aviso da linha (D94): "1 sessão de mês já apurado, paga depois da apuração".</summary>
     public static string PagasDepoisDaApuracao(int sessoes)
-        => sessoes == 1 ? "1 sessão de mês já apurado, paga depois da apuração"
-            : $"{sessoes} sessões de meses já apurados, pagas depois da apuração";
+        => sessoes == 1 ? "1 sessão de mês já fechado, paga depois do fechamento"
+            : $"{sessoes} sessões de meses já fechados, pagas depois do fechamento";
 
     /// <summary>"dezembro de 2026", em pt-BR fixo.</summary>
     public static string NomeDoMes(DateOnly mes) => mes.ToString("MMMM 'de' yyyy", PtBr);
@@ -384,7 +397,7 @@ public static class ContaDoRepasseDoMes
     public static string MensagemSemPrecoNoPercentual(int sessoes)
         => (sessoes == 1 ? "1 sessão de convênio está sem preço" : $"{sessoes} sessões de convênio estão sem preço")
            + " na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por "
-           + (sessoes == 1 ? "ela" : "elas") + ". Cadastre o preço antes de apurar.";
+           + (sessoes == 1 ? "ela" : "elas") + ". Cadastre o preço antes de fechar.";
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 

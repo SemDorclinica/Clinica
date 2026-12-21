@@ -269,10 +269,10 @@ public class RepasseEstoqueTests : IDisposable
         linha.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.Apurado, "a apuração continua viva até ser desfeita");
         linha.Conta.Should().Be(Clinica.Application.Modelos.ContaDaApuracao.Cancelada);
         linha.ApuradoSemConta.Should().BeTrue();
-        Clinica.Application.Modelos.ContaDoRepasseDoMes.AvisoDaConta(linha.Conta).Should().Contain("Desfaça a apuração");
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.AvisoDaConta(linha.Conta).Should().Contain("Estorne o fechamento");
         var resumo = Clinica.Application.Modelos.ContaDoRepasseDoMes.Resumir(linhas);
         resumo.ApuradosSemConta.Should().Be(1);
-        Clinica.Application.Modelos.ContaDoRepasseDoMes.NotaDoApurado(resumo).Should().Be("1 apuração sem conta a pagar: veja a linha");
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.NotaDoApurado(resumo).Should().Be("1 fechamento sem conta a pagar: veja a linha");
 
         // O caminho que a linha ensina: desfazer e apurar de novo lança a conta outra vez.
         await _repasses.CancelarApuracaoAsync(apurado.Id, "refazer a conta", "gerente");

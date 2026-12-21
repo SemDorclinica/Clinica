@@ -134,6 +134,16 @@ public sealed class ModuloGerente : IModuloApp
     /// <summary>Gestão nova (21/12/2026): alterações, documentos emitidos e guarda do prontuário num filtro só.</summary>
     public const string ChaveRegistros = "registros";
 
+    // As telas da nova Gestão (21/12/2026), área Convênios e repasse. Ocultas: são abas dos setores da v2.
+    /// <summary>Quanto cada profissional recebe por atendimento: a grade em reais ou percentual.</summary>
+    public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
+    /// <summary>O que cada convênio deve e já pagou, por mês de atendimento, com a diferença e a glosa.</summary>
+    public const string ChaveConveniosAReceber = "convenios-a-receber";
+    /// <summary>A tabela do particular e dos convênios numa grade só, com o prazo no cabeçalho.</summary>
+    public const string ChavePrecosEPrazos = "precos-e-prazos";
+    /// <summary>Os profissionais, as salas e as folgas e férias numa tela só.</summary>
+    public const string ChaveProfissionais = "profissionais";
+
     public string Nome => "Direção";
 
     public IReadOnlyList<ItemMenuModulo> Itens { get; } =
@@ -461,6 +471,27 @@ public sealed class ModuloGerente : IModuloApp
             PerfilExclusivo = PerfilAcesso.Gerente
         },
 
+        new ItemMenuModulo
+        {
+            Chave = ChaveValoresDoRepasse, Rotulo = "Valores do repasse", Glifo = "\uE8EF", Icone = "repasse",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveConveniosAReceber, Rotulo = "A receber dos convênios", Glifo = "\uE8C7", Icone = "recibo",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChavePrecosEPrazos, Rotulo = "Preços e prazos", Glifo = "\uE8EF", Icone = "etiqueta",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveProfissionais, Rotulo = "Profissionais", Glifo = "\uE716", Icone = "pessoas",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarEquipe | Permissao.EditarAgenda, Oculto = true
+        },
+
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
         new ItemMenuModulo
@@ -522,6 +553,10 @@ public sealed class ModuloGerente : IModuloApp
         ChavePendenciasDaAgenda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FaltasEPendencias), servicos),
         ChavePessoas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PessoasEAcessos), servicos),
         ChaveRegistros => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Registros), servicos),
+        ChaveValoresDoRepasse => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
+        ChaveConveniosAReceber => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConveniosAReceber), servicos),
+        ChavePrecosEPrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosEPrazos), servicos),
+        ChaveProfissionais => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProfissionaisDaClinica), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };

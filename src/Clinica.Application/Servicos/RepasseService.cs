@@ -279,52 +279,80 @@ public sealed class RepasseService
     /// para a consulta daquela especialidade (<see cref="RegraDoRepasse.EscolherRegra"/>). Sem ela, só se corrige a
     /// regra de consulta de especialidade gravada antes do seletor; regra nova sem especialidade é recusada.
     /// </summary>
-    public async Task<RegraRepasse> DefinirValorAsync(
+    public Task<RegraRepasse> DefinirValorAsync(
         int profissionalId, TipoCodigo tipo, string? convenioCodigo, decimal valor, DateOnly mes,
         string? operador = null, string? especialidadeCodigo = null, CancellationToken ct = default)
+        => DefinirCelulaAsync(profissionalId, tipo, convenioCodigo, BaseRepasse.ValorPorAtendimento, valor, mes, operador, especialidadeCodigo, ct);
+
+    /// <summary>
+    /// O PERCENTUAL DO PRODUZIDO de um tipo para um profissional, a partir do <paramref name="mes"/> (21/12/2026, nova
+    /// Gestão: "R$ ou %" na mesma célula). As mesmas regras do <see cref="DefinirValorAsync"/>: vigência a partir do mês,
+    /// o passado não muda, mês apurado é recusado.
+    /// </summary>
+    public Task<RegraRepasse> DefinirPercentualAsync(
+        int profissionalId, TipoCodigo tipo, string? convenioCodigo, decimal percentual, DateOnly mes,
+        string? operador = null, string? especialidadeCodigo = null, CancellationToken ct = default)
+        => DefinirCelulaAsync(profissionalId, tipo, convenioCodigo, BaseRepasse.PercentualDaReceita, percentual, mes, operador, especialidadeCodigo, ct);
+
+    /// <summary>A recusa do número que não serve para a base (reais e centavos, ou 0 a 100).</summary>
+    private static void ConferirNumero(BaseRepasse baseDaRegra, decimal numero)
+    {
+        if (baseDaRegra == BaseRepasse.PercentualDaReceita)
+        {
+            if (numero <= 0m || numero > 100m || decimal.Round(numero, 2) != numero)
+                throw new InvalidOperationException("O percentual do repasse vai de 0 a 100 (ex.: 35).");
+        }
+        else if (numero <= 0m || decimal.Round(numero, 2) != numero)
+            throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
+    }
+
+    /// <summary>O número da regra, na base dela.</summary>
+    private static decimal? NumeroDa(RegraRepasse r)
+        => r.Base == BaseRepasse.PercentualDaReceita ? r.Percentual : r.ValorPorAtendimento;
+
+    private async Task<RegraRepasse> DefinirCelulaAsync(
+        int profissionalId, TipoCodigo tipo, string? convenioCodigo, BaseRepasse baseDaRegra, decimal numero, DateOnly mes,
+        string? operador, string? especialidadeCodigo, CancellationToken ct)
     {
         if (!Enum.IsDefined(tipo))
             throw new InvalidOperationException("Tipo de atendimento inválido.");
-        if (valor <= 0m || decimal.Round(valor, 2) != valor)
-            throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
+        ConferirNumero(baseDaRegra, numero);
+        decimal? valor = baseDaRegra == BaseRepasse.ValorPorAtendimento ? numero : null;
+        decimal? percentual = baseDaRegra == BaseRepasse.PercentualDaReceita ? numero : null;
         var (inicio, _) = MesInteiro(mes);
         var especialidade = await EspecialidadeDoCatalogoAsync(tipo, especialidadeCodigo, ct);
         await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
 
         var convenio = Limpar(convenioCodigo);
+        RegraRepasse Nova() => new()
+        {
+            ProfissionalId = profissionalId, Base = baseDaRegra, ValorPorAtendimento = valor, Percentual = percentual,
+            TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
+        };
         var atual = await RegraDaCelulaAsync(profissionalId, tipo, convenio, especialidade, inicio, ct);
         if (atual is null && tipo == TipoCodigo.ConsultaEspecialidade && especialidade is null)
             throw new InvalidOperationException(Modelos.ValoresDoRepasseNaTela.MensagemSemEspecialidade);
-        if (atual is null)
-            return await SalvarRegraAsync(new RegraRepasse
-            {
-                ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
-                TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
-            }, operador, ct);
+        if (atual is null) return await SalvarRegraAsync(Nova(), operador, ct);
 
-        if (atual.Base == BaseRepasse.ValorPorAtendimento && atual.ValorPorAtendimento == valor) return atual;
+        if (atual.Base == baseDaRegra && NumeroDa(atual) == numero) return atual;
 
         // A regra começa no mês escolhido (ou depois): é a deste mês em diante, e corrigir não toca no passado.
         if (atual.VigenteDe is { } de && de >= inicio)
             return await SalvarRegraAsync(new RegraRepasse
             {
-                Id = atual.Id, ProfissionalId = atual.ProfissionalId, Base = BaseRepasse.ValorPorAtendimento,
-                ValorPorAtendimento = valor, TipoGuia = atual.TipoGuia, ConvenioCodigo = atual.ConvenioCodigo,
+                Id = atual.Id, ProfissionalId = atual.ProfissionalId, Base = baseDaRegra,
+                ValorPorAtendimento = valor, Percentual = percentual, TipoGuia = atual.TipoGuia, ConvenioCodigo = atual.ConvenioCodigo,
                 EspecialidadeCodigo = atual.EspecialidadeCodigo,
                 ModalidadeCodigo = atual.ModalidadeCodigo, VigenteDe = inicio, VigenteAte = atual.VigenteAte,
                 Ativa = true, Observacoes = atual.Observacoes
             }, operador, ct);
 
-        if (atual.Base == BaseRepasse.ValorPorAtendimento)
-            return await ReajustarRegraAsync(atual.Id, valor, null, inicio, operador, ct);
+        if (atual.Base == baseDaRegra)
+            return await ReajustarRegraAsync(atual.Id, valor, percentual, inicio, operador, ct);
 
-        // A regra antiga do mesmo alcance era de percentual: encerra no fim do mês anterior e nasce a de valor fixo.
+        // A regra do mesmo alcance era na outra base (percentual ↔ reais): encerra no fim do mês anterior e nasce a nova.
         await EncerrarAsync(atual, inicio, operador, ct);
-        return await SalvarRegraAsync(new RegraRepasse
-        {
-            ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
-            TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
-        }, operador, ct);
+        return await SalvarRegraAsync(Nova(), operador, ct);
     }
 
     /// <summary>
@@ -347,29 +375,33 @@ public sealed class RepasseService
         // O catálogo e as regras são lidos UMA vez para conferir o lote inteiro (a lista tem todas as especialidades).
         var catalogo = await new EspecialidadeCatalogoService(_repo).ListarAsync(ct);
         var regras = await _repo.RegrasRepasseAsync(profissionalId, ct);
-        var celulas = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
+        var celulas = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor, decimal? Percentual)>();
         foreach (var v in valores)
         {
             if (!Enum.IsDefined(v.Tipo))
                 throw new InvalidOperationException("Tipo de atendimento inválido.");
-            if (v.Valor is { } x && (x <= 0m || decimal.Round(x, 2) != x))
-                throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
+            if (v.Valor is not null && v.Percentual is not null)
+                throw new InvalidOperationException("Escolha um só: o valor em reais ou o percentual.");
+            if (v.Valor is { } x) ConferirNumero(BaseRepasse.ValorPorAtendimento, x);
+            if (v.Percentual is { } p) ConferirNumero(BaseRepasse.PercentualDaReceita, p);
             var especialidade = EspecialidadeDoCatalogo(v.Tipo, v.EspecialidadeCodigo, catalogo);
             var convenio = Limpar(v.ConvenioCodigo);
             if (celulas.Any(c => c.Tipo == v.Tipo
                                  && string.Equals(c.Especialidade, especialidade, StringComparison.OrdinalIgnoreCase)
                                  && string.Equals(c.Convenio, convenio, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("O mesmo valor veio duas vezes no formulário. Feche e abra de novo.");
-            celulas.Add((v.Tipo, especialidade, convenio, v.Valor));
+            celulas.Add((v.Tipo, especialidade, convenio, v.Valor, v.Percentual));
         }
 
-        var mudam = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
+        var mudam = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor, decimal? Percentual)>();
         foreach (var c in celulas)
         {
             var atual = RegraDaCelula(regras, c.Tipo, c.Convenio, c.Especialidade, inicio);
             var igual = c.Valor is { } valor
                 ? atual is { Base: BaseRepasse.ValorPorAtendimento } a && a.ValorPorAtendimento == valor
-                : atual is null;
+                : c.Percentual is { } percentual
+                    ? atual is { Base: BaseRepasse.PercentualDaReceita } p && p.Percentual == percentual
+                    : atual is null;
             if (igual) continue;
             if (atual is null && c.Tipo == TipoCodigo.ConsultaEspecialidade && c.Especialidade is null)
                 throw new InvalidOperationException(Modelos.ValoresDoRepasseNaTela.MensagemSemEspecialidade);
@@ -385,6 +417,8 @@ public sealed class RepasseService
             {
                 if (c.Valor is { } valor)
                     await DefinirValorAsync(profissionalId, c.Tipo, c.Convenio, valor, mes, operador, c.Especialidade, ct);
+                else if (c.Percentual is { } percentual)
+                    await DefinirPercentualAsync(profissionalId, c.Tipo, c.Convenio, percentual, mes, operador, c.Especialidade, ct);
                 else
                     await RemoverValorAsync(profissionalId, c.Tipo, c.Convenio, mes, operador, c.Especialidade, ct);
             }
@@ -434,7 +468,7 @@ public sealed class RepasseService
 
     /// <summary>
     /// Encerra, no fim do mês anterior ao <paramref name="mes"/>, as regras ANTIGAS do profissional — as que a grade
-    /// não escreve: sem tipo, por modalidade ou de percentual (<see cref="Modelos.ValoresDoRepasseNaTela.EhDaGrade"/>).
+    /// não escreve: sem tipo ou por modalidade (<see cref="Modelos.ValoresDoRepasseNaTela.EscritaPelaGrade"/>).
     /// Daí em diante valem só os valores da grade. Devolve quantas foram encerradas.
     /// </summary>
     public async Task<int> EncerrarRegrasAntigasAsync(
@@ -443,7 +477,7 @@ public sealed class RepasseService
         var (inicio, fim) = MesInteiro(mes);
         await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
         var antigas = (await _repo.RegrasRepasseAsync(profissionalId, ct))
-            .Where(r => r.Ativa && !Modelos.ValoresDoRepasseNaTela.EhDaGrade(r) && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio)
+            .Where(r => r.Ativa && !Modelos.ValoresDoRepasseNaTela.EscritaPelaGrade(r) && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio)
             .ToList();
         foreach (var r in antigas) await EncerrarAsync(r, inicio, operador, ct);
         return antigas.Count;
@@ -492,8 +526,8 @@ public sealed class RepasseService
             .FirstOrDefault();
         if (apurado is not null)
             throw new InvalidOperationException(
-                $"O repasse de {Modelos.ContaDoRepasseDoMes.NomeDoMes(apurado.Inicio)} deste profissional já foi apurado. "
-                + "Cancele a apuração para mudar o valor desse mês, ou mude o valor a partir do mês seguinte.");
+                $"O repasse de {Modelos.ContaDoRepasseDoMes.NomeDoMes(apurado.Inicio)} deste profissional já foi fechado. "
+                + "Estorne o fechamento para mudar o valor desse mês, ou mude o valor a partir do mês seguinte.");
     }
 
     /// <summary>A regra em uma linha, para a trilha (pt-BR fixo, como a Descricao).</summary>
@@ -521,7 +555,7 @@ public sealed class RepasseService
     private async Task<RepasseApurado> GravarApuracaoAsync(
         int profissionalId, string profissional, DateOnly inicio, DateOnly fim, int atendimentos,
         decimal baseCalculo, decimal valor, string regraDescricao, int? categoriaId, string? operador,
-        IReadOnlyList<Modelos.ItemDoRepasseDoMes> itens, CancellationToken ct)
+        IReadOnlyList<Modelos.ItemDoRepasseDoMes> itens, CancellationToken ct, DateOnly? vencimento = null)
     {
 
         var lancamento = new LancamentoFinanceiro
@@ -531,7 +565,7 @@ public sealed class RepasseService
             // data" nos próximos 90 dias, embora o cartão diga "já lançado a pagar". Vencer no fim do mês apurado
             // fazia a conta nascer vencida (homologação 21/12/2026: "venceu faz 21 dias"): vence no dia 10 do mês
             // seguinte, ou hoje, se esse dia já passou.
-            DataVencimento = Modelos.ContaDoRepasseDoMes.VencimentoDaConta(fim, DateOnly.FromDateTime(_agora())),
+            DataVencimento = vencimento ?? Modelos.ContaDoRepasseDoMes.VencimentoDaConta(fim, DateOnly.FromDateTime(_agora())),
             Tipo = TipoLancamento.Saida,
             Descricao = $"Repasse {profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
             Valor = valor,
@@ -780,12 +814,19 @@ public sealed class RepasseService
                 kv.Value.Select(i => ForaSeAntesDoMarco(i, marco))
                     .OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCultureIgnoreCase).ToList(),
                 apuracoes.GetValueOrDefault(kv.Key), parceiros.GetValueOrDefault(kv.Key), marco,
-                apuracoes.TryGetValue(kv.Key, out var ap) ? SituacaoDaConta(ap, contas) : null))
+                apuracoes.TryGetValue(kv.Key, out var ap) ? SituacaoDaConta(ap, contas) : null)
+            {
+                ContaVenceEm = ContaDe(ap, contas)?.DataVencimento,
+                ContaPagaEm = ContaDe(ap, contas) is { Status: StatusLancamento.Realizado } paga ? paga.DataPagamento ?? paga.Data : null
+            })
             // A pendência "Sem profissional no horário" vai para o fim: é cadastro que falta, não repasse.
             .OrderBy(l => l.SemProfissional)
             .ThenByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    private static LancamentoFinanceiro? ContaDe(RepasseApurado? apuracao, IReadOnlyDictionary<int, LancamentoFinanceiro> contas)
+        => apuracao?.LancamentoFinanceiroId is { } id ? contas.GetValueOrDefault(id) : null;
 
     /// <summary>
     /// Configuração (aaaa-MM-dd): o marco da virada (D51, como a main lia em FechamentoRepasseService). Sessão
@@ -977,11 +1018,15 @@ public sealed class RepasseService
     /// Apura o repasse do MÊS de um profissional pelo atendimento: grava a apuração e a saída PREVISTA
     /// no caixa no mesmo SaveChanges. Recusa: mês já apurado, código de convênio sem preço na tabela numa
     /// regra de percentual (sairia R$ 0,00 e o mês fecharia assim, D98), valor zero e sessão que o
-    /// fechamento por guia recebida já pagou.
+    /// fechamento por guia recebida já pagou. <paramref name="vencimento"/> (21/12/2026) é o dia em que a conta a pagar
+    /// vence; sem ele, <see cref="Modelos.ContaDoRepasseDoMes.VencimentoDaConta"/>. Data que já passou é recusada: a conta
+    /// nunca nasce vencida.
     /// </summary>
     public async Task<RepasseApurado> ApurarDoMesAsync(
-        int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
+        int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default, DateOnly? vencimento = null)
     {
+        if (vencimento is { } vence && vence < DateOnly.FromDateTime(_agora()))
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemVencimentoNoPassado);
         var (inicio, fim) = MesInteiro(mes);
         if (profissionalId == SemProfissional)
             throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemSemProfissional);
@@ -1005,7 +1050,7 @@ public sealed class RepasseService
         // pagamento pago vira um item, para o mesmo dinheiro não entrar em outro mês.
         return await GravarApuracaoAsync(profissionalId, linha.Profissional, inicio, fim, linha.SessoesNoValor,
             linha.Base, linha.Calculado, linha.RegraDescricao, null, operador,
-            linha.Itens.Where(i => i.Motivo is null && i.Regra is not null).ToList(), ct);
+            linha.Itens.Where(i => i.Motivo is null && i.Regra is not null).ToList(), ct, vencimento);
     }
 
     private static (DateOnly Inicio, DateOnly Fim) MesInteiro(DateOnly mes)
@@ -1041,6 +1086,11 @@ public sealed class RepasseService
         if (apurado.Cancelado)
             throw new InvalidOperationException("Esta apuração já foi cancelada.");
 
+        // A conta já paga: cancelar aqui apagaria do caixa um dinheiro que saiu. Primeiro o pagamento se desfaz em Contas.
+        var conta = apurado.LancamentoFinanceiroId is { } contaId ? await _repo.ObterLancamentoAsync(contaId, ct) : null;
+        if (conta is { Status: StatusLancamento.Realizado })
+            throw new InvalidOperationException(Modelos.ContaDoRepasseDoMes.MensagemEstornoJaPago);
+
         apurado.CanceladoEm = DateTime.Now;
         apurado.MotivoCancelamento = motivo.Trim();
         // D94: os itens voltam a valer para outra apuração (o estorno). A cópia do CanceladoEm é o que o
@@ -1048,9 +1098,7 @@ public sealed class RepasseService
         foreach (var item in apurado.Itens.Where(i => i.CanceladoEm is null))
             item.CanceladoEm = apurado.CanceladoEm;
 
-        if (apurado.LancamentoFinanceiroId is { } lancamentoId
-            && await _repo.ObterLancamentoAsync(lancamentoId, ct) is { } lancamento
-            && lancamento.Status != StatusLancamento.Cancelado)
+        if (conta is { } lancamento && lancamento.Status != StatusLancamento.Cancelado)
         {
             lancamento.Status = StatusLancamento.Cancelado;
             lancamento.Observacoes = string.IsNullOrWhiteSpace(lancamento.Observacoes)

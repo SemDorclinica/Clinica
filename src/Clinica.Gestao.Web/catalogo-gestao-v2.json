@@ -607,6 +607,32 @@
     "componente": "Contas"
    },
    {
+    "chave": "contas-conferir",
+    "rotulo": "Conferir cartão e fechar o mês",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasConferir"
+   },
+   {
+    "chave": "contas-hoje",
+    "rotulo": "Dinheiro de hoje",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasHoje"
+   },
+   {
     "chave": "contas-pagar",
     "rotulo": "Contas a pagar",
     "descricao": null,
@@ -631,6 +657,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ContasAReceber"
+   },
+   {
+    "chave": "convenios-a-receber",
+    "rotulo": "A receber dos convênios",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConveniosAReceber"
    },
    {
     "chave": "demonstrativos-convenio",
@@ -1402,6 +1441,19 @@
     "componente": "PrecosDoConvenio"
    },
    {
+    "chave": "precos-e-prazos",
+    "rotulo": "Preços e prazos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrecosEPrazos"
+   },
+   {
     "chave": "precos-particular",
     "rotulo": "Preços do particular",
     "descricao": null,
@@ -1439,6 +1491,20 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ProducaoPorAtendimento"
+   },
+   {
+    "chave": "profissionais",
+    "rotulo": "Profissionais",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProfissionaisDaClinica"
    },
    {
     "chave": "projecao-caixa",
@@ -1968,6 +2034,19 @@
      }
     ],
     "componente": null
+   },
+   {
+    "chave": "valores-do-repasse",
+    "rotulo": "Valores do repasse",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ValoresDoRepasse"
    },
    {
     "chave": "whatsapp-crm",

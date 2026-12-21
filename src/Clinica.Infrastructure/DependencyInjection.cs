@@ -147,6 +147,8 @@ public static class DependencyInjection
         services.AddScoped<DemonstrativosService>();
         services.AddScoped<ResumoDoDinheiro>(); // o leitor único do dinheiro da Gestão (dez/2026)
         services.AddScoped<FechamentoDoMesService>();
+        services.AddScoped<ConveniosAReceberService>();
+        services.AddScoped<EquipeDaClinicaService>();
         services.AddScoped<PrecoConvenioService>();
         services.AddScoped<AtendimentosPorProfissionalService>();
         services.AddScoped<RelatorioDeAtendimentosService>();
