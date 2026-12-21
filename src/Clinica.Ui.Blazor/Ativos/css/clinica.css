@@ -497,6 +497,8 @@ td .selo{margin-left:0}
 .notificacao.info .icone{color:var(--azul-100)}
 .notificacao span{flex:1}
 .notificacao .fechar{color:rgba(255,255,255,.7);width:24px;height:24px;font-size:18px}
+.notificacao .acao{color:var(--azul-100);font-weight:600;padding:0 var(--space-2);height:24px;border-radius:6px}
+.notificacao .acao:hover{background:rgba(255,255,255,.12);color:#fff}
 .notificacao .fechar:hover{background:rgba(255,255,255,.12);color:#fff}
 
 /* ---------- Abas internas ---------- */

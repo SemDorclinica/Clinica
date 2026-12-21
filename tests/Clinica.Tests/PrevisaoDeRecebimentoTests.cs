@@ -178,5 +178,10 @@ public class PrevisaoDeRecebimentoTests : IDisposable
         avisos.ConveniosSemPrazo.Should().BeEquivalentTo(depois.ConveniosSemPrazo);
         avisos.AvisosDePreco.Should().BeEquivalentTo(depois.AvisosDePreco);
         (await servico.AvisosDoMesAsync(Hoje)).ConveniosSemPrazo.Should().BeEquivalentTo(depois.ConveniosSemPrazo);
+
+        // A aba Prazos marca as operadoras com atendimento no mês pelo MESMO filtro (homologação 21/12/2026): os
+        // atendidos são os convênios dos atendimentos da Mesa, cada um uma vez.
+        var atendidos = await servico.ConveniosAtendidosNoMesAsync(Hoje);
+        atendidos.Should().BeEquivalentTo(doMes.Select(a => a.ConvenioCodigo).Distinct(StringComparer.OrdinalIgnoreCase));
     }
 }

@@ -488,7 +488,7 @@ public sealed partial class ContasService
             await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
                 Acao = "ContasRecorrentesGeradas",
-                Detalhe = $"{geradas} conta(s) prevista(s) até {ate:dd/MM/yyyy}",
+                Detalhe = $"{(geradas == 1 ? "1 conta prevista" : $"{geradas} contas previstas")} até {ate:dd/MM/yyyy}",
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador
             }, ct);
             await _repo.SalvarAsync(ct);

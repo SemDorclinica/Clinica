@@ -132,8 +132,8 @@ public sealed class RecebiveisService
         var parcelas = await _repo.ParcelasCartaoAbertasAsync(ate, ct);
         var abertos = vendas.Where(l => l.PrevisaoRecebimento is not null).Select(l => new ItemConciliacao(l))
             .Concat(parcelas.Select(p => new ItemConciliacao(p.Lancamento, p)));
-        return abertos.GroupBy(i => (Adquirente: Adquirente(i), Previsao: i.Data))
-            .Select(g => new DepositoEsperado(g.Key.Adquirente, g.Key.Previsao,
+        return abertos.GroupBy(i => (Adquirente: ChaveDaAdquirente(i), Previsao: i.Data))
+            .Select(g => new DepositoEsperado(NomeDaAdquirente(g), g.Key.Previsao,
                 g.Sum(i => i.Valor), g.Sum(i => i.ValorTaxa ?? 0), g.Sum(i => i.ValorBancario),
                 g.Count(), g.Where(i => i.Parcela is null).Select(i => i.Id).ToList())
                 {
@@ -195,8 +195,8 @@ public sealed class RecebiveisService
         var parcelas = await _repo.ParcelasCartaoConfirmadasAsync(de, ate, ct);
         var creditados = vendas.Select(l => new ItemConciliacao(l))
             .Concat(parcelas.Select(p => new ItemConciliacao(p.Lancamento, p)));
-        return creditados.GroupBy(i => (Adquirente: Adquirente(i), Creditado: i.Data))
-            .Select(g => new DepositoConfirmado(g.Key.Adquirente, g.Key.Creditado,
+        return creditados.GroupBy(i => (Adquirente: ChaveDaAdquirente(i), Creditado: i.Data))
+            .Select(g => new DepositoConfirmado(NomeDaAdquirente(g), g.Key.Creditado,
                 g.Min(i => i.Parcela is { } p ? p.Previsao : i.Lancamento.PrevisaoRecebimento),
                 g.Sum(i => i.Valor), g.Sum(i => i.ValorTaxa ?? 0), g.Sum(i => i.ValorBancario),
                 g.Count(), g.Where(i => i.Parcela is null).Select(i => i.Id).ToList())
@@ -260,8 +260,9 @@ public sealed class RecebiveisService
             await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
                 Acao = data is null ? "RecebimentoDesfeito" : "RecebimentoConfirmado",
-                Detalhe = data is null ? $"{alterados} crédito(s) devolvido(s) à espera"
-                    : $"{alterados} crédito(s) recebido(s) em {data:dd/MM/yyyy}",
+                Detalhe = data is null
+                    ? (alterados == 1 ? "1 venda devolvida à espera" : $"{alterados} vendas devolvidas à espera")
+                    : (alterados == 1 ? "1 venda recebida" : $"{alterados} vendas recebidas") + $" em {data:dd/MM/yyyy}",
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador
             }, ct);
             await _repo.SalvarAsync(ct);
@@ -274,5 +275,28 @@ public sealed class RecebiveisService
             .Select(CreditoDoDeposito.De).ToList();
 
     private static string Adquirente(ItemConciliacao i)
-        => string.IsNullOrWhiteSpace(i.Adquirente) ? "(não informado)" : i.Adquirente;
+        => string.IsNullOrWhiteSpace(i.Adquirente) ? "(não informado)" : i.Adquirente.Trim();
+
+    /// <summary>
+    /// A adquirente como chave do depósito: sem diferença de maiúscula, acento ou espaço (homologação 21/12/2026:
+    /// "HML Maquininha Ficticia" e "hml maquininha ficticia" viravam dois depósitos no mesmo dia, e a Stone deposita
+    /// um lote só).
+    /// </summary>
+    public static string ChaveDaAdquirente(string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return string.Empty;
+        var semAcento = new System.Text.StringBuilder();
+        foreach (var c in nome.Trim().Normalize(System.Text.NormalizationForm.FormD))
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                semAcento.Append(c);
+        return string.Join(' ', semAcento.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+    }
+
+    private static string ChaveDaAdquirente(ItemConciliacao i) => ChaveDaAdquirente(i.Adquirente);
+
+    /// <summary>O nome que o grupo mostra: a grafia mais usada nas vendas dele (no empate, a primeira em ordem alfabética).</summary>
+    private static string NomeDaAdquirente(IEnumerable<ItemConciliacao> itens)
+        => itens.GroupBy(i => Adquirente(i), StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .First().Key;
 }

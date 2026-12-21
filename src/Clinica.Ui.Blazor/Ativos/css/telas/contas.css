@@ -68,3 +68,12 @@ table.lista tr.contas-do-grupo td.contas-conta{box-shadow:inset 3px 0 0 var(--bo
   table.lista > tbody > tr.contas-do-grupo{background:var(--fundo);box-shadow:inset 3px 0 0 var(--borda)}
   table.lista tr.contas-do-grupo td.contas-conta{box-shadow:none;padding-left:0}
 }
+
+/* "Só a pagar"/"Só a receber" (homologação 21/12/2026): os cartões do OUTRO lado ficam apagados — continuam o retrato
+   do horizonte, e a nota abaixo diz isso. 1–2 = a pagar, 3–4 = a receber, 5 = saldo (sempre os dois lados). Mesma
+   opacidade do .carregando de clinica.css. */
+.pagina-contas .kpis.so-a-pagar > :nth-child(3),
+.pagina-contas .kpis.so-a-pagar > :nth-child(4),
+.pagina-contas .kpis.so-a-receber > :nth-child(1),
+.pagina-contas .kpis.so-a-receber > :nth-child(2){opacity:.55}
+.contas-nota-cartoes{margin:calc(-1 * var(--space-2)) 0 var(--space-4)}

@@ -181,4 +181,31 @@ public class PrecosConvenioNaTelaTests
         // A Regra de repasse continua oferecendo o Particular.
         PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null).Should().Contain(c => c.Codigo == ConvenioCadastro.CodigoParticular);
     }
+
+    // ---------------- Prazos (homologação 21/12/2026) ----------------
+
+    /// <summary>
+    /// A Mesa dizia 4 convênios sem prazo e esta aba "5 de 5 sem prazo", com o "Personalizado", que não teve atendimento
+    /// no mês. A aba lista TODA operadora ativa que gera guia; a frase diz quais delas a Mesa cita.
+    /// </summary>
+    [Fact]
+    public void O_resumo_dos_prazos_diz_quais_das_sem_prazo_a_Mesa_cita()
+    {
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 0, []).Should().Be("Todas com prazo informado.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 5, ["Amil", "Bradesco", "SulAmérica", "Unimed"])
+            .Should().Be("5 de 5 sem prazo. 4 tiveram atendimento neste mês e aparecem na Mesa da Direção: Amil, Bradesco, "
+                         + "SulAmérica, Unimed. A outra só entra na Mesa quando tiver atendimento.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 2, ["Amil", "Unimed"])
+            .Should().Be("2 de 5 sem prazo. Todas tiveram atendimento neste mês e aparecem na Mesa da Direção: Amil, Unimed.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 1, ["Amil"])
+            .Should().Be("1 de 5 sem prazo. Ela teve atendimento neste mês e aparece na Mesa da Direção: Amil.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 3, [])
+            .Should().Be("3 de 5 sem prazo. Nenhuma delas teve atendimento neste mês, e a Mesa da Direção não as cita.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 3, ["Amil"])
+            .Should().EndWith("1 teve atendimento neste mês e aparece na Mesa da Direção: Amil. As outras só entram na Mesa quando tiverem atendimento.");
+    }
+
+    [Fact]
+    public void O_subtitulo_dos_prazos_diz_a_mesma_regra_da_Mesa()
+        => PrecosConvenioNaTela.SubtituloDosPrazos.Should().Contain("como a receber no próprio mês").And.NotContain("em aberto");
 }

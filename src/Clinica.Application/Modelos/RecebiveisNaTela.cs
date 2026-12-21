@@ -7,7 +7,7 @@ namespace Clinica.Application.Modelos;
 /// O que a tela de RECEBÍVEIS DE CARTÃO afirma (out/2026, na migração para Blazor).
 ///
 /// Estas frases moravam no <c>RecebiveisViewModel</c> do WPF, que o `dotnet test` não
-/// alcança. Elas decidem o que a pessoa faz a seguir: "DEVIA TER CAÍDO faz 3 dias" é a
+/// alcança. Elas decidem o que a pessoa faz a seguir: "devia ter caído faz 3 dias" é a
 /// única linha da tela que pede ação (ligar para a adquirente), e um "cai amanhã" errado
 /// sobre um depósito atrasado esconderia justamente o dinheiro que sumiu.
 ///
@@ -18,27 +18,31 @@ public static class RecebiveisNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
-    /// <summary>As janelas que o combo "Horizonte" oferece, em dias.</summary>
-    public static readonly IReadOnlyList<int> Horizontes = [15, 30, 60, 90];
+    /// <summary>
+    /// As janelas que o combo "Horizonte" oferece, em dias — as MESMAS de Contas (homologação 21/12/2026: Contas abria
+    /// em "Próximos 30 dias" e Cartão em "60 dias", dois jeitos de dizer a mesma pergunta).
+    /// </summary>
+    public static IReadOnlyList<int> Horizontes => ContasDaTela.Horizontes;
 
-    /// <summary>A janela de abertura dos previstos.</summary>
-    public const int HorizontePadrao = 60;
+    /// <summary>A janela de abertura dos previstos — a mesma de Contas.</summary>
+    public const int HorizontePadrao = ContasDaTela.HorizontePadrao;
 
     /// <summary>Janela dos já creditados: quem procura confirmação errada procura recente.</summary>
     public const int DiasConfirmados = 30;
 
     /// <summary>
-    /// O prazo em palavras, como nas contas: ninguém calcula "20/10 menos hoje". O
-    /// atrasado sai em maiúsculas porque é a única linha que pede ação.
+    /// O prazo em palavras, como nas contas: ninguém calcula "20/10 menos hoje". Em caixa normal (homologação
+    /// 21/12/2026: "DEVIA TER CAÍDO" no meio da frase); o atrasado é a única linha que pede ação, e quem o destaca é a
+    /// cor de perigo que a tela dá à linha.
     /// </summary>
     public static string DetalheDoEsperado(DepositoEsperado d, DateOnly hoje)
     {
         var dias = d.Previsao.DayNumber - hoje.DayNumber;
-        var creditos = Creditos(d.Quantidade);
+        var creditos = Vendas(d.Quantidade);
         return dias switch
         {
-            -1 => $"{creditos} · DEVIA TER CAÍDO ontem",
-            < 0 => $"{creditos} · DEVIA TER CAÍDO faz {Dias(-dias)}",
+            -1 => $"{creditos} · devia ter caído ontem",
+            < 0 => $"{creditos} · devia ter caído faz {Dias(-dias)}",
             0 => $"{creditos} · cai hoje",
             1 => $"{creditos} · cai amanhã",
             _ => $"{creditos} · cai em {Dias(dias)}"
@@ -46,14 +50,18 @@ public static class RecebiveisNaTela
     }
 
     /// <summary>
-    /// "1 crédito", "3 créditos" — o singular e o plural de verdade (homologação 21/12/2026: a tela dizia
+    /// "1 venda", "3 vendas" — o singular e o plural de verdade (homologação 21/12/2026: a tela dizia
     /// "1 crédito(s)" e "3 dia(s)", o jeito de quem não quis escrever a regra).
     /// </summary>
     public static string Contar(int n, string um, string varios)
         => n == 1 ? $"1 {um}" : $"{n.ToString(PtBr)} {varios}";
 
-    /// <summary>"1 crédito" / "3 créditos".</summary>
-    public static string Creditos(int n) => Contar(n, "crédito", "créditos");
+    /// <summary>
+    /// "1 venda" / "3 vendas" — a MESMA palavra da Mesa da Direção ("3 vendas sem depósito") e dos avisos (homologação
+    /// 21/12/2026: a Mesa dizia "vendas", o Cartão "créditos" e o aviso "recebimentos" para a mesma coisa). Uma parcela
+    /// do crédito parcelado conta como uma venda a depositar; a linha aberta diz "parcela 2 de 3".
+    /// </summary>
+    public static string Vendas(int n) => Contar(n, "venda", "vendas");
 
     /// <summary>"1 dia" / "3 dias".</summary>
     public static string Dias(int n) => Contar(n, "dia", "dias");
@@ -71,8 +79,24 @@ public static class RecebiveisNaTela
             int a when a < 0 => $"caiu {Dias(-a)} adiantado",
             int a => $"caiu {Dias(a)} depois do previsto"
         };
-        return $"{Creditos(d.Quantidade)} · {atraso}";
+        return $"{Vendas(d.Quantidade)} · {atraso}";
     }
+
+    /// <summary>
+    /// A confirmação cuja data do depósito ficou FORA da janela da aba — na prática, antes da venda (B7: gravada antes da
+    /// trava de 11/12/2026). Ela continua na aba para poder ser desfeita, mas num bloco à parte (homologação 21/12/2026:
+    /// "15 depósitos confirmados nos últimos 30 dias" listava um "caiu em 01/01/2020 · caiu 2566 dias adiantado").
+    /// </summary>
+    public static bool ForaDaJanela(DepositoConfirmado d, DateOnly hoje, int dias = DiasConfirmados)
+        => d.Creditado < hoje.AddDays(-dias) || d.Creditado > hoje;
+
+    /// <summary>A linha da confirmação com data errada: o que está errado e o que fazer, sem o "2566 dias adiantado".</summary>
+    public static string DetalheDaDataErrada(DepositoConfirmado d)
+        => $"{Vendas(d.Quantidade)} · a data do depósito ficou antes da venda: desfaça e confirme de novo no dia certo";
+
+    /// <summary>O título do bloco das confirmações com data errada.</summary>
+    public static string TituloDasDatasErradas(int n)
+        => n == 1 ? "1 confirmação com a data do depósito errada" : $"{n} confirmações com a data do depósito errada";
 
     /// <summary>Caiu depois do previsto — a linha ganha o tom de aviso.</summary>
     public static bool Atrasou(DepositoConfirmado d) => d.DiasDeAtraso > 0;
@@ -86,16 +110,24 @@ public static class RecebiveisNaTela
         => depositos == 0
             ? "Nenhum recebimento de cartão pendente no período."
             : r.TemAtraso
-                ? $"{Contar(depositos, "depósito previsto", "depósitos previstos")} · {Creditos(r.QuantidadeAtrasada)} que a adquirente JÁ DEVIA TER DEPOSITADO."
+                ? $"{Contar(depositos, "depósito previsto", "depósitos previstos")} · {Vendas(r.QuantidadeAtrasada)} que a adquirente já devia ter depositado."
                 : $"{Contar(depositos, "depósito previsto", "depósitos previstos")}, nenhum atrasado.";
 
-    /// <summary>A frase da aba dos que já caíram — diz a janela, e quantos atrasaram.</summary>
+    /// <summary>
+    /// A frase da aba dos que já caíram — diz a janela, e quantos caíram fora do previsto, para os DOIS lados
+    /// (homologação 21/12/2026: dizia só "1 caiu depois do previsto" e calava os adiantados). Conta só o que está na
+    /// janela (<see cref="ForaDaJanela"/>): a confirmação com data errada tem bloco e frase próprios.
+    /// </summary>
     public static string ResumoDosConfirmados(IReadOnlyList<DepositoConfirmado> confirmados, int dias)
     {
         if (confirmados.Count == 0) return $"Nenhum depósito confirmado nos últimos {dias} dias.";
-        var atrasaram = confirmados.Count(Atrasou);
+        var depois = confirmados.Count(Atrasou);
+        var antes = confirmados.Count(d => d.DiasDeAtraso < 0);
+        var partes = new List<string>(2);
+        if (depois > 0) partes.Add(depois == 1 ? "1 caiu depois do previsto" : $"{depois} caíram depois do previsto");
+        if (antes > 0) partes.Add(antes == 1 ? "1 caiu antes do previsto" : $"{antes} caíram antes do previsto");
         return $"{Contar(confirmados.Count, "depósito confirmado", "depósitos confirmados")} nos últimos {dias} dias"
-               + (atrasaram switch { 0 => ".", 1 => " · 1 caiu depois do previsto.", _ => $" · {atrasaram} caíram depois do previsto." });
+               + (partes.Count == 0 ? ", todos no dia previsto." : $" · {string.Join(", ", partes)}.");
     }
 
     /// <summary>
@@ -116,17 +148,17 @@ public static class RecebiveisNaTela
            + "para a lista do que a adquirente ainda deve depositar? "
            + "O lançamento continua no caixa — só a data do crédito é apagada.";
 
-    /// <summary>A nota do cartão Atrasado: quantos créditos já deviam ter caído — ou que nenhum passou da data.</summary>
+    /// <summary>A nota do cartão Atrasado: quantas vendas já deviam ter caído — ou que nenhum depósito passou da data.</summary>
     public static string NotaDoAtrasado(ResumoRecebiveis r)
         => r.TemAtraso
-            ? $"{Creditos(r.QuantidadeAtrasada)} que já {(r.QuantidadeAtrasada == 1 ? "devia" : "deviam")} ter caído"
+            ? $"{Vendas(r.QuantidadeAtrasada)} que já {(r.QuantidadeAtrasada == 1 ? "devia" : "deviam")} ter caído"
             : "Nenhum depósito passou da data";
 
-    /// <summary>O aviso depois do "Caiu" e do "Desfazer": "1 recebimento confirmado", "3 recebimentos devolvidos à espera".</summary>
-    public static string AvisoDeConfirmados(int n) => $"{Contar(n, "recebimento confirmado", "recebimentos confirmados")}.";
+    /// <summary>O aviso depois do "Caiu" e do "Desfazer": "1 venda confirmada", "3 vendas devolvidas à espera".</summary>
+    public static string AvisoDeConfirmados(int n) => $"{Contar(n, "venda confirmada", "vendas confirmadas")}.";
 
     /// <inheritdoc cref="AvisoDeConfirmados"/>
-    public static string AvisoDeDevolvidos(int n) => $"{Contar(n, "recebimento devolvido", "recebimentos devolvidos")} à espera.";
+    public static string AvisoDeDevolvidos(int n) => $"{Contar(n, "venda devolvida", "vendas devolvidas")} à espera.";
 
     /// <summary>
     /// De quem é o crédito, numa linha: a descrição da venda e, quando ela não diz, o paciente ("Acupuntura — Ana" já
@@ -151,8 +183,8 @@ public static class RecebiveisNaTela
             ? (c.DeParcelas is int de and > 0 ? $"parcela {n} de {de}" : $"parcela {n}")
             : (c.DeParcelas is int vezes and > 1 ? $"em {vezes}x" : "à vista");
 
-    /// <summary>A pergunta do botão que abre o depósito: "Ver os 3 créditos", "Ver o crédito".</summary>
+    /// <summary>A dica do botão que abre o depósito: "Ver as 3 vendas", "Ver a venda".</summary>
     public static string VerCreditos(int n, bool aberto)
-        => aberto ? (n == 1 ? "Esconder o crédito" : $"Esconder os {n} créditos")
-                  : (n == 1 ? "Ver o crédito" : $"Ver os {n} créditos");
+        => aberto ? (n == 1 ? "Esconder a venda" : $"Esconder as {n} vendas")
+                  : (n == 1 ? "Ver a venda" : $"Ver as {n} vendas");
 }

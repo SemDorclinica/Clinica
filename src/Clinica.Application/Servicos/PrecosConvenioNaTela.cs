@@ -208,4 +208,36 @@ public static class PrecosConvenioNaTela
         erro = null;
         return true;
     }
+
+    // ---------------- Prazos (homologação 21/12/2026) ----------------
+
+    /// <summary>
+    /// O subtítulo da aba Prazos, com a MESMA regra que a Mesa diz (<c>MesaDaDirecaoNaTela.AvisoDoSemPrazo</c>): sem
+    /// prazo, a previsão conta o atendimento como a receber no próprio mês — não "fica em aberto".
+    /// </summary>
+    public const string SubtituloDosPrazos =
+        "Em quantos dias cada operadora paga. Sem prazo informado, a previsão da Mesa conta os atendimentos daquela "
+        + "operadora como a receber no próprio mês.";
+
+    /// <summary>
+    /// A frase acima da lista de prazos. A lista tem TODA operadora ativa que gera guia; a Mesa da Direção só cita a que
+    /// teve atendimento no mês (homologação 21/12/2026: a Mesa dizia 4 sem prazo e esta aba "5 de 5", com o
+    /// "Personalizado", que não teve atendimento). A frase diz as duas contas e nomeia as que a Mesa cita.
+    /// </summary>
+    public static string ResumoDosPrazos(int total, int semPrazo, IReadOnlyList<string> semPrazoComAtendimentoNoMes)
+    {
+        if (semPrazo == 0) return "Todas com prazo informado.";
+        var inicio = $"{semPrazo} de {total} sem prazo.";
+        var k = semPrazoComAtendimentoNoMes.Count;
+        if (k == 0)
+            return $"{inicio} {(semPrazo == 1 ? "Ela não teve" : "Nenhuma delas teve")} atendimento neste mês, e a Mesa da Direção não "
+                   + (semPrazo == 1 ? "a cita." : "as cita.");
+        var nomes = string.Join(", ", semPrazoComAtendimentoNoMes);
+        if (k == semPrazo)
+            return $"{inicio} {(k == 1 ? "Ela teve" : "Todas tiveram")} atendimento neste mês e "
+                   + $"{(k == 1 ? "aparece" : "aparecem")} na Mesa da Direção: {nomes}.";
+        return $"{inicio} {(k == 1 ? "1 teve" : $"{k} tiveram")} atendimento neste mês e "
+               + $"{(k == 1 ? "aparece" : "aparecem")} na Mesa da Direção: {nomes}. "
+               + (semPrazo - k == 1 ? "A outra só entra na Mesa quando tiver atendimento." : "As outras só entram na Mesa quando tiverem atendimento.");
+    }
 }

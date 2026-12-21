@@ -7,6 +7,10 @@
         <div class="notificacao @n.Tom.ToString().ToLowerInvariant()" @key="n.Id">
             <Icone Nome="@(n.Tom switch { TomNotificacao.Sucesso => "ok", TomNotificacao.Erro => "alerta", _ => "info" })" />
             <span>@n.Texto</span>
+            @if (n.Acao is { } acao)
+            {
+                <button type="button" class="acao" @onclick="() => Notificacoes.AgirAsync(n)">@acao</button>
+            }
             <button type="button" class="fechar" aria-label="Fechar" @onclick="() => Notificacoes.Fechar(n)">×</button>
         </div>
     }
