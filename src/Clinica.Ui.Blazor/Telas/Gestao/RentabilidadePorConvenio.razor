@@ -13,7 +13,7 @@
 @inherits TelaBase
 
 <div class="pagina rentabilidade @(Carregando && _painel is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Rentabilidade por convênio"
+    <CabecalhoPagina Sobretitulo="Direção · Rentabilidade" Titulo="Rentabilidade por convênio"
                      Subtitulo="Qual operadora vale a pena: o que os atendimentos valem pela tabela e quanto vale cada um.">
         <div class="segmentado" role="group" aria-label="Meses">
             @foreach (var j in RentabilidadeNaTela.Janelas)
