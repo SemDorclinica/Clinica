@@ -22,7 +22,7 @@ namespace Clinica.Financeiro.Modulo;
 public sealed class ModuloFinanceiro : IModuloApp
 {
     public const string ChaveCaixa = ChavesSuite.Caixa;
-    // O "Caixa do dia" do Gerente v2 (D47): o mesmo Caixa, aberto em Hoje. Saiu das abas em 21/12/2026; a chave segue abrindo.
+    // O "Caixa do dia" do Gerente v2 (D47): o mesmo Caixa, aberto em Hoje. Saiu das abas em 21/12/2026; na v2 a chave abre Contas (NavegacaoGerenteV2.Substituidas).
     public const string ChaveCaixaDoDia = "caixa-do-dia";
     public const string ChaveContas = ChavesSuite.Contas;
     public const string ChaveInadimplencia = ChavesSuite.Inadimplencia;

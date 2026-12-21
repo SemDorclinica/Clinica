@@ -59,7 +59,21 @@ public sealed class CatalogoDaGestao
                 Tipo(i.GetProperty("componente").ValueKind == JsonValueKind.String ? i.GetProperty("componente").GetString() : null),
                 i.TryGetProperty("atalhos", out var atalhos) ? ListaDeAbas(atalhos) : []))
             .ToDictionary(i => i.Chave);
+        _substituidas = app.TryGetProperty("substituidas", out var sub)
+            ? sub.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!)
+            : [];
     }
+
+    private readonly Dictionary<string, string> _substituidas;
+
+    /// <summary>
+    /// As telas que saíram da Gestão v2 (NavegacaoGerenteV2.Substituidas): a chave antiga, de um favorito ou de um
+    /// link da Mesa, abre o destino — a aba "Em aberto" de Contas a pagar/receber. A própria chave, se não saiu.
+    /// </summary>
+    public string Destino(string chave) => _substituidas.GetValueOrDefault(chave, chave);
+
+    /// <summary>A chave é de uma tela que saiu e abre outra no lugar.</summary>
+    public bool Saiu(string chave) => _substituidas.ContainsKey(chave);
 
     private static Aba[] ListaDeAbas(JsonElement lista)
         => lista.EnumerateArray().Select(a => new Aba(a.GetProperty("rotulo").GetString()!, a.GetProperty("chave").GetString()!)).ToArray();

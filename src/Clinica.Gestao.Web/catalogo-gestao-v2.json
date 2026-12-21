@@ -251,19 +251,6 @@
     "componente": "Caixa"
    },
    {
-    "chave": "caixa-do-dia",
-    "rotulo": "Caixa do dia",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "CaixaDoDia"
-   },
-   {
     "chave": "campanhas",
     "rotulo": "Campanhas",
     "descricao": null,
@@ -687,19 +674,6 @@
     "componente": "ContasAReceber"
    },
    {
-    "chave": "custo-transacao",
-    "rotulo": "Custo de taxas e impostos",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "CustoDeTaxasEImpostos"
-   },
-   {
     "chave": "demonstrativos-convenio",
     "rotulo": "Demonstrativos",
     "descricao": null,
@@ -752,10 +726,6 @@
      {
       "rotulo": "Próximos 90 dias",
       "chave": "projecao-caixa"
-     },
-     {
-      "rotulo": "Custo de receber",
-      "chave": "custo-transacao"
      }
     ],
     "componente": null
@@ -1028,19 +998,6 @@
     "componente": "ConfiguracoesFaturamento"
    },
    {
-    "chave": "fechamento-caixa",
-    "rotulo": "Fechamento de caixa",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "FechamentoDeCaixa"
-   },
-   {
     "chave": "ficha-balcao",
     "rotulo": "Ficha do paciente",
     "descricao": null,
@@ -1082,10 +1039,6 @@
       "chave": "caixa"
      },
      {
-      "rotulo": "Fechamento",
-      "chave": "fechamento-caixa"
-     },
-     {
       "rotulo": "Fluxo",
       "chave": "fluxo-caixa"
      }
@@ -1106,10 +1059,6 @@
      {
       "rotulo": "A pagar/receber",
       "chave": "contas"
-     },
-     {
-      "rotulo": "Quem me deve",
-      "chave": "inadimplencia"
      },
      {
       "rotulo": "Plano de contas",
@@ -1136,10 +1085,6 @@
      {
       "rotulo": "Extrato do banco",
       "chave": "extrato-banco"
-     },
-     {
-      "rotulo": "Taxas e impostos",
-      "chave": "taxas"
      }
     ],
     "componente": null
@@ -1248,19 +1193,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ImportacaoDePacientes"
-   },
-   {
-    "chave": "inadimplencia",
-    "rotulo": "Quem me deve",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "QuemMeDeve"
    },
    {
     "chave": "indicadores",
@@ -1790,19 +1722,6 @@
     "componente": "SaudeDosPacientes"
    },
    {
-    "chave": "taxas",
-    "rotulo": "Taxas e impostos",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "TaxasEImpostos"
-   },
-   {
     "chave": "tendencias",
     "rotulo": "Tendências",
     "descricao": null,
@@ -1934,10 +1853,6 @@
      {
       "rotulo": "Fornecedores",
       "chave": "fornecedores"
-     },
-     {
-      "rotulo": "Taxas e impostos",
-      "chave": "taxas"
      }
     ]
    },
@@ -2144,6 +2059,13 @@
     "abas": [],
     "componente": "ConversasDoWhatsApp"
    }
-  ]
+  ],
+  "substituidas": {
+   "caixa-do-dia": "contas",
+   "custo-transacao": "contas",
+   "fechamento-caixa": "contas",
+   "inadimplencia": "contas",
+   "taxas": "contas"
+  }
  }
 ]

@@ -121,7 +121,6 @@ public sealed class BuscaDaMolduraV2Tests
     [Theory]
     [InlineData("Plano de contas", "plano-contas")]
     [InlineData("Fornecedores", "fornecedores")]
-    [InlineData("Taxas e impostos", "taxas")]
     public void Os_atalhos_das_contas_se_acham_pela_busca_e_abrem_no_setor(string busca, string chave)
     {
         var m = Gerente();
@@ -189,10 +188,10 @@ public sealed class BuscaDaMolduraV2Tests
             // 21/12/2026: os recortes de Contas (A receber, A pagar) deram lugar à tela inteira, a aba Em aberto, que
             // tem o filtro "Mostrar" (pagar e receber, só a pagar, só a receber).
             ["contas-receber"] = "a aba Em aberto", ["contas-pagar"] = "a aba Em aberto",
-            // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
-            // saíram do menu e da busca; a chave segue abrindo a tela (a Mesa leva a Quem me deve).
-            ["caixa"] = "saiu do menu", ["caixa-do-dia"] = "saiu do menu", ["inadimplencia"] = "saiu do menu",
-            ["custo-transacao"] = "saiu do menu", ["fechamento-caixa"] = "saiu do menu (a Mesa leva a ele)",
+            // O Caixa saiu do menu e da busca; a chave segue abrindo a tela (os recibos da Central de documentos).
+            // Quem me deve, Custo de receber, Caixa do dia, Fechamento de caixa e Taxas e impostos nem estão no
+            // catálogo v2: a chave antiga abre Contas a pagar/receber (NavegacaoGerenteV2.Substituidas).
+            ["caixa"] = "saiu do menu",
             // A chave antiga das Regras de repasse (21/12/2026): abre a MESMA tela da aba Repasse, que a busca acha.
             ["repasse-medico"] = "a aba Repasse",
         };
@@ -206,5 +205,56 @@ public sealed class BuscaDaMolduraV2Tests
             if (!m.ResultadosPesquisa.Any(r => (string?)r.Alvo == item.Chave)) faltaram.Add($"{item.Rotulo} ({item.Chave})");
         }
         Assert.True(faltaram.Count == 0, "A busca não acha: " + string.Join("; ", faltaram));
+    }
+
+    /// <summary>
+    /// Homologação de 21/12/2026 (2ª rodada): Fechamento de caixa, Quem me deve, Custo de receber, Caixa do dia e Taxas
+    /// e impostos saem da busca e do menu, e o endereço antigo (um favorito, o link "Ver quem deve" da Mesa) abre a aba
+    /// Em aberto de Contas a pagar/receber, com um recado dizendo por quê.
+    /// </summary>
+    [Theory]
+    [InlineData("Fechamento de caixa", "fechamento-caixa")]
+    [InlineData("Quem me deve", "inadimplencia")]
+    [InlineData("Custo de receber", "custo-transacao")]
+    [InlineData("Caixa do dia", "caixa-do-dia")]
+    [InlineData("Taxas e impostos", "taxas")]
+    public void As_telas_que_sairam_nao_se_acham_e_o_endereco_antigo_abre_contas_em_aberto(string nome, string chave)
+    {
+        var m = Gerente();
+        m.TextoPesquisa = nome;
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo == chave || r.Rotulo == nome);
+        Assert.DoesNotContain(m.Barra.SelectMany(g => g.Itens), x => x.Rotulo == nome);
+        Assert.Null(CatalogoV2.ItemDe(chave));
+        Assert.Equal("contas", CatalogoV2.Destino(chave));
+
+        // Pela navegação (o link da Mesa): abre a aba Em aberto, sem erro.
+        Assert.True(m.Conhece(chave));
+        m.Navegar(chave);
+        Assert.Equal("contas", m.ChaveAtual);
+        Assert.Null(m.FalhaDaTela);
+        Assert.Equal("Em aberto", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+
+        // Pelo endereço (?tela=): o mesmo lugar, um recado informativo, e nenhum aviso de "tela não encontrada".
+        var peloEndereco = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }, telaInicial: chave) { NavegacaoV2 = true };
+        Assert.Equal("contas", peloEndereco.ChaveAtual);
+        Assert.Null(peloEndereco.AvisoDeAbertura);
+        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu("Contas a pagar/receber"), peloEndereco.RecadoDeAbertura);
+        Assert.Contains("Em aberto", peloEndereco.RecadoDeAbertura);
+    }
+
+    /// <summary>O endereço de uma tela que existe não ganha recado; o Caixa (recibos da Central de documentos) segue abrindo.</summary>
+    [Fact]
+    public void O_caixa_segue_abrindo_pela_chave_e_endereco_comum_nao_ganha_recado()
+    {
+        var m = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }, telaInicial: "caixa") { NavegacaoV2 = true };
+        Assert.Equal("caixa", m.ChaveAtual);
+        Assert.Null(m.RecadoDeAbertura);
+        Assert.Null(m.AvisoDeAbertura);
+        Assert.Equal("caixa", CatalogoV2.Destino("caixa"));
+        // O catálogo de sempre (sem Gerente v2) não tem substituição.
+        Assert.Equal("inadimplencia", CatalogoDaGestao.Embutido().Destino("inadimplencia"));
+        Assert.NotNull(CatalogoDaGestao.Embutido().ItemDe("inadimplencia"));
     }
 }

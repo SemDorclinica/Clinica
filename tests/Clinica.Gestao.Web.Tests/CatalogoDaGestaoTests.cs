@@ -409,7 +409,7 @@ public sealed class CatalogoDaGestaoTests
         var contas = CatalogoV2.ItemDe("v2-contas")!;
         Assert.Equal(["Em aberto", "Cartão", "Extrato do banco"], contas.Abas.Select(a => a.Rotulo));
         Assert.Equal(["contas", "recebiveis", "extrato-banco"], contas.Abas.Select(a => a.Chave));
-        Assert.Equal(["plano-contas", "fornecedores", "taxas"], contas.Atalhos.Select(a => a.Chave));
+        Assert.Equal(["plano-contas", "fornecedores"], contas.Atalhos.Select(a => a.Chave));
         // Equipe e repasse: "Repasse do mês" e "Regras de repasse" viraram uma aba só, "Repasse".
         Assert.Equal(["Profissionais e salas", "Apuração", "Repasse", "Folgas e férias"],
             CatalogoV2.ItemDe("v2-equipe-repasse")!.Abas.Select(a => a.Rotulo));
@@ -437,14 +437,14 @@ public sealed class CatalogoDaGestaoTests
             ["precos"] = "composto",
             // Recorte: o fluxo mora dentro da Projeção.
             ["fluxo-caixa"] = "dentro da Projeção 90 dias",
-            // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
-            // saíram do menu de Contas a pagar/receber e seguem abrindo pela chave (a Mesa leva a Quem me deve).
-            ["caixa"] = "saiu do menu", ["inadimplencia"] = "saiu do menu", ["custo-transacao"] = "saiu do menu",
-            // "O fechamento de caixa ... pedi para retirar": saiu das abas; a Mesa leva a ele no caixa não conferido.
-            ["fechamento-caixa"] = "saiu do menu",
-            // "Retirando aquilo de taxas e impostos": sem aba; a configuração das taxas e o Plano de contas são
-            // cadastro, Atalhos do setor (a busca os acha com o setor aceso).
-            ["taxas"] = "atalho de Contas a pagar/receber", ["plano-contas"] = "atalho de Contas a pagar/receber",
+            // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa";
+            // "o fechamento de caixa ... pedi para retirar"; "retirando aquilo de taxas e impostos"): saíram da Gestão.
+            // A chave antiga abre Contas a pagar/receber › Em aberto (NavegacaoGerenteV2.Substituidas).
+            ["inadimplencia"] = "saiu: abre Em aberto", ["custo-transacao"] = "saiu: abre Em aberto",
+            ["fechamento-caixa"] = "saiu: abre Em aberto", ["taxas"] = "saiu: abre Em aberto",
+            // O Caixa saiu do menu e segue abrindo pela chave (recibos da Central de documentos); o Plano de contas é
+            // cadastro, Atalho do setor (a busca o acha com o setor aceso).
+            ["caixa"] = "saiu do menu", ["plano-contas"] = "atalho de Contas a pagar/receber",
             // A produção por GUIAS baixadas nem existe na v2 (dez/2026): a Gestão mede pela "Produção pela tabela".
             ["producao"] = "fora da v2",
             // O faturamento de guias inteiro (21/12/2026: "Guias não é baseamento para nada"): segue no app Faturamento.
@@ -463,9 +463,15 @@ public sealed class CatalogoDaGestaoTests
         Assert.True(sumiram.Count == 0, "Sem lugar no menu v2: " + string.Join(", ", sumiram));
         foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "contas" })
             Assert.Contains(chave, agora);
-        // O que saiu só da barra continua no catálogo: a chave abre a tela (pelo endereço, pela Mesa, pelo atalho).
-        foreach (var chave in new[] { "caixa", "inadimplencia", "custo-transacao", "taxas", "plano-contas", "fechamento-caixa" })
+        // O que saiu só da barra continua no catálogo: a chave abre a tela (pelo endereço, pelo atalho).
+        foreach (var chave in new[] { "caixa", "plano-contas" })
             Assert.NotNull(CatalogoV2.ItemDe(chave));
+        // O que saiu da Gestão não está no catálogo v2, e a chave abre Contas a pagar/receber › Em aberto.
+        foreach (var chave in new[] { "inadimplencia", "custo-transacao", "taxas", "fechamento-caixa", "caixa-do-dia" })
+        {
+            Assert.Null(CatalogoV2.ItemDe(chave));
+            Assert.Equal("contas", CatalogoV2.Destino(chave));
+        }
     }
 
     /// <summary>
@@ -505,7 +511,8 @@ public sealed class CatalogoDaGestaoTests
                      "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao", "fechamento-caixa" })
         {
             // A Agenda é um item de abas (cada aba abre a sua tela): sem componente próprio, com abas.
-            var item = CatalogoV2.ItemDe(chave);
+            // A que saiu da Gestão (Caixa do dia, Quem me deve…) abre o destino, Contas a pagar/receber › Em aberto.
+            var item = CatalogoV2.ItemDe(CatalogoV2.Destino(chave));
             Assert.True(item is not null && (item.Tela is not null || item.Abas.Length > 0), $"A chave antiga {chave} não abre nada.");
         }
     }
@@ -519,10 +526,10 @@ public sealed class CatalogoDaGestaoTests
     {
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto).SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos.Select(a => (Setor: i, Atalho: a))).ToList();
-        // 21/12/2026: Plano de contas, Fornecedores e Taxas e impostos viraram atalhos de Contas a pagar/receber, e as
+        // 21/12/2026: Plano de contas e Fornecedores viraram atalhos de Contas a pagar/receber (Taxas e impostos saiu), e as
         // chaves do estoque que viraram chips (mínimo, validades, inventário) também são atalhos do setor.
         Assert.Equal(["estoque-custo", "estoque-inventario", "estoque-materiais", "estoque-minimo", "estoque-validades",
-                "fornecedores", "importar-pacientes", "plano-contas", "taxas"],
+                "fornecedores", "importar-pacientes", "plano-contas"],
             atalhos.Select(x => x.Atalho.Chave).Order());
         foreach (var (setor, atalho) in atalhos)
         {
