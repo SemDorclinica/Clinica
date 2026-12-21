@@ -97,6 +97,22 @@ public class MeuDiaNaTelaTests
         Assert.DoesNotContain("guia", aviso ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
+    // D191 (homologação do PR 112): o subtítulo da lista só promete "conclui e faz contar" para as
+    // sessões que ainda não contam; nas que o sistema já concluiu, salvar só registra a evolução.
+    [Theory]
+    [InlineData(2, 2, "O paciente chegou e a evolução não foi salva. Salvar a evolução conclui o atendimento e faz a sessão contar.")]
+    [InlineData(1, 0, "O atendimento já foi concluído. Salvar registra a evolução que faltava.")]
+    [InlineData(3, 0, "Os atendimentos já foram concluídos. Salvar registra a evolução que faltava.")]
+    [InlineData(3, 1, "Nos marcados “Ainda não conta”, salvar a evolução conclui o atendimento e faz a sessão contar. Nos outros, o atendimento já foi concluído e salvar registra a evolução que faltava.")]
+    public void O_subtitulo_da_lista_diz_o_que_salvar_faz(int total, int semConclusao, string esperado)
+    {
+        var subtitulo = MeuDiaNaTela.SubtituloDaListaPendentes(total, semConclusao);
+        Assert.Equal(esperado, subtitulo);
+        Assert.DoesNotContain("—", subtitulo);
+        Assert.DoesNotContain("guia", subtitulo, StringComparison.OrdinalIgnoreCase);
+        if (semConclusao == 0) Assert.DoesNotContain("faz a sessão contar", subtitulo);
+    }
+
     [Fact]
     public void A_lista_das_pendentes_abre_sozinha_uma_vez_por_dia_e_so_para_quem_atende()
     {

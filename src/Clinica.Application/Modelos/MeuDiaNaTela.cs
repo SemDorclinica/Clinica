@@ -203,6 +203,24 @@ public static class MeuDiaNaTela
     }
 
     /// <summary>
+    /// O subtítulo da LISTA das evoluções pendentes (D191, homologação do PR 112): diz o que salvar faz
+    /// com as sessões que estão nela. As que ainda não contam são concluídas pela evolução; as que o
+    /// sistema já concluiu só ganham a evolução que faltava. Prometer "conclui e faz contar" para uma
+    /// sessão que já conta é falso, e é o que a frase fixa fazia.
+    /// </summary>
+    public static string SubtituloDaListaPendentes(int total, int semConclusao)
+    {
+        if (semConclusao >= total)
+            return "O paciente chegou e a evolução não foi salva. Salvar a evolução conclui o atendimento e faz a sessão contar.";
+        if (semConclusao <= 0)
+            return total == 1
+                ? "O atendimento já foi concluído. Salvar registra a evolução que faltava."
+                : "Os atendimentos já foram concluídos. Salvar registra a evolução que faltava.";
+        return "Nos marcados “Ainda não conta”, salvar a evolução conclui o atendimento e faz a sessão contar. "
+               + "Nos outros, o atendimento já foi concluído e salvar registra a evolução que faltava.";
+    }
+
+    /// <summary>
     /// A lista das evoluções pendentes abre SOZINHA uma vez por dia (dez/2026): só para quem tem as
     /// próprias sessões (a lista da clínica não é cobrança de ninguém), só quando há o que evoluir e
     /// só se ainda não abriu hoje nesta sessão do aplicativo. Fechar não bloqueia nada.

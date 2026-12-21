@@ -153,7 +153,7 @@
 @if (_listaAberta)
 {
     <Modal Titulo="Atendimentos sem evolução" Largura="grande" AoFechar="FecharLista"
-           Subtitulo="O paciente chegou e a evolução não foi salva. Salvar a evolução conclui o atendimento e faz a sessão contar.">
+           Subtitulo="@MeuDiaNaTela.SubtituloDaListaPendentes(_pendentes, _pendentesSemConclusao)">
         <ChildContent>
             <div class="tabela-rolagem">
                 <table class="lista con-pendentes">
