@@ -60,9 +60,9 @@
                             <input class="campo valor repasse-campo-curto" aria-label="@NomeDoCampo(g)" @bind="g.Padrao" @bind:event="oninput"
                                    maxlength="12" inputmode="decimal" placeholder="@PlaceholderDaEspecialidade"
                                    disabled="@(g.SoCorrige && g.Celula.Valor is null)" />
-                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" aria-label="@RotuloPorConvenio(g, true)"
+                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" aria-label="@(RotuloPorConvenio(g, true))"
                                     @onclick="() => g.Abertas = !g.Abertas">
-                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />@RotuloPorConvenio(g, false)
+                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />@(RotuloPorConvenio(g, false))
                             </button>
                         </div>
                         @if (g.SoCorrige)
