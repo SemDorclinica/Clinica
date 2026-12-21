@@ -79,7 +79,7 @@ public sealed class BuscaDaMolduraV2Tests
     }
 
     /// <summary>
-    /// Homologação do PR 108 (D23): "Materiais dos atendimentos" e "Custo por sessão" não cabem nas seis abas
+    /// Homologação do PR 108 (D23): "Materiais dos atendimentos" e "Custo por sessão" não são abas
     /// de Estoque e compras e só abriam pelo endereço: nenhuma aba, nenhuma linha, nenhum resultado na busca.
     /// Agora são atalhos do setor: a busca as acha com o setor no caminho, e elas abrem com o setor aceso e as
     /// abas dele à vista, nenhuma ativa (a tela não é uma delas). A volta é pela aba.
@@ -89,6 +89,10 @@ public sealed class BuscaDaMolduraV2Tests
     [InlineData("materiais", "estoque-materiais")]
     [InlineData("Custo por sessão", "estoque-custo")]
     [InlineData("custo por sessao", "estoque-custo")]
+    // 21/12/2026: as abas que viraram chips seguem se achando pelo nome de antes, e abrem no setor.
+    [InlineData("Abaixo do mínimo", "estoque-minimo")]
+    [InlineData("Validades", "estoque-validades")]
+    [InlineData("Inventário do estoque", "estoque-inventario")]
     public void Os_atalhos_do_estoque_se_acham_pela_busca_e_abrem_no_setor(string busca, string chave)
     {
         var m = Gerente();
@@ -101,7 +105,8 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Null(m.FalhaDaTela);
         Assert.Equal("Estoque e compras", m.TituloTela);
         Assert.Equal("Estoque e compras", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
-        Assert.Equal(6, m.Abas.Count);
+        // 21/12/2026 (Lucas: "no máximo 3 em estoque e compras"): Estoque, Movimentos e Compras.
+        Assert.Equal(["Estoque", "Movimentos", "Compras"], m.Abas.Select(a => a.Rotulo));
         Assert.DoesNotContain(m.Abas, a => a.Ativa);
         m.SelecionarAba(m.Abas.ToList().FindIndex(a => a.Rotulo == "Movimentos"));
         Assert.Equal("estoque-movimentos", m.ChaveAtual);

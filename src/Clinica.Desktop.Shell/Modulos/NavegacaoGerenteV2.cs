@@ -84,9 +84,11 @@ public static class NavegacaoGerenteV2
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
             ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse", "repasse-do-mes"),
             ("Folgas e férias", "folgas-ferias")),
+        // 21/12/2026 (Lucas: "no máximo 3 em estoque e compras"): Abaixo do mínimo e Validades viraram chips da aba
+        // Estoque, e o Inventário um chip da aba Movimentos. As chaves estoque-minimo, estoque-validades e
+        // estoque-inventario seguem ocultas, abrindo a mesma tela já no chip certo.
         new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
-            ("Saldos", "estoque-saldos"), ("Abaixo do mínimo", "estoque-minimo"), ("Validades", "estoque-validades"),
-            ("Movimentos", "estoque-movimentos"), ("Inventário", "estoque-inventario"), ("Compras", "estoque-compras")),
+            ("Estoque", "estoque-saldos"), ("Movimentos", "estoque-movimentos"), ("Compras", "estoque-compras")),
         new("v2-resultados", "Resultados e projeções", GrupoSidebar.Gestao, "grafico",
             ("Resultado do mês", "resultado"), ("Produção pela tabela", "producao-atendimento"), ("Tendências", "tendencias"),
             ("Margem por sessão", "margem-por-sessao"), ("Metas", "metas"), ("Projeção 90 dias", "projecao-caixa")),
@@ -101,11 +103,15 @@ public static class NavegacaoGerenteV2
     /// Custo por sessão só abriam pelo endereço, e a Importação de pacientes, que "segue pela busca", a busca não
     /// achava). Na gestão web a busca as acha com o setor no caminho, e elas abrem com o setor aceso e nenhuma aba
     /// ativa; o rótulo é o da própria tela. Quem lê isto é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// Desde 21/12/2026 as chaves antigas do estoque que viraram chips (Abaixo do mínimo, Validades, Inventário)
+    /// também são atalhos: a busca pelo nome de antes as acha, e a pauta da Mesa abre nelas com o setor aceso.
     /// </summary>
     public static readonly IReadOnlyList<(string Setor, string Chave)> Atalhos =
     [
         ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"), ("v2-contas", "taxas"),
-        ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"), ("v2-administracao", "importar-pacientes")
+        ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"),
+        ("v2-estoque", "estoque-minimo"), ("v2-estoque", "estoque-validades"), ("v2-estoque", "estoque-inventario"),
+        ("v2-administracao", "importar-pacientes")
     ];
 
     /// <summary>

@@ -12,9 +12,11 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// Homologação do PR 108 (D23): na v2, "Materiais dos atendimentos" e "Custo por sessão" não cabem nas seis
-/// abas de Estoque e compras e só abriam pelo endereço. A aba Movimentos leva às duas — só onde a tela existe e
-/// a pessoa a alcança (<see cref="IHostDaTela.TemTela"/>) —, e o destino que o app recusa diz por quê.
+/// Homologação do PR 108 (D23): na v2, "Materiais dos atendimentos" e "Custo por sessão" não são abas de Estoque
+/// e compras e só abriam pelo endereço. A aba Movimentos leva às duas — só onde a tela existe e a pessoa a alcança
+/// (<see cref="IHostDaTela.TemTela"/>) —, e o destino que o app recusa diz por quê. Desde 21/12/2026 o setor tem três
+/// abas (Estoque, Movimentos, Compras): a chave antiga do Inventário abre a aba Movimentos no chip Inventário, com os
+/// mesmos atalhos, e as de Abaixo do mínimo e Validades abrem a aba Estoque no chip certo.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class AtalhosDoEstoqueBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -58,7 +60,8 @@ public sealed class AtalhosDoEstoqueBlazorTests : IClassFixture<BancoDasTelas>, 
     [Fact]
     public void So_a_aba_movimentos_tem_o_atalho()
     {
-        foreach (var recorte in new[] { typeof(Clinica.Ui.Blazor.Telas.EstoqueSaldos), typeof(Clinica.Ui.Blazor.Telas.EstoqueInventario) })
+        foreach (var recorte in new[] { typeof(Clinica.Ui.Blazor.Telas.EstoqueSaldos), typeof(Clinica.Ui.Blazor.Telas.EstoqueAbaixoDoMinimo),
+                     typeof(Clinica.Ui.Blazor.Telas.EstoqueValidades), typeof(Clinica.Ui.Blazor.Telas.EstoqueCompras) })
         {
             using var ctx = Contexto(new HostQueNavega(["estoque-materiais", "estoque-custo"]));
             var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, recorte));
@@ -66,6 +69,32 @@ public sealed class AtalhosDoEstoqueBlazorTests : IClassFixture<BancoDasTelas>, 
             Assert.Empty(Botoes(tela, "Materiais dos atendimentos"));
             Assert.Empty(Botoes(tela, "Custo por sessão"));
         }
+    }
+
+    [Fact]
+    public void O_inventario_abre_a_aba_movimentos_no_chip_inventario()
+    {
+        using var ctx = Contexto(new HostQueNavega(["estoque-materiais", "estoque-custo"]));
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.EstoqueInventario)));
+        Assentar(tela);
+        Assert.Single(Botoes(tela, "Materiais dos atendimentos"));
+        var chip = Assert.Single(tela.FindAll("button.chip"), b => b.GetAttribute("aria-pressed") == "true");
+        Assert.StartsWith("Inventário", chip.TextContent.Trim());
+        Assert.Single(Botoes(tela, "Contar estoque"));
+    }
+
+    [Theory]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.EstoqueSaldos), "Todos")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.EstoqueAbaixoDoMinimo), "Abaixo do mínimo")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.EstoqueValidades), "Vence logo")]
+    public void A_chave_antiga_abre_a_aba_estoque_no_chip_certo(Type recorte, string chipAceso)
+    {
+        using var ctx = Contexto(new HostQueNavega([]));
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, recorte));
+        Assentar(tela);
+        var chip = Assert.Single(tela.FindAll("button.chip"), b => b.GetAttribute("aria-pressed") == "true");
+        Assert.StartsWith(chipAceso + " ·", chip.TextContent.Trim());
+        Assert.Empty(tela.FindAll(".abas-estoque")); // nada de abas dentro de abas
     }
 
     [Fact]

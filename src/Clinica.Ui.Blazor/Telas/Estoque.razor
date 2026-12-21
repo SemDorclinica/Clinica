@@ -124,25 +124,102 @@
                 <div class="rodape-lista">Consumo é a saída de rotina e de sessão; perda e acerto de inventário não entram na média. Lista de compras baixa esta tabela em CSV.</div>
             }
         }
-        else if (_aba == Aba.Itens)
+        else if (_aba == Aba.Itens && _recorteMov is { } recorteMov)
         {
-            @if (DicaDoRecorte is { } dica)
-            {
-                <div class="cartao-corpo secao-aba">
-                    <p class="texto-secundario descricao-aba">@dica</p>
-                    @if (_atalhos.Count > 0)
+            @* MOVIMENTOS (21/12/2026): entradas, saídas, perdas e contagens de inventário de TODOS os itens num registro só,
+               com o tipo como chip. Antes a aba mostrava a mesma tabela dos saldos com uma frase de ajuda. *@
+            <div class="filtros">
+                <div class="chips" role="group" aria-label="Tipo de movimento">
+                    @foreach (var (r, rotulo, dica) in ChipsDosMovimentos)
                     {
-                        @* Homologação do PR 108 (D23): as telas do setor que não cabem nas seis abas. Só aparece o que este app abre. *@
-                        <div class="estoque-atalhos">
-                            @foreach (var atalho in _atalhos)
-                            {
-                                <button type="button" class="link" @onclick="() => IrAsync(atalho.Chave)">@atalho.Rotulo<Icone Nome="direita" /></button>
-                            }
-                        </div>
+                        <button type="button" class="chip" aria-pressed="@(recorteMov == r ? "true" : "false")" title="@dica"
+                                @onclick="() => _recorteMov = r">@rotulo · <b>@TelaDoEstoque.ContarMovimentos(_movimentos, r)</b></button>
+                    }
+                </div>
+                <Campo Rotulo="De"><input type="date" class="campo" value="@_movDe.ToString("yyyy-MM-dd")" @onchange="e => TrocarPeriodoMovAsync(LerData(e, _movDe), _movAte)" /></Campo>
+                <Campo Rotulo="Até"><input type="date" class="campo" value="@_movAte.ToString("yyyy-MM-dd")" @onchange="e => TrocarPeriodoMovAsync(_movDe, LerData(e, _movAte))" /></Campo>
+                <Campo Rotulo="Buscar item, lote, fornecedor ou motivo" Classe="busca-larga">
+                    <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, LT-2611" @bind:get="_buscaMov" @bind:set="BuscaMovMudou" @bind:event="oninput" maxlength="120" /></div>
+                </Campo>
+                <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Movimento)"
+                        title="@(PodeEditar ? "Entrada, saída de rotina ou perda de um item" : "Seu acesso não permite mexer no estoque.")"><Icone Nome="estoque" />Lançar movimento</button>
+                <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Contagem)"
+                        title="@(PodeEditar ? "Inventário: informar a quantidade contada na prateleira" : "Seu acesso não permite acertar o inventário.")"><Icone Nome="lista" />Contar estoque</button>
+            </div>
+            <Aviso Tom="erro" Texto="@_recusaMov" />
+            @if (_atalhos.Count > 0)
+            {
+                @* Homologação do PR 108 (D23): as telas do setor que não são abas. Só aparece o que este app abre. *@
+                <div class="cartao-corpo estoque-atalhos">
+                    <span class="texto-secundario">Consumo das sessões:</span>
+                    @foreach (var atalho in _atalhos)
+                    {
+                        <button type="button" class="link" @onclick="() => IrAsync(atalho.Chave)">@atalho.Rotulo<Icone Nome="direita" /></button>
                     }
                 </div>
             }
+            @if (_naoVerificado || _movFalhou)
+            {
+                <FalhaDeLeitura Titulo="Não foi possível ler os movimentos" Detalhe="@(_erroMov ?? _erroLeitura)" AoTentarDeNovo="CarregarTudoAsync" />
+            }
+            else if (!_movLidos)
+            {
+                <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
+            }
+            else if (LinhasDosMovimentos is { Count: 0 })
+            {
+                <EstadoVazio Icone="historico" Titulo="Nenhum movimento" Descricao="@VazioDosMovimentos" />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead>
+                            <tr>
+                                <th style="width:100px">Data</th>
+                                <th>Item</th>
+                                <th style="width:110px">Tipo</th>
+                                <th class="direita" style="width:120px">Movimento</th>
+                                <th>Detalhe</th>
+                                <th style="width:140px">Quem</th>
+                                <th class="direita" style="width:70px">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in LinhasDosMovimentos)
+                            {
+                                var doItem = _saldos.FirstOrDefault(s => s.ItemId == l.ItemId);
+                                <tr class="@(l.EhPerda ? "linha-perda" : null)" @key="l.MovimentoId">
+                                    <td class="nao-quebra">@Formato.Data(l.Data)</td>
+                                    <td><span class="principal">@l.Item</span></td>
+                                    <td class="nao-quebra @(l.EhPerda ? "tipo-perda" : null)">@l.Tipo</td>
+                                    <td class="direita numero nao-quebra"><span class="@(l.Acrescimo ? "valor-entrada" : "valor-saida")">@l.Movimento</span></td>
+                                    <td class="texto-secundario">@l.Detalhe</td>
+                                    <td class="texto-secundario">@l.Quem</td>
+                                    <td class="direita">
+                                        <button type="button" class="botao mini icone" title="Extrato do item: todos os movimentos, com o saldo depois de cada um"
+                                                aria-label="Extrato do item" disabled="@(doItem is null)" @onclick="() => _extrato = doItem"><Icone Nome="historico" /></button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rodape-lista">O sinal é o efeito no saldo: a contagem de inventário que achou a mais soma, a que achou a menos tira. Lançar movimento e Contar estoque pedem o item primeiro.</div>
+            }
+        }
+        else if (_aba == Aba.Itens)
+        {
+            @* ESTOQUE (21/12/2026): os saldos, com o que está abaixo do mínimo e o que vence logo como chip na mesma tabela
+               (antes eram três abas: Saldos, Abaixo do mínimo e Validades). *@
             <div class="filtros">
+                <div class="chips" role="group" aria-label="Recorte do estoque">
+                    @foreach (var (r, rotulo, dica) in ChipsDoEstoque)
+                    {
+                        <button type="button" class="chip" aria-pressed="@(_recorte == r ? "true" : "false")" title="@dica"
+                                @onclick="() => _recorte = r">@rotulo · <b>@TelaDoEstoque.ContarItens(_saldos, _validadesLidas, r)</b></button>
+                    }
+                </div>
                 <Campo Rotulo="Buscar produto, código de barras, fabricante, grupo ou local" Classe="busca-larga">
                     <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25, armário 1" @bind:get="_busca" @bind:set="BuscaMudou" @bind:event="oninput" maxlength="120" /></div>
                 </Campo>
@@ -163,17 +240,21 @@
             }
             else if (Itens.Count == 0)
             {
-                @if (SoAbaixoDoMinimo && _saldos.Count > 0)
-                {
-                    <EstadoVazio Icone="ok" Titulo="Nenhum item abaixo do mínimo" Descricao="O estoque não pede reposição agora." />
-                }
-                else if (_saldos.Count == 0)
+                @if (_saldos.Count == 0)
                 {
                     <EstadoVazio Icone="estoque" Titulo="Nenhum item cadastrado" Descricao="O saldo é a soma dos movimentos: cadastre o item e lance a entrada." />
                 }
+                else if (!string.IsNullOrWhiteSpace(_busca))
+                {
+                    <EstadoVazio Icone="busca" Titulo="Nenhum item bate com a busca" Descricao="Limpe a busca para ver o recorte inteiro." />
+                }
+                else if (_recorte == RecorteDoEstoque.AbaixoDoMinimo)
+                {
+                    <EstadoVazio Icone="ok" Titulo="Nenhum item abaixo do mínimo" Descricao="O estoque não pede reposição agora." />
+                }
                 else
                 {
-                    <EstadoVazio Icone="busca" Titulo="Nenhum item bate com a busca" Descricao="Limpe a busca para ver o estoque inteiro." />
+                    <EstadoVazio Icone="ok" Titulo="Nada vencendo" Descricao="@($"Nenhum lote vencido ou a vencer nos próximos {EstoqueService.DiasAlertaValidade} dias, dos itens com saldo.")" />
                 }
             }
             else
@@ -192,12 +273,25 @@
                         <tbody>
                             @foreach (var s in Itens)
                             {
+                                var lotes = TelaDoEstoque.LotesDoItem(_validadesLidas, s.ItemId);
                                 <tr class="@(s.Ativo ? null : "apagada")" @key="s.ItemId">
                                     <td>
                                         <span class="principal" title="@TelaDoEstoque.Cadastro(s)">@s.Nome</span>
                                         @if (s.AbaixoDoMinimo) { <Selo Tom="aviso" Dica="Saldo no mínimo ou abaixo dele">repor</Selo> }
+                                        @if (lotes.Count > 0)
+                                        {
+                                            var primeiro = lotes[0];
+                                            <Selo Tom="@(primeiro.Vencido(_hojeDaCarga) ? "perigo" : "aviso")" Dica="O lote que vence primeiro, com saldo">@TelaDoEstoque.SituacaoDoLote(primeiro, _hojeDaCarga)</Selo>
+                                        }
                                         @if (!s.Ativo) { <Selo Tom="neutro" Dica="Fora de uso: o histórico fica preservado">inativo</Selo> }
-                                        <span class="secundario">@TelaDoEstoque.Cadastro(s)</span>
+                                        @if (_recorte == RecorteDoEstoque.Vencendo && lotes.Count > 0)
+                                        {
+                                            <span class="secundario">@(string.Join(" | ", lotes.Select(v => TelaDoEstoque.DescricaoDoLote(v, _hojeDaCarga))))</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="secundario">@TelaDoEstoque.Cadastro(s)</span>
+                                        }
                                     </td>
                                     <td class="direita numero"><span class="@(s.AbaixoDoMinimo ? "saldo-baixo" : "principal")">@TelaDoEstoque.QuantidadeComUnidade(s.Saldo, s.Unidade)</span></td>
                                     <td class="direita numero">@TelaDoEstoque.Minimo(s)</td>
@@ -206,8 +300,8 @@
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Movimentar(s)"
                                                     title="Entrada, saída de rotina ou perda"><Icone Nome="estoque" />Movimentar</button>
-                                            <button type="button" class="botao mini icone" title="Extrato — todos os movimentos, com o saldo depois de cada um" aria-label="Extrato" @onclick="() => _extrato = s"><Icone Nome="historico" /></button>
-                                            <button type="button" class="botao mini icone" title="Inventário — informar a quantidade contada" aria-label="Inventário" disabled="@(!PodeEditar)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /></button>
+                                            <button type="button" class="botao mini icone" title="Extrato: todos os movimentos, com o saldo depois de cada um" aria-label="Extrato" @onclick="() => _extrato = s"><Icone Nome="historico" /></button>
+                                            <button type="button" class="botao mini icone" title="Inventário: informar a quantidade contada" aria-label="Inventário" disabled="@(!PodeEditar)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /></button>
                                             <button type="button" class="botao mini icone" title="Editar o cadastro" aria-label="Editar o cadastro" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /></button>
                                             <button type="button" class="botao mini icone contorno-perigo" title="Excluir (só item sem movimentos)" aria-label="Excluir" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(s)"><Icone Nome="lixo" /></button>
                                         </div>
@@ -217,48 +311,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">Itens com movimentação não se excluem: inative-os no cadastro para preservar o histórico. O saldo é a soma dos movimentos — o Extrato mostra quais.</div>
-            }
-        }
-        else if (_aba == Aba.Validades)
-        {
-            <div class="cartao-corpo secao-aba">
-                <div>
-                    <h2 class="titulo-aba">Validades</h2>
-                    <p class="texto-secundario descricao-aba">@($"Lotes vencidos ou a vencer nos próximos {EstoqueService.DiasAlertaValidade} dias, só dos itens que ainda têm saldo — alertar sobre item zerado seria barulho.")</p>
-                </div>
-            </div>
-            @if (_naoVerificado)
-            {
-                <FalhaDeLeitura Titulo="Não foi possível ler o estoque" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarTudoAsync" />
-            }
-            else if (Carregando && !_lido)
-            {
-                <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
-            }
-            else if (_validadesLidas.Count == 0)
-            {
-                <EstadoVazio Icone="ok" Titulo="Nada vencendo" Descricao="Nenhum lote vencido ou a vencer com saldo." />
-            }
-            else
-            {
-                <div class="tabela-rolagem">
-                    <table class="lista compacta">
-                        <thead><tr><th>Item</th><th style="width:110px">Lote</th><th style="width:100px">Validade</th><th class="direita" style="width:90px">Quantidade</th><th style="width:150px">Situação</th></tr></thead>
-                        <tbody>
-                            @foreach (var v in _validadesLidas)
-                            {
-                                <tr>
-                                    <td><span class="principal">@v.Nome</span></td>
-                                    <td class="nao-quebra">@(string.IsNullOrWhiteSpace(v.Lote) ? "—" : v.Lote)</td>
-                                    <td class="nao-quebra">@Formato.Data(v.Validade)</td>
-                                    <td class="direita numero">@TelaDoEstoque.Quantidade(v.Quantidade)</td>
-                                    <td class="nao-quebra"><Selo Tom="@(v.Vencido(_hojeDaCarga) ? "perigo" : "aviso")">@TelaDoEstoque.SituacaoDoLote(v, _hojeDaCarga)</Selo></td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <div class="rodape-lista">Itens com movimentação não se excluem: inative-os no cadastro para preservar o histórico. O saldo é a soma dos movimentos, e o Extrato mostra quais. Um lote vencido com saldo se tira do estoque com Movimentar, como perda.</div>
             }
         }
         else if (_aba == Aba.Materiais)
@@ -393,39 +446,79 @@
 {
     <ValidadesEstoqueForm Validades="_validadesLidas" AbaixoDoMinimo="AbaixoDoMinimo" Hoje="_hojeDaCarga" AoFechar="() => _validades = false" />
 }
+@if (_escolha is { } escolha)
+{
+    <EscolherItemEstoqueForm Titulo="@(escolha == EscolhaDeItem.Contagem ? "Contar estoque" : "Lançar movimento")"
+                             Subtitulo="@(escolha == EscolhaDeItem.Contagem ? "Escolha o item que você contou na prateleira." : "Escolha o item da entrada, da saída de rotina ou da perda.")"
+                             Itens="_saldos" AoEscolher="ItemEscolhido" AoFechar="() => _escolha = null" />
+}
 @if (_materiais is { } mat)
 {
     <MateriaisAtendimentoForm AgendamentoId="mat.AgendamentoId" AoFechar="() => _materiais = null" AoConcluir="MateriaisRegistradosAsync" />
 }
 
 @code {
-    private enum Aba { Itens, Validades, Materiais, Custo }
+    private enum Aba { Itens, Materiais, Custo }
 
     /// <summary>
-    /// Qual recorte desta tela abre (Gerente v2, #15): saldos, minimo, validades, materiais ou custo.
-    /// Nulo é a tela inteira, com as abas de sempre. Cada recorte é uma aba do setor Estoque e compras
-    /// do menu novo, e a barra interna some para a aba não aparecer duas vezes.
+    /// Qual recorte desta tela abre (Gerente v2, #15; três abas desde 21/12/2026): saldos, minimo e validades
+    /// abrem a aba Estoque com o chip certo; movimentos e inventario, a aba Movimentos com o chip certo; compras,
+    /// a aba Compras; materiais e custo, os atalhos do setor. Nulo é a tela inteira de antes (o menu sem a v2),
+    /// com as abas Itens, Materiais e Custo. Com recorte, a barra interna some: nada de abas dentro de abas.
     /// </summary>
     [Parameter] public string? Foco { get; set; }
 
-    private bool SoAbaixoDoMinimo => Foco is "minimo";
+    /// <summary>O chip da aba Estoque. A chave antiga escolhe o primeiro; depois é a pessoa.</summary>
+    private RecorteDoEstoque _recorte = RecorteDoEstoque.Todos;
+
+    private static readonly (RecorteDoEstoque Recorte, string Rotulo, string Dica)[] ChipsDoEstoque =
+    [
+        (RecorteDoEstoque.Todos, "Todos", "Todos os itens cadastrados, ativos e inativos."),
+        (RecorteDoEstoque.AbaixoDoMinimo, "Abaixo do mínimo", "Itens ativos com saldo no mínimo ou abaixo dele: hora de repor."),
+        (RecorteDoEstoque.Vencendo, "Vence logo", $"Itens com lote vencido ou a vencer nos próximos {EstoqueService.DiasAlertaValidade} dias, ainda com saldo.")
+    ];
+
+    // ---- Movimentos: o registro de todos os itens (nulo = a aba não é a de Movimentos) ----
+    private RecorteDosMovimentos? _recorteMov;
+
+    private static readonly (RecorteDosMovimentos Recorte, string Rotulo, string Dica)[] ChipsDosMovimentos =
+    [
+        (RecorteDosMovimentos.Todos, "Todos", "Todos os movimentos do período."),
+        (RecorteDosMovimentos.Entradas, "Entradas", "Compras, doações e devoluções."),
+        (RecorteDosMovimentos.Saidas, "Saídas", "Consumo das sessões e da rotina."),
+        (RecorteDosMovimentos.Perdas, "Perdas", "Quebra, vencimento ou extravio, com o motivo escrito."),
+        (RecorteDosMovimentos.Inventario, "Inventário", "Acertos pela contagem física da prateleira.")
+    ];
+
+    private DateOnly _movDe = DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
+    private DateOnly _movAte = DateOnly.FromDateTime(DateTime.Today);
+    private List<MovimentoEstoque> _movimentos = [];
+    private bool _movLidos, _movFalhou;
+    private string? _erroMov, _recusaMov;
+    private string _buscaMov = string.Empty;
+    private int _geracaoMov;
+
+    private IReadOnlyList<LinhaDoMovimento> LinhasDosMovimentos
+        => TelaDoEstoque.Movimentos(_movimentos, _recorteMov ?? RecorteDosMovimentos.Todos, _buscaMov);
+
+    private string VazioDosMovimentos => !string.IsNullOrWhiteSpace(_buscaMov)
+        ? "Nenhum movimento do período bate com a busca."
+        : _recorteMov is RecorteDosMovimentos.Todos or null
+            ? "Nenhuma entrada, saída, perda ou contagem no período. Mude as datas para ver outro período."
+            : "Nenhum movimento deste tipo no período.";
+
+    /// <summary>Lançar movimento e Contar estoque pedem o item primeiro (o formulário é de um item).</summary>
+    private enum EscolhaDeItem { Movimento, Contagem }
+    private EscolhaDeItem? _escolha;
 
     // ---- Compras: o que está no mínimo ou acabando pelo consumo médio (PrevisaoDoEstoque) ----
     private IReadOnlyList<PrevisaoDeConsumo>? _paraComprar;
     private bool _previsaoFalhou;
     private string? _erroPrevisao;
 
-    /// <summary>A frase que diz o que o recorte faz (movimentos, inventário, compras); a tabela é a mesma dos itens.</summary>
-    private string? DicaDoRecorte => Foco switch
-    {
-        "movimentos" => "Use Movimentar para lançar entrada, saída de rotina ou perda, e o Extrato para conferir o saldo.",
-        "inventario" => "Use o botão de Inventário na linha do item para informar a quantidade contada.",
-                _ => null
-    };
-
     /// <summary>
-    /// As telas do setor Estoque e compras que não cabem nas seis abas do Gerente v2 (homologação do PR 108, D23):
-    /// sem elas no recorte de Movimentos, só abriam pelo endereço. Os rótulos são os do menu.
+    /// As telas do setor Estoque e compras que não são abas do Gerente v2 (homologação do PR 108, D23): sem elas na
+    /// aba Movimentos, só abriam pelo endereço. Os rótulos são os do menu.
     /// </summary>
     private static readonly (string Chave, string Rotulo)[] AtalhosDosMovimentos =
         [("estoque-materiais", "Materiais dos atendimentos"), ("estoque-custo", "Custo por sessão")];
@@ -476,19 +569,21 @@
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private static bool PodeConfigurarMateriais => PodeEditar && SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente;
 
-    private List<SaldoItemEstoque> Itens => _saldos.Where(s => TelaDoEstoque.CasaBusca(s, _busca) && (!SoAbaixoDoMinimo || (s.Ativo && s.AbaixoDoMinimo))).ToList();
+    private IReadOnlyList<SaldoItemEstoque> Itens => TelaDoEstoque.ItensDoRecorte(_saldos, _validadesLidas, _recorte, _busca);
     private IReadOnlyList<SaldoItemEstoque> AbaixoDoMinimo => _saldos.Where(s => s.Ativo && s.AbaixoDoMinimo).OrderBy(s => s.Saldo).ToList();
 
     protected override Task OnInitializedAsync()
     {
         _aba = Foco switch
         {
-            "validades" => Aba.Validades,
             "materiais" => Aba.Materiais,
             "custo" => Aba.Custo,
             _ => Aba.Itens
         };
-        _atalhos = Foco == "movimentos" ? AtalhosDosMovimentos.Where(a => Host.TemTela(a.Chave)).ToList() : [];
+        var (recorte, recorteMov) = TelaDoEstoque.RecorteDaChave(Foco);
+        _recorte = recorte ?? RecorteDoEstoque.Todos;
+        _recorteMov = recorteMov;
+        _atalhos = _recorteMov is not null ? AtalhosDosMovimentos.Where(a => Host.TemTela(a.Chave)).ToList() : [];
         return CarregarTudoAsync();
     }
 
@@ -502,8 +597,66 @@
     private async Task CarregarTudoAsync()
     {
         await CarregarAsync();
+        await CarregarMovimentosAsync();
         await CarregarCustosAsync();
         await CarregarMateriaisAsync();
+    }
+
+    // ==================== Movimentos ====================
+
+    private Task TrocarPeriodoMovAsync(DateOnly de, DateOnly ate)
+    {
+        _movDe = de;
+        _movAte = ate;
+        return CarregarMovimentosAsync();
+    }
+
+    private void BuscaMovMudou(string? texto) => _buscaMov = texto ?? string.Empty;
+
+    /// <summary>
+    /// O registro de movimentos do período, de todos os itens. Só lê quando a aba é a de Movimentos, com contador
+    /// próprio: trocar as duas datas dispara duas cargas, e a do período antigo não pode responder por cima.
+    /// Período impossível é recusa de digitação, dita ao lado das datas, não falha de leitura.
+    /// </summary>
+    private async Task CarregarMovimentosAsync()
+    {
+        if (_recorteMov is null) return;
+        var geracao = ++_geracaoMov;
+        _recusaMov = TelaDoEstoque.RecusaDoPeriodoMovimentos(_movDe, _movAte);
+        if (_recusaMov is not null) return;
+        try
+        {
+            using var escopo = Escopo();
+            var lidos = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().MovimentosNoPeriodoAsync(_movDe, _movAte);
+            if (geracao != _geracaoMov || Descartada) return;
+            _movimentos = lidos.ToList();
+            _movFalhou = false;
+            _erroMov = null;
+            _movLidos = true;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracaoMov) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — movimentos do estoque não puderam ser lidos", ex);
+            _movFalhou = true;
+            _erroMov = FalhaNaTela.Frase(ex);
+            _movimentos = [];
+        }
+    }
+
+    private void Escolher(EscolhaDeItem escolha)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, escolha == EscolhaDeItem.Contagem ? "acertar o inventário" : "mexer no estoque")) return;
+        _escolha = escolha;
+    }
+
+    /// <summary>O item escolhido abre o formulário de sempre: o de movimento ou o de inventário.</summary>
+    private void ItemEscolhido(SaldoItemEstoque s)
+    {
+        var escolha = _escolha;
+        _escolha = null;
+        if (escolha == EscolhaDeItem.Contagem) Inventariar(s);
+        else Movimentar(s);
     }
 
     /// <summary>
@@ -730,6 +883,7 @@
         _movimentar = null;
         Notificacoes.Sucesso("Movimento registrado.");
         await CarregarAsync();
+        await CarregarMovimentosAsync();
         await CarregarCustosAsync();
     }
 
@@ -753,6 +907,7 @@
         }
         Notificacoes.Sucesso(TelaDoEstoque.ResultadoDoInventario(movimento));
         await CarregarAsync();
+        await CarregarMovimentosAsync();
     }
 
     private async Task ExcluirAsync(SaldoItemEstoque s)

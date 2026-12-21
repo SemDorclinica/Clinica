@@ -175,6 +175,114 @@ public static class TelaDoEstoque
         return partes.Count == 0 ? "—" : string.Join(" · ", partes);
     }
 
+    // ==================== Recortes do setor Estoque e compras (21/12/2026) ====================
+    //
+    // Lucas, 21/12/2026: "Estoque e compras melhorar também e diminuir sub abas, no máximo 3". As seis abas
+    // (Saldos, Abaixo do mínimo, Validades, Movimentos, Inventário, Compras) viraram três: ESTOQUE (os saldos, com
+    // o que está abaixo do mínimo e o que vence como filtro na mesma tela), MOVIMENTOS (entradas, saídas, perdas
+    // e contagens de inventário num registro só) e COMPRAS. O filtro é chip, nunca aba dentro de aba. As chaves
+    // antigas seguem abrindo, cada uma já no recorte certo (<see cref="RecorteDaChave"/>).
+
+    /// <summary>
+    /// O recorte em que cada chave antiga abre. Só as do setor; o que não é dele (null, "compras", "materiais",
+    /// "custo") devolve nulo para os dois recortes.
+    /// </summary>
+    public static (RecorteDoEstoque? Estoque, RecorteDosMovimentos? Movimentos) RecorteDaChave(string? foco) => foco switch
+    {
+        "saldos" => (RecorteDoEstoque.Todos, null),
+        "minimo" => (RecorteDoEstoque.AbaixoDoMinimo, null),
+        "validades" => (RecorteDoEstoque.Vencendo, null),
+        "movimentos" => (null, RecorteDosMovimentos.Todos),
+        "inventario" => (null, RecorteDosMovimentos.Inventario),
+        _ => (null, null)
+    };
+
+    /// <summary>
+    /// Os itens que o chip mostra. "Abaixo do mínimo" é a mesma regra do cartão (<see cref="SaldoItemEstoque.AbaixoDoMinimo"/>,
+    /// que já deixa o inativo de fora); "Vence logo" é o item com algum lote vencido ou a vencer na janela, com saldo.
+    /// </summary>
+    public static IReadOnlyList<SaldoItemEstoque> ItensDoRecorte(IReadOnlyList<SaldoItemEstoque> saldos,
+        IReadOnlyList<ValidadeProxima> validades, RecorteDoEstoque recorte, string? busca)
+    {
+        var vencendo = validades.Select(v => v.ItemId).ToHashSet();
+        return saldos.Where(s => CasaBusca(s, busca) && recorte switch
+        {
+            RecorteDoEstoque.AbaixoDoMinimo => s.AbaixoDoMinimo,
+            RecorteDoEstoque.Vencendo => vencendo.Contains(s.ItemId),
+            _ => true
+        }).ToList();
+    }
+
+    /// <summary>Quantos itens cada chip tem, para a contagem aparecer ANTES do clique.</summary>
+    public static int ContarItens(IReadOnlyList<SaldoItemEstoque> saldos, IReadOnlyList<ValidadeProxima> validades,
+        RecorteDoEstoque recorte) => ItensDoRecorte(saldos, validades, recorte, null).Count;
+
+    /// <summary>Os lotes que vencem de um item, do que vence primeiro (o selo da linha no chip "Vence logo").</summary>
+    public static IReadOnlyList<ValidadeProxima> LotesDoItem(IReadOnlyList<ValidadeProxima> validades, int itemId)
+        => validades.Where(v => v.ItemId == itemId).OrderBy(v => v.Validade).ToList();
+
+    /// <summary>"lote AL-0425 · 8 · vence em 20 dias": o que o item tem na prateleira para descartar ou usar primeiro.</summary>
+    public static string DescricaoDoLote(ValidadeProxima v, DateOnly hoje)
+        => string.Join(" · ", new[]
+        {
+            string.IsNullOrWhiteSpace(v.Lote) ? "sem lote" : $"lote {v.Lote}",
+            Quantidade(v.Quantidade),
+            SituacaoDoLote(v, hoje)
+        });
+
+    /// <summary>O teto do período da aba Movimentos: um ano. Mais que isso é exportação, não consulta.</summary>
+    public const int MaximoDiasMovimentos = 366;
+
+    /// <summary>A recusa do período da aba Movimentos, dita ao lado das datas; nulo quando o período vale.</summary>
+    public static string? RecusaDoPeriodoMovimentos(DateOnly de, DateOnly ate)
+        => ate < de ? "A data final é anterior à inicial."
+            : ate.DayNumber - de.DayNumber + 1 > MaximoDiasMovimentos ? $"Escolha um período de até {MaximoDiasMovimentos} dias."
+            : null;
+
+    /// <summary>Se o movimento pertence ao chip. "Inventário" é o acerto pela contagem (<see cref="TipoMovimentoEstoque.Ajuste"/>).</summary>
+    public static bool CasaRecorte(MovimentoEstoque m, RecorteDosMovimentos recorte) => recorte switch
+    {
+        RecorteDosMovimentos.Entradas => m.Tipo == TipoMovimentoEstoque.Entrada,
+        RecorteDosMovimentos.Saidas => m.Tipo == TipoMovimentoEstoque.Saida,
+        RecorteDosMovimentos.Perdas => m.Tipo == TipoMovimentoEstoque.Perda,
+        RecorteDosMovimentos.Inventario => m.Tipo == TipoMovimentoEstoque.Ajuste,
+        _ => true
+    };
+
+    /// <summary>Quantos movimentos do período cada chip tem.</summary>
+    public static int ContarMovimentos(IReadOnlyList<MovimentoEstoque> movimentos, RecorteDosMovimentos recorte)
+        => movimentos.Count(m => CasaRecorte(m, recorte));
+
+    /// <summary>
+    /// As linhas do registro de movimentos, na ordem que o repositório devolve (mais recente primeiro). O número
+    /// leva o sinal de <see cref="MovimentoEstoque.Delta"/> (a mesma conta do saldo e do Extrato) e a unidade do
+    /// item; o detalhe é o do Extrato. A busca casa o nome do item e o detalhe (lote, fornecedor, motivo).
+    /// </summary>
+    public static IReadOnlyList<LinhaDoMovimento> Movimentos(IReadOnlyList<MovimentoEstoque> movimentos,
+        RecorteDosMovimentos recorte, string? busca)
+    {
+        var termo = busca?.Trim();
+        var linhas = new List<LinhaDoMovimento>();
+        foreach (var m in movimentos)
+        {
+            if (!CasaRecorte(m, recorte)) continue;
+            var item = string.IsNullOrWhiteSpace(m.Item?.Nome) ? $"Item #{m.ItemEstoqueId}" : m.Item!.Nome;
+            var detalhe = Detalhe(m);
+            if (!string.IsNullOrEmpty(termo)
+                && !(item + " " + detalhe).Contains(termo, StringComparison.CurrentCultureIgnoreCase)) continue;
+            var unidade = m.Item?.Unidade;
+            var numero = m.Delta >= 0 ? $"+{Quantidade(m.Delta)}" : $"−{Quantidade(-m.Delta)}";
+            linhas.Add(new LinhaDoMovimento(
+                m.Id, m.ItemEstoqueId, m.Data, item,
+                m.Tipo == TipoMovimentoEstoque.Ajuste ? "Inventário" : RotulosEnum.De(m.Tipo),
+                string.IsNullOrWhiteSpace(unidade) ? numero : $"{numero} {unidade}",
+                m.Delta >= 0, detalhe,
+                string.IsNullOrWhiteSpace(m.CriadoPor) ? "—" : m.CriadoPor!,
+                m.Tipo == TipoMovimentoEstoque.Perda));
+        }
+        return linhas;
+    }
+
     // ==================== Custo por sessão ====================
 
     /// <summary>
@@ -339,3 +447,14 @@ public sealed class LinhaMaterialDaSessao
     public string? Quantidade { get; set; }
     public string? Lote { get; set; }
 }
+
+/// <summary>Os chips da aba Estoque: todos os itens, os que pedem reposição e os que têm lote vencendo.</summary>
+public enum RecorteDoEstoque { Todos, AbaixoDoMinimo, Vencendo }
+
+/// <summary>Os chips da aba Movimentos: tudo, ou um tipo (Inventário é o acerto pela contagem).</summary>
+public enum RecorteDosMovimentos { Todos, Entradas, Saidas, Perdas, Inventario }
+
+/// <summary>Uma linha do registro de movimentos de todos os itens, já formatada.</summary>
+public sealed record LinhaDoMovimento(
+    int MovimentoId, int ItemId, DateOnly Data, string Item, string Tipo, string Movimento, bool Acrescimo,
+    string Detalhe, string Quem, bool EhPerda);

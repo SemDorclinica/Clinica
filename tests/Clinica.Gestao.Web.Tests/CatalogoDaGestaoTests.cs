@@ -517,8 +517,10 @@ public sealed class CatalogoDaGestaoTests
     {
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto).SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos.Select(a => (Setor: i, Atalho: a))).ToList();
-        // 21/12/2026: Plano de contas, Fornecedores e Taxas e impostos viraram atalhos de Contas a pagar/receber.
-        Assert.Equal(["estoque-custo", "estoque-materiais", "fornecedores", "importar-pacientes", "plano-contas", "taxas"],
+        // 21/12/2026: Plano de contas, Fornecedores e Taxas e impostos viraram atalhos de Contas a pagar/receber, e as
+        // chaves do estoque que viraram chips (mínimo, validades, inventário) também são atalhos do setor.
+        Assert.Equal(["estoque-custo", "estoque-inventario", "estoque-materiais", "estoque-minimo", "estoque-validades",
+                "fornecedores", "importar-pacientes", "plano-contas", "taxas"],
             atalhos.Select(x => x.Atalho.Chave).Order());
         foreach (var (setor, atalho) in atalhos)
         {

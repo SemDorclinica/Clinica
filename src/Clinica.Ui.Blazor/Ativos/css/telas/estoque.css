@@ -9,6 +9,10 @@
 
 .estoque .filtros .busca-larga{flex:1 1 360px;max-width:560px}
 
+/* Os chips das abas Estoque e Movimentos (21/12/2026): o recorte, com a contagem à vista, numa linha própria acima
+   da busca. Filtro é chip, nunca aba dentro de aba. */
+.estoque .filtros .chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);flex:1 1 100%}
+
 /* Saldo no mínimo ou abaixo: o número que manda repor, na cor do alerta. */
 .saldo-baixo{color:var(--aviso-texto);font-weight:700}
 
@@ -23,8 +27,9 @@
 .estoque .resumo-aba{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size);line-height:1.5}
 .estoque .secao-aba .kpis{margin-top:0}
 
-/* Atalhos do recorte Movimentos (D23): as telas do setor que não cabem nas abas, no desenho dos atalhos da Mesa. */
-.estoque .estoque-atalhos{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);font-size:var(--text-table-size)}
+/* Atalhos da aba Movimentos (D23): as telas do setor que não cabem nas abas, no desenho dos atalhos da Mesa. */
+.estoque .estoque-atalhos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-6);font-size:var(--text-table-size);
+  padding-top:0}
 .estoque .estoque-atalhos .link{display:inline-flex;align-items:center;gap:var(--space-1)}
 .estoque .estoque-atalhos svg{width:14px;height:14px}
 @media (pointer:coarse){.estoque .estoque-atalhos .link{min-height:calc(var(--space-10) + var(--space-1))}}

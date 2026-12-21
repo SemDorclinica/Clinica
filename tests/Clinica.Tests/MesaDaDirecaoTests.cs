@@ -107,6 +107,15 @@ public sealed class MesaDaDirecaoTests
         }
     }
 
+    /// <summary>21/12/2026: o alerta do estoque abre a aba Estoque no chip dele, não a tela inteira com abas dentro.</summary>
+    [Fact]
+    public void Alerta_do_estoque_abre_no_chip_dele()
+    {
+        Assert.Equal("estoque-minimo", MesaDaDirecaoNaTela.Destino(AssuntoDirecao.EstoqueMinimo).Chave);
+        Assert.Equal("estoque-validades", MesaDaDirecaoNaTela.Destino(AssuntoDirecao.EstoqueValidade).Chave);
+        Assert.Equal("Estoque e compras", MesaDaDirecaoNaTela.Destino(AssuntoDirecao.EstoqueMinimo).Modulo);
+    }
+
     [Theory]
     [InlineData(0.12, "12% acima do mesmo trecho do mês passado")]
     [InlineData(-0.3, "30% abaixo do mesmo trecho do mês passado")]
