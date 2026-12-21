@@ -35,8 +35,9 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
         var mes = new DateOnly(hoje.Year, hoje.Month, 1);
         var primeiro = mes.AddMonths(1 - DinheiroDaClinica.MesesDeConvenio);
         var convenios = new List<(DateOnly, LinhaDoDemonstrativo)>();
-        for (var m = primeiro; m <= mes; m = m.AddMonths(1))
-            convenios.AddRange((await demonstrativos.MesAsync(m, ct)).Select(l => (m, l)));
+        // De uma vez só: mês a mês seriam doze voltas de várias idas ao banco.
+        foreach (var (m, linhas) in await demonstrativos.MesesAsync(primeiro, mes, ct))
+            convenios.AddRange(linhas.Select(l => (m, l)));
         var glosas = await repo.GlosasDoConvenioAsync(primeiro, mes, ct);
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
 
@@ -56,8 +57,8 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
     }
 
     /// <summary>
-    /// O que UM convênio ainda deve de um mês, qualquer que seja o mês: a lista de cima lê seis, e Convênios › A receber
-    /// mostra doze. Nulo = nada em aberto.
+    /// O que UM convênio ainda deve de um mês, qualquer que seja o mês: a lista de cima e Convênios › A receber
+    /// mostram doze. Nulo = nada em aberto.
     /// </summary>
     public async Task<ContaDaClinica?> ConvenioEmAbertoAsync(string convenioCodigo, DateOnly mes, DateOnly hoje, CancellationToken ct = default)
     {

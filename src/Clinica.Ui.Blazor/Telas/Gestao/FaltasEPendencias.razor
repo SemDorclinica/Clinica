@@ -189,7 +189,7 @@
     private Task AbrirDiaAsync(DateOnly dia)
     {
         Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(dia, null);
-        return IrAsync("agenda-recepcao");
+        return IrAsync("fila");
     }
 
     private async Task IrAsync(string chave)

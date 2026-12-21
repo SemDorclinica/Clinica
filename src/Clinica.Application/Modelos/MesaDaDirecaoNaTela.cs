@@ -60,11 +60,11 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", Contas),
         AssuntoDirecao.PacientesDevendo => ("contas-receber", "Ver contas a receber", Contas),
         AssuntoDirecao.DepositoAtrasado => ("contas-conferir", "Conferir depósitos", Contas),
-        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", Contas),
+        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Ver contas", Contas),
         AssuntoDirecao.MetaEmRisco => ("indicadores-metas", "Ver metas", "Resultados"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver o teto", "Resultados"),
         // D153: a lista da clínica inteira (a porta da equipe, D69), não o Meu dia de quem olha.
-        AssuntoDirecao.ProntuarioEmAberto => ("agenda-sem-evolucao", "Ver sessões", "Agenda"),
+        AssuntoDirecao.ProntuarioEmAberto => ("agenda-pendencias", "Ver sessões", "Agenda"),
         AssuntoDirecao.InfusaoAguardando or AssuntoDirecao.InfusaoSemAssinatura
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),

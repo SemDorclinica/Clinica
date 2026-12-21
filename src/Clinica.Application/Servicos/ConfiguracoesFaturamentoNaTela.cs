@@ -313,7 +313,8 @@ public static class ConfiguracoesFaturamentoNaTela
     public static DadosPrestador MesclarTuss(DadosPrestador atual, IReadOnlyDictionary<TipoCodigo, string?> tuss)
     {
         var codigos = new Dictionary<TipoCodigo, string>(atual.CodigosTuss);
-        foreach (var (tipo, codigo) in tuss)
+        // O da eletro tem o bloco dele (parâmetro próprio): regravá-lo daqui traria de volta um código já apagado.
+        foreach (var (tipo, codigo) in tuss.Where(t => t.Key != TipoCodigo.Eletroacupuntura))
             codigos[tipo] = codigo?.Trim() ?? string.Empty;
         atual.CodigosTuss = codigos;
         return atual;

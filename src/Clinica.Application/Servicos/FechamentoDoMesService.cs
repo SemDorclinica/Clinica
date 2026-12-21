@@ -122,6 +122,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
         string? operador, DateOnly hoje, CancellationToken ct = default)
         => repo.ExecutarGestaoAtomicaAsync(async () =>
         {
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "marcar a glosa do convênio");
             if (string.IsNullOrWhiteSpace(motivo)) throw new InvalidOperationException("Diga o motivo da glosa.");
             if (motivo.Trim().Length > 300) throw new InvalidOperationException("O motivo da glosa tem no máximo 300 letras.");
             if (valor <= 0m) throw new InvalidOperationException("Informe o valor que o convênio não vai pagar.");
@@ -148,6 +149,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
     public Task DesfazerGlosaAsync(int id, string? operador, CancellationToken ct = default)
         => repo.ExecutarGestaoAtomicaAsync(async () =>
         {
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "desfazer a glosa do convênio");
             var glosa = await repo.ObterGlosaDoConvenioAsync(id, ct) ?? throw new InvalidOperationException("Glosa não encontrada.");
             if (glosa.DesfeitaEm is not null) return glosa;
             glosa.DesfeitaEm = DateTime.Now;

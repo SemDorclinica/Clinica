@@ -133,8 +133,8 @@ public static class DinheiroDaClinica
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
-    /// <summary>Quantos meses de atendimento de convênio a lista olha: o atual e os cinco anteriores.</summary>
-    public const int MesesDeConvenio = 6;
+    /// <summary>Quantos meses de atendimento de convênio a lista olha: o atual e os onze anteriores, como em Convênios › A receber.</summary>
+    public const int MesesDeConvenio = 12;
 
     /// <summary>Quantas linhas do mesmo tipo o "Pede você" mostra antes de virar "Mais N contas".</summary>
     public const int MaximoPorTipoDeAcao = 5;

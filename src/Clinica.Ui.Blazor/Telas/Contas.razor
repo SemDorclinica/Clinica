@@ -494,6 +494,10 @@
         return Task.CompletedTask;
     }
 
+    protected override string[] AcoesDaTela => ["nova-conta"];
+
+    protected override Task AoPedirAcaoAsync(string acao) { NovaConta(); return Task.CompletedTask; }
+
     private void NovaConta()
     {
         if (Exigir(Permissao.EditarFinanceiro, "lançar conta")) _nova = true;

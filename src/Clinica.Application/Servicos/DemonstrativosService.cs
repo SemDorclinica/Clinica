@@ -24,6 +24,24 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
     }
 
     /// <summary>
+    /// O mesmo que <see cref="MesAsync"/> para vários meses seguidos, com UMA leitura do período: a lista de contas olha
+    /// doze meses, e mês a mês seriam dezenas de idas ao banco.
+    /// </summary>
+    public async Task<IReadOnlyList<(DateOnly Mes, IReadOnlyList<LinhaDoDemonstrativo> Linhas)>> MesesAsync(
+        DateOnly primeiro, DateOnly ultimo, CancellationToken ct = default)
+    {
+        static DateOnly MesDe(DateOnly d) => new(d.Year, d.Month, 1);
+        var inicio = MesDe(primeiro);
+        var fim = MesDe(ultimo).AddMonths(1).AddDays(-1);
+        var atendimentos = (await AtendimentosDoPeriodoAsync(inicio, fim, ct)).ToLookup(a => MesDe(a.Data));
+        var pagamentos = (await previsao.PagamentosDoConvenioNoPeriodoAsync(inicio, fim, ct)).ToLookup(p => MesDe(p.Competencia));
+        var meses = new List<(DateOnly, IReadOnlyList<LinhaDoDemonstrativo>)>();
+        for (var m = inicio; m <= fim; m = m.AddMonths(1))
+            meses.Add((m, DemonstrativosDoMes.Montar(atendimentos[m], pagamentos[m])));
+        return meses;
+    }
+
+    /// <summary>
     /// Os atendimentos de convênio REALIZADOS no mês, UM POR LINHA (decisão da direção, 18/12/2026), com
     /// os itens dentro. O valor é o de <see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/> — a
     /// mesma leitura da Produção pela tabela, da Previsão e da Mesa —, então o total do mês bate com o

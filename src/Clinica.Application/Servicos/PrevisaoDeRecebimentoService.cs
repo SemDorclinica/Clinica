@@ -166,10 +166,16 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     /// código, horário ou pacote — o que tem vínculo já está no recebido do próprio atendimento.
     /// É a fonte única do "Recebido" que a Previsão, a Mesa e os Demonstrativos mostram.
     /// </summary>
-    public async Task<IReadOnlyList<PagamentoDoConvenio>> PagamentosDoConvenioAsync(DateOnly mes, CancellationToken ct = default)
+    public Task<IReadOnlyList<PagamentoDoConvenio>> PagamentosDoConvenioAsync(DateOnly mes, CancellationToken ct = default)
     {
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
-        var lancamentos = await repo.PagamentosDeConvenioPorCompetenciaAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct);
+        return PagamentosDoConvenioNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct);
+    }
+
+    /// <summary>O mesmo que <see cref="PagamentosDoConvenioAsync"/>, para um período de competências.</summary>
+    public async Task<IReadOnlyList<PagamentoDoConvenio>> PagamentosDoConvenioNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
+        var lancamentos = await repo.PagamentosDeConvenioPorCompetenciaAsync(inicio, fim, ct);
         return lancamentos
             .Where(EhPagamentoDoConvenio)
             .Select(l => new PagamentoDoConvenio(l.Id, l.ConvenioCodigo!, l.Data, l.DataPagamento, l.Valor, l.DocumentoReferencia, l.CriadoPor))

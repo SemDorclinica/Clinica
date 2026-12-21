@@ -45,7 +45,7 @@ public static class IndiceDasConfiguracoes
             new("convenios-lista", "Convênios atendidos", "tiss operadora catálogo web service credencial juntar números das regras validade particular"),
             new("modalidades", "Modalidades de atendimento", "tipos acupuntura eletro bsv nova modalidade"),
             new("especialidades", "Especialidades de consulta", "guia interna nova especialidade"),
-            new("tuss", "Códigos TUSS", "tiss procedimento código lote")
+            new("tuss", "Códigos TUSS", "tiss procedimento código lote eletro eletroacupuntura")
         ]),
         new("integracoes", "Mensagens e integrações",
         [

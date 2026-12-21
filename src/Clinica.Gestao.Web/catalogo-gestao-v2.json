@@ -1781,6 +1781,22 @@
   },
   "acoes": [
    {
+    "id": "nova-conta",
+    "rotulo": "Nova conta a pagar ou receber",
+    "tela": "contas",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "lançar",
+     "despesa",
+     "receita",
+     "boleto",
+     "pagamento",
+     "conta"
+    ]
+   },
+   {
     "id": "receber-compra",
     "rotulo": "Receber compra",
     "tela": "estoque-compras",

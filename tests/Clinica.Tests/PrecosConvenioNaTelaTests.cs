@@ -193,16 +193,16 @@ public class PrecosConvenioNaTelaTests
     {
         PrecosConvenioNaTela.ResumoDosPrazos(5, 0, []).Should().Be("Todas com prazo informado.");
         PrecosConvenioNaTela.ResumoDosPrazos(5, 5, ["Amil", "Bradesco", "SulAmérica", "Unimed"])
-            .Should().Be("5 de 5 sem prazo. 4 tiveram atendimento neste mês e aparecem na Mesa da Direção: Amil, Bradesco, "
+            .Should().Be("5 de 5 sem prazo. 4 tiveram atendimento neste mês e aparecem na Visão geral: Amil, Bradesco, "
                          + "SulAmérica, Unimed. A outra só entra na Mesa quando tiver atendimento.");
         PrecosConvenioNaTela.ResumoDosPrazos(5, 2, ["Amil", "Unimed"])
-            .Should().Be("2 de 5 sem prazo. Todas tiveram atendimento neste mês e aparecem na Mesa da Direção: Amil, Unimed.");
+            .Should().Be("2 de 5 sem prazo. Todas tiveram atendimento neste mês e aparecem na Visão geral: Amil, Unimed.");
         PrecosConvenioNaTela.ResumoDosPrazos(5, 1, ["Amil"])
-            .Should().Be("1 de 5 sem prazo. Ela teve atendimento neste mês e aparece na Mesa da Direção: Amil.");
+            .Should().Be("1 de 5 sem prazo. Ela teve atendimento neste mês e aparece na Visão geral: Amil.");
         PrecosConvenioNaTela.ResumoDosPrazos(5, 3, [])
-            .Should().Be("3 de 5 sem prazo. Nenhuma delas teve atendimento neste mês, e a Mesa da Direção não as cita.");
+            .Should().Be("3 de 5 sem prazo. Nenhuma delas teve atendimento neste mês, e a Visão geral não as cita.");
         PrecosConvenioNaTela.ResumoDosPrazos(5, 3, ["Amil"])
-            .Should().EndWith("1 teve atendimento neste mês e aparece na Mesa da Direção: Amil. As outras só entram na Mesa quando tiverem atendimento.");
+            .Should().EndWith("1 teve atendimento neste mês e aparece na Visão geral: Amil. As outras só entram lá quando tiverem atendimento.");
     }
 
     [Fact]

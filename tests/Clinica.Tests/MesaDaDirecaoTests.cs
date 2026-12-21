@@ -85,7 +85,7 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal("contas", pauta[0].ChaveDestino);
         Assert.Equal("Contas a pagar/receber", pauta[0].Modulo); // 21/12/2026: o setor da direção (Entradas e Saídas viraram um), nunca "Financeiro"
         // D153: a pauta leva à mesma lista do cartão "Sessões sem evolução" (a da clínica).
-        Assert.Equal("agenda-sem-evolucao", pauta[1].ChaveDestino);
+        Assert.Equal("agenda-pendencias", pauta[1].ChaveDestino);
         Assert.Equal("indicadores-metas", pauta[2].ChaveDestino); // dez/2026: as metas moram na aba de Resultados
     }
 

@@ -45,7 +45,7 @@
         if (_avisos?.LinhaDoPrazo is { } linhaDoPrazo)
         {
             // O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum.
-            pendencias.Add((linhaDoPrazo, "prazos-convenio", "Informar o prazo"));
+            pendencias.Add((linhaDoPrazo, "precos-e-prazos", "Informar o prazo"));
         }
         if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
         {

@@ -155,6 +155,7 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<Acao> Acoes =
     [
+        new("nova-conta", "Nova conta a pagar ou receber", "contas", Permissao.EditarFinanceiro, "lançar, despesa, receita, boleto, pagamento, conta"),
         new("receber-compra", "Receber compra", "estoque-compras", Permissao.EditarFinanceiro, "compra, nota, fornecedor, entrada, insumo, estoque"),
         new("lancar-movimento", "Lançar movimento do estoque", "estoque-movimentos", Permissao.EditarFinanceiro, "saída, perda, entrada, baixa, insumo"),
         new("contar-estoque", "Contar estoque", "estoque-movimentos", Permissao.EditarFinanceiro, "inventário, contagem, acerto"),
