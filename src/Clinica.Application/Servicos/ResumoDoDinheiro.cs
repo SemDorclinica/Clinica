@@ -55,6 +55,20 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
         return [.. comData, .. semData];
     }
 
+    /// <summary>
+    /// O que UM convênio ainda deve de um mês, qualquer que seja o mês: a lista de cima lê seis, e Convênios › A receber
+    /// mostra doze. Nulo = nada em aberto.
+    /// </summary>
+    public async Task<ContaDaClinica?> ConvenioEmAbertoAsync(string convenioCodigo, DateOnly mes, DateOnly hoje, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        var linhas = await demonstrativos.MesAsync(inicio, ct);
+        var glosas = await repo.GlosasDoConvenioAsync(inicio, inicio, ct);
+        return DinheiroDaClinica.Montar(hoje, [], linhas.Select(l => (inicio, l)).ToList(), glosas, [],
+                new Dictionary<string, PrazoDePagamento>(), new HashSet<int>())
+            .FirstOrDefault(c => c.Convenio is { } x && string.Equals(x.Codigo, convenioCodigo, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>A aba Hoje: o dia, os próximos dias, quem deve e o que pede ação.</summary>
     public async Task<DinheiroDeHoje> HojeAsync(DateOnly hoje, int dias, CancellationToken ct = default)
     {

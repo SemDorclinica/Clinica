@@ -29,7 +29,7 @@
         {
             <section class="receber-diferenca" aria-label="Diferença">
                 <h3>Faltam @Formato.Dinheiro(falta). O que fazer com a diferença?</h3>
-                <DestinoDaDiferencaCampo @bind-Destino="_destino" @bind-Motivo="_motivo" Travado="@_pago" />
+                <DestinoDaDiferencaCampo @bind-Glosa="_glosa" @bind-Motivo="_motivo" Travado="@_pago" />
             </section>
         }
         <Aviso Tom="@(_pago ? "atencao" : "erro")" Texto="@_mensagem" />
@@ -49,9 +49,9 @@
 
     private string? _valor, _referencia, _motivo, _mensagem, _erroValor;
     private DateOnly? _data = Hoje;
-    private DestinoDaDiferenca? _destino;
     /// <summary>O pagamento já entrou e só a glosa falhou: gravar de novo lançaria o dinheiro duas vezes.</summary>
     private bool _ocupado, _pago;
+    private bool _glosa;
 
     private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
@@ -67,8 +67,8 @@
         _mensagem = _erroValor = null;
         if (!LeituraDeValores.TentarLerDecimal(_valor ?? "", out var valor) || valor <= 0m) { _erroValor = "Informe o valor que entrou (ex.: 1.250,00)."; return; }
         if (_data is not { } data) { _mensagem = "Informe o dia do crédito."; return; }
-        var destino = Falta is null ? null : _destino;
-        if (destino is not null && string.IsNullOrWhiteSpace(_motivo)) { _mensagem = "Escreva o motivo da diferença, ou deixe em aberto."; return; }
+        var glosa = Falta is not null && _glosa;
+        if (glosa && string.IsNullOrWhiteSpace(_motivo)) { _mensagem = "Escreva o motivo da glosa, ou deixe em aberto."; return; }
         try
         {
             _ocupado = true;
@@ -77,11 +77,11 @@
                 await escopo.ServiceProvider.GetRequiredService<DemonstrativosService>().RegistrarPagamentoAsync(
                     Linha.ConvenioCodigo, Linha.Mes, data, valor, _referencia, SessaoUsuario.Atual.Operador, Hoje);
             _pago = true;
-            if (destino is { } d)
+            if (glosa)
             {
                 using var escopo = Escopos.CreateScope();
                 await escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>()
-                    .EncerrarAsync(Linha.ConvenioCodigo, Linha.Mes, d, _motivo!, Hoje, SessaoUsuario.Atual.Operador);
+                    .MarcarGlosaAsync(Linha.ConvenioCodigo, Linha.Mes, _motivo!, Hoje, SessaoUsuario.Atual.Operador);
             }
             await AoConcluir.InvokeAsync();
         }
@@ -89,7 +89,7 @@
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — pagamento do convênio não pôde ser registrado", ex);
             _mensagem = _pago
-                ? $"O pagamento foi registrado, mas a diferença continua em aberto: {FalhaNaTela.Frase(ex)} Marque a diferença na linha do convênio."
+                ? $"O pagamento foi registrado, mas a diferença continua em aberto: {FalhaNaTela.Frase(ex)} Marque a glosa na linha do convênio."
                 : FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }

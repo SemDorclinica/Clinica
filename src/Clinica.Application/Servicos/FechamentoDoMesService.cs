@@ -126,8 +126,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
             if (motivo.Trim().Length > 300) throw new InvalidOperationException("O motivo da glosa tem no máximo 300 letras.");
             if (valor <= 0m) throw new InvalidOperationException("Informe o valor que o convênio não vai pagar.");
             valor = Math.Round(valor, 2, MidpointRounding.AwayFromZero);
-            var aberto = (await resumo.EmAbertoAsync(hoje, ct)).Contas.FirstOrDefault(c => c.Convenio is { } x
-                && x.Mes == Primeiro(mes) && string.Equals(x.Codigo, convenioCodigo, StringComparison.OrdinalIgnoreCase))
+            var aberto = await resumo.ConvenioEmAbertoAsync(convenioCodigo, mes, hoje, ct)
                 ?? throw new InvalidOperationException("Este convênio não tem mais diferença em aberto neste mês. Atualize a tela.");
             if (valor > aberto.Falta)
                 throw new InvalidOperationException($"A glosa não pode passar do que falta: {DinheiroDaClinica.Reais(aberto.Falta)}.");

@@ -50,7 +50,7 @@ public sealed class PrecoConvenioService
     /// convênio" não existia em nenhum dos dois.
     /// </summary>
     public const string OndeSeCadastraOPreco =
-        "Gestão › Convênios › Tabela de preço (no menu antigo: Gestão › Tabela de preços › Convênios)";
+        "Gestão › Convênios › Preços e prazos (no menu antigo: Gestão › Tabela de preços › Convênios)";
 
     private readonly IClinicaRepositorio _repo;
     // Desempenho: a tabela de ativos é lida UMA vez por operação. Resolver uma lista de guias, sessões

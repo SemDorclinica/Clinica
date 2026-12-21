@@ -53,6 +53,16 @@ public class EletroEPetrobrasDoConveniosTests : IDisposable
     }
 
     [Fact]
+    public async Task Apagar_o_TUSS_da_eletro_apaga_tambem_a_copia_que_os_codigos_do_prestador_guardam()
+    {
+        await _parametros.SalvarTussDaEletroAsync("31601022");
+        // O Salvar dos códigos TUSS grava tudo o que a tela mostra, a eletro junto.
+        await _parametros.SalvarPrestadorAsync(await _parametros.ObterPrestadorAsync());
+        await _parametros.SalvarTussDaEletroAsync("");
+        (await _parametros.ObterPrestadorAsync()).CodigoTuss(TipoCodigo.Eletroacupuntura).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task O_prestador_do_lote_real_nunca_leva_a_eletro_com_o_TUSS_da_acupuntura()
     {
         await _parametros.SalvarPrestadorAsync(new DadosPrestador

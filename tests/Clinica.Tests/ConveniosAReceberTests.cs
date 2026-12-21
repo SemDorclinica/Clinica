@@ -44,10 +44,11 @@ public sealed class ConveniosAReceberTests : IDisposable
     };
 
     private static PainelDoAReceber Painel(IEnumerable<AtendimentoNoDemonstrativo> atendimentos, IEnumerable<PagamentoDoConvenio>? pagos = null,
-        Dictionary<string, DiferencaEncerrada>? encerradas = null, DateOnly? mes = null, DateOnly? hoje = null)
-        => ConveniosAReceberNaTela.Montar(mes ?? Nov, hoje ?? Hoje, atendimentos, pagos ?? [], Prazos, encerradas ?? []);
+        IEnumerable<GlosaDoConvenioNoMes>? glosas = null, DateOnly? mes = null, DateOnly? hoje = null)
+        => ConveniosAReceberNaTela.Montar(mes ?? Nov, hoje ?? Hoje, atendimentos, pagos ?? [], Prazos, glosas ?? []);
 
-    private static DiferencaEncerrada Glosa(decimal valor) => new(DestinoDaDiferenca.Glosa, valor, "sem autorização", new DateTime(2026, 12, 21), "Teste");
+    private static GlosaDoConvenioNoMes Glosa(decimal valor, DateOnly? mes = null)
+        => new() { Id = 1, ConvenioCodigo = "Amil", Mes = mes ?? Nov, Valor = valor, Motivo = "sem autorização", CriadaPor = "Teste" };
 
     [Fact]
     public void O_mes_vence_no_ultimo_dia_mais_o_prazo_e_sem_data_conhecida_nada_atrasa()
@@ -73,7 +74,7 @@ public sealed class ConveniosAReceberTests : IDisposable
     {
         var (produzido, pago, glosa) = ((decimal)tabela, (decimal)entrou, (decimal)tirou);
         var linha = Painel([Atendido(1, "Amil", new(2026, 11, 10), produzido)], pago > 0m ? [Pago("Amil", Nov, pago)] : [],
-            glosa > 0m ? new() { ["Amil|2026-11"] = Glosa(glosa) } : null).DoMes.Single();
+            glosa > 0m ? [Glosa(glosa)] : null).DoMes.Single();
 
         linha.Situacao.Should().Be(situacao);
         linha.Aberto.Should().Be((decimal)aberto);
@@ -129,19 +130,20 @@ public sealed class ConveniosAReceberTests : IDisposable
         (antes.Situacao, antes.Aberto).Should().Be((SituacaoDoAReceber.PagouMenos, 20m));
         var lancamentos = await _db.Lancamentos.AsNoTracking().CountAsync();
 
-        await FluentActions.Awaiting(() => servico.EncerrarAsync("Amil", Nov, DestinoDaDiferenca.Glosa, "  ", Hoje, "Teste"))
+        await FluentActions.Awaiting(() => servico.MarcarGlosaAsync("Amil", Nov, "  ", Hoje, "Teste"))
             .Should().ThrowAsync<InvalidOperationException>().WithMessage("*motivo*");
-        await servico.EncerrarAsync("Amil", Nov, DestinoDaDiferenca.Glosa, "sem autorização", Hoje, "Teste");
+        var glosa = await servico.MarcarGlosaAsync("Amil", Nov, "sem autorização", Hoje, "Teste");
         var depois = (await servico.PainelAsync(Nov, Hoje)).DoMes.Single();
         (depois.Situacao, depois.Aberto, depois.Baixado, depois.Recebido).Should().Be((SituacaoDoAReceber.Encerrado, 0m, 20m, 130m));
         (await _db.Lancamentos.AsNoTracking().CountAsync()).Should().Be(lancamentos, "a glosa não é dinheiro: não lança nada");
-        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == ConveniosAReceberService.AcaoEncerrou).Select(e => e.Detalhe).SingleAsync())
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "GlosaDoConvenioMarcada").Select(e => e.Detalhe).SingleAsync())
             .Should().Contain("sem autorização");
-        (await _db.Auditoria.AsNoTracking().AnyAsync(e => e.Acao == AuditoriaDeConfiguracao.Acao)).Should().BeFalse("a decisão tem o evento dela");
+        (await _db.Auditoria.AsNoTracking().AnyAsync(e => e.Acao == AuditoriaDeConfiguracao.Acao)).Should().BeFalse("a glosa não mora em configuração");
 
-        await servico.ReabrirAsync("Amil", Nov, "Teste");
+        await servico.DesfazerGlosaAsync(glosa.Id, "Teste");
         (await servico.PainelAsync(Nov, Hoje)).DoMes.Single().Aberto.Should().Be(20m);
-        await FluentActions.Awaiting(() => servico.ReabrirAsync("Amil", Nov, "Teste")).Should().ThrowAsync<InvalidOperationException>();
+        await servico.DesfazerGlosaAsync(glosa.Id, "Teste");
+        (await _db.Auditoria.AsNoTracking().CountAsync(e => e.Acao == "GlosaDoConvenioDesfeita")).Should().Be(1, "o segundo clique não desfaz de novo");
     }
 
     [Fact]
@@ -150,11 +152,59 @@ public sealed class ConveniosAReceberTests : IDisposable
         var servico = await ComUmaConsultaAsync(150m);
         await new ParametrosService(new ClinicaRepositorio(_db)).DefinirPrazoDePagamentoAsync("Amil", 30, "Atendimento");
 
-        await FluentActions.Awaiting(() => servico.EncerrarAsync("Amil", Nov, DestinoDaDiferenca.Perda, "engano", Hoje, "Teste"))
+        await FluentActions.Awaiting(() => servico.MarcarGlosaAsync("Amil", Nov, "engano", Hoje, "Teste"))
             .Should().ThrowAsync<InvalidOperationException>().WithMessage("*no prazo*");
-        await servico.EncerrarAsync("Amil", Nov, DestinoDaDiferenca.Perda, "convênio encerrou o contrato", new DateOnly(2027, 1, 5), "Teste");
+        await servico.MarcarGlosaAsync("Amil", Nov, "convênio encerrou o contrato", new DateOnly(2027, 1, 5), "Teste");
         (await servico.PainelAsync(Nov, new DateOnly(2027, 1, 5))).DoMes.Single().Situacao.Should().Be(SituacaoDoAReceber.Encerrado);
     }
+
+    [Fact]
+    public async Task A_glosa_marcada_em_Contas_aparece_aqui_e_a_daqui_aparece_em_Contas()
+    {
+        var servico = await ComUmaConsultaAsync(150m);
+        await Demonstrativos().RegistrarPagamentoAsync("Amil", Nov, new(2026, 12, 18), 100m, "2026/11", "Teste", Hoje);
+
+        // Em Contas, só uma parte: o resto continua em aberto nas duas telas.
+        await Fechamento().MarcarGlosaAsync("Amil", Nov, 30m, "sem autorização", "Teste", Hoje);
+        var linha = (await servico.PainelAsync(Nov, Hoje)).DoMes.Single();
+        (linha.Situacao, linha.Baixado, linha.Aberto).Should().Be((SituacaoDoAReceber.PagouMenos, 30m, 20m));
+        (await Resumo().EmAbertoAsync(Hoje)).Contas.Single(c => c.Convenio is not null).Falta.Should().Be(20m);
+
+        // Aqui, o resto: some de Contas, e as duas glosas ficam na linha, cada uma com o seu motivo.
+        await servico.MarcarGlosaAsync("Amil", Nov, "recurso negado", Hoje, "Teste");
+        (await Resumo().EmAbertoAsync(Hoje)).Contas.Should().NotContain(c => c.Convenio != null);
+        linha = (await servico.PainelAsync(Nov, Hoje)).DoMes.Single();
+        linha.Glosas.Select(g => (g.Valor, g.Motivo)).Should().Equal((30m, "sem autorização"), (20m, "recurso negado"));
+
+        // Desfazer uma não mexe na outra.
+        await servico.DesfazerGlosaAsync(linha.Glosas[0].Id, "Teste");
+        (await Resumo().EmAbertoAsync(Hoje)).Contas.Single(c => c.Convenio is not null).Falta.Should().Be(30m);
+    }
+
+    [Fact]
+    public async Task O_mes_antigo_que_a_tela_mostra_tambem_aceita_a_glosa()
+    {
+        // Contas lista seis meses de convênio e esta tela, doze: a glosa vale para os dois.
+        var servico = await ComUmaConsultaAsync(150m);
+        var depois = new DateOnly(2027, 8, 10);
+        await new ParametrosService(new ClinicaRepositorio(_db)).DefinirPrazoDePagamentoAsync("Amil", 30, "Atendimento");
+        (await servico.PainelAsync(new(2027, 8, 1), depois)).Anteriores.Should().ContainSingle(l => l.Mes == Nov);
+
+        await servico.MarcarGlosaAsync("Amil", Nov, "contrato encerrado", depois, "Teste");
+        (await servico.PainelAsync(new(2027, 8, 1), depois)).Anteriores.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_glosa_so_vale_para_o_mes_e_o_convenio_dela()
+    {
+        var painel = Painel([Atendido(1, "Amil", new(2026, 11, 3), 100m), Atendido(2, "Petrobras", new(2026, 11, 3), 100m)],
+            [Pago("Amil", Nov, 80m), Pago("Petrobras", Nov, 80m)], [Glosa(20m, new(2026, 10, 1)), Glosa(20m)]);
+        painel.DoMes.Single(l => l.ConvenioCodigo == "Amil").Situacao.Should().Be(SituacaoDoAReceber.Encerrado);
+        painel.DoMes.Single(l => l.ConvenioCodigo == "Petrobras").Aberto.Should().Be(20m);
+    }
+
+    private ResumoDoDinheiro Resumo() => new(new ClinicaRepositorio(_db), Demonstrativos(), new ParametrosService(new ClinicaRepositorio(_db)));
+    private FechamentoDoMesService Fechamento() => new(new ClinicaRepositorio(_db), Resumo());
 
     private DemonstrativosService Demonstrativos()
     {
@@ -175,6 +225,6 @@ public sealed class ConveniosAReceberTests : IDisposable
         var lancado = await new AtendimentoService(repo).LancarAsync(paciente.Id, new DateOnly(2026, 11, 10), ModalidadeAtendimento.AcupunturaSimples);
         foreach (var c in lancado.Atendimento.Codigos.Skip(1)) c.Status = StatusCodigo.NaoAplicavel;
         await repo.SalvarAsync();
-        return new ConveniosAReceberService(repo, Demonstrativos(), new ParametrosService(repo));
+        return new ConveniosAReceberService(repo, Demonstrativos(), new ParametrosService(repo), Fechamento());
     }
 }
