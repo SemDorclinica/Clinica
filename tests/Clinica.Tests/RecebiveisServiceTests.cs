@@ -88,6 +88,37 @@ public class RecebiveisServiceTests : IDisposable
         depositos[0].Quantidade.Should().Be(2);
     }
 
+    /// <summary>
+    /// Homologação 21/12/2026: "HML Maquininha Ficticia" e "hml maquininha ficticia" viravam dois depósitos no mesmo
+    /// dia. A grafia não muda a adquirente: o lote é um só, com o nome mais usado nas vendas dele.
+    /// </summary>
+    [Fact]
+    public async Task Deposito_JuntaAMesmaAdquirenteEscritaDeJeitosDiferentes()
+    {
+        await CriarTaxaAsync("Stone", 3m, dias: 30, ModalidadeCartao.CreditoAVista);
+        await VenderNoCreditoAsync(100m, Hoje, "Stone");
+        await VenderNoCreditoAsync(200m, Hoje, "stone");
+        await VenderNoCreditoAsync(50m, Hoje, "Stone ");
+
+        var depositos = await _recebiveis.EsperadosAsync(Hoje.AddDays(60));
+
+        depositos.Should().ContainSingle();
+        depositos[0].Adquirente.Should().Be("Stone");
+        depositos[0].Quantidade.Should().Be(3);
+        depositos[0].Bruto.Should().Be(350m);
+    }
+
+    [Theory]
+    [InlineData("HML Maquininha Ficticia", "hml maquininha ficticia")]
+    [InlineData("Maquininha Fictícia", "MAQUININHA  FICTICIA")]
+    [InlineData(" Stone", "stone ")]
+    public void A_chave_da_adquirente_ignora_maiuscula_acento_e_espaco(string um, string outro)
+        => RecebiveisService.ChaveDaAdquirente(um).Should().Be(RecebiveisService.ChaveDaAdquirente(outro));
+
+    [Fact]
+    public void A_chave_da_adquirente_separa_adquirentes_de_verdade()
+        => RecebiveisService.ChaveDaAdquirente("Stone").Should().NotBe(RecebiveisService.ChaveDaAdquirente("Cielo"));
+
     [Fact]
     public async Task Deposito_SeparaAdquirentesDiferentes()
     {

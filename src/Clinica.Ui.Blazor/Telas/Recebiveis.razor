@@ -15,11 +15,11 @@
 
 <div class="pagina recebiveis @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Recebíveis" Titulo="Recebíveis de cartão"
-                     Subtitulo="Previsão e conferência dos créditos de cada contrato, já descontadas as taxas.">
+                     Subtitulo="Previsão e conferência dos depósitos de cada contrato, já descontadas as taxas.">
         <label class="horizonte">
             <span>Horizonte</span>
             <select class="campo" value="@_horizonte" @onchange="TrocarHorizonteAsync" aria-label="Horizonte em dias">
-                @foreach (var h in RecebiveisNaTela.Horizontes) { <option value="@h">@h dias</option> }
+                @foreach (var h in RecebiveisNaTela.Horizontes) { <option value="@h">Próximos @h dias</option> }
             </select>
         </label>
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando"><Icone Nome="atualizar" />Atualizar</button>
@@ -130,6 +130,25 @@
                 </div>
             </div>
 
+            @if (_datasErradas.Count > 0)
+            {
+                @* B7: a confirmação com o dia do depósito antes da venda continua aqui para poder ser desfeita, mas à parte —
+                   ela não é "dos últimos 30 dias" (homologação 21/12/2026). *@
+                <div class="recebiveis-datas-erradas">
+                    <Aviso Tom="atencao" Texto="@($"{RecebiveisNaTela.TituloDasDatasErradas(_datasErradas.Count)}: desfaça e confirme de novo no dia certo.")" />
+                    <div class="tabela-rolagem">
+                        <table class="lista">
+                            <thead>
+                                <tr><th>Adquirente / depósito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in _datasErradas) { @LinhaConfirmada(d, true) }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
             @if (_confirmados.Count == 0)
             {
                 <EstadoVazio Titulo="@($"Nenhum depósito confirmado nos últimos {RecebiveisNaTela.DiasConfirmados} dias")" Icone="historico"
@@ -140,28 +159,10 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Adquirente / crédito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
+                            <tr><th>Adquirente / depósito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
                         </thead>
                         <tbody>
-                            @foreach (var d in _confirmados)
-                            {
-                                var chave = $"confirmado|{d.Adquirente}|{d.Creditado:yyyy-MM-dd}";
-                                var aberto = _abertos.Contains(chave);
-                                <tr class="@(aberto ? "aberto" : null)" @key="chave">
-                                    <td>
-                                        @(AbrirDeposito(chave, aberto, $"{d.Adquirente} · caiu em {Formato.Data(d.Creditado)}", d.Creditos.Count))
-                                        <span class="secundario @(RecebiveisNaTela.Atrasou(d) ? "alerta-aviso" : null)">@RecebiveisNaTela.DetalheDoConfirmado(d)</span>
-                                    </td>
-                                    <td class="direita numero"><strong>@Formato.Dinheiro(d.Liquido)</strong></td>
-                                    <td class="direita">
-                                        <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeEditar)" @onclick="() => DesfazerAsync(d)"><Icone Nome="historico" />Desfazer</button>
-                                    </td>
-                                </tr>
-                                @if (aberto && d.Creditos.Count > 0)
-                                {
-                                    <tr class="recebiveis-creditos" @key="@(chave + "|creditos")"><td colspan="3">@TabelaDeCreditos(d.Creditos)</td></tr>
-                                }
-                            }
+                            @foreach (var d in _confirmados) { @LinhaConfirmada(d, false) }
                         </tbody>
                     </table>
                 </div>
@@ -178,7 +179,10 @@
     private DateOnly? _dataCredito = DateOnly.FromDateTime(DateTime.Today);
 
     private List<DepositoEsperado> _depositos = [];
+    /// <summary>Os confirmados com o dia do depósito DENTRO da janela da aba (os últimos 30 dias).</summary>
     private List<DepositoConfirmado> _confirmados = [];
+    /// <summary>Os confirmados com data errada (B7, antes da venda): fora da contagem e da frase, num bloco à parte.</summary>
+    private List<DepositoConfirmado> _datasErradas = [];
     /// <summary>Os depósitos abertos nas vendas, pela chave (aba + adquirente + dia): sobrevivem ao Atualizar.</summary>
     private readonly HashSet<string> _abertos = [];
     private ResumoRecebiveis? _resumo;
@@ -220,6 +224,34 @@
                     title="@RecebiveisNaTela.VerCreditos(creditos, aberto)" @onclick="() => Alternar(chave)">
                 <Icone Nome="@(aberto ? "abaixo" : "direita")" /><span class="principal">@rotulo</span>
             </button>
+        }
+    };
+
+    /// <summary>Uma linha da aba "Já caíram": o depósito, o atraso (ou a data errada), o líquido e o Desfazer.</summary>
+    private RenderFragment LinhaConfirmada(DepositoConfirmado d, bool dataErrada) => __builder =>
+    {
+        var chave = $"confirmado|{d.Adquirente}|{d.Creditado:yyyy-MM-dd}";
+        var aberto = _abertos.Contains(chave);
+        <tr class="@(aberto ? "aberto" : null)" @key="chave">
+            <td>
+                @(AbrirDeposito(chave, aberto, $"{d.Adquirente} · caiu em {Formato.Data(d.Creditado)}", d.Creditos.Count))
+                @if (dataErrada)
+                {
+                    <span class="secundario alerta-atraso">@RecebiveisNaTela.DetalheDaDataErrada(d)</span>
+                }
+                else
+                {
+                    <span class="secundario @(RecebiveisNaTela.Atrasou(d) ? "alerta-aviso" : null)">@RecebiveisNaTela.DetalheDoConfirmado(d)</span>
+                }
+            </td>
+            <td class="direita numero"><strong>@Formato.Dinheiro(d.Liquido)</strong></td>
+            <td class="direita">
+                <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeEditar)" @onclick="() => DesfazerAsync(d)"><Icone Nome="historico" />Desfazer</button>
+            </td>
+        </tr>
+        @if (aberto && d.Creditos.Count > 0)
+        {
+            <tr class="recebiveis-creditos" @key="@(chave + "|creditos")"><td colspan="3">@TabelaDeCreditos(d.Creditos)</td></tr>
         }
     };
 
@@ -278,10 +310,11 @@
 
             var resumo = RecebiveisService.Resumir(esperados, hoje);
             _depositos = esperados.ToList();
-            _confirmados = confirmados.ToList();
+            _confirmados = confirmados.Where(d => !RecebiveisNaTela.ForaDaJanela(d, hoje)).ToList();
+            _datasErradas = confirmados.Where(d => RecebiveisNaTela.ForaDaJanela(d, hoje)).ToList();
             _resumo = resumo;
             _resumoPrevistos = RecebiveisNaTela.ResumoDosPrevistos(esperados.Count, resumo);
-            _resumoConfirmados = RecebiveisNaTela.ResumoDosConfirmados(confirmados, RecebiveisNaTela.DiasConfirmados);
+            _resumoConfirmados = RecebiveisNaTela.ResumoDosConfirmados(_confirmados, RecebiveisNaTela.DiasConfirmados);
             _naoVerificado = false;
             _carregou = true;
         }
@@ -295,6 +328,7 @@
             _resumo = null;
             _depositos = [];
             _confirmados = [];
+            _datasErradas = [];
         }
         finally
         {

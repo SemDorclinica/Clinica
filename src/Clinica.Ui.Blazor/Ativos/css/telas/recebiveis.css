@@ -48,3 +48,5 @@
   .recebiveis tr.recebiveis-creditos > td{padding:var(--space-2) 0}
   .recebiveis .abrir-deposito + .secundario{padding-left:0}
 }
+/* As confirmações com a data do depósito errada (B7): acima da lista da janela, à parte. */
+.recebiveis .recebiveis-datas-erradas{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4) var(--space-6)}
