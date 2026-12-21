@@ -57,9 +57,13 @@ public sealed class FechamentoCaixaService
 
     public FechamentoCaixaService(IClinicaRepositorio repo) => _repo = repo;
 
-    /// <summary>Impede reescrever a gaveta já conferida sem reabertura auditada.</summary>
+    /// <summary>
+    /// Impede reescrever a gaveta já conferida sem reabertura auditada. O MÊS fechado (dez/2026) vale para qualquer forma
+    /// de pagamento e é cobrado aqui porque toda gravação de dinheiro realizado já passa por este ponto.
+    /// </summary>
     public async Task ExigirDiaAbertoAsync(DateOnly dia, FormaPagamento? forma, CancellationToken ct = default)
     {
+        await FechamentoDoMesService.ExigirMesAbertoAsync(_repo, dia, ct);
         if (forma == FormaPagamento.Dinheiro && await _repo.FechamentoCaixaDoDiaAsync(dia, ct) is { Reaberto: false })
             throw new InvalidOperationException(RecusaDiaConferido(dia,
                 SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro)));

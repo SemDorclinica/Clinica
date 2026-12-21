@@ -402,6 +402,9 @@ public sealed class FinanceiroService
         if (lancamento.Status == StatusLancamento.Cancelado)
             throw new InvalidOperationException("Este lançamento está cancelado: a categoria dele não conta mais em lugar nenhum.");
         if (lancamento.CategoriaFinanceiraId == categoriaId) return lancamento;
+        // Trocar a categoria do que já aconteceu muda o resultado do mês; no mês fechado, só depois de reabrir.
+        if (lancamento.Status == StatusLancamento.Realizado)
+            await FechamentoDoMesService.ExigirMesAbertoAsync(_repo, lancamento.DataPagamento ?? lancamento.Data, ct);
 
         CategoriaFinanceira? nova = null;
         if (categoriaId is { } id)

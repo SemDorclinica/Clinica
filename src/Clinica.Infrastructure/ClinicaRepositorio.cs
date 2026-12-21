@@ -4171,6 +4171,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task<IReadOnlyList<LancamentoFinanceiro>> PrevistosSemVencimentoAsync(CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Categoria).Include(l => l.Paciente) // quem e o quê, nas Contas da Gestão (dez/2026)
             .Where(l => l.Status == StatusLancamento.Previsto && l.DataVencimento == null)
             .OrderBy(l => l.Data).ThenBy(l => l.Id)
             .ToListAsync(ct);
@@ -4212,6 +4213,36 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.Data >= inicio && f.Data <= fim)
             .OrderByDescending(f => f.Data).ThenByDescending(f => f.Id)
             .ToListAsync(ct);
+
+    // ---- Fechar o mês e glosa do convênio pelo mês (dez/2026) ----
+
+    public Task<FechamentoDoMes?> FechamentoVigenteDoMesAsync(DateOnly mes, CancellationToken ct = default)
+        // Rastreado: a reabertura marca justamente este.
+        => _db.FechamentosDoMes
+            .Where(f => f.Mes == mes && f.ReabertoEm == null)
+            .OrderByDescending(f => f.Id)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task AdicionarFechamentoDoMesAsync(FechamentoDoMes fechamento, CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AddAsync(fechamento, ct);
+
+    public async Task<IReadOnlyList<FechamentoDoMes>> FechamentosDoMesAsync(CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AsNoTracking()
+            .OrderByDescending(f => f.Mes).ThenByDescending(f => f.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<GlosaDoConvenioNoMes>> GlosasDoConvenioAsync(
+        DateOnly de, DateOnly ate, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AsNoTracking()
+            .Where(g => g.DesfeitaEm == null && g.Mes >= de && g.Mes <= ate)
+            .OrderBy(g => g.Mes).ThenBy(g => g.Id)
+            .ToListAsync(ct);
+
+    public Task<GlosaDoConvenioNoMes?> ObterGlosaDoConvenioAsync(int glosaId, CancellationToken ct = default)
+        => _db.GlosasDoConvenioNoMes.FirstOrDefaultAsync(g => g.Id == glosaId, ct);
+
+    public async Task AdicionarGlosaDoConvenioAsync(GlosaDoConvenioNoMes glosa, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AddAsync(glosa, ct);
 
     // ---- Contas a pagar e a receber (parcela 12) ----
 
