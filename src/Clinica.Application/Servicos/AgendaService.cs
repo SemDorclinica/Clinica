@@ -1768,7 +1768,8 @@ public sealed class AgendaService
             // A âncora de "a sessão ACONTECEU" (parcela 70): com a guia nascendo na marcação,
             // existir atendimento deixou de significar sessão realizada — quem significa é
             // este carimbo, e os leitores de BI/rentabilidade/retenção ancoram nele.
-            atendimento.RealizadoEm ??= DateTime.Now;
+            // Concluída num dia posterior (a evolução pendente, dez/2026), o carimbo é do dia do horário.
+            atendimento.RealizadoEm ??= RegraDoDiaDaSessao.MomentoDoRealizado(ag, DateTime.Now);
 
             // Efeitos de PRESENÇA que entram no mesmo commit (NCs reabertas)…
             // Recuperar uma sessão histórica não significa que o paciente voltou hoje.
