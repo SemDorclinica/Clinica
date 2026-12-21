@@ -21,7 +21,22 @@ public sealed partial class AtendimentoTabletTests
         Assert.True(f.GetProperty("recepcaoDetalhe").GetProperty("contaAReceberRegistrada").GetBoolean());
         Assert.False(f.GetProperty("recepcaoDetalhe").GetProperty("recebimentoRegistrado").GetBoolean());
         Assert.DoesNotContain("123.45",f.ToString());
-        Assert.Single(Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("recepcao").EnumerateArray());
+        // 21/12/2026 (o dono: "Guias não é baseamento para nada"): a sessão de convênio com a guia sem baixa
+        // não é pendência de quem atende; a cobrança a conferir é só a da sessão sem convênio, pacote nem caixa.
+        Assert.Empty(Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("recepcao").EnumerateArray());
+    }
+    [Fact] public async Task Cobranca_a_conferir_e_a_sessao_particular_sem_pacote_nem_caixa_e_nunca_diz_guia()
+    {
+        await Preparar();horario.Particular=true;await db.SaveChangesAsync();
+        await svc.SalvarAsync(sessao,horario.Id,(await Pedido()) with {Finalizar=true,HouveEnfermagem=false},default);
+        var pendente=Assert.Single(Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("recepcao").EnumerateArray());
+        Assert.Equal(0,pendente.GetProperty("guiasSemBaixa").GetInt32());   // o campo fica, pelo contrato, sempre 0
+        var f=Json(await svc.AbrirAsync(sessao,horario.Id,default)).GetProperty("faturamento");
+        Assert.DoesNotContain("guia",f.GetProperty("recepcao").GetString()!,StringComparison.OrdinalIgnoreCase);
+        db.Lancamentos.Add(new() {AtendimentoId=horario.AtendimentoId,PacienteId=horario.PacienteId,
+            Tipo=TipoLancamento.Entrada,Status=StatusLancamento.Previsto,Valor=80m,Data=svc.Hoje,Descricao="Teste fictício"});
+        await db.SaveChangesAsync();
+        Assert.Empty(Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("recepcao").EnumerateArray());
     }
     [Fact] public async Task Modelo_reutilizavel_nao_sobrescreve_modelo_existente()
     {
