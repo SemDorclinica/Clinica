@@ -357,7 +357,7 @@ window.gestaoWeb = {
   let caido = false, rastreando = false, despachou = false, sequencia = 0;
   let perdeuClique = false, mudouNaQueda = false, ultimaMudanca = 0;
   const pendentes = new Map(); // campo → { input: n, change: n }: o último envio de cada tipo ainda sem resposta
-  const cliques = new Set(); // { alvo, mudou }: clique que saiu e o servidor ainda não respondeu
+  const cliques = new Set(); // { alvo, lugar, mudou }: clique que saiu e o servidor ainda não respondeu
   const marcar = (el, tipo) => {
     const p = pendentes.get(el) || {};
     p[tipo] = ++sequencia;
@@ -365,11 +365,22 @@ window.gestaoWeb = {
     return p[tipo];
   };
 
-  // Mudou algo na tela depois do clique (fora dos avisos)? Então o servidor respondeu a ele, mesmo que a
+  // Mudou algo no lugar do clique depois dele (fora dos avisos)? Então o servidor respondeu a ele, mesmo que a
   // resposta da chamada tenha se perdido na queda: o redesenho que não chegou é reenviado na volta.
+  // D192 (homologação do PR 112): o lugar é a janela em que o botão está ou, fora de janela, a tela dele. O
+  // resto da moldura muda sozinho (o chat da equipe redesenha a cada 4 s, o sino conta) e não responde ao
+  // clique: contado, ele apagava o aviso do Salvar perdido. Também respondem um aviso novo da pilha
+  // ("Paciente cadastrado.") e o lugar que saiu da tela (a janela fechou).
+  const lugarDo = alvo => alvo.closest('.modal, [role="dialog"]') || alvo.closest('.palco-tela') || document.body;
+  const avisoNovo = n => n.nodeType === 1 && n.matches('.notificacao') && !n.matches('.aviso-da-queda');
   const observador = new MutationObserver(registros => {
     const daTela = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].some(n => !doAviso(n)) : !doAviso(r.target);
-    if (registros.some(daTela)) cliques.forEach(c => { c.mudou = true; });
+    const naTela = registros.filter(daTela);
+    if (!naTela.length) return;
+    const aviso = naTela.some(r => r.type === 'childList' && [...r.addedNodes].some(avisoNovo));
+    cliques.forEach(c => {
+      if (!c.mudou) c.mudou = aviso || !c.lugar.isConnected || naTela.some(r => c.lugar.contains(r.target));
+    });
   });
 
   // Letra perdida ao digitar depressa (homologação da nova Gestão, 21/12/2026: "Teste da nova Gestão" gravou
@@ -422,7 +433,7 @@ window.gestaoWeb = {
           if (!p.input && !p.change) pendentes.delete(alvo);
         };
       } else if (alvo && (e.type === 'click' || e.type === 'submit') && !campo(alvo) && !doAviso(alvo)) {
-        const clique = { alvo, mudou: false };
+        const clique = { alvo, lugar: lugarDo(alvo), mudou: false };
         cliques.add(clique);
         observador.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
         respondeu = () => soltarClique(clique);
