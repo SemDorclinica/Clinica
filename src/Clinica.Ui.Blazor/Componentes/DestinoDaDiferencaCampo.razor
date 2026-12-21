@@ -9,8 +9,8 @@
     @if (Glosa)
     {
         <Campo Rotulo="Motivo" Obrigatorio="true">
-            <input class="campo" aria-label="Motivo da diferença" value="@Motivo" disabled="@Travado" maxlength="@ConveniosAReceberService.TamanhoDoMotivo"
-                   @oninput="@(e => MotivoChanged.InvokeAsync(e.Value?.ToString()))" placeholder="Ex.: sessão negada por falta de autorização" />
+            <input class="campo" aria-label="Motivo da diferença" @bind:get="Motivo" @bind:set="@(v => MotivoChanged.InvokeAsync(v))" @bind:event="oninput"
+                   disabled="@Travado" maxlength="@ConveniosAReceberService.TamanhoDoMotivo" placeholder="Ex.: sessão negada por falta de autorização" />
         </Campo>
     }
 </div>

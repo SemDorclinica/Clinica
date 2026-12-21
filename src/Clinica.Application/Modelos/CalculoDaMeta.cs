@@ -17,7 +17,7 @@ namespace Clinica.Application.Modelos;
 /// </summary>
 public sealed record CalculoDaMeta(
     IndicadorMeta Indicador, decimal Alvo, decimal? Realizado, int? Percentual, decimal? Falta,
-    int DiasUteisQueFaltam, decimal? RitmoPorDiaUtil, decimal? Projecao)
+    int DiasUteis, decimal? RitmoPorDiaUtil, decimal? Projecao)
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -72,7 +72,7 @@ public sealed record CalculoDaMeta(
             return $"faltam {falta.ToString("0.#", PtBr)} pontos";
         var texto = $"faltam {MetasNaTela.Formatar(Indicador, falta)}";
         if (RitmoPorDiaUtil is not { } r) return texto;
-        var dias = DiasUteisQueFaltam == 1 ? "1 dia útil" : $"{DiasUteisQueFaltam} dias úteis";
+        var dias = DiasUteis == 1 ? "1 dia útil" : $"{DiasUteis} dias úteis";
         return $"{texto} · {MetasNaTela.Formatar(Indicador, r)} por dia útil ({dias})";
     }
 
@@ -81,6 +81,6 @@ public sealed record CalculoDaMeta(
         Realizado is null ? null
         : Atingida ? ("batida", TomDaMeta.Sucesso)
         : EmRisco ? ("em risco", TomDaMeta.Aviso)
-        : Projecao is not null && DiasUteisQueFaltam > 0 ? ("no ritmo", TomDaMeta.Sucesso)
+        : Projecao is not null && DiasUteis > 0 ? ("no ritmo", TomDaMeta.Sucesso)
         : null;
 }
