@@ -52,6 +52,9 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveEstoqueCompras = "estoque-compras";
     public const string ChaveContasAReceber = "contas-receber";
     public const string ChaveContasAPagar = "contas-pagar";
+    // Contas a pagar/receber da Gestão (dez/2026): Hoje, Contas (a ChaveContas, a mesma tela do Financeiro) e Conferir.
+    public const string ChaveContasHoje = "contas-hoje";
+    public const string ChaveContasConferir = "contas-conferir";
     /// <summary>O repasse do mês pelo atendimento — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
@@ -187,6 +190,16 @@ public sealed class ModuloFinanceiro : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveContasAPagar, Rotulo = "Contas a pagar", Glifo = "\uE7B8", Icone = "lista",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasHoje, Rotulo = "Dinheiro de hoje", Glifo = "\uE7B8", Icone = "calendario",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveContasConferir, Rotulo = "Conferir cartão e fechar o mês", Glifo = "\uE7B8", Icone = "cadeado",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
@@ -330,6 +343,8 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
         ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
         ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
+        ChaveContasHoje => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasHoje), servicos),
+        ChaveContasConferir => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasConferir), servicos),
         ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         // As regras de repasse moram no Repasse do mês (21/12/2026): a chave antiga abre a MESMA tela.
         ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),

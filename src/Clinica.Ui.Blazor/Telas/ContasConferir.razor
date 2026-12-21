@@ -1,0 +1,313 @@
+@*
+  CONFERIR (Contas a pagar/receber da Gestão, dez/2026): duas coisas, na ordem em que se fazem. Primeiro, o depósito da
+  maquininha que caiu; depois, "Fechar o mês". Sem extrato do banco e sem conta bancária (decisão da direção, 21/12/2026).
+
+  A conferência avisa e não trava: dá para fechar com pendência, e o que ficou pendente é gravado com o fechamento. Mês
+  fechado não aceita pagamento com data nele (FechamentoDoMesService); reabrir pede motivo e não apaga o fechamento.
+*@
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina pagina-dinheiro @(_carregando && _preparo is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Contas a pagar/receber" Titulo="Conferir" Subtitulo="Confirme o que a maquininha depositou e feche o mês que acabou.">
+        <button type="button" class="botao icone" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao"><FalhaDeLeitura Titulo="Não foi possível ler a conferência" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" /></section>
+    }
+    else if (_preparo is not { } p)
+    {
+        <section class="cartao"><div class="cartao-corpo"><Esqueleto Altura="180" /></div></section>
+        <section class="cartao"><div class="cartao-corpo"><Esqueleto Altura="260" /></div></section>
+    }
+    else
+    {
+        <section class="cartao" id="conferir-cartao">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Cartão</h2>
+                    <p>@(_esperados.Count == 0 ? "Nenhum depósito esperando confirmação" : "A maquininha depositou? Confirme cada depósito")</p>
+                </div>
+            </div>
+            @if (_esperados.Count > 0)
+            {
+                <ul class="dinheiro-lista">
+                    @foreach (var d in _esperados)
+                    {
+                        var deposito = d;
+                        <li @key="@($"e|{d.Adquirente}|{d.Previsao:yyyyMMdd}")">
+                            <div class="texto"><span class="principal">@d.Adquirente · @Formato.Data(d.Previsao)</span>
+                                <span class="secundario @(d.Atrasado(Hoje) ? "urgente" : null)">@RecebiveisNaTela.DetalheDoEsperado(d, Hoje)</span></div>
+                            <span class="valor-linha">@Formato.Dinheiro(d.Liquido)</span>
+                            <button type="button" class="botao primario" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)"
+                                    aria-label="@($"Caiu: {d.Adquirente}, {Formato.Dinheiro(d.Liquido)}")" @onclick="() => _acoes?.AbrirDeposito(deposito)">Caiu</button>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="rodape-lista">
+                <button type="button" class="link" aria-expanded="@(_verConfirmados ? "true" : "false")" disabled="@(_confirmados.Count == 0)" @onclick="() => _verConfirmados = !_verConfirmados">
+                    @(_confirmados.Count == 0 ? $"Nenhum depósito confirmado nos últimos {RecebiveisNaTela.DiasConfirmados} dias" : _verConfirmados ? "Esconder os já confirmados" : $"Ver os já confirmados ({_confirmados.Count})")</button>
+            </div>
+            @if (_verConfirmados && _confirmados.Count > 0)
+            {
+                <ul class="dinheiro-lista">
+                    @foreach (var d in _confirmados)
+                    {
+                        var deposito = d;
+                        var errada = RecebiveisNaTela.ForaDaJanela(d, Hoje);
+                        <li @key="@($"c|{d.Adquirente}|{d.Creditado:yyyyMMdd}")">
+                            <div class="texto"><span class="principal">@d.Adquirente · caiu em @Formato.Data(d.Creditado)</span>
+                                <span class="secundario @(errada ? "urgente" : null)">@(errada ? RecebiveisNaTela.DetalheDaDataErrada(d) : RecebiveisNaTela.DetalheDoConfirmado(d))</span></div>
+                            <span class="valor-linha">@Formato.Dinheiro(d.Liquido)</span>
+                            <button type="button" class="botao" disabled="@(!PodeEditar)" aria-label="@($"Desfazer: {d.Adquirente}, {Formato.Dinheiro(d.Liquido)}")" @onclick="() => DesfazerAsync(deposito)">Desfazer</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="cartao">
+            <div class="cartao-titulo">
+                <div>
+                    <h2>Fechar o mês</h2>
+                    <p>@(p.Vigente is { } fechado ? $"{NomeDoMes} foi fechado em {Formato.DataHora(fechado.FechadoEm)}{(string.IsNullOrWhiteSpace(fechado.FechadoPor) ? null : $" por {fechado.FechadoPor}")}" : "Mês fechado não aceita mais pagamento com data nele")</p>
+                </div>
+                <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+            </div>
+            @if (p.MudouDepois is not null || _mensagem is not null)
+            {
+                <div class="conferir-avisos">
+                    <Aviso Tom="atencao" Texto="@p.MudouDepois" />
+                    <Aviso Tom="erro" Texto="@_mensagem" />
+                </div>
+            }
+            <div class="dinheiro-dois">
+                <div>
+                    <ul class="dinheiro-lista conferir-itens">
+                        <li class="grupo-lista"><span class="texto">@(p.Vigente is null ? "Antes de fechar" : "O que ainda aparece no mês")</span></li>
+                        @foreach (var i in p.Itens)
+                        {
+                            var item = i;
+                            <li>
+                                <span class="estado @(i.Ok ? null : "falta")"><Icone Nome="@(i.Ok ? "ok" : "alerta")" /></span>
+                                <div class="texto"><span class="principal">@i.Titulo</span><span class="secundario">@i.Detalhe</span></div>
+                                @if (!i.Ok && i.Onde != OndeResolver.CartaoAqui)
+                                {
+                                    <button type="button" class="botao" aria-label="@($"Ver: {i.Titulo}")" @onclick="() => VerAsync(item)">Ver</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div class="conferir-numeros">
+                    <dl class="pares">
+                        <dt>Entrou</dt><dd>@Formato.Dinheiro(p.Numeros.Entrou)</dd>
+                        <dt>Saiu</dt><dd>@Formato.Dinheiro(p.Numeros.Saiu)</dd>
+                        <dt>Taxas do cartão</dt><dd>@Formato.Dinheiro(p.Numeros.TaxasDoCartao)</dd>
+                        <dt>Atendimentos de convênio, pela tabela</dt><dd>@Formato.Dinheiro(p.Numeros.ProduzidoNosConvenios)</dd>
+                        <dt>Glosas dos convênios</dt><dd>@Formato.Dinheiro(p.Numeros.Glosas)</dd>
+                        <dt>Ainda falta receber</dt><dd>@Formato.Dinheiro(p.Numeros.AReceber)</dd>
+                    </dl>
+                </div>
+            </div>
+            @if (p.Glosas.Count > 0)
+            {
+                <ul class="dinheiro-lista">
+                    <li class="grupo-lista"><span class="texto">Glosas de @NomeDoMes</span></li>
+                    @foreach (var g in p.Glosas)
+                    {
+                        var glosa = g;
+                        <li @key="g.Id">
+                            <div class="texto"><span class="principal">@Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo(g.ConvenioCodigo)</span><span class="secundario">@g.Motivo@(string.IsNullOrWhiteSpace(g.CriadaPor) ? null : $" · {g.CriadaPor}")</span></div>
+                            <span class="valor-linha">@Formato.Dinheiro(g.Valor)</span>
+                            <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => DesfazerGlosaAsync(glosa)">Desfazer</button>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="conferir-rodape">
+                @if (p.Vigente is not null)
+                {
+                    <p>Para corrigir algo deste mês, reabra. O fechamento anterior fica guardado.</p>
+                    <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="ReabrirAsync">Reabrir…</button>
+                }
+                else
+                {
+                    <p>@(!p.MesTerminou ? $"{NomeDoMes} ainda não terminou. Feche a partir do dia 1º do mês seguinte."
+                          : p.Pendencias == 0 ? "Tudo conferido."
+                          : p.Pendencias == 1 ? "Falta 1 item. Dá para fechar assim mesmo: ele fica anotado no fechamento."
+                          : $"Faltam {p.Pendencias} itens. Dá para fechar assim mesmo: eles ficam anotados no fechamento.")</p>
+                    <button type="button" class="botao primario" disabled="@(!PodeEditar || !p.PodeFechar || _ocupado)" @onclick="FecharAsync"><Icone Nome="cadeado" />Fechar @NomeDoMes</button>
+                }
+            </div>
+        </section>
+
+        <section class="cartao lista-cartao">
+            <div class="cartao-titulo"><h2>Meses fechados</h2></div>
+            @if (_historico.Count == 0)
+            {
+                <EstadoVazio Titulo="Nenhum mês fechado ainda" Descricao="O primeiro aparece aqui quando você fechar." Icone="cadeado" />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Mês</th><th class="direita">Entrou</th><th class="direita">Saiu</th><th class="direita">Faltava receber</th><th>Fechado</th><th>Situação</th></tr></thead>
+                        <tbody>
+                            @foreach (var h in _historico)
+                            {
+                                <tr @key="h.Id">
+                                    <td><span class="principal">@DinheiroDaClinica.MesPorExtenso(h.Mes)</span>
+                                        @if (!string.IsNullOrWhiteSpace(h.Pendencias)) { <span class="secundario">Pendente ao fechar: @h.Pendencias</span> }</td>
+                                    <td class="direita numero">@Formato.Dinheiro(h.Entrou)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(h.Saiu)</td>
+                                    <td class="direita numero">@Formato.Dinheiro(h.AReceber)</td>
+                                    <td>@Formato.DataHora(h.FechadoEm)@(string.IsNullOrWhiteSpace(h.FechadoPor) ? null : $" · {h.FechadoPor}")</td>
+                                    <td>
+                                        @if (h.ReabertoEm is { } r)
+                                        {
+                                            <Selo Tom="aviso">Reaberto</Selo>
+                                            <span class="secundario">@Formato.DataHora(r) · @h.MotivoReabertura</span>
+                                        }
+                                        else { <Selo Tom="sucesso">Fechado</Selo> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+<AcoesDaConta @ref="_acoes" AoMudar="CarregarAsync" />
+
+@code {
+    private DateOnly _mes = MesAnterior();
+    private PreparoDoFechamento? _preparo;
+    private IReadOnlyList<DepositoEsperado> _esperados = [];
+    private IReadOnlyList<DepositoConfirmado> _confirmados = [];
+    private IReadOnlyList<FechamentoDoMes> _historico = [];
+    private bool _verConfirmados, _carregando, _naoVerificado, _ocupado;
+    private string? _erroLeitura, _mensagem;
+    private int _geracao;
+    private AcoesDaConta? _acoes;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+    private string NomeDoMes => DinheiroDaClinica.MesPorExtenso(_mes);
+    private static DateOnly MesAnterior() => new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = mes;
+        _mensagem = null;
+        return CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        _carregando = true;
+        try
+        {
+            var hoje = Hoje;
+            using var escopo = Escopo();
+            var recebiveis = escopo.ServiceProvider.GetRequiredService<RecebiveisService>();
+            var fechamento = escopo.ServiceProvider.GetRequiredService<FechamentoDoMesService>();
+            // Em fila: é o mesmo DbContext.
+            var esperados = await recebiveis.EsperadosAsync(hoje.AddDays(7));
+            var confirmados = await recebiveis.ConfirmadosAsync(hoje.AddDays(-RecebiveisNaTela.DiasConfirmados), hoje);
+            var preparo = await fechamento.PrepararAsync(_mes, hoje);
+            var historico = await fechamento.HistoricoAsync();
+            if (geracao != _geracao || Descartada) return;
+            _esperados = esperados;
+            _confirmados = confirmados;
+            _preparo = preparo;
+            _historico = historico;
+            _naoVerificado = false;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — a conferência do dinheiro não pôde ser lida", ex);
+            _naoVerificado = true;
+            _erroLeitura = FalhaNaTela.Frase(ex);
+            _preparo = null;
+        }
+        finally
+        {
+            if (geracao == _geracao) _carregando = false;
+        }
+    }
+
+    /// <summary>Devolve o depósito à espera: só limpa a data do crédito, o lançamento continua no caixa.</summary>
+    private async Task DesfazerAsync(DepositoConfirmado d)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "desfazer a confirmação do depósito")) return;
+        if (!await Dialogos.ConfirmarAsync("Desfazer confirmação", RecebiveisNaTela.PerguntaDeDesfazer(d), perigoso: true, confirmar: "Desfazer confirmação")) return;
+        await ExecutarAsync(async () =>
+        {
+            using var escopo = Escopo();
+            var n = await escopo.ServiceProvider.GetRequiredService<RecebiveisService>().DesfazerConfirmacaoAsync(d.LancamentoIds, Operador, parcelaIds: d.ParcelaIds);
+            Notificacoes.Info(RecebiveisNaTela.AvisoDeDevolvidos(n));
+        }, "Blazor — confirmação de depósito não pôde ser desfeita");
+        await CarregarAsync();
+    }
+
+    private Task DesfazerGlosaAsync(GlosaDoConvenioNoMes g) => _acoes?.DesfazerGlosaAsync(g) ?? Task.CompletedTask;
+
+    private async Task FecharAsync()
+    {
+        if (_ocupado || _preparo is not { } p || !Exigir(Permissao.EditarFinanceiro, "fechar o mês")) return;
+        var mes = _mes;
+        var nome = NomeDoMes;
+        var pendencias = p.Pendencias == 0 ? string.Empty
+            : "\n\nFica anotado o que falta:\n" + string.Join("\n", p.Itens.Where(i => !i.Ok).Select(i => $"{i.Titulo}: {i.Detalhe}"));
+        if (!await Dialogos.ConfirmarAsync($"Fechar {nome}",
+                $"Depois de fechado, ninguém registra, muda ou cancela pagamento com data em {nome}. Você pode reabrir quando precisar.{pendencias}",
+                confirmar: "Fechar o mês")) return;
+        await GravarAsync(s => s.FecharAsync(mes, Hoje, Operador), $"{nome} fechado.", "Blazor — o mês não pôde ser fechado");
+    }
+
+    private async Task ReabrirAsync()
+    {
+        if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "reabrir o mês")) return;
+        var mes = _mes;
+        var nome = NomeDoMes;
+        var motivo = await Dialogos.PerguntarTextoAsync($"Reabrir {nome}", "Por que o mês está sendo reaberto? O motivo fica no histórico.", confirmar: "Reabrir o mês");
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+        await GravarAsync(s => s.ReabrirAsync(mes, motivo, Operador), $"{nome} reaberto.", "Blazor — o mês não pôde ser reaberto");
+    }
+
+    private async Task GravarAsync(Func<FechamentoDoMesService, Task> gravar, string aviso, string contexto)
+    {
+        _ocupado = true;
+        _mensagem = null;
+        try
+        {
+            using (var escopo = Escopo()) await gravar(escopo.ServiceProvider.GetRequiredService<FechamentoDoMesService>());
+            Notificacoes.Sucesso(aviso);
+            await CarregarAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar(contexto, ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+
+    private async Task VerAsync(ItemDaConferencia item)
+    {
+        var (chave, nome) = item.Onde == OndeResolver.Contas ? ("contas", "Contas") : ("caixa", "Caixa");
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info($"Abra \"{nome}\" pelo menu.");
+    }
+}
