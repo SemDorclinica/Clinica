@@ -2,7 +2,7 @@
   TABELA DE PREÇO POR CONVÊNIO (out/2026, etapa 6 do Gerente — saiu do WPF para o Blazor). Era a
   PrecosConvenioView + PrecosConvenioViewModel + a PrecoConvenioWindow.
 
-  Quem negocia tabela com a operadora é a DIREÇÃO; quem concilia guia é o BALCÃO. O cadastro é
+  Quem negocia tabela com a operadora é a DIREÇÃO; quem confere o que entrou é o BALCÃO. O cadastro é
   daqui; a Gestão lê a mesma tabela para dar o valor de cada atendimento (a Conciliação por guia
   saiu em dez/2026).
 
@@ -26,7 +26,7 @@
     else
     {
     <CabecalhoPagina Sobretitulo="Direção · Tabela de preços" Titulo="Tabela de preço por convênio"
-                     Subtitulo="Quanto cada operadora paga por tipo de guia. É o valor da previsão, da rentabilidade e da conciliação.">
+                     Subtitulo="Quanto cada operadora paga por tipo de atendimento. É o valor da previsão, da rentabilidade e da conciliação.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")"><Icone Nome="mais" />Novo preço</button>
@@ -55,7 +55,7 @@
                 <thead>
                     <tr>
                         <th>Convênio</th>
-                        <th>Guia</th>
+                        <th>Atendimento</th>
                         <th class="direita">Atendimentos</th>
                         <th>Último</th>
                         <th class="direita" aria-label="Ações"></th>
@@ -136,7 +136,7 @@
                     <thead>
                         <tr>
                             <th>Convênio</th>
-                            <th>Guia</th>
+                            <th>Atendimento</th>
                             <th>Vigência</th>
                             <th class="direita">Valor</th>
                             <th>Situação</th>
@@ -166,7 +166,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: a guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
+            <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: o atendimento de março continua sendo proposto pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
         }
     </section>
     }
@@ -237,7 +237,7 @@
         <div class="cartao-titulo">
             <div>
                 <h2>Código TUSS da eletroacupuntura</h2>
-                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a guia de eletro não é gerada.</p>
+                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a eletro fica sem código para o convênio.</p>
             </div>
         </div>
         <div class="cartao-corpo filtros">
