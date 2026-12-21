@@ -14,7 +14,7 @@ de valor em nenhuma aba. Os nomes de setor e de aba abaixo são os do `Navegacao
 
 **Mesa** (`Visão geral > Mesa`, commits `860d0954`, `f17ec13b`, `5e26b831`)
 - Conferir (21/12/2026): a régua abre em "Previsão de recebimento em {mês}", com particular e convênio e o
-  que já entrou. Não há cartão de guias nem alerta de glosa; a pauta diz o setor (Entradas, Saídas...).
+  que já entrou. Não há cartão de guias nem alerta de glosa; a pauta diz o setor (Contas a pagar/receber...).
 - Número real: some o que entrou no mês e o particular que ainda vence até o fim do mês; some o convênio pelos
   atendimentos × tabela cujo prazo cai neste mês e compare com a régua.
 - Não deve aparecer: "baixada", "validado (baixada)", "guia sem receita" ou alerta de prazo de guia.
@@ -37,11 +37,11 @@ de valor em nenhuma aba. Os nomes de setor e de aba abaixo são os do `Navegacao
 - Não deve aparecer: traço (—) vira zero em sala ou convênio sem horário fechado.
 - Risco: o convênio da falta é o da ficha de hoje, não o da data do horário.
 
-## Entradas, Saídas, Guias, Agenda, Estoque
+## Contas a pagar/receber, Agenda, Estoque
 
 Sem mudança desta noite de conteúdo; só o contador da barra (ver "Barra do topo"). Homologue como
-antes, sem nada novo a conferir. Os setores são `Entradas`, `Saídas`, `Guias`, `Agenda` e
-`Estoque e compras`.
+antes, sem nada novo a conferir. Os setores são `Contas a pagar/receber` (desde 21/12/2026, à tarde, o que
+era `Entradas` e `Saídas`), `Agenda` e `Estoque e compras`; `Guias` saiu em 21/12/2026.
 
 ## Convênios
 
@@ -112,7 +112,8 @@ Commits `c50d357b`, `a40ca3c7`, `11b12a3e`.
 - Conferir: o setor ativo fica em negrito na pílula azul; contadores acima de 99 mostram "99+"; as abas
   rolam de lado em telas estreitas, sem quebrar linha.
 - Conferir também a entrada suave das telas (180 ms) e que a navegação e os contadores não mudaram.
-- Número real: o contador de Entradas é o número de contas a receber vencidas (confira na aba).
+- Número real: o contador de Contas a pagar/receber é o número de contas a receber e a pagar vencidas
+  (confira na aba Em aberto).
 - Não deve aparecer: aba quebrada em duas linhas em 1024 px.
 
 ---

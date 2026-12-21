@@ -194,7 +194,10 @@
 @code {
     private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
     private int _horizonte = ContasDaTela.HorizontePadrao;
-    /// <summary>Que lado abre (Gerente v2, #15: "A receber" e "A pagar" são abas do menu novo): Entrada, Saida ou nulo para os dois.</summary>
+    /// <summary>
+    /// Que lado abre: Entrada, Saida ou nulo para os dois. As chaves "contas-receber" e "contas-pagar" abrem um lado só;
+    /// desde 21/12/2026 a aba do Gerente v2 (Contas a pagar/receber > Em aberto) é a tela inteira, com o filtro Mostrar.
+    /// </summary>
     [Parameter] public string? TipoInicial { get; set; }
 
     private TipoLancamento? _tipo;

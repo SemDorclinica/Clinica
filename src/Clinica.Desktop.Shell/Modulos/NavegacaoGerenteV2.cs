@@ -45,9 +45,9 @@ public static class NavegacaoGerenteV2
     public sealed record Def(string Chave, string Rotulo, GrupoSidebar Grupo, string Icone, params (string Rotulo, string Chave)[] Abas);
 
     /// <summary>
-    /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): nove setores, no máximo seis abas em
-    /// cada, para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, o que
-    /// entra, o que sai, convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA
+    /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): oito setores, no máximo seis abas em
+    /// cada, para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, as contas
+    /// (o que entra e o que sai), convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA
     /// vez (regra 1 do CLAUDE.md) e toda tela antiga continua abrindo pela busca e pelo endereço.
     /// <para>
     /// 21/12/2026 (Lucas: "Guias não é baseamento para nada"): o setor Guias saiu inteiro — o faturamento TISS
@@ -55,6 +55,14 @@ public static class NavegacaoGerenteV2
     /// os Relatórios de guias saíram de Convênios, e "Regras de repasse" e "Repasse do mês" viraram UMA aba,
     /// "Repasse" (a chave <c>repasse-medico</c> segue oculta, abrindo a mesma tela). A Conferência do circuito
     /// (do atendimento ao pagamento do convênio) foi para Convênios, ao lado da Previsão: é dinheiro de convênio.
+    /// </para>
+    /// <para>
+    /// 21/12/2026, à tarde (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber"):
+    /// Entradas e Saídas viraram UM setor, com quatro abas. "Em aberto" é a tela inteira de Contas, que já mostra
+    /// o que se paga e o que se recebe juntos, com o filtro "Mostrar" (antes eram duas abas, A receber e A pagar,
+    /// recortes da mesma tela). Saíram do menu "Quem me deve", "Custo de receber", "Caixa do dia" e "Taxas e
+    /// impostos": a chave de cada uma segue abrindo a tela (a Mesa leva a Quem me deve). Plano de contas,
+    /// Fornecedores e Taxas e impostos, que são cadastro ou consulta de vez em quando, são Atalhos do setor.
     /// </para>
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
@@ -66,12 +74,9 @@ public static class NavegacaoGerenteV2
             ("Dia", "fila"), ("Grade", "agenda-recepcao"), ("Semana da equipe", "agenda-semana-equipe"),
             ("Ocupação", "ocupacao-agenda"), ("Ocupação por tipo", "ocupacao-especialidade"),
             ("Sem evolução", "agenda-sem-evolucao")),
-        new("v2-entradas", "Entradas", GrupoSidebar.Gestao, "caixa",
-            ("A receber", "contas-receber"), ("Quem me deve", "inadimplencia"), ("Cartão", "recebiveis"),
-            ("Custo de receber", "custo-transacao"), ("Caixa do dia", "caixa-do-dia"), ("Fechamento de caixa", "fechamento-caixa")),
-        new("v2-saidas", "Saídas", GrupoSidebar.Gestao, "cheque",
-            ("A pagar", "contas-pagar"), ("Plano de contas", "plano-contas"), ("Extrato do banco", "extrato-banco"),
-            ("Fornecedores", "fornecedores"), ("Taxas e impostos", "taxas")),
+        new("v2-contas", "Contas a pagar/receber", GrupoSidebar.Gestao, "caixa",
+            ("Em aberto", "contas"), ("Cartão", "recebiveis"), ("Fechamento de caixa", "fechamento-caixa"),
+            ("Extrato do banco", "extrato-banco")),
         new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "cartao",
             ("Previsão e recebimento", "gestao-previsao-convenio"), ("Conferência do circuito", "gestao-circuito"),
             ("Demonstrativos", "demonstrativos-convenio"), ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
@@ -99,8 +104,15 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<(string Setor, string Chave)> Atalhos =
     [
+        ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"), ("v2-contas", "taxas"),
         ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"), ("v2-administracao", "importar-pacientes")
     ];
+
+    /// <summary>
+    /// O setor "Contas a pagar/receber" (21/12/2026: Entradas e Saídas num só). A chave é a mesma que o contador
+    /// do setor usa (<c>ContadoresDosSetoresService.SetorContas</c>; o teste do mapa confere).
+    /// </summary>
+    public const string ChaveDasContas = "v2-contas";
 
     /// <summary>A chave do composto Relacionamento da Recepção (<c>ModuloRecepcao.ChaveGrupoRelacionamento</c>).</summary>
     public const string ChaveDoRelacionamento = "relacionamento";
@@ -124,11 +136,14 @@ public static class NavegacaoGerenteV2
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
         "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
         "estoque",
-        // As telas inteiras de antes, cujos recortes viraram abas (A receber e A pagar, os recortes do Estoque):
-        // a chave segue abrindo a tela, só não ganha linha própria.
-        "contas", "fluxo-caixa",
-        // O Caixa abre pela aba "Caixa do dia" (D47), no Hoje; o Mês é um clique dentro dela.
-        "caixa",
+        // A tela inteira de antes cujo recorte virou aba (o Fluxo mora na Projeção): a chave segue abrindo a
+        // tela, só não ganha linha própria. Desde 21/12/2026 a tela inteira de Contas é a aba "Em aberto".
+        "fluxo-caixa",
+        // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
+        // saem do menu e seguem abrindo pela chave. A Mesa leva a Quem me deve, e a Central de documentos
+        // pergunta se o Caixa existe neste app (CaixaNesteAplicativo). O Caixa do dia já nasce oculto no módulo.
+        // O Plano de contas é Atalho do setor (cadastro, mexe-se raramente).
+        "caixa", "inadimplencia", "custo-transacao", "plano-contas",
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",

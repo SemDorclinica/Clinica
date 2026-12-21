@@ -11,9 +11,10 @@ namespace Clinica.Application.Servicos;
 /// <item><b>Convênios</b> ("preço ou prazo faltando"): os pares convênio × tipo sem preço vigente
 /// (<see cref="AvisosDePrecoDoConvenio"/>) e as operadoras atendidas no mês e sem prazo de pagamento —
 /// os MESMOS avisos da Previsão. Guia não conta aqui.</item>
-/// <item><b>Entradas</b> e <b>Saídas</b>: a conta a receber e a conta a pagar VENCIDAS — a regra é a do
-/// próprio lançamento (<c>LancamentoFinanceiro.EstaVencido</c>: prevista, vencimento antes de hoje), a
-/// mesma que pinta a linha em A receber e A pagar. Vence hoje ainda não é atraso.</item>
+/// <item><b>Contas a pagar/receber</b>: a conta a receber e a conta a pagar VENCIDAS, somadas. A regra é a
+/// do próprio lançamento (<c>LancamentoFinanceiro.EstaVencido</c>: prevista, vencimento antes de hoje), a
+/// mesma que pinta a linha na aba Em aberto. Vence hoje ainda não é atraso. Até 21/12/2026 eram dois setores
+/// (Entradas e Saídas), cada um com o seu lado; Quem me deve, o Caixa do dia e as taxas nunca contaram aqui.</item>
 /// <item><b>Estoque</b>: o item ativo no mínimo ou abaixo dele (<c>SaldoItemEstoque.AbaixoDoMinimo</c>)
 /// e o lote com saldo e validade JÁ vencida. O lote que vence nos próximos 60 dias é aviso da aba
 /// Validades, não pendência: não conta.</item>
@@ -27,11 +28,11 @@ public sealed class ContadoresDosSetoresService(
     /// <summary>A chave do setor Convênios no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
     public const string SetorConvenios = "v2-convenios";
 
-    /// <summary>As chaves de Entradas, Saídas e Estoque no mapa v2.</summary>
-    public const string SetorEntradas = "v2-entradas", SetorSaidas = "v2-saidas", SetorEstoque = "v2-estoque";
+    /// <summary>As chaves de Contas a pagar/receber e de Estoque no mapa v2.</summary>
+    public const string SetorContas = "v2-contas", SetorEstoque = "v2-estoque";
 
     /// <summary>Todos os setores que podem ter contador (o teste do mapa confere que cada um existe).</summary>
-    public static readonly IReadOnlyList<string> Setores = [SetorEntradas, SetorSaidas, SetorConvenios, SetorEstoque];
+    public static readonly IReadOnlyList<string> Setores = [SetorContas, SetorConvenios, SetorEstoque];
 
     /// <summary>
     /// Lê os contadores. São três blocos independentes (convênios, contas, estoque), poucas idas ao
@@ -69,7 +70,7 @@ public sealed class ContadoresDosSetoresService(
     private async Task<int> ConveniosAsync(DateOnly hoje, CancellationToken ct)
         => ContarConvenios(await previsao.AvisosDoMesAsync(hoje, ct));
 
-    // A MESMA regra de A receber e A pagar (ContasService.VencidasAsync), contada no banco.
+    // A MESMA regra da aba Em aberto (ContasService.VencidasAsync), contada no banco.
     private async Task<(int AReceber, int APagar)> ContasVencidasAsync(DateOnly hoje, CancellationToken ct)
     {
         var vencidas = await contas.ContarVencidasAsync(hoje, ct);
@@ -90,12 +91,15 @@ public sealed class ContadoresDosSetoresService(
     /// </summary>
     public static int ContarConvenios(AvisosDaPrevisao avisos) => avisos.Pendencias;
 
-    /// <summary>Só entra o setor que tem algo a resolver: contador zero não aparece.</summary>
-    public static IReadOnlyDictionary<string, int> Montar(int convenios, int entradas = 0, int saidas = 0, int estoque = 0)
+    /// <summary>
+    /// Só entra o setor que tem algo a resolver: contador zero não aparece. O setor Contas soma o que venceu a
+    /// receber e o que venceu a pagar (as duas pedem ação na mesma aba).
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> Montar(int convenios, int aReceber = 0, int aPagar = 0, int estoque = 0)
     {
         var d = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (entradas > 0) d[SetorEntradas] = entradas;
-        if (saidas > 0) d[SetorSaidas] = saidas;
+        var contas = Math.Max(aReceber, 0) + Math.Max(aPagar, 0);
+        if (contas > 0) d[SetorContas] = contas;
         if (convenios > 0) d[SetorConvenios] = convenios;
         if (estoque > 0) d[SetorEstoque] = estoque;
         return d;

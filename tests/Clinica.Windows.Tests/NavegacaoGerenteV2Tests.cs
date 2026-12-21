@@ -83,16 +83,51 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
-    public void O_mapa_tem_nove_setores_de_ate_seis_abas_com_chaves_unicas()
+    public void O_mapa_tem_oito_setores_de_ate_seis_abas_com_chaves_unicas()
     {
-        // 21/12/2026: o setor Guias saiu ("Guias não é baseamento para nada"); eram dez.
-        Assert.Equal(9, NavegacaoGerenteV2.Mapa.Count);
+        // 21/12/2026: o setor Guias saiu ("Guias não é baseamento para nada"); eram dez. À tarde, Entradas e
+        // Saídas viraram um setor só, "Contas a pagar/receber"; eram nove.
+        Assert.Equal(8, NavegacaoGerenteV2.Mapa.Count);
         Assert.DoesNotContain(NavegacaoGerenteV2.Mapa, d => d.Chave == "v2-guias");
         Assert.All(NavegacaoGerenteV2.Mapa, d => Assert.InRange(d.Abas.Length, 1, 6));
         var todas = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Concat(NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas.Select(a => a.Chave))).ToList();
         Assert.Empty(todas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
-        Assert.Equal(9, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao && i.Chave.StartsWith("v2-", StringComparison.Ordinal)));
+        Assert.Equal(8, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao && i.Chave.StartsWith("v2-", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// 21/12/2026 (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber ... não precisa
+    /// de Quem me deve, custo de receber, caixa do dia também não precisa", e "retirando aquilo de taxas e impostos"):
+    /// um setor, quatro abas, e a primeira é a tela inteira de Contas (pagar e receber juntos, com o filtro). As telas
+    /// que saíram do menu seguem abrindo pela chave, sem linha própria; os cadastros são Atalhos do setor.
+    /// </summary>
+    [Fact]
+    public void Entradas_e_Saidas_viraram_um_setor_so_de_contas_a_pagar_e_receber()
+    {
+        Assert.DoesNotContain(NavegacaoGerenteV2.Mapa, d => d.Chave is "v2-entradas" or "v2-saidas");
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var contas = depois.Single(i => i.Chave == NavegacaoGerenteV2.ChaveDasContas);
+        Assert.Equal("Contas a pagar/receber", contas.Rotulo);
+        Assert.False(contas.Oculto);
+        Assert.Equal([("Em aberto", ChavesSuite.Contas), ("Cartão", ChavesSuite.Recebiveis),
+                ("Fechamento de caixa", ChavesSuite.FechamentoCaixa), ("Extrato do banco", ChavesSuite.ExtratoBanco)],
+            contas.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.Equal(NavegacaoGerenteV2.ChaveDasContas, Clinica.Application.Servicos.ContadoresDosSetoresService.SetorContas);
+
+        var abas = depois.Where(i => !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToHashSet();
+        foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", "contas-receber", "contas-pagar",
+                     "plano-contas", "fornecedores" })
+        {
+            Assert.DoesNotContain(saiu, abas);
+            var item = depois.Single(i => i.Chave == saiu); // continua navegável pela chave (a Mesa leva a Quem me deve)
+            Assert.True(item.Oculto, $"{saiu} ganhou linha própria no menu.");
+        }
+        // O Caixa segue existindo (a Central de documentos pergunta por ele), sem linha.
+        Assert.True(depois.Single(i => i.Chave == ChavesSuite.Caixa).Oculto);
+        // Os cadastros e a consulta de vez em quando se acham pela busca com o setor aceso.
+        Assert.Equal(["plano-contas", "fornecedores", "taxas"],
+            NavegacaoGerenteV2.Atalhos.Where(a => a.Setor == NavegacaoGerenteV2.ChaveDasContas).Select(a => a.Chave));
     }
 
     [Fact]

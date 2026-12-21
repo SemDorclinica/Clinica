@@ -266,7 +266,7 @@ public class TraducaoNoNpgsqlTests
     [Fact]
     public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
     {
-        // Dez/2026 (Gerente v2): o contador de Entradas/Saídas conta no banco; Fornecedores lê só as saídas pagas.
+        // Dez/2026 (Gerente v2): o contador de Contas a pagar/receber (antes Entradas/Saídas) conta no banco; Fornecedores lê só as saídas pagas.
         using var db = Postgres();
         var repo = new ClinicaRepositorio(db);
         repo.ConsultaContasVencidasPorTipo(new(2026, 12, 18)).ToQueryString().Should().Contain("count(*)").And.Contain("GROUP BY");

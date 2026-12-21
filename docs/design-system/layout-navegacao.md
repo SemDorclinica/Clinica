@@ -280,6 +280,8 @@ O mapa é o da rev. 6 (dez setores, até seis abas). A etapa B acrescentou, sem 
 - **Equipe e repasse → Folgas e férias** (`folgas-ferias`): o bloqueio de agenda POR PROFISSIONAL, lido
   como ausência (férias, folga, outra) e com as sessões a remarcar.
 - **Saídas → Fornecedores** (`fornecedores`): o nome da conta a pagar e da compra do estoque, agrupado.
+  Desde 21/12/2026 é atalho de **Contas a pagar/receber** (Entradas e Saídas viraram um setor; ver
+  `docs/gerente-v2-direcao.md`).
 - **Resultados → Projeção 90 dias** abre também o Fluxo de caixa mês a mês (o alternador no topo); a
   chave `fluxo-caixa` leva para lá.
 - **Convênios → Demonstrativos** (`demonstrativos-convenio`): por convênio e mês de ATENDIMENTO, o

@@ -85,7 +85,8 @@ atendimento, nada de guia."* Na SemDor a guia serve só para cobrar o paciente d
 
 Ele aparece só onde há algo a resolver, e cada número reusa uma regra que já existe:
 
-- **Entradas / Saídas**: conta a receber ou a pagar **vencida** (`EstaVencido`; a que vence hoje não conta).
+- **Contas a pagar/receber**: conta a receber mais conta a pagar **vencidas** (`EstaVencido`; a que vence hoje
+  não conta). Até 21/12/2026 eram dois números, um em Entradas e outro em Saídas.
 - **Guias**: código aberto depois do intervalo da rodada (padrão 10 dias, com carência), glosa com
   recurso que aperta e consulta a vencer. Não conformidade não conta.
 - **Convênios**: preço faltando (convênio × tipo) e convênio sem prazo de pagamento.
@@ -307,14 +308,13 @@ lista de logins continua valendo só para eles; **"desligado", "v1" ou "nao"** v
 app vale para quem abre o Gerente Geral; na gestão web, só para o perfil Gerente (como antes). O app
 desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
 
-### O menu da Gestão (v2): nove setores, uma porta por pergunta
+### O menu da Gestão (v2): oito setores, uma porta por pergunta
 
 | Setor | Abas |
 |---|---|
 | Visão geral | Mesa · Indicadores · Saúde dos pacientes · Auditoria do atendimento |
 | Agenda | Dia · Grade · Semana da equipe · Ocupação · Ocupação por tipo · Sem evolução |
-| Entradas | A receber · Quem me deve · Cartão · Custo de receber · Caixa do dia · Fechamento de caixa |
-| Saídas | A pagar · Plano de contas · Extrato do banco · Fornecedores · Taxas e impostos |
+| Contas a pagar/receber | Em aberto · Cartão · Fechamento de caixa · Extrato do banco (atalhos: Plano de contas · Fornecedores · Taxas e impostos) |
 | Convênios | Previsão e recebimento · Conferência do circuito · Demonstrativos · Tabela de preço · Prazos · Rentabilidade |
 | Equipe e repasse | Profissionais e salas · Apuração · Repasse · Folgas e férias |
 | Estoque e compras | Saldos · Abaixo do mínimo · Validades · Movimentos · Inventário · Compras |
@@ -328,12 +328,42 @@ desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
 - **Conferência do circuito** foi para Convênios, ao lado da Previsão.
 - **Repasse**: "Repasse do mês" e "Regras de repasse" viraram uma aba (`repasse-do-mes`); a chave antiga
   `repasse-medico` segue oculta e abre a mesma tela.
-- Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Entradas, Saídas,
+- **Contas a pagar/receber** (21/12/2026, à tarde): Entradas e Saídas viraram um setor só. Ver a seção
+  abaixo.
+- Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Contas a pagar/receber,
   Estoque e compras, Resultados e projeções), nunca "Financeiro".
 - O item do menu do Repasse (Gerente e Financeiro v1) também diz **Repasse**, como o título da tela.
 - **Sessões sem evolução** (cartão da Mesa, alerta da pauta e aba Sem evolução da Agenda) lê a mesma
   regra do Meu dia (`PoliticaRegistroPendente.Pendente`): a sessão realizada sem evolução, inclusive a
   concluída pelo sistema, e a do paciente que chegou num dia anterior com o horário ainda Agendado.
+
+### Contas a pagar/receber (21/12/2026, à tarde): Entradas e Saídas num setor só
+
+Lucas, depois de testar na homologação: "Entradas e saidas poderia se tornar uma só chamada: Contas a
+Pagar/Receber e diminuindo ainda mais as subabas retirando aquilo de taxas e impostos. [...] Em contas a
+pagar/receber não precisa de 'Quem me deve', custo de receber, caixa do dia também não precisa."
+
+| Aba | Chave | Por quê |
+|---|---|---|
+| Em aberto | `contas` | A tela inteira de Contas: o que se paga e o que se recebe juntos, com o filtro "Mostrar" (pagar e receber, só a pagar, só a receber). Substitui as duas abas A receber e A pagar, que eram recortes dela. |
+| Cartão | `recebiveis` | O que a maquininha ainda deve depositar (a Mesa leva aqui no depósito atrasado). |
+| Fechamento de caixa | `fechamento-caixa` | A conferência da gaveta (a Mesa leva aqui no caixa não conferido). |
+| Extrato do banco | `extrato-banco` | A conciliação bancária (a Mesa leva aqui no banco não conciliado). |
+
+- **Atalhos do setor** (sem aba; a busca os acha com o setor no caminho e eles abrem com o setor aceso):
+  Plano de contas e Taxas e impostos (cadastros que se mexem raramente) e Fornecedores (consulta).
+- **Saíram do menu e da busca**, e a chave segue abrindo a tela: Quem me deve (`inadimplencia`, a Mesa
+  ainda leva a ela), Custo de receber (`custo-transacao`), Caixa do dia (`caixa-do-dia`) e o Caixa
+  (`caixa`, que a Central de documentos pergunta se existe). Os recortes `contas-receber` e
+  `contas-pagar` ficaram sem porta no menu (a aba Em aberto faz o que eles faziam).
+- **O contador** do setor é a soma do vencido a receber e a pagar (`ContadoresDosSetoresService.SetorContas`).
+- O menu v1 (o app Financeiro e quem desliga a chave) não mudou.
+
+**UX** uma linha a menos na barra e quatro abas no lugar de onze; o que pede ação (o vencido dos dois
+lados) está numa aba só, e o número da barra é o dessa aba. **DX** só o mapa, os atalhos e o contador
+mudaram; nenhuma tela nova, nenhuma tela apagada (`NavegacaoGerenteV2Tests`, `CatalogoDaGestaoTests`,
+`BuscaDaMolduraV2Tests`, `ContadoresDosSetoresTests`). **CX** o gerente acha o dinheiro num lugar só, com
+nomes de sistema de gestão (contas a pagar e a receber); nada muda no app Financeiro.
 
 ### O menu da Direção (v1, para quem desligar a chave)
 

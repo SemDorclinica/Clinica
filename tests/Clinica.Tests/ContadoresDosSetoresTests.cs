@@ -60,9 +60,23 @@ public class ContadoresDosSetoresTests : IDisposable
     {
         ContadoresDosSetoresService.Montar(0).Should().BeEmpty();
         var d = ContadoresDosSetoresService.Montar(5);
-        d.Should().ContainKey(ContadoresDosSetoresService.SetorConvenios).And.NotContainKey(ContadoresDosSetoresService.SetorEntradas);
+        d.Should().ContainKey(ContadoresDosSetoresService.SetorConvenios).And.NotContainKey(ContadoresDosSetoresService.SetorContas);
         // 21/12/2026: o setor Guias saiu da v2, e com ele o contador de guias paradas.
         ContadoresDosSetoresService.Setores.Should().NotContain("v2-guias");
+    }
+
+    /// <summary>
+    /// 21/12/2026 (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber"): os dois
+    /// setores viraram um, e o número dele é a soma do que venceu a receber e a pagar. Os setores velhos não voltam.
+    /// </summary>
+    [Fact]
+    public void O_setor_Contas_soma_o_vencido_a_receber_e_a_pagar()
+    {
+        ContadoresDosSetoresService.Montar(0, aReceber: 1, aPagar: 2)[ContadoresDosSetoresService.SetorContas].Should().Be(3);
+        ContadoresDosSetoresService.Montar(0, aReceber: 1).Should().ContainKey(ContadoresDosSetoresService.SetorContas)
+            .WhoseValue.Should().Be(1, "o vencido a receber sozinho ainda é pendência do setor");
+        ContadoresDosSetoresService.Montar(0, aPagar: 0).Should().NotContainKey(ContadoresDosSetoresService.SetorContas);
+        ContadoresDosSetoresService.Setores.Should().NotContain(["v2-entradas", "v2-saidas"]);
     }
 
     [Fact]
@@ -146,7 +160,7 @@ public class ContadoresDosSetoresTests : IDisposable
     }
 
     [Fact]
-    public async Task Entradas_saidas_e_estoque_contam_so_o_que_ja_venceu_ou_falta()
+    public async Task Contas_e_estoque_contam_so_o_que_ja_venceu_ou_falta()
     {
         var Hoje = new DateOnly(2026, 7, 20);
         // Contas: vencida ontem conta; vence hoje, paga e cancelada não.
@@ -168,8 +182,8 @@ public class ContadoresDosSetoresTests : IDisposable
 
         var lidos = await _servico.LerAsync(Hoje);
 
-        lidos[ContadoresDosSetoresService.SetorSaidas].Should().Be(1);
-        lidos[ContadoresDosSetoresService.SetorEntradas].Should().Be(1);
+        // Luz (a pagar, vencida ontem) e a Sessão (a receber, vencida há dez dias): duas, no setor único.
+        lidos[ContadoresDosSetoresService.SetorContas].Should().Be(2);
         lidos[ContadoresDosSetoresService.SetorEstoque].Should().Be(2);
     }
 

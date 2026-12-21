@@ -122,11 +122,14 @@ public static class MesaDaDirecaoNaTela
             })
             .ToList();
 
+    /// <summary>O rótulo do setor das contas no menu da direção (<c>NavegacaoGerenteV2.Mapa</c>, "v2-contas").</summary>
+    private const string Contas = "Contas a pagar/receber";
+
     /// <summary>
     /// Para onde cada assunto leva. As chaves são as do menu da suíte (<c>ChavesSuite</c> e as
     /// dos módulos); <c>MesaDaDirecaoTests</c> fixa cada uma. O terceiro valor é o SETOR onde a
     /// porta mora no menu da direção (21/12/2026: "Financeiro" saiu do Gerente; os setores são
-    /// Entradas, Saídas, Estoque e compras, Resultados e projeções). Glosa e receita glosada
+    /// Contas a pagar/receber, Estoque e compras, Resultados e projeções). Glosa e receita glosada
     /// saíram da pauta: a Gestão não se baseia em guia.
     /// </summary>
     public static (string Chave, string Acao, string Modulo) Destino(AssuntoDirecao assunto) => assunto switch
@@ -134,11 +137,12 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Estoque e compras"),
         // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos.
         AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
-        AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Saídas"),
-        AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Saídas"),
-        AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Entradas"),
-        AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Entradas"),
-        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Entradas"),
+        // 21/12/2026: Entradas e Saídas viraram UM setor. Quem me deve saiu do menu, mas a chave segue abrindo a tela.
+        AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", Contas),
+        AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", Contas),
+        AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", Contas),
+        AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", Contas),
+        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", Contas),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Resultados e projeções"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Resultados e projeções"),
         // D153: a MESMA lista do cartão "Sessões sem evolução" — a da clínica inteira (a porta da equipe,

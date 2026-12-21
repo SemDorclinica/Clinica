@@ -10,8 +10,7 @@
     "itens": [
      "v2-visao-geral",
      "v2-agenda",
-     "v2-entradas",
-     "v2-saidas",
+     "v2-contas",
      "v2-convenios",
      "v2-equipe-repasse",
      "v2-estoque",
@@ -652,7 +651,7 @@
     "chave": "contas",
     "rotulo": "Contas a pagar/receber",
     "descricao": null,
-    "oculto": true,
+    "oculto": false,
     "requer": [
      "VerFinanceiro"
     ],
@@ -691,7 +690,7 @@
     "chave": "custo-transacao",
     "rotulo": "Custo de taxas e impostos",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1254,7 +1253,7 @@
     "chave": "inadimplencia",
     "rotulo": "Quem me deve",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1495,7 +1494,7 @@
     "chave": "plano-contas",
     "rotulo": "Plano de contas",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1903,6 +1902,50 @@
     "componente": null
    },
    {
+    "chave": "v2-contas",
+    "rotulo": "Contas a pagar/receber",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Em aberto",
+      "chave": "contas"
+     },
+     {
+      "rotulo": "Cartão",
+      "chave": "recebiveis"
+     },
+     {
+      "rotulo": "Fechamento de caixa",
+      "chave": "fechamento-caixa"
+     },
+     {
+      "rotulo": "Extrato do banco",
+      "chave": "extrato-banco"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Plano de contas",
+      "chave": "plano-contas"
+     },
+     {
+      "rotulo": "Fornecedores",
+      "chave": "fornecedores"
+     },
+     {
+      "rotulo": "Taxas e impostos",
+      "chave": "taxas"
+     }
+    ]
+   },
+   {
     "chave": "v2-convenios",
     "rotulo": "Convênios",
     "descricao": null,
@@ -1937,44 +1980,6 @@
      {
       "rotulo": "Rentabilidade",
       "chave": "rentabilidade-convenio"
-     }
-    ],
-    "componente": null
-   },
-   {
-    "chave": "v2-entradas",
-    "rotulo": "Entradas",
-    "descricao": null,
-    "oculto": false,
-    "requer": [],
-    "requerAlgum": [
-     "VerFinanceiro"
-    ],
-    "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "A receber",
-      "chave": "contas-receber"
-     },
-     {
-      "rotulo": "Quem me deve",
-      "chave": "inadimplencia"
-     },
-     {
-      "rotulo": "Cartão",
-      "chave": "recebiveis"
-     },
-     {
-      "rotulo": "Custo de receber",
-      "chave": "custo-transacao"
-     },
-     {
-      "rotulo": "Caixa do dia",
-      "chave": "caixa-do-dia"
-     },
-     {
-      "rotulo": "Fechamento de caixa",
-      "chave": "fechamento-caixa"
      }
     ],
     "componente": null
@@ -2095,40 +2100,6 @@
      {
       "rotulo": "Projeção 90 dias",
       "chave": "projecao-caixa"
-     }
-    ],
-    "componente": null
-   },
-   {
-    "chave": "v2-saidas",
-    "rotulo": "Saídas",
-    "descricao": null,
-    "oculto": false,
-    "requer": [],
-    "requerAlgum": [
-     "VerFinanceiro"
-    ],
-    "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "A pagar",
-      "chave": "contas-pagar"
-     },
-     {
-      "rotulo": "Plano de contas",
-      "chave": "plano-contas"
-     },
-     {
-      "rotulo": "Extrato do banco",
-      "chave": "extrato-banco"
-     },
-     {
-      "rotulo": "Fornecedores",
-      "chave": "fornecedores"
-     },
-     {
-      "rotulo": "Taxas e impostos",
-      "chave": "taxas"
      }
     ],
     "componente": null

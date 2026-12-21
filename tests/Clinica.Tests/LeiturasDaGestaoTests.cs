@@ -240,10 +240,10 @@ public sealed class LeiturasDaGestaoTests : IDisposable
         var paralela = new PorEscopo(() => Contexto());
         var emParalelo = await Contadores(_repo, paralela).LerAsync(Dia);
 
-        emFila.Should().ContainKey(ContadoresDosSetoresService.SetorEntradas)
-            .And.ContainKey(ContadoresDosSetoresService.SetorSaidas)
+        emFila.Should().ContainKey(ContadoresDosSetoresService.SetorContas)
             .And.ContainKey(ContadoresDosSetoresService.SetorConvenios);
-        emFila[ContadoresDosSetoresService.SetorSaidas].Should().Be(1, "a conta que vence hoje ainda não é atraso");
+        // A sessão avulsa (a receber, vencida) e o aluguel (a pagar, vencido): a luz vence hoje e ainda não é atraso.
+        emFila[ContadoresDosSetoresService.SetorContas].Should().Be(2, "a conta que vence hoje ainda não é atraso");
         emParalelo.Should().Equal(emFila);
         paralela.Blocos.Should().Be(3, "convênios, contas e estoque, cada um no seu escopo (o de guias saiu em 21/12/2026)");
     }

@@ -6,7 +6,7 @@ namespace Clinica.Gestao.Web.Tests;
 
 /// <summary>
 /// A busca da moldura (Ctrl+F) no Gerente v2 (dez/2026): os setores e as abas ganharam rótulos novos
-/// ("Entradas", "Quem me deve", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
+/// ("Contas a pagar/receber", "Em aberto", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
 /// menu MOSTRA — senão a pessoa lê o rótulo na barra, digita e não encontra.
 /// </summary>
 public sealed class BuscaDaMolduraV2Tests
@@ -108,6 +108,30 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Equal("Movimentos", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
     }
 
+    /// <summary>
+    /// 21/12/2026: Plano de contas, Fornecedores e Taxas e impostos saíram das abas (Lucas: "diminuindo ainda mais
+    /// as subabas retirando aquilo de taxas e impostos") e são atalhos de Contas a pagar/receber: cadastro e consulta
+    /// de vez em quando, que a busca acha com o setor no caminho e abre com as quatro abas à vista, nenhuma ativa.
+    /// </summary>
+    [Theory]
+    [InlineData("Plano de contas", "plano-contas")]
+    [InlineData("Fornecedores", "fornecedores")]
+    [InlineData("Taxas e impostos", "taxas")]
+    public void Os_atalhos_das_contas_se_acham_pela_busca_e_abrem_no_setor(string busca, string chave)
+    {
+        var m = Gerente();
+        m.TextoPesquisa = busca;
+        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+        Assert.True(achado is not null, $"A busca por “{busca}” não acha {chave}.");
+        Assert.Equal("Contas a pagar/receber", achado.Caminho);
+        m.AbrirResultado(achado);
+        Assert.Equal(chave, m.ChaveAtual);
+        Assert.Null(m.FalhaDaTela);
+        Assert.Equal("Contas a pagar/receber", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
+        Assert.Equal(["Em aberto", "Cartão", "Fechamento de caixa", "Extrato do banco"], m.Abas.Select(a => a.Rotulo));
+        Assert.DoesNotContain(m.Abas, a => a.Ativa);
+    }
+
     /// <summary>D23: o atalho aberto pelo botão da aba Movimentos, ou pelo endereço (o F5), fica no mesmo lugar.</summary>
     [Theory]
     [InlineData("estoque-materiais")]
@@ -156,9 +180,14 @@ public sealed class BuscaDaMolduraV2Tests
         var foraDaBusca = new Dictionary<string, string>
         {
             // As telas inteiras de antes: os recortes delas são abas, e o nome de cada recorte acha a aba.
-            ["contas"] = "A receber e A pagar", ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
-            // D47: "caixa" acha a aba Caixa do dia, que abre o mesmo Caixa em Hoje com o Mês a um clique.
-            ["caixa"] = "Caixa do dia",
+            ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // 21/12/2026: os recortes de Contas (A receber, A pagar) deram lugar à tela inteira, a aba Em aberto, que
+            // tem o filtro "Mostrar" (pagar e receber, só a pagar, só a receber).
+            ["contas-receber"] = "a aba Em aberto", ["contas-pagar"] = "a aba Em aberto",
+            // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
+            // saíram do menu e da busca; a chave segue abrindo a tela (a Mesa leva a Quem me deve).
+            ["caixa"] = "saiu do menu", ["caixa-do-dia"] = "saiu do menu", ["inadimplencia"] = "saiu do menu",
+            ["custo-transacao"] = "saiu do menu",
             // A chave antiga das Regras de repasse (21/12/2026): abre a MESMA tela da aba Repasse, que a busca acha.
             ["repasse-medico"] = "a aba Repasse",
         };
