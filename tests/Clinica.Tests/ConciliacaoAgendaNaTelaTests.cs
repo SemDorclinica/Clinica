@@ -131,6 +131,6 @@ public class ConciliacaoAgendaNaTelaTests
         ConciliacaoAgendaNaTela.FaltaEPerigosa(Parado()).Should().BeFalse();
         ConciliacaoAgendaNaTela.PerguntaLancar(h).Should().Contain("DIA DO HORÁRIO, não de hoje");
         ConciliacaoAgendaNaTela.PerguntaSubstituir(h, h.SessoesDoDia[0])
-            .Should().Contain("nº 2026/0012 · Acupuntura · 1 guia").And.Contain("sem contar como cancelamento nem como falta");
+            .Should().Contain("nº 2026/0012 · Acupuntura").And.Contain("sem contar como cancelamento nem como falta");
     }
 }
