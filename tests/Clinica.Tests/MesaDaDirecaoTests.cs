@@ -143,4 +143,35 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal(0.75, lista[0].Ocupacao!.Value, 3);
         Assert.Null(lista[2].Ocupacao);
     }
+
+    /// <summary>
+    /// Homologação 21/12/2026: a lista "Convênios no mês" mostrava "_convenioDoPagamento R$ 0 sem prazo" — um
+    /// pagamento velho de teste gravado com o nome da variável no lugar do código (D67, já corrigido). Linha sem
+    /// atendimento no mês sai da lista; o pagamento continua no "Já pago pelo mês"; o convênio real só com
+    /// atendimento sem preço continua (a tela mostra "sem preço").
+    /// </summary>
+    [Fact]
+    public void A_lista_de_convenios_mostra_so_quem_teve_atendimento_no_mes()
+    {
+        var dia = new DateOnly(2026, 12, 10);
+        var p = PrevisaoDeRecebimentoDoMes.Montar(
+            [
+                new AtendimentoNaPrevisao(1, dia, "P1", null, null, "Unimed", 120m, false, null),
+                new AtendimentoNaPrevisao(2, dia, "P2", null, null, "Amil", 0m, true, null)
+            ],
+            [], meta: null,
+            pagamentosDoConvenio: new Dictionary<string, decimal> { ["_convenioDoPagamento"] = 50m, ["Unimed"] = 20m });
+
+        var lista = MesaDaDirecaoNaTela.ConveniosDaLista(p);
+
+        Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.ConvenioCodigo));
+        Assert.Equal(70m, p.RecebidoDoMes);
+        Assert.True(p.Fecha);
+    }
+
+    [Fact]
+    public void O_aviso_do_sem_prazo_diz_que_a_previsao_conta_o_atendimento_no_mes() =>
+        Assert.Equal(
+            "Prazo de pagamento não informado: Amil, Petrobras. Até ele ser informado, a previsão conta estes atendimentos como a receber neste mês.",
+            MesaDaDirecaoNaTela.AvisoDoSemPrazo(["Amil", "Petrobras"]));
 }

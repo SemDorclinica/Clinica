@@ -83,6 +83,31 @@ public static class MesaDaDirecaoNaTela
         "Atendimentos de convênio do mês × tabela, ainda sem data de entrada. Contas, contas fixas e depósitos de "
         + "cartão, que já têm data, estão em Próximos 90 dias.";
 
+    /// <summary>
+    /// A nota da Previsão de recebimento quando parte do convênio a receber é de operadora SEM prazo cadastrado
+    /// (homologação 21/12/2026): a previsão conta esses atendimentos no próprio mês, e a Mesa diz quanto é. Nula
+    /// quando não há essa parte (ou a previsão não foi lida).
+    /// </summary>
+    public static string? NotaDoConvenioSemPrazo(EntradaPrevistaNoMes? e)
+        => e is { ConvenioSemPrazoAReceber: > 0m }
+            ? $"inclui {Dinheiro(e.ConvenioSemPrazoAReceber)} de convênio sem prazo cadastrado"
+            : null;
+
+    /// <summary>O aviso do cartão "Convênios no mês" para as operadoras sem prazo, coerente com a previsão do topo.</summary>
+    public static string AvisoDoSemPrazo(IReadOnlyList<string> convenios)
+        => $"Prazo de pagamento não informado: {string.Join(", ", convenios)}. "
+           + "Até ele ser informado, a previsão conta estes atendimentos como a receber neste mês.";
+
+    /// <summary>
+    /// As linhas da lista "Convênios no mês": só convênio com atendimento no mês. Uma linha sem atendimento é
+    /// R$ 0 que não diz nada — e foi assim que um registro velho de teste ("_convenioDoPagamento", D67, um
+    /// pagamento gravado com o nome da variável no lugar do código) apareceu como convênio. O pagamento dela
+    /// continua no total do "Já pago pelo mês"; só a linha vazia sai. O convênio real com atendimento sem preço
+    /// fica (mostra "sem preço").
+    /// </summary>
+    public static IReadOnlyList<ConvenioNaPrevisao> ConveniosDaLista(PrevisaoDeRecebimento p)
+        => p.PorConvenio.Where(c => c.Atendimentos > 0).ToList();
+
     /// <summary>"Bom dia" / "Boa tarde" / "Boa noite" pela hora (a regra mora em <see cref="SaudacaoPelaHora"/>).</summary>
     public static string Saudacao(int hora) => SaudacaoPelaHora.Parte(hora);
 

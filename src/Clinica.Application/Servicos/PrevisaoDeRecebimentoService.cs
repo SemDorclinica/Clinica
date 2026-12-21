@@ -137,7 +137,8 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     /// <summary>
     /// A PREVISÃO DE RECEBIMENTO do mês de <paramref name="hoje"/>, o destaque da Mesa (regra em
     /// <see cref="EntradaDoMes.Montar"/>): o particular que entrou e o que ainda vence no mês, e o convênio
-    /// que já pagou e o que o prazo traz para este mês pelos atendimentos × tabela. Nada de guia.
+    /// que já pagou e o que o prazo traz para este mês pelos atendimentos × tabela (o convênio sem prazo cadastrado,
+    /// pelos atendimentos do próprio mês, desde a homologação de 21/12/2026). Nada de guia.
     /// Os atendimentos são lidos para trás pela janela do maior prazo (<see cref="EntradaDoMes.JanelaDosAtendimentos"/>),
     /// sem ler horários (quem atendeu não muda a previsão).
     /// </summary>
