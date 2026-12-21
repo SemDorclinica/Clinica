@@ -13,6 +13,24 @@
    da busca. Filtro é chip, nunca aba dentro de aba. */
 .estoque .filtros .chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);flex:1 1 100%}
 
+/* As ações de cada item (homologação 21/12/2026): Movimentar, Extrato, Contar, Editar e Excluir com NOME na janela larga;
+   até 1280 Extrato, Contar e Editar ficam só no ícone (com a dica e o nome acessível) e Excluir continua escrito. No
+   celular a linha vira cartão e os nomes voltam. Na janela média e no toque, alvo de 48 px. */
+.estoque th.estoque-col-acoes{width:480px}
+.estoque td .botoes-linha{flex-wrap:nowrap}
+@media (max-width:1280px){
+  .estoque th.estoque-col-acoes{width:340px}
+  .estoque td .botoes-linha .rotulo-largo{display:none}
+}
+@media (min-width:641px) and (max-width:1180px){
+  .estoque th.estoque-col-acoes{width:400px}
+  .estoque td .botoes-linha .botao{min-width:48px;min-height:48px}
+}
+@media (max-width:640px){
+  .estoque td .botoes-linha{flex-wrap:wrap}
+  .estoque td .botoes-linha .rotulo-largo{display:inline}
+}
+
 /* Saldo no mínimo ou abaixo: o número que manda repor, na cor do alerta. */
 .saldo-baixo{color:var(--aviso-texto);font-weight:700}
 

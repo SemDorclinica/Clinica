@@ -5,6 +5,34 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Servicos;
 
 /// <summary>
+/// Um crédito DENTRO de um depósito (homologação 21/12/2026): a linha "Stone · 19/12 — 3 créditos" dizia quanto, e não
+/// de quê. É a venda (ou a parcela dela) que a adquirente vai depositar, com a data da venda, de quem e quanto. A soma
+/// dos créditos é o depósito: bruto, taxa e líquido saem dos mesmos números.
+/// </summary>
+public sealed record CreditoDoDeposito(
+    DateOnly Venda,
+    string Descricao,
+    string? Paciente,
+    int? Parcela,
+    int? DeParcelas,
+    decimal Bruto,
+    decimal Taxa,
+    decimal Liquido)
+{
+    /// <summary>
+    /// O crédito a partir do item da conciliação: a venda inteira, ou uma parcela dela (<see cref="Parcela"/> de
+    /// <see cref="DeParcelas"/>). <see cref="DeParcelas"/> é em quantas vezes a venda foi feita, com ou sem parcela própria.
+    /// </summary>
+    public static CreditoDoDeposito De(ItemConciliacao i) => new(
+        i.Lancamento.DataPagamento ?? i.Lancamento.Data,
+        i.Lancamento.Descricao,
+        string.IsNullOrWhiteSpace(i.Lancamento.Paciente?.Nome) ? null : i.Lancamento.Paciente!.Nome,
+        i.Parcela?.Numero,
+        i.Lancamento.Parcelas,
+        i.Valor, i.ValorTaxa ?? 0, i.ValorBancario);
+}
+
+/// <summary>
 /// Um depósito esperado: tudo o que uma adquirente deve depositar num dia.
 ///
 /// O agrupamento é por (adquirente, data) porque é assim que o dinheiro chega — a Stone
@@ -21,6 +49,8 @@ public sealed record DepositoEsperado(
     IReadOnlyList<int> LancamentoIds)
 {
     public IReadOnlyList<int> ParcelaIds { get; init; } = [];
+    /// <summary>As vendas (ou parcelas) que compõem o depósito, da venda mais antiga para a mais nova.</summary>
+    public IReadOnlyList<CreditoDoDeposito> Creditos { get; init; } = [];
     /// <summary>Passou da data e não caiu.</summary>
     public bool Atrasado(DateOnly hoje) => Previsao < hoje;
 }
@@ -43,6 +73,8 @@ public sealed record DepositoConfirmado(
     IReadOnlyList<int> LancamentoIds)
 {
     public IReadOnlyList<int> ParcelaIds { get; init; } = [];
+    /// <summary>As vendas (ou parcelas) que caíram neste crédito, da venda mais antiga para a mais nova.</summary>
+    public IReadOnlyList<CreditoDoDeposito> Creditos { get; init; } = [];
     /// <summary>Dias entre o prometido e o pago. Negativo = caiu adiantado.</summary>
     public int? DiasDeAtraso => Previsto is { } p ? Creditado.DayNumber - p.DayNumber : null;
 }
@@ -104,7 +136,10 @@ public sealed class RecebiveisService
             .Select(g => new DepositoEsperado(g.Key.Adquirente, g.Key.Previsao,
                 g.Sum(i => i.Valor), g.Sum(i => i.ValorTaxa ?? 0), g.Sum(i => i.ValorBancario),
                 g.Count(), g.Where(i => i.Parcela is null).Select(i => i.Id).ToList())
-                { ParcelaIds = g.Where(i => i.ParcelaId is not null).Select(i => i.ParcelaId!.Value).ToList() })
+                {
+                    ParcelaIds = g.Where(i => i.ParcelaId is not null).Select(i => i.ParcelaId!.Value).ToList(),
+                    Creditos = CreditosDo(g)
+                })
             .OrderBy(d => d.Previsao).ThenBy(d => d.Adquirente).ToList();
     }
 
@@ -165,7 +200,10 @@ public sealed class RecebiveisService
                 g.Min(i => i.Parcela is { } p ? p.Previsao : i.Lancamento.PrevisaoRecebimento),
                 g.Sum(i => i.Valor), g.Sum(i => i.ValorTaxa ?? 0), g.Sum(i => i.ValorBancario),
                 g.Count(), g.Where(i => i.Parcela is null).Select(i => i.Id).ToList())
-                { ParcelaIds = g.Where(i => i.ParcelaId is not null).Select(i => i.ParcelaId!.Value).ToList() })
+                {
+                    ParcelaIds = g.Where(i => i.ParcelaId is not null).Select(i => i.ParcelaId!.Value).ToList(),
+                    Creditos = CreditosDo(g)
+                })
             .OrderByDescending(d => d.Creditado).ThenBy(d => d.Adquirente).ToList();
     }
 
@@ -229,6 +267,11 @@ public sealed class RecebiveisService
             await _repo.SalvarAsync(ct);
             return alterados;
         }, ct);
+
+    /// <summary>Os créditos do depósito, da venda mais antiga para a mais nova (e, no mesmo dia, pela ordem do lançamento).</summary>
+    public static IReadOnlyList<CreditoDoDeposito> CreditosDo(IEnumerable<ItemConciliacao> itens)
+        => itens.OrderBy(i => i.Lancamento.DataPagamento ?? i.Lancamento.Data).ThenBy(i => i.Id).ThenBy(i => i.Parcela?.Numero)
+            .Select(CreditoDoDeposito.De).ToList();
 
     private static string Adquirente(ItemConciliacao i)
         => string.IsNullOrWhiteSpace(i.Adquirente) ? "(não informado)" : i.Adquirente;

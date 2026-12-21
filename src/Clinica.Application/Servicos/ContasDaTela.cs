@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -8,6 +9,31 @@ public sealed record ResumoDoLado(
     decimal Vencido, int QuantasVencidas,
     decimal NaSemana, int QuantasNaSemana,
     decimal AVencer, int QuantasAVencer);
+
+/// <summary>
+/// As contas a receber de UM convênio que vencem no MESMO dia (homologação 21/12/2026): a Unimed paga o mês inteiro
+/// numa data só, e a lista "Em aberto" mostrava 22 linhas "Unimed — acupuntura de Fulano", uma por guia, para um
+/// dinheiro que chega de uma vez. O grupo é UMA linha que se abre nas contas dele — cada uma com a sua baixa.
+/// </summary>
+public sealed record GrupoDeConvenio(string Chave, string Convenio, DateOnly Vencimento, IReadOnlyList<LancamentoFinanceiro> Contas)
+{
+    /// <summary>A soma das contas do grupo: é o mesmo dinheiro das linhas, só que numa linha.</summary>
+    public decimal Total => Contas.Sum(c => c.Valor);
+
+    /// <summary>
+    /// Quantos ATENDIMENTOS o grupo cobre. A sessão com eletro tem duas contas (acupuntura e eletro) e é um atendimento
+    /// só; a conta sem atendimento ligado conta como um.
+    /// </summary>
+    public int Atendimentos => Contas.Where(c => c.AtendimentoId is not null).Select(c => c.AtendimentoId).Distinct().Count()
+                               + Contas.Count(c => c.AtendimentoId is null);
+}
+
+/// <summary>Uma linha da lista "Em aberto": uma conta sozinha OU um <see cref="GrupoDeConvenio"/> — nunca os dois.</summary>
+public sealed record LinhaEmAberto(LancamentoFinanceiro? Conta, GrupoDeConvenio? Grupo)
+{
+    public static LinhaEmAberto Sozinha(LancamentoFinanceiro conta) => new(conta, null);
+    public static LinhaEmAberto DoGrupo(GrupoDeConvenio grupo) => new(null, grupo);
+}
 
 /// <summary>
 /// O que a tela de Contas a pagar e a receber AFIRMA (out/2026, migração para Blazor).
@@ -159,4 +185,84 @@ public static class ContasDaTela
             ? $"Nada a criar — as {r.JaExistiam} ocorrência(s) do período já existem."
             : "Nenhuma conta fixa ativa com vencimento no período.");
     }
+
+    // ---------------- Agrupamento das contas de convênio (homologação 21/12/2026) ----------------
+
+    /// <summary>
+    /// É receita de convênio: a receber, pela forma "Convênio" ou ligada a uma guia — o mesmo critério do Caixa dos
+    /// próximos dias e da conciliação. A conta de paciente particular nunca entra.
+    /// </summary>
+    public static bool EhDeConvenio(LancamentoFinanceiro l) =>
+        l.Tipo == TipoLancamento.Entrada
+        && (l.FormaPagamento == FormaPagamento.Convenio || l.CodigoFaturamentoId is not null);
+
+    /// <summary>
+    /// QUAL convênio, para agrupar: o código do catálogo, que não muda; sem ele, a família; sem as duas, o nome digitado
+    /// na contraparte. Nulo quando não há como dizer — e aí a conta fica sozinha, porque juntar o que não se sabe de quem
+    /// é misturaria dois pagadores.
+    /// </summary>
+    public static string? ConvenioDaConta(LancamentoFinanceiro l) =>
+        !string.IsNullOrWhiteSpace(l.ConvenioCodigo) ? l.ConvenioCodigo.Trim()
+        : l.Convenio is { } familia ? familia.ToString()
+        : string.IsNullOrWhiteSpace(l.Contraparte) ? null : l.Contraparte.Trim();
+
+    /// <summary>
+    /// O nome do convênio para a linha do grupo: a contraparte, quando foi escrita ("Unimed Costa do Sol"); senão o nome
+    /// do catálogo pelo código (nunca o código interno, "UnimedPadrao" — D19).
+    /// </summary>
+    public static string NomeDoConvenio(LancamentoFinanceiro l) =>
+        !string.IsNullOrWhiteSpace(l.Contraparte) ? l.Contraparte.Trim()
+        : !string.IsNullOrWhiteSpace(l.ConvenioCodigo) || l.Convenio is not null
+            ? CatalogoConvenios.Nome(l.ConvenioCodigo, l.Convenio ?? Clinica.Domain.Convenio.Personalizado)
+            : "Convênio";
+
+    /// <summary>
+    /// A lista "Em aberto" como a tela a desenha: as contas a receber do MESMO convênio, na MESMA categoria e com o MESMO
+    /// vencimento viram uma linha de grupo; todo o resto fica como estava. O grupo ocupa o lugar da primeira conta dele,
+    /// então a ordem por vencimento se mantém (as contas do grupo têm todas o mesmo dia). Um convênio com uma conta só
+    /// naquele dia não vira grupo: um grupo de um é só uma linha a mais para abrir.
+    ///
+    /// Não soma nem tira nada: os cartões, a frase e o CSV continuam lendo as contas, uma a uma.
+    /// </summary>
+    public static IReadOnlyList<LinhaEmAberto> Agrupar(IReadOnlyList<LancamentoFinanceiro> lista)
+    {
+        static (int?, string?, string, DateOnly)? Chave(LancamentoFinanceiro l) =>
+            EhDeConvenio(l) && l.DataVencimento is { } v && ConvenioDaConta(l) is { } convenio
+                ? (l.CategoriaFinanceiraId ?? l.Categoria?.Id, l.Categoria?.Nome, convenio.ToUpperInvariant(), v)
+                : null;
+
+        var porChave = lista
+            .Select(l => (Conta: l, Chave: Chave(l)))
+            .Where(x => x.Chave is not null)
+            .GroupBy(x => x.Chave!.Value)
+            .Where(g => g.Count() > 1)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Conta).ToList());
+
+        var linhas = new List<LinhaEmAberto>(lista.Count);
+        var jaPostos = new HashSet<(int?, string?, string, DateOnly)>();
+        foreach (var l in lista)
+        {
+            if (Chave(l) is { } chave && porChave.TryGetValue(chave, out var contas))
+            {
+                if (!jaPostos.Add(chave)) continue;
+                var (categoria, _, convenio, vencimento) = chave;
+                linhas.Add(LinhaEmAberto.DoGrupo(new GrupoDeConvenio(
+                    $"convenio:{categoria?.ToString(CultureInfo.InvariantCulture) ?? "-"}:{convenio}:{vencimento:yyyy-MM-dd}",
+                    NomeDoConvenio(contas[0]), vencimento, contas)));
+            }
+            else linhas.Add(LinhaEmAberto.Sozinha(l));
+        }
+        return linhas;
+    }
+
+    /// <summary>
+    /// A linha do grupo, em palavras: "Unimed Costa do Sol · 18 atendimentos". Quando as contas são mais que os
+    /// atendimentos (a sessão com eletro tem duas), a contagem das contas vai na frase de baixo (<see cref="DetalheDoGrupo"/>).
+    /// </summary>
+    public static string TituloDoGrupo(GrupoDeConvenio g) =>
+        $"{g.Convenio} · {(g.Atendimentos == 1 ? "1 atendimento" : $"{g.Atendimentos} atendimentos")}";
+
+    /// <summary>"22 contas a receber, vencem juntas em 10/01/2027" — o que a linha do grupo esconde até ser aberta.</summary>
+    public static string DetalheDoGrupo(GrupoDeConvenio g) =>
+        $"{g.Contas.Count} contas a receber, vencem juntas em {g.Vencimento.ToString("dd/MM/yyyy", PtBr)}";
 }

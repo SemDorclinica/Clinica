@@ -1,3 +1,4 @@
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -160,6 +161,84 @@ public class RecebiveisServiceTests : IDisposable
         await _financeiro.CancelarAsync(venda.Id, "estorno ao paciente");
 
         (await _recebiveis.EsperadosAsync(Hoje.AddDays(60))).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Homologação 21/12/2026: a linha "Stone · 19/12 — 3 créditos" dizia quanto, e não de quem. O depósito traz os
+    /// créditos que o compõem — a venda à vista inteira e a PARCELA da venda parcelada que cai naquele dia —, com o
+    /// paciente, e os três valores deles somam exatamente a linha.
+    /// </summary>
+    [Fact]
+    public async Task Deposito_abre_nas_vendas_com_paciente_parcela_e_valores_que_somam_a_linha()
+    {
+        var ana = new Paciente { Nome = "Ana Fictícia" };
+        _db.Add(ana);
+        await _db.SaveChangesAsync();
+        var cai = Hoje.AddDays(30);
+        var aVista = new LancamentoFinanceiro
+        {
+            Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Data = Hoje.AddDays(-1), DataPagamento = Hoje.AddDays(-1),
+            Descricao = "Venda no cartão", Valor = 200m, FormaPagamento = FormaPagamento.CartaoCredito, Adquirente = "Stone",
+            ModalidadeCartao = ModalidadeCartao.CreditoAVista, Parcelas = 1, ValorTaxa = 6m, PrevisaoRecebimento = cai, PacienteId = ana.Id
+        };
+        var parcelado = new LancamentoFinanceiro
+        {
+            Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Data = Hoje.AddDays(-3), DataPagamento = Hoje.AddDays(-3),
+            Descricao = "Pacote de sessões — Bruno Fictício", Valor = 300m, FormaPagamento = FormaPagamento.CartaoCredito, Adquirente = "Stone",
+            ModalidadeCartao = ModalidadeCartao.CreditoParcelado, Parcelas = 3, ValorTaxa = 15m, PrevisaoRecebimento = cai
+        };
+        _db.AddRange(aVista, parcelado);
+        await _db.SaveChangesAsync();
+        for (var i = 1; i <= 3; i++)
+            _db.Add(new ParcelaRecebivelCartao { LancamentoFinanceiroId = parcelado.Id, Numero = i, Previsao = cai.AddMonths(i - 1), Bruto = 100m, Taxa = 5m });
+        await _db.SaveChangesAsync();
+
+        var deposito = (await _recebiveis.EsperadosAsync(cai)).Single();
+
+        deposito.Quantidade.Should().Be(2);
+        deposito.Creditos.Should().HaveCount(2);
+        deposito.Creditos.Sum(c => c.Bruto).Should().Be(deposito.Bruto);
+        deposito.Creditos.Sum(c => c.Taxa).Should().Be(deposito.Taxa);
+        deposito.Creditos.Sum(c => c.Liquido).Should().Be(deposito.Liquido);
+
+        // Da venda mais antiga para a mais nova: a parcela 1 de 3 do pacote (vendido antes), depois a venda da Ana.
+        var parcela = deposito.Creditos[0];
+        parcela.Venda.Should().Be(Hoje.AddDays(-3));
+        parcela.Parcela.Should().Be(1);
+        parcela.DeParcelas.Should().Be(3);
+        parcela.Paciente.Should().BeNull();
+        (parcela.Bruto, parcela.Taxa, parcela.Liquido).Should().Be((100m, 5m, 95m));
+        RecebiveisNaTela.ParcelaDoCredito(parcela).Should().Be("parcela 1 de 3");
+        RecebiveisNaTela.QuemDoCredito(parcela).Should().Be("Pacote de sessões — Bruno Fictício");
+
+        var venda = deposito.Creditos[1];
+        venda.Venda.Should().Be(Hoje.AddDays(-1));
+        venda.Paciente.Should().Be("Ana Fictícia");
+        (venda.Bruto, venda.Taxa, venda.Liquido).Should().Be((200m, 6m, 194m));
+        RecebiveisNaTela.ParcelaDoCredito(venda).Should().Be("à vista");
+        RecebiveisNaTela.QuemDoCredito(venda).Should().Be("Venda no cartão · Ana Fictícia");
+    }
+
+    /// <summary>O depósito que já caiu abre do mesmo jeito: é lá que se acha a venda de uma confirmação errada.</summary>
+    [Fact]
+    public async Task Deposito_confirmado_tambem_traz_os_creditos_com_o_paciente()
+    {
+        await CriarTaxaAsync("Stone", 3m, dias: 30, ModalidadeCartao.CreditoAVista);
+        var ana = new Paciente { Nome = "Ana Fictícia" };
+        _db.Add(ana);
+        await _db.SaveChangesAsync();
+        var venda = await VenderNoCreditoAsync(100m, Hoje);
+        var gravada = await _db.Lancamentos.SingleAsync(l => l.Id == venda.Id);
+        gravada.PacienteId = ana.Id;
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        await _recebiveis.ConfirmarAsync([venda.Id], Hoje.AddDays(30));
+
+        var confirmado = (await _recebiveis.ConfirmadosAsync(Hoje, Hoje.AddDays(31))).Single();
+
+        var credito = confirmado.Creditos.Should().ContainSingle().Subject;
+        credito.Paciente.Should().Be("Ana Fictícia");
+        credito.Liquido.Should().Be(confirmado.Liquido);
     }
 
     // ---------------- O atraso ----------------

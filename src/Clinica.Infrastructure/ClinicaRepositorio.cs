@@ -68,10 +68,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(p => p.Lancamento.Status == StatusLancamento.Realizado);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoAbertasAsync(DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao().Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
+        // O paciente vai junto (21/12/2026): o depósito em Recebíveis abre nas vendas, e diz de quem é cada uma.
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
+            .Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoConfirmadasAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao()
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
             .Where(p => (p.RecebidoEm >= de && p.RecebidoEm <= ate) || p.RecebidoEm < p.Lancamento.Data).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoParaConciliacaoAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
@@ -3469,6 +3471,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisEmAbertoAsync(
         DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             .Where(l => l.PrevisaoRecebimento != null && l.PrevisaoRecebimento <= ate)
@@ -3479,6 +3482,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisConfirmadosAsync(
         DateOnly de, DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             // B7: a confirmação datada ANTES da venda (digitação errada, gravada antes da trava de

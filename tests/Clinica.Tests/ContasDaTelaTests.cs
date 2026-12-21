@@ -154,4 +154,127 @@ public class ContasDaTelaTests
         Assert.Equal("Data do pagamento", ContasDaTela.RotuloDaDataDaBaixa(TipoLancamento.Saida));
         Assert.Equal("Valor efetivamente pago", ContasDaTela.RotuloDoValorDaBaixa(TipoLancamento.Saida));
     }
+
+    // ---------------- O grupo das contas de convênio (homologação 21/12/2026) ----------------
+
+    private static readonly CategoriaFinanceira Convenios = new() { Id = 7, Nome = "Convênios", Tipo = TipoLancamento.Entrada };
+
+    private static int _proximoId = 100;
+
+    /// <summary>Uma receita de convênio a receber, como a guia baixada a lança: forma Convênio, código do catálogo, atendimento.</summary>
+    private static LancamentoFinanceiro DoConvenio(string codigo, string? contraparte, int diasAteVencer, decimal valor, int? atendimento,
+        CategoriaFinanceira? categoria = null) => new()
+    {
+        Id = ++_proximoId,
+        Tipo = TipoLancamento.Entrada,
+        Descricao = $"{codigo} — acupuntura",
+        Valor = valor,
+        Status = StatusLancamento.Previsto,
+        Data = Hoje,
+        DataVencimento = Hoje.AddDays(diasAteVencer),
+        FormaPagamento = FormaPagamento.Convenio,
+        ConvenioCodigo = codigo,
+        Contraparte = contraparte,
+        AtendimentoId = atendimento,
+        Categoria = categoria ?? Convenios,
+        CategoriaFinanceiraId = (categoria ?? Convenios).Id
+    };
+
+    [Fact]
+    public void As_contas_do_mesmo_convenio_no_mesmo_vencimento_viram_uma_linha_e_o_resto_fica_como_estava()
+    {
+        var aluguel = Conta(TipoLancamento.Saida, 3, 2_000m);
+        var particular = Conta(TipoLancamento.Entrada, 25, 180m);
+        // A sessão com eletro tem duas contas (acupuntura e eletro) e é UM atendimento.
+        var u1 = DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 85m, atendimento: 1);
+        var u2 = DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 40m, atendimento: 1);
+        var u3 = DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 85m, atendimento: 2);
+        var amil = DoConvenio("Amil", "Amil", 25, 140m, atendimento: 3);
+        var unimedOutroDia = DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 40, 85m, atendimento: 4);
+        // Na ordem em que o banco devolve: por vencimento.
+        var lista = new[] { aluguel, u1, particular, u2, amil, u3, unimedOutroDia };
+
+        var linhas = ContasDaTela.Agrupar(lista);
+
+        Assert.Equal(5, linhas.Count);
+        Assert.Same(aluguel, linhas[0].Conta);
+        var grupo = linhas[1].Grupo;
+        Assert.NotNull(grupo);
+        Assert.Equal(new[] { u1, u2, u3 }, grupo!.Contas);
+        Assert.Equal("Unimed Costa do Sol", grupo.Convenio);
+        Assert.Equal(Hoje.AddDays(25), grupo.Vencimento);
+        Assert.Equal(210m, grupo.Total);
+        Assert.Equal(2, grupo.Atendimentos);
+        Assert.Same(particular, linhas[2].Conta);
+        Assert.Same(amil, linhas[3].Conta);          // um convênio com uma conta só no dia não vira grupo
+        Assert.Same(unimedOutroDia, linhas[4].Conta); // outro vencimento, outra linha
+
+        // Nada some nem dobra: o que a tabela desenha soma o mesmo que a lista.
+        var desenhado = linhas.SelectMany(l => l.Grupo?.Contas ?? new[] { l.Conta! }).ToList();
+        Assert.Equal(lista.OrderBy(l => l.Id), desenhado.OrderBy(l => l.Id));
+        Assert.Equal(lista.Sum(l => l.Valor), linhas.Sum(l => l.Grupo?.Total ?? l.Conta!.Valor));
+    }
+
+    [Fact]
+    public void O_titulo_do_grupo_conta_atendimentos_e_o_detalhe_conta_as_contas()
+    {
+        var g = Assert.Single(ContasDaTela.Agrupar(
+        [
+            DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 85m, 1), DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 40m, 1),
+            DoConvenio("UnimedPadrao", "Unimed Costa do Sol", 25, 85m, 2)
+        ])).Grupo!;
+        Assert.Equal("Unimed Costa do Sol · 2 atendimentos", ContasDaTela.TituloDoGrupo(g));
+        Assert.Equal("3 contas a receber, vencem juntas em 09/11/2026", ContasDaTela.DetalheDoGrupo(g));
+
+        var um = Assert.Single(ContasDaTela.Agrupar([DoConvenio("Amil", "Amil", 2, 1m, 9), DoConvenio("Amil", "Amil", 2, 1m, 9)])).Grupo!;
+        Assert.Equal("Amil · 1 atendimento", ContasDaTela.TituloDoGrupo(um));
+    }
+
+    [Fact]
+    public void Nao_agrupa_o_que_nao_e_receita_de_convenio_nem_mistura_categoria_ou_convenio()
+    {
+        var outraCategoria = new CategoriaFinanceira { Id = 8, Nome = "Outras receitas", Tipo = TipoLancamento.Entrada };
+        var saidaComFormaConvenio = DoConvenio("UnimedPadrao", null, 5, 10m, null);
+        saidaComFormaConvenio.Tipo = TipoLancamento.Saida;
+        var particularA = Conta(TipoLancamento.Entrada, 5, 50m);
+        var particularB = Conta(TipoLancamento.Entrada, 5, 50m);
+        var lista = new[]
+        {
+            saidaComFormaConvenio, DoConvenio("UnimedPadrao", null, 5, 10m, null),
+            DoConvenio("UnimedPadrao", null, 5, 10m, null, outraCategoria), DoConvenio("Amil", null, 5, 10m, null),
+            particularA, particularB
+        };
+
+        var linhas = ContasDaTela.Agrupar(lista);
+
+        Assert.All(linhas, l => Assert.Null(l.Grupo));
+        Assert.Equal(lista, linhas.Select(l => l.Conta!));
+    }
+
+    [Fact]
+    public void A_conta_ligada_a_guia_sem_a_forma_convenio_tambem_e_do_convenio_e_o_codigo_nao_vira_nome()
+    {
+        var a = DoConvenio("UnimedPadrao", null, 10, 85m, 1);
+        var b = DoConvenio("unimedpadrao ", null, 10, 40m, 2);
+        b.FormaPagamento = null;
+        b.CodigoFaturamentoId = 55;
+        Assert.True(ContasDaTela.EhDeConvenio(b));
+
+        var g = Assert.Single(ContasDaTela.Agrupar([a, b])).Grupo!;
+
+        Assert.Equal(2, g.Contas.Count);
+        // Sem contraparte, o nome sai do catálogo — nunca o código interno (D19).
+        Assert.NotEqual("UnimedPadrao", g.Convenio);
+        Assert.Contains("Unimed", g.Convenio);
+    }
+
+    [Fact]
+    public void Conta_de_convenio_sem_como_dizer_de_qual_convenio_fica_sozinha()
+    {
+        var a = DoConvenio("X", null, 10, 85m, 1);
+        var b = DoConvenio("X", null, 10, 40m, 2);
+        a.ConvenioCodigo = b.ConvenioCodigo = null;
+        Assert.Null(ContasDaTela.ConvenioDaConta(a));
+        Assert.All(ContasDaTela.Agrupar([a, b]), l => Assert.Null(l.Grupo));
+    }
 }

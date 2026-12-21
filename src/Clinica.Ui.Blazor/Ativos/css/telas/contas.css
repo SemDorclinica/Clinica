@@ -41,8 +41,30 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 /* D169 (homologação do PR 108, F7.4): a 768 as larguras fixas das colunas (Vencimento, Prazo, Valor, Ações) deixavam
    a Conta com ~60 px, o nome uma palavra por linha, e os botões de ícone com ~28 px. Na janela média a tabela rola
    para o lado dentro do cartão (a .tabela-rolagem), a Conta fica legível e Adiar, Histórico e Cancelar ganham o alvo de
-   48 px do toque. No celular ela já vira cartões; na janela larga nada muda. */
+   48 px do toque (940 desde 21/12/2026, quando o Cancelar ganhou nome escrito e a coluna Ações, 320 px). No celular ela já vira cartões; na janela larga nada muda. */
 @media (min-width:641px) and (max-width:1180px){
-  .pagina-contas .tabela-rolagem > table.lista{min-width:880px}
-  .pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}
+  .pagina-contas .tabela-rolagem > table.lista{min-width:940px}
+  .pagina-contas td .botoes-linha .botao{min-width:48px;min-height:48px}
+}
+
+/* Homologação 21/12/2026: Adiar, Histórico e Cancelar eram três ícones sem nome ao lado do Baixar. Agora têm NOME:
+   na janela larga os quatro escritos; até 1280 Adiar e Histórico ficam só no ícone (com a dica e o nome acessível) e
+   Cancelar, o que tira a conta da lista, continua escrito. No celular a linha vira cartão e os nomes voltam. */
+.pagina-contas th.contas-col-acoes{width:390px}
+@media (max-width:1280px){
+  .pagina-contas th.contas-col-acoes{width:290px}
+  .pagina-contas td .botoes-linha .rotulo-largo{display:none}
+}
+@media (min-width:641px) and (max-width:1180px){.pagina-contas th.contas-col-acoes{width:320px}}
+@media (max-width:640px){.pagina-contas td .botoes-linha .rotulo-largo{display:inline}}
+
+/* As contas de um convênio que vencem no mesmo dia (homologação 21/12/2026): a linha do grupo em negrito leve, e as
+   contas dele, quando aberto, recuadas sob ela com um fio à esquerda — o olho vê o que pertence a quê. */
+table.lista tr.contas-grupo td .principal{font-weight:600}
+table.lista tr.contas-grupo.aberto td{border-bottom-color:transparent}
+table.lista tr.contas-do-grupo td{background:var(--fundo)}
+table.lista tr.contas-do-grupo td.contas-conta{box-shadow:inset 3px 0 0 var(--borda);padding-left:var(--space-6)}
+@media (max-width:640px){
+  table.lista > tbody > tr.contas-do-grupo{background:var(--fundo);box-shadow:inset 3px 0 0 var(--borda)}
+  table.lista tr.contas-do-grupo td.contas-conta{box-shadow:none;padding-left:0}
 }
