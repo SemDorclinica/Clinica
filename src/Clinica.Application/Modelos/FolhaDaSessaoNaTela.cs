@@ -471,6 +471,24 @@ public static class FinalizacaoDaSessao
            || perfil == PerfilAcesso.Gerente
               && Modo(perfil, profissionalDoUsuario, profissionalDoHorario, false, false) == ModoDeFinalizar.ComoMedico;
 
+    /// <summary>
+    /// A GARANTIA DO SERVIDOR (dez/2026, evolução pendente): salvar a evolução de um horário de DIA ANTERIOR em que o
+    /// paciente CHEGOU conclui o atendimento (a presença, o <c>RealizadoEm</c> e as guias aplicáveis), mesmo que o
+    /// cliente não tenha pedido a conclusão; é o que faz a sessão contar nos valores do mês. No dia do horário quem
+    /// decide é o cliente (o posto atual pede sempre a conclusão ao salvar, e o contrato "só gravar" continua valendo
+    /// para quem ainda está atendendo). As exceções são as de sempre: horário já concluído não muda; o Gerente no
+    /// horário de outro profissional só grava (quem conclui é o "Concluir sessão"); quem não tem a conclusão clínica
+    /// no acesso só grava; e a ficha com o convênio A DEFINIR (sem o horário marcado como particular) só grava,
+    /// porque a conclusão seria recusada e levaria a evolução junto.
+    /// </summary>
+    public static bool SalvarConcluiNoServidor(PerfilAcesso perfil, Permissao efetivas, int? profissionalDoUsuario,
+        int? profissionalDoHorario, StatusAgendamento status, DateTime dataHora, DateTime? chegadaEm,
+        DateTime? fimAtendimentoEm, bool convenioADefinir, DateOnly hoje)
+        => status == StatusAgendamento.Agendado && chegadaEm is not null && fimAtendimentoEm is null && !convenioADefinir
+           && DateOnly.FromDateTime(dataHora) < hoje
+           && ConclusaoClinica.Permitida(perfil, efetivas, profissionalDoUsuario)
+           && (perfil != PerfilAcesso.Gerente || profissionalDoUsuario is { } eu && eu == profissionalDoHorario);
+
     /// <summary>O Gerente que finaliza age como o médico? (o rótulo, a orientação e a pergunta seguem isto).</summary>
     public static bool ComoGerente(PerfilAcesso perfil, int? profissionalDoUsuario, int? profissionalDoHorario)
         => Modo(perfil, profissionalDoUsuario, profissionalDoHorario, false, false) != ModoDeFinalizar.ComoMedico;

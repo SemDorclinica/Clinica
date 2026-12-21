@@ -57,5 +57,21 @@ public static class RegraDoDiaDaSessao
         return null;
     }
 
+    /// <summary>
+    /// QUANDO a sessão aconteceu, para o <c>Atendimento.RealizadoEm</c> (dez/2026, evolução pendente). No dia
+    /// da sessão é o agora, como sempre foi. Concluída num dia POSTERIOR (o médico evoluiu no dia seguinte, a
+    /// conclusão automática por prazo virou a meia-noite), o carimbo é do dia do horário: o último fato da fila
+    /// que caiu nele (fim, entrada na sala, chegada) ou, sem nenhum, a hora marcada. Sem isso o atendimento de
+    /// 31/12 concluído em 01/01 ancorava no mês seguinte quem lê o RealizadoEm (retenção, comissão de recuperação).
+    /// O mês do valor já vem do <c>Atendimento.Data</c>, que nasce do dia do horário.
+    /// </summary>
+    public static DateTime MomentoDoRealizado(Agendamento ag, DateTime agora)
+    {
+        var dia = ag.DataHora.Date;
+        if (agora.Date <= dia) return agora;
+        DateTime? NoDia(DateTime? carimbo) => carimbo is { } c && c.Date == dia ? c : null;
+        return NoDia(ag.FimAtendimentoEm) ?? NoDia(ag.InicioAtendimentoEm) ?? NoDia(ag.ChegadaEm) ?? ag.DataHora;
+    }
+
     private static string Minuscula(string frase) => char.ToLowerInvariant(frase[0]) + frase[1..];
 }

@@ -182,6 +182,34 @@ public static class MeuDiaNaTela
         _ => $"{n} sessões sem evolução"
     };
 
+    /// <summary>
+    /// O AVISO DO TOPO (dez/2026, pedido do dono): o paciente chegou num dia anterior e a evolução não
+    /// foi escrita. Salvar a evolução é o que conclui o atendimento e faz a sessão contar, então o
+    /// aviso diz isso a quem atende. Nulo = nada a avisar. <paramref name="semConclusao"/> são as que
+    /// ainda NÃO contam (chegou e ninguém concluiu); as concluídas pelo sistema já contam e só pedem o
+    /// prontuário. Na lista da clínica (sem vínculo) o aviso fala da clínica, não de "você".
+    /// </summary>
+    public static string? AvisoEvolucoesPendentes(int total, int semConclusao, bool daClinica)
+    {
+        if (total <= 0) return null;
+        var quantos = total == 1
+            ? "1 atendimento de dia anterior sem evolução"
+            : $"{total} atendimentos de dias anteriores sem evolução";
+        if (daClinica) return $"A clínica tem {quantos}.";
+        if (semConclusao <= 0) return $"Você tem {quantos}. Evolua para completar o prontuário.";
+        if (semConclusao >= total)
+            return $"Você tem {quantos}. Evolua para que {(total == 1 ? "ele conte" : "contem")} no seu repasse.";
+        return $"Você tem {quantos}. {semConclusao} ainda não {(semConclusao == 1 ? "conta" : "contam")} no seu repasse: evolua para que contem.";
+    }
+
+    /// <summary>
+    /// A lista das evoluções pendentes abre SOZINHA uma vez por dia (dez/2026): só para quem tem as
+    /// próprias sessões (a lista da clínica não é cobrança de ninguém), só quando há o que evoluir e
+    /// só se ainda não abriu hoje nesta sessão do aplicativo. Fechar não bloqueia nada.
+    /// </summary>
+    public static bool AbreAListaSozinha(int total, bool daClinica, DateOnly? jaAbriuEm, DateOnly hoje)
+        => total > 0 && !daClinica && jaAbriuEm != hoje;
+
     /// <summary>"Agenda fechada neste dia: Férias" — nulo = agenda aberta.</summary>
     public static string? AgendaFechada(string? motivoDoBloqueio)
         => motivoDoBloqueio is null ? null : $"Agenda fechada neste dia: {motivoDoBloqueio}";
