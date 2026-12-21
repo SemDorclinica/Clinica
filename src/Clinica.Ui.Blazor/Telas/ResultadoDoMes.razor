@@ -128,7 +128,7 @@
                 <div class="cartao-titulo">
                     <div>
                         <h2>Gestão pelo atendimento</h2>
-                        <p>O que a clínica produziu, menos o repasse, menos as despesas do mês. Nunca depende da guia.</p>
+                        <p>O que a clínica produziu, menos o repasse, menos as despesas do mês. Conta pelo atendimento realizado.</p>
                     </div>
                 </div>
                 @if (_dreNaoVerificada)
@@ -166,7 +166,6 @@
                     {
                         <div class="rodape-lista">@semPreco</div>
                     }
-                    <Aviso Tom="info" Texto="@GuiaEmNaoConformidade.Aviso(d.AtendimentosComGuiaEmNaoConformidade)" />
                     <div class="rodape-lista">@PontoDeEquilibrioNaTela.Frase(PontoDeEquilibrioNaTela.Montar(d))</div>
                     <div class="rodape-lista">Fora desta conta: insumo e taxa de convênio (estão na Margem por sessão).</div>
                 }

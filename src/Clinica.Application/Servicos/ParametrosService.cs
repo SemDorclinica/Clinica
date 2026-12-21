@@ -228,15 +228,14 @@ public sealed class ParametrosService
         await _repo.SalvarAsync(ct);
     }
 
-    // ---- Guia VENCIDA na agenda (dez/2026 — o aviso em azul neon da Recepção) ----
+    // ---- Prazo antigo da "guia vencida" (dez/2026) ----
 
     public const string ChaveDiasGuiaVencida = "DiasGuiaVencidaNaAgenda";
 
     /// <summary>
-    /// A guia pendente de baixa vira "Guia vencida" na agenda quando passa MAIS que estes dias
-    /// da data prevista (<see cref="AvisosDeVencido.GuiaVencida"/>). Padrão 10 — o número que o
-    /// dono confirmou em 08/12/2026, o mesmo do prazo de decisão. Chave própria, e não o prazo
-    /// de decisão: mudar quando a agenda avisa não pode mudar quando o faturamento BLOQUEIA.
+    /// O prazo que acendia "Guia vencida" na agenda da Recepção. O aviso SAIU (21/12/2026, pedido
+    /// do dono: guia não é base de nada fora do Faturamento); a chave fica no banco e só a tela de
+    /// configurações do Faturamento ainda lê e grava este número. Nada na Recepção depende dele.
     /// </summary>
     public async Task<int> ObterDiasGuiaVencidaAsync(CancellationToken ct = default)
         => int.TryParse(await _repo.ObterConfiguracaoAsync(ChaveDiasGuiaVencida, ct), out var dias) && dias >= 1

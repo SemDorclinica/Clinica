@@ -115,7 +115,7 @@ public sealed class NaoConformidadeContaNoValorTests : IDisposable
     }
 
     [Fact]
-    public async Task Saude_dos_pacientes_bate_com_a_Producao_pela_tabela_e_avisa_a_guia()
+    public async Task Saude_dos_pacientes_bate_com_a_Producao_pela_tabela_com_nao_conformidade()
     {
         await PrepararAsync();
         await EletroEmNaoConformidadeAsync();
@@ -125,32 +125,19 @@ public sealed class NaoConformidadeContaNoValorTests : IDisposable
 
         s.ReceitaNoMes.Should().Be(450m).And.Be(await ProducaoPelaTabelaAsync());
         s.AtendimentosComValorNoMes.Should().Be(2);
-        s.AtendimentosComGuiaEmNaoConformidadeNoMes.Should().Be(1);
-        GuiaEmNaoConformidade.Aviso(s.AtendimentosComGuiaEmNaoConformidadeNoMes).Should().StartWith("1 atendimento com guia em não conformidade");
     }
 
     [Fact]
-    public async Task DRE_produz_o_mesmo_com_e_sem_nao_conformidade_e_avisa_a_guia()
+    public async Task DRE_produz_o_mesmo_com_e_sem_nao_conformidade()
     {
         await PrepararAsync();
         var dre = new DreGerencialService(_repo, _valores, new RepasseService(_repo));
         var sem = await dre.CalcularAsync(2026, 12);
-        sem.AtendimentosComGuiaEmNaoConformidade.Should().Be(0);
 
         await EletroEmNaoConformidadeAsync();
         var com = await dre.CalcularAsync(2026, 12);
 
         com.Produzido.Should().Be(sem.Produzido).And.Be(450m).And.Be(await ProducaoPelaTabelaAsync());
         com.AtendimentosComPreco.Should().Be(sem.AtendimentosComPreco);
-        com.AtendimentosComGuiaEmNaoConformidade.Should().Be(1);
-    }
-
-    [Fact]
-    public void O_aviso_so_aparece_quando_ha_nao_conformidade()
-    {
-        GuiaEmNaoConformidade.Aviso(0).Should().BeNull();
-        GuiaEmNaoConformidade.Aviso(1).Should().Be(
-            "1 atendimento com guia em não conformidade: o valor já conta, a guia se resolve no faturamento.");
-        GuiaEmNaoConformidade.Aviso(3).Should().StartWith("3 atendimentos com guia em não conformidade:");
     }
 }

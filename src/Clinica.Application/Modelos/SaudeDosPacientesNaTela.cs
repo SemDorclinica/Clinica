@@ -33,8 +33,6 @@ public sealed record SaudeDosPacientesDoPeriodo(
     decimal ReceitaNoHistorico,
     decimal? LtvMedio)
 {
-    /// <summary>Atendimentos do mês (até hoje) com guia em não conformidade: o valor deles conta, e a tela avisa à parte.</summary>
-    public int AtendimentosComGuiaEmNaoConformidadeNoMes { get; init; }
 }
 
 /// <summary>
