@@ -12,9 +12,8 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// O cabeçalho da tela Repasse (dez/2026: valores por profissional e repasse do mês numa tela só) diz onde a
-/// pessoa está, e as duas chaves do repasse abrem a MESMA tela nas duas barras da gestão (v1 e v2): a
-/// "repasse-medico" continua existindo para os apps em campo e os atalhos. O grupo do menu é da navegação.
+/// O cabeçalho da tela Repasse diz onde a pessoa está, e a chave antiga das regras ("repasse-medico", dos apps em
+/// campo e dos atalhos) continua levando ao repasse nas duas barras da gestão (v1 e v2). O grupo do menu é da navegação.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -29,17 +28,28 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
 
     public void Dispose() => new SessaoUsuario().Entrar(new UsuarioSistema());
 
-    [Theory]
-    [InlineData("catalogo-gestao.json")]
-    [InlineData("catalogo-gestao-v2.json")]
-    public void As_duas_chaves_do_repasse_abrem_a_mesma_tela(string arquivo)
+    [Fact]
+    public void Na_barra_de_sempre_as_duas_chaves_do_repasse_abrem_a_mesma_tela()
     {
-        var telas = Catalogo(arquivo)[0].GetProperty("itens").EnumerateArray()
-            .Where(i => i.GetProperty("chave").GetString() is "repasse-do-mes" or "repasse-medico")
-            .Select(i => i.GetProperty("componente").GetString())
-            .ToList();
-        Assert.Equal(2, telas.Count);
-        Assert.All(telas, t => Assert.Equal("RepasseDoMes", t));
+        var itens = Itens("catalogo-gestao.json");
+        Assert.Equal("RepasseDoMes", itens["repasse-do-mes"]);
+        Assert.Equal("RepasseDoMes", itens["repasse-medico"]);
+        Assert.Equal("ValoresDoRepasse", itens["valores-do-repasse"]);
+    }
+
+    /// <summary>
+    /// Nova Gestão (21/12/2026): os valores viraram uma aba. A chave antiga das regras saiu do catálogo v2 e o endereço
+    /// salvo abre os valores, que é o que ela mostrava; o repasse do mês continua na chave dele.
+    /// </summary>
+    [Fact]
+    public void Na_gestao_nova_a_chave_antiga_das_regras_abre_os_valores_do_repasse()
+    {
+        var itens = Itens("catalogo-gestao-v2.json");
+        Assert.Equal("RepasseDoMes", itens["repasse-do-mes"]);
+        Assert.Equal("ValoresDoRepasse", itens["valores-do-repasse"]);
+        Assert.DoesNotContain("repasse-medico", itens.Keys);
+        Assert.Equal("valores-do-repasse",
+            Catalogo("catalogo-gestao-v2.json")[0].GetProperty("substituidas").GetProperty("repasse-medico").GetString());
     }
 
     [Fact]
@@ -49,6 +59,11 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
         Assert.Equal("Repasse", titulo);
         Assert.Equal("Equipe · Repasse", sobretitulo);
     }
+
+    /// <summary>As telas do catálogo: chave e componente que ela abre.</summary>
+    private static Dictionary<string, string?> Itens(string arquivo)
+        => Catalogo(arquivo)[0].GetProperty("itens").EnumerateArray()
+            .ToDictionary(i => i.GetProperty("chave").GetString()!, i => i.GetProperty("componente").GetString());
 
     private static JsonElement Catalogo(string arquivo)
     {
