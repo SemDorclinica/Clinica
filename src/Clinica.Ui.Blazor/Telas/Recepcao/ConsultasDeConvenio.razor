@@ -27,7 +27,7 @@
             <Kpi Rotulo="Vencem em breve" Valor="@Contar(ConsultasNaTela.SituacaoVenceEmBreve).ToString(Formato.PtBr)" Icone="relogio" Tom="aviso"
                  Nota="Ainda valem, mas já dá para renovar" />
             <Kpi Rotulo="Em dia" Valor="@Contar(ConsultasNaTela.SituacaoEmDia).ToString(Formato.PtBr)" Icone="ok" Tom="sucesso"
-                 Nota="@($"{_todas.Count} paciente(s) de convênio na carteira")" />
+                 Nota="@($"{Plural.Contar(_todas.Count, "paciente", "pacientes")} de convênio na carteira")" />
         </section>
     }
 

@@ -17,7 +17,8 @@
   clínica pediu de volta na prescrição de infusão): formulário longo cabe sem rolar a página.
 *@
 <div class="modal-fundo @(_maximizado ? "maximizado" : null)" @onkeydown="Tecla" @onkeydown:stopPropagation="true">
-    <div class="modal @Largura @(_maximizado ? "maximizado" : null)" role="dialog" aria-modal="true" aria-label="@Titulo" tabindex="-1" @ref="_caixa">
+    <div class="modal @Largura @(_maximizado ? "maximizado" : null)" role="dialog" aria-modal="true" aria-label="@Titulo" tabindex="-1" @ref="_caixa"
+         data-alterado="@(Alterado is { } a ? (a ? "sim" : "nao") : null)">
         <header class="modal-topo">
             <div>
                 <h2>@Titulo</h2>
@@ -66,6 +67,14 @@
     /// pergunta genérica, para não perguntar duas vezes.
     /// </summary>
     [Parameter] public bool PerguntaAoFechar { get; set; }
+
+    /// <summary>
+    /// O formulário que grava SEM fechar diz o que ainda não está gravado (Termos do procedimento, Campos do
+    /// prontuário, Cobertura do convênio — homologação de 21/12/2026). Nulo, vale a marca genérica: algo foi digitado
+    /// desde que abriu. Informado, é ele que decide a pergunta do ×/Esc e a do F5/Voltar do navegador
+    /// (<c>data-alterado</c>, lido pelo gestao-web.js): depois do Salvar, ou ao só trocar o item da lista, nada pergunta.
+    /// </summary>
+    [Parameter] public bool? Alterado { get; set; }
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
@@ -117,7 +126,7 @@
         if (_perguntando) return;
         // Sem a camada de diálogos (teste que monta só o formulário), o Esc fecha como antes.
         var dialogos = Servicos.GetService(typeof(Clinica.Ui.Blazor.Hospedagem.Dialogos)) as Clinica.Ui.Blazor.Hospedagem.Dialogos;
-        if (_alterado && dialogos is not null && !PerguntaAoFechar)
+        if ((Alterado ?? _alterado) && dialogos is not null && !PerguntaAoFechar)
         {
             _perguntando = true;
             try

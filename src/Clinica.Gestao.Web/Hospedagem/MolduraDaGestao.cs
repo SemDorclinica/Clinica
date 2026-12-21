@@ -74,12 +74,15 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         _abas = _catalogo.Todos.SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var pedida = NavegacaoDaGestao.ChaveValida(telaInicial);
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
+        // Homologação de 21/12/2026: o endereço de uma tela que saiu da Gestão abre o destino e diz por quê.
+        if (pedida is { } velha && _catalogo.Saiu(velha) && Conhece(velha) && ChaveAtual.Length > 0)
+            RecadoDeAbertura = RecadoDeTelaQueSaiu(TituloTela);
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
         // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
-        if (pedida is { } recusada && _catalogo.ItemDe(recusada) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
-            AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(recusada)?.Rotulo, TituloTela);
+        if (pedida is { } recusada && _catalogo.ItemDe(_catalogo.Destino(recusada)) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
+            AvisoDeAbertura = AvisoDeTelaRecusada(_catalogo.ItemDe(_catalogo.Destino(recusada))?.Rotulo, TituloTela);
         // QA de design (#63): endereço de tela que não existe voltava à tela inicial CALADO.
-        else if (telaInicial is { Length: > 0 } && (pedida is null || _catalogo.ItemDe(pedida) is null) && ChaveAtual.Length > 0)
+        else if (telaInicial is { Length: > 0 } && (pedida is null || _catalogo.ItemDe(_catalogo.Destino(pedida)) is null) && ChaveAtual.Length > 0)
             AvisoDeAbertura = AvisoDeTelaInexistente(TituloTela);
     }
 
@@ -90,6 +93,13 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// </summary>
     public void AvisarForaDoPerfil(string chave)
         => _notificacoes?.Erro(AvisoDeTelaRecusada(_catalogo.ItemDe(chave)?.Rotulo, TituloTela, ficou: true));
+
+    /// <summary>O recado (informativo) mostrado ao ligar a moldura: a tela do endereço saiu e abrimos outra no lugar.</summary>
+    public string? RecadoDeAbertura { get; private set; }
+
+    /// <summary>A frase do recado: a tela pedida saiu da Gestão, e o que ela mostrava está na tela aberta.</summary>
+    public static string RecadoDeTelaQueSaiu(string aberta)
+        => $"Essa tela saiu da Gestão. O que vence e quem deve está em “{aberta}”, na aba Em aberto.";
 
     /// <summary>O aviso mostrado ao ligar a moldura (a tela do endereço não está liberada); nulo quando não há.</summary>
     public string? AvisoDeAbertura { get; private set; }
@@ -189,13 +199,14 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     /// <summary>A chave existe e a pessoa a alcança (chave desconhecida não navega, como no shell).</summary>
     public bool Conhece(string chave)
-        => _catalogo.ItemDe(chave) is { } i && NoPerfil(i) && CatalogoDaGestao.Alcanca(i, _sessao) && (i.Tela is not null || AbasVisiveis(i).Any());
+        => _catalogo.ItemDe(_catalogo.Destino(chave)) is { } i && NoPerfil(i) && CatalogoDaGestao.Alcanca(i, _sessao) && (i.Tela is not null || AbasVisiveis(i).Any());
 
     /// <summary>A tela pedida por um link ou atalho não é do perfil: o lugar dela diz isso (e o bloqueio fica).</summary>
     public const string FraseNaoAlcanca = "Esta tela não é do seu perfil. Se você precisa dela, fale com a direção da clínica.";
 
     public void Abrir(string chave)
     {
+        chave = _catalogo.Destino(chave);
         if (!Conhece(chave))
         {
             FalhaDaTela = string.IsNullOrEmpty(chave)
@@ -379,6 +390,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     {
         _notificacoes = notificacoes;
         if (AvisoDeAbertura is { } aviso) notificacoes.Erro(aviso);
+        if (RecadoDeAbertura is { } recado) notificacoes.Info(recado);
     }
 
     public bool TemSino => false;

@@ -374,6 +374,9 @@ public sealed partial class ShellViewModel : ObservableObject
         // Atalhos antigos mantêm seu pedido de data, agora atendido pela Visão geral.
         if (chave == ChavesSuite.AgendaRecepcao && Itens.Any(i => i.Chave == ChavesSuite.OcupacaoAgenda))
             chave = ChavesSuite.OcupacaoAgenda;
+        // A tela que saiu da Gestão v2 (Quem me deve, Fechamento de caixa…): a chave antiga abre o destino.
+        // Só quando a tela não está carregada — no app Financeiro ela segue abrindo a si mesma.
+        if (!Itens.Any(i => i.Chave == chave)) chave = NavegacaoGerenteV2.Destino(chave);
         if (!Itens.Any(i => i.Chave == chave)) return false;
         var pai = Grupos
             .SelectMany(g => g.Itens)

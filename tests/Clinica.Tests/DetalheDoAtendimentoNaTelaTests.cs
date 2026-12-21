@@ -32,7 +32,7 @@ public class DetalheDoAtendimentoNaTelaTests
     public void O_resumo_da_busca_diz_que_vale_para_qualquer_data_e_quando_bateu_no_teto()
     {
         DetalheDoAtendimentoNaTela.ResumoDaBuscaPorNumero("417", 0, 50).Should().Contain("em nenhuma data");
-        DetalheDoAtendimentoNaTela.ResumoDaBuscaPorNumero("417", 3, 50).Should().StartWith("3 atendimento(s)").And.Contain("qualquer data");
+        DetalheDoAtendimentoNaTela.ResumoDaBuscaPorNumero("417", 3, 50).Should().StartWith("3 atendimentos").And.Contain("qualquer data");
         DetalheDoAtendimentoNaTela.ResumoDaBuscaPorNumero("417", 50, 50).Should().Contain("mais dígitos");
         foreach (var n in new[] { 0, 3, 50 })
             DetalheDoAtendimentoNaTela.ResumoDaBuscaPorNumero("417", n, 50).Should().NotContainEquivalentOf("guia");

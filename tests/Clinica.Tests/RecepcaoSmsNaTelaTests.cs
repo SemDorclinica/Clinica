@@ -94,7 +94,7 @@ public class RecepcaoSmsNaTelaTests
 
         ConfirmacoesNaTela.Recortar(linhas, SituacaoConfirmacao.PediuRemarcar).Should().ContainSingle().Which.ContatoId.Should().Be(2);
         ConfirmacoesNaTela.RecorteTexto(null, 5).Should().Be("Mostrando: todas as sessões (5)");
-        ConfirmacoesNaTela.Resumo(linhas).Should().Contain("3 avisada(s) por SMS");
+        ConfirmacoesNaTela.Resumo(linhas).Should().Contain("3 avisadas por SMS");
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class RecepcaoSmsNaTelaTests
     [Fact]
     public void Gerar_distingue_nada_novo_de_nada_marcado()
     {
-        ConfirmacoesNaTela.ResultadoDaGeracao(2, 1).Should().Be("2 sessões para avisar. 1 já estavam na rodada.");
+        ConfirmacoesNaTela.ResultadoDaGeracao(2, 1).Should().Be("2 sessões para avisar. 1 já estava na rodada.");
         ConfirmacoesNaTela.ResultadoDaGeracao(0, 4).Should().StartWith("Nada novo");
         ConfirmacoesNaTela.ResultadoDaGeracao(0, 0).Should().Be("Nenhuma sessão marcada para este dia.");
     }

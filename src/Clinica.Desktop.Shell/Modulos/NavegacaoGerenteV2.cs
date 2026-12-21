@@ -108,7 +108,7 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<(string Setor, string Chave)> Atalhos =
     [
-        ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"), ("v2-contas", "taxas"),
+        ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"),
         ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"),
         ("v2-estoque", "estoque-minimo"), ("v2-estoque", "estoque-validades"), ("v2-estoque", "estoque-inventario"),
         ("v2-administracao", "importar-pacientes")
@@ -138,20 +138,18 @@ public static class NavegacaoGerenteV2
     /// </summary>
     private static readonly HashSet<string> Escondidos = new(StringComparer.Ordinal)
     {
-        "direcao-dinheiro", "direcao-producao", "direcao-rentabilidade", "direcao-pacientes", "precos", "marketing", "taxas",
+        "direcao-dinheiro", "direcao-producao", "direcao-rentabilidade", "direcao-pacientes", "precos", "marketing",
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
         "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
         "estoque",
         // A tela inteira de antes cujo recorte virou aba (o Fluxo mora na Projeção): a chave segue abrindo a
         // tela, só não ganha linha própria. Desde 21/12/2026 a tela inteira de Contas é a aba "Em aberto".
         "fluxo-caixa",
-        // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
-        // saem do menu e seguem abrindo pela chave. A Mesa leva a Quem me deve, e a Central de documentos
-        // pergunta se o Caixa existe neste app (CaixaNesteAplicativo). O Caixa do dia já nasce oculto no módulo.
-        // O Plano de contas é Atalho do setor (cadastro, mexe-se raramente).
-        "caixa", "inadimplencia", "custo-transacao", "plano-contas",
-        // 21/12/2026 (Lucas: "o fechamento de caixa ... pedi para retirar"): saiu das abas; a Mesa ainda leva a ele no caixa não conferido.
-        "fechamento-caixa",
+        // O Caixa sai do menu e segue abrindo pela chave: a Central de documentos pergunta se ele existe neste app
+        // (CaixaNesteAplicativo) para o recibo levar a ele. O Plano de contas é Atalho do setor (cadastro, mexe-se
+        // raramente). Quem me deve, Custo de receber, Caixa do dia, Fechamento de caixa e Taxas e impostos saíram
+        // de vez: ver Substituidas.
+        "caixa", "plano-contas",
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",
@@ -160,6 +158,24 @@ public static class NavegacaoGerenteV2
         // (um dos Atalhos da Administração).
         "importar-pacientes"
     };
+
+    /// <summary>
+    /// As telas que saíram da Gestão (homologação de 21/12/2026, Lucas: "não precisa de Quem me deve, custo de
+    /// receber, caixa do dia também não precisa"; "o fechamento de caixa ... pedi para retirar"; e as Taxas e
+    /// impostos, que a busca ainda achava como atalho de Contas). Diferente de <see cref="ForaDaV2"/>, o endereço
+    /// antigo (o favorito, o link da Mesa da direção) não morre: abre o destino, a aba "Em aberto" de Contas a
+    /// pagar/receber, onde mora o que vence e quem deve. Nem linha, nem aba, nem busca. Os serviços seguem: o app
+    /// Financeiro mostra estas telas como sempre, e a Mesa e os contadores leem os mesmos números.
+    /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Substituidas = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        { "inadimplencia", "contas" }, { "custo-transacao", "contas" }, { "caixa-do-dia", "contas" },
+        { "fechamento-caixa", "contas" }, { "taxas", "contas" }
+    };
+
+    /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/>); a própria chave, se não saiu.</summary>
+    public static string Destino(string chave) => Substituidas.TryGetValue(chave, out var nova) ? nova : chave;
 
     /// <summary>
     /// As telas que a v2 NÃO carrega: nem linha, nem aba, nem busca, nem endereço. Diferente de
@@ -219,6 +235,7 @@ public static class NavegacaoGerenteV2
         {
             if (definidas.Contains(item.Chave)) continue; // refeito abaixo, com as abas e o grupo da v2
             if (ForaDaV2.Contains(item.Chave)) continue;   // nem pela chave: a v2 não tem esta tela
+            if (Substituidas.ContainsKey(item.Chave)) continue; // saiu: a chave abre o destino (ShellViewModel.IrPara)
             var oculto = item.Oculto || Escondidos.Contains(item.Chave);
             if (Rotulos.TryGetValue(item.Chave, out var rotulo))
             {
@@ -272,12 +289,12 @@ public static class NavegacaoGerenteV2
                 .Select(a => new AbaMenu(a.Rotulo, a.Chave));
             resultado[rel] = Copiar(r, r.Rotulo, r.Grupo, r.Icone, [.. r.Abas, .. extras], r.Oculto);
         }
-        // Nenhuma aba leva a uma tela que a v2 não carrega (o faturamento TISS, a produção por guia).
+        // Nenhuma aba leva a uma tela que a v2 não carrega (o faturamento TISS, a produção por guia) nem a uma que saiu.
         for (var k = 0; k < resultado.Count; k++)
         {
             var it = resultado[k];
-            if (it.Abas.Any(a => ForaDaV2.Contains(a.Chave)))
-                resultado[k] = Copiar(it, it.Rotulo, it.Grupo, it.Icone, [.. it.Abas.Where(a => !ForaDaV2.Contains(a.Chave))], it.Oculto);
+            if (it.Abas.Any(Saiu))
+                resultado[k] = Copiar(it, it.Rotulo, it.Grupo, it.Icone, [.. it.Abas.Where(a => !Saiu(a))], it.Oculto);
         }
         // A Visão geral (a Mesa da direção é a primeira aba) abre o grupo: primeira da lista, e o shell mantém a ordem dentro do grupo.
         var mesa = resultado.FindIndex(i => i.Chave == Mapa[0].Chave);
@@ -301,6 +318,8 @@ public static class NavegacaoGerenteV2
         }
         return ou;
     }
+
+    private static bool Saiu(AbaMenu a) => ForaDaV2.Contains(a.Chave) || Substituidas.ContainsKey(a.Chave);
 
     /// <summary>A abertura do Gerente: a Mesa da direção, primeira do grupo único.</summary>
     public const string ChaveDaMesa = ChavesSuite.PainelDirecao;

@@ -75,6 +75,10 @@ def mapa_v2(consts):
     fora = t[t.index('ForaDaV2 ='):]
     fora = fora[:fora.index('};')]
     fora_da_v2 = {resolver(x, consts) for x in re.findall(r'("[^"]+"|ChavesSuite\.\w+)', fora)}
+    # As telas que saíram da Gestão: o endereço antigo abre o destino (nem linha, nem aba, nem busca).
+    sub = t[t.index('Substituidas ='):]
+    sub = sub[:sub.index('};')]
+    substituidas = dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', sub))
     rot = t[t.index('Rotulos ='):]
     rot = rot[:rot.index('};')]
     rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
@@ -82,7 +86,7 @@ def mapa_v2(consts):
     ata = t[t.index('Atalhos ='):]
     ata = ata[:ata.index('];')]
     atalhos = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', ata)
-    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos
+    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas
 
 
 def texto(s):
@@ -242,8 +246,8 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos = mapa_v2(consts)
-        for chave in fora_da_v2:
+        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas = mapa_v2(consts)
+        for chave in fora_da_v2 | set(substituidas):
             itens.pop(chave, None)
             for i in itens.values():
                 i['abas'] = [a for a in i['abas'] if a['chave'] != chave]
@@ -258,6 +262,9 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
             itens[chave_rel]['abas'] = itens[chave_rel]['abas'] + [a for a in abas_rel if a['chave'] in itens and a['chave'] not in ja]
         # O atalho é de uma tela que existe, sem linha na barra e que não é aba de setor: senão seria a segunda porta.
         das_abas = {a['chave'] for st in setores for a in st['abas']}
+        for velha, nova in substituidas.items():
+            if nova not in itens or nova in substituidas or nova in fora_da_v2:
+                raise ValueError(f'Destino inválido em NavegacaoGerenteV2.Substituidas: ({velha}, {nova})')
         for setor, chave in atalhos:
             if setor not in {st['chave'] for st in setores} or chave not in itens or not itens[chave]['oculto'] or chave in das_abas:
                 raise ValueError(f'Atalho inválido em NavegacaoGerenteV2.Atalhos: ({setor}, {chave})')
@@ -299,10 +306,13 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         barra.append(grupo)
     for i in itens.values():
         i.pop('_inicial', None)
-    return [{
+    app = {
         'app': 'gestao', 'nome': 'Gestão', 'perfil': 'Gerente', 'barra': barra,
         'itens': sorted(itens.values(), key=lambda i: i['chave']),
-    }]
+    }
+    if v2:
+        app['substituidas'] = dict(sorted(substituidas.items()))
+    return [app]
 
 
 def main():

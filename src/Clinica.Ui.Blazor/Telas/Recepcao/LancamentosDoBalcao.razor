@@ -65,7 +65,7 @@
             <Kpi Rotulo="Horários marcados" Valor="@_marcacoes.Count.ToString(Formato.PtBr)" Icone="calendario"
                  Nota="@(_marcacoes.Count == 0 ? "Nenhuma marcação no período" : $"{AguardandoAtendimento} aguardando atendimento")" />
             <Kpi Rotulo="Atendimentos" Valor="@_carregadas.Count.ToString(Formato.PtBr)" Icone="lista"
-                 Nota="@(_carregadas.Count == 0 ? "Nenhum lançamento no período" : $"{Operadores} pessoa(s) lançaram")" />
+                 Nota="@(_carregadas.Count == 0 ? "Nenhum lançamento no período" : (Operadores == 1 ? "1 pessoa lançou" : $"{Operadores} pessoas lançaram"))" />
         </section>
     }
 

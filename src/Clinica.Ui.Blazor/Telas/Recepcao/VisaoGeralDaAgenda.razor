@@ -825,7 +825,7 @@
         if (linhas.Count == 0)
         {
             <EstadoVazio Titulo="@($"Nenhum horário de {VisaoGeralDaAgendaNaTela.Rotulo(_procedimento)} aqui")" Icone="filtro"
-                         Descricao="@($"Há {_horarios.Count} horário(s) de outros procedimentos. Escolha Todos para vê-los.")" />
+                         Descricao="@($"Há {Plural.Contar(_horarios.Count, "horário", "horários")} de outros procedimentos. Escolha Todos para {Plural.Palavra(_horarios.Count, "vê-lo", "vê-los")}.")" />
         }
         else
         {

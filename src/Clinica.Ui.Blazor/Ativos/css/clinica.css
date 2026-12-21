@@ -394,6 +394,9 @@ table.lista th:last-child,table.lista td:last-child{padding-right:var(--space-6)
 table.lista tbody tr:last-child td{border-bottom:0}
 table.lista tr.apagada td{color:var(--texto-secundario)}
 table.lista tr.apagada td .principal{text-decoration:line-through}
+/* Homologação 21/12/2026: o botão herdava o cinza da linha apagada e parecia desligado — o Editar
+   (para reativar) e o Extrato de um item inativo continuam valendo; o desligado de verdade é o :disabled. */
+table.lista tr.apagada td .botao:not(.primario):not(.perigo):not(.contorno-perigo){color:var(--texto-primario)}
 .principal{font-weight:600;color:var(--texto-primario)}
 .secundario{display:block;font-size:var(--text-small-size);color:var(--texto-secundario);margin-top:2px}
 .rodape-lista{padding:var(--space-3) var(--space-6);border-top:1px solid var(--borda);color:var(--texto-secundario);

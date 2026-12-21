@@ -16,7 +16,7 @@
             <Campo Rotulo="Buscar produto, código, fabricante, grupo ou local">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25" @bind:get="_busca" @bind:set="BuscaMudou" @bind:event="oninput" maxlength="120" /></div>
             </Campo>
-            <Campo Rotulo="Item" Obrigatorio="true" Dica="@(Opcoes.Count == 0 ? "Nenhum item bate com a busca." : $"{Opcoes.Count} item(ns). O saldo atual vem ao lado do nome.")">
+            <Campo Rotulo="Item" Obrigatorio="true" Dica="@(Opcoes.Count == 0 ? "Nenhum item bate com a busca." : $"{Plural.Contar(Opcoes.Count, "item", "itens")}. O saldo atual vem ao lado do nome.")">
                 <select class="campo" value="@(_itemId?.ToString() ?? "")" @onchange="Trocou">
                     <option value="">Escolha o item</option>
                     @foreach (var s in Opcoes)

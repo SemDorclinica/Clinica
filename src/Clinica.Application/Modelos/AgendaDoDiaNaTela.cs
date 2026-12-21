@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -91,6 +92,12 @@ public sealed record LinhaAgendaDoDia
 
     /// <summary>"09:00–10:00" no dia; "12/10 09:00" na conclusão pendente de outro dia.</summary>
     public required string Horario { get; init; }
+
+    /// <summary>
+    /// A sessão é de um dia ANTERIOR e entrou na lista de hoje só porque a conclusão ficou pendente. O Início conta
+    /// só os horários de hoje; a contagem da Agenda diz quantas destas entraram (homologação 21/12/2026).
+    /// </summary>
+    public bool DeDiaAnterior { get; init; }
 
     /// <summary>"09:00–10:00" sempre, sem a data: a pergunta do cancelamento põe o dia por extenso (R29-D1).</summary>
     public string Faixa { get; init; } = string.Empty;
@@ -401,6 +408,7 @@ public static class AgendaDoDiaNaTela
         return new LinhaAgendaDoDia
         {
             AgendamentoId = a.Id,
+            DeDiaAnterior = DateOnly.FromDateTime(a.DataHora) < d.Dia,
             PacienteId = a.PacienteId,
             Paciente = a.Paciente?.Nome ?? "(paciente removido)",
             DataHora = a.DataHora,
@@ -565,9 +573,14 @@ public static class AgendaDoDiaNaTela
         if (modalidadeAtiva && !modalidades.Contains(filtro.Modalidade!)) modalidades.Add(filtro.Modalidade!);
         modalidades.Insert(0, TodasModalidades);
 
+        // Homologação 21/12/2026 (2ª rodada): o Início dizia "15 agendados · 0 em atendimento" e a Agenda "Todos 18 ·
+        // Em atendimento 1" no mesmo dia. "Todos" soma os cancelados e as faltas, que o Início não conta como
+        // agendados, e as sessões de dias anteriores à espera da conclusão — a contagem agora diz quantas são.
+        var anteriores = doProfissional.Count(l => l.DeDiaAnterior);
         return new RecorteAgendaDoDia(
             visiveis, contagens, modalidades, doProfissional.Count,
-            $"{visiveis.Count} de {doProfissional.Count} horário{(doProfissional.Count == 1 ? "" : "s")} no dia",
+            $"{visiveis.Count} de {doProfissional.Count} horário{(doProfissional.Count == 1 ? "" : "s")} no dia"
+            + (anteriores > 0 ? $" · {Plural.Palavra(anteriores, "inclui", "incluem")} {Plural.Contar(anteriores, "sessão de dia anterior", "sessões de dias anteriores")} com a conclusão pendente" : string.Empty),
             NenhumCorresponde: doProfissional.Count > 0 && visiveis.Count == 0 && filtro.TemFiltros,
             Respostas: respostas)
         {
@@ -645,7 +658,7 @@ public static class AgendaDoDiaNaTela
     public static string Rotulo(AcaoDaLinhaAgenda a, LinhaAgendaDoDia l) => a switch
     {
         AcaoDaLinhaAgenda.Ficha => "Ficha do paciente…",
-        AcaoDaLinhaAgenda.FecharSessao => "Fechar sessão (pacote, insumo, caixa)…",
+        AcaoDaLinhaAgenda.FecharSessao => FechamentoSessaoNaTela.TituloDoFechamento + "…",
         // D141: particular não tem convênio a conferir; a mesma conferência fala de pacote e avisos.
         AcaoDaLinhaAgenda.ConferirConvenio => l.EhParticular ? "Conferir pacote e avisos…" : "Conferir convênio e cota…",
         AcaoDaLinhaAgenda.MarcarFalta => "Marcar falta",
@@ -676,7 +689,7 @@ public static class AgendaDoDiaNaTela
     {
         var partes = new List<string>();
         if (resultado.Consumo is not null) partes.Add("1 sessão do pacote");
-        if (resultado.Movimentos.Count > 0) partes.Add($"{resultado.Movimentos.Count} insumo(s)");
+        if (resultado.Movimentos.Count > 0) partes.Add(Plural.Contar(resultado.Movimentos.Count, "insumo", "insumos"));
         if (resultado.Lancamento is not null) partes.Add("entrada no caixa");
         return partes.Count == 0
             ? $"Sessão de {paciente} fechada: nada a debitar nem a lançar."

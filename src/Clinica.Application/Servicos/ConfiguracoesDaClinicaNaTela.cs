@@ -1,6 +1,7 @@
 using System.Globalization;
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
+using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
@@ -394,6 +395,57 @@ public static class ConfiguracoesDaClinicaNaTela
 
 /// <summary>O bloco "Operação" já validado.</summary>
 public sealed record OperacaoDaClinica(int JornadaMinutos, int DiasInatividadeRecall, string? CarimbadoraDeTempo);
+
+/// <summary>
+/// O que os formulários abertos pelas Configurações (Termos do procedimento, Campos do prontuário, O que a clínica atende
+/// por convênio) têm de NÃO GRAVADO. Eles gravam sem fechar (cada termo, cada campo, cada convênio tem o próprio Salvar),
+/// e a marca genérica do formulário — "algo foi digitado desde que abriu" — seguia acesa depois do Salvar e até ao só
+/// trocar o convênio ou o procedimento na lista: o × e o Esc perguntavam "Descartar o que foi digitado?" sem nada a
+/// perder (homologação de 21/12/2026). Aqui a conta é a de verdade: o que está na tela × o que está gravado.
+/// </summary>
+public static class AlteracoesDosFormulariosDaClinica
+{
+    /// <summary>
+    /// O termo em foco difere do gravado (ou, termo novo, tem algo escrito); a declaração digitada e ainda não
+    /// acrescentada também conta. Escolher o procedimento da amarração não conta: é escolha, não texto.
+    /// </summary>
+    public static bool TermoAlterado(string? nome, string? titulo, string? corpo, IEnumerable<string> declaracoes,
+        string? declaracaoNova, ModeloDocumento? gravado)
+    {
+        if (!string.IsNullOrWhiteSpace(declaracaoNova)) return true;
+        var linhas = declaracoes.ToList();
+        if (gravado is null)
+            return !string.IsNullOrWhiteSpace(nome) || !string.IsNullOrWhiteSpace(titulo) || !string.IsNullOrWhiteSpace(corpo)
+                   || linhas.Any(d => !string.IsNullOrWhiteSpace(d));
+        return !Igual(nome, gravado.Nome) || !Igual(titulo, gravado.Titulo) || !Igual(corpo, gravado.Corpo)
+               || !linhas.SequenceEqual(gravado.Itens.OrderBy(i => i.Ordem).Select(i => i.Descricao));
+    }
+
+    /// <summary>O campo em edição difere do gravado (ou, campo novo, saiu do que o "Novo campo" deixa).</summary>
+    public static bool CampoAlterado(string? rotulo, TipoCampoPersonalizado tipo, string? opcoes, string? ajuda,
+        string? modalidade, bool ativo, CampoPersonalizadoProntuario? gravado)
+    {
+        gravado ??= new CampoPersonalizadoProntuario { Rotulo = string.Empty, Tipo = TipoCampoPersonalizado.Texto, Ativo = true };
+        return !Igual(rotulo, gravado.Rotulo) || tipo != gravado.Tipo || !Igual(opcoes, gravado.Opcoes) || !Igual(ajuda, gravado.Ajuda)
+               || !Igual(modalidade, gravado.ModalidadeCodigo) || ativo != gravado.Ativo;
+    }
+
+    /// <summary>O que está marcado para o convênio difere do gravado (sem cobertura gravada = nada restringe).</summary>
+    public static bool CoberturaAlterada(IEnumerable<string> naoAtendidas, IEnumerable<string> especialidades, string? intervalo,
+        CoberturaDoConvenio? gravada)
+    {
+        gravada ??= new CoberturaDoConvenio([], [], 0);
+        var dias = int.TryParse(intervalo?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var d) ? d : (int?)null;
+        return !MesmoConjunto(naoAtendidas, gravada.ModalidadesNaoAtendidas)
+               || !MesmoConjunto(especialidades, gravada.Especialidades)
+               || dias != gravada.IntervaloDias;
+    }
+
+    private static bool Igual(string? a, string? b) => string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.Ordinal);
+
+    private static bool MesmoConjunto(IEnumerable<string> a, IEnumerable<string> b)
+        => new HashSet<string>(a, StringComparer.OrdinalIgnoreCase).SetEquals(b);
+}
 
 /// <summary>O bloco "Publicação" já validado. Sem <see cref="GravarCredenciais"/>, as credenciais vêm do ambiente e não se tocam.</summary>
 public sealed record PublicacaoDaClinica(

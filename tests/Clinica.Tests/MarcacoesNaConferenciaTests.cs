@@ -118,7 +118,7 @@ public sealed class MarcacoesNaConferenciaTests : IDisposable
         LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Rayssa")).Should().BeTrue();
         LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Ana")).Should().BeFalse();
         LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, null)).Should().BeTrue();
-        LancamentosNaTela.ResumoMarcacoes(3, 12).Should().Be("3 de 12 horário(s) marcado(s)");
-        LancamentosNaTela.ResumoMarcacoes(12, 12).Should().Be("12 horário(s) marcado(s)");
+        LancamentosNaTela.ResumoMarcacoes(3, 12).Should().Be("3 de 12 horários marcados");
+        LancamentosNaTela.ResumoMarcacoes(12, 12).Should().Be("12 horários marcados");
     }
 }

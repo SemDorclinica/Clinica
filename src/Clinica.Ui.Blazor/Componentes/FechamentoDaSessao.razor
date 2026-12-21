@@ -9,16 +9,18 @@
 
 @if (_agendamentoId is { } id)
 {
-    <FechamentoSessaoForm AgendamentoId="id" AoFechar="FecharAsync" AoConcluir="ConcluirAsync" />
+    <FechamentoSessaoForm AgendamentoId="id" Titulo="@_titulo" AoFechar="FecharAsync" AoConcluir="ConcluirAsync" />
 }
 
 @code {
     private int? _agendamentoId;
+    private string? _titulo;
     private TaskCompletionSource<ResultadoFechamento?>? _espera;
 
-    /// <summary>Abre o fechamento do horário e espera a pessoa concluir ou fechar.</summary>
-    public Task<ResultadoFechamento?> AbrirAsync(int agendamentoId)
+    /// <summary>Abre o fechamento do horário e espera a pessoa concluir ou fechar. Sem título, "Concluir atendimento".</summary>
+    public Task<ResultadoFechamento?> AbrirAsync(int agendamentoId, string? titulo = null)
     {
+        _titulo = titulo;
         _espera?.TrySetResult(null);
         _espera = new TaskCompletionSource<ResultadoFechamento?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _agendamentoId = agendamentoId;

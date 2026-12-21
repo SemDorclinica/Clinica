@@ -86,7 +86,7 @@
                                 <th class="direita">Saldo</th>
                                 <th class="direita">Mínimo</th>
                                 <th class="direita">Consumo por mês</th>
-                                <th>Previsão</th>
+                                <th>Acaba em</th>
                                 <th class="direita">Comprar</th>
                                 <th class="direita">Ações</th>
                             </tr>
@@ -99,14 +99,16 @@
                                 <tr @key="s.ItemId">
                                     <td>
                                         <span class="principal">@s.Nome</span>
+                                        @if (TelaDoEstoque.SituacaoDoMinimo(s) is { } situacao) { <Selo Tom="aviso" Dica="@($"Mínimo de {TelaDoEstoque.Minimo(s)}")">@situacao</Selo> }
                                         <span class="secundario">@TelaDoEstoque.Cadastro(s)</span>
                                     </td>
                                     <td class="direita numero nao-quebra"><span class="@(s.AbaixoDoMinimo ? "saldo-baixo" : "principal")">@TelaDoEstoque.QuantidadeComUnidade(s.Saldo, s.Unidade)</span></td>
                                     <td class="direita numero nao-quebra">@TelaDoEstoque.Minimo(s)</td>
                                     <td class="direita numero nao-quebra">@(p.ConsumoPorDia > 0m ? TelaDoEstoque.QuantidadeComUnidade(p.ConsumoPorMes, s.Unidade) : "—")</td>
                                     <td class="nao-quebra">
-                                        @if (p.AcabaLogo) { <Selo Tom="@(p.DiasAteAcabar <= 7 ? "perigo" : "aviso")">@PrevisaoDoEstoque.AcabaEm(p)</Selo> }
-                                        else if (s.AbaixoDoMinimo) { <Selo Tom="aviso" Dica="Saldo no mínimo ou abaixo dele">no mínimo</Selo> }
+                                        @* Homologação 21/12/2026: as mesmas frases da lista de compras em CSV (Situação e Acaba em). *@
+                                        @if (p.AcabaLogo) { <Selo Tom="@(p.DiasAteAcabar <= 7 ? "perigo" : "aviso")" Dica="Pela saída média recente">@PrevisaoDoEstoque.AcabaEm(p)</Selo> }
+                                        else { <span class="texto-secundario">@PrevisaoDoEstoque.AcabaEm(p)</span> }
                                     </td>
                                     <td class="direita numero">
                                         <span class="principal">@TelaDoEstoque.QuantidadeComUnidade(sugestao, s.Unidade)</span>
@@ -226,7 +228,7 @@
                 @if (!string.IsNullOrWhiteSpace(_busca))
                 {
                     <button type="button" class="botao fantasma" @onclick="() => _busca = string.Empty">Limpar busca</button>
-                    <span class="resumo-filtro">@Itens.Count de @_saldos.Count item(ns) na busca</span>
+                    <span class="resumo-filtro">@TelaDoEstoque.ResumoDaBusca(Itens.Count, TelaDoEstoque.ContarItens(_saldos, _validadesLidas, _recorte), _recorte)</span>
                 }
             </div>
 
@@ -277,7 +279,7 @@
                                 <tr class="@(s.Ativo ? null : "apagada")" @key="s.ItemId">
                                     <td>
                                         <span class="principal" title="@TelaDoEstoque.Cadastro(s)">@s.Nome</span>
-                                        @if (s.AbaixoDoMinimo) { <Selo Tom="aviso" Dica="Saldo no mínimo ou abaixo dele">repor</Selo> }
+                                        @if (TelaDoEstoque.SituacaoDoMinimo(s) is { } situacao) { <Selo Tom="aviso" Dica="@($"Saldo {situacao} ({TelaDoEstoque.Minimo(s)})")">repor</Selo> }
                                         @if (lotes.Count > 0)
                                         {
                                             var primeiro = lotes[0];
@@ -286,7 +288,7 @@
                                         @if (!s.Ativo) { <Selo Tom="neutro" Dica="Fora de uso: o histórico fica preservado">inativo</Selo> }
                                         @if (_recorte == RecorteDoEstoque.Vencendo && lotes.Count > 0)
                                         {
-                                            <span class="secundario">@(string.Join(" | ", lotes.Select(v => TelaDoEstoque.DescricaoDoLote(v, _hojeDaCarga))))</span>
+                                            <span class="secundario">@TelaDoEstoque.DescricaoDosLotes(lotes, s, _hojeDaCarga)</span>
                                         }
                                         else
                                         {
@@ -298,13 +300,15 @@
                                     <td class="direita numero">@TelaDoEstoque.CustoMedio(s)</td>
                                     <td class="direita">
                                         <div class="botoes-linha">
-                                            <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Movimentar(s)"
-                                                    title="Entrada, saída de rotina ou perda"><Icone Nome="estoque" />Movimentar</button>
+                                            @* Homologação 21/12/2026 (2ª rodada): item INATIVO não se movimenta nem se conta (o serviço recusa), e
+                                               os dois botões dizem por quê; Editar (onde se reativa) e Extrato ficam à mão. *@
+                                            <button type="button" class="botao mini primario" disabled="@(!PodeEditar || !s.Ativo)" @onclick="() => Movimentar(s)"
+                                                    title="@(s.Ativo ? "Entrada, saída de rotina ou perda" : InativoNaoMovimenta)"><Icone Nome="estoque" />Movimentar</button>
                                             @* Homologação 21/12/2026: os quatro eram ícones sem nome. Agora têm nome — na janela estreita
                                                Extrato, Contar e Editar ficam no ícone (dica e nome acessível) e Excluir segue escrito. *@
                                             <button type="button" class="botao mini" title="Extrato: todos os movimentos de @s.Nome, com o saldo depois de cada um" aria-label="Extrato de @s.Nome" @onclick="() => _extrato = s"><Icone Nome="historico" /><span class="rotulo-largo">Extrato</span></button>
-                                            <button type="button" class="botao mini" title="Inventário: informar a quantidade de @s.Nome contada na prateleira" aria-label="Contar @s.Nome (inventário)" disabled="@(!PodeEditar)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /><span class="rotulo-largo">Contar</span></button>
-                                            <button type="button" class="botao mini" title="Editar o cadastro de @s.Nome" aria-label="Editar o cadastro de @s.Nome" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /><span class="rotulo-largo">Editar</span></button>
+                                            <button type="button" class="botao mini" title="@(s.Ativo ? $"Inventário: informar a quantidade de {s.Nome} contada na prateleira" : InativoNaoMovimenta)" aria-label="Contar @s.Nome (inventário)" disabled="@(!PodeEditar || !s.Ativo)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /><span class="rotulo-largo">Contar</span></button>
+                                            <button type="button" class="botao mini" title="@(s.Ativo ? $"Editar o cadastro de {s.Nome}" : $"Editar o cadastro de {s.Nome} — é aqui que se reativa o item")" aria-label="Editar o cadastro de @s.Nome" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /><span class="rotulo-largo">Editar</span></button>
                                             <button type="button" class="botao mini contorno-perigo" title="Excluir @s.Nome (só item sem movimentos; com movimentos, inative no cadastro)" aria-label="Excluir @s.Nome" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(s)"><Icone Nome="lixo" />Excluir</button>
                                         </div>
                                     </td>
@@ -437,7 +441,7 @@
 }
 @if (_inventario is { } inv)
 {
-    <InventarioEstoqueForm ItemId="inv.ItemId" Item="@inv.Nome" SaldoAtual="@TelaDoEstoque.QuantidadeComUnidade(inv.Saldo, inv.Unidade)"
+    <InventarioEstoqueForm ItemId="inv.ItemId" Item="@inv.Nome" Saldo="inv.Saldo" Unidade="@inv.Unidade"
                            AoFechar="() => _inventario = null" AoConcluir="InventarioFeitoAsync" />
 }
 @if (_extrato is { } ext)
@@ -569,6 +573,9 @@
     private bool _validades;
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+
+    /// <summary>A dica de Movimentar e Contar no item inativo (o serviço recusa os dois).</summary>
+    private const string InativoNaoMovimenta = "Item inativo: reative-o em Editar para movimentar ou contar.";
     private static bool PodeConfigurarMateriais => PodeEditar && SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente;
 
     private IReadOnlyList<SaldoItemEstoque> Itens => TelaDoEstoque.ItensDoRecorte(_saldos, _validadesLidas, _recorte, _busca);
@@ -877,7 +884,9 @@
 
     private void Movimentar(SaldoItemEstoque s)
     {
-        if (Exigir(Permissao.EditarFinanceiro, "mexer no estoque")) _movimentar = s;
+        if (!Exigir(Permissao.EditarFinanceiro, "mexer no estoque")) return;
+        if (!s.Ativo) { Notificacoes.Info(InativoNaoMovimenta); return; }
+        _movimentar = s;
     }
 
     private async Task MovimentoGravadoAsync()
@@ -895,7 +904,9 @@
     /// </summary>
     private void Inventariar(SaldoItemEstoque s)
     {
-        if (Exigir(Permissao.EditarFinanceiro, "acertar o inventário")) _inventario = s;
+        if (!Exigir(Permissao.EditarFinanceiro, "acertar o inventário")) return;
+        if (!s.Ativo) { Notificacoes.Info(InativoNaoMovimenta); return; }
+        _inventario = s;
     }
 
     private async Task InventarioFeitoAsync(MovimentoEstoque? movimento)

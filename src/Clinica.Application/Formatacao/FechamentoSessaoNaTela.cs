@@ -59,6 +59,14 @@ public static class FechamentoSessaoNaTela
 
     public const string Titulo = "Concluir atendimento";
 
+    /// <summary>
+    /// O título da MESMA janela quando ela abre para uma sessão JÁ concluída — o "Fechar sessão…" do menu da Agenda
+    /// do dia. Homologação 21/12/2026 (2ª rodada): o menu dizia "Fechar sessão (pacote, insumo, caixa)…" e abria
+    /// "Concluir atendimento" só com o pagamento. A janela mostra só o que falta decidir; o menu e o título dizem o
+    /// mesmo nome, sem prometer as três partes.
+    /// </summary>
+    public const string TituloDoFechamento = "Fechar sessão";
+
     /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela conciliação do pagamento.</summary>
     public static IReadOnlyList<FormaPagamento> Formas { get; } = Enum.GetValues<FormaPagamento>()
         .Where(f => f != FormaPagamento.Convenio).ToArray();

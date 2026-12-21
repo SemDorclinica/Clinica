@@ -116,17 +116,25 @@ public class NavegacaoGerenteV2Tests
         Assert.Equal(NavegacaoGerenteV2.ChaveDasContas, Clinica.Application.Servicos.ContadoresDosSetoresService.SetorContas);
 
         var abas = depois.Where(i => !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToHashSet();
-        foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", "contas-receber", "contas-pagar",
-                     "plano-contas", "fornecedores", ChavesSuite.FechamentoCaixa })
+        foreach (var saiu in new[] { "contas-receber", "contas-pagar", "plano-contas", "fornecedores" })
         {
             Assert.DoesNotContain(saiu, abas);
-            var item = depois.Single(i => i.Chave == saiu); // continua navegável pela chave (a Mesa leva a Quem me deve)
+            var item = depois.Single(i => i.Chave == saiu); // continua navegável pela chave
             Assert.True(item.Oculto, $"{saiu} ganhou linha própria no menu.");
         }
+        // Homologação de 21/12/2026: estas saíram de vez (nem linha, nem aba, nem busca), e a chave antiga — a do
+        // link "Ver quem deve" da Mesa, a de um favorito — abre Contas a pagar/receber › Em aberto.
+        foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", ChavesSuite.FechamentoCaixa })
+        {
+            Assert.DoesNotContain(saiu, abas);
+            Assert.DoesNotContain(depois, i => i.Chave == saiu || i.Abas.Any(a => a.Chave == saiu));
+            Assert.Equal(ChavesSuite.Contas, NavegacaoGerenteV2.Destino(saiu));
+        }
+        Assert.Equal(ChavesSuite.Caixa, NavegacaoGerenteV2.Destino(ChavesSuite.Caixa));
         // O Caixa segue existindo (a Central de documentos pergunta por ele), sem linha.
         Assert.True(depois.Single(i => i.Chave == ChavesSuite.Caixa).Oculto);
         // Os cadastros e a consulta de vez em quando se acham pela busca com o setor aceso.
-        Assert.Equal(["plano-contas", "fornecedores", "taxas"],
+        Assert.Equal(["plano-contas", "fornecedores"],
             NavegacaoGerenteV2.Atalhos.Where(a => a.Setor == NavegacaoGerenteV2.ChaveDasContas).Select(a => a.Chave));
     }
 

@@ -43,13 +43,33 @@ public static class TelaDoEstoque
     /// <summary>Custo médio sem entrada com custo é "—": o item não tem preço conhecido, não preço zero.</summary>
     public static string CustoMedio(SaldoItemEstoque s) => s.CustoMedio is { } c ? Dinheiro(c) : "—";
 
-    /// <summary>A busca casa o nome, códigos, fabricante, apresentação, local, grupo e uso.</summary>
+    /// <summary>
+    /// A busca casa o nome, códigos, fabricante, apresentação, local, grupo e uso. Cada palavra digitada tem de ser o
+    /// COMEÇO de uma palavra do cadastro, e todas valem juntas (<see cref="Busca.CasaPalavras"/>; homologação
+    /// 21/12/2026: "armário 2" trazia os itens do Armário 1, porque o "2" casava dentro de "0,25" e de "AG2530").
+    /// </summary>
     public static bool CasaBusca(SaldoItemEstoque s, string? termo)
-    {
-        var t = termo?.Trim();
-        return string.IsNullOrEmpty(t)
-            || (s.TextoBusca + " " + Cadastro(s)).Contains(t, StringComparison.CurrentCultureIgnoreCase);
-    }
+        => Busca.CasaPalavras(s.TextoBusca + " " + Cadastro(s), termo);
+
+    /// <summary>
+    /// A contagem ao lado da busca, DENTRO do chip (homologação 21/12/2026: com "Abaixo do mínimo" ligado, a tela
+    /// dizia "0 de 14 item(ns) na busca", contando o estoque inteiro): "Busca: 0 de 2 itens abaixo do mínimo".
+    /// </summary>
+    public static string ResumoDaBusca(int achados, int noRecorte, RecorteDoEstoque recorte)
+        => $"Busca: {achados.ToString(PtBr)} de {Plural.Contar(noRecorte, "item", "itens")}" + recorte switch
+        {
+            RecorteDoEstoque.AbaixoDoMinimo => " abaixo do mínimo",
+            RecorteDoEstoque.Vencendo => Plural.Palavra(noRecorte, " que vence logo", " que vencem logo"),
+            _ => ""
+        };
+
+    /// <summary>
+    /// "abaixo do mínimo" (saldo menor que o mínimo), "no mínimo" (igual) ou nulo (sem mínimo, ou acima dele).
+    /// Homologação 21/12/2026: o Álcool com 5 fr e mínimo 6 aparecia em Compras como "no mínimo". A mesma frase vai
+    /// à tela e à lista de compras em CSV.
+    /// </summary>
+    public static string? SituacaoDoMinimo(SaldoItemEstoque s)
+        => !s.AbaixoDoMinimo ? null : s.Saldo < s.EstoqueMinimo ? "abaixo do mínimo" : "no mínimo";
 
     /// <summary>
     /// A frase do cabeçalho. A tela abre pelos ALERTAS: quem entra aqui quer saber o que
@@ -154,7 +174,7 @@ public static class TelaDoEstoque
 
         var resumo = maisRecentePrimeiro.Count == 0
             ? "Nenhum movimento registrado."
-            : $"{maisRecentePrimeiro.Count} movimento(s) · saldo atual {Quantidade(saldo)}";
+            : $"{Plural.Contar(maisRecentePrimeiro.Count, "movimento", "movimentos")} · saldo atual {Quantidade(saldo)}";
         return new ExtratoDoItem(linhas, saldo, resumo);
     }
 
@@ -227,14 +247,69 @@ public static class TelaDoEstoque
     public static IReadOnlyList<ValidadeProxima> LotesDoItem(IReadOnlyList<ValidadeProxima> validades, int itemId)
         => validades.Where(v => v.ItemId == itemId).OrderBy(v => v.Validade).ToList();
 
-    /// <summary>"lote AL-0425 · 8 · vence em 20 dias": o que o item tem na prateleira para descartar ou usar primeiro.</summary>
-    public static string DescricaoDoLote(ValidadeProxima v, DateOnly hoje)
+    /// <summary>
+    /// "lote AL-0425 · 8 un · vence em 20 dias": o que o item tem na prateleira para descartar ou usar primeiro. A
+    /// unidade vai junto (homologação 21/12/2026: "lote AL-0425 · 5" não dizia 5 o quê).
+    /// </summary>
+    public static string DescricaoDoLote(ValidadeProxima v, DateOnly hoje, string? unidade = null)
         => string.Join(" · ", new[]
         {
-            string.IsNullOrWhiteSpace(v.Lote) ? "sem lote" : $"lote {v.Lote}",
-            Quantidade(v.Quantidade),
+            string.IsNullOrWhiteSpace(v.Lote) ? "sem nº de lote" : $"lote {v.Lote}",
+            string.IsNullOrWhiteSpace(unidade) ? Quantidade(v.Quantidade) : QuantidadeComUnidade(v.Quantidade, unidade),
             SituacaoDoLote(v, hoje)
         });
+
+    /// <summary>
+    /// Os lotes que vencem logo de um item, e quanto do saldo fica de fora deles (homologação 21/12/2026: "sem lote · 7"
+    /// num item com saldo 9 parecia conta errada). O chip "Vence logo" mostra só os lotes vencidos ou a vencer em
+    /// <see cref="EstoqueService.DiasAlertaValidade"/> dias; o resto do saldo está em lotes que vencem depois ou que
+    /// entraram sem validade — e a linha agora diz isso.
+    /// </summary>
+    public static string DescricaoDosLotes(IReadOnlyList<ValidadeProxima> lotes, SaldoItemEstoque s, DateOnly hoje)
+    {
+        var texto = string.Join(" | ", lotes.Select(v => DescricaoDoLote(v, hoje, s.Unidade)));
+        var fora = s.Saldo - lotes.Sum(v => v.Quantidade);
+        return fora > 0
+            ? $"{texto} | outros {QuantidadeComUnidade(fora, s.Unidade)} vencem depois de {EstoqueService.DiasAlertaValidade} dias ou não têm validade"
+            : texto;
+    }
+
+    // ==================== Formulário de movimento ====================
+
+    /// <summary>
+    /// Por que o formulário não oferece este tipo de movimento para o item (nulo quando oferece). O item inativo
+    /// não se movimenta (o serviço recusa: "Reative o item antes…"); a saída de ROTINA de item só de procedimentos
+    /// também não (<see cref="EstoqueService.RecusaDaSaidaDeRotina"/>). O formulário desliga o tipo com a frase,
+    /// em vez de deixá-la para depois do Registrar (homologação 21/12/2026).
+    /// </summary>
+    public static string? RecusaDoTipo(ItemEstoque item, TipoMovimentoEstoque tipo)
+        => !item.Ativo ? "Item inativo: reative-o no cadastro (Editar) antes de movimentar."
+            : tipo == TipoMovimentoEstoque.Saida ? EstoqueService.RecusaDaSaidaDeRotina(item)
+            : null;
+
+    /// <summary>A sugestão do campo de lote: "AL-0425 — 5 un, vence 01/02/2027" (ou "sem validade").</summary>
+    public static string DescricaoDoLoteComSaldo(LoteComSaldo l, string unidade)
+        => $"{(string.IsNullOrWhiteSpace(l.Lote) ? "sem nº de lote" : l.Lote)} — {QuantidadeComUnidade(l.Quantidade, unidade)}, "
+           + (l.Validade is { } v ? $"vence {v.ToString("dd/MM/yyyy", PtBr)}" : "sem validade");
+
+    // ==================== Contagem (inventário) ====================
+
+    /// <summary>
+    /// A diferença que a contagem digitada dá, ANTES de gravar (homologação 21/12/2026: o formulário só dizia o saldo
+    /// do sistema, e quem contava não via se a conta batia). Nula enquanto não há número legível ou ele é negativo.
+    /// </summary>
+    public static ContagemNaTela Contagem(string? contado, decimal saldo, string unidade)
+    {
+        if (string.IsNullOrWhiteSpace(contado) || !LeituraDeValores.TentarLerDecimal(contado, out var q))
+            return new(null, null);
+        if (q < 0m) return new(null, "A contagem não pode ser negativa.");
+        var d = q - saldo;
+        return d == 0m
+            ? new(0m, "Bate com o sistema: nada será registrado.")
+            : d > 0m
+                ? new(d, $"Diferença: +{QuantidadeComUnidade(d, unidade)} — a contagem achou a mais, e o acerto soma ao saldo.")
+                : new(d, $"Diferença: −{QuantidadeComUnidade(-d, unidade)} — a contagem achou a menos, e o acerto tira do saldo.");
+    }
 
     /// <summary>O teto do período da aba Movimentos: um ano. Mais que isso é exportação, não consulta.</summary>
     public const int MaximoDiasMovimentos = 366;
@@ -267,15 +342,13 @@ public static class TelaDoEstoque
     public static IReadOnlyList<LinhaDoMovimento> Movimentos(IReadOnlyList<MovimentoEstoque> movimentos,
         RecorteDosMovimentos recorte, string? busca)
     {
-        var termo = busca?.Trim();
         var linhas = new List<LinhaDoMovimento>();
         foreach (var m in movimentos)
         {
             if (!CasaRecorte(m, recorte)) continue;
             var item = string.IsNullOrWhiteSpace(m.Item?.Nome) ? $"Item #{m.ItemEstoqueId}" : m.Item!.Nome;
             var detalhe = Detalhe(m);
-            if (!string.IsNullOrEmpty(termo)
-                && !(item + " " + detalhe).Contains(termo, StringComparison.CurrentCultureIgnoreCase)) continue;
+            if (!Busca.CasaPalavras(item + " " + detalhe, busca)) continue;
             var unidade = m.Item?.Unidade;
             var numero = m.Delta >= 0 ? $"+{Quantidade(m.Delta)}" : $"−{Quantidade(-m.Delta)}";
             linhas.Add(new LinhaDoMovimento(
@@ -304,8 +377,8 @@ public static class TelaDoEstoque
         var frase = sem
             ? "Nenhuma sessão baixou insumo neste período. " + OndeSeRegistraABaixa
             : r.SessoesComCustoIncompleto > 0
-                ? $"{r.SessoesComCustoIncompleto} sessão(ões) com custo incompleto. O total soma apenas os custos conhecidos; média e comparação aguardam custos completos."
-                : $"{r.Sessoes} sessão(ões) com insumo · mais cara: {Dinheiro(r.MaisCara!.Custo)} em {r.MaisCara.Data.ToString("dd/MM/yyyy", PtBr)}.";
+                ? $"{Plural.Contar(r.SessoesComCustoIncompleto, "sessão", "sessões")} com custo incompleto. O total soma apenas os custos conhecidos; média e comparação aguardam custos completos."
+                : $"{Plural.Contar(r.Sessoes, "sessão", "sessões")} com insumo · mais cara: {Dinheiro(r.MaisCara!.Custo)} em {r.MaisCara.Data.ToString("dd/MM/yyyy", PtBr)}.";
         return new ResumoDoCusto(r.Sessoes.ToString(PtBr), medio, total, frase, sem);
     }
 
@@ -338,8 +411,8 @@ public static class TelaDoEstoque
     public static string ResumoMateriais(PoliticaMateriais politica, IReadOnlyList<MateriaisDoAtendimento> lista)
         => politica.Modo == ModoMateriais.Desativado
             ? "Desativado. A rotina do atendimento continua como antes."
-            : $"Ativo desde {politica.AtivadaEm?.ToString("dd/MM/yyyy HH:mm", PtBr)}. {lista.Count} atendimento(s) no período; "
-              + $"{lista.Count(a => a.Situacao == "Baixa pendente")} baixa(s) pendente(s).";
+            : $"Ativo desde {politica.AtivadaEm?.ToString("dd/MM/yyyy HH:mm", PtBr)}. {Plural.Contar(lista.Count, "atendimento", "atendimentos")} no período; "
+              + $"{Plural.Contar(lista.Count(a => a.Situacao == "Baixa pendente"), "baixa pendente", "baixas pendentes")}.";
 
     /// <summary>
     /// As linhas do registro de materiais de UMA sessão: os itens ativos de uso clínico
@@ -452,6 +525,13 @@ public sealed class LinhaMaterialDaSessao
     public string Saldo { get; init; } = string.Empty;
     public string? Quantidade { get; set; }
     public string? Lote { get; set; }
+}
+
+/// <summary>A contagem digitada no inventário: a diferença para o saldo (nula sem número legível) e a frase da tela.</summary>
+public sealed record ContagemNaTela(decimal? Diferenca, string? Frase)
+{
+    /// <summary>Há diferença: o acerto pede motivo (e, achando a mais, o lote e a validade quando o item exige).</summary>
+    public bool TemDiferenca => Diferenca is { } d && d != 0m;
 }
 
 /// <summary>Os chips da aba Estoque: todos os itens, os que pedem reposição e os que têm lote vencendo.</summary>

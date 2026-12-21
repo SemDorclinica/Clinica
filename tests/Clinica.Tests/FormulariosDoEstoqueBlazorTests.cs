@@ -104,11 +104,13 @@ public sealed class FormulariosDoEstoqueBlazorTests : IDisposable
         var chamou = false;
         using var ctx = Contexto();
         var form = ctx.RenderComponent<InventarioEstoqueForm>(p => p
-            .Add(x => x.ItemId, itemId).Add(x => x.Item, "Gaze fictícia").Add(x => x.SaldoAtual, "12 un")
+            .Add(x => x.ItemId, itemId).Add(x => x.Item, "Gaze fictícia").Add(x => x.Saldo, 12m).Add(x => x.Unidade, "un")
             .Add(x => x.AoConcluir, (MovimentoEstoque? m) => { concluiu = m; chamou = true; }));
         Esperar(() => form.FindAll("input.campo.valor").Count == 1);
 
-        form.Find("input.campo.valor").Change("12");
+        form.Find("input.campo.valor").Input("12");
+        Esperar(() => form.Markup.Contains("Bate com o sistema"));
+        Assert.DoesNotContain("Por que a contagem não bateu?", form.Markup);
         form.FindAll("button").Single(b => b.TextContent.Contains("Registrar contagem")).Click();
 
         Esperar(() => chamou || form.Markup.Contains("sem motivo"));
@@ -116,6 +118,95 @@ public sealed class FormulariosDoEstoqueBlazorTests : IDisposable
         Assert.Null(concluiu);
         using var conferir = Banco();
         Assert.Single(await new EstoqueService(new ClinicaRepositorio(conferir)).MovimentosAsync(itemId));
+    }
+
+    /// <summary>
+    /// Homologação 21/12/2026 (2ª rodada): a saída de rotina de item só de procedimentos nasce desligada, com o porquê
+    /// escrito antes do Registrar; a recusa de um tipo some ao trocar de tipo; a validade exigida leva asterisco; a frase
+    /// "Saída maior que o saldo…" só aparece fora da entrada; o lote de origem sugere os lotes com saldo.
+    /// </summary>
+    [Fact]
+    public async Task Movimento_diz_antes_o_que_o_item_nao_aceita_e_limpa_a_recusa_ao_trocar_de_tipo()
+    {
+        int itemId;
+        using (var db = Banco())
+        {
+            var estoque = new EstoqueService(new ClinicaRepositorio(db));
+            var item = await estoque.SalvarItemAsync(new ItemEstoque
+            {
+                Nome = "Cânula fictícia", Uso = UsoEstoque.Procedimentos, ExigirLote = true, ExigirValidade = true
+            });
+            await estoque.EntrarAsync(item.Id, 5m, data: DateOnly.FromDateTime(DateTime.Today),
+                validade: DateOnly.FromDateTime(DateTime.Today).AddYears(1), lote: "CN-7");
+            itemId = item.Id;
+        }
+
+        using var ctx = Contexto();
+        var form = ctx.RenderComponent<MovimentoEstoqueForm>(p => p.Add(x => x.ItemId, itemId).Add(x => x.Item, "Cânula fictícia"));
+        Esperar(() => form.Markup.Contains("só de procedimentos"));
+
+        var saida = form.FindAll(".segmentado button").Single(b => b.TextContent.Contains("Saída"));
+        Assert.True(saida.HasAttribute("disabled"), "a saída de rotina de item só de procedimentos nasce desligada");
+        Assert.Contains("só de procedimentos", saida.GetAttribute("title"));
+
+        // Entrada: validade e lote com asterisco; a frase da saída não aparece.
+        var validade = form.FindAll("label.campo-bloco").Single(l => l.TextContent.Contains("Validade do lote"));
+        Assert.NotNull(validade.QuerySelector("b.obrigatorio"));
+        var lote = form.FindAll("label.campo-bloco").Single(l => l.QuerySelector(".campo-rotulo")!.TextContent.Trim().StartsWith("Lote"));
+        Assert.NotNull(lote.QuerySelector("b.obrigatorio"));
+        Assert.DoesNotContain("Saída maior que o saldo", form.Markup);
+
+        // A recusa do Registrar (sem quantidade) some ao trocar de tipo.
+        form.FindAll("button").Single(b => b.TextContent.Contains("Registrar")).Click();
+        Esperar(() => form.Markup.Contains("Informe a quantidade"));
+        form.FindAll(".segmentado button").Single(b => b.TextContent.Contains("Perda")).Click();
+        Esperar(() => !form.Markup.Contains("Informe a quantidade"));
+
+        // Perda: a frase da saída aparece, e o lote de origem sugere o lote com saldo.
+        Assert.Contains("Saída maior que o saldo", form.Markup);
+        Assert.Contains("CN-7 — 5 un, vence", form.Markup);
+        Assert.NotNull(form.Find("datalist option[value='CN-7']"));
+    }
+
+    /// <summary>
+    /// Homologação 21/12/2026 (2ª rodada): a contagem mostra a diferença enquanto se digita; achando a menos num item
+    /// que exige lote, o motivo é pedido e o lote é opcional (só a contagem que acha a mais traz saldo novo).
+    /// </summary>
+    [Fact]
+    public async Task Inventario_mostra_a_diferenca_e_a_menos_nao_exige_lote()
+    {
+        int itemId;
+        using (var db = Banco())
+        {
+            var estoque = new EstoqueService(new ClinicaRepositorio(db));
+            var item = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Soro fictício", Uso = UsoEstoque.Ambos, ExigirLote = true });
+            await estoque.EntrarAsync(item.Id, 12m, data: DateOnly.FromDateTime(DateTime.Today), lote: "SR-1");
+            itemId = item.Id;
+        }
+
+        MovimentoEstoque? concluiu = null;
+        using var ctx = Contexto();
+        var form = ctx.RenderComponent<InventarioEstoqueForm>(p => p
+            .Add(x => x.ItemId, itemId).Add(x => x.Item, "Soro fictício").Add(x => x.Saldo, 12m).Add(x => x.Unidade, "un")
+            .Add(x => x.AoConcluir, (MovimentoEstoque? m) => concluiu = m));
+        Esperar(() => form.FindAll("input.campo.valor").Count == 1);
+        Assert.Contains("12 un", form.Markup);
+
+        form.Find("input.campo.valor").Input("10");
+        Esperar(() => form.Markup.Contains("Diferença: −2 un"));
+        var lote = form.FindAll("label.campo-bloco").Single(l => l.TextContent.Contains("Lote contado"));
+        Assert.Null(lote.QuerySelector("b.obrigatorio"));
+
+        form.Find("textarea").Change("dois frascos vencidos descartados");
+        form.FindAll("button").Single(b => b.TextContent.Contains("Registrar contagem")).Click();
+        Esperar(() => concluiu is not null || form.Markup.Contains("campo-erro") || form.Markup.Contains("aviso erro"));
+        Assert.NotNull(concluiu);
+        Assert.False(concluiu!.AjusteParaCima);
+
+        form.Find("input.campo.valor").Input("15");
+        Esperar(() => form.Markup.Contains("Diferença: +3 un"));
+        lote = form.FindAll("label.campo-bloco").Single(l => l.TextContent.Contains("Lote contado"));
+        Assert.NotNull(lote.QuerySelector("b.obrigatorio"));
     }
 
     private TestContext Contexto()

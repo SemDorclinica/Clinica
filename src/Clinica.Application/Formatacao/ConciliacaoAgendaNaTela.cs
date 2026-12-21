@@ -68,10 +68,10 @@ public static class ConciliacaoAgendaNaTela
 
     public static string Resumo(ConciliacaoDaAgenda c) => c.Vazio
         ? Vazio
-        : $"{c.Parados.Count} horário(s) parado(s) — {c.ComSessaoNoDia} com sessão já lançada no dia, "
+        : $"{Plural.Contar(c.Parados.Count, "horário parado", "horários parados")} — {c.ComSessaoNoDia} com sessão já lançada no dia, "
           + $"{c.SemSessaoNoDia} sem sessão nenhuma."
           + (c.Orfaos.Count > 0
-              ? $" E {c.Orfaos.Count} horário(s) marcado(s) como realizados SEM atendimento."
+              ? $" E {Plural.Contar(c.Orfaos.Count, "horário marcado como realizado", "horários marcados como realizados")} SEM atendimento."
               : string.Empty);
 
     public static string Cabecalho(DateTime quando, string paciente) => $"{DataHora(quando)} · {paciente}";
@@ -182,7 +182,7 @@ public static class ConciliacaoAgendaNaTela
     public static string DesfechoFalta(IReadOnlyList<string> avisos) => ComAvisos("Falta registrada.", avisos);
 
     public static string DesfechoLancamento(Atendimento atendimento, IReadOnlyList<string> avisos)
-        => ComAvisos($"Atendimento nº {atendimento.Numero} lançado com {atendimento.Codigos.Count} código(s).", avisos);
+        => ComAvisos($"Atendimento nº {atendimento.Numero} lançado com {Plural.Contar(atendimento.Codigos.Count, "código", "códigos")}.", avisos);
 
     public static string DesfechoSubstituicao(SessaoLancadaNoDia sessao, IReadOnlyList<string> avisos)
         => ComAvisos($"Horário encerrado pela sessão nº {sessao.Numero}.", avisos);

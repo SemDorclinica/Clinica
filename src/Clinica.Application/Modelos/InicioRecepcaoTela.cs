@@ -55,6 +55,18 @@ public static class InicioRecepcaoTela
     /// "62% da agenda ocupada · 2 encaixes". Sem os horários de trabalho dos profissionais cadastrados, a
     /// ocupação não é medida — e a frase diz isso sem jargão (homologação R2, R1-D9).
     /// </summary>
+    /// <summary>
+    /// O que os cartões do Início contam, dito na dica (homologação 21/12/2026: os números não batiam com as pílulas
+    /// da Agenda do dia, que contam outra coisa). Só os horários de HOJE que seguem de pé.
+    /// </summary>
+    public const string DicaAgendados =
+        "Os horários de hoje que seguem de pé: a atender, em atendimento e atendidos. Cancelados e faltas ficam de fora — "
+        + "o “Todos” da Agenda do dia os soma, junto com as sessões de dias anteriores que ainda esperam a conclusão.";
+
+    public const string DicaAAtender = "Marcados para hoje que ainda não chegaram — os “Pendentes” da Agenda do dia.";
+
+    public const string DicaEmAtendimento = "Sessões de hoje em andamento. As de dias anteriores que ficaram sem conclusão aparecem na Agenda do dia, com a data na frente.";
+
     public static string DetalheAgendados(decimal? percentualOcupado, int encaixes)
     {
         var e = $"{encaixes} {(encaixes == 1 ? "encaixe" : "encaixes")}";

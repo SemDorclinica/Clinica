@@ -297,6 +297,8 @@ public sealed partial class ContasService
                 "Só conta em aberto pode ser reagendada — a data em que uma conta já paga "
                 + "venceu é fato, e reescrevê-la apagaria o atraso que de fato houve.");
 
+        // Homologação 21/12/2026: nenhum vencimento novo com o campo apagado (01/01/0001) — a mesma recusa do D134.
+        Domain.Regras.DatasDigitadas.Exigir(novoVencimento, "o novo vencimento", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
         var antes = conta.DataVencimento;
         conta.DataVencimento = novoVencimento;
 
