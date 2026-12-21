@@ -7,6 +7,9 @@
   21/12/2026 (Lucas: "a gente quer ter já um bom de previsão de recebimento"): a régua abria no
   "Recebido em {mês}"; agora abre em quanto deve entrar no mês (EntradaDoMes, com teste). Nada da
   Mesa se baseia em guia: o cartão "Guias a pedir ao paciente" e a nota "já com guia emitida" saíram.
+  Na homologação do mesmo dia a previsão deixava de fora os convênios sem prazo cadastrado (todos, nos
+  dados de teste): agora eles entram no a receber do mês pelos atendimentos do mês × tabela, e a régua diz
+  quanto disso é convênio sem prazo, com a porta para informar o prazo.
 
   Os números vêm dos serviços DONOS (PainelDirecaoService, IndicadoresService,
   PrevisaoDeRecebimentoService, pelos atendimentos × tabela): nada é recalculado aqui. O convênio aparece UMA vez, na
@@ -62,8 +65,13 @@
                     }
                     else
                     {
-                        <div class="mesa-grande" title="Particular: o que entrou e o que ainda vence no mês. Convênio: o que já pagou e os atendimentos × tabela cujo prazo cai neste mês.">@(_entrada is { } e0 ? MesaDaDirecaoNaTela.Dinheiro(e0.Total) : "—")</div>
+                        <div class="mesa-grande" title="Particular: o que entrou e o que ainda vence no mês. Convênio: o que já pagou e os atendimentos × tabela cujo prazo cai neste mês; sem prazo cadastrado, os atendimentos do mês, menos o que o convênio já pagou por eles.">@(_entrada is { } e0 ? MesaDaDirecaoNaTela.Dinheiro(e0.Total) : "—")</div>
                         <div class="mesa-nota">@(_entrada is { } e1 ? $"já entrou {MesaDaDirecaoNaTela.Dinheiro(e1.Recebido)} · a receber {MesaDaDirecaoNaTela.Dinheiro(e1.AReceber)}" : "a previsão não pôde ser lida")</div>
+                        @* 21/12/2026: o convênio sem prazo entra no a receber do mês, e a Mesa diz quanto é (a porta resolve). *@
+                        @if (MesaDaDirecaoNaTela.NotaDoConvenioSemPrazo(_entrada) is { } notaSemPrazo)
+                        {
+                            <div class="mesa-nota">@notaSemPrazo · <button type="button" class="link" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo</button></div>
+                        }
                     }
                 </div>
                 @if (_entrada is { } e)
@@ -121,14 +129,16 @@
             }
 
             <div class="mesa-linhas">
-                <div>
+                @* A diferença entre os dois resultados fica na dica do rótulo (21/12/2026: lado a lado, -R$ 9 mil e
+                   +R$ 7 mil confundiam), sem uma linha a mais no cartão. *@
+                <div title="O que entrou menos o que saiu no mês, pelo dia do pagamento.">
                     <div class="mesa-rotulo">Resultado no caixa</div>
                     <div class="mesa-valor">@MesaDaDirecaoNaTela.Dinheiro(p.SaldoMes)</div>
                     <div class="mesa-nota @(p.VariacaoEntradas is > 0.005 ? "tom-sucesso" : p.VariacaoEntradas is < -0.005 ? "tom-perigo" : null)">
                         @(MesaDaDirecaoNaTela.FraseVariacao(p.VariacaoEntradas) is { } frase ? $"Entradas {frase}" : "Sem o mesmo trecho do mês passado para comparar")
                     </div>
                 </div>
-                <div>
+                <div title="As receitas e despesas lançadas para este mês, pagas ou não: o mês como foi trabalhado, não como o dinheiro andou.">
                     <div class="mesa-rotulo">Resultado por competência</div>
                     @if (!_competenciaLida)
                     {
@@ -280,7 +290,7 @@
                         </div>
                         @if (pv.ConveniosSemPrazo is { Count: > 0 } semPrazo)
                         {
-                            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. Sem prazo, a data de recebimento fica em aberto.")" />
+                            <Aviso Tom="atencao" Texto="@MesaDaDirecaoNaTela.AvisoDoSemPrazo(semPrazo)" />
                             <button type="button" class="link mesa-mais" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
                         }
                         @if (pv.AvisosDePreco is { Count: > 0 } semPreco)
@@ -299,10 +309,11 @@
                             <div><dt title="Pagamento do convênio registrado pelo mês em Demonstrativos; mostrado à parte, não somado">Já pago pelo mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.RecebidoDoMes)<small> · em Demonstrativos</small></dd></div>
                             <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
                         </dl>
-                        @if (pv.PorConvenio.Count > 0)
+                        @* Só convênio com atendimento no mês: a linha vazia de R$ 0 (o "_convenioDoPagamento" do D67) não diz nada. *@
+                        @if (MesaDaDirecaoNaTela.ConveniosDaLista(pv) is { Count: > 0 } listaConv)
                         {
                             <div class="mesa-barras">
-                                @foreach (var c in pv.PorConvenio.Take(5))
+                                @foreach (var c in listaConv.Take(5))
                                 {
                                     <div class="mesa-linha-barra conv" title="@($"{c.Convenio}: {c.Atendimentos} atendimentos" + (c.SemPreco > 0 ? $", {c.SemPreco} com parte sem preço" : ""))">
                                         <span class="mesa-nome">@c.Convenio</span>

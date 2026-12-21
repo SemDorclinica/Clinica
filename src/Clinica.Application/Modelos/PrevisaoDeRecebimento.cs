@@ -191,9 +191,15 @@ public static class PrevisaoDeRecebimentoDoMes
 /// <item><b>Convênio</b>: os atendimentos de convênio realizados × preço da tabela cujo pagamento cai NESTE mês
 /// pelo prazo do convênio (<see cref="AtendimentoNaPrevisao.RecebimentoPrevisto"/>), e o que o convênio já
 /// pagou no mês (entrada realizada com convênio). Por convênio, a parte a receber é o previsto menos o que já
-/// entrou, nunca abaixo de zero. Convênio sem prazo, ou com prazo do envio do lote, não tem data: fica fora, e a
-/// Mesa diz quais são.</item>
+/// entrou, nunca abaixo de zero.</item>
+/// <item><b>Convênio sem prazo</b> (ou com prazo do envio do lote, que também não tem data): os atendimentos
+/// DESTE mês × tabela — o mesmo número do cartão "Convênios no mês" — menos o que o convênio já pagou pela
+/// competência do mês, nunca abaixo de zero (homologação 21/12/2026: a previsão deixava R$ 31 mil de convênio
+/// de fora porque nenhuma operadora tinha prazo). Sem prazo não há data honesta, então a conta supõe o mês
+/// do atendimento, e a Mesa diz quanto da previsão é essa suposição (<see cref="ConvenioSemPrazoAReceber"/>).</item>
 /// </list>
+/// A conta a receber de convênio lançada em Contas (prevista, com convênio ou forma Convênio) não entra: o que o
+/// convênio deve já vem dos atendimentos, e somar os dois contaria a mesma sessão duas vezes.
 /// </summary>
 public sealed record EntradaPrevistaNoMes(
     decimal ParticularRecebido,
@@ -201,7 +207,12 @@ public sealed record EntradaPrevistaNoMes(
     decimal ConvenioRecebido,
     decimal ConvenioAReceber,
     int AtendimentosDoConvenio,
-    int AtendimentosSemPreco)
+    int AtendimentosSemPreco,
+    /// <summary>
+    /// Dentro de <see cref="ConvenioAReceber"/>, a parte dos convênios sem prazo de pagamento cadastrado (contada
+    /// no mês do atendimento por suposição). Zero quando todos os convênios atendidos têm prazo com data.
+    /// </summary>
+    decimal ConvenioSemPrazoAReceber = 0m)
 {
     public decimal Particular => ParticularRecebido + ParticularAReceber;
     public decimal Convenio => ConvenioRecebido + ConvenioAReceber;
@@ -225,9 +236,13 @@ public static class EntradaDoMes
     public static int JanelaDosAtendimentos(IEnumerable<PrazoDePagamento> prazos)
         => Math.Min(400, prazos.Select(p => p.Dias).DefaultIfEmpty(0).Max() + 31);
 
-    /// <summary>O lançamento é de convênio (o pagador é um convênio, nem particular nem a definir)?</summary>
+    /// <summary>
+    /// O lançamento é de convênio (o pagador é um convênio, nem particular nem a definir)? A forma Convênio também
+    /// conta, com ou sem código: a conta a receber de convênio lançada à mão em Contas não pode virar particular a
+    /// receber, senão somaria com os atendimentos do mesmo convênio.
+    /// </summary>
     public static bool EhDeConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
-        => CodigoDoConvenio(l) is not null;
+        => CodigoDoConvenio(l) is not null || l.FormaPagamento == Clinica.Domain.Entities.FormaPagamento.Convenio;
 
     private static string? CodigoDoConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
     {
@@ -263,25 +278,44 @@ public static class EntradaDoMes
                         && (l.DataVencimento ?? l.Data) is var v && v >= hoje && v <= fim)
             .Sum(l => l.Valor);
 
-        var pagoPorConvenio = realizadas
-            .Select(l => (Codigo: CodigoDoConvenio(l), l.Valor))
-            .Where(x => x.Codigo is not null)
-            .GroupBy(x => x.Codigo!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor), StringComparer.OrdinalIgnoreCase);
+        var doConvenio = realizadas.Where(EhDeConvenio).ToList();
+        var pagoPorConvenio = PorConvenio(doConvenio);
+        // O que o convênio pagou PELA COMPETÊNCIA do mês (a data do lançamento no mês, pago no mês): é o que se
+        // desconta dos atendimentos do mês sem prazo. O pagamento de novembro que caiu em dezembro entrou, mas não
+        // paga a sessão de dezembro.
+        var pagoPeloMes = PorConvenio(doConvenio.Where(l => NoMes(l.Data)));
 
+        // Com prazo: o atendimento (de qualquer mês da janela) cujo pagamento cai neste mês.
         var previstos = atendimentos.Where(a => NoMes(a.RecebimentoPrevisto)).ToList();
         var previstoPorConvenio = previstos
             .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Sum(a => a.Valor), StringComparer.OrdinalIgnoreCase);
-        var convenioAReceber = previstoPorConvenio
+        var comPrazoAReceber = previstoPorConvenio
             .Sum(c => Math.Max(0m, c.Value - pagoPorConvenio.GetValueOrDefault(c.Key)));
 
+        // Sem prazo (ou prazo do envio do lote): sem data, conta o atendimento deste mês no próprio mês. O prazo é
+        // do convênio, então um convênio cai inteiro num lado ou no outro, e nenhum pagamento é descontado duas vezes.
+        var semData = atendimentos.Where(a => a.RecebimentoPrevisto is null && a.Data >= inicio && a.Data <= fim).ToList();
+        var semPrazoAReceber = semData
+            .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .Sum(g => Math.Max(0m, g.Sum(a => a.Valor) - pagoPeloMes.GetValueOrDefault(g.Key)));
+
+        var contados = previstos.Concat(semData).ToList();
         return new EntradaPrevistaNoMes(
             particularRecebido,
             particularAReceber,
-            pagoPorConvenio.Values.Sum(),
-            convenioAReceber,
-            previstos.Count,
-            previstos.Count(a => a.SemPreco));
+            doConvenio.Sum(l => l.Valor),
+            comPrazoAReceber + semPrazoAReceber,
+            contados.Count,
+            contados.Count(a => a.SemPreco),
+            semPrazoAReceber);
     }
+
+    /// <summary>O valor por código de convênio (o pagamento de forma Convênio sem código entra no total, não aqui).</summary>
+    private static Dictionary<string, decimal> PorConvenio(IEnumerable<Clinica.Domain.Entities.LancamentoFinanceiro> lancamentos)
+        => lancamentos
+            .Select(l => (Codigo: CodigoDoConvenio(l), l.Valor))
+            .Where(x => x.Codigo is not null)
+            .GroupBy(x => x.Codigo!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor), StringComparer.OrdinalIgnoreCase);
 }
