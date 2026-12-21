@@ -76,7 +76,7 @@ public class ContadoresDosSetoresTests : IDisposable
         ContadoresDosSetoresService.Montar(0, aReceber: 1).Should().ContainKey(ContadoresDosSetoresService.SetorContas)
             .WhoseValue.Should().Be(1, "o vencido a receber sozinho ainda é pendência do setor");
         ContadoresDosSetoresService.Montar(0, aPagar: 0).Should().NotContainKey(ContadoresDosSetoresService.SetorContas);
-        ContadoresDosSetoresService.Setores.Should().NotContain(["v2-entradas", "v2-saidas"]);
+        ContadoresDosSetoresService.Setores.Should().NotContain(new[] { "v2-entradas", "v2-saidas" });
     }
 
     [Fact]
