@@ -609,7 +609,7 @@ public sealed partial class EstoqueService
             AjusteParaCima = dados.Tipo == TipoMovimentoEstoque.Ajuste
                 ? dados.AjusteParaCima ?? false
                 : null,
-            CustoUnitario = entrada ? custoBase : razao.CustoMedio,
+            CustoUnitario = entrada ? custoBase : (TelaDoEstoque.EhEstorno(dados) ? dados.CustoUnitario : null) ?? razao.CustoMedio,
             Data = dados.Data == default ? DateOnly.FromDateTime(DateTime.Today) : dados.Data,
             Validade = acrescimo ? dados.Validade : null,
             Lote = Limpar(dados.Lote),

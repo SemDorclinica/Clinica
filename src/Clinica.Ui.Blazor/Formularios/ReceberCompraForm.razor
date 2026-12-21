@@ -5,7 +5,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="Receber compra" Subtitulo="Os itens entram no estoque e a nota vira uma conta a pagar só." Largura="largo" AoFechar="AoFechar"
-       Alterado="@(_linhas.Any(l => !l.Vazia) || !string.IsNullOrWhiteSpace(_fornecedor))" PerguntaAoFechar="true">
+       @ref="_modal">
     <ChildContent>
         <div class="campos tres">
             <Campo Rotulo="Fornecedor" Obrigatorio="true"><input class="campo" @bind="_fornecedor" maxlength="100" placeholder="Quem vendeu" /></Campo>
@@ -73,7 +73,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao" @onclick="() => _modal!.PedirParaFecharAsync()">Cancelar</button>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite registrar compras.")"><Icone Nome="check" />@(_salvando ? "Gravando…" : "Receber compra")</button>
     </Rodape>
@@ -90,6 +90,9 @@
     private static readonly FormaPagamento[] Formas = Enum.GetValues<FormaPagamento>().Where(f => f != FormaPagamento.Convenio).ToArray();
 
     private readonly List<LinhaDaCompraDigitada> _linhas = [new()];
+    /// <summary>O número deste envio: apertar Receber de novo depois de uma falha não grava a compra em dobro.</summary>
+    private readonly Guid _pedido = Guid.NewGuid();
+    private Modal? _modal;
     private string? _fornecedor, _documento, _observacao, _mensagem;
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today), _vencimento = DateOnly.FromDateTime(DateTime.Today);
     private bool _paga, _salvando;
@@ -130,7 +133,7 @@
             LancamentoFinanceiro conta;
             using (var escopo = Escopos.CreateScope())
                 conta = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().ReceberCompraAsync(itens, _fornecedor ?? string.Empty,
-                    _documento, _data, _vencimento, _paga, _forma, _observacao, SessaoUsuario.Atual.Operador);
+                    _documento, _data, _vencimento, _paga, _forma, _observacao, SessaoUsuario.Atual.Operador, _pedido);
             await AoConcluir.InvokeAsync(conta.Valor);
         }
         catch (Exception ex)
