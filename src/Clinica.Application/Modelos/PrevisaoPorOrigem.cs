@@ -1,6 +1,7 @@
 using System.Globalization;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
