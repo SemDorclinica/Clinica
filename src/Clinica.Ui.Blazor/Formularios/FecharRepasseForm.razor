@@ -24,8 +24,8 @@
                         <tr @key="l.ProfissionalId">
                             @if (Linhas.Count > 1)
                             {
-                                <td><input type="checkbox" aria-label="@($"Fechar o repasse de {l.Profissional}")" checked="@_escolhidos.Contains(l.ProfissionalId)"
-                                           disabled="@(_ocupado || _concluido)" @onchange="e => Escolher(l.ProfissionalId, e.Value is true)" /></td>
+                                <td><label class="fechar-caixa"><input type="checkbox" aria-label="@($"Fechar o repasse de {l.Profissional}")" checked="@_escolhidos.Contains(l.ProfissionalId)"
+                                           disabled="@(_ocupado || _concluido)" @onchange="e => Escolher(l.ProfissionalId, e.Value is true)" /></label></td>
                             }
                             <td>
                                 <span class="principal">@l.Profissional</span>
@@ -54,8 +54,8 @@
                 </tbody>
                 <tfoot>
                     <tr>@if (Linhas.Count > 1) { <td></td> }
-                        <td>Total a pagar</td><td class="direita numero">@Escolhidas.Sum(l => l.SessoesPagasNoApurar).ToString(Formato.PtBr)</td><td></td>
-                        <td class="direita numero">@Formato.Dinheiro(Escolhidas.Sum(l => l.Calculado))</td></tr>
+                        <td>Total a pagar</td><td class="direita numero" data-rotulo="Sessões">@Escolhidas.Sum(l => l.SessoesPagasNoApurar).ToString(Formato.PtBr)</td><td></td>
+                        <td class="direita numero" data-rotulo="Repasse">@Formato.Dinheiro(Escolhidas.Sum(l => l.Calculado))</td></tr>
                 </tfoot>
             </table>
         </div>

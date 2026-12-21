@@ -85,8 +85,11 @@
   .modal.gaveta:not(.maximizado){max-width:none;max-height:none}
   .repasse-mais-itens{right:auto;left:0}
 }
+/* O texto de apoio nas janelas (fora da página que o abriu) e nas grades. */
+.precos-e-prazos .suave,.repasse-valores-tela .suave:not(.tom-perigo),.conta-clinica .suave,.fechar-previa .suave,.preco-historico .suave,
+.modal.gaveta .modal-corpo > .suave{color:var(--texto-secundario)}
 /* O texto que avisa dentro da linha: sem fundo, só a cor. */
-.repasse-do-mes td .tom-perigo,.repasse-do-mes td.tom-perigo,.fechar-previa .tom-perigo{color:var(--erro-texto)}
+.repasse-valores-tela .tom-perigo,.repasse-do-mes td .tom-perigo,.repasse-do-mes td.tom-perigo,.fechar-previa .tom-perigo{color:var(--erro-texto)}
 .fechar-previa .tom-sucesso{color:var(--sucesso-forte)}
 .preco-historico{margin-top:var(--space-4)}
 .preco-historico h3{margin:0 0 var(--space-2);font-size:var(--text-table-size);font-weight:600}

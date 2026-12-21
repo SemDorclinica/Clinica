@@ -45,10 +45,11 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 .contas-detalhe h3{font-size:var(--text-small-size);font-weight:600;margin:var(--space-2) 0 0;color:var(--texto-secundario)}
 .contas-detalhe p{margin:2px 0 0;font-size:var(--text-small-size);line-height:1.5}
 .contas-detalhe header p{color:var(--texto-secundario)}
-.contas-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin:0}
-.contas-tres > div{border:1px solid var(--borda);border-radius:var(--radius-control);padding:var(--space-2)}
+/* Um valor por linha: em três colunas sobravam 74 px para cada um, e "R$ 12.345,67" partia no meio. */
+.contas-tres{display:grid;gap:var(--space-2);margin:0}
+.contas-tres > div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-control);padding:var(--space-2)}
 .contas-tres dt{font-size:var(--text-small-size);color:var(--texto-secundario)}
-.contas-tres dd{margin:2px 0 0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.contas-tres dd{margin:0;white-space:nowrap;font-size:var(--text-body-size);font-weight:600;font-variant-numeric:tabular-nums}
 .contas-tres .falta{background:var(--fundo)}
 .contas-barra{height:6px;border-radius:var(--radius-pilula);background:var(--cinza-100);overflow:hidden}
 .contas-barra i{display:block;height:100%;background:var(--sucesso)}
@@ -72,12 +73,17 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
   .contas-detalhe{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(400px,100vw);overflow-y:auto;box-shadow:var(--sombra-popup)}
 }
 @media (max-width:640px){
+  .pagina-contas .filtros .campo-bloco{flex-direction:column;align-items:stretch}
+  .contas-pilulas,.contas-aviso{padding-inline:var(--space-4)}
   .contas-detalhe .botao{min-height:48px}
   .contas-busca{max-width:none;flex-basis:100%}
   .contas-acoes-lista{margin-left:0}
 }
 
 /* ---------- Hoje ---------- */
+/* O título encostava na borda: estes cartões não têm o corpo com margem, e só a lista (.lista-cartao) dava a do título. */
+.pagina-dinheiro .cartao > .cartao-titulo{padding:var(--space-4) var(--space-6) 0}
+@media (max-width:640px){.pagina-dinheiro .cartao > .cartao-titulo{padding:var(--space-4) var(--space-4) 0}}
 .dinheiro-dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .dinheiro-periodo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .dinheiro-periodo p{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size)}
@@ -125,3 +131,4 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 .conferir-avisos{padding:0 var(--space-6) var(--space-4);display:grid;gap:var(--space-3)}
 /* Treze semanas no celular: um rótulo sim, outro não. */
 @media (max-width:640px){.dinheiro-barras.muitas .dinheiro-faixa:nth-child(even) small{visibility:hidden}.dinheiro-barras.muitas small{overflow:visible}}
+@media (max-width:640px){.dinheiro-lado,.conferir-rodape,.conferir-numeros,.conferir-avisos{padding-inline:var(--space-4)}}
