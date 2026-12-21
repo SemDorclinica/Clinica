@@ -283,7 +283,7 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
         var deNovo = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
-        await deNovo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*fechamento de repasse por guia recebida*");
+        await deNovo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*fechamento de repasse anterior*");
     }
 
     [Fact]

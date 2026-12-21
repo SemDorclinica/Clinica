@@ -51,7 +51,7 @@ public sealed class RepasseService
             throw new InvalidOperationException("O fim da vigência é anterior ao início.");
 
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
-            throw new InvalidOperationException("Tipo de guia inválido.");
+            throw new InvalidOperationException("Tipo de procedimento inválido.");
 
         // D82 (homologação do PR 108): o atalho "Cadastrar regra" gravava o TEXTO "_preConvenio" como
         // convênio, e a regra não alcançava sessão nenhuma. Regra que paga tem convênio do cadastro, com
@@ -447,8 +447,8 @@ public sealed class RepasseService
 
     /// <summary>A recusa de apurar sessões que o fechamento por guia recebida já pagou.</summary>
     public const string MensagemJaFechadoPorGuia =
-        "Parte das sessões deste mês já entrou num fechamento de repasse por guia recebida. "
-        + "Cancele aquele fechamento antes de apurar o mês pelo atendimento — senão o profissional recebe duas vezes.";
+        "Parte das sessões deste mês já foi paga num fechamento de repasse anterior. "
+        + "Cancele aquele fechamento antes de apurar o mês pelo atendimento, senão o profissional recebe duas vezes.";
 
     /// <summary>
     /// O repasse do MÊS pelo ATENDIMENTO (Gerente v2, 18/12/2026: "repasse por atendimento, nada de guia").
