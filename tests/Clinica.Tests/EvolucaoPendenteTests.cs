@@ -110,25 +110,25 @@ public sealed class EvolucaoPendenteTests : IDisposable
     // ---------------------------------------------------------------- quem conclui ao salvar
 
     [Fact]
-    public void Salvar_conclui_no_servidor_com_chegada_e_respeita_as_excecoes()
+    public void Salvar_conclui_no_servidor_o_dia_anterior_com_chegada_e_respeita_as_excecoes()
     {
         const Permissao clinico = Permissao.EditarProntuario | Permissao.LancarAtendimento;
-        var chegada = Dia21.ToDateTime(new TimeOnly(8, 55));
+        var as9 = Dia21.ToDateTime(new TimeOnly(9, 0));
+        var chegada = as9.AddMinutes(-5);
+        bool Conclui(PerfilAcesso perfil = PerfilAcesso.Profissional, Permissao permissoes = clinico, int? eu = 2,
+            StatusAgendamento status = StatusAgendamento.Agendado, DateTime? chegou = null, bool semChegada = false,
+            DateTime? fim = null, bool convenioADefinir = false, DateOnly? hoje = null)
+            => FinalizacaoDaSessao.SalvarConcluiNoServidor(perfil, permissoes, eu, 2, status, as9,
+                semChegada ? null : chegou ?? chegada, fim, convenioADefinir, hoje ?? Dia22);
 
-        Assert.True(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Profissional, clinico, 2, 2,
-            StatusAgendamento.Agendado, chegada, null, false));
-        Assert.False(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Profissional, clinico, 2, 2,
-            StatusAgendamento.Agendado, null, null, false), "sem chegada, quem decide é o cliente");
-        Assert.False(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Profissional, clinico, 2, 2,
-            StatusAgendamento.Realizado, chegada, chegada.AddHours(1), false), "horário já concluído não muda");
-        Assert.False(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Gerente, clinico, 3, 2,
-            StatusAgendamento.Agendado, chegada, null, false), "o gerente no horário de outro só grava");
-        Assert.True(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Gerente, clinico, 2, 2,
-            StatusAgendamento.Agendado, chegada, null, false), "no próprio horário o gerente é o médico");
-        Assert.False(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Profissional, Permissao.EditarProntuario, 2, 2,
-            StatusAgendamento.Agendado, chegada, null, false), "sem a conclusão clínica no acesso, só grava");
-        Assert.False(FinalizacaoDaSessao.SalvarConcluiNoServidor(PerfilAcesso.Profissional, clinico, 2, 2,
-            StatusAgendamento.Agendado, chegada, null, true), "convênio a definir recusaria a conclusão");
+        Assert.True(Conclui());
+        Assert.False(Conclui(hoje: Dia21), "no dia do horário quem decide é o cliente");
+        Assert.False(Conclui(semChegada: true), "sem chegada não houve sessão");
+        Assert.False(Conclui(status: StatusAgendamento.Realizado, fim: as9.AddHours(1)), "horário já concluído não muda");
+        Assert.False(Conclui(PerfilAcesso.Gerente, eu: 3), "o gerente no horário de outro só grava");
+        Assert.True(Conclui(PerfilAcesso.Gerente), "no próprio horário o gerente é o médico");
+        Assert.False(Conclui(permissoes: Permissao.EditarProntuario), "sem a conclusão clínica no acesso, só grava");
+        Assert.False(Conclui(convenioADefinir: true), "convênio a definir recusaria a conclusão");
     }
 
     // ---------------------------------------------------------------- a lista e a conclusão de verdade

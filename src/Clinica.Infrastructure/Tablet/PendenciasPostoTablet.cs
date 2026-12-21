@@ -40,7 +40,9 @@ public sealed partial class PostoTabletService
             .OrderBy(a=>a.DataHora).ThenBy(a=>a.Id).Skip(pagina*50).Take(51)
             .Select(a=>new {a.Id,a.PacienteId,Paciente=a.Paciente!.Nome,a.DataHora,Numero=a.Atendimento!.Numero,
                 GuiasSemBaixa=a.Atendimento.Codigos.Count(c=>c.DataBaixa==null&&c.Status!=StatusCodigo.NaoAplicavel)}).ToListAsync(ct);
-        return new {Pagina=pagina,Desde=DateOnly.FromDateTime(inicio),Ate=acesso.Hoje,
+        // A evolução pendente (dez/2026): a MESMA lista do aviso do Meu dia, aditiva (os apps em campo não a leem).
+        var evolucoesPendentes=PoliticaAtendimentoTablet.PodeAtender(u)?await acesso.EvolucoesPendentesAsync(u,ct):new EvolucoesPendentesTablet(0,[]);
+        return new {Pagina=pagina,Desde=DateOnly.FromDateTime(inicio),Ate=acesso.Hoje,EvolucoesPendentes=evolucoesPendentes,
             Mais=sessoes.Count>50||documentos.Count>50||recepcao.Count>50,
             MaisDocumentos=documentos.Count>50,RascunhosInfusao=rascunhosInfusao,
             Sessoes=sessoes.Take(50),Documentos=documentos.Take(50),Recepcao=recepcao.Take(50)};
