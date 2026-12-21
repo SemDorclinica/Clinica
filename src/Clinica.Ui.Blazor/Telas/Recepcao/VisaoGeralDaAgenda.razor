@@ -656,7 +656,7 @@
                 var lidos = doDia.Concat(daLista).DistinctBy(a => a.Id)
                     .Where(a => filtro is null || a.ProfissionalId == filtro).ToList();
                 var todos = await ActivatorUtilities.CreateInstance<LeituraDeVencidos>(escopo.ServiceProvider)
-                    .NosHorariosAsync(lidos, hojeDosVencidos);
+                    .NosHorariosAsync(lidos);
                 vencidos = AvisosDaVisaoGeral.Recorte(todos, doDia.Select(a => a.Id));
                 // O outro do casal sai da lista INTEIRA (o filtro de profissional não esconde o nome dele).
                 avisos = AvisosDaVisaoGeral.PorHorario(daLista, todos);
@@ -664,7 +664,7 @@
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — Visão geral: vencidos do dia não puderam ser conferidos", ex);
-                vencidos = VencidosDosHorarios.Nenhum with { GuiasVerificadas = false, ConsultasVerificadas = false };
+                vencidos = VencidosDosHorarios.Nenhum with { ConsultasVerificadas = false };
             }
             if (geracao != _geracao || Descartada || SessaoUsuario.Atual.UsuarioId != _usuario) return;
 
