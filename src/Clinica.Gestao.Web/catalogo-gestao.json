@@ -708,6 +708,19 @@
     "componente": "ContasAReceber"
    },
    {
+    "chave": "convenios-a-receber",
+    "rotulo": "A receber dos convênios",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConveniosAReceber"
+   },
+   {
     "chave": "custo-transacao",
     "rotulo": "Custo de taxas e impostos",
     "descricao": null,

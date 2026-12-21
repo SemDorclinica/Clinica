@@ -1,0 +1,28 @@
+/* Estilo PRÓPRIO de Convênios › A receber (nova Gestão, 21/12/2026). Só tokens. */
+.convenios-a-receber .suave{color:var(--texto-secundario)}
+.convenios-a-receber td.tom-perigo{color:var(--erro-texto)}
+.receber-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);background:var(--superficie);
+  border:1px solid var(--borda);border-radius:var(--radius-control);color:var(--texto-secundario)}
+.receber-faixa b{color:var(--texto-primario);font-variant-numeric:tabular-nums}
+.receber-faixa .icone{width:14px;height:14px}
+.receber-faixa-falta{margin-left:auto;color:var(--aviso-texto)}
+.receber-detalhe > td{background:var(--fundo);padding:var(--space-3) var(--space-4) var(--space-4) var(--space-6)}
+.receber-detalhe .lista{margin:var(--space-3) 0 0}
+.receber-conta{margin:0 0 var(--space-3)}
+.receber-diferenca{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3);margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);
+  border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--superficie)}
+.receber-diferenca h3{margin:0;font-size:var(--text-table-size);font-weight:600}
+.receber-destino{display:flex;flex-direction:column;gap:var(--space-2);width:100%}
+.receber-destino .marcar{white-space:normal}
+.receber-destino small{color:var(--texto-secundario)}
+.receber-rodape{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin-top:var(--space-2)}
+.receber-previsto{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);margin-bottom:var(--space-4);padding:var(--space-3) var(--space-4);
+  border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--cinza-50)}
+.receber-previsto b{font-variant-numeric:tabular-nums}
+.receber-previsto .suave{flex-basis:100%;font-size:var(--text-small-size);color:var(--texto-secundario)}
+@media (max-width:480px){
+  .receber-faixa{flex-direction:column;align-items:flex-start}
+  .receber-faixa > .icone{display:none}
+  .receber-faixa-falta{margin-left:0}
+  .receber-detalhe > td{padding-left:var(--space-3)}
+}

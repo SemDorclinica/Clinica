@@ -171,6 +171,8 @@ public static class TrilhaDeAuditoriaNaTela
         ["NaoConformidade"] = "Não conformidade",
         ["NaoConformidadeReaberta"] = "Não conformidade reaberta",
         ["GlosaRecuperada"] = "Glosa recuperada",
+        [ConveniosAReceberService.AcaoEncerrou] = "Diferença do convênio encerrada",
+        [ConveniosAReceberService.AcaoReabriu] = "Diferença do convênio reaberta",
         ["GestaoWebEntrou"] = "Entrou na gestão web",
         ["GestaoWebSaiu"] = "Saiu da gestão web",
         ["TabletEntrada"] = "Entrou no portal do tablet",

@@ -107,6 +107,70 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public async Task A_receber_o_que_o_convenio_pagou_a_menos_fica_em_aberto_ate_marcar_a_glosa_na_linha()
+    {
+        for (var i = 0; i < 2; i++) await AtendimentoDeHojeAsync("Amil", Convenio.Amil);
+        using (var db = Db())
+        {
+            // O preço que a tabela precisa ter, se as sementes não o trouxerem.
+            if (!db.PrecosConvenio.Any(x => x.ConvenioCodigo == "Amil" && x.Tipo == TipoCodigo.Acupuntura && x.Ativo))
+            {
+                db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+                await db.SaveChangesAsync();
+            }
+        }
+        using var ctx = Contexto();
+        var antes = await LinhaDaAmilAsync(ctx);
+        Assert.True(antes.Aberto > 10m, "a Amil tem o que receber no mês");
+
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.ConveniosAReceber)));
+        Assentar(tela);
+        tela.FindAll("section[aria-label='Convênios do mês'] button").Single(b => b.GetAttribute("aria-label") == $"Registrar pagamento de {antes.Convenio}").Click();
+        Assentar(tela);
+        // O valor já vem com o que falta receber; o convênio pagou dez a menos.
+        Assert.Equal(PrecosConvenioNaTela.ParaCampo(antes.Aberto), tela.Find(".modal input[aria-label='Valor que entrou']").GetAttribute("value"));
+        Assert.Empty(tela.FindAll(".modal section[aria-label='Diferença']"));
+        tela.Find(".modal input[aria-label='Valor que entrou']").Input((antes.Aberto - 10m).ToString("0.00", new System.Globalization.CultureInfo("pt-BR")));
+        tela.Find(".modal input[aria-label='Referência']").Change("AREC-1");
+        Assert.Single(tela.FindAll(".modal section[aria-label='Diferença']"));
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+
+        var pagouMenos = await LinhaDaAmilAsync(ctx);
+        Assert.Equal((Clinica.Application.Modelos.SituacaoDoAReceber.PagouMenos, 10m), (pagouMenos.Situacao, pagouMenos.Aberto));
+        int lancamentos;
+        using (var db = Db())
+        {
+            Assert.Equal(antes.Aberto - 10m, db.Lancamentos.Single(l => l.DocumentoReferencia == "AREC-1").Valor);
+            lancamentos = db.Lancamentos.Count();
+        }
+
+        // A glosa, na linha aberta: sai do a receber e não lança nada.
+        tela.FindAll("section[aria-label='Convênios do mês'] button").Single(b => b.GetAttribute("aria-label") == $"Ver os atendimentos e pagamentos de {antes.Convenio}").Click();
+        Assentar(tela);
+        tela.FindAll(".receber-diferenca input[type=radio]")[1].Change(true);
+        tela.Find(".receber-diferenca input[aria-label='Motivo da diferença']").Input("sessão negada");
+        tela.FindAll(".receber-diferenca button").Single(b => b.TextContent.Trim() == "Confirmar").Click();
+        Esperar(() => tela.FindAll(".receber-diferenca").Count == 0);
+        Assentar(tela);
+
+        var glosada = await LinhaDaAmilAsync(ctx);
+        Assert.Equal((Clinica.Application.Modelos.SituacaoDoAReceber.Encerrado, 0m, 10m), (glosada.Situacao, glosada.Aberto, glosada.Baixado));
+        Assert.Contains("sessão negada", tela.Markup);
+        using var depois = Db();
+        Assert.Equal(lancamentos, depois.Lancamentos.Count());
+    }
+
+    private static async Task<Clinica.Application.Modelos.LinhaDoAReceber> LinhaDaAmilAsync(TestContext ctx)
+    {
+        using var escopo = ctx.Services.CreateScope();
+        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+        var painel = await escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>().PainelAsync(hoje, hoje);
+        return painel.DoMes.Single(l => l.ConvenioCodigo == "Amil");
+    }
+
+    [Fact]
     public async Task Grade_o_valor_padrao_da_celula_vale_para_todos_os_convenios_desde_o_dia_1o()
     {
         // Dez/2026: a tabela de regras saiu; o valor mora na célula da grade (médico × tipo). Herda do D82 que nada

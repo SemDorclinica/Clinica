@@ -127,6 +127,8 @@ public sealed class ModuloGerente : IModuloApp
     // As telas da nova Gestão (21/12/2026), área Convênios e repasse. Ocultas: são abas dos setores da v2.
     /// <summary>Quanto cada profissional recebe por atendimento: a grade em reais ou percentual.</summary>
     public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
+    /// <summary>O que cada convênio deve e já pagou, por mês de atendimento, com a diferença e a glosa.</summary>
+    public const string ChaveConveniosAReceber = "convenios-a-receber";
     /// <summary>A tabela do particular e dos convênios numa grade só, com o prazo no cabeçalho.</summary>
     public const string ChavePrecosEPrazos = "precos-e-prazos";
 
@@ -434,6 +436,11 @@ public sealed class ModuloGerente : IModuloApp
         },
         new ItemMenuModulo
         {
+            Chave = ChaveConveniosAReceber, Rotulo = "A receber dos convênios", Glifo = "\uE8C7", Icone = "recibo",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
             Chave = ChavePrecosEPrazos, Rotulo = "Preços e prazos", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
@@ -495,6 +502,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveDemonstrativos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Demonstrativos), servicos),
         ChaveRepasseDoMes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveValoresDoRepasse => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
+        ChaveConveniosAReceber => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConveniosAReceber), servicos),
         ChavePrecosEPrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosEPrazos), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null

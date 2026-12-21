@@ -29,6 +29,8 @@ public static class AuditoriaDeConfiguracao
         ParametrosService.ChaveProximoLoteTiss,
         PoliticaConclusaoService.Chave,
         PoliticaMateriaisService.Chave,
+        // A glosa do convênio escreve o evento dela, com convênio, mês, valor e motivo por extenso.
+        ConveniosAReceberService.ChaveDasDiferencas,
     };
 
     private static readonly string[] PrefixosSilenciosos = ["SinoLeitura:", "Tiss"];
