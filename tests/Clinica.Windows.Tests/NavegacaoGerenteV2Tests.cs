@@ -83,13 +83,14 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
-    public void O_mapa_tem_oito_setores_de_ate_seis_abas_com_chaves_unicas()
+    public void O_mapa_tem_oito_setores_e_vinte_abas_com_chaves_unicas()
     {
         // 21/12/2026: o setor Guias saiu ("Guias não é baseamento para nada"); eram dez. À tarde, Entradas e
         // Saídas viraram um setor só, "Contas a pagar/receber"; eram nove.
         Assert.Equal(8, NavegacaoGerenteV2.Mapa.Count);
         Assert.DoesNotContain(NavegacaoGerenteV2.Mapa, d => d.Chave == "v2-guias");
-        Assert.All(NavegacaoGerenteV2.Mapa, d => Assert.InRange(d.Abas.Length, 1, 6));
+        Assert.All(NavegacaoGerenteV2.Mapa, d => Assert.InRange(d.Abas.Length, 1, 3));
+        Assert.Equal(20, NavegacaoGerenteV2.Mapa.Where(d => d.Abas.Length > 1).Sum(d => d.Abas.Length)); // a Visão geral não tem abas à vista
         var todas = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Concat(NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas.Select(a => a.Chave))).ToList();
         Assert.Empty(todas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
@@ -99,7 +100,7 @@ public class NavegacaoGerenteV2Tests
     /// <summary>
     /// 21/12/2026 (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber ... não precisa
     /// de Quem me deve, custo de receber, caixa do dia também não precisa", e "retirando aquilo de taxas e impostos"):
-    /// um setor, quatro abas, e a primeira é a tela inteira de Contas (pagar e receber juntos, com o filtro). As telas
+    /// um setor, três abas, e a do meio é a tela inteira de Contas (pagar e receber juntos, com o filtro). As telas
     /// que saíram do menu seguem abrindo pela chave, sem linha própria; os cadastros são Atalhos do setor.
     /// </summary>
     [Fact]
@@ -110,8 +111,7 @@ public class NavegacaoGerenteV2Tests
         var contas = depois.Single(i => i.Chave == NavegacaoGerenteV2.ChaveDasContas);
         Assert.Equal("Contas a pagar/receber", contas.Rotulo);
         Assert.False(contas.Oculto);
-        Assert.Equal([("Em aberto", ChavesSuite.Contas), ("Cartão", ChavesSuite.Recebiveis),
-                ("Extrato do banco", ChavesSuite.ExtratoBanco)],
+        Assert.Equal([("Hoje", "contas-hoje"), ("Contas", ChavesSuite.Contas), ("Conferir", "contas-conferir")],
             contas.Abas.Select(a => (a.Rotulo, a.Chave)));
         Assert.Equal(NavegacaoGerenteV2.ChaveDasContas, Clinica.Application.Servicos.ContadoresDosSetoresService.SetorContas);
 
@@ -123,7 +123,7 @@ public class NavegacaoGerenteV2Tests
             Assert.True(item.Oculto, $"{saiu} ganhou linha própria no menu.");
         }
         // Homologação de 21/12/2026: estas saíram de vez (nem linha, nem aba, nem busca), e a chave antiga — a do
-        // link "Ver quem deve" da Mesa, a de um favorito — abre Contas a pagar/receber › Em aberto.
+        // link "Ver quem deve" da Mesa, a de um favorito — abre Contas a pagar/receber › Contas.
         foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", ChavesSuite.FechamentoCaixa })
         {
             Assert.DoesNotContain(saiu, abas);
@@ -134,7 +134,7 @@ public class NavegacaoGerenteV2Tests
         // O Caixa segue existindo (a Central de documentos pergunta por ele), sem linha.
         Assert.True(depois.Single(i => i.Chave == ChavesSuite.Caixa).Oculto);
         // Os cadastros e a consulta de vez em quando se acham pela busca com o setor aceso.
-        Assert.Equal(["plano-contas", "fornecedores"],
+        Assert.Equal(["plano-contas", "fornecedores", "contas-receber", "contas-pagar"],
             NavegacaoGerenteV2.Atalhos.Where(a => a.Setor == NavegacaoGerenteV2.ChaveDasContas).Select(a => a.Chave));
     }
 
@@ -165,7 +165,7 @@ public class NavegacaoGerenteV2Tests
             // Só o rótulo que a v2 troca de propósito ("Marcar" → "Marcar atendimento", 18/12/2026).
             Assert.Equal(NavegacaoGerenteV2.Rotulos.GetValueOrDefault(a.Chave, a.Rotulo), d.Rotulo);
             Assert.Equal(a.Oculto, d.Oculto);
-            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+            Assert.Equal(AbasQueFicam(a), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }
         // As telas da Agenda e da Minha agenda mantêm rótulo, permissão e sub-abas (só mudam de porta).
         foreach (var a in antes.Where(i => i.Grupo == GrupoSidebar.Gestao && i.Chave != "agenda" && !NavegacaoGerenteV2.Substituidas.ContainsKey(i.Chave)))
@@ -173,7 +173,7 @@ public class NavegacaoGerenteV2Tests
             var d = depois[a.Chave];
             Assert.Equal(a.Rotulo, d.Rotulo);
             Assert.Equal(a.Requer, d.Requer);
-            Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
+            Assert.Equal(AbasQueFicam(a), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }
         // 21/12/2026 (nova Gestão): o setor Agenda é a leitura da direção; o dia e a grade do balcão ficam no grupo
         // Paciente do app, numa linha própria, com a mesma permissão de antes.
@@ -183,6 +183,40 @@ public class NavegacaoGerenteV2Tests
         Assert.Equal("Agenda do dia", agenda.Rotulo);
         Assert.Equal(antes.Single(i => i.Chave == "agenda").Requer, agenda.Requer);
         Assert.Equal([("Dia", "fila"), ("Grade", ChavesSuite.AgendaRecepcao)], agenda.Abas.Select(x => (x.Rotulo, x.Chave)));
+    }
+
+    /// <summary>As abas de hoje menos as que viraram parte de outra tela (as sessões sem evolução, na Minha agenda).</summary>
+    private static IEnumerable<(string, string)> AbasQueFicam(ItemMenuModulo i) => i.Abas
+        .Where(x => !NavegacaoGerenteV2.Substituidas.ContainsKey(x.Chave) && !NavegacaoGerenteV2.ForaDaV2.Contains(x.Chave))
+        .Select(x => (x.Rotulo, x.Chave));
+
+    /// <summary>
+    /// Nenhum item da v2 fica vazio: o composto em que toda aba saiu (Conformidade, Rentabilidade, Recebimentos) também saiu,
+    /// e a chave dele abre a tela que ficou com o assunto.
+    /// </summary>
+    [Fact]
+    public void O_composto_que_perdeu_todas_as_abas_abre_o_destino_em_vez_de_ficar_vazio()
+    {
+        var antes = ItensDoGerente().Where(i => i.Abas.Count > 0).Select(i => i.Chave).ToHashSet();
+        var vazios = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Where(i => antes.Contains(i.Chave) && i.Abas.Count == 0).Select(i => i.Chave);
+        Assert.Empty(vazios);
+        Assert.Equal("registros", NavegacaoGerenteV2.Destino("conformidade"));
+        Assert.Equal("resultado", NavegacaoGerenteV2.Destino("direcao-rentabilidade"));
+        Assert.Equal("contas-conferir", NavegacaoGerenteV2.Destino("financeiro-recebimentos"));
+    }
+
+    /// <summary>O atalho é de uma tela que existe na v2, sem linha e sem aba de setor: a busca do app a acha pelo setor.</summary>
+    [Fact]
+    public void Todo_atalho_e_uma_tela_sem_linha_num_setor_do_mapa()
+    {
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var abas = NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas).Select(a => a.Chave).ToHashSet();
+        foreach (var (setor, chave) in NavegacaoGerenteV2.Atalhos)
+        {
+            Assert.Contains(NavegacaoGerenteV2.Mapa, d => d.Chave == setor);
+            Assert.True(depois.Single(i => i.Chave == chave).Oculto, chave);
+            Assert.DoesNotContain(chave, abas);
+        }
     }
 
     /// <summary>Nova Gestão (21/12/2026): os três setores da Operação com no máximo três abas, nas chaves combinadas.</summary>
@@ -254,18 +288,18 @@ public class NavegacaoGerenteV2Tests
     }
 
     /// <summary>
-    /// "Regras de repasse" e "Repasse do mês" viraram UMA aba, "Repasse" (21/12/2026). A chave antiga
-    /// <c>repasse-medico</c> segue oculta e navegável, abrindo a mesma tela.
+    /// Nova Gestão (21/12/2026): fechar o repasse é uma aba, e os valores (as "Regras de repasse" de antes) são outra. A
+    /// chave antiga <c>repasse-medico</c> saiu e abre os Valores do repasse.
     /// </summary>
     [Fact]
-    public void O_repasse_e_uma_aba_so_e_a_chave_antiga_continua_abrindo()
+    public void O_repasse_tem_o_mes_e_os_valores_e_a_chave_antiga_abre_os_valores()
     {
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
         var equipe = depois.Single(i => i.Chave == "v2-equipe-repasse");
-        Assert.Single(equipe.Abas, a => a.Chave.StartsWith("repasse", StringComparison.Ordinal));
-        Assert.Contains(equipe.Abas, a => a.Chave == "repasse-do-mes" && a.Rotulo == "Repasse");
-        var antiga = depois.Single(i => i.Chave == "repasse-medico");
-        Assert.True(antiga.Oculto);
+        Assert.Equal([("Repasse do mês", "repasse-do-mes"), ("Valores do repasse", "valores-do-repasse"), ("Profissionais", "profissionais")],
+            equipe.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.DoesNotContain(depois, i => i.Chave == "repasse-medico");
+        Assert.Equal("valores-do-repasse", NavegacaoGerenteV2.Destino("repasse-medico"));
         Assert.DoesNotContain(depois.SelectMany(i => i.Abas), a => a.Chave == "repasse-medico");
     }
 

@@ -35,7 +35,7 @@ public sealed class HomologacaoRecepcaoR2NavegacaoGestaoTests
 
     [Theory]
     [InlineData("acessos", "Acessos")]
-    [InlineData("painel-direcao", "Mesa da direção")]
+    [InlineData("painel-direcao", "Visão geral")]
     public void R1_D13_endereco_de_tela_fora_do_perfil_avisa_em_vez_de_cair_calado(string chave, string rotulo)
     {
         var m = Recepcao(chave);

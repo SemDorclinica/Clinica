@@ -6,7 +6,7 @@ namespace Clinica.Gestao.Web.Tests;
 
 /// <summary>
 /// A busca da moldura ("Ir para ou fazer", Ctrl K e Ctrl+F) no Gerente v2 (dez/2026): os setores e as abas ganharam rótulos novos
-/// ("Contas a pagar/receber", "Em aberto", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
+/// ("Contas a pagar/receber", "Conferir", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
 /// menu MOSTRA — senão a pessoa lê o rótulo na barra, digita e não encontra.
 /// </summary>
 public sealed class BuscaDaMolduraV2Tests
@@ -94,7 +94,7 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Empty(CatalogoDaGestao.Embutido().Acoes);
     }
 
-    /// <summary>As telas que viraram parte de outra (21/12/2026, área Operação): o endereço antigo abre a aba nova, com o recado.</summary>
+    /// <summary>As telas que viraram parte de outra (21/12/2026): o endereço antigo abre a aba nova, com o recado.</summary>
     [Theory]
     [InlineData("acessos", "pessoas-acessos", "Administração", "Pessoas e acessos")]
     [InlineData("auditoria", "registros", "Administração", "Registros")]
@@ -104,7 +104,28 @@ public sealed class BuscaDaMolduraV2Tests
     [InlineData("ocupacao-especialidade", "ocupacao-agenda", "Agenda", "Ocupação")]
     [InlineData("agenda-sem-evolucao", "agenda-pendencias", "Agenda", "Faltas e pendências")]
     [InlineData("folgas-ferias", "agenda-semana-equipe", "Agenda", "Equipe na semana")]
-    public void O_endereco_antigo_da_Operacao_abre_a_aba_nova(string antiga, string nova, string setor, string aba)
+    // Áreas Dinheiro, Direção e Convênios e repasse.
+    [InlineData("recebiveis", "contas-conferir", "Contas a pagar/receber", "Conferir")]
+    [InlineData("extrato-banco", "contas-conferir", "Contas a pagar/receber", "Conferir")]
+    [InlineData("financeiro-recebimentos", "contas-conferir", "Contas a pagar/receber", "Conferir")]
+    [InlineData("producao-atendimento", "resultado", "Resultados", "Resultado do mês")]
+    [InlineData("rentabilidade-convenio", "resultado", "Resultados", "Resultado do mês")]
+    [InlineData("direcao-rentabilidade", "resultado", "Resultados", "Resultado do mês")]
+    [InlineData("projecao-caixa", "previsao-recebimento", "Resultados", "Previsão de recebimento")]
+    [InlineData("fluxo-caixa", "previsao-recebimento", "Resultados", "Previsão de recebimento")]
+    [InlineData("metas", "indicadores-metas", "Resultados", "Indicadores e metas")]
+    [InlineData("tendencias", "indicadores-metas", "Resultados", "Indicadores e metas")]
+    [InlineData("saude-pacientes", "indicadores-metas", "Resultados", "Indicadores e metas")]
+    [InlineData("margem-por-sessao", "indicadores-metas", "Resultados", "Indicadores e metas")]
+    [InlineData("gestao-previsao-convenio", "convenios-a-receber", "Convênios", "A receber")]
+    [InlineData("gestao-circuito", "convenios-a-receber", "Convênios", "A receber")]
+    [InlineData("gestao-apuracao", "convenios-a-receber", "Convênios", "A receber")]
+    [InlineData("demonstrativos-convenio", "convenios-a-receber", "Convênios", "A receber")]
+    [InlineData("precos-convenio", "precos-e-prazos", "Convênios", "Preços e prazos")]
+    [InlineData("prazos-convenio", "precos-e-prazos", "Convênios", "Preços e prazos")]
+    [InlineData("repasse-medico", "valores-do-repasse", "Equipe e repasse", "Valores do repasse")]
+    [InlineData("conformidade", "registros", "Administração", "Registros")]
+    public void O_endereco_antigo_abre_a_aba_nova(string antiga, string nova, string setor, string aba)
     {
         var m = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
             () => { }, telaInicial: antiga) { NavegacaoV2 = true };
@@ -142,6 +163,15 @@ public sealed class BuscaDaMolduraV2Tests
             foreach (var aba in setor.Abas)
             {
                 m.TextoPesquisa = aba.Rotulo;
+                // O setor de uma aba só com o mesmo nome (a Visão geral) é UMA linha: o próprio setor.
+                if (setor.Abas.Length == 1 && aba.Rotulo == setor.Rotulo)
+                {
+                    m.AbrirResultado(Assert.Single(m.ResultadosPesquisa, r => (r.Alvo as string) == chave));
+                    Assert.Equal(aba.Chave, m.ChaveAtual);
+                    m.TextoPesquisa = aba.Rotulo;
+                    Assert.DoesNotContain(m.ResultadosPesquisa, r => (r.Alvo as string) == aba.Chave);
+                    continue;
+                }
                 // A mesma tela pode ser aba de dois setores (a Agenda); vale achá-la com UM deles no caminho.
                 var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == aba.Chave);
                 if (achado is null || achado.Caminho is null) { faltaram.Add($"{setor.Rotulo} › {aba.Rotulo}"); continue; }
@@ -194,11 +224,14 @@ public sealed class BuscaDaMolduraV2Tests
     /// <summary>
     /// 21/12/2026: Plano de contas, Fornecedores e Taxas e impostos saíram das abas (Lucas: "diminuindo ainda mais
     /// as subabas retirando aquilo de taxas e impostos") e são atalhos de Contas a pagar/receber: cadastro e consulta
-    /// de vez em quando, que a busca acha com o setor no caminho e abre com as quatro abas à vista, nenhuma ativa.
+    /// de vez em quando, que a busca acha com o setor no caminho e abre com as abas à vista, nenhuma ativa. Os recortes
+    /// A receber e A pagar da tela Contas também: é onde caem os links das outras telas.
     /// </summary>
     [Theory]
     [InlineData("Plano de contas", "plano-contas")]
     [InlineData("Fornecedores", "fornecedores")]
+    [InlineData("Contas a receber", "contas-receber")]
+    [InlineData("Contas a pagar", "contas-pagar")]
     public void Os_atalhos_das_contas_se_acham_pela_busca_e_abrem_no_setor(string busca, string chave)
     {
         var m = Gerente();
@@ -210,7 +243,7 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Equal(chave, m.ChaveAtual);
         Assert.Null(m.FalhaDaTela);
         Assert.Equal("Contas a pagar/receber", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
-        Assert.Equal(["Em aberto", "Cartão", "Extrato do banco"], m.Abas.Select(a => a.Rotulo));
+        Assert.Equal(["Hoje", "Contas", "Conferir"], m.Abas.Select(a => a.Rotulo));
         Assert.DoesNotContain(m.Abas, a => a.Ativa);
     }
 
@@ -261,17 +294,14 @@ public sealed class BuscaDaMolduraV2Tests
     {
         var foraDaBusca = new Dictionary<string, string>
         {
-            // As telas inteiras de antes: os recortes delas são abas, e o nome de cada recorte acha a aba.
-            ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
-            // 21/12/2026: os recortes de Contas (A receber, A pagar) deram lugar à tela inteira, a aba Em aberto, que
-            // tem o filtro "Mostrar" (pagar e receber, só a pagar, só a receber).
-            ["contas-receber"] = "a aba Em aberto", ["contas-pagar"] = "a aba Em aberto",
+            // A tela inteira de antes: os recortes dela são abas, e o nome de cada recorte acha a aba.
+            ["estoque"] = "as abas de Estoque e compras",
+            // Uma aba só, com o nome do setor: a busca mostra o setor, uma linha.
+            ["painel-direcao"] = "o setor Visão geral",
             // O Caixa saiu do menu e da busca; a chave segue abrindo a tela (os recibos da Central de documentos).
             // Quem me deve, Custo de receber, Caixa do dia, Fechamento de caixa e Taxas e impostos nem estão no
             // catálogo v2: a chave antiga abre Contas a pagar/receber (NavegacaoGerenteV2.Substituidas).
             ["caixa"] = "saiu do menu",
-            // A chave antiga das Regras de repasse (21/12/2026): abre a MESMA tela da aba Repasse, que a busca acha.
-            ["repasse-medico"] = "a aba Repasse",
         };
         var m = Gerente();
         var faltaram = new List<string>();
@@ -288,7 +318,7 @@ public sealed class BuscaDaMolduraV2Tests
     /// <summary>
     /// Homologação de 21/12/2026 (2ª rodada): Fechamento de caixa, Quem me deve, Custo de receber, Caixa do dia e Taxas
     /// e impostos saem da busca e do menu, e o endereço antigo (um favorito, o link "Ver quem deve" da Mesa) abre a aba
-    /// Em aberto de Contas a pagar/receber, com um recado dizendo por quê.
+    /// Contas de Contas a pagar/receber, com um recado dizendo por quê. O nome de antes, na busca, leva a Contas.
     /// </summary>
     [Theory]
     [InlineData("Fechamento de caixa", "fechamento-caixa")]
@@ -296,7 +326,7 @@ public sealed class BuscaDaMolduraV2Tests
     [InlineData("Custo de receber", "custo-transacao")]
     [InlineData("Caixa do dia", "caixa-do-dia")]
     [InlineData("Taxas e impostos", "taxas")]
-    public void As_telas_que_sairam_nao_se_acham_e_o_endereco_antigo_abre_contas_em_aberto(string nome, string chave)
+    public void As_telas_que_sairam_nao_se_acham_e_o_endereco_antigo_abre_contas(string nome, string chave)
     {
         var m = Gerente();
         m.TextoPesquisa = nome;
@@ -305,20 +335,20 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Null(CatalogoV2.ItemDe(chave));
         Assert.Equal("contas", CatalogoV2.Destino(chave));
 
-        // Pela navegação (o link da Mesa): abre a aba Em aberto, sem erro.
+        // Pela navegação (o link da Visão geral): abre a aba Contas, sem erro.
         Assert.True(m.Conhece(chave));
         m.Navegar(chave);
         Assert.Equal("contas", m.ChaveAtual);
         Assert.Null(m.FalhaDaTela);
-        Assert.Equal("Em aberto", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+        Assert.Equal("Contas", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
 
         // Pelo endereço (?tela=): o mesmo lugar, um recado informativo, e nenhum aviso de "tela não encontrada".
         var peloEndereco = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
             () => { }, telaInicial: chave) { NavegacaoV2 = true };
         Assert.Equal("contas", peloEndereco.ChaveAtual);
         Assert.Null(peloEndereco.AvisoDeAbertura);
-        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu("Contas a pagar/receber", "Em aberto"), peloEndereco.RecadoDeAbertura);
-        Assert.Contains("Em aberto", peloEndereco.RecadoDeAbertura);
+        Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu("Contas a pagar/receber", "Contas"), peloEndereco.RecadoDeAbertura);
+        Assert.Contains("na aba Contas", peloEndereco.RecadoDeAbertura);
     }
 
     /// <summary>O endereço de uma tela que existe não ganha recado; o Caixa (recibos da Central de documentos) segue abrindo.</summary>
@@ -334,5 +364,59 @@ public sealed class BuscaDaMolduraV2Tests
         // O catálogo de sempre (sem Gerente v2) não tem substituição.
         Assert.Equal("inadimplencia", CatalogoDaGestao.Embutido().Destino("inadimplencia"));
         Assert.NotNull(CatalogoDaGestao.Embutido().ItemDe("inadimplencia"));
+    }
+
+    /// <summary>
+    /// O rodapé do menu promete: "escreva o nome, mesmo o antigo". O nome de cada tela que virou parte de outra acha a
+    /// tela que ficou com o assunto.
+    /// </summary>
+    [Theory]
+    [InlineData("Mesa da direção", "v2-visao-geral")]
+    [InlineData("Quem me deve", "contas")]
+    [InlineData("Taxas e impostos", "contas")]
+    [InlineData("Recebíveis de cartão", "contas-conferir")]
+    [InlineData("Extrato do banco", "contas-conferir")]
+    [InlineData("Produção pela tabela", "resultado")]
+    [InlineData("Rentabilidade por convênio", "resultado")]
+    [InlineData("Caixa dos próximos 90 dias", "previsao-recebimento")]
+    [InlineData("Fluxo de caixa", "previsao-recebimento")]
+    [InlineData("Tendências", "indicadores-metas")]
+    [InlineData("Metas", "indicadores-metas")]
+    [InlineData("Saúde dos pacientes", "indicadores-metas")]
+    [InlineData("Margem por sessão", "indicadores-metas")]
+    [InlineData("Demonstrativos", "convenios-a-receber")]
+    [InlineData("Conferência do circuito", "convenios-a-receber")]
+    [InlineData("Apuração", "convenios-a-receber")]
+    [InlineData("Tabela de preço por convênio", "precos-e-prazos")]
+    [InlineData("Prazo de pagamento por operadora", "precos-e-prazos")]
+    [InlineData("Regras de repasse", "valores-do-repasse")]
+    public void O_nome_antigo_acha_a_tela_nova(string nome, string chave)
+    {
+        var m = Gerente();
+        m.TextoPesquisa = nome;
+        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (r.Alvo as string) == chave);
+        Assert.True(achado is not null, $"A busca por “{nome}” não acha {chave}.");
+        m.AbrirResultado(achado);
+        Assert.Null(m.FalhaDaTela);
+    }
+
+    /// <summary>O redirecionamento não fura a permissão: sem o bit do destino, a chave antiga recusa e avisa, com o nome da tela nova.</summary>
+    [Fact]
+    public void A_chave_antiga_nao_abre_o_destino_que_o_acesso_nao_alcanca()
+    {
+        foreach (var antiga in new[] { "inadimplencia", "recebiveis", "metas", "gestao-circuito", "repasse-medico", "acessos", "auditoria", "conformidade" })
+        {
+            var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 8, Nome = "Balcão", Login = "balcao", Perfil = PerfilAcesso.Recepcao });
+            var m = new MolduraDaGestao(CatalogoV2, sessao, () => { }, telaInicial: antiga) { NavegacaoV2 = true };
+            var nome = CatalogoV2.ItemDe(CatalogoV2.Destino(antiga))!.Rotulo;
+            Assert.False(m.Conhece(antiga), antiga);
+            Assert.Null(m.RecadoDeAbertura);
+            Assert.Contains($"“{nome}”", m.AvisoDeAbertura);
+            var avisos = new Clinica.Ui.Blazor.Hospedagem.Notificacoes();
+            var limpa = new MolduraDaGestao(CatalogoV2, sessao, () => { }) { NavegacaoV2 = true };
+            limpa.Ligar(avisos);
+            limpa.AvisarForaDoPerfil(antiga);
+            Assert.Contains(avisos.Ativas, n => n.Texto.Contains($"“{nome}”", StringComparison.Ordinal));
+        }
     }
 }
