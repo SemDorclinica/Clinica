@@ -124,6 +124,10 @@ public sealed class ModuloGerente : IModuloApp
     /// <summary>Repasse do mês pelo ATENDIMENTO (18/12/2026): sessões × regra, apurar e cancelar.</summary>
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
 
+    // As telas da nova Gestão (21/12/2026), área Convênios e repasse. Ocultas: são abas dos setores da v2.
+    /// <summary>Quanto cada profissional recebe por atendimento: a grade em reais ou percentual.</summary>
+    public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
+
     public string Nome => "Direção";
 
     public IReadOnlyList<ItemMenuModulo> Itens { get; } =
@@ -421,6 +425,12 @@ public sealed class ModuloGerente : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
+        new ItemMenuModulo
+        {
+            Chave = ChaveValoresDoRepasse, Rotulo = "Valores do repasse", Glifo = "\uE8EF", Icone = "repasse",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
         // "sempre visível"): fechar o manual por permissão trancaria quem mais precisa.
         new ItemMenuModulo
@@ -477,6 +487,7 @@ public sealed class ModuloGerente : IModuloApp
         ChaveFornecedores => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fornecedores), servicos),
         ChaveDemonstrativos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Demonstrativos), servicos),
         ChaveRepasseDoMes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
+        ChaveValoresDoRepasse => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };

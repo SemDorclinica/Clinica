@@ -28,6 +28,9 @@ public sealed record DemonstrativoDeRepasse(
 {
     public int Atendimentos => Resumo.Sum(r => r.Atendimentos);
     public decimal Total => Resumo.Sum(r => r.Total);
+
+    /// <summary>"vence 10/12/2026" ou "paga em 09/12/2026" (21/12/2026); nulo enquanto o mês não foi fechado.</summary>
+    public string? ContaAPagar { get; init; }
 }
 
 /// <summary>
@@ -80,7 +83,10 @@ public static class DemonstrativoRepassePdf
         }).ToList();
 
         return new DemonstrativoDeRepasse(linha.Profissional, new DateOnly(mes.Year, mes.Month, 1), conferencia,
-            string.IsNullOrWhiteSpace(responsavel) ? "—" : responsavel.Trim(), resumo, observacao, convenios);
+            string.IsNullOrWhiteSpace(responsavel) ? "—" : responsavel.Trim(), resumo, observacao, convenios)
+        {
+            ContaAPagar = FechamentoDoRepasse.TextoDaConta(linha) is { Length: > 1 } conta ? conta : null
+        };
     }
 
     /// <summary>O rótulo debaixo da linha de assinatura do profissional.</summary>
@@ -104,125 +110,138 @@ public static class DemonstrativoRepassePdf
         return $"demonstrativo-repasse-{(limpo.Length == 0 ? "profissional" : limpo.ToLowerInvariant())}-{mes:yyyy-MM}.pdf";
     }
 
-    public static byte[] Gerar(DemonstrativoDeRepasse d, string? nomeClinica = null)
+    /// <summary>O nome do arquivo com todos os demonstrativos do mês.</summary>
+    public static string NomeArquivoDoMes(DateOnly mes) => $"demonstrativos-repasse-{mes:yyyy-MM}.pdf";
+
+    public static byte[] Gerar(DemonstrativoDeRepasse d, string? nomeClinica = null) => Gerar([d], nomeClinica);
+
+    /// <summary>Vários demonstrativos num PDF só (21/12/2026): cada profissional começa numa página nova.</summary>
+    public static byte[] Gerar(IReadOnlyList<DemonstrativoDeRepasse> demonstrativos, string? nomeClinica = null)
     {
+        if (demonstrativos.Count == 0) throw new InvalidOperationException("Não há demonstrativo para imprimir neste mês.");
         QuestPDF.Settings.License = LicenseType.Community;
         return Document.Create(container =>
         {
-            container.Page(page =>
-            {
-                page.Size(PageSizes.A4);
-                page.Margin(1.5f, Unit.Centimetre);
-                page.DefaultTextStyle(t => t.FontSize(9).FontColor(TextoPrimario));
+            foreach (var d in demonstrativos) Paginas(container, d, nomeClinica);
+        }).GeneratePdf();
+    }
 
-                page.Header().Column(col =>
+    private static void Paginas(IDocumentContainer container, DemonstrativoDeRepasse d, string? nomeClinica)
+    {
+        container.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(1.5f, Unit.Centimetre);
+            page.DefaultTextStyle(t => t.FontSize(9).FontColor(TextoPrimario));
+
+            page.Header().Column(col =>
+            {
+                col.Item().Row(row =>
                 {
-                    col.Item().Row(row =>
+                    if (MarcaSemDor.Logo is { } logo)
+                        row.ConstantItem(100).PaddingRight(12).AlignMiddle().Image(logo);
+                    row.RelativeItem().Column(c =>
                     {
-                        if (MarcaSemDor.Logo is { } logo)
-                            row.ConstantItem(100).PaddingRight(12).AlignMiddle().Image(logo);
-                        row.RelativeItem().Column(c =>
-                        {
-                            if (!string.IsNullOrWhiteSpace(nomeClinica))
-                                c.Item().Text(nomeClinica).Bold().FontSize(11).FontColor(MarcaSemDor.Navy);
-                            c.Item().Text("Demonstrativo de Repasse Médico").Bold().FontSize(14).FontColor(MarcaSemDor.Azul);
-                        });
+                        if (!string.IsNullOrWhiteSpace(nomeClinica))
+                            c.Item().Text(nomeClinica).Bold().FontSize(11).FontColor(MarcaSemDor.Navy);
+                        c.Item().Text("Demonstrativo de Repasse Médico").Bold().FontSize(14).FontColor(MarcaSemDor.Azul);
                     });
-                    col.Item().PaddingTop(6).LineHorizontal(1).LineColor(Borda);
+                });
+                col.Item().PaddingTop(6).LineHorizontal(1).LineColor(Borda);
+            });
+
+            page.Content().PaddingTop(8).Column(col =>
+            {
+                col.Spacing(10);
+                col.Item().Table(t =>
+                {
+                    t.ColumnsDefinition(c => { c.RelativeColumn(1); c.RelativeColumn(2); });
+                    void Par(string rotulo, string valor)
+                    {
+                        t.Cell().PaddingVertical(2).Text(rotulo).FontColor(TextoSecundario);
+                        t.Cell().PaddingVertical(2).Text(valor).Bold();
+                    }
+                    Par("Profissional", d.Profissional);
+                    Par("Competência", d.Competencia.ToString("MM/yyyy", PtBr));
+                    Par("Data de conferência", d.Conferencia.ToString("dd/MM/yyyy", PtBr));
+                    Par("Responsável pela conferência", d.Responsavel);
+                    if (d.ContaAPagar is { } conta) Par("Conta a pagar", conta);
                 });
 
-                page.Content().PaddingTop(8).Column(col =>
+                col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                col.Item().Table(t =>
                 {
-                    col.Spacing(10);
-                    col.Item().Table(t =>
+                    t.ColumnsDefinition(c => { c.RelativeColumn(1.8f); c.RelativeColumn(2.2f); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
+                    Cabecalho(t, "Convênio", "Atendimento", "Nº de atendimentos", "Repasse por atendimento", "Total");
+                    foreach (var r in d.Resumo)
                     {
-                        t.ColumnsDefinition(c => { c.RelativeColumn(1); c.RelativeColumn(2); });
-                        void Par(string rotulo, string valor)
-                        {
-                            t.Cell().PaddingVertical(2).Text(rotulo).FontColor(TextoSecundario);
-                            t.Cell().PaddingVertical(2).Text(valor).Bold();
-                        }
-                        Par("Profissional", d.Profissional);
-                        Par("Competência", d.Competencia.ToString("MM/yyyy", PtBr));
-                        Par("Data de conferência", d.Conferencia.ToString("dd/MM/yyyy", PtBr));
-                        Par("Responsável pela conferência", d.Responsavel);
-                    });
-
-                    col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
-                    col.Item().Table(t =>
-                    {
-                        t.ColumnsDefinition(c => { c.RelativeColumn(1.8f); c.RelativeColumn(2.2f); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
-                        Cabecalho(t, "Convênio", "Atendimento", "Nº de atendimentos", "Repasse por atendimento", "Total");
-                        foreach (var r in d.Resumo)
-                        {
-                            Celula(t, r.Convenio);
-                            Celula(t, r.Tipo);
-                            Celula(t, r.Atendimentos.ToString(PtBr), direita: true);
-                            Celula(t, r.RepassePorAtendimento, direita: true);
-                            Celula(t, Dinheiro(r.Total), direita: true);
-                        }
-                        Rodape(t, "Total geral", "", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
-                    });
-
-                    col.Item().Text(t =>
-                    {
-                        t.Span("Observação: ").Bold();
-                        t.Span(d.Observacao);
-                    });
-
-                    foreach (var c in d.Convenios)
-                    {
-                        col.Item().Column(sec =>
-                        {
-                            sec.Item().PaddingBottom(3).Text(c.Convenio).Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
-                            sec.Item().Table(t =>
-                            {
-                                t.ColumnsDefinition(cd => { cd.ConstantColumn(28); cd.RelativeColumn(3); cd.RelativeColumn(1.4f); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.2f); });
-                                Cabecalho(t, "Nº", "Paciente", "Data do atendimento", "Tipo", "Valor");
-                                foreach (var a in c.Atendimentos)
-                                {
-                                    Celula(t, a.Numero.ToString(PtBr));
-                                    Celula(t, a.Paciente);
-                                    Celula(t, a.Data.ToString("dd/MM/yyyy", PtBr));
-                                    Celula(t, a.Tipo);
-                                    Celula(t, Dinheiro(a.Valor), direita: true);
-                                }
-                                Rodape(t, "", $"Total {c.Convenio}", "", "", Dinheiro(c.Total));
-                            });
-                        });
+                        Celula(t, r.Convenio);
+                        Celula(t, r.Tipo);
+                        Celula(t, r.Atendimentos.ToString(PtBr), direita: true);
+                        Celula(t, r.RepassePorAtendimento, direita: true);
+                        Celula(t, Dinheiro(r.Total), direita: true);
                     }
+                    Rodape(t, "Total geral", "", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
+                });
 
-                    // As duas assinaturas (homologação 21/12/2026: só havia a do responsável pela conferência) e a data.
-                    col.Item().PaddingTop(30).ShowEntire().Row(row =>
+                col.Item().Text(t =>
+                {
+                    t.Span("Observação: ").Bold();
+                    t.Span(d.Observacao);
+                });
+
+                foreach (var c in d.Convenios)
+                {
+                    col.Item().Column(sec =>
                     {
-                        void Assinatura(RowDescriptor r, string rotulo, string? nome)
-                            => r.RelativeItem().Column(c =>
+                        sec.Item().PaddingBottom(3).Text(c.Convenio).Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                        sec.Item().Table(t =>
+                        {
+                            t.ColumnsDefinition(cd => { cd.ConstantColumn(28); cd.RelativeColumn(3); cd.RelativeColumn(1.4f); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.2f); });
+                            Cabecalho(t, "Nº", "Paciente", "Data do atendimento", "Tipo", "Valor");
+                            foreach (var a in c.Atendimentos)
                             {
-                                c.Item().LineHorizontal(1).LineColor(TextoSecundario);
-                                c.Item().PaddingTop(2).Text(rotulo).FontSize(8).FontColor(TextoSecundario);
-                                if (!string.IsNullOrWhiteSpace(nome)) c.Item().Text(nome).FontSize(8);
-                            });
-                        Assinatura(row, AssinaturaDoProfissional, d.Profissional);
-                        row.ConstantItem(24);
-                        Assinatura(row, AssinaturaDaConferencia, d.Responsavel == "—" ? null : d.Responsavel);
-                        row.ConstantItem(24);
-                        row.ConstantItem(110).Column(c =>
+                                Celula(t, a.Numero.ToString(PtBr));
+                                Celula(t, a.Paciente);
+                                Celula(t, a.Data.ToString("dd/MM/yyyy", PtBr));
+                                Celula(t, a.Tipo);
+                                Celula(t, Dinheiro(a.Valor), direita: true);
+                            }
+                            Rodape(t, "", $"Total {c.Convenio}", "", "", Dinheiro(c.Total));
+                        });
+                    });
+                }
+
+                // As duas assinaturas (homologação 21/12/2026: só havia a do responsável pela conferência) e a data.
+                col.Item().PaddingTop(30).ShowEntire().Row(row =>
+                {
+                    void Assinatura(RowDescriptor r, string rotulo, string? nome)
+                        => r.RelativeItem().Column(c =>
                         {
                             c.Item().LineHorizontal(1).LineColor(TextoSecundario);
-                            c.Item().PaddingTop(2).Text("Data").FontSize(8).FontColor(TextoSecundario);
+                            c.Item().PaddingTop(2).Text(rotulo).FontSize(8).FontColor(TextoSecundario);
+                            if (!string.IsNullOrWhiteSpace(nome)) c.Item().Text(nome).FontSize(8);
                         });
+                    Assinatura(row, AssinaturaDoProfissional, d.Profissional);
+                    row.ConstantItem(24);
+                    Assinatura(row, AssinaturaDaConferencia, d.Responsavel == "—" ? null : d.Responsavel);
+                    row.ConstantItem(24);
+                    row.ConstantItem(110).Column(c =>
+                    {
+                        c.Item().LineHorizontal(1).LineColor(TextoSecundario);
+                        c.Item().PaddingTop(2).Text("Data").FontSize(8).FontColor(TextoSecundario);
                     });
                 });
-
-                page.Footer().AlignCenter().Text(t =>
-                {
-                    t.Span($"{d.Profissional} · Página ").FontSize(7.5f).FontColor(TextoSecundario);
-                    t.CurrentPageNumber().FontSize(7.5f).FontColor(TextoSecundario);
-                    t.Span(" de ").FontSize(7.5f).FontColor(TextoSecundario);
-                    t.TotalPages().FontSize(7.5f).FontColor(TextoSecundario);
-                });
             });
-        }).GeneratePdf();
+
+            page.Footer().AlignCenter().Text(t =>
+            {
+                t.Span($"{d.Profissional} · Página ").FontSize(7.5f).FontColor(TextoSecundario);
+                t.CurrentPageNumber().FontSize(7.5f).FontColor(TextoSecundario);
+                t.Span(" de ").FontSize(7.5f).FontColor(TextoSecundario);
+                t.TotalPages().FontSize(7.5f).FontColor(TextoSecundario);
+            });
+        });
     }
 
     private static void Cabecalho(TableDescriptor t, params string[] textos)

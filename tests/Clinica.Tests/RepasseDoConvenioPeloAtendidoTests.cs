@@ -217,7 +217,7 @@ public sealed class RepasseDoConvenioPeloAtendidoTests : IDisposable
         var apurar = () => _repasses.ApurarDoMesAsync(_profissional, Inicio, "gerente");
         await apurar.Should().ThrowAsync<InvalidOperationException>().WithMessage(
             "1 sessão de convênio está sem preço na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por ela. "
-            + "Cadastre o preço antes de apurar.");
+            + "Cadastre o preço antes de fechar.");
         _db.ChangeTracker.Clear();
         (await _db.RepassesApurados.CountAsync()).Should().Be(0);
         (await _db.Lancamentos.CountAsync()).Should().Be(0);

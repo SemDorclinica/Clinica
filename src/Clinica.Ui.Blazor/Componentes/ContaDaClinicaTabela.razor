@@ -1,0 +1,52 @@
+@*
+  A CONTA "preço → repasse → fica para a clínica" (21/12/2026): a mesma tabela na gaveta do valor do repasse e na do preço.
+  A conta é de ContaDaClinica (Application, com teste); aqui só se desenha.
+*@
+@using Clinica.Application.Modelos
+<section class="conta-clinica" aria-label="@Titulo">
+    <h3>@Titulo</h3>
+    @if (Linhas.Count == 0)
+    {
+        <p class="suave">@Vazio</p>
+    }
+    else
+    {
+        <div class="tabela-rolagem">
+            <table class="lista">
+                <thead><tr><th>@Coluna</th><th class="direita">Preço</th><th class="direita">Repasse</th><th class="direita">Fica para a clínica</th>@if (AoMudar.HasDelegate) { <th></th> }</tr></thead>
+                <tbody>
+                    @foreach (var l in Linhas)
+                    {
+                        <tr @key="l.Chave">
+                            <td>@l.Rotulo</td>
+                            <td class="direita numero">@(l.Preco is { } p ? ValoresDoRepasseNaTela.Numero(p) : "sem preço")</td>
+                            <td class="direita numero">@l.TextoDoRepasse</td>
+                            <td class="direita numero @(l.FicaPouco ? "conta-pouco" : null)" title="@(l.FicaPouco ? $"Menos de {ContaDaClinica.PisoDoAviso:0}% do preço fica para a clínica" : null)">
+                                @(l.Fica is { } f ? ValoresDoRepasseNaTela.Numero(f) : "—")@(l.PercentualQueFica is { } pc ? $" ({pc.ToString("0.#", Formato.PtBr)}%)" : null)
+                            </td>
+                            @if (AoMudar.HasDelegate)
+                            {
+                                <td class="direita nao-quebra"><button type="button" class="link" aria-label="@($"Mudar o repasse de {l.Rotulo}")" disabled="@(!PodeMudar)" @onclick="() => AoMudar.InvokeAsync(l.Chave)">Mudar repasse</button></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Linhas.Any(l => l.FicaPouco))
+        {
+            <p class="suave">Em laranja: fica menos de @ContaDaClinica.PisoDoAviso.ToString("0", Formato.PtBr)% do preço para a clínica.</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LinhaDaContaDaClinica> Linhas { get; set; } = [];
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    /// <summary>O nome da primeira coluna: "Quem paga" ou "Profissional".</summary>
+    [Parameter, EditorRequired] public string Coluna { get; set; } = string.Empty;
+    [Parameter] public string Vazio { get; set; } = "Nenhum preço cadastrado para este atendimento.";
+    /// <summary>Com ele, cada linha ganha "Mudar repasse" (a gaveta do preço). Leva a chave da linha.</summary>
+    [Parameter] public EventCallback<string> AoMudar { get; set; }
+    [Parameter] public bool PodeMudar { get; set; } = true;
+}

@@ -249,6 +249,12 @@ public static class ChavesSuite
     public const string RepasseDoMes = "repasse-do-mes";
 
     /// <summary>
+    /// Valores do repasse (21/12/2026, nova Gestão): a grade profissional × tipo, que era metade da tela Repasse.
+    /// Publicada pelo Gerente (aba de Equipe e repasse) e pelo Financeiro, que a abre pelo "Mais" do Repasse.
+    /// </summary>
+    public const string ValoresDoRepasse = "valores-do-repasse";
+
+    /// <summary>
     /// Importar pacientes do sistema anterior: a tela é do Gerente, e o "Importar" da lista
     /// de Pacientes (out/2026, mockup aprovado) navega para ela onde ela existe.
     /// </summary>

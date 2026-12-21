@@ -105,7 +105,7 @@ public sealed class RepasseValoresDaGradeTests : IDisposable
         await _db.SaveChangesAsync();
 
         var mudar = () => _repasses.DefinirValorAsync(_profissional, TipoCodigo.Bsv, null, 150m, Dezembro, "gerente");
-        await mudar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi apurado*");
+        await mudar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi fechado*");
         (await RegrasAsync()).Should().BeEmpty();
     }
 

@@ -318,7 +318,7 @@ public sealed class RepasseConsultaDeEspecialidadeTests : IDisposable
 
         var mudar = () => _repasses.DefinirValoresAsync(_profissional,
             [DaEspecialidade(Geriatria, 62m), DaEspecialidade(Psiquiatria, 80m)], Dezembro, "gerente");
-        await mudar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi apurado*");
+        await mudar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi fechado*");
         (await RegrasAsync()).Should().ContainSingle("nada do lote foi gravado").Which.ValorPorAtendimento.Should().Be(70m);
 
         // O formulário salvo sem mexer em nada: nada a gravar, e o mês apurado nem é motivo de recusa.

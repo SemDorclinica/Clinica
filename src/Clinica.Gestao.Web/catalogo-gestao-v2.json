@@ -2047,6 +2047,19 @@
     "componente": null
    },
    {
+    "chave": "valores-do-repasse",
+    "rotulo": "Valores do repasse",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ValoresDoRepasse"
+   },
+   {
     "chave": "whatsapp-crm",
     "rotulo": "WhatsApp",
     "descricao": null,
