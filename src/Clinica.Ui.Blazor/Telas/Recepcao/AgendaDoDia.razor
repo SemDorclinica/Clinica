@@ -881,9 +881,9 @@
     private Task FecharSessaoAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "fechar a sessão")) return false;
-        var resultado = await _fechamento.AbrirAsync(l.AgendamentoId);
+        var resultado = await _fechamento.AbrirAsync(l.AgendamentoId, FechamentoSessaoNaTela.TituloDoFechamento);
         if (resultado is null)
-            Notificacoes.Info($"Sessão de {l.Paciente} continua sem o fechamento do pacote, do insumo e do caixa.");
+            Notificacoes.Info($"Sessão de {l.Paciente} continua sem fechamento.");
         else
             Notificacoes.Sucesso(AgendaDoDiaNaTela.FraseDoFechamento(l.Paciente, resultado));
         return true;

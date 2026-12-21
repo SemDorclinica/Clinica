@@ -19,7 +19,7 @@
   - barreiras: EditarAgenda para concluir; LancarAtendimento OU EditarFinanceiro para o caixa.
 *@
 
-<Modal Titulo="@FechamentoSessaoNaTela.Titulo" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
+<Modal Titulo="@(Titulo ?? FechamentoSessaoNaTela.Titulo)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
        Largura="medio" AoFechar="FecharAsync">
     <ChildContent>
         @if (_proposta is null)
@@ -202,6 +202,8 @@
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
 
     /// <summary>Saiu sem concluir — ou concluiu COM aviso e saiu por "Fechar" (a janela devolvia false).</summary>
+    /// <summary>O título da janela; sem ele, "Concluir atendimento". O "Fechar sessão…" da Agenda passa o dele.</summary>
+    [Parameter] public string? Titulo { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     /// <summary>O fechamento saiu INTEIRO: o mesmo <c>ResultadoFechamento</c> que a janela devolvia em <c>Resultado</c>.</summary>

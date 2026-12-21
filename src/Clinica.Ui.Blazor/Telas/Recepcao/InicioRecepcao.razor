@@ -50,7 +50,7 @@
         }
 
         <section class="kpis">
-            <Kpi Rotulo="Agendados hoje" Valor="@_agendados" Icone="calendario" Nota="@_agendadosDetalhe">
+            <Kpi Rotulo="Agendados hoje" Valor="@_agendados" Icone="calendario" Nota="@_agendadosDetalhe" Dica="@InicioRecepcaoTela.DicaAgendados">
                 @if (_fracaoOcupada is { } f)
                 {
                     <div class="trilho rec-ocupacao" role="img" aria-label="Quanto da agenda de hoje está ocupado: @Formato.Porcentagem(f)">
@@ -58,8 +58,8 @@
                     </div>
                 }
             </Kpi>
-            <Kpi Rotulo="A atender" Valor="@_aAtender" Icone="relogio" Tom="aviso" Nota="@_aAtenderDetalhe" />
-            <Kpi Rotulo="Em atendimento" Valor="@_emAtendimento" Icone="pessoa" Tom="neutro" Nota="@_emAtendimentoDetalhe" Dica="@_emAtendimentoDetalhe" />
+            <Kpi Rotulo="A atender" Valor="@_aAtender" Icone="relogio" Tom="aviso" Nota="@_aAtenderDetalhe" Dica="@InicioRecepcaoTela.DicaAAtender" />
+            <Kpi Rotulo="Em atendimento" Valor="@_emAtendimento" Icone="pessoa" Tom="neutro" Nota="@_emAtendimentoDetalhe" Dica="@($"{_emAtendimentoDetalhe} {InicioRecepcaoTela.DicaEmAtendimento}".Trim())" />
             <Kpi Rotulo="Atendidos" Valor="@_atendidos" Icone="ok" Tom="sucesso" Nota="@_atendidosDetalhe" />
         </section>
 

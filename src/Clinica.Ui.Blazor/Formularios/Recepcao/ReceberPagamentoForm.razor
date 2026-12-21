@@ -26,7 +26,7 @@
         {
             <dl class="pares">
                 <dt>Saldo da cobrança</dt><dd>@Formato.Dinheiro(_cobranca.Valor)</dd>
-                @if (_cobranca.DataVencimento is { } v) { <dt>Vencimento</dt><dd>@Formato.Data(v)</dd> }
+                <dt>Vencimento</dt><dd>@PagamentosNaTela.Vencimento(_cobranca)</dd>
             </dl>
             <div class="campos">
                 <Campo Rotulo="Data do pagamento" Obrigatorio="true" Dica="Pagamento futuro continua a receber.">
@@ -112,7 +112,7 @@
                 .ObterLancamentoAsync(LancamentoId);
             if (_cobranca is null) { _falha = "Cobrança não encontrada — ela pode ter sido recebida ou cancelada em outra máquina."; return; }
             _valorRecebido = Formato.ParaCampo(_cobranca.Valor);
-            _vencimentoSaldo = _cobranca.DataVencimento ?? DateOnly.FromDateTime(DateTime.Today);
+            _vencimentoSaldo = PagamentosNaTela.VencimentoValido(_cobranca) ?? DateOnly.FromDateTime(DateTime.Today);
             try
             {
                 _maquininhas = await escopo.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
