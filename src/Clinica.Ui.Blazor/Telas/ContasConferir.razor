@@ -132,7 +132,7 @@
                 @if (p.Vigente is not null)
                 {
                     <p>Para corrigir algo deste mês, reabra. O fechamento anterior fica guardado.</p>
-                    <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado)" @onclick="ReabrirAsync">Reabrir…</button>
+                    <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || p.Numeros.Mes != _mes)" @onclick="ReabrirAsync">Reabrir…</button>
                 }
                 else
                 {
@@ -140,7 +140,7 @@
                           : p.Pendencias == 0 ? "Tudo conferido."
                           : p.Pendencias == 1 ? "Falta 1 item. Dá para fechar assim mesmo: ele fica anotado no fechamento."
                           : $"Faltam {p.Pendencias} itens. Dá para fechar assim mesmo: eles ficam anotados no fechamento.")</p>
-                    <button type="button" class="botao primario" disabled="@(!PodeEditar || !p.PodeFechar || _ocupado)" @onclick="FecharAsync"><Icone Nome="cadeado" />Fechar @NomeDoMes</button>
+                    <button type="button" class="botao primario" disabled="@(!PodeEditar || !p.PodeFechar || _ocupado || p.Numeros.Mes != _mes)" @onclick="FecharAsync"><Icone Nome="cadeado" />Fechar @NomeDoMes</button>
                 }
             </div>
         </section>
@@ -266,7 +266,7 @@
 
     private async Task FecharAsync()
     {
-        if (_ocupado || _preparo is not { } p || !Exigir(Permissao.EditarFinanceiro, "fechar o mês")) return;
+        if (_ocupado || _preparo is not { } p || p.Numeros.Mes != _mes || !Exigir(Permissao.EditarFinanceiro, "fechar o mês")) return;
         var mes = _mes;
         var nome = NomeDoMes;
         var pendencias = p.Pendencias == 0 ? string.Empty
