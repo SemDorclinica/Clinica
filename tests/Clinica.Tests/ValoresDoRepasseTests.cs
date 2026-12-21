@@ -151,4 +151,25 @@ public class ValoresDoRepasseTests
         DemonstrativoRepassePdf.NomeArquivo("Dra. Helena Duarte", new DateOnly(2026, 12, 1))
             .Should().Be("demonstrativo-repasse-dra-helena-duarte-2026-12.pdf");
     }
+
+    /// <summary>
+    /// O mês que já passou fica só para consulta (dez/2026, homologação): clicar num valor de novembro mudava a regra
+    /// "a partir de" novembro. O mês atual e os futuros continuam editáveis; a conta é pelo mês, não pelo dia.
+    /// </summary>
+    [Theory]
+    [InlineData("2026-11-01", "2026-12-21", true)]
+    [InlineData("2025-12-01", "2026-12-01", true)]
+    [InlineData("2026-12-01", "2026-12-21", false)]
+    [InlineData("2026-12-01", "2026-12-31", false)]
+    [InlineData("2027-01-01", "2026-12-21", false)]
+    [InlineData("2026-12-01", "2027-01-01", true)]
+    public void Mes_que_ja_passou_e_so_para_consulta(string mesDaTela, string hoje, bool soConsulta)
+        => ValoresDoRepasseNaTela.SoConsulta(DateOnly.Parse(mesDaTela, CultureInfo.InvariantCulture),
+                DateOnly.Parse(hoje, CultureInfo.InvariantCulture))
+            .Should().Be(soConsulta);
+
+    [Fact]
+    public void O_aviso_do_mes_so_para_consulta_sai_em_pt_br_mesmo_sob_a_invariante()
+        => SobInvariante(() => ValoresDoRepasseNaTela.AvisoSoConsulta(new DateOnly(2026, 11, 1)))
+            .Should().Be("Você está vendo novembro de 2026: os valores aparecem só para consulta. Para mudar, volte para o mês atual.");
 }

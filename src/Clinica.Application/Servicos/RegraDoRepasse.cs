@@ -86,8 +86,11 @@ public static class RegraDoRepasse
 
     /// <summary>
     /// O tipo de atendimento da sessão PARTICULAR, pela modalidade (dez/2026, "Dr. Lucas 150,00 80,00 40,00 30,00"):
-    /// o valor por tipo da tela de Repasse vale também para o particular, que não tem código de faturamento. A
-    /// acupuntura com eletro conta como acupuntura (a sessão particular é UM item); o BSV com acupuntura, como BSV.
+    /// o valor por tipo da tela de Repasse vale também para o particular, que não tem código de faturamento. É o tipo
+    /// do PRIMEIRO componente, o que escolhe a regra da sessão (a sessão particular é UM item): a acupuntura com eletro
+    /// escolhe pela acupuntura, o BSV com acupuntura pelo BSV. O segundo componente (a eletro, a acupuntura do BSV)
+    /// também paga quando a regra é de valor fixo — decisão do Lucas em 21/12/2026, ver
+    /// <see cref="TipoDoSegundoComponente"/> e <see cref="EscolherRegraDaSessaoParticular"/>.
     /// </summary>
     public static TipoCodigo TipoDaModalidade(ModalidadeAtendimento modalidade) => modalidade switch
     {
@@ -109,4 +112,71 @@ public static class RegraDoRepasse
         => EscolherRegra(regras.Where(r => !string.IsNullOrWhiteSpace(r.ConvenioCodigo) || TemEspecialidade(r)),
                profissionalId, dia, convenios, tipo, modalidade, especialidade)
            ?? EscolherRegra(regras, profissionalId, dia, convenios, tipo, modalidade, especialidade);
+
+    /// <summary>
+    /// O tipo do SEGUNDO componente da sessão dupla particular: a eletro da acupuntura com eletro, a acupuntura do BSV
+    /// com acupuntura — os mesmos dois códigos que a sessão de convênio gera
+    /// (<see cref="Modelos.AtendimentoDoBalcaoNaTela.OpcoesPrimeiroCodigo"/>). Nulo nas modalidades simples.
+    /// </summary>
+    public static TipoCodigo? TipoDoSegundoComponente(ModalidadeAtendimento modalidade) => modalidade switch
+    {
+        ModalidadeAtendimento.AcupunturaComEletro => TipoCodigo.Eletroacupuntura,
+        ModalidadeAtendimento.BsvComAcupuntura => TipoCodigo.Acupuntura,
+        _ => null
+    };
+
+    /// <summary>
+    /// A regra da sessão particular com o segundo componente (decisão do Lucas em 21/12/2026). Na homologação, a
+    /// particular "Acupuntura + eletroacupuntura" pagava só os R$ 80 da acupuntura e a "BSV + acupuntura" só os
+    /// R$ 150 do BSV, quando a mesma sessão de convênio gera dois códigos e paga R$ 80 + R$ 30. Agora, quando a
+    /// regra escolhida (<see cref="EscolherRegraParticular"/>) é de VALOR FIXO por atendimento, a sessão dupla paga
+    /// também a regra do profissional para o tipo do segundo componente (<see cref="TipoDoSegundoComponente"/>).
+    ///
+    /// Só entra regra ESCRITA para aquele tipo (o tipo da regra igual ao do componente), de valor fixo, vigente no dia
+    /// e com a mesma escolha de convênio da regra principal (a escrita para o particular vence o padrão da grade). A
+    /// regra sem tipo nunca entra pela segunda vez — ela já pagou a sessão —, nem a mesma regra duas vezes. O
+    /// percentual da receita fica UMA regra só: o dinheiro que entrou é um só, e dobrar o percentual pagaria duas
+    /// vezes o mesmo recebimento.
+    /// </summary>
+    public static RegraDaSessao? EscolherRegraDaSessaoParticular(
+        IReadOnlyList<RegraRepasse> regras, int profissionalId, DateOnly dia,
+        IReadOnlyList<string> convenios, ModalidadeAtendimento modalidadeBase, string? modalidade, string? especialidade = null)
+    {
+        var principal = EscolherRegraParticular(regras, profissionalId, dia, convenios, TipoDaModalidade(modalidadeBase),
+            modalidade, especialidade);
+        if (principal is null) return null;
+        if (principal.Base != BaseRepasse.ValorPorAtendimento || TipoDoSegundoComponente(modalidadeBase) is not { } tipo)
+            return new RegraDaSessao(principal);
+        var doTipo = regras
+            .Where(r => r.TipoGuia == tipo && !ReferenceEquals(r, principal) && (r.Id == 0 || r.Id != principal.Id))
+            .ToList();
+        var segunda = EscolherRegraParticular(doTipo, profissionalId, dia, convenios, tipo, modalidade);
+        return new RegraDaSessao(principal, segunda is { Base: BaseRepasse.ValorPorAtendimento } ? segunda : null);
+    }
+}
+
+/// <summary>
+/// A regra que paga a sessão particular (dez/2026): a principal, escolhida pelo tipo do primeiro componente, e, na
+/// sessão dupla de valor fixo, a do segundo componente (decisão do Lucas em 21/12/2026,
+/// <see cref="RegraDoRepasse.EscolherRegraDaSessaoParticular"/>). O item continua UM só, com o valor das duas
+/// somado e o texto das duas: "R$ 80,00 por acupuntura + R$ 30,00 por eletroacupuntura".
+/// </summary>
+public sealed record RegraDaSessao(RegraRepasse Principal, RegraRepasse? DoSegundoComponente = null)
+{
+    /// <summary>A base da principal: o segundo componente só entra quando ela é de valor fixo.</summary>
+    public BaseRepasse Base => Principal.Base;
+
+    /// <summary>A especialidade da consulta que a regra principal paga (o segundo componente nunca é consulta).</summary>
+    public string? EspecialidadeCodigo => Principal.EspecialidadeCodigo;
+
+    /// <summary>"R$ 80,00 por acupuntura + R$ 30,00 por eletroacupuntura", ou só a principal.</summary>
+    public string Descricao => DoSegundoComponente is { } segunda ? $"{Principal.Descricao} + {segunda.Descricao}" : Principal.Descricao;
+
+    /// <summary>
+    /// O valor da sessão: o da principal mais o do segundo componente. O fixo é pago UMA vez por sessão: quando
+    /// outra apuração já pagou a sessão, as duas ficam em zero.
+    /// </summary>
+    public decimal Valor(decimal baseDoItem, bool fixoJaPagoNaSessao)
+        => Modelos.ContaDoRepasseDoMes.Valor(Principal, baseDoItem, fixoJaPagoNaSessao)
+           + (DoSegundoComponente is { } segunda ? Modelos.ContaDoRepasseDoMes.Valor(segunda, baseDoItem, fixoJaPagoNaSessao) : 0m);
 }

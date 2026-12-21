@@ -289,6 +289,20 @@ public static class ValoresDoRepasseNaTela
         };
     }
 
+    /// <summary>
+    /// O mês da grade é só para consulta (dez/2026, homologação: voltar a novembro e clicar num valor mudava a regra
+    /// "a partir de" novembro, e com ela o repasse de um mês que já passou)? É quando o mês da tela é ANTERIOR ao mês
+    /// de hoje na clínica (<paramref name="hojeNaClinica"/>, a hora de parede de America/Sao_Paulo). O mês atual e os
+    /// futuros continuam editáveis.
+    /// </summary>
+    public static bool SoConsulta(DateOnly mesDaTela, DateOnly hojeNaClinica)
+        => new DateOnly(mesDaTela.Year, mesDaTela.Month, 1) < new DateOnly(hojeNaClinica.Year, hojeNaClinica.Month, 1);
+
+    /// <summary>"Você está vendo novembro de 2026: os valores aparecem só para consulta. Para mudar, volte para o mês atual."</summary>
+    public static string AvisoSoConsulta(DateOnly mesDaTela)
+        => $"Você está vendo {mesDaTela.ToString("MMMM 'de' yyyy", PtBr)}: os valores aparecem só para consulta. "
+           + "Para mudar, volte para o mês atual.";
+
     private static string NomeDoConvenio(string? codigo)
         => string.Equals(codigo?.Trim(), Servicos.RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
             ? Servicos.RegraDoRepasse.NomeParticular

@@ -740,7 +740,8 @@ public sealed class RepasseService
                 var regra = RegraDaSessaoParticular(regras, ag, profissionalId, dia, modalidade);
                 var recebido = pagos.Sum(l => l.Valor);
                 var fixoJaPago = cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagosAntes[atendimentoId], apuracao);
-                var valor = regra is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regra, recebido, fixoJaPago);
+                // A sessão dupla de valor fixo paga também o segundo componente (21/12/2026, RegraDaSessao).
+                var valor = regra?.Valor(recebido, fixoJaPago) ?? 0m;
                 ItensDe(ag).Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, ag.Paciente?.Nome ?? "—",
                     RegraDoRepasse.NomeParticular,
                     TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regra),
@@ -833,21 +834,24 @@ public sealed class RepasseService
 
     /// <summary>
     /// A regra da sessão particular: a do particular e, na particular de ficha sem guia, a do convênio da ficha;
-    /// sem elas, o valor do tipo da sessão (dez/2026, <see cref="RegraDoRepasse.EscolherRegraParticular"/>).
+    /// sem elas, o valor do tipo da sessão (dez/2026, <see cref="RegraDoRepasse.EscolherRegraParticular"/>). Na
+    /// sessão dupla de valor fixo vem junto a regra do segundo componente (decisão do Lucas em 21/12/2026,
+    /// <see cref="RegraDoRepasse.EscolherRegraDaSessaoParticular"/>): acupuntura + eletro paga as duas, como no convênio.
     /// </summary>
-    private static RegraRepasse? RegraDaSessaoParticular(
+    private static RegraDaSessao? RegraDaSessaoParticular(
         IReadOnlyList<RegraRepasse> regras, Agendamento ag, int profissionalId, DateOnly dia, string modalidade)
     {
         var ficha = ag.Paciente?.ConvenioCodigo ?? ag.Paciente?.Convenio.ToString() ?? RegraDoRepasse.CodigoParticular;
         string[] codigosDaRegra = CatalogoConvenios.GeraGuia(ficha)
             ? [RegraDoRepasse.CodigoParticular]
             : [RegraDoRepasse.CodigoParticular, ficha];
-        var tipo = RegraDoRepasse.TipoDaModalidade(string.IsNullOrWhiteSpace(ag.ModalidadeCodigo)
-            ? ag.ModalidadePrevista : CatalogoModalidades.Base(ag.ModalidadeCodigo));
+        var modalidadeBase = string.IsNullOrWhiteSpace(ag.ModalidadeCodigo)
+            ? ag.ModalidadePrevista : CatalogoModalidades.Base(ag.ModalidadeCodigo);
         // A especialidade da consulta (dez/2026): a do atendimento e, sem ela, a prevista no horário.
         var especialidade = RegraDoRepasse.EspecialidadeDoAtendimento(ag.Atendimento)
                             ?? Limpar(ag.EspecialidadeConsultaCodigo) ?? ag.EspecialidadeConsulta?.ToString();
-        return RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, codigosDaRegra, tipo, modalidade, especialidade);
+        return RegraDoRepasse.EscolherRegraDaSessaoParticular(regras, profissionalId, dia, codigosDaRegra, modalidadeBase,
+            modalidade, especialidade);
     }
 
     /// <summary>
@@ -855,15 +859,21 @@ public sealed class RepasseService
     /// especialidade (dez/2026). O demonstrativo agrupa por esse texto, e é assim que o valor diferente se explica.
     /// </summary>
     private static string TipoComEspecialidade(string tipo, RegraRepasse? regra)
-        => Limpar(regra?.EspecialidadeCodigo) is { } e ? $"{tipo} · {CatalogoEspecialidades.Nome(e)}" : tipo;
+        => TipoComEspecialidade(tipo, regra?.EspecialidadeCodigo);
+
+    private static string TipoComEspecialidade(string tipo, RegraDaSessao? regra)
+        => TipoComEspecialidade(tipo, regra?.EspecialidadeCodigo);
+
+    private static string TipoComEspecialidade(string tipo, string? especialidadeDaRegra)
+        => Limpar(especialidadeDaRegra) is { } e ? $"{tipo} · {CatalogoEspecialidades.Nome(e)}" : tipo;
 
     /// <summary>
     /// As linhas gravadas de um item particular, uma por pagamento (chave <c>P:{lançamento}</c>), D94. No
     /// percentual, cada uma com a parte dela e a última com o resto, para a soma dar o valor do item; no
-    /// fixo, o valor vai inteiro no primeiro pagamento.
+    /// fixo, o valor vai inteiro no primeiro pagamento (na sessão dupla, a soma das duas regras, 21/12/2026).
     /// </summary>
     private static IReadOnlyList<Modelos.ParteDoItemDoRepasse> PartesDosPagamentos(
-        RegraRepasse regra, IReadOnlyList<LancamentoFinanceiro> pagos, decimal valorDoItem)
+        RegraDaSessao regra, IReadOnlyList<LancamentoFinanceiro> pagos, decimal valorDoItem)
     {
         var partes = new List<Modelos.ParteDoItemDoRepasse>();
         var restante = valorDoItem;
@@ -872,7 +882,7 @@ public sealed class RepasseService
             var l = pagos[i];
             var valor = i == pagos.Count - 1 ? restante
                 : regra.Base == BaseRepasse.ValorPorAtendimento ? (i == 0 ? valorDoItem : 0m)
-                : Modelos.ContaDoRepasseDoMes.Valor(regra, l.Valor, false);
+                : regra.Valor(l.Valor, false);
             restante -= valor;
             partes.Add(new Modelos.ParteDoItemDoRepasse(ItemRepasseApurado.ChaveDoPagamento(l.Id), null, l.Id, l.Valor, valor));
         }
@@ -891,15 +901,18 @@ public sealed class RepasseService
     /// repasse. Na regra de percentual ela não tem base — o dinheiro mora no pacote — e fica R$ 0,00 com o
     /// motivo, e a linha diz que falta o valor por sessão. A sessão de convênio sem código que conte e sem
     /// recebimento continua fora, como sempre.
+    ///
+    /// A sessão dupla de valor fixo (acupuntura + eletro, BSV + acupuntura) soma a regra do segundo componente,
+    /// também na sessão de pacote (decisão do Lucas em 21/12/2026, <see cref="RegraDaSessao"/>).
     /// </summary>
     private static Modelos.ItemDoRepasseDoMes? ItemParticular(int atendimentoId, DateOnly dia, string paciente,
-        string tipo, RegraRepasse? regra, IReadOnlyList<LancamentoFinanceiro> pagos, bool particular, bool dePacote,
+        string tipo, RegraDaSessao? regra, IReadOnlyList<LancamentoFinanceiro> pagos, bool particular, bool dePacote,
         bool fixoJaPago, string? motivoSemPagamento, RepasseApurado? pacotePagoEmOutra)
     {
         var recebido = pagos.Sum(l => l.Valor);
         if (recebido > 0m)
         {
-            var valor = regra is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regra, recebido, fixoJaPago);
+            var valor = regra?.Valor(recebido, fixoJaPago) ?? 0m;
             return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
                 recebido, valor, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, regra?.Base,
                 Partes: regra is null ? null : PartesDosPagamentos(regra, pagos, valor));
@@ -908,7 +921,7 @@ public sealed class RepasseService
         if (motivoSemPagamento is null && dePacote && pacotePagoEmOutra is null
             && regra is { Base: BaseRepasse.ValorPorAtendimento })
         {
-            var valor = Modelos.ContaDoRepasseDoMes.Valor(regra, 0m, fixoJaPago);
+            var valor = regra.Valor(0m, fixoJaPago);
             return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
                 0m, valor, regra.Descricao, RegraDoRepasse.CodigoParticular, null, regra.Base,
                 Partes: [new Modelos.ParteDoItemDoRepasse(ItemRepasseApurado.ChaveDaSessao(atendimentoId), null, null, 0m, valor)],

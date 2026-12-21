@@ -27,6 +27,10 @@
 .repasse-valor.antiga .repasse-numero{color:var(--texto-secundario);font-weight:400;font-style:italic}
 .repasse-valor.falta{border-color:var(--erro);border-style:dashed}
 .repasse-valor .selo{font-size:var(--text-small-size)}
+/* O mês que já passou (dez/2026): a grade fica só para consulta, apagada, e o aviso leva de volta ao mês atual. */
+.repasse-valores.so-consulta .repasse-valor:disabled{opacity:1;background:var(--cinza-50);color:var(--texto-secundario);border-style:dashed}
+.repasse-valores.so-consulta .repasse-valor .repasse-numero{font-weight:400}
+.repasse-so-consulta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 /* A consulta de especialidade com valor próprio, debaixo do valor da consulta (dez/2026): cada uma é um link. */
 .repasse-especialidades{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
 .repasse-especialidades .link{font-size:var(--text-small-size);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}

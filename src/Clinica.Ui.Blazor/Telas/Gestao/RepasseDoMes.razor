@@ -34,11 +34,23 @@
     </CabecalhoPagina>
 
     @* ===== Valores por profissional: a grade ===== *@
-    <section class="cartao lista-cartao repasse-valores" aria-label="Valores por profissional">
+    @* Mês que já passou (dez/2026, homologação): a grade fica só para consulta. Clicar num valor de novembro mudava a
+       regra "a partir de" novembro, e com ela o repasse de um mês que já passou; para mudar, volta-se ao mês atual. *@
+    <section class="cartao lista-cartao repasse-valores @(SoConsulta ? "so-consulta" : null)" aria-label="Valores por profissional">
         <div class="cartao-titulo">
             <div>
                 <h2>Valores por profissional</h2>
-                <p>Valor por atendimento a partir de @Formato.Mes(_mes). Clique num valor para mudar; o padrão vale para todos os convênios e o particular.</p>
+                @if (SoConsulta)
+                {
+                    <p class="repasse-so-consulta">
+                        <span>@ValoresDoRepasseNaTela.AvisoSoConsulta(_mes)</span>
+                        <button type="button" class="link" @onclick="IrParaOMesAtualAsync">Ir para o mês atual</button>
+                    </p>
+                }
+                else
+                {
+                    <p>Valor por atendimento a partir de @Formato.Mes(_mes). Clique num valor para mudar; o padrão vale para todos os convênios e o particular.</p>
+                }
             </div>
             @if (_soProfissional is not null || _soSemValor)
             {
@@ -81,8 +93,8 @@
                                         @* As regras de antes da grade (percentual, sem tipo, por modalidade) continuam valendo. *@
                                         <div class="suave repasse-antigas">
                                             <span>Regra antiga: @string.Join("; ", g.RegrasAntigas.Select(ValoresDoRepasseNaTela.DescricaoDaAntiga))</span>
-                                            <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)"
-                                                    title="@(PodeEditar ? "Encerra as regras antigas no fim do mês anterior; daí em diante valem os valores da grade" : "Seu acesso não permite mexer nos repasses.")"
+                                            <button type="button" class="link" disabled="@(!PodeMudarValores || _ocupado)"
+                                                    title="@(SoConsulta ? TituloSoConsulta : PodeEditar ? "Encerra as regras antigas no fim do mês anterior; daí em diante valem os valores da grade" : "Seu acesso não permite mexer nos repasses.")"
                                                     @onclick="() => EncerrarAntigasAsync(g)">Usar só os valores da grade</button>
                                         </div>
                                     }
@@ -90,9 +102,9 @@
                                 @foreach (var c in g.Celulas)
                                 {
                                     <td class="direita repasse-celula">
-                                        <button type="button" class="repasse-valor @ClasseDaCelula(c)" disabled="@(!PodeEditar)"
+                                        <button type="button" class="repasse-valor @ClasseDaCelula(c)" disabled="@(!PodeMudarValores)"
                                                 aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, c)"
-                                                title="@(PodeEditar ? (c.RegraAntiga is not null && c.Valor is null ? "Regra antiga. Clique para definir o valor por atendimento" : "Mudar o valor") : "Seu acesso não permite mexer nos repasses.")"
+                                                title="@(SoConsulta ? TituloSoConsulta : PodeEditar ? (c.RegraAntiga is not null && c.Valor is null ? "Regra antiga. Clique para definir o valor por atendimento" : "Mudar o valor") : "Seu acesso não permite mexer nos repasses.")"
                                                 @onclick="() => AbrirValor(g, c.Tipo)">
                                             <span class="repasse-numero">@c.Texto</span>
                                             @if (c.Selo is { } selo) { <Selo Tom="info">@selo</Selo> }
@@ -103,8 +115,9 @@
                                             <div class="repasse-especialidades">
                                                 @foreach (var e in c.DasEspecialidades)
                                                 {
-                                                    <button type="button" class="link" disabled="@(!PodeEditar)" @key="e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"
-                                                            aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, e)" title="Consulta de especialidade, @e.Nome"
+                                                    <button type="button" class="link" disabled="@(!PodeMudarValores)" @key="e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"
+                                                            aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, e)"
+                                                            title="@(SoConsulta ? TituloSoConsulta : "Consulta de especialidade, " + e.Nome)"
                                                             @onclick="() => AbrirValor(g, c.Tipo, e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade)">@e.Texto</button>
                                                 }
                                             </div>
@@ -296,7 +309,7 @@
 }
 
 @code {
-    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly _mes = MesAtual;
     private IReadOnlyList<LinhaDoRepasseDoMes>? _linhas;
     private decimal? _totalAnterior;
     private DateOnly _mesAnterior;
@@ -315,6 +328,23 @@
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
 
+    /// <summary>
+    /// Hoje e o mês de hoje NA CLÍNICA (dez/2026): a hora de parede de America/Sao_Paulo (HoraDaClinica), igual em
+    /// qualquer máquina, para o portal num servidor em outro fuso não abrir o mês errado nem travar o mês atual.
+    /// </summary>
+    private static DateOnly HojeNaClinica => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private static DateOnly MesAtual => new(HojeNaClinica.Year, HojeNaClinica.Month, 1);
+
+    /// <summary>O mês da tela já passou: a grade só mostra os valores (ValoresDoRepasseNaTela.SoConsulta).</summary>
+    private bool SoConsulta => ValoresDoRepasseNaTela.SoConsulta(_mes, HojeNaClinica);
+
+    /// <summary>Mudar um valor da grade: com a permissão e no mês atual ou num futuro.</summary>
+    private bool PodeMudarValores => PodeEditar && !SoConsulta;
+
+    private const string TituloSoConsulta = "Mês que já passou: só para consulta. Volte para o mês atual para mudar.";
+
+    private Task IrParaOMesAtualAsync() => TrocarMesAsync(MesAtual);
+
     private IEnumerable<LinhaDeValoresDoRepasse> GradeVisivel => (_grade ?? [])
         .Where(g => _soProfissional is not { } id || g.ProfissionalId == id)
         .Where(g => !_soSemValor || g.FaltaValor);
@@ -332,6 +362,7 @@
     /// <summary>Abre o valor da célula; com <paramref name="especialidade"/>, o da consulta daquela especialidade.</summary>
     private void AbrirValor(LinhaDeValoresDoRepasse g, TipoCodigo tipo, string? especialidade = null)
     {
+        if (SoConsulta) return;
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         _valor = (g.ProfissionalId, g.Profissional, tipo, especialidade);
     }
@@ -345,6 +376,7 @@
 
     private async Task EncerrarAntigasAsync(LinhaDeValoresDoRepasse g)
     {
+        if (SoConsulta) return;
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         if (!await Dialogos.ConfirmarAsync("Usar só os valores da grade",
                 $"As regras antigas de {g.Profissional} deixam de valer a partir de {Formato.Mes(_mes)}; daí em diante valem só os valores da grade. "
