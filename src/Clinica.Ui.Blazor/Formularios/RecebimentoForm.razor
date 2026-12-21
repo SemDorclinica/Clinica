@@ -112,7 +112,8 @@
             _bandeira = _lancamento.Bandeira;
             _parcelas = _lancamento.Parcelas ?? 1;
             _valorPago = Formato.ParaCampo(_lancamento.Valor);
-            _vencimentoSaldo = _lancamento.DataVencimento ?? DateOnly.FromDateTime(DateTime.Today);
+            // Homologação 21/12/2026: numa conta vencida o saldo nascia com o vencimento que já passou (09/11/2026).
+            _vencimentoSaldo = ContasDaTela.VencimentoSugeridoDoSaldo(_lancamento.DataVencimento, DateOnly.FromDateTime(DateTime.Today));
         }
         catch (Exception ex)
         {

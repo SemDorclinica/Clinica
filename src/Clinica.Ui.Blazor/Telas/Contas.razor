@@ -47,7 +47,9 @@
     }
     else if (Resumo is { } r)
     {
-        <section class="kpis" aria-label="Totais do horizonte">
+        @* Com "Só a pagar"/"Só a receber" os cartões seguem o retrato dos dois lados; os do outro lado ficam apagados e a
+           nota diz por quê (homologação 21/12/2026: o filtro parecia não funcionar). *@
+        <section class="kpis @(_tipo switch { TipoLancamento.Saida => "so-a-pagar", TipoLancamento.Entrada => "so-a-receber", _ => null })" aria-label="Totais do horizonte">
             <Kpi Rotulo="A pagar vencido" Valor="@Formato.Dinheiro(r.APagarVencido)" Icone="alerta"
                  Tom="@(r.APagarVencido > 0 ? "perigo" : "neutro")" ClasseValor="@(r.APagarVencido > 0 ? "negativo" : null)"
                  Nota="Já passou do vencimento e não foi pago" />
@@ -62,6 +64,10 @@
                  Tom="@(r.SaldoPrevisto < 0 ? "perigo" : "")" ClasseValor="@(r.SaldoPrevisto < 0 ? "negativo" : "positivo")"
                  Nota="A receber menos a pagar, vencidos incluídos" />
         </section>
+        @if (ContasDaTela.NotaDosCartoes(_tipo) is { } notaDosCartoes)
+        {
+            <p class="contas-nota-cartoes texto-secundario">@notaDosCartoes</p>
+        }
     }
 
     <section class="cartao lista-cartao">
@@ -94,7 +100,7 @@
                 <button type="button" class="botao" @onclick="GerarAsync" disabled="@(!PodeEditar || _gerando)"
                         title="Cria as previsões das contas fixas até o horizonte escolhido, sem duplicar nem marcar como pagas.">
                     <Icone Nome="repasse" />@(_gerando ? "Gerando…" : "Gerar fixas")</button>
-                <button type="button" class="botao icone" title="Atualizar" aria-label="Atualizar" @onclick="() => CarregarAsync()"><Icone Nome="atualizar" /></button>
+                <button type="button" class="botao icone" title="Atualizar" aria-label="Atualizar" @onclick="AtualizarAsync"><Icone Nome="atualizar" /></button>
             </div>
         </div>
         @if (_mensagemGeracao is not null)
@@ -230,6 +236,11 @@
     private string? _mensagemGeracao;
     private bool _gerando;
     private int _geracao;
+    /// <summary>
+    /// A ordem da lista congelada depois do "Adiar" (ContasDaTela.ManterOrdem): a conta adiada não pula para baixo do
+    /// cursor. Sai ao trocar o filtro ou o horizonte, no Atualizar e em qualquer outra ação.
+    /// </summary>
+    private IReadOnlyList<int>? _ordemFixada;
 
     // Formulários abertos.
     private bool _contasFixas;
@@ -267,8 +278,9 @@
     /// rápido deixaria a lista de um recorte sob os totais do outro. Tudo é PUBLICADO
     /// depois do último await.
     /// </summary>
-    private async Task CarregarAsync()
+    private async Task CarregarAsync(bool manterOrdem = false)
     {
+        _ordemFixada = manterOrdem ? (_ordemFixada ?? Linhas.Select(l => l.Id).ToList()) : null;
         var geracao = ++_geracao;
         Carregando = true;
         _naoVerificado = false;
@@ -324,6 +336,7 @@
     private void Refiltrar()
     {
         Linhas = ContasDaTela.Filtrar(_abertas, _tipo);
+        if (_ordemFixada is { } ordem) Linhas = ContasDaTela.ManterOrdem(Linhas, ordem);
         _linhasDaTabela = ContasDaTela.Agrupar(Linhas);
         _frase = ContasDaTela.Resumo(Linhas, _tipo, _horizonte, _hoje);
         _temVencidaNaLista = Linhas.Any(l => l.EstaVencido(_hoje));
@@ -353,6 +366,7 @@
                     @if (_ladoFixo is null && !doGrupo) { <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo> }
                     @if (ContasDaTela.DeContaFixa(l)) { <Selo Tom="">Conta fixa</Selo> }
                     @if (contexto.Length > 0) { <span class="contas-contexto">@contexto</span> }
+                    @if (ContasDaTela.BaixaParcial(l, _abertas) is { } jaBaixado) { <span class="contas-contexto">@jaBaixado</span> }
                 </span>
             </td>
             <td>
@@ -379,8 +393,11 @@
     private void TipoMudou(ChangeEventArgs e)
     {
         _tipo = Enum.TryParse<TipoLancamento>(e.Value?.ToString(), out var t) ? t : null;
+        _ordemFixada = null;
         Refiltrar();
     }
+
+    private Task AtualizarAsync() => CarregarAsync();
 
     private Task HorizonteMudouAsync(ChangeEventArgs e)
     {
@@ -423,7 +440,11 @@
         await CarregarAsync();
     }
 
-    /// <summary>Adia o vencimento em uma semana — o "renegociei o prazo" do dia a dia.</summary>
+    /// <summary>
+    /// Adia o vencimento em uma semana — o "renegociei o prazo" do dia a dia. É um clique só, então o aviso leva o
+    /// "Desfazer" (volta ao vencimento de antes) e a lista fica na ordem em que estava (homologação 21/12/2026: a conta
+    /// pulava de lugar e o segundo clique no mesmo ponto adiava outra).
+    /// </summary>
     private async Task AdiarAsync(LancamentoFinanceiro l)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "reagendar conta")) return;
@@ -432,14 +453,36 @@
             DateOnly novo;
             using (var escopo = Escopo())
                 novo = await escopo.ServiceProvider.GetRequiredService<ContasService>().AdiarAsync(l.Id, 7, Operador);
-            Notificacoes.Info($"\"{ContasDaTela.Descricao(l)}\" adiada para {Formato.Data(novo)}.");
-            await CarregarAsync();
+            var aviso = ContasDaTela.AvisoDoAdiar(l, novo);
+            if (l.DataVencimento is { } antes) Notificacoes.InfoComAcao(aviso, "Desfazer", () => DesfazerAdiarAsync(l, antes));
+            else Notificacoes.Info(aviso);
+            await CarregarAsync(manterOrdem: true);
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — conta não pôde ser reagendada", ex);
             Notificacoes.Erro($"Não foi possível adiar: {FalhaNaTela.Frase(ex)}");
         }
+    }
+
+    /// <summary>O "Desfazer" do aviso do Adiar: devolve o vencimento de antes, pela mesma trilha do reagendamento.</summary>
+    private async Task DesfazerAdiarAsync(LancamentoFinanceiro l, DateOnly antes)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "reagendar conta")) return;
+        try
+        {
+            using (var escopo = Escopo())
+                await escopo.ServiceProvider.GetRequiredService<ContasService>().ReagendarAsync(l.Id, antes, Operador);
+            Notificacoes.Info($"\"{ContasDaTela.Descricao(l)}\" voltou para {Formato.Data(antes)}.");
+            await CarregarAsync(manterOrdem: true);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — adiamento não pôde ser desfeito", ex);
+            Notificacoes.Erro($"Não foi possível desfazer: {FalhaNaTela.Frase(ex)}");
+        }
+        // O clique veio do aviso (outro componente): sem isto a lista só mudaria no próximo clique na tela.
+        finally { if (!Descartada) await InvokeAsync(StateHasChanged); }
     }
 
     /// <summary>

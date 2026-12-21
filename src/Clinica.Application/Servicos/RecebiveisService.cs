@@ -260,8 +260,9 @@ public sealed class RecebiveisService
             await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
                 Acao = data is null ? "RecebimentoDesfeito" : "RecebimentoConfirmado",
-                Detalhe = data is null ? $"{alterados} crédito(s) devolvido(s) à espera"
-                    : $"{alterados} crédito(s) recebido(s) em {data:dd/MM/yyyy}",
+                Detalhe = data is null
+                    ? (alterados == 1 ? "1 venda devolvida à espera" : $"{alterados} vendas devolvidas à espera")
+                    : (alterados == 1 ? "1 venda recebida" : $"{alterados} vendas recebidas") + $" em {data:dd/MM/yyyy}",
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador
             }, ct);
             await _repo.SalvarAsync(ct);
