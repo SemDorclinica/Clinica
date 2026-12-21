@@ -12,9 +12,9 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// D99 (F1.6): o cabeçalho do Repasse do mês e o das Regras de repasse dizem onde a pessoa está no menu
-/// dela, e o botão ou a aba "Regras de repasse" abre uma tela com esse nome — nas duas barras da gestão
-/// (v1 e v2). Na v2 o sobretítulo é o setor (D48); aqui se confere o texto da v1 contra o catálogo.
+/// O cabeçalho da tela Repasse (dez/2026: valores por profissional e repasse do mês numa tela só) diz onde a
+/// pessoa está, e as duas chaves do repasse abrem a MESMA tela nas duas barras da gestão (v1 e v2): a
+/// "repasse-medico" continua existindo para os apps em campo e os atalhos. O grupo do menu é da navegação.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -32,38 +32,22 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
     [Theory]
     [InlineData("catalogo-gestao.json")]
     [InlineData("catalogo-gestao-v2.json")]
-    public void D99_toda_porta_das_regras_tem_o_nome_do_titulo_da_tela(string arquivo)
+    public void As_duas_chaves_do_repasse_abrem_a_mesma_tela(string arquivo)
     {
-        var (_, titulo) = Abrir(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse));
-        Assert.Equal("Regras de repasse", titulo);
-
-        var rotulos = Portas(Catalogo(arquivo), "repasse-medico").ToList();
-        Assert.NotEmpty(rotulos);
-        Assert.All(rotulos, r => Assert.Equal(titulo, r));
+        var telas = Catalogo(arquivo)[0].GetProperty("itens").EnumerateArray()
+            .Where(i => i.GetProperty("chave").GetString() is "repasse-do-mes" or "repasse-medico")
+            .Select(i => i.GetProperty("componente").GetString())
+            .ToList();
+        Assert.Equal(2, telas.Count);
+        Assert.All(telas, t => Assert.Equal("RepasseDoMes", t));
     }
 
     [Fact]
-    public void D99_na_v1_o_sobretitulo_do_repasse_do_mes_e_o_grupo_da_barra_onde_ele_mora()
+    public void O_titulo_e_Repasse_e_o_sobretitulo_diz_o_setor()
     {
         var (sobretitulo, titulo) = Abrir(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes));
-        Assert.Equal("Repasse do mês", titulo);
-
-        var grupos = Catalogo("catalogo-gestao.json")[0].GetProperty("barra").EnumerateArray()
-            .Where(g => g.GetProperty("itens").EnumerateArray().Any(i => i.GetString() == "repasse-do-mes"))
-            .Select(g => g.GetProperty("rotulo").GetString()!).ToList();
-        Assert.Equal(["Financeiro"], grupos);
-        Assert.StartsWith("Financeiro", sobretitulo);
-    }
-
-    /// <summary>Os rótulos de todo item e aba do catálogo que abrem a chave.</summary>
-    private static IEnumerable<string> Portas(JsonElement catalogo, string chave)
-    {
-        foreach (var item in catalogo[0].GetProperty("itens").EnumerateArray())
-        {
-            if (item.GetProperty("chave").GetString() == chave) yield return item.GetProperty("rotulo").GetString()!;
-            foreach (var aba in item.GetProperty("abas").EnumerateArray())
-                if (aba.GetProperty("chave").GetString() == chave) yield return aba.GetProperty("rotulo").GetString()!;
-        }
+        Assert.Equal("Repasse", titulo);
+        Assert.Equal("Equipe · Repasse", sobretitulo);
     }
 
     private static JsonElement Catalogo(string arquivo)

@@ -16,8 +16,8 @@ namespace Clinica.Tests;
 /// <summary>
 /// Homologação do PR 108, Gestão › Convênios clicada de verdade (bUnit, sobre os serviços do app e as
 /// sementes da prévia), afirmando o BANCO. D67: o Registrar pagamento abria com a caixa Convênio em branco
-/// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83: o atalho
-/// Cadastrar regra do Repasse médico fazia o mesmo com "_preConvenio" e começava a vigência hoje. D110: a
+/// e gravava o pagamento no texto "_convenioDoPagamento", que não é convênio nenhum. D82 e D83 (o atalho
+/// Cadastrar regra gravava "_preConvenio" e começava a vigência hoje) viraram os testes da grade de valores do Repasse. D110: a
 /// Rentabilidade parava a sessão na segunda pintura quando dois códigos tinham o mesmo nome. D98: o Repasse
 /// do mês não dizia as sessões de convênio sem preço, e o Apurar as lançava com R$ 0,00 calado. D94: a sessão
 /// particular atendida e não paga sumia do Repasse do mês.
@@ -107,21 +107,20 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
-    public async Task D82_a_nova_regra_abre_com_todos_os_convenios_e_a_vigencia_de_hoje()
+    public async Task Grade_o_valor_padrao_da_celula_vale_para_todos_os_convenios_desde_o_dia_1o()
     {
-        var medico = await SessoesSemRegraAsync("Dr. D82 Nova", "Amil", Convenio.Amil, TipoCodigo.Consulta);
+        // Dez/2026: a tabela de regras saiu; o valor mora na célula da grade (médico × tipo). Herda do D82 que nada
+        // grava texto de variável como convênio, e do D83 que o valor alcança as sessões do mês que pediram por ele.
+        var medico = await SessoesSemRegraAsync("Dr. Grade Padrao", "Amil", Convenio.Amil, TipoCodigo.Consulta, Hoje);
         using var ctx = Contexto();
-        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse)));
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
         Assentar(tela);
 
-        tela.FindAll("button").Single(b => b.TextContent.Trim() == "Nova regra").Click();
+        var celula = CelulaDe(tela, medico, "Consulta");
+        Assert.Contains("falta", celula.ClassList);
+        celula.Click();
         Assentar(tela);
-        Assert.Equal("", Escolhida(tela, "Convênio"));
-        Assert.Equal("", Escolhida(tela, "Tipo de atendimento"));
-        Assert.Equal(Hoje.ToString("yyyy-MM-dd"), tela.Find("input[aria-label='Vigente de']").GetAttribute("value"));
-
-        tela.Find("select[aria-label='Profissional']").Change(medico.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        tela.Find("input[aria-label='Valor por atendimento']").Input("65,00");
+        tela.Find(".modal input[aria-label='Valor padrão']").Input("65,00");
         tela.Find(".modal-rodape button.botao.primario").Click();
         Esperar(() => tela.FindAll(".modal").Count == 0);
         Assentar(tela);
@@ -129,29 +128,32 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         using var db = Db();
         var regra = db.RegrasRepasse.Single(r => r.ProfissionalId == medico.Id);
         Assert.Null(regra.ConvenioCodigo);
-        Assert.Null(regra.TipoGuia);
-        Assert.Equal(Hoje, regra.VigenteDe);
-        Assert.False(db.RegrasRepasse.Any(r => r.ConvenioCodigo == "_preConvenio"));
+        Assert.Equal(TipoCodigo.Consulta, regra.TipoGuia);
+        Assert.Equal(BaseRepasse.ValorPorAtendimento, regra.Base);
+        Assert.Equal(65m, regra.ValorPorAtendimento);
+        Assert.Equal(new DateOnly(Hoje.Year, Hoje.Month, 1), regra.VigenteDe);
+        Assert.False(db.RegrasRepasse.Any(r => r.ConvenioCodigo != null && r.ConvenioCodigo.StartsWith("_")));
+        Assert.DoesNotContain("falta", CelulaDe(tela, medico, "Consulta").ClassList);
+        Assert.Contains("65,00", CelulaDe(tela, medico, "Consulta").TextContent);
     }
 
     [Fact]
-    public async Task D82_D83_o_atalho_abre_com_o_grupo_e_a_primeira_sessao_e_a_regra_salva_tira_o_grupo()
+    public async Task Grade_a_excecao_por_convenio_grava_o_convenio_e_tira_a_falta_da_celula()
     {
         var primeira = new DateOnly(Hoje.Year, Hoje.Month, 1);
-        var medico = await SessoesSemRegraAsync("Dra. D83 Atalho", "Amil", Convenio.Amil, TipoCodigo.Consulta, primeira, Hoje);
+        var medico = await SessoesSemRegraAsync("Dra. Grade Excecao", "Amil", Convenio.Amil, TipoCodigo.Consulta, primeira, Hoje);
         using var ctx = Contexto();
-        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse)));
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
         Assentar(tela);
 
-        Assert.Single(AtalhosDe(tela, medico)).Click();
+        CelulaDe(tela, medico, "Consulta").Click();
         Assentar(tela);
-        Assert.Equal(medico.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Escolhida(tela, "Profissional"));
-        Assert.Equal("Amil", Escolhida(tela, "Convênio"));
-        Assert.Equal(nameof(TipoCodigo.Consulta), Escolhida(tela, "Tipo de atendimento"));
-        Assert.Equal(primeira.ToString("yyyy-MM-dd"), tela.Find("input[aria-label='Vigente de']").GetAttribute("value"));
-
-        // Salvar sem mexer no convênio, no tipo nem na vigência.
-        tela.Find("input[aria-label='Valor por atendimento']").Input("70,00");
+        tela.FindAll(".modal button").Single(b => b.TextContent.Contains("Valor diferente por convênio")).Click();
+        tela.Find(".modal select[aria-label='Convênio da exceção']").Change("Amil");
+        tela.Find(".modal input[aria-label='Valor da exceção']").Input("70,00");
+        tela.FindAll(".modal button").Single(b => b.TextContent.Trim() == "Adicionar").Click();
+        // A exceção entrou na lista (o campo dela e o da próxima exceção).
+        Assert.Equal(2, tela.FindAll(".modal .repasse-excecao input").Count);
         tela.Find(".modal-rodape button.botao.primario").Click();
         Esperar(() => tela.FindAll(".modal").Count == 0);
         Assentar(tela);
@@ -160,8 +162,11 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         var regra = db.RegrasRepasse.Single(r => r.ProfissionalId == medico.Id);
         Assert.Equal("Amil", regra.ConvenioCodigo);
         Assert.Equal(TipoCodigo.Consulta, regra.TipoGuia);
+        Assert.Equal(70m, regra.ValorPorAtendimento);
         Assert.Equal(primeira, regra.VigenteDe);
-        Assert.Empty(AtalhosDe(tela, medico));
+        var celula = CelulaDe(tela, medico, "Consulta");
+        Assert.DoesNotContain("falta", celula.ClassList);
+        Assert.Contains("+1 convênio", celula.TextContent);
     }
 
     [Fact]
@@ -413,18 +418,10 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
 
     private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
 
-    /// <summary>O value da opção escolhida na caixa do formulário — a que o navegador mostra.</summary>
-    private static string? Escolhida(IRenderedComponent<Raiz> tela, string caixa)
-    {
-        var escolhidas = tela.FindAll($".modal select[aria-label='{caixa}'] option[selected]");
-        Assert.True(escolhidas.Count == 1, $"{caixa}: {string.Join(" | ", escolhidas.Select(o => o.OuterHtml))}");
-        return escolhidas[0].GetAttribute("value");
-    }
-
-    private static List<AngleSharp.Dom.IElement> AtalhosDe(IRenderedComponent<Raiz> tela, Profissional medico)
-        => tela.FindAll("section[aria-label='Sessões sem regra'] button")
-            .Where(b => b.GetAttribute("aria-label")?.StartsWith($"Cadastrar regra de {medico.Nome} para ", StringComparison.Ordinal) == true)
-            .ToList();
+    /// <summary>O botão da célula da grade de valores (médico × tipo), pelo nome que o leitor de tela lê.</summary>
+    private static AngleSharp.Dom.IElement CelulaDe(IRenderedComponent<Raiz> tela, Profissional medico, string tipo)
+        => tela.FindAll("section[aria-label='Valores por profissional'] button.repasse-valor")
+            .Single(b => b.GetAttribute("aria-label")?.StartsWith($"{medico.Nome} · {tipo}:", StringComparison.Ordinal) == true);
 
     /// <summary>
     /// Um médico novo e as sessões REALIZADAS dele, de convênio e sem regra nenhuma, nos dias pedidos (o
