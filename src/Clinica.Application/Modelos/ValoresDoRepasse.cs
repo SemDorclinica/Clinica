@@ -28,8 +28,18 @@ public sealed record ExcecaoDoRepasse(string ConvenioCodigo, string Convenio, de
 /// </summary>
 public sealed record CelulaDoRepasse(
     TipoCodigo Tipo, decimal? Valor, RegraRepasse? Regra, IReadOnlyList<ExcecaoDoRepasse> Excecoes, string? RegraAntiga,
-    bool FaltaNoMes)
+    bool FaltaNoMes, string? EspecialidadeCodigo = null, IReadOnlyList<ValorDaEspecialidade>? Especialidades = null)
 {
+    /// <summary>
+    /// Na coluna Consulta, os valores próprios da consulta de especialidade (dez/2026), um por especialidade, em
+    /// ordem de nome. A consulta da especialidade que não está aqui segue o valor padrão da célula.
+    /// </summary>
+    public IReadOnlyList<ValorDaEspecialidade> DasEspecialidades => Especialidades ?? [];
+
+    /// <summary>"Psiquiatria 150,00 · Geriatria 120,00": a linha das especialidades debaixo do valor da consulta.</summary>
+    public string? TextoDasEspecialidades => DasEspecialidades.Count == 0 ? null
+        : string.Join(" · ", DasEspecialidades.Select(e => e.Texto));
+
     /// <summary>"150,00", "40%" (regra antiga) ou "—".</summary>
     public string Texto => Valor is { } v ? ValoresDoRepasseNaTela.Numero(v) : RegraAntiga ?? "—";
 
@@ -40,6 +50,17 @@ public sealed record CelulaDoRepasse(
         1 => "+1 convênio",
         var n => $"+{n.ToString(CultureInfo.GetCultureInfo("pt-BR"))} convênios"
     };
+}
+
+/// <summary>
+/// O valor da consulta de UMA especialidade (dez/2026, "quando é consulta por especialidade, não está tendo o
+/// seletor"): o código do catálogo (nulo = a regra de consulta de especialidade gravada antes do seletor, que vale
+/// para qualquer especialidade), o nome e a célula dela, com o valor padrão e as exceções por convênio.
+/// </summary>
+public sealed record ValorDaEspecialidade(string? Codigo, string Nome, CelulaDoRepasse Celula)
+{
+    /// <summary>"Psiquiatria 150,00", "Psiquiatria 150,00 +1 convênio" ou "Psiquiatria —" (só exceções).</summary>
+    public string Texto => $"{Nome} {Celula.Texto}" + (Celula.Selo is { } s ? $" {s}" : "");
 }
 
 /// <summary>Um profissional na grade: as células na ordem das colunas e as regras antigas que ainda valem.</summary>
@@ -60,6 +81,46 @@ public static class ValoresDoRepasseNaTela
 
     /// <summary>Os tipos que a coluna Consulta escreve: a consulta e a consulta de especialidade (Petrobras).</summary>
     public static readonly IReadOnlyList<TipoCodigo> TiposDaConsulta = [TipoCodigo.Consulta, TipoCodigo.ConsultaEspecialidade];
+
+    /// <summary>O nome da opção da consulta de especialidade gravada antes do seletor, sem especialidade.</summary>
+    public const string QualquerEspecialidade = "Qualquer especialidade";
+
+    /// <summary>A recusa de salvar a consulta de especialidade sem dizer qual.</summary>
+    public const string MensagemSemEspecialidade = "Escolha a especialidade da consulta.";
+
+    /// <summary>
+    /// O valor do seletor para a consulta de especialidade gravada antes do seletor, sem especialidade: ela continua
+    /// valendo e o formulário a mostra para poder corrigi-la ou tirá-la. Nenhum código do catálogo é "*".
+    /// </summary>
+    public const string CodigoQualquerEspecialidade = "*";
+
+    /// <summary>
+    /// As opções do seletor da especialidade no formulário do valor (dez/2026): as especialidades ATIVAS do catálogo
+    /// da clínica (a consulta de especialidade da Petrobras é de psiquiatria, geriatria ou ginecologia, seja quem
+    /// for o profissional da sessão; por isso o catálogo e não a especialidade do profissional), mais a desligada
+    /// que ainda tem valor no mês, e a gravada antes do seletor. A que já tem valor mostra o número ao lado.
+    /// </summary>
+    public static IReadOnlyList<Servicos.OpcaoDeCatalogo> OpcoesDeEspecialidade(
+        IEnumerable<(string Codigo, string Nome, bool Ativo)> catalogo, IReadOnlyList<RegraRepasse> regrasDoMes)
+    {
+        var comValor = EspecialidadesDaConsulta(regrasDoMes);
+        string ComValor(string nome, string? codigo)
+            => comValor.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase)) is { } v
+                ? $"{nome} ({v.Celula.Texto}{(v.Celula.Selo is { } s ? $" {s}" : "")})"
+                : nome;
+        var lista = catalogo
+            .Where(c => c.Ativo || comValor.Any(e => string.Equals(e.Codigo, c.Codigo, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(c => c.Nome, StringComparer.Create(PtBr, true))
+            .Select(c => new Servicos.OpcaoDeCatalogo(c.Codigo, ComValor(c.Ativo ? c.Nome : $"{c.Nome} (desativada)", c.Codigo)))
+            .ToList();
+        // A especialidade com valor que o catálogo não lista (código solto) não some do seletor.
+        foreach (var e in comValor.Where(e => e.Codigo is not null
+                                              && !lista.Any(o => string.Equals(o.Codigo, e.Codigo, StringComparison.OrdinalIgnoreCase))))
+            lista.Add(new Servicos.OpcaoDeCatalogo(e.Codigo, ComValor(e.Nome, e.Codigo)));
+        if (comValor.Any(e => e.Codigo is null))
+            lista.Add(new Servicos.OpcaoDeCatalogo(CodigoQualquerEspecialidade, ComValor($"{QualquerEspecialidade} (valor de antes do seletor)", null)));
+        return lista;
+    }
 
     public static IReadOnlyList<TipoCodigo> Colunas(IEnumerable<RegraRepasse> regras)
         => regras.Any(r => r.Ativa && r.TipoGuia == TipoCodigo.Preventivo) ? [.. ColunasFixas, TipoCodigo.Preventivo] : ColunasFixas;
@@ -102,7 +163,7 @@ public static class ValoresDoRepasseNaTela
             {
                 var dele = noMes.Where(r => r.ProfissionalId == p.Id).ToList();
                 return new LinhaDeValoresDoRepasse(p.Id, p.Rotulo,
-                    colunas.Select(t => Celula(dele, t, faltam.Contains((p.Id, t))
+                    colunas.Select(t => CelulaDaColuna(dele, t, faltam.Contains((p.Id, t))
                         || (t == TipoCodigo.Consulta && faltam.Contains((p.Id, TipoCodigo.ConsultaEspecialidade))))).ToList(),
                     dele.Where(r => !EhDaGrade(r)).OrderBy(r => r.ConvenioCodigo is null ? 0 : 1).ThenBy(r => r.Id).ToList(),
                     faltam.Contains((p.Id, null)));
@@ -110,10 +171,23 @@ public static class ValoresDoRepasseNaTela
             .ToList();
     }
 
-    /// <summary>A célula de um tipo, entre as regras do profissional que valem no mês.</summary>
-    public static CelulaDoRepasse Celula(IReadOnlyList<RegraRepasse> regrasDoMes, TipoCodigo tipo, bool faltaNoMes = false)
+    /// <summary>A célula da coluna: na Consulta, com os valores próprios da consulta de especialidade.</summary>
+    private static CelulaDoRepasse CelulaDaColuna(IReadOnlyList<RegraRepasse> regrasDoMes, TipoCodigo tipo, bool faltaNoMes)
     {
-        var daGrade = regrasDoMes.Where(r => EhDaGrade(r) && r.TipoGuia == tipo)
+        var celula = Celula(regrasDoMes, tipo, faltaNoMes);
+        return tipo == TipoCodigo.Consulta ? celula with { Especialidades = EspecialidadesDaConsulta(regrasDoMes) } : celula;
+    }
+
+    /// <summary>
+    /// A célula de um tipo, entre as regras do profissional que valem no mês. Com <paramref name="especialidade"/>, a
+    /// da consulta daquela especialidade (dez/2026); sem ela, só as regras sem especialidade.
+    /// </summary>
+    public static CelulaDoRepasse Celula(
+        IReadOnlyList<RegraRepasse> regrasDoMes, TipoCodigo tipo, bool faltaNoMes = false, string? especialidade = null)
+    {
+        var esp = string.IsNullOrWhiteSpace(especialidade) ? null : especialidade.Trim();
+        var daGrade = regrasDoMes.Where(r => EhDaGrade(r) && r.TipoGuia == tipo
+                                             && string.Equals(Limpo(r.EspecialidadeCodigo), esp, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(r => r.VigenteDe ?? DateOnly.MinValue).ThenByDescending(r => r.Id).ToList();
         var padrao = daGrade.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.ConvenioCodigo));
         var excecoes = daGrade.Where(r => !string.IsNullOrWhiteSpace(r.ConvenioCodigo))
@@ -123,15 +197,40 @@ public static class ValoresDoRepasseNaTela
             .OrderBy(e => e.Convenio, StringComparer.Create(PtBr, true))
             .ToList();
         // Sem valor padrão, o que a regra antiga geral (todos os convênios) paga por este tipo.
-        var antiga = padrao is null
+        var antiga = padrao is null && esp is null
             ? regrasDoMes.Where(r => !EhDaGrade(r) && string.IsNullOrWhiteSpace(r.ConvenioCodigo)
                                      && string.IsNullOrWhiteSpace(r.ModalidadeCodigo) && (r.TipoGuia is null || r.TipoGuia == tipo))
                 .OrderByDescending(r => r.TipoGuia is null ? 0 : 1).ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)
                 .FirstOrDefault()
             : null;
         return new CelulaDoRepasse(tipo, padrao?.ValorPorAtendimento, padrao, excecoes, antiga is null ? null : Curto(antiga),
-            faltaNoMes && padrao is null && antiga is null);
+            faltaNoMes && padrao is null && antiga is null, esp);
     }
+
+    /// <summary>
+    /// Os valores da consulta de especialidade do profissional no mês (dez/2026): uma entrada por especialidade com
+    /// regra (padrão ou só exceções), em ordem de nome, e por último a gravada antes do seletor, sem especialidade.
+    /// </summary>
+    public static IReadOnlyList<ValorDaEspecialidade> EspecialidadesDaConsulta(IReadOnlyList<RegraRepasse> regrasDoMes)
+    {
+        var deEspecialidade = regrasDoMes.Where(r => EhDaGrade(r) && r.TipoGuia == TipoCodigo.ConsultaEspecialidade).ToList();
+        var lista = deEspecialidade
+            .Select(r => Limpo(r.EspecialidadeCodigo))
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(c => new ValorDaEspecialidade(c, NomeDaEspecialidade(c), Celula(regrasDoMes, TipoCodigo.ConsultaEspecialidade, especialidade: c)))
+            .OrderBy(e => e.Nome, StringComparer.Create(PtBr, true))
+            .ToList();
+        if (deEspecialidade.Any(r => Limpo(r.EspecialidadeCodigo) is null))
+            lista.Add(new ValorDaEspecialidade(null, QualquerEspecialidade, Celula(regrasDoMes, TipoCodigo.ConsultaEspecialidade)));
+        return lista;
+    }
+
+    /// <summary>"Psiquiatria", "Clínica da dor": o nome da especialidade pelo catálogo (o próprio código, sem ele).</summary>
+    public static string NomeDaEspecialidade(string? codigo)
+        => Limpo(codigo) is { } c ? CatalogoEspecialidades.Nome(c) : QualquerEspecialidade;
+
+    private static string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     /// <summary>"150,00": o número sem o "R$", como na conversa com o médico.</summary>
     public static string Numero(decimal valor) => valor.ToString("N2", PtBr);
@@ -151,7 +250,19 @@ public static class ValoresDoRepasseNaTela
     public static string NomeDoBotao(string profissional, CelulaDoRepasse c)
         => $"{profissional} · {Rotulo(c.Tipo)}: "
            + (c.Valor is { } v ? $"{Numero(v)} por atendimento" : c.RegraAntiga is { } a ? $"regra antiga, {a}" : "sem valor")
-           + (c.Selo is { } s ? $", {s}" : "");
+           + (c.Selo is { } s ? $", {s}" : "")
+           + (c.DasEspecialidades.Count switch
+           {
+               0 => "",
+               1 => ", 1 especialidade com valor próprio",
+               var n => $", {n.ToString(PtBr)} especialidades com valor próprio"
+           });
+
+    /// <summary>"Bruno · Consulta de psiquiatria: 150,00 por atendimento": o nome do botão da especialidade na célula.</summary>
+    public static string NomeDoBotao(string profissional, ValorDaEspecialidade e)
+        => $"{profissional} · Consulta de especialidade, {e.Nome}: "
+           + (e.Celula.Valor is { } v ? $"{Numero(v)} por atendimento" : "sem valor padrão")
+           + (e.Celula.Selo is { } s ? $", {s}" : "");
 
     /// <summary>O aviso do topo do bloco do mês: "3 profissionais têm atendimentos sem valor definido".</summary>
     public static string? AvisoSemValor(IReadOnlyCollection<LinhaDeValoresDoRepasse> linhas)

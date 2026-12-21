@@ -139,7 +139,13 @@ public sealed class RepasseValoresDaGradeTests : IDisposable
     public async Task Consulta_e_consulta_de_especialidade_tem_valores_proprios()
     {
         await _repasses.DefinirValorAsync(_profissional, TipoCodigo.Consulta, null, 40m, Dia, "gerente");
-        await _repasses.DefinirValorAsync(_profissional, TipoCodigo.ConsultaEspecialidade, null, 60m, Dia, "gerente");
+        // A consulta de especialidade SEM especialidade, como a grade gravava antes do seletor (dez/2026): a grade nova
+        // pede a especialidade (RepasseConsultaDeEspecialidadeTests), e a gravada antes continua valendo.
+        await _repasses.SalvarRegraAsync(new RegraRepasse
+        {
+            ProfissionalId = _profissional, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 60m,
+            TipoGuia = TipoCodigo.ConsultaEspecialidade, VigenteDe = Dezembro, Ativa = true
+        }, "gerente");
         await SessaoDeConvenioAsync("Petrobras", Convenio.Petrobras, TipoCodigo.ConsultaEspecialidade);
         await SessaoDeConvenioAsync("Amil", Convenio.Amil, TipoCodigo.Consulta);
 

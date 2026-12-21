@@ -53,6 +53,11 @@ public sealed class RepasseService
         if (dados.TipoGuia is { } tipoGuia && !Enum.IsDefined(tipoGuia))
             throw new InvalidOperationException("Tipo de procedimento inválido.");
 
+        // A especialidade só existe na consulta (dez/2026): é ela que diferencia a consulta de psiquiatria da de geriatria.
+        var especialidadeCodigo = Limpar(dados.EspecialidadeCodigo);
+        if (especialidadeCodigo is not null && !RegraDoRepasse.EhConsulta(dados.TipoGuia))
+            throw new InvalidOperationException("A especialidade só vale para a consulta.");
+
         // D82 (homologação do PR 108): o atalho "Cadastrar regra" gravava o TEXTO "_preConvenio" como
         // convênio, e a regra não alcançava sessão nenhuma. Regra que paga tem convênio do cadastro, com
         // o código como o cadastro o escreve. A desativada passa: é assim que a regra errada sai de cena.
@@ -76,6 +81,7 @@ public sealed class RepasseService
                 && string.Equals(Limpar(r.ConvenioCodigo), convenioCodigo, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
                 && r.TipoGuia == dados.TipoGuia
+                && string.Equals(Limpar(r.EspecialidadeCodigo), especialidadeCodigo, StringComparison.OrdinalIgnoreCase)
                 && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
                 && (dados.VigenteDe ?? DateOnly.MinValue) <= (r.VigenteAte ?? DateOnly.MaxValue));
             if (igual is not null)
@@ -104,6 +110,7 @@ public sealed class RepasseService
         // Lugar 3 do CLAUDE.md: a cópia é campo a campo, e o que não estiver aqui é apagado
         // na primeira EDIÇÃO (a criação funciona, o que esconde o defeito).
         destino.TipoGuia = dados.TipoGuia;
+        destino.EspecialidadeCodigo = especialidadeCodigo;
         destino.VigenteDe = dados.VigenteDe;
         destino.VigenteAte = dados.VigenteAte;
         destino.Ativa = dados.Ativa;
@@ -158,8 +165,8 @@ public sealed class RepasseService
     /// passado (nov/2026, pedido do dono: o gerente configura os valores do repasse).
     ///
     /// Num ÚNICO SaveChanges: a regra antiga termina na véspera de <paramref name="aPartirDe"/>
-    /// e nasce uma nova, idêntica nos filtros (profissional, convênio, tipo de guia, modalidade,
-    /// base), com o valor novo e a vigência que a antiga tinha pela frente. Como a regra do
+    /// e nasce uma nova, idêntica nos filtros (profissional, convênio, tipo de guia, especialidade,
+    /// modalidade, base), com o valor novo e a vigência que a antiga tinha pela frente. Como a regra do
     /// repasse é a da DATA DO ATENDIMENTO, quem atendeu antes continua recebendo o valor
     /// antigo, mesmo que a guia seja paga depois — e o que já foi fechado nem é relido (o item
     /// guarda o valor congelado).
@@ -204,6 +211,7 @@ public sealed class RepasseService
             ModalidadeCodigo = antiga.ModalidadeCodigo,
             ConvenioCodigo = antiga.ConvenioCodigo,
             TipoGuia = antiga.TipoGuia,
+            EspecialidadeCodigo = antiga.EspecialidadeCodigo,
             VigenteDe = aPartirDe,
             VigenteAte = antiga.VigenteAte,
             Ativa = true,
@@ -239,25 +247,32 @@ public sealed class RepasseService
     /// sem migração. Mudar o valor não reescreve o passado: a regra que já valia antes do mês se encerra no fim
     /// do mês anterior e a nova começa no dia 1º (<see cref="ReajustarRegraAsync"/>); a que começa no próprio mês
     /// (ou depois) é só corrigida. Mês já apurado para o profissional é recusado: o valor apurado não muda.
+    ///
+    /// A consulta de especialidade (dez/2026) leva a <paramref name="especialidadeCodigo"/> do catálogo: o valor vale
+    /// para a consulta daquela especialidade (<see cref="RegraDoRepasse.EscolherRegra"/>). Sem ela, só se corrige a
+    /// regra de consulta de especialidade gravada antes do seletor; regra nova sem especialidade é recusada.
     /// </summary>
     public async Task<RegraRepasse> DefinirValorAsync(
         int profissionalId, TipoCodigo tipo, string? convenioCodigo, decimal valor, DateOnly mes,
-        string? operador = null, CancellationToken ct = default)
+        string? operador = null, string? especialidadeCodigo = null, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(tipo))
             throw new InvalidOperationException("Tipo de atendimento inválido.");
         if (valor <= 0m || decimal.Round(valor, 2) != valor)
             throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
         var (inicio, _) = MesInteiro(mes);
+        var especialidade = await EspecialidadeDoCatalogoAsync(tipo, especialidadeCodigo, ct);
         await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
 
         var convenio = Limpar(convenioCodigo);
-        var atual = await RegraDaCelulaAsync(profissionalId, tipo, convenio, inicio, ct);
+        var atual = await RegraDaCelulaAsync(profissionalId, tipo, convenio, especialidade, inicio, ct);
+        if (atual is null && tipo == TipoCodigo.ConsultaEspecialidade && especialidade is null)
+            throw new InvalidOperationException(Modelos.ValoresDoRepasseNaTela.MensagemSemEspecialidade);
         if (atual is null)
             return await SalvarRegraAsync(new RegraRepasse
             {
                 ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
-                TipoGuia = tipo, ConvenioCodigo = convenio, VigenteDe = inicio, Ativa = true
+                TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
             }, operador, ct);
 
         if (atual.Base == BaseRepasse.ValorPorAtendimento && atual.ValorPorAtendimento == valor) return atual;
@@ -268,6 +283,7 @@ public sealed class RepasseService
             {
                 Id = atual.Id, ProfissionalId = atual.ProfissionalId, Base = BaseRepasse.ValorPorAtendimento,
                 ValorPorAtendimento = valor, TipoGuia = atual.TipoGuia, ConvenioCodigo = atual.ConvenioCodigo,
+                EspecialidadeCodigo = atual.EspecialidadeCodigo,
                 ModalidadeCodigo = atual.ModalidadeCodigo, VigenteDe = inicio, VigenteAte = atual.VigenteAte,
                 Ativa = true, Observacoes = atual.Observacoes
             }, operador, ct);
@@ -280,8 +296,23 @@ public sealed class RepasseService
         return await SalvarRegraAsync(new RegraRepasse
         {
             ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
-            TipoGuia = tipo, ConvenioCodigo = convenio, VigenteDe = inicio, Ativa = true
+            TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
         }, operador, ct);
+    }
+
+    /// <summary>
+    /// A especialidade do valor, como o catálogo a escreve (caixa do cadastro). Só a consulta tem especialidade;
+    /// código que o catálogo não conhece é recusado, como o convênio fora do cadastro.
+    /// </summary>
+    private async Task<string?> EspecialidadeDoCatalogoAsync(TipoCodigo tipo, string? especialidadeCodigo, CancellationToken ct)
+    {
+        if (Limpar(especialidadeCodigo) is not { } codigo) return null;
+        if (!RegraDoRepasse.EhConsulta(tipo))
+            throw new InvalidOperationException("A especialidade só vale para a consulta.");
+        return (await new EspecialidadeCatalogoService(_repo).ListarAsync(ct))
+                   .FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Codigo
+               ?? throw new InvalidOperationException(
+                   $"A especialidade \"{codigo}\" não está no cadastro de especialidades. Escolha uma da lista.");
     }
 
     /// <summary>
@@ -290,11 +321,11 @@ public sealed class RepasseService
     /// </summary>
     public async Task RemoverValorAsync(
         int profissionalId, TipoCodigo tipo, string? convenioCodigo, DateOnly mes,
-        string? operador = null, CancellationToken ct = default)
+        string? operador = null, string? especialidadeCodigo = null, CancellationToken ct = default)
     {
         var (inicio, _) = MesInteiro(mes);
         await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
-        if (await RegraDaCelulaAsync(profissionalId, tipo, Limpar(convenioCodigo), inicio, ct) is { } atual)
+        if (await RegraDaCelulaAsync(profissionalId, tipo, Limpar(convenioCodigo), Limpar(especialidadeCodigo), inicio, ct) is { } atual)
             await EncerrarAsync(atual, inicio, operador, ct);
     }
 
@@ -317,13 +348,15 @@ public sealed class RepasseService
 
     /// <summary>
     /// A regra que a célula da grade escreve: ativa, valendo a partir do mês (ou começando depois), do tipo, do
-    /// convênio (nulo = padrão) e sem modalidade. A que vale no 1º dia do mês vem antes da que começa depois.
+    /// convênio (nulo = padrão), da especialidade (nula = sem especialidade) e sem modalidade. A que vale no 1º dia
+    /// do mês vem antes da que começa depois.
     /// </summary>
     private async Task<RegraRepasse?> RegraDaCelulaAsync(
-        int profissionalId, TipoCodigo tipo, string? convenio, DateOnly inicio, CancellationToken ct)
+        int profissionalId, TipoCodigo tipo, string? convenio, string? especialidade, DateOnly inicio, CancellationToken ct)
         => (await _repo.RegrasRepasseAsync(profissionalId, ct))
             .Where(r => r.Ativa && r.TipoGuia == tipo && Limpar(r.ModalidadeCodigo) is null
                         && string.Equals(Limpar(r.ConvenioCodigo), convenio, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(Limpar(r.EspecialidadeCodigo), especialidade, StringComparison.OrdinalIgnoreCase)
                         && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio)
             .OrderBy(r => r.VigenteEm(inicio) ? 0 : 1)
             .ThenBy(r => r.VigenteDe ?? DateOnly.MinValue)
@@ -337,7 +370,7 @@ public sealed class RepasseService
         {
             Id = r.Id, ProfissionalId = r.ProfissionalId, Base = r.Base, Percentual = r.Percentual,
             ValorPorAtendimento = r.ValorPorAtendimento, TipoGuia = r.TipoGuia, ConvenioCodigo = r.ConvenioCodigo,
-            ModalidadeCodigo = r.ModalidadeCodigo, VigenteDe = r.VigenteDe,
+            EspecialidadeCodigo = r.EspecialidadeCodigo, ModalidadeCodigo = r.ModalidadeCodigo, VigenteDe = r.VigenteDe,
             VigenteAte = comecaAqui ? r.VigenteAte : inicio.AddDays(-1),
             Ativa = !comecaAqui, Observacoes = r.Observacoes
         }, operador, ct);
@@ -367,6 +400,7 @@ public sealed class RepasseService
         => $"profissional {r.ProfissionalId}"
            + (r.ConvenioCodigo is { } c ? $" · convênio {c}" : string.Empty)
            + (r.TipoGuia is { } t ? $" · {RotulosEnum.De(t)}" : string.Empty)
+           + (r.EspecialidadeCodigo is { } e ? $" · especialidade {e}" : string.Empty)
            + (r.ModalidadeCodigo is { } m ? $" · modalidade {m}" : string.Empty);
 
     private static string? Cortar(string? texto, int maximo)
@@ -526,11 +560,13 @@ public sealed class RepasseService
                     var convenio = pac?.ConvenioCodigo ?? pac?.Convenio.ToString() ?? string.Empty;
                     var data = c.Atendimento.Data;
                     var preco = PrecoConvenioService.Escolher(tabela, convenio, c.Tipo, data, c.Especialidade)?.Valor ?? 0m;
-                    var regra = RegraDoRepasse.EscolherRegra(regras, profissionalId, data, [convenio], c.Tipo, modalidade);
+                    var especialidade = RegraDoRepasse.EspecialidadeDoCodigo(c);
+                    var regra = RegraDoRepasse.EscolherRegra(regras, profissionalId, data, [convenio], c.Tipo, modalidade, especialidade);
                     var valor = regra is null ? 0m
                         : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
                     itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
-                        CatalogoConvenios.NomeOuCodigo(convenio), Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo),
+                        CatalogoConvenios.NomeOuCodigo(convenio),
+                        TipoComEspecialidade(Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), regra),
                         preco, valor, regra?.Descricao, convenio, c.Tipo, regra?.Base,
                         Partes: regra is null ? null : [new Modelos.ParteDoItemDoRepasse(chave, c.Id, null, preco, valor)]));
                 }
@@ -562,7 +598,7 @@ public sealed class RepasseService
                 : entraEm is { } m ? Modelos.ContaDoRepasseDoMes.EntraNoRepasseDe(m)
                 : null;
             if (ItemParticular(atendimentoId, dia, paciente?.Nome ?? "—",
-                    CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regraP,
+                    TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regraP), regraP,
                     aqui, SessaoParticular.Eh(paciente, ag.Particular), dePacote.Contains(atendimentoId),
                     cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagamentos[atendimentoId], apuracao), motivo,
                     cobertura.PagaEmOutra(ItemRepasseApurado.ChaveDaSessao(atendimentoId), apuracao)) is { } item)
@@ -609,7 +645,8 @@ public sealed class RepasseService
                 var fixoJaPago = cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagosAntes[atendimentoId], apuracao);
                 var valor = regra is null ? 0m : Modelos.ContaDoRepasseDoMes.Valor(regra, recebido, fixoJaPago);
                 ItensDe(ag).Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, ag.Paciente?.Nome ?? "—",
-                    RegraDoRepasse.NomeParticular, CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista),
+                    RegraDoRepasse.NomeParticular,
+                    TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regra),
                     recebido, valor, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, regra?.Base,
                     Partes: regra is null ? null : PartesDosPagamentos(regra, pagos, valor),
                     Nota: Modelos.ContaDoRepasseDoMes.PagaDepoisDaApuracao(dia), DeOutroMes: true));
@@ -671,6 +708,9 @@ public sealed class RepasseService
         Status = StatusAgendamento.Realizado,
         ModalidadeCodigo = h?.ModalidadeCodigo,
         ModalidadePrevista = h?.ModalidadePrevista ?? a.Modalidade,
+        // A especialidade da consulta (dez/2026): a do atendimento e, sem ela, a prevista no horário.
+        EspecialidadeConsulta = a.EspecialidadeConsulta ?? h?.EspecialidadeConsulta,
+        EspecialidadeConsultaCodigo = RegraDoRepasse.EspecialidadeDoAtendimento(a) ?? h?.EspecialidadeConsultaCodigo,
         Particular = a.Particular || h?.Particular == true,
         CasalId = h?.CasalId,
         CasalTitular = h?.CasalTitular
@@ -707,8 +747,18 @@ public sealed class RepasseService
             : [RegraDoRepasse.CodigoParticular, ficha];
         var tipo = RegraDoRepasse.TipoDaModalidade(string.IsNullOrWhiteSpace(ag.ModalidadeCodigo)
             ? ag.ModalidadePrevista : CatalogoModalidades.Base(ag.ModalidadeCodigo));
-        return RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, codigosDaRegra, tipo, modalidade);
+        // A especialidade da consulta (dez/2026): a do atendimento e, sem ela, a prevista no horário.
+        var especialidade = RegraDoRepasse.EspecialidadeDoAtendimento(ag.Atendimento)
+                            ?? Limpar(ag.EspecialidadeConsultaCodigo) ?? ag.EspecialidadeConsulta?.ToString();
+        return RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, codigosDaRegra, tipo, modalidade, especialidade);
     }
+
+    /// <summary>
+    /// "Consulta de especialidade · Psiquiatria": o tipo do item com a especialidade, quando o valor que pagou é o da
+    /// especialidade (dez/2026). O demonstrativo agrupa por esse texto, e é assim que o valor diferente se explica.
+    /// </summary>
+    private static string TipoComEspecialidade(string tipo, RegraRepasse? regra)
+        => Limpar(regra?.EspecialidadeCodigo) is { } e ? $"{tipo} · {CatalogoEspecialidades.Nome(e)}" : tipo;
 
     /// <summary>
     /// As linhas gravadas de um item particular, uma por pagamento (chave <c>P:{lançamento}</c>), D94. No

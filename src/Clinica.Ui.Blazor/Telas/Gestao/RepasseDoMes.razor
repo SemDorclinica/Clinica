@@ -97,6 +97,18 @@
                                             <span class="repasse-numero">@c.Texto</span>
                                             @if (c.Selo is { } selo) { <Selo Tom="info">@selo</Selo> }
                                         </button>
+                                        @if (c.DasEspecialidades.Count > 0)
+                                        {
+                                            @* Os valores próprios da consulta de especialidade (dez/2026): cada um abre o formulário nela. *@
+                                            <div class="repasse-especialidades">
+                                                @foreach (var e in c.DasEspecialidades)
+                                                {
+                                                    <button type="button" class="link" disabled="@(!PodeEditar)" @key="e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"
+                                                            aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, e)" title="Consulta de especialidade, @e.Nome"
+                                                            @onclick="() => AbrirValor(g, c.Tipo, e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade)">@e.Texto</button>
+                                                }
+                                            </div>
+                                        }
                                     </td>
                                 }
                             </tr>
@@ -275,7 +287,7 @@
 
 @if (_valor is { } v)
 {
-    <ValorDoRepasseForm ProfissionalId="v.ProfissionalId" Profissional="@v.Profissional" Tipo="v.Tipo" Mes="_mes"
+    <ValorDoRepasseForm ProfissionalId="v.ProfissionalId" Profissional="@v.Profissional" Tipo="v.Tipo" Especialidade="@v.Especialidade" Mes="_mes"
                         Regras="@RegrasDoMes(v.ProfissionalId)" AoFechar="() => _valor = null" AoConcluir="GravouValorAsync" />
 }
 @if (_relatorioAberto)
@@ -298,7 +310,7 @@
     private bool _gradeFalhou, _soSemValor;
     private int? _soProfissional;
     private string? _erroGrade;
-    private (int ProfissionalId, string Profissional, TipoCodigo Tipo)? _valor;
+    private (int ProfissionalId, string Profissional, TipoCodigo Tipo, string? Especialidade)? _valor;
 
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
@@ -317,10 +329,11 @@
     private void MostrarSemValor() { _soProfissional = null; _soSemValor = true; }
     private void MostrarProfissional(int profissionalId) { _soSemValor = false; _soProfissional = profissionalId; }
 
-    private void AbrirValor(LinhaDeValoresDoRepasse g, TipoCodigo tipo)
+    /// <summary>Abre o valor da célula; com <paramref name="especialidade"/>, o da consulta daquela especialidade.</summary>
+    private void AbrirValor(LinhaDeValoresDoRepasse g, TipoCodigo tipo, string? especialidade = null)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
-        _valor = (g.ProfissionalId, g.Profissional, tipo);
+        _valor = (g.ProfissionalId, g.Profissional, tipo, especialidade);
     }
 
     private async Task GravouValorAsync()
