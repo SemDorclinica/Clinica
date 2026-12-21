@@ -62,8 +62,8 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Convênios | `faturamento-relatorios` | `RelatoriosDeGuias` (Faturamento) | Blazor | Faturamento |
 | Equipe e repasse | `equipe` | `ProfissionaisESalas` (Recepção) | Blazor | Recepção |
 | Equipe e repasse | `gestao-apuracao` | `AtendimentosEApuracao` | Blazor | — |
-| Equipe e repasse | `repasses` | `Repasses` (Financeiro) | Blazor | Financeiro |
-| Equipe e repasse | `repasse-medico` | `TabelaDeRepasse` (Financeiro) | Blazor | Financeiro |
+| Equipe e repasse | `repasse-do-mes` | `RepasseDoMes` (a tela Repasse; a `Repasses` por guia saiu em 18/12/2026) | Blazor | Financeiro |
+| Equipe e repasse | `repasse-medico` | chave antiga, oculta: abre a mesma `RepasseDoMes` (a `TabelaDeRepasse` saiu em 21/12/2026) | Blazor | Financeiro |
 | Equipe e repasse | `folgas-ferias` | `FolgasEFerias` | Blazor | — |
 | Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro) | Blazor | Financeiro |
 | Estoque | `estoque-minimo` | `EstoqueAbaixoDoMinimo` (Financeiro) | Blazor | Financeiro |
