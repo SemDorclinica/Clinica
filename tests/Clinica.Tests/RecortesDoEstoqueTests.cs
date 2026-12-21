@@ -142,7 +142,7 @@ public sealed class RecortesDoEstoqueTests : IDisposable
 
         lidos.Select(m => m.Item!.Nome).Should().Equal("Luva", "Agulha");
         TelaDoEstoque.Movimentos(lidos, RecorteDosMovimentos.Entradas, null).Select(l => l.Movimento).Should().Equal("+20 par", "+50 un");
-        await _estoque.Invoking(e => e.MovimentosNoPeriodoAsync(hoje, hoje.AddDays(-1)))
+        await FluentActions.Awaiting(() => _estoque.MovimentosNoPeriodoAsync(hoje, hoje.AddDays(-1)))
             .Should().ThrowAsync<InvalidOperationException>().WithMessage("A data final é anterior à inicial.");
     }
 }
