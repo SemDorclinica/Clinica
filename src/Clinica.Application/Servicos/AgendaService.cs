@@ -1403,7 +1403,8 @@ public sealed class AgendaService
                 "O atendimento ainda não começou — o paciente não entrou na sala.");
 
         var mudou = ag.FimAtendimentoEm is null;
-        ag.FimAtendimentoEm ??= quando ?? DateTime.Now;
+        // Sessão de dia anterior encerrada hoje (D189): o fim fica no dia do horário.
+        ag.FimAtendimentoEm ??= quando ?? RegraDoDiaDaSessao.MomentoDoFim(ag, DateTime.Now);
 
         if (mudou) await AuditarFilaAsync(ag, operador, "FilaAtendimentoEncerrado",
             $"Atendimento encerrado às {ag.FimAtendimentoEm:HH:mm} "
@@ -1758,9 +1759,13 @@ public sealed class AgendaService
 
         if (confirmarPresenca)
         {
+            var agora = DateTime.Now;
+            // O "aconteceu" é lido ANTES do fim novo, para continuar o mesmo de sempre (D189 só mexe no fim).
+            var realizado = RegraDoDiaDaSessao.MomentoDoRealizado(ag, agora);
             if (encerrarClinico && ag.FimAtendimentoEm is null)
             {
-                ag.FimAtendimentoEm = DateTime.Now;
+                // Sessão de dia anterior concluída hoje (D189): o fim fica no dia do horário, início + duração.
+                ag.FimAtendimentoEm = RegraDoDiaDaSessao.MomentoDoFim(ag, agora);
                 await AuditarFilaAsync(ag, operador ?? "?", "FilaAtendimentoEncerrado",
                     $"Atendimento encerrado às {ag.FimAtendimentoEm:HH:mm}", ct);
             }
@@ -1769,7 +1774,7 @@ public sealed class AgendaService
             // existir atendimento deixou de significar sessão realizada — quem significa é
             // este carimbo, e os leitores de BI/rentabilidade/retenção ancoram nele.
             // Concluída num dia posterior (a evolução pendente, dez/2026), o carimbo é do dia do horário.
-            atendimento.RealizadoEm ??= RegraDoDiaDaSessao.MomentoDoRealizado(ag, DateTime.Now);
+            atendimento.RealizadoEm ??= realizado;
 
             // Efeitos de PRESENÇA que entram no mesmo commit (NCs reabertas)…
             // Recuperar uma sessão histórica não significa que o paciente voltou hoje.

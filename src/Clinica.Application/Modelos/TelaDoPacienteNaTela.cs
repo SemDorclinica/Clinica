@@ -233,8 +233,11 @@ public sealed record SessaoDoAtendimentoNaTela(
         var duracao = horario.DuracaoDoAtendimento(agora);
         var encerrada = horario.FimAtendimentoEm is not null;
         var concluida = horario.Status == StatusAgendamento.Realizado && encerrada;
-        var emAtendimento = horario.InicioAtendimentoEm is not null && !encerrada
-                            && horario.Status == StatusAgendamento.Agendado;
+        var emAberto = horario.InicioAtendimentoEm is not null && !encerrada
+                       && horario.Status == StatusAgendamento.Agendado;
+        // D189: em atendimento só no dia do horário. A sessão de dia anterior em que o paciente entrou
+        // na sala e ninguém encerrou é uma pendência, e a pílula diz o dia dela, sem relógio.
+        var emAtendimento = emAberto && horario.DataHora.Date == agora.Date;
         var aguardando = horario.InicioAtendimentoEm is null && horario.Status == StatusAgendamento.Agendado;
         // D132: o paciente só entra na sala no dia do horário. Aberto pela Semana, o horário de outro
         // dia não oferece "Iniciar", e a pílula diz qual é o dia, porque "Horário de 15:00" não diz.
@@ -253,6 +256,8 @@ public sealed record SessaoDoAtendimentoNaTela(
         else if (emAtendimento)
             // Sem o tempo: o cronômetro ao lado diz há quanto tempo; a pílula diz em que pé.
             situacao = "Em atendimento";
+        else if (emAberto)
+            situacao = RegraDoDiaDaSessao.Rotulo(horario.DataHora) + " — o atendimento não foi encerrado";
         else if (podeIniciar)
             situacao = $"Horário de {horario.DataHora:HH\\:mm} — o paciente ainda não entrou na sala";
         else if (aguardando)

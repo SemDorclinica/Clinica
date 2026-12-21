@@ -97,6 +97,30 @@ public sealed class EvolucaoPendenteTests : IDisposable
         Assert.Equal(noDia, RegraDoDiaDaSessao.MomentoDoRealizado(ag, noDia));
     }
 
+    /// <summary>
+    /// D189 (homologação do PR 112): a sessão de dia anterior concluída hoje termina no dia dela, no início
+    /// mais a duração do horário, e não 47 h depois. No dia da sessão, o fim continua sendo o agora.
+    /// </summary>
+    [Fact]
+    public void D189_o_fim_da_sessao_de_dia_anterior_fica_no_dia_do_horario()
+    {
+        var as10 = Dia21.ToDateTime(new TimeOnly(10, 0));
+        var agora = Dia22.ToDateTime(new TimeOnly(9, 30));
+        var ag = new Agendamento { DataHora = as10, DuracaoMinutos = 50 };
+
+        Assert.Equal(as10.AddMinutes(50), RegraDoDiaDaSessao.MomentoDoFim(ag, agora));
+        ag.InicioAtendimentoEm = as10.AddMinutes(5);
+        Assert.Equal(as10.AddMinutes(55), RegraDoDiaDaSessao.MomentoDoFim(ag, agora));
+        ag.InicioAtendimentoEm = agora; // entrada carimbada fora do dia não é fato do dia 21
+        Assert.Equal(as10.AddMinutes(50), RegraDoDiaDaSessao.MomentoDoFim(ag, agora));
+
+        var tarde = new Agendamento { DataHora = Dia21.ToDateTime(new TimeOnly(23, 40)), DuracaoMinutos = 50 };
+        Assert.Equal(Dia21.ToDateTime(new TimeOnly(23, 59)), RegraDoDiaDaSessao.MomentoDoFim(tarde, agora));
+
+        var noDia = Dia21.ToDateTime(new TimeOnly(18, 0));
+        Assert.Equal(noDia, RegraDoDiaDaSessao.MomentoDoFim(ag, noDia));
+    }
+
     [Fact]
     public void O_31_concluido_em_01_nao_vai_para_o_mes_seguinte()
     {
@@ -202,5 +226,37 @@ public sealed class EvolucaoPendenteTests : IDisposable
         Assert.True(ProducaoPeloAtendimento.ContaComoSessao(await _db.Atendimentos.AsNoTracking()
             .Include(a => a.Codigos).Include(a => a.Paciente).SingleAsync(a => a.Id == atendimento.Id)));
         Assert.Empty(await new ConsultorioService(_repo).RegistrosPendentesAsync(hoje, medica));
+    }
+
+    /// <summary>
+    /// D189 (homologação do PR 112): o paciente entrou na sala ontem às 10:35 e ninguém encerrou. Concluída
+    /// hoje, a sessão grava o fim ontem, às 10:35 + 50 min, e o "aconteceu" continua sendo a entrada na sala.
+    /// Antes, o fim era a hora da conclusão e a sessão "durava" 47 h.
+    /// </summary>
+    [Fact]
+    public async Task D189_concluir_hoje_a_sessao_de_ontem_grava_o_fim_no_dia_dela()
+    {
+        var (medica, paciente) = await CadastroAsync();
+        var ontem = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
+        var h = await HorarioAsync(medica, paciente, ontem.ToDateTime(new TimeOnly(10, 30)), chegou: true);
+        var entrou = ontem.ToDateTime(new TimeOnly(10, 35));
+        h.InicioAtendimentoEm = entrou;
+        h.DuracaoMinutos = 50;
+        await _db.SaveChangesAsync();
+
+        await new ProntuarioService(_repo).SalvarAsync(new Evolucao
+        {
+            PacienteId = paciente, ProfissionalId = medica, AgendamentoId = h.Id, Data = ontem,
+            TextoEvolucao = "Sessão de acupuntura sem intercorrências."
+        }, "dra.ficticia");
+        var fim = await new AgendaService(_repo, new(_repo)).ConcluirAtendimentoClinicoAsync(h.Id, "dra.ficticia");
+        _db.ChangeTracker.Clear();
+
+        var gravado = await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.Id == h.Id);
+        Assert.Equal(StatusAgendamento.Realizado, gravado.Status);
+        Assert.Equal(entrou.AddMinutes(50), gravado.FimAtendimentoEm);
+        Assert.Equal(50, gravado.DuracaoDoAtendimento(DateTime.Now));
+        var atendimento = await _db.Atendimentos.AsNoTracking().SingleAsync(a => a.Id == fim.Atendimento.Id);
+        Assert.Equal(entrou, atendimento.RealizadoEm);
     }
 }

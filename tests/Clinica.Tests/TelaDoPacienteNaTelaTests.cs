@@ -213,6 +213,27 @@ public class TelaDoPacienteNaTelaTests
         s.Cronometro.Should().Be("00:12:00");
     }
 
+    /// <summary>
+    /// D189 (homologação do PR 112): o paciente entrou na sala num dia anterior e ninguém encerrou.
+    /// Aberta hoje pelo Evoluir agora, a sessão não está "Em atendimento": a pílula diz o dia dela,
+    /// sem relógio, e o Finalizar continua lá para concluir a pendência.
+    /// </summary>
+    [Fact]
+    public void D189_sessao_de_dia_anterior_aberta_e_nao_encerrada_nao_corre_o_relogio()
+    {
+        var ontem = Horario(inicio: new DateTime(2026, 10, 17, 10, 35, 0));
+        ontem.DataHora = new DateTime(2026, 10, 17, 10, 30, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(ontem, Agora);
+
+        s.EmAtendimento.Should().BeFalse();
+        s.PodeIniciar.Should().BeFalse();
+        s.Cronometro.Should().BeNull();
+        s.Situacao.Should().Be("Sessão de 17/10/2026 às 10:30 — o atendimento não foi encerrado");
+        SessaoDoAtendimentoNaTela.PodeFinalizar(ontem, podeConcluirComAcesso: true).Should().BeTrue();
+        SessaoDoAtendimentoNaTela.RotuloFinalizar(ontem).Should().Be("Salvar e finalizar");
+    }
+
     [Fact]
     public void Encerrado_e_nao_concluido_pode_reabrir()
     {

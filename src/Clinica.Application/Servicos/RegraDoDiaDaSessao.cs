@@ -73,5 +73,21 @@ public static class RegraDoDiaDaSessao
         return NoDia(ag.FimAtendimentoEm) ?? NoDia(ag.InicioAtendimentoEm) ?? NoDia(ag.ChegadaEm) ?? ag.DataHora;
     }
 
+    /// <summary>
+    /// QUANDO o atendimento terminou, para o <c>Agendamento.FimAtendimentoEm</c> gravado na conclusão (D189,
+    /// homologação do PR 112). No dia da sessão é o agora, como sempre foi. Concluída num dia POSTERIOR (o
+    /// paciente entrou na sala ontem e ninguém encerrou), o fim é o início no dia do horário mais a duração do
+    /// horário: sem isso a sessão de 19/12 10:35 concluída em 21/12 09:30 durava 47 h. Sem entrada na sala
+    /// naquele dia, conta da hora marcada; o fim nunca passa do dia do horário.
+    /// </summary>
+    public static DateTime MomentoDoFim(Agendamento ag, DateTime agora)
+    {
+        var dia = ag.DataHora.Date;
+        if (agora.Date <= dia) return agora;
+        var inicio = ag.InicioAtendimentoEm is { } i && i.Date == dia ? i : ag.DataHora;
+        var fim = inicio.AddMinutes(ag.DuracaoEfetiva);
+        return fim.Date == dia ? fim : dia.AddDays(1).AddMinutes(-1);
+    }
+
     private static string Minuscula(string frase) => char.ToLowerInvariant(frase[0]) + frase[1..];
 }

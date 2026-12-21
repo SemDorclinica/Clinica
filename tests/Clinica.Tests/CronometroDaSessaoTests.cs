@@ -52,13 +52,26 @@ public class CronometroDaSessaoTests
             .Should().Be("01:04:22");
 
     /// <summary>
-    /// Atendimento de mais de um dia não existe — mas o visor não pode DAR A VOLTA e
+    /// Atendimento de mais de um dia não existe — mas a conta do visor não pode DAR A VOLTA e
     /// mostrar um número pequeno como se a consulta tivesse acabado de começar.
     /// </summary>
     [Fact]
-    public void Passando_de_um_dia_o_visor_continua_crescendo()
-        => CronometroDaSessao.De(EmAtendimento(), Entrada.AddHours(26).AddMinutes(3))
+    public void Passando_de_um_dia_a_conta_continua_crescendo()
+        => CronometroDaSessao.Formatar(TimeSpan.FromHours(26) + TimeSpan.FromMinutes(3))
             .Should().Be("26:03:00");
+
+    /// <summary>
+    /// D189 (homologação do PR 112): a sessão de ontem em que o paciente entrou na sala e
+    /// ninguém encerrou não está em curso. Aberta hoje pelo Evoluir agora, ela não tem visor;
+    /// antes ele mostrava 46:47:41.
+    /// </summary>
+    [Fact]
+    public void Sessao_de_dia_anterior_nao_tem_visor()
+    {
+        CronometroDaSessao.De(EmAtendimento(), Entrada.AddHours(9).AddMinutes(59)).Should().Be("09:59:00");
+        CronometroDaSessao.De(EmAtendimento(), Entrada.Date.AddDays(1).AddHours(9)).Should().BeNull();
+        CronometroDaSessao.De(EmAtendimento(), Entrada.AddHours(46).AddMinutes(47)).Should().BeNull();
+    }
 
     // ==================== Quando ele NÃO existe ====================
 
