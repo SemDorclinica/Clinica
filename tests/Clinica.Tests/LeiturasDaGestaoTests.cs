@@ -137,37 +137,6 @@ public sealed class LeiturasDaGestaoTests : IDisposable
         agora.Should().OnlyContain(a => a.Paciente!.FotoMiniatura == null && a.Paciente.Observacoes == null);
     }
 
-    [Fact]
-    public async Task Pendencias_da_Mesa_leem_codigos_dinheiro_e_tabela_uma_vez_e_a_conta_nao_muda()
-    {
-        // O que PendenciasDaMesa faz numa carga: as guias a pedir (o documento, D152) e os avisos, no mesmo escopo.
-        await PacienteComSessaoAsync("Paciente fictícia", Dia);
-        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.UnimedIntercambio), Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
-        await _db.SaveChangesAsync();
-        var codigo = _db.Codigos.First();
-        await new ContasService(_repo).LancarContaAsync(TipoLancamento.Entrada, "Guia", 50m, vencimento: Dia.AddDays(30));
-        var lancamento = _db.Lancamentos.First();
-        lancamento.CodigoFaturamentoId = codigo.Id;
-        await _db.SaveChangesAsync();
-
-        using var outro = Contexto();
-        var semMemoria = new PrevisaoDeRecebimentoService(new ClinicaRepositorio(outro), new PrecoConvenioService(new ClinicaRepositorio(outro)), new ParametrosService(new ClinicaRepositorio(outro)));
-        var esperadoGuias = await semMemoria.GuiasAPedirAsync(Dia);
-        var esperadoAvisos = await semMemoria.AvisosDoMesAsync(Dia);
-
-        var previsao = new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo));
-        _medidor.Consultas.Clear();
-        var guias = await previsao.GuiasAPedirAsync(Dia);
-        var avisos = await previsao.AvisosDoMesAsync(Dia);
-
-        guias.Should().BeEquivalentTo(esperadoGuias);
-        avisos.Should().BeEquivalentTo(esperadoAvisos);
-        guias.Should().Contain(g => g.Guia.PrecoDeTabela == 106.33m);
-        _medidor.Consultas.Count(q => q.Contains("FROM \"Lancamentos\"")).Should().Be(1,
-            "o dinheiro dos códigos uma vez; os avisos não leem dinheiro nenhum");
-        _medidor.Consultas.Count(q => q.Contains("FROM \"PrecosConvenio\"")).Should().Be(1);
-    }
-
     private void Conta(TipoLancamento tipo, StatusLancamento status, DateOnly vencimento, string? quem = null, DateOnly? pago = null)
         => _db.Lancamentos.Add(new LancamentoFinanceiro
         {
@@ -224,7 +193,7 @@ public sealed class LeiturasDaGestaoTests : IDisposable
     private static ContadoresDosSetoresService Contadores(ClinicaRepositorio repo, Clinica.Application.Abstracoes.ILeituraParalela? paralela = null)
     {
         var parametros = new ParametrosService(repo);
-        return new ContadoresDosSetoresService(new PendenciaService(repo, parametros), parametros,
+        return new ContadoresDosSetoresService(
             new PrevisaoDeRecebimentoService(repo, new PrecoConvenioService(repo), parametros),
             new ContasService(repo), new EstoqueService(repo), paralela);
     }
@@ -276,7 +245,7 @@ public sealed class LeiturasDaGestaoTests : IDisposable
             .And.ContainKey(ContadoresDosSetoresService.SetorConvenios);
         emFila[ContadoresDosSetoresService.SetorSaidas].Should().Be(1, "a conta que vence hoje ainda não é atraso");
         emParalelo.Should().Equal(emFila);
-        paralela.Blocos.Should().Be(4, "guias, convênios, contas e estoque, cada um no seu escopo");
+        paralela.Blocos.Should().Be(3, "convênios, contas e estoque, cada um no seu escopo (o de guias saiu em 21/12/2026)");
     }
 
     [Fact]

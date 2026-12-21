@@ -396,14 +396,11 @@ public class AvisosDeConfirmacaoTests : IDisposable
         var financeiro = new FinanceiroService(_repo);
         var contas = new ContasService(_repo);
         var parametros = new ParametrosService(_repo);
-        var pendencias = new PendenciaService(_repo, parametros);
         return new PainelDirecaoService(
             _repo, financeiro, contas,
             new RecebiveisService(_repo),
             new FechamentoCaixaService(_repo),
-            pendencias,
             new InadimplenciaService(_repo, financeiro),
-            new ReceitaGlosadaService(_repo, financeiro),
             new MetaService(_repo, financeiro, new IndicadoresService(_repo, parametros)),
             new OrcamentoService(_repo, contas),
             new ConsultorioService(_repo),

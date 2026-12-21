@@ -13,8 +13,9 @@ namespace Clinica.Application.Servicos;
 /// (<see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/>), da meta e da DRE — com a data de
 /// recebimento pelo prazo do convênio ("sem prazo" quando não há). O que o convênio já pagou pelo mês
 /// (Demonstrativos) é mostrado à parte e nunca somado ao produzido. Guia, baixa e lançamento ligado ao
-/// código não mudam número nenhum daqui; as guias como documento (o que pedir ao paciente) continuam em
-/// <see cref="GuiasAPedirAsync"/>.
+/// código não mudam número nenhum daqui. Desde 21/12/2026 a Mesa abre na previsão de RECEBIMENTO do mês
+/// (<see cref="EntradaDoMesAsync"/>: particular e convênio, com o que já entrou), e as "guias a pedir ao
+/// paciente" saíram da Gestão (a guia continua só no app do Faturamento).
 /// </summary>
 public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, PrecoConvenioService precos, ParametrosService parametros)
 {
@@ -134,6 +135,25 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     }
 
     /// <summary>
+    /// A PREVISÃO DE RECEBIMENTO do mês de <paramref name="hoje"/>, o destaque da Mesa (regra em
+    /// <see cref="EntradaDoMes.Montar"/>): o particular que entrou e o que ainda vence no mês, e o convênio
+    /// que já pagou e o que o prazo traz para este mês pelos atendimentos × tabela. Nada de guia.
+    /// Os atendimentos são lidos para trás pela janela do maior prazo (<see cref="EntradaDoMes.JanelaDosAtendimentos"/>),
+    /// sem ler horários (quem atendeu não muda a previsão).
+    /// </summary>
+    public async Task<EntradaPrevistaNoMes> EntradaDoMesAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório).
+        var prazos = await parametros.PrazosDePagamentoAsync(ct);
+        var lancamentos = await repo.LancamentosNoPeriodoAsync(inicio, fim, ct: ct);
+        var atendimentos = await LerAtendimentosAsync(
+            inicio.AddDays(-EntradaDoMes.JanelaDosAtendimentos(prazos.Values)), fim, prazos, ct, horariosDoPeriodo: []);
+        return EntradaDoMes.Montar(hoje, lancamentos, atendimentos);
+    }
+
+    /// <summary>
     /// O que os convênios pagaram PELO MÊS de atendimento sem guia (o crédito registrado em
     /// Demonstrativos): entrada REALIZADA, com convênio, competência no mês e sem vínculo com atendimento,
     /// código, horário ou pacote — o que tem vínculo já está no recebido do próprio atendimento.
@@ -165,54 +185,6 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
             .Select(c => Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo(c))
             .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-
-    /// <summary>
-    /// As guias a pedir ao paciente que a Mesa e a Gestão › Pendências contam (homologação do PR 108, D152):
-    /// a MESMA leitura e a mesma regra de Faturamento › Pendências e baixas (<see cref="PendenciaService.Pendentes"/>,
-    /// sobre <c>CodigosEmAbertoAsync</c>), de TODOS os meses, até o maior limite das janelas (a semana pode
-    /// passar do fim do mês). <see cref="PendenciasDoMes.Montar"/> recorta Hoje, Semana e Mês. Antes a Gestão
-    /// lia só as guias do mês corrente e não tirava a não conformidade: em 01/01 as de dezembro sumiam dela e
-    /// continuavam no Faturamento.
-    /// </summary>
-    public async Task<IReadOnlyList<GuiaDetalhada>> GuiasAPedirAsync(DateOnly hoje, CancellationToken ct = default)
-    {
-        var ate = PendenciasDoMes.LimiteDaLeitura(hoje);
-        var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
-        var codigos = PendenciaService.Pendentes(await repo.CodigosEmAbertoAsync(ct), ate)
-            .Where(c => c.Atendimento?.Paciente is not null)
-            .ToList();
-        var lancamentos = codigos.Count == 0
-            ? []
-            : await repo.LancamentosDeCodigosAsync(codigos.Select(c => c.Id).ToList(), ct);
-        var porCodigo = lancamentos
-            .Where(l => l.CodigoFaturamentoId is not null && l.Tipo == TipoLancamento.Entrada)
-            .GroupBy(l => l.CodigoFaturamentoId!.Value)
-            .ToDictionary(g => g.Key, g => g.ToList());
-        return Montar(codigos, porCodigo, tabela);
-    }
-
-    private static List<GuiaDetalhada> Montar(
-        IReadOnlyList<CodigoFaturamento> codigos,
-        Dictionary<int, List<LancamentoFinanceiro>> porCodigo,
-        IReadOnlyList<PrecoConvenio> tabela)
-    {
-        return codigos.Select(c =>
-        {
-            var doCodigo = porCodigo.GetValueOrDefault(c.Id) ?? [];
-            var realizado = doCodigo.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
-            var previstos = doCodigo.Where(l => l.Status == StatusLancamento.Previsto).ToList();
-            var codigoConvenio = CodigoDoConvenio(c.Atendimento!.Paciente!);
-            var preco = PrecoConvenioService.Escolher(tabela.Where(p => p.Ativo), codigoConvenio, c.Tipo, c.Atendimento.Data, c.Especialidade);
-            var guia = new GuiaNaPrevisao(
-                c.Id, codigoConvenio, c.Baixado, realizado,
-                previstos.Count == 0 ? null : previstos.Sum(l => l.Valor),
-                previstos.Select(l => l.DataVencimento).Where(d => d is not null).DefaultIfEmpty(null).Min(),
-                preco?.Valor,
-                Eletro: c.Tipo == TipoCodigo.Eletroacupuntura);
-            return new GuiaDetalhada(guia, c.Atendimento.Data, c.Atendimento.Paciente!.Nome,
-                c.Atendimento.LancadoPor, AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), c.DataPrevistaFaturamento);
-        }).ToList();
-    }
 
     private static string CodigoDoConvenio(Paciente p) => p.ConvenioCodigo ?? p.Convenio.ToString();
 }

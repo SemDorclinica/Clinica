@@ -62,9 +62,10 @@ public sealed class CatalogoDaGestaoTests
     [Fact]
     public void A_tela_do_endereco_reabre_no_F5_so_para_quem_a_alcanca()
     {
-        var gerente = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: "auditoria-atendimento");
-        Assert.Equal("auditoria-atendimento", gerente.ChaveAtual);
-        Assert.Contains(gerente.Abas, a => a.Rotulo == "Atendimento");
+        // A aba "Metas" de Desempenho (a Auditoria do atendimento, que era a aba daqui, tem linha própria desde 21/12/2026).
+        var gerente = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: "metas");
+        Assert.Equal("metas", gerente.ChaveAtual);
+        Assert.Contains(gerente.Abas, a => a.Rotulo == "Metas");
         Assert.Null(gerente.FalhaDaTela);
 
         var recepcao = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { }, telaInicial: "acessos");
@@ -306,9 +307,9 @@ public sealed class CatalogoDaGestaoTests
         m.TextoPesquisa = "Auditoria do atendimento";
         var r = Assert.Single(m.ResultadosPesquisa);
         Assert.Equal("auditoria-atendimento", r.Alvo);
-        // Homologação R2 (R2-D3): o resultado tem o nome do MENU e o caminho ("Atendimento — em Desempenho").
-        Assert.Equal("Atendimento", r.Rotulo);
-        Assert.NotNull(r.Caminho);
+        // 21/12/2026: a Auditoria do atendimento saiu de dentro de Desempenho (que ficou com três abas) e tem
+        // linha própria na Gestão; o resultado tem o nome do MENU, sem caminho.
+        Assert.Equal("Auditoria do atendimento", r.Rotulo);
 
         m.TextoPesquisa = "auditoria";
         var alvos = m.ResultadosPesquisa.Select(x => (string)x.Alvo).ToList();
@@ -338,8 +339,11 @@ public sealed class CatalogoDaGestaoTests
     [Fact]
     public void Os_dois_catalogos_tem_as_mesmas_telas_so_a_barra_muda()
     {
-        // Menos a produção por GUIAS baixadas, que a v2 não carrega (dez/2026: "nada se baseia por guia").
-        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).Where(c => c != "producao").OrderBy(c => c),
+        // Menos o que a v2 não carrega: a produção por GUIAS baixadas (dez/2026: "nada se baseia por guia") e o
+        // faturamento de guias inteiro (21/12/2026: "Guias não é baseamento para nada"; segue no app Faturamento).
+        var foraDaV2 = new HashSet<string> { "producao", "faturamento-gerencial", "faturamento-resumo", "faturamento-pendencias",
+            "faturamento-guias", "faturamento-faturados", "faturamento-glosas", "faturamento-nc", "faturamento-tiss", "faturamento-relatorios" };
+        Assert.Equal(Catalogo.Todos.Select(i => i.Chave).Where(c => !foraDaV2.Contains(c)).OrderBy(c => c),
             CatalogoV2.Todos.Select(i => i.Chave).Where(c => !c.StartsWith("v2-")).OrderBy(c => c));
         // Quem não liga a chave segue com a Gestão e o Financeiro de sempre.
         Assert.Equal(["Gestão", "Financeiro", "Recepção", "Clínico"], Catalogo.Areas.Select(a => a.Rotulo));
@@ -351,8 +355,11 @@ public sealed class CatalogoDaGestaoTests
         // A Agenda da Recepção é a única segunda porta, e é pedida (Lucas, 18/12/2026: "Volte a agenda para o
         // grupo recepção também"): o dia do balcão aparece na Recepção e no setor Agenda da Gestão.
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto && i.Chave != "agenda").SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
-        foreach (var nova in new[] { "gestao-pendencias", "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
+        foreach (var nova in new[] { "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
             Assert.Contains(nova, abas);
+        // 21/12/2026: a Pendências (guias a pedir ao paciente) saiu da Gestão, nas duas barras.
+        Assert.Null(CatalogoV2.ItemDe("gestao-pendencias"));
+        Assert.Null(Catalogo.ItemDe("gestao-pendencias"));
         Assert.Empty(abas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         Assert.DoesNotContain(CatalogoV2.Areas.SelectMany(a => a.Itens), c => c is "direcao-dinheiro" or "faturamento-resumo" or "precos");
     }
@@ -384,16 +391,20 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
-    public void O_v2_tem_dez_setores_de_ate_seis_abas_e_os_rotulos_dizem_o_que_tem_dentro()
+    public void O_v2_tem_nove_setores_de_ate_seis_abas_e_os_rotulos_dizem_o_que_tem_dentro()
     {
-        // Rev. 6 (#15): dez setores na barra da Gestão, até seis abas cada, para caber em uma linha a 1366 e a 1024 px.
+        // Rev. 6 (#15): setores na barra da Gestão, até seis abas cada, para caber em uma linha a 1366 e a 1024 px.
+        // 21/12/2026: o setor Guias saiu (eram dez).
         var setores = CatalogoV2.Areas[0].Itens.Select(c => CatalogoV2.ItemDe(c)!).ToList();
         Assert.Equal(
-            ["Visão geral", "Agenda", "Entradas", "Saídas", "Guias", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
+            ["Visão geral", "Agenda", "Entradas", "Saídas", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
             setores.Select(s => s.Rotulo));
         foreach (var setor in setores)
             Assert.True(setor.Abas.Length is >= 1 and <= 6, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
-        Assert.Contains(CatalogoV2.ItemDe("v2-guias")!.Abas, a => a.Chave == "faturamento-tiss");
+        Assert.Null(CatalogoV2.ItemDe("v2-guias"));
+        // Equipe e repasse: "Repasse do mês" e "Regras de repasse" viraram uma aba só, "Repasse".
+        Assert.Equal(["Profissionais e salas", "Apuração", "Repasse", "Folgas e férias"],
+            CatalogoV2.ItemDe("v2-equipe-repasse")!.Abas.Select(a => a.Rotulo));
         Assert.Contains(CatalogoV2.ItemDe("v2-convenios")!.Abas, a => a.Chave == "prazos-convenio");
         // Campanhas, De onde vêm e Comissão saíram da Gestão e moram no Relacionamento da Recepção.
         Assert.Null(CatalogoV2.ItemDe("v2-campanhas"));
@@ -413,17 +424,20 @@ public sealed class CatalogoDaGestaoTests
             // Os compostos antigos: cada aba deles virou aba de um setor v2.
             ["conformidade"] = "composto", ["consultorio-agenda"] = "composto",
             ["direcao-administracao"] = "composto", ["direcao-dinheiro"] = "composto", ["direcao-pacientes"] = "composto",
-            ["direcao-producao"] = "composto", ["estoque"] = "composto", ["faturamento-gerencial"] = "composto",
+            ["direcao-producao"] = "composto", ["direcao-rentabilidade"] = "composto", ["estoque"] = "composto",
             ["financeiro-caixa"] = "composto", ["financeiro-contas"] = "composto", ["financeiro-recebimentos"] = "composto",
             ["precos"] = "composto",
             // Recortes: a tela inteira virou abas (A receber, A pagar) ou mora dentro de outra (o fluxo na Projeção).
             ["contas"] = "A receber e A pagar", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
             // D47: a aba "Caixa do dia" abre o mesmo Caixa em Hoje; o Mês é um clique dentro dela.
             ["caixa"] = "dentro do Caixa do dia",
-            // Segunda porta da mesma pergunta pela guia: a Gestão mostra pelo atendimento.
-            ["faturamento-resumo"] = "Consultar guias",
             // A produção por GUIAS baixadas nem existe na v2 (dez/2026): a Gestão mede pela "Produção pela tabela".
             ["producao"] = "fora da v2",
+            // O faturamento de guias inteiro (21/12/2026: "Guias não é baseamento para nada"): segue no app Faturamento.
+            ["faturamento-gerencial"] = "fora da v2", ["faturamento-resumo"] = "fora da v2",
+            ["faturamento-pendencias"] = "fora da v2", ["faturamento-guias"] = "fora da v2", ["faturamento-faturados"] = "fora da v2",
+            ["faturamento-glosas"] = "fora da v2", ["faturamento-nc"] = "fora da v2", ["faturamento-tiss"] = "fora da v2",
+            ["faturamento-relatorios"] = "fora da v2",
             // Uma vez só, na implantação: atalho da Administração (D23).
             ["importar-pacientes"] = "uso de uma vez",
         };
@@ -501,7 +515,11 @@ public sealed class CatalogoDaGestaoTests
     [Fact]
     public void A_regra_da_chave_e_a_mesma_do_app()
     {
-        Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(null, "ana"));
+        // 21/12/2026: a v2 é o PADRÃO. Sem chave vale para todos; "desligado" volta ao menu de antes.
+        Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario(null, "ana"));
+        Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("", "ana"));
+        Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("desligado", "ana"));
+        Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("v1", "ana"));
         Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("todos", "ana"));
         Assert.True(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana; bia", "BIA"));
         Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeParaUsuario("ana", "caio"));
@@ -519,7 +537,8 @@ public sealed class CatalogoDaGestaoTests
             var gerente = perfil == PerfilAcesso.Gerente;
             Assert.Equal(gerente, Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("todos", "ana", perfil));
             Assert.Equal(gerente, Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("ana; bia", "ANA", perfil));
-            Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(null, "ana", perfil));
+            Assert.Equal(gerente, Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(null, "ana", perfil));
+            Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("desligado", "ana", perfil));
             Assert.False(Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb("bia", "ana", perfil));
         }
     }

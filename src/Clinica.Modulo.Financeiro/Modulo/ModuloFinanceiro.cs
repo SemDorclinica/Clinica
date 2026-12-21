@@ -196,10 +196,9 @@ public sealed class ModuloFinanceiro : IModuloApp
             Chave = ChaveRepasseDoMes, Rotulo = "Repasse do m\u00EAs", Glifo = "\uE72D", Icone = "repasse",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
-        // Repasse médico (nov/2026): sem linha própria no menu do Financeiro — chega-se a ela pelo
-        // botão "Regras de repasse" do Repasse do mês (uma porta por pergunta: o financeiro
-        // pergunta "quanto pagar", e a tabela é o porquê do número). `Oculto` não bloqueia a
-        // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
+        // Regras de repasse (nov/2026): sem linha própria no menu. Desde 21/12/2026 as regras moram no
+        // Repasse do mês (uma tela, uma porta) e a chave antiga abre a MESMA tela. `Oculto` não bloqueia a
+        // rota: o NavegarAsync de quem ainda a chama continua abrindo.
         new ItemMenuModulo
         {
             Chave = ChaveRepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
@@ -331,7 +330,8 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
         ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
         ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
-        ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
+        // As regras de repasse moram no Repasse do mês (21/12/2026): a chave antiga abre a MESMA tela.
+        ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),
         ChavePlanoContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.PlanoDeContas), servicos),
         // Tela do shell, ESTÁTICA: conteúdo literal, sem ViewModel — não há o que resolver.

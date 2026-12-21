@@ -60,30 +60,6 @@ public sealed record ReguaDoMes(
     public bool SeloEmRisco => TemMeta && Recebido < Meta && Projecao is { } p && p < Meta;
 }
 
-/// <summary>
-/// O cartão "Guias a pedir ao paciente" (decisão da direção, 18/12/2026: sempre atendimento, nunca guia;
-/// a guia só serve para cobrar do paciente o que ele ficou devendo). <paramref name="Total"/> é o de HOJE, o
-/// mesmo de Guias › Pendências e baixas e da Gestão › Pendências em Hoje (D152); <paramref name="AindaNoPrazo"/>
-/// é o que o Mês acrescenta, de prazo futuro, e fica fora do total.
-/// </summary>
-public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido, int AindaNoPrazo = 0)
-{
-    public string Nota
-    {
-        get
-        {
-            var vencidas = ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
-            // O número é o de hoje (D152); a de prazo futuro não está nele, e a nota diz quantas o mês acrescenta.
-            return AindaNoPrazo switch
-            {
-                <= 0 => vencidas,
-                1 => $"{vencidas} · mais 1 no prazo até o fim do mês",
-                var n => $"{vencidas} · mais {n} no prazo até o fim do mês"
-            };
-        }
-    }
-}
-
 /// <summary>A ocupação de um profissional hoje, para a lista "Hoje na agenda".</summary>
 public sealed record OcupacaoNaMesa(string Profissional, double? Ocupacao, int Atendidos, int Marcados);
 
@@ -148,22 +124,23 @@ public static class MesaDaDirecaoNaTela
 
     /// <summary>
     /// Para onde cada assunto leva. As chaves são as do menu da suíte (<c>ChavesSuite</c> e as
-    /// dos módulos); <c>MesaDaDirecaoTests</c> fixa cada uma.
+    /// dos módulos); <c>MesaDaDirecaoTests</c> fixa cada uma. O terceiro valor é o SETOR onde a
+    /// porta mora no menu da direção (21/12/2026: "Financeiro" saiu do Gerente; os setores são
+    /// Entradas, Saídas, Estoque e compras, Resultados e projeções). Glosa e receita glosada
+    /// saíram da pauta: a Gestão não se baseia em guia.
     /// </summary>
     public static (string Chave, string Acao, string Modulo) Destino(AssuntoDirecao assunto) => assunto switch
     {
-        AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Financeiro"),
-        // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos, e a
-        // receita de guia glosada se cancela no Caixa, com motivo.
+        AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Estoque e compras"),
+        // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos.
         AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
-        AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Financeiro"),
-        AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Financeiro"),
-        AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Financeiro"),
-        AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Financeiro"),
-        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Financeiro"),
-        AssuntoDirecao.ReceitaGlosada => ("caixa", "Ver no caixa", "Financeiro"),
-        AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),
-        AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Dinheiro"),
+        AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Saídas"),
+        AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Saídas"),
+        AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Entradas"),
+        AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Entradas"),
+        AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Entradas"),
+        AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Resultados e projeções"),
+        AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Resultados e projeções"),
         // D153: a MESMA lista do cartão "Sessões sem evolução" — a da clínica inteira (a porta da equipe,
         // D69) —, não o Meu dia de quem olha: o número do alerta é o da clínica.
         AssuntoDirecao.ProntuarioEmAberto => ("agenda-sem-evolucao", "Ver sessões", "Agenda"),
@@ -171,23 +148,8 @@ public static class MesaDaDirecaoNaTela
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),
         AssuntoDirecao.LembretesSemResposta => ("agenda-confirmacoes", "Ver confirmações", "Recepção"),
-        // D1: "Ver glosas" abre Glosas e recursos, não o Resumo do faturamento.
-        AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-glosas", "Ver glosas", "Faturamento"),
-        _ => ("faturamento-gerencial", "Ver faturamento", "Faturamento")
+        _ => ("painel-direcao", "Abrir a mesa", "Visão geral")
     };
-
-    /// <summary>
-    /// As guias a pedir ao paciente (D152): o número principal é o de HOJE — o mesmo de Faturamento › Pendências
-    /// e baixas e da Gestão › Pendências em Hoje, de todos os meses —, com a parte de prazo vencido; a nota diz
-    /// quantas o Mês ainda acrescenta, de prazo futuro. Nada de baixa nem de receita entra aqui.
-    /// </summary>
-    public static GuiasAPedirNaMesa GuiasAPedir(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
-    {
-        var deHoje = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje);
-        var doMes = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
-        return new GuiasAPedirNaMesa(deHoje.Count, deHoje.Count(p => p.Prazo == SituacaoDoPrazo.Vencida),
-            PendenciasDoMes.AindaNoPrazo(doMes, hoje));
-    }
 
     /// <summary>A frase da variação contra o mesmo trecho do mês anterior. Nula sem base.</summary>
     public static string? FraseVariacao(double? variacao) => variacao switch

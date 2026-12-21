@@ -14,7 +14,8 @@ namespace Clinica.Tests;
 /// <summary>
 /// Homologação do PR 108 (D46): Pendências e Previsão e recebimento tinham, cada uma, um cartão
 /// "Sem preço" que conta coisas diferentes (guias numa, atendimentos na outra). Cada cartão diz
-/// no nome o que conta.
+/// no nome o que conta. A Pendências da Mesa saiu em 21/12/2026 (a Gestão não se baseia em guia);
+/// fica o cartão da Previsão, que conta atendimentos.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class CartoesSemPrecoBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -34,7 +35,6 @@ public sealed class CartoesSemPrecoBlazorTests : IClassFixture<BancoDasTelas>, I
     public void Dispose() => new SessaoUsuario().Entrar(new UsuarioSistema());
 
     [Theory]
-    [InlineData(typeof(Clinica.Ui.Blazor.Telas.PendenciasDaMesa), PendenciasDoMes.RotuloSemPreco)]
     [InlineData(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), DemonstrativosDoMes.RotuloSemPreco)]
     public void D46_o_cartao_sem_preco_diz_no_nome_o_que_conta(Type tela, string rotulo)
     {
@@ -45,7 +45,6 @@ public sealed class CartoesSemPrecoBlazorTests : IClassFixture<BancoDasTelas>, I
         var rotulos = corte.FindAll(".kpi-rotulo-texto").Select(r => r.TextContent.Trim()).ToList();
         Assert.Contains(rotulo, rotulos);
         Assert.DoesNotContain("Sem preço", rotulos);
-        Assert.NotEqual(PendenciasDoMes.RotuloSemPreco, DemonstrativosDoMes.RotuloSemPreco);
     }
 
     private TestContext Contexto()

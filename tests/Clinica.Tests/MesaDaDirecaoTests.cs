@@ -17,8 +17,8 @@ public sealed class MesaDaDirecaoTests
         IReadOnlyList<AlertaDirecao>? alertas = null, decimal? anterior = 75_000m) =>
         new(Hoje, entradas, 62_840m, anterior,
             new ResumoContas(0, 0, 0, 0, 0), new ResumoRecebiveis(0, 0, 0, null),
-            0, 0, 0, 0, 0, 0,
-            metas ?? [], 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0,
+            metas ?? [], 0, 0, 0,
             alertas ?? [], []);
 
     private static MetaApurada MetaFaturamento(decimal alvo, decimal? realizado, decimal? projecao, int? profissional = null, string? segmento = null) =>
@@ -82,13 +82,14 @@ public sealed class MesaDaDirecaoTests
         var pauta = MesaDaDirecaoNaTela.Pauta(Painel(alertas:
         [
             new AlertaDirecao(AssuntoDirecao.ProntuarioEmAberto, "9 sessões sem evolução", "", GravidadeDirecao.Aviso),
-            new AlertaDirecao(AssuntoDirecao.GlosasAVencer, "3 glosas a vencer", "", GravidadeDirecao.Perigo),
+            new AlertaDirecao(AssuntoDirecao.ContasVencidas, "3 contas a pagar vencidas", "", GravidadeDirecao.Perigo),
             new AlertaDirecao(AssuntoDirecao.MetaEmRisco, "Meta em risco", "", GravidadeDirecao.Info)
         ]));
 
-        Assert.Equal([AssuntoDirecao.GlosasAVencer, AssuntoDirecao.ProntuarioEmAberto, AssuntoDirecao.MetaEmRisco],
+        Assert.Equal([AssuntoDirecao.ContasVencidas, AssuntoDirecao.ProntuarioEmAberto, AssuntoDirecao.MetaEmRisco],
             pauta.Select(i => i.Assunto));
-        Assert.Equal("faturamento-glosas", pauta[0].ChaveDestino); // D1: Glosas e recursos
+        Assert.Equal("contas", pauta[0].ChaveDestino);
+        Assert.Equal("Saídas", pauta[0].Modulo); // 21/12/2026: o setor da direção, nunca "Financeiro"
         // D153: a pauta leva à mesma lista do cartão "Sessões sem evolução" (a da clínica).
         Assert.Equal("agenda-sem-evolucao", pauta[1].ChaveDestino);
         Assert.Equal("metas", pauta[2].ChaveDestino);
@@ -133,35 +134,4 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal(0.75, lista[0].Ocupacao!.Value, 3);
         Assert.Null(lista[2].Ocupacao);
     }
-
-    /// <summary>
-    /// O cartão "Guias a pedir ao paciente" (D152): o número é o de HOJE — o de Guias › Pendências e baixas,
-    /// vencidas e as que vencem hoje —, e a nota diz quantas o Mês ainda acrescenta, de prazo futuro. A guia
-    /// paga sem baixa continua a pedir (ela também está em Pendências e baixas); a de prazo depois do mês, não.
-    /// </summary>
-    [Fact]
-    public void Guias_a_pedir_contam_hoje_e_a_nota_diz_o_que_o_mes_acrescenta()
-    {
-        var hoje = new DateOnly(2026, 12, 17);
-        var guias = new List<GuiaDetalhada>
-        {
-            G(1, false, 0m, hoje.AddDays(-3)),          // a pedir, prazo vencido
-            G(2, false, 0m, hoje.AddDays(2)),           // no prazo: só o Mês acrescenta
-            G(3, false, 0m, hoje.AddDays(20)),          // prazo depois do mês: fora
-            G(4, false, 100m, hoje.AddDays(-1)),        // paga sem baixa: a pedir, vencida
-        };
-
-        var conta = MesaDaDirecaoNaTela.GuiasAPedir(guias, hoje);
-
-        Assert.Equal(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje).Count, conta.Total);
-        Assert.Equal(2, conta.Total);
-        Assert.Equal(2, conta.ComPrazoVencido);
-        Assert.Equal(1, conta.AindaNoPrazo);
-        Assert.Equal("2 com prazo vencido · mais 1 no prazo até o fim do mês", conta.Nota);
-        Assert.Equal("Paga · falta a baixa", PendenciasDoMes.FraseDoPrazo(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje).Single(p => p.Guia.Guia.CodigoId == 4)));
-    }
-
-    private static GuiaDetalhada G(int id, bool baixada, decimal recebido, DateOnly prazo) =>
-        new(new GuiaNaPrevisao(id, "Unimed", baixada, recebido, null, null, 80m),
-            new DateOnly(2026, 12, 10), "Paciente Fictício", "recepcao", "Sessão", prazo);
 }

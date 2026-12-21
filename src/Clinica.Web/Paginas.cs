@@ -234,8 +234,7 @@ public static class Paginas
                 <div class="suave">{p.TotalDevidoPorPacientes:C}</div></div>
               <div class="cartao"><div class="rotulo">Sessões sem evolução</div>
                 <div class="valor">{p.SessoesSemEvolucao}</div>
-                <div class="suave">Controle desde {PoliticaRegistroPendente.DataInicio:dd/MM/yyyy} ·
-                  {p.SessoesSemEvolucaoComGuia} já com guia</div></div>
+                <div class="suave">Controle desde {PoliticaRegistroPendente.DataInicio:dd/MM/yyyy}</div></div>
             </div>
             {alertas}
             """;
