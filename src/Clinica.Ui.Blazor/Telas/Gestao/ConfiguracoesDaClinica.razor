@@ -960,7 +960,20 @@
         }
     }
 
+    // O que cada bloco viu ao abrir: o Salvar grava só o que ESTA tela mudou (MudancasDaTela), e recusa o campo que outra
+    // pessoa mudou no meio com outro valor.
     private DadosDaClinica? _clinicaComoAbriu;
+    private LidoOperacao? _operacaoComoAbriu;
+    private LidoFaturamento? _faturamentoComoAbriu;
+    private LidoPublicacao? _publicacaoComoAbriu;
+    private LidoConclusao? _conclusaoComoAbriu;
+    private SituacaoDaCopia? _copiaComoAbriu;
+    private string? _crmComoAbriu, _safeIdClientIdComoAbriu;
+    private string _safeIdAmbienteComoAbriu = "producao", _modalidadesComoAbriu = string.Empty;
+
+    /// <summary>As modalidades marcadas como um valor só, para comparar o que abriu, o que está na tela e o que há no banco.</summary>
+    private static string Marcadas(IEnumerable<OpcaoEnfermagem> opcoes)
+        => string.Join('|', opcoes.Where(o => o.Selecionada).Select(o => o.Codigo).Order(StringComparer.Ordinal));
 
     private void PublicarClinica(LidoClinica l)
     {
@@ -973,6 +986,7 @@
 
     private void PublicarOperacao(LidoOperacao l)
     {
+        _operacaoComoAbriu = l;
         _jornada = l.Jornada.ToString(CultureInfo.InvariantCulture);
         _recall = l.Recall.ToString(CultureInfo.InvariantCulture);
         _carimbadora = l.Carimbadora;
@@ -983,6 +997,7 @@
 
     private void PublicarFaturamento(LidoFaturamento l)
     {
+        _faturamentoComoAbriu = l;
         _janela = l.Janela.ToString(CultureInfo.InvariantCulture);
         _glosa = l.Glosa.ToString(CultureInfo.InvariantCulture);
         _rodada = l.Rodada.ToString(CultureInfo.InvariantCulture);
@@ -993,6 +1008,8 @@
 
     private void PublicarConclusao(LidoConclusao l)
     {
+        _conclusaoComoAbriu = l;
+        _modalidadesComoAbriu = Marcadas(l.Modalidades); // em texto: as opções da tela são estas mesmas, e mudam no clique
         _modalidadesEnfermagem = l.Modalidades;
         _conclusaoAutomatica = _ligarConclusao = l.Automatica;
         _prazoGravado = l.Horas;
@@ -1004,13 +1021,15 @@
     private void PublicarSafeId((string? ClientId, string? ClientSecret, string? Ambiente) l)
     {
         _safeIdVemDoAmbiente = ConfiguracaoSafeID.DoAmbiente() is not null;
-        _safeIdClientId = l.ClientId;
+        _safeIdClientId = _safeIdClientIdComoAbriu = l.ClientId;
         _safeIdTemSegredo = !string.IsNullOrWhiteSpace(l.ClientSecret);
         _safeIdConfigurado = _safeIdVemDoAmbiente || (!string.IsNullOrWhiteSpace(l.ClientId) && _safeIdTemSegredo);
-        _safeIdAmbiente = ConfiguracaoSafeID.EhHomologacao(l.Ambiente) ? "homologacao" : "producao";
+        _safeIdAmbiente = _safeIdAmbienteComoAbriu = AmbienteSafeId(l.Ambiente);
         _safeIdSegredo = string.Empty;
         _pendSafeId = false;
     }
+
+    private static string AmbienteSafeId(string? gravado) => ConfiguracaoSafeID.EhHomologacao(gravado) ? "homologacao" : "producao";
 
     private async Task SalvarSafeIdAsync()
     {
@@ -1021,14 +1040,18 @@
             // O segredo gravado é relido AQUI e mantido quando o campo fica em branco; ele nunca volta à tela.
             var gravado = await p.ObterCredenciaisSafeIDAsync();
             var segredo = string.IsNullOrWhiteSpace(_safeIdSegredo) ? gravado.ClientSecret : _safeIdSegredo;
-            var clientId = string.IsNullOrWhiteSpace(_safeIdClientId) ? null : _safeIdClientId;
+            var m = new MudancasDaTela();
+            var id = m.Valor(_safeIdClientId, _safeIdClientIdComoAbriu, gravado.ClientId, "o client_id do SafeID");
+            var ambiente = m.Valor(_safeIdAmbiente, _safeIdAmbienteComoAbriu, AmbienteSafeId(gravado.Ambiente), "o ambiente do SafeID");
+            m.Conferir();
+            var clientId = string.IsNullOrWhiteSpace(id) ? null : id;
             if (clientId is not null && string.IsNullOrWhiteSpace(segredo))
             {
                 Dizer(Area.Integracoes, "Informe o client_secret junto com o client_id.", erro: true, Bloco.SafeId);
                 return null;
             }
             // Apagar o client_id desliga o SafeID por inteiro: o segredo sai junto.
-            await p.SalvarCredenciaisSafeIDAsync(clientId, clientId is null ? null : segredo, _safeIdAmbiente);
+            await p.SalvarCredenciaisSafeIDAsync(clientId, clientId is null ? null : segredo, ambiente);
             PublicarSafeId(await p.ObterCredenciaisSafeIDAsync());
             return clientId is null
                 ? "SafeID desligado: ao assinar, só o A1 aparece."
@@ -1038,12 +1061,13 @@
 
     private void PublicarCrm(string? endereco)
     {
-        _enderecoCrm = endereco;
+        _enderecoCrm = _crmComoAbriu = endereco;
         _pendCrm = false;
     }
 
     private void PublicarPublicacao(LidoPublicacao l)
     {
+        _publicacaoComoAbriu = l;
         _dominio = l.Dominio;
         _diasPublicacao = l.Dias.ToString(CultureInfo.InvariantCulture);
         _armVemDoAmbiente = l.VemDoAmbiente;
@@ -1056,6 +1080,7 @@
 
     private void PublicarBackup(SituacaoDaCopia s)
     {
+        _copiaComoAbriu = s;
         _pastaBackup = s.Pasta ?? string.Empty;
         _intervaloBackup = s.IntervaloDias.ToString(CultureInfo.InvariantCulture);
         _copiasBackup = s.CopiasAGuardar.ToString(CultureInfo.InvariantCulture);
@@ -1131,8 +1156,15 @@
             return;
         await GravarAsync(Area.Atendimento, Bloco.Unico, "regras de conclusão", async sp =>
         {
+            var banco = await LerConclusaoAsync(sp);
+            var abriu = _conclusaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var marcadas = m.Valor(Marcadas(_modalidadesEnfermagem), _modalidadesComoAbriu, Marcadas(banco.Modalidades), "as modalidades que exigem enfermagem");
+            ligar = m.Valor(ligar, abriu.Automatica, banco.Automatica, "a conclusão automática");
+            horas = m.Valor(horas, abriu.Horas, banco.Horas, "o prazo da conclusão");
+            m.Conferir();
             await sp.GetRequiredService<PoliticaConclusaoService>().SalvarAsync(
-                _modalidadesEnfermagem.Where(m => m.Selecionada).Select(m => m.Codigo).ToArray(),
+                marcadas.Split('|', StringSplitOptions.RemoveEmptyEntries),
                 ligar, horas, SessaoUsuario.Atual.UsuarioId);
             PublicarConclusao(await LerConclusaoAsync(sp));
             (_pendencias, _resumoPendencias) = await LerPendenciasAsync(sp);
@@ -1173,15 +1205,21 @@
         await GravarAsync(Area.Operacao, Bloco.Unico, "operação", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
-            await p.SalvarJornadaDiariaAsync(op.JornadaMinutos);
-            await p.SalvarDiasInatividadeRecallAsync(op.DiasInatividadeRecall);
-            await p.SalvarCarimbadoraDeTempoAsync(op.CarimbadoraDeTempo);
-            // Só quando MUDOU: ligar dispara o backfill do RealizadoEm.
-            if (ConfiguracoesDaClinicaNaTela.GravarGuiaNoAgendamento(_guiaNoAgendamento, _guiaGravada))
-                await p.DefinirGuiaNoAgendamentoAsync(_guiaNoAgendamento);
-            // Idem: a chave da trava só é regravada quando mudou.
-            if (_travaDeConsulta != _travaGravada)
-                await p.DefinirTravaDeConsultaAsync(_travaDeConsulta);
+            var banco = await LerOperacaoAsync(p);
+            var abriu = _operacaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var jornada = m.Valor(op.JornadaMinutos, abriu.Jornada, banco.Jornada, "a jornada diária");
+            var recall = m.Valor(op.DiasInatividadeRecall, abriu.Recall, banco.Recall, "os dias do recall");
+            var carimbadora = m.Valor(op.CarimbadoraDeTempo, abriu.Carimbadora, banco.Carimbadora, "a carimbadora de tempo");
+            var guia = m.Valor(_guiaNoAgendamento, _guiaGravada, banco.Guia, "o registro na marcação");
+            var trava = m.Valor(_travaDeConsulta, _travaGravada, banco.Trava, "a trava de consulta");
+            m.Conferir();
+            // Só o que MUDOU é regravado: ligar o registro na marcação dispara o backfill do RealizadoEm.
+            if (jornada != banco.Jornada) await p.SalvarJornadaDiariaAsync(jornada);
+            if (recall != banco.Recall) await p.SalvarDiasInatividadeRecallAsync(recall);
+            if (!MudancasDaTela.Igual(carimbadora, banco.Carimbadora)) await p.SalvarCarimbadoraDeTempoAsync(carimbadora);
+            if (guia != banco.Guia) await p.DefinirGuiaNoAgendamentoAsync(guia);
+            if (trava != banco.Trava) await p.DefinirTravaDeConsultaAsync(trava);
             PublicarOperacao(await LerOperacaoAsync(p));
             return "Regras da agenda e da marcação salvas.";
         });
@@ -1198,10 +1236,19 @@
         await GravarAsync(Area.Faturamento, Bloco.Unico, "regras de faturamento", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
-            await p.SalvarJanelaAlertaConsultaAsync(prazos.JanelaAlertaConsultaDias);
-            await p.SalvarPrazoRecursoGlosaAsync(prazos.PrazoRecursoGlosaDias);
-            await p.SalvarIntervaloRodadaPendenciasAsync(prazos.IntervaloRodadaPendenciasDias);
-            await p.SalvarRodadaAplicaAsync(_aplicaConsultas, _aplicaCarteirinhas);
+            var banco = await LerFaturamentoAsync(p);
+            var abriu = _faturamentoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var janela = m.Valor(prazos.JanelaAlertaConsultaDias, abriu.Janela, banco.Janela, "o alerta de consulta");
+            var glosa = m.Valor(prazos.PrazoRecursoGlosaDias, abriu.Glosa, banco.Glosa, "o recurso de glosa");
+            var rodada = m.Valor(prazos.IntervaloRodadaPendenciasDias, abriu.Rodada, banco.Rodada, "o prazo de decisão");
+            var consultas = m.Valor(_aplicaConsultas, abriu.Consultas, banco.Consultas, "a rodada das consultas");
+            var carteirinhas = m.Valor(_aplicaCarteirinhas, abriu.Carteirinhas, banco.Carteirinhas, "a rodada das carteirinhas");
+            m.Conferir();
+            if (janela != banco.Janela) await p.SalvarJanelaAlertaConsultaAsync(janela);
+            if (glosa != banco.Glosa) await p.SalvarPrazoRecursoGlosaAsync(glosa);
+            if (rodada != banco.Rodada) await p.SalvarIntervaloRodadaPendenciasAsync(rodada);
+            if (consultas != banco.Consultas || carteirinhas != banco.Carteirinhas) await p.SalvarRodadaAplicaAsync(consultas, carteirinhas);
             PublicarFaturamento(await LerFaturamentoAsync(p));
             return "Prazos do faturamento salvos.";
         });
@@ -1218,7 +1265,10 @@
                 Dizer(Area.Integracoes, "O endereço do CRM precisa ser https e sem caminho (ex.: https://crm.suaclinica.com.br).", erro: true, Bloco.Crm);
                 return null;
             }
-            await p.SalvarEnderecoDoCrmAsync(_enderecoCrm);
+            var m = new MudancasDaTela();
+            var endereco = m.Valor(_enderecoCrm, _crmComoAbriu, await p.ObterEnderecoDoCrmAsync(), "o endereço do CRM");
+            m.Conferir();
+            await p.SalvarEnderecoDoCrmAsync(endereco);
             PublicarCrm(await p.ObterEnderecoDoCrmAsync());
             return _enderecoCrm is null
                 ? "Endereço do CRM apagado: a aba WhatsApp da Recepção mostra como ligar."
@@ -1234,20 +1284,32 @@
             var p = sp.GetRequiredService<ParametrosService>();
             // O segredo gravado é relido AQUI, dentro do Salvar, e não guardado na tela.
             var segredoGravado = _armVemDoAmbiente ? null : (await p.ObterCredenciaisArmazenamentoAsync()).Segredo;
-            if (ConfiguracoesDaClinicaNaTela.LerPublicacao(_dominio, _diasPublicacao, _armEndpoint, _armRegiao, _armBucket,
-                    _armChave, _armSegredo, segredoGravado, _armVemDoAmbiente, out var erro) is not { } pub)
+            var banco = await LerPublicacaoAsync(p);
+            var abriu = _publicacaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var dominio = m.Valor(_dominio, abriu.Dominio, banco.Dominio, "o domínio de publicação");
+            var dias = m.Valor(_diasPublicacao, Dias(abriu), Dias(banco), "os dias no ar");
+            var endpoint = m.Valor(_armEndpoint, abriu.Endpoint, banco.Endpoint, "o endpoint do armazenamento");
+            var regiao = m.Valor(_armRegiao, abriu.Regiao, banco.Regiao, "a região do armazenamento");
+            var bucket = m.Valor(_armBucket, abriu.Bucket, banco.Bucket, "o balde do armazenamento");
+            var chave = m.Valor(_armChave, abriu.Chave, banco.Chave, "a chave do armazenamento");
+            m.Conferir();
+            if (ConfiguracoesDaClinicaNaTela.LerPublicacao(dominio, dias, endpoint, regiao, bucket,
+                    chave, _armSegredo, segredoGravado, _armVemDoAmbiente, out var erro) is not { } pub)
             {
                 Dizer(Area.Integracoes, erro!, erro: true, Bloco.Publicacao);
                 return null;
             }
-            await p.SalvarUrlPublicacaoAsync(pub.Dominio);
-            await p.SalvarDiasPublicacaoAsync(pub.Dias);
+            if (!MudancasDaTela.Igual(pub.Dominio, banco.Dominio)) await p.SalvarUrlPublicacaoAsync(pub.Dominio);
+            if (pub.Dias != banco.Dias) await p.SalvarDiasPublicacaoAsync(pub.Dias);
             if (pub.GravarCredenciais)
                 await p.SalvarCredenciaisArmazenamentoAsync(pub.Endpoint, pub.Regiao, pub.Bucket, pub.Chave, pub.Segredo);
             PublicarPublicacao(await LerPublicacaoAsync(p));
             return ConfiguracoesDaClinicaNaTela.FrasePublicacaoSalva(_armVemDoAmbiente);
         });
     }
+
+    private static string? Dias(LidoPublicacao l) => l.Dias.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Grava e apaga um arquivo de teste — o mesmo caminho da publicação de verdade.</summary>
     private async Task TestarConexaoAsync()
@@ -1375,9 +1437,16 @@
         {
             using var escopo = Escopo();
             var p = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
-            await p.SalvarIntervaloBackupAsync(politica.Intervalo);
-            await p.SalvarCopiasBackupAsync(politica.Copias);
-            PublicarBackup(await escopo.ServiceProvider.GetRequiredService<ICopiaDeSeguranca>().SituacaoAsync());
+            var copia = escopo.ServiceProvider.GetRequiredService<ICopiaDeSeguranca>();
+            var banco = await copia.SituacaoAsync();
+            var abriu = _copiaComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var intervalo = m.Valor(politica.Intervalo, abriu.IntervaloDias, banco.IntervaloDias, "o intervalo da cópia");
+            var copias = m.Valor(politica.Copias, abriu.CopiasAGuardar, banco.CopiasAGuardar, "as cópias guardadas");
+            m.Conferir();
+            await p.SalvarIntervaloBackupAsync(intervalo);
+            await p.SalvarCopiasBackupAsync(copias);
+            PublicarBackup(await copia.SituacaoAsync());
             DizerBackup(null);
             Notificacoes.Sucesso("Política de cópia salva.");
         }
