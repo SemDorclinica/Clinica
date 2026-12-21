@@ -14,8 +14,8 @@ precisam existir no dia em que o atendimento acontece:
 - **Recebido** = o que o convênio pagou **pelo mês de atendimento** (registrado em Demonstrativos)
   mais o que entrou no balcão. A baixa de guia não entra nessa conta.
 - **Repasse** = sobre o atendido, fixo por sessão.
-- A guia, o lote e o TISS ficam no setor **Guias**, para quando houver quem fature. Nada na Gestão
-  espera por eles.
+- A guia, o lote e o TISS ficam no app **Faturamento** (desde 21/12/2026 o setor Guias saiu da Gestão).
+  Nada na Gestão espera por eles.
 
 ## O que a etapa B entregou (commits do PR #108)
 
@@ -293,3 +293,79 @@ para um caso que só aparece no topo da rolagem. A decisão fica com a direção
 - Não feito: esqueleto com a altura do conteúdo. Os carregamentos das telas usam alturas fixas (220, 260,
   320 px) escolhidas tela a tela; corrigir exige medir cada uma com dado real, o que não coube nesta rodada.
 - Nota de copy encontrada e não mexida: a agenda do dia ainda diz "com guia vencida" no alerta de vencidos.
+
+## 21/12/2026: v2 por padrão, menos abas e a Mesa na previsão de recebimento
+
+Pedido da direção (Lucas): *"A gente quer melhorar essas telas que tem muitas abas dentro de abas da
+direção"*, *"a gente quer ter já um bom de previsão de recebimento"* e *"Guias não é baseamento para nada"*.
+
+### A v2 é o padrão
+
+`ChaveDoGerenteV2.ValeParaUsuario`: chave vazia (ou sem leitura) vale para todos; "todos" também; uma
+lista de logins continua valendo só para eles; **"desligado", "v1" ou "nao"** voltam ao menu antigo. No
+app vale para quem abre o Gerente Geral; na gestão web, só para o perfil Gerente (como antes). O app
+desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
+
+### O menu da Gestão (v2): nove setores, uma porta por pergunta
+
+| Setor | Abas |
+|---|---|
+| Visão geral | Mesa · Indicadores · Saúde dos pacientes · Auditoria do atendimento |
+| Agenda | Dia · Grade · Semana da equipe · Ocupação · Ocupação por tipo · Sem evolução |
+| Entradas | A receber · Quem me deve · Cartão · Custo de receber · Caixa do dia · Fechamento de caixa |
+| Saídas | A pagar · Plano de contas · Extrato do banco · Fornecedores · Taxas e impostos |
+| Convênios | Previsão e recebimento · Conferência do circuito · Demonstrativos · Tabela de preço · Prazos · Rentabilidade |
+| Equipe e repasse | Profissionais e salas · Apuração · Repasse · Folgas e férias |
+| Estoque e compras | Saldos · Abaixo do mínimo · Validades · Movimentos · Inventário · Compras |
+| Resultados e projeções | Resultado do mês · Produção pela tabela · Tendências · Margem por sessão · Metas · Projeção 90 dias |
+| Administração | Configurações · Acessos · Regras TISS · Documentos emitidos · Histórico de alterações · Guarda do prontuário |
+
+- **Guias** saiu inteiro, com o composto "Faturamento de guias" e cada tela dele (`ForaDaV2`: nem linha,
+  nem aba, nem busca, nem endereço). O app Faturamento segue igual. As Regras TISS ficam na
+  Administração, como configuração.
+- **Pendências** (guias a pedir ao paciente) saiu da Visão geral; a tela e `GuiasAPedirAsync` saíram inteiros.
+- **Conferência do circuito** foi para Convênios, ao lado da Previsão.
+- **Repasse**: "Repasse do mês" e "Regras de repasse" viraram uma aba (`repasse-do-mes`); a chave antiga
+  `repasse-medico` segue oculta e abre a mesma tela.
+- Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Entradas, Saídas,
+  Estoque e compras, Resultados e projeções), nunca "Financeiro".
+
+### O menu da Direção (v1, para quem desligar a chave)
+
+| Antes | Depois |
+|---|---|
+| Dinheiro: 5 abas | Dinheiro: Resultado do mês · Próximos 90 dias · Custo de receber |
+| Desempenho: 5 abas | Desempenho: Indicadores · Tendências · Metas |
+| — | Rentabilidade (novo): Produção pela tabela · Margem por sessão · Por convênio |
+| Auditoria do atendimento (aba de Desempenho) | linha própria |
+| Pendências (linha) | saiu |
+| Tabela de preços: 4 abas | Convênios · Prazos · Particular (Regras de repasse saiu: mora no Repasse do mês) |
+| Pacientes e campanhas, Conformidade, Administração: 3 abas | iguais |
+
+### A Mesa abre na previsão de recebimento
+
+A régua mostra **quanto deve entrar no mês**: particular (o que entrou mais o que ainda vence até o fim
+do mês; o atrasado fica em Quem me deve) e convênio (o que já pagou mais os atendimentos × tabela cujo
+prazo cai neste mês, menos o que esse convênio já pagou, nunca abaixo de zero). O trilho mostra o que
+já entrou sobre o total, com o marcador de hoje; a meta de produção segue ao lado, com o selo. A regra
+é pura: `EntradaDoMes.Montar` (`PrevisaoDeEntradaDoMesTests`), lida por
+`PrevisaoDeRecebimentoService.EntradaDoMesAsync`. Nada vem de guia: a receita prevista ligada a código de
+faturamento não entra.
+
+Saíram da Mesa: o cartão "Guias a pedir ao paciente", a nota "já com guia emitida" das sessões sem
+evolução (o alerta é o mesmo aviso com ou sem guia), os alertas de glosa e de receita glosada, e o
+contador do setor Guias. O bloco da direita passou a se chamar "Convênios no mês" (atendimento × tabela).
+
+### 🧑‍💻 UX · 🛠️ DX · 🤝 CX
+
+**UX**: a gerente abre o Gerente e vê primeiro quanto vai entrar no mês e quanto já entrou, separado
+em particular e convênio. A barra tem nove setores de no máximo seis abas, e nenhum composto da Direção
+passa de três abas na v1. Cada tela tem uma porta só.
+
+**DX**: nenhuma migration, nenhuma tabela. A regra nova é pura na Application com teste. O mapa da v2
+continua sendo a fonte única (o catálogo da web é gerado dele); `ForaDaV2` diz o que a v2 não carrega,
+e `Aplicar` tira dessas chaves qualquer aba. Os testes de navegação e de catálogo fixam os nove setores,
+a aba única de Repasse e a ausência do faturamento de guias.
+
+**CX**: o desktop só muda com um release novo do Gerente; a gestão web muda no deploy. Quem precisar do
+menu antigo põe "desligado" na chave `GerenteV2Navegacao`. O app Faturamento e os dados não mudam.

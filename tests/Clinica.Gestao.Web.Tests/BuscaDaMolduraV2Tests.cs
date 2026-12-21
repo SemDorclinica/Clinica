@@ -159,8 +159,8 @@ public sealed class BuscaDaMolduraV2Tests
             ["contas"] = "A receber e A pagar", ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
             // D47: "caixa" acha a aba Caixa do dia, que abre o mesmo Caixa em Hoje com o Mês a um clique.
             ["caixa"] = "Caixa do dia",
-            // Segunda porta da pergunta de Consultar guias (regra 1): a Gestão mostra pelo atendimento.
-            ["faturamento-resumo"] = "Consultar guias",
+            // A chave antiga das Regras de repasse (21/12/2026): abre a MESMA tela da aba Repasse, que a busca acha.
+            ["repasse-medico"] = "a aba Repasse",
         };
         var m = Gerente();
         var faltaram = new List<string>();

@@ -29,7 +29,7 @@ public class ContadoresDosSetoresTests : IDisposable
         _db.Database.EnsureCreated();
         _repo = new ClinicaRepositorio(_db);
         _parametros = new ParametrosService(_repo);
-        _servico = new ContadoresDosSetoresService(new PendenciaService(_repo, _parametros), _parametros,
+        _servico = new ContadoresDosSetoresService(
             new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), _parametros),
             new ContasService(_repo), new EstoqueService(_repo));
     }
@@ -58,9 +58,11 @@ public class ContadoresDosSetoresTests : IDisposable
     [Fact]
     public void Montar_deixa_de_fora_o_setor_zerado()
     {
-        ContadoresDosSetoresService.Montar(0, 0).Should().BeEmpty();
-        var d = ContadoresDosSetoresService.Montar(5, 0);
-        d.Should().ContainKey(ContadoresDosSetoresService.SetorGuias).And.NotContainKey(ContadoresDosSetoresService.SetorConvenios);
+        ContadoresDosSetoresService.Montar(0).Should().BeEmpty();
+        var d = ContadoresDosSetoresService.Montar(5);
+        d.Should().ContainKey(ContadoresDosSetoresService.SetorConvenios).And.NotContainKey(ContadoresDosSetoresService.SetorEntradas);
+        // 21/12/2026: o setor Guias saiu da v2, e com ele o contador de guias paradas.
+        ContadoresDosSetoresService.Setores.Should().NotContain("v2-guias");
     }
 
     [Fact]
@@ -108,48 +110,28 @@ public class ContadoresDosSetoresTests : IDisposable
         daTela.LinhaDoPrazo.Should().Contain("em 3 operadoras");
     }
 
+    /// <summary>
+    /// 21/12/2026 (Lucas: "Guias não é baseamento para nada"): guia em aberto há muito tempo não acende contador
+    /// nenhum na Gestão. O faturamento TISS e as pendências dele moram no app Faturamento.
+    /// </summary>
     [Fact]
-    public async Task Guia_parada_so_conta_depois_do_intervalo_da_rodada_e_nao_conformidade_nao_conta()
+    public async Task Guia_em_aberto_nao_acende_contador_na_gestao()
     {
         var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
         _db.Pacientes.Add(p);
         await _db.SaveChangesAsync();
         var dia = new DateOnly(2026, 7, 10);
         var r = await new AtendimentoService(_repo).LancarAsync(p.Id, dia, ModalidadeAtendimento.AcupunturaComEletro);
-        var aberto = r.Atendimento.Codigos.Where(c => c.Status == StatusCodigo.Aberto).OrderBy(c => c.DataPrevistaFaturamento).First();
-
-        // Antes do intervalo (padrão 10 dias desde a data prevista) a guia ainda não está "parada".
-        var cedo = await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(ParametrosService.IntervaloRodadaPendenciasPadrao - 1));
-        cedo.GetValueOrDefault(ContadoresDosSetoresService.SetorGuias).Should().Be(0);
-
-        var tarde = await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(ParametrosService.IntervaloRodadaPendenciasPadrao));
-        tarde[ContadoresDosSetoresService.SetorGuias].Should().BeGreaterThan(0);
-
-        foreach (var c in r.Atendimento.Codigos.Where(c => c.Status == StatusCodigo.Aberto))
-            c.MarcarNaoConformidade("Guia não obtida");
-        await _db.SaveChangesAsync();
-        (await _servico.LerAsync(aberto.DataPrevistaFaturamento.AddDays(30)))
-            .Should().NotContainKey(ContadoresDosSetoresService.SetorGuias, "não conformidade é guia documentada, não parada");
-    }
-
-    [Fact]
-    public async Task Carencia_da_ativacao_adia_a_guia_antiga()
-    {
-        var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
-        _db.Pacientes.Add(p);
-        await _db.SaveChangesAsync();
-        var dia = new DateOnly(2026, 7, 10);
-        var r = await new AtendimentoService(_repo).LancarAsync(p.Id, dia, ModalidadeAtendimento.AcupunturaSimples);
-        var hoje = dia.AddDays(60);
-        // A rodada começou ontem: o backlog conta o prazo a partir daí.
-        await _parametros.SalvarInicioRodadaPrazoAsync(hoje.AddDays(-1));
-
-        (await _servico.LerAsync(hoje)).Should().NotContainKey(ContadoresDosSetoresService.SetorGuias);
         r.Atendimento.Codigos.Should().Contain(c => c.Status == StatusCodigo.Aberto);
+
+        var lidos = await _servico.LerAsync(dia.AddDays(60));
+
+        lidos.Keys.Should().BeSubsetOf(ContadoresDosSetoresService.Setores);
+        lidos.Should().NotContainKey("v2-guias");
     }
 
     [Fact]
-    public async Task Convenios_conta_operadora_com_guia_no_mes_sem_prazo_e_o_preco_da_Petrobras()
+    public async Task Convenios_conta_operadora_atendida_no_mes_sem_prazo_e_o_preco_da_Petrobras()
     {
         var p = new Paciente { Nome = "Paciente", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
         _db.Pacientes.Add(p);

@@ -229,13 +229,6 @@ public sealed record PendenciaDeBaixa(GuiaDetalhada Guia, SituacaoDoPrazo Prazo,
 /// </summary>
 public static class PendenciasDoMes
 {
-    /// <summary>
-    /// D46: o cartão conta GUIAS a pedir sem preço. A Previsão tem um cartão parecido que conta
-    /// ATENDIMENTOS (<see cref="DemonstrativosDoMes.RotuloSemPreco"/>): com o mesmo nome, quem
-    /// compara as duas telas achava que uma delas errou.
-    /// </summary>
-    public const string RotuloSemPreco = "Guias sem preço";
-
     public static string Rotulo(JanelaDaPendencia j) => j switch
     {
         JanelaDaPendencia.Hoje => "Hoje",
@@ -259,7 +252,7 @@ public static class PendenciasDoMes
     }
 
     /// <summary>
-    /// A lista da janela, sobre as guias de <c>PrevisaoDeRecebimentoService.GuiasAPedirAsync</c> (D152): Hoje é
+    /// A lista da janela, sobre as guias em aberto do Faturamento (D152; a Gestão não lê mais guia desde 21/12/2026): Hoje é
     /// exatamente Faturamento › Pendências e baixas (vencidas e as que vencem hoje, de todos os meses); Semana e
     /// Mês só acrescentam as de prazo futuro, marcadas No prazo. A guia paga sem baixa continua, como "Paga ·
     /// falta a baixa" — ela também está em Pendências e baixas.

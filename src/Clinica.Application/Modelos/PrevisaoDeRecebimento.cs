@@ -179,3 +179,109 @@ public static class PrevisaoDeRecebimentoDoMes
             linhas);
     }
 }
+
+/// <summary>
+/// A PREVISÃO DE RECEBIMENTO do mês, o destaque da Mesa da direção ao entrar (Lucas, 21/12/2026: "a gente quer
+/// ter já um bom de previsão de recebimento"; antes a Mesa abria no "Recebido"). Quanto deve entrar no mês, em
+/// duas partes — particular e convênio —, com o que JÁ entrou dentro de cada uma. Nada aqui vem de guia:
+/// <list type="bullet">
+/// <item><b>Particular</b>: o que entrou no mês (entrada realizada, pelo dia do pagamento, sem convênio) mais o
+/// que ainda vence até o fim do mês (conta a receber prevista, de hoje ao último dia). A conta que venceu antes de
+/// hoje não entra: ela está em Quem me deve, e contar com ela seria prometer dinheiro atrasado.</item>
+/// <item><b>Convênio</b>: os atendimentos de convênio realizados × preço da tabela cujo pagamento cai NESTE mês
+/// pelo prazo do convênio (<see cref="AtendimentoNaPrevisao.RecebimentoPrevisto"/>), e o que o convênio já
+/// pagou no mês (entrada realizada com convênio). Por convênio, a parte a receber é o previsto menos o que já
+/// entrou, nunca abaixo de zero. Convênio sem prazo, ou com prazo do envio do lote, não tem data: fica fora, e a
+/// Mesa diz quais são.</item>
+/// </list>
+/// </summary>
+public sealed record EntradaPrevistaNoMes(
+    decimal ParticularRecebido,
+    decimal ParticularAReceber,
+    decimal ConvenioRecebido,
+    decimal ConvenioAReceber,
+    int AtendimentosDoConvenio,
+    int AtendimentosSemPreco)
+{
+    public decimal Particular => ParticularRecebido + ParticularAReceber;
+    public decimal Convenio => ConvenioRecebido + ConvenioAReceber;
+    public decimal Recebido => ParticularRecebido + ConvenioRecebido;
+    public decimal AReceber => ParticularAReceber + ConvenioAReceber;
+
+    /// <summary>O número grande da Mesa: quanto deve entrar no mês (já entrou + ainda a receber).</summary>
+    public decimal Total => Recebido + AReceber;
+
+    /// <summary>Quanto do previsto já entrou, de 0 a 1 (0 sem previsão).</summary>
+    public double FracaoRecebida => Total > 0m ? Math.Clamp((double)(Recebido / Total), 0, 1) : 0;
+}
+
+/// <summary>A regra de <see cref="EntradaPrevistaNoMes"/>, pura (sem banco, sem tela).</summary>
+public static class EntradaDoMes
+{
+    /// <summary>
+    /// Quantos dias para trás os atendimentos podem estar e ainda cair neste mês pelo prazo: o maior prazo
+    /// informado mais um mês (o prazo "do fim do mês" conta do último dia do mês do atendimento), no máximo 400.
+    /// </summary>
+    public static int JanelaDosAtendimentos(IEnumerable<PrazoDePagamento> prazos)
+        => Math.Min(400, prazos.Select(p => p.Dias).DefaultIfEmpty(0).Max() + 31);
+
+    /// <summary>O lançamento é de convênio (o pagador é um convênio, nem particular nem a definir)?</summary>
+    public static bool EhDeConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
+        => CodigoDoConvenio(l) is not null;
+
+    private static string? CodigoDoConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
+    {
+        var codigo = l.ConvenioCodigo ?? l.Convenio?.ToString();
+        return string.IsNullOrWhiteSpace(codigo)
+               || string.Equals(codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : codigo;
+    }
+
+    /// <param name="hoje">O dia da leitura: o mês é o dele, e o particular a receber conta de hoje ao fim do mês.</param>
+    /// <param name="lancamentos">As entradas e saídas do mês pela data do fluxo (as outras são ignoradas aqui).</param>
+    /// <param name="atendimentos">Os atendimentos de convênio realizados, com valor de tabela e data prevista.</param>
+    public static EntradaPrevistaNoMes Montar(
+        DateOnly hoje,
+        IEnumerable<Clinica.Domain.Entities.LancamentoFinanceiro> lancamentos,
+        IEnumerable<AtendimentoNaPrevisao> atendimentos)
+    {
+        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        bool NoMes(DateOnly? d) => d is { } x && x >= inicio && x <= fim;
+
+        var entradas = lancamentos.Where(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada).ToList();
+        var realizadas = entradas
+            .Where(l => l.Status == Clinica.Domain.Entities.StatusLancamento.Realizado && NoMes(l.DataPagamento ?? l.Data))
+            .ToList();
+        var particularRecebido = realizadas.Where(l => !EhDeConvenio(l)).Sum(l => l.Valor);
+        // Só o particular a receber: o que o convênio deve vem do atendimento × tabela, nunca do lançamento da guia.
+        var particularAReceber = entradas
+            .Where(l => l.Status == Clinica.Domain.Entities.StatusLancamento.Previsto && !EhDeConvenio(l)
+                        && l.CodigoFaturamentoId is null
+                        && (l.DataVencimento ?? l.Data) is var v && v >= hoje && v <= fim)
+            .Sum(l => l.Valor);
+
+        var pagoPorConvenio = realizadas
+            .Select(l => (Codigo: CodigoDoConvenio(l), l.Valor))
+            .Where(x => x.Codigo is not null)
+            .GroupBy(x => x.Codigo!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor), StringComparer.OrdinalIgnoreCase);
+
+        var previstos = atendimentos.Where(a => NoMes(a.RecebimentoPrevisto)).ToList();
+        var previstoPorConvenio = previstos
+            .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Valor), StringComparer.OrdinalIgnoreCase);
+        var convenioAReceber = previstoPorConvenio
+            .Sum(c => Math.Max(0m, c.Value - pagoPorConvenio.GetValueOrDefault(c.Key)));
+
+        return new EntradaPrevistaNoMes(
+            particularRecebido,
+            particularAReceber,
+            pagoPorConvenio.Values.Sum(),
+            convenioAReceber,
+            previstos.Count,
+            previstos.Count(a => a.SemPreco));
+    }
+}

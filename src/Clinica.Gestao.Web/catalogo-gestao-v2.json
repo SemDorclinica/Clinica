@@ -12,7 +12,6 @@
      "v2-agenda",
      "v2-entradas",
      "v2-saidas",
-     "v2-guias",
      "v2-convenios",
      "v2-equipe-repasse",
      "v2-estoque",
@@ -756,14 +755,6 @@
       "chave": "projecao-caixa"
      },
      {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Por convênio",
-      "chave": "rentabilidade-convenio"
-     },
-     {
       "rotulo": "Custo de receber",
       "chave": "custo-transacao"
      }
@@ -812,16 +803,32 @@
       "chave": "tendencias"
      },
      {
+      "rotulo": "Metas",
+      "chave": "metas"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-rentabilidade",
+    "rotulo": "Rentabilidade",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
       "rotulo": "Produção pela tabela",
       "chave": "producao-atendimento"
      },
      {
-      "rotulo": "Metas",
-      "chave": "metas"
+      "rotulo": "Margem por sessão",
+      "chave": "margem-por-sessao"
      },
      {
-      "rotulo": "Atendimento",
-      "chave": "auditoria-atendimento"
+      "rotulo": "Por convênio",
+      "chave": "rentabilidade-convenio"
      }
     ],
     "componente": null
@@ -1009,100 +1016,6 @@
     "componente": "ExtratoDoBanco"
    },
    {
-    "chave": "faturamento-faturados",
-    "rotulo": "Faturados",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "GuiasFaturadas"
-   },
-   {
-    "chave": "faturamento-gerencial",
-    "rotulo": "Faturamento de guias",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Resumo",
-      "chave": "faturamento-resumo"
-     },
-     {
-      "rotulo": "Pendências e baixas",
-      "chave": "faturamento-pendencias"
-     },
-     {
-      "rotulo": "Consultar guias",
-      "chave": "faturamento-guias"
-     },
-     {
-      "rotulo": "Faturados",
-      "chave": "faturamento-faturados"
-     },
-     {
-      "rotulo": "Glosas e recursos",
-      "chave": "faturamento-glosas"
-     },
-     {
-      "rotulo": "Não conformidades",
-      "chave": "faturamento-nc"
-     },
-     {
-      "rotulo": "Lotes e XML TISS",
-      "chave": "faturamento-tiss"
-     }
-    ],
-    "componente": null
-   },
-   {
-    "chave": "faturamento-glosas",
-    "rotulo": "Glosas e recursos",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "GlosasERecursos"
-   },
-   {
-    "chave": "faturamento-guias",
-    "rotulo": "Consultar guias",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ConsultaDeGuias"
-   },
-   {
-    "chave": "faturamento-nc",
-    "rotulo": "Não conformidades",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "NaoConformidadesFaturamento"
-   },
-   {
     "chave": "faturamento-parametros",
     "rotulo": "Regras e catálogos TISS",
     "descricao": null,
@@ -1114,58 +1027,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ConfiguracoesFaturamento"
-   },
-   {
-    "chave": "faturamento-pendencias",
-    "rotulo": "Pendências e baixas",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PendenciasFaturamento"
-   },
-   {
-    "chave": "faturamento-relatorios",
-    "rotulo": "Relatórios de guias",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerIndicadores"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "RelatoriosDeGuias"
-   },
-   {
-    "chave": "faturamento-resumo",
-    "rotulo": "Resumo de faturamento",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ResumoFaturamento"
-   },
-   {
-    "chave": "faturamento-tiss",
-    "rotulo": "Lotes e XML TISS",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "LotesTiss"
    },
    {
     "chave": "fechamento-caixa",
@@ -1349,19 +1210,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "CircuitoDaMesa"
-   },
-   {
-    "chave": "gestao-pendencias",
-    "rotulo": "Pendências",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PendenciasDaMesa"
    },
    {
     "chave": "gestao-previsao-convenio",
@@ -1689,10 +1537,6 @@
      {
       "rotulo": "Particular",
       "chave": "precos-particular"
-     },
-     {
-      "rotulo": "Regras de repasse",
-      "chave": "repasse-medico"
      }
     ],
     "componente": null
@@ -1902,7 +1746,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "TabelaDeRepasse"
+    "componente": "RepasseDoMes"
    },
    {
     "chave": "resultado",
@@ -2065,14 +1909,18 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "VerFinanceiro",
-     "VerIndicadores"
+     "VerFaturamento",
+     "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [
      {
       "rotulo": "Previsão e recebimento",
       "chave": "gestao-previsao-convenio"
+     },
+     {
+      "rotulo": "Conferência do circuito",
+      "chave": "gestao-circuito"
      },
      {
       "rotulo": "Demonstrativos",
@@ -2089,10 +1937,6 @@
      {
       "rotulo": "Rentabilidade",
       "chave": "rentabilidade-convenio"
-     },
-     {
-      "rotulo": "Relatórios de guias",
-      "chave": "faturamento-relatorios"
      }
     ],
     "componente": null
@@ -2158,12 +2002,8 @@
       "chave": "gestao-apuracao"
      },
      {
-      "rotulo": "Repasse do mês",
+      "rotulo": "Repasse",
       "chave": "repasse-do-mes"
-     },
-     {
-      "rotulo": "Regras de repasse",
-      "chave": "repasse-medico"
      },
      {
       "rotulo": "Folgas e férias",
@@ -2219,44 +2059,6 @@
       "chave": "estoque-custo"
      }
     ]
-   },
-   {
-    "chave": "v2-guias",
-    "rotulo": "Guias",
-    "descricao": null,
-    "oculto": false,
-    "requer": [],
-    "requerAlgum": [
-     "VerFaturamento"
-    ],
-    "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Consultar guias",
-      "chave": "faturamento-guias"
-     },
-     {
-      "rotulo": "Pendências e baixas",
-      "chave": "faturamento-pendencias"
-     },
-     {
-      "rotulo": "Lotes e XML TISS",
-      "chave": "faturamento-tiss"
-     },
-     {
-      "rotulo": "Glosas e recursos",
-      "chave": "faturamento-glosas"
-     },
-     {
-      "rotulo": "Não conformidades",
-      "chave": "faturamento-nc"
-     },
-     {
-      "rotulo": "Faturados",
-      "chave": "faturamento-faturados"
-     }
-    ],
-    "componente": null
    },
    {
     "chave": "v2-resultados",
@@ -2339,7 +2141,6 @@
     "requer": [],
     "requerAlgum": [
      "VerAuditoria",
-     "VerFaturamento",
      "VerIndicadores"
     ],
     "perfilExclusivo": null,
@@ -2347,14 +2148,6 @@
      {
       "rotulo": "Mesa",
       "chave": "painel-direcao"
-     },
-     {
-      "rotulo": "Pendências",
-      "chave": "gestao-pendencias"
-     },
-     {
-      "rotulo": "Conferência do circuito",
-      "chave": "gestao-circuito"
      },
      {
       "rotulo": "Indicadores",

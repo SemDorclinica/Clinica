@@ -12,7 +12,8 @@ namespace Clinica.Desktop.Shell.Modulos;
 /// Profissionais e salas e a Minha agenda moram nele, no setor "Agenda e recepção" (tabela 3.1.1 do
 /// mapa do Design), cada chave uma vez só. Não cria tela, ícone, token nem estilo: só decide em
 /// que grupo cada tela mora e qual item a compõe como aba. Fica atrás de uma chave por clínica (e
-/// por usuário), desligada por padrão: sem ela o <see cref="ShellViewModel"/> nem chama <see cref="Aplicar"/>.
+/// por usuário) que, desde 21/12/2026, é LIGADA por padrão (<see cref="ChaveDoGerenteV2"/>): só quem a
+/// desliga de propósito volta ao menu de antes, e aí o <see cref="ShellViewModel"/> nem chama <see cref="Aplicar"/>.
 /// </summary>
 public static class NavegacaoGerenteV2
 {
@@ -33,9 +34,10 @@ public static class NavegacaoGerenteV2
         }
         catch (Exception ex)
         {
-            // Sem leitura, fica a navegação de sempre: a chave nunca tranca a clínica fora.
+            // Sem leitura, fica o padrão (a v2, desde 21/12/2026): os dois menus abrem as mesmas telas, e a
+            // chave nunca tranca a clínica fora.
             Clinica.Application.Diagnostico.Registrar("Shell — chave do Gerente v2", ex);
-            return false;
+            return ValeParaUsuario(null, login);
         }
     }
 
@@ -43,17 +45,23 @@ public static class NavegacaoGerenteV2
     public sealed record Def(string Chave, string Rotulo, GrupoSidebar Grupo, string Icone, params (string Rotulo, string Chave)[] Abas);
 
     /// <summary>
-    /// O mapa da rev. 6 (Lucas, 17/12 19:39): dez setores, no máximo seis abas em cada, para a barra caber
-    /// em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, o que entra, o que sai,
-    /// guias, convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA vez
-    /// (regra 1 do CLAUDE.md) e toda tela antiga continua abrindo pela busca e pelo endereço. Só entra o
-    /// que já tem tela: as abas novas da etapa B (Fornecedores, Folgas e férias) entram quando existirem.
+    /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): nove setores, no máximo seis abas em
+    /// cada, para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, o que
+    /// entra, o que sai, convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA
+    /// vez (regra 1 do CLAUDE.md) e toda tela antiga continua abrindo pela busca e pelo endereço.
+    /// <para>
+    /// 21/12/2026 (Lucas: "Guias não é baseamento para nada"): o setor Guias saiu inteiro — o faturamento TISS
+    /// mora no app Faturamento (<see cref="ForaDaV2"/>) —, a aba Pendências (guias a pedir) saiu da Visão geral,
+    /// os Relatórios de guias saíram de Convênios, e "Regras de repasse" e "Repasse do mês" viraram UMA aba,
+    /// "Repasse" (a chave <c>repasse-medico</c> segue oculta, abrindo a mesma tela). A Conferência do circuito
+    /// (do atendimento ao pagamento do convênio) foi para Convênios, ao lado da Previsão: é dinheiro de convênio.
+    /// </para>
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
     [
         new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
-            ("Mesa", ChaveDaMesa), ("Pendências", "gestao-pendencias"), ("Conferência do circuito", "gestao-circuito"),
-            ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"), ("Auditoria do atendimento", "auditoria-atendimento")),
+            ("Mesa", ChaveDaMesa), ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"),
+            ("Auditoria do atendimento", "auditoria-atendimento")),
         new("v2-agenda", "Agenda", GrupoSidebar.Gestao, "cal",
             ("Dia", "fila"), ("Grade", "agenda-recepcao"), ("Semana da equipe", "agenda-semana-equipe"),
             ("Ocupação", "ocupacao-agenda"), ("Ocupação por tipo", "ocupacao-especialidade"),
@@ -64,17 +72,13 @@ public static class NavegacaoGerenteV2
         new("v2-saidas", "Saídas", GrupoSidebar.Gestao, "cheque",
             ("A pagar", "contas-pagar"), ("Plano de contas", "plano-contas"), ("Extrato do banco", "extrato-banco"),
             ("Fornecedores", "fornecedores"), ("Taxas e impostos", "taxas")),
-        new("v2-guias", "Guias", GrupoSidebar.Gestao, "doc",
-            ("Consultar guias", "faturamento-guias"), ("Pendências e baixas", "faturamento-pendencias"),
-            ("Lotes e XML TISS", "faturamento-tiss"), ("Glosas e recursos", "faturamento-glosas"),
-            ("Não conformidades", "faturamento-nc"), ("Faturados", "faturamento-faturados")),
         new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "cartao",
-            ("Previsão e recebimento", "gestao-previsao-convenio"), ("Demonstrativos", "demonstrativos-convenio"),
-            ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
-            ("Rentabilidade", "rentabilidade-convenio"), ("Relatórios de guias", "faturamento-relatorios")),
+            ("Previsão e recebimento", "gestao-previsao-convenio"), ("Conferência do circuito", "gestao-circuito"),
+            ("Demonstrativos", "demonstrativos-convenio"), ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
+            ("Rentabilidade", "rentabilidade-convenio")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
-            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse do mês", "repasse-do-mes"),
-            ("Regras de repasse", "repasse-medico"), ("Folgas e férias", "folgas-ferias")),
+            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse", "repasse-do-mes"),
+            ("Folgas e férias", "folgas-ferias")),
         new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
             ("Saldos", "estoque-saldos"), ("Abaixo do mínimo", "estoque-minimo"), ("Validades", "estoque-validades"),
             ("Movimentos", "estoque-movimentos"), ("Inventário", "estoque-inventario"), ("Compras", "estoque-compras")),
@@ -116,10 +120,10 @@ public static class NavegacaoGerenteV2
     /// </summary>
     private static readonly HashSet<string> Escondidos = new(StringComparer.Ordinal)
     {
-        "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "precos", "marketing", "taxas",
+        "direcao-dinheiro", "direcao-producao", "direcao-rentabilidade", "direcao-pacientes", "precos", "marketing", "taxas",
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
         "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
-        ChavesSuite.FaturamentoTiss, "estoque", "faturamento-resumo",
+        "estoque",
         // As telas inteiras de antes, cujos recortes viraram abas (A receber e A pagar, os recortes do Estoque):
         // a chave segue abrindo a tela, só não ganha linha própria.
         "contas", "fluxo-caixa",
@@ -136,14 +140,18 @@ public static class NavegacaoGerenteV2
 
     /// <summary>
     /// As telas que a v2 NÃO carrega: nem linha, nem aba, nem busca, nem endereço. Diferente de
-    /// <see cref="Escondidos"/> (sem linha, mas abre pela chave). A "producao" conta GUIAS baixadas, e a
-    /// direção decidiu (dez/2026) que na Gestão "nada se baseia por guia": o número de produção é a
-    /// "Produção pela tabela" (atendimento × tabela). No app Faturamento ela segue como está.
+    /// <see cref="Escondidos"/> (sem linha, mas abre pela chave). A direção decidiu (dez/2026) que na Gestão
+    /// "nada se baseia por guia", e em 21/12/2026: "Guias não é baseamento para nada". Saem a "producao" (conta
+    /// GUIAS baixadas: o número de produção da Gestão é a "Produção pela tabela") e o faturamento TISS inteiro,
+    /// que é do app Faturamento (o composto "Faturamento de guias", o Resumo e cada tela dele). No app
+    /// Faturamento tudo segue como está, e as Regras TISS continuam na Administração (configuração).
     /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
     /// </summary>
     public static readonly IReadOnlySet<string> ForaDaV2 = new HashSet<string>(StringComparer.Ordinal)
     {
-        ChavesSuite.Producao
+        ChavesSuite.Producao, ChavesSuite.FaturamentoTiss, "faturamento-resumo",
+        "faturamento-pendencias", "faturamento-guias", "faturamento-faturados", "faturamento-glosas",
+        "faturamento-nc", "faturamento-tiss", "faturamento-relatorios"
     };
 
     /// <summary>
@@ -240,6 +248,13 @@ public static class NavegacaoGerenteV2
             var extras = AbasDoRelacionamento.Where(a => porChave.ContainsKey(a.Chave) && r.Abas.All(x => x.Chave != a.Chave))
                 .Select(a => new AbaMenu(a.Rotulo, a.Chave));
             resultado[rel] = Copiar(r, r.Rotulo, r.Grupo, r.Icone, [.. r.Abas, .. extras], r.Oculto);
+        }
+        // Nenhuma aba leva a uma tela que a v2 não carrega (o faturamento TISS, a produção por guia).
+        for (var k = 0; k < resultado.Count; k++)
+        {
+            var it = resultado[k];
+            if (it.Abas.Any(a => ForaDaV2.Contains(a.Chave)))
+                resultado[k] = Copiar(it, it.Rotulo, it.Grupo, it.Icone, [.. it.Abas.Where(a => !ForaDaV2.Contains(a.Chave))], it.Oculto);
         }
         // A Visão geral (a Mesa da direção é a primeira aba) abre o grupo: primeira da lista, e o shell mantém a ordem dentro do grupo.
         var mesa = resultado.FindIndex(i => i.Chave == Mapa[0].Chave);

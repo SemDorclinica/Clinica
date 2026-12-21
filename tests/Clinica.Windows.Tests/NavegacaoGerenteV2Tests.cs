@@ -83,14 +83,16 @@ public class NavegacaoGerenteV2Tests
     }
 
     [Fact]
-    public void O_mapa_tem_dez_setores_de_ate_seis_abas_com_chaves_unicas()
+    public void O_mapa_tem_nove_setores_de_ate_seis_abas_com_chaves_unicas()
     {
-        Assert.Equal(10, NavegacaoGerenteV2.Mapa.Count);
+        // 21/12/2026: o setor Guias saiu ("Guias não é baseamento para nada"); eram dez.
+        Assert.Equal(9, NavegacaoGerenteV2.Mapa.Count);
+        Assert.DoesNotContain(NavegacaoGerenteV2.Mapa, d => d.Chave == "v2-guias");
         Assert.All(NavegacaoGerenteV2.Mapa, d => Assert.InRange(d.Abas.Length, 1, 6));
         var todas = NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Concat(NavegacaoGerenteV2.Mapa.SelectMany(d => d.Abas.Select(a => a.Chave))).ToList();
         Assert.Empty(todas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
-        Assert.Equal(10, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao && i.Chave.StartsWith("v2-", StringComparison.Ordinal)));
+        Assert.Equal(9, depois.Count(i => !i.Oculto && i.Grupo == GrupoSidebar.Gestao && i.Chave.StartsWith("v2-", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -136,27 +138,57 @@ public class NavegacaoGerenteV2Tests
     {
         var antes = ItensDoGerente().Select(i => i.Chave).ToHashSet();
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Select(i => i.Chave).ToHashSet();
-        // Só sai o que a direção tirou da v2 de propósito (ForaDaV2: a produção por guia, dez/2026).
+        // Só sai o que a direção tirou da v2 de propósito (ForaDaV2: a produção por guia, dez/2026, e o
+        // faturamento TISS, 21/12/2026, que segue no app Faturamento).
         Assert.Empty(antes.Where(c => !depois.Contains(c) && !NavegacaoGerenteV2.ForaDaV2.Contains(c)));
     }
 
+    /// <summary>
+    /// 21/12/2026 (Lucas: "Guias não é baseamento para nada"): o faturamento de guias não existe na v2,
+    /// nem como linha, aba, busca ou endereço, e nenhum item visível fica no grupo Financeiro. O app Faturamento segue com tudo (o módulo continua declarando os itens).
+    /// </summary>
     [Fact]
-    public void Relatorios_de_guias_so_aparece_para_quem_tem_VerIndicadores()
+    public void O_faturamento_de_guias_nao_existe_na_v2_e_nada_sobra_no_Financeiro()
     {
-        // A régua do shell monta as abas só com o que a pessoa alcança (`AbasDisponiveis`): a aba some
-        // inteira, sem abrir "sem acesso" nem deixar buraco. Isso depende de a tela exigir a permissão.
-        var itens = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
-        var relatorio = itens.Single(i => i.Chave == "faturamento-relatorios");
-        Assert.Equal(Clinica.Domain.Entities.Permissao.VerIndicadores, relatorio.Requer);
-        var convenios = itens.Single(i => i.Chave == "v2-convenios");
-        Assert.Contains(convenios.Abas, a => a.Chave == "faturamento-relatorios");
-        // As outras abas do setor não dependem dela: quem não vê Relatórios segue com as demais.
-        Assert.True(convenios.Abas.Count > 1);
+        var itens = ItensDoGerente();
+        Assert.Contains(itens, i => i.Chave == ChavesSuite.FaturamentoTiss);
+        var depois = NavegacaoGerenteV2.Aplicar(itens);
+        foreach (var chave in new[] { ChavesSuite.FaturamentoTiss, "faturamento-resumo", "faturamento-pendencias", "faturamento-guias",
+                     "faturamento-faturados", "faturamento-glosas", "faturamento-nc", "faturamento-tiss", "faturamento-relatorios" })
+        {
+            Assert.Contains(chave, NavegacaoGerenteV2.ForaDaV2);
+            Assert.DoesNotContain(depois, i => i.Chave == chave);
+            Assert.DoesNotContain(depois.SelectMany(i => i.Abas), a => a.Chave == chave);
+        }
+        Assert.DoesNotContain(depois, i => !i.Oculto && i.Rotulo == "Faturamento de guias");
+        Assert.DoesNotContain(depois, i => !i.Oculto && i.Grupo == GrupoSidebar.Financeiro);
+        // A Pendências (guias a pedir ao paciente) saiu da Visão geral.
+        Assert.DoesNotContain(depois.SelectMany(i => i.Abas), a => a.Chave == "gestao-pendencias");
+    }
+
+    /// <summary>
+    /// "Regras de repasse" e "Repasse do mês" viraram UMA aba, "Repasse" (21/12/2026). A chave antiga
+    /// <c>repasse-medico</c> segue oculta e navegável, abrindo a mesma tela.
+    /// </summary>
+    [Fact]
+    public void O_repasse_e_uma_aba_so_e_a_chave_antiga_continua_abrindo()
+    {
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        var equipe = depois.Single(i => i.Chave == "v2-equipe-repasse");
+        Assert.Single(equipe.Abas, a => a.Chave.StartsWith("repasse", StringComparison.Ordinal));
+        Assert.Contains(equipe.Abas, a => a.Chave == "repasse-do-mes" && a.Rotulo == "Repasse");
+        var antiga = depois.Single(i => i.Chave == "repasse-medico");
+        Assert.True(antiga.Oculto);
+        Assert.DoesNotContain(depois.SelectMany(i => i.Abas), a => a.Chave == "repasse-medico");
     }
 
     [Theory]
-    [InlineData(null, "ana", false)]
-    [InlineData("", "ana", false)]
+    // 21/12/2026: a v2 é o PADRÃO. Sem chave (ou vazia) vale para todos; só "desligado" (ou "v1", "nao") volta ao menu antigo.
+    [InlineData(null, "ana", true)]
+    [InlineData("", "ana", true)]
+    [InlineData("desligado", "ana", false)]
+    [InlineData("v1", "ana", false)]
+    [InlineData("nao", null, false)]
     [InlineData("todos", "ana", true)]
     [InlineData("TODOS", null, true)]
     [InlineData("ana; bia", "BIA", true)]

@@ -11,10 +11,12 @@
      "painel-direcao",
      "direcao-dinheiro",
      "direcao-producao",
+     "direcao-rentabilidade",
      "direcao-pacientes",
      "precos",
      "conformidade",
-     "direcao-administracao"
+     "direcao-administracao",
+     "auditoria-atendimento"
     ],
     "doApp": [
      {
@@ -773,14 +775,6 @@
       "chave": "projecao-caixa"
      },
      {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Por convênio",
-      "chave": "rentabilidade-convenio"
-     },
-     {
       "rotulo": "Custo de receber",
       "chave": "custo-transacao"
      }
@@ -829,16 +823,32 @@
       "chave": "tendencias"
      },
      {
+      "rotulo": "Metas",
+      "chave": "metas"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-rentabilidade",
+    "rotulo": "Rentabilidade",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
       "rotulo": "Produção pela tabela",
       "chave": "producao-atendimento"
      },
      {
-      "rotulo": "Metas",
-      "chave": "metas"
+      "rotulo": "Margem por sessão",
+      "chave": "margem-por-sessao"
      },
      {
-      "rotulo": "Atendimento",
-      "chave": "auditoria-atendimento"
+      "rotulo": "Por convênio",
+      "chave": "rentabilidade-convenio"
      }
     ],
     "componente": null
@@ -1368,19 +1378,6 @@
     "componente": "CircuitoDaMesa"
    },
    {
-    "chave": "gestao-pendencias",
-    "rotulo": "Pendências",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PendenciasDaMesa"
-   },
-   {
     "chave": "gestao-previsao-convenio",
     "rotulo": "Previsão por convênio e faixa",
     "descricao": null,
@@ -1706,10 +1703,6 @@
      {
       "rotulo": "Particular",
       "chave": "precos-particular"
-     },
-     {
-      "rotulo": "Regras de repasse",
-      "chave": "repasse-medico"
      }
     ],
     "componente": null
@@ -1920,7 +1913,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "TabelaDeRepasse"
+    "componente": "RepasseDoMes"
    },
    {
     "chave": "resultado",
