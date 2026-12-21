@@ -184,7 +184,7 @@
                             @foreach (var c in p.PorConvenio)
                             {
                                 <tr @key="c.Convenio">
-                                    <td><span class="principal">@c.Convenio</span>@if (c.Particular) { <Selo Tom="aviso">sem guia · caixa</Selo> }</td>
+                                    <td><span class="principal">@c.Convenio</span>@if (c.Particular) { <Selo Tom="aviso">particular · caixa</Selo> }</td>
                                     <td class="direita numero">@c.Atendidos</td>
                                     <td class="direita numero">@c.Pacientes</td>
                                     <td class="direita numero">@c.Parte</td>
