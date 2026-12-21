@@ -33,7 +33,7 @@
                 @if (OfereceParticular)
                 {
                     <button type="button" class="botao" disabled="@_ocupado" @onclick="AoMarcarParticular"
-                            title="A consulta particular não passa pela trava: sem guia, cobrança no caixa">Marcar como particular</button>
+                            title="A consulta particular não passa pela trava: cobrança no caixa">Marcar como particular</button>
                 }
                 <button type="button" class="botao primario" disabled="@(_ocupado || !Pode(Permissao.EditarAgenda))" @onclick="PedirAsync"
                         title="@(Pode(Permissao.EditarAgenda) ? TravaDeConsultaNaTela.DicaDoPedido : "Pedir liberação é de quem marca na agenda.")">

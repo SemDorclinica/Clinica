@@ -125,11 +125,11 @@ public static class AgendamentoNaTela
             : Permissao.EditarAgenda;
 
     public static string AtoDoSalvar(bool edicao, bool chaveGuiaNoAgendamento)
-        => !edicao && chaveGuiaNoAgendamento ? "marcar atendimento gerando as guias" : "mexer na agenda";
+        => !edicao && chaveGuiaNoAgendamento ? "marcar e registrar o atendimento" : "mexer na agenda";
 
     /// <summary>A recusa da ficha sem convênio com a chave ligada (parcela 92) — a frase do WPF.</summary>
     public static string RecusaSemConvenio(string paciente)
-        => $"{paciente} está sem convênio, e com \"guia no agendamento\" ligada marcar já gera as guias. "
+        => $"{paciente} está sem convênio, e com o registro na marcação ligado marcar já registra o atendimento. "
            + "Escolha o convênio do paciente para marcar — ou marque este horário como Particular, se ele paga do bolso.";
 
     /// <summary>

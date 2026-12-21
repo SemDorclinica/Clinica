@@ -103,7 +103,7 @@ public static class PassagemDeEnfermagemNaTela
     public const string Cancelado = "Registro cancelado. Ele continua no prontuário, com o motivo.";
 
     public const string Vinculado =
-        "Evolução vinculada à sessão original. A conclusão e as guias foram preservadas.";
+        "Evolução vinculada à sessão original. A conclusão e o registro do atendimento foram preservados.";
 
     public const string RegistroNaoEncontrado = "O registro não foi encontrado — recarregue a folha.";
 
@@ -111,7 +111,7 @@ public static class PassagemDeEnfermagemNaTela
     public static string Registrado(bool comAlergia) => comAlergia
         ? "Registrado. A alergia entrou na lista de problemas do paciente e vai alertar na "
           + "próxima prescrição."
-        : "Evolução de enfermagem salva. A situação do atendimento e as guias foram preservadas. "
+        : "Evolução de enfermagem salva. A situação e o registro do atendimento foram preservados. "
           + "A conclusão é feita pelo médico.";
 
     public static string Corrigindo(DateOnly data, TimeOnly hora)
