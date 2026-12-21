@@ -105,7 +105,6 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveAjuda = ChavesSuite.Ajuda;
 
     // As quatro telas do Gerente v2 (#15). São itens OCULTOS: só a navegação v2 as mostra, como abas.
-    public const string ChavePendencias = "gestao-pendencias";
     public const string ChaveCircuito = "gestao-circuito";
     public const string ChaveApuracao = "gestao-apuracao";
     public const string ChavePrevisaoConvenio = "gestao-previsao-convenio";
@@ -369,11 +368,6 @@ public sealed class ModuloGerente : IModuloApp
         // ===== Gerente v2 (#15): telas novas, ocultas; a navegação v2 as reivindica como abas =====
         new ItemMenuModulo
         {
-            Chave = ChavePendencias, Rotulo = "Pendências", Glifo = "\uE8C7", Icone = "recibo",
-            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFaturamento, Oculto = true
-        },
-        new ItemMenuModulo
-        {
             Chave = ChaveCircuito, Rotulo = "Conferência do circuito", Glifo = "\uE8C7", Icone = "recibo",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFaturamento, Oculto = true
         },
@@ -462,7 +456,6 @@ public sealed class ModuloGerente : IModuloApp
         ChaveImportacao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ImportacaoDePacientes), servicos),
         // Tela do shell, ESTÁTICA: conteúdo literal, sem ViewModel — não há o que resolver.
         ChaveAjuda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AjudaESuporte), servicos),
-        ChavePendencias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PendenciasDaMesa), servicos),
         ChaveCircuito => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CircuitoDaMesa), servicos),
         ChaveApuracao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AtendimentosEApuracao), servicos),
         ChavePrevisaoConvenio => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), servicos),

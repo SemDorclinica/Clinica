@@ -34,7 +34,6 @@ public sealed class CartoesSemPrecoBlazorTests : IClassFixture<BancoDasTelas>, I
     public void Dispose() => new SessaoUsuario().Entrar(new UsuarioSistema());
 
     [Theory]
-    [InlineData(typeof(Clinica.Ui.Blazor.Telas.PendenciasDaMesa), PendenciasDoMes.RotuloSemPreco)]
     [InlineData(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), DemonstrativosDoMes.RotuloSemPreco)]
     public void D46_o_cartao_sem_preco_diz_no_nome_o_que_conta(Type tela, string rotulo)
     {

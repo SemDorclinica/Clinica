@@ -140,7 +140,7 @@ public sealed class LeiturasDaGestaoTests : IDisposable
     [Fact]
     public async Task Pendencias_da_Mesa_leem_codigos_dinheiro_e_tabela_uma_vez_e_a_conta_nao_muda()
     {
-        // O que PendenciasDaMesa faz numa carga: as guias a pedir (o documento, D152) e os avisos, no mesmo escopo.
+        // O que a Mesa da Direção lê numa carga: as guias a pedir (o documento, D152) e os avisos, no mesmo escopo.
         await PacienteComSessaoAsync("Paciente fictícia", Dia);
         _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.UnimedIntercambio), Tipo = TipoCodigo.Acupuntura, Valor = 106.33m });
         await _db.SaveChangesAsync();
