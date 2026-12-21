@@ -267,7 +267,7 @@
                                 <th class="direita" style="width:120px">Saldo</th>
                                 <th class="direita" style="width:110px">Mínimo</th>
                                 <th class="direita" style="width:120px">Custo médio</th>
-                                <th class="direita" style="width:250px">Ações</th>
+                                <th class="direita estoque-col-acoes">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -300,10 +300,12 @@
                                         <div class="botoes-linha">
                                             <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Movimentar(s)"
                                                     title="Entrada, saída de rotina ou perda"><Icone Nome="estoque" />Movimentar</button>
-                                            <button type="button" class="botao mini icone" title="Extrato: todos os movimentos, com o saldo depois de cada um" aria-label="Extrato" @onclick="() => _extrato = s"><Icone Nome="historico" /></button>
-                                            <button type="button" class="botao mini icone" title="Inventário: informar a quantidade contada" aria-label="Inventário" disabled="@(!PodeEditar)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /></button>
-                                            <button type="button" class="botao mini icone" title="Editar o cadastro" aria-label="Editar o cadastro" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /></button>
-                                            <button type="button" class="botao mini icone contorno-perigo" title="Excluir (só item sem movimentos)" aria-label="Excluir" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(s)"><Icone Nome="lixo" /></button>
+                                            @* Homologação 21/12/2026: os quatro eram ícones sem nome. Agora têm nome — na janela estreita
+                                               Extrato, Contar e Editar ficam no ícone (dica e nome acessível) e Excluir segue escrito. *@
+                                            <button type="button" class="botao mini" title="Extrato: todos os movimentos de @s.Nome, com o saldo depois de cada um" aria-label="Extrato de @s.Nome" @onclick="() => _extrato = s"><Icone Nome="historico" /><span class="rotulo-largo">Extrato</span></button>
+                                            <button type="button" class="botao mini" title="Inventário: informar a quantidade de @s.Nome contada na prateleira" aria-label="Contar @s.Nome (inventário)" disabled="@(!PodeEditar)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /><span class="rotulo-largo">Contar</span></button>
+                                            <button type="button" class="botao mini" title="Editar o cadastro de @s.Nome" aria-label="Editar o cadastro de @s.Nome" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /><span class="rotulo-largo">Editar</span></button>
+                                            <button type="button" class="botao mini contorno-perigo" title="Excluir @s.Nome (só item sem movimentos; com movimentos, inative no cadastro)" aria-label="Excluir @s.Nome" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(s)"><Icone Nome="lixo" />Excluir</button>
                                         </div>
                                     </td>
                                 </tr>

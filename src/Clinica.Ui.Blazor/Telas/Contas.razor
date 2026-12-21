@@ -125,46 +125,55 @@
                             <th>Conta</th>
                             <th style="width:176px">Prazo</th>
                             <th class="direita" style="width:140px">Valor</th>
-                            <th class="direita" style="width:208px">Ações</th>
+                            <th class="direita contas-col-acoes">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var l in Linhas)
+                        @foreach (var item in _linhasDaTabela)
                         {
-                            var vencida = l.EstaVencido(_hoje);
-                            var dias = l.DiasAteVencer(_hoje);
-                            var contexto = ContasDaTela.Contexto(l);
-                            <tr @key="l.Id" class="@(vencida ? "contas-vencida" : null)">
-                                <td class="nao-quebra">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
-                                <td class="contas-conta">
-                                    <span class="principal">@ContasDaTela.Descricao(l)</span>
-                                    <span class="secundario">
-                                        @if (_ladoFixo is null) { <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo> }
-                                        @if (ContasDaTela.DeContaFixa(l)) { <Selo Tom="">Conta fixa</Selo> }
-                                        @if (contexto.Length > 0) { <span class="contas-contexto">@contexto</span> }
-                                    </span>
-                                </td>
-                                <td>
-                                    @if (vencida) { <Selo Tom="perigo">@ContasDaTela.Prazo(dias)</Selo> }
-                                    else if (dias is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(dias)</Selo> }
-                                    else { <span class="texto-secundario">@ContasDaTela.Prazo(dias)</span> }
-                                </td>
-                                <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
-                                <td class="direita">
-                                    <div class="botoes-linha">
-                                        <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Baixar(l)"
-                                                title="@(l.Tipo == TipoLancamento.Saida ? "Registrar o pagamento" : "Registrar o recebimento")"><Icone Nome="check" />Baixar</button>
-                                        <button type="button" class="botao mini icone" title="Adiar 7 dias (a partir do vencimento)" aria-label="Adiar 7 dias" disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(l)"><Icone Nome="relogio" /></button>
-                                        <button type="button" class="botao mini icone" title="Histórico da obrigação" aria-label="Histórico da obrigação" @onclick="() => _historico = l.Id"><Icone Nome="historico" /></button>
-                                        <button type="button" class="botao mini icone contorno-perigo" title="Cancelar conta" aria-label="Cancelar conta" disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" /></button>
-                                    </div>
-                                </td>
-                            </tr>
+                            if (item.Conta is { } l)
+                            {
+                                @LinhaDaConta(l, false)
+                            }
+                            else if (item.Grupo is { } g)
+                            {
+                                var aberto = _gruposAbertos.Contains(g.Chave);
+                                var vencido = g.Contas[0].EstaVencido(_hoje);
+                                int? diasGrupo = g.Contas[0].DiasAteVencer(_hoje);
+                                <tr @key="g.Chave" class="contas-grupo @(vencido ? "contas-vencida" : null) @(aberto ? "aberto" : null)">
+                                    <td class="nao-quebra">@Formato.Data(g.Vencimento)</td>
+                                    <td class="contas-conta">
+                                        <span class="principal">@ContasDaTela.TituloDoGrupo(g)</span>
+                                        <span class="secundario">
+                                            @if (_ladoFixo is null) { <Selo Tom="info">A receber</Selo> }
+                                            <span class="contas-contexto">@ContasDaTela.DetalheDoGrupo(g)</span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (vencido) { <Selo Tom="perigo">@ContasDaTela.Prazo(diasGrupo)</Selo> }
+                                        else if (diasGrupo is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(diasGrupo)</Selo> }
+                                        else { <span class="texto-secundario">@ContasDaTela.Prazo(diasGrupo)</span> }
+                                    </td>
+                                    <td class="direita numero"><span class="valor-entrada">@Formato.DinheiroComSinal(g.Total)</span></td>
+                                    <td class="direita">
+                                        <div class="botoes-linha">
+                                            <button type="button" class="botao mini" aria-expanded="@(aberto ? "true" : "false")"
+                                                    aria-label="@(aberto ? $"Esconder as {g.Contas.Count} contas de {g.Convenio}" : $"Ver as {g.Contas.Count} contas de {g.Convenio}")"
+                                                    title="@(aberto ? "Esconder as contas do grupo" : "Ver as contas do grupo, cada uma com a sua baixa")"
+                                                    @onclick="() => AlternarGrupo(g.Chave)"><Icone Nome="@(aberto ? "abaixo" : "direita")" />@(aberto ? "Esconder" : $"Ver as {g.Contas.Count}")</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @if (aberto)
+                                {
+                                    foreach (var c in g.Contas) { @LinhaDaConta(c, true) }
+                                }
+                            }
                         }
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">"Adiar" soma 7 dias ao vencimento (ou a hoje, se a conta já venceu). "Baixar" aceita pagamento parcial: o saldo continua em aberto com o novo vencimento.</div>
+            <div class="rodape-lista">"Adiar" soma 7 dias ao vencimento (ou a hoje, se a conta já venceu). "Baixar" aceita pagamento parcial: o saldo continua em aberto com o novo vencimento. As contas de um convênio que vencem no mesmo dia ficam numa linha só: "Ver" abre cada uma, com a sua baixa.</div>
         }
     </section>
 </div>
@@ -206,6 +215,10 @@
     private ResumoDoLado? _resumoDoLado;
     private IReadOnlyList<LancamentoFinanceiro> _abertas = [];
     private IReadOnlyList<LancamentoFinanceiro> Linhas = [];
+    /// <summary>As linhas como a tabela as desenha: as contas de um convênio no mesmo vencimento viram um grupo (ContasDaTela.Agrupar).</summary>
+    private IReadOnlyList<LinhaEmAberto> _linhasDaTabela = [];
+    /// <summary>Os grupos abertos, pela chave (convênio + vencimento): sobrevivem à recarga depois de uma baixa dentro do grupo.</summary>
+    private readonly HashSet<string> _gruposAbertos = [];
     private IReadOnlyList<LancamentoRecorrente> _recorrentes = [];
     private bool _recorrentesFalharam;
     private ResumoContas? Resumo;
@@ -299,6 +312,7 @@
             _resumoDoLado = null;
             _abertas = [];
             Linhas = [];
+            _linhasDaTabela = [];
         }
         finally
         {
@@ -310,9 +324,57 @@
     private void Refiltrar()
     {
         Linhas = ContasDaTela.Filtrar(_abertas, _tipo);
+        _linhasDaTabela = ContasDaTela.Agrupar(Linhas);
         _frase = ContasDaTela.Resumo(Linhas, _tipo, _horizonte, _hoje);
         _temVencidaNaLista = Linhas.Any(l => l.EstaVencido(_hoje));
     }
+
+    private void AlternarGrupo(string chave)
+    {
+        if (!_gruposAbertos.Remove(chave)) _gruposAbertos.Add(chave);
+    }
+
+    /// <summary>
+    /// Uma conta na tabela — sozinha ou dentro de um grupo de convênio aberto (doGrupo: recuada, sem o selo "A receber"
+    /// que a linha do grupo já mostra). Os botões têm NOME visível (homologação 21/12/2026: três ícones sem
+    /// nome ao lado do Baixar); na janela estreita Adiar e Histórico ficam só no ícone, com a dica e o nome
+    /// acessível, e Cancelar — o que tira a conta da lista — segue escrito.
+    /// </summary>
+    private RenderFragment LinhaDaConta(LancamentoFinanceiro l, bool doGrupo) => __builder =>
+    {
+        var vencida = l.EstaVencido(_hoje);
+        var dias = l.DiasAteVencer(_hoje);
+        var contexto = ContasDaTela.Contexto(l);
+        <tr @key="l.Id" class="@(vencida ? "contas-vencida" : null) @(doGrupo ? "contas-do-grupo" : null)">
+            <td class="nao-quebra">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
+            <td class="contas-conta">
+                <span class="principal">@ContasDaTela.Descricao(l)</span>
+                <span class="secundario">
+                    @if (_ladoFixo is null && !doGrupo) { <Selo Tom="@(l.Tipo == TipoLancamento.Saida ? "neutro" : "info")">@(l.Tipo == TipoLancamento.Saida ? "A pagar" : "A receber")</Selo> }
+                    @if (ContasDaTela.DeContaFixa(l)) { <Selo Tom="">Conta fixa</Selo> }
+                    @if (contexto.Length > 0) { <span class="contas-contexto">@contexto</span> }
+                </span>
+            </td>
+            <td>
+                @if (vencida) { <Selo Tom="perigo">@ContasDaTela.Prazo(dias)</Selo> }
+                else if (dias is 0) { <Selo Tom="aviso">@ContasDaTela.Prazo(dias)</Selo> }
+                else { <span class="texto-secundario">@ContasDaTela.Prazo(dias)</span> }
+            </td>
+            <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
+            <td class="direita">
+                <div class="botoes-linha">
+                    <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Baixar(l)"
+                            title="@(l.Tipo == TipoLancamento.Saida ? "Registrar o pagamento" : "Registrar o recebimento")"><Icone Nome="check" />Baixar</button>
+                    <button type="button" class="botao mini" title="Adiar 7 dias (a partir do vencimento, ou de hoje se já venceu)" aria-label="Adiar 7 dias"
+                            disabled="@(!PodeEditar)" @onclick="() => AdiarAsync(l)"><Icone Nome="relogio" /><span class="rotulo-largo">Adiar</span></button>
+                    <button type="button" class="botao mini" title="Histórico da obrigação: o valor original, as baixas parciais e as mudanças de vencimento" aria-label="Histórico da obrigação"
+                            @onclick="() => _historico = l.Id"><Icone Nome="historico" /><span class="rotulo-largo">Histórico</span></button>
+                    <button type="button" class="botao mini contorno-perigo" title="Cancelar a conta: ela sai da lista e dos totais, e fica no histórico" aria-label="Cancelar conta"
+                            disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" />Cancelar</button>
+                </div>
+            </td>
+        </tr>
+    };
 
     private void TipoMudou(ChangeEventArgs e)
     {
