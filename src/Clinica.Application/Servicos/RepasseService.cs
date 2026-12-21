@@ -23,7 +23,16 @@ public sealed class RepasseService
 {
     private readonly IClinicaRepositorio _repo;
 
+    /// <summary>
+    /// Dentro do <see cref="DefinirValoresAsync"/>: as regras e a trilha de cada célula ficam pendentes e o lote grava
+    /// tudo num SaveChanges só, no fim.
+    /// </summary>
+    private bool _emLote;
+
     public RepasseService(IClinicaRepositorio repo) => _repo = repo;
+
+    /// <summary>O SaveChanges de uma regra; no lote, fica para o SaveChanges único do fim.</summary>
+    private Task GravarRegraAsync(CancellationToken ct) => _emLote ? Task.CompletedTask : _repo.SalvarAsync(ct);
 
     // ==================== Regras ====================
 
@@ -76,14 +85,22 @@ public sealed class RepasseService
         // duas. Mudar o valor a partir de uma data é o Reajuste, que encerra a anterior.
         if (dados.Ativa)
         {
-            var igual = (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).FirstOrDefault(r =>
+            bool Igual(RegraRepasse r) =>
                 r.Id != dados.Id && r.Ativa
                 && string.Equals(Limpar(r.ConvenioCodigo), convenioCodigo, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(Limpar(r.ModalidadeCodigo), Limpar(dados.ModalidadeCodigo), StringComparison.OrdinalIgnoreCase)
                 && r.TipoGuia == dados.TipoGuia
                 && string.Equals(Limpar(r.EspecialidadeCodigo), especialidadeCodigo, StringComparison.OrdinalIgnoreCase)
                 && (r.VigenteDe ?? DateOnly.MinValue) <= (dados.VigenteAte ?? DateOnly.MaxValue)
-                && (dados.VigenteDe ?? DateOnly.MinValue) <= (r.VigenteAte ?? DateOnly.MaxValue));
+                && (dados.VigenteDe ?? DateOnly.MinValue) <= (r.VigenteAte ?? DateOnly.MaxValue);
+            RegraRepasse? igual = null;
+            foreach (var r in (await _repo.RegrasRepasseAsync(dados.ProfissionalId, ct)).Where(Igual))
+            {
+                // No lote, a regra pode ter sido encerrada neste mesmo SaveChanges (a de percentual que dá lugar à de
+                // valor): vale o estado dela ainda não gravado, que o rastreamento devolve.
+                var viva = _emLote ? await _repo.ObterRegraRepasseAsync(r.Id, ct) ?? r : r;
+                if (Igual(viva)) { igual = viva; break; }
+            }
             if (igual is not null)
                 throw new InvalidOperationException(
                     $"Já existe uma regra igual valendo nesse período ({igual.Descricao}). "
@@ -128,7 +145,7 @@ public sealed class RepasseService
                 Detalhe = Cortar(antes is null ? depois : $"{antes} → {depois}", 1000)
             }, ct);
 
-        await _repo.SalvarAsync(ct);
+        await GravarRegraAsync(ct);
         return destino;
     }
 
@@ -231,7 +248,7 @@ public sealed class RepasseService
                              + $"a partir de {aPartirDe:dd/MM/yyyy}", 1000)
         }, ct);
 
-        await _repo.SalvarAsync(ct);
+        await GravarRegraAsync(ct);
         return nova;
     }
 
@@ -298,6 +315,76 @@ public sealed class RepasseService
             ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
             TipoGuia = tipo, ConvenioCodigo = convenio, EspecialidadeCodigo = especialidade, VigenteDe = inicio, Ativa = true
         }, operador, ct);
+    }
+
+    /// <summary>
+    /// GRAVA O FORMULÁRIO DO VALOR DE UMA VEZ (dez/2026, pedido do dono: "só dá para colocar 1 especialidade. Como
+    /// faremos com as outras? E se as outras forem valores diferentes?"): a lista de células (tipo, especialidade da
+    /// consulta, convênio) com o valor de cada uma, ou nulo para tirar o valor. Cada célula segue as regras do
+    /// <see cref="DefinirValorAsync"/> e do <see cref="RemoverValorAsync"/> (vigência a partir do mês, reajuste que
+    /// guarda o passado, a regra que encerra e não se apaga), e o lote inteiro vai num ÚNICO SaveChanges: ou grava
+    /// tudo, ou nada.
+    ///
+    /// Tudo é conferido antes de mexer: o valor legível, a especialidade do catálogo, a célula repetida. A célula que
+    /// já está como pedido fica de fora; sem nenhuma mudança, nada se grava (nem a recusa do mês apurado, que só vem
+    /// quando há o que mudar). Devolve quantas células mudaram.
+    /// </summary>
+    public async Task<int> DefinirValoresAsync(
+        int profissionalId, IReadOnlyList<Modelos.ValorDaCelulaNoLote> valores, DateOnly mes,
+        string? operador = null, CancellationToken ct = default)
+    {
+        var (inicio, _) = MesInteiro(mes);
+        var celulas = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
+        foreach (var v in valores)
+        {
+            if (!Enum.IsDefined(v.Tipo))
+                throw new InvalidOperationException("Tipo de atendimento inválido.");
+            if (v.Valor is { } x && (x <= 0m || decimal.Round(x, 2) != x))
+                throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
+            var especialidade = await EspecialidadeDoCatalogoAsync(v.Tipo, v.EspecialidadeCodigo, ct);
+            var convenio = Limpar(v.ConvenioCodigo);
+            if (celulas.Any(c => c.Tipo == v.Tipo
+                                 && string.Equals(c.Especialidade, especialidade, StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(c.Convenio, convenio, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("O mesmo valor veio duas vezes no formulário. Feche e abra de novo.");
+            celulas.Add((v.Tipo, especialidade, convenio, v.Valor));
+        }
+
+        var mudam = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
+        foreach (var c in celulas)
+        {
+            var atual = await RegraDaCelulaAsync(profissionalId, c.Tipo, c.Convenio, c.Especialidade, inicio, ct);
+            var igual = c.Valor is { } valor
+                ? atual is { Base: BaseRepasse.ValorPorAtendimento } a && a.ValorPorAtendimento == valor
+                : atual is null;
+            if (igual) continue;
+            if (atual is null && c.Tipo == TipoCodigo.ConsultaEspecialidade && c.Especialidade is null)
+                throw new InvalidOperationException(Modelos.ValoresDoRepasseNaTela.MensagemSemEspecialidade);
+            mudam.Add(c);
+        }
+        if (mudam.Count == 0) return 0;
+        await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
+
+        _emLote = true;
+        try
+        {
+            foreach (var c in mudam)
+            {
+                if (c.Valor is { } valor)
+                    await DefinirValorAsync(profissionalId, c.Tipo, c.Convenio, valor, mes, operador, c.Especialidade, ct);
+                else
+                    await RemoverValorAsync(profissionalId, c.Tipo, c.Convenio, mes, operador, c.Especialidade, ct);
+            }
+            await _repo.SalvarAsync(ct);
+        }
+        catch
+        {
+            // Nada pela metade: o que ficou pendente no contexto não vai a um SaveChanges seguinte.
+            _repo.DescartarAlteracoesPendentes();
+            throw;
+        }
+        finally { _emLote = false; }
+        return mudam.Count;
     }
 
     /// <summary>

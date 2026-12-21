@@ -155,12 +155,14 @@ public sealed class RepasseConsultaDeEspecialidadeTests : IDisposable
     }
 
     [Fact]
-    public void O_seletor_lista_as_especialidades_ativas_do_catalogo_com_o_valor_e_a_de_antes_do_seletor()
+    public void O_formulario_lista_todas_as_especialidades_ativas_com_o_valor_de_cada_e_a_de_antes_do_seletor()
     {
         var regras = new[]
         {
             Valor(TipoCodigo.ConsultaEspecialidade, 70m, especialidade: Psiquiatria),
+            Valor(TipoCodigo.ConsultaEspecialidade, 75m, "Amil", Psiquiatria),
             Valor(TipoCodigo.ConsultaEspecialidade, 55m, especialidade: "Neurocirurgia"),
+            Valor(TipoCodigo.ConsultaEspecialidade, 48m, especialidade: "CodigoSolto"),
             Valor(TipoCodigo.ConsultaEspecialidade, 60m)
         };
         var catalogo = new[]
@@ -169,11 +171,14 @@ public sealed class RepasseConsultaDeEspecialidadeTests : IDisposable
             ("Pediatria", "Pediatria", false)
         };
 
-        var opcoes = SobInvariante(() => ValoresDoRepasseNaTela.OpcoesDeEspecialidade(catalogo, regras));
+        var linhas = ValoresDoRepasseNaTela.EspecialidadesDoFormulario(catalogo, regras);
 
-        opcoes.Select(o => o.Codigo).Should().Equal(Geriatria, "Neurocirurgia", Psiquiatria, ValoresDoRepasseNaTela.CodigoQualquerEspecialidade);
-        opcoes.Select(o => o.Nome).Should().Equal(
-            "Geriatria", "Neurocirurgia (desativada) (55,00)", "Psiquiatria (70,00)", "Qualquer especialidade (valor de antes do seletor) (60,00)");
+        linhas.Select(l => l.Codigo).Should().Equal(Geriatria, "Neurocirurgia", Psiquiatria, "CodigoSolto", null);
+        linhas.Select(l => l.Nome).Should().Equal(
+            "Geriatria", "Neurocirurgia (desativada)", "Psiquiatria", "CodigoSolto", ValoresDoRepasseNaTela.NomeDaQualquerEspecialidade);
+        linhas.Select(l => l.Celula.Valor).Should().Equal(null, 55m, 70m, 48m, 60m);
+        linhas.Single(l => l.Codigo == Psiquiatria).Celula.Excecoes.Single().Valor.Should().Be(75m, "a exceção da linha é da especialidade");
+        linhas.Should().NotContain(l => l.Codigo == "Pediatria", "a desativada sem valor fica de fora");
     }
 
     // ============================== gravar e apurar ==============================
@@ -241,6 +246,122 @@ public sealed class RepasseConsultaDeEspecialidadeTests : IDisposable
         regras.Single(r => r.ValorPorAtendimento == 62m).VigenteAte.Should().Be(new DateOnly(2026, 11, 30));
         regras.Single(r => r.ValorPorAtendimento == 75m).VigenteAte.Should().BeNull();
         regras.Single(r => r.ValorPorAtendimento == 40m).VigenteAte.Should().BeNull();
+    }
+
+    private static ValorDaCelulaNoLote DaEspecialidade(string? especialidade, decimal? valor, string? convenio = null)
+        => new(TipoCodigo.ConsultaEspecialidade, especialidade, convenio, valor);
+
+    private Task<int> TrilhaAsync() => _db.Set<EventoAuditoria>().CountAsync();
+
+    [Fact]
+    public async Task O_salvar_grava_varias_especialidades_com_valores_diferentes_de_uma_vez()
+    {
+        var trilha = await TrilhaAsync();
+        var mudaram = await _repasses.DefinirValoresAsync(_profissional,
+        [
+            new ValorDaCelulaNoLote(TipoCodigo.Consulta, null, null, 40m),
+            DaEspecialidade(Psiquiatria, 70m), DaEspecialidade("geriatria", 62m), DaEspecialidade(Geriatria, 66m, "Petrobras"),
+            DaEspecialidade(nameof(Especialidade.Ginecologia), null)
+        ], Dezembro, "gerente");
+
+        mudaram.Should().Be(4, "a ginecologia em branco não tinha valor: segue a consulta, nada a gravar");
+        var regras = await RegrasAsync();
+        regras.Should().HaveCount(4);
+        regras.Should().OnlyContain(r => r.VigenteDe == Dezembro && r.Ativa && r.VigenteAte == null);
+        regras.Single(r => r.EspecialidadeCodigo == Psiquiatria).ValorPorAtendimento.Should().Be(70m);
+        regras.Single(r => r.EspecialidadeCodigo == Geriatria && r.ConvenioCodigo == null).ValorPorAtendimento.Should().Be(62m,
+            "o código como o catálogo o escreve");
+        regras.Single(r => r.ConvenioCodigo == "Petrobras").EspecialidadeCodigo.Should().Be(Geriatria);
+        regras.Single(r => r.TipoGuia == TipoCodigo.Consulta).EspecialidadeCodigo.Should().BeNull();
+        (await TrilhaAsync()).Should().Be(trilha + 4, "cada regra nova vai à trilha, no mesmo SaveChanges");
+
+        var celulas = ValoresDoRepasseNaTela.Montar([new Profissional { Id = _profissional, Nome = "Dr. Lucas Teste" }], regras, Dezembro)
+            .Single().Celulas.Single(c => c.Tipo == TipoCodigo.Consulta);
+        celulas.DasEspecialidades.Select(e => e.Codigo).Should().Equal(Geriatria, Psiquiatria);
+    }
+
+    [Fact]
+    public async Task Limpar_uma_especialidade_encerra_so_a_regra_dela_e_o_reajuste_guarda_o_passado()
+    {
+        await _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 70m), DaEspecialidade(Geriatria, 62m), DaEspecialidade(Geriatria, 66m, "Petrobras")],
+            Novembro, "gerente");
+
+        // Dezembro: a psiquiatria sobe para 75, a geriatria fica sem valor próprio (e sem a exceção da Petrobras).
+        var mudaram = await _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 75m), DaEspecialidade(Geriatria, null), DaEspecialidade(Geriatria, null, "Petrobras")],
+            Dezembro, "gerente");
+
+        mudaram.Should().Be(3);
+        var regras = await RegrasAsync();
+        regras.Should().HaveCount(4, "limpar encerra a regra, não apaga");
+        regras.Single(r => r.ValorPorAtendimento == 70m).VigenteAte.Should().Be(new DateOnly(2026, 11, 30), "novembro continua 70");
+        regras.Single(r => r.ValorPorAtendimento == 75m).Should().Match<RegraRepasse>(r =>
+            r.EspecialidadeCodigo == Psiquiatria && r.VigenteDe == Dezembro && r.VigenteAte == null);
+        regras.Single(r => r.ValorPorAtendimento == 62m).VigenteAte.Should().Be(new DateOnly(2026, 11, 30));
+        regras.Single(r => r.ValorPorAtendimento == 66m).VigenteAte.Should().Be(new DateOnly(2026, 11, 30));
+
+        var dezembro = regras.Where(r => r.Ativa && ValoresDoRepasseNaTela.ValeNoMes(r, Dezembro)).ToList();
+        ValoresDoRepasseNaTela.EspecialidadesDaConsulta(dezembro).Select(e => e.Codigo).Should().Equal(Psiquiatria);
+    }
+
+    [Fact]
+    public async Task O_lote_no_mes_apurado_e_recusado_inteiro_e_sem_mudanca_nao_grava_nem_recusa()
+    {
+        await _repasses.DefinirValoresAsync(_profissional, [DaEspecialidade(Psiquiatria, 70m)], Novembro, "gerente");
+        var trilha = await TrilhaAsync();
+        _db.RepassesApurados.Add(new RepasseApurado
+        {
+            ProfissionalId = _profissional, Inicio = Dezembro, Fim = new DateOnly(2026, 12, 31), Valor = 100m, Atendimentos = 1
+        });
+        await _db.SaveChangesAsync();
+
+        var mudar = () => _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Geriatria, 62m), DaEspecialidade(Psiquiatria, 80m)], Dezembro, "gerente");
+        await mudar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi apurado*");
+        (await RegrasAsync()).Should().ContainSingle("nada do lote foi gravado").Which.ValorPorAtendimento.Should().Be(70m);
+
+        // O formulário salvo sem mexer em nada: nada a gravar, e o mês apurado nem é motivo de recusa.
+        (await _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 70m), DaEspecialidade(Geriatria, null), new ValorDaCelulaNoLote(TipoCodigo.Consulta, null, null, null)],
+            Dezembro, "gerente")).Should().Be(0);
+        (await RegrasAsync()).Should().ContainSingle();
+        (await TrilhaAsync()).Should().Be(trilha, "sem mudança, nem a trilha");
+    }
+
+    [Fact]
+    public async Task O_lote_confere_tudo_antes_de_gravar_um_valor_errado_nao_deixa_a_metade()
+    {
+        var invalido = () => _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 70m), DaEspecialidade(Geriatria, 62.555m)], Dezembro, "gerente");
+        await invalido.Should().ThrowAsync<InvalidOperationException>().WithMessage("*reais e centavos*");
+        var foraDoCatalogo = () => _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 70m), DaEspecialidade("Inventada", 50m)], Dezembro, "gerente");
+        await foraDoCatalogo.Should().ThrowAsync<InvalidOperationException>().WithMessage("*não está no cadastro de especialidades*");
+        var repetida = () => _repasses.DefinirValoresAsync(_profissional,
+            [DaEspecialidade(Psiquiatria, 70m), DaEspecialidade("psiquiatria", 72m)], Dezembro, "gerente");
+        await repetida.Should().ThrowAsync<InvalidOperationException>().WithMessage("*duas vezes*");
+        var semEspecialidade = () => _repasses.DefinirValoresAsync(_profissional, [DaEspecialidade(null, 60m)], Dezembro, "gerente");
+        await semEspecialidade.Should().ThrowAsync<InvalidOperationException>().WithMessage(ValoresDoRepasseNaTela.MensagemSemEspecialidade);
+        (await RegrasAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task No_lote_a_regra_de_percentual_da_celula_da_lugar_a_de_valor_no_mesmo_SaveChanges()
+    {
+        _db.RegrasRepasse.Add(new RegraRepasse
+        {
+            ProfissionalId = _profissional, Base = BaseRepasse.PercentualDaReceita, Percentual = 30m,
+            TipoGuia = TipoCodigo.ConsultaEspecialidade, EspecialidadeCodigo = Psiquiatria, VigenteDe = Novembro, Ativa = true
+        });
+        await _db.SaveChangesAsync();
+
+        (await _repasses.DefinirValoresAsync(_profissional, [DaEspecialidade(Psiquiatria, 70m)], Dezembro, "gerente")).Should().Be(1);
+
+        var regras = await RegrasAsync();
+        regras.Single(r => r.Base == BaseRepasse.PercentualDaReceita).VigenteAte.Should().Be(new DateOnly(2026, 11, 30));
+        regras.Single(r => r.Base == BaseRepasse.ValorPorAtendimento).Should().Match<RegraRepasse>(r =>
+            r.ValorPorAtendimento == 70m && r.EspecialidadeCodigo == Psiquiatria && r.VigenteDe == Dezembro);
     }
 
     [Fact]

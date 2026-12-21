@@ -40,3 +40,10 @@
 .repasse-excecao{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
 .repasse-excecao:last-child{border-bottom:0}
 .repasse-excecao .repasse-convenio{flex:1 1 180px;min-width:160px}
+/* A consulta de especialidade (dez/2026): uma linha por especialidade, o valor e o "Por convênio" que abre dentro dela. */
+.repasse-especialidades-lista{margin-top:var(--space-2)}
+.repasse-especialidade{border-bottom:1px solid var(--borda)}
+.repasse-especialidade:last-child{border-bottom:0}
+.repasse-especialidade > .repasse-excecao{border-bottom:0;align-items:center}
+.repasse-especialidade > .campo-dica{display:block;padding:0 0 var(--space-2)}
+.repasse-especialidade .repasse-excecoes{margin:0 0 var(--space-2) var(--space-4)}

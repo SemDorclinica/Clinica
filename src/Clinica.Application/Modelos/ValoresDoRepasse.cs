@@ -63,6 +63,13 @@ public sealed record ValorDaEspecialidade(string? Codigo, string Nome, CelulaDoR
     public string Texto => $"{Nome} {Celula.Texto}" + (Celula.Selo is { } s ? $" {s}" : "");
 }
 
+/// <summary>
+/// Uma célula a gravar no lote do formulário do valor (<c>RepasseService.DefinirValoresAsync</c>, dez/2026): o tipo, a
+/// especialidade da consulta (nula = sem especialidade), o convênio (nulo = o valor padrão) e o valor por atendimento;
+/// valor nulo tira o valor da célula (a regra encerra, nada se apaga).
+/// </summary>
+public sealed record ValorDaCelulaNoLote(TipoCodigo Tipo, string? EspecialidadeCodigo, string? ConvenioCodigo, decimal? Valor);
+
 /// <summary>Um profissional na grade: as células na ordem das colunas e as regras antigas que ainda valem.</summary>
 public sealed record LinhaDeValoresDoRepasse(
     int ProfissionalId, string Profissional, IReadOnlyList<CelulaDoRepasse> Celulas, IReadOnlyList<RegraRepasse> RegrasAntigas,
@@ -82,45 +89,51 @@ public static class ValoresDoRepasseNaTela
     /// <summary>Os tipos que a coluna Consulta escreve: a consulta e a consulta de especialidade (Petrobras).</summary>
     public static readonly IReadOnlyList<TipoCodigo> TiposDaConsulta = [TipoCodigo.Consulta, TipoCodigo.ConsultaEspecialidade];
 
-    /// <summary>O nome da opção da consulta de especialidade gravada antes do seletor, sem especialidade.</summary>
+    /// <summary>O nome da consulta de especialidade gravada antes do seletor, sem especialidade.</summary>
     public const string QualquerEspecialidade = "Qualquer especialidade";
 
     /// <summary>A recusa de salvar a consulta de especialidade sem dizer qual.</summary>
     public const string MensagemSemEspecialidade = "Escolha a especialidade da consulta.";
 
     /// <summary>
-    /// O valor do seletor para a consulta de especialidade gravada antes do seletor, sem especialidade: ela continua
-    /// valendo e o formulário a mostra para poder corrigi-la ou tirá-la. Nenhum código do catálogo é "*".
+    /// A chave da consulta de especialidade gravada antes do seletor, sem especialidade (o link da grade e a linha do
+    /// formulário): ela continua valendo e o formulário a mostra para poder corrigi-la ou tirá-la. Nenhum código do
+    /// catálogo é "*".
     /// </summary>
     public const string CodigoQualquerEspecialidade = "*";
 
     /// <summary>
-    /// As opções do seletor da especialidade no formulário do valor (dez/2026): as especialidades ATIVAS do catálogo
-    /// da clínica (a consulta de especialidade da Petrobras é de psiquiatria, geriatria ou ginecologia, seja quem
-    /// for o profissional da sessão; por isso o catálogo e não a especialidade do profissional), mais a desligada
-    /// que ainda tem valor no mês, e a gravada antes do seletor. A que já tem valor mostra o número ao lado.
+    /// As LINHAS da consulta de especialidade no formulário do valor (dez/2026, pedido do dono: "só dá para colocar 1
+    /// especialidade. Como faremos com as outras? E se as outras forem valores diferentes?"): uma por especialidade, cada
+    /// uma com a célula dela no mês (o valor padrão e as exceções por convênio). Entram as especialidades ATIVAS do
+    /// catálogo da clínica (a consulta de especialidade da Petrobras é de psiquiatria, geriatria ou ginecologia, seja
+    /// quem for o profissional da sessão; por isso o catálogo e não a especialidade do profissional), a desligada que
+    /// ainda tem valor no mês ("(desativada)" no nome), o código solto com valor que o catálogo não lista e, por último,
+    /// a regra gravada antes do seletor, sem especialidade (código nulo), que continua valendo.
     /// </summary>
-    public static IReadOnlyList<Servicos.OpcaoDeCatalogo> OpcoesDeEspecialidade(
+    public static IReadOnlyList<ValorDaEspecialidade> EspecialidadesDoFormulario(
         IEnumerable<(string Codigo, string Nome, bool Ativo)> catalogo, IReadOnlyList<RegraRepasse> regrasDoMes)
     {
         var comValor = EspecialidadesDaConsulta(regrasDoMes);
-        string ComValor(string nome, string? codigo)
-            => comValor.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase)) is { } v
-                ? $"{nome} ({v.Celula.Texto}{(v.Celula.Selo is { } s ? $" {s}" : "")})"
-                : nome;
+        bool TemValor(string codigo) => comValor.Any(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase));
+        CelulaDoRepasse CelulaDe(string codigo) => Celula(regrasDoMes, TipoCodigo.ConsultaEspecialidade, especialidade: codigo);
         var lista = catalogo
-            .Where(c => c.Ativo || comValor.Any(e => string.Equals(e.Codigo, c.Codigo, StringComparison.OrdinalIgnoreCase)))
+            .Where(c => c.Ativo || TemValor(c.Codigo))
+            .GroupBy(c => c.Codigo, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
             .OrderBy(c => c.Nome, StringComparer.Create(PtBr, true))
-            .Select(c => new Servicos.OpcaoDeCatalogo(c.Codigo, ComValor(c.Ativo ? c.Nome : $"{c.Nome} (desativada)", c.Codigo)))
+            .Select(c => new ValorDaEspecialidade(c.Codigo, c.Ativo ? c.Nome : $"{c.Nome} (desativada)", CelulaDe(c.Codigo)))
             .ToList();
-        // A especialidade com valor que o catálogo não lista (código solto) não some do seletor.
+        // A especialidade com valor que o catálogo não lista (código solto) não some do formulário.
         foreach (var e in comValor.Where(e => e.Codigo is not null
                                               && !lista.Any(o => string.Equals(o.Codigo, e.Codigo, StringComparison.OrdinalIgnoreCase))))
-            lista.Add(new Servicos.OpcaoDeCatalogo(e.Codigo, ComValor(e.Nome, e.Codigo)));
-        if (comValor.Any(e => e.Codigo is null))
-            lista.Add(new Servicos.OpcaoDeCatalogo(CodigoQualquerEspecialidade, ComValor($"{QualquerEspecialidade} (valor de antes do seletor)", null)));
+            lista.Add(e);
+        if (comValor.FirstOrDefault(e => e.Codigo is null) is { } antes)
+            lista.Add(antes with { Nome = NomeDaQualquerEspecialidade });
         return lista;
     }
+
+    /// <summary>O nome da linha da consulta de especialidade gravada antes do seletor, no formulário.</summary>
+    public const string NomeDaQualquerEspecialidade = "Qualquer especialidade (valor de antes do seletor)";
 
     public static IReadOnlyList<TipoCodigo> Colunas(IEnumerable<RegraRepasse> regras)
         => regras.Any(r => r.Ativa && r.TipoGuia == TipoCodigo.Preventivo) ? [.. ColunasFixas, TipoCodigo.Preventivo] : ColunasFixas;

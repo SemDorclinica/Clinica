@@ -5,13 +5,16 @@
   - o VALOR PADRÃO por atendimento, que vale para todos os convênios e para o particular;
   - recolhido em "Valor diferente por convênio", as exceções convênio → valor (o demonstrativo da clínica
     paga Amil 65, Petrobras 80, SulAmérica 72): o padrão resolve quase tudo num clique e a exceção fica a um passo.
-  - na coluna Consulta, o tipo: consulta ou consulta de especialidade (a acupuntura que a Petrobras fatura como consulta);
-    na consulta de especialidade, o seletor da especialidade (dez/2026, pedido do dono: "não está tendo o seletor da
-    especialidade para defini-la"), obrigatório: o valor vale para a consulta daquela especialidade, e a especialidade
-    sem valor próprio segue o valor padrão da consulta (RegraDoRepasse.EscolherRegra).
+  - na coluna Consulta, o tipo: consulta ou consulta de especialidade (a acupuntura que a Petrobras fatura como consulta).
+    Na consulta de especialidade (dez/2026, pedido do dono: "só dá para colocar 1 especialidade. Como faremos com as
+    outras? E se as outras forem valores diferentes?"), TODAS as especialidades do catálogo numa lista, uma linha por
+    especialidade com o valor dela; em branco, a especialidade segue o valor padrão da consulta
+    (RegraDoRepasse.EscolherRegra). As exceções por convênio de cada especialidade abrem dentro da linha ("Por convênio");
+    o link da especialidade na grade abre o formulário com a linha dela já aberta.
 
-  O valor vale a partir do mês que a tela mostra; os meses anteriores não mudam. A regra mora no
-  RepasseService.DefinirValorAsync / RemoverValorAsync (Application, com teste); aqui só se lê o que a pessoa digitou.
+  Um Salvar grava TUDO o que o formulário tem (a consulta e todas as especialidades) de uma vez, num SaveChanges só:
+  RepasseService.DefinirValoresAsync (Application, com teste), com as regras do DefinirValorAsync / RemoverValorAsync.
+  O valor vale a partir do mês que a tela mostra; os meses anteriores não mudam. Aqui só se lê o que a pessoa digitou.
 *@
 @using Clinica.Application.Modelos
 @inject IServiceScopeFactory Escopos
@@ -33,76 +36,94 @@
                     <div class="segmentado" role="group" aria-labelledby="repasse-tipo-rotulo">
                         @foreach (var t in ValoresDoRepasseNaTela.TiposDaConsulta)
                         {
-                            <button type="button" aria-pressed="@(t == _tipo ? "true" : "false")" @onclick="() => Trocar(t, null)">@ValoresDoRepasseNaTela.Rotulo(t)</button>
+                            <button type="button" aria-pressed="@(t == _tipo ? "true" : "false")" @onclick="() => _tipo = t">@ValoresDoRepasseNaTela.Rotulo(t)</button>
                         }
                     </div>
                 </div>
             }
             @if (EhDeEspecialidade)
             {
-                <div class="campos">
-                    <Campo Rotulo="Especialidade" Classe="largo" Dica="A especialidade sem valor próprio segue o valor padrão da consulta.">
-                        <select class="campo" aria-label="Especialidade da consulta" value="@(_especialidade ?? "")"
-                                @onchange="e => Trocar(TipoCodigo.ConsultaEspecialidade, e.Value?.ToString() is { Length: > 0 } v ? v : null)">
-                            <option value="" selected="@(_especialidade is null)">Escolha a especialidade</option>
-                            @foreach (var o in _opcoes)
+                <p class="suave">@AvisoDasEspecialidades</p>
+                @if (_especialidades.Count == 0)
+                {
+                    <p class="suave">O cadastro de especialidades não tem nenhuma ativa.</p>
+                }
+            }
+            <div class="@(EhDeEspecialidade ? "repasse-especialidades-lista" : null)">
+            @foreach (var g in Visiveis())
+            {
+                <div class="@(EhDeEspecialidade ? "repasse-especialidade" : null)" @key="g.Chave">
+                    @if (EhDeEspecialidade)
+                    {
+                        <div class="repasse-excecao">
+                            <span class="repasse-convenio principal">@g.Nome</span>
+                            <input class="campo valor repasse-campo-curto" aria-label="@NomeDoCampo(g)" @bind="g.Padrao" @bind:event="oninput"
+                                   maxlength="12" inputmode="decimal" placeholder="@PlaceholderDaEspecialidade"
+                                   disabled="@(g.SoCorrige && g.Celula.Valor is null)" />
+                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" aria-label="@RotuloPorConvenio(g, true)"
+                                    @onclick="() => g.Abertas = !g.Abertas">
+                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />@RotuloPorConvenio(g, false)
+                            </button>
+                        </div>
+                        @if (g.SoCorrige)
+                        {
+                            <span class="campo-dica">Gravado antes de haver a lista: vale para a consulta de especialidade sem valor próprio. Apague o valor para tirá-lo.</span>
+                        }
+                    }
+                    else
+                    {
+                        <div class="campos">
+                            <Campo Rotulo="Valor padrão (todos os convênios e particular)" Classe="largo" Dica="@DicaDoPadrao(g)">
+                                <input class="campo valor repasse-campo-curto" aria-label="Valor padrão" @bind="g.Padrao" @bind:event="oninput"
+                                       maxlength="12" inputmode="decimal" placeholder="80,00" />
+                            </Campo>
+                        </div>
+                        <div class="repasse-excecoes">
+                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" @onclick="() => g.Abertas = !g.Abertas">
+                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />Valor diferente por convênio@(g.Excecoes.Count > 0 ? $" ({g.Excecoes.Count})" : "")
+                            </button>
+                        </div>
+                    }
+                    @if (g.Abertas)
+                    {
+                        <div class="repasse-excecoes">
+                            @foreach (var e in g.Excecoes)
                             {
-                                <option value="@o.Codigo" selected="@string.Equals(o.Codigo, _especialidade, StringComparison.OrdinalIgnoreCase)">@o.Nome</option>
+                                <div class="repasse-excecao" @key="e.Codigo">
+                                    <span class="repasse-convenio principal">@e.Nome</span>
+                                    <Campo Rotulo="@($"Valor {e.Nome}")">
+                                        <input class="campo valor repasse-campo-curto" aria-label="@($"Valor {e.Nome}{g.Sufixo}")" @bind="e.Valor" @bind:event="oninput"
+                                               maxlength="12" inputmode="decimal" />
+                                    </Campo>
+                                    <button type="button" class="botao fantasma" aria-label="@($"Tirar o valor de {e.Nome}{g.Sufixo}")" title="Volta a valer o padrão para este convênio"
+                                            @onclick="() => g.Excecoes.Remove(e)"><Icone Nome="x" />Tirar</button>
+                                </div>
                             }
-                        </select>
-                    </Campo>
+                            @if (!g.SoCorrige)
+                            {
+                                <div class="repasse-excecao">
+                                    <Campo Rotulo="Convênio" Classe="repasse-convenio">
+                                        <select class="campo" aria-label="@($"Convênio da exceção{g.Sufixo}")" value="@(g.NovoConvenio ?? "")"
+                                                @onchange="ev => g.NovoConvenio = ev.Value?.ToString() is { Length: > 0 } v ? v : null">
+                                            <option value="" selected="@(g.NovoConvenio is null)">Escolha o convênio</option>
+                                            @foreach (var c in Disponiveis(g))
+                                            {
+                                                <option value="@c.Codigo" selected="@string.Equals(c.Codigo, g.NovoConvenio, StringComparison.OrdinalIgnoreCase)">@c.Nome</option>
+                                            }
+                                        </select>
+                                    </Campo>
+                                    <Campo Rotulo="Valor">
+                                        <input class="campo valor repasse-campo-curto" aria-label="@($"Valor da exceção{g.Sufixo}")" @bind="g.NovoValor" @bind:event="oninput"
+                                               maxlength="12" inputmode="decimal" placeholder="65,00" />
+                                    </Campo>
+                                    <button type="button" class="botao" disabled="@(g.NovoConvenio is null)" @onclick="() => Adicionar(g)"><Icone Nome="mais" />Adicionar</button>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             }
-            @if (_celula is null)
-            {
-                <p class="suave">Escolha a especialidade para ver e definir o valor da consulta dela.</p>
-            }
-            else
-            {
-            <div class="campos">
-                <Campo Rotulo="Valor padrão (todos os convênios e particular)" Classe="largo"
-                       Dica="@DicaDoPadrao">
-                    <input class="campo valor repasse-campo-curto" aria-label="Valor padrão" @bind="_padrao" @bind:event="oninput"
-                           maxlength="12" inputmode="decimal" placeholder="80,00" />
-                </Campo>
             </div>
-
-            <div class="repasse-excecoes">
-                <button type="button" class="botao fantasma" aria-expanded="@(_abertas ? "true" : "false")" @onclick="() => _abertas = !_abertas">
-                    <Icone Nome="@(_abertas ? "abaixo" : "direita")" />Valor diferente por convênio@(_excecoes.Count > 0 ? $" ({_excecoes.Count})" : "")
-                </button>
-                @if (_abertas)
-                {
-                foreach (var e in _excecoes)
-                {
-                    <div class="repasse-excecao" @key="e.Codigo">
-                        <span class="repasse-convenio principal">@e.Nome</span>
-                        <Campo Rotulo="@($"Valor {e.Nome}")">
-                            <input class="campo valor repasse-campo-curto" aria-label="@($"Valor {e.Nome}")" @bind="e.Valor" @bind:event="oninput"
-                                   maxlength="12" inputmode="decimal" />
-                        </Campo>
-                        <button type="button" class="botao fantasma" aria-label="@($"Tirar o valor de {e.Nome}")" title="Volta a valer o padrão para este convênio"
-                                @onclick="() => _excecoes.Remove(e)"><Icone Nome="x" />Tirar</button>
-                    </div>
-                }
-                <div class="repasse-excecao">
-                    <Campo Rotulo="Convênio" Classe="repasse-convenio">
-                        <select class="campo" aria-label="Convênio da exceção" value="@(_novoConvenio ?? "")" @onchange="e => _novoConvenio = e.Value?.ToString() is { Length: > 0 } v ? v : null">
-                            <option value="" selected="@(_novoConvenio is null)">Escolha o convênio</option>
-                            @foreach (var c in Disponiveis)
-                            {
-                                <option value="@c.Codigo" selected="@string.Equals(c.Codigo, _novoConvenio, StringComparison.OrdinalIgnoreCase)">@c.Nome</option>
-                            }
-                        </select>
-                    </Campo>
-                    <Campo Rotulo="Valor">
-                        <input class="campo valor repasse-campo-curto" aria-label="Valor da exceção" @bind="_novoValor" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="65,00" />
-                    </Campo>
-                    <button type="button" class="botao" disabled="@(_novoConvenio is null)" @onclick="Adicionar"><Icone Nome="mais" />Adicionar</button>
-                </div>
-                }
-            </div>
-            }
         }
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
@@ -125,7 +146,7 @@
     /// <summary>As regras do profissional que valem no mês (as da grade e as antigas).</summary>
     [Parameter, EditorRequired] public IReadOnlyList<RegraRepasse> Regras { get; set; } = [];
     /// <summary>
-    /// Abre na consulta de especialidade desta especialidade (o código do catálogo, ou
+    /// Abre na consulta de especialidade, com a linha desta especialidade aberta (o código do catálogo, ou
     /// <see cref="ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"/>): o clique na especialidade da célula.
     /// </summary>
     [Parameter] public string? Especialidade { get; set; }
@@ -139,55 +160,106 @@
         public string? Valor { get; set; }
     }
 
+    /// <summary>
+    /// Um valor do formulário: a célula do tipo (o valor padrão e as exceções por convênio) ou, na consulta de
+    /// especialidade, a de uma especialidade, com o que a pessoa digitou.
+    /// </summary>
+    private sealed class Grupo
+    {
+        public required TipoCodigo Tipo { get; init; }
+        /// <summary>A especialidade que vai ao serviço: nula fora da consulta de especialidade e na gravada antes da lista.</summary>
+        public string? Especialidade { get; init; }
+        public required string Chave { get; init; }
+        public required string Nome { get; init; }
+        public required CelulaDoRepasse Celula { get; init; }
+        /// <summary>A gravada antes da lista, sem especialidade: só se corrige ou tira o que já existe.</summary>
+        public bool SoCorrige { get; init; }
+        public string? Padrao { get; set; }
+        public List<Excecao> Excecoes { get; set; } = new();
+        public bool Abertas { get; set; }
+        public string? NovoConvenio { get; set; }
+        public string? NovoValor { get; set; }
+        /// <summary>", Psiquiatria": o fim do nome dos campos da linha, para cada campo ter nome próprio.</summary>
+        public string Sufixo => Especialidade is null && !SoCorrige ? "" : $", {Nome}";
+    }
+
     private TipoCodigo _tipo;
-    /// <summary>A especialidade escolhida na consulta de especialidade: o código do catálogo, "*" (a de antes) ou nada.</summary>
-    private string? _especialidade;
-    private IReadOnlyList<OpcaoDeCatalogo> _opcoes = [];
-    private CelulaDoRepasse? _celula;
-    private string? _padrao;
-    private List<Excecao> _excecoes = [];
+    private Grupo? _principal;
+    private List<Grupo> _especialidades = new();
+    private decimal? _padraoDaConsulta;
     private IReadOnlyList<ConvenioCadastro> _convenios = [];
-    private string? _novoConvenio;
-    private string? _novoValor;
     private string? _mensagem;
     private bool _ocupado;
-    private bool _abertas;
     private bool _carregando = true;
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
     private bool EhConsulta => Tipo == TipoCodigo.Consulta;
     private bool EhDeEspecialidade => _tipo == TipoCodigo.ConsultaEspecialidade;
-    private bool EhAnteriorAoSeletor => _especialidade == ValoresDoRepasseNaTela.CodigoQualquerEspecialidade;
 
-    /// <summary>A especialidade que vai ao serviço: nula fora da consulta de especialidade e na gravada antes do seletor.</summary>
-    private string? EspecialidadeDoValor => EhDeEspecialidade && !EhAnteriorAoSeletor ? _especialidade : null;
+    private IReadOnlyList<Grupo> Visiveis()
+    {
+        if (EhDeEspecialidade) return _especialidades;
+        return _principal is null ? new List<Grupo>() : new List<Grupo> { _principal };
+    }
 
-    private string NomeDaEspecialidade => EhAnteriorAoSeletor
-        ? ValoresDoRepasseNaTela.QualquerEspecialidade
-        : ValoresDoRepasseNaTela.NomeDaEspecialidade(_especialidade);
+    /// <summary>Tudo o que o Salvar grava: a célula da coluna e, na Consulta, as especialidades.</summary>
+    private IEnumerable<Grupo> Todos()
+    {
+        if (_principal is not null) yield return _principal;
+        foreach (var g in _especialidades) yield return g;
+    }
 
-    private string Titulo => $"{Profissional} · {ValoresDoRepasseNaTela.Rotulo(_tipo)}"
-                             + (EhDeEspecialidade && _especialidade is not null ? $" · {NomeDaEspecialidade}" : "");
+    private string Titulo => $"{Profissional} · {ValoresDoRepasseNaTela.Rotulo(_tipo)}";
 
-    private string DicaDoPadrao => EhDeEspecialidade
-        ? EhAnteriorAoSeletor
-            ? "Gravado antes do seletor da especialidade: vale para a consulta de especialidade sem valor próprio. Deixe em branco para tirá-lo."
-            : $"Vale para a consulta de {NomeDaEspecialidade}. Em branco, ela segue o valor padrão da consulta."
-        : _celula?.RegraAntiga is { } antiga && _celula.Valor is null
+    private string AvisoDasEspecialidades
+        => "Um valor por especialidade, para todos os convênios e o particular. Em branco, a consulta da especialidade segue o valor padrão da consulta"
+           + (_padraoDaConsulta is { } p ? $" ({ValoresDoRepasseNaTela.Numero(p)})." : ".");
+
+    private string PlaceholderDaEspecialidade
+        => _padraoDaConsulta is { } p ? $"segue {ValoresDoRepasseNaTela.Numero(p)}" : "segue a consulta";
+
+    private static string NomeDoCampo(Grupo g) => $"Valor da consulta de {g.Nome}";
+
+    /// <summary>"Por convênio (1)"; com <paramref name="comNome"/>, o nome acessível: "Por convênio, Geriatria (1)".</summary>
+    private static string RotuloPorConvenio(Grupo g, bool comNome)
+        => "Por convênio" + (comNome ? $", {g.Nome}" : "") + (g.Excecoes.Count > 0 ? $" ({g.Excecoes.Count})" : "");
+
+    private static string DicaDoPadrao(Grupo g)
+        => g.Celula.RegraAntiga is { } antiga && g.Celula.Valor is null
             ? $"Hoje vale a regra antiga ({antiga}). O valor digitado passa a valer no lugar dela para este tipo."
             : "Deixe em branco para este tipo não ter valor padrão.";
 
-    private IEnumerable<ConvenioCadastro> Disponiveis
-        => _convenios.Where(c => !_excecoes.Any(e => string.Equals(e.Codigo, c.Codigo, StringComparison.OrdinalIgnoreCase)));
+    private IEnumerable<ConvenioCadastro> Disponiveis(Grupo g)
+        => _convenios.Where(c => !g.Excecoes.Any(e => string.Equals(e.Codigo, c.Codigo, StringComparison.OrdinalIgnoreCase)));
+
+    private static Grupo Montar(TipoCodigo tipo, string? especialidade, string chave, string nome, CelulaDoRepasse celula, bool soCorrige = false)
+        => new()
+        {
+            Tipo = tipo, Especialidade = especialidade, Chave = chave, Nome = nome, Celula = celula, SoCorrige = soCorrige,
+            Padrao = celula.Valor is { } v ? Formato.ParaCampo(v) : null,
+            Excecoes = celula.Excecoes.Select(e => new Excecao { Codigo = e.ConvenioCodigo, Nome = e.Convenio, Valor = Formato.ParaCampo(e.Valor) }).ToList()
+        };
 
     protected override async Task OnInitializedAsync()
     {
-        Trocar(Especialidade is null ? Tipo : TipoCodigo.ConsultaEspecialidade, Especialidade);
+        _tipo = EhConsulta && Especialidade is not null ? TipoCodigo.ConsultaEspecialidade : Tipo;
+        _principal = Montar(Tipo, null, "principal", ValoresDoRepasseNaTela.Rotulo(Tipo), ValoresDoRepasseNaTela.Celula(Regras, Tipo));
+        _principal.Abertas = _principal.Excecoes.Count > 0;
+        _padraoDaConsulta = EhConsulta ? _principal.Celula.Valor : null;
         try
         {
             using var escopo = Escopos.CreateScope();
-            var especialidades = await escopo.ServiceProvider.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
-            _opcoes = ValoresDoRepasseNaTela.OpcoesDeEspecialidade(especialidades.Select(e => (e.Codigo, e.Nome, e.Ativo)), Regras);
+            if (EhConsulta)
+            {
+                var catalogo = await escopo.ServiceProvider.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+                _especialidades = ValoresDoRepasseNaTela.EspecialidadesDoFormulario(catalogo.Select(e => (e.Codigo, e.Nome, e.Ativo)), Regras)
+                    .Select(e => Montar(TipoCodigo.ConsultaEspecialidade, e.Codigo, e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade,
+                        e.Nome, e.Celula, soCorrige: e.Codigo is null))
+                    .ToList();
+                // O link da especialidade na grade: a linha dela já aberta, com as exceções por convênio à vista.
+                if (_especialidades.FirstOrDefault(g => string.Equals(g.Chave, Especialidade, StringComparison.OrdinalIgnoreCase)) is { } foco)
+                    foco.Abertas = true;
+            }
             var convenios = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             var lista = convenios.Where(c => c.Ativo).OrderBy(c => c.Nome, StringComparer.Create(Formato.PtBr, true)).ToList();
             // O particular do repasse vale sempre, mesmo onde o particular do cadastro tem outro código.
@@ -197,37 +269,19 @@
         }
         catch (Exception ex)
         {
-            Clinica.Application.Diagnostico.Registrar("Blazor — convênios não puderam ser lidos para o valor do repasse", ex);
+            Clinica.Application.Diagnostico.Registrar("Blazor — especialidades e convênios não puderam ser lidos para o valor do repasse", ex);
             _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _carregando = false; }
     }
 
-    /// <summary>
-    /// Carrega o que o tipo (e, na consulta de especialidade, a especialidade) tem hoje no mês. Trocar de consulta ou de
-    /// especialidade descarta o que não foi salvo; a consulta de especialidade sem especialidade escolhida não tem célula.
-    /// </summary>
-    private void Trocar(TipoCodigo tipo, string? especialidade)
+    private void Adicionar(Grupo g)
     {
-        _tipo = tipo;
-        _especialidade = tipo == TipoCodigo.ConsultaEspecialidade ? especialidade : null;
-        _celula = EhDeEspecialidade && _especialidade is null ? null
-            : ValoresDoRepasseNaTela.Celula(Regras, tipo, especialidade: EspecialidadeDoValor);
-        _padrao = _celula?.Valor is { } v ? Formato.ParaCampo(v) : null;
-        _excecoes = (_celula?.Excecoes ?? Array.Empty<ExcecaoDoRepasse>()).Select(e => new Excecao { Codigo = e.ConvenioCodigo, Nome = e.Convenio, Valor = Formato.ParaCampo(e.Valor) }).ToList();
-        _abertas = _excecoes.Count > 0;
-        _novoConvenio = null;
-        _novoValor = null;
-        _mensagem = null;
-    }
-
-    private void Adicionar()
-    {
-        if (_novoConvenio is not { } codigo) return;
+        if (g.NovoConvenio is not { } codigo) return;
         var nome = _convenios.FirstOrDefault(c => string.Equals(c.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Nome ?? codigo;
-        _excecoes.Add(new Excecao { Codigo = codigo, Nome = nome, Valor = _novoValor });
-        _novoConvenio = null;
-        _novoValor = null;
+        g.Excecoes.Add(new Excecao { Codigo = codigo, Nome = nome, Valor = g.NovoValor });
+        g.NovoConvenio = null;
+        g.NovoValor = null;
     }
 
     private static decimal? Ler(string? texto, string onde)
@@ -238,37 +292,41 @@
         return valor;
     }
 
+    /// <summary>
+    /// O lote do Salvar: de cada valor do formulário, o padrão (vazio tira), as exceções que saíram (tiradas) e as que
+    /// ficaram. O que não mudou o serviço deixa de fora.
+    /// </summary>
+    private List<ValorDaCelulaNoLote> Lote()
+    {
+        var lote = new List<ValorDaCelulaNoLote>();
+        foreach (var g in Todos())
+        {
+            var onde = g.Sufixo.Length == 0 ? "valor padrão" : g.Nome;
+            // Em branco só TIRA o valor que a célula mostra: a regra antiga do mesmo tipo (de percentual) não é dela.
+            if (Ler(g.Padrao, onde) is { } padrao) lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, null, padrao));
+            else if (g.Celula.Valor is not null) lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, null, null));
+            foreach (var antes in g.Celula.Excecoes.Where(a => !g.Excecoes.Any(e => string.Equals(e.Codigo, a.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))))
+                lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, antes.ConvenioCodigo, null));
+            foreach (var e in g.Excecoes)
+                lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, e.Codigo, Ler(e.Valor, $"{e.Nome}{g.Sufixo}")
+                    ?? throw new InvalidOperationException($"Informe o valor de {e.Nome}{g.Sufixo} ou tire o convênio.")));
+        }
+        return lote;
+    }
+
     private async Task SalvarAsync()
     {
         if (_ocupado) return;
-        if (_celula is null)
-        {
-            // A consulta de especialidade pede a especialidade: sem ela o valor não teria a que consulta valer.
-            _mensagem = ValoresDoRepasseNaTela.MensagemSemEspecialidade;
-            return;
-        }
         _mensagem = null;
         try
         {
             _ocupado = true;
             SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "mexer nos repasses");
             // Lê tudo antes de gravar: um valor ilegível não deixa a metade gravada.
-            var padrao = Ler(_padrao, "valor padrão");
-            var excecoes = new List<(string Codigo, decimal Valor)>();
-            foreach (var e in _excecoes)
-                excecoes.Add((e.Codigo, Ler(e.Valor, e.Nome)
-                    ?? throw new InvalidOperationException($"Informe o valor de {e.Nome} ou tire o convênio.")));
-
+            var lote = Lote();
             using var escopo = Escopos.CreateScope();
-            var repasse = escopo.ServiceProvider.GetRequiredService<RepasseService>();
-            var operador = SessaoUsuario.Atual.Operador;
-            var especialidade = EspecialidadeDoValor;
-            if (padrao is { } p) await repasse.DefinirValorAsync(ProfissionalId, _tipo, null, p, Mes, operador, especialidade);
-            else if (_celula.Valor is not null) await repasse.RemoverValorAsync(ProfissionalId, _tipo, null, Mes, operador, especialidade);
-            foreach (var antes in _celula.Excecoes.Where(a => !excecoes.Any(e => string.Equals(e.Codigo, a.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))))
-                await repasse.RemoverValorAsync(ProfissionalId, _tipo, antes.ConvenioCodigo, Mes, operador, especialidade);
-            foreach (var e in excecoes)
-                await repasse.DefinirValorAsync(ProfissionalId, _tipo, e.Codigo, e.Valor, Mes, operador, especialidade);
+            await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                .DefinirValoresAsync(ProfissionalId, lote, Mes, SessaoUsuario.Atual.Operador);
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex)

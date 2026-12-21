@@ -170,6 +170,35 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public async Task Grade_a_consulta_de_especialidade_lista_as_especialidades_e_grava_valores_diferentes_num_salvar()
+    {
+        // Homologação do PR 112 (dez/2026), o dono: "só dá para colocar 1 especialidade. Como faremos com as outras? E
+        // se as outras forem valores diferentes?". Uma linha por especialidade, cada uma com o seu valor, um Salvar só.
+        var medico = await SessoesSemRegraAsync("Dra. Grade Especialidades", "Amil", Convenio.Amil, TipoCodigo.Consulta, Hoje);
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
+        Assentar(tela);
+
+        CelulaDe(tela, medico, "Consulta").Click();
+        Assentar(tela);
+        tela.FindAll(".modal button").Single(b => b.TextContent.Trim() == "Consulta de especialidade").Click();
+        Assert.Contains("segue o valor padrão da consulta", tela.Find(".modal").TextContent);
+        tela.Find(".modal input[aria-label='Valor da consulta de Psiquiatria']").Input("70,00");
+        tela.Find(".modal input[aria-label='Valor da consulta de Geriatria']").Input("62,00");
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+
+        using var db = Db();
+        var regras = db.RegrasRepasse.Where(r => r.ProfissionalId == medico.Id).ToList();
+        Assert.Equal(2, regras.Count);
+        Assert.All(regras, r => Assert.Equal(TipoCodigo.ConsultaEspecialidade, r.TipoGuia));
+        Assert.Equal(70m, regras.Single(r => r.EspecialidadeCodigo == nameof(Especialidade.Psiquiatria)).ValorPorAtendimento);
+        Assert.Equal(62m, regras.Single(r => r.EspecialidadeCodigo == nameof(Especialidade.Geriatria)).ValorPorAtendimento);
+        Assert.Contains("Psiquiatria 70,00", CelulaDe(tela, medico, "Consulta").ParentElement!.TextContent);
+    }
+
+    [Fact]
     public async Task D110_a_rentabilidade_troca_o_periodo_atualiza_e_volta_com_dois_codigos_de_mesmo_nome()
     {
         // Duas entradas do cadastro com o MESMO nome. Com o nome como chave da linha, a primeira pintura
