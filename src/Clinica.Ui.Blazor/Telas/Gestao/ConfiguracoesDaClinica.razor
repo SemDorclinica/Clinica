@@ -105,6 +105,7 @@
                         @if (secao.Chave == IndiceDasConfiguracoes.Convenios && Pode(Permissao.ConfigurarFaturamento))
                         {
                             <ConfiguracoesFaturamento @ref="_catalogoTiss" Embutida="true" Mostra="AVista" AoMudar="StateHasChanged" />
+                            <TussDaEletroBloco Visivel="@AVista("tuss")" />
                         }
                     </section>
                 }

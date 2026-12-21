@@ -379,11 +379,11 @@ public sealed class ParametrosService
     public const string TussDaAcupuntura = "31601014";
 
     /// <summary>
-    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Não há
-    /// tela "Parâmetros" nem "Configurações" no menu; é a única porta para esse código.
+    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Na nova Gestão
+    /// (21/12/2026) é um bloco das Configurações; é a única porta para esse código.
     /// </summary>
     public const string OndeSeInformaOTussDaEletro =
-        "Informe em Tabela de preços › Convênios › Código TUSS da eletroacupuntura (no menu novo: Convênios › Tabela de preço).";
+        "Informe em Configurações › Convênios e códigos › Código TUSS da eletroacupuntura (no menu antigo: Tabela de preços › Convênios › Código TUSS da eletroacupuntura).";
 
     /// <summary>D36: onde ficam os dados do prestador e os outros códigos TUSS, com o nome da tela.</summary>
     public const string OndeFicamPrestadorECodigosTuss = "Regras e catálogos TISS (abas Clínica / prestador e Códigos TUSS)";
@@ -409,6 +409,14 @@ public sealed class ParametrosService
                 throw new InvalidOperationException(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
         }
         await _repo.SalvarConfiguracaoAsync(ChaveTussDaEletro, limpo, ct);
+        // O Salvar dos códigos TUSS copia este valor para o prestador, e a cópia serve de reserva
+        // (AplicarTussDaEletroAsync): apagar só aqui faria o código apagado voltar por ela.
+        if (limpo.Length == 0)
+        {
+            var prestador = await LerPrestadorAsync(ct);
+            if (prestador.CodigosTuss.Remove(TipoCodigo.Eletroacupuntura))
+                await _repo.SalvarConfiguracaoAsync(ChavePrestador, JsonSerializer.Serialize(prestador, OpcoesJson), ct);
+        }
         await _repo.SalvarAsync(ct);
     }
 
