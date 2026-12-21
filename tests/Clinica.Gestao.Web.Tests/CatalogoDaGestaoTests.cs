@@ -440,6 +440,8 @@ public sealed class CatalogoDaGestaoTests
             // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
             // saíram do menu de Contas a pagar/receber e seguem abrindo pela chave (a Mesa leva a Quem me deve).
             ["caixa"] = "saiu do menu", ["inadimplencia"] = "saiu do menu", ["custo-transacao"] = "saiu do menu",
+            // "O fechamento de caixa ... pedi para retirar": saiu das abas; a Mesa leva a ele no caixa não conferido.
+            ["fechamento-caixa"] = "saiu do menu",
             // "Retirando aquilo de taxas e impostos": sem aba; a configuração das taxas e o Plano de contas são
             // cadastro, Atalhos do setor (a busca os acha com o setor aceso).
             ["taxas"] = "atalho de Contas a pagar/receber", ["plano-contas"] = "atalho de Contas a pagar/receber",
@@ -462,7 +464,7 @@ public sealed class CatalogoDaGestaoTests
         foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "contas" })
             Assert.Contains(chave, agora);
         // O que saiu só da barra continua no catálogo: a chave abre a tela (pelo endereço, pela Mesa, pelo atalho).
-        foreach (var chave in new[] { "caixa", "inadimplencia", "custo-transacao", "taxas", "plano-contas" })
+        foreach (var chave in new[] { "caixa", "inadimplencia", "custo-transacao", "taxas", "plano-contas", "fechamento-caixa" })
             Assert.NotNull(CatalogoV2.ItemDe(chave));
     }
 
