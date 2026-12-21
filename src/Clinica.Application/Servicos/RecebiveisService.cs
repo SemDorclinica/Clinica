@@ -296,7 +296,7 @@ public sealed class RecebiveisService
 
     /// <summary>O nome que o grupo mostra: a grafia mais usada nas vendas dele (no empate, a primeira em ordem alfabética).</summary>
     private static string NomeDaAdquirente(IEnumerable<ItemConciliacao> itens)
-        => itens.GroupBy(Adquirente, StringComparer.Ordinal)
+        => itens.GroupBy(i => Adquirente(i), StringComparer.Ordinal)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
             .First().Key;
 }
