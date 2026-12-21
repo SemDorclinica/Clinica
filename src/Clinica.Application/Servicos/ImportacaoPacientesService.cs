@@ -721,7 +721,7 @@ public sealed class ImportacaoPacientesService
 
     /// <summary>O que "a conferir" quer dizer, na prévia: o que trava e quem destrava.</summary>
     public const string SexoAConferirNaImportacao =
-        "Agenda, atendimento e particular seguem normais; só a guia do convênio espera a recepção escolher o sexo no cadastro.";
+        "Agenda, atendimento e particular seguem normais; só o registro para o convênio espera a recepção escolher o sexo no cadastro.";
 
     /// <summary>Acima disto a idade não recusa a data, mas vira aviso na prévia (G6-D3).</summary>
     public const int IdadeMaximaSemAviso = 120;

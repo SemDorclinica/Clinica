@@ -10,13 +10,13 @@ public sealed record PoliticaConclusao(string[] ModalidadesEnfermagem, bool Auto
 {
     public static PoliticaConclusao Padrao => new([nameof(ModalidadeAtendimento.BsvApenas), nameof(ModalidadeAtendimento.BsvComAcupuntura)]);
     [System.Text.Json.Serialization.JsonIgnore]
-    public string OrientacaoAoSalvar => "Ao salvar a sessão médica, o atendimento é concluído e as guias aplicáveis são geradas. A enfermagem pode registrar depois na mesma sessão.";
+    public string OrientacaoAoSalvar => "Ao salvar a sessão médica, o atendimento é concluído e registrado. A enfermagem pode registrar depois na mesma sessão.";
     /// <summary>
     /// D180 (F10.23): a frase do Salvar para quem salva. A Psicologia não faz sessão médica nem tem enfermagem na
     /// mesma sessão: a frase dela diz só o que o Salvar faz.
     /// </summary>
     public string OrientacaoAoSalvarPara(PerfilAcesso perfil) => perfil == PerfilAcesso.Psicologia
-        ? "Ao salvar a sessão, o atendimento é concluído e as guias aplicáveis são geradas."
+        ? "Ao salvar a sessão, o atendimento é concluído e registrado."
         : OrientacaoAoSalvar;
     public bool ExigeEnfermagem(Agendamento horario) => EvolucaoEnfermagemService.PermiteEvolucao(horario.ModalidadePrevista) && ModalidadesEnfermagem.Contains(
         string.IsNullOrWhiteSpace(horario.ModalidadeCodigo) ? horario.ModalidadePrevista.ToString() : horario.ModalidadeCodigo,

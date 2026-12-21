@@ -138,7 +138,7 @@
                                 <td class="nao-quebra" title="@($"Assumiu em {Formato.Data(DateOnly.FromDateTime(l.AssumidoEm))}; voltou em {Formato.Data(l.RetornoEm)}")">@DiaMes(DateOnly.FromDateTime(l.AssumidoEm)) → @DiaMes(l.RetornoEm)</td>
                                 <td>
                                     <span>@RotulosEnum.De(l.Modalidade)</span>
-                                    <span class="secundario">@l.Profissional · @(l.GuiaGerada ? "guia gerada" : "particular, sem guia")</span>
+                                    <span class="secundario">@l.Profissional · @(l.GuiaGerada ? "pelo convênio" : "particular")</span>
                                 </td>
                                 <td class="direita numero nao-quebra">@ValorDaLinha(l)</td>
                                 <td>
@@ -487,13 +487,13 @@
             [
                 l.Atendente, l.Paciente, l.TipoTexto, RotulosEnum.De(l.Modalidade),
                 Formato.Data(DateOnly.FromDateTime(l.AssumidoEm)), Formato.Data(l.RetornoEm), l.Profissional,
-                l.GuiaGerada ? "Sim" : "Particular", l.Tentativas.ToString(Formato.PtBr),
+                l.GuiaGerada ? "Convênio" : "Particular", l.Tentativas.ToString(Formato.PtBr),
                 ComissaoRecuperacaoRegras.Selo(l).Texto,
                 ValorDaLinha(l),
                 l.DecididaPor ?? "", l.Observacao ?? ""
             ]).ToList();
             var erro = await Host.ExportarCsvAsync(
-                ["Atendente", "Paciente", "Fila", "Modalidade", "Assumiu em", "Voltou em", "Profissional", "Guia", "Contatos", "Situação", "Valor", "Decidido por", "Observação"],
+                ["Atendente", "Paciente", "Fila", "Modalidade", "Assumiu em", "Voltou em", "Profissional", "Forma", "Contatos", "Situação", "Valor", "Decidido por", "Observação"],
                 linhas, $"comissao-recuperacao-{Mes:yyyy-MM}.csv");
             if (erro is not null) Notificacoes.Erro(erro);
         }

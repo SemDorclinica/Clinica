@@ -60,7 +60,7 @@ public sealed class PagamentoNaMarcacaoService
         }
         if (!SessaoParticular.Eh(ag))
             throw new InvalidOperationException(
-                "Só a sessão particular é paga no balcão ao marcar — o dinheiro do convênio entra pela guia.");
+                "Só a sessão particular é paga no balcão ao marcar — o dinheiro do convênio entra pelo pagamento do convênio.");
         if (ag.Status is StatusAgendamento.Cancelado or StatusAgendamento.Faltou)
             throw new InvalidOperationException("Este horário não está mais marcado — reabra-o antes de receber.");
         if (pagamento.Valor <= 0m)

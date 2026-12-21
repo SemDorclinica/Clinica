@@ -41,7 +41,7 @@ public static class PrecosConvenioNaTela
 
     public const string Cadastrado = "Preço cadastrado — a conciliação já vai propor esse valor.";
 
-    public const string Atualizado = "Preço atualizado. Vale para as guias novas; o que já foi lançado não muda.";
+    public const string Atualizado = "Preço atualizado. Vale para os atendimentos novos; o que já foi lançado não muda.";
 
     public const string Excluido = "Preço excluído.";
 
@@ -159,9 +159,9 @@ public static class PrecosConvenioNaTela
     /// <summary>A pergunta de excluir: excluir é para o que foi cadastrado ERRADO; o resto se ENCERRA pela vigência.</summary>
     public static string PerguntaDeExcluir(LinhaDePrecoConvenio linha)
         => $"Apagar o preço de {linha.Convenio} ({linha.Descricao})? Se ele já propôs "
-           + "valor a alguma guia, prefira ENCERRAR pela vigência: os lançamentos guardam "
+           + "valor a algum atendimento, prefira ENCERRAR pela vigência: os lançamentos guardam "
            + "o valor copiado, mas apagar a linha apaga a explicação de por que aquela "
-           + "guia valeu aquilo.";
+           + "atendimento valeu aquilo.";
 
     // ---------------------------------------------------------------- formulário
 
@@ -202,7 +202,7 @@ public static class PrecosConvenioNaTela
         }
         if (!LeituraDeValores.TentarLerDecimal(valorDigitado, out valor) || valor <= 0m)
         {
-            erro = "Informe quanto a operadora paga por esta guia (ex.: 145,00).";
+            erro = "Informe quanto a operadora paga por este procedimento (ex.: 145,00).";
             return false;
         }
         erro = null;
