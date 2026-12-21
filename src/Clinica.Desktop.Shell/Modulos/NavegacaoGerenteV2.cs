@@ -52,7 +52,7 @@ public static class NavegacaoGerenteV2
     public static readonly IReadOnlyList<Def> Mapa =
     [
         new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
-            ("Mesa", ChaveDaMesa), ("Pendências", "gestao-pendencias"), ("Conferência do circuito", "gestao-circuito"),
+            ("Mesa", ChaveDaMesa), ("Conferência do circuito", "gestao-circuito"),
             ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"), ("Auditoria do atendimento", "auditoria-atendimento")),
         new("v2-agenda", "Agenda", GrupoSidebar.Gestao, "cal",
             ("Dia", "fila"), ("Grade", "agenda-recepcao"), ("Semana da equipe", "agenda-semana-equipe"),

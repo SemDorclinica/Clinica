@@ -2336,10 +2336,6 @@
       "chave": "painel-direcao"
      },
      {
-      "rotulo": "Pendências",
-      "chave": "gestao-pendencias"
-     },
-     {
       "rotulo": "Conferência do circuito",
       "chave": "gestao-circuito"
      },

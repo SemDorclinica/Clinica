@@ -148,7 +148,6 @@
             <Kpi Rotulo="Guias a pedir ao paciente" Icone="documento" Tom="@(_aPedir is { ComPrazoVencido: > 0 } ? "aviso" : null)"
                  Valor="@(_aPedir is { } ap ? ap.Total.ToString(Formato.PtBr) : "—")"
                  Nota="@(!_aPedirLido ? "lendo as guias…" : _aPedirFalhou ? "as guias não puderam ser lidas" : _aPedir?.Nota ?? "")">
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("gestao-pendencias")'>Ver pendências<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Sessões sem evolução" Icone="historico" Tom="@(p.SessoesSemEvolucao > 0 ? "aviso" : null)"
                  Valor="@p.SessoesSemEvolucao.ToString(Formato.PtBr)"

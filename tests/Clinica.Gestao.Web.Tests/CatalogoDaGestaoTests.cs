@@ -351,7 +351,7 @@ public sealed class CatalogoDaGestaoTests
         // A Agenda da Recepção é a única segunda porta, e é pedida (Lucas, 18/12/2026: "Volte a agenda para o
         // grupo recepção também"): o dia do balcão aparece na Recepção e no setor Agenda da Gestão.
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto && i.Chave != "agenda").SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
-        foreach (var nova in new[] { "gestao-pendencias", "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
+        foreach (var nova in new[] { "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
             Assert.Contains(nova, abas);
         Assert.Empty(abas.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key));
         Assert.DoesNotContain(CatalogoV2.Areas.SelectMany(a => a.Itens), c => c is "direcao-dinheiro" or "faturamento-resumo" or "precos");
