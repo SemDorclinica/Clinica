@@ -83,7 +83,10 @@
 .fechar-caixa{display:flex;align-items:center;gap:var(--space-2)}
 @media (max-width:480px){
   .modal.gaveta:not(.maximizado){max-width:none;max-height:none}
-  .repasse-mais-itens{right:auto;left:0}
+  /* Preso às ações, e não ao botão: aberto a partir do "Mais", o menu saía 134 px da tela. */
+  .acoes:has(> .repasse-mais){position:relative}
+  .repasse-mais{position:static}
+  .repasse-mais-itens{left:0;right:0;min-width:0}
 }
 /* O texto de apoio nas janelas (fora da página que o abriu) e nas grades. */
 .precos-e-prazos .suave,.repasse-valores-tela .suave:not(.tom-perigo),.conta-clinica .suave,.fechar-previa .suave,.preco-historico .suave,

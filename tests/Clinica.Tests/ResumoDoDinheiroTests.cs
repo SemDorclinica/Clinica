@@ -243,7 +243,7 @@ public class ResumoDoDinheiroTests : IDisposable
     [Fact]
     public async Task Receber_uma_parte_deixa_o_resto_na_lista_e_o_recibo_diz_quanto_falta()
     {
-        var paciente = new Paciente { Nome = "Ana Teste", Convenio = Convenio.Particular };
+        var paciente = new Paciente { Nome = "Ana Teste", Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoParticular };
         await _repo.AdicionarPacienteAsync(paciente);
         await _repo.SalvarAsync();
         var conta = new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Valor = 220m, Data = Hoje, DataVencimento = Hoje,

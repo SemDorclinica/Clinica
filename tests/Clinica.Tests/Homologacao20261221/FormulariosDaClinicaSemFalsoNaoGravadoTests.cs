@@ -57,7 +57,7 @@ public sealed class FormulariosDaClinicaSemFalsoNaoGravadoTests : IDisposable
         var fechou = 0;
         var modal = Modal(alterado: false, () => fechou++);
         // Trocar o convênio (ou o procedimento) na lista dispara o change do corpo: antes, isso bastava para perguntar.
-        await modal.Find("select.campo").ChangeAsync(new ChangeEventArgs { Value = "PETROBRAS" });
+        await modal.Find(".modal-corpo").ChangeAsync(new ChangeEventArgs { Value = "PETROBRAS" });
         await modal.InvokeAsync(() => modal.Instance.PedirParaFecharAsync());
         _ctx.Services.GetRequiredService<Dialogos>().Atual.Should().BeNull();
         fechou.Should().Be(1);
@@ -84,7 +84,7 @@ public sealed class FormulariosDaClinicaSemFalsoNaoGravadoTests : IDisposable
         var fechou = 0;
         var modal = Modal(alterado: null, () => fechou++);
         modal.Find(".modal").HasAttribute("data-alterado").Should().BeFalse();
-        await modal.Find("select.campo").ChangeAsync(new ChangeEventArgs { Value = "x" });
+        await modal.Find(".modal-corpo").ChangeAsync(new ChangeEventArgs { Value = "x" });
         var pergunta = modal.InvokeAsync(() => modal.Instance.PedirParaFecharAsync());
         var dialogos = _ctx.Services.GetRequiredService<Dialogos>();
         dialogos.Atual!.Titulo.Should().Be("Descartar o que foi digitado?");

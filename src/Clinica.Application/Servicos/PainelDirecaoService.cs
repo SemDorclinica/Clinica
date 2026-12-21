@@ -290,23 +290,23 @@ public sealed class PainelDirecaoService
 
         var inicioMes = new DateOnly(hoje.Year, hoje.Month, 1);
 
+        // As leituras de várias idas (metas e estoque) saem na frente: no fim da fila, elas é que
+        // esticavam a abertura do Gerente (medido em AberturaDosAppsTests).
+        var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
+        var lerEstoqueRepor = Antecipar(r => new EstoqueService(r).AbaixoDoMinimoAsync(ct), _repo);
+        var lerEstoqueValidades = Antecipar(r => new EstoqueService(r).ValidadesAsync(hoje, ct: ct), _repo);
         var lerResumoMes = Antecipar(s => s.ResumoAsync(inicioMes, hoje, ct), _financeiro);
         var lerTrechoAnterior = Antecipar(s => s.EntradasDoTrechoAnteriorAsync(hoje, ct), this);
         var lerContas = Antecipar(s => s.EmAbertoAsync(hoje.AddDays(HorizonteDias), ct: ct), _contas);
         var lerInadimplencia = Antecipar(s => s.ResumoAsync(hoje, ct), _inadimplencia);
         var lerRecebiveis = Antecipar(s => s.ResumoAsync(hoje, hoje.AddDays(HorizonteDias), ct), _recebiveis);
         var lerCaixa = Antecipar(s => s.NaoConferidosAsync(hoje.AddDays(-JanelaConferenciaDias), hoje, ct), _fechamento);
-        var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
         var lerTetos = Antecipar(s => s.ApurarMesAsync(hoje.Year, hoje.Month, ct), _orcamentos);
         var lerProntuario = Antecipar(s => s.RegistrosPendentesAsync(hoje, null, ct), _consultorio);
         var lerInfusaoAguardando = Antecipar(s => s.PendentesDoDiaAsync(hoje, null, ct), _checagens);
         var lerInfusaoSemAssinatura = Antecipar(s => s.AguardandoAssinaturaAsync(null, ct), _checagens);
         var lerParticulares = Antecipar(s => s.SessoesParticularesSemReceitaAsync(inicioMes, hoje, ct), _financeiro);
         var lerConfirmacoes = Antecipar(r => new AvisosDeConfirmacaoService(r).ListarAsync(instante, instante, ct), _repo);
-        // O estoque era o ÚLTIMO bloco, lido em fila depois de todos os outros (seis idas a mais
-        // no fim da abertura do Gerente, medido em AberturaDosAppsTests): agora começa junto.
-        var lerEstoqueRepor = Antecipar(r => new EstoqueService(r).AbaixoDoMinimoAsync(ct), _repo);
-        var lerEstoqueValidades = Antecipar(r => new EstoqueService(r).ValidadesAsync(hoje, ct: ct), _repo);
 
         // ---- Dinheiro do mês ----
         decimal entradas = 0m, saidas = 0m, taxas = 0m, impostos = 0m;

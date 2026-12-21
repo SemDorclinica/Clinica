@@ -300,7 +300,7 @@ public static class TelaDoEstoque
     /// </summary>
     public static ContagemNaTela Contagem(string? contado, decimal saldo, string unidade)
     {
-        if (string.IsNullOrWhiteSpace(contado) || !LeituraDeValores.TentarLerDecimal(contado, out var q))
+        if (string.IsNullOrWhiteSpace(contado) || !LeituraDeValores.TentarLerNumero(contado, out var q))
             return new(null, null);
         if (q < 0m) return new(null, "A contagem não pode ser negativa.");
         var d = q - saldo;

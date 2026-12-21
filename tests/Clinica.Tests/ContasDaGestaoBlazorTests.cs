@@ -123,6 +123,7 @@ public sealed class ContasDaGestaoBlazorTests : IDisposable
     public void Quem_so_ve_nao_fecha_o_mes()
     {
         var usuario = Entrar(PerfilAcesso.Gerente);
+        usuario.Id = 7; // sem Id a sessão não é autenticada, e sessão não autenticada libera tudo
         usuario.PermissoesNegadas = Permissao.EditarFinanceiro;
         new SessaoUsuario().Entrar(usuario);
         var tela = _ctx.RenderComponent<ContasConferir>();
