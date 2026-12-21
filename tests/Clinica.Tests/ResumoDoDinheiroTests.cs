@@ -127,6 +127,9 @@ public class ResumoDoDinheiroTests : IDisposable
         c.PagouAMenos.Should().BeTrue();
         c.Falta.Should().Be(50m);
         DinheiroDaClinica.Situacao(c, Hoje).Should().Be(("Pagou a menos", "aviso"));
+        var vencido = Montar(convenios: [linha], prazos: new Dictionary<string, PrazoDePagamento> { ["Unimed"] = new(10, "Atendimento") });
+        vencido.Single().Atrasada(Hoje).Should().BeFalse("pagou a menos é outra pergunta: não soma no atrasado nem some da lista");
+        DinheiroDaClinica.Fluxo(new DinheiroEmAberto(Hoje, vencido, []), 30).AtrasadoAReceber.Should().Be(0m);
 
         var parte = new GlosaDoConvenioNoMes { ConvenioCodigo = "unimed", Mes = Novembro, Valor = 20m, Motivo = "x" };
         Montar(convenios: [linha], glosas: [parte]).Single().Falta.Should().Be(30m);
@@ -352,6 +355,37 @@ public class ResumoDoDinheiroTests : IDisposable
         var historico = await _fechamento.HistoricoAsync();
         historico.Should().HaveCount(2, "reabrir não apaga o fechamento anterior");
         historico.Should().ContainSingle(x => x.ReabertoEm != null).Which.MotivoReabertura.Should().Be("Faltou uma conta");
+    }
+
+    [Fact]
+    public async Task Informar_a_forma_com_outra_data_nao_tira_dinheiro_do_mes_fechado()
+    {
+        var sessao = new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Valor = 80m, Data = new DateOnly(2026, 11, 6),
+            DataPagamento = new DateOnly(2026, 11, 6), Status = StatusLancamento.Realizado, Descricao = "Sessão" };
+        _db.Lancamentos.Add(sessao);
+        await _db.SaveChangesAsync();
+        await _fechamento.FecharAsync(Novembro, Hoje, "ana");
+
+        await FluentActions.Awaiting(() => new FinanceiroService(_repo).InformarFormaAsync(sessao.Id, FormaPagamento.Pix, Hoje, operador: "ana"))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("Novembro/2026 já foi fechado*");
+        (await _fechamento.PrepararAsync(Novembro, Hoje)).Numeros.Entrou.Should().Be(80m);
+
+        await _fechamento.ReabrirAsync(Novembro, "Faltou a forma", "ana");
+        (await new FinanceiroService(_repo).InformarFormaAsync(sessao.Id, FormaPagamento.Pix, Hoje, operador: "ana")).DataPagamento.Should().Be(Hoje);
+    }
+
+    [Fact]
+    public async Task O_que_falta_receber_do_mes_conta_a_conta_lancada_do_convenio_uma_vez_so()
+    {
+        _db.Lancamentos.Add(new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Valor = 70m, Data = new DateOnly(2026, 11, 3),
+            DataVencimento = new DateOnly(2026, 12, 20), Status = StatusLancamento.Previsto, Descricao = "Unimed", FormaPagamento = FormaPagamento.Convenio,
+            ConvenioCodigo = "Unimed" });
+        await _db.SaveChangesAsync();
+        (await _resumo.DoMesAsync(Novembro, Hoje)).Should().Match<NumerosDoMes>(n => n.AReceber == 70m && n.ValorDosConvenios == 70m);
+        (await _resumo.DoMesAsync(new DateOnly(2026, 12, 1), Hoje)).AReceber.Should().Be(0m, "ela é do mês de atendimento, não do vencimento");
+
+        await AtenderAsync(new DateOnly(2026, 11, 10), 1);
+        (await _resumo.DoMesAsync(Novembro, Hoje)).AReceber.Should().Be(100m, "o atendimento já vale a conta lançada");
     }
 
     [Fact]

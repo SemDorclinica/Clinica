@@ -76,6 +76,15 @@ public sealed class ContasDaGestaoBlazorTests : IDisposable
     }
 
     [Fact]
+    public void Hoje_mostra_o_outro_atrasado_em_vez_de_dizer_que_nao_ha_atraso()
+    {
+        Semear(new LancamentoFinanceiro
+            { Tipo = TipoLancamento.Entrada, Valor = 350m, Data = Hoje, DataVencimento = Hoje.AddDays(-3), Descricao = "Sublocação", Contraparte = "Sala 2" });
+        var tela = _ctx.RenderComponent<ContasHoje>();
+        tela.WaitForAssertion(() => tela.Markup.Should().Contain("já deviam ter entrado").And.Contain("Sala 2").And.NotContain("Nenhum atraso"), Prazo);
+    }
+
+    [Fact]
     public void Hoje_troca_o_periodo_sem_reler_e_leva_para_conferir()
     {
         Semear(new LancamentoFinanceiro
