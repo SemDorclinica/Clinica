@@ -494,6 +494,13 @@
         if (!Exigir(Permissao.EditarFinanceiro, "cancelar conta")) return;
         try
         {
+            // Homologação 21/12/2026: a recusa (conta de repasse apurado) vem antes de pedir o motivo, como no Caixa.
+            using (var escopo = Escopo())
+                if (await escopo.ServiceProvider.GetRequiredService<FinanceiroService>().RecusaDeCancelarAsync(l.Id) is { } recusa)
+                {
+                    await Dialogos.AvisoAsync("Cancelar conta", recusa);
+                    return;
+                }
             var motivo = await Dialogos.PerguntarTextoAsync("Cancelar conta",
                 $"Por que \"{ContasDaTela.Descricao(l)}\" está sendo cancelada? A conta sai da lista e dos totais, mas continua no histórico.");
             if (string.IsNullOrWhiteSpace(motivo)) return;
