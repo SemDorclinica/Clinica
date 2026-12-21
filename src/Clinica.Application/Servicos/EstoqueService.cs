@@ -317,6 +317,18 @@ public sealed partial class EstoqueService
         int itemId, CancellationToken ct = default)
         => _repo.MovimentosDoItemAsync(itemId, ct);
 
+    /// <summary>
+    /// Os movimentos de TODOS os itens num período, do mais recente para o mais antigo, com o item junto (a aba
+    /// Movimentos do setor Estoque e compras, 21/12/2026). Período invertido é recusa, não lista vazia: a tela o
+    /// diz ao lado das datas (<see cref="TelaDoEstoque.RecusaDoPeriodoMovimentos"/>).
+    /// </summary>
+    public async Task<IReadOnlyList<MovimentoEstoque>> MovimentosNoPeriodoAsync(
+        DateOnly de, DateOnly ate, CancellationToken ct = default)
+    {
+        if (TelaDoEstoque.RecusaDoPeriodoMovimentos(de, ate) is { } recusa) throw new InvalidOperationException(recusa);
+        return await _repo.MovimentosNoPeriodoAsync(de, ate, ct);
+    }
+
     /// <summary>Entrada de insumo (compra, doação, devolução).</summary>
     public Task<MovimentoEstoque> EntrarAsync(
         int itemId, decimal quantidade, decimal? custoUnitario = null, DateOnly? data = null,

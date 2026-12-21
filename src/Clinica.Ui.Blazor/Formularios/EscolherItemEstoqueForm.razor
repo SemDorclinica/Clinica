@@ -1,0 +1,61 @@
+@*
+  ESCOLHER O ITEM (21/12/2026): a aba Movimentos do setor Estoque e compras lista os movimentos de TODOS os
+  itens, e os formulários de movimento e de inventário são de UM item. Lançar movimento e Contar estoque passam
+  por aqui primeiro: a pessoa acha o item pela mesma busca da aba Estoque (TelaDoEstoque.CasaBusca) e segue para
+  o formulário de sempre. Só os itens ativos: ninguém movimenta o que saiu de uso. Não grava nada.
+*@
+
+<Modal Titulo="@Titulo" Subtitulo="@Subtitulo" Largura="medio" AoFechar="AoFechar">
+    <ChildContent>
+        @if (Ativos.Count == 0)
+        {
+            <EstadoVazio Icone="estoque" Titulo="Nenhum item ativo" Descricao="Cadastre o item na aba Estoque, em Novo item, para lançar o movimento." />
+        }
+        else
+        {
+            <Campo Rotulo="Buscar produto, código, fabricante, grupo ou local">
+                <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, AG25" @bind:get="_busca" @bind:set="BuscaMudou" @bind:event="oninput" maxlength="120" /></div>
+            </Campo>
+            <Campo Rotulo="Item" Obrigatorio="true" Dica="@(Opcoes.Count == 0 ? "Nenhum item bate com a busca." : $"{Opcoes.Count} item(ns). O saldo atual vem ao lado do nome.")">
+                <select class="campo" value="@(_itemId?.ToString() ?? "")" @onchange="Trocou">
+                    <option value="">Escolha o item</option>
+                    @foreach (var s in Opcoes)
+                    {
+                        <option value="@s.ItemId">@s.Nome (@TelaDoEstoque.QuantidadeComUnidade(s.Saldo, s.Unidade))</option>
+                    }
+                </select>
+            </Campo>
+        }
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" disabled="@(Escolhido is null)" @onclick="ContinuarAsync"><Icone Nome="direita" />Continuar</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
+    [Parameter] public string? Subtitulo { get; set; }
+    [Parameter] public IReadOnlyList<SaldoItemEstoque> Itens { get; set; } = [];
+    [Parameter] public EventCallback<SaldoItemEstoque> AoEscolher { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string _busca = string.Empty;
+    private int? _itemId;
+
+    private List<SaldoItemEstoque> Ativos => Itens.Where(s => s.Ativo).OrderBy(s => s.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>O item escolhido segue na lista mesmo que a busca mude depois: o select não troca sozinho de item.</summary>
+    private List<SaldoItemEstoque> Opcoes => Ativos.Where(s => s.ItemId == _itemId || TelaDoEstoque.CasaBusca(s, _busca)).ToList();
+
+    private SaldoItemEstoque? Escolhido => _itemId is { } id ? Ativos.FirstOrDefault(s => s.ItemId == id) : null;
+
+    private void BuscaMudou(string? texto) => _busca = texto ?? string.Empty;
+
+    private void Trocou(ChangeEventArgs e) => _itemId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private async Task ContinuarAsync()
+    {
+        if (Escolhido is { } s) await AoEscolher.InvokeAsync(s);
+    }
+}

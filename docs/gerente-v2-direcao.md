@@ -317,7 +317,7 @@ desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
 | Saídas | A pagar · Plano de contas · Extrato do banco · Fornecedores · Taxas e impostos |
 | Convênios | Previsão e recebimento · Conferência do circuito · Demonstrativos · Tabela de preço · Prazos · Rentabilidade |
 | Equipe e repasse | Profissionais e salas · Apuração · Repasse · Folgas e férias |
-| Estoque e compras | Saldos · Abaixo do mínimo · Validades · Movimentos · Inventário · Compras |
+| Estoque e compras | Estoque · Movimentos · Compras |
 | Resultados e projeções | Resultado do mês · Produção pela tabela · Tendências · Margem por sessão · Metas · Projeção 90 dias |
 | Administração | Configurações · Acessos · Regras TISS · Documentos emitidos · Histórico de alterações · Guarda do prontuário |
 
@@ -326,6 +326,14 @@ desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
   Administração, como configuração.
 - **Pendências** (guias a pedir ao paciente) saiu da Visão geral; a tela e `GuiasAPedirAsync` saíram inteiros.
 - **Conferência do circuito** foi para Convênios, ao lado da Previsão.
+- **Estoque e compras** (21/12/2026, Lucas: "no máximo 3 em estoque e compras"): três abas. **Estoque** são os
+  saldos, com os chips Todos, Abaixo do mínimo e Vence logo na mesma tabela (o item mostra o selo "repor" e o
+  do lote que vence primeiro). **Movimentos** é o registro de entradas, saídas, perdas e contagens de inventário
+  de todos os itens num período, com o tipo como chip; Lançar movimento e Contar estoque pedem o item e abrem os
+  formulários de sempre. **Compras** segue igual. As chaves `estoque-minimo`, `estoque-validades` e
+  `estoque-inventario` ficam ocultas, abrem a mesma tela no chip certo e são atalhos do setor (a busca as acha
+  pelo nome de antes); a pauta da Mesa abre o alerta do estoque no chip dele. Materiais dos atendimentos e
+  Custo por sessão seguem atalhos, com o link na aba Movimentos. A regra dos chips mora em `TelaDoEstoque`.
 - **Repasse**: "Repasse do mês" e "Regras de repasse" viraram uma aba (`repasse-do-mes`); a chave antiga
   `repasse-medico` segue oculta e abre a mesma tela.
 - Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Entradas, Saídas,

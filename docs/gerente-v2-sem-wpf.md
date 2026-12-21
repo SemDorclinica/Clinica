@@ -65,11 +65,11 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Equipe e repasse | `repasse-do-mes` | `RepasseDoMes` (a tela Repasse; a `Repasses` por guia saiu em 18/12/2026) | Blazor | Financeiro |
 | Equipe e repasse | `repasse-medico` | chave antiga, oculta: abre a mesma `RepasseDoMes` (a `TabelaDeRepasse` saiu em 21/12/2026) | Blazor | Financeiro |
 | Equipe e repasse | `folgas-ferias` | `FolgasEFerias` | Blazor | — |
-| Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-minimo` | `EstoqueAbaixoDoMinimo` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-validades` | `EstoqueValidades` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-movimentos` | `EstoqueMovimentos` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-inventario` | `EstoqueInventario` (Financeiro) | Blazor | Financeiro |
+| Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro), a aba Estoque | Blazor | Financeiro |
+| Estoque | `estoque-minimo` | chave antiga, oculta (atalho): `EstoqueAbaixoDoMinimo`, a aba Estoque no chip Abaixo do mínimo (21/12/2026) | Blazor | Financeiro |
+| Estoque | `estoque-validades` | chave antiga, oculta (atalho): `EstoqueValidades`, a aba Estoque no chip Vence logo (21/12/2026) | Blazor | Financeiro |
+| Estoque | `estoque-movimentos` | `EstoqueMovimentos` (Financeiro), a aba Movimentos | Blazor | Financeiro |
+| Estoque | `estoque-inventario` | chave antiga, oculta (atalho): `EstoqueInventario`, a aba Movimentos no chip Inventário (21/12/2026) | Blazor | Financeiro |
 | Estoque | `estoque-compras` | `EstoqueCompras` (Financeiro) | Blazor | Financeiro |
 | Resultados | `resultado` | `ResultadoDoMes` (Financeiro) | Blazor | Financeiro |
 | Resultados | `producao` | `Producao` (Financeiro) | Blazor | Financeiro |

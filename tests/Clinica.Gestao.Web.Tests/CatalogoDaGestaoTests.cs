@@ -500,7 +500,9 @@ public sealed class CatalogoDaGestaoTests
     {
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto).SelectMany(i => i.Abas).Select(a => a.Chave).ToHashSet();
         var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos.Select(a => (Setor: i, Atalho: a))).ToList();
-        Assert.Equal(["estoque-custo", "estoque-materiais", "importar-pacientes"], atalhos.Select(x => x.Atalho.Chave).Order());
+        // 21/12/2026: as chaves do estoque que viraram chips (mínimo, validades, inventário) também são atalhos do setor.
+        Assert.Equal(["estoque-custo", "estoque-inventario", "estoque-materiais", "estoque-minimo", "estoque-validades", "importar-pacientes"],
+            atalhos.Select(x => x.Atalho.Chave).Order());
         foreach (var (setor, atalho) in atalhos)
         {
             var tela = CatalogoV2.ItemDe(atalho.Chave)!;

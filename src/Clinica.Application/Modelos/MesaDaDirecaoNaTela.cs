@@ -131,7 +131,9 @@ public static class MesaDaDirecaoNaTela
     /// </summary>
     public static (string Chave, string Acao, string Modulo) Destino(AssuntoDirecao assunto) => assunto switch
     {
-        AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Estoque e compras"),
+        // 21/12/2026: cada alerta abre a aba Estoque já no chip dele (a tela "estoque" inteira tem abas dentro).
+        AssuntoDirecao.EstoqueMinimo => ("estoque-minimo", "Conferir estoque", "Estoque e compras"),
+        AssuntoDirecao.EstoqueValidade => ("estoque-validades", "Conferir estoque", "Estoque e compras"),
         // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos.
         AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
         AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Saídas"),

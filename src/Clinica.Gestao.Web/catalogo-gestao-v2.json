@@ -2024,24 +2024,12 @@
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Saldos",
+      "rotulo": "Estoque",
       "chave": "estoque-saldos"
-     },
-     {
-      "rotulo": "Abaixo do mínimo",
-      "chave": "estoque-minimo"
-     },
-     {
-      "rotulo": "Validades",
-      "chave": "estoque-validades"
      },
      {
       "rotulo": "Movimentos",
       "chave": "estoque-movimentos"
-     },
-     {
-      "rotulo": "Inventário",
-      "chave": "estoque-inventario"
      },
      {
       "rotulo": "Compras",
@@ -2057,6 +2045,18 @@
      {
       "rotulo": "Custo por sessão",
       "chave": "estoque-custo"
+     },
+     {
+      "rotulo": "Abaixo do mínimo",
+      "chave": "estoque-minimo"
+     },
+     {
+      "rotulo": "Validades",
+      "chave": "estoque-validades"
+     },
+     {
+      "rotulo": "Inventário do estoque",
+      "chave": "estoque-inventario"
      }
     ]
    },
