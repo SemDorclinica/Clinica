@@ -147,6 +147,15 @@ public sealed class LoteTissService
     /// <summary>
     /// Registra o demonstrativo de análise do lote: guias marcadas como glosadas recebem a
     /// glosa (com motivo da tabela ANS e prazo de recurso); as demais são consideradas aceitas.
+    ///
+    /// D210 (homologação do PR 112, 21/12/2026): a guia que já tem glosa em aberto (o formulário a traz
+    /// pré-marcada) MANTÉM a data, o prazo de recurso e a situação de antes (a reapresentada continua
+    /// reapresentada). Registrar o retorno de novo recomeçava o prazo, e quem controla o recurso pelo
+    /// sistema achava que tinha mais dias do que a operadora dá. Só o motivo é corrigido, quando a pessoa
+    /// o trocou; a glosa NOVA de uma guia que já tinha glosa vai pelo Registrar glosa (GlosaForm), que pede a
+    /// troca e então recomeça o prazo (D75).
+    /// A glosa com data inválida (<see cref="CodigoFaturamento.DataGlosaInvalida"/>) é registrada de
+    /// novo, que é como ela se corrige.
     /// </summary>
     public async Task RegistrarRetornoAsync(int loteId, DateOnly dataRetorno,
         IReadOnlyList<RetornoGuiaDecisao> decisoes, string? observacao,
@@ -169,19 +178,42 @@ public sealed class LoteTissService
         var prazo = await _parametros.ObterPrazoRecursoGlosaAsync(ct);
 
         var glosadas = 0;
+        var mantidas = new List<string>();
         foreach (var d in decisoes.Where(d => d.Glosada))
         {
             var codigo = lote.Codigos.FirstOrDefault(c => c.Id == d.CodigoId)
                 ?? throw new InvalidOperationException($"A guia {d.CodigoId} não pertence ao lote {lote.Numero}.");
-            codigo.RegistrarGlosa(dataRetorno, d.MotivoTexto, d.MotivoCodigo, prazo);
             glosadas++;
+            if (codigo.GlosaEmAberto && !codigo.DataGlosaInvalida)
+            {
+                var motivoCodigo = Limpo(d.MotivoCodigo);
+                var motivoTexto = Limpo(d.MotivoTexto);
+                var trocouMotivo = motivoCodigo != Limpo(codigo.MotivoGlosaCodigo) || motivoTexto != Limpo(codigo.MotivoGlosa);
+                if (trocouMotivo)
+                {
+                    codigo.MotivoGlosaCodigo = motivoCodigo;
+                    codigo.MotivoGlosa = motivoTexto;
+                }
+                mantidas.Add($"guia {codigo.NumeroGuiaReal ?? codigo.Id.ToString()} (glosa de {codigo.DataGlosa:dd/MM/yyyy}" +
+                             (trocouMotivo ? $", motivo corrigido para {motivoCodigo ?? motivoTexto}" : "") + ")");
+                continue;
+            }
+            codigo.RegistrarGlosa(dataRetorno, d.MotivoTexto, d.MotivoCodigo, prazo);
         }
 
         lote.RegistrarRetorno(dataRetorno, observacao);
         await Auditar(operador, "LoteRetorno",
-            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {glosadas} glosada(s) de {lote.Codigos.Count}", ct, lote.Id);
+            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {glosadas} glosada(s) de {lote.Codigos.Count}" +
+            (mantidas.Count switch
+            {
+                0 => "",
+                1 => $"; já estava em aberto e manteve a data e o prazo: {mantidas[0]}",
+                _ => $"; já estavam em aberto e mantiveram a data e o prazo: {string.Join(", ", mantidas)}"
+            }), ct, lote.Id);
         await _repo.SalvarAsync(ct);
     }
+
+    private static string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     private Task Auditar(string? operador, string acao, string detalhe, CancellationToken ct, int? loteId = null)
         => _repo.RegistrarAuditoriaAsync(new EventoAuditoria

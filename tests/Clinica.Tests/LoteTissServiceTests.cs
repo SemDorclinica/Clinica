@@ -160,6 +160,130 @@ public class LoteTissServiceTests : IDisposable
         g1.Glosa.Should().Be(StatusGlosa.SemGlosa);
     }
 
+    // ---------- D210 (homologação do PR 112, 21/12/2026): o retorno registrado de novo ----------
+
+    /// <summary>Um lote gerado há 20 dias, enviado há 15, com as guias pedidas.</summary>
+    private async Task<LoteTiss> LoteEnviadoHa15DiasAsync()
+    {
+        var lote = (await _lotes.CriarAsync(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), null))!;
+        _db.ChangeTracker.Clear();
+        var gravado = await _db.LotesTiss.FirstAsync(l => l.Id == lote.Id);
+        gravado.DataGeracao = Hoje.AddDays(-20);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje.AddDays(-15), "4242");
+        return lote;
+    }
+
+    /// <summary>As decisões como o formulário as manda: a glosa em aberto pré-marcada, com o motivo dela.</summary>
+    private async Task<List<RetornoGuiaDecisao>> DecisoesDoFormularioAsync(int loteId)
+    {
+        _db.ChangeTracker.Clear();
+        var lote = await _lotes.ObterAsync(loteId);
+        return lote.Codigos.Select(c => new RetornoGuiaDecisao(c.Id, c.GlosaEmAberto,
+            c.GlosaEmAberto ? c.MotivoGlosaCodigo : null, c.GlosaEmAberto ? c.MotivoGlosa : null)).ToList();
+    }
+
+    [Fact]
+    public async Task D210_o_retorno_registrado_duas_vezes_mantem_a_data_e_o_prazo_das_glosas_que_ja_estavam_abertas()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9501");
+        var c2 = await CriarCodigoBaixadoAsync("9502");
+        var c3 = await CriarCodigoBaixadoAsync("9503");
+        var lote = await LoteEnviadoHa15DiasAsync();
+        var prazo = ParametrosService.PrazoRecursoGlosaPadrao;
+        var primeiro = Hoje.AddDays(-10);
+
+        // 1º retorno: c2 e c3 glosadas; c3 é reapresentada depois.
+        await _lotes.RegistrarRetornoAsync(lote.Id, primeiro, new[]
+        {
+            new RetornoGuiaDecisao(c1.Id, false, null, null),
+            new RetornoGuiaDecisao(c2.Id, true, "2006", "quantidade acima da autorizada"),
+            new RetornoGuiaDecisao(c3.Id, true, "1705", null)
+        }, "demonstrativo 1");
+        await new GlosaService(_repo, _parametros).ReapresentarAsync(c3.Id, Hoje.AddDays(-5), "faturamento");
+
+        // 2º retorno, hoje, como o formulário manda: c2 e c3 pré-marcadas com o motivo delas; c1 glosada agora.
+        var decisoes = await DecisoesDoFormularioAsync(lote.Id);
+        decisoes[decisoes.FindIndex(d => d.CodigoId == c1.Id)] = new RetornoGuiaDecisao(c1.Id, true, "1801", null);
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje, decisoes, "demonstrativo 2", "faturamento");
+
+        _db.ChangeTracker.Clear();
+        var g2 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c2.Id);
+        g2.Glosa.Should().Be(StatusGlosa.Glosada);
+        g2.DataGlosa.Should().Be(primeiro, "a glosa que já estava aberta não recomeça");
+        g2.DataLimiteRecurso.Should().Be(primeiro.AddDays(prazo), "o prazo de recurso continua o que a operadora deu");
+        g2.MotivoGlosaCodigo.Should().Be("2006");
+        g2.MotivoGlosa.Should().Be("quantidade acima da autorizada");
+
+        var g3 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c3.Id);
+        g3.Glosa.Should().Be(StatusGlosa.Reapresentada, "a reapresentação não se desfaz pelo retorno");
+        g3.DataReapresentacao.Should().Be(Hoje.AddDays(-5));
+        g3.DataGlosa.Should().Be(primeiro);
+        g3.DataLimiteRecurso.Should().Be(primeiro.AddDays(prazo));
+
+        var g1 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c1.Id);
+        g1.Glosa.Should().Be(StatusGlosa.Glosada, "a glosa nova entra com a data do retorno");
+        g1.DataGlosa.Should().Be(Hoje);
+        g1.DataLimiteRecurso.Should().Be(Hoje.AddDays(prazo));
+
+        var processado = await _lotes.ObterAsync(lote.Id);
+        processado.DataRetorno.Should().Be(Hoje);
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "LoteRetorno").OrderBy(e => e.Id).ToListAsync())
+            .Last().Detalhe.Should().Contain("3 glosada(s) de 3")
+            .And.Contain("já estavam em aberto e mantiveram a data e o prazo")
+            .And.Contain($"guia 9502 (glosa de {primeiro:dd/MM/yyyy})")
+            .And.Contain($"guia 9503 (glosa de {primeiro:dd/MM/yyyy})");
+    }
+
+    [Fact]
+    public async Task D210_o_motivo_trocado_no_segundo_retorno_e_corrigido_sem_recomecar_o_prazo()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9601");
+        var lote = await LoteEnviadoHa15DiasAsync();
+        var primeiro = Hoje.AddDays(-10);
+        await _lotes.RegistrarRetornoAsync(lote.Id, primeiro,
+            [new RetornoGuiaDecisao(c1.Id, true, "2006", null)], null);
+
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje,
+            [new RetornoGuiaDecisao(c1.Id, true, "9999", "  carteirinha vencida no dia  ")], null, "faturamento");
+
+        _db.ChangeTracker.Clear();
+        var g1 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c1.Id);
+        g1.MotivoGlosaCodigo.Should().Be("9999");
+        g1.MotivoGlosa.Should().Be("carteirinha vencida no dia");
+        g1.DataGlosa.Should().Be(primeiro);
+        g1.DataLimiteRecurso.Should().Be(primeiro.AddDays(ParametrosService.PrazoRecursoGlosaPadrao));
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "LoteRetorno").OrderBy(e => e.Id).ToListAsync())
+            .Last().Detalhe.Should().Contain("já estava em aberto e manteve a data e o prazo")
+            .And.Contain("motivo corrigido para 9999");
+    }
+
+    [Fact]
+    public async Task D210_a_glosa_com_data_invalida_ainda_e_registrada_de_novo_pelo_retorno()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9701");
+        var lote = await LoteEnviadoHa15DiasAsync();
+        // A glosa gravada com a data vazia antes da trava do B10 (01/01/0001).
+        _db.ChangeTracker.Clear();
+        var antiga = await _db.Codigos.FirstAsync(c => c.Id == c1.Id);
+        antiga.Glosa = StatusGlosa.Glosada;
+        antiga.DataGlosa = DateOnly.MinValue;
+        antiga.DataLimiteRecurso = DateOnly.MinValue.AddDays(30);
+        antiga.MotivoGlosaCodigo = "2006";
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje, await DecisoesDoFormularioAsync(lote.Id), null);
+
+        _db.ChangeTracker.Clear();
+        var g1 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c1.Id);
+        g1.DataGlosaInvalida.Should().BeFalse();
+        g1.DataGlosa.Should().Be(Hoje);
+        g1.DataLimiteRecurso.Should().Be(Hoje.AddDays(ParametrosService.PrazoRecursoGlosaPadrao));
+        g1.MotivoGlosaCodigo.Should().Be("2006");
+    }
+
     [Fact]
     public async Task D74_o_envio_recusa_o_protocolo_que_o_recurso_recusaria_e_o_lote_processado_pode_corrigir_o_protocolo()
     {
