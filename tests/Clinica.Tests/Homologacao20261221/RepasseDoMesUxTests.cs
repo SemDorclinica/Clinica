@@ -66,7 +66,7 @@ public class RepasseDoMesUxTests
             Apuracao(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), Conta: conta);
 
         linha.ApuradoSemConta.Should().Be(semConta);
-        if (semConta) ContaDoRepasseDoMes.AvisoDaConta(conta).Should().Contain("Desfaça a apuração e apure de novo");
+        if (semConta) ContaDoRepasseDoMes.AvisoDaConta(conta).Should().Contain("Estorne").And.Contain("feche de novo para lançar a conta");
         else ContaDoRepasseDoMes.AvisoDaConta(conta).Should().BeNull();
         ContaDoRepasseDoMes.Resumir([linha]).ApuradosSemConta.Should().Be(semConta ? 1 : 0);
     }
