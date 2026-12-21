@@ -28,7 +28,7 @@ public sealed record HorarioEmAberto(
         + (Importado ? " · importado do sistema anterior" : "")
         + (Particular ? " · particular" : "")
         + (JaChegou ? " · já fez check-in" : "")
-        + (ComGuia ? " · guia já gerada na marcação" : "");
+        + (ComGuia ? " · atendimento já registrado na marcação" : "");
 }
 
 /// <summary>
@@ -598,7 +598,7 @@ public sealed class AgendaService
             {
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "InfertilidadeGuiaInterna",
-                Detalhe = $"Horário de {dataHora:dd/MM/yyyy HH:mm}: guia interna da infertilidade "
+                Detalhe = $"Horário de {dataHora:dd/MM/yyyy HH:mm}: classificação da infertilidade "
                           + $"de \"{InfertilidadeNaTela.Selo(ag.InfertilidadeGuiaDe) ?? "nenhuma"}\" "
                           + $"para \"{InfertilidadeNaTela.Selo(novaGuiaDeInfertilidade) ?? "nenhuma"}\".",
                 PacienteId = ag.PacienteId,
@@ -785,7 +785,7 @@ public sealed class AgendaService
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = particular ? "SessaoMarcadaParticular" : "SessaoVoltouAoConvenio",
             Detalhe = $"Horário de {ag.DataHora:dd/MM/yyyy HH:mm} "
-                      + (particular ? "passou a ser PARTICULAR (sem guia; cobrança no caixa)"
+                      + (particular ? "passou a ser PARTICULAR (cobrança no caixa)"
                                     : "voltou a ser pelo convênio da ficha"),
             PacienteId = ag.PacienteId,
             AgendamentoId = DoHorario(ag)
@@ -1578,12 +1578,12 @@ public sealed class AgendaService
             throw new InvalidOperationException(
                 "Este horário foi cancelado (ou marcado como falta) — provavelmente na outra "
                 + "máquina do balcão. Reabra o horário (Remarcar) antes de concluir a sessão: "
-                + "é a reabertura que devolve as guias suspensas.");
+                + "é a reabertura que devolve o registro do procedimento.");
         if (ag.Status == StatusAgendamento.Substituido)
             throw new InvalidOperationException(
                 "Este horário foi encerrado porque a sessão dele já está lançada por fora "
-                + "(conciliação da agenda). Concluir aqui criaria um segundo jogo de guias para a "
-                + "mesma sessão. Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
+                + "(conciliação da agenda). Concluir aqui registraria a mesma sessão em dobro."
+                + " Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
         // D132: presença é de quem veio. Confirmar a de um dia que ainda não chegou gera as guias antes da sessão.
         if (RegraDoDiaDaSessao.RecusaAoConcluir(ag, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
             throw ErroFormularioTablet.Criar(recusaDoDia);
@@ -1680,7 +1680,7 @@ public sealed class AgendaService
     public async Task<string?> PendenciaEnfermagemAsync(int agendamentoId, CancellationToken ct = default)
         => await ExigeConferenciaEnfermagemAsync(agendamentoId, ct)
             && !await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(agendamentoId, ct)
-            ? "Evolução de enfermagem pendente. Registre na sessão BSV original; não é necessário gerar outra guia."
+            ? "Evolução de enfermagem pendente. Registre na sessão BSV original; não é necessário registrar outra sessão."
             : null;
 
     public async Task<bool> ExigeConferenciaEnfermagemAsync(int agendamentoId, CancellationToken ct = default)
@@ -1789,7 +1789,7 @@ public sealed class AgendaService
         else
         {
             await AuditarFilaAsync(ag, operador ?? "?", "AtendimentoPreparado",
-                "Atendimento e guias registrados; a sessão permanece aberta para o profissional.", ct);
+                "Atendimento registrado; a sessão permanece aberta para o profissional.", ct);
         }
 
         // ⚠️ O COMMIT ATÔMICO.
@@ -1810,7 +1810,7 @@ public sealed class AgendaService
             {
                 Diagnostico.Registrar("Número do atendimento não pôde ser gravado", ex);
                 avisos.Add("O número/protocolo do atendimento não pôde ser gravado agora — "
-                           + "a guia está salva e o faturamento a enxerga normalmente.");
+                           + "o atendimento está salvo e o faturamento o enxerga normalmente.");
             }
         }
 
@@ -1965,7 +1965,7 @@ public sealed class AgendaService
         if (ag.Status == StatusAgendamento.Realizado)
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} já virou atendimento — provavelmente concluído na "
-                + "outra máquina. Lançar de novo criaria OUTRO jogo de guias; confira na Fila ou na "
+                + "outra máquina. Lançar de novo registraria a mesma sessão em dobro; confira na Fila ou na "
                 + "lista de lançados do dia.");
         if (ag.Status is StatusAgendamento.Cancelado or StatusAgendamento.Faltou)
             throw new InvalidOperationException(
@@ -1976,7 +1976,7 @@ public sealed class AgendaService
         if (ag.Status == StatusAgendamento.Substituido)
             throw new InvalidOperationException(
                 $"O horário das {ag.DataHora:HH:mm} já foi encerrado por uma sessão lançada por fora. "
-                + "Lançar de novo criaria OUTRO jogo de guias; confira na lista de lançados do dia, "
+                + "Lançar de novo registraria a mesma sessão em dobro; confira na lista de lançados do dia, "
                 + "ou reabra o horário pela agenda (Remarcar) se a sessão é outra.");
 
         var novaModalidade = modalidadeCodigo is null ? ag.ModalidadePrevista : CatalogoModalidades.Base(modalidadeCodigo);

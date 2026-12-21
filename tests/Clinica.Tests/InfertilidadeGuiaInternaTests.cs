@@ -313,7 +313,8 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         var trilha = await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "InfertilidadeGuiaInterna").ToListAsync();
         trilha.Should().HaveCount(2);
         trilha.Should().OnlyContain(e => e.Operador == "ana");
-        trilha[0].Detalhe.Should().Contain("guia de Geriatria").And.Contain("guia de Psiquiatria");
+        trilha[0].Detalhe.Should().Contain("Classificado como Geriatria").And.Contain("Classificado como Psiquiatria")
+            .And.Contain("classificação da infertilidade").And.NotContainEquivalentOf("guia");
     }
 
     // ==================== o relatório ====================
