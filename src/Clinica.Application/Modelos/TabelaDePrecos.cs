@@ -195,6 +195,20 @@ public static class TabelaDePrecos
     public static PrecoNoHistorico? OQueComecaEm(IReadOnlyList<PrecoNoHistorico> historico, DateOnly? valeDesde)
         => historico.FirstOrDefault(h => h.Ativo && h.De == valeDesde);
 
+    /// <summary>
+    /// "4 atendimentos dos últimos 90 dias estão sem preço: Acupuntura na Unimed. …": o aviso do topo, com o maior buraco primeiro.
+    /// </summary>
+    public static string TextoDaFalta(IReadOnlyList<PrecoQueFalta> faltam, GradeDePrecos grade)
+    {
+        var visiveis = grade.Colunas.Select(c => c.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var daqui = faltam.Where(f => visiveis.Contains(f.ConvenioCodigo)).OrderByDescending(f => f.Atendimentos).ToList();
+        var total = daqui.Sum(f => f.Atendimentos);
+        var quais = string.Join(", ", daqui.Take(3).Select(f => $"{f.Descricao} em {f.Convenio}"));
+        var resto = daqui.Count > 3 ? $" e mais {(daqui.Count - 3).ToString(PtBr)}" : "";
+        return (total == 1 ? "1 atendimento dos últimos 90 dias está sem preço: " : $"{total.ToString(PtBr)} atendimentos dos últimos 90 dias estão sem preço: ")
+               + $"{quais}{resto}. Ficam fora do a receber e do repasse em percentual.";
+    }
+
     /// <summary>A grade em planilha: a mesma tabela que está na tela, com o prazo como primeira linha.</summary>
     public static (string[] Cabecalho, IReadOnlyList<string[]> Linhas) Planilha(GradeDePrecos grade)
     {

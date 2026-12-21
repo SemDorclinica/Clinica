@@ -1486,6 +1486,19 @@
     "componente": "PrecosDoConvenio"
    },
    {
+    "chave": "precos-e-prazos",
+    "rotulo": "Preços e prazos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrecosEPrazos"
+   },
+   {
     "chave": "precos-particular",
     "rotulo": "Preços do particular",
     "descricao": null,

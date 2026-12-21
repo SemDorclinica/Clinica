@@ -200,6 +200,37 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public void Precos_e_prazos_o_preco_novo_entra_pela_celula_e_o_prazo_pelo_cabecalho()
+    {
+        using var ctx = Contexto();
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.PrecosEPrazos)));
+        Assentar(tela);
+
+        AngleSharp.Dom.IElement Celula() => tela.FindAll("button.repasse-valor")
+            .Single(b => b.GetAttribute("aria-label")!.StartsWith("Preventivo, Petrobras:", StringComparison.Ordinal));
+        Celula().Click();
+        Assentar(tela);
+        tela.Find(".modal input[aria-label='Novo valor']").Input("88,40");
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+        Assert.Contains("88,40", Celula().TextContent);
+
+        tela.FindAll("th button").Single(b => b.GetAttribute("aria-label")!.StartsWith("Prazo de Petrobras:", StringComparison.Ordinal)).Click();
+        Assentar(tela);
+        tela.Find(".modal input[aria-label='Prazo em dias']").Change("61");
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => tela.FindAll(".modal").Count == 0);
+        Assentar(tela);
+        Assert.Contains("paga em 61 dias", tela.Find("table.precos-grade thead").TextContent);
+
+        using var db = Db();
+        var gravado = db.Set<PrecoConvenio>().Single(p => p.ConvenioCodigo == "Petrobras" && p.Tipo == TipoCodigo.Preventivo && p.Valor == 88.40m);
+        Assert.Null(gravado.VigenteAte);
+        Assert.NotNull(gravado.VigenteDe);
+    }
+
+    [Fact]
     public async Task D110_a_rentabilidade_troca_o_periodo_atualiza_e_volta_com_dois_codigos_de_mesmo_nome()
     {
         // Duas entradas do cadastro com o MESMO nome. Com o nome como chave da linha, a primeira pintura

@@ -21,6 +21,7 @@
 @import url("telas/producao.css");
 @import url("telas/estoque.css");
 @import url("telas/repasses.css");
+@import url("telas/precos-e-prazos.css");
 /* Faturamento de guias (out/2026) */
 @import url("telas/fat-resumo.css");
 @import url("telas/fat-pendencias.css");
