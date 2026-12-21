@@ -80,6 +80,30 @@ public sealed class RepasseConsultaDeEspecialidadeTests : IDisposable
     }
 
     [Fact]
+    public void D224_a_consulta_de_especialidade_sem_regra_propria_vence_a_excecao_do_convenio_da_consulta()
+    {
+        // O Dr. Marcos da prévia: Consulta 60,00, Petrobras 80,00 na Consulta e "Qualquer especialidade" 90,00.
+        var regras = new List<RegraRepasse>
+        {
+            Valor(TipoCodigo.Consulta, 60m), Valor(TipoCodigo.Consulta, 80m, "Petrobras"),
+            Valor(TipoCodigo.ConsultaEspecialidade, 90m)
+        };
+
+        Escolhido(regras, TipoCodigo.ConsultaEspecialidade, Geriatria, "Petrobras").Should().Be(90m,
+            "a consulta de especialidade cai na regra dela antes da exceção da Consulta");
+        Escolhido(regras, TipoCodigo.ConsultaEspecialidade, Geriatria, "SulAmerica").Should().Be(90m);
+        Escolhido(regras, TipoCodigo.Consulta, null, "Petrobras").Should().Be(80m, "a consulta comum segue com a exceção dela");
+        Escolhido(regras, TipoCodigo.Consulta, null, "SulAmerica").Should().Be(60m);
+
+        regras.Add(Valor(TipoCodigo.ConsultaEspecialidade, 85m, "Petrobras"));
+        Escolhido(regras, TipoCodigo.ConsultaEspecialidade, Geriatria, "Petrobras").Should().Be(85m,
+            "a exceção da consulta de especialidade no convênio vence o padrão dela");
+        regras.Add(Valor(TipoCodigo.ConsultaEspecialidade, 70m, especialidade: Psiquiatria));
+        Escolhido(regras, TipoCodigo.ConsultaEspecialidade, Psiquiatria, "Petrobras").Should().Be(70m,
+            "o valor da especialidade continua acima de tudo");
+    }
+
+    [Fact]
     public void A_regra_sem_tipo_continua_perdendo_para_a_do_tipo_e_a_do_convenio_como_sempre()
     {
         var geral = Valor(null, 30m);

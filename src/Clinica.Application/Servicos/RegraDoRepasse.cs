@@ -23,8 +23,8 @@ public static class RegraDoRepasse
     /// com <see cref="RegraRepasse.EspecialidadeCodigo"/> só alcança a CONSULTA daquela especialidade, seja o código
     /// "Consulta" ou "Consulta de especialidade" (é a especialidade que diferencia a consulta de psiquiatria da de
     /// geriatria, como no preço particular). A consulta de especialidade sem regra própria cai na regra dela sem
-    /// especialidade (as gravadas antes do seletor) e, sem ela, no valor PADRÃO da consulta: a coluna Consulta da
-    /// grade é uma só, e a especialidade é a exceção dentro dela.
+    /// especialidade (as gravadas antes do seletor), mesmo quando a Consulta tem exceção para o convênio (D224), e, sem
+    /// ela, no valor PADRÃO da consulta: a coluna Consulta da grade é uma só, e a especialidade é a exceção dentro dela.
     /// </summary>
     public static RegraRepasse? EscolherRegra(
         IEnumerable<RegraRepasse> regras, int profissionalId, DateOnly diaDoAtendimento,
@@ -37,6 +37,11 @@ public static class RegraDoRepasse
                         && (string.IsNullOrWhiteSpace(r.ModalidadeCodigo)
                             || string.Equals(r.ModalidadeCodigo.Trim(), modalidade, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(r => TemEspecialidade(r) ? 1 : 0)
+            // D224 (homologação do PR 112, 21/12/2026): a regra própria da consulta de especialidade (a "Qualquer
+            // especialidade" da grade) vence a exceção por convênio da Consulta. Pelo peso, a Consulta na Petrobras
+            // (1 + 0,5) passava a de especialidade sem convênio (1), e o Dr. Marcos recebia 80,00 em vez de 90,00.
+            // Só a consulta de especialidade é alcançada por uma regra desse tipo, então os outros tipos não mudam.
+            .ThenByDescending(r => r.TipoGuia == TipoCodigo.ConsultaEspecialidade ? 1 : 0)
             .ThenByDescending(r => (string.IsNullOrWhiteSpace(r.ConvenioCodigo) ? 0m : 1m)
                                    + PesoDoTipo(r, tipo)
                                    + (string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? 0m : 1m))
