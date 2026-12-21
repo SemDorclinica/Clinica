@@ -125,7 +125,7 @@ public sealed class AgendamentoNaTelaTests
     public void O_desfecho_carrega_os_avisos_das_guias()
     {
         Assert.Equal("Agenda atualizada.", AgendamentoNaTela.Desfecho([]));
-        Assert.Equal("Agenda atualizada — 2 guias regeradas.", AgendamentoNaTela.Desfecho(["2 guias regeradas."]));
+        Assert.Equal("Agenda atualizada — O atendimento foi registrado de novo.", AgendamentoNaTela.Desfecho(["O atendimento foi registrado de novo."]));
     }
 
     [Fact]

@@ -285,7 +285,7 @@ public class SubstituicaoDeHorarioTests : IDisposable
         proprio.Codigos.Should().OnlyContain(c => c.Status == StatusCodigo.NaoAplicavel,
             "as guias do horário substituído eram o segundo jogo — suspensas como na falta");
         proprio.RealizadoEm.Should().BeNull();
-        avisos.Should().ContainSingle(a => a.Contains("suspensa"));
+        avisos.Should().ContainSingle(a => a.Contains("suspenso"));
 
         var encaixe = await _db.Atendimentos.AsNoTracking().Include(a => a.Codigos)
             .SingleAsync(a => a.Id == avulso.Lancamento.Atendimento.Id);

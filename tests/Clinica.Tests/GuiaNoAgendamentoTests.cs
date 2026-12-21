@@ -127,7 +127,7 @@ public class GuiaNoAgendamentoTests : IDisposable
 
         var avisos = await _agenda.CancelarAsync(ag.Id, "ana");
 
-        avisos.Should().Contain(a => a.Contains("suspensa"));
+        avisos.Should().Contain(a => a.Contains("suspenso"));
         var codigos = await _db.Codigos.AsNoTracking().ToListAsync();
         codigos.Should().OnlyContain(c => c.Status == StatusCodigo.NaoAplicavel,
             "sessão que não aconteceu não fatura — e não pode virar pendência eterna");
@@ -140,7 +140,7 @@ public class GuiaNoAgendamentoTests : IDisposable
         await _agenda.RemarcarAsync(ag.Id, SemanaQueVem.AddDays(1), null,
             operador: "ana", avisosGuia: devolvidos);
 
-        devolvidos.Should().Contain(a => a.Contains("voltaram a valer"));
+        devolvidos.Should().Contain(a => a.Contains("voltou a valer"));
         (await _db.Codigos.AsNoTracking().ToListAsync())
             .Should().OnlyContain(c => c.Status == StatusCodigo.Aberto);
     }
@@ -179,7 +179,7 @@ public class GuiaNoAgendamentoTests : IDisposable
         // …e a sessão caiu.
         var avisos = await _agenda.CancelarAsync(ag.Id, "ana");
 
-        avisos.Should().Contain(a => a.Contains("BAIXADA"),
+        avisos.Should().Contain(a => a.Contains("já tinha baixado"),
             "guia efetivada de sessão que caiu é decisão humana — o sistema avisa, nunca mexe");
         (await _db.Codigos.AsNoTracking().SingleAsync(c => c.Id == baixada.Id))
             .DataBaixa.Should().NotBeNull();
@@ -224,7 +224,7 @@ public class GuiaNoAgendamentoTests : IDisposable
             modalidadeCodigo: ModalidadeAtendimento.AcupunturaSimples.ToString(),
             operador: "ana", avisosGuia: avisos);
 
-        avisos.Should().Contain(a => a.Contains("regeradas"));
+        avisos.Should().Contain(a => a.Contains("registrado de novo"));
         var codigos = await _db.Codigos.AsNoTracking().ToListAsync();
         codigos.Where(c => antigas.Contains(c.Id)).Should().OnlyContain(
             c => c.Status == StatusCodigo.NaoAplicavel
@@ -493,7 +493,7 @@ public class GuiaNoAgendamentoTests : IDisposable
             especialidadeConsultaCodigo: Especialidade.Geriatria.ToString(),
             operador: "ana", avisosGuia: avisos);
 
-        avisos.Should().Contain(a => a.Contains("regeradas"));
+        avisos.Should().Contain(a => a.Contains("registrado de novo"));
         var atendimento = await _db.Atendimentos.AsNoTracking().SingleAsync();
         atendimento.EspecialidadeConsultaCodigo.Should().Be(Especialidade.Geriatria.ToString(),
             "o atendimento acompanha o horário — é dele que a guia sai");
