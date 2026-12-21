@@ -7,12 +7,12 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// As regras do "Repasse médico" (a tabela de quanto cada médico recebe) e o HISTÓRICO do repasse por
+/// Os valores do Repasse (a grade de quanto cada médico recebe por atendimento, dez/2026) e o HISTÓRICO do repasse por
 /// guia recebida, cuja tela saiu em 18/12/2026 — os fechamentos gravados continuam no banco (guarda e
 /// trilha), e o Repasse do mês os lê para nunca pagar duas vezes a mesma sessão:
-/// - regras por consulta, por convênio: Amil R$ 65, Petrobras R$ 80, Sul América R$ 72 (Dra.
-///   Helena e Dr. Marcos); a Bianca só tem regra para a acupuntura com eletro — a consulta de
-///   convênio dela cai em "sem regra";
+/// - a Dra. Helena com o valor padrão de cada tipo e as exceções da consulta por convênio (Amil R$ 65,
+///   Petrobras R$ 80, Sul América R$ 72); o Dr. Marcos com a acupuntura na grade e a regra antiga; a Bianca só
+///   tem a regra antiga da acupuntura com eletro, e a consulta de convênio dela fica sem valor;
 /// - consultas de convênio realizadas, com guia baixada e receita (realizada ou a receber);
 /// - fechamentos antigos de duas competências (pago, só conferido e cancelado), com a saída no caixa.
 /// Roda depois de Recebimentos (30: Sul América no catálogo, preços) e de RepassesResultado
@@ -62,6 +62,20 @@ public sealed class SementeRepasseMedico : ISemente
         Regra(helena, "SulAmericaPrevia", 72m);
         Regra(marcos, "Amil", 65m);
         Regra(marcos, "Petrobras", 80m);
+        // A grade da tela Repasse (dez/2026): o valor PADRÃO por tipo da Dra. Helena ("150,00 80,00 40,00 30,00"),
+        // que vale para todos os convênios e o particular; as consultas acima são as exceções por convênio. O Dr.
+        // Marcos tem só a acupuntura na grade (o resto vem da regra antiga, a de valor geral da semente de Repasses).
+        foreach (var (tipo, valor) in new[] { (TipoCodigo.Bsv, 150m), (TipoCodigo.Acupuntura, 80m), (TipoCodigo.Consulta, 40m), (TipoCodigo.Eletroacupuntura, 30m) })
+            db.Add(new RegraRepasse
+            {
+                ProfissionalId = helena.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+                TipoGuia = tipo, VigenteDe = vigencia, CriadoPor = "Prévia"
+            });
+        db.Add(new RegraRepasse
+        {
+            ProfissionalId = marcos.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 70m,
+            TipoGuia = TipoCodigo.Acupuntura, VigenteDe = vigencia, CriadoPor = "Prévia"
+        });
         // A Bianca: só a acupuntura com eletro (as sessões particulares da semente de Repasses).
         db.Add(new RegraRepasse
         {

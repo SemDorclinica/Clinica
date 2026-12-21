@@ -103,13 +103,4 @@ public class SessoesSemRegraTests
 
         grupos.Single().Convenios.Single().PrimeiraSessao.Should().Be(new DateOnly(2026, 12, 4));
     }
-
-    [Fact]
-    public void Rotulo_nao_fala_de_guia_e_pluraliza_pelas_sessoes()
-    {
-        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("SULAMERICA", "Sul América", TipoCodigo.Consulta, 2, Dia))
-            .Should().Be("Sul América · Consulta (2 sessões)");
-        SessoesSemRegraNaTela.Rotulo(new SessoesSemRegraDeConvenio("AMIL", "Amil", null, 1, Dia))
-            .Should().Be("Amil (1 sessão)");
-    }
 }

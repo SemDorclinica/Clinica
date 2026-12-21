@@ -227,6 +227,135 @@ public sealed class RepasseService
         return nova;
     }
 
+    // ==================== Valores por profissional (a grade da tela Repasse, dez/2026) ====================
+
+    /// <summary>
+    /// O VALOR POR ATENDIMENTO de um tipo (BSV, acupuntura, consulta…) para um profissional, a partir do
+    /// <paramref name="mes"/> (dez/2026, pedido do dono: "Dr. Lucas 150,00 80,00 40,00 30,00"). Sem convênio é o
+    /// valor PADRÃO, que vale para todos os convênios e para o particular; com convênio, a exceção daquele
+    /// convênio, que vence o padrão (a regra mais específica, <see cref="RegraDoRepasse.EscolherRegra"/>).
+    ///
+    /// É a mesma <see cref="RegraRepasse"/> de sempre (valor por atendimento, tipo, convênio, sem modalidade),
+    /// sem migração. Mudar o valor não reescreve o passado: a regra que já valia antes do mês se encerra no fim
+    /// do mês anterior e a nova começa no dia 1º (<see cref="ReajustarRegraAsync"/>); a que começa no próprio mês
+    /// (ou depois) é só corrigida. Mês já apurado para o profissional é recusado: o valor apurado não muda.
+    /// </summary>
+    public async Task<RegraRepasse> DefinirValorAsync(
+        int profissionalId, TipoCodigo tipo, string? convenioCodigo, decimal valor, DateOnly mes,
+        string? operador = null, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(tipo))
+            throw new InvalidOperationException("Tipo de atendimento inválido.");
+        if (valor <= 0m || decimal.Round(valor, 2) != valor)
+            throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
+        var (inicio, _) = MesInteiro(mes);
+        await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
+
+        var convenio = Limpar(convenioCodigo);
+        var atual = await RegraDaCelulaAsync(profissionalId, tipo, convenio, inicio, ct);
+        if (atual is null)
+            return await SalvarRegraAsync(new RegraRepasse
+            {
+                ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+                TipoGuia = tipo, ConvenioCodigo = convenio, VigenteDe = inicio, Ativa = true
+            }, operador, ct);
+
+        if (atual.Base == BaseRepasse.ValorPorAtendimento && atual.ValorPorAtendimento == valor) return atual;
+
+        // A regra começa no mês escolhido (ou depois): é a deste mês em diante, e corrigir não toca no passado.
+        if (atual.VigenteDe is { } de && de >= inicio)
+            return await SalvarRegraAsync(new RegraRepasse
+            {
+                Id = atual.Id, ProfissionalId = atual.ProfissionalId, Base = BaseRepasse.ValorPorAtendimento,
+                ValorPorAtendimento = valor, TipoGuia = atual.TipoGuia, ConvenioCodigo = atual.ConvenioCodigo,
+                ModalidadeCodigo = atual.ModalidadeCodigo, VigenteDe = inicio, VigenteAte = atual.VigenteAte,
+                Ativa = true, Observacoes = atual.Observacoes
+            }, operador, ct);
+
+        if (atual.Base == BaseRepasse.ValorPorAtendimento)
+            return await ReajustarRegraAsync(atual.Id, valor, null, inicio, operador, ct);
+
+        // A regra antiga do mesmo alcance era de percentual: encerra no fim do mês anterior e nasce a de valor fixo.
+        await EncerrarAsync(atual, inicio, operador, ct);
+        return await SalvarRegraAsync(new RegraRepasse
+        {
+            ProfissionalId = profissionalId, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+            TipoGuia = tipo, ConvenioCodigo = convenio, VigenteDe = inicio, Ativa = true
+        }, operador, ct);
+    }
+
+    /// <summary>
+    /// Tira o valor de um tipo (padrão ou de um convênio) a partir do <paramref name="mes"/>: a regra encerra no fim
+    /// do mês anterior; a que começava no próprio mês é desativada. O passado não muda.
+    /// </summary>
+    public async Task RemoverValorAsync(
+        int profissionalId, TipoCodigo tipo, string? convenioCodigo, DateOnly mes,
+        string? operador = null, CancellationToken ct = default)
+    {
+        var (inicio, _) = MesInteiro(mes);
+        await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
+        if (await RegraDaCelulaAsync(profissionalId, tipo, Limpar(convenioCodigo), inicio, ct) is { } atual)
+            await EncerrarAsync(atual, inicio, operador, ct);
+    }
+
+    /// <summary>
+    /// Encerra, no fim do mês anterior ao <paramref name="mes"/>, as regras ANTIGAS do profissional — as que a grade
+    /// não escreve: sem tipo, por modalidade ou de percentual (<see cref="Modelos.ValoresDoRepasseNaTela.EhDaGrade"/>).
+    /// Daí em diante valem só os valores da grade. Devolve quantas foram encerradas.
+    /// </summary>
+    public async Task<int> EncerrarRegrasAntigasAsync(
+        int profissionalId, DateOnly mes, string? operador = null, CancellationToken ct = default)
+    {
+        var (inicio, fim) = MesInteiro(mes);
+        await RecusarSeMesApuradoAsync(profissionalId, inicio, ct);
+        var antigas = (await _repo.RegrasRepasseAsync(profissionalId, ct))
+            .Where(r => r.Ativa && !Modelos.ValoresDoRepasseNaTela.EhDaGrade(r) && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio)
+            .ToList();
+        foreach (var r in antigas) await EncerrarAsync(r, inicio, operador, ct);
+        return antigas.Count;
+    }
+
+    /// <summary>
+    /// A regra que a célula da grade escreve: ativa, valendo a partir do mês (ou começando depois), do tipo, do
+    /// convênio (nulo = padrão) e sem modalidade. A que vale no 1º dia do mês vem antes da que começa depois.
+    /// </summary>
+    private async Task<RegraRepasse?> RegraDaCelulaAsync(
+        int profissionalId, TipoCodigo tipo, string? convenio, DateOnly inicio, CancellationToken ct)
+        => (await _repo.RegrasRepasseAsync(profissionalId, ct))
+            .Where(r => r.Ativa && r.TipoGuia == tipo && Limpar(r.ModalidadeCodigo) is null
+                        && string.Equals(Limpar(r.ConvenioCodigo), convenio, StringComparison.OrdinalIgnoreCase)
+                        && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio)
+            .OrderBy(r => r.VigenteEm(inicio) ? 0 : 1)
+            .ThenBy(r => r.VigenteDe ?? DateOnly.MinValue)
+            .FirstOrDefault();
+
+    /// <summary>A regra deixa de valer a partir de <paramref name="inicio"/>: encerra na véspera, ou é desativada se começava ali.</summary>
+    private Task<RegraRepasse> EncerrarAsync(RegraRepasse r, DateOnly inicio, string? operador, CancellationToken ct)
+    {
+        var comecaAqui = r.VigenteDe is { } de && de >= inicio;
+        return SalvarRegraAsync(new RegraRepasse
+        {
+            Id = r.Id, ProfissionalId = r.ProfissionalId, Base = r.Base, Percentual = r.Percentual,
+            ValorPorAtendimento = r.ValorPorAtendimento, TipoGuia = r.TipoGuia, ConvenioCodigo = r.ConvenioCodigo,
+            ModalidadeCodigo = r.ModalidadeCodigo, VigenteDe = r.VigenteDe,
+            VigenteAte = comecaAqui ? r.VigenteAte : inicio.AddDays(-1),
+            Ativa = !comecaAqui, Observacoes = r.Observacoes
+        }, operador, ct);
+    }
+
+    /// <summary>O mês (ou um depois dele) já apurado para o profissional: mudar o valor ali reescreveria o que foi lançado.</summary>
+    private async Task RecusarSeMesApuradoAsync(int profissionalId, DateOnly inicio, CancellationToken ct)
+    {
+        var apurado = (await _repo.RepassesApuradosAsync(profissionalId, ct))
+            .Where(r => !r.Cancelado && r.ProfissionalId == profissionalId && r.Fim >= inicio)
+            .OrderBy(r => r.Inicio)
+            .FirstOrDefault();
+        if (apurado is not null)
+            throw new InvalidOperationException(
+                $"O repasse de {Modelos.ContaDoRepasseDoMes.NomeDoMes(apurado.Inicio)} deste profissional já foi apurado. "
+                + "Cancele a apuração para mudar o valor desse mês, ou mude o valor a partir do mês seguinte.");
+    }
+
     /// <summary>A regra em uma linha, para a trilha (pt-BR fixo, como a Descricao).</summary>
     private static string Retrato(RegraRepasse r)
         => $"{Filtros(r)}: {r.Descricao}, vigência "
@@ -565,7 +694,10 @@ public sealed class RepasseService
             .Select(g => g.OrderByDescending(a => a.Id).First())
             .ToList();
 
-    /// <summary>A regra da sessão particular: a do particular e, na particular de ficha sem guia, a do convênio da ficha.</summary>
+    /// <summary>
+    /// A regra da sessão particular: a do particular e, na particular de ficha sem guia, a do convênio da ficha;
+    /// sem elas, o valor do tipo da sessão (dez/2026, <see cref="RegraDoRepasse.EscolherRegraParticular"/>).
+    /// </summary>
     private static RegraRepasse? RegraDaSessaoParticular(
         IReadOnlyList<RegraRepasse> regras, Agendamento ag, int profissionalId, DateOnly dia, string modalidade)
     {
@@ -573,7 +705,9 @@ public sealed class RepasseService
         string[] codigosDaRegra = CatalogoConvenios.GeraGuia(ficha)
             ? [RegraDoRepasse.CodigoParticular]
             : [RegraDoRepasse.CodigoParticular, ficha];
-        return RegraDoRepasse.EscolherRegra(regras, profissionalId, dia, codigosDaRegra, null, modalidade);
+        var tipo = RegraDoRepasse.TipoDaModalidade(string.IsNullOrWhiteSpace(ag.ModalidadeCodigo)
+            ? ag.ModalidadePrevista : CatalogoModalidades.Base(ag.ModalidadeCodigo));
+        return RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, codigosDaRegra, tipo, modalidade);
     }
 
     /// <summary>

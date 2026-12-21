@@ -1,0 +1,172 @@
+using System.Globalization;
+using Clinica.Domain;
+using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
+
+namespace Clinica.Application.Modelos;
+
+// ============================================================================================
+// OS VALORES DO REPASSE POR PROFISSIONAL — a grade da tela "Repasse" (dez/2026, pedido do dono):
+// "Dr. Lucas 150,00 80,00 40,00 30,00 — BSV, Acupuntura, Consulta e Eletro", cada campo clicável.
+//
+// Uma linha por profissional, uma célula por tipo de atendimento, com o valor por atendimento que
+// vale no mês. Por trás é a mesma RegraRepasse de sempre: valor por atendimento, tipo, convênio nulo
+// (o PADRÃO, que vale para todos os convênios e para o particular) ou um convênio (a EXCEÇÃO daquele
+// convênio, que vence o padrão), sem modalidade. A regra antiga (sem tipo, por modalidade ou de
+// percentual) continua valendo no cálculo e aparece na linha como "regra antiga".
+//
+// Razor não decide: o que cada célula mostra mora aqui, puro e com teste (ValoresDoRepasseTests).
+// Dinheiro em pt-BR FIXO: a tela roda no Windows da clínica e na prévia em Linux.
+// ============================================================================================
+
+/// <summary>Uma exceção da célula: o convênio e o valor por atendimento dele.</summary>
+public sealed record ExcecaoDoRepasse(string ConvenioCodigo, string Convenio, decimal Valor, RegraRepasse Regra);
+
+/// <summary>
+/// Uma célula da grade: o valor padrão por atendimento do tipo no mês (nulo = sem valor), as exceções por
+/// convênio e, sem valor padrão, o que a regra antiga paga por esse tipo ("40%", "R$ 50,00").
+/// </summary>
+public sealed record CelulaDoRepasse(
+    TipoCodigo Tipo, decimal? Valor, RegraRepasse? Regra, IReadOnlyList<ExcecaoDoRepasse> Excecoes, string? RegraAntiga,
+    bool FaltaNoMes)
+{
+    /// <summary>"150,00", "40%" (regra antiga) ou "—".</summary>
+    public string Texto => Valor is { } v ? ValoresDoRepasseNaTela.Numero(v) : RegraAntiga ?? "—";
+
+    /// <summary>"+2 convênios": o selo das exceções.</summary>
+    public string? Selo => Excecoes.Count switch
+    {
+        0 => null,
+        1 => "+1 convênio",
+        var n => $"+{n.ToString(CultureInfo.GetCultureInfo("pt-BR"))} convênios"
+    };
+}
+
+/// <summary>Um profissional na grade: as células na ordem das colunas e as regras antigas que ainda valem.</summary>
+public sealed record LinhaDeValoresDoRepasse(
+    int ProfissionalId, string Profissional, IReadOnlyList<CelulaDoRepasse> Celulas, IReadOnlyList<RegraRepasse> RegrasAntigas,
+    bool ParticularSemValor)
+{
+    public bool FaltaValor => ParticularSemValor || Celulas.Any(c => c.FaltaNoMes);
+}
+
+public static class ValoresDoRepasseNaTela
+{
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>As colunas fixas, na ordem do pedido do dono. Preventivo só entra quando há regra dele.</summary>
+    public static readonly IReadOnlyList<TipoCodigo> ColunasFixas =
+        [TipoCodigo.Bsv, TipoCodigo.Acupuntura, TipoCodigo.Consulta, TipoCodigo.Eletroacupuntura];
+
+    /// <summary>Os tipos que a coluna Consulta escreve: a consulta e a consulta de especialidade (Petrobras).</summary>
+    public static readonly IReadOnlyList<TipoCodigo> TiposDaConsulta = [TipoCodigo.Consulta, TipoCodigo.ConsultaEspecialidade];
+
+    public static IReadOnlyList<TipoCodigo> Colunas(IEnumerable<RegraRepasse> regras)
+        => regras.Any(r => r.Ativa && r.TipoGuia == TipoCodigo.Preventivo) ? [.. ColunasFixas, TipoCodigo.Preventivo] : ColunasFixas;
+
+    /// <summary>O nome da coluna e do tipo ("BSV", "Consulta de especialidade").</summary>
+    public static string Rotulo(TipoCodigo tipo) => RotulosEnum.De(tipo);
+
+    /// <summary>
+    /// A regra é das que a grade escreve? Valor por atendimento, com tipo e sem modalidade. As outras (sem tipo,
+    /// por modalidade ou de percentual) são as "regras antigas": continuam valendo e a linha as mostra.
+    /// </summary>
+    public static bool EhDaGrade(RegraRepasse r)
+        => r.Base == BaseRepasse.ValorPorAtendimento && r.TipoGuia is not null && string.IsNullOrWhiteSpace(r.ModalidadeCodigo);
+
+    /// <summary>A regra vale em algum dia do mês?</summary>
+    public static bool ValeNoMes(RegraRepasse r, DateOnly mes)
+    {
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        var fim = inicio.AddMonths(1).AddDays(-1);
+        return r.Ativa && (r.VigenteDe ?? DateOnly.MinValue) <= fim && (r.VigenteAte ?? DateOnly.MaxValue) >= inicio;
+    }
+
+    /// <summary>
+    /// A grade do mês: uma linha por profissional (os ativos e quem tem regra valendo no mês), na ordem do cadastro.
+    /// <paramref name="doMes"/> marca as células com sessão do mês que nenhuma regra alcança (<see cref="SessoesSemRegraNaTela"/>).
+    /// </summary>
+    public static IReadOnlyList<LinhaDeValoresDoRepasse> Montar(
+        IEnumerable<Profissional> profissionais, IReadOnlyList<RegraRepasse> regras, DateOnly mes,
+        IEnumerable<LinhaDoRepasseDoMes>? doMes = null)
+    {
+        var colunas = Colunas(regras);
+        var noMes = regras.Where(r => ValeNoMes(r, mes)).ToList();
+        var faltam = SessoesSemRegraNaTela.Agrupar(doMes ?? [])
+            .SelectMany(m => m.Convenios.Select(c => (m.ProfissionalId, c.Tipo)))
+            .ToHashSet();
+        return profissionais
+            .Where(p => p.Ativo || noMes.Any(r => r.ProfissionalId == p.Id))
+            .OrderBy(p => p.Ordem).ThenBy(p => p.Rotulo, StringComparer.Create(PtBr, true))
+            .Select(p =>
+            {
+                var dele = noMes.Where(r => r.ProfissionalId == p.Id).ToList();
+                return new LinhaDeValoresDoRepasse(p.Id, p.Rotulo,
+                    colunas.Select(t => Celula(dele, t, faltam.Contains((p.Id, t))
+                        || (t == TipoCodigo.Consulta && faltam.Contains((p.Id, TipoCodigo.ConsultaEspecialidade))))).ToList(),
+                    dele.Where(r => !EhDaGrade(r)).OrderBy(r => r.ConvenioCodigo is null ? 0 : 1).ThenBy(r => r.Id).ToList(),
+                    faltam.Contains((p.Id, null)));
+            })
+            .ToList();
+    }
+
+    /// <summary>A célula de um tipo, entre as regras do profissional que valem no mês.</summary>
+    public static CelulaDoRepasse Celula(IReadOnlyList<RegraRepasse> regrasDoMes, TipoCodigo tipo, bool faltaNoMes = false)
+    {
+        var daGrade = regrasDoMes.Where(r => EhDaGrade(r) && r.TipoGuia == tipo)
+            .OrderByDescending(r => r.VigenteDe ?? DateOnly.MinValue).ThenByDescending(r => r.Id).ToList();
+        var padrao = daGrade.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.ConvenioCodigo));
+        var excecoes = daGrade.Where(r => !string.IsNullOrWhiteSpace(r.ConvenioCodigo))
+            .GroupBy(r => r.ConvenioCodigo!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .Select(r => new ExcecaoDoRepasse(r.ConvenioCodigo!.Trim(), NomeDoConvenio(r.ConvenioCodigo), r.ValorPorAtendimento ?? 0m, r))
+            .OrderBy(e => e.Convenio, StringComparer.Create(PtBr, true))
+            .ToList();
+        // Sem valor padrão, o que a regra antiga geral (todos os convênios) paga por este tipo.
+        var antiga = padrao is null
+            ? regrasDoMes.Where(r => !EhDaGrade(r) && string.IsNullOrWhiteSpace(r.ConvenioCodigo)
+                                     && string.IsNullOrWhiteSpace(r.ModalidadeCodigo) && (r.TipoGuia is null || r.TipoGuia == tipo))
+                .OrderByDescending(r => r.TipoGuia is null ? 0 : 1).ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)
+                .FirstOrDefault()
+            : null;
+        return new CelulaDoRepasse(tipo, padrao?.ValorPorAtendimento, padrao, excecoes, antiga is null ? null : Curto(antiga),
+            faltaNoMes && padrao is null && antiga is null);
+    }
+
+    /// <summary>"150,00": o número sem o "R$", como na conversa com o médico.</summary>
+    public static string Numero(decimal valor) => valor.ToString("N2", PtBr);
+
+    /// <summary>A regra antiga na célula, curta: "40%" ou "50,00".</summary>
+    public static string Curto(RegraRepasse r) => r.Base == BaseRepasse.PercentualDaReceita
+        ? string.Format(PtBr, "{0:0.##}%", r.Percentual ?? 0m)
+        : Numero(r.ValorPorAtendimento ?? 0m);
+
+    /// <summary>"40% da receita · todos os convênios": a regra antiga por extenso, na nota da linha.</summary>
+    public static string DescricaoDaAntiga(RegraRepasse r)
+        => r.Descricao + " · "
+           + (string.IsNullOrWhiteSpace(r.ConvenioCodigo) ? "todos os convênios" : NomeDoConvenio(r.ConvenioCodigo))
+           + (string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? "" : $" · {CatalogoModalidades.Nome(r.ModalidadeCodigo)}");
+
+    /// <summary>"Bruno · Acupuntura: 80,00": o nome acessível do botão da célula.</summary>
+    public static string NomeDoBotao(string profissional, CelulaDoRepasse c)
+        => $"{profissional} · {Rotulo(c.Tipo)}: "
+           + (c.Valor is { } v ? $"{Numero(v)} por atendimento" : c.RegraAntiga is { } a ? $"regra antiga, {a}" : "sem valor")
+           + (c.Selo is { } s ? $", {s}" : "");
+
+    /// <summary>O aviso do topo do bloco do mês: "3 profissionais têm atendimentos sem valor definido".</summary>
+    public static string? AvisoSemValor(IReadOnlyCollection<LinhaDeValoresDoRepasse> linhas)
+    {
+        var n = linhas.Count(l => l.FaltaValor);
+        return n switch
+        {
+            0 => null,
+            1 => "1 profissional tem atendimentos sem valor definido neste mês.",
+            _ => $"{n.ToString(PtBr)} profissionais têm atendimentos sem valor definido neste mês."
+        };
+    }
+
+    private static string NomeDoConvenio(string? codigo)
+        => string.Equals(codigo?.Trim(), Servicos.RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+            ? Servicos.RegraDoRepasse.NomeParticular
+            : CatalogoConvenios.NomeOuCodigo(codigo!.Trim());
+}

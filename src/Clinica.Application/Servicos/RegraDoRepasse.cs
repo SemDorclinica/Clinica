@@ -34,4 +34,28 @@ public static class RegraDoRepasse
             .ThenByDescending(r => r.VigenteDe ?? DateOnly.MinValue)
             .ThenByDescending(r => r.Id)
             .FirstOrDefault();
+
+    /// <summary>
+    /// O tipo de atendimento da sessão PARTICULAR, pela modalidade (dez/2026, "Dr. Lucas 150,00 80,00 40,00 30,00"):
+    /// o valor por tipo da tela de Repasse vale também para o particular, que não tem código de faturamento. A
+    /// acupuntura com eletro conta como acupuntura (a sessão particular é UM item); o BSV com acupuntura, como BSV.
+    /// </summary>
+    public static TipoCodigo TipoDaModalidade(ModalidadeAtendimento modalidade) => modalidade switch
+    {
+        ModalidadeAtendimento.Consulta => TipoCodigo.Consulta,
+        ModalidadeAtendimento.BsvApenas or ModalidadeAtendimento.BsvComAcupuntura => TipoCodigo.Bsv,
+        _ => TipoCodigo.Acupuntura
+    };
+
+    /// <summary>
+    /// A regra da sessão particular (dez/2026). A regra com convênio escrito (o "Particular", ou o convênio da ficha
+    /// que não gera guia) vence sempre, como antes; sem ela, vale a regra do profissional para o TIPO da sessão
+    /// (<see cref="TipoDaModalidade"/>) — o valor padrão da grade, que diz "todos os convênios e particular" — e, sem
+    /// ela, a regra geral do profissional.
+    /// </summary>
+    public static RegraRepasse? EscolherRegraParticular(
+        IReadOnlyList<RegraRepasse> regras, int profissionalId, DateOnly dia,
+        IReadOnlyList<string> convenios, TipoCodigo tipo, string? modalidade)
+        => EscolherRegra(regras.Where(r => !string.IsNullOrWhiteSpace(r.ConvenioCodigo)), profissionalId, dia, convenios, tipo, modalidade)
+           ?? EscolherRegra(regras, profissionalId, dia, convenios, tipo, modalidade);
 }
