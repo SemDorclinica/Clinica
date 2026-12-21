@@ -21,7 +21,7 @@ public class TelaDoEstoqueTests
     {
         var (texto, sem) = TelaDoEstoque.Resumo(12, 0, 0);
         sem.Should().BeTrue();
-        texto.Should().Be("12 item(ns) no estoque — nada abaixo do mínimo nem vencendo.");
+        texto.Should().Be("12 itens no estoque — nada abaixo do mínimo nem vencendo.");
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class TelaDoEstoqueTests
     {
         var (texto, sem) = TelaDoEstoque.Resumo(12, 2, 3);
         sem.Should().BeFalse();
-        texto.Should().Be("2 item(ns) para repor · 3 lote(s) vencendo ou vencidos.");
+        texto.Should().Be("2 itens para repor · 3 lotes vencendo ou vencidos.");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class TelaDoEstoqueTests
     {
         var hoje = new DateOnly(2026, 10, 15);
         TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(-1), 3, "L1"), hoje).Should().Be("VENCIDO");
-        TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(9), 3, "L1"), hoje).Should().Be("vence em 9 dia(s)");
+        TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(9), 3, "L1"), hoje).Should().Be("vence em 9 dias");
     }
 
     [Fact]

@@ -59,13 +59,19 @@ public static class TelaDoEstoque
     {
         var sem = abaixoDoMinimo == 0 && lotesVencendo == 0;
         return (sem
-            ? $"{itens} item(ns) no estoque — nada abaixo do mínimo nem vencendo."
-            : $"{abaixoDoMinimo} item(ns) para repor · {lotesVencendo} lote(s) vencendo ou vencidos.", sem);
+            ? $"{Itens(itens)} no estoque — nada abaixo do mínimo nem vencendo."
+            : $"{Itens(abaixoDoMinimo)} para repor · {(lotesVencendo == 1 ? "1 lote vencendo ou vencido" : $"{lotesVencendo} lotes vencendo ou vencidos")}.", sem);
     }
 
-    /// <summary>"VENCIDO" ou "vence em N dia(s)".</summary>
+    private static string Itens(int n) => n == 1 ? "1 item" : $"{n} itens";
+
+    /// <summary>"VENCIDO", "vence amanhã" ou "vence em N dias" (sem o "dia(s)").</summary>
     public static string SituacaoDoLote(ValidadeProxima v, DateOnly hoje)
-        => v.Vencido(hoje) ? "VENCIDO" : $"vence em {v.DiasRestantes(hoje)} dia(s)";
+    {
+        if (v.Vencido(hoje)) return "VENCIDO";
+        var dias = v.DiasRestantes(hoje);
+        return dias switch { 0 => "vence hoje", 1 => "vence amanhã", _ => $"vence em {dias} dias" };
+    }
 
     /// <summary>
     /// Quanto comprar: até o MÁXIMO cadastrado, ou o DOBRO do mínimo quando não há máximo —
