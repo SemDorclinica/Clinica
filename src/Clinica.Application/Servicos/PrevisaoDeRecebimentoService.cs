@@ -13,9 +13,9 @@ namespace Clinica.Application.Servicos;
 /// (<see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/>), da meta e da DRE — com a data de
 /// recebimento pelo prazo do convênio ("sem prazo" quando não há). O que o convênio já pagou pelo mês
 /// (Demonstrativos) é mostrado à parte e nunca somado ao produzido. Guia, baixa e lançamento ligado ao
-/// código não mudam número nenhum daqui. Desde 21/12/2026 a Mesa abre na previsão de RECEBIMENTO do mês
-/// (<see cref="EntradaDoMesAsync"/>: particular e convênio, com o que já entrou), e as "guias a pedir ao
-/// paciente" saíram da Gestão (a guia continua só no app do Faturamento).
+/// código não mudam número nenhum daqui. Quanto entra no mês, de todas as origens, é de
+/// <see cref="LeituraDaPrevisaoService"/>. As "guias a pedir ao paciente" saíram da Gestão (a guia continua só no app do
+/// Faturamento).
 /// </summary>
 public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, PrecoConvenioService precos, ParametrosService parametros)
 {
@@ -146,30 +146,9 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     }
 
     /// <summary>
-    /// A PREVISÃO DE RECEBIMENTO do mês de <paramref name="hoje"/>, o destaque da Mesa (regra em
-    /// <see cref="EntradaDoMes.Montar"/>): o particular que entrou e o que ainda vence no mês, e o convênio
-    /// que já pagou e o que o prazo traz para este mês pelos atendimentos × tabela (o convênio sem prazo cadastrado,
-    /// pelos atendimentos do próprio mês, desde a homologação de 21/12/2026). Nada de guia.
-    /// Os atendimentos são lidos para trás pela janela do maior prazo (<see cref="EntradaDoMes.JanelaDosAtendimentos"/>),
-    /// sem ler horários (quem atendeu não muda a previsão).
+    /// Os atendimentos de convênio que a previsão lê (<see cref="LeituraDaPrevisaoService"/>), para trás pela janela do maior
+    /// prazo (<see cref="EntradaDoMes.JanelaDosAtendimentos"/>), sem ler horários: quem atendeu não muda a previsão.
     /// </summary>
-    public async Task<EntradaPrevistaNoMes> EntradaDoMesAsync(DateOnly hoje, CancellationToken ct = default)
-    {
-        // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório). A Mesa
-        // lê as duas metades em escopos separados, em paralelo (AberturaDosAppsTests conta as idas em série).
-        var lancamentos = await LancamentosDaEntradaAsync(hoje, ct);
-        var atendimentos = await AtendimentosDaEntradaAsync(hoje, ct: ct);
-        return EntradaDoMes.Montar(hoje, lancamentos, atendimentos);
-    }
-
-    /// <summary>Os lançamentos do mês de <paramref name="hoje"/> que a previsão do mês lê (metade de <see cref="EntradaDoMesAsync"/>).</summary>
-    public Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDaEntradaAsync(DateOnly hoje, CancellationToken ct = default)
-    {
-        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
-        return repo.LancamentosNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct: ct);
-    }
-
-    /// <summary>Os atendimentos de convênio que a previsão do mês lê, pela janela do maior prazo (metade de <see cref="EntradaDoMesAsync"/>).</summary>
     /// <param name="hoje">O dia da leitura: os atendimentos vão até o fim do mês dele.</param>
     /// <param name="desde">O primeiro recebimento que interessa; sem ele, o começo do mês de <paramref name="hoje"/>.</param>
     public async Task<IReadOnlyList<AtendimentoNaPrevisao>> AtendimentosDaEntradaAsync(DateOnly hoje, DateOnly? desde = null, CancellationToken ct = default)

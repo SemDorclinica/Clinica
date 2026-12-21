@@ -13,7 +13,7 @@ namespace Clinica.Application.Servicos;
 ///
 /// Fica de fora o que o SISTEMA grava sozinho (último backup, número do próximo lote, leitura
 /// do sino) e o que já tem trilha própria (credenciais TISS, política de conclusão, política
-/// de materiais) — senão a Auditoria repetiria cada linha.
+/// de materiais, pauta da direção) — senão a Auditoria repetiria cada linha.
 /// </summary>
 public static class AuditoriaDeConfiguracao
 {
@@ -29,6 +29,7 @@ public static class AuditoriaDeConfiguracao
         ParametrosService.ChaveProximoLoteTiss,
         PoliticaConclusaoService.Chave,
         PoliticaMateriaisService.Chave,
+        PautaDaDirecaoService.Chave,
     };
 
     private static readonly string[] PrefixosSilenciosos = ["SinoLeitura:", "Tiss"];

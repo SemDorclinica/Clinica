@@ -181,52 +181,10 @@ public static class PrevisaoDeRecebimentoDoMes
 }
 
 /// <summary>
-/// A PREVISÃO DE RECEBIMENTO do mês, o destaque da Mesa da direção ao entrar (Lucas, 21/12/2026: "a gente quer
-/// ter já um bom de previsão de recebimento"; antes a Mesa abria no "Recebido"). Quanto deve entrar no mês, em
-/// duas partes — particular e convênio —, com o que JÁ entrou dentro de cada uma. Nada aqui vem de guia:
-/// <list type="bullet">
-/// <item><b>Particular</b>: o que entrou no mês (entrada realizada, pelo dia do pagamento, sem convênio) mais o
-/// que ainda vence até o fim do mês (conta a receber prevista, de hoje ao último dia). A conta que venceu antes de
-/// hoje não entra: ela está em Quem me deve, e contar com ela seria prometer dinheiro atrasado.</item>
-/// <item><b>Convênio</b>: os atendimentos de convênio realizados × preço da tabela cujo pagamento cai NESTE mês
-/// pelo prazo do convênio (<see cref="AtendimentoNaPrevisao.RecebimentoPrevisto"/>), e o que o convênio já
-/// pagou no mês (entrada realizada com convênio). Por convênio, a parte a receber é o previsto menos o que já
-/// entrou, nunca abaixo de zero.</item>
-/// <item><b>Convênio sem prazo</b> (ou com prazo do envio do lote, que também não tem data): os atendimentos
-/// DESTE mês × tabela — o mesmo número do cartão "Convênios no mês" — menos o que o convênio já pagou pela
-/// competência do mês, nunca abaixo de zero (homologação 21/12/2026: a previsão deixava R$ 31 mil de convênio
-/// de fora porque nenhuma operadora tinha prazo). Sem prazo não há data honesta, então a conta supõe o mês
-/// do atendimento, e a Mesa diz quanto da previsão é essa suposição (<see cref="ConvenioSemPrazoAReceber"/>).</item>
-/// </list>
-/// A conta a receber de convênio lançada em Contas (prevista, com convênio ou forma Convênio) não entra: o que o
-/// convênio deve já vem dos atendimentos, e somar os dois contaria a mesma sessão duas vezes.
+/// O que é dinheiro de convênio e até onde ler os atendimentos: as peças que a previsão usa. A conta de quanto entra no
+/// mês é de <see cref="RegraDaPrevisao"/>, a única (dez/2026: a Visão geral tinha uma conta própria, só com particular e
+/// convênio, e o cartão contava pelo dia em que passou).
 /// </summary>
-public sealed record EntradaPrevistaNoMes(
-    decimal ParticularRecebido,
-    decimal ParticularAReceber,
-    decimal ConvenioRecebido,
-    decimal ConvenioAReceber,
-    int AtendimentosDoConvenio,
-    int AtendimentosSemPreco,
-    /// <summary>
-    /// Dentro de <see cref="ConvenioAReceber"/>, a parte dos convênios sem prazo de pagamento cadastrado (contada
-    /// no mês do atendimento por suposição). Zero quando todos os convênios atendidos têm prazo com data.
-    /// </summary>
-    decimal ConvenioSemPrazoAReceber = 0m)
-{
-    public decimal Particular => ParticularRecebido + ParticularAReceber;
-    public decimal Convenio => ConvenioRecebido + ConvenioAReceber;
-    public decimal Recebido => ParticularRecebido + ConvenioRecebido;
-    public decimal AReceber => ParticularAReceber + ConvenioAReceber;
-
-    /// <summary>O número grande da Mesa: quanto deve entrar no mês (já entrou + ainda a receber).</summary>
-    public decimal Total => Recebido + AReceber;
-
-    /// <summary>Quanto do previsto já entrou, de 0 a 1 (0 sem previsão).</summary>
-    public double FracaoRecebida => Total > 0m ? Math.Clamp((double)(Recebido / Total), 0, 1) : 0;
-}
-
-/// <summary>A regra de <see cref="EntradaPrevistaNoMes"/>, pura (sem banco, sem tela).</summary>
 public static class EntradaDoMes
 {
     /// <summary>
@@ -254,69 +212,4 @@ public static class EntradaDoMes
             ? null
             : codigo;
     }
-
-    /// <param name="hoje">O dia da leitura: o mês é o dele, e o particular a receber conta de hoje ao fim do mês.</param>
-    /// <param name="lancamentos">As entradas e saídas do mês pela data do fluxo (as outras são ignoradas aqui).</param>
-    /// <param name="atendimentos">Os atendimentos de convênio realizados, com valor de tabela e data prevista.</param>
-    public static EntradaPrevistaNoMes Montar(
-        DateOnly hoje,
-        IEnumerable<Clinica.Domain.Entities.LancamentoFinanceiro> lancamentos,
-        IEnumerable<AtendimentoNaPrevisao> atendimentos)
-    {
-        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
-        var fim = inicio.AddMonths(1).AddDays(-1);
-        bool NoMes(DateOnly? d) => d is { } x && x >= inicio && x <= fim;
-
-        var entradas = lancamentos.Where(l => l.Tipo == Clinica.Domain.Entities.TipoLancamento.Entrada).ToList();
-        var realizadas = entradas
-            .Where(l => l.Status == Clinica.Domain.Entities.StatusLancamento.Realizado && NoMes(l.DataPagamento ?? l.Data))
-            .ToList();
-        var particularRecebido = realizadas.Where(l => !EhDeConvenio(l)).Sum(l => l.Valor);
-        // Só o particular a receber: o que o convênio deve vem do atendimento × tabela, nunca do lançamento da guia.
-        var particularAReceber = entradas
-            .Where(l => l.Status == Clinica.Domain.Entities.StatusLancamento.Previsto && !EhDeConvenio(l)
-                        && l.CodigoFaturamentoId is null
-                        && (l.DataVencimento ?? l.Data) is var v && v >= hoje && v <= fim)
-            .Sum(l => l.Valor);
-
-        var doConvenio = realizadas.Where(EhDeConvenio).ToList();
-        var pagoPorConvenio = PorConvenio(doConvenio);
-        // O que o convênio pagou PELA COMPETÊNCIA do mês (a data do lançamento no mês, pago no mês): é o que se
-        // desconta dos atendimentos do mês sem prazo. O pagamento de novembro que caiu em dezembro entrou, mas não
-        // paga a sessão de dezembro.
-        var pagoPeloMes = PorConvenio(doConvenio.Where(l => NoMes(l.Data)));
-
-        // Com prazo: o atendimento (de qualquer mês da janela) cujo pagamento cai neste mês.
-        var previstos = atendimentos.Where(a => NoMes(a.RecebimentoPrevisto)).ToList();
-        var previstoPorConvenio = previstos
-            .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(a => a.Valor), StringComparer.OrdinalIgnoreCase);
-        var comPrazoAReceber = previstoPorConvenio
-            .Sum(c => Math.Max(0m, c.Value - pagoPorConvenio.GetValueOrDefault(c.Key)));
-
-        // Sem prazo (ou prazo do envio do lote): sem data, conta o atendimento deste mês no próprio mês. O prazo é
-        // do convênio, então um convênio cai inteiro num lado ou no outro, e nenhum pagamento é descontado duas vezes.
-        var semData = atendimentos.Where(a => a.RecebimentoPrevisto is null && a.Data >= inicio && a.Data <= fim).ToList();
-        var semPrazoAReceber = semData
-            .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
-            .Sum(g => Math.Max(0m, g.Sum(a => a.Valor) - pagoPeloMes.GetValueOrDefault(g.Key)));
-
-        var contados = previstos.Concat(semData).ToList();
-        return new EntradaPrevistaNoMes(
-            particularRecebido,
-            particularAReceber,
-            doConvenio.Sum(l => l.Valor),
-            comPrazoAReceber + semPrazoAReceber,
-            contados.Count,
-            contados.Count(a => a.SemPreco),
-            semPrazoAReceber);
-    }
-
-    /// <summary>O valor por código de convênio (o pagamento de forma Convênio sem código entra no total, não aqui).</summary>
-    private static Dictionary<string, decimal> PorConvenio(IEnumerable<Clinica.Domain.Entities.LancamentoFinanceiro> lancamentos)
-        => lancamentos
-            .Select(l => (Codigo: CodigoDoConvenio(l), l.Valor))
-            .Where(x => x.Codigo is not null)
-            .GroupBy(x => x.Codigo!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.Valor), StringComparer.OrdinalIgnoreCase);
 }

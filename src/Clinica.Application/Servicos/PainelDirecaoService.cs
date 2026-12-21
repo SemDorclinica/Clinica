@@ -23,7 +23,6 @@ public enum AssuntoDirecao
     EstoqueMinimo,
     EstoqueValidade,
     PagamentosPendentes,
-    BancoNaoConciliado,
     ContasVencidas,
     PacientesDevendo,
     DepositoAtrasado,
@@ -89,7 +88,14 @@ public sealed record AlertaDirecao(
     AssuntoDirecao Assunto,
     string Titulo,
     string Detalhe,
-    GravidadeDirecao Gravidade);
+    GravidadeDirecao Gravidade)
+{
+    /// <summary>
+    /// De QUAL meta ou categoria o alerta fala, nos assuntos que têm um alerta por item. É o que deixa a direção adiar
+    /// o teto do material sem calar o do aluguel. Nulo nos assuntos com um alerta só.
+    /// </summary>
+    public string? Referencia { get; init; }
+}
 
 /// <summary>
 /// O retrato da clínica hoje, na ordem em que a direção pergunta.
@@ -215,6 +221,9 @@ public sealed class PainelDirecaoService
     /// </summary>
     private const int JanelaConferenciaDias = 30;
 
+    /// <summary>O nome do bloco das metas em <see cref="PainelDirecao.NaoVerificados"/>: "não há meta" e "não deu para ler" são frases diferentes.</summary>
+    public const string BlocoDasMetas = "Metas do mês";
+
     private readonly IClinicaRepositorio _repo;
     private readonly FinanceiroService _financeiro;
     private readonly ContasService _contas;
@@ -293,8 +302,6 @@ public sealed class PainelDirecaoService
         var lerInfusaoAguardando = Antecipar(s => s.PendentesDoDiaAsync(hoje, null, ct), _checagens);
         var lerInfusaoSemAssinatura = Antecipar(s => s.AguardandoAssinaturaAsync(null, ct), _checagens);
         var lerParticulares = Antecipar(s => s.SessoesParticularesSemReceitaAsync(inicioMes, hoje, ct), _financeiro);
-        var lerBanco = Antecipar(r => r.LancamentosParaConciliacaoAsync(inicioMes, hoje, ct), _repo);
-        var lerParcelasBanco = Antecipar(r => r.ParcelasCartaoParaConciliacaoAsync(inicioMes, hoje, ct), _repo);
         var lerConfirmacoes = Antecipar(r => new AvisosDeConfirmacaoService(r).ListarAsync(instante, instante, ct), _repo);
         // O estoque era o ÚLTIMO bloco, lido em fila depois de todos os outros (seis idas a mais
         // no fim da abertura do Gerente, medido em AberturaDosAppsTests): agora começa junto.
@@ -445,12 +452,12 @@ public sealed class PainelDirecaoService
                     // Aviso, não perigo: a meta ainda pode ser alcançada, e é justamente
                     // por isso que o alerta existe. Perigo aqui competiria com o dinheiro
                     // que JÁ está errado, e o painel perderia a hierarquia.
-                    GravidadeDirecao.Aviso));
+                    GravidadeDirecao.Aviso) { Referencia = meta.MetaId.ToString(CultureInfo.InvariantCulture) });
         }
         catch (Exception ex)
         {
             Diagnostico.Registrar("Painel da direção — metas não puderam ser apuradas", ex);
-            naoVerificados.Add("Metas do mês");
+            naoVerificados.Add(BlocoDasMetas);
         }
 
         // ---- Teto de gasto estourado (parcela 31) ----
@@ -467,7 +474,7 @@ public sealed class PainelDirecaoService
                     $"{teto.Categoria} passou do teto do mês",
                     $"Teto de {Moeda(teto.Teto)}, gasto de {Moeda(teto.Gasto)} — "
                     + $"{Moeda(Math.Abs(teto.Saldo))} acima.",
-                    GravidadeDirecao.Aviso));
+                    GravidadeDirecao.Aviso) { Referencia = teto.Categoria });
 
             // O que ainda não estourou mas vai, pelo que já foi contratado. É o único
             // aviso que ainda dá para atender: depois de estourar, resta explicar.
@@ -479,7 +486,7 @@ public sealed class PainelDirecaoService
                         ? $"O que já foi contratado leva a {Moeda(projetado)} contra um teto "
                           + $"de {Moeda(teto.Teto)}."
                         : "O que já foi contratado passa do teto do mês.",
-                    GravidadeDirecao.Info));
+                    GravidadeDirecao.Info) { Referencia = teto.Categoria });
         }
         catch (Exception ex)
         {
@@ -619,19 +626,11 @@ public sealed class PainelDirecaoService
                     Contar(sessoes.Count, "sessão particular sem cobrança", "sessões particulares sem cobrança"),
                     "Atendidas neste mês, sem pagamento nem conta a receber registrados. Registre em Pagamentos.",
                     GravidadeDirecao.Perigo));
-            var banco = await lerBanco();
-            var parcelasBanco = await lerParcelasBanco();
-            var pendentes = banco.Count(l => !l.Conciliado) + parcelasBanco.Count(p => p.ConciliadoEm is null);
-            if (pendentes > 0)
-                alertas.Add(new AlertaDirecao(AssuntoDirecao.BancoNaoConciliado,
-                    Contar(pendentes, "crédito ou pagamento do mês sem conferência bancária", "créditos e pagamentos do mês sem conferência bancária"),
-                    "Importe o OFX e confira os pagamentos e depósitos. Recebido e conciliado são etapas diferentes.",
-                    GravidadeDirecao.Aviso));
         }
         catch (Exception ex)
         {
-            Diagnostico.Registrar("Painel da direção — conciliação operacional não pôde ser lida", ex);
-            naoVerificados.Add("Conciliação operacional");
+            Diagnostico.Registrar("Painel da direção — sessões particulares sem cobrança não puderam ser lidas", ex);
+            naoVerificados.Add("Cobrança das sessões particulares");
         }
 
         return new PainelDirecao(

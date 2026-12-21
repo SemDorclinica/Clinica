@@ -104,6 +104,7 @@ public class AuditoriaDeConfiguracaoTests : IDisposable
     {
         AuditoriaDeConfiguracao.Descrever("BackupPasta", "C:\\b", "C:\\b").Should().BeNull();
         AuditoriaDeConfiguracao.Descrever(PoliticaConclusaoService.Chave, "{}", "{\"Automatica\":true}").Should().BeNull();
+        AuditoriaDeConfiguracao.Descrever(PautaDaDirecaoService.Chave, "[]", "[{}]").Should().BeNull();
         AuditoriaDeConfiguracao.Descrever("TissLogin:AMIL", "", "x").Should().BeNull();
         AuditoriaDeConfiguracao.Descrever("BackupPasta", null, "C:\\b").Should().Be("Pasta do backup: (vazio) → \"C:\\b\"");
     }

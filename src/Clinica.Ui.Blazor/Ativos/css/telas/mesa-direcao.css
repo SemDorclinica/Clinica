@@ -1,41 +1,19 @@
-/* Estilo próprio da tela (mesa) — a Mesa da direção do Gerente (out/2026, mockup aprovado
-   "mesa da direção v2"). Só tokens — ver docs/telas-blazor.md. A régua do mês é a peça
-   principal; a pauta marca o estado com um ponto e o prazo, nunca com faixa colorida. */
+/* Estilo próprio da tela (mesa): a Visão geral da nova Gestão (dez/2026). Só tokens, ver docs/telas-blazor.md.
+   O bloco "quanto entra" (.quanto-*) mora em previsao.css, porque é o mesmo da aba Previsão de recebimento. A pauta
+   marca o estado com um ponto, nunca com faixa colorida. */
 
 .mesa{gap:var(--space-4)}
 .mesa.carregando{opacity:.72;transition:opacity var(--duracao-normal)}
 
-/* ---------- A régua do mês ---------- */
-.mesa-regua{padding:var(--space-4) var(--space-6) 0}
-.mesa-regua-topo{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4) var(--space-8)}
-.mesa-rotulo{font-size:var(--text-small-size);color:var(--texto-secundario)}
-.mesa-grande{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
-.mesa-media{font-size:20px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
-.mesa-selo{margin-left:auto;align-self:center;font-size:var(--text-small-size);font-weight:650;padding:4px 10px;border-radius:var(--radius-pilula)}
-.mesa-selo.tom-aviso{background:var(--aviso-suave);color:var(--aviso-texto)}
-.mesa-selo.tom-sucesso{background:var(--sucesso-suave);color:var(--sucesso-forte)}
-.mesa-sem-meta{margin-left:auto;align-self:center;font-size:var(--text-table-size);color:var(--texto-secundario)}
-.mesa-trilho{position:relative;height:12px;margin:var(--space-8) 0 var(--space-2);background:var(--cinza-100);border-radius:var(--radius-pilula)}
-.mesa-trilho > span{position:absolute}
-.mesa-proj{inset:0 auto 0 0;border-radius:var(--radius-pilula);background:var(--acento-tint)}
-.mesa-feito{inset:0 auto 0 0;border-radius:var(--radius-pilula);background:var(--acento)}
-.mesa-hoje{top:-7px;bottom:-7px;width:2px;margin-left:-1px;border-radius:1px;background:var(--texto-primario)}
-.mesa-hoje-rotulo{bottom:calc(100% + var(--space-2));transform:translateX(-50%);white-space:nowrap;font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1}
-.mesa-meta{top:-7px;bottom:-7px;width:2px;margin-left:-2px;background:var(--sucesso-forte)}
-.mesa-escala{display:flex;justify-content:space-between;gap:var(--space-4);font-size:var(--text-small-size);color:var(--texto-secundario)}
-.mesa-legenda{display:inline-flex;flex-wrap:wrap;gap:var(--space-4)}
-.mesa-legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.mesa-legenda i.cor-feito{background:var(--acento)}
-.mesa-legenda i.cor-proj{background:var(--acento-tint)}
-.mesa-legenda i.cor-meta{width:2px;border-radius:0;background:var(--sucesso-forte)}
-.mesa-legenda i.cor-hoje{width:2px;border-radius:0;background:var(--texto-primario)}
-.mesa-linhas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:var(--space-4) calc(-1 * var(--space-6)) 0;border-top:1px solid var(--borda)}
-.mesa-linhas > div{padding:var(--space-3) var(--space-6) var(--space-4);border-left:1px solid var(--borda);min-width:0}
-.mesa-linhas > div:first-child{border-left:0}
-.mesa-valor{font-size:18px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
-.mesa-nota{font-size:var(--text-small-size);color:var(--texto-secundario);margin-top:2px}
-.mesa-valor.tom-perigo,.mesa-nota.tom-perigo{color:var(--erro-texto)}
-.mesa-nota.tom-sucesso{color:var(--sucesso-forte)}
+/* ---------- Entra e sai no mês ---------- */
+.mesa-fluxo{display:flex;flex-direction:column;gap:var(--space-2)}
+.mesa-fluxo-tabela{width:100%;border-collapse:collapse;font-size:var(--text-table-size)}
+.mesa-fluxo-tabela th,.mesa-fluxo-tabela td{padding:var(--space-2) 0;text-align:left;font-weight:400}
+.mesa-fluxo-tabela .direita{text-align:right;padding-left:var(--space-3);white-space:nowrap}
+.mesa-fluxo-tabela thead th{color:var(--texto-secundario);font-size:var(--text-small-size)}
+.mesa-fluxo-tabela tbody tr{border-top:1px solid var(--borda)}
+.mesa-fluxo-tabela tbody td{font-weight:650}
+.mesa .amostra{margin-right:var(--space-2)}
 
 /* ---------- Barra fina dos números ---------- */
 .mesa-barra{display:block;height:8px;border-radius:var(--radius-pilula);background:var(--cinza-100);overflow:hidden}
@@ -45,7 +23,6 @@
 
 /* ---------- As duas colunas ---------- */
 .mesa-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--space-4);align-items:start}
-.mesa-coluna{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
 .mesa-cab{display:flex;align-items:baseline;gap:var(--space-3);padding:var(--space-4) var(--space-6) var(--space-2)}
 .mesa-cab h2{font-size:15px;font-weight:650;margin:0}
 .mesa-cab span{font-size:var(--text-small-size);color:var(--texto-secundario)}
@@ -68,87 +45,44 @@
 .mesa-pauta-texto span{display:block;font-size:var(--text-small-size);color:var(--texto-secundario)}
 .mesa-pauta-texto em{font-style:normal;font-weight:600;font-size:11.5px;color:var(--cinza-700);background:var(--cinza-100);
   border-radius:var(--radius-pequeno);padding:1px 6px;margin-right:var(--space-2)}
-.mesa-ir{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:var(--text-table-size)}
-.mesa-ir svg{width:14px;height:14px}
 .mesa-tudo-em-dia{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-2) var(--space-6) var(--space-6);color:var(--sucesso-forte)}
 .mesa-tudo-em-dia svg{width:20px;height:20px;flex:none}
 .mesa-tudo-em-dia b{display:block;color:var(--texto-primario)}
 .mesa-tudo-em-dia span{display:block;color:var(--texto-secundario);font-size:var(--text-table-size)}
 
-/* ---------- Listas com barra ---------- */
-.mesa-barras{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-1) var(--space-6) var(--space-4)}
-.mesa-linha-barra{display:grid;grid-template-columns:140px minmax(0,1fr) 52px;gap:var(--space-3);align-items:center;font-size:var(--text-table-size)}
-/* O nome do convênio QUEBRA em vez de cortar: "Unimed Costa do S…" duas vezes não diz qual é qual. */
-.mesa-linha-barra.conv{grid-template-columns:170px minmax(0,1fr) 76px auto}
-.mesa-linha-barra.conv .mesa-nome{white-space:normal;line-height:1.25}
-.mesa-linha-barra.conv small{white-space:normal;line-height:1.2}
-.mesa-linha-barra.meta{grid-template-columns:170px minmax(0,1fr) 48px}
-.mesa-linha-barra b{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
-.mesa-linha-barra small{text-align:right;color:var(--texto-secundario);font-variant-numeric:tabular-nums}
-.mesa-nome{color:var(--cinza-700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesa-pauta-acoes{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-1) var(--space-3);font-size:var(--text-table-size)}
+.mesa-pauta.fora{border-top:1px solid var(--borda)}
+.mesa-pauta.fora b{font-weight:500;color:var(--texto-secundario)}
 .mesa-mais{display:inline-flex;align-items:center;gap:4px;margin:0 var(--space-6) var(--space-4);font-size:var(--text-table-size)}
 .mesa-mais svg{width:14px;height:14px}
+.kpi-ir{display:inline-flex;align-items:center;gap:var(--space-1);margin-top:var(--space-2);font-size:var(--text-small-size);align-self:flex-start}
+.kpi-ir svg{width:14px;height:14px}
 
-/* Previsão de recebimento (dez/2026): o número e os avisos ficam DENTRO da margem do cartão — antes
-   o total encostava na borda e o aviso de preço/prazo ocupava o cartão de ponta a ponta. */
-.mesa-previsao-topo{padding:0 var(--space-6) var(--space-3)}
-.mesa-coluna .cartao > .aviso{margin:0 var(--space-6) var(--space-2);padding:var(--space-2) var(--space-3);font-size:var(--text-table-size)}
-.mesa-coluna .cartao > .aviso svg{width:16px;height:16px;flex:none;margin-top:2px}
+/* ---------- Próximas 4 semanas ---------- */
+.mesa-semanas{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-1) var(--space-6) var(--space-4)}
+.mesa-semana{display:flex;flex-direction:column;gap:var(--space-1)}
+.mesa-semana-nome{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.mesa-semana-linha{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:var(--space-3);align-items:center;font-size:var(--text-table-size)}
+.mesa-semana-linha b{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mesa-semana-barra{display:block;height:8px;border-radius:var(--radius-pilula);background:var(--cinza-100);overflow:hidden}
+.mesa-semana-barra i{display:block;height:100%;border-radius:var(--radius-pilula)}
+.mesa-semana-barra i.entra{background:var(--serie-entrada)}
+.mesa-semana-barra i.sai{background:var(--serie-saida)}
 
-/* Com centavos (homologação 21/12/2026: "R$ 8.414" aqui e "R$ 8.414,30" em Contas), cinco valores lado a lado só
-   cabem na janela larga; abaixo dela, três por linha, como na janela média. */
-@media (max-width: 1439px){
-  .mesa-linhas{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .mesa-linhas > div:nth-child(4){border-left:0}
-  .mesa-linhas > div:nth-child(-n+3){border-bottom:1px solid var(--borda)}
-}
+/* ---------- Adiar ---------- */
+.mesa-prazos{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}
+
 @media (max-width: 1200px){
   .mesa-grade{grid-template-columns:1fr}
-  .mesa-linhas{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .mesa-linhas > div:nth-child(4){border-left:0}
-  .mesa-linhas > div:nth-child(-n+3){border-bottom:1px solid var(--borda)}
 }
-/* Atendimento pelo CRM: quatro linhas de rótulo e número, sem gráfico (são contagens de sete dias). */
-.mesa-crm{margin:0;padding:var(--space-1) var(--space-6) var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
-.mesa-crm > div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:var(--text-table-size)}
-.mesa-crm dt{color:var(--texto-secundario);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mesa-crm dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
-.mesa-crm dd small{font-weight:400;color:var(--texto-secundario)}
-
-/* Atalhos (out/2026): a régua leva às abas do Dinheiro, e cada número da linha de cartões leva à tela que o resolve. */
-.mesa-atalhos{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);padding:var(--space-3) var(--space-6);margin:0 calc(-1 * var(--space-6));
-  border-top:1px solid var(--borda);font-size:var(--text-table-size)}
-.mesa-atalhos .link,.kpi-ir{display:inline-flex;align-items:center;gap:var(--space-1)}
-.mesa-atalhos svg,.kpi-ir svg{width:14px;height:14px}
-.kpi-ir{margin-top:var(--space-2);font-size:var(--text-small-size);align-self:flex-start}
-
-/* Celular (nov/2026): a régua e os cinco números cabem em 390 px sem espremer. Os números
-   vão em duas colunas (o quinto ocupa a linha); a barra das listas desce para a linha de
-   baixo, e o nome ganha a largura que o número não usa. */
+/* Celular (390 px): as ações do item descem para baixo do texto, e nada rola de lado. */
 @media (max-width:640px){
-  .mesa-regua{padding:var(--space-4) var(--space-4) 0}
-  .mesa-regua-topo{gap:var(--space-3) var(--space-6)}
-  .mesa-grande{font-size:28px}
-  .mesa-media{font-size:18px}
-  .mesa-selo,.mesa-sem-meta{margin-left:0}
-  .mesa-escala{flex-wrap:wrap;row-gap:var(--space-2)}
-  .mesa-escala .mesa-legenda{order:3;flex-basis:100%}
-  .mesa-linhas{grid-template-columns:repeat(2,minmax(0,1fr));margin:var(--space-4) calc(-1 * var(--space-4)) 0}
-  .mesa-linhas > div,.mesa-linhas > div:first-child,.mesa-linhas > div:nth-child(4){padding:var(--space-3) var(--space-4);border-left:0;border-bottom:1px solid var(--borda)}
-  .mesa-linhas > div:nth-child(even){border-left:1px solid var(--borda)}
-  .mesa-linhas > div:last-child{border-bottom:0}
-  .mesa-linhas > div:last-child:nth-child(odd){grid-column:1/-1}
-  .mesa-valor{font-size:17px}
   .mesa-cab{flex-wrap:wrap;padding:var(--space-4) var(--space-4) var(--space-2)}
   .mesa-pauta li{grid-template-columns:10px minmax(0,1fr);align-items:start;padding:var(--space-3) var(--space-4)}
   .mesa-pauta li .mesa-ponto{margin-top:var(--space-2)}
-  .mesa-pauta li .mesa-ir{grid-column:2;justify-self:start}
-  .mesa-barras{padding:var(--space-1) var(--space-4) var(--space-4)}
-  .mesa-linha-barra,.mesa-linha-barra.conv,.mesa-linha-barra.meta{grid-template-columns:minmax(0,1fr) auto auto;row-gap:var(--space-1)}
-  .mesa-linha-barra .mesa-barra{grid-column:1/-1;grid-row:2}
+  .mesa-pauta-acoes{grid-column:2;justify-content:flex-start;gap:var(--space-2) var(--space-4)}
+  .mesa-aviso-leitura{margin:0 var(--space-4) var(--space-4)}
   .mesa-mais{margin:0 var(--space-4) var(--space-4)}
-  .mesa-crm{padding:var(--space-1) var(--space-4) var(--space-4)}
-  .mesa-vazio{padding:var(--space-2) var(--space-4) var(--space-4)}
-  .mesa-previsao-topo{padding:0 var(--space-4) var(--space-3)}
-  .mesa-coluna .cartao > .aviso{margin:0 var(--space-4) var(--space-2)}
+  .mesa-semanas{padding:var(--space-1) var(--space-4) var(--space-4)}
+  .mesa-vazio,.mesa-tudo-em-dia{padding:var(--space-2) var(--space-4) var(--space-4)}
 }

@@ -115,15 +115,17 @@ public sealed class DinheiroNaTelaTests : IDisposable
     }
 
     [Fact]
-    public void A_nota_da_mesa_diz_o_a_receber_e_a_producao_sem_valor()
+    public void A_nota_do_resultado_diz_a_margem_e_os_atendimentos_sem_preco()
     {
-        MesaDaDirecaoNaTela.NotaDaCompetencia(null).Should().Be("não pôde ser lido agora");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 5_430m, 0, 0, 0, 2, 1))
-            .Should().Be("inclui R$ 5.430 a receber · 3 atendimentos sem valor lançado");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, 0, 0))
-            .Should().Be("nada do mês a receber");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, null, 0))
-            .Should().Be("nada do mês a receber · produção sem valor não conferida");
+        MesaDaDirecaoNaTela.NotaDoResultado(null).Should().Be("não pôde ser lido agora");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 10_000m, 40, 3, 4_000m, 3_500m))
+            .Should().Be("margem de 25% · 3 atendimentos sem preço fora da conta");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 10_000m, 40, 0, 4_000m, 3_500m))
+            .Should().Be("margem de 25%");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 0m, 0, 1, 0m, 900m))
+            .Should().Be("sem receita no mês · 1 atendimento sem preço fora da conta");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 0m, 0, 0, 0m, 0m))
+            .Should().Be("nada lançado no mês ainda");
     }
 
     // ==================== Projeção (pura) ====================
@@ -300,11 +302,11 @@ public sealed class DinheiroNaTelaTests : IDisposable
     }
 
     [Fact]
-    public void D167_as_duas_respostas_a_quanto_vou_receber_dizem_o_que_contam_e_apontam_a_outra()
+    public void D167_as_duas_respostas_a_quanto_vou_receber_dizem_o_que_contam()
     {
         // A projeção não conta os convênios pela tabela e diz onde eles estão.
         DinheiroNaTela.ConveniosFicamNaMesa.Should().Contain("convênios do mês pela tabela").And.Contain("Previsão de recebimento da Mesa");
-        // A Previsão de recebimento da Mesa conta só eles e aponta o Próximos 90 dias para o que tem data.
-        MesaDaDirecaoNaTela.OQueAPrevisaoConta.Should().Contain("convênio do mês × tabela").And.Contain("Próximos 90 dias");
+        // A previsão da Visão geral conta tudo, convênio incluído, e diz isso.
+        NumerosDaDirecao.Previsao.Should().Contain("convênios pelo prazo de pagamento").And.Contain("depósitos de cartão");
     }
 }

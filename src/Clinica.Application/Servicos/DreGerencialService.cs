@@ -14,7 +14,8 @@ namespace Clinica.Application.Servicos;
 public sealed class DreGerencialService(
     IClinicaRepositorio repo,
     ValorDoAtendimentoService valores,
-    RepasseService repasse)
+    RepasseService repasse,
+    ILeituraParalela? paralela = null)
 {
     /// <summary>O nome da linha que fecha a conta quando a apuração pagou diferente do que as sessões do mês dão.</summary>
     public const string AjusteDoRepasse = "Repasse ajustado na apuração";
@@ -23,6 +24,12 @@ public sealed class DreGerencialService(
     {
         var inicio = new DateOnly(ano, mes, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
+
+        // O repasse é a metade mais longa da leitura e não depende do resto: com a leitura paralela (o app) ele corre no
+        // escopo dele, junto; sem ela (os testes), é lido em fila, na vez dele.
+        var repasseJunto = paralela?.LerAsync<RepasseService, IReadOnlyList<LinhaDoRepasseDoMes>>(s => s.DoMesAsync(inicio, ct));
+        // A falha é tratada por quem espera; isto só evita exceção não observada se a leitura parar antes.
+        _ = repasseJunto?.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 
         // O valor de cada atendimento realizado mora em ProducaoPeloAtendimento (o mesmo da meta de produção
         // e, no convênio, o da aba Produção pela tabela).
@@ -42,7 +49,7 @@ public sealed class DreGerencialService(
             .ToList();
 
         // O repasse do mês pelo atendimento, com a regra escolhida item a item (a mesma conta do Repasse do mês).
-        var linhasDoRepasse = await repasse.DoMesAsync(inicio, ct);
+        var linhasDoRepasse = await (repasseJunto ?? repasse.DoMesAsync(inicio, ct));
         var totalDoRepasse = linhasDoRepasse.Sum(r => r.Valor);
         var repassePorSessao = linhasDoRepasse.SelectMany(l => l.Itens).Where(i => !i.DeOutroMes)
             .GroupBy(i => i.AtendimentoId).ToDictionary(g => g.Key, g => g.Sum(i => i.Valor));
