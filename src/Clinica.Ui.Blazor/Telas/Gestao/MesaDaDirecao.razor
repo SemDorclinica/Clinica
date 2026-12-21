@@ -133,7 +133,7 @@
                    +R$ 7 mil confundiam), sem uma linha a mais no cartão. *@
                 <div title="O que entrou menos o que saiu no mês, pelo dia do pagamento.">
                     <div class="mesa-rotulo">Resultado no caixa</div>
-                    <div class="mesa-valor">@MesaDaDirecaoNaTela.Dinheiro(p.SaldoMes)</div>
+                    <div class="mesa-valor">@MesaDaDirecaoNaTela.DinheiroExato(p.SaldoMes)</div>
                     <div class="mesa-nota @(p.VariacaoEntradas is > 0.005 ? "tom-sucesso" : p.VariacaoEntradas is < -0.005 ? "tom-perigo" : null)">
                         @(MesaDaDirecaoNaTela.FraseVariacao(p.VariacaoEntradas) is { } frase ? $"Entradas {frase}" : "Sem o mesmo trecho do mês passado para comparar")
                     </div>
@@ -146,23 +146,23 @@
                     }
                     else
                     {
-                        <div class="mesa-valor @(_competencia is { Prejuizo: true } ? "tom-perigo" : null)">@(_competencia is { } comp ? MesaDaDirecaoNaTela.Dinheiro(comp.Resultado) : "—")</div>
+                        <div class="mesa-valor @(_competencia is { Prejuizo: true } ? "tom-perigo" : null)">@(_competencia is { } comp ? MesaDaDirecaoNaTela.DinheiroExato(comp.Resultado) : "—")</div>
                         <div class="mesa-nota">@MesaDaDirecaoNaTela.NotaDaCompetencia(_competencia)</div>
                     }
                 </div>
                 <div>
                     <div class="mesa-rotulo">Saídas do mês</div>
-                    <div class="mesa-valor">@MesaDaDirecaoNaTela.Dinheiro(p.SaidasMes)</div>
-                    <div class="mesa-nota">taxas @MesaDaDirecaoNaTela.Dinheiro(p.TaxasMes) · impostos @MesaDaDirecaoNaTela.Dinheiro(p.ImpostosMes)</div>
+                    <div class="mesa-valor">@MesaDaDirecaoNaTela.DinheiroExato(p.SaidasMes)</div>
+                    <div class="mesa-nota">taxas @MesaDaDirecaoNaTela.DinheiroExato(p.TaxasMes) · impostos @MesaDaDirecaoNaTela.DinheiroExato(p.ImpostosMes)</div>
                 </div>
                 <div>
                     <div class="mesa-rotulo">Contas a pagar vencidas</div>
-                    <div class="mesa-valor @(p.Contas.APagarVencido > 0 ? "tom-perigo" : null)">@MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarVencido)</div>
-                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarAVencer)@(p.APagarEm7Dias is { } d7 ? $" · {MesaDaDirecaoNaTela.Dinheiro(d7)} nos próximos 7 dias" : null)</div>
+                    <div class="mesa-valor @(p.Contas.APagarVencido > 0 ? "tom-perigo" : null)">@MesaDaDirecaoNaTela.DinheiroExato(p.Contas.APagarVencido)</div>
+                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.DinheiroExato(p.Contas.APagarAVencer)@(p.APagarEm7Dias is { } d7 ? $" · {MesaDaDirecaoNaTela.DinheiroExato(d7)} nos próximos 7 dias" : null)</div>
                 </div>
                 <div>
                     <div class="mesa-rotulo">Pacientes devendo</div>
-                    <div class="mesa-valor">@MesaDaDirecaoNaTela.Dinheiro(p.TotalDevidoPorPacientes)</div>
+                    <div class="mesa-valor">@MesaDaDirecaoNaTela.DinheiroExato(p.TotalDevidoPorPacientes)</div>
                     <div class="mesa-nota">@(p.PacientesDevendo == 0 ? "ninguém em atraso" : p.PacientesDevendo == 1 ? "1 paciente" : $"{p.PacientesDevendo} pacientes")</div>
                 </div>
             </div>
@@ -170,13 +170,13 @@
             <div class="mesa-atalhos">
                 <button type="button" class="link" @onclick='() => IrAsync("resultado")'>Resultado do mês<Icone Nome="direita" /></button>
                 <button type="button" class="link" @onclick='() => IrAsync("projecao-caixa")'>Próximos 90 dias<Icone Nome="direita" /></button>
-                <button type="button" class="link" @onclick='() => IrAsync("inadimplencia")'>Quem deve<Icone Nome="direita" /></button>
+                <button type="button" class="link" @onclick='() => IrAsync("contas-receber")'>Contas a receber<Icone Nome="direita" /></button>
             </div>
         </section>
 
         @* ===== OS TRÊS NÚMEROS ===== *@
         <section class="kpis" aria-label="Números do mês">
-            <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual)"
+            <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@MesaDaDirecaoNaTela.DicaDasSessoes(LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual))"
                  Valor="@(_agenda is { } ag ? ag.SessoesNaTela.ToString(Formato.PtBr) : "—")"
                  Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") + (a2.NotaSemHorario is { } sh ? $" · {sh}" : "") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }

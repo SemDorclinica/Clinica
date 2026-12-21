@@ -116,6 +116,44 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal("Estoque e compras", MesaDaDirecaoNaTela.Destino(AssuntoDirecao.EstoqueMinimo).Modulo);
     }
 
+    /// <summary>
+    /// Homologação 21/12/2026: "Quem deve" abria a tela antiga de inadimplência. O alerta abre Contas no lado do que
+    /// entra (a aba A receber), onde a conta vencida se baixa, adia ou cancela. A tela antiga continua na chave dela.
+    /// </summary>
+    [Fact]
+    public void Pacientes_devendo_abre_as_contas_a_receber()
+    {
+        var (chave, acao, modulo) = MesaDaDirecaoNaTela.Destino(AssuntoDirecao.PacientesDevendo);
+        Assert.Equal("contas-receber", chave);
+        Assert.Equal("Ver contas a receber", acao);
+        Assert.Equal("Contas a pagar/receber", modulo);
+    }
+
+    /// <summary>
+    /// Homologação 21/12/2026: a Mesa dizia 329 sessões e Tendências 324 no mesmo mês. As regras são diferentes de
+    /// propósito (atendimento com presença × horário da agenda), e cada tela diz a sua e aponta a outra.
+    /// </summary>
+    [Fact]
+    public void As_sessoes_da_Mesa_e_de_Tendencias_dizem_o_que_contam()
+    {
+        var dica = MesaDaDirecaoNaTela.DicaDasSessoes(null);
+        Assert.Contains("Atendimentos com presença confirmada", dica);
+        Assert.Contains("Tendências de atendimento conta os horários da agenda", dica);
+        Assert.EndsWith("entra aqui e não lá.", dica);
+        Assert.EndsWith(" Ocupação X.", MesaDaDirecaoNaTela.DicaDasSessoes("Ocupação X."));
+
+        Assert.Contains("horários da agenda", TendenciaNaTela.NotaDasSessoes);
+        Assert.Contains("A Mesa da Direção", TendenciaNaTela.DicaDasSessoes);
+    }
+
+    /// <summary>Homologação 21/12/2026: "R$ 8.414" na Mesa e "R$ 8.414,30" em Contas pareciam dois valores.</summary>
+    [Fact]
+    public void O_dinheiro_que_se_confere_em_outra_tela_tem_centavos()
+    {
+        Assert.Equal("R$ 8.414,30", MesaDaDirecaoNaTela.DinheiroExato(8_414.30m));
+        Assert.Equal("R$ 8.414", MesaDaDirecaoNaTela.Dinheiro(8_414.30m)); // o número grande segue redondo
+    }
+
     [Theory]
     [InlineData(0.12, "12% acima do mesmo trecho do mês passado")]
     [InlineData(-0.3, "30% abaixo do mesmo trecho do mês passado")]

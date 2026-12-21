@@ -91,14 +91,25 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     /// </summary>
     public async Task<AvisosDaPrevisao> AvisosDoMesAsync(DateOnly hoje, CancellationToken ct = default)
     {
-        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
-        var convenios = (await repo.AtendimentosNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct))
-            .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
-            .Select(a => ProducaoPorAtendimentoService.ChaveDoConvenio(a.Paciente!))
-            .ToList();
+        var convenios = await ConveniosAtendidosNoMesAsync(hoje, ct);
         var tabela = await precos.CatalogoAsync(somenteAtivos: true, ct);
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
         return new AvisosDaPrevisao(ConveniosSemPrazo(convenios, prazos), AvisosDePrecoDoConvenio.Montar(tabela, hoje));
+    }
+
+    /// <summary>
+    /// Os códigos dos convênios com atendimento no mês de <paramref name="hoje"/> — o MESMO filtro de
+    /// <see cref="AvisosDoMesAsync"/> (e, por ele, da lista "sem prazo" da Mesa). A aba Prazos usa para dizer quais das
+    /// operadoras sem prazo a Mesa cita (homologação 21/12/2026). Sem repetição, sem diferença de maiúscula.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ConveniosAtendidosNoMesAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
+        return (await repo.AtendimentosNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct))
+            .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
+            .Select(a => ProducaoPorAtendimentoService.ChaveDoConvenio(a.Paciente!))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private async Task<IReadOnlyList<AtendimentoNaPrevisao>> LerAtendimentosAsync(

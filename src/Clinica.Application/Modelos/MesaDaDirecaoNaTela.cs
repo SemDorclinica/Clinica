@@ -72,8 +72,28 @@ public static class MesaDaDirecaoNaTela
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
 
+    /// <summary>Dinheiro sem centavos: o número grande da régua e da previsão, que é ordem de grandeza.</summary>
     public static string Dinheiro(decimal valor) =>
         valor.ToString("C0", PtBr);
+
+    /// <summary>
+    /// Dinheiro COM centavos, para o número que a pessoa confere em outra tela (homologação 21/12/2026: "Contas a pagar
+    /// vencidas R$ 8.414" na Mesa e "R$ 8.414,30" em Contas pareciam dois valores). É o das linhas do cartão do
+    /// dinheiro: resultado no caixa e por competência, saídas, contas a pagar e pacientes devendo.
+    /// </summary>
+    public static string DinheiroExato(decimal valor) =>
+        valor.ToString("C2", PtBr);
+
+    /// <summary>
+    /// A dica do cartão "Sessões realizadas" (homologação 21/12/2026: 329 aqui e 324 em Tendências de atendimento no
+    /// mesmo mês). A Mesa conta os ATENDIMENTOS com presença confirmada (D38, o número do Resultado e do Repasse);
+    /// Tendências conta os HORÁRIOS DA AGENDA marcados como realizados. A explicação da ocupação vem junto, quando há.
+    /// </summary>
+    public static string DicaDasSessoes(string? explicacaoDaOcupacao)
+        => "Atendimentos com presença confirmada no mês — o mesmo número do Resultado e do Repasse. Tendências de "
+           + "atendimento conta os horários da agenda marcados como realizados: a sessão registrada sem horário na agenda "
+           + "entra aqui e não lá."
+           + (string.IsNullOrWhiteSpace(explicacaoDaOcupacao) ? "" : " " + explicacaoDaOcupacao);
 
     /// <summary>
     /// O que a Previsão de recebimento conta (D167), e onde está o resto: a outra resposta a "quanto vou
@@ -164,10 +184,11 @@ public static class MesaDaDirecaoNaTela
         AssuntoDirecao.EstoqueValidade => ("estoque-validades", "Conferir estoque", "Estoque e compras"),
         // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos.
         AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
-        // 21/12/2026: Entradas e Saídas viraram UM setor. Quem me deve saiu do menu, mas a chave segue abrindo a tela.
+        // 21/12/2026: Entradas e Saídas viraram UM setor. Quem me deve saiu do menu (a chave segue abrindo a tela
+        // antiga); "pacientes devendo" abre Contas no lado do que entra, onde a conta vencida se baixa, adia ou cancela.
         AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", Contas),
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", Contas),
-        AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", Contas),
+        AssuntoDirecao.PacientesDevendo => ("contas-receber", "Ver contas a receber", Contas),
         AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", Contas),
         AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", Contas),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Resultados e projeções"),

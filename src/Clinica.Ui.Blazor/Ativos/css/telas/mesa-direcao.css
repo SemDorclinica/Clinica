@@ -95,6 +95,13 @@
 .mesa-coluna .cartao > .aviso{margin:0 var(--space-6) var(--space-2);padding:var(--space-2) var(--space-3);font-size:var(--text-table-size)}
 .mesa-coluna .cartao > .aviso svg{width:16px;height:16px;flex:none;margin-top:2px}
 
+/* Com centavos (homologação 21/12/2026: "R$ 8.414" aqui e "R$ 8.414,30" em Contas), cinco valores lado a lado só
+   cabem na janela larga; abaixo dela, três por linha, como na janela média. */
+@media (max-width: 1439px){
+  .mesa-linhas{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mesa-linhas > div:nth-child(4){border-left:0}
+  .mesa-linhas > div:nth-child(-n+3){border-bottom:1px solid var(--borda)}
+}
 @media (max-width: 1200px){
   .mesa-grade{grid-template-columns:1fr}
   .mesa-linhas{grid-template-columns:repeat(3,minmax(0,1fr))}
