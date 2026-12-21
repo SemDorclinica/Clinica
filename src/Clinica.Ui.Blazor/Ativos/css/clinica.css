@@ -1,7 +1,9 @@
-/*    Estilo das telas Blazor (piloto, out/2026).
+/* ================================================================
+   Estilo das telas Blazor (piloto, out/2026).
    Toda cor, raio e espaço vem dos TOKENS do design system (tokens/*.css,
    espelho conferido do Tokens.xaml). Número solto aqui é dívida.
-   @import url("../tokens/colors.css");
+   ================================================================ */
+@import url("../tokens/colors.css");
 @import url("../tokens/typography.css");
 @import url("../tokens/layout.css");
 @import url("../tokens/semantic.css");
@@ -311,8 +313,10 @@ td.vazio{color:var(--cinza-300)}
 @media (max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.kpis{grid-template-columns:1fr}.pagina{padding:var(--space-4)}}
 
-/*    Componentes comuns das telas do Financeiro (out/2026).
-   svg.icone{width:16px;height:16px;flex:none}
+/* ================================================================
+   Componentes comuns das telas do Financeiro (out/2026).
+   ================================================================ */
+svg.icone{width:16px;height:16px;flex:none}
 .texto-secundario{color:var(--texto-secundario)}
 .pequeno{font-size:var(--text-small-size)}
 .numero{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -601,7 +605,8 @@ td .selo{margin-left:0}
 .grafico-linha.tom-sucesso .grafico-linha-traco,.grafico-linha.tom-sucesso .grafico-linha-ponto{stroke:var(--sucesso)}
 .grafico-linha-vazio{padding:var(--space-8) 0;text-align:center;color:var(--texto-secundario);font-size:var(--text-small-size)}
 
-/*    Celular (nov/2026) — a gestão no navegador do celular.
+/* ================================================================
+   Celular (nov/2026) — a gestão no navegador do celular.
    As telas nasceram para a janela do desktop (1024 px ou mais). Abaixo de 640 px:
    · números em UMA coluna (nunca três espremidos, nunca cartão por cima de cartão);
    · cada linha de `table.lista` vira um CARTÃO, com o nome da coluna antes de cada valor
@@ -610,7 +615,8 @@ td .selo{margin-left:0}
    · gráfico com altura de gráfico, e não de página.
    Esta seção fica no FIM do arquivo de propósito: as telas são importadas no topo, então
    aqui vence o empate de especificidade. Tela com grade própria ajusta no próprio CSS.
-   @media (max-width:640px){
+   ================================================================ */
+@media (max-width:640px){
   .pagina{padding:var(--space-4) var(--space-3) var(--space-8)}
   .kpis,.kpis.tres{grid-template-columns:1fr;gap:var(--space-3)}
   .kpi{padding:var(--space-4)}
@@ -722,12 +728,14 @@ td .selo{margin-left:0}
 .contagens{border:1px solid var(--borda);border-radius:var(--radius-card);padding:var(--space-3) var(--space-4);min-width:0}
 .contagens h3{margin:0 0 var(--space-2);font-weight:700}
 
-/*    Responsivo comum (nov/2026, pedido do dono: "responsividade profissional").
+/* ==========================================================================
+   Responsivo comum (nov/2026, pedido do dono: "responsividade profissional").
    Regra: nada rola para o lado. Todo filho de formulário encolhe (min-width:0); o campo de data do Safari, que
    ignora width:100% e desenha mais largo que a tela, perde a aparência nativa; o corpo do Modal nunca rola para o
    lado; no celular as abas rolam sozinhas, os campos têm 16 px (sem zoom do Safari) e o rodapé respeita a safe-area.
    A checagem é a mesma do CI (tools/responsivo/varredura-390.js).
-   .modal-corpo{overflow-x:hidden}
+   ========================================================================== */
+.modal-corpo{overflow-x:hidden}
 .modal-corpo > *, .campos > *, fieldset{min-width:0}
 .campo{max-width:100%;min-width:0}
 input[type="date"].campo, input[type="time"].campo, input[type="datetime-local"].campo, input[type="month"].campo{
