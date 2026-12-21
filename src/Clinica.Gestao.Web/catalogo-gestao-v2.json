@@ -199,7 +199,7 @@
     "chave": "auditoria-atendimento",
     "rotulo": "Auditoria do atendimento",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerAuditoria"
     ],
@@ -672,19 +672,6 @@
     "componente": "ConveniosAReceber"
    },
    {
-    "chave": "demonstrativos-convenio",
-    "rotulo": "Demonstrativos",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Demonstrativos"
-   },
-   {
     "chave": "direcao-administracao",
     "rotulo": "Administração",
     "descricao": null,
@@ -716,10 +703,6 @@
      {
       "rotulo": "Resultado do mês",
       "chave": "resultado"
-     },
-     {
-      "rotulo": "Próximos 90 dias",
-      "chave": "projecao-caixa"
      }
     ],
     "componente": null
@@ -760,14 +743,6 @@
      {
       "rotulo": "Indicadores",
       "chave": "indicadores"
-     },
-     {
-      "rotulo": "Tendências",
-      "chave": "tendencias"
-     },
-     {
-      "rotulo": "Metas",
-      "chave": "metas"
      }
     ],
     "componente": null
@@ -780,20 +755,7 @@
     "requer": [],
     "requerAlgum": [],
     "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Produção pela tabela",
-      "chave": "producao-atendimento"
-     },
-     {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Por convênio",
-      "chave": "rentabilidade-convenio"
-     }
-    ],
+    "abas": [],
     "componente": null
    },
    {
@@ -953,19 +915,6 @@
     "componente": "EstoqueValidades"
    },
    {
-    "chave": "extrato-banco",
-    "rotulo": "Extrato do banco",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ExtratoDoBanco"
-   },
-   {
     "chave": "ficha-balcao",
     "rotulo": "Ficha do paciente",
     "descricao": null,
@@ -1005,10 +954,6 @@
      {
       "rotulo": "Caixa",
       "chave": "caixa"
-     },
-     {
-      "rotulo": "Fluxo",
-      "chave": "fluxo-caixa"
      }
     ],
     "componente": null
@@ -1045,30 +990,8 @@
     ],
     "requerAlgum": [],
     "perfilExclusivo": null,
-    "abas": [
-     {
-      "rotulo": "Recebíveis de cartão",
-      "chave": "recebiveis"
-     },
-     {
-      "rotulo": "Extrato do banco",
-      "chave": "extrato-banco"
-     }
-    ],
-    "componente": null
-   },
-   {
-    "chave": "fluxo-caixa",
-    "rotulo": "Fluxo de caixa",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
     "abas": [],
-    "componente": "FluxoNaProjecao"
+    "componente": null
    },
    {
     "chave": "fornecedores",
@@ -1082,45 +1005,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Fornecedores"
-   },
-   {
-    "chave": "gestao-apuracao",
-    "rotulo": "Apuração",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "AtendimentosEApuracao"
-   },
-   {
-    "chave": "gestao-circuito",
-    "rotulo": "Conferência do circuito",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "CircuitoDaMesa"
-   },
-   {
-    "chave": "gestao-previsao-convenio",
-    "rotulo": "Previsão por convênio e faixa",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PrevisaoPorConvenioEFaixa"
    },
    {
     "chave": "importar-pacientes",
@@ -1139,7 +1023,7 @@
     "chave": "indicadores",
     "rotulo": "Relatórios / BI",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerIndicadores"
     ],
@@ -1186,32 +1070,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "MarcarAtendimento"
-   },
-   {
-    "chave": "margem-por-sessao",
-    "rotulo": "Margem por sessão",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "MargemPorSessao"
-   },
-   {
-    "chave": "metas",
-    "rotulo": "Metas",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerIndicadores"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "MetasDaClinica"
    },
    {
     "chave": "ocupacao-agenda",
@@ -1391,19 +1249,6 @@
     "componente": "PlanoDeContas"
    },
    {
-    "chave": "prazos-convenio",
-    "rotulo": "Prazo de pagamento por operadora",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PrazosPorConvenio"
-   },
-   {
     "chave": "precos",
     "rotulo": "Tabela de preços",
     "descricao": null,
@@ -1413,32 +1258,11 @@
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Convênios",
-      "chave": "precos-convenio"
-     },
-     {
-      "rotulo": "Prazos",
-      "chave": "prazos-convenio"
-     },
-     {
       "rotulo": "Particular",
       "chave": "precos-particular"
      }
     ],
     "componente": null
-   },
-   {
-    "chave": "precos-convenio",
-    "rotulo": "Tabela de preço por convênio",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PrecosDoConvenio"
    },
    {
     "chave": "precos-e-prazos",
@@ -1480,19 +1304,6 @@
     "componente": "PrevisaoPorMesEOrigem"
    },
    {
-    "chave": "producao-atendimento",
-    "rotulo": "Produção pela tabela",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ProducaoPorAtendimento"
-   },
-   {
     "chave": "profissionais",
     "rotulo": "Profissionais",
     "descricao": null,
@@ -1505,19 +1316,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ProfissionaisDaClinica"
-   },
-   {
-    "chave": "projecao-caixa",
-    "rotulo": "Caixa dos próximos 90 dias",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "ProjecaoEFluxo"
    },
    {
     "chave": "prontuario",
@@ -1557,19 +1355,6 @@
      }
     ],
     "componente": null
-   },
-   {
-    "chave": "recebiveis",
-    "rotulo": "Recebíveis de cartão",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Recebiveis"
    },
    {
     "chave": "receituario",
@@ -1650,36 +1435,10 @@
     "componente": null
    },
    {
-    "chave": "rentabilidade-convenio",
-    "rotulo": "Rentabilidade por convênio",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "RentabilidadePorConvenio"
-   },
-   {
     "chave": "repasse-do-mes",
     "rotulo": "Repasse",
     "descricao": null,
     "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "RepasseDoMes"
-   },
-   {
-    "chave": "repasse-medico",
-    "rotulo": "Regras de repasse",
-    "descricao": null,
-    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1716,32 +1475,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Fila360"
-   },
-   {
-    "chave": "saude-pacientes",
-    "rotulo": "Saúde dos pacientes",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerIndicadores"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "SaudeDosPacientes"
-   },
-   {
-    "chave": "tendencias",
-    "rotulo": "Tendências",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "TendenciasDeAtendimento"
    },
    {
     "chave": "v2-administracao",
@@ -1806,7 +1539,13 @@
       "chave": "agenda-pendencias"
      }
     ],
-    "componente": null
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Auditoria do atendimento",
+      "chave": "auditoria-atendimento"
+     }
+    ]
    },
    {
     "chave": "v2-contas",
@@ -1821,16 +1560,16 @@
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Em aberto",
+      "rotulo": "Hoje",
+      "chave": "contas-hoje"
+     },
+     {
+      "rotulo": "Contas",
       "chave": "contas"
      },
      {
-      "rotulo": "Cartão",
-      "chave": "recebiveis"
-     },
-     {
-      "rotulo": "Extrato do banco",
-      "chave": "extrato-banco"
+      "rotulo": "Conferir",
+      "chave": "contas-conferir"
      }
     ],
     "componente": null,
@@ -1853,34 +1592,17 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "VerFaturamento",
      "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Previsão e recebimento",
-      "chave": "gestao-previsao-convenio"
+      "rotulo": "A receber",
+      "chave": "convenios-a-receber"
      },
      {
-      "rotulo": "Conferência do circuito",
-      "chave": "gestao-circuito"
-     },
-     {
-      "rotulo": "Demonstrativos",
-      "chave": "demonstrativos-convenio"
-     },
-     {
-      "rotulo": "Tabela de preço",
-      "chave": "precos-convenio"
-     },
-     {
-      "rotulo": "Prazos",
-      "chave": "prazos-convenio"
-     },
-     {
-      "rotulo": "Rentabilidade",
-      "chave": "rentabilidade-convenio"
+      "rotulo": "Preços e prazos",
+      "chave": "precos-e-prazos"
      }
     ],
     "componente": null
@@ -1893,26 +1615,32 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
+     "EditarAgenda",
      "GerenciarEquipe",
-     "VerFaturamento",
      "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Profissionais e salas",
-      "chave": "equipe"
-     },
-     {
-      "rotulo": "Apuração",
-      "chave": "gestao-apuracao"
-     },
-     {
-      "rotulo": "Repasse",
+      "rotulo": "Repasse do mês",
       "chave": "repasse-do-mes"
+     },
+     {
+      "rotulo": "Valores do repasse",
+      "chave": "valores-do-repasse"
+     },
+     {
+      "rotulo": "Profissionais",
+      "chave": "profissionais"
      }
     ],
-    "componente": null
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Profissionais e salas",
+      "chave": "equipe"
+     }
+    ]
    },
    {
     "chave": "v2-estoque",
@@ -1965,7 +1693,7 @@
    },
    {
     "chave": "v2-resultados",
-    "rotulo": "Resultados e projeções",
+    "rotulo": "Resultados",
     "descricao": "Resultado do mês, previsão, indicadores e metas",
     "coluna": "Direção",
     "oculto": false,
@@ -1981,27 +1709,21 @@
       "chave": "resultado"
      },
      {
-      "rotulo": "Produção pela tabela",
-      "chave": "producao-atendimento"
+      "rotulo": "Previsão de recebimento",
+      "chave": "previsao-recebimento"
      },
      {
-      "rotulo": "Tendências",
-      "chave": "tendencias"
-     },
-     {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Metas",
-      "chave": "metas"
-     },
-     {
-      "rotulo": "Projeção 90 dias",
-      "chave": "projecao-caixa"
+      "rotulo": "Indicadores e metas",
+      "chave": "indicadores-metas"
      }
     ],
-    "componente": null
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Relatórios / BI",
+      "chave": "indicadores"
+     }
+    ]
    },
    {
     "chave": "v2-visao-geral",
@@ -2011,26 +1733,13 @@
     "oculto": false,
     "requer": [],
     "requerAlgum": [
-     "VerAuditoria",
      "VerIndicadores"
     ],
     "perfilExclusivo": null,
     "abas": [
      {
-      "rotulo": "Mesa",
+      "rotulo": "Visão geral",
       "chave": "painel-direcao"
-     },
-     {
-      "rotulo": "Indicadores",
-      "chave": "indicadores"
-     },
-     {
-      "rotulo": "Saúde dos pacientes",
-      "chave": "saude-pacientes"
-     },
-     {
-      "rotulo": "Auditoria do atendimento",
-      "chave": "auditoria-atendimento"
      }
     ],
     "componente": null
@@ -2068,14 +1777,31 @@
    "auditoria": "registros",
    "caixa-do-dia": "contas",
    "custo-transacao": "contas",
+   "demonstrativos-convenio": "convenios-a-receber",
    "documentos-emitidos": "registros",
+   "extrato-banco": "contas-conferir",
    "faturamento-parametros": "configuracoes",
    "fechamento-caixa": "contas",
+   "fluxo-caixa": "previsao-recebimento",
    "folgas-ferias": "agenda-semana-equipe",
+   "gestao-apuracao": "convenios-a-receber",
+   "gestao-circuito": "convenios-a-receber",
+   "gestao-previsao-convenio": "convenios-a-receber",
    "guarda-prontuario": "registros",
    "inadimplencia": "contas",
+   "margem-por-sessao": "indicadores-metas",
+   "metas": "indicadores-metas",
    "ocupacao-especialidade": "ocupacao-agenda",
-   "taxas": "contas"
+   "prazos-convenio": "precos-e-prazos",
+   "precos-convenio": "precos-e-prazos",
+   "producao-atendimento": "resultado",
+   "projecao-caixa": "previsao-recebimento",
+   "recebiveis": "contas-conferir",
+   "rentabilidade-convenio": "resultado",
+   "repasse-medico": "valores-do-repasse",
+   "saude-pacientes": "indicadores-metas",
+   "taxas": "contas",
+   "tendencias": "indicadores-metas"
   },
   "acoes": [
    {

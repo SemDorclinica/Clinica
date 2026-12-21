@@ -203,7 +203,9 @@ public static class NavegacaoGerenteV2
         // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
         // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca
         // (um dos Atalhos da Administração).
-        "importar-pacientes"
+        "importar-pacientes",
+        // 21/12/2026 (nova Gestão): Atalhos dos setores Agenda e Resultados.
+        "auditoria-atendimento", "indicadores"
     };
 
     /// <summary>
