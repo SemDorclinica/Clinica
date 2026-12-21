@@ -293,6 +293,7 @@ para um caso que só aparece no topo da rolagem. A decisão fica com a direção
 - Não feito: esqueleto com a altura do conteúdo. Os carregamentos das telas usam alturas fixas (220, 260,
   320 px) escolhidas tela a tela; corrigir exige medir cada uma com dado real, o que não coube nesta rodada.
 - Nota de copy encontrada e não mexida: a agenda do dia ainda diz "com guia vencida" no alerta de vencidos.
+  (O aviso de guia vencida saiu inteiro em 21/12/2026.)
 
 ## 21/12/2026: v2 por padrão, menos abas e a Mesa na previsão de recebimento
 
@@ -329,6 +330,10 @@ desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
   `repasse-medico` segue oculta e abre a mesma tela.
 - Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Entradas, Saídas,
   Estoque e compras, Resultados e projeções), nunca "Financeiro".
+- O item do menu do Repasse (Gerente e Financeiro v1) também diz **Repasse**, como o título da tela.
+- **Sessões sem evolução** (cartão da Mesa, alerta da pauta e aba Sem evolução da Agenda) lê a mesma
+  regra do Meu dia (`PoliticaRegistroPendente.Pendente`): a sessão realizada sem evolução, inclusive a
+  concluída pelo sistema, e a do paciente que chegou num dia anterior com o horário ainda Agendado.
 
 ### O menu da Direção (v1, para quem desligar a chave)
 
