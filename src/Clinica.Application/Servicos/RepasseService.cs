@@ -334,6 +334,9 @@ public sealed class RepasseService
         string? operador = null, CancellationToken ct = default)
     {
         var (inicio, _) = MesInteiro(mes);
+        // O catálogo e as regras são lidos UMA vez para conferir o lote inteiro (a lista tem todas as especialidades).
+        var catalogo = await new EspecialidadeCatalogoService(_repo).ListarAsync(ct);
+        var regras = await _repo.RegrasRepasseAsync(profissionalId, ct);
         var celulas = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
         foreach (var v in valores)
         {
@@ -341,7 +344,7 @@ public sealed class RepasseService
                 throw new InvalidOperationException("Tipo de atendimento inválido.");
             if (v.Valor is { } x && (x <= 0m || decimal.Round(x, 2) != x))
                 throw new InvalidOperationException("Informe o valor por atendimento, em reais e centavos (ex.: 80,00).");
-            var especialidade = await EspecialidadeDoCatalogoAsync(v.Tipo, v.EspecialidadeCodigo, ct);
+            var especialidade = EspecialidadeDoCatalogo(v.Tipo, v.EspecialidadeCodigo, catalogo);
             var convenio = Limpar(v.ConvenioCodigo);
             if (celulas.Any(c => c.Tipo == v.Tipo
                                  && string.Equals(c.Especialidade, especialidade, StringComparison.OrdinalIgnoreCase)
@@ -353,7 +356,7 @@ public sealed class RepasseService
         var mudam = new List<(TipoCodigo Tipo, string? Especialidade, string? Convenio, decimal? Valor)>();
         foreach (var c in celulas)
         {
-            var atual = await RegraDaCelulaAsync(profissionalId, c.Tipo, c.Convenio, c.Especialidade, inicio, ct);
+            var atual = RegraDaCelula(regras, c.Tipo, c.Convenio, c.Especialidade, inicio);
             var igual = c.Valor is { } valor
                 ? atual is { Base: BaseRepasse.ValorPorAtendimento } a && a.ValorPorAtendimento == valor
                 : atual is null;
@@ -392,12 +395,15 @@ public sealed class RepasseService
     /// código que o catálogo não conhece é recusado, como o convênio fora do cadastro.
     /// </summary>
     private async Task<string?> EspecialidadeDoCatalogoAsync(TipoCodigo tipo, string? especialidadeCodigo, CancellationToken ct)
+        => Limpar(especialidadeCodigo) is null ? null
+            : EspecialidadeDoCatalogo(tipo, especialidadeCodigo, await new EspecialidadeCatalogoService(_repo).ListarAsync(ct));
+
+    private static string? EspecialidadeDoCatalogo(TipoCodigo tipo, string? especialidadeCodigo, IReadOnlyList<EspecialidadeCadastro> catalogo)
     {
         if (Limpar(especialidadeCodigo) is not { } codigo) return null;
         if (!RegraDoRepasse.EhConsulta(tipo))
             throw new InvalidOperationException("A especialidade só vale para a consulta.");
-        return (await new EspecialidadeCatalogoService(_repo).ListarAsync(ct))
-                   .FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Codigo
+        return catalogo.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Codigo
                ?? throw new InvalidOperationException(
                    $"A especialidade \"{codigo}\" não está no cadastro de especialidades. Escolha uma da lista.");
     }
@@ -440,7 +446,11 @@ public sealed class RepasseService
     /// </summary>
     private async Task<RegraRepasse?> RegraDaCelulaAsync(
         int profissionalId, TipoCodigo tipo, string? convenio, string? especialidade, DateOnly inicio, CancellationToken ct)
-        => (await _repo.RegrasRepasseAsync(profissionalId, ct))
+        => RegraDaCelula(await _repo.RegrasRepasseAsync(profissionalId, ct), tipo, convenio, especialidade, inicio);
+
+    private static RegraRepasse? RegraDaCelula(
+        IEnumerable<RegraRepasse> regras, TipoCodigo tipo, string? convenio, string? especialidade, DateOnly inicio)
+        => regras
             .Where(r => r.Ativa && r.TipoGuia == tipo && Limpar(r.ModalidadeCodigo) is null
                         && string.Equals(Limpar(r.ConvenioCodigo), convenio, StringComparison.OrdinalIgnoreCase)
                         && string.Equals(Limpar(r.EspecialidadeCodigo), especialidade, StringComparison.OrdinalIgnoreCase)
