@@ -788,3 +788,11 @@ input[type="date"].campo::-webkit-date-and-time-value, input[type="time"].campo:
     min-height:calc(var(--space-10) + var(--space-1))}
   .botao.mini.icone{min-width:calc(var(--space-10) + var(--space-1))}
 }
+
+/* Contador dentro do botão da aba (morava no CSS do Resultado do mês, mas é de todas). */
+.abas .selo{margin-left:var(--space-2)}
+
+/* A regra do número a um toque (componente Explica, dez/2026). */
+.explica{margin-top:var(--space-1)}
+.explica-botao{font-size:var(--text-small-size);font-weight:500}
+.explica-texto{margin:var(--space-1) 0 0;font-size:var(--text-small-size);color:var(--texto-secundario)}

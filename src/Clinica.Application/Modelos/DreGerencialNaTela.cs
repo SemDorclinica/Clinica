@@ -3,10 +3,14 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Modelos;
 
 /// <summary>
-/// A DRE gerencial do mês, pelo ATENDIMENTO (Gerente v2, Resultado do mês): o que a clínica PRODUZIU
-/// (atendimento × preço de tabela, ou o que entrou no balcão do particular), menos o repasse dos
-/// profissionais, dá a margem de contribuição; menos as despesas do mês (competência), dá o resultado.
-/// Não entra insumo nem taxa de convênio: isso é a Margem por sessão, uma porta só para essa pergunta.
+/// A DRE do mês, a única da Gestão (dez/2026, nova Gestão: antes havia três resultados na mesma tela). Conta pelo
+/// ATENDIMENTO: a receita das sessões realizadas (convênio × tabela, particular pelo que entrou no balcão), menos as
+/// taxas e os impostos descontados dela, menos o repasse dos profissionais, dá a margem de contribuição; menos as
+/// despesas do mês (competência, pagas ou não), dá o resultado.
+///
+/// O repasse apurado vira conta a pagar na categoria "REPASSE": ela fica FORA das despesas, senão o mesmo repasse
+/// saía duas vezes. O insumo não é descontado aqui: a compra dele já é despesa do mês em que foi feita, e o consumo
+/// por sessão aparece na margem por sessão (Indicadores e metas).
 /// </summary>
 public sealed record DreGerencial(
     int Ano,
@@ -17,8 +21,22 @@ public sealed record DreGerencial(
     decimal Repasse,
     decimal Despesas)
 {
-    public decimal MargemDeContribuicao => Produzido - Repasse;
+    /// <summary>A parte da receita que é das sessões particulares; o resto é de convênio.</summary>
+    public decimal ReceitaParticular { get; init; }
+    public decimal ReceitaConvenio => Produzido - ReceitaParticular;
+
+    /// <summary>A taxa da maquininha descontada dos recebimentos das sessões do mês.</summary>
+    public decimal Taxas { get; init; }
+
+    /// <summary>O imposto descontado dos recebimentos das sessões mais o retido pelos convênios que pagaram o mês.</summary>
+    public decimal Impostos { get; init; }
+
+    public decimal ReceitaLiquida => Produzido - Taxas - Impostos;
+    public decimal MargemDeContribuicao => ReceitaLiquida - Repasse;
     public decimal Resultado => MargemDeContribuicao - Despesas;
+
+    /// <summary>De cada real de receita, quanto sobrou no resultado. Nula sem receita: não é 0%.</summary>
+    public decimal? MargemDoResultado => Produzido > 0m ? Resultado / Produzido : null;
 
     /// <summary>Quantas sessões realizadas o mês teve (com ou sem preço): a base do ponto de equilíbrio pela realidade.</summary>
     public int SessoesRealizadas { get; init; }
@@ -26,8 +44,35 @@ public sealed record DreGerencial(
     /// <summary>As despesas do mês por categoria, pela competência (as mesmas categorias do Teto de gasto).</summary>
     public IReadOnlyList<DespesaPorCategoria> Categorias { get; init; } = [];
 
+    /// <summary>A mesma receita, taxas, impostos e repasse abertos por quem paga: a soma das linhas é a DRE.</summary>
+    public IReadOnlyList<LinhaDoPagador> Pagadores { get; init; } = [];
+
+    /// <summary>O nome da categoria do repasse no plano de contas, quando existe: é nela que o teto do repasse mora.</summary>
+    public string? CategoriaDoRepasse { get; init; }
+
     /// <summary>Nada produzido e nada gasto: o mês ainda não tem o que contar.</summary>
     public bool Vazio => Produzido == 0m && Despesas == 0m && AtendimentosSemPreco == 0;
+}
+
+/// <summary>
+/// Quanto um pagador (cada convênio, ou o particular) deixou no mês: a parte dele em cada linha da DRE, antes das
+/// despesas. <see cref="Atendimentos"/> zero é a linha de ajuste do repasse (o que a apuração pagou a mais ou a
+/// menos do que as sessões do mês dão).
+/// </summary>
+public sealed record LinhaDoPagador(
+    string Nome,
+    int Atendimentos,
+    int ComPreco,
+    decimal Receita,
+    decimal Taxas,
+    decimal Impostos,
+    decimal Repasse)
+{
+    public decimal Margem => Receita - Taxas - Impostos - Repasse;
+    public decimal? ReceitaPorSessao => ComPreco > 0 ? Math.Round(Receita / ComPreco, 2) : null;
+    public decimal? MargemPorSessao => ComPreco > 0 ? Math.Round(Margem / ComPreco, 2) : null;
+    public decimal? FracaoDaReceita => Receita > 0m ? Margem / Receita : null;
+    public int SemPreco => Atendimentos - ComPreco;
 }
 
 /// <summary>A frase da DRE, pura. A tela só mostra.</summary>
@@ -52,8 +97,8 @@ public static class DreGerencialNaTela
 public sealed record DespesaPorCategoria(string Categoria, decimal Valor);
 
 /// <summary>
-/// O ponto de equilíbrio do mês (referência Salte): quantas sessões a clínica precisa para o que produz, menos o
-/// repasse, cobrir as despesas. É a margem média por sessão COM PREÇO (produzido − repasse, sobre essas sessões).
+/// O ponto de equilíbrio do mês (referência Salte): quantas sessões a clínica precisa para o que produz, menos taxas,
+/// impostos e repasse, cobrir as despesas. É a margem de contribuição média por sessão COM PREÇO.
 /// Não há marcação de despesa fixa no cadastro de categorias: por isso todas as despesas entram, e a tela diz isso.
 /// </summary>
 public sealed record PontoDeEquilibrio(

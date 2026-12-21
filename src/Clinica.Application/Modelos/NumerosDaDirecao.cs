@@ -25,11 +25,11 @@ public static class NumerosDaDirecao
         + "por suposição. Informe o prazo para a previsão usar o mês certo.";
 
     public const string Resultado =
-        "Receita dos atendimentos do mês menos taxas, impostos, repasse, insumos e despesas do mês, já pagas ou não. "
+        "Receita dos atendimentos do mês menos taxas, impostos, repasse e despesas do mês, já pagas ou não. "
         + "Não é o caixa: conta o que pertence ao mês, mesmo que ainda não tenha entrado.";
 
     public const string Margem =
-        "Quanto sobra da receita líquida depois do repasse e dos insumos, antes das despesas do mês.";
+        "De cada real de receita dos atendimentos, quanto sobrou no resultado do mês.";
 
     public const string PontoDeEquilibrio =
         "Quantas sessões o mês precisa para a margem média de cada uma pagar as despesas do mês.";
