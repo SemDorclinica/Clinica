@@ -45,6 +45,15 @@ public class RegraRepasse
     /// </summary>
     public TipoCodigo? TipoGuia { get; set; }
 
+    /// <summary>
+    /// Restringe a regra à consulta de UMA especialidade, pelo código do catálogo (dez/2026, pedido do dono:
+    /// "quando é consulta por especialidade, não está tendo o seletor da especialidade"). Null = qualquer uma.
+    /// Só alcança consulta (<see cref="TipoCodigo.Consulta"/> e <see cref="TipoCodigo.ConsultaEspecialidade"/>):
+    /// a especialidade é a do código de faturamento (a da rotação da Petrobras, a da consulta avulsa) e, sem
+    /// ela, a da consulta no atendimento. A escolha mora em <c>RegraDoRepasse.EscolherRegra</c>.
+    /// </summary>
+    public string? EspecialidadeCodigo { get; set; }
+
     public DateOnly? VigenteDe { get; set; }
 
     public DateOnly? VigenteAte { get; set; }
@@ -76,9 +85,17 @@ public class RegraRepasse
         : string.Format(PtBr, "{0:C} por {1}", ValorPorAtendimento,
             TipoGuia is { } tipo ? Unidade(tipo) : "atendimento");
 
-    /// <summary>"consulta", "acupuntura", "BSV" — o tipo de guia no meio da frase (nov/2026).</summary>
-    private static string Unidade(TipoCodigo tipo)
+    /// <summary>
+    /// "consulta", "acupuntura", "BSV" — o tipo de guia no meio da frase (nov/2026); com especialidade,
+    /// "consulta de psiquiatria" (dez/2026), que é como o demonstrativo explica o valor diferente.
+    /// </summary>
+    private string Unidade(TipoCodigo tipo)
     {
+        if (!string.IsNullOrWhiteSpace(EspecialidadeCodigo))
+        {
+            var nome = Clinica.Domain.Regras.CatalogoEspecialidades.Nome(EspecialidadeCodigo.Trim());
+            return "consulta de " + (nome.Length < 2 || char.IsUpper(nome[1]) ? nome : char.ToLower(nome[0], PtBr) + nome[1..]);
+        }
         var rotulo = RotulosEnum.De(tipo);
         // Sigla fica como está ("BSV"); palavra vai para minúscula ("consulta").
         return rotulo.Length > 1 && char.IsUpper(rotulo[1]) ? rotulo : char.ToLower(rotulo[0], PtBr) + rotulo[1..];

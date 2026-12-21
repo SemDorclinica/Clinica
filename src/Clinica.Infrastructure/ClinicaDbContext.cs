@@ -2561,6 +2561,8 @@ public class ClinicaDbContext : DbContext
             e.Property(x => x.ModalidadeCodigo).HasMaxLength(40);
             e.Property(x => x.ConvenioCodigo).HasMaxLength(40);
             e.Property(x => x.TipoGuia).HasConversion<string>().HasMaxLength(40);
+            // A consulta de UMA especialidade (dez/2026), pelo código do catálogo; nula = qualquer uma.
+            e.Property(x => x.EspecialidadeCodigo).HasMaxLength(40);
             e.Property(x => x.Observacoes).HasMaxLength(500);
             e.Property(x => x.CriadoPor).HasMaxLength(80);
             e.Property(x => x.CriadoEm).HasColumnType("timestamp without time zone");

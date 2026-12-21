@@ -27,6 +27,9 @@
 .repasse-valor.antiga .repasse-numero{color:var(--texto-secundario);font-weight:400;font-style:italic}
 .repasse-valor.falta{border-color:var(--erro);border-style:dashed}
 .repasse-valor .selo{font-size:var(--text-small-size)}
+/* A consulta de especialidade com valor próprio, debaixo do valor da consulta (dez/2026): cada uma é um link. */
+.repasse-especialidades{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
+.repasse-especialidades .link{font-size:var(--text-small-size);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .repasse-antigas{margin-top:var(--space-1);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .repasse-aviso-mes{margin:0 var(--space-4) var(--space-3)}
 /* O formulário do valor: o tipo da consulta, o padrão e as exceções por convênio. */

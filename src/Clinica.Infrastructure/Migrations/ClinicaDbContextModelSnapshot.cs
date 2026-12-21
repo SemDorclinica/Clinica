@@ -6796,6 +6796,10 @@ namespace Clinica.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("EspecialidadeCodigo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("ModalidadeCodigo")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
