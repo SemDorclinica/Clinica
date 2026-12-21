@@ -151,8 +151,8 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
     [Fact]
     public void Finalizar_diz_o_desfecho_com_os_recados()
     {
-        Assert.Equal("Sessão concluída — particular, sem guia a faturar.", FinalizacaoDaSessao.Concluida(0, []));
-        Assert.Equal("Sessão concluída — 2 guia(s) no faturamento. · NC reaberta",
+        Assert.Equal("Sessão concluída, atendimento particular.", FinalizacaoDaSessao.Concluida(0, []));
+        Assert.Equal("Sessão concluída e atendimento registrado. · NC reaberta",
             FinalizacaoDaSessao.Concluida(2, ["NC reaberta"]));
         Assert.Contains("não crie outro lançamento", FinalizacaoDaSessao.Falhou(gravou: true, "x"));
         Assert.Equal("x", FinalizacaoDaSessao.Falhou(gravou: false, "x"));
@@ -325,7 +325,7 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Esperar(() => folha.EvolucaoId != 0 && !folha.Carregando && tela.Avisos > 0);
         Assert.True(folha.MensagemEhErro);
-        Assert.Contains("conclusão e as guias ficaram pendentes", folha.Mensagem);
+        Assert.Contains("a conclusão ficou pendente", folha.Mensagem);
         Assert.Equal("Sessão gravada, conclusão recusada.", secao.FindComponent<EditorTextoClinico>().Instance.Texto);
     }
 

@@ -140,4 +140,20 @@ public sealed class AgendamentoNaTelaTests
             ListaEsperaNaTela.Periodos.Select(p => p.Valor));
         Assert.Equal("Manhã", RotulosEnum.De(PeriodoPreferido.Manha));
     }
+
+    [Fact]
+    public void A_troca_entre_convenio_e_particular_nao_fala_de_guia()
+    {
+        foreach (var particular in new[] { false, true })
+        {
+            var textos = new[]
+            {
+                HorarioDaAgendaNaTela.RotuloDaTroca(particular), HorarioDaAgendaNaTela.DicaDaTroca(particular),
+                HorarioDaAgendaNaTela.TituloDaTroca(particular), HorarioDaAgendaNaTela.PerguntaDaTroca("Maria", particular),
+                HorarioDaAgendaNaTela.TrocaFeita(particular)
+            };
+            Assert.DoesNotContain(textos, t => t.Contains("guia", StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.Contains("caixa", HorarioDaAgendaNaTela.PerguntaDaTroca("Maria", paraParticular: true));
+    }
 }

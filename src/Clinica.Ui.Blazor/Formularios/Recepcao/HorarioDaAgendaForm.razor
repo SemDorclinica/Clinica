@@ -152,7 +152,7 @@
                     @if (c.PodeTrocarFormaDeAtendimento)
                     {
                         <button type="button" class="botao" disabled="@(!PodeTrocarForma || _ocupado)" @onclick="TrocarFormaAsync"
-                                title="@(PodeTrocarForma ? HorarioDaAgendaNaTela.DicaDaTroca(c.ParticularApesarDoConvenio) : "Trocar convênio/particular mexe nas guias: exige acesso à agenda e ao lançamento de atendimento.")">
+                                title="@(PodeTrocarForma ? HorarioDaAgendaNaTela.DicaDaTroca(c.ParticularApesarDoConvenio) : "Trocar convênio/particular mexe no registro do atendimento: exige acesso à agenda e ao lançamento de atendimento.")">
                             @HorarioDaAgendaNaTela.RotuloDaTroca(c.ParticularApesarDoConvenio)
                         </button>
                     }
@@ -504,7 +504,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private Task TrocarFormaAsync() => AgirAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
-        if (!Exigir(Permissao.LancarAtendimento, "mexer nas guias do atendimento")) return;
+        if (!Exigir(Permissao.LancarAtendimento, "mexer no registro do atendimento")) return;
         var c = _cartao!;
         var paraParticular = !c.ParticularApesarDoConvenio;
         if (!await Dialogos.ConfirmarAsync(HorarioDaAgendaNaTela.TituloDaTroca(paraParticular),

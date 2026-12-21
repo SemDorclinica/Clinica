@@ -1,7 +1,7 @@
 @*
   "QUAL É O CONVÊNIO?" — a pergunta feita NO MEIO do lançamento (parcela 92; out/2026, migrada
   da EscolhaDeConvenioWindow + EscolhaDeConvenioViewModel do shell WPF). A importação trouxe
-  2.021 fichas no "a definir", que não gera guia; o lançamento é RECUSADO pelo serviço, e
+  2.021 fichas no "a definir", em que o atendimento não é registrado; o lançamento é RECUSADO pelo serviço, e
   isto é a metade VISÍVEL: perguntar antes, com o paciente na frente, em vez de a recusa ser
   o que a pessoa descobre.
 
@@ -22,7 +22,7 @@
     <ChildContent>
         @* O aviso é a PRIMEIRA coisa: a pessoa clicou em lançar e o formulário apareceu por
            cima, então ela precisa saber por quê antes de escolher. *@
-        <Aviso Tom="atencao" Texto="@($"{Paciente.Nome} está com o convênio “a definir” — a ficha veio do sistema anterior sem convênio. Sem escolher, o atendimento não gera guia e a sessão não chega ao faturamento.")" />
+        <Aviso Tom="atencao" Texto="@($"{Paciente.Nome} está com o convênio “a definir” — a ficha veio do sistema anterior sem convênio. Sem escolher, o atendimento não é registrado e a sessão não chega ao convênio.")" />
         <p class="campo-dica">Escolha o convênio do paciente para liberar o lançamento. Quem paga do bolso é lançado no convênio particular do catálogo.</p>
 
         @if (_carregando)
@@ -55,7 +55,7 @@
             <Campo Rotulo="Carteirinha (opcional)"><input class="campo" @bind="_carteirinha" maxlength="40" /></Campo>
             <Campo Rotulo="Validade (opcional)"><input class="campo" type="date" @bind="_validade" /></Campo>
         </div>
-        <p class="campo-dica">Em branco, cada campo preserva o que a ficha já tinha. A carteirinha é o número que vai na guia; vencida, o convênio recusa na hora.</p>
+        <p class="campo-dica">Em branco, cada campo preserva o que a ficha já tinha. A carteirinha é o número que o convênio confere; vencida, o convênio recusa na hora.</p>
         <Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "atencao")" />
     </ChildContent>
     <Rodape>

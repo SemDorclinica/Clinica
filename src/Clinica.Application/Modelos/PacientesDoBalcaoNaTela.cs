@@ -67,7 +67,7 @@ public static class PacientesDoBalcaoNaTela
     public static string Explicacao(FiltroListaPacientes filtro, DateOnly hoje) => filtro switch
     {
         FiltroListaPacientes.CadastroIncompleto => "Fichas sem documento (CPF ou RG). Complete na ficha, com o paciente na frente.",
-        FiltroListaPacientes.SemConvenioDefinido => "Vieram do sistema anterior sem convênio. Pergunte e escolha na ficha — sem isso a sessão não gera guia.",
+        FiltroListaPacientes.SemConvenioDefinido => "Vieram do sistema anterior sem convênio. Pergunte e escolha na ficha: sem isso o atendimento não é registrado.",
         FiltroListaPacientes.AniversarioNaSemana => $"Fazem aniversário de hoje até {hoje.AddDays(6).ToString("dd/MM", PtBr)}.",
         FiltroListaPacientes.ComHorarioHoje => "Quem tem horário marcado ou realizado hoje.",
         FiltroListaPacientes.EmTratamento => "Quem já teve sessão realizada na clínica.",
