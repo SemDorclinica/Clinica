@@ -79,7 +79,7 @@ public sealed class RecortesDoEstoqueTests : IDisposable
         };
         var lotes = TelaDoEstoque.LotesDoItem(validades, 2);
         lotes.Select(l => l.Lote).Should().Equal(null, "AL-2");
-        TelaDoEstoque.DescricaoDoLote(lotes[0], Hoje).Should().Be("sem lote · 2 · VENCIDO");
+        TelaDoEstoque.DescricaoDoLote(lotes[0], Hoje).Should().Be("sem nº de lote · 2 · VENCIDO");
         TelaDoEstoque.DescricaoDoLote(lotes[1], Hoje).Should().Be("lote AL-2 · 8 · vence em 20 dias");
     }
 

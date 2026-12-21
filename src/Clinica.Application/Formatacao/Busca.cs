@@ -31,6 +31,42 @@ public static class Busca
         return Simplificar(texto).Contains(Simplificar(termo), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Cada palavra de <paramref name="termo"/> é o COMEÇO de alguma palavra de <paramref name="texto"/> — todas
+    /// juntas, ignorando caixa e acento; a palavra só de DÍGITOS tem de ser a palavra inteira (o "2" não acha o "25").
+    /// Palavra é a sequência de letras e dígitos: "PV-AG2530" são "pv" e "ag2530", "0,25" são "0" e "25". Termo vazio
+    /// casa com tudo.
+    /// <para>
+    /// Para listas de cadastro em que o número separado quer dizer algo (homologação 21/12/2026, Estoque: "armário 2"
+    /// casava com o Armário 1, porque o "2" achava-se dentro de "0,25" e de "AG2530"). Por começo de palavra, "ag25"
+    /// ainda acha o código AG2530, "alcool" acha "Álcool 70%" e "70" também.
+    /// </para>
+    /// </summary>
+    public static bool CasaPalavras(string? texto, string? termo)
+    {
+        var buscadas = Palavras(termo);
+        if (buscadas.Count == 0) return true;
+        var doTexto = Palavras(texto);
+        return buscadas.All(b => b.All(char.IsDigit)
+            ? doTexto.Contains(b)
+            : doTexto.Any(p => p.StartsWith(b, StringComparison.Ordinal)));
+    }
+
+    /// <summary>As palavras (letras e dígitos), já simplificadas.</summary>
+    private static List<string> Palavras(string? texto)
+    {
+        var palavras = new List<string>();
+        if (string.IsNullOrWhiteSpace(texto)) return palavras;
+        var atual = new StringBuilder();
+        foreach (var c in Simplificar(texto))
+        {
+            if (char.IsLetterOrDigit(c)) { atual.Append(c); continue; }
+            if (atual.Length > 0) { palavras.Add(atual.ToString()); atual.Clear(); }
+        }
+        if (atual.Length > 0) palavras.Add(atual.ToString());
+        return palavras;
+    }
+
     /// <summary>Minúsculas, sem acento e sem espaço nas pontas.</summary>
     public static string Simplificar(string texto)
     {

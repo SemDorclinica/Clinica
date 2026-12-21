@@ -34,6 +34,9 @@ public sealed record SaldoItemEstoque(
     public string SaldoRotulo => $"{Saldo:0.###} {Unidade}";
 }
 
+/// <summary>Um lote do item com saldo em casa: o número (nulo = entrada sem lote), quanto resta e a validade.</summary>
+public sealed record LoteComSaldo(string? Lote, decimal Quantidade, DateOnly? Validade);
+
 /// <summary>Um lote que vence (ou venceu) com saldo do item ainda em casa.</summary>
 public sealed record ValidadeProxima(
     int ItemId,
@@ -318,6 +321,37 @@ public sealed partial class EstoqueService
         => _repo.MovimentosDoItemAsync(itemId, ct);
 
     /// <summary>
+    /// Os lotes do item que ainda têm saldo, do que vence primeiro (homologação 21/12/2026: o "Lote de origem" da
+    /// saída e da perda era texto livre, e quem digitava um lote que não existia só descobria no Registrar). A
+    /// conta é a mesma da baixa (<see cref="RazaoEstoque"/>): entradas com o mesmo número de lote somam numa linha;
+    /// a entrada sem número de lote vem com <see cref="LoteComSaldo.Lote"/> nulo.
+    /// </summary>
+    public async Task<IReadOnlyList<LoteComSaldo>> LotesComSaldoAsync(int itemId, CancellationToken ct = default)
+        => RazaoEstoque.Calcular(await _repo.MovimentosDoItemAsync(itemId, ct)).Lotes
+            .Where(l => l.Quantidade > 0)
+            .GroupBy(l => Limpar(l.Entrada.Lote))
+            .Select(g => new LoteComSaldo(g.Key, g.Sum(l => l.Quantidade), g.Min(l => l.Entrada.Validade)))
+            .OrderBy(l => l.Validade ?? DateOnly.MaxValue).ThenBy(l => l.Lote, StringComparer.CurrentCulture)
+            .ToList();
+
+    /// <summary>A entrada (e o acerto que acha a mais) exige o número do lote: o item pede, ou é medicamento.</summary>
+    public static bool ExigeLoteNaEntrada(ItemEstoque item) => item.ExigirLote || item.Grupo == GrupoEstoque.Medicamento;
+
+    /// <summary>A entrada (e o acerto que acha a mais) exige a validade do lote: o item pede, ou é medicamento.</summary>
+    public static bool ExigeValidadeNaEntrada(ItemEstoque item) => item.ExigirValidade || item.Grupo == GrupoEstoque.Medicamento;
+
+    /// <summary>
+    /// Por que o item não aceita saída de ROTINA (nulo quando aceita): o uso permitido é só procedimentos. A MESMA
+    /// regra da recusa de <see cref="MovimentarAsync"/>, para o formulário avisar ANTES do Registrar (homologação
+    /// 21/12/2026: a recusa só aparecia depois do clique).
+    /// </summary>
+    public static string? RecusaDaSaidaDeRotina(ItemEstoque item)
+        => item.Uso == UsoEstoque.Procedimentos
+            ? "Este item é só de procedimentos: a saída dele se registra no atendimento (Materiais dos atendimentos, aqui no Estoque, "
+              + "ou Registrar materiais da sessão, na tela do paciente). Para usar na rotina, mude o uso permitido no cadastro do item."
+            : null;
+
+    /// <summary>
     /// Os movimentos de TODOS os itens num período, do mais recente para o mais antigo, com o item junto (a aba
     /// Movimentos do setor Estoque e compras, 21/12/2026). Período invertido é recusa, não lista vazia: a tela o
     /// diz ao lado das datas (<see cref="TelaDoEstoque.RecusaDoPeriodoMovimentos"/>).
@@ -505,9 +539,9 @@ public sealed partial class EstoqueService
             throw new InvalidOperationException("Consumo de rotina exige setor de destino e item liberado para rotina ou ambos os usos.");
         var entrada = dados.Tipo == TipoMovimentoEstoque.Entrada;
         var acrescimo = entrada || dados.Tipo == TipoMovimentoEstoque.Ajuste && dados.AjusteParaCima == true;
-        if (acrescimo && (item.ExigirLote || item.Grupo == GrupoEstoque.Medicamento) && string.IsNullOrWhiteSpace(dados.Lote))
+        if (acrescimo && ExigeLoteNaEntrada(item) && string.IsNullOrWhiteSpace(dados.Lote))
             throw new InvalidOperationException("Este produto exige identificação do lote na entrada.");
-        if (acrescimo && (item.ExigirValidade || item.Grupo == GrupoEstoque.Medicamento) && dados.Validade is null)
+        if (acrescimo && ExigeValidadeNaEntrada(item) && dados.Validade is null)
             throw new InvalidOperationException("Este produto exige validade na entrada.");
         if (emUnidadeCompra && (!entrada || string.IsNullOrWhiteSpace(item.UnidadeCompra) || item.FatorCompra <= 0))
             throw new InvalidOperationException("Conversão de embalagem exige entrada e unidade de compra cadastrada.");

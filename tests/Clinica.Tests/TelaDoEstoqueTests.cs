@@ -112,7 +112,7 @@ public class TelaDoEstoqueTests
         extrato.Linhas[3].Detalhe.Should().Contain("lote A1").And.Contain("validade 01/04/2027");
         extrato.Linhas[3].Quem.Should().Be("ana");
         extrato.Linhas[2].Quem.Should().Be("—");
-        extrato.Resumo.Should().Be("4 movimento(s) · saldo atual 83");
+        extrato.Resumo.Should().Be("4 movimentos · saldo atual 83");
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class TelaDoEstoqueTests
     public void Lista_de_compras_sai_em_pt_BR()
     {
         var linhas = PrevisaoDoEstoque.LinhasCsv([new PrevisaoDeConsumo(Saldo(1.5m, 10), 0m, null)]);
-        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "—", "—", "18,5", "—", "R$ 0,35");
+        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "abaixo do mínimo", "—", "—", "18,5", "—", "R$ 0,35");
     }
 
     [Fact]
