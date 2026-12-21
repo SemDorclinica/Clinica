@@ -293,6 +293,8 @@ public sealed class FinanceiroService
         var dia = dataPagamento ?? lancamento.DataPagamento ?? lancamento.Data;
         // A gaveta conferida só recusa DINHEIRO (a regra de sempre do caixa): sem forma, a entrada não estava nela.
         await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dia, forma, ct);
+        // Informar a forma com outra data TIRA o dinheiro do mês em que ele estava: o mês de origem também precisa estar aberto.
+        await FechamentoDoMesService.ExigirMesAbertoAsync(_repo, lancamento.DataPagamento ?? lancamento.Data, ct);
         var d = await new TaxaService(_repo).CalcularPagamentoPacienteAsync(lancamento.Valor, dia, forma,
             adquirente, bandeira, parcelas, ct);
         var cartao = TaxaService.ModalidadeDe(forma) is not null;

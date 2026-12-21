@@ -38,6 +38,8 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
+    private static string Quem(string? operador) => string.IsNullOrWhiteSpace(operador) ? "?" : operador;
+
     /// <summary>A trava, chamada por quem grava dinheiro realizado.</summary>
     public static async Task ExigirMesAbertoAsync(IClinicaRepositorio repo, DateOnly dia, CancellationToken ct = default)
     {
@@ -84,7 +86,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
                 Acao = "MesFechado",
                 Detalhe = $"{nome}: entrou {DinheiroDaClinica.Reais(n.Entrou)}, saiu {DinheiroDaClinica.Reais(n.Saiu)}"
                           + (pendencias.Length == 0 ? "." : $". Fechado com pendências: {pendencias}."),
-                Operador = operador
+                Operador = Quem(operador)
             }, ct);
             await repo.SalvarAsync(ct);
             return fechamento;
@@ -94,6 +96,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
         => repo.ExecutarGestaoAtomicaAsync(async () =>
         {
             if (string.IsNullOrWhiteSpace(motivo)) throw new InvalidOperationException("Diga por que o mês está sendo reaberto.");
+            if (motivo.Trim().Length > 500) throw new InvalidOperationException("O motivo tem no máximo 500 letras.");
             var nome = DinheiroDaClinica.MesPorExtenso(Primeiro(mes));
             var vigente = await repo.FechamentoVigenteDoMesAsync(Primeiro(mes), ct)
                 ?? throw new InvalidOperationException($"{nome} não está fechado.");
@@ -102,7 +105,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
             vigente.MotivoReabertura = motivo.Trim();
             await repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
-                Acao = "MesReaberto", Detalhe = $"{nome}. Motivo: {motivo.Trim()}", Operador = operador
+                Acao = "MesReaberto", Detalhe = $"{nome}. Motivo: {motivo.Trim()}", Operador = Quem(operador)
             }, ct);
             await repo.SalvarAsync(ct);
             return vigente;
@@ -120,6 +123,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
         => repo.ExecutarGestaoAtomicaAsync(async () =>
         {
             if (string.IsNullOrWhiteSpace(motivo)) throw new InvalidOperationException("Diga o motivo da glosa.");
+            if (motivo.Trim().Length > 300) throw new InvalidOperationException("O motivo da glosa tem no máximo 300 letras.");
             if (valor <= 0m) throw new InvalidOperationException("Informe o valor que o convênio não vai pagar.");
             valor = Math.Round(valor, 2, MidpointRounding.AwayFromZero);
             var aberto = (await resumo.EmAbertoAsync(hoje, ct)).Contas.FirstOrDefault(c => c.Convenio is { } x
@@ -136,7 +140,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
             {
                 Acao = "GlosaDoConvenioMarcada",
                 Detalhe = $"{aberto.Quem}, {DinheiroDaClinica.MesPorExtenso(glosa.Mes)}: {DinheiroDaClinica.Reais(valor)}. Motivo: {glosa.Motivo}",
-                Operador = operador
+                Operador = Quem(operador)
             }, ct);
             await repo.SalvarAsync(ct);
             return glosa;
@@ -154,7 +158,7 @@ public sealed class FechamentoDoMesService(IClinicaRepositorio repo, ResumoDoDin
                 Acao = "GlosaDoConvenioDesfeita",
                 Detalhe = $"{Clinica.Domain.Regras.CatalogoConvenios.NomeOuCodigo(glosa.ConvenioCodigo)}, {DinheiroDaClinica.MesPorExtenso(glosa.Mes)}: "
                           + $"{DinheiroDaClinica.Reais(glosa.Valor)} voltou para o que falta receber.",
-                Operador = operador
+                Operador = Quem(operador)
             }, ct);
             await repo.SalvarAsync(ct);
             return glosa;

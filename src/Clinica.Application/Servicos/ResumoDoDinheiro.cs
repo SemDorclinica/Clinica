@@ -28,9 +28,7 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
     /// <summary>Tudo o que está em aberto, dos dois lados, sem corte de data.</summary>
     public async Task<DinheiroEmAberto> EmAbertoAsync(DateOnly hoje, CancellationToken ct = default)
     {
-        var comData = await repo.LancamentosComVencimentoAteAsync(hoje.AddYears(50), null, ct);
-        var semData = await repo.PrevistosSemVencimentoAsync(ct);
-        IReadOnlyList<LancamentoFinanceiro> previstas = [.. comData, .. semData];
+        var previstas = await PrevistasAsync(hoje, ct);
         var saidas = previstas.Where(l => l.Tipo == TipoLancamento.Saida).Select(l => l.Id).ToList();
         IReadOnlySet<int> deRepasse = saidas.Count == 0 ? new HashSet<int>() : await repo.LancamentosDeRepasseAsync(saidas, ct);
 
@@ -47,6 +45,14 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
             .Select(f => new FixaPorVir(f.Molde.Tipo, f.Molde.Descricao, f.Vencimento, f.Molde.Valor)).ToList();
 
         return new DinheiroEmAberto(hoje, DinheiroDaClinica.Montar(hoje, previstas, convenios, glosas, depositos, prazos, deRepasse), fixas);
+    }
+
+    /// <summary>As contas previstas, com e sem vencimento.</summary>
+    private async Task<IReadOnlyList<LancamentoFinanceiro>> PrevistasAsync(DateOnly hoje, CancellationToken ct)
+    {
+        var comData = await repo.LancamentosComVencimentoAteAsync(hoje.AddYears(50), null, ct);
+        var semData = await repo.PrevistosSemVencimentoAsync(ct);
+        return [.. comData, .. semData];
     }
 
     /// <summary>A aba Hoje: o dia, os próximos dias, quem deve e o que pede ação.</summary>
@@ -76,14 +82,18 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
         var lancamentos = await repo.LancamentosNoPeriodoAsync(inicio, fim, ct: ct);
         var realizados = lancamentos.Where(l => l.Status == StatusLancamento.Realizado).ToList();
         var entradas = realizados.Where(l => l.Tipo == TipoLancamento.Entrada).ToList();
-        // O previsto do mês que não aconteceu. O do convênio não soma: ele vem dos atendimentos, logo abaixo.
+        // O previsto do mês que não aconteceu. O do convênio vem logo abaixo, pelo mês de atendimento.
         var previstos = lancamentos.Where(l => l.Status == StatusLancamento.Previsto).ToList();
         var aReceber = previstos.Where(l => l.Tipo == TipoLancamento.Entrada && !DinheiroDaClinica.EhDeConvenio(l)).Sum(l => l.Valor);
         var aPagar = previstos.Where(l => l.EstaVencido(hoje) && l.Tipo == TipoLancamento.Saida).ToList();
 
         var linhas = await demonstrativos.MesAsync(inicio, ct);
         var glosas = await repo.GlosasDoConvenioAsync(inicio, inicio, ct);
-        var convenios = DinheiroDaClinica.Montar(hoje, [], linhas.Select(l => (inicio, l)).ToList(), glosas, [],
+        // A conta lançada para o convênio entra pela MESMA regra da lista de Contas: some atrás dos atendimentos do mês dela e,
+        // sem atendimento naquele mês, vale por si. Fora daqui, o "ainda falta receber" ficaria menor que a lista.
+        var lancadas = (await PrevistasAsync(hoje, ct))
+            .Where(l => DinheiroDaClinica.EhDeConvenio(l) && l.Data >= inicio && l.Data <= fim).ToList();
+        var convenios = DinheiroDaClinica.Montar(hoje, lancadas, linhas.Select(l => (inicio, l)).ToList(), glosas, [],
             new Dictionary<string, PrazoDePagamento>(), new HashSet<int>());
 
         var depositos = (await new RecebiveisService(repo).EsperadosAsync(fim, ct))
