@@ -131,6 +131,7 @@ public sealed class TussDaEletroNasConfiguracoesTests : IClassFixture<BancoDasTe
         public Task<string?> SalvarEAbrirAsync(byte[] c, string n, string f, string e) => Task.FromResult<string?>(null);
         public Task<ArquivoEscolhido?> EscolherArquivoAsync(string f, string t) => Task.FromResult<ArquivoEscolhido?>(null);
         public Task<bool> CopiarAsync(string texto) => Task.FromResult(true);
+        public Task<bool> NavegarAsync(string chave) => Task.FromResult(false);
         public Task<bool> AbrirEnderecoAsync(string url) => Task.FromResult(false);
         public Task<bool> AbrirFichaDoPacienteAsync(int pacienteId) => Task.FromResult(false);
         public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);
