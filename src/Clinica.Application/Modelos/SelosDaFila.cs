@@ -24,7 +24,7 @@ public sealed record SeloFila(string Texto, TomDoSelo Tom, string Dica);
 /// aprovado).
 ///
 /// O cartão podia carregar OITO selos ao mesmo tempo — atraso, confirmação, pacote,
-/// encerramento, guia pendente, termo pendente, encaixe e o "retorno do 2º código"
+/// encerramento, guia pendente (saiu em dez/2026), termo pendente, encaixe e o "retorno do 2º código"
 /// legado. Cada um entrou por uma boa razão, e somados viravam uma tela dentro do
 /// cartão, que a recepcionista lê de relance com o paciente na frente. Esta regra não
 /// tira informação: decide o que MERECE selo e manda o resto para a linha de contexto
@@ -36,8 +36,7 @@ public sealed record SeloFila(string Texto, TomDoSelo Tom, string Dica);
 /// <list type="number">
 ///   <item><b>Impede o passo</b> — termo do procedimento pendente. Sem ele o
 ///   procedimento para na maca.</item>
-///   <item><b>Cobra agora, com o paciente aqui</b> — a guia pendente (o documento que
-///   só é barato pedir agora), a consulta do convênio vencida ou a renovar (nov/2026) e
+///   <item><b>Cobra agora, com o paciente aqui</b> — a consulta do convênio vencida ou a renovar (nov/2026) e
 ///   o pacote no fim (penúltima, última, esgotado). "Pacote
 ///   3/10" não é aviso: é contexto, e vai para a linha de texto.</item>
 ///   <item><b>Estado da coluna</b> — o atraso, só em AGUARDANDO; o encerramento pelo
@@ -65,7 +64,6 @@ public static class SelosDaFila
     /// <param name="etapa">A coluna em que o cartão está.</param>
     /// <param name="termoPendente">O procedimento de hoje exige termo assinado e NINGUÉM assinou — nem no balcão, nem no celular.</param>
     /// <param name="termoAConferir">O paciente já assinou pelo celular e falta conferir e concluir.</param>
-    /// <param name="guiaPendente">Há guia de atendimento anterior por baixar.</param>
     /// <param name="sessoesUsadas">Sessões consumidas do pacote ativo; nulo sem pacote.</param>
     /// <param name="sessoesContratadas">Sessões contratadas do pacote ativo; nulo sem pacote.</param>
     /// <param name="atrasoMinutos">Minutos além da hora marcada sem check-in; nulo sem atraso.</param>
@@ -75,7 +73,6 @@ public static class SelosDaFila
         EtapaFila etapa,
         bool termoPendente,
         bool termoAConferir,
-        bool guiaPendente,
         int? sessoesUsadas,
         int? sessoesContratadas,
         int? atrasoMinutos,
@@ -104,12 +101,7 @@ public static class SelosDaFila
             selos.Add(new SeloFila("Termo assinado — conferir", TomDoSelo.Aviso,
                 "O paciente assinou pelo celular. Abra no “⋯”, confira o documento e conclua"));
 
-        // 2º — cobra no próximo contato (o balcão também marca por telefone: R18-A2, dez/2026).
-        if (guiaPendente)
-            selos.Add(new SeloFila("Guia pendente", TomDoSelo.Erro,
-                "Guia de atendimento anterior por baixar — peça o documento ao paciente no próximo contato"));
-
-        // A consulta do convênio (nov/2026): vencida, a sessão de hoje não fatura — VERMELHO;
+        // 2º — cobra no próximo contato. A consulta do convênio (nov/2026): vencida, a sessão de hoje não fatura — VERMELHO;
         // a vencer dentro da janela, dá para renovar com a pessoa aqui — âmbar. Vem antes do
         // pacote: quem vai pelo convênio quase nunca tem pacote, e o teto é de três selos.
         if (consulta?.SeloRenovacao is { } seloConsulta)

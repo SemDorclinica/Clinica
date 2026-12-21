@@ -14,7 +14,6 @@ namespace Clinica.Application.Modelos;
 public sealed record DadosDaAgendaDoDia(
     DateOnly Dia,
     IReadOnlyList<Agendamento> Horarios,
-    IReadOnlySet<int> ComPendencia,
     IReadOnlyDictionary<int, IReadOnlyList<SituacaoTermo>> Termos,
     IReadOnlyDictionary<int, RespostaDeConfirmacao> Confirmacoes,
     IReadOnlyDictionary<int, (int Usadas, int Contratadas)> Pacotes,
@@ -28,20 +27,12 @@ public sealed record DadosDaAgendaDoDia(
         = new Dictionary<int, StatusConsultaPaciente>();
 
     /// <summary>
-    /// Os avisos de VENCIDO (dez/2026 — guia além do prazo, consulta vencida ou para vencer), pela
-    /// chave do AGENDAMENTO, e o que não pôde ser conferido. Regra em <see cref="AvisosDeVencido"/>.
+    /// Os avisos de VENCIDO (dez/2026 — consulta vencida ou para vencer), pela chave do
+    /// AGENDAMENTO, e o que não pôde ser conferido. Regra em <see cref="AvisosDeVencido"/>.
     /// </summary>
     public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 
-    /// <summary>
-    /// Os pacientes com guia JÁ DEVIDA (prevista até o dia). É o que vale para a sessão CONCLUÍDA
-    /// (R8-A5, dez/2026): o 2º código que a conclusão acabou de gerar está previsto para depois, e o selo
-    /// "Guia pendente — de atendimento anterior" na linha recém-concluída parecia dizer que concluir não
-    /// tinha feito nada. Nulo = quem montou não separou (vale o <see cref="DadosDaAgendaDoDia.ComPendencia"/>).
-    /// </summary>
-    public IReadOnlySet<int>? ComPendenciaJaDevida { get; init; }
-
-    public static DadosDaAgendaDoDia Vazio(DateOnly dia) => new(dia, [], new HashSet<int>(),
+    public static DadosDaAgendaDoDia Vazio(DateOnly dia) => new(dia, [],
         new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), new Dictionary<int, RespostaDeConfirmacao>(),
         new Dictionary<int, (int, int)>(), new HashSet<int>());
 }
@@ -134,7 +125,6 @@ public sealed record LinhaAgendaDoDia
     public required IReadOnlyList<SeloFila> Selos { get; init; }
     public int? PacoteUsadas { get; init; }
     public int? PacoteContratadas { get; init; }
-    public required bool TemGuiaPendente { get; init; }
     public required bool FechamentoPendente { get; init; }
 
     /// <summary>
@@ -148,16 +138,13 @@ public sealed record LinhaAgendaDoDia
     public bool ConsultaVencida { get; init; }
 
     /// <summary>
-    /// Os selos de VENCIDO (dez/2026): "Guia vencida · 23 dias", "Consulta vencida · venceu 02/11",
-    /// "Consulta vence em 3 dias". Ficam FORA do teto de três da fila, na coluna Status, em azul
-    /// neon — e o selo vermelho/âmbar antigo da mesma guia ou consulta sai da linha.
+    /// Os selos de VENCIDO (dez/2026): "Consulta vencida · venceu 02/11", "Consulta vence em 3 dias".
+    /// Ficam FORA do teto de três da fila, na coluna Status, em azul neon — e o selo vermelho/âmbar
+    /// antigo da mesma consulta sai da linha.
     /// </summary>
     public IReadOnlyList<SeloDeVencido> SelosDeVencido { get; init; } = [];
 
-    /// <summary>A frase da guia vencida ("Guia pendente de baixa há 23 dias…"); nula sem guia vencida.</summary>
-    public string? DicaDaGuiaVencida { get; init; }
-
-    /// <summary>Guia ou consulta já vencida — a linha inteira ganha o fundo neon suave e a faixa.</summary>
+    /// <summary>Consulta já vencida — a linha inteira ganha o fundo neon suave e a faixa.</summary>
     public bool Vencido => SelosDeVencido.Any(s => s.Vencido);
 
     /// <summary>Só "vence em breve" (sem nada vencido).</summary>
@@ -192,7 +179,7 @@ public sealed record LinhaAgendaDoDia
         ? $"{Math.Max(PacoteContratadas!.Value - PacoteUsadas!.Value, 0)} de {PacoteContratadas} sessões"
         : null;
 
-    /// <summary>D141: a sessão é particular (sem guia) — o menu não fala em convênio para ela.</summary>
+    /// <summary>D141: a sessão é particular (sem convênio) — o menu não fala em convênio para ela.</summary>
     public bool EhParticular { get; init; }
 
     /// <summary>Cancelado, falta ou substituído: a linha FICA, apagada (a regra da folha do dia).</summary>
@@ -265,11 +252,9 @@ public sealed record LinhaAgendaDoDia
             _ => null
         },
         AvisoDaConsulta,
-        // A guia vencida (dez/2026): a frase do selo também na dica, como a da consulta.
-        DicaDaGuiaVencida,
         DicaDaInfertilidade,
         DicaDoCasal,
-        EhRetornoDoSegundoCodigo ? "Legado: retorno do 2º código — guia não é atendimento, pode apagar" : null,
+        EhRetornoDoSegundoCodigo ? "Legado: retorno antigo marcado sem atendimento, pode apagar" : null,
         string.IsNullOrWhiteSpace(Observacoes) ? null : $"Obs.: {Observacoes}",
         Lancamento
     }.Where(l => l is not null));
@@ -302,7 +287,7 @@ public sealed record RecorteAgendaDoDia(
     bool NenhumCorresponde,
     IReadOnlyDictionary<string, int>? Respostas = null)
 {
-    /// <summary>Horários com guia ou consulta VENCIDA no recorte (antes do filtro "só vencidos") — o número do chip.</summary>
+    /// <summary>Horários com consulta VENCIDA no recorte (antes do filtro "só vencidos") — o número do chip.</summary>
     public int Vencidos { get; init; }
 
     /// <summary>Horários só com a consulta vencendo em breve, no mesmo recorte.</summary>
@@ -392,19 +377,15 @@ public static class AgendaDoDiaNaTela
         var termos = vivo && d.Termos.TryGetValue(a.PacienteId, out var t) ? t : [];
         var termoPendente = termos.Any(x => x.PendenteSemAssinatura);
         var termoAConferir = termos.Any(x => x.AssinaturaRemotaAguardaConferencia);
-        // NOVO-1: a guia pendente é de OUTRO atendimento (pelo convênio) — não vira selo num horário particular.
-        var guia = vivo && !SessaoParticular.Eh(a)
-                   && (a.Etapa == EtapaFila.Finalizado ? d.ComPendenciaJaDevida ?? d.ComPendencia : d.ComPendencia).Contains(a.PacienteId);
         (int Usadas, int Contratadas)? pacote = vivo && d.Pacotes.TryGetValue(a.PacienteId, out var p) ? p : null;
 
         // Só o que o serviço disse que COBRA (em aberto, pelo convênio, e não é a própria consulta).
         var consulta = d.Consultas.TryGetValue(a.Id, out var situacaoConsulta) ? situacaoConsulta : null;
 
-        // O VENCIDO (dez/2026) tem selo próprio, em neon e fora do teto: a guia vencida e a
-        // consulta (vencida ou para vencer) saem dos selos da fila para não aparecerem duas vezes.
+        // O VENCIDO (dez/2026) tem selo próprio, em neon e fora do teto: a consulta (vencida ou
+        // para vencer) sai dos selos da fila para não aparecer duas vezes.
         var vencido = d.Vencidos.Do(a.Id);
-        var selosDeVencido = AvisosDeVencido.Selos(vencido, d.Vencidos.PrazoGuiaDias);
-        var guiaNaFila = guia && vencido is not { GuiaVencida: true };
+        var selosDeVencido = AvisosDeVencido.Selos(vencido);
         var consultaNaFila = vencido?.Consulta is null ? consulta : null;
 
         var espera = a.EsperaMinutos(agora);
@@ -450,11 +431,9 @@ public static class AgendaDoDiaNaTela
             StatusDetalhe = StatusDaFila.Detalhe(a.Status, a.Etapa, a.ChegadaEm, espera, chamada,
                 a.InicioAtendimentoEm, a.FimAtendimentoEm),
             Confirmacao = confirmacao,
-            Selos = SelosDaFila.Montar(a.Etapa, termoPendente, termoAConferir, guiaNaFila,
+            Selos = SelosDaFila.Montar(a.Etapa, termoPendente, termoAConferir,
                 pacote?.Usadas, pacote?.Contratadas, atraso, a.FimAtendimentoEm, consultaNaFila),
             SelosDeVencido = selosDeVencido,
-            // A guia vem sempre PRIMEIRO nos selos de vencido (AvisosDeVencido.Selos).
-            DicaDaGuiaVencida = vencido is { GuiaVencida: true } ? selosDeVencido[0].Dica : null,
             AvisoDaConsulta = consulta?.AvisoRenovacao,
             ConsultaVencida = consulta is { Vencida: true },
             // Fica também na linha cancelada: é a classificação do horário, e o relatório a conta.
@@ -467,7 +446,6 @@ public static class AgendaDoDiaNaTela
             PacoteUsadas = pacote?.Usadas,
             PacoteContratadas = pacote?.Contratadas,
             EhParticular = SessaoParticular.Eh(a),
-            TemGuiaPendente = guia,
             // Só a sessão concluída, só enquanto o fechamento não aconteceu, e só quando há
             // PACOTE — ou quando é PARTICULAR (o caixa É o único dinheiro daquela sessão).
             FechamentoPendente = a.Etapa == EtapaFila.Finalizado
@@ -692,38 +670,30 @@ public static class AgendaDoDiaNaTela
 
     /// <summary>
     /// A frase do que ACONTECEU no fechamento — uma só para as duas portas (Concluir e Fechar
-    /// sessão). <paramref name="guias"/> nulo quando a sessão já estava concluída: dizer "0
-    /// guia(s)" ali seria falso — as guias existem, só não nasceram neste clique.
+    /// sessão).
     /// </summary>
-    public static string FraseDoFechamento(string paciente, ResultadoFechamento resultado, int? guias = null)
+    public static string FraseDoFechamento(string paciente, ResultadoFechamento resultado)
     {
         var partes = new List<string>();
-        if (guias is { } quantas) partes.Add($"{quantas} guia(s)");
         if (resultado.Consumo is not null) partes.Add("1 sessão do pacote");
         if (resultado.Movimentos.Count > 0) partes.Add($"{resultado.Movimentos.Count} insumo(s)");
         if (resultado.Lancamento is not null) partes.Add("entrada no caixa");
         return partes.Count == 0
-            ? $"Sessão de {paciente} fechada — nada a debitar nem a lançar."
-            : $"Sessão de {paciente} fechada — {string.Join(" · ", partes)}.";
+            ? $"Sessão de {paciente} fechada: nada a debitar nem a lançar."
+            : $"Sessão de {paciente} fechada: {string.Join(" · ", partes)}.";
     }
 
-    /// <summary>A conclusão sem decisão (convênio sem pacote e sem insumo): a guia já está no faturamento.</summary>
-    public static string FraseDaConclusao(string paciente, int guias) => guias == 0
-        ? $"Sessão de {paciente} concluída — sem guia a faturar."
-        : $"Sessão de {paciente} concluída — {guias} guia(s) no faturamento.";
+    /// <summary>A conclusão sem decisão (convênio sem pacote e sem insumo): o atendimento fica registrado.</summary>
+    public static string FraseDaConclusao(string paciente) => $"Sessão de {paciente} concluída.";
 
     /// <summary>O que a conferência de convênio e cota diz — os alertas, ou que não há nada a resolver.</summary>
-    public static string FraseDaElegibilidade(bool guiaPendente, IEnumerable<string> alertas, bool falhou)
+    public static string FraseDaElegibilidade(IEnumerable<string> alertas, bool falhou)
     {
-        var recados = new List<string>();
-        if (guiaPendente)
-            recados.Add("Tem GUIA PENDENTE de baixa — aproveite que ele está aqui e peça o documento; "
-                        + "depois a cobrança vira telefonema.");
-        recados.AddRange(alertas);
+        var recados = new List<string>(alertas);
         if (falhou)
             recados.Add("Não foi possível conferir carteirinha e cota agora — confira na ficha do paciente.");
         return recados.Count > 0
             ? string.Join("\n\n", recados)
-            : "Nada a resolver: carteirinha em dia, cota disponível, sem guia pendente e sem conta vencida.";
+            : "Nada a resolver: carteirinha em dia, cota disponível e sem conta vencida.";
     }
 }

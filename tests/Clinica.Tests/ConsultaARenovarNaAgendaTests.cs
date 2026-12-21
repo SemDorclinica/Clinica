@@ -178,8 +178,8 @@ public class ConsultaARenovarNaAgendaTests : IDisposable
     [Fact]
     public void Na_fila_vencida_e_vermelho_a_renovar_e_ambar_e_a_dica_traz_a_data()
     {
-        var vencida = SelosDaFila.Montar(EtapaFila.Aguardando, false, false, false, null, null, null, null, Situacao(vencida: true));
-        var aVencer = SelosDaFila.Montar(EtapaFila.Chegou, false, false, false, null, null, null, null, Situacao(vencida: false));
+        var vencida = SelosDaFila.Montar(EtapaFila.Aguardando, false, false, null, null, null, null, Situacao(vencida: true));
+        var aVencer = SelosDaFila.Montar(EtapaFila.Chegou, false, false, null, null, null, null, Situacao(vencida: false));
 
         vencida.Should().ContainSingle().Which.Should().BeEquivalentTo(new SeloFila("Consulta vencida", TomDoSelo.Erro,
             "Consulta vencida em 23/06/2026 — renove antes de faturar."));
@@ -188,13 +188,13 @@ public class ConsultaARenovarNaAgendaTests : IDisposable
     }
 
     [Fact]
-    public void O_selo_da_consulta_vem_depois_da_guia_e_antes_do_pacote_e_respeita_o_teto()
+    public void O_selo_da_consulta_vem_depois_do_termo_e_antes_do_pacote_e_respeita_o_teto()
     {
-        var selos = SelosDaFila.Montar(EtapaFila.Aguardando, termoPendente: true, termoAConferir: false,
-            guiaPendente: true, sessoesUsadas: 10, sessoesContratadas: 10, atrasoMinutos: 5, encerradoEm: null,
+        var selos = SelosDaFila.Montar(EtapaFila.Aguardando, termoPendente: true, termoAConferir: true,
+            sessoesUsadas: 10, sessoesContratadas: 10, atrasoMinutos: 5, encerradoEm: null,
             consulta: Situacao(vencida: true));
 
-        selos.Select(s => s.Texto).Should().Equal("Termo pendente", "Guia pendente", "Consulta vencida");
+        selos.Select(s => s.Texto).Should().Equal("Termo pendente", "Termo assinado — conferir", "Consulta vencida");
     }
 
     [Fact]

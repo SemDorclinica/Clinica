@@ -93,13 +93,12 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
     }
 
     [Fact]
-    public void R18_A2_o_selo_do_pacote_no_fim_e_da_guia_pendente_falam_em_proximo_contato()
+    public void R18_A2_o_selo_do_pacote_no_fim_fala_em_proximo_contato()
     {
         var selos = SelosDaFila.Montar(EtapaFila.Aguardando, termoPendente: false, termoAConferir: false,
-            guiaPendente: true, sessoesUsadas: 9, sessoesContratadas: 10, atrasoMinutos: null, encerradoEm: null);
+            sessoesUsadas: 9, sessoesContratadas: 10, atrasoMinutos: null, encerradoEm: null);
 
-        selos.Select(s => s.Dica).Should().Contain(d => d.Contains("peça o documento ao paciente no próximo contato"))
-            .And.Contain(d => d.Contains("combine a próxima compra com o paciente no próximo contato"))
+        selos.Select(s => s.Dica).Should().Contain(d => d.Contains("combine a próxima compra com o paciente no próximo contato"))
             .And.NotContain(d => d.Contains("aqui"));
     }
 
