@@ -265,9 +265,9 @@ public static class TendenciaAtendimentos
 /// <summary>
 /// Lê os fatos e monta o quadro de tendência. Só LÊ — como os indicadores.
 ///
-/// <b>As sessões vêm do MESMO critério do <see cref="IndicadoresService"/></b> (agendamento
-/// com status Realizado): um segundo critério de "sessão atendida" daria à tela de metas um
-/// número e à de tendência outro, para a mesma pergunta. A receita vem da projeção
+/// <b>As sessões vêm da regra única da gestão</b> (<see cref="ProducaoPeloAtendimento.ContaComoSessao"/>, desde
+/// 21/12/2026): antes eram os horários da agenda marcados como realizados, e a Visão geral dizia 327 sessões onde
+/// esta leitura dizia 322. A receita vem da projeção
 /// <see cref="IClinicaRepositorio.ReceitaPorAtendimentoAsync"/> (realizado, pela data do
 /// pagamento — o regime de caixa que o Resultado do mês já usa).
 ///
@@ -304,26 +304,25 @@ public sealed class TendenciaAtendimentosService
         MetricaTendencia metrica, DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => metrica == MetricaTendencia.Receita ? FatosDeReceitaAsync(inicio, fim, ct) : FatosDeSessoesAsync(inicio, fim, ct);
 
+    /// <summary>
+    /// As sessões realizadas pela regra ÚNICA da gestão (<see cref="ProducaoPeloAtendimento.ContaComoSessao"/>): o
+    /// atendimento com presença confirmada, no dia do atendimento, com ou sem horário na agenda.
+    /// </summary>
     private async Task<IReadOnlyList<FatoTendencia>> FatosDeSessoesAsync(DateOnly desde, DateOnly fim, CancellationToken ct)
-    {
-        // Leitura SEQUENCIAL no mesmo repositório (parcela 74): agendamentos, depois as fichas.
-        var sessoes = (await _repo.AgendamentosNoPeriodoParaLeituraAsync(
-                desde.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct))
-            .Where(a => a.Status == StatusAgendamento.Realizado)
+        => (await ProducaoPeloAtendimento.SessoesAsync(_repo, desde, fim, ct: ct))
+            .Select(s => FatoDoAtendimento(s.Atendimento, s.Horario, 1m))
             .ToList();
-        var fichas = await FichasAsync(sessoes.Select(a => a.PacienteId), ct);
 
-        return sessoes.Select(a =>
-        {
-            fichas.TryGetValue(a.PacienteId, out var p);
-            return new FatoTendencia(
-                DateOnly.FromDateTime(a.DataHora), 1m, a.PacienteId,
-                a.ModalidadePrevista, a.ModalidadeCodigo,
-                a.EspecialidadeConsultaCodigo ?? a.Profissional?.EspecialidadeCodigo,
-                a.ProfissionalId, a.Profissional?.Rotulo,
-                p?.ConvenioCodigo, p?.ConvenioFamilia ?? default);
-        }).ToList();
-    }
+    /// <summary>
+    /// O atendimento no formato do filtro da tendência: o profissional é o do horário; a modalidade e a especialidade,
+    /// as do atendimento (na falta, as do horário, e por fim a especialidade de quem atendeu). Um lugar só: a tendência,
+    /// a meta com recorte e a tabela de Indicadores e metas põem a mesma sessão no mesmo grupo.
+    /// </summary>
+    public static FatoTendencia FatoDoAtendimento(Atendimento a, Agendamento? h, decimal valor)
+        => new(a.Data, valor, a.PacienteId,
+            a.Modalidade, a.ModalidadeCodigo ?? h?.ModalidadeCodigo,
+            a.EspecialidadeConsultaCodigo ?? h?.EspecialidadeConsultaCodigo ?? h?.Profissional?.EspecialidadeCodigo,
+            h?.ProfissionalId, h?.Profissional?.Rotulo, a.Paciente?.ConvenioCodigo, a.Paciente?.Convenio ?? default);
 
     private async Task<IReadOnlyList<FatoTendencia>> FatosDeReceitaAsync(DateOnly desde, DateOnly fim, CancellationToken ct)
     {

@@ -85,14 +85,11 @@ public static class MesaDaDirecaoNaTela
         valor.ToString("C2", PtBr);
 
     /// <summary>
-    /// A dica do cartão "Sessões realizadas" (homologação 21/12/2026: 329 aqui e 324 em Tendências de atendimento no
-    /// mesmo mês). A Mesa conta os ATENDIMENTOS com presença confirmada (D38, o número do Resultado e do Repasse);
-    /// Tendências conta os HORÁRIOS DA AGENDA marcados como realizados. A explicação da ocupação vem junto, quando há.
+    /// A dica do cartão "Sessões realizadas": os ATENDIMENTOS com presença confirmada, a regra única da gestão desde
+    /// 21/12/2026 (<see cref="NumerosDaDirecao.Sessoes"/>). A explicação da ocupação vem junto, quando há.
     /// </summary>
     public static string DicaDasSessoes(string? explicacaoDaOcupacao)
-        => "Atendimentos com presença confirmada no mês — o mesmo número do Resultado e do Repasse. Tendências de "
-           + "atendimento conta os horários da agenda marcados como realizados: a sessão registrada sem horário na agenda "
-           + "entra aqui e não lá."
+        => NumerosDaDirecao.Sessoes
            + (string.IsNullOrWhiteSpace(explicacaoDaOcupacao) ? "" : " " + explicacaoDaOcupacao);
 
     /// <summary>

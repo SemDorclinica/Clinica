@@ -130,20 +130,18 @@ public sealed class MesaDaDirecaoTests
     }
 
     /// <summary>
-    /// Homologação 21/12/2026: a Mesa dizia 329 sessões e Tendências 324 no mesmo mês. As regras são diferentes de
-    /// propósito (atendimento com presença × horário da agenda), e cada tela diz a sua e aponta a outra.
+    /// 21/12/2026: a Mesa dizia 329 sessões e Tendências 324 no mesmo mês. Agora a regra é uma só, e as telas dizem a
+    /// mesma coisa em vez de apontar uma para a outra.
     /// </summary>
     [Fact]
-    public void As_sessoes_da_Mesa_e_de_Tendencias_dizem_o_que_contam()
+    public void As_sessoes_dizem_a_mesma_regra_em_toda_tela()
     {
-        var dica = MesaDaDirecaoNaTela.DicaDasSessoes(null);
-        Assert.Contains("Atendimentos com presença confirmada", dica);
-        Assert.Contains("Tendências de atendimento conta os horários da agenda", dica);
-        Assert.EndsWith("entra aqui e não lá.", dica);
+        Assert.Equal(NumerosDaDirecao.Sessoes, MesaDaDirecaoNaTela.DicaDasSessoes(null));
+        Assert.Contains("Atendimentos com presença confirmada", NumerosDaDirecao.Sessoes);
         Assert.EndsWith(" Ocupação X.", MesaDaDirecaoNaTela.DicaDasSessoes("Ocupação X."));
 
-        Assert.Contains("horários da agenda", TendenciaNaTela.NotaDasSessoes);
-        Assert.Contains("A Mesa da Direção", TendenciaNaTela.DicaDasSessoes);
+        Assert.Contains("Atendimentos com presença confirmada", TendenciaNaTela.NotaDasSessoes);
+        Assert.DoesNotContain("horários da agenda", TendenciaNaTela.DicaDasSessoes);
     }
 
     /// <summary>Homologação 21/12/2026: "R$ 8.414" na Mesa e "R$ 8.414,30" em Contas pareciam dois valores.</summary>

@@ -250,18 +250,15 @@ public static class TendenciaNaTela
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     /// <summary>
-    /// O que "Sessões no período" conta, dito na tela (homologação 21/12/2026: a Mesa da Direção dizia 329 sessões e
-    /// esta tela 324 no mesmo mês). Aqui são os HORÁRIOS DA AGENDA marcados como realizados; a Mesa, o Resultado e o
-    /// Repasse contam os ATENDIMENTOS com presença confirmada (D38), em que entra a sessão registrada sem horário na
-    /// agenda. Unificar a regra mexe também nas Metas, que leem a agenda: fica para um PR próprio.
+    /// O que "Sessões no período" conta. Desde 21/12/2026 é a regra única da gestão (NumerosDaDirecao.Sessoes): os
+    /// atendimentos com presença confirmada. Até então esta tela contava horários da agenda e divergia da Visão geral.
     /// </summary>
-    public const string NotaDasSessoes = "Horários da agenda marcados como realizados — falta e cancelamento não contam";
+    public const string NotaDasSessoes = "Atendimentos com presença confirmada: falta e cancelamento não contam";
 
     /// <inheritdoc cref="NotaDasSessoes"/>
     public const string DicaDasSessoes =
-        "Conta os horários da agenda marcados como realizados, pelo dia do horário. A Mesa da Direção, o Resultado e o "
-        + "Repasse contam os atendimentos com presença confirmada: a sessão registrada sem horário na agenda entra lá e "
-        + "não aqui, e por isso os números podem diferir.";
+        "Atendimentos com presença confirmada, com ou sem horário na agenda. É o mesmo número da Visão geral, do "
+        + "Resultado do mês, das metas e do Repasse.";
 
     /// <summary>
     /// QUEM PODE LER. Sessões é contagem — lê quem vê os indicadores, o financeiro ou o
