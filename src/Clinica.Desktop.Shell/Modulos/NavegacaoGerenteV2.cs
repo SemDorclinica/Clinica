@@ -68,9 +68,9 @@ public static class NavegacaoGerenteV2
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
     [
+        // 21/12/2026 (nova Gestão): uma página só, sem abas à vista (a régua de uma aba não se desenha).
         new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
-            ("Mesa", ChaveDaMesa), ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"),
-            ("Auditoria do atendimento", "auditoria-atendimento")),
+            ("Visão geral", ChaveDaMesa)),
         // 21/12/2026 (nova Gestão, área Operação): o dia e a grade são do balcão e ficam na Recepção. Aqui, a leitura da
         // direção: quanto a agenda enche (por tipo dentro da mesma tela), quem trabalha na semana (com folgas e férias)
         // e o que ficou para trás (faltas, confirmações e sessões sem evolução).
@@ -78,22 +78,19 @@ public static class NavegacaoGerenteV2
             ("Ocupação", "ocupacao-agenda"), ("Equipe na semana", "agenda-semana-equipe"),
             ("Faltas e pendências", "agenda-pendencias")),
         new("v2-contas", "Contas a pagar/receber", GrupoSidebar.Gestao, "caixa",
-            ("Em aberto", "contas"), ("Cartão", "recebiveis"),
-            ("Extrato do banco", "extrato-banco")),
+            ("Hoje", "contas-hoje"), ("Contas", "contas"), ("Conferir", "contas-conferir")),
         new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "cartao",
-            ("Previsão e recebimento", "gestao-previsao-convenio"), ("Conferência do circuito", "gestao-circuito"),
-            ("Demonstrativos", "demonstrativos-convenio"), ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
-            ("Rentabilidade", "rentabilidade-convenio")),
+            ("A receber", "convenios-a-receber"), ("Preços e prazos", "precos-e-prazos")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
-            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse", "repasse-do-mes")),
+            ("Repasse do mês", "repasse-do-mes"), ("Valores do repasse", "valores-do-repasse"), ("Profissionais", "profissionais")),
         // 21/12/2026 (Lucas: "no máximo 3 em estoque e compras"): Abaixo do mínimo e Validades viraram chips da aba
         // Estoque, e o Inventário um chip da aba Movimentos. As chaves estoque-minimo, estoque-validades e
         // estoque-inventario seguem ocultas, abrindo a mesma tela já no chip certo.
         new("v2-estoque", "Estoque e compras", GrupoSidebar.Gestao, "estoque",
             ("Estoque", "estoque-saldos"), ("Movimentos", "estoque-movimentos"), ("Compras", "estoque-compras")),
-        new("v2-resultados", "Resultados e projeções", GrupoSidebar.Gestao, "grafico",
-            ("Resultado do mês", "resultado"), ("Produção pela tabela", "producao-atendimento"), ("Tendências", "tendencias"),
-            ("Margem por sessão", "margem-por-sessao"), ("Metas", "metas"), ("Projeção 90 dias", "projecao-caixa")),
+        new("v2-resultados", "Resultados", GrupoSidebar.Gestao, "grafico",
+            ("Resultado do mês", "resultado"), ("Previsão de recebimento", "previsao-recebimento"),
+            ("Indicadores e metas", "indicadores-metas")),
         // 21/12/2026: a pessoa, o login e o acesso num lugar só; as regras TISS e os códigos TUSS dentro das Configurações;
         // o histórico de alterações, os documentos emitidos e a guarda do prontuário num registro só.
         new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
@@ -113,7 +110,9 @@ public static class NavegacaoGerenteV2
         ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"),
         ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"),
         ("v2-estoque", "estoque-minimo"), ("v2-estoque", "estoque-validades"), ("v2-estoque", "estoque-inventario"),
-        ("v2-administracao", "importar-pacientes")
+        ("v2-administracao", "importar-pacientes"),
+        // 21/12/2026 (nova Gestão): consulta de vez em quando, sem aba própria.
+        ("v2-agenda", "auditoria-atendimento"), ("v2-equipe-repasse", "equipe"), ("v2-resultados", "indicadores")
     ];
 
     /// <summary>
@@ -225,7 +224,19 @@ public static class NavegacaoGerenteV2
         { "ocupacao-especialidade", "ocupacao-agenda" }, { "agenda-sem-evolucao", "agenda-pendencias" },
         { "folgas-ferias", "agenda-semana-equipe" },
         { "acessos", "pessoas-acessos" }, { "faturamento-parametros", "configuracoes" },
-        { "auditoria", "registros" }, { "documentos-emitidos", "registros" }, { "guarda-prontuario", "registros" }
+        { "auditoria", "registros" }, { "documentos-emitidos", "registros" }, { "guarda-prontuario", "registros" },
+        // Área Dinheiro: sem extrato do banco (Lucas, 21/12/2026), o cartão se confirma em Conferir.
+        { "recebiveis", "contas-conferir" }, { "extrato-banco", "contas-conferir" },
+        // Área Direção: um resultado só, uma previsão só, um lugar para indicador e meta.
+        { "producao-atendimento", "resultado" }, { "rentabilidade-convenio", "resultado" },
+        { "projecao-caixa", "previsao-recebimento" }, { "fluxo-caixa", "previsao-recebimento" },
+        { "tendencias", "indicadores-metas" }, { "metas", "indicadores-metas" },
+        { "saude-pacientes", "indicadores-metas" }, { "margem-por-sessao", "indicadores-metas" },
+        // Área Convênios e repasse.
+        { "gestao-previsao-convenio", "convenios-a-receber" }, { "gestao-circuito", "convenios-a-receber" },
+        { "demonstrativos-convenio", "convenios-a-receber" }, { "gestao-apuracao", "convenios-a-receber" },
+        { "precos-convenio", "precos-e-prazos" }, { "prazos-convenio", "precos-e-prazos" },
+        { "repasse-medico", "valores-do-repasse" }
     };
 
     /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/>); a própria chave, se não saiu.</summary>
