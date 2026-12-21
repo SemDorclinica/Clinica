@@ -428,7 +428,7 @@ Cinco telas no lugar de onze abas. As chaves antigas continuam abrindo.
 | Profissionais | `profissionais` | Profissionais e salas, Folgas e férias |
 
 - **A receber**: uma linha por convênio e mês. O pagamento é registrado na linha. O que veio a menos fica em aberto até alguém
-  marcar glosa ou perda, e isso não muda o repasse.
+  marcar a glosa, que é a mesma de Contas a pagar/receber, e isso não muda o repasse.
 - **Preços e prazos**: o preço novo vale desde um dia; o histórico fica. A gaveta mostra preço, repasse e o que fica para a clínica.
 - **Repasse do mês**: fecha um ou vários com prévia, e o vencimento escolhido nunca nasce no passado. Mês fechado não é recalculado.
 - **Profissionais**: a sala é um filtro, e sai da agenda dos trinta dias em volta de hoje.

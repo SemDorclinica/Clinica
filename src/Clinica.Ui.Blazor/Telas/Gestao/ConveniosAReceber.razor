@@ -4,7 +4,8 @@
 
   - Uma linha por convênio no mês dos atendimentos, e embaixo o que ficou em aberto dos meses anteriores (doze meses).
   - Registrar pagamento é na linha, com convênio, mês e valor já preenchidos (ReceberDoConvenioForm).
-  - Pagou menos: a diferença fica em aberto até alguém marcar glosa ou perda, com motivo, na linha aberta. Dá para desfazer.
+  - Pagou menos: a diferença fica em aberto até alguém marcar a glosa, com motivo, na linha aberta. Dá para desfazer. É a
+    mesma glosa de Contas a pagar/receber (tabela GlosaDoConvenioNoMes).
   - Sem preço: "Pôr preço" abre a gaveta de Preços e prazos aqui mesmo.
 
   A conta e as frases moram em ConveniosAReceberNaTela (Application, com teste); ler e decidir, em ConveniosAReceberService.
@@ -103,7 +104,7 @@
                                     <td class="nao-quebra">@(l.VenceEm is { } vence ? Formato.Data(vence) : l.Prazo)</td>
                                     <td class="direita numero nao-quebra">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
                                     <td class="direita numero nao-quebra @(l.Diferenca is < 0m && l.Aberto > 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")
-                                        @if (l.Baixado > 0m) { <div class="suave">@($"{l.Encerrada?.Rotulo.ToLower(Formato.PtBr)} de {Formato.Dinheiro(l.Baixado)}")</div> }</td>
+                                        @if (l.Baixado > 0m) { <div class="suave">glosa de @Formato.Dinheiro(l.Baixado)</div> }</td>
                                     <td><Selo Tom="@ConveniosAReceberNaTela.Tom(l.Situacao)">@ConveniosAReceberNaTela.Rotulo(l.Situacao)</Selo></td>
                                     <td class="direita">
                                         <div class="repasse-acoes">
@@ -129,14 +130,14 @@
                                         {
                                             <section class="receber-diferenca" aria-label="Diferença">
                                                 <h3>@(l.Recebido > 0m ? $"O pagamento veio {Formato.Dinheiro(l.Aberto)} menor que o produzido" : $"{Formato.Dinheiro(l.Aberto)} venceram e não foram pagos")</h3>
-                                                <DestinoDaDiferencaCampo @bind-Destino="_destino" @bind-Motivo="_motivo" Travado="@(!PodeEditar || _ocupado)" />
-                                                <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || _destino is null)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => EncerrarAsync(l)"><Icone Nome="check" />Confirmar</button>
+                                                <DestinoDaDiferencaCampo @bind-Glosa="_glosa" @bind-Motivo="_motivo" Travado="@(!PodeEditar || _ocupado)" />
+                                                <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !_glosa)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => MarcarGlosaAsync(l)"><Icone Nome="check" />Confirmar</button>
                                             </section>
                                         }
-                                        @if (l.Baixado > 0m && l.Encerrada is { } fim)
+                                        @foreach (var g in l.Glosas)
                                         {
-                                            <Aviso Tom="info" Texto="@($"{fim.Rotulo} de {Formato.Dinheiro(l.Baixado)}: {fim.Motivo} ({fim.Operador}, {fim.Em.ToString("dd/MM/yyyy", Formato.PtBr)})")">
-                                                <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => ReabrirAsync(l)">Voltar para o a receber</button>
+                                            <Aviso @key="g.Id" Tom="info" Texto="@($"Glosa de {Formato.Dinheiro(g.Valor)}: {g.Motivo} ({g.CriadaPor ?? "?"}, {g.CriadaEm.ToString("dd/MM/yyyy", Formato.PtBr)})")">
+                                                <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => DesfazerGlosaAsync(g)">Voltar para o a receber</button>
                                             </Aviso>
                                         }
                                         @if (l.Pagamentos.Count > 0)
@@ -226,7 +227,7 @@
                 </div>
             </section>
         }
-        <p class="suave">O produzido é atendimento realizado × tabela do convênio. A glosa e a perda não mudam o repasse do profissional.</p>
+        <p class="suave">O produzido é atendimento realizado × tabela do convênio. A glosa não muda o repasse do profissional.</p>
     }
 </div>
 
@@ -252,9 +253,8 @@
     private PainelDoAReceber? _painel;
     private IReadOnlyDictionary<int, string> _quemAtendeu = new Dictionary<int, string>();
     private IReadOnlyList<(string Codigo, string Nome)> _foraDaLista = [];
-    private bool Carregando, _falhou, _soAcao, _todos, _ocupado, _avulso;
+    private bool Carregando, _falhou, _soAcao, _todos, _ocupado, _avulso, _glosa;
     private string? _erro, _aberta, _motivo;
-    private DestinoDaDiferenca? _destino;
     private LinhaDoAReceber? _recebendo;
     private PrecoQueFalta? _preco;
     private int _geracao;
@@ -290,7 +290,7 @@
     private void FecharLinha()
     {
         _aberta = _motivo = null;
-        _destino = null;
+        _glosa = false;
         _todos = false;
     }
 
@@ -383,18 +383,18 @@
         return CarregarAsync();
     }
 
-    private async Task EncerrarAsync(LinhaDoAReceber l)
+    private async Task MarcarGlosaAsync(LinhaDoAReceber l)
     {
-        if (_ocupado || _destino is not { } destino || !Exigir(Permissao.EditarFinanceiro, "marcar a diferença do convênio")) return;
-        if (string.IsNullOrWhiteSpace(_motivo)) { Notificacoes.Erro("Escreva o motivo da diferença."); return; }
+        if (_ocupado || !_glosa || !Exigir(Permissao.EditarFinanceiro, "marcar a glosa do convênio")) return;
+        if (string.IsNullOrWhiteSpace(_motivo)) { Notificacoes.Erro("Escreva o motivo da glosa."); return; }
         var motivo = _motivo;
-        await GravarAsync(s => s.EncerrarAsync(l.ConvenioCodigo, l.Mes, destino, motivo, Hoje, Operador), "Diferença encerrada.");
+        await GravarAsync(s => s.MarcarGlosaAsync(l.ConvenioCodigo, l.Mes, motivo, Hoje, Operador), "Glosa marcada.");
     }
 
-    private async Task ReabrirAsync(LinhaDoAReceber l)
+    private async Task DesfazerGlosaAsync(GlosaDoConvenioNoMes g)
     {
-        if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "reabrir a diferença do convênio")) return;
-        await GravarAsync(s => s.ReabrirAsync(l.ConvenioCodigo, l.Mes, Operador), "A diferença voltou para o a receber.");
+        if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "desfazer a glosa do convênio")) return;
+        await GravarAsync(s => s.DesfazerGlosaAsync(g.Id, Operador), "A diferença voltou para o a receber.");
     }
 
     private async Task GravarAsync(Func<ConveniosAReceberService, Task> acao, string sucesso)
@@ -406,9 +406,9 @@
                 {
                     using var escopo = Escopo();
                     await acao(escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>());
-                }, "Blazor — a diferença do convênio não pôde ser gravada", sucesso))
+                }, "Blazor — a glosa do convênio não pôde ser gravada", sucesso))
             {
-                _destino = null;
+                _glosa = false;
                 _motivo = null;
                 await CarregarAsync();
             }
@@ -443,7 +443,7 @@
             l.Convenio, Formato.Mes(l.Mes), l.Atendimentos.Count.ToString(Formato.PtBr), l.SemPreco.ToString(Formato.PtBr), Numero(l.Produzido),
             l.VenceEm is { } v ? Formato.Data(v) : l.Prazo, Numero(l.Recebido), Numero(l.Baixado), Numero(l.Aberto), ConveniosAReceberNaTela.Rotulo(l.Situacao)
         }).ToList();
-        return BaixarAsync(["Convênio", "Mês", "Atendimentos", "Sem preço", "Produzido", "Vence em", "Recebido", "Glosa ou perda", "Falta receber", "Situação"],
+        return BaixarAsync(["Convênio", "Mês", "Atendimentos", "Sem preço", "Produzido", "Vence em", "Recebido", "Glosa", "Falta receber", "Situação"],
             linhas, $"convenios-a-receber-{_mes:yyyy-MM}.csv");
     }
 

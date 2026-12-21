@@ -2,13 +2,11 @@
   O QUE FAZER COM A DIFERENÇA (21/12/2026): o convênio pagou menos do que a tabela previa. O padrão é não decidir nada, e a
   diferença continua no a receber. A mesma escolha na linha aberta e na janela do pagamento.
 *@
-@using Clinica.Application.Modelos
 
 <div class="receber-destino" role="radiogroup" aria-label="O que fazer com a diferença">
-    <label class="marcar"><input type="radio" name="@_nome" checked="@(Destino is null)" disabled="@Travado" @onchange="() => EscolherAsync(null)" /><span>Fica em aberto <small>o convênio ainda vai pagar</small></span></label>
-    <label class="marcar"><input type="radio" name="@_nome" checked="@(Destino == DestinoDaDiferenca.Glosa)" disabled="@Travado" @onchange="() => EscolherAsync(DestinoDaDiferenca.Glosa)" /><span>Glosa <small>sai do a receber; dá para desfazer se o recurso for aceito</small></span></label>
-    <label class="marcar"><input type="radio" name="@_nome" checked="@(Destino == DestinoDaDiferenca.Perda)" disabled="@Travado" @onchange="() => EscolherAsync(DestinoDaDiferenca.Perda)" /><span>Perda <small>sai do a receber, sem recurso</small></span></label>
-    @if (Destino is not null)
+    <label class="marcar"><input type="radio" name="@_nome" checked="@(!Glosa)" disabled="@Travado" @onchange="() => GlosaChanged.InvokeAsync(false)" /><span>Fica em aberto <small>o convênio ainda vai pagar</small></span></label>
+    <label class="marcar"><input type="radio" name="@_nome" checked="@Glosa" disabled="@Travado" @onchange="() => GlosaChanged.InvokeAsync(true)" /><span>Glosa <small>sai do a receber; dá para desfazer se o recurso for aceito</small></span></label>
+    @if (Glosa)
     {
         <Campo Rotulo="Motivo" Obrigatorio="true">
             <input class="campo" aria-label="Motivo da diferença" value="@Motivo" disabled="@Travado" maxlength="@ConveniosAReceberService.TamanhoDoMotivo"
@@ -18,14 +16,12 @@
 </div>
 
 @code {
-    [Parameter] public DestinoDaDiferenca? Destino { get; set; }
-    [Parameter] public EventCallback<DestinoDaDiferenca?> DestinoChanged { get; set; }
+    [Parameter] public bool Glosa { get; set; }
+    [Parameter] public EventCallback<bool> GlosaChanged { get; set; }
     [Parameter] public string? Motivo { get; set; }
     [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
     [Parameter] public bool Travado { get; set; }
 
     // Cada grupo com o seu nome: dois na mesma página não se desmarcam.
     private readonly string _nome = $"destino-{Guid.NewGuid():N}";
-
-    private Task EscolherAsync(DestinoDaDiferenca? destino) => DestinoChanged.InvokeAsync(destino);
 }

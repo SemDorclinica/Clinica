@@ -5355,11 +5355,11 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     quita o mais antigo primeiro, previsto intocado) e Mesa (`PrevisaoDeRecebimentoDoMes.Montar`, tira do
     a apurar e depois do validado). Teste: `DemonstrativosDoMesTests`.
   - **Convênio que pagou menos (21/12/2026, Convênios › A receber)**: a diferença fica em aberto até alguém marcar
-    **glosa** ou **perda**, com motivo. A decisão mora na Configuração `DiferencasDosConveniosV1` (convênio + mês), com evento
-    próprio na Auditoria. ⚠️ Não é lançamento: não muda caixa, resultado nem repasse. Se o recurso for pago depois, a glosa
+    a **glosa**, com motivo. Ela mora num lugar só, a tabela `GlosaDoConvenioNoMes`, e só o `FechamentoDoMesService` grava nela:
+    marcada em Convênios, aparece em Contas a pagar/receber, e o contrário também. ⚠️ Não é lançamento: não muda caixa, resultado nem repasse. Se o recurso for pago depois, a glosa
     encolhe sozinha. Só dá para decidir depois de um pagamento parcial ou do vencimento. Vencimento do mês = último dia dele +
     prazo do convênio; "depois do envio da cobrança" e sem prazo não têm data e nunca ficam atrasados.
-    `ConveniosAReceberNaTela` (conta) e `ConveniosAReceberService` (decisão). Teste: `ConveniosAReceberTests`.
+    `ConveniosAReceberNaTela` (conta) e `ConveniosAReceberService` (leitura e as duas barreiras). Teste: `ConveniosAReceberTests`.
   - Não use `Baixado`, lote ou número de guia como condição para ter VALOR na Gestão. Guia/TISS ficam
     no setor Guias. Direção completa em `docs/gerente-v2-direcao.md`.
   - **A guia, na SemDor, serve só para COBRAR o paciente** de trazê-la (às vezes atende-se sem ela):

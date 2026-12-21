@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Servicos;
+using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
@@ -8,22 +9,14 @@ namespace Clinica.Application.Modelos;
 // CONVÊNIOS › A RECEBER (21/12/2026, nova Gestão): o que cada convênio deve, de que mês e até quando. Uma linha por
 // convênio e mês de atendimento. O produzido é atendimento realizado × tabela, o recebido é o pagamento registrado pelo
 // mês (a MESMA fonte dos Demonstrativos). Convênio que pagou menos deixa a diferença em aberto até alguém marcar a
-// glosa ou a perda; nada disso muda o repasse do profissional. Pura, com teste.
+// glosa (a mesma de Contas a pagar/receber); nada disso muda o repasse do profissional. Pura, com teste.
 // ============================================================================================
-
-public enum DestinoDaDiferenca { Glosa, Perda }
-
-/// <summary>A decisão gravada sobre o que o convênio não pagou de um mês: quanto saiu do a receber, por quê e por quem.</summary>
-public sealed record DiferencaEncerrada(DestinoDaDiferenca Destino, decimal Valor, string Motivo, DateTime Em, string Operador)
-{
-    public string Rotulo => Destino == DestinoDaDiferenca.Glosa ? "Glosa" : "Perda";
-}
 
 public enum SituacaoDoAReceber { PagouMenos, Atrasado, SemPreco, NoPrazo, PagouAMais, Encerrado, Pago }
 
 /// <summary>Um convênio num mês de atendimento.</summary>
 public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadOnlyList<AtendimentoNoDemonstrativo> Atendimentos,
-    IReadOnlyList<PagamentoDoConvenio> Pagamentos, DateOnly? VenceEm, string Prazo, DiferencaEncerrada? Encerrada, SituacaoDoAReceber Situacao)
+    IReadOnlyList<PagamentoDoConvenio> Pagamentos, DateOnly? VenceEm, string Prazo, IReadOnlyList<GlosaDoConvenioNoMes> Glosas, SituacaoDoAReceber Situacao)
 {
     public string Convenio => CatalogoConvenios.NomeOuCodigo(ConvenioCodigo);
     public string Chave => $"{ConvenioCodigo}|{Mes:yyyy-MM}";
@@ -32,10 +25,10 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
     public int SemPreco => Atendimentos.Count(a => a.SemPreco);
     public int ComPreco => Atendimentos.Count - SemPreco;
 
-    /// <summary>O que faltou do produzido, antes da decisão. Pagar a mais não vira falta negativa.</summary>
+    /// <summary>O que faltou do produzido, antes da glosa. Pagar a mais não vira falta negativa.</summary>
     public decimal Falta => Math.Max(0m, Produzido - Recebido);
-    /// <summary>O que a glosa ou a perda tirou: nunca mais do que falta, porque o recurso pago depois diminui a glosa.</summary>
-    public decimal Baixado => Math.Min(Encerrada?.Valor ?? 0m, Falta);
+    /// <summary>O que a glosa tirou: nunca mais do que falta, porque o recurso pago depois diminui a glosa.</summary>
+    public decimal Baixado => Math.Min(Glosas.Sum(g => g.Valor), Falta);
     /// <summary>O que ainda se espera receber.</summary>
     public decimal Aberto => Falta - Baixado is var a && a > ConveniosAReceberNaTela.Tolerancia ? a : 0m;
     /// <summary>Recebido menos produzido; sem nada recebido não há diferença, há espera.</summary>
@@ -44,7 +37,7 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
     public decimal? MediaPorAtendimento => ComPreco > 0 ? Math.Round(Atendimentos.Where(a => !a.SemPreco).Sum(a => a.Previsto) / ComPreco, 2, MidpointRounding.AwayFromZero) : null;
 
     public bool PedeAcao => SemPreco > 0 || Situacao is SituacaoDoAReceber.PagouMenos or SituacaoDoAReceber.Atrasado;
-    /// <summary>Pode decidir a diferença: há o que baixar, e o convênio já pagou parte ou passou do prazo.</summary>
+    /// <summary>Pode marcar a glosa: há o que baixar, e o convênio já pagou parte ou passou do prazo.</summary>
     public bool PodeDecidir => Aberto > 0m && Situacao is SituacaoDoAReceber.PagouMenos or SituacaoDoAReceber.Atrasado;
 }
 
@@ -86,11 +79,12 @@ public static class ConveniosAReceberNaTela
 
     public static PainelDoAReceber Montar(DateOnly mes, DateOnly hoje, IEnumerable<AtendimentoNoDemonstrativo> atendimentos,
         IEnumerable<PagamentoDoConvenio> pagamentos, IReadOnlyDictionary<string, PrazoDePagamento> prazos,
-        IReadOnlyDictionary<string, DiferencaEncerrada> encerradas)
+        IEnumerable<GlosaDoConvenioNoMes> glosas)
     {
         var doMes = Primeiro(mes);
         var porAtendimento = atendimentos.ToLookup(a => ChaveDe(a.ConvenioCodigo, a.Data), StringComparer.OrdinalIgnoreCase);
         var porPagamento = pagamentos.ToLookup(p => ChaveDe(p.ConvenioCodigo, p.Competencia), StringComparer.OrdinalIgnoreCase);
+        var porGlosa = glosas.ToLookup(g => ChaveDe(g.ConvenioCodigo, g.Mes), StringComparer.OrdinalIgnoreCase);
         var linhas = porAtendimento.Select(g => (g.Key, g.First().ConvenioCodigo, Mes: Primeiro(g.First().Data)))
             .Concat(porPagamento.Select(g => (g.Key, g.First().ConvenioCodigo, Mes: Primeiro(g.First().Competencia))))
             .DistinctBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
@@ -100,7 +94,7 @@ public static class ConveniosAReceberNaTela
                 var linha = new LinhaDoAReceber(x.ConvenioCodigo, x.Mes,
                     porAtendimento[x.Key].OrderBy(a => a.Data).ThenBy(a => a.Paciente, StringComparer.Create(PtBr, true)).ToList(),
                     porPagamento[x.Key].OrderBy(p => p.RecebidoEm ?? p.Competencia).ToList(),
-                    VenceEm(x.Mes, prazo), TextoDoPrazo(prazo), encerradas.GetValueOrDefault(x.Key), SituacaoDoAReceber.Pago);
+                    VenceEm(x.Mes, prazo), TextoDoPrazo(prazo), porGlosa[x.Key].ToList(), SituacaoDoAReceber.Pago);
                 return linha with { Situacao = Situacao(linha, hoje) };
             })
             .ToList();
