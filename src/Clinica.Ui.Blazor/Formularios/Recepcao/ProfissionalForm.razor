@@ -71,9 +71,9 @@
                 </div>
             </div>
 
-            <section class="secao-form eq-registro-guias" aria-label="Registro para guias de convênio (padrão ANS)" data-registro-guias>
-                <h3>Registro para guias de convênio (padrão ANS)</h3>
-                <p class="campo-dica">O que a operadora pede do profissional executante na guia. Opcional — preencha para quem atende convênio, e a guia da baixa já vem pronta. O "Conselho e registro" acima continua sendo o que sai nos documentos.</p>
+            <section class="secao-form eq-registro-guias" aria-label="Registro para o convênio (padrão ANS)" data-registro-guias>
+                <h3>Registro para o convênio (padrão ANS)</h3>
+                <p class="campo-dica">O que a operadora pede do profissional executante. Opcional: preencha para quem atende convênio. O "Conselho e registro" acima continua sendo o que sai nos documentos.</p>
                 @if (Proposta is { } proposta)
                 {
                     <Aviso Tom="info" Texto="@RegistroDoProfissionalParaGuias.FraseDaProposta(proposta, _registro)">
@@ -154,7 +154,7 @@
             {
                 <div class="secao-form">
                     <h3>Convênios que NÃO atende</h3>
-                    <p class="campo-dica">Sem nada marcado, atende por todos. Ao marcar um horário deste profissional para paciente de um convênio marcado aqui, o sistema já propõe o atendimento como PARTICULAR (sem guia, com o preço da tabela) — quem marca ainda pode trocar.</p>
+                    <p class="campo-dica">Sem nada marcado, atende por todos. Ao marcar um horário deste profissional para paciente de um convênio marcado aqui, o sistema já propõe o atendimento como PARTICULAR (com o preço da tabela) — quem marca ainda pode trocar.</p>
                     <div class="pf-convenios">
                         @foreach (var c in _convenios)
                         {
@@ -543,7 +543,7 @@
         if (!int.TryParse(_ordem?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var ordem)) ordem = 0;
         if (ErrosDoRegistro.Values.FirstOrDefault() is { } erroDoRegistro)
         {
-            _mensagem = $"Registro para guias de convênio: {erroDoRegistro}";
+            _mensagem = $"Registro para o convênio: {erroDoRegistro}";
             return;
         }
 

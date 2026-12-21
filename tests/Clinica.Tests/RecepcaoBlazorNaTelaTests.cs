@@ -27,16 +27,14 @@ public sealed class RecepcaoBlazorNaTelaTests
     };
 
     [Fact]
-    public void A_guia_que_libera_depois_vira_pendencia_com_a_data()
+    public void A_linha_do_lancamento_diz_quem_lancou_e_nao_fala_de_guia()
     {
         var l = LancamentosNaTela.Montar(Atendimento(
             new CodigoFaturamento { DataPrevistaFaturamento = Hoje },
             new CodigoFaturamento { DataPrevistaFaturamento = Hoje.AddDays(1) }));
 
-        Assert.Equal("2 guias", l.Guias);
-        Assert.Equal(2, l.QuantidadeGuias);
-        Assert.True(l.TemPendencia);
-        Assert.Equal("1 libera(m) a partir de 15/10", l.Pendencia);
+        Assert.DoesNotContain(LancamentosNaTela.CabecalhoCsv, c => c.Contains("guia", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(LancamentosNaTela.CabecalhoCsv.Count, LancamentosNaTela.LinhaCsv(l).Count);
         Assert.Equal("por Ana às 14:32", l.Lancamento);
         Assert.Equal("Ana", l.Operador);
         Assert.Equal("14/10", l.DataRotulo);
@@ -44,22 +42,12 @@ public sealed class RecepcaoBlazorNaTelaTests
     }
 
     [Fact]
-    public void Particular_sem_guia_nao_diz_todas_liberadas()
-    {
-        var l = LancamentosNaTela.Montar(Atendimento(new CodigoFaturamento { Status = StatusCodigo.NaoAplicavel, DataPrevistaFaturamento = Hoje }));
-        Assert.Equal("sem guia", l.Guias);
-        Assert.Equal("nada vai ao convênio", l.Pendencia);
-        Assert.False(l.TemPendencia);
-    }
-
-    [Fact]
-    public void Guia_ja_baixada_nao_e_pendencia_e_sem_operador_vira_opcao_de_filtro()
+    public void Sem_operador_vira_opcao_de_filtro()
     {
         var a = Atendimento(new CodigoFaturamento { DataPrevistaFaturamento = Hoje.AddDays(1), DataBaixa = Hoje });
         a.LancadoPor = null;
         a.Numero = null;
         var l = LancamentosNaTela.Montar(a);
-        Assert.Equal("todas liberadas", l.Pendencia);
         Assert.Equal(LancamentosNaTela.SemRegistroDeOperador, l.Operador);
         Assert.Equal("sem registro de quem lançou", l.Lancamento);
         Assert.Equal("#7", l.Numero);
@@ -87,21 +75,19 @@ public sealed class RecepcaoBlazorNaTelaTests
     public void Filtro_e_opcoes_e_escolha_que_sumiu_volta_a_Todos()
     {
         var a = LancamentosNaTela.Montar(Atendimento(new CodigoFaturamento { DataPrevistaFaturamento = Hoje.AddDays(1) }));
-        var b = a with { AtendimentoId = 8, Operador = "Bruno", TemPendencia = false, Convenio = "Amil" };
+        var b = a with { AtendimentoId = 8, Operador = "Bruno", Convenio = "Amil" };
         var linhas = new[] { a, b };
 
         Assert.True(LancamentosNaTela.Passa(b, FiltroLancamentos.Nenhum));
-        Assert.False(LancamentosNaTela.Passa(b, FiltroLancamentos.Nenhum with { SomenteComPendencia = true }));
-        Assert.False(LancamentosNaTela.Passa(a, new FiltroLancamentos(LancamentosNaTela.Todos, null, "Bruno", false)));
-        Assert.True(new FiltroLancamentos(null, null, "Bruno", false).Ativo);
-        Assert.False(new FiltroLancamentos(LancamentosNaTela.Todos, LancamentosNaTela.Todos, null, false).Ativo);
+        Assert.False(LancamentosNaTela.Passa(a, new FiltroLancamentos(LancamentosNaTela.Todos, null, "Bruno")));
+        Assert.True(new FiltroLancamentos(null, null, "Bruno").Ativo);
+        Assert.False(new FiltroLancamentos(LancamentosNaTela.Todos, LancamentosNaTela.Todos, null).Ativo);
 
         var opcoes = LancamentosNaTela.Opcoes(linhas.Select(l => l.Operador));
         Assert.Equal([LancamentosNaTela.Todos, "Ana", "Bruno"], opcoes);
         Assert.Equal(LancamentosNaTela.Todos, LancamentosNaTela.Preservar("Carla", opcoes));
         Assert.Equal("Ana", LancamentosNaTela.Preservar("Ana", opcoes));
         Assert.Equal("1 de 2 atendimento(s)", LancamentosNaTela.Resumo(1, 2));
-        Assert.Equal(1, LancamentosNaTela.ComPendencia(linhas));
     }
 
     [Fact]
@@ -119,7 +105,8 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Null(EstornoNaTela.RotuloInsumo(simples));
         Assert.Null(EstornoNaTela.ConsultaRenovada(simples));
         Assert.Null(EstornoNaTela.Horario(simples));
-        Assert.Equal("2 guias serão anuladas (ficam no histórico, marcadas como estornadas).", EstornoNaTela.Guias(simples));
+        Assert.Equal("2 procedimentos registrados serão anulados (ficam no histórico, marcados como estornados).", EstornoNaTela.Procedimentos(simples));
+        Assert.Equal("O procedimento registrado será anulado (fica no histórico, marcado como estornado).", EstornoNaTela.Procedimentos(simples with { GuiasAnulaveis = 1 }));
         Assert.False(EstornoNaTela.PodeEstornar(simples, " ", temPermissao: true));
         Assert.False(EstornoNaTela.PodeEstornar(simples, "engano", temPermissao: false));
         Assert.True(EstornoNaTela.PodeEstornar(simples, "engano", temPermissao: true));
@@ -130,7 +117,7 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Contains("14/10/2026", EstornoNaTela.ConsultaRenovada(completo));
         Assert.NotNull(EstornoNaTela.Horario(completo));
 
-        var recusado = simples with { Impedimento = "A guia já foi baixada." };
+        var recusado = simples with { Impedimento = "O Faturamento já tratou o procedimento." };
         Assert.False(EstornoNaTela.PodeEstornar(recusado, "engano", temPermissao: true));
     }
 

@@ -589,7 +589,7 @@
         if (string.IsNullOrWhiteSpace(motivo)) return;
         if (!await Dialogos.ConfirmarAsync("Anonimizar cadastro",
                 $"Nome, documento, telefone, carteirinha, nascimento e foto de {_nome} serão apagados e NÃO voltam.\n\n"
-                + "O prontuário FICA: sessões, evoluções, guias e documentos continuam guardados, sem dono identificável. "
+                + "O prontuário FICA: sessões, evoluções e documentos continuam guardados, sem dono identificável. "
                 + "A guarda do prontuário é obrigação legal do profissional de saúde, e a LGPD a preserva expressamente (art. 16, II).\n\nConfirmar?",
                 perigoso: true)) return;
         try

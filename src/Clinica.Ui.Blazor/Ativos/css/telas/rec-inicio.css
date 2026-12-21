@@ -72,7 +72,7 @@
   border-top:1px solid var(--borda);background:var(--cinza-50)}
 .rec-aniversario-texto{flex:1;min-width:0;color:var(--cinza-700);line-height:1.35}
 
-/* ---------- As listas que abrem por cima (guias e aniversariantes) ---------- */
+/* ---------- As listas que abrem por cima (aniversariantes) ---------- */
 .rec-lista-modal{list-style:none;margin:0;padding:0;border:1px solid var(--borda);border-radius:var(--radius-control)}
 .rec-lista-modal li{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--cinza-100)}
 .rec-lista-modal li:last-child{border-bottom:0}

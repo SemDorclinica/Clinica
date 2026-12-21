@@ -741,14 +741,14 @@ public class CasalTests : IDisposable
     // ==================== as telas (fatia 1b) ====================
 
     [Fact]
-    public void O_quadro_do_total_diz_quanto_em_nome_de_quem_e_quantas_guias()
+    public void O_quadro_do_total_diz_quanto_em_nome_de_quem_e_quem_vai_pelo_convenio()
     {
         var particular = CasalNaTela.Resumo(true, "Cecília Moura Brandão", "Rafael Teles Brandão", true, true, 700m);
         particular.Rotulo.Should().Be("Casal · particular");
         particular.Destaque.Should().Be("R$ 700,00");
         particular.Partes.Should().Be("350,00 + 350,00");
         particular.Consequencia.Should().Be(
-            "Ao marcar: nada no caixa ainda. No Finalizar, 1 lançamento de R$ 700,00 em nome de Cecília. Nenhuma guia.");
+            "Ao marcar: nada no caixa ainda. No Finalizar, 1 lançamento de R$ 700,00 em nome de Cecília.");
 
         CasalNaTela.Resumo(false, "Cecília", "Rafael", true, true, 700m).Consequencia
             .Should().StartWith("Ao lançar: 1 lançamento de R$ 700,00 em nome de Cecília, agora.");
@@ -757,17 +757,19 @@ public class CasalTests : IDisposable
         var misto = CasalNaTela.Resumo(true, "Cecília", "Rafael", false, true, 700m);
         misto.Rotulo.Should().Be("Casal misto");
         misto.Total.Should().Be(350m);
-        misto.Consequencia.Should().Contain("em nome de Rafael").And.Contain("1 guia, na carteirinha de Cecília");
+        misto.Consequencia.Should().Contain("em nome de Rafael").And.Contain("Cecília vai pelo convênio.");
 
         var plano = CasalNaTela.Resumo(true, "Cecília", "Rafael", false, false, 700m);
-        plano.Destaque.Should().Be("2 guias");
-        plano.Consequencia.Should().Be("Ao marcar: nada no caixa. 2 guias, uma por carteirinha.");
+        plano.Destaque.Should().Be("pelo convênio");
+        plano.Consequencia.Should().Be("Ao marcar: nada no caixa. Os dois vão pelo convênio.");
+        foreach (var r in new[] { particular, misto, plano })
+            (r.Destaque + " " + r.Consequencia).Should().NotContainEquivalentOf("guia");
 
         CasalNaTela.Resumo(true, "Cecília", "Rafael", true, true, null).Consequencia
             .Should().Contain("não está na tabela", "sem preço não se promete valor no caixa");
         // No horário novo com o "Recebido agora" ligado, o dinheiro entra na marcação: a frase não diz "nada no caixa".
         CasalNaTela.Resumo(true, "Cecília", "Rafael", true, true, 700m, recebidoAgora: true).Consequencia
-            .Should().Be("Ao marcar: o valor recebido no balcão entra no caixa agora, no horário de Cecília. Nenhuma guia.");
+            .Should().Be("Ao marcar: o valor recebido no balcão entra no caixa agora, no horário de Cecília.");
     }
 
     [Fact]
@@ -785,7 +787,7 @@ public class CasalTests : IDisposable
         var renovacao = AtendimentoService.PrefixoRenovacao + " a consulta vale 30 dias.";
         CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular, renovacao, AtendimentoService.AvisoParticular],
                 "Cecília Moura Brandão", "Rafael Teles Brandão", true, true)
-            .Should().Equal("Atendimento particular para os dois: não há guia a faturar. O registro das sessões fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.", renovacao);
+            .Should().Equal("Atendimento particular para os dois: não vai ao convênio. O registro das sessões fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.", renovacao);
         CasalNaTela.AvisosDoCasal([AtendimentoService.AvisoParticular], "Cecília", "Rafael Teles", false, true).Single()
             .Should().StartWith("Atendimento particular para Rafael:");
         AtendimentoDoBalcaoNaTela.TomDoAviso(renovacao).Should().Be("tom-info");
@@ -814,8 +816,8 @@ public class CasalTests : IDisposable
         CasalNaTela.FormaInicialDoParceiro(comPlano, titularParticular: true).Should().BeTrue();
         CasalNaTela.ParceiroEhParticular(semPlano, escolheuParticular: false).Should().BeTrue("ficha sem plano é sempre particular");
         CasalNaTela.RotuloDaGuia(true, true).Should().Be(CasalNaTela.ClassificarComo);
-        CasalNaTela.RotuloDaGuia(false, true).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
-        CasalNaTela.GuiasDoCasal("Cecília", "Rafael", false, true).Should().Be("1 (Cecília)");
+        CasalNaTela.RotuloDaGuia(false, true).Should().Be(CasalNaTela.ClassificarComo, "pelo plano também não se fala de guia");
+        CasalNaTela.DicaDaGuia(false, true, "Amil").Should().NotContainEquivalentOf("guia");
     }
 
     [Fact]
@@ -827,13 +829,13 @@ public class CasalTests : IDisposable
 
         AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, horaValida: false, false, false, false,
                 casal: Casal(semParceiro: true))!.Onde.Should().Be(OndeFalta.Casal);
-        // Particular não tem guia: o que falta é CLASSIFICAR (QA do Design).
+        // O que falta é CLASSIFICAR, no particular e pelo plano (dez/2026).
         var soRafael = AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false,
             casal: Casal(parceiroSemGuia: true))!;
         soRafael.Botao.Should().Be("Falta: classificar Rafael");
         soRafael.Mensagem.Should().Contain("Rafael").And.Contain("Classificar como");
         AtendimentoDoBalcaoNaTela.OQueFalta(true, false, true, false, false, true, false, false, false,
-            casal: Casal(parceiroSemGuia: true, parceiroParticular: false))!.Botao.Should().Be("Falta: a guia de Rafael");
+            casal: Casal(parceiroSemGuia: true, parceiroParticular: false))!.Botao.Should().Be("Falta: classificar Rafael");
         // No casal o botão diz TODAS as faltas, na ordem da tela; a frase do clique é a da primeira.
         var duas = AtendimentoDoBalcaoNaTela.OQueFalta(false, false, true, false, false, true, semProfissional: true, false, false,
             casal: Casal(parceiroSemGuia: true))!;

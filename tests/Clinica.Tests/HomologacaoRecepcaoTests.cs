@@ -97,9 +97,9 @@ public class HomologacaoRecepcaoTests
     public void D4_marcacao_particular_nao_promete_guia()
     {
         var quando = new DateTime(2026, 12, 10, 10, 0, 0);
-        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, null, particular: true)
-            .Should().Contain("não há guia").And.NotContain("A guia nasce");
-        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, null).Should().Contain("A guia nasce");
+        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, atendimentoRegistrado: false, particular: true)
+            .Should().Contain("Atendimento particular").And.NotContain("guia");
+        AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(quando, atendimentoRegistrado: false).Should().NotContain("guia");
     }
 
     // ── D8: comprovante do casal — nomes no mesmo formato e PDF sem espaço nem acento ─────────────

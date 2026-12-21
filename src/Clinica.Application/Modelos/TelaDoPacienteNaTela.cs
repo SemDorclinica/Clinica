@@ -193,7 +193,7 @@ public static class TelaDoPacienteNaTela
     /// </summary>
     public static string? SeloDeSessaoParticular(Agendamento? horario)
         => horario is not null && SessaoParticular.ApesarDoConvenio(horario.Paciente, horario.Particular)
-            ? "Este atendimento é PARTICULAR — sem guia do convênio"
+            ? "Este atendimento é PARTICULAR, cobrado no caixa"
             : null;
 
     /// <summary>
@@ -246,7 +246,7 @@ public sealed record SessaoDoAtendimentoNaTela(
                        + (horario.FimAtendimentoEm is { } fim ? $" às {fim:HH\\:mm}" : "")
                        + (duracao is null ? "" : $" · durou {duracao} min");
         else if (horario.Status == StatusAgendamento.Realizado)
-            situacao = "Guias geradas · registro clínico em aberto";
+            situacao = "Atendimento registrado · registro clínico em aberto";
         else if (encerrada)
             situacao = $"Conclusão pendente — encerrado às {horario.FimAtendimentoEm:HH\\:mm}"
                        + (duracao is null ? "" : $" · durou {duracao} min");

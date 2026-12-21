@@ -398,7 +398,7 @@ public static class FinalizacaoDaSessao
     public const string PerguntaGerenteTitulo = "Concluir a sessão registrada?";
 
     public const string PerguntaGerente =
-        "A conclusão usa a evolução já salva e gera as guias aplicáveis. Se você editou o texto, volte e use "
+        "A conclusão usa a evolução já salva e registra o atendimento. Se você editou o texto, volte e use "
         + "Salvar sessão antes de concluir. A enfermagem poderá registrar depois na mesma sessão.";
 
     public const string PassagemTitulo = "Há uma passagem de enfermagem não registrada";
@@ -425,12 +425,16 @@ public static class FinalizacaoDaSessao
         + "conclui pela agenda do dia. Você também pode tentar finalizar novamente.";
 
     /// <summary>O desfecho da conclusão, com os recados do lançamento (a NC reaberta) junto.</summary>
-    public static string Concluida(int guiasGeradas, IReadOnlyList<string> recados)
+    /// <remarks>
+    /// <paramref name="procedimentosRegistrados"/> é quantos registros internos do procedimento a conclusão
+    /// gravou: zero é o particular. A frase não conta nem cita guia (dez/2026).
+    /// </remarks>
+    public static string Concluida(int procedimentosRegistrados, IReadOnlyList<string> recados)
     {
         var junto = recados.Count > 0 ? " · " + string.Join(" · ", recados) : string.Empty;
-        return guiasGeradas == 0
-            ? "Sessão concluída — particular, sem guia a faturar." + junto
-            : $"Sessão concluída — {guiasGeradas} guia(s) no faturamento." + junto;
+        return procedimentosRegistrados == 0
+            ? "Sessão concluída, atendimento particular." + junto
+            : "Sessão concluída e atendimento registrado." + junto;
     }
 
     /// <summary>A falha da conclusão: se a evolução já estava salva, a frase diz como retomar.</summary>
@@ -475,7 +479,7 @@ public static class FinalizacaoDaSessao
 
     public const string PerguntaGerenteSalva =
         "Há texto nesta evolução que ainda não foi salvo. Ele será gravado em seu nome e, em seguida, a sessão é "
-        + "concluída com as guias aplicáveis. A enfermagem poderá registrar depois na mesma sessão.";
+        + "concluída e o atendimento registrado. A enfermagem poderá registrar depois na mesma sessão.";
 
     public const string GerenteNaoPodeSalvar =
         "Há texto na evolução que não foi salvo, e o seu acesso não inclui “Escrever no prontuário”. A sessão NÃO foi "
@@ -483,7 +487,7 @@ public static class FinalizacaoDaSessao
 
     /// <summary>A orientação do Gerente quando o atendimento ainda não foi encerrado.</summary>
     public const string OrientacaoGerente =
-        "Use Concluir sessão para encerrar o atendimento já registrado e gerar as guias. Se editou a evolução, salve antes.";
+        "Use Concluir sessão para encerrar o atendimento já registrado. Se editou a evolução, salve antes.";
 }
 
 /// <summary>Como o finalizar trata a folha (<see cref="FinalizacaoDaSessao.Modo"/>).</summary>

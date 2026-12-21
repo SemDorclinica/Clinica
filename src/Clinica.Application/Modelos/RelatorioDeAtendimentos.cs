@@ -30,9 +30,6 @@ public sealed record FiltroRelatorioAtendimentos(
         => Situacoes is { Count: > 0 } s ? s : RelatorioDeAtendimentosRegras.SituacoesPadrao;
 }
 
-/// <summary>Uma guia (código de faturamento) do atendimento, como sai do banco.</summary>
-public sealed record GuiaDoRelatorio(TipoCodigo Tipo, OrdemCodigo Ordem, StatusCodigo Status, string? NumeroGuia, DateOnly? DataBaixa);
-
 /// <summary>
 /// A linha como sai do banco — só colunas, sem regra (o nome do convênio, a modalidade pelo catálogo e o
 /// particular são do <see cref="RelatorioDeAtendimentosRegras"/>). Nada clínico: nem evolução, nem diagnóstico.
@@ -52,8 +49,7 @@ public sealed record LinhaBrutaRelatorioAtendimento(
     string? EspecialidadeCodigo,
     string? Profissional,
     StatusAgendamento Situacao,
-    string? NumeroAtendimento,
-    IReadOnlyList<GuiaDoRelatorio> Guias);
+    string? NumeroAtendimento);
 
 /// <summary>Uma linha do relatório, pronta para a tela e para a planilha.</summary>
 public sealed record LinhaRelatorioAtendimento(
@@ -68,12 +64,9 @@ public sealed record LinhaRelatorioAtendimento(
     string? Especialidade,
     string? Profissional,
     StatusAgendamento Situacao,
-    string? NumeroAtendimento,
-    IReadOnlyList<GuiaDoRelatorio> Guias)
+    string? NumeroAtendimento)
 {
     public string SituacaoTexto => RelatorioDeAtendimentosRegras.Situacao(Situacao);
-    public string GuiasTexto => RelatorioDeAtendimentosRegras.GuiasTexto(Guias);
-    public string BaixaTexto => RelatorioDeAtendimentosRegras.BaixaTexto(Guias);
 }
 
 /// <summary>O relatório: o filtro e as linhas, com os dois totais que a lista mostra.</summary>
@@ -154,34 +147,15 @@ public static class RelatorioDeAtendimentosRegras
             string.IsNullOrWhiteSpace(b.Carteirinha) ? null : b.Carteirinha.Trim(),
             CatalogoModalidades.Nome(b.ModalidadeCodigo, b.ModalidadeFamilia),
             especialidade is null ? null : CatalogoEspecialidades.Nome(especialidade),
-            b.Profissional, b.Situacao, b.NumeroAtendimento,
-            b.Guias.OrderBy(g => g.Ordem).ToList());
+            b.Profissional, b.Situacao, b.NumeroAtendimento);
     }
 
     /// <summary>
     /// O convênio pedido no filtro, depois do banco: "Particular" pega a marca do horário e a ficha cujo
-    /// convênio não gera guia; um convênio pega só quem NÃO foi atendido como particular.
+    /// convênio é particular no catálogo; um convênio pega só quem NÃO foi atendido como particular.
     /// </summary>
     public static bool BateConvenio(LinhaRelatorioAtendimento linha, string? convenio)
         => string.IsNullOrWhiteSpace(convenio) || (convenio == Particular ? linha.Particular : !linha.Particular);
-
-    /// <summary>"Consulta · 1º (nº 123456); Consulta · 2º" — as guias do atendimento.</summary>
-    public static string GuiasTexto(IReadOnlyList<GuiaDoRelatorio> guias)
-        => guias.Count == 0 ? string.Empty
-            : string.Join("; ", guias.Select(g => $"{RotulosEnum.De(g.Tipo)} · {RotulosEnum.De(g.Ordem)}"
-                + (string.IsNullOrWhiteSpace(g.NumeroGuia) ? string.Empty : $" (nº {g.NumeroGuia.Trim()})")));
-
-    /// <summary>"Baixada em 05/11"; "1 de 2 baixadas"; "Em aberto"; vazio sem guia.</summary>
-    public static string BaixaTexto(IReadOnlyList<GuiaDoRelatorio> guias)
-    {
-        var cobraveis = guias.Where(g => g.Status is StatusCodigo.Aberto or StatusCodigo.Baixado).ToList();
-        if (cobraveis.Count == 0) return guias.Count == 0 ? string.Empty : "Sem guia a baixar";
-        var baixadas = cobraveis.Where(g => g.Status == StatusCodigo.Baixado).ToList();
-        if (baixadas.Count == 0) return "Em aberto";
-        if (baixadas.Count < cobraveis.Count) return $"{baixadas.Count} de {cobraveis.Count} baixadas";
-        var ultima = baixadas.Max(g => g.DataBaixa);
-        return ultima is { } d ? $"Baixada em {d.ToString("dd/MM/yyyy", PtBr)}" : "Baixada";
-    }
 
     // ==================== a planilha ====================
 
@@ -189,10 +163,10 @@ public static class RelatorioDeAtendimentosRegras
     public static IReadOnlyList<string> Colunas { get; } =
     [
         "Data", "Hora", "Paciente", "Convênio", "Carteirinha", "Modalidade / tipo", "Especialidade",
-        "Profissional", "Situação", "Nº do atendimento", "Guias / códigos", "Qtd. de guias", "Status da baixa"
+        "Profissional", "Situação", "Nº do atendimento"
     ];
 
-    /// <summary>A linha da planilha com o TIPO de cada célula: data como data, hora como hora, quantidade como número.</summary>
+    /// <summary>A linha da planilha com o TIPO de cada célula: data como data e hora como hora.</summary>
     public static IReadOnlyList<CelulaXlsx> Celulas(LinhaRelatorioAtendimento l) =>
     [
         CelulaXlsx.Data(DateOnly.FromDateTime(l.DataHora)),
@@ -204,10 +178,7 @@ public static class RelatorioDeAtendimentosRegras
         CelulaXlsx.Texto(l.Especialidade),
         CelulaXlsx.Texto(l.Profissional),
         CelulaXlsx.Texto(l.SituacaoTexto),
-        CelulaXlsx.Texto(l.NumeroAtendimento),
-        CelulaXlsx.Texto(l.GuiasTexto),
-        CelulaXlsx.Numero(l.Guias.Count),
-        CelulaXlsx.Texto(l.BaixaTexto)
+        CelulaXlsx.Texto(l.NumeroAtendimento)
     ];
 
     public static string NomeArquivo(FiltroRelatorioAtendimentos f)

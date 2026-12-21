@@ -675,14 +675,14 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                             usuarioId: SessaoUsuario.Atual.UsuarioId, permitirEnfermagemPosterior: true);
                     _atendimentoId = fim.Atendimento.Id;
                     var quantidade = fim.Atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel);
-                    Mensagem = "Sessão salva e concluída" + (quantidade switch { 0 => ".", 1 => "; 1 guia aplicável.", _ => $"; {quantidade} guias aplicáveis." })
+                    Mensagem = "Sessão salva e concluída" + (quantidade == 0 ? "." : ", atendimento registrado.")
                                + " A enfermagem pode registrar depois na mesma sessão."
                                + (fim.Avisos.Count > 0 ? " " + string.Join(" · ", fim.Avisos) : string.Empty);
                 }
                 catch (Exception ex)
                 {
-                    Clinica.Application.Diagnostico.Registrar("Evolução salva; conclusão e guias pendentes", ex);
-                    Mensagem = "A evolução foi salva, mas a conclusão e as guias ficaram pendentes: " + ex.Message;
+                    Clinica.Application.Diagnostico.Registrar("Evolução salva; conclusão pendente", ex);
+                    Mensagem = "A evolução foi salva, mas a conclusão ficou pendente: " + ex.Message;
                     MensagemEhErro = true;
                     // Sem voltar daqui: a evolução está no prontuário, e a releitura abaixo põe
                     // as anteriores e a curva da dor em dia com ela.

@@ -14,11 +14,11 @@ public class SelosDaFilaTests
 {
     private static IReadOnlyList<SeloFila> Montar(
         EtapaFila etapa = EtapaFila.Aguardando,
-        bool termo = false, bool termoAConferir = false, bool guia = false,
+        bool termo = false, bool termoAConferir = false,
         int? usadas = null, int? contratadas = null,
         int? atraso = null, DateTime? encerradoEm = null)
         => SelosDaFila.Montar(
-            etapa, termo, termoAConferir, guia, usadas, contratadas, atraso, encerradoEm);
+            etapa, termo, termoAConferir, usadas, contratadas, atraso, encerradoEm);
 
     [Fact]
     public void Sem_nada_a_dizer_nao_ha_selo()
@@ -27,12 +27,12 @@ public class SelosDaFilaTests
     [Fact]
     public void A_ordem_e_fixa_impede_cobra_estado()
     {
-        var selos = Montar(termo: true, guia: true, atraso: 12);
+        var selos = Montar(termo: true, usadas: 9, contratadas: 10, atraso: 12);
 
-        Assert.Equal(["Termo pendente", "Guia pendente", "Atrasado 12 min"],
+        Assert.Equal(["Termo pendente", "Última do pacote", "Atrasado 12 min"],
             selos.Select(s => s.Texto).ToArray());
         Assert.Equal(TomDoSelo.Erro, selos[0].Tom);
-        Assert.Equal(TomDoSelo.Erro, selos[1].Tom);
+        Assert.Equal(TomDoSelo.Aviso, selos[1].Tom);
         Assert.Equal(TomDoSelo.Aviso, selos[2].Tom);
     }
 
@@ -62,9 +62,9 @@ public class SelosDaFilaTests
     [Fact]
     public void Nunca_passa_de_tres_e_o_que_sai_e_o_de_menor_peso()
     {
-        // Quatro candidatos: termo, guia, última do pacote e atraso. O atraso é o 3º
+        // Quatro candidatos: os dois termos, última do pacote e atraso. O atraso é o 3º
         // degrau e fica de fora — o que impede e o que cobra vêm antes do estado.
-        var selos = Montar(termo: true, guia: true, usadas: 9, contratadas: 10, atraso: 5);
+        var selos = Montar(termo: true, termoAConferir: true, usadas: 9, contratadas: 10, atraso: 5);
 
         Assert.Equal(SelosDaFila.Maximo, selos.Count);
         Assert.DoesNotContain(selos, s => s.Texto.StartsWith("Atrasado"));
@@ -123,9 +123,17 @@ public class SelosDaFilaTests
     }
 
     [Fact]
+    public void Guia_pendente_nao_vira_selo()
+    {
+        // 21/12/2026, o dono: "Guia não é baseamento para nada." A fila não cobra guia.
+        var selos = Montar(termo: true, usadas: 9, contratadas: 10, atraso: 5);
+        Assert.DoesNotContain(selos, s => s.Texto.Contains("Guia", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Todo_selo_tem_dica_escrita()
     {
-        var selos = Montar(etapa: EtapaFila.EmAtendimento, termo: true, guia: true,
+        var selos = Montar(etapa: EtapaFila.EmAtendimento, termo: true, usadas: 9, contratadas: 10,
             encerradoEm: new DateTime(2026, 9, 4, 14, 32, 0));
 
         Assert.All(selos, s => Assert.False(string.IsNullOrWhiteSpace(s.Dica)));

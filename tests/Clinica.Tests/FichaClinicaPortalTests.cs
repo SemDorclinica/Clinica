@@ -31,8 +31,9 @@ public sealed partial class AtendimentoTabletTests
         Assert.Equal("Sessão concluída", concluida.Situacao);
         Assert.NotNull(concluida.AtendimentoId);
         Assert.NotNull(concluida.EvolucaoId);
-        Assert.True(concluida.Guias > 0);
-        Assert.Equal(await db.Codigos.CountAsync(c => c.AtendimentoId == concluida.AtendimentoId), concluida.Guias);
+        // O registro interno do procedimento nasce na conclusão (é ele que conta o atendido no valor),
+        // mesmo que a ficha não mostre mais guia.
+        Assert.True(await db.Codigos.CountAsync(c => c.AtendimentoId == concluida.AtendimentoId) > 0);
         Assert.Single(await new ProntuarioService(leitor).DoPacienteAsync(horario.PacienteId));
         Assert.Single(await db.Atendimentos.Where(a => a.PacienteId == horario.PacienteId).ToListAsync());
     }
@@ -94,12 +95,11 @@ public sealed partial class AtendimentoTabletTests
 public sealed class SituacaoSessaoNaFichaTests
 {
     [Fact]
-    public void Guias_antecipadas_nao_significam_sessao_concluida()
+    public void Atendimento_antecipado_nao_significa_sessao_concluida()
     {
         var linha = new SessaoNaFichaPaciente(1, new DateTime(2026, 9, 17), "Profissional", default,
-            null, null, StatusAgendamento.Agendado, null, null, 10, "AT-10", null, null, null, 2);
+            null, null, StatusAgendamento.Agendado, null, null, 10, "AT-10", null, null, null);
         Assert.Equal("Agendada", linha.Situacao);
-        Assert.Equal("2 guia(s) gerada(s)", linha.GuiasTexto);
         Assert.Equal("Sem evolução vinculada", linha.EvolucaoTexto);
         Assert.Equal("Conclusão pendente", (linha with { Fim = linha.DataHora }).Situacao);
         Assert.Equal("Atendimento estornado", (linha with { EstornadoEm = linha.DataHora }).Situacao);

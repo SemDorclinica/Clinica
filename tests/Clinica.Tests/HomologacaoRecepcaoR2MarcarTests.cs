@@ -151,7 +151,7 @@ public class HomologacaoRecepcaoR2MarcarTests : IDisposable
     {
         var p = new Paciente { Nome = "Fictícia Dois", Convenio = Convenio.UnimedIntercambio, Sexo = Sexo.Feminino };
         MarcacaoDoBalcaoNaTela.AvisoSemCarteirinha(p, particular: false).Should().Be(
-            "Fictícia Dois está sem número de carteirinha na ficha — o convênio recusa a guia sem ele. "
+            "Fictícia Dois está sem número de carteirinha na ficha; o convênio recusa o atendimento sem ele. "
             + "Peça a carteirinha e complete o cadastro antes da sessão.");
         MarcacaoDoBalcaoNaTela.AvisoSemCarteirinha(p, particular: true).Should().BeNull();
 
@@ -253,7 +253,7 @@ public class HomologacaoRecepcaoR2MarcarTests : IDisposable
                          + "“Debitar 1 sessão do pacote” vem marcado — desmarque para cobrar avulso.");
         nota.Should().NotContain("caixa");
         MarcacaoDoBalcaoNaTela.NotaSobOBotao(true, false, false).Should().Be(AtendimentoDoBalcaoNaTela.NotaDoParticular);
-        MarcacaoDoBalcaoNaTela.NotaSobOBotao(false, false, true).Should().Be(AtendimentoDoBalcaoNaTela.NotaGuiaNaMarcacao(true));
+        MarcacaoDoBalcaoNaTela.NotaSobOBotao(false, false, true).Should().Be(AtendimentoDoBalcaoNaTela.NotaDoRegistroNaMarcacao(true));
 
         // O texto da nota aponta para uma caixa que existe de fato no Finalizar.
         Ler("src/Clinica.Ui.Blazor/Formularios/Recepcao/FechamentoSessaoForm.razor").Should().Contain("Debitar 1 sessão do pacote");
@@ -264,7 +264,7 @@ public class HomologacaoRecepcaoR2MarcarTests : IDisposable
     [Fact]
     public void R14_D1_o_que_foi_marcado_fica_como_foi_gravado()
     {
-        var gravado = new ResumoDoBalcao("Fictícia Um", "Acupuntura", "seg, 14/12/2026 às 10:00", "Dra. Teste", "—");
+        var gravado = new ResumoDoBalcao("Fictícia Um", "Acupuntura", "seg, 14/12/2026 às 10:00", "Dra. Teste");
         var mexidoDepois = gravado with { Quando = "ter, 15/12/2026 às 10:00" };
         MarcacaoDoBalcaoNaTela.Mostrado(mexidoDepois, gravado).Should().Be(gravado);
         MarcacaoDoBalcaoNaTela.Mostrado(mexidoDepois, null).Should().Be(mexidoDepois, "antes de gravar acompanha o formulário");

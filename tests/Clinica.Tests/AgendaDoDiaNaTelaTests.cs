@@ -45,8 +45,8 @@ public class AgendaDoDiaNaTelaTests
 
     private static DadosDaAgendaDoDia Dados(IEnumerable<Agendamento> horarios,
         Dictionary<int, RespostaDeConfirmacao>? confirmacoes = null,
-        Dictionary<int, (int, int)>? pacotes = null, HashSet<int>? jaFechados = null, HashSet<int>? guias = null)
-        => new(Dia, horarios.ToList(), guias ?? [], new Dictionary<int, IReadOnlyList<SituacaoTermo>>(),
+        Dictionary<int, (int, int)>? pacotes = null, HashSet<int>? jaFechados = null)
+        => new(Dia, horarios.ToList(), new Dictionary<int, IReadOnlyList<SituacaoTermo>>(),
             confirmacoes ?? [], pacotes ?? [], jaFechados ?? []);
 
     private static LinhaAgendaDoDia Uma(Agendamento a, DadosDaAgendaDoDia? d = null)
@@ -244,32 +244,19 @@ public class AgendaDoDiaNaTelaTests
     public void Linha_cancelada_nao_carrega_selo_do_paciente()
     {
         var a = Ag(9, StatusAgendamento.Cancelado);
-        var linha = Uma(a, Dados([a], guias: [a.PacienteId], pacotes: new() { [a.PacienteId] = (10, 10) }));
+        var linha = Uma(a, Dados([a], pacotes: new() { [a.PacienteId] = (10, 10) }));
         Assert.Empty(linha.Selos);
-        Assert.False(linha.TemGuiaPendente);
         Assert.False(linha.TemPacote);
     }
 
     [Fact]
-    public void NOVO_1_horario_particular_nao_ganha_selo_de_guia_pendente()
+    public void A_linha_nao_fala_de_guia()
     {
-        var convenio = Ag(9);
-        var particular = Ag(10);
-        particular.Particular = true;
-        var d = Dados([convenio, particular], guias: [convenio.PacienteId, particular.PacienteId]);
-        var linhas = AgendaDoDiaNaTela.Montar(d, Agora);
-        Assert.True(linhas.Single(l => l.AgendamentoId == convenio.Id).TemGuiaPendente);
-        Assert.False(linhas.Single(l => l.AgendamentoId == particular.Id).TemGuiaPendente);
-    }
-
-    [Fact]
-    public void R8_A5_sessao_concluida_so_mostra_guia_pendente_que_ja_era_devida()
-    {
-        var concluida = Ag(9, StatusAgendamento.Realizado);
-        var d = Dados([concluida], guias: [concluida.PacienteId]) with { ComPendenciaJaDevida = new HashSet<int>() };
-        Assert.False(Uma(concluida, d).TemGuiaPendente);
-        var devida = Dados([concluida], guias: [concluida.PacienteId]) with { ComPendenciaJaDevida = new HashSet<int> { concluida.PacienteId } };
-        Assert.True(Uma(concluida, devida).TemGuiaPendente);
+        // 21/12/2026, o dono: "Guia não é baseamento para nada." Nem selo, nem dica.
+        var a = Ag(9);
+        var linha = Uma(a);
+        Assert.DoesNotContain(linha.Selos, s => s.Texto.Contains("Guia", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("guia", linha.Detalhe, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -420,21 +407,21 @@ public class AgendaDoDiaNaTelaTests
     }
 
     [Fact]
-    public void A_frase_do_fechamento_so_conta_guia_quando_ela_nasceu_neste_clique()
+    public void A_frase_do_fechamento_diz_o_que_foi_debitado_e_lancado_sem_falar_de_guia()
     {
         var resultado = new ResultadoFechamento(new Atendimento(), new ConsumoPacote(), null, [], []);
-        Assert.Equal("Sessão de Ana fechada — 1 sessão do pacote.", AgendaDoDiaNaTela.FraseDoFechamento("Ana", resultado));
-        Assert.Equal("Sessão de Ana fechada — 2 guia(s) · 1 sessão do pacote.", AgendaDoDiaNaTela.FraseDoFechamento("Ana", resultado, 2));
-        Assert.Equal("Sessão de Ana fechada — nada a debitar nem a lançar.",
+        Assert.Equal("Sessão de Ana fechada: 1 sessão do pacote.", AgendaDoDiaNaTela.FraseDoFechamento("Ana", resultado));
+        Assert.Equal("Sessão de Ana concluída.", AgendaDoDiaNaTela.FraseDaConclusao("Ana"));
+        Assert.Equal("Sessão de Ana fechada: nada a debitar nem a lançar.",
             AgendaDoDiaNaTela.FraseDoFechamento("Ana", new ResultadoFechamento(new Atendimento(), null, null, [], [])));
     }
 
     [Fact]
     public void A_conferencia_de_convenio_nunca_diz_tudo_certo_quando_nao_conferiu()
     {
-        Assert.StartsWith("Nada a resolver", AgendaDoDiaNaTela.FraseDaElegibilidade(false, [], falhou: false));
-        Assert.DoesNotContain("Nada a resolver", AgendaDoDiaNaTela.FraseDaElegibilidade(false, [], falhou: true));
-        Assert.Contains("GUIA PENDENTE", AgendaDoDiaNaTela.FraseDaElegibilidade(true, [], falhou: false));
+        Assert.StartsWith("Nada a resolver", AgendaDoDiaNaTela.FraseDaElegibilidade([], falhou: false));
+        Assert.DoesNotContain("Nada a resolver", AgendaDoDiaNaTela.FraseDaElegibilidade([], falhou: true));
+        Assert.DoesNotContain("guia", AgendaDoDiaNaTela.FraseDaElegibilidade([], falhou: false), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

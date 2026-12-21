@@ -43,7 +43,7 @@ public static class AuditoriaDeConfiguracao
         [ParametrosService.ChavePrazoRecursoGlosa] = "Prazo de recurso de glosa (dias)",
         [ParametrosService.ChaveIntervaloRodadaPendencias] = "Intervalo da rodada de pendências (dias)",
         [ParametrosService.ChaveDiasGuiaVencida] = "Guia vencida na agenda (dias)",
-        [ParametrosService.ChaveGuiaNoAgendamento] = "Guia no agendamento",
+        [ParametrosService.ChaveGuiaNoAgendamento] = "Registro na marcação",
         [ParametrosService.ChaveTravaDeConsulta] = "Trava de consulta",
         [ParametrosService.ChaveCoberturaDosConvenios] = "Cobertura dos convênios",
         [ParametrosService.ChaveEnderecoDoCrm] = "Endereço do CRM",

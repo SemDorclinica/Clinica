@@ -34,7 +34,7 @@
             else
             {
                 var c = _cartao;
-                var vencidos = AvisosDeVencido.Selos(Vencido, PrazoGuiaDias);
+                var vencidos = AvisosDeVencido.Selos(Vencido);
                 // A consulta que virou neon sai do selo antigo, como no cartão e na Agenda do dia: um aviso, uma vez.
                 var seloDaConsulta = Vencido?.Consulta is null ? c.SeloDaConsulta : null;
                 <p class="gh-contexto">@c.Contexto</p>
@@ -50,12 +50,12 @@
                 {
                     <div class="gh-selos">
                         @if (c.EhEncaixe) { <Selo Tom="aviso">Encaixe</Selo> }
-                        @if (c.ParticularApesarDoConvenio) { <Selo Tom="aviso" Dica="A ficha tem convênio, mas este horário não gera guia — a cobrança é no caixa">Particular</Selo> }
+                        @if (c.ParticularApesarDoConvenio) { <Selo Tom="aviso" Dica="A ficha tem convênio, mas este horário é cobrado no caixa">Particular</Selo> }
                         @if (c.SeloDoCasal is { } seloCasal) { <Selo Tom="info" Dica="@c.DicaDoCasal">@seloCasal</Selo> }
                         @if (c.SeloDaInfertilidade is { } seloInfertilidade) { <Selo Tom="info" Dica="@c.DicaDaInfertilidade">@seloInfertilidade</Selo> }
                         @if (seloDaConsulta is { } seloConsulta) { <Selo Tom="@(c.ConsultaVencida ? "perigo" : "aviso")" Dica="@c.AvisoDaConsulta">@seloConsulta</Selo> }
                         @if (c.VeioDaListaEspera) { <Selo Tom="sucesso">Da lista de espera</Selo> }
-                        @if (c.EhRetornoDoSegundoCodigo) { <Selo Tom="info" Dica="Legado: guia não é atendimento — pode apagar">Retorno do 2º código</Selo> }
+                        @if (c.EhRetornoDoSegundoCodigo) { <Selo Tom="info" Dica="Legado: retorno antigo marcado sem atendimento, pode apagar">Retorno do 2º código</Selo> }
                         @if (c.ForaDoDia) { <Selo Tom="perigo">@c.StatusRotulo</Selo> }
                     </div>
                 }
@@ -152,7 +152,7 @@
                     @if (c.PodeTrocarFormaDeAtendimento)
                     {
                         <button type="button" class="botao" disabled="@(!PodeTrocarForma || _ocupado)" @onclick="TrocarFormaAsync"
-                                title="@(PodeTrocarForma ? HorarioDaAgendaNaTela.DicaDaTroca(c.ParticularApesarDoConvenio) : "Trocar convênio/particular mexe nas guias: exige acesso à agenda e ao lançamento de atendimento.")">
+                                title="@(PodeTrocarForma ? HorarioDaAgendaNaTela.DicaDaTroca(c.ParticularApesarDoConvenio) : "Trocar convênio/particular mexe no registro do atendimento: exige acesso à agenda e ao lançamento de atendimento.")">
                             @HorarioDaAgendaNaTela.RotuloDaTroca(c.ParticularApesarDoConvenio)
                         </button>
                     }
@@ -266,8 +266,6 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     /// em neon. Nulo = sem aviso (ou quem abriu não leu os vencidos).</summary>
     [Parameter] public AvisoDeVencido? Vencido { get; set; }
 
-    /// <summary>O prazo da guia vencida com que a grade leu o aviso (a frase diz "o prazo é de N").</summary>
-    [Parameter] public int PrazoGuiaDias { get; set; } = AvisosDeVencido.DiasGuiaVencidaPadrao;
 
     private Modo _modo = Modo.Detalhe;
 
@@ -506,7 +504,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
     private Task TrocarFormaAsync() => AgirAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "mexer na agenda")) return;
-        if (!Exigir(Permissao.LancarAtendimento, "mexer nas guias do atendimento")) return;
+        if (!Exigir(Permissao.LancarAtendimento, "mexer no registro do atendimento")) return;
         var c = _cartao!;
         var paraParticular = !c.ParticularApesarDoConvenio;
         if (!await Dialogos.ConfirmarAsync(HorarioDaAgendaNaTela.TituloDaTroca(paraParticular),

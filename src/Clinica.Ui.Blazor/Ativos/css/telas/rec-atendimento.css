@@ -38,7 +38,7 @@
 
 /* ---------- As modalidades, em LINHAS: os números caem numa coluna, que é como se compara número ---------- */
 .ra-modalidades{display:flex;flex-direction:column;border:1px solid var(--borda);border-radius:var(--radius-control);overflow:hidden}
-.ra-modalidade{display:grid;grid-template-columns:minmax(0,1fr) 72px 150px;align-items:center;gap:var(--space-3);
+.ra-modalidade{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:var(--space-3);
   min-height:44px;padding:var(--space-2) var(--space-4);border:0;
   border-bottom:1px solid var(--borda);background:var(--superficie);text-align:left;cursor:pointer;
   transition:background var(--duracao-rapida)}
@@ -49,10 +49,6 @@
 /* O ponto da FAMÍLIA — a mesma amostra da legenda da agenda do dia. */
 .ra-mod-nome::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--cor-familia);flex:none}
 .ra-habitual{font-size:var(--text-small-size);font-weight:500;color:var(--texto-secundario)}
-.ra-mod-guias{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ra-mod-quando{color:var(--texto-secundario);font-size:var(--text-small-size);font-variant-numeric:tabular-nums;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ra-mod-quando.segundo{color:var(--aviso-texto);font-weight:600}
 .ra-campos-mod{margin-top:var(--space-1)}
 
 /* ---------- Quando ---------- */
@@ -82,9 +78,6 @@
 /* ---------- O desfecho ---------- */
 .ra-resultado-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .ra-resultado-topo > div{display:flex;flex-direction:column;gap:var(--space-1)}
-.ra-codigos td{vertical-align:top}
-.ra-codigos .secundario.ra-ok{color:var(--sucesso-forte)}
-.ra-codigos .secundario.ra-espera{color:var(--aviso-texto)}
 
 /* ---------- A coluna da consequência: o botão nunca sai da vista ---------- */
 .ra-lado{position:sticky;top:var(--space-4);display:flex;flex-direction:column;max-height:calc(100vh - var(--space-8));min-width:0}
@@ -94,8 +87,6 @@
 .ra-resumo dd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
 /* O casal: os dois nomes quebram linha em vez de cortar o segundo (dez/2026). */
 .ra-resumo dd.ra-dd-casal{white-space:normal}
-/* "Guias" é uma FRASE ("nascem quando o profissional finalizar"): quebra linha em vez de cortar (homologação, dez/2026 — Recepção D5). */
-.ra-resumo dd.ra-dd-frase{white-space:normal}
 .ra-avisos{display:flex;flex-direction:column;gap:var(--space-2)}
 .ra-pagamento{margin:0;line-height:1.45}
 .ra-lado-rodape{padding:var(--space-4) var(--space-6);border-top:1px solid var(--borda);display:flex;flex-direction:column;
@@ -105,29 +96,6 @@
 .ra-limpar{align-self:flex-start}
 .ra-lado-rodape .marcar{align-items:flex-start;line-height:1.4;font-size:var(--text-small-size)}
 .ra-lado-rodape .marcar input{margin-top:2px;flex:none}
-
-/* ---------- A guia que vai nascer ---------- */
-.ra-guia-cab{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
-.ra-guia-cab .ra-lado-titulo{margin:0}
-.ra-guia-curta{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
-.ra-guia{border:1px solid var(--borda);border-radius:var(--radius-control);overflow:hidden;font-size:var(--text-small-size)}
-.ra-guia-tarja{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-3);
-  background:var(--cinza-100);color:var(--cinza-700);font-weight:700;letter-spacing:var(--text-secao-tracking)}
-.ra-guia-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
-.ra-guia-campos > div{padding:var(--space-2) var(--space-3);border-top:1px solid var(--borda);min-width:0}
-.ra-guia-campos > div:nth-child(odd){border-right:1px solid var(--borda)}
-.ra-guia-campos dt{color:var(--texto-secundario);font-weight:600}
-.ra-guia-campos dd{margin:2px 0 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ra-guia-campos > div.falta{background:var(--erro-suave)}
-.ra-guia-campos > div.falta dd{color:var(--erro-texto)}
-.ra-guia-campos > div.a-definir{background:var(--aviso-suave)}
-.ra-guia-campos > div.a-definir dd{color:var(--aviso-texto)}
-.ra-guia-resumo{margin:0;padding:var(--space-2) var(--space-3);border-top:1px solid var(--borda);color:var(--texto-secundario)}
-.ra-guia-codigo{display:flex;flex-direction:column;gap:2px;padding:var(--space-2) var(--space-3);border-top:1px solid var(--borda);
-  font-variant-numeric:tabular-nums}
-.ra-guia-codigo.segundo{background:var(--aviso-suave)}
-.ra-nota{color:var(--texto-secundario)}
-.ra-guia-codigo.segundo .ra-nota{color:var(--aviso-texto);font-weight:600}
 
 /* ---------- Próximas vagas (formulário) ---------- */
 .ra-vagas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}

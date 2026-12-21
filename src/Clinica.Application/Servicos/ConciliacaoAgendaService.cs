@@ -8,9 +8,8 @@ namespace Clinica.Application.Servicos;
 /// <summary>Uma sessão que existe no dia do horário parado — o que faz a pergunta ter três respostas.</summary>
 public sealed record SessaoLancadaNoDia(int AtendimentoId, string Numero, string Modalidade, int GuiasFaturaveis)
 {
-    public string Resumo => GuiasFaturaveis == 0
-        ? $"nº {Numero} · {Modalidade} · sem guia"
-        : $"nº {Numero} · {Modalidade} · {(GuiasFaturaveis == 1 ? "1 guia" : $"{GuiasFaturaveis} guias")}";
+    /// <summary>"nº 2026/0012 · Acupuntura": a sessão pelo número e pelo que foi feito, sem guia (dez/2026).</summary>
+    public string Resumo => $"nº {Numero} · {Modalidade}";
 }
 
 /// <summary>

@@ -16,8 +16,8 @@ public enum OrigemDaParcela
     /// <summary>Depósito de maquininha esperado (o líquido, que é o que cai na conta).</summary>
     Cartao,
 
-    /// <summary>Receita de guia de convênio lançada como "a receber", sem data prometida.</summary>
-    GuiaAReceber,
+    /// <summary>Receita de convênio lançada como "a receber", sem data prometida.</summary>
+    ConvenioAReceber,
 
     /// <summary>Qualquer outro previsto sem vencimento.</summary>
     PrevistoSemData
@@ -58,7 +58,7 @@ public sealed record SemanaProjetada(
 ///
 /// Três blocos que NUNCA se somam num número só, pela mesma honestidade do fluxo de caixa:
 /// a linha do tempo (o que tem data dentro do horizonte), o ATRASADO (o que já devia ter
-/// acontecido — pôr na semana de hoje seria apostar que acontece agora) e o SEM DATA (a guia
+/// acontecido — pôr na semana de hoje seria apostar que acontece agora) e o SEM DATA (a receita
 /// a receber que o convênio não prometeu quando paga — inventar o dia seria inventar o número).
 /// </summary>
 public sealed record ProjecaoDeCaixa(
@@ -215,13 +215,13 @@ public static class DinheiroNaTela
         foreach (var l in previstosSemVencimento)
         {
             if (l.Status != StatusLancamento.Previsto || l.DataVencimento is not null) continue;
-            var guia = l.Tipo == TipoLancamento.Entrada
+            var convenio = l.Tipo == TipoLancamento.Entrada
                        && (l.FormaPagamento == FormaPagamento.Convenio || l.CodigoFaturamentoId is not null);
             semData.Add(new ParcelaProjetada(null, l.Tipo, l.Valor, ContasDaTela.Descricao(l),
-                guia
-                    ? $"Receita de guia a receber · baixada em {Data(l.Data)} · o convênio não prometeu data"
+                convenio
+                    ? $"Receita de convênio a receber · lançada em {Data(l.Data)} · o convênio não prometeu data"
                     : $"Previsto sem vencimento · competência {Data(l.Data)}",
-                guia ? OrigemDaParcela.GuiaAReceber : OrigemDaParcela.PrevistoSemData));
+                convenio ? OrigemDaParcela.ConvenioAReceber : OrigemDaParcela.PrevistoSemData));
         }
 
         var semanas = new List<SemanaProjetada>();
@@ -289,7 +289,7 @@ public static class DinheiroNaTela
         OrigemDaParcela.ContaLancada => "Conta lançada",
         OrigemDaParcela.ContaFixaNaoGerada => "Conta fixa a gerar",
         OrigemDaParcela.Cartao => "Cartão",
-        OrigemDaParcela.GuiaAReceber => "Guia a receber",
+        OrigemDaParcela.ConvenioAReceber => "Convênio a receber",
         _ => "Sem vencimento"
     };
 

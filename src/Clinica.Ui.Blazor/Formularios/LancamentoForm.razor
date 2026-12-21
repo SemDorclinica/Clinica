@@ -14,7 +14,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Novo lançamento" Subtitulo="Entrada ou saída que não veio de guia do convênio." Largura="grande" AoFechar="AoFechar">
+<Modal Titulo="Novo lançamento" Subtitulo="Entrada ou saída que não veio do convênio." Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         <div class="segmentado" role="group" aria-label="Tipo">
             <button type="button" aria-pressed="@(_tipo == TipoLancamento.Entrada ? "true" : "false")" @onclick="() => TrocarTipoAsync(TipoLancamento.Entrada)"><Icone Nome="entrada" /> Entrada</button>

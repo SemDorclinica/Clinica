@@ -90,9 +90,9 @@ public static class ConfiguracoesDaClinicaNaTela
     public static bool PedeConfirmacaoAoLigarGuia(bool naTela, bool gravada) => naTela && !gravada;
 
     public const string PerguntaLigarGuiaNoAgendamento =
-        "Com a chave ligada, marcar um horário já gera o atendimento e as guias.\n\n"
+        "Com a chave ligada, marcar um horário já registra o atendimento e os procedimentos dele.\n\n"
         + "Ligue SÓ DEPOIS de atualizar TODAS as máquinas da clínica: um programa antigo "
-        + "confirmando presença de um horário marcado pelo novo geraria guia em dobro.\n\n"
+        + "confirmando presença de um horário marcado pelo novo registraria o procedimento em dobro.\n\n"
         + "Todas as máquinas já estão atualizadas?";
 
     // ============================ Publicação (parcela 53) ============================
@@ -190,13 +190,13 @@ public static class ConfiguracoesDaClinicaNaTela
 
     /// <summary>
     /// Homologação 11/12/2026 (G18-A1): o botão gravava SEMPRE "ligada", com o 24 já preenchido —
-    /// um clique para mexer na enfermagem ligava a conclusão e a geração de guias, sem volta pela
+    /// um clique para mexer na enfermagem ligava a conclusão automática, sem volta pela
     /// tela. Agora ligar é uma escolha explícita, pergunta antes, e desligar grava falso.
     /// </summary>
     public static bool PedeConfirmacaoAoLigarConclusao(bool ligar, bool ligadaNoBanco) => ligar && !ligadaNoBanco;
 
     public static string PerguntaLigarConclusao(int horas) =>
-        $"A partir de agora, toda sessão salva é concluída sozinha {horas} horas depois da última gravação, e as guias dela são geradas automaticamente. Ligar a conclusão automática?";
+        $"A partir de agora, toda sessão salva é concluída sozinha {horas} horas depois da última gravação, e o atendimento dela é registrado automaticamente. Ligar a conclusão automática?";
 
     /// <summary>
     /// O prazo que vai para o banco. Ligada, ele é obrigatório e criticado; desligada, o campo não
@@ -221,7 +221,7 @@ public static class ConfiguracoesDaClinicaNaTela
         if (EnderecoDeEmail.Normalizar(email) is not null && !EnderecoDeEmail.Valido(email))
             return "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.";
         if (Limpar(registroAns) is { } ans && !(ans.Length == 6 && ans.All(char.IsAsciiDigit)))
-            return "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.";
+            return "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai no arquivo TISS do convênio). Corrija ou deixe em branco.";
         return null;
     }
 

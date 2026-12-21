@@ -385,7 +385,7 @@ public sealed class EstornoAtendimentoService
             Operador = quem,
             Acao = "AtendimentoEstornado",
             Detalhe = $"Atendimento nº {atendimento.Numero} ({atendimento.Data:dd/MM/yyyy}) — "
-                      + $"{anuladas} guia(s) anulada(s). Motivo: {motivo}",
+                      + $"{anuladas} procedimento(s) anulado(s). Motivo: {motivo}",
             PacienteId = atendimento.PacienteId
         }, ct);
 
@@ -412,13 +412,12 @@ public sealed class EstornoAtendimentoService
         if (baixadas == 0 && emLote == 0 && nc == 0) return null;
 
         var partes = new List<string>();
-        if (baixadas > 0) partes.Add($"{baixadas} já baixada(s) no portal");
+        if (baixadas > 0) partes.Add($"{baixadas} já baixado(s) no portal");
         if (emLote > 0) partes.Add($"{emLote} em lote TISS");
         if (nc > 0) partes.Add($"{nc} em não conformidade");
 
-        return $"Este atendimento não pode ser estornado: há guia dele {string.Join(", ", partes)}. "
-               + "O fato já saiu da clínica — estorne a baixa (ou resolva a não conformidade) "
-               + "antes, senão o portal do convênio e o sistema passam a dizer coisas diferentes.";
+        return $"Este atendimento não pode ser estornado: o Faturamento já tratou o procedimento dele ({string.Join(", ", partes)}). "
+               + "Peça ao Faturamento para desfazer isso antes, senão o portal do convênio e o sistema passam a dizer coisas diferentes.";
     }
 
     private async Task<bool> DesfazerCaixaAsync(
@@ -456,7 +455,7 @@ public sealed class EstornoAtendimentoService
         {
             Diagnostico.Registrar("Estorno do atendimento — caixa não pôde ser desfeito", ex);
             avisos.Add("A entrada no caixa NÃO pôde ser desfeita: " + ex.Message
-                       + " O estorno das guias está gravado; resolva o caixa pelo Financeiro.");
+                       + " O estorno do atendimento está gravado; resolva o caixa pelo Financeiro.");
             return false;
         }
     }

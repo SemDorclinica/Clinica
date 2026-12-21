@@ -19,7 +19,7 @@ public sealed record AtendimentoMontado(Atendimento Atendimento, List<string> Av
 /// <summary>
 /// A CAPA de um atendimento já lançado num dia (parcela 70): o que o balcão precisa ver
 /// para decidir se lança de novo. O pedido da cliente foi literal — "mostra o número do
-/// atendimento/capa para evitar duplicidade e informa se a guia já foi faturada ou não".
+/// atendimento/capa para evitar duplicidade". (A parte da guia faturada saiu em dez/2026.)
 /// As frases saem prontas daqui porque quem as lê são DOIS lugares (o aviso na escolha do
 /// paciente e a pergunta antes de gravar), e duas montagens divergiriam.
 /// </summary>
@@ -27,20 +27,12 @@ public sealed record CapaDoDia(
     int AtendimentoId, string Numero, string Modalidade, string Lancamento,
     int GuiasFaturaveis, int GuiasBaixadas, bool SessaoCaiu = false)
 {
-    /// <summary>"2 guias — 1 já baixada" / "sem guia (particular)" / "sessão cancelada…".</summary>
-    public string ResumoGuias => SessaoCaiu
-        // A sessão cancelada/faltou NÃO pode sair como "particular": são duas afirmações
-        // erradas na tela que existe para informar a decisão de duplicidade — e marcar de
-        // novo para quem desmarcou de manhã é justamente o caso legítimo.
-        ? "sessão cancelada/falta — guias suspensas"
-        : GuiasFaturaveis == 0
-            ? "sem guia (particular)"
-            : (GuiasFaturaveis == 1 ? "1 guia" : $"{GuiasFaturaveis} guias") + " — " + GuiasBaixadas switch
-            {
-                0 => "nenhuma baixada ainda",
-                1 => "1 já baixada pelo faturamento",
-                var b => $"{b} já baixadas pelo faturamento"
-            };
+    /// <summary>
+    /// "Acupuntura, lançado por ana" e, se a sessão caiu, a ressalva. Dez/2026 (pedido do dono):
+    /// a capa não fala mais de guia; o que decide a duplicidade é o atendimento existir.
+    /// A sessão cancelada/faltou é dita: marcar de novo para quem desmarcou de manhã é o caso legítimo.
+    /// </summary>
+    public string Descricao => $"{Modalidade}, {Lancamento}" + (SessaoCaiu ? ", sessão cancelada ou falta" : "");
 }
 
 /// <summary>
@@ -104,7 +96,7 @@ public sealed class ConvenioNaoDefinidoException : InvalidOperationException
     public ConvenioNaoDefinidoException(int pacienteId, string pacienteNome)
         : base($"{pacienteNome} está com o convênio A DEFINIR — a ficha veio do sistema "
                + "anterior sem convênio. Escolha o convênio do paciente antes de lançar: sem "
-               + "ele o atendimento não gera guia, e a sessão não chega ao faturamento. "
+               + "ele o atendimento não é registrado, e a sessão não chega ao convênio. "
                + "Quem paga do bolso é lançado no convênio PARTICULAR do catálogo, que é uma "
                + "escolha registrada — não é o mesmo que ficha sem convênio.")
     {
@@ -367,7 +359,7 @@ public sealed class AtendimentoService
         if (naoConformidades.Count > 0)
             avisos.Add(
                 $"Atenção: {naoConformidades.Count} não conformidade(s) deste paciente foi(ram) reaberta(s) — " +
-                "o paciente voltou, cobre a(s) guia(s) agora.");
+                "o paciente voltou, peça agora o que faltou.");
 
         return avisos;
     }
@@ -747,13 +739,13 @@ public sealed class AtendimentoService
                     Detalhe = $"{suspensas} guia(s) suspensas por {motivo} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}",
                     PacienteId = ag.PacienteId
                 }, ct);
-                avisos.Add($"{suspensas} guia(s) deste horário foram suspensas — sessão não realizada não fatura.");
+                avisos.Add("O registro do procedimento deste horário foi suspenso: sessão não realizada não vai ao convênio.");
             }
 
             var baixadas = atendimento.Codigos.Count(c => c.Baixado);
             if (baixadas > 0)
-                avisos.Add($"{baixadas} guia(s) deste horário JÁ FOI(RAM) BAIXADA(S) no portal — "
-                           + "a sessão caiu; confira com o convênio.");
+                avisos.Add("O Faturamento já tinha baixado este atendimento no portal do convênio, "
+                           + "e a sessão caiu: avise o Faturamento.");
         }
         else if (ag.Status == StatusAgendamento.Agendado)
         {
@@ -776,7 +768,7 @@ public sealed class AtendimentoService
                     Detalhe = $"{devolvidas} guia(s) devolvidas — horário reaberto para {ag.DataHora:dd/MM/yyyy HH:mm}",
                     PacienteId = ag.PacienteId
                 }, ct);
-                avisos.Add($"{devolvidas} guia(s) deste horário voltaram a valer.");
+                avisos.Add("O registro do procedimento deste horário voltou a valer.");
             }
         }
 
@@ -809,8 +801,8 @@ public sealed class AtendimentoService
                     c.Baixado || c.LoteTissId is not null || c.Status == StatusCodigo.NaoConformidade))
                 throw new InvalidOperationException(
                     "A modalidade, a especialidade e a forma de atendimento (convênio ou particular) "
-                    + "deste horário não podem mudar: há guia dele já "
-                    + "baixada, em lote TISS ou em não conformidade. Estorne/resolva antes — ou "
+                    + "deste horário não podem mudar: o Faturamento já tratou o procedimento dele "
+                    + "(baixado, em lote TISS ou em não conformidade). Peça ao Faturamento para desfazer antes, ou "
                     + "cancele este horário e marque outro.");
 
             var paciente = atendimento.Paciente
@@ -857,12 +849,11 @@ public sealed class AtendimentoService
             }, ct);
             avisos.Add(virouParticular
                 ? substituidas == 0
-                    ? "O horário passou a ser PARTICULAR: não há guia a faturar, e a cobrança é no caixa."
-                    : $"O horário passou a ser PARTICULAR: {substituidas} guia(s) do convênio foram dispensadas, e a cobrança é no caixa."
+                    ? "O horário passou a ser PARTICULAR, e a cobrança é no caixa."
+                    : "O horário passou a ser PARTICULAR: o convênio não é mais cobrado, e a cobrança é no caixa."
                 : voltouAoConvenio
-                    ? $"O horário voltou a ser pelo convênio: {resultado.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel)} guia(s) geradas."
-                    : $"As guias foram regeradas pela nova modalidade/especialidade "
-                      + $"({resultado.Codigos.Count} código(s) novos).");
+                    ? "O horário voltou a ser pelo convênio, e o atendimento foi registrado de novo."
+                    : "O atendimento foi registrado de novo pela nova modalidade/especialidade.");
         }
         else if (dataNova != dataAnterior)
         {
@@ -961,7 +952,7 @@ public sealed class AtendimentoService
     /// <summary>O aviso do lançamento particular. Público para o casal juntar os dois num só (CasalNaTela.AvisosDoCasal).</summary>
     public const string AvisoParticular =
         // D141: a sessão de pacote não se cobra no caixa — sai do saldo do pacote.
-        "Atendimento PARTICULAR: não há guia a faturar. O registro da sessão fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.";
+        "Atendimento PARTICULAR: não vai ao convênio. O registro da sessão fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.";
 
     /// <summary>O começo do aviso de renovação da consulta — é informação, não alerta (AtendimentoDoBalcaoNaTela.TomDoAviso).</summary>
     public const string PrefixoRenovacao = "Renovação registrada:";

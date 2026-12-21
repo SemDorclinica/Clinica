@@ -115,8 +115,6 @@ public sealed class RelatorioDeAtendimentosTests : IDisposable
         var alice = r.Linhas[0];
         Assert.Equal("000111222", alice.Carteirinha);
         Assert.Equal("2026-000901", alice.NumeroAtendimento);
-        Assert.Contains("nº G123", alice.GuiasTexto);
-        Assert.Equal("Baixada em 10/11/2026", alice.BaixaTexto);
     }
 
     [Fact]
@@ -165,23 +163,24 @@ public sealed class RelatorioDeAtendimentosTests : IDisposable
         Assert.Equal(4, linhas.Count); // cabeçalho + 3
 
         // O "filtro do Excel" sobre a tabela inteira, e o nome oculto que o Excel usa para ele.
-        Assert.Equal("A1:M4", folha.Descendants(ns + "autoFilter").Single().Attribute("ref")!.Value);
+        Assert.Equal("A1:J4", folha.Descendants(ns + "autoFilter").Single().Attribute("ref")!.Value);
         var livro = XDocument.Load(zip.GetEntry("xl/workbook.xml")!.Open());
         Assert.Contains(livro.Descendants(ns + "definedName"), d => d.Attribute("name")!.Value == "_xlnm._FilterDatabase");
 
         var cabecalho = linhas[0].Descendants(ns + "t").Select(t => t.Value).ToList();
         Assert.Equal(RelatorioDeAtendimentosRegras.Colunas, cabecalho);
         Assert.Contains("Convênio", cabecalho);
-        Assert.Contains("Status da baixa", cabecalho);
+        Assert.Contains("Nº do atendimento", cabecalho);
+        Assert.DoesNotContain(cabecalho, c => c.Contains("guia", StringComparison.OrdinalIgnoreCase) || c.Contains("baixa", StringComparison.OrdinalIgnoreCase));
 
-        // Data como DATA (número com o estilo de data), não texto; quantidade como número.
+        // Data como DATA (número com o estilo de data), não texto; hora como hora.
         var primeira = linhas[1].Elements(ns + "c").ToList();
         Assert.Equal("A2", primeira[0].Attribute("r")!.Value);
         Assert.Null(primeira[0].Attribute("t"));
         Assert.Equal("2", primeira[0].Attribute("s")!.Value);
         Assert.Equal(new DateTime(2026, 11, 5).ToOADate(), double.Parse(primeira[0].Value, System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal("3", primeira[1].Attribute("s")!.Value); // hora
-        Assert.Contains(primeira, c => c.Attribute("r")!.Value == "L2" && c.Attribute("t") is null && c.Value == "1");
+        Assert.Contains(primeira, c => c.Attribute("r")!.Value == "J2" && c.Value.Contains("2026-000901"));
         Assert.Contains("Amil", linhas[1].Value);
 
         // A trilha: quem, o filtro e quantas linhas.

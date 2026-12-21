@@ -88,7 +88,7 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
     public void R2_D1_a_busca_ignora_acento_e_maiuscula(string digitado, string normalizado)
     {
         Assert.Equal(normalizado, BuscaDeTelas.Normalizar(digitado));
-        Assert.True(BuscaDeTelas.Contem("Guias de convênio", BuscaDeTelas.Normalizar("convenio")));
+        Assert.True(BuscaDeTelas.Contem("Consultas de convênio", BuscaDeTelas.Normalizar("convenio")));
     }
 
     [Theory]
@@ -143,8 +143,8 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
     [Fact]
     public void R6_D10_o_pedido_da_enfermagem_aparece_primeiro_no_inicio()
     {
-        var itens = InicioRecepcaoTela.ItensDoBalcao(0, null, 0, 0, new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
-        Assert.Equal(["pedidos", "guias", "consultas", "confirmar", "recall"], itens.Select(i => i.Chave));
+        var itens = InicioRecepcaoTela.ItensDoBalcao(null, 0, 0, new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
+        Assert.Equal(["pedidos", "consultas", "confirmar", "recall"], itens.Select(i => i.Chave));
         var p = itens[0];
         Assert.Equal("Pedidos da enfermagem", p.Titulo);
         Assert.Equal("2", p.Valor);
@@ -165,6 +165,6 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
         Assert.True(falhou.NaoVerificado);
         Assert.Equal("não foi possível conferir", falhou.Detalhe);
         // Quem não trata pedidos não recebe o contador.
-        Assert.DoesNotContain(InicioRecepcaoTela.ItensDoBalcao(0, null, 0, 0), i => i.Chave == "pedidos");
+        Assert.DoesNotContain(InicioRecepcaoTela.ItensDoBalcao(null, 0, 0), i => i.Chave == "pedidos");
     }
 }

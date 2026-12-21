@@ -591,8 +591,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.Atendimento == null ? null : a.Atendimento.RealizadoEm,
                 a.Atendimento == null ? null : a.Atendimento.EstornadoEm,
                 _db.Evolucoes.Where(e => e.PacienteId == pacienteId && e.AgendamentoId == a.Id
-                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault(),
-                a.Atendimento == null ? 0 : a.Atendimento.Codigos.Count));
+                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault()));
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosDoPacienteNoDiaAsync(
         int pacienteId, DateOnly dia, CancellationToken ct = default)
@@ -1655,10 +1654,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.EspecialidadeConsulta, a.EspecialidadeConsultaCodigo,
                 a.Profissional == null ? null : (a.Profissional.NomeCurto ?? a.Profissional.Nome),
                 a.Status,
-                a.Atendimento == null ? null : a.Atendimento.Numero,
-                a.Atendimento == null
-                    ? new List<GuiaDoRelatorio>()
-                    : a.Atendimento.Codigos.Select(c => new GuiaDoRelatorio(c.Tipo, c.Ordem, c.Status, c.NumeroGuiaReal, c.DataBaixa)).ToList()));
+                a.Atendimento == null ? null : a.Atendimento.Numero));
     }
 
     public async Task<IReadOnlyList<LinhaBrutaRelatorioAtendimento>> RelatorioDeAtendimentosAsync(FiltroRelatorioAtendimentos filtro, CancellationToken ct = default)

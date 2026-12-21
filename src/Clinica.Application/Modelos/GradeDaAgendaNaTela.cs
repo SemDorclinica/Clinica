@@ -286,8 +286,7 @@ public sealed record LeituraDaGrade(
         = new Dictionary<int, StatusConsultaPaciente>();
 
     /// <summary>
-    /// Os avisos de VENCIDO do período (dez/2026 — guia além do prazo, consulta vencida ou para
-    /// vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
+    /// Os avisos de VENCIDO do período (dez/2026 — consulta vencida ou para vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
     /// </summary>
     public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 }
@@ -352,9 +351,9 @@ public static class GradeDaAgendaNaTela
 
     // ===================== VENCIDO (dez/2026) =====================
 
-    /// <summary>Os selos de vencido de um cartão (guia vencida, consulta vencida, vence em breve).</summary>
+    /// <summary>Os selos de vencido de um cartão (consulta vencida ou que vence em breve).</summary>
     public static IReadOnlyList<SeloDeVencido> SelosDeVencido(LeituraDaGrade? l, int agendamentoId)
-        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId), l.Vencidos.PrazoGuiaDias);
+        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId));
 
     /// <summary>
     /// A classe do CARTÃO: <c>tom-vencido</c> pinta o cartão INTEIRO de neon (é o que se vê no cartão
@@ -368,7 +367,7 @@ public static class GradeDaAgendaNaTela
     };
 
     /// <summary>
-    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
+    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Consulta vencida · venceu 02/12". A
     /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
     /// </summary>
     /// <remarks>

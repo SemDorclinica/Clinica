@@ -166,7 +166,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
         p.AtrasadoAPagar.Should().Be(150m);
         p.AtrasadoAReceber.Should().Be(97m);
         p.SemData.Should().HaveCount(2);
-        p.SemData.Single(x => x.Tipo == TipoLancamento.Entrada).Origem.Should().Be(OrigemDaParcela.GuiaAReceber);
+        p.SemData.Single(x => x.Tipo == TipoLancamento.Entrada).Origem.Should().Be(OrigemDaParcela.ConvenioAReceber);
         p.SemDataAPagar.Should().Be(50m);
 
         // A fixa de ontem não é inventada como atrasada: o molde não diz que ela venceu sem pagar.
@@ -189,7 +189,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
             .Be("Conta fixa (todo mês) ainda não gerada · vence 10/11 · valor do molde");
         parcelas.Single(x => x.Origem == OrigemDaParcela.Cartao).Procedencia.Should()
             .Be("Cartão · Stone · 4 vendas · bruto R$ 1.000,00, taxa R$ 30,00 · previsto para 27/10");
-        p.SemData.Single().Procedencia.Should().Be("Receita de guia a receber · baixada em 30/09 · o convênio não prometeu data");
+        p.SemData.Single().Procedencia.Should().Be("Receita de convênio a receber · lançada em 30/09 · o convênio não prometeu data");
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
         parcelas.Should().HaveCount(3);
         parcelas.Count(x => x.Origem == OrigemDaParcela.ContaLancada).Should().Be(1);
         parcelas.Count(x => x.Origem == OrigemDaParcela.ContaFixaNaoGerada).Should().Be(2);
-        p.SemData.Should().ContainSingle(x => x.Origem == OrigemDaParcela.GuiaAReceber && x.Valor == 800m);
+        p.SemData.Should().ContainSingle(x => x.Origem == OrigemDaParcela.ConvenioAReceber && x.Valor == 800m);
         luz.Id.Should().BeGreaterThan(0);
     }
 

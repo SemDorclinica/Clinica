@@ -22,7 +22,7 @@ public sealed class ValorDoAtendimentoService(IClinicaRepositorio repo, PrecoCon
 
     /// <summary>
     /// O preço de tabela por atendimento e, da MESMA leitura, quais atendimentos têm guia em não conformidade
-    /// (o valor deles conta; a tela avisa à parte com <see cref="Modelos.GuiaEmNaoConformidade.Aviso"/>).
+    /// (o valor deles conta igual; dez/2026: nenhuma tela da Gestão avisa mais disso, guia não é base de nada).
     /// </summary>
     public async Task<ValorDeTabelaDoPeriodo> TabelaDoPeriodoAsync(
         IReadOnlyCollection<int> atendimentoIds, DateOnly inicio, DateOnly fim, CancellationToken ct = default)

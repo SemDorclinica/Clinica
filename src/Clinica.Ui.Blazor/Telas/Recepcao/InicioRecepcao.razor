@@ -151,41 +151,6 @@
 {
     <HorarioDaAgendaForm AgendamentoId="horario" AoFechar="() => _horarioAberto = null" AoMudou="() => CarregarAsync(silencioso: true)" />
 }
-@if (_guiasAbertas)
-{
-    <Modal Titulo="Guias do 2º código" Subtitulo="De quem vem hoje — cobre o documento quando o paciente chegar." Largura="medio" AoFechar="() => _guiasAbertas = false">
-        <ChildContent>
-            @if (_guias is null)
-            {
-                <FalhaDeLeitura Titulo="As guias de hoje não puderam ser lidas" Detalhe="Elas não estão zeradas — tente de novo em instantes." />
-            }
-            else if (_guias.Count == 0)
-            {
-                <EstadoVazio Titulo="Nenhuma guia por cobrar" Descricao="Ninguém que vem hoje tem 2º código pendente." Icone="ok" />
-            }
-            else
-            {
-                <ul class="rec-lista-modal">
-                    @foreach (var g in _guias)
-                    {
-                        <li>
-                            <span class="rec-quem">
-                                <span class="principal">@g.Paciente</span>
-                                <span class="secundario">@g.Descricao · @g.Atraso</span>
-                            </span>
-                            <button type="button" class="botao mini" disabled="@(!g.TemTelefone)" @onclick="() => CobrarGuiaAsync(g)"
-                                    title="@(g.TemTelefone ? "Abre o WhatsApp para pedir o documento" : "Sem telefone no cadastro")">
-                                <Icone Nome="enviar" />Cobrar
-                            </button>
-                        </li>
-                    }
-                </ul>
-            }
-        </ChildContent>
-        <Rodape><button type="button" class="botao" @onclick="() => _guiasAbertas = false">Fechar</button></Rodape>
-    </Modal>
-}
-
 @if (_aniversariosAbertos)
 {
     <Modal Titulo="Aniversariantes da semana" Subtitulo="Hoje e os próximos seis dias — quem vem hoje recebe o parabéns no balcão." Largura="medio" AoFechar="() => _aniversariosAbertos = false">
@@ -253,10 +218,9 @@
     private string _resumoProximos = string.Empty;
     private IReadOnlyList<ProximoAChegar> _proximos = [];
     private IReadOnlyList<ItemDoBalcao> _balcao = [];
-    private IReadOnlyList<GuiaDoBalcao>? _guias = [];
     private IReadOnlyList<AniversarianteDoBalcao>? _aniversariantes = [];
     private string _rodapeAniversario = string.Empty;
-    private bool _guiasAbertas, _aniversariosAbertos;
+    private bool _aniversariosAbertos;
     private int? _horarioAberto;
 
     // O relógio do Início (o DispatcherTimer de 2 min do WPF): contagens do dia, e cada batida
@@ -279,7 +243,7 @@
     protected override Task AoVoltarAsync() => CarregarAsync(silencioso: true);
 
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
-        => atalho == AtalhoDeTela.Atualizar && !_guiasAbertas && !_aniversariosAbertos ? CarregarAsync() : Task.CompletedTask;
+        => atalho == AtalhoDeTela.Atualizar && !_aniversariosAbertos ? CarregarAsync() : Task.CompletedTask;
 
     private void IniciarRelogio()
     {
@@ -301,8 +265,8 @@
     /// <summary>
     /// A carga: as leituras INDEPENDENTES começam juntas, cada uma no seu escopo (out/2026 — o
     /// Início fazia 23 idas EM SÉRIE ao banco remoto, medido em AberturaDosAppsTests); as que
-    /// dependem de outra (as confirmações e os aniversariantes dependem do dia; as guias, do
-    /// resumo) começam assim que a delas chega. Cada bloco secundário falha SOZINHO ("—" e "não
+    /// dependem de outra (as confirmações, as consultas e os aniversariantes dependem do dia)
+    /// começam assim que a delas chega. Cada bloco secundário falha SOZINHO ("—" e "não
     /// foi possível conferir"), contador de geração, e o que já chegou aparece: os números e os
     /// próximos a chegar primeiro, o que resolver no balcão quando chegar (até lá, o esqueleto
     /// do lugar dele — nunca um contador que ainda não foi lido).
@@ -338,9 +302,6 @@
             var lerConsultas = Depois(lerDoDia, d => Paralela.LerAsync<ConsultaService, IReadOnlyDictionary<int, StatusConsultaPaciente>?>(
                     async s => await s.ARenovarNosHorariosAsync(d)),
                 "consultas a renovar do dia", (IReadOnlyDictionary<int, StatusConsultaPaciente>?)null);
-            var lerPendencias = Depois(lerResumo, r => Paralela.LerAsync<PainelRecepcaoService, IReadOnlyList<PendenciaCodigo>?>(
-                    async s => await s.PendenciasDosPacientesAsync(hoje, r.PacientesDoDia)),
-                "guias pendentes do dia", (IReadOnlyList<PendenciaCodigo>?)null);
             // R6-D10: os pedidos da enfermagem, só para quem pode tratá-los (a régua do serviço).
             var verPedidos = PedidosDaEnfermagemTela.Permitido(
                 SessaoUsuario.Atual.Autenticado, SessaoUsuario.Atual.Perfil, SessaoUsuario.Atual.Efetivas);
@@ -377,7 +338,6 @@
             _carregou = true;
             StateHasChanged();
 
-            var pendencias = await lerPendencias;
             var amanha = await lerAmanha;
             var acompanhamento = await lerAcompanhamento;
             var aniversarios = await lerAniversarios;
@@ -387,11 +347,10 @@
             if (geracao != _geracao || Descartada) return;
 
             // ===== O que resolver no balcão =====
-            _guias = pendencias is null ? null : InicioRecepcaoTela.GuiasDoSegundoCodigo(pendencias);
             var confirmar = amanha is null ? null
                 : InicioDoBalcao.ConfirmarAmanha(amanha.Select(c => RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario)).ToList());
             var recall = acompanhamento is null ? (int?)null : InicioRecepcaoTela.RecallDeHoje(acompanhamento, hoje);
-            _balcao = InicioRecepcaoTela.ItensDoBalcao(_guias?.Count, confirmar, recall,
+            _balcao = InicioRecepcaoTela.ItensDoBalcao(confirmar, recall,
                     InicioRecepcaoTela.ConsultasARenovarHoje(consultas),
                     verPedidos ? new PedidosNoInicio(pedidos) : null)
                 .Where(i => Destino(i.Chave) is not { } chave || Balcao.DestinoExiste(chave))
@@ -442,7 +401,7 @@
         return await Tentar(() => leitura(valor), oque, seFalhar);
     }
 
-    /// <summary>Para onde leva cada contador. As guias abrem a lista AQUI (nulo).</summary>
+    /// <summary>Para onde leva cada contador.</summary>
     private static string? Destino(string chave) => chave switch
     {
         "confirmar" => ChaveConfirmacoes,
@@ -454,7 +413,6 @@
 
     private static string IconeDoItem(string chave) => chave switch
     {
-        "guias" => "documento",
         "confirmar" => "check",
         "recall" => "pessoas",
         "consultas" => "calendario",
@@ -477,10 +435,10 @@
             Notificacoes.Info("A agenda do dia não está disponível para o seu acesso neste aplicativo.");
     }
 
-    /// <summary>Clique num contador: leva à tela dona; as guias abrem a lista aqui mesmo.</summary>
+    /// <summary>Clique num contador: leva à tela dona.</summary>
     private async Task AbrirItemAsync(ItemDoBalcao item)
     {
-        if (Destino(item.Chave) is not { } destino) { _guiasAbertas = true; return; }
+        if (Destino(item.Chave) is not { } destino) return;
         // As Consultas abrem já em "Precisa renovar": o número do contador é um recorte dela.
         if (item.Chave == "consultas")
             Servicos.GetService<PedidoDasConsultas>()?.Definir(ConsultasNaTela.SituacaoPrecisaRenovar);
@@ -529,9 +487,6 @@
         }
         finally { _ocupado = false; }
     }
-
-    private Task CobrarGuiaAsync(GuiaDoBalcao g)
-        => WhatsappAsync(g.Telefone, g.Paciente, InicioRecepcaoTela.CobrancaDeGuia(g.Paciente));
 
     private Task ParabenizarAsync(AniversarianteDoBalcao a)
         => WhatsappAsync(a.Telefone, a.Paciente, InicioRecepcaoTela.Parabens(a.Paciente));

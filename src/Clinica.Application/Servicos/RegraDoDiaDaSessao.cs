@@ -39,7 +39,7 @@ public static class RegraDoDiaDaSessao
     public static string? RecusaAoConcluir(Agendamento ag, DateTime agora)
         => AindaNaoChegou(ag.DataHora, agora)
             ? $"A {Minuscula(Rotulo(ag.DataHora))} ainda não aconteceu: ela só se conclui no dia, depois do atendimento. "
-              + "Nada foi concluído e nenhuma guia foi gerada."
+              + "Nada foi concluído nem registrado."
             : null;
 
     /// <summary>

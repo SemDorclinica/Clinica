@@ -10,8 +10,8 @@ namespace Clinica.Application.Formatacao;
 ///
 /// A pergunta tem TRÊS respostas — faltou · aconteceu e ninguém lançou · aconteceu e já foi
 /// lançada por fora —, e a guarda que vale por toda a tela é a do meio: com sessão no dia, o
-/// botão de LANÇAR fica apagado COM a frase ao lado (lançar criaria um segundo jogo de guias
-/// para a mesma sessão; botão cinza sem explicação vira "o sistema travou", parcela 41).
+/// botão de LANÇAR fica apagado COM a frase ao lado (lançar registraria a mesma sessão em dobro;
+/// botão cinza sem explicação vira "o sistema travou", parcela 41).
 ///
 /// Ela não decide nada sozinha: ausência de clique não é prova de falta.
 /// </summary>
@@ -47,12 +47,12 @@ public static class ConciliacaoAgendaNaTela
 
     /// <summary>A guarda escrita, e não só o botão apagado (parcela 41).</summary>
     public const string TextoJaLancada =
-        "A sessão deste dia já está lançada — lançar de novo criaria um segundo jogo de guias. Use “Já foi lançada — encerrar”: o horário aponta para a sessão e sai da agenda sem contar como falta nem cancelamento.";
+        "A sessão deste dia já está lançada: lançar de novo registraria a mesma sessão em dobro. Use “Já foi lançada — encerrar”: o horário aponta para a sessão e sai da agenda sem contar como falta nem cancelamento.";
 
     public const string TituloOrfaos = "Marcados como realizados, sem atendimento";
 
     public const string TextoOrfaos =
-        "Estes horários dizem “Finalizado” e não apontam para atendimento nenhum: não há guia, e o repasse do profissional não conta a sessão. Não há ação automática — anote o caso e confira com quem atendeu.";
+        "Estes horários dizem “Finalizado” e não apontam para atendimento nenhum: a sessão não está registrada, e o repasse do profissional não a conta. Não há ação automática — anote o caso e confira com quem atendeu.";
 
     public const string Vazio = "Nada pendurado entre a agenda e os atendimentos.";
 
@@ -117,8 +117,7 @@ public static class ConciliacaoAgendaNaTela
     public static string PerguntaLancar(HorarioParado h)
         => $"{h.Paciente} — horário de {DataHora(h.DataHora)}.\n\n"
            + "O atendimento nasce datado do DIA DO HORÁRIO, não de hoje — é a data em "
-           + "que a sessão aconteceu. As guias nascem com a data prevista daquele dia, "
-           + "então já entram no painel de pendências do faturamento.\n\n"
+           + "que a sessão aconteceu.\n\n"
            + "A modalidade usada é a prevista no horário. Se ela estiver errada, "
            + "corrija pela agenda antes.\n\nLançar mesmo assim?";
 
@@ -143,7 +142,7 @@ public static class ConciliacaoAgendaNaTela
 
     public static string JaTemSessao(HorarioParado h)
         => $"{h.Paciente} JÁ tem sessão lançada em {Data(h.DataHora)}. "
-           + "Lançar de novo criaria um segundo jogo de guias para a mesma sessão.";
+           + "Lançar de novo registraria a mesma sessão em dobro.";
 
     public static string SemSessao(HorarioParado h)
         => $"{h.Paciente} NÃO tem sessão lançada em {Data(h.DataHora)}. "
@@ -172,7 +171,7 @@ public static class ConciliacaoAgendaNaTela
         => mensagem + " Escolha o convênio na ficha do paciente e volte para lançar.";
 
     public const string ConvenioNaoEscolhido =
-        "O convênio não foi escolhido — o atendimento NÃO foi lançado. Sem convênio a sessão não gera guia.";
+        "O convênio não foi escolhido: o atendimento NÃO foi lançado. Sem convênio a sessão não é registrada.";
 
     // ---------- Os desfechos ----------
 

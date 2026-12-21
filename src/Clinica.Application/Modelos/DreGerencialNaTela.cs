@@ -23,9 +23,6 @@ public sealed record DreGerencial(
     /// <summary>Quantas sessões realizadas o mês teve (com ou sem preço): a base do ponto de equilíbrio pela realidade.</summary>
     public int SessoesRealizadas { get; init; }
 
-    /// <summary>Atendimentos do mês com guia em não conformidade: já estão no produzido (é problema da guia), avisados à parte.</summary>
-    public int AtendimentosComGuiaEmNaoConformidade { get; init; }
-
     /// <summary>As despesas do mês por categoria, pela competência (as mesmas categorias do Teto de gasto).</summary>
     public IReadOnlyList<DespesaPorCategoria> Categorias { get; init; } = [];
 

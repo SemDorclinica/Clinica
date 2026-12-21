@@ -36,14 +36,19 @@ public class FechamentoSessaoNaTelaTests
     // ==================== o resumo — lido ANTES do clique ====================
 
     [Fact]
-    public void Resumo_nao_promete_gerar_a_guia_ela_ja_existe()
+    public void Resumo_nao_promete_registrar_o_atendimento_ele_ja_esta_registrado()
     {
+        foreach (var particular in new[] { false, true })
+            FechamentoSessaoNaTela.Resumo(true, true, true, false, particular).Should().NotContainEquivalentOf("guia");
+        FechamentoSessaoNaTela.TextoDoParticular(false).Should().NotContainEquivalentOf("guia");
+        FechamentoSessaoNaTela.TextoDoParticular(true).Should().NotContainEquivalentOf("guia");
+        FechamentoSessaoNaTela.TituloDosAvisosDe(false).Should().NotContainEquivalentOf("guia");
         FechamentoSessaoNaTela.Resumo(false, false, false, false)
-            .Should().Be("A guia já está no faturamento. Não há mais nada a registrar.");
+            .Should().Be("O atendimento já está registrado. Não há mais nada a registrar.");
         FechamentoSessaoNaTela.Resumo(true, true, true, false)
-            .Should().Be("A guia já está no faturamento. Concluir debita 1 sessão do pacote e lança a entrada no caixa.");
+            .Should().Be("O atendimento já está registrado. Concluir debita 1 sessão do pacote e lança a entrada no caixa.");
         FechamentoSessaoNaTela.Resumo(true, false, true, true)
-            .Should().Be("A guia já está no faturamento. Concluir registra a sessão como A RECEBER, com vencimento.");
+            .Should().Be("O atendimento já está registrado. Concluir registra a sessão como A RECEBER, com vencimento.");
         FechamentoSessaoNaTela.Resumo(false, true, false, false)
             .Should().Contain("Não há mais nada", "sem pacote não há o que debitar, mesmo com a caixinha marcada");
     }
@@ -51,15 +56,15 @@ public class FechamentoSessaoNaTelaTests
     [Fact]
     public void Resumo_do_particular_nao_fala_em_guia_e_o_do_convenio_fica_como_estava()
     {
-        // Bateria leiga da homologação (dez/2026): "A guia já está no faturamento" para quem não tem guia.
+        // Bateria leiga da homologação (dez/2026): o particular tem a frase dele.
         FechamentoSessaoNaTela.Resumo(false, false, true, false, particular: true, jaNoCaixaSemForma: true)
             .Should().Be("Particular · lançado no caixa. Concluir grava como foi pago nessa mesma entrada.");
         FechamentoSessaoNaTela.Resumo(false, false, false, false, particular: true, jaNoCaixaSemForma: true)
             .Should().Be("Particular · lançado no caixa. Não há mais nada a registrar.");
         FechamentoSessaoNaTela.Resumo(false, false, true, false, particular: true)
-            .Should().Be("Particular, sem guia. Concluir lança a entrada no caixa.");
+            .Should().Be("Particular. Concluir lança a entrada no caixa.");
         FechamentoSessaoNaTela.Resumo(true, true, true, false, particular: false)
-            .Should().Be("A guia já está no faturamento. Concluir debita 1 sessão do pacote e lança a entrada no caixa.");
+            .Should().Be("O atendimento já está registrado. Concluir debita 1 sessão do pacote e lança a entrada no caixa.");
     }
 
     [Fact]
@@ -256,7 +261,7 @@ public class FechamentoSessaoNaTelaTests
     {
         var r = new ResultadoFechamento(new Atendimento(), null, null, [], ["O pacote NÃO foi debitado: sem saldo"]);
         FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().Be(
-            "O atendimento foi concluído e a guia existe, MAS:\n• O pacote NÃO foi debitado: sem saldo\n\n"
+            "O atendimento foi concluído e está registrado, MAS:\n• O pacote NÃO foi debitado: sem saldo\n\n"
             + "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.");
     }
 

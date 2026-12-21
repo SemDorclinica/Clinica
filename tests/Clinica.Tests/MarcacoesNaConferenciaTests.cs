@@ -12,7 +12,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// A conferência do balcão (aba Lançamentos) mostra também os HORÁRIOS MARCADOS (out/2026).
-/// Com a guia nascendo só quando o profissional finaliza, marcar não cria atendimento — e a tela,
+/// Com o atendimento nascendo só quando o profissional finaliza, marcar não cria atendimento — e a tela,
 /// que só lia atendimentos, ficava vazia enquanto a secretária marcava o dia inteiro.
 /// </summary>
 public sealed class MarcacoesNaConferenciaTests : IDisposable
@@ -108,16 +108,16 @@ public sealed class MarcacoesNaConferenciaTests : IDisposable
     }
 
     [Fact]
-    public void O_filtro_de_quem_marcou_vale_e_o_de_guia_por_liberar_nao_esconde_marcacao()
+    public void O_filtro_de_quem_marcou_vale()
     {
         var l = LancamentosNaTela.MontarMarcacao(new Agendamento
         {
             DataHora = new DateTime(2026, 10, 28, 9, 0, 0), ModalidadePrevista = ModalidadeAtendimento.AcupunturaComEletro,
             CriadoEm = new DateTime(2026, 10, 21, 9, 0, 0), CriadoPor = "Rayssa", Paciente = new Paciente { Nome = "João" }
         });
-        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Rayssa", false)).Should().BeTrue();
-        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Ana", false)).Should().BeFalse();
-        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, null, true)).Should().BeTrue();
+        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Rayssa")).Should().BeTrue();
+        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, "Ana")).Should().BeFalse();
+        LancamentosNaTela.Passa(l, new FiltroLancamentos(null, null, null)).Should().BeTrue();
         LancamentosNaTela.ResumoMarcacoes(3, 12).Should().Be("3 de 12 horário(s) marcado(s)");
         LancamentosNaTela.ResumoMarcacoes(12, 12).Should().Be("12 horário(s) marcado(s)");
     }

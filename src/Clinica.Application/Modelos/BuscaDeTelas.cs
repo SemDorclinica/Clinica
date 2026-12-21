@@ -28,7 +28,7 @@ public static class BuscaDeTelas
         ["pacientes-recepcao"] = ["cadastro", "ficha", "paciente", "cadastrar"],
         ["marcar-horario"] = ["agendar", "marcar", "marcação", "encaixe", "horário"],
         ["lancamentos"] = ["lançar", "lançamento", "atendimento"],
-        ["consultas"] = ["guia", "convênio", "renovar consulta"],
+        ["consultas"] = ["convênio", "renovar consulta"],
         ["agenda-confirmacoes"] = ["confirmar", "confirmação", "lembrete"],
         ["retorno-pacientes"] = ["recall", "retorno"],
         ["pedidos-enfermagem"] = ["enfermagem", "pedido"],
