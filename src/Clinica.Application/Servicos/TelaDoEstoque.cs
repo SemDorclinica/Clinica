@@ -343,6 +343,8 @@ public static class TelaDoEstoque
         RecorteDosMovimentos recorte, string? busca)
     {
         var linhas = new List<LinhaDoMovimento>();
+        // Só os estornos interessam à recusa: comparar cada linha com o período inteiro pesava a cada tecla da busca.
+        var estornos = movimentos.Where(EhEstorno).ToList();
         foreach (var m in movimentos)
         {
             if (!CasaRecorte(m, recorte)) continue;
@@ -357,7 +359,7 @@ public static class TelaDoEstoque
                 string.IsNullOrWhiteSpace(unidade) ? numero : $"{numero} {unidade}",
                 m.Delta >= 0, detalhe,
                 string.IsNullOrWhiteSpace(m.CriadoPor) ? "—" : m.CriadoPor!,
-                m.Tipo == TipoMovimentoEstoque.Perda) { RecusaDoEstorno = RecusaDoEstorno(m, movimentos) });
+                m.Tipo == TipoMovimentoEstoque.Perda) { RecusaDoEstorno = RecusaDoEstorno(m, estornos) });
         }
         return linhas;
     }
@@ -373,6 +375,14 @@ public static class TelaDoEstoque
 
     public static bool EhEstorno(MovimentoEstoque m)
         => m.Tipo == TipoMovimentoEstoque.Ajuste && m.Observacao?.StartsWith(PrefixoDoEstorno, StringComparison.Ordinal) == true;
+
+    /// <summary>O número do movimento que este estorno desfez; nulo quando não é estorno.</summary>
+    public static int? MovimentoEstornado(MovimentoEstoque m)
+    {
+        if (!EhEstorno(m)) return null;
+        var numero = m.Observacao![PrefixoDoEstorno.Length..].Split(':', 2)[0];
+        return int.TryParse(numero, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : null;
+    }
 
     /// <summary>
     /// Por que este movimento não se estorna (nulo quando pode), com a saída de cada caso. <paramref name="outros"/> são os

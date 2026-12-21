@@ -28,8 +28,8 @@
             @if (RegistrosDaClinica.UsaPeriodo(_tipo))
             {
                 <div class="registros-periodo">
-                    <label>De <input type="date" class="campo" value="@Iso(_de)" @onchange="@(e => _de = Data(e))" /></label>
-                    <label>Até <input type="date" class="campo" value="@Iso(_ate)" @onchange="@(e => _ate = Data(e))" /></label>
+                    <label>De <input type="date" class="campo" value="@Iso(_de)" @onchange="@(e => _de = Data(e, _de))" /></label>
+                    <label>Até <input type="date" class="campo" value="@Iso(_ate)" @onchange="@(e => _ate = Data(e, _ate))" /></label>
                 </div>
             }
         </section>
@@ -63,6 +63,5 @@
 
     private static string? Iso(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static DateOnly? Data(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    private static DateOnly? Data(ChangeEventArgs e, DateOnly? atual) => RegistrosDaClinica.DataDoFiltro(e.Value?.ToString(), atual);
 }

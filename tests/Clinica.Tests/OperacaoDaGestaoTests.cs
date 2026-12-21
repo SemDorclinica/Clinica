@@ -32,6 +32,15 @@ public class OperacaoDaGestaoTests
         RegistrosDaClinica.Intervalo(Hoje.AddDays(3), null, Hoje).Should().Be((Hoje.AddDays(3), Hoje.AddDays(3)));
     }
 
+    [Fact]
+    public void Registros_ignora_o_ano_ainda_pela_metade()
+    {
+        RegistrosDaClinica.DataDoFiltro("0002-12-21", Hoje).Should().Be(Hoje, "o ano ainda está sendo digitado");
+        RegistrosDaClinica.DataDoFiltro("0202-12-21", null).Should().BeNull();
+        RegistrosDaClinica.DataDoFiltro("2025-12-21", Hoje).Should().Be(new DateOnly(2025, 12, 21));
+        RegistrosDaClinica.DataDoFiltro("", Hoje).Should().BeNull("apagar a data limpa o filtro");
+    }
+
     // ----- Faltas e pendências -----
 
     private static Agendamento Horario(int id, DateTime quando, StatusAgendamento status = StatusAgendamento.Agendado) => new()

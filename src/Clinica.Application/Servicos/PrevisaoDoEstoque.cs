@@ -53,7 +53,9 @@ public static class PrevisaoDoEstoque
         var primeiro = ate.Min(m => m.Data);
         var inicio = primeiro > inicioDaJanela ? primeiro : inicioDaJanela;
         var dias = hoje.DayNumber - inicio.DayNumber + 1;
-        var consumo = ate.Where(m => m.Tipo == TipoMovimentoEstoque.Saida && m.Data >= inicio).Sum(m => m.Quantidade);
+        // A saída lançada errada e estornada não foi consumo: contá-la inflava a sugestão de compra por 90 dias.
+        var estornados = ate.Select(TelaDoEstoque.MovimentoEstornado).OfType<int>().ToHashSet();
+        var consumo = ate.Where(m => m.Tipo == TipoMovimentoEstoque.Saida && m.Data >= inicio && !estornados.Contains(m.Id)).Sum(m => m.Quantidade);
         if (consumo <= 0m || dias < HistoricoMinimo) return new(item, 0m, null);
         var porDia = consumo / dias;
         var restam = item.Saldo <= 0m ? 0 : (int)Math.Floor(item.Saldo / porDia);

@@ -129,6 +129,37 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public void Salvar_nao_desfaz_o_que_outra_pessoa_mudou_e_recusa_o_que_as_duas_mudaram()
+    {
+        using var ctx = Contexto(new HostQueNavega([]));
+        var tela = Abrir(ctx);
+        AngleSharp.Dom.IElement Campo(int i) => Botao(tela, "Salvar regras da agenda").Closest("section")!
+            .QuerySelectorAll("input[inputmode=numeric]")[i]; // 0 = jornada, 1 = recall
+
+        // Outra pessoa muda o recall com esta tela aberta; aqui só a jornada muda.
+        Parametros(p => p.SalvarDiasInatividadeRecallAsync(77));
+        Campo(0).Input("400");
+        Botao(tela, "Salvar regras da agenda").Click();
+        Esperar(() => tela.Markup.Contains("Regras da agenda e da marcação salvas."));
+        Assert.Equal("77", Campo(1).GetAttribute("value"));
+
+        // As duas mudam a jornada: nada é gravado, e a tela diz em quê.
+        Parametros(p => p.SalvarJornadaDiariaAsync(300));
+        Campo(0).Input("420");
+        Botao(tela, "Salvar regras da agenda").Click();
+        Esperar(() => tela.Markup.Contains("mudou a jornada diária depois que você abriu"));
+        using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_banco.Conexao).Options);
+        var gravados = db.Configuracoes.AsNoTracking().Select(c => c.Valor).ToList();
+        gravados.Should().Contain("77").And.Contain("300").And.NotContain("420");
+    }
+
+    private void Parametros(Func<ParametrosService, Task> mudar)
+    {
+        using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_banco.Conexao).Options);
+        mudar(new ParametrosService(new ClinicaRepositorio(db))).GetAwaiter().GetResult();
+    }
+
+    [Fact]
     public void Quem_so_configura_o_faturamento_ve_so_convenios_e_codigos()
     {
         new SessaoUsuario().Entrar(new UsuarioSistema

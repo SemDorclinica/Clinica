@@ -1,3 +1,4 @@
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -143,5 +144,79 @@ public sealed class ComprasEEstornoDoEstoqueTests : IDisposable
         MovimentoEstoque rotina = new() { Id = 1, ItemEstoqueId = 1, Tipo = TipoMovimentoEstoque.Saida, Quantidade = 1, Data = _hoje };
         MovimentoEstoque doDoze = new() { Id = 20, ItemEstoqueId = 1, Tipo = TipoMovimentoEstoque.Ajuste, AjusteParaCima = true, Observacao = TelaDoEstoque.InicioDoEstorno(12) + " x", Data = _hoje };
         TelaDoEstoque.RecusaDoEstorno(rotina, [doDoze]).Should().BeNull("o estorno do #12 não é o do #1");
+    }
+
+    [Fact]
+    public async Task A_mesma_compra_enviada_de_novo_devolve_a_conta_que_ja_existe()
+    {
+        var agulha = await Item("Agulha fictícia");
+        var gaze = await Item("Gaze fictícia");
+        var pedido = Guid.NewGuid();
+        ItemDaCompra[] itens = [new(agulha.Id, 2, 30.55m, EmUnidadeCompra: true), new(gaze.Id, 5, 1.10m)];
+        Task<LancamentoFinanceiro> Enviar(DateOnly vencimento)
+            => _estoque.ReceberCompraAsync(itens, "Fornecedor", null, _hoje, vencimento, operador: "teste", pedido: pedido);
+
+        var primeira = await Enviar(_hoje.AddDays(30));
+        _db.ChangeTracker.Clear();
+        (await Enviar(_hoje.AddDays(30))).Id.Should().Be(primeira.Id);
+        await FluentActions.Awaiting(() => Enviar(_hoje.AddDays(60))).Should().ThrowAsync<InvalidOperationException>().WithMessage("*outros dados*");
+
+        (await _db.Set<LancamentoFinanceiro>().AsNoTracking().CountAsync()).Should().Be(1);
+        (await _db.Set<MovimentoEstoque>().AsNoTracking().CountAsync()).Should().Be(2);
+        (await Saldo(agulha.Id)).Should().Be(20);
+        (await Saldo(gaze.Id)).Should().Be(5);
+    }
+
+    [Fact]
+    public async Task A_mesma_nota_digitada_de_novo_e_recusada_e_a_entrega_do_resto_passa()
+    {
+        var agulha = await Item("Agulha fictícia");
+        var gaze = await Item("Gaze fictícia");
+        ItemDaCompra a = new(agulha.Id, 2, 30.55m, EmUnidadeCompra: true), g = new(gaze.Id, 5, 1.10m);
+        await _estoque.ReceberCompraAsync([a, g], "Fornecedor", "NF-77", _hoje, _hoje, pedido: Guid.NewGuid());
+
+        // Mesmos itens em outra ordem, num formulário novo.
+        await FluentActions.Awaiting(() => _estoque.ReceberCompraAsync([g, a], "fornecedor", " NF-77 ", _hoje, _hoje, pedido: Guid.NewGuid()))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foi recebida*");
+        // A mesma nota entregue em partes tem outros itens; e sem nota não há como dizer que é a mesma.
+        await _estoque.ReceberCompraAsync([g], "Fornecedor", "NF-77", _hoje, _hoje, pedido: Guid.NewGuid());
+        await _estoque.ReceberCompraAsync([a], "Fornecedor", null, _hoje, _hoje, pedido: Guid.NewGuid());
+        await _estoque.ReceberCompraAsync([a], "Fornecedor", null, _hoje, _hoje, pedido: Guid.NewGuid());
+        (await _db.Set<LancamentoFinanceiro>().AsNoTracking().CountAsync()).Should().Be(4);
+    }
+
+    [Fact]
+    public async Task O_custo_medio_esquece_a_entrada_errada_que_foi_estornada()
+    {
+        var gaze = await Item("Gaze fictícia");
+        await _estoque.EntrarAsync(gaze.Id, 10, 1m, _hoje);
+        var errada = await _estoque.EntrarAsync(gaze.Id, 10, 100m, _hoje);
+        RazaoEstoque.Calcular(await _estoque.MovimentosAsync(gaze.Id)).CustoMedio.Should().Be(50.5m);
+
+        await _estoque.EstornarMovimentoAsync(errada.Id, "preço errado", "teste");
+        var razao = RazaoEstoque.Calcular(await _estoque.MovimentosAsync(gaze.Id));
+        razao.Saldo.Should().Be(10);
+        razao.CustoMedio.Should().Be(1m);
+    }
+
+    [Fact]
+    public async Task O_estorno_da_perda_total_volta_com_o_custo_de_antes()
+    {
+        var gaze = await Item("Gaze fictícia");
+        await _estoque.EntrarAsync(gaze.Id, 10, 2m, _hoje);
+        var perda = await _estoque.PerderAsync(gaze.Id, 10, "molhou", _hoje);
+        await _estoque.EstornarMovimentoAsync(perda.Id, "estava seco", "teste");
+        var razao = RazaoEstoque.Calcular(await _estoque.MovimentosAsync(gaze.Id));
+        razao.Saldo.Should().Be(10);
+        razao.CustoMedio.Should().Be(2m);
+    }
+
+    [Fact]
+    public void So_o_estorno_diz_qual_movimento_ele_desfez()
+    {
+        MovimentoEstoque estorno = new() { Id = 20, Tipo = TipoMovimentoEstoque.Ajuste, AjusteParaCima = true, Observacao = TelaDoEstoque.InicioDoEstorno(12) + " x" };
+        TelaDoEstoque.MovimentoEstornado(estorno).Should().Be(12);
+        TelaDoEstoque.MovimentoEstornado(new() { Id = 21, Tipo = TipoMovimentoEstoque.Ajuste, Observacao = "contagem" }).Should().BeNull();
+        TelaDoEstoque.MovimentoEstornado(new() { Id = 22, Tipo = TipoMovimentoEstoque.Saida, Observacao = TelaDoEstoque.InicioDoEstorno(12) }).Should().BeNull();
     }
 }

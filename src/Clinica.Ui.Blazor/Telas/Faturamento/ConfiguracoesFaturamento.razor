@@ -442,6 +442,13 @@ else
     private List<EspecialidadeCadastro> _especialidades = [];
     private Dictionary<TipoCodigo, string?> _tuss = new();
 
+    /// <summary>Convênios, modalidades, especialidades e códigos como estão no banco: cópias, nunca os objetos do serviço.</summary>
+    private sealed record Catalogos(List<ParametroConvenio> Familias, List<ConvenioCadastro> Convenios,
+        List<ModalidadeCadastro> Modalidades, List<EspecialidadeCadastro> Especialidades, Dictionary<TipoCodigo, string?> Tuss);
+
+    /// <summary>O que esta tela viu ao abrir: o Salvar manda só as linhas mudadas aqui (MudancasDaTela).</summary>
+    private Catalogos? _comoAbriu;
+
     // Prazos (componente RegrasFaturamento do WPF): texto como a pessoa digita.
     private string? _janela, _glosa, _rodada;
     private bool _aplicaConsultas, _aplicaCarteirinhas, _prazosCarregados, _prazosPendentes;
@@ -550,6 +557,35 @@ else
 
     private async Task CarregarAsync() => await CarregarAsync(silencioso: false);
 
+    /// <summary>Em FILA, no mesmo escopo: os serviços dividem o DbContext.</summary>
+    private static async Task<Catalogos> LerCatalogosAsync(IServiceProvider sp)
+    {
+        var parametros = sp.GetRequiredService<ParametrosService>();
+        var snap = await parametros.ObterAsync();
+        var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+        var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
+        var especialidades = await sp.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+        var prestador = await parametros.ObterPrestadorAsync();
+        return new(
+            snap.Todos.OrderBy(p => p.Convenio).Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            ConfiguracoesFaturamentoNaTela.CodigosTussDaTela.ToDictionary(t => t.Tipo, t => (string?)prestador.CodigoTuss(t.Tipo)));
+    }
+
+    private void PublicarCatalogos(Catalogos lidos)
+    {
+        _comoAbriu = lidos;
+        _familias = lidos.Familias.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _convenios = lidos.Convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _modalidades = lidos.Modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _especialidades = lidos.Especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _tuss = new(lidos.Tuss);
+        // O formulário aberto edita a linha no lugar: as cópias são novas, e ele passa a editar a nova.
+        if (_editando is { } aberto) _editando = _convenios.FirstOrDefault(c => c.Codigo == aberto.Codigo);
+    }
+
     /// <summary>
     /// Tudo numa leitura, SEQUENCIAL no mesmo escopo (o DbContext não aceita duas operações ao
     /// mesmo tempo), publicado depois do último await. Contador de geração contra resposta fora
@@ -566,10 +602,7 @@ else
             var sp = escopo.ServiceProvider;
             var parametros = sp.GetRequiredService<ParametrosService>();
 
-            var snap = await parametros.ObterAsync();
-            var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
-            var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
-            var especialidades = await sp.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+            var catalogos = await LerCatalogosAsync(sp);
             var prestador = await parametros.ObterPrestadorAsync();
 
             int janela = 0, glosa = 0, rodada = 0;
@@ -586,12 +619,7 @@ else
             if (geracao != _geracao || Descartada) return;
 
             // Cópias — a tela edita as SUAS, e o Salvar grava cópias de novo (a regra 3).
-            _familias = snap.Todos.OrderBy(p => p.Convenio).Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _convenios = convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _modalidades = modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _especialidades = especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _tuss = ConfiguracoesFaturamentoNaTela.CodigosTussDaTela
-                .ToDictionary(t => t.Tipo, t => (string?)prestador.CodigoTuss(t.Tipo));
+            PublicarCatalogos(catalogos);
             _pendente = false;
 
             if (podePrazos)
@@ -769,13 +797,31 @@ else
             var sp = escopo.ServiceProvider;
             var parametros = sp.GetRequiredService<ParametrosService>();
 
-            await parametros.SalvarAsync(_familias.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await parametros.SalvarCodigosTussAsync(_tuss);
-            await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            // A lista mostra o que foi gravado: nome em branco virou o padrão da família no serviço (D16).
-            foreach (var c in _convenios) c.Nome = ConvenioCatalogoService.NomeGravado(c);
+            // Só o que ESTA tela mudou: regravar a lista inteira desfazia o convênio que outra pessoa ajustou (ou trazia de
+            // volta a modalidade que ela excluiu) enquanto esta página estava aberta. Mudado aqui e lá: recusa, e nada é gravado.
+            var banco = await LerCatalogosAsync(sp);
+            var abriu = _comoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var familias = m.Linhas(_familias.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Familias, banco.Familias, x => x.Convenio.ToString(), x => x.Nome);
+            var convenios = m.Linhas(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Convenios, banco.Convenios, x => x.Codigo, x => x.Nome);
+            var modalidades = m.Linhas(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Modalidades, banco.Modalidades, x => x.Codigo, x => x.Nome);
+            var especialidades = m.Linhas(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Especialidades, banco.Especialidades, x => x.Codigo, x => x.Nome);
+            var tuss = new Dictionary<TipoCodigo, string?>();
+            foreach (var (tipo, rotulo) in ConfiguracoesFaturamentoNaTela.CodigosTussDaTela)
+            {
+                var noBanco = banco.Tuss.GetValueOrDefault(tipo);
+                var codigo = m.Valor(_tuss.GetValueOrDefault(tipo), abriu.Tuss.GetValueOrDefault(tipo), noBanco, $"o código TUSS de {rotulo}");
+                if (!MudancasDaTela.Igual(codigo, noBanco)) tuss[tipo] = codigo;
+            }
+            m.Conferir();
+
+            if (familias.Count > 0) await parametros.SalvarAsync(familias);
+            if (tuss.Count > 0) await parametros.SalvarCodigosTussAsync(tuss);
+            if (convenios.Count > 0) await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(convenios);
+            if (modalidades.Count > 0) await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(modalidades);
+            if (especialidades.Count > 0) await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(especialidades);
+            // A tela mostra o que ficou GRAVADO: o nome em branco que virou o padrão da família (D16) e o que os outros mudaram.
+            PublicarCatalogos(await LerCatalogosAsync(sp));
 
             _pendente = false;
             if (Embutida) await AoMudar.InvokeAsync();
