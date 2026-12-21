@@ -96,7 +96,8 @@ public class ValoresDoRepasseTests
 
         grade.Single(l => l.ProfissionalId == 2).Celulas.Single(c => c.Tipo == TipoCodigo.Consulta).FaltaNoMes.Should().BeTrue();
         grade.Single(l => l.ProfissionalId == 1).FaltaValor.Should().BeFalse();
-        ValoresDoRepasseNaTela.AvisoSemValor(grade).Should().Be("1 profissional tem atendimentos sem valor definido neste mês.");
+        // Homologação 21/12/2026: o aviso conta pela linha do repasse, a mesma conta do cartão "Sem valor definido".
+        ContaDoRepasseDoMes.AvisoSemValor([doMes]).Should().Be("1 profissional tem sessões sem valor definido neste mês: elas ficam fora do repasse.");
     }
 
     [Fact]
@@ -127,12 +128,13 @@ public class ValoresDoRepasseTests
         var d = SobInvariante(() => DemonstrativoRepassePdf.Montar(LinhaDeExemplo(), new DateOnly(2026, 12, 15), new DateOnly(2026, 12, 21), "Gerente"));
 
         d.Competencia.Should().Be(new DateOnly(2026, 12, 1));
-        d.Resumo.Select(r => r.Convenio).Should().Equal("Amil · Acupuntura", "Amil · Consulta", "Petrobras");
-        d.Resumo.Single(r => r.Convenio == "Amil · Consulta").Atendimentos.Should().Be(2);
-        d.Resumo.Single(r => r.Convenio == "Amil · Consulta").RepassePorAtendimento.Should().Be("R$ 65,00");
+        // Homologação 21/12/2026: convênio e atendimento em colunas separadas, não "Amil · Consulta · Geriatria".
+        d.Resumo.Select(r => (r.Convenio, r.Tipo)).Should().Equal(("Amil", "Acupuntura"), ("Amil", "Consulta"), ("Petrobras", "Consulta"));
+        d.Resumo.Single(r => r.Convenio == "Amil" && r.Tipo == "Consulta").Atendimentos.Should().Be(2);
+        d.Resumo.Single(r => r.Convenio == "Amil" && r.Tipo == "Consulta").RepassePorAtendimento.Should().Be("R$ 65,00");
         d.Total.Should().Be(290m);
         d.Atendimentos.Should().Be(4);
-        d.Observacao.Should().Contain("Petrobras R$ 80,00");
+        d.Observacao.Should().Contain("Petrobras, Consulta: R$ 80,00");
         d.Convenios.Select(c => c.Convenio).Should().Equal("Amil", "Petrobras");
         d.Convenios[0].Atendimentos.Select(a => a.Numero).Should().Equal(1, 2, 3);
         d.Convenios[0].Total.Should().Be(210m);

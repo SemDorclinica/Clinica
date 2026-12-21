@@ -1805,7 +1805,7 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosComDataAntesDeAsync(
         DateOnly limite, CancellationToken ct = default);
 
-    /// <summary>Dos lançamentos informados, os que são a saída de um fechamento de repasse (D24).</summary>
+    /// <summary>Dos lançamentos informados, os que são a saída de um repasse: fechamento por guia (D24) ou apuração do mês.</summary>
     Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(
         IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default);
 

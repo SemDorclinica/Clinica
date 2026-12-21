@@ -4089,6 +4089,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.LancamentoFinanceiroId != null && ids.Contains(f.LancamentoFinanceiroId.Value))
             .Select(f => f.LancamentoFinanceiroId!.Value)
             .ToListAsync(ct);
+        // O repasse do mês pelo atendimento (dez/2026) lança a conta pela APURAÇÃO: ela também é saída de repasse.
+        achados.AddRange(await _db.RepassesApurados.AsNoTracking()
+            .Where(r => r.LancamentoFinanceiroId != null && ids.Contains(r.LancamentoFinanceiroId.Value))
+            .Select(r => r.LancamentoFinanceiroId!.Value)
+            .ToListAsync(ct));
         return achados.ToHashSet();
     }
 

@@ -338,6 +338,55 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     }
 
     [Fact]
+    public async Task Homologacao_21_12_o_demonstrativo_abre_e_o_desfazer_apuracao_grava_no_primeiro_clique()
+    {
+        // Homologação 21/12/2026: (1) o Demonstrativo baixava o PDF direto; agora abre (aba no navegador, prévia no app).
+        // (4) o primeiro clique no botão do diálogo, depois de escrever o motivo, "não fazia nada". (8) o botão da linha
+        // apurada era um "Cancelar" sem borda; agora é "Desfazer apuração", com borda.
+        var primeiro = new DateOnly(Hoje.Year, Hoje.Month, 1);
+        var codigo = $"HD{Guid.NewGuid().ToString("N")[..6]}";
+        var medico = await SessoesSemRegraAsync("Dr. Desfazer 2112", codigo, Convenio.UnimedPadrao, TipoCodigo.Acupuntura, primeiro);
+        using (var db = Db())
+        {
+            db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = codigo, Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+            await db.SaveChangesAsync();
+            await new RepasseService(new ClinicaRepositorio(db)).SalvarRegraAsync(new RegraRepasse
+            {
+                ProfissionalId = medico.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 40m, Ativa = true, VigenteDe = primeiro
+            }, "teste");
+        }
+
+        var host = new HostMudo();
+        using var ctx = Contexto(host);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes)));
+        Assentar(tela);
+
+        LinhaDoRepasse(tela, medico).QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Demonstrativo").Click();
+        Esperar(() => host.Previas.Count == 1);
+        Assert.Empty(host.Baixados);
+
+        AbrirOApurar(tela, medico);
+        tela.Find(".modal-rodape button.botao.primario").Click();
+        Esperar(() => { using var leitura = Db(); return leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id && r.CanceladoEm == null); });
+        Assentar(tela);
+
+        var desfazer = LinhaDoRepasse(tela, medico).QuerySelectorAll("button").Single(b => b.TextContent.Trim() == "Desfazer apuração");
+        Assert.Contains("botao", desfazer.ClassList);
+        Assert.DoesNotContain("fantasma", desfazer.ClassList);
+        desfazer.Click();
+        Esperar(() => tela.FindAll(".modal textarea").Count == 1);
+        tela.Find(".modal textarea").Input("refazer com o valor novo");
+        var confirmar = tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Trim() == "Desfazer apuração");
+        Assert.Contains("perigo", confirmar.ClassList);
+        confirmar.Click();
+
+        Esperar(() => { using var leitura = Db(); return leitura.RepassesApurados.Any(r => r.ProfissionalId == medico.Id && r.CanceladoEm != null); });
+        Assentar(tela);
+        Assert.Empty(tela.FindAll(".modal"));
+        Assert.Contains(LinhaDoRepasse(tela, medico).QuerySelectorAll("button"), b => b.TextContent.Trim() == "Apurar");
+    }
+
+    [Fact]
     public async Task D94_a_particular_nao_paga_aparece_com_o_motivo_e_o_apurar_diz_que_ela_fica_de_fora()
     {
         // Duas sessões particulares, uma paga e uma não: a linha e a lista mostram a não paga com R$ 0,00 e o
@@ -563,7 +612,12 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
     private sealed class HostMudo : IHostDaTela
     {
         public Task<string?> ExportarCsvAsync(IReadOnlyList<string> c, IReadOnlyList<IReadOnlyList<string>> l, string n) => Task.FromResult<string?>(null);
-        public Task<string?> SalvarEAbrirAsync(byte[] c, string n, string f, string e) => Task.FromResult<string?>(null);
+        /// <summary>Os arquivos que a tela mandou baixar (na web, <c>SalvarEAbrirAsync</c> é download).</summary>
+        public List<string> Baixados { get; } = [];
+        public Task<string?> SalvarEAbrirAsync(byte[] c, string n, string f, string e) { Baixados.Add(n); return Task.FromResult<string?>(null); }
+        /// <summary>Os PDFs que a tela mandou ABRIR para ver e imprimir (na web, numa aba).</summary>
+        public List<string> Previas { get; } = [];
+        public Task<string?> AbrirPreviaAsync(byte[] pdf, string nomeSugerido) { Previas.Add(nomeSugerido); return Task.FromResult<string?>(null); }
         public Task<ArquivoEscolhido?> EscolherArquivoAsync(string f, string t) => Task.FromResult<ArquivoEscolhido?>(null);
         public Task<bool> CopiarAsync(string texto) => Task.FromResult(true);
         /// <summary>As telas que a tela pediu para abrir, em ordem.</summary>

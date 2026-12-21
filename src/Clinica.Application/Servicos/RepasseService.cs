@@ -29,7 +29,17 @@ public sealed class RepasseService
     /// </summary>
     private bool _emLote;
 
-    public RepasseService(IClinicaRepositorio repo) => _repo = repo;
+    /// <summary>A hora de parede da clínica: o vencimento da conta do repasse apurado depende de "hoje".</summary>
+    private readonly Func<DateTime> _agora;
+
+    public RepasseService(IClinicaRepositorio repo) : this(repo, HoraDaClinica.Agora) { }
+
+    /// <summary>Com o relógio dos testes (o vencimento da conta do repasse, <see cref="Modelos.ContaDoRepasseDoMes.VencimentoDaConta"/>).</summary>
+    internal RepasseService(IClinicaRepositorio repo, Func<DateTime> agora)
+    {
+        _repo = repo;
+        _agora = agora;
+    }
 
     /// <summary>O SaveChanges de uma regra; no lote, fica para o SaveChanges único do fim.</summary>
     private Task GravarRegraAsync(CancellationToken ct) => _emLote ? Task.CompletedTask : _repo.SalvarAsync(ct);
@@ -518,8 +528,10 @@ public sealed class RepasseService
         {
             Data = fim,
             // D94 (homologação 20/12/2026): sem vencimento, o repasse apurado sumia do A pagar e caía em "sem
-            // data" nos próximos 90 dias, embora o cartão diga "já lançado a pagar". Vence no fim do mês apurado.
-            DataVencimento = fim,
+            // data" nos próximos 90 dias, embora o cartão diga "já lançado a pagar". Vencer no fim do mês apurado
+            // fazia a conta nascer vencida (homologação 21/12/2026: "venceu faz 21 dias"): vence no dia 10 do mês
+            // seguinte, ou hoje, se esse dia já passou.
+            DataVencimento = Modelos.ContaDoRepasseDoMes.VencimentoDaConta(fim, DateOnly.FromDateTime(_agora())),
             Tipo = TipoLancamento.Saida,
             Descricao = $"Repasse {profissional} — {inicio:dd/MM/yyyy} a {fim:dd/MM/yyyy}",
             Valor = valor,
@@ -527,7 +539,7 @@ public sealed class RepasseService
             // A43: sem escolha, a categoria "REPASSE" do Plano de contas (quando cadastrada).
             CategoriaFinanceiraId = categoriaId
                 ?? await _repo.CategoriaAtivaPorCodigoAsync(Domain.Regras.CategoriaPorOrigem.Repasse, TipoLancamento.Saida, ct),
-            Observacoes = $"{atendimentos} atendimento(s) · {regraDescricao}",
+            Observacoes = $"{Modelos.ContaDoRepasseDoMes.Atendimentos(atendimentos)} · {regraDescricao}",
             CriadoEm = DateTime.Now,
             CriadoPor = operador
         };
@@ -751,12 +763,24 @@ public sealed class RepasseService
             }
         }
 
+        // A conta a pagar de cada apuração do mês (homologação 21/12/2026): a cancelada fora do Repasse (antes de Contas
+        // recusar) deixava a linha "Apurado · já lançado a pagar" sem conta nenhuma no caixa.
+        var profissionais = itensPorProfissional.Where(kv => kv.Value.Count > 0 || parceiros.ContainsKey(kv.Key)).Select(kv => kv.Key).ToList();
+        var apuracoes = profissionais.Where(id => id != SemProfissional)
+            .Select(id => (Id: id, Apuracao: cobertura.DoMes(id, inicio, fim)))
+            .Where(a => a.Apuracao is not null)
+            .ToDictionary(a => a.Id, a => a.Apuracao!);
+        var idsDasContas = apuracoes.Values.Select(a => a.LancamentoFinanceiroId).OfType<int>().Distinct().ToList();
+        var contas = idsDasContas.Count == 0 ? new Dictionary<int, LancamentoFinanceiro>()
+            : (await _repo.LancamentosPorIdAsync(idsDasContas, ct)).ToDictionary(l => l.Id);
+
         return itensPorProfissional
             .Where(kv => kv.Value.Count > 0 || parceiros.ContainsKey(kv.Key))
             .Select(kv => new Modelos.LinhaDoRepasseDoMes(kv.Key, nomes[kv.Key],
                 kv.Value.Select(i => ForaSeAntesDoMarco(i, marco))
                     .OrderBy(i => i.Data).ThenBy(i => i.Paciente, StringComparer.CurrentCultureIgnoreCase).ToList(),
-                kv.Key == SemProfissional ? null : cobertura.DoMes(kv.Key, inicio, fim), parceiros.GetValueOrDefault(kv.Key), marco))
+                apuracoes.GetValueOrDefault(kv.Key), parceiros.GetValueOrDefault(kv.Key), marco,
+                apuracoes.TryGetValue(kv.Key, out var ap) ? SituacaoDaConta(ap, contas) : null))
             // A pendência "Sem profissional no horário" vai para o fim: é cadastro que falta, não repasse.
             .OrderBy(l => l.SemProfissional)
             .ThenByDescending(l => l.Valor).ThenBy(l => l.Profissional, StringComparer.CurrentCultureIgnoreCase)
@@ -864,8 +888,22 @@ public sealed class RepasseService
     private static string TipoComEspecialidade(string tipo, RegraDaSessao? regra)
         => TipoComEspecialidade(tipo, regra?.EspecialidadeCodigo);
 
+    // "Acupuntura (apenas)" é nome de catálogo: no repasse e no demonstrativo vai "Acupuntura" (21/12/2026).
     private static string TipoComEspecialidade(string tipo, string? especialidadeDaRegra)
-        => Limpar(especialidadeDaRegra) is { } e ? $"{tipo} · {CatalogoEspecialidades.Nome(e)}" : tipo;
+    {
+        var nome = Modelos.ContaDoRepasseDoMes.NomeDoAtendimento(tipo);
+        return Limpar(especialidadeDaRegra) is { } e ? $"{nome} · {CatalogoEspecialidades.Nome(e)}" : nome;
+    }
+
+    /// <summary>A conta a pagar da apuração: em aberto, paga, cancelada fora do Repasse ou inexistente.</summary>
+    internal static Modelos.ContaDaApuracao SituacaoDaConta(RepasseApurado apuracao, IReadOnlyDictionary<int, LancamentoFinanceiro> contas)
+        => apuracao.LancamentoFinanceiroId is not { } id || !contas.TryGetValue(id, out var conta) ? Modelos.ContaDaApuracao.SemConta
+            : conta.Status switch
+            {
+                StatusLancamento.Cancelado => Modelos.ContaDaApuracao.Cancelada,
+                StatusLancamento.Realizado => Modelos.ContaDaApuracao.Paga,
+                _ => Modelos.ContaDaApuracao.EmAberto
+            };
 
     /// <summary>
     /// As linhas gravadas de um item particular, uma por pagamento (chave <c>P:{lançamento}</c>), D94. No

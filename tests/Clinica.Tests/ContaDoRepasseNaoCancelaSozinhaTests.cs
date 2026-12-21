@@ -64,6 +64,47 @@ public sealed class ContaDoRepasseNaoCancelaSozinhaTests : IDisposable
     }
 
     [Fact]
+    public async Task Contas_sabe_ANTES_de_pedir_o_motivo_que_a_conta_do_repasse_nao_cancela_por_ali()
+    {
+        // Homologação 21/12/2026: Contas pedia o motivo e só depois recusava. A pergunta vem antes, com a mesma frase.
+        var (conta, apurado) = await ApuradoAsync();
+        var financeiro = new FinanceiroService(_repo);
+
+        (await financeiro.RecusaDeCancelarAsync(conta.Id)).Should().Be(FinanceiroService.MensagemContaDeRepasseApurado);
+
+        // Desfeita a apuração, a conta já saiu junto: não há o que recusar.
+        await new RepasseService(_repo).CancelarApuracaoAsync(apurado.Id, "refazer", "gerente");
+        _db.ChangeTracker.Clear();
+        (await financeiro.RecusaDeCancelarAsync(conta.Id)).Should().BeNull();
+        (await financeiro.RecusaDeCancelarAsync(999_999)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Conta_comum_nao_tem_recusa_antes_do_motivo()
+    {
+        var conta = new LancamentoFinanceiro
+        {
+            Data = new DateOnly(2026, 12, 26), DataVencimento = new DateOnly(2026, 12, 26), Tipo = TipoLancamento.Saida,
+            Status = StatusLancamento.Previsto, Descricao = "Fornecedor", Valor = 100m
+        };
+        _db.Add(conta);
+        await _db.SaveChangesAsync();
+
+        (await new FinanceiroService(_repo).RecusaDeCancelarAsync(conta.Id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task O_historico_da_conta_do_repasse_diz_de_qual_repasse_ela_nasceu()
+    {
+        var (conta, _) = await ApuradoAsync();
+        var contas = new ContasService(_repo);
+
+        var origens = await contas.OrigensNoHistoricoAsync(await contas.HistoricoObrigacaoAsync(conta.Id));
+
+        origens[conta.Id].Should().Be("Repasse de dezembro de 2026");
+    }
+
+    [Fact]
     public async Task Depois_de_cancelar_a_apuracao_a_conta_ja_saiu_junto()
     {
         var (conta, apurado) = await ApuradoAsync();

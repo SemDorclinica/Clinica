@@ -10,6 +10,34 @@ public sealed partial class ContasService
         return conta.GrupoObrigacao is { } grupo ? await _repo.LancamentosDaObrigacaoAsync(grupo, ct) : [conta];
     }
 
+    /// <summary>
+    /// A coluna "Origem" do histórico da obrigação, linha a linha (homologação 21/12/2026: a conta do repasse apurado
+    /// mostrava "—"). A conta lançada por uma apuração diz de qual repasse ela nasceu ("Repasse de novembro de 2026"); o
+    /// saldo de uma baixa parcial diz de qual lançamento ele saiu; as outras, de onde vieram.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, string>> OrigensNoHistoricoAsync(
+        IReadOnlyList<LancamentoFinanceiro> linhas, CancellationToken ct = default)
+    {
+        var ids = linhas.Select(l => l.Id).ToHashSet();
+        var apuracoes = linhas.Any(l => l.Tipo == TipoLancamento.Saida)
+            ? (await _repo.RepassesApuradosAsync(ct: ct))
+                .Where(r => r.LancamentoFinanceiroId is { } id && ids.Contains(id))
+                .GroupBy(r => r.LancamentoFinanceiroId!.Value)
+                // A viva primeiro; sem viva, a mais recente (a conta cancelada junto com a apuração também nasceu dela).
+                .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Cancelado).ThenByDescending(r => r.Id).First())
+            : new Dictionary<int, RepasseApurado>();
+        return linhas.ToDictionary(l => l.Id, l => OrigemNoHistorico(l, apuracoes.GetValueOrDefault(l.Id)));
+    }
+
+    /// <summary>A origem de uma linha do histórico; <paramref name="apuracao"/> é a apuração de repasse que lançou a conta.</summary>
+    public static string OrigemNoHistorico(LancamentoFinanceiro l, RepasseApurado? apuracao)
+        => apuracao is not null ? Modelos.ContaDoRepasseDoMes.OrigemDaConta(apuracao)
+            : l.OrigemDesdobramentoId is { } o ? $"Saldo do #{o}"
+            : l.CodigoFaturamentoId is not null ? "Guia do faturamento"
+            : !string.IsNullOrWhiteSpace(l.OrigemRecorrencia) ? "Conta fixa"
+            : l.PacotePacienteId is not null ? "Pacote"
+            : "—";
+
     /// <summary>Como o reagendamento cita o lançamento no detalhe da trilha: " (lançamento #12)".</summary>
     internal static string MarcaDoLancamento(int lancamentoId) => $" (lançamento #{lancamentoId})";
 

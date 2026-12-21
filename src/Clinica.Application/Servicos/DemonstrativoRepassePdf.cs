@@ -6,8 +6,11 @@ using QuestPDF.Infrastructure;
 
 namespace Clinica.Application.Servicos;
 
-/// <summary>Uma linha do resumo do demonstrativo: o convênio (e o tipo, quando o convênio tem mais de um).</summary>
-public sealed record ResumoDoDemonstrativo(string Convenio, int Atendimentos, string RepassePorAtendimento, decimal Total);
+/// <summary>
+/// Uma linha do resumo do demonstrativo: o convênio e o atendimento, cada um na sua coluna (homologação 21/12/2026: a
+/// coluna "Convênio" dizia "Amil · Consulta · Geriatria").
+/// </summary>
+public sealed record ResumoDoDemonstrativo(string Convenio, string Tipo, int Atendimentos, string RepassePorAtendimento, decimal Total);
 
 /// <summary>Um atendimento no detalhe do demonstrativo.</summary>
 public sealed record AtendimentoDoDemonstrativo(int Numero, string Paciente, DateOnly Data, string Tipo, decimal Valor);
@@ -29,9 +32,10 @@ public sealed record DemonstrativoDeRepasse(
 
 /// <summary>
 /// "Demonstrativo de Repasse Médico" (dez/2026, no modelo que a clínica já entregava ao médico): cabeçalho com o
-/// profissional, a competência, a data e o responsável pela conferência; o resumo por convênio (número de
-/// atendimentos, repasse por atendimento, total e total geral); a observação com os valores por convênio; o
-/// detalhe de cada convênio com os atendimentos; o espaço da assinatura; e o rodapé com o profissional e a página.
+/// profissional, a competência, a data e o responsável pela conferência; o resumo por convênio e atendimento (número
+/// de atendimentos, repasse por atendimento, total e total geral); a observação com os valores; o detalhe de cada
+/// convênio com os atendimentos; as assinaturas do profissional e do responsável pela conferência, com a data; e o
+/// rodapé com o profissional e a página.
 ///
 /// A decisão do que entra mora em <see cref="Montar"/> (pura, com teste); <see cref="Gerar"/> só desenha.
 /// </summary>
@@ -45,8 +49,8 @@ public static class DemonstrativoRepassePdf
 
     /// <summary>
     /// O demonstrativo de uma linha do Repasse do mês. Entram os atendimentos que o repasse paga (com regra e sem
-    /// motivo, os mesmos do Apurar). No resumo, uma linha por convênio; quando o convênio tem tipos diferentes no
-    /// mês (consulta e acupuntura), uma linha por convênio e tipo.
+    /// motivo, os mesmos do Apurar). No resumo, uma linha por convênio e atendimento (consulta, acupuntura, consulta
+    /// de geriatria), com o convênio e o atendimento em colunas próprias.
     /// </summary>
     public static DemonstrativoDeRepasse Montar(LinhaDoRepasseDoMes linha, DateOnly mes, DateOnly conferencia, string responsavel)
     {
@@ -57,14 +61,13 @@ public static class DemonstrativoRepassePdf
         var resumo = new List<ResumoDoDemonstrativo>();
         foreach (var g in porConvenio)
         {
-            var tipos = g.GroupBy(i => i.Tipo).OrderBy(t => t.Key, cmp).ToList();
-            foreach (var t in tipos)
-                resumo.Add(new ResumoDoDemonstrativo(tipos.Count == 1 ? g.Key : $"{g.Key} · {t.Key}",
+            foreach (var t in g.GroupBy(i => i.Tipo).OrderBy(t => t.Key, cmp))
+                resumo.Add(new ResumoDoDemonstrativo(g.Key, t.Key,
                     t.Select(i => i.AtendimentoId).Distinct().Count(), PorAtendimento(t), t.Sum(i => i.Valor)));
         }
 
         var valores = resumo.Where(r => r.RepassePorAtendimento != Variavel)
-            .Select(r => $"{r.Convenio} {r.RepassePorAtendimento}").ToList();
+            .Select(r => $"{r.Convenio}, {r.Tipo}: {r.RepassePorAtendimento}").ToList();
         var observacao = valores.Count == 0 ? "Sem atendimentos com repasse neste mês."
             : $"Valores de repasse por atendimento: {string.Join("; ", valores)}.";
 
@@ -79,6 +82,12 @@ public static class DemonstrativoRepassePdf
         return new DemonstrativoDeRepasse(linha.Profissional, new DateOnly(mes.Year, mes.Month, 1), conferencia,
             string.IsNullOrWhiteSpace(responsavel) ? "—" : responsavel.Trim(), resumo, observacao, convenios);
     }
+
+    /// <summary>O rótulo debaixo da linha de assinatura do profissional.</summary>
+    public const string AssinaturaDoProfissional = "Assinatura do profissional";
+
+    /// <summary>O rótulo debaixo da linha de assinatura de quem conferiu.</summary>
+    public const string AssinaturaDaConferencia = "Responsável pela conferência";
 
     /// <summary>O repasse por atendimento quando os itens variam (regra de percentual).</summary>
     public const string Variavel = "variável";
@@ -142,16 +151,17 @@ public static class DemonstrativoRepassePdf
                     col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
                     col.Item().Table(t =>
                     {
-                        t.ColumnsDefinition(c => { c.RelativeColumn(3); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
-                        Cabecalho(t, "Convênio", "Nº de atendimentos", "Repasse por atendimento", "Total");
+                        t.ColumnsDefinition(c => { c.RelativeColumn(1.8f); c.RelativeColumn(2.2f); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
+                        Cabecalho(t, "Convênio", "Atendimento", "Nº de atendimentos", "Repasse por atendimento", "Total");
                         foreach (var r in d.Resumo)
                         {
                             Celula(t, r.Convenio);
+                            Celula(t, r.Tipo);
                             Celula(t, r.Atendimentos.ToString(PtBr), direita: true);
                             Celula(t, r.RepassePorAtendimento, direita: true);
                             Celula(t, Dinheiro(r.Total), direita: true);
                         }
-                        Rodape(t, "Total geral", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
+                        Rodape(t, "Total geral", "", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
                     });
 
                     col.Item().Text(t =>
@@ -182,15 +192,21 @@ public static class DemonstrativoRepassePdf
                         });
                     }
 
-                    col.Item().PaddingTop(30).Row(row =>
+                    // As duas assinaturas (homologação 21/12/2026: só havia a do responsável pela conferência) e a data.
+                    col.Item().PaddingTop(30).ShowEntire().Row(row =>
                     {
-                        row.RelativeItem().Column(c =>
-                        {
-                            c.Item().LineHorizontal(1).LineColor(TextoSecundario);
-                            c.Item().PaddingTop(2).Text("Responsável pela conferência").FontSize(8).FontColor(TextoSecundario);
-                        });
-                        row.ConstantItem(40);
-                        row.ConstantItem(140).Column(c =>
+                        void Assinatura(RowDescriptor r, string rotulo, string? nome)
+                            => r.RelativeItem().Column(c =>
+                            {
+                                c.Item().LineHorizontal(1).LineColor(TextoSecundario);
+                                c.Item().PaddingTop(2).Text(rotulo).FontSize(8).FontColor(TextoSecundario);
+                                if (!string.IsNullOrWhiteSpace(nome)) c.Item().Text(nome).FontSize(8);
+                            });
+                        Assinatura(row, AssinaturaDoProfissional, d.Profissional);
+                        row.ConstantItem(24);
+                        Assinatura(row, AssinaturaDaConferencia, d.Responsavel == "—" ? null : d.Responsavel);
+                        row.ConstantItem(24);
+                        row.ConstantItem(110).Column(c =>
                         {
                             c.Item().LineHorizontal(1).LineColor(TextoSecundario);
                             c.Item().PaddingTop(2).Text("Data").FontSize(8).FontColor(TextoSecundario);

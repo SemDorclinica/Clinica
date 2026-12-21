@@ -11,7 +11,9 @@
   a base (convênio ao preço da tabela, eletro incluída; particular pelo que entrou), a regra e o valor.
   A regra é escolhida item a item (convênio, tipo, modalidade — RegraDoRepasse). "Apurar" grava a
   apuração e a saída prevista no caixa (RepasseService.ApurarDoMesAsync, que recusa o que um fechamento
-  antigo por guia recebida já pagou). A conta mora em RepasseService/ContaDoRepasseDoMes, com teste.
+  antigo por guia recebida já pagou); "Desfazer apuração" a cancela, com a conta junto. O demonstrativo
+  ABRE para ver e imprimir (Host.AbrirPreviaAsync), sem perguntar onde salvar. A conta mora em
+  RepasseService/ContaDoRepasseDoMes, com teste.
   Publicada no Gerente e no Financeiro, no lugar da tela "Repasses" por guia, que saiu inteira em
   18/12/2026; daqui sai também o relatório de atendimentos por profissional.
 *@
@@ -150,18 +152,20 @@
         var r = ContaDoRepasseDoMes.Resumir(_linhas);
         <section class="kpis" aria-label="Resumo do repasse do mês">
             <Kpi Rotulo="Repasse do mês" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@NotaDoTotal(r)" />
-            <Kpi Rotulo="Apurado" Valor="@Formato.Dinheiro(r.Apurado)" Icone="ok" Tom="neutro" Nota="já lançado a pagar no caixa" />
+            <Kpi Rotulo="Apurado" Valor="@Formato.Dinheiro(r.Apurado)" Icone="ok" Tom="@(r.ApuradosSemConta > 0 ? "perigo" : "neutro")" Nota="@ContaDoRepasseDoMes.NotaDoApurado(r)" />
             <Kpi Rotulo="A apurar" Valor="@Formato.Dinheiro(r.AApurar)" Icone="relogio" Tom="@(r.AApurar > 0m ? "aviso" : "neutro")" Nota="calculado, ainda não lançado" />
-            <Kpi Rotulo="Sem regra" Valor="@r.SemRegra.ToString(Formato.PtBr)" Icone="alerta"
+            @* Homologação 21/12/2026: o cartão, o aviso do mês e o "Mostrar quem falta" contam os MESMOS profissionais
+               (LinhaDoRepasseDoMes.TemSessaoSemRegra). Antes o aviso dizia 3 e o cartão 2. *@
+            <Kpi Rotulo="Sem valor definido" Valor="@r.SemRegra.ToString(Formato.PtBr)" Icone="alerta"
                  Tom="@(r.SemRegra > 0 ? "perigo" : "neutro")" ClasseValor="@(r.SemRegra > 0 ? "tom-perigo" : null)"
-                 Nota="@(r.SemRegra > 0 ? "profissionais com sessão sem regra" : "toda sessão com regra")" />
+                 Nota="@ContaDoRepasseDoMes.NotaSemValor(r.SemRegra)" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Repasse por profissional">
             <div class="cartao-titulo">
                 <div><h2>Repasse de @Formato.Mes(_mes)</h2><p>Sessões do mês, convênio pela tabela, particular pelo que entrou</p></div>
             </div>
-            @if (_grade is not null && ValoresDoRepasseNaTela.AvisoSemValor(_grade) is { } semValor)
+            @if (ContaDoRepasseDoMes.AvisoSemValor(_linhas) is { } semValor)
             {
                 @* No lugar dos chips convênio·tipo: o aviso curto leva às células vazias da grade. *@
                 <div class="repasse-aviso-mes">
@@ -195,9 +199,14 @@
                                             @* D38: a sessão realizada sem profissional no horário é pendência, não some do repasse. *@
                                             <div class="suave tom-perigo">@ContaDoRepasseDoMes.MensagemSemProfissional</div>
                                         }
-                                        else if (l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
+                                        else if (l.SessoesSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.SemRegra && l.Apuracao is null)
                                         {
-                                            <div class="suave tom-perigo">@l.ItensSemRegra sem regra, fora do valor</div>
+                                            <div class="suave tom-perigo">@ContaDoRepasseDoMes.SessoesSemValor(l.SessoesSemRegra)</div>
+                                        }
+                                        @if (ContaDoRepasseDoMes.AvisoDaConta(l.Conta) is { } semConta && l.Apuracao is not null)
+                                        {
+                                            @* Homologação 21/12/2026: "Apurado R$ 60,00" sem conta a pagar em lugar nenhum. *@
+                                            <div class="suave tom-perigo">@semConta</div>
                                         }
                                         @if (l.SessoesSemPreco > 0 && l.Apuracao is null)
                                         {
@@ -239,22 +248,23 @@
                                     <td class="direita nao-quebra">
                                         @if (l.Apuracao is { } ap)
                                         {
-                                            <button type="button" class="botao fantasma" disabled="@(!Pode(Permissao.EditarFinanceiro) || _ocupado)"
-                                                    title="@(Pode(Permissao.EditarFinanceiro) ? "Desfaz a apuração e a saída prevista no caixa" : "Seu acesso não permite mexer nos repasses.")"
-                                                    @onclick="() => CancelarAsync(l, ap)">Cancelar</button>
+                                            @* Homologação 21/12/2026: "Cancelar" sem borda, e só a dica dizia que desfaz a apuração. *@
+                                            <button type="button" class="botao" disabled="@(!Pode(Permissao.EditarFinanceiro) || _ocupado)"
+                                                    title="@(Pode(Permissao.EditarFinanceiro) ? "Desfaz a apuração e cancela a conta a pagar dela; o mês volta a ficar a apurar" : "Seu acesso não permite mexer nos repasses.")"
+                                                    @onclick="() => DesfazerAsync(l, ap)">@(_desfazendo == l.ProfissionalId ? "Desfazendo…" : "Desfazer apuração")</button>
                                         }
                                         else if (l.PodeApurar)
                                         {
                                             <button type="button" class="botao" disabled="@(!Pode(Permissao.EditarFinanceiro) || _ocupado)"
                                                     title="@(Pode(Permissao.EditarFinanceiro) ? "Lança o repasse a pagar no caixa" : "Seu acesso não permite mexer nos repasses.")"
-                                                    @onclick="() => ApurarAsync(l)">Apurar</button>
+                                                    @onclick="() => ApurarAsync(l)">@(_apurando == l.ProfissionalId ? "Apurando…" : "Apurar")</button>
                                         }
                                         @if (!l.SemProfissional)
                                         {
                                             <button type="button" class="botao fantasma" disabled="@(!Pode(Permissao.VerFinanceiro) || _gerando || l.SessoesPagasNoApurar == 0)"
-                                                    aria-label="@($"Imprimir o demonstrativo de {l.Profissional}")"
-                                                    title="@(Pode(Permissao.VerFinanceiro) ? "Demonstrativo de repasse (PDF): resumo por convênio e cada atendimento, para conferir e assinar" : "Seu acesso não permite emitir relatórios do financeiro.")"
-                                                    @onclick="() => ImprimirDemonstrativoAsync(l)"><Icone Nome="imprimir" />Demonstrativo</button>
+                                                    aria-label="@($"Abrir o demonstrativo de {l.Profissional}")"
+                                                    title="@(Pode(Permissao.VerFinanceiro) ? "Abre o demonstrativo de repasse (PDF) para ver, imprimir ou salvar: resumo por convênio e cada atendimento, para conferir e assinar" : "Seu acesso não permite emitir relatórios do financeiro.")"
+                                                    @onclick="() => AbrirDemonstrativoAsync(l)"><Icone Nome="imprimir" />Demonstrativo</button>
                                         }
                                         <button type="button" class="botao fantasma" aria-expanded="@(aberta ? "true" : "false")"
                                                 aria-label="@(aberta ? "Esconder as sessões" : "Ver as sessões")" title="@(aberta ? "Esconder as sessões" : "Ver as sessões")"
@@ -315,6 +325,9 @@
     private DateOnly _mesAnterior;
     private readonly HashSet<int> _abertos = [];
     private bool Carregando, _naoVerificado, _ocupado, _relatorioAberto, _gerando;
+    // A linha em que o Apurar ou o Desfazer está gravando: o botão diz "Apurando…"/"Desfazendo…" até a tela reler
+    // (homologação 21/12/2026: o diálogo fechava e nada mudava por segundos, e a pessoa clicava de novo).
+    private int? _apurando, _desfazendo;
 
     // A grade de valores por profissional (dez/2026).
     private IReadOnlyList<LinhaDeValoresDoRepasse>? _grade;
@@ -347,7 +360,8 @@
 
     private IEnumerable<LinhaDeValoresDoRepasse> GradeVisivel => (_grade ?? [])
         .Where(g => _soProfissional is not { } id || g.ProfissionalId == id)
-        .Where(g => !_soSemValor || g.FaltaValor);
+        // Quem falta: os MESMOS profissionais do aviso e do cartão (TemSessaoSemRegra), não uma segunda conta da grade.
+        .Where(g => !_soSemValor || (_linhas ?? []).Any(l => l.ProfissionalId == g.ProfissionalId && l.TemSessaoSemRegra));
 
     private static string? ClasseDaCelula(CelulaDoRepasse c)
         => c.FaltaNoMes ? "falta vazio" : c.Valor is not null ? null : c.RegraAntiga is not null ? "antiga" : "vazio";
@@ -395,8 +409,10 @@
         finally { _ocupado = false; }
     }
 
-    // O demonstrativo de um profissional, no modelo que a clínica entrega ao médico para conferir e assinar.
-    private async Task ImprimirDemonstrativoAsync(LinhaDoRepasseDoMes l)
+    // O demonstrativo de um profissional, no modelo que a clínica entrega ao médico para conferir e assinar. Homologação
+    // 21/12/2026: ele BAIXAVA o PDF direto (SalvarEAbrirAsync, que na web é download). Agora ABRE: no navegador numa aba
+    // (o visualizador tem imprimir e baixar; bloqueada a aba, cai no download), no app na pasta das prévias.
+    private async Task AbrirDemonstrativoAsync(LinhaDoRepasseDoMes l)
     {
         if (!Exigir(Permissao.VerFinanceiro, "emitir o demonstrativo de repasse")) return;
         if (_gerando) return;
@@ -411,7 +427,7 @@
             }
             var demonstrativo = DemonstrativoRepassePdf.Montar(l, _mes, DateOnly.FromDateTime(DateTime.Today), Operador);
             var pdf = DemonstrativoRepassePdf.Gerar(demonstrativo, clinica);
-            var erro = await Host.SalvarEAbrirAsync(pdf, DemonstrativoRepassePdf.NomeArquivo(l.Profissional, _mes), "PDF (*.pdf)|*.pdf", ".pdf");
+            var erro = await Host.AbrirPreviaAsync(pdf, DemonstrativoRepassePdf.NomeArquivo(l.Profissional, _mes));
             if (erro is not null) Notificacoes.Erro(erro);
         }
         catch (Exception ex)
@@ -550,7 +566,7 @@
         }
         var pergunta = $"Lançar {Formato.Dinheiro(l.Calculado)} a pagar para {l.Profissional}, por {l.SessoesPagasNoApurar} {(l.SessoesPagasNoApurar == 1 ? "sessão" : "sessões")} de {Formato.Mes(mes)}"
                        + (l.SessoesDeMesesApurados > 0 ? $" e {ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados)}?" : "?")
-                       + (l.ItensSemRegra > 0 ? $" {l.ItensSemRegra} sem regra ficam de fora." : null)
+                       + (l.SessoesSemRegra > 0 ? $" {ContaDoRepasseDoMes.SessoesSemValorNoApurar(l.SessoesSemRegra)}" : null)
                        + (l.SessoesAguardandoPagamento > 0 ? $" {ContaDoRepasseDoMes.AguardandoPagamentoNoApurar(l.SessoesAguardandoPagamento)}" : null);
         if (l.SessoesSemPreco > 0)
         {
@@ -562,7 +578,10 @@
             if (escolha != 0) return;
         }
         else if (!await Dialogos.ConfirmarAsync("Apurar repasse", pergunta, confirmar: "Apurar")) return;
+        if (_ocupado) return;
         _ocupado = true;
+        _apurando = l.ProfissionalId;
+        StateHasChanged();
         try
         {
             if (await ExecutarAsync(async () =>
@@ -573,25 +592,35 @@
                 }, "Blazor — repasse do mês não pôde ser apurado", "Repasse apurado e lançado a pagar."))
                 await CarregarAsync();
         }
-        finally { _ocupado = false; }
+        finally { _ocupado = false; _apurando = null; }
     }
 
-    private async Task CancelarAsync(LinhaDoRepasseDoMes l, Clinica.Domain.Entities.RepasseApurado ap)
+    /// <summary>
+    /// Desfaz a apuração (RepasseService.CancelarApuracaoAsync), com a conta a pagar dela. Homologação 21/12/2026: o
+    /// primeiro clique no botão do diálogo, logo depois de escrever o motivo, "não fazia nada" — o diálogo fechava e a
+    /// linha seguia "Apurado" pelos segundos da gravação e da releitura, sem um sinal. Agora a linha diz "Desfazendo…" e
+    /// os botões travam na hora; um segundo clique não grava duas vezes.
+    /// </summary>
+    private async Task DesfazerAsync(LinhaDoRepasseDoMes l, Clinica.Domain.Entities.RepasseApurado ap)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
-        var motivo = await Dialogos.PerguntarTextoAsync("Cancelar apuração",
-            $"Por que a apuração de {l.Profissional} está sendo cancelada? A saída prevista no caixa é cancelada junto.");
-        if (string.IsNullOrWhiteSpace(motivo)) return;
+        if (_ocupado) return;
+        var motivo = await Dialogos.PerguntarTextoAsync("Desfazer apuração",
+            $"Por que a apuração de {l.Profissional} está sendo desfeita? A conta a pagar dela é cancelada junto, e o mês volta a ficar a apurar.",
+            confirmar: "Desfazer apuração", voltar: "Voltar", perigoso: true);
+        if (string.IsNullOrWhiteSpace(motivo) || _ocupado) return;
         _ocupado = true;
+        _desfazendo = l.ProfissionalId;
+        StateHasChanged();
         try
         {
             if (await ExecutarAsync(async () =>
                 {
                     using var escopo = Escopo();
                     await escopo.ServiceProvider.GetRequiredService<RepasseService>().CancelarApuracaoAsync(ap.Id, motivo, Operador);
-                }, "Blazor — apuração do repasse não pôde ser cancelada", "Apuração cancelada."))
+                }, "Blazor — apuração do repasse não pôde ser desfeita", "Apuração desfeita; a conta a pagar foi cancelada junto."))
                 await CarregarAsync();
         }
-        finally { _ocupado = false; }
+        finally { _ocupado = false; _desfazendo = null; }
     }
 }

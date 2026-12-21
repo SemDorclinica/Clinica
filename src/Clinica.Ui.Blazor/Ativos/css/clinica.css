@@ -332,6 +332,9 @@ svg.icone{width:16px;height:16px;flex:none}
 .botoes-linha{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .link{background:none;border:0;padding:0;color:var(--acento);font-weight:600;cursor:pointer}
 .link:hover{text-decoration:underline}
+/* Link desligado não parece clicável: cor de texto secundário, sem sublinhado e sem mãozinha. */
+.link:disabled{color:var(--texto-secundario);font-weight:500;cursor:default}
+.link:disabled:hover{text-decoration:none}
 
 /* ---------- Campos ---------- */
 .campo{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--borda);border-radius:var(--radius-control);

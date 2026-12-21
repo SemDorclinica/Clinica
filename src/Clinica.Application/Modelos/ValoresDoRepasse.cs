@@ -257,7 +257,7 @@ public static class ValoresDoRepasseNaTela
     public static string DescricaoDaAntiga(RegraRepasse r)
         => r.Descricao + " · "
            + (string.IsNullOrWhiteSpace(r.ConvenioCodigo) ? "todos os convênios" : NomeDoConvenio(r.ConvenioCodigo))
-           + (string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? "" : $" · {CatalogoModalidades.Nome(r.ModalidadeCodigo)}");
+           + (string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? "" : $" · {ContaDoRepasseDoMes.NomeDoAtendimento(CatalogoModalidades.Nome(r.ModalidadeCodigo))}");
 
     /// <summary>"Bruno · Acupuntura: 80,00": o nome acessível do botão da célula.</summary>
     public static string NomeDoBotao(string profissional, CelulaDoRepasse c)
@@ -276,18 +276,6 @@ public static class ValoresDoRepasseNaTela
         => $"{profissional} · Consulta de especialidade, {e.Nome}: "
            + (e.Celula.Valor is { } v ? $"{Numero(v)} por atendimento" : "sem valor padrão")
            + (e.Celula.Selo is { } s ? $", {s}" : "");
-
-    /// <summary>O aviso do topo do bloco do mês: "3 profissionais têm atendimentos sem valor definido".</summary>
-    public static string? AvisoSemValor(IReadOnlyCollection<LinhaDeValoresDoRepasse> linhas)
-    {
-        var n = linhas.Count(l => l.FaltaValor);
-        return n switch
-        {
-            0 => null,
-            1 => "1 profissional tem atendimentos sem valor definido neste mês.",
-            _ => $"{n.ToString(PtBr)} profissionais têm atendimentos sem valor definido neste mês."
-        };
-    }
 
     /// <summary>
     /// O mês da grade é só para consulta (dez/2026, homologação: voltar a novembro e clicar num valor mudava a regra

@@ -116,7 +116,7 @@
             }
             else if (visiveis.FirstOrDefault() is { } prof)
             {
-                <p class="texto-secundario pequeno">@prof.Quantidade atendimento(s) · @prof.Particulares particular(es) · @prof.PacientesDistintos paciente(s) · tabela @Formato.Dinheiro(prof.TotalTabela) · recebido @Formato.Dinheiro(prof.TotalRecebido)</p>
+                <p class="texto-secundario pequeno">@AtendimentosPorProfissionalService.Contagens(prof) · tabela @Formato.Dinheiro(prof.TotalTabela) · recebido @Formato.Dinheiro(prof.TotalRecebido)</p>
                 @if (prof.PorTipo.Count > 0)
                 {
                     <div class="rel-prof-contagens">

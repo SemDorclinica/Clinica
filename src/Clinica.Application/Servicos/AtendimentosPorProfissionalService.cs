@@ -316,7 +316,18 @@ public sealed class AtendimentosPorProfissionalService
     /// </summary>
     public static string? RessalvaSemPreco(int semPreco)
         => semPreco == 0 ? null
-            : $"{semPreco} atendimento(s) de convênio com parte sem preço cadastrado — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
+            : $"{RecebiveisNaTela.Contar(semPreco, "atendimento de convênio com parte sem preço cadastrado", "atendimentos de convênio com parte sem preço cadastrado")} — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
+
+    /// <summary>
+    /// As contagens de um profissional no relatório, com o plural de verdade (homologação 21/12/2026: "1 atendimento(s)
+    /// · 1 particular(es)" lia como sistema, não como gente): "3 atendimentos · 1 particular · 2 pacientes". A tela e
+    /// o PDF usam a mesma frase, cada um com o seu separador.
+    /// </summary>
+    public static string Contagens(ProfissionalNoRelatorio p, string separador = " · ")
+        => string.Join(separador,
+            RecebiveisNaTela.Contar(p.Quantidade, "atendimento", "atendimentos"),
+            RecebiveisNaTela.Contar(p.Particulares, "particular", "particulares"),
+            RecebiveisNaTela.Contar(p.PacientesDistintos, "paciente", "pacientes"));
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
         ["Profissional", "Data", "Hora", "Paciente", "Convênio", "Procedimento", "Itens", "Valor de tabela", "Recebido no caixa", "Nº atendimento",
@@ -352,7 +363,7 @@ public sealed class AtendimentosPorProfissionalService
     public static byte[] Pdf(RelatorioAtendimentosPorProfissional r, string? profissional, string? nomeClinica)
     {
         var secoes = r.Profissionais.Select(p => new SecaoRelatorioPdf(
-            $"{p.Profissional} — {p.Quantidade} atendimento(s), {p.Particulares} particular(es), {p.PacientesDistintos} paciente(s)",
+            $"{p.Profissional} — {Contagens(p, ", ")}",
             ColunasPdf, PesosPdf,
             p.Atendimentos.Select(a => (IReadOnlyList<string>)
             [
