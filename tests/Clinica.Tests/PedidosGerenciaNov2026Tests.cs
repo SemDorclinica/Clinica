@@ -320,7 +320,7 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         r.SemPreco.Should().Be(1);
         // D97: o caminho citado existe nos dois menus da Gestão.
         AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should()
-            .Contain("Gestão › Convênios › Tabela de preço").And.Contain("Gestão › Tabela de preços › Convênios")
+            .Contain("Gestão › Convênios › Preços e prazos").And.Contain("Gestão › Tabela de preços › Convênios")
             .And.NotContain("Preços por convênio");
         System.Text.Encoding.ASCII.GetString(AtendimentosPorProfissionalService.Pdf(r, null, "Clínica"), 0, 4).Should().Be("%PDF");
     }

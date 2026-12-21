@@ -67,7 +67,6 @@ public sealed class EquipeDaClinicaTests : IDisposable
             new BloqueioAgenda { ProfissionalId = bruno.Id, Inicio = Agora.Date.AddDays(20), Fim = Agora.Date.AddDays(21), Motivo = "Folga" });
         await _db.SaveChangesAsync();
 
-        // ListarAsync corta pelo relógio do computador; o quadro do ano é o de "agora".
         var painel = await Servico().LerAsync(Agora, comRepasse: true);
 
         painel.Profissionais.Select(p => p.Cadastro.Nome).Should().Equal("Dra. Ana", "Dr. Bruno", "Dr. Antigo");

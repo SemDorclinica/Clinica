@@ -363,7 +363,7 @@
     {
         var sessoes = ContaDoRepasseDoMes.SessoesDoCartao(r);
         // D164: só em mês fechado; o mês em andamento não se compara com o anterior inteiro.
-        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mes, DateOnly.FromDateTime(DateTime.Today));
+        var variacao = VariacaoKpi.NotaSobreMesAnterior(r.Total, _totalAnterior, _mes, HojeNaClinica);
         return variacao is null ? sessoes : $"{sessoes} · {variacao}";
     }
 

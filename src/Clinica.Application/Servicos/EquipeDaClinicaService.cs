@@ -16,7 +16,8 @@ public sealed class EquipeDaClinicaService(IClinicaRepositorio repo, EquipeServi
         var profissionais = await equipe.ProfissionaisAsync(ct);
         var salas = await equipe.SalasAsync(ct);
         var doAno = await bloqueios.NoPeriodoAsync(new DateTime(agora.Year, 1, 1), new DateTime(agora.Year + 1, 1, 1), ct);
-        var abertos = await bloqueios.ListarAsync(ct: ct);
+        // Pelo relógio de quem chama (o da clínica): ListarAsync corta pelo do computador, e o servidor web está em outro fuso.
+        var abertos = await repo.BloqueiosAsync(agora.Date, ct);
         var marcados = await bloqueios.MarcadosDentroDeCadaAsync(abertos, ct);
         var uso = (await repo.AgendamentosNoPeriodoParaLeituraAsync(
                 agora.Date.AddDays(-EquipeDaClinicaNaTela.DiasDaAgenda), agora.Date.AddDays(EquipeDaClinicaNaTela.DiasDaAgenda + 1), ct))
