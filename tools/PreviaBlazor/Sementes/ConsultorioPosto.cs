@@ -15,6 +15,8 @@ namespace PreviaBlazor.Sementes;
 /// <item>a DÍVIDA de prontuário: sessões dos últimos dias, atendidas e sem evolução (desde o corte
 /// de <see cref="PoliticaRegistroPendente.DataInicio"/>), de dois profissionais — o combo do modo
 /// sem vínculo tem o que recortar;</item>
+/// <item>a EVOLUÇÃO PENDENTE de ontem: o paciente chegou e o horário ficou sem conclusão e sem
+/// evolução (o aviso do Meu dia, que abre a lista sozinha uma vez por dia);</item>
 /// <item>a SEMANA com horários em outros dias (inclusive uma sessão de uma hora, que cobre a faixa
 /// seguinte, e um cancelado) e um fechamento da clínica num trecho de um dia (reunião de equipe),
 /// que a grade escreve no vão;</item>
@@ -96,6 +98,19 @@ public sealed class SementeConsultorioPosto : ISemente
             var dia = hoje.AddDays(-diasAtras);
             if (dia < PoliticaRegistroPendente.DataInicio) continue; // antes do corte não é cobrança
             Realizada(p, dia, 9 + diasAtras % 3, ModalidadeAtendimento.AcupunturaSimples, prof);
+        }
+
+        // ===== A EVOLUÇÃO PENDENTE (dez/2026): o paciente CHEGOU ontem e ninguém concluiu nem evoluiu =====
+        // O aviso do topo do Meu dia e a lista que abre sozinha. É do PRIMEIRO profissional (o do
+        // acesso vinculado dos testes de tela), para que a cobrança apareça para quem atende.
+        var ontem = hoje.AddDays(-1);
+        if (ontem >= PoliticaRegistroPendente.DataInicio)
+        {
+            var primeiro = db.Set<Profissional>().OrderBy(p => p.Id).First();
+            var sonia = P("Sônia Valadares Pinto", "(21) 98222-0107");
+            db.SaveChanges();
+            var chegouSemConclusao = A(sonia, ontem, 14, 0, ModalidadeAtendimento.AcupunturaComEletro, primeiro);
+            chegouSemConclusao.ChegadaEm = ontem.ToDateTime(new TimeOnly(13, 52));
         }
 
         // ===== A SEMANA: horários em outros dias, uma sessão longa e um cancelado =====

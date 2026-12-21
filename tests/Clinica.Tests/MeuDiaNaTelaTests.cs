@@ -82,6 +82,31 @@ public class MeuDiaNaTelaTests
     [InlineData(12, "12 sessões sem evolução")]
     public void A_divida_em_palavras(int n, string esperado) => Assert.Equal(esperado, MeuDiaNaTela.RotuloPendentes(n));
 
+    [Theory]
+    [InlineData(0, 0, false, null)]
+    [InlineData(2, 2, false, "Você tem 2 atendimentos de dias anteriores sem evolução. Evolua para que contem no seu repasse.")]
+    [InlineData(1, 1, false, "Você tem 1 atendimento de dia anterior sem evolução. Evolua para que ele conte no seu repasse.")]
+    [InlineData(3, 1, false, "Você tem 3 atendimentos de dias anteriores sem evolução. 1 ainda não conta no seu repasse: evolua para que contem.")]
+    [InlineData(2, 0, false, "Você tem 2 atendimentos de dias anteriores sem evolução. Evolua para completar o prontuário.")]
+    [InlineData(4, 4, true, "A clínica tem 4 atendimentos de dias anteriores sem evolução.")]
+    public void O_aviso_das_evolucoes_pendentes(int total, int semConclusao, bool daClinica, string? esperado)
+    {
+        var aviso = MeuDiaNaTela.AvisoEvolucoesPendentes(total, semConclusao, daClinica);
+        Assert.Equal(esperado, aviso);
+        Assert.DoesNotContain("—", aviso ?? string.Empty);
+        Assert.DoesNotContain("guia", aviso ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_lista_das_pendentes_abre_sozinha_uma_vez_por_dia_e_so_para_quem_atende()
+    {
+        Assert.True(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: null, Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: Hoje, Hoje));
+        Assert.True(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: Hoje.AddDays(-1), Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(0, daClinica: false, jaAbriuEm: null, Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: true, jaAbriuEm: null, Hoje));
+    }
+
     [Fact]
     public void Agenda_fechada_so_quando_ha_bloqueio()
     {

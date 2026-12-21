@@ -10,6 +10,11 @@
   FiltroDaAgendaNaTela e PostoDoConsultorioNaTela (Application, com teste); a leitura é o
   ConsultorioService, a MESMA do WPF. O prontuário continua WPF: o "Atender" passa pelo
   IPostoDoConsultorio (onde ele não existe — a prévia —, a tela DIZ que é do app do Consultório).
+
+  A EVOLUÇÃO PENDENTE (dez/2026, pedido do dono): o paciente chegou num dia anterior e a evolução
+  não foi salva. O aviso no topo diz quantas e leva à lista; a lista abre sozinha uma vez por dia
+  nesta sessão do aplicativo (MeuDiaNaTela.AbreAListaSozinha) e fechar não bloqueia nada. Salvar a
+  evolução conclui o atendimento e é o que faz a sessão contar nos valores.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @using Clinica.Application.Modelos
@@ -26,6 +31,14 @@
         </button>
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
+
+    @if (Pode(Permissao.VerProntuario) && MeuDiaNaTela.AvisoEvolucoesPendentes(_pendentes, _pendentesSemConclusao, _listaDaClinica) is { } avisoPendentes)
+    {
+        <Aviso Tom="atencao" Texto="@avisoPendentes">
+            <button type="button" class="botao mini primario con-evoluir-agora" @onclick="AbrirPendentesAsync"
+                    title="Abrir a lista das sessões sem evolução">Evoluir agora</button>
+        </Aviso>
+    }
 
     @if (_listaDaClinica && _motivoDaLista is { Length: > 0 } motivo)
     {
@@ -98,7 +111,7 @@
                                             @if (l.Encaixe) { <Selo Tom="info" Dica="Marcado por cima de um horário ocupado">Encaixe</Selo> }
                                             @if (l.SeloDaInfertilidade is { } seloInfertilidade) { <Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo> }
                                             @if (l.SeloDaConsulta is { } seloConsulta) { <Selo Tom="@(l.ConsultaVencida ? "perigo" : "aviso")" Dica="@l.AvisoDaConsulta">@seloConsulta</Selo> }
-                                            @if (l.ColetaPreventivo) { <Selo Tom="aviso" Dica="A consulta inclui a coleta de preventivo — gera a 2ª guia">Preventivo</Selo> }
+                                            @if (l.ColetaPreventivo) { <Selo Tom="aviso" Dica="A consulta inclui a coleta de preventivo">Preventivo</Selo> }
                                             <span class="secundario">@l.Contexto</span>
                                             @if (l.Observacoes.Length > 0)
                                             {
@@ -137,6 +150,52 @@
     </section>
 </div>
 
+@if (_listaAberta)
+{
+    <Modal Titulo="Atendimentos sem evolução" Largura="grande" AoFechar="FecharLista"
+           Subtitulo="O paciente chegou e a evolução não foi salva. Salvar a evolução conclui o atendimento e faz a sessão contar.">
+        <ChildContent>
+            <div class="tabela-rolagem">
+                <table class="lista con-pendentes">
+                    <thead>
+                        <tr>
+                            <th>Paciente</th>
+                            <th>Data</th>
+                            <th>Tipo</th>
+                            <th class="direita">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _listaPendentes)
+                        {
+                            <tr @key="p.Linha.AgendamentoId">
+                                <td>
+                                    <span class="principal">@p.Linha.Paciente</span>
+                                    @if (p.SemConclusao)
+                                    {
+                                        <Selo Tom="aviso" Dica="O paciente chegou e o atendimento não foi concluído: salvar a evolução faz a sessão contar">Ainda não conta</Selo>
+                                    }
+                                </td>
+                                <td class="nao-quebra">@p.Linha.Quando <span class="secundario">@p.Linha.Atraso</span></td>
+                                <td>@p.Linha.Modalidade</td>
+                                <td class="direita">
+                                    <button type="button" class="botao mini primario" disabled="@_ocupado"
+                                            @onclick="() => EvoluirAsync(p.Linha)"
+                                            aria-label="@($"Evoluir: {p.Linha.Paciente}")">Evoluir</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </ChildContent>
+        <Rodape>
+            <button type="button" class="botao" @onclick="AbrirPendentesAsync">Ver a lista completa</button>
+            <button type="button" class="botao" @onclick="FecharLista">Fechar</button>
+        </Rodape>
+    </Modal>
+}
+
 @code {
     private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today);
     private IReadOnlyList<LinhaMeuDia> _linhas = [];
@@ -145,6 +204,18 @@
 
     private string _profissional = string.Empty;
     private int _pendentes;
+    private int _pendentesSemConclusao;
+    private IReadOnlyList<PendenteNoAviso> _listaPendentes = [];
+    private bool _listaAberta;
+
+    /// <summary>A linha da lista do aviso: a mesma da tela Sem evolução, mais o "ainda não conta".</summary>
+    private sealed record PendenteNoAviso(LinhaRegistroPendente Linha, bool SemConclusao);
+
+    /// <summary>
+    /// O dia em que a lista já abriu sozinha, por usuário, enquanto o aplicativo estiver aberto: o
+    /// lembrete é uma vez por dia, não a cada volta à aba.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateOnly> ListaAbertaEm = new();
     private string? _agendaFechada;
     private bool _listaDaClinica;
     private string? _motivoDaLista;
@@ -227,12 +298,12 @@
             var doDia = await consultorio.DoDiaAsync(dia, profissionalId);
             if (geracao != _geracao || Descartada) return;
 
-            int? pendentes = null;
+            IReadOnlyList<RegistroPendente>? pendentes = null;
             string? fechada = _agendaFechada;
             if (!silencioso)
             {
                 // A dívida é sempre de DIAS ANTERIORES — a fila de trabalho, não o dia escolhido.
-                pendentes = (await consultorio.RegistrosPendentesAsync(Hoje, profissionalId)).Count;
+                pendentes = await consultorio.RegistrosPendentesAsync(Hoje, profissionalId);
                 if (geracao != _geracao || Descartada) return;
                 try
                 {
@@ -274,7 +345,13 @@
             _profissional = doDia.ProfissionalNome;
             _listaDaClinica = profissionalId is null;
             _motivoDaLista = motivo;
-            if (pendentes is { } n) _pendentes = n;
+            if (pendentes is { } lista)
+            {
+                _pendentes = lista.Count;
+                _pendentesSemConclusao = lista.Count(r => r.SemConclusao);
+                _listaPendentes = lista.Select(r => new PendenteNoAviso(RegistrosPendentesNaTela.Linha(r, Hoje), r.SemConclusao)).ToList();
+                AbrirListaSeForAPrimeiraVezHoje();
+            }
             _agendaFechada = fechada;
             _naoVerificado = false;
             _carregou = true;
@@ -379,8 +456,50 @@
     private async Task AbrirPendentesAsync()
     {
         if (!Pode(Permissao.VerProntuario)) { Notificacoes.Erro(MeuDiaNaTela.FraseSemPermissaoPendentes); return; }
+        _listaAberta = false;
         if (!await Host.NavegarAsync(ChaveRegistrosPendentes))
             Notificacoes.Info("A lista de sessões sem evolução abre no aplicativo do Consultório.");
+    }
+
+    /// <summary>A lista do aviso abre sozinha na primeira leitura do dia (por usuário, nesta sessão do aplicativo).</summary>
+    private void AbrirListaSeForAPrimeiraVezHoje()
+    {
+        if (!Pode(Permissao.VerProntuario)) return;
+        var quem = Operador;
+        DateOnly? jaAbriu = ListaAbertaEm.TryGetValue(quem, out var dia) ? dia : null;
+        if (!MeuDiaNaTela.AbreAListaSozinha(_pendentes, _listaDaClinica, jaAbriu, Hoje)) return;
+        ListaAbertaEm[quem] = Hoje;
+        _listaAberta = true;
+    }
+
+    private void FecharLista() => _listaAberta = false;
+
+    /// <summary>
+    /// EVOLUIR uma sessão de dia anterior: abre a folha do horário (a mesma porta da tela Sem
+    /// evolução). Não carimba entrada nenhuma: o dia já passou. Salvar lá conclui o atendimento.
+    /// </summary>
+    private async Task EvoluirAsync(LinhaRegistroPendente l)
+    {
+        if (_ocupado) return;
+        if (!Pode(Permissao.VerProntuario)) { Notificacoes.Erro(MeuDiaNaTela.FraseSemPermissaoPendentes); return; }
+        if (!Posto.Disponivel) { Notificacoes.Info(PostoDoConsultorioIndisponivel.Frase); return; }
+        _ocupado = true;
+        try
+        {
+            var abriu = await Posto.AbrirNoPostoAsync(
+                new PacienteNoPosto(l.PacienteId, l.Paciente, l.AgendamentoId, null, l.Data), DestinoNoPosto.EvolucaoMedica);
+            if (abriu) _listaAberta = false;
+            else Notificacoes.Info("A evolução deste paciente não está disponível neste aplicativo.");
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Consultório — a evolução pendente não pôde ser aberta", ex);
+            Notificacoes.Erro(ex.Message);
+        }
+        finally
+        {
+            _ocupado = false;
+        }
     }
 
     /// <summary>A chave da tela "Sessões sem evolução" (ModuloClinico.ChaveRegistrosPendentes).</summary>

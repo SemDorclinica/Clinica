@@ -4,6 +4,7 @@
 
 /* O botão da dívida só chama atenção quando HÁ dívida — botão sempre alarmante se aprende a ignorar. */
 .con-divida{color:var(--acento);font-weight:600;border-color:var(--acento)}
+.con-evoluir-agora{flex:none;margin-left:auto;white-space:nowrap}
 
 .con-lista{container-type:inline-size}
 .con-tabela td{vertical-align:middle;padding-top:var(--space-3);padding-bottom:var(--space-3)}
