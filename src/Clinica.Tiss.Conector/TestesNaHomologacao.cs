@@ -157,6 +157,8 @@ public sealed class TestesNaHomologacao(
                         return Recusado($"Um lote leva um tipo de guia só (regra do padrão): a guia {id} é {FilaTiss.NomeDoModelo(modelo)}. Teste-a noutro lote.");
                     if (GuiaAnsNaBaixa.FaltaConfirmacao(d.Operadora, ans) is { } falta)
                         return Recusado($"A guia {id}: {falta}");
+                    if (TissExportService.RecusaDoCodigoDaEletro(codigo) is { } codigoInvalido)
+                        return Recusado($"A guia {id}: {codigoInvalido}");
                     // Número próprio do teste ("H" + guia + hora): nunca o mesmo de um envio de produção.
                     elementos.Add(TissExportService.GuiaConferida(codigo, $"H{id}T{carimbo}", d.Operadora.NumeroDaOperadoraNaConsulta));
                 }

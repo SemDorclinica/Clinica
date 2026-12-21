@@ -108,6 +108,16 @@ public class QuemMeDeveTelaTests
     }
 
     [Fact]
+    public void D2_D4_a_faixa_de_90_dias_zerada_nao_fica_em_vermelho_e_a_nota_tem_o_plural_certo()
+    {
+        QuemMeDeveTela.FaixaCritica(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 0, 0m)).Should().BeFalse();
+        QuemMeDeveTela.FaixaCritica(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 1, 80m)).Should().BeTrue();
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 0, 0m)).Should().Be("ninguém");
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 1, 80m)).Should().Be("1 paciente");
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 3, 240m)).Should().Be("3 pacientes");
+    }
+
+    [Fact]
     public void Resumo_do_plano_de_contas_conta_entradas_e_saidas()
     {
         var categorias = new List<CategoriaFinanceira>

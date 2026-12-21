@@ -1,0 +1,176 @@
+using Clinica.Domain.Entities;
+using Clinica.Gestao.Web.Hospedagem;
+using Xunit;
+
+namespace Clinica.Gestao.Web.Tests;
+
+/// <summary>
+/// A busca da moldura (Ctrl+F) no Gerente v2 (dez/2026): os setores e as abas ganharam rótulos novos
+/// ("Entradas", "Quem me deve", "Equipe e repasse"), e a busca tem de achar cada um pelo nome que o
+/// menu MOSTRA — senão a pessoa lê o rótulo na barra, digita e não encontra.
+/// </summary>
+public sealed class BuscaDaMolduraV2Tests
+{
+    private static readonly CatalogoDaGestao CatalogoV2 = CatalogoDaGestao.EmbutidoV2();
+
+    private static MolduraDaGestao Gerente()
+        => new(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }) { NavegacaoV2 = true };
+
+    /// <summary>
+    /// D70 (homologação 19/12/2026, F11.3): na v2, quem também atende via dois "Meu dia" na barra — o do Clínico,
+    /// que abre a tela da gestão, e a porta que sai para o posto. A porta passa a se chamar "Consultório".
+    /// </summary>
+    [Fact]
+    public void Na_v2_a_porta_do_posto_se_chama_Consultorio_e_o_Meu_dia_fica_so_no_Clinico()
+    {
+        var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente });
+        var v2 = new MolduraDaGestao(CatalogoV2, sessao, () => { }, () => { }) { NavegacaoV2 = true };
+        var porta = v2.Barra[^1];
+        Assert.Equal("Consultório", porta.Rotulo);
+        Assert.Equal("Consultório", porta.Direto?.Rotulo);
+        Assert.Equal(MolduraDaGestao.ChaveDoPosto, porta.Direto?.Chave);
+        Assert.DoesNotContain(v2.Barra, g => g.Direto?.Rotulo == "Meu dia");
+
+        // Na navegação de sempre a porta segue "Meu dia".
+        var v1 = new MolduraDaGestao(CatalogoDaGestao.Embutido(), sessao, () => { }, () => { });
+        Assert.Equal("Meu dia", v1.Barra[^1].Rotulo);
+    }
+
+    [Fact]
+    public void Todo_setor_da_barra_se_acha_pelo_rotulo_e_abre_na_primeira_aba()
+    {
+        var m = Gerente();
+        foreach (var chave in CatalogoV2.Areas[0].Itens)
+        {
+            var setor = CatalogoV2.ItemDe(chave)!;
+            m.TextoPesquisa = setor.Rotulo;
+            var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+            Assert.True(achado is not null, $"A busca por “{setor.Rotulo}” não acha o setor.");
+            m.AbrirResultado(achado);
+            Assert.Equal(setor.Rotulo, m.TituloTela);
+            Assert.Equal("", m.TextoPesquisa);
+        }
+    }
+
+    [Fact]
+    public void Toda_aba_dos_setores_se_acha_pelo_rotulo_com_o_setor_no_caminho_e_abre_ativa()
+    {
+        var m = Gerente();
+        var faltaram = new List<string>();
+        foreach (var chave in CatalogoV2.Areas[0].Itens)
+        {
+            var setor = CatalogoV2.ItemDe(chave)!;
+            foreach (var aba in setor.Abas)
+            {
+                m.TextoPesquisa = aba.Rotulo;
+                // A mesma tela pode ser aba de dois setores (a Agenda); vale achá-la com UM deles no caminho.
+                var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == aba.Chave);
+                if (achado is null || achado.Caminho is null) { faltaram.Add($"{setor.Rotulo} › {aba.Rotulo}"); continue; }
+                m.AbrirResultado(achado);
+                Assert.Equal(aba.Chave, m.ChaveAtual);
+                // Abre no lugar que o resultado nomeia: a área marcada na barra é a do caminho, e a aba acesa tem o
+                // nome que a pessoa leu ("Ocupação" da Agenda da Gestão não abre como "Visão geral" da Recepção).
+                Assert.Equal(achado.Caminho, Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
+                if (m.Abas.Count > 0) Assert.Equal(achado.Rotulo, Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+            }
+        }
+        Assert.True(faltaram.Count == 0, "A busca não acha: " + string.Join("; ", faltaram));
+    }
+
+    /// <summary>
+    /// Homologação do PR 108 (D23): "Materiais dos atendimentos" e "Custo por sessão" não cabem nas seis abas
+    /// de Estoque e compras e só abriam pelo endereço: nenhuma aba, nenhuma linha, nenhum resultado na busca.
+    /// Agora são atalhos do setor: a busca as acha com o setor no caminho, e elas abrem com o setor aceso e as
+    /// abas dele à vista, nenhuma ativa (a tela não é uma delas). A volta é pela aba.
+    /// </summary>
+    [Theory]
+    [InlineData("Materiais dos atendimentos", "estoque-materiais")]
+    [InlineData("materiais", "estoque-materiais")]
+    [InlineData("Custo por sessão", "estoque-custo")]
+    [InlineData("custo por sessao", "estoque-custo")]
+    public void Os_atalhos_do_estoque_se_acham_pela_busca_e_abrem_no_setor(string busca, string chave)
+    {
+        var m = Gerente();
+        m.TextoPesquisa = busca;
+        var achado = m.ResultadosPesquisa.FirstOrDefault(r => (string?)r.Alvo == chave);
+        Assert.True(achado is not null, $"A busca por “{busca}” não acha {chave}.");
+        Assert.Equal("Estoque e compras", achado.Caminho);
+        m.AbrirResultado(achado);
+        Assert.Equal(chave, m.ChaveAtual);
+        Assert.Null(m.FalhaDaTela);
+        Assert.Equal("Estoque e compras", m.TituloTela);
+        Assert.Equal("Estoque e compras", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
+        Assert.Equal(6, m.Abas.Count);
+        Assert.DoesNotContain(m.Abas, a => a.Ativa);
+        m.SelecionarAba(m.Abas.ToList().FindIndex(a => a.Rotulo == "Movimentos"));
+        Assert.Equal("estoque-movimentos", m.ChaveAtual);
+        Assert.Equal("Movimentos", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+    }
+
+    /// <summary>D23: o atalho aberto pelo botão da aba Movimentos, ou pelo endereço (o F5), fica no mesmo lugar.</summary>
+    [Theory]
+    [InlineData("estoque-materiais")]
+    [InlineData("estoque-custo")]
+    public void O_atalho_aberto_pela_navegacao_ou_pelo_endereco_fica_no_setor(string chave)
+    {
+        var pelaNavegacao = Gerente();
+        pelaNavegacao.Navegar("estoque-movimentos");
+        pelaNavegacao.Navegar(chave);
+        var peloEndereco = new MolduraDaGestao(CatalogoV2, SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente }),
+            () => { }, telaInicial: chave) { NavegacaoV2 = true };
+        Assert.Null(peloEndereco.AvisoDeAbertura);
+        foreach (var m in new[] { pelaNavegacao, peloEndereco })
+        {
+            Assert.Equal(chave, m.ChaveAtual);
+            Assert.Equal("Estoque e compras", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
+            Assert.DoesNotContain(m.Abas, a => a.Ativa);
+        }
+    }
+
+    /// <summary>
+    /// D23: a Importação de pacientes saiu das abas da Administração para "seguir pela busca" (rev. 6), e a busca
+    /// não a achava. É atalho da Administração: abre com o setor aceso e nenhuma aba ativa.
+    /// </summary>
+    [Fact]
+    public void A_importacao_de_pacientes_se_acha_pela_busca_na_administracao()
+    {
+        var m = Gerente();
+        m.TextoPesquisa = "Importar pacientes";
+        var achado = Assert.Single(m.ResultadosPesquisa, r => (string?)r.Alvo == "importar-pacientes");
+        Assert.Equal("Administração", achado.Caminho);
+        m.AbrirResultado(achado);
+        Assert.Equal("importar-pacientes", m.ChaveAtual);
+        Assert.Equal("Administração", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
+        Assert.DoesNotContain(m.Abas, a => a.Ativa);
+    }
+
+    /// <summary>
+    /// D23: o mapa da v2 promete que toda tela continua abrindo pela busca e pelo endereço, e duas telas do
+    /// estoque só abriam pelo endereço sem que nenhuma rede visse. Toda tela do catálogo v2 que o Gerente
+    /// alcança se acha pelo próprio nome, ou está aqui com o motivo.
+    /// </summary>
+    [Fact]
+    public void Toda_tela_que_o_gerente_alcanca_se_acha_pelo_proprio_nome()
+    {
+        var foraDaBusca = new Dictionary<string, string>
+        {
+            // As telas inteiras de antes: os recortes delas são abas, e o nome de cada recorte acha a aba.
+            ["contas"] = "A receber e A pagar", ["estoque"] = "as abas de Estoque e compras", ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // D47: "caixa" acha a aba Caixa do dia, que abre o mesmo Caixa em Hoje com o Mês a um clique.
+            ["caixa"] = "Caixa do dia",
+            // Segunda porta da pergunta de Consultar guias (regra 1): a Gestão mostra pelo atendimento.
+            ["faturamento-resumo"] = "Consultar guias",
+        };
+        var m = Gerente();
+        var faltaram = new List<string>();
+        foreach (var item in CatalogoV2.Todos.Where(i => i.Tela is not null && m.Conhece(i.Chave)).OrderBy(i => i.Chave))
+        {
+            // A tela do paciente e a ficha abrem COM um paciente (da lista, da agenda): sozinhas não mostram nada.
+            if (item.Tela!.Name is "TelaDoPaciente" or "FichaDoBalcao" || foraDaBusca.ContainsKey(item.Chave)) continue;
+            m.TextoPesquisa = item.Rotulo;
+            if (!m.ResultadosPesquisa.Any(r => (string?)r.Alvo == item.Chave)) faltaram.Add($"{item.Rotulo} ({item.Chave})");
+        }
+        Assert.True(faltaram.Count == 0, "A busca não acha: " + string.Join("; ", faltaram));
+    }
+}

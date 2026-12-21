@@ -15,6 +15,12 @@
      "precos",
      "conformidade",
      "direcao-administracao"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    },
    {
@@ -25,10 +31,17 @@
      "financeiro-contas",
      "financeiro-recebimentos",
      "estoque",
-     "repasses",
+     "repasse-do-mes",
+     "producao",
      "faturamento-gerencial",
      "faturamento-relatorios",
      "faturamento-parametros"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    },
    {
@@ -58,6 +71,25 @@
      "receituario",
      "consultorio-enfermagem",
      "consultorio-meus-numeros"
+    ],
+    "doApp": [
+     {
+      "chave": "pacientes",
+      "abas": [
+       "consultorio-pacientes"
+      ]
+     },
+     {
+      "chave": "prontuario-geral",
+      "abas": [
+       "consultorio-prontuarios",
+       "consultorio-exames"
+      ]
+     },
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
     ]
    }
   ],
@@ -104,7 +136,7 @@
      },
      {
       "rotulo": "Semana da equipe",
-      "chave": "consultorio-semana"
+      "chave": "agenda-semana-equipe"
      }
     ],
     "componente": null
@@ -134,6 +166,32 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "GradeDaAgenda"
+   },
+   {
+    "chave": "agenda-sem-evolucao",
+    "rotulo": "Sessões sem evolução da equipe",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SessoesSemEvolucaoDaEquipe"
+   },
+   {
+    "chave": "agenda-semana-equipe",
+    "rotulo": "Semana da equipe",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SemanaDaEquipe"
    },
    {
     "chave": "ajuda",
@@ -212,6 +270,19 @@
     "componente": "Caixa"
    },
    {
+    "chave": "caixa-do-dia",
+    "rotulo": "Caixa do dia",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CaixaDoDia"
+   },
+   {
     "chave": "campanhas",
     "rotulo": "Campanhas",
     "descricao": null,
@@ -236,19 +307,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ComissaoRecuperacao"
-   },
-   {
-    "chave": "conciliacao",
-    "rotulo": "Conciliação",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Conciliacao"
    },
    {
     "chave": "configuracoes",
@@ -622,6 +680,32 @@
     "componente": "Contas"
    },
    {
+    "chave": "contas-pagar",
+    "rotulo": "Contas a pagar",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAPagar"
+   },
+   {
+    "chave": "contas-receber",
+    "rotulo": "Contas a receber",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAReceber"
+   },
+   {
     "chave": "custo-transacao",
     "rotulo": "Custo de taxas e impostos",
     "descricao": null,
@@ -633,6 +717,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "CustoDeTaxasEImpostos"
+   },
+   {
+    "chave": "demonstrativos-convenio",
+    "rotulo": "Demonstrativos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Demonstrativos"
    },
    {
     "chave": "direcao-administracao",
@@ -732,8 +829,8 @@
       "chave": "tendencias"
      },
      {
-      "rotulo": "Produção",
-      "chave": "producao"
+      "rotulo": "Produção pela tabela",
+      "chave": "producao-atendimento"
      },
      {
       "rotulo": "Metas",
@@ -810,6 +907,110 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Estoque"
+   },
+   {
+    "chave": "estoque-compras",
+    "rotulo": "Compras do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCompras"
+   },
+   {
+    "chave": "estoque-custo",
+    "rotulo": "Custo por sessão",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCustoPorSessao"
+   },
+   {
+    "chave": "estoque-inventario",
+    "rotulo": "Inventário do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueInventario"
+   },
+   {
+    "chave": "estoque-materiais",
+    "rotulo": "Materiais dos atendimentos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMateriais"
+   },
+   {
+    "chave": "estoque-minimo",
+    "rotulo": "Abaixo do mínimo",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueAbaixoDoMinimo"
+   },
+   {
+    "chave": "estoque-movimentos",
+    "rotulo": "Movimentos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMovimentos"
+   },
+   {
+    "chave": "estoque-saldos",
+    "rotulo": "Saldos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueSaldos"
+   },
+   {
+    "chave": "estoque-validades",
+    "rotulo": "Validades",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueValidades"
    },
    {
     "chave": "extrato-banco",
@@ -1090,10 +1291,6 @@
       "chave": "recebiveis"
      },
      {
-      "rotulo": "Conciliação",
-      "chave": "conciliacao"
-     },
-     {
       "rotulo": "Extrato do banco",
       "chave": "extrato-banco"
      },
@@ -1115,7 +1312,86 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "FluxoDeCaixa"
+    "componente": "FluxoNaProjecao"
+   },
+   {
+    "chave": "folgas-ferias",
+    "rotulo": "Folgas e férias",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FolgasEFerias"
+   },
+   {
+    "chave": "fornecedores",
+    "rotulo": "Fornecedores",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Fornecedores"
+   },
+   {
+    "chave": "gestao-apuracao",
+    "rotulo": "Apuração",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "AtendimentosEApuracao"
+   },
+   {
+    "chave": "gestao-circuito",
+    "rotulo": "Conferência do circuito",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CircuitoDaMesa"
+   },
+   {
+    "chave": "gestao-pendencias",
+    "rotulo": "Pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFaturamento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PendenciasDaMesa"
+   },
+   {
+    "chave": "gestao-previsao-convenio",
+    "rotulo": "Previsão por convênio e faixa",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorConvenioEFaixa"
    },
    {
     "chave": "guarda-prontuario",
@@ -1398,6 +1674,19 @@
     "componente": "PlanoDeContas"
    },
    {
+    "chave": "prazos-convenio",
+    "rotulo": "Prazo de pagamento por operadora",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrazosPorConvenio"
+   },
+   {
     "chave": "precos",
     "rotulo": "Tabela de preços",
     "descricao": null,
@@ -1411,11 +1700,15 @@
       "chave": "precos-convenio"
      },
      {
+      "rotulo": "Prazos",
+      "chave": "prazos-convenio"
+     },
+     {
       "rotulo": "Particular",
       "chave": "precos-particular"
      },
      {
-      "rotulo": "Repasse médico",
+      "rotulo": "Regras de repasse",
       "chave": "repasse-medico"
      }
     ],
@@ -1432,7 +1725,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "PrecosPorConvenio"
+    "componente": "PrecosDoConvenio"
    },
    {
     "chave": "precos-particular",
@@ -1461,6 +1754,19 @@
     "componente": "Producao"
    },
    {
+    "chave": "producao-atendimento",
+    "rotulo": "Produção pela tabela",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProducaoPorAtendimento"
+   },
+   {
     "chave": "projecao-caixa",
     "rotulo": "Caixa dos próximos 90 dias",
     "descricao": null,
@@ -1471,7 +1777,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "CaixaDosProximosDias"
+    "componente": "ProjecaoEFluxo"
    },
    {
     "chave": "prontuario",
@@ -1591,8 +1897,21 @@
     "componente": "RentabilidadePorConvenio"
    },
    {
+    "chave": "repasse-do-mes",
+    "rotulo": "Repasse do mês",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RepasseDoMes"
+   },
+   {
     "chave": "repasse-medico",
-    "rotulo": "Repasse médico",
+    "rotulo": "Regras de repasse",
     "descricao": null,
     "oculto": true,
     "requer": [
@@ -1602,19 +1921,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "TabelaDeRepasse"
-   },
-   {
-    "chave": "repasses",
-    "rotulo": "Repasses",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Repasses"
    },
    {
     "chave": "resultado",
@@ -1644,6 +1950,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "Fila360"
+   },
+   {
+    "chave": "saude-pacientes",
+    "rotulo": "Saúde dos pacientes",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SaudeDosPacientes"
    },
    {
     "chave": "taxas",

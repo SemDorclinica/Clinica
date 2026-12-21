@@ -285,7 +285,7 @@
         if (!Exigir(Permissao.RegistrarGlosa, "reapresentar a guia glosada")) return;
         // D23 (homologação 11/12/2026): um clique mudava a situação sem pergunta e sem desfazer.
         if (!await Dialogos.ConfirmarAsync("Reapresentar a guia",
-                $"Marcar a guia de {g.PacienteNome} como reapresentada ao convênio hoje? Se foi engano, o botão \"Desfazer\" da linha volta a guia para glosada.",
+                $"Marcar {g.QualGuia} como reapresentada ao convênio hoje? Se foi engano, o botão \"Desfazer\" da linha volta a guia para glosada.",
                 confirmar: "Reapresentar")) return;
         var ok = await ExecutarAsync(async () =>
         {
@@ -301,7 +301,7 @@
     {
         if (!Exigir(Permissao.RegistrarGlosa, "desfazer a reapresentação da guia")) return;
         if (!await Dialogos.ConfirmarAsync("Desfazer a reapresentação",
-                $"A guia de {g.PacienteNome} volta a \"Glosada\", e a data da reapresentação é apagada (fica registrado na trilha). Desfazer?",
+                $"{char.ToUpper(g.QualGuia[0])}{g.QualGuia[1..]} volta a \"Glosada\", e a data da reapresentação é apagada (fica registrado na trilha). Desfazer?",
                 confirmar: "Desfazer")) return;
         var ok = await ExecutarAsync(async () =>
         {
@@ -316,7 +316,8 @@
     {
         if (!Exigir(Permissao.RegistrarGlosa, "marcar a glosa como recuperada")) return;
         if (!await Dialogos.ConfirmarAsync("Confirmar",
-                $"Marcar a glosa da guia de {g.PacienteNome} como recuperada (aceita pelo convênio)?")) return;
+                // D77: "d" + "a guia nº …" = "da guia nº …".
+                $"Marcar a glosa d{g.QualGuia} como recuperada (aceita pelo convênio)?")) return;
         var ok = await ExecutarAsync(async () =>
         {
             using var escopo = Escopo();

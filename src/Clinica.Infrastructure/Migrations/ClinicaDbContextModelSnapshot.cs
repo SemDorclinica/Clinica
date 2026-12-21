@@ -3997,6 +3997,58 @@ namespace Clinica.Infrastructure.Migrations
                     b.ToTable("ItensRepasse", (string)null);
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.ItemRepasseApurado", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AtendimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Base")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTime?>("CanceladoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("CodigoFaturamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("DataAtendimento")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("LancamentoFinanceiroId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RepasseApuradoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtendimentoId");
+
+                    b.HasIndex("Chave")
+                        .IsUnique()
+                        .HasFilter("\"CanceladoEm\" IS NULL");
+
+                    b.HasIndex("RepasseApuradoId");
+
+                    b.ToTable("ItensRepasseApurado", (string)null);
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.LancamentoFinanceiro", b =>
                 {
                     b.Property<int>("Id")
@@ -8929,6 +8981,17 @@ namespace Clinica.Infrastructure.Migrations
                     b.Navigation("Fechamento");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.ItemRepasseApurado", b =>
+                {
+                    b.HasOne("Clinica.Domain.Entities.RepasseApurado", "Apuracao")
+                        .WithMany("Itens")
+                        .HasForeignKey("RepasseApuradoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Apuracao");
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.LancamentoFinanceiro", b =>
                 {
                     b.HasOne("Clinica.Domain.Entities.Agendamento", "Agendamento")
@@ -9793,6 +9856,11 @@ namespace Clinica.Infrastructure.Migrations
             modelBuilder.Entity("Clinica.Domain.Entities.ProtocoloCorporal", b =>
                 {
                     b.Navigation("Pontos");
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.RepasseApurado", b =>
+                {
+                    b.Navigation("Itens");
                 });
 
             modelBuilder.Entity("Clinica.Domain.Entities.RepasseFechamento", b =>

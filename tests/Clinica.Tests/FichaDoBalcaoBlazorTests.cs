@@ -232,12 +232,85 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
         }
     }
 
+    /// <summary>D139 (homologação do PR 108): a ficha não tinha "Vender pacote…". Agora abre a venda já com este paciente.</summary>
+    [Fact]
+    public void D139_vender_pacote_da_ficha_abre_a_venda_com_o_paciente_ja_escolhido()
+    {
+        var paciente = Semear();
+        using var ctx = Contexto();
+        ctx.Services.GetRequiredService<PedidoDaFichaDoBalcao>().Definir(paciente.Id, paciente.Nome);
+        var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao)));
+        // Espera a ficha terminar de carregar, como o teste das abas: cada bloco que chega redesenha a
+        // tela e troca o número do clique dos botões. O Click síncrono do bUnit não espera o despacho,
+        // então um clique dado no meio dessa troca se perde sem erro (CI postgres 3/4 de 19/12/2026).
+        Esperar(() => tela.Markup.Contains(paciente.Nome) && tela.Markup.Contains("Paciente desde") && !tela.Markup.Contains("class=\"esqueleto\""));
+
+        ClicarAte(tela, "Pacotes e pagamentos", () => tela.Markup.Contains("7 de 10 usadas"));
+        ClicarAte(tela, "Vender pacote…", () => tela.FindAll(".modal .seletor-escolhido").Count == 1);
+        ExigirSemQuebra(tela, "Vender pacote…");
+
+        Assert.Equal(paciente.Nome, tela.Find(".modal .seletor-escolhido .principal").TextContent.Trim());
+    }
+
     [Fact]
     public void Sem_pedido_a_ficha_diz_que_nao_ha_paciente_aberto()
     {
         using var ctx = Contexto();
         var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao)));
         Esperar(() => tela.Markup.Contains("Nenhum paciente aberto"));
+    }
+
+    // D142 (homologação do PR 108): a Nova autorização abria com o TEXTO "_convenioCodigo" na caixa,
+    // e o Gravar sem mexer nela gravava esse texto. O convênio do paciente vem marcado (o do
+    // cadastro e o embutido, de código nulo), e é ele que fica gravado.
+    [Fact]
+    public async Task D142_nova_autorizacao_abre_com_o_convenio_do_paciente_e_gravar_sem_mexer_grava_esse_convenio()
+    {
+        using (var db = Db())
+            await new Clinica.Application.Servicos.ConvenioCatalogoService(new ClinicaRepositorio(db)).RecarregarCacheAsync();
+        try
+        {
+            foreach (var (codigo, familia, esperado) in new (string?, Convenio, string)[]
+                     { ("Petrobras", Convenio.Petrobras, "Petrobras"), (null, Convenio.UnimedIntercambio, "UnimedIntercambio") })
+            {
+                var paciente = Semear();
+                using (var db = Db())
+                {
+                    var p = db.Pacientes.Single(x => x.Id == paciente.Id);
+                    p.ConvenioCodigo = codigo;
+                    p.Convenio = familia;
+                    db.SaveChanges();
+                }
+                using var ctx = Contexto();
+                ctx.Services.GetRequiredService<PedidoDaFichaDoBalcao>().Definir(paciente.Id, paciente.Nome);
+                var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.FichaDoBalcao)));
+                Esperar(() => tela.Markup.Contains(paciente.Nome) && !tela.Markup.Contains("class=\"esqueleto\""));
+
+                Clicar(tela, "Convênio, contatos e LGPD");
+                Esperar(() => tela.FindAll("[aria-label='Assunto da ficha'] button").Any(b => b.TextContent.Trim() == "Convênio"));
+                tela.FindAll("[aria-label='Assunto da ficha'] button").First(b => b.TextContent.Trim() == "Convênio").Click();
+                Clicar(tela, "Nova autorização");
+
+                const string modal = "[role='dialog'][aria-label='Nova autorização']";
+                Esperar(() => tela.FindAll($"{modal} select").Count == 1);
+                var escolhidas = tela.FindAll($"{modal} select option[selected]");
+                Assert.True(escolhidas.Count == 1, $"{esperado}: {string.Join(" | ", escolhidas.Select(o => o.OuterHtml))}");
+                Assert.Equal(esperado, escolhidas[0].GetAttribute("value"));
+                tela.Find($"{modal} .botao.primario").Click();
+
+                Esperar(() => tela.FindAll(modal).Count == 0);
+                ExigirSemQuebra(tela, "Gravar");
+                using var leitura = Db();
+                var gravada = leitura.Autorizacoes.AsNoTracking().Single(a => a.PacienteId == paciente.Id);
+                gravada.ConvenioCodigo.Should().Be(esperado);
+                gravada.Convenio.Should().Be(familia);
+                leitura.Autorizacoes.Any(a => a.ConvenioCodigo == "_convenioCodigo").Should().BeFalse();
+            }
+        }
+        finally
+        {
+            Clinica.Domain.Regras.CatalogoConvenios.Atualizar([]);
+        }
     }
 
     [Fact]
@@ -315,6 +388,27 @@ public sealed class FichaDoBalcaoBlazorTests : IClassFixture<BancoDasTelas>, IDi
         Esperar(() => tela.FindAll("button").Any(b => b.TextContent.Trim().EndsWith(rotulo, StringComparison.Ordinal) && !b.HasAttribute("disabled")));
         tela.FindAll("button").First(b => b.TextContent.Trim().EndsWith(rotulo, StringComparison.Ordinal)).Click();
         Thread.Sleep(80);
+    }
+
+    /// <summary>
+    /// Clica e confere o efeito; se o clique caiu numa troca de desenho (o número do evento mudou
+    /// entre achar o botão e despachar), clica de novo. Só para cliques que se podem repetir.
+    /// </summary>
+    private static void ClicarAte(IRenderedFragment tela, string rotulo, Func<bool> efeito)
+    {
+        var prazo = DateTime.UtcNow + Prazo;
+        while (DateTime.UtcNow < prazo)
+        {
+            Clicar(tela, rotulo);
+            var tentativa = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+            while (DateTime.UtcNow < tentativa)
+            {
+                try { if (efeito()) return; }
+                catch (ElementNotFoundException) { }
+                Thread.Sleep(25);
+            }
+        }
+        throw new TimeoutException($"Clicar em «{rotulo}» não teve efeito a tempo.");
     }
 
     private void ExigirSemQuebra(IRenderedFragment tela, string rotulo)

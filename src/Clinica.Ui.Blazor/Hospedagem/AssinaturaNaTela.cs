@@ -45,6 +45,13 @@ public interface IAssinaturaNaTela
     /// é erro; nulo = desistiu no seletor.
     /// </summary>
     Task<(string Frase, bool EhErro)?> AssinarDocumentoPorIdAsync(int documentoId, string assunto);
+
+    /// <summary>
+    /// D101: falso quando esta porta NÃO assina a infusão (a gestão web: o seletor do A1 devolve nulo sempre). Aí o
+    /// "desistiu" não é a pessoa fechando o seletor, e a tela diz o motivo e onde assinar
+    /// (<see cref="Clinica.Application.Modelos.InfusaoSemAssinaturaNesteAcesso"/>). O Consultório assina: verdadeiro.
+    /// </summary>
+    bool AssinaInfusao => true;
 }
 
 /// <summary>A porta da assinatura nas telas Blazor — um por navegador (Scoped), como a camada dos formulários.</summary>

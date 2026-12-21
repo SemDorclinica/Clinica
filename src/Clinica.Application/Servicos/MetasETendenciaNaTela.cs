@@ -179,7 +179,7 @@ public static class MetasNaTela
                 var (situacao, tom) = Situacao(a, futuro, apuracaoFalhou, emCurso);
                 string? nota = m.Indicador == IndicadorMeta.Ocupacao && m.ProfissionalId is not null
                     ? "A ocupação apurada é a da clínica inteira — o horário de atendimento não se recorta por pessoa."
-                    : null;
+                    : NotaSemPreco(a);
 
                 return new LinhaMetaNaTela(
                     m.Id, m.Ano, m.Mes, m.Indicador, m.Valor,
@@ -196,6 +196,14 @@ public static class MetasNaTela
             })
             .ToList();
     }
+
+    /// <summary>
+    /// Na meta de produção, os atendimentos sem preço (guia sem preço na tabela, particular sem nada no balcão) não somam o que falta — e a linha diz quantas, para a
+    /// meta não parecer mais longe do que está sem motivo. Nula quando todas têm preço.
+    /// </summary>
+    public static string? NotaSemPreco(MetaApurada? a)
+        => a is not { Indicador: IndicadorMeta.Faturamento, SemPreco: > 0 } ? null
+           : a.SemPreco == 1 ? "1 atendimento sem preço, fora da conta" : $"{a.SemPreco} atendimentos sem preço, fora da conta";
 
     private static (string Texto, TomDaMeta Tom) Situacao(MetaApurada? a, bool futuro, bool falhou, bool emCurso)
     {

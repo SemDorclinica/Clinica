@@ -71,6 +71,7 @@ public sealed class AutorizacaoService
         AutorizacaoSessoes autorizacao, string? operador = null, CancellationToken ct = default)
     {
         Validar(autorizacao);
+        await ConferirConvenioAsync(autorizacao, ct);
 
         var novo = autorizacao.Id == 0;
         var anterior = novo ? null : await _repo.ObterAutorizacaoAsync(autorizacao.Id, ct);
@@ -128,6 +129,21 @@ public sealed class AutorizacaoService
             }, ct);
 
         await _repo.SalvarAsync(ct);
+    }
+
+    // D142 (homologação do PR 108): a Ficha administrativa abria a Nova autorização com o TEXTO
+    // "_convenioCodigo" na caixa, e a senha era gravada num convênio que nenhuma guia procura. A
+    // senha em aberto tem convênio do cadastro, com o código como o cadastro o escreve, e a família
+    // sai desse código, não do que a tela mandou. A encerrada passa: é assim que a senha errada sai
+    // de cena. Sem código continua valendo: é o convênio embutido (ConvenioCodigo nulo).
+    private async Task ConferirConvenioAsync(AutorizacaoSessoes a, CancellationToken ct)
+    {
+        if (a.Encerrada || string.IsNullOrWhiteSpace(a.ConvenioCodigo)) return;
+        var cadastro = await new ConvenioCatalogoService(_repo).BuscarAsync(a.ConvenioCodigo, ct)
+            ?? throw new InvalidOperationException(
+                $"O convênio \"{a.ConvenioCodigo.Trim()}\" não está no cadastro de convênios. Escolha o convênio do paciente na lista.");
+        a.ConvenioCodigo = cadastro.Codigo;
+        a.Convenio = cadastro.Familia;
     }
 
     private static void Validar(AutorizacaoSessoes a)

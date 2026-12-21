@@ -343,9 +343,8 @@
     private void Refiltrar()
     {
         var hoje = HojeData;
-        var doRecorte = new[] { TipoAcompanhamento.Recall, TipoAcompanhamento.NovoBsv }
-            .SelectMany(t => AcompanhamentoNaTela.Filtrar(_todos, FiltroAtual with { Tipo = t, Faixa = null }, UsuarioId, hoje))
-            .Where(_extra.Aceita).ToList();
+        // D88: os dias sem vir (os do Gerar recall) recortam só a Carteira; a Fila de hoje segue com o trabalho do dia.
+        var doRecorte = Fila360NaTela.RecorteDeHoje(_todos, FiltroAtual, _extra, UsuarioId, hoje);
         _grupos = Fila360NaTela.Hoje(doRecorte, hoje, _conversas.Where(c => c.Respondeu).Select(c => c.Linha.Id).ToHashSet());
         _carteira = Fila360NaTela.Carteira(_todos, FiltroAtual, _visao, UsuarioId, hoje).Where(_extra.Aceita).ToList();
         _numeros = Fila360NaTela.Numeros(_todos, _grupos, _minha, UsuarioId, hoje);
@@ -383,7 +382,8 @@
     private void AlternarMais(GrupoDeHoje g) { if (!_expandidos.Remove(g)) _expandidos.Add(g); }
     private void AlternarGrupo(GrupoDeHoje g) { if (!_recolhidos.Remove(g)) _recolhidos.Add(g); }
     private void TrocarVisao(VisaoDaCarteira v) { _visao = v; Refiltrar(); }
-    private void Buscar(ChangeEventArgs e) { _busca = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Buscar(string? busca) { _busca = busca ?? string.Empty; Refiltrar(); }
     private void LimparFiltros()
     {
         _busca = string.Empty;
@@ -403,8 +403,13 @@
 
     // ==================== os atos (as duas barreiras em cada um) ====================
 
-    private async Task ExecutarPassoAsync(LinhaAcompanhamento l, PassoAcompanhamento passo)
+    // D91: quando o Assumir foi clicado (a linha e a hora), para o segundo clique do clique duplo não abrir o WhatsApp.
+    private (int LinhaId, DateTime Em)? _assumiu;
+
+    private async Task ExecutarPassoAsync(LinhaAcompanhamento l, PassoAcompanhamento passo, long detalhe = 1)
     {
+        if (AcompanhamentoNaTela.SegundoCliqueDoAssumir(passo, detalhe, l.Id, _assumiu, DateTime.UtcNow)) return;
+        if (passo == PassoAcompanhamento.Assumir) _assumiu = (l.Id, DateTime.UtcNow);
         switch (passo)
         {
             case PassoAcompanhamento.Assumir: await AssumirAsync(l); break;
@@ -417,7 +422,17 @@
     }
 
     /// <summary>Assumir com UM clique, sem texto: a trilha grava quem assumiu e quando.</summary>
+    private readonly HashSet<int> _assumindo = [];
+
     private async Task AssumirAsync(LinhaAcompanhamento l)
+    {
+        // D91 na tela (20/12): enquanto o pedido deste caso roda, o segundo clique não manda outro.
+        if (!_assumindo.Add(l.Id)) return;
+        try { await AssumirUmaVezAsync(l); }
+        finally { _assumindo.Remove(l.Id); }
+    }
+
+    private async Task AssumirUmaVezAsync(LinhaAcompanhamento l)
     {
         if (!Exigir(Permissao.VerFichaPaciente, "assumir o acompanhamento")
             || !ExigirAlgum(Permissao.GerenciarCampanhas | Permissao.VerFaturamento, "assumir o acompanhamento")) return;
@@ -859,7 +874,7 @@
         if (!s.PodeMensagem) { Notificacoes.Info("Sem telefone ou sem autorização de mensagem: a pergunta não sai por aqui."); return; }
         var texto = EscutaNaTela.Pergunta(s.Paciente, s.Motivo, _nomeClinica);
         if (await ConversaAoLado.AbrirAsync(Servicos, Host, new PedidoDeConversa(s.Telefone ?? "", s.Paciente, s.PacienteId, texto))) return;
-        var link = PainelPendenciasFaturamento.LinkWhatsApp(s.Telefone, texto, _nomeClinica);
+        var link = EscutaNaTela.LinkDaPergunta(s.Telefone, s.Paciente, s.Motivo, _nomeClinica);
         if (link is null) { await Dialogos.AvisoAsync("WhatsApp", PainelPendenciasFaturamento.SemTelefone(s.Paciente)); return; }
         if (!await Host.AbrirEnderecoAsync(link))
             Notificacoes.Erro(await Host.CopiarAsync(link)
@@ -898,7 +913,7 @@
                 </div>
                 @DeQuem
                 <label class="busca f360-busca"><Icone Nome="busca" />
-                    <input class="campo" type="search" placeholder="Nome, telefone ou convênio" aria-label="Buscar por nome, telefone ou convênio" value="@_busca" @oninput="Buscar" /></label>
+                    <input class="campo" type="search" placeholder="Nome, telefone ou convênio" aria-label="Buscar por nome, telefone ou convênio" @bind:get="_busca" @bind:set="Buscar" @bind:event="oninput" /></label>
                 <button type="button" class="botao @(Extras > 0 ? "acomp-com-filtro" : null)" @onclick="AbrirFiltros" title="Modalidade, convênio, profissional, responsável, motivo, tentativas, último contato, dias sem vir…">
                     <Icone Nome="filtro" />Mais filtros@(Extras > 0 ? $" ({Extras})" : "")</button>
                 @if (Filtrada || _visao != VisaoDaCarteira.Todos) { <button type="button" class="botao fantasma mini" @onclick="LimparFiltros">Limpar filtros</button> }
@@ -967,7 +982,7 @@
             PassoAcompanhamento.AcompanharPlano => ("", "historico", PodeAcompanhar, "Registrar a resposta do plano"),
             _ => ("", "abrir", true, "Abrir a Ficha 360")
         };
-        return @<button type="button" class="botao mini @classe" disabled="@(!pode)" title="@dica" @onclick="() => ExecutarPassoAsync(l, passo)"><Icone Nome="@icone" />@rotulo</button>;
+        return @<button type="button" class="botao mini @classe" disabled="@(!pode)" title="@dica" @onclick="e => ExecutarPassoAsync(l, passo, e.Detail)"><Icone Nome="@icone" />@rotulo</button>;
     }
 
     /// <summary>A linha da tarefa é um botão para o teclado também: Enter e espaço abrem a Ficha 360.</summary>

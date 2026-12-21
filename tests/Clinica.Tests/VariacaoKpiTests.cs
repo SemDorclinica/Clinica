@@ -133,4 +133,51 @@ public class TrechoAnteriorTests
     {
         Assert.Null(TrechoAnterior.De(new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 1)));
     }
+
+    [Fact]
+    public void Nota_sobre_o_mes_anterior_sobe_e_desce()
+    {
+        var nov = new DateOnly(2026, 11, 1);
+        Assert.Equal("+12% sobre nov", VariacaoKpi.NotaSobreMesAnterior(112m, 100m, nov));
+        Assert.Equal("−5% sobre nov", VariacaoKpi.NotaSobreMesAnterior(95m, 100m, nov));
+        Assert.Equal("+200% sobre nov", VariacaoKpi.NotaSobreMesAnterior(300m, 100m, nov));
+    }
+
+    [Fact]
+    public void Nota_sobre_o_mes_anterior_igual_quando_arredonda_para_zero()
+    {
+        var nov = new DateOnly(2026, 11, 1);
+        Assert.Equal("igual a nov", VariacaoKpi.NotaSobreMesAnterior(100m, 100m, nov));
+        Assert.Equal("igual a nov", VariacaoKpi.NotaSobreMesAnterior(100.2m, 100m, nov));
+    }
+
+    [Fact]
+    public void Nota_sobre_o_mes_anterior_sem_base_nao_existe()
+    {
+        var nov = new DateOnly(2026, 11, 1);
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(50m, null, nov));
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(50m, 0m, nov));
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(50m, -10m, nov));
+    }
+
+    [Fact]
+    public void D164_nota_sobre_o_mes_anterior_so_em_mes_fechado()
+    {
+        var dez = new DateOnly(2026, 12, 1);
+        var jan = new DateOnly(2027, 1, 1);
+        // Mês fechado: o mês inteiro contra o anterior inteiro.
+        Assert.Equal("+12% sobre nov", VariacaoKpi.NotaSobreMesAnterior(112m, 100m, dez, new DateOnly(2027, 1, 5)));
+        // Mês em andamento (até o último dia dele): sem nota.
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(40m, 100m, dez, new DateOnly(2026, 12, 19)));
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(40m, 100m, dez, new DateOnly(2026, 12, 31)));
+        // Mês que nem começou: janeiro de 2027 visto em dezembro dizia "−100% sobre dez".
+        Assert.Null(VariacaoKpi.NotaSobreMesAnterior(0m, 100m, jan, new DateOnly(2026, 12, 19)));
+    }
+
+    [Fact]
+    public void Mes_curto_em_portugues()
+    {
+        Assert.Equal("jan", VariacaoKpi.MesCurto(new DateOnly(2026, 1, 1)));
+        Assert.Equal("dez", VariacaoKpi.MesCurto(new DateOnly(2026, 12, 1)));
+    }
 }

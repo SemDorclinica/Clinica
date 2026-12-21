@@ -36,7 +36,7 @@
         else
         {
             <div class="campos">
-                <Campo Rotulo="Pacote" Obrigatorio="true" Classe="largo" Erro="@_erroPacote">
+                <Campo Rotulo="Pacote" Obrigatorio="true" Classe="largo" Erro="@_erroPacote" Dica="@PacotesNaTela.DicaDoPacoteEscolhido(_opcoes, _pacoteId)">
                     <select class="campo" value="@(_pacoteId?.ToString() ?? "")"
                             @onchange="e => { _pacoteId = int.TryParse(e.Value?.ToString(), out var id) ? id : null; _erroPacote = null; }">
                         <option value="">Escolha o pacote…</option>
@@ -112,7 +112,7 @@
                 .GerarAsync(documento.Id, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
 
             // O documento JÁ está emitido: falha daqui para a frente é de impressão.
-            var erro = await Host.SalvarEAbrirAsync(pdf, $"Orcamento-{documento.Numero.Replace('/', '-')}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+            var erro = await Host.SalvarEAbrirAsync(pdf, CentralDeDocumentosNaTela.NomeDoArquivoDoOrcamento(documento.Numero), "PDF (*.pdf)|*.pdf", ".pdf");
             if (erro is not null) Notificacoes.Erro($"{erro} O orçamento {documento.Numero} está emitido.");
             else Notificacoes.Sucesso($"Orçamento {documento.Numero} emitido.");
             await AoFechar.InvokeAsync();

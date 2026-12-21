@@ -43,7 +43,7 @@ public sealed class Rodada2CascaDaGestaoTests
         Assert.Contains(m.TituloTela, m.AvisoDeAbertura);
 
         var avisos = new Notificacoes();
-        m.Ligar(new Dialogos(), avisos);
+        m.Ligar(avisos);
         Assert.Contains(avisos.Ativas, n => n.Texto == m.AvisoDeAbertura);
     }
 

@@ -330,6 +330,52 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
     }
 
     /// <summary>
+    /// D180 (F10.23): a folha da PSICOLOGIA não mostra a dor (EVA) nem o mapa corporal, e a frase do Salvar
+    /// não fala em "sessão médica" nem em enfermagem. Para o médico, tudo continua.
+    /// </summary>
+    [Fact]
+    public void D180_a_folha_da_psicologia_nao_mostra_EVA_nem_mapa_corporal()
+    {
+        var (paciente, agendamento) = Semear();
+        UsuarioSistema psicologa;
+        using (var db = Db())
+        {
+            var marca = Guid.NewGuid().ToString("N")[..10];
+            var prof = new Profissional { Nome = $"Psi {marca}", NomeCurto = $"Psi {marca}" };
+            db.Add(prof);
+            db.SaveChanges();
+            psicologa = new UsuarioSistema
+            {
+                Nome = prof.Nome, Login = $"psi{marca}", Perfil = PerfilAcesso.Psicologia,
+                ProfissionalId = prof.Id, Ativo = true, CriadoEm = DateTime.Today
+            };
+            db.Add(psicologa);
+            db.SaveChanges();
+        }
+        var contexto = new ContextoDoPaciente(paciente.Id, paciente.Nome, agendamento.Id, null,
+            DateOnly.FromDateTime(agendamento.DataHora), 1);
+        using var ctx = Contexto();
+
+        // O médico (o gerente vinculado do construtor) vê a dor e o mapa.
+        var doMedico = Renderizar(ctx, contexto, new TelaFalsa());
+        Esperar(() => Botao(doMedico, "Usar modelo") is not null);
+        Assert.NotEmpty(doMedico.FindAll(".at-eva"));
+        Assert.Contains(doMedico.FindAll("button"), b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal));
+        doMedico.Dispose();
+
+        new SessaoUsuario().Entrar(psicologa);
+        var daPsicologa = Renderizar(ctx, contexto, new TelaFalsa());
+        Esperar(() => Botao(daPsicologa, "Usar modelo") is not null);
+        Assert.Empty(daPsicologa.FindAll(".at-eva"));
+        Assert.DoesNotContain(daPsicologa.FindAll("button"), b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal));
+
+        var politica = PoliticaConclusao.Padrao;
+        Assert.DoesNotContain("médica", politica.OrientacaoAoSalvarPara(PerfilAcesso.Psicologia));
+        Assert.DoesNotContain("enfermagem", politica.OrientacaoAoSalvarPara(PerfilAcesso.Psicologia));
+        Assert.Equal(politica.OrientacaoAoSalvar, politica.OrientacaoAoSalvarPara(PerfilAcesso.Profissional));
+    }
+
+    /// <summary>
     /// "Como no Excel" (out/2026): o que se escreveu e não se salvou fica guardado no banco e
     /// volta ao reabrir o paciente — mesmo com outra folha (outro computador, app reaberto). O
     /// Salvar grava no prontuário e encerra o rascunho.

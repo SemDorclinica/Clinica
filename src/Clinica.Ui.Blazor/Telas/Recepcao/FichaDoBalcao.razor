@@ -82,7 +82,7 @@
                 }
                 else if (_elegibilidadeFalhou)
                 {
-                    <p class="tp-linha">Não foi possível conferir carteirinha, cota e consentimento agora — isto NÃO quer dizer que está tudo certo.</p>
+                    <p class="tp-linha">@FichaAdministrativaNaTela.ConferenciaFalhouNoBalcao</p>
                 }
             </div>
 
@@ -159,7 +159,12 @@
                         case AbaPacotes:
                             <section class="cartao">
                                 <div class="cartao-corpo">
-                                    <h3>Pacotes</h3>
+                                    <div class="acp-topo">
+                                        <h3>Pacotes</h3>
+                                        @* D139: vender o pacote daqui, com o paciente já escolhido (o MESMO PacoteVendaForm da tela de Pacotes). *@
+                                        <button type="button" class="botao" disabled="@(!PodeVender)" @onclick="VenderPacoteAsync"
+                                                title="@(PodeVender ? "Vender um pacote a este paciente" : "Vender pacote exige o acesso de venda de pacote.")"><Icone Nome="mais" />Vender pacote…</button>
+                                    </div>
                                     @if (_pacotesFalharam)
                                     {
                                         <Aviso Tom="atencao" Texto="Não foi possível ler os pacotes agora — isto NÃO quer dizer que ele não tem pacote." />
@@ -279,6 +284,10 @@
     }
 </div>
 
+@if (_vendendoPara is { } comprador)
+{
+    <PacoteVendaForm Paciente="comprador" AoFechar="() => _vendendoPara = null" AoConcluir="VendidoAsync" />
+}
 @if (_recebendoDivida && _contexto is { } cobrado)
 {
     <CobrancaDoPacienteForm PacienteId="cobrado.PacienteId" Paciente="@cobrado.Nome" Telefone="@_telefone" AoFechar="FecharCobrancaAsync" />
@@ -301,6 +310,10 @@
 
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private static bool PodeReceber => PodeAlgum(QuemRecebe);
+    private static bool PodeVender => PodeAlgum(PacotesNaTela.QuemVende);
+
+    /// <summary>A venda aberta da ficha (D139): o paciente lido de novo no clique, já escolhido no formulário.</summary>
+    private Paciente? _vendendoPara;
 
     private ContextoDoPaciente? _contexto;
     private int _versaoDoPedido = -1;
@@ -563,6 +576,37 @@
         if (_contexto is null) return Task.CompletedTask;
         _recebendoDivida = true;
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// "Vender pacote…" da ficha (D139): a MESMA venda da tela de Pacotes, com o paciente desta ficha já escolhido.
+    /// A ficha é lida no clique, para a venda nascer com o cadastro de agora.
+    /// </summary>
+    private async Task VenderPacoteAsync()
+    {
+        if (!ExigirAlgum(PacotesNaTela.QuemVende, "vender pacote")) return;
+        if (_contexto is not { } ctx) return;
+        try
+        {
+            using var escopo = Escopo();
+            if (await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(ctx.PacienteId) is { } paciente)
+                _vendendoPara = paciente;
+            else
+                Notificacoes.Erro("A ficha deste paciente não foi encontrada — abra-a de novo pela busca.");
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — ficha do balcão: venda de pacote não abriu", ex);
+            Notificacoes.Erro($"Não foi possível abrir a venda: {FalhaNaTela.Frase(ex)}");
+        }
+    }
+
+    /// <summary>Vendido, a ficha relê: o pacote novo aparece na lista sem reabrir a tela.</summary>
+    private async Task VendidoAsync()
+    {
+        _vendendoPara = null;
+        Notificacoes.Sucesso("Pacote vendido.");
+        await CarregarAsync();
     }
 
     /// <summary>Recebido algo, a ficha relê: o alerta de dívida some sem reabrir a tela.</summary>

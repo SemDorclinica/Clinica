@@ -18,8 +18,11 @@ public sealed record LinhaAcompanhamento(int Id, int PacienteId, string Paciente
     string Situacao, bool Pendente, bool Atrasado, DateOnly ProximoContato, EtapaAcompanhamento Etapa,
     int Tentativas, DateTime? UltimoContato, string? UltimoResultado, bool Consentimento,
     bool PacoteComSaldo, DateTime? AgendadoPara, bool Cancelou, bool Faltou, Guid Versao,
-    string? MotivoEncerramento, string? Motivo, int TotalSessoes = 0, DateOnly? VoltouEm = null)
+    string? MotivoEncerramento, string? Motivo, int TotalSessoes = 0, DateOnly? VoltouEm = null, int SemResposta = 0)
 {
+    // SemResposta (D89): dos contatos com canal desde a referência, os que terminaram em "Sem resposta".
+    // Tentativas conta todos (o passo "primeiro contato" e o filtro de tentativas continuam por ele);
+    // o risco da Ficha 360 diz "tentativa sem resposta" só pelos que o paciente não respondeu.
     /// <summary>
     /// Sessões realizadas a partir das quais o paciente era de TRATAMENTO, e não de uma
     /// visita. Veio da antiga tela "Quem parou de vir" (out/2026), que saiu por responder a

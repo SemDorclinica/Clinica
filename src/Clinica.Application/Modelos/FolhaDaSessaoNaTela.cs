@@ -457,6 +457,16 @@ public static class FinalizacaoDaSessao
         return podeEditarProntuario ? ModoDeFinalizar.GerenteSalvaEConclui : ModoDeFinalizar.GerenteNaoPodeSalvar;
     }
 
+    /// <summary>
+    /// D161: o "Salvar sessão" também CONCLUI o horário e gera as guias? Para o Profissional, sempre (com horário);
+    /// para o Gerente, só no PRÓPRIO horário — a mesma regra do <see cref="Modo"/>: ali ele é o médico. No horário
+    /// de outro profissional o Salvar continua só gravando, e quem conclui é o "Concluir sessão".
+    /// </summary>
+    public static bool SalvarConclui(PerfilAcesso perfil, int? profissionalDoUsuario, int? profissionalDoHorario)
+        => perfil == PerfilAcesso.Profissional
+           || perfil == PerfilAcesso.Gerente
+              && Modo(perfil, profissionalDoUsuario, profissionalDoHorario, false, false) == ModoDeFinalizar.ComoMedico;
+
     /// <summary>O Gerente que finaliza age como o médico? (o rótulo, a orientação e a pergunta seguem isto).</summary>
     public static bool ComoGerente(PerfilAcesso perfil, int? profissionalDoUsuario, int? profissionalDoHorario)
         => Modo(perfil, profissionalDoUsuario, profissionalDoHorario, false, false) != ModoDeFinalizar.ComoMedico;

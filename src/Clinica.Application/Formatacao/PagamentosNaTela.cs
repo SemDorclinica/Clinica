@@ -38,11 +38,27 @@ public static class PagamentosNaTela
         _ => l.EstaVencido(hoje) ? "Vencido" : "A receber"
     };
 
+    /// <summary>
+    /// D140: a linha sob o selo — só quando diz algo a MAIS que ele ("Recebido em 19/12/2026 · PIX").
+    /// "A receber" e "Vencido" já estão no selo; repetidos, o leitor de tela lia a situação duas vezes.
+    /// </summary>
+    public static string? DetalheDaSituacao(LancamentoFinanceiro l, DateOnly hoje)
+        => Recebido(l) ? Situacao(l, hoje) : null;
+
     public static decimal AReceber(IEnumerable<LancamentoFinanceiro> itens) => itens.Where(EmAberto).Sum(l => l.Valor);
 
     public static int EmAbertoContagem(IEnumerable<LancamentoFinanceiro> itens) => itens.Count(EmAberto);
 
-    /// <summary>"R$ 180,00 a receber · 2 cobrança(s) em aberto".</summary>
-    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens)
-        => $"{AReceber(itens).ToString("C", PtBr)} a receber · {EmAbertoContagem(itens)} cobrança(s) em aberto";
+    /// <summary>"Nenhuma cobrança em aberto", "1 cobrança em aberto", "2 cobranças em aberto" (D3).</summary>
+    public static string CobrancasEmAberto(IEnumerable<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) switch
+    {
+        0 => "Nenhuma cobrança em aberto",
+        1 => "1 cobrança em aberto",
+        var n => $"{n} cobranças em aberto"
+    };
+
+    /// <summary>"R$ 180,00 a receber · 2 cobranças em aberto"; sem nada em aberto, "Nenhuma cobrança em aberto" (D3).</summary>
+    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) == 0
+        ? CobrancasEmAberto(itens)
+        : $"{AReceber(itens).ToString("C", PtBr)} a receber · {CobrancasEmAberto(itens).ToLower(PtBr)}";
 }

@@ -45,6 +45,41 @@ public static class PrecosConvenioNaTela
 
     public const string Excluido = "Preço excluído.";
 
+    /// <summary>Preço da sessão inteira da Unimed com eletro (acupuntura + eletro).</summary>
+    public const decimal SessaoComEletro = 350.00m;
+
+    /// <summary>
+    /// D125: o valor da sessão inteira com eletro DESTE convênio. Só o da Unimed (Padrão) é conhecido (R$ 350,00);
+    /// para os outros — o Intercâmbio inclusive — o sistema não tem esse número, e o aviso dá só a regra, nunca o
+    /// número da Unimed. A família vem do catálogo (ou do próprio código do embutido); código desconhecido não é Unimed.
+    /// </summary>
+    public static decimal? SessaoComEletroDo(string? convenioCodigo)
+    {
+        var codigo = convenioCodigo?.Trim();
+        if (string.IsNullOrEmpty(codigo)) return null;
+        var familia = CatalogoConvenios.Ativos.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Familia
+                      ?? (Enum.TryParse<Convenio>(codigo, out var embutido) ? embutido : (Convenio?)null);
+        return familia == Convenio.UnimedPadrao ? SessaoComEletro : null;
+    }
+
+    /// <summary>
+    /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (a sessão com eletro DESTE convênio menos a
+    /// acupuntura dele, na vigência que se edita). Sem um dos dois — ou com a acupuntura já maior que a sessão —, mostra
+    /// só a regra, sem números (D125).
+    /// </summary>
+    public static string AvisoDoComplementoDaEletro(string? convenioCodigo, decimal? precoDaAcupuntura)
+    {
+        if (precoDaAcupuntura is not > 0 || SessaoComEletroDo(convenioCodigo) is not { } sessao || precoDaAcupuntura >= sessao)
+            return "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. " +
+                   "Cadastre primeiro o preço da acupuntura; nunca cadastre aqui o valor da sessão inteira.";
+        var acup = precoDaAcupuntura.Value;
+        var complemento = sessao - acup;
+        return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({sessao.ToString("C", PtBr)}) " +
+               $"menos o da acupuntura deste convênio ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
+               $"Nunca cadastre os {sessao.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
+               $"{(sessao + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
+    }
+
     public static LinhaDePrecoConvenio LinhaDe(PrecoConvenio p, DateOnly hoje) => new(
         PrecoId: p.Id,
         // O NOME da operadora na tela, o código no cadastro: o nome é o que a direção
@@ -135,10 +170,16 @@ public static class PrecosConvenioNaTela
     /// preço quando ele foi desligado depois. O WPF oferecia só os ativos, e o preço de uma
     /// operadora desligada abria com o convênio em branco e recusava o Salvar ("Escolha o
     /// convênio"), sem jeito de corrigir nem de encerrar a vigência dele.
+    ///
+    /// D127: com <paramref name="soQuemGeraGuia"/> (o formulário de PREÇO), só o convênio que gera guia, como a aba
+    /// Prazos: o preço do Particular e do "A definir" nunca é usado (a sessão deles nasce com o código Não aplicável).
+    /// A Regra de repasse não passa o filtro: lá o Particular faz sentido. O do próprio preço continua oferecido.
     /// </summary>
     public static IReadOnlyList<ConvenioCadastro> ConveniosDoFormulario(
-        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual)
-        => catalogo.Where(c => c.Ativo
+        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual, bool soQuemGeraGuia = false)
+        => catalogo.Where(c => (c.Ativo
+                                && (!soQuemGeraGuia
+                                    || (c.GeraGuia && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase))))
                                || (codigoAtual is not null
                                    && string.Equals(c.Codigo, codigoAtual, StringComparison.OrdinalIgnoreCase)))
             .ToList();

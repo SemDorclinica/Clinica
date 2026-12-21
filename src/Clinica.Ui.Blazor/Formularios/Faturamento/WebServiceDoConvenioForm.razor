@@ -40,7 +40,7 @@
                 <div class="campos">
                     <Campo Rotulo="Login do web service" Erro="@Erro("Login")">
                         <input id="ws-Login" class="campo" maxlength="20" autocomplete="off" disabled="@(!PodeConfigurar)"
-                               value="@_login" @oninput="e => _login = e.Value?.ToString()" />
+                               @bind="_login" @bind:event="oninput" />
                     </Campo>
                     <Campo Rotulo="@(_temSenha ? "Nova senha" : "Senha")" Erro="@Erro("Senha")" Dica="@EnvioTissNaTela.SituacaoDaSenha(_temSenha)">
                         <input id="ws-Senha" type="password" class="campo" maxlength="100" autocomplete="new-password" disabled="@(!PodeConfigurar)"

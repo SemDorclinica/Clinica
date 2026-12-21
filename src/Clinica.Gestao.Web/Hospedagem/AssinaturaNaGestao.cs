@@ -28,6 +28,9 @@ public sealed class AssinaturaNaGestao(IJSRuntime js, IServiceScopeFactory escop
 
     public Task<CertificadoAssinatura?> EscolherCertificadoAsync(string assunto) => Task.FromResult<CertificadoAssinatura?>(null);
 
+    /// <summary>D101: a infusão não se assina aqui; as telas dizem o motivo em vez de sair caladas.</summary>
+    public bool AssinaInfusao => false;
+
     public Task<CertificadoAssinatura?> EscolherCertificadoParaDocumentoAsync(string assunto) => Task.FromResult<CertificadoAssinatura?>(null);
 
     public async Task<ResultadoDoAto> AssinarDocumentoAsync(DocumentoEmitido doc)

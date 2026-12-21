@@ -3,8 +3,8 @@
   PrecosConvenioView + PrecosConvenioViewModel + a PrecoConvenioWindow.
 
   Quem negocia tabela com a operadora é a DIREÇÃO; quem concilia guia é o BALCÃO. O cadastro é
-  daqui e o uso é da Conciliação do Financeiro, sobre o mesmo banco: o Financeiro lê a mesma
-  tabela que esta tela escreve, e o valor aparece na conciliação no próximo carregamento.
+  daqui; a Gestão lê a mesma tabela para dar o valor de cada atendimento (a Conciliação por guia
+  saiu em dez/2026).
 
   A tela é a TABELA, que é o que a direção vem conferir; cadastro e correção moram no formulário
   (PrecoConvenioForm), porque acontecem na negociação, não todo dia. O filtro (convênio + "só o
@@ -12,16 +12,77 @@
   linha moram em PrecosConvenioNaTela (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
 @inherits TelaBase
 
 <div class="pagina precos-convenio @(Carregando && _todas.Count > 0 ? "carregando" : null)">
+    @if (SoPrazos)
+    {
+        <CabecalhoPagina Sobretitulo="Convênios · Prazos" Titulo="Prazo de pagamento por operadora"
+                         Subtitulo="Em quantos dias cada operadora paga. Sem prazo informado, a previsão da Mesa fica em aberto para aquela operadora.">
+            <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        </CabecalhoPagina>
+    }
+    else
+    {
     <CabecalhoPagina Sobretitulo="Direção · Tabela de preços" Titulo="Tabela de preço por convênio"
-                     Subtitulo="Quanto cada operadora paga por tipo de guia. Cadastrado aqui, na direção — quem negocia tabela — e usado na Conciliação do Financeiro, que passa a PROPOR o valor em vez de pedir que ele seja digitado. O preço do PARTICULAR é a aba ao lado.">
+                     Subtitulo="Quanto cada operadora paga por tipo de guia. É o valor da previsão, da rentabilidade e da conciliação.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")"><Icone Nome="mais" />Novo preço</button>
     </CabecalhoPagina>
+    }
 
+    @if (!SoPrazos && _avisosDePreco.Count > 0)
+    {
+        @foreach (var aviso in _avisosDePreco)
+        {
+            <Aviso Tom="atencao" Texto="@aviso" />
+        }
+    }
+
+    @if (!SoPrazos && _faltam.Count > 0)
+    {
+    <section class="cartao lista-cartao" aria-label="Faltam na tabela">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Faltam na tabela</h2>
+                <p>Atendimentos dos últimos 90 dias sem preço: ficam fora da previsão até o preço ser cadastrado.</p>
+            </div>
+        </div>
+        <div class="tabela-rolagem">
+            <table class="lista">
+                <thead>
+                    <tr>
+                        <th>Convênio</th>
+                        <th>Guia</th>
+                        <th class="direita">Atendimentos</th>
+                        <th>Último</th>
+                        <th class="direita" aria-label="Ações"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in _faltam)
+                    {
+                        <tr @key="(f.ConvenioCodigo, f.Tipo, f.Especialidade)">
+                            <td><span class="principal" title="@f.Convenio">@f.Convenio</span></td>
+                            <td>@f.Descricao</td>
+                            <td class="direita numero">@f.Atendimentos</td>
+                            <td class="nao-quebra">@Formato.Data(f.UltimoAtendimento)</td>
+                            <td class="direita">
+                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Cadastrar(f)"
+                                        title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")"><Icone Nome="mais" />Cadastrar</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    }
+
+    @if (!SoPrazos)
+    {
     <section class="cartao lista-cartao" aria-label="Preços cadastrados">
         <div class="cartao-titulo">
             <div>
@@ -108,14 +169,104 @@
             <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: a guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
         }
     </section>
+    }
+    @if (!SoPrecos)
+    {
+    <section class="cartao lista-cartao" aria-label="Prazo de pagamento por operadora">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Operadoras</h2>
+                <p>@ResumoDosPrazos</p>
+            </div>
+        </div>
+        @if (!_lido)
+        {
+            <div class="cartao-corpo"><Esqueleto Altura="120" /></div>
+        }
+        else if (_prazos.Count == 0)
+        {
+            <EstadoVazio Icone="etiqueta" Titulo="Nenhuma operadora ativa" Descricao="Cadastre o convênio em Configurações para informar o prazo dele." />
+        }
+        else
+        {
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead>
+                        <tr>
+                            <th>Operadora</th>
+                            <th class="direita">Prazo (dias)</th>
+                            <th>Conta a partir de</th>
+                            <th>Situação</th>
+                            <th class="direita" aria-label="Ações"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in _prazos)
+                        {
+                            <tr @key="l.Codigo">
+                                <td><span class="principal">@l.Nome</span></td>
+                                <td class="direita">
+                                    <input class="campo" type="number" min="1" max="365" inputmode="numeric" aria-label="@($"Prazo de {l.Nome} em dias")"
+                                           disabled="@(!PodeEditar)" value="@l.Dias" @onchange="e => l.Dias = e.Value?.ToString()" />
+                                </td>
+                                <td>
+                                    <select class="campo" aria-label="@($"Referência do prazo de {l.Nome}")" disabled="@(!PodeEditar)"
+                                            value="@l.Referencia" @onchange="e => l.Referencia = e.Value?.ToString() ?? l.Referencia">
+                                        <option value="Atendimento">Atendimento</option>
+                                        <option value="EnvioDoLote">Envio do lote</option>
+                                        <option value="Competencia">Competência</option>
+                                    </select>
+                                </td>
+                                <td><Selo Tom="@(l.Gravado ? "sucesso" : "aviso")">@(l.Gravado ? "Informado" : "Em aberto")</Selo></td>
+                                <td class="direita">
+                                    <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => SalvarPrazoAsync(l)"
+                                            title="@(PodeEditar ? null : "Seu acesso não permite alterar o prazo.")"><Icone Nome="check" />Salvar</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rodape-lista">Deixe o prazo em branco e salve para voltar a "em aberto".</div>
+        }
+    </section>
+    }
+    @if (!SoPrazos)
+    {
+    <section class="cartao lista-cartao" aria-label="Código TUSS da eletroacupuntura">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Código TUSS da eletroacupuntura</h2>
+                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a guia de eletro não é gerada.</p>
+            </div>
+        </div>
+        <div class="cartao-corpo filtros">
+            <Campo Rotulo="TUSS da eletroacupuntura (8 números)">
+                <input class="campo" maxlength="8" inputmode="numeric" disabled="@(!PodeEditar)" aria-label="Código TUSS da eletroacupuntura"
+                       value="@_tussEletro" @onchange="e => _tussEletro = e.Value?.ToString()" />
+            </Campo>
+            <Selo Tom="@(_tussEletroGravado ? "sucesso" : "aviso")">@(_tussEletroGravado ? "Informado" : "Não informado")</Selo>
+            <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="SalvarTussEletroAsync"
+                    title="@(PodeEditar ? null : "Seu acesso não permite alterar o código.")"><Icone Nome="check" />Salvar</button>
+        </div>
+    </section>
+    }
 </div>
 
 @if (_editando is { } id)
 {
-    <PrecoConvenioForm PrecoId="id" AoFechar="() => _editando = null" AoConcluir="GravouAsync" />
+    <PrecoConvenioForm PrecoId="id" Sugestao="_sugestao" AoFechar="() => { _editando = null; _sugestao = null; }" AoConcluir="GravouAsync" />
 }
 
 @code {
+    /// <summary>
+    /// Qual recorte abre (Gerente v2, #15): "precos" (preços e TUSS da eletro), "prazos" (prazo por operadora) ou
+    /// nulo, a tela inteira de sempre. Preços e Prazos são abas separadas de Convênios, cada uma uma vez só.
+    /// </summary>
+    [Parameter] public string? Foco { get; set; }
+    private bool SoPrazos => Foco == "prazos";
+    private bool SoPrecos => Foco == "precos";
+
     private readonly List<LinhaDePrecoConvenio> _todas = [];
     private IReadOnlyList<LinhaDePrecoConvenio> _linhas = [];
     private IReadOnlyList<string> _opcoes = [PrecosConvenioNaTela.TodosConvenios];
@@ -126,6 +277,33 @@
     private int _geracao;
     /// <summary>0 = preço novo; nulo = formulário fechado.</summary>
     private int? _editando;
+    private readonly List<LinhaDePrazo> _prazos = [];
+    private IReadOnlyList<string> _avisosDePreco = [];
+    private IReadOnlyList<PrecoQueFalta> _faltam = [];
+    /// <summary>O que o "Cadastrar" da lista do que falta já deixa escolhido no formulário.</summary>
+    private PrecoQueFalta? _sugestao;
+
+    private string ResumoDosPrazos
+    {
+        get
+        {
+            var emAberto = _prazos.Count(p => !p.Gravado);
+            return emAberto == 0
+                ? "Todas com prazo informado."
+                : $"{emAberto} de {_prazos.Count} sem prazo: a previsão delas fica em aberto.";
+        }
+    }
+    private string? _tussEletro;
+    private bool _tussEletroGravado;
+
+    private sealed class LinhaDePrazo(string codigo, string nome, string? dias, string referencia, bool gravado)
+    {
+        public string Codigo { get; } = codigo;
+        public string Nome { get; } = nome;
+        public string? Dias { get; set; } = dias;
+        public string Referencia { get; set; } = referencia;
+        public bool Gravado { get; set; } = gravado;
+    }
 
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
@@ -150,7 +328,29 @@
             var hoje = DateOnly.FromDateTime(DateTime.Today);
             using var escopo = Escopo();
             var catalogo = await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
+            // Sequencial no mesmo escopo: é o mesmo DbContext.
+            var convenios = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+            var parametros = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
+            var prazos = await parametros.PrazosDePagamentoAsync();
+            var tussEletro = await parametros.ObterTussDaEletroAsync();
+            // Só a aba da tabela pergunta o que falta: lê os atendimentos de 90 dias.
+            IReadOnlyList<PrecoQueFalta> faltam = SoPrazos ? [] : await escopo.ServiceProvider
+                .GetRequiredService<ProducaoPorAtendimentoService>().PrecosQueFaltamAsync(hoje.AddDays(-89), hoje);
             if (geracao != _geracao || Descartada) return;
+
+            _faltam = faltam;
+
+            _tussEletro = tussEletro;
+            _tussEletroGravado = tussEletro is not null;
+            _avisosDePreco = AvisosDePrecoDoConvenio.Montar(catalogo, hoje);
+
+            _prazos.Clear();
+            // Prazo só existe para quem gera guia: o particular (e outro convênio sem guia) não espera operadora.
+            foreach (var c in convenios.Where(c => c.Ativo && c.GeraGuia && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)))
+            {
+                var tem = prazos.TryGetValue(c.Codigo, out var pz);
+                _prazos.Add(new LinhaDePrazo(c.Codigo, c.Nome, tem ? pz!.Dias.ToString() : null, tem ? pz!.Referencia : "Atendimento", tem));
+            }
 
             // Tudo publicado depois do último await, numa passada só.
             var linhas = catalogo.Select(p => PrecosConvenioNaTela.LinhaDe(p, hoje)).ToList();
@@ -174,6 +374,46 @@
         finally
         {
             if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private async Task SalvarPrazoAsync(LinhaDePrazo l)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "alterar o prazo de pagamento")) return;
+        int? dias = null;
+        if (!string.IsNullOrWhiteSpace(l.Dias))
+        {
+            if (!int.TryParse(l.Dias.Trim(), out var n) || n is < 1 or > 365)
+            {
+                Notificacoes.Erro("Informe o prazo em dias, de 1 a 365.");
+                return;
+            }
+            dias = n;
+        }
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<ParametrosService>().DefinirPrazoDePagamentoAsync(l.Codigo, dias, l.Referencia);
+            }, "Blazor — prazo de pagamento da operadora não pôde ser gravado"))
+        {
+            l.Gravado = dias is not null;
+            Notificacoes.Sucesso(dias is null ? $"Prazo de {l.Nome} voltou a \"em aberto\"." : $"Prazo de {l.Nome} gravado: {dias} dias.");
+        }
+    }
+
+    private async Task SalvarTussEletroAsync()
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "alterar o código TUSS da eletroacupuntura")) return;
+        var texto = _tussEletro?.Trim();
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<ParametrosService>().SalvarTussDaEletroAsync(texto);
+            }, "Blazor — TUSS da eletroacupuntura não pôde ser gravado"))
+        {
+            _tussEletro = string.IsNullOrEmpty(texto) ? null : texto;
+            _tussEletroGravado = _tussEletro is not null;
+            Notificacoes.Sucesso(_tussEletroGravado ? "Código TUSS da eletroacupuntura gravado." : "Código TUSS da eletroacupuntura voltou a \"não informado\".");
         }
     }
 
@@ -204,6 +444,13 @@
         _editando = 0;
     }
 
+    private void Cadastrar(PrecoQueFalta falta)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "cadastrar preço de convênio")) return;
+        _sugestao = falta;
+        _editando = 0;
+    }
+
     private void Editar(LinhaDePrecoConvenio linha)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "editar preço de convênio")) return;
@@ -214,6 +461,7 @@
     {
         var novo = _editando == 0;
         _editando = null;
+        _sugestao = null;
         Notificacoes.Sucesso(PrecosConvenioNaTela.Concluido(novo));
         await CarregarAsync();
     }

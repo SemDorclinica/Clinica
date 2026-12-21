@@ -25,7 +25,8 @@ public sealed record EntradaDoFechamento(
     string? Adquirente,
     string? Bandeira,
     int? CategoriaId,
-    IReadOnlyList<InsumoDigitado> Insumos);
+    IReadOnlyList<InsumoDigitado> Insumos,
+    bool JaNoCaixaSemForma = false);
 
 /// <summary>
 /// O que o formulário de FECHAMENTO DA SESSÃO afirma e decide (out/2026, migrado do
@@ -85,6 +86,20 @@ public static class FechamentoSessaoNaTela
     public const string TextoParticular =
         "Atendimento PARTICULAR, sem guia: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela fica na Conciliação do Financeiro (aba Particulares) e o balcão é avisado na próxima visita.";
 
+    /// <summary>
+    /// D80: a sessão particular que já entrou no caixa (recebida, sem forma). O texto de cima dizia que o dinheiro
+    /// "só entra no sistema por aqui", e o valor logo abaixo dizia que ele já estava no caixa.
+    /// </summary>
+    public const string TextoParticularJaNoCaixa =
+        "Atendimento PARTICULAR, sem guia: esta sessão já está no caixa, como recebida. Falta só dizer como o paciente pagou.";
+
+    /// <summary>D80: o texto do particular conforme a sessão já esteja ou não no caixa.</summary>
+    public static string TextoDoParticular(bool jaNoCaixaSemForma) => jaNoCaixaSemForma ? TextoParticularJaNoCaixa : TextoParticular;
+
+    /// <summary>D80: sem a forma, numa sessão já no caixa — o "fica a receber" está desligado ali, então não é citado.</summary>
+    public const string ErroSemFormaJaNoCaixa =
+        "Diga como o paciente pagou (Pix, cartão, dinheiro…). A sessão já está no caixa: falta só a forma.";
+
     public const string TextoSemPermissaoCaixa =
         "Seu usuário não tem permissão para lançar no caixa — o Financeiro lança pela Conciliação.";
 
@@ -105,6 +120,15 @@ public static class FechamentoSessaoNaTela
     public const string RodapeDosAvisos = "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.";
 
     /// <summary>
+    /// D80: quem não tem o Financeiro (a recepção) não é mandada a um módulo que não abre: o rodapé pede a quem
+    /// cuida do Financeiro.
+    /// </summary>
+    public const string RodapeDosAvisosSemFinanceiro =
+        "A sessão não precisa ser refeita. Peça a quem cuida do Financeiro para acertar; não lance o dinheiro de novo.";
+
+    public static string RodapeDosAvisosDe(bool podeVerFinanceiro) => podeVerFinanceiro ? RodapeDosAvisos : RodapeDosAvisosSemFinanceiro;
+
+    /// <summary>
     /// Os recados do LANÇAMENTO (parcela 62) — a NC reaberta, o anúncio do 2º código. Não são
     /// falha: ficam SEPARADOS dos avisos, com outra cor.
     /// </summary>
@@ -115,6 +139,13 @@ public static class FechamentoSessaoNaTela
     /// <summary>"Pacote 10 sessões — 7 de 10 restantes": o que vai ser debitado, por extenso.</summary>
     public static string? RotuloDoPacote(PropostaFechamento p)
         => p.PacoteADebitar is { } pacote ? $"{pacote.Nome} — {pacote.SaldoRotulo}" : null;
+
+    /// <summary>D135: a frase do pacote quando a sessão já foi debitada à mão hoje — e de qual pacote.</summary>
+    public static string? JaDebitadoAMao(PropostaFechamento p)
+        => p.PacoteJaDebitadoAMao && p.PacoteADebitar is { } pacote
+            ? $"Esta sessão já foi debitada hoje pela tela de Pacotes, do {pacote.Nome}. Ao concluir, esse débito fica ligado "
+              + "a este atendimento e nada mais sai do saldo."
+            : null;
 
     /// <summary>O valor sugerido no formato do campo ("120,00"); vazio quando não há sugestão.</summary>
     public static string? ValorInicial(PropostaFechamento p) => p.ValorSugerido?.ToString("0.00", PtBr);
@@ -216,7 +247,8 @@ public static class FechamentoSessaoNaTela
 
             if (!e.FicaAReceber && e.Forma is null)
             {
-                erro = "Diga como o paciente pagou (Pix, cartão, dinheiro…) — ou marque \"fica a receber\".";
+                erro = e.JaNoCaixaSemForma ? ErroSemFormaJaNoCaixa
+                    : "Diga como o paciente pagou (Pix, cartão, dinheiro…) — ou marque \"fica a receber\".";
                 return null;
             }
         }
@@ -262,6 +294,6 @@ public static class FechamentoSessaoNaTela
     /// formulário aberto. Fechar com um "pronto" mandaria a secretária embora achando que o
     /// pacote baixou.
     /// </summary>
-    public static string MensagemDosAvisos(ResultadoFechamento r, bool ehParticular = false)
-        => TituloDosAvisosDe(ehParticular) + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisos;
+    public static string MensagemDosAvisos(ResultadoFechamento r, bool ehParticular = false, bool podeVerFinanceiro = true)
+        => TituloDosAvisosDe(ehParticular) + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisosDe(podeVerFinanceiro);
 }

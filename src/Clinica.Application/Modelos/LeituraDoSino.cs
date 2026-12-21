@@ -50,12 +50,24 @@ public sealed record MarcasDoSino(IReadOnlyList<string> Vistas, IReadOnlyList<st
     /// <summary>Quantos destes ainda não foram vistos — o número do sino.</summary>
     public int NaoVistas(IEnumerable<string> chaves) => chaves.Distinct().Count(c => !Visto(c));
 
+    /// <summary>
+    /// As marcas das duas: o que uma viu ou leu continua visto ou lido (dez/2026). Marca só cresce, então
+    /// juntar nunca desfaz nada — é o que a gravação faz com o que o banco tem e o que a máquina sabe.
+    /// </summary>
+    public MarcasDoSino Unir(MarcasDoSino outra) => new(Somar(Vistas, outra.Vistas), Somar(Lidas, outra.Lidas));
+
+    /// <summary>
+    /// Soma as chaves e corta no <see cref="Teto"/> pelo mais ANTIGO. ⚠️ A chave que volta a ser vista vai
+    /// para o FIM (dez/2026, "o sino sempre está com notificação"): antes ela ficava na posição em que entrou
+    /// e, com o dia girando chaves (cada mensagem do WhatsApp, cada horário sem chegada), a espera aberta há
+    /// dias saía do conjunto — e voltava como novidade, uma vez atrás da outra.
+    /// </summary>
     private static IReadOnlyList<string> Somar(IReadOnlyList<string> atuais, IEnumerable<string> novas)
     {
-        var lista = atuais.ToList();
-        var conjunto = new HashSet<string>(lista);
-        foreach (var c in novas)
-            if (!string.IsNullOrWhiteSpace(c) && conjunto.Add(c)) lista.Add(c);
+        var chegam = novas.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        var renovadas = new HashSet<string>(chegam);
+        var lista = atuais.Where(c => !renovadas.Contains(c)).ToList();
+        lista.AddRange(chegam);
         return lista.Count > Teto ? lista.Skip(lista.Count - Teto).ToList() : lista;
     }
 }

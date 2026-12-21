@@ -774,7 +774,12 @@
                             <button type="button" class="rec-oc-pessoa @(p.Id == _profissional ? "ativa" : null)" disabled="@Carregando"
                                     title="Filtrar @p.Nome" @onclick="() => FiltrarAsync(p.Id)">
                                 <span class="rec-oc-pessoa-nome"><span class="principal">@p.Nome</span><span class="secundario">@p.Jornada</span></span>
-                                <span class="rec-oc-pessoa-total numero"><strong>@p.Atendimentos</strong> atendimentos</span>
+                                <span class="rec-oc-pessoa-total numero"><strong>@p.Atendimentos</strong> atendimentos
+                                    @if (p.Ausencias is { } ausencias)
+                                    {
+                                        <span class="rec-oc-pessoa-ausencias @(p.TemFalta ? "com-falta" : null)" title="Faltas sobre os horários que tinham de acontecer; o cancelamento avisado não entra na conta">@ausencias</span>
+                                    }
+                                </span>
                                 <span class="rec-oc-pessoa-barra">
                                     <span class="rec-oc-pessoa-pct numero">@p.Percentual</span>
                                     <span class="trilho"><i style="width:@Largura(p.Fracao)"></i></span>

@@ -83,6 +83,13 @@ public sealed partial class ContasService
     }
 
     /// <summary>
+    /// QUANTAS contas de <see cref="VencidasAsync"/> há de cada tipo, contadas no banco (o contador da
+    /// barra do Gerente v2 só precisa do número; a lista traz cada conta com a ficha do paciente).
+    /// </summary>
+    public Task<IReadOnlyDictionary<TipoLancamento, int>> ContarVencidasAsync(DateOnly hoje, CancellationToken ct = default)
+        => _repo.ContasVencidasPorTipoAsync(hoje, ct);
+
+    /// <summary>
     /// Totais do que vence até <paramref name="ate"/>, separando o que já passou do prazo
     /// do que ainda vai vencer. Soma em memória porque o SQLite dos testes não traduz
     /// <c>Sum</c> sobre <c>decimal</c> — mesma razão já registrada no estoque e no caixa.
@@ -95,6 +102,14 @@ public sealed partial class ContasService
     }
 
     /// <summary>Totais sobre a mesma leitura da tela, antes de aplicar seu filtro de tipo.</summary>
+    /// <summary>
+    /// As contas em aberto que vencem até <paramref name="ate"/> (inclusive). Quem não tem vencimento
+    /// fica de fora: sem data não cabe em janela nenhuma. O vencido também entra aqui, e o
+    /// <see cref="Resumir"/> separa: a janela de "a vencer" só soma o que ainda não passou do prazo.
+    /// </summary>
+    public static IReadOnlyList<LancamentoFinanceiro> Ate(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly ate)
+        => abertas.Where(l => l.DataVencimento is { } v && v <= ate).ToList();
+
     public static ResumoContas Resumir(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly hoje)
     {
         decimal Somar(TipoLancamento tipo, bool vencido) => abertas

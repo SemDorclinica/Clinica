@@ -46,7 +46,7 @@
             <section class="kpis tres" aria-label="Resumo do paciente">
                 <Kpi Rotulo="A receber" Valor="@Formato.Dinheiro(PagamentosNaTela.AReceber(_itens))" Icone="moeda"
                      Tom="@(PagamentosNaTela.AReceber(_itens) > 0 ? "aviso" : "sucesso")"
-                     Nota="@($"{PagamentosNaTela.EmAbertoContagem(_itens)} cobrança(s) em aberto")" />
+                     Nota="@PagamentosNaTela.CobrancasEmAberto(_itens)" />
                 <Kpi Rotulo="Vencidas" Valor="@Vencidas.ToString(Formato.PtBr)" Icone="alerta"
                      Tom="@(Vencidas > 0 ? "perigo" : "neutro")" Nota="Em aberto e com o vencimento passado" />
                 <Kpi Rotulo="Recebidas" Valor="@_itens.Count(PagamentosNaTela.Recebido).ToString(Formato.PtBr)" Icone="recibo" Tom="sucesso"
@@ -115,7 +115,7 @@
                                         else if (vencido) { <Selo Tom="perigo">Vencido</Selo> }
                                         else if (PagamentosNaTela.EmAberto(l)) { <Selo Tom="aviso">A receber</Selo> }
                                         else { <Selo Tom="neutro">Cancelado</Selo> }
-                                        <span class="secundario">@PagamentosNaTela.Situacao(l, Hoje)</span>
+                                        @if (PagamentosNaTela.DetalheDaSituacao(l, Hoje) is { } detalhe) { <span class="secundario">@detalhe</span> }
                                     </td>
                                     <td class="direita"><div class="rec-pag-acoes">
                                         @if (PagamentosNaTela.EmAberto(l))

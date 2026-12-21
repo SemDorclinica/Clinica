@@ -30,7 +30,15 @@ public sealed record CorrigirHorariosInfusaoTablet(Guid Idempotencia, string Ver
 public sealed record ResultadoEnfermagemTablet(int Id, string Situacao);
 
 public sealed class RecursoClinicoIndisponivel : Exception;
-public sealed class ConflitoClinicoTablet(string mensagem) : Exception(mensagem);
+/// <param name="versaoAtual">
+/// D165: no conflito de versão da evolução (a mesma sessão gravada antes noutro acesso), a versão que está
+/// gravada AGORA — o posto a mostra ao lado do texto dele, para conferir, copiar ou juntar antes de sair.
+/// Nula nos outros conflitos.
+/// </param>
+public sealed class ConflitoClinicoTablet(string mensagem, EvolucaoClinicaTablet? versaoAtual = null) : Exception(mensagem)
+{
+    public EvolucaoClinicaTablet? VersaoAtual { get; } = versaoAtual;
+}
 
 public sealed record PontoClinicoTablet(FaceCorpo Face, double X, double Y, string? Nome,
     TecnicaPonto Tecnica, string? Observacao = null);

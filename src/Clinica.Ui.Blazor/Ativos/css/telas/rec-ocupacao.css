@@ -87,6 +87,8 @@
 .rec-ocupacao .rec-oc-pessoa-nome .principal,.rec-ocupacao .rec-oc-pessoa-nome .secundario{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec-ocupacao .rec-oc-pessoa-total{color:var(--texto-secundario);font-size:var(--text-small-size)}
 .rec-ocupacao .rec-oc-pessoa-total strong{color:var(--texto-primario);font-size:var(--text-body-size)}
+.rec-ocupacao .rec-oc-pessoa-ausencias{display:block;color:var(--texto-secundario)}
+.rec-ocupacao .rec-oc-pessoa-ausencias.com-falta{color:var(--erro-texto)}
 .rec-ocupacao .rec-oc-pessoa-barra{display:flex;align-items:center;gap:var(--space-2)}
 .rec-ocupacao .rec-oc-pessoa-barra .trilho{flex:1}
 .rec-ocupacao .rec-oc-pessoa-pct{min-width:52px;font-weight:600}

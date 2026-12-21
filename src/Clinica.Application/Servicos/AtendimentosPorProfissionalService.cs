@@ -10,10 +10,10 @@ namespace Clinica.Application.Servicos;
 
 /// <summary>Um atendimento realizado, na linha do relatório por profissional.</summary>
 /// <param name="ValorTabela">
-/// Soma da TABELA DE PREÇO POR CONVÊNIO para as guias do atendimento; nulo quando o atendimento
-/// é particular (não há guia) ou quando ao menos uma guia não tem preço cadastrado — nesse caso
-/// <paramref name="GuiasSemPreco"/> diz quantas. Somar só as que têm preço afirmaria um valor
-/// menor com cara de exato.
+/// O atendimento × TABELA DE PREÇO POR CONVÊNIO, a MESMA conta da aba Produção pela tabela
+/// (<see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/>, dez/2026): o que tem preço entra e
+/// <paramref name="GuiasSemPreco"/> diz quantos itens ficaram sem preço. Nulo quando o atendimento é
+/// particular, quando nada dele tem preço ou quando ele não entra na produção (sem presença confirmada).
 /// </param>
 /// <param name="Recebido">O que ENTROU no caixa ligado a este atendimento (lançamentos de entrada realizados).</param>
 public sealed record AtendimentoDoProfissional(
@@ -38,6 +38,12 @@ public sealed record AtendimentoDoProfissional(
     public string TipoDeAtendimento { get; init; } = string.Empty;
 
     /// <summary>
+    /// O atendimento de convênio que NÃO entra na Produção pela tabela (a presença não foi confirmada
+    /// no atendimento, ou todos os itens foram dispensados): ele aparece, sem valor e dizendo por quê.
+    /// </summary>
+    public bool ForaDaProducao { get; init; }
+
+    /// <summary>
     /// A GUIA INTERNA em que o atendimento de infertilidade foi lançado ("Geriatria",
     /// "Psiquiatria"); nulo quando não é. Controle interno — vem do horário, não de guia do convênio.
     /// </summary>
@@ -59,7 +65,7 @@ public sealed record ProfissionalNoRelatorio(int ProfissionalId, string Profissi
     public int Particulares => Atendimentos.Count(a => a.Particular);
     public decimal TotalTabela => Atendimentos.Sum(a => a.ValorTabela ?? 0m);
     public decimal TotalRecebido => Atendimentos.Sum(a => a.Recebido);
-    /// <summary>Atendimentos de convênio cujo valor de tabela não pôde ser calculado (preço não cadastrado).</summary>
+    /// <summary>Atendimentos de convênio com alguma parte sem preço cadastrado (o que tem preço já está no total).</summary>
     public int SemPreco => Atendimentos.Count(a => a.GuiasSemPreco > 0);
 
     /// <summary>As consultas deste profissional por TIPO de atendimento (nov/2026).</summary>
@@ -89,21 +95,22 @@ public sealed record RelatorioAtendimentosPorProfissional(DateOnly Inicio, DateO
 /// RELATÓRIO DE ATENDIMENTOS POR MÉDICO, COM VALORES (nov/2026, pedido da gerência: "para
 /// auxiliar na elaboração da folha de pagamento e dos repasses").
 ///
-/// O Repasses responde "quanto pagar" segundo a regra cadastrada; este responde "o que cada
+/// O Repasse do mês responde "quanto pagar" segundo a regra cadastrada; este responde "o que cada
 /// um atendeu, atendimento por atendimento, e quanto aquilo vale" — a conferência nominal
-/// que a folha precisa e que o total do Repasses não mostra.
+/// que a folha precisa e que o total do Repasse do mês não mostra.
 ///
 /// Três decisões, todas herdadas de onde a regra já mora:
 ///
 /// 1. <b>Quem atendeu vem do AGENDAMENTO REALIZADO</b> (<see cref="IClinicaRepositorio.AgendamentosComAtendimentoAsync"/>,
 ///    o mesmo alimentador do <see cref="RepasseService"/>): o atendimento não guarda profissional,
 ///    e o horário cancelado que manteve o atendimento não é sessão dada.
-/// 2. <b>Dois valores, lado a lado, nunca misturados.</b> O VALOR DE TABELA é o que a
-///    operadora paga pelas guias (a tabela do Gerente, <see cref="PrecoConvenioService"/>, com
-///    a vigência do dia do atendimento); o RECEBIDO é o que entrou no caixa ligado ao
-///    atendimento (o particular, o pacote). Somar os dois contaria duas vezes a mesma sessão.
-/// 3. <b>Sem preço cadastrado não se inventa valor</b> — a linha diz "sem preço" e o total diz
-///    quantas ficaram de fora, a mesma regra da tabela.
+/// 2. <b>Dois valores, lado a lado, nunca misturados.</b> O VALOR DE TABELA é o atendimento ×
+///    preço da tabela, a MESMA conta da aba Produção pela tabela (dez/2026 — "nada se baseia por
+///    guia"): o total de convênio do relatório é o número de lá, com os atendimentos realizados sem
+///    horário na agenda num bloco próprio; o RECEBIDO é o que entrou no caixa ligado ao atendimento
+///    (o particular, o pacote). Somar os dois contaria duas vezes a mesma sessão.
+/// 3. <b>Sem preço cadastrado não se inventa valor</b> — o atendimento com parte sem preço entra
+///    com o que tem preço (como na Produção) e o total diz quantos ficaram incompletos.
 /// </summary>
 public sealed class AtendimentosPorProfissionalService
 {
@@ -132,10 +139,11 @@ public sealed class AtendimentosPorProfissionalService
         if (fim.DayNumber - inicio.DayNumber + 1 > MaximoDias)
             throw new InvalidOperationException($"Escolha um período de até {MaximoDias} dias.");
 
-        var agendamentos = (await _repo.AgendamentosComAtendimentoAsync(inicio, fim, ct))
+        var todosOsHorarios = await _repo.AgendamentosComAtendimentoAsync(inicio, fim, ct);
+        var agendamentos = todosOsHorarios
             .Where(a => profissionalId is null || a.ProfissionalId == profissionalId)
             .ToList();
-        if (agendamentos.Count == 0) return new(inicio, fim, []);
+        if (agendamentos.Count == 0 && profissionalId is not null) return new(inicio, fim, []);
 
         // O atendimento pode ter a data diferente da do horário (lançado no dia seguinte); a
         // janela de leitura dos atendimentos ganha um dia de folga em cada ponta.
@@ -149,6 +157,19 @@ public sealed class AtendimentosPorProfissionalService
         foreach (var id in ids.Where(id => !atendimentos.ContainsKey(id)).ToList())
             if (await _repo.ObterAtendimentoAsync(id, ct) is { Estornado: false } avulso)
                 atendimentos[id] = avulso;
+        // O atendimento REALIZADO que não tem horário realizado na agenda (lançado avulso) também é
+        // produção: sem ele o total de convênio sairia menor que o da aba Produção pela tabela. Ele
+        // aparece num bloco próprio, só no relatório de todos os profissionais.
+        var comHorario = todosOsHorarios.Select(a => a.AtendimentoId!.Value).ToHashSet();
+        var semHorario = profissionalId is not null ? new List<Atendimento>() : atendimentos.Values
+            .Where(a => a.Data >= inicio && a.Data <= fim && a.RealizadoEm is not null && a.EstornadoEm is null
+                        && a.Paciente is not null && !comHorario.Contains(a.Id))
+            .ToList();
+        ids = ids.Concat(semHorario.Select(a => a.Id)).Distinct().ToList();
+
+        // O valor de convênio é o da Produção pela tabela: a mesma regra, sobre os mesmos atendimentos.
+        var producao = (await new ProducaoPorAtendimentoService(_repo, _precos).DeConvenioAsync(atendimentos.Values, ct))
+            .ToDictionary(c => c.AtendimentoId);
         var recebidos = (await _repo.LancamentosDosAtendimentosAsync(ids, ct))
             .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado && l.AtendimentoId is not null)
             .GroupBy(l => l.AtendimentoId!.Value)
@@ -165,59 +186,62 @@ public sealed class AtendimentosPorProfissionalService
             // Estornado: não foi sessão dada — sai do relatório.
             if (!atendimentos.TryGetValue(atendimentoId, out var atendimento)) continue;
 
-            var linha = await MontarLinhaAsync(ag, atendimento, recebidos.GetValueOrDefault(atendimentoId), ct);
+            var linha = MontarLinha(ag, atendimento, producao.GetValueOrDefault(atendimentoId), recebidos.GetValueOrDefault(atendimentoId));
             if (!linhasPorProfissional.TryGetValue(prof, out var grupo))
                 linhasPorProfissional[prof] = grupo = (ag.Profissional?.Rotulo ?? $"Profissional {prof}", []);
             grupo.Linhas.Add(linha);
         }
+        if (semHorario.Count > 0)
+            linhasPorProfissional[SemProfissionalId] = (SemProfissional, semHorario
+                .Select(a => MontarLinha(null, a, producao.GetValueOrDefault(a.Id), recebidos.GetValueOrDefault(a.Id)))
+                .ToList());
 
         var profissionais = linhasPorProfissional
             .Select(kv => new ProfissionalNoRelatorio(kv.Key, kv.Value.Nome,
                 kv.Value.Linhas.OrderBy(l => l.DataHora).ThenBy(l => l.Paciente, StringComparer.Create(PtBr, true)).ToList()))
-            .OrderBy(p => p.Profissional, StringComparer.Create(PtBr, true))
+            // O bloco dos atendimentos sem horário vai por último: é conferência, não profissional.
+            .OrderBy(p => p.ProfissionalId == SemProfissionalId ? 1 : 0)
+            .ThenBy(p => p.Profissional, StringComparer.Create(PtBr, true))
             .ToList();
         return new(inicio, fim, profissionais);
     }
 
-    private async Task<AtendimentoDoProfissional> MontarLinhaAsync(
-        Agendamento ag, Atendimento atendimento, decimal recebido, CancellationToken ct)
+    /// <summary>O bloco dos atendimentos realizados sem horário realizado na agenda.</summary>
+    public const int SemProfissionalId = 0;
+    public const string SemProfissional = "Sem horário realizado na agenda";
+
+    private static AtendimentoDoProfissional MontarLinha(
+        Agendamento? ag, Atendimento atendimento, AtendimentoDeConvenio? producao, decimal recebido)
     {
-        var paciente = atendimento.Paciente ?? ag.Paciente;
+        var paciente = atendimento.Paciente ?? ag?.Paciente;
         // Particular pela ficha OU pela marca da sessão (nov/2026: "a paciente tem plano, mas
         // eu não atendo o plano dela") — a mesma pergunta do fechamento e da fila.
-        var particular = SessaoParticular.Eh(paciente, atendimento.Particular || ag.Particular);
-        // As guias que a operadora PAGA: a dispensada (não aplicável) e a justificada como não
-        // conformidade não viram valor de ninguém.
+        var particular = SessaoParticular.Eh(paciente, atendimento.Particular || (ag?.Particular ?? false));
+        // Os itens do atendimento que contam (o dispensado como não aplicável não conta), como na Produção.
         var guias = atendimento.Codigos
-            .Where(c => c.Status is StatusCodigo.Aberto or StatusCodigo.Baixado)
+            .Where(c => c.Status != StatusCodigo.NaoAplicavel)
             .OrderBy(c => c.Ordem).ThenBy(c => c.Id)
             .ToList();
 
+        // O valor é o da Produção pela tabela (dez/2026): o que tem preço entra, e o que falta é contado.
         decimal? valor = null;
         var semPreco = 0;
-        if (!particular && guias.Count > 0)
+        if (!particular && producao is not null)
         {
-            var soma = 0m;
-            foreach (var g in guias)
-            {
-                var preco = await _precos.ResolverAsync(paciente?.ConvenioCodigo ?? paciente?.Convenio.ToString(),
-                    g.Tipo, atendimento.Data, g.Especialidade ?? atendimento.EspecialidadeConsulta, ct);
-                if (preco is null) semPreco++;
-                else soma += preco.Valor;
-            }
-            valor = semPreco == 0 ? soma : null;
+            semPreco = producao.TiposSemPreco.Count;
+            valor = producao.SemPreco && producao.ValorTabela <= 0m ? null : producao.ValorTabela;
         }
 
         // O TIPO pelo CATÁLOGO (nov/2026): os tipos novos — Infertilidade, Suplementação para
         // gestante — não estão no enum, e ler só o enum os deixaria fora do relatório, em silêncio.
         var codigoDoTipo = atendimento.EspecialidadeConsultaCodigo ?? atendimento.EspecialidadeConsulta?.ToString()
-                           ?? ag.EspecialidadeConsultaCodigo ?? ag.EspecialidadeConsulta?.ToString();
+                           ?? ag?.EspecialidadeConsultaCodigo ?? ag?.EspecialidadeConsulta?.ToString();
         var tipo = atendimento.Modalidade == ModalidadeAtendimento.Consulta && codigoDoTipo is not null
             ? CatalogoEspecialidades.Nome(codigoDoTipo) : string.Empty;
-        var guiaInterna = ag.EhInfertilidade ? CatalogoEspecialidades.Nome(ag.InfertilidadeGuiaDe) : null;
+        var guiaInterna = ag is { EhInfertilidade: true } ? CatalogoEspecialidades.Nome(ag.InfertilidadeGuiaDe) : null;
         var especialidade = tipo.Length > 0 ? $" · {tipo}" : string.Empty;
         return new AtendimentoDoProfissional(
-            ag.DataHora,
+            ag?.DataHora ?? atendimento.Data.ToDateTime(TimeOnly.MinValue),
             atendimento.Id,
             atendimento.Numero,
             paciente?.Id ?? atendimento.PacienteId,
@@ -231,7 +255,8 @@ public sealed class AtendimentosPorProfissionalService
             recebido)
         {
             TipoDeAtendimento = tipo,
-            GuiaInterna = guiaInterna
+            GuiaInterna = guiaInterna,
+            ForaDaProducao = !particular && producao is null && guias.Count > 0
         };
     }
 
@@ -269,9 +294,11 @@ public sealed class AtendimentosPorProfissionalService
     public static string ValorDeTabela(AtendimentoDoProfissional a) => a switch
     {
         { Particular: true } => "particular",
+        { ForaDaProducao: true } => "fora da produção (sem presença confirmada)",
         { Guias.Count: 0 } => "sem guia",
+        { ValorTabela: { } v, GuiasSemPreco: > 0 } => $"{v.ToString("C", PtBr)} + parte sem preço",
         { ValorTabela: { } v } => v.ToString("C", PtBr),
-        _ => a.GuiasSemPreco == 1 ? "sem preço (1 guia)" : $"sem preço ({a.GuiasSemPreco} guias)"
+        _ => "sem preço"
     };
 
     public static string Dinheiro(decimal v) => v.ToString("C", PtBr);
@@ -286,7 +313,7 @@ public sealed class AtendimentosPorProfissionalService
     /// </summary>
     public static string? RessalvaSemPreco(int semPreco)
         => semPreco == 0 ? null
-            : $"{semPreco} atendimento(s) de convênio sem preço cadastrado para alguma guia — o valor de tabela deles não entra no total. Cadastre o preço em Gerente › Preços por convênio.";
+            : $"{semPreco} atendimento(s) de convênio com parte sem preço cadastrado — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
         ["Profissional", "Data", "Hora", "Paciente", "Convênio", "Procedimento", "Guias", "Valor de tabela", "Recebido no caixa", "Nº atendimento",

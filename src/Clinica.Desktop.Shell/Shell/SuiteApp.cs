@@ -3,6 +3,7 @@ using System.Windows;
 using Clinica.Application.Servicos;
 using Clinica.Desktop.Shell.Configuracao;
 using Clinica.Desktop.Shell.Modulos;
+using Clinica.Ui.Blazor.Moldura;
 using Clinica.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -65,11 +66,17 @@ public static class SuiteApp
         Clinica.Desktop.Controls.AjusteJanela.Instalar();
 
         // Erro não tratado nunca derruba o app (mesma rede de segurança do faturamento).
+        // Depois de o host existir, o aviso vai para o sino/snackbar do navegador (não bloqueia a tela).
+        // Antes disso não há navegador de telas: a caixa nativa continua, de propósito.
+        IHost? hostPronto = null;
         app.DispatcherUnhandledException += (_, args) =>
         {
             LogSuite.Registrar($"{nomeApp} — erro não tratado", args.Exception);
-            MessageBox.Show($"Ocorreu um erro inesperado:\n\n{args.Exception.Message}",
-                nomeApp, MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (hostPronto?.Services.GetService<Clinica.Desktop.Controls.ISnackbarService>() is { } avisos)
+                avisos.Erro($"Ocorreu um erro inesperado: {args.Exception.Message}");
+            else
+                MessageBox.Show($"Ocorreu um erro inesperado:\n\n{args.Exception.Message}",
+                    nomeApp, MessageBoxButton.OK, MessageBoxImage.Warning);
             args.Handled = true;
         };
 
@@ -113,11 +120,12 @@ public static class SuiteApp
                 if (string.IsNullOrWhiteSpace(connectionString))
                 {
                     // Salvou e sumiu: só acontece se a leitura de volta falhar, e o
-                    // LogSuite já registrou o motivo na gravação.
-                    MessageBox.Show(
-                        "A conexão foi configurada, mas não pôde ser lida de volta.\n\n" +
-                        "Veja a pasta de logs do aplicativo.",
-                        nomeApp, MessageBoxButton.OK, MessageBoxImage.Error);
+                    // LogSuite já registrou o motivo na gravação. Sair é a única saída.
+                    await JanelaDoApp.PerguntarFalhaDeInicioAsync(nomeApp,
+                        "A conexão não pôde ser lida",
+                        "A conexão foi configurada, mas não pôde ser lida de volta.\n\n"
+                        + "Veja a pasta de logs do aplicativo.",
+                        podeTentarDeNovo: false, podeInformarOutraConexao: false);
                     app.Shutdown();
                     return null;
                 }
@@ -148,15 +156,15 @@ public static class SuiteApp
                         continue;
                     }
 
-                    // Esgotadas as tentativas: a rede está mesmo fora. A pergunta é "tentar
-                    // de novo?", NUNCA "informar outra conexão?" — a configuração está certa,
-                    // e o "Sim" daquela pergunta a apagaria.
-                    var deNovo = MessageBox.Show(
+                    // Esgotadas as tentativas: a rede está mesmo fora. Os botões são "Tentar de novo"
+                    // e "Sair" — NUNCA "informar outra conexão": a configuração está certa, e apagá-la
+                    // não é o que a falha pede.
+                    var escolha = await JanelaDoApp.PerguntarFalhaDeInicioAsync(nomeApp,
+                        "O banco de dados não respondeu",
                         "O banco de dados não respondeu a tempo.\n\n" +
-                        "Costuma ser instabilidade da internet. A configuração desta máquina continua salva.\n\n" +
-                        "Tentar de novo?",
-                        nomeApp, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
-                    if (!deNovo)
+                        "Costuma ser instabilidade da internet. A configuração desta máquina continua salva.",
+                        podeTentarDeNovo: true, podeInformarOutraConexao: false);
+                    if (escolha != EscolhaDeFalha.TentarDeNovo)
                     {
                         app.Shutdown();
                         return null;
@@ -165,12 +173,12 @@ public static class SuiteApp
                     continue;
                 }
 
-                var reconfigurar = MessageBox.Show(
-                    $"Não foi possível conectar ao banco de dados:\n\n{ex.Message}\n\n" +
-                    "Deseja informar outra conexão?",
-                    nomeApp, MessageBoxButton.YesNo, MessageBoxImage.Error) == MessageBoxResult.Yes;
+                var escolhaDaFalha = await JanelaDoApp.PerguntarFalhaDeInicioAsync(nomeApp,
+                    "Não foi possível conectar ao banco de dados",
+                    $"{ex.Message}",
+                    podeTentarDeNovo: false, podeInformarOutraConexao: true);
 
-                if (!reconfigurar)
+                if (escolhaDaFalha != EscolhaDeFalha.InformarOutraConexao)
                 {
                     app.Shutdown();
                     return null;
@@ -182,6 +190,8 @@ public static class SuiteApp
                 forcarSetup = true;
             }
         }
+
+        hostPronto = host;
 
         // A janela do app nasce AQUI, uma só para a vida inteira do processo: a entrada e depois
         // a moldura com as telas trocam dentro do mesmo navegador (JanelaDoApp). Ela é a
@@ -196,7 +206,9 @@ public static class SuiteApp
             return null;
 
         // Só depois da sessão gravada: o ShellViewModel lê a permissão ao ser construído.
-        janela.MostrarMoldura(new ShellViewModel(titulo, modulos, host.Services, chaveAbertura));
+        var navegacaoV2 = modulos.Any(m => m.Nome == "Direção")
+            && await NavegacaoGerenteV2.LigadaAsync(host.Services, host.Services.GetService<SessaoUsuario>()?.Login);
+        janela.MostrarMoldura(new ShellViewModel(titulo, modulos, host.Services, chaveAbertura, navegacaoV2));
         AtualizadorSuite.IniciarVerificacaoPeriodica();
         var conclusaoCancelamento = new CancellationTokenSource();
         janela.Closed += (_, _) => conclusaoCancelamento.Cancel();

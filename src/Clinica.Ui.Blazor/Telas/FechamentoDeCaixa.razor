@@ -15,7 +15,7 @@
 
 <div class="pagina @(Carregando && _proposta is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Caixa" Titulo="Fechamento de caixa"
-                     Subtitulo="Conte a gaveta e confira com o que o sistema registrou em espécie. Cartão e PIX não entram: caem na conta dias depois.">
+                     Subtitulo="Confira a gaveta com o que entrou e saiu em espécie. Cartão e Pix não entram.">
         <div class="seletor-mes" role="group" aria-label="Dia">
             <button type="button" class="botao icone" title="Dia anterior" aria-label="Dia anterior" @onclick="() => TrocarDiaAsync(_dia.AddDays(-1))"><Icone Nome="esquerda" /></button>
             <input type="date" class="campo-dia" value="@_dia.ToString("yyyy-MM-dd")" @onchange="DiaEscolhidoAsync" aria-label="Dia da conferência" />

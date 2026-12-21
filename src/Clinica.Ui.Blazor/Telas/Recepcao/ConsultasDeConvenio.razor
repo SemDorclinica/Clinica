@@ -35,7 +35,7 @@
         <div class="filtros">
             <Campo Rotulo="Paciente">
                 <div class="busca"><Icone Nome="busca" />
-                    <input class="campo" placeholder="Parte do nome — o acento não atrapalha" value="@_filtroPaciente" @oninput="PacienteMudou" maxlength="80" />
+                    <input class="campo" placeholder="Parte do nome — o acento não atrapalha" @bind:get="_filtroPaciente" @bind:set="PacienteMudou" @bind:event="oninput" maxlength="80" />
                 </div>
             </Campo>
             <Campo Rotulo="Situação">
@@ -188,7 +188,8 @@
     private void Refiltrar()
         => _linhas = _todas.Where(l => ConsultasNaTela.Passa(l, _filtroSituacao, _filtroConvenio, _filtroPaciente)).ToList();
 
-    private void PacienteMudou(ChangeEventArgs e) { _filtroPaciente = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void PacienteMudou(string? texto) { _filtroPaciente = texto ?? string.Empty; Refiltrar(); }
 
     private void LimparFiltro()
     {

@@ -28,7 +28,6 @@ public enum AssuntoDirecao
     PacientesDevendo,
     DepositoAtrasado,
     CaixaNaoConferido,
-    GuiasSemReceita,
 
     /// <summary>
     /// Guia glosada que ainda conta receita no caixa (parcela 27) — dinheiro que a
@@ -48,7 +47,6 @@ public enum AssuntoDirecao
     /// </summary>
     OrcamentoEstourado,
 
-    PendenciasVencidas,
     GlosasVencidas,
     GlosasAVencer,
 
@@ -120,7 +118,6 @@ public sealed record PainelDirecao(
     decimal EspecieNaoConferida,
     int PacientesDevendo,
     decimal TotalDevidoPorPacientes,
-    int GuiasSemReceita,
 
     /// <summary>Guias glosadas que ainda contam receita prevista, e quanto elas somam.</summary>
     int GuiasComReceitaGlosada,
@@ -159,8 +156,6 @@ public sealed record PainelDirecao(
     /// </summary>
     int FolhasInfusaoSemAssinatura,
 
-    int PendenciasVencidas,
-    int PendenciasEmAberto,
     int GlosasVencidas,
     int GlosasAVencer,
     IReadOnlyList<AlertaDirecao> Alertas,
@@ -173,6 +168,12 @@ public sealed record PainelDirecao(
 {
     /// <summary>O que entrou menos o que saiu no mês, realizado. BRUTO, como o resto do sistema.</summary>
     public decimal TaxasMes { get; init; }
+
+    /// <summary>
+    /// A pagar a vencer só nos próximos 7 dias (a mesma leitura de 30 dias do painel, recortada). Nulo =
+    /// a leitura de contas falhou e o recorte não foi medido.
+    /// </summary>
+    public decimal? APagarEm7Dias { get; init; }
     public decimal ImpostosMes { get; init; }
     public decimal EntradasLiquidasMes => EntradasMes - TaxasMes - ImpostosMes;
     public decimal SaldoMes => EntradasLiquidasMes - SaidasMes;
@@ -241,7 +242,6 @@ public sealed class PainelDirecaoService
     private readonly ContasService _contas;
     private readonly RecebiveisService _recebiveis;
     private readonly FechamentoCaixaService _fechamento;
-    private readonly RodadaPendenciasService _rodada;
     private readonly PendenciaService _pendencias;
     private readonly InadimplenciaService _inadimplencia;
     private readonly ReceitaGlosadaService _receitaGlosada;
@@ -273,7 +273,6 @@ public sealed class PainelDirecaoService
         ContasService contas,
         RecebiveisService recebiveis,
         FechamentoCaixaService fechamento,
-        RodadaPendenciasService rodada,
         PendenciaService pendencias,
         InadimplenciaService inadimplencia,
         ReceitaGlosadaService receitaGlosada,
@@ -294,7 +293,6 @@ public sealed class PainelDirecaoService
         _contas = contas;
         _recebiveis = recebiveis;
         _fechamento = fechamento;
-        _rodada = rodada;
         _pendencias = pendencias;
         _inadimplencia = inadimplencia;
     }
@@ -317,11 +315,9 @@ public sealed class PainelDirecaoService
         var lerInadimplencia = Antecipar(s => s.ResumoAsync(hoje, ct), _inadimplencia);
         var lerRecebiveis = Antecipar(s => s.ResumoAsync(hoje, hoje.AddDays(HorizonteDias), ct), _recebiveis);
         var lerCaixa = Antecipar(s => s.NaoConferidosAsync(hoje.AddDays(-JanelaConferenciaDias), hoje, ct), _fechamento);
-        var lerGuiasSemReceita = Antecipar(s => s.GuiasSemLancamentoAsync(inicioMes, hoje, ct), _financeiro);
         var lerGlosadas = Antecipar(s => s.ResumoPrevistoAsync(inicioMes, hoje, ct), _receitaGlosada);
         var lerMetas = Antecipar(s => s.ApurarMesAsync(hoje, ct), _metas);
         var lerTetos = Antecipar(s => s.ApurarMesAsync(hoje.Year, hoje.Month, ct), _orcamentos);
-        var lerRodada = Antecipar(s => s.ObterStatusAsync(hoje, ct), _rodada);
         var lerProntuario = Antecipar(s => s.RegistrosPendentesAsync(hoje, null, ct), _consultorio);
         var lerInfusaoAguardando = Antecipar(s => s.PendentesDoDiaAsync(hoje, null, ct), _checagens);
         var lerInfusaoSemAssinatura = Antecipar(s => s.AguardandoAssinaturaAsync(null, ct), _checagens);
@@ -360,10 +356,12 @@ public sealed class PainelDirecaoService
         // aluguel que a clínica não pagou com a sessão que o paciente não pagou são dois
         // problemas opostos — um se resolve pagando, o outro cobrando.
         var contas = new ResumoContas(0m, 0m, 0m, 0m, 0);
+        decimal? aPagarEm7Dias = null;
         try
         {
             var abertas = await lerContas();
             contas = ContasService.Resumir(abertas, hoje);
+            aPagarEm7Dias = ContasService.Resumir(ContasService.Ate(abertas, hoje.AddDays(7)), hoje).APagarAVencer;
             var aPagar = abertas.Where(l => l.Tipo == TipoLancamento.Saida && l.EstaVencido(hoje)).ToList();
 
             if (aPagar.Count > 0)
@@ -457,26 +455,6 @@ public sealed class PainelDirecaoService
             naoVerificados.Add("Fechamento de caixa");
         }
 
-        // ---- Guia baixada que não virou receita ----
-        var guiasSemReceita = 0;
-        try
-        {
-            // O período é o do MÊS, igual ao resto do painel: guia baixada há seis meses
-            // e nunca lançada é problema de conciliação histórica, não da manhã de hoje.
-            guiasSemReceita = (await lerGuiasSemReceita()).Count;
-            if (guiasSemReceita > 0)
-                alertas.Add(new AlertaDirecao(
-                    AssuntoDirecao.GuiasSemReceita,
-                    Contar(guiasSemReceita, "guia sem receita no caixa", "guias sem receita no caixa"),
-                    "Foram efetivadas no convênio neste mês e o dinheiro delas não foi lançado.",
-                    GravidadeDirecao.Aviso));
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Painel da direção — conciliação de guias não pôde ser lida", ex);
-            naoVerificados.Add("Guias sem receita");
-        }
-
         // ---- Receita que a glosa derrubou e ninguém tirou do caixa (parcela 27) ----
         var guiasGlosadas = 0;
         var valorGlosado = 0m;
@@ -562,30 +540,6 @@ public sealed class PainelDirecaoService
         {
             Diagnostico.Registrar("Painel da direção — tetos de gasto não puderam ser lidos", ex);
             naoVerificados.Add("Teto de gasto");
-        }
-
-        // ---- Pendências de faturamento com prazo vencido ----
-        int pendenciasVencidas = 0, pendenciasAbertas = 0;
-        try
-        {
-            // Pelo serviço da rodada, que já resolve o prazo configurado e a carência de
-            // 1ª execução. Recontar aqui daria um número diferente do que o faturamento
-            // mostra, sobre a mesma guia.
-            var status = await lerRodada();
-            pendenciasVencidas = status.GuiasParaDecisao;
-            pendenciasAbertas = status.GuiasPendentes;
-
-            if (pendenciasVencidas > 0)
-                alertas.Add(new AlertaDirecao(
-                    AssuntoDirecao.PendenciasVencidas,
-                    Contar(pendenciasVencidas, "guia com prazo de decisão vencido", "guias com prazo de decisão vencido"),
-                    $"Passaram de {status.PrazoDias} dias pendentes sem baixa nem não conformidade.",
-                    GravidadeDirecao.Perigo));
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Painel da direção — rodada de pendências não pôde ser lida", ex);
-            naoVerificados.Add("Pendências de faturamento");
         }
 
         // ---- Prontuário em aberto (parcela 36) ----
@@ -762,7 +716,7 @@ public sealed class PainelDirecaoService
             if (sessoes.Count > 0)
                 alertas.Add(new AlertaDirecao(AssuntoDirecao.PagamentosPendentes,
                     Contar(sessoes.Count, "sessão particular sem cobrança", "sessões particulares sem cobrança"),
-                    "Atendidas neste mês, sem pagamento nem conta a receber registrados. Confira a conciliação do particular.",
+                    "Atendidas neste mês, sem pagamento nem conta a receber registrados. Registre em Pagamentos.",
                     GravidadeDirecao.Perigo));
             var banco = await lerBanco();
             var parcelasBanco = await lerParcelasBanco();
@@ -785,20 +739,18 @@ public sealed class PainelDirecaoService
             contas, recebiveis,
             diasCaixa, especieNaoConferida,
             pacientesDevendo, totalDevido,
-            guiasSemReceita,
             guiasGlosadas, valorGlosado,
             metas,
             sessoesSemEvolucao, sessoesSemEvolucaoComGuia,
             folhasInfusaoAguardando,
             folhasInfusaoSemAssinatura,
-            pendenciasVencidas, pendenciasAbertas,
             glosasVencidas, glosasAVencer,
             // Perigo primeiro. O painel é lido de cima para baixo, e a ordem é a única
             // forma de dizer o que vem antes sem escrever "prioridade 1" em cada linha.
             alertas.OrderByDescending(a => a.Gravidade).ThenBy(a => a.Assunto).ToList(),
             naoVerificados)
         {
-            TaxasMes = taxas, ImpostosMes = impostos,
+            TaxasMes = taxas, ImpostosMes = impostos, APagarEm7Dias = aPagarEm7Dias,
             PacientesNaoVem = naoVem, LembretesSemResposta = semResposta
         };
     }

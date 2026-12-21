@@ -70,6 +70,22 @@ public static class EmitenteDoDocumento
             : new(false, $"Só {emitente.Nome} assina. Emita sem assinar: o documento fica em \"Para assinar\" de {emitente.Nome}.");
     }
 
+    /// <summary>D174: a frase do "Emitir e assinar" desligado quando o emitente não tem A1 válido nem SafeID.</summary>
+    public const string SemMeioDeAssinar =
+        "Sem A1 válido nem SafeID habilitado, não dá para assinar agora. Emita e imprima, ou cadastre o A1 em Meu certificado.";
+
+    /// <summary>
+    /// D174: por que "Emitir e assinar" fica desligado — nulo quando vale. Liga só para o emitente logado e com ALGUM
+    /// meio disponível: sem A1 nem SafeID, o clique gastava o número e mandava assinar depois. <paramref name="meios"/>
+    /// nulo é "ainda não lidos ou a leitura falhou": aí quem decide é o seletor, na hora de assinar, como antes.
+    /// </summary>
+    public static string? RecusaDeAssinarAgora(AssinaturaDoEmitente quem, IReadOnlyList<MeioDeAssinatura>? meios)
+    {
+        if (!quem.LogadoAssina) return quem.Frase;
+        if (meios is not null && !meios.Any(m => m.Disponivel)) return SemMeioDeAssinar;
+        return null;
+    }
+
     /// <summary>Os meios de assinatura do emitente, na ordem em que a tela os mostra (A1, SafeID).</summary>
     public static IReadOnlyList<MeioDeAssinatura> Meios(DateTime? validadeDoA1, bool safeIdHabilitado, DateTime agora)
         =>

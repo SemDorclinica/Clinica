@@ -35,7 +35,10 @@ public static class BuscaDeTelas
         ["whatsapp-crm"] = ["mensagem", "conversa", "zap"],
         ["pacotes"] = ["pacote", "sessões", "sessoes compradas"],
         ["precos-particular"] = ["preço", "valor", "tabela de preço", "valor da sessao"],
-        ["consultorio-semana"] = ["semana", "semana da equipe", "profissional"],
+        ["consultorio-semana"] = ["semana", "minha semana", "profissional"],
+        // A porta da equipe da mesma tela (D69): "semana da equipe" acha a que mostra a clínica inteira.
+        ["agenda-semana-equipe"] = ["semana", "semana da equipe", "equipe"],
+        ["agenda-sem-evolucao"] = ["sem evolução", "evolução pendente", "equipe"],
         ["ajuda"] = ["dúvida", "suporte", "como fazer", "férias"],
         // As da direção (G3-D1, homologação de 11/12/2026).
         ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],
@@ -55,12 +58,17 @@ public static class BuscaDeTelas
         ["taxas"] = ["maquininha", "taxa do cartao", "imposto", "mdr"],
         ["custo-transacao"] = ["maquininha", "taxa do cartao"],
         ["extrato-banco"] = ["ofx", "banco", "extrato", "importar extrato"],
-        ["conciliacao"] = ["ofx", "banco", "conferir banco"],
         ["documentos-emitidos"] = ["recibo", "segunda via"],
+        // D180 (F10.23): quem atende procura o papel pelo nome dele — "atestado" não achava nada para a Psicologia.
+        ["consultorio-prescricoes"] = ["atestado", "declaração", "declaracao", "comparecimento", "relatório", "receita", "documento"],
         ["comissao-recuperacao"] = ["comissao"],
-        ["repasses"] = ["comissao", "repasse", "pagar medico"],
         ["repasse-medico"] = ["comissao", "repasse"],
         ["resultado"] = ["receita", "despesa", "lucro", "dre"],
+        // As telas da etapa B do Gerente v2 (#108).
+        ["repasse-do-mes"] = ["repasse", "apurar repasse", "pagamento do médico", "pagar medico", "produção do profissional", "comissão"],
+        ["demonstrativos-convenio"] = ["demonstrativo", "pago a menor", "valor pago", "lote pago", "retorno do convênio"],
+        ["fornecedores"] = ["fornecedor", "credor", "compra", "quem eu devo", "pagar fornecedor"],
+        ["folgas-ferias"] = ["ferias", "folga", "ausencia", "afastamento", "escala", "quem esta fora"],
     };
 
     /// <summary>O texto sem acento, minúsculo e sem espaço sobrando — a forma em que tudo é comparado.</summary>

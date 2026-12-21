@@ -42,9 +42,57 @@ public sealed class TissExportService
         return pendencias;
     }
 
+    /// <summary>
+    /// O que IMPEDE o lote (e não só avisa): guia de eletroacupuntura baixada com o TUSS da eletro vazio, inválido ou
+    /// igual ao da acupuntura (31601014) ou da consulta (10101012). Gerar assim mandaria à operadora um procedimento
+    /// que a clínica não escolheu. Vazio = pode gerar.
+    /// </summary>
+    public static IReadOnlyList<string> BloqueiosDoLote(IEnumerable<CodigoFaturamento> codigos, DadosPrestador prestador)
+    {
+        var eletros = codigos.Where(c => c.Baixado && c.Tipo == TipoCodigo.Eletroacupuntura).ToList();
+        if (eletros.Count == 0) return [];
+        var bloqueios = new List<string>();
+        if (!GuiaAnsNaBaixa.TussDaEletroValido(prestador.CodigoTuss(TipoCodigo.Eletroacupuntura)))
+            bloqueios.Add("Código TUSS de Eletroacupuntura não configurado ou inválido: o lote com guia de eletro não é gerado " +
+                          "enquanto ele não for informado (8 números, diferente do código da acupuntura e do da consulta). " +
+                          ParametrosService.OndeSeInformaOTussDaEletro);
+        // O código GRAVADO na guia também vale: guia salva antes da regra, ou editada à mão, com o TUSS da acupuntura.
+        var gravadas = eletros.Count(c => c.GuiaAns is { } g
+            && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento));
+        if (gravadas > 0)
+            bloqueios.Add($"{gravadas} guia(s) de eletroacupuntura estão gravadas com código de procedimento inválido " +
+                          "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de gerar o lote.");
+        return bloqueios;
+    }
+
+    /// <summary>
+    /// D65: a guia de eletro gravada com código de procedimento inválido (conferida antes da regra,
+    /// ou corrigida à mão) não sai por porta nenhuma — o lote em arquivo já a barrava
+    /// (<see cref="BloqueiosDoLote"/>); o envio pelo web service, o preparo do conector e o teste
+    /// do conector recusam com a mesma frase. Nula quando a guia serve.
+    /// </summary>
+    /// <summary>
+    /// D74: o protocolo da operadora, como o recurso de glosa TISS exige (só número, até 12 dígitos). Vazio passa (é
+    /// opcional no envio); fora do formato, a frase é a mesma que o recurso dá, para o envio recusar antes.
+    /// </summary>
+    public static string? RecusaDoProtocolo(int numeroLote, string? protocolo)
+        => string.IsNullOrWhiteSpace(protocolo) || System.Text.RegularExpressions.Regex.IsMatch(protocolo.Trim(), "^[0-9]{1,12}$")
+            ? null
+            : $"Lote {numeroLote}: o protocolo \"{protocolo.Trim()}\" não é só número (até 12 dígitos), como o padrão TISS exige. Confira no portal da operadora.";
+
+    public static string? RecusaDoCodigoDaEletro(CodigoFaturamento codigo)
+        => codigo.Tipo == TipoCodigo.Eletroacupuntura && codigo.GuiaAns is { } g
+           && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento)
+            ? "A guia de eletroacupuntura está gravada com código de procedimento inválido "
+              + "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de enviar."
+            : null;
+
     /// <summary>Lote de guias (ENVIO_LOTE_GUIAS). Só entram guias já baixadas.</summary>
     public string GerarLoteXml(IReadOnlyList<CodigoFaturamento> codigos, DadosPrestador prestador, string numeroLote)
     {
+        if (BloqueiosDoLote(codigos, prestador) is { Count: > 0 } bloqueios)
+            throw new InvalidOperationException(string.Join(" ", bloqueios));
+
         var guias = codigos
             .Where(c => c.Baixado)
             .GroupBy(c => c.AtendimentoId)
@@ -114,7 +162,7 @@ public sealed class TissExportService
             if (!System.Text.RegularExpressions.Regex.IsMatch(lote.ProtocoloOperadora?.Trim() ?? "", "^[0-9]{1,12}$"))
                 problemas.Add(string.IsNullOrWhiteSpace(lote.ProtocoloOperadora)
                     ? $"Lote {lote.Numero}: falta o protocolo que a operadora deu ao receber o lote. Em Lotes e XML TISS, use Marcar enviado e informe o protocolo."
-                    : $"Lote {lote.Numero}: o protocolo \"{lote.ProtocoloOperadora}\" não é só número (até 12 dígitos), como o padrão TISS exige. Confira no portal da operadora.");
+                    : RecusaDoProtocolo(lote.Numero, lote.ProtocoloOperadora)!);
         }
         return problemas.Distinct().ToList();
     }
@@ -245,6 +293,29 @@ public sealed class TissExportService
         var resto = grupo.Where(c => c.GuiaAns is null).ToList();
         if (resto.Count > 0) yield return resto;
     }
+
+    /// <summary>
+    /// D56: as guias separadas pelo MODELO em que saem no XML. O <c>guiasTISS</c> do padrão leva
+    /// um tipo de guia só (consulta OU SP/SADT): consulta e SP/SADT da mesma operadora no mesmo
+    /// período viram dois lotes. A separação é a MESMA de <see cref="GerarLoteXml"/> (por
+    /// atendimento, consultas à parte, conferidas uma a uma), e o modelo, o mesmo de CriarGuia.
+    /// </summary>
+    public static IReadOnlyList<(ModeloDaGuiaTiss Modelo, IReadOnlyList<CodigoFaturamento> Codigos)> SepararPorModelo(
+        IEnumerable<CodigoFaturamento> codigos)
+        => codigos
+            .GroupBy(c => c.AtendimentoId)
+            .SelectMany(g => SepararGuias(g))
+            .SelectMany(SepararConferidas)
+            .GroupBy(ModeloDaGuia)
+            .OrderBy(g => g.Key)
+            .Select(g => (g.Key, (IReadOnlyList<CodigoFaturamento>)g.SelectMany(x => x).ToList()))
+            .ToList();
+
+    /// <summary>O modelo em que <see cref="CriarGuia"/> escreve a guia.</summary>
+    private static ModeloDaGuiaTiss ModeloDaGuia(IReadOnlyList<CodigoFaturamento> grupo)
+        => grupo is [{ GuiaAns: { } ans }]
+            ? GuiaAnsNaBaixa.ModeloDe(ans)
+            : grupo.All(c => EhConsulta(c.Tipo)) ? ModeloDaGuiaTiss.Consulta : ModeloDaGuiaTiss.SpSadt;
 
     /// <summary>
     /// Consulta pura vira guia de consulta; qualquer procedimento (acupuntura, eletro, BSV,

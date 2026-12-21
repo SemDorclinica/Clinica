@@ -63,8 +63,10 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
         MedidaOcupacao Medir(DateOnly primeiro, DateOnly ultimo, IReadOnlyList<Profissional> equipe, IReadOnlyList<HorarioOcupacao> agenda)
         {
             var ocupados = 0; var capacidade = 0; var bloqueados = 0; var fora = new HashSet<int>();
-            var relevantes = agenda.Where(a => a.Inicio < ultimo.AddDays(1).ToDateTime(TimeOnly.MinValue)
-                && a.Fim > primeiro.ToDateTime(TimeOnly.MinValue)).ToList();
+            // D143: cada horário conta SÓ no dia em que começa, como a Agenda do dia e a Grade. O das
+            // 23:35 às 00:05 é do dia em que começou; contar por sobreposição punha o mesmo horário em
+            // dois dias e a soma dos dias passava da coluna Semana.
+            var relevantes = agenda.Where(a => ComecaEntre(a, primeiro, ultimo)).ToList();
             if (!calcularJornadas)
                 return new(relevantes.Count(a => a.Ocupa), relevantes.Count(a => a.Situacao == RotulosEnum.De(StatusAgendamento.Cancelado)),
                     relevantes.Count(a => a.Situacao == RotulosEnum.De(StatusAgendamento.Faltou)), 0, 0, 0, 0, 0);
@@ -78,7 +80,7 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
                 for (var d = primeiro; d <= ultimo; d = d.AddDays(1))
                 {
                     var diaInicio = d.ToDateTime(TimeOnly.MinValue); var diaFim = diaInicio.AddDays(1);
-                    var doDia = marcados.Where(a => a.Inicio < diaFim && a.Fim > diaInicio).ToList();
+                    var doDia = marcados.Where(a => a.Inicio >= diaInicio && a.Inicio < diaFim).ToList();
                     var faixas = HorarioEfetivo.FaixasDoDia(p, d.DayOfWeek);
                     if (faixas.Count == 0) { foreach (var a in doDia) fora.Add(a.Id); continue; }
                     // Cada faixa do dia (manhã, tarde) mede-se sozinha: o almoço não é vago.
@@ -131,6 +133,10 @@ public sealed class OcupacaoAgendaService(ClinicaDbContext db) : IOcupacaoAgenda
             SemJornadaParaVagas = false
         };
     }
+
+    /// <summary>O horário começa entre o primeiro e o último dia (inclusive) — a regra do dia de um horário (D143).</summary>
+    internal static bool ComecaEntre(HorarioOcupacao a, DateOnly primeiro, DateOnly ultimo)
+        => a.Inicio >= primeiro.ToDateTime(TimeOnly.MinValue) && a.Inicio < ultimo.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
     internal IQueryable<Agendamento> ConsultaHorarios(DateTime de, DateTime ate, int? profissionalId)
         => db.Agendamentos.AsNoTracking().Where(a => a.DataHora < ate && a.DataHora.AddMinutes(a.DuracaoMinutos

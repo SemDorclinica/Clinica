@@ -30,22 +30,22 @@
             </dl>
             <div class="campos">
                 <Campo Rotulo="Data do pagamento" Obrigatorio="true" Dica="Pagamento futuro continua a receber.">
-                    <input type="date" class="campo" @bind="_data" />
+                    <input type="date" class="campo" @bind="_data" @bind:after="Limpar" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
-                    <select class="campo" @bind="_forma">
+                    <select class="campo" @bind="_forma" @bind:after="Limpar">
                         <option value="">Escolha…</option>
                         @foreach (var f in Formas) { <option value="@f">@RotulosEnum.De(f)</option> }
                     </select>
                 </Campo>
                 <Campo Rotulo="Valor recebido agora" Obrigatorio="true"
                        Dica="Menor que o saldo = pagamento parcial; o resto continua em aberto.">
-                    <input class="campo valor" @bind="_valorRecebido" @bind:event="oninput" inputmode="decimal" />
+                    <input class="campo valor" @bind="_valorRecebido" @bind:event="oninput" @bind:after="Limpar" inputmode="decimal" />
                 </Campo>
                 @if (EhParcial)
                 {
                     <Campo Rotulo="Novo vencimento do saldo" Dica="@($"Ficam em aberto {Formato.Dinheiro(_cobranca.Valor - ValorLido)}.")">
-                        <input type="date" class="campo" @bind="_vencimentoSaldo" />
+                        <input type="date" class="campo" @bind="_vencimentoSaldo" @bind:after="Limpar" />
                     </Campo>
                 }
                 @if (EhCartao)
@@ -55,7 +55,7 @@
                     @if (_forma == FormaPagamento.CartaoCredito)
                     {
                         <Campo Rotulo="Parcelas">
-                            <input type="number" min="1" max="36" class="campo" @bind="_parcelas" />
+                            <input type="number" min="1" max="36" class="campo" @bind="_parcelas" @bind:after="Limpar" />
                         </Campo>
                     }
                 }
@@ -89,7 +89,7 @@
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
     private FormaPagamento? _forma;
     private string _valorRecebido = string.Empty;
-    private DateOnly _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today); // D134: apagado chega vazio, não 01/01/0001
     private string? _adquirente;
     private string? _bandeira;
     private IReadOnlyList<TaxaCartao>? _maquininhas;
@@ -129,6 +129,9 @@
             _falha = $"Não foi possível ler a cobrança: {ex.Message}";
         }
     }
+
+    /// <summary>D140: a recusa fala do que estava na tela; mexer num campo a tira (a frase do A23 ficava depois de corrigir a data).</summary>
+    private void Limpar() => _mensagem = null;
 
     private async Task ConfirmarAsync()
     {

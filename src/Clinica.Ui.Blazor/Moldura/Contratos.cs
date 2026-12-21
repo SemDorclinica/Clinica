@@ -31,8 +31,24 @@ public sealed record GrupoDaBarra(string Rotulo, ItemDaBarra? Direto, IReadOnlyL
 {
     public bool Ativo => Direto?.Ativo ?? Itens.Any(i => i.Ativo);
 
-    /// <summary>O número da entrada: o do item direto, ou o do item do submenu que o tem (o submenu fechado não esconde a espera).</summary>
-    public string? Contador => Direto is not null ? Direto.Contador : Itens.Select(i => i.Contador).FirstOrDefault(c => c is not null);
+    /// <summary>
+    /// O número da entrada: o do item direto, ou a SOMA dos itens do submenu (o submenu fechado não esconde a
+    /// espera; acima de 99, "99+" — Gerente v2, #108). A regra mora em <see cref="Clinica.Application.Servicos.ContadoresDosSetoresService.SomaDoGrupo"/>.
+    /// </summary>
+    public string? Contador => Direto is not null ? Direto.Contador
+        : Clinica.Application.Servicos.ContadoresDosSetoresService.SomaDoGrupo(Itens.Select(i => i.Contador));
+}
+
+/// <summary>
+/// O setor que o sobretítulo da v2 mostra (D48 e D99, homologação 20/12/2026): o ITEM ativo do grupo ativo
+/// ("Entradas", "Equipe e repasse"), e não o nome do grupo da barra ("Gestão"), que é o mesmo em todos os
+/// setores. Grupo de item direto, ou sem item ativo, diz o nome do grupo. Fora da v2, nulo: vale o da tela.
+/// </summary>
+public static class SetorDaBarra
+{
+    public static string? Do(bool navegacaoV2, IEnumerable<GrupoDaBarra> barra)
+        => !navegacaoV2 || barra.FirstOrDefault(g => g.Ativo) is not { } grupo ? null
+           : grupo.Itens.FirstOrDefault(i => i.Ativo)?.Rotulo ?? grupo.Rotulo;
 }
 
 /// <summary>Uma aba da tela composta à vista ("Caixa" → Movimento, Fechamento…).</summary>
@@ -92,6 +108,12 @@ public interface IMolduraDoApp
 {
     /// <summary>"Recepção", "Consultório"… — ao lado da logo.</summary>
     string NomeDoApp { get; }
+
+    /// <summary>
+    /// O menu do Gerente v2 (barra por setores) está ligado. Em telas estreitas a marca deixa de
+    /// repetir o nome do setor ativo. Quem não tem a v2 não precisa dizer nada: vale o padrão.
+    /// </summary>
+    bool NavegacaoV2 => false;
     string UsuarioRotulo { get; }
     string DataHoje { get; }
 
@@ -183,11 +205,11 @@ public interface IMolduraDoApp
     TextosDeSaida Saida => TextosDeSaida.DoApp;
 
     /// <summary>
-    /// A moldura entrega ao hospedeiro os diálogos e as notificações DESTE navegador: os avisos
-    /// das telas WPF que ainda abrem por cima (o snackbar) e as perguntas do <c>IDialogoService</c>
-    /// passam a sair em HTML, aqui.
+    /// A moldura entrega ao hospedeiro as NOTIFICAÇÕES deste navegador: os avisos das telas WPF que
+    /// ainda abrem por cima (o snackbar) saem aqui, em HTML. As perguntas são do <c>Dialogos</c>, que
+    /// as telas Blazor pedem diretamente.
     /// </summary>
-    void Ligar(Dialogos dialogos, Notificacoes notificacoes);
+    void Ligar(Notificacoes notificacoes);
 
     /// <summary>Algo do cabeçalho mudou — a moldura redesenha.</summary>
     event Action? Mudou;
@@ -231,6 +253,29 @@ public interface IConfiguracaoDoBanco
     void Concluir(bool salvou);
 }
 
+/// <summary>A escolha da pessoa diante de uma falha na partida do app.</summary>
+public enum EscolhaDeFalha { TentarDeNovo, InformarOutraConexao, Sair }
+
+/// <summary>
+/// Uma falha que impede a partida (o banco não respondeu, a conexão gravada não pôde ser lida). É
+/// uma PERGUNTA com botões no navegador da janela — o que era caixa nativa (MessageBox) antes da
+/// partida: a mesma cara das telas, e nenhum "Sim/Não" sem contexto.
+/// </summary>
+public interface IFalhaDeInicio
+{
+    string NomeDoApp { get; }
+    string Titulo { get; }
+    string Mensagem { get; }
+
+    /// <summary>Oferece "Tentar de novo" (falha de rede, que a configuração não causou).</summary>
+    bool PodeTentarDeNovo { get; }
+
+    /// <summary>Oferece "Informar outra conexão" (a configuração gravada pode estar errada).</summary>
+    bool PodeInformarOutraConexao { get; }
+
+    void Escolheu(EscolhaDeFalha escolha);
+}
+
 /// <summary>
 /// O que a janela nativa está mostrando agora. Uma janela só para a vida inteira do app: a
 /// entrada e depois a moldura trocam DENTRO do mesmo navegador — criar um segundo navegador é
@@ -239,8 +284,15 @@ public interface IConfiguracaoDoBanco
 public sealed class EstadoDaJanela
 {
     public IConfiguracaoDoBanco? Configuracao { get; private set; }
+    public IFalhaDeInicio? Falha { get; private set; }
     public IEntradaDoApp? Entrada { get; private set; }
     public IMolduraDoApp? Moldura { get; private set; }
+
+    public void MostrarFalha(IFalhaDeInicio falha)
+    {
+        Falha = falha;
+        Mudou?.Invoke();
+    }
 
     public event Action? Mudou;
 
@@ -275,8 +327,11 @@ public sealed class EstadoDaJanela
     }
 }
 
-/// <summary>Os textos do botão de sair e da confirmação (ver <see cref="IMolduraDoApp.Saida"/>).</summary>
-public sealed record TextosDeSaida(string Botao, string Titulo, string Texto, string Confirmar)
+/// <summary>
+/// Os textos do botão de sair e da confirmação (ver <see cref="IMolduraDoApp.Saida"/>). <paramref name="Voltar"/>
+/// é o botão que desiste; sem ele, o "Cancelar" de todo diálogo.
+/// </summary>
+public sealed record TextosDeSaida(string Botao, string Titulo, string Texto, string Confirmar, string? Voltar = null)
 {
     public static TextosDeSaida DoApp { get; } = new("Trocar usuário", "Trocar usuário",
         "O sistema vai fechar e abrir de novo na tela de entrada. Salve o que estiver editando antes de continuar.", "Fechar e trocar");

@@ -11,7 +11,7 @@
         <label class="busca fp-busca">
             <Icone Nome="busca" />
             <input class="campo" type="search" placeholder="Buscar paciente pelo nome" aria-label="Buscar paciente"
-                   value="@Filtro.Busca" @oninput="Buscar" maxlength="80" />
+                   @bind:get="Filtro.Busca" @bind:set="Buscar" @bind:event="oninput" maxlength="80" />
         </label>
         <select class="campo fp-combo" aria-label="Filtrar por modalidade"
                 value="@(Filtro.Modalidade ?? FiltroDaAgendaNaTela.TodasAsModalidades)" @onchange="EscolherModalidade">
@@ -41,7 +41,8 @@
 
     private Task Mudar(FiltroAgendaDoPosto novo) => FiltroChanged.InvokeAsync(novo);
 
-    private Task Buscar(ChangeEventArgs e) => Mudar(Filtro with { Busca = e.Value?.ToString() ?? string.Empty });
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private Task Buscar(string? busca) => Mudar(Filtro with { Busca = busca ?? string.Empty });
 
     private Task EscolherModalidade(ChangeEventArgs e) => Mudar(Filtro with { Modalidade = e.Value?.ToString() });
 

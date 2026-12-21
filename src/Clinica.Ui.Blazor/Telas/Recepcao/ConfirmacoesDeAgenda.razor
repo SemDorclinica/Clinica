@@ -206,6 +206,8 @@
     private string? _nomeClinica;
 
     private string? _mensagem;
+    // D86: o placar de quando o resultado da geração foi dito (nulo = a linha não é o resultado da geração).
+    private PlacarDaRodada? _placarDaGeracao;
     private bool _mensagemErro;
 
     private bool Carregando;
@@ -309,6 +311,12 @@
     {
         _placar = ConfirmacoesNaTela.Placar(_todas);
         _linhas = ConfirmacoesNaTela.Recortar(_todas, _filtro);
+        // D86: o resultado da geração some quando o placar muda (a primeira ação já o deixou para trás).
+        if (_placarDaGeracao is not null && !ConfirmacoesNaTela.ResultadoDaGeracaoAindaVale(_placarDaGeracao, _placar))
+        {
+            _mensagem = null;
+            _placarDaGeracao = null;
+        }
     }
 
     private void Filtrar(SituacaoConfirmacao situacao)
@@ -329,6 +337,7 @@
 
     private void Dizer(string texto, bool erro)
     {
+        _placarDaGeracao = null; // outra frase no lugar: deixa de ser o resultado da geração
         _mensagem = texto;
         _mensagemErro = erro;
     }
@@ -347,6 +356,7 @@
             }, "Blazor — rodada de confirmação não pôde ser gerada")) return;
         await CarregarAsync();
         Dizer(ConfirmacoesNaTela.ResultadoDaGeracao(r!.Gerados, r.JaExistiam), erro: false);
+        _placarDaGeracao = _placar;
     }
 
     // ==================== a linha ====================
@@ -442,7 +452,9 @@
         if (!Exigir(Permissao.EditarAgenda, l.PediuCancelar ? "aceitar o cancelamento" : "remarcar o horário")) return;
         var quando = $"{l.Quando.ToString("HH:mm", Formato.PtBr)} de {l.Quando.ToString("dd/MM", Formato.PtBr)}";
         // A agenda abre NO DIA da sessão — o pedido de cancelamento se aceita na linha do horário.
-        using (var escopo = Escopo()) escopo.ServiceProvider.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(l.Quando), null);
+        // D84 (homologação 19/12/2026): o pedido é do NAVEGADOR (Scoped por circuito na gestão web); num escopo novo a
+        // Agenda lia outro objeto e abria hoje. Do provedor da tela, como a Visão geral da agenda já faz.
+        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(l.Quando), null);
         if (await Host.NavegarAsync("agenda-recepcao"))
             Notificacoes.Info(l.PediuCancelar
                 ? $"Aceite o cancelamento de {l.Paciente} ({quando}) no menu do horário."

@@ -21,7 +21,7 @@
                 @if (_lancamento.DataVencimento is { } v) { <dt>Vencimento</dt><dd>@Formato.Data(v)</dd> }
             </dl>
             <div class="campos">
-                <Campo Rotulo="Data do pagamento" Obrigatorio="true">
+                <Campo Rotulo="@ContasDaTela.RotuloDaDataDaBaixa(_lancamento.Tipo)" Obrigatorio="true">
                     <input type="date" class="campo" @bind="_data" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
@@ -33,7 +33,7 @@
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Valor efetivamente pago" Obrigatorio="true"
+                <Campo Rotulo="@ContasDaTela.RotuloDoValorDaBaixa(_lancamento.Tipo)" Obrigatorio="true"
                        Dica="Menor que o saldo = pagamento parcial; o resto continua em aberto.">
                     <input class="campo valor" @bind="_valorPago" @bind:event="oninput" inputmode="decimal" />
                 </Campo>
@@ -75,6 +75,9 @@
 @code {
     [Parameter, EditorRequired] public int LancamentoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
+
+    /// <summary>Depois da baixa, o que ficou em aberto da conta (zero na quitação), antes do <see cref="AoConcluir"/> (D11).</summary>
+    [Parameter] public EventCallback<decimal> AoBaixar { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private LancamentoFinanceiro? _lancamento;
@@ -82,7 +85,7 @@
     private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
     private FormaPagamento? _forma;
     private string _valorPago = string.Empty;
-    private DateOnly _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? _vencimentoSaldo = DateOnly.FromDateTime(DateTime.Today); // D134: apagado chega vazio, não 01/01/0001
     private string? _adquirente;
     private string? _bandeira;
     private int _parcelas = 1;
@@ -137,6 +140,7 @@
                 adquirente: EhCartao ? _adquirente : null, bandeira: EhCartao ? _bandeira : null,
                 parcelas: forma == FormaPagamento.CartaoCredito ? _parcelas : 1,
                 valorConferido: _lancamento.Valor, valorPago: valorPago, vencimentoSaldo: _vencimentoSaldo);
+            await AoBaixar.InvokeAsync(Math.Max(0m, _lancamento.Valor - valorPago));
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex) { _mensagem = FalhaNaTela.Frase(ex); }

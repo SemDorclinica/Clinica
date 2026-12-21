@@ -306,7 +306,7 @@
                                                 <button type="button" class="botao mini" disabled="@_ocupado" @onclick="() => AgirAsync(AtoDoDocumento.Assinar, l)"
                                                         title="Assinar com SafeID ou A1">Assinar</button>
                                             }
-                                            <span class="rd-menu">
+                                            <span class="rd-menu" @onkeydown="TeclaNoMenu">
                                                 <button type="button" class="botao mini icone" aria-haspopup="menu" aria-expanded="@Bool(_menu == Chave(f))"
                                                         title="Mais ações" aria-label="Mais ações de @f.Numero" @onclick="e => AlternarMenu(f, e)">⋯</button>
                                             </span>
@@ -328,7 +328,7 @@
        debaixo do fundo que fecha o menu — o toque caía no fundo e o ⋯ "não fazia nada" no iPhone. Aqui o fundo e o
        menu são irmãos (25 < 30), a posição vem do toque e, na tela estreita, o menu vira uma folha no rodapé. *@
     <div class="rd-menu-fundo" @onclick="() => _menu = null"></div>
-    <span class="rd-menu-lista dc-menu-folha" role="menu" aria-label="Ações de @linhaDoMenu.Folha.Numero" style="@_estiloDoMenu">
+    <span class="rd-menu-lista dc-menu-folha" role="menu" aria-label="Ações de @linhaDoMenu.Folha.Numero" style="@_estiloDoMenu" @onkeydown="TeclaNoMenu">
         @foreach (var a in AtosDe(linhaDoMenu))
         {
             var ato = a;
@@ -788,17 +788,29 @@
         if (!Exigir(folha.PermissaoEmitir, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
         if (_paciente is not { } p || folha.TipoClinico is not { } tipo || Previa is not { } pr) return;
 
+        // D175: a folha sai no nome de quem a emite (o profissional da sessão); sem profissional no login, pergunta.
+        var profissionalId = SessaoUsuario.Atual.ProfissionalId;
+        if (profissionalId is null)
+        {
+            IReadOnlyList<Profissional> ativos;
+            using (var escopo = Escopo())
+                ativos = await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
+            if (ativos.Count > 0)
+            {
+                var escolha = await Dialogos.EscolherAsync(folha.Rotulo, CentralDeDocumentosNaTela.DeQuemEAMontada,
+                    ativos.Select(a => a.Nome).ToList());
+                if (escolha is not { } i) return;
+                profissionalId = ativos[i].Id;
+            }
+        }
+
         if (!await Dialogos.ConfirmarAsync(folha.Rotulo, $"Para: {pr.ParaQuem}\n\n{pr.OQueAcontece}\n\n{pr.Garantias}",
                 confirmar: "Emitir")) return;
 
         DocumentoClinico emitido;
         using (var escopo = Escopo())
-        {
-            var servico = escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>();
-            emitido = tipo == TipoDocumentoClinico.RelatorioEvolucao
-                ? await servico.EmitirRelatorioEvolucaoAsync(p.Id, operador: Operador)
-                : await servico.EmitirAnamneseAsync(p.Id, operador: Operador);
-        }
+            emitido = await CentralDeDocumentosNaTela.EmitirMontadaAsync(
+                escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>(), tipo, p.Id, profissionalId, Operador);
 
         await CarregarAsync();
         Notificacoes.Sucesso($"{folha.Rotulo} {emitido.Numero} emitido(a).");
@@ -903,6 +915,12 @@
 
     private string? _estiloDoMenu;
 
+    /// <summary>D168 (F10.23): Esc e Tab fecham o ⋯, como em todo menu (o da Agenda › Dia, D17).</summary>
+    private void TeclaNoMenu(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Tab") _menu = null;
+    }
+
     /// <summary>Abre o ⋯ junto do toque: abaixo do botão, ou acima quando falta espaço (a folha do celular é o CSS).</summary>
     private void AlternarMenu(FolhaEmitida f, MouseEventArgs e)
     {
@@ -957,11 +975,30 @@
                     await AbrirNovaVersaoAsync(doc);
                     return;
                 }
+                // As perguntas dos atos destrutivos são DESTA tela (Dialogos, em HTML), feitas antes da ponte:
+                // a barreira de permissão vem antes da pergunta, e desistir não grava nada.
+                string? motivo = null;
+                if (ato == AtoDoDocumento.Cancelar)
+                {
+                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico")) return;
+                    motivo = await Dialogos.PerguntarTextoAsync("Cancelar documento",
+                        EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
+                    if (string.IsNullOrWhiteSpace(motivo)) return;
+                }
+                else if (ato == AtoDoDocumento.TirarDoAr)
+                {
+                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo),
+                            $"tirar do ar o link de {doc.Rotulo.ToLowerInvariant()}")) return;
+                    if (!await Dialogos.ConfirmarAsync("Tirar o link do ar",
+                            EmissaoDeDocumentoNaTela.PerguntaDoTirarDoAr(doc.Numero), perigoso: true,
+                            confirmar: "Tirar do ar")) return;
+                }
+
                 // Assinar com o A1 é formulário Blazor desde out/2026 (IAssinaturaNaTela — o MESMO
                 // serviço e a MESMA ordem do WPF); os outros atos seguem pela ponte.
                 var r = ato == AtoDoDocumento.Assinar && Servicos.GetService<IAssinaturaNaTela>() is { } assinatura
                     ? await assinatura.AssinarDocumentoAsync(doc)
-                    : await Ponte.ExecutarAsync(ato, doc);
+                    : await Ponte.ExecutarAsync(ato, doc, motivo);
                 r = ComAvisoDeCancelado(ato, doc, r);
                 if (!r.Silencioso) Dizer(r.Frase, r.EhErro);
                 if (r.PedeReler) await CarregarAsync();
@@ -1000,7 +1037,7 @@
                 pdf = await sp.GetRequiredService<DocumentosFinanceirosPdfService>()
                     .GerarAsync(l.Folha.DocumentoId, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
             }
-            var erro = await Host.SalvarEAbrirAsync(pdf, $"{l.Folha.FolhaRotulo}-{l.Folha.Numero.Replace('/', '-')}.pdf",
+            var erro = await Host.SalvarEAbrirAsync(pdf, CentralDeDocumentosNaTela.NomeDoArquivo(l.Folha.FolhaRotulo, l.Folha.Numero),
                 "PDF (*.pdf)|*.pdf", ".pdf");
             // R6-D9: a via do cancelado sai com tarja — e a tela diz.
             Dizer(erro ?? (l.Folha.Cancelado ? CentralDeDocumentosNaTela.FraseDaViaCancelada(l.Folha.Numero) : null), erro is not null);

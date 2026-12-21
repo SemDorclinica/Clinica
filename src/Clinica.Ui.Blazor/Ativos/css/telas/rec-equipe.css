@@ -96,3 +96,35 @@
    encolhe nem quebra em três linhas ao lado da frase — a frase é que cede a largura. Só o
    encolher é fixado: em tela estreita o botão continua descendo para baixo do texto (clinica.css). */
 .eq-registro-guias .aviso > .botao{flex-shrink:0;white-space:nowrap}
+
+/* QA de design (#63): "Excluir" não fica colado em "Editar" — vai para o fim da linha, separado por um filete,
+   e só ganha o vermelho cheio ao passar o mouse (a confirmação perigosa continua no diálogo). */
+.rec-equipe .botoes-linha .eq-excluir{margin-left:var(--space-4);position:relative}
+.rec-equipe .botoes-linha .eq-excluir::before{content:"";position:absolute;left:calc(-1 * var(--space-2));top:20%;bottom:20%;border-left:1px solid var(--cinza-300)}
+
+/* QA de design (#63): relógio e calendário ganham o nome visível e o alvo de toque de 48 px. */
+.rec-equipe .botoes-linha .eq-acao,.rec-equipe .botoes-linha .eq-excluir{min-height:48px;min-width:48px}
+
+/* Homologação do Gerente v2 (18/12/2026): a 1366 "Horário" saía cortado e "Fechar agenda" em duas linhas, porque
+   os quatro botões não cabiam nos 190 px da coluna e a linha não podia quebrar. A coluna ganha a largura de dois
+   botões e eles descem em pares, sem cortar o rótulo, todos com o alvo de 48 px (#63) para a linha não ficar torta. */
+.rec-equipe .eq-col-acoes{width:270px}
+.rec-equipe .eq-col-horario{width:300px}
+/* A 1024 a coluna do horário cede: senão o nome do profissional quebra em cinco linhas. */
+@media (max-width:1180px){ .rec-equipe .eq-col-horario{width:210px} }
+.rec-equipe td .botoes-linha{flex-wrap:wrap;row-gap:var(--space-1)}
+.rec-equipe td .botoes-linha .botao{flex-shrink:0;white-space:nowrap;min-height:48px}
+
+/* QA #63 (rodada 2): as ações da linha NUNCA quebram em duas linhas. Acima de 1280 px os quatro botões cabem com nome
+   (a coluna ganha a largura deles); até 1280 só o "Editar" mantém o nome e "Horário" e "Fechar agenda" viram ícone de
+   48 px, com a dica e o nome acessível que já tinham. */
+@media (min-width:1281px){
+  .rec-equipe .eq-col-acoes{width:400px}
+  .rec-equipe .eq-col-horario{width:250px}
+  .rec-equipe td .botoes-linha{flex-wrap:nowrap}
+}
+@media (max-width:1280px){
+  .rec-equipe .eq-col-acoes{width:268px}
+  .rec-equipe td .botoes-linha{flex-wrap:nowrap}
+  .rec-equipe td .botoes-linha .rotulo-largo{display:none}
+}

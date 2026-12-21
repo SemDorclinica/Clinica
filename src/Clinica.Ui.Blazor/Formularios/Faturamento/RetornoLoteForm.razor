@@ -133,7 +133,8 @@
     private List<Linha>? _linhas;
     private List<CodigoFaturamento> _codigos = [];
     private string? _falha;
-    private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    // D76: anulável, para o campo apagado ficar vazio (e não 01/01/0001); o serviço pede a data ao gravar.
+    private DateOnly? _data = DateOnly.FromDateTime(DateTime.Today);
     private string? _observacao;
     private string? _mensagem;
     private string? _ressalvas;
@@ -225,7 +226,7 @@
 
             using (var escopo = Escopos.CreateScope())
                 await escopo.ServiceProvider.GetRequiredService<LoteTissService>()
-                    .RegistrarRetornoAsync(LoteId, _data, decisoes, observacao, SessaoUsuario.Atual.Operador);
+                    .RegistrarRetornoAsync(LoteId, _data ?? default, decisoes, observacao, SessaoUsuario.Atual.Operador);
 
             await AoConcluir.InvokeAsync(ExportacaoLoteTiss.MensagemDoRetorno(NumeroLote, decisoes.Count(d => d.Glosada)));
         }

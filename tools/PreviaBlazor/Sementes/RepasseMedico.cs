@@ -7,20 +7,14 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// O repasse por GUIA RECEBIDA (nov/2026) — as telas "Repasses" e "Repasse médico". Reproduz o
-/// caso que a clínica fazia à mão no "Demonstrativo de Repasse Médico":
+/// As regras do "Repasse médico" (a tabela de quanto cada médico recebe) e o HISTÓRICO do repasse por
+/// guia recebida, cuja tela saiu em 18/12/2026 — os fechamentos gravados continuam no banco (guarda e
+/// trilha), e o Repasse do mês os lê para nunca pagar duas vezes a mesma sessão:
 /// - regras por consulta, por convênio: Amil R$ 65, Petrobras R$ 80, Sul América R$ 72 (Dra.
 ///   Helena e Dr. Marcos); a Bianca só tem regra para a acupuntura com eletro — a consulta de
-///   convênio dela cai em "sem regra", o atalho "Cadastrar regra" tem o que mostrar;
-/// - guias PAGAS e conciliadas neste mês (receita de entrada REALIZADA ligada à guia, com a
-///   referência do pagamento: "GRD 004471", "Conta 88213", "Lote 2026-77"), de atendimentos do
-///   mês passado — a competência é a do PAGAMENTO;
-/// - guias faturadas e ainda sem pagamento, e uma com a receita lançada como A RECEBER
-///   (previsto): "aguardando o convênio", informadas e nunca somadas;
-/// - fechamentos de DUAS competências (o relatório para os médicos filtra por elas): no mês
-///   passado um PAGO (Dra. Helena) e um só CONFERIDO (Dr. Marcos); no retrasado um pago da
-///   Dra. Helena e um CANCELADO do Dr. Marcos (a guia dele volta à prévia — a chave do item
-///   cancelado não trava). As guias dos vivos não voltam (a chave G:{guia} está viva).
+///   convênio dela cai em "sem regra";
+/// - consultas de convênio realizadas, com guia baixada e receita (realizada ou a receber);
+/// - fechamentos antigos de duas competências (pago, só conferido e cancelado), com a saída no caixa.
 /// Roda depois de Recebimentos (30: Sul América no catálogo, preços) e de RepassesResultado
 /// (60: as regras por percentual e as sessões particulares). Sem Id fixo.
 /// </summary>
@@ -222,13 +216,6 @@ public sealed class SementeRepasseMedico : ISemente
         Fechamento(helena, mesPassado, [(amil[0], 3), (amil[1], 10), (amil[2], 17)], 65m, "GRD 004102", pago: true);
         Fechamento(marcos, mesPassado, [(petrobras[0], 12), (petrobras[1], 19)], 80m, "Conta 87650", pago: false);
 
-        // O marco da virada (exigido para fechar): a clínica fictícia passou a fechar pelo
-        // sistema dois meses atrás — o que foi recebido antes já tinha sido repassado à mão.
-        db.Add(new ConfiguracaoGlobal
-        {
-            Chave = Clinica.Application.Servicos.FechamentoRepasseService.ChaveRecebidosDesde,
-            Valor = mesRetrasado.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-        });
         db.SaveChanges();
     }
 

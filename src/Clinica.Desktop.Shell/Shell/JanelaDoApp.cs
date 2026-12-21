@@ -188,6 +188,53 @@ public sealed class JanelaDoApp : Window
         return salvou;
     }
 
+    /// <summary>
+    /// A falha da PARTIDA como pergunta no navegador da própria janela (out/2026 — eram as MessageBox
+    /// do SuiteApp). Como a configuração do banco, ela nasce antes da janela principal, com o seu
+    /// próprio navegador; fechar a janela é "Sair".
+    /// </summary>
+    public static async Task<EscolhaDeFalha> PerguntarFalhaDeInicioAsync(
+        string nomeApp, string titulo, string mensagem, bool podeTentarDeNovo, bool podeInformarOutraConexao)
+    {
+        var colecao = new ServiceCollection();
+        colecao.AddWpfBlazorWebView();
+        await using var servicos = colecao.BuildServiceProvider();
+
+        var janela = new JanelaDoApp(servicos, $"{titulo} — {nomeApp}")
+        {
+            Width = 640,
+            Height = 420,
+            MinWidth = 480,
+            MinHeight = 320
+        };
+        var resposta = new TaskCompletionSource<EscolhaDeFalha>(TaskCreationOptions.RunContinuationsAsynchronously);
+        janela._estado.MostrarFalha(new FalhaDeInicioDaSuite(nomeApp, titulo, mensagem,
+            podeTentarDeNovo, podeInformarOutraConexao, escolha =>
+            {
+                resposta.TrySetResult(escolha);
+                janela.Close();
+            }));
+        janela.Closed += (_, _) => resposta.TrySetResult(EscolhaDeFalha.Sair);
+        janela.Show();
+        var escolhida = await resposta.Task;
+        try { await janela._visor.DisposeAsync(); }
+        catch (Exception ex) { LogSuite.Registrar("Falha da partida — navegador não foi descartado", ex); }
+        return escolhida;
+    }
+
+    /// <summary>A pergunta da falha da partida: a janela só leva a escolha de volta a quem a abriu.</summary>
+    private sealed class FalhaDeInicioDaSuite(
+        string nomeApp, string titulo, string mensagem, bool podeTentarDeNovo, bool podeInformarOutraConexao,
+        Action<EscolhaDeFalha> escolheu) : IFalhaDeInicio
+    {
+        public string NomeDoApp => nomeApp;
+        public string Titulo => titulo;
+        public string Mensagem => mensagem;
+        public bool PodeTentarDeNovo => podeTentarDeNovo;
+        public bool PodeInformarOutraConexao => podeInformarOutraConexao;
+        public void Escolheu(EscolhaDeFalha escolha) => escolheu(escolha);
+    }
+
     /// <summary>A porta de entrada: grava nada; quem grava a sessão é quem abriu a janela.</summary>
     private sealed class EntradaDaSuite(
         string nomeApp, bool primeiroAcesso, Func<UsuarioSistema, string?>? recusar,

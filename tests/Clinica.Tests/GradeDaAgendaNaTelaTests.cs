@@ -59,7 +59,7 @@ public class GradeDaAgendaNaTelaTests
 
         Assert.Equal(["Dra. Helena", "Dr. Marcos", "Dra. Joana (inativo)", "Sem profissional"], grade.Colunas.Select(c => c.Nome));
         // O cancelado não ocupa: o cabeçalho conta o que a agenda TEM.
-        Assert.Equal("3 horário(s) no dia · 4 coluna(s)", grade.Resumo);
+        Assert.Equal("3 horários no dia · 4 colunas", grade.Resumo);
         Assert.Equal(4, grade.ColunasVisuais.Count);
     }
 
@@ -69,7 +69,7 @@ public class GradeDaAgendaNaTelaTests
         var grade = GradeDaAgendaNaTela.Montar(Leitura([Ag(9, prof: Helena), Ag(10, prof: Marcos), Ag(11)]), Filtro(profissional: Helena.Id), Agora);
 
         Assert.Equal(["Dra. Helena"], grade.Colunas.Select(c => c.Nome));
-        Assert.Equal("1 horário(s) no dia · 1 coluna(s)", grade.Resumo);
+        Assert.Equal("1 horário no dia · 1 coluna", grade.Resumo);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class GradeDaAgendaNaTelaTests
         Assert.Equal(7, grade.Colunas.Count);
         Assert.Equal("seg 12/10", grade.Colunas[0].Nome);
         Assert.Equal("dom 18/10", grade.Colunas[6].Nome);
-        Assert.Equal("2 horário(s) na semana de 12/10 a 18/10", grade.Resumo);
+        Assert.Equal("2 horários na semana de 12/10 a 18/10", grade.Resumo);
         Assert.All(grade.Colunas, c => Assert.Null(c.ProfissionalId));
     }
 
@@ -187,6 +187,23 @@ public class GradeDaAgendaNaTelaTests
         var bloco = grade.ColunasVisuais[0].Blocos.Single(b => b.Rotulo == "Feriado");
         Assert.Equal(60 * GradeDaAgendaNaTela.PixelsPorMinuto - 2, bloco.Altura, 3);
         Assert.True(bloco.Bloqueado);
+    }
+
+    // D64 (homologação 19/12/2026): sem jornada declarada, as horas antes das 07:00 e a partir das 20:00 (a grade estica
+    // pelo que existe) diziam "Não cabe 30 min" sem nada marcado. Fora da janela da clínica, a hora diz isso.
+    [Fact]
+    public void Sem_jornada_a_hora_fora_da_janela_da_clinica_diz_fora_do_horario_e_nao_que_nao_cabe()
+    {
+        var amanha = Dia.AddDays(1);
+        var grade = GradeDaAgendaNaTela.Montar(Leitura([Ag(5, prof: Helena, dia: amanha), Ag(20, 30, prof: Helena, dia: amanha)]),
+            Filtro(profissional: Helena.Id, dia: amanha), Agora);
+        var vaos = grade.ColunasVisuais[0].Blocos.Where(b => b.TemVao).ToList();
+        string Rotulo(int h, int m) => vaos.Single(b => b.Celula!.Quando == amanha.ToDateTime(new TimeOnly(h, m))).Rotulo;
+
+        Assert.Equal(GradeDaAgendaNaTela.ForaDoHorarioDaClinica, Rotulo(6, 0));
+        Assert.Equal(GradeDaAgendaNaTela.ForaDoHorarioDaClinica, Rotulo(20, 0));
+        Assert.Equal("Disponível · 30 min", Rotulo(7, 0));
+        Assert.DoesNotContain(vaos, b => b.Rotulo.StartsWith("Não cabe", StringComparison.Ordinal));
     }
 
     [Fact]

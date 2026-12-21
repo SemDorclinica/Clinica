@@ -1,22 +1,20 @@
 @*
-  REPASSE MÉDICO — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por guia
-  paga, em cada convênio e tipo de guia?" — o que a clínica escrevia à mão no rodapé do
-  demonstrativo ("Amil R$ 65, Petrobras R$ 80, SulAmérica R$ 72 por consulta").
+  REGRAS DE REPASSE (até o D99, "Repasse médico") — a tabela de repasse (nov/2026). Responde "quanto cada médico recebe por sessão
+  atendida, em cada convênio, tipo de atendimento e modalidade?" — o que a clínica escrevia à mão no
+  rodapé do demonstrativo ("Amil R$ 65, Petrobras R$ 80, SulAmérica R$ 72 por consulta").
 
   Quem negocia valor com o médico é a DIREÇÃO (o perfil Gerente tem todas as permissões); quem
   fecha e paga é o FINANCEIRO. Por isso a tela é UMA, publicada pela MESMA chave
-  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Repasse médico" da Tabela de preços, no
-  Gerente, e destino do botão "Repasse médico" da tela de Repasses, no Financeiro. No Gerente
+  (ChavesSuite.RepasseMedico) nos dois lugares: aba "Regras de repasse" da Tabela de preços, no
+  Gerente, e destino do botão "Regras de repasse" do Repasse do mês, no Financeiro. No Gerente
   Geral, que carrega os dois módulos, a dedupe por chave mantém uma só.
 
   Reajuste não é edição: "Reajustar" encerra a regra atual no dia anterior e cria a nova
-  (RepasseService.ReajustarRegraAsync). O que já foi fechado não muda — cada item fechado guarda
-  a regra que valia quando entrou. Regra não se exclui daqui: DESATIVA-se (a linha fica, e o
-  item fechado que aponta para ela continua explicado).
+  (RepasseService.ReajustarRegraAsync). O que já foi apurado não muda. Regra não se exclui daqui:
+  DESATIVA-se (a linha fica, e a apuração ou o fechamento antigo que aponta para ela continua explicado).
 
-  Embaixo do cabeçalho, por médico, os convênios em que ele tem guia PAGA e conciliada sem regra
-  que a alcance (lido da prévia do repasse da competência corrente, a mesma conta da tela de
-  Repasses): é o cadastro que falta para o fechamento andar, a um clique, já preenchido.
+  Embaixo do cabeçalho, por médico, as sessões atendidas sem regra que as alcance (a mesma conta do
+  Repasse do mês): é o cadastro que falta, a um clique, já preenchido.
 
   As frases, o filtro e a situação de cada linha moram em RepasseNaTela (Application, com teste).
 *@
@@ -25,8 +23,10 @@
 @using Clinica.Application.Modelos
 
 <div class="pagina tabela-repasse @(Carregando && _lido ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Repasse médico"
-                     Subtitulo="Quanto cada médico recebe por guia paga — por convênio, tipo de guia e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
+    @* D99: o título é o nome do botão e da aba que abrem a tela ("Regras de repasse"), nas duas barras. Na v2 o
+       sobretítulo diz o setor (D48); na v1 a tela mora na Tabela de preços. *@
+    <CabecalhoPagina Sobretitulo="Tabela de preços · Repasse" Titulo="Regras de repasse"
+                     Subtitulo="Quanto cada médico recebe por sessão realizada — por convênio, tipo de atendimento e modalidade. É o que o fechamento do repasse aplica, no Financeiro.">
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Nova()"
                 title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")"><Icone Nome="mais" />Nova regra</button>
@@ -34,15 +34,15 @@
 
     @if (_semRegraFalhou)
     {
-        <div class="tabrep-faixa"><Aviso Tom="atencao" Texto="Não foi possível conferir se há guia paga sem regra nesta competência — a tabela abaixo está completa; só essa conferência ficou de fora." /></div>
+        <div class="tabrep-faixa"><Aviso Tom="atencao" Texto="Não foi possível conferir se há sessão sem regra neste mês — a tabela abaixo está completa; só essa conferência ficou de fora." /></div>
     }
     else if (_semRegra.Count > 0)
     {
-        <section class="cartao lista-cartao tabrep-sem-regra" aria-label="Guias pagas sem regra">
+        <section class="cartao lista-cartao tabrep-sem-regra" aria-label="Sessões sem regra">
             <div class="cartao-titulo">
                 <div>
-                    <h2><Icone Nome="alerta" /> Guias pagas sem regra</h2>
-                    <p>Guias que o convênio já pagou e não entram no repasse porque nenhuma regra as alcança. Cadastre e elas ficam prontas para fechar.</p>
+                    <h2><Icone Nome="alerta" /> Sessões sem regra</h2>
+                    <p>Sessões do mês que não entram no repasse porque nenhuma regra as alcança. Cadastre a regra e elas passam a contar.</p>
                 </div>
             </div>
             <div class="cartao-corpo">
@@ -53,9 +53,9 @@
                         <div class="tabrep-chips">
                             @foreach (var c in m.Convenios)
                             {
-                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.TipoGuia)"
-                                        title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de guia" : "Seu acesso não permite mexer nos repasses.")"
-                                        aria-label="@($"Cadastrar regra de {m.Profissional} para {RepasseNaTela.RotuloSemRegra(c)}")"><Icone Nome="mais" />@RepasseNaTela.RotuloSemRegra(c)</button>
+                                <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Nova(m.ProfissionalId, c.ConvenioCodigo, c.Tipo, c.PrimeiraSessao)"
+                                        title="@(PodeEditar ? "Cadastrar a regra já com o médico, o convênio e o tipo de atendimento" : "Seu acesso não permite mexer nos repasses.")"
+                                        aria-label="@($"Cadastrar regra de {m.Profissional} para {SessoesSemRegraNaTela.Rotulo(c)}")"><Icone Nome="mais" />@SessoesSemRegraNaTela.Rotulo(c)</button>
                             }
                         </div>
                     </div>
@@ -102,7 +102,7 @@
         else if (_linhas.Count == 0)
         {
             <EstadoVazio Icone="etiqueta" Titulo="@(FiltroAtivo ? "Nenhuma regra no filtro" : "Nenhuma regra de repasse cadastrada")"
-                         Descricao="@(FiltroAtivo ? "Mude o filtro ou limpe-o para ver a tabela inteira." : "Sem regra, a guia paga não entra no repasse. Comece por “Nova regra”: médico, convênio, tipo de guia e o valor por guia.")">
+                         Descricao="@(FiltroAtivo ? "Mude o filtro ou limpe-o para ver a tabela inteira." : "Sem regra, a sessão realizada não entra no repasse. Comece por “Nova regra”: médico, convênio, tipo de atendimento e o valor por atendimento.")">
                 @if (FiltroAtivo) { <button type="button" class="botao" @onclick="LimparFiltro"><Icone Nome="x" />Limpar filtro</button> }
             </EstadoVazio>
         }
@@ -114,7 +114,7 @@
                         <tr>
                             <th>Médico</th>
                             <th>Convênio</th>
-                            <th>Tipo de guia</th>
+                            <th>Tipo de atendimento</th>
                             <th>Modalidade</th>
                             <th class="direita">Repasse</th>
                             <th>Vigência</th>
@@ -145,7 +145,7 @@
                                                 title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Novo valor a partir de uma data — o que já foi fechado não muda" : "Reative a regra para reajustá-la.")"
                                                 aria-label="@($"Reajustar a regra de {l.Profissional} ({l.Convenio}, {l.TipoGuia})")"><Icone Nome="percentual" /></button>
                                         <button type="button" class="botao mini icone @(l.Regra.Ativa ? "contorno-perigo" : null)" disabled="@(!PodeEditar)" @onclick="() => AlternarAtivaAsync(l)"
-                                                title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Desativar: a regra deixa de pagar guias novas; o que já foi fechado não muda" : "Reativar a regra")"
+                                                title="@(!PodeEditar ? "Seu acesso não permite mexer nos repasses." : l.Regra.Ativa ? "Desativar: a regra deixa de pagar sessões novas; o que já foi fechado não muda" : "Reativar a regra")"
                                                 aria-label="@($"{(l.Regra.Ativa ? "Desativar" : "Reativar")} a regra de {l.Profissional} ({l.Convenio}, {l.TipoGuia})")"><Icone Nome="@(l.Regra.Ativa ? "cadeado" : "destravar")" /></button>
                                     </div>
                                 </td>
@@ -154,15 +154,16 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">A regra mais específica vence (médico + convênio + tipo de guia antes da regra geral do médico). Reajuste entra com a data em que passou a valer e encerra a anterior no dia de antes; o que já foi fechado guarda a regra que valia e nunca muda.</div>
+            <div class="rodape-lista">A regra mais específica vence (médico + convênio + tipo de atendimento antes da regra geral do médico). Reajuste entra com a data em que passou a valer e encerra a anterior no dia de antes; o que já foi fechado guarda a regra que valia e nunca muda.</div>
         }
     </section>
 </div>
 
 @if (_formulario)
 {
-    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="_preConvenio" TipoGuia="_preTipo"
-                      AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
+    @* "@" no ConvenioCodigo: num parâmetro string, sem ele o Razor passa o TEXTO "_preConvenio" (D82). *@
+    <RegraRepasseForm Regra="_editando" ProfissionalId="_preProfissional" ConvenioCodigo="@_preConvenio" TipoGuia="_preTipo"
+                      VigenteDe="_preVigenteDe" AoFechar="() => _formulario = false" AoConcluir="GravouAsync" />
 }
 @if (_reajustando is { } linha)
 {
@@ -174,7 +175,7 @@
     private IReadOnlyList<LinhaDaRegraRepasse> _linhas = [];
     private IReadOnlyList<string> _opcoesProfissional = [RepasseNaTela.TodosOsProfissionais];
     private IReadOnlyList<string> _opcoesConvenio = [RepasseNaTela.TodosOsConvenios];
-    private IReadOnlyList<ConveniosSemRegra> _semRegra = [];
+    private IReadOnlyList<SessoesSemRegraDoMedico> _semRegra = [];
     private string _profissional = RepasseNaTela.TodosOsProfissionais;
     private string _convenio = RepasseNaTela.TodosOsConvenios;
     private bool _soVigentes;
@@ -188,6 +189,7 @@
     private int? _preProfissional;
     private string? _preConvenio;
     private TipoCodigo? _preTipo;
+    private DateOnly? _preVigenteDe;
     private LinhaDaRegraRepasse? _reajustando;
 
     /// <summary>A metade visível da permissão; a que impede é o <c>Exigir</c> em cada comando.</summary>
@@ -211,7 +213,7 @@
         Carregando = true;
         var hoje = DateOnly.FromDateTime(DateTime.Today);
         IReadOnlyList<RegraRepasse>? regras = null;
-        IReadOnlyList<PreviaRepasseProfissional>? previas = null;
+        IReadOnlyList<LinhaDoRepasseDoMes>? sessoes = null;
         string? erro = null;
 
         using (var escopo = Escopo())
@@ -229,27 +231,27 @@
 
             try
             {
-                previas = await escopo.ServiceProvider.GetRequiredService<FechamentoRepasseService>()
-                    .PreviaAsync(new DateOnly(hoje.Year, hoje.Month, 1));
+                sessoes = await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                    .DoMesAsync(new DateOnly(hoje.Year, hoje.Month, 1));
             }
             catch (Exception ex)
             {
-                Clinica.Application.Diagnostico.Registrar("Blazor — guias pagas sem regra não puderam ser conferidas", ex);
+                Clinica.Application.Diagnostico.Registrar("Blazor — sessões sem regra não puderam ser conferidas", ex);
             }
             if (geracao != _geracao || Descartada) return;
         }
 
         _naoVerificado = regras is null;
         _erro = erro;
-        _todas = RepasseNaTela.Ordenar((regras ?? []).Select(r => RepasseNaTela.LinhaDe(r, hoje)));
+        _todas = RepasseNaTela.Ordenar((regras ?? []).Select(r => RepasseNaTela.LinhaDe(r, hoje, RepasseNaTela.UnidadeDaSessao)));
         _opcoesProfissional = RepasseNaTela.OpcoesDeProfissional(_todas);
         _opcoesConvenio = RepasseNaTela.OpcoesDeConvenio(_todas);
         // Atualizar não desfaz o filtro de quem está trabalhando na tabela.
         if (!_opcoesProfissional.Contains(_profissional)) _profissional = RepasseNaTela.TodosOsProfissionais;
         if (!_opcoesConvenio.Contains(_convenio)) _convenio = RepasseNaTela.TodosOsConvenios;
         Refiltrar();
-        _semRegraFalhou = previas is null;
-        _semRegra = previas is null ? [] : RepasseNaTela.SemRegra(previas);
+        _semRegraFalhou = sessoes is null;
+        _semRegra = sessoes is null ? [] : SessoesSemRegraNaTela.Agrupar(sessoes);
         _lido = true;
         Carregando = false;
     }
@@ -264,13 +266,19 @@
         Refiltrar();
     }
 
-    private void Nova(int? profissionalId = null, string? convenioCodigo = null, TipoCodigo? tipo = null)
+    /// <summary>
+    /// A Nova regra abre em branco. O atalho das Sessões sem regra abre com o médico, o convênio e o
+    /// tipo do grupo, e a vigência começa no dia da primeira sessão dele no mês (D83): começando hoje,
+    /// a regra não alcançava as sessões que pediram o atalho.
+    /// </summary>
+    private void Nova(int? profissionalId = null, string? convenioCodigo = null, TipoCodigo? tipo = null, DateOnly? vigenteDe = null)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         _editando = null;
         _preProfissional = profissionalId;
         _preConvenio = convenioCodigo;
         _preTipo = tipo;
+        _preVigenteDe = vigenteDe;
         _formulario = true;
     }
 
@@ -281,6 +289,7 @@
         _preProfissional = null;
         _preConvenio = null;
         _preTipo = null;
+        _preVigenteDe = null;
         _formulario = true;
     }
 

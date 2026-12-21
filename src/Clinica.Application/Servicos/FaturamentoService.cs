@@ -42,6 +42,33 @@ public sealed class FaturamentoService
     /// </summary>
     public static bool BaixaNoFuturo(DateOnly dataBaixa) => dataBaixa > DateOnly.FromDateTime(DateTime.Today);
 
+    /// <summary>
+    /// D28: o 2º código (eletro) só existe a partir da data prevista — atendimento + 24 h. A baixa
+    /// com data anterior é a linha errada: tira a guia de Pendências e ninguém pede o código no dia.
+    /// </summary>
+    public static string RecusaSegundoCodigoAntesDaLiberacao(DateOnly liberadoEm)
+        => $"O 2º código só é liberado a partir de {liberadoEm.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)}.";
+
+    /// <summary>O 2º código ainda não liberado na data dada (D28).</summary>
+    public static bool SegundoCodigoAindaNaoLiberado(CodigoFaturamento codigo, DateOnly data)
+        => codigo.Ordem == OrdemCodigo.Segundo && data < codigo.DataPrevistaFaturamento;
+
+    /// <summary>
+    /// D28 e D29: a conferência da data da baixa, a mesma no formulário (ANTES da pergunta de
+    /// confirmação) e no caminho único: futura, antes do atendimento, ou 2º código antes da
+    /// liberação. Nula quando a data serve.
+    /// </summary>
+    public static string? ConferirDataDaBaixa(CodigoFaturamento codigo, DateOnly dataBaixa, DateOnly hoje)
+    {
+        if (dataBaixa > hoje) return RecusaBaixaFutura;
+        if (DatasDigitadas.Conferir(dataBaixa, "a data da baixa", hoje,
+                naoAntesDe: codigo.Atendimento?.Data, nomeDoLimite: "o atendimento") is { } erro)
+            return erro;
+        return SegundoCodigoAindaNaoLiberado(codigo, dataBaixa)
+            ? RecusaSegundoCodigoAntesDaLiberacao(codigo.DataPrevistaFaturamento)
+            : null;
+    }
+
     /// <param name="guiaAns">
     /// A guia de consulta no padrão ANS conferida no formulário de baixa. OBRIGATÓRIA quando a
     /// guia a exige (<see cref="GuiaAnsNaBaixa.Exige(CodigoFaturamento)"/>: consulta da Saúde
@@ -73,6 +100,10 @@ public sealed class FaturamentoService
         DatasDigitadas.Exigir(dataBaixa, "a data da baixa", DateOnly.FromDateTime(DateTime.Today),
             naoAntesDe: codigo.Atendimento?.Data, nomeDoLimite: "o atendimento");
 
+        // D28: a linha "A faturar em <amanhã>" de Consultar guias também chega aqui.
+        if (SegundoCodigoAindaNaoLiberado(codigo, dataBaixa))
+            throw new InvalidOperationException(RecusaSegundoCodigoAntesDaLiberacao(codigo.DataPrevistaFaturamento));
+
         // Homologação 11/12/2026 (B6): a mesma pendência aberta em duas abas (ou por duas
         // faturistas) gravava duas baixas, e o número da primeira sumia — inclusive o da capa já
         // impressa. Trocar o número de uma guia baixada é o caminho do ESTORNO, que pede motivo.
@@ -103,6 +134,7 @@ public sealed class FaturamentoService
                 throw new InvalidOperationException(GuiaAnsNaBaixa.RecusaSemGuia);
             // As regras da OPERADORA (token, carteira) valem pelo catálogo, não pelo que veio do formulário.
             guiaAns = GuiaAnsNaBaixa.ComRegrasDa(guiaAns, GuiaAnsNaBaixa.OperadoraDa(codigo));
+            guiaAns = guiaAns with { Tipo = codigo.Tipo };
             var erros = GuiaAnsNaBaixa.Validar(guiaAns);
             if (erros.Count > 0)
                 throw new InvalidOperationException("A guia ANS não pode ser gravada: " + string.Join(" ", erros.Values));
@@ -191,6 +223,7 @@ public sealed class FaturamentoService
         if (SexoTravaAGuia(codigo))
             throw new InvalidOperationException(RecusaSexoAConferir(codigo.Atendimento?.Paciente?.Nome));
         guia = GuiaAnsNaBaixa.ComRegrasDa(guia, GuiaAnsNaBaixa.OperadoraDa(codigo));
+        guia = guia with { Tipo = codigo.Tipo };
         var erros = GuiaAnsNaBaixa.Validar(guia);
         if (erros.Count > 0)
             throw new InvalidOperationException("A guia ANS não pode ser gravada: " + string.Join(" ", erros.Values));

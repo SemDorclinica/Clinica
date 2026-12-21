@@ -136,7 +136,13 @@ public static class DependencyInjection
         services.AddScoped<RegularizacaoGrdService>();
         services.AddScoped<CorrecaoLancadosGrdService>();
         services.AddScoped<CustoTransacaoService>();
+        services.AddScoped<ProducaoPorAtendimentoService>();
+        services.AddScoped<EvolucaoDoAtendimentoService>();
         services.AddScoped<RentabilidadeConvenioService>();
+        services.AddScoped<PrevisaoDeRecebimentoService>();
+        services.AddScoped<ContadoresDosSetoresService>();
+        services.AddScoped<FornecedoresService>();
+        services.AddScoped<DemonstrativosService>();
         services.AddScoped<PrecoConvenioService>();
         services.AddScoped<AtendimentosPorProfissionalService>();
         services.AddScoped<RelatorioDeAtendimentosService>();
@@ -171,10 +177,11 @@ public static class DependencyInjection
         services.AddScoped<TaxaService>();
         services.AddScoped<PacoteService>();
         services.AddScoped<RepasseService>();
-        services.AddScoped<FechamentoRepasseService>();
-        services.AddScoped<RelatorioRepasseService>();
         services.AddScoped<EstoqueService>();
         services.AddScoped<MargemService>();
+        services.AddScoped<ValorDoAtendimentoService>();
+        services.AddScoped<SaudeDosPacientesService>();
+        services.AddScoped<DreGerencialService>();
         services.AddScoped<CrmNaDirecaoService>();
         // A ponte Recepção → Financeiro: depende de quatro serviços acima, e por isso
         // vem depois deles.

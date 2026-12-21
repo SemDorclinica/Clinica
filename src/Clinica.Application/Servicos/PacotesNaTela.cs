@@ -165,6 +165,13 @@ public static class PacotesNaTela
     }
 
     /// <summary>Rótulo do pacote na lista da venda: "10 sessões — 10 sessões — R$ 1.500,00".</summary>
+    /// <summary>
+    /// D121 (homologação 19/12/2026): a 1280 o select do Orçamento corta a linha do pacote, e o preço some antes de
+    /// emitir. Abaixo do campo, o pacote escolhido aparece inteiro (nome, sessões e preço), quebrando a linha se preciso.
+    /// </summary>
+    public static string? DicaDoPacoteEscolhido(IEnumerable<OpcaoDePacote> opcoes, int? escolhido)
+        => escolhido is { } id && opcoes.FirstOrDefault(o => o.Id == id) is { } o ? o.Rotulo : null;
+
     public static OpcaoDePacote OpcaoDe(PacoteCatalogo p) => new(
         p.Id,
         p.SessoesIncluidas is { } n
@@ -183,7 +190,7 @@ public static class PacotesNaTela
         if (pacote?.ValidadeDias is not { } dias) return null;
         var validoAte = dataCompra.AddDays(dias);
         if (validoAte >= hoje) return null;
-        return $"Com a compra em {dataCompra:dd/MM/yyyy} e validade de {dias} dia(s), este pacote venceu em " +
+        return $"Com a compra em {dataCompra:dd/MM/yyyy} e validade de {Contar(dias, "dia", "dias")}, este pacote venceu em " +
                $"{validoAte:dd/MM/yyyy}: ele já nasce \"Expirado\", sem poder ser usado, e a cobrança fica em aberto. " +
                "Confira a data da compra. Vender assim mesmo?";
     }
@@ -307,10 +314,14 @@ public static class PacotesNaTela
     {
         var ativos = todos.Count(v => v.Ativo);
         var emSaldo = todos.Where(v => v.Ativo).Sum(v => v.SaldoSessoes ?? 0);
+        // D10: o número decide o plural ("1 pacote vendido", "2 ativos"), sem "(s)".
         return filtroAtivo
-            ? $"{noFiltro} de {todos.Count} pacote(s) no filtro · {ativos} ativo(s) no total"
-            : $"{todos.Count} pacote(s) vendidos · {ativos} ativo(s) · {emSaldo} sessão(ões) em saldo";
+            ? $"{noFiltro} de {Contar(todos.Count, "pacote", "pacotes")} no filtro · {Contar(ativos, "ativo", "ativos")} no total"
+            : $"{Contar(todos.Count, "pacote vendido", "pacotes vendidos")} · {Contar(ativos, "ativo", "ativos")} · "
+              + $"{Contar(emSaldo, "sessão", "sessões")} em saldo";
     }
+
+    private static string Contar(int n, string um, string varios) => n == 1 ? $"1 {um}" : $"{n.ToString(PtBr)} {varios}";
 
     /// <summary>"Nenhum pacote vendido" e "nenhum bate com o filtro" são respostas diferentes.</summary>
     public static string Vazio(bool filtroAtivo) => filtroAtivo ? VazioComFiltro : VazioSemFiltro;
@@ -340,8 +351,13 @@ public static class PacotesNaTela
         return (pacote, para, resumo);
     }
 
+    /// <summary>D139: o subtítulo das Sessões do pacote, na língua de quem está no balcão.</summary>
+    public const string SubtituloDasSessoes =
+        "Aqui ficam as sessões já usadas. Devolver uma sessão ao saldo pede um motivo, e ela continua na lista, marcada como devolvida.";
+
+    // D139: dois pacotes de mesmo nome do mesmo paciente se distinguem pela compra (e pelo saldo).
     public static string PerguntaDeUsarSessao(LinhaDePacoteVendido l)
-        => $"Debitar uma sessão de \"{l.Nome}\" ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
+        => $"Debitar uma sessão de \"{l.Nome}\", comprado em {l.Compra} ({l.Paciente})? Hoje o saldo é: {l.Saldo}. "
            + "Se for engano, você mesmo pode devolvê-la hoje em Sessões do pacote.";
 
     public static string PerguntaDeCancelar(LinhaDePacoteVendido l)
@@ -379,8 +395,8 @@ public static class PacotesNaTela
 
         var resumo = pacote.Consumos.Count == 0
             ? "Este pacote ainda não debitou nenhuma sessão."
-            : $"{usadas} sessão(ões) usada(s)"
-              + (devolvidas > 0 ? $" · {devolvidas} devolvida(s) ao saldo" : string.Empty)
+            : Contar(usadas, "sessão usada", "sessões usadas")
+              + (devolvidas > 0 ? $" · {Contar(devolvidas, "devolvida", "devolvidas")} ao saldo" : string.Empty)
               + $" · situação hoje: {RotulosEnum.De(pacote.Situacao(hoje)).ToLower(PtBr)}.";
 
         return new SessoesDoPacote(linhas, saldo, resumo);
@@ -549,9 +565,11 @@ public static class PacotesNaTela
             if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra", DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
                 return dataRuim;
             var desenho = ParcelasDaVenda.Desenhar(valor.Value, dataCompra, Pagamento(escolha));
+            // D138: a prévia diz também a forma do que é pago agora ("à vista, R$ 1,00, no Pix").
+            var forma = desenho.Any(p => p.PagaAgora) && escolha.Forma is { } f ? $", em {RotulosEnum.De(f)}" : "";
             return desenho.Count == 0
                 ? "Pacote sem valor: nada a receber."
-                : "Vai gravar: " + ParcelasDaVenda.Resumir(desenho) + ".";
+                : "Vai gravar: " + ParcelasDaVenda.Resumir(desenho) + forma + ".";
         }
         catch (InvalidOperationException ex)
         {
@@ -571,23 +589,22 @@ public static class PacotesNaTela
     {
         valor = null;
         pagamento = null;
-        if (pacienteId is null)
-        {
-            erro = "Escolha o paciente que está comprando.";
-            return false;
-        }
+        // D138: o que falta de paciente, pacote e data aparece DE UMA VEZ, não um erro por clique.
+        var faltas = new List<string>();
+        if (pacienteId is null) faltas.Add("Escolha o paciente que está comprando.");
         if (pacote is null)
         {
             // Catálogo vazio não é "escolha o pacote": é "não há pacote para escolher".
-            erro = catalogoVazio
+            faltas.Add(catalogoVazio
                 ? "Não há pacote no catálogo para vender. Cadastre o primeiro — o botão está aí em cima."
-                : "Escolha o pacote.";
-            return false;
+                : "Escolha o pacote.");
         }
         if (Domain.Regras.DatasDigitadas.Conferir(dataCompra, "a data da compra",
                 DateOnly.FromDateTime(DateTime.Today)) is { } dataRuim)
+            faltas.Add(dataRuim);
+        if (faltas.Count > 0 || pacote is null)
         {
-            erro = dataRuim;
+            erro = string.Join(" ", faltas);
             return false;
         }
         try
@@ -610,6 +627,15 @@ public static class PacotesNaTela
         erro = null;
         return true;
     }
+
+    /// <summary>
+    /// D138: a dica do "Valor cobrado" bate com o campo — em branco vale o de tabela; preenchido, diz qual é o de
+    /// tabela, para a pessoa saber se mudou.
+    /// </summary>
+    public static string DicaDoValor(string? valorCobrado, decimal? valorDeTabela)
+        => string.IsNullOrWhiteSpace(valorCobrado) || valorDeTabela is null
+            ? "Em branco, vale o de tabela."
+            : $"O de tabela é {valorDeTabela.Value.ToString("C", PtBr)}; mude só se a venda for por outro valor.";
 
     /// <summary>O valor de tabela no campo, quando o pacote é escolhido (continua editável).</summary>
     public static string ParaCampo(decimal valor) => valor.ToString("0.00", PtBr);

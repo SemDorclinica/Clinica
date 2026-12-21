@@ -44,7 +44,14 @@
             {
                 <div class="secao-form rec-fech-bloco">
                     <h3>Pacote</h3>
-                    <label class="marcar"><input type="checkbox" @bind="_debitarPacote" disabled="@bloqueado" />Debitar 1 sessão do pacote</label>
+                    @if (FechamentoSessaoNaTela.JaDebitadoAMao(p) is { } jaDebitado)
+                    {
+                        <p class="rec-fech-detalhe">@jaDebitado</p>
+                    }
+                    else
+                    {
+                        <label class="marcar"><input type="checkbox" @bind="_debitarPacote" disabled="@bloqueado" />Debitar 1 sessão do pacote</label>
+                    }
                     <p class="rec-fech-detalhe">@FechamentoSessaoNaTela.RotuloDoPacote(p)</p>
                     <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar)</p>
                 </div>
@@ -82,7 +89,7 @@
                 }
                 @if (p.EhParticular)
                 {
-                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.TextoParticular</p>
+                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.TextoDoParticular(jaNoCaixa)</p>
                 }
                 @if (!PodeCaixa)
                 {
@@ -157,7 +164,7 @@
                     <Aviso Tom="erro" Texto="@FechamentoSessaoNaTela.TituloDosAvisosDe(p.EhParticular)">
                         <div class="rec-fech-avisos">
                             <ul>@foreach (var a in r.Avisos) { <li>@a</li> }</ul>
-                            <p>@FechamentoSessaoNaTela.RodapeDosAvisos</p>
+                            <p>@FechamentoSessaoNaTela.RodapeDosAvisosDe(SessaoUsuario.Atual.Pode(Permissao.VerFinanceiro))</p>
                         </div>
                     </Aviso>
                     @if (r.TemRecados)
@@ -312,7 +319,8 @@
         var decisao = FechamentoSessaoNaTela.Montar(new EntradaDoFechamento(
             AgendamentoId, _proposta.TemPacote, _debitarPacote, _gerarLancamento, _ficaAReceber,
             _valor, _forma, _parcelas, _dataPagamento, _vencimento, _adquirente, _bandeira, _categoriaId,
-            _insumos.Select(i => new InsumoDigitado(i.ItemId, i.Nome, i.Quantidade)).ToList()), out var erro);
+            _insumos.Select(i => new InsumoDigitado(i.ItemId, i.Nome, i.Quantidade)).ToList(),
+            JaNoCaixaSemForma: _proposta.EntradaSemForma is not null), out var erro);
         if (decisao is null)
         {
             _mensagem = erro;

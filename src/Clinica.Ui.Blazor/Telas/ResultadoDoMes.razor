@@ -13,8 +13,8 @@
 
   Etapa "Dinheiro" do Gerente (out/2026): a COMPETÊNCIA ao lado do caixa (o que pertence ao
   mês, recebido ou não — só o que tem lançamento, e a produção sem valor é CONTADA, nunca
-  somada a preço de tabela), e as METAS do mês na mesma aba do teto. As metas são lidas e
-  montadas como na tela de Metas (MetasNaTela.Montar); editar continua sendo lá.
+  somada a preço de tabela).
+  As metas moram só na tela Metas (QA #63: uma porta por pergunta).
 *@
 @inherits TelaBase
 @using Clinica.Application.Modelos
@@ -28,8 +28,7 @@
     <div class="abas" role="tablist">
         <button type="button" role="tab" aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => _aba = 0">Resultado</button>
         <button type="button" role="tab" aria-selected="@(_aba == 1 ? "true" : "false")" @onclick="() => _aba = 1">
-            Metas e teto @if (_estourados > 0) { <Selo Tom="perigo">@_estourados estourou</Selo> }
-            @if (_metasEmRisco > 0) { <Selo Tom="aviso">@_metasEmRisco em risco</Selo> }
+            Teto de gasto @if (_estourados > 0) { <Selo Tom="perigo">@_estourados estourou</Selo> }
         </button>
     </div>
 
@@ -125,6 +124,58 @@
                 }
             </section>
 
+            <section class="cartao cartao-corpo" aria-label="DRE gerencial pelo atendimento">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Gestão pelo atendimento</h2>
+                        <p>O que a clínica produziu, menos o repasse, menos as despesas do mês. Nunca depende da guia.</p>
+                    </div>
+                </div>
+                @if (_dreNaoVerificada)
+                {
+                    <FalhaDeLeitura Titulo="Não foi possível montar a DRE do mês"
+                                    Detalhe="@($"O resultado de caixa acima continua valendo. {_erroDre}")" AoTentarDeNovo="CarregarAsync" />
+                }
+                else if (_dre is { } d)
+                {
+                    <div class="tabela-rolagem">
+                        <table class="lista dre-tabela">
+                            <tbody>
+                                <tr><th>Produzido pelo atendimento (tabela ou balcão)</th><td class="direita numero">@Formato.Dinheiro(d.Produzido)
+                                        @if (NotaDoMesAnterior(d.Produzido, x => x.Produzido) is { } nP) { <span class="secundario">@nP</span> }</td></tr>
+                                <tr><th>(−) Repasse dos profissionais</th><td class="direita numero">@Formato.Dinheiro(d.Repasse)
+                                        @if (NotaDoMesAnterior(d.Repasse, x => x.Repasse) is { } nR) { <span class="secundario">@nR</span> }</td></tr>
+                                <tr><th>Margem de contribuição <span class="secundario">@(d.Produzido > 0m ? DreGerencialNaTela.MargemSobreProduzido(d) + " do produzido" : "sem produção no mês")</span></th>
+                                    <td class="direita numero"><span class="@(d.MargemDeContribuicao < 0 ? "negativo" : null)">@Formato.Dinheiro(d.MargemDeContribuicao)</span></td></tr>
+                                <tr><th>(−) Despesas do mês (competência)</th><td class="direita numero">@Formato.Dinheiro(d.Despesas)</td></tr>
+                                @foreach (var c in d.Categorias)
+                                {
+                                    <tr class="resultado-categoria"><th>@c.Categoria</th><td class="direita numero">@Formato.Dinheiro(c.Valor)</td></tr>
+                                }
+                                <tr><th>Resultado de gestão</th>
+                                    <td class="direita numero"><span class="@(d.Resultado < 0 ? "negativo" : "positivo")">@Formato.Dinheiro(d.Resultado)</span>
+                                        @if (NotaDoMesAnterior(d.Resultado, x => x.Resultado) is { } nRes) { <span class="secundario">@nRes</span> }</td></tr>
+                                @{ var pe = PontoDeEquilibrioNaTela.Montar(d); }
+                                <tr><th>Ponto de equilíbrio <span class="secundario">sessões para as despesas do mês</span></th>
+                                    <td class="direita numero">@PontoDeEquilibrioNaTela.Sessoes(pe.SessoesParaEmpatar)
+                                        <span class="secundario">· @pe.SessoesRealizadas realizadas@(NotaDoMesAnterior(d.SessoesRealizadas, x => x.SessoesRealizadas) is { } nSes ? $" · {nSes}" : null)</span></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (DreGerencialNaTela.SemPreco(d) is { } semPreco)
+                    {
+                        <div class="rodape-lista">@semPreco</div>
+                    }
+                    <Aviso Tom="info" Texto="@GuiaEmNaoConformidade.Aviso(d.AtendimentosComGuiaEmNaoConformidade)" />
+                    <div class="rodape-lista">@PontoDeEquilibrioNaTela.Frase(PontoDeEquilibrioNaTela.Montar(d))</div>
+                    <div class="rodape-lista">Fora desta conta: insumo e taxa de convênio (estão na Margem por sessão).</div>
+                }
+                else
+                {
+                    <div class="cartao-corpo"><Esqueleto Altura="140" /></div>
+                }
+            </section>
+
             <section class="duas-colunas">
                 <div class="cartao cartao-corpo">
                     <div class="cartao-titulo"><div><h2>De onde veio</h2><p>Entradas realizadas por categoria · @Formato.Mes(Mes)</p></div></div>
@@ -139,57 +190,6 @@
     }
     else
     {
-        @if (PodeVerMetas)
-        {
-            <section class="cartao lista-cartao" aria-label="Metas do mês">
-                <div class="cartao-titulo resultado-teto-topo">
-                    <div>
-                        <h2>Metas · @Formato.Mes(Mes)</h2>
-                        <p>@(_metasNaoVerificadas ? "Não foi possível ler as metas deste mês." : _resumoMetas)</p>
-                    </div>
-                    <button type="button" class="botao" @onclick="IrParaMetasAsync"><Icone Nome="editar" />Editar metas</button>
-                </div>
-                @if (_metasNaoVerificadas)
-                {
-                    <FalhaDeLeitura Titulo="Não foi possível ler as metas"
-                                    Detalhe="@($"A lista está vazia por falha de leitura, não por ausência de meta. {_erroMetas}")" AoTentarDeNovo="CarregarAsync" />
-                }
-                else if (_metas is null)
-                {
-                    <div class="cartao-corpo"><Esqueleto Altura="100" /></div>
-                }
-                else if (_metas.Count > 0)
-                {
-                    <div class="tabela-rolagem">
-                        <table class="lista">
-                            <thead>
-                                <tr>
-                                    <th>Meta</th>
-                                    <th class="direita" style="width:130px">Alvo</th>
-                                    <th style="width:220px">Realizado</th>
-                                    <th>Situação</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var l in _metas)
-                                {
-                                    <tr @key="l.MetaId">
-                                        <td><span class="principal">@l.Rotulo</span><span class="secundario">@l.Dono · @l.Recorte</span></td>
-                                        <td class="direita numero">@l.AlvoTexto</td>
-                                        <td>
-                                            <span class="numero">@l.RealizadoTexto</span>
-                                            @if (l.Fracao is { } f) { <div class="trilho resultado-trilho @ClasseMeta(l.Tom)"><i style="width:@N(Math.Max(f * 100, 1.5))%"></i></div> }
-                                        </td>
-                                        <td><Selo Tom="@SeloMeta(l.Tom)">@l.Situacao</Selo></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-            </section>
-        }
-
         <section class="cartao lista-cartao">
             <div class="cartao-titulo resultado-teto-topo">
                 <div>
@@ -270,15 +270,19 @@
     private bool _resultadoNaoVerificado;
     private string? _erroResultado;
 
+    private DreGerencial? _dre;
+    private DreGerencial? _dreAnterior;
+
+    // Nota de variação contra o mês anterior: sem a DRE de novembro (ou sem base), não há nota; e só em mês
+    // fechado (D164) — o mês em andamento e o que nem começou não se comparam com um mês inteiro.
+    private string? NotaDoMesAnterior(decimal atual, Func<DreGerencial, decimal> campo) =>
+        _dreAnterior is null ? null : VariacaoKpi.NotaSobreMesAnterior(atual, campo(_dreAnterior), Mes, DateOnly.FromDateTime(DateTime.Today));
+    private bool _dreNaoVerificada;
+    private string? _erroDre;
     private ResultadoPorCompetencia? _competencia;
     private bool _competenciaNaoVerificada;
     private string? _erroCompetencia;
 
-    private IReadOnlyList<LinhaMetaNaTela>? _metas;
-    private string _resumoMetas = string.Empty;
-    private int _metasEmRisco;
-    private bool _metasNaoVerificadas;
-    private string? _erroMetas;
 
     private IReadOnlyList<OrcamentoApurado>? _tetos;
     private string _resumoTetos = string.Empty;
@@ -292,8 +296,6 @@
 
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
 
-    /// <summary>As metas são do bit de indicadores, como na tela de Metas; o teto é do financeiro.</summary>
-    private static bool PodeVerMetas => Pode(Permissao.VerIndicadores);
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 
@@ -354,43 +356,46 @@
         }
         if (geracao != _geracao || Descartada) return;
 
-        // As metas, lidas e montadas exatamente como na tela de Metas: a mesma pergunta não
-        // pode ter duas respostas em duas abas.
-        IReadOnlyList<LinhaMetaNaTela>? metas = null;
-        var resumoMetas = string.Empty;
-        string? erroMetas = null;
-        if (PodeVerMetas)
+        DreGerencial? dre = null;
+        string? erroDre = null;
+        try
         {
+            using var escopo = Escopo();
+            dre = await escopo.ServiceProvider.GetRequiredService<DreGerencialService>().CalcularAsync(ano, mes);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — DRE pelo atendimento não pôde ser montada", ex);
+            erroDre = FalhaNaTela.Frase(ex);
+        }
+        if (geracao != _geracao || Descartada) return;
+
+        // A DRE do mês anterior, pelo MESMO serviço e em sequência; se falhar, some só a nota de variação.
+        DreGerencial? dreAnterior = null;
+        if (dre is not null)
+        {
+            var anterior = Mes.AddMonths(-1);
             try
             {
-                var hoje = DateOnly.FromDateTime(DateTime.Today);
                 using var escopo = Escopo();
-                var servico = escopo.ServiceProvider.GetRequiredService<MetaService>();
-                var doMes = (await servico.DoAnoAsync(ano)).Where(m => m.Mes == mes).ToList();
-                IReadOnlyList<MetaApurada> apuradas = [];
-                if (doMes.Count > 0 && MetasNaTela.ReferenciaDeApuracao(Mes, hoje) is { } referencia)
-                    apuradas = await servico.ApurarMesAsync(referencia);
-                metas = MetasNaTela.Montar(doMes, apuradas, Mes, hoje, apuracaoFalhou: false);
-                resumoMetas = MetasNaTela.Resumo(metas, Mes, apuracaoFalhou: false);
+                dreAnterior = await escopo.ServiceProvider.GetRequiredService<DreGerencialService>().CalcularAsync(anterior.Year, anterior.Month);
             }
             catch (Exception ex)
             {
-                Clinica.Application.Diagnostico.Registrar("Blazor — metas do mês não puderam ser lidas no resultado", ex);
-                erroMetas = FalhaNaTela.Frase(ex);
+                Clinica.Application.Diagnostico.Registrar("Blazor — DRE do mês anterior não pôde ser lida; a variação some", ex);
             }
             if (geracao != _geracao || Descartada) return;
         }
 
         // Tudo publicado depois do último await (parcela 62).
         _resultado = resultado;
+        _dre = dre;
+        _dreAnterior = dreAnterior;
+        _dreNaoVerificada = dre is null;
+        _erroDre = erroDre;
         _competencia = competencia;
         _competenciaNaoVerificada = competencia is null;
         _erroCompetencia = erroCompetencia;
-        _metas = metas;
-        _resumoMetas = resumoMetas;
-        _metasEmRisco = metas?.Count(l => l.EmRisco) ?? 0;
-        _metasNaoVerificadas = PodeVerMetas && metas is null;
-        _erroMetas = erroMetas;
         _resultadoNaoVerificado = resultado is null;
         _erroResultado = erroResultado;
         _tetos = tetos;
@@ -483,27 +488,6 @@
             Notificacoes.Erro(FalhaNaTela.Frase(ex));
         }
     }
-
-    private async Task IrParaMetasAsync()
-    {
-        if (!await Host.NavegarAsync("metas"))
-            Notificacoes.Info("A tela de Metas não está disponível para o seu acesso.");
-    }
-
-    private static string SeloMeta(TomDaMeta t) => t switch
-    {
-        TomDaMeta.Sucesso => "sucesso",
-        TomDaMeta.Aviso => "aviso",
-        TomDaMeta.Perigo => "perigo",
-        _ => "neutro"
-    };
-
-    private static string ClasseMeta(TomDaMeta t) => t switch
-    {
-        TomDaMeta.Aviso => "atencao",
-        TomDaMeta.Perigo => "estourou",
-        _ => string.Empty
-    };
 
     private static string Classe(GravidadeDoTeto g) => g switch
     {

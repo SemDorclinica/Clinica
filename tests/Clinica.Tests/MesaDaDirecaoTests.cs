@@ -17,8 +17,8 @@ public sealed class MesaDaDirecaoTests
         IReadOnlyList<AlertaDirecao>? alertas = null, decimal? anterior = 75_000m) =>
         new(Hoje, entradas, 62_840m, anterior,
             new ResumoContas(0, 0, 0, 0, 0), new ResumoRecebiveis(0, 0, 0, null),
-            0, 0, 0, 0, 0, 0, 0,
-            metas ?? [], 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0,
+            metas ?? [], 0, 0, 0, 0, 0, 0,
             alertas ?? [], []);
 
     private static MetaApurada MetaFaturamento(decimal alvo, decimal? realizado, decimal? projecao, int? profissional = null, string? segmento = null) =>
@@ -88,8 +88,9 @@ public sealed class MesaDaDirecaoTests
 
         Assert.Equal([AssuntoDirecao.GlosasAVencer, AssuntoDirecao.ProntuarioEmAberto, AssuntoDirecao.MetaEmRisco],
             pauta.Select(i => i.Assunto));
-        Assert.Equal("faturamento-gerencial", pauta[0].ChaveDestino);
-        Assert.Equal("consultorio-meu-dia", pauta[1].ChaveDestino);
+        Assert.Equal("faturamento-glosas", pauta[0].ChaveDestino); // D1: Glosas e recursos
+        // D153: a pauta leva à mesma lista do cartão "Sessões sem evolução" (a da clínica).
+        Assert.Equal("agenda-sem-evolucao", pauta[1].ChaveDestino);
         Assert.Equal("metas", pauta[2].ChaveDestino);
     }
 
@@ -133,43 +134,34 @@ public sealed class MesaDaDirecaoTests
         Assert.Null(lista[2].Ocupacao);
     }
 
+    /// <summary>
+    /// O cartão "Guias a pedir ao paciente" (D152): o número é o de HOJE — o de Guias › Pendências e baixas,
+    /// vencidas e as que vencem hoje —, e a nota diz quantas o Mês ainda acrescenta, de prazo futuro. A guia
+    /// paga sem baixa continua a pedir (ela também está em Pendências e baixas); a de prazo depois do mês, não.
+    /// </summary>
     [Fact]
-    public void Convenios_vem_pelo_bruto_e_a_fracao_liquida_desconta_a_retencao()
+    public void Guias_a_pedir_contam_hoje_e_a_nota_diz_o_que_o_mes_acrescenta()
     {
-        var lista = MesaDaDirecaoNaTela.Convenios(
-        [
-            new RentabilidadeConvenio("amil", "Amil", 10, 10, 9_540m, 860m, 1, 30),
-            new RentabilidadeConvenio("unimed", "Unimed", 30, 28, 24_400m, 1_400m, 2, 40),
-            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0, 0m, 0m, 0, null)
-        ]);
-        Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
-        Assert.Equal(23_000m / 24_400m, (decimal)lista[0].FracaoLiquida!.Value, 3);
+        var hoje = new DateOnly(2026, 12, 17);
+        var guias = new List<GuiaDetalhada>
+        {
+            G(1, false, 0m, hoje.AddDays(-3)),          // a pedir, prazo vencido
+            G(2, false, 0m, hoje.AddDays(2)),           // no prazo: só o Mês acrescenta
+            G(3, false, 0m, hoje.AddDays(20)),          // prazo depois do mês: fora
+            G(4, false, 100m, hoje.AddDays(-1)),        // paga sem baixa: a pedir, vencida
+        };
+
+        var conta = MesaDaDirecaoNaTela.GuiasAPedir(guias, hoje);
+
+        Assert.Equal(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje).Count, conta.Total);
+        Assert.Equal(2, conta.Total);
+        Assert.Equal(2, conta.ComPrazoVencido);
+        Assert.Equal(1, conta.AindaNoPrazo);
+        Assert.Equal("2 com prazo vencido · mais 1 no prazo até o fim do mês", conta.Nota);
+        Assert.Equal("Paga · falta a baixa", PendenciasDoMes.FraseDoPrazo(PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje).Single(p => p.Guia.Guia.CodigoId == 4)));
     }
 
-    [Fact]
-    public void Convenio_com_guia_sem_valor_aparece_com_o_numero_de_guias()
-    {
-        // Rodada 2 (R9-A7): 90 guias "A faturar" sem preço viravam "Nenhuma guia de convênio atendida".
-        var lista = MesaDaDirecaoNaTela.Convenios(
-        [
-            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("amil", "Amil", 1, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("nada", "Sem movimento", 0, 0, 0m, 0m, 0, null)
-        ]);
-        Assert.Equal(["Unimed", "Amil"], lista.Select(c => c.Convenio));
-        Assert.Equal("90 guias sem valor", lista[0].Valor);
-        Assert.Equal("1 guia sem valor", lista[1].Valor);
-        Assert.Equal(1.0, MesaDaDirecaoNaTela.Barra(lista[0], lista), 3);
-        Assert.Equal(1.0 / 90, MesaDaDirecaoNaTela.Barra(lista[1], lista), 3);
-
-        // Com bruto, o bruto manda na ordem e na barra; quem não tem valor fica depois, com a barra vazia.
-        var mista = MesaDaDirecaoNaTela.Convenios(
-        [
-            new RentabilidadeConvenio("unimed", "Unimed", 90, 0, 0m, 0m, 0, null),
-            new RentabilidadeConvenio("amil", "Amil", 10, 10, 9_540m, 860m, 1, 30)
-        ]);
-        Assert.Equal(["Amil", "Unimed"], mista.Select(c => c.Convenio));
-        Assert.Equal(0.0, MesaDaDirecaoNaTela.Barra(mista[1], mista), 3);
-        Assert.StartsWith("R$", mista[0].Valor);
-    }
+    private static GuiaDetalhada G(int id, bool baixada, decimal recebido, DateOnly prazo) =>
+        new(new GuiaNaPrevisao(id, "Unimed", baixada, recebido, null, null, 80m),
+            new DateOnly(2026, 12, 10), "Paciente Fictício", "recepcao", "Sessão", prazo);
 }

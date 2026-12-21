@@ -103,16 +103,22 @@
                     @if (_desfecho is { } escolhido)
                     {
                         <div class="campos acomp-detalhes">
-                            <Campo Rotulo="Por onde foi" Classe="largo"
-                                   Dica="@(ConversaDoAcompanhamento.ExigeCanal(escolhido) ? null : "Pode ser sem contato — a resposta do plano, uma decisão da gestão.")">
-                                <div class="segmentado acomp-canais" role="group" aria-label="Canal do contato">
+                            @* D92: o grupo de botões não vai dentro do <label> do Campo — o label dava ao primeiro botão
+                               o nome "Por onde foi Canal do contato". Mesmo desenho do Campo, com o nome no grupo. *@
+                            <div class="campo-bloco largo">
+                                <span class="campo-rotulo" aria-hidden="true">Por onde foi</span>
+                                <div class="segmentado acomp-canais" role="group" aria-label="Por onde foi">
                                     @* "Sem contato" só onde o desfecho admite — para "não respondeu" ele seria a resposta errada já marcada. *@
                                     @foreach (var (canal, rotulo) in Canais.Where(c => c.Canal is not null || !ConversaDoAcompanhamento.ExigeCanal(escolhido)))
                                     {
                                         <button type="button" aria-pressed="@Bool(_canal == canal)" @onclick="() => _canal = canal">@rotulo</button>
                                     }
                                 </div>
-                            </Campo>
+                                @if (!ConversaDoAcompanhamento.ExigeCanal(escolhido))
+                                {
+                                    <span class="campo-dica">Pode ser sem contato — a resposta do plano, uma decisão da gestão.</span>
+                                }
+                            </div>
                             @if (escolhido != DesfechoContato.NaoQuerVoltar)
                             {
                                 <Campo Rotulo="Próximo contato" Obrigatorio="@(escolhido == DesfechoContato.PediuOutraData)"

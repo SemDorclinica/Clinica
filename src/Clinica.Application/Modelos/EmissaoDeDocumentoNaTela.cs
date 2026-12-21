@@ -38,6 +38,17 @@ public static class EmissaoDeDocumentoNaTela
         => $"Por que o documento {numero} ({rotulo}) está sendo cancelado? "
            + "Ele continua na lista, marcado como cancelado — a via impressa não desaparece por ser apagada do sistema.";
 
+    /// <summary>
+    /// A confirmação de "Tirar do ar" (o par do "Renovar link"): o QR impresso que o paciente levou
+    /// para de abrir na hora, e o documento continua guardado. Mora aqui para a tela Blazor e a ponte
+    /// não terem duas frases.
+    /// </summary>
+    public static string PerguntaDoTirarDoAr(string numero)
+        => $"Tirar do ar o link de {numero}?\n\n"
+           + "O QR impresso que o paciente levou para a farmácia para de abrir "
+           + "imediatamente. O documento e a assinatura continuam guardados, e o "
+           + "link pode voltar depois pelo \"Renovar link\".";
+
     /// <summary>Os tipos que se escrevem à mão — a régua de abas do topo da folha.</summary>
     public static IReadOnlyList<TipoDocumentoClinico> Tipos { get; } =
     [
@@ -142,6 +153,13 @@ public static class EmissaoDeDocumentoNaTela
         => numeroAnterior is { Length: > 0 }
             ? $"Nº gerado ao emitir · substitui o {numeroAnterior}"
             : "Nº gerado ao emitir";
+
+    /// <summary>
+    /// D117 (homologação 19/12/2026): a janela fica aberta depois de Emitir, e a folha continuava "Nº gerado ao emitir".
+    /// Emitido, o cabeçalho mostra o número dado; "Novo documento" e "Com o mesmo texto" voltam ao "Nº gerado ao emitir".
+    /// </summary>
+    public static string NumeroDaFolha(string? numeroAnterior, string? numeroEmitido)
+        => numeroEmitido is { Length: > 0 } ? $"Nº {numeroEmitido}" : NumeroDaFolha(numeroAnterior);
 
     /// <summary>
     /// "Paciente · da sessão de hoje, 14h00 · nova versão do 2026/0003 — ele será cancelado ao
@@ -883,12 +901,22 @@ public sealed class RascunhoDeDocumento
         return documento;
     }
 
-    private static TimeOnly? LerHora(string? texto, string qual)
+    /// <summary>
+    /// D124 (homologação 19/12/2026): Chegada e Saída entendem a hora como o Marcar entende ("1100", "14", "14h30",
+    /// "9:5"), pela mesma <see cref="AtendimentoDoBalcaoNaTela.NormalizarHora"/>. "25:99" continua recusado com a frase.
+    /// </summary>
+    public static TimeOnly? LerHora(string? texto, string qual)
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
-        if (TimeOnly.TryParse(texto, out var hora)) return hora;
+        if (AtendimentoDoBalcaoNaTela.NormalizarHora(texto) is { } normal
+            && TimeOnly.TryParseExact(normal, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var hora))
+            return hora;
         throw new InvalidOperationException($"A hora de {qual} não foi entendida — use 14:30.");
     }
+
+    /// <summary>D124: ao sair do campo, a hora digitada vira HH:mm; o que não é hora fica como está (a emissão diz por quê).</summary>
+    public static string? HoraAoSairDoCampo(string? texto) => AtendimentoDoBalcaoNaTela.NormalizarHora(texto) ?? texto;
 
     // ===================== os modelos =====================
 

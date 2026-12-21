@@ -158,11 +158,11 @@
                     </Campo>
                     <Campo Rotulo="Hora">
                         <input id="agf-hora" class="campo" maxlength="5" inputmode="numeric" placeholder="HH:mm"
-                               value="@_hora" @oninput="e => TrocarHora(e.Value?.ToString())" />
+                               @bind:get="_hora" @bind:set="TrocarHora" @bind:event="oninput" />
                     </Campo>
                     <Campo Rotulo="Duração (min)" Dica="@AgendamentoNaTela.DicaDuracao">
                         <input id="agf-duracao" class="campo" maxlength="4" inputmode="numeric"
-                               value="@_duracao" @oninput="e => TrocarDuracao(e.Value?.ToString())" />
+                               @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" />
                     </Campo>
                 </div>
 
@@ -1007,8 +1007,8 @@
         AgendamentoNaTela.TentarMontarDataHora(_data, _hora, out var dataHora);
         // R1-A6/R2-A1/R31-A1: dia que já passou pede confirmação (só quando a data é nova ou mudou).
         if ((_estadoAoAbrir is null || _estadoAoAbrir.DataHora.Date != dataHora.Date)
-            && LimitesDaMarcacao.PerguntaDataPassada(dataHora, HoraDaClinica.Agora()) is { } perguntaPassada
-            && !await Dialogos.ConfirmarAsync("Data que já passou", perguntaPassada, confirmar: "Marcar mesmo assim", voltar: "Corrigir a data"))
+            && LimitesDaMarcacao.PerguntaDataPassada(dataHora, HoraDaClinica.Agora(), remarcar: Edicao) is { } perguntaPassada
+            && !await Dialogos.ConfirmarAsync("Data que já passou", perguntaPassada, confirmar: LimitesDaMarcacao.RotuloDataPassada(Edicao), voltar: "Corrigir a data"))
             return;
         var duracao = AgendamentoNaTela.DuracaoInformada(_duracao);
         var especialidade = EhConsulta ? _especialidade?.Codigo : null;

@@ -12,6 +12,8 @@
 .rec-grade .grupo-em-atendimento{--cor-grupo:var(--acento);--fundo-grupo:var(--acento-suave)}
 .rec-grade .grupo-atendido{--cor-grupo:var(--sucesso-forte);--fundo-grupo:var(--sucesso-suave)}
 .rec-grade .grupo-cancelado,.rec-grade .grupo-faltou{--cor-grupo:var(--erro);--fundo-grupo:var(--erro-suave)}
+/* D59 (homologação 19/12/2026): o cancelado não pode depender só da cor — o nome sai riscado, como no Dia. */
+.rec-grade .rg-cartao.grupo-cancelado .rg-titulo{text-decoration:line-through}
 .rec-grade .grupo-substituido{--cor-grupo:var(--texto-secundario);--fundo-grupo:var(--superficie-hover)}
 
 /* ---------- O "Mais ações" do cabeçalho ---------- */
@@ -31,6 +33,15 @@
 .rg-campo{display:flex;flex-direction:column;gap:var(--space-1);width:200px;min-width:0}
 .rg-largo{width:260px}
 .rg-curto{width:110px}
+/* A 1024 os quatro campos e o "Próximas vagas" passavam da linha por ~30 px e o botão caía sozinho
+   para baixo (dez/2026). Abaixo de 960 px de cartão os campos encolhem; abaixo de ~850 a quebra é a
+   de sempre. A pergunta é ao CARTÃO, e não à janela: no app a navegação lateral come a largura. */
+.rg-filtros{container:rg-filtros / inline-size}
+@container rg-filtros (max-width:960px){
+  .rg-campo{width:170px}
+  .rg-largo{width:220px}
+  .rg-curto{width:96px}
+}
 
 /* ---------- As faixas de aviso (disponibilidade não verificada; filtro sem resultado) ---------- */
 .rg-faixa{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
@@ -76,7 +87,10 @@
 /* ---------- O cartão central ---------- */
 .rg-centro{display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden}
 .rg-barra{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3);border-bottom:1px solid var(--borda)}
-.rg-data{width:150px}
+/* `.campo` (clinica.css) vem DEPOIS de todo CSS de tela e o `input[type=date].campo` do responsivo
+   comum tem (0,2,1): seletor de UMA classe aqui perde o empate e o campo fica com 100% da linha —
+   a data empurrava as setas para linhas próprias e cada combo ocupava uma linha (dez/2026). */
+.rg-barra .campo.rg-data{width:150px}
 .rg-atualizar{margin-left:auto}
 .rg-pedidos{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
   margin:var(--space-3) var(--space-3) 0;padding:var(--space-2) var(--space-3);
@@ -85,7 +99,7 @@
 .rg-busca{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);border-bottom:1px solid var(--borda)}
 .rg-busca-linha{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 .rg-campo-busca{flex:1 1 220px;min-width:0}
-.rg-combo{width:230px;max-width:100%}
+.campo.rg-combo{width:230px;max-width:100%}
 .rg-situacoes{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .rg-pilula{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 var(--space-3);border-radius:var(--radius-pilula);
   border:1px solid var(--borda);background:var(--superficie);color:var(--cinza-700);font-weight:500;cursor:pointer;
@@ -196,8 +210,12 @@
 /* ---------- Próximas vagas ---------- */
 .rg-vagas h2{margin:0;font-size:var(--text-h3-size)}
 .rg-vagas-lista{display:flex;flex-direction:column;gap:var(--space-2);margin:var(--space-2) 0}
-.rg-vaga{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:var(--space-2) var(--space-3);text-align:left}
+/* D41 (homologação 19/12/2026): com o mesmo peso, a .botao (altura 36px) do clinica.css vencia e a
+   segunda linha ("Até … · escolher horário") saía do cartão. Preso à .botao, o cartão cresce com as duas. */
+.botao.rg-vaga{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:var(--space-2) var(--space-3);text-align:left}
 .rg-estado-vagas{font-size:var(--text-small-size)}
+/* Varredura 1024 (dez/2026): o "Ver mais dias e horários" quebrava em duas linhas na coluna de 264 px. */
+.rg-vagas>.botao{width:100%;justify-content:center;white-space:nowrap}
 
 /* Consultar elegibilidade a partir da agenda (nov/2026): a lista do dia e a consulta escolhida. */
 .ea-lista{list-style:none;margin:var(--space-3) 0;padding:0;display:flex;flex-direction:column;gap:var(--space-1);

@@ -960,7 +960,8 @@ public sealed class AtendimentoService
 
     /// <summary>O aviso do lançamento particular. Público para o casal juntar os dois num só (CasalNaTela.AvisosDoCasal).</summary>
     public const string AvisoParticular =
-        "Atendimento PARTICULAR: não há guia a faturar. O registro da sessão fica, e a cobrança é no caixa.";
+        // D141: a sessão de pacote não se cobra no caixa — sai do saldo do pacote.
+        "Atendimento PARTICULAR: não há guia a faturar. O registro da sessão fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.";
 
     /// <summary>O começo do aviso de renovação da consulta — é informação, não alerta (AtendimentoDoBalcaoNaTela.TomDoAviso).</summary>
     public const string PrefixoRenovacao = "Renovação registrada:";

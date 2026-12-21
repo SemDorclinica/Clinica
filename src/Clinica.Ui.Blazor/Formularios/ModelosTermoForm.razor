@@ -90,7 +90,7 @@
                                 @foreach (var d in _declaracoes)
                                 {
                                     <li @key="d">
-                                        <input class="campo" maxlength="300" aria-label="Declaração" value="@d.Texto" @oninput="@(e => d.Texto = e.Value?.ToString() ?? string.Empty)" />
+                                        <input class="campo" maxlength="300" aria-label="Declaração" @bind="d.Texto" @bind:event="oninput" />
                                         <button type="button" class="botao mini icone contorno-perigo" title="Remover a declaração do modelo" aria-label="Remover a declaração"
                                                 @onclick="() => _declaracoes.Remove(d)"><Icone Nome="lixo" /></button>
                                     </li>

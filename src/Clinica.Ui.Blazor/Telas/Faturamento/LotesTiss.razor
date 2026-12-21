@@ -20,7 +20,7 @@
 
 <div class="pagina @(Carregando && _lotes.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Faturamento · TISS" Titulo="Guias TISS — lotes"
-                     Subtitulo="Gere o lote (XML padrão TISS 4.01) com as guias baixadas ainda não exportadas, marque o envio à operadora (protocolo) e registre o retorno do demonstrativo — glosas entram no Controle de glosas com prazo de recurso. Dados do prestador e códigos TUSS ficam em Configurações.">
+                     Subtitulo="@($"Gere o lote (XML padrão TISS 4.01) com as guias baixadas ainda não exportadas, marque o envio à operadora (protocolo) e registre o retorno do demonstrativo — glosas entram no Controle de glosas com prazo de recurso. Dados do prestador e códigos TUSS ficam em {ParametrosService.OndeFicamPrestadorECodigosTuss}; o TUSS da eletroacupuntura, na Tabela de preço do convênio.")">
         <button type="button" class="botao" title="Ler os lotes de novo (F5)" @onclick="() => CarregarAsync()">
             <Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -106,7 +106,7 @@
                             <tr @key="l.Id">
                                 <td class="direita numero nao-quebra">@l.Numero.ToString("000000")</td>
                                 <td><span class="principal" title="@l.Operadora">@l.Operadora</span></td>
-                                <td class="nao-quebra">@Formato.Data(l.DataGeracao)</td>
+                                <td class="nao-quebra">@Formato.DataOuTraco(l.DataGeracao)</td>
                                 <td class="direita numero">@l.Guias</td>
                                 <td>
                                     <Selo Tom="@TomDe(l.Status)">@RotuloDe(l.Status)</Selo>
@@ -114,13 +114,13 @@
                                     @if (l.Guias == 0) { <Selo Tom="aviso">Lote vazio</Selo> }
                                 </td>
                                 <td>
-                                    @(l.DataEnvio is { } e ? Formato.Data(e) : "—")
+                                    @Formato.DataOuTraco(l.DataEnvio)
                                     @if (!string.IsNullOrWhiteSpace(l.Protocolo))
                                     {
                                         <span class="secundario fat-tiss-protocolo" title="@($"Protocolo da operadora: {l.Protocolo}")">@l.Protocolo</span>
                                     }
                                 </td>
-                                <td class="nao-quebra">@(l.DataRetorno is { } r ? Formato.Data(r) : "—")</td>
+                                <td class="nao-quebra">@Formato.DataOuTraco(l.DataRetorno)</td>
                                 <td class="direita numero"><span class="@(l.Glosadas > 0 ? "fat-tiss-glosadas" : null)">@l.Glosadas</span></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
@@ -136,8 +136,15 @@
                                                     title="@(PodeGerenciar ? "Registrar o demonstrativo de análise da operadora" : "Seu acesso não permite registrar o retorno do lote.")"
                                                     @onclick="() => AbrirRetorno(l)" aria-label="Registrar retorno"><Icone Nome="entrada" /><span class="rotulo-largo">Registrar retorno</span></button>
                                         }
-                                        <button type="button" class="botao mini icone" title="Baixar novamente o XML deste lote (2ª via)"
-                                                aria-label="Baixar novamente o XML deste lote (2ª via)" disabled="@(_baixando == l.Id)"
+                                        @* D74: o lote enviado (também o processado) pode ter o protocolo corrigido, com auditoria. *@
+                                        @if (l.Status != StatusLoteTiss.Gerado)
+                                        {
+                                            <button type="button" class="botao mini icone" disabled="@(!PodeGerenciar)"
+                                                    title="@(PodeGerenciar ? "Corrigir o protocolo da operadora" : "Seu acesso não permite corrigir o protocolo do lote.")"
+                                                    aria-label="Corrigir o protocolo da operadora" @onclick="() => AbrirProtocolo(l)"><Icone Nome="editar" /></button>
+                                        }
+                                        <button type="button" class="botao mini icone" title="@ExportacaoLoteTiss.RotuloDaSegundaVia"
+                                                aria-label="@ExportacaoLoteTiss.RotuloDaSegundaVia" disabled="@(_baixando == l.Id)"
                                                 @onclick="() => BaixarXmlAsync(l)"><Icone Nome="baixar" /></button>
                                     </div>
                                 </td>
@@ -154,6 +161,11 @@
 @if (_envio is { } envio)
 {
     <EnvioLoteForm LoteId="envio.Id" NumeroLote="envio.Numero" AoFechar="() => _envio = null" AoConcluir="EnviadoAsync" />
+}
+@if (_protocolo is { } corrigir)
+{
+    <EnvioLoteForm LoteId="corrigir.Id" NumeroLote="corrigir.Numero" SoProtocolo="true" ProtocoloAtual="@corrigir.Protocolo"
+                   AoFechar="() => _protocolo = null" AoConcluir="ProtocoloCorrigidoAsync" />
 }
 @if (_retorno is { } retorno)
 {
@@ -182,6 +194,7 @@
     private int _geracao;
 
     private LinhaLote? _envio;
+    private LinhaLote? _protocolo;
     private LinhaLote? _retorno;
 
     /// <summary>Metade VISÍVEL da permissão: o lote é o que SAI da clínica para a operadora.</summary>
@@ -282,12 +295,19 @@
 
             // Pré-validação: operadoras rejeitam lotes com dados obrigatórios em branco.
             var dados = await parametros.ObterPrestadorAsync();
+            // Bloqueio (não é aviso): eletro sem o TUSS próprio não vai ao lote, e nenhum lote é criado.
+            if (TissExportService.BloqueiosDoLote(candidatas, dados) is { Count: > 0 } bloqueios)
+            {
+                await Dialogos.AvisoAsync("Lote bloqueado", string.Join("\n", bloqueios));
+                Mensagem("Exportação bloqueada — nenhum lote foi criado.", "atencao");
+                return;
+            }
             var pendencias = tiss.ValidarPrestador(dados, candidatas.Select(c => c.Tipo))
                 .Concat(ExportacaoLoteTiss.CriticasDasGuias(candidatas)).ToList();
             if (pendencias.Count > 0 &&
                 !await Dialogos.ConfirmarAsync("Dados incompletos para o TISS", ExportacaoLoteTiss.ConfirmacaoDePendencias(pendencias), perigoso: true))
             {
-                Mensagem("Exportação cancelada — complete as Configurações.", "atencao");
+                Mensagem($"Exportação cancelada — complete em {ParametrosService.OndeFicamPrestadorECodigosTuss}.", "atencao");
                 return;
             }
 
@@ -324,7 +344,8 @@
             {
                 // O registro ANS é o DA OPERADORA quando o catálogo o tem; sem ele, o global.
                 var registro = CatalogoConvenios.RegistroAns(grupo.ConvenioCodigo) ?? dados.RegistroAnsOperadora;
-                var lote = await lotes.CriarAsync(_inicio, _fim, registro, Operador, convenioCodigo: grupo.ConvenioCodigo);
+                var lote = await lotes.CriarAsync(_inicio, _fim, registro, Operador, convenioCodigo: grupo.ConvenioCodigo,
+                    somenteCodigos: grupo.Modelo is null ? null : grupo.Guias.Select(g => g.Id).ToHashSet());
                 if (lote is null) continue; // outra máquina exportou estas guias no meio-tempo
 
                 var xml = tiss.GerarLoteXml(lote.Codigos.ToList(), dados.ComRegistroAns(registro), lote.Numero.ToString());
@@ -343,7 +364,7 @@
                 if (ExportacaoLoteTiss.ProblemasDoLote(lote.Numero, grupo.Nome, problemas) is { } aviso)
                     avisos.Add(aviso);
 
-                gerados.Add($"nº {lote.Numero} — {grupo.Nome}, {lote.Codigos.Count} guia(s)");
+                gerados.Add(ExportacaoLoteTiss.LoteGerado(lote.Numero, grupo.Nome, lote.Codigos.Count));
             }
 
             Mensagem(ExportacaoLoteTiss.MensagemDeGerados(gerados, arquivoUnico ?? pastaDestino!),
@@ -409,6 +430,19 @@
     private void AbrirEnvio(LinhaLote l)
     {
         if (Exigir(Permissao.GerenciarLotesTiss, "registrar o envio do lote")) _envio = l;
+    }
+
+    private void AbrirProtocolo(LinhaLote l)
+    {
+        if (Exigir(Permissao.GerenciarLotesTiss, "corrigir o protocolo do lote")) _protocolo = l;
+    }
+
+    private async Task ProtocoloCorrigidoAsync()
+    {
+        var numero = _protocolo?.Numero;
+        _protocolo = null;
+        Notificacoes.Sucesso($"Protocolo do lote nº {numero} corrigido.");
+        await CarregarAsync();
     }
 
     private async Task EnviadoAsync()

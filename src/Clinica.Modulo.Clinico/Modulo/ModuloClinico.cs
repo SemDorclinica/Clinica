@@ -56,6 +56,8 @@ public sealed class ModuloClinico : IModuloApp
     /// "quinta está cheia?". A recepção tem visão de semana desde a parcela 26.
     /// </summary>
     public const string ChaveMinhaSemana = ChavesSuite.ConsultorioSemana;
+    public const string ChaveSemanaDaEquipe = ChavesSuite.AgendaSemanaDaEquipe;
+    public const string ChaveSemEvolucaoDaEquipe = ChavesSuite.AgendaSemEvolucao;
 
     /// <summary>
     /// Prescrições. O fluxo de emissão existia inteiro e a única porta estava no módulo da
@@ -275,6 +277,19 @@ public sealed class ModuloClinico : IModuloApp
         {
             Chave = ChaveMinhaSemana, Rotulo = "Minha semana", Glifo = "\uE8BD", Icone = "semana",
             Grupo = GrupoSidebar.Gestao, Requer = Permissao.VerAgenda
+        },
+        // As PORTAS DA EQUIPE das duas telas acima (D69, homologação de 19/12/2026): a Agenda da Recepção
+        // e a da Gestão as mostram como abas, e o "Ver sessões" da Mesa abre a segunda. Mesma tela, outra
+        // chave: pelo Clínico a lista é a de quem entrou; por aqui, a da clínica inteira.
+        new ItemMenuModulo
+        {
+            Chave = ChaveSemanaDaEquipe, Rotulo = "Semana da equipe", Glifo = "\uE8BD", Icone = "semana",
+            Grupo = GrupoSidebar.Gestao, Requer = Permissao.VerAgenda, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveSemEvolucaoDaEquipe, Rotulo = "Sess\u00F5es sem evolu\u00E7\u00E3o da equipe", Glifo = "\uE73E", Icone = "cheque",
+            Grupo = GrupoSidebar.Gestao, Requer = Permissao.VerProntuario, Oculto = true
         },
         new ItemMenuModulo
         {
@@ -559,6 +574,8 @@ public sealed class ModuloClinico : IModuloApp
         ChaveExames => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PedidosDeExame), servicos),
         ChaveRegistrosPendentes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SessoesSemEvolucao), servicos),
         ChaveMinhaSemana => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MinhaSemana), servicos),
+        ChaveSemanaDaEquipe => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SemanaDaEquipe), servicos),
+        ChaveSemEvolucaoDaEquipe => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SessoesSemEvolucaoDaEquipe), servicos),
         ChaveMedicamentos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Medicamentos), servicos),
         ChavePrescricoes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrescricoesEDocumentos), servicos), // a central com a aba "Para assinar" (nov/2026)
         ChavePrescricaoInfusao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrescricaoDeInfusao), servicos),

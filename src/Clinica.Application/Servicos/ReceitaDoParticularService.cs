@@ -65,7 +65,7 @@ public sealed class ReceitaDoParticularService
             if (valor is not { } v || v <= 0) return null;
 
             var lancamento = Montar(atendimento.PacienteId, paciente?.Nome,
-                dia, atendimento.ModalidadeCodigo, atendimento.Modalidade, v);
+                dia, atendimento.ModalidadeCodigo, atendimento.Modalidade, v, TimeOnly.FromDateTime(ag.DataHora));
             lancamento.AgendamentoId = ag.Id == 0 ? null : ag.Id;
             if (ag.Id == 0) lancamento.Agendamento = ag;
             if (atendimento.Id != 0) lancamento.AtendimentoId = atendimento.Id;
@@ -149,7 +149,8 @@ public sealed class ReceitaDoParticularService
         if (valor <= 0) return null;
         if ((await _repo.EntradasDoHorarioAsync(ag.Id, ct)).Count > 0) return null;
         if (atendimento.Id != 0 && await TemEntradaAsync(atendimento.Id, ct)) return null;
-        var lancamento = Montar(atendimento.PacienteId, nome, atendimento.Data, atendimento.ModalidadeCodigo, atendimento.Modalidade, valor);
+        var lancamento = Montar(atendimento.PacienteId, nome, atendimento.Data, atendimento.ModalidadeCodigo, atendimento.Modalidade, valor,
+            TimeOnly.FromDateTime(ag.DataHora));
         if (parceiro is not null)
             lancamento.Descricao = Modelos.CasalNaAgenda.DescricaoDaEntrada(lancamento.Descricao, nome, parceiro);
         lancamento.AgendamentoId = ag.Id == 0 ? null : ag.Id;
@@ -199,7 +200,8 @@ public sealed class ReceitaDoParticularService
             lista.Add(new(s.AtendimentoId, horario?.Id, s.PacienteId, s.Paciente, s.Data, s.ModalidadeNome, valor, procedencia));
             if (aplicar && valor is { } v && v > 0)
             {
-                var l = Montar(s.PacienteId, s.Paciente, s.Data, s.ModalidadeCodigo, s.Modalidade, v);
+                var l = Montar(s.PacienteId, s.Paciente, s.Data, s.ModalidadeCodigo, s.Modalidade, v,
+                    horario is null ? null : TimeOnly.FromDateTime(horario.DataHora));
                 l.AtendimentoId = s.AtendimentoId; l.AgendamentoId = horario?.Id;
                 await _repo.AdicionarLancamentoAsync(l, ct);
             }
@@ -209,11 +211,11 @@ public sealed class ReceitaDoParticularService
     }
 
     static LancamentoFinanceiro Montar(int pacienteId, string? nome, DateOnly dia, string? modalidadeCodigo,
-        ModalidadeAtendimento modalidade, decimal valor) => new()
+        ModalidadeAtendimento modalidade, decimal valor, TimeOnly? hora) => new()
     {
         Data = dia,
         Tipo = TipoLancamento.Entrada,
-        Descricao = FinanceiroService.DescricaoDaSessao(dia, CatalogoModalidades.Nome(modalidadeCodigo, modalidade), nome ?? "(paciente)"),
+        Descricao = FinanceiroService.DescricaoDaSessao(dia, CatalogoModalidades.Nome(modalidadeCodigo, modalidade), nome ?? "(paciente)", hora),
         Valor = valor,
         Status = StatusLancamento.Realizado,
         DataPagamento = dia,

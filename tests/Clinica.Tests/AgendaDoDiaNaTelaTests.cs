@@ -53,6 +53,36 @@ public class AgendaDoDiaNaTelaTests
         => AgendaDoDiaNaTela.Montar(d ?? Dados([a]), Agora).Single();
 
     [Fact]
+    public void D141_a_agenda_mostra_o_saldo_do_pacote_e_nao_fala_de_convenio_nem_de_Finalizar_no_particular()
+    {
+        // 0 de 10 usadas: o saldo é 10 — "pacote 0/10" se lia como pacote zerado.
+        var comPacote = Ag(9);
+        comPacote.Particular = true;
+        var linha = Uma(comPacote, Dados([comPacote], pacotes: new() { [comPacote.PacienteId] = (0, 10) }));
+        Assert.Contains("pacote: 10 de 10 sessões", linha.Contexto);
+        Assert.Contains("Pacote: 10 de 10 sessões", linha.Detalhe);
+        Assert.DoesNotContain("0/10", linha.Contexto + linha.Detalhe);
+
+        // Particular: o menu e o título não pedem para conferir convênio.
+        Assert.Equal("Conferir pacote e avisos…", AgendaDoDiaNaTela.Rotulo(AcaoDaLinhaAgenda.ConferirConvenio, linha));
+        Assert.DoesNotContain("convênio", AgendaDoDiaNaTela.TituloDaConferencia(linha));
+        var doConvenio = Uma(Ag(10));
+        Assert.Equal("Conferir convênio e cota…", AgendaDoDiaNaTela.Rotulo(AcaoDaLinhaAgenda.ConferirConvenio, doConvenio));
+
+        // O selo de "última do pacote" fala do mesmo saldo.
+        var ultima = Ag(11);
+        var comUltima = Uma(ultima, Dados([ultima], pacotes: new() { [ultima.PacienteId] = (9, 10) }));
+        Assert.Contains(comUltima.Selos, s => s.Dica.StartsWith("Pacote: 1 de 10 sessões"));
+
+        // O Marcar cita o botão que existe, e o aviso do particular não diz "cobrança no caixa" a quem tem pacote.
+        var nota = MarcacaoDoBalcaoNaTela.NotaSobOBotao(particular: true, debitaDoPacote: true, guiaNaMarcacao: false);
+        Assert.DoesNotContain("Finalizar", nota);
+        Assert.Contains("“Debitar pacote”", nota);
+        Assert.Contains("pacote", AtendimentoService.AvisoParticular);
+        Assert.DoesNotContain("a cobrança é no caixa", AtendimentoService.AvisoParticular);
+    }
+
+    [Fact]
     public void R17_A1_chegada_duplicada_ou_muito_antes_do_horario_pergunta()
     {
         var p = new Paciente { Id = 77, Nome = "Fictício 5" };

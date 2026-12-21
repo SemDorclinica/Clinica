@@ -281,7 +281,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
             if(string.IsNullOrWhiteSpace(pedido.MotivoRetificacao) && primeira is not null &&
                 (primeira.HoraRealizacao!=pedido.Hora || (primeira.DataRealizacao??DateOnly.FromDateTime(primeira.RegistradoEm))!=pedido.Data))
                 throw ErroFormularioTablet.Criar("Use a mesma data e hora do primeiro item desta infusão.");
-            var autor=new IdentificacaoExecutante(u.Id,u.Nome,u.Profissional!.RegistroConselho,u.Profissional.Cpf);autor.Exigir("registrar a execução");
+            var autor=new IdentificacaoExecutante(u.Id,IdentificacaoExecutante.NomeNoRegistro(u.Nome,u.Profissional?.Nome),u.Profissional!.RegistroConselho,u.Profissional.Cpf);autor.Exigir("registrar a execução");
             if(string.IsNullOrWhiteSpace(pedido.MotivoRetificacao))await checagem.ChecarAsync(pedido.ItemId,pedido.Situacao,pedido.Hora,autor,pedido.Justificativa,pedido.AlergiaObservada,pedido.ConfirmouAlergia,ct,pedido.Data);
             else await checagem.RetificarAsync(pedido.ItemId,pedido.Situacao,pedido.Hora,autor,pedido.MotivoRetificacao,pedido.Justificativa,pedido.ConfirmouAlergia,ct,pedido.Data);
             return new ResultadoEnfermagemTablet(id,p.Situacao.ToString());
@@ -295,7 +295,7 @@ public sealed partial class PostoTabletService(ClinicaDbContext db, IClinicaRepo
         {
             var p=await repo.ObterPrescricaoInternaAsync(id,ct)??throw new RecursoClinicoIndisponivel();
             if(Versao(p)!=pedido.Versao)throw new ConflitoClinicoTablet("A infusão mudou. Atualize antes de encerrar.");
-            var autor=new IdentificacaoExecutante(u.Id,u.Nome,u.Profissional!.RegistroConselho,u.Profissional.Cpf);autor.Exigir("encerrar a execução");
+            var autor=new IdentificacaoExecutante(u.Id,IdentificacaoExecutante.NomeNoRegistro(u.Nome,u.Profissional?.Nome),u.Profissional!.RegistroConselho,u.Profissional.Cpf);autor.Exigir("encerrar a execução");
             p=await checagem.EncerrarAsync(id,autor,ct);return new ResultadoEnfermagemTablet(id,p.Situacao.ToString());
         },ct);
     }

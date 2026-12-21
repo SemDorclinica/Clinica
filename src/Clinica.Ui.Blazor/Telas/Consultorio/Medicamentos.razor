@@ -27,7 +27,7 @@
     <section class="cartao lista-cartao con-lista">
         <div class="cartao-corpo med-barra">
             <input class="campo med-busca" type="search" placeholder="Buscar nome, princípio ativo, apresentação ou fabricante…"
-                   aria-label="Buscar medicamento" value="@_termo" @oninput="e => _termo = e.Value?.ToString()" />
+                   aria-label="Buscar medicamento" @bind="_termo" @bind:event="oninput" />
             @if (_carregou) { <span class="secundario">@Resumo</span> }
         </div>
         @if (_naoVerificado)

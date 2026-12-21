@@ -256,7 +256,7 @@ app.Use(async(ctx,next)=>
         if(e is DbUpdateException persistencia)
             app.Logger.LogError("Falha de persistência do portal. Código {Codigo}; referência {Referencia}.",
                 FalhaPersistenciaTablet.Codigo(persistencia) ?? "indisponivel",ctx.TraceIdentifier);
-        await ctx.Response.WriteAsJsonAsync(new {erro=e switch {
+        await ctx.Response.WriteAsJsonAsync(CorpoDoErroTablet.De(e switch {
             // Rodada 2 (R7-D1): fora do login não houve senha nenhuma digitada; "usuário ou senha não conferem" fazia
             // quem voltou ao posto com o acesso vencido achar que errou a senha.
             UnauthorizedAccessException when !ctx.Request.Path.StartsWithSegments("/api/entrar")=>"Seu acesso expirou ou foi encerrado. Entre de novo.",
@@ -267,7 +267,7 @@ app.Use(async(ctx,next)=>
             AntiforgeryValidationException=>"A proteção da página expirou. Atualize antes de continuar.",
             DbUpdateException falha=>FalhaPersistenciaTablet.Mensagem(falha),
             InvalidOperationException validacao when ErroFormularioTablet.EhPublico(validacao)=>validacao.Message,
-            _=>"Confira os dados informados."}});
+            _=>"Confira os dados informados."}, e));
     }
     catch(Exception) when(!ctx.RequestAborted.IsCancellationRequested)
     {
@@ -324,6 +324,9 @@ app.MapPost("/api/entrar",async(HttpContext ctx,Entrada pedido,AcessoService ace
     // Homologação 11/12/2026 (G2-A4): com a senha CERTA e a troca pendente, a resposta era a mesma
     // da senha errada — a direção achava que tinha digitado errado e a pessoa nova não entrava.
     if(resultado.Sucesso && resultado.Usuario is { DeveTrocarSenha: true }) return Results.Json(new {erro=AcessoAoPortal.SenhaProvisoria},statusCode:403);
+    // D22 (homologação 18/12/2026): senha CERTA de um perfil sem porta no portal (ex.: Financeiro) recebia
+    // a mesma resposta da senha errada. A senha errada continua sem revelar nada.
+    if(resultado.Sucesso && resultado.Usuario is { } semPorta && !svc.PodeEntrar(semPorta)) return Results.Json(new {erro=AcessoAoPortal.SemPortaNoPortal},statusCode:403);
     if(!resultado.Sucesso || resultado.Usuario is not { } u || !svc.PodeEntrar(u)) throw new UnauthorizedAccessException();
     // O aparelho ganha identidade aqui; ela sozinha não abre nada — é a âncora da sessão e da confiança.
     var dispositivo=DispositivoRegistrado(ctx);
@@ -411,8 +414,13 @@ app.MapPost("/api/sair",async(HttpContext ctx,PortalTabletService svc,ClinicaDbC
 {
     var s=await Sessao(ctx,svc,false);
     if(s.Modo=="paciente") await svc.EncerrarAsync(s,false,null,ctx.RequestAborted);
-    s.Modo="revogada"; s.ExpiraEm=svc.Agora;
-    await db.SaveChangesAsync(ctx.RequestAborted); ctx.Response.Cookies.Delete(cookieSessao,Cookie(0));
+    // D81 (dez/2026): revogar grava pelo Id, sem conferir a Versao lida, porque o pedido é o mesmo de quem ganhou a
+    // corrida. Dois Sair juntos da mesma sessão (o clique repetido, o Sair por inatividade em duas abas) davam 409 e
+    // "Falha de persistência do portal" no registro ao segundo, para uma sessão que o primeiro já tinha encerrado.
+    var agora=svc.Agora; var versao=Guid.NewGuid();
+    await db.SessoesTablet.Where(x=>x.Id==s.Id).ExecuteUpdateAsync(x=>x.SetProperty(p=>p.Modo,"revogada")
+        .SetProperty(p=>p.ExpiraEm,agora).SetProperty(p=>p.Versao,versao),ctx.RequestAborted);
+    ctx.Response.Cookies.Delete(cookieSessao,Cookie(0));
     return Results.NoContent();
 });
 app.MapPost("/api/retornar-equipe",async(HttpContext ctx,PortalTabletService svc)=>

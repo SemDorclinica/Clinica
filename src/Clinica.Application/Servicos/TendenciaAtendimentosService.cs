@@ -82,6 +82,15 @@ public sealed record PainelTendencia(
     IReadOnlyList<LinhaTendencia> Linhas,
     IReadOnlyList<DateOnly> MesesDaSerie)
 {
+    /// <summary>
+    /// D160: o último dia do período escolhido que entrou na conta. Igual ao <c>Filtro.Fim</c> quando o
+    /// período já terminou; HOJE quando ele ainda corre — e aí o anterior é só o mesmo trecho dele.
+    /// </summary>
+    public DateOnly AtualAte { get; init; } = Filtro.Fim;
+
+    /// <summary>O período escolhido ainda não terminou: a comparação é só do trecho que já passou.</summary>
+    public bool EmCurso => AtualAte < Filtro.Fim;
+
     public double? VariacaoTotal => TendenciaAtendimentos.Variacao(TotalAtual, TotalAnterior);
     public IReadOnlyList<LinhaTendencia> EmAlta => Linhas.Where(l => l.Situacao is SituacaoTendencia.EmAlta or SituacaoTendencia.Nova).ToList();
     public IReadOnlyList<LinhaTendencia> EmBaixa => Linhas.Where(l => l.Situacao is SituacaoTendencia.EmBaixa or SituacaoTendencia.Sumiu).ToList();
@@ -120,9 +129,29 @@ public static class TendenciaAtendimentos
 
     public const int MesesDaSerie = 6;
 
-    public static (DateOnly Inicio, DateOnly Fim) PeriodoAnterior(DateOnly inicio, DateOnly fim)
+    /// <summary>
+    /// O período de comparação. Com <paramref name="hoje"/> DENTRO do período (ele ainda corre), o anterior é
+    /// só o MESMO TRECHO dele — do início ao mesmo número de dias (D160: de 19/12 a 31/12, em 19/12, comparava
+    /// um dia de movimento com 13 dias inteiros e dava "▼ 89,6%"). Período todo no passado: o anterior inteiro.
+    /// </summary>
+    public static (DateOnly Inicio, DateOnly Fim) PeriodoAnterior(DateOnly inicio, DateOnly fim, DateOnly? hoje = null)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
+        var (antIni, antFim) = PeriodoAnteriorInteiro(inicio, fim);
+        if (hoje is { } h && h >= inicio && h < fim)
+        {
+            var trecho = antIni.AddDays(h.DayNumber - inicio.DayNumber);
+            return (antIni, trecho < antFim ? trecho : antFim);
+        }
+        return (antIni, antFim);
+    }
+
+    /// <summary>O último dia que conta no período escolhido: hoje, enquanto ele corre (D160).</summary>
+    public static DateOnly AtualAte(DateOnly inicio, DateOnly fim, DateOnly? hoje)
+        => hoje is { } h && h >= inicio && h < fim ? h : fim;
+
+    private static (DateOnly Inicio, DateOnly Fim) PeriodoAnteriorInteiro(DateOnly inicio, DateOnly fim)
+    {
         // Mês cheio compara com o mês cheio anterior (30 contra 31 dias não importa aqui;
         // importa que "setembro" seja setembro inteiro). Outros recortes: mesmo nº de dias.
         if (inicio.Day == 1 && fim == inicio.AddMonths(1).AddDays(-1))
@@ -178,10 +207,12 @@ public static class TendenciaAtendimentos
     /// Monta o quadro. <paramref name="fatos"/> cobre do início da série (seis meses antes
     /// do fim) ao fim do período — quem chama lê UMA vez e esta função recorta.
     /// </summary>
-    public static PainelTendencia Montar(FiltroTendencia filtro, IReadOnlyList<FatoTendencia> fatos)
+    public static PainelTendencia Montar(FiltroTendencia filtro, IReadOnlyList<FatoTendencia> fatos, DateOnly? hoje = null)
     {
         var (inicio, fim) = filtro.Fim < filtro.Inicio ? (filtro.Fim, filtro.Inicio) : (filtro.Inicio, filtro.Fim);
-        var (antIni, antFim) = PeriodoAnterior(inicio, fim);
+        var (antIni, antFim) = PeriodoAnterior(inicio, fim, hoje);
+        // D160: enquanto o período corre, só o trecho que já passou entra — dos dois lados.
+        var ate = AtualAte(inicio, fim, hoje);
         var meses = Enumerable.Range(0, MesesDaSerie)
             .Select(i => new DateOnly(fim.Year, fim.Month, 1).AddMonths(i - MesesDaSerie + 1))
             .ToList();
@@ -194,14 +225,14 @@ public static class TendenciaAtendimentos
 
         decimal Somar(IEnumerable<FatoTendencia> fs, DateOnly a, DateOnly b) => fs.Where(f => f.Dia >= a && f.Dia <= b).Sum(f => f.Valor);
 
-        var totalAtual = Somar(validos, inicio, fim);
+        var totalAtual = Somar(validos, inicio, ate);
         var totalAnterior = Somar(validos, antIni, antFim);
 
         var linhas = grupos
             .Select(g =>
             {
                 var fs = g.Select(x => x.Fato).ToList();
-                var atual = Somar(fs, inicio, fim);
+                var atual = Somar(fs, inicio, ate);
                 var anterior = Somar(fs, antIni, antFim);
                 var serie = meses.Select(m => Somar(fs, m, m.AddMonths(1).AddDays(-1))).ToList();
                 return new LinhaTendencia(
@@ -216,7 +247,7 @@ public static class TendenciaAtendimentos
             .ToList();
 
         return new PainelTendencia(filtro with { Inicio = inicio, Fim = fim }, antIni, antFim,
-            totalAtual, totalAnterior, linhas, meses);
+            totalAtual, totalAnterior, linhas, meses) { AtualAte = ate };
     }
 
     /// <summary>A frase do topo da tela: o que subiu e o que caiu, com nomes.</summary>
@@ -262,7 +293,7 @@ public sealed class TendenciaAtendimentosService
             ? await FatosDeReceitaAsync(desde, fim, ct)
             : await FatosDeSessoesAsync(desde, fim, ct);
 
-        return TendenciaAtendimentos.Montar(filtro, fatos);
+        return TendenciaAtendimentos.Montar(filtro, fatos, DateOnly.FromDateTime(DateTime.Today));
     }
 
     /// <summary>

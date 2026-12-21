@@ -105,8 +105,33 @@ public sealed class InfusaoExternaNaTela
     public void EscolherSessao(OpcaoSessaoInfusao? sessao)
     {
         Sessao = sessao;
-        if (sessao?.MedicoId is { } medico) Medico = Medicos.FirstOrDefault(m => m.Id == medico);
+        var (medico, aviso) = MedicoDaSessao(sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId);
+        Medico = medico;
+        if (aviso is not null) Mensagem = aviso;
     }
+
+    /// <summary>D105: a frase de quando a sessão escolhida é de quem está registrando.</summary>
+    public const string SessaoDeQuemRegistra =
+        "Esta sessão é sua, e quem registra não valida o próprio registro. O médico escolhido continua; troque-o se for outro.";
+
+    /// <summary>
+    /// D105: a sessão traz o médico dela só quando ele está na lista de quem valida. A sessão de quem registra (que não
+    /// está na lista, porque ninguém valida o próprio registro) ou de quem não valida MANTÉM o médico escolhido; antes
+    /// ela o limpava sem aviso. Para a sessão de quem registra, a tela diz por quê.
+    /// </summary>
+    public static (Profissional? Medico, string? Aviso) MedicoDaSessao(OpcaoSessaoInfusao? sessao,
+        IReadOnlyList<Profissional> medicos, Profissional? atual, int? profissionalDeQuemRegistra)
+    {
+        if (sessao?.MedicoId is not { } id) return (atual, null);
+        if (medicos.FirstOrDefault(m => m.Id == id) is { } daSessao) return (daSessao, null);
+        return (atual, id == profissionalDeQuemRegistra ? SessaoDeQuemRegistra : null);
+    }
+
+    /// <summary>D105: "10:00 · sessão #332 · Dr. Fulano" — a sessão diz de quem é (sem nome, sem o "·" pendurado).</summary>
+    public static string RotuloDaSessao(DateTime quando, int id, string? profissional)
+        => string.IsNullOrWhiteSpace(profissional)
+            ? $"{quando:HH:mm} · sessão #{id}"
+            : $"{quando:HH:mm} · sessão #{id} · {profissional}";
 
     private async Task CarregarSessoesAsync()
     {
@@ -115,13 +140,15 @@ public sealed class InfusaoExternaNaTela
         try
         {
             using var scope = _escopos.CreateScope();
-            var sessoes = await scope.ServiceProvider.GetRequiredService<IClinicaRepositorio>()
-                .AgendamentosDoPacienteNoDiaAsync(_pacienteId, DateOnly.FromDateTime(data));
+            var repo = scope.ServiceProvider.GetRequiredService<IClinicaRepositorio>();
+            var sessoes = await repo.AgendamentosDoPacienteNoDiaAsync(_pacienteId, DateOnly.FromDateTime(data));
+            // D105: a leitura do dia não traz o profissional; o nome vem do cadastro (mesmo escopo, em sequência).
+            var nomes = (await repo.ProfissionaisAsync()).ToDictionary(p => p.Id, p => p.Rotulo);
             if (geracao != _geracao) return;
             Sessoes.Clear();
             Sessoes.Add(new(null, null, "Registro avulso do paciente"));
             foreach (var a in sessoes.Where(a => a.Status is StatusAgendamento.Agendado or StatusAgendamento.Realizado))
-                Sessoes.Add(new(a.Id, a.ProfissionalId, $"{a.DataHora:HH:mm} · sessão #{a.Id} · {a.Profissional?.Rotulo}"));
+                Sessoes.Add(new(a.Id, a.ProfissionalId, RotuloDaSessao(a.DataHora, a.Id, a.Profissional?.Rotulo ?? (a.ProfissionalId is { } pid ? nomes.GetValueOrDefault(pid) : null))));
             EscolherSessao(Sessoes.FirstOrDefault(s => s.Id == _sessaoInicial) ?? Sessoes[0]);
         }
         catch (Exception ex) { if (geracao == _geracao) Mensagem = ex.Message; }

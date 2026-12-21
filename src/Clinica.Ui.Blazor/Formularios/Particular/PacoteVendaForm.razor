@@ -20,13 +20,16 @@
 *@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
+@inject FormulariosDoPaciente Formularios
 
 <Modal Titulo="Vender pacote" Largura="grande" AoFechar="AoFechar"
        Subtitulo="O valor vem do catálogo e continua editável: desconto no balcão é regra, não exceção. Sessões e validade são copiadas do pacote escolhido.">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Paciente" Obrigatorio="true" Classe="largo" Erro="@_erroPaciente">
-                <SeletorDePaciente Selecionado="_paciente" SelecionadoChanged="TrocarPaciente" Placeholder="Buscar por nome ou CPF" />
+                @* D138: quem procura e não acha cadastra ali mesmo, no MESMO cadastro do balcão, e quem nasce já fica escolhido. *@
+                <SeletorDePaciente Selecionado="_paciente" SelecionadoChanged="TrocarPaciente" Placeholder="Buscar por nome ou CPF"
+                                   AoCadastrar="@(PodeCadastrar ? EventCallback.Factory.Create<string>(this, CadastrarPacienteAsync) : default)" />
             </Campo>
         </div>
 
@@ -63,7 +66,7 @@
             <Campo Rotulo="Data da compra">
                 <input type="date" class="campo" @bind="_dataCompra" />
             </Campo>
-            <Campo Rotulo="Valor cobrado" Dica="Em branco, vale o de tabela.">
+            <Campo Rotulo="Valor cobrado" Dica="@PacotesNaTela.DicaDoValor(_valorCobrado, _pacote?.Valor)">
                 <input class="campo valor" @bind="_valorCobrado" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="Ex.: 1.500,00" />
             </Campo>
         </div>
@@ -102,12 +105,10 @@
         @if (PacotesNaTela.EhCartao(_forma))
         {
             <div class="campos tres">
-                <Campo Rotulo="Maquininha / contrato">
-                    <input class="campo" @bind="_adquirente" @bind:event="oninput" maxlength="60" />
-                </Campo>
-                <Campo Rotulo="Bandeira">
-                    <input class="campo" @bind="_bandeira" @bind:event="oninput" maxlength="40" />
-                </Campo>
+                @* D137: a maquininha e a bandeira saem da MESMA lista do Financeiro que o Receber e o Concluir
+                   atendimento usam (EscolhaDaMaquininha); o texto livre gravava um nome que a taxa não achava. *@
+                <EscolhaDaMaquininha Catalogo="_maquininhas" Data="_dataCompra"
+                                     @bind-Adquirente="_adquirente" @bind-Bandeira="_bandeira" />
                 @if (PacotesNaTela.EhCredito(_forma))
                 {
                     <Campo Rotulo="Parcelas na maquininha">
@@ -152,6 +153,7 @@
     private Paciente? _paciente;
     private IReadOnlyList<OpcaoDePacote> _opcoes = [];
     private OpcaoDePacote? _pacote;
+    private IReadOnlyList<TaxaCartao>? _maquininhas;
     private bool _lendoCatalogo = true, _catalogoVazio, _cadastrando;
     private DateOnly _dataCompra = DateOnly.FromDateTime(DateTime.Today);
     private string? _valorCobrado, _observacoes, _entrada, _adquirente, _bandeira;
@@ -164,6 +166,7 @@
     private bool _mensagemEhErro = true, _ocupado;
 
     private static bool PodeVender => SessaoUsuario.Atual.PodeAlgum(PacotesNaTela.QuemVende);
+    private static bool PodeCadastrar => SessaoUsuario.Atual.Pode(Permissao.EditarPaciente);
 
     private PacotesNaTela.EscolhaDePagamento Escolha => new(
         _aVista, _forma, _adquirente, _bandeira, _parcelasCartao, _entrada, _parcelas, _primeiroVencimento);
@@ -174,6 +177,16 @@
     {
         _paciente = Paciente;
         await LerCatalogoAsync();
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            _maquininhas = await escopo.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync(somenteAtivas: true);
+        }
+        catch (Exception ex)
+        {
+            // Sem a lista, volta o texto livre: a leitura auxiliar não trava a venda.
+            Clinica.Application.Diagnostico.Registrar("Blazor — venda de pacote: maquininhas do Financeiro não puderam ser lidas", ex);
+        }
     }
 
     private async Task LerCatalogoAsync()
@@ -198,6 +211,39 @@
     {
         _paciente = p;
         _erroPaciente = null;
+    }
+
+    /// <summary>
+    /// "Cadastrar paciente" da busca sem resultado (D138): o cadastro do balcão (FormulariosDoPaciente), com o que foi
+    /// digitado já no campo; gravado, o paciente novo fica escolhido na venda, sem perder o pacote e o pagamento.
+    /// </summary>
+    private async Task CadastrarPacienteAsync(string termo)
+    {
+        _erroPaciente = null;
+        if (!PodeCadastrar)
+        {
+            _erroPaciente = "Seu acesso não permite cadastrar paciente.";
+            return;
+        }
+        var (nome, telefone, documento) = CadastroPacienteNaTela.PreenchimentoDaBusca(termo);
+        if (await Formularios.CadastrarAsync(telefone, nome, documento) is not { } novo)
+        {
+            if (!Formularios.Disponivel) _erroPaciente = FormulariosDoPaciente.Indisponivel;
+            return;
+        }
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            if (await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(novo.Id) is { } paciente)
+                TrocarPaciente(paciente);
+            else
+                _erroPaciente = "O paciente foi cadastrado, mas não pôde ser aberto aqui — busque pelo nome.";
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — venda de pacote: paciente recém-cadastrado não pôde ser lido", ex);
+            _erroPaciente = "O paciente foi cadastrado, mas não pôde ser aberto aqui — busque pelo nome.";
+        }
     }
 
     private void TrocarPacote(ChangeEventArgs e)

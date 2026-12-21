@@ -116,6 +116,18 @@ public class PacotesNaTelaTests
     // ---------------------------------------------------------------- vendidos
 
     [Fact]
+    public void D10_o_pagamento_do_pacote_conta_parcelas_sem_parenteses()
+    {
+        SaldoPacote Com(int abertas, int vencidas) => new(5, 7, "Fictícia", "10 sessões", TipoPacote.Sessoes, StatusPacote.Ativo,
+            10, 3, 7, 1500m, new DateOnly(2026, 9, 1), null)
+        { ValorPago = 500m, ValorAReceber = 1000m, ParcelasEmAberto = abertas, ParcelasVencidas = vencidas };
+
+        Com(1, 1).PagamentoRotulo.Should().EndWith("a receber (1 parcela, 1 vencida)");
+        Com(2, 0).PagamentoRotulo.Should().EndWith("a receber (2 parcelas)");
+        Com(3, 2).PagamentoRotulo.Should().EndWith("a receber (3 parcelas, 2 vencidas)");
+    }
+
+    [Fact]
     public void Linha_vendida_escreve_situacao_pelo_rotulo_e_marca_parcela_vencida()
     {
         var saldo = new SaldoPacote(5, 7, "Maria", "10 sessões", TipoPacote.Sessoes, StatusPacote.Ativo,
@@ -145,8 +157,10 @@ public class PacotesNaTelaTests
     public void Resumo_diz_que_esta_filtrado_e_os_totais_sao_os_da_carteira()
     {
         var todos = new[] { Vendido("A", true, 3, 1), Vendido("B", true, null, 2), Vendido("C", false, 9, 3) };
-        PacotesNaTela.Resumo(todos, 3, false).Should().Be("3 pacote(s) vendidos · 2 ativo(s) · 3 sessão(ões) em saldo");
-        PacotesNaTela.Resumo(todos, 1, true).Should().Be("1 de 3 pacote(s) no filtro · 2 ativo(s) no total");
+        PacotesNaTela.Resumo(todos, 3, false).Should().Be("3 pacotes vendidos · 2 ativos · 3 sessões em saldo");
+        PacotesNaTela.Resumo(todos, 1, true).Should().Be("1 de 3 pacotes no filtro · 2 ativos no total");
+        // D10: um só, no singular.
+        PacotesNaTela.Resumo(todos.Take(1).ToList(), 1, false).Should().Be("1 pacote vendido · 1 ativo · 3 sessões em saldo");
     }
 
     [Fact]
@@ -180,7 +194,7 @@ public class PacotesNaTelaTests
         s.Linhas[1].Situacao.Should().Be("devolvida ao saldo — não veio");
         s.Linhas[2].Origem.Should().Be("atendimento #77 · por ana");
         s.Saldo.Should().Be("8 de 10 sessões");
-        s.Resumo.Should().Be("2 sessão(ões) usada(s) · 1 devolvida(s) ao saldo · situação hoje: ativo.");
+        s.Resumo.Should().Be("2 sessões usadas · 1 devolvida ao saldo · situação hoje: ativo.");
         s.Resumo.Should().NotContain("Ativo", "o enum cru não vai para a tela (o WPF escrevia 'situação hoje: Ativo')");
     }
 
@@ -280,6 +294,30 @@ public class PacotesNaTelaTests
         // Em branco, vale o de TABELA — o mesmo que a venda grava.
         PacotesNaTela.Previa(null, 900m, Hoje, APrazo("100", "4")).Should().StartWith("Vai gravar: entrada")
             .And.Contain("4 parcelas");
+    }
+
+    [Fact]
+    public void D138_vender_pacote_diz_o_que_falta_de_uma_vez_e_a_previa_diz_total_parcela_e_forma()
+    {
+        var ptBr = new System.Globalization.CultureInfo("pt-BR");
+        var antes = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = ptBr;
+        try
+        {
+            // Os campos que faltam aparecem juntos.
+            PacotesNaTela.ConferirVenda(null, null, false, null, Hoje, AVista(), out _, out _, out var erro).Should().BeFalse();
+            erro.Should().Contain("Escolha o paciente").And.Contain("Escolha o pacote");
+
+            // A prévia diz o valor de cada parcela, o total e a forma do que é pago agora.
+            PacotesNaTela.Previa("1000", null, Hoje, APrazo(null, "2")).Should()
+                .Contain("2 parcelas de R$ 500,00 (total R$ 1.000,00)");
+            PacotesNaTela.Previa("1", null, Hoje, AVista(FormaPagamento.Pix)).Should().Be("Vai gravar: à vista, R$ 1,00, em PIX.");
+
+            // A dica bate com o campo.
+            PacotesNaTela.DicaDoValor(null, 1000m).Should().Be("Em branco, vale o de tabela.");
+            PacotesNaTela.DicaDoValor("1000,00", 1000m).Should().NotContain("Em branco").And.Contain("R$ 1.000,00");
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = antes; }
     }
 
     [Fact]

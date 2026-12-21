@@ -10,6 +10,12 @@ public sealed record PilulaDeHorario(TimeOnly Hora, bool Ocupada)
     public string Dica => Ocupada
         ? $"{Rotulo} já tem paciente com este profissional — dá para marcar assim mesmo (a agenda avisa, não impede)"
         : $"{Rotulo} livre";
+
+    /// <summary>
+    /// O nome que o leitor de tela lê (D42, homologação 19/12/2026): o "ocupado" era só o tracejado,
+    /// e quem não enxerga a borda ouvia "10:00" na hora que já tem paciente.
+    /// </summary>
+    public string NomeAcessivel => Ocupada ? $"{Rotulo}, ocupado" : Rotulo;
 }
 
 /// <summary>

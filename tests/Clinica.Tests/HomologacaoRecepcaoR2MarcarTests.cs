@@ -249,7 +249,7 @@ public class HomologacaoRecepcaoR2MarcarTests : IDisposable
     public void R8_D5_e_Clinico_R8_A6_a_nota_do_pacote_nao_fala_de_caixa_e_aponta_a_escolha_no_Finalizar()
     {
         var nota = MarcacaoDoBalcaoNaTela.NotaSobOBotao(particular: true, debitaDoPacote: true, guiaNaMarcacao: false);
-        nota.Should().Be("Atendimento particular com pacote: nada é debitado agora. No Finalizar da sessão, "
+        nota.Should().Be("Atendimento particular com pacote: nada é debitado agora. Depois da sessão, no “Debitar pacote” da Agenda, "
                          + "“Debitar 1 sessão do pacote” vem marcado — desmarque para cobrar avulso.");
         nota.Should().NotContain("caixa");
         MarcacaoDoBalcaoNaTela.NotaSobOBotao(true, false, false).Should().Be(AtendimentoDoBalcaoNaTela.NotaDoParticular);

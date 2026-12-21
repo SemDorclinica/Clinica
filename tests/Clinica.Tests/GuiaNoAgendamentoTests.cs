@@ -387,23 +387,23 @@ public class GuiaNoAgendamentoTests : IDisposable
         await _db.SaveChangesAsync();
         await LigarChaveAsync();
 
-        var quando = SemanaQueVem;
+        // Uma hora atrás: sessão de dia que ainda não chegou não se conclui (D132), e o que se prova aqui é a presença.
+        var quando = HoraDaClinica.Agora().AddHours(-1);
         var ag = await _agenda.AgendarAsync(
             pacienteId, quando, ModalidadeAtendimento.AcupunturaComEletro, null,
             profissionalId: prof.Id);
 
-        var inicio = DateOnly.FromDateTime(quando).AddDays(-1);
-        var fim = DateOnly.FromDateTime(quando).AddDays(1);
+        var mes = DateOnly.FromDateTime(quando);
         var repasses = new RepasseService(_repo);
 
-        var antes = await repasses.CalcularAsync(inicio, fim);
+        var antes = await repasses.DoMesAsync(mes);
         antes.Should().NotContain(r => r.ProfissionalId == prof.Id,
             "a sessão foi marcada, não realizada — pagar aqui seria pagar sessão que ninguém deu");
 
         await _agenda.ConfirmarPresencaAsync(ag.Id, operador: "ana");
 
-        var depois = await repasses.CalcularAsync(inicio, fim);
-        depois.Single(r => r.ProfissionalId == prof.Id).Valor.Should().Be(50m,
+        var depois = await repasses.DoMesAsync(mes);
+        depois.Single(r => r.ProfissionalId == prof.Id).Calculado.Should().Be(50m,
             "a presença confirmada é o que faz a sessão contar no repasse");
     }
 

@@ -4,7 +4,9 @@
   e projeção) e o que precisa da direção hoje (a pauta, cada item com a porta que o resolve).
 
   Os números vêm dos serviços DONOS (PainelDirecaoService, IndicadoresService,
-  RentabilidadeConvenioService): nada é recalculado aqui. O que a tela afirma — a régua, a
+  PrevisaoDeRecebimentoService, pelos atendimentos × tabela): nada é recalculado aqui. O convênio aparece UMA vez, na
+  previsão, pelo atendimento × tabela (dez/2026: o bloco "Convênios no mês" lia o recebido por
+  guia e dizia "16 atendimentos sem valor" ao lado da previsão que os valorava). O que a tela afirma — a régua, a
   ordem da pauta, o destino de cada alerta, as frases — mora em MesaDaDirecao, puro e com
   teste.
 
@@ -47,7 +49,7 @@
         @* ===== O MÊS ===== *@
         <section class="cartao mesa-regua" aria-label="O mês">
             <div class="mesa-regua-topo">
-                <div><div class="mesa-rotulo">Recebido em @NomeDoMes</div><div class="mesa-grande">@MesaDaDirecaoNaTela.Dinheiro(r.Recebido)</div></div>
+                <div><div class="mesa-rotulo">@(r.TemMeta ? "Produção pela tabela em" : "Recebido em") @NomeDoMes</div><div class="mesa-grande">@MesaDaDirecaoNaTela.Dinheiro(r.Recebido)</div></div>
                 @if (r.TemMeta)
                 {
                     <div><div class="mesa-rotulo">Projeção para @($"{r.DiasNoMes}/{p.Hoje.Month:00}")</div>
@@ -60,13 +62,13 @@
                 }
                 else if (!r.TemMeta)
                 {
-                    <span class="mesa-sem-meta">Sem meta de faturamento para @NomeDoMes.
+                    <span class="mesa-sem-meta">Sem meta de produção para @NomeDoMes.
                         <button type="button" class="link" @onclick='() => IrAsync("metas")'>Definir a meta</button></span>
                 }
             </div>
 
             <div class="mesa-trilho" role="img"
-                 aria-label="@($"Dia {r.Dia} de {r.DiasNoMes}. Recebido {MesaDaDirecaoNaTela.Dinheiro(r.Recebido)}" + (r.TemMeta ? $" de uma meta de {MesaDaDirecaoNaTela.Dinheiro(r.Meta!.Value)}" : ""))">
+                 aria-label="@($"Dia {r.Dia} de {r.DiasNoMes}. {(r.TemMeta ? "Produção pela tabela" : "Recebido")} {MesaDaDirecaoNaTela.Dinheiro(r.Recebido)}" + (r.TemMeta ? $" de uma meta de {MesaDaDirecaoNaTela.Dinheiro(r.Meta!.Value)}" : ""))">
                 @if (r.TemMeta)
                 {
                     @if (r.FracaoProjecao is { } fp) { <span class="mesa-proj" style="width:@Pct(fp)"></span> }
@@ -83,7 +85,7 @@
                 <span class="mesa-legenda">
                     @if (r.TemMeta)
                     {
-                        <span><i class="cor-feito"></i>recebido</span>
+                        <span><i class="cor-feito"></i>produção</span>
                         @if (r.FracaoProjecao is not null) { <span><i class="cor-proj"></i>projeção</span> }
                         <span><i class="cor-meta"></i>meta</span>
                     }
@@ -119,7 +121,7 @@
                 <div>
                     <div class="mesa-rotulo">Contas a pagar vencidas</div>
                     <div class="mesa-valor @(p.Contas.APagarVencido > 0 ? "tom-perigo" : null)">@MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarVencido)</div>
-                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarAVencer)</div>
+                    <div class="mesa-nota">a vencer @MesaDaDirecaoNaTela.Dinheiro(p.Contas.APagarAVencer)@(p.APagarEm7Dias is { } d7 ? $" · {MesaDaDirecaoNaTela.Dinheiro(d7)} nos próximos 7 dias" : null)</div>
                 </div>
                 <div>
                     <div class="mesa-rotulo">Pacientes devendo</div>
@@ -138,19 +140,23 @@
         @* ===== OS QUATRO NÚMEROS ===== *@
         <section class="kpis" aria-label="Números do mês">
             <Kpi Rotulo="Sessões realizadas" Icone="calendario" Dica="@LeituraDaOcupacao.Explicacao(_agenda?.OcupacaoPercentual)"
-                 Valor="@(_agenda is { } ag ? ag.Atendidos.ToString(Formato.PtBr) : "—")"
-                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") : "a agenda não pôde ser lida")">
+                 Valor="@(_agenda is { } ag ? ag.SessoesNaTela.ToString(Formato.PtBr) : "—")"
+                 Nota="@(!_agendaLida ? "lendo a agenda…" : _agenda is { } a2 ? (a2.OcupacaoPercentual is { } oc ? $"ocupação {oc:0}% no mês" + (LeituraDaOcupacao.NotaCurta(oc) is { } n ? $" ({n})" : "") : "ocupação sem jornada cadastrada") + (a2.NotaSemHorario is { } sh ? $" · {sh}" : "") : "a agenda não pôde ser lida")">
                 @if (_agenda?.OcupacaoPercentual is { } o) { <div class="mesa-barra"><i style="width:@Pct(o / 100)"></i></div> }
             </Kpi>
-            <Kpi Rotulo="Guias por liberar" Icone="documento" Tom="@(p.PendenciasVencidas > 0 ? "aviso" : null)"
-                 Valor="@p.PendenciasEmAberto.ToString(Formato.PtBr)"
-                 Nota="@(p.PendenciasVencidas == 0 ? "nenhuma com prazo vencido" : $"{p.PendenciasVencidas} com prazo vencido")">
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("faturamento-gerencial")'>Ver pendências<Icone Nome="direita" /></button>
+            @* Guias a pedir ao paciente (18/12/2026): a lista da aba Pendências, nunca baixa de guia. *@
+            <Kpi Rotulo="Guias a pedir ao paciente" Icone="documento" Tom="@(_aPedir is { ComPrazoVencido: > 0 } ? "aviso" : null)"
+                 Valor="@(_aPedir is { } ap ? ap.Total.ToString(Formato.PtBr) : "—")"
+                 Nota="@(!_aPedirLido ? "lendo as guias…" : _aPedirFalhou ? "as guias não puderam ser lidas" : _aPedir?.Nota ?? "")">
+                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("gestao-pendencias")'>Ver pendências<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Sessões sem evolução" Icone="historico" Tom="@(p.SessoesSemEvolucao > 0 ? "aviso" : null)"
                  Valor="@p.SessoesSemEvolucao.ToString(Formato.PtBr)"
                  Nota="@(p.SessoesSemEvolucaoComGuia == 0 ? "nenhuma com guia emitida" : $"{p.SessoesSemEvolucaoComGuia} já com guia emitida")">
-                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("consultorio-meu-dia")'>Ver sessões<Icone Nome="direita" /></button>
+                @* A lista da CLÍNICA (aba "Sem evolução" da Agenda, a porta da equipe), não o Meu dia de quem
+                   está logado: o número é da clínica inteira, e a lista do Clínico da gerente com médico ligado
+                   mostrava só as sessões dela (D69: o cartão dizia 177 e a lista abria 53). *@
+                <button type="button" class="link kpi-ir" @onclick='() => IrAsync("agenda-sem-evolucao")'>Ver sessões<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Não vêm ou sem resposta" Icone="pessoas" Tom="@(p.PacientesNaoVem > 0 ? "aviso" : null)"
                  Valor="@((p.PacientesNaoVem + p.LembretesSemResposta).ToString(Formato.PtBr))"
@@ -230,34 +236,64 @@
             </div>
 
             <div class="mesa-coluna">
-                @* ===== CONVÊNIOS ===== *@
-                <section class="cartao" aria-label="Convênios no mês">
-                    <header class="mesa-cab"><h2>Convênios no mês</h2><span>bruto · líquido</span></header>
-                    @if (!_conveniosLidos)
+                @* ===== PREVISÃO DE RECEBIMENTO: os atendimentos de convênio do mês × tabela, nunca a guia ===== *@
+                <section class="cartao" aria-label="Previsão de recebimento">
+                    <header class="mesa-cab"><h2>Previsão de recebimento</h2><span>@NomeDoMes · convênios</span></header>
+                    @if (!_previsaoLida)
                     {
-                        <Esqueleto Altura="120" />
+                        <Esqueleto Altura="140" />
                     }
-                    else if (_conveniosFalhou)
+                    else if (_previsaoFalhou || _previsao is null)
                     {
-                        <div class="mesa-aviso-leitura"><Icone Nome="alerta" />A rentabilidade não pôde ser lida.</div>
-                    }
-                    else if (_convenios.Count == 0)
-                    {
-                        <p class="mesa-vazio">Nenhuma guia de convênio atendida neste mês ainda.</p>
+                        <div class="mesa-aviso-leitura"><Icone Nome="alerta" />A previsão de recebimento não pôde ser lida.</div>
                     }
                     else
                     {
-                        <div class="mesa-barras">
-                            @foreach (var c in _convenios)
+                        var pv = _previsao;
+                        <div class="mesa-previsao-topo">
+                            <div class="mesa-grande" title="Atendimentos de convênio realizados no mês × preço da tabela (o mesmo número da Produção pela tabela)">@MesaDaDirecaoNaTela.Dinheiro(pv.Total)</div>
+                            @if (pv.FracaoDaMeta is { } fm)
                             {
-                                <div class="mesa-linha-barra conv">
-                                    <span class="mesa-nome" title="@c.Convenio">@c.Convenio</span>
-                                    <span class="mesa-barra"><i style="width:@Pct(MesaDaDirecaoNaTela.Barra(c, _convenios))"></i></span>
-                                    <b>@c.Valor</b>
-                                    <small title="O que sobra depois da retenção da operadora">@(c.FracaoLiquida is { } f ? $"{f * 100:0}%" : "—")</small>
-                                </div>
+                                <div class="mesa-nota">@($"Os convênios somam {fm * 100:0}% da meta de produção do mês ({MesaDaDirecaoNaTela.Dinheiro(pv.Meta!.Value)})")</div>
                             }
                         </div>
+                        @if (pv.ConveniosSemPrazo is { Count: > 0 } semPrazo)
+                        {
+                            <Aviso Tom="atencao" Texto="@($"Prazo de pagamento não informado: {string.Join(", ", semPrazo)}. Sem prazo, a data de recebimento fica em aberto.")" />
+                            <button type="button" class="link mesa-mais" @onclick='() => IrAsync("prazos-convenio")'>Informar o prazo<Icone Nome="direita" /></button>
+                        }
+                        @if (pv.AvisosDePreco is { Count: > 0 } semPreco)
+                        {
+                            @foreach (var aviso in semPreco)
+                            {
+                                <Aviso Tom="atencao" Texto="@aviso" />
+                            }
+                            <button type="button" class="link mesa-mais" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço<Icone Nome="direita" /></button>
+                        }
+                        @* D167: o que esta previsão conta, e onde está a outra resposta a "quanto vou receber". *@
+                        <div class="mesa-nota">@MesaDaDirecaoNaTela.OQueAPrevisaoConta</div>
+                        <button type="button" class="link mesa-mais" @onclick='() => IrAsync("projecao-caixa")'>Próximos 90 dias<Icone Nome="direita" /></button>
+                        <dl class="mesa-crm">
+                            <div><dt title="Atendimentos de convênio com presença confirmada no mês">Atendimentos</dt><dd>@pv.Atendimentos<small>@(pv.SemPreco > 0 ? $" · {pv.SemPreco} com parte sem preço, fora da soma" : null)</small></dd></div>
+                            <div><dt title="Pagamento do convênio registrado pelo mês em Demonstrativos; mostrado à parte, não somado">Já pago pelo mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.RecebidoDoMes)<small> · em Demonstrativos</small></dd></div>
+                            <div><dt title="Horários ainda marcados até o fim do mês; fora do total">Agendado até o fim do mês</dt><dd>@MesaDaDirecaoNaTela.Dinheiro(pv.SeTodosVierem.Valor)<small> · se todos vierem · fora do total</small></dd></div>
+                        </dl>
+                        @if (pv.PorConvenio.Count > 0)
+                        {
+                            <div class="mesa-barras">
+                                @foreach (var c in pv.PorConvenio.Take(5))
+                                {
+                                    <div class="mesa-linha-barra conv" title="@($"{c.Convenio}: {c.Atendimentos} atendimentos" + (c.SemPreco > 0 ? $", {c.SemPreco} com parte sem preço" : ""))">
+                                        <span class="mesa-nome">@c.Convenio</span>
+                                        <span class="mesa-barra"><i style="width:@Pct(pv.Total > 0m ? (double)(c.Produzido / pv.Total) : 0)"></i></span>
+                                        @* D112: o convênio só com atendimento sem preço não produziu R$ 0. *@
+                                        <b>@(c.Produzido <= 0m && c.SemPreco > 0 ? "sem preço" : MesaDaDirecaoNaTela.Dinheiro(c.Produzido))</b>
+                                        <small>@c.Quando</small>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @* O convênio por inteiro (produção, recebido, retenção) mora na Rentabilidade: uma porta. *@
                         <button type="button" class="link mesa-mais" @onclick='() => IrAsync("rentabilidade-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
                     }
                 </section>
@@ -323,18 +359,21 @@
     private PainelDirecao? _painel;
     private IndicadoresAgenda? _agenda;
     private IReadOnlyList<OcupacaoNaMesa> _hoje = [];
-    private IReadOnlyList<ConvenioNaMesa> _convenios = [];
     private ResultadoPorCompetencia? _competencia;
-    private bool _hojeFalhou, _conveniosFalhou, _pautaInteira;
+    private bool _hojeFalhou, _pautaInteira;
     // Já houve uma leitura de cada bloco? Até lá o lugar dele mostra o esqueleto — nunca um
     // "ninguém marcado" ou "nenhuma guia" que ainda não foi lido. Na releitura (Atualizar,
     // voltar à aba) continuam verdadeiros: a tela segue com o que mostrava até o novo chegar.
-    private bool _competenciaLida, _agendaLida, _conveniosLidos;
+    private bool _competenciaLida, _agendaLida;
 
     [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
     private CrmNaMesa? _crm;
     private bool _crmFalhou;
     private bool _crmLido;
+    private PrevisaoDeRecebimento? _previsao;
+    private bool _previsaoFalhou, _previsaoLida;
+    private GuiasAPedirNaMesa? _aPedir;
+    private bool _aPedirFalhou, _aPedirLido;
     private const int PautaVisivel = 6;
     private bool Carregando, _naoVerificado;
     private string? _erro;
@@ -376,7 +415,7 @@
     {
         var indicador = m.Indicador switch
         {
-            IndicadorMeta.Faturamento => "Faturamento",
+            IndicadorMeta.Faturamento => "Produção pela tabela",
             IndicadorMeta.Sessoes => "Sessões",
             IndicadorMeta.Retornos => "Voltaram (retenção)",
             _ => "Ocupação"
@@ -426,13 +465,18 @@
                 async s => await s.CompetenciaDoMesAsync(hoje.Year, hoje.Month)), "competência não pôde ser lida");
             // A agenda do mês e a de hoje: duas leituras independentes, cada uma no seu escopo.
             var lerAgenda = Tentar(() => Paralela.LerAsync<IndicadoresService, IndicadoresAgenda>(
-                s => s.AgendaAsync(inicioMes, hoje)), "agenda não pôde ser lida");
+                s => s.AgendaAsync(inicioMes, hoje, comSessoes: true)), "agenda não pôde ser lida");
             var lerHoje = Tentar(() => Paralela.LerAsync<IndicadoresService, IReadOnlyList<OcupacaoNaMesa>>(
                 async s => MesaDaDirecaoNaTela.AgendaDeHoje(await s.ProdutividadeAsync(hoje, hoje))), "agenda não pôde ser lida");
-            var lerConvenios = Tentar(() => Paralela.LerAsync<RentabilidadeConvenioService, IReadOnlyList<ConvenioNaMesa>>(
-                async s => MesaDaDirecaoNaTela.Convenios(await s.PorConvenioAsync(inicioMes, hoje))), "rentabilidade não pôde ser lida");
             var lerCrm = Tentar(() => Paralela.LerAsync<CrmNaDirecaoService, CrmNaMesa?>(
                 async s => await s.MesaAsync(hoje, agora)), "resumos do CRM não puderam ser lidos");
+
+            // A previsão corre junto com o painel (não espera por ele: a meta da régua entra depois).
+            var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
+                s => s.MesAsync(hoje, null)), "previsão de recebimento não pôde ser lida");
+            // As guias a pedir, da MESMA leitura que a aba Pendências e Pendências e baixas fazem (D152): o número é o de Hoje.
+            var lerGuiasDoMes = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, IReadOnlyList<GuiaDetalhada>>(
+                s => s.GuiasAPedirAsync(hoje)), "guias a pedir ao paciente não puderam ser lidas");
 
             PainelDirecao painel;
             using (var escopo = Escopo())
@@ -447,8 +491,9 @@
             var (competencia, _) = await lerCompetencia;
             var (agenda, agendaFalhou) = await lerAgenda;
             var (deHoje, hojeFalhou) = await lerHoje;
-            var (convenios, conveniosFalhou) = await lerConvenios;
             var (crm, crmFalhou) = await lerCrm;
+            var (previsao, previsaoFalhou) = await lerPrevisao;
+            var (guiasDoMes, guiasDoMesFalharam) = await lerGuiasDoMes;
             if (geracao != _geracao || Descartada) return;
 
             _competencia = competencia;
@@ -459,12 +504,16 @@
             _hoje = agendaFalhou ? [] : deHoje ?? [];
             _hojeFalhou = agendaFalhou || hojeFalhou;
             _agendaLida = true;
-            _convenios = convenios ?? [];
-            _conveniosFalhou = conveniosFalhou;
-            _conveniosLidos = true;
             _crm = crm;
             _crmFalhou = crmFalhou;
             _crmLido = true;
+            var metaDaRegua = MesaDaDirecaoNaTela.Regua(painel).Meta;
+            _previsao = previsao is null ? null : previsao with { Meta = metaDaRegua is > 0m ? metaDaRegua : null };
+            _previsaoFalhou = previsaoFalhou;
+            _previsaoLida = true;
+            _aPedir = guiasDoMesFalharam || guiasDoMes is null ? null : MesaDaDirecaoNaTela.GuiasAPedir(guiasDoMes, hoje);
+            _aPedirFalhou = guiasDoMesFalharam;
+            _aPedirLido = true;
         }
         catch (Exception ex)
         {

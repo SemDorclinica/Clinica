@@ -42,6 +42,16 @@ public sealed record LinhaDaCentral(
 public static class CentralDeDocumentosNaTela
 {
     /// <summary>
+    /// D122 (homologação 19/12/2026): o nome do PDF baixado de um papel financeiro — o MESMO na emissão e na 2ª via,
+    /// com o rótulo do catálogo ("Orçamento-ORC 2026-0013.pdf"). Antes a emissão dava "Orcamento-…", sem ç.
+    /// </summary>
+    public static string NomeDoArquivo(string rotuloDaFolha, string numero) => $"{rotuloDaFolha}-{numero.Replace('/', '-')}.pdf";
+
+    /// <summary>D122: o do orçamento (de pacote ou livre), pelo rótulo da folha "orcamento" do catálogo.</summary>
+    public static string NomeDoArquivoDoOrcamento(string numero)
+        => NomeDoArquivo(CentralDocumentosService.Folha("orcamento")?.Rotulo ?? "Orçamento", numero);
+
+    /// <summary>
     /// A nota do passo "Qual papel" para quem não prescreve (homologação, dez/2026 — Recepção A4).
     /// Receita, atestado e pedido de exame pedem <see cref="Permissao.VerProntuario"/> para aparecer em
     /// "O que já saiu" (dado de saúde, LGPD); a nota antiga mandava a recepção procurar ali a 2ª via
@@ -278,4 +288,17 @@ public static class CentralDeDocumentosNaTela
             noAr,
             PodeMexer(e, acessos));
     }
+    /// <summary>D175: a pergunta de quem é a folha montada, quando o login não tem profissional (recepção, direção).</summary>
+    public const string DeQuemEAMontada = "De quem é este documento? Ele sai com o nome do profissional escolhido.";
+
+    /// <summary>
+    /// D175 (F10.12): o relatório de evolução e a anamnese montados pela central saíam como "balcão", sem o profissional,
+    /// mesmo emitidos por ele. A folha sai no nome do <paramref name="profissionalId"/> — o da sessão, como a ficha do
+    /// atendimento e o posto já fazem; sem profissional no login, a tela pergunta de quem é antes de chamar aqui.
+    /// </summary>
+    public static Task<DocumentoClinico> EmitirMontadaAsync(
+        DocumentoClinicoService servico, TipoDocumentoClinico tipo, int pacienteId, int? profissionalId, string? operador)
+        => tipo == TipoDocumentoClinico.RelatorioEvolucao
+            ? servico.EmitirRelatorioEvolucaoAsync(pacienteId, profissionalId, operador: operador)
+            : servico.EmitirAnamneseAsync(pacienteId, profissionalId, operador: operador);
 }

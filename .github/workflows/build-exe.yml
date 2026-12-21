@@ -248,6 +248,31 @@ jobs:
           MOTOR: webkit
         run: node tools/responsivo/formularios-da-gestao.mjs
 
+      # D71 (dez/2026, #246): a conexão cai no meio do Novo paciente, na prévia, com o gestao-web.js e a
+      # caixa de reconexão de verdade; o que a pessoa escolheu na queda tem de chegar ao Salvar.
+      - name: Queda da conexão no meio do formulário (Chromium)
+        run: node tools/responsivo/reconexao-da-gestao.mjs http://127.0.0.1:5199 artifacts/responsivo
+
+      # D155 (dez/2026, #276): na folha do médico da prévia, o Voltar no meio da digitação e a queda do
+      # circuito segundos depois de digitar; o Histórico confere o que o servidor gravou (nada cortado).
+      - name: A evolução não se perde no Voltar nem na queda (Chromium)
+        run: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 artifacts/responsivo
+
+      # D171 (dez/2026, #246): o editor da evolução (contenteditable) na fila do D71. Página mínima com o
+      # gestao-web.js e o editor-texto-clinico.js de verdade: o digitado na queda volta já, uma vez só.
+      - name: Editor da evolução na volta da conexão (Chromium)
+        run: node tools/responsivo/editor-na-reconexao.mjs
+
+      # D144 (dez/2026, #270): clique duplo no Fechar a agenda da sala e do profissional, na prévia, com o
+      # gestao-web.js e o aviso de erro do circuito de verdade; grava uma vez só e a tela continua respondendo.
+      - name: Clique duplo em Fechar a agenda (Chromium)
+        run: node tools/responsivo/fechar-agenda-duplo-clique.mjs http://127.0.0.1:5199 artifacts/responsivo
+
+      # D17 (dez/2026, #223): o Sair vai por HTTP e leva ao login sem a caixa de reconexão; a aba caída
+      # que perdeu a sessão vai ao login sozinha. Página mínima com o gestao-web.js de verdade, sem prévia.
+      - name: Sair da gestão vai ao login sem a caixa de reconexão (Chromium)
+        run: node tools/responsivo/sair-da-gestao.mjs
+
       - name: Fotos das falhas
         if: failure()
         uses: actions/upload-artifact@v4

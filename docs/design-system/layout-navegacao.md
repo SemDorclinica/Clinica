@@ -1,5 +1,37 @@
 # Layout e navegação
 
+## Como é hoje (dez/2026): barra no topo, grupos com submenu e abas
+
+> **O que vale é esta seção.** O restante do arquivo (sidebar de 240 px, rail, acordeão de grupos) é
+> o registro de decisões anteriores e **não descreve mais o código**: a moldura atual é uma barra no
+> topo (`Moldura/MolduraDoApp.razor`, `telas/moldura.css`).
+
+- **Barra** (`.moldura-topo`, mínimo de 68 px): marca de 32 px, separador, nome do app, os grupos,
+  a busca (Ctrl+F), o sino, Assinaturas e a conta.
+- **Grupo** (`.moldura-grupo`): abre um submenu (`.moldura-submenu`, 240 a 340 px, rótulo e descrição
+  de cada item). Grupo com um item só vira atalho direto (`Direto`).
+- **Item › aba**: o item do submenu abre a tela com as abas declaradas em `ItemMenuModulo.Abas`
+  (`AbaMenu(rotulo, chave)`); aba única mostra a tela direto. A chave de cada aba é um item (oculto)
+  de algum módulo; a checagem 28 do `verificar-suite` garante isso.
+- **Busca**: indexa itens e abas ("Resultado do mês — em Planejamento").
+- **Cadastro abre em janela** (`Modal`, `CamadaDeJanelas`), nunca em gaveta; confirmação em
+  `CamadaDeDialogos`; resultado em `PilhaDeNotificacoes`.
+
+### Gerente v2 (chave `GerenteV2Navegacao`, desligada por padrão)
+
+A Direção, a Gestão e o Financeiro viram **um grupo só, Gestão**, em setores; Paciente, Atendimento e
+Relacionamento ficam como estão. A fonte única é `NavegacaoGerenteV2.Mapa` (o app lê dela, e o
+catálogo da gestão web, `catalogo-gestao-v2.json`, é gerado dela por `tools/gerar-catalogo-gestao-web.py`).
+Cada tela aparece uma vez só; as chaves antigas viram itens ocultos e continuam servindo de destino.
+
+**UX.** Menos portas: uma pergunta, uma tela. A gerente abre Gestão e cai na Visão geral, com a Mesa.
+**DX.** Mudar o menu é editar uma lista (`Mapa`) e rodar o gerador; o CI reprova catálogo defasado e aba sem tela.
+**CX.** Sem a chave, nada muda para a clínica; ligar é decisão do dono, por clínica ou por usuário.
+
+---
+
+## Histórico (superado)
+
 ⚠️ **Há DOIS shells**, e este documento descrevia só um. O do app de faturamento
 (`Clinica.Desktop/MainWindow.xaml`, congelado) e o da suíte
 (`Clinica.Desktop.Shell/Shell/ShellWindow.xaml`, que serve Recepção, Financeiro e Gerente).
@@ -212,3 +244,51 @@ O que passou a valer, e é conferido por `tools/verificar-suite.py` (checagens 1
 - 1366×768: recolher a sidebar (Ctrl+B) é o modo confortável; colunas `*` absorvem a diferença.
 - 2560/4K: conteúdo cresce pelas colunas `*`; cartões de formulário mantêm largura fixa legível.
 - Escala do Windows 100–175%: `UseLayoutRounding` + `SnapsToDevicePixels` no Window raiz mantêm bordas 1px nítidas.
+
+## Gerente v2: um grupo só para Direção, Gestão e Finanças (17/12/2026, #15)
+
+Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente muda assim:
+
+- **Um grupo GESTÃO** (o rótulo que já existe; não há mais FINANCEIRO nem Direção, nem um segundo
+  grupo com o nome Gestão) reúne o que era a Direção, as coisas de gerente e o Financeiro, em setores
+  (mapa do Design de 17/12, 11:52): **Visão geral** (a Mesa é a primeira aba; Pendências, Conferência
+  do circuito, Indicadores, Produção, Tendências, Auditoria do atendimento), **Agenda e recepção**,
+  **Pacientes e campanhas**, **Receitas** (com Previsão por convênio e faixa e as guias e o TISS),
+  **Despesas**, **Caixa e bancos**, **Repasse** (Apuração, Repasses, Regras de repasse),
+  **Planejamento**, **Estoque e compras**, **Administração** e **Auditoria**. A fonte é
+  `NavegacaoGerenteV2.Mapa`. Cada chave aparece uma vez só
+  (tabela 3.1.1 do mapa do Design): `direcao-dinheiro` sai, `precos` se divide entre Convênios
+  (`precos-convenio`) e Repasse (`repasse-medico`), e o Particular (`particular`, `pacotes`,
+  `precos-particular`, `pagamentos-recepcao`) volta a Paciente.
+- **Paciente e Atendimento ficam como hoje**: Pacientes, Documentos, Marcar e lançar, Prontuário,
+  Prescrições, Enfermagem têm o mesmo grupo, rótulo e sub-abas de antes. Relacionamento segue o mapa.
+- Foco do grupo: previsão de recebimento por convênio, prazo por operadora e provisão do repasse.
+- **Web — dois catálogos.** `catalogo-gestao.json` (o de sempre: Gestão, Financeiro, Recepção, Clínico)
+  segue valendo para todos; `catalogo-gestao-v2.json` (Gestão com a Mesa primeiro, Recepção, Clínico),
+  ambos gerados por `tools/gerar-catalogo-gestao-web.py`, só é usado para quem a MESMA chave
+  `GerenteV2Navegacao` alcança (regra única em `ChaveDoGerenteV2`). Sem a chave, a produção não muda.
+- Testes: `NavegacaoGerenteV2Tests` (cinco módulos reais) e `CatalogoDaGestaoTests`.
+
+**UX** um grupo, um nome; a Mesa continua a abertura e a agenda fica num setor só. **DX** o mapa só
+perdeu entradas; a regra mora num lugar (`NavegacaoGerenteV2`) e a chave é lida igual no app e na web.
+**CX** nenhuma tela some e nada muda com a chave desligada, nem na web.
+
+### Etapa B (18/12/2026, #108): as abas novas e o contador
+
+O mapa é o da rev. 6 (dez setores, até seis abas). A etapa B acrescentou, sem cadastro novo:
+
+- **Equipe e repasse → Folgas e férias** (`folgas-ferias`): o bloqueio de agenda POR PROFISSIONAL, lido
+  como ausência (férias, folga, outra) e com as sessões a remarcar.
+- **Saídas → Fornecedores** (`fornecedores`): o nome da conta a pagar e da compra do estoque, agrupado.
+- **Resultados → Projeção 90 dias** abre também o Fluxo de caixa mês a mês (o alternador no topo); a
+  chave `fluxo-caixa` leva para lá.
+- **Convênios → Demonstrativos** (`demonstrativos-convenio`): por convênio e mês de ATENDIMENTO, o
+  previsto (atendimentos × tabela, sem baixa de guia) contra o pagamento do convênio registrado ali
+  mesmo ("Registrar pagamento"); esse registro é o Recebido da Previsão e da Mesa. Convênios
+  já tinha seis abas: **Regras TISS** (configuração) foi para a **Administração**, no lugar de
+  **Importar pacientes**, que é de uma vez só e continua pela busca e pelo endereço.
+- **Contador por setor** só em Guias e Convênios (regra em `ContadoresDosSetoresService`, com teste): o
+  grupo mostra a soma e acima de 99 aparece "99+".
+
+**UX** cada pergunta nova ganhou uma aba onde a pessoa já procura. **DX** nenhuma tabela nova; toda
+conta mora na Application com teste. **CX** nada disso aparece com a chave `GerenteV2Navegacao` desligada.

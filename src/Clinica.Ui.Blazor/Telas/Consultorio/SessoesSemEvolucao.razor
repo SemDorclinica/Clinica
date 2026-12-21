@@ -15,7 +15,8 @@
 @inherits TelaBase
 
 <div class="pagina con-pendentes @(_carregando && _carregou ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Consultório · Minha agenda" Titulo="Sessões sem evolução"
+    @* Pela porta da equipe (SessoesSemEvolucaoDaEquipe), o sobretítulo não diz "Minha agenda" (D69). *@
+    <CabecalhoPagina Sobretitulo="@(PortaDaEquipe ? MinhaSemanaNaTela.SobretituloSemEvolucaoDaEquipe : "Consultório · Minha agenda")" Titulo="Sessões sem evolução"
                      Subtitulo="@(_carregou ? _resumo : "O que foi atendido e continua sem evolução escrita.")">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -31,13 +32,13 @@
             <label class="busca cp-busca">
                 <Icone Nome="busca" />
                 <input class="campo" type="search" placeholder="Parte do nome — o acento não atrapalha" aria-label="Filtrar pelo paciente"
-                       value="@_paciente" @oninput="BuscarPaciente" maxlength="80" />
+                       @bind:get="_paciente" @bind:set="BuscarPaciente" @bind:event="oninput" maxlength="80" />
             </label>
             @if (_listaDaClinica)
             {
                 @* Só no modo SEM VÍNCULO: com vínculo a lista já é de um profissional, e a caixinha não recortaria nada. *@
                 <select class="campo cp-combo" aria-label="Profissional" value="@_profissional" @onchange="EscolherProfissional">
-                    @foreach (var p in _profissionais) { <option value="@p">@p</option> }
+                    @foreach (var p in _profissionais) { <option value="@p">@RegistrosPendentesNaTela.RotuloDaOpcao(p, _todas)</option> }
                 </select>
             }
             <button type="button" class="botao" disabled="@(!FiltroAtivo)" @onclick="LimparFiltro">Limpar filtro</button>
@@ -118,6 +119,14 @@
 
     private IPostoDoConsultorio Posto => Servicos.GetService<IPostoDoConsultorio>() ?? PostoDoConsultorioIndisponivel.Instancia;
 
+    /// <summary>
+    /// Aberta pela porta DA EQUIPE (Agenda › Sem evolução e o "Ver sessões" da Mesa): quem não atende vê
+    /// a dívida da clínica inteira, a mesma que o cartão da Mesa conta, mesmo com médico ligado (D69).
+    /// </summary>
+    [Parameter] public bool EntradaDaEquipe { get; set; }
+
+    private bool PortaDaEquipe => MinhaSemanaNaTela.ListaDaEquipe(SessaoUsuario.Atual.Perfil, EntradaDaEquipe);
+
     protected override Task OnInitializedAsync() => CarregarAsync();
 
     /// <summary>Voltou à aba (ou de uma evolução escrita): relê por trás, sem apagar a lista.</summary>
@@ -138,8 +147,8 @@
         try
         {
             var sessao = SessaoUsuario.Atual;
-            var profissionalId = PostoDoConsultorioNaTela.ProfissionalDaLista(sessao);
-            var motivo = PostoDoConsultorioNaTela.MotivoDaLista(sessao);
+            var profissionalId = MinhaSemanaNaTela.ProfissionalDaLista(sessao, EntradaDaEquipe);
+            var motivo = MinhaSemanaNaTela.MotivoDaLista(sessao, EntradaDaEquipe);
             var hoje = DateOnly.FromDateTime(DateTime.Today);
 
             IReadOnlyList<RegistroPendente> pendentes;
@@ -185,7 +194,8 @@
         _resumo = RegistrosPendentesNaTela.Resumo(_todas.Count, _visiveis.Count, FiltroAtivo);
     }
 
-    private void BuscarPaciente(ChangeEventArgs e) { _paciente = e.Value?.ToString() ?? string.Empty; Refiltrar(); }
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void BuscarPaciente(string? paciente) { _paciente = paciente ?? string.Empty; Refiltrar(); }
 
     private void EscolherProfissional(ChangeEventArgs e)
     {

@@ -3,6 +3,12 @@ using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Servicos;
 
+/// <summary>Os totais de um lado só das contas (a pagar OU a receber), com a contagem de cada um.</summary>
+public sealed record ResumoDoLado(
+    decimal Vencido, int QuantasVencidas,
+    decimal NaSemana, int QuantasNaSemana,
+    decimal AVencer, int QuantasAVencer);
+
 /// <summary>
 /// O que a tela de Contas a pagar e a receber AFIRMA (out/2026, migração para Blazor).
 ///
@@ -23,6 +29,22 @@ public static class ContasDaTela
     public const int HorizontePadrao = 30;
 
     /// <summary>
+    /// O aviso depois da baixa (D11): a quitação diz que a conta foi quitada; a baixa parcial diz quanto ficou em
+    /// aberto. "Eventual saldo restante" não diz nada a quem acabou de quitar.
+    /// </summary>
+    public static string MensagemDaBaixa(TipoLancamento tipo, decimal saldoRestante) => saldoRestante <= 0m
+        ? tipo == TipoLancamento.Saida ? "Conta paga por inteiro: quitada." : "Conta recebida por inteiro: quitada."
+        : $"Baixa parcial registrada. Ficam em aberto {saldoRestante.ToString("C", PtBr)}.";
+
+    /// <summary>O rótulo da data na baixa (D12): "Data do recebimento" na conta a receber, "Data do pagamento" na a pagar.</summary>
+    public static string RotuloDaDataDaBaixa(TipoLancamento tipo)
+        => tipo == TipoLancamento.Entrada ? "Data do recebimento" : "Data do pagamento";
+
+    /// <summary>O rótulo do valor na baixa (D12): "Valor recebido" na conta a receber, "Valor efetivamente pago" na a pagar.</summary>
+    public static string RotuloDoValorDaBaixa(TipoLancamento tipo)
+        => tipo == TipoLancamento.Entrada ? "Valor recebido" : "Valor efetivamente pago";
+
+    /// <summary>
     /// O prazo em palavras, porque é assim que se pensa nele no balcão: ninguém calcula
     /// "10/08 menos hoje", pensa "venceu faz cinco dias".
     /// </summary>
@@ -31,8 +53,11 @@ public static class ContasDaTela
         null => "sem vencimento",
         0 => "vence HOJE",
         1 => "vence amanhã",
-        < 0 and var d => $"venceu faz {-d} dia(s)",
-        var d => $"em {d} dia(s)"
+        // Homologação da 108: o vencimento gravado errado (01/01/0001) dizia "venceu faz 739969 dia(s)".
+        < -36500 => "data de vencimento inválida",
+        -1 => "venceu ontem",
+        < 0 and var d => $"venceu faz {-d} dias",
+        var d => $"em {d} dias"
     };
 
     /// <summary>A descrição com a parcela do parcelamento ("Reforma — 2/6").</summary>
@@ -84,9 +109,34 @@ public static class ContasDaTela
         if (lista.Count == 0) return $"Nada {oQue} vencendo nos próximos {horizonteDias} dias.";
         var vencidas = lista.Count(l => l.EstaVencido(hoje));
         return vencidas > 0
-            ? $"{lista.Count} conta(s) {oQue} · {vencidas} JÁ VENCIDA(S)."
-            : $"{lista.Count} conta(s) {oQue}, nenhuma vencida.";
+            ? $"{Contas(lista.Count)} {oQue} · {vencidas} JÁ {(vencidas == 1 ? "VENCIDA" : "VENCIDAS")}."
+            : $"{Contas(lista.Count)} {oQue}, nenhuma vencida.";
+        static string Contas(int n) => n == 1 ? "1 conta" : $"{n} contas";
     }
+
+    /// <summary>Quantos dias a "semana" do cartão alcança: de hoje até hoje + 7, inclusive.</summary>
+    public const int DiasDaSemana = 7;
+
+    /// <summary>
+    /// Os três números de UM lado (Gerente v2: "A receber" e "A pagar" são abas separadas, e
+    /// cada uma mostra só o seu). Vencido é o que passou do prazo; "na semana" é o que vence
+    /// de hoje até <see cref="DiasDaSemana"/> dias, a pergunta de segunda-feira; "a vencer" é
+    /// todo o não vencido do horizonte, a semana incluída. Sem vencimento não entra em janela.
+    /// </summary>
+    public static ResumoDoLado Lado(IReadOnlyList<LancamentoFinanceiro> abertas, TipoLancamento tipo, DateOnly hoje)
+    {
+        var doLado = abertas.Where(l => l.Tipo == tipo && l.DataVencimento is not null).ToList();
+        var vencidas = doLado.Where(l => l.EstaVencido(hoje)).ToList();
+        var aVencer = doLado.Where(l => !l.EstaVencido(hoje)).ToList();
+        var semana = aVencer.Where(l => l.DiasAteVencer(hoje) is >= 0 and <= DiasDaSemana).ToList();
+        return new ResumoDoLado(
+            vencidas.Sum(l => l.Valor), vencidas.Count,
+            semana.Sum(l => l.Valor), semana.Count,
+            aVencer.Sum(l => l.Valor), aVencer.Count);
+    }
+
+    /// <summary>"3 conta(s)" ou "nenhuma conta" — a nota do cartão.</summary>
+    public static string Quantas(int n) => n == 0 ? "nenhuma conta" : n == 1 ? "1 conta" : $"{n} contas";
 
     /// <summary>"de 05/01/2026 até 05/12/2026" ou "desde 05/01/2026, sem prazo".</summary>
     public static string Vigencia(LancamentoRecorrente r) =>

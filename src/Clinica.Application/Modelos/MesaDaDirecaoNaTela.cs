@@ -60,20 +60,32 @@ public sealed record ReguaDoMes(
     public bool SeloEmRisco => TemMeta && Recebido < Meta && Projecao is { } p && p < Meta;
 }
 
+/// <summary>
+/// O cartão "Guias a pedir ao paciente" (decisão da direção, 18/12/2026: sempre atendimento, nunca guia;
+/// a guia só serve para cobrar do paciente o que ele ficou devendo). <paramref name="Total"/> é o de HOJE, o
+/// mesmo de Guias › Pendências e baixas e da Gestão › Pendências em Hoje (D152); <paramref name="AindaNoPrazo"/>
+/// é o que o Mês acrescenta, de prazo futuro, e fica fora do total.
+/// </summary>
+public sealed record GuiasAPedirNaMesa(int Total, int ComPrazoVencido, int AindaNoPrazo = 0)
+{
+    public string Nota
+    {
+        get
+        {
+            var vencidas = ComPrazoVencido == 0 ? "nenhuma com prazo vencido" : $"{ComPrazoVencido} com prazo vencido";
+            // O número é o de hoje (D152); a de prazo futuro não está nele, e a nota diz quantas o mês acrescenta.
+            return AindaNoPrazo switch
+            {
+                <= 0 => vencidas,
+                1 => $"{vencidas} · mais 1 no prazo até o fim do mês",
+                var n => $"{vencidas} · mais {n} no prazo até o fim do mês"
+            };
+        }
+    }
+}
+
 /// <summary>A ocupação de um profissional hoje, para a lista "Hoje na agenda".</summary>
 public sealed record OcupacaoNaMesa(string Profissional, double? Ocupacao, int Atendidos, int Marcados);
-
-/// <summary>Um convênio na lista "De onde vem o dinheiro".</summary>
-public sealed record ConvenioNaMesa(string Convenio, decimal Bruto, decimal Liquido, int Guias = 0)
-{
-    /// <summary>O que sobra depois da retenção, em fração do bruto. Nula sem bruto.</summary>
-    public double? FracaoLiquida => Bruto > 0m ? (double)(Liquido / Bruto) : null;
-
-    /// <summary>O número da linha: o bruto, ou — guia atendida que ainda não tem preço — quantas são.</summary>
-    public string Valor => Bruto > 0m || Guias == 0
-        ? MesaDaDirecaoNaTela.Dinheiro(Bruto)
-        : Guias == 1 ? "1 guia sem valor" : $"{Guias} guias sem valor";
-}
 
 /// <summary>
 /// O que a MESA DA DIREÇÃO afirma (out/2026, mockup aprovado "mesa da direção v2"). Puro: a
@@ -86,6 +98,14 @@ public static class MesaDaDirecaoNaTela
 
     public static string Dinheiro(decimal valor) =>
         valor.ToString("C0", PtBr);
+
+    /// <summary>
+    /// O que a Previsão de recebimento conta (D167), e onde está o resto: a outra resposta a "quanto vou
+    /// receber" é o Próximos 90 dias, que conta só o que já tem data.
+    /// </summary>
+    public const string OQueAPrevisaoConta =
+        "Atendimentos de convênio do mês × tabela, ainda sem data de entrada. Contas, contas fixas e depósitos de "
+        + "cartão, que já têm data, estão em Próximos 90 dias.";
 
     /// <summary>"Bom dia" / "Boa tarde" / "Boa noite" pela hora (a regra mora em <see cref="SaudacaoPelaHora"/>).</summary>
     public static string Saudacao(int hora) => SaudacaoPelaHora.Parte(hora);
@@ -133,25 +153,41 @@ public static class MesaDaDirecaoNaTela
     public static (string Chave, string Acao, string Modulo) Destino(AssuntoDirecao assunto) => assunto switch
     {
         AssuntoDirecao.EstoqueMinimo or AssuntoDirecao.EstoqueValidade => ("estoque", "Conferir estoque", "Financeiro"),
-        AssuntoDirecao.PagamentosPendentes => ("conciliacao", "Conferir cobranças", "Financeiro"),
+        // A Conciliação saiu (dez/2026): a cobrança do particular se registra em Pagamentos, e a
+        // receita de guia glosada se cancela no Caixa, com motivo.
+        AssuntoDirecao.PagamentosPendentes => ("pagamentos-recepcao", "Registrar pagamento", "Recepção"),
         AssuntoDirecao.BancoNaoConciliado => ("extrato-banco", "Conferir extrato", "Financeiro"),
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", "Financeiro"),
         AssuntoDirecao.PacientesDevendo => ("inadimplencia", "Ver quem deve", "Financeiro"),
         AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", "Financeiro"),
         AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", "Financeiro"),
-        AssuntoDirecao.GuiasSemReceita => ("conciliacao", "Ver conciliação", "Financeiro"),
-        AssuntoDirecao.ReceitaGlosada => ("conciliacao", "Ver glosadas", "Financeiro"),
+        AssuntoDirecao.ReceitaGlosada => ("caixa", "Ver no caixa", "Financeiro"),
         AssuntoDirecao.MetaEmRisco => ("metas", "Ver metas", "Desempenho"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver tetos", "Dinheiro"),
-        AssuntoDirecao.ProntuarioEmAberto => ("consultorio-meu-dia", "Ver sessões", "Consultório"),
+        // D153: a MESMA lista do cartão "Sessões sem evolução" — a da clínica inteira (a porta da equipe,
+        // D69) —, não o Meu dia de quem olha: o número do alerta é o da clínica.
+        AssuntoDirecao.ProntuarioEmAberto => ("agenda-sem-evolucao", "Ver sessões", "Agenda"),
         AssuntoDirecao.InfusaoAguardando or AssuntoDirecao.InfusaoSemAssinatura
             => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),
         AssuntoDirecao.LembretesSemResposta => ("agenda-confirmacoes", "Ver confirmações", "Recepção"),
-        AssuntoDirecao.PendenciasVencidas => ("faturamento-gerencial", "Ver pendências", "Faturamento"),
-        AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-gerencial", "Ver glosas", "Faturamento"),
+        // D1: "Ver glosas" abre Glosas e recursos, não o Resumo do faturamento.
+        AssuntoDirecao.GlosasVencidas or AssuntoDirecao.GlosasAVencer => ("faturamento-glosas", "Ver glosas", "Faturamento"),
         _ => ("faturamento-gerencial", "Ver faturamento", "Faturamento")
     };
+
+    /// <summary>
+    /// As guias a pedir ao paciente (D152): o número principal é o de HOJE — o mesmo de Faturamento › Pendências
+    /// e baixas e da Gestão › Pendências em Hoje, de todos os meses —, com a parte de prazo vencido; a nota diz
+    /// quantas o Mês ainda acrescenta, de prazo futuro. Nada de baixa nem de receita entra aqui.
+    /// </summary>
+    public static GuiasAPedirNaMesa GuiasAPedir(IReadOnlyList<GuiaDetalhada> guias, DateOnly hoje)
+    {
+        var deHoje = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Hoje, hoje);
+        var doMes = PendenciasDoMes.Montar(guias, JanelaDaPendencia.Mes, hoje);
+        return new GuiasAPedirNaMesa(deHoje.Count, deHoje.Count(p => p.Prazo == SituacaoDoPrazo.Vencida),
+            PendenciasDoMes.AindaNoPrazo(doMes, hoje));
+    }
 
     /// <summary>A frase da variação contra o mesmo trecho do mês anterior. Nula sem base.</summary>
     public static string? FraseVariacao(double? variacao) => variacao switch
@@ -194,26 +230,4 @@ public static class MesaDaDirecaoNaTela
             .OrderByDescending(o => o.Ocupacao ?? -1)
             .ThenBy(o => o.Profissional, StringComparer.Create(PtBr, false))
             .ToList();
-
-    /// <summary>
-    /// Os convênios que mais trouxeram no mês, até <paramref name="maximo"/>. Rodada 2 (R9-A7): guia
-    /// atendida SEM valor ainda (tabela de preço não cadastrada) também conta — antes ela sumia, e a
-    /// mesa dizia "Nenhuma guia de convênio atendida" com 90 guias a faturar no dia.
-    /// </summary>
-    public static IReadOnlyList<ConvenioNaMesa> Convenios(IEnumerable<RentabilidadeConvenio> lista, int maximo = 5) =>
-        lista.Where(r => r.Bruto > 0m || r.Guias > 0)
-            .OrderByDescending(r => r.Bruto)
-            .ThenByDescending(r => r.Guias)
-            .Take(maximo)
-            .Select(r => new ConvenioNaMesa(r.Convenio, r.Bruto, r.Liquido, r.Guias))
-            .ToList();
-
-    /// <summary>A largura da barra: pelo bruto; sem bruto em nenhum, pelo número de guias (nunca divide por zero).</summary>
-    public static double Barra(ConvenioNaMesa c, IReadOnlyList<ConvenioNaMesa> todos)
-    {
-        var maiorBruto = todos.Count == 0 ? 0m : todos.Max(x => x.Bruto);
-        if (maiorBruto > 0m) return (double)(c.Bruto / maiorBruto);
-        var maisGuias = todos.Count == 0 ? 0 : todos.Max(x => x.Guias);
-        return maisGuias > 0 ? (double)c.Guias / maisGuias : 0;
-    }
 }

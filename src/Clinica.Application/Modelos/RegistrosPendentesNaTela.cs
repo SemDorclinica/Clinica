@@ -67,6 +67,14 @@ public static class RegistrosPendentesNaTela
         return lista;
     }
 
+    /// <summary>
+    /// O texto da opção do combo com quantas sessões dele estão sem evolução (dez/2026, Gestão · Agenda ·
+    /// Sem evolução): a gestão vê de quem é a dívida antes de escolher. "Todos" leva o total. O VALOR da
+    /// opção continua sendo o nome — o filtro e o <see cref="ManterEscolha"/> não mudam.
+    /// </summary>
+    public static string RotuloDaOpcao(string opcao, IReadOnlyCollection<LinhaRegistroPendente> linhas)
+        => $"{opcao} · {(opcao == TodosProfissionais ? linhas.Count : linhas.Count(l => l.Profissional == opcao))}";
+
     /// <summary>A escolha sobrevive à releitura só enquanto o profissional continua na lista.</summary>
     public static string ManterEscolha(string? escolhido, IReadOnlyList<string> opcoes)
         => escolhido is not null && opcoes.Contains(escolhido) ? escolhido : TodosProfissionais;

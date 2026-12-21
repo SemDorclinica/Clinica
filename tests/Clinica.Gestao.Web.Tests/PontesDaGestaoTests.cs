@@ -129,6 +129,37 @@ public sealed class PontesDaGestaoTests
     }
 
     [Fact]
+    public void Documento_de_outro_profissional_nao_oferece_Cancelar_nem_Assinar_e_o_proprio_oferece()
+    {
+        // D26 e D27 (homologação do PR 108, F2.3): a receita da Dra. no "O que já saiu" do Prof.
+        static SessaoUsuario Profissional(PerfilAcesso perfil, int profissionalId) => SessaoUsuario.Fotografar(new UsuarioSistema
+            { Id = 8, Nome = "Prof. Teste", Login = "hml.profissional", Perfil = perfil, ProfissionalId = profissionalId });
+        static DocumentoEmitido Receita(string criadoPor, int profissionalId) => new(1, 9, "REC-1/2026", TipoDocumentoClinico.Receita,
+            "Receituário", Cancelado: false, Assinado: false, LinkNoAr: false, JaTeveLink: false, CriadoPor: criadoPor, ProfissionalId: profissionalId);
+        var ponte = new DocumentosDaGestao(null!, null!, null!, null!, Abrir().Navegacao);
+        var daDra = Receita("hml.medica", 4);
+        var doProf = Receita("hml.profissional", 3);
+
+        using (SessaoUsuario.UsarNesteFluxo(Profissional(PerfilAcesso.Profissional, 3)))
+        {
+            var deOutro = ponte.Atos(daDra);
+            Assert.False(deOutro.Cancelar);
+            Assert.False(deOutro.Assinar);
+            Assert.DoesNotContain(AtoDoDocumento.Cancelar, deOutro.NoMenu());
+            var proprio = ponte.Atos(doProf);
+            Assert.True(proprio.Cancelar);
+            Assert.True(proprio.Assinar);
+        }
+        // A chefia (o médico que também é gerente geral, #235) cancela o de outro, mas só assina o dele.
+        using (SessaoUsuario.UsarNesteFluxo(Profissional(PerfilAcesso.Gerente, 3)))
+        {
+            Assert.True(ponte.Atos(daDra).Cancelar);
+            Assert.False(ponte.Atos(daDra).Assinar);
+            Assert.True(ponte.Atos(doProf).Assinar);
+        }
+    }
+
+    [Fact]
     public async Task O_aviso_do_banco_roda_com_a_sessao_de_quem_assinou()
     {
         using var avisos = new AvisosDoBancoDaGestao();

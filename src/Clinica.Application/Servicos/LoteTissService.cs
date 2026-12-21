@@ -59,11 +59,15 @@ public sealed class LoteTissService
     /// operadora única e para os testes do fluxo legado.
     /// </summary>
     public async Task<LoteTiss?> CriarAsync(DateOnly inicio, DateOnly fim, string? registroAnsOperadora,
-        string? operador = null, string? convenioCodigo = null, CancellationToken ct = default)
+        string? operador = null, string? convenioCodigo = null, CancellationToken ct = default,
+        IReadOnlyCollection<int>? somenteCodigos = null)
     {
         var codigos = await _repo.CodigosBaixadosSemLoteAsync(inicio, fim, ct);
         if (convenioCodigo is not null)
             codigos = codigos.Where(c => ConvenioDaGuia(c) == convenioCodigo).ToList();
+        // D56: o lote de UM modelo de guia (consulta ou SP/SADT) da operadora — a tela separa.
+        if (somenteCodigos is not null)
+            codigos = codigos.Where(c => somenteCodigos.Contains(c.Id)).ToList();
         if (codigos.Count == 0)
             return null;
 
@@ -109,10 +113,34 @@ public sealed class LoteTissService
         if (lote.Codigos.Count == 0)
             throw new InvalidOperationException(
                 $"O lote nº {lote.Numero} está vazio (as guias saíram dele por estorno da baixa). Não há o que enviar.");
+        // D74: o protocolo fora do formato que o recurso de glosa exige é recusado aqui, com a frase do recurso.
+        protocolo = string.IsNullOrWhiteSpace(protocolo) ? null : protocolo.Trim();
+        if (TissExportService.RecusaDoProtocolo(lote.Numero, protocolo) is { } recusa)
+            throw new InvalidOperationException(recusa);
         lote.MarcarEnviado(data, protocolo);
         await Auditar(operador, "LoteEnviado",
             $"Lote nº {lote.Numero} enviado em {data:dd/MM/yyyy}" +
             (string.IsNullOrWhiteSpace(protocolo) ? "" : $", protocolo {protocolo}"), ct, lote.Id);
+        await _repo.SalvarAsync(ct);
+    }
+
+    /// <summary>
+    /// D74: corrige o protocolo de um lote já enviado (Enviado ou Processado), com auditoria. É a saída do lote que
+    /// entrou com o protocolo errado: sem isso, o recurso de glosa dele nunca saía pelo sistema.
+    /// </summary>
+    public async Task CorrigirProtocoloAsync(int loteId, string? protocolo, string? operador = null, CancellationToken ct = default)
+    {
+        var lote = await ObterAsync(loteId, ct);
+        protocolo = protocolo?.Trim();
+        if (string.IsNullOrEmpty(protocolo))
+            throw new InvalidOperationException("Informe o protocolo que a operadora deu ao receber o lote.");
+        if (TissExportService.RecusaDoProtocolo(lote.Numero, protocolo) is { } recusa)
+            throw new InvalidOperationException(recusa);
+        var antes = lote.ProtocoloOperadora;
+        if (antes == protocolo) return;
+        lote.CorrigirProtocolo(protocolo);
+        await Auditar(operador, "LoteProtocoloCorrigido",
+            $"Lote nº {lote.Numero}: protocolo {(string.IsNullOrWhiteSpace(antes) ? "vazio" : $"\"{antes}\"")} corrigido para \"{protocolo}\"", ct, lote.Id);
         await _repo.SalvarAsync(ct);
     }
 

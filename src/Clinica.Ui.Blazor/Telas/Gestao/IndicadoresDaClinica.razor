@@ -43,8 +43,8 @@
     {
         var p = _painel;
         <section class="kpis ind-kpis" aria-label="Resumo do período">
-            <Kpi Rotulo="Atendidos" Valor="@p.Atendidos.ToString(Formato.PtBr)" Icone="check" Tom="sucesso" ClasseValor="positivo"
-                 Nota="@($"de {p.Agendados} horário(s) agendado(s)")">@Variacao(p.VariacaoAtendidos)</Kpi>
+            <Kpi Rotulo="Atendidos" Valor="@((p.SessoesRealizadas ?? p.Atendidos).ToString(Formato.PtBr))" Icone="check" Tom="sucesso" ClasseValor="positivo"
+                 Nota="@($"de {p.Agendados} horário(s) agendado(s)" + (p.NotaSemHorario is { } sh ? $" · {sh}" : ""))">@Variacao(p.VariacaoAtendidos)</Kpi>
             <Kpi Rotulo="Faltas (no-show)" Valor="@p.NoShow" Icone="cancelar" Tom="perigo" ClasseValor="negativo"
                  Nota="@($"{p.Faltas} falta(s) sem aviso")">@Variacao(p.VariacaoNoShow)</Kpi>
             <Kpi Rotulo="Ocupação" Valor="@p.Ocupacao" Icone="calendario" Nota="@p.NotaOcupacao" Dica="@p.DicaOcupacao" />
@@ -101,6 +101,62 @@
             }
         </section>
 
+        @* OCUPAÇÃO POR SALA (dez/2026): a sala é a outra forma de ver a agenda do mês. Falha só este bloco. *@
+        @if (_salasNaoVerificadas)
+        {
+            <section class="cartao">
+                <FalhaDeLeitura Titulo="Não foi possível medir a ocupação das salas" Detalhe="@_erroSalas" AoTentarDeNovo="CarregarAsync" />
+            </section>
+        }
+        else if (_salas is { } sl)
+        {
+            <section class="cartao lista-cartao" aria-label="Ocupação por sala">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Ocupação por sala</h2>
+                        <p>Dias com agenda na sala × jornada padrão da clínica × capacidade da sala. Sala ainda não tem jornada própria.</p>
+                    </div>
+                </div>
+                @if (sl.Salas.Count == 0)
+                {
+                    <EstadoVazio Icone="calendario" Titulo="Nenhuma sala com agenda no período"
+                                 Descricao="Confira as salas em Profissionais e salas, ou escolha outro período." />
+                }
+                else
+                {
+                    <div class="tabela-rolagem">
+                        <table class="lista salas-tabela">
+                            <thead>
+                                <tr>
+                                    <th>Sala</th>
+                                    <th class="direita">Capacidade</th>
+                                    <th class="direita">Dias com agenda</th>
+                                    <th class="direita">Minutos ocupados</th>
+                                    <th class="direita">Ocupação</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var l in sl.Salas)
+                                {
+                                    <tr @key="l.SalaId">
+                                        <td><span class="principal" title="@l.Nome">@l.Nome</span></td>
+                                        <td class="direita numero">@l.Capacidade.ToString(Formato.PtBr)</td>
+                                        <td class="direita numero">@l.DiasComAgenda.ToString(Formato.PtBr)</td>
+                                        <td class="direita numero">@l.MinutosOcupados.ToString(Formato.PtBr)</td>
+                                        <td class="direita numero"><span class="@(l.Ocupacao > 1 ? "negativo" : null)">@OcupacaoDasSalasNaTela.Percentual(l.Ocupacao)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                @if (OcupacaoDasSalasNaTela.SemSala(sl) is { } semSala)
+                {
+                    <div class="rodape-lista">@semSala</div>
+                }
+            </section>
+        }
+
         @* ATENDIDOS POR CONVÊNIO (nov/2026, pedido da gerência): conta a SESSÃO pelo pagador dela — a
            consulta marcada como particular de quem tem plano entra em "Particular". *@
         @if (p.PorConvenio.Count > 0)
@@ -109,7 +165,7 @@
                 <div class="cartao-titulo">
                     <div>
                         <h2>Atendidos por convênio</h2>
-                        <p>Cada atendimento conta para quem PAGA aquela sessão: a consulta particular de quem tem plano entra em "Particular", não no plano da ficha.</p>
+                        <p>Cada atendimento conta para quem PAGA aquela sessão: a consulta particular de quem tem plano entra em "Particular", não no plano da ficha. A taxa de falta é sobre os horários que chegaram ao fim (atendidos + faltas).</p>
                     </div>
                 </div>
                 <div class="tabela-rolagem">
@@ -120,6 +176,8 @@
                                 <th class="direita">Atendidos</th>
                                 <th class="direita">Pacientes</th>
                                 <th class="direita" title="Parte dos atendidos do período">% do período</th>
+                                <th class="direita" title="Horários que chegaram ao fim e não foram atendidos">Faltas</th>
+                                <th class="direita" title="Faltas sobre atendidos + faltas">Taxa de falta</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -130,6 +188,8 @@
                                     <td class="direita numero">@c.Atendidos</td>
                                     <td class="direita numero">@c.Pacientes</td>
                                     <td class="direita numero">@c.Parte</td>
+                                    <td class="direita numero">@c.Faltas</td>
+                                    <td class="direita numero">@c.TaxaDeFalta</td>
                                 </tr>
                             }
                         </tbody>
@@ -202,6 +262,9 @@
     private string _periodo = ResumoFaturamentoNaTela.EsteMes;
     private PainelGerencial? _gerencial;
     private PainelDeIndicadores? _painel;
+    private OcupacaoDasSalas? _salas;
+    private bool _salasNaoVerificadas;
+    private string? _erroSalas;
     private bool Carregando, _naoVerificado;
     private string? _erro;
     private int _geracao;
@@ -233,7 +296,21 @@
             // Em FILA, no mesmo escopo: os dois serviços dividem o DbContext.
             var gerencial = await escopo.ServiceProvider.GetRequiredService<IndicadoresService>().GerarAsync(inicio, fim);
             var nps = await escopo.ServiceProvider.GetRequiredService<CampanhaService>().NpsAsync(inicio, fim);
+            OcupacaoDasSalas? salas = null;
+            string? erroSalas = null;
+            try
+            {
+                salas = await escopo.ServiceProvider.GetRequiredService<IndicadoresService>().OcupacaoDasSalasAsync(inicio, fim);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — ocupação por sala não pôde ser medida", ex);
+                erroSalas = ex.Message;
+            }
             if (geracao != _geracao || Descartada) return;
+            _salas = salas;
+            _salasNaoVerificadas = salas is null;
+            _erroSalas = erroSalas;
 
             // Tudo publicado depois do último await.
             _gerencial = gerencial;

@@ -26,17 +26,55 @@ public static class MinhaSemanaNaTela
 
     /// <summary>
     /// A tela é a SEMANA DA EQUIPE, e não "a minha" (R1-D24/R9-D1, homologação R2): quem abre
-    /// não atende (recepção, gerência sem vínculo) — a lista da clínica inteira é o que essa
-    /// pessoa veio ver, e não um cadastro a corrigir. Por isso o aviso "Seu acesso não está
-    /// vinculado a um profissional" não aparece para ela; continua aparecendo para quem
-    /// ESCREVE prontuário sem vínculo (esse sim é cadastro faltando).
+    /// não atende (recepção, financeiro, direção ou gerência sem vínculo) — a lista da clínica
+    /// inteira é o que essa pessoa veio ver, e não um cadastro a corrigir. Por isso o aviso "Seu
+    /// acesso não está vinculado a um profissional" não aparece para ela; continua aparecendo para
+    /// o perfil que ATENDE (profissional, enfermagem, psicologia) sem vínculo — esse sim é cadastro
+    /// faltando. Decisão da direção de 18/12/2026: a direção vê a equipe mesmo podendo escrever
+    /// prontuário (antes, ter <c>EditarProntuario</c> bastava para cair na "Minha semana" com o aviso).
+    /// A LISTA é a mesma nos dois casos (sem vínculo é sempre a da clínica); muda o título e o aviso.
     /// </summary>
-    public static bool DaEquipe(PerfilAcesso perfil, Permissao efetivas, int? profissionalId)
+    public static bool DaEquipe(PerfilAcesso perfil, int? profissionalId)
         => profissionalId is null
-        && perfil is not (PerfilAcesso.Profissional or PerfilAcesso.Enfermagem)
-        && (efetivas & Permissao.EditarProntuario) == 0;
+        && perfil is not (PerfilAcesso.Profissional or PerfilAcesso.Enfermagem or PerfilAcesso.Psicologia);
 
-    public static bool DaEquipe(SessaoUsuario s) => DaEquipe(s.Perfil, s.Efetivas, s.ProfissionalId);
+    public static bool DaEquipe(SessaoUsuario s) => DaEquipe(s.Perfil, s.ProfissionalId);
+
+    /// <summary>O sobretítulo da lista "Sem evolução" aberta pela agenda da equipe (D69).</summary>
+    public const string SobretituloSemEvolucaoDaEquipe = "Agenda da equipe";
+
+    /// <summary>
+    /// Quem ATENDE com agenda própria (ou é da enfermagem): a entrada "da equipe" não muda a lista
+    /// dessas pessoas — o Prof. Teste continua vendo só as dele (D69/D166).
+    /// </summary>
+    public static bool AtendeOPaciente(PerfilAcesso perfil)
+        => perfil is PerfilAcesso.Profissional or PerfilAcesso.Enfermagem or PerfilAcesso.Psicologia;
+
+    /// <summary>
+    /// A tela foi aberta pela porta DA EQUIPE (Gestão/Recepção › Agenda › Semana da equipe e Sem
+    /// evolução, e o "Ver sessões" da Mesa) e quem abriu não é quem atende (D69, homologação de
+    /// 19/12/2026): a lista é a da clínica inteira, MESMO com médico ligado ao acesso. O Gerente geral
+    /// com médico ligado via só as dele (33 sessões contra 117), e o cartão da Mesa dizia 177 sessões
+    /// sem evolução enquanto o "Ver sessões" abria 53. Pelo Clínico (Minha agenda, Meu dia) a lista
+    /// continua a dele — é a mesma tela, por outra chave.
+    /// </summary>
+    public static bool ListaDaEquipe(PerfilAcesso perfil, bool entradaDaEquipe)
+        => entradaDaEquipe && !AtendeOPaciente(perfil);
+
+    /// <summary>O título "Semana da equipe": sem vínculo (a regra de sempre) ou pela porta da equipe.</summary>
+    public static bool DaEquipe(SessaoUsuario s, bool entradaDaEquipe)
+        => DaEquipe(s) || ListaDaEquipe(s.Perfil, entradaDaEquipe);
+
+    /// <summary>De quem é a lista: <c>null</c> (a clínica) pela porta da equipe; senão, a regra do posto.</summary>
+    public static int? ProfissionalDaLista(SessaoUsuario s, bool entradaDaEquipe)
+        => ListaDaEquipe(s.Perfil, entradaDaEquipe) ? null : PostoDoConsultorioNaTela.ProfissionalDaLista(s);
+
+    /// <summary>
+    /// O aviso "seu acesso não está vinculado" só aparece a quem tem cadastro a corrigir: pela porta da
+    /// equipe, a direção veio ver a clínica inteira e não há nada a corrigir (D69, o mesmo da R1-D24).
+    /// </summary>
+    public static string? MotivoDaLista(SessaoUsuario s, bool entradaDaEquipe)
+        => ListaDaEquipe(s.Perfil, entradaDaEquipe) ? null : PostoDoConsultorioNaTela.MotivoDaLista(s);
 
     /// <summary>
     /// O que o clique no cartão faz (R9-D3): com prontuário, abre o paciente; sem ele e com a

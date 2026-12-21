@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
+using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -468,6 +469,8 @@ public sealed class AgendaService
         var ehConsulta = modalidade == ModalidadeAtendimento.Consulta;
         var horarioAnterior = ag.DataHora;
         var statusAnterior = ag.Status;
+        var profissionalAnterior = ag.ProfissionalId;
+        var salaAnterior = ag.SalaId;
         var modalidadeCodigoAnterior = ag.ModalidadeCodigo;
         var especialidadeCodigoAnterior = ag.EspecialidadeConsultaCodigo;
         // NULO = "o chamador não sabe" (o faturamento, o Empurrar): fica o que o horário tinha.
@@ -692,7 +695,9 @@ public sealed class AgendaService
                           : novoParticular ? " · passou a PARTICULAR" : " · voltou a ser pelo convênio")
                       // REABRIU (R29-A1): o rastro do horário diz que ele voltou a valer, e de que situação.
                       + (statusAnterior is StatusAgendamento.Cancelado or StatusAgendamento.Faltou
-                          or StatusAgendamento.Substituido ? $" · reaberto (estava {statusAnterior})" : string.Empty),
+                          or StatusAgendamento.Substituido ? $" · reaberto (estava {statusAnterior})" : string.Empty)
+                      // D63 (homologação 19/12/2026): o rastro dizia só a data; a troca de quem atende e de sala some.
+                      + await TrocasDeRecursoAsync(profissionalAnterior, ag.ProfissionalId, salaAnterior, ag.SalaId, ct),
             PacienteId = ag.PacienteId,
             AgendamentoId = DoHorario(ag)
         }, ct);
@@ -700,6 +705,26 @@ public sealed class AgendaService
         await _repo.SalvarAsync(ct);
         return ag;
     }
+
+    /// <summary>
+    /// " · profissional: Enf HML → Prof. Teste · sala: Sala 1 → Sala 2" — só o que mudou (D63). O rastro do horário
+    /// (<see cref="Modelos.RastroDoHorario"/>) mostra o que vem depois de " · " na linha do remarcou.
+    /// </summary>
+    private async Task<string> TrocasDeRecursoAsync(int? profAntes, int? profDepois, int? salaAntes, int? salaDepois, CancellationToken ct)
+    {
+        var texto = string.Empty;
+        if (profAntes != profDepois)
+            texto += $" · profissional: {await NomeDoProfissionalAsync(profAntes, ct)} → {await NomeDoProfissionalAsync(profDepois, ct)}";
+        if (salaAntes != salaDepois)
+            texto += $" · sala: {await NomeDaSalaAsync(salaAntes, ct)} → {await NomeDaSalaAsync(salaDepois, ct)}";
+        return texto;
+    }
+
+    private async Task<string> NomeDoProfissionalAsync(int? id, CancellationToken ct)
+        => id is { } i && await _repo.ObterProfissionalAsync(i, ct) is { } p ? p.Rotulo : "sem profissional";
+
+    private async Task<string> NomeDaSalaAsync(int? id, CancellationToken ct)
+        => id is { } i && await _repo.ObterSalaAsync(i, ct) is { } s ? s.Nome : "sem sala";
 
     /// <summary>
     /// CONVÊNIO ↔ PARTICULAR num horário que JÁ existe — inclusive o REALIZADO (nov/2026).
@@ -1559,6 +1584,9 @@ public sealed class AgendaService
                 "Este horário foi encerrado porque a sessão dele já está lançada por fora "
                 + "(conciliação da agenda). Concluir aqui criaria um segundo jogo de guias para a "
                 + "mesma sessão. Se a sessão de hoje é OUTRA, reabra o horário pela agenda (Remarcar).");
+        // D132: presença é de quem veio. Confirmar a de um dia que ainda não chegou gera as guias antes da sessão.
+        if (RegraDoDiaDaSessao.RecusaAoConcluir(ag, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
+            throw ErroFormularioTablet.Criar(recusaDoDia);
 
         return await ConfirmarNucleoAsync(ag, operador, ct);
     }
@@ -1597,6 +1625,10 @@ public sealed class AgendaService
         if (ag.Status == StatusAgendamento.Realizado && ag.AtendimentoId is null)
             throw new InvalidOperationException("Este horário está realizado, mas não tem atendimento vinculado. "
                 + "Confira o lançamento original antes de concluir; não crie outro atendimento.");
+        // D132: concluir confirma a presença e gera as guias. Sessão de um dia que ainda não chegou
+        // não se conclui por nenhuma porta (a folha, o tablet, o gerente, a rotina do prazo).
+        if (RegraDoDiaDaSessao.RecusaAoConcluir(ag, RegraDoDiaDaSessao.Agora()) is { } recusaDoDia)
+            throw ErroFormularioTablet.Criar(recusaDoDia);
 
         if (permitirEnfermagemPosterior && await ExigeConferenciaEnfermagemAsync(agendamentoId, ct)
             && !await _repo.TemEvolucaoEnfermagemVigenteNoHorarioAsync(agendamentoId, ct))

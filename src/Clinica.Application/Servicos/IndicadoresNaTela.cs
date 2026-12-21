@@ -43,7 +43,8 @@ public static class IndicadoresNaTela
             Produtividade: painel.Produtividade.Select(LinhaDe).ToList(),
             PorConvenio: a.PorPagador.Select(p => new LinhaPorConvenio(
                 p.Pagador, p.Particular, p.Atendidos.ToString(PtBr), p.Pacientes.ToString(PtBr),
-                a.Atendidos == 0 ? Travessao : Pct(Math.Round(p.Atendidos * 100.0 / a.Atendidos, 1)))).ToList(),
+                a.Atendidos == 0 ? Travessao : Pct(Math.Round(p.Atendidos * 100.0 / a.Atendidos, 1)),
+                p.Faltas.ToString(PtBr), TaxaDeFaltaDoPagador(p.Atendidos, p.Faltas))).ToList(),
             Barras: Barras(painel.Produtividade),
             SerieAtendidos: serie.Select(m => new PontoDaSerie(m.Rotulo, m.Atendidos)).ToList(),
             SerieNoShow: nosShow,
@@ -57,7 +58,9 @@ public static class IndicadoresNaTela
             NotaOcupacao: LeituraDaOcupacao.NotaCurta(a.OcupacaoPercentual) is { } nota
                 ? $"{Um(a.MinutosOcupados / 60.0)} h ocupadas · {nota}"
                 : $"{Um(a.MinutosOcupados / 60.0)} h ocupadas",
-            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual));
+            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual),
+            SessoesRealizadas: a.SessoesRealizadas,
+            NotaSemHorario: a.NotaSemHorario);
     }
 
     /// <summary>
@@ -165,6 +168,13 @@ public static class IndicadoresNaTela
     private static string Seta(double delta) => delta > 0 ? "▲" : delta < 0 ? "▼" : "→";
     private static string Um(double v) => v.ToString("0.#", PtBr);
     private static string Pct(double v) => $"{Um(v)}%";
+
+    /// <summary>
+    /// A taxa de falta de um pagador: faltas sobre os horários que chegaram ao fim (atendidos + faltas).
+    /// Cancelamento avisado não entra. Sem horário fechado não há taxa: traço, nunca 0%.
+    /// </summary>
+    public static string TaxaDeFaltaDoPagador(int atendidos, int faltas) =>
+        atendidos + faltas == 0 ? Travessao : Pct(Math.Round(faltas * 100.0 / (atendidos + faltas), 1));
 }
 
 /// <summary>Ponto de uma série de gráfico de linha; <c>Valor</c> nulo é BURACO ("não medido"), não zero.</summary>
@@ -181,7 +191,8 @@ public sealed record LinhaDeProdutividade(
     string Prontuario, string QuedaDaDor);
 
 /// <summary>Uma linha de "Atendidos por convênio": o pagador da SESSÃO (a consulta particular de quem tem plano é "Particular").</summary>
-public sealed record LinhaPorConvenio(string Convenio, bool Particular, string Atendidos, string Pacientes, string Parte);
+public sealed record LinhaPorConvenio(string Convenio, bool Particular, string Atendidos, string Pacientes, string Parte,
+    string Faltas, string TaxaDeFalta);
 
 public sealed record MesDosIndicadores(string Rotulo, int Atendidos, string NoShow, string Ocupacao);
 
@@ -200,4 +211,6 @@ public sealed record PainelDeIndicadores(
     IReadOnlyList<MesDosIndicadores> Meses,
     string? MensagemVazio,
     string NotaOcupacao = "",
-    string? DicaOcupacao = null);
+    string? DicaOcupacao = null,
+    int? SessoesRealizadas = null,
+    string? NotaSemHorario = null);

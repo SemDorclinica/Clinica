@@ -134,14 +134,15 @@ public static class DinheiroNaTela
     /// </summary>
     public static string? ProducaoSemValor(ResultadoPorCompetencia c)
     {
-        if (c.GuiasSemReceita is not { } guias || c.SessoesParticularesSemReceita is not { } sessoes)
+        if (c.AtendimentosDeConvenioSemValor is not { } convenio || c.SessoesParticularesSemReceita is not { } sessoes)
             return "Não foi possível conferir se há produção do mês sem valor lançado.";
-        if (guias == 0 && sessoes == 0) return null;
+        if (convenio == 0 && sessoes == 0) return null;
 
         var partes = new List<string>(2);
-        if (guias > 0) partes.Add(guias == 1 ? "1 guia baixada" : $"{guias} guias baixadas");
-        if (sessoes > 0) partes.Add(sessoes == 1 ? "1 sessão particular" : $"{sessoes} sessões particulares");
-        return $"{string.Join(" e ", partes)} do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.";
+        if (convenio > 0) partes.Add(convenio == 1 ? "1 atendimento de convênio" : $"{convenio} atendimentos de convênio");
+        if (sessoes > 0) partes.Add(sessoes == 1 ? "1 atendimento particular" : $"{sessoes} atendimentos particulares");
+        var total = convenio + sessoes;
+        return $"{string.Join(" e ", partes)} do mês ainda sem valor lançado — {(total == 1 ? "fica" : "ficam")} fora deste número, que está abaixo do real.";
     }
 
     /// <summary>
@@ -251,6 +252,14 @@ public static class DinheiroNaTela
         var direcao = p.Variacao >= 0m ? "sobe" : "desce";
         return $"Até {Data(p.Ate)} devem entrar {Dinheiro(p.Entradas)} e sair {Dinheiro(p.Saidas)}: o caixa {direcao} {Dinheiro(Math.Abs(p.Variacao))}.";
     }
+
+    /// <summary>
+    /// O que a projeção NÃO conta (D167): os convênios do mês pela tabela ainda não têm data de entrada e moram na
+    /// Previsão de recebimento da Mesa. As duas respostas a "quanto vou receber" dizem o que cada uma conta.
+    /// </summary>
+    public const string ConveniosFicamNaMesa =
+        "Conta só o que o Financeiro já lançou: contas, contas fixas e depósitos de cartão. Os convênios do mês "
+        + "pela tabela ainda não têm data de entrada e ficam na Previsão de recebimento da Mesa.";
 
     /// <summary>O pior momento, quando o acumulado fica negativo — é a semana que pede providência.</summary>
     public static string? PiorMomento(ProjecaoDeCaixa p) => p.PiorSemana is { } s

@@ -39,16 +39,31 @@ public sealed partial class ContasService
         return lista.OrderBy(a => a.Quando).ToList();
     }
 
+    /// <summary>A recusa da baixa acima do saldo (D13): diz que passou e quanto é o saldo.</summary>
+    public static string MensagemAcimaDoSaldo(decimal saldo)
+        => $"O valor passa do saldo em aberto desta conta, que é {saldo.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}.";
+
     // Chamado dentro da transação do pagamento. O lançamento recebido permanece como
     // prova do valor pago; o saldo vira outra previsão, vinculada à mesma obrigação.
     internal async Task PrepararBaixaParcialAsync(LancamentoFinanceiro conta, decimal valorPago,
         DateOnly? vencimentoSaldo, string? operador, CancellationToken ct)
     {
-        if (conta.Status != StatusLancamento.Previsto || valorPago <= 0 || valorPago > conta.Valor || decimal.Round(valorPago, 2) != valorPago)
-            throw new InvalidOperationException("O valor da baixa deve ser positivo, em reais e centavos, e não pode superar o saldo em aberto.");
+        // D13: uma frase por regra, e a do saldo diz quanto ele é.
+        if (conta.Status != StatusLancamento.Previsto)
+            throw new InvalidOperationException("Esta conta já foi baixada; atualize a lista.");
+        if (valorPago <= 0)
+            throw new InvalidOperationException("Informe um valor maior que zero.");
+        if (decimal.Round(valorPago, 2) != valorPago)
+            throw new InvalidOperationException("Informe o valor em reais e centavos, com no máximo duas casas depois da vírgula.");
+        if (valorPago > conta.Valor)
+            throw new InvalidOperationException(MensagemAcimaDoSaldo(conta.Valor));
         if (valorPago == conta.Valor) return;
-        var vencimento = vencimentoSaldo ?? conta.DataVencimento
-            ?? throw new InvalidOperationException("Informe o vencimento do saldo que continuará em aberto.");
+        // D134 (homologação da 108, 19/12/2026): o campo apagado chegava como 01/01/0001 e o
+        // saldo era gravado vencido nessa data. Vale para a Recepção e para o Financeiro.
+        // Vencimento no passado continua aceito: a parcela vencida paga em parte abre com o dela.
+        Clinica.Domain.Regras.DatasDigitadas.Exigir(vencimentoSaldo, "o novo vencimento do saldo",
+            DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
+        var vencimento = vencimentoSaldo!.Value;
         var anterior = conta.Valor;
         conta.GrupoObrigacao ??= Guid.NewGuid();
         conta.ValorOriginalObrigacao ??= anterior;

@@ -121,8 +121,8 @@
         var p = _painel;
         var m = p.Filtro.Metrica;
         <p class="tend-periodo">
-            @Formato.Data(p.Filtro.Inicio) a @Formato.Data(p.Filtro.Fim), comparado com
-            @Formato.Data(p.InicioAnterior) a @Formato.Data(p.FimAnterior)@(TemRecorte ? $" · filtrado: {DescreverRecorte()}" : "")
+            @Formato.Data(p.Filtro.Inicio) a @Formato.Data(p.Filtro.Fim)@(p.EmCurso ? $" (ainda não terminou: conta até hoje, {Formato.Data(p.AtualAte)})" : ""), comparado com
+            @(p.EmCurso ? "o mesmo trecho do anterior, " : "")@Formato.Data(p.InicioAnterior) a @Formato.Data(p.FimAnterior)@(TemRecorte ? $" · filtrado: {DescreverRecorte()}" : "")
         </p>
 
         <section class="kpis" aria-label="Resumo do período">
@@ -134,7 +134,7 @@
             <Kpi Rotulo="Variação" Valor="@TendenciaNaTela.Variacao(p.VariacaoTotal)" Icone="percentual"
                  Tom="@(p.VariacaoTotal is > 0 ? "sucesso" : p.VariacaoTotal is < 0 ? "perigo" : "neutro")"
                  ClasseValor="@(p.VariacaoTotal is > 0 ? "positivo" : p.VariacaoTotal is < 0 ? "negativo" : null)"
-                 Nota="@(p.VariacaoTotal is null ? "Sem movimento no período anterior — não há base para variação" : "Contra o período anterior de mesmo tamanho")" />
+                 Nota="@(p.VariacaoTotal is null ? "Sem movimento no período anterior — não há base para variação" : p.EmCurso ? "Contra o mesmo trecho do período anterior" : "Contra o período anterior de mesmo tamanho")" />
             <Kpi Rotulo="Em alta · em baixa" Valor="@($"{p.EmAlta.Count} · {p.EmBaixa.Count}")" Icone="resultado" Tom="neutro"
                  Nota="@($"{p.Linhas.Count} {(p.Linhas.Count == 1 ? "grupo" : "grupos")} com movimento")" />
         </section>

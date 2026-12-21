@@ -21,10 +21,20 @@
     <div id="components-reconnect-modal" role="alertdialog" aria-modal="true" aria-labelledby="reconexao-titulo">
         <div class="reconexao-caixa">
             <h2 id="reconexao-titulo">Conexão com a gestão interrompida</h2>
-            <p class="reconexao-tentando">Tentando reconectar… O que está na tela continua aqui; aguarde alguns segundos.</p>
-            <p class="reconexao-falhou">Não foi possível reconectar ao servidor. Confira a internet e recarregue a página.</p>
-            <p class="reconexao-recusada">A conexão expirou. Recarregue a página para continuar de onde parou.</p>
+            <p class="reconexao-tentando">Tentando reconectar… O que você preencheu é enviado quando a conexão voltar.</p>
+            <p class="reconexao-falhou">Não foi possível reconectar. Confira a internet e recarregue a página; o que não foi salvo some.</p>
+            <p class="reconexao-recusada">A conexão expirou. Recarregue a página para voltar à mesma tela; o que não foi salvo some.</p>
             <button type="button" class="botao primario" id="reconexao-recarregar">Recarregar a página</button>
+        </div>
+    </div>
+    @* D110 e D144 (homologação do PR 108, 19/12/2026, #246 e #270): quando o circuito cai por ERRO (não pela
+       rede), o Blazor só mostra este elemento (display:block). Sem ele a tela parava calada — "Gravando…"
+       para sempre, sem botão que respondesse. A caixa é a mesma do aviso de reconexão (css/telas/reconexao.css). *@
+    <div id="blazor-error-ui" style="display:none" role="alertdialog" aria-modal="true" aria-labelledby="erro-da-tela-titulo">
+        <div class="reconexao-caixa">
+            <h2 id="erro-da-tela-titulo">A tela parou por um erro</h2>
+            <p>Recarregue a página para continuar. O que já foi gravado continua gravado; o que estava só na tela pode precisar ser preenchido de novo.</p>
+            <button type="button" class="botao primario" id="erro-da-tela-recarregar">Recarregar a página</button>
         </div>
     </div>
     <script src="js/janela.js"></script>

@@ -163,6 +163,7 @@ public class CircuitoParticularTests : IDisposable
         pago.AgendamentoId.Should().Be(agendamentoId);
         pago.AtendimentoId.Should().BeNull("o atendimento ainda não nasceu");
         pago.PacienteId.Should().Be(pacienteId);
+        pago.Descricao.Should().StartWith("Sessão de 20/08/2026 às 14:00 — ", "D120: a linha de Pagamentos diz a hora");
         (await Marcacao().PagoPeloHorarioAsync(agendamentoId)).Should().Be(500m);
 
         // O profissional finaliza: o atendimento nasce e o pagamento passa a apontar para ele.
@@ -597,6 +598,37 @@ public class CircuitoParticularTests : IDisposable
 
         // "Sessão de 20/08/2026" era o extrato inteiro: dez sessões do dia, dez linhas iguais.
         resultado.Lancamento!.Descricao.Should().Contain("Ana Souza").And.Contain("20/08/2026");
+    }
+
+    [Fact]
+    public async Task D120_duas_sessoes_do_mesmo_dia_tem_linhas_diferentes_pela_hora()
+    {
+        // D120 (homologação 19/12/2026): Pagamentos mostrava duas linhas iguais para duas sessões do mesmo
+        // paciente no mesmo dia, e a recepção não sabia de qual tirava o recibo.
+        var pacienteId = await ParticularAsync("Bia Duas Vezes");
+        var manha = await AgendarAsync(pacienteId);
+        var tarde = await AgendarAsync(pacienteId);
+
+        var primeira = await _fechamento.ConcluirAsync(new DecisaoFechamento(
+            manha, GerarLancamento: true, Valor: 150m, Forma: FormaPagamento.Pix));
+        var segunda = await _fechamento.ConcluirAsync(new DecisaoFechamento(
+            tarde, GerarLancamento: true, Valor: 150m, Forma: FormaPagamento.Pix));
+
+        primeira.Lancamento!.Descricao.Should().StartWith("Sessão de 20/08/2026 às 14:00 — ");
+        segunda.Lancamento!.Descricao.Should().StartWith("Sessão de 20/08/2026 às 15:00 — ");
+    }
+
+    [Fact]
+    public async Task D120_a_conciliacao_tambem_poe_a_hora_e_sem_horario_fica_so_o_dia()
+    {
+        var paciente = await ParticularAsync("Caio Conciliado");
+        await RealizarAsync(paciente);
+        var sessao = (await _financeiro.SessoesParticularesSemReceitaAsync(Dia, Dia)).Single();
+
+        var lancamento = await _financeiro.LancarReceitaDaSessaoAsync(sessao, 150m, FormaPagamento.Pix, operador: "fin");
+
+        lancamento.Descricao.Should().StartWith("Sessão de 20/08/2026 às 14:00 — ");
+        FinanceiroService.DescricaoDaSessao(Dia, "Consulta", "Ana").Should().Be("Sessão de 20/08/2026 — Consulta (Ana)");
     }
 
     // ==================== A conciliação do particular ====================

@@ -343,6 +343,87 @@ public sealed class ParametrosService
 
     private sealed record CoberturaGravada(string[]? Modalidades, string[]? Especialidades, int IntervaloDias);
 
+    // ---- Prazo de pagamento por operadora (dez/2026, Gerente #15) ----
+
+    /// <summary>
+    /// Em quantos dias cada operadora paga, e contados de quê. Nasce VAZIO: a clínica informa; sem
+    /// prazo a previsão fica "em aberto" e a Mesa mostra a pendência. Chave = código do convênio.
+    /// </summary>
+    public const string ChavePrazoDePagamento = "PrazoDePagamentoDosConveniosV1";
+
+    public static readonly string[] ReferenciasDoPrazo = ["Atendimento", "EnvioDoLote", "Competencia"];
+
+    public async Task<IReadOnlyDictionary<string, PrazoDePagamento>> PrazosDePagamentoAsync(CancellationToken ct = default)
+    {
+        var json = await _repo.ObterConfiguracaoAsync(ChavePrazoDePagamento, ct);
+        var vazio = new Dictionary<string, PrazoDePagamento>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(json)) return vazio;
+        try
+        {
+            var lido = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, PrazoDePagamento>>(json) ?? [];
+            return new Dictionary<string, PrazoDePagamento>(lido.Where(p => p.Value.Dias is > 0 and <= 365), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (System.Text.Json.JsonException) { return vazio; }
+    }
+
+    /// <summary>Grava o prazo do convênio; dias nulos ou zero REMOVE (volta a "em aberto").</summary>
+    public async Task DefinirPrazoDePagamentoAsync(string convenioCodigo, int? dias, string referencia, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(convenioCodigo)) throw new InvalidOperationException("Escolha o convênio.");
+        if (dias is < 0 or > 365) throw new InvalidOperationException("Informe um prazo entre 1 e 365 dias.");
+        if (!ReferenciasDoPrazo.Contains(referencia)) throw new InvalidOperationException("Escolha de quando o prazo conta.");
+        var todos = (await PrazosDePagamentoAsync(ct)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        if (dias is > 0) todos[convenioCodigo] = new PrazoDePagamento(dias.Value, referencia);
+        else todos.Remove(convenioCodigo);
+        await _repo.SalvarConfiguracaoAsync(ChavePrazoDePagamento, System.Text.Json.JsonSerializer.Serialize(todos), ct);
+        await _repo.SalvarAsync(ct);
+    }
+
+    // ---- TUSS da eletroacupuntura (dez/2026, Gerente #15) ----
+
+    /// <summary>
+    /// O código TUSS que a guia de eletroacupuntura leva. Nasce VAZIO e NUNCA herda o da acupuntura
+    /// (31601014): quem informa é a clínica, depois de conferir com a operadora. Enquanto vazio, a guia
+    /// de eletro não sai (o conector recusa com a frase para a tela).
+    /// </summary>
+    public const string ChaveTussDaEletro = "TussDaEletroacupunturaV1";
+
+    public const string TussDaAcupuntura = "31601014";
+
+    /// <summary>
+    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Não há
+    /// tela "Parâmetros" nem "Configurações" no menu; é a única porta para esse código.
+    /// </summary>
+    public const string OndeSeInformaOTussDaEletro =
+        "Informe em Tabela de preços › Convênios › Código TUSS da eletroacupuntura (no menu novo: Convênios › Tabela de preço).";
+
+    /// <summary>D36: onde ficam os dados do prestador e os outros códigos TUSS, com o nome da tela.</summary>
+    public const string OndeFicamPrestadorECodigosTuss = "Regras e catálogos TISS (abas Clínica / prestador e Códigos TUSS)";
+
+    public async Task<string?> ObterTussDaEletroAsync(CancellationToken ct = default)
+    {
+        var valor = (await _repo.ObterConfiguracaoAsync(ChaveTussDaEletro, ct))?.Trim();
+        return string.IsNullOrEmpty(valor) ? null : valor;
+    }
+
+    /// <summary>Grava o TUSS da eletro (8 dígitos, diferente do da acupuntura); vazio REMOVE (volta a "não informado").</summary>
+    public async Task SalvarTussDaEletroAsync(string? tuss, CancellationToken ct = default)
+    {
+        var limpo = (tuss ?? string.Empty).Trim();
+        if (limpo.Length > 0)
+        {
+            if (limpo.Length != 8 || !limpo.All(char.IsAsciiDigit))
+                throw new InvalidOperationException("O código TUSS tem 8 números (ex.: 31601022). Confira com a operadora.");
+            // D33: a mesma regra da baixa e do lote (GuiaAnsNaBaixa.TussDaEletroValido): nem o da
+            // acupuntura nem o da consulta. Gravar aqui o que a baixa recusa deixava a autorização e
+            // o PDF da guia saírem com o código errado.
+            if (!GuiaAnsNaBaixa.TussDaEletroValido(limpo))
+                throw new InvalidOperationException(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
+        }
+        await _repo.SalvarConfiguracaoAsync(ChaveTussDaEletro, limpo, ct);
+        await _repo.SalvarAsync(ct);
+    }
+
     // ---- Tela que o PACIENTE vê: REMOVIDA em out/2026 (decisão da direção) ----
     // A chave "TelaDoPacienteDispositivo" pode continuar gravada nas bases que a usaram:
     // ninguém mais a lê nem a grava, e apagá-la exigiria migration por nada. A coleta da
@@ -726,6 +807,13 @@ public sealed class ParametrosService
     /// <summary>Dados do prestador salvos no banco (vazios se nunca configurados).</summary>
     public async Task<DadosPrestador> ObterPrestadorAsync(CancellationToken ct = default)
     {
+        var prestador = await LerPrestadorAsync(ct);
+        await AplicarTussDaEletroAsync(prestador, ct);
+        return prestador;
+    }
+
+    private async Task<DadosPrestador> LerPrestadorAsync(CancellationToken ct)
+    {
         var json = await _repo.ObterConfiguracaoAsync(ChavePrestador, ct);
         if (string.IsNullOrWhiteSpace(json))
             return new DadosPrestador();
@@ -743,9 +831,33 @@ public sealed class ParametrosService
         }
     }
 
+    /// <summary>
+    /// O TUSS da eletro que o LOTE REAL, o PDF e a proposta da guia leem (todos passam por
+    /// <see cref="DadosPrestador.CodigoTuss"/>): vale o parâmetro próprio da eletro; sem ele, o da tela de
+    /// códigos do faturamento, MAS só se tiver 8 números e não for o da acupuntura. Do contrário fica vazio
+    /// e o lote acusa "Código TUSS de Eletroacupuntura não configurado": a eletro nunca sai com o código
+    /// da acupuntura nem com o da consulta (#15, 17/12/2026).
+    /// </summary>
+    private async Task AplicarTussDaEletroAsync(DadosPrestador prestador, CancellationToken ct)
+    {
+        var proprio = await ObterTussDaEletroAsync(ct);
+        var doFaturamento = prestador.CodigoTuss(TipoCodigo.Eletroacupuntura).Trim();
+        // D33: a regra é a da baixa e do lote — 8 números, nem o da acupuntura nem o da consulta.
+        var valido = GuiaAnsNaBaixa.TussDaEletroValido(proprio)
+            ? proprio
+            : GuiaAnsNaBaixa.TussDaEletroValido(doFaturamento)
+                ? doFaturamento
+                : null;
+        if (valido is null) prestador.CodigosTuss.Remove(TipoCodigo.Eletroacupuntura);
+        else prestador.CodigosTuss[TipoCodigo.Eletroacupuntura] = valido;
+    }
+
     public async Task SalvarPrestadorAsync(DadosPrestador dados, CancellationToken ct = default)
     {
         await _repo.SalvarConfiguracaoAsync(ChavePrestador, JsonSerializer.Serialize(dados, OpcoesJson), ct);
         await _repo.SalvarAsync(ct);
     }
 }
+
+/// <summary>Prazo de pagamento de uma operadora: dias e a referência de contagem (Atendimento, EnvioDoLote ou Competencia).</summary>
+public sealed record PrazoDePagamento(int Dias, string Referencia);

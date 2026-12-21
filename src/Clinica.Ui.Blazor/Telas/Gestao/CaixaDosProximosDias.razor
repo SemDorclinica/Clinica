@@ -18,6 +18,7 @@
 
 <div class="pagina @(Carregando && _projecao is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Caixa dos próximos 90 dias" Subtitulo="@DinheiroNaTela.NaoESaldo">
+        @Alternador
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_projecao is null || !Pode(Permissao.VerFinanceiro))"><Icone Nome="baixar" />Exportar CSV</button>
     </CabecalhoPagina>
@@ -64,6 +65,9 @@
                 <div>
                     <h2>Semana a semana</h2>
                     <p>@DinheiroNaTela.ResumoDaProjecao(p)</p>
+                    @* D167: a outra resposta a "quanto vou receber" mora na Mesa; cada tela diz o que conta. *@
+                    <p class="suave">@DinheiroNaTela.ConveniosFicamNaMesa
+                        <button type="button" class="link" @onclick='() => IrParaAsync("painel-direcao")'>Previsão de recebimento</button></p>
                 </div>
             </div>
             <Aviso Tom="atencao" Texto="@DinheiroNaTela.PiorMomento(p)" />
@@ -137,7 +141,7 @@
                 </div>
                 <div class="cartao cartao-corpo">
                     <div class="cartao-titulo"><div><h2>Sem data prometida</h2>
-                        <p>Previstos sem vencimento — sobretudo guias a receber: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
+                        <p>Previstos sem vencimento — sobretudo do convênio: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
                     @if (p.SemData.Count == 0) { <div class="vazio-estado">Nada sem data.</div> }
                     else
                     {
@@ -156,7 +160,16 @@
 </div>
 
 @code {
+    /// <summary>A troca "Próximos 90 dias | Mês a mês" da Projeção (Gerente v2, #108): quem a desenha é <see cref="ProjecaoEFluxo"/>.</summary>
+    [Parameter] public RenderFragment? Alternador { get; set; }
+
     private ProjecaoDeCaixa? _projecao;
+
+    private async Task IrParaAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave))
+            Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
     private readonly HashSet<DateOnly> _abertas = [];
     private const int ItensVisiveis = 8;
     private bool _todasAtrasadas, _todasSemData;

@@ -6,16 +6,21 @@
   quando não há filtro — e diz isso. Com filtro a lista vem COMPLETA, porque "não achei"
   sobre um mês pela metade se lê como "não existe".
 
-  Receita de guia do convênio não nasce aqui: ela entra pela Conciliação, já vinculada, e
+  Receita de guia do convênio não nasce aqui (a Conciliação por guia saiu em dez/2026); a que
+  já foi lançada antes continua vinculada, e
   a linha diz "Guia do faturamento" para o elo entre os módulos ficar visível.
 *@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
 <div class="pagina @(Carregando && _todas.Count > 0 ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Financeiro · Caixa" Titulo="Caixa do mês"
-                     Subtitulo="@CaixaNaTela.Subtitulo">
-        <SeletorMes Valor="Mes" ValorChanged="TrocarMesAsync" />
+    <CabecalhoPagina Sobretitulo="Financeiro · Caixa" Titulo="@Periodo.Titulo"
+                     Subtitulo="@Periodo.Subtitulo">
+        <div class="segmentado" role="group" aria-label="Período do caixa">
+            <button type="button" aria-pressed="@(!_soHoje ? "true" : "false")" @onclick="() => TrocarRecorteAsync(false)">Mês</button>
+            <button type="button" aria-pressed="@(_soHoje ? "true" : "false")" @onclick="() => TrocarRecorteAsync(true)">Hoje</button>
+        </div>
+        @if (!_soHoje) { <SeletorMes Valor="Mes" ValorChanged="TrocarMesAsync" /> }
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(Linhas.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
         <button type="button" class="botao" @onclick="() => _pix = new()"><Icone Nome="pix" />Cobrar por Pix</button>
         <button type="button" class="botao primario" @onclick="NovoLancamento" disabled="@(!PodeEditar)"
@@ -30,18 +35,18 @@
     }
     else if (Resumo is { } r)
     {
-        <section class="kpis" aria-label="Resumo do mês">
-            <Kpi Rotulo="Resultado do mês" Valor="@Formato.Dinheiro(r.SaldoLiquido)" Icone="resultado"
+        <section class="kpis" aria-label="@($"Resumo {Periodo.DoPeriodo}")">
+            <Kpi Rotulo="@($"Resultado {Periodo.DoPeriodo}")" Valor="@Formato.Dinheiro(r.SaldoLiquido)" Icone="resultado"
                  Tom="@(r.SaldoLiquido < 0 ? "perigo" : "sucesso")" ClasseValor="@(r.SaldoLiquido < 0 ? "negativo" : "positivo")"
                  Nota="Entradas líquidas menos saídas realizadas" />
             <Kpi Rotulo="Entrou" Valor="@Formato.Dinheiro(r.EntradasRealizadas)" Icone="entrada"
                  Nota="@(r.TemDeducao ? $"Líquido {Formato.Dinheiro(r.EntradasLiquidas)} · taxas e impostos {Formato.Dinheiro(r.TotalDeducoes)}" : "Valor bruto, o que o paciente pagou")">
                 @Curva(_curvaEntradas, "entrada")
             </Kpi>
-            <Kpi Rotulo="Saiu" Valor="@Formato.Dinheiro(r.SaidasRealizadas)" Icone="saida" Tom="saida" Nota="Despesas realizadas no mês">
+            <Kpi Rotulo="Saiu" Valor="@Formato.Dinheiro(r.SaidasRealizadas)" Icone="saida" Tom="saida" Nota="@($"Despesas realizadas {Periodo.NoPeriodo}")">
                 @Curva(_curvaSaidas, "saida")
             </Kpi>
-            <Kpi Rotulo="Projeção do mês" Valor="@Formato.Dinheiro(r.SaldoPrevisto)" Icone="calendario" Tom="neutro"
+            <Kpi Rotulo="@($"Projeção {Periodo.DoPeriodo}")" Valor="@Formato.Dinheiro(r.SaldoPrevisto)" Icone="calendario" Tom="neutro"
                  Nota="Somando o que ainda vai entrar e sair (bruto)" />
         </section>
     }
@@ -109,15 +114,15 @@
         }
         else if (Linhas.Count == 0)
         {
-            <EstadoVazio Titulo="@(FiltroAtivo ? "Nenhum lançamento bate com o filtro" : "Nenhum lançamento neste mês")"
-                         Descricao="@(FiltroAtivo ? "Limpe o filtro para ver o mês inteiro." : "Receita de guia entra pela Conciliação, já vinculada. O resto entra por Novo lançamento.")" />
+            <EstadoVazio Titulo="@(FiltroAtivo ? "Nenhum lançamento bate com o filtro" : (_soHoje ? "Nenhum lançamento hoje" : "Nenhum lançamento neste mês"))"
+                         Descricao="@(FiltroAtivo ? "Limpe o filtro para ver o período inteiro." : "O que entrou ou saiu entra por Novo lançamento.")" />
         }
         else
         {
             <div class="tabela-rolagem">
                 <table class="lista">
                     <thead>
-                        <tr><th style="width:72px">Data</th><th>Descrição</th><th style="width:120px">Situação</th><th class="direita" style="width:140px">Valor</th><th class="direita" style="width:200px">Ações</th></tr>
+                        <tr><th style="width:72px">Data</th><th>Descrição</th><th style="width:120px">Situação</th><th class="direita" style="width:140px">Valor</th><th class="direita" style="width:268px">Ações</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var l in Linhas)
@@ -134,25 +139,30 @@
                                 <td><Selo Tom="@HistoricoObrigacaoForm.TomDe(l.Status)">@Rotular(l.Status)</Selo></td>
                                 <td class="direita numero"><span class="@(l.Tipo == TipoLancamento.Entrada ? "valor-entrada" : "valor-saida")">@Formato.DinheiroComSinal(l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)</span></td>
                                 <td class="direita">
-                                    <div class="botoes-linha">
-                                        <button type="button" class="botao mini icone" title="Histórico da obrigação" aria-label="Histórico da obrigação" @onclick="() => _historico = l.Id"><Icone Nome="historico" /></button>
+                                    @* Ordem FIXA, com vaga onde o botão não cabe: a coluna lê como grade, e o
+                                       "Realizar" e o cancelar ficam no mesmo lugar em toda linha. *@
+                                    <div class="botoes-linha caixa-acoes">
                                         @if (l.Status == StatusLancamento.Previsto)
                                         {
                                             <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Realizar(l)"><Icone Nome="check" />Realizar</button>
-                                            @if (l.Tipo == TipoLancamento.Entrada)
-                                            {
-                                                <button type="button" class="botao mini icone" title="Cobrar este valor por Pix" aria-label="Cobrar este valor por Pix" @onclick="() => _pix = (l.Valor, l.Descricao)"><Icone Nome="pix" /></button>
-                                            }
                                         }
+                                        @if (l.Status == StatusLancamento.Previsto && l.Tipo == TipoLancamento.Entrada)
+                                        {
+                                            <button type="button" class="botao mini icone" title="Cobrar este valor por Pix" aria-label="Cobrar este valor por Pix" @onclick="() => _pix = (l.Valor, l.Descricao)"><Icone Nome="pix" /></button>
+                                        }
+                                        else { <span class="caixa-vago" aria-hidden="true"></span> }
                                         @if (l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado && !DocumentoFinanceiroService.ReceitaDeConvenio(l))
                                         {
                                             <button type="button" class="botao mini icone" title="@(_reciboDe == l.Id ? "Emitindo…" : "Emitir recibo")" aria-label="@(_reciboDe == l.Id ? "Emitindo…" : "Emitir recibo")" disabled="@(!PodeEditar || _reciboDe is not null)" @onclick="() => EmitirReciboAsync(l)"><Icone Nome="recibo" /></button>
                                         }
+                                        else { <span class="caixa-vago" aria-hidden="true"></span> }
+                                        <button type="button" class="botao mini icone" title="Histórico da obrigação" aria-label="Histórico da obrigação" @onclick="() => _historico = l.Id"><Icone Nome="historico" /></button>
                                         @if (l.Status != StatusLancamento.Cancelado)
                                         {
                                             <button type="button" class="botao mini icone" title="Trocar categoria" aria-label="Trocar categoria" disabled="@(!PodeEditar)" @onclick="() => TrocarCategoria(l)"><Icone Nome="etiqueta" /></button>
                                             <button type="button" class="botao mini icone contorno-perigo" title="Cancelar lançamento" aria-label="Cancelar lançamento" disabled="@(!PodeEditar)" @onclick="() => CancelarAsync(l)"><Icone Nome="cancelar" /></button>
                                         }
+                                        else { <span class="caixa-vago" aria-hidden="true"></span><span class="caixa-vago" aria-hidden="true"></span> }
                                     </div>
                                 </td>
                             </tr>
@@ -162,7 +172,7 @@
             </div>
             @if (Truncado)
             {
-                <div class="rodape-lista">Mostrando os @LimiteLinhas lançamentos mais recentes deste mês. Os totais acima consideram o mês inteiro — use o filtro para achar um lançamento antigo.</div>
+                <div class="rodape-lista">Mostrando os @LimiteLinhas lançamentos mais recentes do período. Os totais acima consideram o período inteiro — use o filtro para achar um lançamento antigo.</div>
             }
         }
     </section>
@@ -198,6 +208,15 @@
     private static readonly string[] Situacoes = [Todas, "Previsto", "Realizado", "Cancelado"];
 
     private DateOnly Mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    /// <summary>
+    /// Abre só no dia de hoje (D47): a aba "Caixa do dia" da v2 (<see cref="CaixaDoDia"/>) liga, e o Mês e o Hoje
+    /// continuam trocando dentro da tela. Sem ela, o Caixa abre no mês, como sempre.
+    /// </summary>
+    [Parameter] public bool AbrirEmHoje { get; set; }
+
+    /// <summary>Só o dia de hoje (Gerente v2, "Caixa do dia"): o mesmo caixa num período de um dia.</summary>
+    private bool _soHoje;
+    private PeriodoDoCaixa Periodo => CaixaNaTela.Periodo(Mes, _soHoje, DateOnly.FromDateTime(DateTime.Today));
     private ResumoCaixa? Resumo;
     private List<LancamentoFinanceiro> _todas = [];
     private List<LancamentoFinanceiro> Linhas = [];
@@ -226,11 +245,22 @@
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private bool FiltroAtivo => _filtroSituacao != Todas || !string.IsNullOrWhiteSpace(_filtroTexto);
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _soHoje = AbrirEmHoje;
+        return CarregarAsync();
+    }
 
     protected override Task AoVoltarAsync() => CarregarAsync();
 
     private Task TrocarMesAsync(DateOnly mes) { Mes = mes; return CarregarAsync(); }
+
+    private Task TrocarRecorteAsync(bool soHoje)
+    {
+        if (_soHoje == soHoje) return Task.CompletedTask;
+        _soHoje = soHoje;
+        return CarregarAsync();
+    }
 
     /// <summary>
     /// Descarte de resposta fora de ordem (parcela 50): trocar o mês duas vezes rápido não
@@ -244,8 +274,9 @@
         _naoVerificado = false;
         try
         {
-            var inicio = Mes;
-            var fim = inicio.AddMonths(1).AddDays(-1);
+            var periodo = Periodo;
+            var inicio = periodo.Inicio;
+            var fim = periodo.Fim;
             int? limite = FiltroAtivo ? null : LimiteLinhas;
 
             // A lista e o resumo do mês são independentes: vão JUNTOS, cada um no seu escopo
@@ -263,7 +294,8 @@
             _todas = lancamentos.ToList();
             Resumo = resumo;
             var completa = limite is null || lancamentos.Count < limite.Value;
-            (_curvaEntradas, _curvaSaidas) = completa ? Curvas(lancamentos) : (null, null);
+            // A curva é dia a dia do mês: num dia só ela seria um ponto, e não diz nada.
+            (_curvaEntradas, _curvaSaidas) = completa && !periodo.SoHoje ? Curvas(lancamentos) : (null, null);
             Refiltrar();
         }
         catch (Exception ex)
@@ -452,7 +484,7 @@
                 repasses = await escopo.ServiceProvider.GetRequiredService<FinanceiroService>()
                     .LancamentosDeRepasseAsync(Linhas.Where(l => l.Tipo == TipoLancamento.Saida).Select(l => l.Id).ToList());
             var linhas = Linhas.Select(l => CaixaNaTela.LinhaCsv(l, repasses.Contains(l.Id))).ToList();
-            var erro = await Host.ExportarCsvAsync(CaixaNaTela.CabecalhoCsv, linhas, $"caixa-{Mes:yyyy-MM}.csv");
+            var erro = await Host.ExportarCsvAsync(CaixaNaTela.CabecalhoCsv, linhas, Periodo.NomeDoCsv);
             if (erro is not null) Notificacoes.Erro(erro);
         }
         catch (Exception ex)

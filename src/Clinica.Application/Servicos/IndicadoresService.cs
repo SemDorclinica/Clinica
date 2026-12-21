@@ -37,6 +37,11 @@ public sealed class IndicadoresService
     /// <summary>Painel completo do período: agenda, produtividade e série mensal.</summary>
     public async Task<PainelGerencial> GerarAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await GerarAsync(inicio, fim, comSessoes: true, ct);
+
+    /// <param name="comSessoes">Lê também as sessões realizadas (D38); a produtividade de um dia dispensa.</param>
+    private async Task<PainelGerencial> GerarAsync(
+        DateOnly inicio, DateOnly fim, bool comSessoes, CancellationToken ct)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
 
@@ -50,6 +55,7 @@ public sealed class IndicadoresService
         // saía pela metade do que ele de fato trabalhou.
         var porId = profissionais.ToDictionary(p => p.Id);
         var agenda = ResumirAgenda(agendamentos, jornada, porId);
+        if (comSessoes) agenda = await ComSessoesAsync(agenda, inicio, fim, ct);
         var produtividade = Produtividade(agendamentos, evolucoes, profissionais, jornada);
         var serie = Serie(agendamentos, jornada, porId);
 
@@ -58,18 +64,52 @@ public sealed class IndicadoresService
 
     /// <summary>Somente indicadores da agenda; metas não precisam transferir as evoluções clínicas.</summary>
     public async Task<IndicadoresAgenda> AgendaAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await AgendaAsync(inicio, fim, comSessoes: false, ct);
+
+    /// <param name="comSessoes">Lê também as sessões realizadas (D38), como a Mesa mostra.</param>
+    public async Task<IndicadoresAgenda> AgendaAsync(DateOnly inicio, DateOnly fim, bool comSessoes, CancellationToken ct = default)
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
         var jornada = await _parametros.ObterJornadaDiariaAsync(ct);
         var agendamentos = await AgendamentosAsync(inicio, fim, ct);
         var profissionais = await _repo.ProfissionaisAsync(ct);
-        return ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
+        var agenda = ResumirAgenda(agendamentos, jornada, profissionais.ToDictionary(p => p.Id));
+        return comSessoes ? await ComSessoesAsync(agenda, inicio, fim, ct) : agenda;
+    }
+
+    /// <summary>
+    /// As sessões realizadas pela leitura única da gestão (D38): a Mesa e os Indicadores dizem o mesmo número da
+    /// DRE, da Margem e do Repasse do mês, e quantas delas não têm horário com profissional na agenda.
+    /// </summary>
+    private async Task<IndicadoresAgenda> ComSessoesAsync(IndicadoresAgenda agenda, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    {
+        // D38 (homologação do PR 108, 20/12, decisão do Lucas): a Mesa e os Indicadores contam o MÊS INTEIRO,
+        // como a DRE, o Repasse e a Margem. Lidos "até hoje", deixavam de fora a sessão lançada como realizada
+        // num dia seguinte do mês, e a Mesa mostrava uma sessão a menos que o Repasse. A agenda (ocupação,
+        // faltas) segue no período pedido; só a contagem de sessões vai até o fim do mês de "fim".
+        var fimDoMes = new DateOnly(fim.Year, fim.Month, DateTime.DaysInMonth(fim.Year, fim.Month));
+        var sessoes = await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fimDoMes, ct: ct);
+        return agenda with
+        {
+            SessoesRealizadas = sessoes.Count,
+            SessoesSemHorario = sessoes.Count(s => s.Horario?.ProfissionalId is null)
+        };
+    }
+
+    /// <summary>A ocupação de cada SALA no período (mesma base do profissional, com a capacidade da sala).</summary>
+    public async Task<OcupacaoDasSalas> OcupacaoDasSalasAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
+        if (fim < inicio) (inicio, fim) = (fim, inicio);
+        var jornada = await _parametros.ObterJornadaDiariaAsync(ct);
+        var agendamentos = await AgendamentosAsync(inicio, fim, ct);
+        var salas = await _repo.SalasAsync(ct);
+        return OcupacaoDasSalasNaTela.Montar(agendamentos, salas, jornada);
     }
 
     /// <summary>Só a produtividade, para quem já tem o período na tela.</summary>
     public async Task<IReadOnlyList<ProdutividadeProfissional>> ProdutividadeAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
-        => (await GerarAsync(inicio, fim, ct)).Produtividade;
+        => (await GerarAsync(inicio, fim, comSessoes: false, ct)).Produtividade;
 
     private async Task<IReadOnlyList<Agendamento>> AgendamentosAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct)
@@ -100,17 +140,23 @@ public sealed class IndicadoresService
     }
 
     /// <summary>
-    /// Os atendidos por PAGADOR. A pergunta "é particular?" é a do domínio
+    /// Os atendidos e as faltas por PAGADOR. A pergunta "é particular?" é a do domínio
     /// (<see cref="SessaoParticular"/>): a marca do horário OU o convênio da ficha — todo
     /// particular soma numa linha só, "Particular", qualquer que seja o nome do cadastro.
+    /// A falta é do mesmo pagador: a taxa de falta de cada convênio sai desta mesma conta.
     /// </summary>
     private static IReadOnlyList<AtendidosPorPagador> PorPagador(IReadOnlyList<Agendamento> agendamentos)
         => agendamentos
-            .Where(a => a.Status == StatusAgendamento.Realizado)
+            .Where(a => a.Status is StatusAgendamento.Realizado or StatusAgendamento.Faltou)
             .Select(a => (Particular: SessaoParticular.Eh(a), a.PacienteId,
+                Realizado: a.Status == StatusAgendamento.Realizado,
                 Nome: SessaoParticular.Eh(a) ? "Particular" : a.Paciente?.ConvenioNome ?? "(sem ficha)"))
             .GroupBy(x => (x.Particular, x.Nome))
-            .Select(g => new AtendidosPorPagador(g.Key.Nome, g.Key.Particular, g.Count(), g.Select(x => x.PacienteId).Distinct().Count()))
+            .Select(g => new AtendidosPorPagador(
+                g.Key.Nome, g.Key.Particular,
+                g.Count(x => x.Realizado),
+                g.Where(x => x.Realizado).Select(x => x.PacienteId).Distinct().Count(),
+                g.Count(x => !x.Realizado)))
             .OrderByDescending(p => p.Atendidos).ThenBy(p => p.Pagador, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
             .ToList();
 

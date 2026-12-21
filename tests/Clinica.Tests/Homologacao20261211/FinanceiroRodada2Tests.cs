@@ -133,26 +133,6 @@ public class FinanceiroRodada2Tests : IDisposable
         (await _financeiro.LancamentosDeRepasseAsync([])).Should().BeEmpty();
     }
 
-    // ---------- D46: "Apurações antigas" só quando há apuração antiga ----------
-
-    [Fact]
-    public async Task D46_existe_apuracao_antiga_so_com_repasse_apurado_gravado()
-    {
-        var repasses = new RepasseService(_repo);
-        (await repasses.ExisteApuracaoAntigaAsync()).Should().BeFalse();
-
-        var prof = new Profissional { Nome = "Dra. Ficticia" };
-        _db.Profissionais.Add(prof);
-        await _db.SaveChangesAsync();
-        _db.RepassesApurados.Add(new RepasseApurado
-        {
-            ProfissionalId = prof.Id, Inicio = new DateOnly(2026, 8, 1), Fim = new DateOnly(2026, 8, 31), Valor = 100m
-        });
-        await _db.SaveChangesAsync();
-
-        (await repasses.ExisteApuracaoAntigaAsync()).Should().BeTrue();
-    }
-
     // ---------- D50: o recibo que já existe é dito antes de perguntar o nome ----------
 
     [Fact]
@@ -248,25 +228,6 @@ public class FinanceiroRodada2Tests : IDisposable
         m.Mudanca.Should().Be("10/12/2026 → 20/12/2026");
     }
 
-    // ---------- D53: saída do repasse cancelada no Caixa ----------
-
-    [Fact]
-    public void D53_fechamento_com_saida_cancelada_no_caixa_nao_conta_e_avisa()
-    {
-        var vivo = new RepasseFechamento { Valor = 100m, Lancamento = new LancamentoFinanceiro { Status = StatusLancamento.Previsto } };
-        var semSaida = new RepasseFechamento { Valor = 160m, Lancamento = new LancamentoFinanceiro { Status = StatusLancamento.Cancelado } };
-
-        var totais = RepasseNaTela.Totais([], [vivo, semSaida]);
-        totais.Fechamentos.Should().Be(1);
-
-        RepasseNaTela.SaidaCanceladaNoCaixa(semSaida).Should().BeTrue();
-        RepasseNaTela.SituacaoDoFechamento(semSaida).Should().Be("Saída cancelada no Caixa — cancele o fechamento");
-        RepasseNaTela.TomDoFechamento(semSaida).Should().Be("aviso");
-        RepasseNaTela.PodeRegistrarPagamento(semSaida).Should().BeFalse();
-        RepasseNaTela.PodeCancelar(semSaida).Should().BeTrue();
-        RepasseNaTela.SituacaoDoFechamento(vivo).Should().Be("Conferido");
-    }
-
     // ---------- D14b: a lista de compras na embalagem de compra ----------
 
     [Fact]
@@ -278,7 +239,7 @@ public class FinanceiroRodada2Tests : IDisposable
         TelaDoEstoque.SugestaoDeCompra(agulha).Should().Be(899m);
         TelaDoEstoque.SugestaoEmEmbalagens(agulha).Should().Be("9 cx (100 un cada)");
         TelaDoEstoque.SugestaoEmEmbalagens(semEmbalagem).Should().BeNull();
-        TelaDoEstoque.ListaDeCompras([agulha]).Single()[5].Should().Be("9 cx (100 un cada)");
+        PrevisaoDoEstoque.LinhasCsv([new PrevisaoDeConsumo(agulha, 0m, null)]).Single()[7].Should().Be("9 cx (100 un cada)");
     }
 
     // ---------- D34: a referência do Pix como vai no código ----------
@@ -386,6 +347,17 @@ public sealed class FinanceiroRodada2BlazorTests : IDisposable
         form.FindAll("input.campo")[1].Input("HML R9 ficticio");
 
         form.Markup.Should().Contain("Vai no código como HMLR9ficticio (até 25 letras/números, sem espaços).");
+    }
+
+    [Fact]
+    public void D24_conta_nova_aberta_de_um_lado_so_nao_deixa_trocar_o_lado()
+    {
+        var fixa = _ctx.RenderComponent<ContaForm>(p => p.Add(f => f.ComecaComoSaida, true).Add(f => f.TipoFixo, true));
+        fixa.FindAll("button").Should().NotContain(b => b.TextContent.Trim() == "A receber");
+        fixa.Markup.Should().Contain("Conta a pagar nova");
+
+        var livre = _ctx.RenderComponent<ContaForm>(p => p.Add(f => f.ComecaComoSaida, true));
+        livre.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "A receber");
     }
 
     private sealed class HostMudo : IHostDaTela

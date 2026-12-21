@@ -80,24 +80,15 @@ public static class TelaDoEstoque
     /// caixa. Null quando o item não tem embalagem de compra (fator 1 ou sem unidade de compra)
     /// ou não há o que comprar.
     /// </summary>
-    public static string? SugestaoEmEmbalagens(SaldoItemEstoque s)
+    public static string? SugestaoEmEmbalagens(SaldoItemEstoque s) => EmEmbalagens(s, SugestaoDeCompra(s));
+
+    /// <summary>Uma quantidade de consumo na embalagem de compra do item (a mesma conta, para qualquer sugestão).</summary>
+    public static string? EmEmbalagens(SaldoItemEstoque s, decimal quantidade)
     {
-        var sugestao = SugestaoDeCompra(s);
-        if (sugestao <= 0 || s.FatorCompra <= 1 || string.IsNullOrWhiteSpace(s.UnidadeCompra)) return null;
-        var embalagens = Math.Ceiling(sugestao / s.FatorCompra);
+        if (quantidade <= 0 || s.FatorCompra <= 1 || string.IsNullOrWhiteSpace(s.UnidadeCompra)) return null;
+        var embalagens = Math.Ceiling(quantidade / s.FatorCompra);
         return $"{Quantidade(embalagens)} {s.UnidadeCompra.Trim()} ({QuantidadeComUnidade(s.FatorCompra, s.Unidade)} cada)";
     }
-
-    /// <summary>As linhas do CSV da lista de compras (o papel que vai ao fornecedor).</summary>
-    public static IReadOnlyList<IReadOnlyList<string>> ListaDeCompras(IEnumerable<SaldoItemEstoque> faltando)
-        => faltando.Select(s => (IReadOnlyList<string>)
-        [
-            s.Nome, s.Unidade, Quantidade(s.Saldo), Quantidade(s.EstoqueMinimo),
-            Quantidade(SugestaoDeCompra(s)), SugestaoEmEmbalagens(s) ?? "—", CustoMedio(s)
-        ]).ToList();
-
-    public static readonly IReadOnlyList<string> CabecalhoListaDeCompras =
-        ["Item", "Unidade", "Saldo", "Mínimo", "Sugestão de compra", "Em embalagens de compra", "Custo médio"];
 
     // ==================== Inventário ====================
 
@@ -197,7 +188,7 @@ public static class TelaDoEstoque
         var total = r.SessoesComCustoIncompleto == 0 ? Dinheiro(r.Total) : $"{Dinheiro(r.Total)} (parcial)";
         var medio = r.MedioPorSessao is { } m ? Dinheiro(m) : "—";
         var frase = sem
-            ? "Nenhuma sessão baixou insumo neste período. A baixa por sessão sai do fechamento do atendimento, na Recepção."
+            ? "Nenhuma sessão baixou insumo neste período. " + OndeSeRegistraABaixa
             : r.SessoesComCustoIncompleto > 0
                 ? $"{r.SessoesComCustoIncompleto} sessão(ões) com custo incompleto. O total soma apenas os custos conhecidos; média e comparação aguardam custos completos."
                 : $"{r.Sessoes} sessão(ões) com insumo · mais cara: {Dinheiro(r.MaisCara!.Custo)} em {r.MaisCara.Data.ToString("dd/MM/yyyy", PtBr)}.";
@@ -289,10 +280,33 @@ public static class TelaDoEstoque
                 throw new InvalidOperationException($"{l.Nome}: informe quantidade positiva com até três casas decimais, ou deixe em branco.");
             materiais.Add(new MaterialConsumidoProcedimento(l.ItemId, q, string.IsNullOrWhiteSpace(l.Lote) ? null : l.Lote.Trim()));
         }
-        if (materiais.Count == 0 && !semConsumo || materiais.Count > 0 && semConsumo)
+        // D16: os dois erros têm frases diferentes — a do formulário vazio não diz nada a quem
+        // preencheu a quantidade E marcou que não houve consumo.
+        if (materiais.Count == 0 && !semConsumo)
             throw new InvalidOperationException("Informe os materiais usados ou marque que não houve consumo.");
+        if (materiais.Count > 0 && semConsumo)
+            throw new InvalidOperationException(MensagemQuantidadeESemConsumo);
         return new PedidoConsumoProcedimento(materiais, semConsumo);
     }
+
+    /// <summary>D16: quantidade informada e "não houve consumo" marcado ao mesmo tempo.</summary>
+    public const string MensagemQuantidadeESemConsumo =
+        "Você informou quantidade e também marcou que não houve consumo. Apague as quantidades ou desmarque a caixa.";
+
+    /// <summary>
+    /// D16: onde a baixa por sessão se registra de verdade. A frase antiga mandava para o
+    /// fechamento na Recepção, que não baixa material nenhum.
+    /// </summary>
+    public const string OndeSeRegistraABaixa =
+        "A baixa por sessão se registra aqui no Estoque, na aba Materiais dos atendimentos, ou no botão Registrar materiais da sessão encerrada, na tela do paciente.";
+
+    /// <summary>
+    /// D16: o botão do registro já gravado. Só a baixa pendente tem o que tentar de novo;
+    /// baixa feita (ou sem consumo declarado) não tem botão — "Tentar baixa novamente"
+    /// sem falha nenhuma fazia pensar que algo deu errado.
+    /// </summary>
+    public static string? AcaoDoRegistro(ConferenciaConsumoProcedimento r)
+        => r.BaixadoEm is null ? "Tentar baixa novamente" : null;
 
     /// <summary>A situação de um registro já gravado: pendente com motivo, sem consumo ou baixado.</summary>
     public static string SituacaoDoRegistro(ConferenciaConsumoProcedimento r)

@@ -54,11 +54,11 @@ public sealed record MargemDoPeriodo(
 /// <summary>
 /// A margem por sessão (out/2026, etapa "Produção e margem" do Gerente): quanto sobra de cada
 /// sessão depois da taxa, do imposto, do insumo e do repasse — por modalidade, profissional e
-/// pagador. Não recalcula nada que outro serviço já calcula: a receita é a do financeiro (só o
-/// REALIZADO, como o repasse), o insumo é o do <see cref="EstoqueService"/> e o repasse é o do
-/// <see cref="RepasseService"/>.
+/// pagador. Não recalcula nada que outro serviço já calcula: a receita e o repasse são os itens do
+/// Repasse do mês (<see cref="RepasseService.DoMesAsync"/>: convênio pela tabela, particular pelo que
+/// entrou — dez/2026, "sempre atendimento"), o insumo é o do <see cref="EstoqueService"/>.
 ///
-/// Sessão sem receita lançada (guia que o convênio ainda não pagou, particular a receber) fica
+/// Sessão sem receita (convênio sem preço na tabela, particular ainda não pago) fica
 /// FORA da margem e é contada à parte: entrar com receita zero e custo cheio daria uma margem
 /// negativa que não aconteceu.
 /// </summary>
@@ -68,48 +68,48 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
     {
         if (fim < inicio) (inicio, fim) = (fim, inicio);
 
-        var agendamentos = (await repo.AgendamentosComAtendimentoAsync(inicio, fim, ct))
-            .Where(a => a.AtendimentoId is not null)
-            .GroupBy(a => a.AtendimentoId!.Value)
-            .Select(g => g.OrderBy(a => a.DataHora).First())
-            .ToList();
-        var ids = agendamentos.Select(a => a.AtendimentoId!.Value).ToList();
+        // D38: as MESMAS sessões da DRE, da Mesa, dos Indicadores e do Repasse do mês, de uma leitura só; a
+        // sessão sem horário na agenda entra como "Sem profissional", em vez de sumir da margem.
+        var sessoesDoPeriodo = await ProducaoPeloAtendimento.SessoesAsync(repo, inicio, fim, ct: ct);
+        var ids = sessoesDoPeriodo.Select(s => s.Atendimento.Id).ToList();
 
         var lancamentos = ids.Count == 0 ? [] : await repo.LancamentosDosAtendimentosAsync(ids, ct);
-        var receita = lancamentos
+        var deducoes = lancamentos
             .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado && l.AtendimentoId is not null)
             .GroupBy(l => l.AtendimentoId!.Value)
-            .ToDictionary(g => g.Key, g => (Valor: g.Sum(l => l.Valor), Deducoes: g.Sum(l => (l.ValorTaxa ?? 0m) + (l.ValorImposto ?? 0m))));
+            .ToDictionary(g => g.Key, g => g.Sum(l => (l.ValorTaxa ?? 0m) + (l.ValorImposto ?? 0m)));
 
         var insumo = (await estoque.CustosDeSessaoAsync(inicio, fim, ct)).ToDictionary(c => c.AtendimentoId);
-        var repassePorProfissional = (await repasse.CalcularAsync(inicio, fim, ct)).ToDictionary(r => r.ProfissionalId);
+
+        // Receita e repasse pelo ATENDIMENTO (18/12/2026): os itens do Repasse do mês — convênio ao preço
+        // da tabela, particular pelo que entrou, e o repasse de cada item pela regra que o alcança. Sem
+        // rateio: cada sessão leva o repasse que ela mesma gerou.
+        var itens = new Dictionary<int, (decimal Base, decimal Repasse)>();
+        for (var mes = new DateOnly(inicio.Year, inicio.Month, 1); mes <= fim; mes = mes.AddMonths(1))
+            foreach (var linha in await repasse.DoMesAsync(mes, ct))
+                foreach (var item in linha.Itens.Where(x => x.Data >= inicio && x.Data <= fim))
+                {
+                    itens.TryGetValue(item.AtendimentoId, out var soma);
+                    itens[item.AtendimentoId] = (soma.Base + item.Base, soma.Repasse + item.Valor);
+                }
 
         var sessoes = new List<SessaoParaMargem>();
-        foreach (var porProfissional in agendamentos.GroupBy(a => a.ProfissionalId))
+        foreach (var (a, h) in sessoesDoPeriodo)
         {
-            var lista = porProfissional.ToList();
-            var valorRepasse = porProfissional.Key is { } pid && repassePorProfissional.TryGetValue(pid, out var r) ? r.Valor : 0m;
-            var rateio = MargemNaTela.RatearRepasse(valorRepasse,
-                lista.Select(a => receita.TryGetValue(a.AtendimentoId!.Value, out var v) ? v.Valor : 0m).ToList());
-
-            for (var i = 0; i < lista.Count; i++)
-            {
-                var a = lista[i];
-                var id = a.AtendimentoId!.Value;
-                var temReceita = receita.TryGetValue(id, out var rec);
-                insumo.TryGetValue(id, out var custo);
-                sessoes.Add(new SessaoParaMargem(
-                    id,
-                    a.Profissional?.Rotulo ?? "Sem profissional",
-                    CatalogoModalidades.Nome(a.ModalidadeCodigo ?? a.ModalidadePrevista.ToString()),
-                    a.Paciente?.ConvenioNome ?? "Sem convênio",
-                    temReceita ? rec.Valor : 0m,
-                    temReceita ? rec.Deducoes : 0m,
-                    custo?.Custo ?? 0m,
-                    custo is { Completo: false },
-                    rateio[i],
-                    temReceita));
-            }
+            var id = a.Id;
+            var temReceita = itens.TryGetValue(id, out var it) && it.Base > 0m;
+            insumo.TryGetValue(id, out var custo);
+            sessoes.Add(new SessaoParaMargem(
+                id,
+                h?.Profissional?.Rotulo ?? "Sem profissional",
+                CatalogoModalidades.Nome(h?.ModalidadeCodigo ?? (h?.ModalidadePrevista ?? a.Modalidade).ToString()),
+                a.Paciente?.ConvenioNome ?? "Sem convênio",
+                temReceita ? it.Base : 0m,
+                temReceita ? deducoes.GetValueOrDefault(id) : 0m,
+                custo?.Custo ?? 0m,
+                custo is { Completo: false },
+                temReceita ? it.Repasse : 0m,
+                temReceita));
         }
 
         return MargemNaTela.Montar(inicio, fim, sessoes);
@@ -144,29 +144,13 @@ public static class MargemNaTela
         var partes = new List<string>();
         if (m.SessoesSemReceita > 0)
             partes.Add(m.SessoesSemReceita == 1
-                ? "1 sessão realizada ainda não tem receita lançada (guia a receber ou particular em aberto) e ficou fora da conta"
-                : $"{m.SessoesSemReceita} sessões realizadas ainda não têm receita lançada (guia a receber ou particular em aberto) e ficaram fora da conta");
+                ? "1 sessão realizada ainda não tem receita (convênio sem preço na tabela ou particular em aberto) e ficou fora da conta"
+                : $"{m.SessoesSemReceita} sessões realizadas ainda não têm receita (convênio sem preço na tabela ou particular em aberto) e ficaram fora da conta");
         if (m.SessoesComInsumoIncompleto > 0)
             partes.Add(m.SessoesComInsumoIncompleto == 1
                 ? "1 sessão usou insumo sem custo cadastrado — a margem dela está um pouco acima da real"
                 : $"{m.SessoesComInsumoIncompleto} sessões usaram insumo sem custo cadastrado — a margem delas está um pouco acima da real");
         return partes.Count == 0 ? null : string.Join(". ", partes) + ".";
-    }
-
-    /// <summary>
-    /// Divide o repasse do profissional entre as sessões dele: proporcional à receita de cada
-    /// uma (é como o repasse por percentual nasce) e, sem receita nenhuma, em partes iguais
-    /// (o repasse por sessão). O resto dos centavos vai para a última, para a soma bater.
-    /// </summary>
-    public static IReadOnlyList<decimal> RatearRepasse(decimal total, IReadOnlyList<decimal> receitas)
-    {
-        if (receitas.Count == 0) return [];
-        var soma = receitas.Sum();
-        var partes = receitas
-            .Select(r => soma > 0m ? Math.Round(total * r / soma, 2) : Math.Round(total / receitas.Count, 2))
-            .ToArray();
-        partes[^1] += total - partes.Sum();
-        return partes;
     }
 
     public static MargemDoPeriodo Montar(DateOnly inicio, DateOnly fim, IReadOnlyList<SessaoParaMargem> sessoes)

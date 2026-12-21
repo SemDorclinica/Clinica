@@ -291,6 +291,54 @@ public class FluxoCaixaTests : IDisposable
         r.Margem.Should().BeNull();
     }
 
+    // ---------------- D159: a taxa da maquininha ----------------
+
+    [Fact]
+    public async Task D159_recebimento_com_taxa_da_o_mesmo_resultado_no_Fluxo_no_Resultado_do_mes_e_na_Mesa()
+    {
+        // Duas maquininhas fictícias: R$ 5,00 e R$ 2,50 de taxa, como no caso F10.17; mais um imposto retido.
+        _db.Lancamentos.AddRange(
+            new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Valor = 500m,
+                Data = new DateOnly(2026, 8, 4), DataPagamento = new DateOnly(2026, 8, 4), Descricao = "Cartão fictício A",
+                ValorTaxa = 5m, Adquirente = "Maquininha A" },
+            new LancamentoFinanceiro { Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Valor = 250m,
+                Data = new DateOnly(2026, 8, 6), DataPagamento = new DateOnly(2026, 8, 6), Descricao = "Cartão fictício B",
+                ValorTaxa = 2.5m, ValorImposto = 1m, Adquirente = "Maquininha B" },
+            new LancamentoFinanceiro { Tipo = TipoLancamento.Saida, Status = StatusLancamento.Realizado, Valor = 100m,
+                Data = new DateOnly(2026, 8, 10), DataPagamento = new DateOnly(2026, 8, 10), Descricao = "Despesa fictícia" });
+        await _db.SaveChangesAsync();
+
+        var agosto = (await _fluxo.ProjecaoAsync(Referencia, meses: 1)).Single();
+        var resultado = await new ResultadoMensalService(_repo).DoMesAsync(2026, 8);
+        var mesa = await PainelAsync().MontarAsync(Referencia);
+
+        agosto.TaxasRealizadas.Should().Be(8.5m);
+        agosto.Realizado.Should().Be(641.5m, "750 que entraram, menos 8,50 de taxa e imposto, menos 100 que saíram");
+        resultado.Resultado.Should().Be(agosto.Realizado, "o Resultado do mês deduz o mesmo");
+        mesa.SaldoMes.Should().Be(agosto.Realizado, "a Mesa diz o mesmo resultado no caixa");
+
+        // O CSV do quadro sai igual à tela: a linha do mês com as mesmas colunas e os mesmos números.
+        var linha = FluxoCaixaService.LinhasCsv(FluxoCaixaService.Acumular([agosto]), [], [], v => v.ToString("0.00")).Single();
+        FluxoCaixaService.CabecalhoCsv.Should().Equal("Tipo", "Rotulo", "Entradas", "Taxas", "Saidas", "Resultado", "Previsto", "Acumulado");
+        linha.Should().Equal("Mes", "ago/26", "750.00", "8.50", "100.00", "641.50", "—", "641.50");
+    }
+
+    private PainelDirecaoService PainelAsync()
+    {
+        var parametros = new ParametrosService(_repo);
+        return new PainelDirecaoService(
+            _repo, _financeiro, _contas,
+            new RecebiveisService(_repo),
+            new FechamentoCaixaService(_repo),
+            new PendenciaService(_repo, parametros),
+            new InadimplenciaService(_repo, _financeiro),
+            new ReceitaGlosadaService(_repo, _financeiro),
+            new MetaService(_repo, _financeiro, new IndicadoresService(_repo, parametros)),
+            new OrcamentoService(_repo, _contas),
+            new ConsultorioService(_repo),
+            new ChecagemPrescricaoService(_repo));
+    }
+
     public void Dispose()
     {
         _db.Dispose();

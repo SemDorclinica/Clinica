@@ -98,7 +98,8 @@ public static class PrecosParticularNaTela
     public static string Situacao(PrecoParticular p, DateOnly hoje)
     {
         if (!p.Ativo) return "inativo";
-        if (p.VigenteDe is { } de && hoje < de) return "ainda não vale";
+        // D139: o preço que começa depois diz quando começa ("a partir de 31/12/2027"), não só que ainda não vale.
+        if (p.VigenteDe is { } de && hoje < de) return $"a partir de {de.ToString("dd/MM/yyyy", PtBr)}";
         if (p.VigenteAte is { } ate && hoje > ate) return "vigência encerrada";
         return "valendo agora";
     }
@@ -137,6 +138,7 @@ public static class PrecosParticularNaTela
         {
             "inativo" => "está inativo",
             "vigência encerrada" => "já teve a vigência encerrada",
+            var s when s.StartsWith("a partir de", StringComparison.Ordinal) => "só vale " + s,
             var s => s,
         };
         return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {estado} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);

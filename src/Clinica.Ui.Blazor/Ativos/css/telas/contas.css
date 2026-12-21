@@ -28,3 +28,21 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 
 /* Celular: o corpo do Modal tem 16 px de respiro (clinica.css), e a tabela-cartão sangra só isso. */
 @media (max-width:480px){.contas-fixas-tabela{margin:0 calc(-1 * var(--space-4))}}
+
+/* Aba de UM lado (A receber, A pagar): três cartões, que cabem lado a lado até 1024. */
+.pagina-contas.um-lado .kpis,
+.pagina-contas.um-lado .kpis > *,
+.pagina-contas.um-lado .kpis > :nth-child(-n+2){grid-column:auto}
+.pagina-contas.um-lado .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.pagina-contas.um-lado .kpis{grid-template-columns:1fr}}
+/* "venceu faz 200 dia(s)" numa linha só: o selo partido em dois parece outro estado. */
+.pagina-contas td .selo{white-space:nowrap}
+.pagina-contas .secundario > .contas-contexto:first-child{margin-left:0}
+/* D169 (homologação do PR 108, F7.4): a 768 as larguras fixas das colunas (Vencimento, Prazo, Valor, Ações) deixavam
+   a Conta com ~60 px, o nome uma palavra por linha, e os botões de ícone com ~28 px. Na janela média a tabela rola
+   para o lado dentro do cartão (a .tabela-rolagem), a Conta fica legível e Adiar, Histórico e Cancelar ganham o alvo de
+   48 px do toque. No celular ela já vira cartões; na janela larga nada muda. */
+@media (min-width:641px) and (max-width:1180px){
+  .pagina-contas .tabela-rolagem > table.lista{min-width:880px}
+  .pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}
+}

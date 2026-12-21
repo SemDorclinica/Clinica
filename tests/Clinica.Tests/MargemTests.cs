@@ -54,12 +54,16 @@ public sealed class MargemTests : IDisposable
 
     private async Task<int> SessaoAsync(int paciente, int profissional, DateOnly dia, ModalidadeAtendimento modalidade = ModalidadeAtendimento.AcupunturaSimples)
     {
-        var atendimento = new Atendimento { PacienteId = paciente, Data = dia, Modalidade = modalidade };
+        // Sessão particular realizada (presença confirmada): a mesma que a DRE e o Repasse do mês contam (D38).
+        var atendimento = new Atendimento
+        {
+            PacienteId = paciente, Data = dia, Modalidade = modalidade, Particular = true, RealizadoEm = dia.ToDateTime(new TimeOnly(14, 30))
+        };
         _db.Atendimentos.Add(atendimento);
         await _db.SaveChangesAsync();
         _db.Agendamentos.Add(new Agendamento
         {
-            PacienteId = paciente, ProfissionalId = profissional, AtendimentoId = atendimento.Id,
+            PacienteId = paciente, ProfissionalId = profissional, AtendimentoId = atendimento.Id, Particular = true,
             DataHora = dia.ToDateTime(new TimeOnly(14, 0)), Status = StatusAgendamento.Realizado,
             ModalidadePrevista = modalidade
         });
@@ -72,7 +76,7 @@ public sealed class MargemTests : IDisposable
     {
         var (paciente, profissional) = await BaseAsync();
         var paga = await SessaoAsync(paciente, profissional, Inicio.AddDays(3));
-        await SessaoAsync(paciente, profissional, Inicio.AddDays(4)); // guia ainda não paga
+        await SessaoAsync(paciente, profissional, Inicio.AddDays(4)); // particular ainda não paga
         await _financeiro.LancarAsync(Inicio.AddDays(3), TipoLancamento.Entrada, "sessão", 200m,
             StatusLancamento.Realizado, atendimentoId: paga);
         await _repasses.SalvarRegraAsync(new RegraRepasse
@@ -101,13 +105,6 @@ public sealed class MargemTests : IDisposable
         m.Total.FracaoDaReceita.Should().BeNull();
     }
 
-    [Fact]
-    public void O_rateio_do_repasse_segue_a_receita_e_a_soma_bate()
-    {
-        MargemNaTela.RatearRepasse(100m, [200m, 100m, 0m]).Should().Equal(66.67m, 33.33m, 0m);
-        MargemNaTela.RatearRepasse(100m, [0m, 0m, 0m]).Should().Equal(33.33m, 33.33m, 33.34m);
-        MargemNaTela.RatearRepasse(0m, []).Should().BeEmpty();
-    }
 
     [Fact]
     public void Os_recortes_somam_o_total_e_ordenam_pela_margem()

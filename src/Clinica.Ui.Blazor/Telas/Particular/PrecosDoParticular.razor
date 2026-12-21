@@ -9,9 +9,8 @@
   Tabela de preço (ao lado da tabela por convênio, que já era Blazor).
 
   Quanto a clínica cobra do paciente sem convênio, por MODALIDADE (o que foi feito) e
-  ESPECIALIDADE atendida (opcional). É PROPOSTA: o Finalizar do particular e a aba Particulares da
-  Conciliação preenchem o valor com ele, e o desconto é dado no clique. Sem linha aqui os dois
-  pedem o valor digitado — o sistema não inventa preço.
+  ESPECIALIDADE atendida (opcional). É PROPOSTA: o Finalizar do particular preenche o valor com ele, e o
+  desconto é dado no clique. Sem linha aqui ele pede o valor digitado — o sistema não inventa preço.
 
   A permissão é EditarCatalogoEPrecos (PrecosParticularNaTela.QuemEdita, decisão do dono de
   dez/2026): mudar o preço é do gerente e do financeiro. A Recepção LÊ a tabela, com os botões
@@ -21,7 +20,7 @@
 
 <div class="pagina precos-particular @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Particular · Preço da sessão" Titulo="Preços do particular"
-                     Subtitulo="Quanto a clínica cobra do paciente sem convênio, por modalidade e especialidade atendida. É o valor que o Finalizar propõe ao concluir a sessão de um particular e que a Conciliação do Financeiro usa na aba Particulares — proposta, não imposição: o desconto é dado no clique.">
+                     Subtitulo="Quanto a clínica cobra do paciente sem convênio, por modalidade e especialidade atendida. É o valor que o Finalizar propõe ao concluir a sessão de um particular — proposta, não imposição: o desconto é dado no clique.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : SemAcesso)"><Icone Nome="mais" />Novo preço</button>
@@ -94,7 +93,7 @@
                                 <td class="nao-quebra">@l.Vigencia</td>
                                 <td class="direita numero"><b>@l.Valor</b></td>
                                 <td class="nao-quebra"><Selo Tom="@(l.ValendoAgora ? "sucesso" : "neutro")"
-                                          Dica="@(l.ValendoAgora ? "É o valor que o Finalizar e a Conciliação estão propondo agora." : null)">@l.Situacao</Selo></td>
+                                          Dica="@(l.ValendoAgora ? "É o valor que o Finalizar está propondo agora." : null)">@l.Situacao</Selo></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
                                         <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Editar(l)"

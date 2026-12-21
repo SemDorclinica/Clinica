@@ -108,6 +108,19 @@ public static class AcompanhamentoNaTela
         };
     }
 
+    /// <summary>Quanto tempo depois do clique no Assumir um segundo clique ainda é o mesmo clique duplo (D91).</summary>
+    public static readonly TimeSpan JanelaDoCliqueDuplo = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>
+    /// D91: o segundo clique de um clique duplo no Assumir cai no botão que nasce no mesmo lugar ("Falar no WhatsApp")
+    /// e abria o wa.me. Esse segundo clique é ignorado: o <c>detail</c> do navegador maior que 1 (o mesmo clique duplo)
+    /// ou outro passo da MESMA linha logo depois do Assumir. O próprio Assumir passa (o serviço grava uma vez só).
+    /// </summary>
+    public static bool SegundoCliqueDoAssumir(PassoAcompanhamento passo, long detalhe, int linhaId,
+        (int LinhaId, DateTime Em)? assumiu, DateTime agora)
+        => passo != PassoAcompanhamento.Assumir
+           && (detalhe > 1 || assumiu is { } a && a.LinhaId == linhaId && agora - a.Em < JanelaDoCliqueDuplo);
+
     public static string Rotulo(PassoAcompanhamento p) => p switch
     {
         PassoAcompanhamento.Assumir => "Assumir",
@@ -153,10 +166,18 @@ public static class AcompanhamentoNaTela
         }
         if (string.IsNullOrWhiteSpace(l.Telefone)) return ("Sem telefone", "aviso");
         if (!l.Consentimento) return ("Mensagem não autorizada", "aviso");
+        // D93: o passo que o paciente combinou no contato ("Pediu outra data", "Quer marcar", "Aguardando o plano")
+        // é o que a Situação mostra; a sessão cancelada ou a falta continuam no risco da Ficha 360.
+        if (l.Etapa is EtapaAcompanhamento.RetornarNaData or EtapaAcompanhamento.ProntoParaAgendar or EtapaAcompanhamento.AguardandoPlano)
+            return SeloDaEtapa(l, hoje);
         if (l.Cancelou) return ("Cancelou a sessão", "aviso");
         if (l.Faltou) return ("Faltou à sessão", "aviso");
         if (l.Situacao == "Conferir comparecimento") return ("Conferir comparecimento", "aviso");
-        return l.Etapa switch
+        return SeloDaEtapa(l, hoje);
+    }
+
+    private static (string Texto, string Tom) SeloDaEtapa(LinhaAcompanhamento l, DateOnly hoje)
+        => l.Etapa switch
         {
             EtapaAcompanhamento.ProntoParaAgendar => ("Quer marcar", "sucesso"),
             EtapaAcompanhamento.AguardandoPlano => ("Aguardando o plano", "info"),
@@ -164,7 +185,6 @@ public static class AcompanhamentoNaTela
             EtapaAcompanhamento.SemResposta => ($"Sem resposta · {l.Tentativas}ª tentativa", "info"),
             _ => ("A contatar", "")
         };
-    }
 
     /// <summary>A frase de contexto da linha: modalidade, convênio e o que destaca o paciente.</summary>
     public static string Contexto(LinhaAcompanhamento l)

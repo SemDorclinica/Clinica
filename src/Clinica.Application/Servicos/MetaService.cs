@@ -45,6 +45,12 @@ public sealed record MetaApurada(
 
     public string Rotulo => MetaMensal.Rotular(Indicador);
     public string Unidade => MetaMensal.Unidade(Indicador);
+
+    /// <summary>
+    /// Na meta de produção: sessões realizadas do recorte que não têm preço (convênio sem preço na tabela,
+    /// particular sem nada lançado). Ficam FORA do realizado, e a tela diz quantas.
+    /// </summary>
+    public int SemPreco { get; init; }
 }
 
 /// <summary>
@@ -57,8 +63,11 @@ public sealed record MetaApurada(
 ///
 /// Três regras:
 ///
-/// 1. **O realizado vem do serviço DONO do indicador**, nunca recalculado aqui. Faturamento
-///    é o `FinanceiroService`, sessões e ocupação são o `IndicadoresService`. Recontar
+/// 1. **O realizado vem do serviço DONO do indicador**, nunca recalculado aqui. A produção
+///    (o indicador `Faturamento`) é o ATENDIMENTO × preço da tabela de
+///    <see cref="ProducaoPeloAtendimento"/> — o mesmo número da DRE do Resultado do mês (e, no convênio, da
+///    aba Produção pela tabela), nunca o
+///    dinheiro que entrou nem a guia (direção, 18/12/2026); sessões e ocupação são o `IndicadoresService`. Recontar
 ///    daria um segundo número para a mesma pergunta, e a direção veria a meta batida numa
 ///    tela e não batida na outra — foi por isso que o painel da parcela 22 já nasceu
 ///    delegando tudo.
@@ -78,11 +87,14 @@ public sealed class MetaService
     public const int DiasMinimosParaProjetar = 5;
 
     private readonly IClinicaRepositorio _repo;
-    private readonly FinanceiroService _financeiro;
     private readonly IndicadoresService _indicadores;
     private readonly TendenciaAtendimentosService _tendencia;
+    private readonly ValorDoAtendimentoService _valores;
     private readonly IAcompanhamentoPacienteService? _acompanhamento;
 
+    /// <param name="financeiro">
+    /// Mantido na assinatura (DI e testes). Desde dez/2026 a meta de produção não lê o caixa: ela é o atendimento.
+    /// </param>
     /// <param name="acompanhamento">
     /// Quem apura a meta de <see cref="IndicadorMeta.Retornos"/> (nov/2026). Sem ele (testes antigos, a prévia
     /// sem banco), o realizado dessa meta sai NULO — "não medido", nunca zero, que pareceria meta perdida.
@@ -92,9 +104,9 @@ public sealed class MetaService
         IAcompanhamentoPacienteService? acompanhamento = null)
     {
         _repo = repo;
-        _financeiro = financeiro;
         _indicadores = indicadores;
         _tendencia = new TendenciaAtendimentosService(repo);
+        _valores = new ValorDoAtendimentoService(repo, new PrecoConvenioService(repo));
         _acompanhamento = acompanhamento;
     }
 
@@ -231,15 +243,15 @@ public sealed class MetaService
         var ate = referencia < fimDoMes ? referencia : fimDoMes;
         var mesEmCurso = referencia >= inicio && referencia < fimDoMes;
 
-        decimal? faturamento = null;
         decimal? sessoes = null;
         decimal? ocupacao = null;
 
+        // A produção pelo ATENDIMENTO: cada atendimento realizado até `ate` com o valor da tabela (ou do
+        // balcão, no particular). A meta da clínica e as de recorte saem da MESMA leitura.
+        IReadOnlyList<SessaoProduzida>? producao = null;
         if (metas.Any(m => m.Indicador == IndicadorMeta.Faturamento))
-        {
-            var resumo = await _financeiro.ResumoAsync(inicio, ate, ct);
-            faturamento = resumo.EntradasRealizadas;
-        }
+            producao = await ProducaoPeloAtendimento.LerAsync(_repo, _valores, inicio, ate,
+                comHorarios: metas.Any(m => m.Indicador == IndicadorMeta.Faturamento && m.Segmentada), ct: ct);
 
         if (metas.Any(m => m.Indicador is IndicadorMeta.Sessoes or IndicadorMeta.Ocupacao))
         {
@@ -265,12 +277,10 @@ public sealed class MetaService
         // CLÍNICA INTEIRA — a tela mostrava a meta dele "batida" com o trabalho de todos.
         // Ocupação por profissional continua pelo indicador da clínica: ela não se recorta
         // sem a jornada de cada um, e a tela diz isso.
-        IReadOnlyList<FatoTendencia>? fatosSessoes = null, fatosReceita = null;
+        IReadOnlyList<FatoTendencia>? fatosSessoes = null;
         var segmentadas = metas.Where(m => m.Segmentada && m.Indicador != IndicadorMeta.Ocupacao).ToList();
         if (segmentadas.Any(m => m.Indicador == IndicadorMeta.Sessoes))
             fatosSessoes = (await _tendencia.MontarFatosAsync(MetricaTendencia.Sessoes, inicio, ate, ct));
-        if (segmentadas.Any(m => m.Indicador == IndicadorMeta.Faturamento))
-            fatosReceita = (await _tendencia.MontarFatosAsync(MetricaTendencia.Receita, inicio, ate, ct));
 
         decimal? DoRecorte(MetaMensal m, IReadOnlyList<FatoTendencia>? fatos)
         {
@@ -282,14 +292,26 @@ public sealed class MetaService
             return fatos.Where(f => f.Dia >= inicio && f.Dia <= ate && TendenciaAtendimentos.Passa(f, filtro)).Sum(f => f.Valor);
         }
 
+        // As sessões produzidas do recorte da meta (todas, na meta da clínica), com e sem preço.
+        List<SessaoProduzida> DaMeta(MetaMensal m)
+        {
+            if (producao is null) return [];
+            if (!m.Segmentada) return producao.ToList();
+            var filtro = new FiltroTendencia(inicio, ate,
+                ProfissionalId: m.ProfissionalId,
+                ModalidadeCodigo: m.ModalidadeCodigo.Length > 0 ? m.ModalidadeCodigo : null,
+                EspecialidadeCodigo: m.EspecialidadeCodigo.Length > 0 ? m.EspecialidadeCodigo : null);
+            return producao.Where(s => TendenciaAtendimentos.Passa(FatoDe(s), filtro)).ToList();
+        }
+
         return metas
             .Select(m =>
             {
+                var produzidas = m.Indicador == IndicadorMeta.Faturamento ? DaMeta(m) : [];
                 var realizado = m.Indicador switch
                 {
-                    IndicadorMeta.Faturamento when m.Segmentada => DoRecorte(m, fatosReceita),
+                    IndicadorMeta.Faturamento => producao is null ? null : produzidas.Sum(p => p.Valor),
                     IndicadorMeta.Sessoes when m.Segmentada => DoRecorte(m, fatosSessoes),
-                    IndicadorMeta.Faturamento => faturamento,
                     IndicadorMeta.Sessoes => sessoes,
                     IndicadorMeta.Ocupacao => ocupacao,
                     IndicadorMeta.Retornos => retornos,
@@ -304,7 +326,7 @@ public sealed class MetaService
                     // O Id casa a apuração com a LINHA da meta. A tela WPF casava por
                     // indicador + mês + profissional — com o recorte por modalidade, duas
                     // metas de sessões do mesmo mês recebiam o realizado uma da outra.
-                    m.Id);
+                    m.Id) { SemPreco = produzidas.Count(p => p.SemPreco) };
             })
             .OrderBy(m => m.Indicador)
             .ThenBy(m => m.Segmento is null ? 0 : 1)
@@ -326,6 +348,17 @@ public sealed class MetaService
         if (!string.IsNullOrWhiteSpace(modalidadeCodigo)) partes.Add(Clinica.Domain.Regras.CatalogoModalidades.Nome(modalidadeCodigo));
         if (!string.IsNullOrWhiteSpace(especialidadeCodigo)) partes.Add(Clinica.Domain.Regras.CatalogoEspecialidades.Nome(especialidadeCodigo));
         return partes.Count == 0 ? string.Empty : " · " + string.Join(" · ", partes);
+    }
+
+    /// <summary>O atendimento no formato do filtro da tendência (profissional pelo horário, modalidade e especialidade do atendimento).</summary>
+    private static FatoTendencia FatoDe(SessaoProduzida s)
+    {
+        var a = s.Atendimento;
+        var h = s.Horario;
+        return new FatoTendencia(a.Data, s.Valor, a.PacienteId,
+            a.Modalidade, a.ModalidadeCodigo ?? h?.ModalidadeCodigo,
+            a.EspecialidadeConsultaCodigo ?? h?.EspecialidadeConsultaCodigo ?? h?.Profissional?.EspecialidadeCodigo,
+            h?.ProfissionalId, h?.Profissional?.Rotulo, a.Paciente?.ConvenioCodigo, a.Paciente?.Convenio ?? default);
     }
 
     private static decimal? Projetar(

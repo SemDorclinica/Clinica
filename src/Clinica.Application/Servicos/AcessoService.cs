@@ -464,10 +464,12 @@ public sealed class AcessoService
     /// Um profissional tem UM acesso.
     ///
     /// Não é preciosismo de modelagem: <c>SessaoUsuario.ProfissionalId</c> é o que faz o
-    /// Consultório saber de quem é "meu dia", e a entrada por certificado casa o CPF do
-    /// e-CPF com o profissional. Dois usuários ativos apontando para a mesma pessoa tornam
-    /// ambígua a resposta a "quem entrou?" — e a entrada por certificado teria de escolher
-    /// um perfil em silêncio, que é pior do que não entrar.
+    /// Consultório saber de quem é "meu dia". Dois usuários ativos apontando para a mesma
+    /// pessoa tornam ambígua a resposta a "quem entrou?". A entrada por certificado (SafeID) é
+    /// PLANO, ainda não existe (docs/safeid-assinatura-em-nuvem.md, "A segunda metade"): quando
+    /// vier, vai casar o CPF do e-CPF com o profissional e, com dois acessos, teria de escolher um
+    /// perfil em silêncio, que é pior do que não entrar. Hoje o CPF do e-CPF só é conferido na
+    /// assinatura.
     ///
     /// A recusa mora na ESCRITA, e não num índice único do banco, pela mesma razão do CPF
     /// repetido: migration com índice único falharia no <c>MigrateAsync</c> da abertura se a

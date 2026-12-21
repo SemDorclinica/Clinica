@@ -94,9 +94,9 @@
             @* À vista nas DUAS listas: quem chega em "Horários marcados" com um número na mão não
                tem de adivinhar que a busca mora na outra. Digitar leva para Atendimentos. *@
             <Campo Rotulo="Buscar atendimento" Classe="rec-lanc-busca">
-                <input class="campo" type="search" value="@_busca" placeholder="Paciente, nº do atendimento ou nº da guia"
+                <input class="campo" type="search" @bind:get="_busca" @bind:set="Digitou" @bind:event="oninput" placeholder="Paciente, nº do atendimento ou nº da guia"
                        aria-label="Buscar por paciente, número do atendimento ou número da guia" autocomplete="off" spellcheck="false"
-                       @oninput="e => Digitou(e.Value?.ToString())" @onchange="_ => BuscarPorNumeroAsync()" />
+                       @onchange="_ => BuscarPorNumeroAsync()" />
             </Campo>
             <Campo Rotulo="Convênio">
                 <select class="campo" value="@_filtro.Convenio" @onchange="e => Filtrar(_filtro with { Convenio = e.Value?.ToString() })">

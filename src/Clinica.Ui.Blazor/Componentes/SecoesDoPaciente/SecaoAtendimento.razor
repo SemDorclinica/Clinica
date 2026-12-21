@@ -104,29 +104,39 @@
                     <div class="at-registro">
                         <div class="at-registro-barra">
                             <b>Registro clínico</b>
-                            @* A dor na linha do Registro clínico, antes das ferramentas da escrita (pedido da clínica). *@
-                            <div class="at-eva" aria-label="Dor da sessão">
-                                @EvaSelect("EVA antes", r.EvaAntes, v => r.EvaAntes = v)
-                                @EvaSelect("EVA depois", r.EvaDepois, v => r.EvaDepois = v)
-                                @if (r.SentidoDaEva is { } sentido)
-                                {
-                                    <span class="at-eva-resultado @(sentido > 0 ? "melhora" : sentido < 0 ? "piora" : null)">@r.ResultadoDaEva</span>
-                                }
-                            </div>
+                            @* A dor na linha do Registro clínico, antes das ferramentas da escrita (pedido da clínica).
+                               D180: a Psicologia não usa a EVA nem o mapa corporal (TelaDoPacienteNaTela.UsaDorEMapaCorporal). *@
+                            @if (UsaDorEMapa)
+                            {
+                                <div class="at-eva" aria-label="Dor da sessão">
+                                    @EvaSelect("EVA antes", r.EvaAntes, v => r.EvaAntes = v)
+                                    @EvaSelect("EVA depois", r.EvaDepois, v => r.EvaDepois = v)
+                                    @if (r.SentidoDaEva is { } sentido)
+                                    {
+                                        <span class="at-eva-resultado @(sentido > 0 ? "melhora" : sentido < 0 ? "piora" : null)">@r.ResultadoDaEva</span>
+                                    }
+                                </div>
+                            }
                             <div class="botoes-linha">
                                 <button type="button" class="botao mini fantasma" disabled="@(!PodeCopiar)" @onclick="CopiarUltimaAsync"
                                         title="Copia a última evolução deste paciente para revisar nesta sessão, preservando EVA, sinais vitais e datas da sessão atual.">
                                     <Icone Nome="copiar" />Copiar última evolução</button>
                                 <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar)" @onclick="AbrirModelos">
                                     <Icone Nome="documento" />Usar modelo</button>
-                                <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar || f.Mapa is null)" @onclick="AbrirMapa"
-                                        title="Marque os pontos da sessão no corpo">
-                                    <Icone Nome="pessoa" />Mapa corporal@(f.Mapa is { Pontos.Count: > 0 } m ? $" ({m.Pontos.Count})" : "")</button>
+                                @if (UsaDorEMapa)
+                                {
+                                    <button type="button" class="botao mini fantasma" disabled="@(!PodeEditar || f.Mapa is null)" @onclick="AbrirMapa"
+                                            title="Marque os pontos da sessão no corpo">
+                                        <Icone Nome="pessoa" />Mapa corporal@(f.Mapa is { Pontos.Count: > 0 } m ? $" ({m.Pontos.Count})" : "")</button>
+                                }
                             </div>
                         </div>
 
                         <div class="at-editor">
-                            <EditorTextoClinico @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                            @* D155: a cópia local da aba (por usuário e sessão) até salvar; a mais nova que a do servidor volta. *@
+                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                                                ChaveDaCopia="@(PodeEditar ? f.ChaveDaCopiaLocal : null)" GravadoNoServidorEm="@f.TextoDoServidorEm"
+                                                AoRecuperarCopia="f.CopiaLocalRecuperada"
                                                 Desabilitado="@(!PodeEditar)" Linhas="20" Rotulo="Evolução da sessão"
                                                 TextoDeAjuda="Escreva a sessão como você escreveria no papel. É esta a evolução que entra no prontuário, na ficha impressa e na busca." />
                         </div>
@@ -225,10 +235,18 @@
                                 }
                                 else
                                 {
-                                    @* Quem não é o médico (o Gerente) conclui pelo MESMO caminho do cabeçalho, aqui embaixo. *@
-                                    <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
-                                            title="Grava a evolução no prontuário (Ctrl+S).">Salvar sessão</button>
-                                    <button type="button" class="botao primario" disabled="@_ocupado" @onclick="Tela.FinalizarSessaoAsync"
+                                    @* Quem não é o médico (o Gerente) conclui pelo MESMO caminho do cabeçalho, aqui embaixo.
+                                       Homologação 20/12 (Lucas): no PRÓPRIO horário o Salvar do médico-gerente já conclui
+                                       (D161), então "Salvar sessão" e "Salvar e finalizar" faziam o mesmo — fica um botão só,
+                                       como o do médico; o texto já se guarda sozinho a cada mudança (rascunho no servidor).
+                                       No horário de OUTRO profissional os dois fazem coisas diferentes (só gravar o
+                                       complemento × concluir a sessão dele), e os dois ficam. *@
+                                    @if (!f.ConcluiAoSalvar)
+                                    {
+                                        <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
+                                                title="Grava a evolução no prontuário sem concluir a sessão (Ctrl+S).">Salvar sessão</button>
+                                    }
+                                    <button type="button" class="botao primario" disabled="@_ocupado" @onclick="FinalizarAsync"
                                             title="Grava a evolução, encerra o atendimento e gera as guias aplicáveis.">
                                         <Icone Nome="check" />@Tela.RotuloFinalizarSessao</button>
                                 }
@@ -346,6 +364,7 @@
     };
 
     private FolhaDoAtendimento? _folha;
+    private EditorTextoClinico? _editor;
     private IReadOnlyList<FolhaParaEntregar> _cartoes = [];
     private HerancaDaSessao? _herancaMontada;
     private bool _historicoAberto;
@@ -356,6 +375,7 @@
     private bool _mapaAberto;
     private (TipoDocumentoClinico Tipo, string Rotulo, HerancaDaSessao Heranca)? _papelAberto;
     private bool _ocupado;
+    private static bool UsaDorEMapa => TelaDoPacienteNaTela.UsaDorEMapaCorporal(SessaoUsuario.Atual.Perfil);
     private PapelDeHoje? _enviando;
     private int _registroParaVincular;
 
@@ -428,13 +448,30 @@
         _cartoes = FolhasParaEntregar.Montar(heranca, SessaoUsuario.Atual.Efetivas);
     }
 
-    protected override void OnAfterRender(bool firstRender) => MontarCartoesSeMudou();
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // D155: o Salvar (o desta seção e o "Salvar e finalizar" do cabeçalho) relê o campo neste editor.
+        if (_folha is not null && _editor is not null) _folha.Editor = _editor;
+        MontarCartoesSeMudou();
+    }
 
     private void MontarCartoesSeMudou()
     {
         if (_folha is null || _folha.Heranca() == _herancaMontada) return;
         MontarCartoes();
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// D170 (F11.4): o finalizar é da tela, mas o botão é desta seção — ele fica desligado enquanto a tela conclui,
+    /// como o do cabeçalho. O segundo clique que ainda assim chegar a tela recusa em silêncio (ela está ocupada).
+    /// </summary>
+    private async Task FinalizarAsync()
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try { await Tela.FinalizarSessaoAsync(); }
+        finally { _ocupado = false; }
     }
 
     protected override async Task AoAtalhoAsync(AtalhoDeTela atalho)
@@ -756,6 +793,7 @@
         {
             _folha.Mudou -= AoMudarFolha;
             _folha.RascunhoGuardado -= AoGuardarRascunho;
+            if (ReferenceEquals(_folha.Editor, _editor)) _folha.Editor = null;
             // Saindo da seção (outra seção, outro paciente): guarda o que falta, sem esperar.
             _ = _folha.ConferirRascunhoAsync(forcar: true);
         }

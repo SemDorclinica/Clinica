@@ -19,10 +19,15 @@ public sealed record MesFluxo(
     decimal EntradasRealizadas,
     decimal SaidasRealizadas,
     decimal EntradasPrevistas,
-    decimal SaidasPrevistas)
+    decimal SaidasPrevistas,
+    decimal TaxasRealizadas = 0m)
 {
-    /// <summary>O que de fato entrou menos o que de fato saiu.</summary>
-    public decimal Realizado => EntradasRealizadas - SaidasRealizadas;
+    /// <summary>
+    /// O que de fato entrou, menos a taxa da maquininha e o imposto retido nesses recebimentos, menos o que de
+    /// fato saiu (D159): a mesma dedução do Resultado do mês (<see cref="ResultadoMensalService"/>), no mês do
+    /// recebimento. <see cref="EntradasRealizadas"/> continua sendo o BRUTO, como no resto do sistema.
+    /// </summary>
+    public decimal Realizado => EntradasRealizadas - TaxasRealizadas - SaidasRealizadas;
 
     /// <summary>O que ainda deve entrar menos o que ainda deve sair.</summary>
     public decimal Previsto => EntradasPrevistas - SaidasPrevistas;
@@ -131,16 +136,45 @@ public sealed class FluxoCaixaService
                 .Where(l => l.Tipo == tipo && l.Status == status)
                 .Sum(l => l.Valor);
 
+            // D159: a taxa e o imposto descontados de cada recebimento do mês, como o Resultado do mês os deduz.
+            var taxas = doMes
+                .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado)
+                .Sum(l => (l.ValorTaxa ?? 0m) + (l.ValorImposto ?? 0m));
+
             serie.Add(new MesFluxo(
                 mes.Year, mes.Month,
                 $"{Meses[mes.Month - 1]}/{mes.Year % 100:00}",
                 Somar(TipoLancamento.Entrada, StatusLancamento.Realizado),
                 Somar(TipoLancamento.Saida, StatusLancamento.Realizado),
                 Somar(TipoLancamento.Entrada, StatusLancamento.Previsto),
-                Somar(TipoLancamento.Saida, StatusLancamento.Previsto)));
+                Somar(TipoLancamento.Saida, StatusLancamento.Previsto),
+                taxas));
         }
 
         return serie;
+    }
+
+    /// <summary>As colunas do CSV do fluxo: as mesmas do quadro "Mês a mês" da tela, na mesma ordem (D159).</summary>
+    public static readonly IReadOnlyList<string> CabecalhoCsv =
+        ["Tipo", "Rotulo", "Entradas", "Taxas", "Saidas", "Resultado", "Previsto", "Acumulado"];
+
+    /// <summary>
+    /// As linhas do CSV do fluxo (D159): uma por mês, com os mesmos números do quadro "Mês a mês", e depois as
+    /// categorias de entrada e de saída. A tela e o CSV leem daqui, para não saírem diferentes.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<string>> LinhasCsv(
+        IReadOnlyList<(MesFluxo Mes, decimal Acumulado)> acumulado,
+        IEnumerable<ResultadoCategoria> entradas, IEnumerable<ResultadoCategoria> saidas, Func<decimal, string> dinheiro)
+    {
+        var linhas = new List<IReadOnlyList<string>>();
+        foreach (var (m, total) in acumulado)
+            linhas.Add(["Mes", m.Rotulo, dinheiro(m.EntradasRealizadas), dinheiro(m.TaxasRealizadas), dinheiro(m.SaidasRealizadas),
+                dinheiro(m.Realizado), m.Previsto == 0m ? "—" : dinheiro(m.Previsto), dinheiro(total)]);
+        foreach (var c in entradas)
+            linhas.Add(["Entrada", c.Categoria, dinheiro(c.Total), "", "", "", "", ""]);
+        foreach (var c in saidas)
+            linhas.Add(["Saida", c.Categoria, "", "", dinheiro(c.Total), "", "", ""]);
+        return linhas;
     }
 
     /// <summary>

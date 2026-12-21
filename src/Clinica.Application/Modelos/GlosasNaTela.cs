@@ -28,6 +28,22 @@ public sealed record GlosaNaTela(
 
     public int? PacienteId => Codigo.Atendimento?.PacienteId;
 
+    /// <summary>
+    /// D77: qual guia, nas perguntas de Reapresentar e Recuperada — o número, a data do atendimento e o motivo,
+    /// além do paciente: com duas glosas do mesmo paciente na lista, o nome só não diz qual vai mudar.
+    /// </summary>
+    public string QualGuia
+    {
+        get
+        {
+            var numero = string.IsNullOrWhiteSpace(Codigo.NumeroGuiaReal) ? "a guia sem número" : $"a guia nº {Codigo.NumeroGuiaReal.Trim()}";
+            var detalhes = new List<string>();
+            if (Codigo.Atendimento is { Data: var d } && d != default) detalhes.Add($"atendimento de {d:dd/MM/yyyy}");
+            if (!string.IsNullOrWhiteSpace(Codigo.MotivoGlosaCodigo)) detalhes.Add($"motivo {Codigo.MotivoGlosaCodigo.Trim()}");
+            return $"{numero} de {PacienteNome}" + (detalhes.Count == 0 ? "" : $" ({string.Join(", ", detalhes)})");
+        }
+    }
+
     /// <summary>A frase da glosa gravada com data de antes de 2000 (sem contar dias dela).</summary>
     public const string RotuloDataInvalida = "data inválida — corrija";
 

@@ -63,6 +63,50 @@
     /// <summary>A altura mínima, em linhas.</summary>
     [Parameter] public int Linhas { get; set; } = 8;
 
+    /// <summary>
+    /// A chave da CÓPIA LOCAL (D155): com ela, cada mudança fica guardada na aba (sessionStorage) até a
+    /// evolução ser salva, e a cópia mais nova que a do servidor volta ao reabrir. Nula = sem cópia
+    /// (os textos que não são a evolução da sessão). Quem monta a chave é a folha: usuário e sessão.
+    /// </summary>
+    [Parameter] public string? ChaveDaCopia { get; set; }
+
+    /// <summary>Quando o texto que o servidor mandou foi gravado (rascunho ou evolução); nulo = nada gravado.</summary>
+    [Parameter] public DateTime? GravadoNoServidorEm { get; set; }
+
+    /// <summary>A cópia local voltou para o campo (com a hora em que foi escrita): a folha avisa "Rascunho recuperado".</summary>
+    [Parameter] public EventCallback<DateTime> AoRecuperarCopia { get; set; }
+
+    /// <summary>A aba tinha, ao ligar o campo, uma cópia com texto que o servidor não tinha (voltou ou não): o Salvar não grava o vazio por cima dela.</summary>
+    public bool CopiaComTexto { get; private set; }
+
+    /// <summary>Quanto o Salvar espera o navegador devolver o campo antes de dizer que não conseguiu conferir.</summary>
+    public static readonly TimeSpan PrazoDaConferencia = TimeSpan.FromSeconds(5);
+
+    /// <summary>A recusa do Salvar quando o campo não pôde ser relido (a conexão caiu de vez).</summary>
+    public const string FraseNaoConferiu =
+        "Não foi possível conferir o texto da evolução na tela: a conexão com o sistema caiu. Nada foi gravado. "
+        + "Espere a conexão voltar (ou recarregue a página: o texto volta) e salve de novo.";
+
+    /// <summary>A cópia local que o C# recebe do navegador: os trechos e a hora (ms UTC, no relógio do servidor).</summary>
+    public sealed record CopiaDoNavegador(List<TrechoTexto>? Trechos, long Em, bool Confirmado);
+
+    /// <summary>O campo relido para gravar: os trechos e até que mudança eles vão.</summary>
+    public sealed record LeituraDoCampo(List<TrechoTexto>? Trechos, long Sequencia);
+
+    /// <summary>
+    /// A cópia local volta para o campo? (D155) Só com texto (a cópia nunca apaga o que o servidor tem) e
+    /// diferente do que veio do servidor. E então quando ela é mais nova que o servidor: a última mudança
+    /// NÃO confirmada pelo servidor (ele nunca a recebeu — a hora da gravação dele não diz nada, porque o
+    /// rascunho automático grava o texto VELHO depois), a escrita depois da gravação dele, ou o servidor
+    /// sem texto nenhum, quando voltar não perde nada.
+    /// </summary>
+    public static bool DeveRecuperar(string textoDaCopia, DateTime copiaEm, bool confirmada, string? textoDoServidor, DateTime? servidorEm)
+    {
+        if (string.IsNullOrWhiteSpace(textoDaCopia)) return false;
+        if (TextoFormatado.Linhas(textoDaCopia) == TextoFormatado.Linhas(textoDoServidor)) return false;
+        return !confirmada || string.IsNullOrWhiteSpace(textoDoServidor) || servidorEm is null || copiaEm > servidorEm.Value;
+    }
+
     private enum Modo { Carregando, Rico, Simples }
 
     private Modo _modo = Modo.Carregando;
@@ -73,6 +117,9 @@
     private string? _formatoNoCampo;
     private int _avisosEmCurso;
     private bool _somenteLeituraNoCampo;
+    // A última mudança aplicada (a sequência do módulo JS): o aviso velho que chega depois de um
+    // reenvio, ou depois da releitura do Salvar, não volta o texto para trás.
+    private long _ultimaSequencia;
 
     /// <summary>
     /// O par (texto, formato) que o editor devolve para os trechos lidos — o MESMO cálculo do
@@ -125,7 +172,71 @@
         _textoNoCampo = Texto;
         _formatoNoCampo = Formato;
         _somenteLeituraNoCampo = SomenteLeitura || Desabilitado;
-        await _modulo.InvokeVoidAsync("ligar", _campo, _ponte, Trechos(), _somenteLeituraNoCampo);
+        var chave = _somenteLeituraNoCampo ? null : ChaveDaCopia;
+        var copia = await _modulo.InvokeAsync<CopiaDoNavegador?>("ligar", _campo, _ponte, Trechos(), _somenteLeituraNoCampo,
+            chave, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (chave is null || copia?.Trechos is null) return;
+
+        // D155: a aba guardou um texto que o servidor pode não ter (Voltar, queda do circuito).
+        var (texto, formato) = Canonizar(copia.Trechos);
+        // Rascunho de verdade é o texto que o servidor NÃO tem (a cópia igual ao gravado não conta).
+        CopiaComTexto = !string.IsNullOrWhiteSpace(texto) && texto != TextoFormatado.Linhas(Texto);
+        var em = DateTimeOffset.FromUnixTimeMilliseconds(copia.Em).LocalDateTime;
+        if (!DeveRecuperar(texto, em, copia.Confirmado, Texto, GravadoNoServidorEm)) return;
+        _textoNoCampo = texto;
+        _formatoNoCampo = formato;
+        await _modulo.InvokeVoidAsync("definir", _campo, TextoFormatado.Ler(texto, formato));
+        _avisosEmCurso++;
+        try
+        {
+            await TextoChanged.InvokeAsync(texto);
+            await FormatoChanged.InvokeAsync(formato);
+        }
+        finally { _avisosEmCurso--; }
+        await AoRecuperarCopia.InvokeAsync(em);
+    }
+
+    /// <summary>
+    /// ANTES DE GRAVAR (D155): relê o campo no navegador e passa ao pai o texto inteiro, em vez de confiar
+    /// no último aviso que chegou — numa queda, os avisos do meio se perdiam e o Salvar gravava o texto
+    /// cortado com a tela mostrando o inteiro. Devolve nulo quando está conferido, ou a frase de recusa
+    /// quando o navegador não respondeu (o Salvar não grava às cegas). Sem o módulo JS, não há o que reler.
+    /// </summary>
+    public async Task<string?> ConferirAntesDeGravarAsync()
+    {
+        if (_modo != Modo.Rico || _modulo is null || SomenteLeitura || Desabilitado) return null;
+        LeituraDoCampo? lido;
+        try
+        {
+            using var prazo = new CancellationTokenSource(PrazoDaConferencia);
+            lido = await _modulo.InvokeAsync<LeituraDoCampo?>("lerParaGravar", prazo.Token, _campo);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — o texto do editor não pôde ser relido antes de gravar", ex);
+            return FraseNaoConferiu;
+        }
+        // O módulo de verdade sempre devolve a leitura; nula só sem navegador (o bUnit solto): nada a reler.
+        if (lido?.Trechos is null) return null;
+        if (lido.Sequencia > _ultimaSequencia) _ultimaSequencia = lido.Sequencia;
+        var (texto, formato) = Canonizar(lido.Trechos);
+        if (texto != TextoFormatado.Linhas(Texto) || formato != (Formato ?? string.Empty)) await Aplicar(lido.Trechos);
+        return null;
+    }
+
+    /// <summary>A evolução foi salva com este texto: a cópia local sai (a que mudou depois fica). Falhar não importa.</summary>
+    public async Task ApagarCopiaAsync(string? textoSalvo)
+    {
+        if (_modulo is null || ChaveDaCopia is null) return;
+        try
+        {
+            await _modulo.InvokeVoidAsync("apagarCopia", ChaveDaCopia, textoSalvo ?? string.Empty);
+            CopiaComTexto = false;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        {
+            // A cópia que ficou é igual ao que foi salvo: ao reabrir, ela não volta.
+        }
     }
 
     /// <summary>
@@ -160,11 +271,24 @@
 
     private IReadOnlyList<TrechoTexto> Trechos() => TextoFormatado.Ler(Texto, Formato);
 
-    /// <summary>O módulo JS avisa a cada mudança do campo, com os trechos lidos dele.</summary>
+    /// <summary>
+    /// O módulo JS avisa a cada mudança do campo, com os trechos lidos dele e a sequência da mudança
+    /// (D155): o aviso reenviado depois de uma queda pode chegar depois de um mais novo, e não vale.
+    /// </summary>
     [JSInvokable]
-    public async Task Mudou(List<TrechoTexto> trechos)
+    public async Task Mudou(List<TrechoTexto> trechos, long sequencia = 0)
     {
         if (SomenteLeitura || Desabilitado) return;
+        if (sequencia > 0)
+        {
+            if (sequencia < _ultimaSequencia) return;
+            _ultimaSequencia = sequencia;
+        }
+        await Aplicar(trechos);
+    }
+
+    private async Task Aplicar(List<TrechoTexto> trechos)
+    {
         var (texto, formato) = Canonizar(trechos);
         _textoNoCampo = texto;
         _formatoNoCampo = formato;

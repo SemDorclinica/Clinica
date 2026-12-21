@@ -152,6 +152,11 @@ public sealed class DocumentoClinicoService
                 $"A nova versão de {anterior.Numero} tem de ser um(a) "
                 + $"{TipoDocumentoInfo.Rotular(anterior.Tipo).ToLowerInvariant()}.");
 
+        // D172 (homologação do PR 108): substituir CANCELA o anterior, então vale a mesma
+        // regra do cancelamento comum (D26) — quem emitiu, o profissional do documento ou a
+        // chefia. Antes de numerar: a recusa não pode gastar número nem deixar nada no contexto.
+        QuemCancelaODocumento.Exigir(SessaoUsuario.Atual, anterior);
+
         var novo = await PrepararEmissaoAsync(dados, operador, ct);
 
         anterior.CanceladoEm = DateTime.Now;
@@ -339,9 +344,10 @@ public sealed class DocumentoClinicoService
         if (documento.Cancelado)
             throw new InvalidOperationException("Este documento já foi cancelado.");
 
-        // R16-A3 (decisão do dono, dez/2026): a recepção cancela só o que ela emitiu. Aqui,
-        // e não só no menu, porque o cancelamento tem quatro portas.
-        PapeisDaRecepcao.ExigirCancelarClinico(SessaoUsuario.Atual, documento);
+        // D26 (homologação do PR 108, 19/12/2026): cancela quem emitiu, o profissional do
+        // documento ou a chefia; a recepção, só o que ela emitiu (R16-A3). Aqui, e não só no
+        // menu, porque o cancelamento tem quatro portas.
+        QuemCancelaODocumento.Exigir(SessaoUsuario.Atual, documento);
 
         documento.CanceladoEm = DateTime.Now;
         documento.MotivoCancelamento = motivo.Trim();

@@ -139,7 +139,10 @@
                         {
                             <div id="ra-alvo-Especialidade" class="@Destaque(OndeFalta.Especialidade)">
                             <Campo Rotulo="Especialidade da consulta" Dica="Fica registrada na guia e nos relatórios." Obrigatorio="true">
-                                <select class="campo" value="@(_especialidade?.Codigo ?? "")" @onchange="TrocarEspecialidade">
+                                @* D72 (homologação 19/12/2026): trocando o profissional, as opções se redesenham e o navegador
+                                   ficava com outra escolhida (Acupuntura) enquanto o resumo e a gravação diziam Psicologia — o
+                                   value não mudou e o Blazor não o reaplica. Com @key a caixa nasce de novo com as opções novas. *@
+                                <select @key="ChaveDasEspecialidades" class="campo" value="@(_especialidade?.Codigo ?? "")" @onchange="TrocarEspecialidade">
                                     <option value="">Escolha…</option>
                                     @foreach (var e in _especialidades)
                                     {
@@ -243,7 +246,7 @@
                                 @foreach (var h in _horas)
                                 {
                                     <button type="button" class="ra-hora @(h.Ocupada ? "ocupada" : null) @(h.Rotulo == _hora ? "escolhida" : null)"
-                                            title="@h.Dica" aria-pressed="@(h.Rotulo == _hora ? "true" : "false")" @onclick="() => TrocarHora(h.Rotulo)">@h.Rotulo</button>
+                                            title="@h.Dica" aria-label="@h.NomeAcessivel" aria-pressed="@(h.Rotulo == _hora ? "true" : "false")" @onclick="() => TrocarHora(h.Rotulo)">@h.Rotulo</button>
                                 }
                             </div>
                         }
@@ -255,14 +258,14 @@
 
                     <div id="ra-alvo-Hora" class="ra-linha-hora @Destaque(OndeFalta.Hora)">
                         <Campo Rotulo="@AtendimentoDoBalcaoNaTela.RotuloHora(Marcar)" Erro="@MarcacaoDoBalcaoNaTela.ErroDaHora(_hora)">
-                            <input class="campo ra-hora-campo" maxlength="5" value="@_hora" @oninput="e => TrocarHora(e.Value?.ToString() ?? string.Empty)" @onchange="NormalizarHoraDigitada" placeholder="ex.: 14:00"
+                            <input class="campo ra-hora-campo" maxlength="5" @bind:get="_hora" @bind:set="TrocarHora" @bind:event="oninput" @onchange="NormalizarHoraDigitada" placeholder="ex.: 14:00"
                                    title="Hora da sessão — qualquer hora, mesmo fora das pílulas." />
                         </Campo>
                         @if (Marcar)
                         {
                             <Campo Rotulo="Duração (min)" Erro="@(AtendimentoDoBalcaoNaTela.DuracaoInvalida(_duracao) ? AtendimentoDoBalcaoNaTela.RecusaDuracao : null)">
-                                <input class="campo ra-duracao" maxlength="3" value="@_duracao" placeholder="@($"{AtendimentoDoBalcaoNaTela.DuracaoEfetiva(null, _profissional)}")"
-                                       @oninput="e => TrocarDuracao(e.Value?.ToString() ?? string.Empty)" title="Vazio usa a duração padrão do profissional." />
+                                <input class="campo ra-duracao" maxlength="3" @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" placeholder="@($"{AtendimentoDoBalcaoNaTela.DuracaoEfetiva(null, _profissional)}")"
+                                       title="Vazio usa a duração padrão do profissional." />
                             </Campo>
                             <button type="button" class="botao ra-vagas-botao" disabled="@(_profissional is null)" @onclick="ProximasVagasAsync"
                                     title="@(_profissional is null ? "Escolha quem atende para buscar as vagas dele." : "Lista os próximos horários livres de quem atende; escolher um preenche a data e a hora")">
@@ -718,7 +721,8 @@
         EhConsulta && _especialidade is null, !UsarHorarioDoDia && !EmCasal && GuiaDaInfertilidade is { Length: 0 }, HoraOk,
         SemProfissionalEscolhido, PreventivoSemVaga, Travado,
         casal: EmCasal ? new FaltasDoCasal(_parceiro is null, p.Nome, TitularParticular, GuiaDaInfertilidade is { Length: 0 },
-            _parceiro?.Nome, ParceiroParticular, _parceiro is not null && string.IsNullOrEmpty(_parceiroGuiaDe)) : null);
+            _parceiro?.Nome, ParceiroParticular, _parceiro is not null && string.IsNullOrEmpty(_parceiroGuiaDe)) : null,
+        duracaoInvalida: AtendimentoDoBalcaoNaTela.DuracaoInvalida(_duracao));
 
     /// <summary>A pendência que o último clique apontou: o campo dela ganha o destaque até ser resolvida.</summary>
     private OndeFalta? _destaque;
@@ -825,7 +829,9 @@
         : _modalidade is not null && _consequencias.TryGetValue(_modalidade.Codigo, out var c)
         ? $"{c.QuantasGuias.Replace(" guias", "").Replace(" guia", "")} · {c.Quando}" : AtendimentoDoBalcaoNaTela.Travessao;
 
-    private string? ContextoDaBusca => _contextoDoPedido ?? AtendimentoDoBalcaoNaTela.Subtitulo(Marcar);
+    // Só o contexto do PEDIDO (o vão da grade, a conversa): o subtítulo do cabeçalho já diz o que a
+    // tela faz, e repeti-lo sob "Quem vai ser marcado?" punha a mesma frase duas vezes (dez/2026).
+    private string? ContextoDaBusca => _contextoDoPedido;
 
     private RenderFragment Passo(string numero, string titulo, bool feito = false) => __builder =>
     {
@@ -855,6 +861,9 @@
         if (Janelas.HaPedido(Marcar))
         {
             await AplicarPedidoAsync(Janelas.ConsumirPedido(Marcar), daAbertura: false);
+            // D60 (homologação 19/12/2026): o vão da grade sem paciente volta à busca, e a lista "Com horário
+            // hoje" ficava com a leitura da abertura — o horário cancelado na outra aba seguia ali.
+            if (_paciente is null && _busca is { } busca) await busca.RelerAsync();
             return;
         }
         // O que já foi gravado e visto NÃO fica esperando quem volta (bateria leiga, dez/2026): a
@@ -941,7 +950,10 @@
         }
         else if (!daAbertura)
         {
+            // D61 (homologação 19/12/2026): o Trocar() apaga a frase "Para … com …" — ela é deste pedido e fica.
+            var contexto = _contextoDoPedido;
             Trocar();
+            _contextoDoPedido = contexto;
         }
         Disparar(MontarHorasAsync);
         Disparar(ConferirConflitosAsync);
@@ -998,6 +1010,9 @@
         DefinirModalidade(nova, prever: false);
         if (_ultimaPrevia is { } ultima) AplicarNasLinhas(ultima);
     }
+
+    /// <summary>Muda quando as opções da caixa Especialidade mudam (D72): a caixa é refeita com a escolha certa.</summary>
+    private string ChaveDasEspecialidades => string.Join(",", _especialidades.Select(e => e.Codigo));
 
     private void FiltrarEspecialidades()
     {
@@ -1263,15 +1278,16 @@
         Disparar(ConferirConflitosAsync);
     }
 
-    private void TrocarHora(string hora)
+    // D15: a hora e a duração ligadas por @bind:get/@bind:set (o Blazor confere o campo com o navegador a cada tecla).
+    private void TrocarHora(string? hora)
     {
-        _hora = hora.Trim();
+        _hora = (hora ?? string.Empty).Trim();
         Disparar(ConferirConflitosAsync);
     }
 
-    private void TrocarDuracao(string duracao)
+    private void TrocarDuracao(string? duracao)
     {
-        _duracao = duracao.Trim();
+        _duracao = (duracao ?? string.Empty).Trim();
         Disparar(ConferirConflitosAsync);
         Disparar(MontarHorasAsync);
     }

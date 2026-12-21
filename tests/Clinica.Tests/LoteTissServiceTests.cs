@@ -72,6 +72,22 @@ public class LoteTissServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task D56_lote_de_um_modelo_so_leva_so_as_guias_pedidas_e_as_outras_continuam_candidatas()
+    {
+        await CriarCodigoBaixadoAsync("9001", Convenio.UnimedIntercambio);
+        await CriarCodigoBaixadoAsync("9002", Convenio.UnimedIntercambio);
+        var inicio = new DateOnly(2026, 7, 1);
+        var fim = new DateOnly(2026, 7, 31);
+        var candidatas = await _lotes.CandidatasAsync(inicio, fim);
+        var primeira = candidatas.OrderBy(c => c.Id).First().Id;
+
+        var lote = await _lotes.CriarAsync(inicio, fim, "326305", convenioCodigo: "UnimedIntercambio", somenteCodigos: [primeira]);
+
+        lote!.Codigos.Select(c => c.Id).Should().Equal(primeira);
+        (await _lotes.CandidatasAsync(inicio, fim)).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task CriarLote_PorOperadora_SeparaAsGuias_ENaoPrendeAsDasOutras()
     {
         // O defeito que isto fixa: o "lote do período" engolia as guias de TODAS as
@@ -118,11 +134,11 @@ public class LoteTissServiceTests : IDisposable
             Array.Empty<RetornoGuiaDecisao>(), null);
         await cedo.Should().ThrowAsync<InvalidOperationException>();
 
-        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "PROT-42");
+        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "4242");
 
         var enviado = await _lotes.ObterAsync(lote.Id);
         enviado.Status.Should().Be(StatusLoteTiss.Enviado);
-        enviado.ProtocoloOperadora.Should().Be("PROT-42");
+        enviado.ProtocoloOperadora.Should().Be("4242");
 
         // Demonstrativo: G-1 aceita, G-2 glosada com motivo ANS.
         await _lotes.RegistrarRetornoAsync(lote.Id, Hoje, new[]
@@ -144,6 +160,43 @@ public class LoteTissServiceTests : IDisposable
         g1.Glosa.Should().Be(StatusGlosa.SemGlosa);
     }
 
+    [Fact]
+    public async Task D74_o_envio_recusa_o_protocolo_que_o_recurso_recusaria_e_o_lote_processado_pode_corrigir_o_protocolo()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9401");
+        var lote = (await _lotes.CriarAsync(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), null))!;
+
+        // F1.5: o protocolo no formato do exemplo antigo do campo ("Ex.: 2026-0042").
+        var fraseDoRecurso = TissExportService.RecusaDoProtocolo(lote.Numero, "2026-1080");
+        fraseDoRecurso.Should().Contain("não é só número");
+        await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "2026-1080")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage(fraseDoRecurso);
+        _db.ChangeTracker.Clear();
+        (await _lotes.ObterAsync(lote.Id)).Status.Should().Be(StatusLoteTiss.Gerado, "o envio recusado não grava nada");
+
+        // Um lote antigo, que entrou com o protocolo errado antes da regra, e já tem o retorno.
+        _db.ChangeTracker.Clear();
+        var antigo = await _db.LotesTiss.FirstAsync(l => l.Id == lote.Id);
+        antigo.Status = StatusLoteTiss.Processado;
+        antigo.DataEnvio = Hoje;
+        antigo.ProtocoloOperadora = "2026-1080";
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        await FluentActions.Awaiting(() => _lotes.CorrigirProtocoloAsync(lote.Id, "2026-1080", "gerente")).Should()
+            .ThrowAsync<InvalidOperationException>().WithMessage(fraseDoRecurso);
+        await _lotes.CorrigirProtocoloAsync(lote.Id, " 20261080 ", "gerente");
+
+        _db.ChangeTracker.Clear();
+        var corrigido = await _lotes.ObterAsync(lote.Id);
+        corrigido.ProtocoloOperadora.Should().Be("20261080");
+        corrigido.Status.Should().Be(StatusLoteTiss.Processado);
+        corrigido.DataEnvio.Should().Be(Hoje);
+        TissExportService.RecusaDoProtocolo(lote.Numero, corrigido.ProtocoloOperadora).Should().BeNull("o recurso desse lote agora sai");
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "LoteProtocoloCorrigido").ToListAsync())
+            .Should().ContainSingle().Which.Detalhe.Should().Contain("\"2026-1080\"").And.Contain("\"20261080\"");
+    }
+
     // ---------- Homologação 11/12/2026: A1, A5, A6 ----------
 
     [Fact]
@@ -159,7 +212,7 @@ public class LoteTissServiceTests : IDisposable
         await FluentActions.Awaiting(() => _lotes.MarcarEnviadoAsync(lote.Id, Hoje.AddDays(-1), "P")).Should()
             .ThrowAsync<InvalidOperationException>().WithMessage("*geração do lote*");
 
-        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "P");
+        await _lotes.MarcarEnviadoAsync(lote.Id, Hoje, "1");
         await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, default, [], null)).Should()
             .ThrowAsync<InvalidOperationException>().WithMessage("*data do retorno*");
         await FluentActions.Awaiting(() => _lotes.RegistrarRetornoAsync(lote.Id, Hoje.AddDays(1), [], null)).Should()
@@ -262,6 +315,24 @@ public class LoteTissServiceTests : IDisposable
 
         c.Glosa.Should().Be(StatusGlosa.Glosada);
         c.MotivoGlosaCodigo.Should().Be("2006");
+    }
+
+    [Fact]
+    public void Lote_vazio_nunca_vira_enviado_nem_na_entidade()
+    {
+        var lote = new LoteTiss { Numero = 7, DataGeracao = Hoje };
+        var erro = Assert.Throws<InvalidOperationException>(() => lote.MarcarEnviado(Hoje, "123"));
+        erro.Message.Should().Contain("vazio");
+        lote.Status.Should().Be(StatusLoteTiss.Gerado);
+        lote.DataEnvio.Should().BeNull();
+    }
+
+    [Fact]
+    public void Data_ausente_ou_zero_aparece_como_traco_e_nao_como_01_01_0001()
+    {
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(null).Should().Be("—");
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(default(DateOnly)).Should().Be("—");
+        Clinica.Ui.Blazor.Hospedagem.Formato.DataOuTraco(new DateOnly(2026, 12, 17)).Should().Be("17/12/2026");
     }
 
     public void Dispose()

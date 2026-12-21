@@ -208,14 +208,18 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         // e o arranque é do arquivo da gestão (sem navegação aprimorada, que relia a página no voltar).
         Assert.Contains("id=\"components-reconnect-modal\"", html);
         Assert.Contains("Tentando reconectar", html);
+        // D110 e D144: o circuito que cai por ERRO avisa e oferece Recarregar (sem o elemento, a tela parava calada).
+        Assert.Contains("id=\"blazor-error-ui\"", html);
+        Assert.Contains("A tela parou por um erro", html);
+        Assert.Contains("id=\"erro-da-tela-recarregar\"", html);
         Assert.Contains("autostart=\"false\"", html);
         Assert.Contains("src=\"inicio-da-gestao.js\"", html);
         Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);
     }
 
     [Theory]
-    [InlineData(PerfilAcesso.Profissional, "equipe", false, false)] // quem atende vai ao posto, não à gestão
-    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]
+    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]  // a enfermagem vai ao posto, não à gestão
+    [InlineData(PerfilAcesso.Profissional, "paciente", false, false)]   // médico, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Recepcao, "paciente", false, false)]   // recepção, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Gerente, "revogada", false, false)]  // saiu do portal
     [InlineData(PerfilAcesso.Gerente, "paciente", false, false)]  // tablet com o paciente
@@ -238,7 +242,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var sessao = new SessaoDoPortalNaGestao(db, TimeProvider.System);
         Assert.NotNull(await sessao.ReconferirAsync(id, default));
         var u = db.Usuarios.Single(x => x.Id == db.SessoesTablet.Single(t => t.Id == id).UsuarioId);
-        u.Perfil = PerfilAcesso.Profissional;   // a direção trocou o perfil na tela de Acessos
+        u.Perfil = PerfilAcesso.Enfermagem;   // a direção trocou o perfil na tela de Acessos
         await db.SaveChangesAsync();
         Assert.Null(await sessao.ReconferirAsync(id, default));
     }
@@ -287,6 +291,47 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
     }
 
+    /// <summary>
+    /// D17 (homologação do PR 108, #223): o Sair da gestão ficava em "Tentando reconectar…" com a ficha à vista.
+    /// No long polling (o túnel do D14), a sessão revogada dentro do circuito fazia a ida seguinte do Blazor voltar
+    /// 401 nesta porta, e o aviso de saída não chegava. Agora o navegador encerra a sessão por um pedido próprio e
+    /// vai ao login pela resposta; e a aba cuja conexão caiu pergunta se a sessão ainda vale.
+    /// </summary>
+    [Fact]
+    public async Task Sair_encerra_a_sessao_pelo_proprio_pedido_e_a_aba_caida_sabe_que_ela_acabou()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        var cliente = Cliente();
+        HttpRequestMessage Sair(string? origem)
+        {
+            var r = Pedido("/gestao/sair", s, origem, accept: "*/*");
+            r.Method = HttpMethod.Post;
+            r.Content = new StringContent("");
+            return r;
+        }
+        Task<HttpResponseMessage> Pergunta() => cliente.SendAsync(Pedido("/gestao/sessao", s, accept: "*/*"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+        // Sem Origin, com "null" (o <form> sob o no-referrer) ou de outra origem: a porta recusa e a sessão continua.
+        foreach (var origem in new[] { null, "null", "https://atacante.invalid" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.SendAsync(Sair(origem))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+
+        // O Sair do navegador (fetch, Origin da gestão): 204, a sessão revogada e a saída na auditoria.
+        Assert.Equal(HttpStatusCode.NoContent, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            Assert.Equal("revogada", db.SessoesTablet.Single(t => t.Id == ContratoTablet.Hash(s.Token)).Modo);
+            Assert.Single(db.Auditoria.Where(a => a.Acao == "GestaoWebSaiu"));
+        }
+        // A outra aba pergunta e ouve 401 (a sessão acabou); o segundo Sair também é 401, que o gestaoWeb.sair
+        // trata como saída feita; e a página leva ao login.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Pergunta()).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await cliente.SendAsync(Pedido("/gestao/", s))).StatusCode);
+    }
+
     [Fact]
     public async Task Cookie_do_aparelho_de_outra_pessoa_nao_abre_a_sessao()
     {
@@ -333,6 +378,65 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         }
         var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
         Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Fact]
+    public async Task O_429_diz_quando_tentar_de_novo_e_mostra_a_pagina_em_portugues_que_volta_sozinha()
+    {
+        // D115 (homologação 19/12, F10.7): estourado o limite, o Chrome mostrava o "HTTP ERROR 429" cru, em inglês.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        HttpResponseMessage r = null!;
+        for (var i = 0; i <= LimiteDaGestao.PorMinuto; i++)
+            r = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode);
+        var espera = r.Headers.RetryAfter?.Delta;
+        Assert.NotNull(espera);
+        Assert.InRange(espera!.Value.TotalSeconds, 1, 60);
+        var html = await r.Content.ReadAsStringAsync();
+        Assert.Contains(LimiteDaGestao.TituloDaEspera, html);
+        Assert.Contains($"<meta http-equiv=\"refresh\" content=\"{(int)espera.Value.TotalSeconds}\" />", html);
+        Assert.Contains("lang=\"pt-BR\"", html);
+
+        // Quem não é página (o envio de um formulário, por exemplo) recebe o Retry-After e a frase curta.
+        var post = new HttpRequestMessage(HttpMethod.Post, "/gestao/sair");
+        post.Headers.Add("Accept", "*/*");
+        post.Headers.Add("Origin", Origem);
+        var recusa = await cliente.SendAsync(post);
+        Assert.Equal(HttpStatusCode.TooManyRequests, recusa.StatusCode);
+        Assert.NotNull(recusa.Headers.RetryAfter);
+        Assert.Contains("Tente de novo", await recusa.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task O_vaivem_do_circuito_aberto_nao_gasta_o_limite_das_paginas()
+    {
+        // D115: no long polling (o túnel do D14), cada tecla vira duas ou três idas ao /_blazor?id=…; no balde
+        // de 300 por minuto, uma pessoa digitando estourava o limite e o 429 derrubava o circuito.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        for (var i = 0; i < LimiteDaGestao.PorMinuto + 30; i++)
+        {
+            var ida = await cliente.SendAsync(Pedido($"/gestao/_blazor?id=conexao-{i % 3}", s, origem: Origem, accept: "*/*"));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, ida.StatusCode);
+        }
+        var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/_blazor", "?id=abc", true)]
+    [InlineData("/_blazor", "", false)]
+    [InlineData("/_blazor/negotiate", "?negotiateVersion=1", false)]
+    [InlineData("/_blazor/initializers", "", false)]
+    [InlineData("/", "?id=abc", false)]
+    public void So_o_vaivem_do_circuito_aberto_vai_ao_balde_do_circuito(string caminho, string consulta, bool doCircuito)
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = caminho;
+        ctx.Request.QueryString = new Microsoft.AspNetCore.Http.QueryString(consulta);
+        Assert.Equal(doCircuito, LimiteDaGestao.TransporteDoCircuito(ctx));
     }
 
     [Theory]

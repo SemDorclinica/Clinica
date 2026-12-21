@@ -36,7 +36,7 @@ public static class CasalNaTela
         if (lista.RemoveAll(a => a == Servicos.AtendimentoService.AvisoParticular) == 0) return lista;
         var quem = titularParticular && parceiroParticular ? "para os dois"
             : "para " + (titularParticular ? CasalNaAgenda.NomeCurto(titular, parceiro) : CasalNaAgenda.NomeCurto(parceiro, titular));
-        lista.Insert(0, $"Atendimento particular {quem}: não há guia a faturar. O registro das sessões fica, e a cobrança é no caixa.");
+        lista.Insert(0, $"Atendimento particular {quem}: não há guia a faturar. O registro das sessões fica; o pagamento é no caixa, ou sai do pacote quando o paciente tem um.");
         return lista;
     }
 

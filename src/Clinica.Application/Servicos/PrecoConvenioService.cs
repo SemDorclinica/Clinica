@@ -45,6 +45,13 @@ public sealed record PrecoProposto(decimal Valor, string Procedencia)
 /// </summary>
 public sealed class PrecoConvenioService
 {
+    /// <summary>
+    /// D97: onde se cadastra o preço do convênio, nos dois menus da Gestão (o novo e o antigo). "Gerente › Preços por
+    /// convênio" não existia em nenhum dos dois.
+    /// </summary>
+    public const string OndeSeCadastraOPreco =
+        "Gestão › Convênios › Tabela de preço (no menu antigo: Gestão › Tabela de preços › Convênios)";
+
     private readonly IClinicaRepositorio _repo;
     // Desempenho: a tabela de ativos é lida UMA vez por operação. Resolver uma lista de guias, sessões
     // ou recebimentos relia a tabela inteira a cada linha — 200 linhas eram 200 idas ao banco
@@ -132,8 +139,20 @@ public sealed class PrecoConvenioService
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(convenioCodigo)) return null;
+        return Escolher(await AtivosAsync(ct), convenioCodigo, tipo, dia, especialidade);
+    }
 
-        var candidatos = (await AtivosAsync(ct))
+    /// <summary>
+    /// A regra de escolha, pura: quem tem a tabela na mão (a previsão de recebimento da Mesa lê o
+    /// catálogo UMA vez para centenas de guias) chama daqui, e o preço sai igual ao do balcão.
+    /// </summary>
+    public static PrecoConvenio? Escolher(
+        IEnumerable<PrecoConvenio> ativos, string? convenioCodigo, TipoCodigo tipo, DateOnly dia,
+        Especialidade? especialidade = null)
+    {
+        if (string.IsNullOrWhiteSpace(convenioCodigo)) return null;
+
+        var candidatos = ativos
             .Where(p => string.Equals(p.ConvenioCodigo, convenioCodigo, StringComparison.OrdinalIgnoreCase))
             .Where(p => p.Tipo == tipo)
             .Where(p => p.VigenteEm(dia))

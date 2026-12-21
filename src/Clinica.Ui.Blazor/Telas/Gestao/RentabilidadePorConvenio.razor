@@ -1,19 +1,20 @@
 @*
   RENTABILIDADE POR CONVÊNIO (out/2026, etapa 6 do Gerente — saiu do WPF para o Blazor). A
-  pergunta: "qual operadora vale a pena?". O faturamento sabe quantas guias saíram e o
-  financeiro sabe quanto entrou; é o encontro dos dois, por convênio, que revela quem paga
-  pouco, quem paga tarde e quem glosa muito.
+  pergunta: "qual operadora vale a pena?". As sessões de convênio dizem o que a
+  clínica atendeu e quanto cada uma vale pela tabela do convênio.
 
-  Três leituras que só existem aqui: o LÍQUIDO POR GUIA (o único número comparável entre
-  operadoras), o PRAZO médio até o dinheiro cair e as guias efetivadas SEM receita lançada.
-  As frases e o CSV moram em RentabilidadeNaTela (Application, com teste).
+  O VALOR é o atendimento realizado × preço da tabela (decisão da direção, dez/2026: "nada se
+  baseia por guia"), o mesmo número da Produção pela tabela, da Mesa e da meta. O VALOR POR
+  ATENDIMENTO é o número comparável entre operadoras. O pagamento registrado em Demonstrativos
+  aparece ao lado, sem se somar à produção. As frases e o CSV moram em RentabilidadeNaTela
+  (Application, com teste).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
 <div class="pagina rentabilidade @(Carregando && _painel is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Dinheiro" Titulo="Rentabilidade por convênio"
-                     Subtitulo="Qual operadora vale a pena: quem paga pouco, quem paga tarde e quem glosa muito.">
+                     Subtitulo="Qual operadora vale a pena: o que os atendimentos valem pela tabela e quanto vale cada um.">
         <div class="segmentado" role="group" aria-label="Meses">
             @foreach (var j in RentabilidadeNaTela.Janelas)
             {
@@ -44,11 +45,12 @@
     {
         var p = _painel;
         <section class="kpis rent-kpis" aria-label="Resumo do período">
-            <Kpi Rotulo="Guias" Valor="@p.Guias.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@p.Periodo" />
-            <Kpi Rotulo="Recebido (bruto)" Valor="@p.Bruto" Icone="entrada" Tom="sucesso" />
-            <Kpi Rotulo="Retido na fonte" Valor="@p.Retido" Icone="percentual" Tom="saida" Nota="@($"{p.PercentualRetido} do bruto")" />
-            <Kpi Rotulo="Sobrou (líquido)" Valor="@p.Liquido" Icone="cofre" Tom="sucesso" ClasseValor="positivo" />
-            <Kpi Rotulo="Glosa" Valor="@p.TaxaGlosa" Icone="cancelar" Tom="perigo" Nota="das guias efetivadas" />
+            <Kpi Rotulo="Atendimentos" Valor="@p.Atendimentos.ToString(Formato.PtBr)" Icone="documento" Tom="neutro" Nota="@p.Periodo" />
+            <Kpi Rotulo="Produção pela tabela" Valor="@p.Producao" Icone="barras" Tom="neutro"
+                 Nota="@(p.SemPreco > 0 ? $"{p.SemPreco} com parte sem preço, fora da soma" : "atendimentos × preço do convênio")" />
+            <Kpi Rotulo="Por atendimento" Valor="@p.PorAtendimento" Icone="cofre" Tom="sucesso" Nota="média pela tabela" />
+            <Kpi Rotulo="Pago pelo convênio" Valor="@p.Recebido" Icone="entrada" Tom="neutro" Nota="@($"em Demonstrativos, à parte · retido {p.Retido}")" />
+            <Kpi Rotulo="Retido na fonte" Valor="@p.PercentualRetido" Icone="documento" Tom="neutro" Nota="do pago pelo convênio" />
         </section>
 
         <section class="cartao lista-cartao" aria-label="Por convênio">
@@ -64,8 +66,8 @@
             </div>
             @if (p.Linhas.Count == 0)
             {
-                <EstadoVazio Icone="documento" Titulo="Nenhuma guia no período"
-                             Descricao="A rentabilidade nasce das guias efetivadas no convênio. Escolha uma janela maior." />
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio no período"
+                             Descricao="A rentabilidade nasce das sessões realizadas no convênio. Escolha uma janela maior." />
             }
             else
             {
@@ -74,31 +76,30 @@
                         <thead>
                             <tr>
                                 <th>Convênio</th>
-                                <th class="direita">Guias</th>
-                                <th class="direita">Bruto</th>
+                                <th class="direita">Atendimentos</th>
+                                <th class="direita">Produção pela tabela</th>
+                                <th class="direita" title="O número que responde «vale a pena?»">Por atendimento</th>
+                                <th class="direita" title="Pagamento registrado em Demonstrativos; não se soma à produção">Pago pelo convênio</th>
                                 <th class="direita">Retido</th>
-                                <th class="direita">Líquido</th>
-                                <th class="direita" title="O número que responde «vale a pena?»">Por guia</th>
-                                <th class="direita">Prazo</th>
-                                <th class="rent-col-fracao">Fatia do líquido</th>
+                                <th class="rent-col-fracao">Fatia da produção</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var l in p.Linhas)
                             {
-                                <tr @key="l.Convenio">
+                                @* A chave é o CÓDIGO: o nome se repete, e chave repetida derrubava a sessão na segunda pintura (D110). *@
+                                <tr @key="l.Codigo">
                                     <td>
                                         <span class="principal" title="@l.Convenio">@l.Convenio</span>
                                         <span class="secundario @(l.TemPendencia ? "rent-pendente" : null)">@l.Pendencias</span>
                                     </td>
-                                    <td class="direita numero">@l.Guias</td>
-                                    <td class="direita numero suave">@l.Bruto</td>
+                                    <td class="direita numero">@l.Atendimentos</td>
+                                    <td class="direita numero"><b>@l.Producao</b></td>
+                                    <td class="direita numero"><b>@l.PorAtendimento</b></td>
+                                    <td class="direita numero suave">@l.Recebido</td>
                                     <td class="direita numero suave">@l.Retido</td>
-                                    <td class="direita numero"><b>@l.Liquido</b></td>
-                                    <td class="direita numero"><b>@l.PorGuia</b></td>
-                                    <td class="direita numero suave">@l.Prazo</td>
                                     <td class="rent-col-fracao">
-                                        <div class="trilho" role="img" aria-label="@($"{l.Convenio}: fatia do líquido")"><i style="@Largura(l.Fracao)"></i></div>
+                                        <div class="trilho" role="img" aria-label="@($"{l.Convenio}: fatia da produção")"><i style="@Largura(l.Fracao)"></i></div>
                                     </td>
                                 </tr>
                             }
@@ -106,7 +107,7 @@
                     </table>
                 </div>
             }
-            <div class="rodape-lista">O LÍQUIDO POR GUIA é o único número comparável entre operadoras: faturar mais não quer dizer nada se foi preciso o triplo de atendimentos. O PRAZO conta da baixa da guia até o dinheiro cair — quem paga 10% a mais em 90 dias pode ser pior que quem paga menos em 30.</div>
+            <div class="rodape-lista">Por atendimento é o número que compara operadoras; o pago pelo convênio vem dos Demonstrativos e não entra na soma.</div>
         </section>
     }
 </div>

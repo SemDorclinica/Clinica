@@ -86,7 +86,7 @@ public sealed record FiltroPendencias
         if (SoPrimeiros) partes.Add("1º código");
         if (SoSegundos) partes.Add("2º código");
         if (SoAtrasadas) partes.Add("atrasadas");
-        if (SoNoPrazo) partes.Add("no prazo");
+        if (SoNoPrazo) partes.Add("vencem hoje"); // a lista só traz prazo até hoje (D152)
         if (Tipo is { } tipo) partes.Add(RotulosEnum.De(tipo));
         if (Modalidade is { } mod) partes.Add(ModalidadeInfo.NomeExibicao(mod));
         if (Especialidade is { } esp) partes.Add(EspecialidadeInfo.NomeExibicao(esp));

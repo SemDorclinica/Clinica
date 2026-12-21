@@ -22,24 +22,42 @@ public static class ExportacaoLoteTiss
     /// <summary>Quantos problemas de validação por lote entram no aviso.</summary>
     public const int ProblemasPorLote = 6;
 
-    /// <summary>As guias candidatas de UMA operadora — um lote, um XML.</summary>
-    public sealed record GrupoDeOperadora(string ConvenioCodigo, string Nome, IReadOnlyList<CodigoFaturamento> Guias);
+    /// <summary>As guias candidatas de UMA operadora (e de um modelo de guia) — um lote, um XML.</summary>
+    public sealed record GrupoDeOperadora(string ConvenioCodigo, string Nome, IReadOnlyList<CodigoFaturamento> Guias)
+    {
+        /// <summary>D56: o modelo, quando a operadora tem guias dos dois no período (o nome diz qual).</summary>
+        public ModeloDaGuiaTiss? Modelo { get; init; }
+    }
 
     /// <summary>
     /// UM LOTE POR OPERADORA (parcela 60): o XML tem um destino só. Agrupa pela MESMA
     /// resolução do serviço (<see cref="LoteTissService.ConvenioDaGuia"/>) e ordena pelo nome
     /// do catálogo — o que a confirmação lista e a ordem em que os lotes nascem.
+    /// D56: e UM LOTE POR MODELO DE GUIA — o <c>guiasTISS</c> do padrão leva um tipo só, então a
+    /// operadora com consulta e SP/SADT no período sai em dois lotes ("— consultas", "— SP/SADT").
     /// </summary>
     public static IReadOnlyList<GrupoDeOperadora> Agrupar(IEnumerable<CodigoFaturamento> candidatas)
         => candidatas
             .GroupBy(LoteTissService.ConvenioDaGuia)
-            .Select(g => new GrupoDeOperadora(g.Key, CatalogoConvenios.Nome(g.Key), g.ToList()))
+            .SelectMany(g =>
+            {
+                var nome = CatalogoConvenios.Nome(g.Key);
+                var modelos = TissExportService.SepararPorModelo(g);
+                return modelos.Count <= 1
+                    ? [new GrupoDeOperadora(g.Key, nome, g.ToList())]
+                    : modelos.Select(m => new GrupoDeOperadora(g.Key, $"{nome} — {NomeDoModelo(m.Modelo)}", m.Codigos) { Modelo = m.Modelo });
+            })
             .OrderBy(g => g.Nome, StringComparer.CurrentCulture)
             .ToList();
 
+    private static string NomeDoModelo(ModeloDaGuiaTiss modelo)
+        => modelo == ModeloDaGuiaTiss.SpSadt ? "SP/SADT" : "consultas";
+
     /// <summary>A pergunta "Um lote por operadora" — só existe com duas ou mais.</summary>
     public static string ConfirmacaoDeOperadoras(IReadOnlyList<GrupoDeOperadora> grupos)
-        => "As guias do período são de " + grupos.Count + " operadoras — sai um lote (e um XML) para cada uma:\n\n• " +
+        => (grupos.Any(g => g.Modelo is not null)
+               ? $"As guias do período saem em {grupos.Count} lotes — um por operadora e por modelo de guia (consulta ou SP/SADT), cada um com o seu XML:\n\n• "
+               : "As guias do período são de " + grupos.Count + " operadoras — sai um lote (e um XML) para cada uma:\n\n• ") +
            string.Join("\n• ", grupos.Select(g => $"{g.Nome}: {g.Guias.Count} guia(s)")) +
            "\n\nGerar os lotes?";
 
@@ -54,7 +72,7 @@ public static class ExportacaoLoteTiss
     public static string ConfirmacaoDePendencias(IReadOnlyList<string> pendencias)
         => "O lote será gerado com pendências que a operadora pode rejeitar:\n\n• " +
            string.Join("\n• ", pendencias) +
-           "\n\nCorrija na tela Configurações (Clínica/prestador e Códigos TUSS) ou exporte mesmo assim.\n\nExportar mesmo assim?";
+           $"\n\nCorrija na tela {ParametrosService.OndeFicamPrestadorECodigosTuss} ou exporte mesmo assim.\n\nExportar mesmo assim?";
 
     /// <summary>Nome de operadora vira pedaço de nome de arquivo: sem caractere proibido, sem espaço.</summary>
     public static string NomeSeguroDeArquivo(string nome)
@@ -186,15 +204,32 @@ public static class ExportacaoLoteTiss
     public static string AvisoDeValidacao(IReadOnlyList<string> avisos)
         => "Os lotes foram gerados, mas a validação encontrou problemas que a operadora pode recusar:\n\n" +
            string.Join("\n\n", avisos) +
-           "\n\nCorrija os cadastros/Configurações e use \"XML\" na linha do lote para regenerar o arquivo antes de enviar.";
+           $"\n\nCorrija os cadastros (ou a tela {ParametrosService.OndeFicamPrestadorECodigosTuss}) e use o botão " +
+           $"\"{RotuloDaSegundaVia}\" (o ícone de download na linha do lote) para gerar o arquivo de novo antes de enviar.";
+
+    /// <summary>D37: o nome do botão de 2ª via, como ele aparece (dica e leitor de tela) na linha do lote.</summary>
+    public const string RotuloDaSegundaVia = "Baixar novamente o XML deste lote (2ª via)";
+
+    /// <summary>D37: "nº 14 — Unimed, 1 guia" — o lote gerado, com o plural certo.</summary>
+    public static string LoteGerado(int numero, string operadora, int guias)
+        => $"nº {numero} — {operadora}, {guias} {(guias == 1 ? "guia" : "guias")}";
+
+    /// <summary>
+    /// D37: o destino como a pessoa o entende. Na web, gravar é baixar: o host devolve
+    /// "download:&lt;nome&gt;", marca interna que não vai para a tela.
+    /// </summary>
+    public static string DestinoNaTela(string destino)
+        => destino.StartsWith("download:", StringComparison.Ordinal) ? $"{destino["download:".Length..]} baixado" : destino;
 
     /// <summary>A frase depois de gerar, com ONDE foi gravado (o arquivo ou a pasta), como no WPF.</summary>
     public static string MensagemDeGerados(IReadOnlyList<string> gerados, string destino)
         => gerados.Count switch
         {
             0 => "Nenhum lote gerado — outra máquina exportou as guias no meio-tempo.",
-            1 => $"Lote {gerados[0]}: {destino}",
-            _ => $"{gerados.Count} lotes gerados em {destino}: " + string.Join(" · ", gerados)
+            1 => $"Lote {gerados[0]}: {DestinoNaTela(destino)}",
+            _ => destino.StartsWith("download:", StringComparison.Ordinal)
+                ? $"{gerados.Count} lotes gerados e baixados: " + string.Join(" · ", gerados)
+                : $"{gerados.Count} lotes gerados em {destino}: " + string.Join(" · ", gerados)
         };
 
     /// <summary>

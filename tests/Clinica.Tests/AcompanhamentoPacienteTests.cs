@@ -295,6 +295,9 @@ public sealed class AcompanhamentoPacienteTests : IDisposable
         Assert.Contains(trilha, c => c.Resultado.EndsWith("Assumiu o acompanhamento") && c.Operador == recepcao.Login);
         // Com a versão velha, a outra máquina leva a frase — não toma o caso de quem pegou primeiro.
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AssumirAsync(gestora.Id, linha.Id, linha.Versao));
+        // D91 (homologação da 108): o segundo clique de quem já assumiu, com a mesma versão velha, não diz "outra pessoa".
+        await svc.AssumirAsync(recepcao.Id, linha.Id, linha.Versao);
+        Assert.Single(await svc.HistoricoAsync(gestora.Id, linha.Id), c => c.Resultado.EndsWith("Assumiu o acompanhamento"));
     }
 
     [Fact] public async Task Desfecho_de_rotina_grava_sem_observacao_mas_encerrar_continua_pedindo_justificativa()
@@ -307,6 +310,23 @@ public sealed class AcompanhamentoPacienteTests : IDisposable
         await svc.AdicionarMotivoAsync(gestora.Id, "Paciente desistiu"); var motivo = await db.MotivosAcompanhamento.SingleAsync(m => m.Nome == "Paciente desistiu");
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao,
             recepcao.Id, null, EtapaAcompanhamento.AContatar, null, "", Encerrar: true, MotivoId: motivo.Id)));
+    }
+
+    [Fact] public async Task So_o_contato_sem_resposta_conta_como_tentativa_sem_resposta()
+    {
+        // D89: "Pediu outra data" é contato com canal (Tentativas), mas o paciente respondeu (SemResposta fica 0).
+        await svc.IndicarBsvAsync(medico.Id, consulta.Id); await Consentir(); var linha = await Linha();
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(5)), EtapaAcompanhamento.RetornarNaData, CanalContato.Presencial, ""));
+        linha = await Linha();
+        Assert.Equal((1, 0), (linha.Tentativas, linha.SemResposta));
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(2)), EtapaAcompanhamento.SemResposta, CanalContato.WhatsApp, ""));
+        linha = await Linha();
+        await svc.AtualizarAsync(recepcao.Id, linha.Id, new(Guid.NewGuid(), linha.Versao, recepcao.Id,
+            DateOnly.FromDateTime(DateTime.Today.AddDays(2)), EtapaAcompanhamento.SemResposta, CanalContato.WhatsApp, ""));
+        linha = await Linha();
+        Assert.Equal((3, 2), (linha.Tentativas, linha.SemResposta));
     }
 
     [Fact] public async Task A_linha_diz_quando_o_paciente_voltou()

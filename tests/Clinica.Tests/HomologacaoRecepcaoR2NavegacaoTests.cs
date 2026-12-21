@@ -105,13 +105,29 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
     [Fact]
     public void R1_D24_a_recepcao_ve_a_semana_da_equipe_sem_aviso_de_vincular()
     {
-        Assert.True(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Recepcao, Recepcao, profissionalId: null));
-        Assert.True(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Gerente, PerfisAcesso.Padrao(PerfilAcesso.Gerente) & ~Permissao.EditarProntuario, null));
+        Assert.True(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Recepcao, profissionalId: null));
+        Assert.True(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Financeiro, null));
         // Quem ATENDE sem vínculo continua vendo o aviso: para ele, é cadastro faltando.
-        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Profissional, PerfisAcesso.Padrao(PerfilAcesso.Profissional), null));
-        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Enfermagem, PerfisAcesso.Padrao(PerfilAcesso.Enfermagem), null));
-        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Recepcao, Recepcao, profissionalId: 3));
+        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Profissional, null));
+        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Enfermagem, null));
+        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Psicologia, null));
+        // Com vínculo, é sempre a semana DELE — de qualquer perfil.
+        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Recepcao, profissionalId: 3));
+        Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Gerente, profissionalId: 3));
         Assert.Equal("Semana da equipe", MinhaSemanaNaTela.TituloDaEquipe);
+    }
+
+    /// <summary>
+    /// Decisão da direção de 18/12/2026 ("Fazer a semana da equipe"): a direção/gerência sem vínculo
+    /// vê a semana da EQUIPE, com o título "Semana da equipe" e sem o aviso de vincular — mesmo com o
+    /// padrão do perfil, que inclui escrever prontuário. Antes, ter EditarProntuario bastava para a
+    /// tela virar "Minha semana" com o aviso, e era assim que a aba da Gestão abria para a direção.
+    /// </summary>
+    [Fact]
+    public void Direcao_sem_vinculo_ve_a_semana_da_equipe_decisao_de_18_12_2026()
+    {
+        Assert.NotEqual(Permissao.Nenhuma, PerfisAcesso.Padrao(PerfilAcesso.Gerente) & Permissao.EditarProntuario);
+        Assert.True(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Gerente, profissionalId: null));
     }
 
     [Fact]

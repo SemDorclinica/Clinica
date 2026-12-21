@@ -195,6 +195,16 @@ public static class AssinaturaDeDocumentoNaTela
 }
 
 /// <summary>O que aconteceu quando a prescrição foi liberada pelo editor.</summary>
+/// <summary>
+/// D101 (homologação 19/12/2026): na gestão web a infusão não se assina (o seletor do A1 devolve nulo, "desistiu"),
+/// e os botões "Assinar e enviar à sala" e "Assinar execução" saíam calados. A porta que não assina a infusão diz isto.
+/// </summary>
+public static class InfusaoSemAssinaturaNesteAcesso
+{
+    public const string Prescricao = "A1 indisponível neste acesso: a prescrição de infusão se assina no posto, com o certificado A1. O rascunho ficou salvo.";
+    public const string Execucao = "A1 indisponível neste acesso: a execução se assina no posto, com o certificado A1. A folha continua esperando a assinatura.";
+}
+
 public enum DesfechoDaLiberacao
 {
     /// <summary>Há alergia e quem assina não confirmou: nada foi assinado.</summary>

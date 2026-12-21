@@ -134,4 +134,25 @@ public sealed class EscutaPosSessaoTests : IDisposable
         Assert.Contains("primeira sessão", EscutaNaTela.Pergunta("Alzira Pinto", MotivoDaEscuta.PrimeiraSessao, "SemDor"));
         Assert.StartsWith("Oi, Alzira!", EscutaNaTela.Pergunta("Alzira Pinto", MotivoDaEscuta.VoltouPelaRetencao, null));
     }
+
+    [Fact]
+    public void A_pergunta_da_Escuta_no_wa_me_traz_o_nome_da_clinica_uma_vez()
+    {
+        // D87: a Pergunta já diz "Aqui é da Clínica Fictícia"; o link não pode assinar "— Clínica Fictícia" de novo.
+        var link = EscutaNaTela.LinkDaPergunta("21999990000", "Alzira Pinto", MotivoDaEscuta.PrimeiraSessao, "Clínica Fictícia");
+        Assert.NotNull(link);
+        var texto = Uri.UnescapeDataString(link!);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(texto, "Clínica Fictícia").Count);
+        Assert.Contains("Aqui é da Clínica Fictícia.", texto);
+        // A tela usa o link da Escuta, e a conversa ao lado (CRM) segue com a pergunta de sempre.
+        var razor = File.ReadAllText(Path.Combine(Raiz(), "src", "Clinica.Ui.Blazor", "Telas", "Relacionamento", "Fila360.razor"));
+        Assert.Contains("EscutaNaTela.LinkDaPergunta(s.Telefone, s.Paciente, s.Motivo, _nomeClinica)", razor);
+    }
+
+    private static string Raiz()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        return d?.FullName ?? throw new InvalidOperationException("Clinica.sln não encontrado.");
+    }
 }

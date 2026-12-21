@@ -15,7 +15,6 @@
 @import url("telas/inadimplencia.css");
 @import url("telas/plano-contas.css");
 @import url("telas/recebiveis.css");
-@import url("telas/conciliacao.css");
 @import url("telas/extrato.css");
 @import url("telas/taxas.css");
 @import url("telas/resultado.css");
@@ -61,6 +60,7 @@
 @import url("telas/margem.css");
 @import url("telas/indicadores.css");
 @import url("telas/rentabilidade.css");
+@import url("telas/previsao-convenio.css");
 @import url("telas/custo.css");
 @import url("telas/precos-convenio.css");
 @import url("telas/campanhas.css");
@@ -107,6 +107,7 @@
 @import url("telas/conversa-ao-lado.css");
 @import url("telas/fila360.css");
 @import url("telas/reconexao.css");
+@import url("telas/gestao-v2.css");
 
 :root{
   /* A fonte da casa é a Segoe UI; a Variable é a que o Windows 11 desenha nos apps novos.
@@ -195,7 +196,7 @@ h1{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.1
 .kpi-menu-botao{border:0;background:transparent;color:var(--texto-secundario);cursor:pointer;border-radius:var(--radius-pequeno);
   padding:0 var(--space-2);font-size:var(--text-body-size);line-height:1.4}
 .kpi-menu-botao:hover,.kpi-menu-botao[aria-expanded=true]{background:var(--fundo);color:var(--texto-primario)}
-.kpi-menu-lista{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;min-width:200px;
+.kpi-menu-lista{position:absolute;right:0;top:100%;z-index:56;display:flex;flex-direction:column;min-width:200px;
   background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);box-shadow:var(--sombra-popup);padding:var(--space-1)}
 .kpi-menu-lista button{border:0;background:transparent;text-align:left;padding:var(--space-2) var(--space-3);border-radius:var(--radius-pequeno);
   font:inherit;font-weight:400;color:var(--texto-primario);cursor:pointer;white-space:nowrap}
@@ -284,8 +285,10 @@ td.vazio{color:var(--cinza-300)}
 .aviso{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-4);border-radius:var(--radius-control);
   border:1px solid var(--borda);background:var(--superficie);line-height:1.5}
 .aviso.erro{border-color:#FECACA;background:var(--erro-suave);color:var(--erro-texto)}
-.aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--azul-700)}
+.aviso.info{background:var(--acento-suave);border-color:var(--acento-tint);color:var(--acento)}
 .aviso svg{flex:none;width:18px;height:18px;margin-top:2px}
+/* O link de ação DENTRO do aviso ("Informar o prazo", "Cadastrar o preço"): à direita, numa linha só. */
+.aviso > .link{flex:none;margin-left:auto;white-space:nowrap}
 .vazio-estado{padding:var(--space-10) var(--space-6);text-align:center;color:var(--texto-secundario)}
 .vazio-estado strong{display:block;color:var(--texto-primario);font-size:15px;margin-bottom:4px}
 .esqueleto{background:linear-gradient(90deg,var(--cinza-100),var(--cinza-50),var(--cinza-100));background-size:200% 100%;
@@ -334,7 +337,9 @@ svg.icone{width:16px;height:16px;flex:none}
 .campo{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--borda);border-radius:var(--radius-control);
   background:var(--superficie);transition:border-color var(--duracao-rapida)}
 .campo:hover{border-color:var(--borda-hover)}
-.campo:focus{outline:none;border-color:var(--foco);box-shadow:0 0 0 3px var(--acento-tint)}
+/* D147: o mesmo anel de 2 px em --foco dos botões, fora do campo (acessibilidade.md). O halo em --acento-tint
+   tinha 1,29:1 com o branco e quase não se via: quem usa só Tab perdia o foco ao passar do botão ao campo. */
+.campo:focus{outline:2px solid var(--foco);outline-offset:2px;border-color:var(--foco)}
 .campo:disabled,.campo[readonly]{background:var(--cinza-100);color:var(--texto-secundario)}
 textarea.campo{resize:vertical;min-height:72px;line-height:1.45}
 select.campo{appearance:none;padding-right:32px;cursor:pointer;
@@ -377,6 +382,9 @@ table.lista th.direita,table.lista td.direita{text-align:right}
 table.lista th.centro,table.lista td.centro{text-align:center}
 table.lista th{background:var(--cinza-50);text-transform:none}
 table.lista td{white-space:normal;vertical-align:middle}
+/* Dinheiro não quebra entre o "R$" e o número (Demonstrativos em 1024 mostrava "R$ / 1.890,00"):
+   a regra de cima vence o .numero por especificidade. Só nas telas de convênio, por enquanto. */
+.demonstrativos table.lista td.numero{white-space:nowrap}
 table.lista td.nao-quebra{white-space:nowrap}
 table.lista th:first-child,table.lista td:first-child{padding-left:var(--space-6)}
 table.lista th:last-child,table.lista td:last-child{padding-right:var(--space-6)}
@@ -533,7 +541,7 @@ td .selo{margin-left:0}
 .quem-contexto{margin:calc(-1 * var(--space-2)) 0 0;color:var(--texto-secundario)}
 .quem-campo .campo{min-height:var(--space-12);font-size:var(--text-h3-size);padding-left:40px;padding-right:84px;border-radius:var(--radius-card)}
 .quem-campo .icone{left:var(--space-4);width:18px;height:18px}
-.quem-campo .campo:focus{outline:none;border-color:var(--acento);box-shadow:0 0 0 3px var(--acento-suave)}
+.quem-campo .campo:focus{outline:2px solid var(--foco);outline-offset:2px;border-color:var(--acento)}
 .quem-limpar{position:absolute;right:var(--space-2);top:50%;transform:translateY(-50%)}
 .quem-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .quem-novo{margin-left:auto}
@@ -555,8 +563,13 @@ td .selo{margin-left:0}
 .quem-vazio{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);padding:var(--space-6);
   border:1px dashed var(--borda);border-radius:var(--radius-card);background:var(--superficie)}
 .quem-vazio span{color:var(--texto-secundario)}
-@media (max-width:640px){.quem-cab,.quem-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .quem-cab span:nth-child(n+3),.quem-linha .quem-tel,.quem-linha .quem-extra{display:none}}
+/* D158: no celular, uma coluna — o nome na linha inteira (quebrando, se for longo) e o documento embaixo, em
+   texto secundário. Meio a meio, os nomes saíam cortados em "TESTE 108 F…" e pareciam iguais. */
+@media (max-width:640px){.quem-cab,.quem-linha{grid-template-columns:minmax(0,1fr);row-gap:0}
+  .quem-linha{padding-top:var(--space-2);padding-bottom:var(--space-2)}
+  .quem-nome-texto .principal{white-space:normal;overflow-wrap:anywhere}
+  .quem-linha .quem-doc{padding-left:calc(32px + var(--space-3))}
+  .quem-cab span:nth-child(n+2),.quem-linha .quem-tel,.quem-linha .quem-extra{display:none}}
 
 /* ---------- Faixa do paciente escolhido (FaixaDoPaciente) ---------- */
 .faixa-paciente{display:flex;align-items:center;gap:var(--space-4);padding:var(--space-4);border:1px solid var(--acento-tint);

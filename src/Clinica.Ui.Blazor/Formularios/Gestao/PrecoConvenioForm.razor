@@ -75,6 +75,11 @@
             </div>
             <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. A guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
 
+            @if (_tipo == TipoCodigo.Eletroacupuntura)
+            {
+                <Aviso Tom="atencao" Texto="@AvisoDoComplemento" />
+            }
+
             <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (a conciliação só propõe preço ativo)</label>
 
             <Aviso Tom="erro" Texto="@_mensagem" />
@@ -94,6 +99,8 @@
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
+    /// <summary>Preço novo vindo de "Faltam na tabela": convênio, tipo e especialidade já escolhidos.</summary>
+    [Parameter] public PrecoQueFalta? Sugestao { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private IReadOnlyList<ConvenioCadastro> _convenios = [];
@@ -110,6 +117,15 @@
     private string? _falhaAoAbrir, _mensagem, _erroConvenio, _erroValor;
     private bool _ocupado;
 
+    private IReadOnlyList<PrecoConvenio> _tabela = [];
+
+    // D125: a acupuntura da vigência que se edita (o "valendo de"), não a de hoje.
+    private decimal? _precoDaAcupuntura => PrecoConvenioService
+        .Escolher(_tabela.Where(p => p.Ativo), _convenio, TipoCodigo.Acupuntura, _vigenteDe ?? DateOnly.FromDateTime(DateTime.Today))?.Valor;
+
+    /// <summary>O complemento da eletro: a sessão com eletro DESTE convênio menos a acupuntura dele (D125).</summary>
+    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(_convenio, _precoDaAcupuntura);
+
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
 
     private static string? Vazio(ChangeEventArgs e) => e.Value?.ToString() is { Length: > 0 } v ? v : null;
@@ -123,10 +139,10 @@
             // Sequencial no mesmo escopo: é o mesmo DbContext.
             var catalogo = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             PrecoConvenio? existente = null;
+            _tabela = await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
             if (PrecoId != 0)
             {
-                existente = (await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync())
-                    .FirstOrDefault(p => p.Id == PrecoId);
+                existente = _tabela.FirstOrDefault(p => p.Id == PrecoId);
                 if (existente is null)
                 {
                     _falhaAoAbrir = "Preço não encontrado — ele pode ter sido excluído em outra máquina.";
@@ -134,7 +150,7 @@
                 }
             }
 
-            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo);
+            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo, soQuemGeraGuia: true);
             if (existente is { } p)
             {
                 _convenio = _convenios.FirstOrDefault(c =>
@@ -146,6 +162,13 @@
                 _vigenteAte = p.VigenteAte;
                 _ativo = p.Ativo;
                 _observacoes = p.Observacoes;
+            }
+            else if (Sugestao is { } f)
+            {
+                _convenio = _convenios.FirstOrDefault(c =>
+                    string.Equals(c.Codigo, f.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))?.Codigo;
+                _tipo = f.Tipo;
+                _especialidade = f.Especialidade;
             }
         }
         catch (Exception ex)

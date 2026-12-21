@@ -1,8 +1,8 @@
 <header class="cabecalho">
     <div class="cabecalho-texto">
-        @if (!string.IsNullOrWhiteSpace(Sobretitulo))
+        @if (!string.IsNullOrWhiteSpace(SobretituloAVista))
         {
-            <p class="sobretitulo">@Sobretitulo</p>
+            <p class="sobretitulo">@SobretituloAVista</p>
         }
         <h1>@Titulo</h1>
         @if (!string.IsNullOrWhiteSpace(Subtitulo))
@@ -18,6 +18,19 @@
 
 @code {
     [Parameter] public string? Sobretitulo { get; set; }
+
+    /// <summary>O nome do valor em cascata que a moldura da v2 manda com o setor ativo (D48).</summary>
+    public const string SetorDaNavegacao = "SetorDaNavegacao";
+
+    /// <summary>
+    /// O setor da barra da v2 (D48, homologação 19/12/2026): o sobretítulo fixo de cada tela é o lugar da
+    /// navegação antiga ("Financeiro · Caixa") e, na v2, a tela mora noutro setor. Nulo fora da v2.
+    /// </summary>
+    [CascadingParameter(Name = SetorDaNavegacao)] public string? Setor { get; set; }
+
+    // O setor que repete o título ("Agenda" sobre "Agenda") não diz nada: vale o sobretítulo da tela (D48).
+    private string? SobretituloAVista => string.IsNullOrWhiteSpace(Setor)
+        || string.Equals(Setor.Trim(), Titulo.Trim(), StringComparison.CurrentCultureIgnoreCase) ? Sobretitulo : Setor;
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
     [Parameter] public string? Subtitulo { get; set; }
     /// <summary>As ações da página (botões, período), à direita do título.</summary>

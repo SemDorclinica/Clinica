@@ -54,7 +54,6 @@ public static class ShellBootstrap
                 servicos.AddSingleton<SnackbarService>();
                 servicos.AddSingleton<ISnackbarService>(
                     sp => sp.GetRequiredService<SnackbarService>());
-                servicos.AddSingleton<IDialogoService, DialogoService>();
 
                 // A moldura é Blazor (out/2026): o navegador da janela do app e os serviços de
                 // tela (diálogos, notificações) existem em todo executável, tenha ele módulo com

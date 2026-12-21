@@ -202,8 +202,10 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
             .Select(a => new { a.PacienteId, a.Modalidade, a.Data, a.RealizadoEm }).ToListAsync(ct));
         var lerHorarios = Antecipar((d, _) => d.Agendamentos.AsNoTracking().Where(a => ids.Contains(a.PacienteId) && a.DataHora >= menorData)
             .Select(a => new { a.Id, a.PacienteId, a.ModalidadePrevista, a.DataHora, a.Status, a.ProfissionalId }).ToListAsync(ct));
+        // D89: o desfecho gravado no contato é o rótulo da etapa; "Sem resposta" é a tentativa que o paciente não respondeu.
+        var semRespostaTexto = RegrasAcompanhamento.Rotulo(EtapaAcompanhamento.SemResposta);
         var lerContatos = Antecipar((d, _) => d.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= c.AcompanhamentoPaciente!.ReferenciaEm)
-            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
+            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), SemResposta = g.Count(c => c.Resultado == semRespostaTexto), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
         // Só quem RECUSOU fica sem mensagem; sem registro conta como autorizado (termo do BSV, out/2026).
         var lerConsentidos = Antecipar((_, r) => r.PacientesComMensagensLiberadasAsync(ids, ct));
         var lerPacotes = Antecipar((_, r) => r.PacotesDosPacientesAsync(ids, ct));
@@ -251,7 +253,7 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
                 Hoje.DayNumber - DateOnly.FromDateTime(c.ReferenciaEm).DayNumber, situacao, pendente, pendente && c.ProximoContato < Hoje,
                 c.ProximoContato, c.Etapa, contato?.Total ?? 0, contato?.Ultimo, null, consentidos.Contains(c.PacienteId), comPacote.Contains(c.PacienteId),
                 agendado?.DataHora, cancelou, faltou, c.Versao, c.MotivoEncerramento, c.Motivo?.Nome,
-                totalSessoes.GetValueOrDefault(c.PacienteId), voltou));
+                totalSessoes.GetValueOrDefault(c.PacienteId), voltou, contato?.SemResposta ?? 0));
         }
         return resultado.OrderByDescending(x => x.Atrasado).ThenBy(x => x.ProximoContato).ThenBy(x => x.Paciente).ToList();
     }
@@ -363,9 +365,11 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
     {
         var u = await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
         var caso = await db.Acompanhamentos.SingleAsync(c => c.Id == id, ct);
+        // Homologação da 108 (D91): o segundo clique do mesmo usuário chega com a versão antiga; o caso já é dele,
+        // então não há "outra pessoa" — nada a fazer.
+        if (caso.ResponsavelId == u.Id && caso.EncerradoEm == null) return;
         if (caso.Versao != versao) throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
         if (caso.EncerradoEm != null) throw new InvalidOperationException("Este acompanhamento está encerrado — reabra-o antes de assumir.");
-        if (caso.ResponsavelId == u.Id) return;
         var anterior = caso.ResponsavelId;
         caso.ResponsavelId = u.Id;
         if (caso.ProximoContato < Hoje) caso.ProximoContato = Hoje;
@@ -374,6 +378,14 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
             Resultado = anterior == null ? "Assumiu o acompanhamento" : "Assumiu o acompanhamento de outra pessoa",
             ResponsavelId = u.Id, ProximoContato = caso.ProximoContato });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir."); }
+        catch (DbUpdateConcurrencyException)
+        {
+            // D91 na tela (20/12): o clique duplo manda dois pedidos juntos; os dois leem o caso sem dono e o segundo
+            // perde a corrida. Se quem ganhou foi o mesmo usuário, o caso já é dele — não há "outra pessoa".
+            var atual = await db.Acompanhamentos.AsNoTracking().Where(c => c.Id == id)
+                .Select(c => new { c.ResponsavelId, c.EncerradoEm }).SingleAsync(ct);
+            if (atual.ResponsavelId == u.Id && atual.EncerradoEm == null) return;
+            throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
+        }
     }
 }

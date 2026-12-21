@@ -43,6 +43,44 @@ public class ExportacaoLoteTissTests
     }
 
     [Fact]
+    public void D56_consulta_e_SP_SADT_da_mesma_operadora_saem_em_dois_lotes_de_um_tipo_so()
+    {
+        CodigoFaturamento Baixada(int id, int atendimentoId, TipoCodigo tipo) => new()
+        {
+            Id = id, AtendimentoId = atendimentoId, Tipo = tipo, NumeroGuiaReal = $"G{id}", DataBaixa = new DateOnly(2026, 12, 17),
+            Atendimento = new Atendimento
+            {
+                Id = atendimentoId, Data = new DateOnly(2026, 12, 17),
+                Paciente = new Paciente { Nome = $"Paciente fictício {id}", Convenio = Convenio.UnimedIntercambio, ConvenioCodigo = "UnimedIntercambio" }
+            }
+        };
+        var consulta = Baixada(1, 10, TipoCodigo.ConsultaEspecialidade);
+        var acupuntura = Baixada(2, 20, TipoCodigo.Acupuntura);
+        var outraConsulta = Baixada(3, 30, TipoCodigo.ConsultaEspecialidade);
+
+        var grupos = ExportacaoLoteTiss.Agrupar([consulta, acupuntura, outraConsulta]);
+
+        grupos.Should().HaveCount(2);
+        grupos.Should().OnlyContain(g => g.ConvenioCodigo == "UnimedIntercambio");
+        grupos.Single(g => g.Modelo == ModeloDaGuiaTiss.Consulta).Guias.Select(g => g.Id).Should().BeEquivalentTo([1, 3]);
+        grupos.Single(g => g.Modelo == ModeloDaGuiaTiss.SpSadt).Guias.Select(g => g.Id).Should().BeEquivalentTo([2]);
+        grupos.Select(g => g.Nome).Should().OnlyHaveUniqueItems();
+        ExportacaoLoteTiss.ConfirmacaoDeOperadoras(grupos).Should().StartWith("As guias do período saem em 2 lotes");
+
+        var tiss = new TissExportService();
+        foreach (var g in grupos)
+        {
+            var xml = System.Xml.Linq.XDocument.Parse(tiss.GerarLoteXml(g.Guias, new DadosPrestador(), "1"));
+            var tipos = xml.Descendants().Single(e => e.Name.LocalName == "guiasTISS").Elements().Select(e => e.Name.LocalName).Distinct();
+            tipos.Should().ContainSingle("o guiasTISS do padrão leva um tipo de guia só");
+        }
+
+        // Operadora com um modelo só continua com um lote e o nome de sempre.
+        ExportacaoLoteTiss.Agrupar([consulta, outraConsulta]).Should().ContainSingle()
+            .Which.Nome.Should().Be(CatalogoConvenios.Nome("UnimedIntercambio"));
+    }
+
+    [Fact]
     public void A_pergunta_das_operadoras_lista_cada_uma_com_a_contagem()
     {
         var grupos = ExportacaoLoteTiss.Agrupar([Guia(1, Convenio.Amil, "Amil"), Guia(2, Convenio.Petrobras, "Petrobras"), Guia(3, Convenio.Petrobras, "Petrobras")]);
@@ -102,6 +140,26 @@ public class ExportacaoLoteTissTests
         ExportacaoLoteTiss.MensagemDeGerados([], @"C:\x").Should().Contain("outra máquina");
         ExportacaoLoteTiss.MensagemDeGerados(["nº 5 — Amil, 2 guia(s)"], @"C:\lote.xml").Should().Be(@"Lote nº 5 — Amil, 2 guia(s): C:\lote.xml");
         ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], @"C:\tiss").Should().StartWith(@"2 lotes gerados em C:\tiss");
+    }
+
+    [Fact]
+    public void D37_na_web_o_lote_diz_baixado_sem_a_marca_interna_e_o_aviso_cita_o_botao_da_linha()
+    {
+        ExportacaoLoteTiss.MensagemDeGerados([ExportacaoLoteTiss.LoteGerado(14, "Unimed Costa do Sol (Padrão)", 1)], "download:TISS-Lote-000014.xml")
+            .Should().Be("Lote nº 14 — Unimed Costa do Sol (Padrão), 1 guia: TISS-Lote-000014.xml baixado");
+        ExportacaoLoteTiss.LoteGerado(5, "Amil", 2).Should().Be("nº 5 — Amil, 2 guias");
+        ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], "download:TISS").Should().StartWith("2 lotes gerados e baixados:").And.NotContain("download:");
+
+        var aviso = ExportacaoLoteTiss.AvisoDeValidacao(["Lote nº 14: falta o CBO."]);
+        aviso.Should().Contain("\"Baixar novamente o XML deste lote (2ª via)\"").And.NotContain("\"XML\"").And.NotContain("Configurações");
+    }
+
+    [Fact]
+    public void D36_as_frases_do_lote_dizem_a_tela_pelo_nome_que_ela_tem()
+    {
+        ExportacaoLoteTiss.ConfirmacaoDePendencias(["CNPJ"]).Should().Contain("Regras e catálogos TISS").And.NotContain("Configurações");
+        Clinica.Tiss.Conector.ComandosDoConector.ProcedimentoDaEletro(null, null).Recusa
+            .Should().Contain(ParametrosService.OndeSeInformaOTussDaEletro).And.NotContain("Parâmetros");
     }
 
     [Fact]

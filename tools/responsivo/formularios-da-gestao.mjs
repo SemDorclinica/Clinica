@@ -4,6 +4,7 @@
 //   G4-D1  Enter num campo = botão principal; botão desligado leva ao próximo campo; textarea e
 //          campo que trata o próprio Enter ficam de fora.
 //   G15-D1 fechado o formulário, o foco volta ao botão que o abriu.
+//   D146   o botão que abriu sumiu com o que o formulário gravou: o foco fica no "⋯" da mesma linha.
 //   G2-A5  Voltar do navegador com formulário digitado pergunta; desistir fica na mesma tela.
 //   G17-D1 tela marcada com data-nao-salvo conta como trabalho pendente (F5 pergunta).
 //   G1-D2/G14-D2/G1-D5  campo no teto mostra "10 de 10"; texto colado cortado diz quanto ficou de fora.
@@ -18,6 +19,10 @@ const script = readFileSync(path.join(aqui, '..', '..', 'src', 'Clinica.Gestao.W
 const motor = pw[process.env.MOTOR || 'chromium'];
 const html = `<!doctype html><html><body>
 <button id="abrir">Novo usuário</button>
+<table><tbody>
+<tr id="linha-1"><td>13:00</td><td><button id="fechar-sessao">Fechar sessão</button><button id="mais-1">⋯</button></td></tr>
+<tr id="linha-2"><td>15:30</td><td><button id="passo-2">Chegou</button><button id="mais-2">⋯</button></td></tr>
+</tbody></table>
 <script>${script}</script>
 <script>
   window.cliques = 0; window.voltouPara = [];
@@ -65,6 +70,25 @@ await pagina.evaluate(() => window.abrirModal(false));
 await pagina.evaluate(() => window.fecharModal());
 await pagina.waitForTimeout(50);
 conferir(await pagina.evaluate(() => document.activeElement.id) === 'abrir', 'G15-D1 fechar devolve o foco ao botão que abriu');
+
+// D146: o botão que abriu some da linha (a sessão fechou). Na mesma vez que o formulário fecha, e no desenho seguinte.
+for (const [quando, fechar] of [
+  ['junto com o formulário', () => { window.fecharModal(); document.querySelector('#fechar-sessao').remove(); }],
+  ['no desenho seguinte', () => { window.fecharModal(); setTimeout(() => document.querySelector('#fechar-sessao').remove(), 30); }]]) {
+  await pagina.evaluate(() => {
+    if (!document.querySelector('#fechar-sessao')) {
+      const b = document.createElement('button'); b.id = 'fechar-sessao'; b.textContent = 'Fechar sessão';
+      document.querySelector('#mais-1').before(b);
+    }
+  });
+  await pagina.focus('#fechar-sessao');
+  await pagina.evaluate(() => window.abrirModal(false));
+  await pagina.evaluate(fechar);
+  await pagina.waitForTimeout(150);
+  conferir(await pagina.evaluate(() => document.activeElement.id) === 'mais-1', `D146 o botão sumiu ${quando}: o foco fica no ⋯ da mesma linha`);
+  await pagina.keyboard.press('Tab');
+  conferir(await pagina.evaluate(() => document.activeElement.id) === 'passo-2', `D146 o Tab seguinte vai à próxima sessão (${quando})`);
+}
 
 // Limite de texto
 await pagina.evaluate(() => window.abrirModal(false));

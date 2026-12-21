@@ -22,5 +22,5 @@ hoje e o que muda com cada resposta.
 3. **O "gasto contra o teto" na régua da Mesa.**
    - O mockup tinha esse número na régua. Ele ficou de fora porque a régua já mostra cinco
      números.
-   - O teto estourado continua aparecendo na pauta ("Ver tetos") e na aba Metas e teto.
+   - O teto estourado continua aparecendo na pauta ("Ver tetos") e na aba Teto de gasto.
    - A pergunta: trocar algum dos cinco por ele?

@@ -56,7 +56,7 @@
                            value="@_dataRealizacao?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="TrocarData" />
                 </Campo>
                 <Campo Rotulo="Hora para os itens">
-                    <input class="campo fol-curto" disabled="@(!_folha.PodeMexer)" value="@_hora" @oninput="e => _hora = e.Value?.ToString() ?? string.Empty" maxlength="5" />
+                    <input class="campo fol-curto" disabled="@(!_folha.PodeMexer)" @bind="_hora" @bind:event="oninput" maxlength="5" />
                 </Campo>
                 <p class="secundario">Escreva o horário em que o item foi de fato administrado. O sistema guarda ao lado a hora em que você registrou.</p>
             </div>
@@ -414,7 +414,12 @@
                     Assinatura.EscolherCertificadoAsync,
                     SessaoUsuario.Atual.UsuarioId, SessaoUsuario.Atual.Operador));
 
-            if (desfecho.Desistiu) return;   // seletor fechado: sair calado é o certo
+            if (desfecho.Desistiu)
+            {
+                // Seletor fechado: sair calado é o certo — menos onde a infusão não se assina (D101, a gestão web).
+                if (!Assinatura.AssinaInfusao) Falar(InfusaoSemAssinaturaNesteAcesso.Execucao, true);
+                return;
+            }
 
             await CarregarAsync();
             var (frase, erro) = AssinaturaDaPrescricaoNaTela.MensagemDaExecucao(_folha.OrigemEnfermagem, desfecho);
