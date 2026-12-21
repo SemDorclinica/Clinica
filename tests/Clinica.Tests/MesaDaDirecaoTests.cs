@@ -89,6 +89,19 @@ public sealed class MesaDaDirecaoTests
         Assert.Equal("indicadores-metas", pauta[2].ChaveDestino); // dez/2026: as metas moram na aba de Resultados
     }
 
+    /// <summary>21/12/2026: a conferência do caixa do dia saiu da Gestão, e o cartão se confirma na aba Conferir.</summary>
+    [Fact]
+    public void A_pauta_nao_pede_o_caixa_do_dia_e_o_deposito_atrasado_leva_a_Conferir()
+    {
+        var pauta = MesaDaDirecaoNaTela.Pauta(Painel(alertas:
+        [
+            new AlertaDirecao(AssuntoDirecao.CaixaNaoConferido, "2 dias sem conferir a gaveta", "", GravidadeDirecao.Aviso),
+            new AlertaDirecao(AssuntoDirecao.DepositoAtrasado, "1 venda sem depósito", "", GravidadeDirecao.Perigo)
+        ]));
+
+        Assert.Equal("contas-conferir", Assert.Single(pauta).ChaveDestino);
+    }
+
     [Fact]
     public void Todo_assunto_tem_destino_e_acao()
     {
