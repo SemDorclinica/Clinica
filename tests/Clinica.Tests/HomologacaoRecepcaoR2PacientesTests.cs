@@ -495,7 +495,7 @@ public sealed class HomologacaoRecepcaoR2PacientesTests : IDisposable
         Documento = CpfValido,
         Sexo = Sexo.Feminino,
         Convenio = new OpcaoDeConvenio(ConvenioCadastro.CodigoParticular, "Particular", Convenio.Personalizado,
-            "Sem guia: o paciente paga a sessão.", false, false)
+            "O paciente paga a sessão.", false, false)
     };
 
     private static void PreencherNovo<T>(IRenderedComponent<T> camada, string nome, string cpf)

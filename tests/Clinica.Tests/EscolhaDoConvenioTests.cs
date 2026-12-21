@@ -99,7 +99,7 @@ public class EscolhaDoConvenioTests
         var opcoes = OpcoesDeConvenio.Montar(Catalogo(), incluirADefinir: true);
 
         opcoes.Single(o => o.Codigo == "Amil").Explicacao
-            .Should().Contain("guia");
+            .Should().Be("O atendimento vai para o Faturamento do convênio.");
 
         var particular = opcoes.Single(o => o.Codigo == ConvenioCadastro.CodigoParticular);
         particular.Explicacao.Should().Contain("paga a sessão");
@@ -109,6 +109,22 @@ public class EscolhaDoConvenioTests
         // recusado. É o que separa "ainda não sei" de "escolhi isto".
         var aDefinir = opcoes.Single(o => o.EhADefinir);
         aDefinir.Explicacao.Should().Contain("NÃO pode ser lançado");
+    }
+
+    /// <summary>
+    /// D193 (homologação do PR 112, dez/2026): a recepção não lida com guia. Nenhuma frase da
+    /// lista fala de guia; cada uma diz o que acontece com o atendimento.
+    /// </summary>
+    [Fact]
+    public void Nenhuma_frase_da_lista_fala_de_guia()
+    {
+        var opcoes = OpcoesDeConvenio.Montar(Catalogo(), incluirADefinir: true);
+
+        opcoes.Should().NotBeEmpty();
+        opcoes.Should().OnlyContain(o => !o.Explicacao.Contains("guia", StringComparison.OrdinalIgnoreCase));
+        opcoes.Where(o => o.GeraGuia).Should().OnlyContain(o => o.Explicacao.Contains("Faturamento do convênio"));
+        opcoes.Single(o => o.Codigo == ConvenioCadastro.CodigoParticular).Explicacao
+            .Should().StartWith("O paciente paga a sessão.");
     }
 
     /// <summary>
