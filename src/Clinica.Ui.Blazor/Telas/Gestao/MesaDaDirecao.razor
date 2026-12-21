@@ -497,8 +497,15 @@
             var lerPrevisao = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, PrevisaoDeRecebimento>(
                 s => s.MesAsync(hoje, null)), "previsão de recebimento não pôde ser lida");
             // A previsão de recebimento do mês (particular e convênio, com o que já entrou): o número da régua.
-            var lerEntrada = Tentar(() => Paralela.LerAsync<PrevisaoDeRecebimentoService, EntradaPrevistaNoMes>(
-                s => s.EntradaDoMesAsync(hoje)), "previsão de recebimento do mês não pôde ser lida");
+            // As duas metades em escopos separados, juntas: uma ida em série a menos na abertura do Gerente.
+            var lerEntrada = Tentar(async () =>
+            {
+                var lancamentos = Paralela.LerAsync<PrevisaoDeRecebimentoService, IReadOnlyList<Clinica.Domain.Entities.LancamentoFinanceiro>>(
+                    s => s.LancamentosDaEntradaAsync(hoje));
+                var atendimentos = Paralela.LerAsync<PrevisaoDeRecebimentoService, IReadOnlyList<AtendimentoNaPrevisao>>(
+                    s => s.AtendimentosDaEntradaAsync(hoje));
+                return EntradaDoMes.Montar(hoje, await lancamentos, await atendimentos);
+            }, "previsão de recebimento do mês não pôde ser lida");
 
             PainelDirecao painel;
             using (var escopo = Escopo())

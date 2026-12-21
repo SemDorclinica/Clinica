@@ -143,14 +143,28 @@ public sealed class PrevisaoDeRecebimentoService(IClinicaRepositorio repo, Preco
     /// </summary>
     public async Task<EntradaPrevistaNoMes> EntradaDoMesAsync(DateOnly hoje, CancellationToken ct = default)
     {
+        // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório). A Mesa
+        // lê as duas metades em escopos separados, em paralelo (AberturaDosAppsTests conta as idas em série).
+        var lancamentos = await LancamentosDaEntradaAsync(hoje, ct);
+        var atendimentos = await AtendimentosDaEntradaAsync(hoje, ct);
+        return EntradaDoMes.Montar(hoje, lancamentos, atendimentos);
+    }
+
+    /// <summary>Os lançamentos do mês de <paramref name="hoje"/> que a previsão do mês lê (metade de <see cref="EntradaDoMesAsync"/>).</summary>
+    public Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDaEntradaAsync(DateOnly hoje, CancellationToken ct = default)
+    {
+        var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
+        return repo.LancamentosNoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct: ct);
+    }
+
+    /// <summary>Os atendimentos de convênio que a previsão do mês lê, pela janela do maior prazo (metade de <see cref="EntradaDoMesAsync"/>).</summary>
+    public async Task<IReadOnlyList<AtendimentoNaPrevisao>> AtendimentosDaEntradaAsync(DateOnly hoje, CancellationToken ct = default)
+    {
         var inicio = new DateOnly(hoje.Year, hoje.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
-        // Leituras em FILA no mesmo DbContext (nunca Task.WhenAll sobre o mesmo repositório).
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
-        var lancamentos = await repo.LancamentosNoPeriodoAsync(inicio, fim, ct: ct);
-        var atendimentos = await LerAtendimentosAsync(
+        return await LerAtendimentosAsync(
             inicio.AddDays(-EntradaDoMes.JanelaDosAtendimentos(prazos.Values)), fim, prazos, ct, horariosDoPeriodo: []);
-        return EntradaDoMes.Montar(hoje, lancamentos, atendimentos);
     }
 
     /// <summary>
