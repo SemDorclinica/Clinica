@@ -260,6 +260,25 @@ public class LoteTissServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task D210_o_retorno_refeito_com_a_data_mais_antiga_do_demonstrativo_antecipa_a_glosa_e_o_prazo()
+    {
+        var c1 = await CriarCodigoBaixadoAsync("9801");
+        var lote = await LoteEnviadoHa15DiasAsync();
+        // 1º registro com a data padrão do formulário (hoje), mas o demonstrativo é de 10 dias atrás.
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje, [new RetornoGuiaDecisao(c1.Id, true, "2006", null)], null);
+        // A pessoa percebe e registra de novo com a data certa.
+        await _lotes.RegistrarRetornoAsync(lote.Id, Hoje.AddDays(-10), await DecisoesDoFormularioAsync(lote.Id), null);
+        _db.ChangeTracker.Clear();
+        var g1 = await _db.Codigos.AsNoTracking().FirstAsync(c => c.Id == c1.Id);
+        var l = await _db.LotesTiss.AsNoTracking().FirstAsync(x => x.Id == lote.Id);
+        l.DataRetorno.Should().Be(Hoje.AddDays(-10));
+        g1.DataGlosa.Should().Be(Hoje.AddDays(-10), "o prazo da operadora corre do demonstrativo");
+        g1.DataLimiteRecurso.Should().Be(Hoje.AddDays(-10 + ParametrosService.PrazoRecursoGlosaPadrao));
+        (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "LoteRetorno").OrderBy(e => e.Id).ToListAsync())
+            .Last().Detalhe.Should().Contain($"guia 9801 (glosa de {Hoje:dd/MM/yyyy} antecipada para {Hoje.AddDays(-10):dd/MM/yyyy})");
+    }
+
+    [Fact]
     public async Task D210_a_glosa_com_data_invalida_ainda_e_registrada_de_novo_pelo_retorno()
     {
         var c1 = await CriarCodigoBaixadoAsync("9701");

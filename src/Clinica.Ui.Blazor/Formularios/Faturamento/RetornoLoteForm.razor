@@ -19,7 +19,7 @@
 @inject IHostDaTela Host
 
 <Modal Titulo="@($"Registrar retorno do lote nº {NumeroLote}")"
-       Subtitulo="Conforme o demonstrativo de análise da operadora, marque as guias GLOSADAS e informe o motivo. As demais serão consideradas aceitas. As glosas entram no Controle de glosas com o prazo de recurso correndo; a que já estava registrada mantém a data e o prazo."
+       Subtitulo="Conforme o demonstrativo de análise da operadora, marque as guias GLOSADAS e informe o motivo. As demais serão consideradas aceitas. As glosas entram no Controle de glosas com o prazo de recurso correndo; a que já estava registrada mantém a data e o prazo, a não ser que a data deste retorno seja mais antiga."
        Largura="largo" AoFechar="AoFechar">
     <ChildContent>
         @if (_linhas is null)

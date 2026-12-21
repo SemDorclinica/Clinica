@@ -155,7 +155,9 @@ public sealed class LoteTissService
     /// o trocou; a glosa NOVA de uma guia que já tinha glosa vai pelo Registrar glosa (GlosaForm), que pede a
     /// troca e então recomeça o prazo (D75).
     /// A glosa com data inválida (<see cref="CodigoFaturamento.DataGlosaInvalida"/>) é registrada de
-    /// novo, que é como ela se corrige.
+    /// novo, que é como ela se corrige. E o retorno refeito com uma data MAIS ANTIGA que a da glosa (a
+    /// primeira vez foi com a data de hoje, que o formulário traz) antecipa a data e o prazo: a glosa fica
+    /// sempre com a data mais antiga, que é a do demonstrativo.
     /// </summary>
     public async Task RegistrarRetornoAsync(int loteId, DateOnly dataRetorno,
         IReadOnlyList<RetornoGuiaDecisao> decisoes, string? observacao,
@@ -194,7 +196,20 @@ public sealed class LoteTissService
                     codigo.MotivoGlosaCodigo = motivoCodigo;
                     codigo.MotivoGlosa = motivoTexto;
                 }
-                mantidas.Add($"guia {codigo.NumeroGuiaReal ?? codigo.Id.ToString()} (glosa de {codigo.DataGlosa:dd/MM/yyyy}" +
+                // O retorno refeito com a data certa do demonstrativo (o formulário abre com a data de hoje)
+                // ANTECIPA a glosa: o prazo corre do demonstrativo, e a data mais antiga é a que a operadora deu.
+                // O prazo anda o mesmo tanto, sem recalcular pelo parâmetro de hoje.
+                var dataAntes = codigo.DataGlosa;
+                if (dataAntes is { } atual && dataRetorno < atual)
+                {
+                    codigo.DataLimiteRecurso = codigo.DataLimiteRecurso?.AddDays(dataRetorno.DayNumber - atual.DayNumber)
+                                               ?? dataRetorno.AddDays(prazo);
+                    codigo.DataGlosa = dataRetorno;
+                }
+                var antecipou = codigo.DataGlosa != dataAntes;
+                mantidas.Add($"guia {(string.IsNullOrWhiteSpace(codigo.NumeroGuiaReal) ? codigo.Id.ToString() : codigo.NumeroGuiaReal)} " +
+                             (antecipou ? $"(glosa de {dataAntes:dd/MM/yyyy} antecipada para {codigo.DataGlosa:dd/MM/yyyy}"
+                                        : $"(glosa de {codigo.DataGlosa:dd/MM/yyyy}") +
                              (trocouMotivo ? $", motivo corrigido para {motivoCodigo ?? motivoTexto}" : "") + ")");
                 continue;
             }
