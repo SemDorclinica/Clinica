@@ -15,7 +15,7 @@
   Um Salvar grava TUDO o que o formulário tem (a consulta e todas as especialidades) de uma vez, num SaveChanges só:
   RepasseService.DefinirValoresAsync (Application, com teste), com as regras do DefinirValorAsync / RemoverValorAsync.
   Desde 21/12/2026 (nova Gestão) abre como GAVETA, cada valor é em reais ou em percentual (ValorOuPercentual) e a conta
-  "preço → repasse → fica para a clínica" (ContaDaClinica) acompanha o que se digita, antes de salvar.
+  "preço → repasse → fica para a clínica" (ContaDoPrecoERepasse) acompanha o que se digita, antes de salvar.
   O valor vale a partir do mês que a tela mostra; os meses anteriores não mudam. Aqui só se lê o que a pessoa digitou.
 *@
 @using Clinica.Application.Modelos
@@ -272,11 +272,11 @@
         regras = ComACelula(regras, g);
         var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
         var dia = Mes > hoje || Mes.AddMonths(1) <= hoje ? Mes : hoje;
-        return ContaDaClinica.PorPagador(ProfissionalId, g.Tipo, g.Especialidade, dia, regras, _precos, _precosParticular,
+        return ContaDoPrecoERepasse.PorPagador(ProfissionalId, g.Tipo, g.Especialidade, dia, regras, _precos, _precosParticular,
             _convenios.Select(c => (c.Codigo, c.Nome)));
 
         IReadOnlyList<RegraRepasse> ComACelula(IReadOnlyList<RegraRepasse> lista, Grupo grupo)
-            => ContaDaClinica.ComACelula(lista, ProfissionalId, grupo.Tipo, grupo.Especialidade, Tentar(grupo.Padrao, grupo.EmPercentual),
+            => ContaDoPrecoERepasse.ComACelula(lista, ProfissionalId, grupo.Tipo, grupo.Especialidade, Tentar(grupo.Padrao, grupo.EmPercentual),
                 grupo.Excecoes.Select(e => (e.Codigo, Numero: Tentar(e.Valor, e.EmPercentual))).Where(e => e.Numero is not null)
                     .Select(e => (e.Codigo, e.Numero!.Value)));
     }

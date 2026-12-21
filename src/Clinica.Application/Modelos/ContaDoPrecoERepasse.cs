@@ -26,11 +26,11 @@ public sealed record LinhaDaContaDaClinica(string Chave, string Rotulo, decimal?
     /// <summary>Que parte do preço fica, em %. Nulo sem preço.</summary>
     public decimal? PercentualQueFica => Preco is > 0m && Fica is { } f ? Math.Round(f / Preco.Value * 100m, 1, MidpointRounding.AwayFromZero) : null;
 
-    /// <summary>Fica menos de <see cref="ContaDaClinica.PisoDoAviso"/>% do preço (ou o repasse passa do preço).</summary>
-    public bool FicaPouco => Preco is > 0m && Fica is { } f && f < Preco.Value * ContaDaClinica.PisoDoAviso / 100m;
+    /// <summary>Fica menos de <see cref="ContaDoPrecoERepasse.PisoDoAviso"/>% do preço (ou o repasse passa do preço).</summary>
+    public bool FicaPouco => Preco is > 0m && Fica is { } f && f < Preco.Value * ContaDoPrecoERepasse.PisoDoAviso / 100m;
 }
 
-public static class ContaDaClinica
+public static class ContaDoPrecoERepasse
 {
     /// <summary>Abaixo deste percentual do preço, a linha avisa. É aviso para olhar, nunca trava.</summary>
     public const decimal PisoDoAviso = 20m;

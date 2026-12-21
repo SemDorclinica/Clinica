@@ -132,7 +132,7 @@
     private Profissional? _repasse;
     private bool _carregando = true, _ocupado, _mudou;
 
-    private bool EhParticular => ContaDaClinica.EhParticular(Pagador);
+    private bool EhParticular => ContaDoPrecoERepasse.EhParticular(Pagador);
     private Permissao QuemEdita => EhParticular ? PrecosParticularNaTela.QuemEdita : Permissao.EditarFinanceiro;
     private bool PodeEditar => SessaoUsuario.Atual.Pode(QuemEdita);
     private static bool PodeMudarRepasse => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
@@ -161,7 +161,7 @@
     private decimal? PrecoDaConta => LeituraDeValores.TentarLerDecimal(_valor ?? "", out var v) && v > 0m
         ? v : _historico.FirstOrDefault(h => h.Valendo)?.Valor ?? _segue;
 
-    private IReadOnlyList<LinhaDaContaDaClinica> Conta => ContaDaClinica.PorProfissional(Pagador, Tipo, Especialidade, Dia, PrecoDaConta,
+    private IReadOnlyList<LinhaDaContaDaClinica> Conta => ContaDoPrecoERepasse.PorProfissional(Pagador, Tipo, Especialidade, Dia, PrecoDaConta,
         _regras, _profissionais, _doParticular.Where(p => p.Ativo).ToList());
 
     private IReadOnlyList<RegraRepasse> RegrasDe(int profissionalId)
@@ -190,7 +190,7 @@
         _profissionais = await sp.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
         _historico = TabelaDePrecos.Historico(Pagador, Tipo, Especialidade, Dia, _dosConvenios, _doParticular);
         _segue = string.IsNullOrWhiteSpace(Especialidade) ? null
-            : ContaDaClinica.Preco(Pagador, Tipo, null, Dia, _dosConvenios.Where(p => p.Ativo).ToList(), _doParticular.Where(p => p.Ativo).ToList());
+            : ContaDoPrecoERepasse.Preco(Pagador, Tipo, null, Dia, _dosConvenios.Where(p => p.Ativo).ToList(), _doParticular.Where(p => p.Ativo).ToList());
     }
 
     private void Corrigir(PrecoNoHistorico h)
@@ -247,7 +247,7 @@
                 var antes = _doParticular.FirstOrDefault(p => p.Id == alvo);
                 await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().SalvarAsync(new PrecoParticular
                 {
-                    Id = alvo, ModalidadeCodigo = antes?.ModalidadeCodigo ?? ContaDaClinica.ModalidadeDoParticular(Tipo)?.ToString() ?? "",
+                    Id = alvo, ModalidadeCodigo = antes?.ModalidadeCodigo ?? ContaDoPrecoERepasse.ModalidadeDoParticular(Tipo)?.ToString() ?? "",
                     EspecialidadeCodigo = Especialidade, ProfissionalId = antes?.ProfissionalId, Valor = valor, VigenteDe = _valeDesde,
                     VigenteAte = antes?.VigenteAte, Ativo = antes?.Ativo ?? true, Observacoes = antes?.Observacoes
                 }, SessaoUsuario.Atual.Operador);

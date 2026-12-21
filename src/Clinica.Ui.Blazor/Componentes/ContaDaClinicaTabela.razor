@@ -1,6 +1,6 @@
 @*
   A CONTA "preço → repasse → fica para a clínica" (21/12/2026): a mesma tabela na gaveta do valor do repasse e na do preço.
-  A conta é de ContaDaClinica (Application, com teste); aqui só se desenha.
+  A conta é de ContaDoPrecoERepasse (Application, com teste); aqui só se desenha.
 *@
 @using Clinica.Application.Modelos
 <section class="conta-clinica" aria-label="@Titulo">
@@ -21,7 +21,7 @@
                             <td>@l.Rotulo</td>
                             <td class="direita numero">@(l.Preco is { } p ? ValoresDoRepasseNaTela.Numero(p) : "sem preço")</td>
                             <td class="direita numero">@l.TextoDoRepasse</td>
-                            <td class="direita numero @(l.FicaPouco ? "conta-pouco" : null)" title="@(l.FicaPouco ? $"Menos de {ContaDaClinica.PisoDoAviso:0}% do preço fica para a clínica" : null)">
+                            <td class="direita numero @(l.FicaPouco ? "conta-pouco" : null)" title="@(l.FicaPouco ? $"Menos de {ContaDoPrecoERepasse.PisoDoAviso:0}% do preço fica para a clínica" : null)">
                                 @(l.Fica is { } f ? ValoresDoRepasseNaTela.Numero(f) : "—")@(l.PercentualQueFica is { } pc ? $" ({pc.ToString("0.#", Formato.PtBr)}%)" : null)
                             </td>
                             @if (AoMudar.HasDelegate)
@@ -35,7 +35,7 @@
         </div>
         @if (Linhas.Any(l => l.FicaPouco))
         {
-            <p class="suave">Em laranja: fica menos de @ContaDaClinica.PisoDoAviso.ToString("0", Formato.PtBr)% do preço para a clínica.</p>
+            <p class="suave">Em laranja: fica menos de @ContaDoPrecoERepasse.PisoDoAviso.ToString("0", Formato.PtBr)% do preço para a clínica.</p>
         }
     }
 </section>

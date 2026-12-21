@@ -209,7 +209,7 @@ public sealed class FechamentoDoRepasseTests : IDisposable
         };
         var particular = new List<PrecoParticular> { new() { ModalidadeCodigo = nameof(ModalidadeAtendimento.Consulta), Valor = 400m } };
 
-        var conta = ContaDaClinica.PorPagador(1, TipoCodigo.Consulta, null, Dia, regras, precos, particular, [("Petrobras", "Petrobras"), ("Amil", "Amil"), ("SemPreco", "Sem preço")]);
+        var conta = ContaDoPrecoERepasse.PorPagador(1, TipoCodigo.Consulta, null, Dia, regras, precos, particular, [("Petrobras", "Petrobras"), ("Amil", "Amil"), ("SemPreco", "Sem preço")]);
 
         conta.Select(c => (c.Rotulo, c.Preco, c.Repasse, c.Fica)).Should().Equal(
             (RegraDoRepasse.NomeParticular, 400m, 60m, 340m), ("Amil", 120m, 60m, 60m), ("Petrobras", 150m, 135m, 15m));
@@ -223,10 +223,10 @@ public sealed class FechamentoDoRepasseTests : IDisposable
         IReadOnlyList<RegraRepasse> regras =
             [new RegraRepasse { Id = 1, ProfissionalId = 1, TipoGuia = TipoCodigo.Consulta, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 60m, Ativa = true, VigenteDe = Mes }];
 
-        var digitadas = ContaDaClinica.ComACelula(regras, 1, TipoCodigo.Consulta, null, new NumeroDoRepasse(50m, true), [("Amil", new NumeroDoRepasse(70m, false))]);
+        var digitadas = ContaDoPrecoERepasse.ComACelula(regras, 1, TipoCodigo.Consulta, null, new NumeroDoRepasse(50m, true), [("Amil", new NumeroDoRepasse(70m, false))]);
 
-        ContaDaClinica.Linha("x", "x", 120m, ContaDaClinica.Regra("Petrobras", TipoCodigo.Consulta, null, Dia, digitadas, 1)).Repasse.Should().Be(60m);
-        ContaDaClinica.Linha("x", "x", 120m, ContaDaClinica.Regra("Amil", TipoCodigo.Consulta, null, Dia, digitadas, 1)).Repasse.Should().Be(70m);
+        ContaDoPrecoERepasse.Linha("x", "x", 120m, ContaDoPrecoERepasse.Regra("Petrobras", TipoCodigo.Consulta, null, Dia, digitadas, 1)).Repasse.Should().Be(60m);
+        ContaDoPrecoERepasse.Linha("x", "x", 120m, ContaDoPrecoERepasse.Regra("Amil", TipoCodigo.Consulta, null, Dia, digitadas, 1)).Repasse.Should().Be(70m);
         regras.Should().ContainSingle().Which.ValorPorAtendimento.Should().Be(60m);
     }
 

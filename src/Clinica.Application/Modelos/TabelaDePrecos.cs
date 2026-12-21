@@ -15,7 +15,7 @@ namespace Clinica.Application.Modelos;
 /// <summary>Uma coluna: quem paga e, no convênio, em quantos dias.</summary>
 public sealed record ColunaDePrecos(string Codigo, string Nome, string Prazo, PrazoDePagamento? PrazoGravado)
 {
-    public bool EhParticular => ContaDaClinica.EhParticular(Codigo);
+    public bool EhParticular => ContaDoPrecoERepasse.EhParticular(Codigo);
 }
 
 /// <summary>
@@ -78,7 +78,7 @@ public static class TabelaDePrecos
     /// tem preço valendo no dia não entra: ninguém mais é atendido por ele.
     /// </summary>
     public static IReadOnlyList<ColunaDePrecos> Colunas(IEnumerable<ConvenioCadastro> catalogo, IReadOnlyDictionary<string, PrazoDePagamento> prazos)
-        => catalogo.Where(c => c.Ativo && c.GeraGuia && !ContaDaClinica.EhParticular(c.Codigo))
+        => catalogo.Where(c => c.Ativo && c.GeraGuia && !ContaDoPrecoERepasse.EhParticular(c.Codigo))
             .OrderBy(c => c.Nome, StringComparer.Create(PtBr, true))
             .Select(c => new ColunaDePrecos(c.Codigo, c.Nome, TextoDoPrazo(prazos.GetValueOrDefault(c.Codigo)), prazos.GetValueOrDefault(c.Codigo)))
             .Prepend(new ColunaDePrecos(RegraDoRepasse.CodigoParticular, RegraDoRepasse.NomeParticular, "no balcão", null))
@@ -126,7 +126,7 @@ public static class TabelaDePrecos
         CelulaDePreco Celula(ColunaDePrecos coluna, TipoCodigo tipo, string? especialidade)
         {
             var existe = coluna.EhParticular
-                ? tipo != TipoCodigo.ConsultaEspecialidade && ContaDaClinica.ModalidadeDoParticular(tipo) is not null
+                ? tipo != TipoCodigo.ConsultaEspecialidade && ContaDoPrecoERepasse.ModalidadeDoParticular(tipo) is not null
                 : especialidade is null || Embutida(especialidade) is not null;
             if (!existe) return new CelulaDePreco(null, null, 0, false, null, null);
             // O preço DESTA célula, sem o da especialidade cair no genérico: quem segue diz que segue.
@@ -136,7 +136,7 @@ public static class TabelaDePrecos
             var valendo = historico.FirstOrDefault(h => h.Valendo);
             var proximo = historico.Where(h => h.De > dia).OrderBy(h => h.De).FirstOrDefault();
             decimal? segue = valendo is null && especialidade is not null
-                ? ContaDaClinica.Preco(coluna.Codigo, tipo, null, dia, convenio, daGrade) : null;
+                ? ContaDoPrecoERepasse.Preco(coluna.Codigo, tipo, null, dia, convenio, daGrade) : null;
             var sem = coluna.EhParticular ? 0 : pendentes
                 .Where(f => f.Tipo == tipo && string.Equals(f.ConvenioCodigo, coluna.Codigo, StringComparison.OrdinalIgnoreCase)
                             && string.Equals(f.Especialidade?.ToString(), especialidade, StringComparison.OrdinalIgnoreCase))
@@ -154,7 +154,7 @@ public static class TabelaDePrecos
         if (p.ProfissionalId is not null) return null;
         if (!string.IsNullOrWhiteSpace(p.EspecialidadeCodigo) && !PrecoParticularService.AceitaEspecialidade(p.ModalidadeCodigo)) return null;
         foreach (var tipo in TiposDaGrade)
-            if (ContaDaClinica.ModalidadeDoParticular(tipo) is { } m && string.Equals(p.ModalidadeCodigo, m.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (ContaDoPrecoERepasse.ModalidadeDoParticular(tipo) is { } m && string.Equals(p.ModalidadeCodigo, m.ToString(), StringComparison.OrdinalIgnoreCase))
                 return tipo;
         return null;
     }
@@ -167,7 +167,7 @@ public static class TabelaDePrecos
         IReadOnlyList<PrecoConvenio> dosConvenios, IReadOnlyList<PrecoParticular> doParticular)
     {
         List<PrecoNoHistorico> lista;
-        if (ContaDaClinica.EhParticular(pagador))
+        if (ContaDoPrecoERepasse.EhParticular(pagador))
         {
             lista = doParticular
                 .Where(p => TipoNaGrade(p) is { } t && t == tipo && MesmaEspecialidade(p.EspecialidadeCodigo, especialidade))
