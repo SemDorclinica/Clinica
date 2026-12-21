@@ -105,7 +105,8 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Null(EstornoNaTela.RotuloInsumo(simples));
         Assert.Null(EstornoNaTela.ConsultaRenovada(simples));
         Assert.Null(EstornoNaTela.Horario(simples));
-        Assert.Equal("2 guias serão anuladas (ficam no histórico, marcadas como estornadas).", EstornoNaTela.Guias(simples));
+        Assert.Equal("2 procedimentos registrados serão anulados (ficam no histórico, marcados como estornados).", EstornoNaTela.Procedimentos(simples));
+        Assert.Equal("O procedimento registrado será anulado (fica no histórico, marcado como estornado).", EstornoNaTela.Procedimentos(simples with { GuiasAnulaveis = 1 }));
         Assert.False(EstornoNaTela.PodeEstornar(simples, " ", temPermissao: true));
         Assert.False(EstornoNaTela.PodeEstornar(simples, "engano", temPermissao: false));
         Assert.True(EstornoNaTela.PodeEstornar(simples, "engano", temPermissao: true));
@@ -116,7 +117,7 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Contains("14/10/2026", EstornoNaTela.ConsultaRenovada(completo));
         Assert.NotNull(EstornoNaTela.Horario(completo));
 
-        var recusado = simples with { Impedimento = "A guia já foi baixada." };
+        var recusado = simples with { Impedimento = "O Faturamento já tratou o procedimento." };
         Assert.False(EstornoNaTela.PodeEstornar(recusado, "engano", temPermissao: true));
     }
 
