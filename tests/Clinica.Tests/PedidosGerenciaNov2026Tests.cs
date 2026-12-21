@@ -345,8 +345,8 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
 
         var soAna = await _servico.GerarAsync(Inicio, Fim, ana);
         soAna.Profissionais.Single().Profissional.Should().Be("Dra. Ana");
-        // Sessão sem guia (sem tabela a somar) diz "sem guia", nunca R$ 0,00.
-        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem guia");
+        // Sessão sem item a cobrar (sem tabela a somar) diz isso por extenso, nunca R$ 0,00 nem "guia".
+        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem item a cobrar");
     }
 
     [Fact]

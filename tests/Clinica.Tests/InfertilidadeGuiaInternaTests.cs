@@ -356,11 +356,11 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         linhas[0].GuiaInterna.Should().Be("Geriatria");
         linhas[3].GuiaInterna.Should().BeNull("ginecologia não tem guia interna");
         AtendimentosPorProfissionalService.ProcedimentoComGuiaInterna(linhas[1])
-            .Should().Be("Consulta · Infertilidade (guia interna: Psiquiatria)");
+            .Should().Be("Consulta · Infertilidade (classificado como Psiquiatria)");
 
         // A planilha: as duas colunas novas no FIM, sem deslocar as que já existiam.
         AtendimentosPorProfissionalService.CabecalhoCsv.TakeLast(2)
-            .Should().Equal("Tipo de atendimento", "Guia interna (infertilidade)");
+            .Should().Equal("Tipo de atendimento", "Classificação (infertilidade)");
         var csv = AtendimentosPorProfissionalService.LinhasCsv(relatorio);
         csv[0].TakeLast(2).Should().Equal("Infertilidade", "Geriatria");
         csv[4].TakeLast(2).Should().Equal("Suplementação para gestante", "");
