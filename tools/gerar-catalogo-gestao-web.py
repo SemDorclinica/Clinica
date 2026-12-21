@@ -3,7 +3,7 @@
 
 A gestão no navegador mostra as MESMAS telas do app Gerente Geral. Dois catálogos saem daqui:
   · `catalogo-gestao.json` — o de SEMPRE, em quatro áreas (Gestão, Financeiro, Recepção, Clínico);
-  · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Mesa da direção, a
+  · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Visão geral, a
     gestão e as finanças, num grupo só, em oito setores e quatro colunas —, Recepção e Clínico). Só abre para quem a chave
     `GerenteV2Navegacao` da clínica alcança (a mesma do app); sem ela, vale o de sempre. O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
@@ -82,7 +82,7 @@ def mapa_v2(consts):
     rot = t[t.index('Rotulos ='):]
     rot = rot[:rot.index('};')]
     rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
-    # As telas de um setor que não cabem nas seis abas (D23): a busca as acha com o setor no caminho.
+    # As telas de um setor que não são aba dele (D23): a busca as acha com o setor no caminho.
     ata = t[t.index('Atalhos ='):]
     ata = ata[:ata.index('];')]
     atalhos = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', ata)
@@ -310,7 +310,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         # (ShellViewModel ordena pelo Inicial): antes, "Pagamentos" aparecia acima de "Início" (R1-D8).
         lista = [i['chave'] for i in sorted(visiveis, key=lambda i: not i.get('_inicial'))
                  if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
-        # No v2 a Mesa da direção abre o grupo único (a Direção deixa de ser um grupo à parte).
+        # No v2 a Visão geral abre o grupo único (a Direção deixa de ser um grupo à parte).
         if v2 and area == 'Gestão':
             ordem = [st['chave'] for st in setores]
             lista = ordem + [c for c in lista if c not in ordem]

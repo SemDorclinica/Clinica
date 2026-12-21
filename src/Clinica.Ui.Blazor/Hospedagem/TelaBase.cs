@@ -38,9 +38,13 @@ public abstract class TelaBase : ComponentBase, IDisposable
 
     private PedidoDeAcao? _pedidoDeAcao;
 
+    // A tela continua montada quando sai de vista. Fora de vista ela não atende o Ctrl K: duas telas podem ter a mesma
+    // ação (Estoque e Movimentos), e a escondida abriria o formulário onde ninguém vê.
+    private bool _foraDeVista;
+
     private async Task AtenderPedidoDeAcaoAsync()
     {
-        if (AcoesDaTela.Length == 0 || Descartada) return;
+        if (AcoesDaTela.Length == 0 || Descartada || _foraDeVista) return;
         if (_pedidoDeAcao is null)
         {
             _pedidoDeAcao = ProvedorDaTela.GetService<PedidoDeAcao>();
@@ -79,11 +83,15 @@ public abstract class TelaBase : ComponentBase, IDisposable
         if (_pedidoDeAcao is null) await AtenderPedidoDeAcaoAsync();
     }
 
-    private void AoSaida() => _ = InvokeAsync(async () =>
+    private void AoSaida()
     {
-        try { await AoSairAsync(); }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — saída de vista ({GetType().Name})", ex); }
-    });
+        _foraDeVista = true; // já, e não na fila do InvokeAsync: o pedido do Ctrl K chega logo depois da troca de tela
+        _ = InvokeAsync(async () =>
+        {
+            try { await AoSairAsync(); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — saída de vista ({GetType().Name})", ex); }
+        });
+    }
 
     /// <summary>
     /// A tela saiu de vista (continua montada). Desligue aqui o que corre sozinho — relógio,
@@ -91,11 +99,15 @@ public abstract class TelaBase : ComponentBase, IDisposable
     /// </summary>
     protected virtual Task AoSairAsync() => Task.CompletedTask;
 
-    private void AoSinal() => _ = InvokeAsync(async () =>
+    private void AoSinal()
     {
-        try { await AoVoltarAsync(); await AtenderPedidoDeAcaoAsync(); StateHasChanged(); }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — releitura ao voltar ({GetType().Name})", ex); }
-    });
+        _foraDeVista = false;
+        _ = InvokeAsync(async () =>
+        {
+            try { await AoVoltarAsync(); await AtenderPedidoDeAcaoAsync(); StateHasChanged(); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — releitura ao voltar ({GetType().Name})", ex); }
+        });
+    }
 
     private Task AoAtalhoDoTeclado(AtalhoDeTela atalho) => InvokeAsync(async () =>
     {

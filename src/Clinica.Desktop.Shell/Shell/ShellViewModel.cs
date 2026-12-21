@@ -604,6 +604,16 @@ public sealed partial class ShellViewModel : ObservableObject
                     pelaPalavra.Add(new ResultadoPesquisa(item, i, abas[i].Aba.Rotulo, item.Rotulo));
             }
         }
+        // Gerente v2: a tela que é atalho de um setor (Plano de contas, Materiais dos atendimentos, Desempenho) não tem linha
+        // nem aba. Sem isto o app não a acharia mais. O resultado diz o setor, como na gestão web.
+        if (BuscaComAcoes)
+            foreach (var (setor, chave) in NavegacaoGerenteV2.Atalhos)
+            {
+                if (Itens.FirstOrDefault(i => i.Chave == chave) is not { } tela) continue;
+                var achado = new ResultadoPesquisa(tela, 0, tela.Rotulo, NavegacaoGerenteV2.Mapa.First(d => d.Chave == setor).Rotulo);
+                if (Casa(tela.Rotulo)) ResultadosPesquisa.Add(achado);
+                else if (CasaPalavra(chave)) pelaPalavra.Add(achado);
+            }
         foreach (var r in pelaPalavra) ResultadosPesquisa.Add(r);
 
         PesquisaAberta = ResultadosPesquisa.Count > 0;

@@ -169,7 +169,7 @@ public sealed class ModuloGerente : IModuloApp
         // e cada aba confere o bit dela (o "bit mais frouxo" de cada grupo é a própria união).
         new ItemMenuModulo
         {
-            Chave = ChavePainel, Rotulo = "Mesa da direção", Glifo = "\uF246", Icone = "painel",
+            Chave = ChavePainel, Rotulo = "Visão geral", Glifo = "\uF246", Icone = "painel",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Inicial = true
         },
         new ItemMenuModulo

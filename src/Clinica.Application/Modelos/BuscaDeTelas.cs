@@ -58,7 +58,9 @@ public static class BuscaDeTelas
         // As do financeiro (D47, homologação de 11/12/2026): "pix", "maquininha", "ofx"…
         ["fechamento-caixa"] = ["fechar o caixa", "conferir caixa"],
         ["fluxo-caixa"] = ["receita", "despesa", "entrada", "saida"],
-        ["contas"] = ["despesa", "receita", "boleto", "fornecedor", "conta a pagar", "conta a receber", "vencimento"],
+        ["contas"] = ["despesa", "receita", "boleto", "fornecedor", "conta a pagar", "conta a receber", "vencimento",
+            // Os nomes das telas que viraram Contas (21/12/2026).
+            "quem me deve", "em atraso", "caixa do dia", "fechamento de caixa", "custo de receber", "taxas e impostos"],
         ["inadimplencia"] = ["inadimplencia", "inadimplente", "devedor", "devendo", "em atraso", "cobranca", "quem deve"],
         ["plano-contas"] = ["categoria", "categorias", "classificacao"],
         ["recebiveis"] = ["maquininha", "cartao", "credito", "debito", "antecipacao"],
@@ -70,7 +72,17 @@ public static class BuscaDeTelas
         ["consultorio-prescricoes"] = ["atestado", "declaração", "declaracao", "comparecimento", "relatório", "receita", "documento"],
         ["comissao-recuperacao"] = ["comissao"],
         ["repasse-medico"] = ["comissao", "repasse"],
-        ["resultado"] = ["receita", "despesa", "lucro", "dre"],
+        ["resultado"] = ["receita", "despesa", "lucro", "dre", "produção pela tabela", "rentabilidade por convênio"],
+        // As telas da Gestão nova (21/12/2026): as palavras do dia a dia e os nomes das telas que viraram parte delas.
+        ["painel-direcao"] = ["mesa da direção", "painel", "pauta"],
+        ["contas-hoje"] = ["vence hoje", "pagar hoje", "receber hoje"],
+        ["contas-conferir"] = ["conferir pagamento", "recebíveis de cartão", "maquininha", "cartão", "crédito", "débito", "extrato do banco", "ofx"],
+        ["convenios-a-receber"] = ["demonstrativos", "conferência do circuito", "apuração", "previsão por convênio", "lote", "glosa", "valor pago"],
+        ["precos-e-prazos"] = ["tabela de preço por convênio", "prazo de pagamento por operadora", "operadora"],
+        ["valores-do-repasse"] = ["regras de repasse", "percentual", "comissão"],
+        ["profissionais"] = ["profissionais e salas", "médico", "psicólogo", "equipe", "conselho"],
+        ["previsao-recebimento"] = ["próximos 90 dias", "caixa dos próximos 90 dias", "projeção", "fluxo de caixa"],
+        ["indicadores-metas"] = ["tendências", "metas", "saúde dos pacientes", "margem por sessão", "objetivo", "desempenho"],
         // As telas da etapa B do Gerente v2 (#108).
         ["repasse-do-mes"] = ["repasse", "apurar repasse", "pagamento do médico", "pagar medico", "produção do profissional", "comissão"],
         ["demonstrativos-convenio"] = ["demonstrativo", "pago a menor", "valor pago", "lote pago", "retorno do convênio"],

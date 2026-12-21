@@ -327,7 +327,7 @@ public sealed class CatalogoDaGestaoTests
     public void O_catalogo_v2_tem_tres_areas_com_a_Mesa_primeiro_e_toda_chave_tem_tela()
     {
         Assert.Equal(["Gestão", "Recepção", "Clínico"], CatalogoV2.Areas.Select(a => a.Rotulo));
-        // A Visão geral abre o grupo e a Mesa da direção é a primeira aba dela.
+        // A Visão geral abre o grupo.
         Assert.Equal("v2-visao-geral", CatalogoV2.Areas[0].Itens[0]);
         Assert.Equal("painel-direcao", CatalogoV2.ItemDe("v2-visao-geral")!.Abas[0].Chave);
         foreach (var i in CatalogoV2.Todos)
@@ -357,8 +357,15 @@ public sealed class CatalogoDaGestaoTests
         // A Agenda da Recepção é a única segunda porta, e é pedida (Lucas, 18/12/2026: "Volte a agenda para o
         // grupo recepção também"): a ocupação e a semana da equipe aparecem na Recepção e no setor Agenda da Gestão.
         var abas = CatalogoV2.Todos.Where(i => !i.Oculto && i.Chave != "agenda").SelectMany(i => i.Abas.Select(a => a.Chave)).ToList();
-        foreach (var nova in new[] { "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
+        foreach (var nova in new[] { "contas-hoje", "contas-conferir", "convenios-a-receber", "precos-e-prazos", "repasse-do-mes",
+                     "valores-do-repasse", "profissionais", "previsao-recebimento", "indicadores-metas" })
             Assert.Contains(nova, abas);
+        // O circuito, a apuração e a previsão por convênio são partes da aba A receber de Convênios.
+        foreach (var antiga in new[] { "gestao-circuito", "gestao-apuracao", "gestao-previsao-convenio" })
+        {
+            Assert.DoesNotContain(antiga, abas);
+            Assert.Equal("convenios-a-receber", CatalogoV2.Destino(antiga));
+        }
         // 21/12/2026: a Pendências (guias a pedir ao paciente) saiu da Gestão, nas duas barras.
         Assert.Null(CatalogoV2.ItemDe("gestao-pendencias"));
         Assert.Null(Catalogo.ItemDe("gestao-pendencias"));
@@ -393,29 +400,34 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
-    public void O_v2_tem_oito_setores_de_ate_seis_abas_e_os_rotulos_dizem_o_que_tem_dentro()
+    public void O_v2_tem_oito_setores_e_vinte_abas_e_os_rotulos_dizem_o_que_tem_dentro()
     {
-        // Rev. 6 (#15): setores na barra da Gestão, até seis abas cada, para caber em uma linha a 1366 e a 1024 px.
+        // Nova Gestão (21/12/2026): oito telas, no máximo três abas em cada, vinte à vista.
         // 21/12/2026: o setor Guias saiu (eram dez), e Entradas e Saídas viraram "Contas a pagar/receber" (eram nove).
         var setores = CatalogoV2.Areas[0].Itens.Select(c => CatalogoV2.ItemDe(c)!).ToList();
         Assert.Equal(
-            ["Visão geral", "Agenda", "Contas a pagar/receber", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados e projeções", "Administração"],
+            ["Visão geral", "Agenda", "Contas a pagar/receber", "Convênios", "Equipe e repasse", "Estoque e compras", "Resultados", "Administração"],
             setores.Select(s => s.Rotulo));
         foreach (var setor in setores)
-            Assert.True(setor.Abas.Length is >= 1 and <= 6, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
+            Assert.True(setor.Abas.Length is >= 1 and <= 3, $"{setor.Rotulo} tem {setor.Abas.Length} abas.");
+        // A Visão geral é uma página só (a aba única não se desenha); as outras sete somam vinte.
+        Assert.Equal(20, setores.Where(s => s.Abas.Length > 1).Sum(s => s.Abas.Length));
         Assert.Null(CatalogoV2.ItemDe("v2-guias"));
         Assert.Null(CatalogoV2.ItemDe("v2-entradas"));
         Assert.Null(CatalogoV2.ItemDe("v2-saidas"));
-        // Contas a pagar/receber (Lucas, 21/12/2026): a tela inteira de Contas (pagar e receber juntos) e o que cerca o
-        // dinheiro; Quem me deve, Custo de receber, Caixa do dia e Taxas e impostos saíram das abas.
+        // Contas a pagar/receber (Lucas, 21/12/2026): a tela inteira de Contas (pagar e receber juntos), o dia e o que
+        // conferir; Quem me deve, Custo de receber, Caixa do dia, Taxas e impostos, Cartão e Extrato saíram das abas.
         var contas = CatalogoV2.ItemDe("v2-contas")!;
-        Assert.Equal(["Em aberto", "Cartão", "Extrato do banco"], contas.Abas.Select(a => a.Rotulo));
-        Assert.Equal(["contas", "recebiveis", "extrato-banco"], contas.Abas.Select(a => a.Chave));
-        Assert.Equal(["plano-contas", "fornecedores"], contas.Atalhos.Select(a => a.Chave));
-        // Equipe e repasse: "Repasse do mês" e "Regras de repasse" viraram uma aba só, "Repasse".
+        Assert.Equal(["Hoje", "Contas", "Conferir"], contas.Abas.Select(a => a.Rotulo));
+        Assert.Equal(["contas-hoje", "contas", "contas-conferir"], contas.Abas.Select(a => a.Chave));
+        Assert.Equal(["plano-contas", "fornecedores", "contas-receber", "contas-pagar"], contas.Atalhos.Select(a => a.Chave));
         // As folgas moram na Equipe na semana (setor Agenda) desde a nova Gestão.
-        Assert.Equal(["Profissionais e salas", "Apuração", "Repasse"],
-            CatalogoV2.ItemDe("v2-equipe-repasse")!.Abas.Select(a => a.Rotulo));
+        Assert.Equal([("Repasse do mês", "repasse-do-mes"), ("Valores do repasse", "valores-do-repasse"), ("Profissionais", "profissionais")],
+            CatalogoV2.ItemDe("v2-equipe-repasse")!.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.Equal([("A receber", "convenios-a-receber"), ("Preços e prazos", "precos-e-prazos")],
+            CatalogoV2.ItemDe("v2-convenios")!.Abas.Select(a => (a.Rotulo, a.Chave)));
+        Assert.Equal([("Resultado do mês", "resultado"), ("Previsão de recebimento", "previsao-recebimento"), ("Indicadores e metas", "indicadores-metas")],
+            CatalogoV2.ItemDe("v2-resultados")!.Abas.Select(a => (a.Rotulo, a.Chave)));
         // Nova Gestão, área Operação: três abas em cada setor.
         Assert.Equal([("Ocupação", "ocupacao-agenda"), ("Equipe na semana", "agenda-semana-equipe"), ("Faltas e pendências", "agenda-pendencias")],
             CatalogoV2.ItemDe("v2-agenda")!.Abas.Select(a => (a.Rotulo, a.Chave)));
@@ -423,7 +435,6 @@ public sealed class CatalogoDaGestaoTests
             CatalogoV2.ItemDe("v2-estoque")!.Abas.Select(a => (a.Rotulo, a.Chave)));
         Assert.Equal([("Pessoas e acessos", "pessoas-acessos"), ("Configurações", "configuracoes"), ("Registros", "registros")],
             CatalogoV2.ItemDe("v2-administracao")!.Abas.Select(a => (a.Rotulo, a.Chave)));
-        Assert.Contains(CatalogoV2.ItemDe("v2-convenios")!.Abas, a => a.Chave == "prazos-convenio");
         // Campanhas, De onde vêm e Comissão saíram da Gestão e moram no Relacionamento da Recepção.
         Assert.Null(CatalogoV2.ItemDe("v2-campanhas"));
         Assert.Contains(CatalogoV2.ItemDe("relacionamento")!.Abas, a => a.Chave == "campanhas");
@@ -445,13 +456,19 @@ public sealed class CatalogoDaGestaoTests
             ["direcao-producao"] = "composto", ["direcao-rentabilidade"] = "composto", ["estoque"] = "composto",
             ["financeiro-caixa"] = "composto", ["financeiro-contas"] = "composto", ["financeiro-recebimentos"] = "composto",
             ["precos"] = "composto",
-            // Recorte: o fluxo mora dentro da Projeção.
-            ["fluxo-caixa"] = "dentro da Projeção 90 dias",
+            // Dinheiro, Direção e Convênios da nova Gestão: viraram parte de outra tela (o destino é conferido abaixo).
+            ["fluxo-caixa"] = "previsao-recebimento", ["projecao-caixa"] = "previsao-recebimento",
+            ["recebiveis"] = "contas-conferir", ["extrato-banco"] = "contas-conferir",
+            ["producao-atendimento"] = "resultado", ["rentabilidade-convenio"] = "resultado",
+            ["tendencias"] = "indicadores-metas", ["metas"] = "indicadores-metas", ["margem-por-sessao"] = "indicadores-metas",
+            ["precos-convenio"] = "precos-e-prazos", ["prazos-convenio"] = "precos-e-prazos",
+            // Consulta de vez em quando: atalhos dos setores Resultados, Agenda e Equipe e repasse.
+            ["indicadores"] = "atalho", ["auditoria-atendimento"] = "atalho", ["equipe"] = "atalho",
             // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa";
             // "o fechamento de caixa ... pedi para retirar"; "retirando aquilo de taxas e impostos"): saíram da Gestão.
-            // A chave antiga abre Contas a pagar/receber › Em aberto (NavegacaoGerenteV2.Substituidas).
-            ["inadimplencia"] = "saiu: abre Em aberto", ["custo-transacao"] = "saiu: abre Em aberto",
-            ["fechamento-caixa"] = "saiu: abre Em aberto", ["taxas"] = "saiu: abre Em aberto",
+            // A chave antiga abre Contas a pagar/receber › Contas (NavegacaoGerenteV2.Substituidas).
+            ["inadimplencia"] = "saiu: abre Contas", ["custo-transacao"] = "saiu: abre Contas",
+            ["fechamento-caixa"] = "saiu: abre Contas", ["taxas"] = "saiu: abre Contas",
             // O Caixa saiu do menu e segue abrindo pela chave (recibos da Central de documentos); o Plano de contas é
             // cadastro, Atalho do setor (a busca o acha com o setor aceso).
             ["caixa"] = "saiu do menu", ["plano-contas"] = "atalho de Contas a pagar/receber",
@@ -478,10 +495,18 @@ public sealed class CatalogoDaGestaoTests
         foreach (var chave in new[] { "configuracoes", "acessos", "auditoria", "guarda-prontuario", "documentos-emitidos", "contas",
                      "faturamento-parametros", "ocupacao-especialidade", "agenda-sem-evolucao", "folgas-ferias" })
             Assert.Contains(CatalogoV2.Destino(chave), agora);
+        // Quem saiu tem destino com lugar no menu; quem não saiu, não é aba e não é composto abre por um atalho (menos o Caixa).
+        var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos).Select(a => a.Chave).ToHashSet();
+        foreach (var (chave, motivo) in soPelaBusca.Where(x => x.Value is not ("composto" or "fora da v2" or "saiu do menu")))
+        {
+            if (!CatalogoV2.Saiu(chave)) { Assert.Contains(chave, atalhos); continue; }
+            Assert.Contains(CatalogoV2.Destino(chave), agora);
+            if (!motivo.StartsWith("saiu", StringComparison.Ordinal)) Assert.Equal(motivo, CatalogoV2.Destino(chave));
+        }
         // O que saiu só da barra continua no catálogo: a chave abre a tela (pelo endereço, pelo atalho).
         foreach (var chave in new[] { "caixa", "plano-contas" })
             Assert.NotNull(CatalogoV2.ItemDe(chave));
-        // O que saiu da Gestão não está no catálogo v2, e a chave abre Contas a pagar/receber › Em aberto.
+        // O que saiu da Gestão não está no catálogo v2, e a chave abre Contas a pagar/receber › Contas.
         foreach (var chave in new[] { "inadimplencia", "custo-transacao", "taxas", "fechamento-caixa", "caixa-do-dia" })
         {
             Assert.Null(CatalogoV2.ItemDe(chave));
@@ -499,8 +524,9 @@ public sealed class CatalogoDaGestaoTests
         Assert.Null(CatalogoV2.ItemDe("producao"));
         Assert.DoesNotContain(CatalogoV2.Todos.SelectMany(i => i.Abas), a => a.Chave == "producao");
         Assert.NotNull(Catalogo.ItemDe("producao"));
-        // A porta da Gestão para a produção é a do atendimento × tabela.
-        Assert.NotNull(CatalogoV2.ItemDe("producao-atendimento"));
+        // A produção do atendimento × tabela é parte do Resultado do mês.
+        Assert.Equal("resultado", CatalogoV2.Destino("producao-atendimento"));
+        Assert.NotNull(CatalogoV2.ItemDe("resultado")?.Tela);
     }
 
     [Fact]
@@ -525,10 +551,13 @@ public sealed class CatalogoDaGestaoTests
         foreach (var chave in new[] { "fluxo-caixa", "contas", "campanhas", "origens-pacientes", "comissao-recuperacao", "painel-recepcao", "agenda", "equipe", "estoque", "precos-convenio",
                      "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao", "fechamento-caixa",
                      "acessos", "auditoria", "documentos-emitidos", "guarda-prontuario", "faturamento-parametros", "ocupacao-especialidade",
-                     "agenda-sem-evolucao", "folgas-ferias" })
+                     "agenda-sem-evolucao", "folgas-ferias", "conformidade", "direcao-rentabilidade", "financeiro-recebimentos",
+                     "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "direcao-administracao", "financeiro-caixa", "financeiro-contas", "precos",
+                     "recebiveis", "extrato-banco", "producao-atendimento", "projecao-caixa", "tendencias", "metas", "saude-pacientes",
+                     "gestao-circuito", "gestao-apuracao", "demonstrativos-convenio", "prazos-convenio", "repasse-medico" })
         {
             // A Agenda é um item de abas (cada aba abre a sua tela): sem componente próprio, com abas.
-            // A que saiu da Gestão (Caixa do dia, Quem me deve…) abre o destino, Contas a pagar/receber › Em aberto.
+            // A que saiu da Gestão (Caixa do dia, Quem me deve…) abre o destino, Contas a pagar/receber › Contas.
             var item = CatalogoV2.ItemDe(CatalogoV2.Destino(chave));
             Assert.True(item is not null && (item.Tela is not null || item.Abas.Length > 0), $"A chave antiga {chave} não abre nada.");
         }
@@ -545,9 +574,11 @@ public sealed class CatalogoDaGestaoTests
         var atalhos = CatalogoV2.Todos.SelectMany(i => i.Atalhos.Select(a => (Setor: i, Atalho: a))).ToList();
         // 21/12/2026: Plano de contas e Fornecedores viraram atalhos de Contas a pagar/receber (Taxas e impostos saiu), e as
         // chaves do estoque que viraram chips (mínimo, validades, inventário) também são atalhos do setor.
-        Assert.Equal(["estoque-custo", "estoque-inventario", "estoque-materiais", "estoque-minimo", "estoque-validades",
-                "fornecedores", "importar-pacientes", "plano-contas"],
-            atalhos.Select(x => x.Atalho.Chave).Order());
+        // Nova Gestão: a consulta de vez em quando (Desempenho, Auditoria do atendimento, Profissionais e salas) e os
+        // recortes de Contas (a receber, a pagar), que os links de outras telas abrem. Ordem ordinal: a do Order() muda com a cultura.
+        Assert.Equal(["auditoria-atendimento", "contas-pagar", "contas-receber", "equipe", "estoque-custo", "estoque-inventario",
+                "estoque-materiais", "estoque-minimo", "estoque-validades", "fornecedores", "importar-pacientes", "indicadores", "plano-contas"],
+            atalhos.Select(x => x.Atalho.Chave).Order(StringComparer.Ordinal));
         foreach (var (setor, atalho) in atalhos)
         {
             var tela = CatalogoV2.ItemDe(atalho.Chave)!;
@@ -636,5 +667,27 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal(Clinica.Application.Tablet.AcessoAoPortal.NaGestao(perfil)!.TelaInicial, m.ChaveAtual);
         // O Gerente abre a mesma tela, sem aviso.
         Assert.Null(new MolduraDaGestao(CatalogoV2, Sessao(PerfilAcesso.Gerente), () => { }, telaInicial: tela).AvisoDeAbertura);
+    }
+
+    /// <summary>
+    /// Nova Gestão (21/12/2026): no catálogo que a Recepção usa, as telas novas da direção são ocultas e não são aba de
+    /// nada, e a exceção da tela aberta por navegação (a ficha) as abria pelo endereço para quem tinha o bit (Profissionais
+    /// com EditarAgenda, Faltas e pendências com VerAgenda). Nenhuma aba nem atalho dos setores da Gestão abre fora da área do perfil.
+    /// </summary>
+    [Theory]
+    [InlineData(PerfilAcesso.Recepcao)]
+    [InlineData(PerfilAcesso.Profissional)]
+    [InlineData(PerfilAcesso.Psicologia)]
+    public void Tela_nova_da_direcao_nao_abre_pelo_endereco_para_quem_nao_e_gerente(PerfilAcesso perfil)
+    {
+        var m = new MolduraDaGestao(Catalogo, Sessao(perfil), () => { });
+        var area = Clinica.Application.Tablet.AcessoAoPortal.NaGestao(perfil)!.Area;
+        var daArea = Catalogo.Areas.Single(a => a.Rotulo == area).Itens
+            .SelectMany(c => Catalogo.ItemDe(c)!.Abas.Select(a => a.Chave).Prepend(c)).ToHashSet();
+        foreach (var chave in CatalogoV2.Areas[0].Itens.SelectMany(c => CatalogoV2.ItemDe(c)!.Abas.Concat(CatalogoV2.ItemDe(c)!.Atalhos)).Select(a => a.Chave).Where(c => !daArea.Contains(c)))
+        {
+            Assert.False(m.Conhece(chave), $"{perfil} abre {chave} pelo endereço.");
+            Assert.NotNull(new MolduraDaGestao(Catalogo, Sessao(perfil), () => { }, telaInicial: chave).AvisoDeAbertura);
+        }
     }
 }

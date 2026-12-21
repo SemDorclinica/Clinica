@@ -1663,7 +1663,7 @@
    },
    {
     "chave": "painel-direcao",
-    "rotulo": "Mesa da direção",
+    "rotulo": "Visão geral",
     "descricao": null,
     "oculto": false,
     "requer": [
