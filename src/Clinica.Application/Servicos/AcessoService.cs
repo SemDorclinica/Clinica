@@ -19,6 +19,22 @@ public sealed record ResultadoAutenticacao(
 }
 
 /// <summary>
+/// Tudo o que o formulário de usuário grava num Salvar só (21/12/2026). <paramref name="UsuarioId"/> zero cria.
+/// Nulo quer dizer "não mexer": senha em branco na edição, celular e aprovação que esta tela não mudou.
+/// </summary>
+public sealed record CadastroDeUsuario(
+    int UsuarioId, string Nome, string Login, string? Senha, bool DeveTrocarSenha,
+    PerfilAcesso Perfil, int? ProfissionalId, Permissao Extras, Permissao Negadas, bool Ativo)
+{
+    /// <summary>O celular do WhatsApp: vazio desliga, nulo não mexe.</summary>
+    public string? WhatsApp { get; init; }
+    public bool? AprovaLiberacao { get; init; }
+    /// <summary>Só na edição, e só quando a tela mudou a exigência sem trocar a senha.</summary>
+    public bool MudouTrocaObrigatoria { get; init; }
+    public string? CarimboAoAbrir { get; init; }
+}
+
+/// <summary>
 /// Usuários, senhas e perfis da suíte (a metade que faltava da feature 13 — a LGPD
 /// saiu na parcela 2, no balcão).
 ///
@@ -136,6 +152,48 @@ public sealed class AcessoService
         return usuario;
     }
 
+    /// <summary>
+    /// O Salvar do formulário inteiro numa transação só: ou entra tudo, ou nada (21/12/2026). Eram quatro ou cinco
+    /// gravações em fila. Se a segunda falhasse, o login novo ficava criado com o padrão do perfil, isto é, com as
+    /// permissões que a direção tinha acabado de tirar, e tentar de novo respondia "já existe um usuário".
+    /// </summary>
+    public Task<UsuarioSistema> SalvarCadastroAsync(CadastroDeUsuario c, string? operador = null, CancellationToken ct = default)
+        => _repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            UsuarioSistema usuario;
+            if (c.UsuarioId == 0)
+            {
+                var efetivas = new UsuarioSistema { Perfil = c.Perfil, PermissoesExtras = c.Extras, PermissoesNegadas = c.Negadas }.Efetivas;
+                if (HashSenha.Criticar(c.Senha ?? string.Empty, UsuarioSistema.NormalizarLogin(c.Login), VeProntuario(efetivas)) is { } critica)
+                    throw new ArgumentException(critica, nameof(c));
+                usuario = await CriarAsync(c.Nome, c.Login, c.Senha!, c.Perfil, c.ProfissionalId, operador, c.DeveTrocarSenha, ct, c.Ativo);
+                if (c.Extras != Permissao.Nenhuma || c.Negadas != Permissao.Nenhuma)
+                    usuario = await AtualizarAsync(usuario.Id, c.Nome, c.Perfil, c.ProfissionalId, c.Extras, c.Negadas, c.Ativo, operador, ct);
+            }
+            else
+            {
+                usuario = await AtualizarAsync(c.UsuarioId, c.Nome, c.Perfil, c.ProfissionalId, c.Extras, c.Negadas, c.Ativo,
+                    operador, ct, c.CarimboAoAbrir);
+                if (!string.IsNullOrEmpty(c.Senha))
+                    await DefinirSenhaAsync(usuario.Id, c.Senha, c.DeveTrocarSenha, operador, ct);
+                else if (c.MudouTrocaObrigatoria)
+                    await DefinirTrocaObrigatoriaAsync(usuario.Id, c.DeveTrocarSenha, operador, ct);
+            }
+            if (c.WhatsApp is not null)
+                await DefinirWhatsAppAsync(usuario.Id, c.WhatsApp, operador, ct);
+            // Saiu do perfil de gerente: a marca de quem aprova sai junto, mexida ou não.
+            if (c.Perfil != PerfilAcesso.Gerente)
+                await DefinirAprovacaoDeLiberacaoAsync(usuario.Id, false, operador, ct);
+            else if (c.AprovaLiberacao is { } aprova)
+                await DefinirAprovacaoDeLiberacaoAsync(usuario.Id, aprova, operador, ct);
+            return usuario;
+        }, ct);
+
+    /// <summary>Este cadastro deixa a pessoa sem gerenciar acessos (desativada ou sem a permissão)?</summary>
+    public static bool FicaSemGestao(PerfilAcesso perfil, Permissao extras, Permissao negadas, bool ativo)
+        => !ativo || !new UsuarioSistema { Perfil = perfil, PermissoesExtras = extras, PermissoesNegadas = negadas }
+            .Pode(Permissao.GerenciarUsuarios);
+
     /// <summary>Altera dados e permissões. A senha tem caminho próprio (<see cref="DefinirSenhaAsync"/>).</summary>
     public Task<UsuarioSistema> AtualizarAsync(
         int usuarioId,
@@ -184,10 +242,7 @@ public sealed class AcessoService
 
         // Desativar (ou tirar a permissão de) o ÚLTIMO gerente deixa a clínica sem
         // ninguém capaz de criar usuário — e o conserto seria no banco, na mão.
-        var perdeGestao = !ativo
-            || !new UsuarioSistema { Perfil = perfil, PermissoesExtras = extras, PermissoesNegadas = negadas }
-                .Pode(Permissao.GerenciarUsuarios);
-        if (perdeGestao && await EhUltimoGestorAsync(usuarioId, ct))
+        if (FicaSemGestao(perfil, extras, negadas, ativo) && await EhUltimoGestorAsync(usuarioId, ct))
             throw new InvalidOperationException(
                 "Este é o último usuário que pode gerenciar acessos. " +
                 "Dê a permissão a outra pessoa antes de tirar a dele.");

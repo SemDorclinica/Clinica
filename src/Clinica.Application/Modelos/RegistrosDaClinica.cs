@@ -1,3 +1,4 @@
+using System.Globalization;
 using Clinica.Domain.Entities;
 
 namespace Clinica.Application.Modelos;
@@ -28,6 +29,14 @@ public static class RegistrosDaClinica
 
     /// <summary>O período de abertura: os últimos 30 dias.</summary>
     public static (DateOnly De, DateOnly Ate) Padrao(DateOnly hoje) => (hoje.AddDays(-29), hoje);
+
+    /// <summary>
+    /// A data que o campo mandou. Digitar o ano passa por 0002, 0020 e 0202 antes de 2026, e cada passo recarregaria a
+    /// lista desde a Idade Média: ano anterior a 2000 é digitação em andamento e mantém o filtro que valia.
+    /// </summary>
+    public static DateOnly? DataDoFiltro(string? texto, DateOnly? atual)
+        => !DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? null
+            : d.Year < 2000 ? atual : d;
 
     /// <summary>
     /// As duas pontas preenchidas: em branco vale o padrão; "De" depois de "Até" é lido na ordem certa (a mesma regra da
