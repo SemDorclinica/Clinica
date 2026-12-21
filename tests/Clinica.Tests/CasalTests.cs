@@ -815,7 +815,6 @@ public class CasalTests : IDisposable
         CasalNaTela.ParceiroEhParticular(semPlano, escolheuParticular: false).Should().BeTrue("ficha sem plano é sempre particular");
         CasalNaTela.RotuloDaGuia(true, true).Should().Be(CasalNaTela.ClassificarComo);
         CasalNaTela.RotuloDaGuia(false, true).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
-        CasalNaTela.GuiasDoCasal("Cecília", "Rafael", false, true).Should().Be("1 (Cecília)");
     }
 
     [Fact]

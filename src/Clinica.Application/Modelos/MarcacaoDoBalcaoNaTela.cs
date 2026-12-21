@@ -96,7 +96,7 @@ public static class MarcacaoDoBalcaoNaTela
     public static string? AvisoSemCarteirinha(Paciente p, bool particular)
         => particular || p.ConvenioADefinir || SessaoParticular.PelaFicha(p) || !string.IsNullOrWhiteSpace(p.Carteirinha)
             ? null
-            : $"{p.Nome} está sem número de carteirinha na ficha — o convênio recusa a guia sem ele. "
+            : $"{p.Nome} está sem número de carteirinha na ficha; o convênio recusa o atendimento sem ele. "
               + "Peça a carteirinha e complete o cadastro antes da sessão.";
 
     /// <summary>
@@ -138,11 +138,11 @@ public static class MarcacaoDoBalcaoNaTela
         "Atendimento particular com pacote: nada é debitado agora. Depois da sessão, no “Debitar pacote” da Agenda, "
         + "“Debitar 1 sessão do pacote” vem marcado — desmarque para cobrar avulso.";
 
-    /// <summary>A nota sob o botão do Marcar: pacote, particular ou guia — uma frase só, coerente com "O pagamento".</summary>
+    /// <summary>A nota sob o botão do Marcar: pacote, particular ou convênio, uma frase só, coerente com "O pagamento".</summary>
     public static string NotaSobOBotao(bool particular, bool debitaDoPacote, bool guiaNaMarcacao)
         => particular
             ? debitaDoPacote ? NotaDoPacote : AtendimentoDoBalcaoNaTela.NotaDoParticular
-            : AtendimentoDoBalcaoNaTela.NotaGuiaNaMarcacao(guiaNaMarcacao);
+            : AtendimentoDoBalcaoNaTela.NotaDoRegistroNaMarcacao(guiaNaMarcacao);
 
     // ==================== o comprovante (R15-D2, Clínico R8-D3) ====================
 
@@ -181,4 +181,4 @@ public static class MarcacaoDoBalcaoNaTela
 }
 
 /// <summary>As cinco linhas do quadro "O que vai ser marcado" / "O que foi marcado".</summary>
-public sealed record ResumoDoBalcao(string Paciente, string Atendimento, string Quando, string Com, string Guias);
+public sealed record ResumoDoBalcao(string Paciente, string Atendimento, string Quando, string Com);

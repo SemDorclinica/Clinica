@@ -19,7 +19,7 @@ public sealed record AtendimentoMontado(Atendimento Atendimento, List<string> Av
 /// <summary>
 /// A CAPA de um atendimento já lançado num dia (parcela 70): o que o balcão precisa ver
 /// para decidir se lança de novo. O pedido da cliente foi literal — "mostra o número do
-/// atendimento/capa para evitar duplicidade e informa se a guia já foi faturada ou não".
+/// atendimento/capa para evitar duplicidade". (A parte da guia faturada saiu em dez/2026.)
 /// As frases saem prontas daqui porque quem as lê são DOIS lugares (o aviso na escolha do
 /// paciente e a pergunta antes de gravar), e duas montagens divergiriam.
 /// </summary>
@@ -27,20 +27,12 @@ public sealed record CapaDoDia(
     int AtendimentoId, string Numero, string Modalidade, string Lancamento,
     int GuiasFaturaveis, int GuiasBaixadas, bool SessaoCaiu = false)
 {
-    /// <summary>"2 guias — 1 já baixada" / "sem guia (particular)" / "sessão cancelada…".</summary>
-    public string ResumoGuias => SessaoCaiu
-        // A sessão cancelada/faltou NÃO pode sair como "particular": são duas afirmações
-        // erradas na tela que existe para informar a decisão de duplicidade — e marcar de
-        // novo para quem desmarcou de manhã é justamente o caso legítimo.
-        ? "sessão cancelada/falta — guias suspensas"
-        : GuiasFaturaveis == 0
-            ? "sem guia (particular)"
-            : (GuiasFaturaveis == 1 ? "1 guia" : $"{GuiasFaturaveis} guias") + " — " + GuiasBaixadas switch
-            {
-                0 => "nenhuma baixada ainda",
-                1 => "1 já baixada pelo faturamento",
-                var b => $"{b} já baixadas pelo faturamento"
-            };
+    /// <summary>
+    /// "Acupuntura, lançado por ana" e, se a sessão caiu, a ressalva. Dez/2026 (pedido do dono):
+    /// a capa não fala mais de guia; o que decide a duplicidade é o atendimento existir.
+    /// A sessão cancelada/faltou é dita: marcar de novo para quem desmarcou de manhã é o caso legítimo.
+    /// </summary>
+    public string Descricao => $"{Modalidade}, {Lancamento}" + (SessaoCaiu ? ", sessão cancelada ou falta" : "");
 }
 
 /// <summary>

@@ -155,16 +155,6 @@ public static class CasalNaTela
     public static string? SubtituloDaJanela(string? faixa, string? par)
         => string.IsNullOrWhiteSpace(par) ? faixa : $"{faixa} · Com {par.Trim()} · mesmo horário";
 
-    /// <summary>A linha "Guias" do resumo: uma por carteirinha de quem vai pelo plano.</summary>
-    public static string GuiasDoCasal(string titular, string parceiro, bool titularParticular, bool parceiroParticular)
-        => (titularParticular, parceiroParticular) switch
-        {
-            (true, true) => "nenhuma",
-            (false, false) => "2, uma por carteirinha",
-            (false, true) => $"1 ({CasalNaAgenda.NomeCurto(titular, parceiro)})",
-            _ => $"1 ({CasalNaAgenda.NomeCurto(parceiro, titular)})"
-        };
-
     public static string RotuloDoBotao(bool marcar) => marcar ? "Marcar o casal" : "Lançar o casal";
 
     /// <summary>O desfecho depois de gravar.</summary>

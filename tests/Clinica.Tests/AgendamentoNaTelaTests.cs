@@ -109,7 +109,8 @@ public sealed class AgendamentoNaTelaTests
             [new CapaDoDia(7, "2026-000007", "Acupuntura", "lançado por ana às 09:10", 2, 1)], Dia);
         Assert.NotNull(aviso);
         Assert.StartsWith("Já lançado em 20/10: nº 2026-000007 (Acupuntura,", aviso);
-        Assert.EndsWith("Marcar de novo cria OUTRO atendimento e outro jogo de guias.", aviso);
+        Assert.EndsWith("Marcar de novo cria OUTRO atendimento.", aviso);
+        Assert.DoesNotContain("guia", aviso);
     }
 
     [Fact]

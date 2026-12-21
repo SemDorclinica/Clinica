@@ -140,8 +140,8 @@ public static class AgendamentoNaTela
         => capas.Count == 0
             ? null
             : $"Já lançado em {data:dd/MM}: "
-              + string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Modalidade}, {c.Lancamento} — {c.ResumoGuias})"))
-              + ". Marcar de novo cria OUTRO atendimento e outro jogo de guias.";
+              + string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Descricao})"))
+              + ". Marcar de novo cria OUTRO atendimento.";
 
     public const string ElegibilidadeNaoConferida = "Não foi possível conferir carteirinha e cota agora.";
 

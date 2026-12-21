@@ -341,8 +341,9 @@ public class GuiaNoAgendamentoTests : IDisposable
         capa.Modalidade.Should().NotContain("ComEletro",
             "o identificador do enum não vaza para a tela (parcela 41)");
         capa.Lancamento.Should().Contain("ana");
-        capa.ResumoGuias.Should().Be("2 guias — 1 já baixada pelo faturamento",
-            "a NaoAplicavel não é guia que alguém vá baixar");
+        capa.GuiasFaturaveis.Should().Be(2, "a NaoAplicavel não conta");
+        capa.GuiasBaixadas.Should().Be(1);
+        capa.Descricao.Should().NotContain("guia", "a capa não fala mais de guia (dez/2026)");
     }
 
     /// <summary>
@@ -361,7 +362,7 @@ public class GuiaNoAgendamentoTests : IDisposable
             pacienteId, DateOnly.FromDateTime(SemanaQueVem));
 
         capas.Should().ContainSingle()
-            .Which.ResumoGuias.Should().Contain("nenhuma baixada");
+            .Which.SessaoCaiu.Should().BeFalse();
     }
 
     /// <summary>
