@@ -102,7 +102,8 @@ public sealed class RecepcaoSegundaRodadaTests
         var ontem = Agora.AddDays(-1).Date.AddHours(15);
         var dados = new DadosDaAgendaDoDia(Dia,
             [Ag(Agora.Date.AddHours(9)), Ag(Agora.Date.AddHours(10), StatusAgendamento.Cancelado), Ag(ontem, inicio: ontem)],
-            new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), [], [], []);
+            new Dictionary<int, IReadOnlyList<SituacaoTermo>>(),
+            new Dictionary<int, RespostaDeConfirmacao>(), new Dictionary<int, (int Usadas, int Contratadas)>(), new HashSet<int>());
         var linhas = AgendaDoDiaNaTela.Montar(dados, Agora);
 
         linhas.Count(l => l.DeDiaAnterior).Should().Be(1);
@@ -128,7 +129,8 @@ public sealed class RecepcaoSegundaRodadaTests
     public void O_item_do_menu_tem_o_nome_da_janela_que_abre()
     {
         var linha = AgendaDoDiaNaTela.Montar(new DadosDaAgendaDoDia(Dia, [Ag(Agora.Date.AddHours(9), StatusAgendamento.Realizado)],
-            new Dictionary<int, IReadOnlyList<SituacaoTermo>>(), [], [], []), Agora).Single();
+            new Dictionary<int, IReadOnlyList<SituacaoTermo>>(),
+            new Dictionary<int, RespostaDeConfirmacao>(), new Dictionary<int, (int Usadas, int Contratadas)>(), new HashSet<int>()), Agora).Single();
         var rotulo = AgendaDoDiaNaTela.Rotulo(AcaoDaLinhaAgenda.FecharSessao, linha);
         rotulo.Should().Be("Fechar sessão…").And.Be(FechamentoSessaoNaTela.TituloDoFechamento + "…");
         rotulo.Should().NotContain("insumo");

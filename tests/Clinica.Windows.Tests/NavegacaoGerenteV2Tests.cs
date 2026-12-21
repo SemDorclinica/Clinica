@@ -182,8 +182,9 @@ public class NavegacaoGerenteV2Tests
         var antes = ItensDoGerente().Select(i => i.Chave).ToHashSet();
         var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Select(i => i.Chave).ToHashSet();
         // Só sai o que a direção tirou da v2 de propósito (ForaDaV2: a produção por guia, dez/2026, e o
-        // faturamento TISS, 21/12/2026, que segue no app Faturamento).
-        Assert.Empty(antes.Where(c => !depois.Contains(c) && !NavegacaoGerenteV2.ForaDaV2.Contains(c)));
+        // faturamento TISS, 21/12/2026, que segue no app Faturamento). A tela substituída (Quem me deve, Caixa do
+        // dia…) também sai, mas a chave dela não morre: abre o destino, que tem de existir no menu.
+        Assert.Empty(antes.Where(c => !depois.Contains(NavegacaoGerenteV2.Destino(c)) && !NavegacaoGerenteV2.ForaDaV2.Contains(c)));
     }
 
     /// <summary>
