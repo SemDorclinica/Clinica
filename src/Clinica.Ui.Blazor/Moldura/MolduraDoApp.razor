@@ -105,7 +105,7 @@
                     {
                         var res = resultados[n];
                         var esta = n == marcado;
-                        @if (Moldura.BuscaComAcoes && (n == 0 || resultados[n - 1].Acao != res.Acao))
+                        if (Moldura.BuscaComAcoes && (n == 0 || resultados[n - 1].Acao != res.Acao))
                         {
                             <li class="moldura-resultados-grupo" role="presentation">@(res.Acao ? "Fazer" : "Ir para")</li>
                         }
