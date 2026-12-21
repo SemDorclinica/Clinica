@@ -140,21 +140,48 @@ public static partial class ConversasNaTela
     }
 
     /// <summary>
-    /// O selo da conversa que a BUSCA trouxe de fora da caixa: "Resolvida 28/11" (sucesso) ou, a fechada por inatividade,
-    /// "Encerrada 28/11" (neutro). Na caixa, nada.
+    /// A etiqueta da conversa que a BUSCA trouxe de fora da caixa (Design, dez/2026): "Resolvido" (check) ou "Agendado" (calendário),
+    /// verde, ou "Encerrada" (neutra, sem ícone) para a fechada por inatividade. Sem data na etiqueta: quem e quando vão na dica
+    /// ("Resolvido por Flavia em 16/12 às 18:11"), que o leitor de tela também lê. Na caixa, nada.
     /// </summary>
-    public static SeloDoWhatsApp? ForaDaCaixa(AppConversationSummary c, DateTimeOffset agora)
+    public static SeloDoWhatsApp? ForaDaCaixa(AppConversationSummary c, DateTimeOffset agora, IReadOnlyDictionary<string, string>? agentes = null)
     {
         if (EstaNaCaixa(c)) return null;
         var resolvida = Resolvida(c.InboxState, c.ResolvedAt);
         var quando = resolvida ? c.ResolvedAt ?? c.ClosedAt : c.ClosedAt;
-        var data = quando is { } q ? " " + DiaCurto(q.ToOffset(agora.Offset), agora) : "";
-        return resolvida ? new($"Resolvida{data}", "sucesso") : new($"Encerrada{data}", "neutro");
+        var em = quando is { } q ? " em " + DiaEHora(q.ToOffset(agora.Offset), agora) : "";
+        if (!resolvida) return new("Encerrada", "neutro", null, "Encerrada por inatividade" + em);
+        var agendada = string.Equals(c.ResolvedReason, "scheduled", StringComparison.OrdinalIgnoreCase);
+        string? quem = null;
+        if (c.ResolvedBy is { } id) agentes?.TryGetValue(id, out quem);
+        var por = string.IsNullOrWhiteSpace(quem) ? "" : " por " + PrimeiroNome(quem);
+        return agendada
+            ? new("Agendado", "sucesso", "calendario", $"Agendado{por}{em}")
+            : new("Resolvido", "sucesso", "check", $"Resolvido{por}{em}");
     }
+
+    private static string PrimeiroNome(string nome) => nome.Trim().Split(' ', 2)[0];
+
+    /// <summary>"16/12 às 18:11"; de outro ano, "16/12/2025 às 18:11".</summary>
+    private static string DiaEHora(DateTimeOffset d, DateTimeOffset agora)
+        => $"{DiaCurto(d, agora)} às {d.ToString("HH:mm", PtBr)}";
 
     /// <summary>"28/11"; de outro ano, "28/11/2025".</summary>
     private static string DiaCurto(DateTimeOffset d, DateTimeOffset agora)
         => d.ToString(d.Year == agora.Year ? "dd/MM" : "dd/MM/yyyy", PtBr);
+
+    /// <summary>
+    /// A nota interna é um recado de situação ("resolvido", "agendado")? A recepção usava a nota como marcação, e a nota só guarda
+    /// texto: a tela oferece o clique que resolve de verdade. Mesma regra do CRM (SituacaoDaConversa.DaNota): "não resolvido" não conta.
+    /// </summary>
+    public static bool NotaDizResolvido(string? texto)
+    {
+        var d = (texto ?? "").ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        var t = System.Text.RegularExpressions.Regex.Replace(
+            new string(d.Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark).ToArray()), @"\s+", " ").Trim(' ', '.', '!', ',', ';');
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"\bnao (foi )?(resolvid|resovlid)")) return false;
+        return System.Text.RegularExpressions.Regex.IsMatch(t, @"\b(resolvid|resovlid|agendad)");
+    }
 
     /// <summary>
     /// Um envio ainda a caminho (o relógio no balão): o CRM recusa resolver até ele sair ("Aguarde o envio em andamento"),
