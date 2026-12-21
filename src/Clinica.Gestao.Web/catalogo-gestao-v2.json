@@ -262,17 +262,6 @@
     "componente": "ConfiguracoesDaClinica"
    },
    {
-    "chave": "conformidade",
-    "rotulo": "Conformidade",
-    "descricao": null,
-    "oculto": true,
-    "requer": [],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": null
-   },
-   {
     "chave": "consultas",
     "rotulo": "Consultas (convênio)",
     "descricao": null,
@@ -748,17 +737,6 @@
     "componente": null
    },
    {
-    "chave": "direcao-rentabilidade",
-    "rotulo": "Rentabilidade",
-    "descricao": null,
-    "oculto": true,
-    "requer": [],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": null
-   },
-   {
     "chave": "documentos",
     "rotulo": "Documentos",
     "descricao": null,
@@ -981,19 +959,6 @@
     "componente": null
    },
    {
-    "chave": "financeiro-recebimentos",
-    "rotulo": "Recebimentos",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFinanceiro"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": null
-   },
-   {
     "chave": "fornecedores",
     "rotulo": "Fornecedores",
     "descricao": null,
@@ -1160,7 +1125,7 @@
    },
    {
     "chave": "painel-direcao",
-    "rotulo": "Mesa da direção",
+    "rotulo": "Visão geral",
     "descricao": null,
     "oculto": false,
     "requer": [
@@ -1581,6 +1546,14 @@
      {
       "rotulo": "Fornecedores",
       "chave": "fornecedores"
+     },
+     {
+      "rotulo": "Contas a receber",
+      "chave": "contas-receber"
+     },
+     {
+      "rotulo": "Contas a pagar",
+      "chave": "contas-pagar"
      }
     ]
    },
@@ -1776,12 +1749,15 @@
    "agenda-sem-evolucao": "agenda-pendencias",
    "auditoria": "registros",
    "caixa-do-dia": "contas",
+   "conformidade": "registros",
    "custo-transacao": "contas",
    "demonstrativos-convenio": "convenios-a-receber",
+   "direcao-rentabilidade": "resultado",
    "documentos-emitidos": "registros",
    "extrato-banco": "contas-conferir",
    "faturamento-parametros": "configuracoes",
    "fechamento-caixa": "contas",
+   "financeiro-recebimentos": "contas-conferir",
    "fluxo-caixa": "previsao-recebimento",
    "folgas-ferias": "agenda-semana-equipe",
    "gestao-apuracao": "convenios-a-receber",

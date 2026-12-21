@@ -92,7 +92,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// sem palavra). O mesmo aviso da abertura (<see cref="AvisoDeTelaRecusada"/>), pelas notificações.
     /// </summary>
     public void AvisarForaDoPerfil(string chave)
-        => _notificacoes?.Erro(AvisoDeTelaRecusada(_catalogo.ItemDe(chave)?.Rotulo, TituloTela, ficou: true));
+        => _notificacoes?.Erro(AvisoDeTelaRecusada(_catalogo.ItemDe(_catalogo.Destino(chave))?.Rotulo, TituloTela, ficou: true));
 
     /// <summary>O recado (informativo) mostrado ao ligar a moldura: a tela do endereço saiu e abrimos outra no lugar.</summary>
     public string? RecadoDeAbertura { get; private set; }
@@ -193,9 +193,17 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// Homologação do PR 108 (D21): a exceção do oculto é só da tela com conteúdo PRÓPRIO que não é aba
     /// de nada (a ficha, a tela do paciente). A v2 esconde da barra os compostos antigos (Preços, Pacientes
     /// da direção) e as abas deles, e a exceção abria essas telas da direção pelo endereço para a Recepção.
+    /// Nova Gestão (21/12/2026): no catálogo de sempre, o que a Recepção usa, as telas novas (Profissionais, Faltas e
+    /// pendências…) são ocultas e não são aba de nada, e a exceção as abria. Quem é aba ou atalho de um setor da direção na v2
+    /// (<see cref="DosSetoresDaDirecao"/>) também não é tela de navegação.
     /// </summary>
     private bool NoPerfil(CatalogoDaGestao.Item i) => _perfil is { } p
-        && (p.Area is null || _daArea.Contains(i.Chave) || (i.Oculto && i.Tela is not null && !_abas.Contains(i.Chave)));
+        && (p.Area is null || _daArea.Contains(i.Chave)
+            || (i.Oculto && i.Tela is not null && !_abas.Contains(i.Chave) && !DosSetoresDaDirecao.Value.Contains(i.Chave)));
+
+    /// <summary>As abas e os atalhos dos setores da Gestão v2, lidos do catálogo dela (uma vez por processo).</summary>
+    private static readonly Lazy<HashSet<string>> DosSetoresDaDirecao = new(() => CatalogoDaGestao.EmbutidoV2().Todos
+        .Where(i => i.Coluna is not null).SelectMany(i => i.Abas.Concat(i.Atalhos)).Select(a => a.Chave).ToHashSet());
 
     // Cada aba passa também pelo perfil (D21), não só pelos bits.
     private IEnumerable<CatalogoDaGestao.Aba> AbasVisiveis(CatalogoDaGestao.Item i)
@@ -207,7 +215,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private string PrimeiraChave()
         => _perfil?.TelaInicial is { } inicial && Conhece(inicial)
             ? inicial
-            : Barra.SelectMany(g => g.Itens).Select(i => i.Chave).FirstOrDefault() ?? "";
+            : Barra.SelectMany(g => g.Itens).Select(i => i.Chave).FirstOrDefault(c => c != ChaveDoPosto) ?? "";
 
     public string TituloTela { get; private set; } = "";
 
@@ -311,6 +319,14 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                     porNome.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave, i.Coluna));
                 else if (abas.Count == 0 && BuscaDeTelas.CasaPalavra(i.Chave, termo) && vistas.Add(i.Chave))
                     porPalavra.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave, i.Coluna));
+                // O setor de uma aba só com o mesmo nome (a Visão geral): uma linha, não duas iguais.
+                if (abas.Count == 1 && abas[0].Rotulo == i.Rotulo)
+                {
+                    if (BuscaDeTelas.CasaPalavra(abas[0].Chave, termo) && vistas.Add(i.Chave))
+                        porPalavra.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave, i.Coluna));
+                    vistas.Add(abas[0].Chave);
+                    continue;
+                }
                 foreach (var a in abas)
                 {
                     var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;

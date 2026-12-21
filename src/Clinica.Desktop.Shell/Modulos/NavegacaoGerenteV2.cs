@@ -9,7 +9,7 @@ namespace Clinica.Desktop.Shell.Modulos;
 /// A navegação do Gerente v2 (dez/2026, #15, rev. 6 do Design e decisões do Lucas de 17/12 às 11:48
 /// e 11:51): os MESMOS itens e telas de hoje. A Recepção e a área clínica (Paciente e Atendimento)
 /// ficam como estão. A Direção, a Gestão do Gerente e o Financeiro viram UM grupo só, GESTÃO
-/// (rótulo que já existe), com a Mesa da direção primeiro; a Inteligência sai. A Agenda, o Início,
+/// (rótulo que já existe), com a Visão geral primeiro; a Inteligência sai. A Agenda, o Início,
 /// Profissionais e salas e a Minha agenda moram nele, no setor "Agenda e recepção" (tabela 3.1.1 do
 /// mapa do Design), cada chave uma vez só. Não cria tela, ícone, token nem estilo: só decide em
 /// que grupo cada tela mora e qual item a compõe como aba. Fica atrás de uma chave por clínica (e
@@ -46,24 +46,24 @@ public static class NavegacaoGerenteV2
     public sealed record Def(string Chave, string Rotulo, GrupoSidebar Grupo, string Icone, params (string Rotulo, string Chave)[] Abas);
 
     /// <summary>
-    /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): oito setores, no máximo seis abas em
-    /// cada (três na área Operação), para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, as contas
+    /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): oito setores, no máximo três abas em
+    /// cada (vinte à vista: a Visão geral é uma página só), para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, as contas
     /// (o que entra e o que sai), convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA
     /// vez (regra 1 do CLAUDE.md) e toda tela antiga continua abrindo pela busca e pelo endereço.
     /// <para>
     /// 21/12/2026 (Lucas: "Guias não é baseamento para nada"): o setor Guias saiu inteiro — o faturamento TISS
     /// mora no app Faturamento (<see cref="ForaDaV2"/>) —, a aba Pendências (guias a pedir) saiu da Visão geral,
     /// os Relatórios de guias saíram de Convênios, e "Regras de repasse" e "Repasse do mês" viraram UMA aba,
-    /// "Repasse" (a chave <c>repasse-medico</c> segue oculta, abrindo a mesma tela). A Conferência do circuito
-    /// (do atendimento ao pagamento do convênio) foi para Convênios, ao lado da Previsão: é dinheiro de convênio.
+    /// "Repasse do mês"; os valores que a regra guardava são a aba "Valores do repasse" (a chave <c>repasse-medico</c> abre
+    /// nela). O circuito, a apuração, os demonstrativos e a previsão por convênio são a aba "A receber" de Convênios.
     /// </para>
     /// <para>
     /// 21/12/2026, à tarde (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber"):
-    /// Entradas e Saídas viraram UM setor, com três abas (o Fechamento de caixa saiu à tarde). "Em aberto" é a tela inteira de Contas, que já mostra
-    /// o que se paga e o que se recebe juntos, com o filtro "Mostrar" (antes eram duas abas, A receber e A pagar,
-    /// recortes da mesma tela). Saíram do menu "Quem me deve", "Custo de receber", "Caixa do dia" e "Taxas e
-    /// impostos": a chave de cada uma segue abrindo a tela (a Mesa leva a Quem me deve). Plano de contas,
-    /// Fornecedores e Taxas e impostos, que são cadastro ou consulta de vez em quando, são Atalhos do setor.
+    /// Entradas e Saídas viraram UM setor, com três abas: Hoje, Contas e Conferir. "Contas" é a tela inteira, que mostra
+    /// o que se paga e o que se recebe juntos, com o filtro "Mostrar"; os recortes A receber e A pagar da mesma tela são
+    /// Atalhos do setor. Saíram "Quem me deve", "Custo de receber", "Caixa do dia", "Fechamento de caixa" e "Taxas e
+    /// impostos": a chave de cada uma abre Contas (<see cref="Substituidas"/>). Plano de contas e Fornecedores, que são
+    /// cadastro, também são Atalhos.
     /// </para>
     /// </summary>
     public static readonly IReadOnlyList<Def> Mapa =
@@ -98,7 +98,7 @@ public static class NavegacaoGerenteV2
     ];
 
     /// <summary>
-    /// As telas de um setor que não cabem nas seis abas (homologação do PR 108, D23: Materiais dos atendimentos e
+    /// As telas de um setor que não são aba dele (homologação do PR 108, D23: Materiais dos atendimentos e
     /// Custo por sessão só abriam pelo endereço, e a Importação de pacientes, que "segue pela busca", a busca não
     /// achava). Na gestão web a busca as acha com o setor no caminho, e elas abrem com o setor aceso e nenhuma aba
     /// ativa; o rótulo é o da própria tela. Quem lê isto é o <c>tools/gerar-catalogo-gestao-web.py</c>.
@@ -108,6 +108,8 @@ public static class NavegacaoGerenteV2
     public static readonly IReadOnlyList<(string Setor, string Chave)> Atalhos =
     [
         ("v2-contas", "plano-contas"), ("v2-contas", "fornecedores"),
+        // Os recortes de Contas (o filtro "Mostrar" já posto): os links "a receber" e "a pagar" abrem com o setor aceso.
+        ("v2-contas", "contas-receber"), ("v2-contas", "contas-pagar"),
         ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"),
         ("v2-estoque", "estoque-minimo"), ("v2-estoque", "estoque-validades"), ("v2-estoque", "estoque-inventario"),
         ("v2-administracao", "importar-pacientes"),
@@ -185,13 +187,9 @@ public static class NavegacaoGerenteV2
     /// </summary>
     private static readonly HashSet<string> Escondidos = new(StringComparer.Ordinal)
     {
-        "direcao-dinheiro", "direcao-producao", "direcao-rentabilidade", "direcao-pacientes", "precos", "marketing",
+        "direcao-dinheiro", "direcao-producao", "direcao-pacientes", "precos", "marketing",
         // Os compostos antigos do Financeiro, do Faturamento e da Direção: cada tela deles é aba de um setor v2.
-        "financeiro-caixa", "financeiro-contas", "financeiro-recebimentos", "conformidade", "direcao-administracao",
-        "estoque",
-        // A tela inteira de antes cujo recorte virou aba (o Fluxo mora na Projeção): a chave segue abrindo a
-        // tela, só não ganha linha própria. Desde 21/12/2026 a tela inteira de Contas é a aba "Em aberto".
-        "fluxo-caixa",
+        "financeiro-caixa", "financeiro-contas", "direcao-administracao", "estoque",
         // O Caixa sai do menu e segue abrindo pela chave: a Central de documentos pergunta se ele existe neste app
         // (CaixaNesteAplicativo) para o recibo levar a ele. O Plano de contas é Atalho do setor (cadastro, mexe-se
         // raramente). Quem me deve, Custo de receber, Caixa do dia, Fechamento de caixa e Taxas e impostos saíram
@@ -200,9 +198,7 @@ public static class NavegacaoGerenteV2
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",
-        // Etapa B (item 4): a aba Demonstrativos entrou em Convênios, que já tinha seis; as Regras TISS (configuração)
-        // foram para a Administração no lugar da Importação de pacientes, que é de uma vez só e segue pela busca
-        // (um dos Atalhos da Administração).
+        // A Importação de pacientes é de uma vez só: segue pela busca (um dos Atalhos da Administração).
         "importar-pacientes",
         // 21/12/2026 (nova Gestão): Atalhos dos setores Agenda e Resultados.
         "auditoria-atendimento", "indicadores"
@@ -212,8 +208,8 @@ public static class NavegacaoGerenteV2
     /// As telas que saíram da Gestão (homologação de 21/12/2026, Lucas: "não precisa de Quem me deve, custo de
     /// receber, caixa do dia também não precisa"; "o fechamento de caixa ... pedi para retirar"; e as Taxas e
     /// impostos, que a busca ainda achava como atalho de Contas). Diferente de <see cref="ForaDaV2"/>, o endereço
-    /// antigo (o favorito, o link da Mesa da direção) não morre: abre o destino, a aba "Em aberto" de Contas a
-    /// pagar/receber, onde mora o que vence e quem deve. Nem linha, nem aba, nem busca. Os serviços seguem: o app
+    /// antigo (o favorito, o link da Visão geral) não morre: abre o destino, a tela que ficou com o assunto (Quem me deve
+    /// abre a aba Contas de Contas a pagar/receber). Nem linha, nem aba, nem busca com o nome de antes. Os serviços seguem: o app
     /// Financeiro mostra estas telas como sempre, e a Mesa e os contadores leem os mesmos números.
     /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
     /// </summary>
@@ -238,7 +234,10 @@ public static class NavegacaoGerenteV2
         { "gestao-previsao-convenio", "convenios-a-receber" }, { "gestao-circuito", "convenios-a-receber" },
         { "demonstrativos-convenio", "convenios-a-receber" }, { "gestao-apuracao", "convenios-a-receber" },
         { "precos-convenio", "precos-e-prazos" }, { "prazos-convenio", "precos-e-prazos" },
-        { "repasse-medico", "valores-do-repasse" }
+        { "repasse-medico", "valores-do-repasse" },
+        // Os compostos antigos em que TODA aba saiu: sem isto o item ficava vazio (nem tela, nem aba) e o endereço dele
+        // dizia que a tela não era do perfil do próprio Gerente.
+        { "conformidade", "registros" }, { "direcao-rentabilidade", "resultado" }, { "financeiro-recebimentos", "contas-conferir" }
     };
 
     /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/>); a própria chave, se não saiu.</summary>
@@ -352,7 +351,7 @@ public static class NavegacaoGerenteV2
                 Requer = base_?.Requer ?? Clinica.Domain.Entities.Permissao.Nenhuma,
                 RequerAlgum = base_?.RequerAlgum ?? PermissaoDasAbas(def, porChave),
                 PerfilExclusivo = base_?.PerfilExclusivo,
-                // O primeiro setor (Visão geral, com a Mesa de primeira aba) abre o grupo.
+                // O primeiro setor (Visão geral) abre o grupo.
                 Inicial = def.Chave == Mapa[0].Chave,
                 Abas = [.. def.Abas.Select(a => new AbaMenu(a.Rotulo, a.Chave))],
                 // Uma tela só (Equipe, Documentos) segue como tela, não como régua de uma aba.
@@ -375,7 +374,7 @@ public static class NavegacaoGerenteV2
             if (it.Abas.Any(Saiu))
                 resultado[k] = Copiar(it, it.Rotulo, it.Grupo, it.Icone, [.. it.Abas.Where(a => !Saiu(a))], it.Oculto);
         }
-        // A Visão geral (a Mesa da direção é a primeira aba) abre o grupo: primeira da lista, e o shell mantém a ordem dentro do grupo.
+        // A Visão geral abre o grupo: primeira da lista, e o shell mantém a ordem dentro do grupo.
         var mesa = resultado.FindIndex(i => i.Chave == Mapa[0].Chave);
         if (mesa > 0) { var m = resultado[mesa]; resultado.RemoveAt(mesa); resultado.Insert(0, m); }
         return resultado;
@@ -400,7 +399,7 @@ public static class NavegacaoGerenteV2
 
     private static bool Saiu(AbaMenu a) => ForaDaV2.Contains(a.Chave) || Substituidas.ContainsKey(a.Chave);
 
-    /// <summary>A abertura do Gerente: a Mesa da direção, primeira do grupo único.</summary>
+    /// <summary>A abertura do Gerente: a Visão geral, primeira do grupo único.</summary>
     public const string ChaveDaMesa = ChavesSuite.PainelDirecao;
 
     private static ItemMenuModulo Copiar(ItemMenuModulo i, string rotulo, GrupoSidebar grupo, string? icone,

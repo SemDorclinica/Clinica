@@ -85,7 +85,7 @@ public sealed class CatalogoDaGestao
 
     /// <summary>
     /// As telas que saíram da Gestão v2 (NavegacaoGerenteV2.Substituidas): a chave antiga, de um favorito ou de um
-    /// link da Mesa, abre o destino — a aba "Em aberto" de Contas a pagar/receber. A própria chave, se não saiu.
+    /// link da Visão geral, abre o destino, a tela que ficou com o assunto. A própria chave, se não saiu.
     /// </summary>
     public string Destino(string chave) => _substituidas.GetValueOrDefault(chave, chave);
 
