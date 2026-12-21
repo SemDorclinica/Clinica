@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Servicos;
+using Clinica.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Clinica.Desktop.Shell.Modulos;
@@ -46,7 +47,7 @@ public static class NavegacaoGerenteV2
 
     /// <summary>
     /// O mapa (rev. 6 do Lucas, 17/12 19:39; simplificado em 21/12/2026): oito setores, no máximo seis abas em
-    /// cada, para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, as contas
+    /// cada (três na área Operação), para a barra caber em UMA linha a 1366 e a 1024. A ordem é a do dia do gerente: ver, agenda, as contas
     /// (o que entra e o que sai), convênios, equipe e repasse, estoque, resultado, administração. Cada chave aparece UMA
     /// vez (regra 1 do CLAUDE.md) e toda tela antiga continua abrindo pela busca e pelo endereço.
     /// <para>
@@ -70,10 +71,12 @@ public static class NavegacaoGerenteV2
         new("v2-visao-geral", "Visão geral", GrupoSidebar.Gestao, "painel",
             ("Mesa", ChaveDaMesa), ("Indicadores", "indicadores"), ("Saúde dos pacientes", "saude-pacientes"),
             ("Auditoria do atendimento", "auditoria-atendimento")),
+        // 21/12/2026 (nova Gestão, área Operação): o dia e a grade são do balcão e ficam na Recepção. Aqui, a leitura da
+        // direção: quanto a agenda enche (por tipo dentro da mesma tela), quem trabalha na semana (com folgas e férias)
+        // e o que ficou para trás (faltas, confirmações e sessões sem evolução).
         new("v2-agenda", "Agenda", GrupoSidebar.Gestao, "cal",
-            ("Dia", "fila"), ("Grade", "agenda-recepcao"), ("Semana da equipe", "agenda-semana-equipe"),
-            ("Ocupação", "ocupacao-agenda"), ("Ocupação por tipo", "ocupacao-especialidade"),
-            ("Sem evolução", "agenda-sem-evolucao")),
+            ("Ocupação", "ocupacao-agenda"), ("Equipe na semana", "agenda-semana-equipe"),
+            ("Faltas e pendências", "agenda-pendencias")),
         new("v2-contas", "Contas a pagar/receber", GrupoSidebar.Gestao, "caixa",
             ("Em aberto", "contas"), ("Cartão", "recebiveis"),
             ("Extrato do banco", "extrato-banco")),
@@ -82,8 +85,7 @@ public static class NavegacaoGerenteV2
             ("Demonstrativos", "demonstrativos-convenio"), ("Tabela de preço", "precos-convenio"), ("Prazos", "prazos-convenio"),
             ("Rentabilidade", "rentabilidade-convenio")),
         new("v2-equipe-repasse", "Equipe e repasse", GrupoSidebar.Gestao, "equipe",
-            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse", "repasse-do-mes"),
-            ("Folgas e férias", "folgas-ferias")),
+            ("Profissionais e salas", "equipe"), ("Apuração", "gestao-apuracao"), ("Repasse", "repasse-do-mes")),
         // 21/12/2026 (Lucas: "no máximo 3 em estoque e compras"): Abaixo do mínimo e Validades viraram chips da aba
         // Estoque, e o Inventário um chip da aba Movimentos. As chaves estoque-minimo, estoque-validades e
         // estoque-inventario seguem ocultas, abrindo a mesma tela já no chip certo.
@@ -92,10 +94,10 @@ public static class NavegacaoGerenteV2
         new("v2-resultados", "Resultados e projeções", GrupoSidebar.Gestao, "grafico",
             ("Resultado do mês", "resultado"), ("Produção pela tabela", "producao-atendimento"), ("Tendências", "tendencias"),
             ("Margem por sessão", "margem-por-sessao"), ("Metas", "metas"), ("Projeção 90 dias", "projecao-caixa")),
+        // 21/12/2026: a pessoa, o login e o acesso num lugar só; as regras TISS e os códigos TUSS dentro das Configurações;
+        // o histórico de alterações, os documentos emitidos e a guarda do prontuário num registro só.
         new("v2-administracao", "Administração", GrupoSidebar.Gestao, "engr",
-            ("Configurações", "configuracoes"), ("Acessos", "acessos"), ("Regras TISS", "faturamento-parametros"),
-            ("Documentos emitidos", "documentos-emitidos"), ("Histórico de alterações", "auditoria"),
-            ("Guarda do prontuário", "guarda-prontuario")),
+            ("Pessoas e acessos", "pessoas-acessos"), ("Configurações", "configuracoes"), ("Registros", "registros")),
     ];
 
     /// <summary>
@@ -112,6 +114,52 @@ public static class NavegacaoGerenteV2
         ("v2-estoque", "estoque-materiais"), ("v2-estoque", "estoque-custo"),
         ("v2-estoque", "estoque-minimo"), ("v2-estoque", "estoque-validades"), ("v2-estoque", "estoque-inventario"),
         ("v2-administracao", "importar-pacientes")
+    ];
+
+    /// <summary>
+    /// As quatro colunas do menu Gestão (21/12/2026, nova Gestão): a área, o setor e a linha curta que diz o que há
+    /// dentro. Não é uma segunda lista: cada setor é um dos do <see cref="Mapa"/>, cada um numa coluna só, e a barra
+    /// segue com os mesmos itens (o teste do mapa confere). A ordem das colunas é a da primeira aparição.
+    /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Coluna, string Setor, string Descricao)> Colunas =
+    [
+        ("Direção", "v2-visao-geral", "Quanto entra e o que precisa de você hoje"),
+        ("Direção", "v2-resultados", "Resultado do mês, previsão, indicadores e metas"),
+        ("Dinheiro", "v2-contas", "O que pagar, o que receber e o que conferir"),
+        ("Convênios e repasse", "v2-convenios", "O que cada convênio deve, preços e prazos"),
+        ("Convênios e repasse", "v2-equipe-repasse", "Fechar o repasse do mês, valores e profissionais"),
+        ("Operação", "v2-agenda", "Ocupação, a equipe na semana, faltas e pendências"),
+        ("Operação", "v2-estoque", "O que falta, o que vence e o que comprar"),
+        ("Operação", "v2-administracao", "Pessoas e acessos, configurações e registros"),
+    ];
+
+    /// <summary>A coluna e a descrição do setor no menu Gestão; nulo para quem não é setor da v2.</summary>
+    public static (string Coluna, string Descricao)? ColunaDe(string setor)
+    {
+        foreach (var c in Colunas) if (c.Setor == setor) return (c.Coluna, c.Descricao);
+        return null;
+    }
+
+    /// <summary>
+    /// Uma ação do Ctrl K ("Fazer"): abre a tela da chave já no formulário. <paramref name="Requer"/> é a barreira do
+    /// BOTÃO daquela tela (basta um dos bits); a tela e o serviço conferem de novo. <paramref name="Palavras"/> são
+    /// separadas por vírgula. A tela recebe o pedido pelo <c>PedidoDeAcao</c>.
+    /// </summary>
+    public sealed record Acao(string Id, string Rotulo, string Tela, Clinica.Domain.Entities.Permissao Requer, string Palavras);
+
+    /// <summary>
+    /// As ações da busca "Ir para ou fazer" (Ctrl K, 21/12/2026). Uma linha por ação, com a tela que a resolve.
+    /// Quem lê isto também é o <c>tools/gerar-catalogo-gestao-web.py</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<Acao> Acoes =
+    [
+        new("receber-compra", "Receber compra", "estoque-compras", Permissao.EditarFinanceiro, "compra, nota, fornecedor, entrada, insumo, estoque"),
+        new("lancar-movimento", "Lançar movimento do estoque", "estoque-movimentos", Permissao.EditarFinanceiro, "saída, perda, entrada, baixa, insumo"),
+        new("contar-estoque", "Contar estoque", "estoque-movimentos", Permissao.EditarFinanceiro, "inventário, contagem, acerto"),
+        new("nova-pessoa", "Nova pessoa", "pessoas-acessos", Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe, "usuário, login, funcionário, profissional, cadastrar, acesso, senha"),
+        new("lancar-folga", "Lançar folga ou férias", "agenda-semana-equipe", Permissao.EditarAgenda | Permissao.GerenciarEquipe, "ausência, afastamento, férias, folga, atestado"),
+        new("importar-pacientes", "Importar pacientes", "importar-pacientes", Permissao.EditarPaciente, "planilha, csv, importação"),
     ];
 
     /// <summary>
@@ -171,7 +219,13 @@ public static class NavegacaoGerenteV2
     public static readonly IReadOnlyDictionary<string, string> Substituidas = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         { "inadimplencia", "contas" }, { "custo-transacao", "contas" }, { "caixa-do-dia", "contas" },
-        { "fechamento-caixa", "contas" }, { "taxas", "contas" }
+        { "fechamento-caixa", "contas" }, { "taxas", "contas" },
+        // 21/12/2026 (nova Gestão, área Operação): telas que viraram parte de outra. O app que as declara (Recepção,
+        // Consultório, Faturamento) segue com elas.
+        { "ocupacao-especialidade", "ocupacao-agenda" }, { "agenda-sem-evolucao", "agenda-pendencias" },
+        { "folgas-ferias", "agenda-semana-equipe" },
+        { "acessos", "pessoas-acessos" }, { "faturamento-parametros", "configuracoes" },
+        { "auditoria", "registros" }, { "documentos-emitidos", "registros" }, { "guarda-prontuario", "registros" }
     };
 
     /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/>); a própria chave, se não saiu.</summary>
@@ -198,12 +252,18 @@ public static class NavegacaoGerenteV2
     /// "Volte a agenda para o grupo recepção também"): o gerente acha o dia do balcão onde a recepção o acha.
     /// No app não há área Recepção (os grupos são temáticos) e a Agenda da recepção cairia em GESTÃO, ao lado
     /// do setor Agenda — duas linhas "Agenda" no mesmo grupo —, então lá ela segue em <see cref="Escondidos"/>.
+    /// Desde 21/12/2026 o Dia e a Grade saíram do setor Agenda; no app, a Agenda da recepção aparece no grupo PACIENTE
+    /// só com essas duas (<see cref="AgendaDoDiaNoApp"/>), senão ninguém acharia o dia do balcão no Gerente.
     /// Quem lê isto é o <c>tools/gerar-catalogo-gestao-web.py</c>.
     /// </summary>
     public static readonly IReadOnlySet<string> NaRecepcaoDaWeb = new HashSet<string>(StringComparer.Ordinal)
     {
         "agenda"
     };
+
+    /// <summary>As abas da Agenda da recepção no app Gerente: o dia e a grade, que não moram mais no setor Agenda.</summary>
+    public static readonly IReadOnlyList<(string Rotulo, string Chave)> AgendaDoDiaNoApp =
+        [("Dia", "fila"), ("Grade", ChavesSuite.AgendaRecepcao)];
 
     /// <summary>
     /// Rótulos que a v2 troca (o item e a tela são os de sempre). "Marcar" sozinho não dizia o quê
@@ -236,6 +296,12 @@ public static class NavegacaoGerenteV2
             if (definidas.Contains(item.Chave)) continue; // refeito abaixo, com as abas e o grupo da v2
             if (ForaDaV2.Contains(item.Chave)) continue;   // nem pela chave: a v2 não tem esta tela
             if (Substituidas.ContainsKey(item.Chave)) continue; // saiu: a chave abre o destino (ShellViewModel.IrPara)
+            if (item.Chave == "agenda")
+            {
+                resultado.Add(Copiar(item, "Agenda do dia", GrupoSidebar.Paciente, item.Icone,
+                    [.. AgendaDoDiaNoApp.Where(a => porChave.ContainsKey(a.Chave)).Select(a => new AbaMenu(a.Rotulo, a.Chave))], oculto: false));
+                continue;
+            }
             var oculto = item.Oculto || Escondidos.Contains(item.Chave);
             if (Rotulos.TryGetValue(item.Chave, out var rotulo))
             {

@@ -5301,7 +5301,7 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     Glosadas 0 (D39, `LoteTissService.GlosadasParaMostrar`); reabrir NC duas vezes recusa a segunda
     sem nova auditoria (D57); item inativo não pede reposição (D54); código de barras repetido é
     recusado quando MUDA, para não travar itens que já nasceram repetidos (D55); Pix sem chave aponta
-    "Configurações da clínica → aba Clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
+    "Configurações da clínica → A clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
   - **Sobras dos retestes de 11/12**: a lista de sugestões de paciente fecha com o Esc SEM o Esc subir
     ao `Modal` (`SeletorDePaciente`, `stopPropagation` só com a lista aberta; A30); o código de barras
     perde TODOS os espaços, também os do meio, e a conferência de repetido compara essa forma

@@ -25,6 +25,41 @@ public abstract class TelaBase : ComponentBase, IDisposable
     /// <summary>O aviso de "voltou à aba", vindo da Raiz (nulo na prévia).</summary>
     [CascadingParameter] protected SinalDeVolta? Sinal { get; set; }
 
+    /// <summary>Só para o que é do NAVEGADOR (o pedido de ação); serviço da Application continua vindo do <see cref="Escopo"/>.</summary>
+    [Inject] protected IServiceProvider ProvedorDaTela { get; set; } = default!;
+
+    /// <summary>As ações do Ctrl K que esta tela abre (ids de <c>NavegacaoGerenteV2.Acoes</c>). O padrão é nenhuma.</summary>
+    protected virtual string[] AcoesDaTela => [];
+
+    /// <summary>
+    /// Uma das <see cref="AcoesDaTela"/> foi escolhida no Ctrl K: faça aqui o MESMO que o botão faz, com as duas barreiras.
+    /// </summary>
+    protected virtual Task AoPedirAcaoAsync(string acao) => Task.CompletedTask;
+
+    private PedidoDeAcao? _pedidoDeAcao;
+
+    private async Task AtenderPedidoDeAcaoAsync()
+    {
+        if (AcoesDaTela.Length == 0 || Descartada) return;
+        if (_pedidoDeAcao is null)
+        {
+            _pedidoDeAcao = ProvedorDaTela.GetService<PedidoDeAcao>();
+            if (_pedidoDeAcao is null) return;
+            _pedidoDeAcao.Mudou += AoMudarPedidoDeAcao;
+        }
+        if (_pedidoDeAcao.Consumir(AcoesDaTela) is { } acao)
+        {
+            await AoPedirAcaoAsync(acao);
+            StateHasChanged();
+        }
+    }
+
+    private void AoMudarPedidoDeAcao() => _ = InvokeAsync(async () =>
+    {
+        try { await AtenderPedidoDeAcaoAsync(); }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — ação do Ctrl K ({GetType().Name})", ex); }
+    });
+
     private bool _escutando;
 
     public override async Task SetParametersAsync(ParameterView parameters)
@@ -41,6 +76,7 @@ public abstract class TelaBase : ComponentBase, IDisposable
             Sinal.Saiu += AoSaida;
             Sinal.Atalho += AoAtalhoDoTeclado;
         }
+        if (_pedidoDeAcao is null) await AtenderPedidoDeAcaoAsync();
     }
 
     private void AoSaida() => _ = InvokeAsync(async () =>
@@ -57,7 +93,7 @@ public abstract class TelaBase : ComponentBase, IDisposable
 
     private void AoSinal() => _ = InvokeAsync(async () =>
     {
-        try { await AoVoltarAsync(); StateHasChanged(); }
+        try { await AoVoltarAsync(); await AtenderPedidoDeAcaoAsync(); StateHasChanged(); }
         catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — releitura ao voltar ({GetType().Name})", ex); }
     });
 
@@ -141,6 +177,7 @@ public abstract class TelaBase : ComponentBase, IDisposable
     public virtual void Dispose()
     {
         Descartada = true;
+        if (_pedidoDeAcao is not null) _pedidoDeAcao.Mudou -= AoMudarPedidoDeAcao;
         if (_escutando && Sinal is not null)
         {
             Sinal.Voltou -= AoSinal;

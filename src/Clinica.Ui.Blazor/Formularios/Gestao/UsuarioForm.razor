@@ -179,6 +179,8 @@
 @code {
     /// <summary>Zero = usuário novo.</summary>
     [Parameter] public int UsuarioId { get; set; }
+    /// <summary>Usuário novo para quem já está no cadastro de atendimento (Pessoas › Dar acesso): nasce com o vínculo, o nome e o CPF dele.</summary>
+    [Parameter] public int? ProfissionalInicial { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
@@ -231,6 +233,12 @@
             {
                 _vinculos = AcessosNaTela.Vinculos(profissionais, vinculadoAtual: null);
                 _marcadas = PerfisAcesso.Padrao(_perfil);
+                if (ProfissionalInicial is { } inicial && profissionais.FirstOrDefault(p => p.Id == inicial) is { } pessoa)
+                {
+                    _profissionalId = pessoa.Id;
+                    _nome = pessoa.Nome;
+                    _cpf = FormatarCpf(pessoa.Cpf);
+                }
                 return;
             }
 

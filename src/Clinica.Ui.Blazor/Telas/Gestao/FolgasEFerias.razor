@@ -9,8 +9,8 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina folgas-ferias @(Carregando && _quadro is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Gestão · Equipe e repasse" Titulo="Folgas e férias"
+<div class="pagina @(Embutida ? "embutida" : null) folgas-ferias @(Carregando && _quadro is not null ? "carregando" : null)">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Gestão · Equipe e repasse" Titulo="Folgas e férias"
                      Subtitulo="Lance a ausência antes de a agenda encher: quem tem sessão marcada dentro aparece para remarcar.">
         <div class="segmentado" role="group" aria-label="Ano">
             <button type="button" aria-label="Ano anterior" @onclick="() => TrocarAnoAsync(-1)"><Icone Nome="esquerda" /></button>
@@ -18,7 +18,7 @@
             <button type="button" aria-label="Próximo ano" @onclick="() => TrocarAnoAsync(1)"><Icone Nome="direita" /></button>
         </div>
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
-        <button type="button" class="botao primario" disabled="@(!PodeLancar)" @onclick="() => _lancando = true"
+        <button type="button" class="botao primario" disabled="@(!PodeLancar)" @onclick="Lancar"
                 title="@(PodeLancar ? "Fecha a agenda do profissional no período" : "Seu acesso não permite fechar a agenda.")">
             <Icone Nome="mais" />Lançar folga ou férias
         </button>
@@ -136,6 +136,9 @@
 }
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+
     private int _ano = DateTime.Today.Year;
     private QuadroDeAusencias? _quadro;
     private bool Carregando, _naoVerificado, _lancando;
@@ -143,6 +146,20 @@
     private int _geracao;
 
     private static bool PodeLancar => PodeAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe);
+
+    protected override string[] AcoesDaTela => ["lancar-folga"];
+
+    protected override Task AoPedirAcaoAsync(string acao)
+    {
+        Lancar();
+        return Task.CompletedTask;
+    }
+
+    private void Lancar()
+    {
+        if (!ExigirAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe, "lançar folga ou férias")) return;
+        _lancando = true;
+    }
 
     protected override Task OnInitializedAsync() => CarregarAsync();
     protected override Task AoVoltarAsync() => CarregarAsync();

@@ -76,7 +76,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
         // Homologação de 21/12/2026: o endereço de uma tela que saiu da Gestão abre o destino e diz por quê.
         if (pedida is { } velha && _catalogo.Saiu(velha) && Conhece(velha) && ChaveAtual.Length > 0)
-            RecadoDeAbertura = RecadoDeTelaQueSaiu(TituloTela);
+            RecadoDeAbertura = RecadoDeTelaQueSaiu(TituloTela, AbaAtiva);
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
         // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
         if (pedida is { } recusada && _catalogo.ItemDe(_catalogo.Destino(recusada)) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
@@ -97,9 +97,11 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>O recado (informativo) mostrado ao ligar a moldura: a tela do endereço saiu e abrimos outra no lugar.</summary>
     public string? RecadoDeAbertura { get; private set; }
 
-    /// <summary>A frase do recado: a tela pedida saiu da Gestão, e o que ela mostrava está na tela aberta.</summary>
-    public static string RecadoDeTelaQueSaiu(string aberta)
-        => $"Essa tela saiu da Gestão. O que vence e quem deve está em “{aberta}”, na aba Em aberto.";
+    /// <summary>A frase do recado: a tela pedida virou parte de outra, e a frase diz qual setor e qual aba.</summary>
+    public static string RecadoDeTelaQueSaiu(string aberta, string? aba)
+        => $"Essa tela mudou de lugar. O que ela mostrava está em “{aberta}”" + (aba is null ? "." : $", na aba {aba}.");
+
+    private string? AbaAtiva => Abas.FirstOrDefault(a => a.Ativa)?.Rotulo;
 
     /// <summary>O aviso mostrado ao ligar a moldura (a tela do endereço não está liberada); nulo quando não há.</summary>
     public string? AvisoDeAbertura { get; private set; }
@@ -117,7 +119,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     public static string AvisoDeTelaInexistente(string aberta)
         => "Tela não encontrada." + (aberta.Length > 0 ? $" Abrimos “{aberta}”." : "");
 
-    // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão.
+    // "Portal", e não "Gestão": a primeira área do menu já se chama Gestão. Na v2 a moldura nem o escreve (21/12/2026).
     public string NomeDoApp => "Portal";
 
     /// <summary>Ligado pela tela que escolhe o catálogo v2 (a chave GerenteV2Navegacao alcança a pessoa).</summary>
@@ -131,22 +133,41 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     // O gerente que também atende (nov/2026): o portal o traz à gestão primeiro, e o "Meu dia" é a
     // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
-    public IReadOnlyList<GrupoDaBarra> Barra => _catalogo.Areas.Where(DoPerfil)
+    //
+    // 21/12/2026 (nova Gestão): na v2 a porta é a PRIMEIRA linha do Clínico ("Abrir o consultório"), que é onde se
+    // atende: a barra fica com as três áreas. Quem não vê a área Clínico segue com a entrada direta.
+    public IReadOnlyList<GrupoDaBarra> Barra
+    {
+        get
+        {
+            var barra = BarraDoCatalogo.ToList();
+            if (_abrirPosto is null) return barra;
+            var clinico = NavegacaoV2 ? barra.FindIndex(g => g.Rotulo == "Clínico") : -1;
+            if (clinico >= 0)
+                barra[clinico] = barra[clinico] with
+                {
+                    Itens = [new ItemDaBarra(ChaveDoPosto, RotuloDaPorta, "Seus pacientes no portal de atendimento", false), .. barra[clinico].Itens]
+                };
+            else
+                barra.Add(new GrupoDaBarra(RotuloDaPorta,
+                    new ItemDaBarra(ChaveDoPosto, RotuloDaPorta, "Seus pacientes no portal de atendimento", false), []));
+            return barra;
+        }
+    }
+
+    private IEnumerable<GrupoDaBarra> BarraDoCatalogo => _catalogo.Areas.Where(DoPerfil)
         .Select(a => new GrupoDaBarra(a.Rotulo, null, a.Itens.Concat(a.DoApp.Select(d => d.Chave).Where(_doApp.ContainsKey))
             .Select(_catalogo.ItemDe).OfType<CatalogoDaGestao.Item>()
             .Where(Visivel).Select(i => new ItemDaBarra(i.Chave, i.Rotulo, i.Descricao, i.Chave == _pai?.Chave,
-                _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null)).ToList()))
-        .Where(g => g.Itens.Count > 0)
-        .Concat(_abrirPosto is null ? Array.Empty<GrupoDaBarra>() : new[] { new GrupoDaBarra(RotuloDaPorta,
-            new ItemDaBarra(ChaveDoPosto, RotuloDaPorta, "Seus pacientes no portal de atendimento", false), []) })
-        .ToList();
+                _contadores.TryGetValue(i.Chave, out var n) ? Clinica.Application.Servicos.ContadoresDosSetoresService.Rotulo(n) : null, i.Coluna)).ToList()))
+        .Where(g => g.Itens.Count > 0);
 
     /// <summary>
     /// O nome da porta do posto (D70, homologação 19/12/2026): na v2 o Clínico já tem "Meu dia" (a tela da gestão),
-    /// e dois "Meu dia" na barra levavam a lugares diferentes. Na v2 a porta se chama "Consultório"; na navegação
+    /// e dois "Meu dia" na barra levavam a lugares diferentes. Na v2 a porta se chama "Abrir o consultório"; na navegação
     /// de sempre o item do Clínico é "Minha agenda" e a porta continua "Meu dia".
     /// </summary>
-    public string RotuloDaPorta => NavegacaoV2 ? "Consultório" : "Meu dia";
+    public string RotuloDaPorta => NavegacaoV2 ? "Abrir o consultório" : "Meu dia";
 
     private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
 
@@ -228,7 +249,11 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         // A chave é aba de um item da barra? Abre o pai, na aba certa. É atalho de um setor (D23)? Abre com o setor
         // aceso e NENHUMA aba ativa (índice -1): a tela não é uma das abas, e acender uma diria que é.
         var visiveis = Barra.SelectMany(g => g.Itens).Select(i => i.Chave).ToHashSet();
-        _pai = _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && AbasVisiveis(p).Any(a => a.Chave == chave))
+        // A tela que mora em dois lugares (a Ocupação, na Agenda da Recepção e na da Gestão) abre no SETOR da Gestão;
+        // quem já está num dos dois (o voltar do navegador) fica onde está.
+        var antes = _pai;
+        _pai = _catalogo.Todos.Where(p => visiveis.Contains(p.Chave) && AbasVisiveis(p).Any(a => a.Chave == chave))
+                   .OrderByDescending(p => p == antes).ThenByDescending(p => p.Coluna is not null).FirstOrDefault()
                ?? _catalogo.Todos.FirstOrDefault(p => visiveis.Contains(p.Chave) && p.Atalhos.Any(a => a.Chave == chave))
                ?? (visiveis.Contains(chave) ? item : null);
         _aba = _pai is null ? 0 : AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave);
@@ -274,7 +299,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             // Grade e a Visão geral aparecia como "Ocupação da agenda", nomes que o menu não mostra.
             // Uma tela, um resultado: o mesmo item em duas áreas não se repete.
             var termo = BuscaDeTelas.Normalizar(t);
-            var resultados = new List<ResultadoDaPesquisa>();
+            var resultados = AcoesQueCasam(termo);
             var vistas = new HashSet<string>();
             var porNome = new List<ResultadoDaPesquisa>();
             var porPalavra = new List<ResultadoDaPesquisa>();
@@ -283,9 +308,9 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             {
                 var abas = AbasVisiveis(i).ToList();
                 if (Casa(i.Rotulo) && vistas.Add(i.Chave))
-                    porNome.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
+                    porNome.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave, i.Coluna));
                 else if (abas.Count == 0 && BuscaDeTelas.CasaPalavra(i.Chave, termo) && vistas.Add(i.Chave))
-                    porPalavra.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave));
+                    porPalavra.Add(new ResultadoDaPesquisa(i.Rotulo, null, i.Chave, i.Coluna));
                 foreach (var a in abas)
                 {
                     var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
@@ -293,18 +318,18 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                     // a busca levaria a uma aba da gestão com o nome de outro lugar.
                     var nomeVale = !Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase));
                     if ((Casa(a.Rotulo) || (nomeVale && Casa(nome))) && vistas.Add(a.Chave))
-                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
                     else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
-                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
                 }
                 // Homologação do PR 108 (D23): a tela do setor que não cabe nas abas (Materiais dos atendimentos,
                 // Custo por sessão) só abria pelo endereço. O atalho se acha como a aba, com o setor no caminho.
                 foreach (var a in i.Atalhos.Where(a => Conhece(a.Chave)))
                 {
                     if (Casa(a.Rotulo) && vistas.Add(a.Chave))
-                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                        porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
                     else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
-                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave));
+                        porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
                 }
             }
             // Quem casou pelo NOME vem antes de quem casou por uma palavra do balcão.
@@ -313,9 +338,35 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             return resultados.Take(12).ToList();
         }
     }
+
+    // ----- "Fazer" (Ctrl K, 21/12/2026): as ações que o acesso permite -----
+    /// <summary>Leva o pedido ("abra Receber compra") à tela que vai abrir; a raiz o liga ao <c>PedidoDeAcao</c> da conexão.</summary>
+    public Action<string>? PedirAcao { get; init; }
+
+    public bool BuscaComAcoes => NavegacaoV2;
+
+    private List<ResultadoDaPesquisa> AcoesQueCasam(string termo)
+        => _catalogo.Acoes
+            .Where(a => (a.RequerAlgum == Permissao.Nenhuma || _sessao.PodeAlgum(a.RequerAlgum)) && Conhece(a.Tela))
+            .Where(a => BuscaDeTelas.Contem(a.Rotulo, termo) || a.Palavras.Any(p => BuscaDeTelas.Contem(p, termo)))
+            .Take(4)
+            .Select(a => new ResultadoDaPesquisa(a.Rotulo, SetorDaTela(a.Tela)?.Rotulo, a, SetorDaTela(a.Tela)?.Coluna, Acao: true))
+            .ToList();
+
+    private CatalogoDaGestao.Item? SetorDaTela(string chave) => _catalogo.Todos.FirstOrDefault(i => i.Coluna is not null
+        && (i.Abas.Any(a => a.Chave == chave) || i.Atalhos.Any(a => a.Chave == chave)));
+
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
     {
         var escolhido = resultado ?? ResultadosPesquisa.FirstOrDefault();
+        if (escolhido?.Alvo is CatalogoDaGestao.Acao acao)
+        {
+            _texto = "";
+            Abrir(acao.Tela);
+            // Depois de abrir: a tela que já estava à vista ouve o pedido na hora, e a que está nascendo o lê ao abrir.
+            PedirAcao?.Invoke(acao.Id);
+            return;
+        }
         var alvo = escolhido?.Alvo as string;
         // QA de design (#63): Enter sem resultado limpava o campo calado. Sem tela para abrir, o texto FICA e a
         // moldura mostra "Nenhuma tela encontrada" (BuscaDeTelas.NadaEncontrado) — a pessoa corrige o que digitou.

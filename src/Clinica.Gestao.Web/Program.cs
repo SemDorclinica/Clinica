@@ -71,6 +71,7 @@ builder.Services.AddScoped<PedidoDaFichaDoBalcao>();
 builder.Services.AddScoped<PedidoDeDocumento>();
 builder.Services.AddScoped<PedidoDeConversaNoCrm>();
 builder.Services.AddScoped<PedidoDoAcompanhamento>();
+builder.Services.AddScoped<PedidoDeAcao>();
 builder.Services.AddTelasBlazor();
 // Assinatura digital (nov/2026, autorização do dono — docs/safeid-congelado.md): as MESMAS rotas do Consultório,
 // pelo navegador (wwwroot/assinatura-na-gestao.js). O motor não muda.

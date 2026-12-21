@@ -17,9 +17,11 @@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina doc-emitidos @(_carregando && _painel is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Conformidade" Titulo="Documentos emitidos"
+<div class="pagina @(Embutida ? "embutida" : null) doc-emitidos @(_carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Direção · Conformidade" Titulo="Documentos emitidos"
                      Subtitulo="Tudo o que saiu da clínica no período — numerado por ano, com código de conferência. Para EMITIR um papel, use a Recepção ou o Consultório: aqui a tela só lê.">
+        @if (!PeriodoDeFora)
+        {
         <div class="segmentado" role="group" aria-label="Período">
             @foreach (var p in ResumoFaturamentoNaTela.Periodos)
             {
@@ -27,6 +29,7 @@
                 <button type="button" aria-pressed="@(este == _periodo ? "true" : "false")" @onclick="() => TrocarPeriodoAsync(este)">@este</button>
             }
         </div>
+        }
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
 
@@ -161,6 +164,14 @@
 </div>
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+    /// <summary>O período escolhido por quem a abriu (Registros): vale no lugar dos botões daqui.</summary>
+    [Parameter] public bool PeriodoDeFora { get; set; }
+    [Parameter] public DateOnly? De { get; set; }
+    [Parameter] public DateOnly? Ate { get; set; }
+    private (DateOnly? De, DateOnly? Ate) _periodoLido;
+
     private string _periodo = ResumoFaturamentoNaTela.EsteMes;
     private PainelDosEmitidos? _painel;
     private bool _carregando, _naoVerificado;
@@ -180,7 +191,19 @@
     /// </summary>
     private static Permissao Acessos => SessaoUsuario.Atual.Efetivas;
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _periodoLido = (De, Ate);
+        return CarregarAsync();
+    }
+
+    /// <summary>O período de fora mudou: lê de novo (o OnInitialized já leu o primeiro).</summary>
+    protected override Task OnParametersSetAsync()
+    {
+        if (!PeriodoDeFora || _periodoLido == (De, Ate)) return Task.CompletedTask;
+        _periodoLido = (De, Ate);
+        return CarregarAsync();
+    }
 
     /// <summary>Voltar à aba relê: o que outra máquina emitiu ou cancelou aparece.</summary>
     protected override Task AoVoltarAsync() => CarregarAsync();
@@ -202,7 +225,9 @@
         try
         {
             var hoje = DateOnly.FromDateTime(DateTime.Today);
-            var (inicio, fim) = ResumoFaturamentoNaTela.Intervalo(_periodo, hoje);
+            var (inicio, fim) = PeriodoDeFora
+                ? RegistrosDaClinica.Intervalo(De, Ate, hoje)
+                : ResumoFaturamentoNaTela.Intervalo(_periodo, hoje);
             IReadOnlyList<FolhaEmitida> folhas;
             using (var escopo = Escopo())
                 folhas = await escopo.ServiceProvider.GetRequiredService<CentralDocumentosService>()

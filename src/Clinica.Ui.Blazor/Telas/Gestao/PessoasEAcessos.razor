@@ -1,0 +1,417 @@
+@*
+  PESSOAS E ACESSOS (21/12/2026, Gestão › Administração): cada pessoa da clínica uma vez só, com o login e o cadastro de
+  quem atende na mesma ficha. Antes eram duas telas (Acessos e a aba Profissionais) com a mesma gente em cada uma.
+
+  ⚠️ NÃO há cadastro novo: a junção é o vínculo do usuário com o profissional (PessoasDaClinica, Application, com teste), e
+  cada metade continua gravada pelo formulário, pelo serviço e pela PERMISSÃO dela:
+    - login, perfil, senha, autenticador, excluir login: GerenciarUsuarios (quem mexe em permissão pode conceder a si);
+    - cadastro de quem atende: GerenciarEquipe; horário de atendimento: EditarAgenda.
+  Quem não gerencia usuários não vê login nenhum aqui (a leitura nem é feita), como em Profissionais e salas.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina pessoas @(Carregando && _pessoas.Count > 0 ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Administração" Titulo="Pessoas e acessos"
+                     Subtitulo="Quem trabalha na clínica, com o login e o cadastro de atendimento na mesma ficha.">
+        <button type="button" class="botao fantasma" title="Atualizar (F5)" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao primario" @onclick="NovaPessoa" disabled="@(!PodeCadastrar)"
+                title="@(PodeCadastrar ? "Cadastrar quem atende ou quem usa o sistema" : SemPermissao)"><Icone Nome="mais" />Nova pessoa</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao"><FalhaDeLeitura Titulo="Não foi possível carregar as pessoas"
+            Detalhe="@($"A lista não está vazia, ela não pôde ser lida. {_erro}")" AoTentarDeNovo="CarregarAsync" /></section>
+    }
+    else if (!_lido)
+    {
+        <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+    }
+    else
+    {
+        <div class="pessoas-duas">
+            <section class="cartao lista-cartao" aria-label="Pessoas">
+                <div class="pessoas-filtro">
+                    <div class="busca">
+                        <Icone Nome="busca" />
+                        <input class="campo" type="search" placeholder="Nome, login, perfil ou especialidade" aria-label="Buscar pessoa"
+                               @bind:get="_termo" @bind:set="v => _termo = v" @bind:event="oninput" />
+                    </div>
+                    <div class="pessoas-chips" role="group" aria-label="Quais pessoas mostrar">
+                        @foreach (var (filtro, rotulo) in FiltrosAVista)
+                        {
+                            <button type="button" class="chip" aria-pressed="@(filtro == _filtro && string.IsNullOrWhiteSpace(_termo) ? "true" : "false")"
+                                    @onclick="() => TrocarFiltro(filtro)">@rotulo <span class="numero">@_contagem.De(filtro)</span></button>
+                        }
+                    </div>
+                </div>
+                @if (AVista is { Count: > 0 } linhas)
+                {
+                    <ul class="pessoas-lista">
+                        @foreach (var p in linhas)
+                        {
+                            <li @key="p.Chave">
+                                <button type="button" class="pessoas-linha @(p.Ativa ? null : "apagada")" aria-pressed="@(p.Chave == _aberta ? "true" : "false")" @onclick="() => _aberta = p.Chave">
+                                    <span class="pessoas-nome">
+                                        <span class="principal">@p.Nome</span>
+                                        <span class="secundario">@PessoasDaClinica.Funcao(p)@(VeLogins ? $" · {PessoasDaClinica.LoginEmFrase(p)}" : null)</span>
+                                    </span>
+                                    <span class="pessoas-selos">
+                                        @if (!p.Ativa) { <Selo Tom="neutro">desativada</Selo> }
+                                        @if (p.Acesso?.DeveTrocarSenha == true) { <Selo Tom="aviso">trocar senha</Selo> }
+                                        @if (EhVoce(p)) { <Selo Tom="info">você</Selo> }
+                                    </span>
+                                    <Icone Nome="direita" />
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <EstadoVazio Icone="pessoas" Titulo="Ninguém por aqui"
+                                 Descricao="@(string.IsNullOrWhiteSpace(_termo) ? "Nenhuma pessoa neste filtro." : "Nenhuma pessoa com esse nome, login ou perfil.")" />
+                }
+            </section>
+
+            <section class="cartao pessoas-ficha @(Aberta is null ? "vazia" : null)" aria-label="Ficha da pessoa">
+                @if (Aberta is { } a)
+                {
+                    <div class="cartao-titulo">
+                        <div><h2>@a.Nome</h2><p>@PessoasDaClinica.Funcao(a)</p></div>
+                        <button type="button" class="botao mini icone" title="Fechar a ficha" aria-label="Fechar a ficha" @onclick="() => _aberta = null"><Icone Nome="x" /></button>
+                    </div>
+
+                    @if (VeLogins)
+                    {
+                        <div class="cartao-corpo pessoas-bloco">
+                            <h3>Acesso ao sistema</h3>
+                            @if (a.Acesso is { } l)
+                            {
+                                <dl class="pessoas-dados">
+                                    <dt>Login</dt><dd>@l.Login</dd>
+                                    <dt>Perfil</dt><dd>@l.Perfil</dd>
+                                    <dt>Permissões</dt><dd>@l.Ajustes</dd>
+                                    <dt>Situação</dt><dd>@l.Situacao</dd>
+                                    <dt>Último acesso</dt><dd>@l.UltimoAcesso</dd>
+                                </dl>
+                                <div class="pessoas-acoes">
+                                    <button type="button" class="botao mini primario" disabled="@(!PodeUsuarios)" @onclick="() => EditarLogin(l.Id)"><Icone Nome="editar" />Editar acesso</button>
+                                    <button type="button" class="botao mini" disabled="@(!PodeUsuarios)" title="Senha provisória: a pessoa troca no próximo acesso" @onclick="() => RedefinirSenha(l)"><Icone Nome="cadeado" />Redefinir senha</button>
+                                    <button type="button" class="botao mini" disabled="@(!PodeUsuarios)" title="Celular perdido ou travado" @onclick="() => ZerarAutenticadorAsync(l)">Zerar autenticador</button>
+                                    @if (l.PodeExcluir)
+                                    {
+                                        <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeUsuarios)" title="Só quem nunca entrou pode ser excluído" @onclick="() => ExcluirLoginAsync(l)"><Icone Nome="lixo" />Excluir login</button>
+                                    }
+                                </div>
+                                @if (!l.PodeExcluir) { <p class="campo-dica">Quem já entrou não se exclui: desative em Editar acesso, e o histórico continua dizendo quem fez o quê.</p> }
+                            }
+                            else
+                            {
+                                <p class="secundario">Esta pessoa não entra no sistema.</p>
+                                <div class="pessoas-acoes">
+                                    <button type="button" class="botao mini primario" disabled="@(!PodeUsuarios)" @onclick="() => DarAcesso(a)"><Icone Nome="cadeado" />Dar acesso</button>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="cartao-corpo pessoas-bloco">
+                        <h3>Atendimento</h3>
+                        @if (a.Profissional is { } p)
+                        {
+                            <dl class="pessoas-dados">
+                                <dt>Registro</dt><dd>@TelaDaEquipe.Registro(p)</dd>
+                                <dt>Sessão</dt><dd>@TelaDaEquipe.Duracao(p)</dd>
+                                <dt>Pode atender</dt><dd>@TelaDaEquipe.Habilitacoes(p)</dd>
+                                <dt>Horário</dt><dd>@TelaDaEquipe.Horario(p)</dd>
+                                @if (!p.Ativo) { <dt>Situação</dt><dd>não atende mais</dd> }
+                            </dl>
+                            <div class="pessoas-acoes">
+                                <button type="button" class="botao mini" disabled="@(!PodeEquipe)" title="@(PodeEquipe ? null : SemPermissao)" @onclick="() => EditarCadastro(p.Id)"><Icone Nome="editar" />Editar cadastro</button>
+                                <button type="button" class="botao mini" disabled="@(!PodeAgenda)" title="@(PodeAgenda ? null : SemPermissao)" @onclick="() => AbrirHorario(p.Id)"><Icone Nome="relogio" />Horário de atendimento</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="secundario">Não atende pacientes. Se passar a atender, cadastre em Nova pessoa e ligue o login ao cadastro em Editar acesso.</p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <EstadoVazio Icone="pessoa" Titulo="Escolha uma pessoa" Descricao="O login e o cadastro de atendimento dela aparecem aqui." />
+                }
+            </section>
+        </div>
+
+        @if (VeLogins)
+        {
+            <details class="cartao pessoas-perfis">
+                <summary>O que cada perfil pode</summary>
+                <div class="tabela-rolagem">
+                    <table class="lista ac-perfis">
+                        <thead><tr><th>Perfil</th>@foreach (var x in _mapa.FirstOrDefault()?.Alcances ?? []) { <th>@x.Assunto</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var m in _mapa)
+                            {
+                                <tr @key="m.Perfil">
+                                    <td><span class="principal">@m.Nome</span></td>
+                                    @foreach (var x in m.Alcances)
+                                    {
+                                        <td>@if (x.Tem == 0) { <span class="ac-sem" title="@x.Detalhe">—</span> } else { <Selo Tom="@(x.Tem == x.Total ? "sucesso" : "info")" Dica="@x.Detalhe">@x.Rotulo</Selo> }</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    }
+</div>
+
+@if (_escolhendo)
+{
+    <Modal Titulo="Nova pessoa" Subtitulo="Ela vai atender pacientes?" Largura="pequeno" AoFechar="() => _escolhendo = false">
+        <ChildContent>
+            <div class="pessoas-escolha">
+                <button type="button" class="botao" disabled="@(!PodeEquipe)" title="@(PodeEquipe ? null : SemPermissao)" @onclick="NovaQueAtende">
+                    <span class="principal">Sim, atende</span><span class="secundario">Cadastro, registro e horário. O login vem depois, em Dar acesso.</span></button>
+                <button type="button" class="botao" disabled="@(!PodeUsuarios)" title="@(PodeUsuarios ? null : SemPermissao)" @onclick="NovaSoAcesso">
+                    <span class="principal">Não, só usa o sistema</span><span class="secundario">Login, senha provisória e o que pode fazer.</span></button>
+            </div>
+        </ChildContent>
+        <Rodape><button type="button" class="botao" @onclick="() => _escolhendo = false">Cancelar</button></Rodape>
+    </Modal>
+}
+@if (_login is { } uid)
+{
+    <UsuarioForm UsuarioId="uid" ProfissionalInicial="_loginPara" AoFechar="() => _login = null" AoConcluir="LoginGravadoAsync" />
+}
+@if (_senhaPara is { } alvo)
+{
+    <SenhaProvisoriaForm UsuarioId="alvo.Id" Nome="@alvo.Nome" VeProntuario="alvo.VeProntuario" AoFechar="() => _senhaPara = null" AoConcluir="SenhaDefinidaAsync" />
+}
+@if (_cadastro is { } pid)
+{
+    <ProfissionalForm ProfissionalId="pid" AoFechar="() => _cadastro = null" AoConcluir="CadastroGravadoAsync" />
+}
+@if (_horario is { } hid)
+{
+    <HorariosDeAtendimentoForm ProfissionalId="hid" AoFechar="() => _horario = null" AoAlterar="CarregarAsync" AoFecharAgenda="FecharAgenda" />
+}
+@if (_bloqueio is { } bid)
+{
+    <BloqueioForm ProfissionalId="bid" AoFechar="() => _bloqueio = null" AoConcluir="AgendaFechadaAsync" />
+}
+
+@code {
+    private const string SemPermissao = "Seu acesso não permite esta ação.";
+
+    private static readonly IReadOnlyList<PerfilNaTela> _mapa = AcessosNaTela.MapaDosPerfis();
+
+    private IReadOnlyList<PessoaDaClinica> _pessoas = [];
+    private ContagemDePessoas _contagem = new(0, 0, 0, 0, 0);
+    private FiltroDePessoas _filtro = FiltroDePessoas.Ativas;
+    private string? _termo, _aberta, _erro;
+    private bool Carregando, _lido, _naoVerificado, _escolhendo;
+    private int _geracao;
+
+    /// <summary>Zero = login novo; nulo = formulário fechado.</summary>
+    private int? _login, _loginPara, _cadastro, _horario, _bloqueio;
+    private LinhaDeAcesso? _senhaPara;
+
+    private static bool PodeUsuarios => Pode(Permissao.GerenciarUsuarios);
+    private static bool PodeEquipe => Pode(Permissao.GerenciarEquipe);
+    private static bool PodeAgenda => Pode(Permissao.EditarAgenda);
+    private static bool PodeCadastrar => PodeAlgum(Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe);
+    /// <summary>Login é dado de quem administra acessos: sem o bit, nem a leitura é feita.</summary>
+    private static bool VeLogins => PodeUsuarios;
+
+    private IReadOnlyList<PessoaDaClinica> AVista => PessoasDaClinica.Filtrar(_pessoas, _filtro, _termo);
+    private PessoaDaClinica? Aberta => _pessoas.FirstOrDefault(p => p.Chave == _aberta);
+    /// <summary>Sem ver login, "sem atender" e "sem login" não têm como ser respondidos.</summary>
+    private static IEnumerable<(FiltroDePessoas Filtro, string Rotulo)> FiltrosAVista
+        => PessoasDaClinica.Filtros.Where(f => VeLogins || f.Filtro is FiltroDePessoas.Ativas or FiltroDePessoas.Desativadas);
+
+    private static bool EhVoce(PessoaDaClinica p)
+        => p.Acesso is { } a && SessaoUsuario.Atual.Autenticado && SessaoUsuario.Atual.UsuarioId == a.Id;
+
+    protected override string[] AcoesDaTela => ["nova-pessoa"];
+    protected override Task AoPedirAcaoAsync(string acao) { NovaPessoa(); return Task.CompletedTask; }
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho)
+        => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            // Em fila, no mesmo escopo: os dois serviços dividem o DbContext.
+            var profissionais = (await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAsync()).ToList();
+            if (geracao != _geracao || Descartada) return;
+            IReadOnlyList<UsuarioSistema> usuarios = VeLogins
+                ? (await escopo.ServiceProvider.GetRequiredService<AcessoService>().UsuariosAsync()).ToList()
+                : [];
+            if (geracao != _geracao || Descartada) return;
+
+            _pessoas = PessoasDaClinica.Juntar(usuarios, profissionais);
+            _contagem = PessoasDaClinica.Contar(_pessoas);
+            _lido = true;
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — pessoas e acessos não puderam ser carregados", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private void TrocarFiltro(FiltroDePessoas filtro)
+    {
+        _filtro = filtro;
+        _termo = null;
+    }
+
+    // ==================== Nova pessoa ====================
+
+    private void NovaPessoa()
+    {
+        if (!ExigirAlgum(Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe, "cadastrar uma pessoa")) return;
+        _escolhendo = true;
+    }
+
+    private void NovaQueAtende() => EditarCadastro(0);
+
+    private void NovaSoAcesso()
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "criar usuário")) return;
+        _escolhendo = false;
+        _loginPara = null;
+        _login = 0;
+    }
+
+    // ==================== Acesso ====================
+
+    private void DarAcesso(PessoaDaClinica p)
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "criar usuário")) return;
+        _loginPara = p.Profissional?.Id;
+        _login = 0;
+    }
+
+    private void EditarLogin(int id)
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "editar usuário e permissões")) return;
+        _loginPara = null;
+        _login = id;
+    }
+
+    private void RedefinirSenha(LinhaDeAcesso linha)
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "redefinir senha")) return;
+        _senhaPara = linha;
+    }
+
+    private async Task ExcluirLoginAsync(LinhaDeAcesso linha)
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "excluir usuário")) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir usuário", AcessosNaTela.PerguntaDeExclusao(linha.Nome), perigoso: true)) return;
+        // A confirmação pode ter levado minutos: a barreira vale para o instante do ato.
+        if (!Exigir(Permissao.GerenciarUsuarios, "excluir usuário")) return;
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<AcessoService>().ExcluirAsync(linha.Id, Operador);
+            }, "Blazor — usuário não pôde ser excluído", "Usuário excluído."))
+            await CarregarAsync();
+    }
+
+    private async Task ZerarAutenticadorAsync(LinhaDeAcesso linha)
+    {
+        if (!Exigir(Permissao.GerenciarUsuarios, "zerar o autenticador")) return;
+        if (!await Dialogos.ConfirmarAsync("Zerar o autenticador do portal",
+                $"{linha.Nome} vai entrar no portal só com a senha e será convidada a ativar a verificação em duas etapas de novo. " +
+                "Use quando a pessoa perdeu o celular ou travou o código.", perigoso: true, confirmar: "Zerar"))
+            return;
+        if (!Exigir(Permissao.GerenciarUsuarios, "zerar o autenticador")) return;
+        await ExecutarAsync(async () =>
+        {
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Tablet.ISegundoFatorDoPortal>()
+                .ZerarAsync(linha.Id, Operador);
+        }, "Blazor — autenticador não pôde ser zerado", "Autenticador zerado. No próximo acesso, a pessoa entra só com a senha.");
+    }
+
+    private async Task LoginGravadoAsync()
+    {
+        _login = null;
+        Notificacoes.Sucesso("Acesso salvo.");
+        await CarregarAsync();
+    }
+
+    private async Task SenhaDefinidaAsync()
+    {
+        _senhaPara = null;
+        Notificacoes.Sucesso("Senha provisória definida. A pessoa troca no próximo acesso.");
+        await CarregarAsync();
+    }
+
+    // ==================== Atendimento ====================
+
+    private void EditarCadastro(int id)
+    {
+        if (!Exigir(Permissao.GerenciarEquipe, "mexer no cadastro da equipe")) return;
+        _escolhendo = false;
+        _cadastro = id;
+    }
+
+    private async Task CadastroGravadoAsync(Profissional gravado)
+    {
+        var novo = _cadastro == 0;
+        _cadastro = null;
+        Notificacoes.Sucesso(novo ? $"{gravado.Rotulo} entrou no cadastro." : "Cadastro salvo.");
+        await CarregarAsync();
+        // A pessoa nova abre a ficha dela: é de lá que se dá o login.
+        if (novo) _aberta = _pessoas.FirstOrDefault(p => p.Profissional?.Id == gravado.Id)?.Chave;
+    }
+
+    private void AbrirHorario(int id)
+    {
+        if (!Exigir(Permissao.EditarAgenda, "configurar o horário de atendimento")) return;
+        _horario = id;
+    }
+
+    /// <summary>O editor do horário oferece "Fechar a agenda": troca uma janela pela outra.</summary>
+    private void FecharAgenda(int profissionalId)
+    {
+        _horario = null;
+        if (!ExigirAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe, "fechar a agenda")) return;
+        _bloqueio = profissionalId;
+    }
+
+    private async Task AgendaFechadaAsync(IReadOnlyList<string> marcadosDentro)
+    {
+        _bloqueio = null;
+        Notificacoes.Sucesso("Agenda fechada no período.");
+        if (marcadosDentro.Count > 0)
+            await Dialogos.AvisoAsync("Já havia sessão marcada",
+                (marcadosDentro.Count == 1 ? "1 sessão está marcada dentro do período fechado. Ela continua" : $"{marcadosDentro.Count} sessões estão marcadas dentro do período fechado. Elas continuam")
+                + " na agenda: remarque com o paciente.\n\n" + string.Join("\n", marcadosDentro));
+    }
+}

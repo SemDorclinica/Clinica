@@ -34,7 +34,7 @@ public static class AjudaDoSistema
                 "O traço quer dizer “não medido”: o número não pôde ser calculado naquele período — um dia sem horário concluído não tem taxa de falta, por exemplo. Zero e “não medido” são coisas diferentes, e o sistema nunca troca um pelo outro. Se o traço vier com “não foi possível conferir”, foi a leitura que falhou: use Atualizar.",
                 Aberta: true),
             new("Não encontro um item de menu que deveria existir",
-                "O menu só mostra o que o seu acesso alcança: a tela que exige uma permissão que o seu usuário não tem não aparece, e o endereço dela também não abre (aparece o aviso “Esta tela não é do seu perfil”). Quem libera é a direção da clínica, na tela de Acessos — uma permissão pode ser dada a uma pessoa só, sem mudar a dos colegas. Para achar uma tela, use também a busca do topo (Ctrl+F)."),
+                "O menu só mostra o que o seu acesso alcança: a tela que exige uma permissão que o seu usuário não tem não aparece, e o endereço dela também não abre (aparece o aviso “Esta tela não é do seu perfil”). Quem libera é a direção da clínica, na tela de Acessos — uma permissão pode ser dada a uma pessoa só, sem mudar a dos colegas. Para achar uma tela, use também a busca do topo (Ctrl K; no aplicativo, Ctrl+F também abre)."),
         };
         if (Tem(Permissao.EditarAgenda))
             lista.Add(new(PerguntaFecharAgenda,

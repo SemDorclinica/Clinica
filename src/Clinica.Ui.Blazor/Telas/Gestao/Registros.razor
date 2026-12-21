@@ -1,0 +1,68 @@
+@*
+  REGISTROS (21/12/2026, Gestão › Administração): uma página só para "quem fez o quê", "o que foi emitido" e "o que está
+  guardado e quem abriu". Antes eram três abas (Auditoria, Documentos emitidos e Guarda do prontuário). As três listas
+  continuam as mesmas telas, com as regras e as permissões delas; aqui mora o filtro que escolhe qual aparece e o período,
+  que vale para as duas que têm período (RegistrosDaClinica, Application, com teste).
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina registros">
+    <CabecalhoPagina Sobretitulo="Gestão · Administração" Titulo="Registros"
+                     Subtitulo="Quem fez o quê, o que saiu no papel e quem abriu cada prontuário. Aqui nada se edita nem se apaga." />
+
+    @if (_visiveis.Count == 0)
+    {
+        <section class="cartao"><EstadoVazio Icone="cadeado" Titulo="Seu acesso não alcança os registros" Descricao="Fale com a direção da clínica." /></section>
+    }
+    else
+    {
+        <section class="cartao registros-filtro" aria-label="O que mostrar">
+            <div class="registros-chips" role="group" aria-label="Tipo de registro">
+                @foreach (var (tipo, rotulo) in _visiveis)
+                {
+                    <button type="button" class="chip" aria-pressed="@(tipo == _tipo ? "true" : "false")" @onclick="() => _tipo = tipo">@rotulo</button>
+                }
+            </div>
+            @if (RegistrosDaClinica.UsaPeriodo(_tipo))
+            {
+                <div class="registros-periodo">
+                    <label>De <input type="date" class="campo" value="@Iso(_de)" @onchange="@(e => _de = Data(e))" /></label>
+                    <label>Até <input type="date" class="campo" value="@Iso(_ate)" @onchange="@(e => _ate = Data(e))" /></label>
+                </div>
+            }
+        </section>
+
+        @switch (_tipo)
+        {
+            case TipoDeRegistro.Alteracoes:
+                <TrilhaDeAuditoria Embutida="true" PeriodoDeFora="true" De="_de" Ate="_ate" />
+                break;
+            case TipoDeRegistro.Documentos:
+                <DocumentosEmitidos Embutida="true" PeriodoDeFora="true" De="_de" Ate="_ate" />
+                break;
+            default:
+                <GuardaDoProntuario Embutida="true" />
+                break;
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<(TipoDeRegistro Tipo, string Rotulo)> _visiveis = [];
+    private TipoDeRegistro _tipo;
+    private DateOnly? _de, _ate;
+
+    protected override void OnInitialized()
+    {
+        _visiveis = RegistrosDaClinica.Visiveis(Pode);
+        if (_visiveis.Count > 0) _tipo = _visiveis[0].Tipo;
+        (_de, _ate) = RegistrosDaClinica.Padrao(DateOnly.FromDateTime(DateTime.Today));
+    }
+
+    private static string? Iso(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateOnly? Data(ChangeEventArgs e)
+        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

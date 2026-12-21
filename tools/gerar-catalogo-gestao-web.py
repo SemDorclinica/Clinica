@@ -4,7 +4,7 @@
 A gestão no navegador mostra as MESMAS telas do app Gerente Geral. Dois catálogos saem daqui:
   · `catalogo-gestao.json` — o de SEMPRE, em quatro áreas (Gestão, Financeiro, Recepção, Clínico);
   · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Mesa da direção, a
-    gestão e as finanças, num grupo só, em dez setores —, Recepção e Clínico). Só abre para quem a chave
+    gestão e as finanças, num grupo só, em oito setores e quatro colunas —, Recepção e Clínico). Só abre para quem a chave
     `GerenteV2Navegacao` da clínica alcança (a mesma do app); sem ela, vale o de sempre. O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
 lista escrita à mão — a que a próxima tela nova esquece —, este script LÊ os módulos:
@@ -86,7 +86,24 @@ def mapa_v2(consts):
     ata = t[t.index('Atalhos ='):]
     ata = ata[:ata.index('];')]
     atalhos = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', ata)
-    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas
+    # As quatro colunas do menu Gestão e as ações do Ctrl K (21/12/2026).
+    col = t[t.index('Colunas ='):]
+    col = col[:col.index('];')]
+    colunas = {s: (texto(c), texto(d)) for c, s, d in re.findall(
+        r'\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)', col)}
+    for st in setores:
+        if st['chave'] not in colunas:
+            raise ValueError(f'Setor sem coluna em NavegacaoGerenteV2.Colunas: {st["chave"]}')
+        st['coluna'], st['descricao'] = colunas[st['chave']]
+    if len(colunas) != len(setores):
+        raise ValueError('NavegacaoGerenteV2.Colunas cita um setor que não está no Mapa')
+    aco = t[t.index('Acoes ='):]
+    aco = aco[:aco.index('];')]
+    acoes = [{'id': i, 'rotulo': texto(r), 'tela': c, 'requerAlgum': sorted(re.findall(r'Permissao\.(\w+)', p)),
+              'palavras': [x.strip() for x in texto(w).split(',')]}
+             for i, r, c, p, w in re.findall(
+                 r'new\("([^"]+)",\s*"((?:[^"\\]|\\.)*)",\s*"([^"]+)",\s*([^"]+?),\s*"((?:[^"\\]|\\.)*)"\)', aco)]
+    return (setores, acoes), escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas
 
 
 def texto(s):
@@ -246,7 +263,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas = mapa_v2(consts)
+        (setores, acoes), escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas = mapa_v2(consts)
         for chave in fora_da_v2 | set(substituidas):
             itens.pop(chave, None)
             for i in itens.values():
@@ -265,6 +282,9 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         for velha, nova in substituidas.items():
             if nova not in itens or nova in substituidas or nova in fora_da_v2:
                 raise ValueError(f'Destino inválido em NavegacaoGerenteV2.Substituidas: ({velha}, {nova})')
+        for a in acoes:
+            if a['tela'] not in itens:
+                raise ValueError(f'Ação sem tela em NavegacaoGerenteV2.Acoes: {a["id"]} ({a["tela"]})')
         for setor, chave in atalhos:
             if setor not in {st['chave'] for st in setores} or chave not in itens or not itens[chave]['oculto'] or chave in das_abas:
                 raise ValueError(f'Atalho inválido em NavegacaoGerenteV2.Atalhos: ({setor}, {chave})')
@@ -273,7 +293,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
             sem_exigencia = any(not (b['requer'] or b['requerAlgum']) for b in base)
             bits = sorted({x for b in base for x in b['requer'] + b['requerAlgum']})
             itens[st['chave']] = {
-                'chave': st['chave'], 'rotulo': st['rotulo'], 'descricao': None, 'oculto': False,
+                'chave': st['chave'], 'rotulo': st['rotulo'], 'descricao': st['descricao'], 'coluna': st['coluna'], 'oculto': False,
                 'requer': [], 'requerAlgum': [] if sem_exigencia else bits, 'perfilExclusivo': None,
                 'abas': st['abas'], 'componente': None, '_inicial': st['chave'] == setores[0]['chave'],
             }
@@ -312,6 +332,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
     }
     if v2:
         app['substituidas'] = dict(sorted(substituidas.items()))
+        app['acoes'] = acoes
     return [app]
 
 

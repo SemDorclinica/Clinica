@@ -46,7 +46,7 @@ window.clinicaAtalhos = {
         return false;
     }
 };
-// A MOLDURA (out/2026): Ctrl+F põe o cursor na busca de telas, Ctrl+B leva o foco ao
+// A MOLDURA (out/2026): Ctrl+F e Ctrl+K (21/12/2026, "Ir para ou fazer") põem o cursor na busca de telas, Ctrl+B leva o foco ao
 // menu do topo e Esc fecha o que estiver sobreposto (menu, sino, conta, busca). Os
 // mesmos atalhos que a janela WPF tinha — com o navegador em foco, só a página os ouve.
 window.clinicaMoldura = {
@@ -54,7 +54,7 @@ window.clinicaMoldura = {
         var self = this;
         document.addEventListener('keydown', function (e) {
             var k = (e.key || '').toLowerCase();
-            if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'f') {
+            if ((e.ctrlKey || (e.metaKey && k === 'k')) && !e.altKey && !e.shiftKey && (k === 'f' || k === 'k')) {
                 var campo = document.getElementById('pesquisa-global');
                 if (campo) { e.preventDefault(); campo.focus(); campo.select(); }
             } else if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'b') {
@@ -156,6 +156,49 @@ window.clinicaJanela = {
         if (!el || !el.closest || !el.closest('[role=dialog]')) return;
         // "nearest" não mexe em nada quando o aviso já está à vista (na janela e na página).
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    // O índice das Configurações (21/12/2026): rola até a seção e leva o foco ao título dela, para o
+    // teclado e o leitor de tela seguirem dali.
+    irPara: function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
+        var titulo = el.querySelector('[tabindex="-1"]');
+        if (titulo) titulo.focus({ preventScroll: true });
+    },
+    // Acende no índice a seção que está à vista. Escuta a rolagem de qualquer caixa (o app rola a tela,
+    // a gestão web a página) e se desliga quando o índice sai da página.
+    acompanharIndice: function (indice) {
+        if (!indice || !indice.querySelectorAll) return;
+        var pedido = 0;
+        function marcar() {
+            pedido = 0;
+            if (!indice.isConnected) { document.removeEventListener('scroll', aoRolar, true); return; }
+            var atual = null, primeiro = null;
+            // Coluna ao lado (tela larga): conta do topo dela. Fileira no topo (tela estreita): conta de baixo dela.
+            var caixa = indice.getBoundingClientRect();
+            var limite = (caixa.width > window.innerWidth * 0.6 ? caixa.bottom : caixa.top) + 80;
+            indice.querySelectorAll('button[data-secao]').forEach(function (b) {
+                var secao = document.getElementById(b.getAttribute('data-secao'));
+                if (!secao || secao.hidden) return;
+                primeiro = primeiro || b;
+                if (secao.getBoundingClientRect().top <= limite) atual = b;
+            });
+            atual = atual || primeiro;
+            indice.querySelectorAll('button[data-secao]').forEach(function (b) {
+                if (b === atual) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+            });
+            // Na fileira do celular, o item aceso fica à vista sem mexer na rolagem da página.
+            var fila = atual && atual.parentElement;
+            if (fila && fila.scrollWidth > fila.clientWidth) fila.scrollLeft = atual.offsetLeft - fila.offsetLeft - 16;
+        }
+        function aoRolar(e) {
+            if (e && e.target && indice.contains(e.target)) return;
+            if (!pedido) pedido = requestAnimationFrame(marcar);
+        }
+        document.addEventListener('scroll', aoRolar, true);
+        marcar();
     }
 };
 // O TECLADO DENTRO DO FORMULÁRIO (Modal.razor; homologação 11/12/2026, D41 e D43). Ligado sozinho,

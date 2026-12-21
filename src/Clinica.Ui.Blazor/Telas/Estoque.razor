@@ -13,8 +13,8 @@
 @inherits TelaBase
 
 <div class="pagina estoque @(Carregando && _saldos.Count > 0 ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Financeiro · Estoque" Titulo="Estoque"
-                     Subtitulo="Materiais assistenciais, medicamentos e produtos de rotina. Acompanhe saldos, lotes, compras e consumos.">
+    @* Cada aba do setor tem o título e os botões DELA (21/12/2026); a tela inteira de antes (o app Financeiro) segue igual. *@
+    <CabecalhoPagina Sobretitulo="Financeiro · Estoque" Titulo="@Titulo.Nome" Subtitulo="@Titulo.Frase">
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarTudoAsync"><Icone Nome="atualizar" /></button>
         @if (Foco is null)
         {
@@ -23,12 +23,31 @@
                 @if (_validadesLidas.Count + _faltando > 0) { <span class="contador-alerta">@(_validadesLidas.Count + _faltando)</span> }
             </button>
         }
-        <button type="button" class="botao" @onclick="ListaDeComprasAsync" title="O que está no mínimo ou acabando, e quanto comprar, em CSV"><Icone Nome="baixar" />Lista de compras</button>
-        <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(null)"
-                title="@(PodeEditar ? null : "Seu acesso não permite mexer no estoque.")"><Icone Nome="mais" />Novo item</button>
+        @if (EhCompras || Foco is null)
+        {
+            <button type="button" class="botao" @onclick="ListaDeComprasAsync" title="O que está no mínimo ou acabando, e quanto comprar, em CSV"><Icone Nome="baixar" />Lista de compras</button>
+        }
+        @if (EhCompras)
+        {
+            <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => ReceberCompra(null)"
+                    title="@(PodeEditar ? "Uma nota com vários itens vira uma conta a pagar só" : SemAcesso)"><Icone Nome="entrada" />Receber compra</button>
+        }
+        else if (_recorteMov is not null)
+        {
+            <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Contagem)"
+                    title="@(PodeEditar ? "Inventário: informar a quantidade contada na prateleira" : "Seu acesso não permite acertar o inventário.")"><Icone Nome="lista" />Contar estoque</button>
+            <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Movimento)"
+                    title="@(PodeEditar ? "Entrada, saída de rotina ou perda de um item" : SemAcesso)"><Icone Nome="estoque" />Lançar movimento</button>
+        }
+        else if (_aba == Aba.Itens || Foco is null)
+        {
+            <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(null)"
+                    title="@(PodeEditar ? null : SemAcesso)"><Icone Nome="mais" />Novo item</button>
+        }
     </CabecalhoPagina>
 
-    @if (!_naoVerificado && _lido)
+    @if (!MostraNumeros) { }
+    else if (!_naoVerificado && _lido)
     {
         <section class="kpis" aria-label="Alertas do estoque">
             <Kpi Rotulo="Itens no estoque" Valor="@_saldos.Count(s => s.Ativo).ToString()" Icone="estoque" Tom="neutro" Nota="@_resumo" />
@@ -39,6 +58,12 @@
             <Kpi Rotulo="Lotes vencidos" Valor="@_vencidos.ToString()" Icone="cancelar" Tom="@(_vencidos > 0 ? "perigo" : "neutro")"
                  ClasseValor="@(_vencidos > 0 ? "negativo" : null)" Nota="@(_vencidos > 0 ? "Ainda com saldo na prateleira — registre a perda." : "Nenhum lote vencido com saldo.")" />
         </section>
+        @if (_vencidos > 0 && Foco is not null && _recorte != RecorteDoEstoque.Vencendo)
+        {
+            <Aviso Tom="atencao" Texto="@($"{Plural.Contar(_vencidos, "lote venceu e ainda tem saldo", "lotes venceram e ainda têm saldo")}. Tire da prateleira e registre a perda em Movimentar.")">
+                <button type="button" class="link" @onclick="() => _recorte = RecorteDoEstoque.Vencendo">Ver quais</button>
+            </Aviso>
+        }
     }
     else if (Carregando && !_lido)
     {
@@ -57,10 +82,10 @@
             </div>
         }
 
-        @if (_aba == Aba.Itens && Foco == "compras")
+        @if (EhCompras)
         {
             <div class="cartao-titulo">
-                <div><h2>Para comprar</h2>
+                <div><h2>Para comprar agora</h2>
                     <p>@($"No mínimo, ou acabando em até {PrevisaoDoEstoque.DiasDeAlerta} dias pela saída média dos últimos {PrevisaoDoEstoque.DiasDeConsumo}.")</p></div>
             </div>
             @if (_naoVerificado || _previsaoFalhou)
@@ -115,8 +140,8 @@
                                         @if (TelaDoEstoque.EmEmbalagens(s, sugestao) is { } emb) { <span class="secundario">@emb</span> }
                                     </td>
                                     <td class="direita">
-                                        <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => Movimentar(s)"
-                                                title="Lançar a entrada da compra"><Icone Nome="estoque" />Movimentar</button>
+                                        <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => ReceberCompra(s.ItemId)"
+                                                title="Receber a compra deste item (dá para incluir outros na mesma nota)"><Icone Nome="entrada" />Receber</button>
                                     </td>
                                 </tr>
                             }
@@ -143,10 +168,6 @@
                 <Campo Rotulo="Buscar item, lote, fornecedor ou motivo" Classe="busca-larga">
                     <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Ex.: agulha, LT-2611" @bind:get="_buscaMov" @bind:set="BuscaMovMudou" @bind:event="oninput" maxlength="120" /></div>
                 </Campo>
-                <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Movimento)"
-                        title="@(PodeEditar ? "Entrada, saída de rotina ou perda de um item" : "Seu acesso não permite mexer no estoque.")"><Icone Nome="estoque" />Lançar movimento</button>
-                <button type="button" class="botao" disabled="@(!PodeEditar)" @onclick="() => Escolher(EscolhaDeItem.Contagem)"
-                        title="@(PodeEditar ? "Inventário: informar a quantidade contada na prateleira" : "Seu acesso não permite acertar o inventário.")"><Icone Nome="lista" />Contar estoque</button>
             </div>
             <Aviso Tom="erro" Texto="@_recusaMov" />
             @if (_atalhos.Count > 0)
@@ -184,7 +205,7 @@
                                 <th class="direita" style="width:120px">Movimento</th>
                                 <th>Detalhe</th>
                                 <th style="width:140px">Quem</th>
-                                <th class="direita" style="width:70px">Ações</th>
+                                <th class="direita" style="width:170px">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -201,13 +222,15 @@
                                     <td class="direita">
                                         <button type="button" class="botao mini icone" title="Extrato do item: todos os movimentos, com o saldo depois de cada um"
                                                 aria-label="Extrato do item" disabled="@(doItem is null)" @onclick="() => _extrato = doItem"><Icone Nome="historico" /></button>
+                                        <button type="button" class="botao mini" title="@(!PodeEditar ? SemAcesso : l.RecusaDoEstorno ?? "Desfazer com um movimento contrário; o histórico fica")"
+                                                disabled="@(!PodeEditar || l.RecusaDoEstorno is not null)" @onclick="() => Estornar(l)"><Icone Nome="devolver" />Estornar</button>
                                     </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">O sinal é o efeito no saldo: a contagem de inventário que achou a mais soma, a que achou a menos tira. Lançar movimento e Contar estoque pedem o item primeiro.</div>
+                <div class="rodape-lista">O sinal é o efeito no saldo: a contagem de inventário que achou a mais soma, a que achou a menos tira. Lançou errado? Estornar cria o movimento contrário e guarda o motivo.</div>
             }
         }
         else if (_aba == Aba.Itens)
@@ -304,12 +327,8 @@
                                                os dois botões dizem por quê; Editar (onde se reativa) e Extrato ficam à mão. *@
                                             <button type="button" class="botao mini primario" disabled="@(!PodeEditar || !s.Ativo)" @onclick="() => Movimentar(s)"
                                                     title="@(s.Ativo ? "Entrada, saída de rotina ou perda" : InativoNaoMovimenta)"><Icone Nome="estoque" />Movimentar</button>
-                                            @* Homologação 21/12/2026: os quatro eram ícones sem nome. Agora têm nome — na janela estreita
-                                               Extrato, Contar e Editar ficam no ícone (dica e nome acessível) e Excluir segue escrito. *@
-                                            <button type="button" class="botao mini" title="Extrato: todos os movimentos de @s.Nome, com o saldo depois de cada um" aria-label="Extrato de @s.Nome" @onclick="() => _extrato = s"><Icone Nome="historico" /><span class="rotulo-largo">Extrato</span></button>
-                                            <button type="button" class="botao mini" title="@(s.Ativo ? $"Inventário: informar a quantidade de {s.Nome} contada na prateleira" : InativoNaoMovimenta)" aria-label="Contar @s.Nome (inventário)" disabled="@(!PodeEditar || !s.Ativo)" @onclick="() => Inventariar(s)"><Icone Nome="lista" /><span class="rotulo-largo">Contar</span></button>
-                                            <button type="button" class="botao mini" title="@(s.Ativo ? $"Editar o cadastro de {s.Nome}" : $"Editar o cadastro de {s.Nome} — é aqui que se reativa o item")" aria-label="Editar o cadastro de @s.Nome" disabled="@(!PodeEditar)" @onclick="() => AbrirItem(s.ItemId)"><Icone Nome="editar" /><span class="rotulo-largo">Editar</span></button>
-                                            <button type="button" class="botao mini contorno-perigo" title="Excluir @s.Nome (só item sem movimentos; com movimentos, inative no cadastro)" aria-label="Excluir @s.Nome" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(s)"><Icone Nome="lixo" />Excluir</button>
+                                            @* 21/12/2026: um botão por linha e o resto em "Mais", com o nome de cada ação escrito no menu. *@
+                                            <button type="button" class="botao mini" aria-haspopup="menu" aria-label="Mais ações de @s.Nome" @onclick="e => AbrirMenu(s, e)">Mais<Icone Nome="abaixo" /></button>
                                         </div>
                                     </td>
                                 </tr>
@@ -317,7 +336,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">Itens com movimentação não se excluem: inative-os no cadastro para preservar o histórico. O saldo é a soma dos movimentos, e o Extrato mostra quais. Um lote vencido com saldo se tira do estoque com Movimentar, como perda.</div>
+                <div class="rodape-lista">Itens com movimentação não se excluem: inative-os no cadastro para preservar o histórico. O saldo é a soma dos movimentos, e o Extrato (em Mais) mostra quais. Um lote vencido com saldo se tira do estoque com Movimentar, como perda.</div>
             }
         }
         else if (_aba == Aba.Materiais)
@@ -429,8 +448,57 @@
             }
         }
     </section>
+
+    @if (EhCompras)
+    {
+        <section class="cartao lista-cartao">
+            <div class="cartao-titulo"><div><h2>Compras recebidas</h2><p>As notas dos últimos @DiasDeCompras dias. O pagamento fica em Contas a pagar.</p></div></div>
+            @if (_comprasFalhou)
+            {
+                <FalhaDeLeitura Titulo="Não foi possível ler as compras" Detalhe="@_erroCompras" AoTentarDeNovo="CarregarComprasAsync" />
+            }
+            else if (_compras is null)
+            {
+                <div class="cartao-corpo"><Esqueleto Altura="120" /></div>
+            }
+            else if (_compras.Count == 0)
+            {
+                <EstadoVazio Icone="nota" Titulo="Nenhuma compra no período" Descricao="Use Receber compra quando a mercadoria chegar: a nota inteira vira uma conta a pagar." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th style="width:110px">Recebida</th><th>Fornecedor e nota</th><th>Itens</th><th class="direita" style="width:140px">Valor</th><th style="width:140px">Quem</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in _compras)
+                            {
+                                <tr @key="c.ContaId">
+                                    <td class="nao-quebra">@Formato.Data(c.Data)</td>
+                                    <td><span class="principal">@c.Fornecedor</span>@if (c.Documento is { } doc) { <span class="secundario">@doc</span> }</td>
+                                    <td class="texto-secundario">@string.Join(", ", c.Itens)</td>
+                                    <td class="direita numero"><span class="principal">@TelaDoEstoque.Dinheiro(c.Valor)</span></td>
+                                    <td class="texto-secundario">@c.Quem</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
 </div>
 
+<MenuDeContexto TAcao="AcaoDoItem" Itens="_menu" X="_menuX" Y="_menuY" Rotulo="@($"Ações de {_menuDe?.Nome}")"
+                AoEscolher="EscolheuNoMenuAsync" AoFechar="() => _menu = null" />
+@if (_receber)
+{
+    <ReceberCompraForm Itens="_saldos" ItemInicial="_receberItem" AoFechar="() => _receber = false" AoConcluir="CompraRecebidaAsync" />
+}
+@if (_estorno is { } est)
+{
+    <EstornoEstoqueForm Linha="est" AoFechar="() => _estorno = null" AoConcluir="EstornadoAsync" />
+}
 @if (_item is { } item)
 {
     <ItemEstoqueForm ItemId="item.Id" AoFechar="() => _item = null" AoConcluir="ItemGravadoAsync" />
@@ -473,6 +541,44 @@
     /// com as abas Itens, Materiais e Custo. Com recorte, a barra interna some: nada de abas dentro de abas.
     /// </summary>
     [Parameter] public string? Foco { get; set; }
+
+    private bool EhCompras => Foco == "compras";
+    private bool MostraNumeros => _aba == Aba.Itens && !EhCompras && _recorteMov is null || Foco is null;
+    private const string SemAcesso = "Seu acesso não permite mexer no estoque.";
+
+    private (string Nome, string Frase) Titulo => Foco switch
+    {
+        "compras" => ("Compras", "O que está para acabar, quanto comprar e as notas que já chegaram."),
+        "movimentos" or "inventario" => ("Movimentos do estoque", "Tudo o que entrou, saiu, se perdeu ou foi acertado na contagem."),
+        "materiais" => ("Materiais dos atendimentos", "O que cada sessão usou, para a baixa do estoque."),
+        "custo" => ("Custo por sessão", "Quanto de insumo cada sessão gastou."),
+        _ => ("Estoque", "Materiais assistenciais, medicamentos e produtos de rotina. Acompanhe saldos, lotes, compras e consumos.")
+    };
+
+    // ---- Compras recebidas, o estorno e o menu da linha (21/12/2026) ----
+    private const int DiasDeCompras = 90;
+    private IReadOnlyList<CompraRecebida>? _compras;
+    private bool _comprasFalhou, _receber;
+    private string? _erroCompras;
+    private int _geracaoCompras;
+    private int? _receberItem;
+    private LinhaDoMovimento? _estorno;
+
+    private enum AcaoDoItem { Extrato, Contar, Editar, Excluir }
+    private IReadOnlyList<ItemDeMenu<AcaoDoItem>>? _menu;
+    private SaldoItemEstoque? _menuDe;
+    private double _menuX, _menuY;
+
+    /// <summary>As ações do Ctrl K de cada aba: só a aba que tem o botão atende.</summary>
+    protected override string[] AcoesDaTela => EhCompras ? ["receber-compra"] : _recorteMov is not null ? ["lancar-movimento", "contar-estoque"] : [];
+
+    protected override async Task AoPedirAcaoAsync(string acao)
+    {
+        // A lista de itens é a do formulário: quem chega pelo Ctrl K pode chegar antes dela.
+        if (!_lido) await CarregarAsync();
+        if (acao == "receber-compra") ReceberCompra(null);
+        else Escolher(acao == "contar-estoque" ? EscolhaDeItem.Contagem : EscolhaDeItem.Movimento);
+    }
 
     /// <summary>O chip da aba Estoque. A chave antiga escolhe o primeiro; depois é a pessoa.</summary>
     private RecorteDoEstoque _recorte = RecorteDoEstoque.Todos;
@@ -607,8 +713,93 @@
     {
         await CarregarAsync();
         await CarregarMovimentosAsync();
+        await CarregarComprasAsync();
         await CarregarCustosAsync();
         await CarregarMateriaisAsync();
+    }
+
+    // ==================== Compras ====================
+
+    private async Task CarregarComprasAsync()
+    {
+        if (!EhCompras) return;
+        var geracao = ++_geracaoCompras;
+        try
+        {
+            using var escopo = Escopo();
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            var lidas = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().ComprasRecebidasAsync(hoje.AddDays(-DiasDeCompras), hoje);
+            if (geracao != _geracaoCompras || Descartada) return;
+            _compras = lidas;
+            _comprasFalhou = false;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracaoCompras) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — compras recebidas não puderam ser lidas", ex);
+            _comprasFalhou = true;
+            _erroCompras = FalhaNaTela.Frase(ex);
+            _compras = null;
+        }
+    }
+
+    private void ReceberCompra(int? itemId)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "receber compras")) return;
+        _receberItem = itemId;
+        _receber = true;
+    }
+
+    private async Task CompraRecebidaAsync(decimal valor)
+    {
+        _receber = false;
+        Notificacoes.Sucesso($"Compra recebida. Uma conta de {TelaDoEstoque.Dinheiro(valor)} foi criada em Contas a pagar.");
+        await CarregarAsync();
+        await CarregarComprasAsync();
+    }
+
+    // ==================== Estorno e menu da linha ====================
+
+    private void Estornar(LinhaDoMovimento l)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "estornar um movimento do estoque")) return;
+        if (l.RecusaDoEstorno is { } recusa) { Notificacoes.Info(recusa); return; }
+        _estorno = l;
+    }
+
+    private async Task EstornadoAsync()
+    {
+        _estorno = null;
+        Notificacoes.Sucesso("Movimento estornado. O saldo já voltou.");
+        await CarregarAsync();
+        await CarregarMovimentosAsync();
+    }
+
+    private void AbrirMenu(SaldoItemEstoque s, MouseEventArgs e)
+    {
+        _menuDe = s;
+        (_menuX, _menuY) = (e.ClientX, e.ClientY);
+        var edita = PodeEditar ? null : SemAcesso;
+        _menu =
+        [
+            new(AcaoDoItem.Extrato, "Extrato do item", "historico"),
+            new(AcaoDoItem.Contar, "Contar (inventário)", "lista", edita ?? (s.Ativo ? null : InativoNaoMovimenta)),
+            new(AcaoDoItem.Editar, s.Ativo ? "Editar ou desativar" : "Editar ou reativar", "editar", edita),
+            new(AcaoDoItem.Excluir, "Excluir", "lixo", edita, Perigo: true, GrupoNovo: true)
+        ];
+    }
+
+    private Task EscolheuNoMenuAsync(AcaoDoItem acao)
+    {
+        if (_menuDe is not { } s) return Task.CompletedTask;
+        switch (acao)
+        {
+            case AcaoDoItem.Extrato: _extrato = s; break;
+            case AcaoDoItem.Contar: Inventariar(s); break;
+            case AcaoDoItem.Editar: AbrirItem(s.ItemId); break;
+            case AcaoDoItem.Excluir: return ExcluirAsync(s);
+        }
+        return Task.CompletedTask;
     }
 
     // ==================== Movimentos ====================
@@ -690,7 +881,7 @@
 
             IReadOnlyList<PrevisaoDeConsumo>? paraComprar = null;
             string? erroPrevisao = null;
-            if (Foco == "compras")
+            if (EhCompras)
             {
                 try
                 {
@@ -755,6 +946,7 @@
     /// </summary>
     private async Task CarregarCustosAsync()
     {
+        if (Foco is not (null or "custo")) return; // só a tela que mostra o custo o lê
         var geracao = ++_geracaoCustos;
         _erroCustoPeriodo = null;
         if (_custoFim < _custoInicio)
@@ -794,6 +986,7 @@
     /// </summary>
     private async Task CarregarMateriaisAsync()
     {
+        if (Foco is not (null or "materiais")) return;
         var geracao = ++_geracaoMateriais;
         // D58: período impossível é recusa de digitação, dita ao lado das datas — não falha de leitura.
         _avisoMateriais = PodeEditar

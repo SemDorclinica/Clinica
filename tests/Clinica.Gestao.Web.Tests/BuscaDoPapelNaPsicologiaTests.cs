@@ -25,6 +25,6 @@ public sealed class BuscaDoPapelNaPsicologiaTests
         var m = new MolduraDaGestao(v2 ? CatalogoDaGestao.EmbutidoV2() : CatalogoDaGestao.Embutido(), sessao, () => { })
             { NavegacaoV2 = v2 };
         m.TextoPesquisa = termo;
-        Assert.Contains(m.ResultadosPesquisa, r => (string?)r.Alvo == "consultorio-prescricoes");
+        Assert.Contains(m.ResultadosPesquisa, r => (r.Alvo as string) == "consultorio-prescricoes");
     }
 }

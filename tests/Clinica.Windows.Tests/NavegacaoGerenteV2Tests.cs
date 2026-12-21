@@ -157,7 +157,8 @@ public class NavegacaoGerenteV2Tests
         var antes = ItensDoGerente();
         var depois = NavegacaoGerenteV2.Aplicar(antes).ToDictionary(i => i.Chave);
         // Paciente e Atendimento: mesmo grupo, rótulo e sub-abas, na mesma ordem.
-        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento))
+        // Menos a tela que virou parte de outra (Substituidas: a chave abre o destino).
+        foreach (var a in antes.Where(i => i.Grupo is GrupoSidebar.Paciente or GrupoSidebar.Atendimento && !NavegacaoGerenteV2.Substituidas.ContainsKey(i.Chave)))
         {
             var d = depois[a.Chave];
             Assert.Equal(a.Grupo, d.Grupo);
@@ -167,13 +168,55 @@ public class NavegacaoGerenteV2Tests
             Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }
         // As telas da Agenda e da Minha agenda mantêm rótulo, permissão e sub-abas (só mudam de porta).
-        foreach (var a in antes.Where(i => i.Grupo == GrupoSidebar.Gestao))
+        foreach (var a in antes.Where(i => i.Grupo == GrupoSidebar.Gestao && i.Chave != "agenda" && !NavegacaoGerenteV2.Substituidas.ContainsKey(i.Chave)))
         {
             var d = depois[a.Chave];
             Assert.Equal(a.Rotulo, d.Rotulo);
             Assert.Equal(a.Requer, d.Requer);
             Assert.Equal(a.Abas.Select(x => (x.Rotulo, x.Chave)), d.Abas.Select(x => (x.Rotulo, x.Chave)));
         }
+        // 21/12/2026 (nova Gestão): o setor Agenda é a leitura da direção; o dia e a grade do balcão ficam no grupo
+        // Paciente do app, numa linha própria, com a mesma permissão de antes.
+        var agenda = depois["agenda"];
+        Assert.False(agenda.Oculto);
+        Assert.Equal(GrupoSidebar.Paciente, agenda.Grupo);
+        Assert.Equal("Agenda do dia", agenda.Rotulo);
+        Assert.Equal(antes.Single(i => i.Chave == "agenda").Requer, agenda.Requer);
+        Assert.Equal([("Dia", "fila"), ("Grade", ChavesSuite.AgendaRecepcao)], agenda.Abas.Select(x => (x.Rotulo, x.Chave)));
+    }
+
+    /// <summary>Nova Gestão (21/12/2026): os três setores da Operação com no máximo três abas, nas chaves combinadas.</summary>
+    [Theory]
+    [InlineData("v2-agenda", "ocupacao-agenda", "agenda-semana-equipe", "agenda-pendencias")]
+    [InlineData("v2-estoque", "estoque-saldos", "estoque-movimentos", "estoque-compras")]
+    [InlineData("v2-administracao", "pessoas-acessos", "configuracoes", "registros")]
+    public void Os_setores_da_Operacao_tem_tres_abas(string setor, string primeira, string segunda, string terceira)
+    {
+        string[] abas = [primeira, segunda, terceira];
+        Assert.Equal(abas, NavegacaoGerenteV2.Mapa.Single(d => d.Chave == setor).Abas.Select(a => a.Chave));
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente());
+        Assert.Equal(abas, depois.Single(i => i.Chave == setor).Abas.Select(a => a.Chave));
+    }
+
+    /// <summary>As colunas do menu não são uma segunda lista: cada setor do mapa está numa coluna, uma vez só.</summary>
+    [Fact]
+    public void As_quatro_colunas_cobrem_cada_setor_uma_vez()
+    {
+        Assert.Equal(["Direção", "Dinheiro", "Convênios e repasse", "Operação"], NavegacaoGerenteV2.Colunas.Select(c => c.Coluna).Distinct());
+        Assert.Equal(NavegacaoGerenteV2.Mapa.Select(d => d.Chave).Order(), NavegacaoGerenteV2.Colunas.Select(c => c.Setor).Order());
+        Assert.All(NavegacaoGerenteV2.Colunas, c => Assert.False(string.IsNullOrWhiteSpace(c.Descricao)));
+        Assert.Null(NavegacaoGerenteV2.ColunaDe("agenda"));
+    }
+
+    [Fact]
+    public void Toda_acao_do_Ctrl_K_abre_uma_tela_da_v2_e_todo_destino_existe()
+    {
+        var depois = NavegacaoGerenteV2.Aplicar(ItensDoGerente()).Select(i => i.Chave).ToHashSet();
+        Assert.All(NavegacaoGerenteV2.Acoes, a => Assert.Contains(a.Tela, depois));
+        Assert.Empty(NavegacaoGerenteV2.Acoes.GroupBy(a => a.Id).Where(g => g.Count() > 1));
+        Assert.All(NavegacaoGerenteV2.Substituidas.Values, destino => Assert.Contains(destino, depois));
+        // Destino nunca é outra tela que saiu (a chave antiga abre de uma vez só).
+        Assert.All(NavegacaoGerenteV2.Substituidas.Values, destino => Assert.False(NavegacaoGerenteV2.Substituidas.ContainsKey(destino)));
     }
 
     [Fact]

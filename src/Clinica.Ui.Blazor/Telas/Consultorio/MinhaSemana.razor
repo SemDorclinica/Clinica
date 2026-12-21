@@ -13,7 +13,7 @@
 @using System.Globalization
 @inherits TelaBase
 
-<div class="pagina con-semana @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina @(Embutida ? "embutida" : null) con-semana @(_carregando && _carregou ? "carregando" : null)">
     @* Recepção e gerência sem vínculo veem a SEMANA DA EQUIPE (R1-D24/R9-D1): o título não diz
        "minha" e o aviso de vincular o acesso não aparece — para elas não há nada a corrigir. Pela
        porta da equipe (SemanaDaEquipe), a direção com médico ligado também vê a equipe (D69). *@
@@ -180,6 +180,9 @@
     /// atende vê a clínica inteira mesmo com médico ligado ao acesso (D69). Pelo Clínico, falso.
     /// </summary>
     [Parameter] public bool EntradaDaEquipe { get; set; }
+
+    /// <summary>Dentro da página da equipe (SemanaDaEquipe): a margem é a de fora; o título continua o da página.</summary>
+    [Parameter] public bool Embutida { get; set; }
 
     protected override Task OnInitializedAsync()
     {

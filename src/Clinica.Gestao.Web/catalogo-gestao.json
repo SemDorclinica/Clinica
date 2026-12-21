@@ -157,6 +157,20 @@
     "componente": "ConfirmacoesDeAgenda"
    },
    {
+    "chave": "agenda-pendencias",
+    "rotulo": "Faltas e pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAgenda",
+     "VerProntuario"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FaltasEPendencias"
+   },
+   {
     "chave": "agenda-recepcao",
     "rotulo": "Agenda",
     "descricao": null,
@@ -315,10 +329,11 @@
     "rotulo": "Configurações da clínica",
     "descricao": null,
     "oculto": false,
-    "requer": [
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
      "GerenciarUsuarios"
     ],
-    "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ConfiguracoesDaClinica"
@@ -1658,6 +1673,20 @@
     "componente": "PedidosDaEnfermagem"
    },
    {
+    "chave": "pessoas-acessos",
+    "rotulo": "Pessoas e acessos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PessoasEAcessos"
+   },
+   {
     "chave": "plano-contas",
     "rotulo": "Plano de contas",
     "descricao": null,
@@ -1849,6 +1878,20 @@
      }
     ],
     "componente": null
+   },
+   {
+    "chave": "registros",
+    "rotulo": "Registros",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAuditoria",
+     "VerDocumentos"
+    ],
+    "perfilExclusivo": "Gerente",
+    "abas": [],
+    "componente": "Registros"
    },
    {
     "chave": "relacionamento",

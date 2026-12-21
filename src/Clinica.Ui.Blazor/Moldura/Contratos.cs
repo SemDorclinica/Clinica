@@ -19,9 +19,9 @@ namespace Clinica.Ui.Blazor.Moldura;
 
 /// <summary>
 /// Um item do menu do topo (uma tela, ou um item com abas). <paramref name="Contador"/>: o número ao lado do
-/// rótulo — quantos pacientes esperam resposta no "WhatsApp" (25/10); nulo = nenhum.
+/// rótulo — quantos pacientes esperam resposta no "WhatsApp" (25/10); nulo = nenhum. <paramref name="Coluna"/>: a área do item no menu em colunas da Gestão (21/12/2026); nulo = lista comum.
 /// </summary>
-public sealed record ItemDaBarra(string Chave, string Rotulo, string? Descricao, bool Ativo, string? Contador = null);
+public sealed record ItemDaBarra(string Chave, string Rotulo, string? Descricao, bool Ativo, string? Contador = null, string? Coluna = null);
 
 /// <summary>
 /// Uma entrada da barra do topo: ou um item DIRETO (a Recepção, com os principais à mostra),
@@ -30,6 +30,14 @@ public sealed record ItemDaBarra(string Chave, string Rotulo, string? Descricao,
 public sealed record GrupoDaBarra(string Rotulo, ItemDaBarra? Direto, IReadOnlyList<ItemDaBarra> Itens)
 {
     public bool Ativo => Direto?.Ativo ?? Itens.Any(i => i.Ativo);
+
+    /// <summary>
+    /// As colunas do submenu, na ordem em que aparecem ("Direção", "Dinheiro"…); vazio quando o submenu é a lista
+    /// comum. O item sem coluna de um menu em colunas vai para "Mais", no fim: nada some do menu.
+    /// </summary>
+    public IReadOnlyList<(string Titulo, IReadOnlyList<ItemDaBarra> Itens)> Colunas => Itens.All(i => i.Coluna is null) ? []
+        : Itens.GroupBy(i => i.Coluna ?? "Mais").OrderBy(g => g.Key == "Mais")
+            .Select(g => (g.Key, (IReadOnlyList<ItemDaBarra>)g.ToList())).ToList();
 
     /// <summary>
     /// O número da entrada: o do item direto, ou a SOMA dos itens do submenu (o submenu fechado não esconde a
@@ -54,8 +62,16 @@ public static class SetorDaBarra
 /// <summary>Uma aba da tela composta à vista ("Caixa" → Movimento, Fechamento…).</summary>
 public sealed record AbaDaTela(string Rotulo, bool Ativa);
 
-/// <summary>Uma linha da paleta de busca (Ctrl+F). <paramref name="Caminho"/> é o item pai quando o achado é uma aba.</summary>
-public sealed record ResultadoDaPesquisa(string Rotulo, string? Caminho, object Alvo);
+/// <summary>
+/// Uma linha da paleta de busca (Ctrl+F, Ctrl K). <paramref name="Caminho"/> é o item pai quando o achado é uma aba.
+/// <paramref name="Coluna"/> é a área do menu Gestão, à frente do caminho ("Operação › Estoque e compras").
+/// <paramref name="Acao"/>: a linha FAZ algo (abre o formulário); sai no grupo "Fazer", acima de "Ir para".
+/// </summary>
+public sealed record ResultadoDaPesquisa(string Rotulo, string? Caminho, object Alvo, string? Coluna = null, bool Acao = false)
+{
+    /// <summary>O caminho como a linha o mostra; nulo quando o achado é uma linha do próprio menu, sem área.</summary>
+    public string? CaminhoCompleto => Coluna is null ? Caminho : Caminho is null || Caminho == Rotulo ? Coluna : $"{Coluna} › {Caminho}";
+}
 
 /// <summary>Um aviso já exibido nesta sessão — a segunda via que o sino guarda.</summary>
 public sealed record AvisoDaSessao(string Texto, TomNotificacao Tom, string Hora);
@@ -114,6 +130,14 @@ public interface IMolduraDoApp
     /// repetir o nome do setor ativo. Quem não tem a v2 não precisa dizer nada: vale o padrão.
     /// </summary>
     bool NavegacaoV2 => false;
+
+    /// <summary>
+    /// A busca também FAZ (Ctrl K, "Ir para ou fazer"): há ações na lista. Sem isto, ela é a busca de telas de sempre.
+    /// </summary>
+    bool BuscaComAcoes => false;
+
+    /// <summary>O texto do campo de busca.</summary>
+    string RotuloDaBusca => BuscaComAcoes ? "Ir para ou fazer (Ctrl K)" : "Buscar tela (Ctrl+F)";
     string UsuarioRotulo { get; }
     string DataHoje { get; }
 

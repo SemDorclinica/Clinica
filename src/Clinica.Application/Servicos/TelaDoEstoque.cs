@@ -196,7 +196,7 @@ public static class TelaDoEstoque
         if (m.FatorConversao is > 1 or < 1)
             partes.Add($"{Quantidade(m.QuantidadeInformada ?? 0m)} {m.UnidadeInformada} × {Quantidade(m.FatorConversao.Value)} unidades");
         if (m.LancamentoFinanceiroId is { } conta) partes.Add($"compra vinculada à conta #{conta}");
-        if (m.Tipo == TipoMovimentoEstoque.Ajuste)
+        if (m.Tipo == TipoMovimentoEstoque.Ajuste && !EhEstorno(m))
             partes.Add(m.AjusteParaCima == true ? "contagem achou a mais" : "contagem achou a menos");
         return partes.Count == 0 ? "—" : string.Join(" · ", partes);
     }
@@ -353,14 +353,61 @@ public static class TelaDoEstoque
             var numero = m.Delta >= 0 ? $"+{Quantidade(m.Delta)}" : $"−{Quantidade(-m.Delta)}";
             linhas.Add(new LinhaDoMovimento(
                 m.Id, m.ItemEstoqueId, m.Data, item,
-                m.Tipo == TipoMovimentoEstoque.Ajuste ? "Inventário" : RotulosEnum.De(m.Tipo),
+                EhEstorno(m) ? "Estorno" : m.Tipo == TipoMovimentoEstoque.Ajuste ? "Inventário" : RotulosEnum.De(m.Tipo),
                 string.IsNullOrWhiteSpace(unidade) ? numero : $"{numero} {unidade}",
                 m.Delta >= 0, detalhe,
                 string.IsNullOrWhiteSpace(m.CriadoPor) ? "—" : m.CriadoPor!,
-                m.Tipo == TipoMovimentoEstoque.Perda));
+                m.Tipo == TipoMovimentoEstoque.Perda) { RecusaDoEstorno = RecusaDoEstorno(m, movimentos) });
         }
         return linhas;
     }
+
+    // ==================== Estorno e compras recebidas (21/12/2026) ====================
+
+    /// <summary>
+    /// O começo da observação do estorno: é ele que liga o acerto ao movimento desfeito (não há coluna para isso). Os
+    /// dois-pontos separam o #1 do #12.
+    /// </summary>
+    public static string InicioDoEstorno(int movimentoId) => $"{PrefixoDoEstorno}{movimentoId}:";
+    private const string PrefixoDoEstorno = "Estorno do movimento #";
+
+    public static bool EhEstorno(MovimentoEstoque m)
+        => m.Tipo == TipoMovimentoEstoque.Ajuste && m.Observacao?.StartsWith(PrefixoDoEstorno, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// Por que este movimento não se estorna (nulo quando pode), com a saída de cada caso. <paramref name="outros"/> são os
+    /// movimentos conhecidos do item: a tela passa os do período, e o serviço, todos.
+    /// </summary>
+    public static string? RecusaDoEstorno(MovimentoEstoque m, IEnumerable<MovimentoEstoque> outros)
+    {
+        if (EhEstorno(m)) return "Este já é um estorno. Se ele está errado, lance o movimento certo ou conte o estoque.";
+        if (m.LancamentoFinanceiroId is not null)
+            return "Esta entrada veio de uma compra com conta a pagar. Acerte a quantidade em Contar estoque e o valor em Contas a pagar.";
+        if (m.AtendimentoId is not null)
+            return "Este consumo é de uma sessão e entra no custo dela. Se a quantidade está errada, use Contar estoque.";
+        if (m.Data > DateOnly.FromDateTime(DateTime.Today)) return "Este movimento está com data futura. Corrija a data no Extrato do item.";
+        var inicio = InicioDoEstorno(m.Id);
+        return outros.Any(o => o.ItemEstoqueId == m.ItemEstoqueId && o.Observacao?.StartsWith(inicio, StringComparison.Ordinal) == true)
+            ? "Este movimento já foi estornado."
+            : null;
+    }
+
+    /// <summary>
+    /// As compras do período: as entradas que apontam para a mesma conta são UMA compra. O valor é o informado na nota
+    /// (quantidade × custo na embalagem digitada), o mesmo que virou a conta.
+    /// </summary>
+    public static IReadOnlyList<CompraRecebida> Compras(IEnumerable<MovimentoEstoque> movimentos)
+        => movimentos.Where(m => m.Tipo == TipoMovimentoEstoque.Entrada && m.LancamentoFinanceiroId is not null)
+            .GroupBy(m => m.LancamentoFinanceiroId!.Value)
+            .Select(g =>
+            {
+                var linhas = g.OrderBy(m => m.Id).ToList();
+                return new CompraRecebida(g.Key, linhas[0].Data, linhas[0].Fornecedor ?? "—", linhas[0].DocumentoEntrada,
+                    linhas.Select(m => $"{m.Item?.Nome ?? $"Item #{m.ItemEstoqueId}"} ({QuantidadeComUnidade(m.QuantidadeInformada ?? m.Quantidade, m.UnidadeInformada ?? m.Item?.Unidade ?? "un")})").ToList(),
+                    linhas.Sum(m => Math.Round((m.QuantidadeInformada ?? m.Quantidade) * (m.CustoInformado ?? m.CustoUnitario ?? 0m), 2, MidpointRounding.AwayFromZero)),
+                    string.IsNullOrWhiteSpace(linhas[0].CriadoPor) ? "—" : linhas[0].CriadoPor!);
+            })
+            .OrderByDescending(c => c.Data).ThenByDescending(c => c.ContaId).ToList();
 
     // ==================== Custo por sessão ====================
 
@@ -543,4 +590,8 @@ public enum RecorteDosMovimentos { Todos, Entradas, Saidas, Perdas, Inventario }
 /// <summary>Uma linha do registro de movimentos de todos os itens, já formatada.</summary>
 public sealed record LinhaDoMovimento(
     int MovimentoId, int ItemId, DateOnly Data, string Item, string Tipo, string Movimento, bool Acrescimo,
-    string Detalhe, string Quem, bool EhPerda);
+    string Detalhe, string Quem, bool EhPerda)
+{
+    /// <summary>Por que o botão Estornar está desligado; nulo quando dá para estornar.</summary>
+    public string? RecusaDoEstorno { get; init; }
+}
