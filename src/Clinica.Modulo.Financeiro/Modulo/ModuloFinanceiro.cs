@@ -192,8 +192,9 @@ public sealed class ModuloFinanceiro : IModuloApp
         new ItemMenuModulo
         {
             // 18/12/2026: o Repasse do mês (sessões × regra, pelo ATENDIMENTO) substitui a tela "Repasses"
-            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção).
-            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do m\u00EAs", Glifo = "\uE72D", Icone = "repasse",
+            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção). Desde 21/12/2026 a mesma
+            // tela tem os valores por profissional e o mês: o item diz "Repasse", como o título dela.
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse", Glifo = "\uE72D", Icone = "repasse",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
         // Regras de repasse (nov/2026): sem linha própria no menu. Desde 21/12/2026 as regras moram no

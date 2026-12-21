@@ -417,7 +417,7 @@ public sealed class ModuloGerente : IModuloApp
 
         new ItemMenuModulo
         {
-            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do mês", Glifo = "\uE716", Icone = "pessoas",
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse", Glifo = "\uE716", Icone = "pessoas",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 

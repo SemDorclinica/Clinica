@@ -1724,7 +1724,7 @@
    },
    {
     "chave": "repasse-do-mes",
-    "rotulo": "Repasse do mês",
+    "rotulo": "Repasse",
     "descricao": null,
     "oculto": false,
     "requer": [

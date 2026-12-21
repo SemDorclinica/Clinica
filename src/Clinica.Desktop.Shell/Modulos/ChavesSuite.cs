@@ -234,11 +234,10 @@ public static class ChavesSuite
     public const string PrecosParticular = "precos-particular";
 
     /// <summary>
-    /// Repasse médico — a tabela de regras de repasse (nov/2026). Tela do shell publicada pelo
-    /// Gerente (aba da Tabela de preços, onde a direção negocia o valor com o médico) e pelo
-    /// Financeiro (destino do botão "Regras de repasse" do Repasse do mês, onde se apura e paga).
-    /// Mora aqui pela razão do PrecosParticular: chave diferente faria o Gerente Geral mostrar a
-    /// tela duas vezes. A tela Blazor navega para ela pelo literal ("repasse-medico").
+    /// A chave antiga das Regras de repasse (nov/2026). Desde 21/12/2026 a tabela de regras saiu: os
+    /// valores por profissional e o mês moram numa tela só, "Repasse" (<c>repasse-do-mes</c>), e esta
+    /// chave, oculta no Gerente e no Financeiro, abre a MESMA tela para quem ainda a chama. Mora aqui
+    /// pela razão do PrecosParticular: chave diferente faria o Gerente Geral mostrar o item duas vezes.
     /// </summary>
     public const string RepasseMedico = "repasse-medico";
 
