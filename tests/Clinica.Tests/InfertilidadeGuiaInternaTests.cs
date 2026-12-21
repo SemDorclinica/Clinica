@@ -86,7 +86,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         InfertilidadeNaTela.Normalizar(false, "Geriatria").Should().BeNull("sem a marca, a guia não se grava");
         InfertilidadeNaTela.Normalizar(true, " psiquiatria ").Should().Be("Psiquiatria", "normaliza caixa e espaço");
         FluentActions.Invoking(() => InfertilidadeNaTela.Normalizar(true, null))
-            .Should().Throw<InvalidOperationException>().WithMessage("*escolha em qual guia*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*escolha como o atendimento é classificado*");
         FluentActions.Invoking(() => InfertilidadeNaTela.Normalizar(true, "Endocrinologia"))
             .Should().Throw<InvalidOperationException>("guia fora da lista não é aceita");
     }
@@ -94,16 +94,18 @@ public class InfertilidadeGuiaInternaTests : IDisposable
     [Fact]
     public void O_selo_diz_a_guia_e_a_dica_diz_que_e_controle_interno()
     {
-        InfertilidadeNaTela.Selo("Psiquiatria").Should().Be("Lançado na guia de Psiquiatria");
+        InfertilidadeNaTela.Selo("Psiquiatria").Should().Be("Classificado como Psiquiatria");
         InfertilidadeNaTela.DicaDoSelo("Psiquiatria").Should().Contain("controle interno");
         InfertilidadeNaTela.Selo(null).Should().BeNull();
         InfertilidadeNaTela.Selo(" ").Should().BeNull();
-        // No particular não há guia: o selo diz a classificação (QA do Design, dez/2026).
+        // Convênio ou particular, o selo diz a classificação, sem falar de guia (dez/2026).
         InfertilidadeNaTela.Selo("Ginecologia", particular: true).Should().Be("Classificado como Ginecologia");
-        InfertilidadeNaTela.DicaDoSelo("Ginecologia", particular: true).Should().Contain("não há guia");
+        InfertilidadeNaTela.DicaDoSelo("Ginecologia", particular: true).Should().Contain("particular").And.NotContainEquivalentOf("guia");
+        InfertilidadeNaTela.DicaDoSelo("Ginecologia").Should().NotContainEquivalentOf("guia");
+        InfertilidadeNaTela.Dica.Should().NotContainEquivalentOf("guia");
         // O cabeçalho do seletor: texto pronto, sem código vazando para a tela.
         InfertilidadeNaTela.Cabecalho(true).Should().Be("Classificar como");
-        InfertilidadeNaTela.Cabecalho(false).Should().Be(InfertilidadeNaTela.RotuloDaGuia);
+        InfertilidadeNaTela.Cabecalho(false).Should().Be("Classificar como");
     }
 
     [Fact]
@@ -183,7 +185,7 @@ public class InfertilidadeGuiaInternaTests : IDisposable
         var inicial = InfertilidadeNaTela.GuiaInicial("Infertilidade", Sexo.Masculino);
         inicial.Should().NotBeNull();
         FluentActions.Invoking(() => InfertilidadeNaTela.Normalizar(true, inicial))
-            .Should().Throw<InvalidOperationException>().WithMessage("*escolha em qual guia*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*escolha como o atendimento é classificado*");
     }
 
     [Fact]
@@ -262,10 +264,10 @@ public class InfertilidadeGuiaInternaTests : IDisposable
 
         var linha = AgendaDoDiaNaTela.Montar(
             DadosDaAgendaDoDia.Vazio(DateOnly.FromDateTime(Segunda)) with { Horarios = [lido] }, Segunda.AddHours(-1)).Single();
-        linha.SeloDaInfertilidade.Should().Be("Lançado na guia de Geriatria");
+        linha.SeloDaInfertilidade.Should().Be("Classificado como Geriatria");
         linha.Detalhe.Should().Contain("controle interno");
         GradeDaAgendaNaTela.Cartao(lido, new Dictionary<int, RespostaDeConfirmacao>())
-            .SeloDaInfertilidade.Should().Be("Lançado na guia de Geriatria");
+            .SeloDaInfertilidade.Should().Be("Classificado como Geriatria");
     }
 
     [Fact]

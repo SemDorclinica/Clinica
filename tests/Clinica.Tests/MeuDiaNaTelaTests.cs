@@ -118,9 +118,10 @@ public class MeuDiaNaTelaTests
         // Bateria leiga da homologação (dez/2026): o particular via "Lançado na guia de Ginecologia" na Minha agenda.
         var particular = MeuDiaNaTela.Linha(S(1, 8) with { InfertilidadeGuiaDe = "Ginecologia", Particular = true }, Hoje);
         Assert.Equal("Classificado como Ginecologia", particular.SeloDaInfertilidade);
-        Assert.Contains("não há guia", particular.DicaDaInfertilidade);
+        Assert.Contains("particular", particular.DicaDaInfertilidade);
+        Assert.DoesNotContain("guia", particular.DicaDaInfertilidade, StringComparison.OrdinalIgnoreCase);
 
         var convenio = MeuDiaNaTela.Linha(S(2, 9) with { InfertilidadeGuiaDe = "Ginecologia" }, Hoje);
-        Assert.Equal("Lançado na guia de Ginecologia", convenio.SeloDaInfertilidade);
+        Assert.Equal("Classificado como Ginecologia", convenio.SeloDaInfertilidade);
     }
 }

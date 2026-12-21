@@ -379,7 +379,7 @@ public static class AtendimentoDoBalcaoNaTela
         if (precisaResponderForma) l.Add("plano ou particular");
         if (!temModalidade) l.Add(marcar ? "o que foi pedido" : "o que foi feito");
         if (consultaSemEspecialidade) l.Add("especialidade");
-        if (infertilidadeSemGuia) l.Add("guia da infertilidade");
+        if (infertilidadeSemGuia) l.Add("classificar a infertilidade");
         if (casal.SemParceiro) l.Add("parceiro(a)");
         if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular, casal.Parceiro));
         if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular, casal.Titular));
@@ -403,7 +403,7 @@ public static class AtendimentoDoBalcaoNaTela
         if (consultaSemEspecialidade)
             return new(OndeFalta.Especialidade, "Falta: a especialidade da consulta", "Escolha a especialidade da consulta no passo 2.");
         if (infertilidadeSemGuia)
-            return new(OndeFalta.Infertilidade, "Falta: a guia da infertilidade", InfertilidadeNaTela.RecusaSemGuia);
+            return new(OndeFalta.Infertilidade, "Falta: classificar a infertilidade", InfertilidadeNaTela.RecusaSemGuia);
         // O CASAL (dez/2026, fatia 1b): escolhido "Casal", faltam o parceiro e a guia de cada um.
         if (casal is { SemParceiro: true })
             return new(OndeFalta.Casal, CasalNaTela.FaltaParceiroBotao, CasalNaAgenda.RecusaSemParceiro);
