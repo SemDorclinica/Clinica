@@ -17,7 +17,7 @@
 - **Cadastro abre em janela** (`Modal`, `CamadaDeJanelas`), nunca em gaveta; confirmação em
   `CamadaDeDialogos`; resultado em `PilhaDeNotificacoes`.
 
-### Gerente v2 (chave `GerenteV2Navegacao`, desligada por padrão)
+### Gerente v2 (chave `GerenteV2Navegacao`, ligada por padrão desde 21/12/2026; "desligado" volta ao menu antigo)
 
 A Direção, a Gestão e o Financeiro viram **um grupo só, Gestão**, em setores; Paciente, Atendimento e
 Relacionamento ficam como estão. A fonte única é `NavegacaoGerenteV2.Mapa` (o app lê dela, e o
@@ -247,7 +247,7 @@ O que passou a valer, e é conferido por `tools/verificar-suite.py` (checagens 1
 
 ## Gerente v2: um grupo só para Direção, Gestão e Finanças (17/12/2026, #15)
 
-Atrás da chave `GerenteV2Navegacao` (desligada por padrão), a barra do Gerente muda assim:
+Com a chave `GerenteV2Navegacao` (ligada por padrão desde 21/12/2026: vazia vale para todos, e só "desligado", "v1" ou "nao" voltam ao menu antigo), a barra do Gerente muda assim:
 
 - **Um grupo GESTÃO** (o rótulo que já existe; não há mais FINANCEIRO nem Direção, nem um segundo
   grupo com o nome Gestão) reúne o que era a Direção, as coisas de gerente e o Financeiro, em setores

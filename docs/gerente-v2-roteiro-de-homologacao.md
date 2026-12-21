@@ -13,9 +13,10 @@ de valor em nenhuma aba. Os nomes de setor e de aba abaixo são os do `Navegacao
 ## Visão geral
 
 **Mesa** (`Visão geral > Mesa`, commits `860d0954`, `f17ec13b`, `5e26b831`)
-- Conferir: o cartão "Guias a pedir ao paciente" bate com a aba Guias > Pendências e baixas. O cartão
-  "Guias por liberar" saiu, e o alerta de guia com prazo vencido também saiu da pauta.
-- Número real: some as guias de um mês que o paciente ainda precisa trazer e compare com a lista de Pendências.
+- Conferir (21/12/2026): a régua abre em "Previsão de recebimento em {mês}", com particular e convênio e o
+  que já entrou. Não há cartão de guias nem alerta de glosa; a pauta diz o setor (Entradas, Saídas...).
+- Número real: some o que entrou no mês e o particular que ainda vence até o fim do mês; some o convênio pelos
+  atendimentos × tabela cujo prazo cai neste mês e compare com a régua.
 - Não deve aparecer: "baixada", "validado (baixada)", "guia sem receita" ou alerta de prazo de guia.
 - Risco: o cartão depende da lista de Pendências; se ela falhar, o cartão mostra falha sozinho.
 

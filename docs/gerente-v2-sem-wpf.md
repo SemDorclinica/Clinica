@@ -28,8 +28,7 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Setor (mapa) | Chave | Tela | Tecnologia | Quem mais usa |
 |---|---|---|---|---|
 | Visão geral | `painel` (Mesa) | `MesaDaDirecao` | Blazor | — |
-| Visão geral | `gestao-pendencias` | `PendenciasDaMesa` | Blazor | — |
-| Visão geral | `gestao-circuito` | `CircuitoDaMesa` | Blazor | — |
+| Convênios (desde 21/12/2026) | `gestao-circuito` | `CircuitoDaMesa` | Blazor | — |
 | Visão geral | `indicadores` | `IndicadoresDaClinica` | Blazor | — |
 | Visão geral | `auditoria-atendimento` | `AuditoriaDoAtendimento` | Blazor | — |
 | Agenda | `fila` (Dia) | `AgendaDoDia` (Recepção) | Blazor | Recepção |
