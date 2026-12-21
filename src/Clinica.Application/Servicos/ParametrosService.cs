@@ -230,23 +230,12 @@ public sealed class ParametrosService
 
     // ---- Prazo antigo da "guia vencida" (dez/2026) ----
 
-    public const string ChaveDiasGuiaVencida = "DiasGuiaVencidaNaAgenda";
-
     /// <summary>
-    /// O prazo que acendia "Guia vencida" na agenda da Recepção. O aviso SAIU (21/12/2026, pedido
-    /// do dono: guia não é base de nada fora do Faturamento); a chave fica no banco e só a tela de
-    /// configurações do Faturamento ainda lê e grava este número. Nada na Recepção depende dele.
+    /// A chave do prazo que acendia "Guia vencida" na agenda da Recepção. O aviso e o campo saíram inteiros
+    /// (21/12/2026, o dono: "retire até os avisos de guias vencidas no sistema"); a linha fica no banco (nada
+    /// se apaga) e a chave só serve para o Histórico de alterações dizer o nome das mudanças antigas.
     /// </summary>
-    public async Task<int> ObterDiasGuiaVencidaAsync(CancellationToken ct = default)
-        => int.TryParse(await _repo.ObterConfiguracaoAsync(ChaveDiasGuiaVencida, ct), out var dias) && dias >= 1
-            ? dias
-            : AvisosDeVencido.DiasGuiaVencidaPadrao;
-
-    public async Task SalvarDiasGuiaVencidaAsync(int dias, CancellationToken ct = default)
-    {
-        await _repo.SalvarConfiguracaoAsync(ChaveDiasGuiaVencida, Math.Clamp(dias, 1, 365).ToString(), ct);
-        await _repo.SalvarAsync(ct);
-    }
+    public const string ChaveDiasGuiaVencida = "DiasGuiaVencidaNaAgenda";
 
     // ---- Guia no agendamento (parcela 70 — docs/guia-no-agendamento.md) ----
 

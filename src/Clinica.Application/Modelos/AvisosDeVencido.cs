@@ -81,27 +81,6 @@ public sealed record VencidosDosHorarios(
 /// </summary>
 public static class AvisosDeVencido
 {
-    /// <summary>
-    /// O padrão do antigo prazo da guia vencida. O aviso da agenda saiu (21/12/2026); o número fica só
-    /// porque a tela de Parâmetros do app de Faturamento ainda lê e grava o parâmetro.
-    /// </summary>
-    public const int DiasGuiaVencidaPadrao = 10;
-
-    /// <summary>
-    /// Lê o antigo prazo da guia vencida como a tela de Parâmetros do Faturamento o digitou: de 1 a 365
-    /// dias. Nulo + erro = recusa. Fica só para aquela tela (ver <see cref="DiasGuiaVencidaPadrao"/>).
-    /// </summary>
-    public static int? LerPrazo(string? texto, out string? erro)
-    {
-        if (int.TryParse(texto?.Trim(), out var dias) && dias is >= 1 and <= 365)
-        {
-            erro = null;
-            return dias;
-        }
-        erro = "Informe os dias da guia vencida entre 1 e 365.";
-        return null;
-    }
-
     /// <param name="horarios">Os horários da tela.</param>
     /// <param name="consultas">A consulta a renovar por horário (<c>ARenovarNosHorariosAsync</c>); NULA quando a leitura falhou.</param>
     public static VencidosDosHorarios Montar(

@@ -109,20 +109,6 @@ public class AvisosDeVencidoTests : IDisposable
         AvisosDeVencido.FraseDoResumo(VencidosDosHorarios.Nenhum, "hoje").Should().BeNull();
     }
 
-    [Theory]
-    [InlineData("10", 10)]
-    [InlineData(" 1 ", 1)]
-    [InlineData("365", 365)]
-    [InlineData("0", null)]
-    [InlineData("366", null)]
-    [InlineData("dez", null)]
-    [InlineData(null, null)]
-    public void Prazo_antigo_da_tela_do_Faturamento_vai_de_1_a_365(string? texto, int? esperado)
-    {
-        AvisosDeVencido.LerPrazo(texto, out var erro).Should().Be(esperado);
-        (erro is null).Should().Be(esperado is not null);
-    }
-
     // ===================== a Agenda do dia =====================
 
     [Fact]
