@@ -166,7 +166,7 @@ public sealed class DocumentoFinanceiroService
         // <paciente>" — o paciente não pagou nada. Quem pagou foi a operadora.
         if (ReceitaDeConvenio(lancamento))
             throw new InvalidOperationException(
-                "Esta receita é o pagamento do convênio pela guia, não do paciente: não há recibo ao paciente por ela.");
+                "Esta receita é o pagamento do convênio, não do paciente: não há recibo ao paciente por ela.");
 
         // A SEGUNDA VIA: o recibo vigente (no "de cada um" do casal, o de quem pagou).
         var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);
