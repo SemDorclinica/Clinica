@@ -90,6 +90,46 @@ public class PrevisaoPorOrigemTests
         p.Meses.Single(m => m.Mes == new DateOnly(2027, 1, 1)).Convenio.AEntrar.Should().Be(40m);
     }
 
+    /// <summary>
+    /// O que o paciente paga no balcão leva o convênio da ficha no lançamento. Contava como pagamento do convênio: apagava
+    /// a dívida dele e, no cartão, ainda somava de novo pelo depósito.
+    /// </summary>
+    [Fact]
+    public void O_que_o_paciente_do_convenio_paga_no_balcao_nao_e_pagamento_do_convenio_nem_conta_duas_vezes()
+    {
+        LancamentoFinanceiro DoPaciente(LancamentoFinanceiro l) { l.PacienteId = 9; l.ConvenioCodigo = "Unimed"; return l; }
+        var noCartao = DoPaciente(Pago(50m, new DateOnly(2026, 12, 3), FormaPagamento.CartaoCredito));
+        noCartao.PrevisaoRecebimento = new DateOnly(2027, 1, 2);
+        var semPrevisao = DoPaciente(Pago(20m, new DateOnly(2026, 12, 3), FormaPagamento.CartaoDebito));
+
+        var p = Montar(
+            [noCartao, semPrevisao, DoPaciente(Pago(30m, new DateOnly(2026, 12, 4))), DoPaciente(Conta(40m, new DateOnly(2026, 12, 20)))],
+            aDepositar: [Deposito(48m, new DateOnly(2027, 1, 2))],
+            atendimentos: [Sessao(1, "Unimed", 100m, new DateOnly(2026, 12, 28))]);
+
+        p.MesAtual.Convenio.Should().Be(new ParteDaPrevisao(0m, 100m), "o convênio não pagou nada");
+        p.MesAtual.Particular.Should().Be(new ParteDaPrevisao(30m, 40m));
+        p.MesAtual.Cartao.Should().Be(new ParteDaPrevisao(20m, 0m));
+        p.Meses.Single(m => m.Mes == new DateOnly(2027, 1, 1)).Cartao.AEntrar.Should().Be(48m);
+    }
+
+    /// <summary>A frase "acima/abaixo do mês passado" fica ao lado do que já entrou: as duas têm de contar do mesmo jeito.</summary>
+    [Fact]
+    public void O_que_entrou_se_compara_com_o_mesmo_trecho_do_mes_anterior_pela_mesma_conta()
+    {
+        var venda = Pago(900m, new DateOnly(2026, 11, 5), FormaPagamento.CartaoCredito);
+        venda.PrevisaoRecebimento = new DateOnly(2026, 12, 5);
+        var deposito = new DepositoConfirmado("Stone", new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 10), 52m, 2m, 50m, 1, []);
+
+        var p = Montar(
+            [venda, Pago(50m, new DateOnly(2026, 11, 15)), Pago(700m, new DateOnly(2026, 11, 16)), Pago(150m, new DateOnly(2026, 12, 2))],
+            depositados: [deposito]);
+
+        p.EntrouNoTrechoAnterior.Should().Be(100m, "até o dia 15, com o cartão pelo depósito");
+        p.VariacaoDoQueEntrou.Should().BeApproximately(0.5, 0.0001);
+        Montar([Pago(150m, new DateOnly(2026, 12, 2))]).VariacaoDoQueEntrou.Should().BeNull("sem base não há comparação");
+    }
+
     [Fact]
     public void Pagamento_a_mais_nao_apaga_o_que_o_convenio_deve_no_mes_que_vem()
     {

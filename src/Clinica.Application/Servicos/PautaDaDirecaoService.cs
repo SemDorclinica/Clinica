@@ -10,6 +10,9 @@ namespace Clinica.Application.Servicos;
 /// clínica com a lista das decisões em vigor. A lista é curta por construção, porque cada gravação tira as vencidas. Quem
 /// decidiu, o quê e por quê ficam na trilha de auditoria, gravados junto com a decisão. A regra é da
 /// <see cref="RegraDaPauta"/>, pura.
+///
+/// A lista é uma só para a clínica: cada gravação relê o registro com a trava da gestão na mão e só mexe no item dela.
+/// Sem isso, duas pessoas decidindo ao mesmo tempo perderiam a decisão de quem gravou primeiro, em silêncio.
 /// </summary>
 public sealed class PautaDaDirecaoService(IClinicaRepositorio repo)
 {
@@ -49,22 +52,32 @@ public sealed class PautaDaDirecaoService(IClinicaRepositorio repo)
     /// <summary>Desfaz a decisão: o item volta à pauta agora.</summary>
     public async Task TrazerDeVoltaAsync(ItemDaPauta item, DateOnly hoje, string operador, CancellationToken ct = default)
     {
-        var atuais = await LerAsync(ct);
-        if (atuais.All(d => d.Chave != item.Chave)) return;
-        await SalvarAsync(RegraDaPauta.Sem(atuais, item.Chave, hoje), "PautaTrazidaDeVolta", item.Titulo, operador, ct);
+        await MudarAsync(
+            atuais => atuais.Any(d => d.Chave == item.Chave) ? RegraDaPauta.Sem(atuais, item.Chave, hoje) : null,
+            "PautaTrazidaDeVolta", item.Titulo, operador, ct);
     }
 
     private static DecisaoDaPauta Nova(ItemDaPauta item, DateOnly hoje, string operador)
         => new(item.Chave, item.Titulo, RegraDaPauta.Retrato(item, hoje), item.Gravidade, hoje, operador);
 
-    private async Task GravarAsync(DecisaoDaPauta decisao, string acao, DateOnly hoje, CancellationToken ct)
-        => await SalvarAsync(RegraDaPauta.Com(await LerAsync(ct), decisao, hoje), acao,
+    private Task GravarAsync(DecisaoDaPauta decisao, string acao, DateOnly hoje, CancellationToken ct)
+        => MudarAsync(atuais => RegraDaPauta.Com(atuais, decisao, hoje), acao,
             $"{decisao.Titulo}: {RegraDaPauta.Frase(decisao)}", decisao.Quem, ct);
 
-    private async Task SalvarAsync(IReadOnlyList<DecisaoDaPauta> decisoes, string acao, string detalhe, string operador, CancellationToken ct)
-    {
-        await repo.SalvarConfiguracaoAsync(Chave, JsonSerializer.Serialize(decisoes), ct);
-        await repo.RegistrarAuditoriaAsync(new EventoAuditoria { Operador = operador, Acao = acao, Detalhe = detalhe }, ct);
-        await repo.SalvarAsync(ct);
-    }
+    /// <summary>
+    /// Lê, muda e grava numa transação só, com a trava da gestão. <paramref name="mudar"/> recebe o que está gravado AGORA;
+    /// nulo é "não há o que mudar", e nada é escrito.
+    /// </summary>
+    private Task MudarAsync(Func<IReadOnlyList<DecisaoDaPauta>, IReadOnlyList<DecisaoDaPauta>?> mudar,
+        string acao, string detalhe, string operador, CancellationToken ct)
+        => repo.ExecutarGestaoAtomicaAsync(async () =>
+        {
+            // O repositório guarda as configurações por alguns segundos, e gravar as esquece: a leitura abaixo vem do banco.
+            await repo.SalvarAsync(ct);
+            if (mudar(await LerAsync(ct)) is not { } novas) return false;
+            await repo.SalvarConfiguracaoAsync(Chave, JsonSerializer.Serialize(novas), ct);
+            await repo.RegistrarAuditoriaAsync(new EventoAuditoria { Operador = operador, Acao = acao, Detalhe = detalhe }, ct);
+            await repo.SalvarAsync(ct);
+            return true;
+        }, ct);
 }

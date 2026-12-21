@@ -150,7 +150,7 @@ public sealed record PainelDirecao(
     /// </summary>
     IReadOnlyList<string> NaoVerificados)
 {
-    /// <summary>O que entrou menos o que saiu no mês, realizado. BRUTO, como o resto do sistema.</summary>
+    /// <summary>A taxa de cartão descontada das entradas do mês.</summary>
     public decimal TaxasMes { get; init; }
 
     /// <summary>
@@ -398,7 +398,7 @@ public sealed class PainelDirecaoService
                     AssuntoDirecao.DepositoAtrasado,
                     Contar(recebiveis.QuantidadeAtrasada, "venda sem depósito", "vendas sem depósito"),
                     $"{Moeda(recebiveis.LiquidoAtrasado)} líquidos deveriam ter caído e não caíram. " +
-                    "Dinheiro de cartão que não entrou não aparece em nenhuma outra tela.",
+                    "Confira com a maquininha se o depósito foi feito.",
                     GravidadeDirecao.Perigo));
         }
         catch (Exception ex)

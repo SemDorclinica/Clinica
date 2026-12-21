@@ -74,6 +74,14 @@ public sealed record PrevisaoPorOrigem(
 
     public decimal AtrasadoAReceber => Atrasados.Sum(i => i.Valor);
 
+    /// <summary>O que entrou no mesmo trecho do mês anterior (do dia 1 até o mesmo dia), pela mesma conta de <see cref="MesDaPrevisao.Entrou"/>.</summary>
+    public decimal EntrouNoTrechoAnterior { get; init; }
+
+    /// <summary>O que já entrou no mês contra o mesmo trecho do mês anterior, em fração. Nula sem base.</summary>
+    public double? VariacaoDoQueEntrou => EntrouNoTrechoAnterior > 0m
+        ? (double)((MesAtual.Entrou - EntrouNoTrechoAnterior) / EntrouNoTrechoAnterior)
+        : null;
+
     /// <summary>
     /// As próximas semanas a partir de hoje, só com o que tem DATA. O convênio sem prazo cadastrado não tem, e fica de
     /// fora daqui (está no total do mês, com o aviso).
@@ -131,6 +139,13 @@ public static class RegraDaPrevisao
 
     private static bool EhCartao(LancamentoFinanceiro l) => l.FormaPagamento is FormaPagamento.CartaoCredito or FormaPagamento.CartaoDebito;
 
+    /// <summary>
+    /// Dinheiro que o CONVÊNIO paga ou deve, pela mesma regra de Contas (<see cref="DinheiroDaClinica.EhDeConvenio"/>). O
+    /// que o paciente paga no balcão leva o convênio da ficha dele no lançamento e continua sendo do paciente: contá-lo
+    /// aqui apagaria a dívida do convênio. O que passou no cartão é sempre cartão: já conta pelo depósito.
+    /// </summary>
+    private static bool DoConvenio(LancamentoFinanceiro l) => DinheiroDaClinica.EhDeConvenio(l) && !TemDeposito(l) && !EhCartao(l);
+
     public static PrevisaoPorOrigem Montar(
         DateOnly hoje,
         DinheiroDaPrevisao dinheiro,
@@ -145,7 +160,7 @@ public static class RegraDaPrevisao
         var realizados = dinheiro.Lancamentos.Where(l => l.Status == StatusLancamento.Realizado).ToList();
         var previstos = dinheiro.Lancamentos.Where(l => l.Status == StatusLancamento.Previsto).ToList();
         var recebidos = realizados.Where(l => l.Tipo == TipoLancamento.Entrada).ToList();
-        var pagosPeloConvenio = recebidos.Where(EntradaDoMes.EhDeConvenio).ToList();
+        var pagosPeloConvenio = recebidos.Where(DoConvenio).ToList();
 
         // O que ainda deve acontecer, com data (e o que já devia ter acontecido, separado no fim).
         var itens = new List<ItemDaPrevisao>();
@@ -158,7 +173,7 @@ public static class RegraDaPrevisao
                 itens.Add(new(TipoLancamento.Saida, null, data, l.Valor, ContasDaTela.Descricao(l), $"Conta a pagar, vence {Dia(data)}"));
                 continue;
             }
-            if (EntradaDoMes.EhDeConvenio(l) || l.CodigoFaturamentoId is not null || TemDeposito(l)) continue;
+            if (DoConvenio(l) || l.CodigoFaturamentoId is not null || TemDeposito(l)) continue;
             itens.Add(new(TipoLancamento.Entrada, OrigemDoRecebimento.Particular, data, l.Valor,
                 l.Paciente?.Nome is { Length: > 0 } nome ? nome : ContasDaTela.Descricao(l),
                 $"{(l.Paciente is null ? "Conta a receber" : ContasDaTela.Descricao(l))}, vence {Dia(data)}"));
@@ -178,26 +193,30 @@ public static class RegraDaPrevisao
         var aVir = itens.Where(i => i.Data >= hoje).OrderBy(i => i.Data).ThenByDescending(i => i.Valor).ToList();
         var atrasados = itens.Where(i => i.Data < hoje).ToList();
 
+        // O que já entrou num período, por origem: a mesma conta para o mês inteiro e para o trecho do mês anterior.
+        (decimal Particular, decimal Cartao, decimal Convenio) EntrouEm(Func<DateOnly, bool> noPeriodo)
+        {
+            var entradas = recebidos.Where(l => noPeriodo(l.DataPagamento ?? l.Data)).ToList();
+            return (
+                entradas.Where(l => !DoConvenio(l) && !TemDeposito(l) && !EhCartao(l)).Sum(l => l.Valor),
+                dinheiro.Depositados.Where(d => noPeriodo(d.Creditado)).Sum(d => d.Liquido)
+                    + entradas.Where(l => !TemDeposito(l) && EhCartao(l)).Sum(l => l.Valor - (l.ValorTaxa ?? 0m)),
+                entradas.Where(DoConvenio).Sum(l => l.Valor));
+        }
+
         var meses = Enumerable.Range(-mesesAtras, mesesAtras + 1 + mesesAFrente).Select(i =>
         {
             var mes = PrimeiroDia(hoje).AddMonths(i);
             bool NoMes(DateOnly? d) => d is { } x && x.Year == mes.Year && x.Month == mes.Month;
             var atual = i == 0;
-            var entradas = recebidos.Where(l => NoMes(l.DataPagamento ?? l.Data)).ToList();
-            var deCartaoNoDia = entradas.Where(l => !EntradaDoMes.EhDeConvenio(l) && !TemDeposito(l) && EhCartao(l)).ToList();
+            var entrou = EntrouEm(d => NoMes(d));
             var doMes = aVir.Where(x => NoMes(x.Data)).Concat(atual ? semPrazo : []).ToList();
             decimal AEntrar(OrigemDoRecebimento o) => doMes.Where(x => x.Origem == o).Sum(x => x.Valor);
             return new MesDaPrevisao(
                 mes,
-                new ParteDaPrevisao(
-                    entradas.Where(l => !EntradaDoMes.EhDeConvenio(l) && !TemDeposito(l) && !EhCartao(l)).Sum(l => l.Valor),
-                    AEntrar(OrigemDoRecebimento.Particular)),
-                new ParteDaPrevisao(
-                    dinheiro.Depositados.Where(d => NoMes(d.Creditado)).Sum(d => d.Liquido) + deCartaoNoDia.Sum(l => l.Valor - (l.ValorTaxa ?? 0m)),
-                    AEntrar(OrigemDoRecebimento.Cartao)),
-                new ParteDaPrevisao(
-                    pagosPeloConvenio.Where(l => NoMes(l.DataPagamento ?? l.Data)).Sum(l => l.Valor),
-                    AEntrar(OrigemDoRecebimento.Convenio)),
+                new ParteDaPrevisao(entrou.Particular, AEntrar(OrigemDoRecebimento.Particular)),
+                new ParteDaPrevisao(entrou.Cartao, AEntrar(OrigemDoRecebimento.Cartao)),
+                new ParteDaPrevisao(entrou.Convenio, AEntrar(OrigemDoRecebimento.Convenio)),
                 realizados.Where(l => l.Tipo == TipoLancamento.Saida && NoMes(l.DataPagamento ?? l.Data)).Sum(l => l.Valor),
                 doMes.Where(x => x.Tipo == TipoLancamento.Saida).Sum(x => x.Valor),
                 doMes.Where(x => x.Tipo == TipoLancamento.Entrada).ToList())
@@ -207,12 +226,19 @@ public static class RegraDaPrevisao
             };
         }).ToList();
 
+        // Mês mais curto: AddMonths já para no último dia dele.
+        var (trechoDe, trechoAte) = (PrimeiroDia(hoje).AddMonths(-1), hoje.AddMonths(-1));
+        var trecho = EntrouEm(d => d >= trechoDe && d <= trechoAte);
+
         return new PrevisaoPorOrigem(
             hoje,
             meses,
             atrasados.Where(i => i.Tipo == TipoLancamento.Entrada).OrderByDescending(i => i.Valor).ToList(),
             atrasados.Where(i => i.Tipo == TipoLancamento.Saida).Sum(i => i.Valor),
-            aVir);
+            aVir)
+        {
+            EntrouNoTrechoAnterior = trecho.Particular + trecho.Cartao + trecho.Convenio
+        };
     }
 
     /// <summary>

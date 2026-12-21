@@ -30,6 +30,8 @@ public static class MesaDaDirecaoNaTela
     /// </summary>
     public static IReadOnlyList<ItemDaPauta> Pauta(PainelDirecao p) =>
         p.Alertas
+            // A conferência do caixa do dia saiu da Gestão (21/12/2026): o item ficaria sem tela que o resolva.
+            .Where(a => a.Assunto != AssuntoDirecao.CaixaNaoConferido)
             .Select((a, i) => (a, i))
             .OrderByDescending(x => x.a.Gravidade)
             .ThenBy(x => x.i)
@@ -57,7 +59,7 @@ public static class MesaDaDirecaoNaTela
         // "Pacientes devendo" abre Contas no lado do que entra, onde a conta vencida se baixa, adia ou cancela.
         AssuntoDirecao.ContasVencidas => ("contas", "Ver contas", Contas),
         AssuntoDirecao.PacientesDevendo => ("contas-receber", "Ver contas a receber", Contas),
-        AssuntoDirecao.DepositoAtrasado => ("recebiveis", "Ver recebíveis", Contas),
+        AssuntoDirecao.DepositoAtrasado => ("contas-conferir", "Conferir depósitos", Contas),
         AssuntoDirecao.CaixaNaoConferido => ("fechamento-caixa", "Fechar caixa", Contas),
         AssuntoDirecao.MetaEmRisco => ("indicadores-metas", "Ver metas", "Resultados"),
         AssuntoDirecao.OrcamentoEstourado => ("resultado", "Ver o teto", "Resultados"),

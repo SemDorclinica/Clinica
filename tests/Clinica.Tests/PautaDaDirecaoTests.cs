@@ -147,6 +147,39 @@ public sealed class PautaDaDirecaoServiceTests : IDisposable
         (await _pauta.LerAsync()).Should().ContainSingle().Which.Chave.Should().Be(Estoque.Chave);
     }
 
+    /// <summary>
+    /// Duas pessoas com a Visão geral aberta: a segunda leu a lista ANTES da primeira gravar, e ainda a tem guardada. As
+    /// duas decisões ficam. Antes, a segunda regravava a lista velha e a decisão da primeira sumia sem aviso.
+    /// </summary>
+    [Fact]
+    public async Task Duas_pessoas_decidindo_ao_mesmo_tempo_nao_apagam_a_decisao_uma_da_outra()
+    {
+        await using var outroDb = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
+        var bia = new PautaDaDirecaoService(new ClinicaRepositorio(outroDb));
+        (await bia.LerAsync()).Should().BeEmpty();
+
+        await _pauta.AdiarAsync(Devendo, Hoje.AddDays(7), Hoje, "ana");
+        await bia.DispensarAsync(Estoque, "compra já feita", Hoje, "bia");
+        (await bia.LerAsync()).Select(d => d.Quem).Should().BeEquivalentTo("ana", "bia");
+
+        // E o desfazer com a lista velha na mão tira só o item dele.
+        await _pauta.LerAsync();
+        await bia.TrazerDeVoltaAsync(Estoque, Hoje, "bia");
+        await _pauta.AdiarAsync(Devendo, Hoje.AddDays(9), Hoje, "ana");
+        (await bia.LerAsync()).Should().NotContain(d => d.Chave == Estoque.Chave);
+        await using var leitura = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
+        (await new PautaDaDirecaoService(new ClinicaRepositorio(leitura)).LerAsync())
+            .Should().ContainSingle().Which.AdiadoAte.Should().Be(Hoje.AddDays(9));
+    }
+
+    [Fact]
+    public async Task Trazer_de_volta_o_que_ja_voltou_nao_escreve_nada()
+    {
+        await _pauta.TrazerDeVoltaAsync(Devendo, Hoje, "ana");
+        (await _db.Auditoria.CountAsync()).Should().Be(0);
+        (await _db.Configuracoes.AnyAsync(c => c.Chave == PautaDaDirecaoService.Chave)).Should().BeFalse();
+    }
+
     [Fact]
     public async Task Sem_data_valida_ou_sem_motivo_nada_e_gravado()
     {
