@@ -62,7 +62,7 @@ public sealed class FormulariosDoConsultorioBlazorTests : IClassFixture<BancoDas
             .Add(x => x.Telefone, "(21) 99999-0001")
             .Add(x => x.AoFechar, m => mudou = m));
         Assentar(corte);
-        Assert.Contains("1 conta(s) vencida(s)", corte.Markup);
+        Assert.Contains("1 conta vencida", corte.Markup);
         Assert.Contains("vencida há 30 dias", corte.Markup);
 
         // A forma é escolhida na LINHA e viaja até o recebimento.

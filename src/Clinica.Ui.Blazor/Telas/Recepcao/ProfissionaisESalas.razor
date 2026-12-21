@@ -42,14 +42,14 @@
     {
         <section class="kpis" aria-label="Resumo da equipe">
             <Kpi Rotulo="Profissionais ativos" Valor="@p.Ativos.ToString()" Icone="pessoas" Tom="neutro"
-                 Nota="@(p.Inativos == 0 ? "Ninguém inativo." : $"{p.Inativos} inativo(s) — o histórico fica preservado.")" />
+                 Nota="@(p.Inativos == 0 ? "Ninguém inativo." : $"{Plural.Contar(p.Inativos, "inativo", "inativos")} — o histórico fica preservado.")" />
             <Kpi Rotulo="Com horário cadastrado" Valor="@($"{p.ComJornada} de {p.Ativos}")" Icone="relogio" Tom="neutro"
                  Nota="Sem horário, a agenda aceita qualquer dia e hora (não é erro)." />
             <Kpi Rotulo="Assinam com e-CPF" Valor="@($"{p.ComCpf} de {p.Ativos}")" Icone="cadeado" Tom="neutro"
                  Nota="Com CPF no cadastro — é ele que confere o certificado." />
             <Kpi Rotulo="Agenda fechada" Valor="@p.AgendaFechada.ToString()" Icone="calendario"
                  Tom="@(p.SessoesARemarcar > 0 ? "aviso" : "neutro")" ClasseValor="@(p.SessoesARemarcar > 0 ? "tom-aviso" : null)"
-                 Nota="@(p.SessoesARemarcar > 0 ? $"{p.SessoesARemarcar} sessão(ões) marcada(s) dentro — remarque." : p.AgendaFechada == 0 ? "Nada fechado daqui para a frente." : "Nada marcado dentro dos fechamentos.")" />
+                 Nota="@(p.SessoesARemarcar > 0 ? $"{Plural.Contar(p.SessoesARemarcar, "sessão marcada", "sessões marcadas")} dentro — remarque." : p.AgendaFechada == 0 ? "Nada fechado daqui para a frente." : "Nada marcado dentro dos fechamentos.")" />
         </section>
     }
     else if (Carregando && !_lido)
@@ -90,7 +90,7 @@
                 </div>
                 @if (Filtrado)
                 {
-                    <span class="resumo-filtro">@Profissionais.Count de @_profissionais.Count profissional(is)</span>
+                    <span class="resumo-filtro">@Profissionais.Count de @Plural.Contar(_profissionais.Count, "profissional", "profissionais")</span>
                 }
             </div>
 
@@ -227,7 +227,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">@($"{_painel?.SalasAtivas ?? 0} sala(s) ativa(s), {_painel?.VagasSimultaneas ?? 0} atendimento(s) ao mesmo tempo no total.") A capacidade decide quando a agenda avisa choque de sala: numa sala com duas macas, duas sessões no mesmo horário são rotina.</div>
+                <div class="rodape-lista">@($"{Plural.Contar(_painel?.SalasAtivas ?? 0, "sala ativa", "salas ativas")}, {Plural.Contar(_painel?.VagasSimultaneas ?? 0, "atendimento", "atendimentos")} ao mesmo tempo no total.") A capacidade decide quando a agenda avisa choque de sala: numa sala com duas macas, duas sessões no mesmo horário são rotina.</div>
             }
         }
         else
@@ -522,7 +522,7 @@
         await CarregarAsync();
         if (marcadosDentro.Count > 0)
             await Dialogos.AvisoAsync("Agenda fechada — mas já havia sessão marcada",
-                $"{marcadosDentro.Count} sessão(ões) estão marcadas dentro do período fechado. Elas continuam na agenda: remarque com o paciente (ou use «Empurrar sessões»).\n\n"
+                (marcadosDentro.Count == 1 ? "1 sessão está marcada dentro do período fechado. Ela continua" : $"{marcadosDentro.Count} sessões estão marcadas dentro do período fechado. Elas continuam") + " na agenda: remarque com o paciente (ou use «Empurrar sessões»).\n\n"
                 + string.Join("\n", marcadosDentro));
         else
             Notificacoes.Sucesso("Agenda fechada no período.");
@@ -556,11 +556,11 @@
             if (r.Vazio)
                 Notificacoes.Info("Não havia sessão a remarcar dentro do período.");
             else if (r.TudoRemarcado)
-                Notificacoes.Sucesso($"{r.Remarcados.Count} sessão(ões) empurradas em {dias} dia(s).");
+                Notificacoes.Sucesso($"{Plural.Contar(r.Remarcados.Count, "sessão empurrada", "sessões empurradas")} em {Plural.Contar(dias, "dia", "dias")}.");
             else
                 // As recusadas aparecem uma a uma: "3 não deram" mandaria procurar quais são.
                 await Dialogos.AvisoAsync("Nem todas puderam ser empurradas",
-                    $"{r.Remarcados.Count} sessão(ões) foram remarcadas.\n\n{r.Recusados.Count} ficaram como estavam:\n"
+                    $"{Plural.Contar(r.Remarcados.Count, "sessão remarcada", "sessões remarcadas")}.\n\n{Plural.Contar(r.Recusados.Count, "ficou como estava", "ficaram como estavam")}:\n"
                     + string.Join("\n", r.Recusados.Select(x => $"· {x.Sessao.Paciente?.Nome ?? "paciente"} — {x.Sessao.DataHora:dd/MM HH:mm}: {x.Motivo}")));
         }
         catch (Exception ex)

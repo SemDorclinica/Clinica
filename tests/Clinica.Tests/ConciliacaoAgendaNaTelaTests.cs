@@ -68,8 +68,8 @@ public class ConciliacaoAgendaNaTelaTests
         var c = new ConciliacaoDaAgenda([Parado(), Parado(Sessao("1"))],
             [new HorarioOrfao(3, "Ana", Quando, null, 4)], vazia.Desde, vazia.Ate);
         ConciliacaoAgendaNaTela.Resumo(c).Should().Be(
-            "2 horário(s) parado(s) — 1 com sessão já lançada no dia, 1 sem sessão nenhuma."
-            + " E 1 horário(s) marcado(s) como realizados SEM atendimento.");
+            "2 horários parados — 1 com sessão já lançada no dia, 1 sem sessão nenhuma."
+            + " E 1 horário marcado como realizado SEM atendimento.");
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class ConciliacaoAgendaNaTelaTests
         var at = new Atendimento { Numero = "2026/0044" };
         at.Codigos.Add(new CodigoFaturamento());
         at.Codigos.Add(new CodigoFaturamento());
-        ConciliacaoAgendaNaTela.DesfechoLancamento(at, []).Should().Be("Atendimento nº 2026/0044 lançado com 2 código(s).");
+        ConciliacaoAgendaNaTela.DesfechoLancamento(at, []).Should().Be("Atendimento nº 2026/0044 lançado com 2 códigos.");
         ConciliacaoAgendaNaTela.DesfechoSubstituicao(Sessao("2026/0012"), ["Guia suspensa."])
             .Should().Be("Horário encerrado pela sessão nº 2026/0012. Guia suspensa.");
     }

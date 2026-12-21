@@ -1,6 +1,7 @@
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -224,8 +225,8 @@ public static class ConfirmacoesNaTela
         if (linhas.Count == 0) return "Nenhuma sessão gerada para este dia. Clique em \"Gerar rodada\".";
         var semTelefone = linhas.Count(l => !l.TemTelefone);
         var porSms = linhas.Count(l => l.PeloSms);
-        return $"{linhas.Count} sessão(ões)"
-               + (porSms > 0 ? $" · {porSms} avisada(s) por SMS" : string.Empty)
+        return Plural.Contar(linhas.Count, "sessão", "sessões")
+               + (porSms > 0 ? $" · {Plural.Contar(porSms, "avisada", "avisadas")} por SMS" : string.Empty)
                + (semTelefone > 0 ? $" · {semTelefone} SEM TELEFONE no cadastro." : ".");
     }
 
@@ -268,9 +269,9 @@ public static class ConfirmacoesNaTela
         => naGeracao is not null && naGeracao == agora;
 
     public static string ResultadoDaGeracao(int gerados, int jaExistiam) => gerados > 0
-        ? $"{(gerados == 1 ? "1 sessão" : $"{gerados} sessões")} para avisar." + (jaExistiam > 0 ? $" {jaExistiam} já estavam na rodada." : string.Empty)
+        ? $"{(gerados == 1 ? "1 sessão" : $"{gerados} sessões")} para avisar." + (jaExistiam > 0 ? $" {jaExistiam} já {Plural.Palavra(jaExistiam, "estava", "estavam")} na rodada." : string.Empty)
         : jaExistiam > 0
-            ? $"Nada novo — as {jaExistiam} sessão(ões) do dia já estavam na rodada."
+            ? (jaExistiam == 1 ? "Nada novo — a sessão do dia já estava na rodada." : $"Nada novo — as {jaExistiam} sessões do dia já estavam na rodada.")
             : "Nenhuma sessão marcada para este dia.";
 
     private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");

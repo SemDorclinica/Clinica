@@ -230,5 +230,5 @@ public static class DetalheDoAtendimentoNaTela
             ? $"Nenhum atendimento com o número \"{termo}\", em nenhuma data."
             : achados >= teto
                 ? $"Os {teto} mais recentes com \"{termo}\" no número — em qualquer data. Digite mais dígitos para afinar."
-                : $"{achados} atendimento(s) com \"{termo}\" no número, em qualquer data.";
+                : $"{Plural.Contar(achados, "atendimento", "atendimentos")} com \"{termo}\" no número, em qualquer data.";
 }

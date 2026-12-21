@@ -87,7 +87,7 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Equal([LancamentosNaTela.Todos, "Ana", "Bruno"], opcoes);
         Assert.Equal(LancamentosNaTela.Todos, LancamentosNaTela.Preservar("Carla", opcoes));
         Assert.Equal("Ana", LancamentosNaTela.Preservar("Ana", opcoes));
-        Assert.Equal("1 de 2 atendimento(s)", LancamentosNaTela.Resumo(1, 2));
+        Assert.Equal("1 de 2 atendimentos", LancamentosNaTela.Resumo(1, 2));
     }
 
     [Fact]
@@ -153,8 +153,8 @@ public sealed class RecepcaoBlazorNaTelaTests
     [Fact]
     public void Resumo_e_vazio_dizem_quando_esta_filtrado()
     {
-        Assert.Equal("3 de 90 paciente(s) no filtro · 5 precisam renovar no total.", ConsultasNaTela.Resumo(3, 90, 5, filtroAtivo: true));
-        Assert.Equal("90 paciente(s) — nenhum precisa renovar hoje.", ConsultasNaTela.Resumo(90, 90, 0, false));
+        Assert.Equal("3 de 90 pacientes no filtro · 5 precisam renovar no total.", ConsultasNaTela.Resumo(3, 90, 5, filtroAtivo: true));
+        Assert.Equal("90 pacientes — nenhum precisa renovar hoje.", ConsultasNaTela.Resumo(90, 90, 0, false));
         Assert.Equal("Nenhum paciente de convênio com consulta renovável.", ConsultasNaTela.Resumo(0, 0, 0, false));
         Assert.Contains("filtro", ConsultasNaTela.VazioDescricao(true));
         Assert.DoesNotContain("filtro", ConsultasNaTela.VazioDescricao(false));
@@ -221,7 +221,7 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Equal("—", VisaoGeralDaAgendaNaTela.LivreTexto(sem));
         Assert.Equal("1 sem horário de atendimento cadastrado", VisaoGeralDaAgendaNaTela.OcupacaoDetalhe(sem));
         Assert.Equal("Cadastre os horários de atendimento para calcular", VisaoGeralDaAgendaNaTela.LivreDetalhe(sem));
-        Assert.StartsWith("2 atendimento(s) fora do horário de atendimento", VisaoGeralDaAgendaNaTela.TextoForaDaJornada(sem));
+        Assert.StartsWith("2 atendimentos fora do horário de atendimento", VisaoGeralDaAgendaNaTela.TextoForaDaJornada(sem));
         Assert.Equal(0, VisaoGeralDaAgendaNaTela.Fracao(null));
         Assert.Equal(1, VisaoGeralDaAgendaNaTela.Fracao(130m));
     }

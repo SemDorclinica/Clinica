@@ -818,7 +818,7 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         int quantas;
         using (var escopo = Escopo())
             quantas = await escopo.ServiceProvider.GetRequiredService<AgendaService>().CancelarSerieAsync(serieId, Operador);
-        Notificacoes.Info($"{quantas} sessão(ões) da série canceladas.");
+        Notificacoes.Info(quantas == 1 ? "1 sessão da série cancelada." : $"{quantas} sessões da série canceladas.");
         await FecharMudandoAsync();
     }, "cancelamento da série");
 }

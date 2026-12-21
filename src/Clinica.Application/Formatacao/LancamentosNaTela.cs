@@ -216,7 +216,7 @@ public static class LancamentosNaTela
 
     /// <summary>"12 horário(s) marcado(s)" ou "3 de 12" com filtro.</summary>
     public static string ResumoMarcacoes(int mostradas, int carregadas)
-        => mostradas == carregadas ? $"{mostradas} horário(s) marcado(s)" : $"{mostradas} de {carregadas} horário(s) marcado(s)";
+        => mostradas == carregadas ? Plural.Contar(mostradas, "horário marcado", "horários marcados") : $"{mostradas} de {Plural.Contar(carregadas, "horário marcado", "horários marcados")}";
 
     /// <summary>"por Ana às 14:32".</summary>
     public static string DescreverLancamento(Atendimento atendimento)
@@ -251,7 +251,7 @@ public static class LancamentosNaTela
 
     /// <summary>"27 atendimento(s)" ou "8 de 27" quando algum filtro está ligado.</summary>
     public static string Resumo(int mostradas, int carregadas)
-        => mostradas == carregadas ? $"{mostradas} atendimento(s)" : $"{mostradas} de {carregadas} atendimento(s)";
+        => mostradas == carregadas ? Plural.Contar(mostradas, "atendimento", "atendimentos") : $"{mostradas} de {Plural.Contar(carregadas, "atendimento", "atendimentos")}";
 
     /// <summary>
     /// "27 atendimento(s) · 19 paciente(s)" (nov/2026, pedido da gerência: "os pacientes
@@ -259,7 +259,7 @@ public static class LancamentosNaTela
     /// quem veio três vezes conta três atendimentos e um paciente.
     /// </summary>
     public static string ResumoComPacientes(IReadOnlyCollection<LinhaLancamentoBalcao> mostradas, int carregadas)
-        => $"{Resumo(mostradas.Count, carregadas)} · {PacientesDistintos(mostradas)} paciente(s)";
+        => $"{Resumo(mostradas.Count, carregadas)} · {Plural.Contar(PacientesDistintos(mostradas), "paciente", "pacientes")}";
 
     public static int PacientesDistintos(IEnumerable<LinhaLancamentoBalcao> linhas)
         => linhas.Select(l => l.PacienteId).Distinct().Count();

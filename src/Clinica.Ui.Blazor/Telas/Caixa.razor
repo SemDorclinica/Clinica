@@ -100,7 +100,7 @@
             @if (FiltroAtivo)
             {
                 <button type="button" class="botao fantasma" @onclick="LimparFiltroAsync">Limpar filtro</button>
-                <span class="resumo-filtro">@Linhas.Count de @_todas.Count lançamento(s) no filtro</span>
+                <span class="resumo-filtro">@Linhas.Count de @Plural.Contar(_todas.Count, "lançamento", "lançamentos") no filtro</span>
             }
         </div>
 

@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -676,7 +677,7 @@ public static class AgendaDoDiaNaTela
     {
         var partes = new List<string>();
         if (resultado.Consumo is not null) partes.Add("1 sessão do pacote");
-        if (resultado.Movimentos.Count > 0) partes.Add($"{resultado.Movimentos.Count} insumo(s)");
+        if (resultado.Movimentos.Count > 0) partes.Add(Plural.Contar(resultado.Movimentos.Count, "insumo", "insumos"));
         if (resultado.Lancamento is not null) partes.Add("entrada no caixa");
         return partes.Count == 0
             ? $"Sessão de {paciente} fechada: nada a debitar nem a lançar."

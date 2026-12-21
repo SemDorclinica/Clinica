@@ -134,7 +134,7 @@ public class TelaDoEstoqueTests
         var r = TelaDoEstoque.ResumoDeCusto(new ResumoCustoSessoes(3, 12.5m, null, null) { SessoesComCustoIncompleto = 1 });
         r.Total.Should().EndWith("(parcial)");
         r.Medio.Should().Be("—");
-        r.Frase.Should().StartWith("1 sessão(ões) com custo incompleto");
+        r.Frase.Should().StartWith("1 sessão com custo incompleto");
     }
 
     [Fact]

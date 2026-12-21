@@ -186,7 +186,7 @@
                     <div class="eq-habilitacoes-acoes">
                         <button type="button" class="botao mini" @onclick="() => MarcarTodas(true)"><Icone Nome="check" />Marcar todas</button>
                         <button type="button" class="botao mini fantasma" @onclick="() => MarcarTodas(false)">Desmarcar todas</button>
-                        <span class="campo-dica">@_marcadas.Count de @_opcoes.Count(o => TelaDaEquipe.Permitida(o, _especialidade)) marcada(s)</span>
+                        <span class="campo-dica">@_marcadas.Count de @_opcoes.Count(o => TelaDaEquipe.Permitida(o, _especialidade)) @Plural.Palavra(_marcadas.Count, "marcada", "marcadas")</span>
                     </div>
                     <div class="eq-habilitacoes">
                         @foreach (var o in _opcoes)

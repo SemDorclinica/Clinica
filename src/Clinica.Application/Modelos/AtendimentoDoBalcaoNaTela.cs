@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -253,13 +254,13 @@ public static class AtendimentoDoBalcaoNaTela
         {
             var itens = string.Join("\n", capas.Take(4).Select(c =>
                 $"  • Nº {c.Numero}: {c.Descricao}"));
-            if (capas.Count > 4) itens += $"\n  • … e mais {capas.Count - 4} atendimento(s)";
+            if (capas.Count > 4) itens += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
             return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{itens}\n\n"
                    + "Marcar de novo cria um SEGUNDO horário no mesmo dia.\n\nMarcar mesmo assim?";
         }
         var linhas = string.Join("\n", capas.Take(4).Select(c =>
             $"  • Nº {c.Numero}: {c.Descricao}"));
-        if (capas.Count > 4) linhas += $"\n  • … e mais {capas.Count - 4} atendimento(s)";
+        if (capas.Count > 4) linhas += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
         var verbo = marcar ? "Marcar" : "Lançar";
         return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{linhas}\n\n"
                + $"{verbo} de novo cria OUTRO atendimento para o mesmo dia.\n\n"

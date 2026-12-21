@@ -152,7 +152,7 @@ public class PedidosGerenciaNov2026Tests
         };
 
         Clinica.Application.Formatacao.LancamentosNaTela.PacientesDistintos(linhas).Should().Be(2);
-        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimento(s) · 2 paciente(s)");
+        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimentos · 2 pacientes");
         var csv = Clinica.Application.Formatacao.LancamentosNaTela.LinhaCsv(linhas[0]);
         csv.Should().HaveCount(Clinica.Application.Formatacao.LancamentosNaTela.CabecalhoCsv.Count);
         csv[0].Should().Be("03/11/2026");
@@ -198,9 +198,9 @@ public class PedidosGerenciaNov2026Tests
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv].Should().Be(2);
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Consulta].Should().Be(1, "a consulta cancelada não é atendimento");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas[2..4], 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv)
-            .Should().Be("2 de 6 horário(s) — BSV");
+            .Should().Be("2 de 6 horários — BSV");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas, 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Todos)
-            .Should().Be("6 horário(s) na lista (com 1 cancelado(s) ou falta(s))");
+            .Should().Be("6 horários na lista (com 1 cancelado ou falta)");
     }
 
     [Fact]
