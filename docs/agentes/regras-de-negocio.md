@@ -2291,7 +2291,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   lê**; a dívida é sempre **amarela** — vermelho neste serviço significa "a guia vai ser
   recusada", e dívida é assunto de conversa, não impedimento de atender.
 - **O VENCIDO em azul neon na agenda (guia e consulta)** (dez/2026 — o dono: "a secretária
-  está falando que não está enxergando"). A regra mora em `AvisosDeVencido` (Application, com
+  está falando que não está enxergando"). **21/12/2026: a guia vencida saiu inteira** (o dono:
+  "retire até os avisos de guias vencidas no sistema"): o neon é só da consulta, e o campo
+  "Guia vencida na agenda" e o `ObterDiasGuiaVencidaAsync` saíram (a linha no banco fica). O
+  registro abaixo é o de antes. A regra mora em `AvisosDeVencido` (Application, com
   `AvisosDeVencidoTests`): **guia vencida** = código pendente de baixa (a MESMA regra do selo
   "Guia pendente") há MAIS de N dias desde a data prevista, com N em Parâmetros
   (`ParametrosService.ObterDiasGuiaVencidaAsync`, chave `DiasGuiaVencidaNaAgenda`, padrão 10 —
