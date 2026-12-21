@@ -111,13 +111,13 @@ public class NavegacaoGerenteV2Tests
         Assert.Equal("Contas a pagar/receber", contas.Rotulo);
         Assert.False(contas.Oculto);
         Assert.Equal([("Em aberto", ChavesSuite.Contas), ("Cartão", ChavesSuite.Recebiveis),
-                ("Fechamento de caixa", ChavesSuite.FechamentoCaixa), ("Extrato do banco", ChavesSuite.ExtratoBanco)],
+                ("Extrato do banco", ChavesSuite.ExtratoBanco)],
             contas.Abas.Select(a => (a.Rotulo, a.Chave)));
         Assert.Equal(NavegacaoGerenteV2.ChaveDasContas, Clinica.Application.Servicos.ContadoresDosSetoresService.SetorContas);
 
         var abas = depois.Where(i => !i.Oculto).SelectMany(i => i.Abas.Select(a => a.Chave)).ToHashSet();
         foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", "contas-receber", "contas-pagar",
-                     "plano-contas", "fornecedores" })
+                     "plano-contas", "fornecedores", ChavesSuite.FechamentoCaixa })
         {
             Assert.DoesNotContain(saiu, abas);
             var item = depois.Single(i => i.Chave == saiu); // continua navegável pela chave (a Mesa leva a Quem me deve)

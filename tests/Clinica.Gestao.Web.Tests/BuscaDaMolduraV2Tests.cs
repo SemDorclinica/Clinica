@@ -133,7 +133,7 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Equal(chave, m.ChaveAtual);
         Assert.Null(m.FalhaDaTela);
         Assert.Equal("Contas a pagar/receber", Assert.Single(m.Barra.SelectMany(g => g.Itens), x => x.Ativo).Rotulo);
-        Assert.Equal(["Em aberto", "Cartão", "Fechamento de caixa", "Extrato do banco"], m.Abas.Select(a => a.Rotulo));
+        Assert.Equal(["Em aberto", "Cartão", "Extrato do banco"], m.Abas.Select(a => a.Rotulo));
         Assert.DoesNotContain(m.Abas, a => a.Ativa);
     }
 
@@ -192,7 +192,7 @@ public sealed class BuscaDaMolduraV2Tests
             // 21/12/2026 (Lucas: "não precisa de Quem me deve, custo de receber, caixa do dia também não precisa"):
             // saíram do menu e da busca; a chave segue abrindo a tela (a Mesa leva a Quem me deve).
             ["caixa"] = "saiu do menu", ["caixa-do-dia"] = "saiu do menu", ["inadimplencia"] = "saiu do menu",
-            ["custo-transacao"] = "saiu do menu",
+            ["custo-transacao"] = "saiu do menu", ["fechamento-caixa"] = "saiu do menu (a Mesa leva a ele)",
             // A chave antiga das Regras de repasse (21/12/2026): abre a MESMA tela da aba Repasse, que a busca acha.
             ["repasse-medico"] = "a aba Repasse",
         };

@@ -1031,7 +1031,7 @@
     "chave": "fechamento-caixa",
     "rotulo": "Fechamento de caixa",
     "descricao": null,
-    "oculto": false,
+    "oculto": true,
     "requer": [
      "VerFinanceiro"
     ],
@@ -1919,10 +1919,6 @@
      {
       "rotulo": "Cartão",
       "chave": "recebiveis"
-     },
-     {
-      "rotulo": "Fechamento de caixa",
-      "chave": "fechamento-caixa"
      },
      {
       "rotulo": "Extrato do banco",

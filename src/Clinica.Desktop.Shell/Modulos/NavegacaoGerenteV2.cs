@@ -75,7 +75,7 @@ public static class NavegacaoGerenteV2
             ("Ocupação", "ocupacao-agenda"), ("Ocupação por tipo", "ocupacao-especialidade"),
             ("Sem evolução", "agenda-sem-evolucao")),
         new("v2-contas", "Contas a pagar/receber", GrupoSidebar.Gestao, "caixa",
-            ("Em aberto", "contas"), ("Cartão", "recebiveis"), ("Fechamento de caixa", "fechamento-caixa"),
+            ("Em aberto", "contas"), ("Cartão", "recebiveis"),
             ("Extrato do banco", "extrato-banco")),
         new("v2-convenios", "Convênios", GrupoSidebar.Gestao, "cartao",
             ("Previsão e recebimento", "gestao-previsao-convenio"), ("Conferência do circuito", "gestao-circuito"),
@@ -150,6 +150,8 @@ public static class NavegacaoGerenteV2
         // pergunta se o Caixa existe neste app (CaixaNesteAplicativo). O Caixa do dia já nasce oculto no módulo.
         // O Plano de contas é Atalho do setor (cadastro, mexe-se raramente).
         "caixa", "inadimplencia", "custo-transacao", "plano-contas",
+        // 21/12/2026 (Lucas: "o fechamento de caixa ... pedi para retirar"): saiu das abas; a Mesa ainda leva a ele no caixa não conferido.
+        "fechamento-caixa",
         // Os pais antigos da agenda: a v2 mostra as telas deles como abas do setor Agenda. O Início da recepção
         // volta à Recepção e o Meu dia ao Atendimento (rev. 6): não são mais da Gestão.
         "agenda", "equipe", "consultorio-agenda",

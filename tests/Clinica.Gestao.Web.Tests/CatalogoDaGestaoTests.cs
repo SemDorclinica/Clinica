@@ -407,8 +407,8 @@ public sealed class CatalogoDaGestaoTests
         // Contas a pagar/receber (Lucas, 21/12/2026): a tela inteira de Contas (pagar e receber juntos) e o que cerca o
         // dinheiro; Quem me deve, Custo de receber, Caixa do dia e Taxas e impostos saíram das abas.
         var contas = CatalogoV2.ItemDe("v2-contas")!;
-        Assert.Equal(["Em aberto", "Cartão", "Fechamento de caixa", "Extrato do banco"], contas.Abas.Select(a => a.Rotulo));
-        Assert.Equal(["contas", "recebiveis", "fechamento-caixa", "extrato-banco"], contas.Abas.Select(a => a.Chave));
+        Assert.Equal(["Em aberto", "Cartão", "Extrato do banco"], contas.Abas.Select(a => a.Rotulo));
+        Assert.Equal(["contas", "recebiveis", "extrato-banco"], contas.Abas.Select(a => a.Chave));
         Assert.Equal(["plano-contas", "fornecedores", "taxas"], contas.Atalhos.Select(a => a.Chave));
         // Equipe e repasse: "Repasse do mês" e "Regras de repasse" viraram uma aba só, "Repasse".
         Assert.Equal(["Profissionais e salas", "Apuração", "Repasse", "Folgas e férias"],
@@ -500,7 +500,7 @@ public sealed class CatalogoDaGestaoTests
         // A chave continua existindo (como aba ou item oculto), com tela, mesmo quando mudou de setor.
         // 21/12/2026: as abas que saíram de Entradas e Saídas (A receber, A pagar, Caixa do dia, Quem me deve, Custo de receber).
         foreach (var chave in new[] { "fluxo-caixa", "contas", "campanhas", "origens-pacientes", "comissao-recuperacao", "painel-recepcao", "agenda", "equipe", "estoque", "precos-convenio",
-                     "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao" })
+                     "contas-receber", "contas-pagar", "caixa-do-dia", "inadimplencia", "custo-transacao", "fechamento-caixa" })
         {
             // A Agenda é um item de abas (cada aba abre a sua tela): sem componente próprio, com abas.
             var item = CatalogoV2.ItemDe(chave);

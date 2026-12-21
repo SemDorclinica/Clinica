@@ -314,7 +314,7 @@ desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
 |---|---|
 | Visão geral | Mesa · Indicadores · Saúde dos pacientes · Auditoria do atendimento |
 | Agenda | Dia · Grade · Semana da equipe · Ocupação · Ocupação por tipo · Sem evolução |
-| Contas a pagar/receber | Em aberto · Cartão · Fechamento de caixa · Extrato do banco (atalhos: Plano de contas · Fornecedores · Taxas e impostos) |
+| Contas a pagar/receber | Em aberto · Cartão · Extrato do banco (atalhos: Plano de contas · Fornecedores · Taxas e impostos) |
 | Convênios | Previsão e recebimento · Conferência do circuito · Demonstrativos · Tabela de preço · Prazos · Rentabilidade |
 | Equipe e repasse | Profissionais e salas · Apuração · Repasse · Folgas e férias |
 | Estoque e compras | Estoque · Movimentos · Compras |
@@ -355,7 +355,6 @@ pagar/receber não precisa de 'Quem me deve', custo de receber, caixa do dia tam
 |---|---|---|
 | Em aberto | `contas` | A tela inteira de Contas: o que se paga e o que se recebe juntos, com o filtro "Mostrar" (pagar e receber, só a pagar, só a receber). Substitui as duas abas A receber e A pagar, que eram recortes dela. |
 | Cartão | `recebiveis` | O que a maquininha ainda deve depositar (a Mesa leva aqui no depósito atrasado). |
-| Fechamento de caixa | `fechamento-caixa` | A conferência da gaveta (a Mesa leva aqui no caixa não conferido). |
 | Extrato do banco | `extrato-banco` | A conciliação bancária (a Mesa leva aqui no banco não conciliado). |
 
 - **Atalhos do setor** (sem aba; a busca os acha com o setor no caminho e eles abrem com o setor aceso):
