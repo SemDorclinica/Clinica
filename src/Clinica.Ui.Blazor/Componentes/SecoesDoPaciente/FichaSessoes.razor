@@ -1,6 +1,6 @@
 @*
-  SESSÕES E GUIAS DA FICHA (out/2026: migrada da SessoesPacienteView WPF). As sessões da agenda
-  do paciente, 25 por página, com a situação, o número do atendimento, as guias e se há evolução.
+  SESSÕES DA FICHA (out/2026: migrada da SessoesPacienteView WPF). As sessões da agenda
+  do paciente, 25 por página, com a situação, o número do atendimento e se há evolução (sem guia desde dez/2026).
   Registros fora da agenda estão no Histórico.
 *@
 @using Clinica.Application.Modelos
@@ -29,12 +29,12 @@
     else
     {
         <div class="tabela-rolagem"><table class="lista">
-            <thead><tr><th>Data</th><th>Modalidade</th><th>Profissional</th><th>Situação</th><th>Atendimento</th><th class="direita">Guias</th><th>Evolução</th></tr></thead>
+            <thead><tr><th>Data</th><th>Modalidade</th><th>Profissional</th><th>Situação</th><th>Atendimento</th><th>Evolução</th></tr></thead>
             <tbody>
                 @foreach (var s in _sessoes)
                 {
                     <tr><td class="nao-quebra">@s.DataTexto</td><td>@s.ModalidadeTexto</td><td>@s.ProfissionalTexto</td><td>@s.Situacao</td>
-                        <td class="nao-quebra">@(s.NumeroAtendimento ?? "—")</td><td class="direita">@s.Guias</td><td>@s.EvolucaoTexto</td></tr>
+                        <td class="nao-quebra">@(s.NumeroAtendimento ?? "—")</td><td>@s.EvolucaoTexto</td></tr>
                 }
             </tbody>
         </table></div>
