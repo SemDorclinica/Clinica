@@ -151,11 +151,11 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td>Total</td><td class="direita numero">@_painel.Total.Sessoes.ToString("N0", Formato.PtBr)</td>
-                                <td class="direita numero">@TendenciaNaTela.Variacao(_painel.Total.Variacao)</td>
-                                <td class="direita numero">@Formato.Dinheiro(_painel.Total.Producao)</td>
-                                <td class="direita numero">@DinheiroOuTraco(_painel.Total.PorSessao)</td>
-                                @if (VeMargem) { <td class="direita numero">@DinheiroOuTraco(_painel.Total.MargemPorSessao)</td> }
+                                <td>Total</td><td class="direita numero" data-rotulo="Sessões">@_painel.Total.Sessoes.ToString("N0", Formato.PtBr)</td>
+                                <td class="direita numero" data-rotulo="Variação">@TendenciaNaTela.Variacao(_painel.Total.Variacao)</td>
+                                <td class="direita numero" data-rotulo="Produção">@Formato.Dinheiro(_painel.Total.Producao)</td>
+                                <td class="direita numero" data-rotulo="Por sessão">@DinheiroOuTraco(_painel.Total.PorSessao)</td>
+                                @if (VeMargem) { <td class="direita numero" data-rotulo="Margem por sessão">@DinheiroOuTraco(_painel.Total.MargemPorSessao)</td> }
                                 <td></td>
                                 @if (PodeCriarMeta) { <td></td> }
                             </tr>

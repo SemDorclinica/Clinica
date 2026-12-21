@@ -60,7 +60,7 @@
                             @foreach (var c in _grade.Colunas)
                             {
                                 <th class="precos-coluna" @key="c.Codigo">
-                                    <span>@c.Nome</span>
+                                    <span>@($"{c.Nome} ")</span>
                                     @if (c.EhParticular)
                                     {
                                         <small>@c.Prazo</small>

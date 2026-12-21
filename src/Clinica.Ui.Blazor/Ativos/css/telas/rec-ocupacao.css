@@ -58,7 +58,7 @@
   background:var(--sucesso-suave);color:var(--sucesso-forte);font-weight:600;font-size:var(--text-small-size);cursor:pointer;text-align:left}
 .rec-ocupacao .rec-oc-vao:hover:not(:disabled){background:var(--verde-100)}
 .rec-ocupacao .rec-oc-vao:disabled{opacity:.6;cursor:default}
-.rec-ocupacao .rec-oc-sem{color:var(--cinza-300);font-size:var(--text-small-size);padding:var(--space-1)}
+.rec-ocupacao .rec-oc-sem{color:var(--texto-secundario);font-size:var(--text-small-size);padding:var(--space-1)}
 
 /* Mês: sete colunas, segunda primeiro. */
 .rec-ocupacao .rec-oc-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-2)}
@@ -72,7 +72,7 @@
 .rec-ocupacao .rec-oc-celula.selecionado .rec-oc-celula-dia{color:var(--acento)}
 .rec-ocupacao .rec-oc-celula-total{font-size:var(--text-small-size);color:var(--texto-secundario)}
 .rec-ocupacao .rec-oc-celula-total strong{color:var(--texto-primario);font-size:var(--text-body-size)}
-.rec-ocupacao .rec-oc-celula-sem{font-size:var(--text-small-size);color:var(--cinza-300)}
+.rec-ocupacao .rec-oc-celula-sem{font-size:var(--text-small-size);color:var(--texto-secundario)}
 .rec-ocupacao .rec-oc-celula-taxa{font-size:var(--text-small-size);color:var(--texto-secundario);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec-ocupacao .rec-oc-celula-taxa.sem-base{color:var(--aviso-texto)}
 

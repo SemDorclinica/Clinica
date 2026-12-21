@@ -114,6 +114,7 @@
 @import url("telas/gestao-operacao.css");
 @import url("telas/previsao.css");
 @import url("telas/indicadores-metas.css");
+@import url("telas/gestao-celular.css");
 
 :root{
   /* A fonte da casa é a Segoe UI; a Variable é a que o Windows 11 desenha nos apps novos.
@@ -450,6 +451,7 @@ td .selo{margin-left:0}
 .kpi-icone.tom-aviso{background:var(--aviso-suave);color:var(--aviso-texto)}
 .kpi-icone.tom-neutro{background:var(--cinza-100);color:var(--cinza-700)}
 .kpi-valor.tom-aviso{color:var(--aviso-texto)}
+.kpi-valor.tom-perigo{color:var(--erro-texto)}
 .kpis.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1180px){.kpis.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.kpis.tres{grid-template-columns:1fr}}

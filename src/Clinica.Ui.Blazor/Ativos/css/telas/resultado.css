@@ -18,4 +18,15 @@
 .pagina table.lista.dre-tabela tbody tr.resultado-subtotal > *{font-weight:650;background:var(--cinza-50)}
 .pagina table.lista.dre-tabela tbody tr.resultado-total > *{font-weight:700;border-top:2px solid var(--borda)}
 .pagina table.lista.dre-tabela tbody tr:hover th{background:var(--cinza-50)}
+/* A célula "sem movimento" cobre cinco colunas: o .secundario (display:block) a tirava da tabela. */
+.pagina table.lista td.secundario{display:table-cell}
 @media (max-width:1180px){.resultado-grade{grid-template-columns:1fr}}
+/* No celular o rótulo da linha é o título do cartão; o realce do subtotal e do total vai para o cartão inteiro. */
+@media (max-width:640px){
+  .pagina table.lista.dre-tabela tbody th,.pagina table.lista.dre-tabela tbody tr.resultado-categoria th{display:block;width:100%;min-width:0;
+    padding:0 0 var(--space-2);border:0;font-weight:600}
+  .pagina table.lista.dre-tabela tbody tr:is(.resultado-subtotal,.resultado-total){background:var(--cinza-50)}
+  .pagina table.lista.dre-tabela tbody tr:is(.resultado-subtotal,.resultado-total) > *{background:transparent;border-top:0}
+  .resultado-teto{min-width:0}
+  .pagina table.lista td.secundario{display:block;padding-left:0}
+}
