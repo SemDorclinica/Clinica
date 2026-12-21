@@ -58,7 +58,7 @@ public static class NavegacaoGerenteV2
     /// </para>
     /// <para>
     /// 21/12/2026, à tarde (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber"):
-    /// Entradas e Saídas viraram UM setor, com quatro abas. "Em aberto" é a tela inteira de Contas, que já mostra
+    /// Entradas e Saídas viraram UM setor, com três abas (o Fechamento de caixa saiu à tarde). "Em aberto" é a tela inteira de Contas, que já mostra
     /// o que se paga e o que se recebe juntos, com o filtro "Mostrar" (antes eram duas abas, A receber e A pagar,
     /// recortes da mesma tela). Saíram do menu "Quem me deve", "Custo de receber", "Caixa do dia" e "Taxas e
     /// impostos": a chave de cada uma segue abrindo a tela (a Mesa leva a Quem me deve). Plano de contas,

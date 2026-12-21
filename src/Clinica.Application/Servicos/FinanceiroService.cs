@@ -341,6 +341,12 @@ public sealed class FinanceiroService
 
         if (lancamento.Status == StatusLancamento.Cancelado)
             throw new InvalidOperationException("Este lançamento já está cancelado.");
+        // Teste de Contas na homologação (21/12/2026): a conta do repasse apurado cancelada aqui sumia de Contas,
+        // mas o Repasse seguia dizendo "Apurado · já lançado a pagar". Quem desfaz é a apuração, que leva a conta junto.
+        if (lancamento.Tipo == TipoLancamento.Saida
+            && (await _repo.RepassesApuradosAsync(ct: ct)).Any(r => r.LancamentoFinanceiroId == lancamento.Id && r.CanceladoEm is null))
+            throw new InvalidOperationException(
+                "Esta conta é um repasse apurado. Para desfazer, cancele a apuração em Equipe e repasse: a conta sai junto.");
         if (lancamento.Conciliado || lancamento.RecebimentoConfirmadoEm is not null
             || (await _repo.ParcelasCartaoDoLancamentoAsync(lancamento.Id, ct)).Any(p => p.RecebidoEm != null || p.ConciliadoEm != null))
             throw new InvalidOperationException("Desfaça a conciliação e a confirmação de depósito antes de cancelar o lançamento.");
