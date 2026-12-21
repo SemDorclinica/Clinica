@@ -253,7 +253,7 @@ public class GuiaNoAgendamentoTests : IDisposable
             modalidadeCodigo: ModalidadeAtendimento.AcupunturaSimples.ToString(), operador: "ana");
 
         await acao.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*já baixada*");
+            .WithMessage("*Faturamento já tratou*");
     }
 
     [Fact]

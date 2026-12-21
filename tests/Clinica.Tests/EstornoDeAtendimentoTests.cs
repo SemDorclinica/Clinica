@@ -221,7 +221,7 @@ public class EstornoDeAtendimentoTests : IDisposable
         var erro = await Assert.ThrowsAsync<InvalidOperationException>(
             () => _estorno.EstornarAsync(atendimento.Id, So(), "flavia@"));
 
-        erro.Message.Should().Contain("baixado no portal");
+        erro.Message.Should().Contain("já baixado(s) no portal");
         erro.Message.Should().Contain("Peça ao Faturamento", "a recusa diz o que fazer");
         erro.Message.Should().NotContainEquivalentOf("guia", "a recepção não se baseia em guia");
 
@@ -239,7 +239,7 @@ public class EstornoDeAtendimentoTests : IDisposable
         var previa = await _estorno.PreverAsync(atendimento.Id);
 
         previa.Pode.Should().BeFalse();
-        previa.Impedimento.Should().Contain("baixada");
+        previa.Impedimento.Should().Contain("baixado");
     }
 
     [Fact]

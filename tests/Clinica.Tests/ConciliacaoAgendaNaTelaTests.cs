@@ -107,8 +107,8 @@ public class ConciliacaoAgendaNaTelaTests
     public void O_desfecho_leva_os_avisos_do_servico_junto()
     {
         ConciliacaoAgendaNaTela.DesfechoFalta([]).Should().Be("Falta registrada.");
-        ConciliacaoAgendaNaTela.DesfechoFalta(["A guia 123 já foi baixada no portal."])
-            .Should().Be("Falta registrada. A guia 123 já foi baixada no portal.");
+        ConciliacaoAgendaNaTela.DesfechoFalta(["Avise o Faturamento."])
+            .Should().Be("Falta registrada. Avise o Faturamento.");
 
         var at = new Atendimento { Numero = "2026/0044" };
         at.Codigos.Add(new CodigoFaturamento());

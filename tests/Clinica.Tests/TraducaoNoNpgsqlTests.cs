@@ -134,7 +134,7 @@ public class TraducaoNoNpgsqlTests
             new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Modalidade: "BsvApenas", Especialidade: "Psiquiatria",
             Convenio: "Amil", ProfissionalId: 3, Paciente: "ana")).ToQueryString();
         sql.Should().Contain("ModalidadeCodigo").And.Contain("EspecialidadeConsultaCodigo").And.Contain("ConvenioCodigo")
-            .And.Contain("ProfissionalId").And.Contain("lower(").And.Contain("Codigos");
+            .And.Contain("ProfissionalId").And.Contain("lower(").And.NotContain("Codigos");
         new ClinicaRepositorio(db).ConsultaRelatorioDeAtendimentos(new FiltroRelatorioAtendimentos(
             new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Modalidade: "MODALIDADE-PERSONALIZADA", Convenio: "CVsulamerica"))
             .ToQueryString().Should().Contain("ModalidadeCodigo");
