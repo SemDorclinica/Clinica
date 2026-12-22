@@ -50,13 +50,13 @@ public sealed class ContaNovaCliqueDuploTests : IClassFixture<BancoDasTelas>, ID
     public async Task O_segundo_clique_nao_anuncia_a_mesma_conta_outra_vez()
     {
         var avisos = 0;
-        var form = Preenchido("TESTE duplo clique", "12,34", () => avisos++);
+        var form = await PreenchidoAsync("TESTE duplo clique", "12,34", () => avisos++);
 
-        await Registrar(form).ClickAsync(new());
-        form.WaitForAssertion(() => avisos.Should().Be(1), TimeSpan.FromSeconds(10));
-        await Registrar(form).ClickAsync(new());
+        await RegistrarAsync(form);
+        avisos.Should().Be(1, "a conta foi gravada; o formulário respondeu «{0}»", Resposta(form));
+        await RegistrarAsync(form);
 
-        avisos.Should().Be(1);
+        avisos.Should().Be(1, "o segundo clique não anuncia de novo");
         Contas("TESTE duplo clique").Should().Be(1);
     }
 
@@ -64,30 +64,44 @@ public sealed class ContaNovaCliqueDuploTests : IClassFixture<BancoDasTelas>, ID
     public async Task Depois_de_uma_recusa_o_formulario_continua_aceitando_o_clique()
     {
         var avisos = 0;
-        var form = Preenchido("TESTE recusa", "", () => avisos++);
+        var form = await PreenchidoAsync("TESTE recusa", "", () => avisos++);
 
-        await Registrar(form).ClickAsync(new());
-        form.Markup.Should().Contain("Informe o valor da conta");
+        await RegistrarAsync(form);
+        Resposta(form).Should().Contain("Informe o valor da conta");
         avisos.Should().Be(0);
 
-        await form.Find("input.campo.valor").InputAsync(new ChangeEventArgs { Value = "20,00" });
-        await Registrar(form).ClickAsync(new());
-        form.WaitForAssertion(() => avisos.Should().Be(1), TimeSpan.FromSeconds(10));
+        await DigitarAsync(form, CampoValor, "20,00");
+        await RegistrarAsync(form);
+        avisos.Should().Be(1, "a conta foi gravada; o formulário respondeu «{0}»", Resposta(form));
         Contas("TESTE recusa").Should().Be(1);
     }
 
-    private IRenderedComponent<ContaForm> Preenchido(string descricao, string valor, Action aoConcluir)
+    private const string CampoDescricao = "input.campo[maxlength='200']";
+    private const string CampoValor = "input.campo.valor";
+
+    private async Task<IRenderedComponent<ContaForm>> PreenchidoAsync(string descricao, string valor, Action aoConcluir)
     {
         var form = _ctx.RenderComponent<ContaForm>(p => p
             .Add(f => f.ComecaComoSaida, true)
             .Add(f => f.AoConcluir, (bool _) => aoConcluir()));
-        form.Find("input.campo[maxlength='200']").Input(descricao);
-        form.Find("input.campo.valor").Input(valor);
+        await DigitarAsync(form, CampoDescricao, descricao);
+        await DigitarAsync(form, CampoValor, valor);
         return form;
     }
 
-    private static AngleSharp.Dom.IElement Registrar(IRenderedComponent<ContaForm> form)
-        => form.Find(".modal-rodape .botao.primario");
+    // Achar o campo e agir nele no mesmo passo do desenho, e esperar o fim. O Input() e o Click() sem espera descartam a
+    // falha: no CI de 22/12/2026 o teste só dizia "0 avisos", sem contar o que o formulário tinha respondido.
+    private static async Task DigitarAsync(IRenderedComponent<ContaForm> form, string campo, string texto)
+    {
+        await form.InvokeAsync(() => form.Find(campo).InputAsync(new ChangeEventArgs { Value = texto }));
+        (form.Find(campo).GetAttribute("value") ?? "").Should().Be(texto, "o que se digitou tem de ficar no campo {0}", campo);
+    }
+
+    private static Task RegistrarAsync(IRenderedComponent<ContaForm> form)
+        => form.InvokeAsync(() => form.Find(".modal-rodape .botao.primario").ClickAsync(new()));
+
+    private static string Resposta(IRenderedComponent<ContaForm> form)
+        => string.Join(" ", form.FindAll(".aviso").Select(a => a.TextContent.Trim()));
 
     private int Contas(string descricao)
     {
