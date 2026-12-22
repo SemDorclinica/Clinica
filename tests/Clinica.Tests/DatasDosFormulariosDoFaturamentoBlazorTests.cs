@@ -69,7 +69,7 @@ public sealed class DatasDosFormulariosDoFaturamentoBlazorTests : IDisposable
     [InlineData("envio", "Marcar enviado", "Informe a data do envio")]
     [InlineData("retorno", "Registrar retorno", "Informe a data do retorno")]
     [InlineData("glosa", "Registrar glosa", "Informe a data da glosa")]
-    public void D76_apagar_a_data_deixa_o_campo_vazio_e_salvar_pede_a_data(string formulario, string botao, string pedido)
+    public async Task D76_apagar_a_data_deixa_o_campo_vazio_e_salvar_pede_a_data(string formulario, string botao, string pedido)
     {
         if (formulario == "retorno")
         {
@@ -88,11 +88,12 @@ public sealed class DatasDosFormulariosDoFaturamentoBlazorTests : IDisposable
         };
         Esperar(() => form.FindAll("input[type=date]").Count == 1);
 
-        form.Find("input[type=date]").Change("");
+        // Achar e disparar juntos: um redesenho entre os dois troca o id do evento.
+        await form.InvokeAsync(() => form.Find("input[type=date]").Change(""));
         Esperar(() => form.Find("input[type=date]").GetAttribute("value") is null or "");
         Assert.DoesNotContain("0001-01-01", form.Markup);
 
-        form.FindAll(".modal-rodape button").Last(b => b.TextContent.Contains(botao)).Click();
+        await form.InvokeAsync(() => form.FindAll(".modal-rodape button").Last(b => b.TextContent.Contains(botao)).Click());
         Esperar(() => form.Markup.Contains(pedido));
     }
 

@@ -366,8 +366,14 @@ public sealed class HomologacaoRecepcaoR2PacientesTests : IDisposable
         dialogos.Responder(dialogos.Atual, false);
         cadastro.IsCompleted.Should().BeFalse("quem desistiu de descartar continua no formulário");
 
-        Botao(camada, "Cancelar").Click();
-        camada.WaitForAssertion(() => dialogos.Atual.Should().NotBeNull(), Prazo);
+        // A primeira pergunta termina de fechar fora da linha do teste; até lá o Cancelar é ignorado de propósito.
+        var limite = DateTime.UtcNow + Prazo;
+        while (dialogos.Atual is null && DateTime.UtcNow < limite)
+        {
+            await camada.InvokeAsync(() => Botao(camada, "Cancelar").Click());
+            if (dialogos.Atual is null) await Task.Delay(20);
+        }
+        dialogos.Atual.Should().NotBeNull("o segundo Cancelar pergunta de novo");
         dialogos.Responder(dialogos.Atual!, true);
         (await cadastro.WaitAsync(Prazo)).Should().BeNull();
     }
