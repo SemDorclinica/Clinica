@@ -4,7 +4,7 @@
 
   O dia de quem atende como LISTA, na ordem da hora (parcela 95): o status e a hora do fato na
   linha, a coluna PRONTUÁRIO e o "Atender". A tela responde três coisas — quem vem hoje, o que
-  já foi atendido e O QUE EU AINDA NÃO ESCREVI (o botão com a dívida, a lista na tela dela).
+  já foi atendido e O QUE EU AINDA NÃO ESCREVI (o aviso do topo, a lista na tela dela).
 
   Nada de regra aqui: a linha, o filtro, a dívida e o "carimba ou não" moram em MeuDiaNaTela,
   FiltroDaAgendaNaTela e PostoDoConsultorioNaTela (Application, com teste); a leitura é o
@@ -24,15 +24,19 @@
 <div class="pagina con-dia @(_carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Consultório · Minha agenda" Titulo="Meu dia"
                      Subtitulo="@(_profissional.Length > 0 ? _profissional : "Quem vem hoje, o que já foi atendido e o que ainda falta escrever.")">
-        <button type="button" class="botao @(_pendentes > 0 ? "con-divida" : null)" disabled="@(!Pode(Permissao.VerProntuario))"
-                @onclick="AbrirPendentesAsync"
-                title="Sessões atendidas nos últimos dias que continuam sem evolução escrita — a lista é prontuário e exige a permissão Ver prontuário">
-            <Icone Nome="documento" />@MeuDiaNaTela.RotuloPendentes(_pendentes)
-        </button>
+        @* Uma porta por pergunta (D203): com o aviso na tela, é ele que diz quantas são e leva à lista. *@
+        @if (AvisoPendentes is null)
+        {
+            <button type="button" class="botao @(_pendentes > 0 ? "con-divida" : null)" disabled="@(!Pode(Permissao.VerProntuario))"
+                    @onclick="AbrirPendentesAsync"
+                    title="Sessões atendidas nos últimos dias que continuam sem evolução escrita — a lista é prontuário e exige a permissão Ver prontuário">
+                <Icone Nome="documento" />@MeuDiaNaTela.RotuloPendentes(_pendentes)
+            </button>
+        }
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
 
-    @if (Pode(Permissao.VerProntuario) && MeuDiaNaTela.AvisoEvolucoesPendentes(_pendentes, _pendentesSemConclusao, _listaDaClinica) is { } avisoPendentes)
+    @if (AvisoPendentes is { } avisoPendentes)
     {
         <Aviso Tom="atencao" Texto="@avisoPendentes">
             <button type="button" class="botao mini primario con-evoluir-agora" @onclick="AbrirPendentesAsync"
@@ -152,7 +156,7 @@
 
 @if (_listaAberta)
 {
-    <Modal Titulo="Atendimentos sem evolução" Largura="grande" AoFechar="FecharLista"
+    <Modal Titulo="Sessões sem evolução" Largura="grande" AoFechar="FecharLista"
            Subtitulo="@MeuDiaNaTela.SubtituloDaListaPendentes(_pendentes, _pendentesSemConclusao)">
         <ChildContent>
             <div class="tabela-rolagem">
@@ -207,6 +211,11 @@
     private int _pendentesSemConclusao;
     private IReadOnlyList<PendenteNoAviso> _listaPendentes = [];
     private bool _listaAberta;
+
+    /// <summary>O aviso do topo; nulo = nada a avisar, ou a pessoa não lê prontuário.</summary>
+    private string? AvisoPendentes => Pode(Permissao.VerProntuario)
+        ? MeuDiaNaTela.AvisoEvolucoesPendentes(_pendentes, _pendentesSemConclusao, _listaDaClinica)
+        : null;
 
     /// <summary>A linha da lista do aviso: a mesma da tela Sem evolução, mais o "ainda não conta".</summary>
     private sealed record PendenteNoAviso(LinhaRegistroPendente Linha, bool SemConclusao);

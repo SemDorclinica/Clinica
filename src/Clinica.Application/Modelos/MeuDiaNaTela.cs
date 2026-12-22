@@ -187,18 +187,19 @@ public static class MeuDiaNaTela
     /// foi escrita. Salvar a evolução é o que conclui o atendimento e faz a sessão contar, então o
     /// aviso diz isso a quem atende. Nulo = nada a avisar. <paramref name="semConclusao"/> são as que
     /// ainda NÃO contam (chegou e ninguém concluiu); as concluídas pelo sistema já contam e só pedem o
-    /// prontuário. Na lista da clínica (sem vínculo) o aviso fala da clínica, não de "você".
+    /// prontuário. Na lista da clínica (sem vínculo) o aviso fala da clínica, não de "você". A palavra é
+    /// "sessões", a mesma do botão, da janela e da aba (D203).
     /// </summary>
     public static string? AvisoEvolucoesPendentes(int total, int semConclusao, bool daClinica)
     {
         if (total <= 0) return null;
         var quantos = total == 1
-            ? "1 atendimento de dia anterior sem evolução"
-            : $"{total} atendimentos de dias anteriores sem evolução";
+            ? "1 sessão de dia anterior sem evolução"
+            : $"{total} sessões de dias anteriores sem evolução";
         if (daClinica) return $"A clínica tem {quantos}.";
         if (semConclusao <= 0) return $"Você tem {quantos}. Evolua para completar o prontuário.";
         if (semConclusao >= total)
-            return $"Você tem {quantos}. Evolua para que {(total == 1 ? "ele conte" : "contem")} no seu repasse.";
+            return $"Você tem {quantos}. Evolua para que {(total == 1 ? "ela conte" : "contem")} no seu repasse.";
         return $"Você tem {quantos}. {semConclusao} ainda não {(semConclusao == 1 ? "conta" : "contam")} no seu repasse: evolua para que contem.";
     }
 
@@ -216,8 +217,8 @@ public static class MeuDiaNaTela
             return total == 1
                 ? "O atendimento já foi concluído. Salvar registra a evolução que faltava."
                 : "Os atendimentos já foram concluídos. Salvar registra a evolução que faltava.";
-        return "Nos marcados “Ainda não conta”, salvar a evolução conclui o atendimento e faz a sessão contar. "
-               + "Nos outros, o atendimento já foi concluído e salvar registra a evolução que faltava.";
+        return "Nas marcadas “Ainda não conta”, salvar a evolução conclui o atendimento e faz a sessão contar. "
+               + "Nas outras, o atendimento já foi concluído e salvar registra a evolução que faltava.";
     }
 
     /// <summary>

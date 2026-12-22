@@ -38,22 +38,27 @@ public sealed class MeuDiaEvolucaoPendenteBlazorTests : IClassFixture<BancoDasTe
         using var ctx = Contexto();
 
         var primeira = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.MeuDia)));
-        primeira.WaitForAssertion(() => Assert.Contains("Atendimentos sem evolução", primeira.Markup), TimeSpan.FromSeconds(20));
+        primeira.WaitForAssertion(() => Assert.Contains("Sessões sem evolução", primeira.Markup), TimeSpan.FromSeconds(20));
         Assert.Contains("de dias anteriores sem evolução", primeira.Markup);
         Assert.Contains("no seu repasse", primeira.Markup);
         Assert.Contains("Sônia Valadares Pinto", primeira.Markup);
         Assert.Contains("Ainda não conta", primeira.Markup);
         Assert.DoesNotContain("2ª guia", primeira.Markup);
 
+        // D203 (homologação de 21/12/2026): com o aviso na tela, ele é a única porta para a lista. O botão do cabeçalho
+        // repetia a contagem e a porta, e a 390 px os dois ficavam empilhados.
+        Assert.DoesNotContain(primeira.FindAll(".cabecalho button"), b => b.TextContent.Contains("sem evolução"));
+        Assert.Single(primeira.FindAll("button"), b => b.TextContent.Trim() == "Evoluir agora");
+
         // Fechar não bloqueia nada: a lista sai e o dia continua na tela.
         primeira.FindAll("button").First(b => b.TextContent.Trim() == "Fechar").Click();
-        primeira.WaitForAssertion(() => Assert.DoesNotContain("Atendimentos sem evolução", primeira.Markup), TimeSpan.FromSeconds(5));
+        primeira.WaitForAssertion(() => Assert.DoesNotContain("Sessões sem evolução", primeira.Markup), TimeSpan.FromSeconds(5));
         Assert.Contains("Evoluir agora", primeira.Markup);
 
         // A mesma pessoa abre o Meu dia de novo no mesmo dia: o aviso fica, a lista não abre sozinha.
         var segunda = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, typeof(Clinica.Ui.Blazor.Telas.MeuDia)));
         segunda.WaitForAssertion(() => Assert.Contains("Evoluir agora", segunda.Markup), TimeSpan.FromSeconds(20));
-        Assert.DoesNotContain("Atendimentos sem evolução", segunda.Markup);
+        Assert.DoesNotContain("Sessões sem evolução", segunda.Markup);
     }
 
     private TestContext Contexto()
