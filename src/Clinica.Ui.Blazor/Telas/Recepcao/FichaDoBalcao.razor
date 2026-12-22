@@ -198,7 +198,7 @@
                                     <div class="acp-topo">
                                         <div>
                                             <h3>Pagamentos em aberto</h3>
-                                            <p class="secundario">O que este paciente deve aparece como alerta no cabeçalho. Receber aqui grava pelo caixa, com o recibo e a trilha de sempre.</p>
+                                            <p class="secundario">Receba aqui o que o paciente deve. O recibo sai na mesma hora.</p>
                                         </div>
                                         <button type="button" class="botao" disabled="@(!PodeReceber)" @onclick="ReceberAsync"
                                                 title="@(PodeReceber ? "Receber no balcão, com o paciente na frente" : "Receber exige acesso de caixa, de lançamento ou de venda de pacote.")"><Icone Nome="moeda" />Receber…</button>
@@ -252,7 +252,7 @@
                                         }
                                     </div>
                                 </section>
-                                <section class="cartao">
+                                <section class="cartao fb-tempo-toda">
                                     <div class="cartao-corpo">
                                         <h3>Linha do tempo</h3>
                                         @if (_linhaDoTempo is null)

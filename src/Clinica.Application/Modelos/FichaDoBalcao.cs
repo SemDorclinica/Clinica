@@ -60,6 +60,10 @@ public static class FichaDoBalcao
                 CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo)))
             .ToList();
 
+    /// <summary>"BSV + Acupuntura" → "BSV + acupuntura": a sigla continua em maiúsculas no meio da frase.</summary>
+    private static string MinusculasSemSigla(string nome)
+        => string.Join(' ', nome.Split(' ').Select(p => p.Count(char.IsLetter) > 1 && p == p.ToUpper(PtBr) ? p : p.ToLower(PtBr)));
+
     /// <summary>
     /// A linha do tempo: sessões, contatos e documentos, do mais recente, cortada em
     /// <paramref name="limite"/>. Sessão vem sem hora (o atendimento guarda só o dia).
@@ -73,7 +77,7 @@ public static class FichaDoBalcao
         var itens = new List<ItemLinhaDoTempoBalcao>();
         foreach (var a in Realizadas(atendimentos))
             itens.Add(new ItemLinhaDoTempoBalcao(a.Data.ToDateTime(TimeOnly.MinValue), false,
-                $"Sessão de {CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo).ToLower(PtBr)}",
+                $"Sessão de {MinusculasSemSigla(CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.Modalidade, a.EspecialidadeConsultaCodigo))}",
                 string.IsNullOrWhiteSpace(a.Numero) ? "realizada" : $"atendimento nº {a.Numero}", "sessao"));
 
         foreach (var c in contatos.Where(c => c.EnviadoEm is not null || c.RespondidoEm is not null))
