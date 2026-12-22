@@ -34,6 +34,11 @@
                 {
                     <p>Clique num valor para mudar a partir deste mês. O padrão vale para todos os convênios e o particular; os meses anteriores não mudam.</p>
                 }
+                @if (GradeVisivel.Any(g => g.Celulas.Any(c => c.FaltaNoMes)))
+                {
+                    @* A borda tracejada, por escrito (D197, WCAG 1.4.1). O leitor de tela já ouve isto no nome de cada botão. *@
+                    <div class="legenda" aria-hidden="true"><span><i class="amostra repasse-falta"></i>Falta no mês: tem sessão, sem valor</span></div>
+                }
             </div>
             <div class="segmentado" role="group" aria-label="Quais profissionais">
                 <button type="button" aria-pressed="@(_soSemValor ? "false" : "true")" @onclick="() => _soSemValor = false">Todos</button>
@@ -97,7 +102,7 @@
                                     <td class="direita repasse-celula">
                                         <button type="button" class="repasse-valor @ClasseDaCelula(c)" disabled="@(!PodeMudarValores)"
                                                 aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, c)"
-                                                title="@(SoConsulta ? TituloSoConsulta : PodeEditar ? (c.RegraAntiga is not null && c.Regra is null ? "Regra antiga. Clique para definir o valor por atendimento" : "Mudar o valor") : "Seu acesso não permite mexer nos repasses.")"
+                                                title="@TituloDaCelula(c)"
                                                 @onclick="() => AbrirValor(g, c.Tipo)">
                                             <span class="repasse-numero">@c.Texto</span>
                                             @if (c.ExcecoesNaGrade is { } excecoes) { <span class="repasse-nota">@excecoes</span> }
@@ -172,6 +177,13 @@
 
     private static string? ClasseDaCelula(CelulaDoRepasse c)
         => c.FaltaNoMes ? "falta vazio" : c.Regra is not null ? null : c.RegraAntiga is not null ? "antiga" : "vazio";
+
+    private string TituloDaCelula(CelulaDoRepasse c)
+        => SoConsulta ? TituloSoConsulta
+            : !PodeEditar ? "Seu acesso não permite mexer nos repasses."
+            : c.FaltaNoMes ? "Falta no mês. Clique para definir o valor por atendimento"
+            : c.RegraAntiga is not null && c.Regra is null ? "Regra antiga. Clique para definir o valor por atendimento"
+            : "Mudar o valor";
 
     private IReadOnlyList<RegraRepasse> RegrasDoMes(int profissionalId)
         => _regras.Where(r => r.ProfissionalId == profissionalId && ValoresDoRepasseNaTela.ValeNoMes(r, _mes)).ToList();

@@ -299,12 +299,15 @@ public static class ValoresDoRepasseNaTela
            + (string.IsNullOrWhiteSpace(r.ConvenioCodigo) ? "todos os convênios" : NomeDoConvenio(r.ConvenioCodigo))
            + (string.IsNullOrWhiteSpace(r.ModalidadeCodigo) ? "" : $" · {ContaDoRepasseDoMes.NomeDoAtendimento(CatalogoModalidades.Nome(r.ModalidadeCodigo))}");
 
+    /// <summary>A célula que FALTA (tem sessão no mês e não tem valor), escrita: a borda tracejada sozinha não diz (D197).</summary>
+    public const string TextoFaltaNoMes = "sem valor, falta no mês";
+
     /// <summary>"Bruno · Acupuntura: 80,00": o nome acessível do botão da célula.</summary>
     public static string NomeDoBotao(string profissional, CelulaDoRepasse c)
         => $"{profissional} · {Rotulo(c.Tipo)}: "
            + (c.Valor is { } v ? $"{Numero(v)} por atendimento"
                : c.Percentual is not null ? $"{Curto(c.Regra!)} do produzido"
-               : c.RegraAntiga is { } a ? $"regra antiga, {a}" : "sem valor")
+               : c.RegraAntiga is { } a ? $"regra antiga, {a}" : c.FaltaNoMes ? TextoFaltaNoMes : "sem valor")
            + (c.Selo is { } s ? $", {s}" : "")
            + (c.DasEspecialidades.Count switch
            {
