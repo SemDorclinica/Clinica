@@ -22,7 +22,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@Titulo"
-       Subtitulo="@($"Valor por atendimento a partir de {Formato.Mes(Mes)}. Os meses anteriores não mudam.")" Largura="gaveta" AoFechar="AoFechar">
+       Subtitulo="@($"Valor por atendimento a partir de {Formato.MesNaFrase(Mes)}. Os meses anteriores não mudam.")" Largura="gaveta" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
         {

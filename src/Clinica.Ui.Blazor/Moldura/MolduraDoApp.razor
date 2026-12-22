@@ -416,7 +416,9 @@
         @* D48 (homologação 19/12/2026): na v2 o sobretítulo de cada tela diz o SETOR da barra, e não o lugar
            da navegação antiga, que é texto fixo em cada tela ("Financeiro · Caixa"). Fora da v2, nulo: vale o da tela. *@
         <CascadingValue Name="@CabecalhoPagina.SetorDaNavegacao" Value="@SetorDaNavegacao">
-            <PalcoDeTelas Palco="Moldura.Palco" />
+            <CascadingValue Name="@CabecalhoPagina.AbaDaNavegacao" Value="@AbaDaNavegacao">
+                <PalcoDeTelas Palco="Moldura.Palco" />
+            </CascadingValue>
         </CascadingValue>
         @if (Moldura.FalhaDaTela is { } falha)
         {
@@ -451,6 +453,9 @@
 
     /// <summary>O setor ativo da barra da v2 (D48, D99); nulo fora da v2 ou numa tela que não está na barra.</summary>
     private string? SetorDaNavegacao => SetorDaBarra.Do(Moldura.NavegacaoV2, Moldura.Barra);
+
+    /// <summary>O rótulo da aba à vista na v2, para a tela que mora em dois setores dizer o nome da aba; nulo fora dela.</summary>
+    private string? AbaDaNavegacao => Moldura.NavegacaoV2 ? Moldura.Abas.FirstOrDefault(a => a.Ativa)?.Rotulo : null;
 
     [Parameter, EditorRequired] public IMolduraDoApp Moldura { get; set; } = default!;
 

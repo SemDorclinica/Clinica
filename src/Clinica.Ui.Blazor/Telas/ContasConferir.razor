@@ -41,7 +41,7 @@
                             <div class="texto"><span class="principal">@d.Adquirente · @Formato.Data(d.Previsao)</span>
                                 <span class="secundario @(d.Atrasado(Hoje) ? "urgente" : null)">@RecebiveisNaTela.DetalheDoEsperado(d, Hoje)</span></div>
                             <span class="valor-linha">@Formato.Dinheiro(d.Liquido)</span>
-                            <button type="button" class="botao primario" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)"
+                            <button type="button" class="botao @(d.Previsao <= Hoje ? "primario" : null)" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)"
                                     aria-label="@($"Caiu: {d.Adquirente}, {Formato.Dinheiro(d.Liquido)}")" @onclick="() => _acoes?.AbrirDeposito(deposito)">Caiu</button>
                         </li>
                     }
@@ -116,7 +116,7 @@
             @if (p.Glosas.Count > 0)
             {
                 <ul class="dinheiro-lista">
-                    <li class="grupo-lista"><span class="texto">Glosas de @NomeDoMes</span></li>
+                    <li class="grupo-lista"><span class="texto">Glosas de @MesNaFrase</span></li>
                     @foreach (var g in p.Glosas)
                     {
                         var glosa = g;
@@ -140,7 +140,7 @@
                           : p.Pendencias == 0 ? "Tudo conferido."
                           : p.Pendencias == 1 ? "Falta 1 item. Dá para fechar assim mesmo: ele fica anotado no fechamento."
                           : $"Faltam {p.Pendencias} itens. Dá para fechar assim mesmo: eles ficam anotados no fechamento.")</p>
-                    <button type="button" class="botao primario" disabled="@(!PodeEditar || !p.PodeFechar || _ocupado || p.Numeros.Mes != _mes)" @onclick="FecharAsync"><Icone Nome="cadeado" />Fechar @NomeDoMes</button>
+                    <button type="button" class="botao primario" disabled="@(!PodeEditar || !p.PodeFechar || _ocupado || p.Numeros.Mes != _mes)" @onclick="FecharAsync"><Icone Nome="cadeado" />Fechar @MesNaFrase</button>
                 }
             </div>
         </section>
@@ -200,6 +200,7 @@
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
     private string NomeDoMes => DinheiroDaClinica.MesPorExtenso(_mes);
+    private string MesNaFrase => DinheiroDaClinica.MesNaFrase(_mes);
     private static DateOnly MesAnterior() => new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1);
 
     protected override Task OnInitializedAsync() => CarregarAsync();
@@ -271,8 +272,8 @@
         var nome = NomeDoMes;
         var pendencias = p.Pendencias == 0 ? string.Empty
             : "\n\nFica anotado o que falta:\n" + string.Join("\n", p.Itens.Where(i => !i.Ok).Select(i => $"{i.Titulo}: {i.Detalhe}"));
-        if (!await Dialogos.ConfirmarAsync($"Fechar {nome}",
-                $"Depois de fechado, ninguém registra, muda ou cancela pagamento com data em {nome}. Você pode reabrir quando precisar.{pendencias}",
+        if (!await Dialogos.ConfirmarAsync($"Fechar {MesNaFrase}",
+                $"Depois de fechado, ninguém registra, muda ou cancela pagamento com data em {MesNaFrase}. Você pode reabrir quando precisar.{pendencias}",
                 confirmar: "Fechar o mês")) return;
         await GravarAsync(s => s.FecharAsync(mes, Hoje, Operador), $"{nome} fechado.", "Blazor — o mês não pôde ser fechado");
     }
@@ -282,7 +283,7 @@
         if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "reabrir o mês")) return;
         var mes = _mes;
         var nome = NomeDoMes;
-        var motivo = await Dialogos.PerguntarTextoAsync($"Reabrir {nome}", "Por que o mês está sendo reaberto? O motivo fica no histórico.", confirmar: "Reabrir o mês");
+        var motivo = await Dialogos.PerguntarTextoAsync($"Reabrir {MesNaFrase}", "Por que o mês está sendo reaberto? O motivo fica no histórico.", confirmar: "Reabrir o mês");
         if (string.IsNullOrWhiteSpace(motivo)) return;
         await GravarAsync(s => s.ReabrirAsync(mes, motivo, Operador), $"{nome} reaberto.", "Blazor — o mês não pôde ser reaberto");
     }

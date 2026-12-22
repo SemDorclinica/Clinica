@@ -7,7 +7,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@($"Registrar pagamento · {Linha.Convenio}")" Largura="medio" AoFechar="FecharAsync"
-       Subtitulo="@($"Atendimentos de {Formato.Mes(Linha.Mes)}{(Linha.VenceEm is { } v ? $" · vence em {Formato.Data(v)}" : null)} ({Linha.Prazo})")">
+       Subtitulo="@($"Atendimentos de {Formato.MesNaFrase(Linha.Mes)}{(Linha.VenceEm is { } v ? $" · vence em {Formato.Data(v)}" : null)} ({Linha.Prazo})")">
     <ChildContent>
         <div class="receber-previsto">
             <span>Produzido pela tabela</span>

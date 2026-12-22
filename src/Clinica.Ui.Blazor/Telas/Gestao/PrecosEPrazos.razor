@@ -12,7 +12,7 @@
 @inherits TelaBase
 
 <div class="pagina precos-e-prazos @(Carregando && _grade is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Preços e prazos"
+    <CabecalhoPagina Sobretitulo="Convênios" Titulo="Preços e prazos"
                      Subtitulo="Quanto o particular e cada convênio pagam por atendimento, desde quando, e em quantos dias o convênio paga.">
         <label class="precos-vale-em"><span>Tabela que vale em</span>
             <input type="date" class="campo" aria-label="Tabela que vale em" value="@(_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" @onchange="TrocarDiaAsync" />

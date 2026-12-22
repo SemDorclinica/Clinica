@@ -28,7 +28,7 @@
 @inherits TelaBase
 
 <div class="pagina rec-ocupacao @(Carregando && _dados is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="Visão geral da agenda"
+    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="@(Aba == "Ocupação" ? Aba : "Visão geral da agenda")"
                      Subtitulo="Como está a agenda da equipe: atendimentos, quanto do horário de atendimento está ocupado e o tempo livre — por dia, semana ou mês.">
         <span class="rec-oc-menu">
             <button type="button" class="botao" aria-expanded="@(_menuAberto ? "true" : "false")" @onclick="() => _menuAberto = !_menuAberto"
@@ -511,6 +511,8 @@
 }
 
 @code {
+    /// <summary>Na Gestão a aba desta tela é "Ocupação", e o título acompanha; na Recepção segue "Visão geral da agenda".</summary>
+    [CascadingParameter(Name = CabecalhoPagina.AbaDaNavegacao)] public string? Aba { get; set; }
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
     private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today);

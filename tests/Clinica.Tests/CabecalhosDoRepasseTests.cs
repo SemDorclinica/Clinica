@@ -53,10 +53,10 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
     }
 
     [Fact]
-    public void O_titulo_e_Repasse_e_o_sobretitulo_diz_o_setor()
+    public void O_titulo_e_Repasse_do_mes_e_o_sobretitulo_diz_o_setor()
     {
         var (sobretitulo, titulo) = Abrir(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes));
-        Assert.Equal("Repasse", titulo);
+        Assert.Equal("Repasse do mês", titulo);
         Assert.Equal("Equipe · Repasse", sobretitulo);
     }
 

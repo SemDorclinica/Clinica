@@ -46,8 +46,17 @@ public sealed record ContaDaClinica(
     /// </summary>
     public bool Atrasada(DateOnly hoje) => Falta > 0m && !PagouAMenos && Vence is { } v && v < hoje;
 
+    /// <summary>
+    /// Convênio sem prazo cadastrado num mês que ainda não acabou: o pagamento parcial não é diferença, porque ninguém
+    /// disse até quando ele paga (<see cref="ConveniosAReceberNaTela.AindaSemPrazo"/>).
+    /// </summary>
+    public bool AindaSemPrazo { get; init; }
+
+    /// <summary>O depósito da maquininha com data prevista ainda por chegar: "Caiu" é possível, mas não é o esperado.</summary>
+    public bool DepositoFuturo(DateOnly hoje) => Deposito is { } d && d.Previsao > hoje;
+
     /// <summary>O convênio pagou, mas menos do que os atendimentos valem pela tabela.</summary>
-    public bool PagouAMenos => Convenio is not null && JaPago > 0m && Falta > DemonstrativosDoMes.Tolerancia;
+    public bool PagouAMenos => !AindaSemPrazo && Convenio is not null && JaPago > 0m && Falta > DemonstrativosDoMes.Tolerancia;
 
     /// <summary>De 0 a 1: quanto da conta já foi resolvido.</summary>
     public double Fracao => Valor > 0m ? Math.Clamp((double)((JaPago + Glosa) / Valor), 0, 1) : 0;
@@ -191,7 +200,7 @@ public static class DinheiroDaClinica
             }
             var minhas = glosas.Where(g => g.Mes == Mes(mes) && Normal(g.ConvenioCodigo) == Normal(linha.ConvenioCodigo)).ToList();
             contas.Add(DoConvenio(new ConvenioNoMes(linha.ConvenioCodigo, Mes(mes), linha.Atendimentos, linha.Pagamentos, minhas,
-                lancadas ?? []), prazos.GetValueOrDefault(linha.ConvenioCodigo)));
+                lancadas ?? []), prazos.GetValueOrDefault(linha.ConvenioCodigo), hoje));
         }
         foreach (var ((codigo, mes), lancadas) in doConvenio)
             contas.AddRange(DasLancadas(codigo, mes, lancadas));
@@ -199,7 +208,7 @@ public static class DinheiroDaClinica
         foreach (var l in previstas.Where(l => !EhDeConvenio(l)))
             contas.Add(DoLancamento(l, previstas, deRepasse));
 
-        contas.AddRange(depositos.Select(d => DoDeposito(d, hoje)));
+        contas.AddRange(depositos.Select(d => DoDeposito(d)));
 
         return Ordenar(contas.Where(EmAberto));
     }
@@ -222,7 +231,7 @@ public static class DinheiroDaClinica
     private static string Normal(string codigo) => codigo.Trim().ToUpperInvariant();
     private static DateOnly Mes(DateOnly d) => new(d.Year, d.Month, 1);
 
-    public static ContaDaClinica DoConvenio(ConvenioNoMes c, PrazoDePagamento? prazo)
+    public static ContaDaClinica DoConvenio(ConvenioNoMes c, PrazoDePagamento? prazo, DateOnly hoje)
     {
         var valor = c.Atendimentos.Sum(a => a.Previsto);
         var pago = c.Atendimentos.Sum(a => a.RecebidoVinculado) + c.Pagamentos.Sum(p => p.Valor);
@@ -233,7 +242,7 @@ public static class DinheiroDaClinica
             c.Nome, $"{MesPorExtenso(c.Mes)} · {Atendimentos(c.Atendimentos.Count)}", vence,
             valor, pago, Math.Max(0m, valor - pago - glosa))
         {
-            Convenio = c, Glosa = glosa
+            Convenio = c, Glosa = glosa, AindaSemPrazo = ConveniosAReceberNaTela.AindaSemPrazo(c.Mes, prazo, hoje)
         };
     }
 
@@ -269,9 +278,10 @@ public static class DinheiroDaClinica
         };
     }
 
-    private static ContaDaClinica DoDeposito(DepositoEsperado d, DateOnly hoje)
+    // O "cai em 4 dias" é da coluna Situação: repetido aqui, a linha dizia a mesma coisa duas vezes.
+    private static ContaDaClinica DoDeposito(DepositoEsperado d)
         => new($"deposito:{Normal(d.Adquirente)}:{d.Previsao:yyyy-MM-dd}", TipoLancamento.Entrada, GrupoDaConta.Cartao,
-            d.Adquirente, RecebiveisNaTela.DetalheDoEsperado(d, hoje), d.Previsao, d.Liquido, 0m, d.Liquido)
+            d.Adquirente, RecebiveisNaTela.Vendas(d.Quantidade), d.Previsao, d.Liquido, 0m, d.Liquido)
         {
             Deposito = d
         };
@@ -471,9 +481,12 @@ public static class DinheiroDaClinica
     /// <summary>"Novembro/2026".</summary>
     public static string MesPorExtenso(DateOnly mes)
     {
-        var t = mes.ToString("MMMM'/'yyyy", PtBr);
+        var t = MesNaFrase(mes);
         return char.ToUpper(t[0], PtBr) + t[1..];
     }
+
+    /// <summary>"novembro/2026", no meio da frase.</summary>
+    public static string MesNaFrase(DateOnly mes) => mes.ToString("MMMM'/'yyyy", PtBr);
 
     public static string Atendimentos(int n) => n == 1 ? "1 atendimento" : $"{n.ToString(PtBr)} atendimentos";
     public static string Reais(decimal valor) => valor.ToString("C", PtBr);

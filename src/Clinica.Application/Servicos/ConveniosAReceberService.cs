@@ -61,7 +61,8 @@ public sealed class ConveniosAReceberService(IClinicaRepositorio repo, Demonstra
         var chave = ConveniosAReceberNaTela.ChaveDe(convenio, mes);
         var linha = (await PainelAsync(mes, hoje, ct)).DoMes.FirstOrDefault(l => string.Equals(l.Chave, chave, StringComparison.OrdinalIgnoreCase));
         if (linha is null || linha.Aberto <= 0m) throw new InvalidOperationException("Não há diferença em aberto neste mês. Atualize a tela.");
-        if (!linha.PodeDecidir) throw new InvalidOperationException("O convênio ainda está no prazo e não pagou nada: não há diferença a decidir.");
+        // Sem prazo cadastrado a tela não cobra a decisão, mas quem está registrando o pagamento pode tomá-la.
+        if (!linha.PodeDecidir && linha.Situacao != SituacaoDoAReceber.SemPrazo) throw new InvalidOperationException("O convênio ainda está no prazo e não pagou nada: não há diferença a decidir.");
         return await fechamento.MarcarGlosaAsync(linha.ConvenioCodigo, linha.Mes, linha.Aberto, motivo, operador, hoje, ct);
     }
 

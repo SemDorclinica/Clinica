@@ -220,10 +220,12 @@
                                     <td class="texto-secundario">@l.Detalhe</td>
                                     <td class="texto-secundario">@l.Quem</td>
                                     <td class="direita">
+                                        <div class="botoes-linha">
                                         <button type="button" class="botao mini icone" title="Extrato do item: todos os movimentos, com o saldo depois de cada um"
                                                 aria-label="Extrato do item" disabled="@(doItem is null)" @onclick="() => _extrato = doItem"><Icone Nome="historico" /></button>
                                         <button type="button" class="botao mini" title="@(!PodeEditar ? SemAcesso : l.RecusaDoEstorno ?? "Desfazer com um movimento contrário; o histórico fica")"
                                                 disabled="@(!PodeEditar || l.RecusaDoEstorno is not null)" @onclick="() => Estornar(l)"><Icone Nome="devolver" />Estornar</button>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -549,7 +551,7 @@
     private (string Nome, string Frase) Titulo => Foco switch
     {
         "compras" => ("Compras", "O que está para acabar, quanto comprar e as notas que já chegaram."),
-        "movimentos" or "inventario" => ("Movimentos do estoque", "Tudo o que entrou, saiu, se perdeu ou foi acertado na contagem."),
+        "movimentos" or "inventario" => ("Movimentos", "Tudo o que entrou, saiu, se perdeu ou foi acertado na contagem."),
         "materiais" => ("Materiais dos atendimentos", "O que cada sessão usou, para a baixa do estoque."),
         "custo" => ("Custo por sessão", "Quanto de insumo cada sessão gastou."),
         _ => ("Estoque", "Materiais assistenciais, medicamentos e produtos de rotina. Acompanhe saldos, lotes, compras e consumos.")

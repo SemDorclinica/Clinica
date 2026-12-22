@@ -32,12 +32,15 @@ public static class Formato
 
     public static string Porcentagem(double fracao) => fracao.ToString("P0", PtBr);
 
-    /// <summary>"setembro de 2026" — o mês escrito como a clínica fala.</summary>
+    /// <summary>"Setembro de 2026" — o mês sozinho ou no começo da frase.</summary>
     public static string Mes(DateOnly mes)
     {
-        var t = mes.ToString("MMMM 'de' yyyy", PtBr);
+        var t = MesNaFrase(mes);
         return char.ToUpper(t[0], PtBr) + t[1..];
     }
+
+    /// <summary>"setembro de 2026" — o mês no meio da frase ("Repasse de setembro de 2026").</summary>
+    public static string MesNaFrase(DateOnly mes) => mes.ToString("MMMM 'de' yyyy", PtBr);
 
     /// <summary>"12/09/2026".</summary>
     public static string Data(DateOnly data) => data.ToString("dd/MM/yyyy", PtBr);

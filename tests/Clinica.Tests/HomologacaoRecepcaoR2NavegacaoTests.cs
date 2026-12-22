@@ -115,6 +115,10 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
         Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Recepcao, profissionalId: 3));
         Assert.False(MinhaSemanaNaTela.DaEquipe(PerfilAcesso.Gerente, profissionalId: 3));
         Assert.Equal("Semana da equipe", MinhaSemanaNaTela.TituloDaEquipe);
+        // A mesma tela na Gestão é a aba "Equipe na semana"; na Recepção e fora da v2 o título não muda.
+        Assert.Equal("Equipe na semana", MinhaSemanaNaTela.TituloDaEquipeNa("Equipe na semana"));
+        Assert.Equal("Semana da equipe", MinhaSemanaNaTela.TituloDaEquipeNa("Semana da equipe"));
+        Assert.Equal("Semana da equipe", MinhaSemanaNaTela.TituloDaEquipeNa(null));
     }
 
     /// <summary>

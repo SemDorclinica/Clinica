@@ -119,6 +119,29 @@ public class ResumoDoDinheiroTests : IDisposable
         sozinha.Convenio.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(4, true, "Em 4 dias")]
+    [InlineData(0, false, "Vence hoje")]
+    [InlineData(-1, false, "Venceu ontem")]
+    public void O_deposito_diz_a_data_uma_vez_e_so_o_que_ja_venceu_pede_o_botao_cheio(int dias, bool futuro, string situacao)
+    {
+        var c = Montar(depositos: [new DepositoEsperado("Stone", Hoje.AddDays(dias), 100m, 3m, 97m, 2, [9])]).Single();
+        (c.OQue, c.DepositoFuturo(Hoje)).Should().Be(("2 vendas", futuro));
+        DinheiroDaClinica.Situacao(c, Hoje).Texto.Should().Be(situacao);
+    }
+
+    [Fact]
+    public void Sem_prazo_e_com_o_mes_aberto_o_pagamento_parcial_nao_e_a_menos()
+    {
+        var convenio = new ConvenioNoMes("Unimed", Novembro, Linha("Unimed", 200m, 150m).Atendimentos, Linha("Unimed", 200m, 150m).Pagamentos, [], []);
+        var aberta = DinheiroDaClinica.DoConvenio(convenio, null, new(2026, 11, 30));
+        (aberta.PagouAMenos, aberta.Falta, DinheiroDaClinica.Verbo(aberta)).Should().Be((false, 50m, "Receber"));
+        DinheiroDaClinica.Situacao(aberta, new(2026, 11, 30)).Should().Be(("Sem prazo cadastrado", "neutro"));
+
+        DinheiroDaClinica.DoConvenio(convenio, null, new(2026, 12, 1)).PagouAMenos.Should().BeTrue();
+        DinheiroDaClinica.DoConvenio(convenio, new PrazoDePagamento(30, "Atendimento"), new(2026, 11, 30)).PagouAMenos.Should().BeTrue();
+    }
+
     [Fact]
     public void O_convenio_que_pagou_a_menos_fica_em_aberto_ate_virar_glosa()
     {

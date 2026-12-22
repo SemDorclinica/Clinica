@@ -120,6 +120,9 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
             }
         }
         using var ctx = Contexto();
+        // Com prazo cadastrado: sem ele, e com o mês correndo, o pagamento parcial não é "pagou menos".
+        using (var escopo = ctx.Services.CreateScope())
+            await escopo.ServiceProvider.GetRequiredService<ParametrosService>().DefinirPrazoDePagamentoAsync("Amil", 30, "Atendimento");
         var antes = await LinhaDaAmilAsync(ctx);
         Assert.True(antes.Aberto > 10m, "a Amil tem o que receber no mês");
 

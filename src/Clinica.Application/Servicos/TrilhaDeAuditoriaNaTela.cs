@@ -118,8 +118,7 @@ public static class TrilhaDeAuditoriaNaTela
     public static ResumoDaTrilha Resumo(ResumoAuditoria r, int eventosLidos, int limite)
     {
         var noLimite = eventosLidos >= limite;
-        // O "o que fazer" mora no aviso logo abaixo; a frase só diz o que está na lista (antes as duas
-        // repetiam o mesmo pedido — homologação dez/2026).
+        // O "o que fazer" é da tela, na mesma faixa; a frase só diz o que está na lista (homologação dez/2026).
         var texto = r.Vazio
             ? "Nenhum evento no filtro atual."
             : noLimite

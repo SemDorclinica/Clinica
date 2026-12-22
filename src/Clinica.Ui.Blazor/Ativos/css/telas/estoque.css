@@ -49,7 +49,7 @@
 
 /* Atalhos da aba Movimentos (D23): as telas do setor que não cabem nas abas, no desenho dos atalhos da Mesa. */
 .estoque .estoque-atalhos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-6);font-size:var(--text-table-size);
-  padding-top:0}
+  padding-top:var(--space-3)}
 .estoque .estoque-atalhos .link{display:inline-flex;align-items:center;gap:var(--space-1)}
 .estoque .estoque-atalhos svg{width:14px;height:14px}
 @media (pointer:coarse){.estoque .estoque-atalhos .link{min-height:calc(var(--space-10) + var(--space-1))}}

@@ -33,7 +33,7 @@
     else if (_dozeMeses)
     {
         <section class="cartao lista-cartao" aria-label="Resultado de 12 meses">
-            <div class="cartao-titulo"><div><h2>12 meses até @Formato.Mes(Mes)</h2><p>A mesma conta de cada mês, uma linha por mês. Toque num mês para abrir a conta dele.</p></div></div>
+            <div class="cartao-titulo"><div><h2>12 meses até @Formato.MesNaFrase(Mes)</h2><p>A mesma conta de cada mês, uma linha por mês. Toque num mês para abrir a conta dele.</p></div></div>
             @if (_erroAno is not null)
             {
                 <FalhaDeLeitura Titulo="Não foi possível ler os 12 meses" Detalhe="@_erroAno" AoTentarDeNovo="CarregarAsync" />
@@ -110,7 +110,7 @@
         <div class="resultado-grade">
             <section class="cartao lista-cartao" aria-label="A conta do mês">
                 <div class="cartao-titulo">
-                    <div><h2>A conta de @Formato.Mes(Mes)</h2><p>Do que foi produzido ao que sobrou, com o teto de gasto de cada categoria.</p></div>
+                    <div><h2>A conta de @Formato.MesNaFrase(Mes)</h2><p>Do que foi produzido ao que sobrou, com o teto de gasto de cada categoria.</p></div>
                     <button type="button" class="botao" @onclick="DefinirTeto" disabled="@(!PodeEditar)"
                             title="@(PodeEditar ? null : "Seu acesso não permite definir teto de gasto.")"><Icone Nome="mais" />Definir teto</button>
                 </div>

@@ -99,7 +99,7 @@
             </div>
             @if (_linhas.Count == 0)
             {
-                <EstadoVazio Icone="etiqueta" Titulo="@($"Nenhuma meta para {Formato.Mes(_mes)}")"
+                <EstadoVazio Icone="etiqueta" Titulo="@($"Nenhuma meta para {Formato.MesNaFrase(_mes)}")"
                              Descricao="Meta ausente é “não decidimos” — o painel volta a comparar com o mês anterior, que responde “melhorou?” e nunca “chegamos lá?”.">
                     <button type="button" class="botao primario" disabled="@(!Pode(Permissao.DefinirMetas))" @onclick="() => AbrirNova()">
                         <Icone Nome="mais" />Definir a primeira meta</button>

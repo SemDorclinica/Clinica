@@ -18,7 +18,7 @@
        "minha" e o aviso de vincular o acesso não aparece — para elas não há nada a corrigir. Pela
        porta da equipe (SemanaDaEquipe), a direção com médico ligado também vê a equipe (D69). *@
     <CabecalhoPagina Sobretitulo="@(_daEquipe ? MinhaSemanaNaTela.SobretituloDaEquipe : "Consultório · Minha agenda")"
-                     Titulo="@(_daEquipe ? MinhaSemanaNaTela.TituloDaEquipe : "Minha semana")"
+                     Titulo="@(_daEquipe ? MinhaSemanaNaTela.TituloDaEquipeNa(Aba) : "Minha semana")"
                      Subtitulo="@(_carregou ? $"{_profissional} · {_periodo}" : "Quando eu tenho espaço? A carga dos sete dias, com férias e feriados escritos.")">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -183,6 +183,9 @@
 
     /// <summary>Dentro da página da equipe (SemanaDaEquipe): a margem é a de fora; o título continua o da página.</summary>
     [Parameter] public bool Embutida { get; set; }
+
+    /// <summary>O rótulo da aba à vista (v2): na Gestão esta tela é a aba "Equipe na semana".</summary>
+    [CascadingParameter(Name = CabecalhoPagina.AbaDaNavegacao)] public string? Aba { get; set; }
 
     protected override Task OnInitializedAsync()
     {

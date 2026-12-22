@@ -305,7 +305,7 @@
             <td><Selo Tom="@tom">@situacao</Selo></td>
             <td class="direita">
                 <div class="botoes-linha">
-                    <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" aria-label="@($"{DinheiroDaClinica.Verbo(c)}: {c.Quem}, {Formato.Dinheiro(c.Falta)}")"
+                    <button type="button" class="botao mini @(c.DepositoFuturo(_hoje) ? null : "primario")" disabled="@(!PodeEditar)" aria-label="@($"{DinheiroDaClinica.Verbo(c)}: {c.Quem}, {Formato.Dinheiro(c.Falta)}")"
                             title="@(PodeEditar ? null : MenuDaConta.SemAcesso)" @onclick="() => _acoes?.Abrir(c)">@DinheiroDaClinica.Verbo(c)</button>
                     <button type="button" class="botao mini icone" title="Mais ações" aria-label="@($"Mais ações: {c.Quem}")" aria-haspopup="menu"
                             aria-expanded="@Texto(_menu is not null && _contaDoMenu?.Chave == c.Chave)" @onclick="e => AbrirMenu(c, e)"><Icone Nome="pontos" /></button>
@@ -338,7 +338,7 @@
             else if (c.Lancamento is { } l) { @HistoriaDaConta(l) }
 
             <div class="contas-detalhe-acoes">
-                <button type="button" class="botao primario" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)" @onclick="() => _acoes?.Abrir(c)">
+                <button type="button" class="botao @(c.DepositoFuturo(_hoje) ? null : "primario")" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)" @onclick="() => _acoes?.Abrir(c)">
                     @(c.JaPago > 0m && c.Convenio is null ? (entra ? "Receber o resto" : "Pagar o resto") : DinheiroDaClinica.Verbo(c))</button>
                 @if (c.Lancamento is { } adiavel)
                 {
@@ -386,7 +386,7 @@
     private RenderFragment HistoriaDoConvenio(ConvenioNoMes c) => __builder =>
     {
         <ol class="contas-historia">
-            <li><span>@DinheiroDaClinica.Atendimentos(c.Atendimentos.Count) em @DinheiroDaClinica.MesPorExtenso(c.Mes)</span>
+            <li><span>@DinheiroDaClinica.Atendimentos(c.Atendimentos.Count) em @DinheiroDaClinica.MesNaFrase(c.Mes)</span>
                 @if (c.SemPreco > 0) { <small>@(c.SemPreco == 1 ? "1 atendimento está sem preço na tabela e não entrou na soma" : $"{c.SemPreco} atendimentos estão sem preço na tabela e não entraram na soma")</small> }</li>
             @foreach (var p in c.Pagamentos)
             {

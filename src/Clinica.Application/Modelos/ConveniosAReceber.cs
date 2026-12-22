@@ -12,7 +12,7 @@ namespace Clinica.Application.Modelos;
 // glosa (a mesma de Contas a pagar/receber); nada disso muda o repasse do profissional. Pura, com teste.
 // ============================================================================================
 
-public enum SituacaoDoAReceber { PagouMenos, Atrasado, SemPreco, NoPrazo, PagouAMais, Encerrado, Pago }
+public enum SituacaoDoAReceber { PagouMenos, Atrasado, SemPreco, NoPrazo, SemPrazo, PagouAMais, Encerrado, Pago }
 
 /// <summary>Um convênio num mês de atendimento.</summary>
 public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadOnlyList<AtendimentoNoDemonstrativo> Atendimentos,
@@ -44,7 +44,7 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
 public sealed record CartoesDoAReceber(decimal Produzido, int Atendimentos, int SemPreco, decimal Recebido, string QuemPagou,
     decimal NoPrazo, string NotaDoPrazo, decimal Atrasado, string NotaDoAtraso);
 
-/// <summary>A faixa do topo: atendidos, com preço na tabela e já pagos. Nenhuma etapa tem mais atendimentos que a anterior.</summary>
+/// <summary>A faixa do topo: atendidos, com preço na tabela e de convênio que já pagou algo do mês. Nenhuma etapa tem mais atendimentos que a anterior.</summary>
 public sealed record FaixaDoAReceber(int Atendidos, int ComPreco, int Pagos)
 {
     public int SemPreco => Atendidos - ComPreco;
@@ -69,6 +69,13 @@ public static class ConveniosAReceberNaTela
     /// </summary>
     public static DateOnly? VenceEm(DateOnly mes, PrazoDePagamento? prazo)
         => prazo is null || prazo.Referencia == "EnvioDoLote" ? null : new DateOnly(mes.Year, mes.Month, 1).AddMonths(1).AddDays(-1).AddDays(prazo.Dias);
+
+    /// <summary>
+    /// Sem prazo cadastrado e com o mês ainda correndo: o que entrou é uma parte, e não um pagamento a menos. Acabado o
+    /// mês, a diferença volta a pedir decisão. O prazo contado do envio da cobrança É um prazo, só sem data conhecida.
+    /// </summary>
+    public static bool AindaSemPrazo(DateOnly mes, PrazoDePagamento? prazo, DateOnly hoje)
+        => prazo is null && Primeiro(mes).AddMonths(1) > hoje;
 
     public static string TextoDoPrazo(PrazoDePagamento? prazo) => prazo switch
     {
@@ -95,7 +102,7 @@ public static class ConveniosAReceberNaTela
                     porAtendimento[x.Key].OrderBy(a => a.Data).ThenBy(a => a.Paciente, StringComparer.Create(PtBr, true)).ToList(),
                     porPagamento[x.Key].OrderBy(p => p.RecebidoEm ?? p.Competencia).ToList(),
                     VenceEm(x.Mes, prazo), TextoDoPrazo(prazo), porGlosa[x.Key].ToList(), SituacaoDoAReceber.Pago);
-                return linha with { Situacao = Situacao(linha, hoje) };
+                return linha with { Situacao = Situacao(linha, prazo, hoje) };
             })
             .ToList();
 
@@ -106,13 +113,13 @@ public static class ConveniosAReceberNaTela
         return new PainelDoAReceber(doMes, atuais, anteriores, Cartoes(atuais, anteriores, hoje), Faixa(atuais));
     }
 
-    private static SituacaoDoAReceber Situacao(LinhaDoAReceber l, DateOnly hoje)
+    private static SituacaoDoAReceber Situacao(LinhaDoAReceber l, PrazoDePagamento? prazo, DateOnly hoje)
     {
         if (l.Recebido > 0m)
         {
             // Com atendimento sem preço, o que entrou a mais pode ser justamente o preço que falta.
             if (l.Recebido - l.Produzido > Tolerancia) return l.SemPreco > 0 ? SituacaoDoAReceber.SemPreco : SituacaoDoAReceber.PagouAMais;
-            if (l.Aberto > 0m) return SituacaoDoAReceber.PagouMenos;
+            if (l.Aberto > 0m) return AindaSemPrazo(l.Mes, prazo, hoje) ? SituacaoDoAReceber.SemPrazo : SituacaoDoAReceber.PagouMenos;
             return l.Baixado > 0m ? SituacaoDoAReceber.Encerrado : SituacaoDoAReceber.Pago;
         }
         if (l.Aberto > 0m) return l.VenceEm is { } vence && vence < hoje ? SituacaoDoAReceber.Atrasado : SituacaoDoAReceber.NoPrazo;
@@ -151,6 +158,7 @@ public static class ConveniosAReceberNaTela
         SituacaoDoAReceber.Atrasado => "Atrasado",
         SituacaoDoAReceber.SemPreco => "Sem preço",
         SituacaoDoAReceber.NoPrazo => "No prazo",
+        SituacaoDoAReceber.SemPrazo => "Sem prazo cadastrado",
         SituacaoDoAReceber.PagouAMais => "Pagou a mais",
         SituacaoDoAReceber.Encerrado => "Encerrado",
         _ => "Pago"

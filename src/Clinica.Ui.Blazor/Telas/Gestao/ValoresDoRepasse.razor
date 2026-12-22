@@ -22,7 +22,7 @@
     <section class="cartao lista-cartao repasse-valores @(SoConsulta ? "so-consulta" : null)" aria-label="Valores por profissional">
         <div class="cartao-titulo">
             <div>
-                <h2>Valores em @Formato.Mes(_mes)</h2>
+                <h2>Valores em @Formato.MesNaFrase(_mes)</h2>
                 @if (SoConsulta)
                 {
                     <p class="repasse-so-consulta">
@@ -54,7 +54,7 @@
         }
         else if (!GradeVisivel.Any())
         {
-            <EstadoVazio Icone="ok" Titulo="Nenhum valor faltando" Descricao="@($"Toda sessão de {Formato.Mes(_mes)} tem valor de repasse definido.")">
+            <EstadoVazio Icone="ok" Titulo="Nenhum valor faltando" Descricao="@($"Toda sessão de {Formato.MesNaFrase(_mes)} tem valor de repasse definido.")">
                 <button type="button" class="botao" @onclick="() => _soSemValor = false">Mostrar todos</button>
             </EstadoVazio>
         }
@@ -240,7 +240,7 @@
     private async Task GravouValorAsync()
     {
         _valor = null;
-        Notificacoes.Sucesso($"Valor gravado a partir de {Formato.Mes(_mes)}.");
+        Notificacoes.Sucesso($"Valor gravado a partir de {Formato.MesNaFrase(_mes)}.");
         await CarregarAsync();
     }
 
@@ -249,7 +249,7 @@
         if (SoConsulta) return;
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
         if (!await Dialogos.ConfirmarAsync("Usar só os valores da grade",
-                $"As regras antigas de {g.Profissional} deixam de valer a partir de {Formato.Mes(_mes)}; daí em diante valem só os valores da grade. "
+                $"As regras antigas de {g.Profissional} deixam de valer a partir de {Formato.MesNaFrase(_mes)}; daí em diante valem só os valores da grade. "
                 + "O que já foi fechado não muda.", confirmar: "Encerrar regras antigas")) return;
         var mes = _mes;
         _ocupado = true;

@@ -18,7 +18,7 @@
 @inherits TelaBase
 
 <div class="pagina repasse-do-mes @(Carregando && _linhas is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Equipe · Repasse" Titulo="Repasse"
+    <CabecalhoPagina Sobretitulo="Equipe · Repasse" Titulo="Repasse do mês"
                      Subtitulo="O que cada profissional recebe pelo mês: resolver, fechar, imprimir e pagar.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
@@ -63,7 +63,7 @@
         var r = ContaDoRepasseDoMes.Resumir(_linhas);
         var c = FechamentoDoRepasse.Cartoes(_linhas);
         <section class="kpis" aria-label="Resumo do repasse do mês">
-            <Kpi Rotulo="@($"Repasse de {Formato.Mes(_mes)}")" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@NotaDoTotal(r)" />
+            <Kpi Rotulo="@($"Repasse de {Formato.MesNaFrase(_mes)}")" Valor="@Formato.Dinheiro(r.Total)" Icone="pessoas" Tom="neutro" Nota="@NotaDoTotal(r)" />
             <Kpi Rotulo="Fechado" Valor="@Formato.Dinheiro(c.Fechado)" Icone="ok" Tom="@(r.ApuradosSemConta > 0 ? "perigo" : "neutro")" Nota="@ContaDoRepasseDoMes.NotaDoApurado(r)" />
             <Kpi Rotulo="Pronto para fechar" Valor="@Formato.Dinheiro(c.Pronto)" Icone="relogio" Tom="@(c.Prontos > 0 ? "aviso" : "neutro")"
                  Nota="@(c.Prontos switch { 0 => "nenhum profissional pronto", 1 => "1 profissional", _ => $"{c.Prontos.ToString(Formato.PtBr)} profissionais" })" />
@@ -74,7 +74,7 @@
 
         <section class="cartao lista-cartao" aria-label="Repasse por profissional">
             <div class="cartao-titulo">
-                <div><h2>Repasse de @Formato.Mes(_mes)</h2><p>Sessões do mês, convênio pela tabela, particular pelo que entrou</p></div>
+                <div><h2>Repasse de @Formato.MesNaFrase(_mes)</h2><p>Sessões do mês, convênio pela tabela, particular pelo que entrou</p></div>
                 <div class="segmentado" role="group" aria-label="Quais repasses">
                     @foreach (var (valor, rotulo) in Filtros)
                     {
@@ -166,8 +166,8 @@
                                         }
                                     </td>
                                     <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
-                                    <td class="direita numero">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
-                                    <td class="direita numero" title="@l.RegraDescricao">@(l.Situacao is SituacaoDoRepasseDoMes.SemRegra or SituacaoDoRepasseDoMes.SemProfissional ? "—" : Formato.Dinheiro(l.Valor))</td>
+                                    <td class="direita numero nao-quebra">@Formato.Dinheiro(l.Apuracao?.BaseCalculo ?? l.Base)</td>
+                                    <td class="direita numero nao-quebra" title="@l.RegraDescricao">@(l.Situacao is SituacaoDoRepasseDoMes.SemRegra or SituacaoDoRepasseDoMes.SemProfissional ? "—" : Formato.Dinheiro(l.Valor))</td>
                                     <td class="nao-quebra"><Selo Tom="@FechamentoDoRepasse.Tom(l)">@FechamentoDoRepasse.Situacao(l)</Selo></td>
                                     <td class="nao-quebra suave">@FechamentoDoRepasse.TextoDaConta(l)</td>
                                     <td class="direita">
@@ -217,7 +217,7 @@
                                                     @foreach (var p in pagadores)
                                                     {
                                                         <tr @key="p.Pagador"><td>@p.Pagador</td><td class="direita numero">@p.Sessoes.ToString(Formato.PtBr)</td>
-                                                            <td class="direita numero">@Formato.Dinheiro(p.Produzido)</td><td class="direita numero">@Formato.Dinheiro(p.Repasse)</td></tr>
+                                                            <td class="direita numero nao-quebra">@Formato.Dinheiro(p.Produzido)</td><td class="direita numero nao-quebra">@Formato.Dinheiro(p.Repasse)</td></tr>
                                                     }
                                                 </tbody>
                                             </table>
@@ -238,9 +238,9 @@
                                                         </td>
                                                         <td>@i.Convenio</td>
                                                         <td>@i.Tipo</td>
-                                                        <td class="direita numero">@(i.Motivo is null && i.Nota is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
+                                                        <td class="direita numero nao-quebra">@(i.Motivo is null && i.Nota is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
                                                         <td class="@(i.Regra is null && i.Motivo is null ? "tom-perigo" : "suave")">@(i.Regra ?? "sem valor definido")</td>
-                                                        <td class="direita numero">@Formato.Dinheiro(i.Valor)</td>
+                                                        <td class="direita numero nao-quebra">@Formato.Dinheiro(i.Valor)</td>
                                                     </tr>
                                                 }
                                             </tbody>
@@ -399,7 +399,7 @@
     private async Task GravouValorAsync()
     {
         _valor = null;
-        Notificacoes.Sucesso($"Valor gravado a partir de {Formato.Mes(_mes)}.");
+        Notificacoes.Sucesso($"Valor gravado a partir de {Formato.MesNaFrase(_mes)}.");
         await CarregarAsync();
     }
 

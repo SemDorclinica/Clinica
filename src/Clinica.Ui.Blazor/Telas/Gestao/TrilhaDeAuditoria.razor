@@ -85,13 +85,8 @@
         }
         @if (_resumo is { } r && !_naoVerificado && _avisoPaciente is null)
         {
-            <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto</div>
-            @if (r.NoLimite)
-            {
-                <div class="aud-faixa">
-                    <Aviso Tom="atencao" Texto="O limite foi atingido: há mais eventos no período do que os mostrados. Estreite o filtro ou aumente o limite antes de concluir qualquer coisa a partir das contagens ao lado." />
-                </div>
-            }
+            @* No limite, uma faixa só: o que está na lista e o que fazer. *@
+            <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto@(r.NoLimite ? " Estreite o filtro ou aumente o limite antes de concluir qualquer coisa a partir das contagens ao lado." : null)</div>
         }
     </section>
 

@@ -6,6 +6,7 @@
   - Registrar pagamento é na linha, com convênio, mês e valor já preenchidos (ReceberDoConvenioForm).
   - Pagou menos: a diferença fica em aberto até alguém marcar a glosa, com motivo, na linha aberta. Dá para desfazer. É a
     mesma glosa de Contas a pagar/receber (tabela GlosaDoConvenioNoMes).
+  - Sem prazo cadastrado e com o mês correndo, o que falta não é "pagou menos": a linha diz só que falta o prazo.
   - Sem preço: "Pôr preço" abre a gaveta de Preços e prazos aqui mesmo.
 
   A conta e as frases moram em ConveniosAReceberNaTela (Application, com teste); ler e decidir, em ConveniosAReceberService.
@@ -15,7 +16,7 @@
 @inherits TelaBase
 
 <div class="pagina convenios-a-receber @(Carregando && _painel is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Convênios"
+    <CabecalhoPagina Sobretitulo="Convênios" Titulo="A receber"
                      Subtitulo="O que cada convênio deve, de que mês e até quando. Registre o pagamento na linha do convênio.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_painel is null || _painel.DoMes.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
@@ -46,7 +47,7 @@
                 <Icone Nome="direita" />
                 <span><b>@f.ComPreco.ToString(Formato.PtBr)</b> com preço na tabela</span>
                 <Icone Nome="direita" />
-                <span><b>@f.Pagos.ToString(Formato.PtBr)</b> @(f.Pagos == 1 ? "já pago" : "já pagos") pelo convênio</span>
+                <span><b>@f.Pagos.ToString(Formato.PtBr)</b> de convênio que já pagou algo de @_mes.ToString("MMMM", Formato.PtBr)</span>
                 @if (f.SemPreco > 0)
                 {
                     <span class="receber-faixa-falta">@f.SemPreco.ToString(Formato.PtBr) sem preço ·
@@ -66,7 +67,7 @@
 
         <section class="cartao lista-cartao" aria-label="Convênios do mês">
             <div class="cartao-titulo">
-                <div><h2>Por convênio</h2><p>Atendimentos de @Formato.Mes(_mes), o prazo de cada convênio e o que já entrou.</p></div>
+                <div><h2>Por convênio</h2><p>Atendimentos de @Formato.MesNaFrase(_mes), o prazo de cada convênio e o que já entrou.</p></div>
                 <div class="segmentado" role="group" aria-label="Quais convênios">
                     <button type="button" aria-pressed="@(_soAcao ? "false" : "true")" @onclick="() => _soAcao = false">Todos (@_painel.DoMes.Count)</button>
                     <button type="button" aria-pressed="@(_soAcao ? "true" : "false")" @onclick="() => _soAcao = true">Pede ação (@_painel.DoMes.Count(l => l.PedeAcao))</button>
@@ -103,7 +104,7 @@
                                         @if (l.SemPreco > 0) { <div class="suave">@l.SemPreco.ToString(Formato.PtBr) sem preço</div> }</td>
                                     <td class="nao-quebra">@(l.VenceEm is { } vence ? Formato.Data(vence) : l.Prazo)</td>
                                     <td class="direita numero nao-quebra">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
-                                    <td class="direita numero nao-quebra @(l.Diferenca is < 0m && l.Aberto > 0m ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")
+                                    <td class="direita numero nao-quebra @(l.Situacao == SituacaoDoAReceber.PagouMenos ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")
                                         @if (l.Baixado > 0m) { <div class="suave">glosa de @Formato.Dinheiro(l.Baixado)</div> }</td>
                                     <td><Selo Tom="@ConveniosAReceberNaTela.Tom(l.Situacao)">@ConveniosAReceberNaTela.Rotulo(l.Situacao)</Selo></td>
                                     <td class="direita">
@@ -200,7 +201,7 @@
         @if (_painel.Anteriores.Count > 0)
         {
             <section class="cartao lista-cartao" aria-label="Em aberto de meses anteriores">
-                <div class="cartao-titulo"><div><h2>Em aberto de meses anteriores</h2><p>O que ainda falta receber dos @((ConveniosAReceberNaTela.MesesLidos - 1).ToString(Formato.PtBr)) meses antes de @Formato.Mes(_mes).</p></div></div>
+                <div class="cartao-titulo"><div><h2>Em aberto de meses anteriores</h2><p>O que ainda falta receber dos @((ConveniosAReceberNaTela.MesesLidos - 1).ToString(Formato.PtBr)) meses antes de @Formato.MesNaFrase(_mes).</p></div></div>
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead><tr><th>Convênio</th><th>Mês</th><th>Vence em</th><th class="direita">Produzido</th><th class="direita">Recebido</th><th class="direita">Falta receber</th><th>Situação</th><th aria-label="Ações"></th></tr></thead>
@@ -217,8 +218,8 @@
                                     <td><Selo Tom="@ConveniosAReceberNaTela.Tom(l.Situacao)">@ConveniosAReceberNaTela.Rotulo(l.Situacao)</Selo></td>
                                     <td class="direita"><div class="repasse-acoes">
                                         <button type="button" class="botao mini" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : SemAcesso)"
-                                                aria-label="@($"Registrar pagamento de {l.Convenio}, {Formato.Mes(l.Mes)}")" @onclick="() => Registrar(l)">Registrar pagamento</button>
-                                        <button type="button" class="botao fantasma mini" aria-label="@($"Abrir {Formato.Mes(l.Mes)} de {l.Convenio}")" @onclick="() => AbrirMesAsync(l)">Abrir o mês</button>
+                                                aria-label="@($"Registrar pagamento de {l.Convenio}, {Formato.MesNaFrase(l.Mes)}")" @onclick="() => Registrar(l)">Registrar pagamento</button>
+                                        <button type="button" class="botao fantasma mini" aria-label="@($"Abrir {Formato.MesNaFrase(l.Mes)} de {l.Convenio}")" @onclick="() => AbrirMesAsync(l)">Abrir o mês</button>
                                     </div></td>
                                 </tr>
                             }

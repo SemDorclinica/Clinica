@@ -305,7 +305,7 @@
         .ToList();
 
     private string ResumoDoFiltro => Visiveis.Count == _linhas.Count
-        ? $"{_linhas.Count} recuperação(ões) em {Formato.Mes(Mes)}"
+        ? $"{_linhas.Count} recuperação(ões) em {Formato.MesNaFrase(Mes)}"
         : $"{Visiveis.Count} de {_linhas.Count} — filtrado";
 
     private bool TodasMarcadas

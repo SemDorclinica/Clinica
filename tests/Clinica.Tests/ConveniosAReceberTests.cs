@@ -81,6 +81,23 @@ public sealed class ConveniosAReceberTests : IDisposable
         (linha.Recebido + linha.Baixado + linha.Aberto).Should().BeGreaterThanOrEqualTo(linha.Produzido - ConveniosAReceberNaTela.Tolerancia);
     }
 
+    /// <summary>Sem prazo e com o mês correndo, o pagamento parcial não é "pagou menos"; com o mês acabado ou com prazo, é.</summary>
+    [Theory]
+    [InlineData("Unimed", 11, 30, SituacaoDoAReceber.SemPrazo)]
+    [InlineData("Unimed", 12, 1, SituacaoDoAReceber.PagouMenos)]
+    [InlineData("Amil", 11, 30, SituacaoDoAReceber.PagouMenos)]
+    [InlineData("SulAmerica", 11, 30, SituacaoDoAReceber.PagouMenos)] // contado do envio da cobrança também é prazo
+    public void Sem_prazo_e_com_o_mes_aberto_o_convenio_nao_pagou_menos(string convenio, int mes, int dia, SituacaoDoAReceber situacao)
+    {
+        var linha = Painel([Atendido(1, convenio, new(2026, 11, 10), 100m)], [Pago(convenio, Nov, 80m)], hoje: new(2026, mes, dia)).DoMes.Single();
+
+        (linha.Situacao, linha.Aberto).Should().Be((situacao, 20m));
+        var pede = situacao == SituacaoDoAReceber.PagouMenos;
+        (linha.PedeAcao, linha.PodeDecidir).Should().Be((pede, pede));
+        if (!pede)
+            (ConveniosAReceberNaTela.Rotulo(situacao), ConveniosAReceberNaTela.Tom(situacao)).Should().Be(("Sem prazo cadastrado", "neutro"));
+    }
+
     [Fact]
     public void O_atendimento_sem_preco_fica_fora_da_soma_e_pede_acao()
     {

@@ -105,7 +105,7 @@ public class TrilhaEGuardaNaTelaTests
         var vazio = TrilhaDeAuditoriaNaTela.Resumo(new ResumoAuditoria(0, [], []), 0, 300);
 
         cortado.NoLimite.Should().BeTrue();
-        // A frase diz o que está na lista; o "estreite o filtro" é do aviso abaixo dela, uma vez só.
+        // A frase diz o que está na lista; o "estreite o filtro" é da tela, na mesma faixa, uma vez só.
         cortado.Texto.Should().Be("Mostrando os 300 eventos mais recentes — há mais no período.");
         cortado.Texto.Should().NotContain("Estreite");
         inteiro.NoLimite.Should().BeFalse();

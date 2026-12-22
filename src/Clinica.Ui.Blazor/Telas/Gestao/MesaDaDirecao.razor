@@ -161,7 +161,7 @@
                     if (pauta.AVista.Count > PautaVisivel)
                     {
                         <button type="button" class="link mesa-mais" @onclick="() => _pautaInteira = !_pautaInteira">
-                            @(_pautaInteira ? "Mostrar só os principais" : $"Ver os outros {pauta.AVista.Count - PautaVisivel}")<Icone Nome="@(_pautaInteira ? "esquerda" : "abaixo")" />
+                            @(_pautaInteira ? "Mostrar só os principais" : pauta.AVista.Count - PautaVisivel == 1 ? "Ver mais 1" : $"Ver os outros {pauta.AVista.Count - PautaVisivel}")<Icone Nome="@(_pautaInteira ? "esquerda" : "abaixo")" />
                         </button>
                     }
                 }
