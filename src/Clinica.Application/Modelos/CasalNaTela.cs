@@ -119,10 +119,10 @@ public static class CasalNaTela
         // O particular entra no caixa quando o atendimento NASCE (ReceitaDoParticularService): no Lançar é agora;
         // no Marcar, quando a sessão for lançada (o Finalizar).
         var caixa = semPreco
-            ? "o preço do particular não está na tabela, então nada entra no caixa: a sessão aparece na Conciliação para lançar o valor."
+            ? "o preço do particular não está na tabela, então nada entra no caixa: o valor é digitado no botão “Receber” da Agenda do dia, depois da sessão."
             : total <= 0m ? "nada no caixa."
             : marcar && recebidoAgora ? "o valor recebido no balcão entra no caixa agora, no horário de " + a + "."
-            : marcar ? $"nada no caixa ainda. No Finalizar, 1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}."
+            : marcar ? $"nada no caixa ainda. Quando a sessão for concluída, 1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}."
             : $"1 lançamento de {total.ToString("C2", PtBr)} em nome de {pagante}, agora.";
         var consequencia = $"{(marcar ? "Ao marcar" : "Ao lançar")}: {caixa}{planoTexto}";
 

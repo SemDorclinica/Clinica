@@ -57,7 +57,7 @@ public static class AtendimentoDoBalcaoNaTela
 
     /// <summary>A nota sob o botão, no horário particular: onde está o dinheiro.</summary>
     public const string NotaDoParticular =
-        "Atendimento particular: a cobrança é registrada no caixa, no Finalizar da sessão.";
+        "Atendimento particular: o pagamento é registrado depois da sessão, no botão “Receber” da Agenda do dia.";
 
     /// <summary>No marcar a hora é "Outro horário" (as pílulas são o caminho normal); no lançar é a hora.</summary>
     public static string RotuloHora(bool marcar) => marcar ? "Outro horário" : "Hora";

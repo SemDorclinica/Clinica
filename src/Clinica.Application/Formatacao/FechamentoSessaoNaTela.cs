@@ -132,7 +132,7 @@ public static class FechamentoSessaoNaTela
         "Sugerido a partir do que a última sessão gastou. Corrija o que for diferente; em branco não baixa nada.";
 
     public const string TextoParticular =
-        "Atendimento PARTICULAR: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela fica na Conciliação do Financeiro (aba Particulares) e o balcão é avisado na próxima visita.";
+        "Atendimento PARTICULAR: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela continua com o botão “Receber” na Agenda do dia, na data da sessão, e o balcão é avisado na próxima visita.";
 
     /// <summary>
     /// D80: a sessão particular que já entrou no caixa (recebida, sem forma). O texto de cima dizia que o dinheiro
@@ -149,10 +149,10 @@ public static class FechamentoSessaoNaTela
         "Diga como o paciente pagou (Pix, cartão, dinheiro…). A sessão já está no caixa: falta só a forma.";
 
     public const string TextoSemPermissaoCaixa =
-        "Seu usuário não tem permissão para lançar no caixa — o Financeiro lança pela Conciliação.";
+        "Seu usuário não tem permissão para registrar pagamento. Peça a quem cuida do Financeiro: é o botão “Receber” desta sessão, na Agenda do dia.";
 
     public const string TextoVencimento =
-        "Vira conta a receber do paciente; vencida, aparece em “Quem me deve” e no aviso do balcão.";
+        "Vira conta a receber do paciente; aparece em Contas a pagar/receber › Contas e, vencida, no aviso do balcão.";
 
     public const string TituloDosAvisos = "O atendimento foi concluído e está registrado, MAS:";
 
@@ -165,7 +165,7 @@ public static class FechamentoSessaoNaTela
     /// <summary>O título dos avisos certo para a sessão: convênio ou particular.</summary>
     public static string TituloDosAvisosDe(bool ehParticular) => ehParticular ? TituloDosAvisosParticular : TituloDosAvisos;
 
-    public const string RodapeDosAvisos = "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.";
+    public const string RodapeDosAvisos = "Resolva em Contas a pagar/receber — a sessão não precisa ser refeita.";
 
     /// <summary>
     /// D80: quem não tem o Financeiro (a recepção) não é mandada a um módulo que não abre: o rodapé pede a quem

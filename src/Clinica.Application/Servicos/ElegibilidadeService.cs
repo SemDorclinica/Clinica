@@ -379,7 +379,7 @@ public sealed class ElegibilidadeService
             NivelUrgencia.Amarelo,
             $"Particular: {quais} sem pagamento registrado — nem recebido, nem a receber. "
             + "Registre como foi paga (ou combine o vencimento) no próximo contato com o paciente; "
-            + "a lista completa está na Conciliação do Financeiro, aba Particulares."));
+            + "na Agenda do dia, na data da sessão, o botão é “Receber”."));
     }
 
     /// <summary>A frase de quando o pacote só foi comprado depois do dia da sessão (R31-D1).</summary>

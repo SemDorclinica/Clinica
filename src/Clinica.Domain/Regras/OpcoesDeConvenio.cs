@@ -72,8 +72,8 @@ public static class OpcoesDeConvenio
 
         return geraGuia
             ? "Gera guia para o faturamento."
-            : "Sem guia: o paciente paga a sessão. O valor é combinado no Finalizar, pela "
-              + "tabela de preço do particular.";
+            : "Sem guia: o paciente paga a sessão. O valor vem da tabela de preço "
+              + "do particular e é confirmado ao receber.";
     }
 
     /// <summary>

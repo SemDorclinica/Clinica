@@ -168,7 +168,7 @@ public class FechamentoSessaoNaTelaTests
         erro.Should().Be(FechamentoSessaoNaTela.ErroSemFormaJaNoCaixa).And.NotContain("fica a receber");
 
         // (3) Quem não tem o Financeiro não é mandado para ele.
-        FechamentoSessaoNaTela.RodapeDosAvisosDe(podeVerFinanceiro: false).Should().NotContain("módulo Financeiro")
+        FechamentoSessaoNaTela.RodapeDosAvisosDe(podeVerFinanceiro: false).Should().NotContain("Contas a pagar/receber")
             .And.Contain("não lance o dinheiro de novo");
         FechamentoSessaoNaTela.RodapeDosAvisosDe(podeVerFinanceiro: true).Should().Be(FechamentoSessaoNaTela.RodapeDosAvisos);
     }
@@ -262,7 +262,7 @@ public class FechamentoSessaoNaTelaTests
         var r = new ResultadoFechamento(new Atendimento(), null, null, [], ["O pacote NÃO foi debitado: sem saldo"]);
         FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().Be(
             "O atendimento foi concluído e está registrado, MAS:\n• O pacote NÃO foi debitado: sem saldo\n\n"
-            + "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.");
+            + "Resolva em Contas a pagar/receber — a sessão não precisa ser refeita.");
     }
 
     [Fact]

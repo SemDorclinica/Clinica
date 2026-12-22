@@ -138,8 +138,8 @@ public static class PacotesNaTela
     /// </summary>
     public static string? AvisoDeUmaSessao(TipoPacote tipo, string? sessoes)
         => tipo == TipoPacote.Sessoes && int.TryParse(sessoes?.Trim(), out var n) && n == 1
-            ? "Uma sessão só? O valor da sessão avulsa se cadastra na aba \"Preço da sessão\" — é de lá que o "
-              + "Finalizar e a Conciliação propõem o valor. O que fica neste catálogo só vale depois de VENDIDO a um paciente."
+            ? "Uma sessão só? O valor da sessão avulsa se cadastra na aba \"Preço da sessão\" — é de lá que sai "
+              + "o valor proposto ao receber a sessão. O que fica neste catálogo só vale depois de VENDIDO a um paciente."
             : null;
 
     public static LinhaDeCatalogoPacote LinhaDe(PacoteCatalogo p) => new(

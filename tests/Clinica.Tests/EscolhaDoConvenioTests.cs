@@ -103,7 +103,7 @@ public class EscolhaDoConvenioTests
 
         var particular = opcoes.Single(o => o.Codigo == ConvenioCadastro.CodigoParticular);
         particular.Explicacao.Should().Contain("paga a sessão");
-        particular.Explicacao.Should().Contain("Finalizar");
+        particular.Explicacao.Should().Contain("confirmado ao receber");
 
         // O "a definir" AVISA o que acontece com ele: alerta vermelho no balcão e lançamento
         // recusado. É o que separa "ainda não sei" de "escolhi isto".

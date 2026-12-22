@@ -165,7 +165,7 @@ public static class DetalheDoAtendimentoNaTela
         if (vivas.Count == 0)
         {
             if (particular)
-                return ("Sem dinheiro registrado — a sessão está na aba Particulares da Conciliação.", "aviso", linhas);
+                return ("Sem dinheiro registrado — receba pelo botão “Receber” da Agenda do dia, na data da sessão.", "aviso", linhas);
             // Convênio SEM procedimento cobrável não tem de onde vir dinheiro: dizer "ainda" prometeria uma receita.
             return d.Atendimento.Codigos.Any(c => c.Status != StatusCodigo.NaoAplicavel)
                 ? ("Nenhuma receita lançada ainda. O dinheiro do convênio entra pela conciliação do pagamento.", "neutro", linhas)

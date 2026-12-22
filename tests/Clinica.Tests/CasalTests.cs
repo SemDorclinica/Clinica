@@ -748,7 +748,7 @@ public class CasalTests : IDisposable
         particular.Destaque.Should().Be("R$ 700,00");
         particular.Partes.Should().Be("350,00 + 350,00");
         particular.Consequencia.Should().Be(
-            "Ao marcar: nada no caixa ainda. No Finalizar, 1 lançamento de R$ 700,00 em nome de Cecília.");
+            "Ao marcar: nada no caixa ainda. Quando a sessão for concluída, 1 lançamento de R$ 700,00 em nome de Cecília.");
 
         CasalNaTela.Resumo(false, "Cecília", "Rafael", true, true, 700m).Consequencia
             .Should().StartWith("Ao lançar: 1 lançamento de R$ 700,00 em nome de Cecília, agora.");
