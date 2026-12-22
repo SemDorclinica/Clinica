@@ -521,5 +521,110 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         await db.SaveChangesAsync();
         Assert.NotNull(await exige.ReconferirAsync(id, default));    // ativou: entra
     }
-}
 
+    // ── Quanto dura o login (dez/2026) — docs/gestao-web.md. ──────────────────────────────────────────────
+
+    private static long EmHoras(double horas) => DateTimeOffset.UtcNow.AddHours(horas).ToUnixTimeMilliseconds();
+
+    private async Task<SessaoTablet> NoBanco(string token)
+    {
+        using var escopo = _fabrica.Services.CreateScope();
+        return await escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>().SessoesTablet.AsNoTracking()
+            .SingleAsync(x => x.Id == ContratoTablet.Hash(token));
+    }
+
+    /// <summary>A mesma gestão, com o endereço (ou a configuração) trocado, sobre o mesmo banco de teste.</summary>
+    private WebApplicationFactory<Program> Gestao(string origem, string? dias = null) => _fabrica.WithWebHostBuilder(b =>
+    {
+        b.UseSetting("Gestao:Origem", origem);
+        if (dias is not null) b.UseSetting(DuracaoDaSessao.ChaveDias, dias);
+    });
+
+    private static HttpClient Cliente(WebApplicationFactory<Program> f)
+        => f.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = false, BaseAddress = new Uri("https://localhost") });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("30")] // configurada por engano na produção: o endereço decide, e a chave é ignorada
+    public async Task Na_producao_a_sessao_continua_de_2_horas_sem_renovar(string? dias)
+    {
+        var expira = EmHoras(0.5);
+        var s = await Sessao(PerfilAcesso.Gerente, expira: expira);
+        await using var f = Gestao(Origem, dias);
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.DoesNotContain(r.Headers.TryGetValues("Set-Cookie", out var c) ? c : [], x => x.StartsWith(CookiesDoPortal.Sessao + "="));
+        Assert.Equal(expira, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    /// <summary>A sessão aberta na versão anterior (2 h fixas) e ainda viva também é prolongada ao abrir a página.</summary>
+    [Fact]
+    public async Task Na_homologacao_abrir_a_gestao_renova_o_banco_e_o_cookie()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente, expira: EmHoras(0.5));
+        await using var f = Gestao("https://homologacao.exemplo.invalid");
+
+        // Arquivo não reenvia cookie; a página, sim: o MESMO token, com as opções do login.
+        var arquivo = await Cliente(f).SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"));
+        Assert.False(arquivo.Headers.Contains("Set-Cookie"));
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var cookie = Assert.Single(r.Headers.GetValues("Set-Cookie"), x => x.StartsWith(CookiesDoPortal.Sessao + "="));
+        Assert.StartsWith($"{CookiesDoPortal.Sessao}={s.Token};", cookie);
+        foreach (var opcao in new[] { "path=/", "secure", "httponly", "samesite=strict" })
+            Assert.Contains("; " + opcao, cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        var segundos = long.Parse(System.Text.RegularExpressions.Regex.Match(cookie, "max-age=([0-9]+)").Groups[1].Value);
+        Assert.InRange(segundos, 30 * 86400 - 120, 30 * 86400);
+
+        // O uso seguinte não grava de novo: menos de uma hora foi consumida.
+        var renovada = (await NoBanco(s.Token)).ExpiraEm;
+        Assert.InRange(renovada, EmHoras(30 * 24 - 1), EmHoras(30 * 24));
+        await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(renovada, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    [Theory]
+    [InlineData("vencida")]
+    [InlineData("revogada")]
+    [InlineData("paciente")]
+    [InlineData("desativado")]
+    [InlineData("senha")]
+    public async Task Na_homologacao_a_sessao_que_acabou_nao_ressuscita(string caso)
+    {
+        var expira = EmHoras(caso == "vencida" ? -0.1 : 0.5);
+        var s = await Sessao(PerfilAcesso.Gerente, caso is "revogada" or "paciente" ? caso : "equipe", expira, senhaTrocada: caso == "senha");
+        if (caso == "desativado")
+        {
+            using var escopo = _fabrica.Services.CreateScope();
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            (await db.Usuarios.SingleAsync(u => "aparelho-" + u.Login == s.Aparelho)).Ativo = false;
+            await db.SaveChangesAsync();
+        }
+        await using var f = Gestao("https://homologacao.exemplo.invalid");
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.False(r.Headers.Contains("Set-Cookie"));
+        Assert.Equal(expira, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    /// <summary>A tela aberta o dia inteiro, sem recarregar: cada atividade da conexão Blazor também renova.</summary>
+    [Fact]
+    public async Task A_atividade_da_conexao_renova_e_o_Sair_continua_encerrando()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente, expira: EmHoras(0.5));
+        var id = ContratoTablet.Hash(s.Token);
+        using var escopo = _fabrica.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+        var portal = new SessaoDoPortalNaGestao(db, TimeProvider.System, null, DuracaoDaSessao.Do(true, null));
+        var conexao = new SessaoDaConexao();
+        conexao.Iniciar(new(id, await db.Usuarios.SingleAsync(u => "aparelho-" + u.Login == s.Aparelho), EmHoras(0.5)), DateTimeOffset.UtcNow);
+        Assert.True(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+        Assert.True((await NoBanco(s.Token)).ExpiraEm > EmHoras(29 * 24));
+
+        await portal.RevogarAsync(id, default);
+        Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+        Assert.Equal("revogada", (await NoBanco(s.Token)).Modo);
+        Assert.True((await NoBanco(s.Token)).ExpiraEm <= EmHoras(0));
+    }
+}

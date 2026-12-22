@@ -14,8 +14,11 @@ namespace Clinica.Infrastructure.Tablet;
 /// <see cref="ConferirAsync"/> é a conferência da conexão (com o aparelho); <see cref="ReconferirAsync"/>,
 /// a de cada minuto durante o uso (sem o cookie, pelo id da sessão): sair do portal, trocar a
 /// senha ou perder o perfil derruba a gestão aberta em até um minuto.
+///
+/// As duas, depois de conferir, renovam a sessão onde a <see cref="DuracaoDaSessao"/> manda (só na homologação).
 /// </summary>
-public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider relogio, OpcoesDaGestaoWeb? opcoes = null)
+public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider relogio, OpcoesDaGestaoWeb? opcoes = null,
+    DuracaoDaSessao? duracao = null)
 {
     public sealed record Valida(string SessaoId, UsuarioSistema Usuario, long ExpiraEm);
 
@@ -42,7 +45,8 @@ public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider rel
         // A chave da direção (Gestao:ExigirSegundoFator): com ela ligada, a gestão — o sistema
         // inteiro na internet — só abre para quem já ativou o segundo fator no portal.
         if (opcoes?.ExigirSegundoFator == true && !await db.SegundosFatoresPortal.AnyAsync(x => x.UsuarioId == u.Id, ct)) return null;
-        return new Valida(s.Id, u, s.ExpiraEm);
+        return await (duracao ?? DuracaoDaSessao.Padrao).RenovarAsync(db, s.Id, s.ExpiraEm, Agora, ct) is { } expiraEm
+            ? new Valida(s.Id, u, expiraEm) : null;
     }
 
     /// <summary>Sair da gestão encerra a sessão do portal inteira (é a mesma).</summary>

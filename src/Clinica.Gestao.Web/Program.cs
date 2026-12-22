@@ -53,8 +53,11 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 builder.Services.AddClinica(conexao);
 builder.Services.AddSingleton(TimeProvider.System);
 // D177: a homologação se reconhece pelo endereço público, a mesma regra da faixa da moldura; nela, nada vai ao paciente.
-builder.Services.AddSingleton(new Clinica.Application.Servicos.AmbienteDoServidor(
-    Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(origemUri.Host)));
+var homologacao = Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(origemUri.Host);
+builder.Services.AddSingleton(new Clinica.Application.Servicos.AmbienteDoServidor(homologacao));
+// 2 h fixas; só na homologação a sessão da equipe é longa e renovada pelo uso (a mesma regra da API do portal).
+var duracao = DuracaoDaSessao.Do(homologacao, cfg.GetValue<int?>(DuracaoDaSessao.ChaveDias));
+builder.Services.AddSingleton(duracao);
 builder.Services.AddScoped<SessaoDoPortalNaGestao>();
 // Desligada por padrão: o gerente entra só com a senha até ativar o segundo fator no portal.
 // Ligue (Gestao__ExigirSegundoFator=true) para a gestão abrir só para quem já ativou.
@@ -203,6 +206,14 @@ app.Use(async (ctx, next) =>
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
+    // A sessão renovada no banco (homologação) leva o cookie junto, ao abrir a página: o MESMO token, com as opções
+    // que a API usa no login. Os arquivos e o vaivém do circuito não reenviam cookie.
+    if (duracao.RenovaComUso && HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
+        ctx.Response.Cookies.Append(CookiesDoPortal.Sessao, ctx.Request.Cookies[CookiesDoPortal.Sessao]!, new CookieOptions
+        {
+            HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/",
+            MaxAge = TimeSpan.FromMilliseconds(valida.ExpiraEm - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+        });
     ctx.Items[GestaoNaRequisicao.Chave] = valida;
     await next();
 });

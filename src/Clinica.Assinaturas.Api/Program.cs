@@ -111,6 +111,9 @@ var linkWhatsApp=builder.Configuration.GetValue<bool>("Portal:LinkWhatsApp:Habil
 builder.Services.AddScoped<LinkDocumentoTabletService>();
 builder.Services.AddScoped<EnvioAoPacienteService>();
 builder.Services.AddSingleton(opcoes);
+// 2 h fixas; só na homologação (Portal:Homologacao) a sessão da equipe é longa e renovada pelo uso.
+var duracao=DuracaoDaSessao.Do(homologacao,builder.Configuration.GetValue<int?>(DuracaoDaSessao.ChaveDias));
+builder.Services.AddSingleton(duracao);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<FinalizadorTablet>();
 builder.Services.AddHostedService<ConclusaoAutomaticaWorker>();
@@ -182,6 +185,13 @@ var cookieEntrada=demo ? "clinica.entrada" : "__Host-clinica.entrada";
 var extensoesPublicas=new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {".html",".css",".js",".mjs",".json",".mp4",".png",".woff2",".bcmap",".pfb",".ttf",".txt"};
 CookieOptions Cookie(int horas)=>new() {HttpOnly=true,Secure=!demo,SameSite=SameSiteMode.Strict,Path="/",MaxAge=TimeSpan.FromHours(horas)};
+// Com a sessão que se renova, o cookie acompanha a validade do banco (o mesmo token, as mesmas opções). Sem ela, nada é reenviado.
+void AcompanharValidade(HttpContext ctx,string? token,long expiraEm,long agora)
+{
+    if(!duracao.RenovaComUso || token is null || expiraEm<=agora) return;
+    var cookie=Cookie(0);cookie.MaxAge=TimeSpan.FromMilliseconds(expiraEm-agora);
+    ctx.Response.Cookies.Append(cookieSessao,token,cookie);
+}
 string Dispositivo(HttpContext ctx)
     => DispositivoRegistrado(ctx) ?? throw new UnauthorizedAccessException();
 async Task<Clinica.Domain.Entities.SessaoTablet> Sessao(HttpContext ctx,PortalTabletService svc,bool equipe)
@@ -282,10 +292,12 @@ app.MapGet("/api/sessao",async(HttpContext ctx,IAntiforgery csrf,PortalTabletSer
     try
     {
         var s=await Sessao(ctx,svc,false);
+        var expiraEm=await svc.RenovarAsync(s,ctx.RequestAborted);
+        AcompanharValidade(ctx,ctx.Request.Cookies[cookieSessao],expiraEm,svc.Agora);
         // Referência de contexto, sem expor token/cookie: permite preservar a página
         // ao voltar de outra aba, mas descartar conteúdo após troca de acesso.
         return Results.Ok(new {csrf=token,modo=s.Modo,demo,homologacao,operadora=s.Modo=="equipe" ? s.Usuario!.Nome : null,
-            expiraEm=s.ExpiraEm,contexto=ContratoTablet.Hash("contexto-portal:"+s.Id),
+            expiraEm,contexto=ContratoTablet.Hash("contexto-portal:"+s.Id),
             atendimento=atendimentoHabilitado && s.Modo=="equipe" && PoliticaAtendimentoTablet.PodeUsarPosto(s.Usuario!),
             coleta=s.Modo=="equipe" && PortalTabletService.PodeColher(s.Usuario!),
             destinos=s.Modo=="equipe" ? svc.Destinos(s.Usuario!) : [],
@@ -302,7 +314,7 @@ async Task<IResult> AbrirSessao(HttpContext ctx,UsuarioSistema u,string disposit
 {
     // Na demo todo navegador é o mesmo "tablet-ficticio" (DispositivoRegistrado): lá ninguém derruba ninguém.
     var entrada=await svc.EntrarAsync(u,dispositivo,ctx.Request.Cookies[cookieSessao],ctx.RequestAborted,aparelhoCompartilhado:demo);
-    ctx.Response.Cookies.Append(cookieSessao,entrada.Token,Cookie(2));
+    ctx.Response.Cookies.Append(cookieSessao,entrada.Token,Cookie((int)duracao.Total.TotalHours));
     ctx.Response.Cookies.Delete(cookieEntrada,Cookie(0));
     return Results.Ok(new {modo="equipe",destinos=svc.Destinos(u),convidarSegundoFator=convidar});
 }
@@ -427,7 +439,8 @@ app.MapPost("/api/retornar-equipe",async(HttpContext ctx,PortalTabletService svc
 {
     var s=await Sessao(ctx,svc,false);
     var entrada=await svc.RetornarEquipeAsync(s,ctx.RequestAborted);
-    var cookie=Cookie(2);cookie.MaxAge=TimeSpan.FromMilliseconds(entrada.Sessao.ExpiraEm-svc.Agora);
+    var expiraEm=await svc.RenovarAsync(entrada.Sessao,ctx.RequestAborted);
+    var cookie=Cookie(2);cookie.MaxAge=TimeSpan.FromMilliseconds(expiraEm-svc.Agora);
     ctx.Response.Cookies.Append(cookieSessao,entrada.Token,cookie);
     return Results.Ok(new {modo="equipe"});
 });
@@ -442,7 +455,7 @@ app.MapPost("/api/sessoes/{id:int}/preparar-termos",async(HttpContext ctx,Portal
 app.MapGet("/api/coleta-sessao",async(HttpContext ctx,IAntiforgery csrf,PortalTabletService svc)=>
 {var s=await SessaoDaColeta(ctx,svc);return Results.Ok(new {csrf=csrf.GetAndStoreTokens(ctx).RequestToken,modo=s.Modo,demo,homologacao,contexto=ContratoTablet.Hash("contexto-portal:"+s.Id)});});
 app.MapPost("/api/preparar",async(HttpContext ctx,PortalTabletService svc,PrepararTablet pedido)=>
-{var s=await Sessao(ctx,svc,true); await ConferirPacienteColeta(ctx,s,pedido.PacienteId); await svc.PrepararAsync(s,pedido,ctx.RequestAborted); return Results.Ok(new {modo="paciente"});});
+{var s=await Sessao(ctx,svc,true); await ConferirPacienteColeta(ctx,s,pedido.PacienteId); await svc.PrepararAsync(s,pedido,ctx.RequestAborted); AcompanharValidade(ctx,ctx.Request.Cookies[cookieSessao],s.ExpiraEm,svc.Agora); return Results.Ok(new {modo="paciente"});});
 app.MapGet("/api/coletas",async(HttpContext ctx,PortalTabletService svc)=>
 {var s=await SessaoDaColeta(ctx,svc); return Results.Ok(await svc.ColetasAsync(s,ctx.RequestAborted));});
 app.MapPost("/api/coletas/{id:guid}/assinar",async(HttpContext ctx,PortalTabletService svc,Guid id,EnviarRubrica pedido)=>

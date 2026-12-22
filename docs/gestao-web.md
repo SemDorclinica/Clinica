@@ -34,6 +34,32 @@
 5. Os "pedidos entre telas" (abrir a ficha de um paciente em outra tela) são singleton no app;
    na gestão são **por conexão**, para o pedido de uma pessoa nunca aparecer na tela de outra.
 
+## Quanto dura o login
+
+| ambiente | duração | renova com o uso? |
+| --- | --- | --- |
+| **Produção** (e tudo que não é homologação) | 2 horas, contadas do login | não |
+| **Homologação** | 30 dias sem uso | sim |
+
+Pedido do dono (dez/2026): na homologação, não ter de entrar de novo a cada teste nem a cada versão
+publicada. Só a duração muda: a senha continua obrigatória, e o Cloudflare Access não faz parte disto.
+
+- **Onde mora:** `DuracaoDaSessao` (Infrastructure/Tablet), a mesma regra na API do portal e na gestão. A API se
+  reconhece por `Portal__Homologacao=true`; a gestão, pelo endereço `homologacao.` da `Gestao__Origem`. Fora
+  disso, 2 h, mesmo que alguém configure os dias.
+- **Ajuste (opcional):** `Portal__SessaoDias` nos dois `.env` da homologação (1 a 90; `0` volta às 2 h).
+- **O que renova:** abrir o portal (`/api/sessao`), abrir ou recarregar a gestão e cada atividade da tela
+  aberta. O banco é gravado no máximo uma vez por hora de uso; o cookie acompanha a validade do banco.
+- **Publicar versão não derruba ninguém:** a sessão está no banco e as chaves dos cookies, no disco
+  (`Portal__DiretorioChaves`). A sessão aberta antes desta mudança é prolongada no primeiro uso, se ainda valer.
+- **O que continua encerrando na hora:** Sair, outra pessoa entrar no mesmo navegador, trocar a senha, desativar ou
+  travar o usuário, tirar o perfil. Sessão encerrada ou vencida não volta.
+- **O que nunca fica longo:** a sessão na mão do paciente (no máximo 2 h) e a do link do WhatsApp. A trava clínica
+  do posto (15 min sem toque, `AtividadeClinicaEm`) também não mudou.
+
+**UX:** quem testa abre o endereço e continua de onde estava. **DX:** uma classe com a regra, os dois processos a
+leem. **CX:** na produção, onde há dado de paciente, nada muda; na homologação só há dados fictícios.
+
 ## Endurecimento
 
 | Camada | O que está no código |
