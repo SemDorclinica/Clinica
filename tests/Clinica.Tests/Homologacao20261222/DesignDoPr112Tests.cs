@@ -22,4 +22,8 @@ public class DesignDoPr112Tests
         css.Should().Contain("@media (min-width:641px){.con-pendentes .cp-col-atraso{width:calc(var(--space-12) * 3)}}");
         css.Should().NotContain("width:140px");
     }
+
+    [Fact]
+    public void D229_no_celular_o_periodo_fica_com_uma_data_por_linha()
+        => Css("telas/rec-lancamentos.css").Should().Contain(".rec-lancamentos .rec-lanc-periodo label{flex:1 1 100%;min-width:0}");
 }
