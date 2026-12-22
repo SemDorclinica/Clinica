@@ -272,7 +272,7 @@ public sealed class MetaService
             ocupacao = agenda.OcupacaoPercentual is { } o ? (decimal)o : null;
         }
 
-        // Quem voltou pela retenção (nov/2026): a MESMA regra da Fila 360 (a primeira sessão realizada da
+        // Quem voltou pela retenção (nov/2026): a regra do acompanhamento (a primeira sessão realizada da
         // modalidade depois da referência do caso), contada no banco pelo serviço do acompanhamento.
         decimal? retornos = null;
         if (_acompanhamento is not null && metas.Any(m => m.Indicador == IndicadorMeta.Retornos))

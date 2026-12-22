@@ -1,8 +1,8 @@
 @*
   COMISSÃO DE RECUPERAÇÃO (out/2026, pedido da clínica) — a aba de verificação da gestão.
 
-  O fluxo: a atendente (recepção ou faturamento) ASSUME o paciente que sumiu na fila do
-  Acompanhamento → o paciente volta → conclui o atendimento → a guia nasce → aqui a gestão
+  O fluxo: a atendente registra o contato com o paciente que sumiu (o convite, a ligação ou o "Como foi?"
+  da conversa do WhatsApp) e fica responsável pelo caso → o paciente volta → conclui o atendimento → a guia nasce → aqui a gestão
   confere e VALIDA. Só existe comissão depois do fluxo completo, e só a gestão vê valor: a
   fila de quem atende não mostra dinheiro nenhum.
 
@@ -17,7 +17,7 @@
 
 <div class="pagina @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Campanhas" Titulo="Comissão de recuperação"
-                     Subtitulo="Pacientes que voltaram depois que uma atendente assumiu o acompanhamento — confira e valide a comissão de cada um.">
+                     Subtitulo="Pacientes que voltaram depois do contato de uma atendente — confira e valide a comissão de cada um.">
         <SeletorMes Valor="Mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_linhas.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
         <button type="button" class="botao primario" @onclick="NovaRegra" disabled="@(!PodeEditar)"
@@ -28,7 +28,7 @@
     {
         <section class="kpis" aria-label="Resumo do mês">
             <Kpi Rotulo="Pacientes recuperados" Valor="@_linhas.Count.ToString(Formato.PtBr)" Icone="pessoas" Tom="neutro"
-                 Nota="Voltaram no mês com o caso assumido por alguém" />
+                 Nota="Voltaram no mês depois do contato de alguém" />
             <Kpi Rotulo="A validar" Valor="@Contar(SituacaoRecuperacao.AValidar).ToString(Formato.PtBr)" Icone="relogio"
                  Tom="@(Contar(SituacaoRecuperacao.AValidar) > 0 ? "info" : "neutro")"
                  Nota="@($"{Formato.Dinheiro(_linhas.Where(l => l.Situacao == SituacaoRecuperacao.AValidar).Sum(l => l.ValorProposto ?? 0))} pelos valores vigentes")" />
@@ -98,7 +98,7 @@
         {
             <EstadoVazio Icone="pessoas" Titulo="@(_linhas.Count == 0 ? "Nenhum paciente recuperado neste mês" : "Nenhuma recuperação bate com o filtro")"
                          Descricao="@(_linhas.Count == 0
-                             ? "Entra aqui quem voltou e concluiu a sessão depois de uma atendente ter assumido o caso no Acompanhamento. Quem voltou sem ninguém ter assumido não é recuperação de ninguém."
+                             ? "Entra aqui quem voltou e concluiu a sessão depois de uma atendente registrar contato com ele na conversa do WhatsApp. Quem voltou sem contato de ninguém não é recuperação de ninguém."
                              : "Troque a atendente ou desmarque \"Só o que falta validar\".")" />
         }
         else
@@ -171,7 +171,7 @@
                 </table>
             </div>
             <div class="rodape-lista">
-                Conta como recuperação a PRIMEIRA sessão concluída depois de uma atendente assumir o caso. Quem recebe não valida a própria comissão.
+                Conta como recuperação a PRIMEIRA sessão concluída depois do contato de uma atendente. Quem recebe não valida a própria comissão.
                 Desfazer não apaga: a decisão fica na auditoria e a recuperação volta a ser conferida.
             </div>
         }
@@ -181,7 +181,7 @@
         @if (_resumoAtendentes.Count == 0)
         {
             <EstadoVazio Icone="pessoas" Titulo="Nenhum paciente recuperado neste mês"
-                         Descricao="O resumo por atendente aparece quando alguém assumir um caso no Acompanhamento e o paciente voltar." />
+                         Descricao="O resumo por atendente aparece quando alguém registrar contato com um paciente parado e ele voltar." />
         }
         else
         {

@@ -59,7 +59,7 @@ public sealed class ModuloGerente : IModuloApp
     /// <summary>
     /// A verificação da comissão de recuperação (out/2026, pedido da clínica): o VALOR e a
     /// VALIDAÇÃO moram aqui, na gestão; a recepção e o faturamento só assumem e falam com o
-    /// paciente na fila do Acompanhamento, sem ver dinheiro.
+    /// paciente (o "Como foi?" da conversa), sem ver dinheiro.
     /// </summary>
     public const string ChaveComissaoRecuperacao = "comissao-recuperacao";
 
@@ -212,8 +212,6 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChaveProducaoAtendimento, Rotulo = "Produ\u00e7\u00e3o pela tabela", Glifo = "\uE9D2", Icone = "barras",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
         },
-        // O Acompanhamento NÃO entra aqui: ele é aba do "Relacionamento" da Recepção, e dois
-        // compostos com a mesma tela seriam dois caminhos para o mesmo lugar.
         new ItemMenuModulo
         {
             Chave = ChaveGrupoPacientes, Rotulo = "Pacientes e campanhas", Glifo = "\uE716", Icone = "equipe",

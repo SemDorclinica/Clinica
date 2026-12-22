@@ -299,7 +299,7 @@
                         <Campo Rotulo="Jornada diária (minutos)" Dica="É o denominador da taxa de ocupação. Clínica de meio período veria 50% com a agenda cheia se ficasse nos 480 padrão.">
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_jornada" @bind:event="oninput" @bind:after="MudouOperacao" />
                         </Campo>
-                        <Campo Rotulo="Recall: dias sem vir" Dica="A partir de quantos dias parado o paciente entra na fila de recall do Acompanhamento de pacientes.">
+                        <Campo Rotulo="Recall: dias sem vir" Dica="A partir de quantos dias parado o paciente entra no recall, que aparece na conversa dele na aba WhatsApp.">
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_recall" @bind:event="oninput" @bind:after="MudouOperacao" />
                         </Campo>
                     </div>

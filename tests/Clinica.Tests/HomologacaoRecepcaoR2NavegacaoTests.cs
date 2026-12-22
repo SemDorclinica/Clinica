@@ -147,8 +147,8 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
     [Fact]
     public void R6_D10_o_pedido_da_enfermagem_aparece_primeiro_no_inicio()
     {
-        var itens = InicioRecepcaoTela.ItensDoBalcao(null, 0, 0, new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
-        Assert.Equal(["pedidos", "consultas", "confirmar", "recall"], itens.Select(i => i.Chave));
+        var itens = InicioRecepcaoTela.ItensDoBalcao(null, 0, new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
+        Assert.Equal(["pedidos", "consultas", "confirmar"], itens.Select(i => i.Chave));
         var p = itens[0];
         Assert.Equal("Pedidos da enfermagem", p.Titulo);
         Assert.Equal("2", p.Valor);
@@ -169,6 +169,6 @@ public sealed class HomologacaoRecepcaoR2NavegacaoTests
         Assert.True(falhou.NaoVerificado);
         Assert.Equal("não foi possível conferir", falhou.Detalhe);
         // Quem não trata pedidos não recebe o contador.
-        Assert.DoesNotContain(InicioRecepcaoTela.ItensDoBalcao(null, 0, 0), i => i.Chave == "pedidos");
+        Assert.DoesNotContain(InicioRecepcaoTela.ItensDoBalcao(null, 0), i => i.Chave == "pedidos");
     }
 }

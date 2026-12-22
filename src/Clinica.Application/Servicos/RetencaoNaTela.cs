@@ -32,8 +32,8 @@ public sealed record AberturaDaRetencao(string Titulo, string Texto, IReadOnlyLi
 /// <summary>
 /// A RETENÇÃO dentro da conversa do WhatsApp: o caso do Acompanhamento (<see cref="LinhaAcompanhamento"/>,
 /// Recall e Novo BSV) ligado à conversa — a etiqueta, o selo, a abertura e o "Como foi?". A LISTA da
-/// retenção saiu da aba WhatsApp em nov/2026: ela é a Fila 360 (<see cref="Fila360NaTela"/>), uma porta por
-/// pergunta. Puro e sem relógio, como o <see cref="ConversasNaTela"/>.
+/// retenção saiu da aba WhatsApp em nov/2026, e a tela que a mostrava (a Fila 360) saiu do sistema em
+/// dez/2026 (docs/fila-360.md). Puro e sem relógio, como o <see cref="ConversasNaTela"/>.
 ///
 /// O que não se recalcula aqui: quem está na fila e há quantos dias (o
 /// <c>IAcompanhamentoPacienteService</c> decide), o que o desfecho grava

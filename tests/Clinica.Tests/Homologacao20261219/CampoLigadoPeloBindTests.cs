@@ -60,13 +60,10 @@ public sealed class CampoLigadoPeloBindTests
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Documentos/CompradorDoReceituarioForm.razor", 0)]
     // Financeiro, particular, gestão, relacionamento e moldura (chat da equipe e configuração do banco)
     [InlineData("src/Clinica.Ui.Blazor/Telas/QuemMeDeve.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Telas/Relacionamento/Fila360.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Gestao/DocumentosEmitidos.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Particular/PacotesDaClinica.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Componentes/EscolhaDaMaquininha.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/ModelosTermoForm.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConfigurarAcompanhamentoForm.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/GerarRecallForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Faturamento/WebServiceDoConvenioForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Moldura/ChatDaEquipe.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Moldura/ConfiguracaoDoBanco.razor", 0)]

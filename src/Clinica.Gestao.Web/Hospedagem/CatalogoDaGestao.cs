@@ -71,6 +71,7 @@ public sealed class CatalogoDaGestao
         _substituidas = app.TryGetProperty("substituidas", out var sub)
             ? sub.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!)
             : [];
+        _retiradas = app.TryGetProperty("retiradas", out var ret) ? ret.EnumerateArray().Select(x => x.GetString()!).ToHashSet() : [];
         Acoes = app.TryGetProperty("acoes", out var acoes)
             ? acoes.EnumerateArray().Select(a => new Acao(a.GetProperty("id").GetString()!, a.GetProperty("rotulo").GetString()!,
                 a.GetProperty("tela").GetString()!, Bits(a.GetProperty("requerAlgum")),
@@ -82,15 +83,19 @@ public sealed class CatalogoDaGestao
     public IReadOnlyList<Acao> Acoes { get; }
 
     private readonly Dictionary<string, string> _substituidas;
+    private readonly HashSet<string> _retiradas;
 
     /// <summary>
-    /// As telas que saíram da Gestão v2 (NavegacaoGerenteV2.Substituidas): a chave antiga, de um favorito ou de um
+    /// As telas que saíram (NavegacaoGerenteV2.Substituidas, só na v2, e TelasRetiradas, nos dois catálogos): a chave antiga, de um favorito ou de um
     /// link da Visão geral, abre o destino, a tela que ficou com o assunto. A própria chave, se não saiu.
     /// </summary>
     public string Destino(string chave) => _substituidas.GetValueOrDefault(chave, chave);
 
     /// <summary>A chave é de uma tela que saiu e abre outra no lugar.</summary>
     public bool Saiu(string chave) => _substituidas.ContainsKey(chave);
+
+    /// <summary>A tela saiu do sistema inteiro (TelasRetiradas): o destino é o lugar mais próximo, e não onde a função foi morar.</summary>
+    public bool Retirada(string chave) => _retiradas.Contains(chave);
 
     private static Aba[] ListaDeAbas(JsonElement lista)
         => lista.EnumerateArray().Select(a => new Aba(a.GetProperty("rotulo").GetString()!, a.GetProperty("chave").GetString()!)).ToArray();

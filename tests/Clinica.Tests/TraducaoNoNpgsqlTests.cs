@@ -711,10 +711,6 @@ public class TraducaoNoNpgsqlTests
         var escutadas = db.EscutasPosSessao.AsNoTracking().Where(e => e.CanceladaEm == null && ids.Contains(e.AtendimentoId))
             .Select(e => e.AtendimentoId).ToQueryString();
         escutadas.Should().Contain("AtendimentoId");
-
-        var contatos = db.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= new DateTime(2026, 6, 1))
-            .Select(c => new Clinica.Application.Abstracoes.ContatoNoTempo(c.AcompanhamentoPacienteId, c.Em)).ToQueryString();
-        contatos.Should().Contain("ContatosAcompanhamento");
     }
 
     [Fact]

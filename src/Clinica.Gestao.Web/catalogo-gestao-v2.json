@@ -1377,10 +1377,6 @@
       "chave": "agenda-confirmacoes"
      },
      {
-      "rotulo": "Fila 360",
-      "chave": "retorno-pacientes"
-     },
-     {
       "rotulo": "Pedidos da enfermagem",
       "chave": "pedidos-enfermagem"
      },
@@ -1424,22 +1420,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ResultadoDoMes"
-   },
-   {
-    "chave": "retorno-pacientes",
-    "rotulo": "Fila 360",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFichaPaciente"
-    ],
-    "requerAlgum": [
-     "GerenciarCampanhas",
-     "VerFaturamento"
-    ],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Fila360"
    },
    {
     "chave": "v2-administracao",
@@ -1775,10 +1755,14 @@
    "recebiveis": "contas-conferir",
    "rentabilidade-convenio": "resultado",
    "repasse-medico": "valores-do-repasse",
+   "retorno-pacientes": "agenda-confirmacoes",
    "saude-pacientes": "indicadores-metas",
    "taxas": "contas",
    "tendencias": "indicadores-metas"
   },
+  "retiradas": [
+   "retorno-pacientes"
+  ],
   "acoes": [
    {
     "id": "nova-conta",

@@ -1,18 +1,66 @@
-# Fila 360: o sistema de retenção (nov/2026)
+# Fila 360: RETIRADA do sistema em 22/12/2026
+
+> Pedido da direção: *"Retira também essa Fila 360 do sistema, não iremos mais usar."* A tela, os formulários
+> e o serviço dela saíram; **nenhum dado gravado foi apagado** e nenhuma migration mexeu nas tabelas. O que vem
+> depois da seção "Como era" é história.
+
+## O que saiu
+
+- A tela (Painel, Fila de hoje, Conversas, Carteira, Escuta, Ficha 360, Por responsável) no Gerente, na
+  Recepção, no app Faturamento e na gestão web, com os formulários só dela: conversa do paciente, Mais filtros,
+  Gerar recall, Configurar, Por responsável e Escuta pós-sessão.
+- As portas: a aba do Relacionamento, o "Ver caso" da conversa do WhatsApp e o cartão "Recall de hoje" do Início.
+- A chave antiga (`retorno-pacientes`), de um favorito ou link guardado, abre **Relacionamento → Confirmações**
+  com o aviso "Essa tela não faz mais parte do sistema" (`TelasRetiradas.cs`, lido pelo app e pelos dois
+  catálogos da gestão web). No app Faturamento, que não tem Confirmações, ela não abre nada.
+
+## O que fica, e por quê
+
+- **O caso dentro da conversa do WhatsApp**: a etiqueta, o convite, o "Já liguei" e o "Como foi?". É outra
+  tela, em uso. Quem registra o contato ali vira responsável pelo caso (não há mais o botão "Assumir").
+- **A renovação diária do recall**, que a aba WhatsApp dispara: é dela que vêm os casos da conversa.
+- **"Indicar BSV"** no Consultório e no tablet, a ponte do CRM, a meta **Voltaram (retenção)** e a
+  **Comissão de recuperação** (que lê também quem "assumiu" pela tela antiga).
+
+## O que fica no banco
+
+| Tabela | Ainda recebe dado? | Quem lê |
+|---|---|---|
+| `Acompanhamentos`, `ContatosAcompanhamento` | Sim: recall diário, indicação de BSV, "Como foi?", ponte do CRM | conversa do WhatsApp, ponte do CRM, meta, comissão |
+| `MotivosAcompanhamento` e a configuração do acompanhamento | Não há mais tela que edite; o que está gravado segue valendo | "Como foi?", "Indicar BSV" |
+| `EscutasPosSessao` | Não | exportação do prontuário, guarda, documento do titular |
+
+## O que só existia aqui
+
+Se a clínica sentir falta, o lugar natural de cada um está entre parênteses. Nada disto foi recriado.
+
+- Escolher o profissional que indica BSV, o responsável padrão e os motivos de encerramento (Configurações).
+- Registrar, ler e cancelar a Escuta pós-sessão (Consultório).
+- A **lista** dos casos. Quem **não tem conversa** no WhatsApp, inclusive na indicação nova de BSV, só aparece se
+  alguém abrir o WhatsApp a partir da agenda ou da ficha dele (Campanhas ou Início).
+- Reabrir um caso encerrado; hoje ele só volta se o paciente retomar o tratamento e parar de novo.
+- Gerar o recall na hora, com dias e modalidade escolhidos (Campanhas); a renovação diária usa os dias das
+  Configurações.
+- O risco, a jornada, a taxa mês a mês, a visão por responsável e o CSV da carteira (Indicadores).
+
+**UX**: uma porta a menos, e o link antigo não quebra. **DX**: uma tela retirada do sistema inteiro é uma linha
+em `TelasRetiradas`. **CX**: o histórico do paciente continua inteiro.
+
+# Como era (nov/2026)
 
 Pedido da direção: um sistema de retenção de verdade, fora da tela do WhatsApp. A Patrycia
 (gerente) cuida de quem está em tratamento antes que desista e traz de volta quem parou, **só por
 mensagem de WhatsApp**. O protótipo aprovado está no artefato "Sistema de Retenção SemDor". Fase 1 e
 Fase 2 (meta, mês a mês e Escuta pós-sessão).
 
-## Onde fica
+### Onde fica
 
 **Relacionamento → Fila 360**, no Gerente, na Recepção, no Faturamento e no portal `/gestao`. É
 a mesma chave de antes (`retorno-pacientes`): a Fila 360 **substituiu** o "Acompanhamento de
 pacientes" (uma porta por pergunta). O "Ver caso" do WhatsApp e os atalhos que levavam ao
 Acompanhamento continuam chegando nela.
 
-## O que ela faz (igual ao protótipo)
+### O que ela faz (igual ao protótipo)
 
 Um módulo com **menu lateral próprio**: Painel, Fila de hoje, Conversas, Carteira e, em Configurar, Gerar
 recall, Por responsável e Configurar. No rodapé do menu fica quem voltou em 30 dias.
@@ -56,7 +104,7 @@ traz: nenhuma consulta a mais no banco.
 ao lado (a gaveta), e o convite marca o caso. Com o CRM novo (semdor-crm#50), a resposta do
 paciente volta para quem convidou, na fila Retenção, longe da recepção.
 
-## O modo Retenção saiu da aba WhatsApp
+### O modo Retenção saiu da aba WhatsApp
 
 A aba WhatsApp mostrava duas listas: Conversas e Retenção. A Retenção era a mesma fila da Fila 360, com menos
 informação. Seguindo "uma porta por pergunta" e "função que saiu, sai inteira", ela saiu por completo: o
@@ -67,7 +115,7 @@ O que **fica**, porque é da conversa e não da lista: o caso ligado à conversa
 Patrycia"), o "Como foi?", o convite da primeira mensagem e o "Já liguei". Quem chega a uma conversa de retenção
 pela Fila 360 (o botão da mensagem abre a conversa ao lado) encontra tudo isso igual.
 
-## Fase 2 (nov/2026): a meta, a retenção mês a mês e a Escuta pós-sessão
+### Fase 2 (nov/2026): a meta, a retenção mês a mês e a Escuta pós-sessão
 
 **Meta de quem voltou.** As Metas da clínica ganharam o indicador **"Voltaram (retenção)"** (`IndicadorMeta.Retornos`):
 pacientes cujo caso teve a sessão de volta no mês, pela MESMA regra da fila (`AcompanhamentoPacienteService.PrimeiraVolta`).
@@ -86,7 +134,7 @@ do tratamento** (BSV ou acupuntura) e a **sessão de volta** de quem a retençã
 Não há aviso ao médico: a direção decidiu que a escuta é da retenção e não gera notificação para o Consultório. As regras moram em `EscutaNaTela`; a leitura e a
 gravação, em `IEscutaPosSessaoService`. A LGPD dela está em `docs/conformidade-lgpd.md` (é dado de saúde).
 
-## 🧑‍💻 UX
+### 🧑‍💻 UX
 
 - A Patrycia abre a Fila 360 e vê só o que é de hoje, já na ordem de quem mais pode parar.
 - Quem respondeu aparece em verde, no topo.
@@ -95,7 +143,7 @@ gravação, em `IEscutaPosSessaoService`. A LGPD dela está em `docs/conformidad
 - A Patrycia vê no Painel quantos voltaram no mês contra a meta e a taxa dos contatados, e define a meta dali mesmo.
 - A Escuta mostra 5 por grupo ("Mostrar mais"), diz há quantos dias foi a sessão e tira da lista quem já foi escutado.
 
-## 🛠️ DX
+### 🛠️ DX
 
 - Uma classe pura nova (`Fila360NaTela`) com testes (`Fila360NaTelaTests`).
 - Fase 2: `EscutaNaTela` (regras puras) + `IEscutaPosSessaoService`/`EscutaPosSessaoService` (barreiras, leitura e
@@ -105,13 +153,13 @@ gravação, em `IEscutaPosSessaoService`. A LGPD dela está em `docs/conformidad
 - O "Responderam" lê as conversas do CRM em fila, no mesmo escopo. Se o CRM falhar, a fila abre sem o grupo e a falha vai ao log.
 - O catálogo do portal foi regenerado por `tools/gerar-catalogo-gestao-web.py`.
 
-## 🤝 CX
+### 🤝 CX
 
 - Fase 1: sem migration, sem dado novo e sem custo novo. Fase 2: **uma migration aditiva** (a tabela
   `EscutasPosSessao`), e a meta nova reaproveita a tabela de metas (o indicador é texto).
 - O nome muda no menu de quatro apps e do portal. O Faturamento só muda quando for republicado, e não precisa ser agora.
 
-## O que não está, e por quê
+### O que não está, e por quê
 
 - **As Réguas de cuidado.** Dependem dos modelos aprovados na Meta para cada passo; serão feitas numa sessão local.
   Não há botão para elas no menu: nenhum botão para função que não existe.

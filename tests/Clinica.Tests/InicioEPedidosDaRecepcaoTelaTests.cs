@@ -19,24 +19,24 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     [Fact]
     public void Contador_que_nao_pode_ser_lido_mostra_traco_e_diz_isso_nunca_zero()
     {
-        var itens = InicioRecepcaoTela.ItensDoBalcao(confirmarAmanha: null, recall: 3);
+        var itens = InicioRecepcaoTela.ItensDoBalcao(confirmarAmanha: null, consultas: null, pedidos: new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
 
-        Assert.Equal(["consultas", "confirmar", "recall"], itens.Select(i => i.Chave));
-        Assert.Equal("—", itens[0].Valor);
-        Assert.Equal("não foi possível conferir", itens[0].Detalhe);
-        Assert.True(itens[0].NaoVerificado);
-        Assert.Equal("—", itens[1].Valor);
-        Assert.Equal("não foi possível conferir", itens[1].Detalhe);
-        Assert.Equal("3", itens[2].Valor);
-        Assert.Equal("contatos combinados para hoje", itens[2].Detalhe);
-        Assert.False(itens[2].NaoVerificado);
+        Assert.Equal(["pedidos", "consultas", "confirmar"], itens.Select(i => i.Chave));
+        foreach (var item in itens.Skip(1))
+        {
+            Assert.Equal("—", item.Valor);
+            Assert.Equal("não foi possível conferir", item.Detalhe);
+            Assert.True(item.NaoVerificado);
+        }
+        Assert.Equal("2", itens[0].Valor);
+        Assert.False(itens[0].NaoVerificado);
     }
 
     [Fact]
     public void Confirmar_amanha_sem_rodada_usa_a_frase_da_regra_e_nao_inventa_zero()
     {
         var semRodada = InicioDoBalcao.ConfirmarAmanha([]);
-        var item = InicioRecepcaoTela.ItensDoBalcao(semRodada, 1).Single(i => i.Chave == "confirmar");
+        var item = InicioRecepcaoTela.ItensDoBalcao(semRodada).Single(i => i.Chave == "confirmar");
 
         Assert.Equal("—", item.Valor);
         Assert.Equal("rodada de amanhã ainda não gerada", item.Detalhe);
@@ -45,7 +45,7 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     [Fact]
     public void O_inicio_do_balcao_nao_tem_cartao_de_guia()
     {
-        var itens = InicioRecepcaoTela.ItensDoBalcao(InicioDoBalcao.ConfirmarAmanha([]), 2, 1);
+        var itens = InicioRecepcaoTela.ItensDoBalcao(InicioDoBalcao.ConfirmarAmanha([]), 1);
 
         Assert.DoesNotContain(itens, i => i.Chave == "guias");
         Assert.DoesNotContain(itens, i => i.Titulo.Contains("guia", StringComparison.OrdinalIgnoreCase));

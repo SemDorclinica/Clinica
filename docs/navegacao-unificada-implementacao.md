@@ -308,6 +308,8 @@ Consultas reais à TypeSafe, modelo retornado `jev-1.13.0`. Jev analisou o mapa 
 
 **Destino atual:** Gestão → Relacionamento → Acompanhamento de pacientes (Gerente); Gestão → Acompanhamento de pacientes (Recepção e Faturamento).
 
+**Atualização (22/12/2026):** a tela saiu do sistema (`docs/fila-360.md`); a chave antiga abre Relacionamento → Confirmações.
+
 ### 28. Renovação de consulta do convênio
 
 **Antes:** Painel de pendências do Faturamento e Consultas da Recepção chamam ConsultaService.RenovarAsync em ações próprias. O rótulo Consultas pode ser confundido com agenda médica.

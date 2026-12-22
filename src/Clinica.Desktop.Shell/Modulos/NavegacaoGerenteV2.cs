@@ -174,8 +174,7 @@ public static class NavegacaoGerenteV2
     public const string ChaveDoRelacionamento = "relacionamento";
 
     /// <summary>
-    /// As telas de quem trata o paciente saem da Gestão e entram no Relacionamento, onde a Fila 360 já mora
-    /// (rev. 6). Só aparecem para quem alcança a tela (cada aba segue com a permissão da própria chave).
+    /// As telas de quem trata o paciente saem da Gestão e entram no Relacionamento (rev. 6). Só aparecem para quem alcança a tela (cada aba segue com a permissão da própria chave).
     /// </summary>
     public static readonly IReadOnlyList<(string Rotulo, string Chave)> AbasDoRelacionamento =
     [
@@ -241,8 +240,10 @@ public static class NavegacaoGerenteV2
         { "conformidade", "registros" }, { "direcao-rentabilidade", "resultado" }, { "financeiro-recebimentos", "contas-conferir" }
     };
 
-    /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/>); a própria chave, se não saiu.</summary>
-    public static string Destino(string chave) => Substituidas.TryGetValue(chave, out var nova) ? nova : chave;
+    /// <summary>A chave que abre no lugar de uma tela que saiu (<see cref="Substituidas"/> e
+    /// <see cref="TelasRetiradas"/>); a própria chave, se não saiu.</summary>
+    public static string Destino(string chave) => Substituidas.TryGetValue(chave, out var nova)
+        || TelasRetiradas.Destinos.TryGetValue(chave, out nova) ? nova : chave;
 
     /// <summary>
     /// As telas que a v2 NÃO carrega: nem linha, nem aba, nem busca, nem endereço. Diferente de

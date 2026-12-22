@@ -44,6 +44,7 @@ MODULOS_V2 = [(m, 'Gestão' if a in ('Financeiro', 'Gestão') else a) for m, a i
 AREAS_V2 = ['Gestão', 'Recepção', 'Clínico']
 SAIDA_V2 = SRC / 'Clinica.Gestao.Web' / 'catalogo-gestao-v2.json'
 NAVEGACAO_V2 = SRC / 'Clinica.Desktop.Shell' / 'Modulos' / 'NavegacaoGerenteV2.cs'
+TELAS_RETIRADAS = SRC / 'Clinica.Desktop.Shell' / 'Modulos' / 'TelasRetiradas.cs'
 
 
 def mapa_v2(consts):
@@ -224,6 +225,12 @@ def faturamento(arquivo, consts):
     return itens, {c: t for c, _, t, _ in destinos}
 
 
+def telas_retiradas():
+    """As telas que saíram do sistema inteiro (`TelasRetiradas.cs`): valem nos dois catálogos."""
+    t = re.sub(r'//[^\n]*', '', TELAS_RETIRADAS.read_text(encoding='utf-8'))
+    return dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', t))
+
+
 def gerar(modulos=MODULOS, areas=AREAS, v2=False):
     consts = constantes((SRC / 'Clinica.Desktop.Shell/Modulos/ChavesSuite.cs').read_text(encoding='utf-8'), 'ChavesSuite.')
     itens, componentes, area_de = {}, {}, {}
@@ -330,8 +337,13 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         'app': 'gestao', 'nome': 'Gestão', 'perfil': 'Gerente', 'barra': barra,
         'itens': sorted(itens.values(), key=lambda i: i['chave']),
     }
+    retiradas = telas_retiradas()
+    for velha, nova in retiradas.items():
+        if velha in itens or nova not in itens:
+            raise ValueError(f'Tela retirada inválida em TelasRetiradas.Destinos: ({velha}, {nova})')
+    app['substituidas'] = dict(sorted({**(substituidas if v2 else {}), **retiradas}.items()))
+    app['retiradas'] = sorted(retiradas)
     if v2:
-        app['substituidas'] = dict(sorted(substituidas.items()))
         app['acoes'] = acoes
     return [app]
 

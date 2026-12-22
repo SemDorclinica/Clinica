@@ -76,7 +76,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         Abrir(pedida is { } t && Conhece(t) ? t : PrimeiraChave());
         // Homologação de 21/12/2026: o endereço de uma tela que saiu da Gestão abre o destino e diz por quê.
         if (pedida is { } velha && _catalogo.Saiu(velha) && Conhece(velha) && ChaveAtual.Length > 0)
-            RecadoDeAbertura = RecadoDeTelaQueSaiu(TituloTela, AbaAtiva);
+            RecadoDeAbertura = _catalogo.Retirada(velha) ? RecadoDeTelaRetirada(TituloTela, AbaAtiva) : RecadoDeTelaQueSaiu(TituloTela, AbaAtiva);
         // G1-D6 (homologação 11/12): a tela pedida pelo endereço que o acesso não alcança abria a primeira
         // CALADA ("para onde fui?"). Agora a pessoa lê o porquê, assim que a moldura liga as notificações.
         if (pedida is { } recusada && _catalogo.ItemDe(_catalogo.Destino(recusada)) is not null && !Conhece(recusada) && ChaveAtual.Length > 0)
@@ -100,6 +100,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>A frase do recado: a tela pedida virou parte de outra, e a frase diz qual setor e qual aba.</summary>
     public static string RecadoDeTelaQueSaiu(string aberta, string? aba)
         => $"Essa tela mudou de lugar. O que ela mostrava está em “{aberta}”" + (aba is null ? "." : $", na aba {aba}.");
+
+    /// <summary>A tela que saiu do sistema inteiro: a frase não promete que a função está na tela aberta.</summary>
+    public static string RecadoDeTelaRetirada(string aberta, string? aba)
+        => $"Essa tela não faz mais parte do sistema. Abrimos “{aberta}”" + (aba is null ? "." : $", na aba {aba}.");
 
     private string? AbaAtiva => Abas.FirstOrDefault(a => a.Ativa)?.Rotulo;
 

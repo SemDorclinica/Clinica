@@ -114,9 +114,6 @@ public static class ChavesSuite
     /// <summary>Pacientes / CRM (Recepção).</summary>
     public const string PacientesRecepcao = "pacientes-recepcao";
 
-    /// <summary>Retorno de pacientes — o recall do balcão (Recepção).</summary>
-    public const string RetornoPacientes = "retorno-pacientes";
-
     /// <summary>Produção — volume do faturamento (Financeiro).</summary>
     public const string Producao = "producao";
 

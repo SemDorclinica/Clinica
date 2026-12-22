@@ -191,7 +191,6 @@
     private const string ChaveMarcarHorario = "marcar-horario";
     private const string ChaveAgendaDoDia = "fila";
     private const string ChaveConfirmacoes = "agenda-confirmacoes";
-    private const string ChaveRecall = "retorno-pacientes";
     private const string ChaveConsultas = "consultas";
     private const string ChavePedidosEnfermagem = "pedidos-enfermagem";
 
@@ -289,8 +288,6 @@
             var lerAmanha = Tentar(() => Paralela.LerAsync<CampanhaService, IReadOnlyList<ContatoCampanha>?>(
                     async s => await s.ContatosAsync(TipoContato.ConfirmacaoSessao, null, hoje.AddDays(1), hoje.AddDays(1))),
                 "rodada de amanhã", (IReadOnlyList<ContatoCampanha>?)null);
-            var lerAcompanhamento = Tentar(() => Paralela.LerAsync<IAcompanhamentoPacienteService, IReadOnlyList<LinhaAcompanhamento>?>(
-                async s => await s.ListarAsync(usuario)), "acompanhamento", (IReadOnlyList<LinhaAcompanhamento>?)null);
             var lerConfirmacoes = Depois(lerDoDia, d => Paralela.LerAsync<IClinicaRepositorio, IReadOnlyDictionary<int, RespostaDeConfirmacao>?>(
                     async r => await r.RespostasDeConfirmacaoAsync(d.Select(a => a.Id).ToList())),
                 "confirmações do dia", (IReadOnlyDictionary<int, RespostaDeConfirmacao>?)null);
@@ -339,7 +336,6 @@
             StateHasChanged();
 
             var amanha = await lerAmanha;
-            var acompanhamento = await lerAcompanhamento;
             var aniversarios = await lerAniversarios;
             var consultas = await lerConsultas;
             var pedidos = await lerPedidos;
@@ -349,8 +345,7 @@
             // ===== O que resolver no balcão =====
             var confirmar = amanha is null ? null
                 : InicioDoBalcao.ConfirmarAmanha(amanha.Select(c => RodadaDeConfirmacao.Classificar(c.Status, c.EnviadoEm, c.Comentario)).ToList());
-            var recall = acompanhamento is null ? (int?)null : InicioRecepcaoTela.RecallDeHoje(acompanhamento, hoje);
-            _balcao = InicioRecepcaoTela.ItensDoBalcao(confirmar, recall,
+            _balcao = InicioRecepcaoTela.ItensDoBalcao(confirmar,
                     InicioRecepcaoTela.ConsultasARenovarHoje(consultas),
                     verPedidos ? new PedidosNoInicio(pedidos) : null)
                 .Where(i => Destino(i.Chave) is not { } chave || Balcao.DestinoExiste(chave))
@@ -405,7 +400,6 @@
     private static string? Destino(string chave) => chave switch
     {
         "confirmar" => ChaveConfirmacoes,
-        "recall" => ChaveRecall,
         "consultas" => ChaveConsultas,
         "pedidos" => ChavePedidosEnfermagem,
         _ => null
@@ -414,7 +408,6 @@
     private static string IconeDoItem(string chave) => chave switch
     {
         "confirmar" => "check",
-        "recall" => "pessoas",
         "consultas" => "calendario",
         "pedidos" => "sino",
         _ => "info"

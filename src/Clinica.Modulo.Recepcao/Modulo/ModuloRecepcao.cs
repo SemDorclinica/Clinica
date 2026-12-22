@@ -33,7 +33,6 @@ public sealed class ModuloRecepcao : IModuloApp
 
     public const string ChavePacientes = ChavesSuite.PacientesRecepcao;
     public const string ChaveProntuario = "prontuario";
-    public const string ChaveRetorno = ChavesSuite.RetornoPacientes;
 
     /// <summary>
     /// A sala de infusão (parcela 48). A chave é a MESMA que o Consultório publica —
@@ -298,7 +297,6 @@ public sealed class ModuloRecepcao : IModuloApp
             Abas =
             [
                 new AbaMenu("Confirma\u00E7\u00F5es", ChaveConfirmacoes),
-                new AbaMenu("Fila 360", ChaveRetorno),
                 // Os pedidos da enfermagem (out/2026, pedido da clínica): a recepção os
                 // atende como atende o paciente que liga — é conversa, não agenda.
                 new AbaMenu("Pedidos da enfermagem", ChavesSuite.PedidosEnfermagem)
@@ -458,16 +456,6 @@ public sealed class ModuloRecepcao : IModuloApp
         },
         // "Retornos a marcar" saiu do sistema em 26/10/2026, com o "Retorno sugerido" (pedido da clínica).
         // O "Canal de SMS" saiu na fase 3: o CRM é o único remetente de SMS (docs/canal-sms.md).
-        // Chamar de volta quem parou de vir (parcela 48). Quem telefona é o BALCÃO — e é
-        // por isso que ela continua aqui, virando aba de "Marketing / Recall" só onde a
-        // Direção está carregada.
-        new ItemMenuModulo
-        {
-            Chave = ChaveRetorno, Rotulo = "Fila 360", Glifo = "\uE8AF", Icone = "volta",
-            Grupo = GrupoSidebar.Paciente, Requer = Permissao.VerFichaPaciente,
-            RequerAlgum = Permissao.GerenciarCampanhas | Permissao.VerFaturamento
-        },
-
         // AJUDA E SUPORTE \u2014 sem `Requer` de prop\u00F3sito (o padr\u00E3o \u00E9 "sempre vis\u00EDvel"):
         // fechar o manual por permiss\u00E3o trancaria justamente quem mais precisa dele.
         // Fica ao FIM da lista deste m\u00F3dulo: ajuda n\u00E3o \u00E9 passo do dia de trabalho. (No
@@ -487,9 +475,8 @@ public sealed class ModuloRecepcao : IModuloApp
         servicos.AddSingleton<PreenchimentoNovoAtendimento>();
         servicos.AddSingleton<PedidoAgenda>();
 
-        // O Acompanhamento de pacientes é tela BLAZOR desde out/2026 (docs/relacionamento-blazor.md):
-        // a hospedagem é a MESMA do Financeiro e do Faturamento (um navegador por janela,
-        // idempotente), e o "Marcar horário" dela chega à aba Marcar pela ponte desta Recepção.
+        // As telas são BLAZOR desde out/2026: a hospedagem é a MESMA do Financeiro e do Faturamento (um navegador por janela,
+        // idempotente), e o "Marcar horário" delas chega à aba Marcar pela ponte desta Recepção.
         servicos.AddHospedagemBlazor();
         servicos.AddSingleton<Clinica.Ui.Blazor.Hospedagem.IMarcacaoDeHorario, MarcacaoDaRecepcao>();
         servicos.AddSingleton<Clinica.Ui.Blazor.Hospedagem.IBalcaoDaRecepcao, BalcaoDaRecepcao>();
@@ -526,7 +513,6 @@ public sealed class ModuloRecepcao : IModuloApp
         ChaveMarcarHorario => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MarcarAtendimento), servicos),
         ChaveConsultas => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConsultasDeConvenio), servicos),
         ChaveLancamentos => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.LancamentosDoBalcao), servicos),
-        ChaveRetorno => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fila360), servicos),
         // A tela nativa do WhatsApp da clínica (fase 3, 24/10: a moldura do CRM saiu inteira).
         ChaveWhatsAppCrm => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConversasDoWhatsApp), servicos),
         ChaveSalaInfusao => HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SalaDeInfusao), servicos),

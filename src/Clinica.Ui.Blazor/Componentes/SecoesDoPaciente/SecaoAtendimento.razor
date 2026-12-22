@@ -776,7 +776,7 @@
                 await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IAcompanhamentoPacienteService>()
                     .IndicarBsvAsync(SessaoUsuario.Atual.UsuarioId, id);
             _folha.BsvIndicado = true;
-            Informar("Paciente incluído no acompanhamento BSV da recepção.", erro: false);
+            Informar("Indicação de BSV registrada. A recepção a vê na conversa do paciente, na aba WhatsApp.", erro: false);
         }
         catch (Exception ex)
         {

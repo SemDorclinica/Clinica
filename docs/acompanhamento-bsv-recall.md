@@ -1,5 +1,7 @@
 # Acompanhamento de pacientes: novos BSV e recall
 
+> **22/12/2026:** a tela **saiu do sistema** (`docs/fila-360.md`). As regras de quem entra e sai do caso abaixo continuam valendo: o caso aparece na conversa do paciente, na aba WhatsApp. A configuração descrita não tem mais tela; os valores gravados seguem em vigor.
+
 Recepção, faturamento e gerência acessam a mesma tela **Acompanhamento de pacientes**. A fila começa em **A assumir**; cada pessoa pode assumir ou redistribuir um caso, sem retirá-lo da visão dos demais. Permissões individuais negadas continuam sendo respeitadas.
 
 ## Novos pacientes BSV

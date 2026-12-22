@@ -57,10 +57,6 @@ public class NomeQueOLeitorDeTelaLeTests
     [Fact]
     public void Grupo_de_botoes_nao_fica_dentro_do_label_do_Campo()
     {
-        var conversa = Ler("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConversaDoPacienteForm.razor");
-        conversa.Should().NotContain("<Campo Rotulo=\"Por onde foi\"");
-        conversa.Should().Contain("role=\"group\" aria-label=\"Por onde foi\"");
-
         // Catraca: o último que sobrava (o formulário da regra de repasse) saiu com a tabela de regras em dez/2026.
         var raiz = CaminhoDe("");
         var comGrupo = Directory.GetFiles(Path.Combine(raiz, "src"), "*.razor", SearchOption.AllDirectories)

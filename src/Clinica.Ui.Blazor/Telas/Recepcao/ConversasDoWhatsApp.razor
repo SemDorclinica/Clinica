@@ -2,12 +2,12 @@
   WHATSAPP DA CLÍNICA — A TELA NATIVA DA RECEPÇÃO (out/2026, PR 3 e PR 4 de
   docs/whatsapp-nativo-implementacao.md; o desenho aprovado é docs/mockups/whatsapp-nativo/).
 
-  Três colunas: a LISTA (as conversas, do CRM — a retenção mora na Fila 360 desde nov/2026), a
+  Três colunas: a LISTA (as conversas, do CRM), a
   CONVERSA (do CRM) e o PACIENTE (ficha, horários, confirmação e o caso — lidos do APP, nunca do
   CRM). Tudo o que a tela afirma — selo, janela de 24 h, o que pede ação, a linha do tempo, os
   grupos da retenção, o modelo — vem de ConversasNaTela, RetencaoNaTela e ModeloDoWhatsApp; a
   leitura e cada escrita passam pelo WhatsAppDaRecepcaoService, que chama os MESMOS métodos das
-  telas vizinhas (Confirmações, Agenda, Acompanhamento). Aqui só se desenha.
+  telas vizinhas (Confirmações, Agenda). Aqui só se desenha.
 
   - Permissão: a da aba (EditarAgenda, como a moldura de antes e a ponte do CRM). O "Como foi?"
     do caso pede o que o Acompanhamento pede (VerFichaPaciente e GerenciarCampanhas ou
@@ -70,7 +70,6 @@ else
         <aside class="wa-lista" aria-label="Conversas">
             <div class="wa-lista-topo">
                 <h1 class="wa-sr">WhatsApp da clínica · @conta.Todas abertas</h1>
-                @* O modo Retenção saiu (nov/2026): a retenção é a Fila 360 — uma porta por pergunta. *@
                 <p class="wa-lista-titulo">Conversas</p>
                 @if (PodeSaudacao)
                 {
@@ -245,8 +244,7 @@ else
                 @if (c.Acao is { } acao)
                 {
                     var faixa = ConversasNaTela.DividirBotoes(acao);
-                    @* Só "Como foi?" (todos os botões são desfecho): a Fila 360 o mostra na coluna da direita e o tira daqui. *@
-                    <div class="aviso @acao.Tom wa-acao @(acao.Botoes.Count > 0 && acao.Botoes.All(b => b.Acao == BotaoDaAcao.Desfecho) ? "wa-acao-desfecho" : null)" role="status">
+                    <div class="aviso @acao.Tom wa-acao" role="status">
                         <span class="wa-acao-ic"><Icone Nome="fixado" /></span>
                         <div class="wa-acao-texto"><strong>@acao.Titulo</strong><span>@acao.Frase</span></div>
                         <div class="botoes-linha">@foreach (var b in faixa.AVista) { @Botao(c, b, mini: true) }
@@ -670,7 +668,7 @@ else
                 {
                     var selo = RetencaoNaTela.SeloNaColuna(caso, a.Conversa?.LastIncoming, agora);
                     <section class="wa-secao wa-caso">
-                        <h3>Acompanhamento · @(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Novo BSV" : "Recall") <button type="button" class="link" @onclick="AbrirAcompanhamentoAsync">Ver caso</button></h3>
+                        <h3>Acompanhamento · @(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Novo BSV" : "Recall")</h3>
                         <dl class="wa-pares">
                             <dt>Tratamento</dt><dd>@RetencaoNaTela.Tratamento(caso.Modalidade)</dd>
                             <dt>@(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Indicado em" : "Última sessão")</dt><dd>@caso.ReferenciaEm.ToString("dd/MM/yyyy", Formato.PtBr) <span class="wa-dias tom-neutro">@RetencaoNaTela.Dias(caso)</span></dd>
@@ -1409,7 +1407,7 @@ else
         }
     }
 
-    /// <summary>O caso da retenção sem conversa ainda (a conversa ao lado, pedida pela Fila 360): abre a abertura do convite.</summary>
+    /// <summary>O caso da retenção sem conversa ainda (a conversa ao lado): abre a abertura do convite.</summary>
     private Task AbrirCasoAsync(LinhaAcompanhamento caso) => AbrirConversaAsync(null, 0, caso);
 
     /// <summary>Abre uma conversa (ou o caso da retenção). Contador de geração: clicar rápido em duas não mistura as colunas.</summary>
@@ -1780,7 +1778,7 @@ else
             Recompor(resultado.Conversa);
             if (resultado.Pendencia is { } p) Recado(p, "atencao");
             else Notificacoes.Sucesso(caso is null ? $"{ModeloDoWhatsApp.NomeNaTela(modelo.Name)} enviado. Quando a pessoa responder, a janela de 24 h abre."
-                : $"Convite enviado e contato gravado no Acompanhamento. Quando a pessoa responder, a janela de 24 h abre.");
+                : $"Convite enviado e contato gravado. Quando a pessoa responder, a janela de 24 h abre.");
             _ocupado = false;
             if (caso is not null) await ReleiaDepoisDoAtoAsync(); else await LerTudoAsync(silencioso: true);
         }
@@ -2077,22 +2075,6 @@ else
         Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
         if (!await Host.NavegarAsync("agenda-recepcao"))
             Notificacoes.Info("A agenda não está disponível neste aplicativo.");
-    }
-
-    /// <summary>A chave da aba do Acompanhamento na Recepção (ChavesSuite.RetornoPacientes — o Ui.Blazor não enxerga o shell).</summary>
-    private const string ChaveDoAcompanhamento = "retorno-pacientes";
-
-    private async Task AbrirAcompanhamentoAsync()
-    {
-        if (_aberta?.Caso is not { } caso) return;
-        // Abre o caso desta pessoa, não a fila inteira (PedidoDoAcompanhamento).
-        var pedido = Servicos.GetService<PedidoDoAcompanhamento>();
-        pedido?.PedirCaso(caso.Id);
-        if (!await Host.NavegarAsync(ChaveDoAcompanhamento))
-        {
-            pedido?.ConsumirCaso();
-            Notificacoes.Info("O Acompanhamento não está disponível neste aplicativo.");
-        }
     }
 
     // ==================================================================== desenho

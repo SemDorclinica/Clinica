@@ -9,7 +9,7 @@ namespace Clinica.Application.Modelos;
 
 /// <summary>
 /// Um contador de "O que resolver no balcão". <see cref="Chave"/> é o identificador estável
-/// (consultas · confirmar · recall · pedidos); quem traduz a chave em DESTINO de navegação é a
+/// (consultas · confirmar · pedidos); quem traduz a chave em DESTINO de navegação é a
 /// tela, porque as chaves do menu moram no módulo (WPF) e a Application não as enxerga.
 /// </summary>
 /// <summary>
@@ -39,7 +39,6 @@ public sealed record AniversarianteDoBalcao(int PacienteId, string Paciente, str
 /// Regras que não são só texto:
 /// - <b>Contador que não pôde ser lido mostra "—" e diz "não foi possível conferir"</b> —
 ///   zero por falha seria indistinguível de "nada a resolver".
-/// - <b>Recall de hoje</b> = pendentes com o próximo contato vencido ou de hoje.
 /// - <b>A pílula ganha o tom do que ela pede</b>: confirmou (sucesso), não confirmou
 ///   (aviso), NÃO VEM (perigo — ligar e liberar o horário), no local (info). "Marcado" não
 ///   tem pílula (sem contato não se acusa ninguém).
@@ -104,17 +103,13 @@ public static class InicioRecepcaoTela
         _ => "neutro"
     };
 
-    /// <summary>Recall de hoje: pendentes cujo próximo contato venceu ou é hoje.</summary>
-    public static int RecallDeHoje(IEnumerable<LinhaAcompanhamento> fila, DateOnly hoje)
-        => fila.Count(a => a.Pendente && a.ProximoContato <= hoje);
-
     /// <summary>
     /// Os contadores, na ordem do mockup aprovado (com os pedidos da enfermagem à frente quando
     /// <paramref name="pedidos"/> vem — R6-D10). Valor nulo = a leitura falhou
     /// (ou, no "Confirmar amanhã", não há rodada gerada — e a frase do contador diz qual).
     /// </summary>
     public static IReadOnlyList<ItemDoBalcao> ItensDoBalcao(
-        ContadorDoBalcao? confirmarAmanha, int? recall, int? consultas = null,
+        ContadorDoBalcao? confirmarAmanha, int? consultas = null,
         PedidosNoInicio? pedidos = null)
     {
         var confirmar = confirmarAmanha ?? new ContadorDoBalcao("Confirmar amanhã", null, "não foi possível conferir");
@@ -128,8 +123,7 @@ public static class InicioRecepcaoTela
             // nov/2026 — a consulta do convênio vencida ou a vencer de quem vem hoje: renovar
             // com a pessoa presente custa uma frase; depois, a sessão não fatura.
             Item("consultas", "Consultas a renovar", consultas, "de pacientes que vêm hoje pelo convênio", "aviso"),
-            new ItemDoBalcao("confirmar", confirmar.Titulo, confirmar.ValorTexto, confirmar.Detalhe, "info"),
-            Item("recall", "Recall de hoje", recall, "contatos combinados para hoje", "neutro")
+            new ItemDoBalcao("confirmar", confirmar.Titulo, confirmar.ValorTexto, confirmar.Detalhe, "info")
         ]);
         return itens;
     }

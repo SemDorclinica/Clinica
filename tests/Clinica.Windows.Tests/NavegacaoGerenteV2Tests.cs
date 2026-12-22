@@ -47,6 +47,20 @@ public class NavegacaoGerenteV2Tests
         Assert.DoesNotContain(reorganizados.SelectMany(i => i.Abas), a => a.Chave == ChavesSuite.Producao);
     }
 
+    /// <summary>A Fila 360 saiu do sistema (22/12/2026): nem item, nem aba, na navegação de hoje e na v2; a chave abre as Confirmações.</summary>
+    [Fact]
+    public void A_Fila_360_saiu_e_a_chave_antiga_abre_as_Confirmacoes()
+    {
+        var itens = ItensDoGerente();
+        foreach (var lista in new[] { itens, NavegacaoGerenteV2.Aplicar(itens).ToList() })
+        {
+            Assert.DoesNotContain(lista, i => i.Chave == "retorno-pacientes");
+            Assert.DoesNotContain(lista.SelectMany(i => i.Abas), a => a.Chave == "retorno-pacientes");
+            Assert.Contains(lista, i => i.Chave == ChavesSuite.ConfirmacoesAgenda);
+        }
+        Assert.Equal(ChavesSuite.ConfirmacoesAgenda, NavegacaoGerenteV2.Destino("retorno-pacientes"));
+    }
+
     [Fact]
     public void Os_contadores_de_pendencia_apontam_para_setores_do_mapa()
     {

@@ -30,7 +30,6 @@ public static class BuscaDeTelas
         ["lancamentos"] = ["lançar", "lançamento", "atendimento"],
         ["consultas"] = ["convênio", "renovar consulta"],
         ["agenda-confirmacoes"] = ["confirmar", "confirmação", "lembrete"],
-        ["retorno-pacientes"] = ["recall", "retorno"],
         ["pedidos-enfermagem"] = ["enfermagem", "pedido"],
         ["whatsapp-crm"] = ["mensagem", "conversa", "zap"],
         ["pacotes"] = ["pacote", "sessões", "sessoes compradas"],
