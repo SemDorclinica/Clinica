@@ -45,10 +45,15 @@ public sealed record DemonstrativoDeRepasse(
 public static class DemonstrativoRepassePdf
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
-    private const string TextoPrimario = "#111827";
-    private const string TextoSecundario = "#6B7280";
-    private const string Borda = "#E5E7EB";
-    private const string FundoCabecalhoTabela = "#F1F5F9";
+    // Os cinzas do design system (tokens/colors.css e Tokens.xaml), escritos aqui porque o PDF não lê CSS: um teste confere os dois lados.
+    /// <summary><c>--cinza-900</c>.</summary>
+    public const string TextoPrimario = "#111827";
+    /// <summary><c>--cinza-500</c>.</summary>
+    public const string TextoSecundario = "#6B7280";
+    /// <summary><c>--cinza-200</c>.</summary>
+    public const string Borda = "#E5E7EB";
+    /// <summary><c>--cinza-100</c>.</summary>
+    public const string FundoCabecalhoTabela = "#F1F5F9";
 
     /// <summary>
     /// O demonstrativo de uma linha do Repasse do mês. Entram os atendimentos que o repasse paga (com regra e sem
@@ -143,7 +148,7 @@ public static class DemonstrativoRepassePdf
                     row.RelativeItem().Column(c =>
                     {
                         if (!string.IsNullOrWhiteSpace(nomeClinica))
-                            c.Item().Text(nomeClinica).Bold().FontSize(11).FontColor(MarcaSemDor.Navy);
+                            c.Item().Text(nomeClinica).Bold().FontSize(11).FontColor(MarcaSemDor.Azul);
                         c.Item().Text("Demonstrativo de Repasse Médico").Bold().FontSize(14).FontColor(MarcaSemDor.Azul);
                     });
                 });
@@ -168,11 +173,11 @@ public static class DemonstrativoRepassePdf
                     if (d.ContaAPagar is { } conta) Par("Conta a pagar", conta);
                 });
 
-                col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                col.Item().Text("Resumo do repasse").Bold().FontSize(10).FontColor(MarcaSemDor.Azul);
                 col.Item().Table(t =>
                 {
                     t.ColumnsDefinition(c => { c.RelativeColumn(1.8f); c.RelativeColumn(2.2f); c.RelativeColumn(1.4f); c.RelativeColumn(1.6f); c.RelativeColumn(1.4f); });
-                    Cabecalho(t, "Convênio", "Atendimento", "Nº de atendimentos", "Repasse por atendimento", "Total");
+                    Cabecalho(t, ColunasDoResumo);
                     foreach (var r in d.Resumo)
                     {
                         Celula(t, r.Convenio);
@@ -181,7 +186,7 @@ public static class DemonstrativoRepassePdf
                         Celula(t, r.RepassePorAtendimento, direita: true);
                         Celula(t, Dinheiro(r.Total), direita: true);
                     }
-                    Rodape(t, "Total geral", "", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
+                    Rodape(t, ColunasDoResumo, "Total geral", "", d.Atendimentos.ToString(PtBr), "", Dinheiro(d.Total));
                 });
 
                 col.Item().Text(t =>
@@ -194,11 +199,11 @@ public static class DemonstrativoRepassePdf
                 {
                     col.Item().Column(sec =>
                     {
-                        sec.Item().PaddingBottom(3).Text(c.Convenio).Bold().FontSize(10).FontColor(MarcaSemDor.Navy);
+                        sec.Item().PaddingBottom(3).Text(c.Convenio).Bold().FontSize(10).FontColor(MarcaSemDor.Azul);
                         sec.Item().Table(t =>
                         {
                             t.ColumnsDefinition(cd => { cd.ConstantColumn(28); cd.RelativeColumn(3); cd.RelativeColumn(1.4f); cd.RelativeColumn(1.6f); cd.RelativeColumn(1.2f); });
-                            Cabecalho(t, "Nº", "Paciente", "Data do atendimento", "Tipo", "Valor");
+                            Cabecalho(t, ColunasDoDetalhe);
                             foreach (var a in c.Atendimentos)
                             {
                                 Celula(t, a.Numero.ToString(PtBr));
@@ -207,7 +212,7 @@ public static class DemonstrativoRepassePdf
                                 Celula(t, a.Tipo);
                                 Celula(t, Dinheiro(a.Valor), direita: true);
                             }
-                            Rodape(t, "", $"Total {c.Convenio}", "", "", Dinheiro(c.Total));
+                            Rodape(t, ColunasDoDetalhe, "", $"Total {c.Convenio}", "", "", Dinheiro(c.Total));
                         });
                     });
                 }
@@ -244,12 +249,26 @@ public static class DemonstrativoRepassePdf
         });
     }
 
-    private static void Cabecalho(TableDescriptor t, params string[] textos)
+    /// <summary>
+    /// As colunas do resumo e do detalhe, com o lado de cada uma (D201): na coluna de número, o título e o total ficam à
+    /// direita, como o número. O "Nº" do detalhe é a ordem da linha, e fica à esquerda.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Titulo, bool Direita)> ColunasDoResumo =
+        [("Convênio", false), ("Atendimento", false), ("Nº de atendimentos", true), ("Repasse por atendimento", true), ("Total", true)];
+
+    /// <inheritdoc cref="ColunasDoResumo"/>
+    public static readonly IReadOnlyList<(string Titulo, bool Direita)> ColunasDoDetalhe =
+        [("Nº", false), ("Paciente", false), ("Data do atendimento", false), ("Tipo", false), ("Valor", true)];
+
+    private static void Cabecalho(TableDescriptor t, IReadOnlyList<(string Titulo, bool Direita)> colunas)
     {
         t.Header(h =>
         {
-            foreach (var texto in textos)
-                h.Cell().Background(FundoCabecalhoTabela).Padding(4).Text(texto).Bold().FontSize(8).FontColor(TextoSecundario);
+            foreach (var (titulo, direita) in colunas)
+            {
+                var c = h.Cell().Background(FundoCabecalhoTabela).Padding(4);
+                (direita ? c.AlignRight() : c).Text(titulo).Bold().FontSize(8).FontColor(TextoSecundario);
+            }
         });
     }
 
@@ -259,12 +278,12 @@ public static class DemonstrativoRepassePdf
         (direita ? c.AlignRight() : c).Text(texto).FontSize(8.5f);
     }
 
-    private static void Rodape(TableDescriptor t, params string[] textos)
+    private static void Rodape(TableDescriptor t, IReadOnlyList<(string Titulo, bool Direita)> colunas, params string[] textos)
     {
         for (var i = 0; i < textos.Length; i++)
         {
             var c = t.Cell().Background(FundoCabecalhoTabela).Padding(4);
-            (i == textos.Length - 1 ? c.AlignRight() : c).Text(textos[i]).Bold().FontSize(8.5f);
+            (colunas[i].Direita ? c.AlignRight() : c).Text(textos[i]).Bold().FontSize(8.5f);
         }
     }
 

@@ -158,6 +158,31 @@ public class RepasseDoMesUxTests
         System.Text.Encoding.ASCII.GetString(DemonstrativoRepassePdf.Gerar(d, "Clínica"), 0, 4).Should().Be("%PDF");
     }
 
+    // D201 (homologação do PR 112): na coluna de número, o título e o total ficam à direita, como o número; o "Nº" do detalhe
+    // é a ordem da linha e fica à esquerda.
+    [Fact]
+    public void As_colunas_de_numero_do_demonstrativo_tem_o_titulo_a_direita()
+    {
+        DemonstrativoRepassePdf.ColunasDoResumo.Where(c => c.Direita).Select(c => c.Titulo)
+            .Should().Equal("Nº de atendimentos", "Repasse por atendimento", "Total");
+        DemonstrativoRepassePdf.ColunasDoDetalhe.Where(c => c.Direita).Select(c => c.Titulo).Should().Equal("Valor");
+    }
+
+    // D201: o PDF não lê CSS. As cores dele são as do design system, e o azul é o da ação, nunca o marinho.
+    [Fact]
+    public void As_cores_do_demonstrativo_sao_as_do_design_system()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        string Ler(string caminho) => File.ReadAllText(Path.Combine(d!.FullName, caminho));
+
+        Ler("tokens/colors.css").Should()
+            .Contain($"--cinza-900:{DemonstrativoRepassePdf.TextoPrimario};").And.Contain($"--cinza-500:{DemonstrativoRepassePdf.TextoSecundario};")
+            .And.Contain($"--cinza-200:{DemonstrativoRepassePdf.Borda};").And.Contain($"--cinza-100:{DemonstrativoRepassePdf.FundoCabecalhoTabela};")
+            .And.Contain($"--azul-600:{MarcaSemDor.Azul};");
+        Ler("src/Clinica.Application/Servicos/DemonstrativoRepassePdf.cs").Should().NotContain("MarcaSemDor.Navy");
+    }
+
     // ==================== 10. Nome do atendimento e plural ====================
 
     [Theory]

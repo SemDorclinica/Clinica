@@ -193,6 +193,22 @@ public sealed class FechamentoDoRepasseTests : IDisposable
             .ExcecoesNaGrade.Should().Be("Amil 65,00 · Petrobras 40%");
     }
 
+    // D200 (homologação do PR 112, G9): a 1024 a nota da célula quebrava no meio e a linha de baixo começava pelo ponto.
+    [Fact]
+    public void A_nota_da_celula_so_quebra_entre_um_convenio_e_outro()
+    {
+        RegraRepasse R(string? convenio, decimal valor) => new()
+        {
+            Id = 1, ProfissionalId = 1, TipoGuia = TipoCodigo.Consulta, ConvenioCodigo = convenio, Ativa = true, VigenteDe = Mes,
+            Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor
+        };
+        var celula = ValoresDoRepasseNaTela.Celula([R(null, 60m), R("Amil", 65m), R("Petrobras", 80m), R("Unimed Teste", 70m)], TipoCodigo.Consulta);
+
+        celula.NotaDaGrade.Should().Be("Amil\u00A065,00\u00A0· Petrobras\u00A080,00\u00A0· +1\u00A0convênio");
+        celula.NotaDaGrade!.Replace('\u00A0', ' ').Should().Be(celula.ExcecoesNaGrade);
+        ValoresDoRepasseNaTela.Celula([R(null, 60m)], TipoCodigo.Consulta).NotaDaGrade.Should().BeNull();
+    }
+
     // ==================== Preço → repasse → fica ====================
 
     [Fact]

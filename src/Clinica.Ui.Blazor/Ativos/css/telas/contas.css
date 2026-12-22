@@ -20,7 +20,7 @@ table.lista td.contas-conta{overflow-wrap:anywhere;min-width:0}
 .contas-abrir{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:inherit}
 .contas-abrir:hover .principal{color:var(--acento);text-decoration:underline}
 .contas-abrir:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:var(--radius-pequeno)}
-table.lista tr.contas-escolhida > td{background:var(--acento-suave)}
+.pagina-contas .tabela-rolagem > table.lista > tbody > tr.contas-escolhida,table.lista tr.contas-escolhida > td{background:var(--acento-suave)}
 
 /* As janelas de contas fixas. */
 table.lista tr.contas-fixa-inativa td:not(:last-child){color:var(--texto-secundario)}
@@ -28,10 +28,9 @@ table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 .contas-fixas-tabela{margin:0 calc(-1 * var(--space-6))}
 @media (max-width:480px){.contas-fixas-tabela{margin:0 calc(-1 * var(--space-4))}}
 
-/* D169 (homologação do PR 108, F7.4): na janela média a tabela rola para o lado dentro do cartão, a conta fica legível e
-   os botões ganham o alvo de 48 px do toque. No celular a linha vira cartão. */
+/* D169 (homologação do PR 108, F7.4): na janela média os botões da linha têm o alvo de 48 px do toque. A conta fica legível
+   sem rolar para o lado porque a linha fica em dois andares (D218, `tabela-media` em clinica.css); no celular, vira cartão. */
 @media (min-width:641px) and (max-width:1180px){
-  .pagina-contas .tabela-rolagem > table.lista{min-width:940px}
   .pagina-contas td .botoes-linha .botao{min-width:48px;min-height:48px}
 }
 

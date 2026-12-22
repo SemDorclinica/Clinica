@@ -100,6 +100,22 @@ public class ValoresDoRepasseTests
         ContaDoRepasseDoMes.AvisoSemValor([doMes]).Should().Be("1 profissional tem sessões sem valor definido neste mês: elas ficam fora do repasse.");
     }
 
+    /// <summary>D197 (homologação 21/12/2026): a célula que falta só se distinguia pela borda vermelha tracejada.</summary>
+    [Fact]
+    public void O_nome_do_botao_diz_qual_celula_falta_no_mes()
+    {
+        var doMes = new LinhaDoRepasseDoMes(2, "Dra. Ana",
+        [
+            new ItemDoRepasseDoMes(10, Mes.AddDays(3), "Paciente", "Amil", "Consulta", 100m, 0m, null, "Amil", TipoCodigo.Consulta)
+        ], null);
+
+        var ana = ValoresDoRepasseNaTela.Montar([Ana], [], Mes, [doMes]).Single();
+        string Nome(TipoCodigo tipo) => ValoresDoRepasseNaTela.NomeDoBotao(ana.Profissional, ana.Celulas.Single(c => c.Tipo == tipo));
+
+        Nome(TipoCodigo.Consulta).Should().Be("Dra. Ana · Consulta: sem valor, falta no mês");
+        Nome(TipoCodigo.Acupuntura).Should().Be("Dra. Ana · Acupuntura: sem valor");
+    }
+
     [Fact]
     public void Profissional_inativo_sem_regra_no_mes_sai_da_grade()
     {

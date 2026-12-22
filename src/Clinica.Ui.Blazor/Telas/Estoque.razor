@@ -103,7 +103,7 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media so-estreita estoque-compras">
                     <table class="lista">
                         <thead>
                             <tr>
@@ -195,17 +195,17 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media estoque-movimentos">
                     <table class="lista">
                         <thead>
                             <tr>
-                                <th style="width:100px">Data</th>
+                                <th class="estoque-col-curta">Data</th>
                                 <th>Item</th>
-                                <th style="width:110px">Tipo</th>
-                                <th class="direita" style="width:120px">Movimento</th>
+                                <th class="estoque-col-curta">Tipo</th>
+                                <th class="direita estoque-col-numero">Movimento</th>
                                 <th>Detalhe</th>
-                                <th style="width:140px">Quem</th>
-                                <th class="direita" style="width:170px">Ações</th>
+                                <th class="estoque-col-media">Quem</th>
+                                <th class="direita estoque-col-justa">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -286,15 +286,15 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media so-estreita estoque-itens">
                     <table class="lista">
                         <thead>
                             <tr>
                                 <th>Item</th>
-                                <th class="direita" style="width:120px">Saldo</th>
-                                <th class="direita" style="width:110px">Mínimo</th>
-                                <th class="direita" style="width:120px">Custo médio</th>
-                                <th class="direita estoque-col-acoes">Ações</th>
+                                <th class="direita estoque-col-numero">Saldo</th>
+                                <th class="direita estoque-col-numero">Mínimo</th>
+                                <th class="direita estoque-col-numero">Custo médio</th>
+                                <th class="direita estoque-col-justa">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -377,9 +377,9 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media so-estreita">
                     <table class="lista">
-                        <thead><tr><th>Paciente</th><th style="width:150px">Atendimento</th><th style="width:190px">Situação</th><th class="direita" style="width:220px">Ações</th></tr></thead>
+                        <thead><tr><th>Paciente</th><th class="estoque-col-media">Atendimento</th><th class="estoque-col-larga">Situação</th><th class="direita estoque-col-justa">Ações</th></tr></thead>
                         <tbody>
                             @foreach (var a in _atendimentosMateriais)
                             {
@@ -431,7 +431,7 @@
             {
                 <div class="tabela-rolagem">
                     <table class="lista">
-                        <thead><tr><th style="width:100px">Data</th><th>Paciente e itens</th><th class="direita" style="width:160px">Custo</th></tr></thead>
+                        <thead><tr><th class="estoque-col-curta">Data</th><th>Paciente e itens</th><th class="direita estoque-col-media">Custo</th></tr></thead>
                         <tbody>
                             @foreach (var c in _custos)
                             {
@@ -471,7 +471,7 @@
             {
                 <div class="tabela-rolagem">
                     <table class="lista">
-                        <thead><tr><th style="width:110px">Recebida</th><th>Fornecedor e nota</th><th>Itens</th><th class="direita" style="width:140px">Valor</th><th style="width:140px">Quem</th></tr></thead>
+                        <thead><tr><th class="estoque-col-curta">Recebida</th><th>Fornecedor e nota</th><th>Itens</th><th class="direita estoque-col-numero">Valor</th><th class="estoque-col-media">Quem</th></tr></thead>
                         <tbody>
                             @foreach (var c in _compras)
                             {
