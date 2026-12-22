@@ -2072,9 +2072,12 @@ else
     {
         if (_aberta?.ProximoHorario is not { } h) return;
         // D84: do provedor da tela (o pedido é do navegador), e não de um escopo novo — na gestão web ele é por circuito.
-        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
-        if (!await Host.NavegarAsync("agenda-recepcao"))
-            Notificacoes.Info("A agenda não está disponível neste aplicativo.");
+        // 22/12/2026: quem lê este pedido é a Agenda do dia ("fila"); a Grade não o lê e abria em hoje.
+        var pedido = Servicos.GetService<PedidoDaAgendaDoDia>();
+        pedido?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
+        if (await Host.NavegarAsync("fila")) return;
+        pedido?.Consumir(); // sem a tela, o pedido não pode esperar a próxima visita à agenda
+        Notificacoes.Info("A agenda não está disponível neste aplicativo.");
     }
 
     // ==================================================================== desenho
