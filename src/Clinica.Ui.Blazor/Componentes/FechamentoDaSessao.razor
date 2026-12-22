@@ -9,18 +9,18 @@
 
 @if (_agendamentoId is { } id)
 {
-    <FechamentoSessaoForm AgendamentoId="id" Titulo="@_titulo" AoFechar="FecharAsync" AoConcluir="ConcluirAsync" />
+    <FechamentoSessaoForm AgendamentoId="id" JaConcluida="_jaConcluida" AoFechar="FecharAsync" AoConcluir="ConcluirAsync" />
 }
 
 @code {
     private int? _agendamentoId;
-    private string? _titulo;
+    private bool _jaConcluida;
     private TaskCompletionSource<ResultadoFechamento?>? _espera;
 
-    /// <summary>Abre o fechamento do horário e espera a pessoa concluir ou fechar. Sem título, "Concluir atendimento".</summary>
-    public Task<ResultadoFechamento?> AbrirAsync(int agendamentoId, string? titulo = null)
+    /// <summary>Abre o fechamento do horário e espera a pessoa concluir ou fechar. Com <paramref name="jaConcluida"/>, a janela fala do que falta (receber ou fechar); sem ela, "Concluir atendimento".</summary>
+    public Task<ResultadoFechamento?> AbrirAsync(int agendamentoId, bool jaConcluida = false)
     {
-        _titulo = titulo;
+        _jaConcluida = jaConcluida;
         _espera?.TrySetResult(null);
         _espera = new TaskCompletionSource<ResultadoFechamento?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _agendamentoId = agendamentoId;

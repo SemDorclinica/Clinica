@@ -19,7 +19,7 @@
   - barreiras: EditarAgenda para concluir; LancarAtendimento OU EditarFinanceiro para o caixa.
 *@
 
-<Modal Titulo="@(Titulo ?? FechamentoSessaoNaTela.Titulo)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
+<Modal Titulo="@FechamentoSessaoNaTela.TituloDaJanela(_proposta, JaConcluida)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
        Largura="medio" AoFechar="FecharAsync">
     <ChildContent>
         @if (_proposta is null)
@@ -191,7 +191,7 @@
             <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                     disabled="@(_proposta is null || _ocupado || !PodeConcluir)"
                     title="@(PodeConcluir ? null : "Seu acesso não permite concluir o atendimento.")">
-                <Icone Nome="check" />@(_ocupado ? "Concluindo…" : "Concluir sessão")
+                <Icone Nome="check" />@FechamentoSessaoNaTela.BotaoPrincipal(_proposta, JaConcluida, _gerarLancamento, _ficaAReceber, _ocupado)
             </button>
         }
     </Rodape>
@@ -201,9 +201,13 @@
     /// <summary>O horário cuja sessão está sendo fechada.</summary>
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
 
+    /// <summary>
+    /// A sessão JÁ estava concluída quando a pessoa abriu (o "Receber" e o "Fechar sessão…" da Agenda do dia): o título e o
+    /// botão dizem o que falta. Falso logo depois de concluir: "Concluir atendimento", como sempre.
+    /// </summary>
+    [Parameter] public bool JaConcluida { get; set; }
+
     /// <summary>Saiu sem concluir — ou concluiu COM aviso e saiu por "Fechar" (a janela devolvia false).</summary>
-    /// <summary>O título da janela; sem ele, "Concluir atendimento". O "Fechar sessão…" da Agenda passa o dele.</summary>
-    [Parameter] public string? Titulo { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     /// <summary>O fechamento saiu INTEIRO: o mesmo <c>ResultadoFechamento</c> que a janela devolvia em <c>Resultado</c>.</summary>
@@ -293,7 +297,7 @@
             _maquininhas = maquininhas;
             _categorias = categorias;
             _categoriasFalharam = categoriasFalharam;
-            _categoriaId = null;
+            _categoriaId = FechamentoSessaoNaTela.CategoriaInicial(proposta, categorias);
             _insumos.Clear();
             foreach (var i in proposta.Insumos)
                 _insumos.Add(new LinhaInsumo(i.ItemId, i.Nome, FechamentoSessaoNaTela.SaldoDoInsumo(i), FechamentoSessaoNaTela.QuantidadeInicial(i)));

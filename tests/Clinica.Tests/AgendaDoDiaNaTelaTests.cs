@@ -176,7 +176,7 @@ public class AgendaDoDiaNaTelaTests
         {
             var linha = Uma(Ag(8, StatusAgendamento.Realizado, atendimentoId: 88, paciente: paciente));
             Assert.True(linha.FechamentoPendente);
-            Assert.Equal("Fechar sessão", linha.RotuloDoPasso);
+            Assert.Equal("Receber", linha.RotuloDoPasso); // 22/12/2026: só falta o pagamento
         }
         finally
         {

@@ -693,7 +693,7 @@
     {
         PassoDaAgenda.Chegou => "Registrar que o paciente chegou ao local",
         PassoDaAgenda.Concluir => "Concluir a sessão pelo balcão: o atendimento fica registrado aqui (o caminho comum é o Finalizar do profissional)",
-        _ => l.TemPacote ? "A sessão está concluída e há pacote por debitar" : "A sessão está concluída e o caixa do particular está por fechar"
+        _ => l.TemPacote ? "A sessão está concluída e há pacote por debitar" : "A sessão está concluída e falta registrar o pagamento"
     };
 
     private Task AgirAsync(AcaoDaLinhaAgenda acao, LinhaAgendaDoDia l)
@@ -880,9 +880,9 @@
     private Task FecharSessaoAsync(LinhaAgendaDoDia l) => AtoAsync(async () =>
     {
         if (!Exigir(Permissao.EditarAgenda, "fechar a sessão")) return false;
-        var resultado = await _fechamento.AbrirAsync(l.AgendamentoId, FechamentoSessaoNaTela.TituloDoFechamento);
+        var resultado = await _fechamento.AbrirAsync(l.AgendamentoId, jaConcluida: true);
         if (resultado is null)
-            Notificacoes.Info($"Sessão de {l.Paciente} continua sem fechamento.");
+            Notificacoes.Info(l.SoFaltaReceber ? $"O pagamento de {l.Paciente} continua sem registro." : $"Sessão de {l.Paciente} continua sem fechamento.");
         else
             Notificacoes.Sucesso(AgendaDoDiaNaTela.FraseDoFechamento(l.Paciente, resultado));
         return true;

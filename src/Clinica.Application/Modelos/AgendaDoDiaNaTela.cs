@@ -186,6 +186,9 @@ public sealed record LinhaAgendaDoDia
         ? $"{Math.Max(PacoteContratadas!.Value - PacoteUsadas!.Value, 0)} de {PacoteContratadas} sessões"
         : null;
 
+    /// <summary>Particular sem pacote, concluído e sem pagamento registrado: o passo da linha é "Receber" (22/12/2026).</summary>
+    public bool SoFaltaReceber => FechamentoPendente && EhParticular && !TemPacote;
+
     /// <summary>D141: a sessão é particular (sem convênio) — o menu não fala em convênio para ela.</summary>
     public bool EhParticular { get; init; }
 
@@ -239,7 +242,7 @@ public sealed record LinhaAgendaDoDia
         PassoDaAgenda.Concluir => "Concluir",
         // Com pacote é o que se debita; o particular sem pacote fecha o CAIXA da sessão —
         // "Debitar pacote" diria a ele algo que não vai acontecer.
-        PassoDaAgenda.FecharSessao => TemPacote ? "Debitar pacote" : "Fechar sessão",
+        PassoDaAgenda.FecharSessao => TemPacote ? "Debitar pacote" : SoFaltaReceber ? FechamentoSessaoNaTela.RotuloReceber : FechamentoSessaoNaTela.TituloDoFechamento,
         _ => string.Empty
     };
 
@@ -353,9 +356,6 @@ public static class AgendaDoDiaNaTela
     ];
 
     /// <summary>
-    /// As respostas ao LEMBRETE, para a secretária correr atrás assim que abre o dia: quem
-    /// avisou que não vem (remarcar e liberar o horário), quem foi avisado e não respondeu
-    /// <summary>
     /// As pílulas que aparecem no topo (22/12/2026): situação com ZERO sai ("Substituídos 0" só ocupa lugar), menos
     /// "Todos" e a que está escolhida, que precisa continuar à vista para a pessoa poder desmarcá-la.
     /// </summary>
@@ -364,6 +364,9 @@ public static class AgendaDoDiaNaTela
         => Situacoes.Select(s => (s.Chave, s.Rotulo, Quantos: contagens.TryGetValue(s.Chave, out var n) ? n : 0))
             .Where(s => s.Quantos > 0 || s.Chave == "todos" || s.Chave == escolhida);
 
+    /// <summary>
+    /// As respostas ao LEMBRETE, para a secretária correr atrás assim que abre o dia: quem
+    /// avisou que não vem (remarcar e liberar o horário), quem foi avisado e não respondeu
     /// (ligar) e quem confirmou. A palavra é a do selo da linha — <c>SeloDaLista</c> — e só
     /// conta quem ainda VEM (o selo só existe em AGUARDANDO), então o número nunca inclui
     /// quem já chegou.
@@ -667,7 +670,7 @@ public static class AgendaDoDiaNaTela
     public static string Rotulo(AcaoDaLinhaAgenda a, LinhaAgendaDoDia l) => a switch
     {
         AcaoDaLinhaAgenda.Ficha => "Ficha do paciente…",
-        AcaoDaLinhaAgenda.FecharSessao => FechamentoSessaoNaTela.TituloDoFechamento + "…",
+        AcaoDaLinhaAgenda.FecharSessao => (l.SoFaltaReceber ? FechamentoSessaoNaTela.TituloReceber : FechamentoSessaoNaTela.TituloDoFechamento) + "…",
         // D141: particular não tem convênio a conferir; a mesma conferência fala de pacote e avisos.
         AcaoDaLinhaAgenda.ConferirConvenio => l.EhParticular ? "Conferir pacote e avisos…" : "Conferir convênio e cota…",
         AcaoDaLinhaAgenda.MarcarFalta => "Marcar falta",

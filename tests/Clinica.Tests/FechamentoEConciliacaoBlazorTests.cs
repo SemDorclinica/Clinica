@@ -157,6 +157,41 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
         lancamento.PacienteId.Should().Be(pacienteId);
     }
 
+    /// <summary>22/12/2026: a sessão já concluída abre como "Receber o pagamento", com a categoria "Particular" escolhida.</summary>
+    [Fact]
+    public async Task Sessao_ja_concluida_que_so_falta_receber_abre_como_pagamento_e_com_a_categoria()
+    {
+        int categoriaId;
+        using (var db = Db())
+        {
+            var categoria = new CategoriaFinanceira { Codigo = "R-PART", Nome = "Particular", Tipo = TipoLancamento.Entrada, Ativa = true };
+            db.AddRange(categoria, new CategoriaFinanceira { Codigo = "R-SALA", Nome = "Aluguel de sala", Tipo = TipoLancamento.Entrada, Ativa = true });
+            db.SaveChanges();
+            categoriaId = categoria.Id;
+        }
+        var pacienteId = await PacienteAsync("Rita Receber", Convenio.Personalizado, CodigoParticular);
+        var agendamentoId = await AgendarAsync(pacienteId, Sessao);
+
+        ResultadoFechamento? concluido = null;
+        var form = _ctx.RenderComponent<FechamentoSessaoForm>(p => p
+            .Add(x => x.AgendamentoId, agendamentoId)
+            .Add(x => x.JaConcluida, true)
+            .Add(x => x.AoConcluir, (ResultadoFechamento r) => concluido = r));
+
+        form.WaitForAssertion(() => form.Markup.Should().Contain("Receber o pagamento"), Prazo);
+        form.FindAll("button").Should().NotContain(b => b.TextContent.Contains("Concluir sessão"));
+        form.FindAll("select").Should().Contain(s => s.GetAttribute("value") == categoriaId.ToString() && !s.HasAttribute("disabled"));
+
+        form.Find("input.campo.valor").Input("150,00");
+        form.Find("select").Change(nameof(FormaPagamento.Pix));
+        Botao(form, "Registrar pagamento").Click();
+        form.WaitForAssertion(() => concluido.Should().NotBeNull(), Prazo);
+
+        using var leitura = Db();
+        var atendimentoId = leitura.Agendamentos.Single(a => a.Id == agendamentoId).AtendimentoId;
+        leitura.Lancamentos.Single(l => l.AtendimentoId == atendimentoId).CategoriaFinanceiraId.Should().Be(categoriaId);
+    }
+
     [Fact]
     public async Task Fechamento_com_aviso_NAO_fecha_o_formulario_e_sai_por_Fechar()
     {

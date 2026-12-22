@@ -67,6 +67,46 @@ public static class FechamentoSessaoNaTela
     /// </summary>
     public const string TituloDoFechamento = "Fechar sessão";
 
+    /// <summary>
+    /// O nome da MESMA janela quando a sessão já está concluída e só falta o dinheiro (22/12/2026): "Fechar sessão" e
+    /// "Concluir sessão" não diziam que ali se recebe. O botão da linha na Agenda do dia é o <see cref="RotuloReceber"/>.
+    /// </summary>
+    public const string TituloReceber = "Receber o pagamento";
+
+    /// <summary>O botão da linha da Agenda do dia que abre o <see cref="TituloReceber"/>.</summary>
+    public const string RotuloReceber = "Receber";
+
+    /// <summary>
+    /// A sessão é particular e nada além do pagamento resta decidir: sem pacote a debitar e sem insumo a baixar. Vale para
+    /// quem ainda não pagou e para a entrada que já está no caixa sem a forma. O parceiro do casal, cobrado na sessão da
+    /// titular, não tem o que receber aqui.
+    /// </summary>
+    public static bool SoFaltaReceber(PropostaFechamento p)
+        => p.EhParticular && !p.TemPacote && p.Insumos.Count == 0 && (p.SugereLancamento || p.EntradaSemForma is not null);
+
+    /// <summary>O título da janela: quem abre da sessão já concluída lê "Receber o pagamento" ou "Fechar sessão".</summary>
+    public static string TituloDaJanela(PropostaFechamento? p, bool jaConcluida)
+        => !jaConcluida ? Titulo : p is not null && SoFaltaReceber(p) ? TituloReceber : TituloDoFechamento;
+
+    /// <summary>O botão principal, com o que o clique vai fazer. A sessão recém-concluída segue com "Concluir sessão".</summary>
+    public static string BotaoPrincipal(PropostaFechamento? p, bool jaConcluida, bool gerarLancamento, bool ficaAReceber, bool ocupado)
+    {
+        if (!jaConcluida) return ocupado ? "Concluindo…" : "Concluir sessão";
+        if (ocupado) return "Gravando…";
+        if (p is null || !SoFaltaReceber(p) || !gerarLancamento) return TituloDoFechamento;
+        return ficaAReceber ? "Deixar a receber" : "Registrar pagamento";
+    }
+
+    /// <summary>
+    /// A categoria que já vem escolhida (22/12/2026): a de receita chamada "Particular", quando a sessão é particular e a
+    /// clínica tem essa categoria ativa. Continua dando para trocar; sem ela, fica "(sem categoria)" como sempre.
+    /// </summary>
+    public static int? CategoriaInicial(PropostaFechamento p, IEnumerable<CategoriaFinanceira> receitas)
+        => !p.EhParticular ? null
+            : receitas.FirstOrDefault(c => c.Tipo == TipoLancamento.Entrada && c.Ativa
+                && (string.Equals(c.Nome?.Trim(), "Particular", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.Nome?.Trim(), "Particulares", StringComparison.OrdinalIgnoreCase)))?.Id;
+
     /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela conciliação do pagamento.</summary>
     public static IReadOnlyList<FormaPagamento> Formas { get; } = Enum.GetValues<FormaPagamento>()
         .Where(f => f != FormaPagamento.Convenio).ToArray();
