@@ -94,8 +94,8 @@ public static class LancamentosNaTela
     public const string SemRegistroDeOperador = "sem registro";
 
     /// <summary>
-    /// Teto do período, em dias: a conferência do balcão, não o relatório do ano — para
-    /// intervalos maiores a pergunta é outra (Consulta de guias, no faturamento).
+    /// Teto do período, em dias: a conferência do balcão, não o relatório de anos. A recusa diz o que escolher e não manda
+    /// para outra tela (D206, homologação do PR 112): a recepção não abre o faturamento.
     /// </summary>
     public const int TetoDeDias = 366;
 
@@ -111,8 +111,7 @@ public static class LancamentosNaTela
         var inicio = de <= ate ? de : ate;
         var fim = de <= ate ? ate : de;
         if (fim.DayNumber - inicio.DayNumber + 1 > TetoDeDias)
-            return (inicio, fim, $"O período pedido passa de {TetoDeDias} dias. Esta é a conferência do balcão — "
-                                 + "para intervalos maiores use a Consulta de guias, no faturamento.");
+            return (inicio, fim, $"O período passa de {TetoDeDias} dias. Escolha até {TetoDeDias} dias.");
         return (inicio, fim, null);
     }
 

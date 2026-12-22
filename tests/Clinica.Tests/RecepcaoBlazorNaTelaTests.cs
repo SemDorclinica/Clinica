@@ -60,7 +60,8 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Equal(Hoje.AddDays(-3), inicio);
         Assert.Equal(Hoje, fim);
         Assert.Null(recusa);
-        Assert.NotNull(LancamentosNaTela.Periodo(Hoje.AddDays(-400), Hoje).Recusa);
+        // D206 (homologação do PR 112): a recusa diz o que escolher, sem mandar a recepção para o faturamento.
+        Assert.Equal("O período passa de 366 dias. Escolha até 366 dias.", LancamentosNaTela.Periodo(Hoje.AddDays(-400), Hoje).Recusa);
         Assert.Null(LancamentosNaTela.Periodo(Hoje.AddDays(-365), Hoje).Recusa);
     }
 
