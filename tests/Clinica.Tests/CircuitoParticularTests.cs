@@ -429,7 +429,7 @@ public class CircuitoParticularTests : IDisposable
         lancamentos.Single(l => l.DataVencimento == null).Status
             .Should().Be(StatusLancamento.Realizado, "dinheiro que entrou não se cancela — devolução é saída");
 
-        avisos.Should().ContainSingle().Which.Should().Contain("300").And.Contain("continuam no caixa");
+        avisos.Should().ContainSingle().Which.Should().Contain("300").And.Contain("continua no caixa");
 
         // Ninguém devendo depois do cancelamento.
         (await _inadimplencia.DoPacienteAsync(pacienteId, Dia.AddMonths(2))).Should().BeNull();

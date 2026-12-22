@@ -78,7 +78,7 @@ public class TissExportServiceTests
             GuiaAns = new GuiaTissConsulta { CodigoProcedimento = gravado }
         };
 
-        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().ContainSingle(b => b.Contains("gravadas"));
+        TissExportService.BloqueiosDoLote([acupuntura, eletro], prestador).Should().ContainSingle(b => b.Contains("1 guia de eletroacupuntura está gravada"));
         var gerar = () => new TissExportService().GerarLoteXml([acupuntura, eletro], prestador, "9");
         gerar.Should().Throw<InvalidOperationException>().WithMessage("*eletroacupuntura*");
         eletro.GuiaAns.CodigoProcedimento = "31602030";
