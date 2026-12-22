@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Modelos;
+using Clinica.Domain.Entities;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -54,6 +55,13 @@ public static class DemonstrativoRepassePdf
     public const string Borda = "#E5E7EB";
     /// <summary><c>--cinza-100</c>.</summary>
     public const string FundoCabecalhoTabela = "#F1F5F9";
+
+    /// <summary>
+    /// Quem assina a conferência no papel: o NOME da pessoa, e não o usuário do login (D201: saía "gerente"). O
+    /// usuário só entra quando o cadastro está sem nome, para a linha nunca sair vazia.
+    /// </summary>
+    public static string ResponsavelPelaConferencia(SessaoUsuario sessao)
+        => string.IsNullOrWhiteSpace(sessao.Nome) ? sessao.Operador : sessao.Nome.Trim();
 
     /// <summary>
     /// O demonstrativo de uma linha do Repasse do mês. Entram os atendimentos que o repasse paga (com regra e sem

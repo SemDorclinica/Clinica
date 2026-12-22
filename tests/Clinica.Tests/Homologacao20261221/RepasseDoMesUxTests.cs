@@ -183,6 +183,16 @@ public class RepasseDoMesUxTests
         Ler("src/Clinica.Application/Servicos/DemonstrativoRepassePdf.cs").Should().NotContain("MarcaSemDor.Navy");
     }
 
+    // D201: no papel vai o nome de quem conferiu; o usuário do login só quando o cadastro está sem nome.
+    [Theory]
+    [InlineData("Marina TESTE", "Marina TESTE")]
+    [InlineData("  ", "gerente.teste")]
+    public void O_responsavel_pela_conferencia_e_a_pessoa_e_nao_o_login(string nome, string esperado)
+    {
+        var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Login = "gerente.teste", Nome = nome });
+        DemonstrativoRepassePdf.ResponsavelPelaConferencia(sessao).Should().Be(esperado);
+    }
+
     // ==================== 10. Nome do atendimento e plural ====================
 
     [Theory]

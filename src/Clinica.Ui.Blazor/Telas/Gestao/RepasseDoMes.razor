@@ -490,7 +490,8 @@
                 var d = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync();
                 clinica = string.IsNullOrWhiteSpace(d.NomeFantasia) ? d.RazaoSocial : d.NomeFantasia;
             }
-            var pdf = DemonstrativoRepassePdf.Gerar(linhas.Select(l => DemonstrativoRepassePdf.Montar(l, _mes, HojeNaClinica, Operador)).ToList(), clinica);
+            var pdf = DemonstrativoRepassePdf.Gerar(linhas.Select(l => DemonstrativoRepassePdf.Montar(l, _mes, HojeNaClinica,
+                DemonstrativoRepassePdf.ResponsavelPelaConferencia(SessaoUsuario.Atual))).ToList(), clinica);
             var erro = await Host.AbrirPreviaAsync(pdf, linhas.Count == 1
                 ? DemonstrativoRepassePdf.NomeArquivo(linhas[0].Profissional, _mes) : DemonstrativoRepassePdf.NomeArquivoDoMes(_mes));
             if (erro is not null) Notificacoes.Erro(erro);
