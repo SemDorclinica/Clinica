@@ -66,7 +66,7 @@ public static class MesaDaDirecaoNaTela
         // D153: a lista da clínica inteira (a porta da equipe, D69), não o Meu dia de quem olha.
         AssuntoDirecao.ProntuarioEmAberto => ("agenda-pendencias", "Ver sessões", "Agenda"),
         AssuntoDirecao.InfusaoAguardando or AssuntoDirecao.InfusaoSemAssinatura
-            => ("consultorio-sala-infusao", "Abrir a sala", "Enfermagem"),
+            => ("consultorio-sala-infusao", "Abrir a sala", "Infusões e enfermagem"),
         AssuntoDirecao.PacientesNaoVem => ("agenda-confirmacoes", "Ver quem não vem", "Recepção"),
         AssuntoDirecao.LembretesSemResposta => ("agenda-confirmacoes", "Ver confirmações", "Recepção"),
         _ => ("painel-direcao", "Abrir a Visão geral", "Visão geral")

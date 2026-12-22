@@ -1,3 +1,5 @@
+using Clinica.Application.Modelos;
+using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Gestao.Web.Hospedagem;
 using Xunit;
@@ -134,6 +136,30 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Equal(setor, m.TituloTela);
         Assert.Equal(aba, Assert.Single(m.Abas, a => a.Ativa).Rotulo);
         Assert.Equal(MolduraDaGestao.RecadoDeTelaQueSaiu(setor, aba), m.RecadoDeAbertura);
+    }
+
+    /// <summary>
+    /// D216 (homologação de 21/12/2026): a pauta da Visão geral dizia "Contas a pagar/receber" e abria uma tela escondida,
+    /// sem setor aceso na barra. Todo assunto abre uma tela que existe, dentro do lugar que o item nomeia.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Assuntos))]
+    public void Todo_item_da_pauta_abre_com_o_lugar_que_ele_nomeia_aceso(AssuntoDirecao assunto)
+    {
+        var (chave, _, modulo) = MesaDaDirecaoNaTela.Destino(assunto);
+        var m = Gerente();
+        Assert.True(m.Conhece(chave), $"{assunto}: a moldura não conhece {chave}");
+        m.Navegar(chave);
+        Assert.Null(m.FalhaDaTela);
+        var grupo = Assert.Single(m.Barra, g => g.Itens.Any(i => i.Ativo));
+        Assert.Contains(modulo, new[] { m.TituloTela, grupo.Rotulo });
+    }
+
+    public static TheoryData<AssuntoDirecao> Assuntos()
+    {
+        var dados = new TheoryData<AssuntoDirecao>();
+        foreach (var a in Enum.GetValues<AssuntoDirecao>()) dados.Add(a);
+        return dados;
     }
 
     [Fact]
