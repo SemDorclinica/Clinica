@@ -17,14 +17,15 @@ public enum ContaDaApuracao { EmAberto, Paga, Cancelada, SemConta }
 /// <summary>
 /// Um item do repasse do mês: um código de convênio (atendimento × tipo, ao preço da tabela) ou uma
 /// sessão particular (pelo que entrou). <see cref="Regra"/> nula = nenhuma regra alcança o item;
-/// <see cref="BaseDaRegra"/> é a base da regra que o alcançou.
+/// <see cref="BaseDaRegra"/> é a base da regra que o alcançou. <see cref="ConvenioSemGuia"/>: a sessão é de
+/// convênio, sem guia que conte, e entrou pelo que o paciente pagou no balcão (D207).
 /// </summary>
 public sealed record ItemDoRepasseDoMes(
     int AtendimentoId, DateOnly Data, string Paciente, string Convenio, string Tipo,
     decimal Base, decimal Valor, string? Regra,
     string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null,
     string? Motivo = null, IReadOnlyList<ParteDoItemDoRepasse>? Partes = null, string? Nota = null,
-    bool DeOutroMes = false, bool AntesDoMarco = false)
+    bool DeOutroMes = false, bool AntesDoMarco = false, bool ConvenioSemGuia = false)
 {
     /// <summary>
     /// O que a apuração grava deste item (D94): o código de convênio, cada pagamento particular ou a sessão
@@ -98,6 +99,9 @@ public sealed record LinhaDoRepasseDoMes(
     /// </summary>
     public int SessoesDeMesesApurados => Itens.Where(i => i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
 
+    /// <summary>As de convênio sem guia que conte, pagas no balcão (D207): a Mesa e a DRE não as contam como produção.</summary>
+    public int SessoesDeConvenioSemGuia => Itens.Where(i => i.ConvenioSemGuia && !i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
+
     /// <summary>As sessões de pacote que ficam com R$ 0,00 porque a regra não tem valor por sessão (D94).</summary>
     public int SessoesDePacoteSemValor => Itens.Count(i => i.Motivo == ContaDoRepasseDoMes.MotivoSessaoDePacote);
     /// <summary>A base do que o Apurar paga: a sessão de antes do marco mostra o preço dela, fora da base (D51).</summary>
@@ -169,14 +173,17 @@ public sealed record LinhaDoRepasseDoMes(
     public bool PodeApurar => Situacao == SituacaoDoRepasseDoMes.AApurar;
 }
 
-/// <param name="Sessoes">As sessões realizadas do mês, as mesmas da DRE, da Mesa e dos Indicadores (D38).</param>
+/// <param name="Sessoes">
+/// As sessões realizadas do mês, as mesmas da DRE, da Mesa e dos Indicadores (D38), mais as
+/// <paramref name="ConvenioSemGuia"/>, que o cartão conta à parte (D207).
+/// </param>
 /// <param name="SemProfissional">Sessões sem profissional no horário: a pendência que a linha do fim mostra (D38).</param>
 /// <param name="ParceirosDoCasal">Das sessões, as do parceiro do casal, que vão no repasse do titular.</param>
 /// <param name="DeMesesApurados">Pagamentos de sessões de meses já apurados que entram no mês (D94).</param>
 /// <param name="SemRegra">Profissionais com sessão sem valor definido (<see cref="LinhaDoRepasseDoMes.TemSessaoSemRegra"/>).</param>
 /// <param name="ApuradosSemConta">Apurações cuja conta a pagar não está no caixa (<see cref="LinhaDoRepasseDoMes.ApuradoSemConta"/>).</param>
 public sealed record ResumoDoRepasseDoMes(decimal Total, decimal Apurado, decimal AApurar, int Sessoes, int SemRegra,
-    int SemProfissional = 0, int ParceirosDoCasal = 0, int DeMesesApurados = 0, int ApuradosSemConta = 0);
+    int SemProfissional = 0, int ParceirosDoCasal = 0, int DeMesesApurados = 0, int ApuradosSemConta = 0, int ConvenioSemGuia = 0);
 
 public static class ContaDoRepasseDoMes
 {
@@ -199,7 +206,8 @@ public static class ContaDoRepasseDoMes
         linhas.Where(l => l.SemProfissional).Sum(l => l.Sessoes),
         linhas.Sum(l => l.ParceirosDoCasal),
         linhas.Sum(l => l.SessoesDeMesesApurados),
-        linhas.Count(l => l.ApuradoSemConta));
+        linhas.Count(l => l.ApuradoSemConta),
+        linhas.Sum(l => l.SessoesDeConvenioSemGuia));
 
     /// <summary>
     /// O aviso do topo do bloco do mês (homologação 21/12/2026): conta os MESMOS profissionais do cartão "Sem valor
@@ -318,6 +326,7 @@ public static class ContaDoRepasseDoMes
         var partes = new List<string> { r.Sessoes == 1 ? "1 sessão realizada no mês" : $"{r.Sessoes} sessões realizadas no mês" };
         if (r.SemProfissional > 0) partes.Add($"{r.SemProfissional} sem profissional no horário");
         if (r.ParceirosDoCasal > 0) partes.Add($"{r.ParceirosDoCasal} do parceiro do casal, no repasse do titular");
+        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio sem guia, paga no balcão" : $"{r.ConvenioSemGuia} de convênio sem guia, pagas no balcão");
         if (r.DeMesesApurados > 0) partes.Add(PagasDepoisDaApuracao(r.DeMesesApurados));
         return string.Join(" · ", partes);
     }

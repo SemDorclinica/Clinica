@@ -645,7 +645,13 @@ public sealed class RepasseService
         // D38: as MESMAS sessões da DRE, da Mesa, dos Indicadores e da Margem (ProducaoPeloAtendimento), com quem
         // atendeu pelo horário (o substituído conta o profissional dele). Sem profissional, a sessão entra numa
         // linha de pendência, "Sem profissional no horário", como a main fazia, em vez de sumir.
-        var porAtendimento = (await ProducaoPeloAtendimento.SessoesAsync(_repo, inicio, fim, ct: ct))
+        // D207: e a de convênio sem guia que conte cujo dinheiro entrou no balcão (ContaNoRepasse), pelo recebido.
+        var realizadas = await ProducaoPeloAtendimento.RealizadasAsync(_repo, inicio, fim, ct);
+        var pagamentos = realizadas.Count == 0 ? EntradasVazias
+            : (await _repo.LancamentosDosAtendimentosAsync(realizadas.Select(s => s.Atendimento.Id).ToList(), ct))
+                .Where(EntrouNoCaixa).ToLookup(l => l.AtendimentoId!.Value);
+        var porAtendimento = realizadas
+            .Where(s => ProducaoPeloAtendimento.ContaNoRepasse(s.Atendimento, pagamentos[s.Atendimento.Id].Sum(l => l.Valor)))
             .Select(s => ComoHorario(s.Atendimento, s.Horario))
             .ToList();
         var ids = porAtendimento.Select(a => a.AtendimentoId!.Value).ToHashSet();
@@ -657,8 +663,6 @@ public sealed class RepasseService
             .ToList())
             .ToLookup(c => c.AtendimentoId);
         var tabela = ids.Count == 0 ? [] : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
-        var pagamentos = ids.Count == 0 ? EntradasVazias
-            : (await _repo.LancamentosDosAtendimentosAsync(ids.ToList(), ct)).Where(EntrouNoCaixa).ToLookup(l => l.AtendimentoId!.Value);
         // A sessão sem recebimento que debitou pacote não está aguardando pagamento (D94).
         var semRecebimento = ids.Where(id => pagamentos[id].Sum(l => l.Valor) <= 0m).ToList();
         var dePacote = (semRecebimento.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semRecebimento, ct)).ToHashSet();
@@ -752,13 +756,20 @@ public sealed class RepasseService
         if (cobertura.InicioMaisAntigoAntesDe(inicio) is { } desde)
         {
             var anteriores = UmHorarioPorAtendimento(await _repo.AgendamentosComAtendimentoAsync(desde, inicio.AddDays(-1), ct))
-                .Where(a => SessaoParticular.Eh(a.Paciente, a.Particular) && !Modelos.CasalNaAgenda.EhParceiro(a)
+                .Where(a => !Modelos.CasalNaAgenda.EhParceiro(a)
                             && cobertura.DaSessao(a.ProfissionalId!.Value, DateOnly.FromDateTime(a.DataHora)) is not null)
                 .ToList();
             var pagosAntes = anteriores.Count == 0 ? EntradasVazias
                 : (await _repo.LancamentosDosAtendimentosAsync(anteriores.Select(a => a.AtendimentoId!.Value).ToList(), ct))
                     .Where(EntrouNoCaixa).ToLookup(l => l.AtendimentoId!.Value);
-            foreach (var ag in anteriores)
+            // D207: a de convênio só entra aqui sem guia que conte; com guia, o repasse dela é pelo código, à tabela.
+            var deConvenioPagas = anteriores.Where(a => !SessaoParticular.Eh(a.Paciente, a.Particular) && pagosAntes[a.AtendimentoId!.Value].Any())
+                .Select(a => a.AtendimentoId!.Value).ToHashSet();
+            var comGuia = deConvenioPagas.Count == 0 ? []
+                : (await _repo.CodigosNoPeriodoParaLeituraAsync(desde, inicio.AddDays(-1), ct))
+                    .Where(c => deConvenioPagas.Contains(c.AtendimentoId) && c.Status != StatusCodigo.NaoAplicavel)
+                    .Select(c => c.AtendimentoId).ToHashSet();
+            foreach (var ag in anteriores.Where(a => !comGuia.Contains(a.AtendimentoId!.Value)))
             {
                 var profissionalId = ag.ProfissionalId!.Value;
                 var atendimentoId = ag.AtendimentoId!.Value;
@@ -793,7 +804,8 @@ public sealed class RepasseService
                     TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regra),
                     recebido, valor, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, regra?.Base,
                     Partes: regra is null ? null : PartesDosPagamentos(regra, pagos, valor),
-                    Nota: Modelos.ContaDoRepasseDoMes.PagaDepoisDaApuracao(dia), DeOutroMes: true));
+                    Nota: Modelos.ContaDoRepasseDoMes.PagaDepoisDaApuracao(dia), DeOutroMes: true,
+                    ConvenioSemGuia: !SessaoParticular.Eh(ag.Paciente, ag.Particular)));
             }
         }
 
@@ -994,9 +1006,10 @@ public sealed class RepasseService
             var valor = regra?.Valor(recebido, fixoJaPago) ?? 0m;
             return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
                 recebido, valor, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, regra?.Base,
-                Partes: regra is null ? null : PartesDosPagamentos(regra, pagos, valor));
+                Partes: regra is null ? null : PartesDosPagamentos(regra, pagos, valor), ConvenioSemGuia: !particular);
         }
-        if (!particular) return null;
+        // Convênio sem guia e sem recebimento fica fora; com o recebimento em outro repasse, a linha diz em qual (D207).
+        if (!particular && motivoSemPagamento is null) return null;
         if (motivoSemPagamento is null && dePacote && pacotePagoEmOutra is null
             && regra is { Base: BaseRepasse.ValorPorAtendimento })
         {
@@ -1011,7 +1024,7 @@ public sealed class RepasseService
                 : dePacote ? Modelos.ContaDoRepasseDoMes.MotivoSessaoDePacote
                 : Modelos.ContaDoRepasseDoMes.MotivoAguardandoPagamento);
         return new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, paciente, RegraDoRepasse.NomeParticular, tipo,
-            0m, 0m, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, Motivo: motivo);
+            0m, 0m, regra?.Descricao, RegraDoRepasse.CodigoParticular, null, Motivo: motivo, ConvenioSemGuia: !particular);
     }
 
     /// <summary>
