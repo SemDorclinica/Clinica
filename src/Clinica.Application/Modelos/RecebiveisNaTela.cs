@@ -144,9 +144,9 @@ public static class RecebiveisNaTela
 
     /// <summary>A pergunta do "Desfazer" — e o que ele NÃO faz (o lançamento fica no caixa).</summary>
     public static string PerguntaDeDesfazer(DepositoConfirmado d)
-        => $"Devolver {d.Liquido.ToString("C", PtBr)} de {d.Adquirente} (creditado em {d.Creditado.ToString("dd/MM/yyyy", PtBr)}) "
-           + "para a lista do que a adquirente ainda deve depositar? "
-           + "O lançamento continua no caixa — só a data do crédito é apagada.";
+        => $"Devolver {d.Liquido.ToString("C", PtBr)} de {d.Adquirente} (caiu em {d.Creditado.ToString("dd/MM/yyyy", PtBr)}) "
+           + "para a lista de depósitos a confirmar? "
+           + "O pagamento continua registrado — só a data do depósito é apagada.";
 
     /// <summary>A nota do cartão Atrasado: quantas vendas já deviam ter caído — ou que nenhum depósito passou da data.</summary>
     public static string NotaDoAtrasado(ResumoRecebiveis r)
