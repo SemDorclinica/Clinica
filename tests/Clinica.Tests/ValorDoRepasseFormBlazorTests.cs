@@ -1,5 +1,6 @@
 using Bunit;
 using Clinica.Application;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -15,7 +16,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// O formulário do valor do repasse (homologação do PR 112). D214: a recusa se lê bem. D226: salvar sem
-/// mudar nada só fecha.
+/// mudar nada só fecha. D225: a dica da especialidade em branco diz as exceções por convênio.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ValorDoRepasseFormBlazorTests : IDisposable
@@ -113,6 +114,27 @@ public sealed class ValorDoRepasseFormBlazorTests : IDisposable
         Assert.Equal(1, _gravou);
         var regra = Assert.Single(Regras());
         Assert.Equal(("Amil", 65m), (regra.ConvenioCodigo, regra.ValorPorAtendimento));
+    }
+
+    [Fact]
+    public async Task D225_a_dica_da_especialidade_diz_as_excecoes_por_convenio_e_acompanha_o_digitado()
+    {
+        await ValorAsync(TipoCodigo.Consulta, 40m);
+        await ValorAsync(TipoCodigo.Consulta, 80m, "Petrobras");
+        using var ctx = Contexto();
+        var form = Abrir(ctx, TipoCodigo.Consulta, "Geriatria");
+        const string campo = "input[aria-label='Valor da consulta de Geriatria']";
+
+        Assert.Contains("(40,00)", form.Markup);
+        Assert.Contains("Petrobras 80,00", form.Find(".modal-corpo > p.suave").TextContent);
+        Assert.NotEqual("segue 40,00", form.Find(campo).GetAttribute("placeholder"));
+
+        // Sem a exceção, digitada fora aqui mesmo, a dica e o campo voltam ao valor único.
+        form.FindAll(".segmentado button").First(b => b.TextContent.Trim() == ValoresDoRepasseNaTela.Rotulo(TipoCodigo.Consulta)).Click();
+        form.Find("button[aria-label='Tirar o valor de Petrobras']").Click();
+        form.FindAll(".segmentado button").First(b => b.TextContent.Trim() == ValoresDoRepasseNaTela.Rotulo(TipoCodigo.ConsultaEspecialidade)).Click();
+        Assert.DoesNotContain("Petrobras", form.Find(".modal-corpo > p.suave").TextContent);
+        Assert.Equal("segue 40,00", form.Find(campo).GetAttribute("placeholder"));
     }
 
     // ---------------------------------------------------------------------------------------- apoio

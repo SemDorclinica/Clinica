@@ -43,9 +43,10 @@
                     </div>
                 </div>
             }
-            @if (EhDeEspecialidade)
+            var emBranco = EhDeEspecialidade ? EmBranco() : null;
+            @if (emBranco is not null)
             {
-                <p class="suave">@AvisoDasEspecialidades</p>
+                <p class="suave">@emBranco.Aviso</p>
                 @if (_especialidades.Count == 0)
                 {
                     <p class="suave">O cadastro de especialidades não tem nenhuma ativa.</p>
@@ -60,7 +61,7 @@
                         <div class="repasse-excecao">
                             <span class="repasse-convenio principal">@g.Nome</span>
                             <ValorOuPercentual Rotulo="@NomeDoCampo(g)" @bind-Texto="g.Padrao" @bind-EmPercentual="g.EmPercentual"
-                                               Placeholder="@PlaceholderDaEspecialidade" Desabilitado="@(g.SoCorrige && g.Celula.Regra is null)" />
+                                               Placeholder="@emBranco?.NoCampo" Desabilitado="@(g.SoCorrige && g.Celula.Regra is null)" />
                             <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" aria-label="@(RotuloPorConvenio(g, true))"
                                     @onclick="() => g.Abertas = !g.Abertas">
                                 <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />@(RotuloPorConvenio(g, false))
@@ -193,7 +194,6 @@
     private TipoCodigo _tipo;
     private Grupo? _principal;
     private List<Grupo> _especialidades = new();
-    private string? _padraoDaConsulta;
     private IReadOnlyList<PrecoConvenio> _precos = [];
     private IReadOnlyList<PrecoParticular> _precosParticular = [];
     private IReadOnlyList<ConvenioCadastro> _convenios = [];
@@ -219,13 +219,6 @@
     }
 
     private string Titulo => $"{Profissional} · {ValoresDoRepasseNaTela.Rotulo(_tipo)}";
-
-    private string AvisoDasEspecialidades
-        => "Um valor por especialidade, para todos os convênios e o particular. Em branco, a consulta da especialidade segue o valor padrão da consulta"
-           + (_padraoDaConsulta is { } p ? $" ({p})." : ".");
-
-    private string PlaceholderDaEspecialidade
-        => _padraoDaConsulta is { } p ? $"segue {p}" : "segue a consulta";
 
     private static string NomeDoCampo(Grupo g) => $"Valor da consulta de {g.Nome}";
 
@@ -262,23 +255,34 @@
     /// número ainda ilegível fica de fora da conta até ficar certo; quem recusa é o Salvar.
     /// </summary>
     private IReadOnlyList<LinhaDaContaDaClinica> Conta(Grupo g)
+        => ContaDoPrecoERepasse.PorPagador(ProfissionalId, g.Tipo, g.Especialidade, DiaDaConta(),
+            ComACelula(EhDeEspecialidade ? RegrasDaEspecialidadeEmBranco() : Regras, g), _precos, _precosParticular,
+            _convenios.Select(c => (c.Codigo, c.Nome)));
+
+    /// <summary>O que a especialidade em branco paga, com as mesmas regras e o mesmo dia da conta de cada linha (D225).</summary>
+    private EspecialidadeEmBranco EmBranco()
+        => ValorDoRepasseNoFormulario.EmBranco(ProfissionalId, DiaDaConta(), RegrasDaEspecialidadeEmBranco(), _convenios.Select(c => (c.Codigo, c.Nome)));
+
+    /// <summary>A especialidade em branco segue o que está digitado aqui mesmo: a consulta e a gravada antes da lista.</summary>
+    private IReadOnlyList<RegraRepasse> RegrasDaEspecialidadeEmBranco()
+    {
+        var regras = _principal is { } consulta ? ComACelula(Regras, consulta) : Regras;
+        return _especialidades.FirstOrDefault(g => g.SoCorrige) is { } qualquer ? ComACelula(regras, qualquer) : regras;
+    }
+
+    private DateOnly DiaDaConta()
+    {
+        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+        return Mes > hoje || Mes.AddMonths(1) <= hoje ? Mes : hoje;
+    }
+
+    private IReadOnlyList<RegraRepasse> ComACelula(IReadOnlyList<RegraRepasse> lista, Grupo grupo)
     {
         static NumeroDoRepasse? Tentar(string? texto, bool emPercentual)
             => LeituraDeValores.TentarLerDecimal(texto ?? "", out var n) && n > 0m && (!emPercentual || n <= 100m) ? new NumeroDoRepasse(n, emPercentual) : null;
-        var regras = Regras;
-        // A especialidade em branco segue o padrão da consulta digitado aqui mesmo.
-        if (EhDeEspecialidade && _principal is { } consulta)
-            regras = ComACelula(regras, consulta);
-        regras = ComACelula(regras, g);
-        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
-        var dia = Mes > hoje || Mes.AddMonths(1) <= hoje ? Mes : hoje;
-        return ContaDoPrecoERepasse.PorPagador(ProfissionalId, g.Tipo, g.Especialidade, dia, regras, _precos, _precosParticular,
-            _convenios.Select(c => (c.Codigo, c.Nome)));
-
-        IReadOnlyList<RegraRepasse> ComACelula(IReadOnlyList<RegraRepasse> lista, Grupo grupo)
-            => ContaDoPrecoERepasse.ComACelula(lista, ProfissionalId, grupo.Tipo, grupo.Especialidade, Tentar(grupo.Padrao, grupo.EmPercentual),
-                grupo.Excecoes.Select(e => (e.Codigo, Numero: Tentar(e.Valor, e.EmPercentual))).Where(e => e.Numero is not null)
-                    .Select(e => (e.Codigo, e.Numero!.Value)));
+        return ContaDoPrecoERepasse.ComACelula(lista, ProfissionalId, grupo.Tipo, grupo.Especialidade, Tentar(grupo.Padrao, grupo.EmPercentual),
+            grupo.Excecoes.Select(e => (e.Codigo, Numero: Tentar(e.Valor, e.EmPercentual))).Where(e => e.Numero is not null)
+                .Select(e => (e.Codigo, e.Numero!.Value)));
     }
 
     protected override async Task OnInitializedAsync()
@@ -286,7 +290,6 @@
         _tipo = EhConsulta && Especialidade is not null ? TipoCodigo.ConsultaEspecialidade : Tipo;
         _principal = Montar(Tipo, null, "principal", ValoresDoRepasseNaTela.Rotulo(Tipo), ValoresDoRepasseNaTela.Celula(Regras, Tipo));
         _principal.Abertas = _principal.Excecoes.Count > 0;
-        _padraoDaConsulta = EhConsulta && _principal.Celula.Regra is not null ? _principal.Celula.Texto : null;
         try
         {
             using var escopo = Escopos.CreateScope();
