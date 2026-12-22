@@ -456,6 +456,23 @@ public class RecebiveisServiceTests : IDisposable
         confirmados[0].DiasDeAtraso.Should().Be(2);
     }
 
+    /// <summary>Dois depósitos previstos para dias diferentes e confirmados no mesmo dia: desfazer um não pode desfazer o outro.</summary>
+    [Fact]
+    public async Task Confirmados_NoMesmoDiaMasDeLotesDiferentes_ContinuamDois()
+    {
+        await CriarTaxaAsync("Stone", 3m, dias: 30, ModalidadeCartao.CreditoAVista);
+        var primeira = await VenderNoCreditoAsync(100m, Hoje);
+        var segunda = await VenderNoCreditoAsync(200m, Hoje.AddDays(1));
+        await _recebiveis.ConfirmarAsync([primeira.Id], Hoje.AddDays(32));
+        await _recebiveis.ConfirmarAsync([segunda.Id], Hoje.AddDays(32));
+
+        var confirmados = await _recebiveis.ConfirmadosAsync(Hoje, Hoje.AddDays(60));
+        confirmados.Select(d => (d.Bruto, d.DiasDeAtraso)).Should().Equal((200m, 1), (100m, 2));
+
+        await _recebiveis.DesfazerConfirmacaoAsync(confirmados[0].LancamentoIds);
+        (await _recebiveis.ConfirmadosAsync(Hoje, Hoje.AddDays(60))).Should().ContainSingle().Which.Bruto.Should().Be(100m);
+    }
+
     [Fact]
     public async Task Confirmados_NaoTrazemOQueAindaNaoCaiu()
     {

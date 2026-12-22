@@ -105,7 +105,11 @@ public sealed record DinheiroDaPrevisao(
     IReadOnlyList<LancamentoFinanceiro> Lancamentos,
     IReadOnlyList<DepositoConfirmado> Depositados,
     IReadOnlyList<DepositoEsperado> ADepositar,
-    IReadOnlyList<(LancamentoRecorrente Molde, DateOnly Vencimento)> ContasFixas);
+    IReadOnlyList<(LancamentoRecorrente Molde, DateOnly Vencimento)> ContasFixas)
+{
+    /// <summary>O que a clínica já marcou como "o convênio não vai pagar", por mês de atendimento: não entra mais.</summary>
+    public IReadOnlyList<GlosaDoConvenioNoMes> Glosas { get; init; } = [];
+}
 
 /// <summary>
 /// A regra ÚNICA de "quanto entra no mês, e de quem" (dez/2026), pura. A Visão geral mostra o mês de hoje e a Previsão de
@@ -114,8 +118,8 @@ public sealed record DinheiroDaPrevisao(
 /// <item><b>Particular</b>: o que os pacientes pagaram (dinheiro, Pix, transferência) e o que vence de hoje em diante.</item>
 /// <item><b>Cartão</b>: pelo DEPÓSITO, líquido de taxa. Passar o cartão não é receber: entrou quando o depósito foi
 /// confirmado, e deve entrar no dia previsto. Venda de cartão sem previsão de depósito conta no dia do pagamento.</item>
-/// <item><b>Convênio</b>: os atendimentos realizados × preço da tabela, na data que o prazo do convênio dá, menos o que ele
-/// já pagou (o pagamento quita o mais antigo primeiro). Nada vem de guia. O convênio sem prazo cadastrado conta no
+/// <item><b>Convênio</b>: os atendimentos realizados × preço da tabela, na data que o prazo do convênio dá, menos a glosa
+/// e o que ele já pagou (primeiro no mês de atendimento do pagamento; o que sobra quita o mais antigo). Nada vem de guia. O convênio sem prazo cadastrado conta no
 /// mês do atendimento, menos o que pagou pela competência do mês.</item>
 /// </list>
 /// O que venceu antes de hoje e não veio não entra em mês nenhum: vai para <see cref="PrevisaoPorOrigem.Atrasados"/>.
@@ -188,9 +192,9 @@ public static class RegraDaPrevisao
         foreach (var d in dinheiro.ADepositar.Where(d => d.Previsao <= ate))
             itens.Add(new(TipoLancamento.Entrada, OrigemDoRecebimento.Cartao, d.Previsao, d.Liquido, d.Adquirente,
                 $"{(d.Quantidade == 1 ? "1 venda" : $"{d.Quantidade} vendas")}, depósito previsto para {Dia(d.Previsao)}", d.Quantidade));
-        itens.AddRange(ConvenioComPrazo(atendimentos, pagosPeloConvenio, inicio, ate, fimDoMes));
+        itens.AddRange(ConvenioComPrazo(atendimentos, pagosPeloConvenio, dinheiro.Glosas, inicio, ate, fimDoMes));
 
-        var semPrazo = ConvenioSemPrazo(atendimentos, pagosPeloConvenio, PrimeiroDia(hoje), fimDoMes);
+        var semPrazo = ConvenioSemPrazo(atendimentos, pagosPeloConvenio, dinheiro.Glosas, PrimeiroDia(hoje), fimDoMes);
         var aVir = itens.Where(i => i.Data >= hoje).OrderBy(i => i.Data).ThenByDescending(i => i.Valor).ToList();
         var atrasados = itens.Where(i => i.Data < hoje).ToList();
 
@@ -243,45 +247,64 @@ public static class RegraDaPrevisao
     }
 
     /// <summary>
-    /// O convênio com prazo: cada atendimento na data dele, descontado o que o convênio pagou desde o começo da janela, do
-    /// mais antigo para o mais novo. O pagamento só quita o que vencia até o fim do mês de hoje: ninguém paga adiantado o
-    /// mês que vem, e descontar de lá esconderia dinheiro a receber. Uma linha por convênio e dia.
+    /// O convênio com prazo: cada atendimento na data dele, descontado o que já se resolveu. Primeiro a glosa e o pagamento
+    /// do PRÓPRIO mês de atendimento, vença quando vencer: é a conta de Convênios e de Contas, e sem isso o pagamento
+    /// adiantado contava duas vezes (no que entrou e no que falta). O que sobra do pagamento quita o mais antigo que vencia
+    /// até o fim do mês de hoje, e nunca o mês que vem: descontar de lá esconderia dinheiro a receber. Uma linha por
+    /// convênio e dia.
     /// </summary>
     private static IEnumerable<ItemDaPrevisao> ConvenioComPrazo(
-        IEnumerable<AtendimentoNaPrevisao> atendimentos, IReadOnlyList<LancamentoFinanceiro> pagos, DateOnly inicio, DateOnly ate, DateOnly fimDoMes)
+        IEnumerable<AtendimentoNaPrevisao> atendimentos, IReadOnlyList<LancamentoFinanceiro> pagos,
+        IReadOnlyList<GlosaDoConvenioNoMes> glosas, DateOnly inicio, DateOnly ate, DateOnly fimDoMes)
     {
         var porConvenio = atendimentos
             .Where(a => a.RecebimentoPrevisto is { } d && d >= inicio && d <= ate)
             .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase);
         foreach (var convenio in porConvenio)
         {
-            var credito = pagos
+            var linhas = convenio
+                .GroupBy(a => (Vence: a.RecebimentoPrevisto!.Value, Mes: PrimeiroDia(a.Data)))
+                .OrderBy(g => g.Key.Vence).ThenBy(g => g.Key.Mes)
+                .Select(g => (g.Key.Vence, g.Key.Mes, Quantidade: g.Count(), Falta: g.Sum(a => a.Valor)))
+                .ToArray();
+
+            // Abate das linhas escolhidas, da mais antiga para a mais nova, e devolve o que sobrou.
+            decimal Abater(decimal valor, Func<DateOnly, DateOnly, bool> qual)
+            {
+                for (var i = 0; i < linhas.Length && valor > 0m; i++)
+                {
+                    if (!qual(linhas[i].Vence, linhas[i].Mes)) continue;
+                    var abatido = Math.Min(valor, linhas[i].Falta);
+                    linhas[i].Falta -= abatido;
+                    valor -= abatido;
+                }
+                return valor;
+            }
+
+            foreach (var g in glosas.Where(g => string.Equals(g.ConvenioCodigo, convenio.Key, StringComparison.OrdinalIgnoreCase)))
+                Abater(g.Valor, (_, mes) => mes == PrimeiroDia(g.Mes));
+
+            var sobra = pagos
                 .Where(l => string.Equals(EntradaDoMes.CodigoDoConvenio(l), convenio.Key, StringComparison.OrdinalIgnoreCase)
                             && (l.DataPagamento ?? l.Data) >= inicio)
-                .Sum(l => l.Valor);
-            foreach (var dia in convenio.GroupBy(a => a.RecebimentoPrevisto!.Value).OrderBy(g => g.Key))
-            {
-                var valor = dia.Sum(a => a.Valor);
-                if (dia.Key <= fimDoMes)
-                {
-                    var quitado = Math.Min(credito, valor);
-                    credito -= quitado;
-                    valor -= quitado;
-                }
-                if (valor <= 0m) continue;
-                yield return new(TipoLancamento.Entrada, OrigemDoRecebimento.Convenio, dia.Key, valor, CatalogoConvenios.NomeOuCodigo(convenio.Key),
-                    $"{Atendimentos(dia.Count())}, prazo até {Dia(dia.Key)}", dia.Count());
-            }
+                .GroupBy(l => PrimeiroDia(l.Data))
+                .Sum(g => Abater(g.Sum(l => l.Valor), (_, mes) => mes == g.Key));
+            Abater(sobra, (vence, _) => vence <= fimDoMes);
+
+            foreach (var l in linhas.Where(l => l.Falta > 0m))
+                yield return new(TipoLancamento.Entrada, OrigemDoRecebimento.Convenio, l.Vence, l.Falta, CatalogoConvenios.NomeOuCodigo(convenio.Key),
+                    $"{Atendimentos(l.Quantidade)}, prazo até {Dia(l.Vence)}", l.Quantidade);
         }
     }
 
     /// <summary>
     /// O convênio sem prazo cadastrado (ou com prazo do envio do lote): sem data a afirmar, conta o atendimento do mês no
-    /// próprio mês, menos o que ele já pagou PELA COMPETÊNCIA do mês. O pagamento de novembro que caiu em dezembro entrou,
+    /// próprio mês, menos a glosa e o que ele já pagou PELA COMPETÊNCIA do mês. O pagamento de novembro que caiu em dezembro entrou,
     /// mas não paga a sessão de dezembro.
     /// </summary>
     private static IReadOnlyList<ItemDaPrevisao> ConvenioSemPrazo(
-        IEnumerable<AtendimentoNaPrevisao> atendimentos, IReadOnlyList<LancamentoFinanceiro> pagos, DateOnly inicio, DateOnly fim)
+        IEnumerable<AtendimentoNaPrevisao> atendimentos, IReadOnlyList<LancamentoFinanceiro> pagos,
+        IReadOnlyList<GlosaDoConvenioNoMes> glosas, DateOnly inicio, DateOnly fim)
         => atendimentos
             .Where(a => a.RecebimentoPrevisto is null && a.Data >= inicio && a.Data <= fim)
             .GroupBy(a => a.ConvenioCodigo, StringComparer.OrdinalIgnoreCase)
@@ -290,7 +313,10 @@ public static class RegraDaPrevisao
                     .Where(l => string.Equals(EntradaDoMes.CodigoDoConvenio(l), g.Key, StringComparison.OrdinalIgnoreCase)
                                 && l.Data >= inicio && l.Data <= fim
                                 && (l.DataPagamento ?? l.Data) >= inicio && (l.DataPagamento ?? l.Data) <= fim)
-                    .Sum(l => l.Valor),
+                    .Sum(l => l.Valor)
+                - glosas
+                    .Where(x => string.Equals(x.ConvenioCodigo, g.Key, StringComparison.OrdinalIgnoreCase) && x.Mes >= inicio && x.Mes <= fim)
+                    .Sum(x => x.Valor),
                 CatalogoConvenios.NomeOuCodigo(g.Key), $"{Atendimentos(g.Count())}, sem prazo cadastrado", g.Count()))
             .Where(i => i.Valor > 0m)
             .OrderByDescending(i => i.Valor)

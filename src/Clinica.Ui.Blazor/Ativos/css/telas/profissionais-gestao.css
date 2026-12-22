@@ -11,3 +11,5 @@
   .profissionais-sala{flex-direction:column;align-items:flex-start}
   .profissionais-sala .repasse-acoes{margin-left:0}
 }
+.profissionais-gestao td .link{text-align:left}
+@media (min-width:1025px){.profissionais-gestao table.lista .repasse-acoes{flex-wrap:nowrap}}

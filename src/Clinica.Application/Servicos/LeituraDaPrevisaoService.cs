@@ -33,8 +33,11 @@ public sealed class LeituraDaPrevisaoService(IClinicaRepositorio repo, PrevisaoD
         var aDepositar = await recebiveis.EsperadosAsync(ate, ct);
         var fixas = await ProjecaoDeCaixaService.FixasNaoGeradasAsync(repo, hoje, ate, ct);
 
+        // O prazo mais longo lê atendimento de até 400 dias atrás (EntradaDoMes.JanelaDosAtendimentos).
+        var glosas = await repo.GlosasDoConvenioAsync(RegraDaPrevisao.PrimeiroDia(hoje).AddMonths(-14), hoje, ct);
+
         return new DinheiroDaPrevisao(
-            daJanela.Concat(antigos).DistinctBy(l => l.Id).ToList(), depositados, aDepositar, fixas);
+            daJanela.Concat(antigos).DistinctBy(l => l.Id).ToList(), depositados, aDepositar, fixas) { Glosas = glosas };
     }
 
     public Task<IReadOnlyList<AtendimentoNaPrevisao>> AtendimentosAsync(DateOnly hoje, CancellationToken ct = default)

@@ -230,7 +230,7 @@
     /// <summary>Uma linha da aba "Já caíram": o depósito, o atraso (ou a data errada), o líquido e o Desfazer.</summary>
     private RenderFragment LinhaConfirmada(DepositoConfirmado d, bool dataErrada) => __builder =>
     {
-        var chave = $"confirmado|{d.Adquirente}|{d.Creditado:yyyy-MM-dd}";
+        var chave = $"confirmado|{d.Adquirente}|{d.Creditado:yyyy-MM-dd}|{d.Previsto:yyyy-MM-dd}";
         var aberto = _abertos.Contains(chave);
         <tr class="@(aberto ? "aberto" : null)" @key="chave">
             <td>

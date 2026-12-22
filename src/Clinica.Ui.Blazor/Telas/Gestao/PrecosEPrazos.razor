@@ -149,7 +149,8 @@
 @if (_preco is { } alvo)
 {
     <PrecoGavetaForm Pagador="@alvo.Coluna.Codigo" NomeDoPagador="@alvo.Coluna.Nome" Tipo="alvo.Linha.Tipo" Especialidade="@alvo.Linha.Especialidade"
-                     Dia="_dia" AoFechar="() => _preco = null" AoConcluir="GravouPrecoAsync" />
+                     Dia="_dia" ValeDesde="@TabelaDePrecos.DesdeQuandoFalta(_faltam, alvo.Coluna.Codigo, alvo.Linha.Tipo, alvo.Linha.Especialidade)"
+                     AoFechar="() => _preco = null" AoConcluir="GravouPrecoAsync" />
 }
 @if (_prazo is { } daColuna)
 {

@@ -142,6 +142,39 @@ public class PrevisaoPorOrigemTests
         p.Meses.Single(m => m.Mes == new DateOnly(2027, 1, 1)).Convenio.AEntrar.Should().Be(40m);
     }
 
+    /// <summary>
+    /// Homologação de 22/12: a Petrobras pagou R$ 10 de dezembro antes do prazo. Convênios e Contas diziam R$ 100 a receber,
+    /// e a Previsão contava os R$ 10 no que entrou e os R$ 110 inteiros em janeiro.
+    /// </summary>
+    [Fact]
+    public void O_pagamento_adiantado_abate_o_proprio_mes_mesmo_vencendo_no_mes_que_vem()
+    {
+        var pagou = Pago(10m, new DateOnly(2026, 12, 14), FormaPagamento.Convenio);
+        pagou.ConvenioCodigo = "Petrobras";
+
+        var p = Montar([pagou], atendimentos: [Sessao(1, "Petrobras", 110m, new DateOnly(2027, 1, 14), new DateOnly(2026, 12, 15))]);
+
+        p.MesAtual.Convenio.Should().Be(new ParteDaPrevisao(10m, 0m));
+        p.Meses.Single(m => m.Mes == new DateOnly(2027, 1, 1)).Convenio.AEntrar.Should().Be(100m);
+    }
+
+    /// <summary>A glosa é "não vai pagar": some do a receber em Convênios e em Contas, e aqui também, com ou sem prazo.</summary>
+    [Fact]
+    public void A_glosa_sai_do_que_ainda_entra_so_no_mes_dela()
+    {
+        GlosaDoConvenioNoMes Glosa(string convenio, decimal valor) => new() { ConvenioCodigo = convenio, Mes = new DateOnly(2026, 12, 1), Valor = valor, Motivo = "Teste" };
+        var dezembro = new DateOnly(2026, 12, 3);
+        var p = RegraDaPrevisao.Montar(Hoje,
+            new DinheiroDaPrevisao([], [], [], []) { Glosas = [Glosa("Amil", 30m), Glosa("Unimed", 500m)] },
+            [
+                Sessao(1, "Amil", 90m, null, dezembro),
+                Sessao(2, "Unimed", 200m, new DateOnly(2027, 1, 10), dezembro), Sessao(3, "Unimed", 70m, new DateOnly(2027, 1, 9))
+            ]);
+
+        p.MesAtual.Convenio.AEntrar.Should().Be(60m);
+        p.Meses.Single(m => m.Mes == new DateOnly(2027, 1, 1)).Convenio.AEntrar.Should().Be(70m, "a glosa de dezembro não apaga a sessão de novembro");
+    }
+
     [Fact]
     public void As_semanas_somam_so_o_que_tem_data_e_nao_mostram_saldo()
     {

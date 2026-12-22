@@ -185,8 +185,8 @@ public sealed class RecebiveisService
     ///
     /// Existe para a confirmação poder ser DESFEITA: quem marcou o dia errado precisa
     /// achar o lote, e sem esta leitura o <see cref="DesfazerConfirmacaoAsync"/> não tinha
-    /// como ser chamado de tela nenhuma. A previsão vai junto, mais antiga do lote, para
-    /// o atraso continuar visível depois de pago.
+    /// como ser chamado de tela nenhuma. O lote é o mesmo de antes da confirmação (mesma previsão):
+    /// dois depósitos confirmados no mesmo dia continuam dois, e desfazer um não desfaz o outro.
     /// </summary>
     public async Task<IReadOnlyList<DepositoConfirmado>> ConfirmadosAsync(
         DateOnly de, DateOnly ate, CancellationToken ct = default)
@@ -195,16 +195,16 @@ public sealed class RecebiveisService
         var parcelas = await _repo.ParcelasCartaoConfirmadasAsync(de, ate, ct);
         var creditados = vendas.Select(l => new ItemConciliacao(l))
             .Concat(parcelas.Select(p => new ItemConciliacao(p.Lancamento, p)));
-        return creditados.GroupBy(i => (Adquirente: ChaveDaAdquirente(i), Creditado: i.Data))
-            .Select(g => new DepositoConfirmado(NomeDaAdquirente(g), g.Key.Creditado,
-                g.Min(i => i.Parcela is { } p ? p.Previsao : i.Lancamento.PrevisaoRecebimento),
+        return creditados.GroupBy(i => (Adquirente: ChaveDaAdquirente(i), Creditado: i.Data,
+                Previsto: i.Parcela is { } p ? p.Previsao : i.Lancamento.PrevisaoRecebimento))
+            .Select(g => new DepositoConfirmado(NomeDaAdquirente(g), g.Key.Creditado, g.Key.Previsto,
                 g.Sum(i => i.Valor), g.Sum(i => i.ValorTaxa ?? 0), g.Sum(i => i.ValorBancario),
                 g.Count(), g.Where(i => i.Parcela is null).Select(i => i.Id).ToList())
                 {
                     ParcelaIds = g.Where(i => i.ParcelaId is not null).Select(i => i.ParcelaId!.Value).ToList(),
                     Creditos = CreditosDo(g)
                 })
-            .OrderByDescending(d => d.Creditado).ThenBy(d => d.Adquirente).ToList();
+            .OrderByDescending(d => d.Creditado).ThenBy(d => d.Adquirente).ThenByDescending(d => d.Previsto).ToList();
     }
 
     /// <summary>

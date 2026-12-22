@@ -58,7 +58,7 @@
                     {
                         var deposito = d;
                         var errada = RecebiveisNaTela.ForaDaJanela(d, Hoje);
-                        <li @key="@($"c|{d.Adquirente}|{d.Creditado:yyyyMMdd}")">
+                        <li @key="@($"c|{d.Adquirente}|{d.Creditado:yyyyMMdd}|{d.Previsto:yyyyMMdd}")">
                             <div class="texto"><span class="principal">@d.Adquirente · caiu em @Formato.Data(d.Creditado)</span>
                                 <span class="secundario @(errada ? "urgente" : null)">@(errada ? RecebiveisNaTela.DetalheDaDataErrada(d) : RecebiveisNaTela.DetalheDoConfirmado(d))</span></div>
                             <span class="valor-linha">@Formato.Dinheiro(d.Liquido)</span>

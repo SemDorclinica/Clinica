@@ -196,6 +196,15 @@ public static class TabelaDePrecos
         => historico.FirstOrDefault(h => h.Ativo && h.De == valeDesde);
 
     /// <summary>
+    /// De que dia o preço que falta precisa valer: o do primeiro atendimento sem preço daquele atendimento e convênio.
+    /// Com "hoje", o preço entraria e o atendimento que o aviso mostra continuaria sem preço. Nulo = não falta nada ali.
+    /// </summary>
+    public static DateOnly? DesdeQuandoFalta(IReadOnlyList<PrecoQueFalta> faltam, string convenioCodigo, TipoCodigo tipo, string? especialidade)
+        => faltam.Where(f => string.Equals(f.ConvenioCodigo, convenioCodigo, StringComparison.OrdinalIgnoreCase) && f.Tipo == tipo
+                             && (string.IsNullOrWhiteSpace(especialidade) || f.Especialidade?.ToString() == especialidade))
+            .Select(f => (DateOnly?)f.PrimeiroAtendimento).Min();
+
+    /// <summary>
     /// "4 atendimentos dos últimos 90 dias estão sem preço: Acupuntura na Unimed. …": o aviso do topo, com o maior buraco primeiro.
     /// </summary>
     public static string TextoDaFalta(IReadOnlyList<PrecoQueFalta> faltam, GradeDePrecos grade)
@@ -206,7 +215,7 @@ public static class TabelaDePrecos
         var quais = string.Join(", ", daqui.Take(3).Select(f => $"{f.Descricao} em {f.Convenio}"));
         var resto = daqui.Count > 3 ? $" e mais {(daqui.Count - 3).ToString(PtBr)}" : "";
         return (total == 1 ? "1 atendimento dos últimos 90 dias está sem preço: " : $"{total.ToString(PtBr)} atendimentos dos últimos 90 dias estão sem preço: ")
-               + $"{quais}{resto}. Ficam fora do a receber e do repasse em percentual.";
+               + $"{quais}{resto}. {(total == 1 ? "Fica" : "Ficam")} fora do a receber e do repasse em percentual.";
     }
 
     /// <summary>A grade em planilha: a mesma tabela que está na tela, com o prazo como primeira linha.</summary>

@@ -333,7 +333,7 @@
     {
         if (!Exigir(Permissao.EditarAgenda, "remarcar sessões")) return;
         var resposta = await Dialogos.PerguntarTextoAsync("Empurrar as sessões",
-            $"Em quantos dias empurrar as sessões marcadas em {TelaDaEquipe.PeriodoDoBloqueio(b)}? O horário de cada paciente é mantido.", "7");
+            $"Em quantos dias empurrar as sessões marcadas em {FolgasDaEquipe.Periodo(b.Inicio, b.Fim)}? O horário de cada paciente é mantido.", "7");
         if (resposta is null) return;
         if (!TelaDaEquipe.LerDeslocamento(resposta, out var dias))
         {
@@ -354,7 +354,7 @@
     {
         if (!Exigir(Permissao.EditarAgenda, "reabrir a agenda")) return;
         if (!await Dialogos.ConfirmarAsync("Reabrir a agenda",
-                $"Tirar o fechamento de {TelaDaEquipe.AlvoDoBloqueio(b)} ({TelaDaEquipe.PeriodoDoBloqueio(b)})? A agenda volta a aceitar marcação.",
+                $"Tirar o fechamento de {TelaDaEquipe.AlvoDoBloqueio(b)} ({FolgasDaEquipe.Periodo(b.Inicio, b.Fim)})? A agenda volta a aceitar marcação.",
                 confirmar: "Reabrir a agenda")) return;
         await FazerAsync(s => s.GetRequiredService<BloqueioAgendaService>().ExcluirAsync(b.Id, Operador), "Agenda reaberta.");
     }

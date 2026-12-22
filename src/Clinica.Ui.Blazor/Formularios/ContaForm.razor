@@ -12,7 +12,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(TipoFixo ? (_ehSaida ? "Conta a pagar nova" : "Conta a receber nova") : "Conta nova")" Subtitulo="Nada nasce pago: a conta entra como PREVISTA e vira realizada na baixa. O sistema sabe que ela vence, não que foi quitada." Largura="grande" AoFechar="AoFechar">
+<Modal Titulo="@(TipoFixo ? (_ehSaida ? "Conta a pagar nova" : "Conta a receber nova") : "Conta nova")" Subtitulo="A conta entra em aberto. Quando for paga ou recebida, registre na lista." Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         @if (!TipoFixo)
         {
@@ -26,16 +26,16 @@
                 <input class="campo" @bind="_descricao" @bind:event="oninput" maxlength="200"
                        placeholder="@(_ehSaida ? "Ex.: Fornecedor de agulhas — pedido de outubro" : "Ex.: Sessões de setembro — acerto")" />
             </Campo>
-            <Campo Rotulo="Valor total da obrigação" Obrigatorio="true" Dica="Aceita 1.250,00 ou 1250.00.">
+            <Campo Rotulo="Valor total" Obrigatorio="true" Dica="Aceita 1.250,00 ou 1250.00.">
                 <input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="0,00" />
             </Campo>
-            <Campo Rotulo="Primeiro vencimento" Obrigatorio="true" Dica="É ele que faz a conta aparecer na lista.">
+            <Campo Rotulo="Primeiro vencimento" Obrigatorio="true">
                 <input type="date" class="campo" @bind="_vencimento" />
             </Campo>
             <Campo Rotulo="Parcelas mensais" Dica="1 = pagamento único. O total é dividido mês a mês, sem mudar o total; parcelar não registra pagamento.">
                 <input type="number" min="1" max="120" class="campo" @bind="_parcelas" @bind:event="oninput" />
             </Campo>
-            <Campo Rotulo="Competência" Dica="O mês a que a obrigação se refere.">
+            <Campo Rotulo="Competência" Dica="O mês a que a conta se refere.">
                 <input type="date" class="campo" @bind="_competencia" />
             </Campo>
             <Campo Rotulo="@(_ehSaida ? "Fornecedor" : "Cliente")">

@@ -48,7 +48,7 @@
             <Kpi Rotulo="Começam em 30 dias" Valor="@q.ProximosTrintaDias.ToString(Formato.PtBr)" Icone="calendario" Tom="neutro" Nota="ausências lançadas" />
             <Kpi Rotulo="Sessões a remarcar" Valor="@q.SessoesARemarcar.ToString(Formato.PtBr)" Icone="alerta"
                  Tom="@(q.SessoesARemarcar > 0 ? "aviso" : "neutro")" ClasseValor="@(q.SessoesARemarcar > 0 ? "tom-aviso" : null)"
-                 Nota="@(q.SessoesARemarcar > 0 ? "marcadas dentro de uma ausência" : "nada marcado dentro")" />
+                 Nota="@(q.SessoesARemarcar > 0 ? (q.SessoesARemarcar == 1 ? "marcada dentro de uma ausência" : "marcadas dentro de uma ausência") : "nada marcado dentro")" />
             <Kpi Rotulo="Dias fora no ano" Valor="@((ferias + folgas).ToString(Formato.PtBr))" Icone="relogio" Tom="neutro"
                  Nota="@($"{ferias} de férias · {folgas} de folga")" />
         </section>

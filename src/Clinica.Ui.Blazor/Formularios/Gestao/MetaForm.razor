@@ -20,7 +20,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(MetaId == 0 ? "Nova meta" : "Corrigir meta")"
-       Subtitulo="O alvo do mês. Meta ausente é “não decidimos”; meta zero é “decidimos que é zero”."
+       Subtitulo="O alvo do mês."
        Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)

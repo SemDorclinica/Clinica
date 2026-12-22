@@ -57,7 +57,7 @@
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
     private decimal? Falta => ConveniosAReceberNaTela.FaltaDepoisDe(Linha, LeituraDeValores.TentarLerDecimal(_valor ?? "", out var v) ? v : null);
 
-    protected override void OnInitialized() => _valor = Linha.Aberto > 0m ? PrecosConvenioNaTela.ParaCampo(Linha.Aberto) : null;
+    protected override void OnInitialized() => _valor = Linha.Aberto > 0m ? Formato.ParaCampo(Linha.Aberto) : null;
 
     private Task FecharAsync() => _pago ? AoConcluir.InvokeAsync() : AoFechar.InvokeAsync();
 

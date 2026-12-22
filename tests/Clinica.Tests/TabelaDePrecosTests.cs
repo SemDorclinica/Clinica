@@ -49,7 +49,7 @@ public sealed class TabelaDePrecosTests
         var g = Grade(
             [Preco(1, "Amil", TipoCodigo.Consulta, 120m), Preco(2, "Petrobras", TipoCodigo.Consulta, 150m, esp: Especialidade.Psiquiatria)],
             [DoBalcao(1, ModalidadeAtendimento.Consulta, 400m)],
-            [new PrecoQueFalta("Petrobras", "Petrobras", TipoCodigo.Acupuntura, null, 4, Dia)]);
+            [new PrecoQueFalta("Petrobras", "Petrobras", TipoCodigo.Acupuntura, null, 4, Dia, Dia)]);
 
         Celula(g, "Amil", TipoCodigo.Consulta).Texto.Should().Be("120,00");
         Celula(g, "Amil", TipoCodigo.Consulta, nameof(Especialidade.Psiquiatria)).Texto.Should().Be("segue 120,00");
@@ -106,7 +106,7 @@ public sealed class TabelaDePrecosTests
     public void A_planilha_e_o_aviso_dizem_o_mesmo_que_a_tela()
     {
         IReadOnlyList<PrecoQueFalta> faltam =
-            [new("Petrobras", "Petrobras", TipoCodigo.Acupuntura, null, 1, Dia), new("Desligado", "Desligado", TipoCodigo.Bsv, null, 9, Dia)];
+            [new("Petrobras", "Petrobras", TipoCodigo.Acupuntura, null, 1, Dia, Dia.AddDays(-12)), new("Desligado", "Desligado", TipoCodigo.Bsv, null, 9, Dia, Dia)];
         var g = Grade([Preco(1, "Amil", TipoCodigo.Consulta, 120m)], faltam: faltam);
 
         var (cabecalho, linhas) = TabelaDePrecos.Planilha(g);
@@ -115,6 +115,8 @@ public sealed class TabelaDePrecosTests
         linhas.Single(l => l[0] == "Consulta")[2].Should().Be("120,00");
         linhas.Should().OnlyContain(l => l.Length == cabecalho.Length);
         TabelaDePrecos.TextoDaFalta(faltam, g).Should().StartWith("1 atendimento dos últimos 90 dias está sem preço: ")
-            .And.Contain("em Petrobras").And.NotContain("Desligado");
+            .And.Contain("em Petrobras. Fica fora").And.NotContain("Desligado");
+        TabelaDePrecos.DesdeQuandoFalta(faltam, "petrobras", TipoCodigo.Acupuntura, null).Should().Be(Dia.AddDays(-12), "o preço precisa alcançar o atendimento que ficou sem ele");
+        TabelaDePrecos.DesdeQuandoFalta(faltam, "Petrobras", TipoCodigo.Consulta, null).Should().BeNull();
     }
 }

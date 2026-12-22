@@ -50,7 +50,7 @@
     else if (!_naoVerificado && _lido)
     {
         <section class="kpis" aria-label="Alertas do estoque">
-            <Kpi Rotulo="Itens no estoque" Valor="@_saldos.Count(s => s.Ativo).ToString()" Icone="estoque" Tom="neutro" Nota="@_resumo" />
+            <Kpi Rotulo="Itens no estoque" Valor="@_saldos.Count(s => s.Ativo).ToString()" Icone="estoque" Tom="neutro" Nota="@NotaDosItens" />
             <Kpi Rotulo="Abaixo do mínimo" Valor="@_faltando.ToString()" Icone="alerta" Tom="@(_faltando > 0 ? "aviso" : "neutro")"
                  ClasseValor="@(_faltando > 0 ? "tom-aviso" : null)" Nota="@(_faltando > 0 ? "Hora de repor — a lista de compras diz quanto." : "Nenhum item precisa de reposição.")" />
             <Kpi Rotulo="Lotes a vencer" Valor="@_aVencer.ToString()" Icone="relogio" Tom="@(_aVencer > 0 ? "aviso" : "neutro")"
@@ -648,6 +648,9 @@
     private List<SaldoItemEstoque> _saldos = [];
     private List<ValidadeProxima> _validadesLidas = [];
     private DateOnly _hojeDaCarga = DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>O cartão conta os ativos e o filtro "Todos" conta também os inativos: a nota explica a diferença.</summary>
+    private string? NotaDosItens => _saldos.Count(s => !s.Ativo) is > 0 and var fora ? $"Ativos. {Plural.Contar(fora, "outro está inativo", "outros estão inativos")}." : _resumo;
+
     private string _resumo = "—";
     private int _faltando, _aVencer, _vencidos;
     private bool Carregando, _lido, _naoVerificado;

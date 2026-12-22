@@ -131,7 +131,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         tela.FindAll("section[aria-label='Convênios do mês'] button").Single(b => b.GetAttribute("aria-label") == $"Registrar pagamento de {antes.Convenio}").Click();
         Assentar(tela);
         // O valor já vem com o que falta receber; o convênio pagou dez a menos.
-        Assert.Equal(PrecosConvenioNaTela.ParaCampo(antes.Aberto), tela.Find(".modal input[aria-label='Valor que entrou']").GetAttribute("value"));
+        Assert.Equal(Formato.ParaCampo(antes.Aberto), tela.Find(".modal input[aria-label='Valor que entrou']").GetAttribute("value"));
         Assert.Empty(tela.FindAll(".modal section[aria-label='Diferença']"));
         tela.Find(".modal input[aria-label='Valor que entrou']").Input((antes.Aberto - 10m).ToString("0.00", new System.Globalization.CultureInfo("pt-BR")));
         tela.Find(".modal input[aria-label='Referência']").Change("AREC-1");

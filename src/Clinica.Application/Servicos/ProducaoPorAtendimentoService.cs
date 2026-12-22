@@ -39,7 +39,8 @@ public sealed record PrecoQueFalta(
     TipoCodigo Tipo,
     Especialidade? Especialidade,
     int Atendimentos,
-    DateOnly UltimoAtendimento)
+    DateOnly UltimoAtendimento,
+    DateOnly PrimeiroAtendimento)
 {
     public string Descricao => PrecosConvenioNaTela.Descricao(Tipo, Especialidade);
 }
@@ -214,7 +215,8 @@ public sealed class ProducaoPorAtendimentoService
                 g.Key.Tipo,
                 g.Key.Especialidade,
                 g.Count(),
-                g.Max(x => x.Data)))
+                g.Max(x => x.Data),
+                g.Min(x => x.Data)))
             .OrderByDescending(f => f.Atendimentos)
             .ThenBy(f => f.Convenio)
             .ThenBy(f => f.Descricao)
