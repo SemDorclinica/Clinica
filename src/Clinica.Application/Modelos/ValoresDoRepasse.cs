@@ -67,6 +67,14 @@ public sealed record CelulaDoRepasse(
         : string.Join(" · ", Excecoes.Take(2).Select(e => $"{e.Convenio} {e.Texto}"))
           + $" · +{(Excecoes.Count - 2).ToString(CultureInfo.GetCultureInfo("pt-BR"))} {(Excecoes.Count == 3 ? "convênio" : "convênios")}";
 
+    /// <summary>
+    /// A nota da célula como a grade a desenha (D200): na coluna estreita ela quebra só entre um convênio e outro, com o valor
+    /// junto do nome e o "+1 convênio" inteiro numa linha.
+    /// </summary>
+    public string? NotaDaGrade => ExcecoesNaGrade is not { } texto ? null
+        : string.Join("\u00A0· ", texto.Split(" · ").Select(parte => parte.LastIndexOf(' ') is var i and > 0
+            ? $"{parte[..i]}\u00A0{parte[(i + 1)..]}" : parte));
+
     /// <summary>Não há nada escrito na célula, nem falta nada nela no mês.</summary>
     public bool Vazia => Regra is null && Excecoes.Count == 0 && RegraAntiga is null && DasEspecialidades.Count == 0 && !FaltaNoMes;
 

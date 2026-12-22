@@ -37,6 +37,7 @@
 .repasse-especialidades{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
 .repasse-especialidades .link{font-size:var(--text-small-size);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .repasse-antigas{margin-top:var(--space-1);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.repasse-antigas .link{text-align:left}
 .repasse-aviso-mes{margin:0 var(--space-4) var(--space-3)}
 /* O formulário do valor: o tipo da consulta, o padrão e as exceções por convênio. */
 .repasse-tipo{display:flex;flex-direction:column;gap:var(--space-1);margin-bottom:var(--space-3)}
@@ -45,7 +46,7 @@
 .repasse-excecoes summary{cursor:pointer;color:var(--texto-secundario);padding:var(--space-1) 0}
 .repasse-excecao{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
 .repasse-excecao:last-child{border-bottom:0}
-.repasse-excecao .repasse-convenio{flex:1 1 180px;min-width:160px}
+.repasse-excecao .repasse-convenio{flex:1 1 calc(var(--space-16) * 3);min-width:calc(var(--space-16) * 2.5)}
 /* A consulta de especialidade (dez/2026): uma linha por especialidade, o valor e o "Por convênio" que abre dentro dela. */
 .repasse-especialidades-lista{margin-top:var(--space-2)}
 .repasse-especialidade{border-bottom:1px solid var(--borda)}
@@ -64,7 +65,7 @@
 .valor-ou-percentual{display:inline-flex;align-items:center;gap:var(--space-2);max-width:100%}
 .valor-ou-percentual .campo{width:120px;flex:0 1 120px;min-width:80px}
 .valor-ou-percentual .segmentado{flex:none}
-.repasse-nota{font-size:var(--text-small-size);color:var(--texto-secundario);white-space:normal;max-width:180px}
+.repasse-nota{font-size:var(--text-small-size);color:var(--texto-secundario);white-space:normal;max-width:calc(var(--space-16) * 3)}
 .repasse-mais{position:relative;display:inline-block}
 .repasse-mais > summary{list-style:none;cursor:pointer}
 .repasse-mais > summary::-webkit-details-marker{display:none}

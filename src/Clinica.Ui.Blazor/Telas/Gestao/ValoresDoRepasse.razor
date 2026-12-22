@@ -105,7 +105,7 @@
                                                 title="@TituloDaCelula(c)"
                                                 @onclick="() => AbrirValor(g, c.Tipo)">
                                             <span class="repasse-numero">@c.Texto</span>
-                                            @if (c.ExcecoesNaGrade is { } excecoes) { <span class="repasse-nota">@excecoes</span> }
+                                            @if (c.NotaDaGrade is { } excecoes) { <span class="repasse-nota">@excecoes</span> }
                                         </button>
                                         @if (c.DasEspecialidades.Count > 0)
                                         {
