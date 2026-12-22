@@ -608,6 +608,30 @@ td .selo{margin-left:0}
 .grafico-linha.tom-sucesso .grafico-linha-traco,.grafico-linha.tom-sucesso .grafico-linha-ponto{stroke:var(--sucesso)}
 .grafico-linha-vazio{padding:var(--space-8) 0;text-align:center;color:var(--texto-secundario);font-size:var(--text-small-size)}
 
+/* ---------- A linha em dois andares (`tabela-media`) ----------
+   Na janela média a tabela larga saía do cartão, e as ações só apareciam rolando para o lado (D218, homologação do PR 112).
+   Com `tabela-media` na .tabela-rolagem, em cartão de até 1000 px cada linha fica em dois andares: em cima, o nome e as
+   ações; embaixo, os valores, cada um com o título da coluna (o `data-rotulo` do celular). Conta a largura do CARTÃO, não a
+   da janela: vale também quando um painel abre ao lado. Doze colunas de grade: o último valor (a situação) leva quatro e os
+   outros, duas; a tela com outra divisão ajusta no próprio CSS. */
+.tabela-media{container:tabela / inline-size}
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .tabela-media > table.lista,.tabela-media > table.lista > tbody{display:block;width:100%}
+  .tabela-media > table.lista > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tabela-media > table.lista > tbody > tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-2) var(--space-4);
+    padding:var(--space-3) var(--space-6);border-bottom:1px solid var(--borda)}
+  .tabela-media > table.lista > tbody > tr:last-child{border-bottom:0}
+  .tabela-media > table.lista > tbody > tr:where(:hover,:focus-within){background:var(--cinza-50)}
+  .tabela-media > table.lista > tbody > tr > td{grid-column:span 2;width:auto;padding:0;border:0;text-align:left;white-space:normal}
+  .tabela-media > table.lista > tbody > tr > td:nth-last-child(2){grid-column:span 4}
+  .tabela-media > table.lista > tbody > tr > td::before{content:attr(data-rotulo);display:block;color:var(--texto-secundario);
+    font-size:var(--text-small-size);font-weight:500;line-height:1.5}
+  .tabela-media > table.lista > tbody > tr > td:first-child{grid-area:1 / 1 / auto / span 6}
+  .tabela-media > table.lista > tbody > tr > td:last-child{grid-area:1 / span 6 / auto / -1;text-align:right}
+  .tabela-media > table.lista > tbody > tr > td:is(:first-child,:last-child)::before{content:none}
+  .tabela-media > table.lista > tbody > tr > td:last-child .botao{min-width:var(--space-12);min-height:var(--space-12)}
+}}
+
 /* ================================================================
    Celular (nov/2026) — a gestão no navegador do celular.
    As telas nasceram para a janela do desktop (1024 px ou mais). Abaixo de 640 px:
