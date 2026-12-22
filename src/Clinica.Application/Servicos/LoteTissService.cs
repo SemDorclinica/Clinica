@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -84,7 +85,7 @@ public sealed class LoteTissService
 
         await _repo.AdicionarLoteAsync(lote, ct);
         await Auditar(operador, "LoteCriado",
-            $"Lote nº {numero} com {codigos.Count} guia(s), período {inicio:dd/MM} a {fim:dd/MM/yyyy}"
+            $"Lote nº {numero} com {Plural.Contar(codigos.Count, "guia", "guias")}, período {inicio:dd/MM} a {fim:dd/MM/yyyy}"
             + (convenioCodigo is null ? "" : $", convênio {CatalogoConvenios.Nome(convenioCodigo)}"), ct);
         await _repo.SalvarAsync(ct);
         await _parametros.ConfirmarNumeroLoteTissAsync(numero, ct);
@@ -218,7 +219,7 @@ public sealed class LoteTissService
 
         lote.RegistrarRetorno(dataRetorno, observacao);
         await Auditar(operador, "LoteRetorno",
-            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {glosadas} glosada(s) de {lote.Codigos.Count}" +
+            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {Plural.Contar(glosadas, "glosada", "glosadas")} de {lote.Codigos.Count}" +
             (mantidas.Count switch
             {
                 0 => "",

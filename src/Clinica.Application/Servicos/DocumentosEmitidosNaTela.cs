@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Modelos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -40,7 +41,7 @@ public static class DocumentosEmitidosNaTela
             Intervalo: periodo,
             Resumo: painel.Vazio
                 ? $"Nenhum papel emitido de {periodo}."
-                : $"{painel.Emitidos.ToString(PtBr)} folha(s) de {periodo}.",
+                : $"{Plural.Contar(painel.Emitidos, "folha", "folhas")} de {periodo}.",
             Emitidos: painel.Emitidos.ToString(PtBr),
             Assinados: painel.Assinados.ToString(PtBr),
             Cancelados: painel.Cancelados.ToString(PtBr),

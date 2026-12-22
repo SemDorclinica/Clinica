@@ -1,6 +1,7 @@
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -161,7 +162,7 @@ public static class SalaDeInfusaoNaTela
         var devolvidas = folhas.Count(f => f.Devolvida);
         var recado = (semAssinar > 0 ? $" · {semAssinar} aguardando a assinatura da enfermagem" : string.Empty)
             + (semRegistro > 0 ? $" · {semRegistro} com documento assinado a conferir" : string.Empty)
-            + (devolvidas > 0 ? $" · {devolvidas} devolvida(s) à enfermagem" : string.Empty);
+            + (devolvidas > 0 ? $" · {Plural.Contar(devolvidas, "devolvida", "devolvidas")} à enfermagem" : string.Empty);
         return $"{folhas.Count} {(folhas.Count == 1 ? "folha" : "folhas")} · {pendentes} com item aguardando{recado}.";
     }
 

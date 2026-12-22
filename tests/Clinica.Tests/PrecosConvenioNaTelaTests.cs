@@ -128,8 +128,8 @@ public class PrecosConvenioNaTelaTests
     public void Resumo_diz_que_esta_filtrado_e_conta_o_valendo_hoje_do_total()
     {
         var todas = new[] { Linha("Amil", true, 1), Linha("Amil", false, 2), Linha("Unimed", true, 3) };
-        PrecosConvenioNaTela.Resumo(todas, 3, false).Should().Be("3 preço(s) cadastrado(s) · 2 valendo hoje.");
-        PrecosConvenioNaTela.Resumo(todas, 1, true).Should().Be("1 de 3 preço(s) no filtro · 2 valendo hoje no total.");
+        PrecosConvenioNaTela.Resumo(todas, 3, false).Should().Be("3 preços cadastrados · 2 valendo hoje.");
+        PrecosConvenioNaTela.Resumo(todas, 1, true).Should().Be("1 de 3 preços no filtro · 2 valendo hoje no total.");
         PrecosConvenioNaTela.Resumo([], 0, false).Should().StartWith("Nenhum preço cadastrado");
     }
 

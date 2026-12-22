@@ -124,7 +124,7 @@ public sealed class DocumentosRodada2Tests
         d.PeriodoInicio = new DateOnly(2026, 12, 12);
         DocumentosClinicosPdfService.FraseDeAtestacao(d).Should().Be(
             "Atesto, para os devidos fins, que o(a) paciente acima esteve em atendimento nesta data e necessita de "
-            + "3 dia(s) de afastamento de suas atividades, a partir de 12/12/2026.");
+            + "3 dias de afastamento de suas atividades, a partir de 12/12/2026.");
 
         d.Corpo = "Atesto que a paciente esteve em consulta.";
         DocumentosClinicosPdfService.FraseDeAtestacao(d).Should().BeNull("o texto do médico já atesta");

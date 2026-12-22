@@ -181,7 +181,7 @@ public class FaturamentoRodada2Tests : IDisposable
             new() { CodigoId = 2, Descricao = "Joana Ficticia", Situacao = "", NumeroGuia = "456" }
         };
         DecisoesDaRodada.ImpedimentoParaConcluir(linhas, bloqueante: false)
-            .Should().Contain("1 guia(s)").And.Contain("Maria Ficticia").And.Contain("Nada foi gravado").And.NotContain("Joana");
+            .Should().Contain("1 guia").And.Contain("Maria Ficticia").And.Contain("Nada foi gravado").And.NotContain("Joana");
     }
 
     [Fact]

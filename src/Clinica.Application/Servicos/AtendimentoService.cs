@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -358,7 +359,7 @@ public sealed class AtendimentoService
         }
         if (naoConformidades.Count > 0)
             avisos.Add(
-                $"Atenção: {naoConformidades.Count} não conformidade(s) deste paciente foi(ram) reaberta(s) — " +
+                $"Atenção: {Plural.Contar(naoConformidades.Count, "não conformidade deste paciente foi reaberta", "não conformidades deste paciente foram reabertas")} — " +
                 "o paciente voltou, peça agora o que faltou.");
 
         return avisos;
@@ -736,7 +737,7 @@ public sealed class AtendimentoService
                 {
                     Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                     Acao = "GuiasSuspensas",
-                    Detalhe = $"{suspensas} guia(s) suspensas por {motivo} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}",
+                    Detalhe = $"{Plural.Contar(suspensas, "guia suspensa", "guias suspensas")} por {motivo} — horário de {ag.DataHora:dd/MM/yyyy HH:mm}",
                     PacienteId = ag.PacienteId
                 }, ct);
                 avisos.Add("O registro do procedimento deste horário foi suspenso: sessão não realizada não vai ao convênio.");
@@ -765,7 +766,7 @@ public sealed class AtendimentoService
                 {
                     Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                     Acao = "GuiasDevolvidas",
-                    Detalhe = $"{devolvidas} guia(s) devolvidas — horário reaberto para {ag.DataHora:dd/MM/yyyy HH:mm}",
+                    Detalhe = $"{Plural.Contar(devolvidas, "guia devolvida", "guias devolvidas")} — horário reaberto para {ag.DataHora:dd/MM/yyyy HH:mm}",
                     PacienteId = ag.PacienteId
                 }, ct);
                 avisos.Add("O registro do procedimento deste horário voltou a valer.");
@@ -844,7 +845,7 @@ public sealed class AtendimentoService
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "GuiasRegeradas",
                 Detalhe = $"Horário de {ag.DataHora:dd/MM/yyyy HH:mm}: {motivo} — "
-                          + $"{substituidas} guia(s) substituída(s) por {resultado.Codigos.Count} nova(s)",
+                          + $"{Plural.Contar(substituidas, "guia substituída", "guias substituídas")} por {Plural.Contar(resultado.Codigos.Count, "nova", "novas")}",
                 PacienteId = ag.PacienteId
             }, ct);
             avisos.Add(virouParticular

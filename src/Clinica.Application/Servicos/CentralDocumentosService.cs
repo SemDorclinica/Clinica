@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -274,8 +275,8 @@ public sealed record ResumoFolhas(int Emitidas, int Canceladas, string Frase)
         var frase = folhas.Count == 0
             ? $"Nenhum papel{deQuem} emitido no período."
             : canceladas > 0
-                ? $"{folhas.Count} folha(s) emitida(s){deQuem}, {canceladas} cancelada(s)."
-                : $"{folhas.Count} folha(s) emitida(s){deQuem}.";
+                ? $"{Plural.Contar(folhas.Count, "folha emitida", "folhas emitidas")}{deQuem}, {Plural.Contar(canceladas, "cancelada", "canceladas")}."
+                : $"{Plural.Contar(folhas.Count, "folha emitida", "folhas emitidas")}{deQuem}.";
 
         return new ResumoFolhas(folhas.Count, canceladas, frase);
     }

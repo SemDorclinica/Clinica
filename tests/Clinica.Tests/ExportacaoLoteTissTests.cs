@@ -87,8 +87,8 @@ public class ExportacaoLoteTissTests
         var texto = ExportacaoLoteTiss.ConfirmacaoDeOperadoras(grupos);
 
         texto.Should().StartWith("As guias do período são de 2 operadoras");
-        texto.Should().Contain($"{CatalogoConvenios.Nome("Petrobras")}: 2 guia(s)");
-        texto.Should().Contain($"{CatalogoConvenios.Nome("Amil")}: 1 guia(s)");
+        texto.Should().Contain($"{CatalogoConvenios.Nome("Petrobras")}: 2 guias");
+        texto.Should().Contain($"{CatalogoConvenios.Nome("Amil")}: 1 guia");
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class ExportacaoLoteTissTests
         var texto = ExportacaoLoteTiss.ConfirmacaoDoRadar(alertas);
 
         texto.Should().Contain("alerta 8").And.NotContain("alerta 9");
-        texto.Should().Contain("e mais 3 alerta(s)");
+        texto.Should().Contain("e mais 3 alertas");
         texto.Should().EndWith("Exportar mesmo assim?");
         ExportacaoLoteTiss.ConfirmacaoDoRadar(["um só"]).Should().NotContain("e mais");
     }
@@ -138,7 +138,7 @@ public class ExportacaoLoteTissTests
     public void A_frase_depois_de_gerar_diz_onde_gravou()
     {
         ExportacaoLoteTiss.MensagemDeGerados([], @"C:\x").Should().Contain("outra máquina");
-        ExportacaoLoteTiss.MensagemDeGerados(["nº 5 — Amil, 2 guia(s)"], @"C:\lote.xml").Should().Be(@"Lote nº 5 — Amil, 2 guia(s): C:\lote.xml");
+        ExportacaoLoteTiss.MensagemDeGerados(["nº 5 — Amil, 2 guias"], @"C:\lote.xml").Should().Be(@"Lote nº 5 — Amil, 2 guias: C:\lote.xml");
         ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], @"C:\tiss").Should().StartWith(@"2 lotes gerados em C:\tiss");
     }
 
@@ -179,7 +179,7 @@ public class ExportacaoLoteTissTests
     public void A_frase_do_retorno_diz_se_houve_glosa()
     {
         ExportacaoLoteTiss.MensagemDoRetorno(9, 0).Should().Contain("todas as guias aceitas");
-        ExportacaoLoteTiss.MensagemDoRetorno(9, 2).Should().Contain("2 guia(s) glosada(s)").And.Contain("Controle de glosas");
+        ExportacaoLoteTiss.MensagemDoRetorno(9, 2).Should().Contain("2 guias glosadas").And.Contain("Controle de glosas");
     }
 
     [Fact]

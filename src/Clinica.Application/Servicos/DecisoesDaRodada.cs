@@ -2,6 +2,7 @@ using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -93,7 +94,7 @@ public static class DecisoesDaRodada
             JustificativaJaAnotada = GuiaAnsNaBaixa.Exige(i.Tipo, i.ConvenioCodigo, i.Convenio) ? i.ObservacaoPendencia : null,
             // Nome do CATÁLOGO, nunca o enum (parcela 50).
             Situacao = (i.DiasEmAtraso > 0
-                ? $"{CatalogoConvenios.Nome(i.ConvenioCodigo, i.Convenio)} · atrasada há {i.DiasEmAtraso} dia(s)"
+                ? $"{CatalogoConvenios.Nome(i.ConvenioCodigo, i.Convenio)} · atrasada há {Plural.Contar(i.DiasEmAtraso, "dia", "dias")}"
                 : $"{CatalogoConvenios.Nome(i.ConvenioCodigo, i.Convenio)} · vence hoje")
                 // A linha diz ONDE resolver: o campo do número daqui não serve para ela.
                 + (GuiaAnsNaBaixa.Exige(i.Tipo, i.ConvenioCodigo, i.Convenio)
@@ -117,8 +118,11 @@ public static class DecisoesDaRodada
         var fora = linhas.Where(l => l.BaixaForaDoFormulario && !l.BaixadaNoFormulario).ToList();
         return fora.Count == 0
             ? null
-            : $"{fora.Count} guia(s) da Saúde Petrobras pedem a conferência da guia ANS e não podem ser "
-              + "baixadas por aqui. Apague o número dessas linhas e dê baixa em cada uma pelo botão \"Dar baixa\" do "
+            : (fora.Count == 1
+                  ? "1 guia da Saúde Petrobras pede a conferência da guia ANS e não pode ser baixada por aqui. "
+                    + "Apague o número dessa linha e dê baixa nela pelo botão \"Dar baixa\" do "
+                  : $"{fora.Count} guias da Saúde Petrobras pedem a conferência da guia ANS e não podem ser baixadas por aqui. "
+                    + "Apague o número dessas linhas e dê baixa em cada uma pelo botão \"Dar baixa\" do ")
               + $"painel de pendências — {verbo}.\n\n"
               + string.Join("\n", fora.Select(l => $"• {l.Descricao}"));
     }
@@ -141,15 +145,15 @@ public static class DecisoesDaRodada
     {
         var extras = new List<string>();
         if (status.AplicaConsultas && status.ConsultasParaRevisar > 0)
-            extras.Add($"{status.ConsultasParaRevisar} consulta(s) a renovar");
+            extras.Add($"{Plural.Contar(status.ConsultasParaRevisar, "consulta", "consultas")} a renovar");
         if (status.AplicaCarteirinhas && status.CarteirinhasParaRevisar > 0)
-            extras.Add($"{status.CarteirinhasParaRevisar} carteirinha(s) a vencer");
+            extras.Add($"{Plural.Contar(status.CarteirinhasParaRevisar, "carteirinha", "carteirinhas")} a vencer");
         var lembrete = extras.Count > 0 ? $" Reveja também, no painel: {string.Join(" e ", extras)}." : string.Empty;
 
         return bloqueante
-            ? $"Estas {quantidade} guia(s) estão pendentes há mais de {status.PrazoDias} dias sem resolução." +
-              " Decida cada uma para continuar — dê baixa ou justifique como não conformidade." + lembrete
-            : $"{quantidade} guia(s) pendente(s). Dê baixa no que puder e justifique o restante como não conformidade." + lembrete;
+            ? (quantidade == 1 ? "Esta guia está pendente" : $"Estas {quantidade} guias estão pendentes") + $" há mais de {status.PrazoDias} dias sem resolução." +
+              (quantidade == 1 ? " Decida para continuar" : " Decida cada uma para continuar") + " — dê baixa ou justifique como não conformidade." + lembrete
+            : $"{Plural.Contar(quantidade, "guia pendente", "guias pendentes")}. Dê baixa no que puder e justifique o restante como não conformidade." + lembrete;
     }
 
     /// <summary>
@@ -169,7 +173,7 @@ public static class DecisoesDaRodada
         // justificativa sumia sem aviso. Quem escreveu as duas coisas tem de dizer qual vale.
         var duplas = linhas.Where(l => l.NumeroEJustificativa).ToList();
         if (duplas.Count > 0)
-            return $"{duplas.Count} guia(s) têm número da guia E justificativa ao mesmo tempo. Deixe só um dos dois: "
+            return $"{Plural.Contar(duplas.Count, "guia tem", "guias têm")} número da guia E justificativa ao mesmo tempo. Deixe só um dos dois: "
                    + "o número (para dar baixa) ou a justificativa (para não conformidade). Nada foi gravado.\n\n"
                    + string.Join("\n", duplas.Select(l => $"• {l.Descricao}"));
 
@@ -187,7 +191,7 @@ public static class DecisoesDaRodada
 
         var recusadas = linhas.Where(l => l.CriticaDoNumero is not null).ToList();
         if (recusadas.Count > 0)
-            return $"{recusadas.Count} guia(s) com o número fora do formato do convênio. "
+            return $"{Plural.Contar(recusadas.Count, "guia", "guias")} com o número fora do formato do convênio. "
                    + "Corrija antes de concluir — nada foi gravado.\n\n"
                    + string.Join("\n", recusadas.Select(l => $"• {l.Descricao}: {l.CriticaDoNumero}"));
         return null;
@@ -261,13 +265,14 @@ public static class DecisoesDaRodada
     public static string? ResumoDasFalhas(IReadOnlyList<string> falhas, int? decididas = null, IReadOnlyList<string>? numerosRepetidos = null)
     {
         var repetidos = numerosRepetidos is { Count: > 0 }
-            ? $"{numerosRepetidos.Count} guia(s) baixada(s) com número que já está em outra guia — confira:\n\n" + string.Join("\n", numerosRepetidos)
+            ? $"{Plural.Contar(numerosRepetidos.Count, "guia baixada", "guias baixadas")} com número que já está em outra guia — confira:\n\n" + string.Join("\n", numerosRepetidos)
             : null;
         if (falhas.Count == 0) return repetidos;
+        var quais = Plural.Palavra(falhas.Count, "essa guia", "essas guias");
         var restante = decididas is { } d && d <= falhas.Count
-            ? "Nada foi gravado. Reveja essas guias no painel."
-            : "O restante foi processado. Reveja essas guias no painel.";
-        var texto = $"{falhas.Count} guia(s) não puderam ser aplicadas e continuam pendentes:\n\n"
+            ? $"Nada foi gravado. Reveja {quais} no painel."
+            : $"O restante foi processado. Reveja {quais} no painel.";
+        var texto = $"{Plural.Contar(falhas.Count, "guia não pôde ser aplicada e continua pendente", "guias não puderam ser aplicadas e continuam pendentes")}:\n\n"
                     + string.Join("\n", falhas) + "\n\n" + restante;
         return repetidos is null ? texto : texto + "\n\n" + repetidos;
     }

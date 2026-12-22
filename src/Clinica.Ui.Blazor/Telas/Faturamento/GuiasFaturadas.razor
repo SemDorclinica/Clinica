@@ -93,7 +93,7 @@
         {
             <EstadoVazio Titulo="@(_filtro.Ativo && _todas.Count > 0 ? "Nenhuma guia bate com o filtro" : "Nenhuma guia baixada no período")"
                          Icone="@(_filtro.Ativo && _todas.Count > 0 ? "filtro" : "documento")"
-                         Descricao="@(_filtro.Ativo && _todas.Count > 0 ? $"O período tem {_todas.Count} guia(s) baixada(s); limpe o filtro para vê-las." : "Escolha outro período — a baixa é registrada no painel de pendências.")">
+                         Descricao="@(_filtro.Ativo && _todas.Count > 0 ? $"O período tem {Plural.Contar(_todas.Count, "guia baixada", "guias baixadas")}; limpe o filtro para vê-las." : "Escolha outro período — a baixa é registrada no painel de pendências.")">
                 @if (_filtro.Ativo && _todas.Count > 0) { <button type="button" class="botao" @onclick="() => Filtrar(FiltroFaturados.Nenhum)">Limpar filtro</button> }
             </EstadoVazio>
         }

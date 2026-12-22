@@ -230,7 +230,7 @@ public class LoteTissServiceTests : IDisposable
         var processado = await _lotes.ObterAsync(lote.Id);
         processado.DataRetorno.Should().Be(Hoje);
         (await _db.Auditoria.AsNoTracking().Where(e => e.Acao == "LoteRetorno").OrderBy(e => e.Id).ToListAsync())
-            .Last().Detalhe.Should().Contain("3 glosada(s) de 3")
+            .Last().Detalhe.Should().Contain("3 glosadas de 3")
             .And.Contain("já estavam em aberto e mantiveram a data e o prazo")
             .And.Contain($"guia 9502 (glosa de {primeiro:dd/MM/yyyy})")
             .And.Contain($"guia 9503 (glosa de {primeiro:dd/MM/yyyy})");

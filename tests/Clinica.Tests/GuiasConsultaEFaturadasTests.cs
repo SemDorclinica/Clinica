@@ -32,7 +32,7 @@ public class GuiasConsultaEFaturadasTests
 
     [Fact]
     public void Resumo_sem_filtro_so_conta()
-        => Assert.Equal("3 guia(s) encontrada(s)", ConsultaDeGuiasNaTela.Resumo(new FiltroConsultaGuias(), 3));
+        => Assert.Equal("3 guias encontradas", ConsultaDeGuiasNaTela.Resumo(new FiltroConsultaGuias(), 3));
 
     [Fact]
     public void Resumo_diz_todo_recorte_marcado_e_nao_so_modalidade()
@@ -45,7 +45,7 @@ public class GuiasConsultaEFaturadasTests
             Inicio = new DateOnly(2026, 10, 1)
         };
         var r = ConsultaDeGuiasNaTela.Resumo(f, 2);
-        Assert.StartsWith("2 guia(s) encontrada(s) — ", r);
+        Assert.StartsWith("2 guias encontradas — ", r);
         Assert.Contains("baixadas", r);
         Assert.Contains("Consulta", r);
         Assert.Contains("guia “123”", r);
@@ -131,8 +131,8 @@ public class GuiasConsultaEFaturadasTests
     [Fact]
     public void Resumo_dos_faturados_diz_que_esta_filtrado()
     {
-        Assert.Equal("90 guia(s) no período", GuiasFaturadasNaTela.Resumo(FiltroFaturados.Nenhum, 90, 90));
-        Assert.Equal("12 de 90 guia(s) no filtro", GuiasFaturadasNaTela.Resumo(FiltroFaturados.Nenhum with { Guia = "1" }, 12, 90));
+        Assert.Equal("90 guias no período", GuiasFaturadasNaTela.Resumo(FiltroFaturados.Nenhum, 90, 90));
+        Assert.Equal("12 de 90 guias no filtro", GuiasFaturadasNaTela.Resumo(FiltroFaturados.Nenhum with { Guia = "1" }, 12, 90));
     }
 
     [Fact]

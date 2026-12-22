@@ -102,7 +102,7 @@ public sealed class TelasDoEnvioBlazorTests : IClassFixture<BancoDasTelas>, IDis
         // A pergunta diz quantas e que é cobrança de verdade.
         Esperar(() => tela.FindAll("[role=alertdialog]").Count > 0);
         var pergunta = tela.Find("[role=alertdialog]").TextContent;
-        Assert.Contains("2 guia(s)", pergunta);
+        Assert.Contains("2 guias", pergunta);
         Assert.Contains("COBRANÇA", pergunta);
         Assert.Empty(EnviosDa(a)); // nada entrou na fila antes do "sim"
         ConfirmarDialogos(tela);

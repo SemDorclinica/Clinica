@@ -184,9 +184,9 @@ public sealed class EnfermagemNaTelaTests
     [Fact]
     public void A_linha_de_contexto_junta_so_o_que_existe()
     {
-        Assert.Equal("62 anos · infusão 2026/0007 · 2 item(ns) aguardando",
+        Assert.Equal("62 anos · infusão 2026/0007 · 2 itens aguardando",
             EnfermagemNaTela.JuntarContexto("62 anos", [null, " ", EnfermagemNaTela.ContextoDaFolha("2026/0007", 2)]));
-        Assert.Equal("Folha 2026/0007 · 3 item(ns)", EnfermagemNaTela.FolhaDaSecao("2026/0007", 3));
+        Assert.Equal("Folha 2026/0007 · 3 itens", EnfermagemNaTela.FolhaDaSecao("2026/0007", 3));
     }
 
     [Fact]

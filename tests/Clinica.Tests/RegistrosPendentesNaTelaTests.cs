@@ -66,8 +66,8 @@ public class RegistrosPendentesNaTelaTests
     {
         Assert.False(RegistrosPendentesNaTela.FiltroAtivo(RegistrosPendentesNaTela.TodosProfissionais, " "));
         Assert.True(RegistrosPendentesNaTela.FiltroAtivo("Dr. Marcos", null));
-        Assert.Equal("3 de 20 sessão(ões) sem evolução no filtro. A mais antiga primeiro.", RegistrosPendentesNaTela.Resumo(20, 3, true));
-        Assert.StartsWith("20 sessão(ões) atendida(s) de 27/09/2026 até ontem", RegistrosPendentesNaTela.Resumo(20, 20, false));
+        Assert.Equal("3 de 20 sessões sem evolução no filtro. A mais antiga primeiro.", RegistrosPendentesNaTela.Resumo(20, 3, true));
+        Assert.StartsWith("20 sessões atendidas de 27/09/2026 até ontem", RegistrosPendentesNaTela.Resumo(20, 20, false));
         Assert.StartsWith("Nenhuma sessão desde 27/09/2026", RegistrosPendentesNaTela.Resumo(0, 0, false));
         Assert.StartsWith("Nenhuma sessão bate com o filtro", RegistrosPendentesNaTela.VazioDescricao(true));
         Assert.StartsWith("Toda sessão marcada como atendida de 27/09/2026 até ontem (suas sessões)", RegistrosPendentesNaTela.VazioDescricao(false));

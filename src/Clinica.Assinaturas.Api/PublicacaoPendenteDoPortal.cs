@@ -21,7 +21,7 @@ public sealed class PublicacaoPendenteDoPortal(IServiceScopeFactory escopos, ILo
             {
                 using var escopo = escopos.CreateScope();
                 var subiram = await escopo.ServiceProvider.GetRequiredService<PublicacaoDocumentoService>().PublicarPendentesAsync(20, ct);
-                if (subiram > 0) log.LogInformation("Publicação pendente: {Quantos} documento(s) publicado(s).", subiram);
+                if (subiram > 0) log.LogInformation("Publicação pendente: documentos publicados agora: {Quantos}.", subiram);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

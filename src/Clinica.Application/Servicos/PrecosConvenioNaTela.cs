@@ -154,8 +154,8 @@ public static class PrecosConvenioNaTela
         return todas.Count == 0
             ? "Nenhum preço cadastrado — a conciliação continua pedindo o valor digitado."
             : filtroAtivo
-                ? $"{noFiltro} de {todas.Count} preço(s) no filtro · {vigentes} valendo hoje no total."
-                : $"{noFiltro} preço(s) cadastrado(s) · {vigentes} valendo hoje.";
+                ? $"{noFiltro} de {Plural.Contar(todas.Count, "preço", "preços")} no filtro · {vigentes} valendo hoje no total."
+                : $"{Plural.Contar(noFiltro, "preço cadastrado", "preços cadastrados")} · {vigentes} valendo hoje.";
     }
 
     /// <summary>"Não há preço" e "nenhum bate com o filtro" são respostas diferentes.</summary>

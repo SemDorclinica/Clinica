@@ -7,6 +7,7 @@ using Clinica.Ui.Blazor.Moldura;
 using Clinica.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Desktop.Shell;
 
@@ -217,7 +218,7 @@ public static class SuiteApp
             host.Services.GetRequiredService<IServiceScopeFactory>(), conclusaoCancelamento.Token,
             SessaoUsuario.Atual.Perfil == PerfilAcesso.Gerente ? quantidade =>
                 host.Services.GetRequiredService<Clinica.Desktop.Controls.ISnackbarService>().Info(
-                    $"Há {quantidade} sessão(ões) com prazo vencido ainda pendente(s). Confira os motivos em Configurações → Enfermagem e conclusão das sessões.") : null); });
+                    $"Há {Plural.Contar(quantidade, "sessão com prazo vencido ainda pendente", "sessões com prazo vencido ainda pendentes")}. Confira os motivos em Configurações → Enfermagem e conclusão das sessões.") : null); });
 
         // A janela principal existe: fechar o app volta a ser fechar a janela. Sem isto
         // o processo ficaria vivo depois de a clínica fechar a janela.

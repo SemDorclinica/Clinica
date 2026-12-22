@@ -4,6 +4,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -341,7 +342,7 @@ public sealed class ImportacaoPacientesService
                 ? $"1 ficha sem sexo no arquivo: entra \"a conferir\". {SexoAConferirNaImportacao}"
                 : $"{semSexo} fichas sem sexo no arquivo: entram \"a conferir\". {SexoAConferirNaImportacao}");
         if (comAlergiaAnotada > 0)
-            avisosGerais.Add($"{comAlergiaAnotada} ficha(s) com alergia anotada no sistema anterior: o texto vai para as "
+            avisosGerais.Add($"{Plural.Contar(comAlergiaAnotada, "ficha", "fichas")} com alergia anotada no sistema anterior: o texto vai para as "
                              + "observações — registre na lista de problemas da ficha para o alerta de prescrição valer.");
 
         return new PreviaImportacao(sistema, linhas, avisosGerais);
@@ -576,8 +577,8 @@ public sealed class ImportacaoPacientesService
         {
             Operador = operador,
             Acao = "ImportacaoPacientes",
-            Detalhe = $"Sistema {previa.Sistema}: {criados} ficha(s) nova(s), {completados} completada(s), "
-                      + $"{pulados} já existente(s), {previa.Problemas} linha(s) com problema, {erros.Count} erro(s) na gravação."
+            Detalhe = $"Sistema {previa.Sistema}: {Plural.Contar(criados, "ficha nova", "fichas novas")}, {Plural.Contar(completados, "completada", "completadas")}, "
+                      + $"{Plural.Contar(pulados, "já existente", "já existentes")}, {Plural.Contar(previa.Problemas, "linha", "linhas")} com problema, {Plural.Contar(erros.Count, "erro", "erros")} na gravação."
         }, ct);
         await _repo.SalvarAsync(ct);
 

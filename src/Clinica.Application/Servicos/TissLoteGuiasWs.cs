@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -68,7 +69,7 @@ public sealed record RespostaLoteGuiasTiss
     public string Resumo => Recebido switch
     {
         true => $"Lote recebido: protocolo {Protocolo}"
-                + (Guias.Count > 0 ? $", {Guias.Count} guia(s)" : string.Empty)
+                + (Guias.Count > 0 ? $", {Plural.Contar(Guias.Count, "guia", "guias")}" : string.Empty)
                 + (Guias.Any(g => g.Glosada) ? $", {Guias.Count(g => g.Glosada)} com glosa" : string.Empty)
                 + (GlosasDoLote.Count > 0 ? "; glosa do lote: " + TissMensagemWs.DescreverMotivos(GlosasDoLote) : string.Empty)
                 + ".",

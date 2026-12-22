@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -94,7 +95,7 @@ public static class FichaClinicaNaTela
             ? (incluindoEncerrados
                 ? "Nenhum problema registrado para este paciente."
                 : "Nenhum problema ATIVO. Pode haver linhas resolvidas ou descartadas — marque a caixa para vê-las.")
-            : $"{linhas} linha(s)" + (alertas > 0 ? $", {alertas} com alerta de atendimento." : ".");
+            : $"{Plural.Contar(linhas, "linha", "linhas")}" + (alertas > 0 ? $", {alertas} com alerta de atendimento." : ".");
 
     public const string ProblemasFalharam =
         "Não foi possível ler a lista de problemas deste paciente — ela está vazia por falha de leitura, não porque não haja nada.";
@@ -129,7 +130,7 @@ public static class FichaClinicaNaTela
         var verbo = a.AtualizadaEm is null ? "Colhida" : "Revisada";
         var texto = $"{verbo} em {a.UltimaRevisao:dd/MM/yyyy}" + (string.IsNullOrWhiteSpace(quem) ? string.Empty : $" por {quem}");
         var meses = (int)((agora - a.UltimaRevisao).TotalDays / 30);
-        return meses >= 12 ? texto + $"  ·  há mais de {meses / 12} ano(s) — vale reperguntar" : texto;
+        return meses >= 12 ? texto + $"  ·  há mais de {Plural.Contar(meses / 12, "ano", "anos")} — vale reperguntar" : texto;
     }
 
     private static string Juntar(string? pessoais, string? familiares, string? habitos, string? obstetrica, string? sistemas, string? observacoes)
@@ -149,5 +150,5 @@ public static class FichaClinicaNaTela
     }
 
     public static string ResumoSessoes(int pagina, int quantidade)
-        => $"Página {pagina + 1} · {quantidade} sessão(ões) da agenda. Registros fora da agenda estão em Histórico.";
+        => $"Página {pagina + 1} · {Plural.Contar(quantidade, "sessão", "sessões")} da agenda. Registros fora da agenda estão em Histórico.";
 }

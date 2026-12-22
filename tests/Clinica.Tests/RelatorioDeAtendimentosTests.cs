@@ -186,7 +186,7 @@ public sealed class RelatorioDeAtendimentosTests : IDisposable
         // A trilha: quem, o filtro e quantas linhas.
         var trilha = await _db.Auditoria.AsNoTracking().SingleAsync(a => a.Acao == RelatorioDeAtendimentosService.AcaoDaTrilha);
         Assert.Equal("recepcao.teste", trilha.Operador);
-        Assert.Contains("3 linha(s)", trilha.Detalhe);
+        Assert.Contains("3 linhas", trilha.Detalhe);
         Assert.Contains("01/11/2026 a 30/11/2026", trilha.Detalhe);
         Assert.Contains("modalidade", trilha.Detalhe);
     }

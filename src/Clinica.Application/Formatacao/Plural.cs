@@ -17,4 +17,11 @@ public static class Plural
 
     /// <summary>Só a palavra, para quando o número vem noutro lugar da frase ("de 14 itens", "lançaram").</summary>
     public static string Palavra(int n, string um, string varios) => n == 1 ? um : varios;
+
+    /// <summary>
+    /// A palavra de uma medida escrita com uma casa decimal: "1,5 ponto", "2 pontos". Em português o plural
+    /// começa no dois, e o zero segue a regra da casa ("0 pontos").
+    /// </summary>
+    public static string Palavra(double medida, string um, string varios)
+        => Math.Abs(Math.Round(medida, 1)) is > 0 and < 2 ? um : varios;
 }

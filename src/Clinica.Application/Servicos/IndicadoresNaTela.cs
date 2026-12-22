@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Modelos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -69,10 +70,10 @@ public static class IndicadoresNaTela
     /// </summary>
     public static string DetalheDoNps(ResumoNps nps)
         => nps.Medido
-            ? $"{nps.Respondidos} resposta(s): {nps.Promotores} promotor(es), "
-              + $"{nps.Neutros} neutro(s), {nps.Detratores} detrator(es)"
+            ? $"{Plural.Contar(nps.Respondidos, "resposta", "respostas")}: {Plural.Contar(nps.Promotores, "promotor", "promotores")}, "
+              + $"{Plural.Contar(nps.Neutros, "neutro", "neutros")}, {Plural.Contar(nps.Detratores, "detrator", "detratores")}"
             : nps.Enviados > 0
-                ? $"{nps.Enviados} enviada(s), nenhuma resposta ainda"
+                ? $"{Plural.Contar(nps.Enviados, "enviada", "enviadas")}, nenhuma resposta ainda"
                 : "nenhuma pesquisa no período";
 
     /// <summary>
@@ -104,7 +105,7 @@ public static class IndicadoresNaTela
         if (anterior.Fechados <= 0 || atual.Fechados <= 0) return null;
 
         var pontos = atual.TaxaNoShow - anterior.TaxaNoShow;
-        return new VariacaoDeIndicador($"{Seta(pontos)} {Um(Math.Abs(pontos))} ponto(s) vs {anterior.Rotulo}", pontos <= 0);
+        return new VariacaoDeIndicador($"{Seta(pontos)} {Um(Math.Abs(pontos))} {Plural.Palavra(pontos, "ponto", "pontos")} vs {anterior.Rotulo}", pontos <= 0);
     }
 
     /// <summary>
@@ -124,7 +125,7 @@ public static class IndicadoresNaTela
         return comOcupacao.Select(p =>
         {
             var valor = p.OcupacaoPercentual!.Value;
-            return new BarraDeOcupacao(p.Nome, $"{Pct(valor)} · {p.Atendidos} atendido(s)", maior <= 0 ? 0 : valor / maior);
+            return new BarraDeOcupacao(p.Nome, $"{Pct(valor)} · {Plural.Contar(p.Atendidos, "atendido", "atendidos")}", maior <= 0 ? 0 : valor / maior);
         }).ToList();
     }
 

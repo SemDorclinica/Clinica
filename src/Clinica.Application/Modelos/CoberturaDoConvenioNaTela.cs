@@ -1,4 +1,5 @@
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -13,7 +14,7 @@ public static class CoberturaDoConvenioNaTela
             partes.Add("não marca " + string.Join(", ", c.ModalidadesNaoAtendidas.Select(m => CatalogoModalidades.Nome(m, default))));
         if (c.Especialidades.Count > 0)
             partes.Add("consulta só de " + string.Join(", ", c.Especialidades.Select(CatalogoEspecialidades.Nome)));
-        if (c.IntervaloDias > 0) partes.Add($"uma a cada {c.IntervaloDias} dia(s) por especialidade");
+        if (c.IntervaloDias > 0) partes.Add($"uma a cada {Plural.Contar(c.IntervaloDias, "dia", "dias")} por especialidade");
         return partes.Count == 0 ? "Sem restrição." : "Hoje: " + string.Join(" · ", partes) + ".";
     }
 }

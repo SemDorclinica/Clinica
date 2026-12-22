@@ -151,7 +151,7 @@ else
                                 title="@sis.Subtitulo" aria-current="@(sis.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(sis.Conversa)">
                             <AvatarDoSistema />
                             <span class="chat-conv-nome">@sis.Titulo</span>
-                            @if (sis.NaoLidas > 0) { <span class="chat-n" aria-label="@sis.NaoLidas não lidas">@Numero(sis.NaoLidas)</span> }
+                            @if (sis.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(sis.NaoLidas, "não lida", "não lidas")">@Numero(sis.NaoLidas)</span> }
                         </button>
                     }
                     <div class="chat-rot">Canais</div>
@@ -162,7 +162,7 @@ else
                                 title="@c.Subtitulo" aria-current="@(c.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(c.Conversa)">
                             <span class="chat-hash">#</span><span class="chat-conv-nome">@c.Titulo</span>
                             @if (pedidosNovos > 0) { <span class="chat-n vermelho" title="Pedidos da enfermagem novos" aria-label="@pedidosNovos pedidos novos">@pedidosNovos</span> }
-                            @if (c.NaoLidas > 0) { <span class="chat-n" aria-label="@c.NaoLidas não lidas">@Numero(c.NaoLidas)</span> }
+                            @if (c.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(c.NaoLidas, "não lida", "não lidas")">@Numero(c.NaoLidas)</span> }
                         </button>
                     }
                     <div class="chat-rot">Diretas</div>
@@ -173,7 +173,7 @@ else
                                 aria-current="@(d.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(d.Conversa)">
                             <span class="chat-av">@d.Iniciais<i class="chat-pres @ClassePresenca(d.Presenca)"></i></span>
                             <span class="chat-conv-nome">@d.Titulo</span>
-                            @if (d.NaoLidas > 0) { <span class="chat-n" aria-label="@d.NaoLidas não lidas">@Numero(d.NaoLidas)</span> }
+                            @if (d.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(d.NaoLidas, "não lida", "não lidas")">@Numero(d.NaoLidas)</span> }
                         </button>
                     }
                 }
@@ -641,7 +641,7 @@ else
     private bool NoSistema => _conversa is { } c && ChatEquipeRegras.EhSistema(c);
 
     private int TotalNaoLidas => (_painel?.TotalNaoLidas ?? 0) + _pedidosNovos;
-    private string RotuloDaBola => TotalNaoLidas > 0 ? $"Abrir o chat da equipe — {TotalNaoLidas} não lidas" : "Abrir o chat da equipe";
+    private string RotuloDaBola => TotalNaoLidas > 0 ? $"Abrir o chat da equipe — {Plural.Contar(TotalNaoLidas, "não lida", "não lidas")}" : "Abrir o chat da equipe";
     private bool SomDesligado => _prefs.SilenciadoAte > DateTime.Now || (!_prefs.Direta && !_prefs.Mencao && !_prefs.Pedido);
     private bool PodeEnviar => !_enviando && _aberta is { SoLeitura: false }
         && (_texto.Trim().Length > 0 || _anexoPaciente is not null || _anexoDocumento is not null || _anexoArquivo is not null);
@@ -1021,7 +1021,7 @@ else
                     var novo = _pedidos.Where(p => p.Situacao == "Novo").MaxBy(p => p.CriadaEm ?? p.Inicio);
                     if (novo is not null && _modo == ModoChat.Fechado)
                         MostrarPrevia(new NovidadeChat(-novo.Id, ChatEquipeRegras.CanalRecepcao, "pedido da enfermagem", novo.Autora,
-                            $"Pedido #{novo.Id}: até {novo.Quantidade} atendimento(s) · {novo.Modalidade}", novo.CriadaEm ?? DateTime.Now, SomChat.Pedido));
+                            $"Pedido #{novo.Id}: até {Plural.Contar(novo.Quantidade, "atendimento", "atendimentos")} · {novo.Modalidade}", novo.CriadaEm ?? DateTime.Now, SomChat.Pedido));
                     await TocarAsync(ChatEquipeRegras.SomDoPedido(_prefs, DateTime.Now));
                 }
             }

@@ -55,7 +55,7 @@ public class DocumentosEmitidosNaTelaTests
 
         var p = DocumentosEmitidosNaTela.Montar(folhas, Inicio, Hoje, Hoje);
 
-        p.Resumo.Should().Be("3 folha(s) de 01/10/2026 a 18/10/2026.");
+        p.Resumo.Should().Be("3 folhas de 01/10/2026 a 18/10/2026.");
         p.Emitidos.Should().Be("3", "o número foi gasto — a numeração por ano não se reaproveita");
         p.Assinados.Should().Be("1");
         p.Cancelados.Should().Be("1");

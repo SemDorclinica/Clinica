@@ -5,6 +5,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -326,9 +327,9 @@ public sealed class ImportacaoSmartClinicService
         {
             Operador = operador,
             Acao = "ImportacaoSmartClinic",
-            Detalhe = $"Fichas: {pacientes.Criados} nova(s), {pacientes.Completados} completada(s), {pacientes.Pulados} já existente(s). "
-                      + $"Prontuário: {criadas} registro(s) importado(s), {puladas} já importado(s), {semPaciente} sem ficha. "
-                      + $"Agenda futura: {agCriados} horário(s), {agPulados} já importado(s). {erros.Count} erro(s)."
+            Detalhe = $"Fichas: {Plural.Contar(pacientes.Criados, "nova", "novas")}, {Plural.Contar(pacientes.Completados, "completada", "completadas")}, {Plural.Contar(pacientes.Pulados, "já existente", "já existentes")}. "
+                      + $"Prontuário: {Plural.Contar(criadas, "registro importado", "registros importados")}, {Plural.Contar(puladas, "já importado", "já importados")}, {semPaciente} sem ficha. "
+                      + $"Agenda futura: {Plural.Contar(agCriados, "horário", "horários")}, {Plural.Contar(agPulados, "já importado", "já importados")}. {Plural.Contar(erros.Count, "erro", "erros")}."
         }, ct);
         await _repo.SalvarAsync(ct);
 
@@ -396,7 +397,7 @@ public sealed class ImportacaoSmartClinicService
         {
             Operador = operador,
             Acao = acao,
-            Detalhe = $"{quantos} registro(s) do Smart Clinic gravado(s) (lote a partir do nº {desde + 1})"
+            Detalhe = $"{Plural.Contar(quantos, "registro do Smart Clinic gravado", "registros do Smart Clinic gravados")} (lote a partir do nº {desde + 1})"
         }, ct);
         try
         {

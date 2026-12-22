@@ -748,7 +748,7 @@
         if (_codigo is null) return;
         _mensagem = null;
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
         if (_semData) { _mensagem = FraseSemData; return; }
@@ -803,7 +803,7 @@
         _mensagem = null;
         if (!_envioLigado) { _mensagem = "O envio pelo web service está desligado para este convênio."; return; }
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de enviar: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de enviar: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
         if (_semData) { _mensagem = FraseSemData; return; }
         if (!await Dialogos.ConfirmarAsync("Enviar e dar baixa", BaixaComEnvioNaTela.PerguntaDoEnvio(_paciente, _convenio ?? "a operadora"), confirmar: "Enviar"))
             return;
@@ -1003,7 +1003,7 @@
         _mensagem = null;
         if (!_envioLigado) { _mensagem = "O envio pelo web service está desligado para este convênio."; return; }
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite conferir a guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de conferir: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de conferir: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
 
         _ocupado = true;
         try

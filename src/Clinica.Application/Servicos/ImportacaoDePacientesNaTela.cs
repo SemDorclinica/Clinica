@@ -1,5 +1,6 @@
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -127,7 +128,7 @@ public static class ImportacaoDePacientesNaTela
 
     /// <summary>A linha que descreve o CSV lido: linhas, colunas, separador e codificação.</summary>
     public static string InfoDoCsv(TabelaImportada tabela)
-        => $"{tabela.Linhas.Count} linha(s) · {tabela.Colunas.Count} coluna(s) · "
+        => $"{Plural.Contar(tabela.Linhas.Count, "linha", "linhas")} · {Plural.Contar(tabela.Colunas.Count, "coluna", "colunas")} · "
            + $"separador: {tabela.SeparadorRotulo} · codificação: {tabela.Codificacao}";
 
     /// <summary>A linha que descreve o ZIP do Smart Clinic: arquivos, pacientes, prontuário e agenda.</summary>
@@ -136,15 +137,15 @@ public static class ImportacaoDePacientesNaTela
         var pacientes = pacote.Tabela(PacoteSmartClinic.Pacientes)?.Linhas.Count ?? 0;
         var prontuario = PacoteSmartClinic.ArquivosDeProntuario.Where(pacote.Tem)
             .Sum(a => pacote.Tabela(a)!.Linhas.Count);
-        return $"{pacote.Arquivos.Count} arquivo(s) · {pacientes} paciente(s) · "
-               + $"{prontuario} registro(s) de prontuário · "
-               + $"{pacote.Tabela(PacoteSmartClinic.Agenda)?.Linhas.Count ?? 0} horário(s) na agenda antiga"
-               + (pacote.Ignorados.Count > 0 ? $" · {pacote.Ignorados.Count} arquivo(s) ignorado(s)" : "");
+        return $"{Plural.Contar(pacote.Arquivos.Count, "arquivo", "arquivos")} · {Plural.Contar(pacientes, "paciente", "pacientes")} · "
+               + $"{Plural.Contar(prontuario, "registro", "registros")} de prontuário · "
+               + $"{Plural.Contar(pacote.Tabela(PacoteSmartClinic.Agenda)?.Linhas.Count ?? 0, "horário", "horários")} na agenda antiga"
+               + (pacote.Ignorados.Count > 0 ? $" · {Plural.Contar(pacote.Ignorados.Count, "arquivo ignorado", "arquivos ignorados")}" : "");
     }
 
     /// <summary>A linha que descreve o ZIP de arquivos: quantos, o índice, o tamanho e os órfãos.</summary>
     public static string InfoDosAnexos(PacoteAnexosSmartClinic pacote)
-        => $"{pacote.Arquivos} arquivo(s) · {pacote.Relacao.Linhas.Count} linha(s) no índice · "
+        => $"{Plural.Contar(pacote.Arquivos, "arquivo", "arquivos")} · {Plural.Contar(pacote.Relacao.Linhas.Count, "linha", "linhas")} no índice · "
            + $"{pacote.BytesTotais / (1024 * 1024)} MB"
            + (pacote.SemLinhaNoIndice.Count > 0 ? $" · {pacote.SemLinhaNoIndice.Count} sem linha no índice" : "");
 
@@ -297,8 +298,8 @@ public static class ImportacaoDePacientesNaTela
 
     /// <summary>A frase de cima da prévia: quantas novas, a completar, já importadas, de fora e com aviso.</summary>
     public static string ResumoDaPrevia(PreviaImportacao previa)
-        => $"{previa.Criar} ficha(s) nova(s) · {previa.Completar} já cadastrada(s) a completar · "
-           + $"{previa.JaImportadas} já importada(s) · {previa.Problemas} linha(s) que não entram"
+        => $"{Plural.Contar(previa.Criar, "ficha nova", "fichas novas")} · {Plural.Contar(previa.Completar, "já cadastrada", "já cadastradas")} a completar · "
+           + $"{Plural.Contar(previa.JaImportadas, "já importada", "já importadas")} · {Plural.Contar(previa.Problemas, "linha que não entra", "linhas que não entram")}"
            + (previa.ComAviso > 0 ? $" · {previa.ComAviso} com aviso" : "");
 
     /// <summary>Os avisos gerais (da carteira e do pacote), um por linha; nulo quando não há.</summary>
@@ -318,8 +319,8 @@ public static class ImportacaoDePacientesNaTela
         if (!TemTrabalho(previa, pacote)) return "Nada a importar";
         var fichas = previa.Criar + previa.Completar;
         return pacote is null
-            ? $"Importar {fichas} ficha(s)"
-            : $"Importar o pacote ({fichas} ficha(s) · {pacote.EvolucoesNovas} registro(s) · {pacote.Agenda.FuturosNovos} horário(s))";
+            ? $"Importar {Plural.Contar(fichas, "ficha", "fichas")}"
+            : $"Importar o pacote ({Plural.Contar(fichas, "ficha", "fichas")} · {Plural.Contar(pacote.EvolucoesNovas, "registro", "registros")} · {Plural.Contar(pacote.Agenda.FuturosNovos, "horário", "horários")})";
     }
 
     /// <summary>O resumo do pacote em linhas legíveis — uma por assunto, com os números.</summary>
@@ -327,13 +328,13 @@ public static class ImportacaoDePacientesNaTela
     {
         var linhas = new List<string>();
         foreach (var a in p.Prontuario)
-            linhas.Add($"{a.Rotulo}: {a.Registros} registro(s) de {a.Pacientes} paciente(s) — {a.Novos} entram"
-                       + (a.JaImportados > 0 ? $", {a.JaImportados} já importado(s)" : "")
+            linhas.Add($"{a.Rotulo}: {Plural.Contar(a.Registros, "registro", "registros")} de {Plural.Contar(a.Pacientes, "paciente", "pacientes")} — {Plural.Contar(a.Novos, "entra", "entram")}"
+                       + (a.JaImportados > 0 ? $", {Plural.Contar(a.JaImportados, "já importado", "já importados")}" : "")
                        + (a.SemPaciente > 0 ? $", {a.SemPaciente} de paciente que não está no pacote" : "")
-                       + (a.Vazios > 0 ? $", {a.Vazios} vazio(s)" : "") + ".");
-        linhas.Add($"Agenda antiga: {p.Agenda.Futuros} horário(s) de hoje em diante viram horário aqui ({p.Agenda.FuturosNovos} novo(s)"
-                   + (p.Agenda.FuturosJaImportados > 0 ? $", {p.Agenda.FuturosJaImportados} já importado(s)" : "") + "); "
-                   + $"{p.Agenda.Passados} visita(s) passada(s) de {p.Agenda.PacientesComHistorico} paciente(s) ficam como histórico nas observações da ficha.");
+                       + (a.Vazios > 0 ? $", {Plural.Contar(a.Vazios, "vazio", "vazios")}" : "") + ".");
+        linhas.Add($"Agenda antiga: {Plural.Contar(p.Agenda.Futuros, "horário de hoje em diante vira", "horários de hoje em diante viram")} horário aqui ({Plural.Contar(p.Agenda.FuturosNovos, "novo", "novos")}"
+                   + (p.Agenda.FuturosJaImportados > 0 ? $", {Plural.Contar(p.Agenda.FuturosJaImportados, "já importado", "já importados")}" : "") + "); "
+                   + $"{Plural.Contar(p.Agenda.Passados, "visita passada", "visitas passadas")} de {Plural.Contar(p.Agenda.PacientesComHistorico, "paciente", "pacientes")} {Plural.Palavra(p.Agenda.Passados, "fica", "ficam")} como histórico nas observações da ficha.");
         if (p.AutoresReconhecidos.Count > 0)
             linhas.Add($"Autores do prontuário reconhecidos na Equipe: {string.Join(", ", p.AutoresReconhecidos)}.");
         if (p.Agenda.ProfissionaisReconhecidos.Count > 0)
@@ -351,24 +352,24 @@ public static class ImportacaoDePacientesNaTela
     {
         var resumo = new List<string>
         {
-            $"Arquivos da ficha: {previa.Novos} entram em {previa.PacientesQueRecebem} ficha(s) "
+            $"Arquivos da ficha: {Plural.Contar(previa.Novos, "entra", "entram")} em {Plural.Contar(previa.PacientesQueRecebem, "ficha", "fichas")} "
             + $"({previa.BytesNovos / (1024 * 1024)} MB)"
-            + (previa.JaImportados > 0 ? $" · {previa.JaImportados} já importado(s)" : "")
+            + (previa.JaImportados > 0 ? $" · {Plural.Contar(previa.JaImportados, "já importado", "já importados")}" : "")
             + (previa.SemPaciente > 0 ? $" · {previa.SemPaciente} sem ficha" : "")
             + (previa.SemArquivo > 0 ? $" · {previa.SemArquivo} sem o arquivo no ZIP" : "")
-            + (previa.Invalidos > 0 ? $" · {previa.Invalidos} inválido(s)" : "") + "."
+            + (previa.Invalidos > 0 ? $" · {Plural.Contar(previa.Invalidos, "inválido", "inválidos")}" : "") + "."
         };
         foreach (var l in previa.Linhas.Where(l => l.EhProblema).Take(TetoDeLinhasDeFora))
             resumo.Add($"  • Não entra — linha {l.Numero}, {l.Paciente}, {l.Titulo}: {l.Detalhe}");
         if (previa.Problemas > TetoDeLinhasDeFora)
-            resumo.Add($"  • … e mais {previa.Problemas - TetoDeLinhasDeFora} linha(s) de fora.");
+            resumo.Add($"  • … e mais {Plural.Contar(previa.Problemas - TetoDeLinhasDeFora, "linha", "linhas")} de fora.");
         resumo.Add("Cada arquivo entra em \"Exames e anexos\" da ficha do paciente, com a data do documento e a procedência escrita.");
 
         return new PreviaDosAnexosNaTela(
             resumo,
-            $"{previa.Novos} arquivo(s) entram · {previa.JaImportados} já importado(s) · {previa.Problemas} linha(s) que não entram",
+            $"{Plural.Contar(previa.Novos, "arquivo entra", "arquivos entram")} · {Plural.Contar(previa.JaImportados, "já importado", "já importados")} · {Plural.Contar(previa.Problemas, "linha que não entra", "linhas que não entram")}",
             previa.Avisos.Count == 0 ? null : string.Join("\n", previa.Avisos),
-            previa.TemTrabalho ? $"Importar {previa.Novos} arquivo(s)" : "Nada a importar",
+            previa.TemTrabalho ? $"Importar {Plural.Contar(previa.Novos, "arquivo", "arquivos")}" : "Nada a importar",
             previa.TemTrabalho);
     }
 
@@ -379,18 +380,19 @@ public static class ImportacaoDePacientesNaTela
     {
         var extra = pacote is null
             ? ""
-            : $" Do prontuário antigo entram {pacote.EvolucoesNovas} registro(s), e {pacote.Agenda.FuturosNovos} "
-              + "horário(s) futuro(s) da agenda antiga.";
-        return $"Vão ser criadas {previa.Criar} ficha(s) nova(s) e completadas {previa.Completar} já "
-               + $"cadastrada(s). As {previa.Problemas} linha(s) com problema ficam de fora.{extra}\n\n"
+            : $" Do prontuário antigo {Plural.Palavra(pacote.EvolucoesNovas, "entra", "entram")} {Plural.Contar(pacote.EvolucoesNovas, "registro", "registros")}, e "
+              + $"{Plural.Contar(pacote.Agenda.FuturosNovos, "horário futuro", "horários futuros")} da agenda antiga.";
+        return $"A importação cria {Plural.Contar(previa.Criar, "ficha nova", "fichas novas")} e completa "
+               + $"{Plural.Contar(previa.Completar, "já cadastrada", "já cadastradas")}. "
+               + $"{Plural.Contar(previa.Problemas, "linha com problema fica", "linhas com problema ficam")} de fora.{extra}\n\n"
                + "Não há desfazer em lote: ficha importada por engano se remove uma a uma, pela ficha; registro "
                + "clínico importado não se apaga (cancela-se com motivo, como qualquer outro). Continuar?";
     }
 
     /// <summary>A pergunta antes de gravar o ZIP de arquivos.</summary>
     public static string ConfirmacaoDosAnexos(PreviaAnexosSmartClinic previa)
-        => $"Vão entrar {previa.Novos} arquivo(s) em {previa.PacientesQueRecebem} ficha(s), como arquivos da ficha "
-           + $"(registro clínico). As {previa.Problemas} linha(s) com problema ficam de fora.\n\n"
+        => $"{Plural.Palavra(previa.Novos, "Vai entrar", "Vão entrar")} {Plural.Contar(previa.Novos, "arquivo", "arquivos")} em {Plural.Contar(previa.PacientesQueRecebem, "ficha", "fichas")}, como arquivos da ficha "
+           + $"(registro clínico). {Plural.Contar(previa.Problemas, "linha com problema fica", "linhas com problema ficam")} de fora.\n\n"
            + "Não há desfazer em lote: arquivo importado por engano se cancela um a um, com motivo, "
            + "pela ficha. Continuar?";
 
@@ -400,10 +402,10 @@ public static class ImportacaoDePacientesNaTela
     /// </summary>
     public static (string Texto, bool TeveErro) ResultadoDoCsv(ResultadoImportacao r)
     {
-        var texto = $"Importação concluída: {r.Criados} ficha(s) nova(s), "
-                    + $"{r.Completados} completada(s), {r.Pulados} já existente(s).";
+        var texto = $"Importação concluída: {Plural.Contar(r.Criados, "ficha nova", "fichas novas")}, "
+                    + $"{Plural.Contar(r.Completados, "completada", "completadas")}, {Plural.Contar(r.Pulados, "já existente", "já existentes")}.";
         if (r.TeveErro)
-            texto += $"\n{r.Erros.Count} linha(s) não gravaram:\n" + string.Join("\n", r.Erros.Take(20))
+            texto += $"\n{Plural.Contar(r.Erros.Count, "linha não gravou", "linhas não gravaram")}:\n" + string.Join("\n", r.Erros.Take(20))
                      + (r.Erros.Count > 20 ? "\n…" : "");
         return (texto, r.TeveErro);
     }
@@ -411,25 +413,25 @@ public static class ImportacaoDePacientesNaTela
     /// <summary>A mensagem depois de gravar o pacote: fichas, prontuário, agenda, erros e revínculos.</summary>
     public static (string Texto, bool TeveErro) ResultadoDoPacote(ResultadoSmartClinic r)
     {
-        var texto = $"Importação concluída: {r.Pacientes.Criados} ficha(s) nova(s), {r.Pacientes.Completados} "
-                    + $"completada(s), {r.Pacientes.Pulados} já existente(s) · {r.EvolucoesCriadas} registro(s) de "
-                    + $"prontuário ({r.EvolucoesPuladas} já importado(s), {r.EvolucoesSemPaciente} sem ficha) · "
-                    + $"{r.AgendamentosCriados} horário(s) futuro(s) ({r.AgendamentosPulados} já importado(s)).";
+        var texto = $"Importação concluída: {Plural.Contar(r.Pacientes.Criados, "ficha nova", "fichas novas")}, "
+                    + $"{Plural.Contar(r.Pacientes.Completados, "completada", "completadas")}, {Plural.Contar(r.Pacientes.Pulados, "já existente", "já existentes")} · {Plural.Contar(r.EvolucoesCriadas, "registro", "registros")} de "
+                    + $"prontuário ({Plural.Contar(r.EvolucoesPuladas, "já importado", "já importados")}, {r.EvolucoesSemPaciente} sem ficha) · "
+                    + $"{Plural.Contar(r.AgendamentosCriados, "horário futuro", "horários futuros")} ({Plural.Contar(r.AgendamentosPulados, "já importado", "já importados")}).";
         var erros = r.Pacientes.Erros.Concat(r.Erros).ToList();
         if (erros.Count > 0)
-            texto += $"\n{erros.Count} erro(s):\n" + string.Join("\n", erros.Take(20)) + (erros.Count > 20 ? "\n…" : "");
+            texto += $"\n{Plural.Contar(erros.Count, "erro", "erros")}:\n" + string.Join("\n", erros.Take(20)) + (erros.Count > 20 ? "\n…" : "");
         if (r.Revinculados > 0)
-            texto += $"\n{r.Revinculados} registro(s) de rodadas anteriores ganharam o vínculo com a Equipe.";
+            texto += $"\n{Plural.Contar(r.Revinculados, "registro de rodadas anteriores ganhou", "registros de rodadas anteriores ganharam")} o vínculo com a Equipe.";
         return (texto, r.TeveErro);
     }
 
     /// <summary>A mensagem depois de gravar o ZIP de arquivos.</summary>
     public static (string Texto, bool TeveErro) ResultadoDosAnexos(ResultadoAnexosSmartClinic r)
     {
-        var texto = $"Importação concluída: {r.Criados} arquivo(s) gravado(s) na ficha, "
-                    + $"{r.Pulados} já importado(s), {r.SemPaciente} sem ficha.";
+        var texto = $"Importação concluída: {Plural.Contar(r.Criados, "arquivo gravado", "arquivos gravados")} na ficha, "
+                    + $"{Plural.Contar(r.Pulados, "já importado", "já importados")}, {r.SemPaciente} sem ficha.";
         if (r.TeveErro)
-            texto += $"\n{r.Erros.Count} erro(s):\n" + string.Join("\n", r.Erros.Take(20));
+            texto += $"\n{Plural.Contar(r.Erros.Count, "erro", "erros")}:\n" + string.Join("\n", r.Erros.Take(20));
         return (texto, r.TeveErro);
     }
 

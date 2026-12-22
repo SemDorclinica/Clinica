@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -66,7 +67,7 @@ public sealed record VersaoDaEvolucaoNaTela(
     public static string Resumo(int correcoes)
         => correcoes == 0
             ? "Esta sessão nunca foi corrigida — o que está escrito é o registro original."
-            : $"{correcoes} correção(ões). Nenhuma versão é apagada: a Lei 13.787/2018 exige que a "
+            : $"{Plural.Contar(correcoes, "correção", "correções")}. Nenhuma versão é apagada: a Lei 13.787/2018 exige que a "
               + "retificação do prontuário seja rastreável.";
 
     private static string MontarAnamnese(string? hda, string? exame, string? hipotese, string? cid)
