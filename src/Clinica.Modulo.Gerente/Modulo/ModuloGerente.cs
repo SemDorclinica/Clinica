@@ -273,7 +273,8 @@ public sealed class ModuloGerente : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveConfiguracoes, Rotulo = "Configurações da clínica", Glifo = "\uE713", Icone = "engr",
-            Grupo = GrupoSidebar.Direcao, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento
+            // VerFinanceiro: as maquininhas (22/12/2026) moram aqui com o bit de antes; quem só tem esse vê só elas.
+            Grupo = GrupoSidebar.Direcao, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento | Permissao.VerFinanceiro
         },
         new ItemMenuModulo
         {

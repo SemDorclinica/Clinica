@@ -42,7 +42,8 @@ public static class BuscaDeTelas
         ["ajuda"] = ["dúvida", "suporte", "como fazer", "férias"],
         // As da direção (G3-D1, homologação de 11/12/2026).
         ["acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador"],
-        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social", "tiss", "tuss", "códigos", "regras do convênio", "integrações"],
+        ["configuracoes"] = ["backup", "cópia de segurança", "cópia", "dados da clínica", "cnpj", "razão social", "tiss", "tuss", "códigos", "regras do convênio", "integrações",
+            "maquininha", "taxa do cartão", "taxas e impostos"],
         // A Administração da Gestão nova (21/12/2026): as palavras das telas que viraram uma só.
         ["pessoas-acessos"] = ["usuário", "usuarios", "senha", "login", "permissão", "perfil", "autenticador", "acessos", "profissional", "funcionário", "equipe"],
         ["registros"] = ["auditoria", "histórico", "histórico de alterações", "log", "quem fez", "trilha", "documentos emitidos", "recibo", "segunda via", "guarda do prontuário", "prontuário"],
@@ -59,7 +60,7 @@ public static class BuscaDeTelas
         ["fluxo-caixa"] = ["receita", "despesa", "entrada", "saida"],
         ["contas"] = ["despesa", "receita", "boleto", "fornecedor", "conta a pagar", "conta a receber", "vencimento",
             // Os nomes das telas que viraram Contas (21/12/2026).
-            "quem me deve", "em atraso", "caixa do dia", "fechamento de caixa", "custo de receber", "taxas e impostos"],
+            "quem me deve", "em atraso", "caixa do dia", "fechamento de caixa", "custo de receber"],
         ["inadimplencia"] = ["inadimplencia", "inadimplente", "devedor", "devendo", "em atraso", "cobranca", "quem deve"],
         ["plano-contas"] = ["categoria", "categorias", "classificacao"],
         ["recebiveis"] = ["maquininha", "cartao", "credito", "debito", "antecipacao"],

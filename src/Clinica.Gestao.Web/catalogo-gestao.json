@@ -332,7 +332,8 @@
     "requer": [],
     "requerAlgum": [
      "ConfigurarFaturamento",
-     "GerenciarUsuarios"
+     "GerenciarUsuarios",
+     "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [],

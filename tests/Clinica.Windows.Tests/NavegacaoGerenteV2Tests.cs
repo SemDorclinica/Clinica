@@ -138,12 +138,15 @@ public class NavegacaoGerenteV2Tests
         }
         // Homologação de 21/12/2026: estas saíram de vez (nem linha, nem aba, nem busca), e a chave antiga — a do
         // link "Ver quem deve" da Mesa, a de um favorito — abre Contas a pagar/receber › Contas.
-        foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", "taxas", ChavesSuite.FechamentoCaixa })
+        foreach (var saiu in new[] { ChavesSuite.Inadimplencia, "custo-transacao", "caixa-do-dia", ChavesSuite.FechamentoCaixa })
         {
             Assert.DoesNotContain(saiu, abas);
             Assert.DoesNotContain(depois, i => i.Chave == saiu || i.Abas.Any(a => a.Chave == saiu));
             Assert.Equal(ChavesSuite.Contas, NavegacaoGerenteV2.Destino(saiu));
         }
+        // As Taxas também saíram do menu, e a chave abre as Configurações, onde se cadastra a maquininha (22/12/2026).
+        Assert.DoesNotContain(depois, i => i.Chave == "taxas" || i.Abas.Any(a => a.Chave == "taxas"));
+        Assert.Equal("configuracoes", NavegacaoGerenteV2.Destino("taxas"));
         Assert.Equal(ChavesSuite.Caixa, NavegacaoGerenteV2.Destino(ChavesSuite.Caixa));
         // O Caixa segue existindo (a Central de documentos pergunta por ele), sem linha.
         Assert.True(depois.Single(i => i.Chave == ChavesSuite.Caixa).Oculto);

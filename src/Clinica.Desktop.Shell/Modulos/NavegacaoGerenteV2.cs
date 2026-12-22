@@ -61,8 +61,9 @@ public static class NavegacaoGerenteV2
     /// 21/12/2026, à tarde (Lucas: "Entradas e saidas poderia se tornar uma só chamada: Contas a Pagar/Receber"):
     /// Entradas e Saídas viraram UM setor, com três abas: Hoje, Contas e Conferir. "Contas" é a tela inteira, que mostra
     /// o que se paga e o que se recebe juntos, com o filtro "Mostrar"; os recortes A receber e A pagar da mesma tela são
-    /// Atalhos do setor. Saíram "Quem me deve", "Custo de receber", "Caixa do dia", "Fechamento de caixa" e "Taxas e
-    /// impostos": a chave de cada uma abre Contas (<see cref="Substituidas"/>). Plano de contas e Fornecedores, que são
+    /// Atalhos do setor. Saíram "Quem me deve", "Custo de receber", "Caixa do dia" e "Fechamento de caixa": a chave de
+    /// cada uma abre Contas (<see cref="Substituidas"/>). Das "Taxas e impostos" ficou o cadastro das maquininhas, que
+    /// desde 22/12/2026 é uma seção das Configurações (sem ele a Recepção não recebe no cartão). Plano de contas e Fornecedores, que são
     /// cadastro, também são Atalhos.
     /// </para>
     /// </summary>
@@ -161,6 +162,7 @@ public static class NavegacaoGerenteV2
         new("contar-estoque", "Contar estoque", "estoque-movimentos", Permissao.EditarFinanceiro, "inventário, contagem, acerto"),
         new("nova-pessoa", "Nova pessoa", "pessoas-acessos", Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe, "usuário, login, funcionário, profissional, cadastrar, acesso, senha"),
         new("lancar-folga", "Lançar folga ou férias", "agenda-semana-equipe", Permissao.EditarAgenda | Permissao.GerenciarEquipe, "ausência, afastamento, férias, folga, atestado"),
+        new("nova-maquininha", "Cadastrar maquininha", "configuracoes", Permissao.EditarFinanceiro, "maquininha, taxa do cartão, crédito, débito, bandeira, adquirente"),
         new("importar-pacientes", "Importar pacientes", "importar-pacientes", Permissao.EditarPaciente, "planilha, csv, importação"),
     ];
 
@@ -207,7 +209,7 @@ public static class NavegacaoGerenteV2
     /// <summary>
     /// As telas que saíram da Gestão (homologação de 21/12/2026, Lucas: "não precisa de Quem me deve, custo de
     /// receber, caixa do dia também não precisa"; "o fechamento de caixa ... pedi para retirar"; e as Taxas e
-    /// impostos, que a busca ainda achava como atalho de Contas). Diferente de <see cref="ForaDaV2"/>, o endereço
+    /// impostos, cujo cadastro de maquininhas foi para as Configurações). Diferente de <see cref="ForaDaV2"/>, o endereço
     /// antigo (o favorito, o link da Visão geral) não morre: abre o destino, a tela que ficou com o assunto (Quem me deve
     /// abre a aba Contas de Contas a pagar/receber). Nem linha, nem aba, nem busca com o nome de antes. Os serviços seguem: o app
     /// Financeiro mostra estas telas como sempre, e a Mesa e os contadores leem os mesmos números.
@@ -216,7 +218,7 @@ public static class NavegacaoGerenteV2
     public static readonly IReadOnlyDictionary<string, string> Substituidas = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         { "inadimplencia", "contas" }, { "custo-transacao", "contas" }, { "caixa-do-dia", "contas" },
-        { "fechamento-caixa", "contas" }, { "taxas", "contas" },
+        { "fechamento-caixa", "contas" }, { "taxas", "configuracoes" },
         // 21/12/2026 (nova Gestão, área Operação): telas que viraram parte de outra. O app que as declara (Recepção,
         // Consultório, Faturamento) segue com elas.
         { "ocupacao-especialidade", "ocupacao-agenda" }, { "agenda-sem-evolucao", "agenda-pendencias" },

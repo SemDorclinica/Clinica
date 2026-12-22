@@ -169,7 +169,7 @@ public sealed class TaxaService
             throw new InvalidOperationException("Use até 60 caracteres na adquirente e 40 na bandeira.");
         var deducoes = await CalcularAsync(valor, data, forma, Limpar(adquirente), Limpar(bandeira), parcelas, ct: ct);
         if (exigirTaxaCadastrada && ModalidadeDe(forma) is not null && deducoes.PrevisaoRecebimento is null)
-            throw new InvalidOperationException("Cadastre no Financeiro a taxa e o prazo desta maquininha antes de receber no cartão.");
+            throw new InvalidOperationException($"Cadastre a taxa e o prazo desta maquininha em {Modelos.MaquininhasNaTela.OndeCadastrar} antes de receber no cartão.");
         return deducoes;
     }
 

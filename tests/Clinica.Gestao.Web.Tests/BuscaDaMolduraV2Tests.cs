@@ -300,7 +300,7 @@ public sealed class BuscaDaMolduraV2Tests
             ["painel-direcao"] = "o setor Visão geral",
             // O Caixa saiu do menu e da busca; a chave segue abrindo a tela (os recibos da Central de documentos).
             // Quem me deve, Custo de receber, Caixa do dia, Fechamento de caixa e Taxas e impostos nem estão no
-            // catálogo v2: a chave antiga abre Contas a pagar/receber (NavegacaoGerenteV2.Substituidas).
+            // catálogo v2: a chave antiga abre Contas, ou as Configurações no caso das Taxas (NavegacaoGerenteV2.Substituidas).
             ["caixa"] = "saiu do menu",
         };
         var m = Gerente();
@@ -316,8 +316,8 @@ public sealed class BuscaDaMolduraV2Tests
     }
 
     /// <summary>
-    /// Homologação de 21/12/2026 (2ª rodada): Fechamento de caixa, Quem me deve, Custo de receber, Caixa do dia e Taxas
-    /// e impostos saem da busca e do menu, e o endereço antigo (um favorito, o link "Ver quem deve" da Mesa) abre a aba
+    /// Homologação de 21/12/2026 (2ª rodada): Fechamento de caixa, Quem me deve, Custo de receber e Caixa do dia
+    /// saem da busca e do menu, e o endereço antigo (um favorito, o link "Ver quem deve" da Mesa) abre a aba
     /// Contas de Contas a pagar/receber, com um recado dizendo por quê. O nome de antes, na busca, leva a Contas.
     /// </summary>
     [Theory]
@@ -325,7 +325,6 @@ public sealed class BuscaDaMolduraV2Tests
     [InlineData("Quem me deve", "inadimplencia")]
     [InlineData("Custo de receber", "custo-transacao")]
     [InlineData("Caixa do dia", "caixa-do-dia")]
-    [InlineData("Taxas e impostos", "taxas")]
     public void As_telas_que_sairam_nao_se_acham_e_o_endereco_antigo_abre_contas(string nome, string chave)
     {
         var m = Gerente();
@@ -351,6 +350,47 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Contains("na aba Contas", peloEndereco.RecadoDeAbertura);
     }
 
+    /// <summary>
+    /// 22/12/2026: sem as "Taxas e impostos" ninguém cadastrava a maquininha que o cartão exige. O endereço antigo abre as
+    /// Configurações e leva o pedido da seção, tanto na navegação quanto na abertura pelo endereço; o Ctrl K a cadastra.
+    /// </summary>
+    [Fact]
+    public void As_taxas_abrem_as_Configuracoes_na_secao_das_maquininhas()
+    {
+        Assert.Null(CatalogoV2.ItemDe("taxas"));
+        Assert.Equal("configuracoes", CatalogoV2.Destino("taxas"));
+        var pedidos = new List<string>();
+        MolduraDaGestao Nova(string? inicial, PerfilAcesso perfil = PerfilAcesso.Gerente, Permissao negadas = Permissao.Nenhuma) => new(CatalogoV2,
+            SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = perfil, PermissoesNegadas = negadas }),
+            () => { }, telaInicial: inicial) { NavegacaoV2 = true, PedirAcao = pedidos.Add };
+
+        var m = Nova(null);
+        Assert.Empty(pedidos);
+        m.Navegar("taxas");
+        Assert.Equal("configuracoes", m.ChaveAtual);
+        Assert.Equal("Configurações", Assert.Single(m.Abas, a => a.Ativa).Rotulo);
+        Assert.Equal(["taxas"], pedidos);
+
+        pedidos.Clear();
+        var peloEndereco = Nova("taxas");
+        Assert.Equal("configuracoes", peloEndereco.ChaveAtual);
+        Assert.Equal(["taxas"], pedidos);
+        Assert.Contains("na aba Configurações", peloEndereco.RecadoDeAbertura);
+
+        pedidos.Clear();
+        m.TextoPesquisa = "maquininha";
+        m.AbrirResultado(m.ResultadosPesquisa.First(r => r.Acao));
+        Assert.Equal("configuracoes", m.ChaveAtual);
+        Assert.Equal(["nova-maquininha"], pedidos);
+
+        // A permissão de antes: ver o financeiro basta para chegar; cadastrar pede o editar; a Recepção não chega.
+        var soVe = Nova("taxas", negadas: Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento | Permissao.EditarFinanceiro);
+        Assert.Equal("configuracoes", soVe.ChaveAtual);
+        soVe.TextoPesquisa = "maquininha";
+        Assert.DoesNotContain(soVe.ResultadosPesquisa, r => r.Acao);
+        Assert.False(Nova(null, PerfilAcesso.Recepcao).Conhece("taxas"));
+    }
+
     /// <summary>O endereço de uma tela que existe não ganha recado; o Caixa (recibos da Central de documentos) segue abrindo.</summary>
     [Fact]
     public void O_caixa_segue_abrindo_pela_chave_e_endereco_comum_nao_ganha_recado()
@@ -373,7 +413,7 @@ public sealed class BuscaDaMolduraV2Tests
     [Theory]
     [InlineData("Mesa da direção", "v2-visao-geral")]
     [InlineData("Quem me deve", "contas")]
-    [InlineData("Taxas e impostos", "contas")]
+    [InlineData("Taxas e impostos", "configuracoes")]
     [InlineData("Recebíveis de cartão", "contas-conferir")]
     [InlineData("Extrato do banco", "contas-conferir")]
     [InlineData("Produção pela tabela", "resultado")]

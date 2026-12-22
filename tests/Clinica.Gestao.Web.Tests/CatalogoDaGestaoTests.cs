@@ -468,7 +468,7 @@ public sealed class CatalogoDaGestaoTests
             // "o fechamento de caixa ... pedi para retirar"; "retirando aquilo de taxas e impostos"): saíram da Gestão.
             // A chave antiga abre Contas a pagar/receber › Contas (NavegacaoGerenteV2.Substituidas).
             ["inadimplencia"] = "saiu: abre Contas", ["custo-transacao"] = "saiu: abre Contas",
-            ["fechamento-caixa"] = "saiu: abre Contas", ["taxas"] = "saiu: abre Contas",
+            ["fechamento-caixa"] = "saiu: abre Contas", ["taxas"] = "configuracoes",
             // O Caixa saiu do menu e segue abrindo pela chave (recibos da Central de documentos); o Plano de contas é
             // cadastro, Atalho do setor (a busca o acha com o setor aceso).
             ["caixa"] = "saiu do menu", ["plano-contas"] = "atalho de Contas a pagar/receber",
@@ -507,11 +507,13 @@ public sealed class CatalogoDaGestaoTests
         foreach (var chave in new[] { "caixa", "plano-contas" })
             Assert.NotNull(CatalogoV2.ItemDe(chave));
         // O que saiu da Gestão não está no catálogo v2, e a chave abre Contas a pagar/receber › Contas.
-        foreach (var chave in new[] { "inadimplencia", "custo-transacao", "taxas", "fechamento-caixa", "caixa-do-dia" })
+        foreach (var chave in new[] { "inadimplencia", "custo-transacao", "fechamento-caixa", "caixa-do-dia" })
         {
             Assert.Null(CatalogoV2.ItemDe(chave));
             Assert.Equal("contas", CatalogoV2.Destino(chave));
         }
+        // As taxas da maquininha são uma seção das Configurações desde 22/12/2026.
+        Assert.Null(CatalogoV2.ItemDe("taxas"));
     }
 
     /// <summary>

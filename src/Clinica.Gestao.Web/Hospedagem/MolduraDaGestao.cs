@@ -239,6 +239,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     public void Abrir(string chave)
     {
+        var pedida = chave;
         chave = _catalogo.Destino(chave);
         if (!Conhece(chave))
         {
@@ -270,6 +271,9 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                ?? (visiveis.Contains(chave) ? item : null);
         _aba = _pai is null ? 0 : AbasVisiveis(_pai).ToList().FindIndex(a => a.Chave == chave);
         Mostrar(chave);
+        // O endereço de uma tela que virou PARTE de outra (as Taxas, uma seção das Configurações) diz à tela em que
+        // parte abrir. A tela que não conhece a chave antiga não a consome, e nada muda nela.
+        if (pedida != chave) Pedir(pedida);
     }
 
     private void Mostrar(string chave)
@@ -361,7 +365,23 @@ public sealed class MolduraDaGestao : IMolduraDoApp
 
     // ----- "Fazer" (Ctrl K, 21/12/2026): as ações que o acesso permite -----
     /// <summary>Leva o pedido ("abra Receber compra") à tela que vai abrir; a raiz o liga ao <c>PedidoDeAcao</c> da conexão.</summary>
-    public Action<string>? PedirAcao { get; init; }
+    public Action<string>? PedirAcao
+    {
+        get => _pedirAcao;
+        init
+        {
+            _pedirAcao = value;
+            // A tela do endereço abre no construtor, antes de a raiz ligar isto.
+            if (_pedidoDaAbertura is { } p) { _pedidoDaAbertura = null; value?.Invoke(p); }
+        }
+    }
+    private readonly Action<string>? _pedirAcao;
+    private string? _pedidoDaAbertura;
+
+    private void Pedir(string acao)
+    {
+        if (_pedirAcao is { } levar) levar(acao); else _pedidoDaAbertura = acao;
+    }
 
     public bool BuscaComAcoes => NavegacaoV2;
 

@@ -41,7 +41,7 @@
         </button>
     </CabecalhoPagina>
 
-    @if (!PodeEditar && !SoFaturamento)
+    @if (!PodeEditar && !SoUmaParte)
     {
         <Aviso Tom="info" Texto="Seu acesso permite ver estas configurações, mas não alterá-las — elas valem para a clínica inteira. Fale com a direção da clínica." />
     }
@@ -98,6 +98,7 @@
                                 case "agenda": @SecaoAgenda break;
                                 case "atendimentos": @SecaoAtendimentos break;
                                 case IndiceDasConfiguracoes.Convenios: @SecaoFaturamento break;
+                                case IndiceDasConfiguracoes.Maquininhas: break; @* fora do fieldset: quem edita é o financeiro *@
                                 case "integracoes": @SecaoIntegracoes break;
                                 default: @SecaoCopia break;
                             }
@@ -106,6 +107,10 @@
                         {
                             <ConfiguracoesFaturamento @ref="_catalogoTiss" Embutida="true" Mostra="AVista" AoMudar="StateHasChanged" />
                             <TussDaEletroBloco Visivel="@AVista("tuss")" />
+                        }
+                        @if (secao.Chave == IndiceDasConfiguracoes.Maquininhas && Pode(Permissao.VerFinanceiro))
+                        {
+                            <MaquininhasBloco @ref="_maquininhas" Visivel="@AVista("taxas-maquininha")" IdDaSecao="@IdDaSecao(secao.Chave)" AoSerPedida="() => _busca = null" />
                         }
                     </section>
                 }
@@ -637,13 +642,14 @@
     private ElementReference _indice;
     private bool _indiceLigado;
     private ConfiguracoesFaturamento? _catalogoTiss;
+    private MaquininhasBloco? _maquininhas;
     [Inject] private IJSRuntime Js { get; set; } = default!;
 
-    /// <summary>Quem só configura o faturamento vê (e lê do banco) só a seção de convênios.</summary>
-    private static bool SoFaturamento => !Pode(Permissao.GerenciarUsuarios) && Pode(Permissao.ConfigurarFaturamento);
+    /// <summary>Quem só configura o faturamento, ou só vê o financeiro, vê (e lê do banco) só a parte dele.</summary>
+    private static bool SoUmaParte => !Pode(Permissao.GerenciarUsuarios) && PodeAlgum(Permissao.ConfigurarFaturamento | Permissao.VerFinanceiro);
 
     private static bool PodeVerBloco(string bloco)
-        => IndiceDasConfiguracoes.PodeVer(bloco, Pode(Permissao.GerenciarUsuarios), Pode(Permissao.ConfigurarFaturamento));
+        => IndiceDasConfiguracoes.PodeVer(bloco, Pode(Permissao.GerenciarUsuarios), Pode(Permissao.ConfigurarFaturamento), Pode(Permissao.VerFinanceiro));
 
     /// <summary>Os prazos do faturamento aceitam um dos dois bits, como no serviço de sempre; o resto é de quem administra.</summary>
     private static bool PodeEditarSecao(string secao)
@@ -815,6 +821,7 @@
             return;
         await CarregarAsync();
         if (_catalogoTiss is not null) await _catalogoTiss.RelerPelaPaginaAsync();
+        if (_maquininhas is not null) await _maquininhas.RelerPelaPaginaAsync();
     }
 
     private Task CarregarAsync() => CarregarAsync(silencioso: false);
@@ -891,9 +898,10 @@
             var sp = escopo.ServiceProvider;
             var p = sp.GetRequiredService<ParametrosService>();
 
-            if (SoFaturamento)
+            if (SoUmaParte)
             {
-                // Quem só configura o faturamento não lê o resto (nem as credenciais das integrações).
+                // Quem não administra não lê o resto (nem as credenciais das integrações).
+                if (!Pode(Permissao.ConfigurarFaturamento)) { (_carregou, _naoVerificado) = (true, false); return; }
                 var regras = await LerFaturamentoAsync(p);
                 if (geracao != _geracao || Descartada) return;
                 PublicarFaturamento(regras);

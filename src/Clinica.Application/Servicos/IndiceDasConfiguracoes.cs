@@ -19,6 +19,9 @@ public static class IndiceDasConfiguracoes
     /// <summary>A seção que vem das Regras TISS: a única de quem só configura o faturamento.</summary>
     public const string Convenios = "convenios";
 
+    /// <summary>O cadastro das maquininhas (22/12/2026): era a tela "Taxas e impostos", que saiu do menu.</summary>
+    public const string Maquininhas = "maquininhas";
+
     public static readonly IReadOnlyList<SecaoDasConfiguracoes> Secoes =
     [
         new("clinica", "A clínica",
@@ -37,6 +40,11 @@ public static class IndiceDasConfiguracoes
             new("sessoes-pendentes", "Sessões que precisam de atenção", "pendências conclusão prazo vencido"),
             new("termos", "Termos assinados pelo paciente", "termo de consentimento procedimento tcle assinatura"),
             new("campos", "Campos personalizados do prontuário", "anotação sessão ficha")
+        ]),
+        new(Maquininhas, "Maquininhas e taxas",
+        [
+            new("taxas-maquininha", "Taxas da maquininha",
+                "taxas e impostos cartão crédito débito parcelas prazo adquirente bandeira stone cielo rede mdr")
         ]),
         new(Convenios, "Convênios e códigos",
         [
@@ -80,13 +88,15 @@ public static class IndiceDasConfiguracoes
 
     /// <summary>
     /// O que cada acesso vê: quem administra os acessos vê a clínica inteira; quem só configura o faturamento vê
-    /// só a seção de convênios; o catálogo TISS continua exigindo o bit do faturamento, como na tela dele.
+    /// só a seção de convênios; o catálogo TISS continua exigindo o bit do faturamento, como na tela dele. As maquininhas
+    /// seguem o bit de antes, o de ver o financeiro: quem só tem esse vê só elas.
     /// </summary>
-    public static bool PodeVer(string bloco, bool administra, bool configuraFaturamento) => bloco switch
+    public static bool PodeVer(string bloco, bool administra, bool configuraFaturamento, bool veFinanceiro) => bloco switch
     {
+        "taxas-maquininha" => veFinanceiro,
         "convenios-lista" or "modalidades" or "especialidades" or "tuss" => configuraFaturamento,
-        "regras-faturamento" => true,
-        _ => administra || !configuraFaturamento
+        "regras-faturamento" => administra || configuraFaturamento || !veFinanceiro,
+        _ => administra || !(configuraFaturamento || veFinanceiro)
     };
 
     private static string SemAcento(string? texto)

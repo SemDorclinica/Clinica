@@ -40,7 +40,7 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
     public void As_secoes_e_os_blocos_tem_chave_unica()
     {
         IndiceDasConfiguracoes.Secoes.Select(s => s.Titulo).Should().Equal(
-            "A clínica", "Agenda e marcação", "Atendimentos", "Convênios e códigos", "Mensagens e integrações", "Cópia de segurança");
+            "A clínica", "Agenda e marcação", "Atendimentos", "Maquininhas e taxas", "Convênios e códigos", "Mensagens e integrações", "Cópia de segurança");
         IndiceDasConfiguracoes.Secoes.Select(s => s.Chave).Should().OnlyHaveUniqueItems();
         IndiceDasConfiguracoes.Secoes.SelectMany(s => s.Blocos).Select(b => b.Chave).Should().OnlyHaveUniqueItems();
         IndiceDasConfiguracoes.Secoes.SelectMany(s => s.Blocos)
@@ -54,6 +54,8 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
     [InlineData("glosa", "regras-faturamento")]
     [InlineData("qr code", "publicacao")]
     [InlineData("backup pasta", "copia-automatica")]
+    [InlineData("maquininha", "taxas-maquininha")]
+    [InlineData("taxas e impostos", "taxas-maquininha")]
     public void A_busca_acha_o_bloco_pela_palavra_de_quem_procura(string busca, string bloco)
         => IndiceDasConfiguracoes.Achar(busca, _ => true).Should().Contain(bloco);
 
@@ -71,11 +73,16 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
     {
         string[] catalogo = ["convenios-lista", "modalidades", "especialidades", "tuss"];
         var todos = IndiceDasConfiguracoes.Secoes.SelectMany(s => s.Blocos).Select(b => b.Chave).ToList();
-        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: true, configuraFaturamento: true)).Should().Equal(todos);
-        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: true, configuraFaturamento: false))
+        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: true, configuraFaturamento: true, veFinanceiro: true)).Should().Equal(todos);
+        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: true, configuraFaturamento: false, veFinanceiro: true))
             .Should().Equal(todos.Except(catalogo), "o catálogo TISS continua pedindo o bit do faturamento");
-        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: false, configuraFaturamento: true))
+        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: false, configuraFaturamento: true, veFinanceiro: false))
             .Should().Equal(catalogo.Prepend("regras-faturamento"));
+        // As maquininhas (22/12/2026) seguem o bit que a tela delas pedia: o de ver o financeiro.
+        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: true, configuraFaturamento: true, veFinanceiro: false))
+            .Should().Equal(todos.Where(b => b != "taxas-maquininha"));
+        todos.Where(b => IndiceDasConfiguracoes.PodeVer(b, administra: false, configuraFaturamento: false, veFinanceiro: true))
+            .Should().Equal("taxas-maquininha");
     }
 
     // ----- a tela -----
@@ -165,7 +172,7 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
         new SessaoUsuario().Entrar(new UsuarioSistema
         {
             Id = _banco.Gerente.Id, Nome = "Faturista Teste", Login = "faturista.teste", Ativo = true, Perfil = PerfilAcesso.Gerente,
-            PermissoesNegadas = Permissao.GerenciarUsuarios
+            PermissoesNegadas = Permissao.GerenciarUsuarios | Permissao.VerFinanceiro
         });
         using var ctx = Contexto(new HostQueNavega([]));
         var tela = Abrir(ctx);
@@ -173,6 +180,60 @@ public sealed class ConfiguracoesNumaPaginaTests : IClassFixture<BancoDasTelas>,
         Assert.True(tela.Find("#cfg-integracoes").HasAttribute("hidden"));
         Assert.False(tela.Find("#cfg-convenios fieldset").HasAttribute("disabled"));
         Assert.True(tela.Find("#cfg-clinica fieldset").HasAttribute("disabled"));
+    }
+
+    // ----- as maquininhas (22/12/2026) -----
+
+    [Fact]
+    public void As_maquininhas_se_cadastram_nas_configuracoes_e_passam_a_valer_no_recebimento()
+    {
+        using var ctx = Contexto(new HostQueNavega([]));
+        var tela = Abrir(ctx);
+        Botao(tela, "Cadastrar maquininha").Click();
+        Esperar(() => tela.FindComponents<Clinica.Ui.Blazor.Formularios.TaxaForm>().Count == 1);
+        tela.InvokeAsync(() => tela.FindComponent<Clinica.Ui.Blazor.Formularios.TaxaForm>().Instance.AoFechar.InvokeAsync());
+        Esperar(() => tela.FindComponents<Clinica.Ui.Blazor.Formularios.TaxaForm>().Count == 0);
+
+        using (var escopo = ctx.Services.CreateScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            db.Add(new TaxaCartao { Adquirente = "Maquininha Teste", Percentual = 2.5m, DiasParaReceber = 30 });
+            db.SaveChanges();
+        }
+        Botao(tela, "Atualizar").Click();
+        Esperar(() => tela.Find("#cfg-maquininhas").TextContent.Contains("Maquininha Teste"));
+        Assert.Contains("valendo", tela.Find("#cfg-maquininhas").TextContent);
+        // Nada de saldo nem de conta de banco (decisão do dono).
+        tela.Find("#cfg-maquininhas").TextContent.ToLowerInvariant().Should().NotContain("saldo").And.NotContain("conta bancária");
+    }
+
+    [Theory]
+    [InlineData("taxas", false)]
+    [InlineData("nova-maquininha", true)]
+    public void O_endereco_antigo_e_o_Ctrl_K_chegam_na_secao(string pedido, bool abreFormulario)
+    {
+        using var ctx = Contexto(new HostQueNavega([]));
+        var tela = Abrir(ctx);
+        tela.Find("input[type=search]").Input("backup");
+        Assert.True(tela.Find("#cfg-maquininhas").HasAttribute("hidden"));
+        ctx.Services.GetRequiredService<PedidoDeAcao>().Definir(pedido);
+        Esperar(() => !tela.Find("#cfg-maquininhas").HasAttribute("hidden"));
+        Esperar(() => ctx.JSInterop.Invocations["clinicaJanela.irPara"].Any(i => i.Arguments[0] as string == "cfg-maquininhas"));
+        Esperar(() => tela.FindComponents<Clinica.Ui.Blazor.Formularios.TaxaForm>().Count == (abreFormulario ? 1 : 0));
+    }
+
+    [Fact]
+    public void Quem_so_ve_o_financeiro_ve_so_as_maquininhas_e_nao_mexe()
+    {
+        new SessaoUsuario().Entrar(new UsuarioSistema
+        {
+            Id = _banco.Gerente.Id, Nome = "Caixa Teste", Login = "caixa.teste", Ativo = true, Perfil = PerfilAcesso.Gerente,
+            PermissoesNegadas = Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento | Permissao.EditarFinanceiro
+        });
+        using var ctx = Contexto(new HostQueNavega([]));
+        var tela = Abrir(ctx);
+        tela.FindAll(".cfg-indice nav button").Select(b => b.TextContent.Trim()).Should().Equal("Maquininhas e taxas");
+        Assert.True(Botao(tela, "Cadastrar maquininha").HasAttribute("disabled"));
     }
 
     private static IRenderedComponent<Raiz> Abrir(TestContext ctx)

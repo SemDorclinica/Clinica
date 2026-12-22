@@ -255,7 +255,8 @@
     "requer": [],
     "requerAlgum": [
      "ConfigurarFaturamento",
-     "GerenciarUsuarios"
+     "GerenciarUsuarios",
+     "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [],
@@ -1433,7 +1434,8 @@
      "GerenciarEquipe",
      "GerenciarUsuarios",
      "VerAuditoria",
-     "VerDocumentos"
+     "VerDocumentos",
+     "VerFinanceiro"
     ],
     "perfilExclusivo": null,
     "abas": [
@@ -1757,7 +1759,7 @@
    "repasse-medico": "valores-do-repasse",
    "retorno-pacientes": "agenda-confirmacoes",
    "saude-pacientes": "indicadores-metas",
-   "taxas": "contas",
+   "taxas": "configuracoes",
    "tendencias": "indicadores-metas"
   },
   "retiradas": [
@@ -1856,6 +1858,22 @@
      "férias",
      "folga",
      "atestado"
+    ]
+   },
+   {
+    "id": "nova-maquininha",
+    "rotulo": "Cadastrar maquininha",
+    "tela": "configuracoes",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "maquininha",
+     "taxa do cartão",
+     "crédito",
+     "débito",
+     "bandeira",
+     "adquirente"
     ]
    },
    {
