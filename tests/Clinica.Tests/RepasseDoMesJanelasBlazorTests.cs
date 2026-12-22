@@ -6,7 +6,9 @@ using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using Clinica.Ui.Blazor.Componentes;
+using Clinica.Ui.Blazor.Formularios;
 using Clinica.Ui.Blazor.Hospedagem;
+using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -15,7 +17,7 @@ namespace Clinica.Tests;
 
 /// <summary>
 /// As janelas do Repasse do mês clicadas de verdade (homologação do PR 112). D227: o clique duplo em Estornar abria a
-/// pergunta duas vezes.
+/// pergunta duas vezes. D211: depois de um filtro ou do Detalhar, o Esc não fechava os Atendimentos por profissional.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class RepasseDoMesJanelasBlazorTests : IClassFixture<BancoDasTelas>, IDisposable
@@ -87,7 +89,65 @@ public sealed class RepasseDoMesJanelasBlazorTests : IClassFixture<BancoDasTelas
         Assert.Contains(LinhaDoRepasse(tela, medico).QuerySelectorAll("button"), b => b.TextContent.Trim() == "Fechar");
     }
 
+    [Fact]
+    public async Task D211_o_esc_fecha_os_atendimentos_por_profissional_sem_perguntar_e_o_foco_nao_sai_da_janela()
+    {
+        var medico = await SessoesSemRegraAsync("Dr. Relatório 2212", "Amil", Convenio.Amil, TipoCodigo.Acupuntura, new DateOnly(Hoje.Year, Hoje.Month, 1));
+        using var ctx = Contexto();
+        var tela = AbrirORepasse(ctx);
+
+        void Abrir()
+        {
+            tela.FindAll("button").Single(b => b.TextContent.Trim() == "Atendimentos por profissional").Click();
+            Esperar(() => tela.FindAll(".modal .rel-prof-tabela").Count == 1);
+        }
+        void EscFecha()
+        {
+            tela.Find(".modal-fundo").KeyDown("Escape");
+            Assentar(tela);
+            Assert.Empty(tela.FindAll(".modal"));
+        }
+
+        // Logo ao abrir.
+        Abrir();
+        EscFecha();
+
+        // Filtro não é dado a perder: nenhuma pergunta de descarte.
+        Abrir();
+        tela.FindAll(".rel-prof-filtros input[type='date']").First().Change(new DateOnly(Hoje.Year, Hoje.Month, 1).AddDays(-1).ToString("yyyy-MM-dd"));
+        Assentar(tela);
+        tela.Find(".rel-prof-filtros select").Change(medico.Id.ToString());
+        Assentar(tela);
+        EscFecha();
+
+        // Detalhar e Ver todos somem com o clique: o foco fica no filtro da janela, onde o Esc chega.
+        Abrir();
+        var focos = Focos(ctx);
+        tela.FindAll(".rel-prof-tabela tbody tr").Single(l => l.TextContent.Contains(medico.Nome)).QuerySelector("button")!.Click();
+        Esperar(() => Focos(ctx) > focos);
+        FocoNoFiltro(ctx, tela);
+        Assert.Empty(tela.FindAll(".modal button").Where(b => b.TextContent.Trim() == "Detalhar"));
+        focos = Focos(ctx);
+        tela.FindAll(".modal-rodape button").Single(b => b.TextContent.Trim() == "Ver todos").Click();
+        Esperar(() => Focos(ctx) > focos);
+        FocoNoFiltro(ctx, tela);
+        EscFecha();
+    }
+
     // ---------------------------------------------------------------------------------------- apoio
+
+    private const string Foco = "Blazor._internal.domWrapper.focus";
+
+    private static int Focos(TestContext ctx) => ctx.JSInterop.Invocations.Count(i => i.Identifier == Foco);
+
+    /// <summary>O foco pedido foi para o filtro Profissional. Pela referência do formulário: o bUnit perde a do elemento a cada redesenho.</summary>
+    private static void FocoNoFiltro(TestContext ctx, IRenderedComponent<Raiz> tela)
+    {
+        var form = tela.FindComponent<AtendimentosPorProfissionalForm>().Instance;
+        var filtro = (ElementReference)typeof(AtendimentosPorProfissionalForm)
+            .GetField("_filtro", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(form)!;
+        Assert.Equal(filtro.Id, ((ElementReference)ctx.JSInterop.Invocations.Last(i => i.Identifier == Foco).Arguments[0]!).Id);
+    }
 
     private static readonly DateOnly Hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
 
