@@ -14,7 +14,8 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// O formulário do valor do repasse (homologação do PR 112). D214: a recusa se lê bem.
+/// O formulário do valor do repasse (homologação do PR 112). D214: a recusa se lê bem. D226: salvar sem
+/// mudar nada só fecha.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ValorDoRepasseFormBlazorTests : IDisposable
@@ -68,6 +69,50 @@ public sealed class ValorDoRepasseFormBlazorTests : IDisposable
         Salvar(form);
         Esperar(() => form.Markup.Contains("Informe o valor de Petrobras em reais e centavos (ex.: 80,00)."));
         Assert.Equal(0, _gravou);
+    }
+
+    [Fact]
+    public async Task D226_salvar_sem_mudar_nada_so_fecha_e_nao_grava_regra()
+    {
+        using var ctx = Contexto();
+        // A célula vazia.
+        var vazia = Abrir(ctx, TipoCodigo.Acupuntura);
+        Salvar(vazia);
+        Esperar(() => _fechou == 1);
+        Assert.Equal(0, _gravou);
+        Assert.Empty(Regras());
+
+        // A célula com valor, salva como está.
+        await ValorAsync(TipoCodigo.Bsv, 150m);
+        var comValor = Abrir(ctx, TipoCodigo.Bsv);
+        Salvar(comValor);
+        Esperar(() => _fechou == 2);
+        Assert.Equal(0, _gravou);
+        Assert.Single(Regras());
+
+        // Com mudança, quem abriu a gaveta é avisado, como sempre.
+        comValor.Find("input[aria-label='Valor padrão']").Input("160,00");
+        Salvar(comValor);
+        Esperar(() => _gravou == 1);
+        Assert.Equal(2, _fechou);
+        Assert.Equal(160m, Regras().Single(r => r.Ativa && r.VigenteAte is null).ValorPorAtendimento);
+    }
+
+    [Fact]
+    public void D226_o_convenio_escolhido_sem_tocar_em_adicionar_tambem_e_gravado()
+    {
+        using var ctx = Contexto();
+        var form = Abrir(ctx, TipoCodigo.Acupuntura);
+        form.FindAll("button").First(b => b.TextContent.Contains("Valor diferente por convênio")).Click();
+        form.Find("select[aria-label='Convênio da exceção']").Change("Amil");
+        form.Find("input[aria-label='Valor da exceção']").Input("65,00");
+
+        Salvar(form);
+
+        Esperar(() => _gravou + _fechou > 0);
+        Assert.Equal(1, _gravou);
+        var regra = Assert.Single(Regras());
+        Assert.Equal(("Amil", 65m), (regra.ConvenioCodigo, regra.ValorPorAtendimento));
     }
 
     // ---------------------------------------------------------------------------------------- apoio

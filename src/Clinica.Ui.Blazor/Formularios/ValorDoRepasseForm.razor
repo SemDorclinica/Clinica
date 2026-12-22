@@ -373,12 +373,15 @@
         {
             _ocupado = true;
             SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "mexer nos repasses");
+            // O convênio escolhido sem tocar em Adicionar também é do Salvar: fechar sem ele perderia o que se digitou.
+            foreach (var g in Todos()) Adicionar(g);
             // Lê tudo antes de gravar: um valor ilegível não deixa a metade gravada.
             var lote = Lote();
             using var escopo = Escopos.CreateScope();
-            await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+            var mudaram = await escopo.ServiceProvider.GetRequiredService<RepasseService>()
                 .DefinirValoresAsync(ProfissionalId, lote, Mes, SessaoUsuario.Atual.Operador);
-            await AoConcluir.InvokeAsync();
+            // Sem nada a mudar, nada se gravou: só fecha, sem o "Valor gravado" de quem abriu a gaveta (D226).
+            await (mudaram == 0 ? AoFechar : AoConcluir).InvokeAsync();
         }
         catch (Exception ex)
         {
