@@ -247,7 +247,7 @@
                                         </span>
                                     }
                                     <span class="rd-status grupo-@l.Grupo"><i class="rd-ponto"></i>@l.Status</span>
-                                    @if (l.StatusDetalhe.Length > 0) { <span class="secundario">@l.StatusDetalhe.Replace(" min", "\u00a0min")</span> }
+                                    @if (l.StatusDetalhe.Length > 0) { <span class="secundario">@l.StatusDetalhe.Replace(" min", "\u00a0min").Replace("espera ", "espera\u00a0")</span> }
                                     @if (_autorizacoes.HorariosQuePedem.Contains(l.AgendamentoId))
                                     {
                                         @* A autorização pelo sistema (nov/2026): o selo e, autorizada, o token ali mesmo. *@

@@ -377,6 +377,7 @@ window.gestaoWeb = {
   // antes de o desenho anterior chegar vai ao endereço velho, e o servidor a recusa sem dizer nada na tela. Se foi
   // a última, o campo mostra o texto inteiro e o servidor guarda o de antes. Recusou e ninguém mudou o campo
   // depois: o evento sai de novo, já no endereço novo, e o Blazor relê o valor da tela. Três vezes no máximo.
+  // A ORDEM das teclas é garantida no servidor (FilaDaConexao, SessaoDaConexao.cs); isto cobre a que foi recusada.
   const ultimos = new WeakMap(); // campo → { input: evento, change: evento }: o último de cada tipo que saiu
   let repetindo = null;
   const lembrar = (alvo, e) => {
