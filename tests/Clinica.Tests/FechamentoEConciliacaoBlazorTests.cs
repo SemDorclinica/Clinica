@@ -124,6 +124,56 @@ public sealed class FechamentoEConciliacaoBlazorTests : IDisposable
         leitura.Agendamentos.Single(a => a.Id == agendamentoId).Status.Should().Be(StatusAgendamento.Realizado);
     }
 
+    /// <summary>
+    /// D209 (22/12/2026): com o pacote já debitado à mão no dia, o bloco dizia que nada mais sairia do saldo, e a
+    /// legenda e o resumo, logo abaixo, falavam do pacote que vence primeiro e de debitar 1 sessão.
+    /// </summary>
+    [Fact]
+    public async Task D209_com_o_pacote_debitado_a_mao_a_legenda_e_o_resumo_dizem_o_mesmo_que_o_bloco()
+    {
+        var pacienteId = await PacienteAsync("Rita Pacote", Convenio.UnimedIntercambio, null);
+        var dia = DateOnly.FromDateTime(Sessao);
+        var venceDepois = await VenderAsync(pacienteId, "Pacote longo", dia.AddDays(90));
+        var vencePrimeiro = await VenderAsync(pacienteId, "Pacote curto", dia.AddDays(5));
+        var agendamentoId = await AgendarAsync(pacienteId, Sessao);
+
+        // Sem débito manual: o pacote que vence primeiro, e o botão debita.
+        var antes = _ctx.RenderComponent<FechamentoSessaoForm>(p => p.Add(x => x.AgendamentoId, agendamentoId));
+        antes.WaitForAssertion(() => antes.Markup.Should().Contain("Pacote curto"), Prazo);
+        antes.Find(".rec-fech-legenda").TextContent.Should().Contain("vence primeiro");
+        antes.Find(".rec-fech-resumo").TextContent.Should().Contain("debita 1 sessão do pacote");
+
+        using (var escopo = _ctx.Services.CreateScope())
+            await escopo.ServiceProvider.GetRequiredService<PacoteService>().ConsumirAsync(venceDepois, dia, observacao: "Baixa pela tela de Pacotes");
+
+        var concluiu = false;
+        var form = _ctx.RenderComponent<FechamentoSessaoForm>(p => p
+            .Add(x => x.AgendamentoId, agendamentoId)
+            .Add(x => x.AoConcluir, (ResultadoFechamento _) => concluiu = true));
+
+        form.WaitForAssertion(() => form.Markup.Should().Contain("já foi debitada hoje pela tela de Pacotes, do Pacote longo"), Prazo);
+        form.Find(".rec-fech-legenda").TextContent.Should().NotContain("vence primeiro", "o pacote debitado à mão é o que vence depois")
+            .And.Contain("não cobre de novo no caixa");
+        form.Find(".rec-fech-resumo").TextContent.Should().NotContain("debita 1 sessão", "nada mais sai do saldo")
+            .And.Contain("liga a este atendimento o débito do pacote");
+
+        Botao(form, "Concluir sessão").Click();
+        form.WaitForAssertion(() => concluiu.Should().BeTrue(), Prazo);
+        using var leitura = Db();
+        leitura.ConsumosPacote.Count(c => c.PacotePacienteId == venceDepois && c.CanceladoEm == null).Should().Be(1);
+        leitura.ConsumosPacote.Count(c => c.PacotePacienteId == vencePrimeiro).Should().Be(0);
+
+        async Task<int> VenderAsync(int paciente, string nome, DateOnly validoAte)
+        {
+            using var escopo = _ctx.Services.CreateScope();
+            return (await escopo.ServiceProvider.GetRequiredService<PacoteService>().RegistrarVendaAsync(new PacotePaciente
+            {
+                PacienteId = paciente, Nome = nome, Tipo = TipoPacote.Sessoes, SessoesContratadas = 10, Valor = 1000m,
+                DataCompra = dia.AddDays(-10), ValidoAte = validoAte
+            })).Id;
+        }
+    }
+
     [Fact]
     public async Task Particular_pago_agora_faz_nascer_o_lancamento_da_sessao()
     {

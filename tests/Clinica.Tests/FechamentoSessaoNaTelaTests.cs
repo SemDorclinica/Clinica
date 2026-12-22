@@ -123,6 +123,22 @@ public class FechamentoSessaoNaTelaTests
         FechamentoSessaoNaTela.RotuloDoPacote(Proposta()).Should().BeNull();
     }
 
+    /// <summary>D209: a mesma sessão com e sem o débito manual do dia, nas três situações do dinheiro do pacote.</summary>
+    [Fact]
+    public void D209_com_o_debito_manual_a_legenda_nao_fala_de_qual_pacote_vence_primeiro()
+    {
+        foreach (var falta in new decimal?[] { null, 0m, 500m })
+        {
+            var pacote = Pacote() with { ValorAReceber = falta };
+            var antes = FechamentoSessaoNaTela.LegendaDoPacote(pacote);
+            var aMao = FechamentoSessaoNaTela.LegendaDoPacote(pacote, jaDebitadoAMao: true);
+            antes.Should().StartWith("É o pacote que vence primeiro").And.EndWith(aMao, "o que muda é só a escolha do pacote");
+            aMao.Should().NotContain("vence primeiro").And.EndWith("não cobre de novo no caixa.");
+        }
+        FechamentoSessaoNaTela.Resumo(true, true, true, false, jaDebitadoAMao: true)
+            .Should().Be("O atendimento já está registrado. Concluir liga a este atendimento o débito do pacote já feito hoje e lança a entrada no caixa.");
+    }
+
     [Fact]
     public void Insumo_com_sugestao_maior_que_o_saldo_entra_zerado()
     {

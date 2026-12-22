@@ -65,13 +65,20 @@ public static class PrecosConvenioNaTela
     /// <summary>
     /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (a sessão com eletro DESTE convênio menos a
     /// acupuntura dele, na vigência que se edita). Sem um dos dois — ou com a acupuntura já maior que a sessão —, mostra
-    /// só a regra, sem números (D125).
+    /// só a regra, sem números (D125), e cada caso diz o que falta de verdade: mandar cadastrar a acupuntura que já está
+    /// na tabela fazia a pessoa voltar atrás de um preço que existe (D212).
     /// </summary>
     public static string AvisoDoComplementoDaEletro(string? convenioCodigo, decimal? precoDaAcupuntura)
     {
-        if (precoDaAcupuntura is not > 0 || SessaoComEletroDo(convenioCodigo) is not { } sessao || precoDaAcupuntura >= sessao)
-            return "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. " +
-                   "Cadastre primeiro o preço da acupuntura; nunca cadastre aqui o valor da sessão inteira.";
+        const string regra = "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. ";
+        const string nunca = "Nunca cadastre aqui o valor da sessão inteira.";
+        if (precoDaAcupuntura is not > 0)
+            return regra + "Cadastre primeiro o preço da acupuntura. " + nunca;
+        if (SessaoComEletroDo(convenioCodigo) is not { } sessao)
+            return regra + "A acupuntura já está na tabela; o sistema não tem o valor da sessão com eletro deste convênio: " +
+                           "confirme esse valor com a operadora e desconte a acupuntura. " + nunca;
+        if (precoDaAcupuntura >= sessao)
+            return regra + "O preço da acupuntura na tabela já alcança o da sessão com eletro: confira o preço da acupuntura antes. " + nunca;
         var acup = precoDaAcupuntura.Value;
         var complemento = sessao - acup;
         return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({sessao.ToString("C", PtBr)}) " +

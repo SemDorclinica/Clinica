@@ -1,17 +1,25 @@
 @*
   UM NÚMERO EM REAIS OU EM PERCENTUAL (21/12/2026, valores do repasse): o campo e a escolha "R$ | %" ao lado. A escolha é
   um botão porque o teclado de número do celular não tem o sinal de %; quem digita "35%" no computador também acerta.
-  Só guarda o texto digitado: quem lê e confere é a tela.
+  Só guarda o texto digitado: quem lê e confere é a tela, que devolve a recusa em Erro (sai embaixo do campo) e pode levar
+  a pessoa até ele (FocarAsync).
 *@
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
 <span class="valor-ou-percentual">
-    <input class="campo valor repasse-campo-curto" aria-label="@Rotulo" @bind:get="Texto" @bind:set="DigitouAsync" @bind:event="oninput"
-           maxlength="12" inputmode="decimal" placeholder="@Exemplo" disabled="@Desabilitado" />
+    <input @ref="_campo" id="@_id" class="campo valor repasse-campo-curto" aria-label="@Rotulo"
+           aria-invalid="@(TemErro ? "true" : null)" aria-describedby="@(TemErro ? $"{_id}-erro" : null)"
+           @bind:get="Texto" @bind:set="DigitouAsync" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="@Exemplo" disabled="@Desabilitado" />
     <span class="segmentado" role="group" aria-label="@($"{Rotulo}: em reais ou percentual")">
         <button type="button" aria-pressed="@(EmPercentual ? "false" : "true")" aria-label="Em reais por atendimento" title="Em reais por atendimento"
                 disabled="@Desabilitado" @onclick="() => EscolherAsync(false)">R$</button>
         <button type="button" aria-pressed="@(EmPercentual ? "true" : "false")" aria-label="Em percentual do produzido" title="Em percentual do produzido"
                 disabled="@Desabilitado" @onclick="() => EscolherAsync(true)">%</button>
     </span>
+    @if (TemErro)
+    {
+        <span class="campo-erro" id="@($"{_id}-erro")" role="alert">@Erro</span>
+    }
 </span>
 
 @code {
@@ -23,6 +31,20 @@
     [Parameter] public EventCallback<bool> EmPercentualChanged { get; set; }
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public bool Desabilitado { get; set; }
+    /// <summary>A recusa deste campo, embaixo dele. Nula = sem erro.</summary>
+    [Parameter] public string? Erro { get; set; }
+
+    private readonly string _id = $"valor-{Guid.NewGuid():N}";
+    private ElementReference _campo;
+    private bool TemErro => !string.IsNullOrWhiteSpace(Erro);
+
+    /// <summary>Leva a pessoa ao campo: rola até ele e põe o cursor. Chame depois de a tela pintar.</summary>
+    public async Task FocarAsync()
+    {
+        // Rolar e focar são conforto, nunca motivo de falha: a tela pode ter fechado no meio.
+        try { await Js.InvokeVoidAsync("clinicaChat.rolarAte", _id); } catch { }
+        try { await _campo.FocusAsync(); } catch { }
+    }
 
     private string Exemplo => Placeholder ?? (EmPercentual ? "35" : "80,00");
 

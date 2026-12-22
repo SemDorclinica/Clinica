@@ -53,11 +53,12 @@ public sealed class RepasseDoMesParticularTests : IDisposable
     /// <summary>
     /// Uma sessão particular REALIZADA, como o balcão a grava: código não aplicável e, se pedido, o recebimento.
     /// Ficha particular por padrão; <paramref name="fichaAmil"/> faz a particular POR ESCOLHA (a ficha tem plano).
+    /// Com <paramref name="convenioSemGuia"/> a sessão é do convênio e o código continua não aplicável (D207).
     /// </summary>
     private async Task<Atendimento> SessaoAsync(string nome, DateOnly dia, decimal? pago = null, bool fichaAmil = false,
-        string? casal = null, bool? titular = null, int hora = 10)
+        string? casal = null, bool? titular = null, int hora = 10, bool convenioSemGuia = false, StatusCodigo guia = StatusCodigo.NaoAplicavel)
     {
-        var paciente = fichaAmil
+        var paciente = fichaAmil || convenioSemGuia
             ? new Paciente { Nome = nome, Sexo = Sexo.Feminino, Convenio = Convenio.Amil, ConvenioCodigo = "Amil" }
             : new Paciente { Nome = nome, Sexo = Sexo.Feminino, Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoParticular };
         _db.Pacientes.Add(paciente);
@@ -72,7 +73,7 @@ public sealed class RepasseDoMesParticularTests : IDisposable
         _db.Codigos.Add(new CodigoFaturamento
         {
             AtendimentoId = atendimento.Id, Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro,
-            DataPrevistaFaturamento = dia, Status = StatusCodigo.NaoAplicavel
+            DataPrevistaFaturamento = dia, Status = guia
         });
         _db.Agendamentos.Add(new Agendamento
         {
@@ -259,6 +260,80 @@ public sealed class RepasseDoMesParticularTests : IDisposable
         linhaDoItem[ContaDoRepasseDoMes.CabecalhoCsv.ToList().IndexOf("Base")].Should().Be(0m.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
         linhaDoItem[ContaDoRepasseDoMes.CabecalhoCsv.ToList().IndexOf("Regra")].Should().NotBe("sem regra");
         linhaDoItem[ContaDoRepasseDoMes.CabecalhoCsv.ToList().IndexOf("Situação")].Should().Be("Aguardando pagamento");
+    }
+
+    // ---- D207 (22/12/2026): a sessão de convênio sem guia que conte, paga no balcão ----
+
+    private async Task<int> NoRelatorioAsync()
+        => (await new AtendimentosPorProfissionalService(new ClinicaRepositorio(_db), new PrecoConvenioService(new ClinicaRepositorio(_db)))
+            .GerarAsync(Inicio, Fim)).Profissionais.Single(p => p.ProfissionalId == _profissional).Quantidade;
+
+    [Fact]
+    public async Task D207_a_sessao_de_convenio_paga_no_balcao_entra_no_repasse_pelo_recebido()
+    {
+        await PrepararAsync();
+        await SessaoAsync("Lia Particular", new DateOnly(2026, 12, 3), pago: 200m);
+        var marta = await SessaoAsync("Marta Convênio", new DateOnly(2026, 12, 4), pago: 350m, convenioSemGuia: true);
+
+        var linhas = await _repasses.DoMesAsync(Inicio);
+
+        var linha = linhas.Single();
+        linha.Itens.Single(i => i.AtendimentoId == marta.Id).Should().Match<ItemDoRepasseDoMes>(i =>
+            i.Base == 350m && i.Valor == 175m && i.Motivo == null && i.ConvenioSemGuia);
+        linha.Calculado.Should().Be(275m);
+        linha.SessoesDeConvenioSemGuia.Should().Be(1);
+        var resumo = ContaDoRepasseDoMes.Resumir(linhas);
+        resumo.Sessoes.Should().Be(linha.Sessoes, "o cartão conta as mesmas sessões das linhas");
+        resumo.Sessoes.Should().Be(await NoRelatorioAsync(), "e as mesmas do relatório por profissional");
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().Contain("1 de convênio sem guia, paga no balcão");
+
+        var apurado = await _repasses.ApurarDoMesAsync(_profissional, Inicio, "teste");
+        (apurado.Atendimentos, apurado.BaseCalculo, apurado.Valor).Should().Be((2, 550m, 275m));
+        apurado.Itens.Select(i => i.AtendimentoId).Should().Contain(marta.Id);
+    }
+
+    [Fact]
+    public async Task D207_sem_guia_e_sem_recebimento_a_sessao_de_convenio_continua_fora()
+    {
+        await PrepararAsync();
+        await SessaoAsync("Lia Particular", new DateOnly(2026, 12, 3), pago: 200m);
+        var semNada = await SessaoAsync("Noel Convênio", new DateOnly(2026, 12, 4), convenioSemGuia: true);
+
+        var linhas = await _repasses.DoMesAsync(Inicio);
+
+        linhas.Single().Itens.Should().NotContain(i => i.AtendimentoId == semNada.Id, "não há guia a cobrar nem dinheiro a repartir (D38)");
+        var resumo = ContaDoRepasseDoMes.Resumir(linhas);
+        (resumo.Sessoes, resumo.ConvenioSemGuia).Should().Be((1, 0));
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().NotContain("sem guia");
+    }
+
+    [Fact]
+    public async Task D207_paga_depois_da_apuracao_entra_no_mes_do_pagamento_e_a_coparticipacao_nao()
+    {
+        await PrepararAsync();
+        await SessaoAsync("Lia Particular", new DateOnly(2026, 12, 3), pago: 200m);
+        var marta = await SessaoAsync("Marta Convênio", new DateOnly(2026, 12, 4), convenioSemGuia: true);
+        var comGuia = await SessaoAsync("Olga Com Guia", new DateOnly(2026, 12, 5), convenioSemGuia: true, guia: StatusCodigo.Aberto);
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Amil", Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+        await _db.SaveChangesAsync();
+        await _repasses.ApurarDoMesAsync(_profissional, Inicio, "teste");
+        var pagoEm = new DateOnly(2027, 1, 11);
+        foreach (var (sessao, valor) in new[] { (marta, 350m), (comGuia, 40m) })
+            _db.Lancamentos.Add(new LancamentoFinanceiro
+            {
+                Tipo = TipoLancamento.Entrada, Status = StatusLancamento.Realizado, Valor = valor, Data = pagoEm, DataPagamento = pagoEm,
+                Descricao = "Recebido no balcão", AtendimentoId = sessao.Id, FormaPagamento = FormaPagamento.Pix
+            });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var janeiro = (await _repasses.DoMesAsync(new DateOnly(2027, 1, 1))).Single();
+
+        var item = janeiro.Itens.Should().ContainSingle("a coparticipação de quem tem guia não paga a sessão de novo").Subject;
+        (item.AtendimentoId, item.Base, item.Valor, item.DeOutroMes).Should().Be((marta.Id, 350m, 175m, true));
+        _db.ChangeTracker.Clear();
+        (await _repasses.DoMesAsync(Inicio)).Single().Itens.Single(i => i.AtendimentoId == marta.Id)
+            .Motivo.Should().Be("Paga depois da apuração: entra no repasse de janeiro de 2027");
     }
 
     [Theory]

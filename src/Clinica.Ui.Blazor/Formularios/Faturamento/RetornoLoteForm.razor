@@ -12,12 +12,14 @@
 
   ⚠️ Glosa já registrada aparece pré-marcada E com o motivo dela: o WPF pré-marcava sem o
   motivo, e confirmar regravava a glosa com motivo vazio — apagando o que estava escrito.
+  D210 (dez/2026): e ela mantém a data e o prazo de recurso de antes — quem decide é o
+  RegistrarRetornoAsync; aqui só a frase do subtítulo diz isso a quem confirma.
 *@
 @inject IServiceScopeFactory Escopos
 @inject IHostDaTela Host
 
 <Modal Titulo="@($"Registrar retorno do lote nº {NumeroLote}")"
-       Subtitulo="Conforme o demonstrativo de análise da operadora, marque as guias GLOSADAS e informe o motivo. As demais serão consideradas aceitas. As glosas entram no Controle de glosas com o prazo de recurso correndo."
+       Subtitulo="Conforme o demonstrativo de análise da operadora, marque as guias GLOSADAS e informe o motivo. As demais serão consideradas aceitas. As glosas entram no Controle de glosas com o prazo de recurso correndo; a que já estava registrada mantém a data e o prazo, a não ser que a data deste retorno seja mais antiga."
        Largura="largo" AoFechar="AoFechar">
     <ChildContent>
         @if (_linhas is null)

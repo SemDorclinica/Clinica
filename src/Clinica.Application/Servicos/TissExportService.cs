@@ -37,7 +37,7 @@ public sealed class TissExportService
 
         foreach (var tipo in tiposUsados.Distinct().OrderBy(t => t))
             if (string.IsNullOrWhiteSpace(prestador.CodigoTuss(tipo)))
-                pendencias.Add($"Código TUSS de {tipo} não configurado (há guias desse tipo no lote).");
+                pendencias.Add($"Código TUSS de {RotulosEnum.De(tipo)} não configurado (há guias desse tipo no lote).");
 
         return pendencias;
     }
