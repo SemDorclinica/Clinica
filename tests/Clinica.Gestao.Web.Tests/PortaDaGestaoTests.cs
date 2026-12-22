@@ -329,7 +329,41 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         // trata como saída feita; e a página leva ao login.
         Assert.Equal(HttpStatusCode.Unauthorized, (await Pergunta()).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.SendAsync(Sair(Origem))).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await cliente.SendAsync(Pedido("/gestao/", s))).StatusCode);
+        var recarga = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, recarga.StatusCode);
+        // D188: quem recarrega a aba logo depois do Sair em outra aba lê que a sessão foi encerrada.
+        Assert.Equal("/profissional/?gestao=encerrada", recarga.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>
+    /// D188: só a sessão deste aparelho revogada há pouco diz "encerrada". Vencida, com o paciente, com a senha trocada,
+    /// revogada ontem, de outro aparelho ou de quem não tem a gestão: o convite para entrar, como antes (é ele que
+    /// permite ao portal dizer "Seu acesso não inclui a gestão").
+    /// </summary>
+    [Theory]
+    [InlineData("revogada agora", "encerrada")]
+    [InlineData("revogada ontem", "entrar")]
+    [InlineData("revogada, outro aparelho", "entrar")]
+    [InlineData("vencida", "entrar")]
+    [InlineData("paciente", "entrar")]
+    [InlineData("senha trocada", "entrar")]
+    [InlineData("sem a gestão", "entrar")]
+    public async Task O_login_diz_que_a_sessao_foi_encerrada_so_quando_foi(string caso, string destino)
+    {
+        long Ha(double minutos) => DateTimeOffset.UtcNow.AddMinutes(-minutos).ToUnixTimeMilliseconds();
+        var s = caso switch
+        {
+            "revogada ontem" => await Sessao(PerfilAcesso.Gerente, "revogada", Ha(24 * 60)),
+            "revogada agora" or "revogada, outro aparelho" => await Sessao(PerfilAcesso.Gerente, "revogada", Ha(1)),
+            "vencida" => await Sessao(PerfilAcesso.Gerente, expira: Ha(1)),
+            "paciente" => await Sessao(PerfilAcesso.Gerente, "paciente"),
+            "senha trocada" => await Sessao(PerfilAcesso.Gerente, senhaTrocada: true),
+            _ => await Sessao(PerfilAcesso.Enfermagem)
+        };
+        if (caso == "revogada, outro aparelho") s = (s.Token, "aparelho-alheio");
+        var r = await Cliente().SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Equal("/profissional/?gestao=" + destino, r.Headers.Location?.OriginalString);
     }
 
     [Fact]

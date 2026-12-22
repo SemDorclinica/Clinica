@@ -32,6 +32,24 @@ public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider rel
 
     public Task<Valida?> ReconferirAsync(string sessaoId, CancellationToken ct) => PorIdAsync(sessaoId, null, ct);
 
+    /// <summary>Por quanto tempo recarregar a página ainda conta como "a sessão acabou com a tela aberta".</summary>
+    private static readonly TimeSpan HaPouco = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// D188: o F5 na aba que ficou aberta depois do Sair em outra aba caía em "Entre para abrir a gestão", sem dizer
+    /// que a sessão tinha acabado. O Sair da gestão revoga a sessão e o cookie fica no navegador: se a sessão que ele
+    /// traz foi revogada há pouco (a revogação grava o instante em <c>ExpiraEm</c>), o login diz por que a tela caiu.
+    /// Sessão vencida, de outro aparelho, ou de quem não tem a gestão continua com o convite para entrar.
+    /// </summary>
+    public async Task<bool> EncerradaHaPoucoAsync(string? token, string? dispositivo, CancellationToken ct)
+    {
+        if (token?.Length != 64 || string.IsNullOrEmpty(dispositivo)) return false;
+        var id = ContratoTablet.Hash(token);
+        var desde = Agora - (long)HaPouco.TotalMilliseconds;
+        return await db.SessoesTablet.AsNoTracking()
+            .AnyAsync(x => x.Id == id && x.Dispositivo == dispositivo && x.Modo == "revogada" && x.ExpiraEm > desde, ct);
+    }
+
     private async Task<Valida?> PorIdAsync(string id, string? dispositivo, CancellationToken ct)
     {
         var s = await db.SessoesTablet.AsNoTracking()

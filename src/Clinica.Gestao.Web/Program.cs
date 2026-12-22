@@ -203,12 +203,16 @@ app.Use(async (ctx, next) =>
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
     catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or FormatException) { }
-    var valida = await ctx.RequestServices.GetRequiredService<SessaoDoPortalNaGestao>()
-        .ConferirAsync(ctx.Request.Cookies[CookiesDoPortal.Sessao], dispositivo, ctx.RequestAborted);
+    var portal = ctx.RequestServices.GetRequiredService<SessaoDoPortalNaGestao>();
+    var token = ctx.Request.Cookies[CookiesDoPortal.Sessao];
+    var valida = await portal.ConferirAsync(token, dispositivo, ctx.RequestAborted);
     if (valida is null)
     {
+        // Recarregou a página logo depois do Sair em outra aba (D188): o login diz que a sessão foi encerrada.
         if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
-            ctx.Response.Redirect(Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoSemSessao);
+            ctx.Response.Redirect(await portal.EncerradaHaPoucoAsync(token, dispositivo, ctx.RequestAborted)
+                ? Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoAoEncerrar
+                : Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoSemSessao);
         else
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
