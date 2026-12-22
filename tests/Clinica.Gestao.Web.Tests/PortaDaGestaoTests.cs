@@ -213,7 +213,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.Contains("A tela parou por um erro", html);
         Assert.Contains("id=\"erro-da-tela-recarregar\"", html);
         Assert.Contains("autostart=\"false\"", html);
-        Assert.Contains("src=\"inicio-da-gestao.js\"", html);
+        Assert.Contains("src=\"inicio-da-gestao.js?v=", html);
         Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);
     }
 
@@ -362,6 +362,72 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var r = await Cliente().SendAsync(Pedido("/gestao/_blazor/initializers", s, origem: null, accept: "*/*"));
         Assert.NotEqual(HttpStatusCode.Forbidden, r.StatusCode);
         Assert.NotEqual(HttpStatusCode.Unauthorized, r.StatusCode);
+    }
+
+    // ---------- D73 (#248): a folha única e o cache dos arquivos ----------
+
+    [Fact]
+    public async Task A_folha_de_estilo_chega_inteira_num_arquivo_so_e_na_mesma_ordem()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var r = await Cliente().SendAsync(Pedido("/gestao/css/clinica.css", s, accept: "text/css"));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("text/css", r.Content.Headers.ContentType?.MediaType);
+        var folha = await r.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("@import url", folha);
+
+        // Cada arquivo importado está lá, inteiro, na ordem do clinica.css (a ordem decide quem vence), e o corpo dele por último.
+        var ativos = new Microsoft.Extensions.FileProviders.ManifestEmbeddedFileProvider(typeof(Clinica.Ui.Blazor.Hospedagem.IHostDaTela).Assembly, "Ativos");
+        string Ler(string caminho) { using var l = new StreamReader(ativos.GetFileInfo(caminho).CreateReadStream()); return l.ReadToEnd(); }
+        var importados = System.Text.RegularExpressions.Regex.Matches(Ler("css/clinica.css"), "@import url\\(\"([^\"]+)\"\\)")
+            .Select(m => m.Groups[1].Value.StartsWith("../") ? m.Groups[1].Value[3..] : "css/" + m.Groups[1].Value).ToList();
+        Assert.True(importados.Count > 90);
+        var ate = 0;
+        foreach (var caminho in importados)
+        {
+            var onde = folha.IndexOf(Ler(caminho), ate, StringComparison.Ordinal);
+            Assert.True(onde >= 0, $"{caminho} não está na folha única, ou está fora da ordem");
+            ate = onde;
+        }
+        Assert.True(folha.IndexOf("*,*::before,*::after{box-sizing:border-box}", ate, StringComparison.Ordinal) > ate);
+    }
+
+    [Fact]
+    public async Task O_arquivo_versionado_fica_no_navegador_e_a_pagina_nunca()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var pagina = await Cliente().SendAsync(Pedido("/gestao/", s));
+        Assert.Contains("no-store", pagina.Headers.CacheControl!.ToString());
+        var html = await pagina.Content.ReadAsStringAsync();
+        var enderecos = System.Text.RegularExpressions.Regex.Matches(html, "(?:src|href)=\"([^\"]+\\.(?:css|js)[^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
+        // Sem contar quantos são: script novo na página entra sozinho na conferência, e sem a versão ele para aqui.
+        Assert.Contains(enderecos, e => e.StartsWith(ArquivosDaGestao.FolhaDeEstilo + "?v=", StringComparison.Ordinal));
+        Assert.Contains(enderecos, e => e.StartsWith(ArquivosDaGestao.ScriptDoBlazor + "?v=", StringComparison.Ordinal));
+        foreach (var e in enderecos)
+        {
+            Assert.Matches("\\?v=[0-9a-f]{16}$", e);
+            var r = await Cliente().SendAsync(Pedido("/gestao/" + e, s, accept: "*/*"));
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            Assert.Equal(System.Net.Http.Headers.CacheControlHeaderValue.Parse(ArquivosDaGestao.CacheDoVersionado), r.Headers.CacheControl);
+            // A porta continua na frente, e a recusa não fica guardada.
+            var semSessao = await Cliente().SendAsync(Pedido("/gestao/" + e, null, accept: "*/*"));
+            Assert.Equal(HttpStatusCode.Unauthorized, semSessao.StatusCode);
+            Assert.Contains("no-store", semSessao.Headers.CacheControl!.ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("/gestao/css/clinica.css")]                      // sem versão
+    [InlineData("/gestao/css/clinica.css?v=0000000000000000")]   // a versão de antes da publicação
+    [InlineData("/gestao/nao-existe.js?v=0000000000000000")]
+    [InlineData("/gestao/?v=0000000000000000")]
+    [InlineData("/gestao/sessao?v=0000000000000000")]
+    public async Task O_que_nao_e_o_arquivo_desta_versao_continua_sem_ficar_guardado(string endereco)
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var r = await Cliente().SendAsync(Pedido(endereco, s, accept: "*/*"));
+        Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
+        Assert.DoesNotContain("immutable", r.Headers.CacheControl!.ToString());
     }
 
     [Fact]

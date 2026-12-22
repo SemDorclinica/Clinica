@@ -65,7 +65,7 @@ leem. **CX:** na produção, onde há dado de paciente, nada muda; na homologaç
 | Camada | O que está no código |
 |---|---|
 | Entrada | **segundo fator opcional, com convite a cada login** até a pessoa ativar (decisão da direção, ver abaixo); TOTP pessoal (RFC 6238, um uso por código), 10 falhas (código ou recuperação) travam; limite por aparelho/origem; entrada pendente em cookie cifrado de 5 min; confiança no aparelho por pessoa, presa à versão da senha |
-| Navegador | CSP sem origem externa e sem script em linha; `frame-ancestors 'none'`; HSTS; `nosniff`; `no-store`; COOP/CORP same-origin; **nenhum CORS** (nem cabeçalho `Access-Control-*`) |
+| Navegador | CSP sem origem externa e sem script em linha; `frame-ancestors 'none'`; HSTS; `nosniff`; `no-store` em tudo, menos nos arquivos de estilo e script pedidos com a versão de agora (ver "A folha de estilo e os scripts"); COOP/CORP same-origin; **nenhum CORS** (nem cabeçalho `Access-Control-*`) |
 | WebSocket | o `/_blazor` só é aceito com `Origin` = `Gestao:Origem` (contra sequestro de WebSocket entre sites); mensagem de entrada limitada a 64 KB; arquivos sobem e descem por stream |
 | Servidor | só `/gestao` (o resto é 404); socket Unix que só o cloudflared alcança; systemd com usuário próprio, sem saída de rede, memória no teto; limite de 300 req/min por origem |
 | Banco | papel `clinica-gestao` só com DML (sem DDL, sem migration, dono de nada); auditoria só-acréscimo; **raízes do prontuário sem DELETE** para este papel (`deploy/gestao/papel-gestao.sql`); o papel do portal (`clinica-tablet`) recebe o mínimo nas tabelas novas |
@@ -77,6 +77,26 @@ uma política por linha repetiria, no banco, a régua que a aplicação já apli
 banco foi aplicada em nível de papel: privilégio mínimo por serviço, nada de DDL, auditoria
 só-acréscimo e as raízes do prontuário sem DELETE para o papel web. Se um dia existir dado por
 profissional que o gerente NÃO deva ver, aí uma política RLS por `ProfissionalId` passa a valer.
+
+## A folha de estilo e os scripts (D73, #248, dez/2026)
+
+Na homologação, a gestão abriu uma vez com a moldura sem desenho: logo gigante, menu e Sair em texto puro, até
+alguém recarregar. O `clinica.css` puxava mais de cem arquivos por `@import`, cada um era um pedido `no-store`
+pelo túnel, com uma ida ao banco na porta da sessão, e bastava um deles falhar.
+
+- **Um arquivo só.** `ArquivosDaGestao` junta os `@import` na subida, na mesma ordem. Um `@import` sem arquivo, ou
+  escrito fora do padrão `@import url("…");` no começo da linha, impede o serviço de subir, com o nome dele no erro.
+- **Endereço com a versão do conteúdo** (`css/clinica.css?v=…`): só ele sai com `private, max-age=31536000,
+  immutable`. Mudou o arquivo, muda o endereço. A versão velha, o arquivo sem versão, a página e qualquer
+  resposta com dado seguem `no-store`. Os scripts que uma tela importa sozinha (`./js/…`) também seguem.
+- **A porta continua na frente**: sem sessão, o arquivo é 401 e a recusa não fica guardada. Arquivo novo na
+  página entra por `@Arquivos.Endereco("…")`.
+- **Se a folha não chegar**, `inicio-da-gestao.js` pede de novo, até três vezes.
+
+**UX:** a tela abre sempre com o desenho certo, e a segunda abertura não baixa estilo nem script de novo. **DX:** nada
+muda para quem escreve a tela (um `.css` por tela, com o `@import` no `clinica.css`); os apps do computador continuam
+lendo os arquivos separados. **CX:** menos idas ao banco por abertura, e ninguém da clínica precisa saber que
+recarregar resolvia.
 
 ## O que fica de fora, e a tela diz
 

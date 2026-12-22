@@ -45,11 +45,11 @@ public sealed class DicaEErroDoCampoLidosTests : TestContext
 
     /// <summary>Quem liga o texto ao controle é o script: a página que não o carrega volta ao defeito em silêncio.</summary>
     [Theory]
-    [InlineData("src/Clinica.Ui.Blazor/Ativos/index.html")]
-    [InlineData("src/Clinica.Gestao.Web/Componentes/App.razor")]
-    [InlineData("tools/PreviaBlazor/Componentes/App.razor")]
-    public void Toda_pagina_que_hospeda_as_telas_carrega_o_script(string pagina)
-        => Ler(pagina).Should().Contain("<script src=\"js/campo-descrito.js\"></script>");
+    [InlineData("src/Clinica.Ui.Blazor/Ativos/index.html", "js/campo-descrito.js")]
+    [InlineData("src/Clinica.Gestao.Web/Componentes/App.razor", "@Arquivos.Endereco(\"js/campo-descrito.js\")")] // com a versão (D73)
+    [InlineData("tools/PreviaBlazor/Componentes/App.razor", "js/campo-descrito.js")]
+    public void Toda_pagina_que_hospeda_as_telas_carrega_o_script(string pagina, string endereco)
+        => Ler(pagina).Should().Contain($"<script src=\"{endereco}\"></script>");
 
     [Fact]
     public void O_script_procura_o_que_o_Campo_desenha()

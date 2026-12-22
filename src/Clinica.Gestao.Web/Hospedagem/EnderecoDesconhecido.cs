@@ -23,10 +23,11 @@ public static class EnderecoDesconhecido
             return;
         }
         ctx.Response.ContentType = "text/html; charset=utf-8";
-        await ctx.Response.WriteAsync(Pagina(ctx.Request.PathBase));
+        await ctx.Response.WriteAsync(Pagina(ctx.Request.PathBase,
+            ctx.RequestServices.GetRequiredService<ArquivosDaGestao>().Endereco(ArquivosDaGestao.FolhaDeEstilo)));
     }
 
-    private static string Pagina(PathString @base) => $$"""
+    private static string Pagina(PathString @base, string folha) => $$"""
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head>
@@ -34,7 +35,7 @@ public static class EnderecoDesconhecido
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             <meta name="robots" content="noindex,nofollow,noarchive" />
             <title>Endereço não encontrado · Clínica SemDor</title>
-            <link rel="stylesheet" href="{{@base}}/css/clinica.css" />
+            <link rel="stylesheet" href="{{@base}}/{{folha}}" />
         </head>
         <body>
             <main class="entrada entrada-tela">

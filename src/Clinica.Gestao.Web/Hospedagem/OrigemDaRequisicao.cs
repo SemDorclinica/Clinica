@@ -101,12 +101,13 @@ public static class LimiteDaGestao
             return;
         }
         ctx.Response.ContentType = "text/html; charset=utf-8";
-        await ctx.Response.WriteAsync(PaginaDeEspera(segundos), ct);
+        await ctx.Response.WriteAsync(PaginaDeEspera(segundos,
+            ctx.RequestServices.GetRequiredService<ArquivosDaGestao>().Endereco(ArquivosDaGestao.FolhaDeEstilo)), ct);
     }
 
     public const string TituloDaEspera = "A gestão está com muitos pedidos agora";
 
-    public static string PaginaDeEspera(int segundos) => $$"""
+    public static string PaginaDeEspera(int segundos, string folha) => $$"""
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head>
@@ -116,7 +117,7 @@ public static class LimiteDaGestao
             <meta http-equiv="refresh" content="{{segundos}}" />
             <base href="/gestao/" />
             <title>Aguarde · Clínica SemDor</title>
-            <link rel="stylesheet" href="css/clinica.css" />
+            <link rel="stylesheet" href="{{folha}}" />
         </head>
         <body>
             <main style="max-width:440px;margin:12vh auto 0;padding:0 16px">
