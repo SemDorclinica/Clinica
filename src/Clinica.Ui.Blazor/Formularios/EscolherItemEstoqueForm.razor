@@ -2,10 +2,11 @@
   ESCOLHER O ITEM (21/12/2026): a aba Movimentos do setor Estoque e compras lista os movimentos de TODOS os
   itens, e os formulários de movimento e de inventário são de UM item. Lançar movimento e Contar estoque passam
   por aqui primeiro: a pessoa acha o item pela mesma busca da aba Estoque (TelaDoEstoque.CasaBusca) e segue para
-  o formulário de sempre. Só os itens ativos: ninguém movimenta o que saiu de uso. Não grava nada.
+  o formulário de sempre. Só os itens ativos: ninguém movimenta o que saiu de uso. Não grava nada, e por isso o
+  × e o Esc fecham sem perguntar (D219, homologação de 21/12/2026): não há o que descartar.
 *@
 
-<Modal Titulo="@Titulo" Subtitulo="@Subtitulo" Largura="medio" AoFechar="AoFechar">
+<Modal Titulo="@Titulo" Subtitulo="@Subtitulo" Largura="medio" AoFechar="AoFechar" Alterado="false">
     <ChildContent>
         @if (Ativos.Count == 0)
         {
