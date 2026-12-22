@@ -103,13 +103,15 @@
 .rd-status.grupo-no-local,.rd-status.grupo-em-atendimento{background:var(--acento-suave);color:var(--acento)}
 .rd-status.grupo-atendido{background:var(--sucesso-suave);color:var(--sucesso-forte)}
 .rd-status.grupo-cancelado,.rd-status.grupo-faltou{background:var(--erro-suave);color:var(--erro-texto)}
-.rd-so-compacto{display:none}
+/* Dentro de .rd-paciente-texto de propósito: a classe sozinha perdia para o .secundario{display:block} global, e o
+   profissional aparecia duas vezes em tela larga (22/12/2026). */
+.rd-paciente-texto .rd-so-compacto{display:none}
 
 /* Janela estreita (1024 com a navegação): o profissional desce para debaixo do nome — o dado
    continua à vista e a largura volta para o nome e as ações. */
 @container (max-width:900px){
   .rd-col-prof{display:none}
-  .rd-so-compacto{display:block}
+  .rd-paciente-texto .rd-so-compacto{display:block}
   .rd-col-status{width:160px}
 }
 
