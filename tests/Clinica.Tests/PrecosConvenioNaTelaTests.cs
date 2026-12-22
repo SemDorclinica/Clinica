@@ -44,6 +44,28 @@ public class PrecosConvenioNaTelaTests
     }
 
     [Fact]
+    public void D212_cada_aviso_do_complemento_diz_o_que_falta_de_verdade()
+    {
+        const string cadastre = "Cadastre primeiro o preço da acupuntura";
+        const string nunca = "Nunca cadastre aqui o valor da sessão inteira.";
+
+        // Sem a acupuntura na tabela, é ela que falta, em qualquer convênio.
+        foreach (var convenio in new[] { "Petrobras", "UnimedPadrao" })
+            foreach (var semPreco in new decimal?[] { null, 0m })
+                PrecosConvenioNaTela.AvisoDoComplementoDaEletro(convenio, semPreco).Should().Contain(cadastre).And.EndWith(nunca);
+
+        // Com ela cadastrada, o que falta é o valor da sessão com eletro deste convênio.
+        foreach (var convenio in new[] { "Petrobras", "UnimedIntercambio" })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(convenio, 120.00m).Should()
+                .NotContain(cadastre).And.Contain("não tem o valor da sessão com eletro deste convênio").And.EndWith(nunca);
+
+        // A acupuntura que já alcança a sessão pede conferência, não cadastro.
+        foreach (var acupuntura in new[] { 350.00m, 380.00m })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", acupuntura).Should()
+                .NotContain(cadastre).And.Contain("confira o preço da acupuntura").And.EndWith(nunca);
+    }
+
+    [Fact]
     public void Linha_escreve_o_rotulo_do_enum_e_o_valor_em_pt_BR()
     {
         var p = new PrecoConvenio
