@@ -885,7 +885,8 @@ public sealed class RascunhoDeDocumento
 
         if (MostraCid)
         {
-            documento.Cid = Cid;
+            // O campo do laudo mostra maiúsculas (CSS); o papel sai como a tela mostra.
+            documento.Cid = MostraLaudo ? Cid?.ToUpperInvariant() : Cid;
             documento.CidAutorizado = CidAutorizado;
         }
 
