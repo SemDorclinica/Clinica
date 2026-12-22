@@ -151,13 +151,15 @@
                 // Só na conta a RECEBER: gravar o paciente num aluguel deixaria a
                 // inadimplência apontando para quem não deve nada.
                 pacienteId: ehSaida ? null : _paciente?.Id);
+            // Gravou: o formulário continua ocupado até quem abriu fechá-lo. Soltar aqui deixava o segundo clique do
+            // clique duplo, já na fila, anunciar a mesma conta outra vez (D223, homologação de 21/12/2026).
             await AoConcluir.InvokeAsync(ehSaida);
         }
         catch (Exception ex)
         {
+            _ocupado = false;
             Clinica.Application.Diagnostico.Registrar("Blazor — conta não pôde ser lançada", ex);
             _mensagem = FalhaNaTela.Frase(ex);
         }
-        finally { _ocupado = false; }
     }
 }
