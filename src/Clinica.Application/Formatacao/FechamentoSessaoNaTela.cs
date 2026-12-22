@@ -111,22 +111,29 @@ public static class FechamentoSessaoNaTela
     public static IReadOnlyList<FormaPagamento> Formas { get; } = Enum.GetValues<FormaPagamento>()
         .Where(f => f != FormaPagamento.Convenio).ToArray();
 
-    public const string TextoPacote =
-        "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. Sessão comprada já foi paga: não cobre de novo no caixa.";
+    private const string EscolhaDoPacote = "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. ";
+    private const string SessaoCompradaJaPaga = "Sessão comprada já foi paga: não cobre de novo no caixa.";
+
+    public const string TextoPacote = EscolhaDoPacote + SessaoCompradaJaPaga;
 
     /// <summary>
     /// A legenda do "Debitar pacote" (R34-D2, dez/2026): "já foi paga" só quando NADA falta receber do
     /// pacote. Vendido com "Cobrar depois", a sessão está no pacote e o dinheiro é o do pacote — cobrar de novo
     /// no caixa continua errado, mas dizer "paga" fazia o balcão esquecer o que o paciente ainda deve.
+    ///
+    /// <paramref name="jaDebitadoAMao"/> (D209, dez/2026): o pacote é o que a pessoa debitou na tela de Pacotes, que
+    /// pode não ser o que vence primeiro, e nada mais será debitado; fica só o aviso de não cobrar de novo.
     /// </summary>
-    public static string LegendaDoPacote(SaldoPacote? pacote) => pacote?.ValorAReceber switch
+    public static string LegendaDoPacote(SaldoPacote? pacote, bool jaDebitadoAMao = false)
     {
-        > 0m and var falta => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
-            + $"A sessão já está no pacote ({falta.ToString("C", PtBr)} a receber do pacote): não cobre de novo no caixa.",
-        null => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
-            + "A sessão já está no pacote: não cobre de novo no caixa.",
-        _ => TextoPacote
-    };
+        var escolha = jaDebitadoAMao ? "" : EscolhaDoPacote;
+        return escolha + pacote?.ValorAReceber switch
+        {
+            > 0m and var falta => $"A sessão já está no pacote ({falta.ToString("C", PtBr)} a receber do pacote): não cobre de novo no caixa.",
+            null => "A sessão já está no pacote: não cobre de novo no caixa.",
+            _ => SessaoCompradaJaPaga
+        };
+    }
 
     public const string TextoInsumos =
         "Sugerido a partir do que a última sessão gastou. Corrija o que for diferente; em branco não baixa nada.";
@@ -256,15 +263,19 @@ public static class FechamentoSessaoNaTela
     ///
     /// O PARTICULAR tem a frase dele (dez/2026, bateria leiga da homologação): "Particular · lançado no caixa"
     /// quando a entrada já está lá, ou "Particular." quando ainda não. Desde dez/2026 nenhuma das frases fala de guia.
+    ///
+    /// Com <paramref name="jaDebitadoAMao"/> (D209) o botão não debita: ele liga ao atendimento o débito que a tela de
+    /// Pacotes já fez hoje, o mesmo que o bloco do pacote diz (<see cref="JaDebitadoAMao"/>).
     /// </summary>
     public static string Resumo(bool temPacote, bool debitarPacote, bool gerarLancamento, bool ficaAReceber,
-        bool particular = false, bool jaNoCaixaSemForma = false)
+        bool particular = false, bool jaNoCaixaSemForma = false, bool jaDebitadoAMao = false)
     {
         var abertura = !particular ? "O atendimento já está registrado."
             : jaNoCaixaSemForma ? "Particular · lançado no caixa."
             : "Particular.";
         var partes = new List<string>();
-        if (temPacote && debitarPacote) partes.Add("debita 1 sessão do pacote");
+        if (temPacote && debitarPacote)
+            partes.Add(jaDebitadoAMao ? "liga a este atendimento o débito do pacote já feito hoje" : "debita 1 sessão do pacote");
         if (gerarLancamento)
             partes.Add(jaNoCaixaSemForma ? "grava como foi pago nessa mesma entrada"
                 : ficaAReceber ? "registra a sessão como A RECEBER, com vencimento"

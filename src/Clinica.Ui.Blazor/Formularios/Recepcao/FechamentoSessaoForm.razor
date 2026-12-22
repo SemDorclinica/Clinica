@@ -53,7 +53,7 @@
                         <label class="marcar"><input type="checkbox" @bind="_debitarPacote" disabled="@bloqueado" />Debitar 1 sessão do pacote</label>
                     }
                     <p class="rec-fech-detalhe">@FechamentoSessaoNaTela.RotuloDoPacote(p)</p>
-                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar)</p>
+                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar, p.PacoteJaDebitadoAMao)</p>
                 </div>
             }
 
@@ -155,7 +155,7 @@
 
             @if (!_concluida)
             {
-                <p class="rec-fech-resumo">@FechamentoSessaoNaTela.Resumo(p.TemPacote, _debitarPacote, _gerarLancamento, _ficaAReceber, p.EhParticular, jaNoCaixa)</p>
+                <p class="rec-fech-resumo">@FechamentoSessaoNaTela.Resumo(p.TemPacote, _debitarPacote, _gerarLancamento, _ficaAReceber, p.EhParticular, jaNoCaixa, p.PacoteJaDebitadoAMao)</p>
             }
 
             @if (_resultado is { TudoCerto: false } r)
