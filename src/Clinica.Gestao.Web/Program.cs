@@ -139,7 +139,15 @@ builder.Services.AddRateLimiter(o =>
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Critical);
 
+// Os arquivos de estilo e script, com a folha única e a versão no endereço (D73, #248).
+builder.Services.AddSingleton(sp => new ArquivosDaGestao(
+    new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos"),
+    sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+
 var app = builder.Build();
+var arquivos = app.Services.GetRequiredService<ArquivosDaGestao>();
+// Junta a folha já na subida: um @import sem arquivo impede o serviço de subir, em vez de abrir a tela sem estilo.
+arquivos.Endereco(ArquivosDaGestao.FolhaDeEstilo);
 
 app.UsePathBase("/gestao");
 // Só /gestao é deste processo: o túnel encaminha só esse caminho, e qualquer outro recebe 404 —
@@ -224,8 +232,22 @@ app.Use(async (ctx, next) =>
     await EnderecoDesconhecido.ResponderAsync(ctx, ctx.RequestServices.GetRequiredService<CatalogoDaGestao>());
 });
 
+// D73: o arquivo pedido com a versão de agora fica guardado no navegador; todo o resto segue no-store. Vem
+// depois da porta (o 401 nunca é guardado) e decide na saída, porque o Blazor escreve o cabeçalho do script dele.
+app.Use(async (ctx, next) =>
+{
+    if (arquivos.Versionado(ctx.Request))
+        ctx.Response.OnStarting(() =>
+        {
+            if (ctx.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status206PartialContent or StatusCodes.Status304NotModified)
+                ctx.Response.Headers.CacheControl = ArquivosDaGestao.CacheDoVersionado;
+            return Task.CompletedTask;
+        });
+    await next();
+});
+
 // As telas: os MESMOS arquivos embutidos que o BlazorWebView dos apps serve; e o script da gestão.
-app.UseStaticFiles(new StaticFileOptions { FileProvider = new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos") });
+app.UseStaticFiles(new StaticFileOptions { FileProvider = arquivos.Telas });
 app.UseStaticFiles();
 app.UseAntiforgery();
 
