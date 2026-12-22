@@ -650,7 +650,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         => tela.FindAll("section[aria-label='Por convênio'] tbody tr span.principal")
             .Count(s => s.TextContent.Trim() == NomeRepetido);
 
-    private static readonly DateOnly Hoje = DateOnly.FromDateTime(DateTime.Today);
+    private static readonly DateOnly Hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
 
     /// <summary>O botão da célula da grade de valores (médico × tipo), pelo nome que o leitor de tela lê.</summary>
     private static AngleSharp.Dom.IElement CelulaDe(IRenderedComponent<Raiz> tela, Profissional medico, string tipo)
@@ -711,7 +711,7 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         var paciente = new Paciente { Nome = $"Paciente {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
         await repo.AdicionarPacienteAsync(paciente);
         await repo.SalvarAsync();
-        await new AtendimentoService(repo).LancarAsync(paciente.Id, DateOnly.FromDateTime(DateTime.Today), ModalidadeAtendimento.AcupunturaSimples);
+        await new AtendimentoService(repo).LancarAsync(paciente.Id, Hoje, ModalidadeAtendimento.AcupunturaSimples);
     }
 
     private static List<AngleSharp.Dom.IElement> LinhasDosConvenios(IRenderedComponent<Raiz> tela)
