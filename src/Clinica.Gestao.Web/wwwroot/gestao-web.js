@@ -371,6 +371,32 @@ window.gestaoWeb = {
     const daTela = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].some(n => !doAviso(n)) : !doAviso(r.target);
     if (registros.some(daTela)) cliques.forEach(c => { c.mudou = true; });
   });
+
+  // Letra perdida ao digitar depressa (homologação da nova Gestão, 21/12/2026: "Teste da nova Gestão" gravou
+  // "Teste da nova Gestã"). O desenho de cada letra troca o endereço do evento no servidor; a letra que sai logo
+  // antes de o desenho anterior chegar vai ao endereço velho, e o servidor a recusa sem dizer nada na tela. Se foi
+  // a última, o campo mostra o texto inteiro e o servidor guarda o de antes. Recusou e ninguém mudou o campo
+  // depois: o evento sai de novo, já no endereço novo, e o Blazor relê o valor da tela. Três vezes no máximo.
+  const ultimos = new WeakMap(); // campo → { input: evento, change: evento }: o último de cada tipo que saiu
+  let repetindo = null;
+  const lembrar = (alvo, e) => {
+    const u = ultimos.get(alvo) || {};
+    if (u[e.type] === e) return;
+    u[e.type] = e;
+    e.repeticao = repetindo || 0;
+    ultimos.set(alvo, u);
+  };
+  const repetirRecusado = (alvo, e) => {
+    if (e.recusado) return; // o mesmo evento pode ir ao campo e à moldura do formulário: repete uma vez só
+    e.recusado = true;
+    if (e.repeticao >= 3) return;
+    setTimeout(() => {
+      if (caido || !alvo.isConnected || ultimos.get(alvo)[e.type] !== e) return;
+      repetindo = e.repeticao + 1;
+      try { alvo.dispatchEvent(new Event(e.type, { bubbles: true })); } finally { repetindo = null; }
+    }, 40);
+  };
+
   const soltarClique = clique => { cliques.delete(clique); if (!cliques.size) observador.disconnect(); };
 
   // Cada evento que o Blazor manda ao servidor passa pelo DispatchEventAsync de um DotNetObject do
@@ -382,10 +408,12 @@ window.gestaoWeb = {
     prototipo.invokeMethodAsync = function (metodo, ...argumentos) {
       const e = metodo === 'DispatchEventAsync' ? window.event : null;
       const alvo = e && e.target;
-      let respondeu = null;
+      let respondeu = null, recusou = null;
       if (alvo && (e.type === 'input' || e.type === 'change') && campo(alvo)) {
         despachou = true;
         const tipo = e.type, n = marcar(alvo, tipo);
+        lembrar(alvo, e);
+        recusou = () => repetirRecusado(alvo, e);
         respondeu = () => {
           const p = pendentes.get(alvo);
           if (!p || p[tipo] !== n) return;
@@ -397,9 +425,15 @@ window.gestaoWeb = {
         cliques.add(clique);
         observador.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
         respondeu = () => soltarClique(clique);
+        // O clique não se repete sozinho: só o aviso, e só se nada mudou na tela.
+        recusou = () => {
+          if (caido || !cliques.has(clique)) return;
+          soltarClique(clique);
+          if (!clique.mudou && alvo.isConnected) avisar('O clique não chegou. Clique de novo.');
+        };
       }
       const resposta = original.call(this, metodo, ...argumentos);
-      if (respondeu) Promise.resolve(resposta).then(respondeu, () => { /* sem resposta: a volta decide */ });
+      if (respondeu) Promise.resolve(resposta).then(respondeu, () => { if (!caido) recusou(); /* sem resposta na queda: a volta decide */ });
       return resposta;
     };
     rastreando = true;
