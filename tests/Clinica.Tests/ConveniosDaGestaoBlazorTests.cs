@@ -263,7 +263,8 @@ public sealed class ConveniosDaGestaoBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.Equal(primeira, regra.VigenteDe);
         var celula = CelulaDe(tela, medico, "Consulta");
         Assert.DoesNotContain("falta", celula.ClassList);
-        Assert.Contains("Amil 70,00", celula.ParentElement!.TextContent);
+        // O espaço entre o nome e o valor não quebra (D200).
+        Assert.Contains("Amil\u00A070,00", celula.ParentElement!.TextContent);
         Assert.Contains("+1 convênio", celula.GetAttribute("aria-label"));
     }
 
