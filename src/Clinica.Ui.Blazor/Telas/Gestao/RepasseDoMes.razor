@@ -295,6 +295,7 @@
     // A linha que está estornando: o botão diz "Estornando…" até a tela reler (homologação 21/12/2026: o diálogo fechava
     // e nada mudava por segundos, e a pessoa clicava de novo).
     private int? _estornando, _contaAPagar;
+    private bool _perguntandoEstorno;
     private (int ProfissionalId, string Profissional, TipoCodigo Tipo, IReadOnlyList<RegraRepasse> Regras)? _valor;
     private PrecoQueFaltaNoRepasse? _preco;
     private IReadOnlyList<LinhaDoRepasseDoMes>? _fechando;
@@ -443,15 +444,23 @@
 
     /// <summary>
     /// Desfaz o fechamento (RepasseService.CancelarApuracaoAsync), com a conta a pagar dele. A linha diz "Estornando…" e os
-    /// botões travam na hora; um segundo clique não grava duas vezes (homologação 21/12/2026).
+    /// botões travam na hora; um segundo clique não grava duas vezes (homologação 21/12/2026). O clique duplo chega antes de a
+    /// pergunta aparecer: a segunda entrava na fila e abria depois da primeira respondida (D227). A trava da pergunta não
+    /// desabilita o botão, para o foco poder voltar a ele no "Voltar".
     /// </summary>
     private async Task EstornarAsync(LinhaDoRepasseDoMes l, Clinica.Domain.Entities.RepasseApurado ap)
     {
         if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
-        if (_ocupado) return;
-        var motivo = await Dialogos.PerguntarTextoAsync("Estornar o repasse",
-            $"Por que o repasse de {l.Profissional} está sendo estornado? A conta a pagar dele é cancelada junto, e o mês volta a ficar aberto.",
-            confirmar: "Estornar", voltar: "Voltar", perigoso: true);
+        if (_ocupado || _perguntandoEstorno) return;
+        _perguntandoEstorno = true;
+        string? motivo;
+        try
+        {
+            motivo = await Dialogos.PerguntarTextoAsync("Estornar o repasse",
+                $"Por que o repasse de {l.Profissional} está sendo estornado? A conta a pagar dele é cancelada junto, e o mês volta a ficar aberto.",
+                confirmar: "Estornar", voltar: "Voltar", perigoso: true);
+        }
+        finally { _perguntandoEstorno = false; }
         if (string.IsNullOrWhiteSpace(motivo) || _ocupado) return;
         _ocupado = true;
         _estornando = l.ProfissionalId;
