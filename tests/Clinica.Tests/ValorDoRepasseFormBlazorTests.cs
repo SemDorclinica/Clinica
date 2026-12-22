@@ -5,9 +5,11 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
+using Clinica.Ui.Blazor.Componentes;
 using Clinica.Ui.Blazor.Formularios;
 using Clinica.Ui.Blazor.Hospedagem;
 using Microsoft.Data.Sqlite;
+using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -17,6 +19,7 @@ namespace Clinica.Tests;
 /// <summary>
 /// O formulário do valor do repasse (homologação do PR 112). D214: a recusa se lê bem. D226: salvar sem
 /// mudar nada só fecha. D225: a dica da especialidade em branco diz as exceções por convênio.
+/// D220: a recusa sai no campo errado, e o link da especialidade leva até a linha dela.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class ValorDoRepasseFormBlazorTests : IDisposable
@@ -137,7 +140,63 @@ public sealed class ValorDoRepasseFormBlazorTests : IDisposable
         Assert.Equal("segue 40,00", form.Find(campo).GetAttribute("placeholder"));
     }
 
+    [Fact]
+    public async Task D220_a_recusa_sai_no_campo_errado_que_recebe_o_foco_e_some_ao_digitar()
+    {
+        await ValorAsync(TipoCodigo.Consulta, 40m);
+        await ValorAsync(TipoCodigo.Consulta, 80m, "Petrobras");
+        using var ctx = Contexto();
+        // Aberto na consulta, com a exceção errada e a pessoa já na outra aba: a exceção da consulta.
+        var form = Abrir(ctx, TipoCodigo.Consulta);
+        const string campo = "input[aria-label='Valor Petrobras']";
+        form.Find(campo).Input("abc");
+        form.FindAll(".segmentado button").First(b => b.TextContent.Trim() == ValoresDoRepasseNaTela.Rotulo(TipoCodigo.ConsultaEspecialidade)).Click();
+        Assert.Empty(form.FindAll(campo));
+
+        Salvar(form);
+
+        Esperar(() => form.FindAll(campo).Count == 1 && Focos(ctx) > 0);
+        Assert.Equal("true", form.Find(campo).GetAttribute("aria-invalid"));
+        var erro = form.Find($"#{form.Find(campo).GetAttribute("aria-describedby")}");
+        Assert.Equal("Informe o valor de Petrobras em reais e centavos (ex.: 80,00).", erro.TextContent);
+        Assert.Single(form.FindAll(".campo-erro"));
+        FocoEm(ctx, form, "Valor Petrobras");
+
+        form.Find(campo).Input("85,00");
+        Assert.Empty(form.FindAll(".campo-erro"));
+        Assert.Null(form.Find(campo).GetAttribute("aria-invalid"));
+        Assert.Equal(0, _gravou);
+    }
+
+    [Fact]
+    public void D220_o_link_da_especialidade_rola_ate_a_linha_e_foca_o_valor_dela()
+    {
+        using var ctx = Contexto();
+        var form = Abrir(ctx, TipoCodigo.Consulta, "Geriatria");
+
+        Esperar(() => ctx.JSInterop.Invocations.Any(i => i.Identifier == "clinicaChat.rolarAte" && Equals(i.Arguments[0], "repasse-especialidade-Geriatria")));
+        Assert.Single(form.FindAll("#repasse-especialidade-Geriatria"));
+        FocoEm(ctx, form, "Valor da consulta de Geriatria");
+    }
+
     // ---------------------------------------------------------------------------------------- apoio
+
+    private const string Foco = "Blazor._internal.domWrapper.focus";
+
+    private static int Focos(TestContext ctx) => ctx.JSInterop.Invocations.Count(i => i.Identifier == Foco);
+
+    /// <summary>
+    /// O último foco pedido ao navegador foi para este campo (a janela, ao abrir, também pede o dela). A comparação é com a
+    /// referência guardada no próprio componente: o bUnit perde a do elemento a cada redesenho.
+    /// </summary>
+    private static void FocoEm(TestContext ctx, IRenderedComponent<ValorDoRepasseForm> form, string rotulo)
+        => Esperar(() =>
+        {
+            var campo = form.FindComponents<ValorOuPercentual>().Single(c => c.Instance.Rotulo == rotulo).Instance;
+            var elemento = (ElementReference)typeof(ValorOuPercentual)
+                .GetField("_campo", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(campo)!;
+            return ctx.JSInterop.Invocations.LastOrDefault(i => i.Identifier == Foco).Arguments is [ElementReference focado, ..] && focado.Id == elemento.Id;
+        });
 
     private async Task ValorAsync(TipoCodigo tipo, decimal valor, string? convenio = null)
     {

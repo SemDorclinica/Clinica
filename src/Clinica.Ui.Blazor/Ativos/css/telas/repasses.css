@@ -59,7 +59,9 @@
 .modal.gaveta > .modal-rodape{border-radius:0}
 .modal.gaveta .modal-corpo > *{flex-shrink:0}
 /* Reais ou percentual: o campo e a escolha na mesma linha. */
-.valor-ou-percentual{display:inline-flex;align-items:center;gap:var(--space-2);max-width:100%}
+.valor-ou-percentual{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);max-width:100%}
+/* A recusa ocupa a linha de baixo sem alargar o campo. */
+.valor-ou-percentual .campo-erro{flex:1 0 100%;width:0;min-width:100%}
 .valor-ou-percentual .campo{width:120px;flex:0 1 120px;min-width:80px}
 .valor-ou-percentual .segmentado{flex:none}
 .repasse-nota{font-size:var(--text-small-size);color:var(--texto-secundario);white-space:normal;max-width:180px}
