@@ -39,7 +39,7 @@ public class ClassesSoCompactoTests
     {
         var css = Css("telas/rec-dia.css");
         css.Should().Contain(".rd-paciente-texto .rd-so-compacto{display:none}");
-        Regex.IsMatch(css, @"@container \(max-width:900px\)\{\s*\.rd-col-prof\{display:none\}\s*\.rd-paciente-texto \.rd-so-compacto\{display:block\}")
+        Regex.IsMatch(css, @"@container \(max-width:1072px\)\{\s*\.rd-tabela \.rd-col-prof\{display:none\}\s*\.rd-paciente-texto \.rd-so-compacto\{display:block\}")
             .Should().BeTrue("na largura em que a coluna some, a linha sob o nome aparece");
     }
 }

@@ -107,13 +107,27 @@
    profissional aparecia duas vezes em tela larga (22/12/2026). */
 .rd-paciente-texto .rd-so-compacto{display:none}
 
-/* Janela estreita (1024 com a navegação): o profissional desce para debaixo do nome — o dado
-   continua à vista e a largura volta para o nome e as ações. */
-@container (max-width:900px){
-  .rd-col-prof{display:none}
+/* Janela estreita: o profissional desce para debaixo do nome — o dado continua à vista e a largura volta para o
+   nome e as ações. */
+@container (max-width:1072px){
+  .rd-tabela .rd-col-prof{display:none}
   .rd-paciente-texto .rd-so-compacto{display:block}
-  .rd-col-status{width:160px}
 }
+/* D194 (homologação do PR 112): em cartão de até 1072 px a tabela não cabe, o título "Ações" saía cortado e o ⋯ ficava pela
+   metade na borda. A linha fica em dois andares: a hora, o paciente e a situação em cima; as ações embaixo, à esquerda,
+   todas à vista e longe da bolinha do chat, com alvo de 48 px. */
+@media (min-width:641px){@container (max-width:1072px){
+  .rd-tabela.lista,.rd-tabela.lista > tbody{display:block;width:100%}
+  .rd-tabela.lista > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .rd-tabela.lista > tbody > tr{display:grid;grid-template-columns:calc(var(--space-12) * 2) minmax(0,3fr) minmax(0,2fr);
+    border-bottom:1px solid var(--borda)}
+  .rd-tabela.lista > tbody > tr:last-child{border-bottom:0}
+  .rd-tabela.lista > tbody > tr > td{width:auto;border-bottom:0;padding:var(--space-3) var(--space-4) var(--space-2) 0}
+  .rd-tabela.lista > tbody > tr > td.rd-col-hora{grid-row:1 / span 2;padding-left:var(--space-6);padding-right:var(--space-2)}
+  .rd-tabela.lista > tbody > tr > td.rd-col-acoes{grid-column:2 / -1;padding:0 var(--space-6) var(--space-3) 0;text-align:left}
+  .rd-tabela.lista td.rd-col-acoes .botoes-linha{max-width:100%;justify-content:flex-start}
+  .rd-tabela.lista td.rd-col-acoes .botao{min-width:var(--space-12);min-height:var(--space-12)}
+}}
 
 /* ---------- O menu "⋯" da linha ---------- */
 .rd-menu{position:relative;display:inline-flex}

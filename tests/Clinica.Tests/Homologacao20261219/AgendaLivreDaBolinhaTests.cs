@@ -27,6 +27,17 @@ public class AgendaLivreDaBolinhaTests
         chat.Should().Contain("body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.rec-dia{padding-right:calc(var(--space-6) + 56px + var(--space-2))}");
     }
 
+    // D194 (homologação do PR 112): a 768 e a 1024 a reserva tirava 88 px da tabela e cortava a coluna Ações. A reserva vale
+    // a partir de 1136 px; abaixo disso o cartão tem até 1072 px e a linha fica em dois andares, com as ações à esquerda.
+    [Fact]
+    public void Na_janela_media_a_linha_da_agenda_fica_em_dois_andares_sem_a_reserva()
+    {
+        Css("chat-equipe.css").Should().Contain("@media (min-width:1136px){body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.rec-dia{padding-right:");
+        var dia = Css("rec-dia.css");
+        dia.Should().Contain("@media (min-width:641px){@container (max-width:1072px){");
+        dia.Should().Contain(".rd-tabela.lista > tbody > tr > td.rd-col-acoes{grid-column:2 / -1;");
+    }
+
     [Fact]
     public void A_pagina_da_agenda_do_dia_e_a_que_ganha_a_reserva()
     {
