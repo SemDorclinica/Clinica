@@ -14,13 +14,34 @@
 .estoque .filtros .chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);flex:1 1 100%}
 
 /* As ações de cada item (21/12/2026): Movimentar e o menu Mais, com o nome de cada ação escrito. No toque, alvo de 48 px. */
-.estoque th.estoque-col-acoes{width:240px}
 .estoque td .botoes-linha{flex-wrap:nowrap}
 @media (min-width:641px) and (max-width:1180px){
-  .estoque th.estoque-col-acoes{width:270px}
   .estoque td .botoes-linha .botao{min-width:48px;min-height:48px}
 }
 @media (max-width:640px){.estoque td .botoes-linha{flex-wrap:wrap}}
+
+/* As colunas das tabelas do setor (D221, homologação do PR 112): largura por papel, e o nome fica com o resto. A das ações
+   tem a largura dos botões. */
+.estoque th.estoque-col-curta{width:calc(var(--space-16) + var(--space-12))}
+.estoque th.estoque-col-numero{width:calc(var(--space-10) * 3)}
+.estoque th.estoque-col-media{width:calc(var(--space-12) * 3)}
+.estoque th.estoque-col-larga{width:calc(var(--space-16) * 3)}
+.estoque th.estoque-col-justa{width:1%}
+
+/* Na janela média cada linha fica em dois andares (`tabela-media`, clinica.css), com a divisão de cada tabela. Nos
+   movimentos a data vem antes do item: em cima vai o item, e a data desce com os outros valores. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.estoque .estoque-itens > table.lista > tbody > tr > td:is(:nth-child(2),:nth-child(3),:nth-child(4)){grid-column:span 4}
+  .pagina.estoque .estoque-compras > table.lista > tbody > tr > td:is(:nth-child(4),:nth-child(6)){grid-column:span 3}
+  .pagina.estoque .estoque-compras > table.lista > tbody > tr > td:nth-child(5){grid-column:span 2}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:first-child{grid-area:auto / span 2}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:first-child::before{content:attr(data-rotulo)}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:nth-child(2){grid-area:1 / 1 / auto / span 6}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:nth-child(2)::before{content:none}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:nth-child(5){grid-column:span 4}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr > td:nth-child(6){grid-column:span 2}
+  .pagina.estoque .estoque-movimentos > table.lista > tbody > tr.linha-perda{background:var(--erro-suave)}
+}}
 
 /* Receber compra: uma linha por item da nota; no celular, um bloco por item. */
 .compra-itens{display:flex;flex-direction:column;gap:var(--space-3)}

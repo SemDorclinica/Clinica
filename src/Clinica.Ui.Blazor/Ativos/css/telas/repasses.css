@@ -82,6 +82,15 @@
 .repasse-acoes{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-1)}
 /* Na janela larga, "Fechar" e "Demonstrativo" lado a lado; no celular a tabela vira cartão e eles quebram. */
 @media (min-width:641px){.repasse-do-mes table.lista .repasse-acoes{flex-wrap:nowrap}.repasse-do-mes .repasse-acoes .botao{white-space:nowrap}}
+/* D221 (homologação do PR 112): na janela média a linha do profissional fica em dois andares (`tabela-media`, clinica.css).
+   O selo da situação e a conta a pagar levam três colunas da grade cada um, para caber numa linha. As sessões que abrem
+   embaixo têm sete colunas: com o respiro lateral menor, a do Repasse cabe inteira a 768 px. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.repasse-do-mes .tabela-rolagem > table.lista > tbody > tr > td:is(:nth-child(5),:nth-child(6)){grid-column:span 3}
+  .repasse-do-mes table.lista .repasse-acoes{flex-wrap:wrap}
+  .pagina.repasse-do-mes .repasse-detalhe table.lista :is(th,td){padding-left:var(--space-2);padding-right:var(--space-2)}
+}}
+.repasse-pendencia .link{text-align:left}
 .repasse-pagadores{margin-bottom:var(--space-3)}
 .fechar-previa tfoot td{border-top:1px solid var(--borda);font-weight:600}
 .fechar-previa.lista td.numero{white-space:nowrap}

@@ -613,23 +613,28 @@ td .selo{margin-left:0}
    Com `tabela-media` na .tabela-rolagem, em cartão de até 1000 px cada linha fica em dois andares: em cima, o nome e as
    ações; embaixo, os valores, cada um com o título da coluna (o `data-rotulo` do celular). Conta a largura do CARTÃO, não a
    da janela: vale também quando um painel abre ao lado. Doze colunas de grade: o último valor (a situação) leva quatro e os
-   outros, duas; a tela com outra divisão ajusta no próprio CSS. */
-.tabela-media{container:tabela / inline-size}
+   outros, duas; a tela com outra divisão ajusta no próprio CSS. O Repasse do mês (D221) entra pelo nome da página.
+   Com `so-estreita`, a tabela que cabe na janela de 1024 px continua tabela nela e só muda de forma até 900 px. */
+:is(.tabela-media,.repasse-do-mes .tabela-rolagem){container:tabela / inline-size}
+@media (min-width:901px){.tabela-media.so-estreita{container-name:none}}
 @media (min-width:641px){@container tabela (max-width:1000px){
-  .tabela-media > table.lista,.tabela-media > table.lista > tbody{display:block;width:100%}
-  .tabela-media > table.lista > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .tabela-media > table.lista > tbody > tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-2) var(--space-4);
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista,:is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody{display:block;width:100%}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--space-2) var(--space-4);
     padding:var(--space-3) var(--space-6);border-bottom:1px solid var(--borda)}
-  .tabela-media > table.lista > tbody > tr:last-child{border-bottom:0}
-  .tabela-media > table.lista > tbody > tr:where(:hover,:focus-within){background:var(--cinza-50)}
-  .tabela-media > table.lista > tbody > tr > td{grid-column:span 2;width:auto;padding:0;border:0;text-align:left;white-space:normal}
-  .tabela-media > table.lista > tbody > tr > td:nth-last-child(2){grid-column:span 4}
-  .tabela-media > table.lista > tbody > tr > td::before{content:attr(data-rotulo);display:block;color:var(--texto-secundario);
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr:last-child{border-bottom:0}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr:where(:hover,:focus-within){background:var(--cinza-50)}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td{grid-column:span 2;width:auto;padding:0;border:0;text-align:left;white-space:normal}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td:nth-last-child(2){grid-column:span 4}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td::before{content:attr(data-rotulo);display:block;color:var(--texto-secundario);
     font-size:var(--text-small-size);font-weight:500;line-height:1.5}
-  .tabela-media > table.lista > tbody > tr > td:first-child{grid-area:1 / 1 / auto / span 6}
-  .tabela-media > table.lista > tbody > tr > td:last-child{grid-area:1 / span 6 / auto / -1;text-align:right}
-  .tabela-media > table.lista > tbody > tr > td:is(:first-child,:last-child)::before{content:none}
-  .tabela-media > table.lista > tbody > tr > td:last-child .botao{min-width:var(--space-12);min-height:var(--space-12)}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td:first-child{grid-area:1 / 1 / auto / span 6}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td:last-child{grid-area:1 / span 6 / auto / -1;text-align:right}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td:is(:first-child,:last-child)::before{content:none}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td:last-child .botao{min-width:var(--space-12);min-height:var(--space-12)}
+  /* A linha que abre embaixo da outra (o detalhe, com `colspan`) ocupa a largura toda. */
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr:has(> td[colspan]){display:block;padding:0}
+  :is(.tabela-media,.repasse-do-mes .tabela-rolagem) > table.lista > tbody > tr > td[colspan]{display:block;padding:var(--space-2) var(--space-6) var(--space-3);text-align:left}
 }}
 
 /* ================================================================

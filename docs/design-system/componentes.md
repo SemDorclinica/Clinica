@@ -42,7 +42,7 @@ Template único (`TemplateBotaoBase`): hover/pressed por véu escuro sobreposto 
 `DataGrid` implícito: cabeçalho cinza-100 40px clicável com **seta de ordenação** (`SortDirection`), linhas 36px alternadas, hover cinza, seleção azul-suave, virtualização de linhas ativa. Ações por linha com `BotaoAcaoGrid*`. Não envolver DataGrid em ScrollViewer (quebra a virtualização).
 
 - `ListaCartoes` + `ItemLista` (ListBox/ListBoxItem): listagem em cartões, para quando a linha precisa de retrato e de duas linhas de texto e a grade fica apertada (lista de Pacientes). Cada item é um cartão de raio 8 com hover e seleção; a virtualização do ListBox continua ativa.
-- Web, `tabela-media` na `.tabela-rolagem` (`clinica.css`): a tabela larga na janela média. Em cartão de até 1000 px a linha fica em dois andares, o nome e as ações em cima e os valores embaixo, cada um com o título da coluna. Cabe tudo sem rolar para o lado, com alvo de 48 px nas ações. Até 640 px vale o cartão do celular. Em uso em Contas.
+- Web, `tabela-media` na `.tabela-rolagem` (`clinica.css`): a tabela larga na janela média. Em cartão de até 1000 px a linha fica em dois andares, o nome e as ações em cima e os valores embaixo, cada um com o título da coluna. Cabe tudo sem rolar para o lado, com alvo de 48 px nas ações. Até 640 px vale o cartão do celular. Com `so-estreita`, a tabela que cabe na janela de 1024 px continua tabela nela e só muda de forma até 900 px. Em uso em Contas, no Repasse do mês e no Estoque (Movimentos; com `so-estreita`, Estoque, Compras e Materiais dos atendimentos).
 
 ## Navegação (`Navegacao.xaml`)
 
