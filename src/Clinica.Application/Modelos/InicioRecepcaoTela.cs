@@ -70,9 +70,19 @@ public static class InicioRecepcaoTela
     {
         var e = $"{encaixes} {(encaixes == 1 ? "encaixe" : "encaixes")}";
         return percentualOcupado is { } p
-            ? $"{Math.Round(p).ToString("0", PtBr)}% da agenda ocupada · {e}"
+            ? $"{PercentualOcupado(p)} da agenda ocupada · {e}"
             : $"{e} · ocupação não medida (faltam os horários de trabalho dos profissionais)";
     }
+
+    /// <summary>
+    /// "62%" — a ocupação num arredondamento SÓ (22/12/2026: com 0,5% o cartão dizia "0% da agenda ocupada", porque
+    /// Math.Round arredonda a metade para o par, e a barra logo abaixo dizia "1%"). A metade sobe, como no "P0".
+    /// </summary>
+    public static string PercentualOcupado(decimal percentual)
+        => $"{Math.Round(percentual, MidpointRounding.AwayFromZero).ToString("0", PtBr)}%";
+
+    /// <summary>O mesmo texto, da fração que a barra desenha (0 a 1).</summary>
+    public static string PercentualOcupado(double fracao) => PercentualOcupado(Math.Round((decimal)fracao * 100m, 4));
 
     /// <summary>A fração da barra de ocupação (0 a 1); nula quando não há horário de atendimento.</summary>
     public static double? FracaoOcupada(decimal? percentualOcupado)

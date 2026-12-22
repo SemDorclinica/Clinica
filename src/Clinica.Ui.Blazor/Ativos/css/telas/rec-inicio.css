@@ -11,7 +11,8 @@
 @media (max-width:1180px){.rec-inicio-corpo{grid-template-columns:minmax(0,1fr) 300px}}
 @media (max-width:980px){.rec-inicio-corpo{grid-template-columns:1fr}}
 
-.rec-inicio .rec-titulo{padding:var(--space-4) var(--space-6) var(--space-3);margin:0;align-items:center;border-bottom:1px solid var(--borda)}
+/* A mesma altura nos dois cartões: o do balcão não tem botão no título e ficava mais baixo, espremido contra a borda. */
+.rec-inicio .rec-titulo{padding:var(--space-4) var(--space-6);min-height:64px;box-sizing:border-box;margin:0;align-items:center;border-bottom:1px solid var(--borda)}
 .rec-inicio .rec-titulo-texto{display:flex;align-items:center;gap:var(--space-2);min-width:0}
 .rec-inicio .rec-titulo .selo{margin-left:0}
 
@@ -51,7 +52,8 @@
 }
 
 /* ---------- O que resolver no balcão ---------- */
-.rec-itens{list-style:none;margin:0;padding:var(--space-2)}
+/* 12 px aqui + 12 px do item = os 24 px do título: ícone e título começam na mesma linha. */
+.rec-itens{list-style:none;margin:0;padding:var(--space-2) var(--space-3)}
 .rec-item{display:flex;align-items:center;gap:var(--space-3);width:100%;padding:var(--space-3);border:0;border-radius:var(--radius-control);
   background:transparent;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .rec-item:hover{background:var(--superficie-hover)}

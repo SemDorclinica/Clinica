@@ -53,7 +53,7 @@
             <Kpi Rotulo="Agendados hoje" Valor="@_agendados" Icone="calendario" Nota="@_agendadosDetalhe" Dica="@InicioRecepcaoTela.DicaAgendados">
                 @if (_fracaoOcupada is { } f)
                 {
-                    <div class="trilho rec-ocupacao" role="img" aria-label="Quanto da agenda de hoje está ocupado: @Formato.Porcentagem(f)">
+                    <div class="trilho rec-ocupacao" role="img" aria-label="Quanto da agenda de hoje está ocupado: @InicioRecepcaoTela.PercentualOcupado(f)">
                         <i style="width:@((f * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></i>
                     </div>
                 }

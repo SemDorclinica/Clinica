@@ -56,10 +56,9 @@
             }
         </div>
         <div class="rd-situacoes" role="group" aria-label="Situação — clique para filtrar">
-            @foreach (var (chave, rotulo) in AgendaDoDiaNaTela.Situacoes)
+            @foreach (var (chave, rotulo, n) in AgendaDoDiaNaTela.SituacoesNaTela(_recorte.Contagens, _filtro.Situacao))
             {
-                var n = _recorte.Contagens.TryGetValue(chave, out var c) ? c : 0;
-                <button type="button" class="rd-pilula grupo-@chave" aria-pressed="@Bool(_filtro.Situacao == chave)"
+                <button type="button" @key="chave" class="rd-pilula grupo-@chave" aria-pressed="@Bool(_filtro.Situacao == chave)"
                         @onclick="() => EscolherSituacao(chave)" title="@(chave == "todos" ? "Todas as situações" : $"Mostrar só: {rotulo}")">
                     @if (chave != "todos") { <i class="rd-ponto"></i> }
                     <span>@rotulo</span><b>@n</b>

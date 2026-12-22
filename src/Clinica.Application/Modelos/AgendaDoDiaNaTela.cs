@@ -355,6 +355,15 @@ public static class AgendaDoDiaNaTela
     /// <summary>
     /// As respostas ao LEMBRETE, para a secretária correr atrás assim que abre o dia: quem
     /// avisou que não vem (remarcar e liberar o horário), quem foi avisado e não respondeu
+    /// <summary>
+    /// As pílulas que aparecem no topo (22/12/2026): situação com ZERO sai ("Substituídos 0" só ocupa lugar), menos
+    /// "Todos" e a que está escolhida, que precisa continuar à vista para a pessoa poder desmarcá-la.
+    /// </summary>
+    public static IEnumerable<(string Chave, string Rotulo, int Quantos)> SituacoesNaTela(
+        IReadOnlyDictionary<string, int> contagens, string escolhida)
+        => Situacoes.Select(s => (s.Chave, s.Rotulo, Quantos: contagens.TryGetValue(s.Chave, out var n) ? n : 0))
+            .Where(s => s.Quantos > 0 || s.Chave == "todos" || s.Chave == escolhida);
+
     /// (ligar) e quem confirmou. A palavra é a do selo da linha — <c>SeloDaLista</c> — e só
     /// conta quem ainda VEM (o selo só existe em AGUARDANDO), então o número nunca inclui
     /// quem já chegou.
