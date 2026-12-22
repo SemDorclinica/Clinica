@@ -213,11 +213,11 @@ public sealed class ModuloFinanceiro : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
         },
         // Regras de repasse (nov/2026): sem linha própria no menu. Desde 21/12/2026 as regras moram no
-        // Repasse do mês (uma tela, uma porta) e a chave antiga abre a MESMA tela. `Oculto` não bloqueia a
+        // Repasse do mês (uma tela, uma porta) e a chave antiga abre a MESMA tela, com o nome dela (D217). `Oculto` não bloqueia a
         // rota: o NavegarAsync de quem ainda a chama continua abrindo.
         new ItemMenuModulo
         {
-            Chave = ChaveRepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChaveRepasseMedico, Rotulo = "Repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         // Valores do repasse (21/12/2026): a grade saiu da tela Repasse e virou tela própria. Aqui ela não ocupa

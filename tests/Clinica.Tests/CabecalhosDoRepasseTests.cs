@@ -38,6 +38,19 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
     }
 
     /// <summary>
+    /// D217 (homologação de 21/12/2026): quem abre o endereço antigo lê o nome da tela de hoje. "Regras de repasse" era a
+    /// tela que saiu.
+    /// </summary>
+    [Fact]
+    public void A_chave_antiga_das_regras_tem_o_nome_da_tela_que_ela_abre()
+    {
+        var antigo = Catalogo("catalogo-gestao.json").EnumerateArray().SelectMany(a => a.GetProperty("itens").EnumerateArray())
+            .Where(i => i.GetProperty("chave").GetString() == "repasse-medico").Select(i => i.GetProperty("rotulo").GetString()).ToList();
+        Assert.NotEmpty(antigo);
+        Assert.All(antigo, r => Assert.Equal("Repasse", r));
+    }
+
+    /// <summary>
     /// Nova Gestão (21/12/2026): os valores viraram uma aba. A chave antiga das regras saiu do catálogo v2 e o endereço
     /// salvo abre os valores, que é o que ela mostrava; o repasse do mês continua na chave dele.
     /// </summary>
@@ -52,13 +65,25 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
             Catalogo("catalogo-gestao-v2.json")[0].GetProperty("substituidas").GetProperty("repasse-medico").GetString());
     }
 
-    [Fact]
-    public void O_titulo_e_Repasse_do_mes_e_o_sobretitulo_diz_o_setor()
+    /// <summary>
+    /// D202 (homologação de 21/12/2026): fora da v2 não existe setor Equipe. Quem abria pelo menu Financeiro lia
+    /// "Equipe · Repasse" e achava que tinha caído em outra tela.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), "Repasse do mês")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), null)]
+    public void Fora_da_v2_o_sobretitulo_diz_Financeiro(Type tela, string? esperado)
     {
-        var (sobretitulo, titulo) = Abrir(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes));
-        Assert.Equal("Repasse do mês", titulo);
-        Assert.Equal("Equipe · Repasse", sobretitulo);
+        var (sobretitulo, titulo) = Abrir(tela);
+        if (esperado is not null) Assert.Equal(esperado, titulo);
+        Assert.Equal("Financeiro · Repasse", sobretitulo);
     }
+
+    [Theory]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes))]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse))]
+    public void Na_v2_o_sobretitulo_diz_o_setor_da_barra(Type tela)
+        => Assert.Equal("Equipe e repasse", Abrir(tela, setor: "Equipe e repasse").Sobretitulo);
 
     /// <summary>As telas do catálogo: chave e componente que ela abre.</summary>
     private static Dictionary<string, string?> Itens(string arquivo)
@@ -72,7 +97,7 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
         return JsonDocument.Parse(File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Gestao.Web", arquivo))).RootElement;
     }
 
-    private (string Sobretitulo, string Titulo) Abrir(Type tipo)
+    private (string Sobretitulo, string Titulo) Abrir(Type tipo, string? setor = null)
     {
         using var ctx = new TestContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -85,7 +110,11 @@ public sealed class CabecalhosDoRepasseTests : IClassFixture<BancoDasTelas>, IDi
         ctx.Services.AddDbContext<ClinicaDbContext>(o => o.UseSqlite(_banco.Conexao));
         ctx.Services.AddTelasBlazor();
         ctx.Services.AddSingleton<IHostDaTela, HostDoTeste>();
-        var tela = ctx.RenderComponent<Raiz>(p => p.Add(r => r.Tela, tipo));
+        var tela = ctx.RenderComponent<Raiz>(p =>
+        {
+            p.Add(r => r.Tela, tipo);
+            if (setor is not null) p.AddCascadingValue(CabecalhoPagina.SetorDaNavegacao, setor);
+        });
         tela.WaitForAssertion(() => Assert.NotEmpty(tela.FindAll(".cabecalho h1")), TimeSpan.FromSeconds(20));
         return (tela.Find(".cabecalho .sobretitulo").TextContent.Trim(), tela.Find(".cabecalho h1").TextContent.Trim());
     }

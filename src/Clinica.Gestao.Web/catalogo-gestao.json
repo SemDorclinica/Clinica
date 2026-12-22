@@ -2036,7 +2036,7 @@
    },
    {
     "chave": "repasse-medico",
-    "rotulo": "Regras de repasse",
+    "rotulo": "Repasse",
     "descricao": null,
     "oculto": true,
     "requer": [

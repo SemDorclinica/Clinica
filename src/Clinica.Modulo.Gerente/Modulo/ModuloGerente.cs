@@ -310,10 +310,10 @@ public sealed class ModuloGerente : IModuloApp
         },
         // Regras de repasse (nov/2026; até o D99 se chamava "Repasse médico"): OCULTA, sem aba em composto nenhum
         // desde 21/12/2026 — as regras moram no Repasse do mês (uma tela, uma porta), e a chave antiga abre a
-        // MESMA tela. O Financeiro publica a mesma chave; no Gerente Geral a dedupe mantém uma.
+        // MESMA tela, com o nome dela (D217). O Financeiro publica a mesma chave; no Gerente Geral a dedupe mantém uma.
         new ItemMenuModulo
         {
-            Chave = ChavesSuite.RepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChavesSuite.RepasseMedico, Rotulo = "Repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo

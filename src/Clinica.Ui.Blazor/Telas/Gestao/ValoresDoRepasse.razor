@@ -11,7 +11,7 @@
 @inherits TelaBase
 
 <div class="pagina repasse-valores-tela @(Carregando && _grade is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Equipe · Repasse" Titulo="Valores do repasse"
+    <CabecalhoPagina Sobretitulo="Financeiro · Repasse" Titulo="Valores do repasse"
                      Subtitulo="Quanto cada profissional recebe por atendimento, em reais ou em percentual do produzido.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
