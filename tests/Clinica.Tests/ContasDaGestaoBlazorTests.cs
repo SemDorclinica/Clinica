@@ -85,14 +85,15 @@ public sealed class ContasDaGestaoBlazorTests : IDisposable
     }
 
     [Fact]
-    public void Hoje_troca_o_periodo_sem_reler_e_leva_para_conferir()
+    public async Task Hoje_troca_o_periodo_sem_reler_e_leva_para_conferir()
     {
         Semear(new LancamentoFinanceiro
             { Tipo = TipoLancamento.Saida, Valor = 4321m, Data = Hoje, DataVencimento = Hoje.AddDays(60), Descricao = "IPTU" });
         var tela = _ctx.RenderComponent<ContasHoje>();
 
         tela.WaitForAssertion(() => tela.Find(".dinheiro-lado.sai .total").TextContent.Should().NotContain("4.321"), Prazo);
-        Botao(tela, "Próximos 90 dias").Click();
+        // Na fila da tela: fora dela o Click volta antes de a tela, ainda ocupada, atender (CI 21/12/2026).
+        await tela.InvokeAsync(() => Botao(tela, "Próximos 90 dias").Click());
         tela.Find(".dinheiro-lado.sai .total").TextContent.Should().Contain("4.321,00");
         Botao(tela, "Fechar").Click();
         tela.WaitForAssertion(() => _host.Chaves.Should().Equal("contas-conferir"), Prazo);
