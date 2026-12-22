@@ -19,13 +19,14 @@ tbody tr td{transition:background-color var(--duracao-normal) var(--ease-padrao)
 
 /* ===== QA de design #63, rodada 2 (18/12/2026) — só no menu novo (a moldura marca .navegacao-v2) ===== */
 
-/* O botão do chat não cobre mais o canto da página: ele fica menor, encostado na borda, e a página reserva a
-   coluna dele à direita. Assim o card "Não vêm ou sem resposta" (Mesa) e a lixeira (Estoque, Equipe) ficam livres. */
+/* O botão do chat não cobre mais o canto da página: ele fica menor, encostado na borda, e a página larga reserva a
+   coluna dele à direita. Até 1024 px a reserva deixava a margem da direita com o dobro da esquerda (D222, homologação do
+   PR 112): lá a folga de baixo da página basta para o fim da lista. Assim o card "Não vêm ou sem resposta" (Mesa) e a lixeira (Estoque, Equipe) ficam livres. */
 body:has(.navegacao-v2) .chat-flutuante{right:var(--space-2)}
 body:has(.navegacao-v2) .chat-flutuante .chat-bola{width:48px;height:48px}
 body:has(.navegacao-v2) .chat-flutuante .chat-bola svg.icone{width:22px;height:22px}
 body:has(.navegacao-v2) .chat-flutuante .chat-contador{top:-6px;right:-6px}
-body:has(.navegacao-v2):has(.chat-flutuante) .pagina{padding-right:calc(48px + var(--space-4))}
+@media (min-width:1025px){body:has(.navegacao-v2):has(.chat-flutuante) .pagina{padding-right:calc(48px + var(--space-4))}}
 
 /* Ação de linha com área de toque de 48 px (o botão mini continua pequeno nas barras e nos rodapés dos pop-outs). */
 body:has(.navegacao-v2) table.lista td .botoes-linha .botao,
