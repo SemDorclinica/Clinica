@@ -1,0 +1,131 @@
+using Bunit;
+using Clinica.Application;
+using Clinica.Application.Servicos;
+using Clinica.Domain;
+using Clinica.Domain.Entities;
+using Clinica.Infrastructure;
+using Clinica.Ui.Blazor.Formularios;
+using Clinica.Ui.Blazor.Hospedagem;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Clinica.Tests;
+
+/// <summary>
+/// O formulário do valor do repasse (homologação do PR 112). D214: a recusa se lê bem.
+/// </summary>
+[Collection(ColecaoDiagnostico.Nome)]
+public sealed class ValorDoRepasseFormBlazorTests : IDisposable
+{
+    private static readonly TimeSpan Prazo = TimeSpan.FromSeconds(20);
+    private static readonly DateOnly Mes = new(HoraDaClinica.Agora().Year, HoraDaClinica.Agora().Month, 1);
+    private readonly SqliteConnection _conexao = new("Data Source=:memory:");
+    private readonly Profissional _medica = new() { Nome = "Dra. Helena Fictícia", Ativo = true };
+    private int _gravou, _fechou;
+
+    public ValorDoRepasseFormBlazorTests()
+    {
+        var ptBr = new System.Globalization.CultureInfo("pt-BR");
+        System.Globalization.CultureInfo.CurrentCulture = ptBr;
+        System.Globalization.CultureInfo.CurrentUICulture = ptBr;
+        _conexao.Open();
+        using var db = Banco();
+        db.Database.EnsureCreated();
+        var gerente = new UsuarioSistema
+        {
+            Nome = "Gestão fictícia", Login = "gestao.repasse", Perfil = PerfilAcesso.Gerente,
+            SenhaHash = "-", SenhaSalt = "-", Ativo = true, DeveTrocarSenha = false
+        };
+        db.Add(gerente);
+        db.Add(_medica);
+        db.SaveChanges();
+        new SessaoUsuario().Entrar(gerente);
+    }
+
+    public void Dispose()
+    {
+        new SessaoUsuario().Entrar(new UsuarioSistema());
+        _conexao.Dispose();
+    }
+
+    [Fact]
+    public async Task D214_letras_no_valor_padrao_e_na_excecao_dao_frases_que_se_leem()
+    {
+        await ValorAsync(TipoCodigo.Acupuntura, 40m);
+        await ValorAsync(TipoCodigo.Acupuntura, 80m, "Petrobras");
+        using var ctx = Contexto();
+        var form = Abrir(ctx, TipoCodigo.Acupuntura);
+
+        form.Find("input[aria-label='Valor padrão']").Input("abc");
+        Salvar(form);
+        Esperar(() => form.Markup.Contains("Informe o valor padrão em reais e centavos (ex.: 80,00)."));
+        Assert.DoesNotContain("valor de valor", form.Markup);
+
+        form.Find("input[aria-label='Valor padrão']").Input("40,00");
+        form.Find("input[aria-label='Valor Petrobras']").Input("abc");
+        Salvar(form);
+        Esperar(() => form.Markup.Contains("Informe o valor de Petrobras em reais e centavos (ex.: 80,00)."));
+        Assert.Equal(0, _gravou);
+    }
+
+    // ---------------------------------------------------------------------------------------- apoio
+
+    private async Task ValorAsync(TipoCodigo tipo, decimal valor, string? convenio = null)
+    {
+        using var db = Banco();
+        await new RepasseService(new ClinicaRepositorio(db)).DefinirValorAsync(_medica.Id, tipo, convenio, valor, Mes, "teste");
+    }
+
+    private List<RegraRepasse> Regras()
+    {
+        using var db = Banco();
+        return db.RegrasRepasse.AsNoTracking().Where(r => r.ProfissionalId == _medica.Id).ToList();
+    }
+
+    private IRenderedComponent<ValorDoRepasseForm> Abrir(TestContext ctx, TipoCodigo tipo, string? especialidade = null)
+    {
+        var form = ctx.RenderComponent<ValorDoRepasseForm>(p => p
+            .Add(x => x.ProfissionalId, _medica.Id)
+            .Add(x => x.Profissional, _medica.Nome)
+            .Add(x => x.Tipo, tipo)
+            .Add(x => x.Mes, Mes)
+            .Add(x => x.Regras, Regras())
+            .Add(x => x.Especialidade, especialidade)
+            .Add(x => x.AoConcluir, () => { _gravou++; })
+            .Add(x => x.AoFechar, () => { _fechou++; }));
+        Esperar(() => form.FindAll(".esqueleto").Count == 0 && form.FindAll(".modal-corpo input").Count > 0);
+        return form;
+    }
+
+    private static void Salvar(IRenderedComponent<ValorDoRepasseForm> form) => form.Find(".modal-rodape button.botao.primario").Click();
+
+    private ClinicaDbContext Banco() => new(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conexao).Options);
+
+    private TestContext Contexto()
+    {
+        var ctx = new TestContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddClinica("Host=teste;Database=teste");
+        foreach (var d in ctx.Services.Where(d =>
+                     d.ServiceType == typeof(DbContextOptions<ClinicaDbContext>) ||
+                     d.ServiceType == typeof(DbContextOptions) ||
+                     d.ServiceType == typeof(ClinicaDbContext)).ToList())
+            ctx.Services.Remove(d);
+        ctx.Services.AddDbContext<ClinicaDbContext>(o => o.UseSqlite(_conexao));
+        ctx.Services.AddTelasBlazor();
+        return ctx;
+    }
+
+    private static void Esperar(Func<bool> condicao)
+    {
+        var prazo = DateTime.UtcNow + Prazo;
+        while (DateTime.UtcNow < prazo)
+        {
+            if (condicao()) return;
+            Thread.Sleep(50);
+        }
+        throw new TimeoutException("A condição não aconteceu a tempo.");
+    }
+}

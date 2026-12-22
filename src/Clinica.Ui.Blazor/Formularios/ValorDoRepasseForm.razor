@@ -328,14 +328,15 @@
         g.NovoEmPercentual = false;
     }
 
-    private static decimal? Ler(string? texto, string onde, bool emPercentual)
+    /// <summary><paramref name="deQuem"/> nulo é o valor padrão da célula (<see cref="ValorDoRepasseNoFormulario.Recusa"/>).</summary>
+    private static decimal? Ler(string? texto, string? deQuem, bool emPercentual)
     {
         if (string.IsNullOrWhiteSpace(texto)) return null;
         if (emPercentual)
             return LeituraDeValores.TentarLerDecimal(texto, out var p) && p > 0m && p <= 100m ? p
-                : throw new InvalidOperationException($"Informe o percentual de {onde}, de 0 a 100 (ex.: 35).");
+                : throw new InvalidOperationException(ValorDoRepasseNoFormulario.Recusa(deQuem, emPercentual));
         if (!LeituraDeValores.TentarLerDecimal(texto, out var valor) || valor <= 0m)
-            throw new InvalidOperationException($"Informe o valor de {onde} em reais e centavos (ex.: 80,00).");
+            throw new InvalidOperationException(ValorDoRepasseNoFormulario.Recusa(deQuem, emPercentual));
         return valor;
     }
 
@@ -348,9 +349,9 @@
         var lote = new List<ValorDaCelulaNoLote>();
         foreach (var g in Todos())
         {
-            var onde = g.Sufixo.Length == 0 ? "valor padrão" : g.Nome;
+            var deQuem = g.Sufixo.Length == 0 ? null : g.Nome;
             // Em branco só TIRA o valor que a célula mostra: a regra antiga (sem tipo) não é dela.
-            if (Ler(g.Padrao, onde, g.EmPercentual) is { } padrao) lote.Add(Celula(g, null, padrao, g.EmPercentual));
+            if (Ler(g.Padrao, deQuem, g.EmPercentual) is { } padrao) lote.Add(Celula(g, null, padrao, g.EmPercentual));
             else if (g.Celula.Regra is not null) lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, null, null));
             foreach (var antes in g.Celula.Excecoes.Where(a => !g.Excecoes.Any(e => string.Equals(e.Codigo, a.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))))
                 lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, antes.ConvenioCodigo, null));
