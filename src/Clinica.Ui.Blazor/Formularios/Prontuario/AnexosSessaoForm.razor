@@ -64,7 +64,8 @@
     private string? _erro, _mensagem;
 
     private static string LimiteTexto =>
-        $"Até {MidiaClinica.TamanhoLegivel(MidiaClinica.LimiteDoBanco)} por arquivo. "
+        $"{Clinica.Domain.Regras.TiposDeArquivo.DocumentosEMidia.Frase} "
+        + $"Até {MidiaClinica.TamanhoLegivel(MidiaClinica.LimiteDoBanco)} por arquivo. "
         + $"Vídeo e áudio até {MidiaClinica.TamanhoLegivel(MidiaClinica.TamanhoMaximo)}, guardados no armazenamento da clínica (Configurações).";
 
     protected override Task OnInitializedAsync() => CarregarAsync();
@@ -94,9 +95,7 @@
     private async Task AnexarAsync()
     {
         if (!Exigir(Permissao.EditarProntuario, "anexar ao prontuário")) return;
-        var arquivo = await Host.EscolherArquivoAsync(
-            "Imagens, documentos e mídia (*.jpg;*.jpeg;*.png;*.pdf;*.mp4;*.mov;*.m4a;*.mp3)|*.jpg;*.jpeg;*.png;*.pdf;*.mp4;*.mov;*.m4a;*.mp3|Todos os arquivos (*.*)|*.*",
-            "Anexar ao prontuário");
+        var arquivo = await Host.EscolherArquivoAsync(Clinica.Domain.Regras.TiposDeArquivo.DocumentosEMidia.Filtro, "Anexar ao prontuário");
         if (arquivo is null) return;
         _ocupado = true;
         try

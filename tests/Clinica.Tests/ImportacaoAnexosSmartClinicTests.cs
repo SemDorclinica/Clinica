@@ -169,6 +169,36 @@ public class ImportacaoAnexosSmartClinicTests : IDisposable
         (await _db.AnexosPaciente.CountAsync()).Should().Be(0, "prévia não grava");
     }
 
+    [Fact]
+    public async Task Executavel_no_ZIP_e_INVALIDO_na_previa_e_nao_entra_na_ficha()
+    {
+        // D186: a importação chega ao mesmo serviço da tela, e a prévia diz o motivo antes.
+        await PacienteAsync("Paciente Um", "p1");
+        var pacote = PacoteAnexosSmartClinic.Abrir(Zip(
+            ("705/relacao_arquivos.csv", Indice(
+                "https://x/a1.pdf;a1;Paciente Um;p1;Receita #1001;2024-10-26 10:53:19\n"
+                + "https://x/a2.exe;a2;Paciente Um;p1;Laudo;2024-10-26 10:53:19\n"
+                + "https://x/a3.pdf;a3;Paciente Um;p1;Receita #1003;2024-10-26 10:53:19\n")),
+            ("705/a1.pdf", Pdf1),
+            ("705/a2.exe", ArquivosDeTeste.Exe()),
+            ("705/a3.pdf", ArquivosDeTeste.Exe())));
+
+        var previa = await _servico.PreverAsync(pacote);
+
+        previa.Novos.Should().Be(1);
+        previa.Invalidos.Should().Be(2);
+        var porId = previa.Linhas.ToDictionary(l => l.Numero);
+        porId[2].Destino.Should().Be(DestinoAnexo.Invalido);
+        porId[2].Detalhe.Should().Contain(".exe não aceito");
+        porId[3].Destino.Should().Be(DestinoAnexo.Invalido);
+        porId[3].Detalhe.Should().Contain("não é de um PDF");
+
+        var resultado = await _servico.ExecutarAsync(previa, pacote, "gerente");
+
+        resultado.Criados.Should().Be(1);
+        (await _db.AnexosPaciente.Select(a => a.NomeArquivo).ToListAsync()).Should().Equal("receita-1001.pdf");
+    }
+
     // ================================================================== execução
 
     [Fact]
