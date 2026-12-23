@@ -180,7 +180,7 @@
             </details>
         </fieldset>
 
-        <Aviso Texto="@_editor.Mensagem" Tom="@(_editor.MensagemEhErro ? "erro" : "info")" />
+        <Aviso Texto="@_editor.Mensagem" Tom="@(_editor.MensagemEhErro ? "erro" : "info")" TrazerAVista="RascunhoSalvo" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao fantasma" @onclick="FecharPeloRodapeAsync">Fechar</button>
@@ -256,10 +256,15 @@
     private async Task SalvarRascunhoAsync()
     {
         await _editor.SalvarRascunhoAsync();
-        // A frase do SalvarRascunhoAsync que gravou ("Rascunho salvo. Use …"); recusa e falha deixam outra.
-        if (!_editor.MensagemEhErro && _editor.Mensagem?.StartsWith("Rascunho salvo", StringComparison.Ordinal) == true)
-            _modal?.MarcarGravado();
+        if (RascunhoSalvo) _modal?.MarcarGravado();
     }
+
+    /// <summary>
+    /// A frase do SalvarRascunhoAsync que gravou ("Rascunho salvo. Para enviar, use …"); recusa e falha deixam outra. O
+    /// aviso dela rola até a vista (D272): o botão é do rodapé, e o aviso nasce no fim de uma janela mais alta que a tela.
+    /// </summary>
+    private bool RascunhoSalvo => !_editor.MensagemEhErro
+        && _editor.Mensagem?.StartsWith("Rascunho salvo", StringComparison.Ordinal) == true;
 
     public override void Dispose()
     {
