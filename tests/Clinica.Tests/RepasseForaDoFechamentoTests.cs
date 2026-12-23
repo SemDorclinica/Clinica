@@ -269,6 +269,7 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
         await GuiaDeConvenioAsync("Caio Guia TESTE", new DateOnly(2026, 12, 10));
         // No MESMO repositório: ele guarda as configurações por alguns segundos e só esquece no que ele mesmo grava.
         await _repo.SalvarConfiguracaoAsync(RepasseService.ChaveRecebidosDesde, "2026-12-15");
+        await _repo.SalvarAsync();
 
         (await LinhaAsync(Janeiro)).Should().BeNull();
         (await LinhaAsync(Dezembro))!.ForaDoFechamento.Should().BeEmpty("a de antes do marco diz só isso");
