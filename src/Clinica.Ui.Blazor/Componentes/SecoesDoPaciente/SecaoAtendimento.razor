@@ -32,7 +32,7 @@
                    só: cada linha a menos aqui é altura a mais para escrever no notebook. *@
                 <div class="cartao-corpo at-cabecalho">
                     <label class="at-consulta">Consulta de
-                        <input type="date" class="campo" disabled="@(!PodeEditar)" @bind="r.Data" aria-label="Data da sessão" /></label>
+                        <CampoDeData @bind-Valor="r.Data" disabled="@(!PodeEditar)" aria-label="Data da sessão" /></label>
                     @if (!string.IsNullOrWhiteSpace(f.LinhaDeContexto))
                     {
                         <p class="at-contexto">@f.LinhaDeContexto</p>

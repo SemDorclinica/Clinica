@@ -6,6 +6,7 @@
 *@
 @using Clinica.Application.Modelos
 @using Clinica.Domain.Avaliacoes
+@using Clinica.Domain.Regras
 @inherits TelaBase
 
 <Modal Titulo="@Instrumento.Nome" Subtitulo="@Instrumento.Janela" Largura="grande" AoFechar="AoFechar">
@@ -29,7 +30,7 @@
         </ol>
         <p class="aval-parcial"><b>@Parcial</b></p>
         <div class="campos">
-            <Campo Rotulo="Data da aplicação"><input class="campo" type="date" @bind="_data" /></Campo>
+            <Campo Rotulo="Data da aplicação"><CampoDeData @bind-Valor="_data" /></Campo>
             <Campo Rotulo="Observação (opcional)"><input class="campo" @bind="_observacoes" maxlength="500" /></Campo>
         </div>
         <p class="secundario">@AvaliacoesNaTela.Ressalva</p>
@@ -61,6 +62,7 @@
     {
         if (!Exigir(Permissao.EditarProntuario, "escrever no prontuário")) return;
         _erro = null;
+        if (DatasDigitadas.ConferirClinica(_data, "a data da aplicação", DateOnly.FromDateTime(DateTime.Today), nascimento: null) is { } semData) { _erro = semData; return; }
         _salvando = true;
         try
         {

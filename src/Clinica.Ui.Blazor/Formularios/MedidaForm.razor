@@ -19,7 +19,7 @@
                     }
                 </select>
             </Campo>
-            <Campo Rotulo="Data"><input class="campo" type="date" @bind="_data" /></Campo>
+            <Campo Rotulo="Data"><CampoDeData @bind-Valor="_data" /></Campo>
             <Campo Rotulo="Valor" Dica="@Ajuda"><input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="12" /></Campo>
             @if (_tipo is { TemSegundoValor: true } comPar)
             {

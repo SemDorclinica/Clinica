@@ -18,7 +18,7 @@
                     }
                 </select>
             </Campo>
-            <Campo Rotulo="Data"><input class="campo" type="date" @bind="_data" /></Campo>
+            <Campo Rotulo="Data"><CampoDeData @bind-Valor="_data" /></Campo>
             <Campo Rotulo="Exame" Obrigatorio="true"><input class="campo" @bind="_nome" maxlength="160" placeholder="Ex.: Hemoglobina glicada" /></Campo>
             <Campo Rotulo="Valor"><input class="campo" @bind="_valor" maxlength="160" /></Campo>
             <Campo Rotulo="Unidade"><input class="campo" @bind="_unidade" maxlength="40" /></Campo>

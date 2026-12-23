@@ -1,6 +1,7 @@
 using System.Globalization;
 using Clinica.Application.Formatacao;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
@@ -77,6 +78,11 @@ public static class OrcamentoLivreNaTela
 
         if (itens.Count == 0)
             return ([], "Um orçamento precisa de ao menos um item: diga o que está sendo orçado.");
+        // D259: a data apagada chega como 01/01/0001, e o papel saía com a data de hoje no lugar, sem avisar.
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        if ((DatasDigitadas.Conferir(data, "a data do orçamento", hoje, aceitaFuturo: true)
+             ?? DatasDigitadas.Conferir(validoAte, "a data de validade do orçamento", hoje, aceitaFuturo: true)) is { } dataRuim)
+            return ([], dataRuim);
         if (validoAte < data)
             return ([], "A validade é anterior à data de emissão — confira as datas.");
         return (itens, null);

@@ -64,7 +64,7 @@
 
         <div class="campos">
             <Campo Rotulo="Data da compra">
-                <input type="date" class="campo" @bind="_dataCompra" />
+                <CampoDeData @bind-Valor="_dataCompra" />
             </Campo>
             <Campo Rotulo="Valor cobrado" Dica="@PacotesNaTela.DicaDoValor(_valorCobrado, _pacote?.Valor)">
                 <input class="campo valor" @bind="_valorCobrado" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="Ex.: 1.500,00" />
@@ -96,7 +96,7 @@
                 <Campo Rotulo="Parcelas · 1º vencimento">
                     <div class="venda-parcelas">
                         <input class="campo" @bind="_parcelas" @bind:event="oninput" maxlength="2" inputmode="numeric" aria-label="Parcelas" />
-                        <input type="date" class="campo" @bind="_primeiroVencimento" aria-label="Primeiro vencimento" />
+                        <CampoDeData @bind-Valor="_primeiroVencimento" aria-label="Primeiro vencimento" />
                     </div>
                 </Campo>
             }

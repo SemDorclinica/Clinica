@@ -12,6 +12,7 @@
   - O Salvar aceita EditarAgenda OU GerenciarEquipe: são duas portas (a barra da Agenda e
     esta tela), e a guarda é a UNIÃO dos bits delas (parcela 69).
 *@
+@using Clinica.Domain.Regras
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="Fechar a agenda" Largura="medio" AoFechar="AoFechar"
@@ -31,9 +32,9 @@
             <label class="alternar"><input type="checkbox" checked="@_diaInteiro" @onchange="TrocarDiaInteiro" /> Dia inteiro</label>
 
             <div class="campos">
-                <Campo Rotulo="De"><input type="date" class="campo" @bind="_inicioDia" @bind:after="AcompanharOInicio" /></Campo>
+                <Campo Rotulo="De"><CampoDeData @bind-Valor="_inicioDia" @bind-Valor:after="AcompanharOInicio" /></Campo>
                 @if (!_diaInteiro) { <Campo Rotulo="Hora"><input type="time" class="campo" @bind="_inicioHora" /></Campo> }
-                <Campo Rotulo="Até"><input type="date" class="campo" @bind="_fimDia" /></Campo>
+                <Campo Rotulo="Até"><CampoDeData @bind-Valor="_fimDia" /></Campo>
                 @if (!_diaInteiro) { <Campo Rotulo="Hora"><input type="time" class="campo" @bind="_fimHora" /></Campo> }
             </div>
 
@@ -143,6 +144,13 @@
         if (string.IsNullOrWhiteSpace(_motivo))
         {
             _mensagem = "Escreva o motivo.";
+            return;
+        }
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        if ((DatasDigitadas.Conferir(_inicioDia, "o primeiro dia do bloqueio (De)", hoje, aceitaFuturo: true)
+             ?? DatasDigitadas.Conferir(_fimDia, "o último dia do bloqueio (Até)", hoje, aceitaFuturo: true)) is { } dataRuim)
+        {
+            _mensagem = dataRuim;
             return;
         }
         var inicio = _inicioDia.ToDateTime(_diaInteiro ? TimeOnly.MinValue : _inicioHora);

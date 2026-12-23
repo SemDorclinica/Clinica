@@ -30,7 +30,7 @@
             </dl>
             <div class="campos">
                 <Campo Rotulo="Data do pagamento" Obrigatorio="true" Dica="Pagamento futuro continua a receber.">
-                    <input type="date" class="campo" @bind="_data" @bind:after="Limpar" />
+                    <CampoDeData @bind-Valor="_data" @bind-Valor:after="Limpar" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
                     <select class="campo" @bind="_forma" @bind:after="Limpar">

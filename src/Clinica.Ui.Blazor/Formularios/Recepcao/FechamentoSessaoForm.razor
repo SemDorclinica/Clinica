@@ -111,7 +111,7 @@
                     @if (_ficaAReceber)
                     {
                         <Campo Rotulo="Vence em" Dica="@FechamentoSessaoNaTela.TextoVencimento">
-                            <input type="date" class="campo" @bind="_vencimento" disabled="@(bloqueado || !_gerarLancamento)" />
+                            <CampoDeData @bind-Valor="_vencimento" disabled="@(bloqueado || !_gerarLancamento)" />
                         </Campo>
                     }
                     else
@@ -127,7 +127,7 @@
                             </select>
                         </Campo>
                         <Campo Rotulo="Data do pagamento">
-                            <input type="date" class="campo" @bind="_dataPagamento" disabled="@(bloqueado || !_gerarLancamento)" />
+                            <CampoDeData @bind-Valor="_dataPagamento" disabled="@(bloqueado || !_gerarLancamento)" />
                         </Campo>
                         @if (FechamentoSessaoNaTela.EhCartao(_forma))
                         {

@@ -31,7 +31,7 @@
             </dl>
             <div class="campos">
                 <Campo Rotulo="@ContasDaTela.RotuloDaDataDaBaixa(_lancamento.Tipo)" Obrigatorio="true">
-                    <input type="date" class="campo" @bind="_data" />
+                    <CampoDeData @bind-Valor="_data" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
                     <select class="campo" @bind="_forma">

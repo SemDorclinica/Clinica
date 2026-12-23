@@ -26,8 +26,8 @@
             <Campo Rotulo="CPF/CNPJ (opcional)">
                 <input class="campo" @bind="_documento" maxlength="20" />
             </Campo>
-            <Campo Rotulo="Data"><input class="campo" type="date" @bind="_data" /></Campo>
-            <Campo Rotulo="Válido até"><input class="campo" type="date" @bind="_validoAte" /></Campo>
+            <Campo Rotulo="Data"><CampoDeData @bind-Valor="_data" /></Campo>
+            <Campo Rotulo="Válido até"><CampoDeData @bind-Valor="_validoAte" /></Campo>
             <Campo Rotulo="Título (opcional)" Classe="largo"><input class="campo" @bind="_titulo" maxlength="120" /></Campo>
         </div>
 

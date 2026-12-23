@@ -34,8 +34,8 @@
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Emitida em"><input class="campo" type="date" @bind="_emissao" /></Campo>
-                <Campo Rotulo="Válida até"><input class="campo" type="date" @bind="_validade" /></Campo>
+                <Campo Rotulo="Emitida em"><CampoDeData @bind-Valor="_emissao" /></Campo>
+                <Campo Rotulo="Válida até"><CampoDeData @bind-Valor="_validade" /></Campo>
                 <Campo Rotulo="Sessões autorizadas" Obrigatorio="true"><input class="campo" type="number" min="1" @bind="_autorizadas" /></Campo>
                 <Campo Rotulo="Usadas antes do sistema" Dica="Só o saldo que veio de antes — o resto é contado pelos atendimentos.">
                     <input class="campo" type="number" min="0" @bind="_usadasAntes" />
@@ -135,6 +135,8 @@
         _erroConvenio = string.IsNullOrWhiteSpace(_convenio) ? "Escolha o convênio que autorizou as sessões." : null;
         if (_erroConvenio is not null) { _erro = null; return; }
         if (_autorizadas <= 0) { _erro = "A autorização precisa de ao menos uma sessão."; return; }
+        if ((DatasDigitadas.Conferir(_emissao, "a data de emissão", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true)
+             ?? DatasDigitadas.Conferir(_validade, "a data de validade", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true)) is { } dataRuim) { _erro = dataRuim; return; }
         if (_validade < _emissao) { _erro = "A validade não pode ser anterior à emissão."; return; }
         _erro = null;
         _salvando = true;
