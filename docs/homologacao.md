@@ -79,7 +79,7 @@ abandonado, recrie a homologação (acima) antes de confiar no ensaio da próxim
 
 `https://homologacao.clinicasemdormacae.com.br/gestao` — a MESMA gestão web da produção, no serviço
 `clinica-gestao-hml`, com o banco de homologação (dados fictícios) e o anel de chaves do portal de
-homologação. Quem entra é a equipe fictícia da semente (`hml.gerente` na gestão inteira; `hml.recepcao` na gestão, só a área Recepção, aberta na Agenda › Dia, e no posto pela porta "Meu dia"; `hml.medica` no posto). Banco semeado sem o gerente (antes de 08/12/2026): `PrepararHomologacao completar <banco>` (como postgres, com `CLINICA_HML_SENHA`) acrescenta só o que falta.
+homologação. Quem entra é a equipe fictícia da semente (`hml.gerente` na gestão inteira; `hml.recepcao` na gestão, só a área Recepção, aberta na Agenda › Dia, e no posto pela porta "Abrir o consultório"; `hml.medica` no posto). Banco semeado sem o gerente (antes de 08/12/2026): `PrepararHomologacao completar <banco>` (como postgres, com `CLINICA_HML_SENHA`) acrescenta só o que falta.
 
 | peça | produção | homologação |
 |---|---|---|

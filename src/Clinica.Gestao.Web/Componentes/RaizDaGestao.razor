@@ -54,7 +54,7 @@ else
             return;
         }
         Conexao.Iniciar(valida, Relogio.GetUtcNow());
-        // "Meu dia" volta ao posto pedindo-o na URL (?posto): sem o pedido, o portal reabre a
+        // "Abrir o consultório" volta ao posto pedindo-o na URL (?posto): sem o pedido, o portal reabre a
         // gestão para quem tem a gestão primeiro (clinica-site, portal/profissional/clinico.js).
         Action? abrirPosto = AcessoAoPortal.PodeMeuDia(valida.Usuario, Opcoes.AtendimentoNoPortal)
             ? () => Navegador.NavigateTo("/profissional/?posto", forceLoad: true)
