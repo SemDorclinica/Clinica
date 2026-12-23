@@ -9,7 +9,7 @@
   @bind:get/@bind:set, e não value/@onchange: só o @bind conta ao Blazor o que já está no campo, e sem isso a
   resposta do servidor reescreve a data no meio da digitação.
 *@
-<input type="date" class="campo" @bind:get="Texto" @bind:set="MudouAsync" @attributes="Outros" />
+<input type="date" class="campo" @bind:get="Data" @bind:set="MudouAsync" @attributes="Outros" />
 
 @code {
     [Parameter] public DateOnly Valor { get; set; }
@@ -17,9 +17,7 @@
     /// <summary>aria-label, disabled, min, max.</summary>
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Outros { get; set; }
 
-    private string? Texto => Valor == default ? string.Empty : Valor.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private DateOnly? Data => Valor == default ? null : Valor;
 
-    private Task MudouAsync(string? texto)
-        => ValorChanged.InvokeAsync(DateOnly.TryParseExact(texto, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var data) ? data : default);
+    private Task MudouAsync(DateOnly? data) => ValorChanged.InvokeAsync(data ?? default);
 }
