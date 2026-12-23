@@ -329,8 +329,11 @@
     /// </summary>
     [Parameter] public bool Encaixe { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
-    /// <summary>Gravou. Recebe os avisos das GUIAS do salvamento (regeradas na troca de modalidade).</summary>
-    [Parameter] public EventCallback<IReadOnlyList<string>> AoConcluir { get; set; }
+    /// <summary>
+    /// Gravou: de quem, para quando, de quando saiu e os avisos das GUIAS do salvamento (regeradas na troca de modalidade).
+    /// A frase é a de <see cref="AgendamentoNaTela.AvisoDoHorario"/> (D251).
+    /// </summary>
+    [Parameter] public EventCallback<HorarioGravado> AoConcluir { get; set; }
 
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
@@ -1127,7 +1130,8 @@
             // pergunta, e falha dela vira aviso.
             if (AgendamentoId is not null && !SoEsteDoCasal) await OferecerJuntarAoCasalAsync(horarioId, avisos);
 
-            await AoConcluir.InvokeAsync(avisos);
+            var quem = EmCasal && !Edicao && _parceiro is { } par ? $"{paciente.Nome} e {par.Nome}" : paciente.Nome;
+            await AoConcluir.InvokeAsync(new HorarioGravado(quem, dataHora, _estadoAoAbrir?.DataHora, avisos));
         }
         catch (Exception ex)
         {

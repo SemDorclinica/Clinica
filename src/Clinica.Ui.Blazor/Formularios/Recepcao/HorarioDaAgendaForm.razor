@@ -580,19 +580,11 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         _reabrindo = _modo == Modo.Remarcar;
     }
 
-    private async Task RemarcouAsync(IReadOnlyList<string> avisos)
+    private async Task RemarcouAsync(HorarioGravado gravado)
     {
         // O que aconteceu com as GUIAS ao salvar (a regeração por modalidade nova) vem escrito
-        // do serviço — a porta irmã (o "Editar" da lista do dia) diz o mesmo.
-        // D62: diz de quem e para quando, como o lápis do Dia; o aviso genérico da agenda não dizia o horário novo.
-        DateTime? novo = null;
-        try
-        {
-            using var escopo = Escopo();
-            novo = (await escopo.ServiceProvider.GetRequiredService<AgendaService>().ObterAsync(AgendamentoId))?.DataHora;
-        }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Recepção — horário remarcado não pôde ser relido para o aviso", ex); }
-        Notificacoes.Sucesso(AgendamentoNaTela.AvisoRemarcado(_cartao?.Paciente, novo, avisos, _reabrindo));
+        // do serviço — a porta irmã (o "Editar" da lista do dia) diz o mesmo, pela mesma função (D62/D251).
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado, _reabrindo));
         await FecharMudandoAsync();
     }
 

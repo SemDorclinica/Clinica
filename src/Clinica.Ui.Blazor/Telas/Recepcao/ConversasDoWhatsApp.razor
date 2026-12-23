@@ -1868,13 +1868,14 @@ else
         return null;
     }
 
-    private async Task RemarcouAsync(IReadOnlyList<string> avisos)
+    private async Task RemarcouAsync(HorarioGravado gravado)
     {
         _horarioAberto = null;
         var rascunho = await HorarioMudouAsync();
-        Notificacoes.Sucesso(rascunho ? "Horário remarcado na agenda. A mensagem ficou pronta no campo: revise e envie."
-            : "Horário remarcado na agenda.");
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", avisos));
+        // D251: a mesma frase das outras portas; mudar só a sala dizia "remarcado". Os avisos vão à janela abaixo.
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado with { Avisos = [] })
+            + (rascunho ? " A mensagem ficou pronta no campo: revise e envie." : ""));
+        if (gravado.Avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", gravado.Avisos));
     }
 
     /// <summary>Relê depois de remarcar e deixa a mensagem do que a clínica FEZ no campo. Verdadeiro = preparou o rascunho.</summary>

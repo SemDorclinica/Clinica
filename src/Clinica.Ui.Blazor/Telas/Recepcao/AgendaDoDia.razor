@@ -901,13 +901,10 @@
         return Task.CompletedTask;
     }
 
-    private async Task EdicaoConcluidaAsync(IReadOnlyList<string> avisos)
+    private async Task EdicaoConcluidaAsync(HorarioGravado gravado)
     {
-        var paciente = _editando?.Paciente;
         _editando = null;
-        Notificacoes.Sucesso(avisos.Count == 0
-            ? $"Horário de {paciente} atualizado."
-            : $"Horário de {paciente} atualizado — {string.Join(" ", avisos)}");
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado));
         await CarregarAsync();
     }
 
