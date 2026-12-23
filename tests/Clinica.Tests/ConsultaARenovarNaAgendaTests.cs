@@ -232,7 +232,7 @@ public class ConsultaARenovarNaAgendaTests : IDisposable
 
         com.SeloDaConsulta.Should().Be("Consulta a renovar");
         com.ConsultaVencida.Should().BeFalse();
-        com.AvisoDaConsulta.Should().StartWith("A consulta vence em 2 dia(s)");
+        com.AvisoDaConsulta.Should().StartWith("A consulta vence em 2 dias");
         sem.SeloDaConsulta.Should().BeNull();
     }
 

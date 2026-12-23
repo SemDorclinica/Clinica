@@ -72,8 +72,8 @@ public class PedidosGerenciaNov2026Tests
         var filtro = FiltroPendencias.Nenhum with { Forma = FormaObtencao.App };
 
         filtro.Aplicar(todas).Single().PacienteNome.Should().Be("App");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guia(s) pendentes — pelo app do paciente");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guia(s) pendentes");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guias pendentes — pelo app do paciente");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guias pendentes");
     }
 
     [Fact]

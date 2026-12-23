@@ -21,8 +21,8 @@ public static class NaoConformidadesNaTela
     /// <summary>"3 de 12 no filtro" e "12 NCs" respondem perguntas diferentes.</summary>
     public static string Resumo(int mostradas, int total, string? termo)
         => string.IsNullOrWhiteSpace(termo)
-            ? $"{total} não conformidade(s)"
-            : $"{mostradas} de {total} não conformidade(s) no filtro";
+            ? $"{Plural.Contar(total, "não conformidade", "não conformidades")}"
+            : $"{mostradas} de {Plural.Contar(total, "não conformidade", "não conformidades")} no filtro";
 
     /// <summary>"Nada justificado" e "nenhuma bate com o filtro" são respostas diferentes.</summary>
     public static string VazioDescricao(string? termo)

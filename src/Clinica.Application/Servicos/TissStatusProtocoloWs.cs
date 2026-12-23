@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -72,7 +73,7 @@ public sealed record RespostaStatusProtocoloTiss
     public string Resumo => Localizado switch
     {
         true => $"Protocolo {Protocolo}: {SituacaoDescricao ?? "situação " + Situacao}"
-                + (Guias.Count > 0 ? $", {Guias.Count} guia(s)" : string.Empty)
+                + (Guias.Count > 0 ? $", {Plural.Contar(Guias.Count, "guia", "guias")}" : string.Empty)
                 + (Guias.Any(g => g.Glosada) ? $", {Guias.Count(g => g.Glosada)} com glosa" : string.Empty)
                 + ".",
         false => Motivos.Count > 0

@@ -66,7 +66,7 @@
         <div class="fat-mensagem"><Aviso Tom="erro" Texto="@_mensagem" /></div>
     </ChildContent>
     <Rodape>
-        <span class="esquerda texto-secundario pequeno">@ComNumero de @_linhas.Count linha(s) com número@(Baixadas > 0 ? $" · {Baixadas} já baixada(s) pela guia" : null)</span>
+        <span class="esquerda texto-secundario pequeno">@ComNumero de @Plural.Contar(_linhas.Count, "linha", "linhas") com número@(Baixadas > 0 ? $" · {Plural.Contar(Baixadas, "já baixada", "já baixadas")} pela guia" : null)</span>
         <button type="button" class="botao" @onclick="AoFechar">@(Baixadas > 0 ? "Fechar" : "Cancelar")</button>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_ocupado || !PodeBaixar)"
                 title="@(PodeBaixar ? null : "Seu acesso não permite dar baixa nas guias.")">

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -139,9 +140,9 @@ public static class SaudeDosPacientesNaTela
     {
         var semValor = s.AtendimentosNoMes - s.AtendimentosComValorNoMes;
         if (s.AtendimentosNoMes == 0) return "Nenhum atendimento no mês escolhido.";
-        if (s.AtendimentosComValorNoMes == 0) return $"{s.AtendimentosNoMes} atendimento(s) sem preço apurado — não é zero.";
+        if (s.AtendimentosComValorNoMes == 0) return $"{Plural.Contar(s.AtendimentosNoMes, "atendimento", "atendimentos")} sem preço apurado — não é zero.";
         return semValor == 0
-            ? $"Média de {s.AtendimentosComValorNoMes} atendimento(s) com preço."
+            ? $"Média de {Plural.Contar(s.AtendimentosComValorNoMes, "atendimento", "atendimentos")} com preço."
             : $"Média de {s.AtendimentosComValorNoMes} com preço; {semValor} a apurar ficaram de fora.";
     }
 
@@ -149,5 +150,5 @@ public static class SaudeDosPacientesNaTela
     public static string NotaLtv(SaudeDosPacientesDoPeriodo s)
         => s.PacientesNoHistorico == 0
             ? "Sem paciente atendido nos últimos 24 meses."
-            : $"Receita observada em 24 meses ÷ {s.PacientesNoHistorico} paciente(s) atendido(s). Quem começou há pouco ainda tem LTV baixo.";
+            : $"Receita observada em 24 meses ÷ {Plural.Contar(s.PacientesNoHistorico, "paciente atendido", "pacientes atendidos")}. Quem começou há pouco ainda tem LTV baixo.";
 }

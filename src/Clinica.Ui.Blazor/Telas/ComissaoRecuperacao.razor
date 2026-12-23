@@ -33,7 +33,7 @@
                  Tom="@(Contar(SituacaoRecuperacao.AValidar) > 0 ? "info" : "neutro")"
                  Nota="@($"{Formato.Dinheiro(_linhas.Where(l => l.Situacao == SituacaoRecuperacao.AValidar).Sum(l => l.ValorProposto ?? 0))} pelos valores vigentes")" />
             <Kpi Rotulo="Validado no mês" Valor="@Formato.Dinheiro(_linhas.Where(l => l.Situacao == SituacaoRecuperacao.Validada).Sum(l => l.ValorDecidido ?? 0))"
-                 Icone="ok" Tom="sucesso" Nota="@($"{Contar(SituacaoRecuperacao.Validada)} recuperação(ões) validada(s)")" />
+                 Icone="ok" Tom="sucesso" Nota="@($"{Plural.Contar(Contar(SituacaoRecuperacao.Validada), "recuperação validada", "recuperações validadas")}")" />
             <Kpi Rotulo="Sem valor cadastrado" Valor="@Contar(SituacaoRecuperacao.SemValor).ToString(Formato.PtBr)" Icone="alerta"
                  Tom="@(Contar(SituacaoRecuperacao.SemValor) > 0 ? "aviso" : "neutro")" ClasseValor="@(Contar(SituacaoRecuperacao.SemValor) > 0 ? "tom-aviso" : null)"
                  Nota="@(Contar(SituacaoRecuperacao.SemValor) > 0 ? "Cadastre o valor na aba Valores para poder validar" : "Todas com valor vigente")" />
@@ -132,7 +132,7 @@
                                 </td>
                                 <td>
                                     <span class="principal">@l.Paciente</span>
-                                    <span class="secundario">@l.TipoTexto · @(l.TeveContato ? $"{l.Tentativas} contato(s)" : "só assumiu, sem contato")</span>
+                                    <span class="secundario">@l.TipoTexto · @(l.TeveContato ? $"{Plural.Contar(l.Tentativas, "contato", "contatos")}" : "só assumiu, sem contato")</span>
                                 </td>
                                 <td>@l.Atendente</td>
                                 <td class="nao-quebra" title="@($"Assumiu em {Formato.Data(DateOnly.FromDateTime(l.AssumidoEm))}; voltou em {Formato.Data(l.RetornoEm)}")">@DiaMes(DateOnly.FromDateTime(l.AssumidoEm)) → @DiaMes(l.RetornoEm)</td>
@@ -305,7 +305,7 @@
         .ToList();
 
     private string ResumoDoFiltro => Visiveis.Count == _linhas.Count
-        ? $"{_linhas.Count} recuperação(ões) em {Formato.MesNaFrase(Mes)}"
+        ? $"{Plural.Contar(_linhas.Count, "recuperação", "recuperações")} em {Formato.MesNaFrase(Mes)}"
         : $"{Visiveis.Count} de {_linhas.Count} — filtrado";
 
     private bool TodasMarcadas

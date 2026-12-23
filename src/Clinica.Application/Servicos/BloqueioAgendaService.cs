@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -192,7 +193,7 @@ public sealed class BloqueioAgendaService
             {
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "AgendaRemarcadaEmLote",
-                Detalhe = $"{remarcados.Count} sessão(ões) empurradas em {deslocamentoDias} dia(s) "
+                Detalhe = $"{Plural.Contar(remarcados.Count, "sessão empurrada", "sessões empurradas")} em {Plural.Contar(deslocamentoDias, "dia", "dias")} "
                           + $"por causa de: {bloqueio.Motivo}"
             }, ct);
             await _repo.SalvarAsync(ct);

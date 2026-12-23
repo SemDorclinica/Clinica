@@ -190,7 +190,7 @@ public class ConfiguracoesDaClinicaNaTelaTests
     public void Resumo_das_pendencias_de_conclusao()
     {
         ConfiguracoesDaClinicaNaTela.ResumoPendenciasConclusao(0).Should().Be("Nenhuma sessão com prazo vencido pendente de conclusão.");
-        ConfiguracoesDaClinicaNaTela.ResumoPendenciasConclusao(3).Should().StartWith("3 sessão(ões) com prazo vencido.");
+        ConfiguracoesDaClinicaNaTela.ResumoPendenciasConclusao(3).Should().StartWith("3 sessões com prazo vencido.");
         ConfiguracoesDaClinicaNaTela.NomeDaModalidadeDeEnfermagem("BSV", false).Should().Be("BSV (inativa)");
     }
 
@@ -210,11 +210,11 @@ public class ConfiguracoesDaClinicaNaTelaTests
     public void Backup_vazio_e_escrito_como_inutil_e_o_cheio_conta_o_que_tem()
     {
         var vazio = new ResumoDoBackup(new DateTime(2026, 10, 1, 9, 0, 0), 60, 0, true, 0, 0, 0);
-        ConfiguracoesDaClinicaNaTela.ResumoDaConferencia(vazio).Should().StartWith("ATENÇÃO: o arquivo abriu, tem 60 tabela(s) e NENHUM registro.");
+        ConfiguracoesDaClinicaNaTela.ResumoDaConferencia(vazio).Should().StartWith("ATENÇÃO: o arquivo abriu, tem 60 tabelas e NENHUM registro.");
 
         var cheio = new ResumoDoBackup(new DateTime(2026, 10, 1, 9, 5, 0), 60, 12345, false, 2238, 4287, 900);
         ConfiguracoesDaClinicaNaTela.ResumoDaConferencia(cheio)
-            .Should().Be("Backup de 01/10/2026 09:05 — 12.345 registro(s) em 60 tabela(s). Pacientes: 2.238 · Evoluções: 4.287 · Lançamentos: 900.");
+            .Should().Be("Backup de 01/10/2026 09:05 — 12.345 registros em 60 tabelas. Pacientes: 2.238 · Evoluções: 4.287 · Lançamentos: 900.");
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class ConfiguracoesDaClinicaNaTelaTests
     {
         var ok = new ResultadoDaCopiaAgora(@"\\servidor\backup\b.json", new ResumoDoBackup(DateTime.Now, 50, 1500, false, 10, 20, 30), 2, null);
         ConfiguracoesDaClinicaNaTela.ResumoDaCopiaAgora(ok)
-            .Should().Be(@"Cópia gravada em \\servidor\backup\b.json — 1.500 registro(s) em 50 tabela(s). 2 cópia(s) antiga(s) saíram da pasta.");
+            .Should().Be(@"Cópia gravada em \\servidor\backup\b.json — 1.500 registros em 50 tabelas. 2 cópias antigas saíram da pasta.");
         ConfiguracoesDaClinicaNaTela.ResumoDaCopiaAgora(new ResultadoDaCopiaAgora(null, null, 0, "pasta de rede fora do ar"))
             .Should().Be("Não foi possível copiar: pasta de rede fora do ar");
         ConfiguracoesDaClinicaNaTela.NomeDoArquivoDeBackup(new DateOnly(2026, 10, 18)).Should().Be("backup-clinica-2026-10-18.json");

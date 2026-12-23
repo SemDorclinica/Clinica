@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -29,7 +30,7 @@ public sealed record HorarioParado(
 
     /// <summary>A frase que a tela mostra — montada aqui para não divergir entre leitores.</summary>
     public string Situacao => TemSessaoNoDia
-        ? $"Há {SessoesDoDia.Count} sessão(ões) lançada(s) neste dia: {string.Join("; ", SessoesDoDia.Select(s => s.Resumo))}."
+        ? $"Há {Plural.Contar(SessoesDoDia.Count, "sessão lançada", "sessões lançadas")} neste dia: {string.Join("; ", SessoesDoDia.Select(s => s.Resumo))}."
         : "Nenhuma sessão lançada neste dia para este paciente.";
 }
 

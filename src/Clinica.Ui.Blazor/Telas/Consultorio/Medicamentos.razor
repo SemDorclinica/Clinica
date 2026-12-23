@@ -237,11 +237,11 @@
             if (arquivo is null) return;
             var lista = MedicamentosNaTela.LerPlanilha(arquivo.Conteudo);
             if (!await Dialogos.ConfirmarAsync("Importar medicamentos",
-                    $"Importar {lista.Count} medicamento(s) de {arquivo.Nome} para o cadastro compartilhado?")) return;
+                    $"Importar {Plural.Contar(lista.Count, "medicamento", "medicamentos")} de {arquivo.Nome} para o cadastro compartilhado?")) return;
             using (var escopo = Escopo())
                 await escopo.ServiceProvider.GetRequiredService<MedicamentoCatalogoService>().SalvarLoteAsync(lista, SessaoUsuario.Atual.UsuarioId);
             await CarregarAsync(silencioso: true);
-            Notificacoes.Sucesso($"{lista.Count} medicamento(s) importado(s).");
+            Notificacoes.Sucesso($"{Plural.Contar(lista.Count, "medicamento importado", "medicamentos importados")}.");
         }
         catch (Exception ex)
         {

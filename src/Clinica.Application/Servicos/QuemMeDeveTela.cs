@@ -24,10 +24,10 @@ public static class QuemMeDeveTela
 
     /// <summary>"1 conta · vencida faz 20 dia(s)" / "3 contas · a mais antiga faz 80 dia(s)".</summary>
     public static string ResumoDoDevedor(PacienteInadimplente devedor) => devedor.Contas == 1
-        ? $"1 conta · vencida faz {devedor.DiasMaiorAtraso} dia(s)"
-        : $"{devedor.Contas} contas · a mais antiga faz {devedor.DiasMaiorAtraso} dia(s)";
+        ? $"1 conta · vencida faz {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}"
+        : $"{devedor.Contas} contas · a mais antiga faz {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}";
 
-    public static string AtrasoDaConta(ContaEmAtraso conta) => $"venceu faz {conta.DiasEmAtraso} dia(s)";
+    public static string AtrasoDaConta(ContaEmAtraso conta) => $"venceu faz {Plural.Contar(conta.DiasEmAtraso, "dia", "dias")}";
 
     public static bool FiltroAtivo(string? termo, bool soCriticos)
         => soCriticos || !string.IsNullOrWhiteSpace(termo);
@@ -46,10 +46,10 @@ public static class QuemMeDeveTela
     /// </summary>
     public static string ResumoDaLista(ResumoInadimplencia resumo, int noFiltro, bool filtroAtivo)
     {
-        if (filtroAtivo) return $"{noFiltro} de {resumo.Pacientes} devedor(es) no filtro.";
+        if (filtroAtivo) return $"{noFiltro} de {Plural.Contar(resumo.Pacientes, "devedor", "devedores")} no filtro.";
         return resumo.Vazio
             ? "Nenhuma conta de paciente vencida. Nada a cobrar hoje."
-            : $"{resumo.Pacientes} paciente(s) com {resumo.Contas} conta(s) vencida(s).";
+            : $"{Plural.Contar(resumo.Pacientes, "paciente", "pacientes")} com {Plural.Contar(resumo.Contas, "conta vencida", "contas vencidas")}.";
     }
 
     /// <summary>

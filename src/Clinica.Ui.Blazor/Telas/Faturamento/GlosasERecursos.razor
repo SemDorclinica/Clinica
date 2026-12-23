@@ -361,7 +361,7 @@
             var hoje = DateOnly.FromDateTime(DateTime.Today);
             var vencidas = emAberto.Where(c => c.DiasParaFimRecurso(hoje) is < 0).ToList();
             if (vencidas.Count > 0 && !await Dialogos.ConfirmarAsync("Prazo de recurso vencido",
-                    $"{vencidas.Count} guia(s) estão com o prazo de recurso vencido (" +
+                    $"{Plural.Contar(vencidas.Count, "guia está", "guias estão")} com o prazo de recurso vencido (" +
                     string.Join(", ", vencidas.Select(c => $"{c.NumeroGuiaReal}, venceu em {c.DataLimiteRecurso:dd/MM/yyyy}")) +
                     "). A operadora pode recusar o recurso. Gerar mesmo assim?",
                     confirmar: "Gerar mesmo assim")) return;
@@ -425,7 +425,7 @@
                 var erro = await Host.GravarArquivoAsync(caminho, System.Text.Encoding.UTF8.GetBytes(xml));
                 if (erro is not null) { Notificacoes.Erro(erro); continue; }
                 salvos++;
-                Notificacoes.Sucesso($"Recurso do lote {lote.Numero} com {itens.Count} guia(s) salvo em {caminho}.");
+                Notificacoes.Sucesso($"Recurso do lote {lote.Numero} com {Plural.Contar(itens.Count, "guia", "guias")} salvo em {caminho}.");
             }
             if (salvos == 0) Notificacoes.Info("Nenhum arquivo de recurso foi salvo.");
         }

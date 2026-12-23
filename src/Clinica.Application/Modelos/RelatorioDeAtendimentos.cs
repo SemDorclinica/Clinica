@@ -197,7 +197,7 @@ public static class RelatorioDeAtendimentosRegras
         if (!string.IsNullOrWhiteSpace(f.Convenio)) partes.Add($"convênio {(f.Convenio == Particular ? "Particular" : CatalogoConvenios.Nome(f.Convenio))}");
         if (f.ProfissionalId is not null) partes.Add($"profissional {profissional ?? f.ProfissionalId.ToString()}");
         if (!string.IsNullOrWhiteSpace(f.Paciente)) partes.Add("busca por paciente");
-        var texto = $"Relatório de atendimentos exportado em .xlsx: {linhas} linha(s). {string.Join("; ", partes)}.";
+        var texto = $"Relatório de atendimentos exportado em .xlsx: {Plural.Contar(linhas, "linha", "linhas")}. {string.Join("; ", partes)}.";
         return texto.Length <= 500 ? texto : texto[..497] + "...";
     }
 

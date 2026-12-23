@@ -440,7 +440,7 @@ public class ConsentimentoElegibilidadeTests : IDisposable
         var aviso = resultado.Alertas.Should()
             .ContainSingle(a => a.Motivo == ImpedimentoElegibilidade.ConsultaARenovar).Subject;
         aviso.Urgencia.Should().Be(NivelUrgencia.Amarelo);
-        aviso.Descricao.Should().Contain("2 dia(s)");
+        aviso.Descricao.Should().Contain("2 dias");
     }
 
     [Fact]

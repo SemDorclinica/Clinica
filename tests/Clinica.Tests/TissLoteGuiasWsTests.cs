@@ -251,7 +251,7 @@ public class TissLoteGuiasWsTests
             .Should().Equal(("C1234", "OP-777001"), ("C1235", "OP-777002"));
         NumeroGuiaPrestadorTiss.TentarLer(lida.Guias[0].NumeroGuiaPrestador, out var id, out _).Should().BeTrue();
         id.Should().Be(1234);
-        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 2 guia(s).");
+        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 2 guias.");
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class TissLoteGuiasWsTests
         lida.Recebido.Should().BeTrue();
         lida.GlosasDoLote.Should().Equal(("1705", "VALOR APRESENTADO A MAIOR"));
         lida.ValorGlosado.Should().Be(139.00m);
-        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 1 guia(s); glosa do lote: 1705 - VALOR APRESENTADO A MAIOR.");
+        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 1 guia; glosa do lote: 1705 - VALOR APRESENTADO A MAIOR.");
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public class TissLoteGuiasWsTests
         guia.ValorGlosa.Should().Be(139.00m);
         guia.ValorLiberado.Should().Be(0m);
         lida.Guias[1].Glosada.Should().BeFalse();
-        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 2 guia(s), 1 com glosa.");
+        lida.Resumo.Should().Be("Lote recebido: protocolo 987654321, 2 guias, 1 com glosa.");
     }
 
     [Fact]

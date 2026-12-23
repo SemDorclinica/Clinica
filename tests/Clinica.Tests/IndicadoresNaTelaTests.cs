@@ -81,11 +81,11 @@ public class IndicadoresNaTelaTests
     {
         var p = IndicadoresNaTela.Montar(Painel([]), new ResumoNps(5, 4, 0, 0, 0, 0));
         p.Nps.Should().Be("—");
-        p.NpsDetalhe.Should().Be("4 enviada(s), nenhuma resposta ainda");
+        p.NpsDetalhe.Should().Be("4 enviadas, nenhuma resposta ainda");
 
         var medido = IndicadoresNaTela.Montar(Painel([]), new ResumoNps(10, 10, 4, 3, 0, 1));
         medido.Nps.Should().Be("50");
-        medido.NpsDetalhe.Should().Be("4 resposta(s): 3 promotor(es), 0 neutro(s), 1 detrator(es)");
+        medido.NpsDetalhe.Should().Be("4 respostas: 3 promotores, 0 neutros, 1 detrator");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class IndicadoresNaTelaTests
         p.VariacaoAtendidos!.Texto.Should().Be("▲ 25% vs 08/2026");
         p.VariacaoAtendidos.Boa.Should().BeTrue();
         // 20% → 9,1%: caiu 10,9 pontos — e cair falta é BOM.
-        p.VariacaoNoShow!.Texto.Should().Be("▼ 10,9 ponto(s) vs 08/2026");
+        p.VariacaoNoShow!.Texto.Should().Be("▼ 10,9 pontos vs 08/2026");
         p.VariacaoNoShow.Boa.Should().BeTrue();
     }
 
@@ -128,7 +128,7 @@ public class IndicadoresNaTelaTests
         p.Barras.Select(b => b.Rotulo).Should().Equal("Bia", "Ana");
         p.Barras[0].Fracao.Should().Be(1);
         p.Barras[1].Fracao.Should().Be(0.5);
-        p.Barras[1].ValorRotulo.Should().Be("30% · 10 atendido(s)");
+        p.Barras[1].ValorRotulo.Should().Be("30% · 10 atendidos");
     }
 
     [Fact]

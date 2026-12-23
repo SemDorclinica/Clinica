@@ -25,7 +25,7 @@ public class ResumoDaCarteiraTests
     public void Sem_busca_o_resumo_diz_que_a_carteira_e_da_CLINICA()
     {
         Montar(lidos: 8, mostrados: 8).Resumo
-            .Should().Contain("8 paciente(s) atendidos na clínica")
+            .Should().Contain("8 pacientes atendidos na clínica")
             .And.NotContain("sua carteira", "não existe \"meu paciente\"");
     }
 
@@ -50,7 +50,7 @@ public class ResumoDaCarteiraTests
     [Fact]
     public void Com_busca_o_resumo_diz_que_esta_filtrado()
         => Montar(lidos: 2, mostrados: 2, termo: "Joana").Resumo
-            .Should().Contain("Joana").And.Contain("2 paciente(s)");
+            .Should().Contain("Joana").And.Contain("2 pacientes");
 
     // ================= os TRÊS vazios, que são a razão de este arquivo existir =========
 

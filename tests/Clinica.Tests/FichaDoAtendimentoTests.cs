@@ -109,9 +109,9 @@ public class FichaDoAtendimentoTests : IDisposable
 
         ficha.PeriodoInicio.Should().Be(Dia);
         ficha.PeriodoFim.Should().Be(Dia);
-        ficha.Corpo.Should().Contain("1 registro(s) de enfermagem");
-        ficha.Corpo.Should().NotContain("0 sessão(ões)",
-            "'0 sessão(ões) registrada(s)' é verdade e se lê como FALTA, na primeira linha "
+        ficha.Corpo.Should().Contain("1 registro de enfermagem");
+        ficha.Corpo.Should().NotContain("0 sessões",
+            "'0 sessões registradas' é verdade e se lê como FALTA, na primeira linha "
             + "do papel que o paciente leva embora");
         ficha.Corpo.Should().NotContain("EVA",
             "numa ficha só de enfermagem, 'nenhuma sessão tem a EVA medida' seria uma "
@@ -134,7 +134,7 @@ public class FichaDoAtendimentoTests : IDisposable
 
         ficha.Itens.Should().ContainSingle()
             .Which.Detalhe.Should().Contain("Passagem correta");
-        ficha.Corpo.Should().Contain("1 registro(s) de enfermagem",
+        ficha.Corpo.Should().Contain("1 registro de enfermagem",
             "registro cancelado continua no prontuário e NÃO no papel que sai da clínica");
     }
 
@@ -177,7 +177,7 @@ public class FichaDoAtendimentoTests : IDisposable
         // consulta existir.
         detalhe.Should().Contain("Refere dor lombar");
         detalhe.Should().Contain("Acesso em MSD");
-        detalhe.Should().Contain("diagnóstico(s) de enfermagem: Dor aguda, relacionado a espasmo muscular");
+        detalhe.Should().Contain("diagnóstico de enfermagem: Dor aguda, relacionado a espasmo muscular");
         detalhe.Should().Contain("cuidados prescritos: Avaliar a dor pela escala numérica — a cada 2h");
         detalhe.Should().Contain("Compreendeu as orientações");
     }

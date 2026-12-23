@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -918,7 +919,8 @@ public static class GradeDaAgendaNaTela
     {
         var datas = emAberto.Take(10).Select(d => d.ToString("dd'/'MM'/'yyyy HH\\:mm", CultureInfo.InvariantCulture));
         var lista = string.Join("\n", datas) + (emAberto.Count > 10 ? $"\n… e mais {emAberto.Count - 10}." : string.Empty);
-        return $"Cancelar as {emAberto.Count} sessão(ões) ainda marcadas de {paciente}?\n\n{lista}"
+        var quais = emAberto.Count == 1 ? "a sessão ainda marcada" : $"as {emAberto.Count} sessões ainda marcadas";
+        return $"Cancelar {quais} de {paciente}?\n\n{lista}"
                + "\n\nAs que já foram atendidas continuam no histórico.";
     }
 
@@ -941,8 +943,8 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>O aviso de quem já estava marcado quando a agenda foi fechada.</summary>
     public static string AvisoDoFechamento(IReadOnlyList<string> marcadosDentro)
-        => $"{marcadosDentro.Count} sessão(ões) estão marcadas dentro do período fechado. "
-           + "Elas continuam na agenda: remarque com o paciente.\n\n"
+        => $"{Plural.Contar(marcadosDentro.Count, "sessão está marcada", "sessões estão marcadas")} dentro do período fechado. "
+           + $"{Plural.Palavra(marcadosDentro.Count, "Ela continua", "Elas continuam")} na agenda: remarque com o paciente.\n\n"
            + string.Join("\n", marcadosDentro)
            + "\n\nPara empurrar todas de uma vez, use Profissionais e salas → Empurrar.";
 }

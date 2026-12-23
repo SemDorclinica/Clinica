@@ -59,11 +59,11 @@ public class AcessosNaTelaTests
     {
         var padrao = PerfisAcesso.Padrao(PerfilAcesso.Recepcao);
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, padrao | Permissao.VerFinanceiro | Permissao.EditarFinanceiro)
-            .Should().Be("2 permissão(ões) LIBERADA(S) além do padrão de Recepção.");
+            .Should().Be("2 permissões LIBERADAS além do padrão de Recepção.");
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, padrao & ~Permissao.EditarPaciente)
-            .Should().Be("1 permissão(ões) TIRADA(S) do padrão de Recepção.");
+            .Should().Be("1 permissão TIRADA do padrão de Recepção.");
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, (padrao | Permissao.VerFinanceiro) & ~Permissao.EditarPaciente)
-            .Should().Be("1 liberada(s) e 1 tirada(s) em relação ao padrão de Recepção.");
+            .Should().Be("1 liberada e 1 tirada em relação ao padrão de Recepção.");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class AcessosNaTelaTests
 
         var ajustado = AcessosNaTela.Linha(Usuario(PerfilAcesso.Recepcao, extras: Permissao.EditarFinanceiro,
             negadas: Permissao.EditarPaciente, ultimoAcesso: new DateTime(2026, 10, 3, 14, 5, 0)));
-        ajustado.Ajustes.Should().Be("1 liberada(s) · 1 tirada(s) à mão");
+        ajustado.Ajustes.Should().Be("1 liberada · 1 tirada à mão");
         ajustado.TemAjuste.Should().BeTrue();
         ajustado.UltimoAcesso.Should().Be("03/10/2026 14:05");
         ajustado.PodeExcluir.Should().BeFalse("quem já entrou se desativa, para a auditoria continuar dizendo quem era quem");

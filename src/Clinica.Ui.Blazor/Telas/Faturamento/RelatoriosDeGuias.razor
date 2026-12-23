@@ -53,7 +53,7 @@
             <Kpi Rotulo="Taxa de baixa" Valor="@($"{CsvRelatorioFaturamento.Taxa(r.TaxaBaixa)}%")" Icone="percentual"
                  Nota="Das guias geradas no período, quantas já foram baixadas" />
             <Kpi Rotulo="Taxa de glosa" Valor="@($"{CsvRelatorioFaturamento.Taxa(r.TaxaGlosa)}%")" Icone="alerta" Tom="aviso"
-                 Nota="@($"{r.Glosadas} glosada(s) entre as baixadas")" />
+                 Nota="@($"{Plural.Contar(r.Glosadas, "glosada", "glosadas")} entre as baixadas")" />
             <Kpi Rotulo="Tempo médio de baixa" Valor="@(r.TempoMedioBaixaDias is { } t ? $"{CsvRelatorioFaturamento.Taxa(t)} dias" : "—")"
                  Icone="calendario" Tom="neutro" Nota="@(r.NotaForaDaMedia ?? "Do atendimento à baixa")" />
         </section>
@@ -119,7 +119,7 @@
                 @if (_rel.NaoConformidades.Count > 0)
                 {
                     <section class="cartao lista-cartao">
-                        <div class="cartao-titulo"><div><h2>Não conformidades (guias justificadas na rodada)</h2><p>@_rel.NaoConformidades.Count guia(s) no período.</p></div></div>
+                        <div class="cartao-titulo"><div><h2>Não conformidades (guias justificadas na rodada)</h2><p>@Plural.Contar(_rel.NaoConformidades.Count, "guia", "guias") no período.</p></div></div>
                         <div class="tabela-rolagem fat-rel-teto-alto">
                             <table class="lista">
                                 <thead>

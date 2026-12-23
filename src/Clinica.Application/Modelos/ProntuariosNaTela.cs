@@ -1,3 +1,5 @@
+using Clinica.Application.Formatacao;
+
 namespace Clinica.Application.Modelos;
 
 /// <summary>
@@ -32,7 +34,7 @@ public static class ProntuariosNaTela
     /// </summary>
     public static string Resumo(int total, int visiveis, bool filtroAtivo, DateOnly pendentesDesde)
     {
-        var recorte = filtroAtivo ? $"{visiveis} de {total} registro(s)" : $"{total} registro(s)";
+        var recorte = filtroAtivo ? $"{visiveis} de {Plural.Contar(total, "registro", "registros")}" : $"{Plural.Contar(total, "registro", "registros")}";
         return $"{recorte} · escritas dos últimos {JanelaDias} dias · sessões sem evolução desde {pendentesDesde:dd/MM/yyyy}";
     }
 

@@ -1,3 +1,5 @@
+using Clinica.Application.Formatacao;
+
 namespace Clinica.Application.Servicos;
 
 /// <summary>
@@ -24,7 +26,7 @@ public static class PrazosTiss
         if (faltam <= AvisarComDias)
             return faltam == 0
                 ? $"Hoje é o último dia do prazo de cobrança da {operadora.Nome} ({prazo} dias do atendimento)."
-                : $"Faltam {faltam} dia(s) para o prazo de cobrança da {operadora.Nome}: {prazo} dias do atendimento, até {limite:dd/MM/yyyy}.";
+                : $"{Plural.Contar(faltam, "Falta", "Faltam")} para o prazo de cobrança da {operadora.Nome}: {prazo} dias do atendimento, até {limite:dd/MM/yyyy}.";
         return null;
     }
 

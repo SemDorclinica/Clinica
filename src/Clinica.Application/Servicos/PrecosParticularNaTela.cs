@@ -115,8 +115,8 @@ public static class PrecosParticularNaTela
         return todas.Count == 0
             ? "Nenhum preço cadastrado — o valor continua sendo digitado ao receber a sessão."
             : soValendoHoje
-                ? $"{noFiltro} de {todas.Count} preço(s) valendo hoje."
-                : $"{noFiltro} preço(s) cadastrado(s) · {vigentes} valendo hoje.";
+                ? $"{noFiltro} de {Plural.Contar(todas.Count, "preço", "preços")} valendo hoje."
+                : $"{Plural.Contar(noFiltro, "preço cadastrado", "preços cadastrados")} · {vigentes} valendo hoje.";
     }
 
     public static string Vazio(bool soValendoHoje) => soValendoHoje ? VazioComFiltro : VazioSemTabela;

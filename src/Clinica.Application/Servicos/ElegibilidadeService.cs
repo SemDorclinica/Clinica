@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -248,7 +249,7 @@ public sealed class ElegibilidadeService
             alertas.Add(new AlertaElegibilidade(
                 ImpedimentoElegibilidade.CarteirinhaAVencer,
                 NivelUrgencia.Amarelo,
-                $"Carteirinha vence em {dias} dia(s) ({validade:dd/MM/yyyy})."));
+                $"Carteirinha vence em {Plural.Contar(dias, "dia", "dias")} ({validade:dd/MM/yyyy})."));
     }
 
     /// <summary>
@@ -347,8 +348,8 @@ public sealed class ElegibilidadeService
             // Amarelo, nunca vermelho: vermelho neste serviço significa "a guia vai ser
             // recusada", que é problema do convênio. Dívida é assunto de conversa.
             NivelUrgencia.Amarelo,
-            $"{devedor.Contas} conta(s) em aberto — {devedor.Total:C}, a mais antiga "
-            + $"vencida há {devedor.DiasMaiorAtraso} dia(s). Com o paciente na frente (ou ao telefone), "
+            $"{Plural.Contar(devedor.Contas, "conta", "contas")} em aberto — {devedor.Total:C}, a mais antiga "
+            + $"vencida há {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}. Com o paciente na frente (ou ao telefone), "
             + "é a hora barata de combinar o acerto."));
     }
 
@@ -489,7 +490,7 @@ public sealed class ElegibilidadeService
                 alertas.Add(new AlertaElegibilidade(
                     ImpedimentoElegibilidade.PacoteNoFim,
                     NivelUrgencia.Amarelo,
-                    $"Pacote \"{ativo.Nome}\" vence em {dias} dia(s) ({ate:dd/MM/yyyy}) "
+                    $"Pacote \"{ativo.Nome}\" vence em {Plural.Contar(dias, "dia", "dias")} ({ate:dd/MM/yyyy}) "
                     + $"com {ativo.SaldoRotulo} por usar — dá para remarcar o que falta."));
         }
     }

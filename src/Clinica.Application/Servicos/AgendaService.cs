@@ -4,6 +4,7 @@ using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -1146,7 +1147,7 @@ public sealed class AgendaService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = "SerieCancelada",
-            Detalhe = $"{cancelados} sessão(ões) da série {serieId} canceladas"
+            Detalhe = $"{Plural.Contar(cancelados, "sessão", "sessões")} da série {serieId} {Plural.Palavra(cancelados, "cancelada", "canceladas")}"
         }, ct);
 
         await _repo.SalvarAsync(ct);
@@ -1786,7 +1787,7 @@ public sealed class AgendaService
             {
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "PresencaConfirmada",
-                Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — {atendimento.Codigos.Count} código(s) de faturamento",
+                Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — {Plural.Contar(atendimento.Codigos.Count, "código", "códigos")} de faturamento",
                 PacienteId = ag.PacienteId,
             AgendamentoId = DoHorario(ag)
             }, ct);
@@ -2154,7 +2155,7 @@ public sealed class AgendaService
         {
             Operador = quem,
             Acao = "RegistrosDeEnfermagemTrazidos",
-            Detalhe = $"{registros.Count} registro(s) de enfermagem trazido(s) do horário cancelado das {cancelado.DataHora:HH:mm}",
+            Detalhe = $"{Plural.Contar(registros.Count, "registro de enfermagem trazido", "registros de enfermagem trazidos")} do horário cancelado das {cancelado.DataHora:HH:mm}",
             PacienteId = ag.PacienteId,
             AgendamentoId = ag.Id
         }, ct);
@@ -2162,7 +2163,7 @@ public sealed class AgendaService
         {
             Operador = quem,
             Acao = "RegistrosDeEnfermagemLevados",
-            Detalhe = $"{registros.Count} registro(s) de enfermagem levado(s) para o horário das {ag.DataHora:HH:mm}",
+            Detalhe = $"{Plural.Contar(registros.Count, "registro de enfermagem levado", "registros de enfermagem levados")} para o horário das {ag.DataHora:HH:mm}",
             PacienteId = cancelado.PacienteId,
             AgendamentoId = cancelado.Id
         }, ct);

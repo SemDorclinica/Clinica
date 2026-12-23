@@ -333,7 +333,7 @@ public class GradeDaAgendaNaTelaTests
         var datas = Enumerable.Range(0, 12).Select(i => new DateTime(2026, 10, 20, 9, 0, 0).AddDays(7 * i)).ToList();
         var frase = GradeDaAgendaNaTela.PreviaDaSerie("Ana", datas);
 
-        Assert.StartsWith("Cancelar as 12 sessão(ões) ainda marcadas de Ana?", frase);
+        Assert.StartsWith("Cancelar as 12 sessões ainda marcadas de Ana?", frase);
         Assert.Contains("20/10/2026 09:00", frase);
         Assert.Contains("… e mais 2.", frase);
         Assert.DoesNotContain("05/01/2027", frase);

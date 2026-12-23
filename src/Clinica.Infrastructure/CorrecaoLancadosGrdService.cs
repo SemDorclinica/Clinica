@@ -5,6 +5,7 @@ using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using Microsoft.EntityFrameworkCore;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Infrastructure;
 
@@ -147,8 +148,8 @@ public sealed class CorrecaoLancadosGrdService(ClinicaDbContext db, IClinicaRepo
         var soltas = evolucoes.Where(e => e.AtendimentoId == null && (e.AgendamentoId == null || e.AgendamentoId == ligar)).Select(e => e.Id).ToList();
         if (soltas.Count > 0 && outrosNoDia.Count > 0)
         {
-            avisos.Add($"O paciente tem outro atendimento no dia (#{string.Join(", #", outrosNoDia)}): a(s) evolução(ões) #{string.Join(", #", soltas)} "
-                       + "fica(m) para a pessoa ligar ao certo.");
+            avisos.Add($"O paciente tem outro atendimento no dia (#{string.Join(", #", outrosNoDia)}): {Plural.Palavra(soltas.Count, "a evolução", "as evoluções")} #{string.Join(", #", soltas)} "
+                       + $"{Plural.Palavra(soltas.Count, "fica", "ficam")} para a pessoa ligar ao certo.");
             soltas = [];
         }
 

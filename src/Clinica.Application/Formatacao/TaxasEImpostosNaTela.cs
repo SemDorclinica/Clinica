@@ -60,8 +60,8 @@ public static class TaxasEImpostosNaTela
 
     public static string Prazo(TaxaCartao t)
         => t.LiquidacaoMensal
-            ? $"mensal · primeiro em {t.DiasParaReceber} dia(s)"
-            : $"integral · em {t.DiasParaReceber} dia(s)";
+            ? $"mensal · primeiro em {Plural.Contar(t.DiasParaReceber, "dia", "dias")}"
+            : $"integral · em {Plural.Contar(t.DiasParaReceber, "dia", "dias")}";
 
     public static string Vigencia(DateOnly? de, DateOnly? ate) => (de, ate) switch
     {
@@ -120,17 +120,17 @@ public static class TaxasEImpostosNaTela
         var gerais = catalogo.Count(t => !t.RetidoNaFonte && t.VigenteEm(hoje));
         var retencoes = catalogo.Count(t => t.RetidoNaFonte && t.VigenteEm(hoje));
         var sobreRetencao = retencoes > 0
-            ? $" {retencoes} retenção(ões) de convênio vigente(s) valem só para os recebimentos daquela operadora."
+            ? $" {Plural.Contar(retencoes, "retenção de convênio vigente vale", "retenções de convênio vigentes valem")} só para os recebimentos daquela operadora."
             : string.Empty;
 
         if (gerais > 0)
-            return $"{gerais} tributo(s) vigente(s) hoje. A alíquota única está desligada." + sobreRetencao;
+            return $"{Plural.Contar(gerais, "tributo vigente", "tributos vigentes")} hoje. A alíquota única está desligada." + sobreRetencao;
 
         if (catalogo.Count > 0)
             return (aliquotaUnica > 0m
-                       ? $"Há {catalogo.Count} tributo(s) cadastrado(s), mas NENHUM tributo geral vigente hoje — "
+                       ? $"Há {Plural.Contar(catalogo.Count, "tributo cadastrado", "tributos cadastrados")}, mas NENHUM tributo geral vigente hoje — "
                          + "vale a alíquota única abaixo. Confira as vigências."
-                       : $"Há {catalogo.Count} tributo(s) cadastrado(s), mas nenhum tributo geral vigente hoje "
+                       : $"Há {Plural.Contar(catalogo.Count, "tributo cadastrado", "tributos cadastrados")}, mas nenhum tributo geral vigente hoje "
                          + "e nenhuma alíquota única: não se retém imposto. Confira as vigências.")
                    + sobreRetencao;
 

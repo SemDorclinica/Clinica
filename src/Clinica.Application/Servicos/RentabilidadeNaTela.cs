@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -58,8 +59,8 @@ public static class RentabilidadeNaTela
             Resumo: linhas.Count == 0
                 ? "Nenhum atendimento de convênio no período."
                 : pendentes == 0
-                    ? $"{linhas.Count} convênio(s) no período."
-                    : $"{linhas.Count} convênio(s) · {pendentes} com atendimento sem preço ou sem pagamento registrado.",
+                    ? $"{Plural.Contar(linhas.Count, "convênio", "convênios")} no período."
+                    : $"{Plural.Contar(linhas.Count, "convênio", "convênios")} · {pendentes} com atendimento sem preço ou sem pagamento registrado.",
             ComPendencia: pendentes,
             Linhas: linhas);
     }

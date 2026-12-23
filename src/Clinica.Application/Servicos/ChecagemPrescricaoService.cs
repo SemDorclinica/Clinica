@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -345,7 +346,7 @@ public sealed class ChecagemPrescricaoService
 
         if (!prescricao.ExecucaoCompleta)
             throw new InvalidOperationException(
-                $"Ainda há {prescricao.Pendentes} item(ns) sem checagem. Uma folha encerrada "
+                $"Ainda há {Plural.Contar(prescricao.Pendentes, "item", "itens")} sem checagem. Uma folha encerrada "
                 + "com item em aberto não diz se a medicação entrou no paciente, que é a "
                 + "única pergunta que ela existe para responder.");
 

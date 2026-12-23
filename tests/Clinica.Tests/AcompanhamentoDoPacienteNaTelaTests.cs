@@ -21,7 +21,7 @@ public class AcompanhamentoDoPacienteNaTelaTests
 
         t.TemCurva.Should().BeFalse();
         t.DorInicial.Should().Be("—");
-        t.Resumo.Should().Contain("4 sessão(ões) registradas e nenhuma com o par EVA");
+        t.Resumo.Should().Contain("4 sessões registradas e nenhuma com o par EVA");
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class AcompanhamentoDoPacienteNaTelaTests
         ]));
 
         l.Frase.Should().Contain("duas procedências");
-        l.HistoricoSoDoConsultorio.Should().Contain("1 aferição(ões) da ENFERMAGEM");
+        l.HistoricoSoDoConsultorio.Should().Contain("A aferição da ENFERMAGEM");
         l.Curva[1].Rotulo.Should().Be("01/10 14:20");
     }
 
@@ -114,7 +114,7 @@ public class AcompanhamentoDoPacienteNaTelaTests
     [Fact]
     public void A_soma_parcial_diz_quantas_faltam()
     {
-        AvaliacoesNaTela.Parcial(9, []).Should().Be("9 item(ns) a responder.");
+        AvaliacoesNaTela.Parcial(9, []).Should().Be("9 itens a responder.");
         AvaliacoesNaTela.Parcial(9, [1, 2]).Should().Be("2 de 9 respondidas — faltam 7. Soma parcial: 3.");
         AvaliacoesNaTela.Parcial(2, [1, 2]).Should().Be("Escala completa. Soma: 3.");
     }

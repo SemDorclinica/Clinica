@@ -3,6 +3,7 @@ using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -156,7 +157,7 @@ public static class PainelPendenciasFaturamento
         var partes = filtro.Partes();
         return partes.Count == 0
             ? (total == 1 ? "1 pendência" : $"{total} pendências")
-            : $"{filtradas} de {total} pendência(s) — {string.Join(" · ", partes)}";
+            : $"{filtradas} de {Plural.Contar(total, "pendência", "pendências")} — {string.Join(" · ", partes)}";
     }
 
     /// <summary>
@@ -166,13 +167,13 @@ public static class PainelPendenciasFaturamento
     /// </summary>
     public static (string Titulo, string Descricao) Vazio(int total, FiltroPendencias filtro)
         => filtro.Ativo && total > 0
-            ? ("Nenhuma pendência bate com o filtro", $"Há {total} pendência(s) fora deste recorte. Ajuste os filtros ou use Limpar.")
+            ? ("Nenhuma pendência bate com o filtro", $"Há {Plural.Contar(total, "pendência", "pendências")} fora deste recorte. Ajuste os filtros ou use Limpar.")
             : ("Nenhuma pendência", "Tudo em dia por aqui. Use Atualizar (F5) para recarregar.");
 
     /// <summary>O banner da rodada vencida (nulo = a rodada não exige decisão).</summary>
     public static string? BannerDaRodada(RodadaPendenciasStatus status) => status.ExigeDecisao
-        ? $"{status.GuiasParaDecisao} guia(s) estão pendentes há mais de {status.PrazoDias} dias " +
-          "sem resolução. Rode agora: cada uma exige baixa ou não conformidade."
+        ? $"{Plural.Contar(status.GuiasParaDecisao, "guia está pendente", "guias estão pendentes")} há mais de {status.PrazoDias} dias " +
+          $"sem resolução. Rode agora: {Plural.Palavra(status.GuiasParaDecisao, "ela", "cada uma")} exige baixa ou não conformidade."
         : null;
 
     /// <summary>
@@ -259,7 +260,7 @@ public static class PainelPendenciasFaturamento
         var recusadas = linhas.Where(l => l.CriticaDoNumero is not null).ToList();
         return recusadas.Count == 0
             ? null
-            : $"{recusadas.Count} guia(s) com o número fora do formato do convênio. "
+            : $"{Plural.Contar(recusadas.Count, "guia", "guias")} com o número fora do formato do convênio. "
               + "Corrija antes de confirmar — nenhuma baixa foi feita.\n\n"
               + string.Join("\n", recusadas.Select(l => $"• {l.Descricao}: {l.CriticaDoNumero}"));
     }
@@ -297,13 +298,13 @@ public static class PainelPendenciasFaturamento
     public static string? AvisoDoLote(int feitas, IReadOnlyList<string> falhas, IReadOnlyList<string>? numerosRepetidos = null)
     {
         var desfecho = falhas.Count > 0
-            ? $"{feitas} guia(s) baixada(s); {falhas.Count} NÃO:\n\n" + string.Join("\n", falhas)
+            ? $"{Plural.Contar(feitas, "guia baixada", "guias baixadas")}; {falhas.Count} NÃO:\n\n" + string.Join("\n", falhas)
             : feitas == 0 ? "Nenhuma linha tinha número de guia — nada foi baixado." : null;
         if (numerosRepetidos is not { Count: > 0 }) return desfecho;
         // A2: baixadas, mas com número que já está em outra guia — conferir antes do lote.
-        var repetidos = $"{numerosRepetidos.Count} guia(s) baixada(s) com número que já está em outra guia:\n\n"
+        var repetidos = $"{Plural.Contar(numerosRepetidos.Count, "guia baixada", "guias baixadas")} com número que já está em outra guia:\n\n"
                         + string.Join("\n", numerosRepetidos);
-        return desfecho is null ? $"{feitas} guia(s) baixada(s). " + repetidos : desfecho + "\n\n" + repetidos;
+        return desfecho is null ? $"{Plural.Contar(feitas, "guia baixada", "guias baixadas")}. " + repetidos : desfecho + "\n\n" + repetidos;
     }
 
     // ==================== relatório impresso e CSV (nov/2026) ====================
@@ -350,8 +351,8 @@ public static class PainelPendenciasFaturamento
     {
         var partes = filtro.Partes();
         return partes.Count == 0
-            ? $"Todas as {total} guia(s) pendentes"
-            : $"{noRecorte} de {total} guia(s) pendentes — {string.Join(" · ", partes)}";
+            ? (total == 1 ? "A única guia pendente" : $"Todas as {total} guias pendentes")
+            : $"{noRecorte} de {Plural.Contar(total, "guia pendente", "guias pendentes")} — {string.Join(" · ", partes)}";
     }
 
     /// <summary>

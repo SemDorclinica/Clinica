@@ -4,6 +4,7 @@ using Clinica.Application.Grd;
 using Clinica.Domain;
 using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Gestao.Web.Administracao;
 
@@ -78,8 +79,8 @@ public static class ComandoRegularizacaoGrd
         DateOnly dataBaixa, TextWriter saida, CancellationToken ct = default)
     {
         await saida.WriteLineAsync(aplicar
-            ? $"APLICAR — {pedidos.Count} linha(s); operador \"{RegularizacaoGrdService.OperadorDoServidor}\"; baixa em {dataBaixa:dd/MM/yyyy}."
-            : $"SIMULAR — {pedidos.Count} linha(s). Nada é gravado.");
+            ? $"APLICAR — {Plural.Contar(pedidos.Count, "linha", "linhas")}; operador \"{RegularizacaoGrdService.OperadorDoServidor}\"; baixa em {dataBaixa:dd/MM/yyyy}."
+            : $"SIMULAR — {Plural.Contar(pedidos.Count, "linha", "linhas")}. Nada é gravado.");
         var (ok, recusadas) = (0, 0);
         foreach (var p in pedidos)
         {
@@ -95,8 +96,8 @@ public static class ComandoRegularizacaoGrd
             if (r.Sucesso) ok++; else recusadas++;
         }
         await saida.WriteLineAsync(aplicar
-            ? $"\nResumo: {ok} regularizada(s), {recusadas} recusada(s)/com falha."
-            : $"\nResumo: {ok} pode(m) ser aplicada(s), {recusadas} recusada(s) (só listar).");
+            ? $"\nResumo: {Plural.Contar(ok, "regularizada", "regularizadas")}, {Plural.Contar(recusadas, "recusada ou com falha", "recusadas ou com falha")}."
+            : $"\nResumo: {Plural.Contar(ok, "pode ser aplicada", "podem ser aplicadas")}, {Plural.Contar(recusadas, "recusada", "recusadas")} (só listar).");
         return recusadas == 0 ? 0 : 1;
     }
 

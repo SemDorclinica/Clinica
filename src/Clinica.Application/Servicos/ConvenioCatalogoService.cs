@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -262,7 +263,7 @@ public sealed record ResultadoJuncaoConvenios(
             Autorizacoes == 1 ? "1 autorização movida" : $"{Autorizacoes} autorizações movidas"
         };
         if (PrecosMantidos > 0)
-            partes.Add($"{PrecosMantidos} preço(s) do antigo ficaram nele, porque \"{Ficou}\" já tem tabela própria");
+            partes.Add($"{Plural.Contar(PrecosMantidos, "preço do antigo ficou nele", "preços do antigo ficaram nele")}, porque \"{Ficou}\" já tem tabela própria");
         return string.Join("; ", partes) + ".";
     }
 }

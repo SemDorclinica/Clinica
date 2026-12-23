@@ -99,6 +99,11 @@ public static class GuardaProntuario
 
         return $"Em guarda até {vence:dd/MM/yyyy} "
              + $"({AnosDeGuarda} anos do último registro, {ultimoRegistro:dd/MM/yyyy})"
-             + (anos > 0 ? $" — faltam cerca de {anos} ano(s)." : " — vence este ano.");
+             + anos switch
+             {
+                 > 1 => $" — faltam cerca de {anos} anos.",
+                 1 => " — falta cerca de 1 ano.",
+                 _ => " — vence este ano."
+             };
     }
 }

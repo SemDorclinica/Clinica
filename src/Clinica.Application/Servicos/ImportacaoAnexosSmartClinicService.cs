@@ -3,6 +3,7 @@ using System.Text;
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -130,15 +131,16 @@ public sealed class ImportacaoAnexosSmartClinicService
 
         var avisos = new List<string>();
         if (semPaciente > 0)
-            avisos.Add($"{semPaciente} arquivo(s) de paciente sem ficha aqui: importe o pacote de pacientes do "
+            avisos.Add($"{Plural.Contar(semPaciente, "arquivo", "arquivos")} de paciente sem ficha aqui: importe o pacote de pacientes do "
                        + "Smart Clinic antes, e importe este ZIP de novo — o que já entrou não duplica.");
         if (pacote.SemLinhaNoIndice.Count > 0)
-            avisos.Add($"{pacote.SemLinhaNoIndice.Count} arquivo(s) no ZIP sem linha no índice (não há como saber de "
+            avisos.Add($"{Plural.Contar(pacote.SemLinhaNoIndice.Count, "arquivo", "arquivos")} no ZIP sem linha no índice (não há como saber de "
                        + $"quem são; ficam de fora): {string.Join(", ", pacote.SemLinhaNoIndice.Take(5))}"
                        + (pacote.SemLinhaNoIndice.Count > 5 ? ", …" : ""));
-        if (linhas.Any(l => l.Destino == DestinoAnexo.Novo && l.Detalhe is not null))
-            avisos.Add($"{linhas.Count(l => l.Destino == DestinoAnexo.Novo && l.Detalhe is not null)} arquivo(s) com data "
-                       + "ilegível ou futura no índice entram com a data de hoje, e a observação diz.");
+        var semData = linhas.Count(l => l.Destino == DestinoAnexo.Novo && l.Detalhe is not null);
+        if (semData > 0)
+            avisos.Add($"{Plural.Contar(semData, "arquivo", "arquivos")} com data ilegível ou futura no índice "
+                       + $"{Plural.Palavra(semData, "entra", "entram")} com a data de hoje, e a observação diz.");
 
         return new PreviaAnexosSmartClinic(
             linhas, novos, ja, semPaciente, semArquivo, invalidos, pacientes.Count, bytesNovos, avisos);
@@ -200,7 +202,7 @@ public sealed class ImportacaoAnexosSmartClinicService
         {
             Operador = operador,
             Acao = "ImportacaoAnexosSmartClinic",
-            Detalhe = $"Arquivos da ficha: {criados} importado(s), {pulados} já importado(s), {semPaciente} sem ficha."
+            Detalhe = $"Arquivos da ficha: {Plural.Contar(criados, "importado", "importados")}, {Plural.Contar(pulados, "já importado", "já importados")}, {semPaciente} sem ficha."
         }, ct);
         await _repo.SalvarAsync(ct);
 
@@ -213,7 +215,7 @@ public sealed class ImportacaoAnexosSmartClinicService
         {
             Operador = operador,
             Acao = "AnexoFichaImportado",
-            Detalhe = $"{quantos} arquivo(s) do Smart Clinic gravado(s) na ficha (lote a partir do nº {desde + 1})"
+            Detalhe = $"{Plural.Contar(quantos, "arquivo do Smart Clinic gravado", "arquivos do Smart Clinic gravados")} na ficha (lote a partir do nº {desde + 1})"
         }, ct);
         try
         {

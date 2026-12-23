@@ -177,10 +177,10 @@ public static class GlosasNaTela
     /// </summary>
     public static string Resumo(int mostradas, int total, FiltroGlosas filtro)
         => filtro.Ativo
-            ? $"{mostradas} de {total} glosa(s) no filtro"
+            ? $"{mostradas} de {Plural.Contar(total, "glosa", "glosas")} no filtro"
             : filtro.SomenteEmAberto
-                ? $"{mostradas} glosa(s) em aberto de {total} no total"
-                : $"{mostradas} glosa(s)";
+                ? $"{Plural.Contar(mostradas, "glosa", "glosas")} em aberto de {total} no total"
+                : $"{Plural.Contar(mostradas, "glosa", "glosas")}";
 
     /// <summary>"Nenhuma glosa" e "nenhuma bate com o filtro" pedem ações opostas.</summary>
     public static (string Titulo, string Descricao) Vazio(int total, FiltroGlosas filtro)
@@ -188,7 +188,9 @@ public static class GlosasNaTela
         if (filtro.Ativo)
             return ("Nenhuma glosa bate com o filtro", "Limpe o filtro para ver as outras.");
         if (filtro.SomenteEmAberto && total > 0)
-            return ("Nenhuma glosa em aberto", $"As {total} glosa(s) registradas já foram recuperadas — desmarque \"só em aberto\" para vê-las.");
+            return ("Nenhuma glosa em aberto", total == 1
+                ? "A única glosa registrada já foi recuperada — desmarque \"só em aberto\" para vê-la."
+                : $"As {total} glosas registradas já foram recuperadas — desmarque \"só em aberto\" para vê-las.");
         return ("Nenhuma glosa registrada", "Quando o convênio recusar uma guia baixada, registre a glosa na tela de guias faturadas — ela aparece aqui com o prazo de recurso.");
     }
 

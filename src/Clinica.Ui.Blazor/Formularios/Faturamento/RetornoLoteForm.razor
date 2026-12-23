@@ -102,7 +102,7 @@
         }
     </ChildContent>
     <Rodape>
-        <span class="fat-tiss-contagem">@(_linhas is null ? null : $"{_linhas.Count(l => l.Glosada)} de {_linhas.Count} guia(s) marcada(s) como glosada(s)")</span>
+        <span class="fat-tiss-contagem">@(_linhas is null ? null : $"{_linhas.Count(l => l.Glosada)} de {Plural.Contar(_linhas.Count, "guia", "guias")} {Plural.Palavra(_linhas.Count(l => l.Glosada), "marcada como glosada", "marcadas como glosadas")}")</span>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_linhas is null || _ocupado || !PodeGerenciar)"
                 title="@(PodeGerenciar ? null : "Seu acesso não permite registrar o retorno do lote.")">

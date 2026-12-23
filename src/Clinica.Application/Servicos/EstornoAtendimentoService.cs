@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -377,15 +378,15 @@ public sealed class EstornoAtendimentoService
             reabertos++;
         }
         if (reabertos > 0)
-            avisos.Add($"{reabertos} horário(s) que esta sessão tinha encerrado voltou(aram) a "
-                       + "ficar em aberto — a conciliação da agenda vai perguntar por ele(s) de novo.");
+            avisos.Add($"{Plural.Contar(reabertos, "horário que esta sessão tinha encerrado voltou", "horários que esta sessão tinha encerrado voltaram")} a "
+                       + $"ficar em aberto — a conciliação da agenda vai perguntar por {Plural.Palavra(reabertos, "ele", "eles")} de novo.");
 
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
         {
             Operador = quem,
             Acao = "AtendimentoEstornado",
             Detalhe = $"Atendimento nº {atendimento.Numero} ({atendimento.Data:dd/MM/yyyy}) — "
-                      + $"{anuladas} procedimento(s) anulado(s). Motivo: {motivo}",
+                      + $"{Plural.Contar(anuladas, "procedimento anulado", "procedimentos anulados")}. Motivo: {motivo}",
             PacienteId = atendimento.PacienteId
         }, ct);
 
@@ -412,7 +413,7 @@ public sealed class EstornoAtendimentoService
         if (baixadas == 0 && emLote == 0 && nc == 0) return null;
 
         var partes = new List<string>();
-        if (baixadas > 0) partes.Add($"{baixadas} já baixado(s) no portal");
+        if (baixadas > 0) partes.Add($"{Plural.Contar(baixadas, "já baixado", "já baixados")} no portal");
         if (emLote > 0) partes.Add($"{emLote} em lote TISS");
         if (nc > 0) partes.Add($"{nc} em não conformidade");
 

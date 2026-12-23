@@ -10,6 +10,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -695,7 +696,7 @@ public sealed class DocumentosClinicosPdfService
     private static void BlocoAtestado(ColumnDescriptor col, DocumentoClinico documento)
     {
         var afastamento = documento.DiasAfastamento is { } dias
-            ? $"{dias} dia(s)"
+            ? $"{Plural.Contar(dias, "dia", "dias")}"
             : documento.PeriodoInicio is { } de && documento.PeriodoFim is { } ate
                 ? $"de {de:dd/MM/yyyy} a {ate:dd/MM/yyyy}"
                 : "—";
@@ -733,7 +734,7 @@ public sealed class DocumentosClinicosPdfService
     {
         if (d.Corpo?.Contains("atesto", StringComparison.OrdinalIgnoreCase) == true) return null;
         var afastamento = d.DiasAfastamento is { } dias
-            ? $"{dias} dia(s) de afastamento de suas atividades"
+            ? $"{Plural.Contar(dias, "dia", "dias")} de afastamento de suas atividades"
               + (d.PeriodoInicio is { } inicio ? $", a partir de {inicio:dd/MM/yyyy}" : "")
             : d.PeriodoInicio is { } de && d.PeriodoFim is { } ate
                 ? $"afastamento de suas atividades de {de:dd/MM/yyyy} a {ate:dd/MM/yyyy}"
@@ -952,7 +953,7 @@ public sealed class DocumentosClinicosPdfService
 
                             row.RelativeItem().PaddingLeft(12).PaddingTop(12).Column(resumo =>
                             {
-                                resumo.Item().Text($"{desenho.PontosOuVazio.Count} ponto(s) nesta sessão")
+                                resumo.Item().Text($"{Plural.Contar(desenho.PontosOuVazio.Count, "ponto", "pontos")} nesta sessão")
                                     .SemiBold().FontSize(9).FontColor(TextoSecundario);
 
                                 foreach (var (tecnica, quantidade) in desenho.ResumoPorTecnica())

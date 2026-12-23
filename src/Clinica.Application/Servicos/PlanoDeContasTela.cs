@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -9,6 +10,6 @@ public static class PlanoDeContasTela
     public static string Resumo(IReadOnlyList<CategoriaFinanceira> categorias)
     {
         var entradas = categorias.Count(c => c.Tipo == TipoLancamento.Entrada);
-        return $"{categorias.Count} categoria(s) · {entradas} de entrada · {categorias.Count - entradas} de saída";
+        return $"{Plural.Contar(categorias.Count, "categoria", "categorias")} · {entradas} de entrada · {categorias.Count - entradas} de saída";
     }
 }

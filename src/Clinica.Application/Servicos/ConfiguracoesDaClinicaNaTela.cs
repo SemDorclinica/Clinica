@@ -3,6 +3,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -247,7 +248,7 @@ public static class ConfiguracoesDaClinicaNaTela
 
     public static string ResumoPendenciasConclusao(int quantas) => quantas == 0
         ? "Nenhuma sessão com prazo vencido pendente de conclusão."
-        : $"{quantas} sessão(ões) com prazo vencido. Confira os impedimentos abaixo (até 100 por vez).";
+        : $"{Plural.Contar(quantas, "sessão", "sessões")} com prazo vencido. Confira os impedimentos abaixo (até 100 por vez).";
 
     // ============================ Backup (parcelas 35 e 52) ============================
 
@@ -281,19 +282,19 @@ public static class ConfiguracoesDaClinicaNaTela
         => r.Falhou || r.Resumo is null
             ? $"Não foi possível copiar: {r.Erro ?? "a cópia não foi gravada."}"
             : $"Cópia gravada em {r.Caminho} — "
-              + $"{r.Resumo.TotalLinhas.ToString("N0", PtBr)} registro(s) em "
-              + $"{r.Resumo.TotalTabelas} tabela(s)."
-              + (r.CopiasApagadas > 0 ? $" {r.CopiasApagadas} cópia(s) antiga(s) saíram da pasta." : string.Empty);
+              + $"{Plural.Contar(r.Resumo.TotalLinhas, "registro", "registros")} em "
+              + $"{Plural.Contar(r.Resumo.TotalTabelas, "tabela", "tabelas")}."
+              + (r.CopiasApagadas > 0 ? $" {Plural.Contar(r.CopiasApagadas, "cópia antiga saiu", "cópias antigas saíram")} da pasta." : string.Empty);
 
     public static string ResumoDoArquivoGerado(ResumoDoBackup m, string caminho)
-        => $"{m.TotalLinhas.ToString("N0", PtBr)} registro(s) de {m.TotalTabelas} tabela(s) gravados em {caminho}.";
+        => $"{Plural.Contar(m.TotalLinhas, "registro", "registros")} de {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} {Plural.Palavra(m.TotalLinhas, "gravado", "gravados")} em {caminho}.";
 
     /// <summary>Backup vazio é tecnicamente válido e praticamente inútil: a diferença é ESCRITA.</summary>
     public static string ResumoDaConferencia(ResumoDoBackup m) => m.Vazio
-        ? $"ATENÇÃO: o arquivo abriu, tem {m.TotalTabelas} tabela(s) e NENHUM registro. "
+        ? $"ATENÇÃO: o arquivo abriu, tem {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} e NENHUM registro. "
           + "Ele não serve para restaurar a clínica."
-        : $"Backup de {m.GeradoEm.ToString("dd/MM/yyyy HH:mm", PtBr)} — {m.TotalLinhas.ToString("N0", PtBr)} registro(s) "
-          + $"em {m.TotalTabelas} tabela(s). "
+        : $"Backup de {m.GeradoEm.ToString("dd/MM/yyyy HH:mm", PtBr)} — {Plural.Contar(m.TotalLinhas, "registro", "registros")} "
+          + $"em {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")}. "
           + $"Pacientes: {m.Pacientes.ToString("N0", PtBr)} · "
           + $"Evoluções: {m.Evolucoes.ToString("N0", PtBr)} · "
           + $"Lançamentos: {m.Lancamentos.ToString("N0", PtBr)}.";

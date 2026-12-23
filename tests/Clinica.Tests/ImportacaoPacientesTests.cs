@@ -511,7 +511,7 @@ public class ImportacaoPacientesTests : IDisposable
         linhas.Take(2).Should().OnlyContain(l => l.EhProblema, "as que não entram vêm primeiro");
         nota.Should().Be("Arquivo grande: a tabela mostra 300 de 5.002 linhas (primeiro as que não entram e as com aviso). "
                          + "O resumo acima conta todas, e Importar leva todas.");
-        ImportacaoDePacientesNaTela.ResumoDaPrevia(previa).Should().StartWith("5000 ficha(s) nova(s)");
+        ImportacaoDePacientesNaTela.ResumoDaPrevia(previa).Should().StartWith("5000 fichas novas");
     }
 
     [Fact]

@@ -40,10 +40,10 @@
         var atrasados = q.Fornecedores.Count(f => f.TemVencido);
         <section class="kpis" aria-label="Resumo dos fornecedores">
             <Kpi Rotulo="Em aberto" Valor="@Formato.Dinheiro(q.EmAberto)" Icone="saida" Tom="neutro"
-                 Nota="@($"{q.Fornecedores.Sum(f => f.ContasEmAberto)} conta(s) a pagar")" />
+                 Nota="@($"{Plural.Contar(q.Fornecedores.Sum(f => f.ContasEmAberto), "conta", "contas")} a pagar")" />
             <Kpi Rotulo="Vencido" Valor="@Formato.Dinheiro(q.Vencido)" Icone="alerta"
                  Tom="@(q.Vencido > 0 ? "perigo" : "neutro")" ClasseValor="@(q.Vencido > 0 ? "tom-perigo" : null)"
-                 Nota="@(atrasados == 0 ? "ninguém atrasado" : $"{atrasados} fornecedor(es) atrasado(s)")" />
+                 Nota="@(atrasados == 0 ? "ninguém atrasado" : $"{Plural.Contar(atrasados, "fornecedor atrasado", "fornecedores atrasados")}")" />
             <Kpi Rotulo="Pago no ano" Valor="@Formato.Dinheiro(q.PagoNoAno)" Icone="ok" Tom="neutro" Nota="@q.Ano.ToString()" />
             <Kpi Rotulo="Contas sem fornecedor" Valor="@q.ContasSemFornecedor.ToString(Formato.PtBr)" Icone="etiqueta"
                  Tom="@(q.ContasSemFornecedor > 0 ? "aviso" : "neutro")"

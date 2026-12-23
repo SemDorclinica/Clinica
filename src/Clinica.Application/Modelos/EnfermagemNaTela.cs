@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -324,7 +325,7 @@ public static class PassagemDeEnfermagemNaTela
         => [.. CatalogoEnfermagem.BuscarDiagnosticos(termo)
             .Select(d => new ItemDoCatalogoEnfermagem(d.Codigo, d.Titulo,
                 $"Resultado esperado: {d.ResultadoEsperado}"
-                + (d.Cuidados.Count > 0 ? $"  ·  traz {d.Cuidados.Count} cuidado(s)" : string.Empty)))];
+                + (d.Cuidados.Count > 0 ? $"  ·  traz {Plural.Contar(d.Cuidados.Count, "cuidado", "cuidados")}" : string.Empty)))];
 
     public static IReadOnlyList<ItemDoCatalogoEnfermagem> Cuidados(string? termo)
         => [.. CatalogoEnfermagem.BuscarCuidados(termo)
@@ -391,7 +392,7 @@ public static class PlanoDeCuidadosNaTela
 
     public static string Resumo(PlanoDeCuidadosDoDia? plano) => plano is null
         ? "Nenhum plano de cuidados prescrito para este paciente."
-        : $"{plano.Cuidados.Count} cuidado(s) prescrito(s) em "
+        : $"{Plural.Contar(plano.Cuidados.Count, "cuidado prescrito", "cuidados prescritos")} em "
           + $"{plano.PrescritoEm.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} por {plano.PrescritoPor} — "
           + (plano.Pendentes == 0 ? "tudo registrado hoje." : $"{plano.Pendentes} aguardando registro hoje.");
 
@@ -437,7 +438,7 @@ public static class EnfermagemNaTela
     public static string ResumoDaBusca(string? termo, int quantidade, int pagina)
         => string.IsNullOrWhiteSpace(termo)
             ? $"Todos os pacientes — {quantidade} na página {pagina}."
-            : $"Busca “{termo.Trim()}” — {quantidade} paciente(s) na página {pagina}.";
+            : $"Busca “{termo.Trim()}” — {Plural.Contar(quantidade, "paciente", "pacientes")} na página {pagina}.";
 
     /// <summary>Idade e convênio — o que se sabe sem ir ao banco de novo.</summary>
     public static string ContextoBasico(Paciente paciente, DateOnly hoje)
@@ -469,9 +470,9 @@ public static class EnfermagemNaTela
         : $"termo pendente: {pendente.NomeDoTermo}";
 
     /// <summary>O botão da folha na SEÇÃO do Consultório: número e o que falta.</summary>
-    public static string FolhaDaSecao(string numero, int pendentes) => $"Folha {numero} · {pendentes} item(ns)";
+    public static string FolhaDaSecao(string numero, int pendentes) => $"Folha {numero} · {Plural.Contar(pendentes, "item", "itens")}";
 
-    public static string ContextoDaFolha(string numero, int pendentes) => $"infusão {numero} · {pendentes} item(ns) aguardando";
+    public static string ContextoDaFolha(string numero, int pendentes) => $"infusão {numero} · {Plural.Contar(pendentes, "item", "itens")} aguardando";
 
     /// <summary>
     /// O horário DESTE paciente hoje, para a passagem nascer ligada à sessão (o mesmo critério do

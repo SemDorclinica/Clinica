@@ -219,7 +219,7 @@ public sealed class TissPontaAPontaTests : IDisposable
         // 4. A baixa em lote, pedida por quem está logado, alcança só a recebida — com o número devolvido.
         var baixa = await Baixa().BaixarRecebidasAsync(pedido.Id, new DateOnly(2026, 11, 12), "faturista.que.clicou");
         baixa.Guias.Should().ContainSingle().Which.Should().Be(new BaixaDeGuiaEnviada(ids[0], "OP777001", null));
-        baixa.Resumo.Should().Be("1 guia(s) baixada(s).");
+        baixa.Resumo.Should().Be("1 guia baixada.");
         var baixada = await GuiaGravadaAsync(ids[0]);
         baixada.Status.Should().Be(StatusCodigo.Baixado);
         baixada.NumeroGuiaReal.Should().Be("OP777001");
@@ -292,7 +292,7 @@ public sealed class TissPontaAPontaTests : IDisposable
         falha.CodigoId.Should().Be(ids[0]);
         falha.NumeroUsado.Should().Be("OP-777/001");
         falha.Falha.Should().Contain("sem pontuação");
-        baixa.Resumo.Should().StartWith("1 guia(s) baixada(s); 1 NÃO:");
+        baixa.Resumo.Should().StartWith("1 guia baixada; 1 NÃO:");
         (await GuiaGravadaAsync(ids[0])).Baixado.Should().BeFalse("a recusada continua pendente, para a baixa manual com o número certo");
         (await GuiaGravadaAsync(ids[1])).NumeroGuiaReal.Should().Be("OP777002", "a falha de uma não aborta a outra");
         // E continua na lista: resolver é dar baixa nela pela tela, com o número conferido no portal.

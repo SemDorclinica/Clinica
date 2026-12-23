@@ -38,7 +38,7 @@
                 <div class="cartao-titulo">
                     <div>
                         <h2>Conferência de @Formato.Data(_dia)</h2>
-                        <p>@(_proposta is null ? "Somando a gaveta…" : $"{_proposta.QuantidadeLancamentos} lançamento(s) em espécie")</p>
+                        <p>@(_proposta is null ? "Somando a gaveta…" : $"{Plural.Contar(_proposta.QuantidadeLancamentos, "lançamento", "lançamentos")} em espécie")</p>
                     </div>
                     @if (_proposta?.JaConferido is { } c)
                     {
@@ -117,7 +117,7 @@
                         {
                             <li class="@(d.Data == _dia ? "atual" : null)">
                                 <button type="button" @onclick="() => TrocarDiaAsync(d.Data)">
-                                    <span><span class="principal">@Formato.Data(d.Data)</span><span class="secundario">@d.QuantidadeLancamentos lançamento(s) em espécie</span></span>
+                                    <span><span class="principal">@Formato.Data(d.Data)</span><span class="secundario">@Plural.Contar(d.QuantidadeLancamentos, "lançamento", "lançamentos") em espécie</span></span>
                                     <span class="numero">@Formato.Dinheiro(d.Esperado)</span>
                                     <Icone Nome="direita" />
                                 </button>
@@ -297,6 +297,6 @@
     private static string Detalhe(FechamentoCaixa f) => f.Reaberto
         ? $"reaberto: {f.MotivoReabertura}"
         : string.IsNullOrWhiteSpace(f.Justificativa)
-            ? $"{f.QuantidadeLancamentos} lançamento(s) · {f.ConferidoPor ?? "—"}"
+            ? $"{Plural.Contar(f.QuantidadeLancamentos, "lançamento", "lançamentos")} · {f.ConferidoPor ?? "—"}"
             : $"{f.Justificativa} · {f.ConferidoPor ?? "—"}";
 }
