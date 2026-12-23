@@ -1,6 +1,7 @@
 using Bunit;
 using Clinica.Application;
 using Clinica.Application.Modelos;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -226,6 +227,50 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
 
         await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, false));
         tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+    }
+
+    // D240: concluída pelo botão da FOLHA (outro componente), a tela soltava a ocupação sem se redesenhar, e o "Registrar
+    // materiais" aparecia desligado até alguém trocar de seção.
+    [Fact(Timeout = 120_000)]
+    public async Task D240_concluida_pela_folha_a_sessao_oferece_registrar_materiais_ligado()
+    {
+        var (paciente, agendamento, _) = Semear();
+        var gerente = Usuario(PerfilAcesso.Gerente, profissionalId: OutroProfissional());
+        new SessaoUsuario().Entrar(gerente);
+        using (var db = Db())
+        {
+            var repo = new ClinicaRepositorio(db);
+            await new PoliticaMateriaisService(repo).SalvarAsync(ModoMateriais.Gestao, gerente.Id);
+            // A política só alcança o que terminou depois de ligada: aqui, ligada desde ontem.
+            await repo.SalvarConfiguracaoAsync(PoliticaMateriaisService.Chave, System.Text.Json.JsonSerializer.Serialize(
+                new PoliticaMateriais(ModoMateriais.Gestao, DateTime.Today.AddDays(-1))));
+            await repo.SalvarAsync();
+        }
+        try
+        {
+            using var ctx = Contexto();
+            var tela = Abrir(ctx, paciente, agendamento);
+            var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+            AngleSharp.Dom.IElement? DaSecao() => tela.FindAll(".at-folha-pagina button").FirstOrDefault(b => b.TextContent.Trim() == "Concluir sessão");
+            tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+            DaSecao()!.Click();
+            // Cada pergunta do gerente se responde uma vez (a de sessão sem texto pode vir em seguida). A pergunta mora em
+            // OUTRO componente: abrir não redesenha esta tela, e o WaitForAssertion só confere de novo quando ela redesenha.
+            bool Concluiu() => tela.Markup.Contains("Sessão concluída");
+            for (var i = 0; i < 3 && !Concluiu(); i++)
+            {
+                for (var ate = DateTime.UtcNow + Prazo; dialogos.Atual is null && !Concluiu() && DateTime.UtcNow < ate;) await Task.Delay(50);
+                if (dialogos.Atual is { } pergunta) await tela.InvokeAsync(() => dialogos.Responder(pergunta, true));
+            }
+            tela.WaitForAssertion(() => Assert.Contains("Sessão concluída", tela.Markup), Prazo);
+            tela.WaitForAssertion(() => Assert.NotNull(Botao(tela, "Registrar materiais")), Prazo);
+            tela.WaitForAssertion(() => Assert.False(Botao(tela, "Registrar materiais")!.HasAttribute("disabled")), TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            using var db = Db();
+            await new PoliticaMateriaisService(new ClinicaRepositorio(db)).SalvarAsync(ModoMateriais.Desativado, gerente.Id);
+        }
     }
 
     private int OutroProfissional()

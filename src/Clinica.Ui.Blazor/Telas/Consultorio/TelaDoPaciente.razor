@@ -506,7 +506,18 @@
             Clinica.Application.Diagnostico.Registrar("Consultório — atendimento não pôde ser encerrado", ex);
             Avisar(FinalizacaoDaSessao.Falhou(gravou, ex.Message), erro: true);
         }
-        finally { _ocupado = false; }
+        finally { Desocupar(); }
+    }
+
+    /// <summary>
+    /// D240: solta a tela E redesenha. Quem finaliza costuma ser o botão da FOLHA, que é de outro componente: o Blazor só
+    /// redesenha sozinho quem recebeu o clique, então o "Registrar materiais", desenhado com a tela ainda ocupada, ficava
+    /// desligado até alguém trocar de seção.
+    /// </summary>
+    private void Desocupar()
+    {
+        _ocupado = false;
+        if (!Descartada) StateHasChanged();
     }
 
     /// <summary>A batida de um segundo: só reescreve o cronômetro, e só com a tela à vista e o atendimento em curso.</summary>
@@ -564,7 +575,7 @@
             Clinica.Application.Diagnostico.Registrar("Consultório — ação no horário do paciente", ex);
             Avisar(ex.Message, erro: true);
         }
-        finally { _ocupado = false; }
+        finally { Desocupar(); }
     }
 
     /// <summary>
