@@ -25,6 +25,7 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
 
     private readonly SqliteConnection _conn;
     private readonly ClinicaDbContext _db;
+    private readonly ClinicaRepositorio _repo;
     private readonly RepasseService _repasses;
     private int _profissional;
 
@@ -34,7 +35,8 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
         _conn.Open();
         _db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
         _db.Database.EnsureCreated();
-        _repasses = new RepasseService(new ClinicaRepositorio(_db));
+        _repo = new ClinicaRepositorio(_db);
+        _repasses = new RepasseService(_repo);
     }
 
     public void Dispose() { _db.Dispose(); _conn.Dispose(); }
@@ -265,7 +267,8 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
         await FecharDezembroAsync();
         await SessaoDePacoteAsync("Bia Pacote TESTE", new DateOnly(2026, 12, 10));
         await GuiaDeConvenioAsync("Caio Guia TESTE", new DateOnly(2026, 12, 10));
-        await new ClinicaRepositorio(_db).SalvarConfiguracaoAsync(RepasseService.ChaveRecebidosDesde, "2026-12-15");
+        // No MESMO repositório: ele guarda as configurações por alguns segundos e só esquece no que ele mesmo grava.
+        await _repo.SalvarConfiguracaoAsync(RepasseService.ChaveRecebidosDesde, "2026-12-15");
 
         (await LinhaAsync(Janeiro)).Should().BeNull();
         (await LinhaAsync(Dezembro))!.ForaDoFechamento.Should().BeEmpty("a de antes do marco diz só isso");
