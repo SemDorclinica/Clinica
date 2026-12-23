@@ -112,6 +112,28 @@ public class PrevencaoGlosaTests : IDisposable
         alertas.Should().Contain(a => a.Contains("glosadas em") && a.Contains("2001"));
     }
 
+    [Theory] // D270 (homologação 23/12/2026): o radar escrevia "2 guias de ConsultaEspecialidade para …".
+    [InlineData(TipoCodigo.Consulta, "Consulta")]
+    [InlineData(TipoCodigo.Acupuntura, "Acupuntura")]
+    [InlineData(TipoCodigo.Eletroacupuntura, "Eletroacupuntura")]
+    [InlineData(TipoCodigo.Bsv, "BSV")]
+    [InlineData(TipoCodigo.ConsultaEspecialidade, "Consulta de especialidade")]
+    [InlineData(TipoCodigo.Preventivo, "Preventivo")]
+    public async Task Os_dois_avisos_dizem_o_tipo_da_guia_em_portugues(TipoCodigo tipo, string naTela)
+    {
+        var hoje = new DateOnly(2026, 7, 20);
+        var paciente = await NovoPacienteAsync("Fia", validadeCarteirinha: hoje.AddYears(1));
+        for (var i = 0; i < 3; i++)
+            await GuiaBaixadaAsync(paciente, hoje.AddDays(-30 - i), tipo, glosada: true, motivo: "2001");
+        var g1 = await GuiaBaixadaAsync(paciente, hoje, tipo, glosada: false);
+        var g2 = await GuiaBaixadaAsync(paciente, hoje, tipo, glosada: false);
+
+        var alertas = await _radar.AnalisarAsync(new[] { g1, g2 }, hoje);
+
+        alertas.Should().ContainSingle(a => a.StartsWith($"Possível duplicidade: 2 guias de {naTela} para Fia "));
+        alertas.Should().ContainSingle(a => a.StartsWith($"Guias de {naTela} do convênio "));
+    }
+
     [Fact]
     public async Task PadraoSaudavel_NaoGeraAlerta()
     {
