@@ -16,10 +16,12 @@
 .tp-contexto-item b{color:var(--texto-secundario);font-weight:600}
 
 .tp-sessao{flex:0 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-2)}
-.tp-pilula{display:inline-flex;align-items:center;max-width:280px;padding:var(--space-1) var(--space-3);border-radius:var(--radius-pilula);
+.tp-pilula{display:inline-flex;align-items:center;max-width:100%;padding:var(--space-1) var(--space-3);border-radius:var(--radius-pilula);
   background:var(--superficie-hover);color:var(--texto-secundario);font-size:var(--text-small-size);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-pilula.em-curso{background:var(--sucesso-suave);color:var(--sucesso-forte);font-weight:600}
 .tp-pilula.concluida{background:var(--acento-suave);color:var(--acento)}
+/* Só o estado curto fica no selo. A frase ("o paciente ainda não entrou na sala") é texto e quebra linha (D246). */
+.tp-pilula:not(.em-curso):not(.concluida){padding:0;background:none;white-space:normal}
 /* O visor do cronômetro: monoespaçado, senão os dígitos dançam a cada segundo. */
 .tp-visor{padding:var(--space-1) var(--space-3);border-radius:var(--radius-pequeno);background:var(--visor-bg);color:var(--visor-texto);
   font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:var(--text-h3-size);letter-spacing:.04em}

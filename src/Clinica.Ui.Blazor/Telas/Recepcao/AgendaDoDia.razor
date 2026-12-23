@@ -205,21 +205,18 @@
                                             <span class="principal">@l.Paciente</span>
                                             @if (l.EhEncaixe) { <Selo Tom="aviso" Dica="Marcado por cima de um horário ocupado">Encaixe</Selo> }
                                             <span class="secundario">@l.Contexto</span>
+                                            @if (l.SeloDaInfertilidade is { } classificado) { <span class="secundario" title="@l.DicaDaInfertilidade">@classificado</span> }
                                             <span class="secundario rd-so-compacto">@(l.TemSala ? $"{l.Profissional} · sala {l.Sala}" : l.Profissional)</span>
                                             @if (!string.IsNullOrWhiteSpace(l.Observacoes))
                                             {
                                                 <span class="secundario rd-obs" title="@l.Observacoes">Obs.: @l.Observacoes</span>
                                             }
-                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null || l.SeloDoCasal is not null)
+                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDoCasal is not null)
                                             {
                                                 <span class="rd-selos">
                                                     @if (l.SeloDoCasal is { } seloCasal)
                                                     {
                                                         <Selo Tom="info" Dica="@l.DicaDoCasal">@seloCasal</Selo>
-                                                    }
-                                                    @if (l.SeloDaInfertilidade is { } seloInfertilidade)
-                                                    {
-                                                        <Selo Tom="info" Dica="@($"{seloInfertilidade}. {l.DicaDaInfertilidade}")">@seloInfertilidade</Selo>
                                                     }
                                                     @if (l.Confirmacao.Length > 0)
                                                     {
