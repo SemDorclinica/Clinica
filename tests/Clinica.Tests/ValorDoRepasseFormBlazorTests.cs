@@ -141,6 +141,29 @@ public sealed class ValorDoRepasseFormBlazorTests : IDisposable
     }
 
     [Fact]
+    public async Task D239_a_janela_diz_a_quem_vale_a_regra_de_antes_da_lista()
+    {
+        await ValorAsync(TipoCodigo.Consulta, 60m);
+        using (var db = Banco())
+        {
+            db.Add(new RegraRepasse
+            {
+                ProfissionalId = _medica.Id, TipoGuia = TipoCodigo.ConsultaEspecialidade, Ativa = true, VigenteDe = Mes,
+                Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 90m
+            });
+            await db.SaveChangesAsync();
+        }
+        using var ctx = Contexto();
+        var form = Abrir(ctx, TipoCodigo.Consulta, "Geriatria");
+
+        var dica = form.Find(".modal-corpo > p.suave").TextContent;
+        Assert.Contains("(a da Petrobras) segue o valor de Qualquer especialidade (90,00).", dica);
+        Assert.Contains("de convênio ou particular, segue o valor padrão da consulta (60,00).", dica);
+        Assert.Equal("por convênio", form.Find("input[aria-label='Valor da consulta de Geriatria']").GetAttribute("placeholder"));
+        Assert.Contains("segue o valor de Consulta", form.Find(".repasse-especialidade .campo-dica").TextContent);
+    }
+
+    [Fact]
     public async Task D220_a_recusa_sai_no_campo_errado_que_recebe_o_foco_e_some_ao_digitar()
     {
         await ValorAsync(TipoCodigo.Consulta, 40m);
