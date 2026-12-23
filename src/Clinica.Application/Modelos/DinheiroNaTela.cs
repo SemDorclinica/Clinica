@@ -16,7 +16,13 @@ public enum OrigemDaParcela
     /// <summary>Depósito de maquininha esperado (o líquido, que é o que cai na conta).</summary>
     Cartao,
 
-    /// <summary>Receita de convênio lançada como "a receber", sem data prometida.</summary>
+    /// <summary>O mês de um convênio, pelos atendimentos na tabela, no dia que o prazo de pagamento dele dá.</summary>
+    ConvenioPeloPrazo,
+
+    /// <summary>O mês de um convênio que não tem prazo de pagamento cadastrado: vale pela tabela, e ninguém sabe quando cai.</summary>
+    ConvenioSemPrazo,
+
+    /// <summary>Outra receita de convênio sem data: a conta lançada sem vencimento e a diferença de quem pagou a menos.</summary>
     ConvenioAReceber,
 
     /// <summary>Qualquer outro previsto sem vencimento.</summary>
@@ -88,6 +94,12 @@ public sealed record ProjecaoDeCaixa(
     public decimal SemDataAReceber => SemData.Where(p => p.Tipo == TipoLancamento.Entrada).Sum(p => p.Valor);
 
     public decimal SemDataAPagar => SemData.Where(p => p.Tipo == TipoLancamento.Saida).Sum(p => p.Valor);
+
+    /// <summary>O convênio sem prazo de pagamento, fora da soma: o mesmo valor de Contas › Hoje.</summary>
+    public decimal ConvenioSemPrazo => SemData.Where(p => p.Origem == OrigemDaParcela.ConvenioSemPrazo).Sum(p => p.Valor);
+
+    /// <summary>Quanto dele é de atendimentos do mês de hoje: é a parte que a Mesa conta no mês, por suposição.</summary>
+    public decimal ConvenioSemPrazoDoMes { get; init; }
 
     /// <summary>Quanto da linha do tempo veio de cada origem, para os cartões do topo.</summary>
     public decimal Total(OrigemDaParcela origem, TipoLancamento tipo) => Semanas
@@ -164,64 +176,40 @@ public static class DinheiroNaTela
     // ==================== Projeção de caixa ====================
 
     /// <summary>
-    /// Monta a projeção a partir das quatro fontes, sem ir ao banco. Contas em aberto e
-    /// depósitos de cartão vencidos vão para o bloco ATRASADO; parcelas sem data, para o SEM
-    /// DATA; o resto cai na semana do seu dia. As fixas não geradas chegam já filtradas (sem
-    /// as ocorrências que viraram lançamento — inclusive as canceladas, que não vão acontecer).
+    /// Monta a projeção a partir do que está em aberto na Gestão, sem ir ao banco. É a MESMA lista de Contas › Hoje (D258):
+    /// o convênio vale pelos atendimentos na tabela, no dia que o prazo dele dá, e a conta lançada para o mesmo mês não
+    /// soma de novo. O que venceu vai para o bloco ATRASADO; o que não tem dia, para o SEM DATA; o resto cai na semana do
+    /// seu dia. As fixas não geradas chegam já filtradas (sem as ocorrências que viraram lançamento — inclusive as
+    /// canceladas, que não vão acontecer).
     /// </summary>
-    public static ProjecaoDeCaixa Projetar(
-        DateOnly hoje,
-        int dias,
-        IReadOnlyList<LancamentoFinanceiro> contasEmAberto,
-        IReadOnlyList<(LancamentoRecorrente Molde, DateOnly Vencimento)> fixasNaoGeradas,
-        IReadOnlyList<DepositoEsperado> depositos,
-        IReadOnlyList<LancamentoFinanceiro> previstosSemVencimento)
+    public static ProjecaoDeCaixa Projetar(DinheiroEmAberto aberto, int dias)
     {
         if (dias < 1) dias = 1;
+        var hoje = aberto.Hoje;
         var ate = hoje.AddDays(dias - 1);
 
         var comData = new List<ParcelaProjetada>();
         var atrasadas = new List<ParcelaProjetada>();
         var semData = new List<ParcelaProjetada>();
 
-        foreach (var l in contasEmAberto)
+        foreach (var c in aberto.Contas)
         {
-            if (l.Status != StatusLancamento.Previsto || l.DataVencimento is not { } v) continue;
-            if (v > ate) continue;
-            var p = new ParcelaProjetada(v, l.Tipo, l.Valor, ContasDaTela.Descricao(l), ProcedenciaDaConta(l, v, hoje),
-                OrigemDaParcela.ContaLancada);
-            (v < hoje ? atrasadas : comData).Add(p);
+            // O convênio que só tem atendimento sem preço continua na lista de Contas, mas não há valor a projetar.
+            if (c.Falta <= 0m || c.Vence > ate) continue;
+            var p = c.Convenio is { } x ? ParcelaDoConvenio(c, x, hoje)
+                : c.Deposito is { } d ? ParcelaDoDeposito(d, hoje)
+                : c.Lancamento is { } l ? ParcelaDaConta(l, c.Falta, hoje)
+                : null;
+            if (p is null) continue;
+            (p.Data is null ? semData : p.Data < hoje ? atrasadas : comData).Add(p);
         }
 
-        foreach (var (molde, vencimento) in fixasNaoGeradas)
+        foreach (var f in aberto.FixasPorVir)
         {
-            if (vencimento < hoje || vencimento > ate) continue;
-            comData.Add(new ParcelaProjetada(vencimento, molde.Tipo, molde.Valor, molde.Descricao,
-                $"Conta fixa ({molde.PeriodicidadeTexto}) ainda não gerada · vence {Data(vencimento)} · valor do molde",
+            if (f.Vence < hoje || f.Vence > ate) continue;
+            comData.Add(new ParcelaProjetada(f.Vence, f.Tipo, f.Valor, f.Descricao,
+                $"Conta fixa{(f.Periodicidade is { } vezes ? $" ({vezes})" : null)} ainda não gerada · vence {Data(f.Vence)} · valor do molde",
                 OrigemDaParcela.ContaFixaNaoGerada));
-        }
-
-        foreach (var d in depositos)
-        {
-            if (d.Previsao > ate) continue;
-            var vendas = d.Quantidade == 1 ? "1 venda" : $"{d.Quantidade} vendas";
-            var procedencia = $"Cartão · {d.Adquirente} · {vendas} · bruto {Dinheiro(d.Bruto)}, taxa {Dinheiro(d.Taxa)}"
-                              + (d.Previsao < hoje ? $" · devia ter caído em {Data(d.Previsao)}" : $" · previsto para {Data(d.Previsao)}");
-            var p = new ParcelaProjetada(d.Previsao, TipoLancamento.Entrada, d.Liquido, $"Depósito {d.Adquirente}",
-                procedencia, OrigemDaParcela.Cartao);
-            (d.Previsao < hoje ? atrasadas : comData).Add(p);
-        }
-
-        foreach (var l in previstosSemVencimento)
-        {
-            if (l.Status != StatusLancamento.Previsto || l.DataVencimento is not null) continue;
-            var convenio = l.Tipo == TipoLancamento.Entrada
-                       && (l.FormaPagamento == FormaPagamento.Convenio || l.CodigoFaturamentoId is not null);
-            semData.Add(new ParcelaProjetada(null, l.Tipo, l.Valor, ContasDaTela.Descricao(l),
-                convenio
-                    ? $"Receita de convênio a receber · lançada em {Data(l.Data)} · o convênio não prometeu data"
-                    : $"Previsto sem vencimento · competência {Data(l.Data)}",
-                convenio ? OrigemDaParcela.ConvenioAReceber : OrigemDaParcela.PrevistoSemData));
         }
 
         var semanas = new List<SemanaProjetada>();
@@ -241,25 +229,76 @@ public static class DinheiroNaTela
 
         return new ProjecaoDeCaixa(hoje, ate, semanas,
             atrasadas.OrderBy(p => p.Data).ThenBy(p => p.Tipo).ToList(),
-            semData.OrderBy(p => p.Tipo).ThenByDescending(p => p.Valor).ToList());
+            semData.OrderBy(p => p.Tipo).ThenByDescending(p => p.Valor).ToList())
+        {
+            ConvenioSemPrazoDoMes = aberto.Contas
+                .Where(c => c.Vence is null && c.Convenio is { } x && x.Mes.Year == hoje.Year && x.Mes.Month == hoje.Month)
+                .Sum(c => c.Falta)
+        };
+    }
+
+    /// <summary>
+    /// O mês de um convênio. Sem prazo cadastrado, não há dia. E o que já pagou uma parte e venceu não está atrasado
+    /// (<see cref="ContaDaClinica.PagouAMenos"/>): a diferença espera a clínica resolver, e ninguém sabe quando ela cai.
+    /// </summary>
+    private static ParcelaProjetada ParcelaDoConvenio(ContaDaClinica c, ConvenioNoMes x, DateOnly hoje)
+    {
+        var descricao = $"{c.Quem} · {c.OQue}";
+        var pago = c.JaPago > 0m ? $" · já pagou {Dinheiro(c.JaPago)}" : null;
+        if (c.Vence is not { } vence)
+            return new(null, c.Tipo, c.Falta, descricao, $"Atendimentos pela tabela{pago} · convênio sem prazo de pagamento", OrigemDaParcela.ConvenioSemPrazo);
+        if (vence < hoje && c.PagouAMenos)
+            return new(null, c.Tipo, c.Falta, descricao, $"O convênio pagou {Dinheiro(c.JaPago)} de {Dinheiro(c.Valor)} · falta resolver a diferença", OrigemDaParcela.ConvenioAReceber);
+        var prazo = vence < hoje ? $"devia ter pago até {Data(vence)}" : $"prazo do convênio até {Data(vence)}";
+        return new(vence, c.Tipo, c.Falta, descricao, $"Atendimentos pela tabela{pago} · {prazo}", OrigemDaParcela.ConvenioPeloPrazo);
+    }
+
+    private static ParcelaProjetada ParcelaDoDeposito(DepositoEsperado d, DateOnly hoje)
+    {
+        var vendas = d.Quantidade == 1 ? "1 venda" : $"{d.Quantidade} vendas";
+        return new(d.Previsao, TipoLancamento.Entrada, d.Liquido, $"Depósito {d.Adquirente}",
+            $"Cartão · {d.Adquirente} · {vendas} · bruto {Dinheiro(d.Bruto)}, taxa {Dinheiro(d.Taxa)}"
+                + (d.Previsao < hoje ? $" · devia ter caído em {Data(d.Previsao)}" : $" · previsto para {Data(d.Previsao)}"),
+            OrigemDaParcela.Cartao);
+    }
+
+    private static ParcelaProjetada ParcelaDaConta(LancamentoFinanceiro l, decimal falta, DateOnly hoje)
+    {
+        if (l.DataVencimento is { } vence)
+            return new(vence, l.Tipo, falta, ContasDaTela.Descricao(l), ProcedenciaDaConta(l, vence, hoje), OrigemDaParcela.ContaLancada);
+        var convenio = DinheiroDaClinica.EhDeConvenio(l);
+        return new(null, l.Tipo, falta, ContasDaTela.Descricao(l),
+            convenio
+                ? $"Receita de convênio a receber · lançada em {Data(l.Data)} · o convênio não prometeu data"
+                : $"Previsto sem vencimento · competência {Data(l.Data)}",
+            convenio ? OrigemDaParcela.ConvenioAReceber : OrigemDaParcela.PrevistoSemData);
     }
 
     /// <summary>A frase do topo da projeção.</summary>
     public static string ResumoDaProjecao(ProjecaoDeCaixa p)
     {
         if (p.Vazia)
-            return "Nada previsto para os próximos dias: sem contas lançadas, contas fixas ou depósitos de cartão a esperar.";
+            return "Nada previsto para os próximos dias: sem contas lançadas, contas fixas, depósitos de cartão ou convênios a esperar.";
         var direcao = p.Variacao >= 0m ? "sobe" : "desce";
         return $"Até {Data(p.Ate)} devem entrar {Dinheiro(p.Entradas)} e sair {Dinheiro(p.Saidas)}: o caixa {direcao} {Dinheiro(Math.Abs(p.Variacao))}.";
     }
 
     /// <summary>
-    /// O que a projeção NÃO conta (D167): os convênios do mês pela tabela ainda não têm data de entrada e moram na
-    /// Previsão de recebimento da Mesa. As duas respostas a "quanto vou receber" dizem o que cada uma conta.
+    /// O que a projeção conta (D167): as duas respostas a "quanto vou receber" dizem o que cada uma soma. O nome da outra
+    /// é o da caixa da Mesa, <see cref="PrevisaoPorOrigemNaTela.TituloDaCaixa"/>.
     /// </summary>
-    public const string ConveniosFicamNaMesa =
-        "Conta só o que o Financeiro já lançou: contas, contas fixas e depósitos de cartão. Os convênios do mês "
-        + "pela tabela ainda não têm data de entrada e ficam na Previsão de recebimento da Mesa.";
+    public const string OQueAProjecaoConta =
+        "Conta as contas, as contas fixas, os depósitos de cartão e os convênios no prazo de pagamento de cada um.";
+
+    /// <summary>O que vem depois do valor sem prazo, com a parte que a Mesa conta no mês. Nula sem convênio sem prazo.</summary>
+    public static string? OndeFicaOSemPrazo(ProjecaoDeCaixa p)
+    {
+        if (p.ConvenioSemPrazo <= 0m) return null;
+        if (p.ConvenioSemPrazoDoMes <= 0m) return "de meses anteriores.";
+        return p.ConvenioSemPrazoDoMes == p.ConvenioSemPrazo
+            ? "contado por suposição em"
+            : $"dos quais {Dinheiro(p.ConvenioSemPrazoDoMes)} são deste mês, contados por suposição em";
+    }
 
     /// <summary>O pior momento, quando o acumulado fica negativo — é a semana que pede providência.</summary>
     public static string? PiorMomento(ProjecaoDeCaixa p) => p.PiorSemana is { } s
@@ -289,6 +328,8 @@ public static class DinheiroNaTela
         OrigemDaParcela.ContaLancada => "Conta lançada",
         OrigemDaParcela.ContaFixaNaoGerada => "Conta fixa a gerar",
         OrigemDaParcela.Cartao => "Cartão",
+        OrigemDaParcela.ConvenioPeloPrazo => "Convênio no prazo",
+        OrigemDaParcela.ConvenioSemPrazo => "Convênio sem prazo",
         OrigemDaParcela.ConvenioAReceber => "Convênio a receber",
         _ => "Sem vencimento"
     };

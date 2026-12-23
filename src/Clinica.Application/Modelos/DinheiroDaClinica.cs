@@ -63,7 +63,11 @@ public sealed record ContaDaClinica(
 }
 
 /// <summary>A conta fixa que ainda vai nascer dentro do período (o molde promete, ninguém gerou).</summary>
-public sealed record FixaPorVir(TipoLancamento Tipo, string Descricao, DateOnly Vence, decimal Valor);
+public sealed record FixaPorVir(TipoLancamento Tipo, string Descricao, DateOnly Vence, decimal Valor)
+{
+    /// <summary>"todo mês", "a cada 3 meses": de quanto em quanto tempo o molde promete a conta.</summary>
+    public string? Periodicidade { get; init; }
+}
 
 /// <summary>Uma barra do gráfico: um dia (até 7 dias) ou uma semana.</summary>
 public sealed record FaixaDoFluxo(DateOnly De, DateOnly Ate, decimal Entra, decimal Sai);

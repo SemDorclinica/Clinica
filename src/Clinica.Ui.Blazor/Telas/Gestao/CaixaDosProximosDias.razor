@@ -6,11 +6,11 @@
   cadastra saldo inicial (a mesma honestidade do Fluxo de caixa).
 
   Cada parcela diz a sua procedência (conta lançada, conta fixa ainda não gerada, depósito de
-  maquininha), e o que não tem dia — o atrasado e a receita que o convênio não prometeu quando
-  paga — fica em blocos à parte, fora da conta: pôr isso numa semana seria adivinhar.
+  maquininha, convênio no prazo dele), e o que não tem dia — o atrasado e o convênio sem prazo
+  de pagamento — fica em blocos à parte, fora da conta: pôr isso numa semana seria adivinhar.
 
-  O que a tela afirma mora em DinheiroNaTela (Application, com teste); as leituras são do
-  ProjecaoDeCaixaService, que só reaproveita Contas, Recebíveis e o molde das contas fixas.
+  O que a tela afirma mora em DinheiroNaTela (Application, com teste); a leitura é a do
+  ResumoDoDinheiro, a mesma de Contas › Hoje: a mesma semana tem o mesmo valor nas duas (D258).
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
@@ -41,7 +41,7 @@
     {
         <section class="cartao">
             <EstadoVazio Icone="calendario" Titulo="Nada previsto para os próximos 90 dias"
-                         Descricao="Sem contas lançadas, contas fixas ou depósitos de cartão a esperar. A projeção nasce do que o Financeiro já sabe." />
+                         Descricao="Sem contas lançadas, contas fixas, depósitos de cartão ou convênios a esperar. A projeção nasce do que o sistema já sabe." />
         </section>
     }
     else
@@ -50,7 +50,7 @@
         var fora = p.AtrasadoAReceber + p.SemDataAReceber - p.AtrasadoAPagar - p.SemDataAPagar;
         <section class="kpis" aria-label="Resumo da projeção">
             <Kpi Rotulo="Devem entrar" Valor="@Formato.Dinheiro(p.Entradas)" Icone="entrada" Tom="sucesso"
-                 Nota="@($"cartão {Formato.Dinheiro(p.Total(OrigemDaParcela.Cartao, TipoLancamento.Entrada))} · contas {Formato.Dinheiro(p.Total(OrigemDaParcela.ContaLancada, TipoLancamento.Entrada) + p.Total(OrigemDaParcela.ContaFixaNaoGerada, TipoLancamento.Entrada))}")" />
+                 Nota="@($"cartão {Formato.Dinheiro(p.Total(OrigemDaParcela.Cartao, TipoLancamento.Entrada))} · convênios {Formato.Dinheiro(p.Total(OrigemDaParcela.ConvenioPeloPrazo, TipoLancamento.Entrada))} · contas {Formato.Dinheiro(p.Total(OrigemDaParcela.ContaLancada, TipoLancamento.Entrada) + p.Total(OrigemDaParcela.ContaFixaNaoGerada, TipoLancamento.Entrada))}")" />
             <Kpi Rotulo="Devem sair" Valor="@Formato.Dinheiro(p.Saidas)" Icone="saida" Tom="saida"
                  Nota="@($"lançadas {Formato.Dinheiro(p.Total(OrigemDaParcela.ContaLancada, TipoLancamento.Saida))} · fixas a gerar {Formato.Dinheiro(p.Total(OrigemDaParcela.ContaFixaNaoGerada, TipoLancamento.Saida))}")" />
             <Kpi Rotulo="Variação em 90 dias" Valor="@Formato.Dinheiro(p.Variacao)" Icone="resultado"
@@ -65,9 +65,18 @@
                 <div>
                     <h2>Semana a semana</h2>
                     <p>@DinheiroNaTela.ResumoDaProjecao(p)</p>
-                    @* D167: a outra resposta a "quanto vou receber" mora na Mesa; cada tela diz o que conta. *@
-                    <p class="suave">@DinheiroNaTela.ConveniosFicamNaMesa
-                        <button type="button" class="link" @onclick='() => IrParaAsync("painel-direcao")'>Previsão de recebimento</button></p>
+                    @* D167: a outra resposta a "quanto vou receber" mora na Mesa; cada tela diz o que conta. D258: o convênio
+                       sem prazo tem o mesmo valor das outras telas, e o link leva o nome que a caixa tem hoje. *@
+                    <p class="suave">@DinheiroNaTela.OQueAProjecaoConta</p>
+                    @if (p.ConvenioSemPrazo > 0m)
+                    {
+                        <p class="suave">Fora da soma: convênio sem prazo de pagamento <b class="numero">@Formato.Dinheiro(p.ConvenioSemPrazo)</b>, @DinheiroNaTela.OndeFicaOSemPrazo(p)
+                            @if (p.ConvenioSemPrazoDoMes > 0m)
+                            {
+                                <button type="button" class="link" @onclick='() => IrParaAsync("painel-direcao")'>@PrevisaoPorOrigemNaTela.TituloDaCaixa(RegraDaPrevisao.PrimeiroDia(p.Hoje), p.Hoje)</button>
+                            }
+                        </p>
+                    }
                 </div>
             </div>
             <Aviso Tom="atencao" Texto="@DinheiroNaTela.PiorMomento(p)" />
@@ -141,7 +150,7 @@
                 </div>
                 <div class="cartao cartao-corpo">
                     <div class="cartao-titulo"><div><h2>Sem data prometida</h2>
-                        <p>Previstos sem vencimento — sobretudo do convênio: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
+                        <p>Convênio sem prazo de pagamento e contas sem vencimento: @Formato.Dinheiro(p.SemDataAReceber) a receber e @Formato.Dinheiro(p.SemDataAPagar) a pagar.</p></div></div>
                     @if (p.SemData.Count == 0) { <div class="vazio-estado">Nada sem data.</div> }
                     else
                     {
